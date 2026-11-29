@@ -197,7 +197,7 @@ describe("usePropertyPanelState", () => {
 		expect(render(reframed)).toBe(reframed);
 		const editing = {
 			...reframed,
-			mode: { kind: "textEdit", draft: { kind: "shape", text: "" } },
+			mode: { kind: "textEdit", draft: { text: "" } },
 		} as unknown as CanvasControllerState;
 		expect(render(editing)).toBe(editing);
 	});

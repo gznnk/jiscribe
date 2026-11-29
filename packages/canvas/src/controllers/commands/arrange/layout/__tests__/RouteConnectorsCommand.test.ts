@@ -326,8 +326,8 @@ describe("the routeConnectors command", () => {
 
 		expect(result.commitVersion).toBe(state.commitVersion + 1);
 		expect(result.history.past).toHaveLength(state.history.past.length + 1);
-		expect(connectorOf(result, "connector-1").label).not.toEqual(
-			connectorOf(state, "connector-1").label,
+		expect(connectorOf(result, "connector-1").text.label).not.toEqual(
+			connectorOf(state, "connector-1").text.label,
 		);
 		const undone = reducer(result, { type: "COMMAND", commandId: "undo" });
 		expect(undone.objects).toEqual(state.objects);
@@ -460,7 +460,7 @@ describe("the routeConnectors command", () => {
 		it("not for a sole plain shape, nor while text is edited", () => {
 			const editing = {
 				...createState(buildChainDoc(), ["connector-1"]),
-				mode: { kind: "textEdit", draft: { kind: "shape", text: "" } },
+				mode: { kind: "textEdit", draft: { text: "" } },
 			} as unknown as CanvasControllerState;
 
 			expect(isOffered(createState(buildChainDoc(), ["rect-1"]))).toBe(false);

@@ -107,8 +107,8 @@ const handleDrag = (
  *
  * It stays exclusive of its siblings on the connector targetKind by the action it answers to:
  * "segment-move:" here, "segment-slide:" for the one-axis orthogonal drag
- * (ConnectorSegmentSlideHandler), "label" for ConnectorLabelDragHandler, and clicks on any action go to
- * ConnectorClickHandler (#110).
+ * (ConnectorSegmentSlideHandler), while ConnectorLabelDragHandler answers to the label box's part
+ * address (isConnectorLabelPart), a box carrying no action; clicks go to ConnectorClickHandler (#110).
  */
 export const ConnectorSegmentMoveHandler: GestureHandler = {
 	supports(event: CanvasEvent): boolean {

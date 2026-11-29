@@ -37,7 +37,7 @@ const readLabelBackdrop = (canvas: CanvasDriver) =>
 	canvas.page.evaluate(() => {
 		const editor = document.querySelector('[data-testid="text-editor"]');
 		const labelBox = document.querySelector(
-			"foreignObject[data-kind=connector][data-action=label]",
+			"foreignObject[data-kind=connector][data-part='textSlot:label']",
 		);
 		// LabelBackdropLayers: the knockout, then the group of layers, then the box.
 		const layer = labelBox?.previousElementSibling?.firstElementChild;
@@ -95,7 +95,7 @@ const countInkPixels = async (
 	frameFill: string,
 ): Promise<number> => {
 	const box = await canvas.page
-		.locator('[data-testid="text-editor"] textarea')
+		.locator('[data-testid="text-editor"] [contenteditable="true"]')
 		.boundingBox();
 	if (box === null) {
 		throw new Error("the editor's text box is not laid out");
@@ -115,7 +115,7 @@ const countInkPixels = async (
  * A connector label's box stays drawn by the canvas while its editor is open,
  * on the same stack as the committed label: the page's color, then the fill of
  * the frame its anchor lies in, judged from the moment it opens empty
- * (graftConnectorLabelDraft), over the box as it grows with the text. The
+ * (graftTextEditDraft), over the box as it grows with the text. The
  * editor over it paints no box, only the text.
  */
 test.describe("a connector label's box under its editor on a filled awsGroup", () => {
@@ -163,7 +163,7 @@ test.describe("a connector label's box under its editor on a filled awsGroup", (
 		await canvas.typeTextAt(onLine, "");
 		await expect.poll(() => readLabelBackdrop(canvas)).not.toBeNull();
 		const labelBox = await canvas.page
-			.locator("foreignObject[data-kind=connector][data-action=label]")
+			.locator("foreignObject[data-kind=connector][data-part='textSlot:label']")
 			.boundingBox();
 		if (labelBox === null) {
 			throw new Error("the label box is not laid out");

@@ -87,7 +87,7 @@ const resolveEditedObjectId = (
 	if (openEdit === null) {
 		return null;
 	}
-	return openEdit.kind === "shape" ? openEdit.object.id : openEdit.connector.id;
+	return openEdit.object.id;
 };
 
 /**

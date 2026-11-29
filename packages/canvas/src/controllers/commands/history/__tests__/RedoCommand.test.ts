@@ -171,7 +171,7 @@ describe("RedoCommand", () => {
 						past: [],
 						present: snapshotPrev,
 						future: [snapshotNext],
-						mode: { kind: "textEdit", draft: { kind: "shape", text: "" } },
+						mode: { kind: "textEdit", draft: { text: "" } },
 					}),
 					registries,
 				),

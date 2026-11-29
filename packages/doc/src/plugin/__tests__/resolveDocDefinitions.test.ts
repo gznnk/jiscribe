@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ObjectFeatures } from "../../model/objects/types/ObjectFeatures";
+import { builtinObjectDocDefinitions } from "../builtinObjectDocDefinitions";
 import type { ObjectDocDefinition } from "../ObjectDocDefinition";
 import { calcFullBoxTextRegion } from "../ObjectDocTextRegion";
 import { resolveDocDefinitions } from "../resolveDocDefinitions";
@@ -115,5 +116,52 @@ describe("resolveDocDefinitions: a body text type", () => {
 		expect(() =>
 			resolveWith(labelDefinition({ features: { text: "slots" } })),
 		).not.toThrow();
+	});
+});
+
+describe("resolveDocDefinitions: a pathLabel text type", () => {
+	/** The built-in connector's definition, with `extra` laid over it, handed in as the preset. */
+	const resolveConnectorWith = (
+		extra: Partial<ObjectDocDefinition> = {},
+	): Map<string, ObjectDocDefinition> =>
+		resolveDocDefinitions({
+			presetDefinitions: {
+				connector: { ...builtinObjectDocDefinitions.connector, ...extra },
+			},
+		});
+
+	it("accepts the built-in connector", () => {
+		expect(resolveConnectorWith().get("connector")).toBeDefined();
+	});
+
+	it("refuses a type other than the connector, whatever its geometry", () => {
+		expect(() =>
+			resolveWith(
+				labelDefinition({ features: { text: "pathLabel", geometry: "poly" } }),
+			),
+		).toThrow(
+			'ObjectDocDefinition "label-icon": features.text "pathLabel" is the connector\'s alone, its label being placed along the connector\'s routed path',
+		);
+	});
+
+	it("refuses a region of its own, the label lying along the path", () => {
+		expect(() =>
+			resolveConnectorWith({ textRegion: calcFullBoxTextRegion }),
+		).toThrow(
+			'ObjectDocDefinition "connector": features.text "pathLabel" has its label placed along the routed path; declare no textRegion',
+		);
+	});
+
+	it("refuses a vertical basis, the label being no single body", () => {
+		expect(() =>
+			resolveConnectorWith({
+				features: {
+					...builtinObjectDocDefinitions.connector.features,
+					textVerticalBasis: true,
+				},
+			}),
+		).toThrow(
+			'ObjectDocDefinition "connector": textVerticalBasis needs a single body text (features.text)',
+		);
 	});
 });

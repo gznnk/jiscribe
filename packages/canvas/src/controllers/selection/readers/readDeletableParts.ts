@@ -12,7 +12,7 @@ import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 export type DeletableParts = {
 	/** The object the parts belong to; every part id is resolved against it alone. */
 	objectId: string;
-	/** Part-id namespace owned by the object type: "textSlot", "vertex", "connectorLabel", "cell". */
+	/** Part-id namespace owned by the object type: "textSlot", "vertex", "cell". */
 	kind: string;
 	/** Non-empty, in the type's own order. Core neither sorts nor dedups. */
 	partIds: readonly string[];
@@ -22,7 +22,7 @@ export type DeletableParts = {
 type PartRegistries = Pick<ICanvasRegistries, "objectPartKind">;
 
 /** A definition whose `delete` the caller can reach without guarding it again. */
-export type DeletablePartKindDefinition = ObjectPartKindDefinition & {
+type DeletablePartKindDefinition = ObjectPartKindDefinition & {
 	delete: NonNullable<ObjectPartKindDefinition["delete"]>;
 };
 

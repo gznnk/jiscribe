@@ -5,8 +5,9 @@ import { selectors } from "../../support/selectors";
 /**
  * What the properties sidebar offers for a selected connector beyond the line
  * and arrow rows its features imply: the routing row and the reset-route button
- * its Line section ends with, and the Label and Label border sections, which
- * appear only once the connector carries label text.
+ * its Line section ends with, the Text section its label's text type derives,
+ * and the Label and Label border sections, the three appearing only once the
+ * connector carries label text.
  *
  * The routing assertions read the rendered route the way
  * `specs/shapes/connector-routing-switch.spec.ts` does — straight is a single
@@ -282,7 +283,7 @@ test.describe("Properties sidebar: connector", () => {
 		await expect(resetRoute).toBeDisabled();
 	});
 
-	test("offers the Label and Label border sections only once the connector carries label text", async ({
+	test("offers the Text, Label and Label border sections only once the connector carries label text", async ({
 		canvas,
 	}) => {
 		const connectorId = await buildDiagonalConnector(canvas);
@@ -290,6 +291,10 @@ test.describe("Properties sidebar: connector", () => {
 		const onLine = await pointOnLongestSegment(canvas, connectorId);
 		await selectConnectorAt(canvas, onLine);
 
+		await expect(
+			canvas.page.locator(selectors.propertyPanelSection("text")),
+			"a connector with no label has no text to style, heading included",
+		).toHaveCount(0);
 		await expect(
 			canvas.page.locator(selectors.propertyPanelSection("label")),
 			"a connector with no label has nothing to style, heading included",
@@ -318,11 +323,14 @@ test.describe("Properties sidebar: connector", () => {
 		});
 
 		await expect(
-			canvas.page.locator(selectors.propertyPanelSection("label")),
+			canvas.page.locator(selectors.propertyPanelSection("text")),
 		).toBeVisible();
 		await expect(
-			canvas.page.locator(selectors.propertyPanelField("label.fontSize")),
+			canvas.page.locator(selectors.propertyPanelField("fontSize")),
 			"and the section's rows come with it",
+		).toBeVisible();
+		await expect(
+			canvas.page.locator(selectors.propertyPanelSection("label")),
 		).toBeVisible();
 		await expect(
 			canvas.page.locator(selectors.propertyPanelSection("label-border")),
@@ -352,14 +360,18 @@ test.describe("Properties sidebar: connector", () => {
 		);
 	});
 
-	test("makes the label bold from the Label section's style segment", async ({
+	test("makes the label bold from the Text section's style row, which offers bold alone", async ({
 		canvas,
 	}) => {
 		const connectorId = await setupLabelledConnector(canvas);
+		await expect(
+			canvas.page.locator(
+				`${selectors.propertyPanelCommand("toggleItalic")}, ${selectors.propertyPanelCommand("toggleUnderline")}, ${selectors.propertyPanelCommand("toggleStrikethrough")}`,
+			),
+			"the label takes the weight and no other format",
+		).toHaveCount(0);
 
-		await canvas.page.click(
-			selectors.propertyPanelSet("label.fontWeight", "bold"),
-		);
+		await canvas.page.click(selectors.propertyPanelCommand("toggleBold"));
 
 		await expect(labelBoxOf(canvas, connectorId)).toHaveCSS(
 			"font-weight",
@@ -367,7 +379,7 @@ test.describe("Properties sidebar: connector", () => {
 		);
 	});
 
-	test("resizes the label text to a size typed into the Label section's field", async ({
+	test("resizes the label text to a size typed into the Text section's field", async ({
 		canvas,
 	}) => {
 		const connectorId = await setupLabelledConnector(canvas);
@@ -375,7 +387,7 @@ test.describe("Properties sidebar: connector", () => {
 		await expect(labelBox).toHaveCSS("font-size", "16px");
 
 		const fontSize = canvas.page.locator(
-			selectors.propertyPanelField("label.fontSize"),
+			selectors.propertyPanelField("fontSize"),
 		);
 		await fontSize.fill("28");
 		await fontSize.press("Enter");
@@ -383,7 +395,7 @@ test.describe("Properties sidebar: connector", () => {
 		await expect(labelBox).toHaveCSS("font-size", "28px");
 	});
 
-	test("narrows to the Label sections while the label is re-edited, whose rows still style it", async ({
+	test("narrows to the Text and Label sections while the label is re-edited, whose rows still style it", async ({
 		canvas,
 	}) => {
 		const connectorId = await setupLabelledConnector(canvas);
@@ -398,12 +410,13 @@ test.describe("Properties sidebar: connector", () => {
 			canvas.page.locator(selectors.propertyPanelSection("line")),
 		).toHaveCount(0);
 		await expect(
+			canvas.page.locator(selectors.propertyPanelSection("text")),
+		).toBeVisible();
+		await expect(
 			canvas.page.locator(selectors.propertyPanelSection("label")),
 		).toBeVisible();
 
-		await canvas.page.click(
-			selectors.propertyPanelSet("label.fontWeight", "bold"),
-		);
+		await canvas.page.click(selectors.propertyPanelCommand("toggleBold"));
 		await expect(canvas.textEditorSurface()).toHaveCSS("font-weight", "700");
 	});
 

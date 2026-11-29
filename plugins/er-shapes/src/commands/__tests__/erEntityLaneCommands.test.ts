@@ -98,7 +98,7 @@ describe("erEntity lane commands", () => {
 		);
 		expect(opened.mode).toEqual({
 			kind: "textEdit",
-			draft: { kind: "shape", text: "bigint" },
+			draft: { text: "bigint" },
 		});
 	});
 

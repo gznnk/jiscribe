@@ -611,7 +611,6 @@ const CanvasComponent = ({
 		draftObjects,
 		textEditObjectId,
 		editingTextSlotId,
-		connectorLabelDraft,
 		menuCanvasState,
 		editorHandlers,
 	} = useTextEditSession({ canvasState: state, dispatch, registries });
@@ -648,8 +647,7 @@ const CanvasComponent = ({
 	// caption growing as it is typed is judged by where its center now is.
 	const labelBackdropStore = useLabelBackdropStore({
 		objects: draftObjects,
-		selection: state.selection,
-		mode: state.mode,
+		textEditObjectId,
 		rootIds: state.rootIds,
 		fontsNonce,
 		snapshotRenderScope,
@@ -766,7 +764,6 @@ const CanvasComponent = ({
 								isContentHidden={isContentHidden}
 								textEditObjectId={textEditObjectId}
 								editingTextSlotId={editingTextSlotId}
-								connectorLabelDraft={connectorLabelDraft}
 								isDrawMode={drawingPresetId !== null}
 								renderedObjectIds={renderedObjectIds}
 								movePreview={movePreview}
@@ -778,7 +775,6 @@ const CanvasComponent = ({
 								<CanvasControlLayers
 									canvasState={state}
 									draftObjects={draftObjects}
-									connectorLabelDraft={connectorLabelDraft}
 								/>
 							</CanvasView>
 							{/* HTML that follows scroll and scales with zoom */}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { connectorLabelToState } from "../../../../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../../../../states/objects/connector/ConnectorState";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
 import { createTestRegistries } from "../../../../registries/createCanvasRegistries";
@@ -18,7 +19,7 @@ const connector = {
 	source: { anchor: { kind: "free", point: { x: 0, y: 0 } } },
 	target: { anchor: { kind: "free", point: { x: 200, y: 0 } } },
 	routing: "straight",
-	label: { text: "Yes" },
+	...connectorLabelToState({ text: "Yes" }),
 } as unknown as ConnectorState;
 
 /** c1's label mid-edit, under the drag handleGesture opens over it. */
@@ -31,7 +32,7 @@ const editingUnderOpenedDrag = (): CanvasControllerState => {
 		multiSelectGroup: null,
 		mode: {
 			kind: "textEdit",
-			draft: { kind: "connectorLabel", text: "No" },
+			draft: { text: "No" },
 		},
 		commitVersion: 0,
 		drag: {
@@ -66,7 +67,9 @@ describe("ConnectorEventHandler", () => {
 		);
 
 		expect(readTextEditDraft(next)).toBeNull();
-		expect(next.objects["c1"]).toMatchObject({ label: { text: "No" } });
+		expect(next.objects["c1"]).toMatchObject({
+			text: { label: { text: "No" } },
+		});
 		expect(next.drag?.startSnapshot.objects["c1"]).toBe(next.objects["c1"]);
 		expect(next.drag?.kind).toBe("inert");
 	});

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { connectorLabelToState } from "../../../../states/objects/connector/ConnectorMapper";
 import { isValidConnectorState } from "../../../../states/objects/connector/validateConnectorState";
 import { isValidGroupState } from "../../../../states/objects/primitives/group/validateGroupState";
 import { isValidRectState } from "../../../../states/objects/primitives/rect/validateRectState";
@@ -45,6 +46,7 @@ const group = (id: string, childIds: string[]) => ({
 const connector = (id: string, sourceOwnerId: string) => ({
 	id,
 	type: "connector",
+	...connectorLabelToState(undefined),
 	points: [],
 	source: {
 		owner: { id: sourceOwnerId },
@@ -163,6 +165,7 @@ describe("isClipboardData", () => {
 			const floating = {
 				id: "c1",
 				type: "connector",
+				...connectorLabelToState(undefined),
 				points: [],
 				source: { anchor: { kind: "free", point: { x: 0, y: 0 } } },
 				target: { anchor: { kind: "free", point: { x: 1, y: 1 } } },

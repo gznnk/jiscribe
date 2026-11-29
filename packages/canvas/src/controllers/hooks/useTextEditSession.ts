@@ -1,4 +1,3 @@
-import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
 import type { BoundingBox } from "@jiscribe/geometry";
 import { type Dispatch, useCallback, useMemo } from "react";
@@ -13,7 +12,6 @@ import { toggleTextFormatCommandId } from "../commands/text/ToggleTextFormatComm
 import type { CanvasAction } from "../reducer/CanvasActions";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
 import type { TextFormat } from "../style/TextFormat";
-import { resolveConnectorLabelDraft } from "../utils/graftConnectorLabelDraft";
 import { graftTextEditDraft } from "../utils/graftTextEditDraft";
 import { readOpenTextEdit } from "../utils/readOpenTextEdit";
 
@@ -38,16 +36,10 @@ type TextEditSessionParams = {
 type TextEditSession = {
 	/** `state.objects` with the uncommitted editor text grafted onto the edited slot. */
 	draftObjects: CanvasControllerState["objects"];
-	/** The object or connector the open editor covers, or null when none is open. */
+	/** The object the open editor covers (a connector, for its label), or null when none is open. */
 	textEditObjectId: string | null;
-	/** The shape slot the open editor covers; null for a connector label or no session. */
+	/** The slot the open editor covers; null when no session is open. */
 	editingTextSlotId: string | null;
-	/**
-	 * The connector label open in the editor, its draft text included
-	 * (resolveConnectorLabelDraft): the canvas draws its box under the editor.
-	 * Null while no connector label is open; `draftObjects` never carries it.
-	 */
-	connectorLabelDraft: ConnectorLabel | null;
 	/** `canvasState` carrying `draftObjects`, for the menus anchored to the drawn extent. */
 	menuCanvasState: CanvasControllerState;
 	/** Referentially stable as a whole and per handler. */
@@ -68,16 +60,6 @@ const dispatchIfCommandRegistered = (
 		return;
 	}
 	dispatch(action);
-};
-
-/** The id of the shape or connector the open editor covers, or null when none is open. */
-const readTextEditObjectId = (
-	textEdit: ReturnType<typeof readOpenTextEdit>,
-): string | null => {
-	if (textEdit === null) {
-		return null;
-	}
-	return textEdit.kind === "shape" ? textEdit.object.id : textEdit.connector.id;
 };
 
 /**
@@ -122,20 +104,8 @@ export const useTextEditSession = ({
 			}),
 		[canvasState.objects, canvasState.selection, caretStableMode],
 	);
-	const textEditObjectId = readTextEditObjectId(textEdit);
-	const editingTextSlotId =
-		textEdit?.kind === "shape" ? textEdit.textSlotId : null;
-	const connectorLabelDraft = useMemo(
-		() =>
-			textEdit?.kind === "connectorLabel"
-				? resolveConnectorLabelDraft(
-						textEdit.connector,
-						textEdit.text,
-						textEdit.placement,
-					)
-				: null,
-		[textEdit],
-	);
+	const textEditObjectId = textEdit?.object.id ?? null;
+	const editingTextSlotId = textEdit?.textSlotId ?? null;
 
 	// The menu is anchored below the drawn extent, which during a text edit is the
 	// draft-grafted box (a keystroke regrows an auto-sized text before commit), so
@@ -240,7 +210,6 @@ export const useTextEditSession = ({
 		draftObjects,
 		textEditObjectId,
 		editingTextSlotId,
-		connectorLabelDraft,
 		menuCanvasState,
 		editorHandlers,
 	};

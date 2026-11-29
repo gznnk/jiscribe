@@ -23,6 +23,7 @@ import type { TextMeasureFont } from "@jiscribe/doc/text/measure/TextMeasureFont
 
 import { borderStyleToDasharray } from "./borderStyleToDasharray";
 import { isTransparentColor } from "../../foundation/color/isTransparentColor";
+import { isConnectorLabelPart } from "../objects/connector/ConnectorLabel/isConnectorLabelPart";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -410,15 +411,17 @@ export const foreignObjectToSvgText = (
 
 /**
  * True for the foreignObject a connector label is drawn in (the attributes
- * ConnectorLabel.tsx puts on it).
+ * ConnectorLabel.tsx puts on it, read by isConnectorLabelPart).
  *
  * @param foreignObject - Any foreignObject of the canvas SVG (live or cloned)
  */
 export const isConnectorLabelForeignObject = (
 	foreignObject: Element,
 ): boolean =>
-	foreignObject.getAttribute("data-kind") === "connector" &&
-	foreignObject.getAttribute("data-action") === "label";
+	isConnectorLabelPart(
+		foreignObject.getAttribute("data-kind") ?? undefined,
+		foreignObject.getAttribute("data-part") ?? undefined,
+	);
 
 /**
  * Builds the `<rect>` standing in for the label box's background and border,
@@ -515,8 +518,8 @@ export const connectorLabelToSvgGroup = (
 	const borderWidth = parsePxOr(boxStyle.borderTopWidth, 0);
 	group.appendChild(
 		createSvgText(
-			// A label carries one styling for the whole of it (it is not a text slot),
-			// so it needs no runs of its own.
+			// A label carries one styling for the whole of it (its text slot holds
+			// plain text only), so it needs no runs of its own.
 			[{ text: content }],
 			readSvgTextStyle(boxStyle, boxStyle.alignItems),
 			{

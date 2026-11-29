@@ -1,1 +1,0 @@
-export { ConnectorLabelPartOutline } from "./ConnectorLabelPartOutline";

@@ -67,7 +67,7 @@ const TARGETS: Target[] = [
 		targetAction: "item:rect",
 	},
 	// Appended so the indices used below stay put.
-	{ targetKind: "connector", targetId: "c", targetAction: "label" },
+	{ targetKind: "connector", targetId: "c", targetPart: "textSlot:label" },
 	{ targetKind: "connector", targetId: "c", targetAction: "segment-slide:1" },
 	{
 		targetKind: "menu",

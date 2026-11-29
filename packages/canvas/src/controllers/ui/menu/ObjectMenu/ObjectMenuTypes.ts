@@ -104,4 +104,20 @@ export type ObjectMenuItem = BuiltinItem | CustomItem;
 export type ObjectMenuSection = {
 	id: string;
 	items: ObjectMenuItem[];
+	/**
+	 * Whether the section is offered for the selection at all, asked per selected
+	 * type before the sections of several types are merged, so a section one of
+	 * them turns down is not offered for the selection. Omitted = always offered.
+	 */
+	isShown?: (selection: ObjectMenuSelection) => boolean;
 };
+
+/**
+ * What {@link ObjectMenuSection.isShown} is asked about: the slices of the
+ * selection a section's visibility can turn on, which are the ones its items
+ * read to decide the same thing for themselves.
+ */
+export type ObjectMenuSelection = Pick<
+	ObjectMenuItemProps,
+	"objects" | "selection"
+>;

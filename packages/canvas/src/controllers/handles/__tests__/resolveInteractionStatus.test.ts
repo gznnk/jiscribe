@@ -37,7 +37,7 @@ const dragOf = (kind: string): StatusInput["drag"] =>
 
 /** A session open on r1's body slot: the draft, plus the selection that owns it. */
 const textEdit: Partial<StatusInput> = {
-	mode: { kind: "textEdit", draft: { kind: "shape", text: "" } },
+	mode: { kind: "textEdit", draft: { text: "" } },
 	selection: { objectIds: ["r1"], part: textSlotPartSelection("body") },
 };
 

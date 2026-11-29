@@ -12,6 +12,7 @@ import {
 import type { Dimensions, Rect } from "@jiscribe/geometry";
 
 import { calcTransformedRectBounds } from "./calcTransformedRectBounds";
+import { TEXT_SLOT_PART_KIND } from "../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectPartKindRegistry } from "../../rendering/objects/registry/ObjectPartKindRegistry";
 import type {
 	ObjectTextMeasurement,
@@ -25,7 +26,6 @@ import {
 } from "../../states/objects/base/TextStyleState";
 import { resolveTextObjectFont } from "../../states/objects/primitives/text/resolveTextObjectFont";
 import { readRichTextSlot } from "../../states/objects/types/TextSlots";
-import { TEXT_SLOT_PART_KIND } from "../selection/partKinds/textSlotPartKind";
 
 /**
  * Slack allowed before the text counts as outgrowing its region, in local px.

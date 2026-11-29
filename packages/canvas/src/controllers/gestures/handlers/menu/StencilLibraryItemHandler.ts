@@ -127,7 +127,7 @@ export const StencilLibraryItemHandler: GestureHandler = {
 					// Placing selects the new shape, and the open session is owned by the
 					// selection (see CanvasMode), so the draft has to be written back
 					// first or it rides over onto the shape just placed.
-					const committed = commitTextEditIfNeeded(state);
+					const committed = commitTextEditIfNeeded(state, registries);
 					const placed = addObjectToState(
 						committed,
 						preset,
@@ -158,7 +158,7 @@ export const StencilLibraryItemHandler: GestureHandler = {
 				}
 
 				// Drawing mode ON: commit any text edit and clear the selection
-				const committed = commitTextEditIfNeeded(state);
+				const committed = commitTextEditIfNeeded(state, registries);
 				return {
 					...committed,
 					mode: { kind: "draw", preset },
@@ -172,7 +172,7 @@ export const StencilLibraryItemHandler: GestureHandler = {
 			case "dragStart": {
 				// Commit any text edit and clear the selection before starting
 				// drag-and-drop, and drawing mode, regardless of shape type
-				const committed = commitTextEditIntoDragSnapshot(state);
+				const committed = commitTextEditIntoDragSnapshot(state, registries);
 				return claimDrag(
 					{
 						...committed,

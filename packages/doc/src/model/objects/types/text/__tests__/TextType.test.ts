@@ -5,6 +5,7 @@ import {
 	acceptsTextEmphasisStyle,
 	hasLabelFill,
 	isCaptionText,
+	isPlainText,
 	isSingleBodyText,
 	textStyleKeysOf,
 } from "../TextType";
@@ -16,6 +17,7 @@ describe("isSingleBodyText", () => {
 		expect(isSingleBodyText("label")).toBe(true);
 		expect(isSingleBodyText("innerLabel")).toBe(true);
 		expect(isSingleBodyText("slots")).toBe(false);
+		expect(isSingleBodyText("pathLabel")).toBe(false);
 		expect(isSingleBodyText(undefined)).toBe(false);
 	});
 });
@@ -27,6 +29,7 @@ describe("isCaptionText", () => {
 		expect(isCaptionText("body")).toBe(false);
 		expect(isCaptionText("source")).toBe(false);
 		expect(isCaptionText("slots")).toBe(false);
+		expect(isCaptionText("pathLabel")).toBe(false);
 		expect(isCaptionText(undefined)).toBe(false);
 	});
 });
@@ -38,6 +41,7 @@ describe("hasLabelFill", () => {
 		expect(hasLabelFill("body")).toBe(false);
 		expect(hasLabelFill("source")).toBe(false);
 		expect(hasLabelFill("slots")).toBe(false);
+		expect(hasLabelFill("pathLabel")).toBe(false);
 		expect(hasLabelFill(undefined)).toBe(false);
 	});
 });
@@ -70,8 +74,18 @@ describe("textStyleKeysOf", () => {
 		expect(textStyleKeysOf("innerLabel")).toEqual(textStyleKeysOf("label"));
 	});
 
+	it("gives a pathLabel type the ground typography and the weight alone, in the slot order", () => {
+		expect(textStyleKeysOf("pathLabel")).toEqual([
+			"fontColor",
+			"fontSize",
+			"fontFamily",
+			"fontWeight",
+		]);
+	});
+
 	it("answers with a fresh array, so a caller may keep what it is handed", () => {
 		expect(textStyleKeysOf("body")).not.toBe(textStyleKeysOf("body"));
+		expect(textStyleKeysOf("pathLabel")).not.toBe(textStyleKeysOf("pathLabel"));
 	});
 });
 
@@ -81,7 +95,20 @@ describe("acceptsTextEmphasisStyle", () => {
 		expect(acceptsTextEmphasisStyle("slots")).toBe(true);
 		expect(acceptsTextEmphasisStyle("label")).toBe(true);
 		expect(acceptsTextEmphasisStyle("innerLabel")).toBe(true);
+		expect(acceptsTextEmphasisStyle("pathLabel")).toBe(true);
 		expect(acceptsTextEmphasisStyle("source")).toBe(false);
 		expect(acceptsTextEmphasisStyle(undefined)).toBe(false);
+	});
+});
+
+describe("isPlainText", () => {
+	it("is true for the two types holding a plain string alone", () => {
+		expect(isPlainText("source")).toBe(true);
+		expect(isPlainText("pathLabel")).toBe(true);
+		expect(isPlainText("body")).toBe(false);
+		expect(isPlainText("label")).toBe(false);
+		expect(isPlainText("innerLabel")).toBe(false);
+		expect(isPlainText("slots")).toBe(false);
+		expect(isPlainText(undefined)).toBe(false);
 	});
 });

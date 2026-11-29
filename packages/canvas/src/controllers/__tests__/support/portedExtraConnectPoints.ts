@@ -1,5 +1,6 @@
 import { ObjectExtraConnectPointsRegistry } from "../../../rendering/objects/registry/ObjectExtraConnectPointsRegistry";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
 
 /**
@@ -46,6 +47,7 @@ export const eastToEastConnector = (
 	({
 		id,
 		type: "connector",
+		...connectorLabelToState(undefined),
 		points: [],
 		routing: "orthogonal",
 		source: {

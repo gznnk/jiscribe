@@ -56,7 +56,7 @@ const editingState = (): CanvasControllerState =>
 		selection: selectionOf(["rect-1"], textSlotPartSelection("body")),
 		mode: {
 			kind: "textEdit",
-			draft: { kind: "shape", text: typed("hello world") },
+			draft: { text: typed("hello world") },
 		},
 	});
 
@@ -161,7 +161,6 @@ describe("canvasReducer (integration)", () => {
 			]);
 			expect(panned.drag?.kind).toBe("pan");
 			expect(readTextEditDraft(panned)).toEqual({
-				kind: "shape",
 				text: typed("hello world"),
 			});
 		});

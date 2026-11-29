@@ -534,6 +534,19 @@ describe("validateDocKeys inside a connector", () => {
 		]);
 	});
 
+	it("reports a root `text`, the connector's path label being held in its `label`", () => {
+		expect(connectorDiagnostics({ text: "yes" })).toEqual([
+			{
+				path: "root[0].text",
+				message:
+					'Unknown property "text" on a "connector": it was ignored and will be dropped on save.',
+				severity: "warning",
+				id: "c1",
+				unknownKeyPath: ["text"],
+			},
+		]);
+	});
+
 	it("reports nothing for endpoints, anchors and a label holding only the names they may carry", () => {
 		expect(
 			connectorDiagnostics({

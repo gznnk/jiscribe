@@ -69,7 +69,7 @@ export type CanvasMessageStrings = {
 	propertyPanelSectionArrow: string;
 	/** Heading of the section stating the text style of the selected slot */
 	propertyPanelSectionText: string;
-	/** Heading of the section stating a connector label's text and face, shown only once the label has text */
+	/** Heading of the section stating a connector label's face, shown only once the label has text */
 	propertyPanelSectionLabel: string;
 	/** Heading of the section stating a connector label's border, shown only once the label has text */
 	propertyPanelSectionLabelBorder: string;
@@ -253,10 +253,6 @@ export type CanvasMessageStrings = {
 	menuSwapArrows: string;
 	/** Accessible name of the field stating both arrowheads' size, in percent */
 	menuArrowScale: string;
-	menuLabelBold: string;
-	menuLabelFontSize: string;
-	menuLabelFontFamily: string;
-	menuLabelFontColor: string;
 	menuLabelBackgroundColor: string;
 	menuLabelBorderColor: string;
 	menuLabelBorderStyle: string;

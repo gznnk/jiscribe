@@ -112,7 +112,7 @@ const loadDoc = async (canvas: CanvasDriver, docText: string) => {
 const labelBoxOf = (canvas: CanvasDriver, connectorId: string) =>
 	canvas.page
 		.locator(
-			`foreignObject[data-kind=connector][data-action=label][data-id="${connectorId}"]`,
+			`foreignObject[data-kind=connector][data-part='textSlot:label'][data-id="${connectorId}"]`,
 		)
 		.locator("div")
 		.first();
@@ -208,7 +208,7 @@ test.describe("connector label background follows the document background", () =
 		await expect(labelBox).toHaveCSS("background-color", DOC_BACKGROUND);
 
 		await labelBox.dblclick();
-		await expect(canvas.textEditorSurface()).toHaveValue("Yes");
+		await expect(canvas.textEditorSurface()).toHaveText("Yes");
 		await expect(labelBox).toHaveCSS("background-color", DOC_BACKGROUND);
 		await expect(canvas.page.locator(selectors.textEditor)).toHaveCSS(
 			"background-color",

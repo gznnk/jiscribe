@@ -1,9 +1,7 @@
+import { TEXT_SLOT_PART_KIND } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { CanvasSelection } from "../CanvasSelection";
-import {
-	isTextSlotPart,
-	TEXT_SLOT_PART_KIND,
-} from "../partKinds/textSlotPartKind";
+import { isTextSlotPart } from "../partKinds/textSlotPartKind";
 
 /**
  * Points the selection at one text slot of one object: what every writer that

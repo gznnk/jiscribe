@@ -5,6 +5,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
 import { readRichTextSlot } from "../../../states/objects/types/TextSlots";
 import type { TextSlots } from "../../../states/objects/types/TextSlots";
 import type { CanvasControllerState } from "../../CanvasTypes";
@@ -70,7 +71,6 @@ const editingState = (draftText?: string): CanvasControllerState => {
 		mode: {
 			kind: "textEdit",
 			draft: {
-				kind: "shape",
 				text: draftText ?? committedBodyOf(base),
 			},
 		},
@@ -138,39 +138,36 @@ describe("useTextEditSession derived state", () => {
 		expect(first.menuCanvasState.viewport).toBe(canvasState.viewport);
 	});
 
-	it("names the connector for a label edit but no slot", () => {
+	it("names the connector and its label's slot for a label edit, keeping the committed state while the draft is untouched", () => {
 		const canvasState = createTestState(twoRectsWithConnectorDoc, {
 			selection: selectionOf(["conn-1"], connectorLabelPartSelection()),
-			mode: {
-				kind: "textEdit",
-				draft: { kind: "connectorLabel", text: "label" },
-			},
+			mode: { kind: "textEdit", draft: { text: "" } },
 		});
 		const { first } = mountSession(canvasState);
 		expect(first.textEditObjectId).toBe("conn-1");
-		expect(first.editingTextSlotId).toBeNull();
+		expect(first.editingTextSlotId).toBe("label");
 		expect(first.draftObjects).toBe(canvasState.objects);
 	});
 
-	it("hands out the connector label open in the editor, draft text and placement included, and null otherwise", () => {
+	it("grafts a connector label's draft text and pending placement onto the connector it draws", () => {
 		const labelEditState = createTestState(twoRectsWithConnectorDoc, {
 			selection: selectionOf(["conn-1"], connectorLabelPartSelection()),
 			mode: {
 				kind: "textEdit",
 				draft: {
-					kind: "connectorLabel",
 					text: "typed",
-					placement: { position: 0.25, offset: 4 },
+					slotFieldsAlongsideText: { position: 0.25, offset: 4 },
 				},
 			},
 		});
-		const { first, render } = mountSession(labelEditState);
-		expect(first.connectorLabelDraft).toEqual({
-			text: "typed",
-			position: 0.25,
-			offset: 4,
+		const { first } = mountSession(labelEditState);
+		const drawn = first.draftObjects["conn-1"] as ConnectorState;
+		expect(drawn.text).toEqual({
+			label: { text: "typed", position: 0.25, offset: 4 },
 		});
-		expect(render(editingState()).connectorLabelDraft).toBeNull();
+		expect(
+			(labelEditState.objects["conn-1"] as ConnectorState).text.label.text,
+		).toBe("");
 	});
 });
 

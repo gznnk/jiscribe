@@ -874,18 +874,18 @@ export class CanvasDriver {
 	}
 
 	/**
-	 * Locator for the surface being edited, inside the data-kind wrapper: the shape
-	 * editor's contenteditable div, or the connector label's textarea.
+	 * Locator for the surface being edited, inside the `text-editor` wrapper: the
+	 * editor's contenteditable div, a shape's and a connector label's alike.
 	 */
 	textEditorSurface() {
 		return this.page.locator(
-			`${selectors.textEditor} :is(textarea, [contenteditable="true"])`,
+			`${selectors.textEditor} [contenteditable="true"]`,
 		);
 	}
 
 	/**
 	 * Everything the driver reads back off the open editor, gathered in one page
-	 * call so the two kinds of surface are told apart in one place.
+	 * call.
 	 */
 	private async probeTextEditor(): Promise<{
 		focused: boolean;
@@ -894,24 +894,11 @@ export class CanvasDriver {
 		scrollTop: number;
 	} | null> {
 		return this.page.evaluate((sel) => {
-			const surface = document.querySelector(
-				`${sel} :is(textarea, [contenteditable="true"])`,
-			);
+			const surface = document.querySelector(`${sel} [contenteditable="true"]`);
 			if (!(surface instanceof HTMLElement)) {
 				return null;
 			}
 			const focused = document.activeElement === surface;
-			if (surface instanceof HTMLTextAreaElement) {
-				return {
-					focused,
-					text: surface.value,
-					selection: {
-						start: surface.selectionStart,
-						end: surface.selectionEnd,
-					},
-					scrollTop: surface.scrollTop,
-				};
-			}
 			// The contenteditable surface, walked the way the editor itself
 			// serializes it (editableTextDom): text nodes plus <br> and the block
 			// per line the browser may leave behind, with the trailing break dropped
@@ -988,9 +975,8 @@ export class CanvasDriver {
 	}
 
 	/**
-	 * The text the open editor holds. The counterpart of a textarea's `inputValue`
-	 * for an editor that may be a contenteditable div, so it is read rather than
-	 * asserted with `toHaveValue`.
+	 * The text the open editor holds. The editor is a contenteditable div, which
+	 * has no value to assert with `toHaveValue`, so it is read.
 	 *
 	 * @returns The text, or null when no editor is open
 	 */

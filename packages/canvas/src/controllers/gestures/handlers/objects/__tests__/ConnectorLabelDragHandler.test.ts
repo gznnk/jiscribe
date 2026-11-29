@@ -4,6 +4,10 @@ import type { Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
 import { resolveConnectorLabelBox } from "../../../../../rendering/objects/connector/geometry/label/connectorLabelLayout";
+import {
+	connectorToDoc,
+	connectorLabelToState,
+} from "../../../../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../../../../states/objects/connector/ConnectorState";
 import { deepFreezeState } from "../../../../__tests__/support/deepFreezeState";
 import type {
@@ -48,7 +52,7 @@ const labeledConnector = (
 		routing: "straight",
 		stroke: "auto",
 		strokeWidth: 2,
-		...(label ? { label } : {}),
+		...connectorLabelToState(label),
 	}) as unknown as ConnectorState;
 
 /**
@@ -67,10 +71,10 @@ const stateWith = (
 		objects,
 		rootIds: [...base.rootIds, connector.id],
 		drag: {
-			...(connector.label?.text
+			...(connector.text.label.text
 				? {
 						kind: "label",
-						labelBox: resolveConnectorLabelBox(connector.label),
+						labelBox: resolveConnectorLabelBox(connector.text.label),
 					}
 				: { kind: "inert" }),
 			snapFeedback: null,
@@ -101,7 +105,8 @@ const dragEvent = (
 		target: null,
 		targetId,
 		targetKind: "connector",
-		targetAction: "label",
+		// The label box carries its text slot's address and no action (ConnectorLabel).
+		targetPart: "textSlot:label",
 		start,
 		last,
 		delta: { x: last.x - start.x, y: last.y - start.y },
@@ -127,8 +132,9 @@ const withZoom = (
 	viewport: { ...state.viewport, zoom },
 });
 
+/** The connector's label as its doc writes it, the two state halves joined back. */
 const labelOf = (state: CanvasControllerState, id = "c1") =>
-	(state.objects[id] as ConnectorState).label;
+	connectorToDoc(state.objects[id] as ConnectorState).label;
 
 describe("ConnectorLabelDragHandler - supports", () => {
 	const supported: EventType[] = ["dragStart", "drag", "dragEnd"];
@@ -160,7 +166,7 @@ describe("ConnectorLabelDragHandler - supports", () => {
 	it("ignores the bare line, other kinds, and non-left buttons", () => {
 		const onLine = {
 			...dragEvent("dragStart", { x: 0, y: 0 }, { x: 1, y: 1 }),
-			targetAction: undefined,
+			targetPart: undefined,
 		} as CanvasEvent;
 		expect(ConnectorLabelDragHandler.supports(onLine)).toBe(false);
 
@@ -228,7 +234,7 @@ describe("ConnectorLabelDragHandler - dragStart", () => {
 			selection: selectionOf(["c1"], connectorLabelPartSelection()),
 			mode: {
 				kind: "textEdit",
-				draft: { kind: "connectorLabel", text: "No" },
+				draft: { text: "No" },
 			},
 		} as unknown as CanvasControllerState;
 		const touch = (event: CanvasEvent): CanvasEvent =>

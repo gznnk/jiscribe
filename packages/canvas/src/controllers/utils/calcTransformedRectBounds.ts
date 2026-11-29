@@ -18,12 +18,12 @@ import {
  * @param rect - The local-space rect; a negative width/height (flipped shape) is
  *   handled by the corner mapping and needs no normalization
  * @param frame - The shape the rect belongs to, supplying the transform (center,
- *   rotation in degrees, flips)
+ *   rotation in degrees, flips); its size is not read
  * @returns The axis-aligned bounds in world coordinates
  */
 export const calcTransformedRectBounds = (
 	rect: Rect,
-	frame: TransformedFrame,
+	frame: Pick<TransformedFrame, "cx" | "cy" | "scaleX" | "scaleY" | "rotation">,
 ): BoundingBox => {
 	const radians = degreesToRadians(frame.rotation ?? 0);
 	const corners = [

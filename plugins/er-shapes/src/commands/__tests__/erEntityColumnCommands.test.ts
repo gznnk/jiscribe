@@ -118,7 +118,7 @@ describe("erEntity insert commands", () => {
 	it("offers nothing for the title slot, an open editor or several objects", () => {
 		const titlePick = canvasWith(pickOf(TEXT_SLOT_PART_KIND, "name"));
 		const editing = canvasWith(pickOf(TEXT_SLOT_PART_KIND, "col:1:name"), {
-			mode: { kind: "textEdit", draft: { kind: "shape", text: "email" } },
+			mode: { kind: "textEdit", draft: { text: "email" } },
 		});
 		const severalObjects = canvasWith(null, {
 			selection: { objectIds: [ENTITY.id, "other"], part: null },
@@ -210,7 +210,7 @@ describe("erEntity insert commands", () => {
 		);
 		expect(result.mode).toEqual({
 			kind: "textEdit",
-			draft: { kind: "shape", text: "" },
+			draft: { text: "" },
 		});
 	});
 
@@ -262,7 +262,7 @@ describe("erEntity column pick commands", () => {
 		);
 		expect(result.mode).toEqual({
 			kind: "textEdit",
-			draft: { kind: "shape", text: "name" },
+			draft: { text: "name" },
 		});
 	});
 
@@ -276,7 +276,7 @@ describe("erEntity column pick commands", () => {
 		);
 		expect(result.mode).toEqual({
 			kind: "textEdit",
-			draft: { kind: "shape", text: "email" },
+			draft: { text: "email" },
 		});
 		expect(result.commitVersion).toBe(7);
 	});

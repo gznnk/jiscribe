@@ -10,17 +10,27 @@ import type { ConnectorRouting } from "../types/ConnectorRouting";
 import type { CreateObjectType } from "../types/CreateObjectType";
 import type { EndpointRef } from "../types/EndpointRef";
 import type { ObjectFeatures } from "../types/ObjectFeatures";
+import { PATH_LABEL_TEXT_STYLE_KEYS } from "../types/text/TextType";
 import { AUTO_COLOR } from "../utils/autoColor";
 import { exhaustiveKeysOf } from "../utils/exhaustiveKeys";
 
-/** Feature descriptor for the connector object type (poly geometry, strokeable, arrow ends, not connectable). */
+/** Feature descriptor for the connector object type (poly geometry, strokeable, arrow ends, its label a `"pathLabel"` text, not connectable). */
 export const ConnectorFeatures = {
 	type: "connector",
 	geometry: "poly",
 	stroke: true,
 	arrow: true,
+	text: "pathLabel",
 	connectable: false,
 } as const satisfies ObjectFeatures;
+
+/**
+ * The id of the one text slot a connector holds, its label's: the key the
+ * canvas state holds the label under (`ConnectorState.text`), the part id of
+ * the `"textSlot"` pick that names it, and the slot its text-style defaults are
+ * declared for (builtinObjectDocDefinitions).
+ */
+export const CONNECTOR_LABEL_TEXT_SLOT_ID = "label";
 
 /**
  * Creation defaults of a connector, sitting where every other type's do
@@ -45,11 +55,11 @@ export const CONNECTOR_DOC_DEFAULTS: Required<
 /**
  * Annotation (label) attached to a connector.
  *
- * Held as a **single nested object**, distinct from a shape's body text (the flat TextStyleDoc at
- * features.text). The reasons are: (1) `position` / `offset`, which describe placement along the
+ * Held as a **single nested object** (`features.text: "pathLabel"`), distinct from a shape's body
+ * text, which a root-form type spells out flat on the object (TextStyleDoc). The reasons are: (1) `position` / `offset`, which describe placement along the
  * path, are connector-specific and we want the structure to make ownership explicit; (2) a short
- * tag on a line needs no alignment. Only color, family, size, and weight are borrowed
- * from TextStyleDoc for the style (no alignment).
+ * tag on a line needs no alignment. Only the fields {@link CONNECTOR_LABEL_TEXT_STYLE_KEYS} names
+ * are borrowed from TextStyleDoc for the style (no alignment).
  *
  * A label whose `text` is an empty string is equivalent to "none" and is removed on save.
  *
@@ -61,7 +71,7 @@ export const CONNECTOR_DOC_DEFAULTS: Required<
  */
 export type ConnectorLabel = Pick<
 	TextStyleDoc,
-	"fontColor" | "fontFamily" | "fontSize" | "fontWeight"
+	(typeof CONNECTOR_LABEL_TEXT_STYLE_KEYS)[number]
 > &
 	Pick<FillStyleDoc, "fill"> &
 	Pick<StrokeStyleDoc, "stroke" | "strokeWidth" | "strokeDashType"> & {
@@ -91,6 +101,12 @@ export const CONNECTOR_LABEL_KEYS = exhaustiveKeysOf<ConnectorLabel>()([
 	"strokeWidth",
 	"strokeDashType",
 ] as const);
+
+/**
+ * The fields of a label ({@link ConnectorLabel}) that style its text, the ones
+ * it borrows from TextStyleDoc: what a `"pathLabel"` text takes.
+ */
+export const CONNECTOR_LABEL_TEXT_STYLE_KEYS = PATH_LABEL_TEXT_STYLE_KEYS;
 
 /**
  * What an omitted {@link ConnectorLabel} field means to whoever reads the label.

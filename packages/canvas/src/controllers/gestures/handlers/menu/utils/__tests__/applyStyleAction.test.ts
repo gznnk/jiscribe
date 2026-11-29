@@ -2,6 +2,7 @@ import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/rect/RectDo
 import { describe, expect, it, vi } from "vitest";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
+import type { ConnectorState } from "../../../../../../states/objects/connector/ConnectorState";
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import { BUILTIN_OBJECT_DEFINITIONS } from "../../../../../registries/applyObjectDefinition";
 import { createTestRegistries } from "../../../../../registries/createCanvasRegistries";
@@ -13,6 +14,7 @@ import {
 	rectOf,
 	textRectOf,
 } from "../../../../../style/__tests__/support/styleFixtures";
+import { coreStyleTable } from "../../../../../style/tables/coreStyleTable";
 import type { CanvasEvent } from "../../../../registry/GestureHandlerTypes";
 import { applyStyleAction } from "../applyStyleAction";
 import { parseMenuAction, setAction } from "../menuActions";
@@ -261,28 +263,28 @@ describe("applyStyleAction", () => {
 
 		describe("a name the vocabulary does not own is a shape's own declaration", () => {
 			it("a declared name lands on the declaring shape", () => {
-				const c = connectorOf("c", { label: { text: "Yes" } });
+				const c = connectorOf("c", { text: { label: { text: "Yes" } } });
 				const objects = written(
 					stateOf({ selection: selectionOf(["c"]), objects: { c } }),
 					"label.fill",
 					"#ff0000",
 				);
-				expect(
-					(objects["c"] as unknown as { label: { fill: string } }).label.fill,
-				).toBe("#ff0000");
+				expect((objects["c"] as ConnectorState).text.label.fill).toBe(
+					"#ff0000",
+				);
 			});
 
 			it("a declared name reaches declaring descendants of a selected group", () => {
 				const g = groupOf("g", ["c"]);
-				const c = connectorOf("c", { label: { text: "Yes" } });
+				const c = connectorOf("c", { text: { label: { text: "Yes" } } });
 				const objects = written(
 					stateOf({ selection: selectionOf(["g"]), objects: { g, c } }),
 					"label.fill",
 					"#112233",
 				);
-				expect(
-					(objects["c"] as unknown as { label: { fill: string } }).label.fill,
-				).toBe("#112233");
+				expect((objects["c"] as ConnectorState).text.label.fill).toBe(
+					"#112233",
+				);
 			});
 
 			it("a name nobody declares applies to nothing", () => {
@@ -302,19 +304,25 @@ describe("applyStyleAction", () => {
 
 		describe("every declared style entry (registry-driven)", () => {
 			/**
-			 * Every kind a built-in type declares in its own table, with the fields
-			 * the entry writes (StyleEntry.fields) — the real bundle wiring, so a new
-			 * declaration is covered without this suite being touched.
+			 * Every kind a built-in type declares in its own table beyond the ones its
+			 * features derive, with the fields the entry writes (StyleEntry.fields) —
+			 * the real bundle wiring, so a new declaration is covered without this
+			 * suite being touched. A declaration replacing a derived kind (the
+			 * connector's `textContent`) is named by no property path, and is held by
+			 * its own table's suite instead (connectorStyleTable.test.ts).
 			 */
 			const DECLARED_ENTRIES = Object.entries(
 				BUILTIN_OBJECT_DEFINITIONS,
-			).flatMap(([type, definition]) =>
-				Object.entries(definition.styleEntries ?? {}).map(([kind, entry]) => ({
-					type,
-					kind,
-					fields: entry?.fields ?? [],
-				})),
-			);
+			).flatMap(([type, definition]) => {
+				const derivedKinds = coreStyleTable(definition.features);
+				return Object.entries(definition.styleEntries ?? {})
+					.filter(([kind]) => !(kind in derivedKinds))
+					.map(([kind, entry]) => ({
+						type,
+						kind,
+						fields: entry?.fields ?? [],
+					}));
+			});
 
 			/**
 			 * A string every declared type reads as a value of its own: a number parses
@@ -342,12 +350,25 @@ describe("applyStyleAction", () => {
 					object,
 				);
 
+			/**
+			 * Where a kind lands in the state: the dotted path it is named by, but for
+			 * a connector's label the label's text slot, which the kind still names by
+			 * the doc field (CONNECTOR_STYLE_TABLE).
+			 */
+			const statePathOf = (
+				type: string,
+				path: readonly string[],
+			): readonly string[] =>
+				type === "connector" && path[0] === "label"
+					? ["text", "label", path[1]]
+					: path;
+
 			it("the wiring exposes at least one declared entry (e.g. connector label.*)", () => {
 				expect(DECLARED_ENTRIES.length).toBeGreaterThan(0);
 			});
 
 			for (const { type, kind, fields } of DECLARED_ENTRIES) {
-				const path = kind.split(".");
+				const path = statePathOf(type, kind.split("."));
 
 				it(`${type} / ${kind}: lands on the declaring shape, in the field the entry states`, () => {
 					const o1 = {
@@ -363,8 +384,9 @@ describe("applyStyleAction", () => {
 					);
 					expect(readAtPath(objects["o1"], path)).toBeDefined();
 					// What the entry writes is what it said it would (the registration
-					// check holds the other half: that the type's doc may hold it).
-					expect(fields).toEqual([path[0]]);
+					// check holds the other half: that the type's doc may hold it): the
+					// doc field the kind is named by.
+					expect(fields).toEqual([kind.split(".")[0]]);
 				});
 
 				it(`${type} / ${kind}: no-op on a shape that does not declare it (rect)`, () => {

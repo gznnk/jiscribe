@@ -1,12 +1,13 @@
 import { isPoly } from "@jiscribe/doc/model/objects/types/Poly";
 import type { Point } from "@jiscribe/geometry";
 
+import { VERTEX_PART_KIND } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import { parsePartAddress } from "../../../../../rendering/objects/utils/partAddress";
 import type {
 	CanvasControllerState,
 	SnapFeedback,
 } from "../../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../../registries/ICanvasRegistries";
-import { VERTEX_PART_KIND } from "../../../../selection/partKinds/vertexPartKind";
 import { claimDrag } from "../../../../utils/claimDrag";
 import { closeStencilPopups } from "../../../../utils/closeStencilPopups";
 import { commitEditIfChanged } from "../../../../utils/commitEdit";
@@ -16,7 +17,6 @@ import { writeDragFeedback } from "../../../../utils/writeDragFeedback";
 import { ControlStrategy } from "../../../registry/ControlStrategy";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
 import { applyAxisLock } from "../../utils/axisLock";
-import { parsePartAddress } from "../../utils/partAddress";
 import { selectPartByClick } from "../../utils/selectPartByClick";
 import { excludeCenterCandidates } from "../../utils/snap/excludeCenterCandidates";
 import {

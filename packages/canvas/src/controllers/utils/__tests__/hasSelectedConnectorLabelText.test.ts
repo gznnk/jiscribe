@@ -1,21 +1,22 @@
+import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { hasSelectedConnectorLabelText } from "../hasSelectedConnectorLabelText";
 
-const objectsOf = (connector: Record<string, unknown>) =>
-	({ c1: { id: "c1", type: "connector", ...connector } }) as unknown as Record<
-		string,
-		ObjectState
-	>;
+const objectsOf = (label: ConnectorLabel | undefined) =>
+	({
+		c1: { id: "c1", type: "connector", ...connectorLabelToState(label) },
+	}) as unknown as Record<string, ObjectState>;
 
 describe("hasSelectedConnectorLabelText", () => {
 	it("is true for a selected connector whose label has text", () => {
 		expect(
 			hasSelectedConnectorLabelText({
 				selection: selectionOf(["c1"]),
-				objects: objectsOf({ label: { text: "Yes" } }),
+				objects: objectsOf({ text: "Yes" }),
 			}),
 		).toBe(true);
 	});
@@ -24,7 +25,7 @@ describe("hasSelectedConnectorLabelText", () => {
 		expect(
 			hasSelectedConnectorLabelText({
 				selection: selectionOf(["c1"]),
-				objects: objectsOf({ label: { text: "" } }),
+				objects: objectsOf({ text: "" }),
 			}),
 		).toBe(false);
 	});
@@ -33,7 +34,7 @@ describe("hasSelectedConnectorLabelText", () => {
 		expect(
 			hasSelectedConnectorLabelText({
 				selection: selectionOf(["c1"]),
-				objects: objectsOf({}),
+				objects: objectsOf(undefined),
 			}),
 		).toBe(false);
 	});
@@ -51,7 +52,7 @@ describe("hasSelectedConnectorLabelText", () => {
 		expect(
 			hasSelectedConnectorLabelText({
 				selection: selectionOf([]),
-				objects: objectsOf({ label: { text: "Yes" } }),
+				objects: objectsOf({ text: "Yes" }),
 			}),
 		).toBe(false);
 	});

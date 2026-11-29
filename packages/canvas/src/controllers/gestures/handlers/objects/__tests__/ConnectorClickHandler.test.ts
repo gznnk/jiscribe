@@ -1,9 +1,15 @@
-import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
+import {
+	CONNECTOR_LABEL_DEFAULTS,
+	type ConnectorLabel,
+	CONNECTOR_LABEL_TEXT_SLOT_ID,
+} from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import type { Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
 import { LINE_HIT_STROKE_WIDTH } from "../../../../../rendering/objects/utils/hitStrokeWidth";
-import type { ConnectorState } from "../../../../../states/objects/connector/ConnectorState";
+import { textSlotPart } from "../../../../../rendering/objects/utils/partAddress";
+import { connectorLabelToState } from "../../../../../states/objects/connector/ConnectorMapper";
+import { type ConnectorState } from "../../../../../states/objects/connector/ConnectorState";
 import { outlinedPlugin } from "../../../../__tests__/support/outlinedPlugin";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
 import { createCanvasRegistries } from "../../../../registries/createCanvasRegistries";
@@ -26,7 +32,7 @@ const makeConnector = (id: string, labelText: string): ConnectorState =>
 		type: "connector",
 		source: { owner: { id: "a" }, anchor: { kind: "center" } },
 		target: { owner: { id: "b" }, anchor: { kind: "center" } },
-		label: { text: labelText },
+		...connectorLabelToState({ text: labelText }),
 	}) as unknown as ConnectorState;
 
 /** State with two connectors and no active edit session. */
@@ -57,14 +63,17 @@ const makeEditState = (
 		selection: selectionOf([editingId], connectorLabelPartSelection()),
 		mode: {
 			kind: "textEdit",
-			draft: { kind: "connectorLabel", text: pendingText },
+			draft: { text: pendingText },
 		},
 	}) as unknown as CanvasControllerState;
+
+/** The address the label box carries, and no action (ConnectorLabel); the line carries none. */
+const LABEL_BOX_PART = textSlotPart(CONNECTOR_LABEL_TEXT_SLOT_ID);
 
 const makeEvent = (
 	type: "pressed" | "click" | "doubleClick",
 	targetId: string,
-	targetAction?: string,
+	targetPart?: string,
 	last: Point = { x: 0, y: 0 },
 	pointerType?: string,
 ): CanvasEvent =>
@@ -72,7 +81,7 @@ const makeEvent = (
 		type,
 		targetKind: "connector",
 		targetId,
-		targetAction,
+		targetPart,
 		start: last,
 		last,
 		button: 0,
@@ -81,12 +90,22 @@ const makeEvent = (
 	}) as unknown as CanvasEvent;
 
 const labelText = (state: CanvasControllerState, id: string) =>
-	(state.objects[id] as ConnectorState).label?.text;
+	(state.objects[id] as ConnectorState).text.label.text;
 
-/** The pending placement carried by the label editing session, if any. */
+/**
+ * The placement the label editing session carries for a label being created
+ * (its slot fields written alongside the text), a key left out read as its default; undefined
+ * when it carries none.
+ */
 const pendingPlacement = (state: CanvasControllerState) => {
-	const draft = readTextEditDraft(state);
-	return draft?.kind === "connectorLabel" ? draft.placement : undefined;
+	const slotFields = readTextEditDraft(state)?.slotFieldsAlongsideText as
+		Pick<ConnectorLabel, "position" | "offset"> | undefined;
+	return slotFields === undefined
+		? undefined
+		: {
+				position: slotFields.position ?? CONNECTOR_LABEL_DEFAULTS.position,
+				offset: slotFields.offset ?? CONNECTOR_LABEL_DEFAULTS.offset,
+			};
 };
 
 describe("ConnectorClickHandler - double click edit target", () => {
@@ -103,11 +122,10 @@ describe("ConnectorClickHandler - double click edit target", () => {
 	it("with a committed label, a double click on the label box opens the editor prefilled", () => {
 		const next = ConnectorClickHandler.handle(
 			makeState("Yes"),
-			makeEvent("doubleClick", "c1", "label"),
+			makeEvent("doubleClick", "c1", LABEL_BOX_PART),
 			registries,
 		);
 		expect(readTextEditDraft(next)).toEqual({
-			kind: "connectorLabel",
 			text: "Yes",
 		});
 		expect(next.selection.objectIds).toEqual(["c1"]);
@@ -120,7 +138,6 @@ describe("ConnectorClickHandler - double click edit target", () => {
 			registries,
 		);
 		expect(readTextEditDraft(next)).toEqual({
-			kind: "connectorLabel",
 			text: "",
 		});
 		expect(next.selection.objectIds).toEqual(["c1"]);
@@ -140,7 +157,7 @@ describe("ConnectorClickHandler - placement of the label being created", () => {
 			source: { anchor: { kind: "free", point: { x: 0, y: 0 } } },
 			target: { anchor: { kind: "free", point: { x: 200, y: 0 } } },
 			routing: "straight",
-			...(label ? { label } : {}),
+			...connectorLabelToState(label),
 		}) as unknown as ConnectorState;
 
 	const stateWith = (label?: ConnectorLabel): CanvasControllerState =>
@@ -152,20 +169,19 @@ describe("ConnectorClickHandler - placement of the label being created", () => {
 	const dblclickAt = (
 		state: CanvasControllerState,
 		last: Point,
-		targetAction?: string,
+		targetPart?: string,
 	) =>
 		ConnectorClickHandler.handle(
 			state,
-			makeEvent("doubleClick", "c1", targetAction, last),
+			makeEvent("doubleClick", "c1", targetPart, last),
 			registries,
 		);
 
 	it("projects the clicked point onto the path", () => {
 		const next = dblclickAt(stateWith(), { x: 150, y: 0 });
 		expect(readTextEditDraft(next)).toEqual({
-			kind: "connectorLabel",
 			text: "",
-			placement: { position: 0.75, offset: 0 },
+			slotFieldsAlongsideText: { position: 0.75 },
 		});
 	});
 
@@ -228,7 +244,8 @@ describe("ConnectorClickHandler - placement of the label being created", () => {
 
 		const next = dblclickAt(state, { x: 0, y: 275 });
 
-		expect(pendingPlacement(next)?.position).toBeCloseTo(250 / 475, 5);
+		// Rounded as the document stores it (applyLabelPlacement).
+		expect(pendingPlacement(next)?.position).toBeCloseTo(250 / 475, 4);
 	});
 
 	it("writes nothing to the connector until the edit is committed", () => {
@@ -237,7 +254,7 @@ describe("ConnectorClickHandler - placement of the label being created", () => {
 		expect(next.objects).toBe(state.objects);
 	});
 
-	it("overrides the placement left on an emptied label by an external document", () => {
+	it("places a label emptied in an external document at the click, its stored placement dropped on load", () => {
 		const next = dblclickAt(
 			stateWith({ text: "", position: 0.2, offset: 30, fill: "#dc2626" }),
 			{ x: 150, y: 0 },
@@ -249,10 +266,9 @@ describe("ConnectorClickHandler - placement of the label being created", () => {
 		const next = dblclickAt(
 			stateWith({ text: "Yes" }),
 			{ x: 150, y: 0 },
-			"label",
+			LABEL_BOX_PART,
 		);
 		expect(readTextEditDraft(next)).toEqual({
-			kind: "connectorLabel",
 			text: "Yes",
 		});
 		expect(pendingPlacement(next)).toBeUndefined();
@@ -307,7 +323,7 @@ describe("ConnectorClickHandler - picking the label", () => {
 	it("a click on the label box selects the connector and picks its label", () => {
 		const next = ConnectorClickHandler.handle(
 			makeState("Yes"),
-			makeEvent("click", "c1", "label"),
+			makeEvent("click", "c1", LABEL_BOX_PART),
 			registries,
 		);
 		expect(next.selection).toEqual(

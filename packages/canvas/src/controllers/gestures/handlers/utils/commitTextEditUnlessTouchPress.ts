@@ -1,5 +1,6 @@
 import { commitTextEditIntoDragSnapshot } from "./commitTextEditIntoDragSnapshot";
 import type { CanvasControllerState } from "../../../CanvasTypes";
+import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import type { CanvasEvent } from "../../registry/GestureHandlerTypes";
 
 /**
@@ -15,11 +16,13 @@ import type { CanvasEvent } from "../../registry/GestureHandlerTypes";
  * @param state - Current controller state; returned as-is when the commit is
  *   deferred or no edit is active.
  * @param event - The routed event; only pointerType and type are consulted.
+ * @param registries - The canvas's registries, handed on to the commit (commitTextEditIfNeeded)
  */
 export const commitTextEditUnlessTouchPress = (
 	state: CanvasControllerState,
 	event: CanvasEvent,
+	registries: Pick<ICanvasRegistries, "objectPartKind">,
 ): CanvasControllerState =>
 	event.pointerType === "touch" && event.type === "pressed"
 		? state
-		: commitTextEditIntoDragSnapshot(state);
+		: commitTextEditIntoDragSnapshot(state, registries);

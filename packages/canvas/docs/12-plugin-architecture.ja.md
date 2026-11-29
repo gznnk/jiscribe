@@ -287,12 +287,13 @@ mixed になれる（[スタイルシステム](./10-style-properties.ja.md) 参
   `PropertyCommandGrid` / `PropertyCommandButton`・`resolveCommandLabel`・
   `commandAction` で組む。ObjectMenu も項目を同じ規則で絞る
 
-**`propertyPanel` のセクション表示。**セクションは `isShown(selection)` を持てる。
-描く前に、行が読むのと同じ選択の切片（`PropertyPanelSelection`）を渡して
-尋ねられる。全ての行が null を返す
+**セクションの表示（`propertyPanel` と `menu`）。**どちらのセクションも `isShown(selection)` を
+持てる。行が読むのと同じ選択の切片（`PropertyPanelSelection` / `ObjectMenuSelection`）を渡して
+尋ねられる。尋ねるのは選択した型ごとの節に対して、複数の型を AND マージする前なので、選択した
+型のどれか 1 つが断った節は、型の並び順にかかわらずその選択には出ない。全ての行が null を返す
 セクションにはこれが要る。行は自分で消えるが、アコーディオンの見出しだけが空の中身の
-上に残るためである。コア自身の用例はコネクターの「ラベル」「ラベルの枠線」セクションで、ラベルに
-文字があるときだけ出る。省略は常に出す。
+上に残るためである。コア自身の用例は、両方の面でのコネクターの文字の節と、サイドバーの
+「ラベル」「ラベルの枠線」セクションで、ラベルに文字があるときだけ出る。省略は常に出す。
 
 実例は `plugins/container-shapes` である。自前のスタイル 2 つを自分の表
 （`src/style/containerStyleEntries.ts`）として宣言し、`createFrameObjectDefinition` の
@@ -384,9 +385,13 @@ COW 書き戻し・エッジスクロール解除は内部 adapter が肩代わ�
 `connectPointRemap` と同じ写像で、キャンバス側では `remapConnectorEnds` が
 適用する。組み込みの `vertex` が
 実例で、polyline / polygon / connector がそれぞれ、削除を断る頂点数の下限とともに
-宣言している。`features.text` を持つ型には `"textSlot"` の種別が宣言なしで
+宣言している。テキスト編集の確定でスロットが無くなる（`"textSlot"` 種別の `has` が
+確定前に真・確定後に偽。コネクタのラベルを空にしたとき）なら、そのスロットを Delete
+したのと同じ結果になる。種別の `delete` には確定前のオブジェクトを渡し、断るか宣言が
+無ければ書いた文字をそのまま採る。`features.text` を持つ型には `"textSlot"` の種別が宣言なしで
 付き、部分 id は自分の `text` のキーになる（1 ボディの型なら `body` だけで、テキスト
-編集中はこのスロットが選ばれている）。自分で `"textSlot"` を宣言すれば、
+編集中はこのスロットが選ばれている）。`"pathLabel"` の型（コネクタだけで、ほかの型は拒否する）
+には、ラベルを経路に沿って置くラベル自身の種別が付く。自分で `"textSlot"` を宣言すれば、
 衝突ではなくその既定を置き換える。core が導くものを残して足りない分だけ足すなら、
 `createTextSlotPartKindDefinition()` を spread する（表は `range` と
 `delete` を足し、`styleIntentKinds` に fill を足している）。スロットの置き場所は
@@ -395,24 +400,35 @@ COW 書き戻し・エッジスクロール解除は内部 adapter が肩代わ�
 枠が出る。
 
 部分を押せるようにするには、その要素の `data-part` に `<kind>:<partId>` の住所を
-書くだけでよい（`controllers/gestures/handlers/utils/partAddress.ts`。テキストスロットの
+書くだけでよい（`rendering/objects/utils/partAddress.ts`。テキストスロットの
 組み立て関数は `@jiscribe/canvas` の `textSlotPart`）。`data-part` が運ぶのはこの住所
 だけで、押すと何かが始まる要素——メニューの行や選択コントロールのハンドル——は
 代わりに `data-action` を持つ。メニュー用の文字列は `@jiscribe/canvas/unstable` の
 `commandAction` / `toggleAction` / `setAction` / `sliderAction` で組む（文法は
 `04-gesture-system.ja.md`）。
 
-選択に関わる宣言は 5 つあり、どれも省略できる。
+選択に関わる宣言は 6 つあり、どれも省略できる。
 
-- `region` — 部分のオブジェクトローカル座標での矩形。宣言した種別は、選ばれた部分
-  ごとに枠が描かれ、持ち主自身の枠は描かない。null を返した部分は枠を描かない。
+- `region` — 持ち主の箱の中での部分の矩形。持ち主のローカル座標で、持ち主だけから
+  答える。宣言した種別（`place` を宣言した種別も）は、選ばれた部分ごとに枠が描かれ、
+  持ち主自身の枠は描かない。null を返した部分は枠を描かない。
   枠が 1 つでも描かれている間は、それと競う transform のハンドルが隠れる。
   `vertex` は宣言しない（頂点には自前のハンドルがある）ので、枠もハンドルの隠れも
-  起きない。コネクタの `connectorLabel` も宣言しない。ラベルの箱はコネクタ単体ではなく
-  解決済みの経路から決まるので、枠はコネクタ自身のコントロールが描く
+  起きない。答えるのは変形済みの箱を持つ持ち主の部分だけで、描画側からも呼ばれる
 - `regions` — 全部分の矩形を 1 回で返す（部分 id がキー、座標は `region` と同じ）。
-  1 つの部分を置くのに全体のレイアウトが要る種別（表のセル）向け。両方を宣言した
+  1 つの部分を置くのに全体のレイアウトが要る種別（表のセル）向け。`region` を宣言
+  しない `"textSlot"` 種別は各スロットの `region` をこれから答える。両方を宣言した
   種別は、どちらからも同じ矩形を答える
+- `place` — 部分のキャンバス上の置き場所。部分が持ち主自身の箱の中に割り付けられない
+  種別向けで、`{ region, transform }`（矩形と、それをワールド座標へ運ぶ変換）を返す。
+  いま置き場所が無い部分には null を返す。第 3 引数 `context: { objects }`
+  （`ObjectPartPlacementContext`）は、他のオブジェクトに対して置く部分を求める材料。
+  コネクタのラベルがその例で、`"textSlot"` 種別は `place` だけを宣言し、両端の載る
+  オブジェクトの間に引いた経路上のラベルの箱を、恒等変換のワールド座標で答える。
+  省略すれば、置き場所は `region` を持ち主の変換で運んだもの。変形済みの箱を持たない
+  型で `region` だけを宣言した種別は、部品を置こうとした時点で throw する。部分の置き場所を尋ねる
+  読み手（部分の枠・エディタの配置・オブジェクトメニューの位置・選んだ部分を見せる
+  スクロール）はどれも、この選択をするレジストリの `resolvePlacement` を通す
 - `list` — その時点の全部分 id。Tab が巡る順序で、Shift クリックで伸ばした範囲の
   既定の解決（アンカーとフォーカスの間の区間）もこの順序で取る
 - `range` — アンカーとフォーカスから範囲に含まれる部分を返す。部分が一列に並ばない
@@ -447,7 +463,8 @@ pick へのスタイルに関わる宣言がさらに 2 つある。
   （`TEXT_STYLE_INTENT_KINDS`）を宣言している
 - `textSlotIds` — この種別の pick が届くテキストスロット。範囲を展開済みの、pick が覆う
   id を受け取る。文字系のエントリはこのスロットに書き、ここから読む
-  （`resolveTextSlotIds`）。省略すれば pick は全スロットに届く。`"textSlot"` は選ばれた
+  （`resolveTextSlotIds`）。省略すれば pick は、型の `"textSlot"` の種別が挙げる全スロットに
+  届く。`"textSlot"` は選ばれた
   スロットそのものを答える
 
 表の `row` / `column` は両方を宣言する。トラックの pick はセルの pick と同じく文字系の

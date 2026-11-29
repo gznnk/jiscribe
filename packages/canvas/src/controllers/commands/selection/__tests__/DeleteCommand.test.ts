@@ -1,6 +1,11 @@
+import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
+import {
+	connectorToDoc,
+	connectorLabelToState,
+} from "../../../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
 import type { PolylineState } from "../../../../states/objects/primitives/polyline/PolylineState";
@@ -231,14 +236,14 @@ describe("DeleteCommand", () => {
 	});
 
 	describe("connector label deletion", () => {
-		const labeledConnector = (label: ConnectorState["label"]): ConnectorState =>
+		const labeledConnector = (label: ConnectorLabel): ConnectorState =>
 			({
 				id: "c1",
 				type: "connector",
 				points: [],
 				source: { anchor: { kind: "free", point: { x: 0, y: 0 } } },
 				target: { anchor: { kind: "free", point: { x: 200, y: 0 } } },
-				label,
+				...connectorLabelToState(label),
 			}) as unknown as ConnectorState;
 
 		it("takes the picked label away in one commit, leaving the connector selected with nothing picked", () => {
@@ -253,10 +258,9 @@ describe("DeleteCommand", () => {
 			expect(DeleteCommand.canExecute(state, registries)).toBe(true);
 			const next = DeleteCommand.execute(state, registries);
 
-			expect((next.objects["c1"] as ConnectorState).label).toEqual({
-				text: "",
-				fill: "#fff",
-			});
+			expect(
+				connectorToDoc(next.objects["c1"] as ConnectorState).label,
+			).toEqual({ text: "", fill: "#fff" });
 			expect(next.rootIds).toEqual(["c1"]);
 			expect(next.selection).toEqual(selectionOf(["c1"]));
 			expect(next.commitVersion).toBe(1);
@@ -269,8 +273,10 @@ describe("DeleteCommand", () => {
 				selection: selectionOf(["c1"], connectorLabelPartSelection()),
 			});
 			const next = DeleteCommand.execute(state, registries);
-			expect(next.objects["c1"]).not.toHaveProperty("label");
 			expect(next.objects["c1"]).toBeDefined();
+			expect(
+				connectorToDoc(next.objects["c1"] as ConnectorState),
+			).not.toHaveProperty("label");
 		});
 	});
 

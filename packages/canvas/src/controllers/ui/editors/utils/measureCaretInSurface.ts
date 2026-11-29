@@ -47,12 +47,12 @@ const toTextAlign = (cssTextAlign: string): TextAlign => {
  * Everything but the caret itself is read back off the element (font, padding,
  * alignment), so the measurement follows whatever the editor styled the surface
  * with; the caret's place inside the text is computed rather than read from the
- * DOM, which keeps one code path for the connector label's textarea and the shape
- * editor's contenteditable div. Nothing is written: scrolling the surface to the
+ * DOM.
+ * Nothing is written: scrolling the surface to the
  * result is scrollSurfaceToCaret, and placing it relative to the offset parent is
  * readCaretLocalRect.
  *
- * @param surface - The element being edited (a textarea or a contenteditable div); must be laid out (a mounted, non-hidden element), since its content width is what the text wraps in
+ * @param surface - The element being edited (the editor's contenteditable div); must be laid out (a mounted, non-hidden element), since its content width is what the text wraps in
  * @param target - The caret offset and the body it indexes; the body's own runs override the element's font where they set one
  * @returns The caret's line box, or null when the element carries no readable font size
  */

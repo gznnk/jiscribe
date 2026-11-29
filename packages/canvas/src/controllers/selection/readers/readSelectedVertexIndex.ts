@@ -1,6 +1,6 @@
+import { VERTEX_PART_KIND } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { CanvasSelection } from "../CanvasSelection";
 import { readActivePartFocusId } from "./readActivePartFocusId";
-import { VERTEX_PART_KIND } from "../partKinds/vertexPartKind";
 
 /**
  * The vertex picked on one object, as the index into its `points` — the one

@@ -160,8 +160,7 @@ export type RevertHistoryAction = {
 /**
  * Update text edit action - updates text during editing. The editor reports the
  * whole edited body as it reads back off its surface, styling included
- * (readEditableRichText), so the draft holds exactly what is on screen; a
- * connector label editor reports a plain string, the only form its label holds.
+ * (readEditableRichText), so the draft holds exactly what is on screen.
  */
 export type UpdateTextEditAction = {
 	type: "UPDATE_TEXT_EDIT";

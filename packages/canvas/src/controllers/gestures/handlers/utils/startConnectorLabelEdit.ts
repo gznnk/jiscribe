@@ -1,3 +1,5 @@
+import { CONNECTOR_LABEL_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
+
 import { SNAP_THRESHOLD_PX } from "./snap/findSnap";
 import { snapLabelOffsetToLine } from "./snapLabelOffsetToLine";
 import {
@@ -5,10 +7,15 @@ import {
 	type ConnectorLabelPlacement,
 } from "../../../../rendering/objects/connector/geometry/label/calcConnectorLabelPlacement";
 import { LINE_HIT_STROKE_WIDTH } from "../../../../rendering/objects/utils/hitStrokeWidth";
-import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
+import {
+	hasConnectorLabelText,
+	readConnectorLabel,
+	type ConnectorState,
+} from "../../../../states/objects/connector/ConnectorState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
-import { createConnectorLabelPartSelection } from "../../../selection/partKinds/connectorLabelPartKind";
+import { selectTextSlot } from "../../../selection/writers/selectTextSlot";
+import { createLabelPlacementSlotFields } from "../../../utils/applyLabelPlacement";
 import { collectConnectorPoints } from "../../../utils/calcConnectorBoundingBox";
 import { closeStencilPopups } from "../../../utils/closeStencilPopups";
 import type { CanvasEvent } from "../../registry/GestureHandlerTypes";
@@ -22,11 +29,9 @@ import type { CanvasEvent } from "../../registry/GestureHandlerTypes";
  * the label on the line, at any zoom and on any shape. The label drag keeps the
  * plain zoom-scaled threshold, its aim not being confined to the band.
  *
- * Only called for a connector without label text, so any placement the label
- * still carries belongs to a deleted label and is overridden. Emptying a label
- * through the editor drops its placement (commitTextEditIfNeeded), so one only
- * reaches here from an externally authored document. Returns null when the path
- * cannot be resolved, leaving the label's own values in charge.
+ * Only called for a connector without label text, which holds no placement
+ * (ConnectorState). Returns null when the path cannot be resolved, leaving the
+ * label on the default placement.
  *
  * @param state Canvas state, read for the objects (endpoint resolution) and the zoom
  * @param connector Connector whose line was double-clicked
@@ -67,13 +72,15 @@ const calcPendingLabelPlacement = (
 /**
  * Shared doubleClick entry for starting connector label editing. Selects the
  * connector, then starts editing depending on whether a committed label exists:
- * no label → editing starts with the clicked point as the pending placement;
+ * no label → editing starts with the clicked point as the pending placement
+ * (the draft's slot fields written alongside the text, createLabelPlacementSlotFields);
  * label present → editing starts only when the label box itself was hit,
- * otherwise the double click just selects. Editing picks the label below the
- * connector (see CanvasMode); a double click that just selects picks nothing.
+ * otherwise the double click just selects. Editing picks the label's text slot
+ * below the connector (see CanvasMode); a double click that just selects picks
+ * nothing.
  *
  * Reached from two targets: the connector itself (ConnectorClickHandler, label
- * hit = targetAction "label") and the waypoint-insert handle sitting on the path
+ * hit = isConnectorLabelPart) and the waypoint-insert handle sitting on the path
  * (ConnectorVertexInsertHandler, label hit resolved from the hover stack — the
  * handle covers the box at the default midpoint placement, so the recognizer
  * pairs the clicks but the pressed action cannot tell what is underneath).
@@ -100,7 +107,7 @@ export const startConnectorLabelEdit = (
 		return state;
 	}
 	const connectorState = connector as ConnectorState;
-	const labelText = connectorState.label?.text ?? "";
+	const hasLabelText = hasConnectorLabelText(connectorState);
 	const selectedState = {
 		...state,
 		selection: { objectIds: [connectorId], part: null },
@@ -109,34 +116,38 @@ export const startConnectorLabelEdit = (
 		objectMenuOpenId: null,
 		...closeStencilPopups(),
 	};
-	if (labelText !== "" && !isLabelBoxHit) {
+	if (hasLabelText && !isLabelBoxHit) {
 		return selectedState;
 	}
 	// A label being created starts where it was clicked; an existing one is
 	// edited in place.
-	const placement =
-		labelText === ""
-			? calcPendingLabelPlacement(
-					selectedState,
-					connectorState,
-					event,
-					registries,
-				)
-			: null;
+	const placement = hasLabelText
+		? null
+		: calcPendingLabelPlacement(
+				selectedState,
+				connectorState,
+				event,
+				registries,
+			);
 	return {
 		...selectedState,
-		// The owner is the connector written just above, its label picked below
-		// it (see CanvasMode).
-		selection: {
-			objectIds: selectedState.selection.objectIds,
-			part: createConnectorLabelPartSelection(),
-		},
+		// The owner is the connector written just above, its label's slot picked
+		// below it (see CanvasMode).
+		selection: selectTextSlot(
+			selectedState.selection,
+			connectorState,
+			CONNECTOR_LABEL_TEXT_SLOT_ID,
+		),
 		mode: {
 			kind: "textEdit",
 			draft: {
-				kind: "connectorLabel",
-				text: labelText,
-				...(placement ? { placement } : {}),
+				text: readConnectorLabel(connectorState).text,
+				...(placement
+					? {
+							slotFieldsAlongsideText:
+								createLabelPlacementSlotFields(placement),
+						}
+					: {}),
 			},
 		},
 	};

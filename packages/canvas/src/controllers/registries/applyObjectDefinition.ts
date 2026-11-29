@@ -3,7 +3,11 @@ import { calcEllipseTextRegion } from "@jiscribe/doc/model/objects/primitives/el
 import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
 import type { TextSlotStyle } from "@jiscribe/doc/model/objects/types/text/TextSlot";
 import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import { isCaptionText } from "@jiscribe/doc/model/objects/types/text/TextType";
+import type { TextType } from "@jiscribe/doc/model/objects/types/text/TextType";
+import {
+	hasRootTextField,
+	isCaptionText,
+} from "@jiscribe/doc/model/objects/types/text/TextType";
 import { collectStyleKeys } from "@jiscribe/doc/model/objects/utils/collectStyleKeys";
 import { builtinObjectDocDefinitions } from "@jiscribe/doc/plugin/builtinObjectDocDefinitions";
 import { resolveAutoHeightPaddingEm } from "@jiscribe/doc/text/block/autoHeightComfortPadding";
@@ -27,6 +31,7 @@ import { Polyline } from "../../rendering/objects/primitives/Polyline";
 import { Rect } from "../../rendering/objects/primitives/Rect";
 import { Svg } from "../../rendering/objects/primitives/Svg";
 import { Text } from "../../rendering/objects/primitives/Text";
+import { TEXT_SLOT_PART_KIND } from "../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectPartKindDefinition } from "../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectVisualBoundsCalculator } from "../../rendering/objects/registry/ObjectVisualBoundsRegistry";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
@@ -99,14 +104,10 @@ import {
 	rotateByGroup as textRotateByGroup,
 	transformByGroup as textTransformByGroup,
 } from "../behaviors/primitives/TextController";
-import {
-	CONNECTOR_LABEL_PART_KIND,
-	createConnectorLabelPartKindDefinition,
-} from "../selection/partKinds/connectorLabelPartKind";
+import { createConnectorLabelTextSlotPartKind } from "../selection/partKinds/connectorLabelTextSlotPartKind";
 import {
 	createTextSlotPartKindDefinition,
 	placeTextSlotRegions,
-	TEXT_SLOT_PART_KIND,
 } from "../selection/partKinds/textSlotPartKind";
 import { createVertexPartKindDefinition } from "../selection/partKinds/vertexPartKind";
 import { CONNECTOR_STYLE_TABLE } from "../style/tables/connectorStyleTable";
@@ -114,12 +115,8 @@ import { coreStyleTable } from "../style/tables/coreStyleTable";
 import type { ObjectTransformHandles } from "../ui/controls/ObjectTransformHandlesRegistry";
 import {
 	ConnectorLabelBackgroundColorMenu,
-	LabelBoldMenu,
 	LabelBorderColorMenu,
 	LabelBorderStyleMenu,
-	LabelFontColorMenu,
-	LabelFontFamilyMenu,
-	LabelFontSizeMenu,
 } from "../ui/menu/ObjectMenu/items/LabelStyleMenu";
 import { RoutingMenu } from "../ui/menu/ObjectMenu/items/RoutingMenu";
 import { createDefaultMenu } from "../ui/menu/ObjectMenu/utils/createDefaultMenu";
@@ -127,10 +124,6 @@ import {
 	ConnectorLabelBorderColorItem,
 	ConnectorLabelBorderTypeItem,
 	ConnectorLabelBorderWidthItem,
-	ConnectorLabelFontColorItem,
-	ConnectorLabelFontFamilyItem,
-	ConnectorLabelFontSizeItem,
-	ConnectorLabelStyleItem,
 } from "../ui/menu/PropertyPanel/items/ConnectorLabelItems";
 import { ConnectorResetRouteItem } from "../ui/menu/PropertyPanel/items/ConnectorResetRouteItem";
 import { ConnectorRoutingItem } from "../ui/menu/PropertyPanel/items/ConnectorRoutingItem";
@@ -275,10 +268,10 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		// `points` holds the waypoints between the two endpoints, not the whole
 		// route: the endpoints are not among them, so there is no floor — a
 		// connector with no waypoint left is the straight route it started as.
-		partKinds: [
-			createVertexPartKindDefinition<ConnectorState>(0),
-			createConnectorLabelPartKindDefinition(),
-		],
+		// Its label's text slot kind comes with its `features.text: "pathLabel"`
+		// (applyObjectDefinition), which has the registries the label's box is
+		// routed through.
+		partKinds: [createVertexPartKindDefinition<ConnectorState>(0)],
 		styleEntries: CONNECTOR_STYLE_TABLE,
 		menu: [
 			{
@@ -297,10 +290,11 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 				id: "line",
 				items: [{ type: "lineColor" }, { type: "lineStyle" }],
 			},
-			// Label styles. Each item renders null while the connector has no label text,
-			// so both sections collapse via ObjectMenuSection's `:empty`.
-			// Following the shapes, split into background/border (style) and text (text) sections.
-			// Each names the label's part kind, so they are what stays while the label is picked.
+			// The label's box. Each item renders null while the connector has no
+			// label text, so the section collapses via ObjectMenuSection's `:empty`.
+			// Following the shapes, its background and border sit apart from its
+			// text, which takes the core text items. Each names the text slot kind
+			// the label is picked as, so they are what stays while the label is picked.
 			{
 				id: "label-style",
 				items: [
@@ -308,60 +302,39 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 						type: "custom",
 						id: "label-bg-color",
 						component: ConnectorLabelBackgroundColorMenu,
-						pickedPartKinds: [CONNECTOR_LABEL_PART_KIND],
+						pickedPartKinds: [TEXT_SLOT_PART_KIND],
 					},
 					{
 						type: "custom",
 						id: "label-border-color",
 						component: LabelBorderColorMenu,
-						pickedPartKinds: [CONNECTOR_LABEL_PART_KIND],
+						pickedPartKinds: [TEXT_SLOT_PART_KIND],
 					},
 					{
 						type: "custom",
 						id: "label-border-style",
 						component: LabelBorderStyleMenu,
-						pickedPartKinds: [CONNECTOR_LABEL_PART_KIND],
+						pickedPartKinds: [TEXT_SLOT_PART_KIND],
 					},
 				],
 			},
+			// The label's text: no alignment, a `"pathLabel"` text taking none
+			// (textStyleKeysOf). Offered only while there is label text to style.
 			{
-				id: "label-text",
-				items: [
-					{
-						type: "custom",
-						id: "label-font-family",
-						component: LabelFontFamilyMenu,
-						pickedPartKinds: [CONNECTOR_LABEL_PART_KIND],
-					},
-					{
-						type: "custom",
-						id: "label-font-size",
-						component: LabelFontSizeMenu,
-						pickedPartKinds: [CONNECTOR_LABEL_PART_KIND],
-					},
-					{
-						type: "custom",
-						id: "label-font-color",
-						component: LabelFontColorMenu,
-						pickedPartKinds: [CONNECTOR_LABEL_PART_KIND],
-					},
-					{
-						type: "custom",
-						id: "label-bold",
-						component: LabelBoldMenu,
-						pickedPartKinds: [CONNECTOR_LABEL_PART_KIND],
-					},
-				],
+				id: "text",
+				isShown: hasSelectedConnectorLabelText,
+				items: [{ type: "font" }, { type: "textFormat" }],
 			},
 		],
-		// The connector states its own sidebar because neither half follows
-		// from its features: the routing row is a shape of the line rather
-		// than a style of it, and the label is a text box the type carries
-		// under `label` that no feature speaks for. The label takes two
-		// sections, its text and face apart from its border, the way a shape's
-		// Text and Border are apart: under one heading "Width" and "Color"
-		// would not say which of the two they state. Its rows name the label's
-		// part kind, as the menu's label items do.
+		// The connector states its own sidebar because its features do not say
+		// all of it: the routing row is a shape of the line rather than a style
+		// of it, and the label's box is no feature's. The label's text is the
+		// section its `features.text` derives, offered only while there is label
+		// text to style. The box takes two sections, its face apart from its
+		// border, the way a shape's Fill and Border are apart: under one heading
+		// "Width" and "Color" would not say which of the two they state. Its rows
+		// name the text slot kind the label is picked as, as the menu's label
+		// items do.
 		propertyPanel: [
 			...appendPropertyPanelItems(
 				createDefaultPropertyPanel(
@@ -378,6 +351,10 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 					id: "connector-reset-route",
 					component: ConnectorResetRouteItem,
 				},
+			).map((section) =>
+				section.id === PROPERTY_PANEL_SECTIONS.text.id
+					? { ...section, isShown: hasSelectedConnectorLabelText }
+					: section,
 			),
 			{
 				id: "label",
@@ -386,33 +363,9 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 				items: [
 					{
 						type: "custom",
-						id: "label-font-family",
-						component: ConnectorLabelFontFamilyItem,
-						pickedPartKinds: [CONNECTOR_LABEL_PART_KIND],
-					},
-					{
-						type: "custom",
-						id: "label-font-size",
-						component: ConnectorLabelFontSizeItem,
-						pickedPartKinds: [CONNECTOR_LABEL_PART_KIND],
-					},
-					{
-						type: "custom",
-						id: "label-font-color",
-						component: ConnectorLabelFontColorItem,
-						pickedPartKinds: [CONNECTOR_LABEL_PART_KIND],
-					},
-					{
-						type: "custom",
-						id: "label-style",
-						component: ConnectorLabelStyleItem,
-						pickedPartKinds: [CONNECTOR_LABEL_PART_KIND],
-					},
-					{
-						type: "custom",
 						id: "label-background",
 						component: ConnectorLabelBackgroundItem,
-						pickedPartKinds: [CONNECTOR_LABEL_PART_KIND],
+						pickedPartKinds: [TEXT_SLOT_PART_KIND],
 					},
 				],
 			},
@@ -425,19 +378,19 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 						type: "custom",
 						id: "label-border-color",
 						component: ConnectorLabelBorderColorItem,
-						pickedPartKinds: [CONNECTOR_LABEL_PART_KIND],
+						pickedPartKinds: [TEXT_SLOT_PART_KIND],
 					},
 					{
 						type: "custom",
 						id: "label-border-width",
 						component: ConnectorLabelBorderWidthItem,
-						pickedPartKinds: [CONNECTOR_LABEL_PART_KIND],
+						pickedPartKinds: [TEXT_SLOT_PART_KIND],
 					},
 					{
 						type: "custom",
 						id: "label-border-type",
 						component: ConnectorLabelBorderTypeItem,
-						pickedPartKinds: [CONNECTOR_LABEL_PART_KIND],
+						pickedPartKinds: [TEXT_SLOT_PART_KIND],
 					},
 				],
 			},
@@ -488,8 +441,9 @@ const checkDeclaredStyleFields = (
 	const docFields = new Set<string>([
 		...collectStyleKeys(definition.features),
 		// The text group's own field, which collectStyleKeys leaves out because Doc
-		// and State disagree on where its styling sits (mapTextDocToState).
-		...(definition.features.text === undefined ? [] : ["text"]),
+		// and State disagree on where its styling sits (mapTextDocToState). A
+		// "pathLabel" type holds its text in a field it declares (extraKeys).
+		...(hasRootTextField(definition.features.text) ? ["text"] : []),
 		...(definition.extraKeys ?? []),
 	]);
 	for (const [kind, entry] of Object.entries(definition.styleEntries)) {
@@ -581,6 +535,27 @@ const checkLabelTextDefinition = (
 	}
 };
 
+/**
+ * Refuses a `features.text: "pathLabel"` type that is not the connector: the
+ * label's part kind (createConnectorLabelTextSlotPartKind) places it along the
+ * path routed between the connector's source and target, which no other type
+ * holds.
+ *
+ * @param type - The type being registered; named in the error
+ * @param definition - Its whole definition; `features.text` is read
+ * @throws When a type other than `"connector"` declares `"pathLabel"`
+ */
+const checkPathLabelTextDefinition = (
+	type: ObjectType,
+	definition: AnyObjectTypeDefinition,
+): void => {
+	if (definition.features.text === "pathLabel" && type !== "connector") {
+		throw new Error(
+			`ObjectTypeDefinition "${type}": features.text "pathLabel" is the connector's alone, its label being placed along the connector's routed path`,
+		);
+	}
+};
+
 /** What the caption placement reads off a `"label"` type's state: its box and its body slot. */
 type LabelTextState = ObjectState & Dimensions & Pick<TextStyleState, "text">;
 
@@ -615,6 +590,36 @@ const createLabelTextVisualBounds =
 			typeDefaults,
 		);
 
+/** A part kind as a definition declares it, in `ObjectTypeDefinition.partKinds`. */
+type DeclaredPartKind = NonNullable<
+	AnyObjectTypeDefinition["partKinds"]
+>[number];
+
+/**
+ * The `"textSlot"` part kind of a type holding text that declares none: a
+ * `"label"` caption's placement under the box, a `"pathLabel"` label's place
+ * along the routed path (closing over the registries that path is routed
+ * through), and for every other text type its slots over the whole box. The
+ * box-placed ones come wrapped (placeTextSlotRegions).
+ */
+const createDerivedTextSlotPartKind = (
+	type: ObjectType,
+	textType: TextType,
+	bodyTextStyleDefaults: TextSlotStyle | undefined,
+	registries: CanvasRegistries,
+): DeclaredPartKind => {
+	if (textType === "label") {
+		return placeTextSlotRegions(
+			type,
+			createLabelTextSlotPartKind(bodyTextStyleDefaults),
+		);
+	}
+	if (textType === "pathLabel") {
+		return createConnectorLabelTextSlotPartKind(registries);
+	}
+	return placeTextSlotRegions(type, createTextSlotPartKindDefinition());
+};
+
 /**
  * Registers a single object type described by `definition` across all registries
  * in the given bundle (mapper, component, part kinds, behavior, state validator,
@@ -635,6 +640,7 @@ export const applyObjectDefinition = (
 	registries.objectShapeStyleDefaults.registerDefinition(type, definition);
 	checkDeclaredStyleFields(type, definition);
 	checkLabelTextDefinition(type, definition);
+	checkPathLabelTextDefinition(type, definition);
 	// What the type's single body is drawn with where the slot sets nothing: read
 	// by the content resizer and a caption's placement, both measuring that body.
 	const bodyTextStyleDefaults = registries.objectTextStyleDefaults.get(
@@ -759,9 +765,10 @@ export const applyObjectDefinition = (
 	// is nothing per type to say. Declaring `"textSlot"` itself replaces that
 	// default rather than colliding with it (the rule `menu` and `propertyPanel`
 	// already follow); a `"label"` type declaring none gets the caption's
-	// placement under the box instead. Whichever is registered is placed here, so
-	// every reader of a slot's box gets the fallback and the vertical basis from
-	// one spot.
+	// placement under the box instead, and a `"pathLabel"` one the label's place
+	// along the routed path (createDerivedTextSlotPartKind). Whichever box-placed
+	// kind is registered is placed here, so every reader of a slot's box gets the
+	// fallback and the vertical basis from one spot.
 	const declaredPartKinds = (definition.partKinds ?? []).map((part) =>
 		part.kind === TEXT_SLOT_PART_KIND ? placeTextSlotRegions(type, part) : part,
 	);
@@ -770,12 +777,12 @@ export const applyObjectDefinition = (
 		!declaredPartKinds.some((part) => part.kind === TEXT_SLOT_PART_KIND)
 			? [
 					...declaredPartKinds,
-					definition.features.text === "label"
-						? placeTextSlotRegions(
-								type,
-								createLabelTextSlotPartKind(bodyTextStyleDefaults),
-							)
-						: placeTextSlotRegions(type, createTextSlotPartKindDefinition()),
+					createDerivedTextSlotPartKind(
+						type,
+						definition.features.text,
+						bodyTextStyleDefaults,
+						registries,
+					),
 				]
 			: declaredPartKinds;
 	if (partKinds.length > 0) {

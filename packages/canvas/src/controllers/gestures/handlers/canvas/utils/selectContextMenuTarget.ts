@@ -5,7 +5,6 @@ import { selectObjectByClick } from "../../../../selection/writers/selectObjectB
 import type { ConnectorRouteRegistries } from "../../../../utils/VisualExtentRegistries";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
 import { getAncestors } from "../../objects/utils/getAncestors";
-import { connectorLabelPart } from "../../utils/partAddress";
 import { selectPartByClick } from "../../utils/selectPartByClick";
 
 /**
@@ -81,7 +80,8 @@ export function selectContextMenuTarget(
 		return selectPartByClick(
 			selectedState,
 			selectedState.objects[targetId],
-			event.targetAction === "label" ? connectorLabelPart() : undefined,
+			// The label box carries its text slot's address; the line carries none.
+			event.targetPart,
 			registries.objectPartKind,
 		);
 	}

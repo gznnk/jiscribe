@@ -1,7 +1,11 @@
 import type { ConnectorDoc } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import { describe, expect, it } from "vitest";
 
-import { connectorToDoc, connectorToState } from "../ConnectorMapper";
+import {
+	connectorToDoc,
+	connectorToState,
+	connectorLabelToState,
+} from "../ConnectorMapper";
 import type { ConnectorState } from "../ConnectorState";
 
 describe("ConnectorMapper", () => {
@@ -113,6 +117,7 @@ describe("ConnectorMapper", () => {
 
 		it("should convert ConnectorState to ConnectorDoc with all properties", () => {
 			const state: ConnectorState = {
+				...connectorLabelToState(undefined),
 				id: "connector-1",
 				type: "connector",
 				points: [
@@ -159,6 +164,7 @@ describe("ConnectorMapper", () => {
 
 		it("should handle connector with free endpoints", () => {
 			const state: ConnectorState = {
+				...connectorLabelToState(undefined),
 				id: "connector-2",
 				type: "connector",
 				points: [
@@ -235,11 +241,10 @@ describe("ConnectorMapper", () => {
 			expect(convertedDoc.endArrow).toBe(originalDoc.endArrow);
 		});
 
-		it("should preserve the label through round-trip conversion", () => {
+		it("holds the whole label as the text slot, and writes it back as the label", () => {
 			const originalDoc: ConnectorDoc = {
 				id: "connector-label",
 				type: "connector",
-				points: [],
 				source: {
 					owner: { id: "rect-1" },
 					anchor: { kind: "center" },
@@ -251,14 +256,102 @@ describe("ConnectorMapper", () => {
 			} as unknown as ConnectorDoc;
 
 			const state = connectorToState(originalDoc);
-			expect(state.label).toEqual({
+			expect(state.text).toEqual({
+				label: { text: "Yes", position: 0.4, offset: 6, fontSize: 14 },
+			});
+			expect(connectorToDoc(state)).toEqual(originalDoc);
+		});
+
+		it("leaves no label key on the state, though the allow-list copies the doc's", () => {
+			const state = connectorToState({
+				id: "connector-label",
+				type: "connector",
+				source: { owner: { id: "rect-1" }, anchor: { kind: "center" } },
+				target: { anchor: { kind: "free", point: { x: 50, y: 50 } } },
+				label: { text: "Yes", fill: "#ffffff" },
+			} as unknown as ConnectorDoc);
+			expect("label" in state).toBe(false);
+		});
+
+		it("builds the slot as a fresh object holding only the keys that carry a value", () => {
+			const docLabel = { text: "Yes", position: undefined, fontSize: 14 };
+			const { text } = connectorLabelToState(docLabel);
+			expect(text.label).not.toBe(docLabel);
+			expect(text.label).toStrictEqual({ text: "Yes", fontSize: 14 });
+		});
+
+		describe("leaves the doc as it was through doc → state → doc", () => {
+			const docWith = (label: unknown): ConnectorDoc =>
+				({
+					id: "connector-label",
+					type: "connector",
+					source: { owner: { id: "rect-1" }, anchor: { kind: "center" } },
+					target: { anchor: { kind: "free", point: { x: 50, y: 50 } } },
+					...(label === undefined ? {} : { label }),
+				}) as unknown as ConnectorDoc;
+
+			it.each([
+				["no label", undefined],
+				[
+					"an emptied label kept for its styles",
+					{ text: "", fontWeight: "bold", fill: "#dc2626" },
+				],
+				[
+					"a label with every field",
+					{
+						text: "Yes",
+						position: 0.25,
+						offset: -8,
+						fontColor: "#111111",
+						fontFamily: "Inter, sans-serif",
+						fontSize: 14,
+						fontWeight: "bold",
+						fill: "#ffffff",
+						stroke: "#000000",
+						strokeWidth: 2,
+						strokeDashType: "dashed",
+					},
+				],
+			])("%s", (_name, label) => {
+				const originalDoc = docWith(label);
+				expect(connectorToDoc(connectorToState(originalDoc))).toEqual(
+					originalDoc,
+				);
+			});
+
+			it("except a label of empty text and nothing else, which reads back as no label", () => {
+				const state = connectorToState(docWith({ text: "" }));
+				expect(state.text).toEqual({ label: { text: "" } });
+				expect(connectorToDoc(state)).toEqual(docWith(undefined));
+			});
+
+			it("except an emptied label's placement, which the state does not hold and so the doc loses", () => {
+				const state = connectorToState(
+					docWith({ text: "", position: 0.3, offset: 12, fill: "#dc2626" }),
+				);
+				expect(state.text).toStrictEqual({
+					label: { text: "", fill: "#dc2626" },
+				});
+				expect(connectorToDoc(state)).toEqual(
+					docWith({ text: "", fill: "#dc2626" }),
+				);
+			});
+		});
+
+		it("drops a slot field the doc's label has no key for when writing the doc", () => {
+			const state = {
+				...connectorToState({
+					id: "connector-label",
+					type: "connector",
+					source: { owner: { id: "rect-1" }, anchor: { kind: "center" } },
+					target: { anchor: { kind: "free", point: { x: 50, y: 50 } } },
+				} as unknown as ConnectorDoc),
+				text: { label: { text: "Yes", textAlign: "left", fontSize: 14 } },
+			} as unknown as ConnectorState;
+			expect(connectorToDoc(state).label).toStrictEqual({
 				text: "Yes",
-				position: 0.4,
-				offset: 6,
 				fontSize: 14,
 			});
-			const convertedDoc = connectorToDoc(state);
-			expect(convertedDoc.label).toEqual(originalDoc.label);
 		});
 
 		it("carries arrowScale through, and leaves it out when it was left out", () => {

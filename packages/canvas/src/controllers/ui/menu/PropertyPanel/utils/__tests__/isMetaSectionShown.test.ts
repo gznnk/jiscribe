@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import { TEXT_SLOT_PART_KIND } from "../../../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import { selectionOf } from "../../../../../selection/__tests__/support/selectionOf";
 import { createTextSlotPartRegistry } from "../../../../../selection/__tests__/support/textSlotPartRegistry";
 import { textSlotPartSelection } from "../../../../../selection/__tests__/support/textSlotPartSelection";
-import { TEXT_SLOT_PART_KIND } from "../../../../../selection/partKinds/textSlotPartKind";
 import { isMetaSectionShown } from "../isMetaSectionShown";
 
 /** A shape whose text lives in named slots, which is what a slot selection needs. */
@@ -78,7 +78,7 @@ describe("isMetaSectionShown", () => {
 	it("hides it while a shape's text is being edited", () => {
 		const state = makeState({
 			selection: selectionOf(["card-1"], textSlotPartSelection("body")),
-			mode: { kind: "textEdit", draft: { kind: "shape", text: [] } },
+			mode: { kind: "textEdit", draft: { text: [] } },
 			objects: { "card-1": slottedShape("card-1") },
 		});
 

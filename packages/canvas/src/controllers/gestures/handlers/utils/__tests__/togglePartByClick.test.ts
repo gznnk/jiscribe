@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { createObjectPartKindRegistry } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import {
+	createObjectPartKindRegistry,
+	TEXT_SLOT_PART_KIND,
+} from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import {
+	formatPartAddress,
+	textSlotPart,
+	vertexPart,
+} from "../../../../../rendering/objects/utils/partAddress";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
 import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
@@ -9,12 +17,8 @@ import type {
 	ObjectPartRange,
 	ObjectPartSelection,
 } from "../../../../selection/CanvasSelection";
-import {
-	createTextSlotPartKindDefinition,
-	TEXT_SLOT_PART_KIND,
-} from "../../../../selection/partKinds/textSlotPartKind";
+import { createTextSlotPartKindDefinition } from "../../../../selection/partKinds/textSlotPartKind";
 import { createVertexPartKindDefinition } from "../../../../selection/partKinds/vertexPartKind";
-import { formatPartAddress, textSlotPart, vertexPart } from "../partAddress";
 import { togglePartByClick } from "../togglePartByClick";
 
 /** The kind of the 2x2 grid's cells, whose ids spell `<row><column>`. */

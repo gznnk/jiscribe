@@ -66,10 +66,7 @@ const FontFamilyMenuComponent: React.FC<FontFamilyMenuProps> = ({
 					placement={placement}
 					offsetX={offsetX}
 				>
-					<ObjectMenuFontFamilyList
-						activeFontFamily={fontFamily}
-						property="fontFamily"
-					/>
+					<ObjectMenuFontFamilyList activeFontFamily={fontFamily} />
 				</ObjectMenuDropdownPanel>
 			)}
 		</ObjectMenuItemPositioner>

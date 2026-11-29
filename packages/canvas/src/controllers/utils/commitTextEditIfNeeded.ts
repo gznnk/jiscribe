@@ -1,20 +1,24 @@
-import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
-import { isSameRichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+import {
+	isSameRichText,
+	richTextToPlain,
+} from "@jiscribe/doc/model/objects/types/text/RichText";
 
-import { applyLabelPlacement } from "./applyLabelPlacement";
-import { clearConnectorLabel } from "./clearConnectorLabel";
+import { applySlotFieldsAlongsideText } from "./applySlotFieldsAlongsideText";
+import { commitPartDeletion } from "./commitPartDeletion";
 import { NORMAL_MODE } from "./normalMode";
-import { readOpenTextEdit } from "./readOpenTextEdit";
-import type { ConnectorLabelPlacement } from "../../rendering/objects/connector/geometry/label/calcConnectorLabelPlacement";
+import { readOpenTextEdit, type OpenTextEdit } from "./readOpenTextEdit";
+import { TEXT_SLOT_PART_KIND } from "../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import type { TextStyleState } from "../../states/objects/base/TextStyleState";
-import type { ConnectorState } from "../../states/objects/connector/ConnectorState";
 import {
 	readRichTextSlot,
 	writeRichTextSlot,
 } from "../../states/objects/types/TextSlots";
 import type { CanvasControllerState } from "../CanvasTypes";
+import type { ICanvasRegistries } from "../registries/ICanvasRegistries";
+
+/** The registry slice a commit reads: the text slot kind, which says whether the slot outlives its text. */
+type CommitTextEditRegistries = Pick<ICanvasRegistries, "objectPartKind">;
 
 /**
  * Ends the editing session only (does not modify any object).
@@ -27,98 +31,86 @@ function clearTextEdit(state: CanvasControllerState): CanvasControllerState {
 }
 
 /**
- * Commits a connector's label edit. The text is written back to `label.text` (nested).
- * Cleared to an empty string, the label is taken away the way Delete takes a
- * picked one away (clearConnectorLabel).
+ * Commits one text slot of a text-holding object (a rect's body, a connector's
+ * label, …). The write-back is slot-generic: a slot holding rows takes the
+ * edited body split at its newlines (writeRichTextSlot), and the other slots as
+ * well as the slot order are left untouched. The session's slot fields written
+ * alongside the text (`TextEditDraft.slotFieldsAlongsideText`) go in with any
+ * commit leaving the slot non-empty, whether or not the text changed; with an
+ * empty one they are dropped.
+ * If nothing changes, it only closes the editing session and leaves commitVersion untouched.
+ *
+ * A commit that takes away a slot the type's `"textSlot"` kind held (`has`
+ * true before, false after: a connector's label emptied) lands as a Delete of
+ * that slot from the object as it stood would (the kind's `delete`, applied by
+ * commitPartDeletion). A kind refusing that deletion, or declaring none, has
+ * the written text kept as it is.
  *
  * @param state - the current canvas controller state
- * @param connector - the connector whose label is being updated
- * @param text - the edited text to write back
- * @param placement - placement for a label being created: the double-clicked
- *   point on the line, or the default (midpoint) when creation started from the
- *   Enter shortcut. Applied only alongside non-empty text, so a cancelled or
- *   emptied edit creates nothing. Absent for a re-edit, which keeps the label's
- *   own placement
- * @returns a new state reflecting the label (if unchanged, only closes the session)
- */
-function commitConnectorLabel(
-	state: CanvasControllerState,
-	connector: ConnectorState,
-	text: string,
-	placement: ConnectorLabelPlacement | undefined,
-): CanvasControllerState {
-	const currentText = connector.label?.text ?? "";
-	if (text === currentText) {
-		return clearTextEdit(state);
-	}
-
-	let nextConnector: ConnectorState;
-	if (text === "") {
-		nextConnector = clearConnectorLabel(connector);
-	} else {
-		const label: ConnectorLabel = { ...connector.label, text };
-		nextConnector = {
-			...connector,
-			label: placement ? applyLabelPlacement(label, placement) : label,
-		} as ConnectorState;
-	}
-
-	return {
-		...state,
-		objects: {
-			...state.objects,
-			[connector.id]: nextConnector as ObjectState,
-		},
-		mode: NORMAL_MODE,
-		commitVersion: state.commitVersion + 1,
-	};
-}
-
-/**
- * Commits one text slot of a text-bearing shape (rect, etc.). The write-back is slot-generic:
- * a slot holding rows takes the edited body split at its newlines (writeRichTextSlot), and the
- * other slots as well as the slot order are left untouched.
- * If unchanged, it only closes the editing session and leaves commitVersion untouched.
- *
- * @param state - the current canvas controller state
- * @param target - the shape whose text is being updated
- * @param slotId - the slot being committed; a slot the shape does not have is discarded
- * @param text - the edited body to write back, styling included
+ * @param openEdit - the session being committed, read off `state` (readOpenTextEdit): the object,
+ *   the slot it holds, and the draft whose body and slot fields are written back
+ * @param registries - where the type's `"textSlot"` kind is looked up
  * @returns a new state reflecting the text (if unchanged, only closes the session)
  */
 function commitTextSlot(
 	state: CanvasControllerState,
-	target: TextStyleState & ObjectState,
-	slotId: string,
-	text: RichText,
+	openEdit: OpenTextEdit,
+	registries: CommitTextEditRegistries,
 ): CanvasControllerState {
+	const {
+		object: target,
+		textSlotId: slotId,
+		draft: { text, slotFieldsAlongsideText },
+	} = openEdit;
 	const slots = target.text;
-	if (slots === undefined || !(slotId in slots)) {
-		return clearTextEdit(state);
-	}
 	const nextSlots = writeRichTextSlot(slots, slotId, text);
+	const nextText = readRichTextSlot(nextSlots, slotId);
 	// Compared after the write rather than against the draft itself, so a
 	// difference the slot cannot hold (styling on the newline between two rows)
 	// does not commit a slot that reads back unchanged.
-	if (
-		isSameRichText(
-			readRichTextSlot(nextSlots, slotId),
-			readRichTextSlot(slots, slotId),
-		)
-	) {
+	const isTextUnchanged = isSameRichText(
+		nextText,
+		readRichTextSlot(slots, slotId),
+	);
+	const appliesSlotFields =
+		slotFieldsAlongsideText !== undefined && richTextToPlain(nextText) !== "";
+	if (isTextUnchanged && !appliesSlotFields) {
 		return clearTextEdit(state);
 	}
 
-	const nextTarget = {
+	const written: ObjectState & TextStyleState = {
 		...target,
-		text: nextSlots,
+		text: appliesSlotFields
+			? {
+					...nextSlots,
+					[slotId]: applySlotFieldsAlongsideText(
+						nextSlots[slotId],
+						slotFieldsAlongsideText,
+					),
+				}
+			: nextSlots,
 	};
+
+	const textSlotKind = registries.objectPartKind.get(
+		target.type,
+		TEXT_SLOT_PART_KIND,
+	);
+	const vanishes =
+		textSlotKind !== undefined &&
+		textSlotKind.has(target, slotId) &&
+		!textSlotKind.has(written, slotId);
+	const deletion = vanishes
+		? (textSlotKind.delete?.(target, [slotId]) ?? null)
+		: null;
+	if (deletion !== null) {
+		return { ...commitPartDeletion(state, deletion), mode: NORMAL_MODE };
+	}
 
 	return {
 		...state,
 		objects: {
 			...state.objects,
-			[target.id]: nextTarget as ObjectState,
+			[target.id]: written,
 		},
 		mode: NORMAL_MODE,
 		commitVersion: state.commitVersion + 1,
@@ -126,14 +118,15 @@ function commitTextSlot(
 }
 
 /**
- * Commits the active text editing session, if any.
- * A dispatcher that routes to a dedicated commit function per editing kind.
+ * Commits the active text editing session, if any, into the slot it is open on.
  *
  * @param state - the current canvas controller state
+ * @param registries - the canvas's registries; the edited type's `"textSlot"` kind decides whether a commit emptying the slot takes it away (commitTextSlot)
  * @returns a new state reflecting the text (if not editing, returns the original state unchanged)
  */
 export function commitTextEditIfNeeded(
 	state: CanvasControllerState,
+	registries: CommitTextEditRegistries,
 ): CanvasControllerState {
 	if (state.mode.kind !== "textEdit") {
 		return state;
@@ -142,20 +135,5 @@ export function commitTextEditIfNeeded(
 	if (openEdit === null) {
 		return state;
 	}
-
-	// Connectors update the nested label.text rather than a slot of state.text.
-	if (openEdit.kind === "connectorLabel") {
-		return commitConnectorLabel(
-			state,
-			openEdit.connector,
-			openEdit.text,
-			openEdit.placement,
-		);
-	}
-	return commitTextSlot(
-		state,
-		openEdit.object,
-		openEdit.textSlotId,
-		openEdit.text,
-	);
+	return commitTextSlot(state, openEdit, registries);
 }

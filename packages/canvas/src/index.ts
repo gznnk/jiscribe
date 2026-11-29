@@ -213,6 +213,7 @@ export type {
 } from "./controllers/selection/CanvasSelection";
 export type {
 	ObjectMenuSection,
+	ObjectMenuSelection,
 	ObjectMenuItem,
 	BuiltinItem,
 	CustomItem,
@@ -244,11 +245,16 @@ export type {
 	SelectionControlResult,
 } from "./controllers/ui/controls/SelectionControlTypes";
 export { DEFAULT_SELECTION_CONTROL_EVENTS } from "./controllers/gestures/registry/RegisteredSelectionControl";
-export type { ObjectPartKindDefinition } from "./rendering/objects/registry/ObjectPartKindRegistry";
+export type {
+	ObjectPartKindDefinition,
+	ObjectPartPlacement,
+	ObjectPartPlacementContext,
+	ObjectPartPlacementTransform,
+} from "./rendering/objects/registry/ObjectPartKindRegistry";
 // The `data-part` a text slot's element carries: a shape that draws one hit
 // region per slot marks each region with it, which is how a click picks that
 // slot and a double click opens it for editing.
-export { textSlotPart } from "./controllers/gestures/handlers/utils/partAddress";
+export { textSlotPart } from "./rendering/objects/utils/partAddress";
 export type { Mods } from "./controllers/gestures/recognizer/GestureRecognizerTypes";
 // The slot id every single-body shape (`features.text: "body"` / `"source"` / `"label"` / `"innerLabel"`)
 // holds, i.e. the key its `state.text` carries. A shape with several slots names

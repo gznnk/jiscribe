@@ -1,4 +1,3 @@
-import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import { memo } from "react";
 
 import { ConnectorRenderer } from "./ConnectorRenderer";
@@ -22,13 +21,6 @@ type ObjectsRendererProps = Pick<CanvasState, "objects" | "rootIds"> & {
 	 * shape hides only that slot's text while the editor covers it.
 	 */
 	editingTextSlotId?: string | null;
-	/**
-	 * The label of `textEditObjectId` open in the editor, its draft text
-	 * included, when that is a connector. Passed on to that connector alone,
-	 * which draws it in place of its own label, so the box under the editor
-	 * follows each keystroke.
-	 */
-	connectorLabelDraft?: ConnectorLabel | null;
 	/**
 	 * When set, only these IDs are rendered: the objects on screen (viewport
 	 * culling, issue #212), or what an export snapshot draws in their place (see
@@ -69,7 +61,6 @@ const ObjectsRendererComponent: React.FC<ObjectsRendererProps> = ({
 	rootIds,
 	textEditObjectId,
 	editingTextSlotId,
-	connectorLabelDraft,
 	renderedObjectIds,
 	movePreview,
 }) => {
@@ -102,12 +93,9 @@ const ObjectsRendererComponent: React.FC<ObjectsRendererProps> = ({
 		// Connectors need dynamic resolution of their endpoints (source/target), so draw them with the dedicated renderer.
 		if (objState.type === "connector") {
 			const connectorState = objState as ConnectorState;
+			// The edited connector is drawn from the draft-grafted objects like any
+			// edited object; only whether its label is open is passed on.
 			const isEditing = id === textEditObjectId;
-			// Only the edited connector receives the draft; for the rest the prop
-			// stays undefined so starting/ending an edit does not break their memo.
-			const labelDraft = isEditing
-				? (connectorLabelDraft ?? undefined)
-				: undefined;
 			const isShifted =
 				movePreview !== undefined &&
 				!isEditing &&
@@ -130,14 +118,14 @@ const ObjectsRendererComponent: React.FC<ObjectsRendererProps> = ({
 			result.push(
 				reuseElement(
 					id,
-					[connectorState, sourceObj, targetObj, labelDraft, transform],
+					[connectorState, sourceObj, targetObj, isEditing, transform],
 					() => (
 						<g key={id} data-canvas-export="flatten" transform={transform}>
 							<ConnectorRenderer
 								connectorState={connectorState}
 								sourceObj={sourceObj}
 								targetObj={targetObj}
-								labelDraft={labelDraft}
+								isLabelEditing={isEditing}
 							/>
 						</g>
 					),

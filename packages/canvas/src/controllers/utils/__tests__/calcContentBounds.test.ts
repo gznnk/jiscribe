@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 
 import { ObjectExtraConnectPointsRegistry } from "../../../rendering/objects/registry/ObjectExtraConnectPointsRegistry";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
 import { createVisualExtentRegistries } from "../../__tests__/support/visualExtentRegistries";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
@@ -204,6 +205,7 @@ describe("calcContentBounds", () => {
 			{
 				id: "c",
 				type: "connector",
+				...connectorLabelToState(undefined),
 				routing: "orthogonal",
 				points: [],
 				source: {

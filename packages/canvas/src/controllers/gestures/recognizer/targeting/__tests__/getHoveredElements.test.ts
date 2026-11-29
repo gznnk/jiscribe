@@ -2,11 +2,17 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 import { createGetHovered, getHoveredElements } from "../getHoveredElements";
 
-const makeEl = (kind?: string, id?: string, action?: string): Element => {
+const makeEl = (
+	kind?: string,
+	id?: string,
+	action?: string,
+	part?: string,
+): Element => {
 	const attrs: Record<string, string | undefined> = {
 		"data-kind": kind,
 		"data-id": id,
 		"data-action": action,
+		"data-part": part,
 	};
 	const el: Partial<Element> = {
 		closest: (selector: string) => {
@@ -14,6 +20,9 @@ const makeEl = (kind?: string, id?: string, action?: string): Element => {
 				return el as Element;
 			}
 			if (selector === "[data-action]" && action !== undefined) {
+				return el as Element;
+			}
+			if (selector === "[data-part]" && part !== undefined) {
 				return el as Element;
 			}
 			return null;
@@ -100,14 +109,14 @@ describe("getHoveredElements", () => {
 		).toEqual([{ kind: "object", id: "obj-1" }]);
 	});
 
-	it("does not exclude a connector's label box when the drag origin is its waypoint-insert handle (both carry no part)", () => {
+	it("does not exclude a connector's label box when the drag origin is its waypoint-insert handle (the handle carries an action, the box a part)", () => {
 		const insertHandle = makeEl("control", "c-1", "waypoint-insert:0");
-		const labelBox = makeEl("connector", "c-1", "label");
+		const labelBox = makeEl("connector", "c-1", undefined, "textSlot:label");
 		mockElementsFromPoint.mockReturnValue([insertHandle, labelBox]);
 
 		expect(
 			getHoveredElements(0, 0, { id: "c-1", action: "waypoint-insert:0" }),
-		).toEqual([{ kind: "connector", id: "c-1", action: "label" }]);
+		).toEqual([{ kind: "connector", id: "c-1", part: "textSlot:label" }]);
 	});
 
 	it("excludes elements outside the canvas when rootElement is passed", () => {

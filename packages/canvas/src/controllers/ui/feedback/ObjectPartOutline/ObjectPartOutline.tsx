@@ -1,17 +1,16 @@
-import { isTransformedFrame } from "@jiscribe/geometry";
 import type { Rect } from "@jiscribe/geometry";
 import { memo } from "react";
 
 import { theme } from "../../../../foundation/theme/themeTokens";
+import type { ObjectPartPlacementTransform } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import { createSvgTransform } from "../../../../rendering/objects/utils/createSvgTransform";
-import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import { SELECTION_OUTLINE_WIDTH } from "../utils/selectionOutline";
 
 type ObjectPartOutlineProps = {
-	/** The object the part belongs to; only its transform is read here. */
-	object: ObjectState;
-	/** The part's box in the object's local coordinates (ObjectPartKindDefinition.region). */
+	/** The part's box, in the coordinates `transform` carries to world coordinates (ObjectPartKindRegistry.resolvePlacement). */
 	region: Rect;
+	/** The transform the box is drawn under: the owner's, or the identity for a box in world coordinates. */
+	transform: ObjectPartPlacementTransform;
 	/** Whether the box is tinted inside as well as outlined; false while a text edit is open, the tint lying under the caret and the text selection. */
 	filled: boolean;
 };
@@ -31,15 +30,12 @@ const PART_SELECTION_FILL = `color-mix(in srgb, ${theme.handleAccent} 18%, trans
  * pick is lost among them.
  */
 const ObjectPartOutlineComponent: React.FC<ObjectPartOutlineProps> = ({
-	object,
 	region,
+	transform,
 	filled,
 }) => {
-	if (!isTransformedFrame(object)) {
-		return null;
-	}
-
-	const { cx, cy, scaleX, scaleY, rotation } = object;
+	const { scaleX, scaleY, rotation, cx, cy } = transform;
+	const svgTransform = createSvgTransform(scaleX, scaleY, rotation, cx, cy);
 
 	return (
 		<rect
@@ -47,7 +43,7 @@ const ObjectPartOutlineComponent: React.FC<ObjectPartOutlineProps> = ({
 			y={region.y}
 			width={region.width}
 			height={region.height}
-			transform={createSvgTransform(scaleX, scaleY, rotation, cx, cy)}
+			transform={svgTransform}
 			// Tells a part's box from an object outline, which is drawn the same way.
 			data-testid="part-outline"
 			strokeWidth={SELECTION_OUTLINE_WIDTH}

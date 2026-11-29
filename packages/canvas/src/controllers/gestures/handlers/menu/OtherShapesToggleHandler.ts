@@ -28,7 +28,7 @@ export const OtherShapesToggleHandler: GestureHandler = {
 		);
 	},
 
-	handle(state, event) {
+	handle(state, event, registries) {
 		if (event.type === "pressed") {
 			return {
 				...state,
@@ -42,7 +42,7 @@ export const OtherShapesToggleHandler: GestureHandler = {
 			// (StencilLibraryItemHandler): the popover never shows beside an editor.
 			const committed = state.isOtherShapesPopoverOpen
 				? state
-				: commitTextEditIfNeeded(state);
+				: commitTextEditIfNeeded(state, registries);
 			return {
 				...committed,
 				isOtherShapesPopoverOpen: !state.isOtherShapesPopoverOpen,

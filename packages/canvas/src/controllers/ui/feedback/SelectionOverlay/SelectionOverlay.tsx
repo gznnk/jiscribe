@@ -59,8 +59,6 @@ const SelectionOverlayComponent: React.FC<SelectionOverlayProps> = ({
 		objectPartKind,
 		selection,
 	);
-	// The part is only ever live on a sole selection, so that is its owner.
-	const partOwner = objects[selectedIds[0]];
 	const drawsObjectOutlines = outlinedParts.length === 0;
 
 	return (
@@ -85,15 +83,14 @@ const SelectionOverlayComponent: React.FC<SelectionOverlayProps> = ({
 				isTransformedFrame(multiSelectGroup) && (
 					<Outline key="multi-select-group" frame={multiSelectGroup} />
 				)}
-			{partOwner &&
-				outlinedParts.map(({ partId, region }) => (
-					<ObjectPartOutline
-						key={partId}
-						object={partOwner}
-						region={region}
-						filled={!isTextEditing}
-					/>
-				))}
+			{outlinedParts.map(({ partId, region, transform }) => (
+				<ObjectPartOutline
+					key={partId}
+					region={region}
+					transform={transform}
+					filled={!isTextEditing}
+				/>
+			))}
 		</g>
 	);
 };

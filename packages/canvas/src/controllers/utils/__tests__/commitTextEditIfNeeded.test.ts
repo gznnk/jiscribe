@@ -3,10 +3,23 @@ import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
 import { describe, it, expect } from "vitest";
 
 import type { ConnectorLabelPlacement } from "../../../rendering/objects/connector/geometry/label/calcConnectorLabelPlacement";
+import type { ObjectPartKindDefinition } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
+import {
+	createObjectPartKindRegistry,
+	TEXT_SLOT_PART_KIND,
+} from "../../../rendering/objects/registry/ObjectPartKindRegistry";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import {
+	connectorToDoc,
+	connectorLabelToState,
+} from "../../../states/objects/connector/ConnectorMapper";
+import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
 import type { TextSlots } from "../../../states/objects/types/TextSlots";
 import type { CanvasControllerState } from "../../CanvasTypes";
+import { defaultCanvasRegistries } from "../../registries/createCanvasRegistries";
 import { connectorLabelPartSelection } from "../../selection/__tests__/support/connectorLabelPartSelection";
 import { textSlotPartSelection } from "../../selection/__tests__/support/textSlotPartSelection";
+import { createLabelPlacementSlotFields } from "../applyLabelPlacement";
 import { commitTextEditIfNeeded } from "../commitTextEditIfNeeded";
 import { readTextEditDraft } from "../readTextEditDraft";
 
@@ -30,11 +43,11 @@ const shapeEdit = (
 	slotId: string,
 	text: RichText,
 ): Pick<MinState, "mode" | "selection"> => ({
-	mode: { kind: "textEdit", draft: { kind: "shape", text } },
+	mode: { kind: "textEdit", draft: { text } },
 	selection: { objectIds: [objectId], part: textSlotPartSelection(slotId) },
 });
 
-/** A connector label edit as its two halves: the draft, and the connector owning it with its label picked. */
+/** A connector label edit as its two halves: the draft (a label being created carries its placement), and the connector owning it with its label's slot picked. */
 const labelEdit = (
 	connectorId: string,
 	text: string,
@@ -43,9 +56,10 @@ const labelEdit = (
 	mode: {
 		kind: "textEdit",
 		draft: {
-			kind: "connectorLabel",
 			text,
-			...(placement && { placement }),
+			...(placement && {
+				slotFieldsAlongsideText: createLabelPlacementSlotFields(placement),
+			}),
 		},
 	},
 	selection: { objectIds: [connectorId], part: connectorLabelPartSelection() },
@@ -61,14 +75,16 @@ const readTextSlots = (state: CanvasControllerState, id: string): TextSlots =>
 describe("commitTextEditIfNeeded", () => {
 	it("no session open -> returns the same reference", () => {
 		const state = makeState({ mode: { kind: "normal" } });
-		expect(commitTextEditIfNeeded(state)).toBe(state);
+		expect(commitTextEditIfNeeded(state, defaultCanvasRegistries)).toBe(state);
 	});
 
 	it("throws when the selected object the session belongs to is gone", () => {
 		const state = makeState({
 			...shapeEdit("missing", "body", "hello"),
 		});
-		expect(() => commitTextEditIfNeeded(state)).toThrow(/missing/);
+		expect(() =>
+			commitTextEditIfNeeded(state, defaultCanvasRegistries),
+		).toThrow(/missing/);
 	});
 
 	it("throws when the selected object's text is no slot map (fails isTextStyleState)", () => {
@@ -80,7 +96,9 @@ describe("commitTextEditIfNeeded", () => {
 			},
 			...shapeEdit("r1", "body", "hello"),
 		});
-		expect(() => commitTextEditIfNeeded(state)).toThrow(/no text slots/);
+		expect(() =>
+			commitTextEditIfNeeded(state, defaultCanvasRegistries),
+		).toThrow(/no text slots/);
 	});
 
 	it("text unchanged -> closes the session but does not bump commitVersion", () => {
@@ -90,7 +108,7 @@ describe("commitTextEditIfNeeded", () => {
 			...shapeEdit("r1", "body", "same text"),
 			commitVersion: 5,
 		});
-		const result = commitTextEditIfNeeded(state);
+		const result = commitTextEditIfNeeded(state, defaultCanvasRegistries);
 		expect(readTextEditDraft(result)).toBeNull();
 		expect(result.commitVersion).toBe(5);
 	});
@@ -102,7 +120,7 @@ describe("commitTextEditIfNeeded", () => {
 			...shapeEdit("r1", "body", "new text"),
 			commitVersion: 3,
 		});
-		const result = commitTextEditIfNeeded(state);
+		const result = commitTextEditIfNeeded(state, defaultCanvasRegistries);
 		expect(readTextEditDraft(result)).toBeNull();
 		expect(result.commitVersion).toBe(4);
 		expect(readTextSlots(result, "r1")).toEqual({ body: { text: "new text" } });
@@ -116,7 +134,7 @@ describe("commitTextEditIfNeeded", () => {
 			objects: { r1: obj as CanvasControllerState["objects"][string] },
 			...shapeEdit("r1", "body", "new text"),
 		});
-		const result = commitTextEditIfNeeded(state);
+		const result = commitTextEditIfNeeded(state, defaultCanvasRegistries);
 		expect(readTextSlots(result, "r1")).toEqual({
 			body: { text: "new text", fontSize: 20, fontWeight: "bold" },
 		});
@@ -131,7 +149,7 @@ describe("commitTextEditIfNeeded", () => {
 			objects: originalObjects,
 			...shapeEdit("r1", "body", "updated"),
 		});
-		commitTextEditIfNeeded(state);
+		commitTextEditIfNeeded(state, defaultCanvasRegistries);
 		const originalObj = originalObjects["r1"] as unknown as { text: TextSlots };
 		expect(originalObj.text).toEqual({ body: { text: "original" } });
 	});
@@ -147,7 +165,7 @@ describe("commitTextEditIfNeeded", () => {
 			objects: { r1: obj as CanvasControllerState["objects"][string] },
 			...shapeEdit("r1", "name", "Account"),
 		});
-		const result = commitTextEditIfNeeded(state);
+		const result = commitTextEditIfNeeded(state, defaultCanvasRegistries);
 		expect(readTextSlots(result, "r1")).toEqual({
 			name: { text: "Account" },
 			rows: { text: ["id", "name"] },
@@ -164,7 +182,7 @@ describe("commitTextEditIfNeeded", () => {
 			objects: { r1: obj as CanvasControllerState["objects"][string] },
 			...shapeEdit("r1", "rows", "id\nname"),
 		});
-		const result = commitTextEditIfNeeded(state);
+		const result = commitTextEditIfNeeded(state, defaultCanvasRegistries);
 		expect(readTextSlots(result, "r1").rows.text).toEqual(["id", "name"]);
 	});
 
@@ -175,72 +193,71 @@ describe("commitTextEditIfNeeded", () => {
 			...shapeEdit("r1", "rows", "id\nname"),
 			commitVersion: 7,
 		});
-		const result = commitTextEditIfNeeded(state);
+		const result = commitTextEditIfNeeded(state, defaultCanvasRegistries);
 		expect(readTextEditDraft(result)).toBeNull();
 		expect(result.commitVersion).toBe(7);
 	});
 
-	// ─── connector label (label.text) ───
-	const connectorObj = (id: string, label?: { text: string }) =>
-		({ id, type: "connector", ...(label ? { label } : {}) }) as unknown;
+	// ─── connector label (the `label` text slot) ───
+	const connectorObj = (id: string, label?: ConnectorLabel) =>
+		({
+			id,
+			type: "connector",
+			points: [],
+			source: { anchor: { kind: "free", point: { x: 0, y: 0 } } },
+			target: { anchor: { kind: "free", point: { x: 100, y: 0 } } },
+			...connectorLabelToState(label),
+		}) as unknown as CanvasControllerState["objects"][string];
 
-	it("connector: entering text from no label -> creates label.text and commits", () => {
-		const c = connectorObj("c1");
+	/** The connector's label as its doc writes it. */
+	const docLabelOf = (
+		state: CanvasControllerState,
+		id: string,
+	): ConnectorLabel | undefined =>
+		connectorToDoc(state.objects[id] as ConnectorState).label;
+
+	it("connector: entering text from no label -> creates the label and commits", () => {
 		const state = makeState({
-			objects: { c1: c as CanvasControllerState["objects"][string] },
+			objects: { c1: connectorObj("c1") },
 			...labelEdit("c1", "Yes"),
 			commitVersion: 1,
 		});
-		const result = commitTextEditIfNeeded(state);
+		const result = commitTextEditIfNeeded(state, defaultCanvasRegistries);
 		expect(readTextEditDraft(result)).toBeNull();
 		expect(result.commitVersion).toBe(2);
-		const updated = result.objects["c1"] as unknown as {
-			label?: { text: string };
-		};
-		expect(updated.label?.text).toBe("Yes");
+		expect(docLabelOf(result, "c1")).toEqual({ text: "Yes" });
 	});
 
 	it("connector: committing a bare label (text only) with an empty string -> removes the label", () => {
-		const c = connectorObj("c1", { text: "Yes" });
 		const state = makeState({
-			objects: { c1: c as CanvasControllerState["objects"][string] },
+			objects: { c1: connectorObj("c1", { text: "Yes" }) },
 			...labelEdit("c1", ""),
 			commitVersion: 1,
 		});
-		const result = commitTextEditIfNeeded(state);
+		const result = commitTextEditIfNeeded(state, defaultCanvasRegistries);
 		expect(result.commitVersion).toBe(2);
-		const updated = result.objects["c1"] as unknown as {
-			label?: { text: string };
-		};
-		expect(updated.label).toBeUndefined();
+		expect(docLabelOf(result, "c1")).toBeUndefined();
 	});
 
 	it("connector: committing a styled label with an empty string -> keeps the style but drops the placement", () => {
 		// the style of a label is not discarded when emptied; its placement is,
 		// since it describes a label that no longer exists.
-		const styledLabel = {
-			text: "Yes",
-			fill: "#dc2626",
-			fontWeight: "bold",
-			position: 0.3,
-			offset: 20,
-		};
-		const c = {
-			id: "c1",
-			type: "connector",
-			label: styledLabel,
-		} as unknown;
 		const state = makeState({
-			objects: { c1: c as CanvasControllerState["objects"][string] },
+			objects: {
+				c1: connectorObj("c1", {
+					text: "Yes",
+					fill: "#dc2626",
+					fontWeight: "bold",
+					position: 0.3,
+					offset: 20,
+				}),
+			},
 			...labelEdit("c1", ""),
 			commitVersion: 1,
 		});
-		const result = commitTextEditIfNeeded(state);
+		const result = commitTextEditIfNeeded(state, defaultCanvasRegistries);
 		expect(result.commitVersion).toBe(2);
-		const updated = result.objects["c1"] as unknown as {
-			label?: ConnectorLabel;
-		};
-		expect(updated.label).toEqual({
+		expect(docLabelOf(result, "c1")).toEqual({
 			text: "",
 			fill: "#dc2626",
 			fontWeight: "bold",
@@ -249,154 +266,287 @@ describe("commitTextEditIfNeeded", () => {
 
 	it("connector: committing a dragged but unstyled label with an empty string -> removes the label", () => {
 		// nothing but the placement remains after emptying, and that is dropped too.
-		const c = {
-			id: "c1",
-			type: "connector",
-			label: { text: "Yes", position: 0.3, offset: 20 },
-		} as unknown;
 		const state = makeState({
-			objects: { c1: c as CanvasControllerState["objects"][string] },
+			objects: {
+				c1: connectorObj("c1", { text: "Yes", position: 0.3, offset: 20 }),
+			},
 			...labelEdit("c1", ""),
 			commitVersion: 1,
 		});
-		const result = commitTextEditIfNeeded(state);
+		const result = commitTextEditIfNeeded(state, defaultCanvasRegistries);
 		expect(result.commitVersion).toBe(2);
-		const updated = result.objects["c1"] as unknown as {
-			label?: ConnectorLabel;
-		};
-		expect(updated.label).toBeUndefined();
+		expect(docLabelOf(result, "c1")).toBeUndefined();
 	});
 
 	it("connector: after emptying a styled label, re-entering text -> the style is restored", () => {
-		const styledLabel = { text: "", fill: "#dc2626", fontWeight: "bold" };
-		const c = {
-			id: "c1",
-			type: "connector",
-			label: styledLabel,
-		} as unknown;
 		const state = makeState({
-			objects: { c1: c as CanvasControllerState["objects"][string] },
+			objects: {
+				c1: connectorObj("c1", {
+					text: "",
+					fill: "#dc2626",
+					fontWeight: "bold",
+				}),
+			},
 			...labelEdit("c1", "No"),
 			commitVersion: 1,
 		});
-		const result = commitTextEditIfNeeded(state);
-		const updated = result.objects["c1"] as unknown as {
-			label?: { text: string; fill?: string; fontWeight?: string };
-		};
-		expect(updated.label?.text).toBe("No");
-		expect(updated.label?.fill).toBe("#dc2626");
-		expect(updated.label?.fontWeight).toBe("bold");
+		const result = commitTextEditIfNeeded(state, defaultCanvasRegistries);
+		expect(docLabelOf(result, "c1")).toEqual({
+			text: "No",
+			fill: "#dc2626",
+			fontWeight: "bold",
+		});
 	});
 
 	it("connector: does not mutate the original objects when updating the label (immutable)", () => {
-		const styledLabel = { text: "Yes", fill: "#dc2626" };
-		const c = { id: "c1", type: "connector", label: styledLabel } as unknown;
 		const originalObjects = {
-			c1: c as CanvasControllerState["objects"][string],
+			c1: connectorObj("c1", { text: "Yes", fill: "#dc2626" }),
 		};
 		const state = makeState({
 			objects: originalObjects,
 			...labelEdit("c1", "No"),
 		});
-		commitTextEditIfNeeded(state);
-		const originalConnector = originalObjects["c1"] as unknown as {
-			label: { text: string };
-		};
-		expect(originalConnector.label.text).toBe("Yes");
+		commitTextEditIfNeeded(state, defaultCanvasRegistries);
+		expect(
+			(originalObjects["c1"] as unknown as ConnectorState).text.label.text,
+		).toBe("Yes");
 	});
 
-	// ─── connector label placement (the pending placement of a label being created) ───
-	it("connector: a new label takes the pending placement from the draft", () => {
-		const c = connectorObj("c1");
+	// ─── the slot fields written alongside the text (a label being created takes its placement there) ───
+	it("connector: a new label takes the placement from the draft", () => {
 		const state = makeState({
-			objects: { c1: c as CanvasControllerState["objects"][string] },
+			objects: { c1: connectorObj("c1") },
 			...labelEdit("c1", "Yes", { position: 0.25, offset: 12 }),
 		});
-		const result = commitTextEditIfNeeded(state);
-		const updated = result.objects["c1"] as unknown as {
-			label?: ConnectorLabel;
-		};
-		expect(updated.label).toEqual({ text: "Yes", position: 0.25, offset: 12 });
+		const result = commitTextEditIfNeeded(state, defaultCanvasRegistries);
+		expect(docLabelOf(result, "c1")).toEqual({
+			text: "Yes",
+			position: 0.25,
+			offset: 12,
+		});
 	});
 
 	it("connector: a pending placement on the midpoint is pruned to no keys", () => {
-		const c = connectorObj("c1");
 		const state = makeState({
-			objects: { c1: c as CanvasControllerState["objects"][string] },
+			objects: { c1: connectorObj("c1") },
 			...labelEdit("c1", "Yes", { position: 0.5, offset: 0 }),
 		});
-		const result = commitTextEditIfNeeded(state);
-		const updated = result.objects["c1"] as unknown as {
-			label?: ConnectorLabel;
-		};
-		expect(updated.label).toEqual({ text: "Yes" });
+		const result = commitTextEditIfNeeded(state, defaultCanvasRegistries);
+		expect(docLabelOf(result, "c1")).toEqual({ text: "Yes" });
 	});
 
 	it("connector: an empty text commits no label even with a pending placement", () => {
-		const c = connectorObj("c1");
 		const state = makeState({
-			objects: { c1: c as CanvasControllerState["objects"][string] },
+			objects: { c1: connectorObj("c1") },
 			...labelEdit("c1", "", { position: 0.25, offset: 12 }),
 			commitVersion: 1,
 		});
-		const result = commitTextEditIfNeeded(state);
-		const updated = result.objects["c1"] as unknown as {
-			label?: ConnectorLabel;
-		};
-		expect(updated.label).toBeUndefined();
+		const result = commitTextEditIfNeeded(state, defaultCanvasRegistries);
+		expect(docLabelOf(result, "c1")).toBeUndefined();
 		// Nothing changed, so the session only closes.
 		expect(result.commitVersion).toBe(1);
 	});
 
-	it("connector: a pending placement overrides the placement left on an emptied label", () => {
-		// an externally authored document can hold a placement alongside empty text.
-		const c = {
-			id: "c1",
-			type: "connector",
-			label: { text: "", position: 0.2, offset: 30, fill: "#dc2626" },
-		} as unknown;
+	it("connector: a new label opened with no placement (Enter) commits on the default one", () => {
 		const state = makeState({
-			objects: { c1: c as CanvasControllerState["objects"][string] },
+			objects: { c1: connectorObj("c1", { text: "", fill: "#dc2626" }) },
+			...labelEdit("c1", "Yes"),
+		});
+		const result = commitTextEditIfNeeded(state, defaultCanvasRegistries);
+		expect(docLabelOf(result, "c1")).toEqual({ text: "Yes", fill: "#dc2626" });
+	});
+
+	it("connector: an emptied label kept for its styles takes the pending placement beside them", () => {
+		const state = makeState({
+			objects: {
+				c1: connectorObj("c1", { text: "", fill: "#dc2626" }),
+			},
 			...labelEdit("c1", "Back", { position: 0.75, offset: 0 }),
 		});
-		const result = commitTextEditIfNeeded(state);
-		const updated = result.objects["c1"] as unknown as {
-			label?: ConnectorLabel;
-		};
-		expect(updated.label).toEqual({
+		const result = commitTextEditIfNeeded(state, defaultCanvasRegistries);
+		expect(docLabelOf(result, "c1")).toEqual({
 			text: "Back",
 			position: 0.75,
 			fill: "#dc2626",
 		});
 	});
 
-	it("connector: an existing label keeps its own placement (no pending one)", () => {
-		const c = {
-			id: "c1",
-			type: "connector",
-			label: { text: "Yes", position: 0.3, offset: 20 },
-		} as unknown;
+	it("connector: the pending placement goes in even when the text reads back unchanged", () => {
+		// A style written while the label is created lands the draft text in the
+		// slot first (applyStyleIntent), so the commit finds the text unchanged.
 		const state = makeState({
-			objects: { c1: c as CanvasControllerState["objects"][string] },
+			objects: { c1: connectorObj("c1", { text: "Yes", fontSize: 20 }) },
+			...labelEdit("c1", "Yes", { position: 0.25, offset: 12 }),
+			commitVersion: 4,
+		});
+		const result = commitTextEditIfNeeded(state, defaultCanvasRegistries);
+		expect(result.commitVersion).toBe(5);
+		expect(docLabelOf(result, "c1")).toEqual({
+			text: "Yes",
+			position: 0.25,
+			offset: 12,
+			fontSize: 20,
+		});
+	});
+
+	it("connector: an existing label keeps its own placement (no pending one)", () => {
+		const state = makeState({
+			objects: {
+				c1: connectorObj("c1", { text: "Yes", position: 0.3, offset: 20 }),
+			},
 			...labelEdit("c1", "No"),
 		});
-		const result = commitTextEditIfNeeded(state);
-		const updated = result.objects["c1"] as unknown as {
-			label?: ConnectorLabel;
-		};
-		expect(updated.label).toEqual({ text: "No", position: 0.3, offset: 20 });
+		const result = commitTextEditIfNeeded(state, defaultCanvasRegistries);
+		expect(docLabelOf(result, "c1")).toEqual({
+			text: "No",
+			position: 0.3,
+			offset: 20,
+		});
 	});
 
 	it("connector: label unchanged -> commitVersion does not increase", () => {
-		const c = connectorObj("c1", { text: "Yes" });
 		const state = makeState({
-			objects: { c1: c as CanvasControllerState["objects"][string] },
+			objects: { c1: connectorObj("c1", { text: "Yes" }) },
 			...labelEdit("c1", "Yes"),
 			commitVersion: 7,
 		});
-		const result = commitTextEditIfNeeded(state);
+		const result = commitTextEditIfNeeded(state, defaultCanvasRegistries);
 		expect(readTextEditDraft(result)).toBeNull();
 		expect(result.commitVersion).toBe(7);
+	});
+
+	it("connector: emptying an existing label lands as a Delete of it from the label as it stood", () => {
+		const before = connectorObj("c1", {
+			text: "Yes",
+			fill: "#dc2626",
+			position: 0.3,
+			offset: 20,
+		});
+		const state = {
+			...makeState({
+				objects: { c1: before },
+				...labelEdit("c1", ""),
+				commitVersion: 1,
+			}),
+			lastDuplicate: { sourceIds: ["c1"], offset: { x: 10, y: 10 } },
+		} as unknown as CanvasControllerState;
+		const deleted = defaultCanvasRegistries.objectPartKind
+			.get("connector", TEXT_SLOT_PART_KIND)
+			?.delete?.(before, ["label"]);
+
+		const result = commitTextEditIfNeeded(state, defaultCanvasRegistries);
+
+		expect(result.objects["c1"]).toEqual(deleted?.object);
+		expect(readTextEditDraft(result)).toBeNull();
+		expect(result.selection).toEqual({ objectIds: ["c1"], part: null });
+		expect(result.lastDuplicate).toBeNull();
+		expect(result.commitVersion).toBe(2);
+	});
+
+	// ─── a slot the commit takes away, through the type's "textSlot" kind ───
+
+	/** A kind whose slot exists only while it holds text, as a connector's label does. */
+	const vanishingSlotKind = (
+		deletion: ObjectPartKindDefinition["delete"],
+	): ObjectPartKindDefinition => ({
+		kind: TEXT_SLOT_PART_KIND,
+		has: (object, partId) =>
+			(object as unknown as { text: TextSlots }).text[partId]?.text !== "",
+		delete: deletion,
+	});
+
+	const registriesWith = (textSlotKind: ObjectPartKindDefinition) => {
+		const objectPartKind = createObjectPartKindRegistry();
+		objectPartKind.register("card", [textSlotKind]);
+		return { objectPartKind };
+	};
+
+	const cardObj = (id: string, text: string) =>
+		({ id, type: "card", text: { body: { text } } }) as unknown as ObjectState;
+
+	it("hands the kind's delete the object as it stood before the commit, and applies its connect point remap", () => {
+		const seen: unknown[] = [];
+		const onPoint = {
+			id: "c1",
+			type: "connector",
+			points: [],
+			source: { anchor: { kind: "free", point: { x: 0, y: 0 } } },
+			target: {
+				owner: { id: "k1" },
+				anchor: { kind: "connectPoint", id: "p:0" },
+			},
+		} as unknown as ObjectState;
+		const registries = registriesWith(
+			vanishingSlotKind((object, partIds) => {
+				seen.push([object, partIds]);
+				return {
+					object: { ...object, removed: true } as ObjectState,
+					connectPointRemap: { "p:0": { kind: "center" } },
+				};
+			}),
+		);
+		const before = cardObj("k1", "Title");
+		const state = makeState({
+			objects: { k1: before, c1: onPoint },
+			...shapeEdit("k1", "body", ""),
+			commitVersion: 4,
+		});
+
+		const result = commitTextEditIfNeeded(state, registries);
+
+		expect(seen).toEqual([[before, ["body"]]]);
+		expect(result.objects["k1"]).toEqual({ ...before, removed: true });
+		expect((result.objects["c1"] as ConnectorState).target.anchor).toEqual({
+			kind: "center",
+		});
+		expect(readTextEditDraft(result)).toBeNull();
+		expect(result.commitVersion).toBe(5);
+	});
+
+	it("writes the emptied text as it is when the kind refuses the deletion", () => {
+		const registries = registriesWith(vanishingSlotKind(() => null));
+		const state = makeState({
+			objects: { k1: cardObj("k1", "Title") },
+			...shapeEdit("k1", "body", ""),
+			commitVersion: 4,
+		});
+
+		const result = commitTextEditIfNeeded(state, registries);
+
+		expect(readTextSlots(result, "k1")).toEqual({ body: { text: "" } });
+		expect(readTextEditDraft(result)).toBeNull();
+		expect(result.commitVersion).toBe(5);
+	});
+
+	it("writes the emptied text as it is when the kind declares no deletion", () => {
+		const registries = registriesWith(vanishingSlotKind(undefined));
+		const state = makeState({
+			objects: { k1: cardObj("k1", "Title") },
+			...shapeEdit("k1", "body", ""),
+		});
+
+		const result = commitTextEditIfNeeded(state, registries);
+
+		expect(readTextSlots(result, "k1")).toEqual({ body: { text: "" } });
+	});
+
+	it("writes an emptied shape slot as empty text, the slot outliving its text", () => {
+		const state = makeState({
+			objects: {
+				r1: textObj("r1", {
+					body: { text: "old", fontSize: 20 },
+				}) as CanvasControllerState["objects"][string],
+			},
+			...shapeEdit("r1", "body", ""),
+			commitVersion: 2,
+		});
+
+		const result = commitTextEditIfNeeded(state, defaultCanvasRegistries);
+
+		expect(readTextSlots(result, "r1")).toEqual({
+			body: { text: "", fontSize: 20 },
+		});
+		expect(result.commitVersion).toBe(3);
 	});
 
 	// ─── slot routing ───
@@ -408,7 +558,9 @@ describe("commitTextEditIfNeeded", () => {
 			...shapeEdit("r1", "unknown", "edited"),
 			commitVersion: 2,
 		});
-		expect(() => commitTextEditIfNeeded(state)).toThrow(/unknown/);
+		expect(() =>
+			commitTextEditIfNeeded(state, defaultCanvasRegistries),
+		).toThrow(/unknown/);
 	});
 
 	it('throws on slotId "label" too, which is no reserved name', () => {
@@ -418,7 +570,9 @@ describe("commitTextEditIfNeeded", () => {
 			...shapeEdit("r1", "label", "edited"),
 			commitVersion: 2,
 		});
-		expect(() => commitTextEditIfNeeded(state)).toThrow(/label/);
+		expect(() =>
+			commitTextEditIfNeeded(state, defaultCanvasRegistries),
+		).toThrow(/label/);
 	});
 
 	it('a shape slot named "label" is not reserved -> commits into that slot', () => {
@@ -428,7 +582,7 @@ describe("commitTextEditIfNeeded", () => {
 			...shapeEdit("r1", "label", "edited"),
 			commitVersion: 2,
 		});
-		const result = commitTextEditIfNeeded(state);
+		const result = commitTextEditIfNeeded(state, defaultCanvasRegistries);
 		expect(readTextEditDraft(result)).toBeNull();
 		expect(result.commitVersion).toBe(3);
 		expect(readTextSlots(result, "r1")).toEqual({
@@ -436,13 +590,19 @@ describe("commitTextEditIfNeeded", () => {
 		});
 	});
 
-	it("throws on a shape slot edit whose selected object holds no text", () => {
-		const conn = connectorObj("c1", { text: "Yes" });
+	it("throws on a slot edit whose selected object holds no text", () => {
+		const line = {
+			id: "p1",
+			type: "polyline",
+			points: [],
+		} as unknown as CanvasControllerState["objects"][string];
 		const state = makeState({
-			objects: { c1: conn as CanvasControllerState["objects"][string] },
-			...shapeEdit("c1", "body", "edited"),
+			objects: { p1: line },
+			...shapeEdit("p1", "body", "edited"),
 			commitVersion: 2,
 		});
-		expect(() => commitTextEditIfNeeded(state)).toThrow(/no text slots/);
+		expect(() =>
+			commitTextEditIfNeeded(state, defaultCanvasRegistries),
+		).toThrow(/no text slots/);
 	});
 });

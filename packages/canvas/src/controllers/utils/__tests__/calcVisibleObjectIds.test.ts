@@ -6,6 +6,7 @@ import { resolveConnectorPointsCached } from "../../../rendering/objects/connect
 import type * as RouteOrthogonalConnectorModule from "../../../rendering/objects/connector/geometry/routing/routeOrthogonalConnector";
 import type { Viewport } from "../../../rendering/Viewport";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
@@ -67,6 +68,7 @@ const freeConnector = (
 	({
 		id,
 		type: "connector",
+		...connectorLabelToState(undefined),
 		points: [],
 		routing: "straight",
 		source: { anchor: { kind: "free", point: sourcePoint } },
@@ -314,6 +316,7 @@ describe("calcVisibleObjectIds", () => {
 			const connector = {
 				id: "c",
 				type: "connector",
+				...connectorLabelToState(undefined),
 				points: [],
 				routing: "straight",
 				source: { owner: { id: "r" }, anchor: { kind: "center" } },
@@ -339,6 +342,7 @@ describe("calcVisibleObjectIds", () => {
 			const connector = {
 				id: "c",
 				type: "connector",
+				...connectorLabelToState(undefined),
 				points: [],
 				routing: "straight",
 				source: { owner: { id: "r" }, anchor: { kind: "center" } },
@@ -375,6 +379,7 @@ describe("calcVisibleObjectIds", () => {
 			const connector = {
 				id: "c",
 				type: "connector",
+				...connectorLabelToState(undefined),
 				points: [],
 				routing: "straight",
 				source: { owner: { id: "r" }, anchor: { kind: "center" } },
@@ -404,6 +409,7 @@ describe("calcVisibleObjectIds", () => {
 		const connector = {
 			id: "c",
 			type: "connector",
+			...connectorLabelToState(undefined),
 			points: [],
 			routing: "orthogonal",
 			source: { owner: { id: "a" }, anchor: { kind: "center" } },
@@ -482,6 +488,7 @@ describe("calcVisibleObjectIds", () => {
 			({
 				id,
 				type: "connector",
+				...connectorLabelToState(undefined),
 				points: [],
 				routing: "orthogonal",
 				source: {

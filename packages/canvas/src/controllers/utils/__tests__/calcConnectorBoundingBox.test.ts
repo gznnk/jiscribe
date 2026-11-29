@@ -1,3 +1,4 @@
+import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -5,6 +6,7 @@ import {
 	resolveConnectorPointsCached,
 } from "../../../rendering/objects/connector/geometry/endpoints";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
 import { outlinedPlugin } from "../../__tests__/support/outlinedPlugin";
 import { createCanvasRegistries } from "../../registries/createCanvasRegistries";
@@ -20,6 +22,7 @@ const freeConnector = (
 	({
 		id: "connector-1",
 		type: "connector",
+		...connectorLabelToState(undefined),
 		points: [],
 		source: { anchor: { kind: "free", point: { x: 10, y: 20 } } },
 		target: { anchor: { kind: "free", point: { x: 110, y: 70 } } },
@@ -46,14 +49,12 @@ const rectObj = (
 	}) as unknown as ObjectState;
 
 /** A straight connector along y = 0 from x 0 to x 100, carrying the given label. */
-const labeledHorizontalConnector = (
-	label: Record<string, unknown>,
-): ConnectorState =>
+const labeledHorizontalConnector = (label: ConnectorLabel): ConnectorState =>
 	freeConnector({
 		routing: "straight",
 		source: { anchor: { kind: "free", point: { x: 0, y: 0 } } },
 		target: { anchor: { kind: "free", point: { x: 100, y: 0 } } },
-		label,
+		...connectorLabelToState(label),
 	});
 
 /**

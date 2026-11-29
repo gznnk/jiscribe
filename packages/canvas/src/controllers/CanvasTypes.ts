@@ -9,7 +9,6 @@ import type {
 } from "@jiscribe/geometry";
 
 import type { MovePreview } from "../rendering/layers/content/MovePreview";
-import type { ConnectorLabelPlacement } from "../rendering/objects/connector/geometry/label/calcConnectorLabelPlacement";
 import type { ConnectorLabelBox } from "../rendering/objects/connector/geometry/label/connectorLabelLayout";
 import type { Viewport } from "../rendering/Viewport";
 import type { CanvasState } from "../states/canvas/CanvasState";
@@ -425,56 +424,55 @@ export type CanvasDrag = CanvasDragDetail & {
  * The open text-editing session's draft. What is being edited is `selection`,
  * not named here (see {@link CanvasMode}).
  */
-export type TextEditDraft =
-	| {
-			kind: "shape";
-			/**
-			 * The draft body, styling included; a slot holding rows is joined with
-			 * "\n" while editing. Every keystroke advances it with the same
-			 * carry-over the editor predicts with (remapRichText), and the editor is
-			 * handed this value back, so what it draws, what the draft holds and
-			 * what the commit writes never diverge.
-			 */
-			text: RichText;
-			/**
-			 * What the editor currently has selected, in UTF-16 offsets of `text`.
-			 * Reported by the editor on every caret and selection change, and read
-			 * by the styling that applies to a stretch of the text rather than to the
-			 * whole slot (readOpenTextEditForStyle). Collapsed (start === end) for
-			 * a plain caret, and absent until the editor has reported once.
-			 */
-			selection?: { start: number; end: number };
-	  }
-	| {
-			kind: "connectorLabel";
-			text: string;
-			/**
-			 * Placement the label being created takes on commit: the double-clicked point
-			 * projected onto the line, or the midpoint when creation started from the Enter
-			 * shortcut, which has no pointer position. Set only while creating, so a
-			 * re-edited label keeps its own placement; when present it wins over any
-			 * placement left on an emptied label. Nothing reaches the connector until the
-			 * edit is committed, so cancelling leaves no trace.
-			 */
-			placement?: ConnectorLabelPlacement;
-	  };
+export type TextEditDraft = {
+	/**
+	 * The draft body, styling included; a slot holding rows is joined with
+	 * "\n" while editing. Every keystroke advances it with the same
+	 * carry-over the editor predicts with (remapRichText), and the editor is
+	 * handed this value back, so what it draws, what the draft holds and
+	 * what the commit writes never diverge.
+	 */
+	text: RichText;
+	/**
+	 * What the editor currently has selected, in UTF-16 offsets of `text`.
+	 * Reported by the editor on every caret and selection change, and read
+	 * by the styling that applies to a stretch of the text rather than to the
+	 * whole slot (readOpenTextEditForStyle). Collapsed (start === end) for
+	 * a plain caret, and absent until the editor has reported once.
+	 */
+	selection?: { start: number; end: number };
+	/**
+	 * Fields of the edited slot the commit writes alongside the text: each key
+	 * replaces what the slot holds under it (applySlotFieldsAlongsideText).
+	 * `text` is never one of them, which the type refuses; a field to leave
+	 * alone is left out rather than set to undefined, which the merge would
+	 * write as it is.
+	 * Written only by a commit leaving the slot non-empty, changed or not; an
+	 * empty commit and a cancel drop them, so nothing of them reaches the slot
+	 * before then. Drawn meanwhile: the draft-grafted objects carry them
+	 * (graftTextEditDraft). A connector's label being created carries its
+	 * placement here (createLabelPlacementSlotFields). Absent = the commit
+	 * writes the text alone.
+	 */
+	slotFieldsAlongsideText?: Readonly<
+		Record<string, NonNullable<unknown> | null>
+	> & { readonly text?: never };
+};
 
 /**
  * What the canvas is in the middle of across drags: one of these at a time,
  * so a text edit and an armed drawing tool cannot both be up.
  *
  * `"textEdit"` holds the open session's draft. Read it through readOpenTextEdit,
- * which pairs the draft with its owner again. Three invariants every writer
+ * which pairs the draft with its owner again. Two invariants every writer
  * keeps:
  * - `selection.objectIds` holds exactly one id, the owner's
- * - a `"shape"` draft means that object holds text and `selection.part` is one
- *   collapsed textSlot range naming the slot being edited, whatever the type's
- *   text shape (a one-body type's slot is its `body`); nothing else there, no
- *   pick or a pick of another kind included, keeps the session alive
- * - a `"connectorLabel"` draft means that one id is a connector, with
- *   `selection.part` its label picked (one collapsed connectorLabel range),
- *   held while the session is open even for a label not yet in the document
- *   (reconcileSelection); the session itself goes with the connector alone
+ * - that object holds text (a connector holds its label's slot) and
+ *   `selection.part` is one collapsed textSlot range naming the slot being
+ *   edited, whatever the type's text shape (a one-body type's slot is its
+ *   `body`); nothing else there, no pick or a pick of another kind included,
+ *   keeps the session alive. The pick lives with the session even where the
+ *   slot is no part to pick (a connector label still empty, reconcileSelection)
  *
  * And one duty: a writer that moves `selection.objectIds` while a session is
  * open runs commitTextEditIfNeeded first (SET_SELECTION, the press handlers).

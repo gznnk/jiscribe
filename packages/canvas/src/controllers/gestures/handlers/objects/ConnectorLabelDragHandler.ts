@@ -1,9 +1,11 @@
 import {
 	CONNECTOR_LABEL_DEFAULTS,
 	type ConnectorLabel,
+	CONNECTOR_LABEL_TEXT_SLOT_ID,
 } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import type { Point } from "@jiscribe/geometry";
 
+import { isConnectorLabelPart } from "../../../../rendering/objects/connector/ConnectorLabel/isConnectorLabelPart";
 import { calcConnectorLabelAnchor } from "../../../../rendering/objects/connector/geometry/label/calcConnectorLabelAnchor";
 import {
 	calcConnectorLabelPlacement,
@@ -16,8 +18,10 @@ import {
 } from "../../../../rendering/objects/connector/geometry/label/connectorLabelLayout";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import {
+	hasConnectorLabelText,
 	isConnectorState,
 	type ConnectorState,
+	readConnectorLabel,
 } from "../../../../states/objects/connector/ConnectorState";
 import type {
 	CanvasControllerState,
@@ -37,7 +41,6 @@ import type {
 	GestureHandler,
 } from "../../registry/GestureHandlerTypes";
 import { isPerTargetInteraction } from "../utils/isPerTargetInteraction";
-import { connectorLabelPart } from "../utils/partAddress";
 import { selectPartByClick } from "../utils/selectPartByClick";
 import {
 	buildSnapFeedback,
@@ -50,7 +53,11 @@ import { isSnapSuppressed } from "../utils/snap/isSnapSuppressed";
 import { snapLabelOffsetToLine } from "../utils/snapLabelOffsetToLine";
 import { snapLabelPositionToMidpoints } from "../utils/snapLabelPositionToMidpoints";
 
-type LabeledConnector = { connector: ConnectorState; label: ConnectorLabel };
+type LabeledConnector = {
+	connector: ConnectorState;
+	/** The label's slot (`connector.text.label`), where its placement is held. */
+	label: ConnectorLabel;
+};
 
 /** Compares two labels by placement alone, reading an absent key as its default. */
 const isSamePlacement = (
@@ -69,8 +76,9 @@ const getLabeledConnector = (
 	if (!isConnectorState(object)) {
 		return null;
 	}
-	const label = object.label;
-	return label && label.text !== "" ? { connector: object, label } : null;
+	return hasConnectorLabelText(object)
+		? { connector: object, label: readConnectorLabel(object) }
+		: null;
 };
 
 /**
@@ -104,12 +112,16 @@ const handleDragStart = (
 			contextMenuPosition: null,
 		},
 		labeled.connector,
-		connectorLabelPart(),
+		// The label box carries its text slot's address.
+		event.targetPart,
 		registries.objectPartKind,
 	);
 	return claimDrag(
 		selectedState,
-		{ kind: "label", labelBox: resolveConnectorLabelBox(labeled.label) },
+		{
+			kind: "label",
+			labelBox: resolveConnectorLabelBox(labeled.label),
+		},
 		{ edgeScroll: true },
 	);
 };
@@ -350,7 +362,9 @@ const handleDrag = (
 
 	const movedConnector: ConnectorState = {
 		...connector,
-		label: applyLabelPlacement(label, placement),
+		text: {
+			[CONNECTOR_LABEL_TEXT_SLOT_ID]: applyLabelPlacement(label, placement),
+		},
 	};
 
 	// COW view over the previous frame's map (rebased internally, #213)
@@ -411,8 +425,8 @@ const handleDragEnd = (
 
 /**
  * Moves a connector's label along its path by dragging the label box itself
- * (`data-kind="connector" data-action="label"`), writing back `label.position`
- * (path-length ratio) and `label.offset` (perpendicular distance). The drag
+ * (isConnectorLabelPart), writing back `text.label.position`
+ * (path-length ratio) and `text.label.offset` (perpendicular distance). The drag
  * picks the label one level below the connector, as a click on it does.
  *
  * Only drag gestures land here; click / doubleClick on the same box stay with
@@ -427,8 +441,7 @@ export const ConnectorLabelDragHandler: GestureHandler = {
 	supports(event: CanvasEvent): boolean {
 		return (
 			isPerTargetInteraction(event) &&
-			event.targetKind === "connector" &&
-			event.targetAction === "label" &&
+			isConnectorLabelPart(event.targetKind, event.targetPart) &&
 			(event.type === "dragStart" ||
 				event.type === "drag" ||
 				event.type === "dragEnd")

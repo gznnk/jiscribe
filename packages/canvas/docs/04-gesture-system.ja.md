@@ -191,9 +191,9 @@ ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のド�
 - 実体のサブタイプ（rect / connector / …）は DOM に書かず `objects[id].type` で解決する
 - `data-part` が運ぶのは**モデルの部分の住所だけ**。`parsePartAddress` が読める文字列で、クリックが
   `selection.part` に変える。それ以外の自己申告——メニューのコマンド、リサイズハンドル、コネクターの
-  ラベルボックス——はすべて `data-action`。1 つの要素が持つのはどちらか片方まで
+  セグメント帯——はすべて `data-action`。1 つの要素が持つのはどちらか片方まで
 - `action`（args 含む）は「押すと何が始まるか」で要素を名指す（`set:fill:red` / `resize:topLeft` /
-  `label`）。その押下を超えたコマンド伝達チャネルではない
+  `segment-move:0`）。その押下を超えたコマンド伝達チャネルではない
 - `data-kind` はジェスチャーハンドラを持つ要素にだけ付ける。「インタラクティブだが
   ジェスチャー対象外」はハンドラ無しの kind ではなく `data-gesture="none"` で表現する
 - `menu` kind の action 文法（`command:` などの接頭辞とその意味）の正本は
@@ -201,13 +201,14 @@ ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のド�
   （`commandAction` など。プラグイン向けに `@jiscribe/canvas/unstable` からも公開）で文字列を
   組み、menu 系ハンドラは `parseMenuAction` で分解する。接頭辞をどこにも二度書かない
 
-例: コネクターのラベルボックスは `data-kind="connector" data-id={connectorId} data-action="label"`。
-そのクリック（とそこからのドラッグ、右クリック）はラベルをコネクターの `connectorLabel` パートとして選ぶ。
-パートの住所は action を見たハンドラが組み立てる（`connectorLabelPart`）。ラベルの編集を開いても
+例: コネクターのラベルボックスは `data-kind="connector" data-id={connectorId}
+data-part="textSlot:label"`。ほかの部品と同じ住所で、コネクターのハンドラと画像エクスポートにとってラベル
+ボックスの目印もこれ（`isConnectorLabelPart`）。そのクリック（とそこからのドラッグ、右クリック）はラベルを、コネクターが持つ
+唯一のスロット（`label`）の `"textSlot"` パートとして、箱自身の住所で選ぶ。ラベルの編集を開いても
 ラベルが選ばれ、テキストを残して確定した後も選ばれたまま残る。線の左クリック・右クリックと、
 セグメントを掴む操作は、コネクター自身の選択へ戻る。
 ラベルがあるコネクターは、線ではなくラベルボックスのダブルクリックだけがラベル編集を開始する。
-ラベルボックスのドラッグは経路上の移動（`label.position` / `label.offset`）になる。
+ラベルボックスのドラッグは経路上の移動（`text.label.position` / `text.label.offset`）になる。
 `SNAP_THRESHOLD_PX` 以内なら `offset` は 0（線上）に、`position` は経路全体か各セグメントの中点に
 吸着し、そのうえで図形の移動と同じく他オブジェクトへ整列する（整列は上の 2 つの吸着を崩さない軸だけ。
 いずれも Ctrl 押下で解除）。
@@ -223,7 +224,7 @@ ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のド�
 
 オブジェクト自身のサブ部品の part 文法——`<kind>:<partId>`。`kind` は `ObjectPartKindRegistry` が
 答える名前空間、`partId` はコアには不透明——の正本は
-`controllers/gestures/handlers/utils/partAddress.ts` で、`menu` kind の action が自分の正本を持つのと同じ形。
+`rendering/objects/utils/partAddress.ts` で、`menu` kind の action が自分の正本を持つのと同じ形。
 書く側は kind ごとの組み立て関数（`textSlotPart`。プラグイン向けに `@jiscribe/canvas` からも公開。
 `vertexPart`）で住所を組み、クリック経路は `parsePartAddress` で分解する（`selectPartByClick`）。
 ハンドラが kind を書くことはない。

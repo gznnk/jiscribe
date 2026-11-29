@@ -1,6 +1,12 @@
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
 import { describe, expect, it } from "vitest";
 
+import { TEXT_SLOT_PART_KIND } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import {
+	connectorToDoc,
+	connectorLabelToState,
+} from "../../../../states/objects/connector/ConnectorMapper";
+import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
 import { deepFreezeState } from "../../../__tests__/support/deepFreezeState";
 import { createInitialControllerState } from "../../../reducer/createInitialControllerState";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
@@ -9,11 +15,7 @@ import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
 import { textSlotPartSelection } from "../../../selection/__tests__/support/textSlotPartSelection";
 import { vertexPartSelection } from "../../../selection/__tests__/support/vertexPartSelection";
 import type { ObjectPartSelection } from "../../../selection/CanvasSelection";
-import {
-	createTextSlotPartKindDefinition,
-	TEXT_SLOT_PART_KIND,
-} from "../../../selection/partKinds/textSlotPartKind";
-import { DEFAULT_LABEL_PLACEMENT } from "../../../utils/applyLabelPlacement";
+import { createTextSlotPartKindDefinition } from "../../../selection/partKinds/textSlotPartKind";
 import { commitTextEditIfNeeded } from "../../../utils/commitTextEditIfNeeded";
 import { readTextEditDraft } from "../../../utils/readTextEditDraft";
 import { StartTextEditCommand } from "../StartTextEditCommand";
@@ -44,8 +46,8 @@ const svg = {
 	svgText: "<svg xmlns='http://www.w3.org/2000/svg'></svg>",
 };
 
-/** Connector carrying the placement of a label that no longer has text. */
-const connectorWithStalePlacement = {
+/** Connector whose document keeps the placement of a label that no longer has text. */
+const connectorWithEmptiedLabel = {
 	id: "connector-1",
 	type: "connector",
 	points: [
@@ -57,7 +59,7 @@ const connectorWithStalePlacement = {
 
 const doc = {
 	version: 1,
-	root: [rect, svg, connectorWithStalePlacement],
+	root: [rect, svg, connectorWithEmptiedLabel],
 } as unknown as CanvasDoc;
 
 const stateWithSelection = (selectedId: string) =>
@@ -77,7 +79,7 @@ describe("StartTextEditCommand", () => {
 		const state = stateWithSelection("rect-1");
 		expect(StartTextEditCommand.canExecute?.(state, registries)).toBe(true);
 		const after = StartTextEditCommand.execute(state, registries);
-		expect(readTextEditDraft(after)).toMatchObject({ kind: "shape" });
+		expect(readTextEditDraft(after)).not.toBeNull();
 		// The one body is the slot being edited, picked like any other.
 		expect(after.selection).toEqual({
 			objectIds: ["rect-1"],
@@ -107,21 +109,22 @@ describe("StartTextEditCommand", () => {
 			selection: selectionOf(["rect-1"], textSlotPartSelection("body")),
 		});
 		const after = StartTextEditCommand.execute(state, registries);
-		expect(readTextEditDraft(after)).toMatchObject({ kind: "shape" });
+		expect(readTextEditDraft(after)).not.toBeNull();
 		expect(after.selection).toBe(state.selection);
 	});
 
-	it("creating a connector label from Enter takes the default placement, not what a deleted label left", () => {
+	it("creating a connector label from Enter takes the default placement, the document's stale one dropped on load", () => {
 		const state = stateWithConnectorSelected("connector-1");
 		expect(StartTextEditCommand.canExecute?.(state, registries)).toBe(true);
+		// An empty label holds no placement (ConnectorState).
+		expect(
+			(state.objects["connector-1"] as ConnectorState).text.label,
+		).toStrictEqual({ text: "", fontColor: "#f00" });
 
 		const after = StartTextEditCommand.execute(state, registries);
 		const draft = readTextEditDraft(after);
-		expect(draft).toMatchObject({
-			kind: "connectorLabel",
-			text: "",
-			placement: DEFAULT_LABEL_PLACEMENT,
-		});
+		// Nothing rides alongside the text: the label reads the default placement.
+		expect(draft).toStrictEqual({ text: "" });
 		// The connector owns the session, its label picked below it before the
 		// document holds one.
 		expect(after.selection).toEqual({
@@ -129,14 +132,17 @@ describe("StartTextEditCommand", () => {
 			part: connectorLabelPartSelection(),
 		});
 
-		// The placement rides through the commit, so the revived label sits at the
-		// midpoint (both keys dropped) rather than the stale 0.9 / 12.
-		const committed = commitTextEditIfNeeded({
-			...state,
-			mode: { kind: "textEdit", draft: { ...draft, text: "Hi" } },
-		} as typeof state);
+		// The revived label sits at the midpoint (both keys absent) rather than
+		// the stale 0.9 / 12.
+		const committed = commitTextEditIfNeeded(
+			{
+				...after,
+				mode: { kind: "textEdit", draft: { ...draft, text: "Hi" } },
+			} as typeof state,
+			registries,
+		);
 		expect(
-			(committed.objects["connector-1"] as { label?: object }).label,
+			connectorToDoc(committed.objects["connector-1"] as ConnectorState).label,
 		).toEqual({ text: "Hi", fontColor: "#f00" });
 	});
 
@@ -148,14 +154,18 @@ describe("StartTextEditCommand", () => {
 				...base.objects,
 				"connector-1": {
 					...base.objects["connector-1"],
-					label: { text: "Yes", position: 0.9, offset: 12 },
+					...connectorLabelToState({
+						text: "Yes",
+						position: 0.9,
+						offset: 12,
+					}),
 				},
 			},
 		} as typeof base);
 
 		expect(
 			readTextEditDraft(StartTextEditCommand.execute(state, registries)),
-		).not.toHaveProperty("placement");
+		).not.toHaveProperty("slotFieldsAlongsideText");
 	});
 
 	it("re-editing a connector label picks the label in place of a waypoint picked before", () => {
@@ -166,7 +176,7 @@ describe("StartTextEditCommand", () => {
 				...base.objects,
 				"connector-1": {
 					...base.objects["connector-1"],
-					label: { text: "Yes" },
+					...connectorLabelToState({ text: "Yes" }),
 				},
 			},
 			selection: selectionOf(["connector-1"], vertexPartSelection(0)),
@@ -200,7 +210,6 @@ describe("StartTextEditCommand", () => {
 			});
 			const after = StartTextEditCommand.execute(state, registries);
 			expect(readTextEditDraft(after)).toMatchObject({
-				kind: "shape",
 				text: "id: string",
 			});
 			// Already that slot, so the selection is handed over unchanged.
@@ -211,7 +220,6 @@ describe("StartTextEditCommand", () => {
 			const state = stateWithSlotSelection(null);
 			const after = StartTextEditCommand.execute(state, registries);
 			expect(readTextEditDraft(after)).toMatchObject({
-				kind: "shape",
 				text: "User",
 			});
 			expect(after.selection).toEqual({

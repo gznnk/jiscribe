@@ -189,6 +189,26 @@ describe("createDefaultPropertyPanel", () => {
 		]);
 	});
 
+	it("offers a path label no alignment row, its text taking none", () => {
+		const sections = createDefaultPropertyPanel(
+			features({
+				type: "connector",
+				geometry: "poly",
+				stroke: true,
+				arrow: true,
+				text: "pathLabel",
+			}),
+		);
+
+		expect(sectionIds(sections)).toEqual(["line", "arrow", "text"]);
+		expect(itemsOf(sections, "text")).toEqual([
+			"fontFamily",
+			"fontSize",
+			"fontColor",
+			"textFormat",
+		]);
+	});
+
 	it("derives nothing from a type that declares no feature at all", () => {
 		expect(createDefaultPropertyPanel(features({}))).toEqual([]);
 	});

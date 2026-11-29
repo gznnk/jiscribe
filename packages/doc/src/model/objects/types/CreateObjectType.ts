@@ -39,7 +39,9 @@ type GeometryDoc<T extends ObjectFeatures> = GeometryDocByType[T["geometry"]];
  * value added to TextType and not here makes the indexed access
  * below fail to compile, where a chain would have let it fall through to the
  * no-text case. `slots` contributes nothing, a keyed doc's slot set being closed
- * and spelled out by the type itself through `P` (see the record shape).
+ * and spelled out by the type itself through `P` (see the record shape); nor
+ * does `pathLabel`, whose nested `label` the type adds through `P` the same way
+ * (ConnectorDoc).
  */
 type TextDocByType = {
 	none: object;
@@ -48,6 +50,7 @@ type TextDocByType = {
 	label: LabelTextStyleDoc;
 	innerLabel: InnerLabelTextStyleDoc;
 	slots: object;
+	pathLabel: object;
 };
 
 /** Text fields of a doc, picked by the type's declared text feature. */

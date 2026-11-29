@@ -681,6 +681,13 @@ function buildShapeDef(
 			`The $def for the source text of type "${type}" cannot be generated mechanically (move it into a template)`,
 		);
 	}
+	// A path label is held in a nested `label` the shared TextStyle def has no
+	// shape for, so its $def is the connector's handwritten template.
+	if (features.text === "pathLabel") {
+		throw new Error(
+			`The $def for the path label of type "${type}" cannot be generated mechanically (move it into a template)`,
+		);
+	}
 
 	const autoHeight = supportsAutoHeight(definition);
 

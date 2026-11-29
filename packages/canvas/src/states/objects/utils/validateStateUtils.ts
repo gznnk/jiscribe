@@ -35,7 +35,10 @@ import {
 	BODY_TEXT_SLOT_ID,
 } from "@jiscribe/doc/model/objects/types/text/TextSlot";
 import type { TextType } from "@jiscribe/doc/model/objects/types/text/TextType";
-import { isSingleBodyText } from "@jiscribe/doc/model/objects/types/text/TextType";
+import {
+	isPlainText,
+	isSingleBodyText,
+} from "@jiscribe/doc/model/objects/types/text/TextType";
 import { isVerticalAlign } from "@jiscribe/doc/model/objects/types/text/VerticalAlign";
 import { isAutoColor } from "@jiscribe/doc/model/objects/utils/autoColor";
 import {
@@ -248,6 +251,15 @@ const textSlotStyleValidators = {
 	...inlineTextStyleValidators,
 } as const satisfies Record<keyof TextSlotStyle, StateFieldValidator>;
 
+/**
+ * Validates a text slot's own styling fields (TextSlotStyle: the alignment and
+ * the inline typography) when present; its text and its runs are not read.
+ *
+ * @param o - The untrusted slot record to check; keys outside TextSlotStyle are ignored
+ */
+export const isValidTextSlotStyleState = (o: StateRecord): boolean =>
+	hasValidFields(o, textSlotStyleValidators);
+
 /** Validates StrokeStyleState's optional fields for type/safety when present. */
 export const isValidStrokeStyleState = (o: StateRecord): boolean =>
 	hasValidFields(o, strokeStyleValidators);
@@ -285,7 +297,7 @@ const isValidRichTextStyle = (content: RichText): boolean =>
  * the slot gains a field.
  */
 const isValidTextSlotStyle = (slot: TextSlot): boolean =>
-	hasValidFields(slot, textSlotStyleValidators) &&
+	isValidTextSlotStyleState(slot) &&
 	(isTextRows(slot.text)
 		? slot.text.every(isValidRichTextStyle)
 		: isValidRichTextStyle(slot.text));
@@ -297,7 +309,8 @@ const isValidTextSlotStyle = (slot: TextSlot): boolean =>
  * carrying a key beside it, never came through the mapper. Left unchecked, such
  * a key would be drawn and editable yet dropped on save, since `mapTextStateToDoc`
  * reads only `body`. A `"slots"` type's key set is the type's own to pin
- * (see validateRecordState), so it passes here.
+ * (see validateRecordState), and so is a `"pathLabel"` type's
+ * (validateConnectorState), so both pass here.
  */
 const hasDeclaredTextSlots = (
 	text: unknown,
@@ -311,16 +324,17 @@ const hasDeclaredTextSlots = (
 };
 
 /**
- * Whether the content is the plain form a source-language body is held in. Such
- * a body is drawn by the shape's own renderer, which reads no run, so a
- * run-styled text pasted onto one would be lost on the next save (the mapper
- * flattens it) after having been drawn as its characters alone.
+ * Whether every slot's content is a plain string, where the text type holds
+ * nothing else (isPlainText): a source-language body, drawn by the shape's own
+ * renderer, which reads no run, and a connector's label, styled whole. A
+ * run-styled text pasted onto either would be lost on the next save after
+ * having been drawn as its characters alone.
  */
-const hasPlainSourceText = (
+const hasPlainTextContent = (
 	text: TextSlots | undefined,
 	textType: TextType | undefined,
 ): boolean =>
-	textType !== "source" ||
+	!isPlainText(textType) ||
 	Object.values(text ?? {}).every((slot) => isString(slot.text));
 
 /**
@@ -337,7 +351,7 @@ const hasPlainSourceText = (
  * @param o - The untrusted state record to check
  * @param textType - The type's `features.text`; decides which slot keys are
  *   admissible (see {@link hasDeclaredTextSlots}) and which content forms are
- *   (see {@link hasPlainSourceText})
+ *   (see {@link hasPlainTextContent})
  */
 export const isValidTextStyleState = (
 	o: StateRecord,
@@ -345,7 +359,7 @@ export const isValidTextStyleState = (
 ): boolean =>
 	isTextStyleState(o) &&
 	hasDeclaredTextSlots(o.text, textType) &&
-	hasPlainSourceText(o.text, textType) &&
+	hasPlainTextContent(o.text, textType) &&
 	Object.values(o.text ?? {}).every(isValidTextSlotStyle);
 
 /** Validates RadiusStyleState's rx as a number (minimum: 0 in the schema) when present. */

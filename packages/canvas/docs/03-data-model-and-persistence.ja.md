@@ -105,10 +105,18 @@ URL と、同じバイト列の `data:` URI の 2 つで、後者が書き出し
 - **複数スロットの図形（uml-shapes の record など）** … `features.text: "slots"` を宣言し、`text` を
   **スロット ID キーのオブジェクト**で持つ（`text: { name: {…}, rows: {…} }`。各スロットは
   `TextSlot` = 内容＋タイポグラフィで、スロット集合は型ごとにクローズド）。
-- **コネクター** … 注記を `label` の **ネストした 1 オブジェクト**で持つ（`features.text` は立てない）。
-  中身は本文 `text`、経路上の配置（`position` / `offset`）、文字スタイル、背景と枠線で、型の正本は
+- **コネクター** … `features.text: "pathLabel"` を宣言し、注記を `label` の **ネストした 1 オブジェクト**で持つ。
+  中身は本文 `text`（平文）、経路上の配置（`position` / `offset`）、文字スタイル（`fontColor` / `fontSize` /
+  `fontFamily` / `fontWeight`。`textStyleKeysOf("pathLabel")` の答え）、背景と枠線で、型の正本は
   `@jiscribe/doc` の `ConnectorDoc.ts` の `ConnectorLabel`。背景 `fill`・枠線 `stroke` などは図形と
   同じ語彙を借りるが、`label` の中にネストする点が異なる。
+  State 側ではラベル全体がコネクタの唯一のテキストスロット（`text.label`。`ConnectorMapper`）に
+  同じ `ConnectorLabel` の形でなり、図形のスロットと同じくピック・編集・スタイル適用される（文字の書式は
+  コアの文字の行、箱はコネクタ自前の `label.*`）。配置と
+  箱のスタイルも文字と並べてスロットに載る（型はスロットに自分のフィールドを載せてよい。`TextSlots`
+  参照）。スロットは常にあり、文字が空ならラベル無しで、そのとき配置は持たない（文字が空の文書の
+  `label` は読み込みで `position` / `offset` を失う）。文書は 1 つの `label` のままで、文字かほかの
+  フィールドがあるときだけ書き戻す。
 
 State 側は図形のどの形も **keyed スロット一形**に正規化される（root 形式の型は mapper が単一
 `body` スロットへ展開し、保存時に畳み戻す。`TextSlotsMapper` 参照。移すのはその text type が
@@ -132,18 +140,19 @@ _本文_」（中心的・ほぼ主役・ボックス内整列あり）。コネ
   揃える**のが筋。後方互換は不要方針（自分しか使っていない）なので技術的には可能。
 - **ただし second reason が出るまでやらない**。実際に #167 で「図形に複数テキスト領域」という
   第二の動機が現れた際、採ったのは label ネストへの統一ではなく**名前付きテキストスロット**
-  （State は常に keyed、単一本文の doc はフラット糖衣を維持）だった。コネクター `label` の
-  スロット統合（型固有分岐の撤去）は、さらに動機が揃った時点の任意課題として残っている。
+  （State は常に keyed、単一本文の doc はフラット糖衣を維持）だった。コネクター `label` は
+  その後 State 側でスロットになり、文字の種別 `"pathLabel"` を持つことで型固有の分岐が消えた（文書は
+  ネストした `label` のまま）。
 - **完全対称は本質的に取れない**。仮に全部ネストしても、キー名は図形＝本文（`text`）、
   コネクター＝注記（`label`）で **意味が違う**ため、ある種の非対称は概念上どうしても残る。
 
 **スタイリング UI のネスト対応（ドット記法）**: スタイリングのプロパティ更新配管
 （メニュー項目 → `STYLE_INTENT` または ObjectMenu のジェスチャー `set:{property}:{value}` →
 `applyStyleAction`）はフラットなプロパティ名を運ぶ。ラベルのスタイル（`label.fill` /
-`label.stroke` / `label.fontColor` など）はネストのため、この配管に **ドット記法のプロパティ名のまま相乗り**させる。
+`label.stroke` / `label.strokeWidth` など）はネストのため、この配管に **ドット記法のプロパティ名のまま相乗り**させる。
 2 経路とも収束点は `applyStyleIntent` の 1 か所。`label.*` は connector 自前のスタイル表
-（`CONNECTOR_STYLE_TABLE`）で宣言され、各エントリがドットをネスト merge と
-解釈して `connector.label` へ書く（label 未設定時は no-op）。共有 UI
+（`CONNECTOR_STYLE_TABLE`）で宣言され、各エントリがラベルのスロット（`connector.text.label`）へ
+そのフィールドをマージして書く。共有 UI
 （`ObjectMenuColorPickerGrid` / `ObjectMenuSlider`）と `commit`（ライブプレビュー＋履歴 1 件）の機微を
 再実装せずに再利用するための割り切り。専用アクションを増やす案は、この commit 機微を二重持ちすることになるため
 採らない。ただしスタイルレジストリの管轄外のものは兄弟アクションを通る。枠そのものの数値（位置・サイズ・回転）は

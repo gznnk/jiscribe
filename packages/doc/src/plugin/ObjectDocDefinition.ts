@@ -116,8 +116,9 @@ export type ObjectDocDefinition = {
 	textRegion?: ObjectDocTextRegionCalculator;
 
 	/**
-	 * Draw-time text-style defaults of a `features.text: "slots"` type: what each
-	 * slot's typography falls back to where the document sets none
+	 * Draw-time text-style defaults of a `features.text: "slots"` or
+	 * `"pathLabel"` type: what each slot's typography falls back to where the
+	 * document sets none
 	 * (ObjectTextStyleDefaultsRegistry). Declared as `byTextSlot` for the slots the
 	 * type names (a map, or a function of the slot id), or as `everyTextSlot` by a
 	 * type whose slot set is not fixed (see {@link ObjectTextSlotStyleDefaults}).

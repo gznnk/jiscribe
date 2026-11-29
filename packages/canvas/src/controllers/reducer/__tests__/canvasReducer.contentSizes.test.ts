@@ -276,7 +276,7 @@ describe("canvasReducer (integration)", () => {
 				selection: selectionOf(["text-1"], textSlotPartSelection("body")),
 				mode: {
 					kind: "textEdit",
-					draft: { kind: "shape", text: "hello world" },
+					draft: { text: "hello world" },
 				},
 			};
 			return reducer(state, { type: "END_TEXT_EDIT", commit: true });

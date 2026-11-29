@@ -10,6 +10,7 @@ import type { ObjectState } from "../../objects/base/ObjectState";
 import {
 	connectorToState,
 	connectorToDoc,
+	connectorLabelToState,
 } from "../../objects/connector/ConnectorMapper";
 import {
 	groupToState,
@@ -87,6 +88,7 @@ describe("CanvasMapper", () => {
 		({
 			id,
 			type: "connector",
+			...connectorLabelToState(undefined),
 			points: [],
 			source,
 			target,
@@ -413,6 +415,7 @@ describe("CanvasMapper", () => {
 					"connector-1": {
 						id: "connector-1",
 						type: "connector",
+						...connectorLabelToState(undefined),
 						source: { owner: { id: "rect-1" }, anchor: { kind: "center" } },
 						target: {
 							anchor: { kind: "free", point: { x: 200, y: 200 } },

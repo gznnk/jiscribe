@@ -3,15 +3,12 @@ import type { CanvasControllerState } from "../../CanvasTypes";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { EMPTY_SELECTION } from "../../selection/CanvasSelection";
 import { collectObjectPartIds } from "../../selection/readers/collectObjectPartIds";
-import type {
-	DeletableParts,
-	DeletablePartKindDefinition,
-} from "../../selection/readers/readDeletableParts";
+import type { DeletableParts } from "../../selection/readers/readDeletableParts";
 import { readDeletableParts } from "../../selection/readers/readDeletableParts";
 import { cleanupConnectorsOnDelete } from "../../utils/cleanupConnectorsOnDelete";
 import { cleanupGroups } from "../../utils/cleanupGroups";
 import { closeStencilPopups } from "../../utils/closeStencilPopups";
-import { remapConnectorEnds } from "../../utils/remapConnectorEnds";
+import { commitPartDeletion } from "../../utils/commitPartDeletion";
 import { updateGroupBoundsFromRoot } from "../../utils/updateGroupBoundsFromRoot";
 import type { ExecutableCommand } from "../CommandTypes";
 
@@ -106,41 +103,6 @@ export const DeleteCommand: ExecutableCommand = {
 		// deletion: the key is the objects', and the pick goes with them.
 		return deleteSelectedObjects(clearPartSelection(state), registries);
 	},
-};
-
-/**
- * Commits what the part definition gave back as one command edit (plain spread
- * of the objects map, no copy-on-write view): the object, and the connector ends
- * its `connectPointRemap` moves. The counterpart of `deleteSelectedObjects` for
- * the part branch.
- */
-const commitPartDeletion = (
-	state: CanvasControllerState,
-	deletion: NonNullable<ReturnType<DeletablePartKindDefinition["delete"]>>,
-): CanvasControllerState => {
-	const { object: deletedObject, connectPointRemap } = deletion;
-	const objects = {
-		...state.objects,
-		[deletedObject.id]: deletedObject,
-	};
-	const nextState: CanvasControllerState = {
-		...state,
-		objects:
-			connectPointRemap === undefined
-				? objects
-				: remapConnectorEnds(objects, deletedObject.id, connectPointRemap),
-		// Removing a part renumbers the ids of a positional kind (the vertices), so
-		// the pick is dropped rather than left addressing whoever took the number
-		// over (see ObjectPartSelection).
-		selection: { ...state.selection, part: null },
-		// A deletion is not something a duplicate can be offset from any more.
-		lastDuplicate: null,
-		commitVersion: state.commitVersion + 1,
-	};
-
-	return deletedObject.parentId
-		? updateGroupBoundsFromRoot(nextState, deletedObject.parentId)
-		: nextState;
 };
 
 /**

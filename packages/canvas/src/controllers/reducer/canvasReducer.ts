@@ -1,8 +1,5 @@
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import {
-	normalizeRichText,
-	richTextToPlain,
-} from "@jiscribe/doc/model/objects/types/text/RichText";
+import { normalizeRichText } from "@jiscribe/doc/model/objects/types/text/RichText";
 
 import type { CanvasAction } from "./CanvasActions";
 import {
@@ -244,7 +241,7 @@ export const createCanvasReducer =
 				// leaving it pointing at whatever was just selected. Committed, not
 				// discarded: the host asked for another selection, not for the typing
 				// to be thrown away.
-				const committedResult = commitTextEditIfNeeded(state);
+				const committedResult = commitTextEditIfNeeded(state, registries);
 				const selectedResult: CanvasControllerState = {
 					...committedResult,
 					// The part hanging off the previous selection means nothing for the
@@ -480,23 +477,19 @@ export const createCanvasReducer =
 					return state;
 				}
 				// The editor reports the body as it reads back off its surface, styling
-				// included, so the draft holds exactly what is on screen; a connector
-				// label holds only a plain string.
+				// included, so the draft holds exactly what is on screen.
 				return {
 					...state,
 					mode: {
 						kind: "textEdit",
-						draft:
-							draft.kind === "shape"
-								? { ...draft, text: normalizeRichText(action.text) }
-								: { ...draft, text: richTextToPlain(action.text) },
+						draft: { ...draft, text: normalizeRichText(action.text) },
 					},
 				};
 			}
 
 			case "UPDATE_TEXT_EDIT_SELECTION": {
 				const draft = readTextEditDraft(state);
-				if (draft?.kind !== "shape") {
+				if (draft === null) {
 					return state;
 				}
 				return {
@@ -530,8 +523,8 @@ export const createCanvasReducer =
 				}
 
 				// On cancel, close only the session: nothing reaches the document.
-				// The label pick a session held alive goes with it when there is no
-				// label behind it (a label being created).
+				// A pick the session held alive past its kind's `has` goes with it (a
+				// connector label still empty, reconcileSelection).
 				return reconcileSelection(
 					{ ...state, mode: NORMAL_MODE },
 					registries.objectPartKind,
@@ -542,7 +535,7 @@ export const createCanvasReducer =
 				// Refused mid-drag for the reason END_TEXT_EDIT's commit is. Defensive
 				// too: the steps it takes already find no slot order mid-drag
 				// (readSelectedTextSlotOrder).
-				if (readTextEditDraft(state)?.kind !== "shape" || state.drag !== null) {
+				if (readTextEditDraft(state) === null || state.drag !== null) {
 					return state;
 				}
 				// Committed before the selection moves: the draft is bound to the slot
@@ -869,7 +862,11 @@ const commitOpenTextEdit = (
 	state: CanvasControllerState,
 	registries: CanvasRegistries,
 ): CanvasControllerState =>
-	settleTransition(commitTextEditIfNeeded(state), state, registries);
+	settleTransition(
+		commitTextEditIfNeeded(state, registries),
+		state,
+		registries,
+	);
 
 /**
  * Flattens a state's copy-on-write objects view for the routes that bypass

@@ -3,7 +3,7 @@ import { Fragment, memo } from "react";
 
 import { useCanvasTheme } from "../../../../foundation/theme/CanvasThemeContext";
 import { theme } from "../../../../foundation/theme/themeTokens";
-import { vertexPart } from "../../../gestures/handlers/utils/partAddress";
+import { vertexPart } from "../../../../rendering/objects/utils/partAddress";
 import { SELECTED_HANDLE_STROKE_SCALE } from "../../utils/selectedHandleStrokeScale";
 
 const VERTEX_RING_RADIUS = 7;

@@ -164,10 +164,9 @@ While it has layers, the page's color and the layers are drawn with `shape-rende
 edges land on the same pixels and no rim of the page's color shows around the box. A
 frame or a label owner that is rotated or flipped answers by the same rule, the center being taken into the
 frame's own space. A connector label open in the inline editor keeps its box drawn on the canvas, under
-the editor, which is transparent and draws the text alone: the box is sized from the draft text
-(`resolveConnectorLabelDraft`), and its backdrops are worked out with the label placed where the editor
-sits (`graftConnectorLabelDraft`, both in `controllers/utils/graftConnectorLabelDraft.ts`; the text
-typed plays no part, and an empty label being created is included).
+the editor, which is transparent and draws the text alone: the box and its backdrops are worked out from
+the draft-grafted objects, which carry the draft text and the placement of a label being created
+(`graftTextEditDraft`), so both follow each keystroke, and an empty label being created is included.
 
 **Single rule**: "auto resolves to the role's theme token, and color is applied via CSS." Because
 `var(--jiscribe-*)` is not resolved by SVG presentation attributes, **color is never applied via attributes**,

@@ -61,7 +61,7 @@ const readBodyContent = (docText: TextDocFields["text"]): RichText => {
  * rather than entering the slot, and only for a root-form type: they place the one
  * body against the shape, which a keyed slot has no counterpart for.
  *
- * @param textType - The type's `features.text`; undefined yields no `text` key at all
+ * @param textType - The type's `features.text`; undefined yields no `text` key at all, and so does `"pathLabel"`, whose nested `label` the type's own mapper converts (ConnectorMapper)
  * @param doc - The doc being converted; only its text group is read
  * @returns `{}` for a text-less type, otherwise `{ text }` with a fresh slot map, plus `textVerticalBasis` when a single-body doc sets one
  */
@@ -105,7 +105,7 @@ export const mapTextDocToState = (
  * body's placement fields (TEXT_BODY_KEYS) come back off the object under the
  * same rule. A `"slots"` type is emitted unchanged.
  *
- * @param textType - The type's `features.text`; undefined yields no fields at all
+ * @param textType - The type's `features.text`; undefined yields no fields at all, and so does `"pathLabel"` (see {@link mapTextDocToState})
  * @param state - The state's text group: its slots, and the body placement fields that sit beside them
  * @returns The text group's doc fields, each key present only when it has a value
  */

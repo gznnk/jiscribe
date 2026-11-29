@@ -255,7 +255,7 @@ describe("layout commands", () => {
 			const lineOnly = createState(buildChainDoc(), ["connector-1"]);
 			const editing: CanvasControllerState = {
 				...createState(buildChainDoc(), ["rect-1", "rect-2"]),
-				mode: { kind: "textEdit", draft: { kind: "shape", text: "" } },
+				mode: { kind: "textEdit", draft: { text: "" } },
 			} as unknown as CanvasControllerState;
 
 			for (const state of [single, lineOnly, editing]) {

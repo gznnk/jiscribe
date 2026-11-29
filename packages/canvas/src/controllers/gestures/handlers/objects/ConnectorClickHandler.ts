@@ -1,3 +1,4 @@
+import { isConnectorLabelPart } from "../../../../rendering/objects/connector/ConnectorLabel/isConnectorLabelPart";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { selectConnectorAlone } from "../../../selection/writers/selectConnectorAlone";
@@ -6,7 +7,6 @@ import type {
 	GestureHandler,
 } from "../../registry/GestureHandlerTypes";
 import { isPerTargetInteraction } from "../utils/isPerTargetInteraction";
-import { connectorLabelPart } from "../utils/partAddress";
 import { selectPartByClick } from "../utils/selectPartByClick";
 import { startConnectorLabelEdit } from "../utils/startConnectorLabelEdit";
 
@@ -14,15 +14,15 @@ import { startConnectorLabelEdit } from "../utils/startConnectorLabelEdit";
  * Handles click events on connectors.
  * A connector is selected on its own: selecting one replaces whatever was
  * selected, and selecting a shape replaces it in turn. A click on the label box
- * also picks the label one level below the connector (the `connectorLabel`
- * part kind); a click on the line leaves nothing picked.
+ * also picks the label one level below the connector (its `"textSlot"` part,
+ * which the box addresses); a click on the line leaves nothing picked.
  *
- * Label editing (label.text) starts on a double click, with the edit target
+ * Label editing (the `text.label` slot) starts on a double click, with the edit target
  * depending on whether a label exists:
  * - No committed label: a double click anywhere on the line starts editing
  *   (there is no label box to aim at yet), and the label being created takes the
  *   clicked point as its placement (carried in the textEdit mode until committed).
- * - Committed label: only a double click on the label box (targetAction "label")
+ * - Committed label: only a double click on the label box (isConnectorLabelPart)
  *   starts editing; a double click on the bare line just selects.
  * Either way, opening the editor picks the label too (startConnectorLabelEdit).
  *
@@ -64,7 +64,7 @@ export const ConnectorClickHandler: GestureHandler = {
 				nextState,
 				connectorId,
 				event,
-				event.targetAction === "label",
+				isConnectorLabelPart(event.targetKind, event.targetPart),
 				registries,
 			);
 		}
@@ -83,7 +83,8 @@ export const ConnectorClickHandler: GestureHandler = {
 				nextState = selectPartByClick(
 					nextState,
 					connector,
-					event.targetAction === "label" ? connectorLabelPart() : undefined,
+					// The label box carries its text slot's address; the line carries none.
+					event.targetPart,
 					registries.objectPartKind,
 				);
 			}

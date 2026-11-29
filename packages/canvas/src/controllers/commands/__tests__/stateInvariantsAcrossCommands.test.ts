@@ -1,3 +1,5 @@
+import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
 import { describe, expect, it } from "vitest";
 
 import { createCommandState } from "./support/createCommandState";
@@ -6,19 +8,34 @@ import {
 	threeRectsWithConnectorDoc,
 	twoRectsWithConnectorDoc,
 } from "./support/fixtures";
+import { TEXT_SLOT_PART_KIND } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
 import { isTextStyleState } from "../../../states/objects/base/TextStyleState";
-import { isConnectorState } from "../../../states/objects/connector/ConnectorState";
+import {
+	isConnectorState,
+	readConnectorLabel,
+} from "../../../states/objects/connector/ConnectorState";
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
+import { connectorLabelPartSelection } from "../../selection/__tests__/support/connectorLabelPartSelection";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
-import { CONNECTOR_LABEL_PART_KIND } from "../../selection/partKinds/connectorLabelPartKind";
-import { TEXT_SLOT_PART_KIND } from "../../selection/partKinds/textSlotPartKind";
 import { reconcileSelection } from "../../selection/writers/reconcileSelection";
-import { readTextEditDraft } from "../../utils/readTextEditDraft";
 
 const registries = createTestRegistries();
+
+/** twoRectsWithConnectorDoc with a label placed off the connector's midpoint. */
+const twoRectsWithPlacedLabelDoc: CanvasDoc = {
+	...twoRectsWithConnectorDoc,
+	root: twoRectsWithConnectorDoc.root.map((objectDoc) =>
+		objectDoc.id === "conn-1"
+			? ({
+					...objectDoc,
+					label: { text: "Yes", position: 0.3, offset: 8 },
+				} as ObjectDoc)
+			: objectDoc,
+	),
+};
 
 /**
  * Structural invariants that must hold after ANY command, regardless of what it
@@ -41,8 +58,8 @@ const collectInvariantViolations = (state: CanvasControllerState): string[] => {
 		}
 	}
 
-	// A part selection the reducer's reconciliation keeps must name a live slot,
-	// or the label, of the sole selected object. A command alone may leave a stale one behind — the
+	// A part selection the reducer's reconciliation keeps must name a live slot
+	// of the sole selected object (a connector's label among them). A command alone may leave a stale one behind — the
 	// reducer clears it after the command runs (reconcileSelection) — so
 	// the invariant is pinned on the reconciled state, not the raw one. What this
 	// catches is a command turning a stale selection into a live one.
@@ -59,20 +76,7 @@ const collectInvariantViolations = (state: CanvasControllerState): string[] => {
 		}
 		const objectId = objectIds[0];
 		const owner = state.objects[objectId];
-		if (part.kind === CONNECTOR_LABEL_PART_KIND) {
-			// A label being created is picked while its editor is open, before the
-			// document holds it (see CanvasMode).
-			const isLabelEditOpen =
-				readTextEditDraft(state)?.kind === "connectorLabel";
-			if (
-				!isConnectorState(owner) ||
-				(!isLabelEditOpen && !owner.label?.text)
-			) {
-				violations.push(
-					`selection.part picks a label ${objectId} does not have, with no label edit open`,
-				);
-			}
-		} else if (!isTextStyleState(owner) || owner.text?.[slotId] === undefined) {
+		if (!isTextStyleState(owner) || owner.text?.[slotId] === undefined) {
 			violations.push(
 				`selection.part resolves to slot ${slotId} which ${objectId} does not have`,
 			);
@@ -136,6 +140,14 @@ const collectInvariantViolations = (state: CanvasControllerState): string[] => {
 
 		if (isConnectorState(obj)) {
 			const connector = obj as ConnectorState;
+			// An empty label holds no placement (ConnectorState).
+			const label = readConnectorLabel(connector);
+			if (
+				label.text === "" &&
+				(label.position !== undefined || label.offset !== undefined)
+			) {
+				violations.push(`connector ${id} holds a placement on an empty label`);
+			}
 			for (const side of ["source", "target"] as const) {
 				const ownerId = connector[side].owner?.id;
 				if (ownerId != null && !state.objects[ownerId]) {
@@ -198,6 +210,14 @@ describe("every command preserves structural invariants", () => {
 			build: () =>
 				createCommandState(twoRectsWithConnectorDoc, {
 					selection: selectionOf(["conn-1"]),
+				}),
+		},
+		{
+			// Delete clears the picked label; nothing may leave its placement behind.
+			label: "a connector with a placed label, the label picked",
+			build: () =>
+				createCommandState(twoRectsWithPlacedLabelDoc, {
+					selection: selectionOf(["conn-1"], connectorLabelPartSelection()),
 				}),
 		},
 		{

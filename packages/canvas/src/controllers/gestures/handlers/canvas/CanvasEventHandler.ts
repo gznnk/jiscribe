@@ -111,7 +111,9 @@ export const CanvasEventHandler: GestureHandler = {
 		// navigation must not destroy an active edit the way it doesn't for wheel
 		// scroll.
 		const isTouch = event.pointerType === "touch";
-		let nextState = isTouch ? state : commitTextEditIntoDragSnapshot(state);
+		let nextState = isTouch
+			? state
+			: commitTextEditIntoDragSnapshot(state, registries);
 
 		// Touch long press: open the context menu, mirroring the right-button click.
 		// The recognizer ends the gesture (the lift fires no click), so the touch
@@ -122,7 +124,7 @@ export const CanvasEventHandler: GestureHandler = {
 				// Selecting first: the menu has to act on what was pressed
 				// (see selectContextMenuTarget).
 				...selectContextMenuTarget(
-					commitTextEditIfNeeded(nextState),
+					commitTextEditIfNeeded(nextState, registries),
 					event,
 					registries,
 				),
@@ -468,7 +470,7 @@ export const CanvasEventHandler: GestureHandler = {
 		if (event.button === 0 && event.type === (isTouch ? "click" : "pressed")) {
 			if (isTouch) {
 				// The deferred commit from the top of handle()
-				nextState = commitTextEditIfNeeded(nextState);
+				nextState = commitTextEditIfNeeded(nextState, registries);
 			}
 			nextState = {
 				...nextState,

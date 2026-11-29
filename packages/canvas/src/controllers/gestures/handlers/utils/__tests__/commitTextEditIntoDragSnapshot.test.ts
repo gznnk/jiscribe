@@ -1,11 +1,18 @@
+import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import { describe, expect, it } from "vitest";
 
+import {
+	createObjectPartKindRegistry,
+	TEXT_SLOT_PART_KIND,
+} from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../../../states/objects/connector/ConnectorMapper";
 import type {
 	CanvasControllerState,
 	CanvasMode,
 	DragStartSnapshot,
 } from "../../../../CanvasTypes";
+import { defaultCanvasRegistries } from "../../../../registries/createCanvasRegistries";
 import { connectorLabelPartSelection } from "../../../../selection/__tests__/support/connectorLabelPartSelection";
 import { textSlotPartSelection } from "../../../../selection/__tests__/support/textSlotPartSelection";
 import type { CanvasSelection } from "../../../../selection/CanvasSelection";
@@ -14,17 +21,14 @@ import { commitTextEditIntoDragSnapshot } from "../commitTextEditIntoDragSnapsho
 const textRect = (id: string, text: string): ObjectState =>
 	({ id, type: "rect", text: { body: { text } } }) as unknown as ObjectState;
 
-const labeledConnector = (
-	id: string,
-	label: Record<string, unknown>,
-): ObjectState =>
+const labeledConnector = (id: string, label: ConnectorLabel): ObjectState =>
 	({
 		id,
 		type: "connector",
 		source: { x: 0, y: 0 },
 		target: { x: 100, y: 0 },
 		points: [],
-		label,
+		...connectorLabelToState(label),
 	}) as unknown as ObjectState;
 
 /**
@@ -58,7 +62,7 @@ const openedDrag = (
 	}) as unknown as CanvasControllerState;
 
 const editingBody = (objectId: string, text: string) => ({
-	mode: { kind: "textEdit", draft: { kind: "shape", text } } as CanvasMode,
+	mode: { kind: "textEdit", draft: { text } } as CanvasMode,
 	selection: {
 		objectIds: [objectId],
 		part: textSlotPartSelection("body"),
@@ -68,7 +72,7 @@ const editingBody = (objectId: string, text: string) => ({
 const editingLabel = (connectorId: string, text: string) => ({
 	mode: {
 		kind: "textEdit",
-		draft: { kind: "connectorLabel", text },
+		draft: { text },
 	} as CanvasMode,
 	selection: {
 		objectIds: [connectorId],
@@ -89,7 +93,7 @@ describe("commitTextEditIntoDragSnapshot", () => {
 			editingBody("rect-1", "new"),
 		);
 
-		const next = commitTextEditIntoDragSnapshot(state);
+		const next = commitTextEditIntoDragSnapshot(state, defaultCanvasRegistries);
 
 		expect(next.mode.kind).toBe("normal");
 		expect(next.commitVersion).toBe(4);
@@ -111,10 +115,10 @@ describe("commitTextEditIntoDragSnapshot", () => {
 			editingLabel("conn-1", "new"),
 		);
 
-		const next = commitTextEditIntoDragSnapshot(state);
+		const next = commitTextEditIntoDragSnapshot(state, defaultCanvasRegistries);
 
 		expect(next.drag?.startSnapshot.objects["conn-1"]).toMatchObject({
-			label: { text: "new" },
+			...connectorLabelToState({ text: "new" }),
 		});
 	});
 
@@ -124,11 +128,58 @@ describe("commitTextEditIntoDragSnapshot", () => {
 			editingLabel("conn-1", ""),
 		);
 
-		const next = commitTextEditIntoDragSnapshot(state);
+		const next = commitTextEditIntoDragSnapshot(state, defaultCanvasRegistries);
 
-		expect(next.drag?.startSnapshot.objects["conn-1"]).not.toHaveProperty(
-			"label",
+		expect(next.drag?.startSnapshot.objects["conn-1"]).toMatchObject(
+			connectorLabelToState(undefined),
 		);
+		expect(next.drag?.startSnapshot.objects["conn-1"]).toBe(
+			next.objects["conn-1"],
+		);
+	});
+
+	it("writes the connector ends a commit taking the slot away moves into the snapshot too", () => {
+		const objectPartKind = createObjectPartKindRegistry();
+		objectPartKind.register("card", [
+			{
+				kind: TEXT_SLOT_PART_KIND,
+				has: (object, partId) =>
+					(object as unknown as { text: Record<string, { text: string }> })
+						.text[partId]?.text !== "",
+				delete: (object) => ({
+					object,
+					connectPointRemap: { "p:0": { kind: "center" } },
+				}),
+			},
+		]);
+		const card = {
+			id: "card-1",
+			type: "card",
+			text: { body: { text: "old" } },
+		} as unknown as ObjectState;
+		const onPoint = {
+			id: "conn-1",
+			type: "connector",
+			points: [],
+			source: { anchor: { kind: "free", point: { x: 0, y: 0 } } },
+			target: {
+				owner: { id: "card-1" },
+				anchor: { kind: "connectPoint", id: "p:0" },
+			},
+		} as unknown as ObjectState;
+		const state = openedDrag(
+			{ "card-1": card, "conn-1": onPoint },
+			editingBody("card-1", ""),
+		);
+
+		const next = commitTextEditIntoDragSnapshot(state, { objectPartKind });
+
+		const snapshotConnector = next.drag?.startSnapshot.objects["conn-1"];
+		expect(snapshotConnector).toBe(next.objects["conn-1"]);
+		expect(
+			(snapshotConnector as unknown as { target: { anchor: unknown } }).target
+				.anchor,
+		).toEqual({ kind: "center" });
 	});
 
 	it("returns the state itself when no edit is open", () => {
@@ -139,7 +190,9 @@ describe("commitTextEditIntoDragSnapshot", () => {
 				selection: { objectIds: ["rect-1"], part: null },
 			},
 		);
-		expect(commitTextEditIntoDragSnapshot(state)).toBe(state);
+		expect(commitTextEditIntoDragSnapshot(state, defaultCanvasRegistries)).toBe(
+			state,
+		);
 	});
 
 	it("closes an unchanged edit without touching the drag", () => {
@@ -148,7 +201,7 @@ describe("commitTextEditIntoDragSnapshot", () => {
 			editingBody("rect-1", "same"),
 		);
 
-		const next = commitTextEditIntoDragSnapshot(state);
+		const next = commitTextEditIntoDragSnapshot(state, defaultCanvasRegistries);
 
 		expect(next.mode.kind).toBe("normal");
 		expect(next.drag).toBe(state.drag);
@@ -163,7 +216,7 @@ describe("commitTextEditIntoDragSnapshot", () => {
 			drag: null,
 		};
 
-		const next = commitTextEditIntoDragSnapshot(state);
+		const next = commitTextEditIntoDragSnapshot(state, defaultCanvasRegistries);
 
 		expect(bodyTextOf(next.objects["rect-1"])).toBe("new");
 		expect(next.drag).toBeNull();

@@ -1,17 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { createObjectPartKindRegistry } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import {
+	createObjectPartKindRegistry,
+	TEXT_SLOT_PART_KIND,
+} from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import {
+	textSlotPart,
+	vertexPart,
+} from "../../../../../rendering/objects/utils/partAddress";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
 import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
 import { vertexPartSelection } from "../../../../selection/__tests__/support/vertexPartSelection";
 import type { ObjectPartSelection } from "../../../../selection/CanvasSelection";
-import {
-	createTextSlotPartKindDefinition,
-	TEXT_SLOT_PART_KIND,
-} from "../../../../selection/partKinds/textSlotPartKind";
+import { createTextSlotPartKindDefinition } from "../../../../selection/partKinds/textSlotPartKind";
 import { createVertexPartKindDefinition } from "../../../../selection/partKinds/vertexPartKind";
-import { textSlotPart, vertexPart } from "../partAddress";
 import { selectPartByClick } from "../selectPartByClick";
 
 /** A record-like shape: multiple text slots, declared via features.text = "slots". */

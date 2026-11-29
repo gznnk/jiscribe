@@ -147,11 +147,13 @@ const narrowTextSlotStyleMap = (
  * in its creation defaults contributes nothing. A `"slots"` type styles each slot
  * on its own, which no flat doc field can hold, so it declares them itself
  * (`ObjectDocDefinition.textSlotStyleDefaults`; the record's
- * RECORD_TEXT_SLOT_STYLE_DEFAULTS_BY_ID under `byTextSlot`).
+ * RECORD_TEXT_SLOT_STYLE_DEFAULTS_BY_ID under `byTextSlot`), and so does a
+ * `"pathLabel"` type, whose text the doc holds nested rather than flat (the
+ * connector's, under its label's slot id), read for the fields its text type takes.
  *
  * @param features - The type's feature flags; one with no text at all yields undefined
  * @param defaults - The type's creation defaults (its `*_DOC_DEFAULTS`); read for a root-form type only, undefined for a type that declares none
- * @param slotStyleDefaults - The type's per-slot declaration; read for a `"slots"` type only, undefined for a type that declares none
+ * @param slotStyleDefaults - The type's per-slot declaration; read for a `"slots"` or `"pathLabel"` type only, undefined for a type that declares none
  * @returns The defaults in the same two-field shape, each map narrowed to the style fields and dropped when it sets none, a function `byTextSlot` carried as declared; undefined when nothing is left — the value `register` is meant to be handed
  */
 export const extractTextSlotStyleDefaults = (
@@ -174,7 +176,10 @@ export const extractTextSlotStyleDefaults = (
 			? undefined
 			: { byTextSlot: { [BODY_TEXT_SLOT_ID]: bodyStyle } };
 	}
-	if (features.text !== "slots" || slotStyleDefaults === undefined) {
+	if (
+		(features.text !== "slots" && features.text !== "pathLabel") ||
+		slotStyleDefaults === undefined
+	) {
 		return undefined;
 	}
 	const styleKeys = textStyleDefaultKeys(features.text);

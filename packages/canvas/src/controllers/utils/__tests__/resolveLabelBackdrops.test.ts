@@ -1,3 +1,4 @@
+import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import {
 	calcInverseAffineTransformedPoint,
 	degreesToRadians,
@@ -8,6 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import { theme } from "../../../foundation/theme/themeTokens";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import { registerFrameLabelBackdrop } from "../../__tests__/support/registerFrameLabelBackdrop";
@@ -141,7 +143,7 @@ const labelledConnector = (
 	id: string,
 	from: { x: number; y: number },
 	to: { x: number; y: number },
-	label: ConnectorState["label"],
+	label: ConnectorLabel,
 ): ConnectorState =>
 	({
 		id,
@@ -150,7 +152,7 @@ const labelledConnector = (
 		routing: "straight",
 		source: { anchor: { kind: "free", point: from } },
 		target: { anchor: { kind: "free", point: to } },
-		label,
+		...connectorLabelToState(label),
 	}) as unknown as ConnectorState;
 
 const resolve = (

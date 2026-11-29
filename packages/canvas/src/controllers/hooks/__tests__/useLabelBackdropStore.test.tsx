@@ -13,13 +13,10 @@ import {
 } from "../../../rendering/objects/LabelBackdropStoreContext";
 import { useLabelBackdropLayers } from "../../../rendering/objects/useLabelBackdropLayers";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
 import { registerFrameLabelBackdrop } from "../../__tests__/support/registerFrameLabelBackdrop";
-import type {
-	CanvasControllerState,
-	CanvasDragDetail,
-} from "../../CanvasTypes";
+import type { CanvasDragDetail } from "../../CanvasTypes";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
-import { connectorLabelPartSelection } from "../../selection/__tests__/support/connectorLabelPartSelection";
 import { createTextSlotPartKindDefinition } from "../../selection/partKinds/textSlotPartKind";
 import { buildIdsWithAncestors } from "../../utils/buildIdsWithAncestors";
 import { createCowObjects } from "../../utils/cowObjects";
@@ -98,10 +95,8 @@ type HostProps = {
 	snapshotRenderScope?: SnapshotRenderScope | null;
 	/** The labels mounted under the store, each reading its own layers. */
 	probeIds: string[];
-	/** What is selected; nothing when not given. */
-	selection?: CanvasControllerState["selection"];
-	/** The editing session; a connector label's editor is open while it is a `connectorLabel` text edit. */
-	mode?: CanvasControllerState["mode"];
+	/** The object a text edit is open on; none when not given. */
+	textEditObjectId?: string | null;
 	/** The drag under way. */
 	drag?: Pick<CanvasDragDetail, "kind"> | null;
 	/** What a move drag translated this frame; given for a move drag alone. */
@@ -110,11 +105,6 @@ type HostProps = {
 	visibleIds?: ReadonlySet<string>;
 };
 
-const NO_SELECTION: CanvasControllerState["selection"] = {
-	objectIds: [],
-	part: null,
-};
-const NORMAL_MODE: CanvasControllerState["mode"] = { kind: "normal" };
 const NO_VISIBLE_IDS: ReadonlySet<string> = new Set();
 
 /** What each probe answered, every render recorded in order. */
@@ -133,8 +123,7 @@ const Host = ({
 	objects,
 	rootIds,
 	snapshotRenderScope = null,
-	selection = NO_SELECTION,
-	mode = NORMAL_MODE,
+	textEditObjectId = null,
 	drag = null,
 	movePreview,
 	visibleIds = NO_VISIBLE_IDS,
@@ -142,8 +131,7 @@ const Host = ({
 }: HostProps) => {
 	const store = useLabelBackdropStore({
 		objects,
-		selection,
-		mode,
+		textEditObjectId,
 		rootIds,
 		// A face landing is useLabelBackdropStore.fonts.test.tsx's.
 		fontsNonce: 0,
@@ -225,7 +213,7 @@ const connectorMove = () => {
 		routing: "straight",
 		source: { owner: { id: "a" }, anchor: { kind: "center" } },
 		target: { owner: { id: "b" }, anchor: { kind: "center" } },
-		label: { text: "go" },
+		...connectorLabelToState({ text: "go" }),
 	} as unknown as ObjectState;
 	const startObjects = toObjects(
 		frame("frame", 100),
@@ -248,34 +236,33 @@ const connectorMove = () => {
 };
 
 /**
- * A connector across the frame, selected, its label emptied, and the session
- * re-editing that label with `text` typed: every keystroke a new `mode`, as the
- * reducer hands it on. The label is taken only while its editor is open, and
- * its placement stays as it was, so opening and closing the editor is all that
- * differs.
+ * A connector across the frame, its label emptied, and the session re-editing
+ * that label with `text` typed: every keystroke new drawn objects carrying the
+ * draft (graftTextEditDraft), as the canvas hands them on. The label is taken
+ * only while its editor is open (`textEditObjectId`).
  */
 const connectorLabelEdit = () => {
-	const objects = toObjects(frame("frame", 100), {
-		id: "connector",
-		type: "connector",
-		points: [],
-		routing: "straight",
-		source: { anchor: { kind: "free", point: { x: 0, y: 100 } } },
-		target: { anchor: { kind: "free", point: { x: 200, y: 100 } } },
-		label: { text: "" },
-	} as unknown as ObjectState);
-	const typing = (text: string): CanvasControllerState["mode"] => ({
-		kind: "textEdit",
-		draft: { kind: "connectorLabel", text },
+	const connectorWith = (text: string) =>
+		({
+			id: "connector",
+			type: "connector",
+			points: [],
+			routing: "straight",
+			source: { anchor: { kind: "free", point: { x: 0, y: 100 } } },
+			target: { anchor: { kind: "free", point: { x: 200, y: 100 } } },
+			...connectorLabelToState({ text }),
+		}) as unknown as ObjectState;
+	const objects = toObjects(frame("frame", 100), connectorWith(""));
+	/** The drawn objects with `text` grafted on as the label's draft. */
+	const drafted = (text: string) => ({
+		...objects,
+		connector: connectorWith(text),
 	});
 	return {
 		objects,
 		rootIds: ["frame", "connector"],
-		selection: {
-			objectIds: ["connector"],
-			part: connectorLabelPartSelection(),
-		},
-		typing,
+		textEditObjectId: "connector",
+		drafted,
 	};
 };
 
@@ -387,55 +374,52 @@ describe("useLabelBackdropStore", () => {
 		expect(probeRenders.get("other")).toHaveLength(otherRenderCount);
 	});
 
-	it("works nothing out for the keystrokes typed in a connector label's editor", () => {
-		const { objects, rootIds, selection, typing } = connectorLabelEdit();
+	it("works the layers out again for each keystroke in a connector label's editor, the drawn label regrowing as a shape's text does", () => {
+		const { objects, rootIds, textEditObjectId, drafted } =
+			connectorLabelEdit();
 		const render = mountHost();
 		render({
 			objects,
 			rootIds,
-			selection,
-			mode: typing(""),
+			textEditObjectId,
 			probeIds: ["connector"],
 		});
 		expect(latestLayers("connector")).toHaveLength(1);
 		const passesBefore = passCalls.count;
 
 		render({
-			objects,
+			objects: drafted("H"),
 			rootIds,
-			selection,
-			mode: typing("H"),
+			textEditObjectId,
 			probeIds: ["connector"],
 		});
 		render({
-			objects,
+			objects: drafted("HTTPS"),
 			rootIds,
-			selection,
-			mode: typing("HTTPS"),
+			textEditObjectId,
 			probeIds: ["connector"],
 		});
-		expect(passCalls.count).toBe(passesBefore);
+		expect(passCalls.count).toBe(passesBefore + 2);
 		expect(latestLayers("connector")).toHaveLength(1);
 	});
 
 	it("works the layers out once when a connector label's editor opens and once when it closes", () => {
-		const { objects, rootIds, selection, typing } = connectorLabelEdit();
+		const { objects, rootIds, textEditObjectId } = connectorLabelEdit();
 		const render = mountHost();
-		render({ objects, rootIds, selection, probeIds: ["connector"] });
+		render({ objects, rootIds, probeIds: ["connector"] });
 		const passesBefore = passCalls.count;
 
 		render({
 			objects,
 			rootIds,
-			selection,
-			mode: typing(""),
+			textEditObjectId,
 			probeIds: ["connector"],
 		});
 		expect(passCalls.count).toBe(passesBefore + 1);
 		expect(latestLayers("connector")).toHaveLength(1);
 
 		// Closed with the label still empty: it is no longer taken.
-		render({ objects, rootIds, selection, probeIds: ["connector"] });
+		render({ objects, rootIds, probeIds: ["connector"] });
 		expect(passCalls.count).toBe(passesBefore + 2);
 		expect(latestLayers("connector")).toBe(NO_LABEL_BACKDROP_LAYERS);
 	});

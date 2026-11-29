@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import { createVisualExtentRegistries } from "../../__tests__/support/visualExtentRegistries";
 import {
@@ -58,6 +59,7 @@ const freeConnector = (
 	({
 		id: "connector-1",
 		type: "connector",
+		...connectorLabelToState(undefined),
 		points: [],
 		routing: "straight",
 		source: { anchor: { kind: "free", point: { x: 10, y: 20 } } },

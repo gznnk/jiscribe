@@ -2,6 +2,7 @@ import {
 	type EdgeAnchorOutlineShape,
 	calcEdgeAnchorOutlineRanges,
 } from "@jiscribe/doc/model/objects/connector/calcEdgeAnchorOutlineRange";
+import { CONNECTOR_LABEL_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import {
 	calcAnchorRegionBodyRanges,
 	toAnchorRegionSidePosition,
@@ -42,7 +43,9 @@ import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import { isTextStyleState } from "../../../../states/objects/base/TextStyleState";
 import {
 	type ConnectorState,
+	hasConnectorLabelText,
 	isConnectorState,
+	readConnectorLabel,
 } from "../../../../states/objects/connector/ConnectorState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
@@ -247,7 +250,7 @@ const layOutGraph = (
 		const sourceKept = isOnDeclaredConnectPoint(connector.source);
 		const targetKept = isOnDeclaredConnectPoint(connector.target);
 		const keepsRoute = !(sourceKept || targetKept);
-		const { label } = connector;
+		const label = readConnectorLabel(connector);
 		const sourceId = connector.source.owner?.id as string;
 		const targetId = connector.target.owner?.id as string;
 		const rerouted: ConnectorState = {
@@ -266,13 +269,15 @@ const layOutGraph = (
 					),
 			points: keepsRoute ? laidOutEdge.points.map(toCanvasPoint) : [],
 			...(keepsRoute &&
-			label !== undefined &&
+			hasConnectorLabelText(connector) &&
 			laidOutEdge.labelPosition !== undefined
 				? {
-						label: {
-							...label,
-							position: laidOutEdge.labelPosition,
-							offset: laidOutEdge.labelOffset ?? 0,
+						text: {
+							[CONNECTOR_LABEL_TEXT_SLOT_ID]: {
+								...label,
+								position: laidOutEdge.labelPosition,
+								offset: laidOutEdge.labelOffset ?? 0,
+							},
 						},
 					}
 				: {}),

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { resolveEndpointOwner } from "../../../rendering/objects/connector/geometry/endpoints";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
 import { createCanvasRegistries } from "../../registries/createCanvasRegistries";
 import {
@@ -183,7 +184,7 @@ const createCase = (random: () => number) => {
 			x: randomBetween(random, -900, 900),
 			y: randomBetween(random, -900, 900),
 		}),
-		...(label ? { label } : {}),
+		...connectorLabelToState(label),
 		...createArrowFields(random),
 	} as unknown as ConnectorState;
 	const objects: Record<string, ObjectState> = { source };
@@ -227,6 +228,7 @@ describe("calcConnectorExtentBound", () => {
 		const connector = {
 			id: "headed",
 			type: "connector",
+			...connectorLabelToState(undefined),
 			routing: "straight",
 			points: [],
 			source: { anchor: { kind: "free", point: { x: 0, y: 0 } } },
@@ -255,6 +257,7 @@ describe("calcConnectorExtentBound", () => {
 		const connector = {
 			id: "dangling",
 			type: "connector",
+			...connectorLabelToState(undefined),
 			routing: "orthogonal",
 			points: [],
 			source: { owner: { id: "missing" }, anchor: { kind: "center" } },

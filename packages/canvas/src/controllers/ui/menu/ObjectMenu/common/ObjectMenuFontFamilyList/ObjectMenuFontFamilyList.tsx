@@ -58,18 +58,16 @@ export const usePreviewFonts = (messages: CanvasMessages): void => {
 type ObjectMenuFontFamilyListProps = {
 	/** The stack the text is drawn in now, which marks the active row; an unset family resolves to DEFAULT_FONT_FAMILY before it gets here, and undefined (a selection drawn in several) marks none. */
 	activeFontFamily: string | undefined;
-	/** Style property a row writes its stack to: `fontFamily` for a shape's text, `label.fontFamily` for a connector label. */
-	property: string;
 };
 
 /**
  * The rows of the font menu: one per shipped family (CANVAS_FONT_FAMILIES),
- * each drawn in the font it selects. Shared by the shape and connector-label
- * menus, which differ only in the property they write.
+ * each drawn in the font it selects and writing it as `fontFamily`. Shared by
+ * the ObjectMenu's Font item and the sidebar's font row.
  */
 const ObjectMenuFontFamilyListComponent: React.FC<
 	ObjectMenuFontFamilyListProps
-> = ({ activeFontFamily, property }) => {
+> = ({ activeFontFamily }) => {
 	const messages = useCanvasMessages();
 
 	return (
@@ -78,7 +76,7 @@ const ObjectMenuFontFamilyListComponent: React.FC<
 				<FontFamilyListOption
 					key={font.id}
 					isActive={activeFontFamily === font.stack}
-					data-action={setAction(property, font.stack)}
+					data-action={setAction("fontFamily", font.stack)}
 					// The stack carries quotes and commas, which a CSS attribute
 					// selector cannot match on; this is what e2e targets instead.
 					data-font={font.id}

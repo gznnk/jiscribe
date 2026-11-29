@@ -23,10 +23,7 @@ async function replaceCellText(
 		cell.y + cell.height / 2,
 	);
 	await canvas.waitForTextEditor();
-	await canvas.page
-		.locator("textarea, [contenteditable=true]")
-		.first()
-		.fill(text);
+	await canvas.page.locator("[contenteditable=true]").first().fill(text);
 	await canvas.commitText();
 }
 

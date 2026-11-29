@@ -154,7 +154,7 @@ export {
 	styleRichTextRange,
 } from "./model/objects/types/text/RichText";
 // Which of those a type's text actually accepts, whether the emphasis half is
-// among them, and whether it holds one body at all: the questions every side
+// among them, whether it is a plain string alone, and whether it holds one body at all: the questions every side
 // asking about `features.text` goes through, so what a shape may be styled with
 // cannot drift from what its doc may hold.
 export type { TextType } from "./model/objects/types/text/TextType";
@@ -162,6 +162,7 @@ export {
 	acceptsTextEmphasisStyle,
 	hasLabelFill,
 	isCaptionText,
+	isPlainText,
 	isSingleBodyText,
 	textStyleKeysOf,
 } from "./model/objects/types/text/TextType";
