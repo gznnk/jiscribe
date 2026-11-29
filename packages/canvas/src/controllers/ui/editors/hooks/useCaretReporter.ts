@@ -2,6 +2,7 @@ import type { BoundingBox } from "@jiscribe/geometry";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useRef } from "react";
 
+import { focusEditableAtEnd } from "../utils/editableTextDom";
 import type { CaretTarget } from "../utils/measureCaretInSurface";
 import { measureCaretInSurface } from "../utils/measureCaretInSurface";
 import type { CaretLocalRect } from "../utils/readCaretLocalRect";
@@ -22,20 +23,18 @@ type CalcCaretWorldBox = (
 	wrapper: HTMLDivElement,
 ) => BoundingBox | null;
 
-type UseCaretReporterParams<TSurface extends HTMLElement> = {
+type UseCaretReporterParams = {
 	/** Where the caret moved to, in world coordinates; omitted when nobody follows the caret, and then nothing is measured */
 	onCaretMove?: (caretWorldBox: BoundingBox) => void;
 	/** Converts a caret measured in the wrapper into world coordinates; the one part of the positioning model this hook leaves to the caller */
 	calcCaretWorldBox: CalcCaretWorldBox;
-	/** Puts the caret at the end of the text and takes the focus, run once on mount; a textarea and a contenteditable div address their selection differently */
-	focusAtEnd: (surface: TSurface) => void;
 	/** Reads where the caret is now off the focused surface; null while it cannot be told (nothing selected inside it) */
-	readCaretTarget: (surface: TSurface) => CaretTarget | null;
+	readCaretTarget: (surface: HTMLDivElement) => CaretTarget | null;
 };
 
-type CaretReporter<TSurface extends HTMLElement> = {
-	/** Pass as the `ref` prop of the element being edited; React fills it in on mount, before the effects here read it, and the hook then focuses that element */
-	surfaceRef: RefObject<TSurface | null>;
+type CaretReporter = {
+	/** Pass as the `ref` prop of the contenteditable element being edited; React fills it in on mount, before the effects here read it, and the hook then focuses that element with the caret at the end of the text */
+	surfaceRef: RefObject<HTMLDivElement | null>;
 	/** Pass as the `ref` prop of the wrapper the caret is measured against (the surface's offsetParent); filled in by React the same way */
 	wrapperRef: RefObject<HTMLDivElement | null>;
 	/** Reports the caret where it is now; the caller drives it from `useLayoutEffect` for every render, and from the events for the caret moves that render nothing */
@@ -57,28 +56,24 @@ type CaretReporter<TSurface extends HTMLElement> = {
  * against a laid-out box: the caller's `useLayoutEffect(reportCaret)` belongs
  * after the effect that sizes the surface.
  *
- * @param params - The caret sink, the caller's local-to-world conversion, and the
- *   two operations that differ per editing surface
+ * @param params - The caret sink, the caller's local-to-world conversion, and
+ *   the read of where the caret is now
  * @returns The refs to attach plus `reportCaret`
  */
-export const useCaretReporter = <TSurface extends HTMLElement>({
+export const useCaretReporter = ({
 	onCaretMove,
 	calcCaretWorldBox,
-	focusAtEnd,
 	readCaretTarget,
-}: UseCaretReporterParams<TSurface>): CaretReporter<TSurface> => {
+}: UseCaretReporterParams): CaretReporter => {
 	const wrapperRef = useRef<HTMLDivElement>(null);
-	const surfaceRef = useRef<TSurface>(null);
+	const surfaceRef = useRef<HTMLDivElement>(null);
 
-	// Read through a ref so the focus stays a mount-only effect: a caller that
-	// rebuilds the callback per render must not refocus, which would drag the caret
-	// back to the end of the text mid-edit.
-	const focusAtEndRef = useRef(focusAtEnd);
-	focusAtEndRef.current = focusAtEnd;
+	// Mount only: refocusing later would drag the caret back to the end of the
+	// text mid-edit.
 	useEffect(() => {
 		const surface = surfaceRef.current;
 		if (surface) {
-			focusAtEndRef.current(surface);
+			focusEditableAtEnd(surface);
 		}
 	}, []);
 

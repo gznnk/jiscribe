@@ -73,7 +73,7 @@ export type Gesture = {
 	targetId?: string;
 	targetKind?: string;
 	targetPart?: string; // Model part address of the target ([data-part]), e.g. "textSlot:title"
-	targetAction?: string; // What pressing the target starts ([data-action]), e.g. "label" for a connector's label box
+	targetAction?: string; // What pressing the target starts ([data-action]), e.g. "segment-move:0" for a connector's segment band
 	start: Point; // SVG coordinates
 	last: Point; // SVG coordinates
 	delta: Point; // SVG coordinates

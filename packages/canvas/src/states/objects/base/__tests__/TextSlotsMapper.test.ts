@@ -270,6 +270,8 @@ describe("mapper invariant across every built-in type", () => {
 	// Every built-in type spells its text as a single body; the keyed shape is
 	// exercised by the record plugin's own mapper tests.
 	const textTypes = types.filter(([, features]) => features.text === "body");
+	// The connector's `"pathLabel"` label is converted by its own mapper
+	// (ConnectorMapper, whose own suite covers it).
 	const textlessTypes = types.filter(
 		([, features]) => features.text === undefined,
 	);

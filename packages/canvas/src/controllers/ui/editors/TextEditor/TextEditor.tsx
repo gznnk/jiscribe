@@ -25,7 +25,6 @@ import { useCaretReporter } from "../hooks/useCaretReporter";
 import type { TextEditLineBreaks } from "../ObjectTextEditLineBreaksTypes";
 import type { TextEditOverflow } from "../ObjectTextEditOverflowTypes";
 import {
-	focusEditableAtEnd,
 	hasUnexpectedMarkup,
 	readEditableRichText,
 	readEditableSelection,
@@ -62,13 +61,13 @@ type TextEditorProps = {
 	richText: RichText;
 	cx: number;
 	cy: number;
-	/** Text region top-left X in the object's local coordinates (from calcTextRegion) */
+	/** Text region top-left X, in the coordinates the cx / cy / scale / rotation below carry to the canvas (ObjectPartKindRegistry.resolvePlacement) */
 	x: number;
-	/** Text region top-left Y in the object's local coordinates (from calcTextRegion) */
+	/** Text region top-left Y, in the same coordinates as `x` */
 	y: number;
-	/** Text region width (from calcTextRegion) */
+	/** Text region width (ObjectPartKindRegistry.resolvePlacement) */
 	width: number;
-	/** Text region height (from calcTextRegion); a cap when `overflow` is "scroll", a minimum when it is "grow" */
+	/** Text region height (ObjectPartKindRegistry.resolvePlacement); a cap when `overflow` is "scroll", a minimum when it is "grow" */
 	height: number;
 	scaleX: number;
 	scaleY: number;
@@ -192,13 +191,11 @@ const TextEditorComponent: React.FC<TextEditorProps> = ({
 		[],
 	);
 
-	const { surfaceRef, wrapperRef, reportCaret } =
-		useCaretReporter<HTMLDivElement>({
-			onCaretMove,
-			calcCaretWorldBox,
-			focusAtEnd: focusEditableAtEnd,
-			readCaretTarget,
-		});
+	const { surfaceRef, wrapperRef, reportCaret } = useCaretReporter({
+		onCaretMove,
+		calcCaretWorldBox,
+		readCaretTarget,
+	});
 
 	const reportSelection = useCallback(() => {
 		const surface = surfaceRef.current;

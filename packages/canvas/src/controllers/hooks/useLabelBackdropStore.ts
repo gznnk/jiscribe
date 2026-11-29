@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 import type { WritableLabelBackdropStore } from "./utils/createLabelBackdropStore";
 import { createLabelBackdropStore } from "./utils/createLabelBackdropStore";
@@ -6,8 +6,7 @@ import { useConstant } from "../../foundation/hooks/useConstant";
 import type { MovePreview } from "../../rendering/layers/content/MovePreview";
 import type { LabelBackdropStore } from "../../rendering/objects/LabelBackdropStoreContext";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
-import type { CanvasControllerState, CanvasDragDetail } from "../CanvasTypes";
-import { graftConnectorLabelDraft } from "../utils/graftConnectorLabelDraft";
+import type { CanvasDragDetail } from "../CanvasTypes";
 import { resolveLabelBackdrops } from "../utils/resolveLabelBackdrops";
 import type {
 	LabelBackdropDrag,
@@ -18,17 +17,15 @@ import type { SnapshotRenderScope } from "../utils/SnapshotRenderScope";
 type UseLabelBackdropStoreParams = {
 	/**
 	 * The objects as drawn, the text editor's draft included
-	 * (useTextEditSession). A connector label open in the editor is placed where
-	 * its editor sits, for the backdrops alone (graftConnectorLabelDraft).
+	 * (useTextEditSession): a connector label open in the editor is placed and
+	 * sized as it is drawn under the editor, its pending placement included.
 	 */
 	objects: Record<string, ObjectState>;
-	/** Read with `mode` to find the connector label open in the editor (readOpenTextEdit). */
-	selection: CanvasControllerState["selection"];
 	/**
-	 * Read only for whether a connector label's editor is open and its pending
-	 * placement, so a keystroke in it works nothing out (graftConnectorLabelDraft).
+	 * The object the open text edit is on (useTextEditSession), null while none
+	 * is: a connector label typed into while still empty is taken.
 	 */
-	mode: CanvasControllerState["mode"];
+	textEditObjectId: string | null;
 	rootIds: readonly string[];
 	/** The counter from `useDocFonts`: a face landing re-sizes the labels, and so their backdrops. */
 	fontsNonce: number;
@@ -93,8 +90,7 @@ const isSameInputs = (
  */
 export const useLabelBackdropStore = ({
 	objects: drawnObjects,
-	selection,
-	mode,
+	textEditObjectId,
 	rootIds,
 	fontsNonce,
 	snapshotRenderScope,
@@ -111,19 +107,6 @@ export const useLabelBackdropStore = ({
 	const wasApproximateRef = useRef(false);
 	const hasPendingNotifyRef = useRef(false);
 
-	const labelEditDraft =
-		mode.kind === "textEdit" && mode.draft.kind === "connectorLabel"
-			? mode.draft
-			: null;
-	const isLabelEditOpen = labelEditDraft !== null;
-	const labelEditPlacement = labelEditDraft?.placement;
-	const { objects, labelEditOwnerId } = useMemo(
-		() => graftConnectorLabelDraft({ objects: drawnObjects, selection, mode }),
-		// `mode` changes on every keystroke, so only what the graft reads of it
-		// is listed: whether a label edit is open, and its placement.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[drawnObjects, selection, isLabelEditOpen, labelEditPlacement],
-	);
 	const drag: LabelBackdropDrag | null =
 		dragInProgress === null || dragInProgress.kind === "inert"
 			? null
@@ -134,10 +117,10 @@ export const useLabelBackdropStore = ({
 			? null
 			: snapshotRenderScope;
 	const inputs: BackdropInputs = {
-		objects,
+		objects: drawnObjects,
 		rootIds,
 		fontsNonce,
-		labelEditOwnerId,
+		labelEditOwnerId: textEditObjectId,
 		renderScope,
 	};
 	if (
@@ -147,11 +130,11 @@ export const useLabelBackdropStore = ({
 	) {
 		lastInputsRef.current = inputs;
 		const pass = resolveLabelBackdrops(
-			objects,
+			drawnObjects,
 			rootIds,
 			registries,
 			renderScope ?? undefined,
-			labelEditOwnerId ?? undefined,
+			textEditObjectId ?? undefined,
 			drag ?? undefined,
 		);
 		wasApproximateRef.current = pass.isApproximate;

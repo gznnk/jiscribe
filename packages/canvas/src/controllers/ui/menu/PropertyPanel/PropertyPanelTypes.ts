@@ -102,7 +102,13 @@ export type PropertyPanelSection = {
 	 */
 	label: string | LocaleMessages<string>;
 	items: PropertyPanelItem[];
-	/** Whether the section is offered for the selection at all; a section every row of which would return null hides its heading with it. Omitted = always offered. */
+	/**
+	 * Whether the section is offered for the selection at all; a section every
+	 * row of which would return null hides its heading with it. Asked per
+	 * selected type before the sections of several types are merged, so a
+	 * section one of them turns down is not offered for the selection. Omitted =
+	 * always offered.
+	 */
 	isShown?: (selection: PropertyPanelSelection) => boolean;
 };
 

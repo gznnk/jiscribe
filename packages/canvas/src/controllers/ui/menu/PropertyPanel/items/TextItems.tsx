@@ -69,7 +69,6 @@ const FontFamilyItemComponent: React.FC<BuiltinItemProps> = () => {
 			>
 				<ObjectMenuFontFamilyList
 					activeFontFamily={isMixed ? undefined : fontFamily}
-					property="fontFamily"
 				/>
 			</PropertyDropdownField>
 		</PropertyRow>
@@ -136,44 +135,51 @@ export const FontColorItem = memo(FontColorItemComponent);
 /**
  * Bold / italic / underline / strikethrough. Each button runs its format's
  * command, the one the keyboard shortcut runs too (see useTextFormatToggles).
+ * A format nothing selected answers for is left out (a connector's label takes
+ * the weight alone).
  */
 const TextFormatItemComponent: React.FC<BuiltinItemProps> = () => {
 	const messages = useCanvasMessages();
 	const toggles = useTextFormatToggles();
+	const options = [
+		{
+			id: "bold",
+			toggle: toggles.bold,
+			title: messages.menuBold,
+			content: <BoldIcon title={messages.menuBold} />,
+		},
+		{
+			id: "italic",
+			toggle: toggles.italic,
+			title: messages.menuItalic,
+			content: <ItalicIcon title={messages.menuItalic} />,
+		},
+		{
+			id: "underline",
+			toggle: toggles.underline,
+			title: messages.menuUnderline,
+			content: <UnderlineIcon title={messages.menuUnderline} />,
+		},
+		{
+			id: "strikethrough",
+			toggle: toggles.strikethrough,
+			title: messages.menuStrikethrough,
+			content: <StrikethroughIcon title={messages.menuStrikethrough} />,
+		},
+	];
 
 	return (
 		<PropertyRow label={messages.propertyPanelRowStyle}>
 			<PropertySegmentedControl
-				options={[
-					{
-						id: "bold",
-						action: toggles.bold.action,
-						title: messages.menuBold,
-						content: <BoldIcon title={messages.menuBold} />,
-						isActive: toggles.bold.isActive,
-					},
-					{
-						id: "italic",
-						action: toggles.italic.action,
-						title: messages.menuItalic,
-						content: <ItalicIcon title={messages.menuItalic} />,
-						isActive: toggles.italic.isActive,
-					},
-					{
-						id: "underline",
-						action: toggles.underline.action,
-						title: messages.menuUnderline,
-						content: <UnderlineIcon title={messages.menuUnderline} />,
-						isActive: toggles.underline.isActive,
-					},
-					{
-						id: "strikethrough",
-						action: toggles.strikethrough.action,
-						title: messages.menuStrikethrough,
-						content: <StrikethroughIcon title={messages.menuStrikethrough} />,
-						isActive: toggles.strikethrough.isActive,
-					},
-				]}
+				options={options
+					.filter(({ toggle }) => toggle.isAnswered)
+					.map(({ id, toggle, title, content }) => ({
+						id,
+						action: toggle.action,
+						title,
+						content,
+						isActive: toggle.isActive,
+					}))}
 			/>
 		</PropertyRow>
 	);

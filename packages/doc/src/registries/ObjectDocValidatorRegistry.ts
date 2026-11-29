@@ -4,6 +4,7 @@ import { TRANSFORM_STYLE_KEYS } from "../model/objects/base/TransformDoc";
 import type { ObjectFeatures } from "../model/objects/types/ObjectFeatures";
 import type { ObjectType } from "../model/objects/types/ObjectType";
 import {
+	hasRootTextField,
 	isSingleBodyText,
 	textStyleKeysOf,
 } from "../model/objects/types/text/TextType";
@@ -65,8 +66,9 @@ const collectKnownKeys = (
 		...collectStyleKeys(features),
 		// A "slots" type keeps its styling inside each slot, so the object itself
 		// carries the `text` record and nothing more; which slot ids it may hold is
-		// the type's own to check, and its `validateDoc` is where it does it.
-		...(features.text !== undefined ? ["text"] : []),
+		// the type's own to check, and its `validateDoc` is where it does it. A
+		// "pathLabel" type holds its text in a field it declares itself (extraKeys).
+		...(hasRootTextField(features.text) ? ["text"] : []),
 		...(isSingleBodyText(features.text) ? textStyleKeysOf(features.text) : []),
 		// The placement of the one body against the shape, which only a type
 		// declaring the feature holds (TEXT_BODY_KEYS).

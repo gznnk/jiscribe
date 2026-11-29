@@ -1,10 +1,8 @@
-import { isTransformedFrame } from "@jiscribe/geometry";
-
 import {
 	calcCameraToRevealBox,
 	FOCUS_REVEAL_PADDING,
 } from "./calcCameraToRevealBox";
-import { calcTransformedRectBounds } from "./calcTransformedRectBounds";
+import { calcPartRegionWorldBounds } from "./calcPartRegionWorldBounds";
 import type { ObjectPartKindRegistry } from "../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { Viewport } from "../../rendering/Viewport";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
@@ -42,8 +40,8 @@ const isSameActivePart = (
  * @param selection - The selection after the command, as reconcileSelection
  *   left it
  * @param objects - The objects after the command, where the part is measured
- * @param objectPartKind - Answers the part's box (ObjectPartKindDefinition.region);
- *   a kind without `region`, or a `region` answering null, reveals nothing
+ * @param objectPartKind - Answers where the part sits (resolvePlacement); a part
+ *   it places nowhere reveals nothing
  * @returns The viewport to show; only `minX` / `minY` ever differ from `viewport`
  */
 export const calcViewportToRevealActivePart = (
@@ -51,25 +49,28 @@ export const calcViewportToRevealActivePart = (
 	previousSelection: CanvasSelection,
 	selection: CanvasSelection,
 	objects: Readonly<Record<string, ObjectState>>,
-	objectPartKind: Pick<ObjectPartKindRegistry, "get">,
+	objectPartKind: Pick<ObjectPartKindRegistry, "resolvePlacement">,
 ): Viewport => {
 	const { part } = selection;
 	if (part === null || isSameActivePart(previousSelection, selection)) {
 		return viewport;
 	}
 	const owner = objects[selection.objectIds[0]];
-	if (owner === undefined || !isTransformedFrame(owner)) {
+	if (owner === undefined) {
 		return viewport;
 	}
-	const region = objectPartKind
-		.get(owner.type, part.kind)
-		?.region?.(owner, readActivePartFocusId(part));
-	if (!region) {
+	const placement = objectPartKind.resolvePlacement(
+		owner,
+		part.kind,
+		readActivePartFocusId(part),
+		objects,
+	);
+	if (placement === null) {
 		return viewport;
 	}
 	const camera = calcCameraToRevealBox(
 		viewport,
-		calcTransformedRectBounds(region, owner),
+		calcPartRegionWorldBounds(placement),
 		FOCUS_REVEAL_PADDING,
 	);
 	if (!camera) {

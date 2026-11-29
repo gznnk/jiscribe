@@ -1,10 +1,14 @@
+import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import { calcTextObjectFrameSize } from "@jiscribe/doc/text/object/calcTextObjectFrameSize";
 import { describe, it, expect } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
+import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
 import { resolveTextObjectFont } from "../../../states/objects/primitives/text/resolveTextObjectFont";
 import type { TextSlots } from "../../../states/objects/types/TextSlots";
 import { createObjectContentResizerRegistry } from "../../../states/registry/ObjectContentResizerRegistry";
+import type { TextEditDraft } from "../../CanvasTypes";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { connectorLabelPartSelection } from "../../selection/__tests__/support/connectorLabelPartSelection";
 import { textSlotPartSelection } from "../../selection/__tests__/support/textSlotPartSelection";
@@ -39,19 +43,36 @@ const shapeEdit = (
 ): GraftInput => ({
 	objects,
 	selection: { objectIds: [objectId], part: textSlotPartSelection(slotId) },
-	mode: { kind: "textEdit", draft: { kind: "shape", text } },
+	mode: { kind: "textEdit", draft: { text } },
 });
 
-/** The objects with a connector label edit open. */
+/** The objects with a connector label edit open, a label being created carrying its pending placement. */
 const labelEdit = (
 	objects: Record<string, ObjectState>,
 	connectorId: string,
 	text: string,
+	slotFieldsAlongsideText?: TextEditDraft["slotFieldsAlongsideText"],
 ): GraftInput => ({
 	objects,
 	selection: { objectIds: [connectorId], part: connectorLabelPartSelection() },
-	mode: { kind: "textEdit", draft: { kind: "connectorLabel", text } },
+	mode: {
+		kind: "textEdit",
+		draft: {
+			text,
+			...(slotFieldsAlongsideText && { slotFieldsAlongsideText }),
+		},
+	},
 });
+
+const connectorObj = (label?: ConnectorLabel): ConnectorState =>
+	({
+		id: "c1",
+		type: "connector",
+		points: [],
+		source: { anchor: { kind: "free", point: { x: 0, y: 0 } } },
+		target: { anchor: { kind: "free", point: { x: 100, y: 0 } } },
+		...connectorLabelToState(label),
+	}) as unknown as ConnectorState;
 
 describe("graftTextEditDraft", () => {
 	it("returns the same reference when nothing is being edited", () => {
@@ -59,10 +80,41 @@ describe("graftTextEditDraft", () => {
 		expect(graftTextEditDraft(noEdit(objects), contentResizer)).toBe(objects);
 	});
 
-	it("returns the same reference while a connector label is being edited", () => {
-		const objects = { c1: { id: "c1", type: "connector" } as ObjectState };
+	it("grafts a connector label's draft text onto its slot, keeping its other fields", () => {
+		const objects = {
+			c1: connectorObj({ text: "Yes", fill: "#dc2626", position: 0.3 }),
+		};
+		const grafted = graftTextEditDraft(
+			labelEdit(objects, "c1", "calls"),
+			contentResizer,
+		)["c1"] as ConnectorState;
+		expect(grafted.text).toEqual({
+			label: { text: "calls", fill: "#dc2626", position: 0.3 },
+		});
+		expect(objects.c1.text.label.text).toBe("Yes");
+	});
+
+	it("grafts the slot fields written alongside the text before the first keystroke, an empty label being created drawn at its placement", () => {
+		const objects = {
+			c1: connectorObj({ text: "", fill: "#dc2626" }),
+		};
+		const grafted = graftTextEditDraft(
+			labelEdit(objects, "c1", "", { position: 0.25, offset: 12 }),
+			contentResizer,
+		)["c1"] as ConnectorState;
+		expect(grafted.text).toStrictEqual({
+			label: { text: "", fill: "#dc2626", position: 0.25, offset: 12 },
+		});
+		expect(objects.c1.text.label).toStrictEqual({
+			text: "",
+			fill: "#dc2626",
+		});
+	});
+
+	it("returns the same reference while a label being re-edited still reads as committed", () => {
+		const objects = { c1: connectorObj({ text: "Yes" }) };
 		expect(
-			graftTextEditDraft(labelEdit(objects, "c1", "calls"), contentResizer),
+			graftTextEditDraft(labelEdit(objects, "c1", "Yes"), contentResizer),
 		).toBe(objects);
 	});
 

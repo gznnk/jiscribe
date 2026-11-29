@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import { outlinedPlugin } from "../../__tests__/support/outlinedPlugin";
@@ -44,6 +45,7 @@ const straightConnector = (id: string): ConnectorState =>
 	({
 		id,
 		type: "connector",
+		...connectorLabelToState(undefined),
 		points: [],
 		routing: "straight",
 		source: { anchor: { kind: "free", point: { x: 0, y: 0 } } },

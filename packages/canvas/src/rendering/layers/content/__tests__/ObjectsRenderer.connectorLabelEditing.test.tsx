@@ -1,41 +1,45 @@
 // @vitest-environment jsdom
 
-import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
 import { createObjectComponentRegistry } from "../../../objects/registry/ObjectComponentRegistry";
 import { ObjectComponentRegistryContext } from "../../../objects/registry/ObjectComponentRegistryContext";
 import { ObjectsRenderer } from "../ObjectsRenderer";
 
 /**
- * Which connector the label draft reaches, and that handing it over leaves the
- * other connectors' elements alone. ConnectorRenderer is replaced by a probe
- * recording what each connector was drawn with.
+ * Which connector is told its label is open in the editor, and that telling it
+ * leaves the other connectors' elements alone. ConnectorRenderer is replaced by
+ * a probe recording what each connector was drawn with.
  */
 
 // Without this React treats every `act` below as unsupported and warns, the
 // flushes being correct all the same.
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-/** Every render of a connector, in order, with the label draft it was handed. */
+/** Every render of a connector, in order, with its label text and whether its label was being edited. */
 const connectorRenders = vi.hoisted(
-	() => [] as { id: string; labelDraft: ConnectorLabel | undefined }[],
+	() => [] as { id: string; text: string; isLabelEditing: boolean }[],
 );
 
 vi.mock("../ConnectorRenderer", () => ({
 	ConnectorRenderer: ({
 		connectorState,
-		labelDraft,
+		isLabelEditing,
 	}: {
 		connectorState: ConnectorState;
-		labelDraft?: ConnectorLabel;
+		isLabelEditing?: boolean;
 	}) => {
-		connectorRenders.push({ id: connectorState.id, labelDraft });
+		connectorRenders.push({
+			id: connectorState.id,
+			text: connectorState.text.label.text,
+			isLabelEditing: isLabelEditing ?? false,
+		});
 		return null;
 	},
 }));
@@ -43,7 +47,7 @@ vi.mock("../ConnectorRenderer", () => ({
 const makeRect = (id: string, cx: number): ObjectState =>
 	({ id, type: "rect", cx, cy: 0, width: 20, height: 20 }) as ObjectState;
 
-const makeConnector = (id: string): ObjectState =>
+const makeConnector = (id: string, labelText = ""): ObjectState =>
 	({
 		id,
 		type: "connector",
@@ -51,6 +55,7 @@ const makeConnector = (id: string): ObjectState =>
 		target: { owner: { id: "r2" }, anchor: { kind: "center" } },
 		routing: "straight",
 		points: [],
+		...connectorLabelToState({ text: labelText }),
 	}) as unknown as ObjectState;
 
 const OBJECTS = {
@@ -74,19 +79,23 @@ afterEach(() => {
 	act(() => root.unmount());
 });
 
-const draw = (
-	textEditObjectId?: string,
-	connectorLabelDraft?: ConnectorLabel,
-): void => {
+/** Draws the objects, the edited connector's draft grafted on as useTextEditSession grafts it. */
+const draw = (textEditObjectId?: string, draftText?: string): void => {
+	const objects =
+		textEditObjectId === undefined || draftText === undefined
+			? OBJECTS
+			: {
+					...OBJECTS,
+					[textEditObjectId]: makeConnector(textEditObjectId, draftText),
+				};
 	act(() =>
 		root.render(
 			<ObjectComponentRegistryContext value={registry}>
 				<svg>
 					<ObjectsRenderer
-						objects={OBJECTS}
-						rootIds={Object.keys(OBJECTS)}
+						objects={objects}
+						rootIds={Object.keys(objects)}
 						textEditObjectId={textEditObjectId}
-						connectorLabelDraft={connectorLabelDraft}
 					/>
 				</svg>
 			</ObjectComponentRegistryContext>,
@@ -94,27 +103,30 @@ const draw = (
 	);
 };
 
-/** The renders since `from`, as `id: draft text` (`-` for no draft). */
+/** The renders since `from`, as `id: text` with `*` marking a label open in the editor. */
 const rendersSince = (from: number): string[] =>
 	connectorRenders
 		.slice(from)
-		.map(({ id, labelDraft }) => `${id}: ${labelDraft?.text ?? "-"}`);
+		.map(
+			({ id, text, isLabelEditing }) =>
+				`${id}: ${text}${isLabelEditing ? "*" : ""}`,
+		);
 
-describe("ObjectsRenderer - connector label draft", () => {
-	it("hands the draft to the edited connector alone, leaving the others undrawn", () => {
+describe("ObjectsRenderer - a connector's label open in the editor", () => {
+	it("tells the edited connector alone, leaving the others undrawn", () => {
 		draw();
-		expect(rendersSince(0)).toEqual(["c1: -", "c2: -"]);
+		expect(rendersSince(0)).toEqual(["c1: ", "c2: "]);
 
 		const opened = connectorRenders.length;
-		draw("c1", { text: "" });
-		expect(rendersSince(opened)).toEqual(["c1: "]);
+		draw("c1");
+		expect(rendersSince(opened)).toEqual(["c1: *"]);
 
 		const typed = connectorRenders.length;
-		draw("c1", { text: "a" });
-		expect(rendersSince(typed)).toEqual(["c1: a"]);
+		draw("c1", "a");
+		expect(rendersSince(typed)).toEqual(["c1: a*"]);
 
 		const closed = connectorRenders.length;
 		draw();
-		expect(rendersSince(closed)).toEqual(["c1: -"]);
+		expect(rendersSince(closed)).toEqual(["c1: "]);
 	});
 });

@@ -6,7 +6,7 @@ import { selectors } from "../../support/selectors";
  * e2e for dragging a connector label (issue #86).
  *
  * Grabbing and moving the label box itself
- * (foreignObject[data-kind=connector][data-action=label]) makes the drop point be
+ * (foreignObject[data-kind=connector][data-part='textSlot:label']) makes the drop point be
  * solved back into {position (arc-length ratio), offset (perpendicular
  * distance)} on the route and written back to label. Only the label box position
  * is readable from the DOM, so the correctness of that inversion is checked by
@@ -296,7 +296,7 @@ test.describe("dragging a connector label", () => {
 		await canvas.deselect();
 		await labelBoxOf(canvas, connectorId).dblclick();
 		await expect(canvas.page.locator(selectors.textEditor)).toBeVisible();
-		await expect(canvas.textEditorSurface()).toHaveValue("Yes");
+		await expect(canvas.textEditorSurface()).toHaveText("Yes");
 		await canvas.cancelText();
 	});
 
@@ -397,7 +397,7 @@ test.describe("dragging a connector label", () => {
 		await canvas.deselect();
 		const labelBox = labelBoxOf(canvas, connectorId);
 		await labelBox.dblclick();
-		await expect(canvas.textEditorSurface()).toHaveValue("Yes");
+		await expect(canvas.textEditorSurface()).toHaveText("Yes");
 		await canvas.textEditorSurface().fill("No");
 		await canvas.commitText();
 

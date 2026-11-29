@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { calcFitViewport } from "../calcFitViewport";
 import { ZOOM } from "../zoom";
@@ -186,6 +187,7 @@ describe("calcFitViewport", () => {
 		const connector = {
 			id: "c1",
 			type: "connector",
+			...connectorLabelToState(undefined),
 			routing: "straight",
 			points: [],
 			source: { anchor: { kind: "free", point: { x: 0, y: 0 } } },

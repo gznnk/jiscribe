@@ -5,9 +5,12 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { TEXT_SLOT_PART_KIND } from "../../../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { Viewport } from "../../../../../../rendering/Viewport";
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import { createTestState } from "../../../../../reducer/__tests__/support/createTestState";
+import { defaultCanvasRegistries } from "../../../../../registries/createCanvasRegistries";
+import { connectorLabelPartSelection } from "../../../../../selection/__tests__/support/connectorLabelPartSelection";
 import { selectionOf } from "../../../../../selection/__tests__/support/selectionOf";
 import { useObjectMenuPosition } from "../useObjectMenuPosition";
 
@@ -103,6 +106,44 @@ const mountPosition = (
 };
 
 describe("useObjectMenuPosition placement", () => {
+	it("sits below a picked connector label, whose box its kind places in world coordinates", () => {
+		const doc = {
+			version: 1,
+			root: [
+				{
+					id: "c1",
+					type: "connector",
+					routing: "straight",
+					source: { anchor: { kind: "free", point: { x: 100, y: 200 } } },
+					target: { anchor: { kind: "free", point: { x: 500, y: 200 } } },
+					label: { text: "Yes", position: 0.25 },
+				},
+			],
+		} as unknown as CanvasDoc;
+		const state = createTestState(doc, {
+			selection: selectionOf(["c1"], connectorLabelPartSelection()),
+			viewport,
+		});
+		const region = defaultCanvasRegistries.objectPartKind
+			.get("connector", TEXT_SLOT_PART_KIND)
+			?.place?.(state.objects["c1"], "label", {
+				objects: state.objects,
+			})?.region;
+		if (!region) {
+			throw new Error("the label's box does not resolve");
+		}
+
+		const { first } = mountPosition(state);
+
+		// Centered on the label a quarter along the path, not on the whole
+		// connector, below the label's box.
+		expect(first).toEqual({
+			shouldRender: true,
+			x: Math.round(200 - MENU_WIDTH / 2),
+			y: Math.round(region.y + region.height + GAP),
+		});
+	});
+
 	it("centers the menu below the selection", () => {
 		const { first } = mountPosition(selectedRectState([300, 100, 100, 50]));
 		expect(first).toEqual({
@@ -177,12 +218,6 @@ describe("useObjectMenuPosition visibility", () => {
 			{
 				isChromeExpanded: true,
 				propertyPanel: { isOpen: false, collapsedSectionIds: [] },
-			},
-		],
-		[
-			"a connector label is being edited",
-			{
-				mode: { kind: "textEdit", draft: { kind: "connectorLabel", text: "" } },
 			},
 		],
 	])("hides while %s", (_condition, overrides) => {

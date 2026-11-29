@@ -20,16 +20,20 @@ const placeFullTextRegion = (object: TextRegionState): Rect =>
 
 /**
  * Derives the region of one text slot in the shape's local coordinate space
- * (origin at the shape center, before transform). This is the single seam shared
- * by the rendering side (TextOverlay) and the editing side (TextEditor): both must
- * derive the region through this function (or {@link calcTextSlotRegions}, which
- * answers the same rectangles for every slot at once) so the text never jumps
- * when entering or leaving edit mode.
+ * (origin at the shape center, before transform), for the rendering side
+ * (TextOverlay; {@link calcTextSlotRegions} answers the same rectangles for every
+ * slot at once).
  *
  * The answer is the registered `"textSlot"` part kind's `region`, which already
- * carries the shape's `textVerticalBasis` (placeTextSlotRegions), so every
- * consumer of the region — the overlay, the editor, the slot outline, and image
- * export through the drawn overlay — places the body against the same box.
+ * carries the shape's `textVerticalBasis` (placeTextSlotRegions). The editor,
+ * the slot outline and the menu read that same `region` through ObjectPartKindRegistry.resolvePlacement,
+ * so every consumer — and image export through the drawn overlay — places the
+ * body against the same box, and the text never jumps on entering or leaving
+ * edit mode.
+ *
+ * For an object with a transformed box only: the fallback is that box. A slot
+ * of an owner without one (a connector's label) is placed by its kind's
+ * `place`, which its readers reach through ObjectPartKindRegistry.resolvePlacement.
  *
  * @param object - The object state (carries the untransformed width/height, and the vertical basis the fallback is placed on)
  * @param slotId - Which slot to place; a key of `object.text`. Single-slot shapes hold only `body`

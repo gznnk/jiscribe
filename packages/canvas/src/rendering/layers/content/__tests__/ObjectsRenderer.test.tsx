@@ -6,6 +6,7 @@ import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../../states/objects/connector/ConnectorMapper";
 import { createObjectComponentRegistry } from "../../../objects/registry/ObjectComponentRegistry";
 import { ObjectComponentRegistryContext } from "../../../objects/registry/ObjectComponentRegistryContext";
 import type { MovePreview } from "../MovePreview";
@@ -46,6 +47,7 @@ const makeConnector = (
 	({
 		id,
 		type: "connector",
+		...connectorLabelToState(undefined),
 		source: { owner: { id: sourceId }, anchor: { kind: "center" } },
 		target: { owner: { id: targetId }, anchor: { kind: "center" } },
 		routing,

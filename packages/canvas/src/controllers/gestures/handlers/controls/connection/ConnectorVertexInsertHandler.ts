@@ -1,6 +1,9 @@
+import { CONNECTOR_LABEL_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import { isPoly } from "@jiscribe/doc/model/objects/types/Poly";
 import type { Point } from "@jiscribe/geometry";
 
+import { isConnectorLabelPart } from "../../../../../rendering/objects/connector/ConnectorLabel/isConnectorLabelPart";
+import { textSlotPart } from "../../../../../rendering/objects/utils/partAddress";
 import type {
 	CanvasControllerState,
 	SnapFeedback,
@@ -12,7 +15,6 @@ import { createCowObjects } from "../../../../utils/cowObjects";
 import { writeDragFeedback } from "../../../../utils/writeDragFeedback";
 import { ControlStrategy } from "../../../registry/ControlStrategy";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
-import { connectorLabelPart } from "../../utils/partAddress";
 import { selectPartByClick } from "../../utils/selectPartByClick";
 import {
 	buildSnapFeedback,
@@ -79,9 +81,8 @@ export class ConnectorVertexInsertHandler extends ControlStrategy {
 				.getHovered()
 				.some(
 					(hovered) =>
-						hovered.kind === "connector" &&
 						hovered.id === connectorId &&
-						hovered.action === "label",
+						isConnectorLabelPart(hovered.kind, hovered.part),
 				);
 		if (event.type === "click") {
 			const connector = state.objects[connectorId];
@@ -89,7 +90,7 @@ export class ConnectorVertexInsertHandler extends ControlStrategy {
 				? selectPartByClick(
 						state,
 						connector,
-						connectorLabelPart(),
+						textSlotPart(CONNECTOR_LABEL_TEXT_SLOT_ID),
 						registries.objectPartKind,
 					)
 				: state;

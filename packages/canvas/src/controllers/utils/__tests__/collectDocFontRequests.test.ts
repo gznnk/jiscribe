@@ -1,8 +1,10 @@
+import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import { createObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
 import { DEFAULT_FONT_FAMILY } from "@jiscribe/doc/text/style/fontFamilies";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
 import type { TextSlots } from "../../../states/objects/types/TextSlots";
 import type { DocFontRequest } from "../collectDocFontRequests";
 import { collectDocFontRequests } from "../collectDocFontRequests";
@@ -14,14 +16,14 @@ const shape = (id: string, text: TextSlots, type = "rect"): ObjectState =>
 
 const connector = (
 	id: string,
-	label: Record<string, unknown> | undefined,
+	label: ConnectorLabel | undefined,
 ): ObjectState =>
 	({
 		id,
 		type: "connector",
 		source: { x: 0, y: 0 },
 		target: { x: 1, y: 1 },
-		label,
+		...connectorLabelToState(label),
 	}) as unknown as ObjectState;
 
 /** The request's characters as a set, since the collector fixes no order. */

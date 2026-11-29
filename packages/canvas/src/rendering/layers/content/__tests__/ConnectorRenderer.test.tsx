@@ -1,15 +1,36 @@
 // @vitest-environment jsdom
 
 import { ARROW_SIZE } from "@jiscribe/doc/model/objects/arrow/arrowHeadDimensions";
-import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import type { ArrowType } from "@jiscribe/doc/model/objects/types/ArrowType";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { connectorLabelToState } from "../../../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
+import { isConnectorLabelForeignObject } from "../../../export/foreignObjectToSvgText";
+import type * as CalcConnectorLabelAnchorModule from "../../../objects/connector/geometry/label/calcConnectorLabelAnchor";
 import { resolveConnectorLabelBox } from "../../../objects/connector/geometry/label/connectorLabelLayout";
 import { ConnectorRenderer } from "../ConnectorRenderer";
+
+const anchorCalls = vi.hoisted(() => ({ count: 0 }));
+
+vi.mock(
+	"../../../objects/connector/geometry/label/calcConnectorLabelAnchor",
+	async (importOriginal) => {
+		const actual =
+			await importOriginal<typeof CalcConnectorLabelAnchorModule>();
+		return {
+			...actual,
+			calcConnectorLabelAnchor: (
+				...args: Parameters<typeof actual.calcConnectorLabelAnchor>
+			) => {
+				anchorCalls.count += 1;
+				return actual.calcConnectorLabelAnchor(...args);
+			},
+		};
+	},
+);
 
 // Without this React treats every `act` below as unsupported and warns, the
 // flushes being correct all the same.
@@ -34,13 +55,14 @@ const connectorWith = (
 		points: [],
 		routing: "straight",
 		strokeWidth: 2,
+		...connectorLabelToState(undefined),
 		...fields,
 	}) as ConnectorState;
 
 /** Renders the connector through ConnectorRenderer, the path the canvas draws it by. */
 const renderConnector = (
 	connectorState: ConnectorState,
-	labelDraft?: ConnectorLabel,
+	isLabelEditing?: boolean,
 ): HTMLElement => {
 	const container = document.createElement("div");
 	root = createRoot(container);
@@ -51,7 +73,7 @@ const renderConnector = (
 					connectorState={connectorState}
 					sourceObj={null}
 					targetObj={null}
-					labelDraft={labelDraft}
+					isLabelEditing={isLabelEditing}
 				/>
 			</svg>,
 		),
@@ -201,7 +223,7 @@ describe("ConnectorRenderer arrowheads", () => {
 describe("ConnectorRenderer label", () => {
 	const labelledConnector = connectorWith({
 		endArrow: "None",
-		label: { text: "Yes", position: 0.5 },
+		...connectorLabelToState({ text: "Yes", position: 0.5 }),
 	});
 
 	it("draws its own label, text and all, while none is open in the editor", () => {
@@ -209,18 +231,68 @@ describe("ConnectorRenderer label", () => {
 		expect(container.querySelector("foreignObject")?.textContent).toBe("Yes");
 	});
 
-	it("draws the draft in its place while the label is open in the editor, an empty one included", () => {
-		const labelDraft = { text: "", position: 0.25 };
-		const container = renderConnector(labelledConnector, labelDraft);
+	it("marks the label's box by its text slot's address alone, which image export reads", () => {
+		const foreignObject = renderConnector(labelledConnector).querySelector(
+			"foreignObject",
+		) as Element;
+		expect(foreignObject.getAttribute("data-part")).toBe("textSlot:label");
+		expect(foreignObject.getAttribute("data-action")).toBeNull();
+		expect(isConnectorLabelForeignObject(foreignObject)).toBe(true);
+	});
+
+	it("draws an empty label's box only while it is open in the editor, as the draft graft hands it", () => {
+		// The draft-grafted connector: empty text, the pending placement applied
+		// (graftTextEditDraft), which no committed state holds.
+		const draftConnector = connectorWith({
+			endArrow: "None",
+			text: { label: { text: "", position: 0.25 } },
+		});
+		expect(
+			renderConnector(draftConnector).querySelector("foreignObject"),
+		).toBeNull();
+		act(() => root?.unmount());
+
+		const container = renderConnector(draftConnector, true);
 
 		const foreignObjects = container.querySelectorAll("foreignObject");
 		expect(foreignObjects).toHaveLength(1);
 		const [foreignObject] = foreignObjects;
 		// 0.25 of the way along (0,0)-(100,0).
-		const { width } = resolveConnectorLabelBox(labelDraft);
+		const { width } = resolveConnectorLabelBox({ text: "" });
 		expect(Number(foreignObject.getAttribute("x"))).toBeCloseTo(25 - width / 2);
 		expect(Number(foreignObject.getAttribute("width"))).toBeCloseTo(width);
 		expect(foreignObject.textContent).toBe("");
 		expect(foreignObject.getAttribute("pointer-events")).toBe("none");
+	});
+
+	it("keeps the label's anchor across a slot rebuilt with the same placement, working it out again when the placement moves", () => {
+		const container = renderConnector(labelledConnector);
+		const rerender = (connectorState: ConnectorState) =>
+			act(() =>
+				root?.render(
+					<svg>
+						<ConnectorRenderer
+							connectorState={connectorState}
+							sourceObj={null}
+							targetObj={null}
+						/>
+					</svg>,
+				),
+			);
+		const slot = labelledConnector.text.label;
+		const callsBefore = anchorCalls.count;
+
+		rerender({
+			...labelledConnector,
+			text: { label: { ...slot, fill: "#ff0000" } },
+		});
+		expect(anchorCalls.count).toBe(callsBefore);
+
+		rerender({
+			...labelledConnector,
+			text: { label: { ...slot, position: 0.25 } },
+		});
+		expect(anchorCalls.count).toBe(callsBefore + 1);
+		expect(container.querySelector("foreignObject")?.textContent).toBe("Yes");
 	});
 });

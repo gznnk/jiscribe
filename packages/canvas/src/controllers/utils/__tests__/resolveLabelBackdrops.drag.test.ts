@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MovePreview } from "../../../rendering/layers/content/MovePreview";
 import type * as ResolveConnectorPointsModule from "../../../rendering/objects/connector/geometry/endpoints/resolveConnectorPoints";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
 import { registerFrameLabelBackdrop } from "../../__tests__/support/registerFrameLabelBackdrop";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { createCowObjects } from "../cowObjects";
@@ -73,7 +74,7 @@ const connector = {
 	routing: "straight",
 	source: { owner: { id: "a" }, anchor: { kind: "center" } },
 	target: { owner: { id: "b" }, anchor: { kind: "center" } },
-	label: { text: "go" },
+	...connectorLabelToState({ text: "go" }),
 } as unknown as ObjectState;
 
 const ROOT_IDS = ["frame", "a", "b", "connector"];

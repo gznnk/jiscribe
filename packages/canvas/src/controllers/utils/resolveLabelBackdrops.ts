@@ -26,7 +26,7 @@ import {
 	resolveConnectorPointsCached,
 	resolveEndpointOwner,
 } from "../../rendering/objects/connector/geometry/endpoints";
-import { calcConnectorLabelAnchor } from "../../rendering/objects/connector/geometry/label/calcConnectorLabelAnchor";
+import { resolveConnectorLabelAnchor } from "../../rendering/objects/connector/geometry/label/connectorLabelLayout";
 import type { LabelBackdropLayer } from "../../rendering/objects/LabelBackdropStoreContext";
 import type { ObjectLabelBackdropRegistry } from "../../rendering/objects/registry/ObjectLabelBackdropRegistry";
 import type {
@@ -42,7 +42,9 @@ import type { LabelTextStyleState } from "../../states/objects/base/LabelTextSty
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import type { TextStyleState } from "../../states/objects/base/TextStyleState";
 import {
+	hasConnectorLabelText,
 	isConnectorState,
+	readConnectorLabel,
 	type ConnectorState,
 } from "../../states/objects/connector/ConnectorState";
 import { isGroupState } from "../../states/objects/primitives/group/GroupState";
@@ -213,10 +215,9 @@ const resolveConnectorLabelCenter = (
 	if (!isConnectorState(obj)) {
 		return null;
 	}
-	const label = obj.label;
+	const label = readConnectorLabel(obj);
 	if (
-		label === undefined ||
-		(label.text === "" && !isLabelEdited) ||
+		(!hasConnectorLabelText(obj) && !isLabelEdited) ||
 		!isAutoLabelFill(label.fill)
 	) {
 		return null;
@@ -247,10 +248,9 @@ const resolveConnectorLabelCenter = (
 	if (!resolved) {
 		return null;
 	}
-	const anchor = calcConnectorLabelAnchor(
+	const anchor = resolveConnectorLabelAnchor(
 		listConnectorPathPoints(resolved),
-		label.position,
-		label.offset,
+		label,
 	);
 	if (anchor === null) {
 		return null;
@@ -392,11 +392,11 @@ export type LabelBackdropPass = {
  *   scope, which holds every group above them; buildIdsWithAncestors): an id
  *   outside it is skipped with its subtree, as ObjectsRenderer skips it, so a
  *   frame not drawn paints under no label. Omitted = the whole tree
- * @param labelEditOwnerId - The connector whose label is open in the editor,
- *   already placed in `objects` where the editor sits
- *   (graftConnectorLabelDraft): its label is taken even while empty, the
- *   canvas drawing a box under the editor for it all the same.
- *   Omitted = an empty label is taken for no connector
+ * @param labelEditOwnerId - The object the open text edit is on; when it is a
+ *   connector, its label — already placed in `objects` where the editor sits
+ *   (graftTextEditDraft) — is taken even while empty, the canvas drawing a box
+ *   under the editor for it all the same. Omitted = an empty label is taken for
+ *   no connector
  * @param drag - The drag under way, outside an export's scope; omitted when
  *   none is. A connector moved with both its owners is then judged from its
  *   start route shifted by the move's delta, and one off screen by the center it

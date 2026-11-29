@@ -1,6 +1,8 @@
 import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/rect/RectDoc";
 import { describe, expect, it } from "vitest";
 
+import { TEXT_SLOT_PART_KIND } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import { textSlotPart } from "../../../../../rendering/objects/utils/partAddress";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
 import { createTestRegistries } from "../../../../registries/createCanvasRegistries";
@@ -8,11 +10,9 @@ import { selectionOf } from "../../../../selection/__tests__/support/selectionOf
 import { registerTextSlotParts } from "../../../../selection/__tests__/support/textSlotPartRegistry";
 import { textSlotPartSelection } from "../../../../selection/__tests__/support/textSlotPartSelection";
 import type { ObjectPartSelection } from "../../../../selection/CanvasSelection";
-import { TEXT_SLOT_PART_KIND } from "../../../../selection/partKinds/textSlotPartKind";
 import { readTextEditDraft } from "../../../../utils/readTextEditDraft";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
 import type { Mods } from "../../../registry/ObjectBehaviorTypes";
-import { textSlotPart } from "../../utils/partAddress";
 import { ObjectEventHandler } from "../ObjectEventHandler";
 
 const registries = createTestRegistries();
@@ -132,7 +132,7 @@ const makeEditState = (
 		rootIds: [editingId, "rect-2"],
 		selection: selectionOf([editingId], textSlotPartSelection("body")),
 		multiSelectGroup: null,
-		mode: { kind: "textEdit", draft: { kind: "shape", text: pendingText } },
+		mode: { kind: "textEdit", draft: { text: pendingText } },
 		commitVersion: 5,
 		drag: null,
 		contextMenuPosition: { x: 1, y: 1 },
@@ -178,7 +178,6 @@ describe("ObjectEventHandler - text edit commit", () => {
 		);
 		// The pending text was committed by the pressed and prefilled again — not lost.
 		expect(readTextEditDraft(afterDouble)).toEqual({
-			kind: "shape",
 			text: "new",
 		});
 		// The rect's one body is the slot being edited, picked like any other.
@@ -587,7 +586,7 @@ describe("ObjectEventHandler - text slot selection", () => {
 				kind: TEXT_SLOT_PART_KIND,
 				ranges: [{ anchorId: "name", focusId: "name" }],
 			}),
-			mode: { kind: "textEdit", draft: { kind: "shape", text: "User" } },
+			mode: { kind: "textEdit", draft: { text: "User" } },
 			commitVersion: 3,
 		} as CanvasControllerState;
 		const next = ObjectEventHandler.handle(
@@ -639,7 +638,6 @@ describe("ObjectEventHandler - text slot selection", () => {
 			registries,
 		);
 		expect(readTextEditDraft(next)).toEqual({
-			kind: "shape",
 			text: "id: string",
 		});
 		expect(next.selection).toEqual({
@@ -672,7 +670,6 @@ describe("ObjectEventHandler - text slot selection", () => {
 		});
 		expect(next.multiSelectGroup).toBeNull();
 		expect(readTextEditDraft(next)).toEqual({
-			kind: "shape",
 			text: "id: string",
 		});
 	});
@@ -727,7 +724,7 @@ describe("ObjectEventHandler - text slot selection", () => {
 			} as CanvasEvent,
 			registries,
 		);
-		expect(readTextEditDraft(next)?.kind).toBe("shape");
+		expect(readTextEditDraft(next)).not.toBeNull();
 		expect(next.objectMenuOpenId).toBeNull();
 	});
 

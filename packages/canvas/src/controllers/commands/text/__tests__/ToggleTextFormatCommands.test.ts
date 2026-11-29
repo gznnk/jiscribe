@@ -6,7 +6,10 @@ import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { TextSlots } from "../../../../states/objects/types/TextSlots";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
+import { connectorLabelPartSelection } from "../../../selection/__tests__/support/connectorLabelPartSelection";
 import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
+import { vertexPartSelection } from "../../../selection/__tests__/support/vertexPartSelection";
+import type { ObjectPartSelection } from "../../../selection/CanvasSelection";
 import {
 	connectorOf,
 	slotPickOf,
@@ -47,7 +50,6 @@ const stateOf = (
 				: {
 						kind: "textEdit",
 						draft: {
-							kind: "shape",
 							text: edit.draft,
 							selection: edit.selection,
 						},
@@ -301,6 +303,69 @@ describe("toggleTextFormatCommands", () => {
 				);
 			}
 		});
+	});
+});
+
+describe("toggleTextFormatCommands on a connector's label", () => {
+	const labelOf = (state: CanvasControllerState): unknown =>
+		(state.objects["c"] as unknown as { text: TextSlots }).text.label;
+	const commandOf = (id: string) =>
+		toggleTextFormatCommands.find((command) => command.id === id)!;
+	const connectorStateOf = (
+		labelText: string,
+		part: ObjectPartSelection | null = null,
+	): CanvasControllerState =>
+		createCommandState(emptyDoc, {
+			objects: {
+				c: connectorOf("c", { text: { label: { text: labelText } } }),
+			},
+			selection: selectionOf(["c"], part),
+			mode: { kind: "normal" },
+		});
+
+	it("Ctrl+B makes a selected connector's label bold, the label being a path label taking the weight", () => {
+		expect(labelOf(press(connectorStateOf("Yes"), "toggleBold"))).toEqual({
+			text: "Yes",
+			fontWeight: "bold",
+		});
+	});
+
+	it("offers no italic, underline or strikethrough, the label taking none", () => {
+		const state = connectorStateOf("Yes");
+		for (const id of [
+			"toggleItalic",
+			"toggleUnderline",
+			"toggleStrikethrough",
+		]) {
+			expect(commandOf(id).canExecute(state, registries), id).toBe(false);
+		}
+	});
+
+	it("Ctrl+B cannot run on a connector whose label is empty, picked whole or at a vertex", () => {
+		expect(
+			commandOf("toggleBold").canExecute(connectorStateOf(""), registries),
+		).toBe(false);
+		expect(
+			commandOf("toggleBold").canExecute(
+				connectorStateOf("", vertexPartSelection(0)),
+				registries,
+			),
+		).toBe(false);
+	});
+
+	it("Ctrl+B in the editor of a new label writes through the picked slot, and an empty close keeps the weight", () => {
+		const editing = createCommandState(emptyDoc, {
+			objects: {
+				c: connectorOf("c", { text: { label: { text: "" } } }),
+			},
+			selection: selectionOf(["c"], connectorLabelPartSelection()),
+			mode: { kind: "textEdit", draft: { text: "" } },
+		});
+		const bolded = press(editing, "toggleBold");
+		expect(labelOf(bolded)).toEqual({ text: "", fontWeight: "bold" });
+		const closed = press(bolded, "commitTextEdit");
+		expect(closed.mode.kind).toBe("normal");
+		expect(labelOf(closed)).toEqual({ text: "", fontWeight: "bold" });
 	});
 });
 

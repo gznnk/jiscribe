@@ -322,12 +322,15 @@ before writing one:
   `PropertyCommandButton`, `resolveCommandLabel` and `commandAction`. The
   ObjectMenu narrows its items by the same rule.
 
-**`propertyPanel` section visibility.** A section may carry
-`isShown(selection)`, asked before it is drawn with the slice of the selection
-its rows read (`PropertyPanelSelection`). A section every row of which would return null needs it:
-the rows leave on their own, but the accordion heading would stay behind over an
-empty body. Core's own use is the connector's Label and Label border sections, offered
-only once the label has text. Omitted means always offered.
+**Section visibility (`propertyPanel` and `menu`).** A section of either may carry
+`isShown(selection)`, asked with the slice of the selection its rows read
+(`PropertyPanelSelection` / `ObjectMenuSelection`). It is asked of each selected
+type's sections before they are merged, so a section one of the selected types
+turns down is not offered for the selection, whichever type comes first. A section
+every row of which would return null needs it: the rows leave on their own, but the
+accordion heading would stay behind over an empty body. Core's own use is the
+connector's text sections on both surfaces and its Label and Label border sidebar
+sections, offered only once the label has text. Omitted means always offered.
 
 `plugins/container-shapes` is the worked example: it declares both of its own
 styles as a table of its own (`src/style/containerStyleEntries.ts`), handed to
@@ -434,9 +437,15 @@ ends owned by the object in the same undo step — the map an AI tool's
 `connectPointRemap` carries, applied on the canvas by
 `remapConnectorEnds`. The built-in `vertex` kind is the worked example: polyline, polygon and
 connector each declare it with the vertex floor below which deletion is refused.
+A text edit whose commit takes a slot away — the `"textSlot"` kind's `has`
+true before the commit and false after it (a connector's label emptied) —
+lands as a Delete of that slot would, the kind's `delete` asked with the
+object as it stood; one refusing or declaring none has the written text kept.
 Every type with a `features.text` is given the `"textSlot"` kind without
 declaring anything, its part ids being the keys of its own `text` (`body` alone
-for a one-body type, which is the slot its open text editor keeps picked); declaring
+for a one-body type, which is the slot its open text editor keeps picked), and
+a `"pathLabel"` type — the connector alone, refused for any other — the label's
+own kind, which places it along the routed path; declaring
 `"textSlot"` yourself replaces that one rather than colliding with it; spread
 `createTextSlotPartKindDefinition()` to keep what core derives and add
 only what it cannot (the table adds a `range`, a `delete` and the fill to its
@@ -445,20 +454,35 @@ Either way core wraps the registered kind's `region` / `regions` with the
 whole-box fallback and the vertical basis, so a slot is outlined where it is
 drawn and edited.
 
-Five optional members bear on selection:
+Six optional members bear on selection:
 
-- `region` — the part's box in the object's local coordinates. A kind that
-  declares it has a box drawn around every selected part, in place of the
-  owner's own outline. A part answering null is not outlined. While any box
-  is drawn the transform handles are hidden, since they would compete with it.
+- `region` — the part's box inside its owner's own box, in the owner's local
+  coordinates, worked out from the owner alone. A kind that declares it (or
+  `place`) has a box drawn around every selected part, in place of the owner's
+  own outline. A part answering null is not outlined. While any box is drawn
+  the transform handles are hidden, since they would compete with it.
   `vertex` declares none (a vertex has handles of its own), so it neither draws
-  a box nor hides the handles. Nor does the connector's `connectorLabel`: the
-  label's box follows from the resolved route rather than the connector alone,
-  so the connector's own controls outline it
+  a box nor hides the handles. Answered for an owner with a transformed box
+  only; the drawing side asks it too
 - `regions` — every part's box in one call, keyed by part id, in the same
   coordinates as `region`, for a kind whose one part cannot be placed without
-  laying out the rest (the table's cells); a kind declaring both answers the
-  same boxes from each
+  laying out the rest (the table's cells); a `"textSlot"` kind declaring no
+  `region` answers each slot's `region` from it, and a kind declaring both
+  answers the same boxes from each
+- `place` — where the part sits on the canvas, for a kind whose parts are not
+  laid out inside a box of the owner's own: `{ region, transform }`, the box
+  and the transform that carries it to world coordinates, or null for a part
+  with no place right now. Its third argument, `context: { objects }`
+  (`ObjectPartPlacementContext`), is what a part placed against other objects
+  is worked out from. The connector's label is such a kind: its `"textSlot"`
+  kind declares `place` alone, answering the label's box along the path routed
+  between the objects its ends sit on, in world coordinates under the identity
+  transform. Omitted, the place is `region` carried by the owner's transform;
+  a kind declaring `region` alone on a type with no transformed box throws
+  when one of its parts is placed.
+  Every reader of a part's place — the part outline, the editor's placement,
+  the object menu's position and the reveal of a picked part — asks through
+  the registry's `resolvePlacement`, which makes that choice
 - `list` — every part id the object currently holds, in the order Tab walks them;
   it is also the order the linear default resolves a Shift-click range in (the
   run between the anchor and the focus)
@@ -499,7 +523,8 @@ Two more bear on styling a pick:
   kinds (`TEXT_STYLE_INTENT_KINDS`)
 - `textSlotIds` — the text slots a pick of this kind reaches, handed the ids it
   covers with its ranges already expanded. The text entries write and read those
-  slots (`resolveTextSlotIds`); omitted, a pick reaches every slot. The `"textSlot"`
+  slots (`resolveTextSlotIds`); omitted, a pick reaches every slot the type's
+  `"textSlot"` kind lists. The `"textSlot"`
   kind answers with the picked slots themselves
 
 The table's `row` and `column` declare both: a track pick receives the text kinds
@@ -512,7 +537,7 @@ background's alone, so its row is hidden under any pick.
 A kind's name is an identifier (a letter, then letters, digits, `_` or `-`), so
 the first `:` separates it from the id in the `<kind>:<partId>` address a part's
 element carries in its `data-part`
-(`controllers/gestures/handlers/utils/partAddress.ts`). Marking the element is
+(`rendering/objects/utils/partAddress.ts`). Marking the element is
 all a part takes to be pickable: core parses the address, checks it against the
 kind's `has` and writes the selection (`selectPartByClick`). For text slots the
 builder is `textSlotPart`, exported from `@jiscribe/canvas`.

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Viewport } from "../../../../rendering/Viewport";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../../states/objects/connector/ConnectorMapper";
 import type { PolylineState } from "../../../../states/objects/primitives/polyline/PolylineState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
@@ -105,6 +106,7 @@ describe("ZoomToSelectionCommand", () => {
 		const connector: ObjectState = {
 			id: "c1",
 			type: "connector",
+			...connectorLabelToState(undefined),
 			points: [],
 			routing: "straight",
 			source: { anchor: { kind: "free", point: { x: 400, y: 500 } } },

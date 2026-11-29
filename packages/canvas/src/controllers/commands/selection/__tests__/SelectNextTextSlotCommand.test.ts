@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import { TEXT_SLOT_PART_KIND } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
 import { registerTextSlotParts } from "../../../selection/__tests__/support/textSlotPartRegistry";
-import { TEXT_SLOT_PART_KIND } from "../../../selection/partKinds/textSlotPartKind";
 import { SelectNextTextSlotCommand } from "../SelectNextTextSlotCommand";
 
 const registries = createTestRegistries();
@@ -76,7 +76,7 @@ describe("SelectNextTextSlotCommand", () => {
 					}),
 					mode: {
 						kind: "textEdit",
-						draft: { kind: "shape", text: { text: "User" } },
+						draft: { text: { text: "User" } },
 					} as never,
 				}),
 				registries,

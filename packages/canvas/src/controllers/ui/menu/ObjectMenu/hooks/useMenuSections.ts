@@ -8,7 +8,11 @@ import { readPickedPartStyleIntentKinds } from "../../../../selection/readers/re
 import { collectDescendantIds } from "../../../../utils/collectDescendantIds";
 import { mergeSectionsByKey } from "../../utils/mergeSectionsByKey";
 import type { ObjectMenuRegistry } from "../ObjectMenuRegistry";
-import type { ObjectMenuItem, ObjectMenuSection } from "../ObjectMenuTypes";
+import type {
+	ObjectMenuItem,
+	ObjectMenuSection,
+	ObjectMenuSelection,
+} from "../ObjectMenuTypes";
 import { filterMenuSectionsForPickedPart } from "../utils/filterMenuSectionsForPickedPart";
 
 const itemKey = (item: ObjectMenuItem): string =>
@@ -42,11 +46,31 @@ const mergeSections = (arrays: ObjectMenuSection[][]): ObjectMenuSection[] =>
 	mergeSectionsByKey(arrays, itemKey, mergeItemVariants);
 
 /**
+ * One type's sections as the selection is offered them: those whose `isShown`
+ * turns the selection down left out, before any merge, so a section one of the
+ * selected types hides is not common to them all.
+ */
+const getShownSections = (
+	objectMenuRegistry: ObjectMenuRegistry,
+	type: string,
+	state: CanvasControllerState,
+): ObjectMenuSection[] => {
+	const selection: ObjectMenuSelection = {
+		objects: state.objects,
+		selection: state.selection,
+	};
+	return objectMenuRegistry
+		.getSections(type)
+		.filter((section) => section.isShown?.(selection) ?? true);
+};
+
+/**
  * Collects the menu sections of the current selection, before any slot narrowing.
  *
  * A selected connector returns the sections for its type. When group objects are
  * selected, expands the descendant concrete object types; if multiple types are
- * mixed, only the common sections are shown (AND-merge).
+ * mixed, only the common sections are shown (AND-merge). Either way a section is
+ * left out of its type's list first where its `isShown` turns the selection down.
  */
 const collectSelectionSections = (
 	state: CanvasControllerState,
@@ -57,7 +81,11 @@ const collectSelectionSections = (
 
 	const connectorId = getSelectedConnectorId(state);
 	if (connectorId !== null) {
-		return objectMenuRegistry.getSections(objects[connectorId].type);
+		return getShownSections(
+			objectMenuRegistry,
+			objects[connectorId].type,
+			state,
+		);
 	}
 
 	if (selectedIds.length === 0) {
@@ -90,7 +118,7 @@ const collectSelectionSections = (
 
 	// Get each type's menu sections, then AND-merge them
 	const sectionArrays = [...selectedTypes].map((type) =>
-		objectMenuRegistry.getSections(type),
+		getShownSections(objectMenuRegistry, type, state),
 	);
 
 	return mergeSections(sectionArrays);

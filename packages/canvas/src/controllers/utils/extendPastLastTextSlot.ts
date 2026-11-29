@@ -1,10 +1,8 @@
+import { TEXT_SLOT_PART_KIND } from "../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectPartKindRegistry } from "../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { CanvasControllerState } from "../CanvasTypes";
 import { commitEdit } from "./commitEdit";
-import {
-	isTextSlotPart,
-	TEXT_SLOT_PART_KIND,
-} from "../selection/partKinds/textSlotPartKind";
+import { isTextSlotPart } from "../selection/partKinds/textSlotPartKind";
 import { readSelectedTextSlotOrder } from "../selection/readers/readSelectedTextSlotOrder";
 import { selectTextSlot } from "../selection/writers/selectTextSlot";
 

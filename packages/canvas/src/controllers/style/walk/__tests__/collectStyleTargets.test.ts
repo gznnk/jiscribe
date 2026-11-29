@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { TEXT_SLOT_PART_KIND } from "../../../selection/partKinds/textSlotPartKind";
+import { TEXT_SLOT_PART_KIND } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import {
 	connectorOf,
 	ellipseOf,

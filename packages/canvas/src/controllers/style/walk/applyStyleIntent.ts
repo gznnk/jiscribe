@@ -36,7 +36,7 @@ const redraftTextEdit = (
 ): Pick<CanvasControllerState, "mode"> | undefined => {
 	const draft = readTextEditDraft(state);
 	const slots = textSlotsOf(edited);
-	if (draft?.kind !== "shape" || slots === undefined) {
+	if (draft === null || slots === undefined) {
 		return undefined;
 	}
 	const content = readRichTextSlot(slots, textEdit.textSlotId);

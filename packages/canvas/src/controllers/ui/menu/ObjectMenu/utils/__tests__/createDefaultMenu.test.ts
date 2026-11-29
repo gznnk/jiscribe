@@ -136,6 +136,27 @@ describe("createDefaultMenu", () => {
 		]);
 	});
 
+	it("pathLabel -> the text section without the alignment item, the label taking no alignment", () => {
+		const sections = createDefaultMenu(
+			features({
+				type: "connector",
+				geometry: "poly",
+				stroke: true,
+				arrow: true,
+				text: "pathLabel",
+			}),
+		);
+		expect(sections.map((section) => section.id)).toEqual([
+			"arrowHead",
+			"line",
+			"text",
+		]);
+		expect(sections[2].items).toEqual([
+			{ type: "font" },
+			{ type: "textFormat" },
+		]);
+	});
+
 	it("no flags -> empty", () => {
 		expect(createDefaultMenu(features({}))).toEqual([]);
 	});

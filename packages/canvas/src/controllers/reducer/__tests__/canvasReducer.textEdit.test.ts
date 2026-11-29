@@ -40,7 +40,6 @@ const editingState = (): CanvasControllerState => {
 		mode: {
 			kind: "textEdit",
 			draft: {
-				kind: "shape",
 				text: readRichTextSlot(
 					(base.objects["rect-1"] as unknown as { text: TextSlots }).text,
 					"body",
@@ -52,8 +51,8 @@ const editingState = (): CanvasControllerState => {
 
 const draftOf = (state: CanvasControllerState): RichText => {
 	const draft = readTextEditDraft(state);
-	if (draft?.kind !== "shape") {
-		throw new Error("no shape edit session");
+	if (draft === null) {
+		throw new Error("no text edit session");
 	}
 	return draft.text;
 };
@@ -137,7 +136,7 @@ describe("Escape out of a one-body shape's edit", () => {
 			createTestState(styledRectDoc, { selection: selectionOf(["rect-1"]) }),
 			[command("start-text-edit")],
 		);
-		expect(readTextEditDraft(opened)?.kind).toBe("shape");
+		expect(readTextEditDraft(opened)).not.toBeNull();
 		expect(opened.selection).toEqual(
 			selectionOf(["rect-1"], textSlotPartSelection("body")),
 		);

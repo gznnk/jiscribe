@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 
+import { TEXT_SLOT_PART_KIND } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import { connectorLabelToState } from "../../../../states/objects/connector/ConnectorMapper";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { connectorLabelPartSelection } from "../../../selection/__tests__/support/connectorLabelPartSelection";
 import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
 import { vertexPartSelection } from "../../../selection/__tests__/support/vertexPartSelection";
-import { TEXT_SLOT_PART_KIND } from "../../../selection/partKinds/textSlotPartKind";
 import { EscapeSelectionCommand } from "../EscapeSelectionCommand";
 
 const registries = createTestRegistries();
@@ -61,7 +62,7 @@ describe("EscapeSelectionCommand", () => {
 	it("leaves an open text edit's mode for reconcileSelection to settle", () => {
 		const mode = {
 			kind: "textEdit",
-			draft: { kind: "connectorLabel", text: "a" },
+			draft: { text: "a" },
 		} as const;
 		const state = baseState({ selection: selectionOf(["a"]), mode });
 		expect(EscapeSelectionCommand.execute(state, registries).mode).toBe(mode);
@@ -70,7 +71,12 @@ describe("EscapeSelectionCommand", () => {
 	it("steps back from a picked connector label to the connector on the first press", () => {
 		const state = baseState({
 			objects: {
-				c1: { id: "c1", type: "connector", points: [], label: { text: "Yes" } },
+				c1: {
+					id: "c1",
+					type: "connector",
+					points: [],
+					...connectorLabelToState({ text: "Yes" }),
+				},
 			} as never,
 			selection: selectionOf(["c1"], connectorLabelPartSelection()),
 		});

@@ -3,6 +3,8 @@ import { calcFullBoxTextRegion } from "./ObjectDocTextRegion";
 import {
 	CONNECTOR_DOC_DEFAULTS,
 	CONNECTOR_EXTRA_KEYS,
+	CONNECTOR_LABEL_DEFAULTS,
+	CONNECTOR_LABEL_TEXT_SLOT_ID,
 	ConnectorFeatures,
 } from "../model/objects/connector/ConnectorDoc";
 import { validateConnectorDoc } from "../model/objects/connector/validateConnectorDoc";
@@ -70,7 +72,8 @@ import { validateTextDoc } from "../model/objects/primitives/text/validateTextDo
  * `textRegion` is declared by every type that holds text: it is what a headless
  * overflow check measures against (`@jiscribe/doc-tools`), and the UI table
  * registers the same calculator, so the two cannot drift. The types carrying no
- * text at all (group / polygon / polyline / connector / svg / image) leave it out.
+ * text at all (group / polygon / polyline / svg / image) leave it out, and so
+ * does the connector, whose label lies along its routed path rather than in a box.
  *
  * `bounds` is declared by every `geometry: "point"` type — text alone among the
  * built-ins — a doc of one storing no size for anything to read instead. It is
@@ -144,6 +147,17 @@ export const builtinObjectDocDefinitions = {
 		validateDoc: validateConnectorDoc,
 		extraKeys: CONNECTOR_EXTRA_KEYS,
 		defaults: CONNECTOR_DOC_DEFAULTS,
+		// `fontFamily` is left out as the registry leaves it out of every type's
+		// (ObjectTextStyleDefaultsRegistry).
+		textSlotStyleDefaults: {
+			byTextSlot: {
+				[CONNECTOR_LABEL_TEXT_SLOT_ID]: {
+					fontColor: CONNECTOR_LABEL_DEFAULTS.fontColor,
+					fontSize: CONNECTOR_LABEL_DEFAULTS.fontSize,
+					fontWeight: CONNECTOR_LABEL_DEFAULTS.fontWeight,
+				},
+			},
+		},
 		summary: "edge / arrow between objects",
 	},
 	svg: {

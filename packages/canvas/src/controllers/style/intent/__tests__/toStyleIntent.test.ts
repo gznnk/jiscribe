@@ -134,8 +134,8 @@ describe("toStyleIntent (the one translation)", () => {
 		});
 
 		it("a write path keeps its dots, which is how the entry lands", () => {
-			expect(toStyleIntent("label.fontSize", "12")).toEqual({
-				kind: "label.fontSize",
+			expect(toStyleIntent("label.strokeWidth", "12")).toEqual({
+				kind: "label.strokeWidth",
 				value: "12",
 			});
 		});

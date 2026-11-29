@@ -186,7 +186,7 @@ describe("UndoCommand", () => {
 						past: [snapshotPrev],
 						present: snapshotCurrent,
 						future: [],
-						mode: { kind: "textEdit", draft: { kind: "shape", text: "" } },
+						mode: { kind: "textEdit", draft: { text: "" } },
 					}),
 					registries,
 				),

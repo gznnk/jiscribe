@@ -1,4 +1,7 @@
-import { CONNECTOR_LABEL_DEFAULTS } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
+import {
+	CONNECTOR_LABEL_DEFAULTS,
+	CONNECTOR_LABEL_TEXT_SLOT_ID,
+} from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import type { Point } from "@jiscribe/geometry";
 import type React from "react";
 import { memo, useMemo } from "react";
@@ -9,6 +12,7 @@ import { useDocumentSurface } from "../../DocumentSurfaceContext";
 import { useFontsLoadedNonceContext } from "../../FontsLoadedNonceContext";
 import { useIsTextLegible } from "../../useIsTextLegible";
 import { useLabelBackdropLayers } from "../../useLabelBackdropLayers";
+import { textSlotPart } from "../../utils/partAddress";
 import { resolveAutoColor } from "../../utils/resolveAutoColor";
 import { resolveLabelFill } from "../../utils/resolveLabelFill";
 import {
@@ -122,12 +126,14 @@ const ConnectorLabelComponent: React.FC<ConnectorLabelProps> = ({
 				width={box.width}
 				height={box.height}
 				// Treat as connector so a hit resolves to the parent connector.
-				// data-action marks this as the label box: with a committed label, only a
-				// double click here (not on the bare line) starts editing, and a drag
-				// here moves the label along the path.
+				// data-part, the label's text slot addressed as a shape's slot is,
+				// marks this as the label box (isConnectorLabelPart): a click picks
+				// it, with a committed label only a double click here (not on the
+				// bare line) starts editing, and a drag here moves the label along
+				// the path.
 				data-kind="connector"
 				data-id={id}
-				data-action="label"
+				data-part={textSlotPart(CONNECTOR_LABEL_TEXT_SLOT_ID)}
 				pointerEvents={disablePointerEvents || isEditing ? "none" : "auto"}
 				display={display}
 			>

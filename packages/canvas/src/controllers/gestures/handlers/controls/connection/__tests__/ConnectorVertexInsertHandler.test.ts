@@ -1,12 +1,14 @@
 import type { Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
+import { connectorLabelToState } from "../../../../../../states/objects/connector/ConnectorMapper";
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import { createTestRegistries } from "../../../../../registries/createCanvasRegistries";
 import { connectorLabelPartSelection } from "../../../../../selection/__tests__/support/connectorLabelPartSelection";
 import { selectionOf } from "../../../../../selection/__tests__/support/selectionOf";
 import { vertexPartSelection } from "../../../../../selection/__tests__/support/vertexPartSelection";
 import { readTextEditDraft } from "../../../../../utils/readTextEditDraft";
+import type { HoveredElement } from "../../../../recognizer/GestureRecognizerTypes";
 import type { CanvasEvent } from "../../../../registry/GestureHandlerTypes";
 import { VertexControlHandler } from "../../vertex/VertexControlHandler";
 import { VertexInsertHandler } from "../../vertex/VertexInsertHandler";
@@ -37,6 +39,7 @@ const makeConnector = (id: string, points: Point[]) =>
 		points,
 		source: { owner: { id: "a" }, anchor: { kind: "center" } },
 		target: { owner: { id: "b" }, anchor: { kind: "center" } },
+		...connectorLabelToState(undefined),
 	}) as unknown;
 
 const makeState = (points: Point[]): CanvasControllerState => {
@@ -269,15 +272,15 @@ describe("ConnectorVertexInsertHandler - click over the label picks it", () => {
 	/** State whose connector carries the label "Yes". */
 	const makeLabeledState = (): CanvasControllerState => {
 		const state = makeState([]);
-		(state.objects["conn-1"] as unknown as { label?: { text: string } }).label =
-			{ text: "Yes" };
+		Object.assign(
+			state.objects["conn-1"],
+			connectorLabelToState({ text: "Yes" }),
+		);
 		return state;
 	};
 
 	/** click on the waypoint-insert handle, with a stubbed hover stack. */
-	const clickEvent = (
-		hovered: { id: string; kind: string; action?: string }[],
-	): CanvasEvent =>
+	const clickEvent = (hovered: HoveredElement[]): CanvasEvent =>
 		({
 			type: "click",
 			targetKind: "control",
@@ -292,7 +295,7 @@ describe("ConnectorVertexInsertHandler - click over the label picks it", () => {
 	it("picks the label when its box lies under the handle", () => {
 		const next = insertHandler.handle(
 			makeLabeledState(),
-			clickEvent([{ id: "conn-1", kind: "connector", action: "label" }]),
+			clickEvent([{ id: "conn-1", kind: "connector", part: "textSlot:label" }]),
 			registries,
 		);
 		expect(next.selection).toEqual(
@@ -306,7 +309,9 @@ describe("ConnectorVertexInsertHandler - click over the label picks it", () => {
 		expect(
 			insertHandler.handle(
 				state,
-				clickEvent([{ id: "conn-2", kind: "connector", action: "label" }]),
+				clickEvent([
+					{ id: "conn-2", kind: "connector", part: "textSlot:label" },
+				]),
 				registries,
 			),
 		).toBe(state);
@@ -319,8 +324,10 @@ describe("VertexControlHandler - a waypoint click while the label is picked", ()
 			...makeState([{ x: 50, y: 0 }]),
 			selection: selectionOf(["conn-1"], connectorLabelPartSelection()),
 		} as unknown as CanvasControllerState;
-		(state.objects["conn-1"] as unknown as { label?: { text: string } }).label =
-			{ text: "Yes" };
+		Object.assign(
+			state.objects["conn-1"],
+			connectorLabelToState({ text: "Yes" }),
+		);
 		const next = new VertexControlHandler().handle(
 			state,
 			{
@@ -344,17 +351,15 @@ describe("ConnectorVertexInsertHandler - doubleClick starts label editing", () =
 	/** State whose connector carries a committed label. */
 	const makeLabeledState = (labelText: string): CanvasControllerState => {
 		const state = makeState([]);
-		const connector = state.objects["conn-1"] as unknown as {
-			label?: { text: string };
-		};
-		connector.label = { text: labelText };
+		Object.assign(
+			state.objects["conn-1"],
+			connectorLabelToState({ text: labelText }),
+		);
 		return state;
 	};
 
 	/** doubleClick on the waypoint-insert handle, with a stubbed hover stack. */
-	const doubleClickEvent = (
-		hovered: { id: string; kind: string; action?: string }[],
-	): CanvasEvent =>
+	const doubleClickEvent = (hovered: HoveredElement[]): CanvasEvent =>
 		({
 			type: "doubleClick",
 			targetKind: "control",
@@ -373,7 +378,6 @@ describe("ConnectorVertexInsertHandler - doubleClick starts label editing", () =
 			registries,
 		);
 		expect(readTextEditDraft(next)).toEqual({
-			kind: "connectorLabel",
 			text: "",
 		});
 		expect(next.selection).toEqual(
@@ -386,11 +390,12 @@ describe("ConnectorVertexInsertHandler - doubleClick starts label editing", () =
 	it("with a committed label whose box is in the hover stack, opens the editor prefilled (the handle covers the default midpoint placement)", () => {
 		const next = insertHandler.handle(
 			makeLabeledState("Yes"),
-			doubleClickEvent([{ id: "conn-1", kind: "connector", action: "label" }]),
+			doubleClickEvent([
+				{ id: "conn-1", kind: "connector", part: "textSlot:label" },
+			]),
 			registries,
 		);
 		expect(readTextEditDraft(next)).toEqual({
-			kind: "connectorLabel",
 			text: "Yes",
 		});
 		expect(next.selection).toEqual(
@@ -411,7 +416,9 @@ describe("ConnectorVertexInsertHandler - doubleClick starts label editing", () =
 	it("a hover stack entry of another connector's label does not count as a label hit", () => {
 		const next = insertHandler.handle(
 			makeLabeledState("Yes"),
-			doubleClickEvent([{ id: "conn-2", kind: "connector", action: "label" }]),
+			doubleClickEvent([
+				{ id: "conn-2", kind: "connector", part: "textSlot:label" },
+			]),
 			registries,
 		);
 		expect(readTextEditDraft(next)).toBeNull();

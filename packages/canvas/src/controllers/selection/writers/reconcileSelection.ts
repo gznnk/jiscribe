@@ -5,10 +5,6 @@ import type { CanvasControllerState, TextEditDraft } from "../../CanvasTypes";
 import { NORMAL_MODE } from "../../utils/normalMode";
 import { readTextEditDraft } from "../../utils/readTextEditDraft";
 import type { ObjectPartSelection } from "../CanvasSelection";
-import {
-	CONNECTOR_LABEL_PART_ID,
-	CONNECTOR_LABEL_PART_KIND,
-} from "../partKinds/connectorLabelPartKind";
 import { isTextSlotPart } from "../partKinds/textSlotPartKind";
 
 /**
@@ -36,41 +32,39 @@ const isPartSelectionLive = (
 };
 
 /**
- * Whether the part is the label pick of the connector whose label is open in
- * the editor. Such a pick lives with the session rather than by `has`: a label
- * being created is not written to the document until it is committed, so
- * `has` cannot vouch for it until then.
+ * Whether the part is the pick of the slot the open text edit is on, and the
+ * owner still holds that slot in its `text`. Such a pick lives with the session
+ * rather than by `has`: a kind may refuse a slot as a part while it is empty (a
+ * connector's label), and the editor typing into it must keep it picked.
  */
-const isLabelPickOfOpenLabelEdit = (
+const isPickOfOpenTextEditSlot = (
 	target: ObjectState | undefined,
 	part: ObjectPartSelection,
 	draft: TextEditDraft | null,
-): boolean =>
-	draft?.kind === "connectorLabel" &&
-	target?.type === "connector" &&
-	part.kind === CONNECTOR_LABEL_PART_KIND &&
-	part.ranges.every(
-		(range) =>
-			range.anchorId === CONNECTOR_LABEL_PART_ID &&
-			range.focusId === CONNECTOR_LABEL_PART_ID,
-	);
-
-/**
- * Whether the object the session is open over can still hold it: present, and of
- * the shape the session's kind needs (text slots to write back into, or a
- * connector whose label it is).
- */
-const isTextEditOwnerLive = (
-	target: ObjectState | undefined,
-	draft: TextEditDraft,
 ): boolean => {
-	if (target === undefined) {
+	if (
+		draft === null ||
+		!isTextSlotPart(part) ||
+		!isTextStyleState(target) ||
+		target.text === undefined
+	) {
 		return false;
 	}
-	return draft.kind === "connectorLabel"
-		? target.type === "connector"
-		: isTextStyleState(target) && target.text !== undefined;
+	const slots = target.text;
+	// hasOwnProperty rather than a lookup, as the slot part kind checks it.
+	return part.ranges.every(
+		(range) =>
+			range.anchorId === range.focusId &&
+			Object.prototype.hasOwnProperty.call(slots, range.focusId),
+	);
 };
+
+/**
+ * Whether the object the session is open over can still hold it: present, and
+ * holding text slots to write back into.
+ */
+const isTextEditOwnerLive = (target: ObjectState | undefined): boolean =>
+	target !== undefined && isTextStyleState(target) && target.text !== undefined;
 
 /**
  * Brings the selection and what hangs off it — the parts picked below the object,
@@ -85,12 +79,12 @@ const isTextEditOwnerLive = (
  * Two things are reconciled, both dropped whole rather than narrowed:
  * - the part selection, once its object is not the sole selection, is gone, does
  *   not declare the selection's `kind`, or no longer holds an end of one of its
- *   ranges (`has`). The one exception is a connector's label pick while that
- *   connector's label is open in the editor, which lives as long as the session
- *   does
- * - the open text edit, once no object can hold it: the selection is not one live
- *   object, a shape session's object holds no text slots, a label session's
- *   object is no connector, or — for a shape session — `selection.part` is no
+ *   ranges (`has`). The one exception is the pick of the slot a text edit is
+ *   open on, which lives as long as the session does while the owner holds the
+ *   slot in its `text`, whatever `has` says (a connector's label, which is no
+ *   part while empty)
+ * - the open text edit, once no object can hold it: the selection is not one
+ *   live object, its object holds no text slots, or `selection.part` is no
  *   longer the live textSlot pick naming the slot it was being written to,
  *   whether it was dropped here or some writer left a part of another kind (or
  *   none) behind. Discarded, not committed: there is nowhere left to write the
@@ -123,14 +117,12 @@ export const reconcileSelection = (
 	const isPartLive =
 		part === null ||
 		isPartSelectionLive(target, part, objectPartKind) ||
-		isLabelPickOfOpenLabelEdit(target, part, draft);
-	// A shape session is written back to the slot the part names, so it goes with
-	// that part; a connector label session writes to the connector whatever is
-	// picked, so it goes with the connector alone.
+		isPickOfOpenTextEditSlot(target, part, draft);
+	// The session is written back to the slot the part names, so it goes with
+	// that part.
 	const isTextEditLive =
 		draft === null ||
-		(isTextEditOwnerLive(target, draft) &&
-			(draft.kind !== "shape" || (isPartLive && isTextSlotPart(part))));
+		(isTextEditOwnerLive(target) && isPartLive && isTextSlotPart(part));
 	if (isPartLive && isTextEditLive) {
 		return state;
 	}

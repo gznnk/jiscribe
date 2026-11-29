@@ -70,8 +70,8 @@ const executeRouteConnectors = (
 ): CanvasControllerState => {
 	const selectedIds = state.selection.objectIds;
 	const referenceDoc = canvasToDoc(state, registries.objectMapper);
-	// The mappers share `label` by reference and the op writes into it, which would
-	// reach `state.objects` and the undo history.
+	// Routed on a copy: the op writes into the doc in place, and `referenceDoc` has to
+	// stay what `state` reads as, for the objects the op left alone to be reused.
 	const routedDoc = structuredClone(referenceDoc);
 	let connectorIds: string[];
 	try {

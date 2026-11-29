@@ -14,7 +14,9 @@ import { resolveConnectorLabelBox } from "../../../../rendering/objects/connecto
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import {
 	type ConnectorState,
+	hasConnectorLabelText,
 	isConnectorState,
+	readConnectorLabel,
 } from "../../../../states/objects/connector/ConnectorState";
 import { isGroupState } from "../../../../states/objects/primitives/group/GroupState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
@@ -179,9 +181,9 @@ const collectSelectedCandidateIds = (
 const measureLabelBox = (
 	connector: ConnectorState,
 ): { width: number; height: number } | undefined =>
-	connector.label === undefined || connector.label.text === ""
-		? undefined
-		: resolveConnectorLabelBox(connector.label);
+	hasConnectorLabelText(connector)
+		? resolveConnectorLabelBox(readConnectorLabel(connector))
+		: undefined;
 
 /**
  * Every connector whose both ends sit on the given nodes, wherever it lives, split

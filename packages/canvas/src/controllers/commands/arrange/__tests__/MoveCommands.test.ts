@@ -195,7 +195,7 @@ describe("moveCommands", () => {
 			const state = makeState({
 				selection: selectionOf(["a"], textSlotPartSelection("body")),
 				objects: { a: makeRect("a", 0, 0) },
-				mode: { kind: "textEdit", draft: { kind: "shape", text: "" } },
+				mode: { kind: "textEdit", draft: { text: "" } },
 			});
 			expect(commandById("move-up").canExecute(state, registries)).toBe(false);
 		});

@@ -95,9 +95,10 @@ The storage shape of the text-bearing fields is **intentionally asymmetric** bet
 - **Shapes captioned with a label sized from its text (server / actor / awsIcon, brace, …)** … declare `features.text: "label"` and hold the same flat group as a `"body"` shape, less `verticalAlign` and `textVerticalBasis` (the caption's box is sized from its text, leaving nothing to place the block in), plus `labelFill`, the color painted behind the caption (`LabelTextStyleDoc`; omitted or `"auto"` knocks out in the page's color, with the fills of the frames it lies on painted over it). The caption hangs below the box (`calcLabelTextRegion`) unless the type's UI definition places it itself (beyond a brace's tip, through its `textRegion` and `visualBounds`); either way the doc declares no text region.
 - **Shapes titled inside their own box (awsGroup)** … declare `features.text: "innerLabel"`: the same caption, less `labelFill` (`InnerLabelTextStyleDoc`), the title sitting on the shape's own fill. It has no default place, so the UI definition always places it (beside an AWS group's corner badge, through its `textRegion` and `visualBounds`). `isCaptionText` asks whether a type is either caption, `hasLabelFill` whether it carries `labelFill`.
 - **Multi-slot shapes (e.g. the uml-shapes record)** … declare `features.text: "slots"` and hold `text` as an **object keyed by slot id** (`text: { name: {…}, rows: {…} }`; each slot is a `TextSlot` = content plus typography, and the slot set is closed per type).
-- **Connectors** … hold their annotation as a **single nested object** `label` (no `features.text`).
-  It carries the body `text`, its placement along the route (`position` / `offset`), text styling, and a background and border;
+- **Connectors** … declare `features.text: "pathLabel"` and hold their annotation as a **single nested object** `label`.
+  It carries the body `text` (a plain string), its placement along the route (`position` / `offset`), text styling (`fontColor` / `fontSize` / `fontFamily` / `fontWeight`, what `textStyleKeysOf("pathLabel")` answers), and a background and border;
   the type's source of truth is `ConnectorLabel` in `@jiscribe/doc`'s `ConnectorDoc.ts`. The background `fill` and border `stroke` etc. borrow the same vocabulary as shapes, but differ in that they are nested inside `label`.
+  On the State side the whole label becomes the connector's one text slot (`text.label`, `ConnectorMapper`), in the same `ConnectorLabel` shape, so it is picked, edited and styled as a shape's slot is — its typography through the core text rows, its box through the connector's own `label.*` kinds; the slot carries its placement and box style beside the text, as a type may load its own fields onto a slot (`TextSlots`). The slot is always there, empty text meaning no label, which then holds no placement (a doc's emptied label loses its `position` / `offset` on load); the doc keeps the one `label`, written back only when it has text or any other field.
 
 On the State side every shape form normalizes to the **one keyed-slot form** (a root-form type's mapper expands it into the single `body` slot and folds it back on save; see `TextSlotsMapper`, which moves only the fields the text type accepts, so a `"source"` slot never gains the emphasis fields and its content is written back as a plain string). The rendering / editing / styling consumers read only this normal form and never branch on the doc's shape.
 
@@ -106,16 +107,16 @@ This difference does not reflect layer convenience but a **difference in role**.
 Guidance for when this asymmetry bothers you:
 
 - **The fix is to "raise," not "lower."** If you want symmetry, the right approach is not to flatten the connector (which revives the distortions above: specific fields floating loose, irrelevant fields attached), but to **align shapes to the `label` nesting as well**. Since the policy is that backward compatibility is unnecessary (we are the only users), this is technically feasible.
-- **But do not do it until a second reason appears.** When that second motivation — a shape needing multiple text regions — actually arrived with #167, the answer taken was not unifying on `label` nesting but **named text slots** (State always keyed, the single-body doc keeping its flat sugar). Folding the connector `label` into a slot (removing the type-specific branch) remains an optional follow-up for when more motivation accumulates.
+- **But do not do it until a second reason appears.** When that second motivation — a shape needing multiple text regions — actually arrived with #167, the answer taken was not unifying on `label` nesting but **named text slots** (State always keyed, the single-body doc keeping its flat sugar). The connector `label` has since become a slot on the State side and a text type of its own (`"pathLabel"`), which took away the type-specific branches while the doc keeps its nested `label`.
 - **Perfect symmetry is inherently unattainable.** Even if everything were nested, the key names would still **differ in meaning** — shape = body (`text`), connector = annotation (`label`) — so some asymmetry conceptually remains no matter what.
 
 **Nesting support in the styling UI (dot notation)**: The styling property-update plumbing
 (menu item → `STYLE_INTENT` or the ObjectMenu gesture `set:{property}:{value}` → `applyStyleAction`) carries
-flat property names. Because the label's styling (`label.fill` / `label.stroke` / `label.fontColor`, …) is nested,
+flat property names. Because the label's styling (`label.fill` / `label.stroke` / `label.strokeWidth`, …) is nested,
 it **rides on this plumbing as-is using dot-notation property names**.
 Both routes converge at the single point `applyStyleIntent`; the `label.*` kinds are declared
-in the connector's own style table (`CONNECTOR_STYLE_TABLE`), and each entry interprets the dots as a
-nested merge into `connector.label` (a no-op while the label is unset). This is
+in the connector's own style table (`CONNECTOR_STYLE_TABLE`), and each entry writes its field into the
+label's slot (`connector.text.label`), merging into it rather than replacing it. This is
 a pragmatic compromise to reuse the shared UI (`ObjectMenuColorPickerGrid` / `ObjectMenuSlider`) and the `commit`
 subtleties (live preview + a single history entry) without reimplementing them. Adding a dedicated
 action is rejected because it would duplicate these commit subtleties. What the style registry does not own takes a

@@ -1,6 +1,7 @@
 import { bench, describe } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
 import { registerFrameLabelBackdrop } from "../../__tests__/support/registerFrameLabelBackdrop";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { createTextSlotPartKindDefinition } from "../../selection/partKinds/textSlotPartKind";
@@ -95,7 +96,7 @@ function buildDiagram(
 			routing: "straight",
 			source: { anchor: { kind: "free", point: { x: 0, y } } },
 			target: { anchor: { kind: "free", point: { x: spanX, y } } },
-			label: { text: "HTTPS" },
+			...connectorLabelToState({ text: "HTTPS" }),
 		} as unknown as ObjectState;
 		rootIds.push(id);
 	}

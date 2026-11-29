@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { TEXT_SLOT_PART_KIND } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectPartRange } from "../../CanvasSelection";
-import { TEXT_SLOT_PART_KIND } from "../../partKinds/textSlotPartKind";
 import { readActivePartFocusId } from "../readActivePartFocusId";
 
 const partOf = (ranges: ObjectPartRange[]) => ({

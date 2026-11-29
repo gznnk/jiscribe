@@ -2,7 +2,10 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { connectorLabelToSvgGroup } from "../foreignObjectToSvgText";
+import {
+	connectorLabelToSvgGroup,
+	isConnectorLabelForeignObject,
+} from "../foreignObjectToSvgText";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const XHTML_NS = "http://www.w3.org/1999/xhtml";
@@ -59,5 +62,42 @@ describe("connectorLabelToSvgGroup box rect", () => {
 				"background-color: rgba(255, 255, 0, 0); border: 2px solid rgba(255, 255, 0, 0)",
 			),
 		).toBeNull();
+	});
+});
+
+describe("isConnectorLabelForeignObject", () => {
+	const foreignObjectWith = (attributes: Record<string, string>): Element => {
+		const foreignObject = document.createElementNS(SVG_NS, "foreignObject");
+		for (const [name, value] of Object.entries(attributes)) {
+			foreignObject.setAttribute(name, value);
+		}
+		return foreignObject;
+	};
+
+	it("holds for the box a connector's label is drawn in, read off its kind and part address", () => {
+		expect(
+			isConnectorLabelForeignObject(
+				foreignObjectWith({
+					"data-kind": "connector",
+					"data-part": "textSlot:label",
+				}),
+			),
+		).toBe(true);
+	});
+
+	it("does not hold for a shape's text box or a connector element without the label's address", () => {
+		expect(
+			isConnectorLabelForeignObject(
+				foreignObjectWith({
+					"data-kind": "object",
+					"data-part": "textSlot:label",
+				}),
+			),
+		).toBe(false);
+		expect(
+			isConnectorLabelForeignObject(
+				foreignObjectWith({ "data-kind": "connector", "data-action": "label" }),
+			),
+		).toBe(false);
 	});
 });

@@ -119,10 +119,7 @@ async function replaceSlotText(
 		slot.y + slot.height / 2,
 	);
 	await canvas.waitForTextEditor();
-	await canvas.page
-		.locator("textarea, [contenteditable=true]")
-		.first()
-		.fill(text);
+	await canvas.page.locator("[contenteditable=true]").first().fill(text);
 	await canvas.commitText();
 }
 
@@ -983,7 +980,7 @@ test.describe("erEntity columns", () => {
 		);
 		await canvas.waitForTextEditor();
 		await canvas.page
-			.locator("textarea, [contenteditable=true]")
+			.locator("[contenteditable=true]")
 			.first()
 			.fill("datetime");
 

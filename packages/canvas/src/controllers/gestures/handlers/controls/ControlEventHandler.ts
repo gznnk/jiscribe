@@ -47,7 +47,7 @@ export class ControlEventHandler implements GestureHandler {
 	): CanvasControllerState {
 		// Commit text editing if active (deferred for a touch press — it may
 		// still become a pinch; see commitTextEditUnlessTouchPress)
-		let nextState = commitTextEditUnlessTouchPress(state, event);
+		let nextState = commitTextEditUnlessTouchPress(state, event, registries);
 
 		// Close the context menu on a press over a control.
 		// (Controls are normally unreachable while the menu is open, but this keeps

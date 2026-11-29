@@ -123,7 +123,7 @@ describe("StencilLibraryItemHandler", () => {
 			objects: { "rect-1": edited },
 			rootIds: ["rect-1"],
 			selection: selectionOf(["rect-1"], textSlotPartSelection("body")),
-			mode: { kind: "textEdit", draft: { kind: "shape", text: "typed" } },
+			mode: { kind: "textEdit", draft: { text: "typed" } },
 		} as CanvasControllerState;
 
 		const next = StencilLibraryItemHandler.handle(
@@ -151,7 +151,7 @@ describe("StencilLibraryItemHandler", () => {
 			objects: { "rect-1": edited },
 			rootIds: ["rect-1"],
 			selection: selectionOf(["rect-1"], textSlotPartSelection("body")),
-			mode: { kind: "textEdit", draft: { kind: "shape", text: "typed" } },
+			mode: { kind: "textEdit", draft: { text: "typed" } },
 		} as CanvasControllerState;
 
 		const next = StencilLibraryItemHandler.handle(

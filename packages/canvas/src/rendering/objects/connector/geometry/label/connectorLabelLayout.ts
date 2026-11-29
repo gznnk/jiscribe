@@ -6,6 +6,8 @@ import { calcTextBlockSize } from "@jiscribe/doc/text/block/calcTextBlockSize";
 import type { TextMeasureFont } from "@jiscribe/doc/text/measure/TextMeasureFont";
 import type { Point, Rect } from "@jiscribe/geometry";
 
+import { calcConnectorLabelAnchor } from "./calcConnectorLabelAnchor";
+
 /** The label's font, in the shape the shared measurement takes it (see TextMeasureFont). */
 export type ConnectorLabelFont = TextMeasureFont;
 
@@ -40,14 +42,19 @@ export const calcConnectorLabelBox = (
  *
  * The single derivation of the box's size, for the renderer and every reader
  * that has to agree with what it draws (the connector's extent, the picked
- * label's outline, the label drag's alignment, auto layout); placed with
+ * label's box, the label drag's alignment, auto layout); placed with
  * {@link calcConnectorLabelRect}.
  *
- * @param label - Stored label; an omitted `fontFamily` / `fontSize` / `fontWeight`
- *   falls back to CONNECTOR_LABEL_DEFAULTS and an omitted `strokeWidth` means no border
+ * @param label - The label's slot (`ConnectorState.text.label`); an omitted
+ *   `fontFamily` / `fontSize` / `fontWeight` falls back to
+ *   CONNECTOR_LABEL_DEFAULTS, an omitted `strokeWidth` means no border, and
+ *   empty text still yields the minimum box
  */
 export const resolveConnectorLabelBox = (
-	label: ConnectorLabel,
+	label: Pick<
+		ConnectorLabel,
+		"text" | "fontSize" | "fontFamily" | "fontWeight" | "strokeWidth"
+	>,
 ): ConnectorLabelBox =>
 	calcConnectorLabelBox(
 		label.text,
@@ -76,3 +83,31 @@ export const calcConnectorLabelRect = (
 	width: labelBox.width,
 	height: labelBox.height,
 });
+
+/**
+ * Where a stored label's anchor lies on a resolved path: its own `position` /
+ * `offset` read the way the renderer reads them (calcConnectorLabelAnchor).
+ *
+ * @param pathPoints - The resolved path, source → waypoints → target, world coordinates
+ * @param label - The label's slot; an omitted `position` / `offset` falls back to CONNECTOR_LABEL_DEFAULTS
+ * @returns The anchor in world coordinates; null for an empty path
+ */
+export const resolveConnectorLabelAnchor = (
+	pathPoints: readonly Point[],
+	label: Pick<ConnectorLabel, "position" | "offset">,
+): Point | null =>
+	calcConnectorLabelAnchor(pathPoints, label.position, label.offset);
+
+/**
+ * Where a stored label's box lies in world coordinates, border included: its
+ * measured size (resolveConnectorLabelBox) centered on `anchor`
+ * (calcConnectorLabelRect). Measures the text once per call.
+ *
+ * @param anchor - The label's anchor (resolveConnectorLabelAnchor), world coordinates
+ * @param label - The label's slot; its text and the fields that size the box are read
+ * @returns The box as a top-left corner plus size
+ */
+export const resolveConnectorLabelRect = (
+	anchor: Point,
+	label: Parameters<typeof resolveConnectorLabelBox>[0],
+): Rect => calcConnectorLabelRect(anchor, resolveConnectorLabelBox(label));

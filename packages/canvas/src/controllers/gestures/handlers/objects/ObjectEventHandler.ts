@@ -11,6 +11,10 @@ import type {
 
 import { getAncestors } from "./utils/getAncestors";
 import type { ObjectPartKindRegistry } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import {
+	parsePartAddress,
+	readTextSlotPart,
+} from "../../../../rendering/objects/utils/partAddress";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import { isTextStyleState } from "../../../../states/objects/base/TextStyleState";
 import {
@@ -40,7 +44,6 @@ import type {
 import { calcLockedAxis, ORIGIN_SNAP_PX } from "../utils/axisLock";
 import { commitTextEditUnlessTouchPress } from "../utils/commitTextEditUnlessTouchPress";
 import { isPerTargetInteraction } from "../utils/isPerTargetInteraction";
-import { parsePartAddress, readTextSlotPart } from "../utils/partAddress";
 import { selectPartByClick } from "../utils/selectPartByClick";
 import {
 	buildSnapFeedback,
@@ -428,7 +431,7 @@ export const ObjectEventHandler: GestureHandler = {
 		// (the overlay covers the edited shape's bbox and is gesture-excluded), so a
 		// pending edit is committed first, like any outside tap — deferred only for
 		// a touch press (see commitTextEditUnlessTouchPress).
-		let nextState = commitTextEditUnlessTouchPress(state, event);
+		let nextState = commitTextEditUnlessTouchPress(state, event, registries);
 
 		const targetObjectId = event.targetId;
 		if (!targetObjectId) {
@@ -545,7 +548,6 @@ export const ObjectEventHandler: GestureHandler = {
 					mode: {
 						kind: "textEdit",
 						draft: {
-							kind: "shape",
 							text: readRichTextSlot(targetObject.text, slotId),
 						},
 					},

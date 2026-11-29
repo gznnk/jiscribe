@@ -46,6 +46,16 @@ describe("textStyleTable", () => {
 		]);
 	});
 
+	it("a path label takes the base fields and the weight alone, no alignment", () => {
+		expect(kindsOf("pathLabel")).toEqual([
+			"fontColor",
+			"fontFamily",
+			"fontSize",
+			"fontWeight",
+			"textContent",
+		]);
+	});
+
 	it("holds no kind TEXT_STYLE_INTENT_KINDS leaves out, and a body holds them all", () => {
 		expect(kindsOf("body")).toEqual([...TEXT_STYLE_INTENT_KINDS].sort());
 		for (const kind of kindsOf("source")) {

@@ -1,7 +1,4 @@
-import {
-	CONNECTOR_LABEL_DEFAULTS,
-	type ConnectorLabel,
-} from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
+import { CONNECTOR_LABEL_DEFAULTS } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import { calcPolyBoundingBox } from "@jiscribe/geometry";
 import type { BoundingBox, Point } from "@jiscribe/geometry";
 
@@ -20,17 +17,21 @@ import {
 	resolveConnectorPointsCached,
 	resolveEndpointOwner,
 } from "../../rendering/objects/connector/geometry/endpoints";
-import { calcConnectorLabelAnchor } from "../../rendering/objects/connector/geometry/label/calcConnectorLabelAnchor";
 import {
-	calcConnectorLabelRect,
+	resolveConnectorLabelAnchor,
 	resolveConnectorLabelBox,
+	resolveConnectorLabelRect,
 } from "../../rendering/objects/connector/geometry/label/connectorLabelLayout";
 import type { ObjectAnchorRegionRegistry } from "../../rendering/objects/registry/ObjectAnchorRegionRegistry";
 import type { ObjectExtraConnectPointsRegistry } from "../../rendering/objects/registry/ObjectExtraConnectPointsRegistry";
 import type { ObjectGeometryKeyRegistry } from "../../rendering/objects/registry/ObjectGeometryKeyRegistry";
 import type { ObjectOutlineRegistry } from "../../rendering/objects/registry/ObjectOutlineRegistry";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
-import type { ConnectorState } from "../../states/objects/connector/ConnectorState";
+import {
+	hasConnectorLabelText,
+	readConnectorLabel,
+	type ConnectorState,
+} from "../../states/objects/connector/ConnectorState";
 
 /**
  * Collects every point along a connector: the dynamically resolved endpoints
@@ -133,26 +134,20 @@ export const collectDrawnConnectorPoints = (
  * to draw or the anchor is unresolvable.
  */
 const collectLabelCorners = (
-	label: ConnectorLabel | undefined,
+	connector: ConnectorState,
 	connectorPoints: readonly Point[],
 ): Point[] => {
-	if (!label || label.text === "") {
+	if (!hasConnectorLabelText(connector)) {
 		return [];
 	}
 
-	const anchor = calcConnectorLabelAnchor(
-		connectorPoints,
-		label.position,
-		label.offset,
-	);
+	const label = readConnectorLabel(connector);
+	const anchor = resolveConnectorLabelAnchor(connectorPoints, label);
 	if (!anchor) {
 		return [];
 	}
 
-	const { x, y, width, height } = calcConnectorLabelRect(
-		anchor,
-		resolveConnectorLabelBox(label),
-	);
+	const { x, y, width, height } = resolveConnectorLabelRect(anchor, label);
 	return [
 		{ x, y },
 		{ x: x + width, y: y + height },
@@ -167,7 +162,7 @@ const collectLabelCorners = (
  * the waypoints, so they are covered by the range as well.
  *
  * A non-empty label is part of the connector's extent: its box (axis aligned,
- * centered on the anchor derived from `label.position` / `label.offset`) is
+ * centered on the anchor derived from `text.label.position` / `text.label.offset`) is
  * unioned in, so zoom-to-fit and the export viewBox do not crop it.
  *
  * @param connector - The connector to measure
@@ -206,7 +201,7 @@ export const calcConnectorBoundingBox = (
  * {@link calcConnectorBoundingBox} over a path the caller already resolved, the
  * label's box unioned in the same way.
  *
- * @param connector - The connector the path belongs to; only its `label` is read
+ * @param connector - The connector the path belongs to; only its label (`text.label`) is read
  * @param connectorPoints - The path, source → waypoints → target, in world coordinates
  * @returns The box covering the path and the label; null only for an empty path
  */
@@ -216,7 +211,7 @@ export const calcConnectorPathBoundingBox = (
 ): BoundingBox | null =>
 	calcPolyBoundingBox([
 		...connectorPoints,
-		...collectLabelCorners(connector.label, connectorPoints),
+		...collectLabelCorners(connector, connectorPoints),
 	]);
 
 /**
@@ -289,10 +284,10 @@ export const calcConnectorExtentBound = (
 		visualExtentRegistries.objectShapeStyleDefaults,
 	);
 	const arrowReach = Math.max(startReach, endReach);
-	const label = connector.label;
 	let reachX = arrowReach;
 	let reachY = arrowReach;
-	if (label && label.text !== "") {
+	if (hasConnectorLabelText(connector)) {
+		const label = readConnectorLabel(connector);
 		const offset = Math.abs(label.offset ?? CONNECTOR_LABEL_DEFAULTS.offset);
 		const { width, height } = resolveConnectorLabelBox(label);
 		// 1 unit of slack for the float error of interpolating the anchor along a segment.

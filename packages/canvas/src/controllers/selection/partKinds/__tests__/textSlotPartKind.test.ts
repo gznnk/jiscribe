@@ -1,6 +1,7 @@
 import type { Dimensions, Rect } from "@jiscribe/geometry";
 import { describe, expect, it, vi } from "vitest";
 
+import { TEXT_SLOT_PART_KIND } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import { TEXT_STYLE_INTENT_KINDS } from "../../../style/StyleIntent";
 import { vertexPartSelection } from "../../__tests__/support/vertexPartSelection";
@@ -8,7 +9,6 @@ import {
 	createTextSlotPartKindDefinition,
 	isTextSlotPart,
 	placeTextSlotRegions,
-	TEXT_SLOT_PART_KIND,
 } from "../textSlotPartKind";
 
 describe("isTextSlotPart", () => {

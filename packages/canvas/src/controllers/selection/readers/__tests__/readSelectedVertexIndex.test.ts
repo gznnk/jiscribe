@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { TEXT_SLOT_PART_KIND } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import { selectionOf } from "../../__tests__/support/selectionOf";
 import { vertexPartSelection } from "../../__tests__/support/vertexPartSelection";
-import { TEXT_SLOT_PART_KIND } from "../../partKinds/textSlotPartKind";
 import { readSelectedVertexIndex } from "../readSelectedVertexIndex";
 
 describe("readSelectedVertexIndex", () => {

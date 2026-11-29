@@ -92,9 +92,9 @@ export type { TextSlots } from "./states/objects/types/TextSlots";
 
 // For a type that draws its own group instead of going through createFrameObject
 // (the sticky's shadowed paper, say): the same two derivations createFrameObject
-// makes internally. `calcTextRegion` is the seam the in-place editor also goes
-// through, so a renderer that places text itself must use it or the text jumps
-// on entering edit mode. Both region readers take the type's registered
+// makes internally. `calcTextRegion` answers the box the registered kind places
+// the slot in, which is where the in-place editor opens too, so a renderer that
+// places text itself must use it or the text jumps on entering edit mode. Both region readers take the type's registered
 // `"textSlot"` part kind (`objectPartKind.get(type, TEXT_SLOT_PART_KIND)`).
 export {
 	calcTextRegion,
@@ -269,8 +269,9 @@ export type {
 // Custom rows are dropped while a picked part narrows the sidebar (its kind's
 // `styleIntentKinds`), unless the row names that kind in `pickedPartKinds`.
 // A section may also carry `isShown`, asked about the selection
-// (PropertyPanelSelection) before the section is drawn: a section whose every row
-// would return null uses it to take its heading away with them.
+// (PropertyPanelSelection) for each selected type before the types' sections are
+// merged, so a section one of them turns down is not drawn: a section whose every
+// row would return null uses it to take its heading away with them.
 
 export type {
 	PropertyPanelSection,
@@ -380,8 +381,8 @@ export type {
 export {
 	createTextSlotPartKindDefinition,
 	isTextSlotPart,
-	TEXT_SLOT_PART_KIND,
 } from "./controllers/selection/partKinds/textSlotPartKind";
+export { TEXT_SLOT_PART_KIND } from "./rendering/objects/registry/ObjectPartKindRegistry";
 export { collectObjectPartIds } from "./controllers/selection/readers/collectObjectPartIds";
 export { readActivePartFocusId } from "./controllers/selection/readers/readActivePartFocusId";
 export { getSelectedConnectorId } from "./controllers/selection/readers/getSelectedConnectorId";

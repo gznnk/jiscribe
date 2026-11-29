@@ -250,7 +250,7 @@ type FuzzModel = {
 
 const readDraft = (state: CanvasControllerState): RichText => {
 	const draft = readTextEditDraft(state);
-	if (draft?.kind !== "shape") {
+	if (draft === null) {
 		throw new Error("session is not open");
 	}
 	return draft.text;
@@ -288,7 +288,6 @@ const openSession = (scenario: FuzzScenario): CanvasControllerState => {
 		mode: {
 			kind: "textEdit",
 			draft: {
-				kind: "shape",
 				text: readRichTextSlot(
 					(seeded as unknown as { text: TextSlots }).text,
 					SLOT_ID,
@@ -475,7 +474,7 @@ export const runTextEditFuzzSession = (
 
 	const reopen = (): void => {
 		dispatch({ type: "COMMAND", commandId: "start-text-edit" });
-		if (readTextEditDraft(state)?.kind !== "shape") {
+		if (readTextEditDraft(state) === null) {
 			fail("session did not reopen");
 		}
 		const draft = readDraft(state);

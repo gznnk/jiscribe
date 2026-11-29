@@ -97,6 +97,37 @@ const checkLabelTextFeature = (
 };
 
 /**
+ * Refuses a `features.text: "pathLabel"` type that is not the connector, or that
+ * declares a doc `textRegion`. The label's place is worked out from the
+ * connector's routed path (its source and target), which no other type has, and
+ * lies along that path rather than in a box of the object's own, so a region of
+ * one would leave two answers for where the text is. A `textVerticalBasis` is
+ * refused by {@link checkTextVerticalBasisFeature}, the label being no single
+ * body.
+ *
+ * `textRegion` is compared against undefined rather than tested for presence,
+ * as {@link checkLabelTextFeature} does.
+ */
+const checkPathLabelTextFeature = (
+	type: string,
+	definition: ObjectDocDefinition,
+): void => {
+	if (definition.features.text !== "pathLabel") {
+		return;
+	}
+	if (type !== "connector") {
+		throw new Error(
+			`ObjectDocDefinition "${type}": features.text "pathLabel" is the connector's alone, its label being placed along the connector's routed path`,
+		);
+	}
+	if (definition.textRegion !== undefined) {
+		throw new Error(
+			`ObjectDocDefinition "${type}": features.text "pathLabel" has its label placed along the routed path; declare no textRegion`,
+		);
+	}
+};
+
+/**
  * Merges `presetDefinitions` and `plugins` into one type → definition map, shared
  * by `createCanvasParser` (parse-time validation) and `createDocOps` (programmatic
  * building).
@@ -114,7 +145,7 @@ const checkLabelTextFeature = (
  * @throws When two sources claim one type, or when a definition's own declarations
  *   contradict each other or leave out one its text needs
  *   ({@link checkTextVerticalBasisFeature}, {@link checkBodyTextRegion},
- *   {@link checkLabelTextFeature})
+ *   {@link checkLabelTextFeature}, {@link checkPathLabelTextFeature})
  */
 export const resolveDocDefinitions = (
 	config: DocDefinitionsConfig | undefined,
@@ -143,6 +174,7 @@ export const resolveDocDefinitions = (
 		checkTextVerticalBasisFeature(type, definition);
 		checkBodyTextRegion(type, definition);
 		checkLabelTextFeature(type, definition);
+		checkPathLabelTextFeature(type, definition);
 		const firstOrigin = originByType.get(type);
 		if (firstOrigin !== undefined) {
 			duplicateMessages.push(

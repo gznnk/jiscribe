@@ -405,8 +405,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   and `queue` (`lightning`).
 - **canvas: a connector's label can be picked, and its drag snaps.** A click on
   the label box (or the drag that moves it, or a right click) selects the
-  connector with its label picked one level below it, the `connectorLabel` part
-  kind: the label is outlined (a stroke, nothing filled in), the ObjectMenu and
+  connector with its label picked one level below it, as the connector's one
+  text slot (`textSlot:label`, below): the label is tinted inside and outlined
+  along the inside of its border, the ObjectMenu and
   the properties sidebar narrow to the label's own controls, Delete takes the
   label away alone (as emptying it in the editor does, styles kept) and Escape
   steps back to the connector. Editing the label picks it too, the outline
@@ -418,6 +419,62 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   route or of one of its segments as well as onto the line, and lines its box up
   with other objects the way a moved shape does, guides included, on whichever
   axes keep it on those snaps; Ctrl stands every snap down.
+- **`ObjectPartKindDefinition.place`**: where a part sits on the canvas, for a
+  kind whose parts are not laid out inside a box of the owner's own (a
+  connector's label, placed along its routed path). It is handed
+  `context: ObjectPartPlacementContext` (`{ objects }`), what a part placed
+  against other objects is worked out from, and answers an
+  `ObjectPartPlacement` — `{ region, transform }`, the box and the
+  `ObjectPartPlacementTransform` that carries it to world coordinates — or null
+  for a part with no place right now. All three types are exported from
+  `@jiscribe/canvas`. A kind declaring no `place` is placed by its `region`,
+  carried by the owner's transform, so `region` / `regions` keep answering the
+  box inside the owner's own, from the owner alone. The part outline, the text
+  editor, the ObjectMenu's position and the reveal of a picked part all read a
+  part's place this one way, through
+  `ICanvasRegistries["objectPartKind"].resolvePlacement(owner, kind, partId, objects)`
+  (`@jiscribe/canvas/unstable`, and so `@jiscribe/canvas-sdk`), which answers
+  null for a type or a kind nobody registered. A kind declaring `region` alone on a type with no
+  transformed box now throws when one of its parts is placed, naming the kind
+  and the type, rather than leaving the part unplaced.
+- **A `"textSlot"` kind's `delete` is also asked when a text edit's commit
+  takes a slot away**: where the kind's `has` holds the slot before the commit
+  and not after it (a connector's label emptied), `delete` is handed the object
+  as it stood before the commit, and its answer lands as a Delete of the slot
+  would — `connectPointRemap` applied, the part pick and `lastDuplicate`
+  cleared, the bounds of the groups above the object updated, in the commit's
+  one undo step. A kind refusing (`null`) or declaring no `delete` has the
+  written text kept.
+- **`features.text: "pathLabel"`: a caption placed along a path, the
+  connector's text type.** `TextType` takes a sixth value, which
+  `ConnectorFeatures` declares: one plain string held in the doc's nested
+  `label`, beside its place on the path and the style of its box, and styled
+  with `fontColor`, `fontSize`, `fontFamily` and `fontWeight` alone
+  (`textStyleKeysOf("pathLabel")`). `isCaptionText`, `hasLabelFill` and
+  `isSingleBodyText` answer false for it, `acceptsTextEmphasisStyle` true. A
+  new predicate, `isPlainText` (`@jiscribe/doc`), answers whether a text type
+  holds a plain string alone and never styled runs: `"source"` and
+  `"pathLabel"`. `resolveDocDefinitions` and `applyObjectDefinition` refuse
+  `"pathLabel"` on any type but `"connector"`, and a doc `textRegion` beside
+  it; the schema generator refuses to build a `$def` for one. The connector's
+  label text-style defaults are declared on its doc definition
+  (`textSlotStyleDefaults`), and its label's `"textSlot"` part kind comes with
+  the text type rather than being registered by type name. The derived menu
+  and sidebar (`createDefaultMenu`, `createDefaultPropertyPanel`) offer an
+  alignment item or row only for a text type taking that field, so a
+  `"pathLabel"` text section holds the font items and the format alone.
+- **`ObjectMenuSection.isShown`**, the ObjectMenu counterpart of
+  `PropertyPanelSection.isShown`: `(selection: ObjectMenuSelection) => boolean`,
+  `ObjectMenuSelection` being `Pick<ObjectMenuItemProps, "objects" |
+"selection">` (both exported from `@jiscribe/canvas`). It is asked of each
+  selected type's sections before they are merged, so a section one selected
+  type turns down is not offered; omitted, the section is always offered. The
+  connector's text section uses it to stay hidden while the label is empty.
+- **A host can write a connector's label text** through the content intent
+  (`textContent`, `set:text:…`), which the connector answers for itself: an
+  empty string takes the label away as Delete of the picked label does, its
+  placement dropped and its style kept; any other string replaces the label's
+  text alone.
 - **`diagnoseDoc` warns about an arrowhead drawn over its line's bend**, and
   `jiscribe diagnose` with it. A head is drawn straight back along its end's
   segment, so where the line turns closer to the end than the head is long, the
@@ -435,6 +492,54 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Changed
 
+- **Breaking: a connector's label is a text slot, edited as a shape's text
+  is.** Opening it, typing, styling the text and committing go through the
+  same editor and the same commit as a shape's text; the label's own editor is
+  gone. The ObjectMenu stays up while the label is edited. `ConnectorState`
+  holds the label as its one text slot `text.label`, in the shape the `.jis`
+  keeps its `label` (`ConnectorLabel`): the text, its `fontColor`,
+  `fontFamily`, `fontSize` and `fontWeight`, and the `position`, `offset`,
+  `fill`, `stroke`, `strokeWidth` and `strokeDashType`; `ConnectorState` has
+  no `label` field. A connector copied in the old shape, with a `label` field
+  of its own, is refused on paste. A document's `label: { text: "" }` holding nothing else reads as no
+  label and is written back without one; an empty label holding another field
+  (`{ text: "", fill }`) is kept, less its `position` and `offset`: an empty
+  label has no place on the line, so such a document loses them when saved
+  again, and a pasted connector whose empty label carries one is refused.
+- **Breaking: `TextEditDraft.kind` (`@jiscribe/canvas/unstable`) is gone.** A connector's label being a text
+  slot, there is one kind of draft, and a draft is `{ text }` with the optional
+  `selection` and `slotFieldsAlongsideText`, whose type names no `text`. Code opening a text edit drops `kind: "shape"`
+  from the draft it builds.
+- **Breaking: a connector's label text is styled through the core text rows.**
+  The style intents `label.fontColor`, `label.fontSize`, `label.fontFamily` and
+  `label.fontWeight` are gone; the label's text answers to `fontColor`,
+  `fontSize`, `fontFamily` and `fontWeight` as a shape's text does, while the
+  box keeps `label.fill`, `label.stroke`, `label.strokeWidth` and
+  `label.strokeDashType`. Ctrl/Cmd+B makes a selected connector's label bold
+  (and does nothing on one whose label is empty), and a value equal to the
+  label's default is no longer written. The ObjectMenu's label font items
+  (`label-font-family`, `label-font-size`, `label-font-color`, `label-bold`)
+  give way to the core `font` and `textFormat` items in a `text` section, and
+  the sidebar's label text rows to the core rows in the Text section the
+  connector's features derive, which comes after Line and Arrows and before
+  Label and Label border; the Label section keeps the background alone. Both
+  text sections are offered only while the label has text. The `CanvasMessages`
+  keys `menuLabelBold`, `menuLabelFontSize`, `menuLabelFontFamily` and
+  `menuLabelFontColor`, read by the removed items alone, are gone with them; a
+  host's own message set drops the four.
+- **`PropertyPanelSection.isShown` is asked of each selected type's sections
+  before they are merged**, as `ObjectMenuSection.isShown` is, so a section one
+  of several selected types turns down is not offered, whichever type comes
+  first; before, only the first type's `isShown` was asked, after the merge.
+- **The sidebar's format row draws only the formats the selection answers
+  for**: a format whose style intent no selected place takes (italic,
+  underline and strikethrough on a connector's label) has no button.
+- **`resolveTextSlotIds` (`@jiscribe/canvas-sdk`) reaches the slots the type's
+  `"textSlot"` kind lists** (`list`) with nothing picked or under a kind
+  declaring no `textSlotIds`, rather than every key of the object's `text`,
+  and throws for a type holding text with no such kind registered. Every
+  built-in and shipped kind lists the keys of `text`, so a shape answers as
+  before; a connector's label kind lists nothing while the label is empty.
 - **A connector's endpoint and vertex resolution moved from the canvas into
   `@jiscribe/doc`** (`model/objects/connector/`), along with the arrowheads'
   dimensions (`model/objects/arrow/`), so the document layer resolves a path

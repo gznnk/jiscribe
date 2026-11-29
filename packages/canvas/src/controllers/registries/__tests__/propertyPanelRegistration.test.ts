@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { AnyObjectTypeDefinition } from "../../../plugin/ObjectTypeDefinition";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
 import {
 	rectToDoc,
 	rectToState,
@@ -53,6 +54,7 @@ const selectionOfConnector = (
 	objects: {
 		[connectorId]: {
 			type: "connector",
+			...connectorLabelToState(undefined),
 			...connector,
 		} as unknown as ObjectState,
 	},
@@ -136,12 +138,28 @@ describe("propertyPanel registration", () => {
 		expect(text?.items.at(-1)).toEqual({ type: "textLayout" });
 	});
 
-	it("gives the connector a line, an arrow, a label and a label-border section", () => {
+	it("gives the connector a line, an arrow, a text, a label and a label-border section", () => {
 		const registries = createCanvasRegistries();
 
 		expect(
 			sectionIdsOf(registries.propertyPanel.getSections("connector")),
-		).toEqual(["line", "arrow", "label", "label-border"]);
+		).toEqual(["line", "arrow", "text", "label", "label-border"]);
+	});
+
+	it("gives the connector's label text the core text rows it takes, no alignment", () => {
+		const registries = createCanvasRegistries();
+
+		const text = registries.propertyPanel
+			.getSections("connector")
+			.find((section) => section.id === "text");
+
+		expect(text?.label).toBe("Text");
+		expect(text?.items.map(itemKeyOf)).toEqual([
+			"fontFamily",
+			"fontSize",
+			"fontColor",
+			"textFormat",
+		]);
 	});
 
 	it("ends the connector's line section with the routing row and the reset button", () => {
@@ -161,20 +179,14 @@ describe("propertyPanel registration", () => {
 		]);
 	});
 
-	it("holds the label rows in the order they are drawn", () => {
+	it("holds the label's background alone in the label section", () => {
 		const registries = createCanvasRegistries();
 
 		const label = registries.propertyPanel
 			.getSections("connector")
 			.find((section) => section.id === "label");
 
-		expect(label?.items.map(itemKeyOf)).toEqual([
-			"label-font-family",
-			"label-font-size",
-			"label-font-color",
-			"label-style",
-			"label-background",
-		]);
+		expect(label?.items.map(itemKeyOf)).toEqual(["label-background"]);
 	});
 
 	it("holds the label border rows in a section of their own", () => {
@@ -191,12 +203,14 @@ describe("propertyPanel registration", () => {
 		]);
 	});
 
-	it("offers both label sections only once the selected connector has label text", () => {
+	it("offers the text and both label sections only once the selected connector has label text", () => {
 		const registries = createCanvasRegistries();
 		const labelSections = registries.propertyPanel
 			.getSections("connector")
-			.filter((section) => section.id.startsWith("label"));
-		expect(labelSections).toHaveLength(2);
+			.filter(
+				(section) => section.id === "text" || section.id.startsWith("label"),
+			);
+		expect(labelSections).toHaveLength(3);
 
 		for (const section of labelSections) {
 			expect(
@@ -205,13 +219,19 @@ describe("propertyPanel registration", () => {
 			).toBe(false);
 			expect(
 				section.isShown?.(
-					selectionOfConnector("c-1", { id: "c-1", label: { text: "" } }),
+					selectionOfConnector("c-1", {
+						id: "c-1",
+						...connectorLabelToState({ text: "" }),
+					}),
 				),
 				`${section.id}: an empty label is the same as none`,
 			).toBe(false);
 			expect(
 				section.isShown?.(
-					selectionOfConnector("c-1", { id: "c-1", label: { text: "Yes" } }),
+					selectionOfConnector("c-1", {
+						id: "c-1",
+						...connectorLabelToState({ text: "Yes" }),
+					}),
 				),
 				section.id,
 			).toBe(true);

@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import {
+	CONNECTOR_DOC_DEFAULTS,
+	CONNECTOR_LABEL_DEFAULTS,
+	CONNECTOR_LABEL_TEXT_SLOT_ID,
+	ConnectorFeatures,
+} from "../../model/objects/connector/ConnectorDoc";
+import {
 	TextFeatures,
 	TEXT_DOC_DEFAULTS,
 } from "../../model/objects/primitives/text/TextDoc";
 import { BODY_TEXT_SLOT_ID } from "../../model/objects/types/text/TextSlot";
+import { builtinObjectDocDefinitions } from "../../plugin/builtinObjectDocDefinitions";
 import {
 	createObjectTextStyleDefaultsRegistry,
 	extractTextSlotStyleDefaults,
@@ -290,6 +297,42 @@ describe("extractTextSlotStyleDefaults for a source type", () => {
 		});
 		// The body form reads the same defaults and does take the weight.
 		expect(TEXT_DOC_DEFAULTS.fontWeight).toBe("normal");
+	});
+});
+
+describe("extractTextSlotStyleDefaults for a pathLabel type", () => {
+	it("takes the per-slot declaration, narrowed to the fields the label takes", () => {
+		expect(
+			extractTextSlotStyleDefaults(ConnectorFeatures, CONNECTOR_DOC_DEFAULTS, {
+				byTextSlot: {
+					label: {
+						fontColor: "#123456",
+						fontSize: 12,
+						fontWeight: "bold",
+						fontFamily: "Noto Sans JP",
+						textAlign: "center",
+						fontStyle: "italic",
+					},
+				},
+			}),
+		).toEqual({
+			byTextSlot: {
+				label: { fontColor: "#123456", fontSize: 12, fontWeight: "bold" },
+			},
+		});
+	});
+
+	it("registers the connector's label defaults off its definition", () => {
+		const registry = createObjectTextStyleDefaultsRegistry();
+		registry.registerDefinition(
+			"connector",
+			builtinObjectDocDefinitions.connector,
+		);
+		expect(registry.get("connector", CONNECTOR_LABEL_TEXT_SLOT_ID)).toEqual({
+			fontColor: CONNECTOR_LABEL_DEFAULTS.fontColor,
+			fontSize: CONNECTOR_LABEL_DEFAULTS.fontSize,
+			fontWeight: CONNECTOR_LABEL_DEFAULTS.fontWeight,
+		});
 	});
 });
 

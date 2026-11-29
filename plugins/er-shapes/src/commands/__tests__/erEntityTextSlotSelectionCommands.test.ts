@@ -102,7 +102,7 @@ describe("erEntity text slot selection commands", () => {
 				canRun(
 					id,
 					canvasWith(slotPick("col:0:name"), {
-						mode: { kind: "textEdit", draft: { kind: "shape", text: "id" } },
+						mode: { kind: "textEdit", draft: { text: "id" } },
 					} as Partial<CanvasControllerState>),
 				),
 			).toBe(false);

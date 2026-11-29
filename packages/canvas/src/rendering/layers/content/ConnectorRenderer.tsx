@@ -1,11 +1,14 @@
-import type { ConnectorLabel as ConnectorLabelDoc } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import { isConnectorDrawnOrthogonal } from "@jiscribe/doc/model/objects/connector/isConnectorDrawnOrthogonal";
 import { isFreeEndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
 import { memo, useMemo } from "react";
 
 import { useResolvedConnectorPoints } from "./hooks/useResolvedConnectorPoints";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
+import {
+	hasConnectorLabelText,
+	readConnectorLabel,
+	type ConnectorState,
+} from "../../../states/objects/connector/ConnectorState";
 import {
 	Connector,
 	ConnectorSegmentMoveHitAreas,
@@ -23,13 +26,11 @@ type ConnectorRendererProps = {
 	targetObj: ObjectState | null;
 	disablePointerEvents?: boolean;
 	/**
-	 * This connector's label as open in the editor, its draft text included;
-	 * drawn in place of `connectorState.label` as the box under the editor,
-	 * even while its text is empty. Omitted while the label is not edited.
-	 * Handed to the edited connector alone so starting/ending an edit anywhere
-	 * does not break the other connectors' memo.
+	 * Whether this connector's label is open in the editor: its box is then
+	 * drawn under the editor even while its text is empty, `connectorState`
+	 * carrying the draft text and placement (graftTextEditDraft). Default false.
 	 */
-	labelDraft?: ConnectorLabelDoc;
+	isLabelEditing?: boolean;
 };
 
 const ConnectorRendererComponent: React.FC<ConnectorRendererProps> = ({
@@ -37,7 +38,7 @@ const ConnectorRendererComponent: React.FC<ConnectorRendererProps> = ({
 	sourceObj,
 	targetObj,
 	disablePointerEvents = false,
-	labelDraft,
+	isLabelEditing = false,
 }) => {
 	const resolved = useResolvedConnectorPoints(
 		connectorState,
@@ -45,20 +46,18 @@ const ConnectorRendererComponent: React.FC<ConnectorRendererProps> = ({
 		targetObj,
 	);
 
-	const isEditing = labelDraft !== undefined;
-	const label = labelDraft ?? connectorState.label;
+	const label = readConnectorLabel(connectorState);
+	const { position: labelPosition, offset: labelOffset } = label;
+	const hasLabelText = hasConnectorLabelText(connectorState);
 	// Memoized so the anchor Point keeps its identity across unrelated re-renders
-	// and does not break ConnectorLabel's memo.
+	// and does not break ConnectorLabel's memo. Keyed on the placement values,
+	// the slot being rebuilt on every keystroke.
 	const labelAnchor = useMemo(
 		() =>
-			resolved && label && (label.text !== "" || isEditing)
-				? calcConnectorLabelAnchor(
-						resolved.points,
-						label.position,
-						label.offset,
-					)
+			resolved && (hasLabelText || isLabelEditing)
+				? calcConnectorLabelAnchor(resolved.points, labelPosition, labelOffset)
 				: null,
-		[resolved, label, isEditing],
+		[resolved, hasLabelText, labelPosition, labelOffset, isLabelEditing],
 	);
 
 	// Skip rendering if endpoints cannot be resolved
@@ -96,7 +95,7 @@ const ConnectorRendererComponent: React.FC<ConnectorRendererProps> = ({
 					disablePointerEvents={disablePointerEvents}
 				/>
 			)}
-			{label && labelAnchor && (
+			{labelAnchor && (
 				<ConnectorLabel
 					id={connectorState.id}
 					anchor={labelAnchor}
@@ -110,7 +109,7 @@ const ConnectorRendererComponent: React.FC<ConnectorRendererProps> = ({
 					strokeWidth={label.strokeWidth}
 					strokeDashType={label.strokeDashType}
 					disablePointerEvents={disablePointerEvents}
-					isEditing={isEditing}
+					isEditing={isLabelEditing}
 				/>
 			)}
 		</>

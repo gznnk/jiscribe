@@ -204,9 +204,9 @@ Rules:
 - An entity's subtype (rect / connector / …) is never encoded in the DOM; resolve it via `objects[id].type`.
 - `data-part` carries **only** the address of a model part: the strings `parsePartAddress` understands, which a
   click turns into `selection.part`. Everything else an element says about itself — a menu command, a resize
-  handle, a connector's label box — is a `data-action`. An element carries at most one of the two.
+  handle, a connector's segment band — is a `data-action`. An element carries at most one of the two.
 - `action` (args included) names the element by what pressing it starts (`set:fill:red`, `resize:topLeft`,
-  `label`); it is not a command channel beyond that press.
+  `segment-move:0`); it is not a command channel beyond that press.
 - `data-kind` is present only on elements that have a gesture handler. "Interactive but not a gesture
   target" is expressed with `data-gesture="none"`, not with a handler-less kind.
 - The `menu` kind's action grammar (the prefixes such as `command:` and what each means) has one home,
@@ -214,13 +214,14 @@ Rules:
   functions (`commandAction` and the like, also exported through `@jiscribe/canvas/unstable` for plugins)
   and the menu handlers take them apart with `parseMenuAction`, so no prefix is spelled twice.
 
-Example: a connector's label box is `data-kind="connector" data-id={connectorId} data-action="label"`.
-A click on it (or a drag from it, or a right click) picks the label as the connector's `connectorLabel`
-part, the handler building the part address from the action (`connectorLabelPart`). Opening the label's
+Example: a connector's label box is `data-kind="connector" data-id={connectorId}
+data-part="textSlot:label"`, a part like any other, which is also what marks it as the label box to the
+connector's handlers and to image export (`isConnectorLabelPart`). A click on it (or a drag from it, or a right click) picks the label as the
+connector's `"textSlot"` part, the one slot it holds (`label`), through the box's own address. Opening the label's
 editor picks it too, and the pick outlasts a commit that leaves text; a press on the line (left or
 right button) or a segment grabbed steps back to the connector itself.
 With a committed label, only a double click on the label box (not the bare line) starts label editing,
-and dragging the box moves the label along the path (`label.position` / `label.offset`). Within
+and dragging the box moves the label along the path (`text.label.position` / `text.label.offset`). Within
 `SNAP_THRESHOLD_PX`, `offset` snaps to 0 onto the line and `position` onto the middle of the path or of
 one of its segments; the box then lines up with other objects the way a moved shape does, on the axes
 that keep those two snaps (all bypassed by holding Ctrl).
@@ -236,7 +237,7 @@ checks the id against the keys of `state.text` and falls back to the first slot 
 
 The part grammar of an object's own sub-parts — `<kind>:<partId>`, where `kind` is a namespace
 `ObjectPartKindRegistry` answers for and `partId` is opaque to core — has one home,
-`controllers/gestures/handlers/utils/partAddress.ts`, the way the `menu` kind's actions have their own: writers
+`rendering/objects/utils/partAddress.ts`, the way the `menu` kind's actions have their own: writers
 build the address with its per-kind builder (`textSlotPart`, also exported through `@jiscribe/canvas` for
 plugins; `vertexPart`) and the click path takes it apart with `parsePartAddress` (`selectPartByClick`), so no
 handler spells a kind.

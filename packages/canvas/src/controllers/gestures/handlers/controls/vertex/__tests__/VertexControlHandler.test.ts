@@ -2,13 +2,13 @@ import { calcPolyKeyPoints } from "@jiscribe/geometry";
 import type { FrameKeyPoints, Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
+import { VERTEX_PART_KIND } from "../../../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import { vertexPart } from "../../../../../../rendering/objects/utils/partAddress";
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import { createTestRegistries } from "../../../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../../../selection/__tests__/support/selectionOf";
-import { VERTEX_PART_KIND } from "../../../../../selection/partKinds/vertexPartKind";
 import type { CanvasEvent } from "../../../../registry/GestureHandlerTypes";
-import { vertexPart } from "../../../utils/partAddress";
 import { calcSnapCandidates } from "../../../utils/snap/calcSnapCandidates";
 import { VertexControlHandler } from "../VertexControlHandler";
 

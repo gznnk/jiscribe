@@ -31,6 +31,6 @@ export const openErEntityTextSlotEditor = (
 	},
 	mode: {
 		kind: "textEdit",
-		draft: { kind: "shape", text: readRichTextSlot(entity.text, slotId) },
+		draft: { text: readRichTextSlot(entity.text, slotId) },
 	},
 });

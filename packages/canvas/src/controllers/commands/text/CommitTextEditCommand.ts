@@ -26,7 +26,7 @@ export const CommitTextEditCommand: ExecutableCommand = {
 
 	canExecute: (state) => state.mode.kind === "textEdit",
 
-	execute: (state) => commitTextEditIfNeeded(state),
+	execute: (state, registries) => commitTextEditIfNeeded(state, registries),
 };
 
 /**

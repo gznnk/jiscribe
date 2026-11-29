@@ -20,6 +20,7 @@ import { snapFreeEndpointStraight } from "./utils/snapFreeEndpointStraight";
 import { readCachedObjectOutline } from "../../../../../rendering/objects/connector/geometry/endpoints/readCachedObjectOutline";
 import { resolveEndpointOwner } from "../../../../../rendering/objects/connector/geometry/endpoints/resolveEndpointOwner";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../../../../states/objects/connector/ConnectorState";
 import type {
 	CanvasControllerState,
@@ -187,6 +188,8 @@ export class ConnectionAnchorEventHandler extends ControlStrategy {
 			// The arrow head is this gesture's own choice, not a default of the type:
 			// a connector created through the doc-ops (ops/connectors) gets none.
 			endArrow: "ConcaveTriangle",
+			// No label yet: an empty text slot (ConnectorState).
+			...connectorLabelToState(undefined),
 		} as ConnectorState;
 
 		return claimDrag(

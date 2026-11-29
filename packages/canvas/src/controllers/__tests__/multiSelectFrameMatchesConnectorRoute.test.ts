@@ -86,7 +86,7 @@ const labeledConnector = (id: string): ObjectState =>
 		routing: "straight",
 		source: { anchor: { kind: "free", point: { x: 0, y: 100 } } },
 		target: { anchor: { kind: "free", point: { x: 400, y: 100 } } },
-		label: { text: "Yes", position: 0 },
+		text: { label: { text: "Yes", position: 0 } },
 	}) as unknown as ObjectState;
 
 /** The frame's four edges, so a mismatch reads as the edge that moved. */

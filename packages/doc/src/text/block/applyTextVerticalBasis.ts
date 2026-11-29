@@ -5,7 +5,7 @@ import type { TextVerticalBasis } from "../../model/objects/types/text/TextVerti
 /**
  * Puts a body text's region on the box its `textVerticalBasis` names, which is
  * the one seam the three sides that place text share: the canvas overlay and its
- * editor (through `calcTextRegion`), image export (which draws what the overlay
+ * editor (through the registered text slot kind's `region`), image export (which draws what the overlay
  * laid out), and the fit checks in `@jiscribe/doc-tools`.
  *
  * Only the vertical extent is swapped. The horizontal one stays the region's

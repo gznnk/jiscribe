@@ -34,7 +34,7 @@ export type ObjectPartRange = {
  * the part that took the number over.
  */
 export type ObjectPartSelection = {
-	/** Part-id namespace owned by the object type: "textSlot", "vertex", "connectorLabel", "cell". */
+	/** Part-id namespace owned by the object type: "textSlot", "vertex", "cell". */
 	kind: string;
 
 	/**

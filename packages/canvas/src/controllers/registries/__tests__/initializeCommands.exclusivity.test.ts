@@ -1,13 +1,13 @@
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { TEXT_SLOT_PART_KIND } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { Command, KeyBinding } from "../../commands/CommandTypes";
 import { getPlatformShortcuts } from "../../commands/CommandUtils";
 import { createInitialControllerState } from "../../reducer/createInitialControllerState";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { vertexPartSelection } from "../../selection/__tests__/support/vertexPartSelection";
-import { TEXT_SLOT_PART_KIND } from "../../selection/partKinds/textSlotPartKind";
 import { ZOOM } from "../../utils/zoom";
 import { createTestRegistries } from "../createCanvasRegistries";
 
@@ -115,7 +115,7 @@ const STATE_MATRIX: { name: string; state: CanvasControllerState }[] = [
 				kind: TEXT_SLOT_PART_KIND,
 				ranges: [{ anchorId: "body", focusId: "body" }],
 			}),
-			mode: { kind: "textEdit", draft: { kind: "shape", text: "" } },
+			mode: { kind: "textEdit", draft: { text: "" } },
 		}),
 	},
 	{

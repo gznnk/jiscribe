@@ -214,6 +214,22 @@ describe("applyStyleIntent while a shape editor is open", () => {
 		});
 	});
 
+	it("a path label (a connector's) takes the whole-slot write even with a stretch selected", () => {
+		const a = textRectOf(
+			"a",
+			{ body: { text: "Yes" } },
+			{ features: featuresWithText("pathLabel") },
+		);
+		const result = colorText(
+			editingStateOf({ a }, "a", "Yes", { start: 0, end: 1 }),
+			"#d33",
+		);
+		expect(readTextSlots(result.objects["a"]).body).toEqual({
+			text: "Yes",
+			fontColor: "#d33",
+		});
+	});
+
 	it("an intent that lands elsewhere on the edited object → the slot keeps its committed text", () => {
 		// Painting the face mid-typing is not a text edit: the draft stays the
 		// editor's until it commits, and the fill alone changes.

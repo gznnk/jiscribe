@@ -3,7 +3,7 @@ import type { CanvasDriver } from "../../support/CanvasDriver";
 import { selectors } from "../../support/selectors";
 
 /**
- * e2e for editing a connector's label (label.text).
+ * e2e for editing a connector's label (its `label` text slot).
  *
  * - A connector without a label starts label editing on a double click on the line
  * - Typing and committing draws a horizontal label on the route
@@ -17,8 +17,8 @@ import { selectors } from "../../support/selectors";
  * - A styled label keeps its style when emptied and is restored by typing again
  *   (only the style is kept; the position belonged to the removed label and is
  *   not carried over)
- * - A multi-line label has the same height before committing (the real textarea
- *   layout) and after committing (the measured line boxes)
+ * - A multi-line label has the same height before committing (the editor's
+ *   real layout) and after committing (the measured line boxes)
  * - While editing, the canvas keeps drawing the label's box, styled as committed
  *   and sized from the text typed, under the editor, which paints none
  */
@@ -169,13 +169,34 @@ const LABEL_BOX_TOLERANCE_PX = 1;
 /** Locator for the label's box on the canvas, the foreignObject itself; drawn while the label is edited too. */
 function labelForeignObjectOf(canvas: CanvasDriver, connectorId: string) {
 	return canvas.page.locator(
-		`foreignObject[data-kind=connector][data-action=label][data-id="${connectorId}"]`,
+		`foreignObject[data-kind=connector][data-part='textSlot:label'][data-id="${connectorId}"]`,
 	);
 }
 
 /**
+ * The label box's area inside its border, in screen px: the box the canvas
+ * draws (the foreignObject's one child) less its border on every side.
+ */
+async function labelInnerBoundsOf(canvas: CanvasDriver, connectorId: string) {
+	return labelForeignObjectOf(canvas, connectorId)
+		.locator(":scope > div")
+		.evaluate((box: HTMLElement) => {
+			const rect = box.getBoundingClientRect();
+			const scale = rect.width / box.offsetWidth;
+			return {
+				x: rect.x + box.clientLeft * scale,
+				y: rect.y + box.clientTop * scale,
+				width: box.clientWidth * scale,
+				height: box.clientHeight * scale,
+			};
+		});
+}
+
+/**
  * Asserts the open label editor paints no box of its own and lies over the
- * label's box, which the canvas keeps drawing under it, on the same pixels.
+ * label's box, which the canvas keeps drawing under it, on the same pixels
+ * inside its border (the editor takes the slot's region, which is the box less
+ * its border).
  *
  * @returns The editor's bounds, in screen px
  */
@@ -186,10 +207,7 @@ async function expectLabelBoxUnderEditor(
 	const editor = canvas.page.locator(selectors.textEditor);
 	await expect(editor).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 	const editorBounds = await editor.boundingBox();
-	const labelBounds = await labelForeignObjectOf(
-		canvas,
-		connectorId,
-	).boundingBox();
+	const labelBounds = await labelInnerBoundsOf(canvas, connectorId);
 	if (!editorBounds || !labelBounds) {
 		throw new Error("cannot read the label editor or the label box under it");
 	}
@@ -239,7 +257,7 @@ async function expectOutlineOverEditor(
 
 	await expect(
 		canvas.page.locator(
-			`[data-layer="connector-controls"] ${selectors.partOutline}`,
+			`[data-layer="selection-overlay"] ${selectors.partOutline}`,
 		),
 	).toHaveCount(1);
 }
@@ -273,7 +291,7 @@ test.describe("connector label", () => {
 		// Re-edit: a double click on the label box prefills the existing text.
 		await labelBoxOf(canvas, connectorId).dblclick();
 		await expect(canvas.page.locator(selectors.textEditor)).toBeVisible();
-		await expect(canvas.textEditorSurface()).toHaveValue("Yes");
+		await expect(canvas.textEditorSurface()).toHaveText("Yes");
 
 		// Remove: committing an empty string drops the whole label.
 		await canvas.textEditorSurface().fill("");
@@ -359,7 +377,7 @@ test.describe("connector label", () => {
 
 		// Remove it by committing an empty string from the label box.
 		await labelBoxOf(canvas, connectorId).dblclick();
-		await expect(canvas.textEditorSurface()).toHaveValue("Yes");
+		await expect(canvas.textEditorSurface()).toHaveText("Yes");
 		await canvas.textEditorSurface().fill("");
 		await canvas.commitText();
 		await expect(labelLocator).toHaveCount(0);
@@ -457,7 +475,7 @@ test.describe("connector label", () => {
 		await expect(labelBox).toHaveCSS("border-top-width", "2px");
 	});
 
-	test("makes the label bold from the styling UI (label.fontWeight)", async ({
+	test("makes the label bold from the menu's Bold toggle", async ({
 		canvas,
 	}) => {
 		await canvas.drawShape("Rectangle", { x: 300, y: 150 }, { x: 500, y: 250 });
@@ -476,12 +494,10 @@ test.describe("connector label", () => {
 		await canvas.typeTextAt(onLine, "Yes");
 		await canvas.commitText();
 
-		// The bold toggle is a direct button with no dropdown (a set on the gesture
-		// path).
+		// The bold toggle is a direct button with no dropdown, running the command
+		// Ctrl/Cmd+B runs.
 		await canvas.clickAt(onLine);
-		await canvas.page.click(
-			selectors.objectMenuSet("label.fontWeight", "bold"),
-		);
+		await canvas.pressBold();
 
 		const labelBox = canvas.page
 			.locator(`foreignObject[data-kind=connector][data-id="${connectorId}"]`)
@@ -587,7 +603,7 @@ test.describe("connector label", () => {
 		const screen = canvas.toScreen(mid);
 		await canvas.page.mouse.dblclick(screen.x, screen.y);
 		await expect(canvas.page.locator(selectors.textEditor)).toBeVisible();
-		await expect(canvas.textEditorSurface()).toHaveValue("Yes");
+		await expect(canvas.textEditorSurface()).toHaveText("Yes");
 
 		// It can be rewritten and committed on the spot (it did not turn into a
 		// creation or a removal).
@@ -618,7 +634,7 @@ test.describe("connector label", () => {
 		await canvas.page.keyboard.press("Enter");
 		await expect(canvas.page.locator(selectors.textEditor)).toBeVisible();
 		// The existing label is prefilled.
-		await expect(canvas.textEditorSurface()).toHaveValue("Yes");
+		await expect(canvas.textEditorSurface()).toHaveText("Yes");
 
 		// Escape cancels. Rewritten text is discarded and the original label stays.
 		await canvas.textEditorSurface().fill("Changed");
@@ -637,7 +653,7 @@ test.describe("connector label", () => {
 		await expect(labelBoxOf(canvas, connectorId)).toContainText("Go");
 	});
 
-	test("changes the label font color from the styling UI (label.fontColor)", async ({
+	test("changes the label font color from the menu's font color item", async ({
 		canvas,
 	}) => {
 		const { connectorId, onLine } = await setupConnectorWithLabel(
@@ -646,10 +662,7 @@ test.describe("connector label", () => {
 		);
 
 		await canvas.clickAt(onLine);
-		await canvas.openObjectMenu("label-font-color");
-		await canvas.page.click(
-			selectors.objectMenuSet("label.fontColor", "#3b82f6"),
-		);
+		await canvas.pickColorSwatch("font-color", "fontColor", "#3b82f6");
 
 		await expect(labelBoxOf(canvas, connectorId)).toHaveCSS(
 			"color",
@@ -657,7 +670,7 @@ test.describe("connector label", () => {
 		);
 	});
 
-	test("changes the label font family from the styling UI (label.fontFamily)", async ({
+	test("changes the label font family from the menu's font family item", async ({
 		canvas,
 	}) => {
 		const { connectorId, onLine } = await setupConnectorWithLabel(
@@ -669,13 +682,13 @@ test.describe("connector label", () => {
 		await expect(labelBox).toHaveCSS("font-family", /Source Sans 3/);
 
 		await canvas.clickAt(onLine);
-		await canvas.openObjectMenu("label-font-family");
+		await canvas.openObjectMenu("font-family");
 		await canvas.page.click(selectors.objectMenuFont("mono"));
 
 		await expect(labelBox).toHaveCSS("font-family", /Source Code Pro/);
 	});
 
-	test("changes the label font size from the styling UI (label.fontSize)", async ({
+	test("changes the label font size from the menu's font size item", async ({
 		canvas,
 	}) => {
 		const { connectorId, onLine } = await setupConnectorWithLabel(
@@ -684,8 +697,8 @@ test.describe("connector label", () => {
 		);
 
 		await canvas.clickAt(onLine);
-		await canvas.openObjectMenu("label-font-size");
-		await canvas.setNumberInput("label.fontSize", 28);
+		await canvas.openObjectMenu("font-size");
+		await canvas.setNumberInput("fontSize", 28);
 
 		await expect(labelBoxOf(canvas, connectorId)).toHaveCSS(
 			"font-size",
@@ -724,16 +737,12 @@ test.describe("connector label", () => {
 		const labelBox = labelBoxOf(canvas, connectorId);
 
 		await canvas.clickAt(onLine);
-		await canvas.page.click(
-			selectors.objectMenuSet("label.fontWeight", "bold"),
-		);
+		await canvas.pressBold();
 		await expect(labelBox).toHaveCSS("font-weight", "700");
 
-		// The bold button is a direct toggle whose data-id flips with the state.
-		// Pressing it again returns to normal.
-		await canvas.page.click(
-			selectors.objectMenuSet("label.fontWeight", "normal"),
-		);
+		// The bold button runs the toggle command, so pressing it again returns
+		// to normal.
+		await canvas.pressBold();
 		await expect(labelBox).toHaveCSS("font-weight", "400");
 	});
 
@@ -748,9 +757,7 @@ test.describe("connector label", () => {
 
 		// Apply bold plus a background color.
 		await canvas.clickAt(onLine);
-		await canvas.page.click(
-			selectors.objectMenuSet("label.fontWeight", "bold"),
-		);
+		await canvas.pressBold();
 		await canvas.openObjectMenu("label-bg-color");
 		await canvas.page.click(selectors.objectMenuSet("label.fill", "#dc2626"));
 		await expect(labelBox).toHaveCSS("font-weight", "700");
@@ -759,7 +766,7 @@ test.describe("connector label", () => {
 		// Re-edit from the label box and change only the text (not an empty string,
 		// so the label should be kept).
 		await labelBox.dblclick();
-		await expect(canvas.textEditorSurface()).toHaveValue("Yes");
+		await expect(canvas.textEditorSurface()).toHaveText("Yes");
 		await canvas.textEditorSurface().fill("No");
 		await canvas.commitText();
 
@@ -858,7 +865,7 @@ test.describe("connector label", () => {
 		// Edit from the label box, empty the text and commit -> the label visually
 		// disappears (hidden when text="").
 		await labelBox.dblclick();
-		await expect(canvas.textEditorSurface()).toHaveValue("Yes");
+		await expect(canvas.textEditorSurface()).toHaveText("Yes");
 		await canvas.textEditorSurface().fill("");
 		await canvas.commitText();
 		await expect(labelBox).toHaveCount(0);
@@ -874,7 +881,7 @@ test.describe("connector label", () => {
 		const screen = canvas.toScreen(rePoint);
 		await canvas.page.mouse.dblclick(screen.x, screen.y);
 		await canvas.waitForTextEditor();
-		await expect(canvas.textEditorSurface()).toHaveValue("");
+		await expect(canvas.textEditorSurface()).toHaveText("");
 		await canvas.page.keyboard.type("Back");
 		await canvas.commitText();
 
@@ -922,7 +929,7 @@ test.describe("connector label", () => {
 		// Start editing from the label box and rewrite the text (not committed yet).
 		await labelBox.dblclick();
 		await expect(canvas.page.locator(selectors.textEditor)).toBeVisible();
-		await expect(canvas.textEditorSurface()).toHaveValue("Yes");
+		await expect(canvas.textEditorSurface()).toHaveText("Yes");
 		await canvas.textEditorSurface().fill("No");
 
 		// Double click on the line without committing -> it is a tap outside the
@@ -943,7 +950,7 @@ test.describe("connector label", () => {
 		await expect(labelBox).toHaveCount(0);
 	});
 
-	test("shows no label style menu for a connector without a label", async ({
+	test("shows no label style or text menu for a connector without a label", async ({
 		canvas,
 	}) => {
 		await canvas.drawShape("Rectangle", { x: 300, y: 150 }, { x: 500, y: 250 });
@@ -969,8 +976,14 @@ test.describe("connector label", () => {
 		await expect(
 			canvas.page.locator(selectors.objectMenuToggle("label-bg-color")),
 		).toHaveCount(0);
+		await expect(
+			canvas.page.locator(selectors.objectMenuToggle("font-size")),
+		).toHaveCount(0);
+		await expect(
+			canvas.page.locator(selectors.objectMenuCommand("toggleBold")),
+		).toHaveCount(0);
 
-		// It appears once a label is added and the connector is selected again.
+		// They appear once a label is added and the connector is selected again.
 		// Deselect in between to avoid coalescing consecutive clicks.
 		await canvas.deselect();
 		await canvas.typeTextAt(onLine, "Yes");
@@ -979,12 +992,18 @@ test.describe("connector label", () => {
 		await expect(
 			canvas.page.locator(selectors.objectMenuToggle("label-bg-color")),
 		).toBeVisible();
+		await expect(
+			canvas.page.locator(selectors.objectMenuToggle("font-size")),
+		).toBeVisible();
+		await expect(
+			canvas.page.locator(selectors.objectMenuCommand("toggleBold")),
+		).toBeVisible();
 	});
 
 	test("keeps the committed height equal to the editing height for a label of several lines", async ({
 		canvas,
 	}) => {
-		// While editing, the height comes from the real textarea layout
+		// While editing, the height comes from the editor's real layout
 		// (scrollHeight); after committing, from the measured line boxes. If the two
 		// disagree, the label is clipped by one line the moment it is committed.
 		const connectorId = await setupConnector(canvas);
@@ -995,7 +1014,7 @@ test.describe("connector label", () => {
 		const word = "Telecommunications";
 		const text = `${word}\n${word}\n${word}`;
 		await canvas.typeTextAt(onLine, text);
-		await expect(canvas.textEditorSurface()).toHaveValue(text);
+		await expect(canvas.textEditorSurface()).toHaveText(text);
 
 		// One line is 16 x 1.5 + padding 4 = 28px, so 3 lines exceed 70px.
 		const editorBox = canvas.page.locator(selectors.textEditor);
@@ -1026,9 +1045,8 @@ test.describe("connector label", () => {
 	});
 
 	// A line box is fontSize × 1.5 tall, so an odd size makes the drawn box end on
-	// a half pixel. The editor used to take its height from scrollHeight, which is
-	// a whole number, and the extra half pixel moved the label the moment editing
-	// started (see fitTextAreaHeight).
+	// a half pixel; an editor sized to a whole number of pixels would move the
+	// label the moment editing starts.
 	test("re-opens the editor on the label at an odd font size", async ({
 		canvas,
 	}) => {
@@ -1038,8 +1056,8 @@ test.describe("connector label", () => {
 		);
 
 		await canvas.clickAt(onLine);
-		await canvas.openObjectMenu("label-font-size");
-		await canvas.setNumberInput("label.fontSize", 15);
+		await canvas.openObjectMenu("font-size");
+		await canvas.setNumberInput("fontSize", 15);
 		await canvas.deselect();
 
 		const committed = await labelBoxOf(canvas, connectorId).boundingBox();
@@ -1063,8 +1081,8 @@ test.describe("connector label", () => {
 
 		await canvas.clickAt(onLine);
 		await expect(partOutline).toHaveCount(1);
-		// A stroke alone: the label shows through untinted.
-		await expect(partOutline).toHaveCSS("fill", "none");
+		// Tinted like a shape's picked slot: the label shows through the wash.
+		await expect(partOutline).not.toHaveCSS("fill", "none");
 		await expect(
 			canvas.page.locator(selectors.objectMenuToggle("label-bg-color")),
 		).toBeVisible();
@@ -1174,7 +1192,7 @@ test.describe("connector label", () => {
 
 		const labelBox = labelBoxOf(canvas, connectorId);
 		await labelBox.dblclick();
-		await expect(canvas.textEditorSurface()).toHaveValue("Yes");
+		await expect(canvas.textEditorSurface()).toHaveText("Yes");
 		await expect(labelBox).toHaveCSS("background-color", "rgb(220, 38, 38)");
 		await expect(labelBox).toHaveCSS("border-top-width", "3px");
 		await expect(labelBox).toHaveCSS("border-top-style", "solid");
@@ -1245,26 +1263,25 @@ test.describe("connector label", () => {
 		await labelBoxOf(canvas, connectorId).dblclick();
 		await canvas.textEditorSurface().fill("Line one\nLine two");
 		const editorBounds = await expectLabelBoxUnderEditor(canvas, connectorId);
-		// Two lines of 16 × 1.5, padding 4 and the border, at zoom 2.
-		expect(editorBounds.height).toBeGreaterThan((2 * 24 + 4) * zoom);
+		// Two lines of 16 × 1.5 and padding 4, at zoom 2: the editor takes the
+		// box inside the border.
+		expect(
+			Math.abs(editorBounds.height - (2 * 24 + 4) * zoom),
+		).toBeLessThanOrEqual(LABEL_BOX_TOLERANCE_PX * 2);
 
-		// The text box sits inside the border, as the label's text sits in its box.
-		const textAreaBounds = await canvas.textEditorSurface().boundingBox();
-		if (!textAreaBounds) {
+		// The text box starts where the editor does, the border being outside both.
+		const surfaceBounds = await canvas.textEditorSurface().boundingBox();
+		if (!surfaceBounds) {
 			throw new Error("cannot read the editor's text box");
 		}
-		const inset = borderWidth * zoom;
+		expect(Math.abs(surfaceBounds.x - editorBounds.x)).toBeLessThanOrEqual(
+			LABEL_BOX_TOLERANCE_PX,
+		);
+		expect(Math.abs(surfaceBounds.y - editorBounds.y)).toBeLessThanOrEqual(
+			LABEL_BOX_TOLERANCE_PX,
+		);
 		expect(
-			Math.abs(textAreaBounds.x - (editorBounds.x + inset)),
-		).toBeLessThanOrEqual(LABEL_BOX_TOLERANCE_PX);
-		expect(
-			Math.abs(textAreaBounds.y - (editorBounds.y + inset)),
-		).toBeLessThanOrEqual(LABEL_BOX_TOLERANCE_PX);
-		expect(
-			Math.abs(textAreaBounds.width - (editorBounds.width - 2 * inset)),
-		).toBeLessThanOrEqual(LABEL_BOX_TOLERANCE_PX * 2);
-		expect(
-			Math.abs(textAreaBounds.height - (editorBounds.height - 2 * inset)),
+			Math.abs(surfaceBounds.height - editorBounds.height),
 		).toBeLessThanOrEqual(LABEL_BOX_TOLERANCE_PX * 2);
 	});
 
@@ -1334,13 +1351,13 @@ test.describe("connector label", () => {
 		const { connectorId } = await setupConnectorWithLabel(canvas, "Yes");
 
 		await labelBoxOf(canvas, connectorId).dblclick();
-		await expect(canvas.textEditorSurface()).toHaveValue("Yes");
+		await expect(canvas.textEditorSurface()).toHaveText("Yes");
 		await canvas.page.keyboard.press("Backspace");
 		await canvas.page.keyboard.press("Home");
 		await canvas.page.keyboard.press("Delete");
 
 		await expect(canvas.page.locator(selectors.textEditor)).toBeVisible();
-		await expect(canvas.textEditorSurface()).toHaveValue("e");
+		await expect(canvas.textEditorSurface()).toHaveText("e");
 		await canvas.page.keyboard.press("ControlOrMeta+Enter");
 		await expect(labelBoxOf(canvas, connectorId)).toContainText("e");
 	});

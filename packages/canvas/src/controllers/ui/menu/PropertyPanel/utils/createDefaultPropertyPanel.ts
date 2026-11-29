@@ -2,7 +2,7 @@ import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFea
 import {
 	acceptsTextEmphasisStyle,
 	hasLabelFill,
-	isCaptionText,
+	textStyleKeysOf,
 } from "@jiscribe/doc/model/objects/types/text/TextType";
 
 import { hasSelectedLabelText } from "../../../../utils/hasSelectedLabelText";
@@ -25,9 +25,10 @@ import type {
  * @param features - The type's declaration; `transform`, `geometry`, `fill`, `stroke`, `radius`, `arrow` and `text` are read
  * @returns The sections in display order, each labelled with the English wording
  *   its message key carries; the text section leaves the format row out for a
- *   type accepting no emphasis field ({@link acceptsTextEmphasisStyle}), and a
- *   `text: "label"` type (hasLabelFill) gets its caption's background under `label-style`
- *   ahead of the text section
+ *   type accepting no emphasis field ({@link acceptsTextEmphasisStyle}) and an
+ *   alignment row out for a type whose text takes no such field
+ *   ({@link textStyleKeysOf}), and a `text: "label"` type (hasLabelFill) gets its
+ *   caption's background under `label-style` ahead of the text section
  */
 export const createDefaultPropertyPanel = (
 	features: ObjectFeatures,
@@ -87,6 +88,7 @@ export const createDefaultPropertyPanel = (
 		});
 	}
 	if (features.text) {
+		const textStyleKeys = textStyleKeysOf(features.text);
 		const items: PropertyPanelItem[] = [
 			{ type: "fontFamily" },
 			{ type: "fontSize" },
@@ -96,12 +98,17 @@ export const createDefaultPropertyPanel = (
 			...(acceptsTextEmphasisStyle(features.text)
 				? [{ type: "textFormat" } as PropertyPanelItem]
 				: []),
-			{ type: "textAlign" },
 		];
-		// A point's height and a caption's box are measured from their own text,
-		// so no vertical value has slack to move through; the horizontal row stays
-		// because a short line still shifts inside the box its longest line widened.
-		if (features.geometry !== "point" && !isCaptionText(features.text)) {
+		if (textStyleKeys.includes("textAlign")) {
+			items.push({ type: "textAlign" });
+		}
+		// A point's height is measured from its own text, so no vertical value has
+		// slack to move through; the horizontal row stays because a short line
+		// still shifts inside the box its longest line widened.
+		if (
+			features.geometry !== "point" &&
+			textStyleKeys.includes("verticalAlign")
+		) {
 			items.push({ type: "verticalAlign" });
 		}
 		sections.push({ ...PROPERTY_PANEL_SECTIONS.text, items });

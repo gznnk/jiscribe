@@ -19,13 +19,35 @@ import {
 import { filterPropertyPanelSectionsForPickedPart } from "../utils/filterPropertyPanelSectionsForPickedPart";
 
 /**
+ * One type's sections as the selection is offered them: those whose `isShown`
+ * turns the selection down left out, before any merge, so a section one of the
+ * selected types hides is not common to them all. A section every row of which
+ * would draw nothing (the connector's label sections while the label has no
+ * text) would otherwise leave its heading standing over an empty body.
+ */
+const getShownSections = (
+	propertyPanelRegistry: PropertyPanelRegistry,
+	type: string,
+	state: CanvasControllerState,
+): PropertyPanelSection[] => {
+	const selection: PropertyPanelSelection = {
+		objects: state.objects,
+		selection: state.selection,
+	};
+	return propertyPanelRegistry
+		.getSections(type)
+		.filter((section) => section.isShown?.(selection) ?? true);
+};
+
+/**
  * Collects the sidebar sections of the current selection, before any slot
  * narrowing.
  *
  * A selected connector returns the sections for its type. When group objects
  * are selected, expands the descendant concrete object types; if multiple types
  * are mixed, only what they all offer is shown (AND-merge, down to the
- * individual row).
+ * individual row). Either way a section is left out of its type's list first
+ * where its `isShown` turns the selection down.
  */
 const collectSelectionSections = (
 	state: CanvasControllerState,
@@ -36,7 +58,11 @@ const collectSelectionSections = (
 
 	const connectorId = getSelectedConnectorId(state);
 	if (connectorId !== null) {
-		return propertyPanelRegistry.getSections(objects[connectorId].type);
+		return getShownSections(
+			propertyPanelRegistry,
+			objects[connectorId].type,
+			state,
+		);
 	}
 
 	if (selectedIds.length === 0) {
@@ -68,7 +94,9 @@ const collectSelectionSections = (
 	}
 
 	return mergeSectionsByKey(
-		[...selectedTypes].map((type) => propertyPanelRegistry.getSections(type)),
+		[...selectedTypes].map((type) =>
+			getShownSections(propertyPanelRegistry, type, state),
+		),
 		propertyPanelItemKey,
 	);
 };
@@ -86,23 +114,6 @@ const holdsOwnAspectRatioLock = (state: CanvasControllerState): boolean => {
 		return true;
 	}
 	return selectedIds.length === 1 && objects[selectedIds[0]]?.type === "group";
-};
-
-/**
- * Drops the sections whose `isShown` turns them down for this selection, after
- * the merge and the slot narrowing: a section every row of which would draw
- * nothing (the connector's label sections while the label has no text) would
- * otherwise leave its heading standing over an empty body.
- */
-const filterShownSections = (
-	sections: PropertyPanelSection[],
-	state: CanvasControllerState,
-): PropertyPanelSection[] => {
-	const selection: PropertyPanelSelection = {
-		objects: state.objects,
-		selection: state.selection,
-	};
-	return sections.filter((section) => section.isShown?.(selection) ?? true);
 };
 
 /**
@@ -140,22 +151,16 @@ export const getPropertyPanelSections = (
 	const pickedPart = state.selection.part;
 	if (styleIntentKinds === null || pickedPart === null) {
 		// This path alone: the box the lock governs is not a picked part's.
-		return filterShownSections(
-			holdsOwnAspectRatioLock(state)
-				? ensurePropertyPanelItems(sections, PROPERTY_PANEL_SECTIONS.layout, {
-						type: "lockAspectRatio",
-					})
-				: sections,
-			state,
-		);
+		return holdsOwnAspectRatioLock(state)
+			? ensurePropertyPanelItems(sections, PROPERTY_PANEL_SECTIONS.layout, {
+					type: "lockAspectRatio",
+				})
+			: sections;
 	}
-	return filterShownSections(
-		filterPropertyPanelSectionsForPickedPart(
-			sections,
-			pickedPart.kind,
-			styleIntentKinds,
-		),
-		state,
+	return filterPropertyPanelSectionsForPickedPart(
+		sections,
+		pickedPart.kind,
+		styleIntentKinds,
 	);
 };
 

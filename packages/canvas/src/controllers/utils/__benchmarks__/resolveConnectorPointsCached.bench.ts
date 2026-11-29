@@ -9,6 +9,7 @@ import {
 } from "../../../rendering/objects/connector/geometry/endpoints";
 import type { ObjectOutlineCalculator } from "../../../rendering/objects/registry/ObjectOutlineRegistry";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
 import { calcConnectorPathBoundingBox } from "../calcConnectorBoundingBox";
 
@@ -86,6 +87,7 @@ const hubConnectors = Array.from(
 			target: centerOf(`spoke-${index}`),
 			points: [],
 			routing: "orthogonal",
+			...connectorLabelToState(undefined),
 		}) as unknown as ConnectorState,
 );
 const spokes = Array.from({ length: SPOKE_COUNT }, (_, index) => {

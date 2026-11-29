@@ -1,8 +1,11 @@
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import { CONNECTOR_LABEL_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import type { Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
-import type { ConnectorState } from "../../../../../states/objects/connector/ConnectorState";
+import { textSlotPart } from "../../../../../rendering/objects/utils/partAddress";
+import { connectorLabelToState } from "../../../../../states/objects/connector/ConnectorMapper";
+import { type ConnectorState } from "../../../../../states/objects/connector/ConnectorState";
 import { deepFreezeState } from "../../../../__tests__/support/deepFreezeState";
 import type {
 	CanvasControllerState,
@@ -174,12 +177,12 @@ describe("ConnectorSegmentSlideHandler - supports", () => {
 		);
 		expect(ConnectorSegmentSlideHandler.supports(onMoveBand)).toBe(false);
 
-		const onLabel = dragEvent(
-			"dragStart",
-			{ x: 0, y: 0 },
-			{ x: 1, y: 1 },
-			"label",
-		);
+		// The label box carries its text slot's address and no action (ConnectorLabel).
+		const onLabel = {
+			...dragEvent("dragStart", { x: 0, y: 0 }, { x: 1, y: 1 }),
+			targetAction: undefined,
+			targetPart: textSlotPart(CONNECTOR_LABEL_TEXT_SLOT_ID),
+		} as CanvasEvent;
 		expect(ConnectorSegmentSlideHandler.supports(onLabel)).toBe(false);
 
 		const onBareLine = {
@@ -206,7 +209,7 @@ describe("ConnectorSegmentSlideHandler - dragStart", () => {
 	it("drops the label picked on the connector it grabs, a left press beside the label box", () => {
 		const connector = {
 			...orthogonalConnector(),
-			label: { text: "Yes" },
+			...connectorLabelToState({ text: "Yes" }),
 		} as ConnectorState;
 		const state = {
 			...stateWith(connector),

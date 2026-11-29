@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../../../states/objects/connector/ConnectorMapper";
 import type {
 	CanvasControllerState,
 	SnapCandidates,
@@ -31,7 +32,7 @@ const makeState = (
 		multiSelectGroup: null,
 		contextMenuPosition: null,
 		objectMenuOpenId: null,
-		mode: { kind: "textEdit", draft: { kind: "shape", text: "edited text" } },
+		mode: { kind: "textEdit", draft: { text: "edited text" } },
 		viewport: { minX: 0, minY: 0, width: 800, height: 600, zoom: 1 },
 		commitVersion: 0,
 		drag: null,
@@ -59,7 +60,6 @@ describe("CanvasEventHandler", () => {
 			const nextState = CanvasEventHandler.handle(state, event, registries);
 
 			expect(readTextEditDraft(nextState)).toEqual({
-				kind: "shape",
 				text: "edited text",
 			});
 			expect(nextState.viewport.minX).toBe(10);
@@ -92,7 +92,6 @@ describe("CanvasEventHandler", () => {
 			const nextState = CanvasEventHandler.handle(state, event, registries);
 
 			expect(readTextEditDraft(nextState)).toEqual({
-				kind: "shape",
 				text: "edited text",
 			});
 			expect(nextState.viewport.zoom).toBeCloseTo(1.1);
@@ -781,7 +780,7 @@ describe("CanvasEventHandler", () => {
 							id: "line",
 							type: "connector",
 							points: [{ x: 50, y: 50 }],
-							label: { text: "Yes" },
+							...connectorLabelToState({ text: "Yes" }),
 						},
 					},
 					rootIds: ["line"],
@@ -794,7 +793,7 @@ describe("CanvasEventHandler", () => {
 					makeRightClickEvent({
 						targetKind: "connector",
 						targetId: "line",
-						targetAction: "label",
+						targetPart: "textSlot:label",
 					}),
 					registries,
 				);
@@ -814,7 +813,7 @@ describe("CanvasEventHandler", () => {
 						pointerType: "touch",
 						targetKind: "connector",
 						targetId: "line",
-						targetAction: "label",
+						targetPart: "textSlot:label",
 					}),
 					registries,
 				);

@@ -87,11 +87,11 @@ describe("getGestureTarget", () => {
 	});
 
 	it("returns action when the element also carries data-action", () => {
-		const el = makeEl("connector", "c-1", { action: "label" });
+		const el = makeEl("connector", "c-1", { action: "segment-move:0" });
 		expect(getGestureTarget(el)).toEqual({
 			kind: "connector",
 			id: "c-1",
-			action: "label",
+			action: "segment-move:0",
 		});
 	});
 

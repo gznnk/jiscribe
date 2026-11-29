@@ -1,5 +1,5 @@
-import { parsePartAddress } from "./partAddress";
 import type { ObjectPartKindRegistry } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import { parsePartAddress } from "../../../../rendering/objects/utils/partAddress";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ObjectPartRange } from "../../../selection/CanvasSelection";

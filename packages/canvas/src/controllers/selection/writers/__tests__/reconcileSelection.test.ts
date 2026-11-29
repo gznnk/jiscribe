@@ -1,25 +1,26 @@
+import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import { describe, expect, it } from "vitest";
 
 import {
 	createObjectPartKindRegistry,
 	type ObjectPartKindDefinition,
+	TEXT_SLOT_PART_KIND,
 } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
 import type {
 	CanvasControllerState,
 	TextEditDraft,
 } from "../../../CanvasTypes";
+import { createCanvasRegistries } from "../../../registries/createCanvasRegistries";
 import { readTextEditDraft } from "../../../utils/readTextEditDraft";
 import { connectorLabelPartSelection } from "../../__tests__/support/connectorLabelPartSelection";
 import { selectionOf } from "../../__tests__/support/selectionOf";
 import { vertexPartSelection } from "../../__tests__/support/vertexPartSelection";
 import type { ObjectPartSelection } from "../../CanvasSelection";
-import { createConnectorLabelPartKindDefinition } from "../../partKinds/connectorLabelPartKind";
-import {
-	createTextSlotPartKindDefinition,
-	TEXT_SLOT_PART_KIND,
-} from "../../partKinds/textSlotPartKind";
+import { createConnectorLabelTextSlotPartKind } from "../../partKinds/connectorLabelTextSlotPartKind";
+import { createTextSlotPartKindDefinition } from "../../partKinds/textSlotPartKind";
 import { createVertexPartKindDefinition } from "../../partKinds/vertexPartKind";
 import { reconcileSelection } from "../reconcileSelection";
 
@@ -65,8 +66,8 @@ const cellPart: ObjectPartSelection = {
 	ranges: [{ anchorId: "a1", focusId: "a1" }],
 };
 
-/** A connector carrying two waypoints, the parts of its `vertex` kind. */
-const connector = (id: string): ObjectState =>
+/** A connector carrying two waypoints, the parts of its `vertex` kind, and the label given (none by default). */
+const connector = (id: string, label?: ConnectorLabel): ObjectState =>
 	({
 		id,
 		type: "connector",
@@ -74,13 +75,19 @@ const connector = (id: string): ObjectState =>
 			{ x: 0, y: 0 },
 			{ x: 10, y: 0 },
 		],
+		...connectorLabelToState(label),
 	}) as unknown as ObjectState;
+
+/** An object holding no text and declaring no part. */
+const line = (id: string): ObjectState =>
+	({ id, type: "polyline", points: [] }) as unknown as ObjectState;
 
 /**
  * The registry every case here reconciles against: "record" and "rect" take part
  * the way applyObjectDefinition makes every text-holding type take part,
  * "table" takes both that and cells of its own, "connector" declares its
- * waypoints and its label, and nothing else takes part at all.
+ * waypoints and takes its label's text slot kind as applyObjectDefinition
+ * registers it, and nothing else takes part at all.
  */
 const objectPartKind = createObjectPartKindRegistry();
 objectPartKind.register("record", [createTextSlotPartKindDefinition()]);
@@ -91,7 +98,7 @@ objectPartKind.register("table", [
 ]);
 objectPartKind.register<ConnectorState>("connector", [
 	createVertexPartKindDefinition<ConnectorState>(2),
-	createConnectorLabelPartKindDefinition(),
+	createConnectorLabelTextSlotPartKind(createCanvasRegistries()),
 ]);
 
 const makeState = (
@@ -259,7 +266,7 @@ describe("reconcileSelection", () => {
 
 	it("keeps the label picked on the selected connector while it has text", () => {
 		const state = makeState(
-			{ "c-1": { ...connector("c-1"), label: { text: "Yes" } } as ObjectState },
+			{ "c-1": connector("c-1", { text: "Yes" }) },
 			["c-1"],
 			connectorLabelPartSelection(),
 		);
@@ -269,7 +276,7 @@ describe("reconcileSelection", () => {
 	it("clears a picked label once it is gone or emptied (undo, a blank edit, an AI edit)", () => {
 		for (const labeled of [
 			connector("c-1"),
-			{ ...connector("c-1"), label: { text: "", fill: "#fff" } } as ObjectState,
+			connector("c-1", { text: "", fill: "#fff" }),
 		]) {
 			const state = makeState(
 				{ "c-1": labeled },
@@ -301,7 +308,7 @@ describe("reconcileSelection", () => {
 		it("survives while the slot it is on does", () => {
 			const state = editing(
 				makeState({ "rec-1": slotShape("rec-1") }, ["rec-1"], textSlot("name")),
-				{ kind: "shape", text: "edited" },
+				{ text: "edited" },
 			);
 			expect(reconcileSelection(state, objectPartKind)).toBe(state);
 		});
@@ -313,7 +320,7 @@ describe("reconcileSelection", () => {
 					["rect-1"],
 					textSlot("body"),
 				),
-				{ kind: "shape", text: "edited" },
+				{ text: "edited" },
 			);
 			expect(reconcileSelection(state, objectPartKind)).toBe(state);
 		});
@@ -321,7 +328,7 @@ describe("reconcileSelection", () => {
 		it("is discarded on a one-body shape that picks nothing, as on a slot type", () => {
 			const state = editing(
 				makeState({ "rect-1": singleBodyShape("rect-1") }, ["rect-1"], null),
-				{ kind: "shape", text: "edited" },
+				{ text: "edited" },
 			);
 			const after = reconcileSelection(state, objectPartKind);
 			expect(after.selection).toBe(state.selection);
@@ -331,7 +338,7 @@ describe("reconcileSelection", () => {
 		it("is discarded on a slot type that picks nothing, which names no slot", () => {
 			const state = editing(
 				makeState({ "rec-1": slotShape("rec-1") }, ["rec-1"], null),
-				{ kind: "shape", text: "edited" },
+				{ text: "edited" },
 			);
 			expect(
 				readTextEditDraft(reconcileSelection(state, objectPartKind)),
@@ -341,7 +348,7 @@ describe("reconcileSelection", () => {
 		it("is discarded on a slot type whose live pick is of another kind", () => {
 			const state = editing(
 				makeState({ "tbl-1": cellShape("tbl-1") }, ["tbl-1"], cellPart),
-				{ kind: "shape", text: "edited" },
+				{ text: "edited" },
 			);
 			const after = reconcileSelection(state, objectPartKind);
 			// The pick itself is live, so it stays; only the session goes.
@@ -352,7 +359,7 @@ describe("reconcileSelection", () => {
 		it("is discarded along with the slot it was being written to", () => {
 			const state = editing(
 				makeState({ "rec-1": slotShape("rec-1") }, ["rec-1"], textSlot("gone")),
-				{ kind: "shape", text: "edited" },
+				{ text: "edited" },
 			);
 			const after = reconcileSelection(state, objectPartKind);
 			expect(after.selection.part).toBeNull();
@@ -361,7 +368,6 @@ describe("reconcileSelection", () => {
 
 		it("is discarded when a one-body shape's owner is gone", () => {
 			const state = editing(makeState({}, ["rect-1"], textSlot("body")), {
-				kind: "shape",
 				text: "edited",
 			});
 			expect(
@@ -370,10 +376,9 @@ describe("reconcileSelection", () => {
 		});
 
 		it("is discarded when the object it is on stopped holding text", () => {
-			const state = editing(
-				makeState({ "c-1": connector("c-1") }, ["c-1"], null),
-				{ kind: "shape", text: "edited" },
-			);
+			const state = editing(makeState({ "p-1": line("p-1") }, ["p-1"], null), {
+				text: "edited",
+			});
 			expect(
 				readTextEditDraft(reconcileSelection(state, objectPartKind)),
 			).toBeNull();
@@ -386,37 +391,29 @@ describe("reconcileSelection", () => {
 					["rec-1", "c-1"],
 					null,
 				),
-				{ kind: "shape", text: "edited" },
+				{ text: "edited" },
 			);
 			expect(
 				readTextEditDraft(reconcileSelection(state, objectPartKind)),
 			).toBeNull();
 		});
 
-		it("keeps a connector label, picked below its connector, while the connector is the selection", () => {
+		it("keeps a connector label's pick while its session is open", () => {
 			const state = editing(
 				makeState(
-					{
-						"c-1": {
-							...connector("c-1"),
-							label: { text: "Yes" },
-						} as ObjectState,
-					},
+					{ "c-1": connector("c-1", { text: "Yes" }) },
 					["c-1"],
 					connectorLabelPartSelection(),
 				),
-				{ kind: "connectorLabel", text: "Yes, and more" },
+				{ text: "Yes, and more" },
 			);
 			expect(reconcileSelection(state, objectPartKind)).toBe(state);
 		});
 
-		it("keeps the pick of a label being created, which the document does not hold until committed", () => {
+		it("keeps the pick of the slot being typed into while `has` refuses it, as long as the owner holds the slot (a label being created)", () => {
 			for (const unlabeled of [
 				connector("c-1"),
-				{
-					...connector("c-1"),
-					label: { text: "", fill: "#fff" },
-				} as ObjectState,
+				connector("c-1", { text: "", fill: "#fff" }),
 			]) {
 				const state = editing(
 					makeState(
@@ -424,67 +421,59 @@ describe("reconcileSelection", () => {
 						["c-1"],
 						connectorLabelPartSelection(),
 					),
-					{ kind: "connectorLabel", text: "" },
+					{ text: "" },
 				);
 				expect(reconcileSelection(state, objectPartKind)).toBe(state);
 			}
 		});
 
-		it("still judges a label pick naming any other id by the document", () => {
-			const state = editing(
-				makeState({ "c-1": connector("c-1") }, ["c-1"], {
-					...connectorLabelPartSelection(),
-					ranges: [{ anchorId: "label", focusId: "other" }],
-				}),
-				{ kind: "connectorLabel", text: "" },
-			);
-			const after = reconcileSelection(state, objectPartKind);
-			expect(after.selection.part).toBeNull();
-			expect(readTextEditDraft(after)).toBe(readTextEditDraft(state));
-		});
-
-		it("does not hold a label pick alive for a shape's session", () => {
-			const state = editing(
-				makeState(
-					{ "c-1": connector("c-1") },
-					["c-1"],
-					connectorLabelPartSelection(),
-				),
-				{ kind: "shape", text: "edited" },
+		it("drops an empty label's pick, and the session with it, once no session holds it", () => {
+			const state = makeState(
+				{ "c-1": connector("c-1") },
+				["c-1"],
+				connectorLabelPartSelection(),
 			);
 			expect(
 				reconcileSelection(state, objectPartKind).selection.part,
 			).toBeNull();
 		});
 
-		it("discards a connector label once its connector is gone", () => {
-			const state = editing(makeState({}, ["c-1"], null), {
-				kind: "connectorLabel",
-				text: "Yes",
-			});
-			expect(
-				readTextEditDraft(reconcileSelection(state, objectPartKind)),
-			).toBeNull();
+		it("does not hold alive a range across slots, or a slot the owner does not hold", () => {
+			for (const part of [
+				{
+					...connectorLabelPartSelection(),
+					ranges: [{ anchorId: "label", focusId: "other" }],
+				},
+				textSlot("body"),
+			]) {
+				const state = editing(
+					makeState({ "c-1": connector("c-1") }, ["c-1"], part),
+					{ text: "" },
+				);
+				const after = reconcileSelection(state, objectPartKind);
+				expect(after.selection.part).toBeNull();
+				expect(readTextEditDraft(after)).toBeNull();
+			}
 		});
 
-		it("discards a connector label whose object is no connector any more", () => {
+		it("discards a connector label session once its connector is gone", () => {
 			const state = editing(
-				makeState({ "rec-1": slotShape("rec-1") }, ["rec-1"], null),
-				{ kind: "connectorLabel", text: "Yes" },
+				makeState({}, ["c-1"], connectorLabelPartSelection()),
+				{ text: "Yes" },
 			);
 			expect(
 				readTextEditDraft(reconcileSelection(state, objectPartKind)),
 			).toBeNull();
 		});
 
-		it("keeps a connector label when a vertex pick is dropped, the session going with the connector alone", () => {
+		it("discards a connector label session whose pick was replaced by a vertex's, as any slot session goes with its pick", () => {
 			const state = editing(
 				makeState({ "c-1": connector("c-1") }, ["c-1"], vertexPartSelection(7)),
-				{ kind: "connectorLabel", text: "Yes" },
+				{ text: "Yes" },
 			);
 			const after = reconcileSelection(state, objectPartKind);
 			expect(after.selection.part).toBeNull();
-			expect(readTextEditDraft(after)).toBe(readTextEditDraft(state));
+			expect(readTextEditDraft(after)).toBeNull();
 		});
 	});
 });
