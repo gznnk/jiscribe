@@ -82,6 +82,17 @@ describe("listTypes", () => {
 		});
 	});
 
+	it("carries how a type holds other objects for group and flow only", () => {
+		const childrenKindByType = Object.fromEntries(
+			docOps
+				.listTypes()
+				.filter((summary) => Object.hasOwn(summary, "children"))
+				.map(({ type, children }) => [type, children]),
+		);
+
+		expect(childrenKindByType).toEqual({ group: "free", flow: "flow" });
+	});
+
 	it("puts plugin types after the built-ins, in the order the plugins were given", () => {
 		expect(pluginOps.listTypes().map(({ type }) => type)).toEqual([
 			...docOps.listTypes().map(({ type }) => type),

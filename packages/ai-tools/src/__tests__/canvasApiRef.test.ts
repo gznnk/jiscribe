@@ -46,6 +46,8 @@ const UNEXPOSED_DOC_OPS: Readonly<Record<string, string>> = {
 		"the batch form set_text_styles drives setInlineTextStyles",
 	updateConnector: "the batch form update_connectors drives updateConnectors",
 	dissolveGroup: "the batch form dissolve_groups drives dissolveGroups",
+	getParentGroup:
+		"get_parent_group drives getParent, which also names the flow stacking an object",
 };
 
 const toCamelCase = (toolName: string): string =>

@@ -168,19 +168,40 @@ const zOrderPlaceNote = (index: number, total: number): string => {
 	return "";
 };
 
-/**
- * The type name of the built-in column. Flows sit at the root only, so the root is
- * the one place {@link describeFlowHeights} looks
- */
-const FLOW_TYPE = "flow";
+/** The flow types of each DocOps, built once per instance rather than once per op applied */
+const flowTypesByDocOps = new WeakMap<DocOps, ReadonlySet<string>>();
 
-/** What a flow at the root reads as, by id: its derived height and the ids it stacks, in order */
+/** The type names whose `features.children` is "flow", as `docOps` knows them */
+const readFlowTypes = (docOps: DocOps): ReadonlySet<string> => {
+	const cached = flowTypesByDocOps.get(docOps);
+	if (cached !== undefined) {
+		return cached;
+	}
+	const flowTypes = new Set(
+		docOps
+			.listTypes()
+			.filter(({ children }) => children === "flow")
+			.map(({ type }) => type),
+	);
+	flowTypesByDocOps.set(docOps, flowTypes);
+	return flowTypes;
+};
+
+/**
+ * What a flow at the root reads as, by id: its derived height and the ids it stacks, in
+ * order. Flows sit at the root only, so the root is the one place this looks
+ */
 const readRootFlows = (
 	doc: CanvasDoc,
+	flowTypes: ReadonlySet<string>,
 ): Map<string, { height: unknown; childIds: string }> => {
 	const flows = new Map<string, { height: unknown; childIds: string }>();
 	for (const object of doc.root as unknown as Record<string, unknown>[]) {
-		if (object.type !== FLOW_TYPE || typeof object.id !== "string") {
+		if (
+			typeof object.type !== "string" ||
+			!flowTypes.has(object.type) ||
+			typeof object.id !== "string"
+		) {
 			continue;
 		}
 		const children = Array.isArray(object.children) ? object.children : [];
@@ -203,16 +224,20 @@ const readRootFlows = (
 const describeFlowHeights = (
 	beforeDoc: CanvasDoc,
 	afterDoc: CanvasDoc,
+	docOps: DocOps,
 ): string => {
-	const beforeFlows = readRootFlows(beforeDoc);
-	const changed = [...readRootFlows(afterDoc)].filter(([id, after]) => {
-		const before = beforeFlows.get(id);
-		return (
-			before === undefined ||
-			before.height !== after.height ||
-			before.childIds !== after.childIds
-		);
-	});
+	const flowTypes = readFlowTypes(docOps);
+	const beforeFlows = readRootFlows(beforeDoc, flowTypes);
+	const changed = [...readRootFlows(afterDoc, flowTypes)].filter(
+		([id, after]) => {
+			const before = beforeFlows.get(id);
+			return (
+				before === undefined ||
+				before.height !== after.height ||
+				before.childIds !== after.childIds
+			);
+		},
+	);
 	if (changed.length === 0) {
 		return "";
 	}
@@ -302,13 +327,13 @@ const applyDocRead = (
 			return `"${op.id}" stands at index ${index} of ${total} sibling(s), counting from the back within the parent holding it (index ${total - 1} is drawn on top)${zOrderPlaceNote(index, total)}`;
 		}
 		case "getParentGroup": {
-			const parentId = docOps.getParentGroup(doc, op.id);
-			if (parentId === null) {
+			const parent = docOps.getParent(doc, op.id);
+			if (parent === null) {
 				return `"${op.id}" sits at the top level of the canvas, in no group`;
 			}
-			return docOps.getObject(doc, parentId).type === FLOW_TYPE
-				? `"${op.id}" is stacked in flow "${parentId}"`
-				: `"${op.id}" is held by group "${parentId}"`;
+			return parent.childrenKind === "flow"
+				? `"${op.id}" is stacked in flow "${parent.id}"`
+				: `"${op.id}" is held by group "${parent.id}"`;
 		}
 		case "getFlowOutline": {
 			const entries = docOps.getFlowOutline(doc, op.flowId);
@@ -335,12 +360,15 @@ const applyDocRead = (
 				: `"${op.id}" is connected to ${connectedIds.length} object(s): ${quoteIds(connectedIds)}`;
 		}
 		case "listTypes": {
-			const typeSummaries = docOps.listTypes().map((summary) => {
-				const toolNames = ownToolNamesOf(toolSet, summary.type);
-				return toolNames.length === 0
-					? summary
-					: { ...summary, tools: toolNames };
-			});
+			// `children` stays out: list_types does not describe it (canvasTools.ts)
+			const typeSummaries = docOps
+				.listTypes()
+				.map(({ children: _children, ...summary }) => {
+					const toolNames = ownToolNamesOf(toolSet, summary.type);
+					return toolNames.length === 0
+						? summary
+						: { ...summary, tools: toolNames };
+				});
 			return `the object types this canvas knows:\n${JSON.stringify(typeSummaries)}`;
 		}
 		default:
@@ -964,7 +992,7 @@ export const applyCanvasOp = (
 			(createResult !== null
 				? createResult.text
 				: applyDocChange(canonicalOp, draftDoc, docOps, toolSet)) +
-			describeFlowHeights(currentDoc, draftDoc);
+			describeFlowHeights(currentDoc, draftDoc, docOps);
 		history.push(currentDoc, draftDoc);
 		docBridge.replaceDoc(draftDoc);
 		return createResult === null

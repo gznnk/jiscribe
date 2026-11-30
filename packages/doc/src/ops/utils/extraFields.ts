@@ -33,7 +33,7 @@ export const isBlockLayoutText = (
  * (checkStructure), so handing one to `extraProps` would put an unchecked object
  * list into the document. Subtracted here because a definition has no
  * declaration separating "names the type holds" from "names that may be
- * written"; both containers spell it `children`, which GROUP_EXTRA_KEYS names.
+ * written"; both parents spell it `children`, which GROUP_EXTRA_KEYS names.
  */
 const STRUCTURAL_EXTRA_KEYS: readonly string[] = GROUP_EXTRA_KEYS;
 

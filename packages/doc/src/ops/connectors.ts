@@ -754,7 +754,7 @@ const isUnchangedConnectPoint = (
  * {@link updateConnector} does when re-anchoring.
  *
  * @param doc - Mutated in place; connectors are looked for through the whole tree,
- *   containers' children included
+ *   parents' children included
  * @param ownerId - Id of the object whose connect points moved; must exist in the root
  *   tree. Only ends owned by it are touched
  * @param remap - Keyed by the `connectPoint` id an end names before the change, valued by
@@ -851,7 +851,7 @@ const collectConnectors = (doc: CanvasDoc, id: string): ObjectRecord[] =>
  *   listed once however many of its ends are on it, so a self-loop appears the same as any
  *   other; empty when nothing is attached to the object. Pass one to {@link getObject} for
  *   the connector itself, or to {@link updateConnector} to change it
- * @param definitions - Type table deciding which objects are containers to look for `id` in
+ * @param definitions - Type table deciding which objects are parents to look for `id` in
  * @throws {@link DocOperationError} when no object carries the id
  */
 export const getConnectors = (
@@ -873,7 +873,7 @@ export const getConnectors = (
  *   each listed once however many connectors lead to it. A free end contributes nothing,
  *   and a self-loop leaves `id` out of its own result, so the length is not the number of
  *   connectors {@link getConnectors} returns
- * @param definitions - Type table deciding which objects are containers to look for `id` in
+ * @param definitions - Type table deciding which objects are parents to look for `id` in
  * @throws {@link DocOperationError} when no object carries the id
  */
 export const getConnectedObjects = (

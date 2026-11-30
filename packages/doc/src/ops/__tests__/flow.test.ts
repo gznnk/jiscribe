@@ -218,6 +218,7 @@ describe("settleFlows", () => {
 		docOps.getText(doc, "text-1");
 		docOps.getConnectors(doc, "rect-1");
 		docOps.getConnectedObjects(doc, "rect-1");
+		docOps.getParent(doc, "rect-1");
 		docOps.getParentGroup(doc, "rect-1");
 		docOps.getGroupMembers(doc, groupId);
 		docOps.getFlowOutline(doc, "flow-1");
@@ -651,8 +652,12 @@ describe("ops on a flow's children and on a flow", () => {
 		);
 	});
 
-	it("names the flow as what holds its child", () => {
-		expect(docOps.getParentGroup(flowDoc(), "rect-1")).toBe("flow-1");
+	it("names the flow as what holds its child, which is not a group", () => {
+		expect(docOps.getParent(flowDoc(), "rect-1")).toEqual({
+			id: "flow-1",
+			childrenKind: "flow",
+		});
+		expect(docOps.getParentGroup(flowDoc(), "rect-1")).toBeNull();
 	});
 
 	it("pulls the children below up when one is deleted", () => {

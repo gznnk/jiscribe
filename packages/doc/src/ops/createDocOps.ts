@@ -40,11 +40,13 @@ import {
 import {
 	addObjectsToGroup,
 	getGroupMembers,
+	getParent,
 	getParentGroup,
 	groupObjects,
 	dissolveGroup,
 	dissolveGroups,
 	removeObjectsFromGroup,
+	type ObjectParent,
 	type RemoveObjectsFromGroupResult,
 } from "./grouping";
 import {
@@ -470,8 +472,15 @@ export type DocOps = {
 		ids: readonly string[],
 	): RemoveObjectsFromGroupResult;
 	/**
-	 * Read the group holding an object — or the flow stacking it — or null when it sits at
-	 * the root. Throws `DocOperationError` when the id is not in the doc.
+	 * Read what holds an object directly — a group, or the flow stacking it — with how it
+	 * holds it, or null when it sits at the root. Throws `DocOperationError` when the id
+	 * is not in the doc.
+	 */
+	getParent(doc: CanvasDoc, id: string): ObjectParent | null;
+	/**
+	 * Read the group holding an object, or null when it sits at the root or in a flow
+	 * (read that one with `getParent`). Throws `DocOperationError` when the id is not in
+	 * the doc.
 	 */
 	getParentGroup(doc: CanvasDoc, id: string): string | null;
 	/**
@@ -514,7 +523,7 @@ export type DocOps = {
 	 */
 	getObjectBounds(doc: CanvasDoc, id: string): Rect | null;
 	/**
-	 * Summarize every object, containers' children included and flattened, in drawing order. What a
+	 * Summarize every object, parents' children included and flattened, in drawing order. What a
 	 * caller reads instead of the whole doc when it only needs to know what is there. An object
 	 * of a type this instance does not know is listed too, flagged `unknownType`.
 	 */
@@ -548,6 +557,7 @@ export const createDocOps = (config?: DocDefinitionsConfig): DocOps => {
 		getText: (doc, id, slot) => getText(doc, id, slot, definitions),
 		getConnectors: (doc, id) => getConnectors(doc, id, definitions),
 		getConnectedObjects: (doc, id) => getConnectedObjects(doc, id, definitions),
+		getParent: (doc, id) => getParent(doc, id, definitions),
 		getParentGroup: (doc, id) => getParentGroup(doc, id, definitions),
 		getGroupMembers: (doc, groupId) =>
 			getGroupMembers(doc, groupId, definitions),

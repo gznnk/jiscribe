@@ -1,10 +1,11 @@
 import { EPSILON, type Rect } from "@jiscribe/geometry";
 
-import { isFlowObject, isRotatedGroup } from "./utils/flowMembership";
+import { isRotatedGroup } from "./utils/flowMembership";
 import { requireFlow, requireFlowIndex } from "./utils/flowPlacement";
 import { requireFiniteNumber } from "./utils/numberArgs";
 import {
 	findRepeatedIds,
+	isFlowObject,
 	isInFlow,
 	type ObjectRecord,
 	readChildren,

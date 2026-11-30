@@ -21,7 +21,7 @@ export type DeleteObjectsResult = {
 const endpointOwnerId = (endpoint: unknown): string | undefined =>
 	(endpoint as EndpointRef | undefined)?.owner?.id;
 
-/** Splice out every object whose id is in `ids`, recursing into containers' children. */
+/** Splice out every object whose id is in `ids`, recursing into parents' children. */
 const removeByIds = (
 	siblings: ObjectDoc[],
 	ids: ReadonlySet<string>,
@@ -48,7 +48,7 @@ const removeByIds = (
  * @param doc - Mutated in place
  * @param ids - Ids to delete; each must exist in the root tree. Naming both a group and one
  *   of its children is harmless — the child is removed once
- * @param definitions - Type table deciding which objects are containers
+ * @param definitions - Type table deciding which objects are parents
  * @returns The ids that left the doc, with the cascaded ones listed separately so a caller
  *   can report what it removed on the caller's behalf
  * @throws {@link DocOperationError} naming every id that was not found

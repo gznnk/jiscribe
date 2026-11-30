@@ -9,6 +9,7 @@ import { validateDocKeys } from "./validateDocKeys";
 import { CANVAS_DOC_KEYS } from "../model/canvas/CanvasDoc";
 import { validateViewDoc } from "../model/canvas/validateViewDoc";
 import { VIEW_DOC_KEYS, VIEW_PADDING_KEYS } from "../model/canvas/ViewDoc";
+import type { ChildrenKind } from "../model/objects/types/ObjectFeatures";
 import { validateMetaFields } from "../model/objects/validators/validateMetaFields";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
 import type { ObjectDocValidatorRegistry } from "../registries/ObjectDocValidatorRegistry";
@@ -124,12 +125,12 @@ function validateObjectNode(
 	}
 	errors.push(...diagnostics);
 
-	// Recursing into what a container holds is a structural rule, so it is handled
+	// Recursing into what a parent holds is a structural rule, so it is handled
 	// here rather than by the type's own validator.
 	const childrenKind = registry.getFeatures(o.type as string)?.children;
 	if (childrenKind !== undefined) {
 		errors.push(
-			...validateContainerChildren(
+			...validateParentChildren(
 				o,
 				path,
 				childrenKind,
@@ -149,19 +150,19 @@ const readChildType = (child: unknown): string | undefined =>
 		: undefined;
 
 /**
- * Checks the `children` of a container (`features.children`) and recurses into
+ * Checks the `children` of a parent (`features.children`) and recurses into
  * each. Connectors live only directly under root, and a flow only there too, so
- * neither may be held by any container. A group holds at least one child: an
+ * neither may be held by any parent. A group holds at least one child: an
  * empty one is a degenerate state with undefined bounds, and the creation paths
  * always produce children, so it is treated as corruption. A flow may be empty,
  * but stacks a group only as long as it is unturned — the stack is measured on
  * axis-aligned boxes, and a turned group's rotation stands for its children as
  * a whole.
  */
-function validateContainerChildren(
+function validateParentChildren(
 	o: Record<string, unknown>,
 	path: string,
-	childrenKind: "free" | "flow",
+	childrenKind: ChildrenKind,
 	registry: ObjectDocValidatorRegistry,
 	unknownKeyRemovals: UnknownKeyRemoval[],
 ): SemanticDiagnostic[] {

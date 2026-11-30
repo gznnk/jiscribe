@@ -4,7 +4,7 @@ import {
 	type Rect,
 } from "@jiscribe/geometry";
 
-import { type ObjectRecord, readChildren } from "./objectAccess";
+import { isGroupObject, type ObjectRecord, readChildren } from "./objectAccess";
 import { calcObjectTransformedFrame } from "./objectFrame";
 import {
 	type DocDefinitions,
@@ -20,7 +20,7 @@ import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
  * flow stacks its children by (settleFlows), and the box the canvas measures from
  * a state's frame with the same `calcBoundingBox`, so both sides agree on it.
  *
- * A container (`features.children`: a group) is the union of what it holds,
+ * A group (`features.children` `"free"`) is the union of what it holds,
  * measured the same way all the way down; its own `rotation` is not applied again,
  * a child being stored in world coordinates already turned. A type with no
  * transform (a polygon, a flow) is its untransformed box, which is what it fills.
@@ -31,7 +31,7 @@ import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
  *
  * @param object - Any doc object, read but not modified
  * @param definitions - Type table the box declaration, `features.geometry`, `features.transform` and `features.children` are read from
- * @returns The box in world coordinates; null for a connector, a type the table does not know (an opaque object), a container holding nothing measurable, and whatever getObjectBounds finds no box for
+ * @returns The box in world coordinates; null for a connector, a type the table does not know (an opaque object), a group holding nothing measurable, and whatever getObjectBounds finds no box for
  */
 export const calcObjectRotatedBounds = (
 	object: ObjectDoc,
@@ -45,7 +45,7 @@ export const calcObjectRotatedBounds = (
 	if (definition === undefined) {
 		return null;
 	}
-	if (definition.features.children === "free") {
+	if (isGroupObject(object, definitions)) {
 		return unionBounds(
 			readChildren(object, definitions).flatMap((child) => {
 				const childBounds = calcObjectRotatedBounds(child, definitions);

@@ -1,17 +1,13 @@
 import type { Rect } from "@jiscribe/geometry";
 import { type PlacementCandidate, resolvePlacements } from "@jiscribe/layout";
 
-import { type ObjectRecord, readChildren } from "./objectAccess";
+import { isGroupObject, type ObjectRecord, readChildren } from "./objectAccess";
 import {
 	type DocDefinitions,
 	getObjectBounds,
 	isConnectorObject,
 	requireObjectBounds,
 } from "./objectGeometry";
-import { GroupFeatures } from "../../model/objects/primitives/group/GroupDoc";
-
-const isGroupObject = (object: ObjectRecord): boolean =>
-	object.type === GroupFeatures.type;
 
 /** `parentId` is the container the object ends up inside. */
 export type PlacedNode = {
@@ -39,7 +35,7 @@ export type PlacedContainer = {
  *
  * @param candidates - The objects named, or the root's objects; an object reached twice
  *   (a group and a child of it both named) counts once
- * @param definitions - Type table `layoutContainer` and `features.geometry` are read from
+ * @param definitions - Type table `layoutContainer`, `features.geometry` and `features.children` are read from
  * @param skipsUnmeasurable - True when the candidates were not named: an object the build
  *   cannot measure (an unknown type) is then left out instead of failing the call
  * @returns The nodes in the order found, then the container shapes that hold nothing
@@ -70,7 +66,7 @@ export const collectPlacements = (
 			}
 			// A type declaring `layoutContainer` makes a container shape of every object of it.
 			const layoutContainer = definitions.get(object.type)?.layoutContainer;
-			if (isGroupObject(object)) {
+			if (isGroupObject(object, definitions)) {
 				placementCandidates.push({
 					id: object.id,
 					bounds,

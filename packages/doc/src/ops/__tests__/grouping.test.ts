@@ -479,7 +479,7 @@ describe("an object of a type this instance does not know", () => {
 	});
 });
 
-describe("getParentGroup / getGroupMembers", () => {
+describe("getParent / getParentGroup / getGroupMembers", () => {
 	/** `group-1` holding `rect-1` and a nested `group-2`, beside a loose `rect-4`. */
 	const nestedGroups = (): CanvasDoc => {
 		const doc = emptyDoc();
@@ -496,6 +496,22 @@ describe("getParentGroup / getGroupMembers", () => {
 
 		expect(docOps.getParentGroup(doc, "rect-2")).toBe("group-1");
 		expect(docOps.getParentGroup(doc, "group-1")).toBe("group-2");
+	});
+
+	it("reads the group directly holding the object as a free parent", () => {
+		const doc = nestedGroups();
+
+		expect(docOps.getParent(doc, "rect-2")).toEqual({
+			id: "group-1",
+			childrenKind: "free",
+		});
+	});
+
+	it("reads no parent for an object sitting at the root", () => {
+		const doc = nestedGroups();
+
+		expect(docOps.getParent(doc, "group-2")).toBeNull();
+		expect(docOps.getParent(doc, "rect-4")).toBeNull();
 	});
 
 	it("is null for an object sitting at the root", () => {
@@ -543,6 +559,9 @@ describe("getParentGroup / getGroupMembers", () => {
 		const doc = nestedGroups();
 
 		expect(() => docOps.getParentGroup(doc, "missing")).toThrow(
+			"object not found: missing",
+		);
+		expect(() => docOps.getParent(doc, "missing")).toThrow(
 			"object not found: missing",
 		);
 		expect(() => docOps.getGroupMembers(doc, "missing")).toThrow(

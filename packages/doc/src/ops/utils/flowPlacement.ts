@@ -1,5 +1,5 @@
-import { isFlowObject } from "./flowMembership";
 import {
+	isFlowObject,
 	type ObjectLocation,
 	readChildren,
 	requireLocatedObject,

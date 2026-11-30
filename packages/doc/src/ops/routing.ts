@@ -6,7 +6,6 @@ import {
 	routeEdgesAroundNodes,
 } from "@jiscribe/layout";
 
-import { isFlowObject } from "./utils/flowMembership";
 import {
 	readLayoutNodeAnchorFields,
 	resolveLayoutAnchorShape,
@@ -19,6 +18,8 @@ import {
 import { restackConnectorsUnderLabelTexts } from "./utils/layoutLabelTextRestack";
 import { collectPlacements } from "./utils/layoutPlacements";
 import {
+	isFlowObject,
+	isGroupObject,
 	type ObjectRecord,
 	listObjectIdsInTreeOrder,
 	locateObjects,
@@ -42,7 +43,6 @@ import { isTransformed } from "./utils/transformFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { EdgeAnchorOutlineShape } from "../model/objects/connector/calcEdgeAnchorOutlineRange";
 import type { ConnectorDoc } from "../model/objects/connector/ConnectorDoc";
-import { GroupFeatures } from "../model/objects/primitives/group/GroupDoc";
 import { isOnDeclaredConnectPoint } from "../model/objects/types/EndpointRef";
 import { sortEdgesByEndOrder } from "../model/objects/utils/sortEdgesByEndOrder";
 
@@ -146,7 +146,7 @@ const collectRoutingScene = (
 			}
 			if (
 				isConnectorObject(object) ||
-				object.type === GroupFeatures.type ||
+				isGroupObject(object, definitions) ||
 				scene.shapeById.has(object.id)
 			) {
 				return;
@@ -236,7 +236,7 @@ const collectNamedShapeIds = (
 			continue;
 		}
 		shapeIds.add(object.id);
-		if (object.type === GroupFeatures.type) {
+		if (isGroupObject(object, definitions)) {
 			visitObjects(
 				readChildren(object, definitions),
 				({ id }) => {

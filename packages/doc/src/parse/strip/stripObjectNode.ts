@@ -119,15 +119,18 @@ export const stripObjectNode = (
  *
  * @param node - The node holding its walked children
  * @param path - Diagnostic path of the node itself, which the warning points at as it is
+ * @param registry - Decides which types are groups via `features.children`
  * @returns The node to keep or undefined when the group is dropped, its warning, and
  *   its own id for the connector cascade (its children added theirs when they went)
  */
 export const dropEmptiedGroup = (
 	node: ObjectTreeNode,
 	path: string,
+	registry: ObjectDocValidatorRegistry,
 ): StripObjectNodeResult => {
 	if (
-		node.type !== "group" ||
+		!isString(node.type) ||
+		registry.getFeatures(node.type)?.children !== "free" ||
 		!isArray(node.children) ||
 		node.children.length > 0
 	) {

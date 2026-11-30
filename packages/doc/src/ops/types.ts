@@ -1,3 +1,4 @@
+import type { ChildrenKind } from "../model/objects/types/ObjectFeatures";
 import { isSingleBodyText } from "../model/objects/types/text/TextType";
 import type { ObjectDocDefinition } from "../plugin/ObjectDocDefinition";
 import type { DocDefinitions } from "./utils/objectGeometry";
@@ -26,6 +27,11 @@ export type ObjectTypeSummary = {
 	 * coming from the content), or "none" for a type measured from its children.
 	 */
 	geometry: string;
+	/**
+	 * How the type holds other objects, as its `features.children` declares it: "free" for
+	 * a group, "flow" for a flow; absent for every other type.
+	 */
+	children?: ChildrenKind;
 	/**
 	 * What the type is for, in one line, as its definition states it; absent for a type
 	 * whose definition says nothing.
@@ -69,6 +75,9 @@ export const listTypes = (definitions: DocDefinitions): ObjectTypeSummary[] =>
 		connectable: definition.features.connectable === true,
 		text: textKindOf(definition),
 		geometry: definition.features.geometry,
+		...(definition.features.children === undefined
+			? {}
+			: { children: definition.features.children }),
 		...(definition.summary === undefined
 			? {}
 			: { summary: definition.summary }),

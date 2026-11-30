@@ -1,8 +1,9 @@
 import {
+	isFlowObject,
+	isGroupObject,
 	isInFlow,
 	type ObjectLocation,
 	type ObjectRecord,
-	readChildrenKind,
 	rejectIds,
 } from "./objectAccess";
 import type { DocDefinitions } from "./objectGeometry";
@@ -16,12 +17,6 @@ import type { DocDefinitions } from "./objectGeometry";
 export const FLOW_PLACES_CHILD_REASON =
 	"is stacked in a flow, which decides where it sits: move it to another place in that flow, or take it out of the flow first";
 
-/** Whether the object is a flow (`features.children: "flow"`). */
-export const isFlowObject = (
-	object: ObjectRecord,
-	definitions: DocDefinitions,
-): boolean => readChildrenKind(object, definitions) === "flow";
-
 /**
  * Whether the object is a group with a turn of its own, which a flow does not stack:
  * the stack is measured on axis-aligned boxes, and the group's rotation stands for its
@@ -31,7 +26,7 @@ export const isRotatedGroup = (
 	object: ObjectRecord,
 	definitions: DocDefinitions,
 ): boolean =>
-	readChildrenKind(object, definitions) === "free" &&
+	isGroupObject(object, definitions) &&
 	typeof object.rotation === "number" &&
 	object.rotation !== 0;
 

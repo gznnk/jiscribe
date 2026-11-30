@@ -72,7 +72,7 @@ export function checkSemantics(
 	}
 
 	// --- B. Connector referential integrity ---
-	// Connectors exist only directly under root (never as children of a container).
+	// Connectors exist only directly under root (never as children of a parent).
 	// ID uniqueness and the id→type map are already handled by traverse(root) above, connectors included.
 	if (doc.root) {
 		doc.root.forEach((obj, index) => {

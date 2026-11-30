@@ -43,7 +43,10 @@ export type { MetaDoc } from "./model/objects/base/MetaDoc";
 // the canvas all keep in place and write back as it was.
 export type { OpaqueObjectDoc } from "./model/objects/base/OpaqueObjectDoc";
 export type { ObjectType } from "./model/objects/types/ObjectType";
-export type { ObjectFeatures } from "./model/objects/types/ObjectFeatures";
+export type {
+	ChildrenKind,
+	ObjectFeatures,
+} from "./model/objects/types/ObjectFeatures";
 export type { CreateObjectType } from "./model/objects/types/CreateObjectType";
 // The field names each style group owns, tied to its Doc type so a field added to the
 // group cannot be left out. Consumers that enumerate style properties of their own —
@@ -274,6 +277,7 @@ export {
 	type LayoutObjectsParams,
 	type LayoutObjectsResult,
 	type ObjectFilter,
+	type ObjectParent,
 	type ObjectSummary,
 	type ObjectTypeSummary,
 	type PlaceInFlowParams,

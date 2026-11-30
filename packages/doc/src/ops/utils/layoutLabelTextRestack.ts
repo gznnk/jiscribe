@@ -124,7 +124,7 @@ const applyLabelTextRestack = (restack: LabelTextRestack): void => {
  * @param graphEdges - The edges the router was given, which name the owners of each one's ends
  * @param nodes - The shapes the ends sit on, each with the caption margin it was measured with; one without a margin hangs no caption over its bottom side
  * @param isRouteWritten - Whether the router's route was written for the connector; see listConnectorsUnderLabelText
- * @param definitions - Type table deciding which objects are containers
+ * @param definitions - Type table deciding which objects are parents
  * @returns The connectors moved, parent by parent, each parent's in the order they stood
  */
 export const restackConnectorsUnderLabelTexts = (

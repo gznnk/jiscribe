@@ -1,6 +1,6 @@
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
-import { GroupFeatures } from "../../model/objects/primitives/group/GroupDoc";
+import type { ChildrenKind } from "../../model/objects/types/ObjectFeatures";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
 import { DocOperationError } from "../errors";
 
@@ -17,11 +17,11 @@ export type ObjectRecord = ObjectDoc & Record<string, unknown>;
 /** Where an object sits in the tree, so an op can splice or replace it. */
 export type ObjectLocation = {
 	object: ObjectRecord;
-	/** The array holding it: `doc.root`, or a container's `children`. */
+	/** The array holding it: `doc.root`, or a parent's `children`. */
 	siblings: ObjectDoc[];
 	/** Index within `siblings`; invalidated by any splice of that array. */
 	index: number;
-	/** The container whose `children` `siblings` is (a group, a flow); undefined at the root. */
+	/** The parent whose `children` `siblings` is (a group, a flow); undefined at the root. */
 	parent: ObjectRecord | undefined;
 };
 
@@ -32,12 +32,23 @@ export type ObjectLocation = {
 export const readChildrenKind = (
 	object: ObjectDoc,
 	definitions: ChildrenDefinitions,
-): "free" | "flow" | undefined =>
-	definitions.get(object.type)?.features.children;
+): ChildrenKind | undefined => definitions.get(object.type)?.features.children;
+
+/** Whether the object is a group (`features.children: "free"`). */
+export const isGroupObject = (
+	object: ObjectDoc,
+	definitions: ChildrenDefinitions,
+): boolean => readChildrenKind(object, definitions) === "free";
+
+/** Whether the object is a flow (`features.children: "flow"`). */
+export const isFlowObject = (
+	object: ObjectDoc,
+	definitions: ChildrenDefinitions,
+): boolean => readChildrenKind(object, definitions) === "flow";
 
 /**
- * The children of a container (a type declaring `features.children`: group, flow), or
- * `[]` for any other object. Only a container's are walked: an object of a type the
+ * The children of a parent (a type declaring `features.children`: group, flow), or
+ * `[]` for any other object. Only a parent's are walked: an object of a type the
  * definitions do not know is held as it is (`OpaqueObjectDoc`), so a `children` array it
  * may carry is part of what it holds rather than objects of the doc — and a flow is such an
  * object to definitions that do not register it.
@@ -58,8 +69,7 @@ export const isInFlow = (
 	location: ObjectLocation,
 	definitions: ChildrenDefinitions,
 ): boolean =>
-	location.parent !== undefined &&
-	readChildrenKind(location.parent, definitions) === "flow";
+	location.parent !== undefined && isFlowObject(location.parent, definitions);
 
 /**
  * Locate several ids in one walk of the tree, for an op that looks up many objects and
@@ -68,9 +78,9 @@ export const isInFlow = (
  * @param doc - Searched but not modified
  * @param wantedIds - Ids to look for; the walk stops as soon as every one is found.
  *   Undefined locates every object in the tree
- * @param definitions - Type table deciding which objects are containers to walk into
+ * @param definitions - Type table deciding which objects are parents to walk into
  * @returns Each found id with its location; when an id is carried twice, the first in
- *   pre-order (a container before its children). An id no object carries has no entry.
+ *   pre-order (a parent before its children). An id no object carries has no entry.
  *   The indexes go stale once a `siblings` array is spliced, the object references do not
  */
 export const locateObjects = (
@@ -129,11 +139,11 @@ export const requireLocatedObject = (
 };
 
 /**
- * Locate an object by id, recursing into containers' children.
+ * Locate an object by id, recursing into parents' children.
  *
  * @param doc - Searched but not modified
  * @param id - Id to look for; ids are unique across the whole root tree (ids.ts)
- * @param definitions - Type table deciding which objects are containers to walk into
+ * @param definitions - Type table deciding which objects are parents to walk into
  * @returns The object with its parent array and index
  * @throws {@link DocOperationError} when no object carries the id
  */
@@ -150,7 +160,7 @@ export const requireObject = (
  *
  * @param doc - Searched but not modified
  * @param ids - Ids to look for; duplicates yield duplicate entries
- * @param definitions - Type table deciding which objects are containers to walk into
+ * @param definitions - Type table deciding which objects are parents to walk into
  * @returns The locations in the order the ids were given
  * @throws {@link DocOperationError} naming every id that was not found
  */
@@ -175,20 +185,20 @@ export const requireGroup = (
 ): ObjectLocation & { children: ObjectDoc[] } => {
 	const location = requireObject(doc, id, definitions);
 	const { object } = location;
-	if (object.type !== GroupFeatures.type || !Array.isArray(object.children)) {
+	if (!isGroupObject(object, definitions) || !Array.isArray(object.children)) {
 		throw new DocOperationError(`${id} is "${object.type}", not a group`);
 	}
 	return { ...location, children: object.children as ObjectDoc[] };
 };
 
 /**
- * Walk every object in the tree, containers included; a container is visited before its
+ * Walk every object in the tree, parents included; a parent is visited before its
  * children.
  *
- * @param siblings - Where the walk starts: `doc.root`, or a container's `children`
- * @param visit - Called once per object, with the container holding it (undefined for an
+ * @param siblings - Where the walk starts: `doc.root`, or a parent's `children`
+ * @param visit - Called once per object, with the parent holding it (undefined for an
  *   object of `siblings` itself)
- * @param definitions - Type table deciding which objects are containers to walk into
+ * @param definitions - Type table deciding which objects are parents to walk into
  */
 export const visitObjects = (
 	siblings: readonly ObjectDoc[],
@@ -241,7 +251,7 @@ export const collectObjectIds = (object: ObjectDoc): string[] => {
  * stays however empty it is left.
  *
  * @param doc - Mutated in place
- * @param definitions - Type table deciding which objects are containers to walk into
+ * @param definitions - Type table deciding which objects are parents to walk into
  * @returns The ids removed, innermost first; empty when every group still holds something
  */
 export const dropEmptyGroups = (
@@ -253,7 +263,7 @@ export const dropEmptyGroups = (
 		// Back to front so a removal leaves the indexes still to visit untouched.
 		for (let index = siblings.length - 1; index >= 0; index -= 1) {
 			const children = readChildren(siblings[index], definitions);
-			if (siblings[index].type !== GroupFeatures.type) {
+			if (!isGroupObject(siblings[index], definitions)) {
 				visit(children);
 				continue;
 			}

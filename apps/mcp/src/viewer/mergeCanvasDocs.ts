@@ -8,8 +8,8 @@
 // the file wins — theirs is already on disk and other readers have seen it — and
 // the person's change is named in the result so that the page can say it went.
 //
-// Where an object sits is merged apart from what it holds: which container it is
-// in, per object, and the order of each container's members, per container. So
+// Where an object sits is merged apart from what it holds: which parent it is
+// in, per object, and the order of each parent's members, per parent. So
 // moving a shape and recolouring it on two sides is two edits, not a conflict. The
 // document's own fields (background, view, anything unknown) are merged per key.
 //
@@ -39,14 +39,14 @@ import {
 	type ObjectDocDefinition,
 } from "@jiscribe/doc";
 
-/** The key a container keeps its members under (a group's `children`) */
+/** The key a parent keeps its members under (a group's `children`) */
 const CHILDREN_KEY = "children";
 
 /** The document field holding the top-level objects, merged apart from the rest */
 const ROOT_KEY = "root";
 
-/** A container's key in the maps below: an object's id, or null for the root */
-type ContainerId = string | null;
+/** A parent's key in the maps below: an object's id, or null for the root */
+type ParentId = string | null;
 
 /** The type table a merge reads which objects are flows from, and settles them with */
 type DocDefinitions = ReadonlyMap<string, ObjectDocDefinition>;
@@ -62,9 +62,9 @@ const TEXT_TYPE = "text";
  *   includes both adding one under the same id), one the person deleted while the
  *   file changed it (`deleted-here`; the file's is kept), or one the person changed
  *   while the file deleted it (`deleted-there`; it stays deleted)
- * - `placement`: an object both sides moved, into different containers
- * - `order`: a container whose members both sides reordered differently; `id` is
- *   the container's id, null for the top level
+ * - `placement`: an object both sides moved, into different parents
+ * - `order`: a parent whose members both sides reordered differently; `id` is
+ *   the parent's id, null for the top level
  * - `field`: a document field (`background`, `view`, …) both sides set differently
  */
 export type CanvasMergeConflict =
@@ -91,10 +91,10 @@ type JsonRecord = Record<string, unknown>;
 type PlacedObject = {
 	/** The object as written, its members included */
 	object: JsonRecord;
-	/** The container it is in; null at the top level */
-	parentId: ContainerId;
-	/** Whether it is a container at all (carries a members array) */
-	isContainer: boolean;
+	/** The parent it is in; null at the top level */
+	parentId: ParentId;
+	/** Whether it is a parent at all (carries a members array) */
+	isParent: boolean;
 	/** Fields its flow derives for it, left out of every comparison: a flow's `height`, a text child's `width` */
 	derivedKeys: readonly string[];
 	/**
@@ -104,11 +104,11 @@ type PlacedObject = {
 	isUnderFlow: boolean;
 };
 
-/** A side's document taken apart into objects and container orders */
+/** A side's document taken apart into objects and parent orders */
 type FlatDoc = {
 	objects: Map<string, PlacedObject>;
-	/** Member ids of every container, in document order; the root under null */
-	memberIds: Map<ContainerId, string[]>;
+	/** Member ids of every parent, in document order; the root under null */
+	memberIds: Map<ParentId, string[]>;
 	/** Every id in document order, depth first */
 	orderedIds: string[];
 };
@@ -161,7 +161,7 @@ const omitKeys = (object: JsonRecord, keys: ReadonlySet<string>): JsonRecord =>
 
 /** Whether two objects hold the same, where each of them sits, their members and what a flow derives aside */
 const isSameContent = (left: PlacedObject, right: PlacedObject): boolean => {
-	if (left.isContainer !== right.isContainer) {
+	if (left.isParent !== right.isParent) {
 		return false;
 	}
 	const ignoredKeys = new Set([
@@ -283,7 +283,7 @@ const normalizeFlows = (
 
 /**
  * The fields a flow derives for one object: a flow's own height, and the width of a
- * text it stacks. `parent` is the object's container, undefined at the top level.
+ * text it stacks. `parent` is the object's parent, undefined at the top level.
  */
 const listDerivedKeys = (
 	object: JsonRecord,
@@ -302,7 +302,7 @@ const listDerivedKeys = (
 
 const flattenDoc = (doc: CanvasDoc, definitions: DocDefinitions): FlatDoc => {
 	const objects = new Map<string, PlacedObject>();
-	const memberIds = new Map<ContainerId, string[]>();
+	const memberIds = new Map<ParentId, string[]>();
 	const orderedIds: string[] = [];
 	const visit = (
 		members: readonly unknown[],
@@ -321,7 +321,7 @@ const flattenDoc = (doc: CanvasDoc, definitions: DocDefinitions): FlatDoc => {
 			objects.set(member.id, {
 				object: member,
 				parentId,
-				isContainer: children !== null,
+				isParent: children !== null,
 				derivedKeys: listDerivedKeys(member, parent, definitions),
 				isUnderFlow,
 			});
@@ -383,7 +383,7 @@ const isSameRelativeOrder = (
  * @param id The id to place
  * @param sourceIds An order holding `anchorId`
  * @param anchorId The id whose place in `sourceIds` is taken: `id` itself, or the
- *   removed container `id` came out of
+ *   removed parent `id` came out of
  */
 const insertNextToSource = (
 	orderedIds: string[],
@@ -419,13 +419,13 @@ const insertNextToSource = (
 };
 
 /**
- * The container the first of the sides that has an object puts it in.
+ * The parent the first of the sides that has an object puts it in.
  *
  * @param id The object's id
  * @param sides The sides to look in, in order of preference
- * @returns The container's id; null for the top level, and when no side has it
+ * @returns The parent's id; null for the top level, and when no side has it
  */
-const findParentId = (id: string, sides: readonly FlatDoc[]): ContainerId => {
+const findParentId = (id: string, sides: readonly FlatDoc[]): ParentId => {
 	for (const side of sides) {
 		const placed = side.objects.get(id);
 		if (placed !== undefined) {
@@ -451,7 +451,7 @@ const findParentId = (id: string, sides: readonly FlatDoc[]): ContainerId => {
  *   flows are settled. Settling measures text, so a text measurement must be on offer
  * @returns The merged document and the person's changes it dropped. Objects are
  *   written the way the side they are taken from wrote them, unknown fields
- *   included, and every flow settled; a container left without members is dropped,
+ *   included, and every flow settled; a parent left without members is dropped,
  *   since the format has no empty group, but a flow is kept, empty or not
  */
 export const mergeCanvasDocs = (
@@ -560,9 +560,9 @@ export const mergeCanvasDocs = (
 		keptObjects.set(id, value);
 	}
 
-	// The container each kept object goes into, merged apart from what it holds
-	const parentIds = new Map<string, ContainerId>();
-	const mergeParentId = (id: string): ContainerId => {
+	// The parent each kept object goes into, merged apart from what it holds
+	const parentIds = new Map<string, ParentId>();
+	const mergeParentId = (id: string): ParentId => {
 		const mineParentId = flatMine.objects.get(id)?.parentId;
 		const theirsParentId = flatTheirs.objects.get(id)?.parentId;
 		if (theirsParentId === undefined) {
@@ -590,10 +590,10 @@ export const mergeCanvasDocs = (
 		parentIds.set(id, mergeParentId(id));
 	}
 
-	// A container that did not survive hands its members to the one it was in, and
+	// A parent that did not survive hands its members to the one it was in, and
 	// they take its place there. `anchorIds` remembers whose place that is
 	const anchorIds = new Map<string, string>();
-	const findRemovedParentId = (id: string): ContainerId =>
+	const findRemovedParentId = (id: string): ParentId =>
 		findParentId(id, [flatTheirs, flatMine, flatBase]);
 	const settleOrphans = (): void => {
 		for (const [id, initialParentId] of parentIds) {
@@ -602,7 +602,7 @@ export const mergeCanvasDocs = (
 			const visitedIds = new Set<string>();
 			while (parentId !== null && !visitedIds.has(parentId)) {
 				const parent = keptObjects.get(parentId);
-				if (parent?.isContainer === true) {
+				if (parent?.isParent === true) {
 					break;
 				}
 				visitedIds.add(parentId);
@@ -622,9 +622,9 @@ export const mergeCanvasDocs = (
 	};
 	settleOrphans();
 
-	// Each side is a tree, but taking one object's container from one side and
+	// Each side is a tree, but taking one object's parent from one side and
 	// another's from the other can close a loop (each moved into the other). Every
-	// object on such a loop goes back to the file's container, which is a lost move
+	// object on such a loop goes back to the file's parent, which is a lost move
 	// for those the person had moved
 	const findCycleIds = (): string[] => {
 		const cycleIds: string[] = [];
@@ -655,9 +655,9 @@ export const mergeCanvasDocs = (
 		anchorIds.delete(id);
 	}
 	settleOrphans();
-	// Sending a loop's members back to the file's containers can close another loop
-	// among the containers they were sent to, which settleOrphans stops at. Whatever is
-	// still on one goes to the top level, so every walk up the containers below ends
+	// Sending a loop's members back to the file's parents can close another loop
+	// among the parents they were sent to, which settleOrphans stops at. Whatever is
+	// still on one goes to the top level, so every walk up the parents below ends
 	for (const id of findCycleIds()) {
 		parentIds.set(id, null);
 		anchorIds.delete(id);
@@ -738,18 +738,18 @@ export const mergeCanvasDocs = (
 		}
 	}
 
-	// The order of each container's members
-	const membersByContainer = new Map<ContainerId, string[]>();
+	// The order of each parent's members
+	const membersByParent = new Map<ParentId, string[]>();
 	for (const [id, parentId] of parentIds) {
-		const members = membersByContainer.get(parentId) ?? [];
+		const members = membersByParent.get(parentId) ?? [];
 		members.push(id);
-		membersByContainer.set(parentId, members);
+		membersByParent.set(parentId, members);
 	}
-	const mergeMemberOrder = (containerId: ContainerId): string[] => {
-		const memberSet = new Set(membersByContainer.get(containerId) ?? []);
-		const baseIds = flatBase.memberIds.get(containerId);
-		const mineIds = flatMine.memberIds.get(containerId);
-		const theirsIds = flatTheirs.memberIds.get(containerId);
+	const mergeMemberOrder = (parentId: ParentId): string[] => {
+		const memberSet = new Set(membersByParent.get(parentId) ?? []);
+		const baseIds = flatBase.memberIds.get(parentId);
+		const mineIds = flatMine.memberIds.get(parentId);
+		const theirsIds = flatTheirs.memberIds.get(parentId);
 		const isReorderedInMine =
 			baseIds !== undefined &&
 			mineIds !== undefined &&
@@ -765,7 +765,7 @@ export const mergeCanvasDocs = (
 			mineIds !== undefined &&
 			!isSameRelativeOrder(mineIds, theirsIds)
 		) {
-			conflicts.push({ kind: "order", id: containerId });
+			conflicts.push({ kind: "order", id: parentId });
 		}
 		const [primaryIds, secondaryIds] =
 			theirsIds === undefined || (isReorderedInMine && !isReorderedInTheirs)
@@ -778,7 +778,7 @@ export const mergeCanvasDocs = (
 				insertNextToSource(orderedIds, id, secondaryIds, id);
 			}
 		}
-		// Members of a container that did not survive take its place
+		// Members of a parent that did not survive take its place
 		for (const id of memberSet) {
 			if (orderedIds.includes(id)) {
 				continue;
@@ -796,26 +796,26 @@ export const mergeCanvasDocs = (
 		return orderedIds;
 	};
 
-	// Built from the leaves up, so that a container left with no members can go;
+	// Built from the leaves up, so that a parent left with no members can go;
 	// a flow stays, an empty one being a column waiting for its paragraphs
-	const buildMembers = (containerId: ContainerId): ObjectDoc[] => {
+	const buildMembers = (parentId: ParentId): ObjectDoc[] => {
 		const built: ObjectDoc[] = [];
-		for (const id of mergeMemberOrder(containerId)) {
+		for (const id of mergeMemberOrder(parentId)) {
 			const kept = keptObjects.get(id);
 			if (kept === undefined) {
 				continue;
 			}
-			if (!kept.isContainer) {
+			if (!kept.isParent) {
 				built.push(kept.object as ObjectDoc);
 				continue;
 			}
 			const children = buildMembers(id);
 			if (children.length > 0 || isFlowRecord(kept.object, definitions)) {
-				const container: JsonRecord = {
+				const parent: JsonRecord = {
 					...kept.object,
 					[CHILDREN_KEY]: children,
 				};
-				built.push(container as ObjectDoc);
+				built.push(parent as ObjectDoc);
 			}
 		}
 		return built;

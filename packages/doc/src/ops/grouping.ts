@@ -1,18 +1,16 @@
 import { DocOperationError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
-import {
-	isFlowObject,
-	isRotatedGroup,
-	rejectFlows,
-} from "./utils/flowMembership";
+import { isRotatedGroup, rejectFlows } from "./utils/flowMembership";
 import { createIdAllocator } from "./utils/ids";
 import {
 	collectObjectIds,
 	dropEmptyGroups,
+	isFlowObject,
 	isInFlow,
 	locateObjects,
 	type ObjectLocation,
 	type ObjectRecord,
+	readChildrenKind,
 	rejectIds,
 	requireGroup,
 	requireObject,
@@ -22,6 +20,7 @@ import { type DocDefinitions, isConnectorObject } from "./utils/objectGeometry";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import { GroupFeatures } from "../model/objects/primitives/group/GroupDoc";
+import type { ChildrenKind } from "../model/objects/types/ObjectFeatures";
 
 /**
  * {@link requireGroup} that also refuses a turned group.
@@ -68,10 +67,10 @@ const requireDissolvableGroup = (
 };
 
 /**
- * The container holding `id` (a group or a flow), or undefined when the object sits at the
- * root; the location is the container's own, so what leaves it can be put beside it.
+ * The parent holding `id` (a group or a flow), or undefined when the object sits at the
+ * root; the location is the parent's own, so what leaves it can be put beside it.
  */
-const findHoldingContainer = (
+const findHoldingParent = (
 	doc: CanvasDoc,
 	id: string,
 	definitions: DocDefinitions,
@@ -97,7 +96,7 @@ const findHoldingContainer = (
  *   another (a group cannot span two different parents, nor the inside and the outside of
  *   a flow). Children of one flow are grouped in the flow, the group taking the place of
  *   the first of them. Repeats are counted once
- * @param definitions - Type table deciding which objects are containers
+ * @param definitions - Type table deciding which objects are parents
  * @returns The id assigned to the new group, `group-N` unique across the root tree
  * @throws {@link DocOperationError} for fewer than 2 distinct ids, an id that is missing, a
  *   connector, a flow, or a set spread across different parents — before anything is moved
@@ -161,7 +160,7 @@ export const groupObjects = (
  * @param doc - Mutated in place
  * @param id - Id of the group to dissolve; must exist and be a group. One a flow stacks
  *   puts its children into the flow where it stood, in the order it held them
- * @param definitions - Type table deciding which objects are containers
+ * @param definitions - Type table deciding which objects are parents
  * @returns The ids released, in drawing order
  * @throws {@link DocOperationError} when the id is missing, is not a group, names a
  *   rotated group — whose rotation applies to the children as a whole and has nowhere to
@@ -201,7 +200,7 @@ export const dissolveGroup = (
  *   when an id is missing, is not a group, names a rotated group — whose rotation applies
  *   to the children as a whole and has nowhere to go once they stand on their own — or
  *   names a group a flow stacks that holds a rotated group
- * @param definitions - Type table deciding which objects are containers
+ * @param definitions - Type table deciding which objects are parents
  */
 export const dissolveGroups = (
 	doc: CanvasDoc,
@@ -244,7 +243,7 @@ export const dissolveGroups = (
  *   objects it joins), a flow (it sits at the root only), the target group, nor a group
  *   containing the target. Into a group a flow stacks, only other children of that flow
  *   may move; into any other group, no child of a flow may
- * @param definitions - Type table deciding which objects are containers
+ * @param definitions - Type table deciding which objects are parents
  * @returns The ids of the groups dropped for being left empty, in the order they went
  * @throws {@link DocOperationError} for a missing or rotated target, an id that does not
  *   exist, a connector, a flow, a move into or out of a flow, or a move that would put the
@@ -320,7 +319,7 @@ export type RemoveObjectsFromGroupResult = {
  * @param doc - Mutated in place
  * @param ids - Ids to take out; each must exist and sit inside a group that is not rotated.
  *   One taken out of a group a flow stacks lands in the flow, just after the group
- * @param definitions - Type table deciding which objects are containers
+ * @param definitions - Type table deciding which objects are parents
  * @returns What left the group and which groups that emptied
  * @throws {@link DocOperationError} for a missing id, an object that is not in a group (a
  *   flow's child included), one held by a rotated group, or a rotated group held by a
@@ -339,7 +338,7 @@ export const removeObjectsFromGroup = (
 		holder:
 			parent === undefined || isFlowObject(parent, definitions)
 				? undefined
-				: findHoldingContainer(doc, object.id, definitions),
+				: findHoldingParent(doc, object.id, definitions),
 	}));
 
 	rejectIds(
@@ -398,23 +397,57 @@ export const removeObjectsFromGroup = (
 	};
 };
 
+/** What holds an object directly. */
+export type ObjectParent = {
+	/** The parent's id. */
+	id: string;
+	/** How the parent holds it: "free" for a group, "flow" for a flow stacking it. */
+	childrenKind: ChildrenKind;
+};
+
+/**
+ * The parent holding an object directly: a group, or the flow stacking it.
+ *
+ * @param doc - Searched but not modified, parents' children included
+ * @param id - Id of the object to look up; must exist in the root tree
+ * @param definitions - Type table deciding which objects are parents
+ * @returns The parent's id and how it holds the object, or null when the object sits at
+ *   the root. One level only: pass the id back in to climb a nesting
+ * @throws {@link DocOperationError} when no object carries the id
+ */
+export const getParent = (
+	doc: CanvasDoc,
+	id: string,
+	definitions: DocDefinitions,
+): ObjectParent | null => {
+	const { parent } = requireObject(doc, id, definitions);
+	const childrenKind =
+		parent === undefined ? undefined : readChildrenKind(parent, definitions);
+	return parent === undefined || childrenKind === undefined
+		? null
+		: { id: parent.id, childrenKind };
+};
+
 /**
  * The group holding an object, which is what says whether an id stands on its own or is
  * carried by something bigger — a move applied to a member disturbs the group's layout.
+ * A flow's child is read through {@link getParent}.
  *
- * @param doc - Searched but not modified, containers' children included
+ * @param doc - Searched but not modified, parents' children included
  * @param id - Id of the object to look up; must exist in the root tree
- * @param definitions - Type table deciding which objects are containers
- * @returns The id of the container directly holding it — a group, or the flow stacking
- *   it — or null when it sits at the root. One level only: pass the result back in to
- *   climb a nesting
+ * @param definitions - Type table deciding which objects are parents
+ * @returns The id of the group directly holding it, or null when it sits at the root or
+ *   in a flow. One level only: pass the result back in to climb a nesting
  * @throws {@link DocOperationError} when no object carries the id
  */
 export const getParentGroup = (
 	doc: CanvasDoc,
 	id: string,
 	definitions: DocDefinitions,
-): string | null => requireObject(doc, id, definitions).parent?.id ?? null;
+): string | null => {
+	const parent = getParent(doc, id, definitions);
+	return parent?.childrenKind === "free" ? parent.id : null;
+};
 
 /**
  * What a group holds, in drawing order — the reading behind {@link addObjectsToGroup} and
@@ -423,7 +456,7 @@ export const getParentGroup = (
  * @param doc - Searched but not modified; the group is looked up anywhere in the tree, so
  *   a nested group can be asked about directly
  * @param groupId - Id of the group to read; must exist and be a group
- * @param definitions - Type table deciding which objects are containers
+ * @param definitions - Type table deciding which objects are parents
  * @returns The ids of its direct children, back to front. Grandchildren are left out — a
  *   nested group appears as the one id it is, to be passed back in for a level deeper
  * @throws {@link DocOperationError} when the id is missing or is not a group

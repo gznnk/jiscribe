@@ -147,7 +147,7 @@ export type SetMetaParams = MetaParams & {
  * @param doc - Mutated in place
  * @param params - The fields to write, each optional, null or `""` to drop that field;
  *   `id` picks the object, and leaving it out writes the document's own note
- * @param definitions - Type table deciding which objects are containers to look for `id` in
+ * @param definitions - Type table deciding which objects are parents to look for `id` in
  * @returns The note as it now stands, or null once its owner carries none
  * @throws {@link DocOperationError} when neither field is given, or when `id` names no
  *   object in the tree

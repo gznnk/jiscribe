@@ -96,7 +96,7 @@ const stepBackward = (
  * @param placement - "front" / "back" for the extremes of the parent, "forward" / "backward"
  *   for one step past the nearest object that is not itself being moved. A step that would
  *   go past the end does nothing
- * @param definitions - Type table deciding which objects are containers
+ * @param definitions - Type table deciding which objects are parents
  * @throws {@link DocOperationError} naming every id that was not found, and every child of
  *   a flow — whose order is the order it is stacked in — before anything is reordered
  */
@@ -144,9 +144,9 @@ export type GetZOrderResult = {
  * Where an object stands in the stacking order — the reading behind
  * {@link reorderObjects}, and what says whether a "front" call would change anything.
  *
- * @param doc - Searched but not modified, containers' children included
+ * @param doc - Searched but not modified, parents' children included
  * @param id - Id of the object to locate; must exist in the root tree
- * @param definitions - Type table deciding which objects are containers
+ * @param definitions - Type table deciding which objects are parents
  * @returns Its position and how many objects share that parent. Both are counted within
  *   the parent holding it — a group's child among its siblings, never against the root —
  *   so `index === total - 1` means it is drawn over everything else in that parent, which

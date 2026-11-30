@@ -690,7 +690,7 @@ describe("mergeCanvasDocs on a flow", () => {
 	});
 
 	it(
-		"ends on containers the two sides nest into each other inside a flow, keeping every object",
+		"ends on parents the two sides nest into each other inside a flow, keeping every object",
 		{ timeout: 2000 },
 		() => {
 			const shape = (id: string): Json => rect(id, 0);

@@ -4,9 +4,9 @@ import { DocOperationError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
 import { rejectFlows } from "./utils/flowMembership";
 import {
+	isGroupObject,
 	isInFlow,
 	type ObjectRecord,
-	readChildrenKind,
 	rejectIds,
 	requireObject,
 	requireObjects,
@@ -155,7 +155,7 @@ export const setRotation = (
 				.filter(
 					(location) =>
 						isInFlow(location, definitions) &&
-						readChildrenKind(location.object, definitions) === "free",
+						isGroupObject(location.object, definitions),
 				)
 				.map(({ object }) => object.id),
 			"is a group stacked in a flow, which stacks unturned groups only: rotate the shapes inside it instead, or take it out of the flow first",

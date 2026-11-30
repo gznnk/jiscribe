@@ -3,6 +3,12 @@ import type { ObjectType } from "./ObjectType";
 import type { TextType } from "./text/TextType";
 
 /**
+ * How a type holds other objects (see {@link ObjectFeatures.children}): `"free"` for a
+ * group, `"flow"` for a flow.
+ */
+export type ChildrenKind = "free" | "flow";
+
+/**
  * Per-type declaration descriptor for canvas objects. Each entry decides one or
  * more of: which field groups the Doc / State types carry (CreateObjectType /
  * CreateObjectState), what a doc of the type is accepted with at runtime, or
@@ -42,7 +48,7 @@ export type ObjectFeatures = {
 	 * declaring either; omitted = the type holds no objects, and a `children` field
 	 * an unknown type carries is never walked.
 	 */
-	children?: "free" | "flow";
+	children?: ChildrenKind;
 };
 
 /** Boolean flag keys of ObjectFeatures (excludes the structural `type` / `geometry`). */

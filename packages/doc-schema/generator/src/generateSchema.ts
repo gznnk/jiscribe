@@ -963,11 +963,19 @@ function assertLabelBoxShapeDef(): void {
 	}
 }
 
-/** The types allowed directly in 'root' only, never inside a group's or a flow's children. */
-const TOP_LEVEL_ONLY_TYPES: ReadonlySet<CanonicalType> = new Set([
-	"connector",
-	"flow",
-]);
+/**
+ * The types allowed directly in 'root' only, never inside a group's or a flow's
+ * children: the connector, and every type declaring `features.children` "flow".
+ */
+const collectTopLevelOnlyTypes = (
+	manifest: ReadonlyMap<CanonicalType, ObjectDocDefinition>,
+): ReadonlySet<CanonicalType> =>
+	new Set([
+		"connector",
+		...[...manifest]
+			.filter(([, definition]) => definition.features.children === "flow")
+			.map(([type]) => type),
+	]);
 
 const UNION_COMMENT =
 	'Branches are tagged by the "type" field; each branch pins it with a const, which is what selects the matching branch.';
@@ -982,6 +990,7 @@ export function generateSchema(
 	manifest: ReadonlyMap<CanonicalType, ObjectDocDefinition>,
 ): JsonSchemaNode {
 	const defs: Record<string, JsonSchemaNode> = {};
+	const topLevelOnlyTypes = collectTopLevelOnlyTypes(manifest);
 
 	defs.AnyObjectDoc = {
 		description:
@@ -995,7 +1004,7 @@ export function generateSchema(
 		description:
 			"Objects allowed inside a group's children. Connectors and flows are top-level only (root), so they are excluded here.",
 		oneOf: CANONICAL_TYPE_ORDER.filter(
-			(type) => !TOP_LEVEL_ONLY_TYPES.has(type),
+			(type) => !topLevelOnlyTypes.has(type),
 		).map((type) => ({ $ref: `#/$defs/${docDefName(type)}` })),
 		$comment: UNION_COMMENT,
 	};
@@ -1003,7 +1012,7 @@ export function generateSchema(
 		description:
 			"Objects allowed inside a flow's children. Connectors and flows are top-level only (root), so they are excluded here; a group is allowed only unrotated.",
 		oneOf: CANONICAL_TYPE_ORDER.filter(
-			(type) => !TOP_LEVEL_ONLY_TYPES.has(type),
+			(type) => !topLevelOnlyTypes.has(type),
 		).map((type) => ({ $ref: `#/$defs/${docDefName(type)}` })),
 		$comment: UNION_COMMENT,
 	};

@@ -3,15 +3,16 @@ import type { Rect } from "@jiscribe/geometry";
 import { DocOperationError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
 import { isBlockLayoutText } from "./utils/extraFields";
-import { isFlowObject, rejectFlowChildren } from "./utils/flowMembership";
+import { rejectFlowChildren } from "./utils/flowMembership";
 import { requireFiniteNumber } from "./utils/numberArgs";
 import {
 	findRepeatedIds,
+	isFlowObject,
+	isGroupObject,
 	isInFlow,
 	type ObjectLocation,
 	type ObjectRecord,
 	readChildren,
-	readChildrenKind,
 	rejectIds,
 	requireObject,
 	requireObjects,
@@ -347,7 +348,7 @@ const collectDescendantIds = (
 	object: ObjectRecord,
 	definitions: DocDefinitions,
 ): string[] =>
-	readChildrenKind(object, definitions) === "free"
+	isGroupObject(object, definitions)
 		? readChildren(object, definitions).flatMap((child) => [
 				child.id,
 				...collectDescendantIds(child, definitions),

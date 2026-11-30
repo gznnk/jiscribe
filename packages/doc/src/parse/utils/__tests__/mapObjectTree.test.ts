@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { createDocValidatorRegistry } from "../../../registries/ObjectDocValidatorRegistry";
 import type { ObjectTreeNode } from "../mapObjectTree";
-import { createContainerDescend, mapObjectTree } from "../mapObjectTree";
+import { createParentDescend, mapObjectTree } from "../mapObjectTree";
 
 const keep = (node: ObjectTreeNode): ObjectTreeNode => node;
 
-const descend = createContainerDescend(createDocValidatorRegistry());
+const descend = createParentDescend(createDocValidatorRegistry());
 
 const tree = () => [
 	{ id: "a", type: "rect" },

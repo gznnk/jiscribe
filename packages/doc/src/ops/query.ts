@@ -24,9 +24,9 @@ import { resolveDocDefinitions } from "../plugin/resolveDocDefinitions";
  * covers the top level, so the arrays underneath (`points`, `children`) are still the
  * document's own; treat the whole of it as read-only and edit through the ops.
  *
- * @param doc - Searched but not modified, containers' children included
+ * @param doc - Searched but not modified, parents' children included
  * @param id - Id to read; unlike a search, a miss is an error rather than a null
- * @param definitions - Type table deciding which objects are containers to look in
+ * @param definitions - Type table deciding which objects are parents to look in
  * @returns The object itself, holding whatever fields its type declares
  * @throws {@link DocOperationError} when no object carries the id
  */
@@ -44,7 +44,7 @@ export type ObjectSummary = {
 	type: string;
 	/** Its bounding box, or null for a type that cannot be measured. */
 	bounds: Rect | null;
-	/** The container holding it (a group, or the flow stacking it), or null when it sits at the root. */
+	/** The parent holding it (a group, or the flow stacking it), or null when it sits at the root. */
 	parentId: string | null;
 	/** Its text as plain characters, or null for a type that holds none. */
 	text: string | null;
@@ -116,7 +116,7 @@ const summarizeObjects = (
  * @param doc - Searched but not modified
  * @param definitions - Type table `features.geometry` and `features.text` are read from
  * @returns One summary per object, in drawing order: `doc.root` back to front, with each
- *   container's children between it and its next sibling
+ *   parent's children between it and its next sibling
  */
 export const listObjects = (
 	doc: CanvasDoc,
@@ -218,9 +218,9 @@ export const findObjects = (
  * untouched: whether one is a legal document-relative path is for whoever
  * resolves it to say (`splitDocRelativePath`).
  *
- * @param doc - Read but not modified; objects are visited in drawing order, descending into containers' children
- * @param definitions - Type table deciding which objects are containers to descend into;
- *   omitted, the built-in types (`builtinObjectDocDefinitions`), whose containers are the
+ * @param doc - Read but not modified; objects are visited in drawing order, descending into parents' children
+ * @param definitions - Type table deciding which objects are parents to descend into;
+ *   omitted, the built-in types (`builtinObjectDocDefinitions`), whose parents are the
  *   only ones there are
  * @returns Each distinct `src` once, in first-seen order; `[]` for a document that draws no image
  */

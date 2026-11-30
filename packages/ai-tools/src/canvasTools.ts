@@ -543,7 +543,7 @@ export const createCanvasToolDescriptors = (
 			id: z.string().describe("id of the object whose group is read."),
 		},
 		(args) => ({ kind: "getParentGroup", ...args }),
-		{ isReadOnly: true, drives: ["docOps.getParentGroup"] },
+		{ isReadOnly: true, drives: ["docOps.getParent"] },
 	);
 
 	const getGroupMembersTool = defineCanvasTool(

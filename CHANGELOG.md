@@ -46,6 +46,14 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   moved to another flow by dragging it: a line shows where it will land, Alt
   drops it free, and putting it back where it was records no history entry.
 
+- **`getParent`: what holds an object, whether a group or a flow.** The new
+  read op of `DocOps` returns the parent's `id` and its `childrenKind`
+  (`"free"` for a group, `"flow"` for the flow stacking it) as an
+  `ObjectParent`, or null for an object at the top level. `ChildrenKind` names
+  the values of `ObjectFeatures.children`, and `ObjectTypeSummary` carries
+  `children` for the types declaring it, so `listTypes` tells which types hold
+  others.
+
 - **`routeConnectors`: redraw the connectors without moving a shape.** The
   doc-op (`DocOps.routeConnectors`, the ai-tools `route_connectors`) gives each
   connector between two shapes the sides and the right-angled route that go

@@ -22,7 +22,10 @@ export {
 	type RemoveFromFlowParams,
 	settleFlows,
 } from "./flow";
-export { type RemoveObjectsFromGroupResult } from "./grouping";
+export {
+	type ObjectParent,
+	type RemoveObjectsFromGroupResult,
+} from "./grouping";
 export {
 	type LayoutDirection,
 	type LayoutObjectsParams,

@@ -18,7 +18,7 @@ export type ObjectTreeVisitor = {
 	enter: (node: ObjectTreeNode, path: string) => ObjectTreeNode | undefined;
 	/**
 	 * Whether to walk the `children` of the node `enter` returned; a stage
-	 * walking the containers the format has passes {@link createContainerDescend}.
+	 * walking the parents the format has passes {@link createParentDescend}.
 	 */
 	descend: (node: ObjectTreeNode) => boolean;
 	/**
@@ -30,14 +30,14 @@ export type ObjectTreeVisitor = {
 };
 
 /**
- * The descent every stage walking the format's containers takes: into the
+ * The descent every stage walking the format's parents takes: into the
  * children of a type declaring `features.children` (group, flow) that holds at
  * least one. An object of a type the registry does not know is never descended
  * into, its contents being no one's to read (OpaqueObjectDoc).
  *
  * @param registry - Decides which types declare `features.children`
  */
-export const createContainerDescend =
+export const createParentDescend =
 	(registry: ObjectDocValidatorRegistry) =>
 	(node: ObjectTreeNode): boolean =>
 		isString(node.type) &&
@@ -46,7 +46,7 @@ export const createContainerDescend =
 		node.children.length > 0;
 
 /**
- * Walks one level of entries — `root`, or a container's `children` — applying the
+ * Walks one level of entries — `root`, or a parent's `children` — applying the
  * visitor to every object among them and recursing into the children of the
  * ones it descends into. Entries that are not objects are passed through as they
  * are: they are corruption, and checkStructure is what reports them.
