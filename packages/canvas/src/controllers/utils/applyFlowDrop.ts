@@ -7,7 +7,7 @@ import { calcStateRotatedBounds } from "../../states/utils/calcStateRotatedBound
 import { findParentFlow, withChildIds } from "../../states/utils/parentState";
 import type { FlowDropTarget } from "../CanvasTypes";
 
-/** What a released move drag does to the tree (applyFlowDrop). */
+/** What a released drag does to the tree (applyFlowDrop). */
 export type FlowDropResult =
 	| {
 			/** No object changes parent or place: the drop is a plain move. */
@@ -50,18 +50,19 @@ const sortByBoxTop = (
 };
 
 /**
- * Puts what a released move drag moved where the drop takes it, the one writer of
- * the parents a drag changes (`parentId`, `rootIds`, a flow's `childIds`). Into a
+ * Puts what a released drag brought where the drop takes it — the objects a move
+ * drag moved, or the shape a stencil drag just made at the root — the one writer
+ * of the parents a drag changes (`parentId`, `rootIds`, a flow's `childIds`). Into a
  * flow, the objects go together at the target's place, top to bottom by where their
  * boxes were let go; to a free drop, a flow's children leave it for the front of
  * the root in their stacking order, and what was at the root stays where it is.
  * Positions are left as the drag put them: the reducer's settling stacks the flows
  * that changed.
  *
- * @param objects - The objects as the last frame of the drag moved them
- * @param rootIds - The canvas's root ids, which a move drag does not change
- * @param startObjects - The drag's start state, where the objects' parents and the flows' stacks are read
- * @param movedIds - The top-level objects the drag moved
+ * @param objects - The objects as the last frame of the drag left them
+ * @param rootIds - The canvas's root ids as the drag left them: a move drag changes none, a stencil drag has added its shape
+ * @param startObjects - Where the objects' parents and the flows' stacks are read as they were before the drop: a move drag's start state, or `objects` itself for a shape just made
+ * @param movedIds - The top-level objects the drop places
  * @param target - Where the release drops them; null for a free drop
  */
 export const applyFlowDrop = (

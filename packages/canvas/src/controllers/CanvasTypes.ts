@@ -159,8 +159,8 @@ export type SnapFeedback = {
 };
 
 /**
- * Where a move drag would put what it moves if released now: into a flow, at a place
- * in its stack. Drawn by FlowDropIndicator; null on the drag means dropping places
+ * Where a move drag, or a drag off the StencilLibrary, would put what it drags if
+ * released now: into a flow, at a place in its stack. Drawn by FlowDropIndicator; null on the drag means dropping places
  * the objects freely.
  */
 export type FlowDropTarget = {
@@ -179,12 +179,14 @@ export type FlowDropTarget = {
 };
 
 /**
- * What a move drag frame the flow drag handler took holds: where a release would
- * put the objects now (resolveFlowDropTarget). What the drag settled about flows
- * at its start is in the start snapshot's `extras` (FlowDragFacts).
+ * What a drag frame a flow drop handler took holds: where a release would put the
+ * moved objects, or the shape dragged off the StencilLibrary, now
+ * (resolveFlowDropTarget). What the drag settled about flows at its start is in
+ * the start snapshot's `extras` (FlowDragFacts for a move drag,
+ * StencilFlowDropFacts for a stencil drag).
  */
 export type FlowDropDrag = {
-	/** Where a release now puts the objects; null for a free drop. */
+	/** Where a release now puts what is dragged; null for a free drop. */
 	target: FlowDropTarget | null;
 };
 
@@ -412,6 +414,12 @@ export type CanvasDragDetail =
 			ghostPosition: Point;
 			/** Cached at dragStart */
 			objectDimensions: { halfWidth: number; halfHeight: number };
+			/**
+			 * Set on a frame StencilFlowDropHandler took, over a flow that would stack
+			 * the new shape; absent on every other frame, so the insertion line is
+			 * drawn only while it is set.
+			 */
+			flowDrop?: FlowDropDrag;
 	  }
 	| { kind: "vertex" }
 	| {

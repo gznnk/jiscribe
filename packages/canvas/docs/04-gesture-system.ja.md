@@ -83,12 +83,12 @@
 登録する（`controllers/registries/initializeGestureHandlerRegistry.ts`）。さらに細かい分岐（`targetId` / `data-action` / `data-part` / イベント種）が要る kind では、
 そのハンドラがルーターになり、同じフォルダ内のサブハンドラへ委譲する。
 
-| ハンドラ群  | 対象                                                                                                | 主なファイル                                                                                                                                                                                         |
-| ----------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `canvas/`   | キャンバス全体（空白ドラッグ＝範囲選択、パン、ズーム）                                              | `CanvasEventHandler.ts`                                                                                                                                                                              |
-| `controls/` | 変形コントロール（リサイズ・回転・頂点・接続）                                                      | `ControlEventHandler.ts`（ルーター。ストラテジの並びは `initializeGestureHandlerRegistry.ts`）, `transform/`, `vertex/`, `connection/`                                                               |
-| `menu/`     | メニュー系 UI（ツールバー・コンテキストメニュー・ObjectMenu・プロパティパネル・図形ライブラリなど） | `MenuEventHandler.ts`（ルーター。サブハンドラの正本は同ファイルの `MENU_HANDLERS`）, `ToolbarHandler.ts`, `ObjectMenuHandler.ts`, `PropertyPanelHandler.ts` ほか                                     |
-| `objects/`  | 図形・コネクター本体（移動・選択・テキスト編集起動・ラベル移動・線分移動）                          | `ObjectEventHandler.ts`, `ConnectorEventHandler.ts`（ルーター。サブハンドラの正本は同ファイルの `OBJECT_HANDLERS` / `CONNECTOR_HANDLERS`）, `ObjectClickHandler.ts`, `ConnectorClickHandler.ts` ほか |
+| ハンドラ群  | 対象                                                                                                | 主なファイル                                                                                                                                                                                                                                                                         |
+| ----------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `canvas/`   | キャンバス全体（空白ドラッグ＝範囲選択、パン、ズーム）                                              | `CanvasEventHandler.ts`                                                                                                                                                                                                                                                              |
+| `controls/` | 変形コントロール（リサイズ・回転・頂点・接続）                                                      | `ControlEventHandler.ts`（ルーター。ストラテジの並びは `initializeGestureHandlerRegistry.ts`）, `transform/`, `vertex/`, `connection/`                                                                                                                                               |
+| `menu/`     | メニュー系 UI（ツールバー・コンテキストメニュー・ObjectMenu・プロパティパネル・図形ライブラリなど） | `MenuEventHandler.ts`（ルーター。サブハンドラの正本は同ファイルの `MENU_HANDLERS`。`StencilLibraryItemHandler.ts` は自分のドラッグのフレームを同ファイルの `STENCIL_DRAG_HANDLERS` へさらに振り分ける）, `ToolbarHandler.ts`, `ObjectMenuHandler.ts`, `PropertyPanelHandler.ts` ほか |
+| `objects/`  | 図形・コネクター本体（移動・選択・テキスト編集起動・ラベル移動・線分移動）                          | `ObjectEventHandler.ts`, `ConnectorEventHandler.ts`（ルーター。サブハンドラの正本は同ファイルの `OBJECT_HANDLERS` / `CONNECTOR_HANDLERS`）, `ObjectClickHandler.ts`, `ConnectorClickHandler.ts` ほか                                                                                 |
 
 `ObjectEventHandler` は振り分けだけを行い、自分で持つのは全サブハンドラに共通の前処理だけ。
 開いているテキスト編集を確定し、`dragStart` ではドラッグで動かすものを決め
@@ -96,8 +96,8 @@
 ここまでがどの `supports` よりも前。`beforeDragStart` は、文書全体や選択に依存してドラッグの間に要るものを
 ドラッグにつき 1 回だけ調べる場所で、結果は開始時スナップショットの `extras` に自分の鍵で入れる
 （`controllers/utils/dragStartExtras.ts`）。`supports` は state を受け取るが読むだけで、毎フレーム呼ばれるので
-文書全体も選択も走査しない。`beforeDragStart` を呼ぶのは、配下にそれを呼ぶルーターだけで、今は `ObjectEventHandler` だけ。
-配下のハンドラーの 1 つが押下・クリック・ダブルクリックを、別の 1 つがフローに関わる移動ドラッグのフレームを受ける。
+文書全体も選択も走査しない。`beforeDragStart` を呼ぶのは、配下にそれを呼ぶルーターだけで、今は `ObjectEventHandler` と、`STENCIL_DRAG_HANDLERS` に対する `StencilLibraryItemHandler`。
+`ObjectEventHandler` の配下のハンドラーの 1 つが押下・クリック・ダブルクリックを、別の 1 つがフローに関わる移動ドラッグのフレームを受ける。
 どれも受けない移動ドラッグのイベントは既定の受け手 `ObjectMoveDragHandler` に渡す（配下のハンドラーには入っていない）。どのドラッグのハンドラーが受けるかは
 フレームごとに決まる。どのフレームも開始時スナップショットとポインタから計算するので、途中で受け手が変わっても結果は同じ。
 移動の計算（`handlers/objects/utils/moveDraggedSelection.ts`）と離したときの確定（`moveDragLifecycle.ts`）は共有で、
@@ -160,6 +160,15 @@ ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のド�
 フローへは位置に、箱の上端、次に左端の順で入れる。フローの外へ出した子はトップレベルの最前面へ、
 落とした位置のまま。トップレベルの図形をフローの外へ落とすのはただの移動。どの子も元の位置へ戻るドロップは開始時のスナップショットへ戻し、
 履歴を積まない。親か順序が変わったときは、`settleTransition` が積み直し後の位置で選択枠を作り直す（`refitSelectionFrameAfterFlowDrop`）。
+
+StencilLibrary からのドラッグも同じ規則でフローに入る。`StencilLibraryItemHandler` がドラッグを名付けた後、
+`STENCIL_DRAG_HANDLERS` に `beforeDragStart` を呼び、`StencilFlowDropHandler` が `StencilFlowDropFacts`
+（手前から順のフローと、プリセットが作る図形をフローが積めるか）を入れる。このハンドラーが受けるのは、
+フローがあり図形が積めるときに、Alt を押さずにフローの上にいるフレーム。入れ先は `resolveFlowDropTarget` で決め、
+ゴーストはポインタの位置のままでスナップしない。`drag.flowDrop` は移動ドラッグと同じく入れ先を載せる。
+それ以外のフレームは自由に置いてスナップし、`drag.flowDrop` を消す。`dragEnd` で図形を作り
+（`controllers/utils/addStencilObject.ts`）、`applyFlowDrop` が入れ先の位置に入れる。積むのは reducer の積み直し。
+ライブラリの項目のクリックはフローに入れない。
 
 滑走側の対になるのが `inertialScrolling` で、あえて別フィールドにしている。滑走中はポインタが下りて
 おらずドラッグも開いていないため、`drag` に混ぜると `dragStart` / `dragEnd` で対になって開閉する

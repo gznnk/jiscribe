@@ -1,10 +1,10 @@
 import type { ObjectFactoryRegistry } from "@jiscribe/doc/registries/ObjectFactoryRegistry";
 import type { BoundingBox } from "@jiscribe/geometry";
 
-import type { CanvasControllerState } from "../../../CanvasTypes";
-import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
+import { StencilFlowDropHandler } from "./StencilFlowDropHandler";
 import { EMPTY_SELECTION } from "../../../selection/CanvasSelection";
 import type { Stencil } from "../../../ui/objects/Stencil";
+import { addStencilObject } from "../../../utils/addStencilObject";
 import { claimDrag } from "../../../utils/claimDrag";
 import { closeStencilPopups } from "../../../utils/closeStencilPopups";
 import { commitTextEditIfNeeded } from "../../../utils/commitTextEditIfNeeded";
@@ -49,41 +49,18 @@ const calcObjectDimensions = (
 };
 
 /**
- * Adds a shape to the state according to the preset and returns a new CanvasControllerState.
- *
- * Adding an object always modifies the doc, so it is committed here, whether the
- * placement came from a click or a dragEnd (handleGesture's close-out never
- * advances the version itself).
+ * Sub-handlers of a drag off a StencilLibrary item. Drag frames none of them takes
+ * place the shape freely, as StencilLibraryItemHandler's own drag and dragEnd do.
  */
-const addObjectToState = (
-	state: CanvasControllerState,
-	preset: Stencil,
-	position: { x: number; y: number },
-	registries: ICanvasRegistries,
-): CanvasControllerState => {
-	const doc = registries.objectFactory.createDoc(
-		preset.objectType,
-		position,
-		preset.defaultOverrides,
-	);
-	const objectState = registries.objectMapper.toState(doc);
-
-	return {
-		...state,
-		objects: {
-			...state.objects,
-			[objectState.id]: objectState,
-		},
-		rootIds: [...state.rootIds, objectState.id],
-		selection: { objectIds: [objectState.id], part: null },
-		multiSelectGroup: null,
-		commitVersion: state.commitVersion + 1,
-	};
-};
+const STENCIL_DRAG_HANDLERS: readonly GestureHandler[] = [
+	StencilFlowDropHandler,
+];
 
 /**
  * Gesture handler for StencilLibrary items.
  * Handles dragging from the StencilLibrary (with edge scrolling) and center placement on press.
+ * A drag frame one of STENCIL_DRAG_HANDLERS supports (one over a flow) goes to it;
+ * the rest place the shape freely, snapping.
  */
 export const StencilLibraryItemHandler: GestureHandler = {
 	supports(event: CanvasEvent): boolean {
@@ -112,6 +89,14 @@ export const StencilLibraryItemHandler: GestureHandler = {
 			return nextState;
 		}
 
+		if (event.type === "drag" || event.type === "dragEnd") {
+			for (const handler of STENCIL_DRAG_HANDLERS) {
+				if (handler.supports(event, state)) {
+					return handler.handle(state, event, registries);
+				}
+			}
+		}
+
 		switch (event.type) {
 			case "click": {
 				// Shapes that don't support bounds drawing are placed at the viewport center;
@@ -126,7 +111,7 @@ export const StencilLibraryItemHandler: GestureHandler = {
 					// selection (see CanvasMode), so the draft has to be written back
 					// first or it rides over onto the shape just placed.
 					const committed = commitTextEditIfNeeded(state, registries);
-					const placed = addObjectToState(
+					const placed = addStencilObject(
 						committed,
 						preset,
 						{
@@ -171,7 +156,7 @@ export const StencilLibraryItemHandler: GestureHandler = {
 				// Commit any text edit and clear the selection before starting
 				// drag-and-drop, and drawing mode, regardless of shape type
 				const committed = commitTextEditIntoDragSnapshot(state, registries);
-				return claimDrag(
+				let claimed = claimDrag(
 					{
 						...committed,
 						mode: committed.mode.kind === "draw" ? NORMAL_MODE : committed.mode,
@@ -191,6 +176,12 @@ export const StencilLibraryItemHandler: GestureHandler = {
 					},
 					{ edgeScroll: true },
 				);
+				for (const handler of STENCIL_DRAG_HANDLERS) {
+					if (handler.beforeDragStart !== undefined) {
+						claimed = handler.beforeDragStart(claimed, event, registries);
+					}
+				}
+				return claimed;
 			}
 
 			case "drag": {
@@ -207,6 +198,7 @@ export const StencilLibraryItemHandler: GestureHandler = {
 							...drag,
 							ghostPosition: event.last,
 							snapFeedback: null,
+							flowDrop: undefined,
 						},
 					};
 				}
@@ -247,6 +239,7 @@ export const StencilLibraryItemHandler: GestureHandler = {
 								x: pos.x + result.delta.x,
 								y: pos.y + result.delta.y,
 							},
+							flowDrop: undefined,
 						},
 					},
 					{
@@ -266,7 +259,7 @@ export const StencilLibraryItemHandler: GestureHandler = {
 				if (drag?.kind !== "stencil") {
 					return state;
 				}
-				return addObjectToState(
+				return addStencilObject(
 					state,
 					drag.preset,
 					drag.ghostPosition,

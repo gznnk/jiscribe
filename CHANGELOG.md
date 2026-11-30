@@ -44,7 +44,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   restacks while the pointer is still down; the group stays at the corner it
   started at. A shape is put into a flow, reordered in it, taken out of it or
   moved to another flow by dragging it: a line shows where it will land, Alt
-  drops it free, and putting it back where it was records no history entry.
+  drops it free, and putting it back where it was records no history entry. A
+  shape dragged off the shape library and released over a flow is stacked in it
+  the same way.
 
 - **`getParent`: what holds an object, whether a group or a flow.** The new
   read op of `DocOps` returns the parent's `id` and its `childrenKind`

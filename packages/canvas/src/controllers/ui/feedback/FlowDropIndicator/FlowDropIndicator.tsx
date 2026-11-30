@@ -4,7 +4,7 @@ import { theme } from "../../../../foundation/theme/themeTokens";
 import type { FlowDropTarget } from "../../../CanvasTypes";
 
 type FlowDropIndicatorProps = {
-	/** Where the move drag would drop now; null draws nothing. */
+	/** Where the move or stencil drag would drop now; null draws nothing. */
 	target: FlowDropTarget | null;
 	zoom: number;
 };
@@ -14,7 +14,8 @@ const OUTLINE_WIDTH_PX = 1;
 const LINE_WIDTH_PX = 2;
 
 /**
- * Shows where a move drag would drop into a flow if released now: the flow's
+ * Shows where a move drag, or a drag off the StencilLibrary, would drop into a
+ * flow if released now: the flow's
  * outline, drawn as when it is selected or hovered, and the insertion line across
  * the room inside its padding at the place the objects would go. Transient, like
  * the snap guides: it rides on the drag and goes with it.

@@ -79,8 +79,8 @@ export const isEachStackableInFlow = (
 	});
 
 /**
- * The flows at the root, the front-most first: the drop targets a move drag
- * considers, read once at its dragStart.
+ * The flows at the root, the front-most first: the drop targets a move drag, or a
+ * drag off the StencilLibrary, considers, read once at its dragStart.
  *
  * @param rootIds - The canvas's root ids, back to front
  * @param objects - The object map the root ids name
@@ -172,16 +172,17 @@ export type FlowDropQuery = {
 	isAltHeld: boolean;
 	/** The flows to consider, the front-most first (collectFlowIds). */
 	flowIds: readonly string[];
-	/** The top-level objects the drag moves: the children kept in the target are counted without them. */
+	/** The top-level objects the drag moves: the children kept in the target are counted without them. Empty for a drag off the StencilLibrary, whose shape is not made yet. */
 	movedIds: readonly string[];
-	/** Whether every moved object is one a flow stacks, as the drag read it at dragStart (FlowDragFacts). */
+	/** Whether every moved object is one a flow stacks, as the drag read it at dragStart (FlowDragFacts, or StencilFlowDropFacts for the shape a stencil drag makes). */
 	isMovedStackable: boolean;
 	/** The drag's start state: the flows are not restacked while it lasts, so their children stand where it has them. */
 	objects: Readonly<Record<string, ObjectState>>;
 };
 
 /**
- * Where a release would put what a move drag moves: the front-most flow whose box
+ * Where a release would put what a move drag moves, or the shape a drag off the
+ * StencilLibrary makes: the front-most flow whose box
  * (its padding included) holds the pointer, unless Alt is held, there is no flow, or
  * something moved is not one a flow stacks. The place in it is before the first
  * child — the moved ones not counted — whose box's middle is below the pointer, at

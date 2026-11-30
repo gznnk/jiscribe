@@ -88,12 +88,12 @@ determine whether it should process the event. The registry holds exactly one ha
 `targetKind` (`controllers/registries/initializeGestureHandlerRegistry.ts`); where a kind needs finer splitting (by `targetId`, `data-action` / `data-part`, or event type), that
 handler is a router delegating to sub-handlers inside its own folder.
 
-| Handler group | Target                                                                                                              | Main files                                                                                                                                                                                                                                |
-| ------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `canvas/`     | The entire canvas (empty-space drag = range selection, pan, zoom)                                                   | `CanvasEventHandler.ts`                                                                                                                                                                                                                   |
-| `controls/`   | Transform controls (resize, rotate, vertex, connection)                                                             | `ControlEventHandler.ts` (router; the strategy order is in `initializeGestureHandlerRegistry.ts`), `transform/`, `vertex/`, `connection/`                                                                                                 |
-| `menu/`       | Menu UI (toolbar, context menu, ObjectMenu, properties panel, stencil library, and so on)                           | `MenuEventHandler.ts` (router; `MENU_HANDLERS` in the same file is the source of truth for its sub-handlers), `ToolbarHandler.ts`, `ObjectMenuHandler.ts`, `PropertyPanelHandler.ts`, and others                                          |
-| `objects/`    | Shapes and connectors themselves (move, select, launch text editing, drag a connector label or one of its segments) | `ObjectEventHandler.ts`, `ConnectorEventHandler.ts` (routers; `OBJECT_HANDLERS` / `CONNECTOR_HANDLERS` in the same files are the source of truth for their sub-handlers), `ObjectClickHandler.ts`, `ConnectorClickHandler.ts`, and others |
+| Handler group | Target                                                                                                              | Main files                                                                                                                                                                                                                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `canvas/`     | The entire canvas (empty-space drag = range selection, pan, zoom)                                                   | `CanvasEventHandler.ts`                                                                                                                                                                                                                                                                               |
+| `controls/`   | Transform controls (resize, rotate, vertex, connection)                                                             | `ControlEventHandler.ts` (router; the strategy order is in `initializeGestureHandlerRegistry.ts`), `transform/`, `vertex/`, `connection/`                                                                                                                                                             |
+| `menu/`       | Menu UI (toolbar, context menu, ObjectMenu, properties panel, stencil library, and so on)                           | `MenuEventHandler.ts` (router; `MENU_HANDLERS` in the same file is the source of truth for its sub-handlers; `StencilLibraryItemHandler.ts` routes its drag frames on to `STENCIL_DRAG_HANDLERS` in its own file), `ToolbarHandler.ts`, `ObjectMenuHandler.ts`, `PropertyPanelHandler.ts`, and others |
+| `objects/`    | Shapes and connectors themselves (move, select, launch text editing, drag a connector label or one of its segments) | `ObjectEventHandler.ts`, `ConnectorEventHandler.ts` (routers; `OBJECT_HANDLERS` / `CONNECTOR_HANDLERS` in the same files are the source of truth for their sub-handlers), `ObjectClickHandler.ts`, `ConnectorClickHandler.ts`, and others                                                             |
 
 `ObjectEventHandler` routes and does nothing else of its own beyond what every sub-handler shares:
 it commits an open text edit, and at a `dragStart` it settles what the drag moves
@@ -103,7 +103,7 @@ settles, once per drag, what depends on the whole document or the selection, fil
 snapshot's `extras` under a key of its own (`controllers/utils/dragStartExtras.ts`); `supports` takes
 the state, only reads it, and never walks the document or the selection, since it runs on every frame.
 Only a router that calls `beforeDragStart` on its sub-handlers calls it, which today is
-`ObjectEventHandler` alone. One of its sub-handlers takes the presses, clicks and double clicks, and
+`ObjectEventHandler`, and `StencilLibraryItemHandler` for `STENCIL_DRAG_HANDLERS`. One of `ObjectEventHandler`'s sub-handlers takes the presses, clicks and double clicks, and
 another the frames of a move drag that concern a flow; a move drag event none of them takes goes to
 `ObjectMoveDragHandler`, the default, which is not one of them. Which drag handler takes a frame is decided frame by frame, and since each frame is
 computed from the start snapshot and the pointer, a drag that changes hands midway ends as it would
@@ -180,6 +180,16 @@ dropped; a top-level shape dropped outside a flow is a plain move. A drop that p
 where it was restores the start snapshot and records no history entry. When the drop changed parents
 or order, `settleTransition` rebuilds the selection frame around where the reconcile stacked the shapes
 (`refitSelectionFrameAfterFlowDrop`).
+
+A drag off the StencilLibrary drops into a flow by the same rules. `StencilLibraryItemHandler` claims
+the drag and calls `beforeDragStart` on `STENCIL_DRAG_HANDLERS`, where `StencilFlowDropHandler` files
+`StencilFlowDropFacts`: the flows in front-to-back order and whether a flow stacks the shape the preset
+makes. It takes the frames spent over a flow with Alt up, when there is a flow and the shape is one it
+stacks: the target comes from `resolveFlowDropTarget`, the ghost stays on the pointer with no snap, and
+`drag.flowDrop` carries the target as it does for a move drag. Every other frame places freely and
+snaps, `drag.flowDrop` cleared. On `dragEnd` it makes the shape (`controllers/utils/addStencilObject.ts`)
+and `applyFlowDrop` puts it at the target's index; the reducer's settling stacks it. A click on a
+library item never stacks into a flow.
 
 `inertialScrolling` is the fling's counterpart and deliberately a separate field: no pointer is down
 and no drag is open during a fling, so folding it into `drag` would break its opening and

@@ -409,10 +409,10 @@ export const selectors = {
 	contextMenuAny:
 		'[data-id="context-menu"], [data-testid^="context-menu-callback:"]',
 
-	/** The insertion line a move drag shows where a release would drop into a flow; `data-index` holds the place. */
+	/** The insertion line a move drag, or a drag off the shape library, shows where a release would drop into a flow; `data-index` holds the place. */
 	flowDropLine: '[data-testid="flow-drop-line"]',
 
-	/** The outline of the flow a move drag would drop into; `data-flow-id` names it. */
+	/** The outline of the flow a move drag, or a drag off the shape library, would drop into; `data-flow-id` names it. */
 	flowDropTarget: '[data-testid="flow-drop-target"]',
 
 	/** Context-menu command item, such as bring-to-front or duplicate. */

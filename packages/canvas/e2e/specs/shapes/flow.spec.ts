@@ -21,6 +21,8 @@ import { selectors } from "../../support/selectors";
  *   showing where it goes before the release; Alt places it freely over the column
  * - dragging a shape inside a stacked group restacks what follows while the pointer is
  *   down, the group held where it began until the release
+ * - a shape dragged off the shape library is stacked where the line shows, a text
+ *   taking the column's inner width; Alt places it freely; one undo takes it back
  */
 
 type HarnessWindow = {
@@ -565,5 +567,180 @@ test.describe("flow", () => {
 			.poll(async () => (await boxOf(canvas, "text-2")).y)
 			.toBeGreaterThan(afterBefore.y + 90);
 		expectNear((await boxOf(canvas, "rect-2")).y, shapeBefore.y);
+	});
+
+	/**
+	 * Drags the shape library's `presetId` item to `to`, runs `inspect` with the
+	 * button still down, then releases. The library has to be open already.
+	 */
+	const dragFromLibrary = async (
+		canvas: CanvasDriver,
+		presetId: string,
+		to: { x: number; y: number },
+		inspect: () => Promise<void> = async () => {},
+		{ alt = false }: { alt?: boolean } = {},
+	) => {
+		const toScreen = canvas.toScreen(to);
+		// hover() presses from the item's own center, so the drag needs no measuring
+		await canvas.page
+			.locator(selectors.stencilLibraryPanelItem(presetId))
+			.hover();
+		await canvas.page.mouse.down();
+		if (alt) {
+			await canvas.page.keyboard.down("Alt");
+		}
+		try {
+			await canvas.page.mouse.move(toScreen.x, toScreen.y, { steps: 12 });
+			await inspect();
+		} finally {
+			await canvas.page.mouse.up();
+			if (alt) {
+				await canvas.page.keyboard.up("Alt");
+			}
+		}
+	};
+
+	test("stacks a shape dragged off the shape library where the line shows", async ({
+		canvas,
+	}) => {
+		await loadFlowDoc(canvas);
+		await canvas.openStencilLibrary();
+		const rectBefore = await boxOf(canvas, "rect-1");
+		const flowBefore = await boxOf(canvas, "flow-1");
+
+		await dragFromLibrary(
+			canvas,
+			"rect",
+			{ x: rectBefore.x + 200, y: rectBefore.y + 5 },
+			async () => {
+				await expect(
+					canvas.page.locator(selectors.flowDropLine),
+				).toHaveAttribute("data-index", "1");
+				await expect(
+					canvas.page.locator(selectors.flowDropTarget),
+				).toHaveAttribute("data-flow-id", "flow-1");
+			},
+		);
+
+		await expect(canvas.page.locator(selectors.flowDropLine)).toHaveCount(0);
+		// Read against the column, not the content origin: the drag passes the
+		// canvas's edge on its way in, which may scroll the view.
+		await expect
+			.poll(
+				async () =>
+					(await boxOf(canvas, "rect-1")).y - (await boxOf(canvas, "flow-1")).y,
+			)
+			.toBeGreaterThan(rectBefore.y - flowBefore.y + 30);
+		const [placedId] = await selectedIds(canvas.page);
+		const flowBox = await boxOf(canvas, "flow-1");
+		expectNear((await boxOf(canvas, placedId)).x, flowBox.x + FLOW.padding);
+		// Both boxes are read on each poll: the column restacks after the release.
+		await expect
+			.poll(async () => {
+				const placed = await boxOf(canvas, placedId);
+				return Math.abs(
+					(await boxOf(canvas, "rect-1")).y -
+						(placed.y + placed.height) -
+						FLOW.gap,
+				);
+			})
+			.toBeLessThanOrEqual(2);
+	});
+
+	test("places a shape off the shape library over the column without stacking it while Alt is held", async ({
+		canvas,
+	}) => {
+		await loadFlowDoc(canvas);
+		await canvas.openStencilLibrary();
+		const rectBefore = await boxOf(canvas, "rect-1");
+		const flowBefore = await boxOf(canvas, "flow-1");
+		const to = { x: rectBefore.x + 200, y: rectBefore.y + 5 };
+
+		await dragFromLibrary(
+			canvas,
+			"rect",
+			to,
+			async () => {
+				await expect(canvas.page.locator(selectors.flowDropLine)).toHaveCount(
+					0,
+				);
+			},
+			{ alt: true },
+		);
+
+		await expect.poll(() => selectedIds(canvas.page)).toHaveLength(1);
+		const [placedId] = await selectedIds(canvas.page);
+		// Read against the column: the drag may scroll the view on its way in.
+		const flowBox = await boxOf(canvas, "flow-1");
+		expect((await boxOf(canvas, placedId)).x - flowBox.x).toBeGreaterThan(
+			FLOW.padding + 20,
+		);
+		expectNear(flowBox.height, flowBefore.height);
+		expectNear(
+			(await boxOf(canvas, "rect-1")).y - flowBox.y,
+			rectBefore.y - flowBefore.y,
+		);
+	});
+
+	test("gives a text dragged off the shape library the column's inner width", async ({
+		canvas,
+	}) => {
+		await loadFlowDoc(canvas);
+		await canvas.openStencilLibrary();
+		const rectBefore = await boxOf(canvas, "rect-1");
+
+		await dragFromLibrary(canvas, "text", {
+			x: rectBefore.x + 200,
+			y: rectBefore.y + 5,
+		});
+
+		// The new text is selected: its outline is the box it now has.
+		await expect
+			.poll(async () => {
+				const box = await canvas.page
+					.locator(selectors.selectionOutline)
+					.first()
+					.boundingBox();
+				return box === null ? 0 : Math.round(box.width);
+			})
+			.toBeGreaterThanOrEqual(FLOW.width - 2 * FLOW.padding - 2);
+		const outline = await canvas.page
+			.locator(selectors.selectionOutline)
+			.first()
+			.boundingBox();
+		expect(outline?.width ?? 0).toBeLessThanOrEqual(
+			FLOW.width - 2 * FLOW.padding + 2,
+		);
+	});
+
+	test("takes a shape off the shape library back out of the column with one undo", async ({
+		canvas,
+	}) => {
+		await loadFlowDoc(canvas);
+		await canvas.openStencilLibrary();
+		const rectBefore = await boxOf(canvas, "rect-1");
+		const flowBefore = await boxOf(canvas, "flow-1");
+		const objectsBefore = (await canvas.captureObjects()).length;
+		await dragFromLibrary(canvas, "rect", {
+			x: rectBefore.x + 200,
+			y: rectBefore.y + 5,
+		});
+		await expect
+			.poll(async () => (await boxOf(canvas, "flow-1")).height)
+			.toBeGreaterThan(flowBefore.height + 30);
+
+		await canvas.undo();
+
+		await expect
+			.poll(async () =>
+				Math.abs((await boxOf(canvas, "flow-1")).height - flowBefore.height),
+			)
+			.toBeLessThanOrEqual(2);
+		// Read against the column: the drag may scroll the view on its way in.
+		expectNear(
+			(await boxOf(canvas, "rect-1")).y - (await boxOf(canvas, "flow-1")).y,
+			rectBefore.y - flowBefore.y,
+		);
+		expect((await canvas.captureObjects()).length).toBe(objectsBefore);
 	});
 });

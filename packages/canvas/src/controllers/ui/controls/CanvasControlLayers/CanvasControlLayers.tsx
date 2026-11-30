@@ -105,7 +105,11 @@ export const CanvasControlLayers = ({
 			<MarqueeRect rect={drag?.kind === "marquee" ? drag.rect : null} />
 			<SnapGuides snapFeedback={drag?.snapFeedback ?? null} zoom={zoom} />
 			<FlowDropIndicator
-				target={drag?.kind === "move" ? (drag.flowDrop?.target ?? null) : null}
+				target={
+					drag?.kind === "move" || drag?.kind === "stencil"
+						? (drag.flowDrop?.target ?? null)
+						: null
+				}
 				zoom={zoom}
 			/>
 			<AxisLockGuide
