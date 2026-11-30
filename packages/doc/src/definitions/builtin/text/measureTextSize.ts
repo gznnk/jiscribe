@@ -8,8 +8,9 @@ import { resolveDocBodyFont } from "../../../rules/text/object/resolveDocBodyFon
 
 /**
  * How many measured text boxes {@link measuredSizeCache} holds before it lets go of
- * the one used least recently. Enough for every text of a long document at once,
- * so settling its flows after an edit measures only the text the edit changed.
+ * the oldest one not read since it was last passed over. Enough for every text of a
+ * long document at once, so settling its flows after an edit measures only the text
+ * the edit changed.
  */
 export const TEXT_SIZE_CACHE_CAPACITY = 2000;
 
@@ -18,14 +19,34 @@ export const TEXT_SIZE_CACHE_CAPACITY = 2000;
  * text, the resolved font and the wrap width — and held with the measurement
  * generation they were taken under. Keyed by content rather than by the doc
  * object: a host applying ops to a copy of its document (a structuredClone'd
- * draft) hands over new objects for the same texts on every call. A Map keeps
- * insertion order, which is what lets the least recently used entry be the first
- * one.
+ * draft) hands over new objects for the same texts on every call.
+ *
+ * A Map keeps insertion order, so the oldest entry is the first one. A read only
+ * marks its entry (`isRead`) and leaves it where it is, a Map this size being slow
+ * to delete from and set again on every read; the mark is spent when the cache is
+ * full ({@link evictOneSize}).
  */
 const measuredSizeCache = new Map<
 	string,
-	{ generation: number; size: Dimensions }
+	{ generation: number; size: Dimensions; isRead: boolean }
 >();
+
+/**
+ * Lets go of one entry of a full cache: the oldest whose mark is not set. An entry
+ * read since it was last passed over is moved to the newest end with its mark
+ * cleared instead, so what is in use outlives what is not.
+ */
+const evictOneSize = (): void => {
+	// Ends within one pass over the entries: each one passed over loses its mark.
+	for (const [key, entry] of measuredSizeCache) {
+		measuredSizeCache.delete(key);
+		if (!entry.isRead) {
+			return;
+		}
+		entry.isRead = false;
+		measuredSizeCache.set(key, entry);
+	}
+};
 
 /**
  * The box a text draws, which is the whole of its size. The type's one measurement:
@@ -58,16 +79,16 @@ export const measureTextSize = (
 	const key = JSON.stringify([text, font, blockWidth ?? null]);
 	const generation = readTextMeasurementGeneration();
 	const cached = measuredSizeCache.get(key);
-	// Taken out either way: a hit goes back in at the most recent end, a stale one is replaced.
-	measuredSizeCache.delete(key);
 	if (cached !== undefined && cached.generation === generation) {
-		measuredSizeCache.set(key, cached);
+		cached.isRead = true;
 		return { ...cached.size };
 	}
 	const size = calcTextObjectFrameSize(text, font, blockWidth);
-	measuredSizeCache.set(key, { generation, size });
+	// A stale entry is taken out first, so its new size goes in at the newest end.
+	measuredSizeCache.delete(key);
+	measuredSizeCache.set(key, { generation, size, isRead: false });
 	if (measuredSizeCache.size > TEXT_SIZE_CACHE_CAPACITY) {
-		measuredSizeCache.delete(measuredSizeCache.keys().next().value as string);
+		evictOneSize();
 	}
 	return { ...size };
 };

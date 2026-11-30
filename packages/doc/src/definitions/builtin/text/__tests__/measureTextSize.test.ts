@@ -66,7 +66,7 @@ describe("measureTextSize", () => {
 		expect(measurement.count()).toBeGreaterThan(callsAfterWidth);
 	});
 
-	it("lets go of the least recently used size past its capacity", () => {
+	it("lets go of the oldest size not read again past its capacity", () => {
 		measureTextSize(blockText("the oldest entry"));
 		for (let index = 0; index < TEXT_SIZE_CACHE_CAPACITY; index += 1) {
 			measureTextSize(blockText(`filler ${index}`));
@@ -76,5 +76,22 @@ describe("measureTextSize", () => {
 		measureTextSize(blockText("the oldest entry"));
 
 		expect(measurement.count()).toBeGreaterThan(callsBefore);
+	});
+
+	it("keeps a size read again over older ones that were not", () => {
+		measureTextSize(blockText("read again"));
+		measureTextSize(blockText("never read again"));
+		measureTextSize(blockText("read again"));
+		for (let index = 0; index < TEXT_SIZE_CACHE_CAPACITY - 1; index += 1) {
+			measureTextSize(blockText(`second filler ${index}`));
+		}
+		const callsBefore = measurement.count();
+
+		measureTextSize(blockText("read again"));
+		const callsAfterKept = measurement.count();
+		measureTextSize(blockText("never read again"));
+
+		expect(callsAfterKept).toBe(callsBefore);
+		expect(measurement.count()).toBeGreaterThan(callsAfterKept);
 	});
 });
