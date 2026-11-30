@@ -202,6 +202,35 @@ describe("settleFlows", () => {
 		expect(readObject(doc, "flow-1").height).toBeUndefined();
 	});
 
+	it("is not run by an op that only reads", () => {
+		const doc = flowDoc();
+		docOps.addObjects(doc, [
+			{ type: "rect", x: 600, y: 0, width: 10, height: 10 },
+			{ type: "rect", x: 700, y: 0, width: 10, height: 10 },
+		]);
+		const groupId = docOps.groupObjects(doc, ["rect-2", "rect-3"]);
+		// Left unsettled, so a read that settled would show as a write.
+		readObject(doc, "flow-1").height = 1;
+		readObject(doc, "rect-1").x = 999;
+		const unsettled = structuredClone(doc);
+
+		docOps.getZOrder(doc, "rect-1");
+		docOps.getText(doc, "text-1");
+		docOps.getConnectors(doc, "rect-1");
+		docOps.getConnectedObjects(doc, "rect-1");
+		docOps.getParentGroup(doc, "rect-1");
+		docOps.getGroupMembers(doc, groupId);
+		docOps.getFlowOutline(doc, "flow-1");
+		docOps.getCombinedBounds(doc);
+		docOps.getObject(doc, "rect-1");
+		docOps.getObjectBounds(doc, "rect-1");
+		docOps.listObjects(doc);
+		docOps.findObjects(doc, {});
+		docOps.listTypes();
+
+		expect(doc).toEqual(unsettled);
+	});
+
 	it("takes the children along when the flow itself is moved", () => {
 		const doc = flowDoc();
 		const rect = boxOf(doc, "rect-1");

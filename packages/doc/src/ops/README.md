@@ -50,8 +50,9 @@ copying the doc. `translateObjects` ("measure every object first") and the
 
 Every op that writes then settles the document's flows (`settleFlows` in `flow.ts`): a
 flow's children are restacked and its height derived again, so no op has to know which of
-its edits a flow depends on. `createDocOps` adds this to every op without a read prefix
-(see "Reading"), so a new op gets it by being wired in.
+its edits a flow depends on. `createDocOps` builds the reads and the writes as two
+separate halves and adds this to every op of the write half, so a new op gets it by being
+wired into that half; an op left out of both halves, or put in both, does not compile.
 
 A read never writes, but it shares the other half of the contract: **naming an id that the
 document does not hold is an error, not an empty answer.** A caller asking about something
@@ -170,7 +171,8 @@ offering that type's own tools can point at them.
 2. Follow the two-phase rule above if it is a batch op, reusing `requireObjects` from
    `utils/objectAccess.ts` to resolve every id before writing
 3. Wire it into `DocOps` and `createDocOps` in `createDocOps.ts`, placing it next to its
-   counterpart so the pairing reads down the type
+   counterpart so the pairing reads down the type; in `createDocOps`, put it in the read
+   half or the write half by what it does, the write half settling the flows after it
 4. Export any new parameter or entry type from `index.ts`, then from `src/doc.ts`
 5. Cover it in the `__tests__/` file matching its `ops/` file, beside the counterpart it
    pairs with. For a batch op that means the happy path, atomicity on a mid-list failure,

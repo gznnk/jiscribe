@@ -143,9 +143,9 @@ import { createDocValidatorRegistry } from "../registries/ObjectDocValidatorRegi
  * op that writes what it reads, so a write always has its counterpart in view. The naming
  * rules that make the pairs guessable are in ops/README.md.
  *
- * Every op without that prefix ends by settling the document's flows (`settleFlows`): a
- * flow's children are restacked and its height derived again whatever the op changed, so
- * an edit that grows a paragraph pushes the ones below it down.
+ * Every op that writes ends by settling the document's flows (`settleFlows`): a flow's
+ * children are restacked and its height derived again whatever the op changed, so an edit
+ * that grows a paragraph pushes the ones below it down.
  */
 export type DocOps = {
 	/**
@@ -542,111 +542,134 @@ export type DocOps = {
 export const createDocOps = (config?: DocDefinitionsConfig): DocOps => {
 	const definitions = resolveDocDefinitions(config);
 	const validatorRegistry = createDocValidatorRegistry(config);
-	return settleFlowsAfterWrites(
-		{
-			addObject: (doc, type, params) =>
-				addObject(doc, type, params, definitions),
-			addObjects: (doc, entries) => addObjects(doc, entries, definitions),
-			connect: (doc, params) => connect(doc, params, definitions),
-			connectMany: (doc, entries) => connectMany(doc, entries, definitions),
-			deleteObjects: (doc, ids) => deleteObjects(doc, ids, definitions),
-			setPosition: (doc, id, params) =>
-				setPosition(doc, id, params, definitions),
-			setPositions: (doc, entries) => setPositions(doc, entries, definitions),
-			translateObjects: (doc, ids, deltaX, deltaY) =>
-				translateObjects(doc, ids, deltaX, deltaY, definitions),
-			resizeObject: (doc, id, params) =>
-				resizeObject(doc, id, params, definitions),
-			resizeObjects: (doc, entries) => resizeObjects(doc, entries, definitions),
-			setHeightMode: (doc, ids, params) =>
-				setHeightMode(doc, ids, params, definitions),
-			setStyle: (doc, ids, style) => setStyle(doc, ids, style, definitions),
-			setBackground,
-			setView,
-			setMeta: (doc, params) => setMeta(doc, params, definitions),
-			setExtraProps: (doc, id, extraProps) =>
-				setExtraProps(doc, id, extraProps, definitions),
-			replaceObject: (doc, id, replacement) =>
-				replaceObject(doc, id, replacement, validatorRegistry, definitions),
-			setInlineTextStyle: (doc, id, params) =>
-				setInlineTextStyle(doc, id, params, definitions),
-			setInlineTextStyles: (doc, entries) =>
-				setInlineTextStyles(doc, entries, definitions),
-			setRotation: (doc, ids, rotation) =>
-				setRotation(doc, ids, rotation, definitions),
-			setPoints: (doc, id, points) => setPoints(doc, id, points, definitions),
-			setPointsMany: (doc, entries) => setPointsMany(doc, entries, definitions),
-			reorderObjects: (doc, ids, placement) =>
-				reorderObjects(doc, ids, placement, definitions),
-			getZOrder: (doc, id) => getZOrder(doc, id, definitions),
-			setText: (doc, id, text, slot) =>
-				setText(doc, id, text, slot, definitions),
-			setTexts: (doc, entries) => setTexts(doc, entries, definitions),
-			getText: (doc, id, slot) => getText(doc, id, slot, definitions),
-			updateConnector: (doc, id, params) =>
-				updateConnector(doc, id, params, definitions),
-			updateConnectors: (doc, entries) =>
-				updateConnectors(doc, entries, definitions),
-			remapConnectPoints: (doc, ownerId, remap) =>
-				remapConnectPoints(doc, ownerId, remap, definitions),
-			getConnectors: (doc, id) => getConnectors(doc, id, definitions),
-			getConnectedObjects: (doc, id) =>
-				getConnectedObjects(doc, id, definitions),
-			alignObjects: (doc, ids, edge) =>
-				alignObjects(doc, ids, edge, definitions),
-			distributeObjects: (doc, ids, axis, spacing) =>
-				distributeObjects(doc, ids, axis, spacing, definitions),
-			layoutObjects: (doc, ids, params = {}) =>
-				layoutObjects(doc, ids, params, definitions),
-			routeConnectors: (doc, ids) => routeConnectors(doc, ids, definitions),
-			groupObjects: (doc, ids) => groupObjects(doc, ids, definitions),
-			dissolveGroup: (doc, id) => dissolveGroup(doc, id, definitions),
-			dissolveGroups: (doc, ids) => dissolveGroups(doc, ids, definitions),
-			addObjectsToGroup: (doc, groupId, ids) =>
-				addObjectsToGroup(doc, groupId, ids, definitions),
-			removeObjectsFromGroup: (doc, ids) =>
-				removeObjectsFromGroup(doc, ids, definitions),
-			getParentGroup: (doc, id) => getParentGroup(doc, id, definitions),
-			getGroupMembers: (doc, groupId) =>
-				getGroupMembers(doc, groupId, definitions),
-			placeInFlow: (doc, params) => placeInFlow(doc, params, definitions),
-			removeFromFlow: (doc, params) => removeFromFlow(doc, params, definitions),
-			getFlowOutline: (doc, flowId) => getFlowOutline(doc, flowId, definitions),
-			getCombinedBounds: (doc, ids) => getCombinedBounds(doc, ids, definitions),
-			getObject: (doc, id) => getObject(doc, id, definitions),
-			getObjectBounds: (doc, id) => getObjectBounds(doc, id, definitions),
-			listObjects: (doc) => listObjects(doc, definitions),
-			findObjects: (doc, filter) => findObjects(doc, filter, definitions),
-			listTypes: () => listTypes(definitions),
-		},
-		definitions,
-	);
+	// The ops that only read the document, handed back as they are.
+	const readOps = {
+		getZOrder: (doc, id) => getZOrder(doc, id, definitions),
+		getText: (doc, id, slot) => getText(doc, id, slot, definitions),
+		getConnectors: (doc, id) => getConnectors(doc, id, definitions),
+		getConnectedObjects: (doc, id) => getConnectedObjects(doc, id, definitions),
+		getParentGroup: (doc, id) => getParentGroup(doc, id, definitions),
+		getGroupMembers: (doc, groupId) =>
+			getGroupMembers(doc, groupId, definitions),
+		getFlowOutline: (doc, flowId) => getFlowOutline(doc, flowId, definitions),
+		getCombinedBounds: (doc, ids) => getCombinedBounds(doc, ids, definitions),
+		getObject: (doc, id) => getObject(doc, id, definitions),
+		getObjectBounds: (doc, id) => getObjectBounds(doc, id, definitions),
+		listObjects: (doc) => listObjects(doc, definitions),
+		findObjects: (doc, filter) => findObjects(doc, filter, definitions),
+		listTypes: () => listTypes(definitions),
+	} satisfies Partial<DocOps>;
+	// The ops that write it, each settling the document's flows once it has.
+	const writeOps = {
+		addObject: (doc, type, params) => addObject(doc, type, params, definitions),
+		addObjects: (doc, entries) => addObjects(doc, entries, definitions),
+		connect: (doc, params) => connect(doc, params, definitions),
+		connectMany: (doc, entries) => connectMany(doc, entries, definitions),
+		deleteObjects: (doc, ids) => deleteObjects(doc, ids, definitions),
+		setPosition: (doc, id, params) => setPosition(doc, id, params, definitions),
+		setPositions: (doc, entries) => setPositions(doc, entries, definitions),
+		translateObjects: (doc, ids, deltaX, deltaY) =>
+			translateObjects(doc, ids, deltaX, deltaY, definitions),
+		resizeObject: (doc, id, params) =>
+			resizeObject(doc, id, params, definitions),
+		resizeObjects: (doc, entries) => resizeObjects(doc, entries, definitions),
+		setHeightMode: (doc, ids, params) =>
+			setHeightMode(doc, ids, params, definitions),
+		setStyle: (doc, ids, style) => setStyle(doc, ids, style, definitions),
+		setBackground,
+		setView,
+		setMeta: (doc, params) => setMeta(doc, params, definitions),
+		setExtraProps: (doc, id, extraProps) =>
+			setExtraProps(doc, id, extraProps, definitions),
+		replaceObject: (doc, id, replacement) =>
+			replaceObject(doc, id, replacement, validatorRegistry, definitions),
+		setInlineTextStyle: (doc, id, params) =>
+			setInlineTextStyle(doc, id, params, definitions),
+		setInlineTextStyles: (doc, entries) =>
+			setInlineTextStyles(doc, entries, definitions),
+		setRotation: (doc, ids, rotation) =>
+			setRotation(doc, ids, rotation, definitions),
+		setPoints: (doc, id, points) => setPoints(doc, id, points, definitions),
+		setPointsMany: (doc, entries) => setPointsMany(doc, entries, definitions),
+		reorderObjects: (doc, ids, placement) =>
+			reorderObjects(doc, ids, placement, definitions),
+		setText: (doc, id, text, slot) => setText(doc, id, text, slot, definitions),
+		setTexts: (doc, entries) => setTexts(doc, entries, definitions),
+		updateConnector: (doc, id, params) =>
+			updateConnector(doc, id, params, definitions),
+		updateConnectors: (doc, entries) =>
+			updateConnectors(doc, entries, definitions),
+		remapConnectPoints: (doc, ownerId, remap) =>
+			remapConnectPoints(doc, ownerId, remap, definitions),
+		alignObjects: (doc, ids, edge) => alignObjects(doc, ids, edge, definitions),
+		distributeObjects: (doc, ids, axis, spacing) =>
+			distributeObjects(doc, ids, axis, spacing, definitions),
+		layoutObjects: (doc, ids, params = {}) =>
+			layoutObjects(doc, ids, params, definitions),
+		routeConnectors: (doc, ids) => routeConnectors(doc, ids, definitions),
+		groupObjects: (doc, ids) => groupObjects(doc, ids, definitions),
+		dissolveGroup: (doc, id) => dissolveGroup(doc, id, definitions),
+		dissolveGroups: (doc, ids) => dissolveGroups(doc, ids, definitions),
+		addObjectsToGroup: (doc, groupId, ids) =>
+			addObjectsToGroup(doc, groupId, ids, definitions),
+		removeObjectsFromGroup: (doc, ids) =>
+			removeObjectsFromGroup(doc, ids, definitions),
+		placeInFlow: (doc, params) => placeInFlow(doc, params, definitions),
+		removeFromFlow: (doc, params) => removeFromFlow(doc, params, definitions),
+	} satisfies Partial<DocOps>;
+	return joinDocOps(readOps, settleFlowsAfterWrites(writeOps, definitions));
 };
 
-/** The prefixes that mark an op that only reads (see ops/README.md, "Reading"). */
-const READ_OP_NAME = /^(get|list|find)[A-Z]/;
+/**
+ * What {@link joinDocOps} requires of the two halves beyond being ops of DocOps: no op
+ * in both, and none in neither. Resolves to `unknown` when they hold, and otherwise to a
+ * record naming the offending ops, which the write half then fails to match.
+ */
+type DocOpsPartition<
+	ReadOps extends Partial<DocOps>,
+	WriteOps extends Partial<DocOps>,
+> = [keyof ReadOps & keyof WriteOps] extends [never]
+	? [Exclude<keyof DocOps, keyof ReadOps | keyof WriteOps>] extends [never]
+		? unknown
+		: {
+				opsInNeitherHalf: Exclude<keyof DocOps, keyof ReadOps | keyof WriteOps>;
+			}
+	: { opsInBothHalves: keyof ReadOps & keyof WriteOps };
 
 /**
- * Every op of `ops` but the reads, made to settle the document's flows once it has
- * written (settleFlows). Decided by the op's name rather than listed, so an op added
- * later settles as well; a write that throws has written nothing and settles nothing.
+ * The two halves of {@link createDocOps} as the one DocOps they make up. Typed so that
+ * an op left out of both, or put in both, does not compile (DocOpsPartition): every op
+ * is placed in one half or the other on purpose.
  */
-const settleFlowsAfterWrites = (
-	ops: DocOps,
+const joinDocOps = <
+	ReadOps extends Partial<DocOps>,
+	WriteOps extends Partial<DocOps>,
+>(
+	readOps: ReadOps,
+	writeOps: WriteOps & DocOpsPartition<ReadOps, WriteOps>,
+): DocOps => ({ ...readOps, ...writeOps }) as DocOps;
+
+/** An op that takes the document it acts on first, as every writing op does. */
+type DocWriteOp = (doc: CanvasDoc, ...args: never[]) => unknown;
+
+/**
+ * Each op given, made to settle the document's flows once it has written
+ * (settleFlows); a write that throws has written nothing and settles nothing.
+ *
+ * @param ops - The ops that write the document, and only those: a read handed in here
+ *   would rewrite the flows of the document it was asked about
+ */
+const settleFlowsAfterWrites = <WriteOps extends Record<string, DocWriteOp>>(
+	ops: WriteOps,
 	definitions: ReturnType<typeof resolveDocDefinitions>,
-): DocOps => {
-	const settlingOps: Record<string, unknown> = {};
-	for (const [name, op] of Object.entries(ops) as [
-		string,
-		(doc: CanvasDoc, ...args: never[]) => unknown,
-	][]) {
-		settlingOps[name] = READ_OP_NAME.test(name)
-			? op
-			: (doc: CanvasDoc, ...args: never[]) => {
-					const result = op(doc, ...args);
-					settleFlows(doc, definitions);
-					return result;
-				};
+): WriteOps => {
+	const settlingOps: Record<string, DocWriteOp> = {};
+	for (const [name, op] of Object.entries(ops)) {
+		settlingOps[name] = (doc, ...args) => {
+			const result = op(doc, ...args);
+			settleFlows(doc, definitions);
+			return result;
+		};
 	}
-	return settlingOps as DocOps;
+	return settlingOps as WriteOps;
 };
