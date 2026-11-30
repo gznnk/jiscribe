@@ -233,12 +233,14 @@ export type { FlowDoc } from "./model/objects/primitives/flow/FlowDoc";
 export {
 	FLOW_DEFAULT_GAP,
 	FLOW_DEFAULT_PADDING,
-	FLOW_EMPTY_CONTENT_HEIGHT,
 	FLOW_MIN_INNER_WIDTH,
 	FLOW_MIN_WIDTH,
 	readFlowSpacing,
 } from "./model/objects/primitives/flow/FlowDoc";
-export { calcFlowLayout } from "./model/objects/primitives/flow/calcFlowLayout";
+export {
+	calcFlowLayout,
+	FLOW_EMPTY_CONTENT_HEIGHT,
+} from "./model/objects/primitives/flow/calcFlowLayout";
 export type {
 	FlowLayout,
 	FlowLayoutFrame,
@@ -262,6 +264,7 @@ export {
 	type GetZOrderResult,
 	type EdgeAnchorHandle,
 	type EdgeAnchorSide,
+	FLOW_OUTLINE_TEXT_LENGTH,
 	type FlowOutlineEntry,
 	type InlineTextStyleParams,
 	LAYERED_LAYOUT_DEFAULTS,
@@ -276,6 +279,7 @@ export {
 	type Point,
 	type Rect,
 	type RemappedConnectorEnd,
+	REMOVED_FROM_FLOW_OFFSET,
 	type RemoveFromFlowParams,
 	type RemoveObjectsFromGroupResult,
 	type ResizeObjectEntry,

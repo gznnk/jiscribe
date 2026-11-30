@@ -1,3 +1,4 @@
+import { calcFlowLayout } from "./calcFlowLayout";
 import type { ObjectDoc } from "../../base/ObjectDoc";
 import type { CreateObjectType } from "../../types/CreateObjectType";
 import type { ObjectFeatures } from "../../types/ObjectFeatures";
@@ -52,22 +53,31 @@ export const FLOW_MIN_WIDTH = 80;
  */
 export const FLOW_MIN_INNER_WIDTH = 40;
 
-/** Height of the content area of a flow stacking nothing, in px, kept for the placeholder drawn there. */
-export const FLOW_EMPTY_CONTENT_HEIGHT = 40;
-
 /** `padding` a flow states none for, in px. */
 export const FLOW_DEFAULT_PADDING = 24;
 
 /** `gap` a flow states none for, in px. */
 export const FLOW_DEFAULT_GAP = 16;
 
+/** `width` a new flow is created at, in px. */
+const FLOW_DEFAULT_WIDTH = 720;
+
 /** The creation defaults: an empty column, its height the one settleFlows derives for it. */
 export const FLOW_DOC_DEFAULTS: Omit<FlowDoc, "id"> = {
 	type: "flow",
 	x: 0,
 	y: 0,
-	width: 720,
-	height: 2 * FLOW_DEFAULT_PADDING + FLOW_EMPTY_CONTENT_HEIGHT,
+	width: FLOW_DEFAULT_WIDTH,
+	height: calcFlowLayout(
+		{
+			x: 0,
+			y: 0,
+			width: FLOW_DEFAULT_WIDTH,
+			padding: FLOW_DEFAULT_PADDING,
+			gap: FLOW_DEFAULT_GAP,
+		},
+		[],
+	).height,
 	padding: FLOW_DEFAULT_PADDING,
 	gap: FLOW_DEFAULT_GAP,
 	children: [] as ObjectDoc[],

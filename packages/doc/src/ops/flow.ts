@@ -1,16 +1,14 @@
 import { EPSILON, type Rect } from "@jiscribe/geometry";
 
-import { DocOperationError } from "./errors";
 import { isFlowObject, isRotatedGroup } from "./utils/flowMembership";
+import { requireFlow, requireFlowIndex } from "./utils/flowPlacement";
 import { requireFiniteNumber } from "./utils/numberArgs";
 import {
 	findRepeatedIds,
 	isInFlow,
-	type ObjectLocation,
 	type ObjectRecord,
 	readChildren,
 	rejectIds,
-	requireObject,
 	requireObjects,
 } from "./utils/objectAccess";
 import {
@@ -27,32 +25,13 @@ import { readFlowSpacing } from "../model/objects/primitives/flow/FlowDoc";
 import { TextFeatures } from "../model/objects/primitives/text/TextDoc";
 
 /** Room left between a flow's right edge and what {@link removeFromFlow} takes out of it, in px. */
-const REMOVED_FROM_FLOW_OFFSET = 40;
+export const REMOVED_FROM_FLOW_OFFSET = 40;
 
 /** How many characters of an object's text {@link getFlowOutline} reports. */
-const FLOW_OUTLINE_TEXT_LENGTH = 80;
+export const FLOW_OUTLINE_TEXT_LENGTH = 80;
 
 const readNumber = (value: unknown): number =>
 	typeof value === "number" && Number.isFinite(value) ? value : 0;
-
-/**
- * Read `id` as a flow, failing when it is something else.
- *
- * @throws {@link DocOperationError} when the id is missing or names another type
- */
-export const requireFlow = (
-	doc: CanvasDoc,
-	id: string,
-	definitions: DocDefinitions,
-): ObjectLocation & { children: ObjectDoc[] } => {
-	const location = requireObject(doc, id, definitions);
-	if (!isFlowObject(location.object, definitions)) {
-		throw new DocOperationError(
-			`${id} is "${location.object.type}", not a flow`,
-		);
-	}
-	return { ...location, children: readChildren(location.object, definitions) };
-};
 
 /**
  * Put a text the flow holds into the block layout at the flow's inner width, which is
@@ -136,28 +115,6 @@ export const settleFlows = (
 			settleFlow(object, definitions);
 		}
 	}
-};
-
-/**
- * Check `index` as a position in a list of `length` entries, an insertion point
- * included.
- *
- * @param index - The position asked for; undefined means the end
- * @returns The position to insert at
- */
-export const requireFlowIndex = (
-	index: number | undefined,
-	length: number,
-): number => {
-	if (index === undefined) {
-		return length;
-	}
-	if (!Number.isInteger(index) || index < 0 || index > length) {
-		throw new DocOperationError(
-			`index must be a whole number from 0 to ${length}, got ${String(index)}`,
-		);
-	}
-	return index;
 };
 
 /** What {@link placeInFlow} puts where. */
@@ -251,7 +208,8 @@ export type RemoveFromFlowParams = {
 	/** Children of a flow to take out, in the order they are to be laid out in; each at most once. */
 	ids: readonly string[];
 	/**
-	 * Left edge, in px, of the column they are laid out in; omitted puts it 40px right
+	 * Left edge, in px, of the column they are laid out in; omitted puts it
+	 * {@link REMOVED_FROM_FLOW_OFFSET} right
 	 * of the first id's flow.
 	 */
 	x?: number;
@@ -332,7 +290,7 @@ export type FlowOutlineEntry = {
 	index: number;
 	/** The box it is stacked by, its rotation applied; null for a type this instance does not know. */
 	bounds: Rect | null;
-	/** The first 80 characters of its text as plain characters; null for a type holding none (a group included). */
+	/** The start of its text as plain characters, {@link FLOW_OUTLINE_TEXT_LENGTH} characters at most; null for a type holding none (a group included). */
 	text: string | null;
 };
 

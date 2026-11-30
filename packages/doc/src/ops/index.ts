@@ -15,8 +15,10 @@ export {
 } from "./create";
 export { type DeleteObjectsResult } from "./delete";
 export {
+	FLOW_OUTLINE_TEXT_LENGTH,
 	type FlowOutlineEntry,
 	type PlaceInFlowParams,
+	REMOVED_FROM_FLOW_OFFSET,
 	type RemoveFromFlowParams,
 	settleFlows,
 } from "./flow";

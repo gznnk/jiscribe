@@ -418,6 +418,19 @@ describe("ops on a flow's children and on a flow", () => {
 		);
 	});
 
+	it("resizes a flow and a child of it named in one call", () => {
+		const doc = flowDoc();
+
+		docOps.resizeObjects(doc, [
+			{ id: "flow-1", width: 300 },
+			{ id: "rect-1", width: 50 },
+		]);
+
+		expect(readObject(doc, "flow-1").width).toBe(300);
+		expect(boxOf(doc, "rect-1").width).toBe(50);
+		expect(readObject(doc, "text-1").width).toBe(260);
+	});
+
 	it("refuses a padding or gap out of range through setExtraProps", () => {
 		const doc = flowDoc();
 
@@ -427,9 +440,9 @@ describe("ops on a flow's children and on a flow", () => {
 		expect(() => docOps.setExtraProps(doc, "flow-1", { gap: -1 })).toThrow(
 			"flow-1.gap must be >= 0",
 		);
-		expect(() =>
-			docOps.setExtraProps(doc, "flow-1", { children: [] }),
-		).toThrow();
+		expect(() => docOps.setExtraProps(doc, "flow-1", { children: [] })).toThrow(
+			'extraProps on "flow-1" must not carry "children": this type\'s own properties are "padding", "gap"',
+		);
 	});
 
 	it("turns a flow's shape, refusing a flow and a group the flow stacks", () => {
@@ -646,6 +659,15 @@ describe("placeInFlow", () => {
 		).toThrow("index must be a whole number from 0 to 2, got 3");
 	});
 
+	it("refuses an id given more than once", () => {
+		const doc = flowDoc();
+		docOps.addObject(doc, "rect", { x: 600, y: 0, width: 10, height: 10 });
+
+		expect(() =>
+			docOps.placeInFlow(doc, { flowId: "flow-1", ids: ["rect-2", "rect-2"] }),
+		).toThrow("rect-2: given more than once");
+	});
+
 	it("refuses what a flow cannot stack, having moved nothing", () => {
 		const doc = flowDoc();
 		docOps.addObject(doc, "flow", { x: 600, y: 0 });
@@ -715,6 +737,27 @@ describe("removeFromFlow", () => {
 		docOps.removeFromFlow(doc, { ids: ["rect-1"], x: 5, y: 6 });
 
 		expect(boxOf(doc, "rect-1")).toMatchObject({ x: 5, y: 6 });
+	});
+
+	it("refuses an id given more than once", () => {
+		expect(() =>
+			docOps.removeFromFlow(flowDoc(), { ids: ["rect-1", "rect-1"] }),
+		).toThrow("rect-1: given more than once");
+	});
+
+	it("refuses an x or y that is not finite", () => {
+		const doc = flowDoc();
+
+		expect(() =>
+			docOps.removeFromFlow(doc, { ids: ["rect-1"], x: Number.NaN }),
+		).toThrow("x must be a finite number, got NaN");
+		expect(() =>
+			docOps.removeFromFlow(doc, {
+				ids: ["rect-1"],
+				y: Number.POSITIVE_INFINITY,
+			}),
+		).toThrow("y must be a finite number, got Infinity");
+		expect(flowChildIds(doc, "flow-1")).toContain("rect-1");
 	});
 
 	it("refuses an object not stacked in a flow", () => {

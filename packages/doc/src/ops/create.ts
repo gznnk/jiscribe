@@ -1,7 +1,6 @@
 import { calcPolyBoundingBox, type Point } from "@jiscribe/geometry";
 
 import { DocOperationError } from "./errors";
-import { requireFlow, requireFlowIndex } from "./flow";
 import { batchItemError } from "./utils/batchErrors";
 import { quoteNames } from "./utils/errorText";
 import {
@@ -9,8 +8,13 @@ import {
 	declaresExtraKey,
 	isBlockLayoutText,
 } from "./utils/extraFields";
+import { requireFlowIndex, requireLocatedFlow } from "./utils/flowPlacement";
 import { type AllocateId, createIdAllocator } from "./utils/ids";
-import type { ObjectRecord } from "./utils/objectAccess";
+import {
+	locateObjects,
+	type ObjectLocation,
+	type ObjectRecord,
+} from "./utils/objectAccess";
 import type { DocDefinitions } from "./utils/objectGeometry";
 import { requireValidObjectDoc } from "./utils/objectValidation";
 import { requirePolyPoints } from "./utils/polyFields";
@@ -477,6 +481,7 @@ type StagedInsertion = { siblings: ObjectDoc[]; index: number };
  * Settle where one entry lands, writing nothing: the root's end, or the place in a
  * flow its `flow` names.
  *
+ * @param locatedFlows - What {@link locateEntryFlows} found for the call's entries
  * @param childCountByFlow - How many children each flow will hold once the entries
  *   planned before this one land, keyed by the flow's `children`; updated here, so the
  *   index of an entry is read against the flow as the entries before it left it
@@ -484,6 +489,7 @@ type StagedInsertion = { siblings: ObjectDoc[]; index: number };
 const planInsertion = (
 	doc: CanvasDoc,
 	entry: AddObjectEntry,
+	locatedFlows: ReadonlyMap<string, ObjectLocation>,
 	childCountByFlow: Map<ObjectDoc[], number>,
 	definitions: DocDefinitions,
 ): StagedInsertion => {
@@ -495,11 +501,29 @@ const planInsertion = (
 			`a flow sits at the root only and cannot be stacked in flow "${entry.flow.id}"`,
 		);
 	}
-	const { children } = requireFlow(doc, entry.flow.id, definitions);
+	const { children } = requireLocatedFlow(
+		locatedFlows,
+		entry.flow.id,
+		definitions,
+	);
 	const childCount = childCountByFlow.get(children) ?? children.length;
 	const index = requireFlowIndex(entry.flow.index, childCount);
 	childCountByFlow.set(children, childCount + 1);
 	return { siblings: children, index };
+};
+
+/** Every flow the entries name, located in one walk of the tree however many entries name each. */
+const locateEntryFlows = (
+	doc: CanvasDoc,
+	entries: readonly AddObjectEntry[],
+	definitions: DocDefinitions,
+): Map<string, ObjectLocation> => {
+	const flowIds = new Set(
+		entries.flatMap(({ flow }) => (flow === undefined ? [] : [flow.id])),
+	);
+	return flowIds.size === 0
+		? new Map()
+		: locateObjects(doc, flowIds, definitions);
 };
 
 /** Put each built object where its plan says, in the order given. */
@@ -561,9 +585,11 @@ export const addObject = (
 		definitions,
 		createIdAllocator(doc),
 	);
+	const entry = { type, ...params };
 	const insertion = planInsertion(
 		doc,
-		{ type, ...params },
+		entry,
+		locateEntryFlows(doc, [entry], definitions),
 		new Map(),
 		definitions,
 	);
@@ -596,6 +622,7 @@ export const addObjects = (
 	definitions: DocDefinitions,
 ): string[] => {
 	const allocateId = createIdAllocator(doc);
+	const locatedFlows = locateEntryFlows(doc, entries, definitions);
 	const childCountByFlow = new Map<ObjectDoc[], number>();
 	const staged: ObjectDoc[] = [];
 	const insertions: StagedInsertion[] = [];
@@ -605,7 +632,9 @@ export const addObjects = (
 			staged.push(
 				buildObject(type, params as AddObjectParams, definitions, allocateId),
 			);
-			insertions.push(planInsertion(doc, entry, childCountByFlow, definitions));
+			insertions.push(
+				planInsertion(doc, entry, locatedFlows, childCountByFlow, definitions),
+			);
 		} catch (error) {
 			throw batchItemError("entries", index, type, error);
 		}

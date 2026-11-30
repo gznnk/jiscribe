@@ -1,6 +1,7 @@
 import type { Dimensions, Point } from "@jiscribe/geometry";
 
-import { FLOW_EMPTY_CONTENT_HEIGHT } from "./FlowDoc";
+/** Height of the content area of a flow stacking nothing, in px, kept for the placeholder drawn there. */
+export const FLOW_EMPTY_CONTENT_HEIGHT = 40;
 
 /** The fields of a flow its children are stacked by, all in world px. */
 export type FlowLayoutFrame = {

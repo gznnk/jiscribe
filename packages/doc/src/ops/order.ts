@@ -144,7 +144,7 @@ export type GetZOrderResult = {
  * Where an object stands in the stacking order — the reading behind
  * {@link reorderObjects}, and what says whether a "front" call would change anything.
  *
- * @param doc - Searched but not modified, group children included
+ * @param doc - Searched but not modified, containers' children included
  * @param id - Id of the object to locate; must exist in the root tree
  * @param definitions - Type table deciding which objects are containers
  * @returns Its position and how many objects share that parent. Both are counted within
