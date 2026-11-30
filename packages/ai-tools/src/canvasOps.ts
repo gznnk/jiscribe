@@ -280,7 +280,7 @@ export type AiDocOp =
 	| {
 			kind: "removeFromFlow";
 			ids: string[];
-			/** Left edge of the column they are laid out in; omitted puts it 40px right of the flow */
+			/** Left edge of the column they are laid out in; omitted puts it {@link import("@jiscribe/doc").REMOVED_FROM_FLOW_OFFSET} px right of the flow */
 			x?: number;
 			/** Top edge of that column; omitted keeps the first id's top */
 			y?: number;

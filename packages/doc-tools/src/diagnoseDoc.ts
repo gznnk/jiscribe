@@ -850,8 +850,9 @@ const readFinding = (
  * with it, as the flow stacks it — runs over the padding or out of the flow, the
  * flow keeping it unshrunk, and is a warning
  * ({@link import("./flowOverflow").diagnoseFlowOverflow}). The flows are read as
- * the document stands: settle them first (`settleFlows`) when it may have been
- * written by something that does not.
+ * the document stands: settle them first
+ * ({@link import("./settleStandardFlows").settleStandardFlows}) when it may have
+ * been written by something that does not.
  *
  * What a reader cannot see as drawn is a warning too: an svg whose markup
  * refers to an id an svg drawn before it also defines, the two sharing one page

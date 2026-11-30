@@ -4,12 +4,18 @@ import {
 	ARROW_SCALE_MAX,
 	ARROW_SCALE_MIN,
 	AUTO_COLOR,
+	builtinObjectDocDefinitions,
 	DEFAULT_ARROW_SCALE,
 	DEFAULT_FILL,
 	DEFAULT_FILL_OPACITY,
 	DEFAULT_STROKE_OPACITY,
 	DEFAULT_STROKE_WIDTH,
 	FILL_STYLE_KEYS,
+	FLOW_DEFAULT_GAP,
+	FLOW_DEFAULT_PADDING,
+	FLOW_EMPTY_CONTENT_HEIGHT,
+	FLOW_MIN_INNER_WIDTH,
+	FLOW_MIN_WIDTH,
 	hasLabelFill,
 	OPACITY_MAX,
 	OPACITY_MIN,
@@ -48,34 +54,46 @@ const handwrittenDefs = JSON.parse(
  */
 const LABEL_BOX_SHAPE_DEF_NAME = "LabelBoxShapeDoc";
 
-/** The bound and default facts of one shared style property, read off `@jiscribe/doc`. */
-type SharedStyleFacts = {
+/**
+ * The facts of one property of a handwritten $def that `@jiscribe/doc` holds:
+ * its bounds, its default, and a sentence built from the doc's constants. The
+ * template carries only the prose around them.
+ */
+type TemplatePropertyFacts = {
 	minimum?: number;
 	maximum?: number;
-	default: unknown;
+	/** Written as the schema `default` and appended to the description as "Default: …"; omitted for a property with none */
+	default?: unknown;
+	/** A sentence appended to the template's description, for a fact the bounds cannot carry */
+	note?: string;
 };
 
 /** The arrowheads' size, which the two arrow-carrying defs state inline. */
-const ARROW_SCALE_FACTS: SharedStyleFacts = {
+const ARROW_SCALE_FACTS: TemplatePropertyFacts = {
 	minimum: ARROW_SCALE_MIN,
 	maximum: ARROW_SCALE_MAX,
 	default: DEFAULT_ARROW_SCALE,
 };
 
+/** The size a flow is created at, which its `width` description states. */
+const FLOW_CREATION_DEFAULTS = builtinObjectDocDefinitions.flow.defaults;
+
 /**
- * Bounds and defaults of the shared style defs, keyed by def and property — and
- * of the arrow group, which has no def of its own and is written into the two
- * defs that carry it. The template carries only the prose for these: the numbers
- * and the default colors are the doc package's constants, so the schema cannot
- * drift from what the validators and renderers hold.
+ * Bounds, defaults and the number-bearing sentences of the handwritten defs, keyed
+ * by def and property: the shared style defs, the arrow group (which has no def of
+ * its own and is written into the two defs that carry it), and the flow's spacing
+ * and size. The template carries only the prose for these: the numbers and the
+ * default colors are the doc package's constants, so the schema cannot drift from
+ * what the validators and renderers hold.
  */
-const SHARED_STYLE_FACTS: Record<
+const TEMPLATE_PROPERTY_FACTS: Record<
 	| "StrokeStyle"
 	| "FillStyle"
 	| "PolylineDoc"
 	| "ConnectorDoc"
+	| "FlowDoc"
 	| typeof LABEL_BOX_SHAPE_DEF_NAME,
-	Record<string, SharedStyleFacts>
+	Record<string, TemplatePropertyFacts>
 > = {
 	StrokeStyle: {
 		stroke: { default: AUTO_COLOR },
@@ -98,21 +116,38 @@ const SHARED_STYLE_FACTS: Record<
 	ConnectorDoc: { arrowScale: ARROW_SCALE_FACTS },
 	// Omitted, a caption's background is the knockout an "auto" one is drawn with.
 	[LABEL_BOX_SHAPE_DEF_NAME]: { labelFill: { default: AUTO_COLOR } },
+	FlowDoc: {
+		// Required, so it has no default: the creation size is told instead
+		width: {
+			minimum: FLOW_MIN_WIDTH,
+			note: `At least ${FLOW_MIN_WIDTH}. ${describeOmittedSize(FLOW_CREATION_DEFAULTS?.width)}`,
+		},
+		height: {
+			minimum: 0,
+			note: `A flow stacking nothing is 2 * padding + ${FLOW_EMPTY_CONTENT_HEIGHT}.`,
+		},
+		padding: {
+			minimum: 0,
+			note: `At most (width - ${FLOW_MIN_INNER_WIDTH}) / 2.`,
+			default: FLOW_DEFAULT_PADDING,
+		},
+		gap: { minimum: 0, default: FLOW_DEFAULT_GAP },
+	},
 };
 
 /**
- * Writes {@link SHARED_STYLE_FACTS} into the parsed template, in place, before
+ * Writes {@link TEMPLATE_PROPERTY_FACTS} into the parsed template, in place, before
  * anything reads it: the per-type defaults comparison (isBoxShapeCompatible) and
  * the override nodes both read the shared defaults off `handwrittenDefs`.
  *
  * @param defs - The parsed template; a property the facts name must exist there with its prose and carry none of the facts itself
  */
-function applySharedStyleFacts(defs: Record<string, JsonSchemaNode>): void {
-	for (const [defName, facts] of Object.entries(SHARED_STYLE_FACTS)) {
+function applyTemplatePropertyFacts(
+	defs: Record<string, JsonSchemaNode>,
+): void {
+	for (const [defName, facts] of Object.entries(TEMPLATE_PROPERTY_FACTS)) {
 		const props = defs[defName].properties as Record<string, JsonSchemaNode>;
-		for (const [prop, { minimum, maximum, default: value }] of Object.entries(
-			facts,
-		)) {
+		for (const [prop, propFacts] of Object.entries(facts)) {
 			const node = props[prop];
 			if (node === undefined) {
 				throw new Error(`${defName}.${prop} is missing from handwrittenDefs`);
@@ -124,18 +159,27 @@ function applySharedStyleFacts(defs: Record<string, JsonSchemaNode>): void {
 					);
 				}
 			}
+			const { minimum, maximum, note } = propFacts;
+			const hasDefault = "default" in propFacts;
+			const sentences = [
+				String(node.description),
+				...(note === undefined ? [] : [note]),
+				...(hasDefault
+					? [`Default: ${formatDefaultValue(propFacts.default)}`]
+					: []),
+			];
 			props[prop] = {
 				...node,
-				description: `${String(node.description)} Default: ${formatDefaultValue(value)}`,
+				description: sentences.join(" "),
 				...(minimum === undefined ? {} : { minimum }),
 				...(maximum === undefined ? {} : { maximum }),
-				default: value,
+				...(hasDefault ? { default: propFacts.default } : {}),
 			};
 		}
 	}
 }
 
-applySharedStyleFacts(handwrittenDefs);
+applyTemplatePropertyFacts(handwrittenDefs);
 
 /**
  * Names a template description can ask for rather than spell out, so a list that also

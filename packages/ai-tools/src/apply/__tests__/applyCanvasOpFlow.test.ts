@@ -227,6 +227,28 @@ describe("remove_from_flow", () => {
 	});
 });
 
+describe("remove_from_flow at a given top-left", () => {
+	it("lays the children out from the x / y given, top to bottom, and names where each went", () => {
+		const { apply, currentDoc } = createHarness(
+			flowDoc([rect("a"), rect("b"), rect("c")]),
+		);
+
+		const result = apply({
+			kind: "removeFromFlow",
+			ids: ["c", "a"],
+			x: 1000,
+			y: 500,
+		});
+
+		expect(result.ok).toBe(true);
+		expect(childIdsOf(currentDoc())).toEqual(["b"]);
+		// "a" goes gap (16) below "c", which is 50 tall
+		expect(result.text).toBe(
+			'took 2 object(s) out of their flow onto the canvas: "c" to (1000, 500), "a" to (1000, 566); flow "spec" is now 98 px tall',
+		);
+	});
+});
+
 describe("get_flow_outline", () => {
 	it("lists the children top to bottom with their boxes and text", () => {
 		const { apply } = createHarness(

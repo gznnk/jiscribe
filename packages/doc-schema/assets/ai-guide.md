@@ -1,4 +1,4 @@
-<!-- jiscribe guide 0.12.2+4b7af30d -->
+<!-- jiscribe guide 0.12.2+6ca8f2e1 -->
 
 # Jiscribe AI Authoring Guide
 
@@ -157,10 +157,10 @@ children are stacked in array order, and when one grows (a paragraph gets
 longer) the ones after it move down. Each paragraph is a `text`, a table is a
 `table`, and a figure is any shape or a `group`.
 
-- You state the column's `x` / `y` / `width` (720 by default) and the order of its
-  children. The flow places every child — the left edges line up at
-  `x + padding`, each child `gap` below the one before — and derives its own
-  `height`; `padding` (24) and `gap` (16) are optional.
+- You state the column's `x` / `y` / `width` and the order of its children. The
+  flow places every child — the left edges line up at `x + padding`, each child
+  `gap` below the one before — and derives its own `height`; `padding` and `gap`
+  are optional.
 - A `text` in a flow wraps at the inner width (`width - 2 * padding`): it is put
   in the block layout and its `width` set for you. Every other child keeps the
   size it has; one wider than the inner width runs past the right edge rather

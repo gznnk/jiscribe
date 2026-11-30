@@ -3994,24 +3994,26 @@
 					"type": "number"
 				},
 				"width": {
-					"description": "Column width in pixels, padding included; at least 80. Default: 720",
+					"description": "Column width in pixels, padding included. At least 80. Size written when a creation omits it: 720",
 					"type": "number",
 					"minimum": 80
 				},
 				"height": {
-					"description": "Derived, never stated: 2 * padding + the children's heights + gap between each two (2 * padding + 40 for an empty flow). May be left out; whatever is written is replaced when the document is read.",
+					"description": "Derived, never stated: 2 * padding + the children's heights + gap between each two. May be left out; whatever is written is replaced when the document is read. A flow stacking nothing is 2 * padding + 40.",
 					"type": "number",
 					"minimum": 0
 				},
 				"padding": {
-					"description": "Room inside every edge in pixels, the same on all four; from 0 to (width - 40) / 2. Default: 24",
+					"description": "Room inside every edge in pixels, the same on all four. At most (width - 40) / 2. Default: 24",
 					"type": "number",
-					"minimum": 0
+					"minimum": 0,
+					"default": 24
 				},
 				"gap": {
 					"description": "Room between two stacked children in pixels. Default: 16",
 					"type": "number",
-					"minimum": 0
+					"minimum": 0,
+					"default": 16
 				},
 				"fill": {
 					"$ref": "#/$defs/FillStyle/properties/fill"

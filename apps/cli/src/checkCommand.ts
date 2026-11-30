@@ -2,16 +2,13 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
-import { settleFlows } from "@jiscribe/doc";
-import { offerTextMeasurement } from "@jiscribe/doc/unstable";
 import type { Diagnostic } from "@jiscribe/doc-tools";
 import {
 	diagnoseDoc,
-	nodeTextMeasurement,
+	settleStandardFlows,
 	validateDoc,
 } from "@jiscribe/doc-tools";
 import { diagnoseImageSources } from "@jiscribe/doc-tools/file";
-import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
 
 import { parseCommandArgs } from "./parseCommandArgs";
 import { formatDiagnosticLine, hasError } from "./reportLines";
@@ -53,9 +50,8 @@ const checkFile = async (
 	// validate has no meaningful content box.
 	if (diagnose && result.ok && result.doc !== undefined) {
 		// Judged as the canvas draws it: a flow's children where the flow stacks
-		// them, whatever positions the file holds (settling measures text).
-		offerTextMeasurement(nodeTextMeasurement());
-		settleFlows(result.doc, standardObjectDocDefinitions);
+		// them, whatever positions the file holds
+		settleStandardFlows(result.doc);
 		diagnostics.push(
 			...diagnoseDoc(result.doc),
 			...(await diagnoseImageSources(result.doc, path.resolve(file))),

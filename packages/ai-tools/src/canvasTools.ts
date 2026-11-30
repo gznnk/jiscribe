@@ -18,6 +18,7 @@ import {
 	ARROW_SCALE_MIN,
 	DEFAULT_ARROW_SCALE,
 	ArrowTypes,
+	FLOW_OUTLINE_TEXT_LENGTH,
 	ConnectorRoutings,
 	ConnectPointIds,
 	OPACITY_MAX,
@@ -25,6 +26,7 @@ import {
 	TextLayouts,
 	LAYERED_LAYOUT_DEFAULTS,
 	LayoutDirections,
+	REMOVED_FROM_FLOW_OFFSET,
 } from "@jiscribe/doc";
 import { z } from "zod";
 
@@ -560,7 +562,7 @@ export const createCanvasToolDescriptors = (
 	const getFlowOutlineTool = defineCanvasTool(
 		"get_flow_outline",
 		[
-			"Read what a flow stacks, top to bottom: each child's id, type, index, box (its rotation applied) and the first 80 characters of its text.",
+			`Read what a flow stacks, top to bottom: each child's id, type, index, box (its rotation applied) and the first ${FLOW_OUTLINE_TEXT_LENGTH} characters of its text.`,
 			"Read it to find the paragraph to change rather than the whole document. An empty flow is an answer; an id that is not a flow fails.",
 		].join(" "),
 		{
@@ -1321,7 +1323,7 @@ export const createCanvasToolDescriptors = (
 				.number()
 				.optional()
 				.describe(
-					"Left edge in px of the column they are laid out in; omit for 40px right of the flow.",
+					`Left edge in px of the column they are laid out in; omit for ${REMOVED_FROM_FLOW_OFFSET}px right of the flow.`,
 				),
 			y: z
 				.number()

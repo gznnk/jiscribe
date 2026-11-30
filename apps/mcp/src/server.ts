@@ -12,8 +12,7 @@ import {
 	type CanvasToolArgs,
 	type CanvasToolDescriptor,
 } from "@jiscribe/ai-tools";
-import { DocOperationError, settleFlows } from "@jiscribe/doc";
-import { offerTextMeasurement } from "@jiscribe/doc/unstable";
+import { DocOperationError } from "@jiscribe/doc";
 import type { Diagnostic, MeasuredSourceText } from "@jiscribe/doc-tools";
 import {
 	resolveContentBox,
@@ -22,7 +21,7 @@ import {
 	formatSourceTextMeasureNote,
 	listSourceTextObjects,
 	measureWrappedText,
-	nodeTextMeasurement,
+	settleStandardFlows,
 	validateDoc,
 } from "@jiscribe/doc-tools";
 import {
@@ -30,7 +29,6 @@ import {
 	readDrawingGuide as readDrawingGuideFile,
 	type DrawingGuideName,
 } from "@jiscribe/doc-tools/guides";
-import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
@@ -329,9 +327,8 @@ export function createJiscribeMcpServer(
 						listSourceTextObjects(result.doc).map(({ id }) => id),
 					);
 					// Judged as the viewer draws it: a flow's children where the flow
-					// stacks them, whatever positions the file holds (settling measures text).
-					offerTextMeasurement(nodeTextMeasurement());
-					settleFlows(result.doc, standardObjectDocDefinitions);
+					// stacks them, whatever positions the file holds
+					settleStandardFlows(result.doc);
 					diagnostics.push(...diagnoseDoc(result.doc, { measuredSourceText }));
 					// The image files are not the lock's to guard, so they are read
 					// after it is released.

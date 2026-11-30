@@ -2,11 +2,9 @@ import { access, mkdir, readFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, resolve } from "node:path";
 
 import type { CanvasDoc, CanvasParseResult } from "@jiscribe/doc";
-import { settleFlows } from "@jiscribe/doc";
-import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
 
 import { formatDiagnostics } from "../formatDiagnostics";
-import { offerNodeTextMeasurement } from "../measureWrappedText";
+import { settleStandardFlows } from "../settleStandardFlows";
 import { getStandardCanvasParser } from "../standardCanvasParser";
 import {
 	prepareAtomicWrite,
@@ -120,7 +118,7 @@ export async function readCanvasFileText(path: string): Promise<string> {
 
 /** A canvas file as {@link loadCanvasFile} read it. */
 export type LoadedCanvasFile = {
-	/** The document the parser made of it, its flows settled (settleFlows). */
+	/** The document the parser made of it, its flows settled ({@link settleStandardFlows}). */
 	doc: CanvasDoc;
 	/**
 	 * The file's text exactly as read, which is what a write-back compares its
@@ -175,9 +173,7 @@ export async function loadCanvasFile(path: string): Promise<LoadedCanvasFile> {
 		);
 	}
 
-	// Settling measures text, against the font files this package ships.
-	offerNodeTextMeasurement();
-	settleFlows(result.doc, standardObjectDocDefinitions);
+	settleStandardFlows(result.doc);
 
 	return { doc: result.doc, text, identity };
 }
