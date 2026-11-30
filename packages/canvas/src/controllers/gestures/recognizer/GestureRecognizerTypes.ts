@@ -82,8 +82,9 @@ export type Gesture = {
 	clientDelta: Point; // Client (screen) coordinates
 	mods: Mods;
 	// Lazy + memoized hover state. document.elementsFromPoint forces a layout flush,
-	// and during drags only connection-anchor handling reads it, so the hit test runs
-	// only when a handler actually calls this (at most once per gesture event) (#123).
+	// and only ConnectorVertexInsertHandler reads it, on a click or double click, so
+	// the hit test runs only when a handler actually calls this (at most once per
+	// gesture event) (#123).
 	getHovered: () => HoveredElement[];
 	time: number;
 	button: number;

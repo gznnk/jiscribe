@@ -179,15 +179,11 @@ export type FlowDropTarget = {
 };
 
 /**
- * What a move drag that may put its objects into a flow, or take them out of one,
- * holds (resolveFlowDropTarget): the flows it can drop into, read once at dragStart,
- * and where a release would put the objects now.
+ * What a move drag frame the flow drag handler took holds: where a release would
+ * put the objects now (resolveFlowDropTarget). What the drag settled about flows
+ * at its start is in the start snapshot's `extras` (FlowDragFacts).
  */
 export type FlowDropDrag = {
-	/** Ids of the flows on the canvas, the front-most first; empty leaves every frame without a target. */
-	flowIds: readonly string[];
-	/** Whether every moved object is one a flow stacks (isStackableInFlow), read once at dragStart; false leaves every frame without a target. */
-	isMovedStackable: boolean;
 	/** Where a release now puts the objects; null for a free drop. */
 	target: FlowDropTarget | null;
 };
@@ -332,6 +328,13 @@ export type DragStartSnapshot = {
 	viewport: Viewport;
 	/** Set by TransformControlHandler on dragStart of a resize anchor (#215) */
 	multiSelectResizeBoundsCache?: MultiSelectResizeBoundsCache | null;
+	/**
+	 * Values settled at dragStart that stay fixed for the whole drag, each under its
+	 * own key. Anyone may put one in; this type knows nothing of what they hold,
+	 * which only the key's owner does. Read and written through
+	 * `controllers/utils/dragStartExtras.ts`, never directly.
+	 */
+	extras?: Readonly<Record<string, unknown>>;
 };
 
 /** Modal surfaces the canvas owns. Only one can be open at a time. */
@@ -367,17 +370,11 @@ export type CanvasDragDetail =
 			 */
 			movePreview?: MovePreview;
 			/**
-			 * Set when what is moved is objects at the root and children of flows
-			 * alone, which a release can put into a flow or take out of one
-			 * (classifyFlowDragSelection); absent for any other move.
+			 * Set on a frame the flow drag handler took for a selection a release can
+			 * put into a flow or take out of one; absent on every other frame, so the
+			 * insertion line is drawn only while it is set.
 			 */
 			flowDrop?: FlowDropDrag;
-			/**
-			 * True when a flow's child is moved with something a drop does not take,
-			 * so every frame moves nothing (classifyFlowDragSelection's `"blocked"`),
-			 * decided once at dragStart.
-			 */
-			isMoveBlocked?: boolean;
 	  }
 	| {
 			kind: "transform";

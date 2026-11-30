@@ -13,7 +13,7 @@ import type { CanvasControllerState } from "../CanvasTypes";
  *
  * - A writer that knows what it touched says so, right where it touched it
  *   (`updateGroupBoundsFromRoot` in DeleteCommand / GroupCommand / the vertex
- *   handlers, `updateAffectedGroupBounds` in MoveCommands / ObjectEventHandler,
+ *   handlers, `updateAffectedGroupBounds` in MoveCommands / the object move drags (finishMoveDrag),
  *   `updateGroupBoundsForSelection` at a transform dragEnd). Those calls settle
  *   more than a box diff can see (an object the transition **removed** is gone
  *   from the map this pass reads), and they also clean up the groups a removal

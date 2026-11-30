@@ -10,7 +10,11 @@ import { createCanvasReducer } from "../reducer/canvasReducer";
 import { createTestRegistries } from "../registries/createCanvasRegistries";
 import { selectionOf } from "../selection/__tests__/support/selectionOf";
 import { createMultiSelectGroup } from "../selection/readers/createMultiSelectGroup";
-import { resolveFlowDropTarget } from "../utils/flowDrop";
+import {
+	readDragStartExtra,
+	withDragStartExtra,
+} from "../utils/dragStartExtras";
+import { FLOW_DRAG_FACTS_KEY, resolveFlowDropTarget } from "../utils/flowDrop";
 
 /**
  * Dragging objects into a flow, out of one and to another place in one: the target a
@@ -215,8 +219,10 @@ describe("the drop target of a move drag", () => {
 		expect(targetOf(outside)).toBeNull();
 		expect(targetOf(withAlt)).toBeNull();
 		expect(targetOf(turned)).toBeNull();
-		// A drag that may drop still carries the flows it considered.
-		expect(outside.drag?.kind === "move" && outside.drag.flowDrop).toBeTruthy();
+		// A frame of a shape at the root outside every flow carries no drop target.
+		expect(
+			outside.drag?.kind === "move" ? outside.drag.flowDrop : "not a move",
+		).toBeUndefined();
 	});
 
 	it("is the front-most of two flows the pointer is over", () => {
@@ -299,25 +305,31 @@ describe("what a move drag settles at its start", () => {
 			state,
 			gesture("dragStart", "rect-out", start, { x: start.x + 1, y: start.y }),
 		);
-		if (started.drag?.kind !== "move" || started.drag.flowDrop === undefined) {
-			throw new Error("expected a move drag that may drop");
+		const facts = readDragStartExtra(
+			started.drag?.startSnapshot,
+			FLOW_DRAG_FACTS_KEY,
+		);
+		if (facts === undefined) {
+			throw new Error("expected a move drag that settled its flow facts");
 		}
-		expect(started.drag.flowDrop.isMovedStackable).toBe(true);
+		expect(facts.isMovedStackable).toBe(true);
 		const pointer = { x: rectB.x, y: rectB.y - 5 };
 
 		// The same selection, the drag's settled values flipped: the frame follows them.
 		const unstackable = reducer(
-			{
-				...started,
-				drag: {
-					...started.drag,
-					flowDrop: { ...started.drag.flowDrop, isMovedStackable: false },
-				},
-			},
+			withDragStartExtra(started, FLOW_DRAG_FACTS_KEY, {
+				...facts,
+				isMovedStackable: false,
+			}),
 			gesture("drag", "rect-out", start, pointer),
 		);
+		// A blocked selection always holds a flow's child.
 		const blocked = reducer(
-			{ ...started, drag: { ...started.drag, isMoveBlocked: true } },
+			withDragStartExtra(started, FLOW_DRAG_FACTS_KEY, {
+				...facts,
+				selectionKind: "blocked",
+				holdsFlowChild: true,
+			}),
 			gesture("drag", "rect-out", start, pointer),
 		);
 
@@ -586,5 +598,183 @@ describe("the release of a move drag", () => {
 		]);
 		expect(undone.objects["rect-out"]).toEqual(state.objects["rect-out"]);
 		expect(topOf(undone, "rect-b")).toBe(topOf(state, "rect-b"));
+	});
+});
+
+describe("the object handler's routing of a move drag", () => {
+	it("settles the selection before the flow facts, so a flow's child grabbed unselected goes to the flow handler from the first frame", () => {
+		const state = createTestState(flowDoc());
+		const start = centerOf(state, "rect-a");
+
+		const started = reducer(
+			state,
+			gesture("dragStart", "rect-a", start, { x: 300, y: 700 }),
+		);
+
+		expect(started.selection.objectIds).toEqual(["rect-a"]);
+		expect(
+			readDragStartExtra(started.drag?.startSnapshot, FLOW_DRAG_FACTS_KEY)
+				?.holdsFlowChild,
+		).toBe(true);
+		// Only the flow handler writes a drop onto the detail; the target is none
+		// outside every flow.
+		expect(
+			started.drag?.kind === "move" ? started.drag.flowDrop : undefined,
+		).toEqual({ target: null });
+	});
+
+	it("leaves a drag of a shape at the root outside every flow to the plain move", () => {
+		const state = withSelection(["rect-out"]);
+
+		const { held } = dragTo(state, "rect-out", { x: 300, y: 700 });
+
+		expect(frameOf(held, "rect-out").cy).toBeCloseTo(700, 9);
+		expect(
+			held.drag?.kind === "move" ? held.drag.flowDrop : "not a move",
+		).toBeUndefined();
+	});
+});
+
+describe("a move drag that goes in and out of a flow", () => {
+	it("drops the target on a frame an axis lock keeps the shapes still but takes the pointer off the flow", () => {
+		const state = withSelection(["rect-out"]);
+		const start = centerOf(state, "rect-out");
+		const shift = { shift: true };
+		const started = reducer(
+			state,
+			gesture(
+				"dragStart",
+				"rect-out",
+				start,
+				{ x: start.x, y: start.y - 1 },
+				shift,
+			),
+		);
+		// Locked to the vertical: both frames move the shape by the same delta, the
+		// pointer first over the flow and then left of it.
+		const over = reducer(
+			started,
+			gesture("drag", "rect-out", start, { x: 150, y: 200 }, shift),
+		);
+		const outside = reducer(
+			over,
+			gesture("drag", "rect-out", start, { x: 90, y: 200 }, shift),
+		);
+
+		expect(outside.objects).toBe(over.objects);
+		expect(targetOf(over)?.flowId).toBe("flow-1");
+		expect(
+			outside.drag?.kind === "move" ? outside.drag.flowDrop : "not a move",
+		).toBeUndefined();
+	});
+
+	it("ends as one that stayed over it, the frames outside carrying no drop", () => {
+		const state = withSelection(["rect-out"]);
+		const start = centerOf(state, "rect-out");
+		const rectB = centerOf(state, "rect-b");
+		const over = { x: rectB.x, y: rectB.y - 5 };
+		const outside = { x: 300, y: 700 };
+
+		const started = reducer(
+			state,
+			gesture("dragStart", "rect-out", start, { x: start.x + 1, y: start.y }),
+		);
+		const frames = [outside, over, outside, over].reduce<
+			CanvasControllerState[]
+		>(
+			(states, pointer) => [
+				...states,
+				reducer(states.at(-1)!, gesture("drag", "rect-out", start, pointer)),
+			],
+			[started],
+		);
+		const released = reducer(
+			frames.at(-1)!,
+			gesture("dragEnd", "rect-out", start, over),
+		);
+		const direct = dragTo(state, "rect-out", over).release();
+
+		expect(targetOf(frames[1])).toBeNull();
+		expect(
+			frames[3].drag?.kind === "move" ? frames[3].drag.flowDrop : "not a move",
+		).toBeUndefined();
+		expect(targetOf(frames[4])?.index).toBe(1);
+		expect(childIdsOf(released, "flow-1")).toEqual(
+			childIdsOf(direct, "flow-1"),
+		);
+		expect(released.objects).toEqual(direct.objects);
+		expect(released.history.past).toHaveLength(state.history.past.length + 1);
+	});
+});
+
+describe("the release of a move drag outside every flow", () => {
+	it("moves and records nothing for a selection that moves nothing", () => {
+		const state = withSelection(["rect-a", "rect-g1"]);
+
+		const released = dragTo(state, "rect-a", { x: 300, y: 700 }).release();
+
+		expect(released.objects).toEqual(state.objects);
+		expect(released.commitVersion).toBe(state.commitVersion);
+		expect(released.history.past).toHaveLength(state.history.past.length);
+	});
+
+	it("takes a flow's child out, dragged with something no flow stacks", () => {
+		const state = withSelection(["rect-a", "group-turned"]);
+
+		const released = dragTo(state, "rect-a", { x: 300, y: 700 }).release();
+
+		expect(released.objects["rect-a"].parentId).toBeUndefined();
+		expect(childIdsOf(released, "flow-1")).toEqual(["rect-b", "rect-c"]);
+		expect(released.rootIds).toContain("rect-a");
+	});
+});
+
+describe("a move drag whose release is the first frame over a flow", () => {
+	it("puts the selection in, the frame fitted to where they settle", () => {
+		const doc = flowDoc();
+		const withSecondRect = {
+			...doc,
+			root: [...doc.root, rect("rect-out-2", 300, 500)],
+		} as unknown as CanvasDoc;
+		const base = createTestState(withSecondRect);
+		const ids = ["rect-out", "rect-out-2"];
+		const state: CanvasControllerState = {
+			...base,
+			selection: selectionOf(ids),
+			multiSelectGroup: createMultiSelectGroup(ids, base.objects, registries),
+		};
+		const start = centerOf(state, "rect-out");
+		const rectB = centerOf(state, "rect-b");
+
+		const started = reducer(
+			state,
+			gesture("dragStart", "rect-out", start, { x: start.x + 1, y: start.y }),
+		);
+		const outside = reducer(
+			started,
+			gesture("drag", "rect-out", start, { x: 300, y: 700 }),
+		);
+		const released = reducer(
+			outside,
+			gesture("dragEnd", "rect-out", start, { x: rectB.x, y: rectB.y - 5 }),
+		);
+
+		expect(targetOf(outside)).toBeNull();
+		expect(childIdsOf(released, "flow-1")).toEqual([
+			"rect-a",
+			"rect-out",
+			"rect-out-2",
+			"rect-b",
+			"rect-c",
+		]);
+		const frame = released.multiSelectGroup as unknown as Frame;
+		expect(frame.cy - frame.height / 2).toBeCloseTo(
+			topOf(released, "rect-out"),
+			9,
+		);
+		expect(frame.cy + frame.height / 2).toBeCloseTo(
+			topOf(released, "rect-out-2") + frameOf(released, "rect-out-2").height,
+			9,
+		);
 	});
 });

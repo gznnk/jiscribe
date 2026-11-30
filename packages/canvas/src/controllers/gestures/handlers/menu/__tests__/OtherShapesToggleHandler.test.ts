@@ -38,13 +38,19 @@ const makeEvent = (
 
 describe("OtherShapesToggleHandler", () => {
 	it("accepts only (kind=menu, id=other-shapes-button)", () => {
-		expect(OtherShapesToggleHandler.supports(makeEvent("click"))).toBe(true);
 		expect(
-			OtherShapesToggleHandler.supports(makeEvent("click", "stencil-bar")),
+			OtherShapesToggleHandler.supports(makeEvent("click"), makeState()),
+		).toBe(true);
+		expect(
+			OtherShapesToggleHandler.supports(
+				makeEvent("click", "stencil-bar"),
+				makeState(),
+			),
 		).toBe(false);
 		expect(
 			OtherShapesToggleHandler.supports(
 				makeEvent("click", "other-shapes-button", "control"),
+				makeState(),
 			),
 		).toBe(false);
 	});

@@ -25,6 +25,10 @@ symbol you touch outranks this file where they differ.
   several handlers need the same step, put it in a shared utility and have each of
   them call it at the event where it applies; do not add the step to the router so
   that it runs for everyone.
+- **`supports` takes the state but only reads it**, and never walks the whole
+  document or the selection: it runs on every frame. What a drag needs that
+  depends on them is settled once in `beforeDragStart` and filed in the start
+  snapshot's `extras` under a key of its own (`controllers/utils/dragStartExtras.ts`).
 - **One handler per `targetKind`.** A kind that needs finer routing gets a router
   in its own folder that delegates to sub-handlers; the list in that router is the
   one place its sub-handlers are named. Do not add a kind for an element that has

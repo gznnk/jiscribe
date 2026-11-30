@@ -45,7 +45,7 @@ export const ConnectorEventHandler: GestureHandler = {
 		// drag no sub-handler claims (one on the bare line) ends the edit too.
 		const nextState = commitTextEditUnlessTouchPress(state, event, registries);
 		for (const handler of CONNECTOR_HANDLERS) {
-			if (handler.supports(event)) {
+			if (handler.supports(event, nextState)) {
 				return handler.handle(nextState, event, registries);
 			}
 		}

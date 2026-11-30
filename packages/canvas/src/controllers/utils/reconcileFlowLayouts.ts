@@ -6,6 +6,8 @@ import {
 	isCowObjects,
 	materializeObjects,
 } from "./cowObjects";
+import { readDragStartExtra } from "./dragStartExtras";
+import { FLOW_DRAG_FACTS_KEY } from "./flowDrop";
 import { keepUnmovedObjects } from "./keepUnmovedObjects";
 import { readDraggedGroupBoxes } from "./readDraggedGroupBoxes";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
@@ -149,8 +151,8 @@ export const reconcileFlowLayouts = (
 };
 
 /**
- * The flows a move drag that may drop into a flow is taking children out of
- * (FlowDropDrag): while it lasts they keep the stack they had, the place a child
+ * The flows a move drag that may drop into a flow (FlowDragFacts' `"drop"`) is
+ * taking children out of, whichever handler took the frame: while it lasts they keep the stack they had, the place a child
  * left standing empty, and are restacked once the release has put the children
  * where they go. Undefined for every other transition, the dragEnd included.
  */
@@ -158,7 +160,11 @@ const readFlowsHeldByDrop = (
 	state: CanvasControllerState,
 ): ReadonlySet<string> | undefined => {
 	const { drag } = state;
-	if (drag?.kind !== "move" || drag.flowDrop === undefined) {
+	if (
+		drag?.kind !== "move" ||
+		readDragStartExtra(drag.startSnapshot, FLOW_DRAG_FACTS_KEY)
+			?.selectionKind !== "drop"
+	) {
 		return undefined;
 	}
 	const flowIds = new Set<string>();

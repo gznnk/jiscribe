@@ -52,16 +52,21 @@ describe("StencilLibraryItemHandler", () => {
 	describe("supports", () => {
 		it("accepts only (kind=menu, id=stencil-library)", () => {
 			expect(
-				StencilLibraryItemHandler.supports(makeEvent("click", "item:rect")),
+				StencilLibraryItemHandler.supports(
+					makeEvent("click", "item:rect"),
+					makeState(),
+				),
 			).toBe(true);
 			expect(
 				StencilLibraryItemHandler.supports(
 					makeEvent("click", "item:rect", "menu", "object-menu"),
+					makeState(),
 				),
 			).toBe(false);
 			expect(
 				StencilLibraryItemHandler.supports(
 					makeEvent("click", "item:rect", "control"),
+					makeState(),
 				),
 			).toBe(false);
 		});

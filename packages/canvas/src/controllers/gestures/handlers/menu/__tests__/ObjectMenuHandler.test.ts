@@ -62,16 +62,21 @@ describe("ObjectMenuHandler", () => {
 	describe("supports", () => {
 		it("accepts only (kind=menu, id=object-menu)", () => {
 			expect(
-				ObjectMenuHandler.supports(makeEvent("click", "set:fill:#dc2626")),
+				ObjectMenuHandler.supports(
+					makeEvent("click", "set:fill:#dc2626"),
+					makeState(),
+				),
 			).toBe(true);
 			expect(
 				ObjectMenuHandler.supports(
 					makeEvent("click", "set:fill:#dc2626", undefined, "menu", "toolbar"),
+					makeState(),
 				),
 			).toBe(false);
 			expect(
 				ObjectMenuHandler.supports(
 					makeEvent("click", "set:fill:#dc2626", undefined, "control"),
+					makeState(),
 				),
 			).toBe(false);
 		});

@@ -39,16 +39,19 @@ describe("ContextMenuHandler", () => {
 			expect(
 				ContextMenuHandler.supports(
 					makeEvent("click", "context-menu", "command:copy"),
+					makeState(),
 				),
 			).toBe(true);
 			expect(
 				ContextMenuHandler.supports(
 					makeEvent("click", "toolbar", "command:copy"),
+					makeState(),
 				),
 			).toBe(false);
 			expect(
 				ContextMenuHandler.supports(
 					makeEvent("click", "context-menu", "command:copy", "control"),
+					makeState(),
 				),
 			).toBe(false);
 		});

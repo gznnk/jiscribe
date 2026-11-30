@@ -189,6 +189,7 @@ describe("ConnectorSegmentMoveHandler - supports", () => {
 			expect(
 				ConnectorSegmentMoveHandler.supports(
 					dragEvent(type, { x: 0, y: 0 }, { x: 1, y: 1 }),
+					createInitialControllerState(emptyDoc, registries),
 				),
 			).toBe(true);
 		}
@@ -196,6 +197,7 @@ describe("ConnectorSegmentMoveHandler - supports", () => {
 			expect(
 				ConnectorSegmentMoveHandler.supports(
 					dragEvent(type, { x: 0, y: 0 }, { x: 1, y: 1 }),
+					createInitialControllerState(emptyDoc, registries),
 				),
 			).toBe(false);
 		}
@@ -208,7 +210,12 @@ describe("ConnectorSegmentMoveHandler - supports", () => {
 			{ x: 1, y: 1 },
 			"segment-slide:1",
 		);
-		expect(ConnectorSegmentMoveHandler.supports(onSlideBand)).toBe(false);
+		expect(
+			ConnectorSegmentMoveHandler.supports(
+				onSlideBand,
+				createInitialControllerState(emptyDoc, registries),
+			),
+		).toBe(false);
 
 		// The label box carries its text slot's address and no action (ConnectorLabel).
 		const onLabel = {
@@ -216,25 +223,45 @@ describe("ConnectorSegmentMoveHandler - supports", () => {
 			targetAction: undefined,
 			targetPart: textSlotPart(CONNECTOR_LABEL_TEXT_SLOT_ID),
 		} as CanvasEvent;
-		expect(ConnectorSegmentMoveHandler.supports(onLabel)).toBe(false);
+		expect(
+			ConnectorSegmentMoveHandler.supports(
+				onLabel,
+				createInitialControllerState(emptyDoc, registries),
+			),
+		).toBe(false);
 
 		const onBareLine = {
 			...dragEvent("dragStart", { x: 0, y: 0 }, { x: 1, y: 1 }),
 			targetAction: undefined,
 		} as CanvasEvent;
-		expect(ConnectorSegmentMoveHandler.supports(onBareLine)).toBe(false);
+		expect(
+			ConnectorSegmentMoveHandler.supports(
+				onBareLine,
+				createInitialControllerState(emptyDoc, registries),
+			),
+		).toBe(false);
 
 		const onObject = {
 			...dragEvent("dragStart", { x: 0, y: 0 }, { x: 1, y: 1 }),
 			targetKind: "object",
 		} as CanvasEvent;
-		expect(ConnectorSegmentMoveHandler.supports(onObject)).toBe(false);
+		expect(
+			ConnectorSegmentMoveHandler.supports(
+				onObject,
+				createInitialControllerState(emptyDoc, registries),
+			),
+		).toBe(false);
 
 		const rightButton = {
 			...dragEvent("dragStart", { x: 0, y: 0 }, { x: 1, y: 1 }),
 			button: 2,
 		} as CanvasEvent;
-		expect(ConnectorSegmentMoveHandler.supports(rightButton)).toBe(false);
+		expect(
+			ConnectorSegmentMoveHandler.supports(
+				rightButton,
+				createInitialControllerState(emptyDoc, registries),
+			),
+		).toBe(false);
 	});
 });
 

@@ -88,12 +88,28 @@ determine whether it should process the event. The registry holds exactly one ha
 `targetKind` (`controllers/registries/initializeGestureHandlerRegistry.ts`); where a kind needs finer splitting (by `targetId`, `data-action` / `data-part`, or event type), that
 handler is a router delegating to sub-handlers inside its own folder.
 
-| Handler group | Target                                                                                                              | Main files                                                                                                                                                                                       |
-| ------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `canvas/`     | The entire canvas (empty-space drag = range selection, pan, zoom)                                                   | `CanvasEventHandler.ts`                                                                                                                                                                          |
-| `controls/`   | Transform controls (resize, rotate, vertex, connection)                                                             | `ControlEventHandler.ts` (router; the strategy order is in `initializeGestureHandlerRegistry.ts`), `transform/`, `vertex/`, `connection/`                                                        |
-| `menu/`       | Menu UI (toolbar, context menu, ObjectMenu, properties panel, stencil library, and so on)                           | `MenuEventHandler.ts` (router; `MENU_HANDLERS` in the same file is the source of truth for its sub-handlers), `ToolbarHandler.ts`, `ObjectMenuHandler.ts`, `PropertyPanelHandler.ts`, and others |
-| `objects/`    | Shapes and connectors themselves (move, select, launch text editing, drag a connector label or one of its segments) | `ObjectEventHandler.ts`, `ConnectorEventHandler.ts` (router; `CONNECTOR_HANDLERS` in the same file is the source of truth for its sub-handlers), `ConnectorClickHandler.ts`, and others          |
+| Handler group | Target                                                                                                              | Main files                                                                                                                                                                                                                                |
+| ------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `canvas/`     | The entire canvas (empty-space drag = range selection, pan, zoom)                                                   | `CanvasEventHandler.ts`                                                                                                                                                                                                                   |
+| `controls/`   | Transform controls (resize, rotate, vertex, connection)                                                             | `ControlEventHandler.ts` (router; the strategy order is in `initializeGestureHandlerRegistry.ts`), `transform/`, `vertex/`, `connection/`                                                                                                 |
+| `menu/`       | Menu UI (toolbar, context menu, ObjectMenu, properties panel, stencil library, and so on)                           | `MenuEventHandler.ts` (router; `MENU_HANDLERS` in the same file is the source of truth for its sub-handlers), `ToolbarHandler.ts`, `ObjectMenuHandler.ts`, `PropertyPanelHandler.ts`, and others                                          |
+| `objects/`    | Shapes and connectors themselves (move, select, launch text editing, drag a connector label or one of its segments) | `ObjectEventHandler.ts`, `ConnectorEventHandler.ts` (routers; `OBJECT_HANDLERS` / `CONNECTOR_HANDLERS` in the same files are the source of truth for their sub-handlers), `ObjectClickHandler.ts`, `ConnectorClickHandler.ts`, and others |
+
+`ObjectEventHandler` routes and does nothing else of its own beyond what every sub-handler shares:
+it commits an open text edit, and at a `dragStart` it settles what the drag moves
+(`handlers/objects/utils/settleDragStartSelection.ts`) and then calls `beforeDragStart` on each
+sub-handler that has it, before any `supports` is asked. `beforeDragStart` is where a sub-handler
+settles, once per drag, what depends on the whole document or the selection, filing it in the start
+snapshot's `extras` under a key of its own (`controllers/utils/dragStartExtras.ts`); `supports` takes
+the state, only reads it, and never walks the document or the selection, since it runs on every frame.
+Only a router that calls `beforeDragStart` on its sub-handlers calls it, which today is
+`ObjectEventHandler` alone. Its `OBJECT_HANDLERS` are `ObjectClickHandler` (presses, clicks, double
+clicks) and `FlowDropDragHandler` (the frames of a move drag that concern a flow), mutually exclusive; a
+move drag event neither takes goes to `ObjectMoveDragHandler`, the default, which is not one of them.
+Which of the two drag handlers takes a frame is decided frame by frame, and since each frame is
+computed from the start snapshot and the pointer, a drag that changes hands midway ends as it would
+have with one. The move itself (`handlers/objects/utils/moveDraggedSelection.ts`) and the release's
+commit (`moveDragLifecycle.ts`) are shared, and neither knows flows.
 
 What the canvas is in the middle of lives on two axes of `CanvasControllerState`
 (`controllers/CanvasTypes.ts`). `mode` (`CanvasMode`) lasts across drags: `"normal"`, `"textEdit"` (the
@@ -128,7 +144,7 @@ before history and persistence see it.
 
 `drag.kind` (`DragKind`) says what the drag is doing. `handleGesture` opens every drag as
 `"inert"`, so `drag !== null` always means "a drag is under way", and the handler the drag reaches names
-it in its own `dragStart` through `claimDrag` (`"move"` from `ObjectEventHandler`, `"marquee"` from
+it in its own `dragStart` through `claimDrag` (`"move"` from the object move drags, `"marquee"` from
 `CanvasEventHandler`; the full list is `DragKind`, with what each kind holds in `CanvasDragDetail`);
 one no handler takes up stays `"inert"`, and a marquee cancelled with Escape drops back to it
 (`CANCEL_DRAG`), so the rest of that drag selects nothing until release. The control layers take one prop per axis, each layer taking
@@ -142,23 +158,29 @@ hides for any kind of drag, except while one of its dropdowns is open (`objectMe
 its sliders stay usable mid-drag (`controllers/ui/menu/ObjectMenu/hooks/useObjectMenuPosition.ts`).
 
 A move drag can also change parents: drag a top-level shape into a flow, a flow's child within it, out
-of it or into another flow. Whether it may is decided at `dragStart` (`classifyFlowDragSelection`,
-`controllers/utils/flowDrop.ts`): a selection of top-level shapes and children of flows, from any
-number of flows, may. A flow's child whose own flow is not selected, moved together with a flow or a
-shape inside a group, moves nothing (`isMoveBlocked` on the drag), and a flow selected with its own
-children, or a shape inside a group, moves as before. When it may, `drag.flowDrop` holds the flows in front-to-back
-order and whether a flow stacks every moved shape, both read once, and every frame — the one an axis lock leaves the shapes where they were included — picks the
-target from the raw pointer (`resolveFlowDropTarget`): the front-most flow whose box holds it, none
-while Alt is held or a moved shape cannot stand in a flow. The index is the first child left in place
-whose middle is below the pointer. `FlowDropIndicator` outlines the target flow and draws the insertion
-line between two children, and the snap is off while there is a target. The flows the shapes are
-dragged out of keep their stack until release (`reconcileFlowLayouts` skips them), so the line points
-into a column that does not move under it. On `dragEnd`, `applyFlowDrop` writes the parents: into a
-flow at the index, ordered by box top then left; out of a flow to the top level, frontmost, where the
-shape was dropped; a top-level shape dropped outside a flow is a plain move. A drop that puts every
-child back where it was restores the start snapshot and records no history entry. When the drop changed
-parents or order, `settleTransition` rebuilds the selection frame around where the reconcile stacked
-the shapes (`refitSelectionFrameAfterFlowDrop`).
+of it or into another flow. `FlowDropDragHandler.beforeDragStart` settles what the drag does about
+flows into `FlowDragFacts` (`controllers/utils/flowDrop.ts`), once: the flows in front-to-back order,
+the selection's kind (`classifyFlowDragSelection`), whether it holds a flow's child and whether a flow
+stacks every moved shape. A selection of top-level shapes and children of flows, from any number of
+flows, may drop (`"drop"`). A flow's child whose own flow is not selected, moved together with a flow
+or a shape inside a group, moves nothing (`"blocked"`), and a flow selected with its own children, or a
+shape inside a group, moves as before (`"move"`). `FlowDropDragHandler` takes every frame of a drag
+holding a flow's child, and the frames a `"drop"` drag spends over a flow with Alt up (the same
+`findFlowUnderPointer` that `resolveFlowDropTarget` uses, so the two never part at a flow's edge);
+`ObjectMoveDragHandler` takes the rest. On a `"drop"` frame it picks the target from the raw pointer,
+the frame an axis lock leaves the shapes where they were included (`resolveFlowDropTarget`): the
+front-most flow whose box holds it, none while Alt is held or a moved shape cannot stand in a flow. The
+index is the first child left in place whose middle is below the pointer. `drag.flowDrop` carries the
+target on the frames this handler takes and is gone on the others; `FlowDropIndicator` outlines the
+target flow and draws the insertion line between two children, and the snap is off while there is a
+target. The flows the shapes are dragged out of keep their stack until release, whichever handler
+takes the frame (`reconcileFlowLayouts` reads `FlowDragFacts` and skips them), so the line points into
+a column that does not move under it. On `dragEnd`, `applyFlowDrop` writes the parents: into a flow at
+the index, ordered by box top then left; out of a flow to the top level, frontmost, where the shape was
+dropped; a top-level shape dropped outside a flow is a plain move. A drop that puts every child back
+where it was restores the start snapshot and records no history entry. When the drop changed parents
+or order, `settleTransition` rebuilds the selection frame around where the reconcile stacked the shapes
+(`refitSelectionFrameAfterFlowDrop`).
 
 `inertialScrolling` is the fling's counterpart and deliberately a separate field: no pointer is down
 and no drag is open during a fling, so folding it into `drag` would break its opening and

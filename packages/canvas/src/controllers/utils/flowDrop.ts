@@ -1,9 +1,12 @@
 import { readFlowSpacing } from "@jiscribe/doc/model/objects/primitives/flow/FlowDoc";
 import { calcBoundingBox, convertBoundingBoxToRect } from "@jiscribe/geometry";
-import type { Point } from "@jiscribe/geometry";
+import type { Point, Rect } from "@jiscribe/geometry";
 
+import { createDragStartExtraKey } from "./dragStartExtras";
+import { includesFlowChild } from "./flowSelectionRules";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isFlowState } from "../../states/objects/primitives/flow/FlowState";
+import type { FlowState } from "../../states/objects/primitives/flow/FlowState";
 import { calcStateRotatedBounds } from "../../states/utils/calcStateRotatedBounds";
 import {
 	findParentFlow,
@@ -84,6 +87,80 @@ export const collectFlowIds = (
 	objects: Readonly<Record<string, ObjectState>>,
 ): string[] => rootIds.filter((id) => isFlowState(objects[id])).reverse();
 
+/**
+ * What a move drag settles about flows at its dragStart, from the settled selection
+ * and the start state, and reads on every frame instead of walking the document or
+ * the selection again. Filed in the start snapshot under {@link FLOW_DRAG_FACTS_KEY}.
+ */
+export type FlowDragFacts = {
+	/** The flows at the root, the front-most first (collectFlowIds). */
+	flowIds: readonly string[];
+	/** What the drag does about flows (classifyFlowDragSelection). */
+	selectionKind: "drop" | "blocked" | "move";
+	/** Whether the selection holds a flow's direct child (includesFlowChild). */
+	holdsFlowChild: boolean;
+	/** Whether a flow stacks every moved object (isEachStackableInFlow); false leaves every frame without a target. */
+	isMovedStackable: boolean;
+};
+
+/** The start snapshot key a move drag's {@link FlowDragFacts} are filed under. */
+export const FLOW_DRAG_FACTS_KEY =
+	createDragStartExtraKey<FlowDragFacts>("flowDragFacts");
+
+/**
+ * What a move drag of the selection settles about flows: one pass over the root
+ * and a few over the selection, at its dragStart.
+ *
+ * @param selectedIds - The top-level objects the drag moves, the selection already settled
+ * @param rootIds - The canvas's root ids, back to front
+ * @param objects - The drag's start state
+ */
+export const collectFlowDragFacts = (
+	selectedIds: readonly string[],
+	rootIds: readonly string[],
+	objects: Readonly<Record<string, ObjectState>>,
+): FlowDragFacts => ({
+	flowIds: collectFlowIds(rootIds, objects),
+	selectionKind: classifyFlowDragSelection(selectedIds, objects),
+	holdsFlowChild: includesFlowChild(selectedIds, objects),
+	isMovedStackable: isEachStackableInFlow(selectedIds, objects),
+});
+
+/**
+ * The front-most flow whose box, its padding and edges included, holds the
+ * pointer: where a drop would go (resolveFlowDropTarget) and whether a frame is
+ * one for the flow drag handler at all, decided alike so the two never part at a
+ * flow's edge. Costs one pass over the flows.
+ *
+ * @param pointer - In SVG coordinates
+ * @param flowIds - The flows to consider, the front-most first; an id that names no flow is skipped
+ * @param objects - The drag's start state, which the flows' boxes are read from
+ * @returns The flow and its box; undefined when the pointer is over none
+ */
+export const findFlowUnderPointer = (
+	pointer: Point,
+	flowIds: readonly string[],
+	objects: Readonly<Record<string, ObjectState>>,
+): { flow: FlowState; flowBox: Rect } | undefined => {
+	for (const flowId of flowIds) {
+		const flow = objects[flowId];
+		if (!isFlowState(flow)) {
+			continue;
+		}
+		const flowBox = convertBoundingBoxToRect(calcBoundingBox(flow));
+		if (
+			pointer.x < flowBox.x ||
+			pointer.x > flowBox.x + flowBox.width ||
+			pointer.y < flowBox.y ||
+			pointer.y > flowBox.y + flowBox.height
+		) {
+			continue;
+		}
+		return { flow, flowBox };
+	}
+	return undefined;
+};
+
 /** What resolveFlowDropTarget decides from. */
 export type FlowDropQuery = {
 	/** The pointer, in SVG coordinates: where the drop goes is the pointer's, not the dragged shapes' (a snap or an axis lock may hold them off it). */
@@ -94,7 +171,7 @@ export type FlowDropQuery = {
 	flowIds: readonly string[];
 	/** The top-level objects the drag moves: the children kept in the target are counted without them. */
 	movedIds: readonly string[];
-	/** Whether every moved object is one a flow stacks, as the drag read it at dragStart (FlowDropDrag). */
+	/** Whether every moved object is one a flow stacks, as the drag read it at dragStart (FlowDragFacts). */
 	isMovedStackable: boolean;
 	/** The drag's start state: the flows are not restacked while it lasts, so their children stand where it has them. */
 	objects: Readonly<Record<string, ObjectState>>;
@@ -127,20 +204,9 @@ export const resolveFlowDropTarget = ({
 	if (isAltHeld || flowIds.length === 0 || !isMovedStackable) {
 		return null;
 	}
-	for (const flowId of flowIds) {
-		const flow = objects[flowId];
-		if (!isFlowState(flow)) {
-			continue;
-		}
-		const flowBox = convertBoundingBoxToRect(calcBoundingBox(flow));
-		if (
-			pointer.x < flowBox.x ||
-			pointer.x > flowBox.x + flowBox.width ||
-			pointer.y < flowBox.y ||
-			pointer.y > flowBox.y + flowBox.height
-		) {
-			continue;
-		}
+	const underPointer = findFlowUnderPointer(pointer, flowIds, objects);
+	if (underPointer !== undefined) {
+		const { flow, flowBox } = underPointer;
 		const { padding, gap } = readFlowSpacing(flow);
 		const movedSet = new Set(movedIds);
 		// Positions among the children the flow keeps; one with no box counts but
@@ -171,7 +237,7 @@ export const resolveFlowDropTarget = ({
 			lineY = flowBox.y + padding;
 		}
 		return {
-			flowId,
+			flowId: flow.id,
 			index: insertAt,
 			flowBox,
 			lineY,

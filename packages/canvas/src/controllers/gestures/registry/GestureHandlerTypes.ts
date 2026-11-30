@@ -50,11 +50,36 @@ export type CanvasEvent = Prettify<
  */
 export interface GestureHandler {
 	/**
-	 * Determines if this handler supports the given canvas event.
+	 * Determines if this handler supports the given canvas event. Runs on every
+	 * frame of a drag, so it only reads the state, never writes it, and never walks
+	 * the whole document or the selection; what a drag needs to know about them is
+	 * settled once in {@link GestureHandler.beforeDragStart}.
 	 * @param event - The canvas event to check
+	 * @param state - The state the router is about to hand to `handle`, after any
+	 *   step the router runs ahead of routing; a handler that decides from the
+	 *   event alone leaves it out of its own signature
 	 * @returns true if this handler can process the event
 	 */
-	supports(event: CanvasEvent): boolean;
+	supports(event: CanvasEvent, state: CanvasControllerState): boolean;
+
+	/**
+	 * Settles, at a dragStart and ahead of routing, what this handler needs for the
+	 * whole drag (anything that depends on the whole document or the selection),
+	 * writing it into the start snapshot's `extras` (withDragStartExtra). Pure,
+	 * like `handle`. Called on every handler that has it, whichever takes the drag.
+	 *
+	 * Only a router that calls it on its sub-handlers calls it (ObjectEventHandler
+	 * today); implemented under any other router, it is never called.
+	 * @param state - The state at the dragStart, the selection already settled
+	 * @param event - The dragStart event
+	 * @param registries - The per-canvas registry contract
+	 * @returns The state with what this handler settled in the start snapshot
+	 */
+	beforeDragStart?(
+		state: CanvasControllerState,
+		event: CanvasEvent,
+		registries: ICanvasRegistries,
+	): CanvasControllerState;
 
 	/**
 	 * Handles the canvas event and returns the updated canvas controller state.

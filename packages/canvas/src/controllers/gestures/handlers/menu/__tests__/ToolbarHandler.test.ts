@@ -39,22 +39,25 @@ const makeEvent = (
 describe("ToolbarHandler", () => {
 	describe("supports", () => {
 		it("accepts only (kind=menu, id=toolbar or stencil-bar)", () => {
-			expect(ToolbarHandler.supports(makeEvent("click", "stencil-bar"))).toBe(
-				true,
-			);
+			expect(
+				ToolbarHandler.supports(makeEvent("click", "stencil-bar"), makeState()),
+			).toBe(true);
 			expect(
 				ToolbarHandler.supports(
 					makeEvent("click", "toolbar", "command:zoomIn"),
+					makeState(),
 				),
 			).toBe(true);
 			expect(
 				ToolbarHandler.supports(
 					makeEvent("click", "object-menu", "command:zoomIn"),
+					makeState(),
 				),
 			).toBe(false);
 			expect(
 				ToolbarHandler.supports(
 					makeEvent("click", "toolbar", "command:zoomIn", "control"),
+					makeState(),
 				),
 			).toBe(false);
 		});

@@ -55,7 +55,7 @@ export const MenuEventHandler: GestureHandler = {
 				? claimDrag(state, { kind: "menu" }, { edgeScroll: false })
 				: state;
 		for (const handler of MENU_HANDLERS) {
-			if (handler.supports(event)) {
+			if (handler.supports(event, menuState)) {
 				return handler.handle(menuState, event, registries);
 			}
 		}
