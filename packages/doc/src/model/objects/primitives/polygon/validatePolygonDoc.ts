@@ -1,12 +1,12 @@
 import { POLYGON_MIN_POINTS } from "./PolygonDoc";
-import type { ObjectDocValidateFn } from "../../../../plugin/ObjectDocValidateFn";
-import { validatePolyFields } from "../../validators/validatePolyFields";
+import { validatePolyFields } from "../../validators/fieldGroups/validatePolyFields";
 import {
 	validateFillStyleFields,
 	validateStrokeStyleFields,
-} from "../../validators/validateStyleFields";
+} from "../../validators/fieldGroups/validateStyleFields";
+import type { ObjectDocValidator } from "../../validators/ObjectDocValidator";
 
-export const validatePolygonDoc: ObjectDocValidateFn = (o, path) => [
+export const validatePolygonDoc: ObjectDocValidator = (o, path) => [
 	...validatePolyFields(o, path, POLYGON_MIN_POINTS),
 	...validateStrokeStyleFields(o, path),
 	...validateFillStyleFields(o, path),

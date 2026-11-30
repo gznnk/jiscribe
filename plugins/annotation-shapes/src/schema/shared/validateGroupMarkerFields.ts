@@ -1,4 +1,4 @@
-import type { ObjectDocValidateFn } from "@jiscribe/canvas-sdk/doc";
+import type { ObjectDocValidator } from "@jiscribe/canvas-sdk/doc";
 import type { SemanticDiagnostic } from "@jiscribe/doc";
 
 import {
@@ -8,7 +8,7 @@ import {
 } from "./GroupMarkerFields";
 
 /** Validates a group marker's `direction` (optional on every marker). */
-export const validateGroupMarkerDirection: ObjectDocValidateFn = (o, path) => {
+export const validateGroupMarkerDirection: ObjectDocValidator = (o, path) => {
 	if (o.direction === undefined || isGroupMarkerDirection(o.direction)) {
 		return [];
 	}
@@ -29,7 +29,7 @@ export const validateGroupMarkerDirection: ObjectDocValidateFn = (o, path) => {
  * (only the published JSON Schema, which is `additionalProperties: false`,
  * flags it).
  */
-export const validateGroupMarkerTipFields: ObjectDocValidateFn = (o, path) => {
+export const validateGroupMarkerTipFields: ObjectDocValidator = (o, path) => {
 	const errors: SemanticDiagnostic[] = validateGroupMarkerDirection(o, path);
 	if (o.tipPosition !== undefined && !isGroupMarkerTipPosition(o.tipPosition)) {
 		errors.push({

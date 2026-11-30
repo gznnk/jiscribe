@@ -1,18 +1,18 @@
-import { validateGeometryFields } from "./validateGeometryFields";
+import { validateGeometryFields } from "./fieldGroups/validateGeometryFields";
 import {
 	validateArrowFields,
 	validateFillStyleFields,
 	validateRadiusStyleFields,
 	validateStrokeStyleFields,
-} from "./validateStyleFields";
+} from "./fieldGroups/validateStyleFields";
 import {
 	validateCaptionTextStyleFields,
 	validateLabelTextFields,
 	validateSourceTextStyleFields,
 	validateTextStyleFields,
-} from "./validateTextFields";
-import { validateTransformFields } from "./validateTransformFields";
-import type { ObjectDocValidateFn } from "../../../plugin/ObjectDocValidateFn";
+} from "./fieldGroups/validateTextFields";
+import { validateTransformFields } from "./fieldGroups/validateTransformFields";
+import type { ObjectDocValidator } from "./ObjectDocValidator";
 import type { AutoHeightDeclaration } from "../../../plugin/supportsAutoHeight";
 import { supportsAutoHeight } from "../../../plugin/supportsAutoHeight";
 import type { ObjectFeatures } from "../types/ObjectFeatures";
@@ -40,9 +40,9 @@ import { hasLabelFill, isCaptionText } from "../types/text/TextType";
  */
 export const createFrameDocValidator = (
 	features: ObjectFeatures,
-	extra?: ObjectDocValidateFn,
+	extra?: ObjectDocValidator,
 	declaration?: Omit<AutoHeightDeclaration, "features">,
-): ObjectDocValidateFn => {
+): ObjectDocValidator => {
 	const autoHeight = supportsAutoHeight({ features, ...declaration });
 	return (o, path) => [
 		...validateGeometryFields(o, path, features.geometry, autoHeight),

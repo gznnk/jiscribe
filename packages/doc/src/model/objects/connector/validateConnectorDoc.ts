@@ -1,12 +1,17 @@
 import type { ConnectorLabel } from "./ConnectorDoc";
-import type { ObjectDocValidateFn } from "../../../plugin/ObjectDocValidateFn";
 import type { SemanticDiagnostic } from "../../types/SemanticDiagnostic";
 import { STROKE_WIDTH_MIN } from "../base/StrokeStyleDoc";
 import { isConnectorRouting } from "../types/ConnectorRouting";
 import { isOwnedEndpointRef } from "../types/EndpointRef";
 import { isStrokeDashType } from "../types/StrokeDashType";
 import { FONT_SIZE_MIN } from "../types/text/TextBaseStyle";
-import type { DocFieldValidator } from "../validators/fieldValidators";
+import { validateEndpointRef } from "../validators/fieldGroups/validateEndpointRef";
+import { validateWaypointFields } from "../validators/fieldGroups/validatePolyFields";
+import {
+	validateArrowFields,
+	validateStrokeStyleFields,
+} from "../validators/fieldGroups/validateStyleFields";
+import type { DocFieldValidator } from "../validators/fields/fieldValidators";
 import {
 	colorValidator,
 	cssValueValidator,
@@ -15,13 +20,8 @@ import {
 	numberValidator,
 	stringValidator,
 	validateFields,
-} from "../validators/fieldValidators";
-import { validateEndpointRef } from "../validators/validateEndpointFields";
-import { validateWaypointFields } from "../validators/validatePolyFields";
-import {
-	validateArrowFields,
-	validateStrokeStyleFields,
-} from "../validators/validateStyleFields";
+} from "../validators/fields/fieldValidators";
+import type { ObjectDocValidator } from "../validators/ObjectDocValidator";
 
 /**
  * The label's optional fields, in the order the diagnostics come out in.
@@ -124,7 +124,7 @@ function validateRequiredEndpointRef(
  * `points` holds only intermediate waypoints (endpoints live on source/target), so an
  * empty array is allowed.
  */
-export const validateConnectorDoc: ObjectDocValidateFn = (o, path) => [
+export const validateConnectorDoc: ObjectDocValidator = (o, path) => [
 	...validateWaypointFields(o, path),
 	...validateStrokeStyleFields(o, path),
 	...validateArrowFields(o, path),

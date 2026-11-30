@@ -45,7 +45,7 @@ export {
 export type { DrawBounds } from "./model/objects/utils/calcDrawBounds";
 
 export { createFrameDocValidator } from "./model/objects/validators/createFrameDocValidator";
-export { validateOptionalNumber } from "./model/objects/validators/validateNumberFields";
+export { validateOptionalNumber } from "./model/objects/validators/fields/validateNumberFields";
 export {
 	// A `text: "slots"` type validates its own slots, and their styling is the
 	// same six fields the single-body form has, checked by the same rules.
@@ -54,8 +54,8 @@ export {
 	// it may be styled in, and the styling one run can carry.
 	validateInlineTextStyleFields,
 	validateRichTextContent,
-} from "./model/objects/validators/validateTextFields";
-export type { ObjectDocValidateFn } from "./plugin/ObjectDocValidateFn";
+} from "./model/objects/validators/fieldGroups/validateTextFields";
+export type { ObjectDocValidator } from "./model/objects/validators/ObjectDocValidator";
 
 // The type table the parser checks a document against, for a host that has to
 // ask what a type may hold without a document in hand — which is a question
@@ -72,15 +72,15 @@ export { AUTO_COLOR } from "./model/objects/utils/autoColor";
 // The one family an unstyled slot is drawn and measured with, and the default a
 // shape is created with. Nothing above can substitute another: only the shipped
 // families measure faithfully (CANVAS_FONT_FAMILIES).
-export { DEFAULT_FONT_FAMILY } from "./text/style/fontFamilies";
+export { DEFAULT_FONT_FAMILY } from "./model/objects/types/text/CanvasFontFamily";
 // The closed set a document may name, for a doc-side validator or a shape
 // choosing its own default. Carries no UI dependency, so it belongs on this
 // entry as well as the root — a plugin's `schema/**` cannot reach the root.
-export { CANVAS_FONT_FAMILIES } from "./text/style/fontFamilies";
+export { CANVAS_FONT_FAMILIES } from "./model/objects/types/text/CanvasFontFamily";
 export type {
 	CanvasFontFamily,
 	CanvasFontFamilyId,
-} from "./text/style/fontFamilies";
+} from "./model/objects/types/text/CanvasFontFamily";
 
 // What a text style field is drawn with when neither the slot nor the type
 // declares one. A host resolving a slot's typography itself — a headless

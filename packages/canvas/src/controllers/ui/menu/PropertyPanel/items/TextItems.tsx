@@ -1,4 +1,4 @@
-import { DEFAULT_FONT_FAMILY } from "@jiscribe/doc/text/style/fontFamilies";
+import { DEFAULT_FONT_FAMILY } from "@jiscribe/doc/model/objects/types/text/CanvasFontFamily";
 import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/text/style/textStyleFallback";
 import { memo } from "react";
 

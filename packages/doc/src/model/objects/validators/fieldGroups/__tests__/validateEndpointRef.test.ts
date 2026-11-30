@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { validateEndpointRef } from "../validateEndpointFields";
+import { validateEndpointRef } from "../validateEndpointRef";
 
 // ─── validateEndpointRef ──────────────────────────────────────────
 

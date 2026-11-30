@@ -1,6 +1,6 @@
 import { isNumber } from "@jiscribe/basic-validators";
 
-import type { SemanticDiagnostic } from "../../types/SemanticDiagnostic";
+import type { SemanticDiagnostic } from "../../../types/SemanticDiagnostic";
 
 /**
  * Validate a required numeric field: it must be a number and, when `min` is given, meet the lower bound.

@@ -3,7 +3,7 @@ import { requireObject } from "./utils/objectAccess";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import { GroupFeatures } from "../model/objects/primitives/group/GroupDoc";
-import { validateMetaFields } from "../model/objects/validators/validateMetaFields";
+import { validateMetaFields } from "../model/objects/validators/fieldGroups/validateMetaFields";
 import { isSemanticError } from "../model/types/SemanticDiagnostic";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
 import { validateDocKeys } from "../parse/validateDocKeys";

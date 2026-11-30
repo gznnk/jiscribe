@@ -1,6 +1,6 @@
 import { GroupFeatures } from "./GroupDoc";
-import type { ObjectDocValidateFn } from "../../../../plugin/ObjectDocValidateFn";
 import { createFrameDocValidator } from "../../validators/createFrameDocValidator";
+import type { ObjectDocValidator } from "../../validators/ObjectDocValidator";
 
 /**
  * Validates a GroupDoc (generated from features: geometry "none" + transform).
@@ -11,5 +11,5 @@ import { createFrameDocValidator } from "../../validators/createFrameDocValidato
  * where it is clamped to MIN_GROUP_DIMENSION. A `.jis` file therefore
  * cannot inject a zero-size group frame, so there is nothing to validate here.
  */
-export const validateGroupDoc: ObjectDocValidateFn =
+export const validateGroupDoc: ObjectDocValidator =
 	createFrameDocValidator(GroupFeatures);

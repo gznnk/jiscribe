@@ -1,9 +1,9 @@
+import { DEFAULT_FONT_FAMILY } from "../../model/objects/types/text/CanvasFontFamily";
 import {
 	resolveTextSlotStyle,
 	type TextSlotStyle,
 } from "../../model/objects/types/text/TextSlot";
 import type { TextMeasureFont } from "../measure/TextMeasureFont";
-import { DEFAULT_FONT_FAMILY } from "../style/fontFamilies";
 import { TEXT_STYLE_FALLBACK } from "../style/textStyleFallback";
 
 /**

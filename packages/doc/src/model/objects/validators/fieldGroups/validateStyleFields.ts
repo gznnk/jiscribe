@@ -1,22 +1,22 @@
-import type { DocFieldValidator } from "./fieldValidators";
+import type { SemanticDiagnostic } from "../../../types/SemanticDiagnostic";
+import type { ArrowStyleDoc } from "../../base/ArrowStyleDoc";
+import { ARROW_SCALE_MAX, ARROW_SCALE_MIN } from "../../base/ArrowStyleDoc";
+import type { FillStyleDoc } from "../../base/FillStyleDoc";
+import type { RadiusStyleDoc } from "../../base/RadiusStyleDoc";
+import { CORNER_RADIUS_MIN } from "../../base/RadiusStyleDoc";
+import type { StrokeStyleDoc } from "../../base/StrokeStyleDoc";
+import { STROKE_WIDTH_MIN } from "../../base/StrokeStyleDoc";
+import { isArrowType } from "../../types/ArrowType";
+import { isStrokeDashType } from "../../types/StrokeDashType";
+import { OPACITY_MAX, OPACITY_MIN } from "../../utils/opacity";
 import {
 	colorValidator,
 	enumValidator,
 	numberRangeValidator,
 	numberValidator,
 	validateFields,
-} from "./fieldValidators";
-import type { SemanticDiagnostic } from "../../types/SemanticDiagnostic";
-import type { ArrowStyleDoc } from "../base/ArrowStyleDoc";
-import { ARROW_SCALE_MAX, ARROW_SCALE_MIN } from "../base/ArrowStyleDoc";
-import type { FillStyleDoc } from "../base/FillStyleDoc";
-import type { RadiusStyleDoc } from "../base/RadiusStyleDoc";
-import { CORNER_RADIUS_MIN } from "../base/RadiusStyleDoc";
-import type { StrokeStyleDoc } from "../base/StrokeStyleDoc";
-import { STROKE_WIDTH_MIN } from "../base/StrokeStyleDoc";
-import { isArrowType } from "../types/ArrowType";
-import { isStrokeDashType } from "../types/StrokeDashType";
-import { OPACITY_MAX, OPACITY_MIN } from "../utils/opacity";
+} from "../fields/fieldValidators";
+import type { DocFieldValidator } from "../fields/fieldValidators";
 
 /** The stroke group's fields, in the order of `STROKE_STYLE_KEYS`. */
 const strokeStyleValidators = {

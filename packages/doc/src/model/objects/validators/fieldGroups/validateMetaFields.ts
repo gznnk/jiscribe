@@ -1,7 +1,7 @@
 import { isObject, isString } from "@jiscribe/basic-validators";
 
-import type { SemanticDiagnostic } from "../../types/SemanticDiagnostic";
-import { META_DOC_STRING_KEYS } from "../base/MetaDoc";
+import type { SemanticDiagnostic } from "../../../types/SemanticDiagnostic";
+import { META_DOC_STRING_KEYS } from "../../base/MetaDoc";
 
 /**
  * Validate an optional `meta` — the one every object may carry, and the

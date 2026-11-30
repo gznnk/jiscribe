@@ -1,5 +1,4 @@
-﻿import { createObjectDocFromBounds } from "@jiscribe/doc/model/objects/utils/createObjectDocFromBounds";
-import { PRECISION } from "@jiscribe/doc/model/objects/utils/precision";
+﻿import { PRECISION } from "@jiscribe/doc/model/objects/utils/precision";
 import { roundToDecimal } from "@jiscribe/geometry";
 
 import { calcPannedViewport } from "./utils/calcPannedViewport";
@@ -283,13 +282,12 @@ export const CanvasEventHandler: GestureHandler = {
 			if (event.type === "dragEnd" && drawDrag !== null) {
 				// endX/endY are already snapped during the drag event, so use the rect as-is.
 				const { startX, startY, endX, endY } = drawDrag.rect;
-				const doc = createObjectDocFromBounds(
+				const doc = registries.objectFactory.createDocFromBounds(
 					drawingObjectType,
 					startX,
 					startY,
 					endX,
 					endY,
-					registries.objectFactory,
 					drawingPreset.defaultOverrides,
 				);
 

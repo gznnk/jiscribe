@@ -45,7 +45,7 @@ import {
 	OPACITY_MAX,
 	OPACITY_MIN,
 } from "@jiscribe/doc/model/objects/utils/opacity";
-import { validateEndpointRef } from "@jiscribe/doc/model/objects/validators/validateEndpointFields";
+import { validateEndpointRef } from "@jiscribe/doc/model/objects/validators/fieldGroups/validateEndpointRef";
 
 import { isCssColor } from "../../../foundation/color/isCssColor";
 import { isTextStyleState } from "../base/TextStyleState";

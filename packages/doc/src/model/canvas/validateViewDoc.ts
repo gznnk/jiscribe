@@ -1,7 +1,7 @@
 import { isObject } from "@jiscribe/basic-validators";
 
 import { isViewOpenMode, isViewScrollMode, VIEW_PADDING_KEYS } from "./ViewDoc";
-import { validateOptionalNumber } from "../objects/validators/validateNumberFields";
+import { validateOptionalNumber } from "../objects/validators/fields/validateNumberFields";
 import type { SemanticDiagnostic } from "../types/SemanticDiagnostic";
 
 /**

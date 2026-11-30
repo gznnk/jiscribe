@@ -1,6 +1,6 @@
 import { isNumber } from "@jiscribe/basic-validators";
 
-import type { SemanticDiagnostic } from "../../types/SemanticDiagnostic";
+import type { SemanticDiagnostic } from "../../../types/SemanticDiagnostic";
 
 /** Validate optional transform fields: `rotation` (number), `flipX`/`flipY`/`lockAspectRatio` (boolean). */
 export function validateTransformFields(

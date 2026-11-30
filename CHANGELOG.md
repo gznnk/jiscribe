@@ -600,6 +600,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   shape's `type`, which its `state` now has to carry; it serves a type on the
   core's placement under the box. `resolveLabelFill` resolves a caption's `labelFill` as well as a
   connector label's `fill`.
+- **Breaking: `ObjectDocValidateFn` is renamed `ObjectDocValidator`.** The type
+  of a type's own doc check (`ObjectDocDefinition.validateDoc`, and what
+  `createFrameDocValidator` returns), under `@jiscribe/doc`,
+  `@jiscribe/doc/unstable` and `@jiscribe/canvas-sdk/doc`. Its shape is
+  unchanged; a plugin naming the type renames it.
 - **Breaking: a type declares its `outline` and `anchorRegion` on its doc
   definition.** Both move from `ObjectTypeDefinition` to `ObjectDocDefinition`
   (typed `ObjectDocOutlineCalculator` / `ObjectDocAnchorRegionCalculator`, new

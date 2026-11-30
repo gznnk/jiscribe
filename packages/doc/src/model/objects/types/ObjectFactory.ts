@@ -9,8 +9,8 @@ export type ObjectDimensions = { halfWidth: number; halfHeight: number };
  * A factory that encapsulates the knowledge of how to create an object.
  * Implement one per object type and register it by type in `objectFactoryRegistry`.
  *
- * By moving switch branches such as `createObjectDoc` into this factory,
- * each caller can create objects without knowing about every object type.
+ * Callers create through the registry (`ObjectFactoryRegistry.createDoc`), so
+ * none of them knows about every object type.
  */
 export type ObjectFactory = {
 	/**

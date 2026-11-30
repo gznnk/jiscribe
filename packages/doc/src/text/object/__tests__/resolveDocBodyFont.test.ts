@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_FONT_FAMILY } from "../../style/fontFamilies";
+import { DEFAULT_FONT_FAMILY } from "../../../model/objects/types/text/CanvasFontFamily";
 import { TEXT_STYLE_FALLBACK } from "../../style/textStyleFallback";
 import { resolveDocBodyFont } from "../resolveDocBodyFont";
 

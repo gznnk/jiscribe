@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
+import type { ObjectDocValidator } from "../../model/objects/validators/ObjectDocValidator";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
 import { builtinObjectDocDefinitions } from "../../plugin/builtinObjectDocDefinitions";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
 import { calcFullBoxTextRegion } from "../../plugin/ObjectDocTextRegion";
-import type { ObjectDocValidateFn } from "../../plugin/ObjectDocValidateFn";
 import type { CanvasParseResult } from "../createCanvasParser";
 import { createCanvasParser } from "../createCanvasParser";
 
@@ -41,7 +41,7 @@ const starFeatures = {
 	connectable: true,
 } as const;
 
-const validateStarDoc: ObjectDocValidateFn = (obj, path) => {
+const validateStarDoc: ObjectDocValidator = (obj, path) => {
 	const errors: SemanticDiagnostic[] = [];
 	if ("points" in obj && (typeof obj.points !== "number" || obj.points <= 0)) {
 		errors.push({

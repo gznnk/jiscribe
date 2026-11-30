@@ -1,5 +1,5 @@
-import type { SemanticDiagnostic } from "../../types/SemanticDiagnostic";
-import { isPoly } from "../types/Poly";
+import type { SemanticDiagnostic } from "../../../types/SemanticDiagnostic";
+import { isPoly } from "../../types/Poly";
 
 /**
  * Validate a `points` array: it must be a valid poly and have at least `minPoints` points.

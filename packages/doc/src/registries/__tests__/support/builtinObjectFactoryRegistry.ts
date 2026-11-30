@@ -1,10 +1,10 @@
-import { builtinObjectDocDefinitions } from "../../../../../plugin/builtinObjectDocDefinitions";
-import type { ObjectDocDefinition } from "../../../../../plugin/ObjectDocDefinition";
+import type { ObjectType } from "../../../model/objects/types/ObjectType";
+import { builtinObjectDocDefinitions } from "../../../plugin/builtinObjectDocDefinitions";
+import type { ObjectDocDefinition } from "../../../plugin/ObjectDocDefinition";
 import {
 	createObjectFactoryRegistry,
 	type ObjectFactoryRegistry,
-} from "../../../../../registries/ObjectFactoryRegistry";
-import type { ObjectType } from "../../../types/ObjectType";
+} from "../../ObjectFactoryRegistry";
 
 const definitions: Readonly<Partial<Record<string, ObjectDocDefinition>>> =
 	builtinObjectDocDefinitions;

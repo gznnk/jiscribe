@@ -1,6 +1,6 @@
 import { isCssSafeValue, isNumber, isString } from "@jiscribe/basic-validators";
 
-import type { SemanticDiagnostic } from "../../types/SemanticDiagnostic";
+import type { SemanticDiagnostic } from "../../../types/SemanticDiagnostic";
 
 /**
  * How one field's value is checked at the doc boundary: the diagnostics the

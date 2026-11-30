@@ -3,10 +3,10 @@ import type { ObjectDocBoundsCalculator } from "./ObjectDocBounds";
 import type { ObjectDocOutlineCalculator } from "./ObjectDocOutline";
 import type { ObjectDocOverflowDiagnoser } from "./ObjectDocOverflow";
 import type { ObjectDocTextRegionCalculator } from "./ObjectDocTextRegion";
-import type { ObjectDocValidateFn } from "./ObjectDocValidateFn";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import type { ObjectFactory } from "../model/objects/types/ObjectFactory";
 import type { ObjectFeatures } from "../model/objects/types/ObjectFeatures";
+import type { ObjectDocValidator } from "../model/objects/validators/ObjectDocValidator";
 import type { ObjectTextSlotStyleDefaults } from "../registries/ObjectTextStyleDefaultsRegistry";
 
 /**
@@ -21,7 +21,7 @@ export type ObjectDocDefinition = {
 	features: ObjectFeatures;
 
 	/** Doc validator used by parse-time structure/semantic validation. */
-	validateDoc: ObjectDocValidateFn;
+	validateDoc: ObjectDocValidator;
 
 	/**
 	 * Names of the doc fields this type carries beyond the ones `features` implies —

@@ -1,12 +1,12 @@
 import { POLYLINE_MIN_POINTS } from "./PolylineDoc";
-import type { ObjectDocValidateFn } from "../../../../plugin/ObjectDocValidateFn";
-import { validatePolyFields } from "../../validators/validatePolyFields";
+import { validatePolyFields } from "../../validators/fieldGroups/validatePolyFields";
 import {
 	validateArrowFields,
 	validateStrokeStyleFields,
-} from "../../validators/validateStyleFields";
+} from "../../validators/fieldGroups/validateStyleFields";
+import type { ObjectDocValidator } from "../../validators/ObjectDocValidator";
 
-export const validatePolylineDoc: ObjectDocValidateFn = (o, path) => [
+export const validatePolylineDoc: ObjectDocValidator = (o, path) => [
 	...validatePolyFields(o, path, POLYLINE_MIN_POINTS),
 	...validateStrokeStyleFields(o, path),
 	...validateArrowFields(o, path),

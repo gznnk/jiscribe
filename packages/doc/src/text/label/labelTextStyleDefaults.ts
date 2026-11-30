@@ -1,6 +1,6 @@
+import { DEFAULT_FONT_FAMILY } from "../../model/objects/types/text/CanvasFontFamily";
 import type { TextSlotStyle } from "../../model/objects/types/text/TextSlot";
 import { AUTO_COLOR } from "../../model/objects/utils/autoColor";
-import { DEFAULT_FONT_FAMILY } from "../style/fontFamilies";
 import { TEXT_STYLE_FALLBACK } from "../style/textStyleFallback";
 
 /**

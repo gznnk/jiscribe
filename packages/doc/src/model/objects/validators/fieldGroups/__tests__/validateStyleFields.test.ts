@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import type { SemanticDiagnostic } from "../../../types/SemanticDiagnostic";
+import type { SemanticDiagnostic } from "../../../../types/SemanticDiagnostic";
 import {
 	validateArrowFields,
 	validateFillStyleFields,

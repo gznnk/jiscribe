@@ -4,6 +4,7 @@ import { docOps, emptyDoc, readObject } from "./support/docFixtures";
 import { cappedDefinition } from "./support/pluginFixtures";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
+import { DEFAULT_FONT_FAMILY } from "../../model/objects/types/text/CanvasFontFamily";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
 import { calcFullBoxTextRegion } from "../../plugin/ObjectDocTextRegion";
 import { AUTO_HEIGHT_COMFORT_PADDING_EM } from "../../text/block/autoHeightComfortPadding";
@@ -18,7 +19,6 @@ import {
 	offerTextMeasurement,
 	resetTextMeasurementForTests,
 } from "../../text/measure/textMeasurementSlot";
-import { DEFAULT_FONT_FAMILY } from "../../text/style/fontFamilies";
 import { TEXT_STYLE_FALLBACK } from "../../text/style/textStyleFallback";
 import { createDocOps } from "../createDocOps";
 

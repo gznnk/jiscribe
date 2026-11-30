@@ -42,11 +42,11 @@ import {
 	validateFillStyleFields,
 	validateRadiusStyleFields,
 	validateStrokeStyleFields,
-} from "../../model/objects/validators/validateStyleFields";
+} from "../../model/objects/validators/fieldGroups/validateStyleFields";
 import {
 	validateLabelTextFields,
 	validateTextSlotStyleFields,
-} from "../../model/objects/validators/validateTextFields";
+} from "../../model/objects/validators/fieldGroups/validateTextFields";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
 import { DocOperationError } from "../errors";
 

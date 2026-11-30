@@ -260,11 +260,11 @@ export type { Mods } from "./controllers/gestures/recognizer/GestureRecognizerTy
 // holds, i.e. the key its `state.text` carries. A shape with several slots names
 // its own instead.
 export { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-export { CANVAS_FONT_FAMILIES } from "@jiscribe/doc/text/style/fontFamilies";
+export { CANVAS_FONT_FAMILIES } from "@jiscribe/doc/model/objects/types/text/CanvasFontFamily";
 export type {
 	CanvasFontFamily,
 	CanvasFontFamilyId,
-} from "@jiscribe/doc/text/style/fontFamilies";
+} from "@jiscribe/doc/model/objects/types/text/CanvasFontFamily";
 // Where a type places its text slots: the calculators the `"textSlot"` part
 // kind takes (`createTextSlotPartKindDefinition({ region | regions })`).
 export type {

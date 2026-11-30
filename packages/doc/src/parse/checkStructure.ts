@@ -9,7 +9,7 @@ import { validateDocKeys } from "./validateDocKeys";
 import { CANVAS_DOC_KEYS } from "../model/canvas/CanvasDoc";
 import { validateViewDoc } from "../model/canvas/validateViewDoc";
 import { VIEW_DOC_KEYS, VIEW_PADDING_KEYS } from "../model/canvas/ViewDoc";
-import { validateMetaFields } from "../model/objects/validators/validateMetaFields";
+import { validateMetaFields } from "../model/objects/validators/fieldGroups/validateMetaFields";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
 import type { ObjectDocValidatorRegistry } from "../registries/ObjectDocValidatorRegistry";
 

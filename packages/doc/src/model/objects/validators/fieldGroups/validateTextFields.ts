@@ -1,23 +1,23 @@
 import { isObject, isString } from "@jiscribe/basic-validators";
 
-import type { DocFieldValidator } from "./fieldValidators";
+import type { SemanticDiagnostic } from "../../../types/SemanticDiagnostic";
+import type { LABEL_TEXT_KEYS } from "../../base/TextStyleDoc";
+import type { InlineTextStyle } from "../../types/text/InlineTextStyle";
+import { isTextAlign } from "../../types/text/TextAlign";
+import type { TextBaseStyle } from "../../types/text/TextBaseStyle";
+import { FONT_SIZE_MIN } from "../../types/text/TextBaseStyle";
+import type { TextEmphasisStyle } from "../../types/text/TextEmphasisStyle";
+import type { TextSlotStyle } from "../../types/text/TextSlot";
+import { isTextVerticalBasis } from "../../types/text/TextVerticalBasis";
+import { isVerticalAlign } from "../../types/text/VerticalAlign";
 import {
 	colorValidator,
 	cssValueValidator,
 	enumValidator,
 	numberValidator,
 	validateFields,
-} from "./fieldValidators";
-import type { SemanticDiagnostic } from "../../types/SemanticDiagnostic";
-import type { LABEL_TEXT_KEYS } from "../base/TextStyleDoc";
-import type { InlineTextStyle } from "../types/text/InlineTextStyle";
-import { isTextAlign } from "../types/text/TextAlign";
-import type { TextBaseStyle } from "../types/text/TextBaseStyle";
-import { FONT_SIZE_MIN } from "../types/text/TextBaseStyle";
-import type { TextEmphasisStyle } from "../types/text/TextEmphasisStyle";
-import type { TextSlotStyle } from "../types/text/TextSlot";
-import { isTextVerticalBasis } from "../types/text/TextVerticalBasis";
-import { isVerticalAlign } from "../types/text/VerticalAlign";
+} from "../fields/fieldValidators";
+import type { DocFieldValidator } from "../fields/fieldValidators";
 
 /** The ground typography, in the order of `TEXT_BASE_STYLE_KEYS`. */
 const textBaseStyleValidators = {

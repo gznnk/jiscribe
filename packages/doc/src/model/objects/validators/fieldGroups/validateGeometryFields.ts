@@ -1,11 +1,11 @@
+import { validatePolyFields } from "./validatePolyFields";
+import type { SemanticDiagnostic } from "../../../types/SemanticDiagnostic";
+import type { GeometryType } from "../../types/GeometryType";
+import { GEOMETRY_SIZE_MIN } from "../../types/GeometryType";
 import {
 	validateOptionalNumber,
 	validateRequiredNumber,
-} from "./validateNumberFields";
-import { validatePolyFields } from "./validatePolyFields";
-import type { SemanticDiagnostic } from "../../types/SemanticDiagnostic";
-import type { GeometryType } from "../types/GeometryType";
-import { GEOMETRY_SIZE_MIN } from "../types/GeometryType";
+} from "../fields/validateNumberFields";
 
 /**
  * One geometry coordinate field's check, given the name it is written under and

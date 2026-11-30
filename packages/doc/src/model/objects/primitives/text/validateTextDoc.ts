@@ -1,9 +1,9 @@
 import { TextFeatures } from "./TextDoc";
-import type { ObjectDocValidateFn } from "../../../../plugin/ObjectDocValidateFn";
 import { GEOMETRY_SIZE_MIN } from "../../types/GeometryType";
 import { isTextLayout } from "../../types/text/TextLayout";
 import { createFrameDocValidator } from "../../validators/createFrameDocValidator";
-import { validateRequiredNumber } from "../../validators/validateNumberFields";
+import { validateRequiredNumber } from "../../validators/fields/validateNumberFields";
+import type { ObjectDocValidator } from "../../validators/ObjectDocValidator";
 
 /**
  * Validates the layout mode and the width that goes with it. The block layout is
@@ -13,7 +13,7 @@ import { validateRequiredNumber } from "../../validators/validateNumberFields";
  * reads it, and a number left sitting there would silently become the wrap
  * width the day the layout is switched.
  */
-const validateTextLayoutFields: ObjectDocValidateFn = (o, path) => {
+const validateTextLayoutFields: ObjectDocValidator = (o, path) => {
 	if (o.textLayout !== undefined && !isTextLayout(o.textLayout)) {
 		return [
 			{
@@ -49,7 +49,7 @@ const validateTextLayoutFields: ObjectDocValidateFn = (o, path) => {
 };
 
 /** Validates a TextDoc (Frame-family shared logic generated from features; `point` checks x / y only). */
-export const validateTextDoc: ObjectDocValidateFn = createFrameDocValidator(
+export const validateTextDoc: ObjectDocValidator = createFrameDocValidator(
 	TextFeatures,
 	validateTextLayoutFields,
 );

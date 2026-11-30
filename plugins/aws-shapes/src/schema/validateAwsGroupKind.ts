@@ -1,4 +1,4 @@
-import type { ObjectDocValidateFn } from "@jiscribe/canvas-sdk/doc";
+import type { ObjectDocValidator } from "@jiscribe/canvas-sdk/doc";
 
 import { AWS_GROUP_KINDS, isAwsGroupKind } from "./AwsGroupDoc";
 
@@ -11,7 +11,7 @@ import { AWS_GROUP_KINDS, isAwsGroupKind } from "./AwsGroupDoc";
  * than a guess at candidates. The JSON schema enumerates the same list, so this
  * is a structural error the schema also catches and carries no `beyondSchema`.
  */
-export const validateAwsGroupKind: ObjectDocValidateFn = (value, path) => {
+export const validateAwsGroupKind: ObjectDocValidator = (value, path) => {
 	if (!("kind" in value) || value.kind === undefined) {
 		return [];
 	}

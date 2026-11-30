@@ -5,7 +5,7 @@ import type {
 	ObjectDocOutlineCalculator,
 	ObjectDocOverflowDiagnoser,
 	ObjectDocTextRegionCalculator,
-	ObjectDocValidateFn,
+	ObjectDocValidator,
 	ObjectFeatures,
 	ObjectTextSlotStyleDefaults,
 } from "@jiscribe/doc";
@@ -30,7 +30,7 @@ type FrameObjectDocCommonParams = {
 	 * `text: "slots"` type, say), run after them. Returns the diagnostics it found;
 	 * an empty array means valid.
 	 */
-	validateExtra?: ObjectDocValidateFn;
+	validateExtra?: ObjectDocValidator;
 
 	/**
 	 * Names of the doc fields this shape carries beyond the ones `features` implies

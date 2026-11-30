@@ -6,7 +6,7 @@
  * This entry carries state / rendering / control dependencies (react /
  * @emotion). The headless schema-side helpers a plugin's `schema/**` needs
  * (createFrameObjectFactory / createFrameDocValidator / validateOptionalNumber /
- * ObjectDocValidateFn / AUTO_COLOR / DEFAULT_FONT_FAMILY) live in `./unstable-doc`
+ * ObjectDocValidator / AUTO_COLOR / DEFAULT_FONT_FAMILY) live in `./unstable-doc`
  * so they can be imported without pulling in the UI.
  */
 

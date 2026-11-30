@@ -37,7 +37,7 @@ import type {
 	EndpointRef,
 	OwnedEndpointRef,
 } from "../model/objects/types/EndpointRef";
-import { validateArrowFields } from "../model/objects/validators/validateStyleFields";
+import { validateArrowFields } from "../model/objects/validators/fieldGroups/validateStyleFields";
 
 export type ConnectParams = {
 	/**

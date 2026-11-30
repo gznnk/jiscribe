@@ -1,23 +1,23 @@
 import { describe, it, expect } from "vitest";
 
-import type { SemanticDiagnostic } from "../../../types/SemanticDiagnostic";
-import { ARROW_STYLE_KEYS } from "../../base/ArrowStyleDoc";
-import { FILL_STYLE_KEYS } from "../../base/FillStyleDoc";
-import { RADIUS_STYLE_KEYS } from "../../base/RadiusStyleDoc";
-import { STROKE_STYLE_KEYS } from "../../base/StrokeStyleDoc";
-import { TEXT_INLINE_STYLE_KEYS } from "../../types/text/InlineTextStyle";
-import { TEXT_SLOT_STYLE_KEYS } from "../../types/text/TextSlot";
+import type { SemanticDiagnostic } from "../../../../types/SemanticDiagnostic";
+import { ARROW_STYLE_KEYS } from "../../../base/ArrowStyleDoc";
+import { FILL_STYLE_KEYS } from "../../../base/FillStyleDoc";
+import { RADIUS_STYLE_KEYS } from "../../../base/RadiusStyleDoc";
+import { STROKE_STYLE_KEYS } from "../../../base/StrokeStyleDoc";
+import { TEXT_INLINE_STYLE_KEYS } from "../../../types/text/InlineTextStyle";
+import { TEXT_SLOT_STYLE_KEYS } from "../../../types/text/TextSlot";
 import {
 	validateArrowFields,
 	validateFillStyleFields,
 	validateRadiusStyleFields,
 	validateStrokeStyleFields,
-} from "../validateStyleFields";
+} from "../../fieldGroups/validateStyleFields";
 import {
 	validateInlineTextStyleFields,
 	validateTextSlotStyleFields,
 	validateTextStyleFields,
-} from "../validateTextFields";
+} from "../../fieldGroups/validateTextFields";
 
 // The tables themselves stay private to their group's module, so each is
 // exercised through the entry point that runs it through `validateFields`.

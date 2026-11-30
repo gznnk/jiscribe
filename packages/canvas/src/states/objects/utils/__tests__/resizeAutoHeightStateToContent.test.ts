@@ -1,3 +1,4 @@
+import { DEFAULT_FONT_FAMILY } from "@jiscribe/doc/model/objects/types/text/CanvasFontFamily";
 import { calcFullBoxTextRegion } from "@jiscribe/doc/plugin/ObjectDocTextRegion";
 import { AUTO_HEIGHT_COMFORT_PADDING_EM } from "@jiscribe/doc/text/block/autoHeightComfortPadding";
 import {
@@ -5,7 +6,6 @@ import {
 	TEXT_BOX_PADDING_Y,
 } from "@jiscribe/doc/text/block/textBoxPadding";
 import { calcVisualTextHeight } from "@jiscribe/doc/text/layout/calcVisualTextHeight";
-import { DEFAULT_FONT_FAMILY } from "@jiscribe/doc/text/style/fontFamilies";
 import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/text/style/textStyleFallback";
 import type { Rect } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";

@@ -216,7 +216,7 @@ export { extractShapeStyleDefaults } from "./registries/ObjectShapeStyleDefaults
 export type { ObjectShapeStyleDefaults } from "./model/objects/utils/shapeStyleFallback";
 export type { ResolvedShapeStyle } from "./model/objects/utils/shapeStyleFallback";
 export type { CanvasDocPlugin } from "./plugin/CanvasDocPlugin";
-export type { ObjectDocValidateFn } from "./plugin/ObjectDocValidateFn";
+export type { ObjectDocValidator } from "./model/objects/validators/ObjectDocValidator";
 export type { SemanticDiagnostic } from "./model/types/SemanticDiagnostic";
 export {
 	isSemanticError,

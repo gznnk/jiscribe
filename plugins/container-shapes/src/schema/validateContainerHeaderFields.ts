@@ -1,5 +1,5 @@
 import { isCssSafeValue } from "@jiscribe/basic-validators";
-import type { ObjectDocValidateFn } from "@jiscribe/canvas-sdk/doc";
+import type { ObjectDocValidator } from "@jiscribe/canvas-sdk/doc";
 import { validateOptionalNumber } from "@jiscribe/canvas-sdk/doc";
 
 import { CONTAINER_HEADER_HEIGHT_MIN } from "./calcContainerHeaderHeight";
@@ -10,7 +10,7 @@ import { CONTAINER_HEADER_HEIGHT_MIN } from "./calcContainerHeaderHeight";
  * `headerHeight` must be a positive number. Frame-family validation only covers
  * the standard style groups, so these fields need their own checks.
  */
-export const validateContainerHeaderFields: ObjectDocValidateFn = (o, path) => [
+export const validateContainerHeaderFields: ObjectDocValidator = (o, path) => [
 	...(!("headerFill" in o) || isCssSafeValue(o.headerFill)
 		? []
 		: [

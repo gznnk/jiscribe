@@ -1,7 +1,7 @@
 import { isNumber, isString } from "@jiscribe/basic-validators";
 
-import type { SemanticDiagnostic } from "../../types/SemanticDiagnostic";
-import { isEdgeAnchorSide } from "../types/EndpointRef";
+import type { SemanticDiagnostic } from "../../../types/SemanticDiagnostic";
+import { isEdgeAnchorSide } from "../../types/EndpointRef";
 
 /**
  * Validate a connector EndpointRef, dispatching to owned or free endpoint validation

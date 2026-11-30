@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { RectFeatures } from "../../model/objects/primitives/rect/RectDoc";
+import type { ObjectDocValidator } from "../../model/objects/validators/ObjectDocValidator";
 import { calcFullBoxTextRegion } from "../../plugin/ObjectDocTextRegion";
-import type { ObjectDocValidateFn } from "../../plugin/ObjectDocValidateFn";
 import { createDocValidatorRegistry } from "../ObjectDocValidatorRegistry";
 
-const noopValidate: ObjectDocValidateFn = () => [];
+const noopValidate: ObjectDocValidator = () => [];
 
 describe("ObjectDocValidatorRegistry", () => {
 	it("hasType answers for a registered type and for one never registered", () => {

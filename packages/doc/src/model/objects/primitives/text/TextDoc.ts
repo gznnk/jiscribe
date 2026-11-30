@@ -1,6 +1,6 @@
-import { DEFAULT_FONT_FAMILY } from "../../../../text/style/fontFamilies";
 import type { CreateObjectType } from "../../types/CreateObjectType";
 import type { ObjectFeatures } from "../../types/ObjectFeatures";
+import { DEFAULT_FONT_FAMILY } from "../../types/text/CanvasFontFamily";
 import type { TextLayout } from "../../types/text/TextLayout";
 import { AUTO_COLOR } from "../../utils/autoColor";
 

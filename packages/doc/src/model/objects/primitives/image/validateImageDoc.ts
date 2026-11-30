@@ -1,8 +1,8 @@
 import { isString } from "@jiscribe/basic-validators";
 
 import { ImageFeatures } from "./ImageDoc";
-import type { ObjectDocValidateFn } from "../../../../plugin/ObjectDocValidateFn";
 import { createFrameDocValidator } from "../../validators/createFrameDocValidator";
+import type { ObjectDocValidator } from "../../validators/ObjectDocValidator";
 
 /**
  * Validates the Image-specific field src (required non-empty string).
@@ -11,7 +11,7 @@ import { createFrameDocValidator } from "../../validators/createFrameDocValidato
  * file (`splitDocRelativePath`), so a document naming a file that is missing or
  * outside the directory still parses and draws as a placeholder.
  */
-const validateImageSrc: ObjectDocValidateFn = (o, path) => {
+const validateImageSrc: ObjectDocValidator = (o, path) => {
 	if (!isString(o.src)) {
 		return [
 			{ path: `${path}.src`, message: "must be a string", severity: "error" },
@@ -26,7 +26,7 @@ const validateImageSrc: ObjectDocValidateFn = (o, path) => {
 };
 
 /** Validates an ImageDoc (shared Frame validation + src, generated from features). */
-export const validateImageDoc: ObjectDocValidateFn = createFrameDocValidator(
+export const validateImageDoc: ObjectDocValidator = createFrameDocValidator(
 	ImageFeatures,
 	validateImageSrc,
 );

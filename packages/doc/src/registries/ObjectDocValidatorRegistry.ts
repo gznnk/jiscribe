@@ -9,10 +9,10 @@ import {
 	textStyleKeysOf,
 } from "../model/objects/types/text/TextType";
 import { collectStyleKeys } from "../model/objects/utils/collectStyleKeys";
-import { collectGeometryKeys } from "../model/objects/validators/validateGeometryFields";
+import { collectGeometryKeys } from "../model/objects/validators/fieldGroups/validateGeometryFields";
+import type { ObjectDocValidator } from "../model/objects/validators/ObjectDocValidator";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
 import type { ObjectDocDefinition } from "../plugin/ObjectDocDefinition";
-import type { ObjectDocValidateFn } from "../plugin/ObjectDocValidateFn";
 import type { DocDefinitionsConfig } from "../plugin/resolveDocDefinitions";
 import { resolveDocDefinitions } from "../plugin/resolveDocDefinitions";
 
@@ -42,7 +42,7 @@ export type DocKeyDeclaration = {
 };
 
 type ValidatorEntry = DocKeyDeclaration & {
-	validate: ObjectDocValidateFn;
+	validate: ObjectDocValidator;
 };
 
 /**
