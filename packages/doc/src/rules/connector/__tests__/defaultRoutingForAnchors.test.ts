@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultRoutingForAnchors } from "../ConnectorRouting";
-import type { AnchorSpec } from "../EndpointRef";
+import type { AnchorSpec } from "../../../model/objects/types/EndpointRef";
+import { defaultRoutingForAnchors } from "../defaultRoutingForAnchors";
 
 const center: AnchorSpec = { kind: "center" };
 const edge: AnchorSpec = { kind: "connectPoint", id: "rightCenter" };

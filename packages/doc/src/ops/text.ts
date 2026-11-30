@@ -11,25 +11,23 @@ import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import type { InlineTextStyle } from "../model/objects/types/text/InlineTextStyle";
 import { TEXT_INLINE_STYLE_KEYS } from "../model/objects/types/text/InlineTextStyle";
-import type {
-	RichText,
-	RichTextMatch,
-} from "../model/objects/types/text/RichText";
-import {
-	isRichText,
-	remapRichText,
-	styleRichTextMatches,
-} from "../model/objects/types/text/RichText";
-import {
-	isTextRows,
-	readTextSlotContent,
-	writeTextSlotContent,
-} from "../model/objects/types/text/TextSlot";
+import type { RichText } from "../model/objects/types/text/RichText";
+import { isRichText } from "../model/objects/types/text/RichText";
+import { isTextRows } from "../model/objects/types/text/TextSlot";
 import type { TextType } from "../model/objects/types/text/TextType";
 import { isSingleBodyText } from "../model/objects/types/text/TextType";
 import { pickDefined } from "../model/objects/utils/pickDefined";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
+import {
+	remapRichText,
+	styleRichTextMatches,
+} from "../rules/text/rich/richText";
+import type { RichTextMatch } from "../rules/text/rich/richText";
+import {
+	readTextSlotContent,
+	writeTextSlotContent,
+} from "../rules/text/slot/textSlotContent";
 
 /**
  * The new text for a body that may be styled per range: the characters the

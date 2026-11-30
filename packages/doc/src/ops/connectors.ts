@@ -27,10 +27,7 @@ import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import type { ArrowType } from "../model/objects/types/ArrowType";
-import {
-	type ConnectorRouting,
-	defaultRoutingForAnchors,
-} from "../model/objects/types/ConnectorRouting";
+import { type ConnectorRouting } from "../model/objects/types/ConnectorRouting";
 import type {
 	EdgeAnchorSide,
 	EndpointRef,
@@ -38,6 +35,7 @@ import type {
 } from "../model/objects/types/EndpointRef";
 import { validateArrowFields } from "../model/objects/validators/fieldGroups/validateStyleFields";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
+import { defaultRoutingForAnchors } from "../rules/connector/defaultRoutingForAnchors";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
 
 export type ConnectParams = {

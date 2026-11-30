@@ -1,12 +1,12 @@
 import { isString } from "@jiscribe/basic-validators";
 import type { InlineTextStyle } from "@jiscribe/doc/model/objects/types/text/InlineTextStyle";
 import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+import { isTextRows } from "@jiscribe/doc/model/objects/types/text/TextSlot";
 import {
 	clearInlineStyleFromRuns,
 	sliceRichText,
 	styleRichTextRange,
-} from "@jiscribe/doc/model/objects/types/text/RichText";
-import { isTextRows } from "@jiscribe/doc/model/objects/types/text/TextSlot";
+} from "@jiscribe/doc/rules/text/rich/richText";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { writeRichTextSlot } from "../../../states/objects/types/TextSlots";

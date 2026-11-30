@@ -2,7 +2,6 @@ import { CONNECTOR_LABEL_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/connec
 import {
 	type OwnedEndpointRef,
 	isOnDeclaredConnectPoint,
-	listEdgeAnchoredEnds,
 } from "@jiscribe/doc/model/objects/types/EndpointRef";
 import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
 import {
@@ -14,6 +13,7 @@ import {
 	toAnchorRegionSidePosition,
 	toBoxSidePosition,
 } from "@jiscribe/doc/rules/connector/convertEdgeAnchorRatio";
+import { listEdgeAnchoredEnds } from "@jiscribe/doc/rules/connector/listEdgeAnchoredEnds";
 import {
 	type ConnectorUnderLabelText,
 	calcLabelTextLayoutMargin,

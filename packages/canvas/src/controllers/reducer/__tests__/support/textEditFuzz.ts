@@ -1,16 +1,14 @@
 import { isString } from "@jiscribe/basic-validators";
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
 import type { InlineTextStyle } from "@jiscribe/doc/model/objects/types/text/InlineTextStyle";
-import {
-	isSameInlineTextStyle,
-	pickDefinedInlineTextStyle,
-} from "@jiscribe/doc/model/objects/types/text/InlineTextStyle";
+import { isSameInlineTextStyle } from "@jiscribe/doc/model/objects/types/text/InlineTextStyle";
 import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
 import {
 	normalizeRichText,
 	remapRichText,
 	richTextToPlain,
-} from "@jiscribe/doc/model/objects/types/text/RichText";
+} from "@jiscribe/doc/rules/text/rich/richText";
+import { pickDefinedInlineTextStyle } from "@jiscribe/doc/rules/text/style/pickDefinedInlineTextStyle";
 
 import { createTestState } from "./createTestState";
 import type { TextSlots } from "../../../../states/objects/types/TextSlots";

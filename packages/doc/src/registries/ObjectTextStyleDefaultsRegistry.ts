@@ -4,8 +4,8 @@ import type {
 	TextSlot,
 	TextSlotStyle,
 } from "../model/objects/types/text/TextSlot";
-import { resolveTextSlotStyle } from "../model/objects/types/text/TextSlot";
 import type { ObjectTextSlotStyleDefaults } from "../plugin/ObjectTextSlotStyleDefaults";
+import { resolveTextSlotStyle } from "../rules/text/style/resolveTextSlotStyle";
 import {
 	extractTextSlotStyleDefaults,
 	pickTextStyleDefaults,

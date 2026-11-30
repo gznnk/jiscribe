@@ -276,7 +276,7 @@ export type {
 // unset text style through, reachable as
 // `CanvasRegistries["objectTextStyleDefaults"]`.
 export type { TextSlotStyle } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-export { resolveTextSlotStyle } from "@jiscribe/doc/model/objects/types/text/TextSlot";
+export { resolveTextSlotStyle } from "@jiscribe/doc/rules/text/style/resolveTextSlotStyle";
 export type { ObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
 export type { ObjectTextSlotStyleDefaults } from "@jiscribe/doc/plugin/ObjectTextSlotStyleDefaults";
 // Per-type stroke / fill defaults: the registry a canvas resolves an unset

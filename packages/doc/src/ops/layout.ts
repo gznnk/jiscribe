@@ -47,10 +47,7 @@ import {
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import type { ConnectorDoc } from "../model/objects/connector/ConnectorDoc";
-import {
-	isOnDeclaredConnectPoint,
-	listEdgeAnchoredEnds,
-} from "../model/objects/types/EndpointRef";
+import { isOnDeclaredConnectPoint } from "../model/objects/types/EndpointRef";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
 import type { EdgeAnchorOutlineShape } from "../rules/connector/calcEdgeAnchorOutlineRange";
 import {
@@ -58,6 +55,7 @@ import {
 	toBoxSidePosition,
 } from "../rules/connector/convertEdgeAnchorRatio";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
+import { listEdgeAnchoredEnds } from "../rules/connector/listEdgeAnchoredEnds";
 import { roundDocCoordinate } from "../rules/rounding/roundDocNumbers";
 import { sortEdgesByEndOrder } from "../rules/stacking/sortEdgesByEndOrder";
 

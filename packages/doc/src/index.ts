@@ -103,10 +103,10 @@ export type {
 export {
 	isTextRows,
 	isTextSlot,
-	resolveTextSlotStyle,
 	TEXT_BLOCK_STYLE_KEYS,
 	TEXT_SLOT_STYLE_KEYS,
 } from "./model/objects/types/text/TextSlot";
+export { resolveTextSlotStyle } from "./rules/text/style/resolveTextSlotStyle";
 // What a single-body doc carries on the object itself rather than in its slot:
 // where the one body is placed against the shape. The schema generator lists
 // these beside the slot's own keys.
@@ -136,23 +136,21 @@ export type { InlineTextStyle } from "./model/objects/types/text/InlineTextStyle
 export { TEXT_INLINE_STYLE_KEYS } from "./model/objects/types/text/InlineTextStyle";
 // One body of a slot's text: the plain string it is until part of it is styled on
 // its own, and the runs it is written as once it is.
+export type { RichText, TextRun } from "./model/objects/types/text/RichText";
 export type {
-	RichText,
 	RichTextMatch,
 	RichTextMatchStyling,
-	TextRun,
-} from "./model/objects/types/text/RichText";
+} from "./rules/text/rich/richText";
+export { isRichText, isTextRun } from "./model/objects/types/text/RichText";
 export {
 	clearInlineStyleFromRuns,
-	isRichText,
-	isTextRun,
 	normalizeRichText,
 	remapRichText,
 	richTextToPlain,
 	sliceRichText,
 	styleRichTextMatches,
 	styleRichTextRange,
-} from "./model/objects/types/text/RichText";
+} from "./rules/text/rich/richText";
 // Which of those a type's text actually accepts, whether the emphasis half is
 // among them, whether it is a plain string alone, and whether it holds one body at all: the questions every side
 // asking about `features.text` goes through, so what a shape may be styled with

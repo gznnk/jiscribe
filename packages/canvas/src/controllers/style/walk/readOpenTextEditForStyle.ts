@@ -1,6 +1,6 @@
 import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
-import { isSameRichText } from "@jiscribe/doc/model/objects/types/text/RichText";
 import { isPlainText } from "@jiscribe/doc/model/objects/types/text/TextType";
+import { isSameRichText } from "@jiscribe/doc/rules/text/rich/richText";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import {

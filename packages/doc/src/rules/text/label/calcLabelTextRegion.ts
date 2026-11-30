@@ -6,12 +6,12 @@ import {
 } from "@jiscribe/geometry";
 
 import { calcLabelTextBoxSize } from "./calcLabelTextBoxSize";
-import { richTextToPlain } from "../../../model/objects/types/text/RichText";
 import type {
 	TextSlot,
 	TextSlotStyle,
 } from "../../../model/objects/types/text/TextSlot";
-import { readTextSlotContent } from "../../../model/objects/types/text/TextSlot";
+import { richTextToPlain } from "../rich/richText";
+import { readTextSlotContent } from "../slot/textSlotContent";
 
 /** Empty band between the bottom edge of the box and the top of a caption. */
 export const LABEL_TEXT_GAP = 4;

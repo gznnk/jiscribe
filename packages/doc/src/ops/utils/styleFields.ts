@@ -22,10 +22,7 @@ import {
 import type { ObjectFeatures } from "../../model/objects/types/ObjectFeatures";
 import type { InlineTextStyle } from "../../model/objects/types/text/InlineTextStyle";
 import { TEXT_INLINE_STYLE_KEYS } from "../../model/objects/types/text/InlineTextStyle";
-import {
-	clearInlineStyleFromRuns,
-	isStyledRichText,
-} from "../../model/objects/types/text/RichText";
+import { isStyledRichText } from "../../model/objects/types/text/RichText";
 import {
 	isTextRows,
 	TEXT_SLOT_STYLE_KEYS,
@@ -48,6 +45,7 @@ import {
 } from "../../model/objects/validators/fieldGroups/validateTextFields";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
 import { isConnectorObject } from "../../rules/connector/isConnectorObject";
+import { clearInlineStyleFromRuns } from "../../rules/text/rich/richText";
 import { DocOperationError } from "../errors";
 
 /**

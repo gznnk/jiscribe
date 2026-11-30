@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { RichText } from "../RichText";
-import { readTextSlotContent, writeTextSlotContent } from "../TextSlot";
+import type { RichText } from "../../../../model/objects/types/text/RichText";
+import { readTextSlotContent, writeTextSlotContent } from "../textSlotContent";
 
 describe("readTextSlotContent", () => {
 	it("returns one body as it is, runs included", () => {

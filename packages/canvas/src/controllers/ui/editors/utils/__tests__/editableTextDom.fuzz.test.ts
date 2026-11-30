@@ -6,7 +6,7 @@ import {
 	isSameRichText,
 	normalizeRichText,
 	richTextToPlain,
-} from "@jiscribe/doc/model/objects/types/text/RichText";
+} from "@jiscribe/doc/rules/text/rich/richText";
 import { describe, it } from "vitest";
 
 import {

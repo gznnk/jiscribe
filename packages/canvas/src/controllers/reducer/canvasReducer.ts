@@ -1,5 +1,5 @@
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import { normalizeRichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+import { normalizeRichText } from "@jiscribe/doc/rules/text/rich/richText";
 
 import type { CanvasAction } from "./CanvasActions";
 import {

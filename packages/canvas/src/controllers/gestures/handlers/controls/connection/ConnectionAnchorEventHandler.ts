@@ -3,11 +3,11 @@ import {
 	ConnectorFeatures,
 } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import type { ExtraConnectPoint } from "@jiscribe/doc/model/objects/connector/ExtraConnectPoint";
-import { defaultRoutingForAnchors } from "@jiscribe/doc/model/objects/types/ConnectorRouting";
 import {
 	isFreeEndpointRef,
 	isSameEndpoint,
 } from "@jiscribe/doc/model/objects/types/EndpointRef";
+import { defaultRoutingForAnchors } from "@jiscribe/doc/rules/connector/defaultRoutingForAnchors";
 import { isTransformedFrame, type Point } from "@jiscribe/geometry";
 
 import { isAnchorHandleId } from "./ConnectionAnchorTypes";

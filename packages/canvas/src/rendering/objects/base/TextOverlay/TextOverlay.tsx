@@ -1,10 +1,10 @@
 import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+import type { TextAlign } from "@jiscribe/doc/model/objects/types/text/TextAlign";
+import type { VerticalAlign } from "@jiscribe/doc/model/objects/types/text/VerticalAlign";
 import {
 	richTextMaxFontSize,
 	richTextToPlain,
-} from "@jiscribe/doc/model/objects/types/text/RichText";
-import type { TextAlign } from "@jiscribe/doc/model/objects/types/text/TextAlign";
-import type { VerticalAlign } from "@jiscribe/doc/model/objects/types/text/VerticalAlign";
+} from "@jiscribe/doc/rules/text/rich/richText";
 import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/rules/text/style/textStyleFallback";
 import type React from "react";
 import { memo } from "react";

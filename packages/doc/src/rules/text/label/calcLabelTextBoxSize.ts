@@ -4,11 +4,11 @@ import type {
 	TextSlot,
 	TextSlotStyle,
 } from "../../../model/objects/types/text/TextSlot";
-import { readTextSlotContent } from "../../../model/objects/types/text/TextSlot";
 import { calcTextBlockSize } from "../block/calcTextBlockSize";
 import type { TextMeasureFont } from "../measure/TextMeasureFont";
 import { readTextMeasurementGeneration } from "../measure/textMeasurementSlot";
 import { resolveDocBodyFont } from "../object/resolveDocBodyFont";
+import { readTextSlotContent } from "../slot/textSlotContent";
 
 /** One caption size, with everything it was measured from besides the body object. */
 type LabelTextBoxSizeCacheEntry = {

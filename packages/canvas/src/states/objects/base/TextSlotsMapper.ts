@@ -1,10 +1,6 @@
 import { isObject } from "@jiscribe/basic-validators";
 import type { TextStyleDoc } from "@jiscribe/doc/model/objects/base/TextStyleDoc";
 import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
-import {
-	normalizeRichText,
-	richTextToPlain,
-} from "@jiscribe/doc/model/objects/types/text/RichText";
 import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
 import type { TextType } from "@jiscribe/doc/model/objects/types/text/TextType";
 import {
@@ -12,6 +8,10 @@ import {
 	textStyleKeysOf,
 } from "@jiscribe/doc/model/objects/types/text/TextType";
 import { pickDefined } from "@jiscribe/doc/model/objects/utils/pickDefined";
+import {
+	normalizeRichText,
+	richTextToPlain,
+} from "@jiscribe/doc/rules/text/rich/richText";
 
 import type { TextStyleState } from "./TextStyleState";
 import { readRichTextSlot, type TextSlots } from "../types/TextSlots";

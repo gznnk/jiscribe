@@ -4,10 +4,10 @@ import type {
 	RichText,
 	TextRun,
 } from "../../../model/objects/types/text/RichText";
-import { richTextToPlain } from "../../../model/objects/types/text/RichText";
 import type { TextMeasureFont } from "../measure/TextMeasureFont";
 import { adoptTextMeasurement } from "../measure/textMeasurementSlot";
 import type { TextWidthMeasurer } from "../measure/textWidthMeasurer";
+import { richTextToPlain } from "../rich/richText";
 
 // The flattened text addressed by offset: the stretches its authored lines
 // occupy, and measuring an arbitrary stretch under the runs it falls in. Internal

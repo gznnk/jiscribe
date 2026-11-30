@@ -1,4 +1,3 @@
-import { joinRichTextLines } from "@jiscribe/doc/model/objects/types/text/RichText";
 import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
 import type { TextSlot } from "@jiscribe/doc/model/objects/types/text/TextSlot";
 import {
@@ -9,6 +8,7 @@ import {
 	hasLabelFill,
 	isSingleBodyText,
 } from "@jiscribe/doc/model/objects/types/text/TextType";
+import { joinRichTextLines } from "@jiscribe/doc/rules/text/rich/richText";
 import type { TransformedFrame } from "@jiscribe/geometry";
 import { memo, useMemo, useRef } from "react";
 import type React from "react";
