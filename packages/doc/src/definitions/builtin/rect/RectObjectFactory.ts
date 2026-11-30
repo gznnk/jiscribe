@@ -1,4 +1,4 @@
-import { RECT_DOC_DEFAULTS } from "../../../model/objects/primitives/rect/RectDoc";
+import { RECT_DOC_DEFAULTS } from "../../../model/objects/primitives/RectDoc";
 import { createFrameObjectFactory } from "../../factories/createFrameObjectFactory";
 
 /** Factory for creating Rect shapes (Frame-family shared logic generated from defaults). */

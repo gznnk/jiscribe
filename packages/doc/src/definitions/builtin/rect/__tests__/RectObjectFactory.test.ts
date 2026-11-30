@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { RECT_DOC_DEFAULTS } from "../../../../model/objects/primitives/rect/RectDoc";
+import { RECT_DOC_DEFAULTS } from "../../../../model/objects/primitives/RectDoc";
 import { RectObjectFactory } from "../RectObjectFactory";
 
 describe("RectObjectFactory", () => {

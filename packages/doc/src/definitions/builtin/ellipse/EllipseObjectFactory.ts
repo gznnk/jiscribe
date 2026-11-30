@@ -1,5 +1,5 @@
 import type { ObjectDoc } from "../../../model/objects/base/ObjectDoc";
-import { ELLIPSE_DOC_DEFAULTS } from "../../../model/objects/primitives/ellipse/EllipseDoc";
+import { ELLIPSE_DOC_DEFAULTS } from "../../../model/objects/primitives/EllipseDoc";
 import type { ObjectFactory } from "../../../plugin/ObjectFactory";
 import { calcDrawBounds } from "../../../rules/geometry/calcDrawBounds";
 import { numberOverride } from "../../factories/numberOverride";

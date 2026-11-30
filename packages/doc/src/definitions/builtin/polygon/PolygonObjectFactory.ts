@@ -2,7 +2,7 @@ import { roundToDecimal } from "@jiscribe/geometry";
 import type { Point } from "@jiscribe/geometry";
 
 import type { ObjectDoc } from "../../../model/objects/base/ObjectDoc";
-import { POLYGON_DOC_DEFAULTS } from "../../../model/objects/primitives/polygon/PolygonDoc";
+import { POLYGON_DOC_DEFAULTS } from "../../../model/objects/primitives/PolygonDoc";
 import type { ObjectFactory } from "../../../plugin/ObjectFactory";
 import { calcDrawBounds } from "../../../rules/geometry/calcDrawBounds";
 

@@ -1,8 +1,8 @@
 import { isArray, isObject } from "@jiscribe/basic-validators";
 import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
 import { ConnectorFeatures } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import type { GroupDoc } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
-import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
+import type { GroupDoc } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 
 import { readEndpointOwnerId } from "../../utils/readEndpointOwnerId";
 import type {

@@ -1,5 +1,5 @@
 import type { ObjectDoc } from "../../../model/objects/base/ObjectDoc";
-import { POLYLINE_DOC_DEFAULTS } from "../../../model/objects/primitives/polyline/PolylineDoc";
+import { POLYLINE_DOC_DEFAULTS } from "../../../model/objects/primitives/PolylineDoc";
 import type { ObjectFactory } from "../../../plugin/ObjectFactory";
 import { DEFAULT_MIN_DRAW_SIZE } from "../../../rules/geometry/calcDrawBounds";
 

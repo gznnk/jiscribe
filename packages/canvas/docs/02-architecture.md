@@ -223,7 +223,7 @@ The dependency direction is also checked by tooling: ESLint (`eslint.config.js`)
 
 Adding a core type. Thanks to the Registry pattern, the steps below are all it takes (to add a shape as a plugin, see [Authoring Plugins](./13-authoring-plugins.md)).
 
-1. **Doc**: `@jiscribe/doc`'s `model/objects/primitives/<shape>/<Shape>Doc.ts` (+ `validate<Shape>Doc.ts`, `<Shape>ObjectFactory.ts`). Add the type to the list of core types too (`ObjectTypes` in `model/objects/types/ObjectType.ts`)
+1. **Doc**: `@jiscribe/doc`'s `model/objects/primitives/<Shape>Doc.ts`, with `validate<Shape>Doc.ts` and `<Shape>ObjectFactory.ts` under `definitions/builtin/<shape>/`. Add the type to the list of core types too (`ObjectTypes` in `model/objects/types/ObjectType.ts`)
 2. **State**: `states/objects/primitives/<shape>/<Shape>State.ts`
 3. **Mapper**: `states/objects/primitives/<shape>/<Shape>Mapper.ts` (Doc ↔ State)
 4. **Behavior**: a type drawn as a frame uses `createFrameBehavior` from `behaviors/base/FrameController.ts`, and a vertex-based type (its geometry is `points`) uses `createPolyBehavior` from `behaviors/base/PolyController.ts`. Only a type that fits neither needs its own `controllers/behaviors/primitives/<Shape>Controller.ts` (satisfying `ObjectBehaviorEntry`)

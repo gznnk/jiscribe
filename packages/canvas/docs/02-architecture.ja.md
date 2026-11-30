@@ -220,7 +220,7 @@ graph TD
 
 コアに型を足す手順。Registry パターンにより、次の手順で完結する（プラグインとして図形を足すなら [プラグインの作り方](./13-authoring-plugins.ja.md)）。
 
-1. **Doc**: `@jiscribe/doc` の `model/objects/primitives/<shape>/<Shape>Doc.ts`（+ `validate<Shape>Doc.ts` / `<Shape>ObjectFactory.ts`）。コア型の一覧（`model/objects/types/ObjectType.ts` の `ObjectTypes`）にも足す
+1. **Doc**: `@jiscribe/doc` の `model/objects/primitives/<Shape>Doc.ts`。`validate<Shape>Doc.ts` と `<Shape>ObjectFactory.ts` は `definitions/builtin/<shape>/`。コア型の一覧（`model/objects/types/ObjectType.ts` の `ObjectTypes`）にも足す
 2. **State**: `states/objects/primitives/<shape>/<Shape>State.ts`
 3. **Mapper**: `states/objects/primitives/<shape>/<Shape>Mapper.ts`（Doc ↔ State）
 4. **Behavior**: 枠（Frame）で表せる型は `behaviors/base/FrameController.ts` の `createFrameBehavior` を、頂点ベースの型（形状が `points`）は `behaviors/base/PolyController.ts` の `createPolyBehavior` を使う。どちらにも当てはまらない型だけ `controllers/behaviors/primitives/<Shape>Controller.ts`（`ObjectBehaviorEntry` を満たす）を書く

@@ -3,7 +3,7 @@ import {
 	TEXT_DOC_DEFAULTS,
 	type TextDoc,
 	type TextLayoutDoc,
-} from "../../../model/objects/primitives/text/TextDoc";
+} from "../../../model/objects/primitives/TextDoc";
 import type { ObjectFactory } from "../../../plugin/ObjectFactory";
 import { createPointObjectFactory } from "../../factories/createPointObjectFactory";
 

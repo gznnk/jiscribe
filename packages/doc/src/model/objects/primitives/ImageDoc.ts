@@ -1,5 +1,5 @@
-import type { CreateObjectType } from "../../types/CreateObjectType";
-import type { ObjectFeatures } from "../../types/ObjectFeatures";
+import type { CreateObjectType } from "../types/CreateObjectType";
+import type { ObjectFeatures } from "../types/ObjectFeatures";
 
 export const ImageFeatures = {
 	type: "image",
@@ -21,7 +21,7 @@ export const ImageFeatures = {
 export type ImageExtraDoc = {
 	/**
 	 * Path to the image file, relative to the directory the `.jis` lives in and
-	 * inside it (see {@link import("../../../../file/docRelativePath").splitDocRelativePath}).
+	 * inside it (see {@link import("../../../file/docRelativePath").splitDocRelativePath}).
 	 * Passed to the host untouched: the canvas neither resolves nor validates it.
 	 */
 	src: string;

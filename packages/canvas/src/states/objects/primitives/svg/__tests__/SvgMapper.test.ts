@@ -1,4 +1,4 @@
-import type { SvgDoc } from "@jiscribe/doc/model/objects/primitives/svg/SvgDoc";
+import type { SvgDoc } from "@jiscribe/doc/model/objects/primitives/SvgDoc";
 import { describe, expect, it } from "vitest";
 
 import { svgToDoc, svgToState } from "../SvgMapper";

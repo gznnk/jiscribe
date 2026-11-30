@@ -34,7 +34,7 @@ import { isTransformed } from "./utils/transformFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import type { ConnectorDoc } from "../model/objects/connector/ConnectorDoc";
-import { GroupFeatures } from "../model/objects/primitives/group/GroupDoc";
+import { GroupFeatures } from "../model/objects/primitives/GroupDoc";
 import { isOnDeclaredConnectPoint } from "../model/objects/types/EndpointRef";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
 import type { EdgeAnchorOutlineShape } from "../rules/connector/calcEdgeAnchorOutlineRange";

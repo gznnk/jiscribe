@@ -1,4 +1,4 @@
-import { RectFeatures } from "../../../model/objects/primitives/rect/RectDoc";
+import { RectFeatures } from "../../../model/objects/primitives/RectDoc";
 import type { ObjectDocValidator } from "../../../plugin/ObjectDocValidator";
 import { createFrameDocValidator } from "../../createFrameDocValidator";
 

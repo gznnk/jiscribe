@@ -1,4 +1,4 @@
-import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/rect/RectDoc";
+import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
 import { describe, expect, it } from "vitest";
 
 import { TEXT_SLOT_PART_KIND } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";

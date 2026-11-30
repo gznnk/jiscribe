@@ -7,7 +7,7 @@ import {
 import {
 	TextFeatures,
 	TEXT_DOC_DEFAULTS,
-} from "../../../../model/objects/primitives/text/TextDoc";
+} from "../../../../model/objects/primitives/TextDoc";
 import { BODY_TEXT_SLOT_ID } from "../../../../model/objects/types/text/TextSlot";
 import {
 	extractTextSlotStyleDefaults,

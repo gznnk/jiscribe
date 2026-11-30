@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { POLYGON_DOC_DEFAULTS } from "../../../../model/objects/primitives/polygon/PolygonDoc";
+import { POLYGON_DOC_DEFAULTS } from "../../../../model/objects/primitives/PolygonDoc";
 import { PolygonObjectFactory } from "../PolygonObjectFactory";
 
 type Pt = { x: number; y: number };

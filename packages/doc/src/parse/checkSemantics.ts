@@ -1,7 +1,7 @@
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import type { ConnectorDoc } from "../model/objects/connector/ConnectorDoc";
-import type { GroupDoc } from "../model/objects/primitives/group/GroupDoc";
+import type { GroupDoc } from "../model/objects/primitives/GroupDoc";
 import type { EndpointRef } from "../model/objects/types/EndpointRef";
 import type { ObjectType } from "../model/objects/types/ObjectType";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";

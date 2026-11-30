@@ -1,7 +1,7 @@
 ﻿import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
 import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
 import type { OpaqueObjectDoc } from "@jiscribe/doc/model/objects/base/OpaqueObjectDoc";
-import type { GroupDoc } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
+import type { GroupDoc } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import type { Point } from "@jiscribe/geometry";
 
 import type { CanvasState } from "./CanvasState";

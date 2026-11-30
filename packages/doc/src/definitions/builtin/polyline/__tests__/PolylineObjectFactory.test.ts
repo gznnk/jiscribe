@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { POLYLINE_DOC_DEFAULTS } from "../../../../model/objects/primitives/polyline/PolylineDoc";
+import { POLYLINE_DOC_DEFAULTS } from "../../../../model/objects/primitives/PolylineDoc";
 import { PolylineObjectFactory } from "../PolylineObjectFactory";
 
 type Pt = { x: number; y: number };

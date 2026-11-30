@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
 	PolylineFeatures,
 	POLYLINE_DOC_DEFAULTS,
-} from "../../../model/objects/primitives/polyline/PolylineDoc";
+} from "../../../model/objects/primitives/PolylineDoc";
 import {
 	RectFeatures,
 	RECT_DOC_DEFAULTS,
-} from "../../../model/objects/primitives/rect/RectDoc";
+} from "../../../model/objects/primitives/RectDoc";
 import { AUTO_COLOR } from "../../../model/objects/utils/autoColor";
 import { extractShapeStyleDefaults } from "../extractShapeStyleDefaults";
 

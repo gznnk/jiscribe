@@ -1,8 +1,8 @@
-import type { ImageDoc } from "@jiscribe/doc/model/objects/primitives/image/ImageDoc";
+import type { ImageDoc } from "@jiscribe/doc/model/objects/primitives/ImageDoc";
 import {
 	IMAGE_EXTRA_KEYS,
 	ImageFeatures,
-} from "@jiscribe/doc/model/objects/primitives/image/ImageDoc";
+} from "@jiscribe/doc/model/objects/primitives/ImageDoc";
 
 import type { ImageState } from "./ImageState";
 import { createFrameMapper } from "../../base/FrameMapper";

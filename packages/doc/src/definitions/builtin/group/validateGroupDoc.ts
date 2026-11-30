@@ -1,4 +1,4 @@
-import { GroupFeatures } from "../../../model/objects/primitives/group/GroupDoc";
+import { GroupFeatures } from "../../../model/objects/primitives/GroupDoc";
 import type { ObjectDocValidator } from "../../../plugin/ObjectDocValidator";
 import { createFrameDocValidator } from "../../createFrameDocValidator";
 

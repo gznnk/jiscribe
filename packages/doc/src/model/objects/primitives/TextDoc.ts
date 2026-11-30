@@ -1,8 +1,8 @@
-import type { CreateObjectType } from "../../types/CreateObjectType";
-import type { ObjectFeatures } from "../../types/ObjectFeatures";
-import { DEFAULT_FONT_FAMILY } from "../../types/text/CanvasFontFamily";
-import type { TextLayout } from "../../types/text/TextLayout";
-import { AUTO_COLOR } from "../../utils/autoColor";
+import type { CreateObjectType } from "../types/CreateObjectType";
+import type { ObjectFeatures } from "../types/ObjectFeatures";
+import { DEFAULT_FONT_FAMILY } from "../types/text/CanvasFontFamily";
+import type { TextLayout } from "../types/text/TextLayout";
+import { AUTO_COLOR } from "../utils/autoColor";
 
 /**
  * Text standing on its own, with no box drawn around it.

@@ -1,6 +1,6 @@
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
-import { GroupFeatures } from "../../model/objects/primitives/group/GroupDoc";
+import { GroupFeatures } from "../../model/objects/primitives/GroupDoc";
 
 /**
  * The children of a group, or `[]` for any other object. Only a group's are walked: an

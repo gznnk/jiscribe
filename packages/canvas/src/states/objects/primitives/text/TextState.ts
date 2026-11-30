@@ -1,7 +1,7 @@
 import type {
 	TextFeatures,
 	TextLayoutDoc,
-} from "@jiscribe/doc/model/objects/primitives/text/TextDoc";
+} from "@jiscribe/doc/model/objects/primitives/TextDoc";
 
 import type { CreateObjectState } from "../../types/CreateObjectState";
 

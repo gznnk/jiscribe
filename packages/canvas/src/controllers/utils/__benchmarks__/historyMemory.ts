@@ -18,8 +18,8 @@
 
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
 import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
-import type { GroupDoc } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
-import { RECT_DOC_DEFAULTS } from "@jiscribe/doc/model/objects/primitives/rect/RectDoc";
+import type { GroupDoc } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
+import { RECT_DOC_DEFAULTS } from "@jiscribe/doc/model/objects/primitives/RectDoc";
 import {
 	createEstimateTextMeasurement,
 	offerTextMeasurement,

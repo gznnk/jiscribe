@@ -4,10 +4,10 @@ import {
 	CONNECTOR_EXTRA_KEYS,
 	ConnectorFeatures,
 } from "../../model/objects/connector/ConnectorDoc";
-import { GroupFeatures } from "../../model/objects/primitives/group/GroupDoc";
-import { PolygonFeatures } from "../../model/objects/primitives/polygon/PolygonDoc";
-import { RectFeatures } from "../../model/objects/primitives/rect/RectDoc";
-import { TextFeatures } from "../../model/objects/primitives/text/TextDoc";
+import { GroupFeatures } from "../../model/objects/primitives/GroupDoc";
+import { PolygonFeatures } from "../../model/objects/primitives/PolygonDoc";
+import { RectFeatures } from "../../model/objects/primitives/RectDoc";
+import { TextFeatures } from "../../model/objects/primitives/TextDoc";
 import type { ObjectFeatures } from "../../model/objects/types/ObjectFeatures";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
 import type { ObjectDocValidator } from "../../plugin/ObjectDocValidator";

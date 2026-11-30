@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ELLIPSE_DOC_DEFAULTS } from "../../../../model/objects/primitives/ellipse/EllipseDoc";
+import { ELLIPSE_DOC_DEFAULTS } from "../../../../model/objects/primitives/EllipseDoc";
 import { EllipseObjectFactory } from "../EllipseObjectFactory";
 
 describe("EllipseObjectFactory", () => {

@@ -2,7 +2,7 @@ import { DocOperationError } from "./errors";
 import { requireObject } from "./utils/objectAccess";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
-import { GroupFeatures } from "../model/objects/primitives/group/GroupDoc";
+import { GroupFeatures } from "../model/objects/primitives/GroupDoc";
 import { isSemanticError } from "../model/types/SemanticDiagnostic";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
 import { validateDocKeys } from "../parse/validateDocKeys";

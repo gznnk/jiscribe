@@ -24,36 +24,36 @@ import {
 import {
 	ELLIPSE_DOC_DEFAULTS,
 	EllipseFeatures,
-} from "../../model/objects/primitives/ellipse/EllipseDoc";
+} from "../../model/objects/primitives/EllipseDoc";
 import {
 	GROUP_EXTRA_KEYS,
 	GroupFeatures,
-} from "../../model/objects/primitives/group/GroupDoc";
+} from "../../model/objects/primitives/GroupDoc";
 import {
 	IMAGE_EXTRA_KEYS,
 	ImageFeatures,
-} from "../../model/objects/primitives/image/ImageDoc";
+} from "../../model/objects/primitives/ImageDoc";
 import {
 	POLYGON_DOC_DEFAULTS,
 	PolygonFeatures,
-} from "../../model/objects/primitives/polygon/PolygonDoc";
+} from "../../model/objects/primitives/PolygonDoc";
 import {
 	POLYLINE_DOC_DEFAULTS,
 	PolylineFeatures,
-} from "../../model/objects/primitives/polyline/PolylineDoc";
+} from "../../model/objects/primitives/PolylineDoc";
 import {
 	RECT_DOC_DEFAULTS,
 	RectFeatures,
-} from "../../model/objects/primitives/rect/RectDoc";
+} from "../../model/objects/primitives/RectDoc";
 import {
 	SVG_EXTRA_KEYS,
 	SvgFeatures,
-} from "../../model/objects/primitives/svg/SvgDoc";
+} from "../../model/objects/primitives/SvgDoc";
 import {
 	TEXT_DOC_DEFAULTS,
 	TEXT_EXTRA_KEYS,
 	TextFeatures,
-} from "../../model/objects/primitives/text/TextDoc";
+} from "../../model/objects/primitives/TextDoc";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
 import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextRegion";
 

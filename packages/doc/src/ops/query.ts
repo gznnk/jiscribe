@@ -9,7 +9,7 @@ import { readObjectText } from "./utils/textFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
-import { ImageFeatures } from "../model/objects/primitives/image/ImageDoc";
+import { ImageFeatures } from "../model/objects/primitives/ImageDoc";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
 import { getObjectBounds } from "../rules/geometry/objectBounds";
 import { readChildren } from "../rules/tree/readChildren";

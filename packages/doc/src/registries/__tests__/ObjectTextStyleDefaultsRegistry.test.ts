@@ -5,7 +5,7 @@ import {
 	CONNECTOR_LABEL_DEFAULTS,
 	CONNECTOR_LABEL_TEXT_SLOT_ID,
 } from "../../model/objects/connector/ConnectorDoc";
-import { TextFeatures } from "../../model/objects/primitives/text/TextDoc";
+import { TextFeatures } from "../../model/objects/primitives/TextDoc";
 import { BODY_TEXT_SLOT_ID } from "../../model/objects/types/text/TextSlot";
 import {
 	extractTextSlotStyleDefaults,

@@ -1,4 +1,4 @@
-import { POLYGON_MIN_POINTS } from "../../../model/objects/primitives/polygon/PolygonDoc";
+import { POLYGON_MIN_POINTS } from "../../../model/objects/primitives/PolygonDoc";
 import type { ObjectDocValidator } from "../../../plugin/ObjectDocValidator";
 import { validatePolyFields } from "../../../validators/fieldGroups/validatePolyFields";
 import {

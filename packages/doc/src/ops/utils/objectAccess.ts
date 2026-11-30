@@ -1,7 +1,7 @@
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
-import { GroupFeatures } from "../../model/objects/primitives/group/GroupDoc";
+import { GroupFeatures } from "../../model/objects/primitives/GroupDoc";
 import { readChildren } from "../../rules/tree/readChildren";
 import { DocOperationError } from "../errors";
 

@@ -1,4 +1,4 @@
-import type { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
+import type { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import type { Frame } from "@jiscribe/geometry";
 import type { Prettify } from "@jiscribe/utility-types";
 

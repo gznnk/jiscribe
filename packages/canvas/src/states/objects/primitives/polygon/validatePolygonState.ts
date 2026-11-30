@@ -1,7 +1,7 @@
 import {
 	POLYGON_MIN_POINTS,
 	PolygonFeatures,
-} from "@jiscribe/doc/model/objects/primitives/polygon/PolygonDoc";
+} from "@jiscribe/doc/model/objects/primitives/PolygonDoc";
 
 import type { ObjectStateValidator } from "../../../registry/ObjectStateValidatorRegistry";
 import { createPolyStateValidator } from "../../utils/createPolyStateValidator";

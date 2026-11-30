@@ -1,4 +1,4 @@
-import type { RectFeatures } from "@jiscribe/doc/model/objects/primitives/rect/RectDoc";
+import type { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
 
 import type { CreateObjectState } from "../../types/CreateObjectState";
 

@@ -14,7 +14,7 @@ import {
 	DEFAULT_STROKE_OPACITY,
 	DEFAULT_STROKE_WIDTH,
 } from "../../model/objects/base/StrokeStyleDoc";
-import { RectFeatures } from "../../model/objects/primitives/rect/RectDoc";
+import { RectFeatures } from "../../model/objects/primitives/RectDoc";
 import { AUTO_COLOR } from "../../model/objects/utils/autoColor";
 import { SHAPE_STYLE_FALLBACK } from "../../rules/style/shapeStyleFallback";
 import { createObjectShapeStyleDefaultsRegistry } from "../ObjectShapeStyleDefaultsRegistry";

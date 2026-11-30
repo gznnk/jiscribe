@@ -1,4 +1,4 @@
-import { TextFeatures } from "../../../model/objects/primitives/text/TextDoc";
+import { TextFeatures } from "../../../model/objects/primitives/TextDoc";
 import { GEOMETRY_SIZE_MIN } from "../../../model/objects/types/GeometryType";
 import { isTextLayout } from "../../../model/objects/types/text/TextLayout";
 import type { ObjectDocValidator } from "../../../plugin/ObjectDocValidator";

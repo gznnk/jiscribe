@@ -1,4 +1,4 @@
-import { EllipseFeatures } from "../../../model/objects/primitives/ellipse/EllipseDoc";
+import { EllipseFeatures } from "../../../model/objects/primitives/EllipseDoc";
 import type { ObjectDocValidator } from "../../../plugin/ObjectDocValidator";
 import { createFrameDocValidator } from "../../createFrameDocValidator";
 

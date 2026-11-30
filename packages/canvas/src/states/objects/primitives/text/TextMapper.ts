@@ -1,5 +1,5 @@
 import type { TextStyleDoc } from "@jiscribe/doc/model/objects/base/TextStyleDoc";
-import type { TextDoc } from "@jiscribe/doc/model/objects/primitives/text/TextDoc";
+import type { TextDoc } from "@jiscribe/doc/model/objects/primitives/TextDoc";
 import {
 	roundDocCoordinate,
 	roundDocSize,

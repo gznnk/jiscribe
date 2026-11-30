@@ -35,7 +35,7 @@ Generates a State type by reusing the `ObjectFeatures` defined in `@jiscribe/doc
 
 ```typescript
 // Example: RectState.ts
-import type { RectFeatures } from "@jiscribe/doc/model/objects/primitives/rect/RectDoc";
+import type { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
 import type { CreateObjectState } from "../../types/CreateObjectState";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars

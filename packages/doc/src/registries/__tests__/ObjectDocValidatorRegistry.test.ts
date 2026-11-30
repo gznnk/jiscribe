@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { RectFeatures } from "../../model/objects/primitives/rect/RectDoc";
+import { RectFeatures } from "../../model/objects/primitives/RectDoc";
 import type { ObjectDocValidator } from "../../plugin/ObjectDocValidator";
 import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextRegion";
 import { createDocValidatorRegistry } from "../ObjectDocValidatorRegistry";

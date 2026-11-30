@@ -1,6 +1,6 @@
 import { isString } from "@jiscribe/basic-validators";
 
-import { SvgFeatures } from "../../../model/objects/primitives/svg/SvgDoc";
+import { SvgFeatures } from "../../../model/objects/primitives/SvgDoc";
 import type { ObjectDocValidator } from "../../../plugin/ObjectDocValidator";
 import { createFrameDocValidator } from "../../createFrameDocValidator";
 

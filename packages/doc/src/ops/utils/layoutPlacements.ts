@@ -3,7 +3,7 @@ import { type PlacementCandidate, resolvePlacements } from "@jiscribe/layout";
 
 import { requireObjectBounds } from "./objectGeometry";
 import { type ObjectRecord } from "../../model/objects/base/ObjectRecord";
-import { GroupFeatures } from "../../model/objects/primitives/group/GroupDoc";
+import { GroupFeatures } from "../../model/objects/primitives/GroupDoc";
 import { type DocDefinitions } from "../../plugin/DocDefinitions";
 import { isConnectorObject } from "../../rules/connector/isConnectorObject";
 import { getObjectBounds } from "../../rules/geometry/objectBounds";

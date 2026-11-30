@@ -1,8 +1,8 @@
-import { DEFAULT_FILL } from "../../base/FillStyleDoc";
-import { DEFAULT_STROKE_WIDTH } from "../../base/StrokeStyleDoc";
-import type { CreateObjectType } from "../../types/CreateObjectType";
-import type { ObjectFeatures } from "../../types/ObjectFeatures";
-import { AUTO_COLOR } from "../../utils/autoColor";
+import { DEFAULT_FILL } from "../base/FillStyleDoc";
+import { DEFAULT_STROKE_WIDTH } from "../base/StrokeStyleDoc";
+import type { CreateObjectType } from "../types/CreateObjectType";
+import type { ObjectFeatures } from "../types/ObjectFeatures";
+import { AUTO_COLOR } from "../utils/autoColor";
 
 export const PolygonFeatures = {
 	type: "polygon",
