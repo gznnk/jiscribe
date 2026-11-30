@@ -33,19 +33,19 @@ import {
 	isSingleBodyText,
 	textStyleKeysOf,
 } from "../../model/objects/types/text/TextType";
+import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
+import { isConnectorObject } from "../../rules/connector/isConnectorObject";
+import { clearInlineStyleFromRuns } from "../../rules/text/rich/richText";
 import {
 	validateArrowFields,
 	validateFillStyleFields,
 	validateRadiusStyleFields,
 	validateStrokeStyleFields,
-} from "../../model/objects/validators/fieldGroups/validateStyleFields";
+} from "../../validators/fieldGroups/validateStyleFields";
 import {
 	validateLabelTextFields,
 	validateTextSlotStyleFields,
-} from "../../model/objects/validators/fieldGroups/validateTextFields";
-import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
-import { isConnectorObject } from "../../rules/connector/isConnectorObject";
-import { clearInlineStyleFromRuns } from "../../rules/text/rich/richText";
+} from "../../validators/fieldGroups/validateTextFields";
 import { DocOperationError } from "../errors";
 
 /**

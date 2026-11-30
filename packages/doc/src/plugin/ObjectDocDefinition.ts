@@ -3,11 +3,11 @@ import type { ObjectDocBoundsCalculator } from "./ObjectDocBounds";
 import type { ObjectDocOutlineCalculator } from "./ObjectDocOutline";
 import type { ObjectDocOverflowDiagnoser } from "./ObjectDocOverflow";
 import type { ObjectDocTextRegionCalculator } from "./ObjectDocTextRegion";
+import type { ObjectDocValidator } from "./ObjectDocValidator";
+import type { ObjectFactory } from "./ObjectFactory";
 import type { ObjectTextSlotStyleDefaults } from "./ObjectTextSlotStyleDefaults";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
-import type { ObjectFactory } from "../model/objects/types/ObjectFactory";
 import type { ObjectFeatures } from "../model/objects/types/ObjectFeatures";
-import type { ObjectDocValidator } from "../model/objects/validators/ObjectDocValidator";
 
 /**
  * Headless (UI-independent) description of a single object type, usable without

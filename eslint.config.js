@@ -311,9 +311,7 @@ export default tseslint.config(
 	{
 		// The canvas view layers are the one place the @jiscribe/doc deep import fence is
 		// lifted: rendering / controllers / states name every built-in Doc type module
-		// individually, which is who that package's "./*" wildcard exists for. The four
-		// re-export shims are canvas files too, and the next block holds them to the
-		// curated entries again.
+		// individually, which is who that package's "./*" wildcard exists for.
 		files: ["packages/canvas/src/**"],
 		rules: {
 			"no-restricted-imports": [
@@ -521,6 +519,8 @@ export default tseslint.config(
 			"packages/canvas/src/states/**",
 			"packages/doc/src/model/**",
 			"packages/doc/src/rules/**",
+			"packages/doc/src/validators/**",
+			"packages/doc/src/definitions/**",
 			"packages/doc/src/plugin/**",
 			"packages/doc/src/registries/**",
 			"packages/doc/src/parse/**",

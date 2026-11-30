@@ -115,13 +115,11 @@ These are not style preferences — ESLint fails the build on them.
   and the equivalent layers in `canvas-sdk` and the plugins must not import
   `react`, `react-dom`, `@emotion/*`, `@jiscribe/canvas`, or the presentation /
   controller / state layers. This is what lets the document layer run in a
-  VSCode extension host or a Node process. Canvas keeps `./doc` /
-  `./unstable-doc` / `./png-source` / `./svg-source` as re-export shims over
-  `@jiscribe/doc`.
+  VSCode extension host or a Node process.
 - **Import through package roots.** `@jiscribe/geometry`, never
   `@jiscribe/geometry/src/...`.
 - **No double casts in the Doc↔State boundary.** `as unknown as` is banned under
-  `packages/canvas/src/states` and `packages/doc/src/{model,rules,plugin,registries,parse}`; use
+  `packages/canvas/src/states` and `packages/doc/src/{model,rules,validators,plugin,definitions,registries,parse}`; use
   `rebrand<T>()` instead.
 
 ## Reuse before you write

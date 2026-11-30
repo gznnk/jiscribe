@@ -18,9 +18,9 @@ import {
 } from "./utils/objectGeometry";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
-import { readChildren } from "../model/objects/primitives/group/readChildren";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
 import { supportsAutoHeight } from "../rules/text/block/supportsAutoHeight";
+import { readChildren } from "../rules/tree/readChildren";
 
 /** Position an object is moved to, as the top-left of its bounding box. */
 export type SetPositionParams = {

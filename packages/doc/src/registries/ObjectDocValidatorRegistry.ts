@@ -1,3 +1,5 @@
+import type { DocDefinitionsConfig } from "../definitions/resolveDocDefinitions";
+import { resolveDocDefinitions } from "../definitions/resolveDocDefinitions";
 import { OBJECT_COMMON_KEYS } from "../model/objects/base/ObjectDoc";
 import { TEXT_BODY_KEYS } from "../model/objects/base/TextStyleDoc";
 import { TRANSFORM_STYLE_KEYS } from "../model/objects/base/TransformDoc";
@@ -8,13 +10,11 @@ import {
 	isSingleBodyText,
 	textStyleKeysOf,
 } from "../model/objects/types/text/TextType";
-import { collectGeometryKeys } from "../model/objects/validators/fieldGroups/validateGeometryFields";
-import type { ObjectDocValidator } from "../model/objects/validators/ObjectDocValidator";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
 import type { ObjectDocDefinition } from "../plugin/ObjectDocDefinition";
-import type { DocDefinitionsConfig } from "../plugin/resolveDocDefinitions";
-import { resolveDocDefinitions } from "../plugin/resolveDocDefinitions";
+import type { ObjectDocValidator } from "../plugin/ObjectDocValidator";
 import { collectStyleKeys } from "../rules/style/collectStyleKeys";
+import { collectGeometryKeys } from "../validators/fieldGroups/validateGeometryFields";
 
 /**
  * What the registry reads off a type's definition: its own check of a doc, and

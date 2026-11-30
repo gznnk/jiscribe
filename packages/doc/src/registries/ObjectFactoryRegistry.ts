@@ -1,8 +1,8 @@
 import type { Point } from "@jiscribe/geometry";
 
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
-import type { ObjectFactory } from "../model/objects/types/ObjectFactory";
 import type { ObjectType } from "../model/objects/types/ObjectType";
+import type { ObjectFactory } from "../plugin/ObjectFactory";
 import { DEFAULT_MIN_DRAW_SIZE } from "../rules/geometry/calcDrawBounds";
 
 /**

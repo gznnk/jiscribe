@@ -2,7 +2,6 @@ import { calcPolyBoundingBox, type Rect } from "@jiscribe/geometry";
 
 import { geometryOf, readNumber, readPoints } from "./readGeometryFields";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
-import { readChildren } from "../../model/objects/primitives/group/readChildren";
 import { isRichText } from "../../model/objects/types/text/RichText";
 import { isTextVerticalBasis } from "../../model/objects/types/text/TextVerticalBasis";
 import type { DocDefinitions } from "../../plugin/DocDefinitions";
@@ -16,6 +15,7 @@ import type { TextMeasurement } from "../text/measure/TextMeasurement";
 import { adoptTextMeasurement } from "../text/measure/textMeasurementSlot";
 import { readBodyTextStyleDefaults } from "../text/object/readBodyTextStyleDefaults";
 import { resolveDocBodyFont } from "../text/object/resolveDocBodyFont";
+import { readChildren } from "../tree/readChildren";
 
 /**
  * Font the body of `object` is measured with: the type's own body defaults resolved

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
+import { builtinObjectDocDefinitions } from "../../definitions/builtin/builtinObjectDocDefinitions";
 import {
 	CONNECTOR_LABEL_DEFAULTS,
 	CONNECTOR_LABEL_TEXT_SLOT_ID,
 } from "../../model/objects/connector/ConnectorDoc";
 import { TextFeatures } from "../../model/objects/primitives/text/TextDoc";
 import { BODY_TEXT_SLOT_ID } from "../../model/objects/types/text/TextSlot";
-import { builtinObjectDocDefinitions } from "../../plugin/builtinObjectDocDefinitions";
 import {
 	extractTextSlotStyleDefaults,
 	readTextSlotStyleDefaults,

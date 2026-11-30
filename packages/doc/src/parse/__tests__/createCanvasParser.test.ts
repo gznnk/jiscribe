@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { ObjectDocValidator } from "../../model/objects/validators/ObjectDocValidator";
+import { builtinObjectDocDefinitions } from "../../definitions/builtin/builtinObjectDocDefinitions";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
-import { builtinObjectDocDefinitions } from "../../plugin/builtinObjectDocDefinitions";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
+import type { ObjectDocValidator } from "../../plugin/ObjectDocValidator";
 import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextRegion";
 import type { CanvasParseResult } from "../createCanvasParser";
 import { createCanvasParser } from "../createCanvasParser";

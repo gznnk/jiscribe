@@ -10,20 +10,20 @@
  * this is NOT covered by semver compatibility guarantees.
  */
 
-export { createFrameObjectFactory } from "./model/objects/utils/createFrameObjectFactory";
+export { createFrameObjectFactory } from "./definitions/factories/createFrameObjectFactory";
 
 // The point-geometry counterpart: a doc storing a drawn top-left position only, the
 // box being measured from the content — by the factory to place the shape, and by the
 // type's `contentResizer` to keep it sized in the state layer.
-export { createPointObjectFactory } from "./model/objects/utils/createPointObjectFactory";
-export type { PointObjectSizeCalculator } from "./model/objects/utils/createPointObjectFactory";
+export { createPointObjectFactory } from "./definitions/factories/createPointObjectFactory";
+export type { PointObjectSizeCalculator } from "./definitions/factories/createPointObjectFactory";
 
 // What such a type turns its stored corner into a box with, in its
 // `ObjectDocDefinition.bounds`: the center the corner puts the measured box at,
 // and the guard that reads a coordinate the document left out — or wrote as
 // something else — as the origin instead of carrying NaN into the box.
 export { calcPointDocCenter } from "./rules/geometry/pointDocDrawnTopLeft";
-export { numberOverride } from "./model/objects/utils/numberOverride";
+export { numberOverride } from "./definitions/factories/numberOverride";
 
 // The doc-side parts a point type's own mapper is assembled from, that family
 // being refused by the shared one (createFrameMapper) and having to measure its
@@ -44,8 +44,8 @@ export {
 } from "./rules/geometry/calcDrawBounds";
 export type { DrawBounds } from "./rules/geometry/calcDrawBounds";
 
-export { createFrameDocValidator } from "./model/objects/validators/createFrameDocValidator";
-export { validateOptionalNumber } from "./model/objects/validators/fields/validateNumberFields";
+export { createFrameDocValidator } from "./definitions/createFrameDocValidator";
+export { validateOptionalNumber } from "./validators/fields/validateNumberFields";
 export {
 	// A `text: "slots"` type validates its own slots, and their styling is the
 	// same six fields the single-body form has, checked by the same rules.
@@ -54,8 +54,8 @@ export {
 	// it may be styled in, and the styling one run can carry.
 	validateInlineTextStyleFields,
 	validateRichTextContent,
-} from "./model/objects/validators/fieldGroups/validateTextFields";
-export type { ObjectDocValidator } from "./model/objects/validators/ObjectDocValidator";
+} from "./validators/fieldGroups/validateTextFields";
+export type { ObjectDocValidator } from "./plugin/ObjectDocValidator";
 
 // The type table the parser checks a document against, for a host that has to
 // ask what a type may hold without a document in hand — which is a question

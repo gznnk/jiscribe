@@ -14,8 +14,8 @@ import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import { GroupFeatures } from "../model/objects/primitives/group/GroupDoc";
-import { readChildren } from "../model/objects/primitives/group/readChildren";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
+import { readChildren } from "../rules/tree/readChildren";
 
 /**
  * {@link requireGroup} that also refuses a turned group.

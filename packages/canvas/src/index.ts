@@ -186,7 +186,7 @@ export type { GeometryType } from "@jiscribe/doc/model/objects/types/GeometryTyp
 export type {
 	ObjectFactory,
 	ObjectDimensions,
-} from "@jiscribe/doc/model/objects/types/ObjectFactory";
+} from "@jiscribe/doc/plugin/ObjectFactory";
 export type {
 	ObjectMapperType,
 	DocToStateMapper,

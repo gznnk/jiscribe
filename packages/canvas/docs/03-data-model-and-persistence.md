@@ -56,7 +56,7 @@ The saved format is `CanvasDoc` (`@jiscribe/doc`, `model/canvas/CanvasDoc.ts`).
 }
 ```
 
-- `root` … A single array mixing shapes and connectors. A shape may be of any registered type (the built-in types are in `@jiscribe/doc`'s `plugin/builtinObjectDocDefinitions.ts`; plugins add the rest). **The array order is itself the stacking order (z-order).**
+- `root` … A single array mixing shapes and connectors. A shape may be of any registered type (the built-in types are in `@jiscribe/doc`'s `definitions/builtin/builtinObjectDocDefinitions.ts`; plugins add the rest). **The array order is itself the stacking order (z-order).**
 - Besides `version` and `root`, the top level has optional fields (such as the canvas surface color `background`); `CanvasDoc.ts` is the source of truth.
 - `$schema` … Never produced. An existing `.jis` carrying one still parses, but `canvasToDoc` drops it on save (so the line disappearing when you edit such a file is intended).
 - Connector (`type: "connector"`) … Each endpoint references its target shape via `source` / `target` using an `owner{type,id}` plus an `anchor`. Connectors are placed only directly under `root` and are never children of a group. At least one endpoint must be owned (a connector with both ends free is invalid).

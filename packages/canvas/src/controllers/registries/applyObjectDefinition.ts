@@ -1,5 +1,6 @@
 import { supportsAutoHeight } from "@jiscribe/doc";
-import { calcEllipseTextRegion } from "@jiscribe/doc/model/objects/primitives/ellipse/calcEllipseTextRegion";
+import { builtinObjectDocDefinitions } from "@jiscribe/doc/definitions/builtin/builtinObjectDocDefinitions";
+import { calcEllipseTextRegion } from "@jiscribe/doc/definitions/builtin/ellipse/calcEllipseTextRegion";
 import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
 import type { TextSlotStyle } from "@jiscribe/doc/model/objects/types/text/TextSlot";
 import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
@@ -8,7 +9,6 @@ import {
 	hasRootTextField,
 	isCaptionText,
 } from "@jiscribe/doc/model/objects/types/text/TextType";
-import { builtinObjectDocDefinitions } from "@jiscribe/doc/plugin/builtinObjectDocDefinitions";
 import { collectStyleKeys } from "@jiscribe/doc/rules/style/collectStyleKeys";
 import { resolveAutoHeightPaddingEm } from "@jiscribe/doc/rules/text/block/autoHeightComfortPadding";
 import {

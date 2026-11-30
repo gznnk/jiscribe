@@ -33,10 +33,10 @@ import type {
 	EndpointRef,
 	OwnedEndpointRef,
 } from "../model/objects/types/EndpointRef";
-import { validateArrowFields } from "../model/objects/validators/fieldGroups/validateStyleFields";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
 import { defaultRoutingForAnchors } from "../rules/connector/defaultRoutingForAnchors";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
+import { validateArrowFields } from "../validators/fieldGroups/validateStyleFields";
 
 export type ConnectParams = {
 	/**

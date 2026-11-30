@@ -1,6 +1,6 @@
 import type { Rect } from "@jiscribe/geometry";
 
-import { createFrameObjectFactory } from "../../../model/objects/utils/createFrameObjectFactory";
+import { createFrameObjectFactory } from "../../../definitions/factories/createFrameObjectFactory";
 import type { ObjectDocDefinition } from "../../../plugin/ObjectDocDefinition";
 import { calcFullBoxTextRegion } from "../../../rules/text/block/calcFullBoxTextRegion";
 

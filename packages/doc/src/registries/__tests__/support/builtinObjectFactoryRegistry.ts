@@ -1,5 +1,5 @@
+import { builtinObjectDocDefinitions } from "../../../definitions/builtin/builtinObjectDocDefinitions";
 import type { ObjectType } from "../../../model/objects/types/ObjectType";
-import { builtinObjectDocDefinitions } from "../../../plugin/builtinObjectDocDefinitions";
 import type { ObjectDocDefinition } from "../../../plugin/ObjectDocDefinition";
 import {
 	createObjectFactoryRegistry,

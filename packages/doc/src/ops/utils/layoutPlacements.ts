@@ -4,10 +4,10 @@ import { type PlacementCandidate, resolvePlacements } from "@jiscribe/layout";
 import { requireObjectBounds } from "./objectGeometry";
 import { type ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import { GroupFeatures } from "../../model/objects/primitives/group/GroupDoc";
-import { readChildren } from "../../model/objects/primitives/group/readChildren";
 import { type DocDefinitions } from "../../plugin/DocDefinitions";
 import { isConnectorObject } from "../../rules/connector/isConnectorObject";
 import { getObjectBounds } from "../../rules/geometry/objectBounds";
+import { readChildren } from "../../rules/tree/readChildren";
 
 const isGroupObject = (object: ObjectRecord): boolean =>
 	object.type === GroupFeatures.type;

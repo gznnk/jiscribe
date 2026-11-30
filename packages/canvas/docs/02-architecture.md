@@ -49,9 +49,11 @@ packages/canvas/src/
 ```
 
 The Doc model is **not** in this package. It lives in `@jiscribe/doc`
-(`packages/doc/src/`), which canvas depends on. Its main parts are `model/` (Doc types + per-type
-validation), `plugin/` (`ObjectDocDefinition` / `CanvasDocPlugin` /
-`resolveDocDefinitions` / `ObjectDocValidatorRegistry` / `ObjectFactoryRegistry`, …),
+(`packages/doc/src/`), which canvas depends on. Its main parts are `model/` (Doc types),
+`plugin/` (the contract types: `ObjectDocDefinition` / `CanvasDocPlugin`, …), `validators/`
+(checks on a value), `definitions/` (the built-in types' factories and validators,
+`resolveDocDefinitions`), `registries/` (`ObjectDocValidatorRegistry` /
+`ObjectFactoryRegistry`, …),
 `parse/` (`createCanvasParser` / `checkStructure` / `checkSemantics`, …), `ops/`
 (`createDocOps`), `rules/` (the calculations canvas and headless share: text measurement, connector and arrow geometry, stacking order, …) and `file/` (`.jis.png` / `.jis.svg`
 source embedding). Take all of it from `@jiscribe/doc` — see
@@ -227,7 +229,7 @@ Adding a core type. Thanks to the Registry pattern, the steps below are all it t
 4. **Behavior**: a type drawn as a frame uses `createFrameBehavior` from `behaviors/base/FrameController.ts`, and a vertex-based type (its geometry is `points`) uses `createPolyBehavior` from `behaviors/base/PolyController.ts`. Only a type that fits neither needs its own `controllers/behaviors/primitives/<Shape>Controller.ts` (satisfying `ObjectBehaviorEntry`)
 5. **Component**: `rendering/objects/primitives/<Shape>/<Shape>.tsx`
 6. **Registration**: the definition comes in two tiers, headless and UI, and the UI one takes in the headless one.
-   - `@jiscribe/doc`'s `plugin/builtinObjectDocDefinitions.ts` — the headless definition (Doc validator, features, factory, …). The definition set `createCanvasParser` / `createDocOps` use by default is built from it
+   - `@jiscribe/doc`'s `definitions/builtin/builtinObjectDocDefinitions.ts` — the headless definition (Doc validator, features, factory, …). The definition set `createCanvasParser` / `createDocOps` use by default is built from it
    - `BUILTIN_OBJECT_DEFINITIONS` in `controllers/registries/applyObjectDefinition.ts` — spreads the definition above (`...builtinObjectDocDefinitions.<shape>`) and adds the UI side: mapper / component / behavior / state validator, and so on. Written on the UI side alone without the spread, the shape works in the UI but the parser keeps it as an unknown type and never validates it
 7. **AI schema**: follow "図形を追加するとき" (adding a shape) in [`packages/doc-schema/README.md`](../../doc-schema/README.md) to regenerate the schema and the AI documentation
 

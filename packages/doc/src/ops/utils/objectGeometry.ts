@@ -10,7 +10,6 @@ import {
 
 import { applyRotation } from "./transformFields";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
-import { readChildren } from "../../model/objects/primitives/group/readChildren";
 import type { DocDefinitions } from "../../plugin/DocDefinitions";
 import { isConnectorObject } from "../../rules/connector/isConnectorObject";
 import {
@@ -25,6 +24,7 @@ import {
 	readPoints,
 } from "../../rules/geometry/readGeometryFields";
 import { roundDocCoordinate } from "../../rules/rounding/roundDocNumbers";
+import { readChildren } from "../../rules/tree/readChildren";
 import { DocOperationError } from "../errors";
 
 /**

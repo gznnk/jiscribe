@@ -214,7 +214,7 @@ export { extractShapeStyleDefaults } from "./rules/style/extractShapeStyleDefaul
 export type { ObjectShapeStyleDefaults } from "./rules/style/shapeStyleFallback";
 export type { ResolvedShapeStyle } from "./rules/style/shapeStyleFallback";
 export type { CanvasDocPlugin } from "./plugin/CanvasDocPlugin";
-export type { ObjectDocValidator } from "./model/objects/validators/ObjectDocValidator";
+export type { ObjectDocValidator } from "./plugin/ObjectDocValidator";
 export type { SemanticDiagnostic } from "./model/types/SemanticDiagnostic";
 export {
 	isSemanticError,
@@ -222,7 +222,7 @@ export {
 } from "./model/types/SemanticDiagnostic";
 export type { CanvasParser, CanvasParseResult } from "./parse";
 export { createCanvasParser } from "./parse";
-export { builtinObjectDocDefinitions } from "./plugin/builtinObjectDocDefinitions";
+export { builtinObjectDocDefinitions } from "./definitions/builtin/builtinObjectDocDefinitions";
 export {
 	createDocOps,
 	DocOperationError,

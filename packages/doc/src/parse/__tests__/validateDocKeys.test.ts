@@ -9,8 +9,8 @@ import { PolygonFeatures } from "../../model/objects/primitives/polygon/PolygonD
 import { RectFeatures } from "../../model/objects/primitives/rect/RectDoc";
 import { TextFeatures } from "../../model/objects/primitives/text/TextDoc";
 import type { ObjectFeatures } from "../../model/objects/types/ObjectFeatures";
-import type { ObjectDocValidator } from "../../model/objects/validators/ObjectDocValidator";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
+import type { ObjectDocValidator } from "../../plugin/ObjectDocValidator";
 import { createDocValidatorRegistry } from "../../registries/ObjectDocValidatorRegistry";
 import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextRegion";
 import { validateDocKeys } from "../validateDocKeys";

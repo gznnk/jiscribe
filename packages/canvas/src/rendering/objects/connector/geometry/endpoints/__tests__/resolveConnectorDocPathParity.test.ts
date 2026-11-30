@@ -1,9 +1,9 @@
+import { createFrameObjectFactory } from "@jiscribe/doc/definitions/factories/createFrameObjectFactory";
+import { resolveDocDefinitions } from "@jiscribe/doc/definitions/resolveDocDefinitions";
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
 import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
 import type { ConnectorDoc } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import type { EndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
-import { createFrameObjectFactory } from "@jiscribe/doc/model/objects/utils/createFrameObjectFactory";
-import { resolveDocDefinitions } from "@jiscribe/doc/plugin/resolveDocDefinitions";
 import { resolveConnectorDocPath } from "@jiscribe/doc/unstable";
 import type { Dimensions, Point, Rect } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";

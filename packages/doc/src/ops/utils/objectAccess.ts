@@ -2,7 +2,7 @@ import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import { GroupFeatures } from "../../model/objects/primitives/group/GroupDoc";
-import { readChildren } from "../../model/objects/primitives/group/readChildren";
+import { readChildren } from "../../rules/tree/readChildren";
 import { DocOperationError } from "../errors";
 
 /** Where an object sits in the tree, so an op can splice or replace it. */

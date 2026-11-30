@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { builtinObjectDocDefinitions } from "../../../../plugin/builtinObjectDocDefinitions";
+import { builtinObjectDocDefinitions } from "../../../../definitions/builtin/builtinObjectDocDefinitions";
 import type { ObjectDocDefinition } from "../../../../plugin/ObjectDocDefinition";
 import { supportsAutoHeight } from "../supportsAutoHeight";
 

@@ -35,13 +35,13 @@ import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import type { ConnectorDoc } from "../model/objects/connector/ConnectorDoc";
 import { GroupFeatures } from "../model/objects/primitives/group/GroupDoc";
-import { readChildren } from "../model/objects/primitives/group/readChildren";
 import { isOnDeclaredConnectPoint } from "../model/objects/types/EndpointRef";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
 import type { EdgeAnchorOutlineShape } from "../rules/connector/calcEdgeAnchorOutlineRange";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
 import { getObjectBounds } from "../rules/geometry/objectBounds";
 import { sortEdgesByEndOrder } from "../rules/stacking/sortEdgesByEndOrder";
+import { readChildren } from "../rules/tree/readChildren";
 
 /**
  * Why routeConnectors left a connector as it was, in the order it asks:

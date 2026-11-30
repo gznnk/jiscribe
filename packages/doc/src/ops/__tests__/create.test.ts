@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createFrameObjectFactory } from "../../model/objects/utils/createFrameObjectFactory";
+import { createFrameObjectFactory } from "../../definitions/factories/createFrameObjectFactory";
 import { createDocOps } from "../createDocOps";
 import { DocOperationError } from "../errors";
 import {

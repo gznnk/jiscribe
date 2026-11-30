@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import { resolveDocDefinitions } from "../../../definitions/resolveDocDefinitions";
 import type { ObjectRecord } from "../../../model/objects/base/ObjectRecord";
 import type { ConnectorDoc } from "../../../model/objects/connector/ConnectorDoc";
 import type { EndpointRef } from "../../../model/objects/types/EndpointRef";
 import type { ObjectDocDefinition } from "../../../plugin/ObjectDocDefinition";
-import { resolveDocDefinitions } from "../../../plugin/resolveDocDefinitions";
 import { calcObjectTransformedFrame } from "../../geometry/calcObjectTransformedFrame";
 import { getObjectBounds } from "../../geometry/objectBounds";
 import { resolveConnectorDocPath } from "../resolveConnectorDocPath";
