@@ -14,7 +14,8 @@ import type { TransformProperty } from "../reducer/CanvasActions";
 
 /**
  * Whether any of the objects is stacked directly in a flow, which decides where it
- * sits: such an object is not moved, reordered or lined up by hand.
+ * sits: the arrow keys and the stacking-order commands leave such a selection alone
+ * (a move drag reorders a child or takes it out instead).
  *
  * @param ids - The objects asked about, typically the selection
  * @param objects - The object map their parents are looked up in

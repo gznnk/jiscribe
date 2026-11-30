@@ -184,8 +184,10 @@ export type FlowDropTarget = {
  * and where a release would put the objects now.
  */
 export type FlowDropDrag = {
-	/** Ids of the flows on the canvas, the front-most first. */
+	/** Ids of the flows on the canvas, the front-most first; empty leaves every frame without a target. */
 	flowIds: readonly string[];
+	/** Whether every moved object is one a flow stacks (isStackableInFlow), read once at dragStart; false leaves every frame without a target. */
+	isMovedStackable: boolean;
 	/** Where a release now puts the objects; null for a free drop. */
 	target: FlowDropTarget | null;
 };
@@ -370,6 +372,12 @@ export type CanvasDragDetail =
 			 * (classifyFlowDragSelection); absent for any other move.
 			 */
 			flowDrop?: FlowDropDrag;
+			/**
+			 * True when a flow's child is moved with something a drop does not take,
+			 * so every frame moves nothing (classifyFlowDragSelection's `"blocked"`),
+			 * decided once at dragStart.
+			 */
+			isMoveBlocked?: boolean;
 	  }
 	| {
 			kind: "transform";

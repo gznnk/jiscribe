@@ -10,6 +10,7 @@ import { createCanvasReducer } from "../reducer/canvasReducer";
 import { createTestRegistries } from "../registries/createCanvasRegistries";
 import { selectionOf } from "../selection/__tests__/support/selectionOf";
 import { createMultiSelectGroup } from "../selection/readers/createMultiSelectGroup";
+import { resolveFlowDropTarget } from "../utils/flowDrop";
 
 /**
  * Dragging objects into a flow, out of one and to another place in one: the target a
@@ -81,7 +82,7 @@ const leftOf = (state: CanvasControllerState, id: string): number =>
 const childIdsOf = (state: CanvasControllerState, flowId: string): string[] =>
 	(state.objects[flowId] as FlowState).childIds;
 
-type Mods = { shift?: boolean; alt?: boolean };
+type Mods = { shift?: boolean; alt?: boolean; ctrl?: boolean };
 
 /** One gesture of a drag on `targetId` pressed at `start`, the pointer now at `pointer`. */
 const gesture = (
@@ -89,7 +90,7 @@ const gesture = (
 	targetId: string,
 	start: Point,
 	pointer: Point,
-	{ shift = false, alt = false }: Mods = {},
+	{ shift = false, alt = false, ctrl = true }: Mods = {},
 ): CanvasAction =>
 	({
 		type: "GESTURE",
@@ -104,8 +105,9 @@ const gesture = (
 			clientLast: pointer,
 			delta: { x: pointer.x - start.x, y: pointer.y - start.y },
 			clientDelta: { x: pointer.x - start.x, y: pointer.y - start.y },
-			// Ctrl keeps the snapping out of the measured positions.
-			mods: { shift, alt, ctrl: true, meta: false },
+			// Ctrl, held unless a test says otherwise, keeps the snapping out of the
+			// measured positions.
+			mods: { shift, alt, ctrl, meta: false },
 		},
 	}) as unknown as CanvasAction;
 
@@ -260,6 +262,92 @@ describe("the drop target of a move drag", () => {
 	});
 });
 
+describe("the snap of a move drag", () => {
+	it("is off while the drag has a flow to drop into, and on again outside it", () => {
+		const state = withSelection(["rect-out"]);
+		const rectB = centerOf(state, "rect-b");
+		// rect-out's left edge lands 3 px right of the flow's children's left edges,
+		// within the snap's reach of them.
+		const pointer = { x: rectB.x + 3, y: rectB.y - 5 };
+		const rawLeft =
+			leftOf(state, "rect-out") + pointer.x - centerOf(state, "rect-out").x;
+
+		const over = dragTo(state, "rect-out", pointer, { ctrl: false }).held;
+		const withAlt = dragTo(state, "rect-out", pointer, {
+			ctrl: false,
+			alt: true,
+		}).held;
+
+		expect(targetOf(over)?.flowId).toBe("flow-1");
+		expect(leftOf(over, "rect-out")).toBeCloseTo(rawLeft, 9);
+		expect(over.drag?.kind === "move" && over.drag.snapFeedback).toEqual({
+			x: [],
+			y: [],
+		});
+		// Without a target the same drag snaps onto the children's left edges.
+		expect(targetOf(withAlt)).toBeNull();
+		expect(leftOf(withAlt, "rect-out")).toBeCloseTo(leftOf(state, "rect-a"), 9);
+	});
+});
+
+describe("what a move drag settles at its start", () => {
+	it("is read off the drag on every frame rather than from the selection again", () => {
+		const state = withSelection(["rect-out"]);
+		const rectB = centerOf(state, "rect-b");
+		const start = centerOf(state, "rect-out");
+		const started = reducer(
+			state,
+			gesture("dragStart", "rect-out", start, { x: start.x + 1, y: start.y }),
+		);
+		if (started.drag?.kind !== "move" || started.drag.flowDrop === undefined) {
+			throw new Error("expected a move drag that may drop");
+		}
+		expect(started.drag.flowDrop.isMovedStackable).toBe(true);
+		const pointer = { x: rectB.x, y: rectB.y - 5 };
+
+		// The same selection, the drag's settled values flipped: the frame follows them.
+		const unstackable = reducer(
+			{
+				...started,
+				drag: {
+					...started.drag,
+					flowDrop: { ...started.drag.flowDrop, isMovedStackable: false },
+				},
+			},
+			gesture("drag", "rect-out", start, pointer),
+		);
+		const blocked = reducer(
+			{ ...started, drag: { ...started.drag, isMoveBlocked: true } },
+			gesture("drag", "rect-out", start, pointer),
+		);
+
+		expect(targetOf(unstackable)).toBeNull();
+		expect(blocked.objects).toBe(started.objects);
+	});
+
+	it("leaves a drag on a canvas with no flow without looking at what it moves", () => {
+		const objects = new Proxy(
+			{},
+			{
+				get: () => {
+					throw new Error("read an object");
+				},
+			},
+		);
+
+		expect(
+			resolveFlowDropTarget({
+				pointer: { x: 0, y: 0 },
+				isAltHeld: false,
+				flowIds: [],
+				movedIds: ["rect-out"],
+				isMovedStackable: true,
+				objects,
+			}),
+		).toBeNull();
+	});
+});
+
 describe("the drop target under an axis lock", () => {
 	it("is decided again on a frame the lock leaves the shapes where they were", () => {
 		const state = withSelection(["rect-out"]);
@@ -302,6 +390,41 @@ describe("a move drag that may drop into a flow", () => {
 		expect(topOf(held, "rect-a")).toBeGreaterThan(600);
 		expect(held.objects["rect-b"]).toBe(state.objects["rect-b"]);
 		expect(held.objects["flow-1"]).toBe(state.objects["flow-1"]);
+	});
+
+	it("drops children of two flows together into a third place", () => {
+		const doc = flowDoc();
+		const withThirdFlow = {
+			...doc,
+			root: [
+				...doc.root,
+				{
+					id: "flow-3",
+					type: "flow",
+					x: 100,
+					y: 900,
+					width: 300,
+					children: [rect("rect-d")],
+				},
+			],
+		} as unknown as CanvasDoc;
+		const base = createTestState(withThirdFlow);
+		const ids = ["rect-a", "rect-d"];
+		const state: CanvasControllerState = {
+			...base,
+			selection: selectionOf(ids),
+			multiSelectGroup: createMultiSelectGroup(ids, base.objects, registries),
+		};
+
+		const intoFlow2 = dragTo(state, "rect-a", { x: 800, y: 130 }).release();
+		const outside = dragTo(state, "rect-a", { x: 1200, y: 600 }).release();
+
+		expect(childIdsOf(intoFlow2, "flow-1")).toEqual(["rect-b", "rect-c"]);
+		expect(childIdsOf(intoFlow2, "flow-3")).toEqual([]);
+		expect(childIdsOf(intoFlow2, "flow-2")).toEqual(["rect-a", "rect-d"]);
+		expect(childIdsOf(outside, "flow-1")).toEqual(["rect-b", "rect-c"]);
+		expect(childIdsOf(outside, "flow-3")).toEqual([]);
+		expect(outside.rootIds.slice(-2)).toEqual(["rect-a", "rect-d"]);
 	});
 
 	it("moves nothing when a flow's child is dragged with a shape inside a group", () => {

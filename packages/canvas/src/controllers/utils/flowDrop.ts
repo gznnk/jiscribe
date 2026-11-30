@@ -13,12 +13,14 @@ import type { FlowDropTarget } from "../CanvasTypes";
 
 /**
  * What a move drag of the selection does about flows:
- * - `"drop"`: it moves objects at the root and children of flows alone, which a
- *   release can put into a flow or take out of one
- * - `"blocked"`: it moves a flow's child together with something a drop does not
- *   take — a shape inside a group, or a flow other than the child's own — so it moves
- *   nothing (a flow would pull the child back each frame)
- * - `"move"`: any other move, a flow's own drag included, which moves as it always did
+ * - `"drop"`: it moves no flow and nothing inside a group, only objects at the root
+ *   and children of flows, from any number of flows; a release can put them into a
+ *   flow or take them out
+ * - `"blocked"`: it moves a child of a flow that is not itself selected together
+ *   with a flow or with a shape inside a group, so it moves nothing (the child's flow
+ *   would pull it back each frame)
+ * - `"move"`: any other move, such as a flow with its own children or a shape inside
+ *   a group, which moves as it always did
  *
  * @param selectedIds - The top-level objects the drag moves
  * @param objects - The object map their parents are read from, the drag's start state
@@ -30,7 +32,7 @@ export const classifyFlowDragSelection = (
 	const selectedSet = new Set(selectedIds);
 	let holdsFlow = false;
 	let holdsNested = false;
-	let holdsStrayFlowChild = false;
+	let holdsChildOfUnselectedFlow = false;
 	for (const id of selectedIds) {
 		const object = objects[id];
 		if (isFlowState(object)) {
@@ -40,7 +42,7 @@ export const classifyFlowDragSelection = (
 		const parentFlow = findParentFlow(objects, object);
 		if (parentFlow !== undefined) {
 			if (!selectedSet.has(parentFlow.id)) {
-				holdsStrayFlowChild = true;
+				holdsChildOfUnselectedFlow = true;
 			}
 			continue;
 		}
@@ -51,8 +53,24 @@ export const classifyFlowDragSelection = (
 	if (!holdsFlow && !holdsNested) {
 		return "drop";
 	}
-	return holdsStrayFlowChild ? "blocked" : "move";
+	return holdsChildOfUnselectedFlow ? "blocked" : "move";
 };
+
+/**
+ * Whether a flow stacks every one of the objects (isStackableInFlow), which a move
+ * drag reads once at its dragStart.
+ *
+ * @param movedIds - The top-level objects the drag moves; an id missing from `objects` counts as not stackable
+ * @param objects - The object map the ids name, the drag's start state
+ */
+export const isEachStackableInFlow = (
+	movedIds: readonly string[],
+	objects: Readonly<Record<string, ObjectState>>,
+): boolean =>
+	movedIds.every((id) => {
+		const object = objects[id];
+		return object !== undefined && isStackableInFlow(object);
+	});
 
 /**
  * The flows at the root, the front-most first: the drop targets a move drag
@@ -74,23 +92,26 @@ export type FlowDropQuery = {
 	isAltHeld: boolean;
 	/** The flows to consider, the front-most first (collectFlowIds). */
 	flowIds: readonly string[];
-	/** The top-level objects the drag moves. */
+	/** The top-level objects the drag moves: the children kept in the target are counted without them. */
 	movedIds: readonly string[];
+	/** Whether every moved object is one a flow stacks, as the drag read it at dragStart (FlowDropDrag). */
+	isMovedStackable: boolean;
 	/** The drag's start state: the flows are not restacked while it lasts, so their children stand where it has them. */
 	objects: Readonly<Record<string, ObjectState>>;
 };
 
 /**
  * Where a release would put what a move drag moves: the front-most flow whose box
- * (its padding included) holds the pointer, unless Alt is held or something moved
- * is not one a flow stacks (isStackableInFlow). The place in it is before the first
+ * (its padding included) holds the pointer, unless Alt is held, there is no flow, or
+ * something moved is not one a flow stacks. The place in it is before the first
  * child — the moved ones not counted — whose box's middle is below the pointer, at
  * the end when there is none, and 0 in a flow left with no child. The insertion line
  * runs across the room inside the padding, halfway between the two children it falls
  * between, half a gap above the first or below the last, and on the inner top edge
  * in a flow left empty.
  *
- * Costs one pass over the flows and one over the target's children.
+ * Costs one pass over the flows and one over the target's children; the moved
+ * objects are not visited.
  *
  * @param query - The pointer, the modifier and what is dragged; see {@link FlowDropQuery}
  * @returns The target; null for a free drop
@@ -100,15 +121,10 @@ export const resolveFlowDropTarget = ({
 	isAltHeld,
 	flowIds,
 	movedIds,
+	isMovedStackable,
 	objects,
 }: FlowDropQuery): FlowDropTarget | null => {
-	if (
-		isAltHeld ||
-		movedIds.some((id) => {
-			const object = objects[id];
-			return object === undefined || !isStackableInFlow(object);
-		})
-	) {
+	if (isAltHeld || flowIds.length === 0 || !isMovedStackable) {
 		return null;
 	}
 	for (const flowId of flowIds) {

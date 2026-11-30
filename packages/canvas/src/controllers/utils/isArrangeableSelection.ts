@@ -7,7 +7,7 @@ import type { CanvasControllerState } from "../CanvasTypes";
  * Returns true when the selection is non-empty and all of it shares the same
  * parent (within the same group, or all at root). A connector is always directly
  * under root, so on its own it is always true. A flow's children are stacked in
- * the order the flow holds them, which the flow commands change instead.
+ * the order the flow holds them, which a move drag changes instead.
  */
 export function isArrangeableSelection(state: CanvasControllerState): boolean {
 	const ids = state.selection.objectIds;

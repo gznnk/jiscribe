@@ -40,6 +40,7 @@ import { commitEditIfChanged } from "../../../utils/commitEdit";
 import {
 	classifyFlowDragSelection,
 	collectFlowIds,
+	isEachStackableInFlow,
 	resolveFlowDropTarget,
 } from "../../../utils/flowDrop";
 import { moveSelection } from "../../../utils/moveSelection";
@@ -140,15 +141,13 @@ function handleObjectDrag(
 
 	const eventStartObjects = dragStartSnapshot.objects;
 	const selectedIds = canvasState.selection.objectIds;
-	// A flow pulls back a child moved with something no drop takes, so such a
-	// drag moves nothing (classifyFlowDragSelection).
-	if (classifyFlowDragSelection(selectedIds, eventStartObjects) === "blocked") {
+	const { drag: currentDrag } = canvasState;
+	if (currentDrag?.kind === "move" && currentDrag.isMoveBlocked === true) {
 		return canvasState;
 	}
 
 	// Where a release would drop what is moved: decided by the pointer, whatever a
 	// snap or an axis lock does to the shapes.
-	const { drag: currentDrag } = canvasState;
 	const flowDropDrag =
 		currentDrag?.kind === "move" ? currentDrag.flowDrop : undefined;
 	const flowDrop: FlowDropDrag | undefined =
@@ -161,6 +160,7 @@ function handleObjectDrag(
 						isAltHeld: mods.alt,
 						flowIds: flowDropDrag.flowIds,
 						movedIds: selectedIds,
+						isMovedStackable: flowDropDrag.isMovedStackable,
 						objects: eventStartObjects,
 					}),
 				};
@@ -406,16 +406,21 @@ function handleObjectDragStart(
 	// (refresh the snapshot if the selection changed from what it was when handleGesture was built)
 	const startSnapshot = canvasState.drag?.startSnapshot;
 
-	// What the release may do about flows is settled with the selection. The flows
-	// are listed here, once per drag, rather than read off the root every frame.
+	// What the release may do about flows is settled with the selection, once per
+	// drag; the frames read it off the drag rather than walk the selection again.
 	const startObjects = startSnapshot?.objects ?? canvasState.objects;
-	const flowDrop =
-		classifyFlowDragSelection(selectedIds, startObjects) === "drop"
+	const flowSelection = classifyFlowDragSelection(selectedIds, startObjects);
+	const flowDrop: FlowDropDrag | undefined =
+		flowSelection === "drop"
 			? {
 					flowIds: collectFlowIds(canvasState.rootIds, startObjects),
+					isMovedStackable: isEachStackableInFlow(selectedIds, startObjects),
 					target: null,
 				}
 			: undefined;
+	// A flow would pull back a child moved with something no drop takes, so such a
+	// drag moves nothing.
+	const isMoveBlocked = flowSelection === "blocked";
 
 	// Update the selection state and enable edge scrolling
 	const nextState = claimDrag(
@@ -428,7 +433,11 @@ function handleObjectDragStart(
 			objectMenuOpenId: null,
 			...closeStencilPopups(),
 		},
-		{ kind: "move", ...(flowDrop === undefined ? {} : { flowDrop }) },
+		{
+			kind: "move",
+			...(flowDrop === undefined ? {} : { flowDrop }),
+			...(isMoveBlocked ? { isMoveBlocked } : {}),
+		},
 		{
 			edgeScroll: true,
 			startSnapshot: startSnapshot && {

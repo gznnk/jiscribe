@@ -2,6 +2,7 @@ import { copyObjectsRecord } from "./cowObjects";
 import { sortObjectIdsByZOrder } from "./sortObjectIdsByZOrder";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isFlowState } from "../../states/objects/primitives/flow/FlowState";
+import type { FlowState } from "../../states/objects/primitives/flow/FlowState";
 import { calcStateRotatedBounds } from "../../states/utils/calcStateRotatedBounds";
 import {
 	findParentFlow,
@@ -109,10 +110,8 @@ export const applyFlowDrop = (
 		};
 	}
 
-	const targetFlow = nextObjects[target.flowId];
-	if (!isFlowState(targetFlow)) {
-		return { kind: "moved" };
-	}
+	// The target is one of the flows the drag listed from its start state.
+	const targetFlow = nextObjects[target.flowId] as FlowState;
 	const stackedChildIds = [...targetFlow.childIds];
 	stackedChildIds.splice(target.index, 0, ...sortByBoxTop(movedIds, objects));
 	const startFlow = startObjects[target.flowId];

@@ -371,6 +371,9 @@ test.describe("flow", () => {
 				await expect(
 					canvas.page.locator(selectors.flowDropLine),
 				).toHaveAttribute("data-index", "1");
+				await expect(
+					canvas.page.locator(selectors.flowDropTarget),
+				).toHaveAttribute("data-flow-id", "flow-1");
 				// Nothing in the column moves until the release.
 				expectNear((await boxOf(canvas, "rect-1")).y, rectBefore.y);
 				expectNear((await boxOf(canvas, "text-2")).y, afterBefore.y);
