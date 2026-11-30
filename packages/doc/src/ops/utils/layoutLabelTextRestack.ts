@@ -1,17 +1,17 @@
 import type { LayoutGraphEdge, LayoutVisualMargin } from "@jiscribe/layout";
 
-import { readChildren } from "./objectAccess";
-import type { DocDefinitions } from "./objectGeometry";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
+import type { DocDefinitions } from "../../plugin/DocDefinitions";
 import {
 	type RestackBeneathRequest,
 	restackBeneath,
-} from "../../model/objects/utils/restackBeneath";
+} from "../../rules/stacking/restackBeneath";
 import {
 	type ConnectorUnderLabelText,
 	listConnectorsUnderLabelText,
-} from "../../text/label/calcLabelTextLayoutMargin";
+} from "../../rules/text/label/calcLabelTextLayoutMargin";
+import { readChildren } from "../../rules/tree/readChildren";
 
 /**
  * Where restacking takes the connectors the layout routed under a caption: each to

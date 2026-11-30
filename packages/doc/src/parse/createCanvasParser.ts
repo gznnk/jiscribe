@@ -3,13 +3,13 @@ import type { UnknownKeyRemoval } from "./checkStructure";
 import { checkStructure } from "./checkStructure";
 import { migrateDoc } from "./migrate/migrateDoc";
 import { stripUnknownContent } from "./strip";
+import type { DocDefinitionsConfig } from "../definitions/resolveDocDefinitions";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
 import {
 	isSemanticError,
 	isSemanticWarning,
 } from "../model/types/SemanticDiagnostic";
-import type { DocDefinitionsConfig } from "../plugin/resolveDocDefinitions";
 import type { ObjectDocValidatorRegistry } from "../registries/ObjectDocValidatorRegistry";
 import { createDocValidatorRegistry } from "../registries/ObjectDocValidatorRegistry";
 

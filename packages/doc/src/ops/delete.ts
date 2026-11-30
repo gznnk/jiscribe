@@ -1,15 +1,16 @@
 import {
 	collectObjectIds,
 	dropEmptyGroups,
-	type ObjectRecord,
-	readChildren,
 	requireObjects,
 	visitObjects,
 } from "./utils/objectAccess";
-import { type DocDefinitions, isConnectorObject } from "./utils/objectGeometry";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
+import type { ObjectRecord } from "../model/objects/base/ObjectRecord";
 import type { EndpointRef } from "../model/objects/types/EndpointRef";
+import type { DocDefinitions } from "../plugin/DocDefinitions";
+import { isConnectorObject } from "../rules/connector/isConnectorObject";
+import { readChildren } from "../rules/tree/readChildren";
 
 export type DeleteObjectsResult = {
 	/** Every id that left the doc: the named objects, their descendants, and the cascade. */

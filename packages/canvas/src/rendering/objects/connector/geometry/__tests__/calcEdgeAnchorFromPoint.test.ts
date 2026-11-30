@@ -1,4 +1,4 @@
-import { calcEdgeAnchorPoint } from "@jiscribe/doc/model/objects/connector/calcConnectPoint";
+import { calcEdgeAnchorPoint } from "@jiscribe/doc/rules/connector/calcConnectPoint";
 import type { Rect, TransformedFrame } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 

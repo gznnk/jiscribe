@@ -4,22 +4,22 @@ import { docOps, emptyDoc, readObject } from "./support/docFixtures";
 import { cappedDefinition } from "./support/pluginFixtures";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
+import { DEFAULT_FONT_FAMILY } from "../../model/objects/types/text/CanvasFontFamily";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
-import { calcFullBoxTextRegion } from "../../plugin/ObjectDocTextRegion";
-import { AUTO_HEIGHT_COMFORT_PADDING_EM } from "../../text/block/autoHeightComfortPadding";
+import { AUTO_HEIGHT_COMFORT_PADDING_EM } from "../../rules/text/block/autoHeightComfortPadding";
+import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextRegion";
 import {
 	TEXT_BOX_PADDING_X,
 	TEXT_BOX_PADDING_Y,
-} from "../../text/block/textBoxPadding";
-import { calcVisualTextHeight } from "../../text/layout/calcVisualTextHeight";
-import type { TextMeasureFont } from "../../text/measure/TextMeasureFont";
-import { createEstimateTextMeasurement } from "../../text/measure/TextMeasurement";
+} from "../../rules/text/block/textBoxPadding";
+import { calcVisualTextHeight } from "../../rules/text/layout/calcVisualTextHeight";
+import type { TextMeasureFont } from "../../rules/text/measure/TextMeasureFont";
+import { createEstimateTextMeasurement } from "../../rules/text/measure/TextMeasurement";
 import {
 	offerTextMeasurement,
 	resetTextMeasurementForTests,
-} from "../../text/measure/textMeasurementSlot";
-import { DEFAULT_FONT_FAMILY } from "../../text/style/fontFamilies";
-import { TEXT_STYLE_FALLBACK } from "../../text/style/textStyleFallback";
+} from "../../rules/text/measure/textMeasurementSlot";
+import { TEXT_STYLE_FALLBACK } from "../../rules/text/style/textStyleFallback";
 import { createDocOps } from "../createDocOps";
 
 /**

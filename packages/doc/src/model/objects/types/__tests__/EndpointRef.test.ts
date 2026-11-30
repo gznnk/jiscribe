@@ -8,9 +8,7 @@ import {
 	isFreeEndpointRef,
 	isOnDeclaredConnectPoint,
 	isOwnedEndpointRef,
-	listEdgeAnchoredEnds,
 	isSameEndpoint,
-	toEquivalentEdgeAnchor,
 } from "../EndpointRef";
 
 describe("isConnectPointId", () => {
@@ -265,33 +263,6 @@ describe("isEdgeAnchorSide", () => {
 	);
 });
 
-describe("toEquivalentEdgeAnchor", () => {
-	it("returns an edge anchor unchanged", () => {
-		const anchor = { kind: "edge", side: "left", t: 0.2 } as const;
-		expect(toEquivalentEdgeAnchor(anchor)).toBe(anchor);
-	});
-
-	it("restates each built-in edge midpoint as the middle of its side", () => {
-		expect(
-			toEquivalentEdgeAnchor({ kind: "connectPoint", id: "topCenter" }),
-		).toEqual({ kind: "edge", side: "top", t: 0.5 });
-		expect(
-			toEquivalentEdgeAnchor({ kind: "connectPoint", id: "leftCenter" }),
-		).toEqual({ kind: "edge", side: "left", t: 0.5 });
-	});
-
-	it("returns null for anchors that hold no edge position of their own", () => {
-		expect(toEquivalentEdgeAnchor({ kind: "center" })).toBeNull();
-		expect(
-			toEquivalentEdgeAnchor({ kind: "free", point: { x: 0, y: 0 } }),
-		).toBeNull();
-		// A declared id: where it sits is the owner type's business, not the edge's.
-		expect(
-			toEquivalentEdgeAnchor({ kind: "connectPoint", id: "tip" }),
-		).toBeNull();
-	});
-});
-
 describe("isOnDeclaredConnectPoint", () => {
 	it("answers true for a connect point id the type declares", () => {
 		expect(
@@ -311,42 +282,5 @@ describe("isOnDeclaredConnectPoint", () => {
 		] as const) {
 			expect(isOnDeclaredConnectPoint(endpoint)).toBe(false);
 		}
-	});
-});
-
-describe("listEdgeAnchoredEnds", () => {
-	it("lists the ends on a side, source before target, and leaves the rest out", () => {
-		expect(
-			listEdgeAnchoredEnds([
-				{
-					source: {
-						owner: { id: "a" },
-						anchor: { kind: "connectPoint", id: "bottomCenter" },
-					},
-					target: {
-						owner: { id: "b" },
-						anchor: { kind: "edge", side: "top", t: 0.3 },
-					},
-				},
-				{
-					source: { owner: { id: "a" }, anchor: { kind: "center" } },
-					target: {
-						owner: { id: "c" },
-						anchor: { kind: "connectPoint", id: "col:0:left" },
-					},
-				},
-				{
-					source: { anchor: { kind: "free", point: { x: 0, y: 0 } } },
-					target: {
-						owner: { id: "c" },
-						anchor: { kind: "edge", side: "left", t: 0.5 },
-					},
-				},
-			]),
-		).toEqual([
-			{ ownerId: "a", side: "bottom", t: 0.5 },
-			{ ownerId: "b", side: "top", t: 0.3 },
-			{ ownerId: "c", side: "left", t: 0.5 },
-		]);
 	});
 });

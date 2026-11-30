@@ -1,4 +1,4 @@
-import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import { describe, it, expect } from "vitest";
 
 import type { CanvasState } from "../../../../../../states/canvas/CanvasState";

@@ -454,7 +454,7 @@ The playbook for moving a built-in shape into a plugin.
    ones are below; grep `packages/doc/src` and `packages/canvas/src` for the type name
    to catch the rest.
    - the `ObjectTypes` union (`packages/doc/src/model/objects/types/ObjectType.ts`)
-   - the headless `builtinObjectDocDefinitions` (`packages/doc/src/plugin/builtinObjectDocDefinitions.ts`)
+   - the headless `builtinObjectDocDefinitions` (`packages/doc/src/definitions/builtin/builtinObjectDocDefinitions.ts`)
    - the UI `BUILTIN_OBJECT_DEFINITIONS` (`packages/canvas/src/controllers/registries/applyObjectDefinition.ts`)
    - the places naming its preset: `DEFAULT_STENCIL_BAR_PRESET_IDS` (`packages/canvas/src/controllers/ui/menu/StencilBar/stencilBarPresets.ts`, which `DEFAULT_TOOLBAR_TOOLS_SECTION` is built from) and `basicStencilCategory`'s `presetIds` (`packages/canvas/src/controllers/ui/objects/StencilCategory.ts`)
 4. **Handle the fallout in the engine's own tests.** Engine tests that used the shape

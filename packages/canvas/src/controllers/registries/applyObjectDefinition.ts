@@ -1,5 +1,7 @@
 import { supportsAutoHeight } from "@jiscribe/doc";
-import { calcEllipseTextRegion } from "@jiscribe/doc/model/objects/primitives/ellipse/calcEllipseTextRegion";
+import { builtinObjectDocDefinitions } from "@jiscribe/doc/definitions/builtin/builtinObjectDocDefinitions";
+import { calcEllipseTextRegion } from "@jiscribe/doc/definitions/builtin/ellipse/calcEllipseTextRegion";
+import { checkChildrenFeature } from "@jiscribe/doc/definitions/checkChildrenFeature";
 import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
 import type { TextSlotStyle } from "@jiscribe/doc/model/objects/types/text/TextSlot";
 import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
@@ -8,14 +10,12 @@ import {
 	hasRootTextField,
 	isCaptionText,
 } from "@jiscribe/doc/model/objects/types/text/TextType";
-import { collectStyleKeys } from "@jiscribe/doc/model/objects/utils/collectStyleKeys";
-import { builtinObjectDocDefinitions } from "@jiscribe/doc/plugin/builtinObjectDocDefinitions";
-import { checkChildrenFeature } from "@jiscribe/doc/plugin/checkChildrenFeature";
-import { resolveAutoHeightPaddingEm } from "@jiscribe/doc/text/block/autoHeightComfortPadding";
+import { collectStyleKeys } from "@jiscribe/doc/rules/style/collectStyleKeys";
+import { resolveAutoHeightPaddingEm } from "@jiscribe/doc/rules/text/block/autoHeightComfortPadding";
 import {
 	calcLabelTextRegion,
 	calcLabelTextVisualBounds,
-} from "@jiscribe/doc/text/label/calcLabelTextRegion";
+} from "@jiscribe/doc/rules/text/label/calcLabelTextRegion";
 import type { Dimensions } from "@jiscribe/geometry";
 
 import type { CanvasRegistries } from "./CanvasRegistries";

@@ -17,9 +17,9 @@
  */
 
 import type { TextRun } from "@jiscribe/doc/model/objects/types/text/RichText";
-import { sliceRichText } from "@jiscribe/doc/model/objects/types/text/RichText";
-import { layoutVisualLines } from "@jiscribe/doc/text/layout/layoutVisualLines";
-import type { TextMeasureFont } from "@jiscribe/doc/text/measure/TextMeasureFont";
+import { layoutVisualLines } from "@jiscribe/doc/rules/text/layout/layoutVisualLines";
+import type { TextMeasureFont } from "@jiscribe/doc/rules/text/measure/TextMeasureFont";
+import { sliceRichText } from "@jiscribe/doc/rules/text/rich/richText";
 
 import { borderStyleToDasharray } from "./borderStyleToDasharray";
 import { isTransparentColor } from "../../foundation/color/isTransparentColor";

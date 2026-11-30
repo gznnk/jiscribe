@@ -14,9 +14,9 @@ import {
 	cellGridDefinition,
 	sourceBodyDefinition,
 } from "./support/pluginFixtures";
+import { createFrameObjectFactory } from "../../definitions/factories/createFrameObjectFactory";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
-import { createFrameObjectFactory } from "../../model/objects/utils/createFrameObjectFactory";
 import { createDocOps } from "../createDocOps";
 import { DocOperationError, TextKeptInOwnFieldsError } from "../errors";
 

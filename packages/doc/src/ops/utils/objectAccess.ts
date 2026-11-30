@@ -1,18 +1,11 @@
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
-import type { ChildrenKind } from "../../model/objects/types/ObjectFeatures";
-import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
+import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
+import type { DocDefinitions } from "../../plugin/DocDefinitions";
+import { isFlowObject } from "../../rules/tree/isFlowObject";
+import { isGroupObject } from "../../rules/tree/isGroupObject";
+import { readChildren } from "../../rules/tree/readChildren";
 import { DocOperationError } from "../errors";
-
-/** Type table the tree walks read `features.children` from (the same table every op is given). */
-type ChildrenDefinitions = ReadonlyMap<string, ObjectDocDefinition>;
-
-/**
- * A doc object seen as a plain record. The doc-ops read and write fields that only
- * some types declare (`x`, `points`, `children`, …), so they work through this rather
- * than through the branded per-type docs.
- */
-export type ObjectRecord = ObjectDoc & Record<string, unknown>;
 
 /** Where an object sits in the tree, so an op can splice or replace it. */
 export type ObjectLocation = {
@@ -25,49 +18,10 @@ export type ObjectLocation = {
 	parent: ObjectRecord | undefined;
 };
 
-/**
- * The `features.children` an object's type declares, or undefined for a type holding
- * no objects and for one the definitions do not know.
- */
-export const readChildrenKind = (
-	object: ObjectDoc,
-	definitions: ChildrenDefinitions,
-): ChildrenKind | undefined => definitions.get(object.type)?.features.children;
-
-/** Whether the object is a group (`features.children: "free"`). */
-export const isGroupObject = (
-	object: ObjectDoc,
-	definitions: ChildrenDefinitions,
-): boolean => readChildrenKind(object, definitions) === "free";
-
-/** Whether the object is a flow (`features.children: "flow"`). */
-export const isFlowObject = (
-	object: ObjectDoc,
-	definitions: ChildrenDefinitions,
-): boolean => readChildrenKind(object, definitions) === "flow";
-
-/**
- * The children of a parent (a type declaring `features.children`: group, flow), or
- * `[]` for any other object. Only a parent's are walked: an object of a type the
- * definitions do not know is held as it is (`OpaqueObjectDoc`), so a `children` array it
- * may carry is part of what it holds rather than objects of the doc — and a flow is such an
- * object to definitions that do not register it.
- */
-export const readChildren = (
-	object: ObjectDoc,
-	definitions: ChildrenDefinitions,
-): ObjectRecord[] => {
-	const children = (object as ObjectRecord).children;
-	return readChildrenKind(object, definitions) !== undefined &&
-		Array.isArray(children)
-		? (children as ObjectRecord[])
-		: [];
-};
-
 /** Whether `location` is directly in a flow's `children`, which is what decides where it is drawn. */
 export const isInFlow = (
 	location: ObjectLocation,
-	definitions: ChildrenDefinitions,
+	definitions: DocDefinitions,
 ): boolean =>
 	location.parent !== undefined && isFlowObject(location.parent, definitions);
 
@@ -86,7 +40,7 @@ export const isInFlow = (
 export const locateObjects = (
 	doc: CanvasDoc,
 	wantedIds: ReadonlySet<string> | undefined,
-	definitions: ChildrenDefinitions,
+	definitions: DocDefinitions,
 ): Map<string, ObjectLocation> => {
 	const locations = new Map<string, ObjectLocation>();
 	const isComplete = (): boolean =>
@@ -150,7 +104,7 @@ export const requireLocatedObject = (
 export const requireObject = (
 	doc: CanvasDoc,
 	id: string,
-	definitions: ChildrenDefinitions,
+	definitions: DocDefinitions,
 ): ObjectLocation =>
 	requireLocatedObject(locateObjects(doc, new Set([id]), definitions), id);
 
@@ -167,7 +121,7 @@ export const requireObject = (
 export const requireObjects = (
 	doc: CanvasDoc,
 	ids: readonly string[],
-	definitions: ChildrenDefinitions,
+	definitions: DocDefinitions,
 ): ObjectLocation[] => {
 	const locations = locateObjects(doc, new Set(ids), definitions);
 	const missingIds = ids.filter((id) => !locations.has(id));
@@ -181,7 +135,7 @@ export const requireObjects = (
 export const requireGroup = (
 	doc: CanvasDoc,
 	id: string,
-	definitions: ChildrenDefinitions,
+	definitions: DocDefinitions,
 ): ObjectLocation & { children: ObjectDoc[] } => {
 	const location = requireObject(doc, id, definitions);
 	const { object } = location;
@@ -203,7 +157,7 @@ export const requireGroup = (
 export const visitObjects = (
 	siblings: readonly ObjectDoc[],
 	visit: (object: ObjectRecord, parent: ObjectRecord | undefined) => void,
-	definitions: ChildrenDefinitions,
+	definitions: DocDefinitions,
 	parent?: ObjectRecord,
 ): void => {
 	for (const object of siblings as readonly ObjectRecord[]) {
@@ -215,7 +169,7 @@ export const visitObjects = (
 /** Every object's id, in the order {@link visitObjects} walks the tree. */
 export const listObjectIdsInTreeOrder = (
 	doc: CanvasDoc,
-	definitions: ChildrenDefinitions,
+	definitions: DocDefinitions,
 ): string[] => {
 	const treeOrderIds: string[] = [];
 	visitObjects(
@@ -256,7 +210,7 @@ export const collectObjectIds = (object: ObjectDoc): string[] => {
  */
 export const dropEmptyGroups = (
 	doc: CanvasDoc,
-	definitions: ChildrenDefinitions,
+	definitions: DocDefinitions,
 ): string[] => {
 	const droppedIds: string[] = [];
 	const visit = (siblings: ObjectDoc[]): void => {

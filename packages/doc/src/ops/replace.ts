@@ -1,13 +1,14 @@
 import { DocOperationError } from "./errors";
-import { readChildrenKind, requireObject } from "./utils/objectAccess";
-import type { DocDefinitions } from "./utils/objectGeometry";
+import { requireObject } from "./utils/objectAccess";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
-import { validateMetaFields } from "../model/objects/validators/validateMetaFields";
 import { isSemanticError } from "../model/types/SemanticDiagnostic";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
 import { validateDocKeys } from "../parse/validateDocKeys";
+import type { DocDefinitions } from "../plugin/DocDefinitions";
 import type { ObjectDocValidatorRegistry } from "../registries/ObjectDocValidatorRegistry";
+import { readChildrenKind } from "../rules/tree/readChildrenKind";
+import { validateMetaFields } from "../validators/fieldGroups/validateMetaFields";
 
 /**
  * Swap one object for a whole new doc of the same id and type, refusing anything the

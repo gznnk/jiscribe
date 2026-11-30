@@ -1,4 +1,4 @@
-import { sortEdgesByEndOrder } from "@jiscribe/doc/model/objects/utils/sortEdgesByEndOrder";
+import { sortEdgesByEndOrder } from "@jiscribe/doc/rules/stacking/sortEdgesByEndOrder";
 import {
 	type LayoutGraphEdge,
 	type PlacementCandidate,

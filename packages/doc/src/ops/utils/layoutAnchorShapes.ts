@@ -1,14 +1,14 @@
 import type { Rect } from "@jiscribe/geometry";
 import type { LayoutGraphNode } from "@jiscribe/layout";
 
-import type { ObjectRecord } from "./objectAccess";
-import type { DocDefinitions } from "./objectGeometry";
 import { isTransformed } from "./transformFields";
+import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
+import type { DocDefinitions } from "../../plugin/DocDefinitions";
 import {
 	type EdgeAnchorOutlineShape,
 	calcEdgeAnchorOutlineRanges,
-} from "../../model/objects/connector/calcEdgeAnchorOutlineRange";
-import { calcAnchorRegionBodyRanges } from "../../model/objects/connector/convertEdgeAnchorRatio";
+} from "../../rules/connector/calcEdgeAnchorOutlineRange";
+import { calcAnchorRegionBodyRanges } from "../../rules/connector/convertEdgeAnchorRatio";
 
 /**
  * The object's outline and anchor region as its type declares them, called on the box

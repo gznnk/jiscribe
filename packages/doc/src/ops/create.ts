@@ -10,12 +10,9 @@ import {
 } from "./utils/extraFields";
 import { requireFlowIndex, requireLocatedFlow } from "./utils/flowPlacement";
 import { type AllocateId, createIdAllocator } from "./utils/ids";
-import {
-	locateObjects,
-	type ObjectLocation,
-	type ObjectRecord,
-} from "./utils/objectAccess";
-import type { DocDefinitions } from "./utils/objectGeometry";
+import { locateObjects, type ObjectLocation } from "./utils/objectAccess";
+import type { ObjectRecord } from "../model/objects/base/ObjectRecord";
+import type { DocDefinitions } from "../plugin/DocDefinitions";
 import { requireValidObjectDoc } from "./utils/objectValidation";
 import { requirePolyPoints } from "./utils/polyFields";
 import {
@@ -33,9 +30,9 @@ import {
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import type { TextLayout } from "../model/objects/types/text/TextLayout";
-import { calcPointDocCenter } from "../model/objects/utils/pointDocDrawnTopLeft";
 import type { ObjectDocDefinition } from "../plugin/ObjectDocDefinition";
-import { supportsAutoHeight } from "../plugin/supportsAutoHeight";
+import { calcPointDocCenter } from "../rules/geometry/pointDocDrawnTopLeft";
+import { supportsAutoHeight } from "../rules/text/block/supportsAutoHeight";
 
 /** Which flow a new object is stacked in, and where in it. */
 export type AddObjectFlowPlacement = {

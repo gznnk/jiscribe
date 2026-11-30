@@ -1,5 +1,5 @@
 import { requireObjects } from "./utils/objectAccess";
-import type { DocDefinitions } from "./utils/objectGeometry";
+import type { DocDefinitions } from "../plugin/DocDefinitions";
 import {
 	applyStyle,
 	requestedStyleKeys,

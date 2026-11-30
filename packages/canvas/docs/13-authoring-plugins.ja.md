@@ -427,7 +427,7 @@ import type { CanvasDriver } from "@jiscribe/canvas-sdk/testing/e2e";
    次のとおりで、取りこぼしは型名で `packages/doc/src` と `packages/canvas/src` を
    grep して拾う
    - 型の union `ObjectTypes`（`packages/doc/src/model/objects/types/ObjectType.ts`）
-   - headless 定義の `builtinObjectDocDefinitions`（`packages/doc/src/plugin/builtinObjectDocDefinitions.ts`）
+   - headless 定義の `builtinObjectDocDefinitions`（`packages/doc/src/definitions/builtin/builtinObjectDocDefinitions.ts`）
    - UI 定義の `BUILTIN_OBJECT_DEFINITIONS`（`packages/canvas/src/controllers/registries/applyObjectDefinition.ts`）
    - プリセットを名指ししている `DEFAULT_STENCIL_BAR_PRESET_IDS`（`packages/canvas/src/controllers/ui/menu/StencilBar/stencilBarPresets.ts`。`DEFAULT_TOOLBAR_TOOLS_SECTION` はここから作る）と `basicStencilCategory` の `presetIds`（`packages/canvas/src/controllers/ui/objects/StencilCategory.ts`）
 4. **エンジン側テストの副作用を処理する。**「輪郭を持つ図形」「クリック配置の図形」の

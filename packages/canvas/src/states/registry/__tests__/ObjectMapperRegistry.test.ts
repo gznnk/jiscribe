@@ -1,5 +1,5 @@
-import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/rect/RectDoc";
-import type { RectDoc } from "@jiscribe/doc/model/objects/primitives/rect/RectDoc";
+import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
+import type { RectDoc } from "@jiscribe/doc/model/objects/primitives/RectDoc";
 import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
 import { describe, it, expect } from "vitest";
 

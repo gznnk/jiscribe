@@ -1,7 +1,7 @@
 import {
 	isSameRichText,
 	richTextToPlain,
-} from "@jiscribe/doc/model/objects/types/text/RichText";
+} from "@jiscribe/doc/rules/text/rich/richText";
 
 import { applySlotFieldsAlongsideText } from "./applySlotFieldsAlongsideText";
 import { commitPartDeletion } from "./commitPartDeletion";

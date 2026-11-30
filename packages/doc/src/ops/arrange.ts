@@ -2,12 +2,10 @@ import type { Rect } from "@jiscribe/geometry";
 
 import { DocOperationError } from "./errors";
 import { rejectFlowChildren } from "./utils/flowMembership";
-import { type ObjectRecord, requireObjects } from "./utils/objectAccess";
-import {
-	type DocDefinitions,
-	requireObjectBounds,
-	translateObject,
-} from "./utils/objectGeometry";
+import { requireObjects } from "./utils/objectAccess";
+import type { ObjectRecord } from "../model/objects/base/ObjectRecord";
+import type { DocDefinitions } from "../plugin/DocDefinitions";
+import { requireObjectBounds, translateObject } from "./utils/objectGeometry";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 
 /** Which edge (or midline) of the selection every object is brought to. */

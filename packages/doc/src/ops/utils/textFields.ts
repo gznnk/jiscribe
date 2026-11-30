@@ -1,11 +1,10 @@
-import type { ObjectRecord } from "./objectAccess";
-import { type DocDefinitions, isConnectorObject } from "./objectGeometry";
-import {
-	isRichText,
-	richTextToPlain,
-} from "../../model/objects/types/text/RichText";
+import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
+import { isRichText } from "../../model/objects/types/text/RichText";
 import { isTextRows } from "../../model/objects/types/text/TextSlot";
 import { isSingleBodyText } from "../../model/objects/types/text/TextType";
+import { type DocDefinitions } from "../../plugin/DocDefinitions";
+import { isConnectorObject } from "../../rules/connector/isConnectorObject";
+import { richTextToPlain } from "../../rules/text/rich/richText";
 import { DocOperationError } from "../errors";
 
 /** Slot objects of a `text: "slots"` doc, keyed by slot id. */

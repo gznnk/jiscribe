@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { nodeTextMeasurement } from "../nodeTextMeasurer";
 
-/** The stack a document that names no family is drawn with (fontFamilies.ts `sans`). */
+/** The stack a document that names no family is drawn with (CanvasFontFamily.ts `sans`). */
 const SANS_STACK = '"Source Sans 3", "Noto Sans JP", sans-serif';
 
 const measureWidth = (

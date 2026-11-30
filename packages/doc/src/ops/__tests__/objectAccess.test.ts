@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { resolveDocDefinitions } from "../../definitions/resolveDocDefinitions";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
-import { resolveDocDefinitions } from "../../plugin/resolveDocDefinitions";
 import { DocOperationError } from "../errors";
 import { locateObjects, requireObjects } from "../utils/objectAccess";
 

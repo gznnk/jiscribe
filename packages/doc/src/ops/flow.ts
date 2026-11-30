@@ -5,31 +5,28 @@ import { requireFlow, requireFlowIndex } from "./utils/flowPlacement";
 import { requireFiniteNumber } from "./utils/numberArgs";
 import {
 	findRepeatedIds,
-	isFlowObject,
 	isInFlow,
-	type ObjectRecord,
-	readChildren,
 	rejectIds,
 	requireObjects,
 } from "./utils/objectAccess";
-import {
-	type DocDefinitions,
-	isConnectorObject,
-	roundObjectPlace,
-	translateObject,
-} from "./utils/objectGeometry";
-import { calcObjectRotatedBounds } from "./utils/objectRotatedBounds";
+import { roundObjectPlace, translateObject } from "./utils/objectGeometry";
 import { readObjectText } from "./utils/textFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
-import { calcFlowLayout } from "../model/objects/primitives/flow/calcFlowLayout";
-import { readFlowSpacing } from "../model/objects/primitives/flow/FlowDoc";
-import { TextFeatures } from "../model/objects/primitives/text/TextDoc";
+import type { ObjectRecord } from "../model/objects/base/ObjectRecord";
+import { TextFeatures } from "../model/objects/primitives/TextDoc";
+import type { DocDefinitions } from "../plugin/DocDefinitions";
+import { isConnectorObject } from "../rules/connector/isConnectorObject";
+import { calcObjectRotatedBounds } from "../rules/geometry/calcObjectRotatedBounds";
 import {
 	isSameDocCoordinate,
 	roundDocCoordinate,
 	roundDocSize,
-} from "../model/objects/utils/roundDocNumbers";
+} from "../rules/rounding/roundDocNumbers";
+import { calcFlowLayout } from "../rules/stacking/calcFlowLayout";
+import { readFlowSpacing } from "../rules/stacking/readFlowSpacing";
+import { isFlowObject } from "../rules/tree/isFlowObject";
+import { readChildren } from "../rules/tree/readChildren";
 
 /** Room left between a flow's right edge and what {@link removeFromFlow} takes out of it, in px. */
 export const REMOVED_FROM_FLOW_OFFSET = 40;

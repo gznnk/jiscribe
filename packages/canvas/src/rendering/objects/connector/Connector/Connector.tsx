@@ -1,14 +1,14 @@
+import type { ArrowType } from "@jiscribe/doc/model/objects/types/ArrowType";
+import type { StrokeDashType } from "@jiscribe/doc/model/objects/types/StrokeDashType";
 import {
 	calcArrowHeadRadians,
 	resolveArrowHeadPath,
-} from "@jiscribe/doc/model/objects/arrow/arrowHeadAim";
-import { calcArrowLineInset } from "@jiscribe/doc/model/objects/arrow/arrowLineInsets";
+} from "@jiscribe/doc/rules/arrow/arrowHeadAim";
+import { calcArrowLineInset } from "@jiscribe/doc/rules/arrow/arrowLineInsets";
 import {
 	calcArrowLineEndWedge,
 	calcArrowOutlineWidth,
-} from "@jiscribe/doc/model/objects/arrow/arrowOutlineThinning";
-import type { ArrowType } from "@jiscribe/doc/model/objects/types/ArrowType";
-import type { StrokeDashType } from "@jiscribe/doc/model/objects/types/StrokeDashType";
+} from "@jiscribe/doc/rules/arrow/arrowOutlineThinning";
 import type { Point } from "@jiscribe/geometry";
 import type React from "react";
 import { memo } from "react";

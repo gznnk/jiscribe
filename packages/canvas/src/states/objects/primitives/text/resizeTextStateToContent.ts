@@ -1,10 +1,8 @@
 import type { TextSlotStyle } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import {
-	resolveTextSlotStyle,
-	BODY_TEXT_SLOT_ID,
-} from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import { PRECISION } from "@jiscribe/doc/model/objects/utils/precision";
-import { calcTextObjectFrameSize } from "@jiscribe/doc/text/object/calcTextObjectFrameSize";
+import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
+import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
+import { calcTextObjectFrameSize } from "@jiscribe/doc/rules/text/object/calcTextObjectFrameSize";
+import { resolveTextSlotStyle } from "@jiscribe/doc/rules/text/style/resolveTextSlotStyle";
 import {
 	calcFrameCenterFromTopLeft,
 	calcFrameKeyPoint,

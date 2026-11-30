@@ -1,4 +1,4 @@
-import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/rect/RectDoc";
+import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";

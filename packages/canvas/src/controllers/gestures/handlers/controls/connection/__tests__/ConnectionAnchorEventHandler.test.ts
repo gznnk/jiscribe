@@ -1,6 +1,6 @@
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
 import { ConnectorFeatures } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/rect/RectDoc";
+import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
 import { isOrthogonalRouting } from "@jiscribe/doc/model/objects/types/ConnectorRouting";
 import type { BoundingBox, Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";

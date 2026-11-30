@@ -1,4 +1,4 @@
-import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import type { FrameKeyPoints } from "@jiscribe/geometry";
 import { describe, it, expect } from "vitest";
 

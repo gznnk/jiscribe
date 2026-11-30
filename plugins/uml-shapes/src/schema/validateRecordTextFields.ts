@@ -1,5 +1,5 @@
 import { isObject, isString } from "@jiscribe/basic-validators";
-import type { ObjectDocValidateFn } from "@jiscribe/canvas-sdk/doc";
+import type { ObjectDocValidator } from "@jiscribe/canvas-sdk/doc";
 import {
 	validateRichTextContent,
 	validateTextSlotStyleFields,
@@ -107,7 +107,7 @@ const validateTextSlot = (
  * `text`, and an absent optional slot, are allowed — the box simply has that
  * compartment left off (see RecordMapper).
  */
-const validateRecordText: ObjectDocValidateFn = (o, path) => {
+const validateRecordText: ObjectDocValidator = (o, path) => {
 	if (!("text" in o) || o.text === undefined) {
 		return [];
 	}
@@ -148,7 +148,7 @@ const validateRecordText: ObjectDocValidateFn = (o, path) => {
  * this raises them to an error and says where the value belongs instead, rather
  * than letting a whole shape's typography go quietly on the next save.
  */
-const validateNoRootTextStyle: ObjectDocValidateFn = (o, path) =>
+const validateNoRootTextStyle: ObjectDocValidator = (o, path) =>
 	TEXT_SLOT_STYLE_KEYS.filter((key) => key in o).map((key) => ({
 		path: `${path}.${key}`,
 		message: `is not a field of a record: set it on one of ${RECORD_TEXT_SLOT_ID_LIST} under "text" instead`,
@@ -160,7 +160,7 @@ const validateNoRootTextStyle: ObjectDocValidateFn = (o, path) =>
  * keyed `text`, and the absence of the shape-wide text styling a single-body
  * type would take.
  */
-export const validateRecordTextFields: ObjectDocValidateFn = (o, path) => [
+export const validateRecordTextFields: ObjectDocValidator = (o, path) => [
 	...validateRecordText(o, path),
 	...validateNoRootTextStyle(o, path),
 ];

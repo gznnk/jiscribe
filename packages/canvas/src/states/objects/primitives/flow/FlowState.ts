@@ -1,4 +1,4 @@
-import type { FlowFeatures } from "@jiscribe/doc/model/objects/primitives/flow/FlowDoc";
+import type { FlowFeatures } from "@jiscribe/doc/model/objects/primitives/FlowDoc";
 import type { Prettify } from "@jiscribe/utility-types";
 
 import { readStateChildrenKind } from "../../../utils/readStateChildrenKind";

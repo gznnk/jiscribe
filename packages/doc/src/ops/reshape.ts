@@ -4,21 +4,19 @@ import { DocOperationError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
 import { rejectFlows } from "./utils/flowMembership";
 import {
-	isGroupObject,
 	isInFlow,
-	type ObjectRecord,
 	rejectIds,
 	requireObject,
 	requireObjects,
 } from "./utils/objectAccess";
-import {
-	type DocDefinitions,
-	isConnectorObject,
-	rotateObject,
-} from "./utils/objectGeometry";
+import { rotateObject } from "./utils/objectGeometry";
 import { requirePolyPoints } from "./utils/polyFields";
+import type { ObjectRecord } from "../model/objects/base/ObjectRecord";
+import type { DocDefinitions } from "../plugin/DocDefinitions";
 import { requireRotationDegrees } from "./utils/transformFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
+import { isConnectorObject } from "../rules/connector/isConnectorObject";
+import { isGroupObject } from "../rules/tree/isGroupObject";
 
 /** A poly shape cleared for reshaping, with the vertex list the doc is to own. */
 type PointsPlan = { object: ObjectRecord; points: Point[] };

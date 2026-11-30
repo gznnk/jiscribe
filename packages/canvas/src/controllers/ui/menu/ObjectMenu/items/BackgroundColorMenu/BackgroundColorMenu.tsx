@@ -1,4 +1,4 @@
-﻿import { SHAPE_STYLE_FALLBACK } from "@jiscribe/doc/model/objects/utils/shapeStyleFallback";
+﻿import { SHAPE_STYLE_FALLBACK } from "@jiscribe/doc/rules/style/shapeStyleFallback";
 import { memo, useRef } from "react";
 
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";

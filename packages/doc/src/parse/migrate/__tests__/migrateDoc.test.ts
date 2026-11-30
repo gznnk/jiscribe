@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { ObjectDocDefinition } from "../../../plugin/ObjectDocDefinition";
-import { calcFullBoxTextRegion } from "../../../plugin/ObjectDocTextRegion";
 import { createDocValidatorRegistry } from "../../../registries/ObjectDocValidatorRegistry";
+import { calcFullBoxTextRegion } from "../../../rules/text/block/calcFullBoxTextRegion";
 import { migrateDoc } from "../migrateDoc";
 
 // The text kinds the migrations care about beyond the built-in "body": no

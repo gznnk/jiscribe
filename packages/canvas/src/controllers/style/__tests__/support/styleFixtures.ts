@@ -1,7 +1,7 @@
 import { ConnectorFeatures } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import { EllipseFeatures } from "@jiscribe/doc/model/objects/primitives/ellipse/EllipseDoc";
-import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
-import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/rect/RectDoc";
+import { EllipseFeatures } from "@jiscribe/doc/model/objects/primitives/EllipseDoc";
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
+import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
 import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
 import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
 import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";

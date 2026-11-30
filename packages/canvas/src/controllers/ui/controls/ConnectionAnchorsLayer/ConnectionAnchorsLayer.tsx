@@ -1,5 +1,5 @@
-import { calcEdgeAnchorPoint } from "@jiscribe/doc/model/objects/connector/calcConnectPoint";
 import type { ExtraConnectPoint } from "@jiscribe/doc/model/objects/connector/ExtraConnectPoint";
+import { calcEdgeAnchorPoint } from "@jiscribe/doc/rules/connector/calcConnectPoint";
 import { isTransformedFrame } from "@jiscribe/geometry";
 import type { Point, Rect } from "@jiscribe/geometry";
 import { memo, useMemo } from "react";

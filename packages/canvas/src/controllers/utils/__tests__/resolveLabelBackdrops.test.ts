@@ -1,6 +1,6 @@
 import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import { FlowFeatures } from "@jiscribe/doc/model/objects/primitives/flow/FlowDoc";
-import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
+import { FlowFeatures } from "@jiscribe/doc/model/objects/primitives/FlowDoc";
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import {
 	calcInverseAffineTransformedPoint,
 	degreesToRadians,

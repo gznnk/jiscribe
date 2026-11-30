@@ -1,5 +1,5 @@
-import { PolygonFeatures } from "@jiscribe/doc/model/objects/primitives/polygon/PolygonDoc";
-import type { PolygonDoc } from "@jiscribe/doc/model/objects/primitives/polygon/PolygonDoc";
+import { PolygonFeatures } from "@jiscribe/doc/model/objects/primitives/PolygonDoc";
+import type { PolygonDoc } from "@jiscribe/doc/model/objects/primitives/PolygonDoc";
 
 import type { PolygonState } from "./PolygonState";
 import { createPolyMapper } from "../../base/PolyMapper";

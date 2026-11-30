@@ -1,5 +1,5 @@
-import type { EllipseDoc } from "@jiscribe/doc/model/objects/primitives/ellipse/EllipseDoc";
-import { EllipseFeatures } from "@jiscribe/doc/model/objects/primitives/ellipse/EllipseDoc";
+import type { EllipseDoc } from "@jiscribe/doc/model/objects/primitives/EllipseDoc";
+import { EllipseFeatures } from "@jiscribe/doc/model/objects/primitives/EllipseDoc";
 
 import type { EllipseState } from "./EllipseState";
 import { createFrameMapper } from "../../base/FrameMapper";

@@ -1,4 +1,4 @@
-import { calcFullBoxTextRegion } from "@jiscribe/doc/plugin/ObjectDocTextRegion";
+import { calcFullBoxTextRegion } from "@jiscribe/doc/rules/text/block/calcFullBoxTextRegion";
 import { describe, it, expect } from "vitest";
 
 import type { CanvasPlugin } from "../../../plugin/CanvasPlugin";

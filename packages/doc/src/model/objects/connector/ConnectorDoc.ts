@@ -1,7 +1,6 @@
 import type { Point } from "@jiscribe/geometry";
 import type { Prettify } from "@jiscribe/utility-types";
 
-import { DEFAULT_FONT_FAMILY } from "../../../text/style/fontFamilies";
 import type { FillStyleDoc } from "../base/FillStyleDoc";
 import { DEFAULT_STROKE_WIDTH } from "../base/StrokeStyleDoc";
 import type { StrokeStyleDoc } from "../base/StrokeStyleDoc";
@@ -10,6 +9,7 @@ import type { ConnectorRouting } from "../types/ConnectorRouting";
 import type { CreateObjectType } from "../types/CreateObjectType";
 import type { EndpointRef } from "../types/EndpointRef";
 import type { ObjectFeatures } from "../types/ObjectFeatures";
+import { DEFAULT_FONT_FAMILY } from "../types/text/CanvasFontFamily";
 import { PATH_LABEL_TEXT_STYLE_KEYS } from "../types/text/TextType";
 import { AUTO_COLOR } from "../utils/autoColor";
 import { exhaustiveKeysOf } from "../utils/exhaustiveKeys";

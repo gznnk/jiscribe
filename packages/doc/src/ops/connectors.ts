@@ -18,26 +18,25 @@ import {
 	findRepeatedIds,
 	locateObjects,
 	type ObjectLocation,
-	type ObjectRecord,
 	rejectIds,
 	requireLocatedObject,
 	requireObject,
 	visitObjects,
 } from "./utils/objectAccess";
-import { type DocDefinitions, isConnectorObject } from "./utils/objectGeometry";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
+import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import type { ArrowType } from "../model/objects/types/ArrowType";
-import {
-	type ConnectorRouting,
-	defaultRoutingForAnchors,
-} from "../model/objects/types/ConnectorRouting";
+import { type ConnectorRouting } from "../model/objects/types/ConnectorRouting";
 import type {
 	EdgeAnchorSide,
 	EndpointRef,
 	OwnedEndpointRef,
 } from "../model/objects/types/EndpointRef";
-import { validateArrowFields } from "../model/objects/validators/validateStyleFields";
+import { type DocDefinitions } from "../plugin/DocDefinitions";
+import { defaultRoutingForAnchors } from "../rules/connector/defaultRoutingForAnchors";
+import { isConnectorObject } from "../rules/connector/isConnectorObject";
+import { validateArrowFields } from "../validators/fieldGroups/validateStyleFields";
 
 export type ConnectParams = {
 	/**

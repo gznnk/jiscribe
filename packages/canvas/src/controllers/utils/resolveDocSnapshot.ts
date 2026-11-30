@@ -1,5 +1,5 @@
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import { readTextMeasurementGeneration } from "@jiscribe/doc/text/measure/textMeasurementSlot";
+import { readTextMeasurementGeneration } from "@jiscribe/doc/rules/text/measure/textMeasurementSlot";
 
 import { canvasToDoc } from "../../states/canvas/CanvasMapper";
 import type { ObjectMapperRegistry } from "../../states/registry/ObjectMapperRegistry";

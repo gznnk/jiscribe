@@ -4,15 +4,15 @@ import {
 	CONNECTOR_EXTRA_KEYS,
 	ConnectorFeatures,
 } from "../../model/objects/connector/ConnectorDoc";
-import { GroupFeatures } from "../../model/objects/primitives/group/GroupDoc";
-import { PolygonFeatures } from "../../model/objects/primitives/polygon/PolygonDoc";
-import { RectFeatures } from "../../model/objects/primitives/rect/RectDoc";
-import { TextFeatures } from "../../model/objects/primitives/text/TextDoc";
+import { GroupFeatures } from "../../model/objects/primitives/GroupDoc";
+import { PolygonFeatures } from "../../model/objects/primitives/PolygonDoc";
+import { RectFeatures } from "../../model/objects/primitives/RectDoc";
+import { TextFeatures } from "../../model/objects/primitives/TextDoc";
 import type { ObjectFeatures } from "../../model/objects/types/ObjectFeatures";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
-import { calcFullBoxTextRegion } from "../../plugin/ObjectDocTextRegion";
-import type { ObjectDocValidateFn } from "../../plugin/ObjectDocValidateFn";
+import type { ObjectDocValidator } from "../../plugin/ObjectDocValidator";
 import { createDocValidatorRegistry } from "../../registries/ObjectDocValidatorRegistry";
+import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextRegion";
 import { validateDocKeys } from "../validateDocKeys";
 
 // The key check as checkStructure runs it: the type's own validator first, then
@@ -20,14 +20,14 @@ import { validateDocKeys } from "../validateDocKeys";
 // itself, then inside the containers doc owns (runs, slots, poly vertices, a
 // connector's endpoints, anchors and label).
 
-const noopValidate: ObjectDocValidateFn = () => [];
+const noopValidate: ObjectDocValidator = () => [];
 
 /** One registered type, checked the way checkStructure checks an object of it. */
 const validateWith = (
 	features: ObjectFeatures,
 	obj: Record<string, unknown>,
 	extraKeys?: readonly string[],
-	validateDoc: ObjectDocValidateFn = noopValidate,
+	validateDoc: ObjectDocValidator = noopValidate,
 ): SemanticDiagnostic[] => {
 	const registry = createDocValidatorRegistry({
 		presetDefinitions: {

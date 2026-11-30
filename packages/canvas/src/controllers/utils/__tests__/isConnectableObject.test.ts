@@ -1,8 +1,8 @@
 import { ConnectorFeatures } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import { ImageFeatures } from "@jiscribe/doc/model/objects/primitives/image/ImageDoc";
-import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/rect/RectDoc";
-import { SvgFeatures } from "@jiscribe/doc/model/objects/primitives/svg/SvgDoc";
-import { TextFeatures } from "@jiscribe/doc/model/objects/primitives/text/TextDoc";
+import { ImageFeatures } from "@jiscribe/doc/model/objects/primitives/ImageDoc";
+import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
+import { SvgFeatures } from "@jiscribe/doc/model/objects/primitives/SvgDoc";
+import { TextFeatures } from "@jiscribe/doc/model/objects/primitives/TextDoc";
 import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
 import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
 import { describe, expect, it } from "vitest";

@@ -6,19 +6,12 @@ import {
 	TEXT_INLINE_STYLE_KEYS,
 } from "./InlineTextStyle";
 import type { RichText } from "./RichText";
-import {
-	isRichText,
-	joinRichTextLines,
-	normalizeRichText,
-	richTextToPlain,
-	splitRichTextLines,
-} from "./RichText";
+import { isRichText } from "./RichText";
 import type { TextAlign } from "./TextAlign";
 import { isTextAlign } from "./TextAlign";
 import type { VerticalAlign } from "./VerticalAlign";
 import { isVerticalAlign } from "./VerticalAlign";
 import { exhaustiveKeysOf } from "../../utils/exhaustiveKeys";
-import { pickDefined } from "../../utils/pickDefined";
 
 /**
  * The content of one text slot. A `RichText` is one body of text (authored
@@ -91,40 +84,6 @@ export const TEXT_SLOT_KEYS = exhaustiveKeysOf<TextSlot>()([
 ] as const);
 
 /**
- * Copies the style fields that are actually set, so a merge target gains no
- * `undefined`-valued keys that would shadow what it falls back to.
- *
- * @param source - Any slot or slot style; its content field is dropped either way
- * @returns A style object holding only the fields `source` sets, `{}` for none
- */
-export const pickDefinedTextSlotStyle = (
-	source: TextSlot | TextSlotStyle,
-): TextSlotStyle => pickDefined(source, TEXT_SLOT_STYLE_KEYS);
-
-/**
- * The styling one slot is actually drawn with: what the slot itself sets, over
- * the defaults its object type declares. Every side that reads a style field off
- * a slot — the overlay, the editor, text measurement, the menus — resolves it
- * through here, so a field the author left unset reads the same everywhere
- * (ObjectTextStyleDefaultsRegistry).
- *
- * Neither input is materialized into the doc or the state: the result is built
- * per read, which is what keeps "unset" distinguishable from "set to the default"
- * in a saved document.
- *
- * @param defaults - The type's text-style defaults; undefined for a type that declares none, which yields the slot's own fields alone
- * @param slot - The slot, or its style half; undefined yields `defaults` as they are
- * @returns A style object; a field neither side sets stays absent, for the caller's own last resort (TEXT_STYLE_FALLBACK)
- */
-export const resolveTextSlotStyle = (
-	defaults: TextSlotStyle | undefined,
-	slot: TextSlot | TextSlotStyle | undefined,
-): TextSlotStyle => ({
-	...defaults,
-	...(slot === undefined ? undefined : pickDefinedTextSlotStyle(slot)),
-});
-
-/**
  * Whether a slot's content is the row-partitioned form rather than one body of
  * text. The one place the two array forms are told apart: a row is a whole body
  * (a string, or the runs it is styled in), while a styled body's entries are runs
@@ -137,43 +96,6 @@ export const resolveTextSlotStyle = (
  */
 export const isTextRows = (content: unknown): content is RichText[] =>
 	Array.isArray(content) && content.every((row) => isRichText(row));
-
-/**
- * A slot's content as the single body of text it draws as: rows joined with
- * "\n", one body as it is. What an edit of the slot starts from, and what
- * {@link writeTextSlotContent} takes back.
- *
- * @param content - Either content kind; empty rows (`[]`) read as `""`
- * @returns The joined rows in canonical form, or the body itself (not
- *   normalized, and the same reference)
- */
-export const readTextSlotContent = (content: TextSlotContent): RichText =>
-	isTextRows(content) ? joinRichTextLines(content) : content;
-
-/**
- * One body of text as a slot stores it, in the content kind the slot already
- * holds: split at its newlines into rows when `previous` is rows, one body
- * otherwise. The inverse of {@link readTextSlotContent}.
- *
- * @param previous - The content being replaced; only its kind is read, never
- *   its characters or styling (carrying those over is remapRichText's job)
- * @param body - The new text, runs included; stored in canonical form. The
- *   newlines between rows are split points, so their own styling is dropped
- * @returns Rows, one per line and `[]` (not `[""]`) for an empty body; or the
- *   canonical body, `""` for an empty one
- */
-export const writeTextSlotContent = (
-	previous: TextSlotContent,
-	body: RichText,
-): TextSlotContent => {
-	const canonicalBody = normalizeRichText(body);
-	if (!isTextRows(previous)) {
-		return canonicalBody;
-	}
-	return richTextToPlain(canonicalBody) === ""
-		? []
-		: splitRichTextLines(canonicalBody);
-};
 
 /**
  * Type guard for one text slot. Structural only: `fontColor` / `fontFamily` /

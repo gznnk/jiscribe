@@ -1,5 +1,5 @@
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { RectDoc } from "@jiscribe/doc/model/objects/primitives/rect/RectDoc";
+import type { RectDoc } from "@jiscribe/doc/model/objects/primitives/RectDoc";
 import { describe, expect, it } from "vitest";
 
 import { canvasToState } from "../../../states/canvas/CanvasMapper";

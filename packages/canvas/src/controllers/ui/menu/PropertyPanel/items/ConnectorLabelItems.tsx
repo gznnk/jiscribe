@@ -17,7 +17,7 @@
  */
 
 import { AUTO_COLOR } from "@jiscribe/doc/model/objects/utils/autoColor";
-import { SHAPE_STYLE_FALLBACK } from "@jiscribe/doc/model/objects/utils/shapeStyleFallback";
+import { SHAPE_STYLE_FALLBACK } from "@jiscribe/doc/rules/style/shapeStyleFallback";
 import { memo } from "react";
 
 import { useCanvasMessages } from "../../../../../foundation/i18n/CanvasMessagesContext";

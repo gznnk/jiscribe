@@ -1,6 +1,6 @@
+import { resolveDocDefinitions } from "@jiscribe/doc/definitions/resolveDocDefinitions";
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
 import { settleFlows } from "@jiscribe/doc/ops/flow";
-import { resolveDocDefinitions } from "@jiscribe/doc/plugin/resolveDocDefinitions";
 import { describe, expect, it } from "vitest";
 
 import type { CanvasControllerState } from "../../../controllers/CanvasTypes";

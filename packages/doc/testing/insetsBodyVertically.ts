@@ -2,7 +2,7 @@ import type { Dimensions } from "@jiscribe/geometry";
 
 import { BODY_TEXT_SLOT_ID } from "../src/model/objects/types/text/TextSlot";
 import type { ObjectDocDefinition } from "../src/plugin/ObjectDocDefinition";
-import { calcFullBoxTextRegion } from "../src/plugin/ObjectDocTextRegion";
+import { calcFullBoxTextRegion } from "../src/rules/text/block/calcFullBoxTextRegion";
 
 /**
  * Boxes a declared text region is sampled at. Several rather than one because a

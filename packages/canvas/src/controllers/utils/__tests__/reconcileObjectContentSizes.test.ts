@@ -1,5 +1,5 @@
-import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
-import { calcTextObjectFrameSize } from "@jiscribe/doc/text/object/calcTextObjectFrameSize";
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
+import { calcTextObjectFrameSize } from "@jiscribe/doc/rules/text/object/calcTextObjectFrameSize";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";

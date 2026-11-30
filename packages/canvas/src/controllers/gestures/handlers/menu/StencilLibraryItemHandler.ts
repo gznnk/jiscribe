@@ -1,4 +1,3 @@
-import { createObjectDoc } from "@jiscribe/doc/model/objects/utils/createObjectDoc";
 import type { ObjectFactoryRegistry } from "@jiscribe/doc/registries/ObjectFactoryRegistry";
 import type { BoundingBox } from "@jiscribe/geometry";
 
@@ -62,10 +61,9 @@ const addObjectToState = (
 	position: { x: number; y: number },
 	registries: ICanvasRegistries,
 ): CanvasControllerState => {
-	const doc = createObjectDoc(
+	const doc = registries.objectFactory.createDoc(
 		preset.objectType,
 		position,
-		registries.objectFactory,
 		preset.defaultOverrides,
 	);
 	const objectState = registries.objectMapper.toState(doc);

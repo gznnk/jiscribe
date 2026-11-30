@@ -5,22 +5,23 @@ import { createIdAllocator } from "./utils/ids";
 import {
 	collectObjectIds,
 	dropEmptyGroups,
-	isFlowObject,
 	isInFlow,
 	locateObjects,
 	type ObjectLocation,
-	type ObjectRecord,
-	readChildrenKind,
 	rejectIds,
 	requireGroup,
 	requireObject,
 	requireObjects,
 } from "./utils/objectAccess";
-import { type DocDefinitions, isConnectorObject } from "./utils/objectGeometry";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
-import { GroupFeatures } from "../model/objects/primitives/group/GroupDoc";
+import type { ObjectRecord } from "../model/objects/base/ObjectRecord";
+import { GroupFeatures } from "../model/objects/primitives/GroupDoc";
 import type { ChildrenKind } from "../model/objects/types/ObjectFeatures";
+import type { DocDefinitions } from "../plugin/DocDefinitions";
+import { isConnectorObject } from "../rules/connector/isConnectorObject";
+import { isFlowObject } from "../rules/tree/isFlowObject";
+import { readChildrenKind } from "../rules/tree/readChildrenKind";
 
 /**
  * {@link requireGroup} that also refuses a turned group.

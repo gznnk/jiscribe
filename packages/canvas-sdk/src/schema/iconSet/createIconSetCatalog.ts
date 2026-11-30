@@ -1,4 +1,4 @@
-import type { ObjectDocValidateFn, SemanticDiagnostic } from "@jiscribe/doc";
+import type { ObjectDocValidator, SemanticDiagnostic } from "@jiscribe/doc";
 
 import { createIconSetNameSuggester } from "./createIconSetNameSuggester";
 import type {
@@ -84,7 +84,7 @@ export type IconSetCatalog<TEntry extends IconSetCatalogEntry> = {
 	 * does not is an error carrying suggestions. Marked `beyondSchema`, the JSON
 	 * schema holding it as a plain string.
 	 */
-	validateIconName: ObjectDocValidateFn;
+	validateIconName: ObjectDocValidator;
 };
 
 /** One name of the search index, with the spellings a search matches against. */
@@ -373,7 +373,7 @@ export const createIconSetCatalog = <TEntry extends IconSetCatalogEntry>(
 		};
 	};
 
-	const validateIconName: ObjectDocValidateFn = (value, path) => {
+	const validateIconName: ObjectDocValidator = (value, path) => {
 		if (!("icon" in value) || value.icon === undefined) {
 			return [];
 		}

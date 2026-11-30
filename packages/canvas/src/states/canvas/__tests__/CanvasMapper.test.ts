@@ -1,10 +1,10 @@
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
 import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
 import type { ConnectorDoc } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import type { GroupDoc } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
-import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
-import type { RectDoc } from "@jiscribe/doc/model/objects/primitives/rect/RectDoc";
-import { PRECISION } from "@jiscribe/doc/model/objects/utils/precision";
+import type { GroupDoc } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
+import type { RectDoc } from "@jiscribe/doc/model/objects/primitives/RectDoc";
+import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
 import { describe, expect, it, beforeEach } from "vitest";
 
 import type { ObjectState } from "../../objects/base/ObjectState";

@@ -1,7 +1,7 @@
 import {
 	ImageFeatures,
 	type ImageExtraDoc,
-} from "@jiscribe/doc/model/objects/primitives/image/ImageDoc";
+} from "@jiscribe/doc/model/objects/primitives/ImageDoc";
 
 import type { CreateObjectState } from "../../types/CreateObjectState";
 

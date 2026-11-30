@@ -1,11 +1,11 @@
 import { isNumber, isObject } from "@jiscribe/basic-validators";
-import type { ObjectDocValidateFn } from "@jiscribe/canvas-sdk/doc";
+import type { ObjectDocValidator } from "@jiscribe/canvas-sdk/doc";
 import type { SemanticDiagnostic } from "@jiscribe/doc";
 
 import { CALLOUT_TAIL_SIDES, isCalloutTailSide } from "./CalloutDoc";
 
 /** Validates the callout-specific `tail` (optional): side enum + position in [0, 1]. */
-export const validateCalloutTail: ObjectDocValidateFn = (o, path) => {
+export const validateCalloutTail: ObjectDocValidator = (o, path) => {
 	if (!("tail" in o) || o.tail === undefined) {
 		return [];
 	}

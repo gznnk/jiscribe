@@ -1,5 +1,3 @@
-import type { ObjectRecord } from "./objectAccess";
-import { isConnectorObject } from "./objectGeometry";
 import {
 	ARROW_STYLE_KEYS,
 	type ArrowStyleDoc,
@@ -8,6 +6,7 @@ import {
 	FILL_STYLE_KEYS,
 	type FillStyleDoc,
 } from "../../model/objects/base/FillStyleDoc";
+import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import {
 	RADIUS_STYLE_KEYS,
 	type RadiusStyleDoc,
@@ -23,10 +22,7 @@ import {
 import type { ObjectFeatures } from "../../model/objects/types/ObjectFeatures";
 import type { InlineTextStyle } from "../../model/objects/types/text/InlineTextStyle";
 import { TEXT_INLINE_STYLE_KEYS } from "../../model/objects/types/text/InlineTextStyle";
-import {
-	clearInlineStyleFromRuns,
-	isStyledRichText,
-} from "../../model/objects/types/text/RichText";
+import { isStyledRichText } from "../../model/objects/types/text/RichText";
 import {
 	isTextRows,
 	TEXT_SLOT_STYLE_KEYS,
@@ -37,17 +33,19 @@ import {
 	isSingleBodyText,
 	textStyleKeysOf,
 } from "../../model/objects/types/text/TextType";
+import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
+import { isConnectorObject } from "../../rules/connector/isConnectorObject";
+import { clearInlineStyleFromRuns } from "../../rules/text/rich/richText";
 import {
 	validateArrowFields,
 	validateFillStyleFields,
 	validateRadiusStyleFields,
 	validateStrokeStyleFields,
-} from "../../model/objects/validators/validateStyleFields";
+} from "../../validators/fieldGroups/validateStyleFields";
 import {
 	validateLabelTextFields,
 	validateTextSlotStyleFields,
-} from "../../model/objects/validators/validateTextFields";
-import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
+} from "../../validators/fieldGroups/validateTextFields";
 import { DocOperationError } from "../errors";
 
 /**

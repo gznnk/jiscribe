@@ -1,4 +1,4 @@
-import { readFlowSpacing } from "@jiscribe/doc/model/objects/primitives/flow/FlowDoc";
+import { readFlowSpacing } from "@jiscribe/doc/rules/stacking/readFlowSpacing";
 import { calcBoundingBox, convertBoundingBoxToRect } from "@jiscribe/geometry";
 import type { Point, Rect } from "@jiscribe/geometry";
 

@@ -1,4 +1,4 @@
-import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 
 import { isConnectorState } from "../../../states/objects/connector/ConnectorState";
 import { isFlowState } from "../../../states/objects/primitives/flow/FlowState";

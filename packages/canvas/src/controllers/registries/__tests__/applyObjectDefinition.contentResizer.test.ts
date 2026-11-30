@@ -1,6 +1,6 @@
 import type { ObjectDocTextRegionCalculator } from "@jiscribe/doc/plugin/ObjectDocTextRegion";
-import { calcFullBoxTextRegion } from "@jiscribe/doc/plugin/ObjectDocTextRegion";
-import { AUTO_HEIGHT_COMFORT_PADDING_EM } from "@jiscribe/doc/text/block/autoHeightComfortPadding";
+import { AUTO_HEIGHT_COMFORT_PADDING_EM } from "@jiscribe/doc/rules/text/block/autoHeightComfortPadding";
+import { calcFullBoxTextRegion } from "@jiscribe/doc/rules/text/block/calcFullBoxTextRegion";
 import { describe, expect, it } from "vitest";
 
 import { defineObject } from "../../../plugin/ObjectTypeDefinition";

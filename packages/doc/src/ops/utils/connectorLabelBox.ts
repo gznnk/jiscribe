@@ -2,7 +2,7 @@ import {
 	CONNECTOR_LABEL_DEFAULTS,
 	type ConnectorDoc,
 } from "../../model/objects/connector/ConnectorDoc";
-import { calcTextBlockSize } from "../../text/block/calcTextBlockSize";
+import { calcTextBlockSize } from "../../rules/text/block/calcTextBlockSize";
 
 /** The box a connector's label is drawn in (see calcTextBlockSize), or undefined without a label. */
 export const measureLabelBox = (

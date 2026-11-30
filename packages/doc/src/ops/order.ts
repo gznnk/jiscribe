@@ -3,9 +3,9 @@ import {
 	rejectFlowChildren,
 } from "./utils/flowMembership";
 import { requireObject, requireObjects } from "./utils/objectAccess";
-import type { DocDefinitions } from "./utils/objectGeometry";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
+import type { DocDefinitions } from "../plugin/DocDefinitions";
 
 /**
  * Where objects are taken to in their parent's stacking order. "front" / "back" go the whole

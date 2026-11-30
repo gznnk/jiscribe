@@ -1,8 +1,8 @@
 import {
 	type RestackBeneathRequest,
 	restackBeneath,
-} from "@jiscribe/doc/model/objects/utils/restackBeneath";
-import type { ConnectorUnderLabelText } from "@jiscribe/doc/text/label/calcLabelTextLayoutMargin";
+} from "@jiscribe/doc/rules/stacking/restackBeneath";
+import type { ConnectorUnderLabelText } from "@jiscribe/doc/rules/text/label/calcLabelTextLayoutMargin";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import {

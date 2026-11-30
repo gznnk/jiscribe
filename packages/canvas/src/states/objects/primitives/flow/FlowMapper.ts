@@ -1,13 +1,13 @@
-import { calcFlowLayout } from "@jiscribe/doc/model/objects/primitives/flow/calcFlowLayout";
-import type { FlowDoc } from "@jiscribe/doc/model/objects/primitives/flow/FlowDoc";
+import type { FlowDoc } from "@jiscribe/doc/model/objects/primitives/FlowDoc";
 import {
 	FLOW_MIN_INNER_WIDTH,
 	FLOW_MIN_WIDTH,
 	FlowFeatures,
-	readFlowSpacing,
-} from "@jiscribe/doc/model/objects/primitives/flow/FlowDoc";
-import { collectStyleKeys } from "@jiscribe/doc/model/objects/utils/collectStyleKeys";
-import { roundDocRect } from "@jiscribe/doc/model/objects/utils/roundDocNumbers";
+} from "@jiscribe/doc/model/objects/primitives/FlowDoc";
+import { roundDocRect } from "@jiscribe/doc/rules/rounding/roundDocNumbers";
+import { calcFlowLayout } from "@jiscribe/doc/rules/stacking/calcFlowLayout";
+import { readFlowSpacing } from "@jiscribe/doc/rules/stacking/readFlowSpacing";
+import { collectStyleKeys } from "@jiscribe/doc/rules/style/collectStyleKeys";
 import { convertFrameToRect, convertRectToFrame } from "@jiscribe/geometry";
 
 import type { FlowState } from "./FlowState";

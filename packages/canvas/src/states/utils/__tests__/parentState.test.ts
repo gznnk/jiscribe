@@ -1,6 +1,6 @@
-import { FlowFeatures } from "@jiscribe/doc/model/objects/primitives/flow/FlowDoc";
-import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
-import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/rect/RectDoc";
+import { FlowFeatures } from "@jiscribe/doc/model/objects/primitives/FlowDoc";
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
+import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
 import { describe, expect, it } from "vitest";
 
 import { isParentState } from "../parentState";

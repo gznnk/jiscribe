@@ -3,11 +3,11 @@ import type { ObjectDocBoundsCalculator } from "./ObjectDocBounds";
 import type { ObjectDocOutlineCalculator } from "./ObjectDocOutline";
 import type { ObjectDocOverflowDiagnoser } from "./ObjectDocOverflow";
 import type { ObjectDocTextRegionCalculator } from "./ObjectDocTextRegion";
-import type { ObjectDocValidateFn } from "./ObjectDocValidateFn";
+import type { ObjectDocValidator } from "./ObjectDocValidator";
+import type { ObjectFactory } from "./ObjectFactory";
+import type { ObjectTextSlotStyleDefaults } from "./ObjectTextSlotStyleDefaults";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
-import type { ObjectFactory } from "../model/objects/types/ObjectFactory";
 import type { ObjectFeatures } from "../model/objects/types/ObjectFeatures";
-import type { ObjectTextSlotStyleDefaults } from "../registries/ObjectTextStyleDefaultsRegistry";
 
 /**
  * Headless (UI-independent) description of a single object type, usable without
@@ -21,7 +21,7 @@ export type ObjectDocDefinition = {
 	features: ObjectFeatures;
 
 	/** Doc validator used by parse-time structure/semantic validation. */
-	validateDoc: ObjectDocValidateFn;
+	validateDoc: ObjectDocValidator;
 
 	/**
 	 * Names of the doc fields this type carries beyond the ones `features` implies —
@@ -60,7 +60,7 @@ export type ObjectDocDefinition = {
 	 * outranks the geometry's own rule whatever the geometry. Hand the same measurement to the factory
 	 * (`createPointObjectFactory`) so placing and measuring cannot disagree. A point
 	 * type missing it is caught by its plugin's parse-check suite and by `diagnoseDoc`
-	 * ({@link import("./isMissingBounds").isMissingBounds}).
+	 * ({@link import("../rules/geometry/isMissingBounds").isMissingBounds}).
 	 */
 	bounds?: ObjectDocBoundsCalculator;
 
@@ -108,7 +108,7 @@ export type ObjectDocDefinition = {
 	 * calculator to both.
 	 *
 	 * Required of every `"body"` / `"source"` type, the parser refusing the
-	 * definition otherwise ({@link import("./ObjectDocTextRegion").calcFullBoxTextRegion}
+	 * definition otherwise ({@link import("../rules/text/block/calcFullBoxTextRegion").calcFullBoxTextRegion}
 	 * for a plain box); optional for a `"slots"` type, which may place its slots on
 	 * its `"textSlot"` part kind instead; refused on a `"label"` / `"innerLabel"` type, whose caption
 	 * is placed on the canvas side.
@@ -132,7 +132,7 @@ export type ObjectDocDefinition = {
 	 * Set to `false` by a `geometry: "rect"`, `"body"` type whose height is settled by
 	 * something other than its text (`container` is as tall as the children it
 	 * frames) — the one denial
-	 * {@link import("./supportsAutoHeight").supportsAutoHeight} cannot derive from the
+	 * {@link import("../rules/text/block/supportsAutoHeight").supportsAutoHeight} cannot derive from the
 	 * features. A type may only deny what its features imply, so there is no `true`;
 	 * a `"source"` type needs none, the features already ruling it out.
 	 */
@@ -143,7 +143,7 @@ export type ObjectDocDefinition = {
 	 * of the body slot's font size, outside the text box's own `TEXT_BOX_PADDING_Y`.
 	 * A finite number at or above 0; omitted, or any other value, means
 	 * `AUTO_HEIGHT_COMFORT_PADDING_EM`. Matters only for a type supporting auto
-	 * height ({@link import("./supportsAutoHeight").supportsAutoHeight}), and there
+	 * height ({@link import("../rules/text/block/supportsAutoHeight").supportsAutoHeight}), and there
 	 * only to an object leaving `height` out; a document never carries it. Ignored on the canvas by a type declaring its own
 	 * `contentResizer`.
 	 */

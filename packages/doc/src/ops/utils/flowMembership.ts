@@ -1,12 +1,8 @@
-import {
-	isFlowObject,
-	isGroupObject,
-	isInFlow,
-	type ObjectLocation,
-	type ObjectRecord,
-	rejectIds,
-} from "./objectAccess";
-import type { DocDefinitions } from "./objectGeometry";
+import { isInFlow, type ObjectLocation, rejectIds } from "./objectAccess";
+import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
+import type { DocDefinitions } from "../../plugin/DocDefinitions";
+import { isFlowObject } from "../../rules/tree/isFlowObject";
+import { isGroupObject } from "../../rules/tree/isGroupObject";
 
 /**
  * Why a flow's child cannot be put somewhere of the caller's choosing: the flow places

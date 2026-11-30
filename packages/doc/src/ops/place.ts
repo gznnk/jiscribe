@@ -7,18 +7,15 @@ import { rejectFlowChildren } from "./utils/flowMembership";
 import { requireFiniteNumber } from "./utils/numberArgs";
 import {
 	findRepeatedIds,
-	isFlowObject,
-	isGroupObject,
 	isInFlow,
 	type ObjectLocation,
-	type ObjectRecord,
-	readChildren,
 	rejectIds,
 	requireObject,
 	requireObjects,
 } from "./utils/objectAccess";
+import type { ObjectRecord } from "../model/objects/base/ObjectRecord";
+import type { DocDefinitions } from "../plugin/DocDefinitions";
 import {
-	type DocDefinitions,
 	requireObjectBounds,
 	requireResizableObject,
 	scaleObject,
@@ -28,10 +25,13 @@ import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import {
 	FLOW_MIN_INNER_WIDTH,
 	FLOW_MIN_WIDTH,
-	readFlowSpacing,
-} from "../model/objects/primitives/flow/FlowDoc";
-import { TextFeatures } from "../model/objects/primitives/text/TextDoc";
-import { supportsAutoHeight } from "../plugin/supportsAutoHeight";
+} from "../model/objects/primitives/FlowDoc";
+import { TextFeatures } from "../model/objects/primitives/TextDoc";
+import { readFlowSpacing } from "../rules/stacking/readFlowSpacing";
+import { supportsAutoHeight } from "../rules/text/block/supportsAutoHeight";
+import { isFlowObject } from "../rules/tree/isFlowObject";
+import { isGroupObject } from "../rules/tree/isGroupObject";
+import { readChildren } from "../rules/tree/readChildren";
 
 /** Position an object is moved to, as the top-left of its bounding box. */
 export type SetPositionParams = {

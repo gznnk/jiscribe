@@ -1,16 +1,13 @@
 import type { Rect } from "@jiscribe/geometry";
 
+import { requireObject, requireObjects } from "./utils/objectAccess";
+import type { CanvasDoc } from "../model/canvas/CanvasDoc";
+import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
+import { type DocDefinitions } from "../plugin/DocDefinitions";
 import {
-	type ObjectRecord,
-	requireObject,
-	requireObjects,
-} from "./utils/objectAccess";
-import {
-	type DocDefinitions,
 	getObjectBounds as measureObjectBounds,
 	unionBounds,
-} from "./utils/objectGeometry";
-import type { CanvasDoc } from "../model/canvas/CanvasDoc";
+} from "../rules/geometry/objectBounds";
 
 /**
  * Axis-aligned box one object occupies, in world coordinates — the same top-left form

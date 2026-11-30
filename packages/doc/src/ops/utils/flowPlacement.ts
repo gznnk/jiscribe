@@ -1,13 +1,13 @@
 import {
-	isFlowObject,
 	type ObjectLocation,
-	readChildren,
 	requireLocatedObject,
 	requireObject,
 } from "./objectAccess";
-import type { DocDefinitions } from "./objectGeometry";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
+import type { DocDefinitions } from "../../plugin/DocDefinitions";
+import { isFlowObject } from "../../rules/tree/isFlowObject";
+import { readChildren } from "../../rules/tree/readChildren";
 import { DocOperationError } from "../errors";
 
 /** A flow's location, with the array it stacks its children in to hand. */

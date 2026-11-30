@@ -1,7 +1,7 @@
+import { resolveDocDefinitions } from "@jiscribe/doc/definitions/resolveDocDefinitions";
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
 import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
-import { calcObjectRotatedBounds } from "@jiscribe/doc/ops/utils/objectRotatedBounds";
-import { resolveDocDefinitions } from "@jiscribe/doc/plugin/resolveDocDefinitions";
+import { calcObjectRotatedBounds } from "@jiscribe/doc/rules/geometry/calcObjectRotatedBounds";
 import { describe, expect, it } from "vitest";
 
 import { createTestRegistries } from "../../../controllers/registries/createCanvasRegistries";

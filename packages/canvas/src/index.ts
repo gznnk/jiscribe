@@ -186,7 +186,7 @@ export type { GeometryType } from "@jiscribe/doc/model/objects/types/GeometryTyp
 export type {
 	ObjectFactory,
 	ObjectDimensions,
-} from "@jiscribe/doc/model/objects/types/ObjectFactory";
+} from "@jiscribe/doc/plugin/ObjectFactory";
 export type {
 	ObjectMapperType,
 	DocToStateMapper,
@@ -260,11 +260,11 @@ export type { Mods } from "./controllers/gestures/recognizer/GestureRecognizerTy
 // holds, i.e. the key its `state.text` carries. A shape with several slots names
 // its own instead.
 export { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-export { CANVAS_FONT_FAMILIES } from "@jiscribe/doc/text/style/fontFamilies";
+export { CANVAS_FONT_FAMILIES } from "@jiscribe/doc/model/objects/types/text/CanvasFontFamily";
 export type {
 	CanvasFontFamily,
 	CanvasFontFamilyId,
-} from "@jiscribe/doc/text/style/fontFamilies";
+} from "@jiscribe/doc/model/objects/types/text/CanvasFontFamily";
 // Where a type places its text slots: the calculators the `"textSlot"` part
 // kind takes (`createTextSlotPartKindDefinition({ region | regions })`).
 export type {
@@ -276,11 +276,9 @@ export type {
 // unset text style through, reachable as
 // `CanvasRegistries["objectTextStyleDefaults"]`.
 export type { TextSlotStyle } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-export { resolveTextSlotStyle } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-export type {
-	ObjectTextSlotStyleDefaults,
-	ObjectTextStyleDefaultsRegistry,
-} from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
+export { resolveTextSlotStyle } from "@jiscribe/doc/rules/text/style/resolveTextSlotStyle";
+export type { ObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
+export type { ObjectTextSlotStyleDefaults } from "@jiscribe/doc/plugin/ObjectTextSlotStyleDefaults";
 // Per-type stroke / fill defaults: the registry a canvas resolves an unset
 // stroke, width, dash or fill through, reachable as
 // `CanvasRegistries["objectShapeStyleDefaults"]`.
@@ -288,7 +286,7 @@ export type { ObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries/
 export type {
 	ObjectShapeStyleDefaults,
 	ResolvedShapeStyle,
-} from "@jiscribe/doc/model/objects/utils/shapeStyleFallback";
+} from "@jiscribe/doc/rules/style/shapeStyleFallback";
 export type {
 	ObjectTextEditOverflowResolver,
 	TextEditOverflow,

@@ -1,6 +1,6 @@
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
 import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
-import { roundDocSize } from "@jiscribe/doc/model/objects/utils/roundDocNumbers";
+import { roundDocSize } from "@jiscribe/doc/rules/rounding/roundDocNumbers";
 import { describe, expect, it } from "vitest";
 
 import {

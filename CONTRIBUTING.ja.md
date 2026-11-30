@@ -107,13 +107,11 @@ e2e スイート全体は重い。`main` を対象とした Pull Request では 
   プラグイン契約・パーサー・ops・テキスト計測・ファイル I/O）、および canvas-sdk と
   プラグインの同等の層は、`react`、`react-dom`、`@emotion/*`、`@jiscribe/canvas`、
   presentation / controller / state の各層を import してはならない。これによって
-  ドキュメント層は VSCode 拡張ホストや Node プロセスの中でも動く。canvas 側は
-  `./doc` / `./unstable-doc` / `./png-source` / `./svg-source` を `@jiscribe/doc`
-  への re-export shim として残している。
+  ドキュメント層は VSCode 拡張ホストや Node プロセスの中でも動く。
 - **import はパッケージルート経由で。** `@jiscribe/geometry` を使い、
   `@jiscribe/geometry/src/...` は使わない。
 - **Doc↔State 境界で二重キャストをしない。** `packages/canvas/src/states` と
-  `packages/doc/src/{model,plugin,parse}` の配下では `as unknown as` を禁止して
+  `packages/doc/src/{model,rules,validators,plugin,definitions,registries,parse}` の配下では `as unknown as` を禁止して
   いる。代わりに `rebrand<T>()` を使うこと。
 
 ## 書く前に再利用する

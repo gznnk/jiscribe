@@ -1,9 +1,6 @@
 import { isObject } from "@jiscribe/basic-validators";
 import type { InlineTextStyle } from "@jiscribe/doc/model/objects/types/text/InlineTextStyle";
-import {
-	hasValidInlineTextStyle,
-	pickDefinedInlineTextStyle,
-} from "@jiscribe/doc/model/objects/types/text/InlineTextStyle";
+import { hasValidInlineTextStyle } from "@jiscribe/doc/model/objects/types/text/InlineTextStyle";
 import type {
 	RichText,
 	TextRun,
@@ -11,7 +8,8 @@ import type {
 import {
 	normalizeRichText,
 	richTextToPlain,
-} from "@jiscribe/doc/model/objects/types/text/RichText";
+} from "@jiscribe/doc/rules/text/rich/richText";
+import { pickDefinedInlineTextStyle } from "@jiscribe/doc/rules/text/style/pickDefinedInlineTextStyle";
 
 import { resolveAutoColor } from "../../../../rendering/objects/utils/resolveAutoColor";
 

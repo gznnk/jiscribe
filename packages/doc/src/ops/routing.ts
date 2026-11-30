@@ -18,21 +18,12 @@ import {
 import { restackConnectorsUnderLabelTexts } from "./utils/layoutLabelTextRestack";
 import { collectPlacements } from "./utils/layoutPlacements";
 import {
-	isFlowObject,
-	isGroupObject,
-	type ObjectRecord,
 	listObjectIdsInTreeOrder,
 	locateObjects,
-	readChildren,
 	requireObjects,
 	visitObjects,
 } from "./utils/objectAccess";
-import {
-	type DocDefinitions,
-	calcWorldBoundsOfLocalRect,
-	getObjectBounds,
-	isConnectorObject,
-} from "./utils/objectGeometry";
+import { calcWorldBoundsOfLocalRect } from "./utils/objectGeometry";
 import { toStoredRouteCorners } from "./utils/routeCorners";
 import {
 	buildConnectorGraphEdge,
@@ -41,10 +32,17 @@ import {
 } from "./utils/routedConnectors";
 import { isTransformed } from "./utils/transformFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
-import type { EdgeAnchorOutlineShape } from "../model/objects/connector/calcEdgeAnchorOutlineRange";
+import type { ObjectRecord } from "../model/objects/base/ObjectRecord";
 import type { ConnectorDoc } from "../model/objects/connector/ConnectorDoc";
 import { isOnDeclaredConnectPoint } from "../model/objects/types/EndpointRef";
-import { sortEdgesByEndOrder } from "../model/objects/utils/sortEdgesByEndOrder";
+import type { DocDefinitions } from "../plugin/DocDefinitions";
+import type { EdgeAnchorOutlineShape } from "../rules/connector/calcEdgeAnchorOutlineRange";
+import { isConnectorObject } from "../rules/connector/isConnectorObject";
+import { getObjectBounds } from "../rules/geometry/objectBounds";
+import { sortEdgesByEndOrder } from "../rules/stacking/sortEdgesByEndOrder";
+import { isFlowObject } from "../rules/tree/isFlowObject";
+import { isGroupObject } from "../rules/tree/isGroupObject";
+import { readChildren } from "../rules/tree/readChildren";
 
 /**
  * Why routeConnectors left a connector as it was, in the order it asks:

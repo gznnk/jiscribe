@@ -1,4 +1,4 @@
-import { PRECISION } from "@jiscribe/doc/model/objects/utils/precision";
+import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
 import { roundToDecimal } from "@jiscribe/geometry";
 
 import type { ExecutableCommand } from "../CommandTypes";

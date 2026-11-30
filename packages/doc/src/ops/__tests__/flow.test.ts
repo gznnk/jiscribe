@@ -1,8 +1,4 @@
-import {
-	calcBoundingBox,
-	convertBoundingBoxToRect,
-	type Rect,
-} from "@jiscribe/geometry";
+import type { Rect } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -12,14 +8,14 @@ import {
 	readObject,
 	unknownObjectFields,
 } from "./support/docFixtures";
+import { resolveDocDefinitions } from "../../definitions/resolveDocDefinitions";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
-import { roundDocCoordinate } from "../../model/objects/utils/roundDocNumbers";
-import { resolveDocDefinitions } from "../../plugin/resolveDocDefinitions";
+import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
+import { calcObjectRotatedBounds } from "../../rules/geometry/calcObjectRotatedBounds";
+import { roundDocCoordinate } from "../../rules/rounding/roundDocNumbers";
 import { settleFlows } from "../flow";
 import { collectDocImageSources } from "../query";
-import type { ObjectRecord } from "../utils/objectAccess";
-import { calcObjectRotatedBounds } from "../utils/objectRotatedBounds";
 
 const definitions = resolveDocDefinitions(undefined);
 
@@ -400,60 +396,6 @@ describe("settleFlows", () => {
 			x: rect.x + 30,
 			y: rect.y - 20,
 		});
-	});
-});
-
-describe("calcObjectRotatedBounds", () => {
-	it("is the box around the turned frame, as calcBoundingBox gives it", () => {
-		const doc = emptyDoc();
-		docOps.addObject(doc, "rect", {
-			x: 10,
-			y: 20,
-			width: 100,
-			height: 40,
-			rotation: 30,
-		});
-
-		expect(boxOf(doc, "rect-1")).toEqual(
-			convertBoundingBoxToRect(
-				calcBoundingBox({
-					cx: 60,
-					cy: 40,
-					width: 100,
-					height: 40,
-					rotation: 30,
-					scaleX: 1,
-					scaleY: 1,
-				}),
-			),
-		);
-	});
-
-	it("is the union of what a group holds, each turned, the group's own turn not applied again", () => {
-		const doc = emptyDoc();
-		docOps.addObjects(doc, [
-			{ type: "rect", x: 0, y: 0, width: 100, height: 40, rotation: 90 },
-			{ type: "rect", x: 200, y: 0, width: 10, height: 10 },
-		]);
-		const groupId = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
-		(readObject(doc, groupId) as ObjectRecord).rotation = 45;
-
-		const turned = boxOf(doc, "rect-1");
-		expect(boxOf(doc, groupId)).toEqual({
-			x: turned.x,
-			y: turned.y,
-			width: 210 - turned.x,
-			height: turned.height,
-		});
-	});
-
-	it("is null for a type the definitions do not know", () => {
-		expect(
-			calcObjectRotatedBounds(
-				unknownObjectFields("hexagram-1") as ObjectDoc,
-				definitions,
-			),
-		).toBeNull();
 	});
 });
 

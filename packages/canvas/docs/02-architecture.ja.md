@@ -49,11 +49,12 @@ packages/canvas/src/
 ```
 
 Doc モデルはこのパッケージには**無い**。canvas が依存する `@jiscribe/doc`
-（`packages/doc/src/`）にあり、主に `model/`（Doc 型 + 型別の検証）・`plugin/`
-（`ObjectDocDefinition` / `CanvasDocPlugin` / `resolveDocDefinitions` /
-`ObjectDocValidatorRegistry` / `ObjectFactoryRegistry` など）・`parse/`
+（`packages/doc/src/`）にあり、主に `model/`（Doc 型）・`plugin/`
+（契約の型: `ObjectDocDefinition` / `CanvasDocPlugin` など）・`validators/`（値の検査）・
+`definitions/`（組み込み型のファクトリとバリデータ、`resolveDocDefinitions`）・`registries/`
+（`ObjectDocValidatorRegistry` / `ObjectFactoryRegistry` など）・`parse/`
 （`createCanvasParser` / `checkStructure` / `checkSemantics` など）・`ops/`
-（`createDocOps`）・`text/`（テキスト計測）・`file/`（`.jis.png` / `.jis.svg` への
+（`createDocOps`）・`rules/`（canvas と headless が共有する計算: テキスト計測、コネクタと矢じりの幾何、重なり順など）・`file/`（`.jis.png` / `.jis.svg` への
 ソース埋め込み）からなる。いずれも `@jiscribe/doc` から取る →
 [`packages/doc/README.md`](../../doc/README.md)。
 
@@ -219,13 +220,13 @@ graph TD
 
 コアに型を足す手順。Registry パターンにより、次の手順で完結する（プラグインとして図形を足すなら [プラグインの作り方](./13-authoring-plugins.ja.md)）。
 
-1. **Doc**: `@jiscribe/doc` の `model/objects/primitives/<shape>/<Shape>Doc.ts`（+ `validate<Shape>Doc.ts` / `<Shape>ObjectFactory.ts`）。コア型の一覧（`model/objects/types/ObjectType.ts` の `ObjectTypes`）にも足す
+1. **Doc**: `@jiscribe/doc` の `model/objects/primitives/<Shape>Doc.ts`。`validate<Shape>Doc.ts` と `<Shape>ObjectFactory.ts` は `definitions/builtin/<shape>/`。コア型の一覧（`model/objects/types/ObjectType.ts` の `ObjectTypes`）にも足す
 2. **State**: `states/objects/primitives/<shape>/<Shape>State.ts`
 3. **Mapper**: `states/objects/primitives/<shape>/<Shape>Mapper.ts`（Doc ↔ State）
 4. **Behavior**: 枠（Frame）で表せる型は `behaviors/base/FrameController.ts` の `createFrameBehavior` を、頂点ベースの型（形状が `points`）は `behaviors/base/PolyController.ts` の `createPolyBehavior` を使う。どちらにも当てはまらない型だけ `controllers/behaviors/primitives/<Shape>Controller.ts`（`ObjectBehaviorEntry` を満たす）を書く
 5. **Component**: `rendering/objects/primitives/<Shape>/<Shape>.tsx`
 6. **登録**: 定義は headless 側と UI 側の 2 段で、UI 側が headless 側を取り込む。
-   - `@jiscribe/doc` の `plugin/builtinObjectDocDefinitions.ts` — headless 側の定義（Doc バリデータ・features・factory など）。`createCanvasParser` / `createDocOps` が既定で使う定義集合はここから作られる
+   - `@jiscribe/doc` の `definitions/builtin/builtinObjectDocDefinitions.ts` — headless 側の定義（Doc バリデータ・features・factory など）。`createCanvasParser` / `createDocOps` が既定で使う定義集合はここから作られる
    - `controllers/registries/applyObjectDefinition.ts` の `BUILTIN_OBJECT_DEFINITIONS` — 上の定義を spread し（`...builtinObjectDocDefinitions.<shape>`）、Mapper / Component / behavior / State バリデータなど UI 側を足す。spread せずに UI 側だけに書くと、UI では動くのにパーサーが未知の型として扱い、検証しないまま素通しにする
 7. **AI 向けスキーマ**: [`packages/doc-schema/README.md`](../../doc-schema/README.md) の「図形を追加するとき」に従って、スキーマと AI 向けドキュメントを再生成する
 

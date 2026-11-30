@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";

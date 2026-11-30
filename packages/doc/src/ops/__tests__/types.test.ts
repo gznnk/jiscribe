@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { docOps } from "./support/docFixtures";
 import { cardDefinition, starDefinition } from "./support/pluginFixtures";
-import { builtinObjectDocDefinitions } from "../../plugin/builtinObjectDocDefinitions";
+import { builtinObjectDocDefinitions } from "../../definitions/builtin/builtinObjectDocDefinitions";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
 import { createDocOps } from "../createDocOps";
 

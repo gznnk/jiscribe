@@ -35,7 +35,7 @@ export type {
 	ResolvedViewPadding,
 } from "./model/canvas/ViewDoc";
 export { isViewOpenMode, isViewScrollMode } from "./model/canvas/ViewDoc";
-export { resolveViewPadding } from "./model/canvas/resolveViewPadding";
+export { resolveViewPadding } from "./rules/view/resolveViewPadding";
 export type { ObjectDoc } from "./model/objects/base/ObjectDoc";
 // The note a document or an object carries (`meta`), which nothing is drawn from.
 export type { MetaDoc } from "./model/objects/base/MetaDoc";
@@ -106,10 +106,10 @@ export type {
 export {
 	isTextRows,
 	isTextSlot,
-	resolveTextSlotStyle,
 	TEXT_BLOCK_STYLE_KEYS,
 	TEXT_SLOT_STYLE_KEYS,
 } from "./model/objects/types/text/TextSlot";
+export { resolveTextSlotStyle } from "./rules/text/style/resolveTextSlotStyle";
 // What a single-body doc carries on the object itself rather than in its slot:
 // where the one body is placed against the shape. The schema generator lists
 // these beside the slot's own keys.
@@ -139,23 +139,21 @@ export type { InlineTextStyle } from "./model/objects/types/text/InlineTextStyle
 export { TEXT_INLINE_STYLE_KEYS } from "./model/objects/types/text/InlineTextStyle";
 // One body of a slot's text: the plain string it is until part of it is styled on
 // its own, and the runs it is written as once it is.
+export type { RichText, TextRun } from "./model/objects/types/text/RichText";
 export type {
-	RichText,
 	RichTextMatch,
 	RichTextMatchStyling,
-	TextRun,
-} from "./model/objects/types/text/RichText";
+} from "./rules/text/rich/richText";
+export { isRichText, isTextRun } from "./model/objects/types/text/RichText";
 export {
 	clearInlineStyleFromRuns,
-	isRichText,
-	isTextRun,
 	normalizeRichText,
 	remapRichText,
 	richTextToPlain,
 	sliceRichText,
 	styleRichTextMatches,
 	styleRichTextRange,
-} from "./model/objects/types/text/RichText";
+} from "./rules/text/rich/richText";
 // Which of those a type's text actually accepts, whether the emphasis half is
 // among them, whether it is a plain string alone, and whether it holds one body at all: the questions every side
 // asking about `features.text` goes through, so what a shape may be styled with
@@ -180,13 +178,13 @@ export {
 	calcLabelTextRegion,
 	calcLabelTextVisualBounds,
 	LABEL_TEXT_GAP,
-} from "./text/label/calcLabelTextRegion";
-export { calcLabelTextBoxSize } from "./text/label/calcLabelTextBoxSize";
-export { LABEL_TEXT_STYLE_DEFAULTS } from "./text/label/labelTextStyleDefaults";
+} from "./rules/text/label/calcLabelTextRegion";
+export { calcLabelTextBoxSize } from "./rules/text/label/calcLabelTextBoxSize";
+export { LABEL_TEXT_STYLE_DEFAULTS } from "./rules/text/label/labelTextStyleDefaults";
 // The text-region declaration a doc definition carries, and the answer most types
 // give: the whole box.
 export type { ObjectDocTextRegionCalculator } from "./plugin/ObjectDocTextRegion";
-export { calcFullBoxTextRegion } from "./plugin/ObjectDocTextRegion";
+export { calcFullBoxTextRegion } from "./rules/text/block/calcFullBoxTextRegion";
 // The silhouette and the anchor band a doc definition carries, for a type whose
 // outline is not its box: a plugin author implementing one needs the shape of it.
 export type { ObjectDocOutlineCalculator } from "./plugin/ObjectDocOutline";
@@ -198,28 +196,28 @@ export type { ObjectDocOverflowDiagnoser } from "./plugin/ObjectDocOverflow";
 // Whether a type may leave `height` out of the document: the schema generator
 // relaxes the field for exactly these types, and the doc-ops refuse to switch any
 // other.
-export { supportsAutoHeight } from "./plugin/supportsAutoHeight";
-export type { AutoHeightDeclaration } from "./plugin/supportsAutoHeight";
+export { supportsAutoHeight } from "./rules/text/block/supportsAutoHeight";
+export type { AutoHeightDeclaration } from "./rules/text/block/supportsAutoHeight";
 // The rule a point-geometry type is held to: it has to declare as `bounds` the
 // box its doc does not store. Read by the plugin testing kit and by the headless
 // diagnostics.
-export { isMissingBounds } from "./plugin/isMissingBounds";
-export type { BoundsDeclaration } from "./plugin/isMissingBounds";
+export { isMissingBounds } from "./rules/geometry/isMissingBounds";
+export type { BoundsDeclaration } from "./rules/geometry/isMissingBounds";
 // Which connect point ids a connector end may name on an object: what the doc-ops
 // hold a write to, and what the headless diagnostics hold a stored end to.
-export { listConnectPointIds } from "./plugin/listConnectPointIds";
-export type { ConnectPointDeclaration } from "./plugin/listConnectPointIds";
+export { listConnectPointIds } from "./rules/connector/listConnectPointIds";
+export type { ConnectPointDeclaration } from "./rules/connector/listConnectPointIds";
 // The per-slot text-style defaults a `text: "slots"` type declares on its doc
 // definition (`ObjectDocDefinition.textSlotStyleDefaults`).
-export type { ObjectTextSlotStyleDefaults } from "./registries/ObjectTextStyleDefaultsRegistry";
-export { readTextSlotStyleDefaults } from "./registries/ObjectTextStyleDefaultsRegistry";
+export type { ObjectTextSlotStyleDefaults } from "./plugin/ObjectTextSlotStyleDefaults";
+export { readTextSlotStyleDefaults } from "./rules/text/style/textSlotStyleDefaults";
 // The stroke / fill defaults a type declares through its creation defaults, and
 // what one shape's style resolves to once type and last resort are folded in.
-export { extractShapeStyleDefaults } from "./registries/ObjectShapeStyleDefaultsRegistry";
-export type { ObjectShapeStyleDefaults } from "./model/objects/utils/shapeStyleFallback";
-export type { ResolvedShapeStyle } from "./model/objects/utils/shapeStyleFallback";
+export { extractShapeStyleDefaults } from "./rules/style/extractShapeStyleDefaults";
+export type { ObjectShapeStyleDefaults } from "./rules/style/shapeStyleFallback";
+export type { ResolvedShapeStyle } from "./rules/style/shapeStyleFallback";
 export type { CanvasDocPlugin } from "./plugin/CanvasDocPlugin";
-export type { ObjectDocValidateFn } from "./plugin/ObjectDocValidateFn";
+export type { ObjectDocValidator } from "./plugin/ObjectDocValidator";
 export type { SemanticDiagnostic } from "./model/types/SemanticDiagnostic";
 export {
 	isSemanticError,
@@ -227,29 +225,29 @@ export {
 } from "./model/types/SemanticDiagnostic";
 export type { CanvasParser, CanvasParseResult } from "./parse";
 export { createCanvasParser } from "./parse";
-export { builtinObjectDocDefinitions } from "./plugin/builtinObjectDocDefinitions";
+export { builtinObjectDocDefinitions } from "./definitions/builtin/builtinObjectDocDefinitions";
 // The column stacking its children top to bottom: the doc type and the numbers it is
 // held to, the one stacking rule the canvas and the doc ops both place by, the box a
 // child is stacked by (turned with it), and the settle a host runs over a document it
 // read, the parser deriving nothing (every op of createDocOps that writes settles on
 // its own).
-export type { FlowDoc } from "./model/objects/primitives/flow/FlowDoc";
+export type { FlowDoc } from "./model/objects/primitives/FlowDoc";
 export {
 	FLOW_DEFAULT_GAP,
 	FLOW_DEFAULT_PADDING,
 	FLOW_MIN_INNER_WIDTH,
 	FLOW_MIN_WIDTH,
-	readFlowSpacing,
-} from "./model/objects/primitives/flow/FlowDoc";
+} from "./model/objects/primitives/FlowDoc";
+export { readFlowSpacing } from "./rules/stacking/readFlowSpacing";
 export {
 	calcFlowLayout,
 	FLOW_EMPTY_CONTENT_HEIGHT,
-} from "./model/objects/primitives/flow/calcFlowLayout";
+} from "./rules/stacking/calcFlowLayout";
 export type {
 	FlowLayout,
 	FlowLayoutFrame,
-} from "./model/objects/primitives/flow/calcFlowLayout";
-export { calcObjectRotatedBounds } from "./ops/utils/objectRotatedBounds";
+} from "./rules/stacking/calcFlowLayout";
+export { calcObjectRotatedBounds } from "./rules/geometry/calcObjectRotatedBounds";
 export {
 	createDocOps,
 	DocOperationError,

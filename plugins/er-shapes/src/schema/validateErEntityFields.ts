@@ -1,5 +1,5 @@
 import { isArray, isNumber, isObject } from "@jiscribe/basic-validators";
-import type { ObjectDocValidateFn } from "@jiscribe/canvas-sdk/doc";
+import type { ObjectDocValidator } from "@jiscribe/canvas-sdk/doc";
 import {
 	validateRichTextContent,
 	validateTextSlotStyleFields,
@@ -115,7 +115,7 @@ const validateColumns = (
  * own, so a shape-wide value would be silently dropped by the mapper on the
  * next save (the table's counterpart, validateNoRootTextStyle).
  */
-const validateNoRootTextStyle: ObjectDocValidateFn = (o, path) =>
+const validateNoRootTextStyle: ObjectDocValidator = (o, path) =>
 	TEXT_SLOT_STYLE_KEYS.filter((key) => key in o).map((key) => ({
 		path: `${path}.${key}`,
 		message: `is not a field of an entity: write it on the text it styles instead, as { "text": …, "${key}": … }`,
@@ -136,7 +136,7 @@ const validateNoRootTextStyle: ObjectDocValidateFn = (o, path) =>
  * @param path - Diagnostic path of `o` (`root[2]`), which every field name and column index is appended to
  * @returns One diagnostic per malformed field; empty for a valid entity
  */
-export const validateErEntityFields: ObjectDocValidateFn = (o, path) => [
+export const validateErEntityFields: ObjectDocValidator = (o, path) => [
 	...ER_ENTITY_SLOT_WIDTH_KEYS.flatMap((field) =>
 		validateSlotWidth(
 			o[field],

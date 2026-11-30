@@ -1,8 +1,8 @@
 # @jiscribe/canvas-sdk
 
 canvas プラグイン（図形パッケージ）作者向けの量産キット。canvas 本体の公開 API だけで
-書けるヘルパーと、`@jiscribe/canvas/unstable` / `/unstable-doc` 面の再エクスポートを
-提供する。プラグインは canvas の unstable 系を直接 import しない（eslint ガードで強制）。
+書けるヘルパーと、`@jiscribe/canvas/unstable` / `@jiscribe/doc/unstable` 面の再エクスポートを
+提供する。プラグインは canvas と doc の unstable 系を直接 import しない（eslint ガードで強制）。
 
 置き場所の 3 層ルールと、プラグイン作成の手順は
 [プラグインの作り方](../canvas/docs/13-authoring-plugins.ja.md) 参照。
@@ -12,7 +12,7 @@ canvas プラグイン（図形パッケージ）作者向けの量産キット�
 | エントリ                                         | 用途                                                                                                                |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
 | `@jiscribe/canvas-sdk`                           | UI 部材（React 依存）。unstable 面の再エクスポート + sdk 固有ヘルパー                                               |
-| `@jiscribe/canvas-sdk/doc`                       | headless 部材。unstable-doc 面の再エクスポート + doc 系ヘルパー。React / @emotion を引かない                        |
+| `@jiscribe/canvas-sdk/doc`                       | headless 部材。`@jiscribe/doc/unstable` 面の再エクスポート + doc 系ヘルパー。React / @emotion を引かない            |
 | `@jiscribe/canvas-sdk/tools`                     | 図形用の AI ツールを書く契約（`defineObjectAiTool` ほか）。`@jiscribe/ai-tools-sdk` の再エクスポート。headless      |
 | `@jiscribe/canvas-sdk/icon-set-generator`        | アイコンセットの生成スクリプト用（Node の `.mjs`、型は手書きの `index.d.mts`）。SVG の変換と 2 モジュールの書き出し |
 | `@jiscribe/canvas-sdk/testing`                   | ユニットテスト専用（vitest 前提）。ランタイム barrel には混ぜない                                                   |

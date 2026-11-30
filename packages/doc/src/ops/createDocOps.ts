@@ -109,13 +109,13 @@ import {
 } from "./text";
 import { listTypes, type ObjectTypeSummary } from "./types";
 import type { StyleParams } from "./utils/styleFields";
+import type { DocDefinitionsConfig } from "../definitions/resolveDocDefinitions";
+import { resolveDocDefinitions } from "../definitions/resolveDocDefinitions";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ViewDoc } from "../model/canvas/ViewDoc";
 import type { MetaDoc } from "../model/objects/base/MetaDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import type { OwnedEndpointRef } from "../model/objects/types/EndpointRef";
-import type { DocDefinitionsConfig } from "../plugin/resolveDocDefinitions";
-import { resolveDocDefinitions } from "../plugin/resolveDocDefinitions";
 import { createDocValidatorRegistry } from "../registries/ObjectDocValidatorRegistry";
 
 /**

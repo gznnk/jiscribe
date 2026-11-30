@@ -1,4 +1,4 @@
-import type { EllipseDoc } from "@jiscribe/doc/model/objects/primitives/ellipse/EllipseDoc";
+import type { EllipseDoc } from "@jiscribe/doc/model/objects/primitives/EllipseDoc";
 import { describe, expect, it } from "vitest";
 
 import { ellipseToDoc, ellipseToState } from "../EllipseMapper";
