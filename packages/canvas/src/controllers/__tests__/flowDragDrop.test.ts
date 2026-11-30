@@ -327,7 +327,7 @@ describe("what a move drag settles at its start", () => {
 		const blocked = reducer(
 			withDragStartExtra(started, FLOW_DRAG_FACTS_KEY, {
 				...facts,
-				selectionKind: "blocked",
+				flowEffect: "blocked",
 				holdsFlowChild: true,
 			}),
 			gesture("drag", "rect-out", start, pointer),

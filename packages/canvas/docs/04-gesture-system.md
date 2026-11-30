@@ -159,11 +159,11 @@ its sliders stay usable mid-drag (`controllers/ui/menu/ObjectMenu/hooks/useObjec
 A move drag can also change parents: drag a top-level shape into a flow, a flow's child within it, out
 of it or into another flow. `FlowDropDragHandler.beforeDragStart` settles what the drag does about
 flows into `FlowDragFacts` (`controllers/utils/flowDrop.ts`), once: the flows in front-to-back order,
-the selection's kind (`classifyFlowDragSelection`), whether it holds a flow's child and whether a flow
+what it does about flows (`flowEffect`, `classifyFlowDragEffect`), whether it holds a flow's child and whether a flow
 stacks every moved shape. A selection of top-level shapes and children of flows, from any number of
 flows, may drop (`"drop"`). A flow's child whose own flow is not selected, moved together with a flow
 or a shape inside a group, moves nothing (`"blocked"`), and a flow selected with its own children, or a
-shape inside a group, moves as before (`"move"`). `FlowDropDragHandler` takes every frame of a drag
+shape inside a group, moves as before (`"none"`). `FlowDropDragHandler` takes every frame of a drag
 holding a flow's child, and the frames a `"drop"` drag spends over a flow with Alt up (the same
 `findFlowUnderPointer` that `resolveFlowDropTarget` uses, so the two never part at a flow's edge);
 `ObjectMoveDragHandler` takes the rest. On a `"drop"` frame it picks the target from the raw pointer,

@@ -48,7 +48,7 @@ const moveTowardsFlow = (
 		// A flow places what drops into it, so nothing snaps on the way there.
 		state: moveDraggedSelection(state, event, registries, {
 			isSnapOff: target !== null,
-			detailExtras: { flowDrop: { target } },
+			frameDetail: { flowDrop: { target } },
 		}),
 		target,
 	};
@@ -65,7 +65,7 @@ const moveTowardsFlow = (
  *   places they came from changes nothing and records nothing
  * - `"blocked"`: a flow would pull back a child moved with something no drop
  *   takes, so the drag moves nothing
- * - `"move"`: moves as a plain move drag, a flow carrying its children along
+ * - `"none"`: moves as a plain move drag, a flow carrying its children along
  */
 export const FlowDropDragHandler: GestureHandler = {
 	beforeDragStart(state) {
@@ -103,7 +103,7 @@ export const FlowDropDragHandler: GestureHandler = {
 			return true;
 		}
 		return (
-			facts.selectionKind === "drop" &&
+			facts.flowEffect === "drop" &&
 			!event.mods.alt &&
 			findFlowUnderPointer(event.last, facts.flowIds, startSnapshot.objects) !==
 				undefined
@@ -116,23 +116,29 @@ export const FlowDropDragHandler: GestureHandler = {
 		if (startSnapshot === undefined || facts === undefined) {
 			return state;
 		}
-		const openState = event.type === "dragStart" ? openMoveDrag(state) : state;
-		if (facts.selectionKind === "blocked") {
+		const claimedState =
+			event.type === "dragStart" ? openMoveDrag(state) : state;
+		if (facts.flowEffect === "blocked") {
 			return event.type === "dragEnd"
-				? finishMoveDrag(state, openState)
-				: openState;
+				? finishMoveDrag(state, claimedState)
+				: claimedState;
 		}
-		if (facts.selectionKind === "move") {
-			const draggedState = moveDraggedSelection(openState, event, registries, {
-				isSnapOff: false,
-			});
+		if (facts.flowEffect === "none") {
+			const draggedState = moveDraggedSelection(
+				claimedState,
+				event,
+				registries,
+				{
+					isSnapOff: false,
+				},
+			);
 			return event.type === "dragEnd"
 				? finishMoveDrag(state, draggedState)
 				: draggedState;
 		}
 
 		const moved = moveTowardsFlow(
-			openState,
+			claimedState,
 			event,
 			registries,
 			facts,

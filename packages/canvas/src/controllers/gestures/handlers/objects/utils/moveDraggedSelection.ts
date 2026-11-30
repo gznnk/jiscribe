@@ -23,7 +23,7 @@ import { isSnapSuppressed } from "../../utils/snap/isSnapSuppressed";
  * preview this computation writes; whatever a frame leaves out is gone from the
  * detail on that frame.
  */
-export type MoveDragDetailExtras = Omit<
+export type MoveDragFrameDetail = Omit<
 	Extract<CanvasDragDetail, { kind: "move" }>,
 	"kind" | "movePreview"
 >;
@@ -33,7 +33,7 @@ export type MoveDraggedSelectionOptions = {
 	/** Whether this frame skips the snap, as if Ctrl were held; false snaps as usual. */
 	isSnapOff: boolean;
 	/** Written onto the move drag's detail, on the frame that moves nothing too; omitted, the detail carries none. */
-	detailExtras?: MoveDragDetailExtras;
+	frameDetail?: MoveDragFrameDetail;
 };
 
 /**
@@ -52,7 +52,7 @@ export const moveDraggedSelection = (
 	canvasState: CanvasControllerState,
 	event: CanvasEvent,
 	registries: ICanvasRegistries,
-	{ isSnapOff, detailExtras }: MoveDraggedSelectionOptions,
+	{ isSnapOff, frameDetail }: MoveDraggedSelectionOptions,
 ): CanvasControllerState => {
 	const { delta, mods } = event;
 	const dragStartSnapshot = canvasState.drag?.startSnapshot;
@@ -190,7 +190,7 @@ export const moveDraggedSelection = (
 			drag: {
 				kind: "move",
 				movePreview: previousMovePreview,
-				...detailExtras,
+				...frameDetail,
 				startSnapshot: drag.startSnapshot,
 				snapFeedback,
 				axisLockFeedback,
@@ -229,7 +229,7 @@ export const moveDraggedSelection = (
 							translatedIds,
 							startObjects: eventStartObjects,
 						},
-						...detailExtras,
+						...frameDetail,
 						startSnapshot: drag.startSnapshot,
 						snapFeedback,
 						axisLockFeedback,

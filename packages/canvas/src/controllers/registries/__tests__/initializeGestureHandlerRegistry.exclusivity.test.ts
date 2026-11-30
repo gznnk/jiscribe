@@ -404,13 +404,13 @@ const dragOverFlow = (facts: FlowDragFacts): CanvasControllerState => {
 describe("object sub-handler routing", () => {
 	const dropOverFlow = dragOverFlow({
 		flowIds: ["flow-1"],
-		selectionKind: "drop",
+		flowEffect: "drop",
 		holdsFlowChild: false,
 		isMovedStackable: true,
 	});
 	const childOfFlow = dragOverFlow({
 		flowIds: ["flow-1"],
-		selectionKind: "drop",
+		flowEffect: "drop",
 		holdsFlowChild: true,
 		isMovedStackable: true,
 	});

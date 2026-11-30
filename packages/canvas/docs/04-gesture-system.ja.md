@@ -145,10 +145,10 @@ ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のド�
 
 移動ドラッグは親も変えうる。トップレベルの図形をフローへ入れる、フローの子をその中で並べ替える・外へ出す・別のフローへ移す。
 `FlowDropDragHandler.beforeDragStart` が、ドラッグがフローについて何をするかを `FlowDragFacts`
-（`controllers/utils/flowDrop.ts`）に 1 回だけまとめる。手前から順のフロー、選択の分類（`classifyFlowDragSelection`）、
+（`controllers/utils/flowDrop.ts`）に 1 回だけまとめる。手前から順のフロー、フローに対して何をするか（`flowEffect`、`classifyFlowDragEffect`）、
 フローの子を含むか、動かす図形が全部フローに積めるか。トップレベルの図形とフローの子からなる選択なら入れ出しできる
 （`"drop"`。子はいくつのフローのものでもよい）。自分のフローを選んでいないフローの子を、フローやグループ内の図形と
-一緒に選んでいると何も動かさない（`"blocked"`）。フローを自分の子と一緒に選んだときや、グループ内の図形はこれまでどおり動く（`"move"`）。
+一緒に選んでいると何も動かさない（`"blocked"`）。フローを自分の子と一緒に選んだときや、グループ内の図形はこれまでどおり動く（`"none"`）。
 `FlowDropDragHandler` が受けるのは、フローの子を含むドラッグの全フレームと、`"drop"` のドラッグが Alt を押さずにフローの上にいるフレーム
 （`resolveFlowDropTarget` と同じ `findFlowUnderPointer` で決めるので、フローの縁で両者が食い違わない）。残りは `ObjectMoveDragHandler` が受ける。
 `"drop"` のフレームでは、生のポインタから入れ先を決める（軸ロックで図形が動かないフレームも含む。`resolveFlowDropTarget`）。

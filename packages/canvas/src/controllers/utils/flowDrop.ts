@@ -14,6 +14,9 @@ import {
 } from "../../states/utils/containerState";
 import type { FlowDropTarget } from "../CanvasTypes";
 
+/** What a move drag does about flows (classifyFlowDragEffect). */
+export type FlowDragEffect = "drop" | "blocked" | "none";
+
 /**
  * What a move drag of the selection does about flows:
  * - `"drop"`: it moves no flow and nothing inside a group, only objects at the root
@@ -22,16 +25,16 @@ import type { FlowDropTarget } from "../CanvasTypes";
  * - `"blocked"`: it moves a child of a flow that is not itself selected together
  *   with a flow or with a shape inside a group, so it moves nothing (the child's flow
  *   would pull it back each frame)
- * - `"move"`: any other move, such as a flow with its own children or a shape inside
- *   a group, which moves as it always did
+ * - `"none"`: any other move, such as a flow with its own children or a shape inside
+ *   a group, which does nothing about flows and moves as it always did
  *
  * @param selectedIds - The top-level objects the drag moves
  * @param objects - The object map their parents are read from, the drag's start state
  */
-export const classifyFlowDragSelection = (
+export const classifyFlowDragEffect = (
 	selectedIds: readonly string[],
 	objects: Readonly<Record<string, ObjectState>>,
-): "drop" | "blocked" | "move" => {
+): FlowDragEffect => {
 	const selectedSet = new Set(selectedIds);
 	let holdsFlow = false;
 	let holdsNested = false;
@@ -56,7 +59,7 @@ export const classifyFlowDragSelection = (
 	if (!holdsFlow && !holdsNested) {
 		return "drop";
 	}
-	return holdsChildOfUnselectedFlow ? "blocked" : "move";
+	return holdsChildOfUnselectedFlow ? "blocked" : "none";
 };
 
 /**
@@ -95,8 +98,8 @@ export const collectFlowIds = (
 export type FlowDragFacts = {
 	/** The flows at the root, the front-most first (collectFlowIds). */
 	flowIds: readonly string[];
-	/** What the drag does about flows (classifyFlowDragSelection). */
-	selectionKind: "drop" | "blocked" | "move";
+	/** What the drag does about flows (classifyFlowDragEffect). */
+	flowEffect: FlowDragEffect;
 	/** Whether the selection holds a flow's direct child (includesFlowChild). */
 	holdsFlowChild: boolean;
 	/** Whether a flow stacks every moved object (isEachStackableInFlow); false leaves every frame without a target. */
@@ -121,7 +124,7 @@ export const collectFlowDragFacts = (
 	objects: Readonly<Record<string, ObjectState>>,
 ): FlowDragFacts => ({
 	flowIds: collectFlowIds(rootIds, objects),
-	selectionKind: classifyFlowDragSelection(selectedIds, objects),
+	flowEffect: classifyFlowDragEffect(selectedIds, objects),
 	holdsFlowChild: includesFlowChild(selectedIds, objects),
 	isMovedStackable: isEachStackableInFlow(selectedIds, objects),
 });

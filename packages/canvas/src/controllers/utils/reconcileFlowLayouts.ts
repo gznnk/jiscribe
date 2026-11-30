@@ -162,8 +162,8 @@ const readFlowsHeldByDrop = (
 	const { drag } = state;
 	if (
 		drag?.kind !== "move" ||
-		readDragStartExtra(drag.startSnapshot, FLOW_DRAG_FACTS_KEY)
-			?.selectionKind !== "drop"
+		readDragStartExtra(drag.startSnapshot, FLOW_DRAG_FACTS_KEY)?.flowEffect !==
+			"drop"
 	) {
 		return undefined;
 	}
