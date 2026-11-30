@@ -1,4 +1,4 @@
-import { EPSILON, type Rect } from "@jiscribe/geometry";
+import type { Rect } from "@jiscribe/geometry";
 
 import { isRotatedGroup } from "./utils/flowMembership";
 import { requireFlow, requireFlowIndex } from "./utils/flowPlacement";
@@ -15,6 +15,7 @@ import {
 import {
 	type DocDefinitions,
 	isConnectorObject,
+	roundObjectPlace,
 	translateObject,
 } from "./utils/objectGeometry";
 import { calcObjectRotatedBounds } from "./utils/objectRotatedBounds";
@@ -24,6 +25,11 @@ import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import { calcFlowLayout } from "../model/objects/primitives/flow/calcFlowLayout";
 import { readFlowSpacing } from "../model/objects/primitives/flow/FlowDoc";
 import { TextFeatures } from "../model/objects/primitives/text/TextDoc";
+import {
+	isSameDocCoordinate,
+	roundDocCoordinate,
+	roundDocSize,
+} from "../model/objects/utils/roundDocNumbers";
 
 /** Room left between a flow's right edge and what {@link removeFromFlow} takes out of it, in px. */
 export const REMOVED_FROM_FLOW_OFFSET = 40;
@@ -49,10 +55,14 @@ const fitTextToFlow = (text: ObjectRecord, innerWidth: number): void => {
 };
 
 /**
- * Settle one flow: its texts' widths, then each child's box measured with its rotation
- * applied (calcObjectRotatedBounds), then each child moved — with what it holds — so its
- * box sits where calcFlowLayout puts it, then the flow's height. Nothing that already
- * reads its settled value is written, so settling a settled flow writes nothing.
+ * Settle one flow: its texts' widths, then each child put on the grid a document
+ * stores (roundObjectPlace) and its box measured with its rotation applied
+ * (calcObjectRotatedBounds), then each child moved — with what it holds — so its box
+ * sits where calcFlowLayout puts it, then the flow's height. A child is moved by a
+ * distance on the grid, so what it holds keeps its shape and stays on the grid, and
+ * one already within a step of its place stays (isSameDocCoordinate). Nothing that
+ * already reads its settled value is written, so settling a settled flow writes
+ * nothing.
  */
 const settleFlow = (flow: ObjectRecord, definitions: DocDefinitions): void => {
 	const { padding, gap } = readFlowSpacing(flow);
@@ -65,9 +75,10 @@ const settleFlow = (flow: ObjectRecord, definitions: DocDefinitions): void => {
 			}
 		}
 	}
-	const boxes = children.map((child) =>
-		calcObjectRotatedBounds(child, definitions),
-	);
+	const boxes = children.map((child) => {
+		roundObjectPlace(child, definitions);
+		return calcObjectRotatedBounds(child, definitions);
+	});
 	const layout = calcFlowLayout(
 		{ x: readNumber(flow.x), y: readNumber(flow.y), width, padding, gap },
 		boxes,
@@ -78,16 +89,24 @@ const settleFlow = (flow: ObjectRecord, definitions: DocDefinitions): void => {
 		if (box === null || target === null) {
 			return;
 		}
-		const deltaX = target.x - box.x;
-		const deltaY = target.y - box.y;
-		// A turned box is read back through trigonometry, so a settled child can
-		// measure a float tail away from where it was put.
-		if (Math.abs(deltaX) > EPSILON || Math.abs(deltaY) > EPSILON) {
-			translateObject(child, deltaX, deltaY, definitions);
+		if (
+			isSameDocCoordinate(box.x, target.x) &&
+			isSameDocCoordinate(box.y, target.y)
+		) {
+			return;
 		}
+		translateObject(
+			child,
+			roundDocCoordinate(target.x - box.x),
+			roundDocCoordinate(target.y - box.y),
+			definitions,
+		);
+		// The sum of two numbers on the grid can carry a float's tail.
+		roundObjectPlace(child, definitions);
 	});
-	if (flow.height !== layout.height) {
-		flow.height = layout.height;
+	const height = roundDocSize(layout.height);
+	if (flow.height !== height) {
+		flow.height = height;
 	}
 };
 

@@ -86,25 +86,6 @@ const settleOnDocSide = (doc: CanvasDoc): CanvasDoc => {
 	return settled;
 };
 
-/**
- * Every number rounded to 3 decimals: the canvas writes the precision a file
- * stores, the doc layer leaves the float tail its trigonometry produced.
- */
-const roundNumbers = (value: unknown): unknown => {
-	if (typeof value === "number") {
-		return Math.round(value * 1000) / 1000;
-	}
-	if (Array.isArray(value)) {
-		return value.map(roundNumbers);
-	}
-	if (typeof value === "object" && value !== null) {
-		return Object.fromEntries(
-			Object.entries(value).map(([key, field]) => [key, roundNumbers(field)]),
-		);
-	}
-	return value;
-};
-
 const toState = (doc: CanvasDoc) =>
 	canvasToState(doc, objectMapper, objectContentResizer);
 
@@ -120,9 +101,28 @@ describe("CanvasMapper with a flow", () => {
 	it("settles a flow it maps to what the doc layer settles the same document to", () => {
 		const doc = createFlowDoc();
 
-		expect(roundNumbers(canvasToDoc(toState(doc), objectMapper))).toEqual(
-			roundNumbers(settleOnDocSide(doc)),
+		expect(canvasToDoc(toState(doc), objectMapper)).toEqual(
+			settleOnDocSide(doc),
 		);
+	});
+
+	it("writes a document the doc layer finds settled, a group of uneven heights included", () => {
+		// A height odd in its last stored decimal puts the centre off the grid, which
+		// is where a centre rounded on its own would part the group's children.
+		const doc = createFlowDoc();
+		const [flow] = doc.root as unknown as { children: unknown[] }[];
+		flow.children.splice(1, 2, {
+			id: "group-1",
+			type: "group",
+			children: [
+				{ id: "rect-2", type: "rect", x: 0, y: 0, width: 30, height: 30.0001 },
+				{ id: "rect-3", type: "rect", x: 0, y: 40, width: 30, height: 30 },
+			],
+		});
+
+		const written = canvasToDoc(toState(doc), objectMapper);
+
+		expect(settleOnDocSide(written)).toEqual(written);
 	});
 
 	it("derives the height and puts every child below the one before it", () => {

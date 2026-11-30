@@ -1,5 +1,5 @@
 import type { Ellipse, Point, Rect } from "@jiscribe/geometry";
-import { roundToDecimal } from "@jiscribe/geometry";
+import { EPSILON, roundToDecimal } from "@jiscribe/geometry";
 
 import { PRECISION } from "./precision";
 
@@ -30,6 +30,20 @@ import { PRECISION } from "./precision";
  */
 export const roundDocCoordinate = (value: number): number =>
 	roundToDecimal(value, PRECISION.COORDINATE);
+
+/**
+ * Whether two coordinates are one place as a document stores it: closer than one
+ * step of {@link PRECISION.COORDINATE}. A value stored rounded and read back
+ * through a derived box (a turned shape's, a centre's) lands within half a step of
+ * where it was put, so comparing the rounded values would flip at a step's edge.
+ * Values a whole step apart are two places wherever they sit, the float's tail of
+ * their difference being kept from deciding it (EPSILON).
+ *
+ * @param left - World-space coordinate; NaN on either side compares as different
+ * @param right - The coordinate to compare it with; the order does not matter
+ */
+export const isSameDocCoordinate = (left: number, right: number): boolean =>
+	Math.abs(left - right) < 10 ** -PRECISION.COORDINATE - EPSILON;
 
 /**
  * Rounds a Doc size (width / height / rx / ry) to {@link PRECISION.SIZE}.

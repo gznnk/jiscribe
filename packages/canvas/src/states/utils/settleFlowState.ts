@@ -3,8 +3,8 @@ import { readFlowSpacing } from "@jiscribe/doc/model/objects/primitives/flow/Flo
 import { isPoly } from "@jiscribe/doc/model/objects/types/Poly";
 import type { Poly } from "@jiscribe/doc/model/objects/types/Poly";
 import {
+	isSameDocCoordinate,
 	roundDocCoordinate,
-	roundDocPoint,
 	roundDocSize,
 } from "@jiscribe/doc/model/objects/utils/roundDocNumbers";
 import { isFrame } from "@jiscribe/geometry";
@@ -20,12 +20,11 @@ import type { ObjectContentResizerRegistry } from "../registry/ObjectContentResi
 
 /**
  * One object moved by a delta, its group's frame included: a box's centre or a
- * shape's points shifted, which is what every shipped `moveByDelta` does, and
- * rounded to the precision the document stores. The rounding is what makes a
- * settled place depend on the stack alone, not on where the object came from, so
- * a flow rebuilt from its document and one rebuilt around the states the canvas
- * holds come out the same (canvasToStateReusing). A state carrying neither comes
- * back as it is.
+ * shape's points shifted, which is what every shipped `moveByDelta` does. The
+ * result is not rounded: the caller hands in a delta on the grid a document stores,
+ * which keeps a value on that grid where it was and leaves what a group holds the
+ * shape it had, where rounding each centre would shift the children of one group
+ * apart by a step. A state carrying neither comes back as it is.
  */
 const translateStateGeometry = (
 	object: ObjectState,
@@ -34,30 +33,23 @@ const translateStateGeometry = (
 	if (isFrame(object)) {
 		const moved: ObjectState & Frame = {
 			...object,
-			cx: roundDocCoordinate(object.cx + delta.x),
-			cy: roundDocCoordinate(object.cy + delta.y),
+			cx: object.cx + delta.x,
+			cy: object.cy + delta.y,
 		};
 		return moved;
 	}
 	if (isPoly(object)) {
 		const moved: ObjectState & Poly = {
 			...object,
-			points: object.points.map((point) =>
-				roundDocPoint({ x: point.x + delta.x, y: point.y + delta.y }),
-			),
+			points: object.points.map((point) => ({
+				x: point.x + delta.x,
+				y: point.y + delta.y,
+			})),
 		};
 		return moved;
 	}
 	return object;
 };
-
-/**
- * Whether two coordinates are one as the document stores it: a child whose box a
- * move left a float tail off its place is not written again, so a drag of a flow,
- * which carries its children along, settles nothing.
- */
-const isSameStoredCoordinate = (left: number, right: number): boolean =>
-	roundDocCoordinate(left) === roundDocCoordinate(right);
 
 /** Moves an object and, for a group, everything it holds, writing each moved state into `objects`. */
 const translateStateTree = (
@@ -85,9 +77,10 @@ const translateStateTree = (
  * becomes what the stack comes to, its top edge staying put. The doc layer's
  * settleFlows does the same over a document.
  *
- * Only what changes as the document stores it is written, each as a new object,
- * moved children and the height rounded to the document's precision; a settled
- * flow writes nothing.
+ * Only what changes as the document stores it is written, each as a new object: a
+ * child further than a step of the document's precision from its place, moved by a
+ * distance on that grid, and the height rounded to it; a settled flow writes
+ * nothing.
  *
  * @param objects - Read and written in place, a copy-on-write view or a record the
  *   caller owns; the states it already holds are never mutated
@@ -163,15 +156,17 @@ export const settleFlowState = (
 		) {
 			return;
 		}
+		// A drag of a flow carries its children along, each left a float tail off its
+		// place; within a step it is not written again.
 		if (
-			isSameStoredCoordinate(box.x, target.x) &&
-			isSameStoredCoordinate(box.y, target.y)
+			isSameDocCoordinate(box.x, target.x) &&
+			isSameDocCoordinate(box.y, target.y)
 		) {
 			return;
 		}
 		translateStateTree(objects, childId, {
-			x: target.x - box.x,
-			y: target.y - box.y,
+			x: roundDocCoordinate(target.x - box.x),
+			y: roundDocCoordinate(target.y - box.y),
 		});
 		isWritten = true;
 	});

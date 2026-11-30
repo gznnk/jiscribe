@@ -21,8 +21,9 @@ const calcStateRotatedBox = (
 		return null;
 	}
 	// An upright group's cached frame is the box around its children's corners,
-	// which is this union already; reading it keeps a group whose frame waits for
-	// the end of a drag inside it (updateAffectedGroupBounds) at the size it was.
+	// which is this union already, read without walking them. The frame waits for
+	// the end of a drag inside the group (updateAffectedGroupBounds); until then
+	// settleFlowState stacks such a group by the box readDraggedGroupBoxes measures.
 	if (readsGroupFrames && isGroupState(object) && object.rotation === 0) {
 		return calcBoundingBox(object);
 	}
@@ -50,8 +51,8 @@ const calcStateRotatedBox = (
  * A group is the union of what it holds, measured the same way all the way down,
  * its own rotation not applied again (its children hold their turn already). An
  * upright group is read off its cached frame, which is that union for as long as
- * the frame is settled; so a shape dragged inside a group re-sizes the group, and
- * restacks a flow holding it, only once the drag ends and the frame follows.
+ * the frame is settled. A drag inside a group leaves the frame for its end; the box
+ * to stack such a group by meanwhile is calcStateRotatedLeafBounds' (readDraggedGroupBoxes).
  *
  * @param object - Any object state, read but not modified
  * @param objects - The object map a group's children are looked up in

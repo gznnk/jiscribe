@@ -134,8 +134,9 @@ export type ReusingCanvasStateResult = {
  * state the canvas holds: exactly so when `referenceDoc` is the document the
  * states were built from, and by the mapper round trip
  * (`toState(toDoc(state))` equals `state`) when it was converted from them.
- * One exception: an auto-height box whose height nothing derives keeps its
- * last measured height (resizeAutoHeightStateToContent), where a rebuild
+ * A child a flow moved carries the sum it was moved by, a float's tail off what
+ * its node maps to. One exception: an auto-height box whose height nothing derives
+ * keeps its last measured height (resizeAutoHeightStateToContent), where a rebuild
  * starts from the one-line fallback; undo and REMEASURE_TEXT keep it the same
  * way, so nothing jumps.
  *

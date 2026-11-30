@@ -33,11 +33,15 @@
 import type { CanvasDoc, ObjectDoc } from "@jiscribe/canvas";
 import {
 	calcObjectRotatedBounds,
-	FLOW_MIN_WIDTH,
 	readFlowSpacing,
 	settleFlows,
 	type ObjectDocDefinition,
 } from "@jiscribe/doc";
+import {
+	type ObjectRecord,
+	roundDocCoordinate,
+	translateObject,
+} from "@jiscribe/doc/unstable";
 
 /** The key a parent keeps its members under (a group's `children`) */
 const CHILDREN_KEY = "children";
@@ -210,11 +214,10 @@ const normalizeFlowChild = (
 };
 
 /**
- * A copy of an object moved by `delta`, with what it holds: it is wrapped in a group
- * stacked alone in a flow without padding, placed where the object's box moved by
- * `delta` begins — the flow's own rule moving it there, whatever geometry its type
- * stores. A text keeps its width, being the group's child and not the flow's. An
- * object with no box comes back as it was.
+ * A copy of an object moved by `delta`, with what it holds, whatever geometry its
+ * type stores. The distance is put on the grid a document stores, so an object on
+ * that grid stays on it and a float's tail of a distance moves nothing. An object
+ * with no box (a connector, a type the table does not know) comes back as it was.
  */
 const translateRecord = (
 	object: JsonRecord,
@@ -222,26 +225,15 @@ const translateRecord = (
 	definitions: DocDefinitions,
 ): JsonRecord => {
 	const moved = structuredClone(object);
-	const box = calcObjectRotatedBounds(moved as ObjectDoc, definitions);
-	if (box === null) {
+	const deltaX = roundDocCoordinate(delta.x);
+	const deltaY = roundDocCoordinate(delta.y);
+	if (
+		(deltaX === 0 && deltaY === 0) ||
+		calcObjectRotatedBounds(moved as ObjectDoc, definitions) === null
+	) {
 		return moved;
 	}
-	const probeFlow = {
-		id: "merge-probe-flow",
-		type: "flow",
-		x: box.x + delta.x,
-		y: box.y + delta.y,
-		width: Math.max(box.width, 0) + FLOW_MIN_WIDTH,
-		padding: 0,
-		gap: 0,
-		[CHILDREN_KEY]: [
-			{ id: "merge-probe-group", type: "group", [CHILDREN_KEY]: [moved] },
-		],
-	};
-	settleFlows(
-		{ version: 1, root: [probeFlow] } as unknown as CanvasDoc,
-		definitions,
-	);
+	translateObject(moved as ObjectRecord, deltaX, deltaY, definitions);
 	return moved;
 };
 

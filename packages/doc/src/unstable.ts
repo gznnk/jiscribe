@@ -175,6 +175,11 @@ export type { TextWidthMeasurer } from "./text/measure/textWidthMeasurer";
 export { calcObjectTransformedFrame } from "./ops/utils/objectFrame";
 export { resolveConnectorDocPath } from "./ops/utils/connectorPath";
 
+// Shifting one object, with what a group holds, by a distance: for a host that
+// moves an object of a document outside the editing ops.
+export { translateObject } from "./ops/utils/objectGeometry";
+export type { ObjectRecord } from "./ops/utils/objectAccess";
+
 // How far each arrowhead runs from its tip, and the path its line is drawn and
 // the head aimed along (near-identical points collapsed), which the canvas draws
 // the heads and stops its lines by: for a headless check of whether a head fits

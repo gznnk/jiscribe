@@ -14,6 +14,7 @@ import {
 } from "./support/docFixtures";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
+import { roundDocCoordinate } from "../../model/objects/utils/roundDocNumbers";
 import { resolveDocDefinitions } from "../../plugin/resolveDocDefinitions";
 import { settleFlows } from "../flow";
 import { collectDocImageSources } from "../query";
@@ -60,6 +61,74 @@ const flowDoc = (): CanvasDoc => {
 	]);
 	return doc;
 };
+
+/**
+ * `flow-1` stacking a rect turned 30 degrees, a group of two rects and one more rect,
+ * none of them placed yet.
+ */
+const turnedChildDoc = (): CanvasDoc =>
+	({
+		version: 1,
+		root: [
+			{
+				id: "flow-1",
+				type: "flow",
+				x: 80,
+				y: 80,
+				width: 400,
+				children: [
+					{
+						id: "rect-1",
+						type: "rect",
+						x: 0,
+						y: 0,
+						width: 100,
+						height: 40,
+						rotation: 30,
+					},
+					{
+						id: "group-1",
+						type: "group",
+						children: [
+							{ id: "rect-2", type: "rect", x: 0, y: 0, width: 30, height: 30 },
+							{
+								id: "rect-3",
+								type: "rect",
+								x: 0,
+								y: 50,
+								width: 30,
+								height: 30,
+							},
+						],
+					},
+					{ id: "rect-4", type: "rect", x: 0, y: 0, width: 50, height: 50 },
+				],
+			},
+		],
+	}) as unknown as CanvasDoc;
+
+/** Every x, y and height stored at any depth of the document. */
+const readStoredNumbers = (doc: CanvasDoc): number[] => {
+	const numbers: number[] = [];
+	const visit = (objects: readonly ObjectDoc[]): void => {
+		for (const object of objects as readonly ObjectRecord[]) {
+			for (const key of ["x", "y", "height"]) {
+				if (typeof object[key] === "number") {
+					numbers.push(object[key]);
+				}
+			}
+			if (Array.isArray(object.children)) {
+				visit(object.children as ObjectDoc[]);
+			}
+		}
+	};
+	visit(doc.root);
+	return numbers;
+};
+
+/** Whether a number carries more decimals than a document stores. */
+const isOffGrid = (value: number): boolean =>
+	roundDocCoordinate(value) !== value;
 
 describe("settleFlows", () => {
 	it("gives an empty flow the placeholder height inside its padding", () => {
@@ -163,6 +232,94 @@ describe("settleFlows", () => {
 		settleFlows(doc, definitions);
 
 		expect(doc).toEqual(settled);
+	});
+
+	it("writes a turned child, what follows it and the height at the precision a document stores", () => {
+		const doc = turnedChildDoc();
+
+		settleFlows(doc, definitions);
+
+		expect(readStoredNumbers(doc).filter(isOffGrid)).toEqual([]);
+		// The turned box is as tall as trigonometry makes it, which is not on the grid.
+		expect(Number.isInteger(readObject(doc, "flow-1").height)).toBe(false);
+	});
+
+	it("brings a flow written with float tails onto the grid in one pass", () => {
+		const doc = turnedChildDoc();
+		settleFlows(doc, definitions);
+		const flow = readObject(doc, "flow-1");
+		flow.height = (flow.height as number) + 1.6e-12;
+		const [turned, group] = flow.children as ObjectRecord[];
+		turned.y = (turned.y as number) + 3.1e-12;
+		const [first, second] = group.children as ObjectRecord[];
+		first.y = (first.y as number) + 0.00004;
+		second.y = (second.y as number) - 0.00004;
+
+		settleFlows(doc, definitions);
+		const settledOnce = structuredClone(doc);
+		settleFlows(doc, definitions);
+
+		expect(readStoredNumbers(settledOnce).filter(isOffGrid)).toEqual([]);
+		expect(doc).toEqual(settledOnce);
+	});
+
+	it("puts an ellipse's centre and a polygon's points on the grid with the rest", () => {
+		const doc = {
+			version: 1,
+			root: [
+				{
+					id: "flow-1",
+					type: "flow",
+					x: 80,
+					y: 80,
+					width: 400,
+					children: [
+						{
+							id: "ellipse-1",
+							type: "ellipse",
+							cx: 10.123456,
+							cy: 20.654321,
+							rx: 30,
+							ry: 20,
+						},
+						{
+							id: "polygon-1",
+							type: "polygon",
+							points: [
+								{ x: 0.111111, y: 0.222222 },
+								{ x: 40.111111, y: 0.222222 },
+								{ x: 20.111111, y: 30.222222 },
+							],
+						},
+					],
+				},
+			],
+		} as unknown as CanvasDoc;
+
+		settleFlows(doc, definitions);
+
+		const ellipse = readObject(doc, "ellipse-1");
+		const polygon = readObject(doc, "polygon-1");
+		const stored = [
+			ellipse.cx,
+			ellipse.cy,
+			...(polygon.points as { x: number; y: number }[]).flatMap((point) => [
+				point.x,
+				point.y,
+			]),
+		] as number[];
+		expect(stored.filter(isOffGrid)).toEqual([]);
+		expect(boxOf(doc, "ellipse-1").x).toBeCloseTo(boxOf(doc, "polygon-1").x, 3);
+	});
+
+	it("leaves a settled flow as it is when an op writes somewhere else", () => {
+		const doc = turnedChildDoc();
+		settleFlows(doc, definitions);
+		const settledFlow = structuredClone(readObject(doc, "flow-1"));
+
+		docOps.addObject(doc, "rect", { x: 900, y: 0, width: 10, height: 10 });
+
+		expect(readObject(doc, "flow-1")).toEqual(settledFlow);
 	});
 
 	it("keeps an unknown-type child in place, taking no room", () => {
