@@ -228,7 +228,8 @@ export { builtinObjectDocDefinitions } from "./plugin/builtinObjectDocDefinition
 // The column stacking its children top to bottom: the doc type and the numbers it is
 // held to, the one stacking rule the canvas and the doc ops both place by, the box a
 // child is stacked by (turned with it), and the settle a host runs over a document it
-// read, the parser deriving nothing (every op of createDocOps settles on its own).
+// read, the parser deriving nothing (every op of createDocOps that writes settles on
+// its own).
 export type { FlowDoc } from "./model/objects/primitives/flow/FlowDoc";
 export {
 	FLOW_DEFAULT_GAP,
