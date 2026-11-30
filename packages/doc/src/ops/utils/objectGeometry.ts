@@ -279,7 +279,7 @@ const calcDefaultObjectBounds = (
 			return null;
 		case "none":
 			return unionBounds(
-				readChildren(object).flatMap((child) => {
+				readChildren(object, definitions).flatMap((child) => {
 					const childBounds = getObjectBounds(child, definitions);
 					return childBounds === null ? [] : [childBounds];
 				}),
@@ -407,7 +407,8 @@ const placePointObjectCenter = (
 
 /**
  * Shift an object by a delta, mutating it in place. A group moves with its children,
- * since the group itself stores no frame.
+ * since the group itself stores no frame. A flow moves its own box alone: settling it
+ * (settleFlows) is what brings its children along.
  *
  * @param object - Mutated in place
  * @param deltaX - Px to add to every x coordinate; positive moves right
@@ -438,7 +439,7 @@ export const translateObject = (
 			}));
 			break;
 		case "none":
-			for (const child of readChildren(object)) {
+			for (const child of readChildren(object, definitions)) {
 				translateObject(child, deltaX, deltaY, definitions);
 			}
 			break;
@@ -531,7 +532,7 @@ export const scaleObject = (
 			break;
 		}
 		case "none":
-			for (const child of readChildren(object)) {
+			for (const child of readChildren(object, definitions)) {
 				scaleObject(child, origin, scaleX, scaleY, definitions);
 			}
 			break;

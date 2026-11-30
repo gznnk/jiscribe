@@ -54,7 +54,7 @@ export type ConnectorLabelFit = {
 	targetId: string;
 };
 
-/** Every object of the document, group children included, keyed by id. */
+/** Every object of the document, the children of groups and flows included, keyed by id. */
 export const indexObjectsById = (
 	objects: readonly ObjectDoc[],
 ): ReadonlyMap<string, ObjectDoc> =>
@@ -181,7 +181,7 @@ export const resolveConnectorLabel = (
  * loop, or one shape overlapping the other.
  *
  * @param connector - The object to look at; anything but a `connector` type answers null
- * @param objectsById - Every object of the document keyed by id, group children included (see {@link indexObjectsById}), which the endpoints are resolved through
+ * @param objectsById - Every object of the document keyed by id, the children of groups and flows included (see {@link indexObjectsById}), which the endpoints are resolved through
  * @returns The measured width beside the free space, both in world units, or null where the arrangement is not one this states an opinion on
  */
 export const calcConnectorLabelFit = (

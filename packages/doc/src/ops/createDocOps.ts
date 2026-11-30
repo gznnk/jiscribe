@@ -29,6 +29,15 @@ import {
 import { deleteObjects, type DeleteObjectsResult } from "./delete";
 import { setExtraProps } from "./extraProps";
 import {
+	type FlowOutlineEntry,
+	getFlowOutline,
+	placeInFlow,
+	type PlaceInFlowParams,
+	removeFromFlow,
+	type RemoveFromFlowParams,
+	settleFlows,
+} from "./flow";
+import {
 	addObjectsToGroup,
 	getGroupMembers,
 	getParentGroup,
@@ -133,11 +142,17 @@ import { createDocValidatorRegistry } from "../registries/ObjectDocValidatorRegi
  * A `get` / `list` / `find` prefix marks an op that only reads, and each one sits beside the
  * op that writes what it reads, so a write always has its counterpart in view. The naming
  * rules that make the pairs guessable are in ops/README.md.
+ *
+ * Every op without that prefix ends by settling the document's flows (`settleFlows`): a
+ * flow's children are restacked and its height derived again whatever the op changed, so
+ * an edit that grows a paragraph pushes the ones below it down.
  */
 export type DocOps = {
 	/**
-	 * Add an object of `type`, mutating `doc` in place and returning the new id.
-	 * Throws `DocOperationError` for a type this instance's definitions cannot create.
+	 * Add an object of `type`, mutating `doc` in place and returning the new id; `flow`
+	 * stacks it in a flow instead of putting it at the root.
+	 * Throws `DocOperationError` for a type this instance's definitions cannot create, or a
+	 * `flow` naming no flow or an index outside it.
 	 */
 	addObject(doc: CanvasDoc, type: string, params: AddObjectParams): string;
 	/**
@@ -159,13 +174,14 @@ export type DocOps = {
 	 */
 	connectMany(doc: CanvasDoc, entries: readonly ConnectParams[]): string[];
 	/**
-	 * Delete objects by id, cascading to a group's children and to connectors left dangling.
-	 * Throws `DocOperationError` naming every id that was not found.
+	 * Delete objects by id, cascading to a group's or a flow's children and to connectors
+	 * left dangling. Throws `DocOperationError` naming every id that was not found.
 	 */
 	deleteObjects(doc: CanvasDoc, ids: readonly string[]): DeleteObjectsResult;
 	/**
 	 * Move one object so its bounding box starts at the given top-left.
-	 * Throws `DocOperationError` for a missing id or an object with no position of its own.
+	 * Throws `DocOperationError` for a missing id, a flow's child (the flow places it), or
+	 * an object with no position of its own.
 	 */
 	setPosition(doc: CanvasDoc, id: string, params: SetPositionParams): void;
 	/**
@@ -185,8 +201,9 @@ export type DocOps = {
 		deltaY: number,
 	): void;
 	/**
-	 * Resize one object around its bounding box's top-left corner.
-	 * Throws `DocOperationError` for a missing id, an unsizable object, or a size ≤ 0.
+	 * Resize one object around its bounding box's top-left corner; a flow by width alone.
+	 * Throws `DocOperationError` for a missing id, an unsizable object (a text a flow
+	 * stacks), a size ≤ 0, or a flow given a height or a width out of its range.
 	 */
 	resizeObject(doc: CanvasDoc, id: string, params: ResizeObjectParams): void;
 	/**
@@ -284,7 +301,8 @@ export type DocOps = {
 	setPointsMany(doc: CanvasDoc, entries: readonly SetPointsEntry[]): void;
 	/**
 	 * Restack objects within the parent holding them, keeping their order relative to each other.
-	 * Throws `DocOperationError` naming every id that was not found.
+	 * Throws `DocOperationError` naming every id that was not found, and every flow's child
+	 * (its order is the flow's; see `placeInFlow`).
 	 */
 	reorderObjects(
 		doc: CanvasDoc,
@@ -415,8 +433,8 @@ export type DocOps = {
 	): RouteConnectorsResult;
 	/**
 	 * Wrap sibling objects in a new group and return its id.
-	 * Throws `DocOperationError` for fewer than 2 distinct ids, a connector, or members of
-	 * different parents.
+	 * Throws `DocOperationError` for fewer than 2 distinct ids, a connector, a flow, or
+	 * members of different parents.
 	 */
 	groupObjects(doc: CanvasDoc, ids: readonly string[]): string;
 	/**
@@ -450,8 +468,8 @@ export type DocOps = {
 		ids: readonly string[],
 	): RemoveObjectsFromGroupResult;
 	/**
-	 * Read the group holding an object, or null when it sits at the root.
-	 * Throws `DocOperationError` when the id is not in the doc.
+	 * Read the group holding an object — or the flow stacking it — or null when it sits at
+	 * the root. Throws `DocOperationError` when the id is not in the doc.
 	 */
 	getParentGroup(doc: CanvasDoc, id: string): string | null;
 	/**
@@ -459,6 +477,24 @@ export type DocOps = {
 	 * between. Throws `DocOperationError` when the id is missing or names something else.
 	 */
 	getGroupMembers(doc: CanvasDoc, groupId: string): string[];
+	/**
+	 * Stack objects into a flow at an index, in the order given, or move a flow's children
+	 * within it. Throws `DocOperationError` for a missing id, one that is not a flow, a
+	 * connector, a flow, a rotated group, an object inside a group or another flow, or an
+	 * index out of range, having moved nothing.
+	 */
+	placeInFlow(doc: CanvasDoc, params: PlaceInFlowParams): void;
+	/**
+	 * Take children out of their flows to the front of the root, laid out top to bottom
+	 * beside the flow unless a top-left is given. Throws `DocOperationError` for a missing
+	 * id or one not stacked in a flow, having moved nothing.
+	 */
+	removeFromFlow(doc: CanvasDoc, params: RemoveFromFlowParams): void;
+	/**
+	 * Read what a flow stacks, top to bottom: each child's id, type, index, box and the
+	 * start of its text. Throws `DocOperationError` when the id is missing or is not a flow.
+	 */
+	getFlowOutline(doc: CanvasDoc, flowId: string): FlowOutlineEntry[];
 	/**
 	 * Read the combined bounding box of the given objects, or of the whole doc when `ids` is
 	 * omitted; null when nothing measurable was found. Throws `DocOperationError` naming every
@@ -476,7 +512,7 @@ export type DocOps = {
 	 */
 	getObjectBounds(doc: CanvasDoc, id: string): Rect | null;
 	/**
-	 * Summarize every object, group children included and flattened, in drawing order. What a
+	 * Summarize every object, containers' children included and flattened, in drawing order. What a
 	 * caller reads instead of the whole doc when it only needs to know what is there. An object
 	 * of a type this instance does not know is listed too, flagged `unknownType`.
 	 */
@@ -504,70 +540,111 @@ export type DocOps = {
 export const createDocOps = (config?: DocDefinitionsConfig): DocOps => {
 	const definitions = resolveDocDefinitions(config);
 	const validatorRegistry = createDocValidatorRegistry(config);
-	return {
-		addObject: (doc, type, params) => addObject(doc, type, params, definitions),
-		addObjects: (doc, entries) => addObjects(doc, entries, definitions),
-		connect: (doc, params) => connect(doc, params, definitions),
-		connectMany: (doc, entries) => connectMany(doc, entries, definitions),
-		deleteObjects: (doc, ids) => deleteObjects(doc, ids),
-		setPosition: (doc, id, params) => setPosition(doc, id, params, definitions),
-		setPositions: (doc, entries) => setPositions(doc, entries, definitions),
-		translateObjects: (doc, ids, deltaX, deltaY) =>
-			translateObjects(doc, ids, deltaX, deltaY, definitions),
-		resizeObject: (doc, id, params) =>
-			resizeObject(doc, id, params, definitions),
-		resizeObjects: (doc, entries) => resizeObjects(doc, entries, definitions),
-		setHeightMode: (doc, ids, params) =>
-			setHeightMode(doc, ids, params, definitions),
-		setStyle: (doc, ids, style) => setStyle(doc, ids, style, definitions),
-		setBackground,
-		setView,
-		setMeta,
-		setExtraProps: (doc, id, extraProps) =>
-			setExtraProps(doc, id, extraProps, definitions),
-		replaceObject: (doc, id, replacement) =>
-			replaceObject(doc, id, replacement, validatorRegistry),
-		setInlineTextStyle: (doc, id, params) =>
-			setInlineTextStyle(doc, id, params, definitions),
-		setInlineTextStyles: (doc, entries) =>
-			setInlineTextStyles(doc, entries, definitions),
-		setRotation: (doc, ids, rotation) =>
-			setRotation(doc, ids, rotation, definitions),
-		setPoints: (doc, id, points) => setPoints(doc, id, points, definitions),
-		setPointsMany: (doc, entries) => setPointsMany(doc, entries, definitions),
-		reorderObjects: (doc, ids, placement) =>
-			reorderObjects(doc, ids, placement),
-		getZOrder: (doc, id) => getZOrder(doc, id),
-		setText: (doc, id, text, slot) => setText(doc, id, text, slot, definitions),
-		setTexts: (doc, entries) => setTexts(doc, entries, definitions),
-		getText: (doc, id, slot) => getText(doc, id, slot, definitions),
-		updateConnector: (doc, id, params) =>
-			updateConnector(doc, id, params, definitions),
-		updateConnectors: (doc, entries) =>
-			updateConnectors(doc, entries, definitions),
-		remapConnectPoints: (doc, ownerId, remap) =>
-			remapConnectPoints(doc, ownerId, remap, definitions),
-		getConnectors: (doc, id) => getConnectors(doc, id),
-		getConnectedObjects: (doc, id) => getConnectedObjects(doc, id),
-		alignObjects: (doc, ids, edge) => alignObjects(doc, ids, edge, definitions),
-		distributeObjects: (doc, ids, axis, spacing) =>
-			distributeObjects(doc, ids, axis, spacing, definitions),
-		layoutObjects: (doc, ids, params = {}) =>
-			layoutObjects(doc, ids, params, definitions),
-		routeConnectors: (doc, ids) => routeConnectors(doc, ids, definitions),
-		groupObjects: (doc, ids) => groupObjects(doc, ids),
-		dissolveGroup: (doc, id) => dissolveGroup(doc, id),
-		dissolveGroups: (doc, ids) => dissolveGroups(doc, ids),
-		addObjectsToGroup: (doc, groupId, ids) =>
-			addObjectsToGroup(doc, groupId, ids),
-		removeObjectsFromGroup: (doc, ids) => removeObjectsFromGroup(doc, ids),
-		getParentGroup: (doc, id) => getParentGroup(doc, id),
-		getGroupMembers: (doc, groupId) => getGroupMembers(doc, groupId),
-		getCombinedBounds: (doc, ids) => getCombinedBounds(doc, ids, definitions),
-		getObject: (doc, id) => getObject(doc, id),
-		getObjectBounds: (doc, id) => getObjectBounds(doc, id, definitions),
-		listObjects: (doc) => listObjects(doc, definitions),
-		findObjects: (doc, filter) => findObjects(doc, filter, definitions),
-		listTypes: () => listTypes(definitions),
-	};
+	return settleFlowsAfterWrites(
+		{
+			addObject: (doc, type, params) =>
+				addObject(doc, type, params, definitions),
+			addObjects: (doc, entries) => addObjects(doc, entries, definitions),
+			connect: (doc, params) => connect(doc, params, definitions),
+			connectMany: (doc, entries) => connectMany(doc, entries, definitions),
+			deleteObjects: (doc, ids) => deleteObjects(doc, ids, definitions),
+			setPosition: (doc, id, params) =>
+				setPosition(doc, id, params, definitions),
+			setPositions: (doc, entries) => setPositions(doc, entries, definitions),
+			translateObjects: (doc, ids, deltaX, deltaY) =>
+				translateObjects(doc, ids, deltaX, deltaY, definitions),
+			resizeObject: (doc, id, params) =>
+				resizeObject(doc, id, params, definitions),
+			resizeObjects: (doc, entries) => resizeObjects(doc, entries, definitions),
+			setHeightMode: (doc, ids, params) =>
+				setHeightMode(doc, ids, params, definitions),
+			setStyle: (doc, ids, style) => setStyle(doc, ids, style, definitions),
+			setBackground,
+			setView,
+			setMeta: (doc, params) => setMeta(doc, params, definitions),
+			setExtraProps: (doc, id, extraProps) =>
+				setExtraProps(doc, id, extraProps, definitions),
+			replaceObject: (doc, id, replacement) =>
+				replaceObject(doc, id, replacement, validatorRegistry, definitions),
+			setInlineTextStyle: (doc, id, params) =>
+				setInlineTextStyle(doc, id, params, definitions),
+			setInlineTextStyles: (doc, entries) =>
+				setInlineTextStyles(doc, entries, definitions),
+			setRotation: (doc, ids, rotation) =>
+				setRotation(doc, ids, rotation, definitions),
+			setPoints: (doc, id, points) => setPoints(doc, id, points, definitions),
+			setPointsMany: (doc, entries) => setPointsMany(doc, entries, definitions),
+			reorderObjects: (doc, ids, placement) =>
+				reorderObjects(doc, ids, placement, definitions),
+			getZOrder: (doc, id) => getZOrder(doc, id, definitions),
+			setText: (doc, id, text, slot) =>
+				setText(doc, id, text, slot, definitions),
+			setTexts: (doc, entries) => setTexts(doc, entries, definitions),
+			getText: (doc, id, slot) => getText(doc, id, slot, definitions),
+			updateConnector: (doc, id, params) =>
+				updateConnector(doc, id, params, definitions),
+			updateConnectors: (doc, entries) =>
+				updateConnectors(doc, entries, definitions),
+			remapConnectPoints: (doc, ownerId, remap) =>
+				remapConnectPoints(doc, ownerId, remap, definitions),
+			getConnectors: (doc, id) => getConnectors(doc, id, definitions),
+			getConnectedObjects: (doc, id) =>
+				getConnectedObjects(doc, id, definitions),
+			alignObjects: (doc, ids, edge) =>
+				alignObjects(doc, ids, edge, definitions),
+			distributeObjects: (doc, ids, axis, spacing) =>
+				distributeObjects(doc, ids, axis, spacing, definitions),
+			layoutObjects: (doc, ids, params = {}) =>
+				layoutObjects(doc, ids, params, definitions),
+			routeConnectors: (doc, ids) => routeConnectors(doc, ids, definitions),
+			groupObjects: (doc, ids) => groupObjects(doc, ids, definitions),
+			dissolveGroup: (doc, id) => dissolveGroup(doc, id, definitions),
+			dissolveGroups: (doc, ids) => dissolveGroups(doc, ids, definitions),
+			addObjectsToGroup: (doc, groupId, ids) =>
+				addObjectsToGroup(doc, groupId, ids, definitions),
+			removeObjectsFromGroup: (doc, ids) =>
+				removeObjectsFromGroup(doc, ids, definitions),
+			getParentGroup: (doc, id) => getParentGroup(doc, id, definitions),
+			getGroupMembers: (doc, groupId) =>
+				getGroupMembers(doc, groupId, definitions),
+			placeInFlow: (doc, params) => placeInFlow(doc, params, definitions),
+			removeFromFlow: (doc, params) => removeFromFlow(doc, params, definitions),
+			getFlowOutline: (doc, flowId) => getFlowOutline(doc, flowId, definitions),
+			getCombinedBounds: (doc, ids) => getCombinedBounds(doc, ids, definitions),
+			getObject: (doc, id) => getObject(doc, id, definitions),
+			getObjectBounds: (doc, id) => getObjectBounds(doc, id, definitions),
+			listObjects: (doc) => listObjects(doc, definitions),
+			findObjects: (doc, filter) => findObjects(doc, filter, definitions),
+			listTypes: () => listTypes(definitions),
+		},
+		definitions,
+	);
+};
+
+/** The prefixes that mark an op that only reads (see ops/README.md, "Reading"). */
+const READ_OP_NAME = /^(get|list|find)[A-Z]/;
+
+/**
+ * Every op of `ops` but the reads, made to settle the document's flows once it has
+ * written (settleFlows). Decided by the op's name rather than listed, so an op added
+ * later settles as well; a write that throws has written nothing and settles nothing.
+ */
+const settleFlowsAfterWrites = (
+	ops: DocOps,
+	definitions: ReturnType<typeof resolveDocDefinitions>,
+): DocOps => {
+	const settlingOps: Record<string, unknown> = {};
+	for (const [name, op] of Object.entries(ops) as [
+		string,
+		(doc: CanvasDoc, ...args: never[]) => unknown,
+	][]) {
+		settlingOps[name] = READ_OP_NAME.test(name)
+			? op
+			: (doc: CanvasDoc, ...args: never[]) => {
+					const result = op(doc, ...args);
+					settleFlows(doc, definitions);
+					return result;
+				};
+	}
+	return settlingOps as DocOps;
 };

@@ -128,6 +128,40 @@ const checkPathLabelTextFeature = (
 };
 
 /**
+ * The one type each `features.children` value belongs to: holding objects is
+ * what every walk of the tree, the structure check and the doc ops all read off
+ * the declaration, and each value comes with rules of its own (a group is never
+ * left empty, a flow sits only at the root) that are written for that type.
+ */
+const CHILDREN_FEATURE_OWNERS = {
+	free: "group",
+	flow: "flow",
+} as const satisfies Record<
+	NonNullable<ObjectDocDefinition["features"]["children"]>,
+	string
+>;
+
+/**
+ * Refuses a type declaring `features.children` other than the built-in it is
+ * reserved for ({@link CHILDREN_FEATURE_OWNERS}).
+ */
+const checkChildrenFeature = (
+	type: string,
+	definition: ObjectDocDefinition,
+): void => {
+	const { children } = definition.features;
+	if (children === undefined) {
+		return;
+	}
+	const owner = CHILDREN_FEATURE_OWNERS[children];
+	if (type !== owner) {
+		throw new Error(
+			`ObjectDocDefinition "${type}": features.children "${children}" is the "${owner}" type's alone`,
+		);
+	}
+};
+
+/**
  * Merges `presetDefinitions` and `plugins` into one type → definition map, shared
  * by `createCanvasParser` (parse-time validation) and `createDocOps` (programmatic
  * building).
@@ -145,7 +179,9 @@ const checkPathLabelTextFeature = (
  * @throws When two sources claim one type, or when a definition's own declarations
  *   contradict each other or leave out one its text needs
  *   ({@link checkTextVerticalBasisFeature}, {@link checkBodyTextRegion},
- *   {@link checkLabelTextFeature}, {@link checkPathLabelTextFeature})
+ *   {@link checkLabelTextFeature}, {@link checkPathLabelTextFeature}), or when a
+ *   type other than group or flow declares `features.children`
+ *   ({@link checkChildrenFeature})
  */
 export const resolveDocDefinitions = (
 	config: DocDefinitionsConfig | undefined,
@@ -175,6 +211,7 @@ export const resolveDocDefinitions = (
 		checkBodyTextRegion(type, definition);
 		checkLabelTextFeature(type, definition);
 		checkPathLabelTextFeature(type, definition);
+		checkChildrenFeature(type, definition);
 		const firstOrigin = originByType.get(type);
 		if (firstOrigin !== undefined) {
 			duplicateMessages.push(

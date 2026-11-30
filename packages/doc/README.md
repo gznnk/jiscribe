@@ -158,7 +158,7 @@ keeps a list of its own:
 | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The parser (`checkStructure` → `validateDocKeys`)     | Holds a doc against the accepted-name set the registry built from `features` + `extraKeys`, warns about every other name and drops it from `ok.doc` |
 | The mapper (`createFrameMapper` / `createPolyMapper`) | Passes exactly these between doc and state                                                                                                          |
-| doc-ops (`extraProps`)                                | Accepts exactly these as names a caller may write, minus the ones held as structure (group's `children`)                                            |
+| doc-ops (`extraProps`)                                | Accepts exactly these as names a caller may write, minus the ones held as structure (group's and flow's `children`)                                 |
 
 `validateDoc` is not on that list. A type's validator checks the values it holds
 and the rules only it knows; which names the type may carry is not its business,

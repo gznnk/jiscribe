@@ -148,7 +148,7 @@ const resolveArrowPath = (
  * declares, an owner missing or outside the shipped set.
  *
  * @param object - Any doc object; anything but a connector or a polyline answers none
- * @param objectsById - Every object of the document, group children included, to find a connector's owners in
+ * @param objectsById - Every object of the document, the children of groups and flows included, to find a connector's owners in
  * @returns One entry per head over its bend, the start end first; empty when every head fits
  */
 export const findArrowHeadsOverBends = (

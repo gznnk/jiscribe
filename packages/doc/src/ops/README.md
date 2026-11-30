@@ -48,6 +48,11 @@ splitting into two phases — resolve and validate everything, then write — ra
 copying the doc. `translateObjects` ("measure every object first") and the
 `plan…` / `apply…` pairs in `ops/text.ts` and `ops/connectors.ts` are the shape to follow.
 
+Every op that writes then settles the document's flows (`settleFlows` in `flow.ts`): a
+flow's children are restacked and its height derived again, so no op has to know which of
+its edits a flow depends on. `createDocOps` adds this to every op without a read prefix
+(see "Reading"), so a new op gets it by being wired in.
+
 A read never writes, but it shares the other half of the contract: **naming an id that the
 document does not hold is an error, not an empty answer.** A caller asking about something
 that is not there has made a mistake, and a null would hide it. Ask `listObjects` or

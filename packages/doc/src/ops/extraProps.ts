@@ -73,7 +73,7 @@ export const setExtraProps = (
 	extraProps: Readonly<Record<string, unknown>>,
 	definitions: DocDefinitions,
 ): string[] => {
-	const { object } = requireObject(doc, id);
+	const { object } = requireObject(doc, id, definitions);
 	const definition = definitions.get(object.type);
 	if (definition === undefined) {
 		throw new DocOperationError(

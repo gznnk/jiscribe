@@ -124,45 +124,104 @@ function validateObjectNode(
 	}
 	errors.push(...diagnostics);
 
-	// Group children recursion is a structural rule, so handle it here in checkStructure
-	if (o.type === "group") {
-		if (!isArray(o.children)) {
-			errors.push({
+	// Recursing into what a container holds is a structural rule, so it is handled
+	// here rather than by the type's own validator.
+	const childrenKind = registry.getFeatures(o.type as string)?.children;
+	if (childrenKind !== undefined) {
+		errors.push(
+			...validateContainerChildren(
+				o,
+				path,
+				childrenKind,
+				registry,
+				unknownKeyRemovals,
+			),
+		);
+	}
+
+	return errors;
+}
+
+/** A child's `type` when it is an object carrying a string one, else undefined. */
+const readChildType = (child: unknown): string | undefined =>
+	isObject(child) && isString((child as Record<string, unknown>).type)
+		? ((child as Record<string, unknown>).type as string)
+		: undefined;
+
+/**
+ * Checks the `children` of a container (`features.children`) and recurses into
+ * each. Connectors live only directly under root, and a flow only there too, so
+ * neither may be held by any container. A group holds at least one child: an
+ * empty one is a degenerate state with undefined bounds, and the creation paths
+ * always produce children, so it is treated as corruption. A flow may be empty,
+ * but stacks a group only as long as it is unturned — the stack is measured on
+ * axis-aligned boxes, and a turned group's rotation stands for its children as
+ * a whole.
+ */
+function validateContainerChildren(
+	o: Record<string, unknown>,
+	path: string,
+	childrenKind: "free" | "flow",
+	registry: ObjectDocValidatorRegistry,
+	unknownKeyRemovals: UnknownKeyRemoval[],
+): SemanticDiagnostic[] {
+	if (!isArray(o.children)) {
+		return [
+			{
 				path: `${path}.children`,
 				message: "must be an array",
 				severity: "error",
-			});
-		} else if ((o.children as unknown[]).length === 0) {
-			// An empty group is a degenerate state with undefined bounds. Since the
-			// creation paths always produce children, empty children is treated as
-			// corruption and rejected at the boundary.
-			errors.push({
+			},
+		];
+	}
+	const children = o.children as unknown[];
+	if (childrenKind === "free" && children.length === 0) {
+		return [
+			{
 				path: `${path}.children`,
 				message: "group must have at least one child",
 				severity: "error",
-			});
-		} else {
-			(o.children as unknown[]).forEach((child, i) => {
-				const childPath = `${path}.children[${i}]`;
-				// Invariant: connectors live only directly under root; they cannot be a group's child.
-				if (
-					isObject(child) &&
-					(child as Record<string, unknown>).type === "connector"
-				) {
-					errors.push({
-						path: childPath,
-						message:
-							"connector must be a top-level entry of 'root', not inside a group's children",
-						severity: "error",
-					});
-				}
-				errors.push(
-					...validateObjectNode(child, childPath, registry, unknownKeyRemovals),
-				);
-			});
-		}
+			},
+		];
 	}
-
+	const holderName = childrenKind === "free" ? "a group's" : "a flow's";
+	const errors: SemanticDiagnostic[] = [];
+	children.forEach((child, i) => {
+		const childPath = `${path}.children[${i}]`;
+		const childType = readChildType(child);
+		if (childType === "connector") {
+			errors.push({
+				path: childPath,
+				message: `connector must be a top-level entry of 'root', not inside ${holderName} children`,
+				severity: "error",
+			});
+		} else if (
+			childType !== undefined &&
+			registry.getFeatures(childType)?.children === "flow"
+		) {
+			errors.push({
+				path: childPath,
+				message: `flow must be a top-level entry of 'root', not inside ${holderName} children`,
+				severity: "error",
+			});
+		} else if (
+			childrenKind === "flow" &&
+			childType !== undefined &&
+			registry.getFeatures(childType)?.children === "free"
+		) {
+			const rotation = (child as Record<string, unknown>).rotation;
+			if (typeof rotation === "number" && rotation !== 0) {
+				errors.push({
+					path: childPath,
+					message: `a group rotated by ${rotation}° cannot be a flow's child: the flow stacks unturned groups only`,
+					severity: "error",
+				});
+			}
+		}
+		errors.push(
+			...validateObjectNode(child, childPath, registry, unknownKeyRemovals),
+		);
+	});
 	return errors;
 }
 
@@ -170,8 +229,8 @@ function validateObjectNode(
  * Checks the structural rules of a CanvasDoc: the version constant, the removal of
  * the legacy top-level `connectors` field, the `$schema` pointer, the canvas
  * surface color, the `view` declaration, the document's and each object's `meta`, and each entry in
- * `root` (delegating per-type checks to the registry and recursing into group
- * children). Every name the frame does not hold — at the root, in `view` and in
+ * `root` (delegating per-type checks to the registry and recursing into the
+ * children of every type declaring `features.children`). Every name the frame does not hold — at the root, in `view` and in
  * `view.padding` — is reported as a warning and asked to be removed, the way the
  * registry reports one an object's type does not hold.
  *

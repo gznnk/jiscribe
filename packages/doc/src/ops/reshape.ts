@@ -2,8 +2,12 @@ import type { Point } from "@jiscribe/geometry";
 
 import { DocOperationError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
+import { rejectFlows } from "./utils/flowMembership";
 import {
+	isInFlow,
 	type ObjectRecord,
+	readChildrenKind,
+	rejectIds,
 	requireObject,
 	requireObjects,
 } from "./utils/objectAccess";
@@ -26,7 +30,7 @@ const planPoints = (
 	points: readonly Point[],
 	definitions: DocDefinitions,
 ): PointsPlan => {
-	const { object } = requireObject(doc, id);
+	const { object } = requireObject(doc, id, definitions);
 	if (isConnectorObject(object)) {
 		throw new DocOperationError(
 			`${id} is a connector: its points are the route's waypoints, so change them with updateConnector`,
@@ -127,8 +131,10 @@ export type SetRotationResult = {
  *   [0, 360), so -90 and 270 are the same angle and 0 clears the rotation
  * @param definitions - Type table `features.transform` is read from
  * @returns Which ids were turned, and which were left alone for having no rotation
- * @throws {@link DocOperationError} for an angle that is not finite, and naming every id that
- *   was not found — in both cases before anything is written
+ * @throws {@link DocOperationError} for an angle that is not finite, naming every id that
+ *   was not found, every flow (stacked on axis-aligned boxes, it is never turned) and every
+ *   group a flow stacks given an angle other than 0 — in each case before anything is
+ *   written
  */
 export const setRotation = (
 	doc: CanvasDoc,
@@ -137,7 +143,24 @@ export const setRotation = (
 	definitions: DocDefinitions,
 ): SetRotationResult => {
 	const degrees = requireRotationDegrees(rotation);
-	const locations = requireObjects(doc, ids);
+	const locations = requireObjects(doc, ids, definitions);
+	rejectFlows(
+		locations,
+		definitions,
+		"a flow stacks its children on axis-aligned boxes and is never rotated",
+	);
+	if (degrees !== 0) {
+		rejectIds(
+			locations
+				.filter(
+					(location) =>
+						isInFlow(location, definitions) &&
+						readChildrenKind(location.object, definitions) === "free",
+				)
+				.map(({ object }) => object.id),
+			"is a group stacked in a flow, which stacks unturned groups only: rotate the shapes inside it instead, or take it out of the flow with removeFromFlow",
+		);
+	}
 	const result: SetRotationResult = { rotatedIds: [], ignoredIds: [] };
 
 	for (const { object } of locations) {

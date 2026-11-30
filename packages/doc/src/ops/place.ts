@@ -3,11 +3,15 @@ import type { Rect } from "@jiscribe/geometry";
 import { DocOperationError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
 import { isBlockLayoutText } from "./utils/extraFields";
+import { isFlowObject, rejectFlowChildren } from "./utils/flowMembership";
 import { requireFiniteNumber } from "./utils/numberArgs";
 import {
 	findRepeatedIds,
+	isInFlow,
+	type ObjectLocation,
 	type ObjectRecord,
 	readChildren,
+	readChildrenKind,
 	rejectIds,
 	requireObject,
 	requireObjects,
@@ -20,6 +24,12 @@ import {
 	translateObject,
 } from "./utils/objectGeometry";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
+import {
+	FLOW_MIN_INNER_WIDTH,
+	FLOW_MIN_WIDTH,
+	readFlowSpacing,
+} from "../model/objects/primitives/flow/FlowDoc";
+import { TextFeatures } from "../model/objects/primitives/text/TextDoc";
 import { supportsAutoHeight } from "../plugin/supportsAutoHeight";
 
 /** Position an object is moved to, as the top-left of its bounding box. */
@@ -33,15 +43,16 @@ export type SetPositionParams = {
 /**
  * Move one object so its bounding box starts at the given position, mutating `doc` in place.
  *
- * A group moves with its children, and connectors attached to the object follow it because
- * their endpoints are resolved from the objects they own, not stored as coordinates.
+ * A group or a flow moves with its children, and connectors attached to the object follow
+ * it because their endpoints are resolved from the objects they own, not stored as
+ * coordinates.
  *
  * @param doc - Mutated in place
  * @param id - Id of the object to move; must exist in the root tree
  * @param params - Target top-left; an omitted axis is left where it is
  * @param definitions - Type table `features.geometry` is read from
- * @throws {@link DocOperationError} when the id is missing, or names a connector or another
- *   object with no position of its own
+ * @throws {@link DocOperationError} when the id is missing, or names a connector, a flow's
+ *   child (the flow places it) or another object with no position of its own
  */
 export const setPosition = (
 	doc: CanvasDoc,
@@ -55,7 +66,9 @@ export const setPosition = (
 	if (params.y !== undefined) {
 		requireFiniteNumber(params.y, "y");
 	}
-	const { object } = requireObject(doc, id);
+	const location = requireObject(doc, id, definitions);
+	rejectFlowChildren([location], definitions);
+	const { object } = location;
 	const bounds = requireObjectBounds(object, definitions);
 	translateObject(
 		object,
@@ -80,7 +93,8 @@ export type SetPositionEntry = { id: string } & SetPositionParams;
  *   leaves that object where it is, and a repeated id ends up where its last entry says
  * @param definitions - Type table `features.geometry` is read from
  * @throws {@link DocOperationError} before touching the doc: for a missing id, naming every
- *   missing one at once; for an id with no position of its own, identified as `entries[i] (id)`
+ *   missing one at once; naming every child of a flow at once (the flow places it); for an
+ *   id with no position of its own, identified as `entries[i] (id)`
  */
 export const setPositions = (
 	doc: CanvasDoc,
@@ -90,7 +104,9 @@ export const setPositions = (
 	const locations = requireObjects(
 		doc,
 		entries.map(({ id }) => id),
+		definitions,
 	);
+	rejectFlowChildren(locations, definitions);
 	// Measure every object first: a mid-way failure would leave half the batch moved.
 	locations.forEach(({ object }, index) => {
 		try {
@@ -117,7 +133,8 @@ export const setPositions = (
  * cluster without disturbing its internal layout.
  *
  * @param doc - Mutated in place
- * @param ids - Ids to shift; all must exist, and none may be a connector
+ * @param ids - Ids to shift; all must exist, and none may be a connector or a flow's child
+ *   (the flow places it); a flow takes its children along
  * @param deltaX - Px to add to every x coordinate; positive moves right
  * @param deltaY - Px to add to every y coordinate; positive moves down
  * @param definitions - Type table `features.geometry` is read from
@@ -133,7 +150,8 @@ export const translateObjects = (
 ): void => {
 	requireFiniteNumber(deltaX, "deltaX");
 	requireFiniteNumber(deltaY, "deltaY");
-	const locations = requireObjects(doc, ids);
+	const locations = requireObjects(doc, ids, definitions);
+	rejectFlowChildren(locations, definitions);
 	// Measure every object first: a mid-way failure would leave half the cluster moved.
 	locations.forEach(({ object }) => requireObjectBounds(object, definitions));
 	for (const { object } of locations) {
@@ -161,7 +179,36 @@ type ResizePlan =
 			width: number;
 			height: number;
 	  }
-	| { kind: "blockWidth"; object: ObjectRecord; width: number | undefined };
+	| { kind: "blockWidth"; object: ObjectRecord; width: number | undefined }
+	| { kind: "flowWidth"; object: ObjectRecord; width: number | undefined };
+
+/**
+ * Settle the new width of a flow, writing nothing. Its height is derived from what it
+ * stacks, so a height asked for is refused; a width is held to the range its padding
+ * leaves room in, the children being restacked in it when the op settles.
+ */
+const planFlowResize = (
+	object: ObjectRecord,
+	params: ResizeObjectParams,
+): ResizePlan => {
+	if (params.height !== undefined) {
+		throw new DocOperationError(
+			`${object.id} ("${object.type}") has no height of its own to set: its height is derived from the children it stacks, so resize it by width alone`,
+		);
+	}
+	if (params.width === undefined) {
+		return { kind: "flowWidth", object, width: undefined };
+	}
+	const width = requireFiniteNumber(params.width, "width");
+	const { padding } = readFlowSpacing(object);
+	const minWidth = Math.max(FLOW_MIN_WIDTH, 2 * padding + FLOW_MIN_INNER_WIDTH);
+	if (width < minWidth) {
+		throw new DocOperationError(
+			`${object.id} cannot be resized to width ${width}: a flow is at least ${FLOW_MIN_WIDTH} wide and leaves ${FLOW_MIN_INNER_WIDTH} inside its padding of ${padding}, so the width must be ${minWidth} or more`,
+		);
+	}
+	return { kind: "flowWidth", object, width };
+};
 
 /**
  * Settle the new wrap width of a block text (isBlockLayoutText), writing nothing. Its
@@ -189,12 +236,25 @@ const planBlockTextResize = (
 	return { kind: "blockWidth", object, width };
 };
 
-/** Settle one object's target size and reject what cannot be scaled, writing nothing. */
+/**
+ * Settle one object's target size and reject what cannot be scaled, writing nothing.
+ *
+ * @param location - Where the object sits: a text a flow stacks takes its width from the flow
+ */
 const planResize = (
-	object: ObjectRecord,
+	location: ObjectLocation,
 	params: ResizeObjectParams,
 	definitions: DocDefinitions,
 ): ResizePlan => {
+	const { object } = location;
+	if (object.type === TextFeatures.type && isInFlow(location, definitions)) {
+		throw new DocOperationError(
+			`${object.id} is a text stacked in a flow, which lays it out at the flow's inner width: resize the flow instead, or take the text out of it with removeFromFlow`,
+		);
+	}
+	if (isFlowObject(object, definitions)) {
+		return planFlowResize(object, params);
+	}
 	const definition = definitions.get(object.type);
 	if (
 		definition?.features.geometry === "point" &&
@@ -231,7 +291,7 @@ const planResize = (
  * stored corner, which for a point-geometry doc is the drawn top-left.
  */
 const applyResize = (plan: ResizePlan, definitions: DocDefinitions): void => {
-	if (plan.kind === "blockWidth") {
+	if (plan.kind === "blockWidth" || plan.kind === "flowWidth") {
 		if (plan.width !== undefined) {
 			plan.object.width = plan.width;
 		}
@@ -253,7 +313,7 @@ const applyResize = (plan: ResizePlan, definitions: DocDefinitions): void => {
  * Geometry alone is scaled: stroke width and font size are styling and are left as they
  * are. A group scales its children, so their gaps scale with the box. A block text
  * (isBlockLayoutText) has the width it wraps in rewritten and nothing else, its height
- * following its content.
+ * following its content; so does a flow, whose children are restacked in the new width.
  *
  * @param doc - Mutated in place
  * @param id - Id of the object to resize; must exist in the root tree
@@ -263,7 +323,9 @@ const applyResize = (plan: ResizePlan, definitions: DocDefinitions): void => {
  * @throws {@link DocOperationError} when the id is missing, names a connector or another
  *   object with no size of its own to set — a `geometry: "point"` shape measured from its
  *   content — has a zero extent on an axis being resized, or when a requested extent is
- *   not greater than 0; for a block text, when a height is given
+ *   not greater than 0; for a block text, when a height is given; for a text a flow
+ *   stacks; for a flow, when a height is given or the width leaves less than
+ *   `FLOW_MIN_INNER_WIDTH` inside its padding or is under `FLOW_MIN_WIDTH`
  */
 export const resizeObject = (
 	doc: CanvasDoc,
@@ -271,26 +333,39 @@ export const resizeObject = (
 	params: ResizeObjectParams,
 	definitions: DocDefinitions,
 ): void => {
-	const { object } = requireObject(doc, id);
-	applyResize(planResize(object, params, definitions), definitions);
+	applyResize(
+		planResize(requireObject(doc, id, definitions), params, definitions),
+		definitions,
+	);
 };
 
-/** Ids of every object a group holds, at any depth; empty for any other object. */
-const collectDescendantIds = (object: ObjectRecord): string[] =>
-	readChildren(object).flatMap((child) => [
-		child.id,
-		...collectDescendantIds(child),
-	]);
+/**
+ * Ids of every object a group holds, at any depth; empty for any other object. A flow's
+ * children are not among them: resizing a flow restacks them rather than scaling them.
+ */
+const collectDescendantIds = (
+	object: ObjectRecord,
+	definitions: DocDefinitions,
+): string[] =>
+	readChildrenKind(object, definitions) === "free"
+		? readChildren(object, definitions).flatMap((child) => [
+				child.id,
+				...collectDescendantIds(child, definitions),
+			])
+		: [];
 
 /**
  * Refuse a batch naming a group together with an object inside it: the group's scale
  * already moves and scales the member, so a size of the member's own would be applied to a
  * box it no longer has.
  */
-const rejectNestedResizeTargets = (objects: readonly ObjectRecord[]): void => {
+const rejectNestedResizeTargets = (
+	objects: readonly ObjectRecord[],
+	definitions: DocDefinitions,
+): void => {
 	const targetIds = new Set(objects.map(({ id }) => id));
 	const nestedPairs = objects.flatMap((group) =>
-		collectDescendantIds(group)
+		collectDescendantIds(group, definitions)
 			.filter((memberId) => targetIds.has(memberId))
 			.map((memberId) => `${memberId} (inside ${group.id})`),
 	);
@@ -337,12 +412,17 @@ export const resizeObjects = (
 	const locations = requireObjects(
 		doc,
 		entries.map(({ id }) => id),
+		definitions,
 	);
-	rejectNestedResizeTargets(locations.map(({ object }) => object));
+	rejectNestedResizeTargets(
+		locations.map(({ object }) => object),
+		definitions,
+	);
 	// Plan every object first: a mid-way failure would leave half the batch resized.
-	const plans = locations.map(({ object }, index) => {
+	const plans = locations.map((location, index) => {
+		const { object } = location;
 		try {
-			return planResize(object, entries[index], definitions);
+			return planResize(location, entries[index], definitions);
 		} catch (error) {
 			throw batchItemError("entries", index, object.id, error);
 		}
@@ -418,7 +498,7 @@ export const setHeightMode = (
 			`${params.height} is not a height: a fixed height must be greater than 0`,
 		);
 	}
-	const locations = requireObjects(doc, ids);
+	const locations = requireObjects(doc, ids, definitions);
 	// Check every type first: a mid-way failure would leave half the batch switched.
 	locations.forEach(({ object }, index) => {
 		try {

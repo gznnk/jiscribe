@@ -31,7 +31,7 @@ export const getObjectBounds = (
 	id: string,
 	definitions: DocDefinitions,
 ): Rect | null =>
-	measureObjectBounds(requireObject(doc, id).object, definitions);
+	measureObjectBounds(requireObject(doc, id, definitions).object, definitions);
 
 /**
  * Smallest axis-aligned box containing several objects, in world coordinates — where a
@@ -55,7 +55,7 @@ export const getCombinedBounds = (
 	const targets =
 		ids === undefined
 			? (doc.root as ObjectRecord[])
-			: requireObjects(doc, ids).map(({ object }) => object);
+			: requireObjects(doc, ids, definitions).map(({ object }) => object);
 	return unionBounds(
 		targets.flatMap((object) => {
 			const bounds = measureObjectBounds(object, definitions);

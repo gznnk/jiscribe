@@ -225,11 +225,31 @@ export {
 export type { CanvasParser, CanvasParseResult } from "./parse";
 export { createCanvasParser } from "./parse";
 export { builtinObjectDocDefinitions } from "./plugin/builtinObjectDocDefinitions";
+// The column stacking its children top to bottom: the doc type and the numbers it is
+// held to, the one stacking rule the canvas and the doc ops both place by, the box a
+// child is stacked by (turned with it), and the settle a host runs over a document it
+// read, the parser deriving nothing (every op of createDocOps settles on its own).
+export type { FlowDoc } from "./model/objects/primitives/flow/FlowDoc";
+export {
+	FLOW_DEFAULT_GAP,
+	FLOW_DEFAULT_PADDING,
+	FLOW_EMPTY_CONTENT_HEIGHT,
+	FLOW_MIN_INNER_WIDTH,
+	FLOW_MIN_WIDTH,
+	readFlowSpacing,
+} from "./model/objects/primitives/flow/FlowDoc";
+export { calcFlowLayout } from "./model/objects/primitives/flow/calcFlowLayout";
+export type {
+	FlowLayout,
+	FlowLayoutFrame,
+} from "./model/objects/primitives/flow/calcFlowLayout";
+export { calcObjectRotatedBounds } from "./ops/utils/objectRotatedBounds";
 export {
 	createDocOps,
 	DocOperationError,
 	TextKeptInOwnFieldsError,
 	type AddObjectEntry,
+	type AddObjectFlowPlacement,
 	type AddObjectParams,
 	type AlignEdge,
 	type AnchorHandleId,
@@ -242,6 +262,7 @@ export {
 	type GetZOrderResult,
 	type EdgeAnchorHandle,
 	type EdgeAnchorSide,
+	type FlowOutlineEntry,
 	type InlineTextStyleParams,
 	LAYERED_LAYOUT_DEFAULTS,
 	LayoutDirections,
@@ -251,9 +272,11 @@ export {
 	type ObjectFilter,
 	type ObjectSummary,
 	type ObjectTypeSummary,
+	type PlaceInFlowParams,
 	type Point,
 	type Rect,
 	type RemappedConnectorEnd,
+	type RemoveFromFlowParams,
 	type RemoveObjectsFromGroupResult,
 	type ResizeObjectEntry,
 	type ResizeObjectParams,
@@ -268,6 +291,7 @@ export {
 	type SetMetaParams,
 	type SetViewParams,
 	type SetTextEntry,
+	settleFlows,
 	type StyleParams,
 	type UpdateConnectorEntry,
 	type UpdateConnectorParams,

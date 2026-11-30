@@ -1,7 +1,6 @@
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import type { ConnectorDoc } from "../model/objects/connector/ConnectorDoc";
-import type { GroupDoc } from "../model/objects/primitives/group/GroupDoc";
 import type { EndpointRef } from "../model/objects/types/EndpointRef";
 import type { ObjectType } from "../model/objects/types/ObjectType";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
@@ -59,10 +58,10 @@ export function checkSemantics(
 				return;
 			}
 
-			if (obj.type === "group") {
-				const group = obj as GroupDoc;
-				if (group.children) {
-					traverse(group.children, `${objPath}.children`);
+			if (registry.getFeatures(obj.type)?.children !== undefined) {
+				const children = (obj as { children?: unknown }).children;
+				if (Array.isArray(children)) {
+					traverse(children as ObjectDoc[], `${objPath}.children`);
 				}
 			}
 		});
@@ -73,7 +72,7 @@ export function checkSemantics(
 	}
 
 	// --- B. Connector referential integrity ---
-	// Connectors exist only directly under root (never as children of a group).
+	// Connectors exist only directly under root (never as children of a container).
 	// ID uniqueness and the id→type map are already handled by traverse(root) above, connectors included.
 	if (doc.root) {
 		doc.root.forEach((obj, index) => {

@@ -5,7 +5,7 @@ import { stripUnknownViewFields } from "./stripUnknownViewFields";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
 import type { ObjectDocValidatorRegistry } from "../../registries/ObjectDocValidatorRegistry";
 import type { ObjectTreeNode } from "../utils/mapObjectTree";
-import { mapObjectTree } from "../utils/mapObjectTree";
+import { createContainerDescend, mapObjectTree } from "../utils/mapObjectTree";
 
 export type StripUnknownContentResult = {
 	/** The input with unknown content removed (the input itself when nothing was removed). */
@@ -109,6 +109,7 @@ export function stripUnknownContent(
 			kept.removedIds.forEach((removedId) => removedIds.add(removedId));
 			return kept.node;
 		},
+		descend: createContainerDescend(registry),
 	}) as unknown[];
 
 	if (warnings.length === 0) {

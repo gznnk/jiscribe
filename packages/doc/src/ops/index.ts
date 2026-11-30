@@ -8,8 +8,18 @@ export {
 	type UpdateConnectorEntry,
 	type UpdateConnectorParams,
 } from "./connectors";
-export { type AddObjectEntry, type AddObjectParams } from "./create";
+export {
+	type AddObjectEntry,
+	type AddObjectFlowPlacement,
+	type AddObjectParams,
+} from "./create";
 export { type DeleteObjectsResult } from "./delete";
+export {
+	type FlowOutlineEntry,
+	type PlaceInFlowParams,
+	type RemoveFromFlowParams,
+	settleFlows,
+} from "./flow";
 export { type RemoveObjectsFromGroupResult } from "./grouping";
 export {
 	type LayoutDirection,

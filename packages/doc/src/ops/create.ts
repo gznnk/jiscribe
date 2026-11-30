@@ -1,6 +1,7 @@
 import { calcPolyBoundingBox, type Point } from "@jiscribe/geometry";
 
 import { DocOperationError } from "./errors";
+import { requireFlow, requireFlowIndex } from "./flow";
 import { batchItemError } from "./utils/batchErrors";
 import { quoteNames } from "./utils/errorText";
 import {
@@ -32,72 +33,103 @@ import { calcPointDocCenter } from "../model/objects/utils/pointDocDrawnTopLeft"
 import type { ObjectDocDefinition } from "../plugin/ObjectDocDefinition";
 import { supportsAutoHeight } from "../plugin/supportsAutoHeight";
 
+/** Which flow a new object is stacked in, and where in it. */
+export type AddObjectFlowPlacement = {
+	/** The flow to stack the object in. */
+	id: string;
+	/**
+	 * Position among the flow's children, 0 being the top, counted against the flow as
+	 * the objects added before it in the same call left it; omitted puts it at the bottom.
+	 */
+	index?: number;
+};
+
+/** Where a new object goes: a top-left of its own, or a place in a flow. */
+type AddObjectPlacement =
+	| {
+			/** Left edge in px; the bounding box is top-left based, not center based. */
+			x: number;
+			/** Top edge in px. */
+			y: number;
+			/** Not with a position: an object stacked in a flow is placed by the flow. */
+			flow?: undefined;
+	  }
+	| {
+			/** Ignored: an object stacked in a flow is placed by the flow. */
+			x?: number;
+			/** Ignored, as `x` is. */
+			y?: number;
+			/**
+			 * Stack the object in a flow rather than putting it at the root; its position
+			 * is the flow's to decide, and a text is laid out at the flow's inner width.
+			 * Refused for a flow, which sits at the root only.
+			 */
+			flow: AddObjectFlowPlacement;
+	  };
+
 /**
  * Where and how big the new object is, plus any styling to give it on the spot and any
  * property belonging to the type itself. The styling is the same set
  * {@link import("./style").setStyle} takes, but a property the type has no place for is
  * refused here rather than reported as ignored.
  */
-export type AddObjectParams = StyleParams & {
-	/** Left edge in px; the bounding box is top-left based, not center based. */
-	x: number;
-	/** Top edge in px. */
-	y: number;
-	/**
-	 * Bounding-box width in px; omitted falls back to the type's default dimensions.
-	 * A point-geometry type has no box to size and rejects it, the one exception being
-	 * the width a `textLayout: "block"` text wraps in ({@link isBlockLayoutText}).
-	 */
-	width?: number;
-	/**
-	 * Bounding-box height in px; omitted falls back to the type's default dimensions, which
-	 * is written into the document just the same — `autoHeight` is what leaves a height out.
-	 * Rejected for point-geometry types, whose height comes from the content.
-	 */
-	height?: number;
-	/**
-	 * Body text; omitted leaves whatever text the factory defaults to. Refused by a type
-	 * holding no text at all (`features.text` unset: polygon, polyline, lucideIcon).
-	 */
-	text?: string;
-	/**
-	 * Vertices in world coordinates, replacing the outline the factory would decide (a regular
-	 * pentagon for a polygon, a horizontal segment for a polyline). **`x`, `y`, `width` and
-	 * `height` are ignored when this is given** — the shape sits and spans where the vertices
-	 * put it. Accepted only by a type built from vertices, and at least 2 of them (3 for a
-	 * polygon).
-	 */
-	points?: readonly Point[];
-	/**
-	 * Clockwise rotation in degrees about the shape's own centre, normalized to [0, 360).
-	 * Ignored by a type that has no rotation of its own.
-	 */
-	rotation?: number;
-	/**
-	 * Create the shape with no `height` in the document, so that its height follows the text
-	 * it holds — the state {@link import("./place").setHeightMode} switches an existing shape
-	 * into with `"auto"`. Accepted only by a type whose box holds its text
-	 * (`supportsAutoHeight`), and never together with `height`, which is the opposite request.
-	 * Omitted or false writes a height as ever: the one given, or the type's default.
-	 */
-	autoHeight?: boolean;
-	/**
-	 * How the text lays itself out, for a type that offers the choice (`text`): `"block"`
-	 * wraps inside `width` and therefore needs one, `"label"` breaks at authored newlines
-	 * only. Omitted leaves the type's own default, which is `"label"` for text. Rejected by a
-	 * type that declares no layout of its own.
-	 */
-	textLayout?: TextLayout;
-	/**
-	 * Properties belonging to the type itself, which no parameter above covers — the
-	 * lucide icon's `icon`, the callout's `tail`, the container's `headerHeight`. Only
-	 * the names the type declares (`ObjectDocDefinition.extraKeys`) are accepted, and
-	 * the value is then checked by the type's own `validateDoc` — so a name the type
-	 * does not have and a malformed value are both refused rather than stored. A name
-	 * this call already takes as a parameter is refused outright.
-	 */
-	extraProps?: Readonly<Record<string, unknown>>;
-};
+export type AddObjectParams = StyleParams &
+	AddObjectPlacement & {
+		/**
+		 * Bounding-box width in px; omitted falls back to the type's default dimensions.
+		 * A point-geometry type has no box to size and rejects it, the one exception being
+		 * the width a `textLayout: "block"` text wraps in ({@link isBlockLayoutText}).
+		 */
+		width?: number;
+		/**
+		 * Bounding-box height in px; omitted falls back to the type's default dimensions, which
+		 * is written into the document just the same — `autoHeight` is what leaves a height out.
+		 * Rejected for point-geometry types, whose height comes from the content.
+		 */
+		height?: number;
+		/**
+		 * Body text; omitted leaves whatever text the factory defaults to. Refused by a type
+		 * holding no text at all (`features.text` unset: polygon, polyline, lucideIcon).
+		 */
+		text?: string;
+		/**
+		 * Vertices in world coordinates, replacing the outline the factory would decide (a regular
+		 * pentagon for a polygon, a horizontal segment for a polyline). **`x`, `y`, `width` and
+		 * `height` are ignored when this is given** — the shape sits and spans where the vertices
+		 * put it. Accepted only by a type built from vertices, and at least 2 of them (3 for a
+		 * polygon).
+		 */
+		points?: readonly Point[];
+		/**
+		 * Clockwise rotation in degrees about the shape's own centre, normalized to [0, 360).
+		 * Ignored by a type that has no rotation of its own.
+		 */
+		rotation?: number;
+		/**
+		 * Create the shape with no `height` in the document, so that its height follows the text
+		 * it holds — the state {@link import("./place").setHeightMode} switches an existing shape
+		 * into with `"auto"`. Accepted only by a type whose box holds its text
+		 * (`supportsAutoHeight`), and never together with `height`, which is the opposite request.
+		 * Omitted or false writes a height as ever: the one given, or the type's default.
+		 */
+		autoHeight?: boolean;
+		/**
+		 * How the text lays itself out, for a type that offers the choice (`text`): `"block"`
+		 * wraps inside `width` and therefore needs one, `"label"` breaks at authored newlines
+		 * only. Omitted leaves the type's own default, which is `"label"` for text. Rejected by a
+		 * type that declares no layout of its own.
+		 */
+		textLayout?: TextLayout;
+		/**
+		 * Properties belonging to the type itself, which no parameter above covers — the
+		 * lucide icon's `icon`, the callout's `tail`, the container's `headerHeight`. Only
+		 * the names the type declares (`ObjectDocDefinition.extraKeys`) are accepted, and
+		 * the value is then checked by the type's own `validateDoc` — so a name the type
+		 * does not have and a malformed value are both refused rather than stored. A name
+		 * this call already takes as a parameter is refused outright.
+		 */
+		extraProps?: Readonly<Record<string, unknown>>;
+	};
 
 /**
  * The names a creation call spells out itself, which {@link AddObjectParams.extraProps} must
@@ -118,6 +150,7 @@ const RESERVED_PROP_KEYS: ReadonlySet<string> = new Set<string>([
 		"rotation",
 		"autoHeight",
 		"textLayout",
+		"flow",
 	] as const satisfies readonly (keyof AddObjectParams)[]),
 	...ALL_STYLE_KEYS,
 ]);
@@ -152,6 +185,22 @@ const requireStorableSize = (
 			isBlockText ? "no height, only a width" : "no width/height"
 		}`,
 	);
+};
+
+/**
+ * Refuse a height for a type whose height is derived from what it holds (a flow,
+ * settleFlows), writing nothing: it would be replaced the moment the op settles.
+ */
+const requireUnderivedHeight = (
+	type: string,
+	params: AddObjectParams,
+	definition: ObjectDocDefinition,
+): void => {
+	if (params.height !== undefined && definition.features.children === "flow") {
+		throw new DocOperationError(
+			`object type "${type}" takes no height: its height is derived from the children it stacks`,
+		);
+	}
 };
 
 /**
@@ -288,9 +337,15 @@ const buildObject = (
 			: requireRotationDegrees(params.rotation);
 
 	requireStorableSize(type, params, definition);
+	requireUnderivedHeight(type, params, definition);
 	requireTextSupport(type, params, definition);
 	requireLayoutSupport(type, params, definition);
 	requireApplicableStyle(type, params, definition);
+
+	// A flow's child is put wherever the flow stacks it (settleFlows), so it is built at
+	// the origin rather than at a position the caller had no say in.
+	const origin =
+		params.flow === undefined ? { x: params.x, y: params.y } : { x: 0, y: 0 };
 
 	const textOverride = {
 		...(params.text !== undefined ? { text: params.text } : {}),
@@ -323,7 +378,7 @@ const buildObject = (
 		// plain half-width below.
 		created = factory.createDoc(
 			calcPointDocCenter(
-				{ x: params.x, y: params.y },
+				origin,
 				{ width: halfWidth * 2, height: halfHeight * 2 },
 				pointOverrides,
 			),
@@ -340,8 +395,8 @@ const buildObject = (
 		});
 		// Vertices decide the outline, so they also decide the bounds the factory starts from.
 		const outline = points === undefined ? null : calcPolyBoundingBox(points);
-		const left = outline?.left ?? params.x;
-		const top = outline?.top ?? params.y;
+		const left = outline?.left ?? origin.x;
+		const top = outline?.top ?? origin.y;
 		const width =
 			outline === null
 				? (params.width ?? dimensions.halfWidth * 2)
@@ -415,6 +470,50 @@ const buildObject = (
 	return created;
 };
 
+/** Where one staged object is pushed: the root's end, or a flow's children at an index. */
+type StagedInsertion = { siblings: ObjectDoc[]; index: number };
+
+/**
+ * Settle where one entry lands, writing nothing: the root's end, or the place in a
+ * flow its `flow` names.
+ *
+ * @param childCountByFlow - How many children each flow will hold once the entries
+ *   planned before this one land, keyed by the flow's `children`; updated here, so the
+ *   index of an entry is read against the flow as the entries before it left it
+ */
+const planInsertion = (
+	doc: CanvasDoc,
+	entry: AddObjectEntry,
+	childCountByFlow: Map<ObjectDoc[], number>,
+	definitions: DocDefinitions,
+): StagedInsertion => {
+	if (entry.flow === undefined) {
+		return { siblings: doc.root, index: Number.POSITIVE_INFINITY };
+	}
+	if (definitions.get(entry.type)?.features.children === "flow") {
+		throw new DocOperationError(
+			`a flow sits at the root only and cannot be stacked in flow "${entry.flow.id}"`,
+		);
+	}
+	const { children } = requireFlow(doc, entry.flow.id, definitions);
+	const childCount = childCountByFlow.get(children) ?? children.length;
+	const index = requireFlowIndex(entry.flow.index, childCount);
+	childCountByFlow.set(children, childCount + 1);
+	return { siblings: children, index };
+};
+
+/** Put each built object where its plan says, in the order given. */
+const insertStaged = (
+	staged: readonly ObjectDoc[],
+	insertions: readonly StagedInsertion[],
+): void => {
+	staged.forEach((created, index) => {
+		const { siblings, index: position } = insertions[index];
+		// The root's end is resolved here rather than planned, a push being what it is.
+		siblings.splice(Math.min(position, siblings.length), 0, created);
+	});
+};
+
 /**
  * Add an object of `type` and return the generated id, mutating `doc` in place.
  *
@@ -425,7 +524,8 @@ const buildObject = (
  * content, the position still being the top-left of it. The factory's UUID is replaced by
  * a `${type}-N` sequence.
  *
- * @param doc - Mutated in place: the created object is pushed onto `doc.root`
+ * @param doc - Mutated in place: the created object is pushed onto `doc.root`, or put into
+ *   the flow `params.flow` names
  * @param type - Object type name, which must be a key of `definitions` and carry a factory
  * @param params - Top-left position and optional size/text/styling/rotation, plus
  *   `extraProps` for the type's own properties; omitted width/height fall back to `calcDimensions`'
@@ -445,7 +545,9 @@ const buildObject = (
  *   `fontSize` on a type holding no text, a typography property a new `"slots"` object has
  *   no slot for) or one whose value is malformed, when
  *   `extraProps` carries a name this call already takes as a parameter or one the type
- *   does not declare, or when the finished object fails the type's own `validateDoc`
+ *   does not declare, when the finished object fails the type's own `validateDoc`, for a
+ *   height given to a flow, and for a `flow` naming no flow, an index outside it, or a
+ *   flow to stack a flow in
  */
 export const addObject = (
 	doc: CanvasDoc,
@@ -459,7 +561,13 @@ export const addObject = (
 		definitions,
 		createIdAllocator(doc),
 	);
-	doc.root.push(created);
+	const insertion = planInsertion(
+		doc,
+		{ type, ...params },
+		new Map(),
+		definitions,
+	);
+	insertStaged([created], [insertion]);
 	return created.id;
 };
 
@@ -472,8 +580,8 @@ export const addObject = (
  * batch to clean up. Ids are handed out across the whole batch, so two objects of the same
  * type never collide.
  *
- * @param doc - Mutated in place: the created objects are pushed onto `doc.root`, in the
- *   order they appear in `entries`
+ * @param doc - Mutated in place: the created objects are pushed onto `doc.root`, or into
+ *   the flow an entry's `flow` names, in the order they appear in `entries`
  * @param entries - What to create, each an `addObject` parameter set carrying its own `type`;
  *   an empty array is a no-op returning an empty array. The same type may repeat freely
  * @param definitions - Type table the factories are looked up in; its keys bound what each
@@ -488,17 +596,21 @@ export const addObjects = (
 	definitions: DocDefinitions,
 ): string[] => {
 	const allocateId = createIdAllocator(doc);
+	const childCountByFlow = new Map<ObjectDoc[], number>();
 	const staged: ObjectDoc[] = [];
-	entries.forEach(({ type, ...params }, index) => {
-		let created: ObjectDoc;
+	const insertions: StagedInsertion[] = [];
+	entries.forEach((entry, index) => {
+		const { type, ...params } = entry;
 		try {
-			created = buildObject(type, params, definitions, allocateId);
+			staged.push(
+				buildObject(type, params as AddObjectParams, definitions, allocateId),
+			);
+			insertions.push(planInsertion(doc, entry, childCountByFlow, definitions));
 		} catch (error) {
 			throw batchItemError("entries", index, type, error);
 		}
-		staged.push(created);
 	});
 
-	doc.root.push(...staged);
+	insertStaged(staged, insertions);
 	return staged.map((created) => created.id);
 };

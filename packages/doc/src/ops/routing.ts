@@ -6,6 +6,7 @@ import {
 	routeEdgesAroundNodes,
 } from "@jiscribe/layout";
 
+import { isFlowObject } from "./utils/flowMembership";
 import {
 	readLayoutNodeAnchorFields,
 	resolveLayoutAnchorShape,
@@ -53,7 +54,7 @@ import { sortEdgesByEndOrder } from "../model/objects/utils/sortEdgesByEndOrder"
  *   entity's column), which the type, not a side, places
  * - `transformedEnd`: an end on a shape that is rotated or flipped
  * - `unmeasurableEnd`: an end on an object with no box to route around (a group, an
- *   unknown type)
+ *   unknown type, an object a flow holds)
  * - `containerEnd`: an end on a shape whose type declares `container`, the other end's
  *   box overlapping it (a shape inside it, a container around it)
  * - `overlappingEnds`: the two ends' boxes overlap
@@ -117,7 +118,8 @@ type RoutingScene = {
  * box, as the box it fills once turned (and its caption, likewise), and each container
  * shape's title band and frame. A container shape with a box is recorded apart
  * (`containerById`) as a hollow node a route may end on and never goes around. A
- * connector and a group are nothing here.
+ * connector and a group are nothing here, and a flow is one shape: what it stacks is
+ * not looked at, a route ending there being left as it is (`unmeasurableEnd`).
  */
 const collectRoutingScene = (
 	doc: CanvasDoc,
@@ -130,72 +132,85 @@ const collectRoutingScene = (
 		titleBands: [],
 		frames: [],
 	};
-	visitObjects(doc.root, (object) => {
-		if (
-			isConnectorObject(object) ||
-			object.type === GroupFeatures.type ||
-			scene.shapeById.has(object.id)
-		) {
-			return;
-		}
-		const bounds = getObjectBounds(object, definitions);
-		const container = definitions.get(object.type)?.layoutContainer;
-		if (container !== undefined) {
-			scene.containerIds.add(object.id);
+	// Everything a flow holds, at any depth: a parent is visited before its children.
+	const heldByFlowIds = new Set<string>();
+	visitObjects(
+		doc.root,
+		(object, parent) => {
+			if (
+				parent !== undefined &&
+				(heldByFlowIds.has(parent.id) || isFlowObject(parent, definitions))
+			) {
+				heldByFlowIds.add(object.id);
+				return;
+			}
+			if (
+				isConnectorObject(object) ||
+				object.type === GroupFeatures.type ||
+				scene.shapeById.has(object.id)
+			) {
+				return;
+			}
+			const bounds = getObjectBounds(object, definitions);
+			const container = definitions.get(object.type)?.layoutContainer;
+			if (container !== undefined) {
+				scene.containerIds.add(object.id);
+				if (bounds === null) {
+					return;
+				}
+				scene.frames.push(bounds);
+				scene.containerById.set(object.id, {
+					object,
+					bounds,
+					isTransformed: isTransformed(object),
+					node: { id: object.id, bounds, isHollow: true },
+				});
+				const { titleHeight } = container(object);
+				if (Number.isFinite(titleHeight) && titleHeight > 0) {
+					scene.titleBands.push({
+						...bounds,
+						height: Math.min(titleHeight, bounds.height),
+					});
+				}
+				return;
+			}
 			if (bounds === null) {
 				return;
 			}
-			scene.frames.push(bounds);
-			scene.containerById.set(object.id, {
+			const transformed = isTransformed(object);
+			const centre = {
+				x: bounds.x + bounds.width / 2,
+				y: bounds.y + bounds.height / 2,
+			};
+			const localLabel = readLocalLabelTextRegion(object, bounds, definitions);
+			const labelBounds =
+				localLabel === undefined
+					? undefined
+					: calcWorldBoundsOfLocalRect(localLabel, centre, object);
+			scene.shapeById.set(object.id, {
 				object,
 				bounds,
-				isTransformed: isTransformed(object),
-				node: { id: object.id, bounds, isHollow: true },
+				isTransformed: transformed,
+				node: {
+					id: object.id,
+					bounds: transformed
+						? calcWorldBoundsOfLocalRect(
+								{
+									x: -bounds.width / 2,
+									y: -bounds.height / 2,
+									width: bounds.width,
+									height: bounds.height,
+								},
+								centre,
+								object,
+							)
+						: bounds,
+					...(labelBounds !== undefined ? { labelBounds } : {}),
+				},
 			});
-			const { titleHeight } = container(object);
-			if (Number.isFinite(titleHeight) && titleHeight > 0) {
-				scene.titleBands.push({
-					...bounds,
-					height: Math.min(titleHeight, bounds.height),
-				});
-			}
-			return;
-		}
-		if (bounds === null) {
-			return;
-		}
-		const transformed = isTransformed(object);
-		const centre = {
-			x: bounds.x + bounds.width / 2,
-			y: bounds.y + bounds.height / 2,
-		};
-		const localLabel = readLocalLabelTextRegion(object, bounds, definitions);
-		const labelBounds =
-			localLabel === undefined
-				? undefined
-				: calcWorldBoundsOfLocalRect(localLabel, centre, object);
-		scene.shapeById.set(object.id, {
-			object,
-			bounds,
-			isTransformed: transformed,
-			node: {
-				id: object.id,
-				bounds: transformed
-					? calcWorldBoundsOfLocalRect(
-							{
-								x: -bounds.width / 2,
-								y: -bounds.height / 2,
-								width: bounds.width,
-								height: bounds.height,
-							},
-							centre,
-							object,
-						)
-					: bounds,
-				...(labelBounds !== undefined ? { labelBounds } : {}),
-			},
-		});
-	});
+		},
+		definitions,
+	);
 	return scene;
 };
 
@@ -211,16 +226,24 @@ const collectNamedShapeIds = (
 ): { shapeIds: Set<string>; connectorIds: Set<string> } => {
 	const shapeIds = new Set<string>();
 	const connectorIds = new Set<string>();
-	for (const { object, siblings } of requireObjects(doc, [...new Set(ids)])) {
+	for (const { object, siblings } of requireObjects(
+		doc,
+		[...new Set(ids)],
+		definitions,
+	)) {
 		if (isConnectorObject(object)) {
 			connectorIds.add(object.id);
 			continue;
 		}
 		shapeIds.add(object.id);
 		if (object.type === GroupFeatures.type) {
-			visitObjects(readChildren(object), ({ id }) => {
-				shapeIds.add(id);
-			});
+			visitObjects(
+				readChildren(object, definitions),
+				({ id }) => {
+					shapeIds.add(id);
+				},
+				definitions,
+			);
 			continue;
 		}
 		if (definitions.get(object.type)?.layoutContainer === undefined) {
@@ -251,9 +274,13 @@ const collectNamedShapeIds = (
 		for (const { object: placed } of [...nodes, ...containers]) {
 			if (isMember(placed.id)) {
 				shapeIds.add(placed.id);
-				visitObjects(readChildren(placed), ({ id }) => {
-					shapeIds.add(id);
-				});
+				visitObjects(
+					readChildren(placed, definitions),
+					({ id }) => {
+						shapeIds.add(id);
+					},
+					definitions,
+				);
 			}
 		}
 	}
@@ -269,26 +296,30 @@ const selectConnectors = (
 	const named =
 		ids === undefined ? undefined : collectNamedShapeIds(doc, ids, definitions);
 	const connectors: ConnectorDoc[] = [];
-	visitObjects(doc.root, (object) => {
-		if (!isConnectorObject(object)) {
-			return;
-		}
-		const connector = object as unknown as ConnectorDoc;
-		if (named === undefined || named.connectorIds.has(connector.id)) {
-			connectors.push(connector);
-			return;
-		}
-		const sourceId = readOwnerId(connector.source);
-		const targetId = readOwnerId(connector.target);
-		if (
-			sourceId !== undefined &&
-			targetId !== undefined &&
-			named.shapeIds.has(sourceId) &&
-			named.shapeIds.has(targetId)
-		) {
-			connectors.push(connector);
-		}
-	});
+	visitObjects(
+		doc.root,
+		(object) => {
+			if (!isConnectorObject(object)) {
+				return;
+			}
+			const connector = object as unknown as ConnectorDoc;
+			if (named === undefined || named.connectorIds.has(connector.id)) {
+				connectors.push(connector);
+				return;
+			}
+			const sourceId = readOwnerId(connector.source);
+			const targetId = readOwnerId(connector.target);
+			if (
+				sourceId !== undefined &&
+				targetId !== undefined &&
+				named.shapeIds.has(sourceId) &&
+				named.shapeIds.has(targetId)
+			) {
+				connectors.push(connector);
+			}
+		},
+		definitions,
+	);
 	return connectors;
 };
 
@@ -379,7 +410,7 @@ export const routeConnectors = (
 ): RouteConnectorsResult => {
 	const connectors = selectConnectors(doc, ids, definitions);
 	const scene = collectRoutingScene(doc, definitions);
-	const treeOrderIds = listObjectIdsInTreeOrder(doc);
+	const treeOrderIds = listObjectIdsInTreeOrder(doc, definitions);
 	const objectIds = new Set(treeOrderIds);
 
 	const keptConnectorIdsByReason: RouteConnectorsResult["keptConnectorIdsByReason"] =
@@ -442,7 +473,7 @@ export const routeConnectors = (
 
 	// Every end is resolved before anything is written, so an anchor that cannot be
 	// stored leaves the document untouched.
-	const locatedOwners = locateObjects(doc, endShapeIds);
+	const locatedOwners = locateObjects(doc, endShapeIds, definitions);
 	const toEndpoint = (
 		ownerId: string,
 		anchor: RoutedEdge["source"],
@@ -485,6 +516,7 @@ export const routeConnectors = (
 			};
 		}),
 		() => true,
+		definitions,
 	);
 
 	return {

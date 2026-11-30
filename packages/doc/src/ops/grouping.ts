@@ -1,18 +1,20 @@
 import { DocOperationError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
+import { isFlowObject, rejectFlows } from "./utils/flowMembership";
 import { createIdAllocator } from "./utils/ids";
 import {
 	collectObjectIds,
 	dropEmptyGroups,
+	isInFlow,
+	locateObjects,
 	type ObjectLocation,
 	type ObjectRecord,
-	readChildren,
 	rejectIds,
 	requireGroup,
 	requireObject,
 	requireObjects,
 } from "./utils/objectAccess";
-import { isConnectorObject } from "./utils/objectGeometry";
+import { type DocDefinitions, isConnectorObject } from "./utils/objectGeometry";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import { GroupFeatures } from "../model/objects/primitives/group/GroupDoc";
@@ -25,8 +27,9 @@ import { GroupFeatures } from "../model/objects/primitives/group/GroupDoc";
 const requireUnrotatedGroup = (
 	doc: CanvasDoc,
 	id: string,
+	definitions: DocDefinitions,
 ): ObjectLocation & { children: ObjectDoc[] } => {
-	const group = requireGroup(doc, id);
+	const group = requireGroup(doc, id, definitions);
 	const { rotation } = group.object;
 	if (typeof rotation === "number" && rotation !== 0) {
 		throw new DocOperationError(
@@ -36,25 +39,19 @@ const requireUnrotatedGroup = (
 	return group;
 };
 
-/** The group holding `id`, or undefined when the object sits at the root. */
-const findHoldingGroup = (
+/**
+ * The container holding `id` (a group or a flow), or undefined when the object sits at the
+ * root; the location is the container's own, so what leaves it can be put beside it.
+ */
+const findHoldingContainer = (
 	doc: CanvasDoc,
 	id: string,
+	definitions: DocDefinitions,
 ): ObjectLocation | undefined => {
-	const visit = (siblings: ObjectDoc[]): ObjectLocation | undefined => {
-		for (const [index, object] of siblings.entries()) {
-			const children = readChildren(object);
-			if (children.some((child) => child.id === id)) {
-				return { object: object as ObjectRecord, siblings, index };
-			}
-			const found = visit(children);
-			if (found !== undefined) {
-				return found;
-			}
-		}
-		return undefined;
-	};
-	return visit(doc.root);
+	const parent = locateObjects(doc, new Set([id]), definitions).get(id)?.parent;
+	return parent === undefined
+		? undefined
+		: requireObject(doc, parent.id, definitions);
 };
 
 /**
@@ -69,14 +66,18 @@ const findHoldingGroup = (
  *
  * @param doc - Mutated in place: the members are lifted out and the group put in their place
  * @param ids - Ids to group; at least 2 distinct ones, all existing, and all siblings of one
- *   another (a group cannot span two different parents). Repeats are counted once
+ *   another (a group cannot span two different parents, nor the inside and the outside of
+ *   a flow). Children of one flow are grouped in the flow, the group taking the place of
+ *   the first of them. Repeats are counted once
+ * @param definitions - Type table deciding which objects are containers
  * @returns The id assigned to the new group, `group-N` unique across the root tree
  * @throws {@link DocOperationError} for fewer than 2 distinct ids, an id that is missing, a
- *   connector, or a set spread across different parents — before anything is moved
+ *   connector, a flow, or a set spread across different parents — before anything is moved
  */
 export const groupObjects = (
 	doc: CanvasDoc,
 	ids: readonly string[],
+	definitions: DocDefinitions,
 ): string => {
 	// Counted before the minimum, so ["rect-1", "rect-1"] is one object and not a pair.
 	const distinctIds = [...new Set(ids)];
@@ -85,7 +86,7 @@ export const groupObjects = (
 			`grouping needs at least 2 objects, got ${distinctIds.length}`,
 		);
 	}
-	const locations = requireObjects(doc, distinctIds);
+	const locations = requireObjects(doc, distinctIds, definitions);
 
 	const connectorIds = locations
 		.filter(({ object }) => isConnectorObject(object))
@@ -95,6 +96,11 @@ export const groupObjects = (
 			`${connectorIds.join(", ")}: a connector follows the objects it joins and cannot be grouped`,
 		);
 	}
+	rejectFlows(
+		locations,
+		definitions,
+		"a flow sits at the root only and cannot be grouped",
+	);
 	const [first, ...rest] = locations;
 	if (rest.some(({ siblings }) => siblings !== first.siblings)) {
 		throw new DocOperationError(
@@ -125,14 +131,24 @@ export const groupObjects = (
  * Dissolve a group, putting its children back where the group was. Mutates `doc` in place.
  *
  * @param doc - Mutated in place
- * @param id - Id of the group to dissolve; must exist and be a group
+ * @param id - Id of the group to dissolve; must exist and be a group. One a flow stacks
+ *   puts its children into the flow where it stood, in the order it held them
+ * @param definitions - Type table deciding which objects are containers
  * @returns The ids released, in drawing order
  * @throws {@link DocOperationError} when the id is missing, is not a group, or names a
  *   rotated group — whose rotation applies to the children as a whole and has nowhere to
  *   go once they stand on their own
  */
-export const dissolveGroup = (doc: CanvasDoc, id: string): string[] => {
-	const { siblings, index, children } = requireUnrotatedGroup(doc, id);
+export const dissolveGroup = (
+	doc: CanvasDoc,
+	id: string,
+	definitions: DocDefinitions,
+): string[] => {
+	const { siblings, index, children } = requireUnrotatedGroup(
+		doc,
+		id,
+		definitions,
+	);
 	siblings.splice(index, 1, ...children);
 	return children.map((child) => child.id);
 };
@@ -155,16 +171,18 @@ export const dissolveGroup = (doc: CanvasDoc, id: string): string[] => {
  * @throws {@link DocOperationError} before dissolving anything, identified as `ids[i] (id)`:
  *   when an id is missing, is not a group, or names a rotated group — whose rotation applies
  *   to the children as a whole and has nowhere to go once they stand on their own
+ * @param definitions - Type table deciding which objects are containers
  */
 export const dissolveGroups = (
 	doc: CanvasDoc,
 	ids: readonly string[],
+	definitions: DocDefinitions,
 ): string[] => {
 	const dissolvedIds = new Set(ids);
 	// Check every group first: a mid-way failure would leave part of the batch broken up.
 	for (const id of dissolvedIds) {
 		try {
-			requireUnrotatedGroup(doc, id);
+			requireUnrotatedGroup(doc, id, definitions);
 		} catch (error) {
 			// Reported against the caller's own array, which a repeated id makes wider than the set.
 			throw batchItemError("ids", ids.indexOf(id), id, error);
@@ -173,7 +191,7 @@ export const dissolveGroups = (
 
 	const releasedIds = new Set<string>();
 	for (const id of dissolvedIds) {
-		for (const childId of dissolveGroup(doc, id)) {
+		for (const childId of dissolveGroup(doc, id, definitions)) {
 			if (!dissolvedIds.has(childId)) {
 				releasedIds.add(childId);
 			}
@@ -193,19 +211,24 @@ export const dissolveGroups = (
  * @param doc - Mutated in place: the objects are lifted out of wherever they sat
  * @param groupId - Target group; must exist, be a group, and not be rotated
  * @param ids - Ids to move in; each must exist and be neither a connector (it follows the
- *   objects it joins), nor the target group, nor a group containing the target
+ *   objects it joins), a flow (it sits at the root only), the target group, nor a group
+ *   containing the target. Into a group a flow stacks, only other children of that flow
+ *   may move; into any other group, no child of a flow may
+ * @param definitions - Type table deciding which objects are containers
  * @returns The ids of the groups dropped for being left empty, in the order they went
  * @throws {@link DocOperationError} for a missing or rotated target, an id that does not
- *   exist, a connector, or a move that would put the group inside itself — before anything moves
+ *   exist, a connector, a flow, a move into or out of a flow, or a move that would put the
+ *   group inside itself — before anything moves
  */
 export const addObjectsToGroup = (
 	doc: CanvasDoc,
 	groupId: string,
 	ids: readonly string[],
+	definitions: DocDefinitions,
 ): string[] => {
-	const group = requireUnrotatedGroup(doc, groupId);
+	const group = requireUnrotatedGroup(doc, groupId, definitions);
 	// A repeated id would splice the same object twice and take a bystander with it.
-	const locations = requireObjects(doc, [...new Set(ids)]);
+	const locations = requireObjects(doc, [...new Set(ids)], definitions);
 
 	rejectIds(
 		locations
@@ -219,13 +242,33 @@ export const addObjectsToGroup = (
 			.map(({ object }) => object.id),
 		`cannot go into ${groupId}: a group cannot end up inside itself`,
 	);
+	rejectFlows(
+		locations,
+		definitions,
+		"a flow sits at the root only and cannot be grouped",
+	);
+	if (isInFlow(group, definitions)) {
+		rejectIds(
+			locations
+				.filter(({ parent }) => parent !== group.parent)
+				.map(({ object }) => object.id),
+			`cannot go into ${groupId}: it is stacked in flow ${(group.parent as ObjectRecord).id}, so only that flow's other children can join it`,
+		);
+	} else {
+		rejectIds(
+			locations
+				.filter((location) => isInFlow(location, definitions))
+				.map(({ object }) => object.id),
+			`is stacked in a flow, so it can only join a group the same flow stacks: take it out of the flow with removeFromFlow first`,
+		);
+	}
 
 	// Splice by identity, since removing one object invalidates the others' indexes.
 	for (const { object, siblings } of locations) {
 		siblings.splice(siblings.indexOf(object), 1);
 	}
 	group.children.push(...locations.map(({ object }) => object));
-	return dropEmptyGroups(doc);
+	return dropEmptyGroups(doc, definitions);
 };
 
 export type RemoveObjectsFromGroupResult = {
@@ -245,20 +288,26 @@ export type RemoveObjectsFromGroupResult = {
  * member out the same thing as ungrouping.
  *
  * @param doc - Mutated in place
- * @param ids - Ids to take out; each must exist and sit inside a group that is not rotated
+ * @param ids - Ids to take out; each must exist and sit inside a group that is not rotated.
+ *   One taken out of a group a flow stacks lands in the flow, just after the group
+ * @param definitions - Type table deciding which objects are containers
  * @returns What left the group and which groups that emptied
- * @throws {@link DocOperationError} for a missing id, an object that is not in a group, or
- *   one held by a rotated group — before anything moves
+ * @throws {@link DocOperationError} for a missing id, an object that is not in a group (a
+ *   flow's child included), or one held by a rotated group — before anything moves
  */
 export const removeObjectsFromGroup = (
 	doc: CanvasDoc,
 	ids: readonly string[],
+	definitions: DocDefinitions,
 ): RemoveObjectsFromGroupResult => {
 	// A repeated id would splice the same object twice and take a bystander with it.
-	const locations = requireObjects(doc, [...new Set(ids)]);
-	const holders = locations.map(({ object }) => ({
+	const locations = requireObjects(doc, [...new Set(ids)], definitions);
+	const holders = locations.map(({ object, parent }) => ({
 		object,
-		holder: findHoldingGroup(doc, object.id),
+		holder:
+			parent === undefined || isFlowObject(parent, definitions)
+				? undefined
+				: findHoldingContainer(doc, object.id, definitions),
 	}));
 
 	rejectIds(
@@ -270,7 +319,11 @@ export const removeObjectsFromGroup = (
 	const moves = holders.map(({ object, holder }) => ({
 		object,
 		// Reject every rotated holder up front, so no half of the move is written.
-		holder: requireUnrotatedGroup(doc, (holder as ObjectLocation).object.id),
+		holder: requireUnrotatedGroup(
+			doc,
+			(holder as ObjectLocation).object.id,
+			definitions,
+		),
 	}));
 
 	// Collected per holder so members leaving the same group keep the given order.
@@ -300,7 +353,7 @@ export const removeObjectsFromGroup = (
 	}
 	return {
 		releasedIds: locations.map(({ object }) => object.id),
-		droppedGroupIds: dropEmptyGroups(doc),
+		droppedGroupIds: dropEmptyGroups(doc, definitions),
 	};
 };
 
@@ -308,16 +361,19 @@ export const removeObjectsFromGroup = (
  * The group holding an object, which is what says whether an id stands on its own or is
  * carried by something bigger — a move applied to a member disturbs the group's layout.
  *
- * @param doc - Searched but not modified, group children included
+ * @param doc - Searched but not modified, containers' children included
  * @param id - Id of the object to look up; must exist in the root tree
- * @returns The id of the group directly holding it, or null when it sits at the root.
- *   One level only: pass the result back in to climb a nesting
+ * @param definitions - Type table deciding which objects are containers
+ * @returns The id of the container directly holding it — a group, or the flow stacking
+ *   it — or null when it sits at the root. One level only: pass the result back in to
+ *   climb a nesting
  * @throws {@link DocOperationError} when no object carries the id
  */
-export const getParentGroup = (doc: CanvasDoc, id: string): string | null => {
-	requireObject(doc, id);
-	return findHoldingGroup(doc, id)?.object.id ?? null;
-};
+export const getParentGroup = (
+	doc: CanvasDoc,
+	id: string,
+	definitions: DocDefinitions,
+): string | null => requireObject(doc, id, definitions).parent?.id ?? null;
 
 /**
  * What a group holds, in drawing order — the reading behind {@link addObjectsToGroup} and
@@ -326,9 +382,14 @@ export const getParentGroup = (doc: CanvasDoc, id: string): string | null => {
  * @param doc - Searched but not modified; the group is looked up anywhere in the tree, so
  *   a nested group can be asked about directly
  * @param groupId - Id of the group to read; must exist and be a group
+ * @param definitions - Type table deciding which objects are containers
  * @returns The ids of its direct children, back to front. Grandchildren are left out — a
  *   nested group appears as the one id it is, to be passed back in for a level deeper
  * @throws {@link DocOperationError} when the id is missing or is not a group
  */
-export const getGroupMembers = (doc: CanvasDoc, groupId: string): string[] =>
-	requireGroup(doc, groupId).children.map((child) => child.id);
+export const getGroupMembers = (
+	doc: CanvasDoc,
+	groupId: string,
+	definitions: DocDefinitions,
+): string[] =>
+	requireGroup(doc, groupId, definitions).children.map((child) => child.id);

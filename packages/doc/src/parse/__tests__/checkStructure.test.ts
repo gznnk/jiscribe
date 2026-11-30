@@ -37,10 +37,15 @@ const polyline = (id: string) => ({
 		{ x: 1, y: 1 },
 	],
 });
-const group = (id: string, children: unknown[]) => ({
+const group = (
+	id: string,
+	children: unknown[],
+	over: Record<string, unknown> = {},
+) => ({
 	id,
 	type: "group",
 	children,
+	...over,
 });
 const ownedRef = (ownerId: string) => ({
 	owner: { id: ownerId },
@@ -543,5 +548,135 @@ describe("checkStructure: happy path", () => {
 			connector("c1", ownedRef("r1"), ownedRef("e1")),
 		]);
 		expect(checkStructure(valid)).toEqual([]);
+	});
+});
+
+// ─── Flow ────────────────────────────────────────
+describe("checkStructure: flow", () => {
+	const flow = (
+		id: string,
+		children: unknown[],
+		over: Record<string, unknown> = {},
+	) => ({ id, type: "flow", x: 0, y: 0, width: 720, children, ...over });
+	const text = (id: string) => ({ id, type: "text", x: 0, y: 0, text: "a" });
+
+	it("accepts an empty flow, and one leaving its height out", () => {
+		expect(checkStructure(doc([flow("f1", [])]))).toEqual([]);
+	});
+
+	it("accepts texts, shapes, an unturned group and an unknown type as children", () => {
+		expect(
+			checkStructure(
+				doc([
+					flow("f1", [
+						text("t1"),
+						rect("r1", { rotation: 30 }),
+						group("g1", [rect("gr1", { rotation: 45 })]),
+						{ id: "o1", type: "somePluginShape" },
+					]),
+				]),
+			),
+		).toEqual([]);
+	});
+
+	it("refuses a flow inside a group", () => {
+		const errors = checkStructure(doc([group("g1", [flow("f1", [])])]));
+		expect(
+			has(
+				errors,
+				"root[0].children[0]",
+				"flow must be a top-level entry of 'root', not inside a group's children",
+			),
+		).toBe(true);
+	});
+
+	it("refuses a flow inside a flow", () => {
+		const errors = checkStructure(doc([flow("f1", [flow("f2", [])])]));
+		expect(
+			has(
+				errors,
+				"root[0].children[0]",
+				"flow must be a top-level entry of 'root', not inside a flow's children",
+			),
+		).toBe(true);
+	});
+
+	it("refuses a connector inside a flow", () => {
+		const errors = checkStructure(
+			doc([
+				rect("a"),
+				rect("b"),
+				flow("f1", [connector("c1", ownedRef("a"), ownedRef("b"))]),
+			]),
+		);
+		expect(
+			has(
+				errors,
+				"root[2].children[0]",
+				"connector must be a top-level entry of 'root', not inside a flow's children",
+			),
+		).toBe(true);
+	});
+
+	it("refuses a rotated group as a direct child, and lets one inside a group pass", () => {
+		const errors = checkStructure(
+			doc([flow("f1", [group("g1", [rect("r1")], { rotation: 90 })])]),
+		);
+		expect(has(errors, "root[0].children[0]", "a group rotated by 90°")).toBe(
+			true,
+		);
+		expect(
+			checkStructure(
+				doc([
+					flow("f1", [
+						group("g1", [group("g2", [rect("r1")], { rotation: 90 })]),
+					]),
+				]),
+			),
+		).toEqual([]);
+	});
+
+	it("refuses children that are not an array", () => {
+		const errors = checkStructure(
+			doc([{ id: "f1", type: "flow", x: 0, y: 0, width: 720 }]),
+		);
+		expect(has(errors, "root[0].children", "must be an array")).toBe(true);
+	});
+
+	it("refuses a width under 80", () => {
+		const errors = checkStructure(doc([flow("f1", [], { width: 79 })]));
+		expect(has(errors, "root[0].width", "must be >= 80")).toBe(true);
+		expect(checkStructure(doc([flow("f1", [], { width: 80 })]))).toEqual([]);
+	});
+
+	it("refuses a padding under 0 or leaving less than 40 between the sides", () => {
+		expect(
+			has(
+				checkStructure(doc([flow("f1", [], { padding: -1 })])),
+				"root[0].padding",
+				"must be >= 0",
+			),
+		).toBe(true);
+		expect(
+			has(
+				checkStructure(doc([flow("f1", [], { width: 100, padding: 31 })])),
+				"root[0].padding",
+				"must be <= 30",
+			),
+		).toBe(true);
+		expect(
+			checkStructure(doc([flow("f1", [], { width: 100, padding: 30 })])),
+		).toEqual([]);
+	});
+
+	it("refuses a gap under 0", () => {
+		expect(
+			has(
+				checkStructure(doc([flow("f1", [], { gap: -1 })])),
+				"root[0].gap",
+				"must be >= 0",
+			),
+		).toBe(true);
+		expect(checkStructure(doc([flow("f1", [], { gap: 0 })]))).toEqual([]);
 	});
 });
