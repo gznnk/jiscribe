@@ -1,6 +1,6 @@
-import { getArrowLineInset } from "@jiscribe/doc/model/objects/arrow/arrowLineInsets";
 import { DEFAULT_ARROW } from "@jiscribe/doc/model/objects/base/ArrowStyleDoc";
 import type { ArrowType } from "@jiscribe/doc/model/objects/types/ArrowType";
+import { getArrowLineInset } from "@jiscribe/doc/rules/arrow/arrowLineInsets";
 import { memo } from "react";
 
 import { Arrow } from "../../../../../../rendering/objects/arrow/Arrow";

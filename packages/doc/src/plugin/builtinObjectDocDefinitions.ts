@@ -1,5 +1,4 @@
 import type { ObjectDocDefinition } from "./ObjectDocDefinition";
-import { calcFullBoxTextRegion } from "./ObjectDocTextRegion";
 import {
 	CONNECTOR_DOC_DEFAULTS,
 	CONNECTOR_EXTRA_KEYS,
@@ -56,6 +55,7 @@ import {
 } from "../model/objects/primitives/text/TextDoc";
 import { TextObjectFactory } from "../model/objects/primitives/text/TextObjectFactory";
 import { validateTextDoc } from "../model/objects/primitives/text/validateTextDoc";
+import { calcFullBoxTextRegion } from "../rules/text/block/calcFullBoxTextRegion";
 
 /**
  * One {@link ObjectDocDefinition} per built-in object type — the single source of

@@ -3,7 +3,7 @@ import type { ExtraConnectPoint } from "@jiscribe/doc/model/objects/connector/Ex
 import {
 	resolveConnectorEnds,
 	resolveStoredConnectorWaypoints,
-} from "@jiscribe/doc/model/objects/connector/resolveConnectorEnds";
+} from "@jiscribe/doc/rules/connector/resolveConnectorEnds";
 import { isTransformedFrame, type Point, type Rect } from "@jiscribe/geometry";
 
 import { readCachedObjectOutline } from "./readCachedObjectOutline";

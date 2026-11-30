@@ -11,8 +11,8 @@ import { TextFeatures } from "../../model/objects/primitives/text/TextDoc";
 import type { ObjectFeatures } from "../../model/objects/types/ObjectFeatures";
 import type { ObjectDocValidator } from "../../model/objects/validators/ObjectDocValidator";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
-import { calcFullBoxTextRegion } from "../../plugin/ObjectDocTextRegion";
 import { createDocValidatorRegistry } from "../../registries/ObjectDocValidatorRegistry";
+import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextRegion";
 import { validateDocKeys } from "../validateDocKeys";
 
 // The key check as checkStructure runs it: the type's own validator first, then

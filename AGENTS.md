@@ -114,7 +114,7 @@ ESLint fails on all of these — see `eslint.config.js` for the exact patterns.
   `./png-source` / `./svg-source` as re-export shims over `@jiscribe/doc`.
 - Import through package roots (`@jiscribe/geometry`), never `src/` paths.
 - `as unknown as` is banned under `packages/canvas/src/states` and
-  `packages/doc/src/{model,plugin,parse}`; use `rebrand<T>()`.
+  `packages/doc/src/{model,rules,plugin,registries,parse}`; use `rebrand<T>()`.
 
 ## Reuse `@jiscribe/geometry`
 

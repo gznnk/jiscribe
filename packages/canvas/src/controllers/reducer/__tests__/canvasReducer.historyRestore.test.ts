@@ -1,5 +1,5 @@
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import { advanceTextMeasurementGeneration } from "@jiscribe/doc/text/measure/textMeasurementSlot";
+import { advanceTextMeasurementGeneration } from "@jiscribe/doc/rules/text/measure/textMeasurementSlot";
 import { describe, expect, it } from "vitest";
 
 import { createTestState } from "./support/createTestState";

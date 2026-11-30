@@ -8,13 +8,13 @@ import {
 	isSingleBodyText,
 	textStyleKeysOf,
 } from "../model/objects/types/text/TextType";
-import { collectStyleKeys } from "../model/objects/utils/collectStyleKeys";
 import { collectGeometryKeys } from "../model/objects/validators/fieldGroups/validateGeometryFields";
 import type { ObjectDocValidator } from "../model/objects/validators/ObjectDocValidator";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
 import type { ObjectDocDefinition } from "../plugin/ObjectDocDefinition";
 import type { DocDefinitionsConfig } from "../plugin/resolveDocDefinitions";
 import { resolveDocDefinitions } from "../plugin/resolveDocDefinitions";
+import { collectStyleKeys } from "../rules/style/collectStyleKeys";
 
 /**
  * What the registry reads off a type's definition: its own check of a doc, and

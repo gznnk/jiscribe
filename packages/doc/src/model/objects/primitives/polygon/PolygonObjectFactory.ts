@@ -2,9 +2,9 @@ import { roundToDecimal } from "@jiscribe/geometry";
 import type { Point } from "@jiscribe/geometry";
 
 import { POLYGON_DOC_DEFAULTS } from "./PolygonDoc";
+import { calcDrawBounds } from "../../../../rules/geometry/calcDrawBounds";
 import type { ObjectDoc } from "../../base/ObjectDoc";
 import type { ObjectFactory } from "../../types/ObjectFactory";
-import { calcDrawBounds } from "../../utils/calcDrawBounds";
 
 // Default circumscribed-circle radius and vertex count for a polygon
 const POLYGON_RADIUS = 60;

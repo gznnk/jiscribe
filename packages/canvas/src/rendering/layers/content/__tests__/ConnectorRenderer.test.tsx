@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import { ARROW_SIZE } from "@jiscribe/doc/model/objects/arrow/arrowHeadDimensions";
 import type { ArrowType } from "@jiscribe/doc/model/objects/types/ArrowType";
+import { ARROW_SIZE } from "@jiscribe/doc/rules/arrow/arrowHeadDimensions";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";

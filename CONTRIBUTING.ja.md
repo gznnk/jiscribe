@@ -113,7 +113,7 @@ e2e スイート全体は重い。`main` を対象とした Pull Request では 
 - **import はパッケージルート経由で。** `@jiscribe/geometry` を使い、
   `@jiscribe/geometry/src/...` は使わない。
 - **Doc↔State 境界で二重キャストをしない。** `packages/canvas/src/states` と
-  `packages/doc/src/{model,plugin,parse}` の配下では `as unknown as` を禁止して
+  `packages/doc/src/{model,rules,plugin,registries,parse}` の配下では `as unknown as` を禁止して
   いる。代わりに `rebrand<T>()` を使うこと。
 
 ## 書く前に再利用する

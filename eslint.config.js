@@ -72,7 +72,7 @@ const controllerLayerFences = CONTROLLER_LAYERS.slice(0, -1).map(
 				{
 					patterns: [
 						{
-							// A layer name can recur inside a package path (`@jiscribe/doc/text/style/…`);
+							// A layer name can recur inside a package path (`@jiscribe/doc/rules/text/style/…`);
 							// the fences are about this package's own layers only.
 							group: [
 								...CONTROLLER_LAYERS.slice(i + 1).map((up) => `**/${up}/**`),
@@ -520,6 +520,7 @@ export default tseslint.config(
 		files: [
 			"packages/canvas/src/states/**",
 			"packages/doc/src/model/**",
+			"packages/doc/src/rules/**",
 			"packages/doc/src/plugin/**",
 			"packages/doc/src/registries/**",
 			"packages/doc/src/parse/**",

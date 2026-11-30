@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import type { ObjectFeatures } from "../../model/objects/types/ObjectFeatures";
+import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextRegion";
 import { builtinObjectDocDefinitions } from "../builtinObjectDocDefinitions";
 import type { ObjectDocDefinition } from "../ObjectDocDefinition";
-import { calcFullBoxTextRegion } from "../ObjectDocTextRegion";
 import { resolveDocDefinitions } from "../resolveDocDefinitions";
 
 /** A caption-bearing type as a plugin would hand it in, with `extra` laid over it. */

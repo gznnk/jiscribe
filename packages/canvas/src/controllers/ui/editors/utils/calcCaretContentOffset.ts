@@ -1,9 +1,9 @@
 import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
 import { sliceRichText } from "@jiscribe/doc/model/objects/types/text/RichText";
 import type { TextAlign } from "@jiscribe/doc/model/objects/types/text/TextAlign";
-import { layoutVisualLines } from "@jiscribe/doc/text/layout/layoutVisualLines";
-import { measureTextWidth } from "@jiscribe/doc/text/layout/measureTextWidth";
-import type { TextMeasureFont } from "@jiscribe/doc/text/measure/TextMeasureFont";
+import { layoutVisualLines } from "@jiscribe/doc/rules/text/layout/layoutVisualLines";
+import { measureTextWidth } from "@jiscribe/doc/rules/text/layout/measureTextWidth";
+import type { TextMeasureFont } from "@jiscribe/doc/rules/text/measure/TextMeasureFont";
 
 /** What the caret's place in the text is read from; see calcCaretContentOffset. */
 export type CaretContentOffsetParams = {

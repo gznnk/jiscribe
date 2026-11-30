@@ -277,10 +277,8 @@ export type {
 // `CanvasRegistries["objectTextStyleDefaults"]`.
 export type { TextSlotStyle } from "@jiscribe/doc/model/objects/types/text/TextSlot";
 export { resolveTextSlotStyle } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-export type {
-	ObjectTextSlotStyleDefaults,
-	ObjectTextStyleDefaultsRegistry,
-} from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
+export type { ObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
+export type { ObjectTextSlotStyleDefaults } from "@jiscribe/doc/plugin/ObjectTextSlotStyleDefaults";
 // Per-type stroke / fill defaults: the registry a canvas resolves an unset
 // stroke, width, dash or fill through, reachable as
 // `CanvasRegistries["objectShapeStyleDefaults"]`.
@@ -288,7 +286,7 @@ export type { ObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries/
 export type {
 	ObjectShapeStyleDefaults,
 	ResolvedShapeStyle,
-} from "@jiscribe/doc/model/objects/utils/shapeStyleFallback";
+} from "@jiscribe/doc/rules/style/shapeStyleFallback";
 export type {
 	ObjectTextEditOverflowResolver,
 	TextEditOverflow,

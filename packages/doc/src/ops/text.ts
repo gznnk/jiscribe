@@ -1,7 +1,6 @@
 import { DocOperationError, TextKeptInOwnFieldsError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
-import { type ObjectRecord, requireObject } from "./utils/objectAccess";
-import { type DocDefinitions, isConnectorObject } from "./utils/objectGeometry";
+import { requireObject } from "./utils/objectAccess";
 import {
 	readConnectorLabelText,
 	readTextSlots,
@@ -9,6 +8,7 @@ import {
 	requireTextSlotId,
 } from "./utils/textFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
+import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import type { InlineTextStyle } from "../model/objects/types/text/InlineTextStyle";
 import { TEXT_INLINE_STYLE_KEYS } from "../model/objects/types/text/InlineTextStyle";
 import type {
@@ -28,6 +28,8 @@ import {
 import type { TextType } from "../model/objects/types/text/TextType";
 import { isSingleBodyText } from "../model/objects/types/text/TextType";
 import { pickDefined } from "../model/objects/utils/pickDefined";
+import { type DocDefinitions } from "../plugin/DocDefinitions";
+import { isConnectorObject } from "../rules/connector/isConnectorObject";
 
 /**
  * The new text for a body that may be styled per range: the characters the

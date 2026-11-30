@@ -8,13 +8,13 @@ import {
 	hasRootTextField,
 	isCaptionText,
 } from "@jiscribe/doc/model/objects/types/text/TextType";
-import { collectStyleKeys } from "@jiscribe/doc/model/objects/utils/collectStyleKeys";
 import { builtinObjectDocDefinitions } from "@jiscribe/doc/plugin/builtinObjectDocDefinitions";
-import { resolveAutoHeightPaddingEm } from "@jiscribe/doc/text/block/autoHeightComfortPadding";
+import { collectStyleKeys } from "@jiscribe/doc/rules/style/collectStyleKeys";
+import { resolveAutoHeightPaddingEm } from "@jiscribe/doc/rules/text/block/autoHeightComfortPadding";
 import {
 	calcLabelTextRegion,
 	calcLabelTextVisualBounds,
-} from "@jiscribe/doc/text/label/calcLabelTextRegion";
+} from "@jiscribe/doc/rules/text/label/calcLabelTextRegion";
 import type { Dimensions } from "@jiscribe/geometry";
 
 import type { CanvasRegistries } from "./CanvasRegistries";

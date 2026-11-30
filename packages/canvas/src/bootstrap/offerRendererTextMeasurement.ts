@@ -4,7 +4,7 @@
 // host's code runs — which is what a document opened and measured before the
 // Canvas is ever mounted depends on.
 
-import { offerTextMeasurement } from "@jiscribe/doc/text/measure/textMeasurementSlot";
+import { offerTextMeasurement } from "@jiscribe/doc/rules/text/measure/textMeasurementSlot";
 
 import { createRendererTextMeasurement } from "./rendererTextMeasurement";
 

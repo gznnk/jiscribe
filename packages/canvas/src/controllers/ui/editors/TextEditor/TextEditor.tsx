@@ -3,7 +3,7 @@ import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
 import { isSameRichText } from "@jiscribe/doc/model/objects/types/text/RichText";
 import type { TextAlign } from "@jiscribe/doc/model/objects/types/text/TextAlign";
 import type { VerticalAlign } from "@jiscribe/doc/model/objects/types/text/VerticalAlign";
-import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/text/style/textStyleFallback";
+import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/rules/text/style/textStyleFallback";
 import type { BoundingBox } from "@jiscribe/geometry";
 import {
 	calcAffineTransformedPoint,

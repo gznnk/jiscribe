@@ -22,7 +22,7 @@ export type { PointObjectSizeCalculator } from "./model/objects/utils/createPoin
 // `ObjectDocDefinition.bounds`: the center the corner puts the measured box at,
 // and the guard that reads a coordinate the document left out — or wrote as
 // something else — as the origin instead of carrying NaN into the box.
-export { calcPointDocCenter } from "./model/objects/utils/pointDocDrawnTopLeft";
+export { calcPointDocCenter } from "./rules/geometry/pointDocDrawnTopLeft";
 export { numberOverride } from "./model/objects/utils/numberOverride";
 
 // The doc-side parts a point type's own mapper is assembled from, that family
@@ -30,19 +30,19 @@ export { numberOverride } from "./model/objects/utils/numberOverride";
 // box itself: the field names of the style groups its features enable, which is
 // the single answer to which names pass between doc and state untouched, and the
 // rounding a coordinate or a size written back to a doc goes through.
-export { collectStyleKeys } from "./model/objects/utils/collectStyleKeys";
+export { collectStyleKeys } from "./rules/style/collectStyleKeys";
 export {
 	roundDocCoordinate,
 	roundDocSize,
-} from "./model/objects/utils/roundDocNumbers";
+} from "./rules/rounding/roundDocNumbers";
 
 // The bounds+minSize guard every `createDocFromBounds` needs, for shapes that
 // cannot use createFrameObjectFactory (center origin, vertex lists).
 export {
 	calcDrawBounds,
 	DEFAULT_MIN_DRAW_SIZE,
-} from "./model/objects/utils/calcDrawBounds";
-export type { DrawBounds } from "./model/objects/utils/calcDrawBounds";
+} from "./rules/geometry/calcDrawBounds";
+export type { DrawBounds } from "./rules/geometry/calcDrawBounds";
 
 export { createFrameDocValidator } from "./model/objects/validators/createFrameDocValidator";
 export { validateOptionalNumber } from "./model/objects/validators/fields/validateNumberFields";
@@ -86,7 +86,7 @@ export type {
 // declares one. A host resolving a slot's typography itself — a headless
 // measurement is the case in hand — needs the same last resort the drawing uses,
 // or it measures at a size nothing is drawn at.
-export { TEXT_STYLE_FALLBACK } from "./text/style/textStyleFallback";
+export { TEXT_STYLE_FALLBACK } from "./rules/text/style/textStyleFallback";
 // What a connector label is drawn with where the doc sets none, for the same
 // headless host measuring a label at the size the canvas draws it.
 export { CONNECTOR_LABEL_DEFAULTS } from "./model/objects/connector/ConnectorDoc";
@@ -94,15 +94,15 @@ export { CONNECTOR_LABEL_DEFAULTS } from "./model/objects/connector/ConnectorDoc
 // The stroke / fill counterpart: the last resort ObjectShapeStyleDefaultsRegistry
 // resolves to, for a host that shows a shape style with nothing selected to
 // resolve it from.
-export { SHAPE_STYLE_FALLBACK } from "./model/objects/utils/shapeStyleFallback";
+export { SHAPE_STYLE_FALLBACK } from "./rules/style/shapeStyleFallback";
 // The order a style field is resolved in (own, then the type's, then the last
 // resort), for a headless host sizing what the canvas draws from a definition.
-export { resolveShapeStyle } from "./model/objects/utils/shapeStyleFallback";
+export { resolveShapeStyle } from "./rules/style/shapeStyleFallback";
 
 // line-height shared by display (TextOverlayFrame) and editing (TextEditor). Shapes that
 // carry their own per-row dimensions must derive row height from this value, or their rows
 // drift from the rendered line height.
-export { TEXT_LINE_HEIGHT } from "./text/layout/textLineHeight";
+export { TEXT_LINE_HEIGHT } from "./rules/text/layout/textLineHeight";
 
 // Inner padding of the box the canvas draws text in. Shapes that size a text box
 // themselves must reserve this much, or the padding the CSS applies eats into the
@@ -110,7 +110,7 @@ export { TEXT_LINE_HEIGHT } from "./text/layout/textLineHeight";
 export {
 	TEXT_BOX_PADDING_X,
 	TEXT_BOX_PADDING_Y,
-} from "./text/block/textBoxPadding";
+} from "./rules/text/block/textBoxPadding";
 
 // The slot id of a single-body type's one text (`text: "body"` / `"source"` / `"label"` / `"innerLabel"`),
 // for a headless consumer resolving a type's text region
@@ -121,7 +121,7 @@ export { BODY_TEXT_SLOT_ID } from "./model/objects/types/text/TextSlot";
 // Where the text-style defaults of a type come from, for a headless consumer
 // that resolves a slot's styling itself: the registry the canvas fills is a
 // rendering-side thing, and this is the reading that fills it.
-export { extractTextSlotStyleDefaults } from "./registries/ObjectTextStyleDefaultsRegistry";
+export { extractTextSlotStyleDefaults } from "./rules/text/style/textSlotStyleDefaults";
 
 // Text measurement, which the wrapping and the box sizes both follow from. Headless
 // because it needs no DOM of its own: layoutVisualLines reproduces the display-side
@@ -136,44 +136,44 @@ export { extractTextSlotStyleDefaults } from "./registries/ObjectTextStyleDefaul
 export {
 	AUTO_HEIGHT_COMFORT_PADDING_EM,
 	resolveAutoHeightPaddingEm,
-} from "./text/block/autoHeightComfortPadding";
-export { calcAutoShapeHeight } from "./text/block/calcAutoShapeHeight";
-export type { AutoHeightShape } from "./text/block/calcAutoShapeHeight";
-export { calcTextContentBox } from "./text/block/calcTextContentBox";
+} from "./rules/text/block/autoHeightComfortPadding";
+export { calcAutoShapeHeight } from "./rules/text/block/calcAutoShapeHeight";
+export type { AutoHeightShape } from "./rules/text/block/calcAutoShapeHeight";
+export { calcTextContentBox } from "./rules/text/block/calcTextContentBox";
 // The one place the two vertical bases are told apart, shared so that the
 // overlay, the editor, image export and the fit checks place a body alike.
-export { applyTextVerticalBasis } from "./text/block/applyTextVerticalBasis";
+export { applyTextVerticalBasis } from "./rules/text/block/applyTextVerticalBasis";
 // The box a text takes when the width is given and the height follows from the
 // lines it wraps into — the one place the text padding is added to those lines. A
 // shape sizing a text box from its own content (a table row's height) takes the
 // box from here instead of restating the padding around calcVisualTextHeight,
 // which puts the same rule in two places.
-export { calcWrappedTextBlockSize } from "./text/block/calcWrappedTextBlockSize";
-export { calcVisualLineCount } from "./text/layout/calcVisualLineCount";
-export { calcVisualTextHeight } from "./text/layout/calcVisualTextHeight";
-export { layoutVisualLines } from "./text/layout/layoutVisualLines";
-export { measureTextWidth } from "./text/layout/measureTextWidth";
-export type { VisualLine } from "./text/layout/VisualLine";
-export type { TextMeasureFont } from "./text/measure/TextMeasureFont";
-export { createEstimateTextMeasurement } from "./text/measure/TextMeasurement";
+export { calcWrappedTextBlockSize } from "./rules/text/block/calcWrappedTextBlockSize";
+export { calcVisualLineCount } from "./rules/text/layout/calcVisualLineCount";
+export { calcVisualTextHeight } from "./rules/text/layout/calcVisualTextHeight";
+export { layoutVisualLines } from "./rules/text/layout/layoutVisualLines";
+export { measureTextWidth } from "./rules/text/layout/measureTextWidth";
+export type { VisualLine } from "./rules/text/layout/VisualLine";
+export type { TextMeasureFont } from "./rules/text/measure/TextMeasureFont";
+export { createEstimateTextMeasurement } from "./rules/text/measure/TextMeasurement";
 export type {
 	TextMeasurement,
 	TextMeasurementSource,
-} from "./text/measure/TextMeasurement";
+} from "./rules/text/measure/TextMeasurement";
 export {
 	advanceTextMeasurementGeneration,
 	offerTextMeasurement,
 	readTextMeasurementGeneration,
 	resetTextMeasurementForTests,
-} from "./text/measure/textMeasurementSlot";
-export type { TextWidthMeasurer } from "./text/measure/textWidthMeasurer";
+} from "./rules/text/measure/textMeasurementSlot";
+export type { TextWidthMeasurer } from "./rules/text/measure/textWidthMeasurer";
 
 // A connector's drawn path from the document alone, for a headless check that
 // looks at how the line runs (`@jiscribe/doc-tools`'s diagnoseDoc): the frame each
 // owner is drawn in and the path resolved through the same steps the canvas draws
 // it by.
-export { calcObjectTransformedFrame } from "./ops/utils/objectFrame";
-export { resolveConnectorDocPath } from "./ops/utils/connectorPath";
+export { calcObjectTransformedFrame } from "./rules/geometry/calcObjectTransformedFrame";
+export { resolveConnectorDocPath } from "./rules/connector/resolveConnectorDocPath";
 
 // How far each arrowhead runs from its tip, and the path its line is drawn and
 // the head aimed along (near-identical points collapsed), which the canvas draws
@@ -182,9 +182,9 @@ export { resolveConnectorDocPath } from "./ops/utils/connectorPath";
 export {
 	calcArrowHeadLength,
 	readArrowExtent,
-} from "./model/objects/arrow/arrowExtents";
+} from "./rules/arrow/arrowExtents";
 export {
 	calcArrowHeadRadians,
 	resolveArrowHeadPath,
-} from "./model/objects/arrow/arrowHeadAim";
-export type { ArrowExtent } from "./model/objects/arrow/arrowHeadDimensions";
+} from "./rules/arrow/arrowHeadAim";
+export type { ArrowExtent } from "./rules/arrow/arrowHeadDimensions";

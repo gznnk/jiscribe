@@ -1,7 +1,7 @@
 import { POLYLINE_DOC_DEFAULTS } from "./PolylineDoc";
+import { DEFAULT_MIN_DRAW_SIZE } from "../../../../rules/geometry/calcDrawBounds";
 import type { ObjectDoc } from "../../base/ObjectDoc";
 import type { ObjectFactory } from "../../types/ObjectFactory";
-import { DEFAULT_MIN_DRAW_SIZE } from "../../utils/calcDrawBounds";
 
 // Default half-width for a polyline (a symmetric horizontal two-point line)
 const POLYLINE_HALF_WIDTH = 80;

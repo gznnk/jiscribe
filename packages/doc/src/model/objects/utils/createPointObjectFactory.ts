@@ -1,7 +1,7 @@
 import type { Dimensions } from "@jiscribe/geometry";
 
-import { calcPointDocDrawnTopLeft } from "./pointDocDrawnTopLeft";
-import { roundDocCoordinate } from "./roundDocNumbers";
+import { calcPointDocDrawnTopLeft } from "../../../rules/geometry/pointDocDrawnTopLeft";
+import { roundDocCoordinate } from "../../../rules/rounding/roundDocNumbers";
 import type { ObjectDoc } from "../base/ObjectDoc";
 import type { ObjectFactory } from "../types/ObjectFactory";
 

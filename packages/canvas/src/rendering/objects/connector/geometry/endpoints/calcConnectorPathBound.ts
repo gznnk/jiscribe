@@ -1,5 +1,5 @@
-import { isConnectorDrawnOrthogonal } from "@jiscribe/doc/model/objects/connector/isConnectorDrawnOrthogonal";
-import { resolveConnectorEnds } from "@jiscribe/doc/model/objects/connector/resolveConnectorEnds";
+import { isConnectorDrawnOrthogonal } from "@jiscribe/doc/rules/connector/isConnectorDrawnOrthogonal";
+import { resolveConnectorEnds } from "@jiscribe/doc/rules/connector/resolveConnectorEnds";
 import { calcPolyBoundingBox, type BoundingBox } from "@jiscribe/geometry";
 
 import { readEndpointOwnerShape } from "./resolveConnectorPoints";

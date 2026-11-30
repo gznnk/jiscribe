@@ -53,7 +53,7 @@ The Doc model is **not** in this package. It lives in `@jiscribe/doc`
 validation), `plugin/` (`ObjectDocDefinition` / `CanvasDocPlugin` /
 `resolveDocDefinitions` / `ObjectDocValidatorRegistry` / `ObjectFactoryRegistry`, …),
 `parse/` (`createCanvasParser` / `checkStructure` / `checkSemantics`, …), `ops/`
-(`createDocOps`), `text/` (text measurement) and `file/` (`.jis.png` / `.jis.svg`
+(`createDocOps`), `rules/` (the calculations canvas and headless share: text measurement, connector and arrow geometry, stacking order, …) and `file/` (`.jis.png` / `.jis.svg`
 source embedding). Take all of it from `@jiscribe/doc` — see
 [`packages/doc/README.md`](../../doc/README.md).
 

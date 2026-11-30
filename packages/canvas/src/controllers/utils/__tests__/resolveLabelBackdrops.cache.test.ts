@@ -1,4 +1,4 @@
-import { advanceTextMeasurementGeneration } from "@jiscribe/doc/text/measure/textMeasurementSlot";
+import { advanceTextMeasurementGeneration } from "@jiscribe/doc/rules/text/measure/textMeasurementSlot";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";

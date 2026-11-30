@@ -5,17 +5,17 @@ import {
 	collectObjectIds,
 	dropEmptyGroups,
 	type ObjectLocation,
-	type ObjectRecord,
-	readChildren,
 	rejectIds,
 	requireGroup,
 	requireObject,
 	requireObjects,
 } from "./utils/objectAccess";
-import { isConnectorObject } from "./utils/objectGeometry";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
+import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import { GroupFeatures } from "../model/objects/primitives/group/GroupDoc";
+import { readChildren } from "../model/objects/primitives/group/readChildren";
+import { isConnectorObject } from "../rules/connector/isConnectorObject";
 
 /**
  * {@link requireGroup} that also refuses a turned group.

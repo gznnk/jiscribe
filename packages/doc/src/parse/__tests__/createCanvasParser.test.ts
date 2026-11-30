@@ -4,7 +4,7 @@ import type { ObjectDocValidator } from "../../model/objects/validators/ObjectDo
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
 import { builtinObjectDocDefinitions } from "../../plugin/builtinObjectDocDefinitions";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
-import { calcFullBoxTextRegion } from "../../plugin/ObjectDocTextRegion";
+import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextRegion";
 import type { CanvasParseResult } from "../createCanvasParser";
 import { createCanvasParser } from "../createCanvasParser";
 

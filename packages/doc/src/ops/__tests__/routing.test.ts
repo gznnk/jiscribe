@@ -14,7 +14,7 @@ import {
 } from "./support/pluginFixtures";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ConnectorDoc } from "../../model/objects/connector/ConnectorDoc";
-import { calcLabelTextRegion } from "../../text/label/calcLabelTextRegion";
+import { calcLabelTextRegion } from "../../rules/text/label/calcLabelTextRegion";
 import { createDocOps } from "../createDocOps";
 import { DocOperationError } from "../errors";
 import { measureLabelBox } from "../utils/connectorLabelBox";

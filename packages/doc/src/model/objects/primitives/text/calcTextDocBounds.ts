@@ -2,8 +2,8 @@ import { convertFrameToRect } from "@jiscribe/geometry";
 
 import { measureTextSize } from "./measureTextSize";
 import type { ObjectDocBoundsCalculator } from "../../../../plugin/ObjectDocBounds";
+import { calcPointDocCenter } from "../../../../rules/geometry/pointDocDrawnTopLeft";
 import { numberOverride } from "../../utils/numberOverride";
-import { calcPointDocCenter } from "../../utils/pointDocDrawnTopLeft";
 
 /**
  * The box a text doc draws: the text's own extent, pinned by the drawn corner the

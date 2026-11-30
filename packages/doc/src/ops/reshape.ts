@@ -2,19 +2,14 @@ import type { Point } from "@jiscribe/geometry";
 
 import { DocOperationError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
-import {
-	type ObjectRecord,
-	requireObject,
-	requireObjects,
-} from "./utils/objectAccess";
-import {
-	type DocDefinitions,
-	isConnectorObject,
-	rotateObject,
-} from "./utils/objectGeometry";
-import { requirePolyPoints } from "./utils/polyFields";
+import { requireObject, requireObjects } from "./utils/objectAccess";
+import { rotateObject } from "./utils/objectGeometry";
 import { requireRotationDegrees } from "./utils/transformFields";
+import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
+import { type DocDefinitions } from "../plugin/DocDefinitions";
+import { requirePolyPoints } from "./utils/polyFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
+import { isConnectorObject } from "../rules/connector/isConnectorObject";
 
 /** A poly shape cleared for reshaping, with the vertex list the doc is to own. */
 type PointsPlan = { object: ObjectRecord; points: Point[] };

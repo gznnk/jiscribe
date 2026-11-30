@@ -4,7 +4,7 @@ import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
 import type { TextSlot } from "@jiscribe/doc/model/objects/types/text/TextSlot";
 import { isTextRows } from "@jiscribe/doc/model/objects/types/text/TextSlot";
 import type { ObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
-import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/text/style/textStyleFallback";
+import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/rules/text/style/textStyleFallback";
 
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isTextStyleState } from "../../states/objects/base/TextStyleState";

@@ -21,7 +21,7 @@ import {
 	slantedDefinition,
 	tippedDefinition,
 } from "./support/pluginFixtures";
-import { calcLabelTextRegion } from "../../text/label/calcLabelTextRegion";
+import { calcLabelTextRegion } from "../../rules/text/label/calcLabelTextRegion";
 
 describe("layoutObjects", () => {
 	/** Three boxes scattered out of order, joined a → b → c with ends on arbitrary points. */

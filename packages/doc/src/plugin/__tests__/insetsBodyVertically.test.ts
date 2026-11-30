@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 
 import { insetsBodyVertically } from "../../../testing/insetsBodyVertically";
 import { isSingleBodyText } from "../../model/objects/types/text/TextType";
+import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextRegion";
 import { builtinObjectDocDefinitions } from "../builtinObjectDocDefinitions";
 import type { ObjectDocDefinition } from "../ObjectDocDefinition";
-import { calcFullBoxTextRegion } from "../ObjectDocTextRegion";
 
 /**
  * {@link builtinObjectDocDefinitions} is inferred as a union of per-type literal

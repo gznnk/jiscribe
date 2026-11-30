@@ -1,7 +1,7 @@
 import {
 	CROW_FOOT_ONE_MANY_BAR_DISTANCE,
 	CROW_FOOT_ONE_MANY_INSET,
-} from "@jiscribe/doc/model/objects/arrow/arrowHeadDimensions";
+} from "@jiscribe/doc/rules/arrow/arrowHeadDimensions";
 import { radiansToDegrees } from "@jiscribe/geometry";
 import type React from "react";
 import { memo } from "react";

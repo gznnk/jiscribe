@@ -9,8 +9,8 @@ import {
 	isBlockLayoutText,
 } from "./utils/extraFields";
 import { type AllocateId, createIdAllocator } from "./utils/ids";
-import type { ObjectRecord } from "./utils/objectAccess";
-import type { DocDefinitions } from "./utils/objectGeometry";
+import type { ObjectRecord } from "../model/objects/base/ObjectRecord";
+import type { DocDefinitions } from "../plugin/DocDefinitions";
 import { requireValidObjectDoc } from "./utils/objectValidation";
 import { requirePolyPoints } from "./utils/polyFields";
 import {
@@ -28,9 +28,9 @@ import {
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import type { TextLayout } from "../model/objects/types/text/TextLayout";
-import { calcPointDocCenter } from "../model/objects/utils/pointDocDrawnTopLeft";
 import type { ObjectDocDefinition } from "../plugin/ObjectDocDefinition";
-import { supportsAutoHeight } from "../plugin/supportsAutoHeight";
+import { calcPointDocCenter } from "../rules/geometry/pointDocDrawnTopLeft";
+import { supportsAutoHeight } from "../rules/text/block/supportsAutoHeight";
 
 /**
  * Where and how big the new object is, plus any styling to give it on the spot and any

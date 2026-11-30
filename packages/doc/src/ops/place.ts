@@ -6,21 +6,21 @@ import { isBlockLayoutText } from "./utils/extraFields";
 import { requireFiniteNumber } from "./utils/numberArgs";
 import {
 	findRepeatedIds,
-	type ObjectRecord,
-	readChildren,
 	rejectIds,
 	requireObject,
 	requireObjects,
 } from "./utils/objectAccess";
 import {
-	type DocDefinitions,
 	requireObjectBounds,
 	requireResizableObject,
 	scaleObject,
 	translateObject,
 } from "./utils/objectGeometry";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
-import { supportsAutoHeight } from "../plugin/supportsAutoHeight";
+import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
+import { readChildren } from "../model/objects/primitives/group/readChildren";
+import { type DocDefinitions } from "../plugin/DocDefinitions";
+import { supportsAutoHeight } from "../rules/text/block/supportsAutoHeight";
 
 /** Position an object is moved to, as the top-left of its bounding box. */
 export type SetPositionParams = {

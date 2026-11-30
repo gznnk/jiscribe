@@ -1,8 +1,8 @@
 import type { Dimensions } from "@jiscribe/geometry";
 
 import { TEXT_DOC_DEFAULTS } from "./TextDoc";
-import { calcTextObjectFrameSize } from "../../../../text/object/calcTextObjectFrameSize";
-import { resolveDocBodyFont } from "../../../../text/object/resolveDocBodyFont";
+import { calcTextObjectFrameSize } from "../../../../rules/text/object/calcTextObjectFrameSize";
+import { resolveDocBodyFont } from "../../../../rules/text/object/resolveDocBodyFont";
 import { isRichText } from "../../types/text/RichText";
 
 /**

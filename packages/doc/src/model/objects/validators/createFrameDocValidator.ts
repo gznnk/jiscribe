@@ -13,8 +13,8 @@ import {
 } from "./fieldGroups/validateTextFields";
 import { validateTransformFields } from "./fieldGroups/validateTransformFields";
 import type { ObjectDocValidator } from "./ObjectDocValidator";
-import type { AutoHeightDeclaration } from "../../../plugin/supportsAutoHeight";
-import { supportsAutoHeight } from "../../../plugin/supportsAutoHeight";
+import type { AutoHeightDeclaration } from "../../../rules/text/block/supportsAutoHeight";
+import { supportsAutoHeight } from "../../../rules/text/block/supportsAutoHeight";
 import type { ObjectFeatures } from "../types/ObjectFeatures";
 import { hasLabelFill, isCaptionText } from "../types/text/TextType";
 

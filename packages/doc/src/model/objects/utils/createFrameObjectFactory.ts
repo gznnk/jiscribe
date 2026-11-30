@@ -1,5 +1,5 @@
-import { calcDrawBounds } from "./calcDrawBounds";
 import { numberOverride } from "./numberOverride";
+import { calcDrawBounds } from "../../../rules/geometry/calcDrawBounds";
 import type { ObjectDoc } from "../base/ObjectDoc";
 import type { ObjectFactory } from "../types/ObjectFactory";
 

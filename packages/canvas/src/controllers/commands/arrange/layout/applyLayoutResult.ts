@@ -1,13 +1,4 @@
-import {
-	type EdgeAnchorOutlineShape,
-	calcEdgeAnchorOutlineRanges,
-} from "@jiscribe/doc/model/objects/connector/calcEdgeAnchorOutlineRange";
 import { CONNECTOR_LABEL_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import {
-	calcAnchorRegionBodyRanges,
-	toAnchorRegionSidePosition,
-	toBoxSidePosition,
-} from "@jiscribe/doc/model/objects/connector/convertEdgeAnchorRatio";
 import {
 	type OwnedEndpointRef,
 	isOnDeclaredConnectPoint,
@@ -15,10 +6,19 @@ import {
 } from "@jiscribe/doc/model/objects/types/EndpointRef";
 import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
 import {
+	type EdgeAnchorOutlineShape,
+	calcEdgeAnchorOutlineRanges,
+} from "@jiscribe/doc/rules/connector/calcEdgeAnchorOutlineRange";
+import {
+	calcAnchorRegionBodyRanges,
+	toAnchorRegionSidePosition,
+	toBoxSidePosition,
+} from "@jiscribe/doc/rules/connector/convertEdgeAnchorRatio";
+import {
 	type ConnectorUnderLabelText,
 	calcLabelTextLayoutMargin,
 	listConnectorsUnderLabelText,
-} from "@jiscribe/doc/text/label/calcLabelTextLayoutMargin";
+} from "@jiscribe/doc/rules/text/label/calcLabelTextLayoutMargin";
 import { isFrame, isTransformedFrame } from "@jiscribe/geometry";
 import type { Frame, Point, Rect, TransformedFrame } from "@jiscribe/geometry";
 import {

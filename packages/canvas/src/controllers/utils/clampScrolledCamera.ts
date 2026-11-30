@@ -1,4 +1,4 @@
-import { PRECISION } from "@jiscribe/doc/model/objects/utils/precision";
+import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
 import { roundToDecimal, type BoundingBox } from "@jiscribe/geometry";
 
 import type { Viewport } from "../../rendering/Viewport";

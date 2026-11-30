@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { RectFeatures } from "../../model/objects/primitives/rect/RectDoc";
 import type { ObjectDocValidator } from "../../model/objects/validators/ObjectDocValidator";
-import { calcFullBoxTextRegion } from "../../plugin/ObjectDocTextRegion";
+import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextRegion";
 import { createDocValidatorRegistry } from "../ObjectDocValidatorRegistry";
 
 const noopValidate: ObjectDocValidator = () => [];

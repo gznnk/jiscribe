@@ -1,6 +1,6 @@
 import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
 import type { TextAlign } from "@jiscribe/doc/model/objects/types/text/TextAlign";
-import type { TextMeasureFont } from "@jiscribe/doc/text/measure/TextMeasureFont";
+import type { TextMeasureFont } from "@jiscribe/doc/rules/text/measure/TextMeasureFont";
 
 import { calcCaretContentOffset } from "./calcCaretContentOffset";
 

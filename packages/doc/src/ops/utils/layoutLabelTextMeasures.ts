@@ -1,19 +1,17 @@
 import type { Rect } from "@jiscribe/geometry";
 import type { LayoutVisualMargin } from "@jiscribe/layout";
 
-import type { ObjectRecord } from "./objectAccess";
-import {
-	type DocDefinitions,
-	readBodyTextStyleDefaults,
-} from "./objectGeometry";
 import { isTransformed } from "./transformFields";
+import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import { isRichText } from "../../model/objects/types/text/RichText";
 import type { TextSlot } from "../../model/objects/types/text/TextSlot";
-import { calcLabelTextLayoutMargin } from "../../text/label/calcLabelTextLayoutMargin";
+import { type DocDefinitions } from "../../plugin/DocDefinitions";
+import { calcLabelTextLayoutMargin } from "../../rules/text/label/calcLabelTextLayoutMargin";
 import {
 	calcLabelTextRegion,
 	isLabelTextDrawn,
-} from "../../text/label/calcLabelTextRegion";
+} from "../../rules/text/label/calcLabelTextRegion";
+import { readBodyTextStyleDefaults } from "../../rules/text/object/readBodyTextStyleDefaults";
 
 /** The object's caption as calcLabelTextLayoutMargin and calcLabelTextRegion take it. */
 const readLabelTextBody = (

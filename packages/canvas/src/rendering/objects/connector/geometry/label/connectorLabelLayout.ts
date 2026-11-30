@@ -2,8 +2,8 @@ import {
 	CONNECTOR_LABEL_DEFAULTS,
 	type ConnectorLabel,
 } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import { calcTextBlockSize } from "@jiscribe/doc/text/block/calcTextBlockSize";
-import type { TextMeasureFont } from "@jiscribe/doc/text/measure/TextMeasureFont";
+import { calcTextBlockSize } from "@jiscribe/doc/rules/text/block/calcTextBlockSize";
+import type { TextMeasureFont } from "@jiscribe/doc/rules/text/measure/TextMeasureFont";
 import type { Point, Rect } from "@jiscribe/geometry";
 
 import { calcConnectorLabelAnchor } from "./calcConnectorLabelAnchor";

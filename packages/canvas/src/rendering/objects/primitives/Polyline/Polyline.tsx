@@ -1,12 +1,12 @@
 import {
 	calcArrowHeadRadians,
 	resolveArrowHeadPath,
-} from "@jiscribe/doc/model/objects/arrow/arrowHeadAim";
-import { calcArrowLineInset } from "@jiscribe/doc/model/objects/arrow/arrowLineInsets";
+} from "@jiscribe/doc/rules/arrow/arrowHeadAim";
+import { calcArrowLineInset } from "@jiscribe/doc/rules/arrow/arrowLineInsets";
 import {
 	calcArrowLineEndWedge,
 	calcArrowOutlineWidth,
-} from "@jiscribe/doc/model/objects/arrow/arrowOutlineThinning";
+} from "@jiscribe/doc/rules/arrow/arrowOutlineThinning";
 import type React from "react";
 import { memo } from "react";
 

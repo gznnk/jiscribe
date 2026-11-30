@@ -1,5 +1,5 @@
 import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import { TEXT_BOX_PADDING_X } from "@jiscribe/doc/text/block/textBoxPadding";
+import { TEXT_BOX_PADDING_X } from "@jiscribe/doc/rules/text/block/textBoxPadding";
 import type React from "react";
 import { memo, useMemo } from "react";
 

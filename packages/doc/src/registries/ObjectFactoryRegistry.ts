@@ -3,7 +3,7 @@ import type { Point } from "@jiscribe/geometry";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import type { ObjectFactory } from "../model/objects/types/ObjectFactory";
 import type { ObjectType } from "../model/objects/types/ObjectType";
-import { DEFAULT_MIN_DRAW_SIZE } from "../model/objects/utils/calcDrawBounds";
+import { DEFAULT_MIN_DRAW_SIZE } from "../rules/geometry/calcDrawBounds";
 
 /**
  * Registry that manages the `ObjectFactory` for each object type.

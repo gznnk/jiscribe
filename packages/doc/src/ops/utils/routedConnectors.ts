@@ -8,11 +8,11 @@ import { buildEndpoint } from "./connectorEndpoints";
 import { measureLabelBox } from "./connectorLabelBox";
 import { readOwnerId } from "./layoutConnectorEnds";
 import type { ObjectLocation } from "./objectAccess";
-import type { DocDefinitions } from "./objectGeometry";
-import type { EdgeAnchorOutlineShape } from "../../model/objects/connector/calcEdgeAnchorOutlineRange";
 import type { ConnectorDoc } from "../../model/objects/connector/ConnectorDoc";
-import { toAnchorRegionSidePosition } from "../../model/objects/connector/convertEdgeAnchorRatio";
 import type { OwnedEndpointRef } from "../../model/objects/types/EndpointRef";
+import type { DocDefinitions } from "../../plugin/DocDefinitions";
+import type { EdgeAnchorOutlineShape } from "../../rules/connector/calcEdgeAnchorOutlineRange";
+import { toAnchorRegionSidePosition } from "../../rules/connector/convertEdgeAnchorRatio";
 
 /** The edge a connector with an owner at both ends is to the layout and to the router. */
 export const buildConnectorGraphEdge = (

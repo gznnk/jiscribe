@@ -1,7 +1,6 @@
 import { DocOperationError } from "./errors";
 import { requireObject } from "./utils/objectAccess";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
-import { mergeViewDoc, type ViewParams } from "../model/canvas/mergeViewDoc";
 import {
 	isViewOpenMode,
 	isViewScrollMode,
@@ -10,10 +9,8 @@ import {
 	type ViewPaddingDoc,
 } from "../model/canvas/ViewDoc";
 import type { MetaDoc } from "../model/objects/base/MetaDoc";
-import {
-	mergeMetaDoc,
-	type MetaParams,
-} from "../model/objects/utils/mergeMetaDoc";
+import { mergeMetaDoc, type MetaParams } from "../rules/meta/mergeMetaDoc";
+import { mergeViewDoc, type ViewParams } from "../rules/view/mergeViewDoc";
 
 /**
  * Set or clear the canvas surface color, mutating `doc` in place.

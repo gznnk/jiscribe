@@ -5,7 +5,7 @@ import {
 } from "@jiscribe/doc/model/objects/types/text/TextSlot";
 import { hasLabelFill } from "@jiscribe/doc/model/objects/types/text/TextType";
 import type { ObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectShapeStyleDefaultsRegistry";
-import { readTextMeasurementGeneration } from "@jiscribe/doc/text/measure/textMeasurementSlot";
+import { readTextMeasurementGeneration } from "@jiscribe/doc/rules/text/measure/textMeasurementSlot";
 import {
 	calcAffineTransformedPoint,
 	calcInverseAffineTransformedPoint,

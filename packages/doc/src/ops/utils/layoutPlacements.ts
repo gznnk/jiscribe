@@ -1,14 +1,13 @@
 import type { Rect } from "@jiscribe/geometry";
 import { type PlacementCandidate, resolvePlacements } from "@jiscribe/layout";
 
-import { type ObjectRecord, readChildren } from "./objectAccess";
-import {
-	type DocDefinitions,
-	getObjectBounds,
-	isConnectorObject,
-	requireObjectBounds,
-} from "./objectGeometry";
+import { requireObjectBounds } from "./objectGeometry";
+import { type ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import { GroupFeatures } from "../../model/objects/primitives/group/GroupDoc";
+import { readChildren } from "../../model/objects/primitives/group/readChildren";
+import { type DocDefinitions } from "../../plugin/DocDefinitions";
+import { isConnectorObject } from "../../rules/connector/isConnectorObject";
+import { getObjectBounds } from "../../rules/geometry/objectBounds";
 
 const isGroupObject = (object: ObjectRecord): boolean =>
 	object.type === GroupFeatures.type;

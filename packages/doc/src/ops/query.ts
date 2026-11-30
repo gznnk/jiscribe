@@ -1,17 +1,18 @@
 import { isRect, type Rect } from "@jiscribe/geometry";
 
 import {
-	type ObjectRecord,
-	readChildren,
 	requireGroup,
 	requireObject,
 	visitObjects,
 } from "./utils/objectAccess";
-import { type DocDefinitions, getObjectBounds } from "./utils/objectGeometry";
 import { readObjectText } from "./utils/textFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
+import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
+import { readChildren } from "../model/objects/primitives/group/readChildren";
 import { ImageFeatures } from "../model/objects/primitives/image/ImageDoc";
+import { type DocDefinitions } from "../plugin/DocDefinitions";
+import { getObjectBounds } from "../rules/geometry/objectBounds";
 
 /**
  * Read one object as it sits in the document.

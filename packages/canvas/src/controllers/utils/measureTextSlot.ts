@@ -3,8 +3,8 @@ import type { ObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/O
 import {
 	TEXT_BOX_PADDING_X,
 	TEXT_BOX_PADDING_Y,
-} from "@jiscribe/doc/text/block/textBoxPadding";
-import { layoutVisualLines } from "@jiscribe/doc/text/layout/layoutVisualLines";
+} from "@jiscribe/doc/rules/text/block/textBoxPadding";
+import { layoutVisualLines } from "@jiscribe/doc/rules/text/layout/layoutVisualLines";
 import {
 	convertBoundingBoxToRect,
 	isTransformedFrame,

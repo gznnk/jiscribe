@@ -35,7 +35,7 @@ export type {
 	ResolvedViewPadding,
 } from "./model/canvas/ViewDoc";
 export { isViewOpenMode, isViewScrollMode } from "./model/canvas/ViewDoc";
-export { resolveViewPadding } from "./model/canvas/resolveViewPadding";
+export { resolveViewPadding } from "./rules/view/resolveViewPadding";
 export type { ObjectDoc } from "./model/objects/base/ObjectDoc";
 // The note a document or an object carries (`meta`), which nothing is drawn from.
 export type { MetaDoc } from "./model/objects/base/MetaDoc";
@@ -177,13 +177,13 @@ export {
 	calcLabelTextRegion,
 	calcLabelTextVisualBounds,
 	LABEL_TEXT_GAP,
-} from "./text/label/calcLabelTextRegion";
-export { calcLabelTextBoxSize } from "./text/label/calcLabelTextBoxSize";
-export { LABEL_TEXT_STYLE_DEFAULTS } from "./text/label/labelTextStyleDefaults";
+} from "./rules/text/label/calcLabelTextRegion";
+export { calcLabelTextBoxSize } from "./rules/text/label/calcLabelTextBoxSize";
+export { LABEL_TEXT_STYLE_DEFAULTS } from "./rules/text/label/labelTextStyleDefaults";
 // The text-region declaration a doc definition carries, and the answer most types
 // give: the whole box.
 export type { ObjectDocTextRegionCalculator } from "./plugin/ObjectDocTextRegion";
-export { calcFullBoxTextRegion } from "./plugin/ObjectDocTextRegion";
+export { calcFullBoxTextRegion } from "./rules/text/block/calcFullBoxTextRegion";
 // The silhouette and the anchor band a doc definition carries, for a type whose
 // outline is not its box: a plugin author implementing one needs the shape of it.
 export type { ObjectDocOutlineCalculator } from "./plugin/ObjectDocOutline";
@@ -195,26 +195,26 @@ export type { ObjectDocOverflowDiagnoser } from "./plugin/ObjectDocOverflow";
 // Whether a type may leave `height` out of the document: the schema generator
 // relaxes the field for exactly these types, and the doc-ops refuse to switch any
 // other.
-export { supportsAutoHeight } from "./plugin/supportsAutoHeight";
-export type { AutoHeightDeclaration } from "./plugin/supportsAutoHeight";
+export { supportsAutoHeight } from "./rules/text/block/supportsAutoHeight";
+export type { AutoHeightDeclaration } from "./rules/text/block/supportsAutoHeight";
 // The rule a point-geometry type is held to: it has to declare as `bounds` the
 // box its doc does not store. Read by the plugin testing kit and by the headless
 // diagnostics.
-export { isMissingBounds } from "./plugin/isMissingBounds";
-export type { BoundsDeclaration } from "./plugin/isMissingBounds";
+export { isMissingBounds } from "./rules/geometry/isMissingBounds";
+export type { BoundsDeclaration } from "./rules/geometry/isMissingBounds";
 // Which connect point ids a connector end may name on an object: what the doc-ops
 // hold a write to, and what the headless diagnostics hold a stored end to.
-export { listConnectPointIds } from "./plugin/listConnectPointIds";
-export type { ConnectPointDeclaration } from "./plugin/listConnectPointIds";
+export { listConnectPointIds } from "./rules/connector/listConnectPointIds";
+export type { ConnectPointDeclaration } from "./rules/connector/listConnectPointIds";
 // The per-slot text-style defaults a `text: "slots"` type declares on its doc
 // definition (`ObjectDocDefinition.textSlotStyleDefaults`).
-export type { ObjectTextSlotStyleDefaults } from "./registries/ObjectTextStyleDefaultsRegistry";
-export { readTextSlotStyleDefaults } from "./registries/ObjectTextStyleDefaultsRegistry";
+export type { ObjectTextSlotStyleDefaults } from "./plugin/ObjectTextSlotStyleDefaults";
+export { readTextSlotStyleDefaults } from "./rules/text/style/textSlotStyleDefaults";
 // The stroke / fill defaults a type declares through its creation defaults, and
 // what one shape's style resolves to once type and last resort are folded in.
-export { extractShapeStyleDefaults } from "./registries/ObjectShapeStyleDefaultsRegistry";
-export type { ObjectShapeStyleDefaults } from "./model/objects/utils/shapeStyleFallback";
-export type { ResolvedShapeStyle } from "./model/objects/utils/shapeStyleFallback";
+export { extractShapeStyleDefaults } from "./rules/style/extractShapeStyleDefaults";
+export type { ObjectShapeStyleDefaults } from "./rules/style/shapeStyleFallback";
+export type { ResolvedShapeStyle } from "./rules/style/shapeStyleFallback";
 export type { CanvasDocPlugin } from "./plugin/CanvasDocPlugin";
 export type { ObjectDocValidator } from "./model/objects/validators/ObjectDocValidator";
 export type { SemanticDiagnostic } from "./model/types/SemanticDiagnostic";

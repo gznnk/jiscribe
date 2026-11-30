@@ -53,7 +53,7 @@ Doc モデルはこのパッケージには**無い**。canvas が依存する `
 （`ObjectDocDefinition` / `CanvasDocPlugin` / `resolveDocDefinitions` /
 `ObjectDocValidatorRegistry` / `ObjectFactoryRegistry` など）・`parse/`
 （`createCanvasParser` / `checkStructure` / `checkSemantics` など）・`ops/`
-（`createDocOps`）・`text/`（テキスト計測）・`file/`（`.jis.png` / `.jis.svg` への
+（`createDocOps`）・`rules/`（canvas と headless が共有する計算: テキスト計測、コネクタと矢じりの幾何、重なり順など）・`file/`（`.jis.png` / `.jis.svg` への
 ソース埋め込み）からなる。いずれも `@jiscribe/doc` から取る →
 [`packages/doc/README.md`](../../doc/README.md)。
 

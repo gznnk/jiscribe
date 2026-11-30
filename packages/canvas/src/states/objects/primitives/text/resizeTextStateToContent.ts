@@ -3,8 +3,8 @@ import {
 	resolveTextSlotStyle,
 	BODY_TEXT_SLOT_ID,
 } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import { PRECISION } from "@jiscribe/doc/model/objects/utils/precision";
-import { calcTextObjectFrameSize } from "@jiscribe/doc/text/object/calcTextObjectFrameSize";
+import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
+import { calcTextObjectFrameSize } from "@jiscribe/doc/rules/text/object/calcTextObjectFrameSize";
 import {
 	calcFrameCenterFromTopLeft,
 	calcFrameKeyPoint,

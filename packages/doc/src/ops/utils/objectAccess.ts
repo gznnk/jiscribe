@@ -1,14 +1,9 @@
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
+import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import { GroupFeatures } from "../../model/objects/primitives/group/GroupDoc";
+import { readChildren } from "../../model/objects/primitives/group/readChildren";
 import { DocOperationError } from "../errors";
-
-/**
- * A doc object seen as a plain record. The doc-ops read and write fields that only
- * some types declare (`x`, `points`, `children`, …), so they work through this rather
- * than through the branded per-type docs.
- */
-export type ObjectRecord = ObjectDoc & Record<string, unknown>;
 
 /** Where an object sits in the tree, so an op can splice or replace it. */
 export type ObjectLocation = {
@@ -17,18 +12,6 @@ export type ObjectLocation = {
 	siblings: ObjectDoc[];
 	/** Index within `siblings`; invalidated by any splice of that array. */
 	index: number;
-};
-
-/**
- * The children of a group, or `[]` for any other object. Only a group's are walked: an
- * object of a type the definitions do not know is held as it is (`OpaqueObjectDoc`), so a
- * `children` array it may carry is part of what it holds rather than objects of the doc.
- */
-export const readChildren = (object: ObjectDoc): ObjectRecord[] => {
-	const children = (object as ObjectRecord).children;
-	return object.type === GroupFeatures.type && Array.isArray(children)
-		? (children as ObjectRecord[])
-		: [];
 };
 
 /**

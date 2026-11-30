@@ -3,8 +3,8 @@ import type { TextDoc } from "@jiscribe/doc/model/objects/primitives/text/TextDo
 import {
 	roundDocCoordinate,
 	roundDocSize,
-} from "@jiscribe/doc/model/objects/utils/roundDocNumbers";
-import { calcTextObjectFrameSize } from "@jiscribe/doc/text/object/calcTextObjectFrameSize";
+} from "@jiscribe/doc/rules/rounding/roundDocNumbers";
+import { calcTextObjectFrameSize } from "@jiscribe/doc/rules/text/object/calcTextObjectFrameSize";
 import {
 	calcFrameCenterFromTopLeft,
 	calcFrameKeyPoint,

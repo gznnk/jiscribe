@@ -1,6 +1,6 @@
 import { ArrowTypes } from "@jiscribe/doc/model/objects/types/ArrowType";
 import type { ArrowType } from "@jiscribe/doc/model/objects/types/ArrowType";
-import { SHAPE_STYLE_FALLBACK } from "@jiscribe/doc/model/objects/utils/shapeStyleFallback";
+import { SHAPE_STYLE_FALLBACK } from "@jiscribe/doc/rules/style/shapeStyleFallback";
 import { memo } from "react";
 
 import type { BuiltinItemProps } from "./BuiltinItemProps";

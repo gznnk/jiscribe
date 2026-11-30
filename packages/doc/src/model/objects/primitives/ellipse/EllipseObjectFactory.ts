@@ -1,7 +1,7 @@
 import { ELLIPSE_DOC_DEFAULTS } from "./EllipseDoc";
+import { calcDrawBounds } from "../../../../rules/geometry/calcDrawBounds";
 import type { ObjectDoc } from "../../base/ObjectDoc";
 import type { ObjectFactory } from "../../types/ObjectFactory";
-import { calcDrawBounds } from "../../utils/calcDrawBounds";
 import { numberOverride } from "../../utils/numberOverride";
 
 export const EllipseObjectFactory: ObjectFactory = {

@@ -33,36 +33,33 @@ import {
 } from "./utils/layoutPlacements";
 import { requireFiniteNumber } from "./utils/numberArgs";
 import {
-	type ObjectRecord,
 	listObjectIdsInTreeOrder,
 	locateObjects,
 	requireObjects,
 	visitObjects,
 } from "./utils/objectAccess";
-import {
-	type DocDefinitions,
-	isConnectorObject,
-	requireObjectBounds,
-	translateObject,
-} from "./utils/objectGeometry";
+import { requireObjectBounds, translateObject } from "./utils/objectGeometry";
 import {
 	buildConnectorGraphEdge,
 	buildRoutedEndpoint,
 	writeRoutedConnector,
 } from "./utils/routedConnectors";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
-import type { EdgeAnchorOutlineShape } from "../model/objects/connector/calcEdgeAnchorOutlineRange";
+import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import type { ConnectorDoc } from "../model/objects/connector/ConnectorDoc";
-import {
-	toAnchorRegionSidePosition,
-	toBoxSidePosition,
-} from "../model/objects/connector/convertEdgeAnchorRatio";
 import {
 	isOnDeclaredConnectPoint,
 	listEdgeAnchoredEnds,
 } from "../model/objects/types/EndpointRef";
-import { roundDocCoordinate } from "../model/objects/utils/roundDocNumbers";
-import { sortEdgesByEndOrder } from "../model/objects/utils/sortEdgesByEndOrder";
+import { type DocDefinitions } from "../plugin/DocDefinitions";
+import type { EdgeAnchorOutlineShape } from "../rules/connector/calcEdgeAnchorOutlineRange";
+import {
+	toAnchorRegionSidePosition,
+	toBoxSidePosition,
+} from "../rules/connector/convertEdgeAnchorRatio";
+import { isConnectorObject } from "../rules/connector/isConnectorObject";
+import { roundDocCoordinate } from "../rules/rounding/roundDocNumbers";
+import { sortEdgesByEndOrder } from "../rules/stacking/sortEdgesByEndOrder";
 
 export type { LayoutDirection } from "@jiscribe/layout";
 

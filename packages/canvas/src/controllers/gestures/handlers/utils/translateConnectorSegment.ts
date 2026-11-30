@@ -2,7 +2,7 @@ import {
 	isFreeEndpointRef,
 	type EndpointRef,
 } from "@jiscribe/doc/model/objects/types/EndpointRef";
-import { PRECISION } from "@jiscribe/doc/model/objects/utils/precision";
+import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
 import { roundToDecimal } from "@jiscribe/geometry";
 import type { Point } from "@jiscribe/geometry";
 

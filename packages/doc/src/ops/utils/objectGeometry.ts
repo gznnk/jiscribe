@@ -1,7 +1,6 @@
 import {
 	calcAffineTransformedPoint,
 	calcBoundingBox,
-	calcPolyBoundingBox,
 	convertBoundingBoxToRect,
 	degreesToRadians,
 	type Dimensions,
@@ -9,198 +8,24 @@ import {
 	type Rect,
 } from "@jiscribe/geometry";
 
-import { type ObjectRecord, readChildren } from "./objectAccess";
 import { applyRotation } from "./transformFields";
-import { ConnectorFeatures } from "../../model/objects/connector/ConnectorDoc";
-import type { GeometryType } from "../../model/objects/types/GeometryType";
-import { isRichText } from "../../model/objects/types/text/RichText";
+import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
+import { readChildren } from "../../model/objects/primitives/group/readChildren";
+import type { DocDefinitions } from "../../plugin/DocDefinitions";
+import { isConnectorObject } from "../../rules/connector/isConnectorObject";
 import {
-	BODY_TEXT_SLOT_ID,
-	type TextSlotStyle,
-} from "../../model/objects/types/text/TextSlot";
-import { isTextVerticalBasis } from "../../model/objects/types/text/TextVerticalBasis";
-import { calcPointDocDrawnTopLeft } from "../../model/objects/utils/pointDocDrawnTopLeft";
-import { readDocTransform } from "../../model/objects/utils/readDocTransform";
-import { roundDocCoordinate } from "../../model/objects/utils/roundDocNumbers";
-import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
-import { supportsAutoHeight } from "../../plugin/supportsAutoHeight";
+	getObjectBounds,
+	readObjectHeight,
+} from "../../rules/geometry/objectBounds";
+import { calcPointDocDrawnTopLeft } from "../../rules/geometry/pointDocDrawnTopLeft";
+import { readDocTransform } from "../../rules/geometry/readDocTransform";
 import {
-	extractTextSlotStyleDefaults,
-	readTextSlotStyleDefaults,
-} from "../../registries/ObjectTextStyleDefaultsRegistry";
-import { resolveAutoHeightPaddingEm } from "../../text/block/autoHeightComfortPadding";
-import { calcAutoShapeHeight } from "../../text/block/calcAutoShapeHeight";
-import type { TextMeasureFont } from "../../text/measure/TextMeasureFont";
-import type { TextMeasurement } from "../../text/measure/TextMeasurement";
-import { adoptTextMeasurement } from "../../text/measure/textMeasurementSlot";
-import { resolveDocBodyFont } from "../../text/object/resolveDocBodyFont";
+	geometryOf,
+	readNumber,
+	readPoints,
+} from "../../rules/geometry/readGeometryFields";
+import { roundDocCoordinate } from "../../rules/rounding/roundDocNumbers";
 import { DocOperationError } from "../errors";
-
-/** Type table every geometry helper resolves `features.geometry` through. */
-export type DocDefinitions = ReadonlyMap<string, ObjectDocDefinition>;
-
-/**
- * True for a connector, whose `points` are the route's waypoints rather than its own
- * shape and whose endpoints follow the objects it joins. Placement ops refuse it.
- */
-export const isConnectorObject = (object: ObjectRecord): boolean =>
-	object.type === ConnectorFeatures.type;
-
-const geometryOf = (
-	object: ObjectRecord,
-	definitions: DocDefinitions,
-): GeometryType | undefined => definitions.get(object.type)?.features.geometry;
-
-const readNumber = (value: unknown): number =>
-	typeof value === "number" && Number.isFinite(value) ? value : 0;
-
-const readPoints = (value: unknown): Point[] =>
-	Array.isArray(value) ? (value as Point[]) : [];
-
-/**
- * The type's own defaults for its body slot, read off its definition in the order the
- * canvas's ObjectTextStyleDefaultsRegistry reads a registered one; undefined for a
- * type that declares none.
- */
-export const readBodyTextStyleDefaults = (
-	definition: ObjectDocDefinition,
-): TextSlotStyle | undefined =>
-	readTextSlotStyleDefaults(
-		extractTextSlotStyleDefaults(definition.features, definition.defaults),
-		BODY_TEXT_SLOT_ID,
-	);
-
-/**
- * Font the body of `object` is measured with: the type's own body defaults resolved
- * into whatever the object states itself ({@link resolveDocBodyFont}), the defaults
- * being the one part of it this layer has to look up.
- */
-const resolveBodyFont = (
-	object: ObjectRecord,
-	definition: ObjectDocDefinition,
-): TextMeasureFont =>
-	resolveDocBodyFont(object, readBodyTextStyleDefaults(definition));
-
-/**
- * Fields of an object that cannot move its derived height, so that changing one
- * does not throw the derivation away ({@link calcDerivationInputs}). Its position
- * is the whole list: the region a type declares is in the shape's own
- * coordinates, taken from its size and the fields its outline reads, and an op
- * that only moves the object leaves every one of those alone.
- */
-const POSITION_FIELDS: ReadonlySet<string> = new Set(["x", "y"]);
-
-/**
- * Everything about `object` the derivation reads, as one string to compare
- * against the string a cached height was derived under. Every field but its
- * position goes in, rather than the handful the shipped types happen to read:
- * `textRegion` takes the whole doc, so a type may read any field it declares,
- * and a field left out here would hand back a height derived before it changed.
- */
-const calcDerivationInputs = (object: ObjectRecord): string =>
-	JSON.stringify(
-		Object.keys(object)
-			.filter((field) => !POSITION_FIELDS.has(field))
-			.sort()
-			.map((field) => [field, object[field]]),
-	);
-
-/**
- * The last height derived for an object, kept against the object itself: the
- * ops mutate the objects they are given in place, so the identity that survives
- * an op is the identity to cache against. Module-level and weak, so an entry
- * lives exactly as long as the document holding the object and no doc has to be
- * closed for it to go.
- *
- * An entry is used only where every input it was derived under still reads the
- * same — the object's own fields, the type's definition, and the adopted
- * measurement — since any of them moving moves the answer. The measurement is
- * held by identity rather than by a version number: it is sealed for the life of
- * the process, so this only ever misses after a test has replaced it.
- */
-const derivedHeightCache = new WeakMap<
-	ObjectRecord,
-	{
-		definition: ObjectDocDefinition;
-		measurement: TextMeasurement;
-		inputs: string;
-		height: number;
-	}
->();
-
-/**
- * Height of a rect-geometry object: the one the document states, or — for an
- * object that states none, which is how the format spells "size this from the
- * text" (`supportsAutoHeight`) — the one its text needs
- * ({@link calcAutoShapeHeight}). The derived height is a function of the text,
- * the width, the styling and the basis its body is placed against, any of which
- * the op about to run may just have
- * changed, so it is re-derived whenever any of them reads differently and only
- * then ({@link derivedHeightCache}) — which is what stops a batch op from
- * measuring the same untouched object once per pass.
- *
- * A derivation that cannot answer — an unknown type, a type whose height is not
- * the text's to decide, or a text that fits at no height at all — reads as 0,
- * which is what a missing number read as before auto height existed.
- */
-const readObjectHeight = (
-	object: ObjectRecord,
-	definitions: DocDefinitions,
-): number => {
-	if (object.height !== undefined) {
-		return readNumber(object.height);
-	}
-	const definition = definitions.get(object.type);
-	// The region test narrows the type only: a type supportsAutoHeight accepts is
-	// a "body" one, which always declares a region (resolveDocDefinitions).
-	if (definition?.textRegion === undefined || !supportsAutoHeight(definition)) {
-		return 0;
-	}
-	const measurement = adoptTextMeasurement();
-	const inputs = calcDerivationInputs(object);
-	const cached = derivedHeightCache.get(object);
-	if (
-		cached !== undefined &&
-		cached.definition === definition &&
-		cached.measurement === measurement &&
-		cached.inputs === inputs
-	) {
-		return cached.height;
-	}
-	const height =
-		calcAutoShapeHeight(
-			{ ...object, width: readNumber(object.width), height: 0 },
-			isRichText(object.text) ? object.text : "",
-			resolveBodyFont(object, definition),
-			definition.textRegion,
-			// An unknown value reads as the default rather than as an error: the ops
-			// also run over objects the parser has not stripped, and the field is a
-			// pure enum there too.
-			isTextVerticalBasis(object.textVerticalBasis)
-				? object.textVerticalBasis
-				: undefined,
-			resolveAutoHeightPaddingEm(definition),
-		) ?? 0;
-	derivedHeightCache.set(object, {
-		definition,
-		measurement,
-		inputs,
-		height,
-	});
-	return height;
-};
-
-/** Smallest box containing all of `boxes`, or null when there are none. */
-export const unionBounds = (boxes: readonly Rect[]): Rect | null => {
-	if (boxes.length === 0) {
-		return null;
-	}
-	const left = Math.min(...boxes.map((box) => box.x));
-	const top = Math.min(...boxes.map((box) => box.y));
-	const right = Math.max(...boxes.map((box) => box.x + box.width));
-	const bottom = Math.max(...boxes.map((box) => box.y + box.height));
-	return { x: left, y: top, width: right - left, height: bottom - top };
-};
 
 /**
  * The box a rect in a shape's local coordinates (its centre the origin) fills in the
@@ -235,89 +60,6 @@ export const calcWorldBoundsOfLocalRect = (
 			scaleY,
 		}),
 	);
-};
-
-/**
- * The box a type's geometry settles on its own, from the fields the doc stores.
- * What a type declaring no `bounds` is measured by; a `geometry: "point"` doc
- * stores no size, so there is nothing here to measure one from.
- */
-const calcDefaultObjectBounds = (
-	object: ObjectRecord,
-	definitions: DocDefinitions,
-): Rect | null => {
-	switch (geometryOf(object, definitions)) {
-		case "rect":
-			return {
-				x: readNumber(object.x),
-				y: readNumber(object.y),
-				width: readNumber(object.width),
-				height: readObjectHeight(object, definitions),
-			};
-		case "ellipse": {
-			const radiusX = readNumber(object.rx);
-			const radiusY = readNumber(object.ry);
-			return {
-				x: readNumber(object.cx) - radiusX,
-				y: readNumber(object.cy) - radiusY,
-				width: radiusX * 2,
-				height: radiusY * 2,
-			};
-		}
-		case "poly": {
-			const box = calcPolyBoundingBox(readPoints(object.points));
-			return box === null
-				? null
-				: {
-						x: box.left,
-						y: box.top,
-						width: box.right - box.left,
-						height: box.bottom - box.top,
-					};
-		}
-		case "point":
-			return null;
-		case "none":
-			return unionBounds(
-				readChildren(object).flatMap((child) => {
-					const childBounds = getObjectBounds(child, definitions);
-					return childBounds === null ? [] : [childBounds];
-				}),
-			);
-		default:
-			return null;
-	}
-};
-
-/**
- * Axis-aligned bounding box of an object in world coordinates, in the same top-left
- * form `addObject` takes. Rotation is ignored: the doc's `rotation` turns the shape
- * around its own centre, and every placement op here works on the untransformed box.
- *
- * A type declaring a box of its own (`ObjectDocDefinition.bounds`) is measured by
- * that declaration; every other type is measured from the fields its geometry
- * stores. A shape that states no `height` is measured at the height its text needs
- * ({@link readObjectHeight}), so it is placed, aligned and distributed by the box it is
- * actually drawn at rather than by a flat one.
- *
- * @param object - Any doc object; a group is measured from its children, which is where
- *   its frame comes from (see GroupDoc)
- * @param definitions - Type table the box declaration, `features.geometry` and a
- *   stated-no-height shape's `textRegion` are read from
- * @returns The box, or null for a connector, an empty group, a type this instance does
- *   not know, and a `geometry: "point"` type declaring no box
- */
-export const getObjectBounds = (
-	object: ObjectRecord,
-	definitions: DocDefinitions,
-): Rect | null => {
-	if (isConnectorObject(object)) {
-		return null;
-	}
-	const declaredBounds = definitions.get(object.type)?.bounds;
-	return declaredBounds === undefined
-		? calcDefaultObjectBounds(object, definitions)
-		: declaredBounds(object);
 };
 
 /** Why {@link getObjectBounds} found no box for `object`, as requireObjectBounds reports it. */

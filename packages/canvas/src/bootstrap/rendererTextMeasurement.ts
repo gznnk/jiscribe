@@ -1,6 +1,6 @@
-import type { TextMeasureFont } from "@jiscribe/doc/text/measure/TextMeasureFont";
-import type { TextMeasurement } from "@jiscribe/doc/text/measure/TextMeasurement";
-import type { TextWidthMeasurer } from "@jiscribe/doc/text/measure/textWidthMeasurer";
+import type { TextMeasureFont } from "@jiscribe/doc/rules/text/measure/TextMeasureFont";
+import type { TextMeasurement } from "@jiscribe/doc/rules/text/measure/TextMeasurement";
+import type { TextWidthMeasurer } from "@jiscribe/doc/rules/text/measure/textWidthMeasurer";
 
 /**
  * The measurement the canvas offers: the browser measuring the very text it is

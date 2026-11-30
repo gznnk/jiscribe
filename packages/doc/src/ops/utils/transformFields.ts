@@ -1,8 +1,8 @@
 import { normalizeAngleDeg } from "@jiscribe/geometry";
 
-import { DocOperationError } from "../errors";
-import type { ObjectRecord } from "./objectAccess";
+import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
+import { DocOperationError } from "../errors";
 
 // The rotation field `setRotation` and `addObject` both write, checked and applied here so
 // neither op restates the other's rules.

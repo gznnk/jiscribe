@@ -7,7 +7,7 @@ import {
 	BODY_TEXT_SLOT_ID,
 	readTextSlotContent,
 } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/text/style/textStyleFallback";
+import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/rules/text/style/textStyleFallback";
 import type { Rect } from "@jiscribe/geometry";
 import type React from "react";
 import { memo } from "react";

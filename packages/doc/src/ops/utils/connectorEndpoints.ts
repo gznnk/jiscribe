@@ -2,7 +2,6 @@ import type { Point } from "@jiscribe/geometry";
 
 import { DocOperationError } from "../errors";
 import { type ObjectLocation, requireLocatedObject } from "./objectAccess";
-import type { DocDefinitions } from "./objectGeometry";
 import type {
 	ConnectPointId,
 	EdgeAnchorSide,
@@ -18,7 +17,8 @@ import {
 	isEdgeAnchorSide,
 	isOwnedEndpointRef,
 } from "../../model/objects/types/EndpointRef";
-import { listConnectPointIds } from "../../plugin/listConnectPointIds";
+import type { DocDefinitions } from "../../plugin/DocDefinitions";
+import { listConnectPointIds } from "../../rules/connector/listConnectPointIds";
 
 /** Which end of a connector an operation is working on; names the parameters in errors. */
 export type ConnectorEnd = "source" | "target";

@@ -1,9 +1,10 @@
 import { DocOperationError } from "./errors";
 import { applyExtraProps, declaresExtraKey } from "./utils/extraFields";
-import { requireObject, type ObjectRecord } from "./utils/objectAccess";
-import type { DocDefinitions } from "./utils/objectGeometry";
+import { requireObject } from "./utils/objectAccess";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
+import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import { isSemanticError } from "../model/types/SemanticDiagnostic";
+import type { DocDefinitions } from "../plugin/DocDefinitions";
 import type { ObjectDocDefinition } from "../plugin/ObjectDocDefinition";
 
 /**

@@ -121,7 +121,7 @@ These are not style preferences — ESLint fails the build on them.
 - **Import through package roots.** `@jiscribe/geometry`, never
   `@jiscribe/geometry/src/...`.
 - **No double casts in the Doc↔State boundary.** `as unknown as` is banned under
-  `packages/canvas/src/states` and `packages/doc/src/{model,plugin,parse}`; use
+  `packages/canvas/src/states` and `packages/doc/src/{model,rules,plugin,registries,parse}`; use
   `rebrand<T>()` instead.
 
 ## Reuse before you write

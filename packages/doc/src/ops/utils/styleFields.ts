@@ -1,5 +1,3 @@
-import type { ObjectRecord } from "./objectAccess";
-import { isConnectorObject } from "./objectGeometry";
 import {
 	ARROW_STYLE_KEYS,
 	type ArrowStyleDoc,
@@ -8,6 +6,7 @@ import {
 	FILL_STYLE_KEYS,
 	type FillStyleDoc,
 } from "../../model/objects/base/FillStyleDoc";
+import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import {
 	RADIUS_STYLE_KEYS,
 	type RadiusStyleDoc,
@@ -48,6 +47,7 @@ import {
 	validateTextSlotStyleFields,
 } from "../../model/objects/validators/fieldGroups/validateTextFields";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
+import { isConnectorObject } from "../../rules/connector/isConnectorObject";
 import { DocOperationError } from "../errors";
 
 /**
