@@ -1,18 +1,29 @@
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
-import { GroupFeatures } from "../../model/objects/primitives/GroupDoc";
+import type { DocDefinitions } from "../../plugin/DocDefinitions";
+import { isFlowObject } from "../../rules/tree/isFlowObject";
+import { isGroupObject } from "../../rules/tree/isGroupObject";
 import { readChildren } from "../../rules/tree/readChildren";
 import { DocOperationError } from "../errors";
 
 /** Where an object sits in the tree, so an op can splice or replace it. */
 export type ObjectLocation = {
 	object: ObjectRecord;
-	/** The array holding it: `doc.root`, or a group's `children`. */
+	/** The array holding it: `doc.root`, or a parent's `children`. */
 	siblings: ObjectDoc[];
 	/** Index within `siblings`; invalidated by any splice of that array. */
 	index: number;
+	/** The parent whose `children` `siblings` is (a group, a flow); undefined at the root. */
+	parent: ObjectRecord | undefined;
 };
+
+/** Whether `location` is directly in a flow's `children`, which is what decides where it is drawn. */
+export const isInFlow = (
+	location: ObjectLocation,
+	definitions: DocDefinitions,
+): boolean =>
+	location.parent !== undefined && isFlowObject(location.parent, definitions);
 
 /**
  * Locate several ids in one walk of the tree, for an op that looks up many objects and
@@ -20,42 +31,43 @@ export type ObjectLocation = {
  *
  * @param doc - Searched but not modified
  * @param wantedIds - Ids to look for; the walk stops as soon as every one is found.
- *   Omitted locates every object in the tree
+ *   Undefined locates every object in the tree
+ * @param definitions - Type table deciding which objects are parents to walk into
  * @returns Each found id with its location; when an id is carried twice, the first in
- *   pre-order (a group before its children). An id no object carries has no entry. The
- *   indexes go stale once a `siblings` array is spliced, the object references do not
+ *   pre-order (a parent before its children). An id no object carries has no entry.
+ *   The indexes go stale once a `siblings` array is spliced, the object references do not
  */
 export const locateObjects = (
 	doc: CanvasDoc,
-	wantedIds?: ReadonlySet<string>,
+	wantedIds: ReadonlySet<string> | undefined,
+	definitions: DocDefinitions,
 ): Map<string, ObjectLocation> => {
 	const locations = new Map<string, ObjectLocation>();
 	const isComplete = (): boolean =>
 		wantedIds !== undefined && locations.size === wantedIds.size;
-	const visit = (siblings: ObjectDoc[]): boolean => {
+	const visit = (
+		siblings: ObjectDoc[],
+		parent: ObjectRecord | undefined,
+	): boolean => {
 		for (let index = 0; index < siblings.length; index += 1) {
-			const object = siblings[index];
+			const object = siblings[index] as ObjectRecord;
 			if (
 				(wantedIds === undefined || wantedIds.has(object.id)) &&
 				!locations.has(object.id)
 			) {
-				locations.set(object.id, {
-					object: object as ObjectRecord,
-					siblings,
-					index,
-				});
+				locations.set(object.id, { object, siblings, index, parent });
 				if (isComplete()) {
 					return true;
 				}
 			}
-			if (visit(readChildren(object))) {
+			if (visit(readChildren(object, definitions), object)) {
 				return true;
 			}
 		}
 		return false;
 	};
 	if (!isComplete()) {
-		visit(doc.root);
+		visit(doc.root, undefined);
 	}
 	return locations;
 };
@@ -81,15 +93,20 @@ export const requireLocatedObject = (
 };
 
 /**
- * Locate an object by id, recursing into group children.
+ * Locate an object by id, recursing into parents' children.
  *
  * @param doc - Searched but not modified
  * @param id - Id to look for; ids are unique across the whole root tree (ids.ts)
+ * @param definitions - Type table deciding which objects are parents to walk into
  * @returns The object with its parent array and index
  * @throws {@link DocOperationError} when no object carries the id
  */
-export const requireObject = (doc: CanvasDoc, id: string): ObjectLocation =>
-	requireLocatedObject(locateObjects(doc, new Set([id])), id);
+export const requireObject = (
+	doc: CanvasDoc,
+	id: string,
+	definitions: DocDefinitions,
+): ObjectLocation =>
+	requireLocatedObject(locateObjects(doc, new Set([id]), definitions), id);
 
 /**
  * Locate every id in one walk of the tree, so a bulk op can reject a bad id before it
@@ -97,14 +114,16 @@ export const requireObject = (doc: CanvasDoc, id: string): ObjectLocation =>
  *
  * @param doc - Searched but not modified
  * @param ids - Ids to look for; duplicates yield duplicate entries
+ * @param definitions - Type table deciding which objects are parents to walk into
  * @returns The locations in the order the ids were given
  * @throws {@link DocOperationError} naming every id that was not found
  */
 export const requireObjects = (
 	doc: CanvasDoc,
 	ids: readonly string[],
+	definitions: DocDefinitions,
 ): ObjectLocation[] => {
-	const locations = locateObjects(doc, new Set(ids));
+	const locations = locateObjects(doc, new Set(ids), definitions);
 	const missingIds = ids.filter((id) => !locations.has(id));
 	if (missingIds.length > 0) {
 		throw new DocOperationError(`object not found: ${missingIds.join(", ")}`);
@@ -116,32 +135,50 @@ export const requireObjects = (
 export const requireGroup = (
 	doc: CanvasDoc,
 	id: string,
+	definitions: DocDefinitions,
 ): ObjectLocation & { children: ObjectDoc[] } => {
-	const location = requireObject(doc, id);
+	const location = requireObject(doc, id, definitions);
 	const { object } = location;
-	if (object.type !== GroupFeatures.type || !Array.isArray(object.children)) {
+	if (!isGroupObject(object, definitions) || !Array.isArray(object.children)) {
 		throw new DocOperationError(`${id} is "${object.type}", not a group`);
 	}
 	return { ...location, children: object.children as ObjectDoc[] };
 };
 
-/** Walk every object in the tree, groups included; a group is visited before its children. */
+/**
+ * Walk every object in the tree, parents included; a parent is visited before its
+ * children.
+ *
+ * @param siblings - Where the walk starts: `doc.root`, or a parent's `children`
+ * @param visit - Called once per object, with the parent holding it (undefined for an
+ *   object of `siblings` itself)
+ * @param definitions - Type table deciding which objects are parents to walk into
+ */
 export const visitObjects = (
 	siblings: readonly ObjectDoc[],
-	visit: (object: ObjectRecord) => void,
+	visit: (object: ObjectRecord, parent: ObjectRecord | undefined) => void,
+	definitions: DocDefinitions,
+	parent?: ObjectRecord,
 ): void => {
 	for (const object of siblings as readonly ObjectRecord[]) {
-		visit(object);
-		visitObjects(readChildren(object), visit);
+		visit(object, parent);
+		visitObjects(readChildren(object, definitions), visit, definitions, object);
 	}
 };
 
 /** Every object's id, in the order {@link visitObjects} walks the tree. */
-export const listObjectIdsInTreeOrder = (doc: CanvasDoc): string[] => {
+export const listObjectIdsInTreeOrder = (
+	doc: CanvasDoc,
+	definitions: DocDefinitions,
+): string[] => {
 	const treeOrderIds: string[] = [];
-	visitObjects(doc.root, ({ id }) => {
-		treeOrderIds.push(id);
-	});
+	visitObjects(
+		doc.root,
+		({ id }) => {
+			treeOrderIds.push(id);
+		},
+		definitions,
+	);
 	return treeOrderIds;
 };
 
@@ -164,20 +201,26 @@ export const collectObjectIds = (object: ObjectDoc): string[] => {
 /**
  * Remove every group left without children, which has no frame of its own to draw.
  * Children are visited before their parent, so a group emptied by losing its last
- * child group goes in the same pass.
+ * child group goes in the same pass. A flow is walked into for the groups it holds, and
+ * stays however empty it is left.
  *
  * @param doc - Mutated in place
+ * @param definitions - Type table deciding which objects are parents to walk into
  * @returns The ids removed, innermost first; empty when every group still holds something
  */
-export const dropEmptyGroups = (doc: CanvasDoc): string[] => {
+export const dropEmptyGroups = (
+	doc: CanvasDoc,
+	definitions: DocDefinitions,
+): string[] => {
 	const droppedIds: string[] = [];
 	const visit = (siblings: ObjectDoc[]): void => {
 		// Back to front so a removal leaves the indexes still to visit untouched.
 		for (let index = siblings.length - 1; index >= 0; index -= 1) {
-			if (siblings[index].type !== GroupFeatures.type) {
+			const children = readChildren(siblings[index], definitions);
+			if (!isGroupObject(siblings[index], definitions)) {
+				visit(children);
 				continue;
 			}
-			const children = readChildren(siblings[index]);
 			visit(children);
 			if (children.length === 0) {
 				droppedIds.push(siblings[index].id);

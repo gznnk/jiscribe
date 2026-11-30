@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
@@ -101,6 +102,7 @@ describe("calcFitViewport", () => {
 		const group = {
 			id: "g1",
 			type: "group",
+			features: GroupFeatures,
 			cx: 100,
 			cy: 100,
 			width: 200,
@@ -124,6 +126,7 @@ describe("calcFitViewport", () => {
 		const group = {
 			id: "g1",
 			type: "group",
+			features: GroupFeatures,
 			cx: 0,
 			cy: 0,
 			width: 10000,

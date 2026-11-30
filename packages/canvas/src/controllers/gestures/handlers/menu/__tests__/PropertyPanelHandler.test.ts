@@ -47,11 +47,13 @@ describe("PropertyPanelHandler", () => {
 			expect(
 				PropertyPanelHandler.supports(
 					makeEvent("click", "property-panel", "command:togglePropertyPanel"),
+					makeState(),
 				),
 			).toBe(true);
 			expect(
 				PropertyPanelHandler.supports(
 					makeEvent("click", "stencil-library-panel", "close"),
+					makeState(),
 				),
 			).toBe(false);
 			expect(
@@ -62,6 +64,7 @@ describe("PropertyPanelHandler", () => {
 						"command:togglePropertyPanel",
 						"control",
 					),
+					makeState(),
 				),
 			).toBe(false);
 		});

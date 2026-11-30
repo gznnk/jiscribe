@@ -1,5 +1,5 @@
 import type { ObjectState } from "../../states/objects/base/ObjectState";
-import { isGroupState } from "../../states/objects/primitives/group/GroupState";
+import { isParentState } from "../../states/utils/parentState";
 
 /**
  * Collects all descendant IDs for a given object ID using BFS.
@@ -27,7 +27,7 @@ export function collectDescendantIds(
 		const currentId = queue[head];
 		head++;
 		const obj = objects[currentId];
-		if (!obj || !isGroupState(obj)) {
+		if (!obj || !isParentState(obj)) {
 			continue;
 		}
 

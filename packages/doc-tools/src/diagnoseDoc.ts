@@ -37,6 +37,7 @@ import {
 } from "./connectorLabelFit";
 import type { Diagnostic } from "./Diagnostic";
 import { flattenObjects } from "./flattenObjects";
+import { diagnoseFlowOverflow } from "./flowOverflow";
 import {
 	describeLineStartProhibitions,
 	findLineStartProhibitions,
@@ -845,6 +846,14 @@ const readFinding = (
  * type declares, and an end that cannot be resolved from the document alone (an
  * owner missing or outside the shipped set).
  *
+ * A child of a flow reaching past the room inside the flow's padding — turned
+ * with it, as the flow stacks it — runs over the padding or out of the flow, the
+ * flow keeping it unshrunk, and is a warning
+ * ({@link import("./flowOverflow").diagnoseFlowOverflow}). The flows are read as
+ * the document stands: settle them first
+ * ({@link import("./settleStandardFlows").settleStandardFlows}) when it may have
+ * been written by something that does not.
+ *
  * What a reader cannot see as drawn is a warning too: an svg whose markup
  * refers to an id an svg drawn before it also defines, the two sharing one page
  * ({@link import("./svgIdCollisions").diagnoseSvgIdCollisions}). Whether an
@@ -879,9 +888,9 @@ const readFinding = (
  * of that type's objects holding text are named in one document-wide warning
  * per type, after the per-object findings and before the font warnings.
  *
- * @param doc - A parsed document, as `validateDoc` returns; group children are checked along with the objects at the root
+ * @param doc - A parsed document, as `validateDoc` returns; the children of groups and flows are checked along with the objects at the root
  * @param options - Omitted, every `"source"` body is left unchecked; see {@link DiagnoseDocOptions}
- * @returns One error per overflowing object (a measured `"source"` body included) and per message a type's declared overflow check returns, in document order, plus a warning per text whose lines start where typesetting forbids, per frame-placed body reaching outside its type's declared region, per connector whose label does not fit between its shapes, per connector end naming a connect point its owner does not offer, per arrowhead drawn over its line's first bend, per point-geometry object whose type declares no size, and per svg referring to an id an earlier svg defines — all of these on their object, in document order — then per `"source"` type with text left unmeasured and per font stack measured by estimate (none of these with an `objectId`; the objects are listed in the message); empty when everything fits
+ * @returns One error per overflowing object (a measured `"source"` body included) and per message a type's declared overflow check returns, in document order, plus a warning per text whose lines start where typesetting forbids, per frame-placed body reaching outside its type's declared region, per connector whose label does not fit between its shapes, per connector end naming a connect point its owner does not offer, per arrowhead drawn over its line's first bend, per point-geometry object whose type declares no size, per child of a flow wider than the room inside its padding, and per svg referring to an id an earlier svg defines — all of these on their object, in document order — then per `"source"` type with text left unmeasured and per font stack measured by estimate (none of these with an `objectId`; the objects are listed in the message); empty when everything fits
  */
 export const diagnoseDoc = (
 	doc: CanvasDoc,
@@ -891,6 +900,7 @@ export const diagnoseDoc = (
 	const objects = flattenObjects(doc.root);
 	const objectsById = indexObjectsById(objects);
 	const svgIdCollisions = diagnoseSvgIdCollisions(objects);
+	const flowOverflows = diagnoseFlowOverflow(doc);
 	return [
 		...objects.flatMap((object) => [
 			...diagnoseObjectText(object),
@@ -902,6 +912,7 @@ export const diagnoseDoc = (
 			...diagnoseConnectorConnectPoints(object, objectsById),
 			...diagnoseArrowHeadBends(object, objectsById),
 			...readFinding(svgIdCollisions, object),
+			...readFinding(flowOverflows, object),
 		]),
 		...diagnoseUncheckedSourceText(objects, measuredSourceText),
 		...diagnoseUnmeasuredFonts(objects),

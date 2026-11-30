@@ -3,7 +3,7 @@
 - The canvas is an **infinite plane**. Coordinates follow the SVG convention: **x increases to the right, y increases downward** (the opposite of math; screen coordinates). Unit is **px**.
 - Coordinate values are arbitrary (**negatives are allowed**). The origin `(0, 0)` is **not** pinned to the top-left of the screen (the view pans and zooms).
 - Objects have a **stacking order** (z-order): one is drawn on top of another, and overlapping is allowed.
-- Nothing is laid out by itself. A diagram whose structure the connectors give (a flow, an architecture, dependencies, states, classes, entities) is arranged by `layout_objects` once its nodes and connectors are in; everything else you place yourself (see "Layout").
+- Nothing is laid out by itself, except what a `flow` stacks (see "`flow` — a column for a document body"). A diagram whose structure the connectors give (a process, an architecture, dependencies, states, classes, entities) is arranged by `layout_objects` once its nodes and connectors are in; everything else you place yourself (see "Layout").
 
 ## Colors, lines, fill and text
 
@@ -143,13 +143,42 @@ Use `erEntity` for every entity of an ER diagram, never `record`. The title is
 - Resolve a many-to-many relationship through a junction entity holding both
   foreign keys.
 
+### `flow` — a column for a document body
+
+Use `flow` for writing that reads top to bottom — a spec, a report, notes: its
+children are stacked in array order, and when one grows (a paragraph gets
+longer) the ones after it move down. Each paragraph is a `text`, a table is a
+`table`, and a figure is any shape or a `group`.
+
+- You state the column's `x` / `y` / `width` and the order of its children. The
+  flow places every child — the left edges line up at `x + padding`, each child
+  `gap` below the one before — and derives its own `height`; `padding` and `gap`
+  are optional.
+- A `text` in a flow wraps at the inner width (`width - 2 * padding`): it is put
+  in the block layout and its `width` set for you. Every other child keeps the
+  size it has; one wider than the inner width runs past the right edge rather
+  than being shrunk.
+- Those derived values (each child's position, a text child's width, the flow's
+  `height`) are written into the file but rewritten whenever it is read, so
+  never compute or state them. Add a child with `add_objects`' `flow` (no `x` /
+  `y`), move objects in or within the column with `place_in_flow`, and take them
+  out with `remove_from_flow`; moving or aligning a child yourself is refused.
+- A flow sits at the top level only. Its children may be anything but a
+  connector or another flow; a group is allowed, unrotated. A child itself may
+  be rotated, and is stacked by the box it covers once turned. A connector may
+  run to a child, never to the flow itself.
+- `get_flow_outline` lists the children top to bottom with their boxes and the
+  start of their text, which is how to find the paragraph to change in a long
+  column.
+
 ### `markdown` — a rendered document card
 
 Its text holds **Markdown source** and is rendered as HTML — headings, lists,
 tables, code fences, links, and math (`$...$` inline, `$$...$$` block). Every
-other shape draws text as plain text, so reach for `markdown` whenever the
-content needs structure (notes, specs, summaries), and keep `rect` for one-line
-labels. Its own typography is the ground the whole document is drawn on
+other shape draws text as plain text. Write prose as `text` paragraphs in a
+`flow` and a table as a `table`, which stay editable piece by piece; reach for
+`markdown` for one card whose content needs Markdown's own formatting (code
+fences, math, links), and keep `rect` for one-line labels. Its own typography is the ground the whole document is drawn on
 (`fontSize` / `fontColor` / `fontFamily` and the alignment); it has **no**
 `fontWeight` / `fontStyle` / `textDecoration`, those being what the Markdown
 writes. Defaults suit a document: 300x200, `textAlign` `"left"`, `verticalAlign`

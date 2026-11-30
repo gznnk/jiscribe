@@ -28,7 +28,7 @@ import {
 import { canvasToState } from "../../../states/canvas/CanvasMapper";
 import type { CanvasState } from "../../../states/canvas/CanvasState";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
+import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
 import type { ObjectMapperRegistry } from "../../../states/registry/ObjectMapperRegistry";
 import type { DocSnapshot, DocSnapshotSource } from "../../CanvasTypes";
 import type { ObjectBehaviorRegistry } from "../../gestures/registry/ObjectBehaviorRegistry";
@@ -144,8 +144,8 @@ const createMemoizedCanvasToDoc = (): ((
 		const reconstruct = (id: string): ObjectDoc => {
 			const objState = state.objects[id];
 
-			if (objState.type === "group") {
-				const children = (objState as GroupState).childIds.map(reconstruct);
+			if (isGroupState(objState)) {
+				const children = objState.childIds.map(reconstruct);
 				const memoized = groupDocs.get(objState);
 				if (
 					memoized &&

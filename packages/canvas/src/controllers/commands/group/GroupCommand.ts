@@ -1,12 +1,18 @@
 import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 
 import { isConnectorState } from "../../../states/objects/connector/ConnectorState";
+import { isFlowState } from "../../../states/objects/primitives/flow/FlowState";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import { calculateOrientedBoundsFromChildIds } from "../../../states/utils/calculateGroupOrientedBounds";
+import {
+	type ParentState,
+	withChildIds,
+} from "../../../states/utils/parentState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { cleanupGroups } from "../../utils/cleanupGroups";
 import { closeStencilPopups } from "../../utils/closeStencilPopups";
 import { findLowestCommonAncestor } from "../../utils/findLowestCommonAncestor";
+import { isGroupableAroundFlows } from "../../utils/flowSelectionRules";
 import { sortObjectIdsByZOrder } from "../../utils/sortObjectIdsByZOrder";
 import { updateGroupBoundsFromRoot } from "../../utils/updateGroupBoundsFromRoot";
 import type { ExecutableCommand } from "../CommandTypes";
@@ -22,11 +28,17 @@ export const GroupCommand: ExecutableCommand = {
 	},
 
 	// Connectors are never groupable (they follow their endpoints, not a group transform),
-	// so only shape-type selections count toward the "2 or more" requirement.
-	canExecute: (state) =>
-		state.selection.objectIds.filter(
+	// so only shape-type selections count toward the "2 or more" requirement. A flow
+	// is never grouped, and what a flow stacks is grouped only with the flow's other
+	// children (isGroupableAroundFlows).
+	canExecute: (state) => {
+		const shapeIds = state.selection.objectIds.filter(
 			(id) => !isConnectorState(state.objects[id]),
-		).length >= 2,
+		);
+		return (
+			shapeIds.length >= 2 && isGroupableAroundFlows(shapeIds, state.objects)
+		);
+	},
 
 	execute: (state) => {
 		const groupId = crypto.randomUUID();
@@ -108,12 +120,12 @@ export const GroupCommand: ExecutableCommand = {
 		for (const id of selectedIds) {
 			const parentId = state.objects[id]?.parentId;
 			if (parentId != null) {
-				const parent = updatedObjects[parentId] as GroupState;
+				const parent = updatedObjects[parentId] as ParentState;
 				if (parent) {
-					updatedObjects[parentId] = {
-						...parent,
-						childIds: parent.childIds.filter((cid) => cid !== id),
-					} as GroupState;
+					updatedObjects[parentId] = withChildIds(
+						parent,
+						parent.childIds.filter((cid) => cid !== id),
+					);
 					affectedParentIds.add(parentId);
 				}
 			}
@@ -121,7 +133,22 @@ export const GroupCommand: ExecutableCommand = {
 
 		let updatedRootIds = state.rootIds;
 
-		if (lcaId != null) {
+		const lca = lcaId != null ? state.objects[lcaId] : undefined;
+		if (lcaId != null && isFlowState(lca)) {
+			// ── The LCA is a flow: the members are its children, and the group is stacked
+			// where the first of them was ──────────────
+			const firstIndex = lca.childIds.findIndex((id) => selectedSet.has(id));
+			const remainingChildIds = (updatedObjects[lcaId] as ParentState).childIds;
+			const stackedIds = [...remainingChildIds];
+			stackedIds.splice(
+				lca.childIds.slice(0, firstIndex).filter((id) => !selectedSet.has(id))
+					.length,
+				0,
+				groupId,
+			);
+			updatedObjects[lcaId] = withChildIds(lca, stackedIds);
+			updatedRootIds = state.rootIds.filter((id) => !selectedSet.has(id));
+		} else if (lcaId != null) {
 			// ── LCA exists: append the new group to the end of the LCA's childIds (frontmost) ──────────────
 			const currentLcaChildIds = (updatedObjects[lcaId] as GroupState).childIds;
 

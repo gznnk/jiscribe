@@ -3,10 +3,15 @@ import { memo } from "react";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
+import { isGroupState } from "../../../../states/objects/primitives/group/GroupState";
+import { isTextState } from "../../../../states/objects/primitives/text/TextState";
+import { findParentFlow } from "../../../../states/utils/parentState";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
+import { includesUnturnableInFlow } from "../../../utils/flowSelectionRules";
 import { collectOutlinedPartRegions } from "../../utils/collectOutlinedPartRegions";
 import type { SelectionDragKind } from "../../utils/readSelectionDragKind";
+import type { ObjectTransformHandles } from "../ObjectTransformHandlesRegistry";
 import { resolveTransformHandles } from "../ObjectTransformHandlesRegistry";
 import { TransformControls } from "../TransformControls";
 
@@ -27,10 +32,43 @@ type TransformControlsLayerProps = {
 };
 
 /**
+ * The handles of a text a flow stacks: none that resize it, the flow wrapping it
+ * at its inner width. It still turns, a turned child being stacked by its box.
+ */
+const FLOW_TEXT_TRANSFORM_HANDLES: ObjectTransformHandles = { resize: false };
+
+/**
+ * The handles of a group a flow stacks, and of a multi-selection holding a flow
+ * or such a group: no rotation knob, a flow stacking only upright groups and
+ * never turning itself (includesUnturnableInFlow).
+ */
+const UNTURNABLE_TRANSFORM_HANDLES: ObjectTransformHandles = { rotate: false };
+
+/**
+ * The handles a single selection gets: its type's declaration, narrowed for an
+ * object a flow stacks.
+ */
+const resolveObjectHandles = (
+	object: ObjectState,
+	objects: Record<string, ObjectState>,
+	declared: ObjectTransformHandles | undefined,
+): ObjectTransformHandles | undefined => {
+	if (findParentFlow(objects, object) === undefined) {
+		return declared;
+	}
+	if (isTextState(object)) {
+		return FLOW_TEXT_TRANSFORM_HANDLES;
+	}
+	return isGroupState(object) ? UNTURNABLE_TRANSFORM_HANDLES : declared;
+};
+
+/**
  * Renders TransformControls for objects with transform properties (Frame-based objects).
  * For single selection: shows the handles the object's type declares for that very
  * object, provided it has transform properties.
  * For multiple selections: shows controls for the multiSelectGroup.
+ * A flow narrows them for what it stacks (resolveObjectHandles), and a
+ * multi-selection holding a flow or a group it stacks loses the rotation knob.
  */
 const TransformControlsLayerComponent: React.FC<
 	TransformControlsLayerProps
@@ -87,7 +125,11 @@ const TransformControlsLayerComponent: React.FC<
 			return null;
 		}
 
-		const handles = registries.objectTransformHandles.resolve(selectedObject);
+		const handles = resolveObjectHandles(
+			selectedObject,
+			objects,
+			registries.objectTransformHandles.resolve(selectedObject),
+		);
 		const { resize, rotate } = resolveTransformHandles(handles);
 		if (!resize && !rotate) {
 			return null;
@@ -101,7 +143,17 @@ const TransformControlsLayerComponent: React.FC<
 	// A mixed selection has no single declaration to follow, so the group frame keeps
 	// every handle; the per-type declaration applies to single selections only.
 	if (multiSelectGroup) {
-		return <TransformControls frame={multiSelectGroup} zoom={zoom} />;
+		return (
+			<TransformControls
+				frame={multiSelectGroup}
+				zoom={zoom}
+				handles={
+					includesUnturnableInFlow(selectedIds, objects)
+						? UNTURNABLE_TRANSFORM_HANDLES
+						: undefined
+				}
+			/>
+		);
 	}
 
 	return null;

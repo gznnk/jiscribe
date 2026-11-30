@@ -1,11 +1,23 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { buildIdsWithAncestors } from "../buildIdsWithAncestors";
 
 const objects = {
-	outer: { id: "outer", type: "group", childIds: ["inner"] },
-	inner: { id: "inner", type: "group", parentId: "outer", childIds: ["a"] },
+	outer: {
+		id: "outer",
+		type: "group",
+		features: GroupFeatures,
+		childIds: ["inner"],
+	},
+	inner: {
+		id: "inner",
+		type: "group",
+		features: GroupFeatures,
+		parentId: "outer",
+		childIds: ["a"],
+	},
 	a: { id: "a", type: "rect", parentId: "inner" },
 	b: { id: "b", type: "rect" },
 } as unknown as Record<string, ObjectState>;

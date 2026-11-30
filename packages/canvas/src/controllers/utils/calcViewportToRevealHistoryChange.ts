@@ -10,6 +10,7 @@ import { isSameCamera } from "./isSameCamera";
 import type { VisualExtentRegistries } from "./VisualExtentRegistries";
 import type { Viewport } from "../../rendering/Viewport";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
+import { isGroupState } from "../../states/objects/primitives/group/GroupState";
 
 /**
  * Empty margin kept between the revealed change and the viewport edge, in
@@ -42,14 +43,14 @@ const diffEntryObjects = (
 	const change: HistoryChange = { restoredIds: [], removedIds: [] };
 	for (const [id, restoredObject] of Object.entries(restoredEntryObjects)) {
 		if (
-			restoredObject.type !== "group" &&
+			!isGroupState(restoredObject) &&
 			leftEntryObjects[id] !== restoredObject
 		) {
 			change.restoredIds.push(id);
 		}
 	}
 	for (const [id, leftObject] of Object.entries(leftEntryObjects)) {
-		if (leftObject.type !== "group" && !(id in restoredEntryObjects)) {
+		if (!isGroupState(leftObject) && !(id in restoredEntryObjects)) {
 			change.removedIds.push(id);
 		}
 	}

@@ -1,17 +1,17 @@
 import type { OpaqueObjectDoc } from "@jiscribe/doc/model/objects/base/OpaqueObjectDoc";
 
 /**
- * Where an opaque object sat in one container when the document was loaded: the
- * container, and the known objects in it that were drawn before it. A container
- * here is a group or the root, not the `container` shape type.
+ * Where an opaque object sat in one parent when the document was loaded: the
+ * parent, and the known objects in it that were drawn before it. A parent here
+ * is a group, a flow or the root.
  */
 export type OpaqueObjectLoadedPlace = {
-	/** The group holding it; undefined for the root. */
+	/** The parent holding it (a group, a flow); undefined for the root. */
 	parentId: string | undefined;
 	/**
-	 * Ids of the objects this canvas holds in `objects` that the container held
+	 * Ids of the objects this canvas holds in `objects` that the parent held
 	 * at load, in drawing order. Shared by every place recorded in the same
-	 * container.
+	 * parent.
 	 */
 	knownSiblingIds: readonly string[];
 	/** How many of `knownSiblingIds` were drawn before it; 0 = at the back. */
@@ -28,9 +28,9 @@ export type OpaqueObjectPlacement = {
 	/** The object exactly as the document holds it. */
 	doc: OpaqueObjectDoc;
 	/**
-	 * Where it sat when the document was loaded, innermost container first: its
-	 * own container, then the one holding that group, out to the root, which is
-	 * always last. Recorded all the way out because a container can be gone by
+	 * Where it sat when the document was loaded, innermost parent first: its
+	 * own parent, then the one holding that parent, out to the root, which is
+	 * always last. Recorded all the way out because a parent can be gone by
 	 * the time the state becomes a document again — `restoreOpaqueObjects` is
 	 * where the choice between them is made.
 	 */

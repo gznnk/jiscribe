@@ -23,7 +23,13 @@ whether to expose it as a doc field or derive it in the engine based on the
   (`supportsAutoHeight` in `@jiscribe/doc`), and some, such as container, opt out in
   their declaration. The room the derived height leaves above and below the text
   is the default padding (`AUTO_HEIGHT_COMFORT_PADDING_EM`) unless the type declares its own
-  (`ObjectDocDefinition.autoHeightPaddingEm`)
+  (`ObjectDocDefinition.autoHeightPaddingEm`). The other exception is a child of a
+  column (`flow`), whose place the column decides rather than the user: the column
+  derives each child's `x` / `y` and a text child's `width` (its inner width), and
+  its own `height` from the children. The user states the column's `x` / `y` /
+  `width` and the order of its children, and every child but a text keeps its own
+  size. A child wider than the inner width is not shrunk either; the overflow is
+  reported as a diagnostic (`diagnoseFlowOverflow`)
 - **Internal compartments that exist only to hold text** (e.g., the record's name
   band) are **derived**. What the user wants is not "a specific height" but
   "a readable title," and deriving from the font size and the like satisfies that

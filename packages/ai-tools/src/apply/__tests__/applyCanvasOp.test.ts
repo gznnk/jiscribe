@@ -1313,6 +1313,22 @@ describe("operations that read the drawing", () => {
 			summary: "general-purpose node / label box",
 		});
 	});
+
+	it("lists a group and a flow without how they hold their children", () => {
+		const { apply } = createFakeDocBridge();
+
+		const summaries = parseTrailingJson(
+			apply({ kind: "listTypes" }).text,
+		) as Record<string, unknown>[];
+
+		expect(
+			summaries.filter(
+				(summary) =>
+					(summary.type === "group" || summary.type === "flow") &&
+					Object.hasOwn(summary, "children"),
+			),
+		).toEqual([]);
+	});
 });
 
 describe("the batch operations", () => {

@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
@@ -164,6 +165,7 @@ describe("hitTestObjects", () => {
 		const group = {
 			id: "g1",
 			type: "group",
+			features: GroupFeatures,
 			childIds: ["r1"],
 		} as unknown as GroupState;
 		const objects = toMap([child, group]);

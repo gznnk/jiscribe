@@ -1,4 +1,5 @@
 import type { ObjectPartKindRegistry } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import { isGroupState } from "../../../../../states/objects/primitives/group/GroupState";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
 import { useMemoAcrossMoveDrag } from "../../../../hooks/useMemoAcrossMoveDrag";
 import { useCanvasRegistries } from "../../../../registries/CanvasRegistriesContext";
@@ -77,12 +78,12 @@ const collectSelectionSections = (
 		if (!selected) {
 			continue;
 		}
-		if (selected.type !== "group") {
+		if (!isGroupState(selected)) {
 			selectedTypes.add(selected.type);
 		} else {
 			for (const descendantId of collectDescendantIds(id, objects)) {
 				const descendant = objects[descendantId];
-				if (descendant && descendant.type !== "group") {
+				if (descendant && !isGroupState(descendant)) {
 					selectedTypes.add(descendant.type);
 				}
 			}
@@ -113,7 +114,7 @@ const holdsOwnAspectRatioLock = (state: CanvasControllerState): boolean => {
 	if (multiSelectGroup) {
 		return true;
 	}
-	return selectedIds.length === 1 && objects[selectedIds[0]]?.type === "group";
+	return selectedIds.length === 1 && isGroupState(objects[selectedIds[0]]);
 };
 
 /**

@@ -41,6 +41,7 @@ describe("StencilLibraryPanelHandler", () => {
 			expect(
 				StencilLibraryPanelHandler.supports(
 					makeEvent("click", "stencil-library-panel", "close"),
+					makeState(),
 				),
 			).toBe(true);
 			// The items inside the panel keep their own target and stay with
@@ -48,11 +49,13 @@ describe("StencilLibraryPanelHandler", () => {
 			expect(
 				StencilLibraryPanelHandler.supports(
 					makeEvent("click", "stencil-library", "item:rect"),
+					makeState(),
 				),
 			).toBe(false);
 			expect(
 				StencilLibraryPanelHandler.supports(
 					makeEvent("click", "stencil-library-panel", "close", "control"),
+					makeState(),
 				),
 			).toBe(false);
 		});
@@ -129,6 +132,7 @@ describe("StencilLibraryPanelHandler", () => {
 			expect(
 				StencilLibraryPanelHandler.supports(
 					makeEvent("click", "other-shapes-popover", "section:flowchart"),
+					makeState(),
 				),
 			).toBe(true);
 		});

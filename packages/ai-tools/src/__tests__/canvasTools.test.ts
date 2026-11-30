@@ -37,6 +37,7 @@ describe("createCanvasToolDescriptors", () => {
 			"get_z_order",
 			"get_parent_group",
 			"get_group_members",
+			"get_flow_outline",
 			"get_connectors",
 			"get_connected_objects",
 			"list_types",
@@ -77,6 +78,8 @@ describe("createCanvasToolDescriptors", () => {
 			"dissolve_groups",
 			"add_to_group",
 			"remove_from_group",
+			"place_in_flow",
+			"remove_from_flow",
 			"select_objects",
 			"center_view",
 			"set_view",
@@ -102,6 +105,7 @@ describe("createCanvasToolDescriptors", () => {
 			"get_z_order",
 			"get_parent_group",
 			"get_group_members",
+			"get_flow_outline",
 			"get_connectors",
 			"get_connected_objects",
 			"list_types",
@@ -136,7 +140,8 @@ describe("createCanvasToolDescriptors", () => {
 		expect(addObjectsJsonSchema).toMatchObject({
 			type: "object",
 			required: ["objects"],
-			properties: { objects: { items: { required: ["type", "x", "y"] } } },
+			// x / y are optional for an entry a flow places; applyCanvasOp refuses one with neither
+			properties: { objects: { items: { required: ["type"] } } },
 		});
 	});
 

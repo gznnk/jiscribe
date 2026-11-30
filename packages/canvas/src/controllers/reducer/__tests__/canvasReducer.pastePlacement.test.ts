@@ -173,3 +173,73 @@ describe("falls back for a connector-only clipboard", () => {
 		expect(after.lastDuplicate).toBeNull();
 	});
 });
+
+/** A group holding two rects: rect-1 at cx=5 and rect-2 at cx=25, both at cy=5. */
+const oneGroupDoc: CanvasDoc = {
+	version: 1,
+	root: [
+		{
+			id: "group-1",
+			type: "group",
+			children: [rectDoc("rect-1", 0, 0), rectDoc("rect-2", 20, 0)],
+		},
+	],
+} as unknown as CanvasDoc;
+
+describe("reads the clipboard's objects by this canvas's own features", () => {
+	it("pastes a group carrying no features with its children re-pointed and moved alike", () => {
+		const copied = applyActions(
+			createTestState(oneGroupDoc, {
+				selection: selectionOf(["group-1"]),
+				viewport: viewportAtOrigin,
+			}),
+			[command("copy")],
+		);
+		// What a foreign clipboard carries: the objects without their features.
+		const clipboard = JSON.parse(
+			JSON.stringify(copied.internalClipboard),
+		) as ClipboardData;
+		for (const object of Object.values(clipboard.objects)) {
+			delete (object as { features?: unknown }).features;
+		}
+
+		const pasted = paste(copied, clipboard);
+
+		const [pastedGroupId] = pasted.selection.objectIds;
+		const pastedGroup = pasted.objects[pastedGroupId] as unknown as {
+			childIds: string[];
+			cx: number;
+			cy: number;
+		};
+		expect(pastedGroup.childIds).toHaveLength(2);
+		expect(pastedGroup.childIds).not.toContain("rect-1");
+		expect(pastedGroup.childIds).not.toContain("rect-2");
+		const [pastedRect1, pastedRect2] = pastedGroup.childIds.map(
+			(childId) =>
+				pasted.objects[childId] as unknown as {
+					parentId?: string;
+					cx: number;
+					cy: number;
+				},
+		);
+		expect(pastedRect1.parentId).toBe(pastedGroupId);
+		expect(pastedRect2.parentId).toBe(pastedGroupId);
+		const sourceGroup = copied.objects["group-1"] as unknown as {
+			cx: number;
+			cy: number;
+		};
+		const offset = {
+			x: pastedGroup.cx - sourceGroup.cx,
+			y: pastedGroup.cy - sourceGroup.cy,
+		};
+		expect(offset).not.toEqual({ x: 0, y: 0 });
+		expect({ cx: pastedRect1.cx, cy: pastedRect1.cy }).toEqual({
+			cx: 5 + offset.x,
+			cy: 5 + offset.y,
+		});
+		expect({ cx: pastedRect2.cx, cy: pastedRect2.cy }).toEqual({
+			cx: 25 + offset.x,
+			cy: 5 + offset.y,
+		});
+	});
+});

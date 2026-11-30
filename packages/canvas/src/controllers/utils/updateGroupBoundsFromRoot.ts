@@ -5,7 +5,8 @@ import {
 } from "./cowObjects";
 import { updateGroupBounds } from "./updateGroupBounds";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
-import type { GroupState } from "../../states/objects/primitives/group/GroupState";
+import { isFlowState } from "../../states/objects/primitives/flow/FlowState";
+import { isGroupState } from "../../states/objects/primitives/group/GroupState";
 import type { CanvasControllerState } from "../CanvasTypes";
 
 /**
@@ -69,7 +70,8 @@ export function updateGroupBoundsFromRoots(
 }
 
 /**
- * Traverses upward from the given object to find the topmost ancestor group.
+ * Traverses upward from the given object to find the topmost ancestor group,
+ * the climb stopping under a flow (whose frame is not derived from its children).
  *
  * Returns the root id only when it actually resolves to a group; if the start
  * object does not exist, or the topmost ancestor is not a group (e.g. an
@@ -85,7 +87,8 @@ function findRootGroupId(
 
 	while (currentId) {
 		const obj: ObjectState | undefined = objects[currentId];
-		if (!obj) {
+		// A flow stacks a group rather than framing it, so the climb ends below it.
+		if (!obj || isFlowState(obj)) {
 			break;
 		}
 
@@ -93,7 +96,7 @@ function findRootGroupId(
 		currentId = obj.parentId;
 	}
 
-	if (!rootId || objects[rootId]?.type !== "group") {
+	if (rootId === undefined || !isGroupState(objects[rootId])) {
 		return undefined;
 	}
 
@@ -112,15 +115,13 @@ function updateGroupsFromRoot(
 	groupId: string,
 ): void {
 	const group = objects[groupId];
-	if (!group || group.type !== "group") {
+	if (!isGroupState(group)) {
 		return;
 	}
 
-	const groupState = group as GroupState;
-
-	for (const childId of groupState.childIds ?? []) {
+	for (const childId of group.childIds) {
 		const child = objects[childId];
-		if (child?.type === "group") {
+		if (isGroupState(child)) {
 			updateGroupsFromRoot(objects, childId);
 		}
 	}

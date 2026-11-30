@@ -10,8 +10,8 @@ export type CanvasDocAny = CanvasDocV1;
 /**
  * `root` is a single top-level array representing z-order (back → front).
  * It holds objects and connectors (type === "connector") mixed together, so the
- * order is directly the stacking order. Connectors are never group children and
- * exist only directly under root.
+ * order is directly the stacking order. Connectors are never the children of a
+ * group or a flow, and exist only directly under root; so does a flow.
  *
  * An entry of a type the reader does not know is an `OpaqueObjectDoc`: kept
  * where it is and written back unchanged, so the tree may hold objects no one

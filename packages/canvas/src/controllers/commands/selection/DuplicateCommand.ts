@@ -1,5 +1,8 @@
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
+import {
+	type ParentState,
+	withChildIds,
+} from "../../../states/utils/parentState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { computeDuplicateOffset } from "./utils/computeDuplicateOffset";
 import { collectConnectorsAttachedToSelection } from "../../selection/readers/collectConnectorsAttachedToSelection";
@@ -57,8 +60,9 @@ export const DuplicateCommand: ExecutableCommand = {
 			allObjects[connId] = state.objects[connId];
 		}
 
-		// ── 2. Determine the destination group ───────────────────────────────────────────
-		// If all selected objects share the same parentId, duplicate inside that parent group.
+		// ── 2. Determine the destination parent ──────────────────────────────────────────
+		// If all selected objects share the same parentId, duplicate inside that parent:
+		// a group, or a flow, where the copies are stacked right after them.
 		// A parentId of undefined (root level) is treated as null.
 		const firstParentId = state.objects[selectedIds[0]]?.parentId;
 		const allSameParent = selectedIds.every(
@@ -100,7 +104,7 @@ export const DuplicateCommand: ExecutableCommand = {
 		let updatedRootIds = state.rootIds;
 
 		if (targetGroupId !== null) {
-			// In-group duplicate: set parentId to the common parent group
+			// In-parent duplicate: set parentId to the common parent
 			for (const newId of newObjectIds) {
 				mergedObjects[newId] = {
 					...mergedObjects[newId],
@@ -108,8 +112,8 @@ export const DuplicateCommand: ExecutableCommand = {
 				};
 			}
 
-			// Insert the new objects into the parent group's childIds (right after the last selected position)
-			const parentGroup = mergedObjects[targetGroupId] as GroupState;
+			// Insert the new objects into the parent's childIds (right after the last selected position)
+			const parentGroup = mergedObjects[targetGroupId] as ParentState;
 			const childIds = [...parentGroup.childIds];
 			const selectedSet = new Set(selectedIds);
 			const lastSelectedIndex = childIds.reduce(
@@ -117,11 +121,8 @@ export const DuplicateCommand: ExecutableCommand = {
 				-1,
 			);
 			childIds.splice(lastSelectedIndex + 1, 0, ...newObjectIds);
-			mergedObjects[targetGroupId] = {
-				...parentGroup,
-				childIds,
-			} as GroupState;
-			// Connectors are never children of a group, so add the duplicated ones to the top-level rootIds
+			mergedObjects[targetGroupId] = withChildIds(parentGroup, childIds);
+			// Connectors are never children of a parent, so add the duplicated ones to the top-level rootIds
 			if (newConnectorIds.length > 0) {
 				updatedRootIds = [...state.rootIds, ...newConnectorIds];
 			}
@@ -145,7 +146,7 @@ export const DuplicateCommand: ExecutableCommand = {
 			commitVersion: state.commitVersion + 1,
 		};
 
-		// For an in-group duplicate, recompute the parent group's bounds
+		// For an in-parent duplicate, recompute the parent group's bounds (a flow is restacked by the reducer's settling)
 		if (targetGroupId !== null) {
 			nextState = updateGroupBoundsFromRoot(nextState, targetGroupId);
 		}

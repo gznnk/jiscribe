@@ -1,7 +1,7 @@
 import { readTextMeasurementGeneration } from "@jiscribe/doc/rules/text/measure/textMeasurementSlot";
 
 import { calcViewportToRevealHistoryChange } from "./calcViewportToRevealHistoryChange";
-import { reconcileObjectContentSizes } from "./reconcileObjectContentSizes";
+import { reconcileDerivedLayout } from "./reconcileDerivedLayout";
 import { resetUiState } from "./resetUiState";
 import { resolveScrollWallPadding } from "./resolveScrollWallPadding";
 import type { CanvasControllerState, HistoryState } from "../CanvasTypes";
@@ -65,7 +65,8 @@ export const canNavigateHistory = (state: CanvasControllerState): boolean =>
  * entry recorded under an older text measurement generation (a web font face
  * arrived since) has its content-sized boxes measured again, as REMEASURE_TEXT
  * does for the live state; the resizers hand back the very object whose box
- * did not move, so only the boxes the fonts changed are new objects.
+ * did not move, so only the boxes the fonts changed are new objects, and a flow
+ * stacking one of them is restacked around it.
  *
  * @param state - The state being navigated away from
  * @param history - The stacks to end up with; its `present` is the entry
@@ -118,7 +119,7 @@ export const restoreHistorySnapshot = (
 	const restoredState =
 		entry.textMeasurementGeneration === readTextMeasurementGeneration()
 			? swappedState
-			: reconcileObjectContentSizes(
+			: reconcileDerivedLayout(
 					swappedState,
 					swappedState,
 					registries.objectContentResizer,

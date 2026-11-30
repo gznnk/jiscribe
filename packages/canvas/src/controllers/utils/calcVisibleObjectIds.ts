@@ -19,6 +19,7 @@ import {
 	isConnectorState,
 	type ConnectorState,
 } from "../../states/objects/connector/ConnectorState";
+import { isFlowState } from "../../states/objects/primitives/flow/FlowState";
 import { isGroupState } from "../../states/objects/primitives/group/GroupState";
 
 /**
@@ -272,8 +273,18 @@ export function calcVisibleObjectIds({
 		} else {
 			bbox = resolveObjectBBox(id, obj);
 		}
-		const isVisible =
+		const isSelfVisible =
 			id === textEditObjectId || !bbox || isOnScreen(bbox, shift);
+		// A flow is drawn whenever something it stacks is, whose overflowing box may
+		// reach the screen where the flow's does not: the renderer reaches a child
+		// through its flow (ObjectsRenderer's render gate).
+		let hasVisibleChild = false;
+		if (isFlowState(obj)) {
+			for (const childId of obj.childIds) {
+				hasVisibleChild = visit(childId) || hasVisibleChild;
+			}
+		}
+		const isVisible = isSelfVisible || hasVisibleChild;
 		if (isVisible) {
 			visibleIds.add(id);
 		}

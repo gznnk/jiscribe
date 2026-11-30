@@ -1,4 +1,4 @@
-import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
+import type { ParentState } from "../../../states/utils/parentState";
 import { isArrangeableSelection } from "../../utils/isArrangeableSelection";
 import type { ExecutableCommand } from "../CommandTypes";
 
@@ -21,7 +21,7 @@ export const SendBackwardCommand: ExecutableCommand = {
 		const commonParentId = state.objects[selectedIds[0]]?.parentId;
 		const sourceIds =
 			commonParentId != null
-				? (state.objects[commonParentId] as GroupState).childIds
+				? (state.objects[commonParentId] as ParentState).childIds
 				: state.rootIds;
 
 		const selectedSet = new Set(selectedIds);
@@ -41,7 +41,7 @@ export const SendBackwardCommand: ExecutableCommand = {
 			};
 		}
 
-		const parent = state.objects[commonParentId] as GroupState;
+		const parent = state.objects[commonParentId] as ParentState;
 		return {
 			...state,
 			objects: {

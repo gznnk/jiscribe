@@ -2,6 +2,7 @@ import type { LayoutGraphEdge, LayoutVisualMargin } from "@jiscribe/layout";
 
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
+import type { DocDefinitions } from "../../plugin/DocDefinitions";
 import {
 	type RestackBeneathRequest,
 	restackBeneath,
@@ -29,6 +30,7 @@ type LabelTextRestack = {
 const planLabelTextRestack = (
 	doc: CanvasDoc,
 	connectors: readonly ConnectorUnderLabelText[],
+	definitions: DocDefinitions,
 ): LabelTextRestack => {
 	const restack: LabelTextRestack = {
 		orderedIdsBySiblings: new Map(),
@@ -48,7 +50,7 @@ const planLabelTextRestack = (
 			if (parentId !== undefined) {
 				parentIdById.set(object.id, parentId);
 			}
-			walk(readChildren(object), object.id);
+			walk(readChildren(object, definitions), object.id);
 		}
 	};
 	walk(doc.root, undefined);
@@ -122,6 +124,7 @@ const applyLabelTextRestack = (restack: LabelTextRestack): void => {
  * @param graphEdges - The edges the router was given, which name the owners of each one's ends
  * @param nodes - The shapes the ends sit on, each with the caption margin it was measured with; one without a margin hangs no caption over its bottom side
  * @param isRouteWritten - Whether the router's route was written for the connector; see listConnectorsUnderLabelText
+ * @param definitions - Type table deciding which objects are parents
  * @returns The connectors moved, parent by parent, each parent's in the order they stood
  */
 export const restackConnectorsUnderLabelTexts = (
@@ -130,6 +133,7 @@ export const restackConnectorsUnderLabelTexts = (
 	graphEdges: readonly LayoutGraphEdge[],
 	nodes: readonly { id: string; visualMargin?: LayoutVisualMargin }[],
 	isRouteWritten: (connectorId: string) => boolean,
+	definitions: DocDefinitions,
 ): string[] => {
 	const marginById = new Map(
 		nodes.flatMap(({ id, visualMargin }) =>
@@ -144,6 +148,7 @@ export const restackConnectorsUnderLabelTexts = (
 			marginById,
 			isRouteWritten,
 		),
+		definitions,
 	);
 	applyLabelTextRestack(restack);
 	return restack.movedIds;

@@ -1,4 +1,6 @@
 import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
+import { FlowFeatures } from "@jiscribe/doc/model/objects/primitives/FlowDoc";
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import {
 	calcInverseAffineTransformedPoint,
 	degreesToRadians,
@@ -128,6 +130,7 @@ const group = (id: string, childIds: string[]): GroupState =>
 	({
 		id,
 		type: "group",
+		features: GroupFeatures,
 		childIds,
 		cx: 0,
 		cy: 0,
@@ -499,5 +502,25 @@ describe("resolveLabelBackdrops", () => {
 				buildIdsWithAncestors(["shape", "frame"], byId),
 			).has("shape"),
 		).toBe(true);
+	});
+
+	it("visits what a flow stacks, after the flow, so its captions read the frames under them", () => {
+		const flow = {
+			...frame("flow-1", 100, 100, 300, 300),
+			type: "flow",
+			features: FlowFeatures,
+			childIds: ["shape"],
+		} as unknown as ObjectState;
+
+		const backdrops = resolve(
+			[
+				frame("frame", 100, 100, 200, 200),
+				flow,
+				captioned("shape", 100, 80, { parentId: "flow-1" }),
+			],
+			["frame", "flow-1"],
+		);
+
+		expect(backdrops.get("shape")).toEqual([RED_LAYER]);
 	});
 });

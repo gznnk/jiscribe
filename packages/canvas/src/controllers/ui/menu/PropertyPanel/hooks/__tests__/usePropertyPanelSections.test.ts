@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -198,11 +199,20 @@ const shape = (id: string, type: string): ObjectState =>
 	}) as unknown as ObjectState;
 
 const group = (id: string, childIds: string[]): ObjectState =>
-	({ id, type: "group", childIds }) as unknown as ObjectState;
+	({
+		id,
+		type: "group",
+		features: GroupFeatures,
+		childIds,
+	}) as unknown as ObjectState;
 
 /** The box a multi-selection is held in; the panel only reads that it is there. */
 const multiSelectGroupOf = (childIds: string[]): GroupState =>
-	({ id: "multi-select", type: "group", childIds }) as unknown as GroupState;
+	({
+		id: "multi-select",
+		type: "group",
+		childIds,
+	}) as unknown as GroupState;
 
 const stateOf = (
 	overrides: Partial<CanvasControllerState>,

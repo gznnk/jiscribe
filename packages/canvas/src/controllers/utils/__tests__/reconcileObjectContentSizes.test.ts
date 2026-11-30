@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import { calcTextObjectFrameSize } from "@jiscribe/doc/rules/text/object/calcTextObjectFrameSize";
 import { describe, expect, it } from "vitest";
 
@@ -326,6 +327,7 @@ describe("reconcileObjectContentSizes", () => {
 			{
 				id: "g1",
 				type: "group",
+				features: GroupFeatures,
 				childIds: ["t1"],
 				cx: 0,
 				cy: 0,

@@ -2,6 +2,9 @@ import { validateConnectorDoc } from "./connector/validateConnectorDoc";
 import { calcEllipseTextRegion } from "./ellipse/calcEllipseTextRegion";
 import { EllipseObjectFactory } from "./ellipse/EllipseObjectFactory";
 import { validateEllipseDoc } from "./ellipse/validateEllipseDoc";
+import { FLOW_DOC_DEFAULTS } from "./flow/flowDocDefaults";
+import { FlowObjectFactory } from "./flow/FlowObjectFactory";
+import { validateFlowDoc } from "./flow/validateFlowDoc";
 import { validateGroupDoc } from "./group/validateGroupDoc";
 import { validateImageDoc } from "./image/validateImageDoc";
 import { PolygonObjectFactory } from "./polygon/PolygonObjectFactory";
@@ -25,6 +28,10 @@ import {
 	ELLIPSE_DOC_DEFAULTS,
 	EllipseFeatures,
 } from "../../model/objects/primitives/EllipseDoc";
+import {
+	FLOW_EXTRA_KEYS,
+	FlowFeatures,
+} from "../../model/objects/primitives/FlowDoc";
 import {
 	GROUP_EXTRA_KEYS,
 	GroupFeatures,
@@ -72,7 +79,7 @@ import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextReg
  * `textRegion` is declared by every type that holds text: it is what a headless
  * overflow check measures against (`@jiscribe/doc-tools`), and the UI table
  * registers the same calculator, so the two cannot drift. The types carrying no
- * text at all (group / polygon / polyline / svg / image) leave it out, and so
+ * text at all (group / flow / polygon / polyline / svg / image) leave it out, and so
  * does the connector, whose label lies along its routed path rather than in a box.
  *
  * `bounds` is declared by every `geometry: "point"` type — text alone among the
@@ -82,7 +89,7 @@ import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextReg
  *
  * `description` / `summary` / `defaults` feed the generated JSON schema and AI docs
  * (`pnpm generate:schema`); types whose schema `$def` is a handwritten template
- * (group / connector / svg / image / polyline / polygon) carry no `description`.
+ * (group / flow / connector / svg / image / polyline / polygon) carry no `description`.
  * `defaults` is declared past that whenever the type has creation defaults to
  * state at all, the draw-time style registries reading the very same field
  * (ObjectShapeStyleDefaultsRegistry); only group, svg and image leave it out.
@@ -127,6 +134,15 @@ export const builtinObjectDocDefinitions = {
 		validateDoc: validateGroupDoc,
 		extraKeys: GROUP_EXTRA_KEYS,
 		summary: "container of child objects",
+	},
+	flow: {
+		features: FlowFeatures,
+		validateDoc: validateFlowDoc,
+		extraKeys: FLOW_EXTRA_KEYS,
+		factory: FlowObjectFactory,
+		defaults: FLOW_DOC_DEFAULTS,
+		summary:
+			"column stacking its children top to bottom (document body: paragraphs, tables, figures)",
 	},
 	polygon: {
 		features: PolygonFeatures,

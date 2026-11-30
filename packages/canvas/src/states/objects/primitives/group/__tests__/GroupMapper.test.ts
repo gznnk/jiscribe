@@ -1,4 +1,5 @@
 import type { GroupDoc } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import type { RectDoc } from "@jiscribe/doc/model/objects/primitives/RectDoc";
 import { describe, expect, it } from "vitest";
 
@@ -47,6 +48,7 @@ describe("GroupMapper", () => {
 			const state: GroupState = {
 				id: "group-1",
 				type: "group",
+				features: GroupFeatures,
 				rotation: 45,
 				scaleX: -1,
 				scaleY: 1,

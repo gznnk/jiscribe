@@ -6,6 +6,8 @@ import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { enqueueClipboardPaste } from "../useClipboardPaste";
 
 const registries = createTestRegistries();
+const readChildrenKindOfType = (type: string) =>
+	registries.objectMapper.getFeatures(type)?.children;
 
 /**
  * Regression test for issue #48.
@@ -81,12 +83,14 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 			clipA,
 			dispatch,
 			registries.objectStateValidator,
+			readChildrenKindOfType,
 		);
 		const secondPaste = enqueueClipboardPaste(
 			pasteChain,
 			clipB,
 			dispatch,
 			registries.objectStateValidator,
+			readChildrenKindOfType,
 		);
 
 		// the second paste does not read the clipboard until the first dispatch completes
@@ -125,12 +129,14 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 			null,
 			dispatch,
 			registries.objectStateValidator,
+			readChildrenKindOfType,
 		);
 		const secondPaste = enqueueClipboardPaste(
 			pasteChain,
 			clipB,
 			dispatch,
 			registries.objectStateValidator,
+			readChildrenKindOfType,
 		);
 
 		firstRead.reject(new Error("clipboard permission denied"));
@@ -161,6 +167,7 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 				clip,
 				dispatch,
 				registries.objectStateValidator,
+				readChildrenKindOfType,
 			),
 		);
 

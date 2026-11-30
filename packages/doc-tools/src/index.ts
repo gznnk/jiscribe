@@ -26,6 +26,10 @@ export type {
 } from "./resolveContentBox";
 
 export { diagnoseDoc, listSourceTextObjects } from "./diagnoseDoc";
+
+// What a parsed document is settled with before it is read as drawn: diagnoseDoc
+// judges the flows as the document stands, so a caller settles first.
+export { settleStandardFlows } from "./settleStandardFlows";
 export type { DiagnoseDocOptions, MeasuredSourceText } from "./diagnoseDoc";
 
 export { formatDiagnostics } from "./formatDiagnostics";

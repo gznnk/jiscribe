@@ -1,6 +1,11 @@
+import {
+	FLOW_PLACES_CHILD_REASON,
+	rejectFlowChildren,
+} from "./utils/flowMembership";
 import { requireObject, requireObjects } from "./utils/objectAccess";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
+import type { DocDefinitions } from "../plugin/DocDefinitions";
 
 /**
  * Where objects are taken to in their parent's stacking order. "front" / "back" go the whole
@@ -78,7 +83,8 @@ const stepBackward = (
  * so "front" means the end of the array. Reordering happens inside each parent — root
  * children among root children, a group's children among their siblings — so ids spread over
  * several parents are each moved within their own, and an object never leaves the group it is
- * in. A group moves as the single object it is, taking its children with it.
+ * in. A group moves as the single object it is, taking its children with it. A flow's
+ * children are not restacked here: their order is the order the flow stacks them in.
  *
  * Objects moved together keep their order relative to one another, matching the arrange
  * commands (see BringToFrontCommand): sending two objects to the front does not put the
@@ -90,15 +96,18 @@ const stepBackward = (
  * @param placement - "front" / "back" for the extremes of the parent, "forward" / "backward"
  *   for one step past the nearest object that is not itself being moved. A step that would
  *   go past the end does nothing
- * @throws {@link DocOperationError} naming every id that was not found, before anything is
- *   reordered
+ * @param definitions - Type table deciding which objects are parents
+ * @throws {@link DocOperationError} naming every id that was not found, and every child of
+ *   a flow — whose order is the order it is stacked in — before anything is reordered
  */
 export const reorderObjects = (
 	doc: CanvasDoc,
 	ids: readonly string[],
 	placement: ZOrderPlacement,
+	definitions: DocDefinitions,
 ): void => {
-	const locations = requireObjects(doc, ids);
+	const locations = requireObjects(doc, ids, definitions);
+	rejectFlowChildren(locations, definitions, FLOW_PLACES_CHILD_REASON);
 	const targetIdsByParent = new Map<ObjectDoc[], Set<string>>();
 	for (const { object, siblings } of locations) {
 		const targetIds = targetIdsByParent.get(siblings) ?? new Set<string>();
@@ -135,15 +144,20 @@ export type GetZOrderResult = {
  * Where an object stands in the stacking order — the reading behind
  * {@link reorderObjects}, and what says whether a "front" call would change anything.
  *
- * @param doc - Searched but not modified, group children included
+ * @param doc - Searched but not modified, parents' children included
  * @param id - Id of the object to locate; must exist in the root tree
+ * @param definitions - Type table deciding which objects are parents
  * @returns Its position and how many objects share that parent. Both are counted within
  *   the parent holding it — a group's child among its siblings, never against the root —
  *   so `index === total - 1` means it is drawn over everything else in that parent, which
  *   is what "front" would leave it as
  * @throws {@link DocOperationError} when no object carries the id
  */
-export const getZOrder = (doc: CanvasDoc, id: string): GetZOrderResult => {
-	const { siblings, index } = requireObject(doc, id);
+export const getZOrder = (
+	doc: CanvasDoc,
+	id: string,
+	definitions: DocDefinitions,
+): GetZOrderResult => {
+	const { siblings, index } = requireObject(doc, id, definitions);
 	return { index, total: siblings.length };
 };

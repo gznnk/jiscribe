@@ -21,6 +21,7 @@ import {
 	formatSourceTextMeasureNote,
 	listSourceTextObjects,
 	measureWrappedText,
+	settleStandardFlows,
 	validateDoc,
 } from "@jiscribe/doc-tools";
 import {
@@ -325,6 +326,9 @@ export function createJiscribeMcpServer(
 						text,
 						listSourceTextObjects(result.doc).map(({ id }) => id),
 					);
+					// Judged as the viewer draws it: a flow's children where the flow
+					// stacks them, whatever positions the file holds
+					settleStandardFlows(result.doc);
 					diagnostics.push(...diagnoseDoc(result.doc, { measuredSourceText }));
 					// The image files are not the lock's to guard, so they are read
 					// after it is released.

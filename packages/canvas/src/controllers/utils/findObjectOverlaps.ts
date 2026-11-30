@@ -3,7 +3,9 @@ import type { BoundingBox, Rect } from "@jiscribe/geometry";
 import { calcObjectBoundingBox } from "./calcObjectBoundingBox";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isConnectorState } from "../../states/objects/connector/ConnectorState";
+import { isFlowState } from "../../states/objects/primitives/flow/FlowState";
 import { isGroupState } from "../../states/objects/primitives/group/GroupState";
+import { findAncestorFlowId } from "../../states/utils/parentState";
 
 /** Two shapes whose boxes share area, and how much. */
 export type ObjectOverlap = {
@@ -46,7 +48,19 @@ const resolveCovers = (
 };
 
 /** An object whose box takes part in the comparison, paired with that box. */
-type BoxedObject = { id: string; box: BoundingBox };
+type BoxedObject = {
+	id: string;
+	box: BoundingBox;
+	/** Whether the object is a flow, whose box holds what it stacks by design. */
+	isFlow: boolean;
+	/** The flow the object sits under, at any depth; undefined for one under none, and for a flow. */
+	ancestorFlowId: string | undefined;
+};
+
+/** Whether one of the two is a flow and the other sits under it: a column holding its own content is no overlap. */
+const isFlowWithOwnContent = (a: BoxedObject, b: BoxedObject): boolean =>
+	(a.isFlow && b.ancestorFlowId === a.id) ||
+	(b.isFlow && a.ancestorFlowId === b.id);
 
 /**
  * The shapes worth comparing, each with its geometry box, sorted by left edge so
@@ -66,7 +80,13 @@ const collectBoxedObjects = (
 		}
 		const box = calcObjectBoundingBox(object, objects);
 		if (box) {
-			boxed.push({ id, box });
+			const isFlow = isFlowState(object);
+			boxed.push({
+				id,
+				box,
+				isFlow,
+				ancestorFlowId: isFlow ? undefined : findAncestorFlowId(objects, id),
+			});
 		}
 	}
 	return boxed.sort((a, b) => a.box.left - b.box.left);
@@ -76,7 +96,8 @@ const collectBoxedObjects = (
  * Finds the pairs of shapes whose boxes share area.
  *
  * Comparison is by geometry box, not by silhouette: two diamonds whose corners
- * interlock without their drawn outlines touching are still reported.
+ * interlock without their drawn outlines touching are still reported. A flow and
+ * what it stacks (at any depth) are not a pair: the column holds them by design.
  *
  * @param ids - The shapes to compare, or every object in `objects` when
  *   omitted. Ids that are missing, grouped-only or connectors are skipped
@@ -102,7 +123,7 @@ export const findObjectOverlaps = (
 			}
 			const top = Math.max(current.box.top, other.box.top);
 			const bottom = Math.min(current.box.bottom, other.box.bottom);
-			if (top >= bottom) {
+			if (top >= bottom || isFlowWithOwnContent(current, other)) {
 				continue;
 			}
 			const left = Math.max(current.box.left, other.box.left);

@@ -1,3 +1,4 @@
+import { isGroupState } from "../../../../../states/objects/primitives/group/GroupState";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
 import { walkParentChain } from "../../../../utils/walkParentChain";
 
@@ -24,4 +25,22 @@ export function getAncestors(
 ): string[] {
 	// walkParentChain returns [parent, ..., root], so reverse it into root->leaf order.
 	return walkParentChain(objectId, state.objects).reverse();
+}
+
+/**
+ * {@link getAncestors} narrowed to the groups: the ones the selection steps down
+ * through. A flow's child is picked by a click on it directly,
+ * the way an object at the root is, and a flow is never picked through its child.
+ *
+ * @param state - The canvas controller state
+ * @param objectId - The ID of the object
+ * @returns The group ancestor IDs, outermost first; empty at the root and for a flow's own child
+ */
+export function getGroupAncestors(
+	state: CanvasControllerState,
+	objectId: string,
+): string[] {
+	return getAncestors(state, objectId).filter((ancestorId) =>
+		isGroupState(state.objects[ancestorId]),
+	);
 }

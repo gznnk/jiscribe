@@ -1,6 +1,8 @@
+import { isDissolvingIntoTurnedFlowChild } from "./flowSelectionRules";
 import { updateGroupBounds } from "./updateGroupBounds";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
-import type { GroupState } from "../../states/objects/primitives/group/GroupState";
+import { isGroupState } from "../../states/objects/primitives/group/GroupState";
+import { isParentState, withChildIds } from "../../states/utils/parentState";
 import type { CanvasControllerState } from "../CanvasTypes";
 
 /**
@@ -9,6 +11,11 @@ import type { CanvasControllerState } from "../CanvasTypes";
  * - 0 shapes in a group → delete the group
  * - 1 shape in a group → ungroup and move the shape to the parent group (or root)
  * - 2 or more shapes in a group → keep the group
+ *
+ * Only groups are cleaned up: a flow left with nothing stays. A group sitting in a
+ * flow is taken out of, or replaced in, the flow's `childIds` the way it is in a
+ * parent group's, except one whose only child is a turned group, which a flow
+ * cannot stack on its own (isDissolvingIntoTurnedFlowChild): that one is kept.
  *
  * @param state - the current canvas controller state
  * @returns the canvas controller state after cleanup
@@ -22,7 +29,7 @@ export const cleanupGroups = (
 
 	// Collect all groups as cleanup candidates
 	for (const [id, obj] of Object.entries(updatedObjects)) {
-		if (obj?.type === "group") {
+		if (isGroupState(obj)) {
 			groupsToProcess.add(id);
 		}
 	}
@@ -33,8 +40,8 @@ export const cleanupGroups = (
 		hasChanges = false;
 
 		for (const groupId of groupsToProcess) {
-			const group = updatedObjects[groupId] as GroupState | undefined;
-			if (!group || group.type !== "group") {
+			const group = updatedObjects[groupId];
+			if (!isGroupState(group)) {
 				groupsToProcess.delete(groupId);
 				continue;
 			}
@@ -47,16 +54,13 @@ export const cleanupGroups = (
 				groupsToProcess.delete(groupId);
 
 				if (group.parentId != null) {
-					// Remove from the parent group
+					// Remove from the parent
 					const parent = updatedObjects[group.parentId];
-					if (parent?.type === "group") {
-						const parentGroup = parent as GroupState;
-						updatedObjects[group.parentId] = {
-							...parentGroup,
-							childIds: parentGroup.childIds.filter(
-								(cid: string) => cid !== groupId,
-							),
-						} as GroupState;
+					if (isParentState(parent)) {
+						updatedObjects[group.parentId] = withChildIds(
+							parent,
+							parent.childIds.filter((cid: string) => cid !== groupId),
+						);
 
 						// Update the parent's bounds after removal
 						const updatedParent = updateGroupBounds(
@@ -80,6 +84,13 @@ export const cleanupGroups = (
 
 				// Delete the object
 				delete updatedObjects[groupId];
+			} else if (
+				childCount === 1 &&
+				isDissolvingIntoTurnedFlowChild(group, updatedObjects)
+			) {
+				// Its one child is a turned group the flow holding it could not stack
+				// on its own, so it stays wrapped.
+				groupsToProcess.delete(groupId);
 			} else if (childCount === 1) {
 				// One shape in the group → ungroup
 				hasChanges = true;
@@ -92,16 +103,15 @@ export const cleanupGroups = (
 				}
 
 				if (group.parentId != null) {
-					// Move the child into the parent group
+					// Move the child into the parent
 					const parent = updatedObjects[group.parentId];
-					if (parent?.type === "group") {
-						const parentGroup = parent as GroupState;
-						updatedObjects[group.parentId] = {
-							...parentGroup,
-							childIds: parentGroup.childIds.map((cid: string) =>
+					if (isParentState(parent)) {
+						updatedObjects[group.parentId] = withChildIds(
+							parent,
+							parent.childIds.map((cid: string) =>
 								cid === groupId ? childId : cid,
 							),
-						} as GroupState;
+						);
 
 						// Update the parent's bounds after the move
 						const updatedParent = updateGroupBounds(

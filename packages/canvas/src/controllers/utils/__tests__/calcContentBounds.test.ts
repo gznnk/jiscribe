@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import { describe, it, expect } from "vitest";
 
 import { ObjectExtraConnectPointsRegistry } from "../../../rendering/objects/registry/ObjectExtraConnectPointsRegistry";
@@ -39,6 +40,7 @@ const group = (id: string, childIds: string[]): ObjectState =>
 	({
 		id,
 		type: "group",
+		features: GroupFeatures,
 		cx: 0,
 		cy: 0,
 		width: 0,

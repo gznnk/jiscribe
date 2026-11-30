@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import { describe, it, expect } from "vitest";
 
 import type { ObjectState } from "../../../../../../../states/objects/base/ObjectState";
@@ -90,6 +91,7 @@ describe("calcMultiSelectGroupBounds", () => {
 			const innerGroup: ObjectState = {
 				id: "inner",
 				type: "group",
+				features: GroupFeatures,
 				childIds: ["r1"],
 			} as unknown as ObjectState;
 			const r2 = rect("r2", 100, 0, 20, 20);

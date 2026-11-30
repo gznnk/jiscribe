@@ -45,6 +45,7 @@ import {
 	readConnectorLabel,
 	type ConnectorState,
 } from "../../states/objects/connector/ConnectorState";
+import { isFlowState } from "../../states/objects/primitives/flow/FlowState";
 import { isGroupState } from "../../states/objects/primitives/group/GroupState";
 
 /**
@@ -443,6 +444,10 @@ export const resolveLabelBackdrops = (
 		}
 		// After its own label, so a frame never paints under itself.
 		paintedRegions.push(...collectPaintedRegions(obj, registries));
+		// A flow is drawn behind what it stacks (ObjectsRenderer).
+		if (isFlowState(obj)) {
+			obj.childIds.forEach(visit);
+		}
 	};
 
 	rootIds.forEach(visit);

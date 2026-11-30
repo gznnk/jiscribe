@@ -2,6 +2,7 @@ import type { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/Group
 import type { Frame } from "@jiscribe/geometry";
 import type { Prettify } from "@jiscribe/utility-types";
 
+import { readStateChildrenKind } from "../../../utils/readStateChildrenKind";
 import type { CreateObjectState } from "../../types/CreateObjectState";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -23,18 +24,14 @@ export type GroupState = Prettify<
 >;
 
 /**
- * Type guard to check if an object is GroupState.
+ * Whether a value is a group's state: its features declare children held freely
+ * (`features.children: "free"`) and it has a `childIds` array.
  *
- * @param obj - The object to check
- * @returns True if the object is GroupState, false otherwise
+ * @param value - Any value; one carrying no features (a synthetic state, such as the multi-select group) is not a group
  */
-export const isGroupState = (obj: unknown): obj is GroupState => {
-	return (
-		typeof obj === "object" &&
-		obj !== null &&
-		"type" in obj &&
-		obj.type === "group" &&
-		"childIds" in obj &&
-		Array.isArray(obj.childIds)
-	);
-};
+export const isGroupState = (value: unknown): value is GroupState =>
+	readStateChildrenKind(value) === "free" &&
+	typeof value === "object" &&
+	value !== null &&
+	"childIds" in value &&
+	Array.isArray(value.childIds);

@@ -2,6 +2,7 @@ import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
 import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
 import type { ConnectorDoc } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import type { GroupDoc } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import type { RectDoc } from "@jiscribe/doc/model/objects/primitives/RectDoc";
 import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
 import { describe, expect, it, beforeEach } from "vitest";
@@ -37,7 +38,7 @@ describe("CanvasMapper", () => {
 		objectMapperRegistry.register(
 			"group",
 			{ toState: groupToState, toDoc: groupToDoc },
-			{ type: "group", geometry: "none", transform: true },
+			{ type: "group", geometry: "none", transform: true, children: "free" },
 		);
 		objectMapperRegistry.register(
 			"rect",
@@ -331,6 +332,7 @@ describe("CanvasMapper", () => {
 					"group-1": {
 						id: "group-1",
 						type: "group",
+						features: GroupFeatures,
 						parentId: undefined,
 						rotation: 0,
 						scaleX: 1,
@@ -352,6 +354,7 @@ describe("CanvasMapper", () => {
 					"group-2": {
 						id: "group-2",
 						type: "group",
+						features: GroupFeatures,
 						parentId: "group-1",
 						rotation: 0,
 						scaleX: 1,

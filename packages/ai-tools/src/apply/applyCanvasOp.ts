@@ -4,11 +4,13 @@
 // host (given the same object, Canvas never decides it has to sync).
 
 import {
+	type AddObjectEntry,
 	type ConnectorRouteKeptReason,
 	ConnectorRouteKeptReasons,
 	DocOperationError,
 	type CanvasDoc,
 	type DocOps,
+	type FlowOutlineEntry,
 	type ObjectDoc,
 	type ObjectSummary,
 	type RemappedConnectorEnd,
@@ -20,6 +22,7 @@ import { MAX_DESCRIBE_CHARS, MAX_SUMMARY_CHARS } from "../canvasOps";
 import type {
 	AiCanvasOpOutcome,
 	AiDocOp,
+	AiNewObject,
 	AiPoint,
 	AiViewPadding,
 	AiZOrderPlacement,
@@ -27,7 +30,13 @@ import type {
 import { canonicalizeFontWeights } from "./canonicalFontWeight";
 import type { CanvasOpHistory } from "./canvasOpHistory";
 import type { CanvasToolSet } from "../canvasToolSet";
-import { describeRectEdges, formatNumber, quoteIds } from "../resultText";
+import {
+	describeRectEdges,
+	formatNumber,
+	formatPoint,
+	formatRect,
+	quoteIds,
+} from "../resultText";
 import type { AiDocBridge } from "./docBridge";
 
 /** Why routeConnectors left a connector alone, as the result sentence says it */
@@ -159,6 +168,106 @@ const zOrderPlaceNote = (index: number, total: number): string => {
 	return "";
 };
 
+/** The flow types of each DocOps, built once per instance rather than once per op applied */
+const flowTypesByDocOps = new WeakMap<DocOps, ReadonlySet<string>>();
+
+/** The type names whose `features.children` is "flow", as `docOps` knows them */
+const readFlowTypes = (docOps: DocOps): ReadonlySet<string> => {
+	const cached = flowTypesByDocOps.get(docOps);
+	if (cached !== undefined) {
+		return cached;
+	}
+	const flowTypes = new Set(
+		docOps
+			.listTypes()
+			.filter(({ children }) => children === "flow")
+			.map(({ type }) => type),
+	);
+	flowTypesByDocOps.set(docOps, flowTypes);
+	return flowTypes;
+};
+
+/**
+ * What a flow at the root reads as, by id: its derived height and the ids it stacks, in
+ * order. Flows sit at the root only, so the root is the one place this looks
+ */
+const readRootFlows = (
+	doc: CanvasDoc,
+	flowTypes: ReadonlySet<string>,
+): Map<string, { height: unknown; childIds: string }> => {
+	const flows = new Map<string, { height: unknown; childIds: string }>();
+	for (const object of doc.root as unknown as Record<string, unknown>[]) {
+		if (
+			typeof object.type !== "string" ||
+			!flowTypes.has(object.type) ||
+			typeof object.id !== "string"
+		) {
+			continue;
+		}
+		const children = Array.isArray(object.children) ? object.children : [];
+		flows.set(object.id, {
+			height: object.height,
+			childIds: JSON.stringify(
+				children.map((child: { id?: unknown }) => child.id),
+			),
+		});
+	}
+	return flows;
+};
+
+/**
+ * The note naming the height of every flow an operation wrote into: one it created,
+ * one whose children changed, and one whose height the edit changed (a paragraph
+ * that grew). Empty when no flow was touched; the AI reads the height back here
+ * because a flow derives it, never taking it as an argument
+ */
+const describeFlowHeights = (
+	beforeDoc: CanvasDoc,
+	afterDoc: CanvasDoc,
+	docOps: DocOps,
+): string => {
+	const flowTypes = readFlowTypes(docOps);
+	const beforeFlows = readRootFlows(beforeDoc, flowTypes);
+	const changed = [...readRootFlows(afterDoc, flowTypes)].filter(
+		([id, after]) => {
+			const before = beforeFlows.get(id);
+			return (
+				before === undefined ||
+				before.height !== after.height ||
+				before.childIds !== after.childIds
+			);
+		},
+	);
+	if (changed.length === 0) {
+		return "";
+	}
+	const heights = changed
+		.map(([id, { height }]) =>
+			typeof height === "number"
+				? `"${id}" is now ${formatNumber(height)} px tall`
+				: `"${id}" has no height yet`,
+		)
+		.join(", ");
+	return `; flow ${heights}`;
+};
+
+/** One child of a flow, as the get_flow_outline result lists it */
+const describeFlowOutlineEntry = ({
+	id,
+	type,
+	index,
+	bounds,
+	text,
+}: FlowOutlineEntry): string => {
+	const box =
+		bounds === null
+			? "no box (a type this build does not know)"
+			: formatRect(bounds);
+	const textPart =
+		text === null || text === "" ? "" : ` ${JSON.stringify(text)}`;
+	return `${index}. ${type} "${id}" at ${box}${textPart}`;
+};
+
 /**
  * Applies an operation that only reads the document, and builds the result text
  * to hand back to the AI. Zero results, no match and null are not failures, so
@@ -218,10 +327,19 @@ const applyDocRead = (
 			return `"${op.id}" stands at index ${index} of ${total} sibling(s), counting from the back within the parent holding it (index ${total - 1} is drawn on top)${zOrderPlaceNote(index, total)}`;
 		}
 		case "getParentGroup": {
-			const parentId = docOps.getParentGroup(doc, op.id);
-			return parentId === null
-				? `"${op.id}" sits at the top level of the canvas, in no group`
-				: `"${op.id}" is held by group "${parentId}"`;
+			const parent = docOps.getParent(doc, op.id);
+			if (parent === null) {
+				return `"${op.id}" sits at the top level of the canvas, in no group`;
+			}
+			return parent.childrenKind === "flow"
+				? `"${op.id}" is stacked in flow "${parent.id}"`
+				: `"${op.id}" is held by group "${parent.id}"`;
+		}
+		case "getFlowOutline": {
+			const entries = docOps.getFlowOutline(doc, op.flowId);
+			return entries.length === 0
+				? `flow "${op.flowId}" stacks nothing`
+				: `flow "${op.flowId}" stacks ${entries.length} object(s), top to bottom:\n${entries.map(describeFlowOutlineEntry).join("\n")}`;
 		}
 		case "getGroupMembers": {
 			const memberIds = docOps.getGroupMembers(doc, op.groupId);
@@ -242,18 +360,48 @@ const applyDocRead = (
 				: `"${op.id}" is connected to ${connectedIds.length} object(s): ${quoteIds(connectedIds)}`;
 		}
 		case "listTypes": {
-			const typeSummaries = docOps.listTypes().map((summary) => {
-				const toolNames = ownToolNamesOf(toolSet, summary.type);
-				return toolNames.length === 0
-					? summary
-					: { ...summary, tools: toolNames };
-			});
+			// `children` stays out: list_types does not describe it (canvasTools.ts)
+			const typeSummaries = docOps
+				.listTypes()
+				.map(({ children: _children, ...summary }) => {
+					const toolNames = ownToolNamesOf(toolSet, summary.type);
+					return toolNames.length === 0
+						? summary
+						: { ...summary, tools: toolNames };
+				});
 			return `the object types this canvas knows:\n${JSON.stringify(typeSummaries)}`;
 		}
 		default:
 			return null;
 	}
 };
+
+/**
+ * The add_objects entries as docOps takes them, refusing what the tool schema cannot:
+ * an entry with neither a position nor a flow, and a flow together with
+ * `parentGroupId`, which ask for two different homes.
+ */
+const toAddObjectEntries = (
+	objects: readonly AiNewObject[],
+	parentGroupId: string | undefined,
+): AddObjectEntry[] =>
+	objects.map((entry, index) => {
+		const { x, y, flow, ...rest } = entry;
+		if (flow !== undefined) {
+			if (parentGroupId !== undefined) {
+				throw new DocOperationError(
+					`objects[${index}] (${entry.type}): flow and parentGroupId ask for two different homes; give only one`,
+				);
+			}
+			return { ...rest, flow };
+		}
+		if (x === undefined || y === undefined) {
+			throw new DocOperationError(
+				`objects[${index}] (${entry.type}): x and y are required unless flow names the flow that places it`,
+			);
+		}
+		return { ...rest, x, y };
+	});
 
 /** The result of an operation that created objects */
 type DocCreateResult = { text: string; createdIds: string[] };
@@ -278,7 +426,10 @@ const applyDocCreate = (
 					"groupNewObjects and parentGroupId ask for two different homes; give only one",
 				);
 			}
-			const addedIds = docOps.addObjects(draftDoc, op.objects);
+			const addedIds = docOps.addObjects(
+				draftDoc,
+				toAddObjectEntries(op.objects, op.parentGroupId),
+			);
 			const added = op.objects
 				.map((newObject, index) => `${newObject.type} "${addedIds[index]}"`)
 				.join(", ");
@@ -571,6 +722,32 @@ const applyDocChange = (
 			);
 			return `moved ${quoteIds(op.ids)} into "${op.groupId}"${emptiedGroupsNote(droppedGroupIds)}`;
 		}
+		case "placeInFlow": {
+			docOps.placeInFlow(draftDoc, {
+				flowId: op.flowId,
+				ids: op.ids,
+				...(op.index === undefined ? {} : { index: op.index }),
+			});
+			const where =
+				op.index === undefined ? "at the bottom" : `from index ${op.index}`;
+			return `stacked ${quoteIds(op.ids)} in "${op.flowId}" ${where}`;
+		}
+		case "removeFromFlow": {
+			docOps.removeFromFlow(draftDoc, {
+				ids: op.ids,
+				...(op.x === undefined ? {} : { x: op.x }),
+				...(op.y === undefined ? {} : { y: op.y }),
+			});
+			const placed = op.ids
+				.map((id) => {
+					const bounds = docOps.getObjectBounds(draftDoc, id);
+					return bounds === null
+						? `"${id}" where it was`
+						: `"${id}" to ${formatPoint(bounds)}`;
+				})
+				.join(", ");
+			return `took ${op.ids.length} object(s) out of their flow onto the canvas: ${placed}`;
+		}
 		case "removeFromGroup": {
 			const { releasedIds, droppedGroupIds } = docOps.removeObjectsFromGroup(
 				draftDoc,
@@ -812,9 +989,10 @@ export const applyCanvasOp = (
 		const canonicalOp = canonicalizeFontWeights(op);
 		const createResult = applyDocCreate(canonicalOp, draftDoc, docOps);
 		const text =
-			createResult !== null
+			(createResult !== null
 				? createResult.text
-				: applyDocChange(canonicalOp, draftDoc, docOps, toolSet);
+				: applyDocChange(canonicalOp, draftDoc, docOps, toolSet)) +
+			describeFlowHeights(currentDoc, draftDoc, docOps);
 		history.push(currentDoc, draftDoc);
 		docBridge.replaceDoc(draftDoc);
 		return createResult === null

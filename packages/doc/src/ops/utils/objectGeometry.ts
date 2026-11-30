@@ -23,7 +23,10 @@ import {
 	readNumber,
 	readPoints,
 } from "../../rules/geometry/readGeometryFields";
-import { roundDocCoordinate } from "../../rules/rounding/roundDocNumbers";
+import {
+	roundDocCoordinate,
+	roundDocPoints,
+} from "../../rules/rounding/roundDocNumbers";
 import { readChildren } from "../../rules/tree/readChildren";
 import { DocOperationError } from "../errors";
 
@@ -149,7 +152,8 @@ const placePointObjectCenter = (
 
 /**
  * Shift an object by a delta, mutating it in place. A group moves with its children,
- * since the group itself stores no frame.
+ * since the group itself stores no frame. A flow moves its own box alone: settling it
+ * (settleFlows) is what brings its children along.
  *
  * @param object - Mutated in place
  * @param deltaX - Px to add to every x coordinate; positive moves right
@@ -180,8 +184,60 @@ export const translateObject = (
 			}));
 			break;
 		case "none":
-			for (const child of readChildren(object)) {
+			for (const child of readChildren(object, definitions)) {
 				translateObject(child, deltaX, deltaY, definitions);
+			}
+			break;
+		default:
+			break;
+	}
+};
+
+/**
+ * Put the coordinates {@link translateObject} writes on the grid a document stores
+ * (roundDocCoordinate), mutating the object in place: a group's children at every
+ * depth with it. Sizes and rotation are left alone, and a value already on the grid
+ * is not written.
+ *
+ * @param object - Mutated in place
+ * @param definitions - Type table `features.geometry` is read from; a type it does not know is left as it is
+ */
+export const roundObjectPlace = (
+	object: ObjectRecord,
+	definitions: DocDefinitions,
+): void => {
+	const roundField = (key: "x" | "y" | "cx" | "cy"): void => {
+		const value = object[key];
+		if (typeof value === "number" && roundDocCoordinate(value) !== value) {
+			object[key] = roundDocCoordinate(value);
+		}
+	};
+	switch (geometryOf(object, definitions)) {
+		case "point":
+		case "rect":
+			roundField("x");
+			roundField("y");
+			break;
+		case "ellipse":
+			roundField("cx");
+			roundField("cy");
+			break;
+		case "poly": {
+			const points = readPoints(object.points);
+			const roundedPoints = roundDocPoints(points);
+			if (
+				roundedPoints.some(
+					(rounded, index) =>
+						rounded.x !== points[index].x || rounded.y !== points[index].y,
+				)
+			) {
+				object.points = roundedPoints;
+			}
+			break;
+		}
+		case "none":
+			for (const child of readChildren(object, definitions)) {
+				roundObjectPlace(child, definitions);
 			}
 			break;
 		default:
@@ -273,7 +329,7 @@ export const scaleObject = (
 			break;
 		}
 		case "none":
-			for (const child of readChildren(object)) {
+			for (const child of readChildren(object, definitions)) {
 				scaleObject(child, origin, scaleX, scaleY, definitions);
 			}
 			break;

@@ -3,6 +3,7 @@ import type { CanvasControllerState } from "../../../CanvasTypes";
 import { AxisLockGuide } from "../../feedback/AxisLockGuide";
 import { DragGhost } from "../../feedback/DragGhost";
 import { DrawingPreviewOverlay } from "../../feedback/DrawingPreviewOverlay";
+import { FlowDropIndicator } from "../../feedback/FlowDropIndicator";
 import { MarqueeRect } from "../../feedback/MarqueeRect";
 import { PendingConnectorOverlay } from "../../feedback/PendingConnectorOverlay";
 import { SelectionOverlay } from "../../feedback/SelectionOverlay";
@@ -103,6 +104,14 @@ export const CanvasControlLayers = ({
 			/>
 			<MarqueeRect rect={drag?.kind === "marquee" ? drag.rect : null} />
 			<SnapGuides snapFeedback={drag?.snapFeedback ?? null} zoom={zoom} />
+			<FlowDropIndicator
+				target={
+					drag?.kind === "move" || drag?.kind === "stencil"
+						? (drag.flowDrop?.target ?? null)
+						: null
+				}
+				zoom={zoom}
+			/>
 			<AxisLockGuide
 				axisLockFeedback={drag?.axisLockFeedback ?? null}
 				viewport={canvasState.viewport}

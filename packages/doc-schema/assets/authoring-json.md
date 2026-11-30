@@ -1,4 +1,4 @@
-<!-- jiscribe guide 0.12.2+1778c098 -->
+<!-- jiscribe guide 0.12.2+6ca8f2e1 -->
 
 # The Jiscribe file format
 
@@ -24,7 +24,7 @@ The top level must always have `version` / `root` (the array may be empty).
 ```
 
 - `version`: **required, always `1`** (fixed value for this format version).
-- `root`: array of shapes (every `type` in "Object quick reference") **and connectors**, in z-order (back → front). The array order is the stacking order — later entries are drawn on top. Connectors (`"type": "connector"`) sit at the top level among the objects; they are **never** placed inside a group's `children`.
+- `root`: array of shapes (every `type` in "Object quick reference") **and connectors**, in z-order (back → front). The array order is the stacking order — later entries are drawn on top. Connectors (`"type": "connector"`) and flows (`"type": "flow"`) sit at the top level among the objects; they are **never** placed inside a group's or a flow's `children`.
 - `meta`: **optional** name and description of the whole document — `"meta": { "name": "Order flow", "description": "How an order moves from cart to shipment." }`, the same record an object's `meta` is. Nothing is drawn from it (put a visible title on the canvas as a shape); an exported SVG carries the name as its `<title>` and the description as its `<desc>`.
 - `background`: **optional** canvas surface color, a literal CSS color string (e.g. `"#f5f5f5"` — a concrete color, not a `var(...)`). Omit it to follow the theme background; set it and it becomes the surface for both display and image export, with the grid line color derived from it.
 - `view`: **optional** display declaration — `"view": { "padding": { "top": 48, "right": 64, "bottom": 64, "left": 64 }, "open": "fit-width", "scroll": "content" }`. `padding` is the empty space (world px) kept outside the content on each side; each side is optional and defaults to 0. It is the margin of rendered/exported images and the box the initial view is fitted to, so **declare the margin here rather than baking it into object coordinates** (do not offset every shape to fake a page margin). `open` says how to frame the view when the document is opened: `"fit-width"` fits the padded width and starts at the top (a document read top to bottom), `"fit-all"` fits the whole padded drawing and centers it (a diagram taken in at a glance). `scroll` says whether the document is a bounded page or an endless board: `"content"` walls panning in at that same padded box (so an article opened `"fit-width"` cannot be panned sideways off its own page), `"infinite"` — and omitting the field — leaves the board endless. None of the three constrains editing — objects may still be placed outside the padding — and a host that sets its own camera or scroll limit overrides `open` / `scroll`. Omit `view` entirely and nothing changes from before.
@@ -46,11 +46,12 @@ The top level must always have `version` / `root` (the array may be empty).
 **MUST NOT**
 
 - Do not put endpoint (start/end) coordinates in a connector's `points`. `points` holds only the intermediate vertices (usually empty).
-- Do not attach a connector endpoint (`owner`) to a `polyline`, `polygon`, `group`, `svg`, or `connector`. Every box shape is connectable, and so is `text`; for those five non-connectable types, use a `free` endpoint to point near them.
+- Do not attach a connector endpoint (`owner`) to a `polyline`, `polygon`, `group`, `flow`, `svg`, or `connector`. Every box shape is connectable, and so is `text`; for those six non-connectable types, use a `free` endpoint to point near them.
 - Do not give a `group` `x`,`y`,`width`,`height`. Its position comes from its `children`.
+- Do not work out the positions of a `flow`'s children, the `width` of a `text` in it, or the flow's `height`: the flow derives them and rewrites whatever is written there when the file is read. Write the children in the order they read, top first.
 - Do not give a `text` a `height` — its height is always measured from the text itself. `width` belongs to its `textLayout: "block"` form alone, where it is required and is the width the text wraps in; the default label form measures its width too, and `fontSize` is what makes it bigger.
 - Do not reuse the same `id`.
-- Do not put a `connector` inside a group's `children` (connectors live at the top level of `root` only).
+- Do not put a `connector` or a `flow` inside a group's or a flow's `children` (both live at the top level of `root` only).
 - Do not write a property a type does not have — a misspelling, or a style the shape does not take (a `fontWeight` on a `markdown` card, whose emphasis is the Markdown's own). The file still opens, but the property is reported as unknown and **dropped the next time the file is written**, so nothing comes of it. Check with `diagnose_canvas`, which lists each one.
 
 ## Geometry by type
@@ -58,77 +59,78 @@ The top level must always have `version` / `root` (the array may be empty).
 Each shape has its own reference point: **every box shape except `ellipse` uses
 its top-left corner `(x, y)`**, **`ellipse` uses its center `(cx, cy)`**. "Box
 shape" here and below means every object type except `text` / `polyline` /
-`polygon` / `group` / `svg` / `connector`. `text` also anchors at its top-left
+`polygon` / `group` / `flow` / `svg` / `connector`. `text` also anchors at its top-left
 `(x, y)`, but it is not a box shape: it never stores a `height`, and stores a
 `width` only in its `textLayout: "block"` form.
 
 <!-- AUTOGEN:BEGIN object-geometry -->
 
-| `type`                  | Required geometry                                              |
-| ----------------------- | -------------------------------------------------------------- |
-| `rect`                  | `x`,`y`,`width`,`height`                                       |
-| `markdown`              | `x`,`y`,`width`,`height`                                       |
-| `ellipse`               | `cx`,`cy`,`rx`,`ry`                                            |
-| `text`                  | `x`,`y` (no `height`; `width` only with `textLayout: "block"`) |
-| `diamond`               | `x`,`y`,`width`,`height`                                       |
-| `stadium`               | `x`,`y`,`width`,`height`                                       |
-| `parallelogram`         | `x`,`y`,`width`,`height`                                       |
-| `hexagon`               | `x`,`y`,`width`,`height`                                       |
-| `cloud`                 | `x`,`y`,`width`,`height`                                       |
-| `document`              | `x`,`y`,`width`,`height`                                       |
-| `multiDocument`         | `x`,`y`,`width`,`height`                                       |
-| `actor`                 | `x`,`y`,`width`,`height`                                       |
-| `bot`                   | `x`,`y`,`width`,`height`                                       |
-| `browserWindow`         | `x`,`y`,`width`,`height`                                       |
-| `terminalWindow`        | `x`,`y`,`width`,`height`                                       |
-| `smartphone`            | `x`,`y`,`width`,`height`                                       |
-| `laptop`                | `x`,`y`,`width`,`height`                                       |
-| `server`                | `x`,`y`,`width`,`height`                                       |
-| `gear`                  | `x`,`y`,`width`,`height`                                       |
-| `clock`                 | `x`,`y`,`width`,`height`                                       |
-| `package`               | `x`,`y`,`width`,`height`                                       |
-| `folder`                | `x`,`y`,`width`,`height`                                       |
-| `file`                  | `x`,`y`,`width`,`height`                                       |
-| `envelope`              | `x`,`y`,`width`,`height`                                       |
-| `queue`                 | `x`,`y`,`width`,`height`                                       |
-| `lightning`             | `x`,`y`,`width`,`height`                                       |
-| `lock`                  | `x`,`y`,`width`,`height`                                       |
-| `shield`                | `x`,`y`,`width`,`height`                                       |
-| `lucideIcon`            | `x`,`y`,`width`,`height`                                       |
-| `callout`               | `x`,`y`,`width`,`height`                                       |
-| `note`                  | `x`,`y`,`width`,`height`                                       |
-| `brace`                 | `x`,`y`,`width`,`height`                                       |
-| `bracketWithStem`       | `x`,`y`,`width`,`height`                                       |
-| `bracket`               | `x`,`y`,`width`,`height`                                       |
-| `db`                    | `x`,`y`,`width`,`height`                                       |
-| `storedData`            | `x`,`y`,`width`,`height`                                       |
-| `subroutine`            | `x`,`y`,`width`,`height`                                       |
-| `trapezoid`             | `x`,`y`,`width`,`height`                                       |
-| `manualInput`           | `x`,`y`,`width`,`height`                                       |
-| `card`                  | `x`,`y`,`width`,`height`                                       |
-| `delay`                 | `x`,`y`,`width`,`height`                                       |
-| `loopLimit`             | `x`,`y`,`width`,`height`                                       |
-| `display`               | `x`,`y`,`width`,`height`                                       |
-| `extract`               | `x`,`y`,`width`,`height`                                       |
-| `cross`                 | `x`,`y`,`width`,`height`                                       |
-| `offPageConnector`      | `x`,`y`,`width`,`height`                                       |
-| `record`                | `x`,`y`,`width`,`height`                                       |
-| `umlPackage`            | `x`,`y`,`width`,`height`                                       |
-| `umlComponent`          | `x`,`y`,`width`,`height`                                       |
-| `erEntity`              | `x`,`y` (no `width`/`height`: the size comes from the content) |
-| `awsIcon`               | `x`,`y`,`width`,`height`                                       |
-| `awsGroup`              | `x`,`y`,`width`,`height`                                       |
-| `azureIcon`             | `x`,`y`,`width`,`height`                                       |
-| `gcpIcon`               | `x`,`y`,`width`,`height`                                       |
-| `polyline`              | `points` (open line)                                           |
-| `polygon`               | `points` (auto-closed)                                         |
-| `group`                 | `children`                                                     |
-| `container`             | `x`,`y`,`width`,`height`                                       |
-| `sticky`                | `x`,`y`,`width`,`height`                                       |
-| `table`                 | `x`,`y` + `columns`,`rows`,`cells` (no `width`/`height`)       |
-| `svg`                   | `x`,`y`,`width`,`height` + `svgText`                           |
-| `image`                 | `x`,`y`,`width`,`height` + `src`                               |
-| `connector` (in `root`) | `source`,`target`,`points:[]`                                  |
+| `type`                  | Required geometry                                                                |
+| ----------------------- | -------------------------------------------------------------------------------- |
+| `rect`                  | `x`,`y`,`width`,`height`                                                         |
+| `markdown`              | `x`,`y`,`width`,`height`                                                         |
+| `ellipse`               | `cx`,`cy`,`rx`,`ry`                                                              |
+| `text`                  | `x`,`y` (no `height`; `width` only with `textLayout: "block"`)                   |
+| `diamond`               | `x`,`y`,`width`,`height`                                                         |
+| `stadium`               | `x`,`y`,`width`,`height`                                                         |
+| `parallelogram`         | `x`,`y`,`width`,`height`                                                         |
+| `hexagon`               | `x`,`y`,`width`,`height`                                                         |
+| `cloud`                 | `x`,`y`,`width`,`height`                                                         |
+| `document`              | `x`,`y`,`width`,`height`                                                         |
+| `multiDocument`         | `x`,`y`,`width`,`height`                                                         |
+| `actor`                 | `x`,`y`,`width`,`height`                                                         |
+| `bot`                   | `x`,`y`,`width`,`height`                                                         |
+| `browserWindow`         | `x`,`y`,`width`,`height`                                                         |
+| `terminalWindow`        | `x`,`y`,`width`,`height`                                                         |
+| `smartphone`            | `x`,`y`,`width`,`height`                                                         |
+| `laptop`                | `x`,`y`,`width`,`height`                                                         |
+| `server`                | `x`,`y`,`width`,`height`                                                         |
+| `gear`                  | `x`,`y`,`width`,`height`                                                         |
+| `clock`                 | `x`,`y`,`width`,`height`                                                         |
+| `package`               | `x`,`y`,`width`,`height`                                                         |
+| `folder`                | `x`,`y`,`width`,`height`                                                         |
+| `file`                  | `x`,`y`,`width`,`height`                                                         |
+| `envelope`              | `x`,`y`,`width`,`height`                                                         |
+| `queue`                 | `x`,`y`,`width`,`height`                                                         |
+| `lightning`             | `x`,`y`,`width`,`height`                                                         |
+| `lock`                  | `x`,`y`,`width`,`height`                                                         |
+| `shield`                | `x`,`y`,`width`,`height`                                                         |
+| `lucideIcon`            | `x`,`y`,`width`,`height`                                                         |
+| `callout`               | `x`,`y`,`width`,`height`                                                         |
+| `note`                  | `x`,`y`,`width`,`height`                                                         |
+| `brace`                 | `x`,`y`,`width`,`height`                                                         |
+| `bracketWithStem`       | `x`,`y`,`width`,`height`                                                         |
+| `bracket`               | `x`,`y`,`width`,`height`                                                         |
+| `db`                    | `x`,`y`,`width`,`height`                                                         |
+| `storedData`            | `x`,`y`,`width`,`height`                                                         |
+| `subroutine`            | `x`,`y`,`width`,`height`                                                         |
+| `trapezoid`             | `x`,`y`,`width`,`height`                                                         |
+| `manualInput`           | `x`,`y`,`width`,`height`                                                         |
+| `card`                  | `x`,`y`,`width`,`height`                                                         |
+| `delay`                 | `x`,`y`,`width`,`height`                                                         |
+| `loopLimit`             | `x`,`y`,`width`,`height`                                                         |
+| `display`               | `x`,`y`,`width`,`height`                                                         |
+| `extract`               | `x`,`y`,`width`,`height`                                                         |
+| `cross`                 | `x`,`y`,`width`,`height`                                                         |
+| `offPageConnector`      | `x`,`y`,`width`,`height`                                                         |
+| `record`                | `x`,`y`,`width`,`height`                                                         |
+| `umlPackage`            | `x`,`y`,`width`,`height`                                                         |
+| `umlComponent`          | `x`,`y`,`width`,`height`                                                         |
+| `erEntity`              | `x`,`y` (no `width`/`height`: the size comes from the content)                   |
+| `awsIcon`               | `x`,`y`,`width`,`height`                                                         |
+| `awsGroup`              | `x`,`y`,`width`,`height`                                                         |
+| `azureIcon`             | `x`,`y`,`width`,`height`                                                         |
+| `gcpIcon`               | `x`,`y`,`width`,`height`                                                         |
+| `polyline`              | `points` (open line)                                                             |
+| `polygon`               | `points` (auto-closed)                                                           |
+| `group`                 | `children`                                                                       |
+| `flow` (in `root`)      | `x`,`y`,`width` + `children` (`height` and the children's positions are derived) |
+| `container`             | `x`,`y`,`width`,`height`                                                         |
+| `sticky`                | `x`,`y`,`width`,`height`                                                         |
+| `table`                 | `x`,`y` + `columns`,`rows`,`cells` (no `width`/`height`)                         |
+| `svg`                   | `x`,`y`,`width`,`height` + `svgText`                                             |
+| `image`                 | `x`,`y`,`width`,`height` + `src`                                                 |
+| `connector` (in `root`) | `source`,`target`,`points:[]`                                                    |
 
 <!-- AUTOGEN:END object-geometry -->
 
@@ -159,7 +161,7 @@ connector attached to it follows the text as it grows.
 - `anchor.kind`: `"connectPoint"` (+ `id`) / `"center"` / `"edge"` (+ `side`, `t`) / `"free"` (+ `point`)
 - `connectPoint` `id`: `"topCenter"`/`"rightCenter"`/`"bottomCenter"`/`"leftCenter"` (for the center, use `"kind": "center"` instead — it is not a `connectPoint` id). On `brace` / `bracket` / `bracketWithStem` also `"tip"`, the marker's cusp / spine middle / stem end — use it whenever a connector points at a group marker. On an `erEntity` also `"col:<index>:left"` / `"col:<index>:right"`, the two edges at one column's row (the index counts `columns` from 0) — attach a relationship line to its columns, not to the entity's edge midpoints
 - `edge`: a free position along one local edge, `{ "kind": "edge", "side": "top", "t": 0.25 }`. Only when a named anchor cannot express where the line has to land (several parallel lines into one edge); `t` runs left→right on top/bottom, top→bottom on left/right, and `0.5` is the edge midpoint — write that as a `connectPoint` instead
-- `owner` may reference **any box shape, and `text`** — that is, every type except `polyline` / `polygon` / `group` / `svg` / `connector`. You **cannot** attach an endpoint to those five. To point an arrow at/from one of them, use a `free` endpoint placed near it instead. On a `lucideIcon` the endpoint meets the box, which the drawing is centred in, so a non-square box lands the line off the pictogram.
+- `owner` may reference **any box shape, and `text`** — that is, every type except `polyline` / `polygon` / `group` / `flow` / `svg` / `connector`. You **cannot** attach an endpoint to those six. To point an arrow at/from one of them, use a `free` endpoint placed near it instead. On a `lucideIcon` the endpoint meets the box, which the drawing is centred in, so a non-square box lands the line off the pictogram.
 - A free point not attached to any object: `{ "anchor": { "kind": "free", "point": { "x": 400, "y": 200 } } }` (no `owner`)
 
 ### Connector label
@@ -491,7 +493,7 @@ missing are in "`image` — a picture file beside the `.jis`".
 
 - ❌ Putting a connector inside a group's `children` → ✅ keep connectors at the top level of `root`.
 - ❌ A connector with both endpoints `free` (no owner) → ✅ at least one endpoint must reference an object.
-- ❌ Attaching a connector endpoint (`owner`) to a `polyline`/`polygon`/`group`/`svg` → ✅ every box shape and `text` are connectable; use a `free` endpoint placed near the target instead.
+- ❌ Attaching a connector endpoint (`owner`) to a `polyline`/`polygon`/`group`/`flow`/`svg` → ✅ every box shape and `text` are connectable; use a `free` endpoint placed near the target instead.
 - ❌ Putting endpoint coordinates in a connector's `points` → ✅ `points: []`; endpoints go in `source`/`target`.
 - ❌ Putting a connector's edge label in a top-level `text` field → ✅ use a nested `label`: `"label": { "text": "Yes" }`.
 - ❌ Giving a `group` `x`/`y`/`width`/`height` → ✅ position it via the `children` coordinates.

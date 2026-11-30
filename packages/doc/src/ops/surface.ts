@@ -9,6 +9,7 @@ import {
 	type ViewPaddingDoc,
 } from "../model/canvas/ViewDoc";
 import type { MetaDoc } from "../model/objects/base/MetaDoc";
+import type { DocDefinitions } from "../plugin/DocDefinitions";
 import { mergeMetaDoc, type MetaParams } from "../rules/meta/mergeMetaDoc";
 import { mergeViewDoc, type ViewParams } from "../rules/view/mergeViewDoc";
 
@@ -143,6 +144,7 @@ export type SetMetaParams = MetaParams & {
  * @param doc - Mutated in place
  * @param params - The fields to write, each optional, null or `""` to drop that field;
  *   `id` picks the object, and leaving it out writes the document's own note
+ * @param definitions - Type table deciding which objects are parents to look for `id` in
  * @returns The note as it now stands, or null once its owner carries none
  * @throws {@link DocOperationError} when neither field is given, or when `id` names no
  *   object in the tree
@@ -150,6 +152,7 @@ export type SetMetaParams = MetaParams & {
 export const setMeta = (
 	doc: CanvasDoc,
 	params: SetMetaParams,
+	definitions: DocDefinitions,
 ): MetaDoc | null => {
 	if (params.name === undefined && params.description === undefined) {
 		throw new DocOperationError(
@@ -157,7 +160,9 @@ export const setMeta = (
 		);
 	}
 	const owner: { meta?: MetaDoc } =
-		params.id === undefined ? doc : requireObject(doc, params.id).object;
+		params.id === undefined
+			? doc
+			: requireObject(doc, params.id, definitions).object;
 	const nextMeta = mergeMetaDoc(owner.meta, params);
 	if (nextMeta === undefined) {
 		delete owner.meta;

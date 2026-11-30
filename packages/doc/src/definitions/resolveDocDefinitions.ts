@@ -1,4 +1,5 @@
 import { builtinObjectDocDefinitions } from "./builtin/builtinObjectDocDefinitions";
+import { checkChildrenFeature } from "./checkChildrenFeature";
 import {
 	isCaptionText,
 	isSingleBodyText,
@@ -145,7 +146,9 @@ const checkPathLabelTextFeature = (
  * @throws When two sources claim one type, or when a definition's own declarations
  *   contradict each other or leave out one its text needs
  *   ({@link checkTextVerticalBasisFeature}, {@link checkBodyTextRegion},
- *   {@link checkLabelTextFeature}, {@link checkPathLabelTextFeature})
+ *   {@link checkLabelTextFeature}, {@link checkPathLabelTextFeature}), or when a
+ *   type other than group or flow declares `features.children`
+ *   ({@link checkChildrenFeature})
  */
 export const resolveDocDefinitions = (
 	config: DocDefinitionsConfig | undefined,
@@ -175,6 +178,7 @@ export const resolveDocDefinitions = (
 		checkBodyTextRegion(type, definition);
 		checkLabelTextFeature(type, definition);
 		checkPathLabelTextFeature(type, definition);
+		checkChildrenFeature(type, definition);
 		const firstOrigin = originByType.get(type);
 		if (firstOrigin !== undefined) {
 			duplicateMessages.push(

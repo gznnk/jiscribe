@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
@@ -19,12 +20,14 @@ const objects: Record<string, ObjectState> = {
 	group1: {
 		id: "group1",
 		type: "group",
+		features: GroupFeatures,
 		parentId: undefined,
 		childIds: ["group2", "group3"],
 	} as unknown as GroupState,
 	group2: {
 		id: "group2",
 		type: "group",
+		features: GroupFeatures,
 		parentId: "group1",
 		childIds: ["rect1", "rect2"],
 	} as unknown as GroupState,
@@ -33,6 +36,7 @@ const objects: Record<string, ObjectState> = {
 	group3: {
 		id: "group3",
 		type: "group",
+		features: GroupFeatures,
 		parentId: "group1",
 		childIds: ["rect3"],
 	} as unknown as GroupState,

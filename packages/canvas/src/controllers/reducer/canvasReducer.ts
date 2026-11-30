@@ -46,7 +46,8 @@ import {
 	reconcileConnectorVertices,
 	reconcileConnectorVerticesIfCommitted,
 } from "../utils/reconcileConnectorVertices";
-import { reconcileObjectContentSizes } from "../utils/reconcileObjectContentSizes";
+import { reconcileDerivedLayout } from "../utils/reconcileDerivedLayout";
+import { refitSelectionFrameAfterFlowDrop } from "../utils/refitSelectionFrameAfterFlowDrop";
 import { resetUiState } from "../utils/resetUiState";
 import {
 	createDocSnapshotFromState,
@@ -142,7 +143,7 @@ export const createCanvasReducer =
 				// so the two cannot diverge. recordHistoryIfNeeded is deliberately not
 				// called: restoring is not a commit, and it would no-op on the
 				// unchanged commitVersion anyway.
-				const resizedResult = reconcileObjectContentSizes(
+				const resizedResult = reconcileDerivedLayout(
 					revertedResult,
 					state,
 					registries.objectContentResizer,
@@ -159,7 +160,11 @@ export const createCanvasReducer =
 				// Web fonts arrive after the first paint, so every box derived before
 				// then was measured against a fallback face. Not a commit: the doc
 				// stores no size, so nothing about it changed.
-				const resizedResult = reconcileObjectContentSizes(
+				// Compared against the state measured from, since the forced pass is
+				// handed the same state on both sides: the boxes it changed are what
+				// restacks a flow. Not a commit either, so the file keeps the old stack
+				// until the next edit; the next read settles it again anyway.
+				const resizedResult = reconcileDerivedLayout(
 					state,
 					state,
 					registries.objectContentResizer,
@@ -262,7 +267,7 @@ export const createCanvasReducer =
 				// The same tail the commit gets when Escape or a press ends it
 				// (END_TEXT_EDIT), so a committed body is measured, settled and undoable
 				// here too.
-				const resizedResult = reconcileObjectContentSizes(
+				const resizedResult = reconcileDerivedLayout(
 					selectedResult,
 					state,
 					registries.objectContentResizer,
@@ -296,7 +301,7 @@ export const createCanvasReducer =
 					// A live preview draws at the new typography, so its box has to be
 					// measured at the new typography too.
 					return materializeStateObjects(
-						reconcileObjectContentSizes(
+						reconcileDerivedLayout(
 							selectionResult,
 							state,
 							registries.objectContentResizer,
@@ -346,7 +351,7 @@ export const createCanvasReducer =
 				);
 				if (!action.commit) {
 					return materializeStateObjects(
-						reconcileObjectContentSizes(
+						reconcileDerivedLayout(
 							selectionResult,
 							state,
 							registries.objectContentResizer,
@@ -564,7 +569,7 @@ export const createCanvasReducer =
 					);
 				// A growth is settled like any structural edit before the editor
 				// measures the slot it opens on.
-				const resizedResult = reconcileObjectContentSizes(
+				const resizedResult = reconcileDerivedLayout(
 					steppedResult,
 					committedResult,
 					registries.objectContentResizer,
@@ -771,7 +776,7 @@ const commitPropertyUpdate = (
 				: { ...updatedState.historyCoalesce, pending: coalesceKey },
 	};
 	const resizedResult = materializeStateObjects(
-		reconcileObjectContentSizes(
+		reconcileDerivedLayout(
 			committedResult,
 			previousState,
 			registries.objectContentResizer,
@@ -819,8 +824,9 @@ const settleCommand = (
  * Settles what a transition moved, leaving the history to the caller: the
  * passes GESTURE, COMMAND, PASTE and the text-edit commit share.
  *
- * Boxes first, connector vertices second: a vertex is settled against the shape
- * outlines, which a re-measured box moves. The box pass has no commit gate — a
+ * Boxes first — each content-derived box measured, then each flow restacked
+ * around them — and connector vertices second: a vertex is settled against the
+ * shape outlines, which a re-measured or restacked box moves. The box pass has no commit gate — a
  * slider drag must not clip its own text — while the vertex pass keeps one,
  * since settling vertices is a commit-time step. Then the selection last, once
  * the objects and the selection it refers to have settled.
@@ -836,10 +842,14 @@ const settleTransition = (
 	registries: CanvasRegistries,
 	{ flattensObjects = false }: { flattensObjects?: boolean } = {},
 ): CanvasControllerState => {
-	const measuredResult = reconcileObjectContentSizes(
-		result,
+	const measuredResult = refitSelectionFrameAfterFlowDrop(
+		reconcileDerivedLayout(
+			result,
+			previousState,
+			registries.objectContentResizer,
+		),
 		previousState,
-		registries.objectContentResizer,
+		registries,
 	);
 	const resizedResult = flattensObjects
 		? materializeStateObjects(measuredResult)

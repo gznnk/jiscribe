@@ -6,7 +6,7 @@ import { migrateSourceRuns } from "./migrateSourceRuns";
 import type { ObjectMigration } from "./ObjectMigration";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
 import type { ObjectDocValidatorRegistry } from "../../registries/ObjectDocValidatorRegistry";
-import { mapObjectTree } from "../utils/mapObjectTree";
+import { createParentDescend, mapObjectTree } from "../utils/mapObjectTree";
 
 export type MigrateDocResult = {
 	/** The input with every old form rewritten (the input itself when there was none). */
@@ -81,6 +81,7 @@ export const migrateDoc = (
 			});
 			return migrated;
 		},
+		descend: createParentDescend(registry),
 	});
 
 	return migratedRoot === data.root

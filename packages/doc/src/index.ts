@@ -43,7 +43,10 @@ export type { MetaDoc } from "./model/objects/base/MetaDoc";
 // the canvas all keep in place and write back as it was.
 export type { OpaqueObjectDoc } from "./model/objects/base/OpaqueObjectDoc";
 export type { ObjectType } from "./model/objects/types/ObjectType";
-export type { ObjectFeatures } from "./model/objects/types/ObjectFeatures";
+export type {
+	ChildrenKind,
+	ObjectFeatures,
+} from "./model/objects/types/ObjectFeatures";
 export type { CreateObjectType } from "./model/objects/types/CreateObjectType";
 // The field names each style group owns, tied to its Doc type so a field added to the
 // group cannot be left out. Consumers that enumerate style properties of their own —
@@ -223,11 +226,31 @@ export {
 export type { CanvasParser, CanvasParseResult } from "./parse";
 export { createCanvasParser } from "./parse";
 export { builtinObjectDocDefinitions } from "./definitions/builtin/builtinObjectDocDefinitions";
+// The column stacking its children top to bottom: the doc type and the numbers it is
+// held to, the one stacking rule the canvas and the doc ops both place by, the box a
+// child is stacked by (turned with it), and the settle a host runs over a document it
+// read, the parser deriving nothing (every op of createDocOps that writes settles on
+// its own).
+export type { FlowDoc } from "./model/objects/primitives/FlowDoc";
+export {
+	FLOW_DEFAULT_GAP,
+	FLOW_DEFAULT_PADDING,
+	FLOW_MIN_INNER_WIDTH,
+	FLOW_MIN_WIDTH,
+} from "./model/objects/primitives/FlowDoc";
+export { readFlowSpacing } from "./rules/flow/readFlowSpacing";
+export {
+	calcFlowLayout,
+	FLOW_EMPTY_CONTENT_HEIGHT,
+} from "./rules/flow/calcFlowLayout";
+export type { FlowLayout, FlowLayoutFrame } from "./rules/flow/calcFlowLayout";
+export { calcObjectRotatedBounds } from "./rules/geometry/calcObjectRotatedBounds";
 export {
 	createDocOps,
 	DocOperationError,
 	TextKeptInOwnFieldsError,
 	type AddObjectEntry,
+	type AddObjectFlowPlacement,
 	type AddObjectParams,
 	type AlignEdge,
 	type AnchorHandleId,
@@ -240,6 +263,8 @@ export {
 	type GetZOrderResult,
 	type EdgeAnchorHandle,
 	type EdgeAnchorSide,
+	FLOW_OUTLINE_TEXT_LENGTH,
+	type FlowOutlineEntry,
 	type InlineTextStyleParams,
 	LAYERED_LAYOUT_DEFAULTS,
 	LayoutDirections,
@@ -247,11 +272,15 @@ export {
 	type LayoutObjectsParams,
 	type LayoutObjectsResult,
 	type ObjectFilter,
+	type ObjectParent,
 	type ObjectSummary,
 	type ObjectTypeSummary,
+	type PlaceInFlowParams,
 	type Point,
 	type Rect,
 	type RemappedConnectorEnd,
+	REMOVED_FROM_FLOW_OFFSET,
+	type RemoveFromFlowParams,
 	type RemoveObjectsFromGroupResult,
 	type ResizeObjectEntry,
 	type ResizeObjectParams,
@@ -266,6 +295,7 @@ export {
 	type SetMetaParams,
 	type SetViewParams,
 	type SetTextEntry,
+	settleFlows,
 	type StyleParams,
 	type UpdateConnectorEntry,
 	type UpdateConnectorParams,

@@ -3,7 +3,11 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 
 import type { Diagnostic } from "@jiscribe/doc-tools";
-import { diagnoseDoc, validateDoc } from "@jiscribe/doc-tools";
+import {
+	diagnoseDoc,
+	settleStandardFlows,
+	validateDoc,
+} from "@jiscribe/doc-tools";
 import { diagnoseImageSources } from "@jiscribe/doc-tools/file";
 
 import { parseCommandArgs } from "./parseCommandArgs";
@@ -45,6 +49,9 @@ const checkFile = async (
 	// noise beside a structural error anyway — a shape whose width failed to
 	// validate has no meaningful content box.
 	if (diagnose && result.ok && result.doc !== undefined) {
+		// Judged as the canvas draws it: a flow's children where the flow stacks
+		// them, whatever positions the file holds
+		settleStandardFlows(result.doc);
 		diagnostics.push(
 			...diagnoseDoc(result.doc),
 			...(await diagnoseImageSources(result.doc, path.resolve(file))),

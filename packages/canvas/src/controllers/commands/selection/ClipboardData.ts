@@ -1,9 +1,11 @@
 import { isArray, isObject, isString } from "@jiscribe/basic-validators";
+import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
 import type { Point } from "@jiscribe/geometry";
 import { isPoint } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { ObjectStateValidatorRegistry } from "../../../states/registry/ObjectStateValidatorRegistry";
+import { isStackableInFlowAs } from "../../../states/utils/parentState";
 
 /**
  * Serialized payload written to and read from the system clipboard on copy/paste.
@@ -30,16 +32,28 @@ export type ClipboardData = {
 };
 
 /**
+ * How objects of a type hold children ("free" for a group, "flow" for a flow), as
+ * the canvas's own registrations declare it; undefined for a type holding none.
+ */
+export type ReadChildrenKindOfType = (
+	type: string,
+) => ObjectFeatures["children"];
+
+/**
  * Type guard for {@link ClipboardData}. Treats the value as untrusted input and validates
- * type, version, per-object schema, key↔id consistency, referential self-containment, and
- * acyclicity of group childIds before accepting it.
+ * type, version, per-object schema, key↔id consistency, referential self-containment,
+ * acyclicity of parent childIds, and where a flow may stand, before accepting it.
  *
- * `objectStateValidator` is the canvas's per-type state validator registry, passed
- * in so this untrusted-input guard reads no module-level singleton (#165).
+ * @param value - The parsed clipboard text; anything
+ * @param objectStateValidator - The canvas's per-type state validator registry,
+ *   passed in so this untrusted-input guard reads no module-level singleton (#165)
+ * @param readChildrenKindOfType - Which types hold children, read from the canvas's
+ *   registrations: the `features` a payload carries are never trusted
  */
 export const isClipboardData = (
 	value: unknown,
 	objectStateValidator: ObjectStateValidatorRegistry,
+	readChildrenKindOfType: ReadChildrenKindOfType,
 ): value is ClipboardData => {
 	if (!isObject(value)) {
 		return false;
@@ -94,7 +108,7 @@ export const isClipboardData = (
 	// the `objects` key set. Letting these through could trigger cloneObjects' id-remap fallback
 	// (`?? id`) on the untrusted path, causing a reference hijack that pulls existing objects on the
 	// destination canvas in as children of a new group or as connection targets.
-	if (!isSelfContained(objects, objectKeys)) {
+	if (!isSelfContained(objects, objectKeys, readChildrenKindOfType)) {
 		return false;
 	}
 
@@ -103,15 +117,59 @@ export const isClipboardData = (
 	// createMultiSelectGroup's bounds computation, hasSelectedDescendants' selection check, etc.),
 	// leading to stack overflow → tab crash (DoS). Since guarding is done only at the external
 	// boundary, reject cycles here so downstream consumers can assume acyclicity.
-	if (!isAcyclicChildIds(objects)) {
+	if (!isAcyclicChildIds(objects, readChildrenKindOfType)) {
+		return false;
+	}
+
+	// A flow sits at the root and stacks no connector, no flow and no turned group
+	// (the document's structure rules), so a payload breaking that would paste a
+	// document the parser rejects on the next open.
+	if (!isFlowPlacementValid(objects, readChildrenKindOfType)) {
 		return false;
 	}
 
 	return true;
 };
 
+/** Whether a record is a parent's state (a group, a flow), whose `childIds` the per-type validator has checked. */
+const isParentRecord = (
+	o: Record<string, unknown>,
+	readChildrenKindOfType: ReadChildrenKindOfType,
+): boolean => readChildrenKindOfType(o.type as string) !== undefined;
+
 /**
- * Verifies that all group childIds and connector endpoint owner.id values are closed
+ * Verifies the flows of the payload stand where a document allows them: no
+ * parent holds a flow, and a flow holds only what it can stack
+ * (isStackableInFlowAs), each kind read through the type rather than the
+ * carried `features`. References are known to resolve (isSelfContained).
+ */
+function isFlowPlacementValid(
+	objects: Record<string, unknown>,
+	readChildrenKindOfType: ReadChildrenKindOfType,
+): boolean {
+	for (const obj of Object.values(objects)) {
+		const o = obj as Record<string, unknown>;
+		const parentKind = readChildrenKindOfType(o.type as string);
+		if (parentKind === undefined) {
+			continue;
+		}
+		for (const childId of o.childIds as string[]) {
+			// Every entry has passed its type's state validator by now.
+			const child = objects[childId] as ObjectState;
+			const childKind = readChildrenKindOfType(child.type);
+			if (childKind === "flow") {
+				return false;
+			}
+			if (parentKind === "flow" && !isStackableInFlowAs(child, childKind)) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+/**
+ * Verifies that all parent childIds and connector endpoint owner.id values are closed
  * within the `objects` key set (= the objects it itself contains).
  * Per-type validity of each object is already verified before this call, so here we only
  * check the existence of referenced targets.
@@ -119,11 +177,12 @@ export const isClipboardData = (
 function isSelfContained(
 	objects: Record<string, unknown>,
 	objectKeys: Set<string>,
+	readChildrenKindOfType: ReadChildrenKindOfType,
 ): boolean {
 	for (const obj of Object.values(objects)) {
 		const o = obj as Record<string, unknown>;
 
-		if (o.type === "group") {
+		if (isParentRecord(o, readChildrenKindOfType)) {
 			const childIds = o.childIds as string[];
 			if (!childIds.every((childId) => objectKeys.has(childId))) {
 				return false;
@@ -144,13 +203,16 @@ function isSelfContained(
 }
 
 /**
- * Verifies that the graph formed by group childIds is acyclic (a DAG).
+ * Verifies that the graph formed by parent childIds is acyclic (a DAG).
  * Existence of referenced targets is already verified by isSelfContained, so here we only
  * check for cycles. Reaching a node that is currently being visited (VISITING) again is treated
  * as a cycle. Since each node is not revisited after being finalized (VISITED), the validation
  * function itself terminates in a finite number of steps even on cyclic data.
  */
-function isAcyclicChildIds(objects: Record<string, unknown>): boolean {
+function isAcyclicChildIds(
+	objects: Record<string, unknown>,
+	readChildrenKindOfType: ReadChildrenKindOfType,
+): boolean {
 	const VISITING = 1;
 	const VISITED = 2;
 	const states = new Map<string, number>();
@@ -165,8 +227,8 @@ function isAcyclicChildIds(objects: Record<string, unknown>): boolean {
 		}
 
 		const obj = objects[id] as Record<string, unknown> | undefined;
-		// non-group (or unknown id) is treated as a leaf with no children
-		if (!obj || obj.type !== "group") {
+		// a non-parent (or unknown id) is treated as a leaf with no children
+		if (!obj || !isParentRecord(obj, readChildrenKindOfType)) {
 			states.set(id, VISITED);
 			return true;
 		}

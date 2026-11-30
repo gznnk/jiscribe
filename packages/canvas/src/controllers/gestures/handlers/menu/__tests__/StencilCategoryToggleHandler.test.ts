@@ -33,16 +33,19 @@ describe("StencilCategoryToggleHandler", () => {
 			expect(
 				StencilCategoryToggleHandler.supports(
 					makeEvent("click", "stencil-category", "toggle:flowchart"),
+					makeState(),
 				),
 			).toBe(true);
 			expect(
 				StencilCategoryToggleHandler.supports(
 					makeEvent("click", "stencil-library", "item:diamond"),
+					makeState(),
 				),
 			).toBe(false);
 			expect(
 				StencilCategoryToggleHandler.supports(
 					makeEvent("click", "stencil-category", "toggle:flowchart", "control"),
+					makeState(),
 				),
 			).toBe(false);
 		});

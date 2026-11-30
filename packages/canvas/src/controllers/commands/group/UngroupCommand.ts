@@ -1,6 +1,11 @@
-﻿import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
+﻿import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
+import {
+	type ParentState,
+	withChildIds,
+} from "../../../states/utils/parentState";
 import { createMultiSelectGroup } from "../../selection/readers/createMultiSelectGroup";
 import { closeStencilPopups } from "../../utils/closeStencilPopups";
+import { isDissolvingIntoTurnedFlowChild } from "../../utils/flowSelectionRules";
 import { updateGroupBounds } from "../../utils/updateGroupBounds";
 import type { ExecutableCommand } from "../CommandTypes";
 
@@ -18,10 +23,15 @@ export const UngroupCommand: ExecutableCommand = {
 		if (state.selection.objectIds.length === 0) {
 			return false;
 		}
-		// All selected objects must be groups
-		return state.selection.objectIds.every(
-			(id) => state.objects[id]?.type === "group",
-		);
+		// All selected objects must be groups, and none a flow stacks while holding a
+		// turned group, which the flow could not stack once released
+		return state.selection.objectIds.every((id) => {
+			const object = state.objects[id];
+			return (
+				isGroupState(object) &&
+				!isDissolvingIntoTurnedFlowChild(object, state.objects)
+			);
+		});
 	},
 
 	execute: (state, registries) => {
@@ -30,8 +40,8 @@ export const UngroupCommand: ExecutableCommand = {
 		const promotedChildIds: string[] = [];
 
 		for (const groupId of state.selection.objectIds) {
-			const group = updatedObjects[groupId] as GroupState;
-			if (!group || group.type !== "group") {
+			const group = updatedObjects[groupId];
+			if (!isGroupState(group)) {
 				continue;
 			}
 
@@ -49,14 +59,13 @@ export const UngroupCommand: ExecutableCommand = {
 
 			// Replace group with its children in the appropriate list
 			if (parentId != null) {
-				// Group is inside another group: update parent's childIds
-				const parent = updatedObjects[parentId] as GroupState;
-				updatedObjects[parentId] = {
-					...parent,
-					childIds: parent.childIds.flatMap((id) =>
-						id === groupId ? childIds : [id],
-					),
-				} as GroupState;
+				// Group is inside another group, or stacked in a flow: the children take
+				// its place in the parent's childIds, in the order the group held them
+				const parent = updatedObjects[parentId] as ParentState;
+				updatedObjects[parentId] = withChildIds(
+					parent,
+					parent.childIds.flatMap((id) => (id === groupId ? childIds : [id])),
+				);
 
 				// Update parent's bounds after child list changes
 				const updatedParent = updateGroupBounds(updatedObjects, parentId);

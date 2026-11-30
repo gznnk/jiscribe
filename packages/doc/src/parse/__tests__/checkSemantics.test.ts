@@ -18,7 +18,10 @@ const features = (type: string, connectable: boolean): ObjectFeatures =>
 const mockRegistry = createDocValidatorRegistry({
 	presetDefinitions: {
 		rect: { validateDoc: noopValidate, features: features("rect", true) },
-		group: { validateDoc: noopValidate, features: features("group", false) },
+		group: {
+			validateDoc: noopValidate,
+			features: { ...features("group", false), children: "free" },
+		},
 		connector: {
 			validateDoc: noopValidate,
 			features: features("connector", false),
@@ -381,7 +384,7 @@ describe("checkSemantics (connectable via the real registry)", () => {
 		},
 	);
 
-	it.each(["polyline", "polygon", "svg", "group"])(
+	it.each(["polyline", "polygon", "svg", "group", "flow"])(
 		"%s is not connectable (not connectable)",
 		(type) => {
 			const errors = checkSemantics(targetDoc(type), builtinRegistry);
@@ -394,4 +397,24 @@ describe("checkSemantics (connectable via the real registry)", () => {
 			).toBe(true);
 		},
 	);
+
+	it("resolves an end owned by a flow's child, and a duplicate id inside a flow", () => {
+		const doc: CanvasDoc = {
+			version: 1,
+			root: [
+				rect("a"),
+				{
+					id: "f",
+					type: "flow",
+					children: [rect("p"), rect("a")],
+				} as unknown as ObjectDoc,
+				connector("c", ownedEndpoint("a"), ownedEndpoint("p")),
+			],
+		};
+
+		const errors = checkSemantics(doc, builtinRegistry);
+		expect(errors).toHaveLength(1);
+		expect(errors[0].path).toBe("root[1].children[1]");
+		expect(errors[0].message).toContain("duplicated");
+	});
 });

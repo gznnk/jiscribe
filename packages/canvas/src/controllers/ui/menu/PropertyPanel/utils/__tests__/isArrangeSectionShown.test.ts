@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
@@ -9,6 +10,14 @@ import { isArrangeSectionShown } from "../isArrangeSectionShown";
 
 const objectOf = (id: string, type: string, parentId?: string): ObjectState =>
 	({ id, type, parentId }) as unknown as ObjectState;
+
+const groupOf = (id: string, childIds: string[] = []): ObjectState =>
+	({
+		id,
+		type: "group",
+		features: GroupFeatures,
+		childIds,
+	}) as unknown as ObjectState;
 
 const objectPartKind = createTextSlotPartRegistry("card");
 
@@ -36,7 +45,7 @@ describe("isArrangeSectionShown", () => {
 		const state = makeState({
 			selection: selectionOf(["r1", "r2"]),
 			objects: {
-				g1: objectOf("g1", "group"),
+				g1: groupOf("g1", ["r1"]),
 				r1: objectOf("r1", "rect", "g1"),
 				r2: objectOf("r2", "rect"),
 			},

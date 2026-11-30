@@ -78,6 +78,8 @@ it cannot be read or is invalid) and applies the content via the `PASTE` action 
 > **Validating untrusted input**: JSON coming from outside via the clipboard cannot be trusted, so it is validated
 > at the paste boundary (see "Defense at the boundary" in [Design Philosophy](./01-design-philosophy.md)).
 > `useClipboardPaste` passes the JSON it read through `isClipboardData` (`commands/selection/ClipboardData.ts`, which
-> validates each object with the `ObjectStateValidatorRegistry`) and does not take anything that fails. `handlePaste`
-> re-stamps each pasted object's `features` from the canvas's own registry instead of trusting the carried value.
+> validates each object with the `ObjectStateValidatorRegistry`, and reads which types hold children from the
+> canvas's own mapper registry rather than the carried `features`) and does not take anything that fails.
+> `handlePaste` re-stamps each pasted object's `features` from the canvas's own registry, before anything reads
+> them, instead of trusting the carried value.
 > Related issues: **#40 / #46**.

@@ -165,3 +165,54 @@ describe("resolveDocDefinitions: a pathLabel text type", () => {
 		);
 	});
 });
+
+describe("resolveDocDefinitions: a type holding children", () => {
+	it("accepts the built-in group and flow", () => {
+		const resolved = resolveDocDefinitions(undefined);
+
+		expect(resolved.get("group")?.features.children).toBe("free");
+		expect(resolved.get("flow")?.features.children).toBe("flow");
+	});
+
+	it('refuses "free" on a type other than group', () => {
+		expect(() =>
+			resolveWith(
+				labelDefinition({
+					features: { text: undefined, geometry: "none", children: "free" },
+				}),
+			),
+		).toThrow(
+			'ObjectDocDefinition "label-icon": features.children "free" is the "group" type\'s alone',
+		);
+	});
+
+	it('refuses "flow" on a type other than flow', () => {
+		expect(() =>
+			resolveWith(
+				labelDefinition({
+					features: { text: undefined, children: "flow" },
+				}),
+			),
+		).toThrow(
+			'ObjectDocDefinition "label-icon": features.children "flow" is the "flow" type\'s alone',
+		);
+	});
+
+	it("refuses a group declaring the flow's kind", () => {
+		expect(() =>
+			resolveDocDefinitions({
+				presetDefinitions: {
+					group: {
+						...builtinObjectDocDefinitions.group,
+						features: {
+							...builtinObjectDocDefinitions.group.features,
+							children: "flow",
+						},
+					},
+				},
+			}),
+		).toThrow(
+			'ObjectDocDefinition "group": features.children "flow" is the "flow" type\'s alone',
+		);
+	});
+});

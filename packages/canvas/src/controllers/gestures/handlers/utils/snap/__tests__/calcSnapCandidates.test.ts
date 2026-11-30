@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import type { FrameKeyPoints } from "@jiscribe/geometry";
 import { describe, it, expect } from "vitest";
 
@@ -75,7 +76,11 @@ describe("calcSnapCandidates", () => {
 
 	it("does not include groups in the candidates", () => {
 		const objects = {
-			g: { type: "group" } as unknown as ObjectState,
+			g: {
+				type: "group",
+				features: GroupFeatures,
+				childIds: [],
+			} as unknown as ObjectState,
 		};
 		const keyPoints = { g: makeKeyPoints(0, 0, 10, 10) };
 

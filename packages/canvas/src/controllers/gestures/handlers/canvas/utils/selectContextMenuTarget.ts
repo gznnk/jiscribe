@@ -4,7 +4,7 @@ import { selectConnectorAlone } from "../../../../selection/writers/selectConnec
 import { selectObjectByClick } from "../../../../selection/writers/selectObjectByClick";
 import type { ConnectorRouteRegistries } from "../../../../utils/VisualExtentRegistries";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
-import { getAncestors } from "../../objects/utils/getAncestors";
+import { getGroupAncestors } from "../../objects/utils/getAncestors";
 import { selectPartByClick } from "../../utils/selectPartByClick";
 
 /**
@@ -62,7 +62,7 @@ export function selectContextMenuTarget(
 		const selectedIds = state.selection.objectIds;
 		const isCoveredBySelection =
 			selectedIds.includes(targetId) ||
-			getAncestors(state, targetId).some((ancestorId) =>
+			getGroupAncestors(state, targetId).some((ancestorId) =>
 				selectedIds.includes(ancestorId),
 			);
 		if (isCoveredBySelection) {

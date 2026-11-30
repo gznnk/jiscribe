@@ -76,6 +76,7 @@ Command パターンで一元管理するしくみ。
 > **untrusted 入力の検証**: クリップボード経由で外部から入る JSON は信頼できないため、貼り付けの
 > 境界で検証する（[設計思想](./01-design-philosophy.ja.md) の「境界での防御」）。`useClipboardPaste` は
 > 読み出した JSON を `isClipboardData`（`commands/selection/ClipboardData.ts`。各オブジェクトを
-> `ObjectStateValidatorRegistry` で検証する）に通し、通らないものは採らない。`handlePaste` は貼り付ける
-> オブジェクトの `features` を、運ばれてきた値ではなく自キャンバスのレジストリから付け直す。
+> `ObjectStateValidatorRegistry` で検証し、子を持つ型かどうかは運ばれてきた `features` ではなく自キャンバスの
+> マッパーレジストリから読む）に通し、通らないものは採らない。`handlePaste` は貼り付けるオブジェクトの
+> `features` を、運ばれてきた値ではなく自キャンバスのレジストリから、何かが読む前に付け直す。
 > 関連 issue: **#40 / #46**。

@@ -8,7 +8,7 @@ import { createMultiSelectGroup } from "../readers/createMultiSelectGroup";
 
 /**
  * Writes the hierarchical selection decision for an object into the state.
- * Shared by the left-button click (ObjectEventHandler) and by the right
+ * Shared by the left-button click (ObjectClickHandler) and by the right
  * button / long press that opens the context menu (CanvasEventHandler), so both
  * resolve groups and multi-selections the same way.
  *

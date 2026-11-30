@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
@@ -9,6 +10,14 @@ import { isGroupingItemShown } from "../isGroupingItemShown";
 
 const objectOf = (id: string, type: string): ObjectState =>
 	({ id, type }) as unknown as ObjectState;
+
+const groupOf = (id: string, childIds: string[] = []): ObjectState =>
+	({
+		id,
+		type: "group",
+		features: GroupFeatures,
+		childIds,
+	}) as unknown as ObjectState;
 
 /**
  * Slots declared on "group" too, so a fixture can pick a part under a sole
@@ -39,7 +48,7 @@ describe("isGroupingItemShown", () => {
 	it("shows it for a sole selected group", () => {
 		const state = makeState({
 			selection: selectionOf(["g1"]),
-			objects: { g1: objectOf("g1", "group") },
+			objects: { g1: groupOf("g1") },
 		});
 
 		expect(isGroupingItemShown(state, objectPartKind)).toBe(true);
@@ -57,7 +66,7 @@ describe("isGroupingItemShown", () => {
 	it("hides it while a picked part narrows the panel", () => {
 		const state = makeState({
 			selection: selectionOf(["g1"], textSlotPartSelection("body")),
-			objects: { g1: objectOf("g1", "group") },
+			objects: { g1: groupOf("g1") },
 		});
 
 		expect(isGroupingItemShown(state, objectPartKind)).toBe(false);

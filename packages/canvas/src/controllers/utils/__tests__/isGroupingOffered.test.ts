@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
@@ -7,6 +8,14 @@ import { isGroupingOffered } from "../isGroupingOffered";
 
 const objectOf = (id: string, type: string): ObjectState =>
 	({ id, type }) as unknown as ObjectState;
+
+const groupOf = (id: string, childIds: string[] = []): ObjectState =>
+	({
+		id,
+		type: "group",
+		features: GroupFeatures,
+		childIds,
+	}) as unknown as ObjectState;
 
 const makeState = (
 	selectedIds: string[],
@@ -40,9 +49,7 @@ describe("isGroupingOffered", () => {
 	});
 
 	it("offers it for a sole selected group", () => {
-		expect(
-			isGroupingOffered(makeState(["g1"], [objectOf("g1", "group")])),
-		).toBe(true);
+		expect(isGroupingOffered(makeState(["g1"], [groupOf("g1")]))).toBe(true);
 	});
 
 	it("does not offer it for a sole selected object that is not a group", () => {

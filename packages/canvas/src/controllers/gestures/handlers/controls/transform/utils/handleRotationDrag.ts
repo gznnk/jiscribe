@@ -8,7 +8,10 @@ import {
 } from "@jiscribe/geometry";
 
 import { updateSingleGroupBounds } from "./updateSingleGroupBounds";
-import type { GroupState } from "../../../../../../states/objects/primitives/group/GroupState";
+import {
+	type GroupState,
+	isGroupState,
+} from "../../../../../../states/objects/primitives/group/GroupState";
 import { rotateChildren } from "../../../../../behaviors/base/GroupChildrenTransform";
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../../../registries/ICanvasRegistries";
@@ -139,9 +142,9 @@ export function handleRotationDrag(
 		updatedObjects[selectedId] = updatedObject;
 
 		// If it is a group, also rotate the child objects
-		if (updatedObject.type === "group") {
+		if (isGroupState(startObject)) {
 			const rotatedChildren = rotateChildren(
-				startObject as GroupState,
+				startObject,
 				newRotation,
 				updatedObject as GroupState,
 				dragStartSnapshot.objects,
@@ -157,7 +160,7 @@ export function handleRotationDrag(
 
 		// Only for a single group selection, update that group's own bounds (during drag).
 		// Parent group updates happen on dragEnd.
-		if (updatedObject.type === "group") {
+		if (isGroupState(startObject)) {
 			return updateSingleGroupBounds(nextState, selectedId);
 		}
 	}

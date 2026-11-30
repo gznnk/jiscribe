@@ -17,6 +17,19 @@ covers that.
 
 ### Added
 
+- **Columns for writing (`flow`).** `add_objects` stacks an object in a
+  column with `flow` (no `x` / `y`; not with `parentGroupId`), `place_in_flow`
+  moves objects into a column or within it, `remove_from_flow` takes them out
+  beside it, and `get_flow_outline` lists what a column holds, top to bottom,
+  with each box and the start of each text. A column places its children and
+  derives its height, which every tool that changes one states in its reply.
+  `diagnose_canvas` judges a column as it stacks its children, whatever the file
+  holds, and warns of a child wider than the room inside it. The viewer merges
+  a person's edits in a column with a write from elsewhere by what changed, not
+  by where the column moved it: a paragraph rewritten on each side keeps both,
+  a shape moved inside a group the column holds stays moved, and a column left
+  empty stays.
+
 - **`route_connectors` redraws the lines without moving a shape.** A quick
   draft, for after moving shapes or when speed matters: lines routed by hand
   read better. Each line gets the sides and the

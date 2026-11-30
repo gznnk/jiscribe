@@ -13,10 +13,14 @@ import { isClipboardData as isClipboardDataRaw } from "../selection/ClipboardDat
 
 const registries = createTestRegistries();
 
-// isClipboardData takes the per-type state validator explicitly; bind the test
-// bundle's fully-populated one.
+// isClipboardData takes the per-type state validator and the types holding
+// children explicitly; bind the test bundle's fully-populated ones.
 const isClipboardData = (value: unknown): boolean =>
-	isClipboardDataRaw(value, registries.objectStateValidator);
+	isClipboardDataRaw(
+		value,
+		registries.objectStateValidator,
+		(type) => registries.objectMapper.getFeatures(type)?.children,
+	);
 
 /**
  * Copy and paste live on opposite sides of an untrusted boundary (the system

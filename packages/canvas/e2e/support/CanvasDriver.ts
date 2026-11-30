@@ -262,6 +262,7 @@ export class CanvasDriver {
 	 * @param options.steps - Intermediate pointer moves, which gesture recognition needs
 	 * @param options.ctrl - Hold Control through the drag, for verifying snap suppression
 	 * @param options.shift - Hold Shift through the drag, for verifying axis lock
+	 * @param options.alt - Hold Alt through the drag and the release, for a free drop over a flow
 	 */
 	async dragInspecting(
 		from: { x: number; y: number },
@@ -271,7 +272,8 @@ export class CanvasDriver {
 			steps = 10,
 			ctrl = false,
 			shift = false,
-		}: { steps?: number; ctrl?: boolean; shift?: boolean } = {},
+			alt = false,
+		}: { steps?: number; ctrl?: boolean; shift?: boolean; alt?: boolean } = {},
 	) {
 		await this.measureOrigin();
 		const fromScreen = this.toScreen(from);
@@ -284,6 +286,9 @@ export class CanvasDriver {
 		if (shift) {
 			await this.page.keyboard.down("Shift");
 		}
+		if (alt) {
+			await this.page.keyboard.down("Alt");
+		}
 		await this.page.mouse.move(toScreen.x, toScreen.y, { steps });
 		try {
 			await inspect();
@@ -294,6 +299,9 @@ export class CanvasDriver {
 			}
 			if (shift) {
 				await this.page.keyboard.up("Shift");
+			}
+			if (alt) {
+				await this.page.keyboard.up("Alt");
 			}
 		}
 	}

@@ -1,4 +1,5 @@
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../states/objects/base/ObjectState";
@@ -70,6 +71,7 @@ const stateWithGroupedRect = (
 	const group = {
 		id: GROUP_ID,
 		type: "group",
+		features: GroupFeatures,
 		childIds: [CHILD_ID],
 		cx: 100,
 		cy: 100,

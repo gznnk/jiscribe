@@ -47,7 +47,7 @@ import {
 	useState,
 } from "react";
 
-import { canvasParser } from "./canvasPlugins";
+import { canvasParser, docDefinitions } from "./canvasPlugins";
 import { saveFile, type SaveFileResult } from "./files";
 import {
 	isSameJsonValue,
@@ -184,11 +184,14 @@ const mergeUnsavedEdits = (
 	if (baseResult.kind !== "ok") {
 		return { kind: "failed" };
 	}
-	const { doc, conflicts } = mergeCanvasDocs({
-		base: baseResult.doc,
-		mine: mineDoc,
-		theirs: theirsDoc,
-	});
+	const { doc, conflicts } = mergeCanvasDocs(
+		{
+			base: baseResult.doc,
+			mine: mineDoc,
+			theirs: theirsDoc,
+		},
+		docDefinitions,
+	);
 	if (doc === theirsDoc) {
 		return { kind: "merged", doc, conflicts };
 	}

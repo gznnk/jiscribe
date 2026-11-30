@@ -111,7 +111,7 @@ const planTextWrite = (
 	slot: string | undefined,
 	definitions: DocDefinitions,
 ): TextWrite => {
-	const { object } = requireObject(doc, id);
+	const { object } = requireObject(doc, id, definitions);
 	if (isConnectorObject(object)) {
 		return { kind: "connectorLabel", connector: object, text };
 	}
@@ -272,7 +272,7 @@ export const getText = (
 	slot: string | undefined,
 	definitions: DocDefinitions,
 ): string => {
-	const { object } = requireObject(doc, id);
+	const { object } = requireObject(doc, id, definitions);
 	if (isConnectorObject(object)) {
 		return readConnectorLabelText(object);
 	}
@@ -351,7 +351,7 @@ const planTextStyle = (
 	params: InlineTextStyleParams,
 	definitions: DocDefinitions,
 ): TextStyleWrite => {
-	const { object } = requireObject(doc, id);
+	const { object } = requireObject(doc, id, definitions);
 	if (isConnectorObject(object)) {
 		throw new DocOperationError(
 			`${id} is a connector: a label carries one styling for the whole of it, so use setStyle`,

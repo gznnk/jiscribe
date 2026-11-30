@@ -6,6 +6,7 @@ import { isSelectionAutoHeight } from "../../../../commands/shape/ToggleAutoHeig
 import { commandAction } from "../../../../gestures/handlers/menu/utils/menuActions";
 import { useCanvasRegistries } from "../../../../registries/CanvasRegistriesContext";
 import { resolveSelectedLockAspectRatio } from "../../../../style/walk/getSelectedLockAspectRatio";
+import { isTransformPropertyHeldByFlow } from "../../../../utils/flowSelectionRules";
 import { useSelectionStyle } from "../../SelectionStyleReaderContext";
 import { PropertyCheckbox } from "../common/PropertyCheckbox";
 import { PropertyNumberField } from "../common/PropertyNumberField";
@@ -38,6 +39,7 @@ const PositionItemComponent: React.FC<BuiltinItemProps> = ({
 					prefix="X"
 					ariaLabel={messages.propertyPanelFieldX}
 					testId="property-field:x"
+					isDisabled={isTransformPropertyHeldByFlow(canvasState, "x")}
 					onUpdate={(value, commit, coalesceHistory) =>
 						onTransformUpdate("x", value, commit, coalesceHistory)
 					}
@@ -47,6 +49,7 @@ const PositionItemComponent: React.FC<BuiltinItemProps> = ({
 					prefix="Y"
 					ariaLabel={messages.propertyPanelFieldY}
 					testId="property-field:y"
+					isDisabled={isTransformPropertyHeldByFlow(canvasState, "y")}
 					onUpdate={(value, commit, coalesceHistory) =>
 						onTransformUpdate("y", value, commit, coalesceHistory)
 					}
@@ -78,6 +81,7 @@ const SizeItemComponent: React.FC<BuiltinItemProps> = ({
 					min={MIN_DIMENSION}
 					ariaLabel={messages.propertyPanelFieldWidth}
 					testId="property-field:width"
+					isDisabled={isTransformPropertyHeldByFlow(canvasState, "width")}
 					onUpdate={(value, commit, coalesceHistory) =>
 						onTransformUpdate("width", value, commit, coalesceHistory)
 					}
@@ -88,6 +92,7 @@ const SizeItemComponent: React.FC<BuiltinItemProps> = ({
 					min={MIN_DIMENSION}
 					ariaLabel={messages.propertyPanelFieldHeight}
 					testId="property-field:height"
+					isDisabled={isTransformPropertyHeldByFlow(canvasState, "height")}
 					onUpdate={(value, commit, coalesceHistory) =>
 						onTransformUpdate("height", value, commit, coalesceHistory)
 					}
@@ -118,6 +123,7 @@ const RotationItemComponent: React.FC<BuiltinItemProps> = ({
 					unit="°"
 					ariaLabel={messages.propertyPanelFieldRotation}
 					testId="property-field:rotation"
+					isDisabled={isTransformPropertyHeldByFlow(canvasState, "rotation")}
 					onUpdate={(value, commit, coalesceHistory) =>
 						onTransformUpdate("rotation", value, commit, coalesceHistory)
 					}

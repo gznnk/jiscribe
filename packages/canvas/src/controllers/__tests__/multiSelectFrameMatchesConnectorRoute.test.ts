@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import { describe, expect, it } from "vitest";
 
 import { outlinedPlugin } from "./support/outlinedPlugin";
@@ -231,6 +232,7 @@ describe("multi-select frame over a connector's drawn route", () => {
 			g: {
 				id: "g",
 				type: "group",
+				features: GroupFeatures,
 				childIds: ["a", "b", "c2"],
 			} as unknown as ObjectState,
 		};

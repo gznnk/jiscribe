@@ -5,6 +5,7 @@ import type {
 	BoundingBox,
 	FrameKeyPoints,
 	Point,
+	Rect,
 	Transform,
 } from "@jiscribe/geometry";
 
@@ -158,6 +159,38 @@ export type SnapFeedback = {
 };
 
 /**
+ * Where a move drag, or a drag off the StencilLibrary, would put what it drags if
+ * released now: into a flow, at a place in its stack. Drawn by FlowDropIndicator; null on the drag means dropping places
+ * the objects freely.
+ */
+export type FlowDropTarget = {
+	/** The flow the objects go into. */
+	flowId: string;
+	/** Where the first of them goes among the flow's children, counted without the ones being moved. */
+	index: number;
+	/** The flow's box, in SVG coordinates, outlined while it is the target. */
+	flowBox: Rect;
+	/** The insertion line: the y it is drawn at, in SVG coordinates. */
+	lineY: number;
+	/** Left end of the insertion line, the flow's left padding. */
+	lineLeft: number;
+	/** Right end of the insertion line, the flow's right padding. */
+	lineRight: number;
+};
+
+/**
+ * What a drag frame a flow drop handler took holds: where a release would put the
+ * moved objects, or the shape dragged off the StencilLibrary, now
+ * (resolveFlowDropTarget). What the drag settled about flows at its start is in
+ * the start snapshot's `extras` (FlowDragFacts for a move drag,
+ * StencilFlowDropFacts for a stencil drag).
+ */
+export type FlowDropDrag = {
+	/** Where a release now puts what is dragged; null for a free drop. */
+	target: FlowDropTarget | null;
+};
+
+/**
  * Axis-lock feedback for Shift dragging, as guide lines spanning the whole viewport.
  * Normally only one of the two is set; origin snapping sets both to draw a crosshair.
  */
@@ -297,6 +330,13 @@ export type DragStartSnapshot = {
 	viewport: Viewport;
 	/** Set by TransformControlHandler on dragStart of a resize anchor (#215) */
 	multiSelectResizeBoundsCache?: MultiSelectResizeBoundsCache | null;
+	/**
+	 * Values settled at dragStart that stay fixed for the whole drag, each under its
+	 * own key. Anyone may put one in; this type knows nothing of what they hold,
+	 * which only the key's owner does. Read and written through
+	 * `controllers/utils/dragStartExtras.ts`, never directly.
+	 */
+	extras?: Readonly<Record<string, unknown>>;
 };
 
 /** Modal surfaces the canvas owns. Only one can be open at a time. */
@@ -331,6 +371,12 @@ export type CanvasDragDetail =
 			 * from the state alone.
 			 */
 			movePreview?: MovePreview;
+			/**
+			 * Set on a frame the flow drag handler took for a selection a release can
+			 * put into a flow or take out of one; absent on every other frame, so the
+			 * insertion line is drawn only while it is set.
+			 */
+			flowDrop?: FlowDropDrag;
 	  }
 	| {
 			kind: "transform";
@@ -368,6 +414,12 @@ export type CanvasDragDetail =
 			ghostPosition: Point;
 			/** Cached at dragStart */
 			objectDimensions: { halfWidth: number; halfHeight: number };
+			/**
+			 * Set on a frame StencilFlowDropHandler took, over a flow that would stack
+			 * the new shape; absent on every other frame, so the insertion line is
+			 * drawn only while it is set.
+			 */
+			flowDrop?: FlowDropDrag;
 	  }
 	| { kind: "vertex" }
 	| {

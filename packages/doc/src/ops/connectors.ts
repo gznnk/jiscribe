@@ -261,7 +261,7 @@ export const connect = (
 	definitions: DocDefinitions,
 ): string => {
 	const connector = buildConnector(
-		locateObjects(doc, collectRequestedOwnerIds([params])),
+		locateObjects(doc, collectRequestedOwnerIds([params]), definitions),
 		params,
 		definitions,
 		createIdAllocator(doc),
@@ -296,7 +296,11 @@ export const connectMany = (
 ): string[] => {
 	// Nothing is pushed until every entry is built, so the owners located up front stay
 	// what each entry would find on its own.
-	const locatedObjects = locateObjects(doc, collectRequestedOwnerIds(entries));
+	const locatedObjects = locateObjects(
+		doc,
+		collectRequestedOwnerIds(entries),
+		definitions,
+	);
 	const allocateId = createIdAllocator(doc);
 	const staged: ObjectDoc[] = [];
 	entries.forEach((params, index) => {
@@ -454,9 +458,10 @@ type ConnectorWrite = {
 const locateConnectorUpdateObjects = (
 	doc: CanvasDoc,
 	entries: readonly UpdateConnectorEntry[],
+	definitions: DocDefinitions,
 ): Map<string, ObjectLocation> => {
 	const connectorIds = new Set(entries.map(({ id }) => id));
-	const connectorLocations = locateObjects(doc, connectorIds);
+	const connectorLocations = locateObjects(doc, connectorIds, definitions);
 	const wantedIds = new Set(connectorIds);
 	for (const { id, sourceId, targetId } of entries) {
 		const connector = connectorLocations.get(id)?.object;
@@ -472,7 +477,7 @@ const locateConnectorUpdateObjects = (
 			wantedIds.add(targetId);
 		}
 	}
-	return locateObjects(doc, wantedIds);
+	return locateObjects(doc, wantedIds, definitions);
 };
 
 /**
@@ -610,7 +615,7 @@ export const updateConnector = (
 ): void => {
 	applyConnectorUpdate(
 		planConnectorUpdate(
-			locateConnectorUpdateObjects(doc, [{ ...params, id }]),
+			locateConnectorUpdateObjects(doc, [{ ...params, id }], definitions),
 			id,
 			params,
 			definitions,
@@ -657,7 +662,11 @@ export const updateConnectors = (
 	);
 	// Every entry is planned before any is written, so the objects located up front stay
 	// what each entry would find on its own.
-	const locatedObjects = locateConnectorUpdateObjects(doc, entries);
+	const locatedObjects = locateConnectorUpdateObjects(
+		doc,
+		entries,
+		definitions,
+	);
 	const writes = entries.map((entry, index) => {
 		try {
 			return planConnectorUpdate(locatedObjects, entry.id, entry, definitions);
@@ -744,7 +753,7 @@ const isUnchangedConnectPoint = (
  * {@link updateConnector} does when re-anchoring.
  *
  * @param doc - Mutated in place; connectors are looked for through the whole tree,
- *   group children included
+ *   parents' children included
  * @param ownerId - Id of the object whose connect points moved; must exist in the root
  *   tree. Only ends owned by it are touched
  * @param remap - Keyed by the `connectPoint` id an end names before the change, valued by
@@ -765,7 +774,9 @@ export const remapConnectPoints = (
 	remap: Readonly<Record<string, OwnedEndpointRef["anchor"]>>,
 	definitions: DocDefinitions,
 ): RemappedConnectorEnd[] => {
-	const ownerLocations = new Map([[ownerId, requireObject(doc, ownerId)]]);
+	const ownerLocations = new Map([
+		[ownerId, requireObject(doc, ownerId, definitions)],
+	]);
 	const anchorsByFromId = new Map(
 		Object.entries(remap).map(([fromId, value]) => [
 			fromId,
@@ -774,38 +785,42 @@ export const remapConnectPoints = (
 	);
 
 	const movedEnds: RemappedConnectorEnd[] = [];
-	visitObjects(doc.root, (object) => {
-		if (!isConnectorObject(object)) {
-			return;
-		}
-		let moved = false;
-		for (const end of ["source", "target"] as const) {
-			const endpoint = object[end] as EndpointRef;
-			if (
-				endpoint.owner?.id !== ownerId ||
-				endpoint.anchor.kind !== "connectPoint"
-			) {
-				continue;
+	visitObjects(
+		doc.root,
+		(object) => {
+			if (!isConnectorObject(object)) {
+				return;
 			}
-			const fromId = endpoint.anchor.id;
-			const anchor = anchorsByFromId.get(fromId);
-			if (anchor === undefined || isUnchangedConnectPoint(fromId, anchor)) {
-				continue;
+			let moved = false;
+			for (const end of ["source", "target"] as const) {
+				const endpoint = object[end] as EndpointRef;
+				if (
+					endpoint.owner?.id !== ownerId ||
+					endpoint.anchor.kind !== "connectPoint"
+				) {
+					continue;
+				}
+				const fromId = endpoint.anchor.id;
+				const anchor = anchorsByFromId.get(fromId);
+				if (anchor === undefined || isUnchangedConnectPoint(fromId, anchor)) {
+					continue;
+				}
+				object[end] = { owner: { id: ownerId }, anchor: { ...anchor } };
+				movedEnds.push({ connectorId: object.id, end, anchor: { ...anchor } });
+				moved = true;
 			}
-			object[end] = { owner: { id: ownerId }, anchor: { ...anchor } };
-			movedEnds.push({ connectorId: object.id, end, anchor: { ...anchor } });
-			moved = true;
-		}
-		if (moved && object.routing === undefined) {
-			const derived = defaultRoutingForAnchors(
-				(object.source as EndpointRef).anchor,
-				(object.target as EndpointRef).anchor,
-			);
-			if (derived !== undefined) {
-				object.routing = derived;
+			if (moved && object.routing === undefined) {
+				const derived = defaultRoutingForAnchors(
+					(object.source as EndpointRef).anchor,
+					(object.target as EndpointRef).anchor,
+				);
+				if (derived !== undefined) {
+					object.routing = derived;
+				}
 			}
-		}
-	});
+		},
+		definitions,
+	);
 	return movedEnds;
 };
 
@@ -828,17 +843,22 @@ const collectConnectors = (doc: CanvasDoc, id: string): ObjectRecord[] =>
  * lines a shape carries before moving, restyling or deleting it.
  *
  * @param doc - Searched but not modified; only `doc.root` is scanned, a connector being
- *   barred from a group's children (see checkStructure)
+ *   barred from a group's and a flow's children (see checkStructure)
  * @param id - Id of the object the connectors hang on; must exist in the root tree.
  *   A connector's own id yields an empty array, since a connector is never an endpoint owner
  * @returns The id of every connector holding `id` at either end, in drawing order, each
  *   listed once however many of its ends are on it, so a self-loop appears the same as any
  *   other; empty when nothing is attached to the object. Pass one to {@link getObject} for
  *   the connector itself, or to {@link updateConnector} to change it
+ * @param definitions - Type table deciding which objects are parents to look for `id` in
  * @throws {@link DocOperationError} when no object carries the id
  */
-export const getConnectors = (doc: CanvasDoc, id: string): string[] => {
-	requireObject(doc, id);
+export const getConnectors = (
+	doc: CanvasDoc,
+	id: string,
+	definitions: DocDefinitions,
+): string[] => {
+	requireObject(doc, id, definitions);
 	return collectConnectors(doc, id).map(({ id: connectorId }) => connectorId);
 };
 
@@ -852,10 +872,15 @@ export const getConnectors = (doc: CanvasDoc, id: string): string[] => {
  *   each listed once however many connectors lead to it. A free end contributes nothing,
  *   and a self-loop leaves `id` out of its own result, so the length is not the number of
  *   connectors {@link getConnectors} returns
+ * @param definitions - Type table deciding which objects are parents to look for `id` in
  * @throws {@link DocOperationError} when no object carries the id
  */
-export const getConnectedObjects = (doc: CanvasDoc, id: string): string[] => {
-	requireObject(doc, id);
+export const getConnectedObjects = (
+	doc: CanvasDoc,
+	id: string,
+	definitions: DocDefinitions,
+): string[] => {
+	requireObject(doc, id, definitions);
 	const ownerIds = collectConnectors(doc, id).flatMap(endpointOwnerIds);
 	return [...new Set(ownerIds)].filter((ownerId) => ownerId !== id);
 };

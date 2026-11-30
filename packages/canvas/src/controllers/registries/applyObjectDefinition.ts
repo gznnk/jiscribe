@@ -1,6 +1,7 @@
 import { supportsAutoHeight } from "@jiscribe/doc";
 import { builtinObjectDocDefinitions } from "@jiscribe/doc/definitions/builtin/builtinObjectDocDefinitions";
 import { calcEllipseTextRegion } from "@jiscribe/doc/definitions/builtin/ellipse/calcEllipseTextRegion";
+import { checkChildrenFeature } from "@jiscribe/doc/definitions/checkChildrenFeature";
 import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
 import type { TextSlotStyle } from "@jiscribe/doc/model/objects/types/text/TextSlot";
 import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
@@ -25,6 +26,7 @@ import type {
 } from "../../plugin/ObjectTypeDefinition";
 import { Connector } from "../../rendering/objects/connector/Connector";
 import { Ellipse } from "../../rendering/objects/primitives/Ellipse";
+import { Flow } from "../../rendering/objects/primitives/Flow";
 import { Image } from "../../rendering/objects/primitives/Image";
 import { Polygon } from "../../rendering/objects/primitives/Polygon";
 import { Polyline } from "../../rendering/objects/primitives/Polyline";
@@ -48,6 +50,12 @@ import {
 } from "../../states/objects/primitives/ellipse/EllipseMapper";
 import type { EllipseState } from "../../states/objects/primitives/ellipse/EllipseState";
 import { isValidEllipseState } from "../../states/objects/primitives/ellipse/validateEllipseState";
+import {
+	flowToDoc,
+	flowToState,
+} from "../../states/objects/primitives/flow/FlowMapper";
+import type { FlowState } from "../../states/objects/primitives/flow/FlowState";
+import { isValidFlowState } from "../../states/objects/primitives/flow/validateFlowState";
 import {
 	groupToDoc,
 	groupToState,
@@ -133,6 +141,7 @@ import { appendPropertyPanelItems } from "../ui/menu/PropertyPanel/utils/appendP
 import { createDefaultPropertyPanel } from "../ui/menu/PropertyPanel/utils/createDefaultPropertyPanel";
 import { derivePropertyPanel } from "../ui/menu/PropertyPanel/utils/derivePropertyPanel";
 import { EllipseStencils } from "../ui/objects/primitives/EllipseStencils";
+import { FlowStencils } from "../ui/objects/primitives/FlowStencils";
 import { PolygonStencils } from "../ui/objects/primitives/PolygonStencils";
 import { PolylineStencils } from "../ui/objects/primitives/PolylineStencils";
 import { RectStencils } from "../ui/objects/primitives/RectStencils";
@@ -156,6 +165,15 @@ const TEXT_LABEL_TRANSFORM_HANDLES: ObjectTransformHandles = { resize: false };
  */
 const TEXT_BLOCK_TRANSFORM_HANDLES: ObjectTransformHandles = {
 	resize: "width",
+};
+
+/**
+ * The handles a flow puts on its frame: its left and right edges, which are the
+ * author's to move. Its height is the stack's, and it never turns.
+ */
+const FLOW_TRANSFORM_HANDLES: ObjectTransformHandles = {
+	resize: "width",
+	rotate: false,
 };
 
 /**
@@ -230,6 +248,26 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		stateValidator: isValidGroupState,
 		component: () => null,
 		behavior: createFrameBehavior<GroupState>(),
+	}),
+
+	// A flow's doc declares no transform, so the panel its features imply would hold
+	// no layout section; it states its own, its height being derived and its
+	// rotation fixed at 0 (TransformState in FlowState).
+	flow: defineObject({
+		...builtinObjectDocDefinitions.flow,
+		mapper: { toDoc: flowToDoc, toState: flowToState },
+		stateValidator: isValidFlowState,
+		component: Flow,
+		behavior: createFrameBehavior<FlowState>(),
+		transformHandles: FLOW_TRANSFORM_HANDLES,
+		stencils: FlowStencils,
+		propertyPanel: [
+			{
+				...PROPERTY_PANEL_SECTIONS.layout,
+				items: [{ type: "position" }, { type: "size" }],
+			},
+			...createDefaultPropertyPanel(builtinObjectDocDefinitions.flow.features),
+		],
 	}),
 
 	polygon: defineObject({
@@ -641,6 +679,7 @@ export const applyObjectDefinition = (
 	checkDeclaredStyleFields(type, definition);
 	checkLabelTextDefinition(type, definition);
 	checkPathLabelTextDefinition(type, definition);
+	checkChildrenFeature(type, definition);
 	// What the type's single body is drawn with where the slot sets nothing: read
 	// by the content resizer and a caption's placement, both measuring that body.
 	const bodyTextStyleDefaults = registries.objectTextStyleDefaults.get(

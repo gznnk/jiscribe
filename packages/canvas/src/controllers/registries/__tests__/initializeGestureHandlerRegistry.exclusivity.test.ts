@@ -1,5 +1,10 @@
+import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import type {
+	CanvasControllerState,
+	DragStartSnapshot,
+} from "../../CanvasTypes";
 import { ContextMenuHandler } from "../../gestures/handlers/menu/ContextMenuHandler";
 import { MENU_HANDLERS } from "../../gestures/handlers/menu/MenuEventHandler";
 import { ObjectMenuHandler } from "../../gestures/handlers/menu/ObjectMenuHandler";
@@ -14,15 +19,29 @@ import { CONNECTOR_HANDLERS } from "../../gestures/handlers/objects/ConnectorEve
 import { ConnectorLabelDragHandler } from "../../gestures/handlers/objects/ConnectorLabelDragHandler";
 import { ConnectorSegmentMoveHandler } from "../../gestures/handlers/objects/ConnectorSegmentMoveHandler";
 import { ConnectorSegmentSlideHandler } from "../../gestures/handlers/objects/ConnectorSegmentSlideHandler";
+import { FlowDropDragHandler } from "../../gestures/handlers/objects/FlowDropDragHandler";
+import { ObjectClickHandler } from "../../gestures/handlers/objects/ObjectClickHandler";
+import { OBJECT_HANDLERS } from "../../gestures/handlers/objects/ObjectEventHandler";
 import type {
 	CanvasEvent,
 	EventType,
 	GestureHandler,
 } from "../../gestures/registry/GestureHandlerTypes";
+import { createInitialControllerState } from "../../reducer/createInitialControllerState";
+import { createInertDrag } from "../../utils/createInertDrag";
+import { withDragStartExtra } from "../../utils/dragStartExtras";
+import { FLOW_DRAG_FACTS_KEY } from "../../utils/flowDrop";
+import type { FlowDragFacts } from "../../utils/flowDrop";
 import { createTestRegistries } from "../createCanvasRegistries";
 import { initializeGestureHandlerRegistry } from "../initializeGestureHandlerRegistry";
 
 const registries = createTestRegistries();
+
+/** The state supports() is asked with when the event alone decides: an empty canvas, no drag. */
+const minimalState = createInitialControllerState(
+	{ version: 1, root: [] } as unknown as CanvasDoc,
+	registries,
+);
 
 beforeAll(() => {
 	initializeGestureHandlerRegistry(registries);
@@ -130,7 +149,7 @@ const supportingNames = (event: CanvasEvent): string[] =>
 	registries.gestureHandler
 		.getHandlerNames()
 		.filter((name) =>
-			registries.gestureHandler.getHandler(name)!.supports(event),
+			registries.gestureHandler.getHandler(name)!.supports(event, minimalState),
 		);
 
 describe("gesture handler routing exclusivity (#110)", () => {
@@ -217,15 +236,22 @@ describe("gesture handler routing exclusivity (#110)", () => {
 const supportingHandlers = (
 	handlers: readonly GestureHandler[],
 	event: CanvasEvent,
-): GestureHandler[] => handlers.filter((handler) => handler.supports(event));
+	state: CanvasControllerState = minimalState,
+): GestureHandler[] =>
+	handlers.filter((handler) => handler.supports(event, state));
 
 /** The single sub-handler the router picks, or null when the event falls through. */
 const routedHandler = (
 	handlers: readonly GestureHandler[],
 	event: CanvasEvent,
-): GestureHandler | null => supportingHandlers(handlers, event)[0] ?? null;
+	state: CanvasControllerState = minimalState,
+): GestureHandler | null =>
+	supportingHandlers(handlers, event, state)[0] ?? null;
 
-const sweepSubExclusivity = (handlers: readonly GestureHandler[]): string[] => {
+const sweepSubExclusivity = (
+	handlers: readonly GestureHandler[],
+	state: CanvasControllerState = minimalState,
+): string[] => {
 	const violations: string[] = [];
 
 	for (const target of TARGETS) {
@@ -234,6 +260,7 @@ const sweepSubExclusivity = (handlers: readonly GestureHandler[]): string[] => {
 				const matches = supportingHandlers(
 					handlers,
 					makeEvent(type, button, target),
+					state,
 				);
 				if (matches.length > 1) {
 					violations.push(
@@ -340,6 +367,78 @@ describe("menu sub-handler routing", () => {
 				MENU_HANDLERS,
 				makeEvent("click", 0, { targetKind: "menu", targetId: "unknown" }),
 			),
+		).toBeNull();
+	});
+});
+
+/** flow-1 under the swept events' pointer (0, 0), stacking the object "a". */
+const flowUnderPointerDoc = {
+	version: 1,
+	root: [
+		{
+			id: "flow-1",
+			type: "flow",
+			x: -100,
+			y: -50,
+			width: 400,
+			children: [{ id: "a", type: "rect", x: 0, y: 0, width: 100, height: 40 }],
+		},
+	],
+} as unknown as CanvasDoc;
+
+/** A drag open over flow-1, which settled `facts` at its start. */
+const dragOverFlow = (facts: FlowDragFacts): CanvasControllerState => {
+	const base = createInitialControllerState(flowUnderPointerDoc, registries);
+	return withDragStartExtra(
+		{
+			...base,
+			drag: createInertDrag({
+				objects: base.objects,
+			} as unknown as DragStartSnapshot),
+		},
+		FLOW_DRAG_FACTS_KEY,
+		facts,
+	);
+};
+
+describe("object sub-handler routing", () => {
+	const dropOverFlow = dragOverFlow({
+		flowIds: ["flow-1"],
+		flowEffect: "drop",
+		holdsFlowChild: false,
+		isMovedStackable: true,
+	});
+	const childOfFlow = dragOverFlow({
+		flowIds: ["flow-1"],
+		flowEffect: "drop",
+		holdsFlowChild: true,
+		isMovedStackable: true,
+	});
+
+	it("at most one sub-handler supports any (target, button, type) combination", () => {
+		expect(sweepSubExclusivity(OBJECT_HANDLERS)).toEqual([]);
+		expect(sweepSubExclusivity(OBJECT_HANDLERS, dropOverFlow)).toEqual([]);
+		expect(sweepSubExclusivity(OBJECT_HANDLERS, childOfFlow)).toEqual([]);
+	});
+
+	it("sends a drag over a flow to the flow handler and a click to the click handler, in a state the flow handler takes", () => {
+		for (const state of [dropOverFlow, childOfFlow]) {
+			expect(
+				routedHandler(OBJECT_HANDLERS, makeEvent("drag", 0, TARGETS[1]), state),
+			).toBe(FlowDropDragHandler);
+			expect(
+				routedHandler(
+					OBJECT_HANDLERS,
+					makeEvent("click", 0, TARGETS[1]),
+					state,
+				),
+			).toBe(ObjectClickHandler);
+		}
+	});
+
+	it("leaves a drag with no flow facts to no sub-handler", () => {
+		expect(
+			routedHandler(OBJECT_HANDLERS, makeEvent("drag", 0, TARGETS[1])),
 		).toBeNull();
 	});
 });

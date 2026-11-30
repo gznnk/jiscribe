@@ -9,7 +9,7 @@ import { closeStencilPopups } from "../../../utils/closeStencilPopups";
  * part the click's address names, or nothing at all when it names no live part
  * of that object — a click beside the parts steps the selection back up to the
  * object level. The one path from a part's DOM address to
- * `state.selection.part`, shared by the object click (ObjectEventHandler),
+ * `state.selection.part`, shared by the object click (ObjectClickHandler),
  * the vertex handles (VertexControlHandler), the connector's label
  * (ConnectorClickHandler, ConnectorLabelDragHandler, ConnectorVertexInsertHandler)
  * and the right click or long press on a connector (selectContextMenuTarget),

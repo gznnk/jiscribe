@@ -29,11 +29,11 @@ export const isBlockLayoutText = (
 
 /**
  * Names a type declares that are structure rather than properties: a group's
- * `children` is built by grouping and checked as a tree (checkStructure), so
- * handing one to `extraProps` would put an unchecked object list into the
- * document. Subtracted here because a definition has no declaration separating
- * "names the type holds" from "names that may be written" — move this to one
- * there if a second type ever needs it.
+ * or a flow's `children` is built by grouping or stacking and checked as a tree
+ * (checkStructure), so handing one to `extraProps` would put an unchecked object
+ * list into the document. Subtracted here because a definition has no
+ * declaration separating "names the type holds" from "names that may be
+ * written"; both parents spell it `children`, which GROUP_EXTRA_KEYS names.
  */
 const STRUCTURAL_EXTRA_KEYS: readonly string[] = GROUP_EXTRA_KEYS;
 

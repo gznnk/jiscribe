@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import type { Transform } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
@@ -25,6 +26,7 @@ const makeGroup = (
 	({
 		id: "g",
 		type: "group",
+		features: GroupFeatures,
 		childIds,
 		cx: 0,
 		cy: 0,
@@ -174,6 +176,7 @@ describe("calculateGroupOrientedBounds", () => {
 			inner: {
 				id: "inner",
 				type: "group",
+				features: GroupFeatures,
 				childIds: ["f2"],
 				cx: 0,
 				cy: 0,
@@ -341,6 +344,7 @@ describe("calculateOrientedBoundsFromChildIds", () => {
 			inner: {
 				id: "inner",
 				type: "group",
+				features: GroupFeatures,
 				childIds: ["f2"],
 				cx: 0,
 				cy: 0,

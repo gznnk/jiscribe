@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import { describe, expect, it } from "vitest";
 
 import type { Viewport } from "../../../../rendering/Viewport";
@@ -24,7 +25,7 @@ const makeRect = (id: string, cx: number, cy: number): ObjectState =>
 	}) as ObjectState;
 
 const makeGroup = (id: string, childIds: string[]): GroupState =>
-	({ id, type: "group", childIds }) as GroupState;
+	({ id, type: "group", features: GroupFeatures, childIds }) as GroupState;
 
 const makePolyline = (
 	id: string,

@@ -58,7 +58,7 @@ export class GestureHandlerRegistry {
 		registries: ICanvasRegistries,
 	): CanvasControllerState {
 		for (const handler of this.handlers.values()) {
-			if (handler.supports(event)) {
+			if (handler.supports(event, state)) {
 				return handler.handle(state, event, registries);
 			}
 		}

@@ -151,6 +151,7 @@ describe("ConnectorLabelDragHandler - supports", () => {
 			expect(
 				ConnectorLabelDragHandler.supports(
 					dragEvent(type, { x: 0, y: 0 }, { x: 1, y: 1 }),
+					createInitialControllerState(emptyDoc, registries),
 				),
 			).toBe(true);
 		}
@@ -158,6 +159,7 @@ describe("ConnectorLabelDragHandler - supports", () => {
 			expect(
 				ConnectorLabelDragHandler.supports(
 					dragEvent(type, { x: 0, y: 0 }, { x: 1, y: 1 }),
+					createInitialControllerState(emptyDoc, registries),
 				),
 			).toBe(false);
 		}
@@ -168,19 +170,34 @@ describe("ConnectorLabelDragHandler - supports", () => {
 			...dragEvent("dragStart", { x: 0, y: 0 }, { x: 1, y: 1 }),
 			targetPart: undefined,
 		} as CanvasEvent;
-		expect(ConnectorLabelDragHandler.supports(onLine)).toBe(false);
+		expect(
+			ConnectorLabelDragHandler.supports(
+				onLine,
+				createInitialControllerState(emptyDoc, registries),
+			),
+		).toBe(false);
 
 		const onObject = {
 			...dragEvent("dragStart", { x: 0, y: 0 }, { x: 1, y: 1 }),
 			targetKind: "object",
 		} as CanvasEvent;
-		expect(ConnectorLabelDragHandler.supports(onObject)).toBe(false);
+		expect(
+			ConnectorLabelDragHandler.supports(
+				onObject,
+				createInitialControllerState(emptyDoc, registries),
+			),
+		).toBe(false);
 
 		const rightButton = {
 			...dragEvent("dragStart", { x: 0, y: 0 }, { x: 1, y: 1 }),
 			button: 2,
 		} as CanvasEvent;
-		expect(ConnectorLabelDragHandler.supports(rightButton)).toBe(false);
+		expect(
+			ConnectorLabelDragHandler.supports(
+				rightButton,
+				createInitialControllerState(emptyDoc, registries),
+			),
+		).toBe(false);
 	});
 });
 

@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import { describe, it, expect } from "vitest";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
@@ -134,6 +135,7 @@ describe("createMultiSelectGroup", () => {
 		const g: ObjectState = {
 			id: "g",
 			type: "group",
+			features: GroupFeatures,
 			childIds: ["c1"],
 		} as unknown as ObjectState;
 		const r2 = rect("r2", 300, 50, 20, 20); // 290..310 x, 40..60 y
@@ -200,6 +202,7 @@ describe("createMultiSelectGroup", () => {
 		const innerGroup: ObjectState = {
 			id: "inner",
 			type: "group",
+			features: GroupFeatures,
 			childIds: ["r1"],
 		} as unknown as ObjectState;
 		const r2 = rect("r2", 100, 0, 20, 20);

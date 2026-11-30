@@ -2,11 +2,12 @@ import { DocOperationError } from "./errors";
 import { requireObject } from "./utils/objectAccess";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
-import { GroupFeatures } from "../model/objects/primitives/GroupDoc";
 import { isSemanticError } from "../model/types/SemanticDiagnostic";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
 import { validateDocKeys } from "../parse/validateDocKeys";
+import type { DocDefinitions } from "../plugin/DocDefinitions";
 import type { ObjectDocValidatorRegistry } from "../registries/ObjectDocValidatorRegistry";
+import { readChildrenKind } from "../rules/tree/readChildrenKind";
 import { validateMetaFields } from "../validators/fieldGroups/validateMetaFields";
 
 /**
@@ -16,13 +17,14 @@ import { validateMetaFields } from "../validators/fieldGroups/validateMetaFields
  * then drop on the next save, so here it is an error instead).
  *
  * @param doc - Mutated in place, and only once every check has passed
- * @param id - The object to replace; group children are reached too
+ * @param id - The object to replace; parents' children are reached too
  * @param replacement - The new doc. Copied before it goes in, so the caller keeps no
  *   handle on the document's own object. References to other objects (a connector's
  *   endpoints) are not checked against the document
  * @param validatorRegistry - Built from the same definitions as the rest of the ops
+ * @param definitions - Type table deciding which objects are parents
  * @throws {@link DocOperationError} for a missing id, a replacement whose id or type
- *   differs, a group (whose children carry ids of their own), a type the definitions do
+ *   differs, a group or a flow (whose children carry ids of their own), a type the definitions do
  *   not know, or any diagnostic the checks above raise
  */
 export const replaceObject = (
@@ -30,8 +32,9 @@ export const replaceObject = (
 	id: string,
 	replacement: ObjectDoc,
 	validatorRegistry: ObjectDocValidatorRegistry,
+	definitions: DocDefinitions,
 ): void => {
-	const { object, siblings, index } = requireObject(doc, id);
+	const { object, siblings, index } = requireObject(doc, id, definitions);
 	if (replacement.id !== id) {
 		throw new DocOperationError(
 			`cannot replace "${id}" with an object whose id is "${replacement.id}": the id stays as it is`,
@@ -42,9 +45,10 @@ export const replaceObject = (
 			`cannot replace "${id}" with an object of type "${replacement.type}": it is a "${object.type}", and the type stays as it is`,
 		);
 	}
-	if (object.type === GroupFeatures.type) {
+	const childrenKind = readChildrenKind(object, definitions);
+	if (childrenKind !== undefined) {
 		throw new DocOperationError(
-			`cannot replace group "${id}" wholesale: its children carry ids of their own, so rework it through the grouping ops`,
+			`cannot replace ${object.type} "${id}" wholesale: its children carry ids of their own, so rework it through the ${childrenKind === "free" ? "grouping" : "flow"} ops`,
 		);
 	}
 	const keyDeclaration = validatorRegistry.getKeyDeclaration(object.type);

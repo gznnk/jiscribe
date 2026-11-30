@@ -4,6 +4,7 @@ import { basename, dirname, isAbsolute, resolve } from "node:path";
 import type { CanvasDoc, CanvasParseResult } from "@jiscribe/doc";
 
 import { formatDiagnostics } from "../formatDiagnostics";
+import { settleStandardFlows } from "../settleStandardFlows";
 import { getStandardCanvasParser } from "../standardCanvasParser";
 import {
 	prepareAtomicWrite,
@@ -117,7 +118,7 @@ export async function readCanvasFileText(path: string): Promise<string> {
 
 /** A canvas file as {@link loadCanvasFile} read it. */
 export type LoadedCanvasFile = {
-	/** The document the parser made of it. */
+	/** The document the parser made of it, its flows settled ({@link settleStandardFlows}). */
 	doc: CanvasDoc;
 	/**
 	 * The file's text exactly as read, which is what a write-back compares its
@@ -139,6 +140,10 @@ export type LoadedCanvasFile = {
  * `validateDoc` runs) at load time, so no modification is let near an
  * invalid file (appending to a broken doc would only spread how it is broken).
  * Warnings do not refuse the load; `doc` is then without what they report.
+ *
+ * The parser derives nothing, so the document's flows are settled here, once:
+ * where a flow puts its children and how tall it is are written as the file
+ * stands now, whatever an older write left in it. `text` stays the file's own.
  *
  * @param path Named as a canvas file ({@link toCanvasFilePath}); the file must
  *   exist
@@ -167,6 +172,8 @@ export async function loadCanvasFile(path: string): Promise<LoadedCanvasFile> {
 			`file is not a valid CanvasDoc:\n${formatParseResult(result)}`,
 		);
 	}
+
+	settleStandardFlows(result.doc);
 
 	return { doc: result.doc, text, identity };
 }

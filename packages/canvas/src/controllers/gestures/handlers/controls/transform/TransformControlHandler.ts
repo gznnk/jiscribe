@@ -20,7 +20,10 @@ import {
 import { updateSingleGroupBounds } from "./utils/updateSingleGroupBounds";
 import type { TransformState } from "../../../../../states/objects/base/TransformState";
 import { isTransformState } from "../../../../../states/objects/base/TransformState";
-import type { GroupState } from "../../../../../states/objects/primitives/group/GroupState";
+import {
+	type GroupState,
+	isGroupState,
+} from "../../../../../states/objects/primitives/group/GroupState";
 import { MIN_GROUP_DIMENSION } from "../../../../../states/utils/groupDimensions";
 import { transformChildren } from "../../../../behaviors/base/GroupChildrenTransform";
 import type {
@@ -180,7 +183,7 @@ export class TransformControlHandler extends ControlStrategy {
 				isTransformState(startObject)
 			) {
 				startFrame = startObject as TransformedFrame & TransformState;
-				isGroupTarget = startObject.type === "group";
+				isGroupTarget = isGroupState(startObject);
 			}
 		}
 
@@ -379,9 +382,9 @@ export class TransformControlHandler extends ControlStrategy {
 			updatedObjects[selectedId] = updatedObject;
 
 			// If it is a group, also transform the child objects
-			if (updatedObject.type === "group") {
+			if (isGroupState(startObject)) {
 				const groupChildrenUpdates = transformChildren(
-					startObject as GroupState,
+					startObject,
 					updatedObject as GroupState,
 					updatedObject as GroupState,
 					dragStartSnapshot.objects,
@@ -397,7 +400,7 @@ export class TransformControlHandler extends ControlStrategy {
 
 			// Only for a single group selection, update that group's own bounds (during drag).
 			// Parent group updates happen on dragEnd.
-			if (updatedObject.type === "group") {
+			if (isGroupState(startObject)) {
 				return updateSingleGroupBounds(nextState, selectedId);
 			}
 		}

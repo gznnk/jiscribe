@@ -8,7 +8,7 @@ import type { Point, Transform, TransformedFrame } from "@jiscribe/geometry";
 
 import { MIN_GROUP_DIMENSION } from "./groupDimensions";
 import type { ObjectState } from "../objects/base/ObjectState";
-import type { GroupState } from "../objects/primitives/group/GroupState";
+import { isGroupState } from "../objects/primitives/group/GroupState";
 
 /**
  * Computes an Oriented Bounding Box (OBB) that contains all of a group's children.
@@ -32,11 +32,11 @@ export function calculateGroupOrientedBounds(
 	pointCache?: Map<string, Point[]>,
 ): TransformedFrame | null {
 	const group = objects[groupId];
-	if (!group || group.type !== "group") {
+	if (!isGroupState(group)) {
 		return null;
 	}
 
-	const groupState = group as GroupState;
+	const groupState = group;
 
 	// Collect all points of the children (recursively expanding nested groups)
 	const allPoints = collectChildPoints(
@@ -132,11 +132,11 @@ function collectChildPoints(
 			continue;
 		}
 
-		if (child.type === "group") {
+		if (isGroupState(child)) {
 			// For a group, reuse its already-collected points when memoized
 			// (bottom-up order guarantees the child is cached before its parent);
 			// otherwise recurse into its subtree.
-			const nestedGroup = child as GroupState;
+			const nestedGroup = child;
 			const cached = pointCache?.get(nestedGroup.id);
 			if (cached) {
 				points.push(...cached);

@@ -1,5 +1,12 @@
 import type { CanvasDoc } from "@jiscribe/canvas";
-import { describe, expect, it } from "vitest";
+import { settleFlows } from "@jiscribe/doc";
+import {
+	createEstimateTextMeasurement,
+	offerTextMeasurement,
+	roundDocCoordinate,
+} from "@jiscribe/doc/unstable";
+import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import {
 	isSameJsonValue,
@@ -65,7 +72,7 @@ const objectOf = (merged: CanvasDoc, id: string): Json | undefined => {
 };
 
 const merge = (base: CanvasDoc, mine: CanvasDoc, theirs: CanvasDoc) =>
-	mergeCanvasDocs({ base, mine, theirs });
+	mergeCanvasDocs({ base, mine, theirs }, standardObjectDocDefinitions);
 
 describe("isSameJsonValue", () => {
 	it("ignores the order of object keys", () => {
@@ -477,5 +484,307 @@ describe("mergeCanvasDocs", () => {
 		);
 		expect(result.doc.root).toEqual([rect("a", 70), rect("b", 5)]);
 		expect(result.conflicts).toEqual([]);
+	});
+});
+
+describe("mergeCanvasDocs on a flow", () => {
+	// A flow lays its texts out at its inner width, which measures them
+	beforeAll(() => {
+		offerTextMeasurement(createEstimateTextMeasurement());
+	});
+
+	const paragraph = (id: string, text: string): Json => ({
+		type: "text",
+		id,
+		x: 0,
+		y: 0,
+		text,
+	});
+
+	const flow = (children: Json[]): Json => ({
+		type: "flow",
+		id: "spec",
+		x: 80,
+		y: 80,
+		width: 400,
+		children,
+	});
+
+	/** A document holding `root`, settled as a host reading it from a file would */
+	const settledDoc = (root: Json[]): CanvasDoc => {
+		const settled = doc(structuredClone(root));
+		settleFlows(settled, standardObjectDocDefinitions);
+		return settled;
+	};
+
+	/** The same document with `edit` applied, settled again as a canvas or the doc ops leave it */
+	const editedDoc = (
+		source: CanvasDoc,
+		edit: (root: Json[]) => void,
+	): CanvasDoc => {
+		const edited = structuredClone(source);
+		edit(edited.root as unknown as Json[]);
+		settleFlows(edited, standardObjectDocDefinitions);
+		return edited;
+	};
+
+	const childrenOf = (root: Json[]): Json[] =>
+		(root.find((object) => object.id === "spec") as { children: Json[] })
+			.children;
+
+	const LONG_TEXT = Array.from({ length: 40 }, () => "word").join(" ");
+
+	it("keeps the file's edit to a paragraph above and the person's to one below, which the first one pushed down", () => {
+		const base = settledDoc([
+			flow([paragraph("top", "Intro"), paragraph("bottom", "Details")]),
+		]);
+		const theirs = editedDoc(base, (root) => {
+			childrenOf(root)[0].text = LONG_TEXT;
+		});
+		const mine = editedDoc(base, (root) => {
+			childrenOf(root)[1].text = "Details, revised";
+		});
+		// The precondition the merge has to see past: the file moved the bottom paragraph
+		expect(objectOf(theirs, "bottom")?.y).not.toBe(objectOf(base, "bottom")?.y);
+
+		const result = merge(base, mine, theirs);
+
+		expect(result.conflicts).toEqual([]);
+		expect(objectOf(result.doc, "top")?.text).toBe(LONG_TEXT);
+		expect(objectOf(result.doc, "bottom")?.text).toBe("Details, revised");
+		expect(objectOf(result.doc, "bottom")?.y).toBe(
+			objectOf(theirs, "bottom")?.y,
+		);
+	});
+
+	it("keeps the person's move of a shape inside a group the flow stacks, while the file pushed the group down", () => {
+		const base = settledDoc([
+			flow([
+				paragraph("top", "Intro"),
+				group("figure", [rect("left", 0), rect("right", 200)]),
+			]),
+		]);
+		const theirs = editedDoc(base, (root) => {
+			childrenOf(root)[0].text = LONG_TEXT;
+		});
+		const mine = editedDoc(base, (root) => {
+			const figure = childrenOf(root)[1] as { children: Json[] };
+			figure.children[1].x = (figure.children[1].x as number) + 30;
+		});
+
+		const result = merge(base, mine, theirs);
+
+		expect(result.conflicts).toEqual([]);
+		const left = objectOf(result.doc, "left");
+		const right = objectOf(result.doc, "right");
+		expect((right?.x as number) - (left?.x as number)).toBe(230);
+		expect(left?.y).toBe(objectOf(theirs, "left")?.y);
+		expect(objectOf(result.doc, "top")?.text).toBe(LONG_TEXT);
+	});
+
+	it("keeps the person's wider flow and the file's rewritten paragraph, the text's width being the flow's to derive", () => {
+		const base = settledDoc([flow([paragraph("only", "Draft")])]);
+		const mine = editedDoc(base, (root) => {
+			root[0].width = 600;
+		});
+		const theirs = editedDoc(base, (root) => {
+			childrenOf(root)[0].text = "Final";
+		});
+
+		const result = merge(base, mine, theirs);
+
+		expect(result.conflicts).toEqual([]);
+		expect(objectOf(result.doc, "spec")?.width).toBe(600);
+		expect(objectOf(result.doc, "only")).toMatchObject({
+			text: "Final",
+			width: 600 - 2 * 24,
+		});
+	});
+
+	it("keeps the person's fill on a flow the file made taller, the height being the flow's to derive", () => {
+		const base = settledDoc([flow([paragraph("only", "Draft")])]);
+		const mine = editedDoc(base, (root) => {
+			root[0].fill = "#ffffff";
+		});
+		const theirs = editedDoc(base, (root) => {
+			childrenOf(root)[0].text = LONG_TEXT;
+		});
+
+		const result = merge(base, mine, theirs);
+
+		expect(result.conflicts).toEqual([]);
+		expect(objectOf(result.doc, "spec")).toMatchObject({
+			fill: "#ffffff",
+			height: objectOf(theirs, "spec")?.height,
+		});
+	});
+
+	it("puts a paragraph the person took out of the flow where the person put it, though the file rewrote it inside", () => {
+		const base = settledDoc([
+			flow([paragraph("top", "Intro"), paragraph("bottom", "Details")]),
+		]);
+		const mine = editedDoc(base, (root) => {
+			const [taken] = childrenOf(root).splice(1, 1);
+			root.push({ ...taken, x: 600, y: 300 });
+		});
+		const theirs = editedDoc(base, (root) => {
+			childrenOf(root)[1].text = "Details, revised";
+		});
+
+		const result = merge(base, mine, theirs);
+
+		expect(shapeOf(result.doc)).toEqual([["spec", ["top"]], "bottom"]);
+		expect(objectOf(result.doc, "bottom")?.x).toBe(600);
+		expect(objectOf(result.doc, "bottom")?.y).toBe(300);
+	});
+
+	it("puts a shape the person took out to an off-grid place on the grid a document stores, where the person put it", () => {
+		const base = settledDoc([
+			flow([paragraph("top", "Intro"), rect("tilted", 0, { rotation: 30 })]),
+		]);
+		const mine = editedDoc(base, (root) => {
+			const [taken] = childrenOf(root).splice(1, 1);
+			root.push({ ...taken, x: 600.123456, y: 300.654321 });
+		});
+		const theirs = editedDoc(base, (root) => {
+			childrenOf(root)[1].fill = "#ff0000";
+		});
+
+		const result = merge(base, mine, theirs);
+
+		const tilted = objectOf(result.doc, "tilted") as { x: number; y: number };
+		expect(shapeOf(result.doc)).toEqual([["spec", ["top"]], "tilted"]);
+		expect(tilted.x).toBe(roundDocCoordinate(600.123456));
+		expect(tilted.y).toBe(roundDocCoordinate(300.654321));
+	});
+
+	it("leaves a shape taken out where the merge holds it when the distance is a float's tail", () => {
+		const base = settledDoc([
+			flow([paragraph("top", "Intro"), rect("plain", 0)]),
+		]);
+		// The merge compares a flow's child with its box at the origin, so a shape put a
+		// float's tail off the origin has nowhere to go.
+		const mine = editedDoc(base, (root) => {
+			const [taken] = childrenOf(root).splice(1, 1);
+			root.push({ ...taken, x: 1e-12, y: -1e-12 });
+		});
+		const theirs = editedDoc(base, (root) => {
+			childrenOf(root)[1].fill = "#ff0000";
+		});
+
+		const result = merge(base, mine, theirs);
+
+		expect(shapeOf(result.doc)).toEqual([["spec", ["top"]], "plain"]);
+		expect(objectOf(result.doc, "plain")).toMatchObject({
+			x: 0,
+			y: 0,
+			fill: "#ff0000",
+		});
+	});
+
+	it("puts a group the person took out of the flow where the person put it, with the shape the file recoloured inside", () => {
+		const base = settledDoc([
+			flow([
+				paragraph("top", "Intro"),
+				group("g", [rect("a", 0), rect("b", 100)]),
+			]),
+		]);
+		const mine = editedDoc(base, (root) => {
+			const [taken] = childrenOf(root).splice(1, 1);
+			const members = (taken as { children: Json[] }).children;
+			for (const member of members) {
+				member.x = (member.x as number) + 600;
+				member.y = 300;
+			}
+			root.push(taken);
+		});
+		const theirs = editedDoc(base, (root) => {
+			const members = (childrenOf(root)[1] as { children: Json[] }).children;
+			members[1].fill = "#ff0000";
+		});
+
+		const result = merge(base, mine, theirs);
+
+		expect(shapeOf(result.doc)).toEqual([
+			["spec", ["top"]],
+			["g", ["a", "b"]],
+		]);
+		expect(objectOf(result.doc, "b")?.fill).toBe("#ff0000");
+		expect(objectOf(result.doc, "a")?.x).toBe(objectOf(mine, "a")?.x);
+		expect(objectOf(result.doc, "b")?.x).toBe(objectOf(mine, "b")?.x);
+		expect(objectOf(result.doc, "b")?.y).toBe(300);
+	});
+
+	it("puts a paragraph the file took out of the flow where the file put it, though the person rewrote it inside", () => {
+		const base = settledDoc([
+			flow([paragraph("top", "Intro"), paragraph("bottom", "Details")]),
+		]);
+		const mine = editedDoc(base, (root) => {
+			childrenOf(root)[1].text = "Details, revised";
+		});
+		const theirs = editedDoc(base, (root) => {
+			const [taken] = childrenOf(root).splice(1, 1);
+			root.push({ ...taken, x: 600, y: 300 });
+		});
+
+		const result = merge(base, mine, theirs);
+
+		expect(shapeOf(result.doc)).toEqual([["spec", ["top"]], "bottom"]);
+		expect(objectOf(result.doc, "bottom")?.x).toBe(600);
+		expect(objectOf(result.doc, "bottom")?.y).toBe(300);
+	});
+
+	it(
+		"ends on parents the two sides nest into each other inside a flow, keeping every object",
+		{ timeout: 2000 },
+		() => {
+			const shape = (id: string): Json => rect(id, 0);
+			const base = doc([
+				flow([
+					group("X", [group("Y", [shape("L")]), shape("K")]),
+					group("W", [shape("M")]),
+				]),
+			]);
+			const mine = doc([
+				flow([
+					group("W", [
+						shape("M"),
+						group("Y", [shape("L"), group("X", [shape("K")])]),
+					]),
+				]),
+			]);
+			const theirs = doc([
+				flow([
+					group("X", [
+						group("Y", [shape("L"), group("W", [shape("M")])]),
+						shape("K"),
+					]),
+				]),
+			]);
+
+			const result = merge(base, mine, theirs);
+
+			for (const id of ["X", "Y", "W", "K", "L", "M"]) {
+				expect(objectOf(result.doc, id)).toBeDefined();
+			}
+		},
+	);
+
+	it("keeps a flow the person emptied, where a group would go", () => {
+		const base = settledDoc([flow([paragraph("only", "Draft")]), rect("r")]);
+		const mine = editedDoc(base, (root) => {
+			childrenOf(root).splice(0, 1);
+		});
+		const theirs = editedDoc(base, (root) => {
+			root[1].x = 300;
+		});
+
+		const result = merge(base, mine, theirs);
+
+		expect(result.conflicts).toEqual([]);
+		expect(shapeOf(result.doc)).toEqual([["spec", []], "r"]);
+		// An empty flow is 2 * padding + 40 tall
+		expect(objectOf(result.doc, "spec")?.height).toBe(88);
+		expect(objectOf(result.doc, "r")?.x).toBe(300);
 	});
 });

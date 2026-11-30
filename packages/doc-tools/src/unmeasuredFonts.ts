@@ -154,7 +154,7 @@ const describeIds = (ids: readonly string[]): string =>
  * measured stack covers is estimated too, which this does not report.
  * Package-internal.
  *
- * @param objects - The whole document flattened in drawing order (flattenObjects); a group's children are counted as themselves
+ * @param objects - The whole document flattened in drawing order (flattenObjects); a group's or a flow's children are counted as themselves
  * @returns One document-wide warning (no `objectId`) per such stack, in the order the stacks first appear, naming the objects set in it — the first ten and how many more
  */
 export const diagnoseUnmeasuredFonts = (

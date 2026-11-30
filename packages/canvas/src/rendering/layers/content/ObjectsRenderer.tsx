@@ -10,7 +10,8 @@ import type { MovePreview } from "./MovePreview";
 import { ObjectRenderBoundary } from "./ObjectRenderBoundary";
 import type { CanvasState } from "../../../states/canvas/CanvasState";
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
-import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
+import { isFlowState } from "../../../states/objects/primitives/flow/FlowState";
+import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
 import { resolveEndpointOwner } from "../../objects/connector/geometry/endpoints";
 import { useObjectComponentRegistry } from "../../objects/registry/ObjectComponentRegistryContext";
 
@@ -24,8 +25,8 @@ type ObjectsRendererProps = Pick<CanvasState, "objects" | "rootIds"> & {
 	/**
 	 * When set, only these IDs are rendered: the objects on screen (viewport
 	 * culling, issue #212), or what an export snapshot draws in their place (see
-	 * resolveRenderedObjectIds). A group must be in the set for any of its
-	 * descendants to be drawn. Omit to render the full tree.
+	 * resolveRenderedObjectIds). A group or a flow must be in the set for any of
+	 * its descendants to be drawn. Omit to render the full tree.
 	 */
 	renderedObjectIds?: ReadonlySet<string>;
 	/**
@@ -41,6 +42,7 @@ type ObjectsRendererProps = Pick<CanvasState, "objects" | "rootIds"> & {
  * Objects and connectors are drawn in the same mixed order, so the array order
  * is the stacking order as-is.
  * - group → expand children recursively (a group's children never include a connector)
+ * - flow → its own box from the registry, then its children over it
  * - connector → drawn by the dedicated ConnectorRenderer since it needs endpoint resolution
  * - otherwise → the component from the registry, each inside its own
  *   ObjectRenderBoundary so one object's throw leaves the rest drawn
@@ -84,9 +86,8 @@ const ObjectsRendererComponent: React.FC<ObjectsRendererProps> = ({
 		}
 
 		// For a group, add its children to the array recursively
-		if (objState.type === "group") {
-			const groupState = objState as GroupState;
-			groupState.childIds.forEach((childId) => renderObject(childId, result));
+		if (isGroupState(objState)) {
+			objState.childIds.forEach((childId) => renderObject(childId, result));
 			return;
 		}
 
@@ -171,6 +172,10 @@ const ObjectsRendererComponent: React.FC<ObjectsRendererProps> = ({
 				),
 			),
 		);
+		// A flow's box is drawn behind what it stacks.
+		if (isFlowState(objState)) {
+			objState.childIds.forEach((childId) => renderObject(childId, result));
+		}
 	};
 
 	const renderObjects: React.ReactNode[] = [];

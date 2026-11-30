@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import { describe, expect, it } from "vitest";
 
 import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
@@ -21,6 +22,7 @@ const makeConnector = (): ConnectorState =>
 const group = {
 	id: "group-1",
 	type: "group",
+	features: GroupFeatures,
 	cx: 0,
 	cy: 0,
 	width: 100,
