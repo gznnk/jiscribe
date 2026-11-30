@@ -10,7 +10,10 @@ import {
 import { isFrame } from "@jiscribe/geometry";
 import type { Frame, Point } from "@jiscribe/geometry";
 
-import { calcStateRotatedBounds } from "./calcStateRotatedBounds";
+import {
+	calcStateRotatedBounds,
+	calcStateRotatedLeafBounds,
+} from "./calcStateRotatedBounds";
 import type { ObjectState } from "../objects/base/ObjectState";
 import { isFlowState } from "../objects/primitives/flow/FlowState";
 import type { FlowState } from "../objects/primitives/flow/FlowState";
@@ -93,12 +96,19 @@ const translateStateTree = (
  *   caller owns; the states it already holds are never mutated
  * @param flowId - The flow to settle; an id naming no flow writes nothing
  * @param contentResizer - The per-canvas content-resizer registry a text given a new width is measured again with
+ * @param draggedGroupTopLefts - The groups the flow stacks that a drag is working
+ *   inside, each with the top-left its box had when the drag started. Such a group is
+ *   held there — never moved, whatever its shapes do — and measured from that corner
+ *   to the right and bottom edges of what it holds now (calcStateRotatedLeafBounds),
+ *   so what follows it restacks as the drag goes; a shape dragged above or left of the
+ *   corner adds nothing. Omitted, every group is measured by its cached frame
  * @returns Whether anything was written
  */
 export const settleFlowState = (
 	objects: Record<string, ObjectState>,
 	flowId: string,
 	contentResizer: ObjectContentResizerRegistry,
+	draggedGroupTopLefts?: ReadonlyMap<string, Point>,
 ): boolean => {
 	const flow = objects[flowId];
 	if (!isFlowState(flow)) {
@@ -128,7 +138,21 @@ export const settleFlowState = (
 
 	const boxes = flow.childIds.map((childId) => {
 		const child = objects[childId];
-		return child === undefined ? null : calcStateRotatedBounds(child, objects);
+		if (child === undefined) {
+			return null;
+		}
+		const draggedTopLeft = draggedGroupTopLefts?.get(childId);
+		if (draggedTopLeft === undefined) {
+			return calcStateRotatedBounds(child, objects);
+		}
+		const leafBox = calcStateRotatedLeafBounds(child, objects);
+		return leafBox === null
+			? null
+			: {
+					...draggedTopLeft,
+					width: Math.max(leafBox.x + leafBox.width - draggedTopLeft.x, 0),
+					height: Math.max(leafBox.y + leafBox.height - draggedTopLeft.y, 0),
+				};
 	});
 	const top = flow.cy - flow.height / 2;
 	const layout = calcFlowLayout(
@@ -144,7 +168,11 @@ export const settleFlowState = (
 	flow.childIds.forEach((childId, index) => {
 		const box = boxes[index];
 		const target = layout.childPositions[index];
-		if (box === null || target === null) {
+		if (
+			box === null ||
+			target === null ||
+			draggedGroupTopLefts?.has(childId) === true
+		) {
 			return;
 		}
 		if (

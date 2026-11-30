@@ -18,6 +18,8 @@ import { selectors } from "../../support/selectors";
  *   and a stacked group no rotation knob, nor a selection holding one
  * - the sidebar shows the values the column derives without letting them be typed
  * - the context menu over a stacked child offers to take it out, and doing so does
+ * - dragging a shape inside a stacked group restacks what follows while the pointer is
+ *   down, the group held where it began until the release
  */
 
 type HarnessWindow = {
@@ -65,6 +67,14 @@ const flowDocText = (firstText: string): string =>
 								height: 40,
 							},
 						],
+					},
+					{
+						id: "text-2",
+						type: "text",
+						x: 0,
+						y: 0,
+						text: "After",
+						fontSize: 16,
 					},
 				],
 			},
@@ -382,5 +392,70 @@ test.describe("flow", () => {
 			.toBeLessThanOrEqual(2);
 		// The group below it rose into its place.
 		expect((await boxOf(canvas, "rect-2")).y).toBeLessThan(rectPoint.y);
+	});
+
+	/**
+	 * Selects a shape inside the stacked group through the canvas handle: two clicks
+	 * would read as a double click and open the shape's text instead.
+	 */
+	const pickGroupedShape = async (canvas: CanvasDriver, id: string) => {
+		await canvas.page.evaluate((targetId) => {
+			(
+				window as unknown as {
+					__canvasHandle?: { selection: { select: (ids: string[]) => void } };
+				}
+			).__canvasHandle?.selection.select([targetId]);
+		}, id);
+		await expect.poll(() => selectedIds(canvas.page)).toEqual([id]);
+		return centerOf(await boxOf(canvas, id));
+	};
+
+	test("restacks what follows a stacked group while a shape in it is dragged down", async ({
+		canvas,
+	}) => {
+		await loadFlowDoc(canvas);
+		const afterBefore = await boxOf(canvas, "text-2");
+		const from = await pickGroupedShape(canvas, "rect-3");
+
+		let afterDuringDrag = afterBefore;
+		await canvas.dragInspecting(
+			from,
+			{ x: from.x, y: from.y + 60 },
+			async () => {
+				await expect
+					.poll(async () => (await boxOf(canvas, "text-2")).y)
+					.toBeGreaterThan(afterBefore.y + 40);
+				afterDuringDrag = await boxOf(canvas, "text-2");
+			},
+		);
+
+		expectNear((await boxOf(canvas, "text-2")).y, afterDuringDrag.y);
+	});
+
+	test("holds a stacked group and what is around it while a shape is dragged above it, restacking on the release", async ({
+		canvas,
+	}) => {
+		await loadFlowDoc(canvas);
+		const beforeBox = await boxOf(canvas, "rect-1");
+		const afterBefore = await boxOf(canvas, "text-2");
+		const shapeBefore = await boxOf(canvas, "rect-2");
+		const from = await pickGroupedShape(canvas, "rect-2");
+		const to = { x: from.x, y: from.y - 100 };
+
+		await canvas.dragInspecting(from, to, async () => {
+			// The shape is under the cursor; nothing around it has moved.
+			await expect
+				.poll(async () => centerOf(await boxOf(canvas, "rect-2")).y)
+				.toBeLessThan(from.y - 90);
+			expectNear(centerOf(await boxOf(canvas, "rect-2")).y, to.y);
+			expectNear((await boxOf(canvas, "rect-1")).y, beforeBox.y);
+			expectNear((await boxOf(canvas, "text-2")).y, afterBefore.y);
+		});
+
+		// Released, the group is put back in its place in the stack, now 100 taller.
+		await expect
+			.poll(async () => (await boxOf(canvas, "text-2")).y)
+			.toBeGreaterThan(afterBefore.y + 90);
+		expectNear((await boxOf(canvas, "rect-2")).y, shapeBefore.y);
 	});
 });

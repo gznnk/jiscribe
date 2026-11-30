@@ -38,6 +38,21 @@ with no side effects.
 This is the foundation that lets unit and integration tests run entirely in a node
 environment ([Testing](./09-testing.md)).
 
+## Derived Layout
+
+Every transition that can change what an object holds ends with `reconcileDerivedLayout`:
+each content-sized box measured again (`reconcileObjectContentSizes`), then each flow
+it touched restacked around the measured boxes (`reconcileFlowLayouts`). A flow
+measures a group it stacks by the group's cached frame, which a drag inside the group
+leaves alone until its `dragEnd`. While a move or transform drag works on a shape inside
+such a group, the group is instead held at the top-left its box had at dragStart and
+measured from that corner to the right and bottom edges of the shapes it holds now, so
+what follows it restacks every frame and the flow's height follows; a shape dragged
+above or left of the corner moves nothing. A frame that restacks the rest to where the
+previous frame had it hands back the previous objects (`keepUnmovedObjects`). On the
+`dragEnd` the handler settles the group's frame, and the flow places the group by it
+again, which shifts the whole group when a shape went above or left of it.
+
 ## History Recording (commitVersion)
 
 A handler that produces a "change subject to persistence and undo" increments the

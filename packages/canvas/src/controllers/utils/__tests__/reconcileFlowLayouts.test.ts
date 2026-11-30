@@ -208,3 +208,171 @@ describe("canvasReducer REMEASURE_TEXT with a flow", () => {
 		expect(remeasured.saveRequest).toBe(staleSettled.saveRequest);
 	});
 });
+
+describe("reconcileFlowLayouts while a drag works inside a group the flow stacks", () => {
+	const groupDoc = (): CanvasDoc =>
+		({
+			version: 1,
+			root: [
+				{
+					id: "flow-1",
+					type: "flow",
+					x: 80,
+					y: FLOW_TOP,
+					width: 400,
+					padding: PADDING,
+					gap: GAP,
+					children: [
+						{ id: "rect-1", type: "rect", x: 0, y: 0, width: 100, height: 40 },
+						{
+							id: "group-1",
+							type: "group",
+							children: [
+								{
+									id: "rect-2",
+									type: "rect",
+									x: 0,
+									y: 0,
+									width: 50,
+									height: 40,
+								},
+								{
+									id: "rect-3",
+									type: "rect",
+									x: 100,
+									y: 0,
+									width: 50,
+									height: 40,
+								},
+							],
+						},
+						{ id: "rect-4", type: "rect", x: 0, y: 0, width: 100, height: 40 },
+					],
+				},
+				{
+					id: "group-root",
+					type: "group",
+					children: [
+						{ id: "rect-5", type: "rect", x: 600, y: 0, width: 50, height: 40 },
+						{ id: "rect-6", type: "rect", x: 700, y: 0, width: 50, height: 40 },
+					],
+				},
+			],
+		}) as unknown as CanvasDoc;
+
+	/** The state at dragStart, `selectedId` being dragged. */
+	const dragStart = (selectedId: string): CanvasControllerState => {
+		const state = createTestState(groupDoc(), {
+			selection: { objectIds: [selectedId], part: null },
+		});
+		return {
+			...state,
+			drag: {
+				kind: "move",
+				snapFeedback: null,
+				axisLockFeedback: null,
+				edgeScrollEnabled: false,
+				startSnapshot: {
+					objects: state.objects,
+					keyPoints: {},
+					snapCandidates: { x: [], y: [] },
+					selection: state.selection,
+					selectedIdsWithDescendants: new Set([selectedId]),
+					multiSelectGroup: null,
+					viewport: state.viewport,
+				},
+			},
+		} as unknown as CanvasControllerState;
+	};
+
+	/** One drag frame: the start state with `id` moved by `delta`, as the move handler writes it. */
+	const frame = (
+		start: CanvasControllerState,
+		id: string,
+		delta: { x: number; y: number },
+	): CanvasControllerState => {
+		const objects = createCowObjects(start.objects);
+		const moved = start.objects[id] as unknown as { cx: number; cy: number };
+		objects[id] = {
+			...start.objects[id],
+			cx: moved.cx + delta.x,
+			cy: moved.cy + delta.y,
+		} as ObjectState;
+		return { ...start, objects };
+	};
+
+	it("pushes what follows the group down as a shape in it is dragged down, the flow growing with it", () => {
+		const start = dragStart("rect-2");
+		const dragged = frame(start, "rect-2", { x: 0, y: 50 });
+
+		const settled = reconcileFlowLayouts(dragged, start, objectContentResizer);
+
+		// The move handler's own object, so the move preview keeps drawing it shifted
+		// (pruneMovePreview drops what a pass after it rewrote).
+		expect(settled.objects["rect-2"]).toBe(dragged.objects["rect-2"]);
+
+		expect(topOf(settled.objects["rect-4"])).toBeCloseTo(
+			topOf(start.objects["rect-4"]) + 50,
+			9,
+		);
+		expect((settled.objects["flow-1"] as FlowState).height).toBeCloseTo(
+			(start.objects["flow-1"] as FlowState).height + 50,
+			9,
+		);
+		// Held where it began, and the dragged shape stays under the cursor.
+		expect(settled.objects["group-1"]).toBe(start.objects["group-1"]);
+		expect(topOf(settled.objects["rect-2"])).toBeCloseTo(
+			topOf(start.objects["rect-2"]) + 50,
+			9,
+		);
+	});
+
+	it("moves nothing for a shape dragged above the group, neither the group nor what is stacked around it", () => {
+		const start = dragStart("rect-2");
+		const dragged = frame(start, "rect-2", { x: 0, y: -100 });
+
+		const settled = reconcileFlowLayouts(dragged, start, objectContentResizer);
+
+		expect(settled).toBe(dragged);
+		for (const id of ["rect-1", "group-1", "rect-3", "rect-4", "flow-1"]) {
+			expect(settled.objects[id]).toBe(start.objects[id]);
+		}
+	});
+
+	it("hands back the previous frame's objects for a frame leaving the group as tall", () => {
+		const start = dragStart("rect-2");
+		const firstFrame = reconcileFlowLayouts(
+			frame(start, "rect-2", { x: 0, y: 50 }),
+			start,
+			objectContentResizer,
+		);
+
+		const secondFrame = reconcileFlowLayouts(
+			frame(start, "rect-2", { x: 30, y: 50 }),
+			firstFrame,
+			objectContentResizer,
+		);
+
+		expect(secondFrame.objects["rect-4"]).toBe(firstFrame.objects["rect-4"]);
+		expect(secondFrame.objects["flow-1"]).toBe(firstFrame.objects["flow-1"]);
+	});
+
+	it("leaves a drag inside a group at the root as it was", () => {
+		const start = dragStart("rect-5");
+		const dragged = frame(start, "rect-5", { x: 0, y: 50 });
+
+		expect(reconcileFlowLayouts(dragged, start, objectContentResizer)).toBe(
+			dragged,
+		);
+	});
+
+	it("measures the group by its frame once the drag is over", () => {
+		const start = dragStart("rect-2");
+		const released = { ...frame(start, "rect-2", { x: 0, y: 50 }), drag: null };
+
+		// The frame waits for the handler's dragEnd settling, so nothing restacks yet.
+		expect(reconcileFlowLayouts(released, start, objectContentResizer)).toBe(
+			released,
+		);
+	});
+});
