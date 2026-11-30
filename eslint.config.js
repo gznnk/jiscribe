@@ -88,6 +88,71 @@ const controllerLayerFences = CONTROLLER_LAYERS.slice(0, -1).map(
 	}),
 );
 
+/**
+ * The stack inside packages/doc/src, low to high (the "Directory structure" table of
+ * packages/doc/README.md). A folder may not import from a folder above it, and types
+ * count: a type two folders need lives in the lower one. Tests are left out, since a
+ * test checks its subject against the built-in definitions and the parser.
+ *
+ * Left out on purpose: the files directly under src/ are the package's entries, which
+ * reach into every folder.
+ */
+const DOC_LAYERS = [
+	"model",
+	"plugin",
+	"rules",
+	"validators",
+	"definitions",
+	"registries",
+	"parse",
+	"ops",
+];
+
+/**
+ * file/ reads and writes the bytes a document is saved in and stands beside the stack:
+ * it imports model/ alone, and nothing below parse/ imports it.
+ */
+const DOC_FILE_LAYER = "file";
+const DOC_LAYERS_BELOW_PARSE = DOC_LAYERS.slice(0, DOC_LAYERS.indexOf("parse"));
+
+const docLayerForbiddenImports = {
+	...Object.fromEntries(
+		DOC_LAYERS.map((layer, i) => [
+			layer,
+			[
+				...DOC_LAYERS.slice(i + 1),
+				...(DOC_LAYERS_BELOW_PARSE.includes(layer) ? [DOC_FILE_LAYER] : []),
+			],
+		]),
+	),
+	[DOC_FILE_LAYER]: DOC_LAYERS.filter((layer) => layer !== "model"),
+};
+
+// The specifiers are relative, as for the controller fences above.
+const docLayerFences = Object.entries(docLayerForbiddenImports)
+	.filter(([, forbidden]) => forbidden.length > 0)
+	.map(([layer, forbidden]) => ({
+		files: [`packages/doc/src/${layer}/**`],
+		ignores: ["**/__tests__/**", "**/__benchmarks__/**"],
+		rules: {
+			"@typescript-eslint/no-restricted-imports": [
+				"error",
+				{
+					patterns: [
+						{
+							// "**/<layer>" is the folder's own index ("../ops").
+							group: [
+								...forbidden.flatMap((up) => [`**/${up}`, `**/${up}/**`]),
+								"!@jiscribe/**",
+							],
+							message: `doc/src/${layer} cannot import from these folders (types included); see "Directory structure" in packages/doc/README.md. Move what both sides need down to a folder both may import.`,
+						},
+					],
+				},
+			],
+		},
+	}));
+
 /** The stages of layout/src/routing, which only routeEdgesAroundNodes joins. */
 const LAYOUT_ROUTING_STAGES = ["search", "nudge", "labels"];
 
@@ -329,6 +394,7 @@ export default tseslint.config(
 		},
 	},
 	...controllerLayerFences,
+	...docLayerFences,
 	...layoutFolderFences,
 	{
 		// rendering/ is the pure drawing layer: components that draw what their Props hand

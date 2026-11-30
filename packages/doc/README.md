@@ -20,7 +20,7 @@ model without the UI coming with it.
 
 ## Directory structure
 
-Listed from the bottom up: a folder's code imports only from the ones above it in this table (tests may reach further down).
+Listed from the bottom up: a folder's code imports only from the ones above it in this table (tests may reach further down). ESLint holds the order (`docLayerFences` in the root `eslint.config.js`).
 
 | Directory      | Description                                                                                                                                                                                                                                                                                                             |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -32,7 +32,7 @@ Listed from the bottom up: a folder's code imports only from the ones above it i
 | `registries/`  | The tables those definitions are collected into and looked up by type: the doc validators, the factories, the style defaults                                                                                                                                                                                            |
 | `parse/`       | `createCanvasParser` and the staged validation it runs (`migrate/migrateDoc` → `stripUnknownContent` → `checkStructure` → the registry's per-type validation and `validateDocKeys` → `checkSemantics` → removal of the unknown keys reported)                                                                           |
 | `ops/`         | `createDocOps` — programmatic building and reworking of a doc (see `ops/README.md`)                                                                                                                                                                                                                                     |
-| `file/`        | `.jis.png` / `.jis.svg` source embedding and extraction                                                                                                                                                                                                                                                                 |
+| `file/`        | `.jis.png` / `.jis.svg` source embedding and extraction. Beside the stack rather than on top of it: it imports `model/` alone, and nothing below `parse/` imports it                                                                                                                                                    |
 
 The counterpart of `plugin/` on the canvas side is its own `plugin/` folder, which
 holds the presentation contract (`ObjectTypeDefinition`); a UI definition is
