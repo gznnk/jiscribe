@@ -1,6 +1,3 @@
-import { calcBoundingBox } from "@jiscribe/geometry";
-import type { Point } from "@jiscribe/geometry";
-
 import { collectDescendantIds } from "./collectDescendantIds";
 import {
 	collectCowChangedKeys,
@@ -10,9 +7,9 @@ import {
 	materializeObjects,
 } from "./cowObjects";
 import { keepUnmovedObjects } from "./keepUnmovedObjects";
+import { readDraggedGroupBoxes } from "./readDraggedGroupBoxes";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isFlowState } from "../../states/objects/primitives/flow/FlowState";
-import { isGroupState } from "../../states/objects/primitives/group/GroupState";
 import type { ObjectContentResizerRegistry } from "../../states/registry/ObjectContentResizerRegistry";
 import { findAncestorFlowId } from "../../states/utils/containerState";
 import { settleFlowState } from "../../states/utils/settleFlowState";
@@ -120,69 +117,29 @@ export const reconcileFlowLayouts = (
 	const settledObjects = isCowObjects(state.objects)
 		? createCowObjects(state.objects)
 		: copyObjectsRecord(state.objects);
-	const draggedGroupTopLefts = readDraggedGroupTopLefts(state);
+	const draggedGroupBoxes = readDraggedGroupBoxes(state);
 	let isWritten = false;
 	for (const flowId of flowIds) {
 		if (
-			settleFlowState(
-				settledObjects,
-				flowId,
-				contentResizer,
-				draggedGroupTopLefts,
-			)
+			settleFlowState(settledObjects, flowId, contentResizer, draggedGroupBoxes)
 		) {
 			isWritten = true;
 			// A drag frame restacks from the start state every time, so what lands
 			// where the previous frame put it is handed back as the previous object.
-			if (draggedGroupTopLefts !== undefined) {
+			if (draggedGroupBoxes !== undefined) {
 				keepUnmovedObjects(
 					settledObjects,
 					state.objects,
 					previousState.objects,
-					[flowId, ...collectDescendantIds(flowId, state.objects)],
+					// What this settle wrote, besides what the frame itself did: a drag
+					// frame's map is a view, so it is narrowed to what moved.
+					collectCowChangedKeys(settledObjects, state.objects) ?? [
+						flowId,
+						...collectDescendantIds(flowId, state.objects),
+					],
 				);
 			}
 		}
 	}
 	return isWritten ? { ...state, objects: settledObjects } : state;
-};
-
-/**
- * The groups a flow stacks that a move or transform drag under way is working
- * inside — the group directly in the flow above each dragged object, not one that is
- * dragged itself — each with the top-left of its box when the drag started, which
- * is where it is held while the drag goes on (settleFlowState). Undefined when no
- * such drag is under way, the dragEnd included: by then the handler has settled the
- * group's frame and the flow places the group by it.
- */
-const readDraggedGroupTopLefts = (
-	state: CanvasControllerState,
-): ReadonlyMap<string, Point> | undefined => {
-	const { drag } = state;
-	if (drag === null || (drag.kind !== "move" && drag.kind !== "transform")) {
-		return undefined;
-	}
-	const startObjects = drag.startSnapshot.objects;
-	let topLefts: Map<string, Point> | undefined;
-	for (const selectedId of state.selection.objectIds) {
-		let childId = selectedId;
-		let parent = state.objects[state.objects[childId]?.parentId ?? ""];
-		// Bounded by the depth of the tree, which the parser keeps acyclic.
-		while (parent !== undefined && !isFlowState(parent)) {
-			childId = parent.id;
-			parent = state.objects[parent.parentId ?? ""];
-		}
-		const startGroup = startObjects[childId];
-		if (
-			parent === undefined ||
-			childId === selectedId ||
-			!isGroupState(startGroup)
-		) {
-			continue;
-		}
-		const startBox = calcBoundingBox(startGroup);
-		topLefts ??= new Map();
-		topLefts.set(childId, { x: startBox.left, y: startBox.top });
-	}
-	return topLefts;
 };

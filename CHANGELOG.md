@@ -39,9 +39,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   stacks its children and warns of a child wider than the room inside its
   padding. The schema has a `FlowDoc` and a `FlowChildDoc` union, and the guide
   writes prose as `text` in a flow and tables as `table`, leaving `markdown` to
-  a card that needs Markdown's own formatting. On the canvas, a shape dragged,
-  resized or turned inside a group a flow stacks restacks what follows the group
-  while the pointer is still down, the group held at the corner it began at.
+  a card that needs Markdown's own formatting. On the canvas, when a shape
+  inside a stacked group is dragged, resized or turned, what follows the group
+  restacks while the pointer is still down; the group stays at the corner it
+  started at.
 
 - **`routeConnectors`: redraw the connectors without moving a shape.** The
   doc-op (`DocOps.routeConnectors`, the ai-tools `route_connectors`) gives each

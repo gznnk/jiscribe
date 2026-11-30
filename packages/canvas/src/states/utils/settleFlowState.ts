@@ -8,12 +8,9 @@ import {
 	roundDocSize,
 } from "@jiscribe/doc/model/objects/utils/roundDocNumbers";
 import { isFrame } from "@jiscribe/geometry";
-import type { Frame, Point } from "@jiscribe/geometry";
+import type { Frame, Point, Rect } from "@jiscribe/geometry";
 
-import {
-	calcStateRotatedBounds,
-	calcStateRotatedLeafBounds,
-} from "./calcStateRotatedBounds";
+import { calcStateRotatedBounds } from "./calcStateRotatedBounds";
 import type { ObjectState } from "../objects/base/ObjectState";
 import { isFlowState } from "../objects/primitives/flow/FlowState";
 import type { FlowState } from "../objects/primitives/flow/FlowState";
@@ -96,19 +93,19 @@ const translateStateTree = (
  *   caller owns; the states it already holds are never mutated
  * @param flowId - The flow to settle; an id naming no flow writes nothing
  * @param contentResizer - The per-canvas content-resizer registry a text given a new width is measured again with
- * @param draggedGroupTopLefts - The groups the flow stacks that a drag is working
- *   inside, each with the top-left its box had when the drag started. Such a group is
- *   held there — never moved, whatever its shapes do — and measured from that corner
- *   to the right and bottom edges of what it holds now (calcStateRotatedLeafBounds),
- *   so what follows it restacks as the drag goes; a shape dragged above or left of the
- *   corner adds nothing. Omitted, every group is measured by its cached frame
+ * @param draggedGroupBoxes - The groups the flow stacks that a drag is working
+ *   inside, each with the box to stack it by in place of its cached frame (the caller
+ *   measures it as the drag stands; reconcileFlowLayouts). Such a group is never
+ *   moved, whatever its shapes do, so what follows it restacks as the drag goes and
+ *   the group stays where it began. Omitted, every group is measured by its cached
+ *   frame
  * @returns Whether anything was written
  */
 export const settleFlowState = (
 	objects: Record<string, ObjectState>,
 	flowId: string,
 	contentResizer: ObjectContentResizerRegistry,
-	draggedGroupTopLefts?: ReadonlyMap<string, Point>,
+	draggedGroupBoxes?: ReadonlyMap<string, Rect>,
 ): boolean => {
 	const flow = objects[flowId];
 	if (!isFlowState(flow)) {
@@ -141,18 +138,9 @@ export const settleFlowState = (
 		if (child === undefined) {
 			return null;
 		}
-		const draggedTopLeft = draggedGroupTopLefts?.get(childId);
-		if (draggedTopLeft === undefined) {
-			return calcStateRotatedBounds(child, objects);
-		}
-		const leafBox = calcStateRotatedLeafBounds(child, objects);
-		return leafBox === null
-			? null
-			: {
-					...draggedTopLeft,
-					width: Math.max(leafBox.x + leafBox.width - draggedTopLeft.x, 0),
-					height: Math.max(leafBox.y + leafBox.height - draggedTopLeft.y, 0),
-				};
+		return (
+			draggedGroupBoxes?.get(childId) ?? calcStateRotatedBounds(child, objects)
+		);
 	});
 	const top = flow.cy - flow.height / 2;
 	const layout = calcFlowLayout(
@@ -171,7 +159,7 @@ export const settleFlowState = (
 		if (
 			box === null ||
 			target === null ||
-			draggedGroupTopLefts?.has(childId) === true
+			draggedGroupBoxes?.has(childId) === true
 		) {
 			return;
 		}

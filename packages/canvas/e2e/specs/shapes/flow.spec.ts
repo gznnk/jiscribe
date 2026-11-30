@@ -432,6 +432,31 @@ test.describe("flow", () => {
 		expectNear((await boxOf(canvas, "text-2")).y, afterDuringDrag.y);
 	});
 
+	test("restacks what follows a stacked group and grows the column while a shape in it is resized taller", async ({
+		canvas,
+	}) => {
+		await loadFlowDoc(canvas);
+		const afterBefore = await boxOf(canvas, "text-2");
+		const flowBefore = await boxOf(canvas, "flow-1");
+		await pickGroupedShape(canvas, "rect-3");
+		const shape = await boxOf(canvas, "rect-3");
+
+		await canvas.dragTransformHandle(
+			"bottomCenter",
+			{ x: shape.x + shape.width / 2, y: shape.y + shape.height + 60 },
+			{
+				inspect: async () => {
+					await expect
+						.poll(async () => (await boxOf(canvas, "text-2")).y)
+						.toBeGreaterThan(afterBefore.y + 40);
+					expect((await boxOf(canvas, "flow-1")).height).toBeGreaterThan(
+						flowBefore.height + 40,
+					);
+				},
+			},
+		);
+	});
+
 	test("holds a stacked group and what is around it while a shape is dragged above it, restacking on the release", async ({
 		canvas,
 	}) => {

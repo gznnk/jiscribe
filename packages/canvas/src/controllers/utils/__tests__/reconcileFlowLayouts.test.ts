@@ -9,6 +9,10 @@ import { createTestState } from "../../reducer/__tests__/support/createTestState
 import { createCanvasReducer } from "../../reducer/canvasReducer";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { createCowObjects } from "../cowObjects";
+import {
+	readDraggedGroupBoxes,
+	readDraggedGroupStart,
+} from "../readDraggedGroupBoxes";
 import { reconcileFlowLayouts } from "../reconcileFlowLayouts";
 
 const registries = createTestRegistries();
@@ -260,15 +264,18 @@ describe("reconcileFlowLayouts while a drag works inside a group the flow stacks
 			],
 		}) as unknown as CanvasDoc;
 
-	/** The state at dragStart, `selectedId` being dragged. */
-	const dragStart = (selectedId: string): CanvasControllerState => {
+	/** The state at dragStart, `selectedId` being dragged by a move or a transform handle. */
+	const dragStart = (
+		selectedId: string,
+		kind: "move" | "transform" = "move",
+	): CanvasControllerState => {
 		const state = createTestState(groupDoc(), {
 			selection: { objectIds: [selectedId], part: null },
 		});
 		return {
 			...state,
 			drag: {
-				kind: "move",
+				kind,
 				snapFeedback: null,
 				axisLockFeedback: null,
 				edgeScrollEnabled: false,
@@ -355,6 +362,55 @@ describe("reconcileFlowLayouts while a drag works inside a group the flow stacks
 
 		expect(secondFrame.objects["rect-4"]).toBe(firstFrame.objects["rect-4"]);
 		expect(secondFrame.objects["flow-1"]).toBe(firstFrame.objects["flow-1"]);
+	});
+
+	it("restacks what follows the group while a shape in it is resized taller by its handle", () => {
+		const start = dragStart("rect-3", "transform");
+		const rect3 = start.objects["rect-3"] as unknown as {
+			cy: number;
+			height: number;
+		};
+		const objects = createCowObjects(start.objects);
+		// The bottom handle pulled 30 down: the top edge stays, the box grows.
+		objects["rect-3"] = {
+			...start.objects["rect-3"],
+			height: rect3.height + 30,
+			cy: rect3.cy + 15,
+		} as ObjectState;
+
+		const settled = reconcileFlowLayouts(
+			{ ...start, objects },
+			start,
+			objectContentResizer,
+		);
+
+		expect(topOf(settled.objects["rect-4"])).toBeCloseTo(
+			topOf(start.objects["rect-4"]) + 30,
+			9,
+		);
+		expect((settled.objects["flow-1"] as FlowState).height).toBeCloseTo(
+			(start.objects["flow-1"] as FlowState).height + 30,
+			9,
+		);
+		expect(settled.objects["group-1"]).toBe(start.objects["group-1"]);
+	});
+
+	it("measures what the drag leaves in place once per drag, from the start state", () => {
+		const start = dragStart("rect-2");
+		const snapshot = (start.drag as NonNullable<typeof start.drag>)
+			.startSnapshot;
+		const firstFrame = frame(start, "rect-2", { x: 0, y: 50 });
+		// Not something a drag does: a shape the drag leaves alone moved in the frame.
+		// The measure taken at the start still stands for it.
+		const strayFrame = frame(firstFrame, "rect-3", { x: 0, y: 500 });
+
+		const firstBoxes = readDraggedGroupBoxes(firstFrame);
+		const strayBoxes = readDraggedGroupBoxes(strayFrame);
+
+		expect(strayBoxes?.get("group-1")).toEqual(firstBoxes?.get("group-1"));
+		expect(readDraggedGroupStart(snapshot, "group-1", ["rect-2"])).toBe(
+			readDraggedGroupStart(snapshot, "group-1", ["rect-2"]),
+		);
 	});
 
 	it("leaves a drag inside a group at the root as it was", () => {
