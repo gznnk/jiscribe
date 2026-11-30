@@ -40,6 +40,7 @@ import {
 import {
 	type ObjectRecord,
 	roundDocCoordinate,
+	roundObjectPlace,
 	translateObject,
 } from "@jiscribe/doc/unstable";
 
@@ -234,6 +235,8 @@ const translateRecord = (
 		return moved;
 	}
 	translateObject(moved as ObjectRecord, deltaX, deltaY, definitions);
+	// The sum of two numbers on the grid can carry a float's tail.
+	roundObjectPlace(moved as ObjectRecord, definitions);
 	return moved;
 };
 

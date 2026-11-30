@@ -3,6 +3,7 @@ import { settleFlows } from "@jiscribe/doc";
 import {
 	createEstimateTextMeasurement,
 	offerTextMeasurement,
+	roundDocCoordinate,
 } from "@jiscribe/doc/unstable";
 import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -635,6 +636,50 @@ describe("mergeCanvasDocs on a flow", () => {
 		expect(shapeOf(result.doc)).toEqual([["spec", ["top"]], "bottom"]);
 		expect(objectOf(result.doc, "bottom")?.x).toBe(600);
 		expect(objectOf(result.doc, "bottom")?.y).toBe(300);
+	});
+
+	it("puts a shape the person took out to an off-grid place on the grid a document stores, where the person put it", () => {
+		const base = settledDoc([
+			flow([paragraph("top", "Intro"), rect("tilted", 0, { rotation: 30 })]),
+		]);
+		const mine = editedDoc(base, (root) => {
+			const [taken] = childrenOf(root).splice(1, 1);
+			root.push({ ...taken, x: 600.123456, y: 300.654321 });
+		});
+		const theirs = editedDoc(base, (root) => {
+			childrenOf(root)[1].fill = "#ff0000";
+		});
+
+		const result = merge(base, mine, theirs);
+
+		const tilted = objectOf(result.doc, "tilted") as { x: number; y: number };
+		expect(shapeOf(result.doc)).toEqual([["spec", ["top"]], "tilted"]);
+		expect(tilted.x).toBe(roundDocCoordinate(600.123456));
+		expect(tilted.y).toBe(roundDocCoordinate(300.654321));
+	});
+
+	it("leaves a shape taken out where the merge holds it when the distance is a float's tail", () => {
+		const base = settledDoc([
+			flow([paragraph("top", "Intro"), rect("plain", 0)]),
+		]);
+		// The merge compares a flow's child with its box at the origin, so a shape put a
+		// float's tail off the origin has nowhere to go.
+		const mine = editedDoc(base, (root) => {
+			const [taken] = childrenOf(root).splice(1, 1);
+			root.push({ ...taken, x: 1e-12, y: -1e-12 });
+		});
+		const theirs = editedDoc(base, (root) => {
+			childrenOf(root)[1].fill = "#ff0000";
+		});
+
+		const result = merge(base, mine, theirs);
+
+		expect(shapeOf(result.doc)).toEqual([["spec", ["top"]], "plain"]);
+		expect(objectOf(result.doc, "plain")).toMatchObject({
+			x: 0,
+			y: 0,
+			fill: "#ff0000",
+		});
 	});
 
 	it("puts a group the person took out of the flow where the person put it, with the shape the file recoloured inside", () => {
