@@ -25,12 +25,12 @@ and ESLint both enforce it (see `eslint.config.js`). It reads and writes the pla
 | `createDocOps.ts` | The `DocOps` type and its factory. Every op is bound to the resolved definitions here, and this is where a new op is wired                                                                                       |
 | `index.ts`        | What the directory exports, re-exported in turn by `src/index.ts`                                                                                                                                                |
 | `errors.ts`       | `DocOperationError` — the only exception these ops throw — and its subclasses                                                                                                                                    |
-| `ops/`            | The ops. Named for the group they belong to, not for one op, so adding an op does not make a file name a lie                                                                                                     |
-| `ops/query.ts`    | The reads that answer about the doc as a whole rather than about one group of ops                                                                                                                                |
-| `ops/types.ts`    | `listTypes`, the one op that answers from the definitions instead of from a doc                                                                                                                                  |
-| `ops/surface.ts`  | The ops writing the document's own properties rather than the drawing in `root` (background, view declaration, meta; `setMeta` given an id writes one object's note)                                             |
+| `<group>.ts`      | The ops, one file per group (`text.ts`, `connectors.ts`, …). Named for the group they belong to, not for one op, so adding an op does not make a file name a lie                                                 |
+| `query.ts`        | The reads that answer about the doc as a whole rather than about one group of ops                                                                                                                                |
+| `types.ts`        | `listTypes`, the one op that answers from the definitions instead of from a doc                                                                                                                                  |
+| `surface.ts`      | The ops writing the document's own properties rather than the drawing in `root` (background, view declaration, meta; `setMeta` given an id writes one object's note)                                             |
 | `utils/`          | What the ops share: id allocation, object lookup, geometry, endpoint building, style/transform field writing, argument checks; also the steps of one op split out of its file when they are large (`layout*.ts`) |
-| `__tests__/`      | One suite per `ops/` file plus `createDocOps.test.ts`, with shared fixtures in `__tests__/support/`                                                                                                              |
+| `__tests__/`      | One suite per op file plus `createDocOps.test.ts`, with shared fixtures in `__tests__/support/`                                                                                                                  |
 
 The ops export no building blocks: per-object logic a plugin's own tools need as well moves
 down to `model/` (or whichever layer it belongs to), is exported from the package root, and
@@ -46,7 +46,7 @@ For a batch op this holds across the whole list, which is the reason to reach fo
 a loop: a bad element anywhere means nothing was written. Implementations achieve this by
 splitting into two phases — resolve and validate everything, then write — rather than by
 copying the doc. `translateObjects` ("measure every object first") and the
-`plan…` / `apply…` pairs in `ops/text.ts` and `ops/connectors.ts` are the shape to follow.
+`plan…` / `apply…` pairs in `text.ts` and `connectors.ts` are the shape to follow.
 
 A read never writes, but it shares the other half of the contract: **naming an id that the
 document does not hold is an error, not an empty answer.** A caller asking about something
@@ -83,10 +83,10 @@ doc's — so treat the whole of it as read-only and edit through the ops.
 ## Tests
 
 A suite calls `createDocOps()` and drives the ops through it, rather than importing an op
-module. That is what lets the internals move: reorganising `ops/`, splitting an op into
+module. That is what lets the internals move: reorganising the op files, splitting an op into
 validate-and-apply halves, and reordering internal arguments all left the suites untouched.
 
-`__tests__/` mirrors `ops/` file for file, and a single op's single and batch forms sit
+`__tests__/` mirrors the op files one for one, and a single op's single and batch forms sit
 together — `setText` and `setTexts` are both in `text.test.ts`. `support/docFixtures.ts`
 holds the doc-building helpers and the shared built-in `docOps` instance;
 `support/pluginFixtures.ts` holds the fake plugin definitions a few suites need. A suite
@@ -160,14 +160,14 @@ offering that type's own tools can point at them.
    writing files, and never for one holding a document in memory. `utils/numberArgs.ts`
    rejects a coordinate or measurement that is not finite; `utils/styleFields.ts` runs the
    doc validators themselves over a requested style, so the constraints are never restated.
-1. Put it in the `ops/` file for its group, beside the single or batch form it pairs with.
+1. Put it in the file for its group, beside the single or batch form it pairs with.
    Do not add a file per op
 2. Follow the two-phase rule above if it is a batch op, reusing `requireObjects` from
    `utils/objectAccess.ts` to resolve every id before writing
 3. Wire it into `DocOps` and `createDocOps` in `createDocOps.ts`, placing it next to its
    counterpart so the pairing reads down the type
-4. Export any new parameter or entry type from `index.ts`, then from `src/doc.ts`
-5. Cover it in the `__tests__/` file matching its `ops/` file, beside the counterpart it
+4. Export any new parameter or entry type from `index.ts`, then from `src/index.ts`
+5. Cover it in the `__tests__/` file matching its op file, beside the counterpart it
    pairs with. For a batch op that means the happy path, atomicity on a mid-list failure,
    the empty list, a repeated id, and the error message
 6. Allocate ids with `createIdAllocator` from `utils/ids.ts`, one allocator per op. A batch

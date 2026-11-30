@@ -1,4 +1,4 @@
-// docOps aggregation; the public entry is src/doc.ts.
+// docOps aggregation; the public entry is src/index.ts.
 // Layout, naming and the argument-order rule are in ./README.md.
 export { createDocOps, type DocOps } from "./createDocOps";
 export { type AlignEdge, type DistributeAxis } from "./arrange";
@@ -51,10 +51,10 @@ export { type StyleParams } from "./utils/styleFields";
 export { DocOperationError, TextKeptInOwnFieldsError } from "./errors";
 export type { CanvasDoc } from "../model/canvas/CanvasDoc";
 // Re-exported so a consumer can name what getObject hands back without reaching into the
-// schemas layer.
+// model layer.
 export type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 // Re-exported so a consumer can name an EdgeAnchorHandle's side without reaching into
-// the schemas layer.
+// the model layer.
 export type { EdgeAnchorSide } from "../model/objects/types/EndpointRef";
 // Re-exported so a consumer can name what getCombinedBounds returns, and the vertices
 // setPoints takes, without taking a dependency on @jiscribe/geometry.
