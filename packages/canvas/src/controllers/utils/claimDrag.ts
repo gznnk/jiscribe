@@ -16,7 +16,8 @@ import type {
  * @param options - `edgeScroll`: whether dragging near a canvas edge scrolls
  *   the view for the rest of this drag. `startSnapshot`: replaces the frozen
  *   snapshot, for a handler that settles something the snapshot holds (the
- *   selection a move drags) before its first frame; omitted, it is kept
+ *   snap candidates a vertex drag leaves out) before its first frame; omitted,
+ *   it is kept
  * @returns A new state whose drag keeps its snapshot and feedback and takes the
  *   new kind
  */

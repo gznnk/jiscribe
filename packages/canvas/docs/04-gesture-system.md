@@ -103,10 +103,9 @@ settles, once per drag, what depends on the whole document or the selection, fil
 snapshot's `extras` under a key of its own (`controllers/utils/dragStartExtras.ts`); `supports` takes
 the state, only reads it, and never walks the document or the selection, since it runs on every frame.
 Only a router that calls `beforeDragStart` on its sub-handlers calls it, which today is
-`ObjectEventHandler` alone. Its `OBJECT_HANDLERS` are `ObjectClickHandler` (presses, clicks, double
-clicks) and `FlowDropDragHandler` (the frames of a move drag that concern a flow), mutually exclusive; a
-move drag event neither takes goes to `ObjectMoveDragHandler`, the default, which is not one of them.
-Which of the two drag handlers takes a frame is decided frame by frame, and since each frame is
+`ObjectEventHandler` alone. One of its sub-handlers takes the presses, clicks and double clicks, and
+another the frames of a move drag that concern a flow; a move drag event none of them takes goes to
+`ObjectMoveDragHandler`, the default, which is not one of them. Which drag handler takes a frame is decided frame by frame, and since each frame is
 computed from the start snapshot and the pointer, a drag that changes hands midway ends as it would
 have with one. The move itself (`handlers/objects/utils/moveDraggedSelection.ts`) and the release's
 commit (`moveDragLifecycle.ts`) are shared, and neither knows flows.

@@ -3,6 +3,7 @@ import { moveDraggedSelection } from "./utils/moveDraggedSelection";
 import { finishMoveDrag, openMoveDrag } from "./utils/moveDragLifecycle";
 import type {
 	CanvasControllerState,
+	DragStartSnapshot,
 	FlowDropTarget,
 } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
@@ -33,6 +34,7 @@ const moveTowardsFlow = (
 	event: CanvasEvent,
 	registries: ICanvasRegistries,
 	facts: FlowDragFacts,
+	startSnapshot: DragStartSnapshot,
 ): { state: CanvasControllerState; target: FlowDropTarget | null } => {
 	const target = resolveFlowDropTarget({
 		pointer: event.last,
@@ -40,7 +42,7 @@ const moveTowardsFlow = (
 		flowIds: facts.flowIds,
 		movedIds: state.selection.objectIds,
 		isMovedStackable: facts.isMovedStackable,
-		objects: state.drag?.startSnapshot.objects ?? state.objects,
+		objects: startSnapshot.objects,
 	});
 	return {
 		// A flow places what drops into it, so nothing snaps on the way there.
@@ -109,11 +111,9 @@ export const FlowDropDragHandler: GestureHandler = {
 	},
 
 	handle(state, event, registries) {
-		const facts = readDragStartExtra(
-			state.drag?.startSnapshot,
-			FLOW_DRAG_FACTS_KEY,
-		);
-		if (facts === undefined) {
+		const startSnapshot = state.drag?.startSnapshot;
+		const facts = readDragStartExtra(startSnapshot, FLOW_DRAG_FACTS_KEY);
+		if (startSnapshot === undefined || facts === undefined) {
 			return state;
 		}
 		const openState = event.type === "dragStart" ? openMoveDrag(state) : state;
@@ -131,7 +131,13 @@ export const FlowDropDragHandler: GestureHandler = {
 				: draggedState;
 		}
 
-		const moved = moveTowardsFlow(openState, event, registries, facts);
+		const moved = moveTowardsFlow(
+			openState,
+			event,
+			registries,
+			facts,
+			startSnapshot,
+		);
 		if (event.type !== "dragEnd") {
 			return moved.state;
 		}

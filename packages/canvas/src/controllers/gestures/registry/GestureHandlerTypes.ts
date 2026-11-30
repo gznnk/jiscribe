@@ -68,8 +68,8 @@ export interface GestureHandler {
 	 * writing it into the start snapshot's `extras` (withDragStartExtra). Pure,
 	 * like `handle`. Called on every handler that has it, whichever takes the drag.
 	 *
-	 * Only a router that calls it on its sub-handlers calls it (ObjectEventHandler
-	 * today); implemented under any other router, it is never called.
+	 * Only a router that calls it on its sub-handlers calls it; implemented under
+	 * any other router, it is never called.
 	 * @param state - The state at the dragStart, the selection already settled
 	 * @param event - The dragStart event
 	 * @param registries - The per-canvas registry contract

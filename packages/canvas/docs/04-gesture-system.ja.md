@@ -97,9 +97,8 @@
 ドラッグにつき 1 回だけ調べる場所で、結果は開始時スナップショットの `extras` に自分の鍵で入れる
 （`controllers/utils/dragStartExtras.ts`）。`supports` は state を受け取るが読むだけで、毎フレーム呼ばれるので
 文書全体も選択も走査しない。`beforeDragStart` を呼ぶのは、配下にそれを呼ぶルーターだけで、今は `ObjectEventHandler` だけ。
-`OBJECT_HANDLERS` は `ObjectClickHandler`（押下・クリック・ダブルクリック）と `FlowDropDragHandler`
-（フローに関わる移動ドラッグのフレーム）で、互いに排他。どちらも受けない移動ドラッグのイベントは既定の受け手
-`ObjectMoveDragHandler` に渡す（`OBJECT_HANDLERS` には入っていない）。2 つのドラッグのハンドラーのどちらが受けるかは
+配下のハンドラーの 1 つが押下・クリック・ダブルクリックを、別の 1 つがフローに関わる移動ドラッグのフレームを受ける。
+どれも受けない移動ドラッグのイベントは既定の受け手 `ObjectMoveDragHandler` に渡す（配下のハンドラーには入っていない）。どのドラッグのハンドラーが受けるかは
 フレームごとに決まる。どのフレームも開始時スナップショットとポインタから計算するので、途中で受け手が変わっても結果は同じ。
 移動の計算（`handlers/objects/utils/moveDraggedSelection.ts`）と離したときの確定（`moveDragLifecycle.ts`）は共有で、
 どちらもフローを知らない。
