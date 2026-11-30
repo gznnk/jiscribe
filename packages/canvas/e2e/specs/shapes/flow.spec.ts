@@ -402,9 +402,13 @@ test.describe("flow", () => {
 			y: afterBefore.y + afterBefore.height + 4,
 		});
 
+		// Both boxes are read on each poll: the paragraph moves up as the drop restacks.
 		await expect
-			.poll(async () => (await boxOf(canvas, "rect-1")).y)
-			.toBeGreaterThan((await boxOf(canvas, "text-2")).y);
+			.poll(
+				async () =>
+					(await boxOf(canvas, "rect-1")).y - (await boxOf(canvas, "text-2")).y,
+			)
+			.toBeGreaterThan(0);
 	});
 
 	test("takes a stacked child out of the column by dragging it outside", async ({
