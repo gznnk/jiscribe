@@ -36,7 +36,7 @@ describe("applyObjectDefinition: features.children", () => {
 				buildHoldingDefinition("frame", "free"),
 			),
 		).toThrow(
-			'ObjectTypeDefinition "frame": features.children "free" is the "group" type\'s alone',
+			'ObjectDocDefinition "frame": features.children "free" is the "group" type\'s alone',
 		);
 	});
 
@@ -48,7 +48,7 @@ describe("applyObjectDefinition: features.children", () => {
 				buildHoldingDefinition("column", "flow"),
 			),
 		).toThrow(
-			'ObjectTypeDefinition "column": features.children "flow" is the "flow" type\'s alone',
+			'ObjectDocDefinition "column": features.children "flow" is the "flow" type\'s alone',
 		);
 	});
 

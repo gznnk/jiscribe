@@ -1,13 +1,13 @@
 import { readFlowSpacing } from "@jiscribe/doc/model/objects/primitives/flow/FlowDoc";
+import { REMOVED_FROM_FLOW_OFFSET } from "@jiscribe/doc/ops/flow";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import { isConnectorState } from "../../../states/objects/connector/ConnectorState";
 import { isFlowState } from "../../../states/objects/primitives/flow/FlowState";
 import type { FlowState } from "../../../states/objects/primitives/flow/FlowState";
-import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
 import { calcStateRotatedBounds } from "../../../states/utils/calcStateRotatedBounds";
 import {
 	findParentFlow,
+	isStackableInFlow,
 	withChildIds,
 } from "../../../states/utils/containerState";
 import type { CanvasControllerState } from "../../CanvasTypes";
@@ -18,14 +18,11 @@ import { moveObjectTree } from "../../utils/moveObjectTree";
 import { sortObjectIdsByZOrder } from "../../utils/sortObjectIdsByZOrder";
 import type { ExecutableCommand } from "../CommandTypes";
 
-/** Room left between a flow's right edge and what is taken out of it, in px (the doc layer's removeFromFlow leaves the same). */
-const REMOVED_FROM_FLOW_OFFSET = 40;
-
 /**
  * What a selection to stack into a flow splits into: the one flow it holds, and the
  * root objects to stack, in z order. Null when the selection is not one flow and at
- * least one object a flow can stack — an object at the root that is not a
- * connector, not a flow and not a turned group.
+ * least one object a flow can stack — an object at the root isStackableInFlow
+ * accepts.
  */
 const resolveFlowPlacement = (
 	state: CanvasControllerState,
@@ -42,8 +39,7 @@ const resolveFlowPlacement = (
 			(object) =>
 				object === undefined ||
 				object.parentId !== undefined ||
-				isConnectorState(object) ||
-				(isGroupState(object) && object.rotation !== 0),
+				!isStackableInFlow(object),
 		)
 	) {
 		return null;
@@ -130,8 +126,8 @@ const resolveFlowChildren = (state: CanvasControllerState): string[] | null => {
 
 /**
  * Takes the selected children out of their flows, onto the root in front of
- * everything, laid out top to bottom in a column 40px right of the first one's
- * flow, from where the first one stood, with that flow's gap between them — the
+ * everything, laid out top to bottom in a column REMOVED_FROM_FLOW_OFFSET right
+ * of the first one's flow, from where the first one stood, with that flow's gap between them — the
  * doc layer's removeFromFlow placing them the same way. A text keeps the block
  * layout and the width the flow gave it.
  */

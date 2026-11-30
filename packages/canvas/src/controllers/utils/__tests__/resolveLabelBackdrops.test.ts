@@ -500,4 +500,23 @@ describe("resolveLabelBackdrops", () => {
 			).has("shape"),
 		).toBe(true);
 	});
+
+	it("visits what a flow stacks, after the flow, so its captions read the frames under them", () => {
+		const flow = {
+			...frame("flow-1", 100, 100, 300, 300),
+			type: "flow",
+			childIds: ["shape"],
+		} as unknown as ObjectState;
+
+		const backdrops = resolve(
+			[
+				frame("frame", 100, 100, 200, 200),
+				flow,
+				captioned("shape", 100, 80, { parentId: "flow-1" }),
+			],
+			["frame", "flow-1"],
+		);
+
+		expect(backdrops.get("shape")).toEqual([RED_LAYER]);
+	});
 });

@@ -1,9 +1,10 @@
 import type { Point } from "@jiscribe/geometry";
 
+import { isConnectorState } from "../../../states/objects/connector/ConnectorState";
 import { isFlowState } from "../../../states/objects/primitives/flow/FlowState";
-import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
 import {
 	findParentFlow,
+	isStackableInFlow,
 	withChildIds,
 } from "../../../states/utils/containerState";
 import type { CanvasControllerState } from "../../CanvasTypes";
@@ -100,9 +101,11 @@ type FlowPasteTarget = { flowId: string; afterIndex: number };
 
 /**
  * The flow a paste is stacked into: the one whose children are the whole
- * selection, when the clipboard holds no flow and no turned group, neither of
- * which a flow can stack. The pasted objects go right after the last selected
- * child; null sends them to the root as usual.
+ * selection, when the flow can stack every top-level object the clipboard holds
+ * (isStackableInFlow; the connectors among them go to the root regardless).
+ * What those objects hold is not looked at, being stacked with them. The pasted
+ * objects go right after the last selected child; null sends them to the root as
+ * usual.
  */
 const resolveFlowPasteTarget = (
 	state: CanvasControllerState,
@@ -113,10 +116,10 @@ const resolveFlowPasteTarget = (
 	if (
 		flow === undefined ||
 		!selectedIds.every((id) => state.objects[id]?.parentId === flow.id) ||
-		Object.values(data.objects).some(
-			(object) =>
-				isFlowState(object) || (isGroupState(object) && object.rotation !== 0),
-		)
+		data.rootIds.some((id) => {
+			const object = data.objects[id];
+			return !isConnectorState(object) && !isStackableInFlow(object);
+		})
 	) {
 		return null;
 	}

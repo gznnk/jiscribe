@@ -1,6 +1,10 @@
 import { DocOperationError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
-import { isFlowObject, rejectFlows } from "./utils/flowMembership";
+import {
+	isFlowObject,
+	isRotatedGroup,
+	rejectFlows,
+} from "./utils/flowMembership";
 import { createIdAllocator } from "./utils/ids";
 import {
 	collectObjectIds,
@@ -35,6 +39,30 @@ const requireUnrotatedGroup = (
 		throw new DocOperationError(
 			`${id} is rotated by ${rotation}°: the rotation stands for its children as a whole, so members cannot be added or taken out`,
 		);
+	}
+	return group;
+};
+
+/**
+ * {@link requireUnrotatedGroup} that also refuses a group a flow stacks while it holds a
+ * turned group: dissolving it would stack that turned group in the flow directly, which
+ * the document does not allow (a flow stacks upright groups only).
+ */
+const requireDissolvableGroup = (
+	doc: CanvasDoc,
+	id: string,
+	definitions: DocDefinitions,
+): ObjectLocation & { children: ObjectDoc[] } => {
+	const group = requireUnrotatedGroup(doc, id, definitions);
+	if (isInFlow(group, definitions)) {
+		const turnedIds = group.children
+			.filter((child) => isRotatedGroup(child as ObjectRecord, definitions))
+			.map((child) => child.id);
+		if (turnedIds.length > 0) {
+			throw new DocOperationError(
+				`${id} is stacked in a flow and holds the rotated group ${turnedIds.join(", ")}, which a flow cannot stack: set its rotation to 0 first`,
+			);
+		}
 	}
 	return group;
 };
@@ -135,16 +163,17 @@ export const groupObjects = (
  *   puts its children into the flow where it stood, in the order it held them
  * @param definitions - Type table deciding which objects are containers
  * @returns The ids released, in drawing order
- * @throws {@link DocOperationError} when the id is missing, is not a group, or names a
+ * @throws {@link DocOperationError} when the id is missing, is not a group, names a
  *   rotated group — whose rotation applies to the children as a whole and has nowhere to
- *   go once they stand on their own
+ *   go once they stand on their own — or names a group a flow stacks that holds a rotated
+ *   group, which the flow cannot stack
  */
 export const dissolveGroup = (
 	doc: CanvasDoc,
 	id: string,
 	definitions: DocDefinitions,
 ): string[] => {
-	const { siblings, index, children } = requireUnrotatedGroup(
+	const { siblings, index, children } = requireDissolvableGroup(
 		doc,
 		id,
 		definitions,
@@ -169,8 +198,9 @@ export const dissolveGroup = (
  *   Repeats are counted once, the second turn having nothing left to dissolve
  * @returns The ids released, in the order their groups were given, each listed once
  * @throws {@link DocOperationError} before dissolving anything, identified as `ids[i] (id)`:
- *   when an id is missing, is not a group, or names a rotated group — whose rotation applies
- *   to the children as a whole and has nowhere to go once they stand on their own
+ *   when an id is missing, is not a group, names a rotated group — whose rotation applies
+ *   to the children as a whole and has nowhere to go once they stand on their own — or
+ *   names a group a flow stacks that holds a rotated group
  * @param definitions - Type table deciding which objects are containers
  */
 export const dissolveGroups = (
@@ -182,7 +212,7 @@ export const dissolveGroups = (
 	// Check every group first: a mid-way failure would leave part of the batch broken up.
 	for (const id of dissolvedIds) {
 		try {
-			requireUnrotatedGroup(doc, id, definitions);
+			requireDissolvableGroup(doc, id, definitions);
 		} catch (error) {
 			// Reported against the caller's own array, which a repeated id makes wider than the set.
 			throw batchItemError("ids", ids.indexOf(id), id, error);

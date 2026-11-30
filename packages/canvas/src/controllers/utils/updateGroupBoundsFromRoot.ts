@@ -5,6 +5,7 @@ import {
 } from "./cowObjects";
 import { updateGroupBounds } from "./updateGroupBounds";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
+import { isFlowState } from "../../states/objects/primitives/flow/FlowState";
 import type { GroupState } from "../../states/objects/primitives/group/GroupState";
 import type { CanvasControllerState } from "../CanvasTypes";
 
@@ -87,7 +88,7 @@ function findRootGroupId(
 	while (currentId) {
 		const obj: ObjectState | undefined = objects[currentId];
 		// A flow stacks a group rather than framing it, so the climb ends below it.
-		if (!obj || obj.type === "flow") {
+		if (!obj || isFlowState(obj)) {
 			break;
 		}
 

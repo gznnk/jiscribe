@@ -2,6 +2,7 @@ import { findLowestCommonAncestor } from "./findLowestCommonAncestor";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isFlowState } from "../../states/objects/primitives/flow/FlowState";
 import { isGroupState } from "../../states/objects/primitives/group/GroupState";
+import type { GroupState } from "../../states/objects/primitives/group/GroupState";
 import { isTextState } from "../../states/objects/primitives/text/TextState";
 import {
 	findAncestorFlowId,
@@ -108,3 +109,21 @@ export const isTransformPropertyHeldByFlow = (
 		}
 	});
 };
+
+/**
+ * Whether dissolving the group would stand a turned group in a flow directly,
+ * which a document does not allow: the group is stacked in a flow and holds a group
+ * turned by a rotation other than 0 (an upright group may hold one).
+ *
+ * @param group - The group to dissolve
+ * @param objects - The object map its parent and children are looked up in
+ */
+export const isDissolvingIntoTurnedFlowChild = (
+	group: GroupState,
+	objects: Readonly<Record<string, ObjectState>>,
+): boolean =>
+	findParentFlow(objects, group) !== undefined &&
+	group.childIds.some((childId) => {
+		const child = objects[childId];
+		return isGroupState(child) && child.rotation !== 0;
+	});

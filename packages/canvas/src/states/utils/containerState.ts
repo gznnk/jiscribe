@@ -1,4 +1,5 @@
 import type { ObjectState } from "../objects/base/ObjectState";
+import { isConnectorState } from "../objects/connector/ConnectorState";
 import { isFlowState } from "../objects/primitives/flow/FlowState";
 import type { FlowState } from "../objects/primitives/flow/FlowState";
 import { isGroupState } from "../objects/primitives/group/GroupState";
@@ -75,3 +76,18 @@ export const withChildIds = <TContainer extends ContainerState>(
 	container: TContainer,
 	childIds: string[],
 ): TContainer => ({ ...container, childIds });
+
+/**
+ * Whether a flow can stack the object: anything but a connector (it follows the
+ * objects it joins), a flow (a flow sits at the root only) and a group turned by a
+ * rotation other than 0 (a flow stacks axis-aligned boxes, and the group's turn
+ * stands for its children as a whole). What the object holds is not looked at: an
+ * upright group may hold a turned one. The one rule the paste, the clipboard check
+ * and the command stacking objects into a flow all read.
+ *
+ * @param object - The object to stack, as it would be stacked: a top-level object, not one inside it
+ */
+export const isStackableInFlow = (object: ObjectState): boolean =>
+	!isConnectorState(object) &&
+	!isFlowState(object) &&
+	!(isGroupState(object) && object.rotation !== 0);

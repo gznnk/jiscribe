@@ -46,8 +46,7 @@ import {
 	reconcileConnectorVertices,
 	reconcileConnectorVerticesIfCommitted,
 } from "../utils/reconcileConnectorVertices";
-import { reconcileFlowLayouts } from "../utils/reconcileFlowLayouts";
-import { reconcileObjectContentSizes } from "../utils/reconcileObjectContentSizes";
+import { reconcileDerivedLayout } from "../utils/reconcileDerivedLayout";
 import { resetUiState } from "../utils/resetUiState";
 import {
 	createDocSnapshotFromState,
@@ -143,12 +142,8 @@ export const createCanvasReducer =
 				// so the two cannot diverge. recordHistoryIfNeeded is deliberately not
 				// called: restoring is not a commit, and it would no-op on the
 				// unchanged commitVersion anyway.
-				const resizedResult = reconcileFlowLayouts(
-					reconcileObjectContentSizes(
-						revertedResult,
-						state,
-						registries.objectContentResizer,
-					),
+				const resizedResult = reconcileDerivedLayout(
+					revertedResult,
 					state,
 					registries.objectContentResizer,
 				);
@@ -168,15 +163,11 @@ export const createCanvasReducer =
 				// handed the same state on both sides: the boxes it changed are what
 				// restacks a flow. Not a commit either, so the file keeps the old stack
 				// until the next edit; the next read settles it again anyway.
-				const resizedResult = reconcileFlowLayouts(
-					reconcileObjectContentSizes(
-						state,
-						state,
-						registries.objectContentResizer,
-						true,
-					),
+				const resizedResult = reconcileDerivedLayout(
+					state,
 					state,
 					registries.objectContentResizer,
+					true,
 				);
 				// Mid-drag, a re-measured box is no longer the move's translation of
 				// its start state, so it has to be drawn from the state from now on.
@@ -275,12 +266,8 @@ export const createCanvasReducer =
 				// The same tail the commit gets when Escape or a press ends it
 				// (END_TEXT_EDIT), so a committed body is measured, settled and undoable
 				// here too.
-				const resizedResult = reconcileFlowLayouts(
-					reconcileObjectContentSizes(
-						selectedResult,
-						state,
-						registries.objectContentResizer,
-					),
+				const resizedResult = reconcileDerivedLayout(
+					selectedResult,
 					state,
 					registries.objectContentResizer,
 				);
@@ -313,12 +300,8 @@ export const createCanvasReducer =
 					// A live preview draws at the new typography, so its box has to be
 					// measured at the new typography too.
 					return materializeStateObjects(
-						reconcileFlowLayouts(
-							reconcileObjectContentSizes(
-								selectionResult,
-								state,
-								registries.objectContentResizer,
-							),
+						reconcileDerivedLayout(
+							selectionResult,
 							state,
 							registries.objectContentResizer,
 						),
@@ -367,12 +350,8 @@ export const createCanvasReducer =
 				);
 				if (!action.commit) {
 					return materializeStateObjects(
-						reconcileFlowLayouts(
-							reconcileObjectContentSizes(
-								selectionResult,
-								state,
-								registries.objectContentResizer,
-							),
+						reconcileDerivedLayout(
+							selectionResult,
 							state,
 							registries.objectContentResizer,
 						),
@@ -589,12 +568,8 @@ export const createCanvasReducer =
 					);
 				// A growth is settled like any structural edit before the editor
 				// measures the slot it opens on.
-				const resizedResult = reconcileFlowLayouts(
-					reconcileObjectContentSizes(
-						steppedResult,
-						committedResult,
-						registries.objectContentResizer,
-					),
+				const resizedResult = reconcileDerivedLayout(
+					steppedResult,
 					committedResult,
 					registries.objectContentResizer,
 				);
@@ -800,12 +775,8 @@ const commitPropertyUpdate = (
 				: { ...updatedState.historyCoalesce, pending: coalesceKey },
 	};
 	const resizedResult = materializeStateObjects(
-		reconcileFlowLayouts(
-			reconcileObjectContentSizes(
-				committedResult,
-				previousState,
-				registries.objectContentResizer,
-			),
+		reconcileDerivedLayout(
+			committedResult,
 			previousState,
 			registries.objectContentResizer,
 		),
@@ -870,12 +841,8 @@ const settleTransition = (
 	registries: CanvasRegistries,
 	{ flattensObjects = false }: { flattensObjects?: boolean } = {},
 ): CanvasControllerState => {
-	const measuredResult = reconcileFlowLayouts(
-		reconcileObjectContentSizes(
-			result,
-			previousState,
-			registries.objectContentResizer,
-		),
+	const measuredResult = reconcileDerivedLayout(
+		result,
 		previousState,
 		registries.objectContentResizer,
 	);

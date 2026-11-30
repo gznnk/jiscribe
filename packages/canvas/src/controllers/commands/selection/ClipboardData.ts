@@ -3,7 +3,9 @@ import type { Point } from "@jiscribe/geometry";
 import { isPoint } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { isFlowState } from "../../../states/objects/primitives/flow/FlowState";
 import type { ObjectStateValidatorRegistry } from "../../../states/registry/ObjectStateValidatorRegistry";
+import { isStackableInFlow } from "../../../states/utils/containerState";
 
 /**
  * Serialized payload written to and read from the system clipboard on copy/paste.
@@ -123,9 +125,8 @@ const isContainerRecord = (o: Record<string, unknown>): boolean =>
 
 /**
  * Verifies the flows of the payload stand where a document allows them: no
- * container holds a flow, and a flow holds no connector, no flow, and no group
- * turned by a rotation other than 0. References are known to resolve
- * (isSelfContained).
+ * container holds a flow, and a flow holds only what it can stack
+ * (isStackableInFlow). References are known to resolve (isSelfContained).
  */
 function isFlowPlacementValid(objects: Record<string, unknown>): boolean {
 	for (const obj of Object.values(objects)) {
@@ -134,15 +135,12 @@ function isFlowPlacementValid(objects: Record<string, unknown>): boolean {
 			continue;
 		}
 		for (const childId of o.childIds as string[]) {
-			const child = objects[childId] as Record<string, unknown>;
-			if (child.type === "flow") {
+			// Every entry has passed its type's state validator by now.
+			const child = objects[childId] as ObjectState;
+			if (isFlowState(child)) {
 				return false;
 			}
-			if (
-				o.type === "flow" &&
-				(child.type === "connector" ||
-					(child.type === "group" && child.rotation !== 0))
-			) {
+			if (o.type === "flow" && !isStackableInFlow(child)) {
 				return false;
 			}
 		}

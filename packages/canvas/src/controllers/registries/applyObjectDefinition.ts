@@ -10,6 +10,7 @@ import {
 } from "@jiscribe/doc/model/objects/types/text/TextType";
 import { collectStyleKeys } from "@jiscribe/doc/model/objects/utils/collectStyleKeys";
 import { builtinObjectDocDefinitions } from "@jiscribe/doc/plugin/builtinObjectDocDefinitions";
+import { checkChildrenFeature } from "@jiscribe/doc/plugin/resolveDocDefinitions";
 import { resolveAutoHeightPaddingEm } from "@jiscribe/doc/text/block/autoHeightComfortPadding";
 import {
 	calcLabelTextRegion,
@@ -593,44 +594,6 @@ const checkPathLabelTextDefinition = (
 	}
 };
 
-/**
- * The one type each `features.children` value belongs to, as the doc layer
- * holds it (resolveDocDefinitions): every walk of the tree reads holding objects
- * off the declaration, and each value comes with rules written for that type
- * alone (a group's frame and the selection folding into it, a flow's stack).
- */
-const CHILDREN_FEATURE_OWNERS = {
-	free: "group",
-	flow: "flow",
-} as const satisfies Record<
-	NonNullable<AnyObjectTypeDefinition["features"]["children"]>,
-	ObjectType
->;
-
-/**
- * Refuses a type declaring `features.children` other than the built-in it is
- * reserved for ({@link CHILDREN_FEATURE_OWNERS}).
- *
- * @param type - The type being registered; named in the error
- * @param definition - Its whole definition; `features.children` is read
- * @throws When a type other than `"group"` declares `"free"`, or one other than `"flow"` declares `"flow"`
- */
-const checkChildrenDefinition = (
-	type: ObjectType,
-	definition: AnyObjectTypeDefinition,
-): void => {
-	const { children } = definition.features;
-	if (children === undefined) {
-		return;
-	}
-	const owner = CHILDREN_FEATURE_OWNERS[children];
-	if (type !== owner) {
-		throw new Error(
-			`ObjectTypeDefinition "${type}": features.children "${children}" is the "${owner}" type's alone`,
-		);
-	}
-};
-
 /** What the caption placement reads off a `"label"` type's state: its box and its body slot. */
 type LabelTextState = ObjectState & Dimensions & Pick<TextStyleState, "text">;
 
@@ -716,7 +679,7 @@ export const applyObjectDefinition = (
 	checkDeclaredStyleFields(type, definition);
 	checkLabelTextDefinition(type, definition);
 	checkPathLabelTextDefinition(type, definition);
-	checkChildrenDefinition(type, definition);
+	checkChildrenFeature(type, definition);
 	// What the type's single body is drawn with where the slot sets nothing: read
 	// by the content resizer and a caption's placement, both measuring that body.
 	const bodyTextStyleDefaults = registries.objectTextStyleDefaults.get(

@@ -655,4 +655,27 @@ describe("calcVisibleObjectIds", () => {
 			});
 		});
 	});
+
+	it("keeps a flow off screen drawn while something it stacks reaches the screen", () => {
+		const off = 3000 + VIEWPORT_CULL_MARGIN;
+		const flow = {
+			...rect("flow-1", off, off, 400, 400),
+			type: "flow",
+			childIds: ["wide"],
+		} as unknown as ObjectState;
+		// Wider than the flow, running back over the screen.
+		const wide = {
+			...rect("wide", 500, 500, 100, 100),
+			parentId: "flow-1",
+		} as ObjectState;
+
+		const { visibleIds } = calcVisibleObjectIds({
+			objects: { "flow-1": flow, wide },
+			rootIds: ["flow-1"],
+			viewport,
+			registries,
+		});
+
+		expect([...visibleIds].sort()).toEqual(["flow-1", "wide"]);
+	});
 });

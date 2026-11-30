@@ -531,6 +531,42 @@ describe("ops on a flow's children and on a flow", () => {
 		expect(flowChildIds(doc, "flow-1")).toEqual(["text-1", "rect-1", "text-2"]);
 	});
 
+	it("refuses to dissolve a group the flow stacks into a rotated group standing in the flow", () => {
+		const doc = flowDoc();
+		docOps.addObjects(doc, [
+			{ type: "rect", x: 600, y: 0, width: 10, height: 10 },
+			{ type: "rect", x: 700, y: 0, width: 10, height: 10 },
+			{ type: "rect", x: 800, y: 0, width: 10, height: 10 },
+		]);
+		const innerId = docOps.groupObjects(doc, ["rect-2", "rect-3"]);
+		docOps.setRotation(doc, [innerId], 30);
+		const outerId = docOps.groupObjects(doc, [innerId, "rect-4"]);
+		docOps.placeInFlow(doc, { flowId: "flow-1", ids: [outerId] });
+
+		expect(() => docOps.dissolveGroup(doc, outerId)).toThrow(
+			`${outerId} is stacked in a flow and holds the rotated group ${innerId}`,
+		);
+		expect(() => docOps.dissolveGroups(doc, [outerId])).toThrow(
+			`${outerId} is stacked in a flow and holds the rotated group ${innerId}`,
+		);
+		expect(docOps.getGroupMembers(doc, outerId)).toEqual([innerId, "rect-4"]);
+		expectValid(doc);
+	});
+
+	it("dissolves a group holding a rotated group at the root, the rotated group standing on its own", () => {
+		const doc = emptyDoc();
+		docOps.addObjects(doc, [
+			{ type: "rect", x: 600, y: 0, width: 10, height: 10 },
+			{ type: "rect", x: 700, y: 0, width: 10, height: 10 },
+			{ type: "rect", x: 800, y: 0, width: 10, height: 10 },
+		]);
+		const innerId = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		docOps.setRotation(doc, [innerId], 30);
+		const outerId = docOps.groupObjects(doc, [innerId, "rect-3"]);
+
+		expect(docOps.dissolveGroup(doc, outerId)).toEqual([innerId, "rect-3"]);
+	});
+
 	it("moves only the flow's other children into a group it stacks, out to just after it", () => {
 		const doc = flowDoc();
 		docOps.addObjects(doc, [

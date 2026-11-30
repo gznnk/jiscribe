@@ -1,9 +1,10 @@
 import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
 import type { BoundingBox } from "@jiscribe/geometry";
-import { type Dispatch, useCallback, useMemo } from "react";
+import { type Dispatch, useCallback, useMemo, useRef } from "react";
 
 import { useModeHeldAcrossCaretMoves } from "./useModeHeldAcrossCaretMoves";
 import { useRevealTextEditCaret } from "./useRevealTextEditCaret";
+import type { ObjectState } from "../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../CanvasTypes";
 import { SelectNextTextSlotCommand } from "../commands/selection/SelectNextTextSlotCommand";
 import { SelectPreviousTextSlotCommand } from "../commands/selection/SelectPreviousTextSlotCommand";
@@ -79,18 +80,24 @@ export const useTextEditSession = ({
 	// it follows every keystroke instead of jumping on commit. Rendering, selection
 	// feedback, editor placement and the menu anchor only — hit testing and snapping
 	// still read committed state.objects.
-	const draftObjects = useMemo(
-		() =>
-			graftTextEditDraft(
-				{
-					objects: canvasState.objects,
-					selection: canvasState.selection,
-					mode: caretStableMode,
-				},
-				registries.objectContentResizer,
-			),
-		[canvasState.objects, canvasState.selection, caretStableMode, registries],
-	);
+	// The previous draft is handed back in, so an object of the edited text's flow
+	// a keystroke leaves where it was keeps its identity (graftTextEditDraft).
+	const previousDraftObjectsRef = useRef<
+		Record<string, ObjectState> | undefined
+	>(undefined);
+	const draftObjects = useMemo(() => {
+		const grafted = graftTextEditDraft(
+			{
+				objects: canvasState.objects,
+				selection: canvasState.selection,
+				mode: caretStableMode,
+			},
+			registries.objectContentResizer,
+			previousDraftObjectsRef.current,
+		);
+		previousDraftObjectsRef.current = grafted;
+		return grafted;
+	}, [canvasState.objects, canvasState.selection, caretStableMode, registries]);
 
 	// What the open editing session is on, for the layers that only need to know
 	// which object and slot the in-place editor covers (culling keeps it rendered,

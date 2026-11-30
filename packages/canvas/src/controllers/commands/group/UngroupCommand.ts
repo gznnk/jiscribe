@@ -1,10 +1,12 @@
-﻿import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
+﻿import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
+import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import {
 	type ContainerState,
 	withChildIds,
 } from "../../../states/utils/containerState";
 import { createMultiSelectGroup } from "../../selection/readers/createMultiSelectGroup";
 import { closeStencilPopups } from "../../utils/closeStencilPopups";
+import { isDissolvingIntoTurnedFlowChild } from "../../utils/flowSelectionRules";
 import { updateGroupBounds } from "../../utils/updateGroupBounds";
 import type { ExecutableCommand } from "../CommandTypes";
 
@@ -22,10 +24,15 @@ export const UngroupCommand: ExecutableCommand = {
 		if (state.selection.objectIds.length === 0) {
 			return false;
 		}
-		// All selected objects must be groups
-		return state.selection.objectIds.every(
-			(id) => state.objects[id]?.type === "group",
-		);
+		// All selected objects must be groups, and none a flow stacks while holding a
+		// turned group, which the flow could not stack once released
+		return state.selection.objectIds.every((id) => {
+			const object = state.objects[id];
+			return (
+				isGroupState(object) &&
+				!isDissolvingIntoTurnedFlowChild(object, state.objects)
+			);
+		});
 	},
 
 	execute: (state, registries) => {

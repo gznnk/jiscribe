@@ -14,7 +14,8 @@ import type { CanvasDriver } from "../../support/CanvasDriver";
  * - a click inside a group the column stacks picks the group, not the column
  * - undo takes the restack back with the edit that caused it
  * - the column offers its side handles alone, a stacked paragraph no resize handle,
- *   and a stacked group no rotation knob
+ *   and a stacked group no rotation knob, nor a selection holding one
+ * - the sidebar shows the values the column derives without letting them be typed
  */
 
 type HarnessWindow = {
@@ -290,5 +291,46 @@ test.describe("flow", () => {
 		await expect.poll(() => selectedIds(canvas.page)).toEqual(["group-1"]);
 		await expect.poll(transformHandles).not.toContain("transform/rotation");
 		expect(await transformHandles()).toContain("transform/resize:bottomRight");
+	});
+
+	test("withholds the rotation knob from a selection holding a stacked group", async ({
+		canvas,
+	}) => {
+		await loadFlowDoc(canvas);
+
+		await canvas.clickAt(centerOf(await boxOf(canvas, "rect-1")));
+		await canvas.shiftClickAt(centerOf(await boxOf(canvas, "rect-2")));
+		await expect
+			.poll(async () => (await selectedIds(canvas.page)).sort())
+			.toEqual(["group-1", "rect-1"]);
+
+		const controls = await canvas.visibleControlIds();
+		expect(controls).toContain("transform/resize:bottomRight");
+		expect(controls).not.toContain("transform/rotation");
+	});
+
+	test("shows the values the column derives in the sidebar without letting them be typed", async ({
+		canvas,
+	}) => {
+		await loadFlowDoc(canvas);
+		await canvas.openPropertyPanel();
+		const field = (name: string) =>
+			canvas.page.getByTestId(`property-field:${name}`);
+
+		await canvas.clickAt(centerOf(await boxOf(canvas, "text-1")));
+		await expect(field("x")).toBeDisabled();
+		await expect(field("y")).toBeDisabled();
+
+		await canvas.deselect();
+		await canvas.clickAt(centerOf(await boxOf(canvas, "rect-1")));
+		await expect(field("x")).toBeDisabled();
+		await expect(field("width")).toBeEnabled();
+
+		await canvas.deselect();
+		await canvas.clickAt(flowPaddingPoint);
+		await expect.poll(() => selectedIds(canvas.page)).toEqual(["flow-1"]);
+		await expect(field("x")).toBeEnabled();
+		await expect(field("width")).toBeEnabled();
+		await expect(field("height")).toBeDisabled();
 	});
 });

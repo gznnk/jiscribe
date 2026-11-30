@@ -143,11 +143,17 @@ const CHILDREN_FEATURE_OWNERS = {
 
 /**
  * Refuses a type declaring `features.children` other than the built-in it is
- * reserved for ({@link CHILDREN_FEATURE_OWNERS}).
+ * reserved for ({@link CHILDREN_FEATURE_OWNERS}): `"free"` is the group's and
+ * `"flow"` the flow's. The canvas registers its UI definitions through this too,
+ * so both sides refuse the same types with the same message.
+ *
+ * @param type - The type name the definition is registered under; named in the error
+ * @param definition - The definition being registered; only `features.children` is read, and a type declaring none passes
+ * @throws When the declared value belongs to another type, naming the type, the value and its owner
  */
-const checkChildrenFeature = (
+export const checkChildrenFeature = (
 	type: string,
-	definition: ObjectDocDefinition,
+	definition: Pick<ObjectDocDefinition, "features">,
 ): void => {
 	const { children } = definition.features;
 	if (children === undefined) {

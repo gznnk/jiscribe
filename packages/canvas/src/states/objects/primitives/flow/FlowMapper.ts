@@ -1,4 +1,4 @@
-import { FLOW_EMPTY_CONTENT_HEIGHT } from "@jiscribe/doc/model/objects/primitives/flow/calcFlowLayout";
+import { calcFlowLayout } from "@jiscribe/doc/model/objects/primitives/flow/calcFlowLayout";
 import type { FlowDoc } from "@jiscribe/doc/model/objects/primitives/flow/FlowDoc";
 import {
 	FLOW_MIN_INNER_WIDTH,
@@ -41,11 +41,14 @@ export const calcFlowMinWidth = (padding: number): number =>
  */
 export const flowToState: DocToStateMapper<FlowDoc, FlowState> = (doc) => {
 	const record: Record<string, unknown> = doc;
-	const { padding } = readFlowSpacing(record);
+	const { padding, gap } = readFlowSpacing(record);
 	const height =
 		typeof doc.height === "number"
 			? doc.height
-			: 2 * padding + FLOW_EMPTY_CONTENT_HEIGHT;
+			: calcFlowLayout(
+					{ x: doc.x, y: doc.y, width: doc.width, padding, gap },
+					[],
+				).height;
 	return rebrand<FlowState>({
 		...ObjectMapper.toState(doc),
 		...pick(record, FLOW_STYLE_KEYS),

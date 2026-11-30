@@ -1,6 +1,8 @@
 import { isSameRichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+import type { Point } from "@jiscribe/geometry";
 
 import { applySlotFieldsAlongsideText } from "./applySlotFieldsAlongsideText";
+import { collectDescendantIds } from "./collectDescendantIds";
 import { readOpenTextEdit } from "./readOpenTextEdit";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import type { TextStyleState } from "../../states/objects/base/TextStyleState";
@@ -40,6 +42,10 @@ import type { CanvasControllerState } from "../CanvasTypes";
  * @param contentResizer - The per-canvas content-resizer registry; the edited
  *   object's type is looked up there, and one absent from it is grafted with its
  *   stored box untouched
+ * @param previousDraftObjects - What the previous call returned for the same
+ *   session, if any: an object of the edited text's flow that comes out holding
+ *   the value it held there is handed back as that very object. Omitted, every
+ *   object the flow moved is a new one
  * @returns A map with only the edited object replaced (and, in a flow, what the
  *   flow moves to make room for it), or `state.objects` itself when there is
  *   nothing to graft (unchanged reference, so downstream memos hold)
@@ -47,6 +53,7 @@ import type { CanvasControllerState } from "../CanvasTypes";
 export const graftTextEditDraft = (
 	state: Pick<CanvasControllerState, "objects" | "selection" | "mode">,
 	contentResizer: ObjectContentResizerRegistry,
+	previousDraftObjects?: Readonly<Record<string, ObjectState>>,
 ): Record<string, ObjectState> => {
 	const { objects } = state;
 	const openEdit = readOpenTextEdit(state);
@@ -91,6 +98,71 @@ export const graftTextEditDraft = (
 	const flow = findParentFlow(objects, target);
 	if (flow !== undefined) {
 		settleFlowState(graftedObjects, flow.id, contentResizer);
+		if (previousDraftObjects !== undefined) {
+			keepUnmovedDraftObjects(graftedObjects, objects, previousDraftObjects, [
+				flow.id,
+				...collectDescendantIds(flow.id, objects),
+			]);
+		}
 	}
 	return graftedObjects;
+};
+
+/** Whether two states hold the same value in every field, a list of points compared point by point. */
+const isSameDraftObject = (left: ObjectState, right: ObjectState): boolean => {
+	const leftRecord = left as unknown as Record<string, unknown>;
+	const rightRecord = right as unknown as Record<string, unknown>;
+	const keys = Object.keys(leftRecord);
+	if (keys.length !== Object.keys(rightRecord).length) {
+		return false;
+	}
+	return keys.every((key) => {
+		const leftValue = leftRecord[key];
+		const rightValue = rightRecord[key];
+		if (leftValue === rightValue) {
+			return true;
+		}
+		return (
+			key === "points" &&
+			Array.isArray(leftValue) &&
+			Array.isArray(rightValue) &&
+			isSamePoints(leftValue as Point[], rightValue as Point[])
+		);
+	});
+};
+
+const isSamePoints = (
+	left: readonly Point[],
+	right: readonly Point[],
+): boolean =>
+	left.length === right.length &&
+	left.every(
+		(point, index) => point.x === right[index].x && point.y === right[index].y,
+	);
+
+/**
+ * Puts back the object the previous keystroke's draft held for every id of the flow
+ * the settle rewrote to the very value it held then, so only what the keystroke
+ * actually moved is a new object: the renders, the connector memos and the culling
+ * cache keyed on identity hit for the rest of the column.
+ */
+const keepUnmovedDraftObjects = (
+	graftedObjects: Record<string, ObjectState>,
+	committedObjects: Record<string, ObjectState>,
+	previousDraftObjects: Readonly<Record<string, ObjectState>>,
+	ids: readonly string[],
+): void => {
+	for (const id of ids) {
+		const settledObject = graftedObjects[id];
+		const previousObject = previousDraftObjects[id];
+		if (
+			settledObject !== undefined &&
+			previousObject !== undefined &&
+			settledObject !== committedObjects[id] &&
+			settledObject !== previousObject &&
+			isSameDraftObject(settledObject, previousObject)
+		) {
+			graftedObjects[id] = previousObject;
+		}
+	}
 };

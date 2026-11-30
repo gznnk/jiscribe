@@ -1,8 +1,7 @@
 import { readTextMeasurementGeneration } from "@jiscribe/doc/text/measure/textMeasurementSlot";
 
 import { calcViewportToRevealHistoryChange } from "./calcViewportToRevealHistoryChange";
-import { reconcileFlowLayouts } from "./reconcileFlowLayouts";
-import { reconcileObjectContentSizes } from "./reconcileObjectContentSizes";
+import { reconcileDerivedLayout } from "./reconcileDerivedLayout";
 import { resetUiState } from "./resetUiState";
 import { resolveScrollWallPadding } from "./resolveScrollWallPadding";
 import type { CanvasControllerState, HistoryState } from "../CanvasTypes";
@@ -120,15 +119,11 @@ export const restoreHistorySnapshot = (
 	const restoredState =
 		entry.textMeasurementGeneration === readTextMeasurementGeneration()
 			? swappedState
-			: reconcileFlowLayouts(
-					reconcileObjectContentSizes(
-						swappedState,
-						swappedState,
-						registries.objectContentResizer,
-						true,
-					),
+			: reconcileDerivedLayout(
+					swappedState,
 					swappedState,
 					registries.objectContentResizer,
+					true,
 				);
 
 	return {

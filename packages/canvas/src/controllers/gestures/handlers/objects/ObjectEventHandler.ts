@@ -134,7 +134,7 @@ function handleObjectDrag(
 
 	const eventStartObjects = dragStartSnapshot.objects;
 	const selectedIds = canvasState.selection.objectIds;
-	// A flow decides where what it stacks sits, so a drag of it selects and moves nothing.
+	// A flow decides where what it stacks sits, so a drag of it moves nothing.
 	if (includesFlowChild(selectedIds, eventStartObjects)) {
 		return canvasState;
 	}

@@ -334,3 +334,83 @@ describe("what a flow withholds from the existing commands", () => {
 		expect(after.objects["rect-2"].parentId).toBe("flow-1");
 	});
 });
+
+/** The column with its group holding a turned group beside a rect, which a document allows. */
+const nestedTurnedDoc = (): CanvasDoc =>
+	({
+		version: 1,
+		root: [
+			{
+				id: "flow-1",
+				type: "flow",
+				x: 80,
+				y: 40,
+				width: 400,
+				children: [
+					rect("rect-1"),
+					{
+						id: "group-1",
+						type: "group",
+						children: [
+							{
+								id: "group-turned",
+								type: "group",
+								rotation: 30,
+								children: [rect("rect-2"), rect("rect-3", 120, 0)],
+							},
+							rect("rect-4", 0, 80),
+						],
+					},
+				],
+			},
+			{
+				id: "group-root",
+				type: "group",
+				children: [
+					{
+						id: "group-root-turned",
+						type: "group",
+						rotation: 30,
+						children: [rect("rect-5", 600, 0), rect("rect-6", 720, 0)],
+					},
+					rect("rect-7", 600, 100),
+				],
+			},
+		],
+	}) as unknown as CanvasDoc;
+
+describe("turned groups and a flow", () => {
+	const nestedWithSelection = (ids: string[]) =>
+		createTestState(nestedTurnedDoc(), { selection: selectionOf(ids) });
+
+	it("withholds ungrouping a stacked group that would stand a turned group in the flow", () => {
+		const ungroup = registries.command.get("ungroup");
+
+		expect(
+			ungroup?.canExecute?.(nestedWithSelection(["group-1"]), registries),
+		).toBe(false);
+		// At the root the turned group may stand on its own.
+		expect(
+			ungroup?.canExecute?.(nestedWithSelection(["group-root"]), registries),
+		).toBe(true);
+	});
+
+	it("keeps the group a deletion leaves holding only the turned group", () => {
+		const after = run(nestedWithSelection(["rect-4"]), "delete");
+
+		expect(childIdsOf(after)).toEqual(["rect-1", "group-1"]);
+		expect(after.objects["group-turned"].parentId).toBe("group-1");
+	});
+
+	it("pastes an upright group holding a turned one into the flow, looking at the top level only", () => {
+		const data = copy(nestedWithSelection(["group-root"]));
+
+		const after = canvasReducer(nestedWithSelection(["rect-1"]), {
+			type: "PASTE",
+			data,
+		});
+
+		const [pastedId] = after.selection.objectIds;
+		expect(childIdsOf(after)).toEqual(["rect-1", pastedId, "group-1"]);
+	});
+});

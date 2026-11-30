@@ -3,6 +3,7 @@ import {
 	copyObjectsRecord,
 	createCowObjects,
 	isCowObjects,
+	materializeObjects,
 } from "./cowObjects";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isFlowState } from "../../states/objects/primitives/flow/FlowState";
@@ -51,11 +52,11 @@ const collectAffectedFlowIds = (
  * width and measured again, and the children are moved so they stack top to bottom
  * with the flow's height following them.
  *
- * Runs right after reconcileObjectContentSizes on every path that runs it, so the
- * boxes it stacks are the measured ones. The objects to look at are read off the
- * difference between the two maps, which a copy-on-write view narrows to what the
- * transition wrote (collectCowChangedKeys); maps sharing no backing Record are
- * compared entry by entry, by reference. A re-measure that leaves the map as it
+ * Runs right after reconcileObjectContentSizes, the two always together through
+ * reconcileDerivedLayout, so the boxes it stacks are the measured ones. The objects
+ * to look at are read off the difference between the two maps, which a copy-on-write
+ * view narrows to what the transition wrote (collectCowChangedKeys); maps sharing no
+ * backing Record are compared entry by entry, by reference. A re-measure that leaves the map as it
  * was hands in the state it measured from as `previousState`, so the boxes it
  * changed are what the comparison finds.
  *
@@ -90,24 +91,18 @@ export const reconcileFlowLayouts = (
 			}
 		}
 	} else {
-		for (const [id, object] of Object.entries(state.objects)) {
-			if (object !== previousState.objects[id]) {
-				collectAffectedFlowIds(
-					id,
-					state.objects,
-					previousState.objects,
-					flowIds,
-				);
+		// Read out of a view once, rather than through its traps per entry: the close
+		// of every drag compares the flattened map with the last frame's view.
+		const objects = materializeObjects(state.objects);
+		const previousObjects = materializeObjects(previousState.objects);
+		for (const [id, object] of Object.entries(objects)) {
+			if (object !== previousObjects[id]) {
+				collectAffectedFlowIds(id, objects, previousObjects, flowIds);
 			}
 		}
-		for (const id of Object.keys(previousState.objects)) {
-			if (!(id in state.objects)) {
-				collectAffectedFlowIds(
-					id,
-					state.objects,
-					previousState.objects,
-					flowIds,
-				);
+		for (const id of Object.keys(previousObjects)) {
+			if (!(id in objects)) {
+				collectAffectedFlowIds(id, objects, previousObjects, flowIds);
 			}
 		}
 	}

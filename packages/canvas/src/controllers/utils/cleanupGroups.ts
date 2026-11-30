@@ -1,3 +1,4 @@
+import { isDissolvingIntoTurnedFlowChild } from "./flowSelectionRules";
 import { updateGroupBounds } from "./updateGroupBounds";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import type { GroupState } from "../../states/objects/primitives/group/GroupState";
@@ -16,7 +17,8 @@ import type { CanvasControllerState } from "../CanvasTypes";
  *
  * Only groups are cleaned up: a flow left with nothing stays. A group sitting in a
  * flow is taken out of, or replaced in, the flow's `childIds` the way it is in a
- * parent group's.
+ * parent group's, except one whose only child is a turned group, which a flow
+ * cannot stack on its own (isDissolvingIntoTurnedFlowChild): that one is kept.
  *
  * @param state - the current canvas controller state
  * @returns the canvas controller state after cleanup
@@ -85,6 +87,13 @@ export const cleanupGroups = (
 
 				// Delete the object
 				delete updatedObjects[groupId];
+			} else if (
+				childCount === 1 &&
+				isDissolvingIntoTurnedFlowChild(group, updatedObjects)
+			) {
+				// Its one child is a turned group the flow holding it could not stack
+				// on its own, so it stays wrapped.
+				groupsToProcess.delete(groupId);
 			} else if (childCount === 1) {
 				// One shape in the group → ungroup
 				hasChanges = true;
