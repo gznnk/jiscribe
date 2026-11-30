@@ -618,6 +618,77 @@ describe("mergeCanvasDocs on a flow", () => {
 		});
 	});
 
+	it("puts a paragraph the person took out of the flow where the person put it, though the file rewrote it inside", () => {
+		const base = settledDoc([
+			flow([paragraph("top", "Intro"), paragraph("bottom", "Details")]),
+		]);
+		const mine = editedDoc(base, (root) => {
+			const [taken] = childrenOf(root).splice(1, 1);
+			root.push({ ...taken, x: 600, y: 300 });
+		});
+		const theirs = editedDoc(base, (root) => {
+			childrenOf(root)[1].text = "Details, revised";
+		});
+
+		const result = merge(base, mine, theirs);
+
+		expect(shapeOf(result.doc)).toEqual([["spec", ["top"]], "bottom"]);
+		expect(objectOf(result.doc, "bottom")?.x).toBe(600);
+		expect(objectOf(result.doc, "bottom")?.y).toBe(300);
+	});
+
+	it("puts a group the person took out of the flow where the person put it, with the shape the file recoloured inside", () => {
+		const base = settledDoc([
+			flow([
+				paragraph("top", "Intro"),
+				group("g", [rect("a", 0), rect("b", 100)]),
+			]),
+		]);
+		const mine = editedDoc(base, (root) => {
+			const [taken] = childrenOf(root).splice(1, 1);
+			const members = (taken as { children: Json[] }).children;
+			for (const member of members) {
+				member.x = (member.x as number) + 600;
+				member.y = 300;
+			}
+			root.push(taken);
+		});
+		const theirs = editedDoc(base, (root) => {
+			const members = (childrenOf(root)[1] as { children: Json[] }).children;
+			members[1].fill = "#ff0000";
+		});
+
+		const result = merge(base, mine, theirs);
+
+		expect(shapeOf(result.doc)).toEqual([
+			["spec", ["top"]],
+			["g", ["a", "b"]],
+		]);
+		expect(objectOf(result.doc, "b")?.fill).toBe("#ff0000");
+		expect(objectOf(result.doc, "a")?.x).toBe(objectOf(mine, "a")?.x);
+		expect(objectOf(result.doc, "b")?.x).toBe(objectOf(mine, "b")?.x);
+		expect(objectOf(result.doc, "b")?.y).toBe(300);
+	});
+
+	it("puts a paragraph the file took out of the flow where the file put it, though the person rewrote it inside", () => {
+		const base = settledDoc([
+			flow([paragraph("top", "Intro"), paragraph("bottom", "Details")]),
+		]);
+		const mine = editedDoc(base, (root) => {
+			childrenOf(root)[1].text = "Details, revised";
+		});
+		const theirs = editedDoc(base, (root) => {
+			const [taken] = childrenOf(root).splice(1, 1);
+			root.push({ ...taken, x: 600, y: 300 });
+		});
+
+		const result = merge(base, mine, theirs);
+
+		expect(shapeOf(result.doc)).toEqual([["spec", ["top"]], "bottom"]);
+		expect(objectOf(result.doc, "bottom")?.x).toBe(600);
+		expect(objectOf(result.doc, "bottom")?.y).toBe(300);
+	});
+
 	it("keeps a flow the person emptied, where a group would go", () => {
 		const base = settledDoc([flow([paragraph("only", "Draft")]), rect("r")]);
 		const mine = editedDoc(base, (root) => {

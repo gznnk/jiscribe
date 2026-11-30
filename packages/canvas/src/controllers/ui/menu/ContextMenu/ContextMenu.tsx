@@ -24,9 +24,14 @@ import { useCommandState } from "../../../hooks/useCommandState";
  * they differ only in execution wiring: "command" dispatches via the gesture
  * system (data-action), "callback" invokes callbacks[commandId] directly
  * (definition-only commands such as paste).
+ *
+ * An item with `isShownWhenEnabledOnly` is left out while its command cannot run,
+ * for a command that only means something for some selections (the flow
+ * commands); every other item stays, drawn disabled. A separator left with
+ * nothing after it before the next one, or at the end, is dropped with them.
  */
 type CommandMenuItem =
-	| { type: "command"; commandId: string }
+	| { type: "command"; commandId: string; isShownWhenEnabledOnly?: true }
 	| { type: "callback"; commandId: string }
 	| { type: "separator" };
 
@@ -71,6 +76,23 @@ const ContextMenuBody: React.FC<ContextMenuBodyProps> = ({
 		{ type: "command", commandId: "group" },
 		{ type: "command", commandId: "ungroup" },
 		{ type: "separator" },
+		{ type: "command", commandId: "placeInFlow", isShownWhenEnabledOnly: true },
+		{
+			type: "command",
+			commandId: "removeFromFlow",
+			isShownWhenEnabledOnly: true,
+		},
+		{
+			type: "command",
+			commandId: "moveUpInFlow",
+			isShownWhenEnabledOnly: true,
+		},
+		{
+			type: "command",
+			commandId: "moveDownInFlow",
+			isShownWhenEnabledOnly: true,
+		},
+		{ type: "separator" },
 		{ type: "command", commandId: "layoutTopToBottom" },
 		{ type: "command", commandId: "layoutLeftToRight" },
 		{ type: "command", commandId: "routeConnectors" },
@@ -78,9 +100,23 @@ const ContextMenuBody: React.FC<ContextMenuBodyProps> = ({
 		{ type: "command", commandId: "export" },
 	];
 
+	const shownItems = menuItems.filter((item) => {
+		if (item.type !== "command" || item.isShownWhenEnabledOnly !== true) {
+			return true;
+		}
+		return resolveCommand(item.commandId)?.enabled === true;
+	});
+	// A separator with nothing but another separator (or the end) after it divides nothing.
+	const visibleItems = shownItems.filter(
+		(item, index) =>
+			item.type !== "separator" ||
+			(index + 1 < shownItems.length &&
+				shownItems[index + 1].type !== "separator"),
+	);
+
 	return (
 		<Menu ref={menuRef} style={{ left, top }}>
-			{menuItems.map((item, index) => {
+			{visibleItems.map((item, index) => {
 				if (item.type === "separator") {
 					return <MenuSeparator key={`sep-${index}`} />;
 				}

@@ -249,7 +249,7 @@ const planResize = (
 	const { object } = location;
 	if (object.type === TextFeatures.type && isInFlow(location, definitions)) {
 		throw new DocOperationError(
-			`${object.id} is a text stacked in a flow, which lays it out at the flow's inner width: resize the flow instead, or take the text out of it with removeFromFlow`,
+			`${object.id} is a text stacked in a flow, which lays it out at the flow's inner width: resize the flow instead, or take the text out of the flow first`,
 		);
 	}
 	if (isFlowObject(object, definitions)) {

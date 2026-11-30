@@ -186,7 +186,7 @@ export const placeInFlow = (
 					location.parent !== flow.object && isInFlow(location, definitions),
 			)
 			.map(({ object }) => object.id),
-		"is stacked in another flow: take it out of that flow with removeFromFlow first",
+		"is stacked in another flow: take it out of that flow first",
 	);
 	const movedObjects = new Set<ObjectDoc>(
 		locations.map(({ object }) => object),

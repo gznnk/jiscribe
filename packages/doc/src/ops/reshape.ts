@@ -158,7 +158,7 @@ export const setRotation = (
 						readChildrenKind(location.object, definitions) === "free",
 				)
 				.map(({ object }) => object.id),
-			"is a group stacked in a flow, which stacks unturned groups only: rotate the shapes inside it instead, or take it out of the flow with removeFromFlow",
+			"is a group stacked in a flow, which stacks unturned groups only: rotate the shapes inside it instead, or take it out of the flow first",
 		);
 	}
 	const result: SetRotationResult = { rotatedIds: [], ignoredIds: [] };

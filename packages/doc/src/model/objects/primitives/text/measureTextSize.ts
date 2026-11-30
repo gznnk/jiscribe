@@ -39,11 +39,11 @@ const measuredSizeCache = new Map<
  * `TextMapper.textToState` measures a loaded doc by, so a created text and a
  * reloaded one agree on the box.
  *
- * @param doc - Any text doc, or the merged defaults a factory is about to write; `text`, `textLayout` and `width` are read for the content and the wrap, the four font fields for the measurement
  * Measured once per text, font, wrap width and measurement generation
  * ({@link measuredSizeCache}): a box measured before web fonts arrived
  * (`advanceTextMeasurementGeneration`) is measured again.
  *
+ * @param doc - Any text doc, or the merged defaults a factory is about to write; `text`, `textLayout` and `width` are read for the content and the wrap, the four font fields for the measurement
  * @returns The size in local px, a fresh object on every call; a doc holding no text measures as the empty string, which still has a line's height
  */
 export const measureTextSize = (

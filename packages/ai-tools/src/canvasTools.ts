@@ -1243,7 +1243,7 @@ export const createCanvasToolDescriptors = (
 		"dissolve_groups",
 		[
 			"Dissolve groups, many per call, each leaving its children in place.",
-			"A group and one nested in it may be named together, in either order. All or nothing: a missing, non-group or rotated id fails the call and is named. Returns the ids released.",
+			"A group and one nested in it may be named together, in either order. All or nothing: a missing, non-group or rotated id fails the call and is named, and so does a group a flow stacks that holds a rotated group (the flow cannot stack that group on its own). Returns the ids released.",
 		].join(" "),
 		{
 			ids: z

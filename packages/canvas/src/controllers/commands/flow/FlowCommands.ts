@@ -80,7 +80,7 @@ const selectObjects = (
  */
 export const PlaceInFlowCommand: ExecutableCommand = {
 	id: "placeInFlow",
-	label: { en: "Add to Flow", ja: "フロー列に入れる" },
+	label: { en: "Add to Flow", ja: "列に入れる" },
 	category: "arrange",
 
 	canExecute: (state) => resolveFlowPlacement(state) !== null,
@@ -133,7 +133,7 @@ const resolveFlowChildren = (state: CanvasControllerState): string[] | null => {
  */
 export const RemoveFromFlowCommand: ExecutableCommand = {
 	id: "removeFromFlow",
-	label: { en: "Take Out of Flow", ja: "フロー列から出す" },
+	label: { en: "Take Out of Flow", ja: "列から出す" },
 	category: "arrange",
 
 	canExecute: (state) => resolveFlowChildren(state) !== null,
@@ -286,13 +286,13 @@ const createStepInFlowCommand = (
 /** Moves the selected children of one flow one place up the stack. */
 export const MoveUpInFlowCommand = createStepInFlowCommand(
 	"moveUpInFlow",
-	{ en: "Move Up in Flow", ja: "フロー列で上へ" },
+	{ en: "Move Up in Flow", ja: "列の中で上へ" },
 	-1,
 );
 
 /** Moves the selected children of one flow one place down the stack. */
 export const MoveDownInFlowCommand = createStepInFlowCommand(
 	"moveDownInFlow",
-	{ en: "Move Down in Flow", ja: "フロー列で下へ" },
+	{ en: "Move Down in Flow", ja: "列の中で下へ" },
 	1,
 );

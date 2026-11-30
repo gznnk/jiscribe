@@ -345,7 +345,7 @@ describe("ops on a flow's children and on a flow", () => {
 	it("refuses to put a flow's child somewhere, pointing at the flow ops", () => {
 		const doc = flowDoc();
 		const reason =
-			"rect-1: is stacked in a flow, which decides where it sits: reorder it with placeInFlow, or take it out of the flow with removeFromFlow";
+			"rect-1: is stacked in a flow, which decides where it sits: move it to another place in that flow, or take it out of the flow first";
 
 		expect(() => docOps.setPosition(doc, "rect-1", { x: 0 })).toThrow(reason);
 		expect(() => docOps.setPositions(doc, [{ id: "rect-1", x: 0 }])).toThrow(
@@ -553,6 +553,28 @@ describe("ops on a flow's children and on a flow", () => {
 		expectValid(doc);
 	});
 
+	it("refuses to take a rotated group out of a group the flow stacks, into the flow", () => {
+		const doc = flowDoc();
+		docOps.addObjects(doc, [
+			{ type: "rect", x: 600, y: 0, width: 10, height: 10 },
+			{ type: "rect", x: 700, y: 0, width: 10, height: 10 },
+			{ type: "rect", x: 800, y: 0, width: 10, height: 10 },
+		]);
+		const innerId = docOps.groupObjects(doc, ["rect-2", "rect-3"]);
+		docOps.setRotation(doc, [innerId], 30);
+		const outerId = docOps.groupObjects(doc, [innerId, "rect-4"]);
+		docOps.placeInFlow(doc, { flowId: "flow-1", ids: [outerId] });
+
+		expect(() => docOps.removeObjectsFromGroup(doc, [innerId])).toThrow(
+			`${innerId}: is a rotated group, which the flow holding ${outerId} cannot stack`,
+		);
+		expect(docOps.getGroupMembers(doc, outerId)).toEqual([innerId, "rect-4"]);
+		// An upright member leaves into the flow as before.
+		docOps.removeObjectsFromGroup(doc, ["rect-4"]);
+		expect(flowChildIds(doc, "flow-1")).toContain("rect-4");
+		expectValid(doc);
+	});
+
 	it("dissolves a group holding a rotated group at the root, the rotated group standing on its own", () => {
 		const doc = emptyDoc();
 		docOps.addObjects(doc, [
@@ -719,7 +741,7 @@ describe("placeInFlow", () => {
 			docOps.placeInFlow(doc, { flowId: "flow-1", ids });
 
 		expect(place(["rect-2"])).toThrow(
-			"rect-2: is stacked in another flow: take it out of that flow with removeFromFlow first",
+			"rect-2: is stacked in another flow: take it out of that flow first",
 		);
 		expect(place(["rect-3"])).toThrow(
 			"rect-3: is inside a group: take it out of the group first",

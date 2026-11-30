@@ -16,6 +16,7 @@ import type { CanvasDriver } from "../../support/CanvasDriver";
  * - the column offers its side handles alone, a stacked paragraph no resize handle,
  *   and a stacked group no rotation knob, nor a selection holding one
  * - the sidebar shows the values the column derives without letting them be typed
+ * - the context menu over a stacked child offers to take it out, and doing so does
  */
 
 type HarnessWindow = {
@@ -332,5 +333,35 @@ test.describe("flow", () => {
 		await expect(field("x")).toBeEnabled();
 		await expect(field("width")).toBeEnabled();
 		await expect(field("height")).toBeDisabled();
+	});
+
+	test("takes a stacked child out of the column from the context menu", async ({
+		canvas,
+	}) => {
+		await loadFlowDoc(canvas);
+		const rectPoint = centerOf(await boxOf(canvas, "rect-1"));
+		const removeItem = canvas.page.locator(
+			'[data-id="context-menu"][data-action="command:removeFromFlow"]',
+		);
+
+		// Over the column itself there is nothing to take out, so the item is not offered.
+		await canvas.openContextMenu(flowPaddingPoint);
+		await expect(removeItem).toHaveCount(0);
+		await canvas.deselect();
+		await expect.poll(() => canvas.contextMenuVisible()).toBe(false);
+
+		await canvas.openContextMenu(rectPoint);
+		await canvas.clickContextMenuCommand("removeFromFlow");
+
+		// Beside the column, 40px right of its right edge.
+		await expect
+			.poll(async () =>
+				Math.abs(
+					(await boxOf(canvas, "rect-1")).x - (FLOW.x + FLOW.width + 40),
+				),
+			)
+			.toBeLessThanOrEqual(2);
+		// The group below it rose into its place.
+		expect((await boxOf(canvas, "rect-2")).y).toBeLessThan(rectPoint.y);
 	});
 });

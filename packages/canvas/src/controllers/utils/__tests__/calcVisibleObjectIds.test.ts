@@ -663,7 +663,7 @@ describe("calcVisibleObjectIds", () => {
 			type: "flow",
 			childIds: ["wide"],
 		} as unknown as ObjectState;
-		// Wider than the flow, running back over the screen.
+		// On screen, while the flow it sits in is off it.
 		const wide = {
 			...rect("wide", 500, 500, 100, 100),
 			parentId: "flow-1",

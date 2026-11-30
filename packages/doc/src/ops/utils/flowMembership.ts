@@ -9,10 +9,12 @@ import type { DocDefinitions } from "./objectGeometry";
 
 /**
  * Why a flow's child cannot be put somewhere of the caller's choosing: the flow places
- * it, so where it sits is changed through the flow ops.
+ * it, so where it sits is changed through the flow ops. Like every flow refusal it says
+ * what to do rather than which op does it: an AI reads it through tools named
+ * otherwise.
  */
 export const FLOW_PLACES_CHILD_REASON =
-	"is stacked in a flow, which decides where it sits: reorder it with placeInFlow, or take it out of the flow with removeFromFlow";
+	"is stacked in a flow, which decides where it sits: move it to another place in that flow, or take it out of the flow first";
 
 /** Whether the object is a flow (`features.children: "flow"`). */
 export const isFlowObject = (

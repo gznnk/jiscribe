@@ -7,6 +7,7 @@ import { isTextState } from "../../states/objects/primitives/text/TextState";
 import {
 	findAncestorFlowId,
 	findParentFlow,
+	isStackableInFlow,
 } from "../../states/utils/containerState";
 import type { CanvasControllerState } from "../CanvasTypes";
 import type { TransformProperty } from "../reducer/CanvasActions";
@@ -111,9 +112,9 @@ export const isTransformPropertyHeldByFlow = (
 };
 
 /**
- * Whether dissolving the group would stand a turned group in a flow directly,
- * which a document does not allow: the group is stacked in a flow and holds a group
- * turned by a rotation other than 0 (an upright group may hold one).
+ * Whether dissolving the group would stand in a flow directly something a flow
+ * cannot stack (isStackableInFlow; a group only holds a turned group among those):
+ * the group is stacked in a flow and holds one.
  *
  * @param group - The group to dissolve
  * @param objects - The object map its parent and children are looked up in
@@ -125,5 +126,5 @@ export const isDissolvingIntoTurnedFlowChild = (
 	findParentFlow(objects, group) !== undefined &&
 	group.childIds.some((childId) => {
 		const child = objects[childId];
-		return isGroupState(child) && child.rotation !== 0;
+		return child !== undefined && !isStackableInFlow(child);
 	});

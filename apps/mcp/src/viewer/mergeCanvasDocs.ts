@@ -23,7 +23,8 @@
 // they are stacked by, its top-left at (0, 0), what they hold moving with them),
 // and what a flow derives — a text child's width, the flow's height — is left out
 // of the comparison. The merged document is settled again (settleFlows), which puts
-// every child back where its flow stacks it.
+// every child back where its flow stacks it; one the merge puts outside a flow goes
+// where the side that took it out put it.
 //
 // Nothing is validated here. A merge can still produce a doc the parser refuses —
 // a connector the other side attached to an object this side deleted — so the
@@ -31,6 +32,8 @@
 
 import type { CanvasDoc, ObjectDoc } from "@jiscribe/canvas";
 import {
+	calcObjectRotatedBounds,
+	FLOW_MIN_WIDTH,
 	readFlowSpacing,
 	settleFlows,
 	type ObjectDocDefinition,
@@ -94,6 +97,11 @@ type PlacedObject = {
 	isContainer: boolean;
 	/** Fields its flow derives for it, left out of every comparison: a flow's `height`, a text child's `width` */
 	derivedKeys: readonly string[];
+	/**
+	 * Whether a flow holds it on this side, at any depth: it is then written moved with
+	 * the flow child it is in, that child's box at the origin (normalizeFlows)
+	 */
+	isUnderFlow: boolean;
 };
 
 /** A side's document taken apart into objects and container orders */
@@ -201,6 +209,42 @@ const normalizeFlowChild = (
 	);
 };
 
+/**
+ * A copy of an object moved by `delta`, with what it holds: it is wrapped in a group
+ * stacked alone in a flow without padding, placed where the object's box moved by
+ * `delta` begins — the flow's own rule moving it there, whatever geometry its type
+ * stores. A text keeps its width, being the group's child and not the flow's. An
+ * object with no box comes back as it was.
+ */
+const translateRecord = (
+	object: JsonRecord,
+	delta: { x: number; y: number },
+	definitions: DocDefinitions,
+): JsonRecord => {
+	const moved = structuredClone(object);
+	const box = calcObjectRotatedBounds(moved as ObjectDoc, definitions);
+	if (box === null) {
+		return moved;
+	}
+	const probeFlow = {
+		id: "merge-probe-flow",
+		type: "flow",
+		x: box.x + delta.x,
+		y: box.y + delta.y,
+		width: Math.max(box.width, 0) + FLOW_MIN_WIDTH,
+		padding: 0,
+		gap: 0,
+		[CHILDREN_KEY]: [
+			{ id: "merge-probe-group", type: "group", [CHILDREN_KEY]: [moved] },
+		],
+	};
+	settleFlows(
+		{ version: 1, root: [probeFlow] } as unknown as CanvasDoc,
+		definitions,
+	);
+	return moved;
+};
+
 /** Whether a document holds a flow at its top level, the one place a flow sits */
 const holdsFlow = (doc: CanvasDoc, definitions: DocDefinitions): boolean =>
 	doc.root.some((object) =>
@@ -263,6 +307,7 @@ const flattenDoc = (doc: CanvasDoc, definitions: DocDefinitions): FlatDoc => {
 	const visit = (
 		members: readonly unknown[],
 		parent: JsonRecord | undefined,
+		isUnderFlow: boolean,
 	): void => {
 		const parentId = parent === undefined ? null : (parent.id as string);
 		const ids: string[] = [];
@@ -278,14 +323,19 @@ const flattenDoc = (doc: CanvasDoc, definitions: DocDefinitions): FlatDoc => {
 				parentId,
 				isContainer: children !== null,
 				derivedKeys: listDerivedKeys(member, parent, definitions),
+				isUnderFlow,
 			});
 			if (children !== null) {
-				visit(children, member);
+				visit(
+					children,
+					member,
+					isUnderFlow || isFlowRecord(member, definitions),
+				);
 			}
 		}
 		memberIds.set(parentId, ids);
 	};
-	visit(normalizeFlows(doc, definitions).root, undefined);
+	visit(normalizeFlows(doc, definitions).root, undefined, false);
 	return { objects, memberIds, orderedIds };
 };
 
@@ -605,6 +655,77 @@ export const mergeCanvasDocs = (
 		anchorIds.delete(id);
 	}
 	settleOrphans();
+
+	// A writing taken from a side that held the object in a flow sits where the origin
+	// put it (normalizeFlows). Where the merge puts it outside every flow, the settling
+	// below does not place it, so it is moved by what takes the flow child it came out
+	// with to where the side that took that child out put it
+	const isUnderMergedFlow = (id: string): boolean => {
+		const seenIds = new Set<string>();
+		for (
+			let parentId = parentIds.get(id) ?? null;
+			parentId !== null && !seenIds.has(parentId);
+			parentId = parentIds.get(parentId) ?? null
+		) {
+			seenIds.add(parentId);
+			const parent = keptObjects.get(parentId);
+			if (parent !== undefined && isFlowRecord(parent.object, definitions)) {
+				return true;
+			}
+		}
+		return false;
+	};
+	const leftFlowIds = [...keptObjects.keys()].filter(
+		(id) => keptObjects.get(id)?.isUnderFlow === true && !isUnderMergedFlow(id),
+	);
+	const leftFlowSet = new Set(leftFlowIds);
+	const deltaByTopId = new Map<string, { x: number; y: number } | null>();
+	const readLeavingDelta = (topId: string): { x: number; y: number } | null => {
+		const cached = deltaByTopId.get(topId);
+		if (cached !== undefined) {
+			return cached;
+		}
+		const parentId = parentIds.get(topId) ?? null;
+		const placing = [flatMine, flatTheirs]
+			.map((side) => side.objects.get(topId))
+			.find(
+				(side) =>
+					side !== undefined && !side.isUnderFlow && side.parentId === parentId,
+			);
+		const kept = keptObjects.get(topId);
+		const placedBox =
+			placing === undefined
+				? null
+				: calcObjectRotatedBounds(placing.object as ObjectDoc, definitions);
+		const keptBox =
+			kept === undefined
+				? null
+				: calcObjectRotatedBounds(kept.object as ObjectDoc, definitions);
+		const delta =
+			placedBox === null || keptBox === null
+				? null
+				: { x: placedBox.x - keptBox.x, y: placedBox.y - keptBox.y };
+		deltaByTopId.set(topId, delta);
+		return delta;
+	};
+	for (const id of leftFlowIds) {
+		let topId = id;
+		for (
+			let parentId = parentIds.get(topId) ?? null;
+			parentId !== null && leftFlowSet.has(parentId);
+			parentId = parentIds.get(topId) ?? null
+		) {
+			topId = parentId;
+		}
+		const delta = readLeavingDelta(topId);
+		const kept = keptObjects.get(id);
+		if (delta !== null && kept !== undefined) {
+			keptObjects.set(id, {
+				...kept,
+				object: translateRecord(kept.object, delta, definitions),
+			});
+		}
+	}
 
 	// The order of each container's members
 	const membersByContainer = new Map<ContainerId, string[]>();

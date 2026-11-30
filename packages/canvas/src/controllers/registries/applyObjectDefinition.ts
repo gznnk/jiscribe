@@ -10,7 +10,7 @@ import {
 } from "@jiscribe/doc/model/objects/types/text/TextType";
 import { collectStyleKeys } from "@jiscribe/doc/model/objects/utils/collectStyleKeys";
 import { builtinObjectDocDefinitions } from "@jiscribe/doc/plugin/builtinObjectDocDefinitions";
-import { checkChildrenFeature } from "@jiscribe/doc/plugin/resolveDocDefinitions";
+import { checkChildrenFeature } from "@jiscribe/doc/plugin/checkChildrenFeature";
 import { resolveAutoHeightPaddingEm } from "@jiscribe/doc/text/block/autoHeightComfortPadding";
 import {
 	calcLabelTextRegion,

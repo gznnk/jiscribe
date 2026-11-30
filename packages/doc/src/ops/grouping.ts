@@ -289,7 +289,7 @@ export const addObjectsToGroup = (
 			locations
 				.filter((location) => isInFlow(location, definitions))
 				.map(({ object }) => object.id),
-			`is stacked in a flow, so it can only join a group the same flow stacks: take it out of the flow with removeFromFlow first`,
+			`is stacked in a flow, so it can only join a group the same flow stacks: take it out of the flow first`,
 		);
 	}
 
@@ -323,7 +323,9 @@ export type RemoveObjectsFromGroupResult = {
  * @param definitions - Type table deciding which objects are containers
  * @returns What left the group and which groups that emptied
  * @throws {@link DocOperationError} for a missing id, an object that is not in a group (a
- *   flow's child included), or one held by a rotated group — before anything moves
+ *   flow's child included), one held by a rotated group, or a rotated group held by a
+ *   group a flow stacks (it would land in the flow, which cannot stack it) — before
+ *   anything moves
  */
 export const removeObjectsFromGroup = (
 	doc: CanvasDoc,
@@ -355,6 +357,15 @@ export const removeObjectsFromGroup = (
 			definitions,
 		),
 	}));
+	// What leaves a group a flow stacks lands in the flow itself, which stacks upright
+	// groups only.
+	for (const { object, holder } of moves) {
+		if (isInFlow(holder, definitions) && isRotatedGroup(object, definitions)) {
+			throw new DocOperationError(
+				`${object.id}: is a rotated group, which the flow holding ${holder.object.id} cannot stack: set its rotation to 0 first`,
+			);
+		}
+	}
 
 	// Collected per holder so members leaving the same group keep the given order.
 	// The key is the group object itself: each lookup builds a fresh location record.
