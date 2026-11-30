@@ -1271,7 +1271,7 @@ export const createCanvasToolDescriptors = (
 
 	const removeFromGroupTool = defineCanvasTool(
 		"remove_from_group",
-		"Take objects out of the group holding them, leaving them where they are; dissolve_groups dissolves a whole group. A group left empty is dropped.",
+		"Take objects out of the group holding them, leaving them where they are; dissolve_groups dissolves a whole group. A group left empty is dropped. A rotated group cannot be taken out of a group a flow stacks, since it would land in the flow, which cannot stack it.",
 		{
 			ids: z
 				.array(z.string())

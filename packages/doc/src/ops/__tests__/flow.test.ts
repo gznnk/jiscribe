@@ -342,7 +342,7 @@ describe("addObject / addObjects with flow", () => {
 });
 
 describe("ops on a flow's children and on a flow", () => {
-	it("refuses to put a flow's child somewhere, pointing at the flow ops", () => {
+	it("refuses to put a flow's child somewhere, saying to move it within the flow or take it out", () => {
 		const doc = flowDoc();
 		const reason =
 			"rect-1: is stacked in a flow, which decides where it sits: move it to another place in that flow, or take it out of the flow first";

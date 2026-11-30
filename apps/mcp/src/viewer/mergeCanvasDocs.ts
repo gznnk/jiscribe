@@ -655,6 +655,13 @@ export const mergeCanvasDocs = (
 		anchorIds.delete(id);
 	}
 	settleOrphans();
+	// Sending a loop's members back to the file's containers can close another loop
+	// among the containers they were sent to, which settleOrphans stops at. Whatever is
+	// still on one goes to the top level, so every walk up the containers below ends
+	for (const id of findCycleIds()) {
+		parentIds.set(id, null);
+		anchorIds.delete(id);
+	}
 
 	// A writing taken from a side that held the object in a flow sits where the origin
 	// put it (normalizeFlows). Where the merge puts it outside every flow, the settling
@@ -710,11 +717,15 @@ export const mergeCanvasDocs = (
 	};
 	for (const id of leftFlowIds) {
 		let topId = id;
+		// Guarded on its own as well, so a loop the passes above failed to break ends
+		// the walk rather than the merge.
+		const seenIds = new Set<string>([topId]);
 		for (
 			let parentId = parentIds.get(topId) ?? null;
-			parentId !== null && leftFlowSet.has(parentId);
+			parentId !== null && leftFlowSet.has(parentId) && !seenIds.has(parentId);
 			parentId = parentIds.get(topId) ?? null
 		) {
+			seenIds.add(parentId);
 			topId = parentId;
 		}
 		const delta = readLeavingDelta(topId);

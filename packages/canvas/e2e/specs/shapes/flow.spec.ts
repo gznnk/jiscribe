@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "../../fixtures";
 import type { CanvasDriver } from "../../support/CanvasDriver";
+import { selectors } from "../../support/selectors";
 
 /**
  * The flow column: a container stacking its children top to bottom, the height and the
@@ -347,6 +348,24 @@ test.describe("flow", () => {
 		// Over the column itself there is nothing to take out, so the item is not offered.
 		await canvas.openContextMenu(flowPaddingPoint);
 		await expect(removeItem).toHaveCount(0);
+		// With every flow item gone, the separators around them do not stand together.
+		const separatorRuns = await canvas.page.evaluate((itemSelector) => {
+			const menu = document.querySelector(itemSelector)?.parentElement;
+			const kinds = [...(menu?.children ?? [])].map((child) =>
+				child.getAttribute("role") === "separator" ? "separator" : "item",
+			);
+			return {
+				adjacent: kinds.some(
+					(kind, index) =>
+						kind === "separator" && kinds[index + 1] === "separator",
+				),
+				trailing: kinds.at(-1) === "separator",
+				separators: kinds.filter((kind) => kind === "separator").length,
+			};
+		}, selectors.contextMenuAny);
+		expect(separatorRuns.separators).toBeGreaterThan(0);
+		expect(separatorRuns.adjacent).toBe(false);
+		expect(separatorRuns.trailing).toBe(false);
 		await canvas.deselect();
 		await expect.poll(() => canvas.contextMenuVisible()).toBe(false);
 

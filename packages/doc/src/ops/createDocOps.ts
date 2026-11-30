@@ -439,7 +439,8 @@ export type DocOps = {
 	groupObjects(doc: CanvasDoc, ids: readonly string[]): string;
 	/**
 	 * Dissolve a group, putting its children back in its place and returning their ids.
-	 * Throws `DocOperationError` when the id is not a group, or names a rotated one.
+	 * Throws `DocOperationError` when the id is not a group, names a rotated one, or names
+	 * one a flow stacks that holds a rotated group (the flow cannot stack it on its own).
 	 */
 	dissolveGroup(doc: CanvasDoc, id: string): string[];
 	/**
@@ -460,8 +461,9 @@ export type DocOps = {
 	): string[];
 	/**
 	 * Take objects out of the group holding them, dropping a group left with nothing.
-	 * Throws `DocOperationError` for a missing id, an object outside any group, or one
-	 * held by a rotated group.
+	 * Throws `DocOperationError` for a missing id, an object outside any group, one
+	 * held by a rotated group, or a rotated group held by a group a flow stacks (it would
+	 * land in the flow, which cannot stack it).
 	 */
 	removeObjectsFromGroup(
 		doc: CanvasDoc,

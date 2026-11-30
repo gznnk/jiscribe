@@ -661,21 +661,21 @@ describe("calcVisibleObjectIds", () => {
 		const flow = {
 			...rect("flow-1", off, off, 400, 400),
 			type: "flow",
-			childIds: ["wide"],
+			childIds: ["on-screen-child"],
 		} as unknown as ObjectState;
 		// On screen, while the flow it sits in is off it.
-		const wide = {
-			...rect("wide", 500, 500, 100, 100),
+		const onScreenChild = {
+			...rect("on-screen-child", 500, 500, 100, 100),
 			parentId: "flow-1",
 		} as ObjectState;
 
 		const { visibleIds } = calcVisibleObjectIds({
-			objects: { "flow-1": flow, wide },
+			objects: { "flow-1": flow, "on-screen-child": onScreenChild },
 			rootIds: ["flow-1"],
 			viewport,
 			registries,
 		});
 
-		expect([...visibleIds].sort()).toEqual(["flow-1", "wide"]);
+		expect([...visibleIds].sort()).toEqual(["flow-1", "on-screen-child"]);
 	});
 });

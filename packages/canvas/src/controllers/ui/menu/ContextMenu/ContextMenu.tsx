@@ -118,7 +118,7 @@ const ContextMenuBody: React.FC<ContextMenuBodyProps> = ({
 		<Menu ref={menuRef} style={{ left, top }}>
 			{visibleItems.map((item, index) => {
 				if (item.type === "separator") {
-					return <MenuSeparator key={`sep-${index}`} />;
+					return <MenuSeparator key={`sep-${index}`} role="separator" />;
 				}
 
 				const resolved = resolveCommand(item.commandId);

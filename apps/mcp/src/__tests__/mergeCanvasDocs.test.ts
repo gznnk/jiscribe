@@ -689,6 +689,42 @@ describe("mergeCanvasDocs on a flow", () => {
 		expect(objectOf(result.doc, "bottom")?.y).toBe(300);
 	});
 
+	it(
+		"ends on containers the two sides nest into each other inside a flow, keeping every object",
+		{ timeout: 2000 },
+		() => {
+			const shape = (id: string): Json => rect(id, 0);
+			const base = doc([
+				flow([
+					group("X", [group("Y", [shape("L")]), shape("K")]),
+					group("W", [shape("M")]),
+				]),
+			]);
+			const mine = doc([
+				flow([
+					group("W", [
+						shape("M"),
+						group("Y", [shape("L"), group("X", [shape("K")])]),
+					]),
+				]),
+			]);
+			const theirs = doc([
+				flow([
+					group("X", [
+						group("Y", [shape("L"), group("W", [shape("M")])]),
+						shape("K"),
+					]),
+				]),
+			]);
+
+			const result = merge(base, mine, theirs);
+
+			for (const id of ["X", "Y", "W", "K", "L", "M"]) {
+				expect(objectOf(result.doc, id)).toBeDefined();
+			}
+		},
+	);
+
 	it("keeps a flow the person emptied, where a group would go", () => {
 		const base = settledDoc([flow([paragraph("only", "Draft")]), rect("r")]);
 		const mine = editedDoc(base, (root) => {

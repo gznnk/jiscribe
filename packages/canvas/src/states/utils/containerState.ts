@@ -82,8 +82,7 @@ export const withChildIds = <TContainer extends ContainerState>(
  * objects it joins), a flow (a flow sits at the root only) and a group turned by a
  * rotation other than 0 (a flow stacks axis-aligned boxes, and the group's turn
  * stands for its children as a whole). What the object holds is not looked at: an
- * upright group may hold a turned one. The one rule the paste, the clipboard check
- * and the command stacking objects into a flow all read.
+ * upright group may hold a turned one.
  *
  * @param object - The object to stack, as it would be stacked: a top-level object, not one inside it
  */
