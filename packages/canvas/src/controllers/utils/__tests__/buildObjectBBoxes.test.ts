@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
 import { calcFrameKeyPoints, calcPolyKeyPoints } from "@jiscribe/geometry";
 import type { FrameKeyPoints, TransformedFrame } from "@jiscribe/geometry";
 import { describe, it, expect } from "vitest";
@@ -30,7 +31,12 @@ const poly = (
 ): ObjectState => ({ id, type: "polyline", points }) as unknown as ObjectState;
 
 const group = (id: string, childIds: string[]): ObjectState =>
-	({ id, type: "group", childIds }) as unknown as ObjectState;
+	({
+		id,
+		type: "group",
+		features: GroupFeatures,
+		childIds,
+	}) as unknown as ObjectState;
 
 const connector = (id: string): ObjectState =>
 	({

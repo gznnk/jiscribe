@@ -1,14 +1,14 @@
 import type { Point } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../states/objects/base/ObjectState";
-import { isContainerState } from "../../states/utils/containerState";
+import { isParentState } from "../../states/utils/parentState";
 import type { ObjectBehaviorRegistry } from "../gestures/registry/ObjectBehaviorRegistry";
 
 /**
- * Moves an object and, when it is a container (a group, a flow), all of its descendants (including nested groups) by delta.
+ * Moves an object and, when it is a parent (a group, a flow), all of its descendants (including nested groups) by delta.
  *
  * Every node is translated uniformly through its registered moveByDelta (no per-shape branching);
- * only the descendant traversal is container-specific, and this is the single place that propagates a
+ * only the descendant traversal is parent-specific, and this is the single place that propagates a
  * move down the containment tree.
  *
  * Reads always come from srcObjects (the pristine source) and writes go to dstObjects, so an
@@ -37,8 +37,8 @@ export function moveObjectTree(
 		dstObjects[id] = moveByDeltaFn(src, delta);
 	}
 
-	// Propagate to descendants: only containers own a containment subtree.
-	if (isContainerState(src)) {
+	// Propagate to descendants: only parents own a subtree.
+	if (isParentState(src)) {
 		for (const childId of src.childIds) {
 			moveObjectTree(childId, srcObjects, dstObjects, delta, objectBehavior);
 		}

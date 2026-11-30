@@ -1,4 +1,6 @@
 import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
+import { FlowFeatures } from "@jiscribe/doc/model/objects/primitives/flow/FlowDoc";
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
 import {
 	calcInverseAffineTransformedPoint,
 	degreesToRadians,
@@ -128,6 +130,7 @@ const group = (id: string, childIds: string[]): GroupState =>
 	({
 		id,
 		type: "group",
+		features: GroupFeatures,
 		childIds,
 		cx: 0,
 		cy: 0,
@@ -505,6 +508,7 @@ describe("resolveLabelBackdrops", () => {
 		const flow = {
 			...frame("flow-1", 100, 100, 300, 300),
 			type: "flow",
+			features: FlowFeatures,
 			childIds: ["shape"],
 		} as unknown as ObjectState;
 

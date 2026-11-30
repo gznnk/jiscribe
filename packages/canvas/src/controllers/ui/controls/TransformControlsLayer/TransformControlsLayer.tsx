@@ -5,7 +5,7 @@ import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
 import { isGroupState } from "../../../../states/objects/primitives/group/GroupState";
 import { isTextState } from "../../../../states/objects/primitives/text/TextState";
-import { findParentFlow } from "../../../../states/utils/containerState";
+import { findParentFlow } from "../../../../states/utils/parentState";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
 import { includesUnturnableInFlow } from "../../../utils/flowSelectionRules";

@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
@@ -668,6 +669,7 @@ describe("CanvasEventHandler", () => {
 					group: {
 						id: "group",
 						type: "group",
+						features: GroupFeatures,
 						childIds: ["child", "sibling"],
 					},
 					child: { ...child, parentId: "group" },
@@ -692,6 +694,7 @@ describe("CanvasEventHandler", () => {
 					group: {
 						id: "group",
 						type: "group",
+						features: GroupFeatures,
 						childIds: ["child", "sibling"],
 					},
 					child: { ...makeTextRect("child", ""), parentId: "group" },

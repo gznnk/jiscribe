@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 
 import type { ObjectPartKindRegistry } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import { isGroupState } from "../../../../../states/objects/primitives/group/GroupState";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
 import { useCanvasRegistries } from "../../../../registries/CanvasRegistriesContext";
 import { getSelectedConnectorId } from "../../../../selection/readers/getSelectedConnectorId";
@@ -100,12 +101,12 @@ const collectSelectionSections = (
 		if (!obj) {
 			continue;
 		}
-		if (obj.type !== "group") {
+		if (!isGroupState(obj)) {
 			selectedTypes.add(obj.type);
 		} else {
 			for (const descId of collectDescendantIds(id, objects)) {
 				const desc = objects[descId];
-				if (desc && desc.type !== "group") {
+				if (desc && !isGroupState(desc)) {
 					selectedTypes.add(desc.type);
 				}
 			}

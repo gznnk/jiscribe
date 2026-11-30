@@ -1,3 +1,6 @@
+import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
+
+import { readStateChildrenKind } from "./readStateChildrenKind";
 import type { ObjectState } from "../objects/base/ObjectState";
 import { isConnectorState } from "../objects/connector/ConnectorState";
 import { isFlowState } from "../objects/primitives/flow/FlowState";
@@ -6,18 +9,18 @@ import { isGroupState } from "../objects/primitives/group/GroupState";
 import type { GroupState } from "../objects/primitives/group/GroupState";
 
 /** A state holding other objects: a group (`features.children: "free"`) or a flow (`"flow"`). */
-export type ContainerState = GroupState | FlowState;
+export type ParentState = GroupState | FlowState;
 
 /**
- * Whether a value is a container's state, the two built-in types holding
+ * Whether a value is a parent's state, one of the two built-in types holding
  * objects (createCanvasRegistries refuses any other type declaring
  * `features.children`). For a walk that goes into whatever holds objects; a
  * rule that is a group's alone (its frame, the selection folding into it) asks
  * isGroupState.
  *
- * @param value - Any value; a container is recognised by its `type` and a `childIds` array
+ * @param value - Any value; a parent is recognised by its `features.children` and a `childIds` array, so one carrying no features is not a parent
  */
-export const isContainerState = (value: unknown): value is ContainerState =>
+export const isParentState = (value: unknown): value is ParentState =>
 	isGroupState(value) || isFlowState(value);
 
 /**
@@ -66,27 +69,42 @@ export const findAncestorFlowId = (
 };
 
 /**
- * A copy of a container holding other children, for the writers that take a
- * child out of a container, put one in or reorder them.
+ * A copy of a parent holding other children, for the writers that take a child
+ * out of a parent, put one in or reorder them.
  *
- * @param container - The group or flow to copy; not modified
+ * @param parent - The group or flow to copy; not modified
  * @param childIds - Its new children, in drawing (and, for a flow, stacking) order
  */
-export const withChildIds = <TContainer extends ContainerState>(
-	container: TContainer,
+export const withChildIds = <TParent extends ParentState>(
+	parent: TParent,
 	childIds: string[],
-): TContainer => ({ ...container, childIds });
+): TParent => ({ ...parent, childIds });
 
 /**
- * Whether a flow can stack the object: anything but a connector (it follows the
- * objects it joins), a flow (a flow sits at the root only) and a group turned by a
- * rotation other than 0 (a flow stacks axis-aligned boxes, and the group's turn
- * stands for its children as a whole). What the object holds is not looked at: an
- * upright group may hold a turned one.
+ * Whether a flow can stack the object, given how its type holds children:
+ * anything but a connector (it follows the objects it joins), a flow (a flow sits
+ * at the root only) and a group turned by a rotation other than 0 (a flow stacks
+ * axis-aligned boxes, and the group's turn stands for its children as a whole).
+ * What the object holds is not looked at: an upright group may hold a turned one.
+ *
+ * @param object - The object to stack, as it would be stacked: a top-level object, not one inside it; its `rotation` is read only when `childrenKind` is "free"
+ * @param childrenKind - How the object's type holds children: "free" for a group, "flow" for a flow, undefined for a leaf. isStackableInFlow passes the stamped `features`; an untrusted record passes what the canvas's registry says of its type
+ */
+export const isStackableInFlowAs = (
+	object: ObjectState,
+	childrenKind: ObjectFeatures["children"],
+): boolean =>
+	!isConnectorState(object) &&
+	childrenKind !== "flow" &&
+	!(
+		childrenKind === "free" && (object as { rotation?: unknown }).rotation !== 0
+	);
+
+/**
+ * Whether a flow can stack the object (isStackableInFlowAs), its children kind
+ * read off the `features` stamped on it.
  *
  * @param object - The object to stack, as it would be stacked: a top-level object, not one inside it
  */
 export const isStackableInFlow = (object: ObjectState): boolean =>
-	!isConnectorState(object) &&
-	!isFlowState(object) &&
-	!(isGroupState(object) && object.rotation !== 0);
+	isStackableInFlowAs(object, readStateChildrenKind(object));

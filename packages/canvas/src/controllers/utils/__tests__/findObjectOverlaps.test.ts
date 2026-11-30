@@ -1,3 +1,5 @@
+import { FlowFeatures } from "@jiscribe/doc/model/objects/primitives/flow/FlowDoc";
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
@@ -81,6 +83,7 @@ describe("findObjectOverlaps", () => {
 			{
 				id: "g1",
 				type: "group",
+				features: GroupFeatures,
 				childIds: ["a", "b"],
 			} as unknown as GroupState,
 		]);
@@ -116,6 +119,7 @@ describe("findObjectOverlaps", () => {
 		const flow = {
 			...rect("flow-1", 200, 200, 400, 400),
 			type: "flow",
+			features: FlowFeatures,
 			rotation: 0,
 			childIds: ["inner", "group-1"],
 		} as unknown as ObjectState;
@@ -125,6 +129,7 @@ describe("findObjectOverlaps", () => {
 			{
 				...rect("group-1", 300, 300),
 				type: "group",
+				features: GroupFeatures,
 				childIds: ["grouped"],
 				parentId: "flow-1",
 			} as unknown as GroupState,

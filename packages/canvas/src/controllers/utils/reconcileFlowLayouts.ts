@@ -13,7 +13,7 @@ import { readDraggedGroupBoxes } from "./readDraggedGroupBoxes";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isFlowState } from "../../states/objects/primitives/flow/FlowState";
 import type { ObjectContentResizerRegistry } from "../../states/registry/ObjectContentResizerRegistry";
-import { findAncestorFlowId } from "../../states/utils/containerState";
+import { findAncestorFlowId } from "../../states/utils/parentState";
 import { settleFlowState } from "../../states/utils/settleFlowState";
 import type { CanvasControllerState } from "../CanvasTypes";
 
@@ -51,6 +51,24 @@ const collectAffectedFlowIds = (
 };
 
 /**
+ * Whether a root list holds a flow, by the array itself: a flow stands at the
+ * root only, so adding or removing one hands the state a new `rootIds`, and
+ * nothing writes into a state's `rootIds` in place.
+ */
+const holdsFlowByRootIds = new WeakMap<readonly string[], boolean>();
+
+/** Whether the state holds a flow, walking its root list the first time that list is seen. */
+const holdsFlow = (state: CanvasControllerState): boolean => {
+	const cached = holdsFlowByRootIds.get(state.rootIds);
+	if (cached !== undefined) {
+		return cached;
+	}
+	const holds = state.rootIds.some((id) => isFlowState(state.objects[id]));
+	holdsFlowByRootIds.set(state.rootIds, holds);
+	return holds;
+};
+
+/**
  * Settles every flow a transition may have changed the stack of (settleFlowState):
  * a flow written itself, and the flow above each object written, added or removed,
  * a group's member at any depth included. The text a flow holds is put at its inner
@@ -75,7 +93,8 @@ export const reconcileFlowLayouts = (
 	previousState: CanvasControllerState,
 	contentResizer: ObjectContentResizerRegistry,
 ): CanvasControllerState => {
-	if (state.objects === previousState.objects) {
+	// Only the flows of `state` are restacked, so one holding none has nothing to settle.
+	if (state.objects === previousState.objects || !holdsFlow(state)) {
 		return state;
 	}
 

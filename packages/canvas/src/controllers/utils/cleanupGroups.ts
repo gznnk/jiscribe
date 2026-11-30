@@ -1,11 +1,8 @@
 import { isDissolvingIntoTurnedFlowChild } from "./flowSelectionRules";
 import { updateGroupBounds } from "./updateGroupBounds";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
-import type { GroupState } from "../../states/objects/primitives/group/GroupState";
-import {
-	isContainerState,
-	withChildIds,
-} from "../../states/utils/containerState";
+import { isGroupState } from "../../states/objects/primitives/group/GroupState";
+import { isParentState, withChildIds } from "../../states/utils/parentState";
 import type { CanvasControllerState } from "../CanvasTypes";
 
 /**
@@ -32,7 +29,7 @@ export const cleanupGroups = (
 
 	// Collect all groups as cleanup candidates
 	for (const [id, obj] of Object.entries(updatedObjects)) {
-		if (obj?.type === "group") {
+		if (isGroupState(obj)) {
 			groupsToProcess.add(id);
 		}
 	}
@@ -43,8 +40,8 @@ export const cleanupGroups = (
 		hasChanges = false;
 
 		for (const groupId of groupsToProcess) {
-			const group = updatedObjects[groupId] as GroupState | undefined;
-			if (!group || group.type !== "group") {
+			const group = updatedObjects[groupId];
+			if (!isGroupState(group)) {
 				groupsToProcess.delete(groupId);
 				continue;
 			}
@@ -57,9 +54,9 @@ export const cleanupGroups = (
 				groupsToProcess.delete(groupId);
 
 				if (group.parentId != null) {
-					// Remove from the parent container
+					// Remove from the parent
 					const parent = updatedObjects[group.parentId];
-					if (isContainerState(parent)) {
+					if (isParentState(parent)) {
 						updatedObjects[group.parentId] = withChildIds(
 							parent,
 							parent.childIds.filter((cid: string) => cid !== groupId),
@@ -106,9 +103,9 @@ export const cleanupGroups = (
 				}
 
 				if (group.parentId != null) {
-					// Move the child into the parent container
+					// Move the child into the parent
 					const parent = updatedObjects[group.parentId];
-					if (isContainerState(parent)) {
+					if (isParentState(parent)) {
 						updatedObjects[group.parentId] = withChildIds(
 							parent,
 							parent.childIds.map((cid: string) =>

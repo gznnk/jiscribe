@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
@@ -69,7 +70,7 @@ describe("hasSelectedLabelText", () => {
 			hasSelectedLabelText({
 				selection: selectionOf(["g"]),
 				objects: objectsOf(
-					{ id: "g", type: "group", childIds: ["a"] },
+					{ id: "g", type: "group", features: GroupFeatures, childIds: ["a"] },
 					captioned("a", "Web", "g"),
 				),
 			}),

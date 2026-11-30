@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
 import { describe, it, expect } from "vitest";
 
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
@@ -10,7 +11,13 @@ const rect = (id: string, parentId?: string): RectState =>
 	({ id, type: "rect", parentId }) as RectState;
 
 const group = (id: string, childIds: string[], parentId?: string): GroupState =>
-	({ id, type: "group", childIds, parentId }) as unknown as GroupState;
+	({
+		id,
+		type: "group",
+		features: GroupFeatures,
+		childIds,
+		parentId,
+	}) as unknown as GroupState;
 
 describe("findLowestCommonAncestor", () => {
 	// ─── no common ancestor (root-level siblings) ────────────────────────────────

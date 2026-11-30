@@ -1,5 +1,5 @@
 import type { CanvasState } from "../../../../../states/canvas/CanvasState";
-import type { GroupState } from "../../../../../states/objects/primitives/group/GroupState";
+import { isGroupState } from "../../../../../states/objects/primitives/group/GroupState";
 import { getTopLevelSelectedIds } from "../../../../utils/getTopLevelSelectedIds";
 
 /**
@@ -73,11 +73,11 @@ export function autoSelectParentGroups(
 		}
 
 		const group = state.objects[groupId];
-		if (!group || group.type !== "group") {
+		if (!isGroupState(group)) {
 			continue;
 		}
 
-		const { childIds } = group as GroupState;
+		const { childIds } = group;
 		if (childIds.length === 0) {
 			continue;
 		}

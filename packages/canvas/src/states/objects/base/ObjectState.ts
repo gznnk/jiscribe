@@ -7,7 +7,7 @@ export type ObjectState = {
 	id: string;
 	type: ObjectType;
 	/**
-	 * ID of the parent container: a group, or the flow stacking it.
+	 * ID of the parent: a group, or the flow stacking it.
 	 * Undefined if the object is at the root level (or is a top-level connector).
 	 */
 	parentId?: string;

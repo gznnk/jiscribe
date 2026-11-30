@@ -4,6 +4,7 @@ import { hasLabelFill } from "@jiscribe/doc/model/objects/types/text/TextType";
 import { collectDescendantIds } from "./collectDescendantIds";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import type { TextStyleState } from "../../states/objects/base/TextStyleState";
+import { isGroupState } from "../../states/objects/primitives/group/GroupState";
 import { readTextSlot } from "../../states/objects/types/TextSlots";
 import type { CanvasControllerState } from "../CanvasTypes";
 
@@ -35,7 +36,7 @@ export const hasSelectedLabelText = (
 	return selection.selection.objectIds.some(
 		(id) =>
 			holdsLabelText(objects[id]) ||
-			(objects[id]?.type === "group" &&
+			(isGroupState(objects[id]) &&
 				collectDescendantIds(id, objects).some((descendantId) =>
 					holdsLabelText(objects[descendantId]),
 				)),

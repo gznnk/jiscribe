@@ -1,12 +1,14 @@
 import type { Point } from "@jiscribe/geometry";
 
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { isConnectorState } from "../../../states/objects/connector/ConnectorState";
 import { isFlowState } from "../../../states/objects/primitives/flow/FlowState";
+import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
 import {
 	findParentFlow,
 	isStackableInFlow,
 	withChildIds,
-} from "../../../states/utils/containerState";
+} from "../../../states/utils/parentState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { ClipboardData } from "../../commands/selection/ClipboardData";
 import {
@@ -152,27 +154,30 @@ export const handlePaste = (
 	data: ClipboardData,
 	registries: ICanvasRegistries,
 ): CanvasControllerState => {
-	const { offset, step } = computePastePlacement(state, data);
+	// Re-stamp the features descriptor from this canvas's own registry before
+	// anything reads the objects: which of them hold children is read off it. The
+	// clipboard is untrusted external input, so a carried features must not be
+	// trusted; re-stamping also restores the shared reference identity that a
+	// JSON round trip breaks (see ObjectState.features). The clones inherit it.
+	const stampedObjects: Record<string, ObjectState> = {};
+	for (const [id, object] of Object.entries(data.objects)) {
+		stampedObjects[id] = {
+			...object,
+			features: registries.objectMapper.getFeatures(object.type),
+		};
+	}
+	const stampedData: ClipboardData = { ...data, objects: stampedObjects };
+
+	const { offset, step } = computePastePlacement(state, stampedData);
 
 	// data.rootIds is a z-ordered top-level array mixing objects and connectors.
 	// cloneObjects returns new IDs in the same order, so we can push them to the front (end of rootIds) as-is.
 	const { newObjects, newTopLevelIds } = cloneObjects(
-		data.rootIds,
-		data.objects,
+		stampedData.rootIds,
+		stampedData.objects,
 		offset,
 		registries.objectBehavior,
 	);
-
-	// Re-stamp the features descriptor from this canvas's own registry. The
-	// clipboard is untrusted external input, so a carried features must not be
-	// trusted; re-stamping also restores the shared reference identity that a
-	// JSON round trip breaks (see ObjectState.features).
-	for (const [newId, newObj] of Object.entries(newObjects)) {
-		newObjects[newId] = {
-			...newObj,
-			features: registries.objectMapper.getFeatures(newObj.type),
-		};
-	}
 
 	const mergedObjects = { ...state.objects, ...newObjects };
 
@@ -181,7 +186,7 @@ export const handlePaste = (
 		(id) => mergedObjects[id]?.type !== "connector",
 	);
 
-	const flowTarget = resolveFlowPasteTarget(state, data);
+	const flowTarget = resolveFlowPasteTarget(state, stampedData);
 	let rootIds = [...state.rootIds, ...newTopLevelIds];
 	if (flowTarget !== null) {
 		const flow = mergedObjects[flowTarget.flowId];
@@ -221,8 +226,8 @@ export const handlePaste = (
 	// missing frame. Deriving via calculateGroupOrientedBounds restores the
 	// GroupState invariant (width/height >= MIN_GROUP_DIMENSION) — issue #35.
 	// For clipboards produced by CopyCommand this is an idempotent no-op.
-	const pastedGroupIds = newTopLevelIds.filter(
-		(newId) => nextState.objects[newId]?.type === "group",
+	const pastedGroupIds = newTopLevelIds.filter((newId) =>
+		isGroupState(nextState.objects[newId]),
 	);
 	const pastedState = updateGroupBoundsFromRoots(nextState, pastedGroupIds);
 

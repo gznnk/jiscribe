@@ -1,7 +1,4 @@
-﻿import {
-	isContainerState,
-	withChildIds,
-} from "../../../states/utils/containerState";
+﻿import { isParentState, withChildIds } from "../../../states/utils/parentState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { EMPTY_SELECTION } from "../../selection/CanvasSelection";
@@ -131,7 +128,7 @@ const deleteSelectedObjects = (
 		}
 		idsToDelete.add(id);
 		const obj = state.objects[id];
-		if (isContainerState(obj)) {
+		if (isParentState(obj)) {
 			for (const childId of obj.childIds) {
 				collectIds(childId);
 			}
@@ -162,7 +159,7 @@ const deleteSelectedObjects = (
 		const obj = state.objects[id];
 		if (obj?.parentId != null && !idsToDelete.has(obj.parentId)) {
 			const parent = updatedObjects[obj.parentId];
-			if (isContainerState(parent)) {
+			if (isParentState(parent)) {
 				updatedObjects[obj.parentId] = withChildIds(
 					parent,
 					parent.childIds.filter((childId) => childId !== id),

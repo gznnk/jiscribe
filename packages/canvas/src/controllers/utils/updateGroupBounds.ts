@@ -2,6 +2,7 @@ import type { Point } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import type { GroupState } from "../../states/objects/primitives/group/GroupState";
+import { isGroupState } from "../../states/objects/primitives/group/GroupState";
 import { calculateGroupOrientedBounds } from "../../states/utils/calculateGroupOrientedBounds";
 
 /**
@@ -18,7 +19,7 @@ export function updateGroupBounds(
 	pointCache?: Map<string, Point[]>,
 ): GroupState | undefined {
 	const group = objects[groupId];
-	if (!group || group.type !== "group") {
+	if (!isGroupState(group)) {
 		return undefined;
 	}
 
@@ -29,7 +30,7 @@ export function updateGroupBounds(
 	// frame in that case: resetting to a zero-size frame at the origin would
 	// break the GroupState invariant (width/height > 0) and flash a bogus frame.
 	if (!bounds) {
-		return group as GroupState;
+		return group;
 	}
 
 	return {

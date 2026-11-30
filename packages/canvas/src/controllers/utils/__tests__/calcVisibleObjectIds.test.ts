@@ -1,3 +1,5 @@
+import { FlowFeatures } from "@jiscribe/doc/model/objects/primitives/flow/FlowDoc";
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
 import type { Point } from "@jiscribe/geometry";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -53,7 +55,12 @@ const rect = (
 	}) as unknown as ObjectState;
 
 const group = (id: string, childIds: string[]): GroupState =>
-	({ id, type: "group", childIds }) as unknown as GroupState;
+	({
+		id,
+		type: "group",
+		features: GroupFeatures,
+		childIds,
+	}) as unknown as GroupState;
 
 const poly = (
 	id: string,
@@ -661,6 +668,7 @@ describe("calcVisibleObjectIds", () => {
 		const flow = {
 			...rect("flow-1", off, off, 400, 400),
 			type: "flow",
+			features: FlowFeatures,
 			childIds: ["on-screen-child"],
 		} as unknown as ObjectState;
 		// On screen, while the flow it sits in is off it.

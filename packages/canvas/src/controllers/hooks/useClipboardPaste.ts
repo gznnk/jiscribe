@@ -4,6 +4,7 @@ import type { ObjectStateValidatorRegistry } from "../../states/registry/ObjectS
 import {
 	type ClipboardData,
 	isClipboardData,
+	type ReadChildrenKindOfType,
 } from "../commands/selection/ClipboardData";
 import type { CanvasAction } from "../reducer/CanvasActions";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
@@ -24,13 +25,16 @@ export const enqueueClipboardPaste = (
 	internalClipboard: ClipboardData | null,
 	dispatch: Dispatch<CanvasAction>,
 	objectStateValidator: ObjectStateValidatorRegistry,
+	readChildrenKindOfType: ReadChildrenKindOfType,
 ): Promise<void> => {
 	const runPaste = async () => {
 		let data = null;
 		try {
 			const text = await navigator.clipboard.readText();
 			const parsed: unknown = JSON.parse(text);
-			if (isClipboardData(parsed, objectStateValidator)) {
+			if (
+				isClipboardData(parsed, objectStateValidator, readChildrenKindOfType)
+			) {
 				data = parsed;
 			}
 		} catch {
@@ -75,7 +79,11 @@ export const useClipboardPaste = (
 	// Held in a ref so the FIFO guarantee survives handlePaste re-creation
 	// (internalClipboard changes remake the callback, but the chain must span them).
 	const pasteChainRef = useRef<Promise<void>>(Promise.resolve());
-	const { objectStateValidator } = registries;
+	const { objectStateValidator, objectMapper } = registries;
+	const readChildrenKindOfType = useCallback<ReadChildrenKindOfType>(
+		(type) => objectMapper.getFeatures(type)?.children,
+		[objectMapper],
+	);
 
 	const handlePaste = useCallback(
 		() =>
@@ -84,8 +92,9 @@ export const useClipboardPaste = (
 				internalClipboard,
 				dispatch,
 				objectStateValidator,
+				readChildrenKindOfType,
 			),
-		[dispatch, internalClipboard, objectStateValidator],
+		[dispatch, internalClipboard, objectStateValidator, readChildrenKindOfType],
 	);
 
 	return handlePaste;

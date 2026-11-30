@@ -118,11 +118,8 @@ export function determineClickSelection(
 			// 1. The clicked item is a direct child of this ancestor (parent.childIds.includes(id))
 			// 2. AND this ancestor has other selected children
 			const parentWithSelectedSibling = ancestors.find((ancestorId) => {
-				const parent = canvasState.objects[ancestorId];
-				if (!parent || parent.type !== "group") {
-					return false;
-				}
-				const group = parent as GroupState;
+				// getGroupAncestors lists groups only.
+				const group = canvasState.objects[ancestorId] as GroupState;
 				// Check if clicked item is direct child of this group
 				const isDirectChild = group.childIds.includes(id);
 				// Check if this group has other selected children
@@ -156,11 +153,7 @@ export function determineClickSelection(
 					const reversedAncestors = [...ancestors].reverse();
 					const commonAncestorIdx = reversedAncestors.findIndex(
 						(ancestorId) => {
-							const ancestor = canvasState.objects[ancestorId];
-							if (!ancestor || ancestor.type !== "group") {
-								return false;
-							}
-							const group = ancestor as GroupState;
+							const group = canvasState.objects[ancestorId] as GroupState;
 							// Check if this ancestor contains any selected items (at any depth)
 							return hasSelectedDescendants(
 								canvasState,

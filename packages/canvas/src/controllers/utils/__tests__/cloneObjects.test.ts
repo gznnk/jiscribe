@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
 import { describe, it, expect } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
@@ -16,7 +17,14 @@ describe("cloneObjects", () => {
 		const { newObjects, newTopLevelIds, idRemap } = cloneObjects(
 			["G"],
 			objects({
-				G: { id: "G", type: "group", cx: 0, cy: 0, childIds: ["C"] },
+				G: {
+					id: "G",
+					type: "group",
+					features: GroupFeatures,
+					cx: 0,
+					cy: 0,
+					childIds: ["C"],
+				},
 				C: { id: "C", type: "rect", parentId: "G" },
 			}),
 			ZERO,
@@ -55,7 +63,14 @@ describe("cloneObjects", () => {
 		const { newObjects, idRemap } = cloneObjects(
 			["G"],
 			objects({
-				G: { id: "G", type: "group", cx: 0, cy: 0, childIds: ["C", "MISSING"] },
+				G: {
+					id: "G",
+					type: "group",
+					features: GroupFeatures,
+					cx: 0,
+					cy: 0,
+					childIds: ["C", "MISSING"],
+				},
 				C: { id: "C", type: "rect", parentId: "G" },
 			}),
 			ZERO,

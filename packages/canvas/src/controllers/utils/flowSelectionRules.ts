@@ -8,7 +8,7 @@ import {
 	findAncestorFlowId,
 	findParentFlow,
 	isStackableInFlow,
-} from "../../states/utils/containerState";
+} from "../../states/utils/parentState";
 import type { CanvasControllerState } from "../CanvasTypes";
 import type { TransformProperty } from "../reducer/CanvasActions";
 

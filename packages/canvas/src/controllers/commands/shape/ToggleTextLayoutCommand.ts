@@ -1,7 +1,7 @@
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { TextState } from "../../../states/objects/primitives/text/TextState";
 import { isTextState } from "../../../states/objects/primitives/text/TextState";
-import { findParentFlow } from "../../../states/utils/containerState";
+import { findParentFlow } from "../../../states/utils/parentState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { ExecutableCommand } from "../CommandTypes";
 

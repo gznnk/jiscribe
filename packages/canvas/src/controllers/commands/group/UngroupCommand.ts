@@ -1,9 +1,8 @@
 ﻿import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
-import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import {
-	type ContainerState,
+	type ParentState,
 	withChildIds,
-} from "../../../states/utils/containerState";
+} from "../../../states/utils/parentState";
 import { createMultiSelectGroup } from "../../selection/readers/createMultiSelectGroup";
 import { closeStencilPopups } from "../../utils/closeStencilPopups";
 import { isDissolvingIntoTurnedFlowChild } from "../../utils/flowSelectionRules";
@@ -41,8 +40,8 @@ export const UngroupCommand: ExecutableCommand = {
 		const promotedChildIds: string[] = [];
 
 		for (const groupId of state.selection.objectIds) {
-			const group = updatedObjects[groupId] as GroupState;
-			if (!group || group.type !== "group") {
+			const group = updatedObjects[groupId];
+			if (!isGroupState(group)) {
 				continue;
 			}
 
@@ -62,7 +61,7 @@ export const UngroupCommand: ExecutableCommand = {
 			if (parentId != null) {
 				// Group is inside another group, or stacked in a flow: the children take
 				// its place in the parent's childIds, in the order the group held them
-				const parent = updatedObjects[parentId] as ContainerState;
+				const parent = updatedObjects[parentId] as ParentState;
 				updatedObjects[parentId] = withChildIds(
 					parent,
 					parent.childIds.flatMap((id) => (id === groupId ? childIds : [id])),

@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
@@ -7,6 +8,14 @@ import { resolveGroupingCommandId } from "../resolveGroupingCommandId";
 
 const objectOf = (id: string, type: string): ObjectState =>
 	({ id, type }) as unknown as ObjectState;
+
+const groupOf = (id: string, childIds: string[] = []): ObjectState =>
+	({
+		id,
+		type: "group",
+		features: GroupFeatures,
+		childIds,
+	}) as unknown as ObjectState;
 
 const makeState = (
 	selectedIds: string[],
@@ -18,18 +27,15 @@ const makeState = (
 
 describe("resolveGroupingCommandId", () => {
 	it("ungroups a sole selected group", () => {
-		expect(
-			resolveGroupingCommandId(makeState(["g1"], [objectOf("g1", "group")])),
-		).toBe("ungroup");
+		expect(resolveGroupingCommandId(makeState(["g1"], [groupOf("g1")]))).toBe(
+			"ungroup",
+		);
 	});
 
 	it("groups a multi-selection, even one holding a group", () => {
 		expect(
 			resolveGroupingCommandId(
-				makeState(
-					["g1", "r1"],
-					[objectOf("g1", "group"), objectOf("r1", "rect")],
-				),
+				makeState(["g1", "r1"], [groupOf("g1"), objectOf("r1", "rect")]),
 			),
 		).toBe("group");
 	});

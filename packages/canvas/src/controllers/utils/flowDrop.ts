@@ -11,7 +11,7 @@ import { calcStateRotatedBounds } from "../../states/utils/calcStateRotatedBound
 import {
 	findParentFlow,
 	isStackableInFlow,
-} from "../../states/utils/containerState";
+} from "../../states/utils/parentState";
 import type { FlowDropTarget } from "../CanvasTypes";
 
 /** What a move drag does about flows (classifyFlowDragEffect). */

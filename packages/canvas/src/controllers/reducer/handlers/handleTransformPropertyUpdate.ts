@@ -9,7 +9,10 @@ import {
 
 import type { TransformState } from "../../../states/objects/base/TransformState";
 import { isTransformState } from "../../../states/objects/base/TransformState";
-import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
+import {
+	type GroupState,
+	isGroupState,
+} from "../../../states/objects/primitives/group/GroupState";
 import { MIN_GROUP_DIMENSION } from "../../../states/utils/groupDimensions";
 import {
 	rotateChildren,
@@ -106,7 +109,7 @@ const resolveTransformTarget = (
 		frame: selectedObject,
 		selectedId,
 		isMultiSelect: false,
-		isGroupTarget: selectedObject.type === "group",
+		isGroupTarget: isGroupState(selectedObject),
 	};
 };
 
@@ -171,11 +174,11 @@ const applyResizedFrame = (
 	}
 	const updatedObject = { ...startObject, ...updatedFrame };
 	updatedObjects[selectedId] = updatedObject;
-	if (updatedObject.type === "group") {
+	if (isGroupState(startObject)) {
 		Object.assign(
 			updatedObjects,
 			transformChildren(
-				startObject as GroupState,
+				startObject,
 				updatedObject as GroupState,
 				updatedObject as GroupState,
 				srcObjects,
@@ -427,11 +430,11 @@ const applyStatedRotation = (
 	}
 	const updatedObject = { ...startObject, rotation: newRotation };
 	updatedObjects[selectedId] = updatedObject;
-	if (updatedObject.type === "group") {
+	if (isGroupState(startObject)) {
 		Object.assign(
 			updatedObjects,
 			rotateChildren(
-				startObject as GroupState,
+				startObject,
 				newRotation,
 				updatedObject as GroupState,
 				state.objects,

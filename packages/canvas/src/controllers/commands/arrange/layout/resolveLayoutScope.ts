@@ -21,8 +21,8 @@ import {
 import { isGroupState } from "../../../../states/objects/primitives/group/GroupState";
 import {
 	findParentFlow,
-	isContainerState,
-} from "../../../../states/utils/containerState";
+	isParentState,
+} from "../../../../states/utils/parentState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { sortObjectIdsByZOrder } from "../../../utils/sortObjectIdsByZOrder";
@@ -43,8 +43,8 @@ type SelfLoop = { connectorId: string; ownerId: string };
 export const MIN_LAYOUT_NODES = 2;
 
 /**
- * Every connector of the canvas, the root's first and then each container's children,
- * a container before what it holds, so the order never depends on insertion into `objects`.
+ * Every connector of the canvas, the root's first and then each parent's children,
+ * a parent before what it holds, so the order never depends on insertion into `objects`.
  */
 export const collectConnectorsInTreeOrder = (
 	state: CanvasControllerState,
@@ -55,7 +55,7 @@ export const collectConnectorsInTreeOrder = (
 			const object = state.objects[id];
 			if (isConnectorState(object)) {
 				connectors.push(object);
-			} else if (isContainerState(object)) {
+			} else if (isParentState(object)) {
 				visit(object.childIds);
 			}
 		}
@@ -64,14 +64,14 @@ export const collectConnectorsInTreeOrder = (
 	return connectors;
 };
 
-/** Every object's id in tree order: the root's back to front, a container before what it holds. */
+/** Every object's id in tree order: the root's back to front, a parent before what it holds. */
 const listIdsInTreeOrder = (state: CanvasControllerState): string[] => {
 	const ids: string[] = [];
 	const visit = (siblingIds: readonly string[]): void => {
 		for (const id of siblingIds) {
 			ids.push(id);
 			const object = state.objects[id];
-			if (isContainerState(object)) {
+			if (isParentState(object)) {
 				visit(object.childIds);
 			}
 		}

@@ -1,4 +1,5 @@
 import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
@@ -44,6 +45,7 @@ const makeGroup = (id: string, childIds: string[]): GroupState =>
 	({
 		id,
 		type: "group",
+		features: GroupFeatures,
 		childIds,
 		cx: 0,
 		cy: 0,

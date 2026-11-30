@@ -1,4 +1,4 @@
-import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
+import type { ParentState } from "../../../states/utils/parentState";
 import { isArrangeableSelection } from "../../utils/isArrangeableSelection";
 import { sortObjectIdsByZOrder } from "../../utils/sortObjectIdsByZOrder";
 import type { ExecutableCommand } from "../CommandTypes";
@@ -39,7 +39,7 @@ export const SendToBackCommand: ExecutableCommand = {
 			};
 		}
 
-		const parent = state.objects[commonParentId] as GroupState;
+		const parent = state.objects[commonParentId] as ParentState;
 		const updatedChildIds = parent.childIds.filter(
 			(id) => !selectedSet.has(id),
 		);

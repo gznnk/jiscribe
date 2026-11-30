@@ -1,3 +1,4 @@
+import { isGroupState } from "../../states/objects/primitives/group/GroupState";
 import type { CanvasControllerState } from "../CanvasTypes";
 
 /**
@@ -5,7 +6,7 @@ import type { CanvasControllerState } from "../CanvasTypes";
  * selection: `ungroup` for a sole selected group, `group` for anything else.
  * Whether the control is offered at all is isGroupingOffered's to say.
  *
- * @param state - Only `selection.objectIds` and the type of a sole selected object are read
+ * @param state - Only `selection.objectIds` and whether a sole selected object is a group (isGroupState) are read
  * @returns `"ungroup"` while exactly one object is selected and it is a group; `"group"` otherwise, an empty selection included
  */
 export const resolveGroupingCommandId = (
@@ -15,5 +16,5 @@ export const resolveGroupingCommandId = (
 	if (selectedIds.length !== 1) {
 		return "group";
 	}
-	return state.objects[selectedIds[0]]?.type === "group" ? "ungroup" : "group";
+	return isGroupState(state.objects[selectedIds[0]]) ? "ungroup" : "group";
 };

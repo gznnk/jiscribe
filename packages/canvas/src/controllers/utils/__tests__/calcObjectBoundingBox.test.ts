@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
@@ -30,7 +31,12 @@ const rect = (
 	}) as unknown as ObjectState;
 
 const group = (id: string, childIds: string[]): GroupState =>
-	({ id, type: "group", childIds }) as unknown as GroupState;
+	({
+		id,
+		type: "group",
+		features: GroupFeatures,
+		childIds,
+	}) as unknown as GroupState;
 
 const poly = (
 	id: string,

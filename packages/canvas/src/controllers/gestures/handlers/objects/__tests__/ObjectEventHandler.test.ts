@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
 import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/rect/RectDoc";
 import { describe, expect, it } from "vitest";
 
@@ -994,6 +995,7 @@ describe("ObjectEventHandler - move preview", () => {
 		const group = {
 			id: "group-1",
 			type: "group",
+			features: GroupFeatures,
 			cx: 0,
 			cy: 0,
 			width: 30,

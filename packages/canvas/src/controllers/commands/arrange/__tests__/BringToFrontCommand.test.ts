@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
@@ -21,7 +22,13 @@ const makeRect = (id: string, parentId?: string): ObjectState =>
 	({ id, type: "rect", parentId }) as ObjectState;
 
 const makeGroup = (id: string, childIds: string[]): GroupState =>
-	({ id, type: "group", parentId: undefined, childIds }) as GroupState;
+	({
+		id,
+		type: "group",
+		features: GroupFeatures,
+		parentId: undefined,
+		childIds,
+	}) as GroupState;
 
 describe("BringToFrontCommand", () => {
 	describe("selection at the root level", () => {

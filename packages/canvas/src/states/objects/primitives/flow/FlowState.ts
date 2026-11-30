@@ -1,6 +1,7 @@
 import type { FlowFeatures } from "@jiscribe/doc/model/objects/primitives/flow/FlowDoc";
 import type { Prettify } from "@jiscribe/utility-types";
 
+import { readStateChildrenKind } from "../../../utils/readStateChildrenKind";
 import type { TransformState } from "../../base/TransformState";
 import type { CreateObjectState } from "../../types/CreateObjectState";
 
@@ -34,14 +35,14 @@ export type FlowState = Prettify<
 >;
 
 /**
- * Whether a value is a flow's state.
+ * Whether a value is a flow's state: its features declare stacked children
+ * (`features.children: "flow"`) and it has a `childIds` array.
  *
- * @param value - Any value; a flow is recognised by its `type` and a `childIds` array
+ * @param value - Any value; one carrying no features is not a flow
  */
 export const isFlowState = (value: unknown): value is FlowState =>
+	readStateChildrenKind(value) === "flow" &&
 	typeof value === "object" &&
 	value !== null &&
-	"type" in value &&
-	value.type === "flow" &&
 	"childIds" in value &&
 	Array.isArray(value.childIds);

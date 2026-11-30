@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
 import { describe, it, expect } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
@@ -7,7 +8,12 @@ import { buildSelectedIdsWithDescendants } from "../buildSelectedIdsWithDescenda
 const rect = (id: string): ObjectState => ({ id, type: "rect" }) as ObjectState;
 
 const group = (id: string, childIds: string[]): GroupState =>
-	({ id, type: "group", childIds }) as unknown as GroupState;
+	({
+		id,
+		type: "group",
+		features: GroupFeatures,
+		childIds,
+	}) as unknown as GroupState;
 
 describe("buildSelectedIdsWithDescendants", () => {
 	it("empty selectedIds -> empty Set", () => {

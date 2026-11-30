@@ -5,7 +5,7 @@ import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { FlowState } from "../../../states/objects/primitives/flow/FlowState";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import type { TextState } from "../../../states/objects/primitives/text/TextState";
-import { withChildIds } from "../../../states/utils/containerState";
+import { withChildIds } from "../../../states/utils/parentState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import {
 	hasLayoutScope,

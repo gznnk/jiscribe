@@ -11,7 +11,7 @@ import {
 	writeRichTextSlot,
 } from "../../states/objects/types/TextSlots";
 import type { ObjectContentResizerRegistry } from "../../states/registry/ObjectContentResizerRegistry";
-import { findParentFlow } from "../../states/utils/containerState";
+import { findParentFlow } from "../../states/utils/parentState";
 import { settleFlowState } from "../../states/utils/settleFlowState";
 import type { CanvasControllerState } from "../CanvasTypes";
 

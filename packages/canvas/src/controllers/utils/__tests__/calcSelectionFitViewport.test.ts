@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
 import { describe, it, expect } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
@@ -34,6 +35,7 @@ const group = (id: string, childIds: string[]): ObjectState =>
 	({
 		id,
 		type: "group",
+		features: GroupFeatures,
 		cx: 0,
 		cy: 0,
 		width: 0,

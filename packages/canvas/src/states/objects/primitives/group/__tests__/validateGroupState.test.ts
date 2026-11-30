@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
 import { describe, expect, it } from "vitest";
 
 import { isValidGroupState } from "../validateGroupState";
@@ -5,6 +6,7 @@ import { isValidGroupState } from "../validateGroupState";
 const validGroup = {
 	id: "g1",
 	type: "group",
+	features: GroupFeatures,
 	rotation: 0,
 	scaleX: 1,
 	scaleY: 1,

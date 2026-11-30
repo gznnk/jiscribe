@@ -5,9 +5,9 @@ import { isFlowState } from "../../../states/objects/primitives/flow/FlowState";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import { calculateOrientedBoundsFromChildIds } from "../../../states/utils/calculateGroupOrientedBounds";
 import {
-	type ContainerState,
+	type ParentState,
 	withChildIds,
-} from "../../../states/utils/containerState";
+} from "../../../states/utils/parentState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { cleanupGroups } from "../../utils/cleanupGroups";
 import { closeStencilPopups } from "../../utils/closeStencilPopups";
@@ -120,7 +120,7 @@ export const GroupCommand: ExecutableCommand = {
 		for (const id of selectedIds) {
 			const parentId = state.objects[id]?.parentId;
 			if (parentId != null) {
-				const parent = updatedObjects[parentId] as ContainerState;
+				const parent = updatedObjects[parentId] as ParentState;
 				if (parent) {
 					updatedObjects[parentId] = withChildIds(
 						parent,
@@ -138,8 +138,7 @@ export const GroupCommand: ExecutableCommand = {
 			// ── The LCA is a flow: the members are its children, and the group is stacked
 			// where the first of them was ──────────────
 			const firstIndex = lca.childIds.findIndex((id) => selectedSet.has(id));
-			const remainingChildIds = (updatedObjects[lcaId] as ContainerState)
-				.childIds;
+			const remainingChildIds = (updatedObjects[lcaId] as ParentState).childIds;
 			const stackedIds = [...remainingChildIds];
 			stackedIds.splice(
 				lca.childIds.slice(0, firstIndex).filter((id) => !selectedSet.has(id))

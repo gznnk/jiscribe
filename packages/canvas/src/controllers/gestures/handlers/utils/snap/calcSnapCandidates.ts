@@ -3,6 +3,7 @@ import { calcKeyPointsBoundingBox } from "@jiscribe/geometry";
 import type { FrameKeyPoints } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
+import { isGroupState } from "../../../../../states/objects/primitives/group/GroupState";
 import type { SnapCandidate, SnapCandidates } from "../../../../CanvasTypes";
 
 /**
@@ -25,7 +26,7 @@ export const calcSnapCandidates = (
 	const yCandidates: SnapCandidate[] = [];
 
 	for (const [id, obj] of Object.entries(objects)) {
-		if (obj.type === "group") {
+		if (isGroupState(obj)) {
 			continue;
 		}
 		const keyPoints = keyPointsById[id];

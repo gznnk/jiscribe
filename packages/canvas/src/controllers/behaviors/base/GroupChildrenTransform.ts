@@ -1,5 +1,6 @@
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
+import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
 import type { ObjectBehaviorRegistry } from "../../gestures/registry/ObjectBehaviorRegistry";
 
 /**
@@ -40,11 +41,11 @@ export function transformChildren(
 		}
 
 		// If the child is a Group, recursively transform its children too
-		if (child.type === "group") {
+		if (isGroupState(child)) {
 			const nestedTransformed = transformChildren(
 				rootGroupStart,
 				rootGroupEnd,
-				child as GroupState,
+				child,
 				allObjects,
 				objectBehavior,
 			);
@@ -93,11 +94,11 @@ export function rotateChildren(
 		}
 
 		// If the child is a Group, recursively rotate its children too
-		if (child.type === "group") {
+		if (isGroupState(child)) {
 			const nestedRotated = rotateChildren(
 				rotationRootGroup,
 				endGroupRotation,
-				child as GroupState,
+				child,
 				allObjects,
 				objectBehavior,
 			);

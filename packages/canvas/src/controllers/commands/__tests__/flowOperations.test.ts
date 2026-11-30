@@ -1,4 +1,6 @@
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
+import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/rect/RectDoc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
@@ -105,11 +107,27 @@ describe("deleting inside a flow", () => {
 const copy = (state: CanvasControllerState): ClipboardData =>
 	run(state, "copy").internalClipboard as ClipboardData;
 
+/** The payload as a foreign clipboard may carry it: every object without its `features`. */
+const withoutFeatures = (
+	data: Omit<ClipboardData, "objects"> & {
+		objects: Record<string, Record<string, unknown>>;
+	},
+): unknown => ({
+	...data,
+	objects: Object.fromEntries(
+		Object.entries(data.objects).map(([id, object]) => {
+			const { features: _features, ...rest } = object;
+			return [id, rest];
+		}),
+	),
+});
+
 describe("the clipboard and flows", () => {
 	const isValid = (data: unknown) =>
 		isClipboardData(
 			JSON.parse(JSON.stringify(data)),
 			registries.objectStateValidator,
+			(type) => registries.objectMapper.getFeatures(type)?.children,
 		);
 
 	it("accepts a flow copied with its children", () => {
@@ -167,6 +185,71 @@ describe("the clipboard and flows", () => {
 		};
 
 		expect(isValid(stackingFlow)).toBe(false);
+		expect(isValid(turnedGroup)).toBe(false);
+	});
+
+	it("refuses a flow held by a group, and a flow stacking a turned group, when the payload carries no features", () => {
+		const data = copy(withSelection(["flow-1"]));
+		const heldFlow = withoutFeatures({
+			...data,
+			objects: {
+				...data.objects,
+				"rect-5": { ...data.objects["rect-4"], id: "rect-5" },
+				"flow-2": {
+					...data.objects["flow-1"],
+					id: "flow-2",
+					childIds: ["rect-5"],
+				},
+				"group-1": {
+					...data.objects["group-1"],
+					childIds: ["rect-2", "rect-3", "flow-2"],
+				},
+			},
+		});
+		const turnedGroup = withoutFeatures({
+			...data,
+			objects: {
+				...data.objects,
+				"group-1": { ...data.objects["group-1"], rotation: 30 },
+			},
+		});
+
+		expect(isValid(heldFlow)).toBe(false);
+		expect(isValid(turnedGroup)).toBe(false);
+	});
+
+	it("refuses a flow held by a group, and a flow stacking a turned group, whatever features the payload claims", () => {
+		const data = copy(withSelection(["flow-1"]));
+		const heldFlow = {
+			...data,
+			objects: {
+				...data.objects,
+				"rect-5": { ...data.objects["rect-4"], id: "rect-5" },
+				"flow-2": {
+					...data.objects["flow-1"],
+					id: "flow-2",
+					childIds: ["rect-5"],
+					features: GroupFeatures,
+				},
+				"group-1": {
+					...data.objects["group-1"],
+					childIds: ["rect-2", "rect-3", "flow-2"],
+				},
+			},
+		};
+		const turnedGroup = {
+			...data,
+			objects: {
+				...data.objects,
+				"group-1": {
+					...data.objects["group-1"],
+					rotation: 30,
+					features: RectFeatures,
+				},
+			},
+		};
+
+		expect(isValid(heldFlow)).toBe(false);
 		expect(isValid(turnedGroup)).toBe(false);
 	});
 

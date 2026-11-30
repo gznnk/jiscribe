@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
 import { describe, it, expect } from "vitest";
 
 import type { CanvasState } from "../../../../../../states/canvas/CanvasState";
@@ -15,6 +16,7 @@ describe("autoSelectParentGroups", () => {
 				"group-1": {
 					id: "group-1",
 					type: "group",
+					features: GroupFeatures,
 					childIds: ["rect-1", "rect-2"],
 				} as GroupState,
 				"rect-1": {
@@ -45,11 +47,13 @@ describe("autoSelectParentGroups", () => {
 				"group-a": {
 					id: "group-a",
 					type: "group",
+					features: GroupFeatures,
 					childIds: ["rect-1", "rect-2"],
 				} as GroupState,
 				"group-b": {
 					id: "group-b",
 					type: "group",
+					features: GroupFeatures,
 					childIds: ["rect-3", "rect-4"],
 				} as GroupState,
 				"rect-1": {
@@ -96,6 +100,7 @@ describe("autoSelectParentGroups", () => {
 				"group-1": {
 					id: "group-1",
 					type: "group",
+					features: GroupFeatures,
 					childIds: ["rect-1", "rect-2"],
 				} as GroupState,
 				"rect-1": {
@@ -122,6 +127,7 @@ describe("autoSelectParentGroups", () => {
 				"group-1": {
 					id: "group-1",
 					type: "group",
+					features: GroupFeatures,
 					childIds: ["rect-1", "rect-2", "rect-3"],
 				} as GroupState,
 				"rect-1": {
@@ -153,11 +159,13 @@ describe("autoSelectParentGroups", () => {
 				"group-1": {
 					id: "group-1",
 					type: "group",
+					features: GroupFeatures,
 					childIds: ["group-2", "rect-3"],
 				} as GroupState,
 				"group-2": {
 					id: "group-2",
 					type: "group",
+					features: GroupFeatures,
 					parentId: "group-1",
 					childIds: ["rect-1", "rect-2"],
 				} as GroupState,
@@ -205,6 +213,7 @@ describe("autoSelectParentGroups", () => {
 				"group-2": {
 					id: "group-2",
 					type: "group",
+					features: GroupFeatures,
 					childIds: [
 						"rect-in-group-2",
 						"ellipse-in-group-2",
@@ -225,6 +234,7 @@ describe("autoSelectParentGroups", () => {
 				"nested-group-in-group-2": {
 					id: "nested-group-in-group-2",
 					type: "group",
+					features: GroupFeatures,
 					parentId: "group-2",
 					childIds: ["rect-in-nested-group-2", "ellipse-in-nested-group-2"],
 				} as GroupState,
@@ -269,17 +279,20 @@ describe("autoSelectParentGroups", () => {
 				"group-1": {
 					id: "group-1",
 					type: "group",
+					features: GroupFeatures,
 					childIds: ["group-2", "rect-4"],
 				} as GroupState,
 				"group-2": {
 					id: "group-2",
 					type: "group",
+					features: GroupFeatures,
 					parentId: "group-1",
 					childIds: ["group-3", "rect-3"],
 				} as GroupState,
 				"group-3": {
 					id: "group-3",
 					type: "group",
+					features: GroupFeatures,
 					parentId: "group-2",
 					childIds: ["rect-1", "rect-2"],
 				} as GroupState,
@@ -331,11 +344,13 @@ describe("autoSelectParentGroups", () => {
 				"group-A": {
 					id: "group-A",
 					type: "group",
+					features: GroupFeatures,
 					childIds: ["rect-a1", "rect-a2"],
 				} as GroupState,
 				"group-B": {
 					id: "group-B",
 					type: "group",
+					features: GroupFeatures,
 					childIds: ["rect-b1", "rect-b2"],
 				} as GroupState,
 				"rect-a1": {
@@ -398,11 +413,13 @@ describe("autoSelectParentGroups", () => {
 				"group-1": {
 					id: "group-1",
 					type: "group",
+					features: GroupFeatures,
 					childIds: ["group-1-1", "rect-1-2"],
 				} as GroupState,
 				"group-1-1": {
 					id: "group-1-1",
 					type: "group",
+					features: GroupFeatures,
 					parentId: "group-1",
 					childIds: ["rect-1-1-1", "rect-1-1-2"],
 				} as GroupState,
@@ -424,6 +441,7 @@ describe("autoSelectParentGroups", () => {
 				"group-2": {
 					id: "group-2",
 					type: "group",
+					features: GroupFeatures,
 					childIds: ["rect-2-1", "rect-2-2"],
 				} as GroupState,
 				"rect-2-1": {
@@ -485,11 +503,13 @@ describe("autoSelectParentGroups", () => {
 				"group-1": {
 					id: "group-1",
 					type: "group",
+					features: GroupFeatures,
 					childIds: ["group-2", "rect-top"],
 				} as GroupState,
 				"group-2": {
 					id: "group-2",
 					type: "group",
+					features: GroupFeatures,
 					parentId: "group-1",
 					childIds: ["rect-a", "rect-b"],
 				} as GroupState,
@@ -527,6 +547,7 @@ describe("autoSelectParentGroups", () => {
 				"empty-group": {
 					id: "empty-group",
 					type: "group",
+					features: GroupFeatures,
 					childIds: [] as string[],
 				} as GroupState,
 				"rect-1": {

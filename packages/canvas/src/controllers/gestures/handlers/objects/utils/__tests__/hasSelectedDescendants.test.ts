@@ -1,3 +1,4 @@
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
 import { describe, it, expect } from "vitest";
 
 import type { CanvasState } from "../../../../../../states/canvas/CanvasState";
@@ -32,7 +33,11 @@ describe("hasSelectedDescendants", () => {
 	describe("nesting (grandchildren)", () => {
 		it("returns true when a grandchild is selected", () => {
 			const state = makeState({
-				group: { type: "group", childIds: ["grandchild"] },
+				group: {
+					type: "group",
+					features: GroupFeatures,
+					childIds: ["grandchild"],
+				},
 				grandchild: { type: "rect" },
 			});
 			expect(
@@ -42,7 +47,11 @@ describe("hasSelectedDescendants", () => {
 
 		it("returns false when no grandchild is selected", () => {
 			const state = makeState({
-				group: { type: "group", childIds: ["grandchild"] },
+				group: {
+					type: "group",
+					features: GroupFeatures,
+					childIds: ["grandchild"],
+				},
 				grandchild: { type: "rect" },
 			});
 			expect(
@@ -52,8 +61,8 @@ describe("hasSelectedDescendants", () => {
 
 		it("returns true when a deeply nested descendant is selected", () => {
 			const state = makeState({
-				g1: { type: "group", childIds: ["g2"] },
-				g2: { type: "group", childIds: ["deep"] },
+				g1: { type: "group", features: GroupFeatures, childIds: ["g2"] },
+				g2: { type: "group", features: GroupFeatures, childIds: ["deep"] },
 				deep: { type: "rect" },
 			});
 			expect(hasSelectedDescendants(state, ["g1"], new Set(["deep"]))).toBe(

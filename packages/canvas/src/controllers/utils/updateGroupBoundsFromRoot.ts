@@ -6,7 +6,7 @@ import {
 import { updateGroupBounds } from "./updateGroupBounds";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isFlowState } from "../../states/objects/primitives/flow/FlowState";
-import type { GroupState } from "../../states/objects/primitives/group/GroupState";
+import { isGroupState } from "../../states/objects/primitives/group/GroupState";
 import type { CanvasControllerState } from "../CanvasTypes";
 
 /**
@@ -96,7 +96,7 @@ function findRootGroupId(
 		currentId = obj.parentId;
 	}
 
-	if (!rootId || objects[rootId]?.type !== "group") {
+	if (rootId === undefined || !isGroupState(objects[rootId])) {
 		return undefined;
 	}
 
@@ -115,15 +115,13 @@ function updateGroupsFromRoot(
 	groupId: string,
 ): void {
 	const group = objects[groupId];
-	if (!group || group.type !== "group") {
+	if (!isGroupState(group)) {
 		return;
 	}
 
-	const groupState = group as GroupState;
-
-	for (const childId of groupState.childIds ?? []) {
+	for (const childId of group.childIds) {
 		const child = objects[childId];
-		if (child?.type === "group") {
+		if (isGroupState(child)) {
 			updateGroupsFromRoot(objects, childId);
 		}
 	}

@@ -6,7 +6,7 @@ import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
 import { readEndpointOwnerId } from "../../utils/readEndpointOwnerId";
 
 /** A doc node of a type holding objects (a group, a flow). */
-type ContainerDoc = ObjectDoc & { children: ObjectDoc[] };
+type ParentDoc = ObjectDoc & { children: ObjectDoc[] };
 
 /**
  * The docs a canvas holds aside as opaque objects rather than mapping them into
@@ -24,7 +24,7 @@ type ContainerDoc = ObjectDoc & { children: ObjectDoc[] };
  * @param root - The document's root, as the parser accepted it
  * @param isKnownType - Whether the canvas maps objects of a type into state
  * @param readChildrenKind - The `features.children` a known type declares, which
- *   decides the containers walked into; undefined for every other type
+ *   decides the parents walked into; undefined for every other type
  * @returns The opaque docs by identity; empty for a document of known types only
  */
 export const collectOpaqueDocs = (
@@ -43,7 +43,7 @@ export const collectOpaqueDocs = (
 		}
 		const childrenKind = readChildrenKind(objectDoc.type);
 		if (childrenKind !== undefined) {
-			const childResults = (objectDoc as ContainerDoc).children.map(classify);
+			const childResults = (objectDoc as ParentDoc).children.map(classify);
 			if (
 				childrenKind === "free" &&
 				childResults.every((isOpaque) => isOpaque)
@@ -78,7 +78,7 @@ export const collectOpaqueDocs = (
 			}
 			heldIds.add(objectDoc.id);
 			if (readChildrenKind(objectDoc.type) !== undefined) {
-				collectHeldIds((objectDoc as ContainerDoc).children);
+				collectHeldIds((objectDoc as ParentDoc).children);
 			}
 		});
 	};

@@ -5,7 +5,7 @@ import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isConnectorState } from "../../states/objects/connector/ConnectorState";
 import { isFlowState } from "../../states/objects/primitives/flow/FlowState";
 import { isGroupState } from "../../states/objects/primitives/group/GroupState";
-import { findAncestorFlowId } from "../../states/utils/containerState";
+import { findAncestorFlowId } from "../../states/utils/parentState";
 
 /** Two shapes whose boxes share area, and how much. */
 export type ObjectOverlap = {

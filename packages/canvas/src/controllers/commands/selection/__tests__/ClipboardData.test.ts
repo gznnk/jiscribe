@@ -5,15 +5,22 @@ import { isValidConnectorState } from "../../../../states/objects/connector/vali
 import { isValidGroupState } from "../../../../states/objects/primitives/group/validateGroupState";
 import { isValidRectState } from "../../../../states/objects/primitives/rect/validateRectState";
 import { createObjectStateValidatorRegistry } from "../../../../states/registry/ObjectStateValidatorRegistry";
+import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { isClipboardData as isClipboardDataRaw } from "../ClipboardData";
 
 // This suite drives the validator registry directly (clear/register per case,
 // including the empty-registry case), so it owns a fresh local instance and binds
-// it into the `isClipboardData` wrapper below.
+// it into the `isClipboardData` wrapper below. Which types hold children is read
+// from the test bundle's mapper registry, as useClipboardPaste reads the canvas's.
 const objectStateValidatorRegistry = createObjectStateValidatorRegistry();
+const { objectMapper } = createTestRegistries();
 
 const isClipboardData = (value: unknown): boolean =>
-	isClipboardDataRaw(value, objectStateValidatorRegistry);
+	isClipboardDataRaw(
+		value,
+		objectStateValidatorRegistry,
+		(type) => objectMapper.getFeatures(type)?.children,
+	);
 
 // The `body` slot is part of a rect's normal form — the mapper materializes it
 // for every rect — so a copied one always carries it (issue #235).

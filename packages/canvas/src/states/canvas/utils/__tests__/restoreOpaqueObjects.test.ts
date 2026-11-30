@@ -15,7 +15,7 @@ const group = (id: string, children: ObjectDoc[]): ObjectDoc =>
 	({ id, type: "group", children }) as ObjectDoc;
 const flow = (id: string, children: ObjectDoc[]): ObjectDoc =>
 	({ id, type: "flow", children }) as ObjectDoc;
-const isContainerType = (type: string): boolean =>
+const isParentType = (type: string): boolean =>
 	type === "group" || type === "flow";
 
 /** An opaque object of a type nothing here understands. */
@@ -37,7 +37,7 @@ const opaqueConnector = (
 	});
 
 /**
- * One container it sat in: `knownSiblingIds` in drawing order, and how many of
+ * One parent it sat in: `knownSiblingIds` in drawing order, and how many of
  * them came before it.
  */
 const place = (
@@ -67,7 +67,7 @@ describe("restoreOpaqueObjects", () => {
 		restoreOpaqueObjects(
 			root,
 			[placement(opaque("h1"), place(undefined, ["r1", "r2"], 1))],
-			isContainerType,
+			isParentType,
 		);
 
 		expect(idsOf(root)).toEqual(["r1", "h1", "r2"]);
@@ -79,7 +79,7 @@ describe("restoreOpaqueObjects", () => {
 		restoreOpaqueObjects(
 			root,
 			[placement(opaque("h1"), place(undefined, ["r1", "r2", "r3"], 2))],
-			isContainerType,
+			isParentType,
 		);
 
 		expect(idsOf(root)).toEqual(["r1", "h1", "r3"]);
@@ -91,7 +91,7 @@ describe("restoreOpaqueObjects", () => {
 		restoreOpaqueObjects(
 			root,
 			[placement(opaque("h1"), place(undefined, ["r1", "r2", "r3"], 2))],
-			isContainerType,
+			isParentType,
 		);
 
 		expect(idsOf(root)).toEqual(["h1", "r3"]);
@@ -109,7 +109,7 @@ describe("restoreOpaqueObjects", () => {
 					place(undefined, ["r0", "g1"], 2),
 				),
 			],
-			isContainerType,
+			isParentType,
 		);
 
 		expect(idsOf(root)).toEqual(["r0", "g1"]);
@@ -128,7 +128,7 @@ describe("restoreOpaqueObjects", () => {
 					place(undefined, ["r0", "g1"], 2),
 				),
 			],
-			isContainerType,
+			isParentType,
 		);
 
 		expect(idsOf(root)).toEqual(["r0", "h1", "r1"]);
@@ -143,7 +143,7 @@ describe("restoreOpaqueObjects", () => {
 				placement(opaque("h1"), place(undefined, ["r1"], 1)),
 				placement(opaque("h2"), place(undefined, ["r1"], 1)),
 			],
-			isContainerType,
+			isParentType,
 		);
 
 		expect(idsOf(root)).toEqual(["r1", "h1", "h2"]);
@@ -160,7 +160,7 @@ describe("restoreOpaqueObjects", () => {
 					place(undefined, ["r1"], 1),
 				),
 			],
-			isContainerType,
+			isParentType,
 		);
 
 		expect(idsOf(root)).toEqual(["r1"]);
@@ -177,7 +177,7 @@ describe("restoreOpaqueObjects", () => {
 					place(undefined, ["r1", "r2"], 2),
 				),
 			],
-			isContainerType,
+			isParentType,
 		);
 
 		expect(idsOf(root)).toEqual(["r1", "r2", "c1"]);
@@ -198,7 +198,7 @@ describe("restoreOpaqueObjects", () => {
 					place(undefined, ["r1"], 1),
 				),
 			],
-			isContainerType,
+			isParentType,
 		);
 
 		expect(idsOf(root)).toEqual(["r1", "h1", "c1"]);
@@ -211,7 +211,7 @@ describe("restoreOpaqueObjects", () => {
 			restoreOpaqueObjects(
 				root,
 				[placement(opaque("h1"), place(undefined, ["r1"], 1))],
-				isContainerType,
+				isParentType,
 			),
 		).toBe(root);
 	});
@@ -227,7 +227,7 @@ describe("restoreOpaqueObjects", () => {
 					place(undefined, ["f1"], 1),
 				),
 			],
-			isContainerType,
+			isParentType,
 		);
 
 		expect(childIdsOf(root, "f1")).toEqual(["r1", "h1", "r2"]);

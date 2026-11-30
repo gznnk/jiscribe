@@ -1,6 +1,6 @@
 import { getPathFromRoot } from "./getPathFromRoot";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
-import type { ContainerState } from "../../states/utils/containerState";
+import type { ParentState } from "../../states/utils/parentState";
 
 /**
  * Sorts an array of object IDs by their z-order on the canvas (back to front)
@@ -36,8 +36,8 @@ export function sortObjectIdsByZOrder(
 	const getChildIndex = (parentId: string, childId: string): number => {
 		let map = childIndexCache.get(parentId);
 		if (!map) {
-			const container = objects[parentId] as ContainerState;
-			map = new Map(container.childIds.map((id, i) => [id, i]));
+			const parent = objects[parentId] as ParentState;
+			map = new Map(parent.childIds.map((id, i) => [id, i]));
 			childIndexCache.set(parentId, map);
 		}
 		return map.get(childId) ?? -1;
