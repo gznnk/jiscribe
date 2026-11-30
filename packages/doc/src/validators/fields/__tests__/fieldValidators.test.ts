@@ -18,6 +18,10 @@ import {
 	validateTextSlotStyleFields,
 	validateTextStyleFields,
 } from "../../fieldGroups/validateTextFields";
+import {
+	validateOptionalNumber,
+	validateRequiredNumber,
+} from "../fieldValidators";
 
 // The tables themselves stay private to their group's module, so each is
 // exercised through the entry point that runs it through `validateFields`.
@@ -80,5 +84,52 @@ describe("validation driven by the field tables", () => {
 			validateStrokeStyleFields({ strokeDashType: "double" }, "root")[0]
 				.beyondSchema,
 		).toBeUndefined();
+	});
+});
+
+// ─── validateRequiredNumber ───────────────────────────────────────
+
+describe("validateRequiredNumber", () => {
+	it("no errors for a number", () => {
+		expect(validateRequiredNumber({ w: 5 }, "root", "w")).toEqual([]);
+	});
+
+	it("errors for non-numbers (including missing)", () => {
+		expect(validateRequiredNumber({}, "root", "w")).toEqual([
+			{ path: "root.w", message: "must be a number", severity: "error" },
+		]);
+		expect(
+			validateRequiredNumber({ w: "5" }, "root", "w")[0].message,
+		).toContain("must be a number");
+	});
+
+	it("with min set, below the bound errors and the boundary has no errors", () => {
+		expect(
+			validateRequiredNumber({ w: -1 }, "root", "w", 0)[0].message,
+		).toContain(">= 0");
+		expect(validateRequiredNumber({ w: 0 }, "root", "w", 0)).toEqual([]);
+		expect(
+			validateRequiredNumber({ w: 0 }, "root", "w", 1)[0].message,
+		).toContain(">= 1");
+		expect(validateRequiredNumber({ w: 1 }, "root", "w", 1)).toEqual([]);
+	});
+});
+
+describe("validateOptionalNumber", () => {
+	it("no errors for a field that is absent or undefined", () => {
+		expect(validateOptionalNumber({}, "root", "w", 0)).toEqual([]);
+		expect(validateOptionalNumber({ w: undefined }, "root", "w", 0)).toEqual(
+			[],
+		);
+	});
+
+	it("checks a written value like a required one", () => {
+		expect(validateOptionalNumber({ w: 0 }, "root", "w", 0)).toEqual([]);
+		expect(validateOptionalNumber({ w: null }, "root", "w")).toEqual([
+			{ path: "root.w", message: "must be a number", severity: "error" },
+		]);
+		expect(validateOptionalNumber({ w: -1 }, "root", "w", 0)).toEqual([
+			{ path: "root.w", message: "must be >= 0", severity: "error" },
+		]);
 	});
 });

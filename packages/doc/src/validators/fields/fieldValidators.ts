@@ -68,6 +68,41 @@ export const numberValidator =
 	};
 
 /**
+ * Validates a numeric field its object has to carry, with the check and the
+ * wording of {@link numberValidator}.
+ *
+ * @param o - The object carrying the field
+ * @param path - Diagnostic path of `o`, which `key` is appended to
+ * @param key - Name of the field in `o`
+ * @param min - Lower bound, inclusive — the schema's `minimum` for the field; omitted leaves the number unbounded
+ * @returns One diagnostic when the value is not a number or is below the bound; a field that is absent or `undefined` is not a number
+ */
+export const validateRequiredNumber = (
+	o: Record<string, unknown>,
+	path: string,
+	key: string,
+	min?: number,
+): SemanticDiagnostic[] => numberValidator(min)(o[key], `${path}.${key}`);
+
+/**
+ * Validates a numeric field its object may leave out, with the check and the
+ * wording of {@link numberValidator}.
+ *
+ * @param o - The object that may carry the field
+ * @param path - Diagnostic path of `o`, which `key` is appended to
+ * @param key - Name of the field in `o`
+ * @param min - Lower bound, inclusive — the schema's `minimum` for the field; omitted leaves the number unbounded
+ * @returns One diagnostic when a value is written and is not a number or is below the bound; a field that is absent or `undefined` is unspecified and yields none
+ */
+export const validateOptionalNumber = (
+	o: Record<string, unknown>,
+	path: string,
+	key: string,
+	min?: number,
+): SemanticDiagnostic[] =>
+	o[key] === undefined ? [] : validateRequiredNumber(o, path, key, min);
+
+/**
  * Builds a validator for a numeric field bounded at both ends.
  *
  * @param min - Smallest admissible value, inclusive

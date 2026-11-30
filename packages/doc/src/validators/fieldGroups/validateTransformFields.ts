@@ -1,20 +1,15 @@
-import { isNumber } from "@jiscribe/basic-validators";
-
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
+import { validateRequiredNumber } from "../fields/fieldValidators";
 
 /** Validate optional transform fields: `rotation` (number), `flipX`/`flipY`/`lockAspectRatio` (boolean). */
 export function validateTransformFields(
 	o: Record<string, unknown>,
 	path: string,
 ): SemanticDiagnostic[] {
-	const errors: SemanticDiagnostic[] = [];
-	if ("rotation" in o && !isNumber(o.rotation)) {
-		errors.push({
-			path: `${path}.rotation`,
-			message: "must be a number",
-			severity: "error",
-		});
-	}
+	// A written `rotation` is checked even when it is `undefined`, unlike the
+	// optional fields validateOptionalNumber reads.
+	const errors: SemanticDiagnostic[] =
+		"rotation" in o ? validateRequiredNumber(o, path, "rotation") : [];
 	if ("flipX" in o && typeof o.flipX !== "boolean") {
 		errors.push({
 			path: `${path}.flipX`,

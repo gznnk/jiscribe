@@ -1,7 +1,11 @@
-import { isNumber, isString } from "@jiscribe/basic-validators";
+import { isString } from "@jiscribe/basic-validators";
 
 import { isEdgeAnchorSide } from "../../model/objects/types/EndpointRef";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
+import {
+	numberRangeValidator,
+	validateRequiredNumber,
+} from "../fields/fieldValidators";
 
 /**
  * Validate a connector EndpointRef, dispatching to owned or free endpoint validation
@@ -125,13 +129,7 @@ function validateEdgeAnchor(
 			severity: "error",
 		});
 	}
-	if (!isNumber(a.t) || a.t < 0 || a.t > 1) {
-		errors.push({
-			path: `${path}.anchor.t`,
-			message: "must be a number between 0 and 1",
-			severity: "error",
-		});
-	}
+	errors.push(...numberRangeValidator(0, 1)(a.t, `${path}.anchor.t`));
 	return errors;
 }
 
@@ -169,20 +167,10 @@ function validateFreeAnchor(
 		});
 	} else {
 		const p = a.point as Record<string, unknown>;
-		if (!isNumber(p.x)) {
-			errors.push({
-				path: `${path}.anchor.point.x`,
-				message: "must be a number",
-				severity: "error",
-			});
-		}
-		if (!isNumber(p.y)) {
-			errors.push({
-				path: `${path}.anchor.point.y`,
-				message: "must be a number",
-				severity: "error",
-			});
-		}
+		errors.push(
+			...validateRequiredNumber(p, `${path}.anchor.point`, "x"),
+			...validateRequiredNumber(p, `${path}.anchor.point`, "y"),
+		);
 	}
 	return errors;
 }

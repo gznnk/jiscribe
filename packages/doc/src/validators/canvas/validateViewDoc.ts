@@ -6,7 +6,7 @@ import {
 	VIEW_PADDING_KEYS,
 } from "../../model/canvas/ViewDoc";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
-import { validateOptionalNumber } from "../fields/validateNumberFields";
+import { validateOptionalNumber } from "../fields/fieldValidators";
 
 /**
  * Validates the optional `view` field of a CanvasDoc: the padding sides, the

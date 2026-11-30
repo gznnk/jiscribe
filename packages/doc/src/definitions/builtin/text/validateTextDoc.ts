@@ -2,7 +2,7 @@ import { TextFeatures } from "../../../model/objects/primitives/TextDoc";
 import { GEOMETRY_SIZE_MIN } from "../../../model/objects/types/GeometryType";
 import { isTextLayout } from "../../../model/objects/types/text/TextLayout";
 import type { ObjectDocValidator } from "../../../plugin/ObjectDocValidator";
-import { validateRequiredNumber } from "../../../validators/fields/validateNumberFields";
+import { validateRequiredNumber } from "../../../validators/fields/fieldValidators";
 import { createFrameDocValidator } from "../../createFrameDocValidator";
 
 /**

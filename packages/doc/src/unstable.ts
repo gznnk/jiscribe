@@ -45,7 +45,7 @@ export {
 export type { DrawBounds } from "./rules/geometry/calcDrawBounds";
 
 export { createFrameDocValidator } from "./definitions/createFrameDocValidator";
-export { validateOptionalNumber } from "./validators/fields/validateNumberFields";
+export { validateOptionalNumber } from "./validators/fields/fieldValidators";
 export {
 	// A `text: "slots"` type validates its own slots, and their styling is the
 	// same six fields the single-body form has, checked by the same rules.
