@@ -1,5 +1,5 @@
-import { FLOW_EMPTY_CONTENT_HEIGHT } from "@jiscribe/doc/rules/stacking/calcFlowLayout";
-import { readFlowSpacing } from "@jiscribe/doc/rules/stacking/readFlowSpacing";
+import { FLOW_EMPTY_CONTENT_HEIGHT } from "@jiscribe/doc/rules/flow/calcFlowLayout";
+import { readFlowSpacing } from "@jiscribe/doc/rules/flow/readFlowSpacing";
 import { memo } from "react";
 import type React from "react";
 

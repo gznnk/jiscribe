@@ -4,7 +4,7 @@ import {
 	FLOW_DEFAULT_PADDING,
 	type FlowDoc,
 } from "../../../model/objects/primitives/FlowDoc";
-import { calcFlowLayout } from "../../../rules/stacking/calcFlowLayout";
+import { calcFlowLayout } from "../../../rules/flow/calcFlowLayout";
 
 /** `width` a new flow is created at, in px. */
 const FLOW_DEFAULT_WIDTH = 720;

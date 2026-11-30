@@ -4,9 +4,9 @@ import {
 	FLOW_MIN_WIDTH,
 	FlowFeatures,
 } from "@jiscribe/doc/model/objects/primitives/FlowDoc";
+import { calcFlowLayout } from "@jiscribe/doc/rules/flow/calcFlowLayout";
+import { readFlowSpacing } from "@jiscribe/doc/rules/flow/readFlowSpacing";
 import { roundDocRect } from "@jiscribe/doc/rules/rounding/roundDocNumbers";
-import { calcFlowLayout } from "@jiscribe/doc/rules/stacking/calcFlowLayout";
-import { readFlowSpacing } from "@jiscribe/doc/rules/stacking/readFlowSpacing";
 import { collectStyleKeys } from "@jiscribe/doc/rules/style/collectStyleKeys";
 import { convertFrameToRect, convertRectToFrame } from "@jiscribe/geometry";
 

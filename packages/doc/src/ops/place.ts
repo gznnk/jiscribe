@@ -27,7 +27,7 @@ import {
 	FLOW_MIN_WIDTH,
 } from "../model/objects/primitives/FlowDoc";
 import { TextFeatures } from "../model/objects/primitives/TextDoc";
-import { readFlowSpacing } from "../rules/stacking/readFlowSpacing";
+import { readFlowSpacing } from "../rules/flow/readFlowSpacing";
 import { supportsAutoHeight } from "../rules/text/block/supportsAutoHeight";
 import { isFlowObject } from "../rules/tree/isFlowObject";
 import { isGroupObject } from "../rules/tree/isGroupObject";

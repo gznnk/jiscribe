@@ -17,14 +17,14 @@ import type { ObjectRecord } from "../model/objects/base/ObjectRecord";
 import { TextFeatures } from "../model/objects/primitives/TextDoc";
 import type { DocDefinitions } from "../plugin/DocDefinitions";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
+import { calcFlowLayout } from "../rules/flow/calcFlowLayout";
+import { readFlowSpacing } from "../rules/flow/readFlowSpacing";
 import { calcObjectRotatedBounds } from "../rules/geometry/calcObjectRotatedBounds";
 import {
 	isSameDocCoordinate,
 	roundDocCoordinate,
 	roundDocSize,
 } from "../rules/rounding/roundDocNumbers";
-import { calcFlowLayout } from "../rules/stacking/calcFlowLayout";
-import { readFlowSpacing } from "../rules/stacking/readFlowSpacing";
 import { isFlowObject } from "../rules/tree/isFlowObject";
 import { readChildren } from "../rules/tree/readChildren";
 

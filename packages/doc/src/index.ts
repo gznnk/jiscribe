@@ -238,15 +238,12 @@ export {
 	FLOW_MIN_INNER_WIDTH,
 	FLOW_MIN_WIDTH,
 } from "./model/objects/primitives/FlowDoc";
-export { readFlowSpacing } from "./rules/stacking/readFlowSpacing";
+export { readFlowSpacing } from "./rules/flow/readFlowSpacing";
 export {
 	calcFlowLayout,
 	FLOW_EMPTY_CONTENT_HEIGHT,
-} from "./rules/stacking/calcFlowLayout";
-export type {
-	FlowLayout,
-	FlowLayoutFrame,
-} from "./rules/stacking/calcFlowLayout";
+} from "./rules/flow/calcFlowLayout";
+export type { FlowLayout, FlowLayoutFrame } from "./rules/flow/calcFlowLayout";
 export { calcObjectRotatedBounds } from "./rules/geometry/calcObjectRotatedBounds";
 export {
 	createDocOps,

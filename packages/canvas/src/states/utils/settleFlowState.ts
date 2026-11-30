@@ -1,12 +1,12 @@
 import { isPoly } from "@jiscribe/doc/model/objects/types/Poly";
 import type { Poly } from "@jiscribe/doc/model/objects/types/Poly";
+import { calcFlowLayout } from "@jiscribe/doc/rules/flow/calcFlowLayout";
+import { readFlowSpacing } from "@jiscribe/doc/rules/flow/readFlowSpacing";
 import {
 	isSameDocCoordinate,
 	roundDocCoordinate,
 	roundDocSize,
 } from "@jiscribe/doc/rules/rounding/roundDocNumbers";
-import { calcFlowLayout } from "@jiscribe/doc/rules/stacking/calcFlowLayout";
-import { readFlowSpacing } from "@jiscribe/doc/rules/stacking/readFlowSpacing";
 import { isFrame } from "@jiscribe/geometry";
 import type { Frame, Point, Rect } from "@jiscribe/geometry";
 
