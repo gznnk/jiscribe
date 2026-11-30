@@ -118,8 +118,12 @@ export const reconcileFlowLayouts = (
 		? createCowObjects(state.objects)
 		: copyObjectsRecord(state.objects);
 	const draggedGroupBoxes = readDraggedGroupBoxes(state);
+	const heldFlowIds = readFlowsHeldByDrop(state);
 	let isWritten = false;
 	for (const flowId of flowIds) {
+		if (heldFlowIds?.has(flowId) === true) {
+			continue;
+		}
 		if (
 			settleFlowState(settledObjects, flowId, contentResizer, draggedGroupBoxes)
 		) {
@@ -142,4 +146,27 @@ export const reconcileFlowLayouts = (
 		}
 	}
 	return isWritten ? { ...state, objects: settledObjects } : state;
+};
+
+/**
+ * The flows a move drag that may drop into a flow is taking children out of
+ * (FlowDropDrag): while it lasts they keep the stack they had, the place a child
+ * left standing empty, and are restacked once the release has put the children
+ * where they go. Undefined for every other transition, the dragEnd included.
+ */
+const readFlowsHeldByDrop = (
+	state: CanvasControllerState,
+): ReadonlySet<string> | undefined => {
+	const { drag } = state;
+	if (drag?.kind !== "move" || drag.flowDrop === undefined) {
+		return undefined;
+	}
+	const flowIds = new Set<string>();
+	for (const id of state.selection.objectIds) {
+		const parentId = drag.startSnapshot.objects[id]?.parentId;
+		if (parentId !== undefined) {
+			flowIds.add(parentId);
+		}
+	}
+	return flowIds;
 };

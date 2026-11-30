@@ -5,6 +5,7 @@ import type {
 	BoundingBox,
 	FrameKeyPoints,
 	Point,
+	Rect,
 	Transform,
 } from "@jiscribe/geometry";
 
@@ -155,6 +156,38 @@ export type SnapFeedback = {
 	x: SnapAxisFeedback[];
 	/** Horizontal guide lines; more than one when top and bottom each match a candidate */
 	y: SnapAxisFeedback[];
+};
+
+/**
+ * Where a move drag would put what it moves if released now: into a flow, at a place
+ * in its stack. Drawn by FlowDropIndicator; null on the drag means dropping places
+ * the objects freely.
+ */
+export type FlowDropTarget = {
+	/** The flow the objects go into. */
+	flowId: string;
+	/** Where the first of them goes among the flow's children, counted without the ones being moved. */
+	index: number;
+	/** The flow's box, in SVG coordinates, outlined while it is the target. */
+	flowBox: Rect;
+	/** The insertion line: the y it is drawn at, in SVG coordinates. */
+	lineY: number;
+	/** Left end of the insertion line, the flow's left padding. */
+	lineLeft: number;
+	/** Right end of the insertion line, the flow's right padding. */
+	lineRight: number;
+};
+
+/**
+ * What a move drag that may put its objects into a flow, or take them out of one,
+ * holds (resolveFlowDropTarget): the flows it can drop into, read once at dragStart,
+ * and where a release would put the objects now.
+ */
+export type FlowDropDrag = {
+	/** Ids of the flows on the canvas, the front-most first. */
+	flowIds: readonly string[];
+	/** Where a release now puts the objects; null for a free drop. */
+	target: FlowDropTarget | null;
 };
 
 /**
@@ -331,6 +364,12 @@ export type CanvasDragDetail =
 			 * from the state alone.
 			 */
 			movePreview?: MovePreview;
+			/**
+			 * Set when what is moved is objects at the root and children of flows
+			 * alone, which a release can put into a flow or take out of one
+			 * (classifyFlowDragSelection); absent for any other move.
+			 */
+			flowDrop?: FlowDropDrag;
 	  }
 	| {
 			kind: "transform";

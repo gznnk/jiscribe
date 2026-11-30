@@ -17,7 +17,8 @@ import { selectors } from "../../support/selectors";
  * - the column offers its side handles alone, a stacked paragraph no resize handle,
  *   and a stacked group no rotation knob, nor a selection holding one
  * - the sidebar shows the values the column derives without letting them be typed
- * - the context menu over a stacked child offers to take it out, and doing so does
+ * - dragging puts a shape into the column, reorders it there or takes it out, a line
+ *   showing where it goes before the release; Alt places it freely over the column
  * - dragging a shape inside a stacked group restacks what follows while the pointer is
  *   down, the group held where it began until the release
  */
@@ -89,6 +90,14 @@ const flowDocText = (firstText: string): string =>
 					owner: { id: "rect-3" },
 					anchor: { kind: "edge", side: "left", t: 0.5 },
 				},
+			},
+			{
+				id: "rect-root",
+				type: "rect",
+				x: 857,
+				y: 733,
+				width: 80,
+				height: 40,
 			},
 		],
 	});
@@ -346,52 +355,119 @@ test.describe("flow", () => {
 		await expect(field("height")).toBeDisabled();
 	});
 
-	test("takes a stacked child out of the column from the context menu", async ({
+	test("drags a shape at the root into the column, showing where it goes before the release", async ({
 		canvas,
 	}) => {
 		await loadFlowDoc(canvas);
-		const rectPoint = centerOf(await boxOf(canvas, "rect-1"));
-		const removeItem = canvas.page.locator(
-			'[data-id="context-menu"][data-action="command:removeFromFlow"]',
+		const rectBefore = await boxOf(canvas, "rect-1");
+		const afterBefore = await boxOf(canvas, "text-2");
+		const from = centerOf(await boxOf(canvas, "rect-root"));
+		await canvas.clickAt(from);
+
+		await canvas.dragInspecting(
+			from,
+			{ x: rectBefore.x + 50, y: rectBefore.y + 5 },
+			async () => {
+				await expect(
+					canvas.page.locator(selectors.flowDropLine),
+				).toHaveAttribute("data-index", "1");
+				// Nothing in the column moves until the release.
+				expectNear((await boxOf(canvas, "rect-1")).y, rectBefore.y);
+				expectNear((await boxOf(canvas, "text-2")).y, afterBefore.y);
+			},
 		);
 
-		// Over the column itself there is nothing to take out, so the item is not offered.
-		await canvas.openContextMenu(flowPaddingPoint);
-		await expect(removeItem).toHaveCount(0);
-		// With every flow item gone, the separators around them do not stand together.
-		const separatorRuns = await canvas.page.evaluate((itemSelector) => {
-			const menu = document.querySelector(itemSelector)?.parentElement;
-			const kinds = [...(menu?.children ?? [])].map((child) =>
-				child.getAttribute("role") === "separator" ? "separator" : "item",
-			);
-			return {
-				adjacent: kinds.some(
-					(kind, index) =>
-						kind === "separator" && kinds[index + 1] === "separator",
-				),
-				trailing: kinds.at(-1) === "separator",
-				separators: kinds.filter((kind) => kind === "separator").length,
-			};
-		}, selectors.contextMenuAny);
-		expect(separatorRuns.separators).toBeGreaterThan(0);
-		expect(separatorRuns.adjacent).toBe(false);
-		expect(separatorRuns.trailing).toBe(false);
-		await canvas.deselect();
-		await expect.poll(() => canvas.contextMenuVisible()).toBe(false);
+		await expect(canvas.page.locator(selectors.flowDropLine)).toHaveCount(0);
+		await expect
+			.poll(async () => (await boxOf(canvas, "rect-1")).y)
+			.toBeGreaterThan(rectBefore.y + 30);
+		const dropped = await boxOf(canvas, "rect-root");
+		expectNear(dropped.x, FLOW.x + FLOW.padding);
+		expect(dropped.y).toBeLessThan((await boxOf(canvas, "rect-1")).y);
+	});
 
-		await canvas.openContextMenu(rectPoint);
-		await canvas.clickContextMenuCommand("removeFromFlow");
+	test("reorders a stacked child by dragging it within the column", async ({
+		canvas,
+	}) => {
+		await loadFlowDoc(canvas);
+		const afterBefore = await boxOf(canvas, "text-2");
+		const from = centerOf(await boxOf(canvas, "rect-1"));
+		await canvas.clickAt(from);
 
-		// Beside the column, 40px right of its right edge.
+		await canvas.drag(from, {
+			x: from.x,
+			y: afterBefore.y + afterBefore.height + 4,
+		});
+
+		await expect
+			.poll(async () => (await boxOf(canvas, "rect-1")).y)
+			.toBeGreaterThan((await boxOf(canvas, "text-2")).y);
+	});
+
+	test("takes a stacked child out of the column by dragging it outside", async ({
+		canvas,
+	}) => {
+		await loadFlowDoc(canvas);
+		const groupBefore = await boxOf(canvas, "rect-2");
+		const from = centerOf(await boxOf(canvas, "rect-1"));
+		await canvas.clickAt(from);
+
+		await canvas.drag(from, { x: 700, y: 640 });
+
+		await expect
+			.poll(async () => (await boxOf(canvas, "rect-2")).y)
+			.toBeLessThan(groupBefore.y - 30);
+		expectNear(centerOf(await boxOf(canvas, "rect-1")).x, 700);
+		expectNear(centerOf(await boxOf(canvas, "rect-1")).y, 640);
+	});
+
+	test("places a shape over the column without stacking it while Alt is held", async ({
+		canvas,
+	}) => {
+		await loadFlowDoc(canvas);
+		const rectBefore = await boxOf(canvas, "rect-1");
+		const from = centerOf(await boxOf(canvas, "rect-root"));
+		await canvas.clickAt(from);
+		const to = { x: rectBefore.x + 200, y: rectBefore.y + 20 };
+
+		await canvas.dragInspecting(
+			from,
+			to,
+			async () => {
+				await expect(canvas.page.locator(selectors.flowDropLine)).toHaveCount(
+					0,
+				);
+			},
+			{ alt: true },
+		);
+
+		expectNear(centerOf(await boxOf(canvas, "rect-root")).x, to.x);
+		expectNear(centerOf(await boxOf(canvas, "rect-root")).y, to.y);
+		expectNear((await boxOf(canvas, "rect-1")).y, rectBefore.y);
+	});
+
+	test("takes a drop into the column back with one undo", async ({
+		canvas,
+	}) => {
+		await loadFlowDoc(canvas);
+		const rectBefore = await boxOf(canvas, "rect-1");
+		const rootBefore = await boxOf(canvas, "rect-root");
+		const from = centerOf(rootBefore);
+		await canvas.clickAt(from);
+		await canvas.drag(from, { x: rectBefore.x + 50, y: rectBefore.y + 5 });
+		await expect
+			.poll(async () => (await boxOf(canvas, "rect-1")).y)
+			.toBeGreaterThan(rectBefore.y + 30);
+
+		await canvas.undo();
+
 		await expect
 			.poll(async () =>
-				Math.abs(
-					(await boxOf(canvas, "rect-1")).x - (FLOW.x + FLOW.width + 40),
-				),
+				Math.abs((await boxOf(canvas, "rect-1")).y - rectBefore.y),
 			)
 			.toBeLessThanOrEqual(2);
-		// The group below it rose into its place.
-		expect((await boxOf(canvas, "rect-2")).y).toBeLessThan(rectPoint.y);
+		expectNear((await boxOf(canvas, "rect-root")).x, rootBefore.x);
+		expectNear((await boxOf(canvas, "rect-root")).y, rootBefore.y);
 	});
 
 	/**

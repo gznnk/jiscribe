@@ -51,7 +51,9 @@ what follows it restacks every frame and the flow's height follows; a shape drag
 above or left of the corner moves nothing. A frame that restacks the rest to where the
 previous frame had it hands back the previous objects (`keepUnmovedObjects`). On the
 `dragEnd` the handler settles the group's frame, and the flow places the group by it
-again, which shifts the whole group when a shape went above or left of it.
+again, which shifts the whole group when a shape went above or left of it. A move drag
+that may drop shapes into a flow leaves the flows they came out of unstacked until its
+`dragEnd` ([Gesture System](./04-gesture-system.md)).
 
 ## History Recording (commitVersion)
 

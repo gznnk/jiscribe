@@ -12,7 +12,6 @@ import {
 	resolveLayoutScope,
 } from "../../commands/arrange/layout/resolveLayoutScope";
 import { selectContextMenuTarget } from "../../gestures/handlers/canvas/utils/selectContextMenuTarget";
-import { ObjectEventHandler } from "../../gestures/handlers/objects/ObjectEventHandler";
 import type { CanvasEvent } from "../../gestures/registry/GestureHandlerTypes";
 import { createTestState } from "../../reducer/__tests__/support/createTestState";
 import { createCanvasReducer } from "../../reducer/canvasReducer";
@@ -101,60 +100,6 @@ describe("automatic layout around a flow", () => {
 		expect(
 			graphs.flatMap(({ nodes }) => nodes.map(({ id }) => id)).sort(),
 		).toEqual(["flow-1", "rect-outside"]);
-	});
-});
-
-describe("dragging what a flow stacks", () => {
-	const dragState = (selectedId: string): CanvasControllerState => {
-		const state = withSelection([selectedId]);
-		return {
-			...state,
-			drag: {
-				kind: "move",
-				snapFeedback: null,
-				axisLockFeedback: null,
-				edgeScrollEnabled: false,
-				startSnapshot: {
-					objects: state.objects,
-					keyPoints: {},
-					snapCandidates: { x: [], y: [] },
-					selection: state.selection,
-					selectedIdsWithDescendants: new Set([selectedId]),
-					multiSelectGroup: null,
-					viewport: state.viewport,
-				},
-			},
-		} as unknown as CanvasControllerState;
-	};
-	const drag = (selectedId: string): CanvasEvent =>
-		({
-			type: "drag",
-			targetKind: "object",
-			targetId: selectedId,
-			button: 0,
-			delta: { x: 50, y: 30 },
-			mods: { shift: false, alt: false, ctrl: false, meta: false },
-		}) as unknown as CanvasEvent;
-
-	it("moves nothing for a flow's child, and a root object as before", () => {
-		const stacked = dragState("rect-1");
-		const atRoot = dragState("rect-outside");
-
-		const stackedAfter = ObjectEventHandler.handle(
-			stacked,
-			drag("rect-1"),
-			registries,
-		);
-		const atRootAfter = ObjectEventHandler.handle(
-			atRoot,
-			drag("rect-outside"),
-			registries,
-		);
-
-		expect(stackedAfter.objects["rect-1"]).toBe(stacked.objects["rect-1"]);
-		expect(frameOf(atRootAfter, "rect-outside").cx).toBe(
-			frameOf(atRoot, "rect-outside").cx + 50,
-		);
 	});
 });
 

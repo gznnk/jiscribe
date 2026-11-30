@@ -130,6 +130,20 @@ ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のド�
 （`objectMenuOpenId !== null`）はスライダーを使えるようにドラッグ中でも隠さない
 （`controllers/ui/menu/ObjectMenu/hooks/useObjectMenuPosition.ts`）。
 
+移動ドラッグは親も変えうる。トップレベルの図形をフローへ入れる、フローの子をその中で並べ替える・外へ出す・別のフローへ移す。
+できるかどうかは `dragStart` で決める（`classifyFlowDragSelection`、
+`controllers/utils/flowDrop.ts`）。選択に入れてよいのはトップレベルの図形と、
+1 つのフローの子だけ。フローの子をグループ内の図形や別のフローの子と一緒に選んでいると何も動かさず、
+フローを含む選択はこれまでどおり動く。できるときは `drag.flowDrop` が手前から順にフローを持ち、
+毎フレーム（軸ロックで図形が動かないフレームも含む）生のポインタから入れ先を決める（`resolveFlowDropTarget`）。
+ポインタを箱に含む最も手前のフローで、Alt を押している間と、フローに置けない図形を動かしている間は入れ先なし。
+位置は、残る子のうち中央がポインタより下にある最初の子の前。`FlowDropIndicator` が入れ先のフローの枠と子の間の挿入線を描き、
+入れ先がある間はスナップを切る。図形を抜き出した元のフローは離すまで積み直さない（`reconcileFlowLayouts` が飛ばす）ので、
+挿入線の下で列が動かない。`dragEnd` で `applyFlowDrop` が親を書く。
+フローへは位置に、箱の上端、次に左端の順で入れる。フローの外へ出した子はトップレベルの最前面へ、
+落とした位置のまま。トップレベルの図形をフローの外へ落とすのはただの移動。どの子も元の位置へ戻るドロップは開始時のスナップショットへ戻し、
+履歴を積まない。親か順序が変わったときは、`settleTransition` が積み直し後の位置で選択枠を作り直す（`refitSelectionFrameAfterFlowDrop`）。
+
 滑走側の対になるのが `inertialScrolling` で、あえて別フィールドにしている。滑走中はポインタが下りて
 おらずドラッグも開いていないため、`drag` に混ぜると `dragStart` / `dragEnd` で対になって開閉する
 という性質が崩れる。読む側の例: ObjectMenu は直前のパンと同じように滑走中も隠れ、

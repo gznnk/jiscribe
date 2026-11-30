@@ -47,6 +47,7 @@ import {
 	reconcileConnectorVerticesIfCommitted,
 } from "../utils/reconcileConnectorVertices";
 import { reconcileDerivedLayout } from "../utils/reconcileDerivedLayout";
+import { refitSelectionFrameAfterFlowDrop } from "../utils/refitSelectionFrameAfterFlowDrop";
 import { resetUiState } from "../utils/resetUiState";
 import {
 	createDocSnapshotFromState,
@@ -841,10 +842,14 @@ const settleTransition = (
 	registries: CanvasRegistries,
 	{ flattensObjects = false }: { flattensObjects?: boolean } = {},
 ): CanvasControllerState => {
-	const measuredResult = reconcileDerivedLayout(
-		result,
+	const measuredResult = refitSelectionFrameAfterFlowDrop(
+		reconcileDerivedLayout(
+			result,
+			previousState,
+			registries.objectContentResizer,
+		),
 		previousState,
-		registries.objectContentResizer,
+		registries,
 	);
 	const resizedResult = flattensObjects
 		? materializeStateObjects(measuredResult)

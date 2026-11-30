@@ -18,12 +18,6 @@ import {
 	SetRoutingStraightCommand,
 } from "../commands/connector/SetConnectorRoutingCommand";
 import { ExportCommand } from "../commands/export/ExportCommand";
-import {
-	MoveDownInFlowCommand,
-	MoveUpInFlowCommand,
-	PlaceInFlowCommand,
-	RemoveFromFlowCommand,
-} from "../commands/flow/FlowCommands";
 import { GroupCommand } from "../commands/group/GroupCommand";
 import { UngroupCommand } from "../commands/group/UngroupCommand";
 import { RedoCommand } from "../commands/history/RedoCommand";
@@ -81,11 +75,6 @@ export const ALL_COMMANDS: Command[] = [
 	BringForwardCommand,
 	SendBackwardCommand,
 	SendToBackCommand,
-	// Flow commands
-	PlaceInFlowCommand,
-	RemoveFromFlowCommand,
-	MoveUpInFlowCommand,
-	MoveDownInFlowCommand,
 	// Automatic layout commands
 	LayoutTopToBottomCommand,
 	LayoutLeftToRightCommand,

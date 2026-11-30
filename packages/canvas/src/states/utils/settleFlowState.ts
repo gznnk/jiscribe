@@ -95,7 +95,7 @@ const translateStateTree = (
  * @param contentResizer - The per-canvas content-resizer registry a text given a new width is measured again with
  * @param draggedGroupBoxes - The groups the flow stacks that a drag is working
  *   inside, each with the box to stack it by in place of its cached frame (the caller
- *   measures it as the drag stands; reconcileFlowLayouts). Such a group is never
+ *   measures it as the drag stands; readDraggedGroupBoxes). Such a group is never
  *   moved, whatever its shapes do, so what follows it restacks as the drag goes and
  *   the group stays where it began. Omitted, every group is measured by its cached
  *   frame

@@ -24,6 +24,7 @@ import {
 import type {
 	AxisLockFeedback,
 	CanvasControllerState,
+	FlowDropDrag,
 	SnapFeedback,
 } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
@@ -31,11 +32,16 @@ import { createMultiSelectGroup } from "../../../selection/readers/createMultiSe
 import { determineClickSelection } from "../../../selection/writers/determineClickSelection";
 import { selectObjectByClick } from "../../../selection/writers/selectObjectByClick";
 import { selectTextSlot } from "../../../selection/writers/selectTextSlot";
+import { applyFlowDrop } from "../../../utils/applyFlowDrop";
 import { buildSelectedIdsWithDescendants } from "../../../utils/buildSelectedIdsWithDescendants";
 import { claimDrag } from "../../../utils/claimDrag";
 import { closeStencilPopups } from "../../../utils/closeStencilPopups";
 import { commitEditIfChanged } from "../../../utils/commitEdit";
-import { includesFlowChild } from "../../../utils/flowSelectionRules";
+import {
+	classifyFlowDragSelection,
+	collectFlowIds,
+	resolveFlowDropTarget,
+} from "../../../utils/flowDrop";
 import { moveSelection } from "../../../utils/moveSelection";
 import { updateAffectedGroupBounds } from "../../../utils/updateAffectedGroupBounds";
 import type {
@@ -134,10 +140,30 @@ function handleObjectDrag(
 
 	const eventStartObjects = dragStartSnapshot.objects;
 	const selectedIds = canvasState.selection.objectIds;
-	// A flow decides where what it stacks sits, so a drag of it moves nothing.
-	if (includesFlowChild(selectedIds, eventStartObjects)) {
+	// A flow pulls back a child moved with something no drop takes, so such a
+	// drag moves nothing (classifyFlowDragSelection).
+	if (classifyFlowDragSelection(selectedIds, eventStartObjects) === "blocked") {
 		return canvasState;
 	}
+
+	// Where a release would drop what is moved: decided by the pointer, whatever a
+	// snap or an axis lock does to the shapes.
+	const { drag: currentDrag } = canvasState;
+	const flowDropDrag =
+		currentDrag?.kind === "move" ? currentDrag.flowDrop : undefined;
+	const flowDrop: FlowDropDrag | undefined =
+		flowDropDrag === undefined
+			? undefined
+			: {
+					...flowDropDrag,
+					target: resolveFlowDropTarget({
+						pointer: event.last,
+						isAltHeld: mods.alt,
+						flowIds: flowDropDrag.flowIds,
+						movedIds: selectedIds,
+						objects: eventStartObjects,
+					}),
+				};
 
 	// --- Axis lock via Shift ---
 	// The axis comes from calcLockedAxis on the cumulative delta, so the lock
@@ -175,7 +201,13 @@ function handleObjectDrag(
 		? dragStartSnapshot.keyPoints[snapSourceId]
 		: undefined;
 
-	if (snapSourceKeyPoints && !isSnapSuppressed(event) && !snapToOrigin) {
+	// A flow places what drops into it, so nothing snaps on the way there.
+	if (
+		snapSourceKeyPoints &&
+		!isSnapSuppressed(event) &&
+		!snapToOrigin &&
+		(flowDrop?.target ?? null) === null
+	) {
 		const bbox = calcKeyPointsBoundingBox(snapSourceKeyPoints);
 		const selectedBBox = {
 			left: bbox.left + constrainedDelta.x,
@@ -256,7 +288,9 @@ function handleObjectDrag(
 	) {
 		return {
 			...canvasState,
-			drag: { ...drag, snapFeedback, axisLockFeedback },
+			// The pointer may have moved where the shapes did not (an axis lock), so
+			// the drop target is the frame's own.
+			drag: { ...drag, snapFeedback, axisLockFeedback, flowDrop },
 		};
 	}
 
@@ -287,6 +321,7 @@ function handleObjectDrag(
 						...drag,
 						snapFeedback,
 						axisLockFeedback,
+						flowDrop,
 						movePreview: {
 							delta: adjustedDelta,
 							translatedIds,
@@ -371,6 +406,17 @@ function handleObjectDragStart(
 	// (refresh the snapshot if the selection changed from what it was when handleGesture was built)
 	const startSnapshot = canvasState.drag?.startSnapshot;
 
+	// What the release may do about flows is settled with the selection. The flows
+	// are listed here, once per drag, rather than read off the root every frame.
+	const startObjects = startSnapshot?.objects ?? canvasState.objects;
+	const flowDrop =
+		classifyFlowDragSelection(selectedIds, startObjects) === "drop"
+			? {
+					flowIds: collectFlowIds(canvasState.rootIds, startObjects),
+					target: null,
+				}
+			: undefined;
+
 	// Update the selection state and enable edge scrolling
 	const nextState = claimDrag(
 		{
@@ -382,7 +428,7 @@ function handleObjectDragStart(
 			objectMenuOpenId: null,
 			...closeStencilPopups(),
 		},
-		{ kind: "move" },
+		{ kind: "move", ...(flowDrop === undefined ? {} : { flowDrop }) },
 		{
 			edgeScroll: true,
 			startSnapshot: startSnapshot && {
@@ -402,14 +448,40 @@ function handleObjectDragStart(
 }
 
 /**
- * Handles the end of a drag.
+ * Handles the end of a drag. A drag that may drop into a flow puts what it moved
+ * where the release takes it (applyFlowDrop); one that brought children back to
+ * the places they came from changes nothing and records nothing.
  */
 function handleObjectDragEnd(
 	canvasState: CanvasControllerState,
 	event: CanvasEvent,
 	registries: ICanvasRegistries,
 ): CanvasControllerState {
-	const draggedState = handleObjectDrag(canvasState, event, registries);
+	let draggedState = handleObjectDrag(canvasState, event, registries);
+	const { drag } = draggedState;
+	if (drag?.kind === "move" && drag.flowDrop !== undefined) {
+		const drop = applyFlowDrop(
+			draggedState.objects,
+			draggedState.rootIds,
+			drag.startSnapshot.objects,
+			draggedState.selection.objectIds,
+			drag.flowDrop.target,
+		);
+		if (drop.kind === "returned") {
+			return {
+				...canvasState,
+				objects: drag.startSnapshot.objects,
+				multiSelectGroup: drag.startSnapshot.multiSelectGroup,
+			};
+		}
+		if (drop.kind === "restacked") {
+			draggedState = {
+				...draggedState,
+				objects: drop.objects,
+				rootIds: drop.rootIds,
+			};
+		}
+	}
 	const committedState = commitEditIfChanged(canvasState, draggedState);
 	return updateAffectedGroupBounds(
 		committedState,

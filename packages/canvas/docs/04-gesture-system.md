@@ -141,6 +141,24 @@ kind and keeps them. The ObjectMenu
 hides for any kind of drag, except while one of its dropdowns is open (`objectMenuOpenId !== null`), so
 its sliders stay usable mid-drag (`controllers/ui/menu/ObjectMenu/hooks/useObjectMenuPosition.ts`).
 
+A move drag can also change parents: drag a top-level shape into a flow, a flow's child within it, out
+of it or into another flow. Whether it may is decided at `dragStart` (`classifyFlowDragSelection`,
+`controllers/utils/flowDrop.ts`): the selection may hold top-level shapes and the children of one flow;
+a flow's child mixed with a shape inside a group or with another flow's child moves nothing, and a
+selection holding a flow moves as before. When it may, `drag.flowDrop` holds the flows in front-to-back
+order, and every frame — the one an axis lock leaves the shapes where they were included — picks the
+target from the raw pointer (`resolveFlowDropTarget`): the front-most flow whose box holds it, none
+while Alt is held or a moved shape cannot stand in a flow. The index is the first child left in place
+whose middle is below the pointer. `FlowDropIndicator` outlines the target flow and draws the insertion
+line between two children, and the snap is off while there is a target. The flows the shapes are
+dragged out of keep their stack until release (`reconcileFlowLayouts` skips them), so the line points
+into a column that does not move under it. On `dragEnd`, `applyFlowDrop` writes the parents: into a
+flow at the index, ordered by box top then left; out of a flow to the top level, frontmost, where the
+shape was dropped; a top-level shape dropped outside a flow is a plain move. A drop that puts every
+child back where it was restores the start snapshot and records no history entry. When the drop changed
+parents or order, `settleTransition` rebuilds the selection frame around where the reconcile stacked
+the shapes (`refitSelectionFrameAfterFlowDrop`).
+
 `inertialScrolling` is the fling's counterpart and deliberately a separate field: no pointer is down
 and no drag is open during a fling, so folding it into `drag` would break its opening and
 closing as a pair on `dragStart` / `dragEnd`. Readers include the ObjectMenu, which hides for the fling

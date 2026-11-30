@@ -42,7 +42,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   a card that needs Markdown's own formatting. On the canvas, when a shape
   inside a stacked group is dragged, resized or turned, what follows the group
   restacks while the pointer is still down; the group stays at the corner it
-  started at.
+  started at. A shape is put into a flow, reordered in it, taken out of it or
+  moved to another flow by dragging it: a line shows where it will land, Alt
+  drops it free, and putting it back where it was records no history entry.
 
 - **`routeConnectors`: redraw the connectors without moving a shape.** The
   doc-op (`DocOps.routeConnectors`, the ai-tools `route_connectors`) gives each

@@ -1,15 +1,15 @@
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
 import { describe, expect, it } from "vitest";
 
-import type { ObjectState } from "../../../../states/objects/base/ObjectState";
-import type { FlowState } from "../../../../states/objects/primitives/flow/FlowState";
-import type { CanvasControllerState } from "../../../CanvasTypes";
-import { createTestState } from "../../../reducer/__tests__/support/createTestState";
-import { createCanvasReducer } from "../../../reducer/canvasReducer";
-import { createTestRegistries } from "../../../registries/createCanvasRegistries";
-import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
-import { isClipboardData } from "../../selection/ClipboardData";
-import type { ClipboardData } from "../../selection/ClipboardData";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import type { FlowState } from "../../../states/objects/primitives/flow/FlowState";
+import type { CanvasControllerState } from "../../CanvasTypes";
+import { createTestState } from "../../reducer/__tests__/support/createTestState";
+import { createCanvasReducer } from "../../reducer/canvasReducer";
+import { createTestRegistries } from "../../registries/createCanvasRegistries";
+import { selectionOf } from "../../selection/__tests__/support/selectionOf";
+import { isClipboardData } from "../selection/ClipboardData";
+import type { ClipboardData } from "../selection/ClipboardData";
 
 const registries = createTestRegistries();
 const canvasReducer = createCanvasReducer(registries);
@@ -240,57 +240,6 @@ describe("the clipboard and flows", () => {
 			"group-1",
 			"rect-4",
 		]);
-	});
-});
-
-describe("the flow commands", () => {
-	it("stacks the root objects selected with a flow at its bottom", () => {
-		const after = run(withSelection(["flow-1", "rect-outside"]), "placeInFlow");
-
-		expect(childIdsOf(after)).toEqual([
-			"rect-1",
-			"group-1",
-			"rect-4",
-			"rect-outside",
-		]);
-		expect(after.rootIds).toEqual(["flow-1"]);
-		expect(after.objects["rect-outside"].parentId).toBe("flow-1");
-		expect(topOf(after.objects["rect-outside"])).toBeGreaterThan(
-			topOf(after.objects["rect-4"]),
-		);
-	});
-
-	it("takes a child out to the root, beside the flow", () => {
-		const after = run(withSelection(["rect-4"]), "removeFromFlow");
-
-		expect(childIdsOf(after)).toEqual(["rect-1", "group-1"]);
-		expect(after.rootIds.at(-1)).toBe("rect-4");
-		expect(after.objects["rect-4"].parentId).toBeUndefined();
-		expect(
-			(after.objects["rect-4"] as unknown as { cx: number }).cx - 50,
-		).toBeCloseTo(80 + 400 + 40, 9);
-	});
-
-	it("moves a child one place up and one place down", () => {
-		const raised = run(withSelection(["rect-4"]), "moveUpInFlow");
-		const lowered = run(withSelection(["rect-1"]), "moveDownInFlow");
-
-		expect(childIdsOf(raised)).toEqual(["rect-1", "rect-4", "group-1"]);
-		expect(childIdsOf(lowered)).toEqual(["group-1", "rect-1", "rect-4"]);
-	});
-
-	it("offers each only where it applies", () => {
-		const canExecute = (ids: string[], commandId: string) =>
-			registries.command
-				.get(commandId)
-				?.canExecute?.(withSelection(ids), registries);
-
-		expect(canExecute(["rect-outside"], "placeInFlow")).toBe(false);
-		expect(canExecute(["rect-outside"], "removeFromFlow")).toBe(false);
-		expect(canExecute(["rect-1"], "moveUpInFlow")).toBe(false);
-		expect(canExecute(["rect-4"], "moveDownInFlow")).toBe(false);
-		// A shape inside a group the flow stacks is the group's, not the flow's.
-		expect(canExecute(["rect-2"], "removeFromFlow")).toBe(false);
 	});
 });
 
