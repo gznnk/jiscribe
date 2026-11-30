@@ -253,6 +253,9 @@
 					"$ref": "#/$defs/GroupDoc"
 				},
 				{
+					"$ref": "#/$defs/FlowDoc"
+				},
+				{
 					"$ref": "#/$defs/ContainerDoc"
 				},
 				{
@@ -274,7 +277,199 @@
 			"$comment": "Branches are tagged by the \"type\" field; each branch pins it with a const, which is what selects the matching branch."
 		},
 		"GroupChildDoc": {
-			"description": "Objects allowed inside a group's children. Connectors are top-level only (root), so they are excluded here.",
+			"description": "Objects allowed inside a group's children. Connectors and flows are top-level only (root), so they are excluded here.",
+			"oneOf": [
+				{
+					"$ref": "#/$defs/RectDoc"
+				},
+				{
+					"$ref": "#/$defs/MarkdownDoc"
+				},
+				{
+					"$ref": "#/$defs/EllipseDoc"
+				},
+				{
+					"$ref": "#/$defs/TextDoc"
+				},
+				{
+					"$ref": "#/$defs/DiamondDoc"
+				},
+				{
+					"$ref": "#/$defs/StadiumDoc"
+				},
+				{
+					"$ref": "#/$defs/ParallelogramDoc"
+				},
+				{
+					"$ref": "#/$defs/HexagonDoc"
+				},
+				{
+					"$ref": "#/$defs/CloudDoc"
+				},
+				{
+					"$ref": "#/$defs/DocumentDoc"
+				},
+				{
+					"$ref": "#/$defs/MultiDocumentDoc"
+				},
+				{
+					"$ref": "#/$defs/ActorDoc"
+				},
+				{
+					"$ref": "#/$defs/BotDoc"
+				},
+				{
+					"$ref": "#/$defs/BrowserWindowDoc"
+				},
+				{
+					"$ref": "#/$defs/TerminalWindowDoc"
+				},
+				{
+					"$ref": "#/$defs/SmartphoneDoc"
+				},
+				{
+					"$ref": "#/$defs/LaptopDoc"
+				},
+				{
+					"$ref": "#/$defs/ServerDoc"
+				},
+				{
+					"$ref": "#/$defs/GearDoc"
+				},
+				{
+					"$ref": "#/$defs/ClockDoc"
+				},
+				{
+					"$ref": "#/$defs/PackageDoc"
+				},
+				{
+					"$ref": "#/$defs/FolderDoc"
+				},
+				{
+					"$ref": "#/$defs/FileDoc"
+				},
+				{
+					"$ref": "#/$defs/EnvelopeDoc"
+				},
+				{
+					"$ref": "#/$defs/QueueDoc"
+				},
+				{
+					"$ref": "#/$defs/LightningDoc"
+				},
+				{
+					"$ref": "#/$defs/LockDoc"
+				},
+				{
+					"$ref": "#/$defs/ShieldDoc"
+				},
+				{
+					"$ref": "#/$defs/LucideIconDoc"
+				},
+				{
+					"$ref": "#/$defs/CalloutDoc"
+				},
+				{
+					"$ref": "#/$defs/NoteDoc"
+				},
+				{
+					"$ref": "#/$defs/BraceDoc"
+				},
+				{
+					"$ref": "#/$defs/BracketWithStemDoc"
+				},
+				{
+					"$ref": "#/$defs/BracketDoc"
+				},
+				{
+					"$ref": "#/$defs/DbDoc"
+				},
+				{
+					"$ref": "#/$defs/StoredDataDoc"
+				},
+				{
+					"$ref": "#/$defs/SubroutineDoc"
+				},
+				{
+					"$ref": "#/$defs/TrapezoidDoc"
+				},
+				{
+					"$ref": "#/$defs/ManualInputDoc"
+				},
+				{
+					"$ref": "#/$defs/CardDoc"
+				},
+				{
+					"$ref": "#/$defs/DelayDoc"
+				},
+				{
+					"$ref": "#/$defs/LoopLimitDoc"
+				},
+				{
+					"$ref": "#/$defs/DisplayDoc"
+				},
+				{
+					"$ref": "#/$defs/ExtractDoc"
+				},
+				{
+					"$ref": "#/$defs/CrossDoc"
+				},
+				{
+					"$ref": "#/$defs/OffPageConnectorDoc"
+				},
+				{
+					"$ref": "#/$defs/RecordDoc"
+				},
+				{
+					"$ref": "#/$defs/UmlPackageDoc"
+				},
+				{
+					"$ref": "#/$defs/UmlComponentDoc"
+				},
+				{
+					"$ref": "#/$defs/ErEntityDoc"
+				},
+				{
+					"$ref": "#/$defs/AwsIconDoc"
+				},
+				{
+					"$ref": "#/$defs/AwsGroupDoc"
+				},
+				{
+					"$ref": "#/$defs/AzureIconDoc"
+				},
+				{
+					"$ref": "#/$defs/GcpIconDoc"
+				},
+				{
+					"$ref": "#/$defs/PolylineDoc"
+				},
+				{
+					"$ref": "#/$defs/PolygonDoc"
+				},
+				{
+					"$ref": "#/$defs/GroupDoc"
+				},
+				{
+					"$ref": "#/$defs/ContainerDoc"
+				},
+				{
+					"$ref": "#/$defs/StickyDoc"
+				},
+				{
+					"$ref": "#/$defs/TableDoc"
+				},
+				{
+					"$ref": "#/$defs/SvgDoc"
+				},
+				{
+					"$ref": "#/$defs/ImageDoc"
+				}
+			],
+			"$comment": "Branches are tagged by the \"type\" field; each branch pins it with a const, which is what selects the matching branch."
+		},
+		"FlowChildDoc": {
+			"description": "Objects allowed inside a flow's children. Connectors and flows are top-level only (root), so they are excluded here; a group is allowed only unrotated.",
 			"oneOf": [
 				{
 					"$ref": "#/$defs/RectDoc"
@@ -3751,7 +3946,7 @@
 					"$ref": "#/$defs/MetaDoc"
 				},
 				"children": {
-					"description": "Child objects inside this group. Connectors are top-level only and not allowed here. A group must contain at least one child.",
+					"description": "Child objects inside this group. Connectors and flows are top-level only and not allowed here. A group must contain at least one child.",
 					"type": "array",
 					"minItems": 1,
 					"items": {
@@ -3769,6 +3964,67 @@
 				},
 				"lockAspectRatio": {
 					"$ref": "#/$defs/TransformStyle/properties/lockAspectRatio"
+				}
+			}
+		},
+		"FlowDoc": {
+			"description": "A column that stacks its children top to bottom in array order, for a document body: paragraphs (text), tables, figures. You state its x / y / width and the order of its children; the engine places every child (its box's left edge at x + padding, each one gap below the one before), lays every text child out as a block at the inner width (width - 2 * padding), and derives the height. Those derived values are written into the file and rewritten whenever the document is read, so the x / y a child holds, and the width of a text child, are ignored. A child wider than the inner width keeps its width and runs past the right edge. A flow sits at the top level of 'root' only, is never rotated or flipped, and is NOT a connector target (connect to its children instead).",
+			"type": "object",
+			"required": ["id", "type", "x", "y", "width", "children"],
+			"additionalProperties": false,
+			"properties": {
+				"id": {
+					"description": "Unique identifier.",
+					"type": "string"
+				},
+				"type": {
+					"description": "Must be \"flow\".",
+					"type": "string",
+					"const": "flow"
+				},
+				"meta": {
+					"$ref": "#/$defs/MetaDoc"
+				},
+				"x": {
+					"description": "Left-edge X coordinate.",
+					"type": "number"
+				},
+				"y": {
+					"description": "Top-edge Y coordinate.",
+					"type": "number"
+				},
+				"width": {
+					"description": "Column width in pixels, padding included; at least 80. Default: 720",
+					"type": "number",
+					"minimum": 80
+				},
+				"height": {
+					"description": "Derived, never stated: 2 * padding + the children's heights + gap between each two (2 * padding + 40 for an empty flow). May be left out; whatever is written is replaced when the document is read.",
+					"type": "number",
+					"minimum": 0
+				},
+				"padding": {
+					"description": "Room inside every edge in pixels, the same on all four; from 0 to (width - 40) / 2. Default: 24",
+					"type": "number",
+					"minimum": 0
+				},
+				"gap": {
+					"description": "Room between two stacked children in pixels. Default: 16",
+					"type": "number",
+					"minimum": 0
+				},
+				"fill": {
+					"$ref": "#/$defs/FillStyle/properties/fill"
+				},
+				"fillOpacity": {
+					"$ref": "#/$defs/FillStyle/properties/fillOpacity"
+				},
+				"children": {
+					"description": "The stacked objects, top first; may be empty. Connectors and flows are not allowed here, nor a group rotated by anything but 0.",
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/FlowChildDoc"
+					}
 				}
 			}
 		},
@@ -4467,7 +4723,7 @@
 			}
 		},
 		"OwnerRef": {
-			"description": "Reference to an object on the canvas by ID. The referenced object must be connectable: rect / markdown / ellipse / text / diamond / stadium / parallelogram / hexagon / cloud / document / multiDocument / actor / bot / browserWindow / terminalWindow / smartphone / laptop / server / gear / clock / package / folder / file / envelope / queue / lightning / lock / shield / lucideIcon / callout / note / brace / bracketWithStem / bracket / db / storedData / subroutine / trapezoid / manualInput / card / delay / loopLimit / display / extract / cross / offPageConnector / record / umlPackage / umlComponent / erEntity / awsIcon / awsGroup / azureIcon / gcpIcon / container / sticky / table / image (NOT polyline / polygon / group / svg / connector).",
+			"description": "Reference to an object on the canvas by ID. The referenced object must be connectable: rect / markdown / ellipse / text / diamond / stadium / parallelogram / hexagon / cloud / document / multiDocument / actor / bot / browserWindow / terminalWindow / smartphone / laptop / server / gear / clock / package / folder / file / envelope / queue / lightning / lock / shield / lucideIcon / callout / note / brace / bracketWithStem / bracket / db / storedData / subroutine / trapezoid / manualInput / card / delay / loopLimit / display / extract / cross / offPageConnector / record / umlPackage / umlComponent / erEntity / awsIcon / awsGroup / azureIcon / gcpIcon / container / sticky / table / image (NOT polyline / polygon / group / flow / svg / connector).",
 			"type": "object",
 			"required": ["id"],
 			"additionalProperties": false,

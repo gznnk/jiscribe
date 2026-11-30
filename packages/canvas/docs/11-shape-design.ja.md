@@ -19,7 +19,11 @@
   これも「高さをエンジンに任せる」とユーザーが決めた結果である。選べるのは箱の中に本文
   テキストを 1 つ持つ型だけで（`@jiscribe/doc` の `supportsAutoHeight`）、container のように
   宣言で外している型もある。導出した高さがテキストの上下に残す余白は既定の余白（`AUTO_HEIGHT_COMFORT_PADDING_EM`）で、
-  型が自分の値を宣言すればそれに従う（`ObjectDocDefinition.autoHeightPaddingEm`）
+  型が自分の値を宣言すればそれに従う（`ObjectDocDefinition.autoHeightPaddingEm`）。
+  もう 1 つの例外は列（`flow`）の子で、置き場所はユーザーではなく列が決める。列は子の
+  `x` / `y` と、text の子の `width`（列の内幅）を導出し、自分の `height` も子から導出する。
+  ユーザーが決めるのは列の `x` / `y` / `width` と子の並び順で、text 以外の子の大きさは
+  今のまま。内幅より広い子も縮めず、はみ出しは診断で知らせる（`diagnoseFlowOverflow`）
 - **テキストを収めるためだけの内部区画**（例: record の name 帯）は**導出**する。
   ユーザーの欲求は「特定の高さ」ではなく「タイトルが読める状態」であり、
   フォントサイズ等からの導出で満たせる

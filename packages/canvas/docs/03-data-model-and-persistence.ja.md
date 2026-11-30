@@ -8,11 +8,11 @@ canvas はデータを 2 つの形で持つ。**Doc**（保存用・ツリー）
 
 ## Doc と State
 
-|      | Doc（`@jiscribe/doc`）                   | State（`states/`）                          |
-| ---- | ---------------------------------------- | ------------------------------------------- |
-| 用途 | 永続化・ファイル I/O                     | ランタイム編集                              |
-| 形   | ツリー（`GroupDoc.children` に子を内包） | フラット（`objects` は ID キーの `Record`） |
-| 例   | `RectDoc`, `GroupDoc`, `ConnectorDoc`    | `RectState`, `GroupState`, `ConnectorState` |
+|      | Doc（`@jiscribe/doc`）                           | State（`states/`）                          |
+| ---- | ------------------------------------------------ | ------------------------------------------- |
+| 用途 | 永続化・ファイル I/O                             | ランタイム編集                              |
+| 形   | ツリー（group と flow の `children` に子を内包） | フラット（`objects` は ID キーの `Record`） |
+| 例   | `RectDoc`, `GroupDoc`, `ConnectorDoc`            | `RectState`, `GroupState`, `ConnectorState` |
 
 ツリーは人間にもファイル差分にも読みやすい一方、編集時の探索・更新には不向き。
 そこで実行時はフラットに正規化し、ID で O(1) アクセスできるようにする。
@@ -48,7 +48,7 @@ CanvasMapper は形状タイプごとの Mapper を、引数で受け取る `Obj
 	"version": 1,
 	"root": [
 		/* ObjectDoc とコネクターを z-order 順（背面→前面）で混在させた配列。
-		   group は children を内包。コネクターは group の子にはならず root 直下のみ。 */
+		   group と flow は children を内包。コネクターと flow はどちらの子にもならず root 直下のみ。 */
 	],
 }
 ```
@@ -57,6 +57,7 @@ CanvasMapper は形状タイプごとの Mapper を、引数で受け取る `Obj
 - トップ階層には `version` と `root` のほか、省略可能なフィールド（キャンバス面の色 `background` など）がある。正本は `CanvasDoc.ts`
 - `$schema` … 生成しない。既存の `.jis` が持っていても parse は受け付けるが、保存時に `canvasToDoc` が落とす（`$schema` 行のあるファイルを編集すると保存でその行が消えるのは意図どおり）
 - コネクター（`type: "connector"`）… 端点は `source` / `target` の `owner{type,id}` + `anchor` で対象図形を参照する。`root` 直下にのみ置かれ、group の子にはならない。少なくとも一方の端点が owned であること（両端 free は不正）
+- `children` … 持つのは組み込みの 2 つの型で、`features.children` で見分ける。group（`"free"`）は子を置かれた場所に置き、flow（`"flow"`）は子を配列順に上から積む列。他の型がどちらかを宣言すると、定義の解決で throw する。flow は `root` 直下にだけ置け、コネクターと flow を子に持たない。flow の `height`・子の位置・text の子の `width` は導出値で（`@jiscribe/doc` の `settleFlows`）、導出した値をそのまま書く。パーサーは導出しないので、読む側がパース後に settle する（doc-tools の `loadCanvasFile`、キャンバスの `canvasToState`）。`createDocOps` の op は書き込みの後に必ず settle する
 - 色フィールド（`stroke` / `fontColor` / `fill`）… 具体的な CSS 色のほか、sentinel 値 `"auto"`（テーマ追従）を取りうる。`"auto"` は描画時にテーマ前景色へ解決される（[描画・テーマ](./08-rendering-and-theme.ja.md) 参照）。新規図形の `stroke` / `fontColor` の既定値は `"auto"`
 - 数値フィールド（座標・サイズ・回転）… 丸めは **State → Doc へ変換する地点**で `PRECISION` に揃える。ジェスチャーやコマンドの計算地点では丸めない。Doc の幾何は State から導出されるため（`x = cx - width / 2`）、手前で丸めても導出でずれる。境界 1 か所で決めることで、自前では丸めない経路（グループ変換・プラグインの制御点・`createDocOps`）も同じ精度に乗る。丸め関数は `@jiscribe/doc` の `model/objects/utils/roundDocNumbers.ts` にまとまっている
 - 形式仕様の全文は `../../doc-schema/assets/jiscribe.schema.json` を参照（散文の導入は `../../doc-schema/assets/ai-guide.md`）
@@ -174,15 +175,15 @@ _本文_」（中心的・ほぼ主役・ボックス内整列あり）。コネ
 構造が成立していなければ意味検証へ進まない。
 1 つの doc がパーサーを通るとき、どの段が何を見て、見つけたものをどうするか:
 
-| 段                                                                                    | 見るもの                                                                                                                                                                                            | 結果                                                                                                      |
-| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `migrateDoc`                                                                          | 形式が昔書いていた旧形式: run の列として書かれた source の本文・空の run の列                                                                                                                       | 今の形式へ書き換える。どちらも warning                                                                    |
-| `stripUnknownContent`                                                                 | 列挙型フィールドに書かれた既知の集合の外の文字列（オブジェクトと `view` の `open` / `scroll`）・未登録の型のオブジェクト・未知の anchor kind に繋ぐコネクター                                       | 値は削除、オブジェクトは不透明として保持（id が無ければ連鎖して削除）、コネクターは削除。いずれも warning |
-| `checkStructure`                                                                      | 文書の骨格: `version`・旧トップレベルの `connectors`・`$schema`・`background`・`view`・`root` 各要素の `id` / `type` / `meta`・group の `children`。ルート・`view`・`view.padding` の骨格に無い名前 | error。未知の名前は `unknownKeyPath` を持つ warning                                                       |
-| `registry.validate`（型の `validateDoc`）                                             | 型が持つフィールドの値                                                                                                                                                                              | error                                                                                                     |
-| `validateDocKeys`（レジストリが `features` + `extraKeys` から組み立てた名前に照らす） | 型が持たないフィールド名（オブジェクト直下と、doc が形を決める器の中: テキストの run とスロット・poly の頂点・コネクターの端点・アンカー・label）・キー順が保てないスロット id                      | 未知の名前は `unknownKeyPath` を持つ warning、整数風のスロット id は error                                |
-| `checkSemantics`                                                                      | 文書全体でしか答えられないもの: id の一意性・コネクターの端点・自己ループのアンカー                                                                                                                 | error                                                                                                     |
-| 未知キーの削除                                                                        | その warning が持つ位置                                                                                                                                                                             | `ok.doc` からフィールドを削除し、次の保存で消える                                                         |
+| 段                                                                                    | 見るもの                                                                                                                                                                                                    | 結果                                                                                                      |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `migrateDoc`                                                                          | 形式が昔書いていた旧形式: run の列として書かれた source の本文・空の run の列                                                                                                                               | 今の形式へ書き換える。どちらも warning                                                                    |
+| `stripUnknownContent`                                                                 | 列挙型フィールドに書かれた既知の集合の外の文字列（オブジェクトと `view` の `open` / `scroll`）・未登録の型のオブジェクト・未知の anchor kind に繋ぐコネクター                                               | 値は削除、オブジェクトは不透明として保持（id が無ければ連鎖して削除）、コネクターは削除。いずれも warning |
+| `checkStructure`                                                                      | 文書の骨格: `version`・旧トップレベルの `connectors`・`$schema`・`background`・`view`・`root` 各要素の `id` / `type` / `meta`・group と flow の `children`。ルート・`view`・`view.padding` の骨格に無い名前 | error。未知の名前は `unknownKeyPath` を持つ warning                                                       |
+| `registry.validate`（型の `validateDoc`）                                             | 型が持つフィールドの値                                                                                                                                                                                      | error                                                                                                     |
+| `validateDocKeys`（レジストリが `features` + `extraKeys` から組み立てた名前に照らす） | 型が持たないフィールド名（オブジェクト直下と、doc が形を決める器の中: テキストの run とスロット・poly の頂点・コネクターの端点・アンカー・label）・キー順が保てないスロット id                              | 未知の名前は `unknownKeyPath` を持つ warning、整数風のスロット id は error                                |
+| `checkSemantics`                                                                      | 文書全体でしか答えられないもの: id の一意性・コネクターの端点・自己ループのアンカー                                                                                                                         | error                                                                                                     |
+| 未知キーの削除                                                                        | その warning が持つ位置                                                                                                                                                                                     | `ok.doc` からフィールドを削除し、次の保存で消える                                                         |
 
 削除が走るのは最後、2 つの error の関門を通った後だけ（開けない文書に保存すべき内容は無い）。
 
@@ -201,7 +202,7 @@ _本文_」（中心的・ほぼ主役・ボックス内整列あり）。コネ
    中身に触れずその位置に残し、同じく `warnings` で報告する。参照先として扱えるよう id は要り、id の無い
    ものだけは取り除く（それで空になった group や、その中の図形を指すコネクターも連鎖して）。
 3. **構造検証 `checkStructure`** — 各ノードの型・必須フィールドを検証。型別の検証は
-   パーサーが構築した doc バリデータのレジストリに委譲し、`group` の `children` 再帰だけは構造ルールとしてここで処理する。
+   パーサーが構築した doc バリデータのレジストリに委譲し、group と flow の `children` の再帰（とそれぞれを置ける場所）だけは構造ルールとしてここで処理する。
    この段は、その型が持たないフィールドが書かれていればそれも報告する（`validateDocKeys`。綴り間違い、`markdown` カードに
    残った `fontWeight` のような、その図形が取らないスタイル）。持てる名前は型の定義（`features` と `extraKeys`）から
    読むので、登録された型すべてが対象になり、`validateDoc` は許可リストを持たない。これはエラーではなく **warning**

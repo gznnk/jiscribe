@@ -822,8 +822,13 @@ function assertTemplateHeightRequirement(
 	definition: ObjectDocDefinition,
 ): void {
 	const required = handwrittenDefs[defName].required;
-	// Only a rect-geometry type stores a height for the two to disagree about.
-	if (definition.features.geometry !== "rect" || !Array.isArray(required)) {
+	// Only a rect-geometry type stores a height for the two to disagree about, and
+	// a flow derives its height from its children rather than from a text.
+	if (
+		definition.features.geometry !== "rect" ||
+		definition.features.children === "flow" ||
+		!Array.isArray(required)
+	) {
 		return;
 	}
 	const requiresHeight = required.includes("height");
@@ -914,6 +919,12 @@ function assertLabelBoxShapeDef(): void {
 	}
 }
 
+/** The types allowed directly in 'root' only, never inside a group's or a flow's children. */
+const TOP_LEVEL_ONLY_TYPES: ReadonlySet<CanonicalType> = new Set([
+	"connector",
+	"flow",
+]);
+
 const UNION_COMMENT =
 	'Branches are tagged by the "type" field; each branch pins it with a const, which is what selects the matching branch.';
 
@@ -938,10 +949,18 @@ export function generateSchema(
 	};
 	defs.GroupChildDoc = {
 		description:
-			"Objects allowed inside a group's children. Connectors are top-level only (root), so they are excluded here.",
-		oneOf: CANONICAL_TYPE_ORDER.filter((type) => type !== "connector").map(
-			(type) => ({ $ref: `#/$defs/${docDefName(type)}` }),
-		),
+			"Objects allowed inside a group's children. Connectors and flows are top-level only (root), so they are excluded here.",
+		oneOf: CANONICAL_TYPE_ORDER.filter(
+			(type) => !TOP_LEVEL_ONLY_TYPES.has(type),
+		).map((type) => ({ $ref: `#/$defs/${docDefName(type)}` })),
+		$comment: UNION_COMMENT,
+	};
+	defs.FlowChildDoc = {
+		description:
+			"Objects allowed inside a flow's children. Connectors and flows are top-level only (root), so they are excluded here; a group is allowed only unrotated.",
+		oneOf: CANONICAL_TYPE_ORDER.filter(
+			(type) => !TOP_LEVEL_ONLY_TYPES.has(type),
+		).map((type) => ({ $ref: `#/$defs/${docDefName(type)}` })),
 		$comment: UNION_COMMENT,
 	};
 

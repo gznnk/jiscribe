@@ -17,11 +17,24 @@
 // canvas, which writes an object's keys in an order of its own, so the same object
 // read from the file and written by the canvas has to count as unchanged.
 //
+// A flow places its children itself, so where a child sits says nothing about what
+// was edited: a paragraph that grew on one side moves every one below it. Before
+// they are compared, each side's flow children are brought to the origin (the box
+// they are stacked by, its top-left at (0, 0), what they hold moving with them),
+// and what a flow derives — a text child's width, the flow's height — is left out
+// of the comparison. The merged document is settled again (settleFlows), which puts
+// every child back where its flow stacks it.
+//
 // Nothing is validated here. A merge can still produce a doc the parser refuses —
 // a connector the other side attached to an object this side deleted — so the
 // caller parses the result before drawing it.
 
 import type { CanvasDoc, ObjectDoc } from "@jiscribe/canvas";
+import {
+	readFlowSpacing,
+	settleFlows,
+	type ObjectDocDefinition,
+} from "@jiscribe/doc";
 
 /** The key a container keeps its members under (a group's `children`) */
 const CHILDREN_KEY = "children";
@@ -31,6 +44,12 @@ const ROOT_KEY = "root";
 
 /** A container's key in the maps below: an object's id, or null for the root */
 type ContainerId = string | null;
+
+/** The type table a merge reads which objects are flows from, and settles them with */
+type DocDefinitions = ReadonlyMap<string, ObjectDocDefinition>;
+
+/** The type name of the plain text, whose width a flow derives for its text children */
+const TEXT_TYPE = "text";
 
 /**
  * One of the person's changes that the merge dropped, because the file was changed
@@ -73,6 +92,8 @@ type PlacedObject = {
 	parentId: ContainerId;
 	/** Whether it is a container at all (carries a members array) */
 	isContainer: boolean;
+	/** Fields its flow derives for it, left out of every comparison: a flow's `height`, a text child's `width` */
+	derivedKeys: readonly string[];
 };
 
 /** A side's document taken apart into objects and container orders */
@@ -126,21 +147,124 @@ const readMembers = (object: JsonRecord): unknown[] | null => {
 	return Array.isArray(members) ? members : null;
 };
 
-/** Whether two objects hold the same, where each of them sits and their members aside */
+/** The fields of an object other than its members and the ones named, for comparing */
+const omitKeys = (object: JsonRecord, keys: ReadonlySet<string>): JsonRecord =>
+	Object.fromEntries(Object.entries(object).filter(([key]) => !keys.has(key)));
+
+/** Whether two objects hold the same, where each of them sits, their members and what a flow derives aside */
 const isSameContent = (left: PlacedObject, right: PlacedObject): boolean => {
 	if (left.isContainer !== right.isContainer) {
 		return false;
 	}
-	const { [CHILDREN_KEY]: _leftMembers, ...leftContent } = left.object;
-	const { [CHILDREN_KEY]: _rightMembers, ...rightContent } = right.object;
-	return isSameJsonValue(leftContent, rightContent);
+	const ignoredKeys = new Set([
+		CHILDREN_KEY,
+		...left.derivedKeys,
+		...right.derivedKeys,
+	]);
+	return isSameJsonValue(
+		omitKeys(left.object, ignoredKeys),
+		omitKeys(right.object, ignoredKeys),
+	);
 };
 
-const flattenDoc = (doc: CanvasDoc): FlatDoc => {
+/** Whether `object` is a flow, which a merge keeps even with no members left */
+const isFlowRecord = (
+	object: JsonRecord,
+	definitions: DocDefinitions,
+): boolean =>
+	typeof object.type === "string" &&
+	definitions.get(object.type)?.features.children === "flow";
+
+/**
+ * Move one child of a flow in place, with what it holds, so that the box the flow
+ * stacks it by has its top-left at (0, 0). It is settled alone in a copy of its flow
+ * placed that far up and left, the flow's own rule for where a box goes; a child of
+ * a type the table does not know has no box, and stays where it is.
+ *
+ * @param child A copy the caller owns; it is written into
+ */
+const normalizeFlowChild = (
+	flow: JsonRecord,
+	child: unknown,
+	definitions: DocDefinitions,
+): void => {
+	const { padding } = readFlowSpacing(flow);
+	const probeFlow = {
+		...flow,
+		x: -padding,
+		y: -padding,
+		[CHILDREN_KEY]: [child],
+	};
+	settleFlows(
+		{ version: 1, root: [probeFlow] } as unknown as CanvasDoc,
+		definitions,
+	);
+};
+
+/** Whether a document holds a flow at its top level, the one place a flow sits */
+const holdsFlow = (doc: CanvasDoc, definitions: DocDefinitions): boolean =>
+	doc.root.some((object) =>
+		isFlowRecord(object as unknown as JsonRecord, definitions),
+	);
+
+/**
+ * A side with every flow's children brought to the origin (normalizeFlowChild), so
+ * that a child counts as changed for what it holds and not for where its flow
+ * stacked it. Works on a copy; the side itself is left as it is.
+ */
+const normalizeFlows = (
+	doc: CanvasDoc,
+	definitions: DocDefinitions,
+): CanvasDoc => {
+	if (!holdsFlow(doc, definitions)) {
+		return doc;
+	}
+	const root = doc.root.map((object) => {
+		const record = object as unknown as JsonRecord;
+		const children = readMembers(record);
+		if (!isFlowRecord(record, definitions) || children === null) {
+			return object;
+		}
+		const normalizedChildren = structuredClone(children);
+		for (const child of normalizedChildren) {
+			normalizeFlowChild(record, child, definitions);
+		}
+		return {
+			...record,
+			[CHILDREN_KEY]: normalizedChildren,
+		} as unknown as ObjectDoc;
+	});
+	return { ...doc, root };
+};
+
+/**
+ * The fields a flow derives for one object: a flow's own height, and the width of a
+ * text it stacks. `parent` is the object's container, undefined at the top level.
+ */
+const listDerivedKeys = (
+	object: JsonRecord,
+	parent: JsonRecord | undefined,
+	definitions: DocDefinitions,
+): string[] => {
+	if (isFlowRecord(object, definitions)) {
+		return ["height"];
+	}
+	return parent !== undefined &&
+		isFlowRecord(parent, definitions) &&
+		object.type === TEXT_TYPE
+		? ["width"]
+		: [];
+};
+
+const flattenDoc = (doc: CanvasDoc, definitions: DocDefinitions): FlatDoc => {
 	const objects = new Map<string, PlacedObject>();
 	const memberIds = new Map<ContainerId, string[]>();
 	const orderedIds: string[] = [];
-	const visit = (members: readonly unknown[], parentId: ContainerId): void => {
+	const visit = (
+		members: readonly unknown[],
+		parent: JsonRecord | undefined,
+	): void => {
+		const parentId = parent === undefined ? null : (parent.id as string);
 		const ids: string[] = [];
 		for (const member of members) {
 			if (!isJsonRecord(member) || typeof member.id !== "string") {
@@ -153,14 +277,15 @@ const flattenDoc = (doc: CanvasDoc): FlatDoc => {
 				object: member,
 				parentId,
 				isContainer: children !== null,
+				derivedKeys: listDerivedKeys(member, parent, definitions),
 			});
 			if (children !== null) {
-				visit(children, member.id);
+				visit(children, member);
 			}
 		}
 		memberIds.set(parentId, ids);
 	};
-	visit(doc.root, null);
+	visit(normalizeFlows(doc, definitions).root, undefined);
 	return { objects, memberIds, orderedIds };
 };
 
@@ -271,20 +396,26 @@ const findParentId = (id: string, sides: readonly FlatDoc[]): ContainerId => {
  * @param docs.theirs The document that arrived, which wins every conflict. Returned
  *   as it is when mine holds no edits, so that nothing changes where there is
  *   nothing to merge
+ * @param definitions The type table the viewer parses with
+ *   (`standardObjectDocDefinitions`): which objects are flows, and how the result's
+ *   flows are settled. Settling measures text, so a text measurement must be on offer
  * @returns The merged document and the person's changes it dropped. Objects are
  *   written the way the side they are taken from wrote them, unknown fields
- *   included; a container left without members is dropped, since the format has
- *   no empty group
+ *   included, and every flow settled; a container left without members is dropped,
+ *   since the format has no empty group, but a flow is kept, empty or not
  */
-export const mergeCanvasDocs = ({
-	base,
-	mine,
-	theirs,
-}: {
-	base: CanvasDoc;
-	mine: CanvasDoc;
-	theirs: CanvasDoc;
-}): CanvasMergeResult => {
+export const mergeCanvasDocs = (
+	{
+		base,
+		mine,
+		theirs,
+	}: {
+		base: CanvasDoc;
+		mine: CanvasDoc;
+		theirs: CanvasDoc;
+	},
+	definitions: DocDefinitions,
+): CanvasMergeResult => {
 	if (isSameJsonValue(mine, base) || isSameJsonValue(mine, theirs)) {
 		return { doc: theirs, conflicts: [] };
 	}
@@ -292,9 +423,9 @@ export const mergeCanvasDocs = ({
 		return { doc: mine, conflicts: [] };
 	}
 
-	const flatBase = flattenDoc(base);
-	const flatMine = flattenDoc(mine);
-	const flatTheirs = flattenDoc(theirs);
+	const flatBase = flattenDoc(base, definitions);
+	const flatMine = flattenDoc(mine, definitions);
+	const flatTheirs = flattenDoc(theirs, definitions);
 	const conflicts: CanvasMergeConflict[] = [];
 	const conflictedIds = new Set<string>();
 	const addObjectConflict = (
@@ -533,7 +664,8 @@ export const mergeCanvasDocs = ({
 		return orderedIds;
 	};
 
-	// Built from the leaves up, so that a container left with no members can go
+	// Built from the leaves up, so that a container left with no members can go;
+	// a flow stays, an empty one being a column waiting for its paragraphs
 	const buildMembers = (containerId: ContainerId): ObjectDoc[] => {
 		const built: ObjectDoc[] = [];
 		for (const id of mergeMemberOrder(containerId)) {
@@ -546,7 +678,7 @@ export const mergeCanvasDocs = ({
 				continue;
 			}
 			const children = buildMembers(id);
-			if (children.length > 0) {
+			if (children.length > 0 || isFlowRecord(kept.object, definitions)) {
 				const container: JsonRecord = {
 					...kept.object,
 					[CHILDREN_KEY]: children,
@@ -584,5 +716,12 @@ export const mergeCanvasDocs = ({
 			mergedDoc[key] = value;
 		}
 	}
-	return { doc: mergedDoc as CanvasDoc, conflicts };
+	// Settled on a copy: an object a side moved into a flow is that side's own,
+	// and settling writes into what it moves
+	if (!holdsFlow(mergedDoc as CanvasDoc, definitions)) {
+		return { doc: mergedDoc as CanvasDoc, conflicts };
+	}
+	const settledDoc = structuredClone(mergedDoc) as CanvasDoc;
+	settleFlows(settledDoc, definitions);
+	return { doc: settledDoc, conflicts };
 };

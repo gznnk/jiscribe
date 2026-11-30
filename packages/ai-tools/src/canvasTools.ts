@@ -536,7 +536,7 @@ export const createCanvasToolDescriptors = (
 
 	const getParentGroupTool = defineCanvasTool(
 		"get_parent_group",
-		"Read which group holds an object. None, at the top level, is an answer; only an id not on the canvas fails.",
+		"Read which group holds an object, or the flow stacking it. None, at the top level, is an answer; only an id not on the canvas fails.",
 		{
 			id: z.string().describe("id of the object whose group is read."),
 		},
@@ -555,6 +555,19 @@ export const createCanvasToolDescriptors = (
 		},
 		(args) => ({ kind: "getGroupMembers", ...args }),
 		{ isReadOnly: true, drives: ["docOps.getGroupMembers"] },
+	);
+
+	const getFlowOutlineTool = defineCanvasTool(
+		"get_flow_outline",
+		[
+			"Read what a flow stacks, top to bottom: each child's id, type, index, box (its rotation applied) and the first 80 characters of its text.",
+			"Read it to find the paragraph to change rather than the whole document. An empty flow is an answer; an id that is not a flow fails.",
+		].join(" "),
+		{
+			flowId: z.string().describe("id of the flow to read."),
+		},
+		(args) => ({ kind: "getFlowOutline", ...args }),
+		{ isReadOnly: true, drives: ["docOps.getFlowOutline"] },
 	);
 
 	const getConnectorsTool = defineCanvasTool(
@@ -604,10 +617,33 @@ export const createCanvasToolDescriptors = (
 	const newObjectSchema = {
 		x: z
 			.number()
+			.optional()
 			.describe(
-				"Top-left x of the bounding box in px; every type, ellipse included, is placed by its box (no cx / cy / rx / ry here).",
+				"Top-left x of the bounding box in px; every type, ellipse included, is placed by its box (no cx / cy / rx / ry here). Required unless flow is given, which ignores it.",
 			),
-		y: z.number().describe("Top-left y of the bounding box in px; +y is down."),
+		y: z
+			.number()
+			.optional()
+			.describe(
+				"Top-left y of the bounding box in px; +y is down. Required unless flow is given, which ignores it.",
+			),
+		flow: z
+			.object({
+				id: z.string().describe("id of the flow to stack the object in."),
+				index: z
+					.number()
+					.int()
+					.min(0)
+					.optional()
+					.describe(
+						"0-based place among the flow's children, counted as the entries before it in this call left the flow; omit for the bottom.",
+					),
+			})
+			.strict()
+			.optional()
+			.describe(
+				"Stack the object in a flow (a column laying its children out top to bottom) instead of placing it: the flow decides its position, and a text takes the flow's inner width. Not for a flow or a connector, and not with parentGroupId.",
+			),
 		width: z
 			.number()
 			.min(0)
@@ -666,7 +702,7 @@ export const createCanvasToolDescriptors = (
 		"add_objects",
 		[
 			"Add objects to the canvas, one or many per call.",
-			"x / y are the top-left of each bounding box in px, +x right and +y down. An omitted width / height is the shape's own default, written into the document like any other.",
+			"x / y are the top-left of each bounding box in px, +x right and +y down; an entry with flow is stacked in that flow instead and takes no x / y. An omitted width / height is the shape's own default, written into the document like any other.",
 			"Style an entry only with what its type has: anything else is refused, and the error names what it takes.",
 			"Created in the order given. All or nothing: the error names the failing index. Returns the new ids in order.",
 		].join(" "),
@@ -687,7 +723,7 @@ export const createCanvasToolDescriptors = (
 				.string()
 				.optional()
 				.describe(
-					"Add the objects inside this existing group instead; not with groupNewObjects.",
+					"Add the objects inside this existing group instead; not with groupNewObjects, nor with an entry's flow.",
 				),
 		},
 		(args) => ({ kind: "addObjects", ...args }),
@@ -719,7 +755,7 @@ export const createCanvasToolDescriptors = (
 
 	const deleteObjectsTool = defineCanvasTool(
 		"delete_objects",
-		"Delete objects by id; the connectors attached to them and a group's children go with them.",
+		"Delete objects by id; the connectors attached to them and a group's or a flow's children go with them. Deleting a flow's child closes the flow up behind it.",
 		{
 			ids: z.array(z.string()).min(1).describe("ids to delete."),
 		},
@@ -1244,6 +1280,60 @@ export const createCanvasToolDescriptors = (
 		{ drives: ["docOps.removeObjectsFromGroup"] },
 	);
 
+	const placeInFlowTool = defineCanvasTool(
+		"place_in_flow",
+		[
+			"Stack existing objects into a flow, in the order given, or move children of the flow to another place in it; the flow restacks them and the ones below.",
+			"Top-level objects and the flow's own children only: an object inside a group or another flow, a connector, a flow, and a rotated group are refused. A text takes the flow's inner width.",
+			"All or nothing. The result gives the flow's new height.",
+		].join(" "),
+		{
+			flowId: z.string().describe("id of the flow to stack them in."),
+			ids: z
+				.array(z.string())
+				.min(1)
+				.describe("ids to stack, top first; each once."),
+			index: z
+				.number()
+				.int()
+				.min(0)
+				.optional()
+				.describe(
+					"0-based place of the first of them, counted once they are taken out of the flow; omit for the bottom.",
+				),
+		},
+		(args) => ({ kind: "placeInFlow", ...args }),
+		{ drives: ["docOps.placeInFlow"] },
+	);
+
+	const removeFromFlowTool = defineCanvasTool(
+		"remove_from_flow",
+		[
+			"Take children out of their flow onto the canvas, drawn over everything, laid out top to bottom in the order given; the flow closes up behind them.",
+			"A text keeps its width and wraps as it did. All or nothing. The result gives the flow's new height.",
+		].join(" "),
+		{
+			ids: z
+				.array(z.string())
+				.min(1)
+				.describe("ids of flow children to take out; each once."),
+			x: z
+				.number()
+				.optional()
+				.describe(
+					"Left edge in px of the column they are laid out in; omit for 40px right of the flow.",
+				),
+			y: z
+				.number()
+				.optional()
+				.describe(
+					"Top edge in px of that column; omit to keep the first one's top.",
+				),
+		},
+		(args) => ({ kind: "removeFromFlow", ...args }),
+		{ drives: ["docOps.removeFromFlow"] },
+	);
+
 	const captureCanvasTool = defineCanvasTool(
 		"capture_canvas",
 		[
@@ -1528,6 +1618,7 @@ export const createCanvasToolDescriptors = (
 		getZOrderTool,
 		getParentGroupTool,
 		getGroupMembersTool,
+		getFlowOutlineTool,
 		getConnectorsTool,
 		getConnectedObjectsTool,
 		listTypesTool,
@@ -1568,6 +1659,8 @@ export const createCanvasToolDescriptors = (
 		dissolveGroupsTool,
 		addToGroupTool,
 		removeFromGroupTool,
+		placeInFlowTool,
+		removeFromFlowTool,
 		selectObjectsTool,
 		centerViewTool,
 		setViewTool,

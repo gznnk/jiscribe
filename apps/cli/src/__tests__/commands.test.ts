@@ -196,6 +196,49 @@ describe("diagnose", () => {
 		}
 	});
 
+	it("judges a flow's children where the flow stacks them, not where the file left them", async () => {
+		const dirPath = mkdtempSync(join(tmpdir(), "jiscribe-cli-flow-"));
+		const child = (id: string, width: number) => ({
+			id,
+			type: "rect",
+			// Far right of the flow, as a file written by hand may leave it
+			x: 900,
+			y: 0,
+			width,
+			height: 40,
+		});
+		try {
+			const file = join(dirPath, "spec.jis.json");
+			writeFileSync(
+				file,
+				JSON.stringify({
+					version: 1,
+					root: [
+						{
+							id: "spec",
+							type: "flow",
+							x: 80,
+							y: 80,
+							width: 400,
+							children: [child("fits", 100), child("wide", 500)],
+						},
+					],
+				}),
+			);
+			const { code, stdout } = await captureAsync(() =>
+				runCheckCommand([file], true),
+			);
+			// A warning only: the file stays valid
+			expect(code).toBe(0);
+			expect(stdout).toMatch(
+				/^warning .* wide rect is 500\.0px wide as flow "spec" stacks it, wider than the 352\.0px inside its padding/m,
+			);
+			expect(stdout).not.toMatch(/ fits /);
+		} finally {
+			rmSync(dirPath, { recursive: true, force: true });
+		}
+	});
+
 	it("prints one JSON object for every file under --json", async () => {
 		const { code, stdout } = await captureAsync(() =>
 			runCheckCommand(["--json", fixture("fitting.jis.json")], true),

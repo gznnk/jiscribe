@@ -46,7 +46,7 @@ parts のうち 02 の `object-quick-reference` 区間（`type` と用途）と 
 `object-geometry` 区間（`type` と必須ジオメトリ）だけがマニフェストから生成され、
 合成時に差し込まれる（parts 自体は書き換えない）。**したがって parts 側のマーカーの
 中身は空で、そこに手で書いたものは合成時に捨てられる。**マーカー外の散文は手書き。
-型の列挙は書かず「box shape（= lucideIcon / polyline / polygon / group / svg /
+型の列挙は書かず「box shape（= lucideIcon / polyline / polygon / group / flow / svg /
 connector 以外の全型）」のような能力ベースの言い回しを使うこと。
 
 図形 `$def` のうち、rect ジオメトリ＋4 スタイル（stroke / fill / text / transform）を
@@ -89,7 +89,7 @@ pnpm check:schema      # ドリフト検知（CI で実行）
 ## 手書きテンプレ
 
 - `generator/templates/handwrittenDefs.json` — 特殊型（markdown / record / polyline /
-  polygon / group / svg / connector）とコネクタ・共有スタイル・enum の `$def`、
+  polygon / group / flow / svg / connector）とコネクタ・共有スタイル・enum の `$def`、
   `"label"` の型が共有する `LabelBoxShapeDoc`
 - `generator/templates/propertyOverrides.json` — 型固有のプロパティ断片（callout の
   `tail`、sticky の `fontColor`）。既存プロパティ名なら差し替え、新規名なら `meta` の

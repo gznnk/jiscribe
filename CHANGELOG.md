@@ -15,6 +15,32 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Added
 
+- **`flow`: a column that stacks its children, for a document body.** A new
+  built-in type holding `children` like a group (`features.children`: `"flow"`,
+  where a group declares `"free"`; no other type may declare either). Its
+  children are stacked top to bottom in array order, `gap` (16) apart inside
+  `padding` (24), left-aligned at `x + padding`; a text child is laid out as a
+  block at the inner width, and every other child keeps its own size, one
+  wider than the inner width running past the edge. The author states the
+  flow's `x` / `y` / `width` (720 by default, at least 80) and the order of its
+  children; the children's positions, a text child's `width` and the flow's
+  `height` are derived (`settleFlows`, laid out by `calcFlowLayout`, each child
+  measured by the box it covers once turned, `calcObjectRotatedBounds`) and
+  written as derived, so `height` may be left out of a file. A flow sits at the
+  top level only, takes no connector end, is never turned, and holds anything
+  but a connector, a flow or a turned group. Every write of `createDocOps`
+  settles the document's flows, and doc-tools settles a file it reads. New
+  doc-ops: `placeInFlow`, `removeFromFlow`, `getFlowOutline`, and `flow` on an
+  `addObjects` entry (no `x` / `y` then); the ops that would place a child by
+  hand (`setPositions`, `alignObjects`, `reorderObjects`, …) refuse one. The
+  AI tools follow: `add_objects` takes `flow` (not with `parentGroupId`), the
+  new `place_in_flow` / `remove_from_flow` / `get_flow_outline`, and every tool
+  that changes a flow says its new height. `diagnose` judges a flow as it
+  stacks its children and warns of a child wider than the room inside its
+  padding. The schema has a `FlowDoc` and a `FlowChildDoc` union, and the guide
+  writes prose as `text` in a flow and tables as `table`, leaving `markdown` to
+  a card that needs Markdown's own formatting.
+
 - **`routeConnectors`: redraw the connectors without moving a shape.** The
   doc-op (`DocOps.routeConnectors`, the ai-tools `route_connectors`) gives each
   connector between two shapes the sides and the right-angled route that go

@@ -173,6 +173,36 @@ describe("diagnose_canvas", () => {
 		);
 	});
 
+	it("judges a flow's children where the flow stacks them, not where the file left them", async () => {
+		// Far right of the flow, as a file written by hand may leave it
+		const child = (id: string, width: number) => ({
+			id,
+			type: "rect",
+			x: 900,
+			y: 0,
+			width,
+			height: 40,
+		});
+		const path = await workspace.writeDoc("flow.jis.json", {
+			version: 1,
+			root: [
+				{
+					id: "spec",
+					type: "flow",
+					x: 80,
+					y: 80,
+					width: 400,
+					children: [child("fits", 100), child("wide", 500)],
+				},
+			],
+		});
+		const result = await client.callTool("diagnose_canvas", { path });
+		expect(result.text).toMatch(/^valid: true\n1 issue\(s\):\n/);
+		expect(result.text).toContain(
+			'- warning wide: rect is 500.0px wide as flow "spec" stacks it, wider than the 352.0px inside its padding',
+		);
+	});
+
 	it("returns valid: false and names the field for a document that will not open", async () => {
 		const path = await workspace.writeDoc("incomplete.jis.json", {
 			version: 1,

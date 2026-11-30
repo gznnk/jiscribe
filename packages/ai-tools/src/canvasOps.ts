@@ -8,6 +8,7 @@
 
 import type { TextSlotMeasurement } from "@jiscribe/canvas";
 import type {
+	AddObjectFlowPlacement,
 	AddObjectParams,
 	AlignEdge,
 	ConnectParams,
@@ -180,7 +181,7 @@ export type AiDocOp =
 			objects: readonly AiNewObject[];
 			/** Wrap everything added here in one new group. Exclusive with parentGroupId */
 			groupNewObjects?: boolean;
-			/** Existing group to add into; omitted adds at the front (root) */
+			/** Existing group to add into; omitted adds at the front (root). Refused when an entry names a flow */
 			parentGroupId?: string;
 	  }
 	// Endpoints are resolved against the doc as it already stands, so an object added
@@ -268,6 +269,23 @@ export type AiDocOp =
 	| { kind: "dissolveGroups"; ids: string[] }
 	| { kind: "addToGroup"; groupId: string; ids: string[] }
 	| { kind: "removeFromGroup"; ids: string[] }
+	| {
+			kind: "placeInFlow";
+			flowId: string;
+			/** Stacked in this order; root objects go in, the flow's own children move within it */
+			ids: string[];
+			/** 0-based, counted once the ids are taken out of the flow; omitted stacks them at the bottom */
+			index?: number;
+	  }
+	| {
+			kind: "removeFromFlow";
+			ids: string[];
+			/** Left edge of the column they are laid out in; omitted puts it 40px right of the flow */
+			x?: number;
+			/** Top edge of that column; omitted keeps the first id's top */
+			y?: number;
+	  }
+	| { kind: "getFlowOutline"; flowId: string }
 	/**
 	 * A tool a plugin offers for one object of its own type, looked up by name in the
 	 * host's tool set; args are what that tool's inputSchema validated, minus the id
@@ -283,8 +301,20 @@ export type AiDocOp =
 /** The conditions find_objects narrows by; every one given must hold */
 export type AiObjectFilter = ObjectFilter;
 
-/** One object as an add_objects entry takes it, less the type: place, size, text and style */
-export type AiAddObjectParams = AddObjectParams;
+/**
+ * One object as an add_objects entry takes it, less the type: place, size, text and
+ * style. Unlike {@link AddObjectParams} the position is optional at the type level,
+ * since the tool schema cannot tie it to `flow`; an entry with neither a position nor
+ * a `flow` is refused when it is applied
+ */
+export type AiAddObjectParams = Omit<AddObjectParams, "x" | "y" | "flow"> & {
+	/** Top-left x of the bounding box in px; required unless `flow` places the object */
+	x?: number;
+	/** Top-left y of the bounding box in px; required unless `flow` places the object */
+	y?: number;
+	/** The flow to stack the object in, which then places it; `x` / `y` are ignored */
+	flow?: AddObjectFlowPlacement;
+};
 
 /** One element of add_objects: the same as {@link AiAddObjectParams} plus the type name */
 export type AiNewObject = { type: string } & AiAddObjectParams;
