@@ -2,7 +2,7 @@ import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { autoSelectParentGroups } from "../../gestures/handlers/objects/utils/autoSelectParentGroups";
-import { getAncestors } from "../../gestures/handlers/objects/utils/getAncestors";
+import { getGroupAncestors } from "../../gestures/handlers/objects/utils/getAncestors";
 import { hasSelectedDescendants } from "../../gestures/handlers/objects/utils/hasSelectedDescendants";
 import { isAdditiveSelectionMod } from "../../gestures/handlers/utils/isAdditiveSelectionMod";
 import type { Mods } from "../../gestures/registry/ObjectBehaviorTypes";
@@ -16,6 +16,11 @@ import { getSelectedConnectorId } from "../readers/getSelectedConnectorId";
  * alongside a shape, so the decision — and the selection it returns — is built
  * from the shapes alone: an additive press on a shape while a connector is
  * selected replaces it rather than adding to it.
+ *
+ * The hierarchy stepped through is the groups alone (getGroupAncestors): a
+ * flow's child is picked directly, the way an object at the root is, and a group
+ * the flow stacks is stepped into as any group. Picking every child of a flow
+ * never folds into the flow (autoSelectParentGroups folds groups only).
  *
  * @param objectState - The object that was clicked/dragged
  * @param canvasState - Current canvas controller state
@@ -37,7 +42,7 @@ export function determineClickSelection(
 	const isCurrentlySelected = baseSelectedIds.includes(id);
 
 	// Get ancestors of the clicked object
-	const ancestors = getAncestors(canvasState, id);
+	const ancestors = getGroupAncestors(canvasState, id);
 	const isGroupedItem = ancestors.length > 0;
 
 	// Determine the new selection target and whether to select or deselect

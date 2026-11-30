@@ -31,8 +31,8 @@ export type ClipboardData = {
 
 /**
  * Type guard for {@link ClipboardData}. Treats the value as untrusted input and validates
- * type, version, per-object schema, key↔id consistency, referential self-containment, and
- * acyclicity of group childIds before accepting it.
+ * type, version, per-object schema, key↔id consistency, referential self-containment,
+ * acyclicity of container childIds, and where a flow may stand, before accepting it.
  *
  * `objectStateValidator` is the canvas's per-type state validator registry, passed
  * in so this untrusted-input guard reads no module-level singleton (#165).
@@ -107,11 +107,51 @@ export const isClipboardData = (
 		return false;
 	}
 
+	// A flow sits at the root and stacks no connector, no flow and no turned group
+	// (the document's structure rules), so a payload breaking that would paste a
+	// document the parser rejects on the next open.
+	if (!isFlowPlacementValid(objects)) {
+		return false;
+	}
+
 	return true;
 };
 
+/** Whether a record is a container's state (a group, a flow), whose `childIds` the per-type validator has checked. */
+const isContainerRecord = (o: Record<string, unknown>): boolean =>
+	o.type === "group" || o.type === "flow";
+
 /**
- * Verifies that all group childIds and connector endpoint owner.id values are closed
+ * Verifies the flows of the payload stand where a document allows them: no
+ * container holds a flow, and a flow holds no connector, no flow, and no group
+ * turned by a rotation other than 0. References are known to resolve
+ * (isSelfContained).
+ */
+function isFlowPlacementValid(objects: Record<string, unknown>): boolean {
+	for (const obj of Object.values(objects)) {
+		const o = obj as Record<string, unknown>;
+		if (!isContainerRecord(o)) {
+			continue;
+		}
+		for (const childId of o.childIds as string[]) {
+			const child = objects[childId] as Record<string, unknown>;
+			if (child.type === "flow") {
+				return false;
+			}
+			if (
+				o.type === "flow" &&
+				(child.type === "connector" ||
+					(child.type === "group" && child.rotation !== 0))
+			) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+/**
+ * Verifies that all container childIds and connector endpoint owner.id values are closed
  * within the `objects` key set (= the objects it itself contains).
  * Per-type validity of each object is already verified before this call, so here we only
  * check the existence of referenced targets.
@@ -123,7 +163,7 @@ function isSelfContained(
 	for (const obj of Object.values(objects)) {
 		const o = obj as Record<string, unknown>;
 
-		if (o.type === "group") {
+		if (isContainerRecord(o)) {
 			const childIds = o.childIds as string[];
 			if (!childIds.every((childId) => objectKeys.has(childId))) {
 				return false;
@@ -144,7 +184,7 @@ function isSelfContained(
 }
 
 /**
- * Verifies that the graph formed by group childIds is acyclic (a DAG).
+ * Verifies that the graph formed by container childIds is acyclic (a DAG).
  * Existence of referenced targets is already verified by isSelfContained, so here we only
  * check for cycles. Reaching a node that is currently being visited (VISITING) again is treated
  * as a cycle. Since each node is not revisited after being finalized (VISITED), the validation
@@ -165,8 +205,8 @@ function isAcyclicChildIds(objects: Record<string, unknown>): boolean {
 		}
 
 		const obj = objects[id] as Record<string, unknown> | undefined;
-		// non-group (or unknown id) is treated as a leaf with no children
-		if (!obj || obj.type !== "group") {
+		// a non-container (or unknown id) is treated as a leaf with no children
+		if (!obj || !isContainerRecord(obj)) {
 			states.set(id, VISITED);
 			return true;
 		}

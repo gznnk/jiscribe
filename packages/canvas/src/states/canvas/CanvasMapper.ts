@@ -1,7 +1,7 @@
 ﻿import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
 import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
 import type { OpaqueObjectDoc } from "@jiscribe/doc/model/objects/base/OpaqueObjectDoc";
-import type { GroupDoc } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
+import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
 import type { Point } from "@jiscribe/geometry";
 
 import type { CanvasState } from "./CanvasState";
@@ -17,10 +17,26 @@ import {
 import { restoreOpaqueObjects } from "./utils/restoreOpaqueObjects";
 import { MetaMapper } from "../objects/base/MetaMapper";
 import type { ObjectState } from "../objects/base/ObjectState";
+import { isFlowState } from "../objects/primitives/flow/FlowState";
 import type { GroupState } from "../objects/primitives/group/GroupState";
 import type { ObjectContentResizerRegistry } from "../registry/ObjectContentResizerRegistry";
 import type { ObjectMapperRegistry } from "../registry/ObjectMapperRegistry";
 import { calculateGroupOrientedBounds } from "../utils/calculateGroupOrientedBounds";
+import { isContainerState } from "../utils/containerState";
+import { settleFlowState } from "../utils/settleFlowState";
+
+/** A doc node holding objects, as the tree walks below read it. */
+type ContainerDoc = ObjectDoc & { children: ObjectDoc[] };
+
+/**
+ * Whether objects of a type hold children the canvas maps: a group or a flow
+ * (`features.children`). A type the canvas does not map is held whole, and a
+ * `children` array it carries is part of what it holds.
+ */
+const createIsContainerType =
+	(mapper: ObjectMapperRegistry) =>
+	(type: ObjectType): boolean =>
+		mapper.getFeatures(type)?.children !== undefined;
 
 /**
  * Converts CanvasDoc (tree structure) to CanvasState (flat structure).
@@ -39,6 +55,9 @@ import { calculateGroupOrientedBounds } from "../utils/calculateGroupOrientedBou
  * The registries are passed one by one (not as the full bundle) so the states
  * layer stays decoupled from the controller-layer registries; both of these are
  * states-layer registries (docs/02-architecture.md).
+ *
+ * Each flow is settled once its children are mapped (settleFlowState): its height
+ * and where it stacks them are derived here, whatever the doc stored for them.
  *
  * An object whose type `mapper` does not carry is not mapped: it is held aside
  * in `opaqueObjects` with where it sat, along with the groups and connectors that
@@ -104,9 +123,10 @@ export type ReusingCanvasStateResult = {
  *
  * An object keeps its live state when its node equals the reference node of
  * the same id ({@link isSameJsonValue}), it sits under the same parent, and the
- * live state is still the committed one. A group keeps its state only when its
- * own fields match and it keeps every child, in the same order; otherwise it is
- * rebuilt around its children, each judged on its own. Opaque objects are
+ * live state is still the committed one. A container (a group, a flow) keeps its
+ * state only when its own fields match and it keeps every child, in the same
+ * order; otherwise it is rebuilt around its children, each judged on its own, and
+ * a flow is settled again. Opaque objects are
  * placed afresh, as {@link canvasToState} does. A reused state is never written
  * to.
  *
@@ -148,12 +168,15 @@ const hasSameChildIds = (
 	leftIds.every((leftId, index) => leftId === rightIds[index]);
 
 /** Every node of the document by id, at every depth, opaque ones included. */
-const indexDocNodes = (root: readonly ObjectDoc[]): Map<string, ObjectDoc> => {
+const indexDocNodes = (
+	root: readonly ObjectDoc[],
+	isContainerType: (type: ObjectType) => boolean,
+): Map<string, ObjectDoc> => {
 	const nodes = new Map<string, ObjectDoc>();
 	const visit = (objectDoc: ObjectDoc): void => {
 		nodes.set(objectDoc.id, objectDoc);
-		if (objectDoc.type === "group") {
-			(objectDoc as GroupDoc).children.forEach(visit);
+		if (isContainerType(objectDoc.type)) {
+			(objectDoc as ContainerDoc).children.forEach(visit);
 		}
 	};
 	root.forEach(visit);
@@ -178,12 +201,17 @@ const buildCanvasState = (
 	// O(N × nesting depth). See calculateGroupOrientedBounds.
 	const groupPointCache = new Map<string, Point[]>();
 
-	const opaqueDocs = collectOpaqueDocs(doc.root, (type) =>
-		mapper.hasType(type),
+	const isContainerType = createIsContainerType(mapper);
+	const opaqueDocs = collectOpaqueDocs(
+		doc.root,
+		(type) => mapper.hasType(type),
+		(type) => mapper.getFeatures(type)?.children,
 	);
 	const opaqueObjects: OpaqueObjectPlacement[] = [];
 
-	const referenceNodes = reuse ? indexDocNodes(reuse.referenceDoc.root) : null;
+	const referenceNodes = reuse
+		? indexDocNodes(reuse.referenceDoc.root, isContainerType)
+		: null;
 	// Cleared by the first difference the pass meets. Every node is compared with
 	// the reference node of its id, and each container's member ids in order, so
 	// a pass that clears nothing has walked two equal trees.
@@ -223,14 +251,14 @@ const buildCanvasState = (
 			return undefined;
 		}
 		const referenceNode = referenceNodes.get(objDoc.id);
-		const isGroup = objDoc.type === "group";
+		const isContainer = isContainerType(objDoc.type);
 		const isSameNode =
 			referenceNode !== undefined &&
-			(isGroup
-				? referenceNode.type === "group" &&
+			(isContainer
+				? referenceNode.type === objDoc.type &&
 					hasSameIds(
-						(referenceNode as GroupDoc).children,
-						(objDoc as GroupDoc).children,
+						(referenceNode as ContainerDoc).children,
+						(objDoc as ContainerDoc).children,
 					) &&
 					isSameJsonFieldsExcept(referenceNode, objDoc, "children")
 				: isSameJsonValue(referenceNode, objDoc));
@@ -251,7 +279,7 @@ const buildCanvasState = (
 
 	// Maps one container's children in order, holding the opaque ones aside, and
 	// returns the ids of the mapped ones. Places are recorded only where something
-	// can use them — an opaque object, or a group that may hold one — and share the
+	// can use them — an opaque object, or a container that may hold one — and share the
 	// container's id list, which is complete by the time anything reads it.
 	const processSiblings = (
 		siblingDocs: readonly ObjectDoc[],
@@ -262,7 +290,7 @@ const buildCanvasState = (
 		siblingDocs.forEach((siblingDoc) => {
 			const isOpaque = opaqueDocs.has(siblingDoc);
 			const loadedPlaces =
-				opaqueDocs.size > 0 && (isOpaque || siblingDoc.type === "group")
+				opaqueDocs.size > 0 && (isOpaque || isContainerType(siblingDoc.type))
 					? [
 							{
 								parentId,
@@ -299,27 +327,29 @@ const buildCanvasState = (
 		loadedPlaces: readonly OpaqueObjectLoadedPlace[],
 	): string => {
 		const reusableState = findReusableState(objDoc, parentId);
-		// For a group the slot is taken ahead of its children, so the map lists a
-		// group before its members whichever way the group is settled below.
+		// For a container the slot is taken ahead of its children, so the map lists
+		// a container before its members whichever way it is settled below.
 		objects[objDoc.id] = reusableState ?? mapObject(objDoc, parentId);
-		if (objDoc.type !== "group") {
+		if (!isContainerType(objDoc.type)) {
 			return objDoc.id;
 		}
 
 		// State holds children as a flat ID list; the nested Docs are recursed.
 		const childIds = processSiblings(
-			(objDoc as GroupDoc).children,
+			(objDoc as ContainerDoc).children,
 			objDoc.id,
 			loadedPlaces,
 		);
 
 		// Kept whole only while every member is the live one, in the live order:
-		// its stored bounds were derived from exactly those.
-		const liveGroupState = reusableState as GroupState | undefined;
+		// its stored bounds, or the stack it settled, were derived from exactly those.
+		const liveContainerState = isContainerState(reusableState)
+			? reusableState
+			: undefined;
 		if (
-			liveGroupState !== undefined &&
-			liveGroupState === reuse?.liveObjects[objDoc.id] &&
-			hasSameChildIds(liveGroupState.childIds, childIds) &&
+			liveContainerState !== undefined &&
+			liveContainerState === reuse?.liveObjects[objDoc.id] &&
+			hasSameChildIds(liveContainerState.childIds, childIds) &&
 			childIds.every(
 				(childId) => objects[childId] === reuse.liveObjects[childId],
 			)
@@ -327,13 +357,22 @@ const buildCanvasState = (
 			return objDoc.id;
 		}
 
-		const groupState = (
+		const containerState =
 			reusableState === undefined
 				? objects[objDoc.id]
-				: mapObject(objDoc, parentId)
-		) as GroupState;
-		groupState.childIds = childIds;
-		objects[objDoc.id] = groupState;
+				: mapObject(objDoc, parentId);
+		if (!isContainerState(containerState)) {
+			return objDoc.id;
+		}
+		containerState.childIds = childIds;
+		objects[objDoc.id] = containerState;
+
+		if (isFlowState(containerState)) {
+			// Its children, a group's frame among them, are all in the map by now.
+			settleFlowState(objects, containerState.id, contentResizer);
+			return objDoc.id;
+		}
+		const groupState = containerState;
 
 		const bounds = calculateGroupOrientedBounds(
 			objects,
@@ -400,11 +439,8 @@ export const canvasToDoc = (
 		// managed centrally here (docs/02-architecture.md).
 		const objDoc = mapper.toDoc(objState);
 
-		if (objState.type === "group") {
-			const groupState = objState as GroupState;
-			const groupDoc = objDoc as GroupDoc;
-
-			groupDoc.children = groupState.childIds.map((childId) =>
+		if (isContainerState(objState)) {
+			(objDoc as ContainerDoc).children = objState.childIds.map((childId) =>
 				reconstructObject(childId),
 			);
 		}
@@ -428,7 +464,11 @@ export const canvasToDoc = (
 		// root is a single array mixing objects and connectors in z-order.
 		root:
 			state.opaqueObjects !== undefined && state.opaqueObjects.length > 0
-				? restoreOpaqueObjects(rootDocs, state.opaqueObjects)
+				? restoreOpaqueObjects(
+						rootDocs,
+						state.opaqueObjects,
+						createIsContainerType(mapper),
+					)
 				: rootDocs,
 	};
 };

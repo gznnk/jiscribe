@@ -1,8 +1,7 @@
 import { isArray, isObject } from "@jiscribe/basic-validators";
 import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
 import { ConnectorFeatures } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import type { GroupDoc } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
-import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
+import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
 
 import { readEndpointOwnerId } from "../../utils/readEndpointOwnerId";
 import type {
@@ -12,7 +11,7 @@ import type {
 
 /** Where one opaque object goes back: a container, and the child it follows. */
 type InsertionPoint = {
-	/** The group to insert into; undefined for the root. */
+	/** The container (a group, a flow) to insert into; undefined for the root. */
 	parentId: string | undefined;
 	/** The child it goes right after; undefined for the back of the container. */
 	afterId: string | undefined;
@@ -71,15 +70,18 @@ const resolveInsertionPoint = (
  * left out, the way deleting a shape takes its connectors on the canvas; kept,
  * it would leave the document with a dangling reference the parser rejects.
  *
- * @param root - The rebuilt root; it and every group's `children` must be arrays
+ * @param root - The rebuilt root; it and every container's `children` must be arrays
  *   fresh from `canvasToDoc`, since they are spliced in place
  * @param placements - The state's opaque objects, in document order; objects
  *   that go back to the same point keep that order
+ * @param isContainerType - Whether a rebuilt node of a type holds children (a
+ *   group, a flow), which are the containers an opaque object can go back into
  * @returns `root`, now holding the opaque objects
  */
 export const restoreOpaqueObjects = (
 	root: ObjectDoc[],
 	placements: readonly OpaqueObjectPlacement[],
+	isContainerType: (type: ObjectType) => boolean,
 ): ObjectDoc[] => {
 	const childrenByContainer = new Map<string | undefined, ObjectDoc[]>([
 		[undefined, root],
@@ -91,10 +93,12 @@ export const restoreOpaqueObjects = (
 	): void => {
 		children.forEach((child) => {
 			containerOf.set(child.id, parentId);
-			if (child.type === GroupFeatures.type) {
-				const groupChildren = (child as GroupDoc).children;
-				childrenByContainer.set(child.id, groupChildren);
-				indexTree(groupChildren, child.id);
+			if (isContainerType(child.type)) {
+				const containerChildren = (
+					child as ObjectDoc & { children: ObjectDoc[] }
+				).children;
+				childrenByContainer.set(child.id, containerChildren);
+				indexTree(containerChildren, child.id);
 			}
 		});
 	};

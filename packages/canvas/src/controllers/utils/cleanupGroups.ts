@@ -1,6 +1,10 @@
 import { updateGroupBounds } from "./updateGroupBounds";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import type { GroupState } from "../../states/objects/primitives/group/GroupState";
+import {
+	isContainerState,
+	withChildIds,
+} from "../../states/utils/containerState";
 import type { CanvasControllerState } from "../CanvasTypes";
 
 /**
@@ -9,6 +13,10 @@ import type { CanvasControllerState } from "../CanvasTypes";
  * - 0 shapes in a group → delete the group
  * - 1 shape in a group → ungroup and move the shape to the parent group (or root)
  * - 2 or more shapes in a group → keep the group
+ *
+ * Only groups are cleaned up: a flow left with nothing stays. A group sitting in a
+ * flow is taken out of, or replaced in, the flow's `childIds` the way it is in a
+ * parent group's.
  *
  * @param state - the current canvas controller state
  * @returns the canvas controller state after cleanup
@@ -47,16 +55,13 @@ export const cleanupGroups = (
 				groupsToProcess.delete(groupId);
 
 				if (group.parentId != null) {
-					// Remove from the parent group
+					// Remove from the parent container
 					const parent = updatedObjects[group.parentId];
-					if (parent?.type === "group") {
-						const parentGroup = parent as GroupState;
-						updatedObjects[group.parentId] = {
-							...parentGroup,
-							childIds: parentGroup.childIds.filter(
-								(cid: string) => cid !== groupId,
-							),
-						} as GroupState;
+					if (isContainerState(parent)) {
+						updatedObjects[group.parentId] = withChildIds(
+							parent,
+							parent.childIds.filter((cid: string) => cid !== groupId),
+						);
 
 						// Update the parent's bounds after removal
 						const updatedParent = updateGroupBounds(
@@ -92,16 +97,15 @@ export const cleanupGroups = (
 				}
 
 				if (group.parentId != null) {
-					// Move the child into the parent group
+					// Move the child into the parent container
 					const parent = updatedObjects[group.parentId];
-					if (parent?.type === "group") {
-						const parentGroup = parent as GroupState;
-						updatedObjects[group.parentId] = {
-							...parentGroup,
-							childIds: parentGroup.childIds.map((cid: string) =>
+					if (isContainerState(parent)) {
+						updatedObjects[group.parentId] = withChildIds(
+							parent,
+							parent.childIds.map((cid: string) =>
 								cid === groupId ? childId : cid,
 							),
-						} as GroupState;
+						);
 
 						// Update the parent's bounds after the move
 						const updatedParent = updateGroupBounds(

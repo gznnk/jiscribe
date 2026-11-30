@@ -9,6 +9,8 @@ import {
 	writeRichTextSlot,
 } from "../../states/objects/types/TextSlots";
 import type { ObjectContentResizerRegistry } from "../../states/registry/ObjectContentResizerRegistry";
+import { findParentFlow } from "../../states/utils/containerState";
+import { settleFlowState } from "../../states/utils/settleFlowState";
 import type { CanvasControllerState } from "../CanvasTypes";
 
 /**
@@ -25,6 +27,9 @@ import type { CanvasControllerState } from "../CanvasTypes";
  * are where the editor opens, so leaving them out until the first keystroke
  * would jump it then.
  *
+ * An edited text a flow stacks is settled with its flow (settleFlowState), so
+ * the paragraphs below it move down as it grows while it is typed.
+ *
  * Draft only: the result never reaches the committed state (the reducer, hit
  * testing and snapping all stay on `state.objects`), and the writes go through
  * the same {@link writeRichTextSlot} and applySlotFieldsAlongsideText the commit
@@ -35,8 +40,9 @@ import type { CanvasControllerState } from "../CanvasTypes";
  * @param contentResizer - The per-canvas content-resizer registry; the edited
  *   object's type is looked up there, and one absent from it is grafted with its
  *   stored box untouched
- * @returns A map with only the edited object replaced, or `state.objects` itself
- *   when there is nothing to graft (unchanged reference, so downstream memos hold)
+ * @returns A map with only the edited object replaced (and, in a flow, what the
+ *   flow moves to make room for it), or `state.objects` itself when there is
+ *   nothing to graft (unchanged reference, so downstream memos hold)
  */
 export const graftTextEditDraft = (
 	state: Pick<CanvasControllerState, "objects" | "selection" | "mode">,
@@ -78,8 +84,13 @@ export const graftTextEditDraft = (
 	};
 
 	const resizeToContent = contentResizer.get(grafted.type);
-	return {
+	const graftedObjects = {
 		...objects,
 		[target.id]: resizeToContent ? resizeToContent(grafted, {}) : grafted,
 	};
+	const flow = findParentFlow(objects, target);
+	if (flow !== undefined) {
+		settleFlowState(graftedObjects, flow.id, contentResizer);
+	}
+	return graftedObjects;
 };

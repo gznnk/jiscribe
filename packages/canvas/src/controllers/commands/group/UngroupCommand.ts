@@ -1,4 +1,8 @@
 ﻿import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
+import {
+	type ContainerState,
+	withChildIds,
+} from "../../../states/utils/containerState";
 import { createMultiSelectGroup } from "../../selection/readers/createMultiSelectGroup";
 import { closeStencilPopups } from "../../utils/closeStencilPopups";
 import { updateGroupBounds } from "../../utils/updateGroupBounds";
@@ -49,14 +53,13 @@ export const UngroupCommand: ExecutableCommand = {
 
 			// Replace group with its children in the appropriate list
 			if (parentId != null) {
-				// Group is inside another group: update parent's childIds
-				const parent = updatedObjects[parentId] as GroupState;
-				updatedObjects[parentId] = {
-					...parent,
-					childIds: parent.childIds.flatMap((id) =>
-						id === groupId ? childIds : [id],
-					),
-				} as GroupState;
+				// Group is inside another group, or stacked in a flow: the children take
+				// its place in the parent's childIds, in the order the group held them
+				const parent = updatedObjects[parentId] as ContainerState;
+				updatedObjects[parentId] = withChildIds(
+					parent,
+					parent.childIds.flatMap((id) => (id === groupId ? childIds : [id])),
+				);
 
 				// Update parent's bounds after child list changes
 				const updatedParent = updateGroupBounds(updatedObjects, parentId);

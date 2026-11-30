@@ -37,7 +37,7 @@ describe("CanvasMapper", () => {
 		objectMapperRegistry.register(
 			"group",
 			{ toState: groupToState, toDoc: groupToDoc },
-			{ type: "group", geometry: "none", transform: true },
+			{ type: "group", geometry: "none", transform: true, children: "free" },
 		);
 		objectMapperRegistry.register(
 			"rect",

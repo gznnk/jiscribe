@@ -9,7 +9,7 @@ import type {
 	TransformedFrame,
 } from "@jiscribe/geometry";
 
-import { getAncestors } from "./utils/getAncestors";
+import { getGroupAncestors } from "./utils/getAncestors";
 import type { ObjectPartKindRegistry } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import {
 	parsePartAddress,
@@ -35,6 +35,7 @@ import { buildSelectedIdsWithDescendants } from "../../../utils/buildSelectedIds
 import { claimDrag } from "../../../utils/claimDrag";
 import { closeStencilPopups } from "../../../utils/closeStencilPopups";
 import { commitEditIfChanged } from "../../../utils/commitEdit";
+import { includesFlowChild } from "../../../utils/flowSelectionRules";
 import { moveSelection } from "../../../utils/moveSelection";
 import { updateAffectedGroupBounds } from "../../../utils/updateAffectedGroupBounds";
 import type {
@@ -133,6 +134,10 @@ function handleObjectDrag(
 
 	const eventStartObjects = dragStartSnapshot.objects;
 	const selectedIds = canvasState.selection.objectIds;
+	// A flow decides where what it stacks sits, so a drag of it selects and moves nothing.
+	if (includesFlowChild(selectedIds, eventStartObjects)) {
+		return canvasState;
+	}
 
 	// --- Axis lock via Shift ---
 	// The axis comes from calcLockedAxis on the cumulative delta, so the lock
@@ -313,7 +318,7 @@ function handleObjectDragStart(
 
 	// Determine the selection state
 	const isCurrentlySelected = canvasState.selection.objectIds.includes(id);
-	const ancestors = getAncestors(canvasState, id);
+	const ancestors = getGroupAncestors(canvasState, id);
 	const isAncestorSelected = ancestors.some((ancestorId) =>
 		canvasState.selection.objectIds.includes(ancestorId),
 	);

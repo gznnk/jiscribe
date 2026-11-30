@@ -1,0 +1,294 @@
+import type { Page } from "@playwright/test";
+
+import { expect, test } from "../../fixtures";
+import type { CanvasDriver } from "../../support/CanvasDriver";
+
+/**
+ * The flow column: a container stacking its children top to bottom, the height and the
+ * children's places derived from what they hold. Guarded behavior:
+ *
+ * - typing into a paragraph pushes what follows it down while the editor is still open
+ * - narrowing the column re-wraps its paragraphs and pushes what follows them down
+ * - dragging the column carries its children along
+ * - a group the column shifts keeps the connector between its own shapes in shape
+ * - a click inside a group the column stacks picks the group, not the column
+ * - undo takes the restack back with the edit that caused it
+ * - the column offers its side handles alone, a stacked paragraph no resize handle,
+ *   and a stacked group no rotation knob
+ */
+
+type HarnessWindow = {
+	__setHarnessDoc?: (docText: string) => void;
+	__canvasHandle?: { selection: { getSelectedIds: () => string[] } } | null;
+};
+
+type Box = { x: number; y: number; width: number; height: number };
+
+const FLOW = { x: 100, y: 80, width: 400, padding: 20, gap: 16 };
+
+const LONG_TEXT =
+	"A paragraph long enough to wrap onto several lines once the column it sits in is narrowed by its edge";
+
+const flowDocText = (firstText: string): string =>
+	JSON.stringify({
+		version: 1,
+		root: [
+			{
+				id: "flow-1",
+				type: "flow",
+				...FLOW,
+				fill: "#ffffff",
+				children: [
+					{
+						id: "text-1",
+						type: "text",
+						x: 0,
+						y: 0,
+						text: firstText,
+						fontSize: 16,
+					},
+					{ id: "rect-1", type: "rect", x: 0, y: 0, width: 100, height: 40 },
+					{
+						id: "group-1",
+						type: "group",
+						children: [
+							{ id: "rect-2", type: "rect", x: 0, y: 0, width: 60, height: 40 },
+							{
+								id: "rect-3",
+								type: "rect",
+								x: 200,
+								y: 60,
+								width: 60,
+								height: 40,
+							},
+						],
+					},
+				],
+			},
+			{
+				id: "connector-1",
+				type: "connector",
+				source: {
+					owner: { id: "rect-2" },
+					anchor: { kind: "edge", side: "right", t: 0.5 },
+				},
+				target: {
+					owner: { id: "rect-3" },
+					anchor: { kind: "edge", side: "left", t: 0.5 },
+				},
+			},
+		],
+	});
+
+const loadFlowDoc = async (
+	canvas: CanvasDriver,
+	firstText = "Short",
+): Promise<void> => {
+	await canvas.page.evaluate((text) => {
+		const hook = (window as unknown as HarnessWindow).__setHarnessDoc;
+		if (!hook) {
+			throw new Error(
+				"__setHarnessDoc is undefined (harness hook not installed)",
+			);
+		}
+		hook(text);
+	}, flowDocText(firstText));
+	await expect(canvas.objectById("rect-3")).toHaveCount(1);
+};
+
+/** The drawn box of the element carrying `id`, in content coordinates. */
+const boxOf = async (canvas: CanvasDriver, id: string): Promise<Box> => {
+	const box = await canvas.objectById(id).first().boundingBox();
+	if (!box) {
+		throw new Error(`cannot read the box of ${id}`);
+	}
+	const topLeft = canvas.toContent({ x: box.x, y: box.y });
+	return { ...topLeft, width: box.width, height: box.height };
+};
+
+const centerOf = (box: Box) => ({
+	x: box.x + box.width / 2,
+	y: box.y + box.height / 2,
+});
+
+const selectedIds = (page: Page): Promise<string[]> =>
+	page.evaluate(
+		() =>
+			(
+				window as unknown as HarnessWindow
+			).__canvasHandle?.selection.getSelectedIds() ?? [],
+	);
+
+/**
+ * Within 2px: drawn boxes are read off the DOM, which rounds, and a handle dragged to a
+ * point may snap a pixel off it.
+ */
+const expectNear = (actual: number, expected: number): void => {
+	expect(
+		Math.abs(actual - expected),
+		`${actual} against ${expected}`,
+	).toBeLessThanOrEqual(2);
+};
+
+/** A point on the column's padding, left of everything it stacks. */
+const flowPaddingPoint = { x: FLOW.x + 8, y: FLOW.y + 8 };
+
+test.describe("flow", () => {
+	test("pushes what follows a paragraph down while it is being typed", async ({
+		canvas,
+	}) => {
+		await loadFlowDoc(canvas);
+		const rectBefore = await boxOf(canvas, "rect-1");
+
+		await canvas.typeTextAt(
+			centerOf(await boxOf(canvas, "text-1")),
+			` and then ${LONG_TEXT} ${LONG_TEXT}`,
+		);
+
+		// Still open: the draft alone pushes the rest of the column down.
+		await expect
+			.poll(async () => (await boxOf(canvas, "rect-1")).y)
+			.toBeGreaterThan(rectBefore.y + 20);
+		await canvas.commitText();
+		const textBox = await boxOf(canvas, "text-1");
+		const rectAfter = await boxOf(canvas, "rect-1");
+		expectNear(rectAfter.y, textBox.y + textBox.height + FLOW.gap);
+	});
+
+	test("re-wraps a paragraph and pushes what follows it down as the column is narrowed", async ({
+		canvas,
+	}) => {
+		await loadFlowDoc(canvas, LONG_TEXT);
+		const textBefore = await boxOf(canvas, "text-1");
+		const rectBefore = await boxOf(canvas, "rect-1");
+
+		await canvas.selectAt(flowPaddingPoint);
+		await expect.poll(() => selectedIds(canvas.page)).toEqual(["flow-1"]);
+		await canvas.dragTransformHandle("rightCenter", {
+			x: FLOW.x + 220,
+			y: FLOW.y + 40,
+		});
+
+		const flowAfter = await boxOf(canvas, "flow-1");
+		const textAfter = await boxOf(canvas, "text-1");
+		const rectAfter = await boxOf(canvas, "rect-1");
+		expectNear(flowAfter.width, 220);
+		// The drawn lines, which stay inside the room the padding leaves.
+		expect(textAfter.width).toBeLessThanOrEqual(220 - 2 * FLOW.padding + 2);
+		expect(textAfter.height).toBeGreaterThan(textBefore.height);
+		expect(rectAfter.y - rectBefore.y).toBeGreaterThan(
+			(textAfter.height - textBefore.height) / 2,
+		);
+	});
+
+	test("carries its children along when it is dragged", async ({ canvas }) => {
+		await loadFlowDoc(canvas);
+		const rectBefore = await boxOf(canvas, "rect-1");
+		const innerBefore = await boxOf(canvas, "rect-3");
+
+		await canvas.drag(flowPaddingPoint, {
+			x: flowPaddingPoint.x + 120,
+			y: flowPaddingPoint.y + 60,
+		});
+
+		const rectAfter = await boxOf(canvas, "rect-1");
+		const innerAfter = await boxOf(canvas, "rect-3");
+		expectNear(rectAfter.x - rectBefore.x, 120);
+		expectNear(rectAfter.y - rectBefore.y, 60);
+		expectNear(innerAfter.x - innerBefore.x, 120);
+		expectNear(innerAfter.y - innerBefore.y, 60);
+	});
+
+	test("keeps the connector between a stacked group's shapes in shape when the group is shifted", async ({
+		canvas,
+	}) => {
+		await loadFlowDoc(canvas);
+		const pointsBefore = await canvas.connectorPoints("connector-1");
+		const groupShapeBefore = await boxOf(canvas, "rect-2");
+
+		await canvas.typeTextAt(
+			centerOf(await boxOf(canvas, "text-1")),
+			` ${LONG_TEXT} ${LONG_TEXT}`,
+		);
+		await canvas.commitText();
+
+		const groupShapeAfter = await boxOf(canvas, "rect-2");
+		const shift = {
+			x: groupShapeAfter.x - groupShapeBefore.x,
+			y: groupShapeAfter.y - groupShapeBefore.y,
+		};
+		expect(shift.y).toBeGreaterThan(20);
+		const pointsAfter = await canvas.connectorPoints("connector-1");
+		expect(pointsAfter).toHaveLength(pointsBefore.length);
+		pointsAfter.forEach((point, index) => {
+			expectNear(point.x - pointsBefore[index].x, shift.x);
+			expectNear(point.y - pointsBefore[index].y, shift.y);
+		});
+	});
+
+	test("picks a group it stacks, not itself, for a click on the group's shape", async ({
+		canvas,
+	}) => {
+		await loadFlowDoc(canvas);
+
+		await canvas.clickAt(centerOf(await boxOf(canvas, "rect-2")));
+		await expect.poll(() => selectedIds(canvas.page)).toEqual(["group-1"]);
+
+		await canvas.deselect();
+		await canvas.clickAt(centerOf(await boxOf(canvas, "rect-1")));
+		await expect.poll(() => selectedIds(canvas.page)).toEqual(["rect-1"]);
+
+		await canvas.deselect();
+		await canvas.clickAt(flowPaddingPoint);
+		await expect.poll(() => selectedIds(canvas.page)).toEqual(["flow-1"]);
+	});
+
+	test("takes the restack back with the edit on undo", async ({ canvas }) => {
+		await loadFlowDoc(canvas);
+		const rectBefore = await boxOf(canvas, "rect-1");
+		const flowBefore = await boxOf(canvas, "flow-1");
+
+		await canvas.typeTextAt(
+			centerOf(await boxOf(canvas, "text-1")),
+			` ${LONG_TEXT} ${LONG_TEXT}`,
+		);
+		await canvas.commitText();
+		await expect
+			.poll(async () => (await boxOf(canvas, "rect-1")).y)
+			.toBeGreaterThan(rectBefore.y + 20);
+
+		await canvas.undo();
+
+		await expect
+			.poll(async () =>
+				Math.abs((await boxOf(canvas, "rect-1")).y - rectBefore.y),
+			)
+			.toBeLessThanOrEqual(2);
+		expectNear((await boxOf(canvas, "flow-1")).height, flowBefore.height);
+	});
+
+	test("offers the handles the column leaves to the author", async ({
+		canvas,
+	}) => {
+		await loadFlowDoc(canvas);
+		const transformHandles = async () =>
+			(await canvas.visibleControlIds())
+				.filter((descriptor) => descriptor.startsWith("transform/"))
+				.sort();
+
+		await canvas.clickAt(flowPaddingPoint);
+		await expect
+			.poll(transformHandles)
+			.toEqual(["transform/resize:leftCenter", "transform/resize:rightCenter"]);
+
+		await canvas.deselect();
+		await canvas.clickAt(centerOf(await boxOf(canvas, "text-1")));
+		await expect.poll(transformHandles).toEqual(["transform/rotation"]);
+
+		await canvas.deselect();
+		await canvas.clickAt(centerOf(await boxOf(canvas, "rect-2")));
+		await expect.poll(() => selectedIds(canvas.page)).toEqual(["group-1"]);
+		await expect.poll(transformHandles).not.toContain("transform/rotation");
+		expect(await transformHandles()).toContain("transform/resize:bottomRight");
+	});
+});

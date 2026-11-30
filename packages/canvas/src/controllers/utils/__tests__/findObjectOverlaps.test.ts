@@ -111,4 +111,34 @@ describe("findObjectOverlaps", () => {
 			)[0],
 		).toEqual(["a", "large"]);
 	});
+
+	it("does not count a flow and what it stacks as overlapping, at any depth", () => {
+		const flow = {
+			...rect("flow-1", 200, 200, 400, 400),
+			type: "flow",
+			rotation: 0,
+			childIds: ["inner", "group-1"],
+		} as unknown as ObjectState;
+		const objects = toMap([
+			flow,
+			{ ...rect("inner", 150, 150), parentId: "flow-1" } as ObjectState,
+			{
+				...rect("group-1", 300, 300),
+				type: "group",
+				childIds: ["grouped"],
+				parentId: "flow-1",
+			} as unknown as GroupState,
+			{ ...rect("grouped", 300, 300), parentId: "group-1" } as ObjectState,
+			rect("outside", 390, 390),
+		]);
+
+		const pairs = findObjectOverlaps(undefined, objects).map(({ ids }) =>
+			[...ids].sort().join("+"),
+		);
+
+		expect(pairs).not.toContain("flow-1+inner");
+		expect(pairs).not.toContain("flow-1+grouped");
+		// Something it does not stack still overlaps it.
+		expect(pairs).toContain("flow-1+outside");
+	});
 });

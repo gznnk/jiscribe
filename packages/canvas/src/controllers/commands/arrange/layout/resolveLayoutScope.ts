@@ -19,6 +19,10 @@ import {
 	readConnectorLabel,
 } from "../../../../states/objects/connector/ConnectorState";
 import { isGroupState } from "../../../../states/objects/primitives/group/GroupState";
+import {
+	findParentFlow,
+	isContainerState,
+} from "../../../../states/utils/containerState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { sortObjectIdsByZOrder } from "../../../utils/sortObjectIdsByZOrder";
@@ -39,8 +43,8 @@ type SelfLoop = { connectorId: string; ownerId: string };
 export const MIN_LAYOUT_NODES = 2;
 
 /**
- * Every connector of the canvas, the root's first and then each group's children,
- * a group before what it holds, so the order never depends on insertion into `objects`.
+ * Every connector of the canvas, the root's first and then each container's children,
+ * a container before what it holds, so the order never depends on insertion into `objects`.
  */
 export const collectConnectorsInTreeOrder = (
 	state: CanvasControllerState,
@@ -51,7 +55,7 @@ export const collectConnectorsInTreeOrder = (
 			const object = state.objects[id];
 			if (isConnectorState(object)) {
 				connectors.push(object);
-			} else if (isGroupState(object)) {
+			} else if (isContainerState(object)) {
 				visit(object.childIds);
 			}
 		}
@@ -60,14 +64,14 @@ export const collectConnectorsInTreeOrder = (
 	return connectors;
 };
 
-/** Every object's id in tree order: the root's back to front, a group before what it holds. */
+/** Every object's id in tree order: the root's back to front, a container before what it holds. */
 const listIdsInTreeOrder = (state: CanvasControllerState): string[] => {
 	const ids: string[] = [];
 	const visit = (siblingIds: readonly string[]): void => {
 		for (const id of siblingIds) {
 			ids.push(id);
 			const object = state.objects[id];
-			if (isGroupState(object)) {
+			if (isContainerState(object)) {
 				visit(object.childIds);
 			}
 		}
@@ -138,9 +142,16 @@ const listSiblingIds = (
 	return isGroupState(parent) ? parent.childIds : [];
 };
 
+/** Whether a flow stacks the object, which places it: a layout leaves it where the flow put it. */
+const isStackedInFlow = (
+	object: ObjectState | undefined,
+	state: CanvasControllerState,
+): boolean => findParentFlow(state.objects, object) !== undefined;
+
 /**
  * The selection, with what lies inside each selected container shape at its own
- * level added (selecting a VPC arranges its contents), in z order.
+ * level added (selecting a VPC arranges its contents), in z order. What a flow
+ * stacks is left out; a selected flow is one node like any other box.
  */
 const collectSelectedCandidateIds = (
 	state: CanvasControllerState,
@@ -174,7 +185,13 @@ const collectSelectedCandidateIds = (
 			}
 		}
 	}
-	return sortObjectIdsByZOrder([...candidateIds], state.objects, state.rootIds);
+	return sortObjectIdsByZOrder(
+		[...candidateIds].filter(
+			(id) => !isStackedInFlow(state.objects[id], state),
+		),
+		state.objects,
+		state.rootIds,
+	);
 };
 
 /** The box the label is drawn in, or undefined for a connector without label text. */
@@ -300,7 +317,11 @@ export const hasLayoutScope = (
 	if (selectedIds.length > 0) {
 		const selectedObjects = selectedIds.flatMap((id) => {
 			const object = state.objects[id];
-			return object === undefined || isConnectorState(object) ? [] : [object];
+			return object === undefined ||
+				isConnectorState(object) ||
+				isStackedInFlow(object, state)
+				? []
+				: [object];
 		});
 		if (selectedObjects.length >= MIN_LAYOUT_NODES) {
 			return true;

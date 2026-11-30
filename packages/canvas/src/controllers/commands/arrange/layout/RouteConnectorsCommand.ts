@@ -12,9 +12,9 @@ import {
 import { isSameJsonValue } from "../../../../states/canvas/utils/isSameJsonValue";
 import { isConnectorState } from "../../../../states/objects/connector/ConnectorState";
 import {
-	type GroupState,
-	isGroupState,
-} from "../../../../states/objects/primitives/group/GroupState";
+	type ContainerState,
+	isContainerState,
+} from "../../../../states/utils/containerState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { CanvasRegistries } from "../../../registries/CanvasRegistries";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
@@ -122,10 +122,10 @@ const executeRouteConnectors = (
 		) &&
 		Object.values(routed.objects).every(
 			(object) =>
-				!isGroupState(object) ||
+				!isContainerState(object) ||
 				isSameJsonValue(
 					object.childIds,
-					(state.objects[object.id] as GroupState).childIds,
+					(state.objects[object.id] as ContainerState).childIds,
 				),
 		)
 	) {

@@ -60,6 +60,12 @@ type PropertyNumberFieldProps = {
 	ariaLabel: string;
 	/** Value of `data-testid`, which is how e2e reaches one field of a pair. */
 	testId: string;
+	/**
+	 * Whether the value is shown but cannot be edited — something else decides it
+	 * (a flow places what it stacks). The input and both spin buttons are
+	 * disabled; omitted = editable.
+	 */
+	isDisabled?: boolean;
 	onUpdate: PropertyNumberUpdater;
 };
 
@@ -100,6 +106,7 @@ const PropertyNumberFieldComponent: React.FC<PropertyNumberFieldProps> = ({
 	max,
 	ariaLabel,
 	testId,
+	isDisabled = false,
 	onUpdate,
 }) => {
 	const messages = useCanvasMessages();
@@ -315,6 +322,7 @@ const PropertyNumberFieldComponent: React.FC<PropertyNumberFieldProps> = ({
 				}
 				aria-label={ariaLabel}
 				data-testid={testId}
+				disabled={isDisabled}
 				onChange={handleChange}
 				onBlur={commit}
 				onKeyDown={handleKeyDown}
@@ -327,6 +335,7 @@ const PropertyNumberFieldComponent: React.FC<PropertyNumberFieldProps> = ({
 					type="button"
 					direction="up"
 					tabIndex={-1}
+					disabled={isDisabled}
 					aria-label={messages.propertyPanelStepUp}
 					title={messages.propertyPanelStepUp}
 					onMouseDown={keepFocus}
@@ -341,6 +350,7 @@ const PropertyNumberFieldComponent: React.FC<PropertyNumberFieldProps> = ({
 					type="button"
 					direction="down"
 					tabIndex={-1}
+					disabled={isDisabled}
 					aria-label={messages.propertyPanelStepDown}
 					title={messages.propertyPanelStepDown}
 					onMouseDown={keepFocus}

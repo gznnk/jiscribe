@@ -1,17 +1,20 @@
 import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
 import { ConnectorFeatures } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import type { GroupDoc } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
-import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
+import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
 import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
 
 import { readEndpointOwnerId } from "../../utils/readEndpointOwnerId";
+
+/** A doc node of a type holding objects (a group, a flow). */
+type ContainerDoc = ObjectDoc & { children: ObjectDoc[] };
 
 /**
  * The docs a canvas holds aside as opaque objects rather than mapping them into
  * state. Three kinds, each needing the ones before it:
  *   - an object whose type the canvas has no mapper for
  *   - a group every child of which is opaque: it would be a group with nothing
- *     to draw, so it is held whole, children included
+ *     to draw, so it is held whole, children included. A flow is drawn whatever
+ *     it holds, so it stays mapped and only its opaque children are held aside
  *   - a connector with an end on an object the state will not hold, since
  *     nothing could resolve where that end is
  *
@@ -20,11 +23,14 @@ import { readEndpointOwnerId } from "../../utils/readEndpointOwnerId";
  *
  * @param root - The document's root, as the parser accepted it
  * @param isKnownType - Whether the canvas maps objects of a type into state
+ * @param readChildrenKind - The `features.children` a known type declares, which
+ *   decides the containers walked into; undefined for every other type
  * @returns The opaque docs by identity; empty for a document of known types only
  */
 export const collectOpaqueDocs = (
 	root: readonly ObjectDoc[],
 	isKnownType: (type: ObjectType) => boolean,
+	readChildrenKind: (type: ObjectType) => ObjectFeatures["children"],
 ): ReadonlySet<ObjectDoc> => {
 	const opaqueDocs = new Set<ObjectDoc>();
 
@@ -35,9 +41,13 @@ export const collectOpaqueDocs = (
 			opaqueDocs.add(objectDoc);
 			return true;
 		}
-		if (objectDoc.type === GroupFeatures.type) {
-			const childResults = (objectDoc as GroupDoc).children.map(classify);
-			if (childResults.every((isOpaque) => isOpaque)) {
+		const childrenKind = readChildrenKind(objectDoc.type);
+		if (childrenKind !== undefined) {
+			const childResults = (objectDoc as ContainerDoc).children.map(classify);
+			if (
+				childrenKind === "free" &&
+				childResults.every((isOpaque) => isOpaque)
+			) {
 				opaqueDocs.add(objectDoc);
 				return true;
 			}
@@ -67,8 +77,8 @@ export const collectOpaqueDocs = (
 				return;
 			}
 			heldIds.add(objectDoc.id);
-			if (objectDoc.type === GroupFeatures.type) {
-				collectHeldIds((objectDoc as GroupDoc).children);
+			if (readChildrenKind(objectDoc.type) !== undefined) {
+				collectHeldIds((objectDoc as ContainerDoc).children);
 			}
 		});
 	};

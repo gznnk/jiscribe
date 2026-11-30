@@ -29,6 +29,11 @@ export const PropertyNumberFieldRoot = styled.div`
 		border-color: ${theme.accent};
 		box-shadow: 0 0 0 1px ${theme.accent};
 	}
+
+	/* A value the selection holds but does not let the field change. */
+	&:has(input:disabled) {
+		opacity: 0.5;
+	}
 `;
 
 /** The letter naming the axis a field states (X / Y / W / H). */

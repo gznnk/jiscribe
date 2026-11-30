@@ -3,6 +3,7 @@ import type { Point } from "@jiscribe/geometry";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { getSelectedConnectorId } from "../../selection/readers/getSelectedConnectorId";
+import { includesFlowChild } from "../../utils/flowSelectionRules";
 import { moveSelection } from "../../utils/moveSelection";
 import { updateAffectedGroupBounds } from "../../utils/updateAffectedGroupBounds";
 import type { ExecutableCommand } from "../CommandTypes";
@@ -71,11 +72,13 @@ const createMoveCommand = (
 			default: [{ code: ARROW_CODE[direction], shift: isLarge }],
 		},
 		// Disabled during text editing so caret movement takes priority. A lone
-		// connector is not nudged either: it follows its endpoints.
+		// connector is not nudged either: it follows its endpoints. Nor is an
+		// object a flow stacks, the flow deciding where it sits.
 		canExecute: (state: CanvasControllerState) =>
 			state.selection.objectIds.length > 0 &&
 			state.mode.kind !== "textEdit" &&
-			getSelectedConnectorId(state) === null,
+			getSelectedConnectorId(state) === null &&
+			!includesFlowChild(state.selection.objectIds, state.objects),
 		execute: (state: CanvasControllerState, registries: ICanvasRegistries) => {
 			const { objects, multiSelectGroup } = moveSelection({
 				selectedIds: state.selection.objectIds,

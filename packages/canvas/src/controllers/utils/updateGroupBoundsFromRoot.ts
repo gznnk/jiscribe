@@ -69,7 +69,8 @@ export function updateGroupBoundsFromRoots(
 }
 
 /**
- * Traverses upward from the given object to find the topmost ancestor group.
+ * Traverses upward from the given object to find the topmost ancestor group,
+ * the climb stopping under a flow (whose frame is not derived from its children).
  *
  * Returns the root id only when it actually resolves to a group; if the start
  * object does not exist, or the topmost ancestor is not a group (e.g. an
@@ -85,7 +86,8 @@ function findRootGroupId(
 
 	while (currentId) {
 		const obj: ObjectState | undefined = objects[currentId];
-		if (!obj) {
+		// A flow stacks a group rather than framing it, so the climb ends below it.
+		if (!obj || obj.type === "flow") {
 			break;
 		}
 
