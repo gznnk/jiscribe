@@ -60,8 +60,8 @@ to this. The ops that can take a member away from a group — `deleteObjects`,
 `removeObjectsFromGroup`, `addObjectsToGroup`, `groupObjects` — restore it as their last
 write (`utils/settleGroupStructure.ts`): a group left with nothing is removed, and one left
 with a single member is dissolved, that member taking its place and the group's own fields
-going with it. The pass covers the whole document, so what each of them reports as dropped
-or dissolved is every group the pass settled.
+going with it. The pass covers the whole document, so the groups an op reports as dissolved
+are every group the pass dissolved.
 
 ## Reading
 

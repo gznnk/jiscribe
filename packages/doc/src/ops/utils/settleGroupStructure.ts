@@ -13,8 +13,7 @@ export type SettledGroupStructure = {
 /**
  * Restore the rule that every group holds at least two members, across the whole tree.
  * A group holding nothing is removed; a group holding one is replaced by that member at
- * the same index, its own fields (`meta`, `rotation`, flips, `lockAspectRatio`) going with
- * it and the member left as written. Members are settled before their group, so a group
+ * the same index, its own fields going with it and the member left as written. Members are settled before their group, so a group
  * the settling of its members leaves with fewer than two is caught in the same walk.
  *
  * An object of a type the definitions do not know counts as a member like any other.

@@ -31,7 +31,7 @@ describe("settleGroupStructure", () => {
 		const doc = docOf(
 			leaf("a"),
 			group("g", [member], {
-				meta: { name: "kept?" },
+				meta: { name: "pair" },
 				rotation: 45,
 				flipX: true,
 				lockAspectRatio: true,
