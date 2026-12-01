@@ -1,3 +1,5 @@
+import { isObject } from "@jiscribe/basic-validators";
+
 import {
 	ARROW_STYLE_KEYS,
 	type ArrowStyleDoc,
@@ -19,6 +21,7 @@ import {
 	LABEL_TEXT_KEYS,
 	type LabelTextStyleDoc,
 } from "../../model/objects/base/TextStyleDoc";
+import { ConnectorFeatures } from "../../model/objects/connector/ConnectorDoc";
 import type { ObjectFeatures } from "../../model/objects/types/ObjectFeatures";
 import type { InlineTextStyle } from "../../model/objects/types/text/InlineTextStyle";
 import { TEXT_INLINE_STYLE_KEYS } from "../../model/objects/types/text/InlineTextStyle";
@@ -62,13 +65,15 @@ export type StyleParams = FillStyleDoc &
 	Omit<TextSlot, "text"> &
 	Pick<LabelTextStyleDoc, (typeof LABEL_TEXT_KEYS)[number]>;
 
-/** Label styling a connector accepts: the label's own fields that {@link StyleParams} also names. */
-const CONNECTOR_LABEL_KEYS = [
+/**
+ * The style a connector's label takes from {@link StyleParams}: its box's `fill`
+ * and what its `"pathLabel"` text takes. The label's border is not among them,
+ * the stroke group being the line's (see applyStyle).
+ */
+const CONNECTOR_LABEL_STYLE_KEYS: readonly (keyof StyleParams)[] = [
 	"fill",
-	"fontColor",
-	"fontSize",
-	"fontWeight",
-] as const satisfies readonly (keyof StyleParams)[];
+	...textStyleKeysOf(ConnectorFeatures.text),
+];
 
 /**
  * Every property name {@link StyleParams} covers. Exported because an op taking
@@ -252,12 +257,10 @@ export const applyStyle = (
 			...ARROW_STYLE_KEYS,
 		]).forEach((key) => appliedKeys.add(key));
 		const label = object.label;
-		if (typeof label === "object" && label !== null) {
-			applyKeys(
-				label as Record<string, unknown>,
-				style,
-				CONNECTOR_LABEL_KEYS,
-			).forEach((key) => appliedKeys.add(key));
+		if (isObject(label)) {
+			const written = applyKeys(label, style, CONNECTOR_LABEL_STYLE_KEYS);
+			written.forEach((key) => appliedKeys.add(key));
+			dropAppliedRunStyle(label, written);
 		}
 	} else {
 		const features = definition?.features;

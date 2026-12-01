@@ -318,12 +318,17 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 					},
 				],
 			},
-			// The label's text: no alignment, a `"pathLabel"` text taking none
-			// (textStyleKeysOf). Offered only while there is label text to style.
+			// The label's text: the horizontal alignment alone, a `"pathLabel"`
+			// text taking no `verticalAlign` (textStyleKeysOf). Offered only while
+			// there is label text to style.
 			{
 				id: "text",
 				isShown: hasSelectedConnectorLabelText,
-				items: [{ type: "font" }, { type: "textFormat" }],
+				items: [
+					{ type: "font" },
+					{ type: "textFormat" },
+					{ type: "textAlignment", vertical: false },
+				],
 			},
 		],
 		// The connector states its own sidebar because its features do not say

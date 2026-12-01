@@ -180,8 +180,8 @@ export type StyleContext = {
 	 * The stretch of text the open editor has selected, when a per-range write or
 	 * read is what the edit means; null otherwise — no open shape editor, a
 	 * collapsed selection, or a text held as a plain string alone (isPlainText:
-	 * a body written in a source language, a connector's label), whose characters
-	 * carry no styling of their own and so takes the whole-slot write instead.
+	 * a body written in a source language), whose characters carry no styling of
+	 * their own and so takes the whole-slot write instead.
 	 *
 	 * The object it names is handed to the entry with the editor's draft already
 	 * grafted into that slot, so the offsets address the content the entry reads

@@ -36,9 +36,9 @@ export type StyleTextEdit = {
  * This also owns the rule for when a selected stretch is one to style at all. A
  * collapsed (or unreported) selection is not, there being no characters to
  * address. Neither is any stretch of a text held as a plain string alone
- * (isPlainText: a body written in a source language, a connector's label): a
- * run laid over part of it would be dropped on save and never drawn, and the
- * edit takes the whole slot instead.
+ * (isPlainText: a body written in a source language): a run laid over part of
+ * it would be dropped on save and never drawn, and the edit takes the whole slot
+ * instead.
  *
  * @param state - The canvas state; its `mode` and the selection that owns it are read
  * @returns The edit, or null when no editor is open

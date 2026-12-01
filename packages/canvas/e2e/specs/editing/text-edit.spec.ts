@@ -21,9 +21,14 @@ async function contentBoxOf(
 	});
 }
 
-/** The div a TextOverlay draws its text in (foreignObject > wrapper > content). */
+/**
+ * The div a TextOverlay draws its text in (foreignObject > wrapper > content). A
+ * connector's label is drawn in the same nesting, so its foreignObject is left out.
+ */
 function displayTextOf(canvas: CanvasDriver) {
-	return canvas.page.locator("foreignObject > div > div").first();
+	return canvas.page
+		.locator("foreignObject:not([data-kind=connector]) > div > div")
+		.first();
 }
 
 /** How many resize/rotation handles are on screen; they all carry data-id="transform". */

@@ -1,4 +1,4 @@
-<!-- jiscribe guide 0.12.2+1778c098 -->
+<!-- jiscribe guide 0.12.2+468eb235 -->
 
 # The Jiscribe file format
 
@@ -168,15 +168,18 @@ A connector has **no** top-level `text`. Put the edge label (e.g. `"Yes"`/`"No"`
 in a nested `label` object: `"label": { "text": "Yes" }`. Optional fields:
 `position` (0–1 along the path, default 0.5 = midpoint), `offset` (perpendicular
 shift, default 0), `fontColor` (default `"auto"`), `fontFamily` (one of the four
-shipped stacks; default sans), `fontSize` (default 16), `fontWeight`, plus
+shipped stacks; default sans), `fontSize` (default 16), `fontWeight`,
+`fontStyle`, `textDecoration`, `textAlign` (how its lines line up in the box,
+default `"center"`; there is **no** `verticalAlign`), plus
 background/border — `fill` (default: the document's `background` when it is
 opaque, otherwise the theme's canvas colour, so it masks the line;
 `"transparent"` to show the line), `stroke` (border color), `strokeWidth` (border
 width, default 0 = no border), `strokeDashType` (border line style:
 `"solid"`/`"dashed"`/`"dotted"`). It takes **no** `fillOpacity` /
-`strokeOpacity` — write the alpha into the label's own color. Plain text only;
-the label is drawn horizontally at the midpoint by default. Omit `label` for no
-label.
+`strokeOpacity` — write the alpha into the label's own color. Its `text` is
+written like a shape's: a string, or an array of runs when part of it is drawn
+differently (see "Runs"); never Markdown. The label is drawn horizontally at the
+midpoint by default. Omit `label` for no label.
 
 ## Writing runs, records and raw SVG
 

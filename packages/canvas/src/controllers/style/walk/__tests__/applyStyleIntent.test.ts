@@ -214,7 +214,7 @@ describe("applyStyleIntent while a shape editor is open", () => {
 		});
 	});
 
-	it("a path label (a connector's) takes the whole-slot write even with a stretch selected", () => {
+	it("a path label (a connector's) takes the stretch selected, as a body does", () => {
 		const a = textRectOf(
 			"a",
 			{ body: { text: "Yes" } },
@@ -225,8 +225,7 @@ describe("applyStyleIntent while a shape editor is open", () => {
 			"#d33",
 		);
 		expect(readTextSlots(result.objects["a"]).body).toEqual({
-			text: "Yes",
-			fontColor: "#d33",
+			text: [{ text: "Y", fontColor: "#d33" }, { text: "es" }],
 		});
 	});
 

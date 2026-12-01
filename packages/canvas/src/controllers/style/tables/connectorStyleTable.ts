@@ -1,5 +1,9 @@
 import { CONNECTOR_LABEL_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
+import {
+	remapRichText,
+	richTextToPlain,
+} from "@jiscribe/doc/rules/text/rich/richText";
 
 import {
 	readConnectorLabel,
@@ -31,10 +35,12 @@ const labelFieldEntry = <TValueType extends "string" | "number">(
 /**
  * The label's text, for the programmatic route a host has to it
  * (`onStyleIntent` / `set:text:…`), in place of the core row
- * (textContentEntry): an empty string takes the label away the way Delete of
- * the picked label does (clearConnectorLabel), its placement dropped with it,
- * since an empty label holds none (ConnectorState); any other string is
- * written as the label's text alone, its placement and style left as they are.
+ * (textContentEntry), read and compared as plain characters as that row is: an
+ * empty string takes the label away the way Delete of the picked label does
+ * (clearConnectorLabel), its placement dropped with it, since an empty label
+ * holds none (ConnectorState); any other string is written as the label's text
+ * alone, the characters it kept keeping their runs (remapRichText), its
+ * placement and style left as they are.
  */
 const connectorLabelTextContentEntry: DeclaredStyleEntry<
 	ConnectorState,
@@ -42,7 +48,7 @@ const connectorLabelTextContentEntry: DeclaredStyleEntry<
 > = {
 	apply: (connector, _pick, text) => {
 		const label = readConnectorLabel(connector);
-		if (label.text === text) {
+		if (richTextToPlain(label.text) === text) {
 			return connector;
 		}
 		if (text === "") {
@@ -50,10 +56,15 @@ const connectorLabelTextContentEntry: DeclaredStyleEntry<
 		}
 		return {
 			...connector,
-			text: { [CONNECTOR_LABEL_TEXT_SLOT_ID]: { ...label, text } },
+			text: {
+				[CONNECTOR_LABEL_TEXT_SLOT_ID]: {
+					...label,
+					text: remapRichText(label.text, text),
+				},
+			},
 		};
 	},
-	read: (connector) => [readConnectorLabel(connector).text],
+	read: (connector) => [richTextToPlain(readConnectorLabel(connector).text)],
 	fields: ["label"],
 };
 

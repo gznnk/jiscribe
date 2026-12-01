@@ -86,6 +86,15 @@ covers that.
 
 ### Changed
 
+- **A line's label can have part of it styled, and lines its text up.**
+  `set_text_styles` decorates a stretch of a connector's label as it does a
+  shape's text, and fails on a line carrying no label; `set_style` gives the
+  label `fontStyle`, `textDecoration`, `textAlign` and `fontFamily` too, and
+  takes the decoration it sets off the stretches. On a line, `get_text`,
+  `set_texts` and `set_text_styles` take `slot` omitted or `"label"` and refuse
+  any other. `set_texts` keeps the decoration of the characters it leaves, and
+  `get_text` / `list_objects` read a decorated label as its characters. A
+  `.jis` whose label is written in runs needs this version or later.
 - **Breaking: `resize_objects` takes one entry per object.** It takes
   `entries: [{ id, width?, height? }]` in place of one `ids` list sharing one
   `width` / `height`, so each object gets a size of its own; to even several up,

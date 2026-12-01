@@ -1,4 +1,4 @@
-<!-- jiscribe guide 0.12.2+1778c098 -->
+<!-- jiscribe guide 0.12.2+468eb235 -->
 
 # Drawing on a Jiscribe canvas
 
@@ -54,7 +54,7 @@ order to form the text.
   empty runs drop. Prefer writing clean runs, but the file is not rejected for
   them.
 - The same applies inside a `record`: a band's text and each row of a compartment
-  take either form.
+  take either form. So does a connector's `label.text`.
 - `markdown` is the exception: its text is Markdown source, so it is always a
   plain string and its emphasis is written in the syntax (`**bold**`).
 

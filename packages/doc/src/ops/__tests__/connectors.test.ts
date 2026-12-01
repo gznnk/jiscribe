@@ -740,6 +740,15 @@ describe("updateConnector", () => {
 		expectValid(doc);
 	});
 
+	it("refuses to place a label whose runs hold no characters, which is no label", () => {
+		const doc = twoConnectedRects();
+		readObject(doc, "connector-1").label = { text: [{ text: "" }] };
+
+		expect(() =>
+			docOps.updateConnector(doc, "connector-1", { labelPosition: 0.3 }),
+		).toThrow("connector-1 has no label to place; give it label text first");
+	});
+
 	it("refuses an id that is not a connector", () => {
 		const doc = twoConnectedRects();
 

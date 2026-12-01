@@ -62,7 +62,7 @@ async function pointOnConnector(
 	};
 }
 
-/** Locator for the label box (the LabelBox div inside foreignObject). */
+/** Locator for the label box (the LabelBox div inside foreignObject, the outer of its two divs). */
 function labelBoxOf(canvas: CanvasDriver, connectorId: string) {
 	return canvas.page
 		.locator(`foreignObject[data-kind=connector][data-id="${connectorId}"]`)
@@ -504,6 +504,41 @@ test.describe("connector label", () => {
 			.locator("div")
 			.first();
 		await expect(labelBox).toHaveCSS("font-weight", "700");
+	});
+
+	test("bolds only the selected characters of the label being edited, and keeps them bold after the commit", async ({
+		canvas,
+	}) => {
+		const { connectorId } = await setupConnectorWithLabel(canvas, "Yes No");
+		await labelBoxOf(canvas, connectorId).dblclick();
+		await expect(canvas.textEditorSurface()).toHaveText("Yes No");
+		await canvas.page.keyboard.press("Home");
+		for (let i = 0; i < 3; i++) {
+			await canvas.page.keyboard.press("Shift+ArrowRight");
+		}
+		await canvas.page.keyboard.press("ControlOrMeta+b");
+		await canvas.commitText();
+
+		// The label's runs, drawn one span each in the block inside the box.
+		const runSpans = labelForeignObjectOf(canvas, connectorId).locator(
+			":scope > div > div > span",
+		);
+		await expect(runSpans).toHaveText(["Yes", " No"]);
+		await expect(runSpans.nth(0)).toHaveCSS("font-weight", "700");
+		await expect(runSpans.nth(1)).toHaveCSS("font-weight", "400");
+
+		// The run is the label's own: opening it again draws it in the editor too.
+		await labelBoxOf(canvas, connectorId).dblclick();
+		await expect
+			.poll(async () =>
+				(await canvas.drawnTextRuns(connectorId)).map(
+					({ text, fontWeight }) => ({ text, fontWeight }),
+				),
+			)
+			.toEqual([
+				{ text: "Yes", fontWeight: "700" },
+				{ text: " No", fontWeight: "400" },
+			]);
 	});
 
 	test("starts label editing on double click even over the insert handle at the midpoint of a straight connector", async ({

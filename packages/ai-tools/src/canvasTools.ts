@@ -231,7 +231,7 @@ const textSlotArgSchema = (extraNote: string) =>
 		.string()
 		.optional()
 		.describe(
-			`Named text slot, for a type keeping several (record: "name" / "attributes" / "operations"; list_types names each type's); omit for the single body of text.${extraNote}`,
+			`Named text slot, for a type keeping several (record: "name" / "attributes" / "operations"; list_types names each type's); omit for the single body of text, or for a connector's label (its only slot, "label").${extraNote}`,
 		);
 
 /**
@@ -303,7 +303,9 @@ const connectorDrawSchema = {
 	label: z
 		.string()
 		.optional()
-		.describe("Text drawn on the line, in place of a text shape beside it."),
+		.describe(
+			"Text drawn on the line, in place of a text shape beside it. Plain here; decorate part of it afterwards with set_text_styles.",
+		),
 	...labelPlacementSchema,
 	routing: z
 		.enum(ConnectorRoutings)
@@ -1055,7 +1057,8 @@ export const createCanvasToolDescriptors = (
 			"Decorate part of an object's text, such as a few words in bold, leaving the rest as it was; many stretches per call.",
 			"set_style styles the whole text, and applied later it overrides this.",
 			"A stretch is named by its characters (match), never an offset; occurrence picks one, and omitted every occurrence is decorated. Repeat an id for several stretches; they stack in the order given.",
-			"An entry fails when match does not occur, and on text styled only as a whole (a connector label, a slot of rows, a markdown body): use set_style there. All or nothing: the error names the failing entry.",
+			"On a connector it decorates the label, and fails when there is none.",
+			"An entry fails when match does not occur, and on text styled only as a whole (a slot of rows, a markdown body): use set_style there. All or nothing: the error names the failing entry.",
 		].join(" "),
 		{
 			entries: z

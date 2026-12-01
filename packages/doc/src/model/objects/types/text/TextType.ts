@@ -22,27 +22,15 @@ import { TEXT_SLOT_STYLE_KEYS } from "./TextSlot";
  *   `labelFill`, there being no lines under it to knock out.
  * - 'slots': Named slots (keyed-form doc), each a TextSlot styled on its own;
  *   the slot set is closed and spelled out by the type.
- * - 'pathLabel': A caption placed along a path: one plain string, held in the
- *   doc's nested `label` together with its place on the path and the style of
- *   the box drawn around it, and styled with {@link PATH_LABEL_TEXT_STYLE_KEYS}
- *   alone. The connector's, and no other type's: its place is worked out from
- *   the connector's routed path.
+ * - 'pathLabel': A caption placed along a path: one body, styled in runs like
+ *   'body', held in the doc's nested `label` together with its place on the
+ *   path and the style of the box drawn around it. It takes the caption's
+ *   style set (no `verticalAlign`, its box being sized from its text). The
+ *   connector's, and no other type's: its place is worked out from the
+ *   connector's routed path.
  */
 export type TextType =
 	"body" | "source" | "label" | "innerLabel" | "slots" | "pathLabel";
-
-/**
- * The style fields a `"pathLabel"` text takes, in the order
- * `TEXT_SLOT_STYLE_KEYS` declares them: the ground typography and the weight.
- * A literal tuple, so a type picking its fields by it (ConnectorLabel) picks
- * these four and no other.
- */
-export const PATH_LABEL_TEXT_STYLE_KEYS = [
-	"fontColor",
-	"fontSize",
-	"fontFamily",
-	"fontWeight",
-] as const satisfies readonly (keyof TextSlotStyle)[];
 
 /**
  * Whether the type holds its text as a caption sized from its own text — `"label"`
@@ -91,10 +79,9 @@ export const isSingleBodyText = (textType: TextType | undefined): boolean =>
  * (`TEXT_EMPHASIS_STYLE_KEYS`): its body is written in a language whose own
  * syntax sets those, and a value set on both sides would leave the document
  * saying one thing and the drawing showing another. A caption (`"label"` /
- * `"innerLabel"`, isCaptionText) takes the whole set less `verticalAlign`: its box is sized from the text, so there is no
- * slack for the block to be placed in. A `"pathLabel"` text takes
- * {@link PATH_LABEL_TEXT_STYLE_KEYS} alone: no alignment, a short tag on a line
- * having no box of its own to place a line in, and of the emphasis the weight only.
+ * `"innerLabel"`, isCaptionText) and a `"pathLabel"` text take the whole set
+ * less `verticalAlign`: their box is sized from the text, so there is no slack
+ * for the block to be placed in.
  *
  * @param textType - The type's `ObjectFeatures.text`; `undefined`, which is a
  *   type holding no text at all, yields an empty array
@@ -106,10 +93,7 @@ export const textStyleKeysOf = (
 	if (textType === undefined) {
 		return [];
 	}
-	if (textType === "pathLabel") {
-		return [...PATH_LABEL_TEXT_STYLE_KEYS];
-	}
-	if (isCaptionText(textType)) {
+	if (isCaptionText(textType) || textType === "pathLabel") {
 		return TEXT_SLOT_STYLE_KEYS.filter((key) => key !== "verticalAlign");
 	}
 	if (textType !== "source") {
@@ -122,9 +106,7 @@ export const textStyleKeysOf = (
 
 /**
  * Whether a text of this type takes any of the emphasis fields — bold, italic and
- * the decoration lines (`TEXT_EMPHASIS_STYLE_KEYS`). A type taking one of them
- * need not take them all: a `"pathLabel"` text takes the weight alone, so which
- * of them a surface offers is read off {@link textStyleKeysOf}, field by field.
+ * the decoration lines (`TEXT_EMPHASIS_STYLE_KEYS`).
  *
  * @param textType - The type's `ObjectFeatures.text`; `undefined`, which is a
  *   type holding no text at all, is false
@@ -151,12 +133,12 @@ export const hasRootTextField = (textType: TextType | undefined): boolean =>
 /**
  * Whether the type holds its text as a plain string alone, never styled in runs
  * over part of it: a `"source"` body, whose language's own syntax marks its
- * characters out, and a `"pathLabel"` caption, styled whole. A run laid over a
- * stretch of either would be dropped on save and never drawn.
+ * characters out. A run laid over a stretch of it would be dropped on save and
+ * never drawn.
  *
  * @param textType - The type's `ObjectFeatures.text`; `undefined`, which is a
  *   type holding no text at all, is false
- * @returns True for `"source"` and `"pathLabel"`, false for every other text type and `undefined`
+ * @returns True for `"source"` alone, false for every other text type and `undefined`
  */
 export const isPlainText = (textType: TextType | undefined): boolean =>
-	textType === "source" || textType === "pathLabel";
+	textType === "source";

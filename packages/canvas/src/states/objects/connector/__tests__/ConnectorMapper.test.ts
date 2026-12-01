@@ -273,6 +273,19 @@ describe("ConnectorMapper", () => {
 			expect("label" in state).toBe(false);
 		});
 
+		it("writes runs left styling nothing on the state back as the plain string", () => {
+			const state = {
+				...connectorToState({
+					id: "connector-label",
+					type: "connector",
+					source: { owner: { id: "rect-1" }, anchor: { kind: "center" } },
+					target: { anchor: { kind: "free", point: { x: 50, y: 50 } } },
+				} as unknown as ConnectorDoc),
+				text: { label: { text: [{ text: "Ye" }, { text: "s" }] } },
+			} as unknown as ConnectorState;
+			expect(connectorToDoc(state).label).toStrictEqual({ text: "Yes" });
+		});
+
 		it("builds the slot as a fresh object holding only the keys that carry a value", () => {
 			const docLabel = { text: "Yes", position: undefined, fontSize: 14 };
 			const { text } = connectorLabelToState(docLabel);
@@ -306,10 +319,20 @@ describe("ConnectorMapper", () => {
 						fontFamily: "Inter, sans-serif",
 						fontSize: 14,
 						fontWeight: "bold",
+						fontStyle: "italic",
+						textDecoration: "underline",
+						textAlign: "left",
 						fill: "#ffffff",
 						stroke: "#000000",
 						strokeWidth: 2,
 						strokeDashType: "dashed",
+					},
+				],
+				[
+					"a label styled in runs",
+					{
+						text: [{ text: "Ye", fontWeight: "bold" }, { text: "s" }],
+						position: 0.25,
 					},
 				],
 			])("%s", (_name, label) => {
@@ -323,6 +346,20 @@ describe("ConnectorMapper", () => {
 				const state = connectorToState(docWith({ text: "" }));
 				expect(state.text).toEqual({ label: { text: "" } });
 				expect(connectorToDoc(state)).toEqual(docWith(undefined));
+			});
+
+			it("except runs holding no character, which read as no label and lose the placement", () => {
+				const state = connectorToState(
+					docWith({ text: [{ text: "", fontWeight: "bold" }], position: 0.3 }),
+				);
+				expect(state.text).toStrictEqual({ label: { text: "" } });
+				expect(connectorToDoc(state)).toEqual(docWith(undefined));
+			});
+
+			it("except runs styling nothing, which fold back into the plain string", () => {
+				const state = connectorToState(docWith({ text: [{ text: "Yes" }] }));
+				expect(state.text).toStrictEqual({ label: { text: "Yes" } });
+				expect(connectorToDoc(state)).toEqual(docWith({ text: "Yes" }));
 			});
 
 			it("except an emptied label's placement, which the state does not hold and so the doc loses", () => {
@@ -346,7 +383,7 @@ describe("ConnectorMapper", () => {
 					source: { owner: { id: "rect-1" }, anchor: { kind: "center" } },
 					target: { anchor: { kind: "free", point: { x: 50, y: 50 } } },
 				} as unknown as ConnectorDoc),
-				text: { label: { text: "Yes", textAlign: "left", fontSize: 14 } },
+				text: { label: { text: "Yes", verticalAlign: "top", fontSize: 14 } },
 			} as unknown as ConnectorState;
 			expect(connectorToDoc(state).label).toStrictEqual({
 				text: "Yes",

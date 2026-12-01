@@ -241,6 +241,7 @@ describe("getMenuSections - a connector's picked label", () => {
 			"label-border-style",
 			"font",
 			"textFormat",
+			"textAlignment",
 		]);
 	});
 

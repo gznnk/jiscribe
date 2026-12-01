@@ -7,7 +7,10 @@ import {
 } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import { isConnectorRouting } from "@jiscribe/doc/model/objects/types/ConnectorRouting";
 import { isStrokeDashType } from "@jiscribe/doc/model/objects/types/StrokeDashType";
+import { isRichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+import { isTextAlign } from "@jiscribe/doc/model/objects/types/text/TextAlign";
 import { FONT_SIZE_MIN } from "@jiscribe/doc/model/objects/types/text/TextBaseStyle";
+import { richTextLength } from "@jiscribe/doc/rules/text/rich/richText";
 
 import type { ObjectStateValidator } from "../../registry/ObjectStateValidatorRegistry";
 import { createPolyStateValidator } from "../utils/createPolyStateValidator";
@@ -40,6 +43,9 @@ const connectorLabelFieldValidators = {
 	fontFamily: isCssSafeValue,
 	fontSize: numberValidator(FONT_SIZE_MIN),
 	fontWeight: isCssSafeValue,
+	fontStyle: isCssSafeValue,
+	textDecoration: isCssSafeValue,
+	textAlign: isTextAlign,
 	fill: isValidColorValue,
 	stroke: isValidColorValue,
 	strokeWidth: numberValidator(STROKE_WIDTH_MIN),
@@ -52,12 +58,13 @@ const connectorLabelFieldValidators = {
 /**
  * Validates what the connector's text (`ConnectorState.text`) holds beyond a
  * `"pathLabel"` text's, which the poly validator checks off `features.text`
- * (isValidTextStyleState: a plain string in every slot, each slot's styling as
- * a shape's slot is checked): exactly the one slot `label`, the doc label's
- * other fields each checked when present, and no empty label holding a placement
- * (`position` / `offset`), which the state never does (see ConnectorState). A
- * field the label has no use for passes, as it does on a shape's slot; the
- * mapper drops it on save (CONNECTOR_LABEL_KEYS).
+ * (isValidTextStyleState: each slot's styling and its runs' as a shape's slot is
+ * checked): exactly the one slot `label`, its text one body (a string or runs,
+ * never rows), the doc label's other fields each checked when present, and no
+ * label without characters holding a placement (`position` / `offset`), which
+ * the state never does (see ConnectorState). A field the label has no use for
+ * passes, as it does on a shape's slot; the mapper drops it on save
+ * (CONNECTOR_LABEL_KEYS).
  *
  * Every field is held as strictly as the Doc side holds it, or more: this is the
  * clipboard boundary, so anything it accepts must also survive re-parse. A looser check
@@ -82,7 +89,8 @@ export const isValidConnectorTextState = (text: unknown): boolean => {
 	}
 	const record = slot as StateRecord;
 	return (
-		(record.text !== "" ||
+		isRichText(record.text) &&
+		(richTextLength(record.text) > 0 ||
 			(record.position === undefined && record.offset === undefined)) &&
 		hasValidFields(record, connectorLabelFieldValidators)
 	);

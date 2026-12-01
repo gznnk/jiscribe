@@ -112,7 +112,7 @@ async function buildDiagonalConnector(canvas: CanvasDriver): Promise<string> {
 	return connectorId;
 }
 
-/** The label box of a connector: the single div inside its foreignObject. */
+/** The label box of a connector: the outer div inside its foreignObject, which carries the box and its typography. */
 function labelBoxOf(canvas: CanvasDriver, connectorId: string) {
 	return canvas.page
 		.locator(`foreignObject[data-kind=connector][data-id="${connectorId}"]`)
@@ -360,7 +360,7 @@ test.describe("Properties sidebar: connector", () => {
 		);
 	});
 
-	test("makes the label bold from the Text section's style row, which offers bold alone", async ({
+	test("makes the label bold and italic from the Text section's style row, which offers every format", async ({
 		canvas,
 	}) => {
 		const connectorId = await setupLabelledConnector(canvas);
@@ -368,15 +368,30 @@ test.describe("Properties sidebar: connector", () => {
 			canvas.page.locator(
 				`${selectors.propertyPanelCommand("toggleItalic")}, ${selectors.propertyPanelCommand("toggleUnderline")}, ${selectors.propertyPanelCommand("toggleStrikethrough")}`,
 			),
-			"the label takes the weight and no other format",
-		).toHaveCount(0);
+			"the label takes every format a shape's text does",
+		).toHaveCount(3);
 
 		await canvas.page.click(selectors.propertyPanelCommand("toggleBold"));
+		await canvas.page.click(selectors.propertyPanelCommand("toggleItalic"));
 
-		await expect(labelBoxOf(canvas, connectorId)).toHaveCSS(
-			"font-weight",
-			"700",
-		);
+		const labelBox = labelBoxOf(canvas, connectorId);
+		await expect(labelBox).toHaveCSS("font-weight", "700");
+		await expect(labelBox).toHaveCSS("font-style", "italic");
+	});
+
+	test("aligns the label's lines from the Text section's alignment row, centered until then", async ({
+		canvas,
+	}) => {
+		const connectorId = await setupLabelledConnector(canvas);
+		const labelBox = labelBoxOf(canvas, connectorId);
+		await expect(labelBox).toHaveCSS("text-align", "center");
+		await expect(
+			canvas.page.locator(selectors.propertyPanelSet("textAlign", "center")),
+		).toHaveAttribute("aria-pressed", "true");
+
+		await canvas.page.click(selectors.propertyPanelSet("textAlign", "left"));
+
+		await expect(labelBox).toHaveCSS("text-align", "left");
 	});
 
 	test("resizes the label text to a size typed into the Text section's field", async ({

@@ -2,12 +2,23 @@ import {
 	CONNECTOR_LABEL_DEFAULTS,
 	CONNECTOR_LABEL_TEXT_SLOT_ID,
 } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
+import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+import type { TextAlign } from "@jiscribe/doc/model/objects/types/text/TextAlign";
+import {
+	richTextLength,
+	richTextMaxFontSize,
+} from "@jiscribe/doc/rules/text/rich/richText";
 import type { Point } from "@jiscribe/geometry";
 import type React from "react";
 import { memo, useMemo } from "react";
 
-import { LABEL_BOX_CORNER_RADIUS, LabelBox } from "./ConnectorLabelStyled";
+import {
+	LABEL_BOX_CORNER_RADIUS,
+	LabelBox,
+	LabelTextBlock,
+} from "./ConnectorLabelStyled";
 import { LabelBackdropLayers } from "../../base/LabelBackdropLayers";
+import { RichTextContent } from "../../base/TextOverlay/RichTextContent";
 import { useDocumentSurface } from "../../DocumentSurfaceContext";
 import { useFontsLoadedNonceContext } from "../../FontsLoadedNonceContext";
 import { useIsTextLegible } from "../../useIsTextLegible";
@@ -25,11 +36,16 @@ type ConnectorLabelProps = {
 	id: string;
 	/** Label anchor (world coordinates on the path). */
 	anchor: Point;
-	text: string;
+	/** The label's text; the run form when parts of it are styled on their own. */
+	text: RichText;
 	fontColor?: string;
 	fontFamily?: string;
 	fontSize?: number;
 	fontWeight?: string;
+	fontStyle?: string;
+	textDecoration?: string;
+	/** Horizontal alignment of the lines inside the box; omitted centers them. */
+	textAlign?: TextAlign;
 	/**
 	 * Background color. Omitted or auto knocks out the line in the page's color
 	 * (resolveLabelFill), with the backdrops the label lies on painted over it
@@ -59,6 +75,9 @@ const ConnectorLabelComponent: React.FC<ConnectorLabelProps> = ({
 	fontFamily = CONNECTOR_LABEL_DEFAULTS.fontFamily,
 	fontSize = CONNECTOR_LABEL_DEFAULTS.fontSize,
 	fontWeight = CONNECTOR_LABEL_DEFAULTS.fontWeight,
+	fontStyle = CONNECTOR_LABEL_DEFAULTS.fontStyle,
+	textDecoration = CONNECTOR_LABEL_DEFAULTS.textDecoration,
+	textAlign = CONNECTOR_LABEL_DEFAULTS.textAlign,
 	fill,
 	stroke,
 	strokeWidth = 0,
@@ -80,10 +99,19 @@ const ConnectorLabelComponent: React.FC<ConnectorLabelProps> = ({
 				fontFamily,
 				fontSize,
 				fontWeight,
+				fontStyle,
 				strokeWidth,
 			}),
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[text, fontFamily, fontSize, fontWeight, strokeWidth, fontsLoadedNonce],
+		[
+			text,
+			fontFamily,
+			fontSize,
+			fontWeight,
+			fontStyle,
+			strokeWidth,
+			fontsLoadedNonce,
+		],
 	);
 	const box = useMemo(
 		() => calcConnectorLabelRect(anchor, labelBox),
@@ -91,11 +119,11 @@ const ConnectorLabelComponent: React.FC<ConnectorLabelProps> = ({
 	);
 	const layers = useLabelBackdropLayers(id);
 
-	// A label is one plain string, so its own size is the largest it draws.
 	// The editor over a label being edited shows at any zoom, and so does its box.
-	const isLegible = useIsTextLegible(fontSize) || isEditing;
+	const isLegible =
+		useIsTextLegible(richTextMaxFontSize(text, fontSize)) || isEditing;
 
-	if (text === "" && !isEditing) {
+	if (richTextLength(text) === 0 && !isEditing) {
 		return null;
 	}
 
@@ -143,6 +171,9 @@ const ConnectorLabelComponent: React.FC<ConnectorLabelProps> = ({
 						fontSize,
 						fontFamily,
 						fontWeight,
+						fontStyle,
+						textDecoration,
+						textAlign,
 						background: hasLayers ? "transparent" : knockout,
 						border:
 							strokeWidth > 0
@@ -150,7 +181,11 @@ const ConnectorLabelComponent: React.FC<ConnectorLabelProps> = ({
 								: "none",
 					}}
 				>
-					{isEditing ? null : text}
+					{isEditing ? null : (
+						<LabelTextBlock>
+							<RichTextContent text={text} />
+						</LabelTextBlock>
+					)}
 				</LabelBox>
 			</foreignObject>
 		</g>
@@ -158,8 +193,8 @@ const ConnectorLabelComponent: React.FC<ConnectorLabelProps> = ({
 };
 
 /**
- * Renders a connector's label as a horizontally centered box at the given
- * anchor on the path. Returns null for empty text, and hides the box (kept
+ * Renders a connector's label as a box centered on the given anchor on the
+ * path, its lines aligned by `textAlign`. Returns null for text without characters, and hides the box (kept
  * mounted) while it is too small to read at the canvas's zoom (useIsTextLegible).
  * While the label is open in the editor (`isEditing`), the box is drawn for the
  * editor to lie on, the editor drawing the text.
@@ -167,8 +202,10 @@ const ConnectorLabelComponent: React.FC<ConnectorLabelProps> = ({
  * SVG ahead of the foreignObject: the page's color, then the frames' fills
  * (LabelBackdropLayers), the box's own background left transparent.
  *
- * The DOM shape is load-bearing: image export reads the box style off the
- * single child of the foreignObject (see connectorLabelToSvgGroup), and the
- * gesture layer resolves hits through the data attributes above.
+ * The DOM shape is load-bearing: `foreignObject > LabelBox > LabelTextBlock >
+ * (text | one span per run)`. Image export reads the box and its typography
+ * off the foreignObject's single child and the runs off that child's single
+ * child (see connectorLabelToSvgGroup), and the gesture layer resolves hits
+ * through the data attributes above.
  */
 export const ConnectorLabel = memo(ConnectorLabelComponent);

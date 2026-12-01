@@ -135,8 +135,8 @@ export const FontColorItem = memo(FontColorItemComponent);
 /**
  * Bold / italic / underline / strikethrough. Each button runs its format's
  * command, the one the keyboard shortcut runs too (see useTextFormatToggles).
- * A format nothing selected answers for is left out (a connector's label takes
- * the weight alone).
+ * A format nothing selected answers for is left out (a source-language body
+ * takes none of them).
  */
 const TextFormatItemComponent: React.FC<BuiltinItemProps> = () => {
 	const messages = useCanvasMessages();

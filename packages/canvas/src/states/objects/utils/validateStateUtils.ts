@@ -326,9 +326,8 @@ const hasDeclaredTextSlots = (
 /**
  * Whether every slot's content is a plain string, where the text type holds
  * nothing else (isPlainText): a source-language body, drawn by the shape's own
- * renderer, which reads no run, and a connector's label, styled whole. A
- * run-styled text pasted onto either would be lost on the next save after
- * having been drawn as its characters alone.
+ * renderer, which reads no run. A run-styled text pasted onto it would be lost
+ * on the next save after having been drawn as its characters alone.
  */
 const hasPlainTextContent = (
 	text: TextSlots | undefined,
