@@ -145,12 +145,10 @@ export const handlePaste = (
 		commitVersion: state.commitVersion + 1,
 	};
 
-	// A pasted group's frame is settled after the paste (groupFrameSettleStep),
-	// which matters beyond tidiness here: the clipboard is untrusted input and
-	// isValidGroupState does not require the frame (it is a cached value), so a
-	// foreign payload can carry a zero-size or missing one (issue #35). The
+	// A pasted group's frame, which a foreign payload can carry zero-size or
+	// missing (issue #35), is fitted by the settling (groupFrameSettleStep); the
 	// center below reads no group frame (calcObjectBoundingBox walks the
-	// children), so it does not wait for that.
+	// children).
 	//
 	// Record the paste the same way DuplicateCommand records a duplicate, so the next
 	// Ctrl+V (or Ctrl+D) chains off it.

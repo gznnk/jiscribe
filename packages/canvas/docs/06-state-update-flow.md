@@ -55,11 +55,8 @@ registers its own through `ObjectTypeDefinition.settleSteps` (the group's `struc
 looks at the groups whose members changed, removing one left empty and dissolving one left
 with a single member, which takes the group's place; its `frame` step fits the frame of every
 group above what the transition rewrote, added, removed or moved; the connector's
-`dependents` step aligns its vertices on a transition that raised `commitVersion`). A drag
-leaves the group frames above what it moves as they were until its release, where the
-`frame` step compares against the objects the drag started from; mid-drag it fits only
-around what an earlier step re-measured, and a single group being resized or rotated fits
-its own frame in the handler. How the step picks its baseline is in `groupFrameSettleStep`. Between `frame` and
+`dependents` step aligns its vertices on a transition that raised `commitVersion`). The group
+frames above what a drag moves wait for its release (`groupFrameSettleStep`). Between `frame` and
 `dependents` a copy-on-write objects view is flattened, while no drag is open or when the
 transition raised `commitVersion`.
 
@@ -83,8 +80,8 @@ fresh `nonce`; see [External Sync / VSCode Integration](./07-external-sync.md)).
 - The writer that edits the document advances `commitVersion` itself (`commitEdit`),
   and only when it wrote: a drag writer on its `dragEnd`, a command in its `execute`,
   a click that edits on that click. `handleGesture`'s close-out (`dragEnd`, `click`,
-  `doubleClick` — see [Gesture System](./04-gesture-system.md)) only flattens the
-  copy-on-write view and drops the drag bookkeeping; it never advances the version.
+  `doubleClick` — see [Gesture System](./04-gesture-system.md)) only drops the
+  drag bookkeeping; it never advances the version.
   So a gesture that produces no doc change — a drawing abandoned below the minimum
   size, a click that merely moved the selection — leaves no ghost undo entry, and
   undo / redo, which restore a snapshot without advancing it, are not recorded as

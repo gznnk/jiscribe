@@ -5,6 +5,7 @@ import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import { clickPlacedPlugin } from "../../../__tests__/support/clickPlacedPlugin";
 import { createTestSnapshot } from "../../../__tests__/support/createTestSnapshot";
 import type { CanvasControllerState } from "../../../CanvasTypes";
+import { createCanvasReducer } from "../../../reducer/canvasReducer";
 import { createInitialControllerState } from "../../../reducer/createInitialControllerState";
 import type { CanvasRegistries } from "../../../registries/CanvasRegistries";
 import {
@@ -19,11 +20,12 @@ import type { Gesture } from "../../recognizer/GestureRecognizerTypes";
 import { handleGesture } from "../handleGesture";
 
 /**
- * The close-out of a gesture (dragEnd / click / doubleClick). It flattens the
- * copy-on-write view and drops the drag bookkeeping, and that is all: the
- * version is advanced by the writer that edited (commitEdit), never by
- * handleGesture, so a gesture whose handlers edit nothing — an undo included —
- * leaves no history entry behind.
+ * The close-out of a gesture (dragEnd / click / doubleClick). It drops the drag
+ * bookkeeping, and that is all: the version is advanced by the writer that
+ * edited (commitEdit), never by handleGesture, so a gesture whose handlers edit
+ * nothing — an undo included — leaves no history entry behind. The
+ * copy-on-write view is the settling's to flatten, which the reducer runs on
+ * what handleGesture returns.
  */
 
 const emptyDoc: CanvasDoc = {
@@ -151,7 +153,7 @@ const fillOf = (state: CanvasControllerState): string =>
 	(state.objects.r1 as unknown as { fill: string }).fill;
 
 describe("handleGesture - close-out", () => {
-	it("materializes a style swatch click, whose version is the swatch's one advance", () => {
+	it("leaves a style swatch click at the swatch's one advance", () => {
 		const registries = createTestRegistries();
 		const state = stateWithSelectedRect(registries);
 
@@ -162,11 +164,10 @@ describe("handleGesture - close-out", () => {
 		);
 
 		expect(fillOf(next)).toBe(SWATCH_FILL);
-		expect(isCowView(next.objects)).toBe(false);
 		expect(next.commitVersion).toBe(state.commitVersion + 1);
 	});
 
-	it("materializes a style toggle reached as a double click the same way", () => {
+	it("leaves a style toggle reached as a double click the same way", () => {
 		const registries = createTestRegistries();
 		const state = stateWithSelectedRect(registries);
 
@@ -177,7 +178,6 @@ describe("handleGesture - close-out", () => {
 		);
 
 		expect(fillOf(next)).toBe(SWATCH_FILL);
-		expect(isCowView(next.objects)).toBe(false);
 		expect(next.commitVersion).toBe(state.commitVersion + 1);
 	});
 
@@ -289,7 +289,6 @@ describe("handleGesture - close-out", () => {
 
 		const ended = handleGesture(dragged, controlGesture("dragEnd"), registries);
 		expect(ended.drag).toBeNull();
-		expect(isCowView(ended.objects)).toBe(false);
 		expect(ended.commitVersion).toBe(state.commitVersion + 1);
 	});
 
@@ -342,7 +341,32 @@ describe("handleGesture - close-out", () => {
 
 		const ended = handleGesture(dragged, controlGesture("dragEnd"), registries);
 		expect(ended.drag).toBeNull();
-		expect(isCowView(ended.objects)).toBe(false);
 		expect(ended.commitVersion).toBe(state.commitVersion + 1);
+	});
+
+	it("hands the reducer a view it flattens: a swatch click and a drag's release both end on a plain record", () => {
+		const registries = registriesWithControl(markObject);
+		const reducer = createCanvasReducer(registries);
+		const state = stateWithSelectedRect(registries);
+		const reduceGesture = (
+			from: CanvasControllerState,
+			gesture: Gesture,
+		): CanvasControllerState => reducer(from, { type: "GESTURE", gesture });
+
+		const clicked = reduceGesture(
+			state,
+			menuClick("object-menu", `set:fill:${SWATCH_FILL}`),
+		);
+		expect(fillOf(clicked)).toBe(SWATCH_FILL);
+		expect(isCowView(clicked.objects)).toBe(false);
+
+		const dragged = reduceGesture(
+			reduceGesture(state, controlGesture("dragStart")),
+			controlGesture("drag"),
+		);
+		expect(isCowView(dragged.objects)).toBe(true);
+		const ended = reduceGesture(dragged, controlGesture("dragEnd"));
+		expect(ended.drag).toBeNull();
+		expect(isCowView(ended.objects)).toBe(false);
 	});
 });

@@ -7,9 +7,8 @@
  * cannot tell it apart from a plain Record; a leaked view stays correct.
  *
  * Views are frozen once their frame's handler returns (nothing mutates them
- * afterwards). Persistent state must not accumulate views: materialize back
- * to a plain Record at the gesture end choke point (handleGesture) or right
- * after a one-shot command update.
+ * afterwards). Persistent state must not accumulate views: the settling
+ * materializes back to a plain Record once no drag is open (settleTransition).
  */
 
 const COW_META = Symbol("cowObjectsMeta");

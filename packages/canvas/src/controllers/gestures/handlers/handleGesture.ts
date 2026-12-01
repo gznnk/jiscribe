@@ -16,7 +16,6 @@ import { limitViewScroll } from "./utils/limitViewScroll";
 import type { CanvasRegistries } from "../../registries/CanvasRegistries";
 import { buildObjectBBoxes } from "../../utils/buildObjectBBoxes";
 import { buildSelectedIdsWithDescendants } from "../../utils/buildSelectedIdsWithDescendants";
-import { materializeObjects } from "../../utils/cowObjects";
 import { createInertDrag } from "../../utils/createInertDrag";
 import type { Gesture } from "../recognizer/GestureRecognizerTypes";
 import type { CanvasEvent, EventType } from "../registry/GestureHandlerTypes";
@@ -30,8 +29,9 @@ import { ZOOM } from "../../utils/zoom";
 const EVENT_START_TYPES: readonly EventType[] = ["dragStart"] as const;
 
 /**
- * Event types that close out a gesture: the copy-on-write objects view is
- * flattened and the drag, with everything it holds, is dropped. Committing is not part of it —
+ * Event types that close out a gesture: the drag, with everything it holds, is
+ * dropped, which lets the settling flatten the copy-on-write objects view
+ * (settleTransition). Committing is not part of it —
  * the handler that edited the document has already advanced `commitVersion`
  * (see commitEdit).
  *
@@ -225,19 +225,13 @@ export const handleGesture = (
 
 	// Close out the gesture
 	if (EVENT_CLOSE_OUT_TYPES.includes(canvasEvent.type)) {
-		// Flatten the per-frame COW view so history / persistence / the next
-		// gesture's snapshot only ever hold plain records (#213). No-op when plain.
-		const objects = materializeObjects(nextState.objects);
-
 		// A click is the most frequent gesture there is and hardly any of them
-		// close anything out, so the rebuild is skipped rather than handing React a
-		// new state reference per click. Every field below is already at its
-		// closed-out value when this is false.
-		const closesOutSomething =
-			objects !== nextState.objects || nextState.drag !== null;
-
-		if (closesOutSomething) {
-			nextState = { ...nextState, objects, drag: null };
+		// close a drag, so the rebuild is skipped rather than handing React a new
+		// state reference per click. The copy-on-write objects view is left for
+		// the settling to flatten (settleTransition), whose steps still narrow
+		// their scans to what the drag wrote.
+		if (nextState.drag !== null) {
+			nextState = { ...nextState, drag: null };
 		}
 	}
 

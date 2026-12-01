@@ -30,7 +30,7 @@ const FLATTEN_BEFORE_KIND: SettleKind = "dependents";
  * steps (see materializeStateObjects) while no drag is open, and on a
  * transition that raised `commitVersion`, whose result history records. On any
  * other frame of a drag it stays a view, which the next frame builds on; the
- * drag's close-out flattens it (handleGesture).
+ * transition that closes the drag flattens it here.
  *
  * @param state - The transition's result
  * @param previousState - The state to compare against, handed to every step as

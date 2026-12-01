@@ -49,11 +49,8 @@
 子の並びが変わった group のうち、空になったものを消し、子 1 個になったものを解いて子をその
 位置に入れる。group の `frame` の段は、遷移が書き換えた・足した・消した・親を変えた図形の
 上にある group の外枠を、子に合わせる。コネクターの `dependents` の段は、`commitVersion` を
-進めた遷移で頂点を揃える）。ドラッグは、動かしている図形の上の group の外枠を離すまで
-そのままにし、離したときに `frame` の段がドラッグ開始時の objects と比べて合わせる。
-ドラッグの途中に合わせるのは、前の段が測り直した箱の上だけで、単独の group を拡大縮小・
-回転している間は、その group 自身の外枠をハンドラが合わせる。段が比べる相手の選び方は
-`groupFrameSettleStep` にある。`frame` と `dependents` の間で、
+進めた遷移で頂点を揃える）。ドラッグが動かしている図形の上の group の外枠は、
+離すまで待つ（`groupFrameSettleStep`）。`frame` と `dependents` の間で、
 ドラッグが開いていないか、遷移が `commitVersion` を進めていれば、copy-on-write の objects を
 素の一覧に直す。
 
@@ -75,8 +72,8 @@
 - doc を編集した書き手が、書いたときだけ自分で `commitVersion` を進める（`commitEdit`）。
   ドラッグの書き手は `dragEnd` で、コマンドは `execute` の中で、編集する click は
   その click で進める。`handleGesture` の close-out（`dragEnd` / `click` /
-  `doubleClick`。[Gesture System](./04-gesture-system.ja.md) 参照）は COW ビューの
-  平坦化とドラッグ用の記録の破棄だけを行い、版を進めない。したがって「最小サイズ
+  `doubleClick`。[Gesture System](./04-gesture-system.ja.md) 参照）は
+  ドラッグ用の記録の破棄だけを行い、版を進めない。したがって「最小サイズ
   未満で描画をやめた」「クリックで選択を動かしただけ」のような doc 変化のない
   ジェスチャーは幽霊 undo エントリを残さず、版を進めずにスナップショットを戻す
   undo / redo も自分自身を編集として記録しない。
