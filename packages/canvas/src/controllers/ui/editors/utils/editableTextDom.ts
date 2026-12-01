@@ -7,6 +7,7 @@ import type {
 } from "@jiscribe/doc/model/objects/types/text/RichText";
 import {
 	normalizeRichText,
+	richTextEndsWithNewline,
 	richTextToPlain,
 } from "@jiscribe/doc/rules/text/rich/richText";
 import { pickDefinedInlineTextStyle } from "@jiscribe/doc/rules/text/style/pickDefinedInlineTextStyle";
@@ -89,7 +90,10 @@ const applyRunStyle = (span: HTMLElement, run: TextRun): void => {
  * A body whose last line is empty gets a trailing `<br>`: the line break that ends
  * the text has no line box of its own, and without one the caret cannot be put on
  * that last line at all. Chrome keeps the same padding on its own while editing,
- * which is why {@link readEditableText} drops one trailing break again.
+ * which is why {@link readEditableText} drops one trailing break again. In the run
+ * form the `<br>` goes inside the last run's span, where the display side puts it
+ * too (RichTextContent) and where Enter at the end of that run leaves the line it
+ * opens, so the empty line is drawn at that run's size.
  *
  * @param surface - The editable div; its children are replaced wholesale, so any
  *   selection inside it is lost and the caller has to restore it
@@ -102,6 +106,7 @@ export const renderEditableRichText = (
 ): void => {
 	const ownerDocument = surface.ownerDocument;
 	const children: Node[] = [];
+	let lastSpan: HTMLElement | undefined;
 	if (typeof text === "string") {
 		if (text !== "") {
 			children.push(ownerDocument.createTextNode(text));
@@ -116,11 +121,16 @@ export const renderEditableRichText = (
 			applyRunStyle(span, run);
 			span.textContent = run.text;
 			children.push(span);
+			lastSpan = span;
 		}
 	}
-	const plain = richTextToPlain(text);
-	if (plain === "" || plain.endsWith("\n")) {
-		children.push(ownerDocument.createElement("br"));
+	if (richTextToPlain(text) === "" || richTextEndsWithNewline(text)) {
+		const padding = ownerDocument.createElement("br");
+		if (lastSpan === undefined) {
+			children.push(padding);
+		} else {
+			lastSpan.append(padding);
+		}
 	}
 	surface.replaceChildren(...children);
 };
