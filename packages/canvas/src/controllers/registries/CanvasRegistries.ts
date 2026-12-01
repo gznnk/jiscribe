@@ -14,6 +14,7 @@ import type {
 } from "../CanvasTypes";
 import type { CommandRegistry } from "../commands/CommandRegistry";
 import type { GestureHandlerRegistry } from "../gestures/registry/GestureHandlerRegistry";
+import type { SettleStepRegistry } from "../settle/SettleStepRegistry";
 import type { ObjectTransformHandlesRegistry } from "../ui/controls/ObjectTransformHandlesRegistry";
 import type { SelectionControlRegistry } from "../ui/controls/SelectionControlRegistry";
 import type { ObjectTextEditLineBreaksRegistry } from "../ui/editors/ObjectTextEditLineBreaksRegistry";
@@ -24,14 +25,18 @@ import type { PropertyPanelRegistry } from "../ui/menu/PropertyPanel/PropertyPan
 /**
  * The full set of UI registries a single `<Canvas>` instance operates against (see
  * `createCanvasRegistries`): the {@link ICanvasRegistries} contract, its `command`
- * narrowed to the real class, plus what the pure tree does not read.
+ * and `settleStep` narrowed to the real classes, plus what the pure tree does not
+ * read.
  *
  * The doc validators are intentionally NOT part of this bundle: they are used only
  * during parse-time validation at the input boundary (before a `<Canvas>` exists),
  * so their registry is parser-scoped rather than canvas-scoped and is built by
  * `createCanvasParser`.
  */
-export type CanvasRegistries = Omit<ICanvasRegistries, "command"> & {
+export type CanvasRegistries = Omit<
+	ICanvasRegistries,
+	"command" | "settleStep"
+> & {
 	// --- State ---
 
 	objectStateValidator: ObjectStateValidatorRegistry;
@@ -58,6 +63,14 @@ export type CanvasRegistries = Omit<ICanvasRegistries, "command"> & {
 	selectionControl: SelectionControlRegistry;
 	objectTransformHandles: ObjectTransformHandlesRegistry;
 	gestureHandler: GestureHandlerRegistry;
+
+	// --- Settling ---
+
+	/**
+	 * The steps every reducer transition is settled with: core's own, then those
+	 * the object types declare (`ObjectTypeDefinition.settleSteps`).
+	 */
+	settleStep: SettleStepRegistry;
 
 	// --- Commands / UI ---
 

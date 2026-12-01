@@ -33,6 +33,28 @@
 新しい state を返す**純粋関数**として実装され、副作用を持たない。
 これがユニット／結合テストを node 環境で完結させる土台になる（[テスト](./09-testing.ja.md)）。
 
+## 確定（settling）
+
+ハンドラが書くのは、決めた値だけ（どこへ動かしたか、何を足したか）。そこから導かれる値
+（中身から測る箱、コネクターの頂点、図形がまだ支えている選択）は、**確定**
+（`settleTransition`、`controllers/settle/`）が書く。reducer は遷移ごとに 1 回、case が
+自分の処理を終えた後、確定した state を case が使う処理（移動中の描画・画面の位置合わせ・
+履歴の記録）の前に、これを呼ぶ。
+
+確定は段を種別ごとに、`SETTLE_KINDS`（`settleKinds.ts`）の順に走らせる:
+`structure` → `content` → `frame` → `dependents` → `view`。ある種別の段は全部、次の種別の
+前に走る。同じ種別の中では、段は互いの結果に頼らない。中核は `content` の段
+（`reconcileObjectContentSizes`）と `view` の段（`reconcileSelection`）を登録し、図形の型は
+`ObjectTypeDefinition.settleSteps` で自分の段を登録する（コネクターの `dependents` の段は、
+`commitVersion` を進めた遷移で頂点を揃える）。`frame` と `dependents` の間で、
+ドラッグが開いていないか、遷移が `commitVersion` を進めていれば、copy-on-write の objects を
+素の一覧に直す。
+
+遷移が確定に渡すのは、比べる相手の state（既定は遷移の始まりの state）と、web フォントが
+届いたとき（`REMEASURE_TEXT`）の強制の測り直しだけ。文書を丸ごと採り入れる場面（最初の
+表示・`LOAD_DOCUMENT`・`SYNC_EXTERNAL`）は確定を通さない。そこで導く値は mapper が導き、
+履歴のエントリは host が渡した doc そのものになる。
+
 ## 履歴記録（commitVersion）
 
 「永続化・undo の対象になる変更」が起きたハンドラは、結果 state の `commitVersion` を

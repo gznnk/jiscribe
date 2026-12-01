@@ -312,7 +312,9 @@ Slider drags apply once per pointermove frame, so the walk writes through the #2
 `createCowObjects` view (O(changed) instead of an O(all objects) map spread).
 Materialization follows the standard split: the gesture route is flattened at
 `handleGesture`'s end-of-event choke point, and the `STYLE_INTENT` route, which
-bypasses `handleGesture`, materializes right after the write.
+bypasses `handleGesture`, is flattened by the settling
+([State Update Flow](./06-state-update-flow.md), "Settling") — except on a preview
+that arrives while a drag is open, which stays a view for the drag to build on.
 
 ## What a type declares
 

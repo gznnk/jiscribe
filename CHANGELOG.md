@@ -151,6 +151,18 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   for a host to judge; while the page's fonts are still loading it measures
   once more after `document.fonts.ready`, so a heading is not measured in its
   fallback face.
+- **A type can settle values it derives from other objects.**
+  `ObjectTypeDefinition` takes `settleSteps`: steps the reducer runs after every
+  transition that edits, drag frames included, kind by kind in the order
+  `SETTLE_KINDS` holds (`structure`, `content`, `frame`, `dependents`, `view`).
+  The step's types — `SettleStep`, `SettleKind`, `SettleContext` — and
+  `SETTLE_KINDS` are on `@jiscribe/canvas/unstable` (and so
+  `@jiscribe/canvas-sdk`). A step naming another kind throws when the canvas is
+  built. Core's own settling now runs on the same steps: the content-sized
+  boxes and the selection are core's, the connector's vertices are the
+  built-in connector's step. `CanvasRegistries` gains `settleStep`, the
+  registry the steps are kept in. Loading a document and an external sync are
+  not settled, as before.
 - **`diagnoseDoc` takes measurements of the bodies it cannot measure itself.**
   `diagnoseDoc(doc, { measuredSourceText })` (`@jiscribe/doc-tools`) judges a
   `"source"` body (the markdown card) from a `MeasuredSourceText` a browser

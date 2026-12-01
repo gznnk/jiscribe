@@ -10,6 +10,7 @@ import {
 } from "../../states/objects/connector/ConnectorState";
 import type { CanvasControllerState } from "../CanvasTypes";
 import type { ICanvasRegistries } from "../registries/ICanvasRegistries";
+import type { SettleStep } from "../settle/SettleStepTypes";
 
 const isSamePointList = (a: readonly Point[], b: readonly Point[]): boolean =>
 	a.length === b.length &&
@@ -80,7 +81,7 @@ export const reconcileConnectorVertices = (
 /**
  * reconcileConnectorVertices with the commit gate on top: runs only when this transition raised
  * `commitVersion` (the same test recordHistoryIfNeeded applies). Undo/redo restore snapshots
- * without raising it, and external sync bypasses this path entirely, so neither rewrites
+ * without raising it, and external sync is not settled at all, so neither rewrites
  * `points` — the doc stays untouched outside the user's own committed edits.
  *
  * @param state - The transition's resulting state
@@ -99,4 +100,15 @@ export const reconcileConnectorVerticesIfCommitted = (
 		return state;
 	}
 	return reconcileConnectorVertices(state, registries);
+};
+
+/**
+ * The connector type's `"dependents"` settle step (its `settleSteps`): the
+ * vertices aligned once the shapes they join have settled, on a committing
+ * transition only (reconcileConnectorVerticesIfCommitted).
+ */
+export const connectorVerticesSettleStep: SettleStep = {
+	kind: "dependents",
+	settle: (state, { previousState, registries }) =>
+		reconcileConnectorVerticesIfCommitted(state, previousState, registries),
 };

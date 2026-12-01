@@ -33,12 +33,15 @@ const derivesHeightAlone = (object: ObjectState): boolean =>
  * Fields the wholesale comparison in {@link holdsSameContentInputs} leaves out.
  * The position and the transform are applied after the local box a text region
  * is declared in, so no derivation reads them — a move or a rotation must not
- * re-measure every frame of its drag. The rest are compared on their own terms
+ * re-measure every frame of its drag. `meta` is what an object is filed
+ * under (its name, its description, a reference), which nothing draws, and is
+ * rewritten on every keystroke in its fields. The rest are compared on their own terms
  * above them: height only where it alone is derived or where a resize drag is
  * writing it, since a label text's derived box would otherwise fight the group
  * resize that scaled it.
  */
 const FIELDS_COMPARED_APART: ReadonlySet<string> = new Set([
+	"meta",
 	"cx",
 	"cy",
 	"rotation",
@@ -61,8 +64,8 @@ const FIELDS_COMPARED_APART: ReadonlySet<string> = new Set([
  * because a text region may read any field its type declares (the callout's
  * tail narrows the box on one side), so a list of the fields the shipped types
  * happen to read would hand back a stale height the moment a type reads one
- * more — the same choice doc-ops' calcDerivationInputs makes. Only the position
- * and the transform stay out ({@link FIELDS_COMPARED_APART}), so a per-frame
+ * more — the same choice doc-ops' calcDerivationInputs makes. Only the position,
+ * the transform and `meta` stay out ({@link FIELDS_COMPARED_APART}), so a per-frame
  * drag still re-measures nothing.
  *
  * The basis belongs here because a derived height follows it

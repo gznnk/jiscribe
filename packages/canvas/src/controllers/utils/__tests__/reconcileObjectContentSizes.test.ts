@@ -275,6 +275,18 @@ describe("reconcileObjectContentSizes", () => {
 		);
 	});
 
+	it("skips an object whose name or description alone was rewritten", () => {
+		// Nothing draws them, and their fields rewrite `meta` on every keystroke.
+		const stale = withStaleBox(textObject("t1", "hello"));
+		const previous = stateOf([stale]);
+		const renamed = { ...stale, meta: { name: "Title" } } as ObjectState;
+		const state = stateOf([renamed]);
+
+		expect(reconcileObjectContentSizes(state, previous, contentResizer)).toBe(
+			state,
+		);
+	});
+
 	it("re-measures nothing at all when the registry holds no resizer", () => {
 		// The state of a canvas configured without a single derived-box type: the
 		// pass must be a no-op even for the objects that would otherwise qualify.

@@ -138,6 +138,7 @@ import { PolylineStencils } from "../ui/objects/primitives/PolylineStencils";
 import { RectStencils } from "../ui/objects/primitives/RectStencils";
 import { TextStencils } from "../ui/objects/primitives/TextStencils";
 import { hasSelectedConnectorLabelText } from "../utils/hasSelectedConnectorLabelText";
+import { connectorVerticesSettleStep } from "../utils/reconcileConnectorVertices";
 
 /**
  * The handles a label text puts on its transform frame: none that resize it. Its
@@ -272,6 +273,7 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		// (applyObjectDefinition), which has the registries the label's box is
 		// routed through.
 		partKinds: [createVertexPartKindDefinition<ConnectorState>(0)],
+		settleSteps: [connectorVerticesSettleStep],
 		styleEntries: CONNECTOR_STYLE_TABLE,
 		menu: [
 			{
@@ -623,7 +625,7 @@ const createDerivedTextSlotPartKind = (
 /**
  * Registers a single object type described by `definition` across all registries
  * in the given bundle (mapper, component, part kinds, behavior, state validator,
- * menu, property panel), and optionally its factory / stencils.
+ * menu, property panel), and optionally its settle steps and factory / stencils.
  */
 export const applyObjectDefinition = (
 	registries: CanvasRegistries,
@@ -693,6 +695,9 @@ export const applyObjectDefinition = (
 							textStyleDefaults: bodyTextStyleDefaults,
 						}),
 		);
+	}
+	if (definition.settleSteps) {
+		registries.settleStep.registerAll(definition.settleSteps);
 	}
 	if (definition.svgDefs) {
 		registries.objectSvgDefs.register(type, definition.svgDefs);

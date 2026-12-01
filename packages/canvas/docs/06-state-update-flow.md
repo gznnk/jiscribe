@@ -38,6 +38,29 @@ with no side effects.
 This is the foundation that lets unit and integration tests run entirely in a node
 environment ([Testing](./09-testing.md)).
 
+## Settling
+
+A handler writes only what was decided: where an object went, what was added. The values
+derived from that — a box measured from its content, a connector's vertices, the selection
+the objects still back — are written by the **settling** (`settleTransition`,
+`controllers/settle/`), which the reducer runs once per transition, after the case has done
+its work and before what the case does with the settled state (the move preview, the camera,
+recording history).
+
+The settling runs steps kind by kind, in the order `SETTLE_KINDS` (`settleKinds.ts`) holds:
+`structure` → `content` → `frame` → `dependents` → `view`. Every step of a kind runs before
+the next kind; within a kind no step relies on another. Core registers the `content` step
+(`reconcileObjectContentSizes`) and the `view` step (`reconcileSelection`); an object type
+registers its own through `ObjectTypeDefinition.settleSteps` (the connector's `dependents`
+step aligns its vertices on a transition that raised `commitVersion`). Between `frame` and
+`dependents` a copy-on-write objects view is flattened, while no drag is open or when the
+transition raised `commitVersion`.
+
+A transition passes the settling the state to compare against (the state it started from,
+by default) and, for web fonts arriving (`REMEASURE_TEXT`), a forced re-measure. Adopting a
+document whole — the first paint, `LOAD_DOCUMENT`, `SYNC_EXTERNAL` — is not settled: the
+mapper derives those values, and the history entry is the host's own doc.
+
 ## History Recording (commitVersion)
 
 A handler that produces a "change subject to persistence and undo" increments the

@@ -425,6 +425,18 @@ under it — a grip or heading hugging the object's edge (the table's track and
 corner grips). Keep it above when it is the only way to drag what it drags and
 may land on a handle's spot.
 
+**`settleSteps`.** Steps the canvas settles every edit with, for a value the type
+derives from other objects — the built-in connector registers one aligning its
+vertices to the shapes it joins. Each is a `SettleStep` (`kind` plus `settle(state,
+context)`, typed in `@jiscribe/canvas/unstable`); the reducer runs every registered
+step after each transition, kind by kind in `SETTLE_KINDS` order, on every drag frame
+too (see [State Update Flow](./06-state-update-flow.md#settling)). A step sees the
+whole state, not only its type's objects. It returns the state it received when
+nothing changes and its own result unchanged when run on it again, does not rely on
+another step of its kind, and finds what changed from the copy-on-write view rather
+than walking the document wherever it can. A step naming a kind outside
+`SETTLE_KINDS` throws when the canvas is built.
+
 **`partKinds`.** One `ObjectPartKindDefinition` per part-id namespace (`kind`) the type
 divides its objects into, stating `has` — whether an id still names a part of
 that object — and `delete`. Core treats a part id as an opaque string and hands
