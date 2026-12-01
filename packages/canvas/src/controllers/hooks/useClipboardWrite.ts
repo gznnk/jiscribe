@@ -1,28 +1,31 @@
 import { useEffect } from "react";
 
 import type { NotifyError } from "./useErrorNotification";
-import type { ClipboardData } from "../commands/selection/ClipboardData";
+import type { InternalClipboard } from "../commands/selection/InternalClipboard";
 
 /**
- * Custom hook that writes changes to the internal clipboard (Copy / Cut) to the OS clipboard.
+ * Custom hook that writes changes to the internal clipboard (Copy / Cut) to the OS clipboard:
+ * copied objects as their JSON, copied parts as the text their kind's `copy` gave.
  *
  * Keeping this side effect outside Command.execute preserves the pure-function contract of commands.
  *
- * @param internalClipboard - current value of the Canvas internal clipboard
+ * @param internalClipboard - current value of the Canvas internal clipboard; a new value is written once, null writes nothing
  * @param notifyError - error-toast notifier, called on each write failure
  */
 export const useClipboardWrite = (
-	internalClipboard: ClipboardData | null,
+	internalClipboard: InternalClipboard | null,
 	notifyError: NotifyError,
 ): void => {
 	useEffect(() => {
 		if (!internalClipboard) {
 			return;
 		}
-		navigator.clipboard
-			.writeText(JSON.stringify(internalClipboard))
-			.catch(() => {
-				notifyError("clipboardWriteError");
-			});
+		const text =
+			internalClipboard.kind === "objects"
+				? JSON.stringify(internalClipboard.data)
+				: internalClipboard.content.text;
+		navigator.clipboard.writeText(text).catch(() => {
+			notifyError("clipboardWriteError");
+		});
 	}, [internalClipboard, notifyError]);
 };

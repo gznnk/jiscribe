@@ -1,14 +1,9 @@
-import {
-	isArray,
-	isCssSafeValue,
-	isNumber,
-	isObject,
-} from "@jiscribe/basic-validators";
+import { isArray, isNumber, isObject } from "@jiscribe/basic-validators";
 import type { ObjectStateValidator } from "@jiscribe/canvas";
 import { createFrameStateValidator } from "@jiscribe/canvas-sdk";
 import type { StateRecord } from "@jiscribe/canvas-sdk";
-import { isRichText, isTextRows, isTextSlot } from "@jiscribe/doc";
 
+import { isTableCell } from "./isTableCell";
 import {
 	tableCellTextSlotIds,
 	TABLE_MIN_COLUMN_WIDTH,
@@ -27,34 +22,6 @@ const isTableRow = (value: unknown): boolean =>
 	isObject(value) &&
 	(value.height === undefined ||
 		(isNumber(value.height) && value.height >= TABLE_MIN_ROW_HEIGHT));
-
-/**
- * One cell holds one body of text: the plain string it is, or the runs parts of it
- * are styled in. The row-partitioned form a compartment takes is refused although
- * the shared slot guard admits it — `TableCellDoc` has no way to write rows, so a
- * cell holding them would be drawn and edited yet save a document the doc
- * validator refuses on the next open.
- */
-const isCellText = (value: unknown): boolean =>
-	isRichText(value) && !isTextRows(value);
-
-/**
- * One cell: a text slot holding one body, plus the background a table adds to one.
- * The background is held to the same check the doc side gives it: it is inlined
- * into a CSS declaration, and state arriving from a paste has not been through the
- * parser.
- */
-const isTableCell = (value: unknown): boolean => {
-	if (!isObject(value)) {
-		return false;
-	}
-	// Read before the slot guard narrows the value: `fill` is the table's own field,
-	// which `TextSlot` does not declare.
-	if (value.fill !== undefined && !isCssSafeValue(value.fill)) {
-		return false;
-	}
-	return isTextSlot(value) && isCellText(value.text);
-};
 
 /** A non-empty track list (columns or rows) whose every entry passes `isEntry`. */
 const isTrackList = (

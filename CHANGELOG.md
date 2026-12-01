@@ -15,6 +15,28 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Added
 
+- **Copy, cut and paste a table's cells.** With cells picked, Ctrl/Cmd+C, X
+  and V (and the context menu's items) act on the cells rather than on the
+  table. Copy puts the picked rectangle on the system clipboard as
+  tab-separated text, which a spreadsheet pastes as cells; cut empties the
+  cells, keeping the rows and columns and the pick. A paste back into a table
+  carries the fill and typography (text runs included) with the text, while
+  tab-separated text from a spreadsheet replaces the text alone. A paste is
+  written from the upper-left cell of the active range and picks the cells it
+  wrote; rows and columns are appended, styled as the last ones, for what runs
+  past the table, up to 1,000 rows, 100 columns and 20,000 cells, past which
+  the paste is refused. One value pasted over several picked cells goes into
+  every one of them. A pick of several separate ranges is not copied.
+- **A part kind can say what Copy, Cut and Paste mean over its parts.**
+  `ObjectPartKindDefinition` gains `copy`, which answers the clipboard content
+  for the picked parts (`ObjectPartClipboardContent`: the `text` the system
+  clipboard is written, and the type's own `data`), and `paste`, which writes
+  pasted content into the object (`ObjectPartPasteContent`, handed the copy's
+  `data` back while the system clipboard still holds that copy's text) and
+  names the parts to pick afterwards. Both are handed the pick as
+  `ObjectPartPick`. Cut copies and then empties the parts through the kind's
+  `delete`. All three types are exported from `@jiscribe/canvas`; a kind
+  declaring neither keeps Copy, Cut and Paste acting on objects.
 - **`routeConnectors`: redraw the connectors without moving a shape.** The
   doc-op (`DocOps.routeConnectors`, the ai-tools `route_connectors`) gives each
   connector between two shapes the sides and the right-angled route that go

@@ -220,7 +220,7 @@ describe("canvasReducer (integration)", () => {
 		});
 	});
 
-	describe("PASTE", () => {
+	describe("PASTE_CLIPBOARD", () => {
 		/** Clipboard holding one text object, its box already stale. */
 		const clipboardWithStaleTextBox = (
 			state: CanvasControllerState,
@@ -238,8 +238,9 @@ describe("canvasReducer (integration)", () => {
 			const state = createTestState(docWithText("hello"));
 
 			const after = canvasReducer(state, {
-				type: "PASTE",
-				data: clipboardWithStaleTextBox(state),
+				type: "PASTE_CLIPBOARD",
+				text: null,
+				objects: clipboardWithStaleTextBox(state),
 			});
 
 			const pastedId = after.selection.objectIds[0];
@@ -257,8 +258,9 @@ describe("canvasReducer (integration)", () => {
 			const before = boxOf(state, "text-1");
 
 			const after = canvasReducer(state, {
-				type: "PASTE",
-				data: clipboardWithStaleTextBox(state),
+				type: "PASTE_CLIPBOARD",
+				text: null,
+				objects: clipboardWithStaleTextBox(state),
 			});
 
 			expect(boxOf(after, "text-1")).toEqual(before);

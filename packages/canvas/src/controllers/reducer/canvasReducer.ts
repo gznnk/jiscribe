@@ -17,7 +17,7 @@ import { calcViewportToRevealActivePart } from "../utils/calcViewportToRevealAct
 import { extendPastLastTextSlot } from "../utils/extendPastLastTextSlot";
 import { isSameCamera } from "../utils/isSameCamera";
 import { pruneMovePreview } from "../utils/pruneMovePreview";
-import { handlePaste } from "./handlers/handlePaste";
+import { handleClipboardPaste } from "./handlers/handleClipboardPaste";
 import {
 	canApplyTransformProperty,
 	handleTransformPropertyUpdate,
@@ -597,13 +597,13 @@ export const createCanvasReducer =
 				);
 			}
 
-			case "PASTE": {
+			case "PASTE_CLIPBOARD": {
 				// Paste is a command executed by callback, so it misses the mid-drag
 				// refusal in handleCommand and takes the same one here.
 				if (state.drag !== null) {
 					return state;
 				}
-				const pasteResult = handlePaste(state, action.data, registries);
+				const pasteResult = handleClipboardPaste(state, action, registries);
 				return recordHistoryIfNeeded(
 					settleTransition(pasteResult, state, registries),
 					state,
@@ -653,13 +653,6 @@ export const createCanvasReducer =
 						// cancellable gets a case of its own above.
 						return state;
 				}
-			}
-
-			case "CLOSE_CONTEXT_MENU": {
-				if (state.contextMenuPosition === null) {
-					return state;
-				}
-				return { ...state, contextMenuPosition: null };
 			}
 
 			case "CLOSE_MODAL": {
@@ -817,7 +810,7 @@ const settleCommand = (
 
 /**
  * Settles what a transition moved, leaving the history to the caller: the
- * passes GESTURE, COMMAND, PASTE and the text-edit commit share.
+ * passes GESTURE, COMMAND, PASTE_CLIPBOARD and the text-edit commit share.
  *
  * Boxes first, connector vertices second: a vertex is settled against the shape
  * outlines, which a re-measured box moves. The box pass has no commit gate — a

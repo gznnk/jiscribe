@@ -71,9 +71,18 @@ recording and collapsing.
 ## Clipboard: copy / cut / paste / duplicate
 
 `copy` / `cut` write the selection to the internal clipboard (the state's `internalClipboard`), and `useClipboardWrite`
-writes that out to the system clipboard. `paste` reads the system clipboard (falling back to the internal clipboard when
-it cannot be read or is invalid) and applies the content via the `PASTE` action (`useClipboardPaste` → `handlePaste`).
-`duplicate` clones the selection without going through the clipboard.
+writes that out to the system clipboard. `paste` reads the system clipboard and hands what it holds to the reducer in the
+`PASTE_CLIPBOARD` action (`useClipboardPaste` → `handleClipboardPaste`), which decides what to paste against the selection
+and the internal clipboard as they stand: the canvas objects the system clipboard holds (`handlePaste`); else the
+internal clipboard's objects when it cannot be read or holds other text. `duplicate` clones the selection without going
+through the clipboard.
+
+With parts picked inside one object whose kind declares `copy` / `paste` (`ObjectPartKindDefinition`; the table's cells
+do), the three act on the parts instead. `copy` puts the kind's content on the internal clipboard as parts, its `text`
+going to the system clipboard (a table writes tab-separated values); `cut` copies and then empties the parts through the
+kind's `delete`, keeping the pick while the kind's `list` is unchanged. `paste` hands the kind the copy's `data` while the
+system clipboard still holds the text that copy wrote, or other text alone, and its write is settled like a part deletion
+in one undo step. Every way a paste ends, the one pasting nothing included, closes the context menu.
 
 > **Validating untrusted input**: JSON coming from outside via the clipboard cannot be trusted, so it is validated
 > at the paste boundary (see "Defense at the boundary" in [Design Philosophy](./01-design-philosophy.md)).

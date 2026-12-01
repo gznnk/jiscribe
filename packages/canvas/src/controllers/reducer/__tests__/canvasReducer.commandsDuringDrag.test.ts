@@ -4,8 +4,8 @@ import { createTestState } from "./support/createTestState";
 import { applyActions, command, runCommands } from "./support/dispatch";
 import { twoRectsDoc } from "./support/fixtures";
 import type { CanvasPlugin } from "../../../plugin/CanvasPlugin";
+import { readCopiedObjects } from "../../__tests__/support/readCopiedObjects";
 import type { CanvasControllerState } from "../../CanvasTypes";
-import type { ClipboardData } from "../../commands/selection/ClipboardData";
 import { createCanvasRegistries } from "../../registries/createCanvasRegistries";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import type { CanvasAction } from "../CanvasActions";
@@ -140,15 +140,18 @@ describe("canvasReducer (integration)", () => {
 
 		it("refuses a paste mid-drag", () => {
 			const copied = runCommands(createState(false), "copy");
-			const clipboard = copied.internalClipboard as ClipboardData;
+			const clipboard = readCopiedObjects(copied);
 			const dragging = { ...copied, drag: createState(true).drag };
 
-			expect(applyActions(dragging, [{ type: "PASTE", data: clipboard }])).toBe(
-				dragging,
-			);
 			expect(
-				applyActions(copied, [{ type: "PASTE", data: clipboard }])
-					.commitVersion,
+				applyActions(dragging, [
+					{ type: "PASTE_CLIPBOARD", text: null, objects: clipboard },
+				]),
+			).toBe(dragging);
+			expect(
+				applyActions(copied, [
+					{ type: "PASTE_CLIPBOARD", text: null, objects: clipboard },
+				]).commitVersion,
 			).toBe(copied.commitVersion + 1);
 		});
 	});

@@ -448,8 +448,8 @@ a `"pathLabel"` type — the connector alone, refused for any other — the labe
 own kind, which places it along the routed path; declaring
 `"textSlot"` yourself replaces that one rather than colliding with it; spread
 `createTextSlotPartKindDefinition()` to keep what core derives and add
-only what it cannot (the table adds a `range`, a `delete` and the fill to its
-`styleIntentKinds`), and pass it `region` / `regions` to place the slots.
+only what it cannot (the table adds a `range`, a `delete`, a `copy` and a
+`paste`, and the fill to its `styleIntentKinds`), and pass it `region` / `regions` to place the slots.
 Either way core wraps the registered kind's `region` / `regions` with the
 whole-box fallback and the vertical basis, so a slot is outlined where it is
 drawn and edited.
@@ -533,6 +533,33 @@ so a color or a bold chosen with a row picked lands on that row's cells, and the
 menu offers the text and background controls, without the table declaring any
 text style kind of its own. `fillOpacity` is not among them, being the table
 background's alone, so its row is hidden under any pick.
+
+Two more bear on the clipboard:
+
+- `copy` — what Copy and Cut put on the clipboard while parts of the kind are
+  picked: `{ text, data? }` (`ObjectPartClipboardContent`), `text` going to the
+  system clipboard as text/plain and `data` kept for a paste back into the same
+  type. It is handed the pick as `ObjectPartPick` — the `ranges` as the selection
+  holds them, the last the active one, and the `partIds` they cover. `data` has to
+  come through a JSON round trip unchanged. Cut then empties the same parts
+  through `delete`, keeping the pick while `list` names the same parts as before,
+  and copies alone for a kind declaring no `delete`. Null refuses: Copy and Cut do
+  nothing. Omitted, they act on the object as a whole
+- `paste` — writes the clipboard into the object at the pick, handed
+  `ObjectPartPasteContent`: the copy's `data` (and the kind it came from, as
+  `sourcePartKind`) while the system clipboard still holds the text a copy from
+  the same type wrote, or the text of another application alone, when it is not
+  empty. It returns `{ object, pickedRanges? }`, the ranges to pick afterwards
+  (omitted keeps the pick), and the object is settled like a part deletion in one
+  undo step. Null refuses. Omitted, or with canvas objects on the clipboard, Paste
+  pastes objects
+
+The table's cells declare both: the picked rectangle is copied as tab-separated
+text a spreadsheet pastes, and as the cells themselves — runs, typography and
+fill — for a paste into a table; a paste of text replaces the text alone. A paste
+is written from the active range's upper-left cell, rows and columns appended for
+what runs past the table, and one value pasted over several cells fills them all.
+Its `row` and `column` declare neither, so Copy over a track pick copies the table.
 
 A kind's name is an identifier (a letter, then letters, digits, `_` or `-`), so
 the first `:` separates it from the id in the `<kind>:<partId>` address a part's

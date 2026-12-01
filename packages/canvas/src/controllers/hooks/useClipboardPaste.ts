@@ -8,43 +8,52 @@ import {
 import type { CanvasAction } from "../reducer/CanvasActions";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
 
+/** The canvas's own objects in the clipboard text, or null for any other text. */
+const parseClipboardObjects = (
+	text: string,
+	objectStateValidator: ObjectStateValidatorRegistry,
+): ClipboardData | null => {
+	try {
+		const parsed: unknown = JSON.parse(text);
+		return isClipboardData(parsed, objectStateValidator) ? parsed : null;
+	} catch {
+		return null;
+	}
+};
+
 /**
- * Reads the OS clipboard (falling back to internalClipboard) and dispatches PASTE.
+ * Reads the OS clipboard and dispatches PASTE_CLIPBOARD with what it holds,
+ * leaving what to paste to the reducer (handleClipboardPaste), which reads the
+ * selection and the internal clipboard as they stand at dispatch.
  *
  * navigator.clipboard.readText() gives no ordering guarantee across concurrent
- * calls, so pastes fired in quick succession could dispatch PASTE out of
- * invocation order (issue #48). Each call is therefore enqueued onto pasteChain
- * (FIFO): the next read starts only after the previous paste has dispatched,
- * pinning dispatch order to invocation order without dropping any paste.
+ * calls, so pastes fired in quick succession could dispatch out of invocation
+ * order (issue #48). Each call is therefore enqueued onto pasteChain (FIFO): the
+ * next read starts only after the previous paste has dispatched, pinning
+ * dispatch order to invocation order without dropping any paste.
  *
  * Exported for unit tests; production code uses it via useClipboardPaste.
  */
 export const enqueueClipboardPaste = (
 	pasteChain: RefObject<Promise<void>>,
-	internalClipboard: ClipboardData | null,
 	dispatch: Dispatch<CanvasAction>,
 	objectStateValidator: ObjectStateValidatorRegistry,
 ): Promise<void> => {
 	const runPaste = async () => {
-		let data = null;
+		let text: string | null = null;
 		try {
-			const text = await navigator.clipboard.readText();
-			const parsed: unknown = JSON.parse(text);
-			if (isClipboardData(parsed, objectStateValidator)) {
-				data = parsed;
-			}
+			text = await navigator.clipboard.readText();
 		} catch {
-			// clipboard read failure or parse error
+			// Denied or unavailable: the reducer falls back to the internal clipboard.
 		}
-		data ??= internalClipboard;
-		if (!data) {
-			// Even when there is nothing to paste, close the menu if this came from a
-			// menu click. PASTE is not dispatched, so without explicitly closing here
-			// the menu would stay open.
-			dispatch({ type: "CLOSE_CONTEXT_MENU" });
-			return;
-		}
-		dispatch({ type: "PASTE", data });
+		dispatch({
+			type: "PASTE_CLIPBOARD",
+			text,
+			objects:
+				text === null
+					? null
+					: parseClipboardObjects(text, objectStateValidator),
+		});
 	};
 	// runPaste catches its own errors, but chain through rejections too so an
 	// unexpected failure cannot wedge every later paste.
@@ -58,34 +67,26 @@ export const enqueueClipboardPaste = (
  * The Ctrl+V / Cmd+V shortcut is defined by PasteCommand in the command
  * registry and wired to this handler via useKeyboardShortcuts' callbacks.
  *
- * It tries to read the OS clipboard and falls back to internalClipboard on failure.
+ * It reads the OS clipboard and hands what it holds to the reducer, which falls
+ * back to the internal clipboard when the read fails.
  * Concurrent invocations are serialized FIFO (see enqueueClipboardPaste).
  *
- * @param internalClipboard - Fallback used when the OS clipboard cannot be read
  * @param dispatch - Canvas reducer dispatch
  * @param registries - Passed in explicitly (not read via context) because Canvas
  *   is the provider of the registries context and so cannot consume it via a hook
  * @returns The paste handler callback (used by the keyboard shortcut and the context menu)
  */
 export const useClipboardPaste = (
-	internalClipboard: ClipboardData | null,
 	dispatch: Dispatch<CanvasAction>,
 	registries: CanvasRegistries,
 ): (() => Promise<void>) => {
-	// Held in a ref so the FIFO guarantee survives handlePaste re-creation
-	// (internalClipboard changes remake the callback, but the chain must span them).
+	// Held in a ref so the FIFO guarantee survives handlePaste re-creation.
 	const pasteChainRef = useRef<Promise<void>>(Promise.resolve());
 	const { objectStateValidator } = registries;
 
 	const handlePaste = useCallback(
-		() =>
-			enqueueClipboardPaste(
-				pasteChainRef,
-				internalClipboard,
-				dispatch,
-				objectStateValidator,
-			),
-		[dispatch, internalClipboard, objectStateValidator],
+		() => enqueueClipboardPaste(pasteChainRef, dispatch, objectStateValidator),
+		[dispatch, objectStateValidator],
 	);
 
 	return handlePaste;

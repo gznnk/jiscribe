@@ -3,6 +3,12 @@ import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
 import type { Rect, TransformedFrame } from "@jiscribe/geometry";
 import { isTransformedFrame } from "@jiscribe/geometry";
 
+import type {
+	ObjectPartClipboardContent,
+	ObjectPartPasteContent,
+	ObjectPartPick,
+} from "./ObjectPartClipboardTypes";
+import type { ObjectPartRange } from "../../../controllers/selection/CanvasSelection";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 
 /**
@@ -196,6 +202,46 @@ export type ObjectPartKindDefinition<TState extends ObjectState = ObjectState> =
 		) => {
 			object: TState;
 			connectPointRemap?: Readonly<Record<string, OwnedEndpointRef["anchor"]>>;
+		} | null;
+
+		/**
+		 * What Copy and Cut put on the clipboard while parts of this kind are
+		 * picked: `text` for the OS clipboard, and `data` for a paste back into the
+		 * same type (ObjectPartClipboardContent). Cut then empties the same parts
+		 * through `delete`, keeping the pick when `list` names the same parts after
+		 * it as before, and dropping it otherwise, as Delete does; a kind declaring
+		 * no `delete` is copied alone. Null refuses: Copy and Cut do nothing, and
+		 * the clipboard keeps what it held. Omitted = Copy and Cut over a pick of
+		 * this kind act on the object as a whole.
+		 */
+		copy?: (
+			object: TState,
+			pick: ObjectPartPick,
+		) => ObjectPartClipboardContent | null;
+
+		/**
+		 * Writes pasted content into the object at the pick, and returns the
+		 * changed object with the ranges to pick afterwards. Asked when the
+		 * clipboard holds no objects of this canvas, and holds either what a
+		 * `copy` from the same type wrote (`data` handed back) or text from
+		 * elsewhere that is not empty (`text` alone; ObjectPartPasteContent).
+		 *
+		 * Every id in `pickedRanges` must name a part the returned object holds;
+		 * one it does not is dropped from the pick by the reducer
+		 * (reconcileSelection). `pickedRanges` omitted = the pick stays as it was; an empty list
+		 * drops the pick, the object staying selected. The object
+		 * goes through the type's content resizer and re-routes the connectors
+		 * attached to it as a part deletion does, in one undo step. Null refuses:
+		 * nothing changes. Omitted = Paste over a pick of this kind pastes the
+		 * clipboard's objects as it does with nothing picked.
+		 */
+		paste?: (
+			object: TState,
+			pick: ObjectPartPick,
+			content: ObjectPartPasteContent,
+		) => {
+			object: TState;
+			pickedRanges?: readonly ObjectPartRange[];
 		} | null;
 
 		/**

@@ -69,9 +69,18 @@ Command パターンで一元管理するしくみ。
 ## クリップボード：copy / cut / paste / duplicate
 
 `copy` / `cut` は選択を内部クリップボード（state の `internalClipboard`）へ書き、`useClipboardWrite` が
-それをシステムクリップボードへ書き出す。`paste` はシステムクリップボードを読み出し（読めないか不正なら
-内部クリップボードを使う）、`PASTE` アクションで適用する（`useClipboardPaste` → `handlePaste`）。
-`duplicate` はクリップボードを介さずに選択を複製する。
+それをシステムクリップボードへ書き出す。`paste` はシステムクリップボードを読み出し、その中身を
+`PASTE_CLIPBOARD` アクションで reducer に渡す（`useClipboardPaste` → `handleClipboardPaste`）。何を貼るかは
+その時点の選択と内部クリップボードで決める: システムクリップボードの図形（`handlePaste`）、それが読めないか
+他の文字なら内部クリップボードの図形。`duplicate` はクリップボードを介さずに選択を複製する。
+
+1 つのオブジェクトの中で部品を選んでいて、その種別が `copy` / `paste` を宣言している
+（`ObjectPartKindDefinition`。表のセルがそう）なら、3 つは部品に対して働く。`copy` は種別の返す中身を
+部品として内部クリップボードへ書き、その `text` がシステムクリップボードへ行く（表はタブ区切り）。`cut` は
+コピーしてから種別の `delete` で部品を空にし、種別の `list` が変わらなければ部品の選択を残す。`paste` は、
+システムクリップボードがそのコピーの書いた文字のままならコピーの `data` を、そうでなければ文字だけを種別に渡し、
+その書き込みは部品の削除と同じく 1 回の undo にまとめて確定する。貼り付けは、何も貼らない場合も含め、
+どの経路でもコンテキストメニューを閉じる。
 
 > **untrusted 入力の検証**: クリップボード経由で外部から入る JSON は信頼できないため、貼り付けの
 > 境界で検証する（[設計思想](./01-design-philosophy.ja.md) の「境界での防御」）。`useClipboardPaste` は

@@ -10,15 +10,12 @@ const registries = createTestRegistries();
 /**
  * Regression test for issue #48.
  * navigator.clipboard.readText() does not guarantee resolution order, so with
- * consecutive pastes the PASTE dispatch order can diverge from the call order.
+ * consecutive pastes the dispatch order can diverge from the call order.
  * enqueueClipboardPaste serializes them into a FIFO chain and guarantees
  * "call order = dispatch order" with no dropped requests.
  *
- * readText returns non-JSON so it falls through to the internalClipboard path,
- * and each call uses a distinct dummy ClipboardData to identify the dispatch
- * order (the ordering mechanism does not depend on where the data comes from,
- * so there is no need to build a real ClipboardData that would require
- * registry initialization).
+ * readText returns distinct non-JSON text per call, which the dispatched
+ * PASTE_CLIPBOARD carries as it read it, identifying the dispatch order.
  */
 
 type Deferred = {
@@ -49,8 +46,12 @@ const stubReadText = (deferreds: Deferred[]) => {
 	return readText;
 };
 
-const clipboardOf = (marker: string): ClipboardData =>
-	({ marker }) as unknown as ClipboardData;
+/** The action a paste of text from elsewhere dispatches. */
+const pasteOf = (text: string | null): CanvasAction => ({
+	type: "PASTE_CLIPBOARD",
+	text,
+	objects: null,
+});
 
 /** Drains the chain's .then continuations (only microtasks; RAF etc. are irrelevant) */
 const flushMicrotasks = async () => {
@@ -74,17 +75,13 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 			dispatched.push(action);
 		};
 
-		const clipA = clipboardOf("A");
-		const clipB = clipboardOf("B");
 		const firstPaste = enqueueClipboardPaste(
 			pasteChain,
-			clipA,
 			dispatch,
 			registries.objectStateValidator,
 		);
 		const secondPaste = enqueueClipboardPaste(
 			pasteChain,
-			clipB,
 			dispatch,
 			registries.objectStateValidator,
 		);
@@ -94,18 +91,15 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 		expect(readText).toHaveBeenCalledTimes(1);
 		expect(dispatched).toEqual([]);
 
-		firstRead.resolve("not clipboard json");
+		firstRead.resolve("A");
 		await firstPaste;
-		expect(dispatched).toEqual([{ type: "PASTE", data: clipA }]);
+		expect(dispatched).toEqual([pasteOf("A")]);
 		await flushMicrotasks();
 		expect(readText).toHaveBeenCalledTimes(2);
 
-		secondRead.resolve("not clipboard json either");
+		secondRead.resolve("B");
 		await secondPaste;
-		expect(dispatched).toEqual([
-			{ type: "PASTE", data: clipA },
-			{ type: "PASTE", data: clipB },
-		]);
+		expect(dispatched).toEqual([pasteOf("A"), pasteOf("B")]);
 	});
 
 	it("a rejected earlier readText does not block subsequent pastes", async () => {
@@ -118,34 +112,28 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 			dispatched.push(action);
 		};
 
-		const clipB = clipboardOf("B");
-		// first: OS read fails and internalClipboard is empty too → just close the menu
+		// first: the OS read fails, which the reducer is told as a null text
 		const firstPaste = enqueueClipboardPaste(
 			pasteChain,
-			null,
 			dispatch,
 			registries.objectStateValidator,
 		);
 		const secondPaste = enqueueClipboardPaste(
 			pasteChain,
-			clipB,
 			dispatch,
 			registries.objectStateValidator,
 		);
 
 		firstRead.reject(new Error("clipboard permission denied"));
 		await firstPaste;
-		expect(dispatched).toEqual([{ type: "CLOSE_CONTEXT_MENU" }]);
+		expect(dispatched).toEqual([pasteOf(null)]);
 
-		secondRead.resolve("not clipboard json");
+		secondRead.resolve("B");
 		await secondPaste;
-		expect(dispatched).toEqual([
-			{ type: "CLOSE_CONTEXT_MENU" },
-			{ type: "PASTE", data: clipB },
-		]);
+		expect(dispatched).toEqual([pasteOf(null), pasteOf("B")]);
 	});
 
-	it("dispatches one PASTE per rapid press without dropping any request", async () => {
+	it("dispatches one PASTE_CLIPBOARD per rapid press without dropping any request", async () => {
 		const reads = [createDeferred(), createDeferred(), createDeferred()];
 		stubReadText(reads);
 		const pasteChain = { current: Promise.resolve() };
@@ -154,23 +142,46 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 			dispatched.push(action);
 		};
 
-		const clips = [clipboardOf("1"), clipboardOf("2"), clipboardOf("3")];
-		const pastes = clips.map((clip) =>
+		const texts = ["1", "2", "3"];
+		const pastes = texts.map(() =>
 			enqueueClipboardPaste(
 				pasteChain,
-				clip,
 				dispatch,
 				registries.objectStateValidator,
 			),
 		);
 
 		for (let i = 0; i < reads.length; i++) {
-			reads[i].resolve("not clipboard json");
+			reads[i].resolve(texts[i]);
 			await pastes[i];
 		}
 
-		expect(dispatched).toEqual(
-			clips.map((clip) => ({ type: "PASTE", data: clip })),
+		expect(dispatched).toEqual(texts.map(pasteOf));
+	});
+});
+
+describe("enqueueClipboardPaste reads what the OS clipboard holds", () => {
+	it("carries the canvas objects a jiscribe copy wrote, beside the text", async () => {
+		const objects: ClipboardData = {
+			__type: "jiscribe-canvas-clipboard",
+			version: 1,
+			objects: {},
+			rootIds: [],
+			center: { x: 0, y: 0 },
+		};
+		const text = JSON.stringify(objects);
+		const read = createDeferred();
+		stubReadText([read]);
+		const dispatched: CanvasAction[] = [];
+
+		const paste = enqueueClipboardPaste(
+			{ current: Promise.resolve() },
+			(action) => dispatched.push(action),
+			registries.objectStateValidator,
 		);
+		read.resolve(text);
+		await paste;
+
+		expect(dispatched).toEqual([{ type: "PASTE_CLIPBOARD", text, objects }]);
 	});
 });

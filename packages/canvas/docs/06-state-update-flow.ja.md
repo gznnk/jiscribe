@@ -11,25 +11,25 @@
 `CanvasAction`（`controllers/reducer/CanvasActions.ts`）は reducer が受け取るすべてのアクションのユニオンで、
 各アクションの意味は同ファイルの型定義に書いてある。主なアクションと委譲先:
 
-| アクション                  | 役割                                                                                  | 委譲先                                                                                                                                 |
-| --------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `GESTURE`                   | ポインタ/ホイール由来のジェスチャー                                                   | `handleGesture` → [ジェスチャシステム](./04-gesture-system.ja.md)                                                                      |
-| `COMMAND`                   | ショートカット/メニュー/ツールバーのコマンド（undo/redo 含む）                        | `handleCommand` → [コマンドシステム](./05-command-system.ja.md)                                                                        |
-| `PASTE`                     | クリップボードデータの適用                                                            | `handlePaste`                                                                                                                          |
-| `STYLE_INTENT`              | ObjectMenu / プロパティサイドバーが述べる 1 つのスタイル編集（プレビュー / コミット） | `applyStyleIntent` → [スタイルシステム](./10-style-properties.ja.md)                                                                   |
-| `TRANSFORM_PROPERTY_UPDATE` | プロパティサイドバーの枠の数値入力（プレビュー / コミット）                           | `handleTransformPropertyUpdate` → 変形ドラッグと同じリサイズ / 回転ユーティリティ                                                      |
-| `DOCUMENT_PROPERTY_UPDATE`  | プロパティサイドバーのキャンバス節（プレビュー / コミット）                           | `applyDocumentProperty` — `state.background` か `state.view` の 1 項目を書く（`mergeViewDoc` で正規化）。`null` で消してホストに任せる |
-| `META_PROPERTY_UPDATE`      | プロパティサイドバーのオブジェクトの `meta` 入力（プレビュー / コミット）             | `handleMetaPropertyUpdate`                                                                                                             |
-| `SYNC_EXTERNAL`             | 外部（ホスト）からの doc 取り込み                                                     | → [外部同期](./07-external-sync.ja.md)                                                                                                 |
-| `LOAD_DOCUMENT`             | 別ドキュメントの読み込み（履歴を捨てる取り込み）                                      | → [外部同期](./07-external-sync.ja.md)                                                                                                 |
-| `END_TEXT_EDIT`             | テキスト編集の確定 / キャンセル                                                       | 確定は `commitTextEditIfNeeded`。キャンセルは編集状態を捨てるだけ                                                                      |
+| アクション                  | 役割                                                                                  | 委譲先                                                                                                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GESTURE`                   | ポインタ/ホイール由来のジェスチャー                                                   | `handleGesture` → [ジェスチャシステム](./04-gesture-system.ja.md)                                                                                          |
+| `COMMAND`                   | ショートカット/メニュー/ツールバーのコマンド（undo/redo 含む）                        | `handleCommand` → [コマンドシステム](./05-command-system.ja.md)                                                                                            |
+| `PASTE_CLIPBOARD`           | OS クリップボードの中身の貼り付け                                                     | `handleClipboardPaste` — 図形（`handlePaste`）、選んだ部品の種別の `paste`、内部クリップボードのどれか。[コマンドシステム](./05-command-system.ja.md) 参照 |
+| `STYLE_INTENT`              | ObjectMenu / プロパティサイドバーが述べる 1 つのスタイル編集（プレビュー / コミット） | `applyStyleIntent` → [スタイルシステム](./10-style-properties.ja.md)                                                                                       |
+| `TRANSFORM_PROPERTY_UPDATE` | プロパティサイドバーの枠の数値入力（プレビュー / コミット）                           | `handleTransformPropertyUpdate` → 変形ドラッグと同じリサイズ / 回転ユーティリティ                                                                          |
+| `DOCUMENT_PROPERTY_UPDATE`  | プロパティサイドバーのキャンバス節（プレビュー / コミット）                           | `applyDocumentProperty` — `state.background` か `state.view` の 1 項目を書く（`mergeViewDoc` で正規化）。`null` で消してホストに任せる                     |
+| `META_PROPERTY_UPDATE`      | プロパティサイドバーのオブジェクトの `meta` 入力（プレビュー / コミット）             | `handleMetaPropertyUpdate`                                                                                                                                 |
+| `SYNC_EXTERNAL`             | 外部（ホスト）からの doc 取り込み                                                     | → [外部同期](./07-external-sync.ja.md)                                                                                                                     |
+| `LOAD_DOCUMENT`             | 別ドキュメントの読み込み（履歴を捨てる取り込み）                                      | → [外部同期](./07-external-sync.ja.md)                                                                                                                     |
+| `END_TEXT_EDIT`             | テキスト編集の確定 / キャンセル                                                       | 確定は `commitTextEditIfNeeded`。キャンセルは編集状態を捨てるだけ                                                                                          |
 
 このほか、カメラや選択の設定・テキスト編集中の下書きの更新のように、reducer の中で state を差し替えるだけの
 アクションもある。たとえば `UPDATE_TEXT_EDIT` は下書きを差し替えるだけで、doc へのコミットは `END_TEXT_EDIT` の確定か、
 エディタの Ctrl/Cmd+Enter が走らせる `commitTextEdit` コマンドで起きる（両者は同じ state・同じ undo 1 件に行き着く）。
 `RUN_PENDING_COMMAND` は例外で、どの入口からの押下でも保留になったコマンドを、`handleCommand` ではなく `executeCommand` で走らせる（再び保留にしないため）。
 
-各ハンドラ（`handleGesture` / `handleCommand` / `handlePaste` …）は、state と入力（とキャンバスのレジストリ束）から
+各ハンドラ（`handleGesture` / `handleCommand` / `handleClipboardPaste` …）は、state と入力（とキャンバスのレジストリ束）から
 新しい state を返す**純粋関数**として実装され、副作用を持たない。
 これがユニット／結合テストを node 環境で完結させる土台になる（[テスト](./09-testing.ja.md)）。
 

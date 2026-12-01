@@ -5,6 +5,7 @@ import { runCommand } from "./support/dispatch";
 import { twoRectsWithConnectorDoc } from "./support/fixtures";
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
+import { readCopiedObjects } from "../../__tests__/support/readCopiedObjects";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { handlePaste } from "../../reducer/handlers/handlePaste";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
@@ -32,9 +33,9 @@ describe("copy output always passes the paste-side clipboard validator", () => {
 		const state = createCommandState(twoRectsWithConnectorDoc, {
 			selection: selectionOf(["rect-1", "rect-2"]),
 		});
-		const clipboard = runCommand(state, "copy").internalClipboard;
+		const clipboard = readCopiedObjects(runCommand(state, "copy"));
 
-		expect(clipboard?.objects["conn-1"]).toBeDefined();
+		expect(clipboard.objects["conn-1"]).toBeDefined();
 		expect(isClipboardData(clipboard)).toBe(true);
 	});
 
@@ -42,11 +43,11 @@ describe("copy output always passes the paste-side clipboard validator", () => {
 		const state = createCommandState(twoRectsWithConnectorDoc, {
 			selection: selectionOf(["rect-1"]),
 		});
-		const clipboard = runCommand(state, "copy").internalClipboard;
+		const clipboard = readCopiedObjects(runCommand(state, "copy"));
 
 		// Including conn-1 would reference the absent rect-2 and fail validation.
-		expect(clipboard?.objects["conn-1"]).toBeUndefined();
-		expect(clipboard?.rootIds).toEqual(["rect-1"]);
+		expect(clipboard.objects["conn-1"]).toBeUndefined();
+		expect(clipboard.rootIds).toEqual(["rect-1"]);
 		expect(isClipboardData(clipboard)).toBe(true);
 	});
 
@@ -58,15 +59,15 @@ describe("copy output always passes the paste-side clipboard validator", () => {
 			"group",
 		);
 		const groupId = grouped.selection.objectIds[0];
-		const clipboard = runCommand(grouped, "copy").internalClipboard;
+		const clipboard = readCopiedObjects(runCommand(grouped, "copy"));
 
 		// The payload carries the group's children (childIds must resolve within
 		// the payload for self-containment) and also conn-1: it stays at the root
 		// after grouping, but both of its endpoints are group descendants, so the
 		// "fully enclosed" test pulls it into the copy (z-order preserved).
-		expect(clipboard?.rootIds).toEqual(["conn-1", groupId]);
-		expect(clipboard?.objects["rect-1"]).toBeDefined();
-		expect(clipboard?.objects["rect-2"]).toBeDefined();
+		expect(clipboard.rootIds).toEqual(["conn-1", groupId]);
+		expect(clipboard.objects["rect-1"]).toBeDefined();
+		expect(clipboard.objects["rect-2"]).toBeDefined();
 		expect(isClipboardData(clipboard)).toBe(true);
 	});
 });
@@ -82,7 +83,7 @@ describe("paste rebuilds the copied structure with all references remapped", () 
 			selection: selectionOf(["rect-1", "rect-2"]),
 		});
 		const copied = runCommand(state, "copy");
-		const after = handlePaste(copied, copied.internalClipboard!, registries);
+		const after = handlePaste(copied, readCopiedObjects(copied), registries);
 
 		const newIds = pastedTopLevelIds(state, after);
 		expect(newIds).toHaveLength(3);
@@ -114,7 +115,7 @@ describe("paste rebuilds the copied structure with all references remapped", () 
 		const originalGroup = grouped.objects[originalGroupId] as GroupState;
 
 		const copied = runCommand(grouped, "copy");
-		const after = handlePaste(copied, copied.internalClipboard!, registries);
+		const after = handlePaste(copied, readCopiedObjects(copied), registries);
 
 		// Pasted top level: the enclosed connector + the group.
 		const newIds = pastedTopLevelIds(grouped, after);
@@ -151,7 +152,7 @@ describe("paste rebuilds the copied structure with all references remapped", () 
 			selection: selectionOf(["rect-1", "rect-2"]),
 		});
 		const copied = runCommand(state, "copy");
-		const after = handlePaste(copied, copied.internalClipboard!, registries);
+		const after = handlePaste(copied, readCopiedObjects(copied), registries);
 
 		const newIds = pastedTopLevelIds(state, after);
 		const newRectIds = newIds.filter(

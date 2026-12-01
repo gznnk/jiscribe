@@ -364,11 +364,17 @@ export type MetaPropertyUpdateAction = {
 };
 
 /**
- * Paste action - applies clipboard data to canvas state
+ * Paste action - what the OS clipboard held when a paste was asked for
+ * (useClipboardPaste). What it pastes — those objects, the parts a picked part
+ * kind writes, or the internal clipboard — is decided against the selection and
+ * the internal clipboard as they stand when it is reduced (handleClipboardPaste).
  */
-export type PasteAction = {
-	type: "PASTE";
-	data: ClipboardData;
+export type PasteClipboardAction = {
+	type: "PASTE_CLIPBOARD";
+	/** The clipboard's text/plain, or null when it could not be read. */
+	text: string | null;
+	/** The canvas objects `text` carries, already validated (isClipboardData); null for any other text. */
+	objects: ClipboardData | null;
 };
 
 /**
@@ -378,15 +384,6 @@ export type PasteAction = {
  */
 export type RemeasureTextAction = {
 	type: "REMEASURE_TEXT";
-};
-
-/**
- * Close context menu action - clears the context menu without any other change.
- * Used by callback menu items (e.g. paste with empty clipboard) that bypass the
- * gesture system and would otherwise leave the menu open.
- */
-export type CloseContextMenuAction = {
-	type: "CLOSE_CONTEXT_MENU";
 };
 
 /**
@@ -439,9 +436,8 @@ export type CanvasAction =
 	| TransformPropertyUpdateAction
 	| DocumentPropertyUpdateAction
 	| MetaPropertyUpdateAction
-	| PasteAction
+	| PasteClipboardAction
 	| RemeasureTextAction
-	| CloseContextMenuAction
 	| CloseModalAction
 	| CloseOtherShapesPopoverAction
 	| CancelDragAction;
