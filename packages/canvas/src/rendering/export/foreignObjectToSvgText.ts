@@ -182,6 +182,25 @@ const lineRuns = (runs: TextRun[], start: number, end: number): TextRun[] => {
 const fontShorthand = (font: TextMeasureFont): string =>
 	`${font.fontStyle ?? "normal"} ${font.fontWeight} ${font.fontSize}px ${font.fontFamily}`;
 
+/**
+ * The decoration lines a run is drawn with. CSS draws the box's lines through
+ * every descendant, and a run can add lines but not take them away, so the two
+ * are united rather than the run's replacing the box's. A run's span computes
+ * to "none" when it sets nothing (text-decoration-line is not inherited), which
+ * this reads as adding nothing.
+ */
+const mergeDecorationLines = (
+	baseLines: string,
+	runLines: string | undefined,
+): string => {
+	const lines = new Set(
+		[...baseLines.split(/\s+/), ...(runLines ?? "").split(/\s+/)].filter(
+			(line) => line !== "" && line !== "none",
+		),
+	);
+	return lines.size === 0 ? "none" : [...lines].join(" ");
+};
+
 /** The typography a run is drawn with: the box's, with the run's own overrides on top. */
 const resolveRunStyle = (run: TextRun, base: SvgTextStyle): SvgTextStyle => ({
 	...base,
@@ -189,7 +208,7 @@ const resolveRunStyle = (run: TextRun, base: SvgTextStyle): SvgTextStyle => ({
 	fontFamily: run.fontFamily ?? base.fontFamily,
 	fontWeight: run.fontWeight ?? base.fontWeight,
 	fontStyle: run.fontStyle ?? base.fontStyle,
-	textDecoration: run.textDecoration ?? base.textDecoration,
+	textDecoration: mergeDecorationLines(base.textDecoration, run.textDecoration),
 	fill: run.fontColor ?? base.fill,
 });
 

@@ -885,6 +885,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **SVG export keeps a text's underline and strikethrough through a part styled
+  on its own.** A part of a body styled by range was written with
+  `text-decoration="none"` when it set no decoration itself, so a line drawn
+  under or through the whole text broke off there. A part now keeps the
+  text's lines and adds its own, as the canvas and the PNG export draw it.
 - **Automatic layout keeps a connector's end on the drawn outline.** It chose
   where along a side an end sits as a share of the bounding box, so on a shape
   whose outline does not reach the whole side (a parallelogram's top and

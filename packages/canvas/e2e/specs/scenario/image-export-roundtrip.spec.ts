@@ -472,6 +472,46 @@ test("writes a body styled per range as one <tspan> per run", async ({
 	expect(textBlock).toContain(" failed</tspan>");
 });
 
+// The box's underline runs through the runs on screen, which only add lines of
+// their own: a run's span computes text-decoration-line to "none" (it is not
+// inherited), and that must not take the box's underline off the run.
+test("keeps the box's underline through a run styled on its own", async ({
+	canvas,
+	page,
+}) => {
+	await canvas.drawShape("Rectangle", { x: 300, y: 200 }, { x: 540, y: 300 });
+	await canvas.typeTextAt({ x: 420, y: 250 }, "Payment failed");
+	await page.keyboard.press("Home");
+	for (let i = 0; i < 7; i++) {
+		await page.keyboard.press("Shift+ArrowRight");
+	}
+	await page.keyboard.press("ControlOrMeta+b");
+	await canvas.commitText();
+	await canvas.selectAt({ x: 420, y: 250 });
+	await canvas.openPropertyPanel();
+	await page.click(selectors.propertyPanelCommand("toggleUnderline"));
+	await canvas.closePropertyPanel();
+	await canvas.deselect();
+
+	const svg = await downloadViaExportDialog(
+		page,
+		canvas,
+		{ x: 750, y: 550 },
+		"svg",
+		{ includeSource: false },
+	);
+	const svgText = Buffer.from(svg.base64, "base64").toString("utf-8");
+
+	const textBlock = (svgText.match(/<text\b[\s\S]*?<\/text>/g) ?? []).find(
+		(block) => block.includes("Payment"),
+	);
+	expect(textBlock).toMatch(/<text\b[^>]*text-decoration="underline"/);
+	expect(textBlock).toMatch(
+		/<tspan[^>]*font-weight="(bold|700)"[^>]*>Payment<\/tspan>/,
+	);
+	expect(textBlock).not.toMatch(/<tspan[^>]*text-decoration="none"/);
+});
+
 /**
  * Whether a background rect is present: the rect buildExportSvg lays down to
  * cover the whole viewBox via a fill attribute. Shape rects are transform/style
