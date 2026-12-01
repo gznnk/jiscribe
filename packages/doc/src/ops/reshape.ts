@@ -2,7 +2,12 @@ import type { Point } from "@jiscribe/geometry";
 
 import { DocOperationError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
-import { requireObject, requireObjects } from "./utils/objectAccess";
+import {
+	type ObjectLocation,
+	rejectIds,
+	requireObject,
+	requireObjects,
+} from "./utils/objectAccess";
 import { rotateObject } from "./utils/objectGeometry";
 import { requireRotationDegrees } from "./utils/transformFields";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
@@ -10,6 +15,7 @@ import { type DocDefinitions } from "../plugin/DocDefinitions";
 import { requirePolyPoints } from "./utils/polyFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
+import { readChildren } from "../rules/tree/readChildren";
 
 /** A poly shape cleared for reshaping, with the vertex list the doc is to own. */
 type PointsPlan = { object: ObjectRecord; points: Point[] };
@@ -106,6 +112,24 @@ export type SetRotationResult = {
 	ignoredIds: string[];
 };
 
+/** The ids in `ids` held, at any depth, by a group `locations` also holds, in the order given. */
+const findNamedDescendants = (
+	locations: readonly ObjectLocation[],
+	ids: readonly string[],
+): string[] => {
+	const descendantIds = new Set<string>();
+	const visit = (object: ObjectRecord): void => {
+		for (const child of readChildren(object)) {
+			descendantIds.add(child.id);
+			visit(child);
+		}
+	};
+	for (const { object } of locations) {
+		visit(object);
+	}
+	return [...new Set(ids)].filter((id) => descendantIds.has(id));
+};
+
 /**
  * Turn several objects to the same angle, mutating `doc` in place.
  *
@@ -116,14 +140,25 @@ export type SetRotationResult = {
  * turned is skipped rather than written, the way {@link import("./style").setStyle} skips a
  * property a type has no place for, and every such id is reported.
  *
+ * A group turns as the canvas turns a group selected on its own: its members turn by the
+ * difference between its new angle and its old one, about the centre of the frame the
+ * canvas fits around them, each member's own angle growing by the same difference, and
+ * the group's `rotation` takes the new angle rounded to the canvas's precision. A
+ * connector joined to a member keeps its waypoints, as it does when the member is moved.
+ * Several groups each turn about their own centre.
+ *
  * @param doc - Mutated in place
- * @param ids - Ids to turn; all must exist in the root tree, and a duplicate id is reported twice
+ * @param ids - Ids to turn; all must exist in the root tree, and a duplicate id is reported
+ *   twice. A group and an object inside it cannot both be named, since the result would
+ *   depend on which turns first
  * @param rotation - Clockwise degrees on screen, where y grows downwards; normalized to
  *   [0, 360), so -90 and 270 are the same angle and 0 clears the rotation
- * @param definitions - Type table `features.transform` is read from
- * @returns Which ids were turned, and which were left alone for having no rotation
- * @throws {@link DocOperationError} for an angle that is not finite, and naming every id that
- *   was not found — in both cases before anything is written
+ * @param definitions - Type table `features.transform` and `features.geometry` are read from
+ * @returns Which ids were turned, and which were left alone for having no rotation. A group's
+ *   members are not listed, only the group
+ * @throws {@link DocOperationError} for an angle that is not finite, naming every id that
+ *   was not found, and naming every id inside a group also named — in each case before
+ *   anything is written
  */
 export const setRotation = (
 	doc: CanvasDoc,
@@ -133,6 +168,10 @@ export const setRotation = (
 ): SetRotationResult => {
 	const degrees = requireRotationDegrees(rotation);
 	const locations = requireObjects(doc, ids);
+	rejectIds(
+		findNamedDescendants(locations, ids),
+		"sits inside a group also named, which turns everything it holds: name the group or what it holds, not both",
+	);
 	const result: SetRotationResult = { rotatedIds: [], ignoredIds: [] };
 
 	for (const { object } of locations) {

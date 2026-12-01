@@ -86,6 +86,9 @@ covers that.
 
 ### Changed
 
+- **`set_rotation` on a group turns what it holds**, about the group's centre,
+  as turning the group in the viewer does; it used to write the group's angle
+  and move nothing.
 - **Breaking: `resize_objects` takes one entry per object.** It takes
   `entries: [{ id, width?, height? }]` in place of one `ids` list sharing one
   `width` / `height`, so each object gets a size of its own; to even several up,

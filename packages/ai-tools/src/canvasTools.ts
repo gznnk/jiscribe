@@ -824,6 +824,7 @@ export const createCanvasToolDescriptors = (
 		"set_rotation",
 		[
 			"Turn objects to an absolute angle, clockwise degrees about each one's own centre; 0 stands it upright.",
+			"A group turns what it holds about the group's centre, so the objects inside change angle too.",
 			"Polygons, polylines and connectors do not turn: they are skipped, and the result names them.",
 		].join(" "),
 		{
@@ -1205,7 +1206,7 @@ export const createCanvasToolDescriptors = (
 		"dissolve_groups",
 		[
 			"Dissolve groups, many per call, each leaving its children in place.",
-			"A group and one nested in it may be named together, in either order. All or nothing: a missing, non-group or rotated id fails the call and is named. Returns the ids released.",
+			"A group and one nested in it may be named together, in either order. All or nothing: a missing or non-group id fails the call and is named. Returns the ids released.",
 		].join(" "),
 		{
 			ids: z

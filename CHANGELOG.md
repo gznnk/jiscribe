@@ -504,6 +504,14 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Changed
 
+- **Breaking: `docOps.setRotation` turns a group the way the canvas does.** A
+  group's members turn about the centre of the group's frame by the difference
+  between its new angle and its old one, each member's own angle growing by
+  the same difference (a polygon or polyline has its vertices turned instead),
+  and the group's `rotation` takes the new angle rounded as the canvas rounds
+  it. Before, only the group's `rotation` was written and nothing moved. A
+  group and an object inside it can no longer be named in the same call. The
+  ai-tools `set_rotation` follows.
 - **A group's frame is fitted to its children by one settle step after every
   edit, and held still while a drag is under way.** The built-in group's
   `frame` step fits every group above what an edit rewrote, added, removed or

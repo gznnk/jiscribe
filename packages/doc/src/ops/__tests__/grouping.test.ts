@@ -290,31 +290,45 @@ describe("a rotated group", () => {
 			(child) => child.id,
 		);
 
-	it("cannot be dissolved, because its rotation has nowhere to go", () => {
-		const doc = rotatedGroup(30);
+	/** The rects as written, to show that no op below rewrites a member. */
+	const rectSnapshot = (doc: CanvasDoc): string =>
+		JSON.stringify(
+			["rect-1", "rect-2", "rect-3"].map((id) => readObject(doc, id)),
+		);
 
-		expect(() => docOps.dissolveGroup(doc, "group-1")).toThrow(/rotated by 30/);
-		expect(rootIds(doc)).toEqual(["group-1", "rect-3"]);
+	it("is dissolved, its members left where they are", () => {
+		const doc = rotatedGroup(30);
+		const before = rectSnapshot(doc);
+
+		expect(docOps.dissolveGroup(doc, "group-1")).toEqual(["rect-1", "rect-2"]);
+		expect(rootIds(doc)).toEqual(["rect-1", "rect-2", "rect-3"]);
+		expect(rectSnapshot(doc)).toBe(before);
+		expectValid(doc);
 	});
 
-	it("takes no new member, and lets none of its own go", () => {
+	it("is dissolved in a batch too", () => {
 		const doc = rotatedGroup(30);
+		const before = rectSnapshot(doc);
 
-		expect(() => docOps.addObjectsToGroup(doc, "group-1", ["rect-3"])).toThrow(
-			/rotated/,
-		);
-		expect(() => docOps.removeObjectsFromGroup(doc, ["rect-1"])).toThrow(
-			/rotated/,
-		);
-		expect(groupChildIds(doc)).toEqual(["rect-1", "rect-2"]);
-		expect(rootIds(doc)).toEqual(["group-1", "rect-3"]);
+		expect(docOps.dissolveGroups(doc, ["group-1"])).toEqual([
+			"rect-1",
+			"rect-2",
+		]);
+		expect(rootIds(doc)).toEqual(["rect-1", "rect-2", "rect-3"]);
+		expect(rectSnapshot(doc)).toBe(before);
 	});
 
-	it("is only refused once actually turned, not for a written-out 0", () => {
-		const doc = rotatedGroup(0);
+	it("takes a new member and lets one of its own go, neither rewritten", () => {
+		const doc = rotatedGroup(30);
+		const before = rectSnapshot(doc);
 
 		expect(docOps.addObjectsToGroup(doc, "group-1", ["rect-3"])).toEqual([]);
 		expect(groupChildIds(doc)).toEqual(["rect-1", "rect-2", "rect-3"]);
+		docOps.removeObjectsFromGroup(doc, ["rect-1"]);
+		expect(groupChildIds(doc)).toEqual(["rect-2", "rect-3"]);
+		expect(rootIds(doc)).toEqual(["group-1", "rect-1"]);
+		expect(rectSnapshot(doc)).toBe(before);
+		expect(readObject(doc, "group-1").rotation).toBe(30);
 		expectValid(doc);
 	});
 });
@@ -518,7 +532,7 @@ describe("getParentGroup / getGroupMembers", () => {
 		]);
 	});
 
-	it("reads a group that is rotated, which only editing its membership refuses", () => {
+	it("reads a group that is rotated", () => {
 		const doc = nestedGroups();
 		docOps.setRotation(doc, ["group-1"], 30);
 
@@ -526,9 +540,6 @@ describe("getParentGroup / getGroupMembers", () => {
 			"rect-2",
 			"rect-3",
 		]);
-		expect(() => docOps.addObjectsToGroup(doc, "group-1", ["rect-4"])).toThrow(
-			DocOperationError,
-		);
 	});
 
 	it("refuses an id that is not a group", () => {

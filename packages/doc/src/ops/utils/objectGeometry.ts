@@ -1,17 +1,24 @@
 import {
 	calcAffineTransformedPoint,
 	calcBoundingBox,
+	calcFrameCornerPoints,
+	calcOrientedFrameFromPoints,
+	calcRotatedPoint,
 	convertBoundingBoxToRect,
 	degreesToRadians,
 	type Dimensions,
+	normalizeAngleDeg,
 	type Point,
 	type Rect,
 } from "@jiscribe/geometry";
 
-import { applyRotation } from "./transformFields";
+import { applyRotation, roundRotationDegrees } from "./transformFields";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
+import { GroupFeatures } from "../../model/objects/primitives/GroupDoc";
+import type { GeometryType } from "../../model/objects/types/GeometryType";
 import type { DocDefinitions } from "../../plugin/DocDefinitions";
 import { isConnectorObject } from "../../rules/connector/isConnectorObject";
+import { calcObjectTransformedFrame } from "../../rules/geometry/calcObjectTransformedFrame";
 import {
 	getObjectBounds,
 	readObjectHeight,
@@ -23,7 +30,10 @@ import {
 	readNumber,
 	readPoints,
 } from "../../rules/geometry/readGeometryFields";
-import { roundDocCoordinate } from "../../rules/rounding/roundDocNumbers";
+import {
+	roundDocCoordinate,
+	roundDocPoints,
+} from "../../rules/rounding/roundDocNumbers";
 import { readChildren } from "../../rules/tree/readChildren";
 import { DocOperationError } from "../errors";
 
@@ -283,12 +293,143 @@ export const scaleObject = (
 };
 
 /**
+ * Every corner and vertex a group's frame encloses, the way the canvas fits it
+ * (calculateGroupOrientedBounds): a member's corners turned and flipped with it, a
+ * poly shape's vertices, a nested group's members. A member with no frame — a
+ * connector, a type this build does not know — adds none.
+ */
+const collectGroupFramePoints = (
+	group: ObjectRecord,
+	definitions: DocDefinitions,
+): Point[] =>
+	readChildren(group).flatMap((child) => {
+		if (child.type === GroupFeatures.type) {
+			return collectGroupFramePoints(child, definitions);
+		}
+		if (isConnectorObject(child)) {
+			return [];
+		}
+		if (geometryOf(child, definitions) === "poly") {
+			return readPoints(child.points);
+		}
+		const frame = calcObjectTransformedFrame(child, definitions);
+		return frame === null ? [] : calcFrameCornerPoints(frame);
+	});
+
+/** Round the fields {@link translateObject} writes for a rect or ellipse geometry. */
+const roundPlacement = (
+	object: ObjectRecord,
+	geometry: GeometryType | undefined,
+): void => {
+	if (geometry === "rect") {
+		object.x = roundDocCoordinate(readNumber(object.x));
+		object.y = roundDocCoordinate(readNumber(object.y));
+	} else if (geometry === "ellipse") {
+		object.cx = roundDocCoordinate(readNumber(object.cx));
+		object.cy = roundDocCoordinate(readNumber(object.cy));
+	}
+};
+
+/**
+ * Turn a group's members by `delta` degrees about `centre`, mutating them in place, as
+ * the canvas does when the group is turned (rotateChildren): each member's centre
+ * orbits `centre` and its own angle grows by `delta`, a poly shape's vertices orbit it
+ * instead, and a nested group's members turn about the same `centre` while its own
+ * angle grows too. Flips are left as they are, and so are a connector and a member
+ * with no frame (one {@link collectGroupFramePoints} takes no point from).
+ */
+const rotateGroupMembers = (
+	group: ObjectRecord,
+	centre: Point,
+	delta: number,
+	definitions: DocDefinitions,
+): void => {
+	const radians = degreesToRadians(delta);
+	const orbit = (point: Point): Point =>
+		calcRotatedPoint(point.x, point.y, centre.x, centre.y, radians);
+	const turnOwnAngle = (member: ObjectRecord): void => {
+		applyRotation(
+			member,
+			roundRotationDegrees(readDocTransform(member).rotation + delta),
+			definitions.get(member.type),
+		);
+	};
+
+	for (const child of readChildren(group)) {
+		if (child.type === GroupFeatures.type) {
+			rotateGroupMembers(child, centre, delta, definitions);
+			turnOwnAngle(child);
+			continue;
+		}
+		if (isConnectorObject(child)) {
+			continue;
+		}
+		const geometry = geometryOf(child, definitions);
+		if (geometry === "poly") {
+			child.points = roundDocPoints(readPoints(child.points).map(orbit));
+			continue;
+		}
+		const frame = calcObjectTransformedFrame(child, definitions);
+		if (frame === null) {
+			continue;
+		}
+		const newCentre = orbit({ x: frame.cx, y: frame.cy });
+		turnOwnAngle(child);
+		if (geometry === "point") {
+			// Placed after the angle changes: the stored corner is the one drawn under it.
+			placePointObjectCenter(child, newCentre, frame);
+			continue;
+		}
+		translateObject(
+			child,
+			newCentre.x - frame.cx,
+			newCentre.y - frame.cy,
+			definitions,
+		);
+		roundPlacement(child, geometry);
+	}
+};
+
+/**
+ * The group case of setRotation (see there): the members turn about the centre of the
+ * group's frame by the difference between the two angles. The stored angle is read
+ * normalized, so a stored -30 set to 330 moves nothing and is rewritten as 330.
+ */
+const rotateGroup = (
+	group: ObjectRecord,
+	rotation: number,
+	definitions: DocDefinitions,
+): void => {
+	const newRotation = roundRotationDegrees(rotation);
+	const oldRotation = normalizeAngleDeg(readDocTransform(group).rotation);
+	if (newRotation !== oldRotation) {
+		// The orientation decides the frame's centre; the flips do not.
+		const frame = calcOrientedFrameFromPoints(
+			collectGroupFramePoints(group, definitions),
+			1,
+			1,
+			oldRotation,
+		);
+		if (frame !== null) {
+			rotateGroupMembers(
+				group,
+				{ x: frame.cx, y: frame.cy },
+				newRotation - oldRotation,
+				definitions,
+			);
+		}
+	}
+	applyRotation(group, newRotation, definitions.get(group.type));
+};
+
+/**
  * Turn an object to an angle about its own centre, mutating it in place. A
  * `geometry: "point"` doc stores the corner its transform draws on top-left (see
  * GeometryType), so its `x`/`y` are rewritten for the centre to stay; every other
- * geometry stores its box before the transform, which the angle does not move.
+ * geometry stores its box before the transform, which the angle does not move. A group
+ * turns its members with it ({@link rotateGroup}).
  *
- * @param object - Mutated in place
+ * @param object - Mutated in place, and so are a group's members
  * @param rotation - Degrees within [0, 360), as requireRotationDegrees returns; 0 removes the property
  * @param definitions - Type table `features.transform`, `features.geometry` and a declared box are read from
  * @returns Whether the angle was written; false for a type without `features.transform`, left untouched
@@ -298,6 +439,10 @@ export const rotateObject = (
 	rotation: number,
 	definitions: DocDefinitions,
 ): boolean => {
+	if (object.type === GroupFeatures.type) {
+		rotateGroup(object, rotation, definitions);
+		return true;
+	}
 	// Measured before the angle changes: the stored corner is only read back to the
 	// centre under the transform it was written with.
 	const pointBounds =
