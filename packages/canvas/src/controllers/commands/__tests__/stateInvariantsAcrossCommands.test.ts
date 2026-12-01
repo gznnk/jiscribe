@@ -21,6 +21,7 @@ import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { connectorLabelPartSelection } from "../../selection/__tests__/support/connectorLabelPartSelection";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { reconcileSelection } from "../../selection/writers/reconcileSelection";
+import { settleTransition } from "../../settle/settleTransition";
 
 const registries = createTestRegistries();
 
@@ -121,7 +122,8 @@ const collectInvariantViolations = (state: CanvasControllerState): string[] => {
 
 		if (obj.type === "group") {
 			const group = obj as GroupState;
-			// cleanupGroups guarantees no empty/singleton wrappers survive a command.
+			// The settling after a command leaves no empty or single-member group
+			// (groupStructureSettleStep), which is why the sweep settles each result.
 			if (group.childIds.length < 2) {
 				violations.push(`group ${id} has ${group.childIds.length} children`);
 			}
@@ -165,7 +167,8 @@ const collectInvariantViolations = (state: CanvasControllerState): string[] => {
 /**
  * Every registered command is executed from each representative starting state
  * through the real executeCommand path (canExecute gate included), and the
- * resulting state is checked against the full invariant set. This is the
+ * result, settled as the reducer settles it (settleTransition), is checked
+ * against the full invariant set. This is the
  * cross-cutting net that catches a command forgetting to clear a mutually
  * exclusive selection channel, leaving dangling IDs, or breaking group
  * back-references — including commands added in the future.
@@ -249,7 +252,12 @@ describe("every command preserves structural invariants", () => {
 			expect(collectInvariantViolations(scenario.build())).toEqual([]);
 
 			for (const command of commands) {
-				const after = runCommand(scenario.build(), command.id);
+				const before = scenario.build();
+				const after = settleTransition(
+					runCommand(before, command.id),
+					before,
+					registries,
+				);
 				expect(
 					collectInvariantViolations(after),
 					`command "${command.id}" broke invariants`,

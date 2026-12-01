@@ -279,9 +279,9 @@ DOM から名前と文字列を受け取って読み、React 経路（`STYLE_INT
 
 スライダーのドラッグは pointermove フレームごとに適用されるので、歩き手は #213 の
 `createCowObjects` ビューへ書く（全オブジェクトの map 展開ではなく変更数のオーダー）。
-materialize は従来どおりの分担で、ジェスチャー経路は `handleGesture` のイベント末尾の
-関門で平らにし、`handleGesture` を通らない `STYLE_INTENT` 経路は書き込みの
-直後に平らにする。
+ビューを平らにするのは確定（[状態更新フロー](./06-state-update-flow.ja.md) の
+「確定（settling）」）で、ジェスチャー経路も `STYLE_INTENT` 経路も同じ。ドラッグが開いている間の
+確定していないフレームとプレビューだけは平らにせず、ドラッグが続きを書くビューのまま残す。
 
 ## 型が宣言するもの
 

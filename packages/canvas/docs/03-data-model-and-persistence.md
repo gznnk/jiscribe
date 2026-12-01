@@ -204,13 +204,13 @@ version) survives every edit path and is written back where it was. What counts 
 reader: the parser by its registry, a DocOps instance by its definitions, the canvas by its mapper.
 
 - **Canvas**: `canvasToState` keeps an object of a type with no mapper out of `objects` and holds it in
-  `CanvasState.opaqueObjects`, together with where it sat (its container, and the known siblings drawn before
-  it). A group all of whose children are opaque, and a connector with an end on something `objects` will not
-  hold, are held aside whole the same way. Drawing, hit-testing, selection and editing all read `objects`, so
-  these are neither drawn nor touchable. `canvasToDoc` puts them back: after the nearest preceding sibling still
-  there, or, when their group itself is gone, where the group was. The one exception is an opaque connector
-  whose shape at one end was deleted, which is not written back — the same way deleting a shape takes its
-  connectors.
+  `CanvasState.opaqueObjects`, together with where it sat (the known objects drawn before it). A group with an
+  opaque object anywhere below it is held aside whole the same way, out to the outermost group, so the known
+  objects in it are held too; so is a connector with an end on something `objects` will not hold. Every held
+  object therefore sits in the root. Drawing, hit-testing, selection and editing all read `objects`, so these
+  are neither drawn nor touchable. `canvasToDoc` puts them back after the nearest preceding sibling still in
+  the root. The one exception is an opaque connector whose shape at one end was deleted, which is not written
+  back — the same way deleting a shape takes its connectors.
 - **DocOps**: the ops never walk into an opaque object (a `children` array on it does not make it a group). It
   can be deleted, restacked and grouped, but the ops that edit what is inside an object — move, resize, style
   — leave it alone. `listObjects` lists it flagged `unknownType: true`.

@@ -113,13 +113,13 @@ describe("canvasToState / canvasToDoc: objects of a type the mapper does not car
 
 		const state = toState(source);
 
-		expect(Object.keys(state.objects).sort()).toEqual(["g1", "r1", "r2", "r3"]);
-		expect(state.rootIds).toEqual(["r1", "g1"]);
-		expect((state.objects.g1 as GroupState).childIds).toEqual(["r2", "r3"]);
+		// g1 holds h3, so it is held whole, r2 and r3 with it.
+		expect(Object.keys(state.objects)).toEqual(["r1"]);
+		expect(state.rootIds).toEqual(["r1"]);
 		expect(state.opaqueObjects?.map(({ doc: held }) => held.id)).toEqual([
 			"h1",
 			"h2",
-			"h3",
+			"g1",
 			"h4",
 		]);
 		expectRoundTrip(source);
@@ -183,30 +183,41 @@ describe("canvasToState / canvasToDoc: objects of a type the mapper does not car
 		]);
 	});
 
-	it("lands where its group was when the group is gone around it", () => {
-		const state = toState(
-			doc([
-				rect("r1"),
-				group("g1", [rect("r2"), hexagram("h1")]),
-				hexagram("h2"),
-				rect("r3"),
-			]),
-		);
-		// Ungrouped: the group goes and its known child is lifted to the root.
-		const { g1: _group, ...objects } = state.objects;
-		const ungrouped: CanvasState = {
-			...state,
-			objects: { ...objects, r2: { ...objects.r2, parentId: undefined } },
-			rootIds: ["r1", "r2", "r3"],
-		};
-
-		expect(rootIdsOf(canvasToDoc(ungrouped, mapper))).toEqual([
-			"r1",
-			"h1",
-			"h2",
-			"r2",
-			"r3",
+	it("holds a group with a known and an opaque child whole, and the connector to its known child", () => {
+		const source = doc([
+			rect("r1"),
+			group("g1", [rect("r2"), hexagram("h1")]),
+			connector("c1", "r1", "r2"),
+			rect("r3"),
 		]);
+
+		const state = toState(source);
+
+		expect(Object.keys(state.objects).sort()).toEqual(["r1", "r3"]);
+		expect(state.rootIds).toEqual(["r1", "r3"]);
+		expect(state.opaqueObjects?.map(({ doc: held }) => held.id)).toEqual([
+			"g1",
+			"c1",
+		]);
+		expectRoundTrip(source);
+	});
+
+	it("holds the outermost group when the opaque object sits in a group nested in it", () => {
+		const source = doc([
+			group("g-outer", [
+				rect("r1"),
+				group("g-inner", [rect("r2"), hexagram("h1")]),
+			]),
+			rect("r3"),
+		]);
+
+		const state = toState(source);
+
+		expect(Object.keys(state.objects)).toEqual(["r3"]);
+		expect(state.opaqueObjects?.map(({ doc: held }) => held.id)).toEqual([
+			"g-outer",
+		]);
+		expectRoundTrip(source);
 	});
 
 	it("drops an opaque connector whose other end was deleted, and nothing else", () => {

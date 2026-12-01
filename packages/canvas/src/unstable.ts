@@ -387,3 +387,11 @@ export { collectObjectPartIds } from "./controllers/selection/readers/collectObj
 export { readActivePartFocusId } from "./controllers/selection/readers/readActivePartFocusId";
 export { getSelectedConnectorId } from "./controllers/selection/readers/getSelectedConnectorId";
 export type { ICanvasRegistries } from "./controllers/registries/ICanvasRegistries";
+// What a type's `settleSteps` (ObjectTypeDefinition) are written against: the
+// step, the kind it runs among, and what it receives beside the state.
+export type {
+	SettleContext,
+	SettleStep,
+} from "./controllers/settle/SettleStepTypes";
+export { SETTLE_KINDS } from "./controllers/settle/settleKinds";
+export type { SettleKind } from "./controllers/settle/settleKinds";

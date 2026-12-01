@@ -374,9 +374,9 @@ kind of its own.
 and that includes saying it edited the document: return the state through
 `commitEdit(state)` (from `@jiscribe/canvas/unstable`, so through
 `@jiscribe/canvas-sdk`). The reducer records a history entry and raises a save
-off the `commitVersion` it advances. The COMMAND path settles the ancestor group
-frames, the content-sized boxes and the part selection after `execute`, but never
-commits — a command that changes the document without `commitEdit` leaves
+off the `commitVersion` it advances. The settling after `execute` fits the ancestor
+group frames, the content-sized boxes and the part selection
+([State Update Flow](./06-state-update-flow.md#settling)), but never commits — a command that changes the document without `commitEdit` leaves
 nothing to undo and nothing saved. A command that only moves the selection
 returns its state as it is.
 
@@ -424,6 +424,20 @@ outline as well when it touches the outline and loses nothing by being drawn
 under it — a grip or heading hugging the object's edge (the table's track and
 corner grips). Keep it above when it is the only way to drag what it drags and
 may land on a handle's spot.
+
+**`settleSteps`.** Steps the canvas settles every edit with, for a value the type
+derives from other objects — the built-in connector registers one aligning its
+vertices to the shapes it joins, and the built-in group one removing a group an edit
+emptied and dissolving one an edit left with a single member, and one fitting a
+group's frame to its children. Each is a `SettleStep` (`kind` plus `settle(state,
+context)`, typed in `@jiscribe/canvas/unstable`); the reducer runs every registered
+step after each transition, kind by kind in `SETTLE_KINDS` order, on every drag frame
+too (see [State Update Flow](./06-state-update-flow.md#settling)). A step sees the
+whole state, not only its type's objects. It returns the state it received when
+nothing changes and its own result unchanged when run on it again, does not rely on
+another step of its kind, and finds what changed from the copy-on-write view rather
+than walking the document wherever it can. A step naming a kind outside
+`SETTLE_KINDS` throws when the canvas is built.
 
 **`partKinds`.** One `ObjectPartKindDefinition` per part-id namespace (`kind`) the type
 divides its objects into, stating `has` — whether an id still names a part of

@@ -1,7 +1,6 @@
 ﻿import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import { createMultiSelectGroup } from "../../selection/readers/createMultiSelectGroup";
 import { closeStencilPopups } from "../../utils/closeStencilPopups";
-import { updateGroupBounds } from "../../utils/updateGroupBounds";
 import type { ExecutableCommand } from "../CommandTypes";
 
 export const UngroupCommand: ExecutableCommand = {
@@ -57,12 +56,6 @@ export const UngroupCommand: ExecutableCommand = {
 						id === groupId ? childIds : [id],
 					),
 				} as GroupState;
-
-				// Update parent's bounds after child list changes
-				const updatedParent = updateGroupBounds(updatedObjects, parentId);
-				if (updatedParent) {
-					updatedObjects[parentId] = updatedParent;
-				}
 			} else {
 				// Group is at root: update rootIds
 				updatedRootIds = updatedRootIds.flatMap((id) =>

@@ -28,6 +28,7 @@ import { createObjectStateValidatorRegistry } from "../../states/registry/Object
 import { createCommandRegistry } from "../commands/CommandRegistry";
 import { createGestureHandlerRegistry } from "../gestures/registry/GestureHandlerRegistry";
 import { createObjectBehaviorRegistry } from "../gestures/registry/ObjectBehaviorRegistry";
+import { createSettleStepRegistry } from "../settle/SettleStepRegistry";
 import { createObjectStyleRegistry } from "../style/tables/ObjectStyleRegistry";
 import { createObjectTransformHandlesRegistry } from "../ui/controls/ObjectTransformHandlesRegistry";
 import { createSelectionControlRegistry } from "../ui/controls/SelectionControlRegistry";
@@ -81,6 +82,7 @@ export const createCanvasRegistries = (
 		objectStyle: createObjectStyleRegistry(),
 		objectTextStyleDefaults: createObjectTextStyleDefaultsRegistry(),
 		objectShapeStyleDefaults: createObjectShapeStyleDefaultsRegistry(),
+		settleStep: createSettleStepRegistry(),
 		command: createCommandRegistry(),
 		objectFactory: createObjectFactoryRegistry(),
 		stencil: createStencilRegistry(),

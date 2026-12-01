@@ -18,7 +18,6 @@ import { claimDrag } from "../../utils/claimDrag";
 import { closeStencilPopups } from "../../utils/closeStencilPopups";
 import { commitEdit } from "../../utils/commitEdit";
 import { createCowObjects } from "../../utils/cowObjects";
-import { reconcileGroupBounds } from "../../utils/reconcileGroupBounds";
 
 /**
  * data-action namespace for selection controls. Keeps them out of the built-in
@@ -163,14 +162,10 @@ class SelectionControlStrategy extends ControlStrategy {
 
 	/**
 	 * Builds the definition's context and event, then writes its result back:
-	 * the object via COW, with the ancestor group frames settled around whatever
-	 * its new box turned out to be, and the part selection on that object.
-	 * Returns the state unchanged when a guard fails or the definition reports no
-	 * change.
-	 *
-	 * The settling is core's because a definition cannot do it: it is handed its
-	 * own object and nothing else, so it can neither see the group it sits in nor
-	 * reach the pass that would recompute it (see reconcileGroupBounds).
+	 * the object via COW, and the part selection on that object. Returns the
+	 * state unchanged when a guard fails or the definition reports no change.
+	 * The ancestor group frames are the settling's, deferred to the release on
+	 * a drag like every other drag's (groupFrameSettleStep).
 	 */
 	private applyEvent(
 		state: CanvasControllerState,
@@ -219,10 +214,7 @@ class SelectionControlStrategy extends ControlStrategy {
 			// COW view over the previous frame's map (rebased internally, #213)
 			const updatedObjects = createCowObjects(state.objects);
 			updatedObjects[objectId] = result.object as ObjectState;
-			nextState = reconcileGroupBounds(
-				{ ...state, objects: updatedObjects },
-				state,
-			);
+			nextState = { ...state, objects: updatedObjects };
 			// A drag writer commits once, on its last frame (handle() settles it when
 			// dragEnd writes nothing); a click is its own last.
 			if (type !== "drag") {

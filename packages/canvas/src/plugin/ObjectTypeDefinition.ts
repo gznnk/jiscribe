@@ -3,6 +3,7 @@ import type { ObjectDocDefinition } from "@jiscribe/doc/plugin/ObjectDocDefiniti
 import type { FC } from "react";
 
 import type { ObjectBehaviorEntry } from "../controllers/gestures/registry/ObjectBehaviorTypes";
+import type { SettleStep } from "../controllers/settle/SettleStepTypes";
 import type { DeclaredStyleTable } from "../controllers/style/StyleEntry";
 import type { ObjectTransformHandlesDeclaration } from "../controllers/ui/controls/ObjectTransformHandlesRegistry";
 import type { SelectionControlDefinition } from "../controllers/ui/controls/SelectionControlTypes";
@@ -61,6 +62,17 @@ export type ObjectTypeDefinition<
 	 * gets the shared auto-height derivation (see ObjectContentResizerRegistry).
 	 */
 	contentResizer?: ObjectContentResizer<TState>;
+
+	/**
+	 * Steps the canvas settles every edit with, for a value the type derives
+	 * from other objects (the connector's vertices from the shapes it joins).
+	 * Each runs after every reducer transition that edits, on every drag frame
+	 * included, among the steps of its `kind` (`SETTLE_KINDS`); it sees the whole
+	 * state, not only objects of this type, and keeps the promises `SettleStep`
+	 * lists. Not run on load, on external sync or on the first paint, which take
+	 * the document as it is. Omitted = none.
+	 */
+	settleSteps?: readonly SettleStep[];
 
 	// --- Drawing ---
 

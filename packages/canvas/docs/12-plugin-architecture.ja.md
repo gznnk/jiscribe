@@ -334,9 +334,9 @@ const TABLE_STYLE_ENTRIES = {
 **コマンド。**プラグインが足したコマンドの `execute` は遷移のすべてを担い、
 Doc を編集したと述べることもそこに含む。返す状態を `commitEdit(state)`
 （`@jiscribe/canvas/unstable`、したがって `@jiscribe/canvas-sdk` から取れる）に通す。
-reducer は、これが進める `commitVersion` を見て履歴を積み、保存を起こす。COMMAND の
-経路は `execute` の後で祖先グループの枠・内容から決まる箱・部分選択を整えるが、commit は
-しない。`commitEdit` を通さずに Doc を変えたコマンドは、undo できず保存もされない。
+reducer は、これが進める `commitVersion` を見て履歴を積み、保存を起こす。`execute` の
+後の確定（[状態更新フロー](./06-state-update-flow.ja.md#確定settling)）が祖先グループの枠・
+内容から決まる箱・部分選択を整えるが、commit はしない。`commitEdit` を通さずに Doc を変えたコマンドは、undo できず保存もされない。
 選択だけを動かすコマンドは状態をそのまま返す。
 
 **i18n。**プラグインが足したコマンドは自分の `label` をロケール別に宣言する。
@@ -373,6 +373,17 @@ COW 書き戻し・エッジスクロール解除は内部 adapter が肩代わ�
 ハンドルの下に置く。外枠に接していて、外枠に覆われても困らないもの（オブジェクトの縁に
 寄り添うつまみや見出し。表の行列と左上のグリップ）は外枠の下まで下げる。ドラッグする
 対象を動かす唯一の手段で、ハンドルと同じ位置に来うるものは上に残す。
+
+**`settleSteps`。**型がほかの図形から導く値のために、キャンバスが編集のたびに通す段
+（組み込みのコネクターは、つないだ図形に頂点を揃える段を、組み込みの group は、編集で
+空になった group を消し、子 1 個になった group を解く段と、外枠を子に合わせる段を登録している）。各段は
+`SettleStep`（`kind` と `settle(state, context)`。型は `@jiscribe/canvas/unstable`）で、
+reducer は遷移のたびに、登録された段を `SETTLE_KINDS` の種別の順に走らせる。ドラッグの
+毎フレームでも走る（[状態更新フロー](./06-state-update-flow.ja.md#確定settling) 参照）。
+段が見るのは state 全体で、自分の型の図形だけではない。何も変わらなければ受け取った
+state をそのまま返し、自分の結果をもう一度通しても同じものを返し、同じ種別のほかの段に
+頼らず、変わったものはできる限り copy-on-write の一覧から見つけて文書全体を舐めない。
+`SETTLE_KINDS` に無い種別を名乗る段は、キャンバスを作るときに throw する。
 
 **`partKinds`。**その型がオブジェクトを分割する部分 id の名前空間（`kind`）ごとに
 `ObjectPartKindDefinition` を 1 つ宣言し、`has`（その id がまだそのオブジェクトの部分を
