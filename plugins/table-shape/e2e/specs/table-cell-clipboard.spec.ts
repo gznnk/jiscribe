@@ -96,6 +96,26 @@ async function drawnWeights(
 const CELL_IDS_2X2 = ["r0c0", "r0c1", "r1c0", "r1c1"];
 
 test.describe("table cell clipboard", () => {
+	test("copies a picked range to the OS clipboard as tab-separated text", async ({
+		canvas,
+	}) => {
+		const id = await canvas.placeShape("Table");
+		await fillCell(canvas, id, "r0c0", "alpha");
+		await fillCell(canvas, id, "r0c1", "beta");
+		await fillCell(canvas, id, "r1c0", "gamma");
+		await fillCell(canvas, id, "r1c1", "delta");
+
+		await canvas.selectAt(await cellCenter(canvas, id, "r1c1"));
+		await clickCell(canvas, id, "r0c0");
+		await canvas.shiftClickAt(await cellCenter(canvas, id, "r1c1"));
+		expect(await selectedCellIds(canvas, id)).toEqual(CELL_IDS_2X2);
+		await canvas.copy();
+
+		await expect
+			.poll(() => readClipboardText(canvas))
+			.toBe("alpha\tbeta\ngamma\tdelta");
+	});
+
 	test("pastes copied cells with their fill and weight, and picks the pasted range", async ({
 		canvas,
 	}) => {
@@ -129,6 +149,34 @@ test.describe("table cell clipboard", () => {
 		expect(await selectedCellIds(canvas, id)).toEqual(["r1c0", "r1c1"]);
 	});
 
+	test("pastes through the context menu's Paste over a cell pick", async ({
+		canvas,
+	}) => {
+		const id = await canvas.placeShape("Table");
+		await fillCell(canvas, id, "r0c0", "alpha");
+		await fillCell(canvas, id, "r0c1", "beta");
+
+		await canvas.selectAt(await cellCenter(canvas, id, "r1c1"));
+		await clickCell(canvas, id, "r0c0");
+		await canvas.shiftClickAt(await cellCenter(canvas, id, "r0c1"));
+		await canvas.copy();
+		await expect.poll(() => readClipboardText(canvas)).toBe("alpha\tbeta");
+
+		await clickCell(canvas, id, "r1c0");
+		await canvas.openContextMenu(await cellCenter(canvas, id, "r1c0"));
+		await canvas.clickContextMenuItem("paste");
+
+		await expect
+			.poll(() => cellsDrawing(canvas, id, "alpha", CELL_IDS_2X2))
+			.toEqual(["r0c0", "r1c0"]);
+		expect(await cellsDrawing(canvas, id, "beta", CELL_IDS_2X2)).toEqual([
+			"r0c1",
+			"r1c1",
+		]);
+		expect(await selectedCellIds(canvas, id)).toEqual(["r1c0", "r1c1"]);
+		await expect.poll(() => canvas.contextMenuVisible()).toBe(false);
+	});
+
 	test("cut empties the picked cells, keeps them picked and leaves their text on the clipboard", async ({
 		canvas,
 	}) => {
@@ -149,12 +197,21 @@ test.describe("table cell clipboard", () => {
 		).toBeVisible();
 	});
 
-	test("pastes tab-separated text from elsewhere, growing the table to hold it", async ({
+	// An in-canvas copy is made first and then overwritten from outside: the
+	// copy's cells must not come back for text they did not write.
+	test("pastes tab-separated text from elsewhere as text alone, growing the table to hold it", async ({
 		canvas,
 	}) => {
 		const id = await canvas.placeShape("Table");
+		await fillCell(canvas, id, "r0c0", "inside");
+		await canvas.selectAt(await cellCenter(canvas, id, "r0c1"));
+		await clickCell(canvas, id, "r1c1");
+		await pickMenuFill(canvas, RED);
+		await clickCell(canvas, id, "r0c0");
+		await canvas.copy();
+		await expect.poll(() => readClipboardText(canvas)).toBe("inside");
 		await canvas.page.evaluate(() =>
-			navigator.clipboard.writeText("x1\tx2\r\ny1\ty2\r\n"),
+			navigator.clipboard.writeText('"x1 top\nx1 bottom"\tx2\r\ny1\ty2\r\n'),
 		);
 
 		await clickCell(canvas, id, "r1c1");
@@ -162,8 +219,18 @@ test.describe("table cell clipboard", () => {
 
 		await expect.poll(() => cellCount(canvas, id)).toBe(9);
 		const cellIds = ["r1c1", "r1c2", "r2c1", "r2c2"];
-		expect(await cellsDrawing(canvas, id, "x1", cellIds)).toEqual(["r1c1"]);
+		// The quoted value's line break stays inside its cell; getByText matches
+		// it with the break read as a space.
+		expect(await cellsDrawing(canvas, id, "x1 top x1 bottom", cellIds)).toEqual(
+			["r1c1"],
+		);
 		expect(await cellsDrawing(canvas, id, "y2", cellIds)).toEqual(["r2c2"]);
+		expect(await cellFillColor(canvas, id, "r1c1")).toBe(
+			await canvas.normalizeColor(RED),
+		);
+		await expect(canvas.page.getByText("inside", { exact: true })).toHaveCount(
+			1,
+		);
 		expect(await selectedCellIds(canvas, id)).toEqual(cellIds);
 	});
 });
