@@ -242,6 +242,7 @@ describe("canvasReducer (integration)", () => {
 				text: null,
 				objects: clipboardWithStaleTextBox(state),
 				partsJson: null,
+				html: null,
 			});
 
 			const pastedId = after.selection.objectIds[0];
@@ -263,6 +264,7 @@ describe("canvasReducer (integration)", () => {
 				text: null,
 				objects: clipboardWithStaleTextBox(state),
 				partsJson: null,
+				html: null,
 			});
 
 			expect(boxOf(after, "text-1")).toEqual(before);

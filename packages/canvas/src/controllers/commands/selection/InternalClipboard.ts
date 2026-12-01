@@ -19,12 +19,14 @@ export type InternalClipboard =
 			objectType: string;
 			/** The part kind that copied them, handed to the paste as `sourcePartKind`. */
 			partKind: string;
-			/** The kind's answer; its `text` goes to the OS clipboard, with `data` beside it in PART_CLIPBOARD_FORMAT where the browser takes it (useClipboardWrite). */
+			/** The kind's answer; its `text` goes to the OS clipboard, with `html` beside it as text/html and `data` in PART_CLIPBOARD_FORMAT where the browser takes them (useClipboardWrite). */
 			content: ObjectPartClipboardContent;
 			/**
-			 * A random id of this copy, written beside its `data`
-			 * (PART_CLIPBOARD_ID_FORMAT) so a paste on this screen can tell the OS
-			 * clipboard still holds this copy without reading the payload.
+			 * A random id of this copy, written (PART_CLIPBOARD_ID_FORMAT) into
+			 * every ClipboardItem of it that takes jiscribe's formats, with `data`
+			 * or without, so a paste on this screen can tell the OS clipboard
+			 * still holds this copy and leaves both the payload and the text/html
+			 * unread.
 			 */
 			copyId: string;
 	  };

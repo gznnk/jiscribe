@@ -54,7 +54,13 @@ const paste = (
 	data: ClipboardData,
 ): CanvasControllerState =>
 	applyActions(state, [
-		{ type: "PASTE_CLIPBOARD", text: null, objects: data, partsJson: null },
+		{
+			type: "PASTE_CLIPBOARD",
+			text: null,
+			objects: data,
+			partsJson: null,
+			html: null,
+		},
 	]);
 
 /** Center of the only object the paste selected. */

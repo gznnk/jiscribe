@@ -150,6 +150,7 @@ describe("canvasReducer (integration)", () => {
 						text: null,
 						objects: clipboard,
 						partsJson: null,
+						html: null,
 					},
 				]),
 			).toBe(dragging);
@@ -160,6 +161,7 @@ describe("canvasReducer (integration)", () => {
 						text: null,
 						objects: clipboard,
 						partsJson: null,
+						html: null,
 					},
 				]).commitVersion,
 			).toBe(copied.commitVersion + 1);

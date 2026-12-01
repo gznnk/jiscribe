@@ -138,19 +138,28 @@ const cellsOf = (state: CanvasControllerState): Record<string, string> =>
 const copyCommand: CanvasAction = { type: "COMMAND", commandId: "copy" };
 const cutCommand: CanvasAction = { type: "COMMAND", commandId: "cut" };
 
-const pasteText = (text: string | null): CanvasAction => ({
+const pasteText = (
+	text: string | null,
+	html: string | null = null,
+): CanvasAction => ({
 	type: "PASTE_CLIPBOARD",
 	text,
 	objects: null,
 	partsJson: null,
+	html,
 });
 
 /** A paste of text the OS clipboard carries parts beside, as their payload's JSON. */
-const pasteParts = (text: string, parts: ClipboardParts): CanvasAction => ({
+const pasteParts = (
+	text: string,
+	parts: ClipboardParts,
+	html: string | null = null,
+): CanvasAction => ({
 	type: "PASTE_CLIPBOARD",
 	text,
 	objects: null,
 	partsJson: serializeClipboardParts(parts),
+	html,
 });
 
 /** What a copy from rect-1's cells a and b left on the internal clipboard. */
@@ -292,6 +301,7 @@ describe("canvasReducer / clipboard over picked parts", () => {
 				text: "ignored",
 				objects: readCopiedObjects(copied),
 				partsJson: null,
+				html: null,
 			});
 
 			expect(paste).not.toHaveBeenCalled();
@@ -426,6 +436,7 @@ describe("canvasReducer / clipboard over picked parts", () => {
 					text: "1\t2",
 					objects: null,
 					partsJson,
+					html: null,
 				});
 
 				expect(parseJson).not.toHaveBeenCalledWith(partsJson);
@@ -487,6 +498,95 @@ describe("canvasReducer / clipboard over picked parts", () => {
 			reducer(state, pasteText("1\t2"));
 
 			expect(paste.mock.calls[0][2]).toEqual({ text: "1\t2" });
+		});
+
+		describe("html", () => {
+			const HTML = "<table><tr><td>1</td><td>2</td></tr></table>";
+
+			it("hands no html with the OS clipboard's parts of the same type", () => {
+				const paste = vi.fn(writeTextIntoCells);
+				const reducer = pasteKind(paste);
+				const state = createState(cellPick(range("c")));
+
+				reducer(
+					state,
+					pasteParts(
+						"1\t2",
+						{
+							objectType: "rect",
+							partKind: CELL_KIND,
+							text: "1\t2",
+							data: null,
+						},
+						HTML,
+					),
+				);
+
+				expect(paste.mock.calls[0][2]).toEqual({
+					text: "1\t2",
+					data: null,
+					sourcePartKind: CELL_KIND,
+				});
+			});
+
+			it("hands no html with the internal clipboard's copy that gave data", () => {
+				const paste = vi.fn(writeTextIntoCells);
+				const reducer = pasteKind(paste);
+				const state = createState(cellPick(range("c")), {
+					internalClipboard: {
+						...copiedCells(),
+						content: { ...copiedCells().content, html: "<b>copy</b>" },
+					},
+				});
+
+				reducer(state, pasteText("1\t2", HTML));
+
+				expect(paste.mock.calls[0][2]).toEqual({
+					text: "1\t2",
+					data: { copied: ["1", "2"] },
+					sourcePartKind: CELL_KIND,
+				});
+			});
+
+			it("hands the internal clipboard's copy's html when the copy gave no data", () => {
+				const paste = vi.fn(writeTextIntoCells);
+				const reducer = pasteKind(paste);
+				const state = createState(cellPick(range("c")), {
+					internalClipboard: {
+						...copiedCells(),
+						content: { text: "1\t2", html: "<b>copy</b>" },
+					},
+				});
+
+				reducer(state, pasteText("1\t2", null));
+
+				expect(paste.mock.calls[0][2]).toEqual({
+					text: "1\t2",
+					html: "<b>copy</b>",
+				});
+			});
+
+			it("hands the clipboard's text/html beside text from elsewhere", () => {
+				const paste = vi.fn(writeTextIntoCells);
+				const reducer = pasteKind(paste);
+				const state = createState(cellPick(range("c")), {
+					internalClipboard: copiedCells("ellipse"),
+				});
+
+				reducer(state, pasteText("1\t2", HTML));
+
+				expect(paste.mock.calls[0][2]).toEqual({ text: "1\t2", html: HTML });
+			});
+
+			it("is not asked about html beside empty text from elsewhere", () => {
+				const paste = vi.fn(writeTextIntoCells);
+				const reducer = pasteKind(paste);
+				const state = createState(cellPick(range("c")));
+
+				reducer(state, pasteText("", HTML));
+
+				expect(paste).not.toHaveBeenCalled();
+			});
 		});
 
 		it("is not asked about empty text from elsewhere, and pastes nothing", () => {

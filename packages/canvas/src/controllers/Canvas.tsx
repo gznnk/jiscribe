@@ -546,6 +546,8 @@ const CanvasComponent = ({
 		dispatch,
 		state.internalClipboard,
 		registries,
+		state.selection,
+		state.objects,
 	);
 
 	// Stable so ContextMenu's memo holds.

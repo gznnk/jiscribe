@@ -4,6 +4,7 @@ import type {
 } from "@jiscribe/canvas";
 import { richTextToPlain } from "@jiscribe/doc";
 
+import { formatTableHtml } from "./formatTableHtml";
 import { formatTableTsv } from "./formatTableTsv";
 import { readTableCellRect } from "../grid/readTableCellRect";
 import { resolveTableCell } from "../grid/resolveTableCell";
@@ -12,13 +13,15 @@ import type { TableState } from "../state/TableState";
 
 /**
  * Copy over a cell pick: the rectangle it covers, as tab-separated text for
- * other applications (formatTableTsv) and as the cells themselves — text runs,
- * typography and fill — for a paste back into a table (pasteTableCells).
+ * other applications (formatTableTsv), as an HTML table for those that read
+ * styles — spreadsheets — (formatTableHtml), and as the cells themselves —
+ * text runs, typography and fill — for a paste back into a table
+ * (pasteTableCells).
  * Registered as the `copy` of the table's `"textSlot"` part.
  *
  * @param table - The table the cells are read from; left untouched
  * @param pick - The cell pick; its one range is copied
- * @returns The content, `data` being the cells row by row; null for a pick of several ranges, which a spreadsheet refuses to copy too
+ * @returns The content, `data` being the cells row by row and `html` the table; null for a pick of several ranges, which a spreadsheet refuses to copy too
  */
 export const copyTableCells = (
 	table: TableState,
@@ -46,5 +49,6 @@ export const copyTableCells = (
 			),
 		),
 		data: cells,
+		html: formatTableHtml(cells, table.fill),
 	};
 };

@@ -9,6 +9,7 @@ const registries = createTestRegistries();
 
 /** The internal clipboard holds no copied parts. */
 const noInternalCopy = () => null;
+const noPartPaste = () => false;
 
 /**
  * Regression test for issue #48.
@@ -55,6 +56,7 @@ const pasteOf = (text: string | null): CanvasAction => ({
 	text,
 	objects: null,
 	partsJson: null,
+	html: null,
 });
 
 /** Drains the chain's .then continuations (only microtasks; RAF etc. are irrelevant) */
@@ -84,12 +86,14 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 			dispatch,
 			registries.objectStateValidator,
 			noInternalCopy,
+			noPartPaste,
 		);
 		const secondPaste = enqueueClipboardPaste(
 			pasteChain,
 			dispatch,
 			registries.objectStateValidator,
 			noInternalCopy,
+			noPartPaste,
 		);
 
 		// the second paste does not read the clipboard until the first dispatch completes
@@ -124,12 +128,14 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 			dispatch,
 			registries.objectStateValidator,
 			noInternalCopy,
+			noPartPaste,
 		);
 		const secondPaste = enqueueClipboardPaste(
 			pasteChain,
 			dispatch,
 			registries.objectStateValidator,
 			noInternalCopy,
+			noPartPaste,
 		);
 
 		firstRead.reject(new Error("clipboard permission denied"));
@@ -157,6 +163,7 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 				dispatch,
 				registries.objectStateValidator,
 				noInternalCopy,
+				noPartPaste,
 			),
 		);
 
@@ -188,12 +195,13 @@ describe("enqueueClipboardPaste reads what the OS clipboard holds", () => {
 			(action) => dispatched.push(action),
 			registries.objectStateValidator,
 			noInternalCopy,
+			noPartPaste,
 		);
 		read.resolve(text);
 		await paste;
 
 		expect(dispatched).toEqual([
-			{ type: "PASTE_CLIPBOARD", text, objects, partsJson: null },
+			{ type: "PASTE_CLIPBOARD", text, objects, partsJson: null, html: null },
 		]);
 	});
 });

@@ -7,6 +7,7 @@ import {
 	PART_CLIPBOARD_ID_MIME_TYPE,
 	PART_CLIPBOARD_MAX_BYTES,
 	PART_CLIPBOARD_MIME_TYPE,
+	TEXT_HTML_MIME_TYPE,
 	TEXT_PLAIN_MIME_TYPE,
 } from "../../commands/selection/PartClipboardFormat";
 import { writeInternalClipboard } from "../useClipboardWrite";
@@ -42,6 +43,21 @@ const copiedParts = (data?: unknown): InternalClipboard => ({
 	content: data === undefined ? { text: "a\tb" } : { text: "a\tb", data },
 	copyId: "copy-1",
 });
+
+/** Copied parts whose kind gave `html`, and `data` when given. */
+const copiedPartsWithHtml = (
+	html: string,
+	data?: unknown,
+): InternalClipboard => ({
+	kind: "parts",
+	objectType: "table",
+	partKind: "textSlot",
+	content:
+		data === undefined ? { text: "a\tb", html } : { text: "a\tb", html, data },
+	copyId: "copy-1",
+});
+
+const HTML = "<table><tr><td>a</td><td>b</td></tr></table>";
 
 const notStale = () => false;
 
@@ -219,4 +235,205 @@ describe("writeInternalClipboard", () => {
 			expect(notifyError).toHaveBeenCalledWith("clipboardWriteError");
 		},
 	);
+	describe("text/html", () => {
+		it("writes the copy's html as text/html beside the part formats", async () => {
+			const clipboard = { writeText: resolving(), write: resolving() };
+			stubClipboard(clipboard);
+
+			await writeInternalClipboard(
+				copiedPartsWithHtml(HTML, { x: 1 }),
+				vi.fn(),
+				notStale,
+			);
+
+			const entries = writtenEntries(clipboard.write);
+			expect(Object.keys(entries).sort()).toEqual(
+				[
+					PART_CLIPBOARD_FORMAT,
+					PART_CLIPBOARD_ID_FORMAT,
+					TEXT_HTML_MIME_TYPE,
+					TEXT_PLAIN_MIME_TYPE,
+				].sort(),
+			);
+			expect(entries[TEXT_HTML_MIME_TYPE].type).toBe(TEXT_HTML_MIME_TYPE);
+			expect(await entries[TEXT_HTML_MIME_TYPE].text()).toBe(HTML);
+			expect(clipboard.writeText).not.toHaveBeenCalled();
+		});
+
+		it("leaves html over the size limit off the item", async () => {
+			const clipboard = { writeText: resolving(), write: resolving() };
+			stubClipboard(clipboard);
+
+			await writeInternalClipboard(
+				copiedPartsWithHtml("x".repeat(PART_CLIPBOARD_MAX_BYTES + 1), {
+					x: 1,
+				}),
+				vi.fn(),
+				notStale,
+			);
+
+			expect(Object.keys(writtenEntries(clipboard.write)).sort()).toEqual(
+				[
+					PART_CLIPBOARD_FORMAT,
+					PART_CLIPBOARD_ID_FORMAT,
+					TEXT_PLAIN_MIME_TYPE,
+				].sort(),
+			);
+		});
+
+		it("writes a ClipboardItem for html without data, the copy id with it", async () => {
+			const clipboard = { writeText: resolving(), write: resolving() };
+			stubClipboard(clipboard);
+
+			await writeInternalClipboard(
+				copiedPartsWithHtml(HTML),
+				vi.fn(),
+				notStale,
+			);
+
+			expect(Object.keys(writtenEntries(clipboard.write)).sort()).toEqual(
+				[
+					PART_CLIPBOARD_ID_FORMAT,
+					TEXT_HTML_MIME_TYPE,
+					TEXT_PLAIN_MIME_TYPE,
+				].sort(),
+			);
+			expect(clipboard.writeText).not.toHaveBeenCalled();
+		});
+
+		it("drops the payload alone for data over the size limit", async () => {
+			const clipboard = { writeText: resolving(), write: resolving() };
+			stubClipboard(clipboard);
+
+			await writeInternalClipboard(
+				copiedPartsWithHtml(HTML, "x".repeat(PART_CLIPBOARD_MAX_BYTES)),
+				vi.fn(),
+				notStale,
+			);
+
+			expect(Object.keys(writtenEntries(clipboard.write)).sort()).toEqual(
+				[
+					PART_CLIPBOARD_ID_FORMAT,
+					TEXT_HTML_MIME_TYPE,
+					TEXT_PLAIN_MIME_TYPE,
+				].sort(),
+			);
+		});
+
+		it.each([
+			[
+				"ClipboardItem.supports refusing the custom formats",
+				() => {
+					StubClipboardItem.supports = (type) => !type.startsWith("web ");
+					return stubClipboard({
+						writeText: resolving(),
+						write: resolving(),
+					});
+				},
+			],
+			[
+				"the write with the custom formats rejecting",
+				() =>
+					stubClipboard({
+						writeText: resolving(),
+						write: vi
+							.fn()
+							.mockRejectedValueOnce(new Error("refused"))
+							.mockResolvedValue(undefined),
+					}),
+			],
+		])(
+			"falls back to text/plain and text/html alone with %s",
+			async (_label, stub) => {
+				const clipboard = stub();
+				const write = clipboard.write as ReturnType<typeof vi.fn>;
+				const notifyError = vi.fn();
+
+				await writeInternalClipboard(
+					copiedPartsWithHtml(HTML, { x: 1 }),
+					notifyError,
+					notStale,
+				);
+
+				const items = write.mock.calls.at(-1)?.[0] as StubClipboardItem[];
+				expect(Object.keys(items[0].entries).sort()).toEqual(
+					[TEXT_HTML_MIME_TYPE, TEXT_PLAIN_MIME_TYPE].sort(),
+				);
+				expect(clipboard.writeText).not.toHaveBeenCalled();
+				expect(notifyError).not.toHaveBeenCalled();
+			},
+		);
+
+		it("falls back to the text alone when every ClipboardItem write is refused", async () => {
+			const clipboard = { writeText: resolving(), write: rejecting() };
+			stubClipboard(clipboard);
+			const notifyError = vi.fn();
+
+			await writeInternalClipboard(
+				copiedPartsWithHtml(HTML, { x: 1 }),
+				notifyError,
+				notStale,
+			);
+
+			expect(clipboard.write).toHaveBeenCalledTimes(2);
+			expect(clipboard.writeText).toHaveBeenCalledWith("a\tb");
+			expect(notifyError).not.toHaveBeenCalled();
+		});
+
+		it("falls back to the text alone without ClipboardItem", async () => {
+			const clipboard = stubClipboard(
+				{ writeText: resolving(), write: resolving() },
+				null,
+			);
+
+			await writeInternalClipboard(
+				copiedPartsWithHtml(HTML),
+				vi.fn(),
+				notStale,
+			);
+
+			expect(clipboard.writeText).toHaveBeenCalledWith("a\tb");
+		});
+
+		it.each([
+			[
+				"ClipboardItem.supports refusing the custom formats",
+				() => {
+					StubClipboardItem.supports = (type) => !type.startsWith("web ");
+					stubClipboard({ writeText: resolving(), write: resolving() });
+				},
+			],
+			[
+				"no ClipboardItem",
+				() =>
+					stubClipboard({ writeText: resolving(), write: resolving() }, null),
+			],
+		])("does not serialize the data with %s", async (_label, stub) => {
+			stub();
+			const serialize = vi.spyOn(JSON, "stringify");
+
+			await writeInternalClipboard(
+				copiedPartsWithHtml(HTML, { x: 1 }),
+				vi.fn(),
+				notStale,
+			);
+
+			expect(serialize).not.toHaveBeenCalled();
+			serialize.mockRestore();
+		});
+
+		it("drops every fallback once a later copy has made it stale", async () => {
+			const clipboard = { writeText: resolving(), write: rejecting() };
+			stubClipboard(clipboard);
+
+			await writeInternalClipboard(
+				copiedPartsWithHtml(HTML, { x: 1 }),
+				vi.fn(),
+				() => true,
+			);
+
+			expect(clipboard.write).toHaveBeenCalledTimes(1);
+			expect(clipboard.writeText).not.toHaveBeenCalled();
+		});
+	});
 });

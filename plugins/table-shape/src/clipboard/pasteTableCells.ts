@@ -5,7 +5,10 @@ import type {
 } from "@jiscribe/canvas";
 import { TEXT_SLOT_PART_KIND } from "@jiscribe/canvas-sdk";
 
+import { matchTableHtmlStyles } from "./matchTableHtmlStyles";
 import { parseTableTsv } from "./parseTableTsv";
+import { isSupportedCssColor, readTableHtmlGrid } from "./readTableHtmlGrid";
+import type { TableCellStyleOverlay } from "./TableHtmlGrid";
 import { TABLE_PASTE_LIMITS } from "./tablePasteLimits";
 import { appendTableGridTracks } from "../grid/appendTableGridTracks";
 import { collectTableCellRange } from "../grid/collectTableCellRange";
@@ -17,8 +20,12 @@ import { isTableCell } from "../state/isTableCell";
 import type { TableState } from "../state/TableState";
 import { isValidTableState } from "../state/validateTableState";
 
-/** One pasted value: a whole cell from a table's copy, or text written into the cell it lands on. */
-type PastedValue = TableCell | string;
+/**
+ * One pasted value: a whole cell from a table's copy, or text written into the
+ * cell it lands on, with the formatting pasted HTML laid over that cell's own.
+ */
+type PastedValue =
+	{ cell: TableCell } | { text: string; style?: TableCellStyleOverlay };
 
 /** What a paste writes into a table: a table's `copy` and a paste of text answer alike. */
 type PasteResult = { object: TableState; pickedRanges?: ObjectPartRange[] };
@@ -50,9 +57,39 @@ const readCopiedCells = (data: unknown): TableCell[][] | null => {
 	return rows.every(isCellRow) ? rows : null;
 };
 
-/** A pasted value written into the cell it lands on: a copied cell replaces it, text keeps its styling. */
+/**
+ * A pasted value written into the cell it lands on: a copied cell replaces it;
+ * text keeps its styling, under whatever formatting came with the text.
+ */
 const writePastedValue = (value: PastedValue, cell: TableCell): TableCell =>
-	typeof value === "string" ? { ...cell, text: value } : value;
+	"cell" in value ? value.cell : { ...cell, ...value.style, text: value.text };
+
+const toTextValues = (texts: readonly (readonly string[])[]): PastedValue[][] =>
+	texts.map((row) => row.map((text) => ({ text })));
+
+/**
+ * The pasted texts with the formatting the clipboard's HTML gives each
+ * (matchTableHtmlStyles), or null when the HTML gives none: it does not parse
+ * into a table matching the text, or the browser cannot parse it.
+ */
+const readStyledTexts = (
+	html: string,
+	texts: readonly (readonly string[])[],
+): PastedValue[][] | null => {
+	const rows = readTableHtmlGrid(html);
+	const styles =
+		rows === null
+			? null
+			: matchTableHtmlStyles(rows, texts, isSupportedCssColor);
+	return styles === null
+		? null
+		: texts.map((row, rowIndex) =>
+				row.map((text, columnIndex) => ({
+					text,
+					style: styles[rowIndex][columnIndex],
+				})),
+			);
+};
 
 /** Whether a table grown to these counts stays inside TABLE_PASTE_LIMITS. */
 const isWithinPasteLimits = (rowCount: number, columnCount: number): boolean =>
@@ -133,10 +170,17 @@ const writePastedBlock = (
 /**
  * Paste over a cell pick. The cells a table's copy carried in `data` are pasted
  * whole — text runs, typography and fill; text from elsewhere is read as
- * tab-separated values (parseTableTsv) and replaces the text alone, each cell
+ * tab-separated values (parseTableTsv) and replaces the text, each cell
  * keeping its fill and typography as table_fill_cells does. `data` that is no
  * rectangle of cells, or that would leave the table failing its own state check
  * (isValidTableState), is ignored for the text beside it.
+ *
+ * With no `data`, the formatting of the `html` beside the text — a
+ * spreadsheet's, say — is laid over each cell's own: fill, weight, style,
+ * decoration, text color and alignment, read per cell (readTableHtmlGrid,
+ * matchTableHtmlStyles). HTML that does not describe the same block as the
+ * text, cannot be parsed, or would leave the table failing isValidTableState
+ * is ignored, the text pasted alone.
  *
  * One value pasted over several picked cells goes into every one of them, the
  * pick staying as it was. Otherwise the block is written from the upper-left
@@ -147,7 +191,7 @@ const writePastedBlock = (
  *
  * @param table - The table to paste into; left untouched
  * @param pick - The cell pick the paste lands on
- * @param content - The clipboard; `data` is read only when it came from the `"textSlot"` kind
+ * @param content - The clipboard; `data` is read only when it came from the `"textSlot"` kind, and `html` only for formatting
  * @returns The written table and the cells to pick; null when the table would grow past TABLE_PASTE_LIMITS, or the text reads past them
  */
 export const pasteTableCells = (
@@ -160,13 +204,28 @@ export const pasteTableCells = (
 			? readCopiedCells(content.data)
 			: null;
 	if (copiedCells !== null) {
-		const written = writePastedBlock(table, pick, copiedCells);
+		const written = writePastedBlock(
+			table,
+			pick,
+			copiedCells.map((row) => row.map((cell) => ({ cell }))),
+		);
 		if (written === null || isValidTableState(written.object)) {
 			return written;
 		}
 	}
 	const pastedTexts = parseTableTsv(content.text);
-	return pastedTexts === null
-		? null
-		: writePastedBlock(table, pick, pastedTexts);
+	if (pastedTexts === null) {
+		return null;
+	}
+	const styledTexts =
+		content.html === undefined
+			? null
+			: readStyledTexts(content.html, pastedTexts);
+	if (styledTexts !== null) {
+		const written = writePastedBlock(table, pick, styledTexts);
+		if (written === null || isValidTableState(written.object)) {
+			return written;
+		}
+	}
+	return writePastedBlock(table, pick, toTextValues(pastedTexts));
 };

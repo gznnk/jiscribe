@@ -5,18 +5,22 @@ import {
 	PART_CLIPBOARD_ID_FORMAT,
 	PART_CLIPBOARD_ID_MAX_BYTES,
 	PART_CLIPBOARD_MAX_BYTES,
+	TEXT_HTML_MIME_TYPE,
 	TEXT_PLAIN_MIME_TYPE,
 } from "../../commands/selection/PartClipboardFormat";
+import { createTestState } from "../../reducer/__tests__/support/createTestState";
+import { twoRectsDoc } from "../../reducer/__tests__/support/fixtures";
 import type {
 	CanvasAction,
 	PasteClipboardAction,
 } from "../../reducer/CanvasActions";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
-import { enqueueClipboardPaste } from "../useClipboardPaste";
+import { selectionOf } from "../../selection/__tests__/support/selectionOf";
+import { enqueueClipboardPaste, isPartPastePicked } from "../useClipboardPaste";
 
 /**
  * What a paste reads off the OS clipboard through `read` (text/plain, the part
- * format and its copy id) and `readText`, as the PASTE_CLIPBOARD it dispatches
+ * format and its copy id, text/html) and `readText`, as the PASTE_CLIPBOARD it dispatches
  * shows it. The payload is checked in the reducer (parseClipboardParts).
  */
 
@@ -48,10 +52,11 @@ const oversizedBlob = (size: number) => {
 /** Runs one paste against the stubbed clipboard and returns what it dispatched. */
 const pasteOnce = async (
 	clipboard: {
-		read?: () => Promise<unknown>;
+		read?: (options?: unknown) => Promise<unknown>;
 		readText?: () => Promise<string>;
 	},
 	internalCopyId: string | null = null,
+	readsHtml = true,
 ): Promise<PasteClipboardAction> => {
 	vi.stubGlobal("navigator", { clipboard });
 	const dispatched: CanvasAction[] = [];
@@ -60,6 +65,7 @@ const pasteOnce = async (
 		(action) => dispatched.push(action),
 		registries.objectStateValidator,
 		() => internalCopyId,
+		() => readsHtml,
 	);
 	expect(dispatched).toHaveLength(1);
 	const [action] = dispatched;
@@ -93,6 +99,7 @@ describe("enqueueClipboardPaste reading through read", () => {
 			text: "a\tb\r\nc\td",
 			objects: null,
 			partsJson: PAYLOAD_JSON,
+			html: null,
 		});
 	});
 
@@ -135,6 +142,7 @@ describe("enqueueClipboardPaste reading through read", () => {
 			text: "",
 			objects: null,
 			partsJson: null,
+			html: null,
 		});
 		expect(readText).not.toHaveBeenCalled();
 	});
@@ -151,6 +159,7 @@ describe("enqueueClipboardPaste reading through read", () => {
 			text: null,
 			objects: null,
 			partsJson: null,
+			html: null,
 		});
 		expect(readText).not.toHaveBeenCalled();
 	});
@@ -197,6 +206,119 @@ describe("enqueueClipboardPaste reading through read", () => {
 
 		expect(action.partsJson).toBeNull();
 		expect(readBlob).not.toHaveBeenCalled();
+	});
+});
+
+const HTML = "<table><tr><td>a</td></tr></table>";
+
+const htmlBlob = (html: string) =>
+	new Blob([html], { type: TEXT_HTML_MIME_TYPE });
+
+describe("enqueueClipboardPaste reading text/html", () => {
+	it("carries the item's text/html, unparsed, asking for it unsanitized", async () => {
+		const read = vi.fn(() =>
+			Promise.resolve([
+				clipboardItem({
+					[TEXT_PLAIN_MIME_TYPE]: textBlob("a"),
+					[TEXT_HTML_MIME_TYPE]: htmlBlob(HTML),
+				}),
+			]),
+		);
+
+		const action = await pasteOnce({ read });
+
+		expect(action).toEqual({
+			type: "PASTE_CLIPBOARD",
+			text: "a",
+			objects: null,
+			partsJson: null,
+			html: HTML,
+		});
+		expect(read).toHaveBeenCalledWith({ unsanitized: [TEXT_HTML_MIME_TYPE] });
+	});
+
+	it("takes an item carrying text/html alone, its text empty", async () => {
+		const action = await pasteOnce(
+			readOf(
+				clipboardItem({ "image/png": new Blob(["png"]) }),
+				clipboardItem({ [TEXT_HTML_MIME_TYPE]: htmlBlob(HTML) }),
+			),
+		);
+
+		expect(action.text).toBe("");
+		expect(action.html).toBe(HTML);
+	});
+
+	it("drops text/html over the size limit without reading it, keeping the text", async () => {
+		const { blob, readBlob } = oversizedBlob(PART_CLIPBOARD_MAX_BYTES + 1);
+
+		const action = await pasteOnce(
+			readOf(
+				clipboardItem({
+					[TEXT_PLAIN_MIME_TYPE]: textBlob("a"),
+					[TEXT_HTML_MIME_TYPE]: blob,
+				}),
+			),
+		);
+
+		expect(action.text).toBe("a");
+		expect(action.html).toBeNull();
+		expect(readBlob).not.toHaveBeenCalled();
+	});
+
+	it("keeps the text when the text/html cannot be read", async () => {
+		const action = await pasteOnce(
+			readOf(
+				clipboardItem({
+					[TEXT_PLAIN_MIME_TYPE]: textBlob("a"),
+					[TEXT_HTML_MIME_TYPE]: new Error("gone"),
+				}),
+			),
+		);
+
+		expect(action.text).toBe("a");
+		expect(action.html).toBeNull();
+	});
+
+	it("leaves the text/html unread when the copy id is the internal clipboard's", async () => {
+		const item = clipboardItem({
+			[TEXT_PLAIN_MIME_TYPE]: textBlob("a"),
+			[TEXT_HTML_MIME_TYPE]: htmlBlob(HTML),
+			[PART_CLIPBOARD_ID_FORMAT]: new Blob(["copy-1"]),
+		});
+
+		const action = await pasteOnce(readOf(item), "copy-1");
+
+		expect(action.html).toBeNull();
+		expect(item.getType).not.toHaveBeenCalledWith(TEXT_HTML_MIME_TYPE);
+	});
+
+	it("leaves the text/html unread when nothing picked can paste it", async () => {
+		const item = clipboardItem({
+			[TEXT_PLAIN_MIME_TYPE]: textBlob("a"),
+			[TEXT_HTML_MIME_TYPE]: htmlBlob(HTML),
+		});
+
+		const action = await pasteOnce(readOf(item), null, false);
+
+		expect(action.text).toBe("a");
+		expect(action.html).toBeNull();
+		expect(item.getType).not.toHaveBeenCalledWith(TEXT_HTML_MIME_TYPE);
+	});
+
+	it("reads the text/html when the copy id is another copy's", async () => {
+		const action = await pasteOnce(
+			readOf(
+				clipboardItem({
+					[TEXT_PLAIN_MIME_TYPE]: textBlob("a"),
+					[TEXT_HTML_MIME_TYPE]: htmlBlob(HTML),
+					[PART_CLIPBOARD_ID_FORMAT]: new Blob(["copy-2"]),
+				}),
+			),
+			"copy-1",
+		);
+
+		expect(action.html).toBe(HTML);
 	});
 });
 
@@ -263,6 +385,7 @@ describe("enqueueClipboardPaste without read", () => {
 			text: "a\tb",
 			objects: null,
 			partsJson: null,
+			html: null,
 		});
 	});
 
@@ -272,5 +395,40 @@ describe("enqueueClipboardPaste without read", () => {
 		});
 
 		expect(action.text).toBeNull();
+	});
+});
+
+describe("isPartPastePicked", () => {
+	const kindRegistries = () => {
+		const partRegistries = createTestRegistries();
+		partRegistries.objectPartKind.register("rect", [
+			{ kind: "pasting", has: () => true, list: () => [], paste: () => null },
+			{ kind: "plain", has: () => true, list: () => [] },
+		]);
+		return partRegistries.objectPartKind;
+	};
+	const objects = createTestState(twoRectsDoc).objects;
+	const pickOf = (kind: string | null) =>
+		selectionOf(
+			["rect-1"],
+			kind === null
+				? null
+				: { kind, ranges: [{ anchorId: "a", focusId: "a" }] },
+		);
+
+	it("is true for parts of a kind declaring paste", () => {
+		expect(
+			isPartPastePicked(pickOf("pasting"), objects, kindRegistries()),
+		).toBe(true);
+	});
+
+	it.each([
+		["nothing picked below the object", null],
+		["a kind declaring no paste", "plain"],
+		["a kind the type does not declare", "unknown"],
+	])("is false for %s", (_label, kind) => {
+		expect(isPartPastePicked(pickOf(kind), objects, kindRegistries())).toBe(
+			false,
+		);
 	});
 });

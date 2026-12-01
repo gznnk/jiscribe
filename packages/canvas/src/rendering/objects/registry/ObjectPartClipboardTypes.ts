@@ -39,6 +39,14 @@ export type ObjectPartClipboardContent = {
 	 * everything.
 	 */
 	data?: unknown;
+	/**
+	 * Written to the OS clipboard as text/html beside `text`, for spreadsheets
+	 * and other applications that read styled tables (a table writes one
+	 * `<table>`). Left off the clipboard when over PART_CLIPBOARD_MAX_BYTES of
+	 * UTF-8 (controllers/commands/selection/PartClipboardFormat.ts), `text` still
+	 * written. Omitted = no text/html.
+	 */
+	html?: string;
 };
 
 /** What a paste hands a part kind's `paste`. */
@@ -67,4 +75,14 @@ export type ObjectPartPasteContent = {
 	 * kind decides what another kind's `data` means to it.
 	 */
 	sourcePartKind?: string;
+	/**
+	 * Markup the kind may read styles from, set only when `data` is not: in a
+	 * paste with no `data` handed over, the `html` of the copy `text` came from
+	 * when that copy was made on this screen and gave one, or else the OS
+	 * clipboard's text/html — a spreadsheet's, say — up to
+	 * PART_CLIPBOARD_MAX_BYTES. The text still comes from `text`. Untrusted
+	 * markup: parse it inertly (DOMParser) and never insert it into a live
+	 * document.
+	 */
+	html?: string;
 };

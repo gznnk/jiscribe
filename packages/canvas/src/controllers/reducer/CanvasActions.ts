@@ -384,6 +384,14 @@ export type PasteClipboardAction = {
 	 * then hands over from memory.
 	 */
 	partsJson: string | null;
+	/**
+	 * The text/html the OS clipboard carries beside `text`, unparsed: handed to
+	 * a picked part kind's `paste` as ObjectPartPasteContent.html when the paste
+	 * carries text from elsewhere. Null when there is none, it is over
+	 * PART_CLIPBOARD_MAX_BYTES or could not be read, and when it was left unread
+	 * as `partsJson` is, its copy being the internal clipboard's.
+	 */
+	html: string | null;
 };
 
 /**

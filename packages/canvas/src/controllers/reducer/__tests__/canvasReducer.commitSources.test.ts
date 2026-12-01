@@ -56,6 +56,7 @@ describe("canvasReducer (integration)", () => {
 				text: null,
 				objects: clipboard,
 				partsJson: null,
+				html: null,
 			};
 			const after = canvasReducer(state, paste);
 			expect(after.history.past).toHaveLength(1);

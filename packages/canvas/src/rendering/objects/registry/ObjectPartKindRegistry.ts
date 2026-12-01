@@ -206,8 +206,9 @@ export type ObjectPartKindDefinition<TState extends ObjectState = ObjectState> =
 
 		/**
 		 * What Copy and Cut put on the clipboard while parts of this kind are
-		 * picked: `text` for the OS clipboard, and `data` for a paste back into the
-		 * same type (ObjectPartClipboardContent). Cut then empties the same parts
+		 * picked: `text` for the OS clipboard, `html` beside it for spreadsheets,
+		 * and `data` for a paste back into the same type
+		 * (ObjectPartClipboardContent). Cut then empties the same parts
 		 * through `delete`, keeping the pick when `list` names the same parts after
 		 * it as before, and dropping it otherwise, as Delete does; a kind declaring
 		 * no `delete` is copied alone. Null refuses: Copy and Cut do nothing, and
@@ -224,7 +225,8 @@ export type ObjectPartKindDefinition<TState extends ObjectState = ObjectState> =
 		 * changed object with the ranges to pick afterwards. Asked when the
 		 * clipboard holds no objects of this canvas, and holds either what a
 		 * `copy` from the same type wrote (`data` handed back) or text from
-		 * elsewhere that is not empty (`text` alone; ObjectPartPasteContent).
+		 * elsewhere that is not empty (`text`, with `html` when the clipboard
+		 * carries text/html; ObjectPartPasteContent).
 		 *
 		 * Every id in `pickedRanges` must name a part the returned object holds;
 		 * one it does not is dropped from the pick by the reducer

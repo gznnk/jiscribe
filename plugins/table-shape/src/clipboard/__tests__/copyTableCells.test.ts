@@ -35,6 +35,7 @@ describe("copyTableCells", () => {
 				[TABLE.text.r0c1, TABLE.text.r0c2],
 				[TABLE.text.r1c1, TABLE.text.r1c2],
 			],
+			html: expect.any(String),
 		});
 	});
 
@@ -63,5 +64,19 @@ describe("copyTableCells", () => {
 				partIds: ["r0c0", "r1c1"],
 			}),
 		).toBeNull();
+	});
+
+	it("puts the rectangle on the clipboard as an HTML table too", () => {
+		expect(
+			copyTableCells(TABLE, {
+				ranges: [range("r0c1", "r1c1")],
+				partIds: ["r0c1", "r1c1"],
+			})?.html,
+		).toBe(
+			'<meta charset="utf-8"><table>' +
+				'<tr><td><span style="font-weight:bold">bo</span>ld</td></tr>' +
+				'<tr><td style="background-color:#ff0000">x</td></tr>' +
+				"</table>",
+		);
 	});
 });

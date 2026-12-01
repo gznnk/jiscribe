@@ -147,8 +147,9 @@ const TABLE_SELECTION_CONTROLS: SelectionControlDefinition<TableState>[] = [
  * What is declared here is the six things core cannot derive — where the cells
  * are (every cell rect in one layout pass, calcTableTextSlotRegions), what Delete
  * means over a cell range, what the range between two cells is, what Copy, Cut
- * and Paste mean over one (the cells as tab-separated text, and as themselves for
- * a paste back into a table: copyTableCells / pasteTableCells), that a cell
+ * and Paste mean over one (the cells as tab-separated text, as an HTML table for
+ * a spreadsheet's formatting, and as themselves for a paste back into a table:
+ * copyTableCells / pasteTableCells), that a cell
  * pick receives the fill on top of the text (TABLE_CELL_STYLE_INTENT_KINDS), and
  * that Tab in the editor of the last cell appends a row looking like the last
  * one, as Insert Row Below would, rather than wrapping to the first cell — so

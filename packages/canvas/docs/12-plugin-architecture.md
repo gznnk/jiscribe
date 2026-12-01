@@ -537,8 +537,10 @@ background's alone, so its row is hidden under any pick.
 Two more bear on the clipboard:
 
 - `copy` — what Copy and Cut put on the clipboard while parts of the kind are
-  picked: `{ text, data? }` (`ObjectPartClipboardContent`), `text` going to the
-  system clipboard as text/plain and `data` kept for a paste back into the same
+  picked: `{ text, data?, html? }` (`ObjectPartClipboardContent`), `text` going to the
+  system clipboard as text/plain, `html` beside it as text/html for spreadsheets
+  and other applications reading styled tables (up to `PART_CLIPBOARD_MAX_BYTES`),
+  and `data` kept for a paste back into the same
   type, written beside the text in a format of jiscribe's own that other tabs,
   windows and hosts read (Chromium-based browsers, up to `PART_CLIPBOARD_MAX_BYTES`
   of JSON) — and
@@ -552,16 +554,22 @@ Two more bear on the clipboard:
   `ObjectPartPasteContent`: the copy's `data` (and the kind it came from, as
   `sourcePartKind`) when the system clipboard carries a copy from the same type in
   jiscribe's format, or still holds the text a copy from the same type on this
-  screen wrote; otherwise the text of another application alone, when it is not
-  empty. The `data` may come from another screen or any page writing that format,
-  so the kind validates it before reading it. It returns `{ object, pickedRanges? }`, the ranges to pick afterwards
+  screen wrote; otherwise the text of another application, when it is not
+  empty, with the clipboard's text/html as `html` (or, for this screen's copy that
+  gave no `data`, the copy's own `html`). The `data` may come from another screen or any page writing that format,
+  so the kind validates it before reading it; the `html` is untrusted markup, to be
+  parsed inertly (`DOMParser`) and never inserted into the page. It returns `{ object, pickedRanges? }`, the ranges to pick afterwards
   (omitted keeps the pick), and the object is settled like a part deletion in one
   undo step. Null refuses. Omitted, or with canvas objects on the clipboard, Paste
   pastes objects
 
 The table's cells declare both: the picked rectangle is copied as tab-separated
-text a spreadsheet pastes, and as the cells themselves — runs, typography and
-fill — for a paste into a table; a paste of text replaces the text alone. A paste
+text a spreadsheet pastes, as an HTML table carrying each cell's fill, weight,
+style, decoration, text color and alignment, and as the cells themselves — runs,
+typography and fill — for a paste into a table. A paste of text replaces the text,
+each cell keeping its own formatting under whatever of those six the `html` beside
+the text gives it (a spreadsheet's white fill and black text, its defaults, left
+out). A paste
 is written from the active range's upper-left cell, rows and columns appended for
 what runs past the table, and one value pasted over several cells fills them all.
 Its `row` and `column` declare neither, so Copy over a track pick copies the table.

@@ -20,14 +20,15 @@ import type { PasteClipboardAction } from "../CanvasActions";
  * the same type, it being the latest copy, made on another screen;
  * else from the internal clipboard when it holds parts of the same type and
  * the OS clipboard still holds the text that copy wrote (or could not be read)
- * — the way a copy of this screen comes back, its payload left unread.
- * Otherwise text from another application is handed over alone, when there is
- * any.
+ * — the way a copy of this screen comes back, its payload left unread, and
+ * with it the copy's `html` when it gave no `data`.
+ * Otherwise text from another application is handed over, with the clipboard's
+ * text/html when there is one, when there is any text.
  */
 const resolvePartPasteContent = (
 	state: CanvasControllerState,
 	picked: PickedParts,
-	{ text, partsJson }: PasteClipboardAction,
+	{ text, partsJson, html }: PasteClipboardAction,
 ): ObjectPartPasteContent | null => {
 	const parts =
 		partsJson === null ? null : parseClipboardParts(partsJson, text ?? "");
@@ -47,15 +48,21 @@ const resolvePartPasteContent = (
 				normalizeLineEndings(clipboard.content.text))
 	) {
 		const { content } = clipboard;
-		return content.data === undefined
-			? { text: content.text }
-			: {
-					text: content.text,
-					data: content.data,
-					sourcePartKind: clipboard.partKind,
-				};
+		if (content.data === undefined) {
+			return content.html === undefined
+				? { text: content.text }
+				: { text: content.text, html: content.html };
+		}
+		return {
+			text: content.text,
+			data: content.data,
+			sourcePartKind: clipboard.partKind,
+		};
 	}
-	return text === null || text === "" ? null : { text };
+	if (text === null || text === "") {
+		return null;
+	}
+	return html === null ? { text } : { text, html };
 };
 
 /** The part pick a paste leaves: the kind's `pickedRanges`, the pick as it stood when it gave none, and none for an empty list. */

@@ -9,37 +9,51 @@ import {
 	PART_CLIPBOARD_MAX_BYTES,
 	PART_CLIPBOARD_MIME_TYPE,
 	serializeClipboardParts,
+	TEXT_HTML_MIME_TYPE,
 	TEXT_PLAIN_MIME_TYPE,
 } from "../commands/selection/PartClipboardFormat";
 
 /** Copied parts, the internal clipboard's other half. */
 type CopiedParts = Extract<InternalClipboard, { kind: "parts" }>;
 
-/**
- * Whether this browser can be asked to write PART_CLIPBOARD_FORMAT. One without
- * ClipboardItem.supports (Chromium before 121) is asked anyway, and a refusal
- * then shows as `write` rejecting.
- */
-const canWritePartFormat = (): boolean =>
+/** Whether this browser can write a ClipboardItem at all. */
+const canWriteItems = (): boolean =>
 	typeof ClipboardItem === "function" &&
-	typeof navigator.clipboard.write === "function" &&
-	(typeof ClipboardItem.supports !== "function" ||
-		ClipboardItem.supports(PART_CLIPBOARD_FORMAT));
+	typeof navigator.clipboard.write === "function";
 
 /**
- * Writes copied parts with `data` as their text/plain together with
- * PART_CLIPBOARD_FORMAT, so another screen can paste the data, and the copy's
- * id in PART_CLIPBOARD_ID_FORMAT. Resolves false,
- * having written nothing, when the browser does not take the format, the
- * payload does not serialize or is over PART_CLIPBOARD_MAX_BYTES, or the write
- * is refused.
+ * Whether this browser can be asked to write the formats of jiscribe's own. One
+ * without ClipboardItem.supports (Chromium before 121) is asked anyway, and a
+ * refusal then shows as `write` rejecting.
  */
-const writeTextWithParts = async (clipboard: CopiedParts): Promise<boolean> => {
-	if (!canWritePartFormat()) {
+const canWriteCustomFormats = (formats: readonly string[]): boolean =>
+	canWriteItems() &&
+	(typeof ClipboardItem.supports !== "function" ||
+		formats.every((format) => ClipboardItem.supports(format)));
+
+/** Writes one ClipboardItem of `blobs`, keyed by format; false when the write is refused. */
+const writeItem = async (blobs: Record<string, Blob>): Promise<boolean> => {
+	try {
+		await navigator.clipboard.write([new ClipboardItem(blobs)]);
+		return true;
+	} catch {
 		return false;
 	}
-	const { objectType, partKind, content, copyId } = clipboard;
-	// Inside the try: a `data` breaking the JSON contract throws in serializing.
+};
+
+/**
+ * The copy's `data` as the PART_CLIPBOARD_FORMAT Blob, or null when it has
+ * none, it does not serialize (a `data` breaking the JSON contract throws) or
+ * it is over PART_CLIPBOARD_MAX_BYTES.
+ */
+const createPayloadBlob = ({
+	objectType,
+	partKind,
+	content,
+}: CopiedParts): Blob | null => {
+	if (content.data === undefined) {
+		return null;
+	}
 	try {
 		const payloadBlob = new Blob(
 			[
@@ -52,39 +66,91 @@ const writeTextWithParts = async (clipboard: CopiedParts): Promise<boolean> => {
 			],
 			{ type: PART_CLIPBOARD_MIME_TYPE },
 		);
-		if (payloadBlob.size > PART_CLIPBOARD_MAX_BYTES) {
-			return false;
-		}
-		await navigator.clipboard.write([
-			new ClipboardItem({
-				[TEXT_PLAIN_MIME_TYPE]: new Blob([content.text], {
-					type: TEXT_PLAIN_MIME_TYPE,
-				}),
-				[PART_CLIPBOARD_FORMAT]: payloadBlob,
-				[PART_CLIPBOARD_ID_FORMAT]: new Blob([copyId], {
-					type: PART_CLIPBOARD_ID_MIME_TYPE,
-				}),
-			}),
-		]);
-		return true;
+		return payloadBlob.size > PART_CLIPBOARD_MAX_BYTES ? null : payloadBlob;
 	} catch {
+		return null;
+	}
+};
+
+/** The copy's `html` as the text/html Blob, or null when it has none or it is over PART_CLIPBOARD_MAX_BYTES. */
+const createHtmlBlob = ({ content }: CopiedParts): Blob | null => {
+	if (content.html === undefined) {
+		return null;
+	}
+	const htmlBlob = new Blob([content.html], { type: TEXT_HTML_MIME_TYPE });
+	return htmlBlob.size > PART_CLIPBOARD_MAX_BYTES ? null : htmlBlob;
+};
+
+/**
+ * Writes copied parts with `data` or `html` as one ClipboardItem, falling from
+ * the fullest to the plainest the browser takes: their text/plain and
+ * text/html together with the `data` in PART_CLIPBOARD_FORMAT, so another
+ * screen can paste it, and the copy's id in PART_CLIPBOARD_ID_FORMAT, so this
+ * screen leaves the clipboard's text/html unread; failing that, the text/plain
+ * and text/html alone. The `data` is serialized only for a browser asked to
+ * take jiscribe's formats. Resolves false, having written nothing, when the
+ * copy has neither a `data` it can write nor an `html` within
+ * PART_CLIPBOARD_MAX_BYTES, or no write is taken, and as soon as `isStale`
+ * answers true after a refused write.
+ */
+const writeTextWithParts = async (
+	clipboard: CopiedParts,
+	isStale: () => boolean,
+): Promise<boolean> => {
+	const writesCustomFormats = canWriteCustomFormats(
+		clipboard.content.data === undefined
+			? [PART_CLIPBOARD_ID_FORMAT]
+			: [PART_CLIPBOARD_ID_FORMAT, PART_CLIPBOARD_FORMAT],
+	);
+	const payloadBlob = writesCustomFormats ? createPayloadBlob(clipboard) : null;
+	const htmlBlob = createHtmlBlob(clipboard);
+	if (payloadBlob === null && htmlBlob === null) {
 		return false;
 	}
+	const standardBlobs: Record<string, Blob> = {
+		[TEXT_PLAIN_MIME_TYPE]: new Blob([clipboard.content.text], {
+			type: TEXT_PLAIN_MIME_TYPE,
+		}),
+	};
+	if (htmlBlob !== null) {
+		standardBlobs[TEXT_HTML_MIME_TYPE] = htmlBlob;
+	}
+	if (writesCustomFormats) {
+		const customBlobs: Record<string, Blob> = {
+			[PART_CLIPBOARD_ID_FORMAT]: new Blob([clipboard.copyId], {
+				type: PART_CLIPBOARD_ID_MIME_TYPE,
+			}),
+		};
+		if (payloadBlob !== null) {
+			customBlobs[PART_CLIPBOARD_FORMAT] = payloadBlob;
+		}
+		if (await writeItem({ ...standardBlobs, ...customBlobs })) {
+			return true;
+		}
+		if (isStale()) {
+			return false;
+		}
+	}
+	if (htmlBlob === null || !canWriteItems()) {
+		return false;
+	}
+	return writeItem(standardBlobs);
 };
 
 /**
  * Writes the internal clipboard to the OS clipboard: copied objects as their
- * JSON; copied parts as the text their kind's `copy` gave, with the copy's
- * `data` in PART_CLIPBOARD_FORMAT beside it where the browser takes it.
+ * JSON; copied parts as the text their kind's `copy` gave, with its `html` as
+ * text/html and its `data` in PART_CLIPBOARD_FORMAT beside it where the browser
+ * takes them (writeTextWithParts), else the text alone.
  * Only a failed text write is notified. Once `isStale` answers true (a later
- * copy has started writing), a refused format write falls back to nothing, so
- * it cannot overwrite the later copy.
+ * copy has started writing), a refused ClipboardItem write falls back to
+ * nothing, so it cannot overwrite the later copy.
  *
  * Exported for unit tests; production code uses it via useClipboardWrite.
  *
  * @param internalClipboard - The value to write
  * @param notifyError - Error-toast notifier, called when the text cannot be written
- * @param isStale - Asked after a refused format write; true drops the text fallback, and with it the notification
+ * @param isStale - Asked after a refused ClipboardItem write; true drops every later fallback, and with it the notification
  */
 export const writeInternalClipboard = async (
 	internalClipboard: InternalClipboard,
@@ -99,19 +165,18 @@ export const writeInternalClipboard = async (
 			});
 		return;
 	}
-	if (internalClipboard.content.data !== undefined) {
-		if (await writeTextWithParts(internalClipboard)) {
+	const { content } = internalClipboard;
+	if (content.data !== undefined || content.html !== undefined) {
+		if (await writeTextWithParts(internalClipboard, isStale)) {
 			return;
 		}
 		if (isStale()) {
 			return;
 		}
 	}
-	await navigator.clipboard
-		.writeText(internalClipboard.content.text)
-		.catch(() => {
-			notifyError("clipboardWriteError");
-		});
+	await navigator.clipboard.writeText(content.text).catch(() => {
+		notifyError("clipboardWriteError");
+	});
 };
 
 /**

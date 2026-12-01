@@ -18,10 +18,15 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 - **Copy, cut and paste a table's cells.** With cells picked, Ctrl/Cmd+C, X
   and V (and the context menu's items) act on the cells rather than on the
   table. Copy puts the picked rectangle on the system clipboard as
-  tab-separated text, which a spreadsheet pastes as cells; cut empties the
-  cells, keeping the rows and columns and the pick. A paste back into a table
-  carries the fill and typography (text runs included) with the text, while
-  tab-separated text from a spreadsheet replaces the text alone. A paste is
+  tab-separated text and as an HTML table carrying each cell's fill, weight,
+  style, decoration, text color and alignment, which Excel and Google Sheets
+  paste as formatted cells; cut empties the cells, keeping the rows and
+  columns and the pick. A paste back into a table carries the fill and
+  typography (text runs included) with the text. Cells copied from a
+  spreadsheet bring their text and, read from the HTML the spreadsheet puts
+  beside it, the same six kinds of cell formatting, laid over each cell's own;
+  a white fill and a black text color, which spreadsheets write on every
+  plain cell, are left out so the cells keep following the theme. A paste is
   written from the upper-left cell of the active range and picks the cells it
   wrote; rows and columns are appended, styled as the last ones, for what runs
   past the table, up to 1,000 rows, 100 columns and 20,000 cells, past which
@@ -34,10 +39,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 - **A part kind can say what Copy, Cut and Paste mean over its parts.**
   `ObjectPartKindDefinition` gains `copy`, which answers the clipboard content
   for the picked parts (`ObjectPartClipboardContent`: the `text` the system
-  clipboard is written, and the type's own `data`), and `paste`, which writes
+  clipboard is written, the type's own `data`, and `html` written as the
+  clipboard's text/html for spreadsheets), and `paste`, which writes
   pasted content into the object (`ObjectPartPasteContent`, handed the copy's
   `data` back when the system clipboard carries it, or while it still holds
-  that copy's text) and
+  that copy's text, and otherwise the clipboard's text/html as `html`, the
+  markup to be parsed inertly and never inserted into the page) and
   names the parts to pick afterwards. Both are handed the pick as
   `ObjectPartPick`. `data` is written to the system clipboard beside the text,
   in a format of jiscribe's own that other applications and pages can read, so
