@@ -184,8 +184,8 @@ const fontShorthand = (font: TextMeasureFont): string =>
 
 /**
  * The decoration lines a run is drawn with. CSS draws the box's lines through
- * every descendant, and a run can add lines but not take them away, so the two
- * are united rather than the run's replacing the box's. A run's span computes
+ * every descendant, and a run can add lines but not take them away, so the
+ * run's lines are added to the box's. A run's span computes
  * to "none" when it sets nothing (text-decoration-line is not inherited), which
  * this reads as adding nothing.
  */

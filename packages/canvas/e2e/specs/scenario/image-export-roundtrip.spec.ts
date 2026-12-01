@@ -472,9 +472,7 @@ test("writes a body styled per range as one <tspan> per run", async ({
 	expect(textBlock).toContain(" failed</tspan>");
 });
 
-// The box's underline runs through the runs on screen, which only add lines of
-// their own: a run's span computes text-decoration-line to "none" (it is not
-// inherited), and that must not take the box's underline off the run.
+// The box's underline runs through every run; a run's own line is drawn beside it.
 test("keeps the box's underline through a run styled on its own", async ({
 	canvas,
 	page,
@@ -485,7 +483,7 @@ test("keeps the box's underline through a run styled on its own", async ({
 	for (let i = 0; i < 7; i++) {
 		await page.keyboard.press("Shift+ArrowRight");
 	}
-	await page.keyboard.press("ControlOrMeta+b");
+	await page.keyboard.press("ControlOrMeta+Shift+X");
 	await canvas.commitText();
 	await canvas.selectAt({ x: 420, y: 250 });
 	await canvas.openPropertyPanel();
@@ -507,9 +505,9 @@ test("keeps the box's underline through a run styled on its own", async ({
 	);
 	expect(textBlock).toMatch(/<text\b[^>]*text-decoration="underline"/);
 	expect(textBlock).toMatch(
-		/<tspan[^>]*font-weight="(bold|700)"[^>]*>Payment<\/tspan>/,
+		/<tspan[^>]*text-decoration="underline line-through"[^>]*>Payment<\/tspan>/,
 	);
-	expect(textBlock).not.toMatch(/<tspan[^>]*text-decoration="none"/);
+	expect(textBlock).toMatch(/<tspan>( |&nbsp;|\u00a0)failed<\/tspan>/);
 });
 
 /**
