@@ -145,11 +145,11 @@ describe("canvasReducer: groups left with fewer than two members", () => {
 		const undone = dispatch(deleted, command("undo"));
 
 		expect((undone.objects.g1 as GroupState).childIds).toEqual(["r1"]);
-		expect(undone.objects).toEqual(undone.history.present.source.objects);
+		expect(undone.objects).toBe(undone.history.present.source.objects);
 		expect(undone.rootIds).toEqual(["g1", "r3"]);
 
 		const redone = dispatch(undone, command("redo"));
-		expect(redone.objects).toEqual(redone.history.present.source.objects);
+		expect(redone.objects).toBe(redone.history.present.source.objects);
 	});
 
 	it("keeps a group with one member in a document adopted whole", () => {

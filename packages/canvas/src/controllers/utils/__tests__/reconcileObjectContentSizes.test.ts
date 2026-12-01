@@ -324,7 +324,7 @@ describe("reconcileObjectContentSizes", () => {
 		expect(next.objects.r1).toBe(untouched);
 	});
 
-	it("grows the frame of the group holding a re-measured text", () => {
+	it("leaves the frame of the group holding a re-measured text to the frame step", () => {
 		const measured = calcTextObjectFrameSize(
 			"hello",
 			resolveTextObjectFont({ fontSize: 16 }),
@@ -351,17 +351,13 @@ describe("reconcileObjectContentSizes", () => {
 
 		const next = reconcileObjectContentSizes(state, previous, contentResizer);
 
-		const group = next.objects.g1 as unknown as {
-			width: number;
-			height: number;
-		};
 		const text = next.objects.t1 as unknown as {
 			width: number;
 			height: number;
 		};
 		expect(text.width).toBeCloseTo(measured.width);
-		expect(group.width).toBeCloseTo(measured.width);
-		expect(group.height).toBeCloseTo(measured.height);
+		// Fitted by the group's own step (groupFrameSettleStep).
+		expect(next.objects.g1).toBe(state.objects.g1);
 	});
 
 	describe("over a copy-on-write view", () => {

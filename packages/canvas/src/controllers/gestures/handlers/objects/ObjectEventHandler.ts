@@ -36,7 +36,6 @@ import { claimDrag } from "../../../utils/claimDrag";
 import { closeStencilPopups } from "../../../utils/closeStencilPopups";
 import { commitEditIfChanged } from "../../../utils/commitEdit";
 import { moveSelection } from "../../../utils/moveSelection";
-import { updateAffectedGroupBounds } from "../../../utils/updateAffectedGroupBounds";
 import type {
 	CanvasEvent,
 	GestureHandler,
@@ -257,7 +256,7 @@ function handleObjectDrag(
 
 	// --- Move all selected objects by adjustedDelta (shared with nudge move) ---
 	// Dragging moves by the cumulative delta from the drag-start snapshot as the source.
-	// Parent group bounds updates are done together on dragEnd, not here.
+	// Group frames are settled on release, not here (groupFrameSettleStep).
 	const eventStartMultiSelectGroup = dragStartSnapshot.multiSelectGroup;
 	const {
 		objects: updatedObjects,
@@ -405,11 +404,7 @@ function handleObjectDragEnd(
 	registries: ICanvasRegistries,
 ): CanvasControllerState {
 	const draggedState = handleObjectDrag(canvasState, event, registries);
-	const committedState = commitEditIfChanged(canvasState, draggedState);
-	return updateAffectedGroupBounds(
-		committedState,
-		committedState.selection.objectIds,
-	);
+	return commitEditIfChanged(canvasState, draggedState);
 }
 
 /**

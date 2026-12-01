@@ -49,8 +49,8 @@ describe("updateGroupBounds", () => {
 	});
 
 	it("group with no children → keeps the previous frame (GroupState invariant, issue #35)", () => {
-		// An emptied group is awaiting groupStructureSettleStep; resetting its frame to a
-		// zero-size box at the origin would break the width/height > 0 invariant.
+		// Resetting its frame to a zero-size box at the origin would break the
+		// width/height > 0 invariant.
 		const g = {
 			...group("g1", []),
 			cx: 10,
@@ -92,6 +92,22 @@ describe("updateGroupBounds", () => {
 		expect(result?.cy).toBeCloseTo(50);
 		expect(result?.width).toBeCloseTo(40);
 		expect(result?.height).toBeCloseTo(20);
+	});
+
+	it("a frame already holding the fitted numbers → the group object itself", () => {
+		const child = rect("r1", 100, 50, 40, 20);
+		const fitted = {
+			...group("g1", ["r1"]),
+			cx: 100,
+			cy: 50,
+			width: 40,
+			height: 20,
+		} as unknown as GroupState;
+		const objects: Record<string, ObjectState> = {
+			g1: fitted as unknown as ObjectState,
+			r1: child,
+		};
+		expect(updateGroupBounds(objects, "g1")).toBe(fitted);
 	});
 
 	it("two children → returns bounds enclosing both", () => {

@@ -102,10 +102,12 @@ describe("settleTransition", () => {
 		expect(seen[0].state).toBe(markedState);
 		expect(seen[0].context).toEqual({
 			previousState,
+			transitionResult: state,
 			registries,
 			forceRemeasure: true,
 		});
 		expect(seen[0].context.previousState).toBe(previousState);
+		expect(seen[0].context.transitionResult).toBe(state);
 	});
 
 	it("passes forceRemeasure false when the transition does not ask for it", () => {

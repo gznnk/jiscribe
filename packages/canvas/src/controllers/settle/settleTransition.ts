@@ -46,7 +46,12 @@ export const settleTransition = (
 	registries: ICanvasRegistries,
 	{ forceRemeasure = false }: SettleTransitionOptions = {},
 ): CanvasControllerState => {
-	const context: SettleContext = { previousState, registries, forceRemeasure };
+	const context: SettleContext = {
+		previousState,
+		transitionResult: state,
+		registries,
+		forceRemeasure,
+	};
 	let settledState = state;
 	for (const kind of SETTLE_KINDS) {
 		if (

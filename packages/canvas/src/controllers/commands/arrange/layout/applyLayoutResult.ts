@@ -450,8 +450,8 @@ const redrawContainerConnectors = (
  * sides with a right-angled route, and self loops left to the engine. Each graph
  * keeps the top-left its nodes and container shapes occupied together. A connector
  * routed through the caption of an end's owner is moved to just beneath that owner in
- * the stacking order (restackUnderLabelTexts). Group frames are not touched; the
- * caller settles them.
+ * the stacking order (restackUnderLabelTexts). Group frames are not touched;
+ * the settling after the command fits them (groupFrameSettleStep).
  *
  * @param graphs - From resolveLayoutScope; their nodes must not overlap
  * @returns The new object map and root ids (`state.rootIds` itself when nothing at the root was restacked), the ids of every object written, and the ids of the groups whose children were restacked

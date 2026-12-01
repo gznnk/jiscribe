@@ -110,6 +110,9 @@ import {
 	placeTextSlotRegions,
 } from "../selection/partKinds/textSlotPartKind";
 import { createVertexPartKindDefinition } from "../selection/partKinds/vertexPartKind";
+import { connectorVerticesSettleStep } from "../settle/steps/connectorVerticesSettleStep";
+import { groupFrameSettleStep } from "../settle/steps/groupFrameSettleStep";
+import { groupStructureSettleStep } from "../settle/steps/groupStructureSettleStep";
 import { CONNECTOR_STYLE_TABLE } from "../style/tables/connectorStyleTable";
 import { coreStyleTable } from "../style/tables/coreStyleTable";
 import type { ObjectTransformHandles } from "../ui/controls/ObjectTransformHandlesRegistry";
@@ -137,9 +140,7 @@ import { PolygonStencils } from "../ui/objects/primitives/PolygonStencils";
 import { PolylineStencils } from "../ui/objects/primitives/PolylineStencils";
 import { RectStencils } from "../ui/objects/primitives/RectStencils";
 import { TextStencils } from "../ui/objects/primitives/TextStencils";
-import { groupStructureSettleStep } from "../utils/dropEmptyOrSingleGroups";
 import { hasSelectedConnectorLabelText } from "../utils/hasSelectedConnectorLabelText";
-import { connectorVerticesSettleStep } from "../utils/reconcileConnectorVertices";
 
 /**
  * The handles a label text puts on its transform frame: none that resize it. Its
@@ -232,7 +233,7 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		stateValidator: isValidGroupState,
 		component: () => null,
 		behavior: createFrameBehavior<GroupState>(),
-		settleSteps: [groupStructureSettleStep],
+		settleSteps: [groupStructureSettleStep, groupFrameSettleStep],
 	}),
 
 	polygon: defineObject({

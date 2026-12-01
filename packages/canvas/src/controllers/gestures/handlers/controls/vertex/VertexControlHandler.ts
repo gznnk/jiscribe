@@ -12,7 +12,6 @@ import { claimDrag } from "../../../../utils/claimDrag";
 import { closeStencilPopups } from "../../../../utils/closeStencilPopups";
 import { commitEditIfChanged } from "../../../../utils/commitEdit";
 import { createCowObjects } from "../../../../utils/cowObjects";
-import { updateGroupBoundsFromRoot } from "../../../../utils/updateGroupBoundsFromRoot";
 import { writeDragFeedback } from "../../../../utils/writeDragFeedback";
 import { ControlStrategy } from "../../../registry/ControlStrategy";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
@@ -222,10 +221,6 @@ export class VertexControlHandler extends ControlStrategy {
 		vertexIndex: number,
 	): CanvasControllerState {
 		const draggedState = this.handleDrag(state, event, objectId, vertexIndex);
-		const committedState = commitEditIfChanged(state, draggedState);
-		const parentId = committedState.objects[objectId]?.parentId;
-		return parentId
-			? updateGroupBoundsFromRoot(committedState, parentId)
-			: committedState;
+		return commitEditIfChanged(state, draggedState);
 	}
 }

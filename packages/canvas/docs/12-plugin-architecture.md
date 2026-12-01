@@ -374,9 +374,9 @@ kind of its own.
 and that includes saying it edited the document: return the state through
 `commitEdit(state)` (from `@jiscribe/canvas/unstable`, so through
 `@jiscribe/canvas-sdk`). The reducer records a history entry and raises a save
-off the `commitVersion` it advances. The COMMAND path settles the ancestor group
-frames, the content-sized boxes and the part selection after `execute`, but never
-commits — a command that changes the document without `commitEdit` leaves
+off the `commitVersion` it advances. The settling after `execute` fits the ancestor
+group frames, the content-sized boxes and the part selection
+([State Update Flow](./06-state-update-flow.md#settling)), but never commits — a command that changes the document without `commitEdit` leaves
 nothing to undo and nothing saved. A command that only moves the selection
 returns its state as it is.
 
@@ -428,7 +428,8 @@ may land on a handle's spot.
 **`settleSteps`.** Steps the canvas settles every edit with, for a value the type
 derives from other objects — the built-in connector registers one aligning its
 vertices to the shapes it joins, and the built-in group one removing a group an edit
-emptied and dissolving one an edit left with a single member. Each is a `SettleStep` (`kind` plus `settle(state,
+emptied and dissolving one an edit left with a single member, and one fitting a
+group's frame to its children. Each is a `SettleStep` (`kind` plus `settle(state,
 context)`, typed in `@jiscribe/canvas/unstable`); the reducer runs every registered
 step after each transition, kind by kind in `SETTLE_KINDS` order, on every drag frame
 too (see [State Update Flow](./06-state-update-flow.md#settling)). A step sees the

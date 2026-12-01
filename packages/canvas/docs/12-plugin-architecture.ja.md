@@ -334,9 +334,9 @@ const TABLE_STYLE_ENTRIES = {
 **コマンド。**プラグインが足したコマンドの `execute` は遷移のすべてを担い、
 Doc を編集したと述べることもそこに含む。返す状態を `commitEdit(state)`
 （`@jiscribe/canvas/unstable`、したがって `@jiscribe/canvas-sdk` から取れる）に通す。
-reducer は、これが進める `commitVersion` を見て履歴を積み、保存を起こす。COMMAND の
-経路は `execute` の後で祖先グループの枠・内容から決まる箱・部分選択を整えるが、commit は
-しない。`commitEdit` を通さずに Doc を変えたコマンドは、undo できず保存もされない。
+reducer は、これが進める `commitVersion` を見て履歴を積み、保存を起こす。`execute` の
+後の確定（[状態更新フロー](./06-state-update-flow.ja.md#確定settling)）が祖先グループの枠・
+内容から決まる箱・部分選択を整えるが、commit はしない。`commitEdit` を通さずに Doc を変えたコマンドは、undo できず保存もされない。
 選択だけを動かすコマンドは状態をそのまま返す。
 
 **i18n。**プラグインが足したコマンドは自分の `label` をロケール別に宣言する。
@@ -376,7 +376,7 @@ COW 書き戻し・エッジスクロール解除は内部 adapter が肩代わ�
 
 **`settleSteps`。**型がほかの図形から導く値のために、キャンバスが編集のたびに通す段
 （組み込みのコネクターは、つないだ図形に頂点を揃える段を、組み込みの group は、編集で
-空になった group を消し、子 1 個になった group を解く段を登録している）。各段は
+空になった group を消し、子 1 個になった group を解く段と、外枠を子に合わせる段を登録している）。各段は
 `SettleStep`（`kind` と `settle(state, context)`。型は `@jiscribe/canvas/unstable`）で、
 reducer は遷移のたびに、登録された段を `SETTLE_KINDS` の種別の順に走らせる。ドラッグの
 毎フレームでも走る（[状態更新フロー](./06-state-update-flow.ja.md#確定settling) 参照）。

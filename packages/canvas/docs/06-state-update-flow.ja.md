@@ -36,7 +36,7 @@
 ## 確定（settling）
 
 ハンドラが書くのは、決めた値だけ（どこへ動かしたか、何を足したか）。そこから導かれる値
-（中身から測る箱、コネクターの頂点、図形がまだ支えている選択）は、**確定**
+（中身から測る箱、group の外枠、コネクターの頂点、図形がまだ支えている選択）は、**確定**
 （`settleTransition`、`controllers/settle/`）が書く。reducer は遷移ごとに 1 回、case が
 自分の処理を終えた後、確定した state を case が使う処理（移動中の描画・画面の位置合わせ・
 履歴の記録）の前に、これを呼ぶ。
@@ -47,7 +47,13 @@
 （`reconcileObjectContentSizes`）と `view` の段（`reconcileSelection`）を登録し、図形の型は
 `ObjectTypeDefinition.settleSteps` で自分の段を登録する（group の `structure` の段は、
 子の並びが変わった group のうち、空になったものを消し、子 1 個になったものを解いて子をその
-位置に入れる。コネクターの `dependents` の段は、`commitVersion` を進めた遷移で頂点を揃える）。`frame` と `dependents` の間で、
+位置に入れる。group の `frame` の段は、遷移が書き換えた・足した・消した・親を変えた図形の
+上にある group の外枠を、子に合わせる。コネクターの `dependents` の段は、`commitVersion` を
+進めた遷移で頂点を揃える）。ドラッグは、動かしている図形の上の group の外枠を離すまで
+そのままにし、離したときに `frame` の段がドラッグ開始時の objects と比べて合わせる。
+ドラッグの途中に合わせるのは、前の段が測り直した箱の上だけで、単独の group を拡大縮小・
+回転している間は、その group 自身の外枠をハンドラが合わせる。段が比べる相手の選び方は
+`groupFrameSettleStep` にある。`frame` と `dependents` の間で、
 ドラッグが開いていないか、遷移が `commitVersion` を進めていれば、copy-on-write の objects を
 素の一覧に直す。
 

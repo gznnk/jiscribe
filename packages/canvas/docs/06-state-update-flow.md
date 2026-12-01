@@ -41,8 +41,8 @@ environment ([Testing](./09-testing.md)).
 ## Settling
 
 A handler writes only what was decided: where an object went, what was added. The values
-derived from that — a box measured from its content, a connector's vertices, the selection
-the objects still back — are written by the **settling** (`settleTransition`,
+derived from that — a box measured from its content, a group's frame, a connector's
+vertices, the selection the objects still back — are written by the **settling** (`settleTransition`,
 `controllers/settle/`), which the reducer runs once per transition, after the case has done
 its work and before what the case does with the settled state (the move preview, the camera,
 recording history).
@@ -53,8 +53,13 @@ the next kind; within a kind no step relies on another. Core registers the `cont
 (`reconcileObjectContentSizes`) and the `view` step (`reconcileSelection`); an object type
 registers its own through `ObjectTypeDefinition.settleSteps` (the group's `structure` step
 looks at the groups whose members changed, removing one left empty and dissolving one left
-with a single member, which takes the group's place; the connector's `dependents` step
-aligns its vertices on a transition that raised `commitVersion`). Between `frame` and
+with a single member, which takes the group's place; its `frame` step fits the frame of every
+group above what the transition rewrote, added, removed or moved; the connector's
+`dependents` step aligns its vertices on a transition that raised `commitVersion`). A drag
+leaves the group frames above what it moves as they were until its release, where the
+`frame` step compares against the objects the drag started from; mid-drag it fits only
+around what an earlier step re-measured, and a single group being resized or rotated fits
+its own frame in the handler. How the step picks its baseline is in `groupFrameSettleStep`. Between `frame` and
 `dependents` a copy-on-write objects view is flattened, while no drag is open or when the
 transition raised `commitVersion`.
 

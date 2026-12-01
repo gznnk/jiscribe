@@ -144,6 +144,7 @@ type SettleStepLike = {
 		state: CanvasControllerState,
 		context: {
 			previousState: CanvasControllerState;
+			transitionResult: CanvasControllerState;
 			registries: ICanvasRegistries;
 			forceRemeasure: boolean;
 		},

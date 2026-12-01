@@ -10,6 +10,12 @@ export type SettleContext = {
 	 * settled when nothing is compared (a forced re-measure).
 	 */
 	previousState: CanvasControllerState;
+	/**
+	 * The transition's result as the settling received it, before any step ran:
+	 * comparing against it tells what the steps before this one rewrote from
+	 * what the transition itself did.
+	 */
+	transitionResult: CanvasControllerState;
 	/** The canvas's registry bundle, the one commands receive. */
 	registries: ICanvasRegistries;
 	/**

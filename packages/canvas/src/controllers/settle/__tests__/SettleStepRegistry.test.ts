@@ -2,15 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import { BUILTIN_OBJECT_DEFINITIONS } from "../../registries/applyObjectDefinition";
 import { createCanvasRegistries } from "../../registries/createCanvasRegistries";
-import { groupStructureSettleStep } from "../../utils/dropEmptyOrSingleGroups";
-import { connectorVerticesSettleStep } from "../../utils/reconcileConnectorVertices";
 import type { SettleKind } from "../settleKinds";
 import {
 	SettleStepRegistry,
 	createSettleStepRegistry,
 } from "../SettleStepRegistry";
 import type { SettleStep } from "../SettleStepTypes";
+import { connectorVerticesSettleStep } from "../steps/connectorVerticesSettleStep";
 import { contentSizeSettleStep } from "../steps/contentSizeSettleStep";
+import { groupStructureSettleStep } from "../steps/groupStructureSettleStep";
 import { selectionSettleStep } from "../steps/selectionSettleStep";
 
 const stepOf = (kind: SettleKind): SettleStep => ({

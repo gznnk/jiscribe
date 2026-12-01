@@ -8,7 +8,6 @@ import { readDeletableParts } from "../../selection/readers/readDeletableParts";
 import { cleanupConnectorsOnDelete } from "../../utils/cleanupConnectorsOnDelete";
 import { closeStencilPopups } from "../../utils/closeStencilPopups";
 import { commitPartDeletion } from "../../utils/commitPartDeletion";
-import { updateGroupBoundsFromRoot } from "../../utils/updateGroupBoundsFromRoot";
 import type { ExecutableCommand } from "../CommandTypes";
 
 /**
@@ -151,7 +150,6 @@ const deleteSelectedObjects = (
 	}
 
 	// For selected objects whose parent is not being deleted, remove them from the parent's childIds
-	const affectedParentIds = new Set<string>();
 	for (const id of state.selection.objectIds) {
 		const obj = state.objects[id];
 		if (obj?.parentId != null && !idsToDelete.has(obj.parentId)) {
@@ -162,12 +160,13 @@ const deleteSelectedObjects = (
 					...groupParent,
 					childIds: groupParent.childIds.filter((childId) => childId !== id),
 				} as GroupState;
-				affectedParentIds.add(obj.parentId);
 			}
 		}
 	}
 
-	let nextState: CanvasControllerState = {
+	// The groups the deletion emptied, left with one member or shrank are
+	// settled after the command (groupStructureSettleStep, groupFrameSettleStep).
+	return {
 		...state,
 		objects: updatedObjects,
 		// Connectors are also included in rootIds, so from the rootIds left after
@@ -180,12 +179,4 @@ const deleteSelectedObjects = (
 		lastDuplicate: null,
 		commitVersion: state.commitVersion + 1,
 	};
-
-	// Propagate the loss of leaf objects to all ancestor groups. A group left
-	// empty or with one member is settled after the command
-	// (groupStructureSettleStep).
-	for (const parentId of affectedParentIds) {
-		nextState = updateGroupBoundsFromRoot(nextState, parentId);
-	}
-	return nextState;
 };

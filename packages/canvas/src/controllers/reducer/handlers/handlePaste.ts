@@ -13,7 +13,6 @@ import { getSelectionCenter } from "../../selection/readers/getSelectionCenter";
 import { calcObjectsBoundingBox } from "../../utils/calcObjectBoundingBox";
 import { calcVisibleWorldRect } from "../../utils/calcVisibleWorldRect";
 import { cloneObjects } from "../../utils/cloneObjects";
-import { updateGroupBoundsFromRoots } from "../../utils/updateGroupBoundsFromRoot";
 
 /**
  * Decides where the clipboard set lands and which step the next paste should chain by.
@@ -146,23 +145,19 @@ export const handlePaste = (
 		commitVersion: state.commitVersion + 1,
 	};
 
-	// Re-derive pasted group frames from their children. The clipboard is untrusted
-	// external input and isValidGroupState deliberately does not require the frame
-	// (it is a cached value), so a crafted/foreign payload can carry a zero-size or
-	// missing frame. Deriving via calculateGroupOrientedBounds restores the
-	// GroupState invariant (width/height >= MIN_GROUP_DIMENSION) — issue #35.
-	// For clipboards produced by CopyCommand this is an idempotent no-op.
-	const pastedGroupIds = newTopLevelIds.filter(
-		(newId) => nextState.objects[newId]?.type === "group",
-	);
-	const pastedState = updateGroupBoundsFromRoots(nextState, pastedGroupIds);
-
+	// A pasted group's frame is settled after the paste (groupFrameSettleStep),
+	// which matters beyond tidiness here: the clipboard is untrusted input and
+	// isValidGroupState does not require the frame (it is a cached value), so a
+	// foreign payload can carry a zero-size or missing one (issue #35). The
+	// center below reads no group frame (calcObjectBoundingBox walks the
+	// children), so it does not wait for that.
+	//
 	// Record the paste the same way DuplicateCommand records a duplicate, so the next
 	// Ctrl+V (or Ctrl+D) chains off it.
-	const pastedCenter = getSelectionCenter(pastedState, newObjectIds);
+	const pastedCenter = getSelectionCenter(nextState, newObjectIds);
 
 	return {
-		...pastedState,
+		...nextState,
 		lastDuplicate: pastedCenter
 			? {
 					newIds: newObjectIds,

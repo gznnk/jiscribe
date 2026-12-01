@@ -318,7 +318,7 @@ describe("canvasReducer / TRANSFORM_PROPERTY_UPDATE", () => {
 			expectGroupsSettled(state);
 		});
 
-		it("hands back a view written only where the edit and the groups above it landed", () => {
+		it("hands back a view written only where the edit landed, the groups left to the settling", () => {
 			// The view is what lets the reducer's re-measure scan the written ids
 			// alone; flattening it per preview step would cost a full scan each.
 			for (const [property, value] of [
@@ -337,9 +337,7 @@ describe("canvasReducer / TRANSFORM_PROPERTY_UPDATE", () => {
 				expect(isCowObjects(next.objects)).toBe(true);
 				const changedIds = collectCowChangedKeys(next.objects, state.objects);
 				expect(changedIds).not.toBeNull();
-				expect([...(changedIds ?? [])].sort()).toEqual(
-					["inner", "outer", "rect-1"].sort(),
-				);
+				expect([...(changedIds ?? [])]).toEqual(["rect-1"]);
 			}
 		});
 

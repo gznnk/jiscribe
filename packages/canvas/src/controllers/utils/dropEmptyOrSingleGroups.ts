@@ -1,3 +1,4 @@
+import { countGroupDepth } from "./countGroupDepth";
 import { collectCowChangedKeys, copyObjectsRecord } from "./cowObjects";
 import type { ConnectorRouteRegistries } from "./VisualExtentRegistries";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
@@ -7,21 +8,6 @@ import {
 } from "../../states/objects/primitives/group/GroupState";
 import type { CanvasControllerState } from "../CanvasTypes";
 import { createMultiSelectGroup } from "../selection/readers/createMultiSelectGroup";
-import type { SettleStep } from "../settle/SettleStepTypes";
-
-/** How many levels of groups hold `objectId` in `objects`; 0 at the root. */
-const countGroupDepth = (
-	objectId: string,
-	objects: Record<string, ObjectState>,
-): number => {
-	let depth = 0;
-	let parentId = objects[objectId]?.parentId;
-	while (parentId !== undefined) {
-		depth += 1;
-		parentId = objects[parentId]?.parentId;
-	}
-	return depth;
-};
 
 /**
  * The groups whose members changed in the transition (a `childIds` other than
@@ -214,23 +200,4 @@ const followSelection = (
 			multiSelectGroup,
 		),
 	};
-};
-
-/**
- * The group type's `"structure"` settle step (its `settleSteps`): removes the
- * groups an edit emptied and dissolves the ones it left with one member
- * (dropEmptyOrSingleGroups).
- *
- * Not on a transition that adopted a history entry whole (undo, redo, revert):
- * a group holding one member there is part of what was recorded, and dissolving
- * it would put the canvas apart from the entry it saves. Told apart by
- * `history.present` having moved, which only adoption does before the reducer
- * records the transition, after the settling (recordHistoryIfNeeded).
- */
-export const groupStructureSettleStep: SettleStep = {
-	kind: "structure",
-	settle: (state, { previousState, registries }) =>
-		state.history.present !== previousState.history.present
-			? state
-			: dropEmptyOrSingleGroups(state, previousState, registries),
 };

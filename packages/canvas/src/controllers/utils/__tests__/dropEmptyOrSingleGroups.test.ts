@@ -9,11 +9,9 @@ import { rectDoc } from "../../reducer/__tests__/support/fixtures";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { vertexPartSelection } from "../../selection/__tests__/support/vertexPartSelection";
+import { groupStructureSettleStep } from "../../settle/steps/groupStructureSettleStep";
 import { createCowObjects } from "../cowObjects";
-import {
-	dropEmptyOrSingleGroups,
-	groupStructureSettleStep,
-} from "../dropEmptyOrSingleGroups";
+import { dropEmptyOrSingleGroups } from "../dropEmptyOrSingleGroups";
 
 const registries = createTestRegistries();
 
@@ -325,6 +323,7 @@ describe("groupStructureSettleStep", () => {
 	);
 	const context = {
 		previousState: loaded,
+		transitionResult: loaded,
 		registries,
 		forceRemeasure: false,
 	};

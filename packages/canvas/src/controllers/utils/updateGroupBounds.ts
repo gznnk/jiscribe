@@ -1,7 +1,10 @@
 import type { Point } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../states/objects/base/ObjectState";
-import type { GroupState } from "../../states/objects/primitives/group/GroupState";
+import {
+	isGroupState,
+	type GroupState,
+} from "../../states/objects/primitives/group/GroupState";
 import { calculateGroupOrientedBounds } from "../../states/utils/calculateGroupOrientedBounds";
 
 /**
@@ -10,7 +13,9 @@ import { calculateGroupOrientedBounds } from "../../states/utils/calculateGroupO
  * @param objects - Current objects map
  * @param groupId - ID of the group to update
  * @param pointCache - Shared across one bottom-up pass over nested groups so an ancestor reuses a descendant group's collected points (see calculateGroupOrientedBounds)
- * @returns Updated group state with recalculated bounds, or undefined if group not found
+ * @returns The group with its recalculated frame, the group object itself when
+ *   the frame already holds those numbers (or no child carries geometry), or
+ *   undefined when `groupId` names no group
  */
 export function updateGroupBounds(
 	objects: Record<string, ObjectState>,
@@ -18,18 +23,24 @@ export function updateGroupBounds(
 	pointCache?: Map<string, Point[]>,
 ): GroupState | undefined {
 	const group = objects[groupId];
-	if (!group || group.type !== "group") {
+	if (!isGroupState(group)) {
 		return undefined;
 	}
 
 	const bounds = calculateGroupOrientedBounds(objects, groupId, pointCache);
 
-	// bounds is null only when the group has no geometry-bearing children
-	// (e.g. it was emptied and is awaiting groupStructureSettleStep). Keep the previous
-	// frame in that case: resetting to a zero-size frame at the origin would
-	// break the GroupState invariant (width/height > 0) and flash a bogus frame.
-	if (!bounds) {
-		return group as GroupState;
+	// bounds is null only when the group has no geometry-bearing children. Keep
+	// the previous frame in that case: resetting to a zero-size frame at the
+	// origin would break the GroupState invariant (width/height > 0) and flash a
+	// bogus frame.
+	if (
+		!bounds ||
+		(Object.is(bounds.cx, group.cx) &&
+			Object.is(bounds.cy, group.cy) &&
+			Object.is(bounds.width, group.width) &&
+			Object.is(bounds.height, group.height))
+	) {
+		return group;
 	}
 
 	return {
@@ -38,5 +49,5 @@ export function updateGroupBounds(
 		cy: bounds.cy,
 		width: bounds.width,
 		height: bounds.height,
-	} as GroupState;
+	};
 }

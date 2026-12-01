@@ -1,5 +1,4 @@
 import { remapConnectorEnds } from "./remapConnectorEnds";
-import { updateGroupBoundsFromRoot } from "./updateGroupBoundsFromRoot";
 import type { ObjectPartKindDefinition } from "../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { CanvasControllerState } from "../CanvasTypes";
 
@@ -17,7 +16,7 @@ type PartDeletion = NonNullable<
  *
  * @param state - The state the deletion was worked out against
  * @param deletion - The kind's accepted answer; its object replaces the one under the same id
- * @returns The state with the object written, the part pick dropped, `lastDuplicate` cleared, `commitVersion` advanced by one and the owner's ancestor groups re-bounded; `mode` is left as it stands
+ * @returns The state with the object written, the part pick dropped, `lastDuplicate` cleared and `commitVersion` advanced by one; `mode` is left as it stands. The owner's ancestor group frames are the settling's (groupFrameSettleStep)
  */
 export const commitPartDeletion = (
 	state: CanvasControllerState,
@@ -28,7 +27,7 @@ export const commitPartDeletion = (
 		...state.objects,
 		[deletedObject.id]: deletedObject,
 	};
-	const nextState: CanvasControllerState = {
+	return {
 		...state,
 		objects:
 			connectPointRemap === undefined
@@ -42,8 +41,4 @@ export const commitPartDeletion = (
 		lastDuplicate: null,
 		commitVersion: state.commitVersion + 1,
 	};
-
-	return deletedObject.parentId
-		? updateGroupBoundsFromRoot(nextState, deletedObject.parentId)
-		: nextState;
 };

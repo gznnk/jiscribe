@@ -170,8 +170,8 @@ describe("layout commands", () => {
 			layoutDocOps.groupObjects(doc, ["rect-1", "rect-2", "rect-3"]);
 			const state = createState(doc, ["group-1"]);
 
-			// Through execute alone, which has to settle the frame itself.
-			const result = LayoutTopToBottomCommand.execute(state, layoutRegistries);
+			// The command leaves the frame to the settling (groupFrameSettleStep).
+			const result = runLayout(state);
 
 			expect(topLeftOf(result, "rect-2").y).toBeGreaterThan(
 				topLeftOf(result, "rect-1").y,

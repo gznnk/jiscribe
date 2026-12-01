@@ -32,7 +32,6 @@ import { claimDrag } from "../../../../utils/claimDrag";
 import { closeStencilPopups } from "../../../../utils/closeStencilPopups";
 import { commitEditIfChanged } from "../../../../utils/commitEdit";
 import { createCowObjects } from "../../../../utils/cowObjects";
-import { updateGroupBoundsForSelection } from "../../../../utils/updateGroupBoundsForSelection";
 import { writeDragFeedback } from "../../../../utils/writeDragFeedback";
 import { ControlStrategy } from "../../../registry/ControlStrategy";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
@@ -396,7 +395,7 @@ export class TransformControlHandler extends ControlStrategy {
 			);
 
 			// Only for a single group selection, update that group's own bounds (during drag).
-			// Parent group updates happen on dragEnd.
+			// Its ancestors are settled on release (groupFrameSettleStep).
 			if (updatedObject.type === "group") {
 				return updateSingleGroupBounds(nextState, selectedId);
 			}
@@ -415,7 +414,6 @@ export class TransformControlHandler extends ControlStrategy {
 		registries: ICanvasRegistries,
 	): CanvasControllerState {
 		const draggedState = this.handleDrag(state, event, anchorType, registries);
-		const committedState = commitEditIfChanged(state, draggedState);
-		return updateGroupBoundsForSelection(committedState);
+		return commitEditIfChanged(state, draggedState);
 	}
 }

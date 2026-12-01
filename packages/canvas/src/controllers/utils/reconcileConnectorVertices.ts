@@ -10,7 +10,6 @@ import {
 } from "../../states/objects/connector/ConnectorState";
 import type { CanvasControllerState } from "../CanvasTypes";
 import type { ICanvasRegistries } from "../registries/ICanvasRegistries";
-import type { SettleStep } from "../settle/SettleStepTypes";
 
 const isSamePointList = (a: readonly Point[], b: readonly Point[]): boolean =>
 	a.length === b.length &&
@@ -100,15 +99,4 @@ export const reconcileConnectorVerticesIfCommitted = (
 		return state;
 	}
 	return reconcileConnectorVertices(state, registries);
-};
-
-/**
- * The connector type's `"dependents"` settle step (its `settleSteps`): the
- * vertices aligned once the shapes they join have settled, on a committing
- * transition only (reconcileConnectorVerticesIfCommitted).
- */
-export const connectorVerticesSettleStep: SettleStep = {
-	kind: "dependents",
-	settle: (state, { previousState, registries }) =>
-		reconcileConnectorVerticesIfCommitted(state, previousState, registries),
 };

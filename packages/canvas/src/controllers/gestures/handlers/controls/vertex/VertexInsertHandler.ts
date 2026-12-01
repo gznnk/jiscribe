@@ -8,7 +8,6 @@ import type {
 import { claimDrag } from "../../../../utils/claimDrag";
 import { commitEditIfChanged } from "../../../../utils/commitEdit";
 import { createCowObjects } from "../../../../utils/cowObjects";
-import { updateGroupBoundsFromRoot } from "../../../../utils/updateGroupBoundsFromRoot";
 import { writeDragFeedback } from "../../../../utils/writeDragFeedback";
 import { ControlStrategy } from "../../../registry/ControlStrategy";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
@@ -225,7 +224,8 @@ export class VertexInsertHandler extends ControlStrategy {
 
 	/**
 	 * Handles drag end on the vertex-insert control.
-	 * Commits the final position and updates the group's bounds.
+	 * Commits the final position; the ancestor group frames are the settling's
+	 * (groupFrameSettleStep).
 	 */
 	private handleDragEnd(
 		state: CanvasControllerState,
@@ -234,10 +234,6 @@ export class VertexInsertHandler extends ControlStrategy {
 		segmentIndex: number,
 	): CanvasControllerState {
 		const draggedState = this.handleDrag(state, event, objectId, segmentIndex);
-		const committedState = commitEditIfChanged(state, draggedState);
-		const parentId = committedState.objects[objectId]?.parentId;
-		return parentId
-			? updateGroupBoundsFromRoot(committedState, parentId)
-			: committedState;
+		return commitEditIfChanged(state, draggedState);
 	}
 }

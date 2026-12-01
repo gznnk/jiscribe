@@ -160,7 +160,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `@jiscribe/canvas-sdk`). A step naming another kind throws when the canvas is
   built. Core's own settling now runs on the same steps: the content-sized
   boxes and the selection are core's, the connector's vertices are the
-  built-in connector's step. `CanvasRegistries` gains `settleStep`, the
+  built-in connector's step, and the frames of groups are the built-in group's. `CanvasRegistries` gains `settleStep`, the
   registry the steps are kept in. Loading a document and an external sync are
   not settled, as before.
 - **`diagnoseDoc` takes measurements of the bodies it cannot measure itself.**
@@ -504,6 +504,18 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Changed
 
+- **A group's frame is fitted to its children by one settle step after every
+  edit, and held still while a drag is under way.** The built-in group's
+  `frame` step fits every group above what an edit rewrote, added, removed or
+  moved to another parent, so a plugin's command or selection control needs
+  no call of its own, and the groups above a removed child are fitted too. A
+  drag leaves those frames as they were until its release, where they are
+  fitted against where the drag started; a plugin's selection control now
+  does the same, where it refitted the surrounding group on every frame (a
+  table's column dragged inside a group moves the group's outline on release).
+  A box re-measured from its content mid-drag still refits the groups above
+  it at once, and a single group being resized or rotated still fits its own
+  frame as it goes. A group whose frame already fits keeps the same object.
 - **A group an edit leaves with one member is dissolved, and one it leaves
   empty is removed, after any edit.** This was done by Delete and Group alone;
   it is now the built-in group's `structure` settle step, so cut, paste,

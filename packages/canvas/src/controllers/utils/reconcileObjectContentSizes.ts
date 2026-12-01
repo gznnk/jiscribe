@@ -8,7 +8,6 @@ import {
 	isCowObjects,
 } from "./cowObjects";
 import { textSlotsOf } from "./textSlotsOf";
-import { updateAffectedGroupBounds } from "./updateAffectedGroupBounds";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import type { TextStyleState } from "../../states/objects/base/TextStyleState";
 import type { TextState } from "../../states/objects/primitives/text/TextState";
@@ -163,7 +162,7 @@ const holdsSameContentInputs = (
  * @param previousState - The state the transition started from, supplying the slots compared against
  * @param contentResizer - The per-canvas content-resizer registry; every type absent from it is skipped outright, so a canvas whose types all store their box does no work here
  * @param forceRemeasure - Re-measures every object even though its slots are untouched. For the one case the slots cannot express: the same family resolving to different faces than it did before (web fonts finishing after the first paint)
- * @returns The same state reference when no box moved; otherwise a state with the re-measured objects swapped in and the ancestor groups' cached frames recomputed. Its `objects` is a copy-on-write view when `state.objects` was one, so a caller handing over a view still flattens the result
+ * @returns The same state reference when no box moved; otherwise a state with the re-measured objects swapped in (the frames of the groups above them are the `"frame"` step's, groupFrameSettleStep). Its `objects` is a copy-on-write view when `state.objects` was one, so a caller handing over a view still flattens the result
  */
 export const reconcileObjectContentSizes = (
 	state: CanvasControllerState,
@@ -189,7 +188,6 @@ export const reconcileObjectContentSizes = (
 	const resize = drag?.kind === "transform" ? drag.resize : undefined;
 
 	let resizedObjects: Record<string, ObjectState> | null = null;
-	const resizedIds: string[] = [];
 
 	const reconcileObject = (object: ObjectState): void => {
 		const resizeToContent = contentResizer.get(object.type);
@@ -219,7 +217,7 @@ export const reconcileObjectContentSizes = (
 			return;
 		}
 		if (!resizedObjects) {
-			// A view stays a view, as in updateAffectedGroupBounds: flattening it
+			// A view stays a view: flattening it
 			// here would cost O(all objects) per slider or resize frame and leave the
 			// next frame's collectCowChangedKeys no shared base to narrow to.
 			resizedObjects = isCowObjects(state.objects)
@@ -227,7 +225,6 @@ export const reconcileObjectContentSizes = (
 				: copyObjectsRecord(state.objects);
 		}
 		resizedObjects[object.id] = resized;
-		resizedIds.push(object.id);
 	};
 
 	if (changedIds) {
@@ -245,19 +242,5 @@ export const reconcileObjectContentSizes = (
 		}
 	}
 
-	if (!resizedObjects) {
-		return state;
-	}
-	// A group's frame is cached, not derived on read, so a box that grew inside one
-	// leaves the ancestor outlines behind until they are recomputed here.
-	//
-	// Only for the boxes *this* pass moved, though. An edit that hands over an
-	// object whose box it derived itself never reaches this line at all — the
-	// resizer finds nothing to do, the early return above takes the state out by
-	// reference, and its groups go unsettled. `reconcileGroupBounds` is the pass
-	// that covers those (see updateAffectedGroupBounds for the whole picture).
-	return updateAffectedGroupBounds(
-		{ ...state, objects: resizedObjects },
-		resizedIds,
-	);
+	return resizedObjects ? { ...state, objects: resizedObjects } : state;
 };

@@ -10,7 +10,6 @@ import { buildSelectedIdsWithDescendants } from "../../utils/buildSelectedIdsWit
 import { cloneObjects } from "../../utils/cloneObjects";
 import { getRootConnectorIds } from "../../utils/getRootConnectorIds";
 import { sortObjectIdsByZOrder } from "../../utils/sortObjectIdsByZOrder";
-import { updateGroupBoundsFromRoot } from "../../utils/updateGroupBoundsFromRoot";
 import type { ExecutableCommand } from "../CommandTypes";
 
 export const DuplicateCommand: ExecutableCommand = {
@@ -131,7 +130,9 @@ export const DuplicateCommand: ExecutableCommand = {
 		}
 
 		// ── 6. Assemble the state ─────────────────────────────────────────────────
-		let nextState: CanvasControllerState = {
+		// The parent group's frame is settled after the command
+		// (groupFrameSettleStep); the center below reads the clones alone.
+		const nextState: CanvasControllerState = {
 			...state,
 			objects: mergedObjects,
 			rootIds: updatedRootIds,
@@ -144,11 +145,6 @@ export const DuplicateCommand: ExecutableCommand = {
 			),
 			commitVersion: state.commitVersion + 1,
 		};
-
-		// For an in-group duplicate, recompute the parent group's bounds
-		if (targetGroupId !== null) {
-			nextState = updateGroupBoundsFromRoot(nextState, targetGroupId);
-		}
 
 		// ── 7. Update lastDuplicate (for the next move-aware offset calculation) ──────
 		const newCenter = getSelectionCenter(nextState, newObjectIds);
