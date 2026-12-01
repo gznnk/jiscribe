@@ -248,14 +248,16 @@ test.describe("group frame", () => {
 
 	test("fits the frame to a member resized past it", async ({ canvas }) => {
 		const { a, b } = await drawAndGroupPair(canvas);
-		const widthBefore = await canvas.objectById(a).getAttribute("width");
-
 		// A's bottom-right corner goes from (440,320) to (500,420), out of the frame.
 		await selectMember(canvas, a, { x: 370, y: 260 }, 2);
 		await canvas.dragTransformHandle("bottomRight", { x: 500, y: 420 });
 		await expect
-			.poll(() => canvas.objectById(a).getAttribute("width"))
-			.not.toBe(widthBefore);
+			.poll(
+				async () =>
+					Math.max(...(await canvas.drawnCorners(a)).map((corner) => corner.y)),
+				{ message: "A's bottom edge is past the old frame's (320)" },
+			)
+			.toBeGreaterThan(400);
 
 		await selectRootGroup(canvas, { x: 630, y: 260 }, [a, b]);
 		await expect
@@ -309,8 +311,7 @@ test.describe("group frame", () => {
 	test("fits both the inner and the outer frame to a grandchild moved out of them", async ({
 		canvas,
 	}) => {
-		// group1 = { A, B }, then group2 = { group1, C }; the same build as
-		// nested-group.spec. A center (280,210) / B (480,210) / C (680,210).
+		// group1 = { A, B }, then group2 = { group1, C }. A center (280,210) / B (480,210) / C (680,210).
 		const a = await canvas.drawShape(
 			"Rectangle",
 			{ x: 220, y: 160 },
@@ -419,6 +420,22 @@ test.describe("group frame", () => {
 			.not.toBe(transformBefore);
 
 		await selectRootGroup(canvas, await drawnCenter(canvas, b), [a, b]);
+		// An upright frame around the turned members would enclose and touch them
+		// too, so the turn itself is asserted.
+		await expect
+			.poll(
+				async () => {
+					const frame = await canvas.transformFrameCorners();
+					return frame === null
+						? Number.NaN
+						: Math.atan2(
+								frame.topRight.y - frame.topLeft.y,
+								frame.topRight.x - frame.topLeft.x,
+							);
+				},
+				{ message: "the frame is still turned as it was before the move" },
+			)
+			.toBeCloseTo(Math.atan2(alongY, alongX), 2);
 		await expect
 			.poll(() => rotatedFrameMisfit(canvas, [a, b]), {
 				message:

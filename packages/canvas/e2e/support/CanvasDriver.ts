@@ -551,7 +551,7 @@ export class CanvasDriver {
 	 * them (`selection.getSelectedIds`): a group clicked through one of its
 	 * members reads as the group's id, which the DOM carries nowhere.
 	 *
-	 * @returns In selection order; empty when nothing is selected
+	 * @returns Empty when nothing is selected
 	 */
 	async selectedObjectIds(): Promise<string[]> {
 		return this.page.evaluate(() => {
