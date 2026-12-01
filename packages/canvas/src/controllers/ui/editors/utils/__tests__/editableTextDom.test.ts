@@ -116,6 +116,21 @@ describe("renderEditableRichText", () => {
 		expect(surface.lastChild?.nodeName).toBe("BR");
 	});
 
+	it("pads a run-form body ending in a newline inside its last span", () => {
+		const surface = createSurface();
+
+		renderEditableRichText(surface, [
+			{ text: "a" },
+			{ text: "R\n", fontSize: 40 },
+		]);
+
+		expect(surface.childNodes.length).toBe(2);
+		const lastSpan = surface.lastChild as HTMLElement;
+		expect(lastSpan.nodeName).toBe("SPAN");
+		expect(lastSpan.lastChild?.nodeName).toBe("BR");
+		expect(surface.querySelectorAll("br").length).toBe(1);
+	});
+
 	it("draws an empty body as a lone break, the line an empty editor is typed on", () => {
 		const surface = createSurface();
 
@@ -240,6 +255,34 @@ describe("readEditableRichText", () => {
 
 		renderEditableRichText(surface, "plain\ntext");
 		expect(readEditableRichText(surface)).toBe("plain\ntext");
+	});
+
+	it("round-trips a run-form body ending in a newline without reading its break as a character", () => {
+		const surface = createSurface();
+		const body: RichText = [{ text: "a" }, { text: "R\n", fontSize: 40 }];
+		renderEditableRichText(surface, body);
+
+		expect(readEditableRichText(surface)).toEqual(body);
+		expect(readEditableText(surface)).toBe("aR\n");
+	});
+
+	it("types at the end of a reopened run-form body ending in a newline in the last run's style", () => {
+		const surface = createSurface();
+		renderEditableRichText(surface, [
+			{ text: "a" },
+			{ text: "R\n", fontSize: 40 },
+		]);
+		surface.focus();
+		focusEditableAtEnd(surface);
+
+		// What typing does at the caret: the characters go in where it stands.
+		const selection = document.getSelection();
+		selection?.getRangeAt(0).insertNode(document.createTextNode("X"));
+
+		expect(readEditableRichText(surface)).toEqual([
+			{ text: "a" },
+			{ text: "R\nX", fontSize: 40 },
+		]);
 	});
 
 	it("reads the characters Chrome typed into a span as that span's run", () => {

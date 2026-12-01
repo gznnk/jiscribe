@@ -958,6 +958,13 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **A text ending in a newline stays where it was typed once committed.** The
+  box is sized for the empty line such a text ends in, and the editor draws
+  that line, but the canvas did not, so a centred text moved half a line down
+  and a bottom-aligned one a whole line down the moment the edit was committed.
+  The canvas now draws the empty line too, at the size of the run it ends in,
+  and the editor opens such a text with its last line in that run, so what is
+  typed at its end takes that run's styling as it does after an Enter.
 - **SVG export keeps a text's underline and strikethrough through a part styled
   on its own.** A part of a body styled by range was written with
   `text-decoration="none"` when it set no decoration itself, so a line drawn

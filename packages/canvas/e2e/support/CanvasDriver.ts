@@ -1185,7 +1185,8 @@ export class CanvasDriver {
 				if (!content) {
 					return [];
 				}
-				// The editor pads an empty last line with a <br>, which draws no text.
+				// The editor and the display pad an empty last line with a <br>, which
+				// draws no text.
 				const parts = Array.from(content.children).filter(
 					(element) => element.tagName !== "BR",
 				);
