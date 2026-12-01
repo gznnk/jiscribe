@@ -78,7 +78,9 @@ const expectSameAsDocOps = (
 
 	const viaDocOps = structuredClone(doc);
 	docOps.setRotation(viaDocOps, [groupId], rotation);
-	// Read back through the canvas, so both sides are spelled by the same mapper.
+	// Read back through the canvas, so both sides are spelled by the same mapper. That
+	// rounds both, so this compares placement and angle, not the doc op's own rounding
+	// (reshape.test.ts pins that).
 	const docOpsState = createInitialControllerState(viaDocOps, registries);
 
 	expect(viaCanvas.commitVersion).toBe(state.commitVersion + 1);

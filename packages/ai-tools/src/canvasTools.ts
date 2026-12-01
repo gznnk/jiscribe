@@ -824,7 +824,7 @@ export const createCanvasToolDescriptors = (
 		"set_rotation",
 		[
 			"Turn objects to an absolute angle, clockwise degrees about each one's own centre; 0 stands it upright.",
-			"A group turns what it holds about the group's centre, so the objects inside change angle too.",
+			"A group turns what it holds about the group's centre, so the objects inside change angle too; a group holding an object of a type this build does not know fails the call.",
 			"Polygons, polylines and connectors do not turn: they are skipped, and the result names them.",
 		].join(" "),
 		{

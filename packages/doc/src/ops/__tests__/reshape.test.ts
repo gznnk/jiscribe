@@ -355,22 +355,54 @@ describe("setRotation on a group", () => {
 		expectValid(doc);
 	});
 
-	it("writes only the angle when no member has a frame to turn", () => {
-		const doc = emptyDoc();
-		doc.root.push(
-			unknownObjectFields("hexagram-1") as ObjectDoc,
-			unknownObjectFields("hexagram-2") as ObjectDoc,
-		);
-		docOps.groupObjects(doc, ["hexagram-1", "hexagram-2"]);
-		const membersBefore = JSON.stringify(readObject(doc, "group-1").children);
+	describe("holding an object of a type this build does not know", () => {
+		const unknownTypeError =
+			"a type this build does not know cannot be turned, so neither can a group holding it";
 
-		const result = docOps.setRotation(doc, ["group-1"], 45);
+		it("refuses a group holding nothing else", () => {
+			const doc = emptyDoc();
+			doc.root.push(
+				unknownObjectFields("hexagram-1") as ObjectDoc,
+				unknownObjectFields("hexagram-2") as ObjectDoc,
+			);
+			docOps.groupObjects(doc, ["hexagram-1", "hexagram-2"]);
+			const before = JSON.stringify(doc);
 
-		expect(result.rotatedIds).toEqual(["group-1"]);
-		expect(readObject(doc, "group-1").rotation).toBe(45);
-		expect(JSON.stringify(readObject(doc, "group-1").children)).toBe(
-			membersBefore,
-		);
+			expect(() => docOps.setRotation(doc, ["group-1"], 45)).toThrow(
+				`group-1 holds hexagram-1 ("hexagram"): ${unknownTypeError}`,
+			);
+			expect(JSON.stringify(doc)).toBe(before);
+		});
+
+		it("refuses a group holding known objects beside it, moving none of them", () => {
+			const doc = emptyDoc();
+			docOps.addObject(doc, "rect", { x: 0, y: 0, width: 100, height: 100 });
+			doc.root.push(unknownObjectFields("hexagram-1") as ObjectDoc);
+			docOps.addObject(doc, "rect", { x: 400, y: 0, width: 100, height: 100 });
+			docOps.groupObjects(doc, ["rect-1", "hexagram-1", "rect-2"]);
+			docOps.addObject(doc, "rect", { x: 0, y: 300, width: 100, height: 100 });
+			const before = JSON.stringify(doc);
+
+			expect(() => docOps.setRotation(doc, ["rect-3", "group-1"], 45)).toThrow(
+				`group-1 holds hexagram-1 ("hexagram"): ${unknownTypeError}`,
+			);
+			expect(JSON.stringify(doc)).toBe(before);
+		});
+
+		it("refuses a group whose nested group holds one two levels down", () => {
+			const doc = emptyDoc();
+			docOps.addObject(doc, "rect", { x: 0, y: 0, width: 100, height: 100 });
+			doc.root.push(unknownObjectFields("hexagram-1") as ObjectDoc);
+			docOps.groupObjects(doc, ["rect-1", "hexagram-1"]);
+			docOps.addObject(doc, "rect", { x: 300, y: 0, width: 100, height: 100 });
+			docOps.groupObjects(doc, ["group-1", "rect-2"]);
+			const before = JSON.stringify(doc);
+
+			expect(() => docOps.setRotation(doc, ["group-2"], 90)).toThrow(
+				`group-2 holds hexagram-1 ("hexagram"): ${unknownTypeError}`,
+			);
+			expect(JSON.stringify(doc)).toBe(before);
+		});
 	});
 
 	it("reads a stored angle out of range as the same angle, moving nothing", () => {
@@ -440,6 +472,32 @@ describe("setRotation on a group", () => {
 			"rect-2, rect-1: sits inside a group also named, which turns everything it holds: name the group or what it holds, not both",
 		);
 		expect(JSON.stringify(doc)).toBe(before);
+	});
+
+	it("refuses a group named together with something nested two levels inside it", () => {
+		const doc = groupedPair();
+		docOps.addObject(doc, "rect", { x: 0, y: 200, width: 100, height: 100 });
+		docOps.groupObjects(doc, ["group-1", "rect-3"]);
+		const before = JSON.stringify(doc);
+
+		expect(() => docOps.setRotation(doc, ["group-2", "rect-1"], 90)).toThrow(
+			"rect-1: sits inside a group also named",
+		);
+		expect(JSON.stringify(doc)).toBe(before);
+	});
+
+	it("stores an angle that rounds up to a whole turn as none, on the group and on a member", () => {
+		const doc = groupedPair();
+		docOps.setRotation(doc, ["group-1"], 90);
+		// After the -90 turn below this is 359.9999, which rounds up to a whole turn.
+		readObject(doc, "rect-1").rotation = 89.9999;
+
+		docOps.setRotation(doc, ["group-1"], 359.9999);
+
+		expect(readObject(doc, "group-1")).not.toHaveProperty("rotation");
+		expect(readObject(doc, "rect-1")).not.toHaveProperty("rotation");
+		expect(readObject(doc, "rect-2")).not.toHaveProperty("rotation");
+		expectValid(doc);
 	});
 });
 

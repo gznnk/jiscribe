@@ -2,7 +2,6 @@ import { normalizeAngleDeg } from "@jiscribe/geometry";
 
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
-import { roundDocRotation } from "../../rules/rounding/roundDocNumbers";
 import { DocOperationError } from "../errors";
 
 // The rotation field `setRotation` and `addObject` both write, checked and applied here so
@@ -22,17 +21,6 @@ export const requireRotationDegrees = (rotation: number): number => {
 		);
 	}
 	return normalizeAngleDeg(rotation);
-};
-
-/**
- * An angle as the canvas stores one: within [0, 360) and rounded to
- * `PRECISION.ROTATION`, an angle that rounds up to 360 being 0.
- *
- * @param rotation - Degrees, clockwise, of any magnitude and sign; must be finite
- */
-export const roundRotationDegrees = (rotation: number): number => {
-	const rounded = roundDocRotation(normalizeAngleDeg(rotation));
-	return rounded >= 360 ? 0 : rounded;
 };
 
 /**

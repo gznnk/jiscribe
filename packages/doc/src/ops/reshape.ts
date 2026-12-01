@@ -131,6 +131,29 @@ const findNamedDescendants = (
 };
 
 /**
+ * Each group in `locations` holding, at any depth, an object of a type `definitions`
+ * does not know, paired with the first such object in drawing order.
+ */
+const findUnknownGroupMembers = (
+	locations: readonly ObjectLocation[],
+	definitions: DocDefinitions,
+): { groupId: string; member: ObjectRecord }[] => {
+	const findUnknown = (object: ObjectRecord): ObjectRecord | undefined => {
+		for (const child of readChildren(object)) {
+			const found = definitions.has(child.type) ? findUnknown(child) : child;
+			if (found !== undefined) {
+				return found;
+			}
+		}
+		return undefined;
+	};
+	return locations.flatMap(({ object }) => {
+		const member = findUnknown(object);
+		return member === undefined ? [] : [{ groupId: object.id, member }];
+	});
+};
+
+/**
  * Turn several objects to the same angle, mutating `doc` in place.
  *
  * The shape turns about its own centre and keeps that centre, so a rotated object still
@@ -145,7 +168,8 @@ const findNamedDescendants = (
  * canvas fits around them, each member's own angle growing by the same difference, and
  * the group's `rotation` takes the new angle rounded to the canvas's precision. A
  * connector joined to a member keeps its waypoints, as it does when the member is moved.
- * Several groups each turn about their own centre.
+ * Several groups each turn about their own centre. A group holding, at any depth, an
+ * object of a type this build does not know is refused rather than turned without it.
  *
  * @param doc - Mutated in place
  * @param ids - Ids to turn; all must exist in the root tree, and a duplicate id is reported
@@ -157,7 +181,8 @@ const findNamedDescendants = (
  * @returns Which ids were turned, and which were left alone for having no rotation. A group's
  *   members are not listed, only the group
  * @throws {@link DocOperationError} for an angle that is not finite, naming every id that
- *   was not found, and naming every id inside a group also named — in each case before
+ *   was not found, naming every id inside a group also named, and naming each group
+ *   holding an object of an unknown type together with that object — in each case before
  *   anything is written
  */
 export const setRotation = (
@@ -172,6 +197,19 @@ export const setRotation = (
 		findNamedDescendants(locations, ids),
 		"sits inside a group also named, which turns everything it holds: name the group or what it holds, not both",
 	);
+	const unknownMembers = findUnknownGroupMembers(locations, definitions);
+	if (unknownMembers.length > 0) {
+		throw new DocOperationError(
+			`${unknownMembers
+				.map(
+					({ groupId, member }) =>
+						`${groupId} holds ${member.id} ("${member.type}")`,
+				)
+				.join(
+					", ",
+				)}: a type this build does not know cannot be turned, so neither can a group holding it`,
+		);
+	}
 	const result: SetRotationResult = { rotatedIds: [], ignoredIds: [] };
 
 	for (const { object } of locations) {

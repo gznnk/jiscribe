@@ -10,9 +10,10 @@ import {
 	normalizeAngleDeg,
 	type Point,
 	type Rect,
+	type TransformedFrame,
 } from "@jiscribe/geometry";
 
-import { applyRotation, roundRotationDegrees } from "./transformFields";
+import { applyRotation } from "./transformFields";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import { GroupFeatures } from "../../model/objects/primitives/GroupDoc";
 import type { GeometryType } from "../../model/objects/types/GeometryType";
@@ -31,6 +32,7 @@ import {
 	readPoints,
 } from "../../rules/geometry/readGeometryFields";
 import {
+	normalizeDocRotation,
 	roundDocCoordinate,
 	roundDocPoints,
 } from "../../rules/rounding/roundDocNumbers";
@@ -293,27 +295,62 @@ export const scaleObject = (
 };
 
 /**
- * Every corner and vertex a group's frame encloses, the way the canvas fits it
- * (calculateGroupOrientedBounds): a member's corners turned and flipped with it, a
- * poly shape's vertices, a nested group's members. A member with no frame — a
- * connector, a type this build does not know — adds none.
+ * One object below a group, as a group turn moves it: a nested group has only its
+ * angle to turn, a poly shape its vertices, and any other member its frame, measured
+ * once before anything moves.
  */
-const collectGroupFramePoints = (
+type GroupMemberTurn =
+	| { kind: "group"; member: ObjectRecord }
+	| { kind: "poly"; member: ObjectRecord }
+	| {
+			kind: "frame";
+			member: ObjectRecord;
+			frame: TransformedFrame;
+			geometry: GeometryType | undefined;
+	  };
+
+/**
+ * Every object below a group that a turn of it moves, nested groups' members
+ * included. A connector, and a member with no frame (a `geometry: "point"` type
+ * declaring no box, say), are left out.
+ */
+const planGroupMemberTurns = (
 	group: ObjectRecord,
 	definitions: DocDefinitions,
-): Point[] =>
-	readChildren(group).flatMap((child) => {
-		if (child.type === GroupFeatures.type) {
-			return collectGroupFramePoints(child, definitions);
+): GroupMemberTurn[] =>
+	readChildren(group).flatMap((member): GroupMemberTurn[] => {
+		if (member.type === GroupFeatures.type) {
+			return [
+				{ kind: "group", member },
+				...planGroupMemberTurns(member, definitions),
+			];
 		}
-		if (isConnectorObject(child)) {
+		if (isConnectorObject(member)) {
 			return [];
 		}
-		if (geometryOf(child, definitions) === "poly") {
-			return readPoints(child.points);
+		const geometry = geometryOf(member, definitions);
+		if (geometry === "poly") {
+			return [{ kind: "poly", member }];
 		}
-		const frame = calcObjectTransformedFrame(child, definitions);
-		return frame === null ? [] : calcFrameCornerPoints(frame);
+		const frame = calcObjectTransformedFrame(member, definitions);
+		return frame === null ? [] : [{ kind: "frame", member, frame, geometry }];
+	});
+
+/**
+ * Every corner and vertex a group's frame encloses, the way the canvas fits it
+ * (calculateGroupOrientedBounds): a member's corners turned and flipped with it, and a
+ * poly shape's vertices.
+ */
+const collectGroupFramePoints = (turns: readonly GroupMemberTurn[]): Point[] =>
+	turns.flatMap((turn) => {
+		switch (turn.kind) {
+			case "poly":
+				return readPoints(turn.member.points);
+			case "frame":
+				return calcFrameCornerPoints(turn.frame);
+			default:
+				return [];
+		}
 	});
 
 /** Round the fields {@link translateObject} writes for a rect or ellipse geometry. */
@@ -334,12 +371,10 @@ const roundPlacement = (
  * Turn a group's members by `delta` degrees about `centre`, mutating them in place, as
  * the canvas does when the group is turned (rotateChildren): each member's centre
  * orbits `centre` and its own angle grows by `delta`, a poly shape's vertices orbit it
- * instead, and a nested group's members turn about the same `centre` while its own
- * angle grows too. Flips are left as they are, and so are a connector and a member
- * with no frame (one {@link collectGroupFramePoints} takes no point from).
+ * instead, and a nested group's angle grows too. Flips are left as they are.
  */
 const rotateGroupMembers = (
-	group: ObjectRecord,
+	turns: readonly GroupMemberTurn[],
 	centre: Point,
 	delta: number,
 	definitions: DocDefinitions,
@@ -350,43 +385,36 @@ const rotateGroupMembers = (
 	const turnOwnAngle = (member: ObjectRecord): void => {
 		applyRotation(
 			member,
-			roundRotationDegrees(readDocTransform(member).rotation + delta),
+			normalizeDocRotation(readDocTransform(member).rotation + delta),
 			definitions.get(member.type),
 		);
 	};
 
-	for (const child of readChildren(group)) {
-		if (child.type === GroupFeatures.type) {
-			rotateGroupMembers(child, centre, delta, definitions);
-			turnOwnAngle(child);
+	for (const turn of turns) {
+		const { member } = turn;
+		if (turn.kind === "group") {
+			turnOwnAngle(member);
 			continue;
 		}
-		if (isConnectorObject(child)) {
+		if (turn.kind === "poly") {
+			member.points = roundDocPoints(readPoints(member.points).map(orbit));
 			continue;
 		}
-		const geometry = geometryOf(child, definitions);
-		if (geometry === "poly") {
-			child.points = roundDocPoints(readPoints(child.points).map(orbit));
-			continue;
-		}
-		const frame = calcObjectTransformedFrame(child, definitions);
-		if (frame === null) {
-			continue;
-		}
+		const { frame, geometry } = turn;
 		const newCentre = orbit({ x: frame.cx, y: frame.cy });
-		turnOwnAngle(child);
+		turnOwnAngle(member);
 		if (geometry === "point") {
 			// Placed after the angle changes: the stored corner is the one drawn under it.
-			placePointObjectCenter(child, newCentre, frame);
+			placePointObjectCenter(member, newCentre, frame);
 			continue;
 		}
 		translateObject(
-			child,
+			member,
 			newCentre.x - frame.cx,
 			newCentre.y - frame.cy,
 			definitions,
 		);
-		roundPlacement(child, geometry);
+		roundPlacement(member, geometry);
 	}
 };
 
@@ -400,19 +428,20 @@ const rotateGroup = (
 	rotation: number,
 	definitions: DocDefinitions,
 ): void => {
-	const newRotation = roundRotationDegrees(rotation);
+	const newRotation = normalizeDocRotation(rotation);
 	const oldRotation = normalizeAngleDeg(readDocTransform(group).rotation);
 	if (newRotation !== oldRotation) {
+		const turns = planGroupMemberTurns(group, definitions);
 		// The orientation decides the frame's centre; the flips do not.
 		const frame = calcOrientedFrameFromPoints(
-			collectGroupFramePoints(group, definitions),
+			collectGroupFramePoints(turns),
 			1,
 			1,
 			oldRotation,
 		);
 		if (frame !== null) {
 			rotateGroupMembers(
-				group,
+				turns,
 				{ x: frame.cx, y: frame.cy },
 				newRotation - oldRotation,
 				definitions,

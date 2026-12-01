@@ -265,8 +265,8 @@ export type DocOps = {
 	 * Turn several objects to the same angle, in clockwise degrees about each one's own centre,
 	 * skipping and reporting the types that have no rotation. A group turns its members with
 	 * it, about the group's centre, as the canvas does.
-	 * Throws `DocOperationError` for an angle that is not finite, a missing id, or an id
-	 * inside a group also named.
+	 * Throws `DocOperationError` for an angle that is not finite, a missing id, an id
+	 * inside a group also named, or a group holding an object of an unknown type.
 	 */
 	setRotation(
 		doc: CanvasDoc,
