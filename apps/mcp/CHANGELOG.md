@@ -89,6 +89,13 @@ covers that.
 - **`set_rotation` on a group turns what it holds**, about the group's centre,
   as turning the group in the viewer does; it used to write the group's angle
   and move nothing.
+- **`delete_objects`, `remove_from_group`, `add_to_group` and `group_objects`
+  dissolve a group they leave with one member**, as editing in the viewer
+  does: that member takes the group's place, and the group's name, note and
+  angle are gone with it. Grouping every member of a group dissolves the old
+  one in favour of the new. The reply names each dissolved group ("… dissolved:
+  a group left with one member gives its place to that member"), so an id held
+  for it no longer finds anything.
 - **Breaking: `resize_objects` takes one entry per object.** It takes
   `entries: [{ id, width?, height? }]` in place of one `ids` list sharing one
   `width` / `height`, so each object gets a size of its own; to even several up,

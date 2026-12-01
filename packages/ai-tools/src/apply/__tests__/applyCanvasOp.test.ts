@@ -281,6 +281,77 @@ describe("applyCanvasOp", () => {
 		expect(result.text).toContain("group-1");
 	});
 
+	describe("a group left with one member", () => {
+		const DISSOLVED_NOTE =
+			"dissolved: a group left with one member gives its place to that member";
+
+		/** `group-1` holding `rect-1` and `rect-2`, and `group-2` holding `rect-3` and `rect-4` */
+		const twoGroupedPairs = () => {
+			const fake = createFakeDocBridge();
+			for (const x of [0, 400]) {
+				fake.apply({
+					kind: "addObjects",
+					groupNewObjects: true,
+					objects: [
+						{ type: "rect", x, y: 0 },
+						{ type: "rect", x: x + 200, y: 0 },
+					],
+				});
+			}
+			return fake;
+		};
+
+		it("is named as dissolved by removeFromGroup", () => {
+			const { apply, currentDoc } = twoGroupedPairs();
+
+			const result = apply({ kind: "removeFromGroup", ids: ["rect-1"] });
+
+			expect(result.text).toBe(
+				`took "rect-1" out of their group ("group-1" ${DISSOLVED_NOTE})`,
+			);
+			expect(currentDoc().root.map((object) => object.id)).toEqual([
+				"rect-2",
+				"rect-1",
+				"group-2",
+			]);
+		});
+
+		it("is named as dissolved by addToGroup", () => {
+			const { apply } = twoGroupedPairs();
+
+			const result = apply({
+				kind: "addToGroup",
+				groupId: "group-1",
+				ids: ["rect-3"],
+			});
+
+			expect(result.text).toBe(
+				`moved "rect-3" into "group-1" ("group-2" ${DISSOLVED_NOTE})`,
+			);
+		});
+
+		it("is named as dissolved, and not as deleted, by deleteObjects", () => {
+			const { apply } = twoGroupedPairs();
+
+			const result = apply({ kind: "deleteObjects", ids: ["rect-2"] });
+
+			expect(result.text).toBe(
+				`deleted "rect-2" ("group-1" ${DISSOLVED_NOTE})`,
+			);
+		});
+
+		it("is named as dissolved by groupObjects grouping every member of it", () => {
+			const { apply } = twoGroupedPairs();
+
+			const result = apply({ kind: "groupObjects", ids: ["rect-1", "rect-2"] });
+
+			expect(result.text).toBe(
+				`grouped "rect-1", "rect-2" as "group-3" ("group-1" ${DISSOLVED_NOTE})`,
+			);
+			expect(result.createdIds).toEqual(["group-3"]);
+		});
+	});
+
 	it("joins two objects that were already added", () => {
 		const { apply, currentDoc } = createFakeDocBridge();
 		apply({ kind: "addObjects", objects: [{ type: "rect", x: 0, y: 0 }] });

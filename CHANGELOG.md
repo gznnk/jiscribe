@@ -513,6 +513,20 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   group and an object inside it can no longer be named in the same call, and a
   group holding an object of a type the build does not know is refused, as the
   canvas cannot turn it either. The ai-tools `set_rotation` follows.
+- **Breaking: the doc-ops dissolve a group left with one member.**
+  `deleteObjects`, `removeObjectsFromGroup`, `addObjectsToGroup` and
+  `groupObjects` finish by removing every group holding nothing and dissolving
+  every group holding one member, that member taking its place and the group's
+  own fields (`meta`, `rotation`, flips, `lockAspectRatio`) going with it, as
+  the canvas does after an edit. Grouping every member of a group dissolves
+  it, the new group taking its place. Each reports the dissolved groups as
+  `dissolvedGroupIds`, apart from what it deleted: `DeleteObjectsResult` and
+  `RemoveObjectsFromGroupResult` gain the field, `addObjectsToGroup` returns the
+  new `AddObjectsToGroupResult` (`droppedGroupIds`, `dissolvedGroupIds`) in
+  place of a bare list of dropped ids, and `groupObjects` returns the new
+  `GroupObjectsResult` (`groupId`, `dissolvedGroupIds`) in place of the id. The
+  ai-tools `delete_objects`, `remove_from_group`, `add_to_group` and
+  `group_objects` name the dissolved groups in their result sentence.
 - **A group's frame is fitted to its children by one settle step after every
   edit, and held still while a drag is under way.** The built-in group's
   `frame` step fits every group above what an edit rewrote, added, removed or

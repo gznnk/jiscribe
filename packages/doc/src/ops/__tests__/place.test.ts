@@ -173,7 +173,7 @@ describe("resizeObject", () => {
 		const doc = emptyDoc();
 		docOps.addObject(doc, "rect", { x: 0, y: 0, width: 100, height: 100 });
 		docOps.addObject(doc, "rect", { x: 200, y: 0, width: 100, height: 100 });
-		const groupId = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
 
 		docOps.resizeObject(doc, groupId, { width: 600 });
 
@@ -244,7 +244,7 @@ describe("resizeObjects", () => {
 
 	it("refuses a group named together with a member, naming both and writing nothing", () => {
 		const doc = twoRects();
-		const groupId = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
 		const before = JSON.stringify(doc);
 
 		expect(() =>
@@ -261,8 +261,8 @@ describe("resizeObjects", () => {
 	it("refuses a member nested two groups down, whichever comes first", () => {
 		const doc = twoRects();
 		docOps.addObject(doc, "rect", { x: 600, y: 0, width: 100, height: 100 });
-		const innerId = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
-		const outerId = docOps.groupObjects(doc, [innerId, "rect-3"]);
+		const { groupId: innerId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		const { groupId: outerId } = docOps.groupObjects(doc, [innerId, "rect-3"]);
 		const before = JSON.stringify(doc);
 
 		expect(() =>
@@ -621,7 +621,7 @@ describe("place: a point-geometry shape", () => {
 			text: "hi",
 		});
 		const before = docOps.getObjectBounds(doc, textId);
-		const groupId = docOps.groupObjects(doc, ["rect-1", textId]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", textId]);
 		const groupBefore = docOps.getObjectBounds(doc, groupId);
 
 		docOps.resizeObject(doc, groupId, { width: groupBefore!.width * 2 });

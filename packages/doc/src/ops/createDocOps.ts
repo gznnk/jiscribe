@@ -30,9 +30,11 @@ import { deleteObjects, type DeleteObjectsResult } from "./delete";
 import { setExtraProps } from "./extraProps";
 import {
 	addObjectsToGroup,
+	type AddObjectsToGroupResult,
 	getGroupMembers,
 	getParentGroup,
 	groupObjects,
+	type GroupObjectsResult,
 	dissolveGroup,
 	dissolveGroups,
 	removeObjectsFromGroup,
@@ -159,7 +161,8 @@ export type DocOps = {
 	 */
 	connectMany(doc: CanvasDoc, entries: readonly ConnectParams[]): string[];
 	/**
-	 * Delete objects by id, cascading to a group's children and to connectors left dangling.
+	 * Delete objects by id, cascading to a group's children and to connectors left dangling,
+	 * then dropping a group left with nothing and dissolving one left with a single member.
 	 * Throws `DocOperationError` naming every id that was not found.
 	 */
 	deleteObjects(doc: CanvasDoc, ids: readonly string[]): DeleteObjectsResult;
@@ -416,11 +419,12 @@ export type DocOps = {
 		ids: readonly string[] | undefined,
 	): RouteConnectorsResult;
 	/**
-	 * Wrap sibling objects in a new group and return its id.
+	 * Wrap sibling objects in a new group and return its id, with the groups the grouping
+	 * dissolved: a group whose every member is named is left holding only the new group.
 	 * Throws `DocOperationError` for fewer than 2 distinct ids, a connector, or members of
 	 * different parents.
 	 */
-	groupObjects(doc: CanvasDoc, ids: readonly string[]): string;
+	groupObjects(doc: CanvasDoc, ids: readonly string[]): GroupObjectsResult;
 	/**
 	 * Dissolve a group, putting its children back in its place and returning their ids.
 	 * Throws `DocOperationError` when the id is not a group.
@@ -434,16 +438,18 @@ export type DocOps = {
 	dissolveGroups(doc: CanvasDoc, ids: readonly string[]): string[];
 	/**
 	 * Move objects already in the doc into an existing group, returning the groups they
-	 * left empty. Throws `DocOperationError` for a missing id, a connector, or a move
-	 * that would put the group inside itself.
+	 * left empty and the groups they left with one member, which are dissolved. Throws
+	 * `DocOperationError` for a missing id, a connector, or a move that would put the group
+	 * inside itself.
 	 */
 	addObjectsToGroup(
 		doc: CanvasDoc,
 		groupId: string,
 		ids: readonly string[],
-	): string[];
+	): AddObjectsToGroupResult;
 	/**
-	 * Take objects out of the group holding them, dropping a group left with nothing.
+	 * Take objects out of the group holding them, dropping a group left with nothing and
+	 * dissolving one left with a single member.
 	 * Throws `DocOperationError` for a missing id or an object outside any group.
 	 */
 	removeObjectsFromGroup(

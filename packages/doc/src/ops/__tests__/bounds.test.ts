@@ -33,7 +33,7 @@ describe("getObjectBounds", () => {
 
 	it("measures a group from its children", () => {
 		const doc = threeRects();
-		const groupId = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
 
 		expect(docOps.getObjectBounds(doc, groupId)).toEqual({
 			x: 0,
@@ -175,7 +175,7 @@ describe("getCombinedBounds", () => {
 
 	it("measures a group from its children", () => {
 		const doc = threeRects();
-		const groupId = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
 
 		expect(docOps.getCombinedBounds(doc, [groupId])).toEqual({
 			x: 0,
@@ -201,9 +201,8 @@ describe("getCombinedBounds", () => {
 
 	it("returns null for a group with no children", () => {
 		const doc = threeRects();
-		const groupId = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
-		// Emptied by hand: groupObjects never builds one, and dropEmptyGroups removes any
-		// that an edit leaves behind.
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		// Emptied by hand: no op leaves one behind (ops/README.md, "Groups").
 		(doc.root[0] as unknown as { children: ObjectDoc[] }).children = [];
 
 		expect(docOps.getCombinedBounds(doc, [groupId])).toBeNull();

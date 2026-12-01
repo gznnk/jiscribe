@@ -719,7 +719,7 @@ export const createCanvasToolDescriptors = (
 
 	const deleteObjectsTool = defineCanvasTool(
 		"delete_objects",
-		"Delete objects by id; the connectors attached to them and a group's children go with them.",
+		"Delete objects by id; the connectors attached to them and a group's children go with them. A group left with one member is dissolved, that member taking its place.",
 		{
 			ids: z.array(z.string()).min(1).describe("ids to delete."),
 		},
@@ -1194,7 +1194,7 @@ export const createCanvasToolDescriptors = (
 
 	const groupObjectsTool = defineCanvasTool(
 		"group_objects",
-		"Wrap objects in a new group. They must share one parent (not sit in different groups); connectors cannot be grouped.",
+		"Wrap objects in a new group. They must share one parent (not sit in different groups); connectors cannot be grouped. Grouping every member of a group leaves it with one member, so it is dissolved and the new group takes its place.",
 		{
 			ids: z.array(z.string()).min(2).describe("ids to group."),
 		},
@@ -1220,7 +1220,7 @@ export const createCanvasToolDescriptors = (
 
 	const addToGroupTool = defineCanvasTool(
 		"add_to_group",
-		"Move existing objects into an existing group; nothing moves on the canvas. A group the move empties is dropped, and connectors cannot join a group.",
+		"Move existing objects into an existing group; nothing moves on the canvas. A group the move empties is dropped, one it leaves with one member is dissolved, and connectors cannot join a group.",
 		{
 			groupId: z.string().describe("id of the group to move them into."),
 			ids: z
@@ -1234,7 +1234,7 @@ export const createCanvasToolDescriptors = (
 
 	const removeFromGroupTool = defineCanvasTool(
 		"remove_from_group",
-		"Take objects out of the group holding them, leaving them where they are; dissolve_groups dissolves a whole group. A group left empty is dropped.",
+		"Take objects out of the group holding them, leaving them where they are; dissolve_groups dissolves a whole group. A group left empty is dropped, and one left with one member is dissolved.",
 		{
 			ids: z
 				.array(z.string())
