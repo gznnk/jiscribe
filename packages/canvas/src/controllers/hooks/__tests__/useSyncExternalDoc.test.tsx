@@ -180,6 +180,41 @@ describe("useSyncExternalDoc", () => {
 
 		expect(dispatch).not.toHaveBeenCalled();
 	});
+	it("skips the document handed in again when it holds a group of one member, kept through an edit and its undo", () => {
+		const singleGroupDoc = (): CanvasDoc =>
+			({
+				version: 1,
+				root: [
+					{
+						id: "g1",
+						type: "group",
+						children: [
+							{ id: "rect-1", type: "rect", x: 0, y: 0, width: 10, height: 10 },
+						],
+					},
+				],
+			}) as unknown as CanvasDoc;
+		const reducer = createCanvasReducer(registries);
+		const opened = createInitialControllerState(singleGroupDoc(), registries);
+		const deleted = reducer(
+			reducer(opened, { type: "SET_SELECTION", ids: ["rect-1"] }),
+			{ type: "COMMAND", commandId: "delete" },
+		);
+		const undone = reducer(deleted, { type: "COMMAND", commandId: "undo" });
+		expect(undone.objects.g1).toBeDefined();
+
+		for (const canvasState of [opened, undone]) {
+			const { dispatch, syncFromHost } = mountWithDoc(
+				singleGroupDoc(),
+				"file-a",
+				canvasState,
+			);
+			syncFromHost(singleGroupDoc(), "file-a");
+
+			expect(dispatch).not.toHaveBeenCalled();
+		}
+	});
+
 	it("skips a doc that differs from the one on screen in key order only", () => {
 		const { dispatch, syncFromHost } = mountWithDoc(docWithRectAt(0), "file-a");
 

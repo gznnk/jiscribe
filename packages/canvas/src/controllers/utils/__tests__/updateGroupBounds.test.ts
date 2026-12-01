@@ -49,7 +49,7 @@ describe("updateGroupBounds", () => {
 	});
 
 	it("group with no children → keeps the previous frame (GroupState invariant, issue #35)", () => {
-		// An emptied group is awaiting cleanupGroups; resetting its frame to a
+		// An emptied group is awaiting groupStructureSettleStep; resetting its frame to a
 		// zero-size box at the origin would break the width/height > 0 invariant.
 		const g = {
 			...group("g1", []),

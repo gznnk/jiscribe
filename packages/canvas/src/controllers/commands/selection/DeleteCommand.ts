@@ -6,7 +6,6 @@ import { collectObjectPartIds } from "../../selection/readers/collectObjectPartI
 import type { DeletableParts } from "../../selection/readers/readDeletableParts";
 import { readDeletableParts } from "../../selection/readers/readDeletableParts";
 import { cleanupConnectorsOnDelete } from "../../utils/cleanupConnectorsOnDelete";
-import { cleanupGroups } from "../../utils/cleanupGroups";
 import { closeStencilPopups } from "../../utils/closeStencilPopups";
 import { commitPartDeletion } from "../../utils/commitPartDeletion";
 import { updateGroupBoundsFromRoot } from "../../utils/updateGroupBoundsFromRoot";
@@ -107,7 +106,7 @@ export const DeleteCommand: ExecutableCommand = {
 
 /**
  * Removes the selected objects (a group with its descendants), cleaning up the
- * connectors and groups that referred to them.
+ * connectors that referred to them.
  */
 const deleteSelectedObjects = (
 	state: CanvasControllerState,
@@ -168,7 +167,7 @@ const deleteSelectedObjects = (
 		}
 	}
 
-	let nextStateBeforeCleanup: CanvasControllerState = {
+	let nextState: CanvasControllerState = {
 		...state,
 		objects: updatedObjects,
 		// Connectors are also included in rootIds, so from the rootIds left after
@@ -182,15 +181,11 @@ const deleteSelectedObjects = (
 		commitVersion: state.commitVersion + 1,
 	};
 
-	// Propagate the loss of leaf objects to all ancestor groups (do this before cleanupGroups).
-	// After cleanup, an ungrouped group's ID may be gone, causing updateGroupBoundsFromRoot to no-op.
+	// Propagate the loss of leaf objects to all ancestor groups. A group left
+	// empty or with one member is settled after the command
+	// (groupStructureSettleStep).
 	for (const parentId of affectedParentIds) {
-		nextStateBeforeCleanup = updateGroupBoundsFromRoot(
-			nextStateBeforeCleanup,
-			parentId,
-		);
+		nextState = updateGroupBoundsFromRoot(nextState, parentId);
 	}
-
-	// Group cleanup (delete empty groups, dissolve single-child groups)
-	return cleanupGroups(nextStateBeforeCleanup);
+	return nextState;
 };

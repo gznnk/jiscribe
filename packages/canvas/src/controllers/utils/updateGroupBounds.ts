@@ -25,7 +25,7 @@ export function updateGroupBounds(
 	const bounds = calculateGroupOrientedBounds(objects, groupId, pointCache);
 
 	// bounds is null only when the group has no geometry-bearing children
-	// (e.g. it was emptied and is awaiting cleanupGroups). Keep the previous
+	// (e.g. it was emptied and is awaiting groupStructureSettleStep). Keep the previous
 	// frame in that case: resetting to a zero-size frame at the origin would
 	// break the GroupState invariant (width/height > 0) and flash a bogus frame.
 	if (!bounds) {

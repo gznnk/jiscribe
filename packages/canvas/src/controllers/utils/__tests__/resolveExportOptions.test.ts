@@ -196,6 +196,36 @@ describe("resolveExportOptions", () => {
 		).toThrow(/nothing to export at ids \["missing"\]/);
 	});
 
+	it("throws for an { ids } region naming an object in a group held aside as opaque", () => {
+		const doc = {
+			version: 1,
+			root: [
+				createRectDoc("rect-1"),
+				{
+					id: "g1",
+					type: "group",
+					children: [
+						createRectDoc("rect-2", 50, 0),
+						{ id: "hexagram-1", type: "hexagram", x: 80, y: 0 },
+					],
+				},
+			],
+		} as unknown as CanvasDoc;
+		const state = {
+			...canvasToState(
+				doc,
+				registries.objectMapper,
+				registries.objectContentResizer,
+			),
+			viewport: testViewport,
+		};
+		expect(() =>
+			resolveExportOptions(state, registries.objectMapper, registries, {
+				region: { ids: ["rect-2"] },
+			}),
+		).toThrow(/nothing to export at ids \["rect-2"\]/);
+	});
+
 	it("takes a rect region exactly, without the margin", () => {
 		const state = createStateWithRect();
 		const options = resolveExportOptions(

@@ -10,13 +10,15 @@ import { readEndpointOwnerId } from "../../utils/readEndpointOwnerId";
  * The docs a canvas holds aside as opaque objects rather than mapping them into
  * state. Three kinds, each needing the ones before it:
  *   - an object whose type the canvas has no mapper for
- *   - a group every child of which is opaque: it would be a group with nothing
- *     to draw, so it is held whole, children included
+ *   - a group with an opaque object anywhere below it: it is held whole,
+ *     children included, so the state never holds a group whose document node
+ *     has members the state lacks. Held this way out to the root, which is where
+ *     every opaque doc then sits
  *   - a connector with an end on an object the state will not hold, since
  *     nothing could resolve where that end is
  *
- * Nothing inside an opaque doc is visited, so a doc nested in one is not in the
- * set on its own: it goes wherever its opaque ancestor goes.
+ * Nothing inside an object of an unknown type is visited, so a doc nested in one
+ * is not in the set on its own: it goes wherever its opaque ancestor goes.
  *
  * @param root - The document's root, as the parser accepted it
  * @param isKnownType - Whether the canvas maps objects of a type into state
@@ -28,8 +30,6 @@ export const collectOpaqueDocs = (
 ): ReadonlySet<ObjectDoc> => {
 	const opaqueDocs = new Set<ObjectDoc>();
 
-	// Every child is classified, not just the first known one, so a group left
-	// holding something still has its opaque children marked.
 	const classify = (objectDoc: ObjectDoc): boolean => {
 		if (!isKnownType(objectDoc.type)) {
 			opaqueDocs.add(objectDoc);
@@ -37,7 +37,7 @@ export const collectOpaqueDocs = (
 		}
 		if (objectDoc.type === GroupFeatures.type) {
 			const childResults = (objectDoc as GroupDoc).children.map(classify);
-			if (childResults.every((isOpaque) => isOpaque)) {
+			if (childResults.some((isOpaque) => isOpaque)) {
 				opaqueDocs.add(objectDoc);
 				return true;
 			}

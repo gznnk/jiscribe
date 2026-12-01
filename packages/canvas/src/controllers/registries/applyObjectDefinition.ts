@@ -137,6 +137,7 @@ import { PolygonStencils } from "../ui/objects/primitives/PolygonStencils";
 import { PolylineStencils } from "../ui/objects/primitives/PolylineStencils";
 import { RectStencils } from "../ui/objects/primitives/RectStencils";
 import { TextStencils } from "../ui/objects/primitives/TextStencils";
+import { groupStructureSettleStep } from "../utils/dropEmptyOrSingleGroups";
 import { hasSelectedConnectorLabelText } from "../utils/hasSelectedConnectorLabelText";
 import { connectorVerticesSettleStep } from "../utils/reconcileConnectorVertices";
 
@@ -231,6 +232,7 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		stateValidator: isValidGroupState,
 		component: () => null,
 		behavior: createFrameBehavior<GroupState>(),
+		settleSteps: [groupStructureSettleStep],
 	}),
 
 	polygon: defineObject({

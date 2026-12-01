@@ -504,6 +504,25 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Changed
 
+- **A group an edit leaves with one member is dissolved, and one it leaves
+  empty is removed, after any edit.** This was done by Delete and Group alone;
+  it is now the built-in group's `structure` settle step, so cut, paste,
+  duplicate, a plugin's command or selection control and every other edit
+  that changes what a group holds settle the same way. The one member takes
+  the group's place in its parent (or the root), a rotated group included,
+  and the group's own `meta`, rotation, flips and aspect lock go with it; a
+  selected group passes its selection to that member. Only groups whose
+  members the edit changed are looked at, so a group a document loads with
+  one member stays until an edit changes what it holds — pasting or
+  duplicating a copy of one, or restacking its member, dissolves the copy or
+  the group. Loading a document, an external sync, undo and redo leave such a
+  group as it is.
+- **A group holding an object of a type the canvas does not know is no longer
+  drawn.** It was held aside only when every child was of an unknown type;
+  now one such object anywhere below a group holds the group aside whole, out
+  to the outermost group, with the known objects in it and the connectors
+  ending on them. Nothing is lost: saving writes the group back where it sat,
+  as it came.
 - **Breaking: a connector's label is a text slot, edited as a shape's text
   is.** Opening it, typing, styling the text and committing go through the
   same editor and the same commit as a shape's text; the label's own editor is

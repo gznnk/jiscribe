@@ -45,15 +45,20 @@
 `structure` → `content` → `frame` → `dependents` → `view`。ある種別の段は全部、次の種別の
 前に走る。同じ種別の中では、段は互いの結果に頼らない。中核は `content` の段
 （`reconcileObjectContentSizes`）と `view` の段（`reconcileSelection`）を登録し、図形の型は
-`ObjectTypeDefinition.settleSteps` で自分の段を登録する（コネクターの `dependents` の段は、
-`commitVersion` を進めた遷移で頂点を揃える）。`frame` と `dependents` の間で、
+`ObjectTypeDefinition.settleSteps` で自分の段を登録する（group の `structure` の段は、
+子の並びが変わった group のうち、空になったものを消し、子 1 個になったものを解いて子をその
+位置に入れる。コネクターの `dependents` の段は、`commitVersion` を進めた遷移で頂点を揃える）。`frame` と `dependents` の間で、
 ドラッグが開いていないか、遷移が `commitVersion` を進めていれば、copy-on-write の objects を
 素の一覧に直す。
 
 遷移が確定に渡すのは、比べる相手の state（既定は遷移の始まりの state）と、web フォントが
 届いたとき（`REMEASURE_TEXT`）の強制の測り直しだけ。文書を丸ごと採り入れる場面（最初の
 表示・`LOAD_DOCUMENT`・`SYNC_EXTERNAL`）は確定を通さない。そこで導く値は mapper が導き、
-履歴のエントリは host が渡した doc そのものになる。
+履歴のエントリは host が渡した doc そのものになる。undo・redo・履歴の巻き戻しは確定を
+通るが、group の `structure` の段だけは何もしない。履歴の 1 件を丸ごと採り入れた遷移で、
+そこにある子 1 個の group も記録された文書の一部だからである。段は `history.present` が
+動いたことで見分ける。確定は履歴の記録より前に走るので、`present` を動かしているのは
+採り入れだけになる。
 
 ## 履歴記録（commitVersion）
 

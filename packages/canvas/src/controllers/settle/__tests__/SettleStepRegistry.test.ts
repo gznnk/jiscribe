@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { BUILTIN_OBJECT_DEFINITIONS } from "../../registries/applyObjectDefinition";
 import { createCanvasRegistries } from "../../registries/createCanvasRegistries";
+import { groupStructureSettleStep } from "../../utils/dropEmptyOrSingleGroups";
 import { connectorVerticesSettleStep } from "../../utils/reconcileConnectorVertices";
 import type { SettleKind } from "../settleKinds";
 import {
@@ -68,6 +69,14 @@ describe("ObjectTypeDefinition.settleSteps", () => {
 		const registries = createCanvasRegistries({ objectTypes: ["rect"] });
 
 		expect(registries.settleStep.stepsOf("dependents")).toEqual([]);
+	});
+
+	it("registers the built-in group's clean-up as a structure step", () => {
+		const registries = createCanvasRegistries();
+
+		expect(registries.settleStep.stepsOf("structure")).toEqual([
+			groupStructureSettleStep,
+		]);
 	});
 
 	it("registers a plugin type's steps after core's, by kind", () => {

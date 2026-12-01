@@ -16,9 +16,8 @@ import type { CanvasControllerState } from "../CanvasTypes";
  *   handlers, `updateAffectedGroupBounds` in MoveCommands / ObjectEventHandler,
  *   `updateGroupBoundsForSelection` at a transform dragEnd). Those calls settle
  *   more than a box diff can see (an object the transition **removed** is gone
- *   from the map this pass reads), and they also clean up the groups a removal
- *   empties or leaves with one child (`cleanupGroups`). Deleting one of them as
- *   "now redundant" reopens that case.
+ *   from the map this pass reads). Deleting one of them as "now redundant"
+ *   reopens that case.
  * - A writer core hands the map to and gets an object back has nothing to name,
  *   and that is what this covers (`executeCommand`, the selection-control
  *   write-back). It is the half a plugin reaches, so it settles without the
@@ -27,8 +26,8 @@ import type { CanvasControllerState } from "../CanvasTypes";
  *   recomputed itself as well as its ancestors, so a writer that takes a child
  *   out of a group leaves the frame fitting the children that remain; a group
  *   that only moved with its children keeps the frame it was moved to. A group
- *   left with no children keeps its previous frame and stays in the map;
- *   removing it is the writer's call.
+ *   left with no children keeps its previous frame; the settling after the
+ *   command removes it (groupStructureSettleStep).
  *
  * The one automatic pass that came before this
  * ({@link import("./reconcileObjectContentSizes").reconcileObjectContentSizes})

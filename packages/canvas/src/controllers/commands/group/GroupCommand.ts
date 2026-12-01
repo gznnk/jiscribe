@@ -4,7 +4,6 @@ import { isConnectorState } from "../../../states/objects/connector/ConnectorSta
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import { calculateOrientedBoundsFromChildIds } from "../../../states/utils/calculateGroupOrientedBounds";
 import type { CanvasControllerState } from "../../CanvasTypes";
-import { cleanupGroups } from "../../utils/cleanupGroups";
 import { closeStencilPopups } from "../../utils/closeStencilPopups";
 import { findLowestCommonAncestor } from "../../utils/findLowestCommonAncestor";
 import { sortObjectIdsByZOrder } from "../../utils/sortObjectIdsByZOrder";
@@ -144,8 +143,8 @@ export const GroupCommand: ExecutableCommand = {
 			updatedRootIds = [...currentRootIds, groupId];
 		}
 
-		// Clean up groups (including the LCA) that became empty or singletons as a side effect of removing the selected items.
-		// If the LCA itself is reduced to one item, cleanupGroups dissolves it (this is correct behavior).
+		// A group (the LCA included) left empty or with one member by taking the
+		// selected items out is settled after the command (groupStructureSettleStep).
 		let nextState: CanvasControllerState = {
 			...state,
 			objects: updatedObjects,
@@ -163,6 +162,6 @@ export const GroupCommand: ExecutableCommand = {
 		for (const parentId of affectedParentIds) {
 			nextState = updateGroupBoundsFromRoot(nextState, parentId);
 		}
-		return cleanupGroups(nextState);
+		return nextState;
 	},
 };

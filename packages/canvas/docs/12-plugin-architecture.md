@@ -427,7 +427,8 @@ may land on a handle's spot.
 
 **`settleSteps`.** Steps the canvas settles every edit with, for a value the type
 derives from other objects — the built-in connector registers one aligning its
-vertices to the shapes it joins. Each is a `SettleStep` (`kind` plus `settle(state,
+vertices to the shapes it joins, and the built-in group one removing a group an edit
+emptied and dissolving one an edit left with a single member. Each is a `SettleStep` (`kind` plus `settle(state,
 context)`, typed in `@jiscribe/canvas/unstable`); the reducer runs every registered
 step after each transition, kind by kind in `SETTLE_KINDS` order, on every drag frame
 too (see [State Update Flow](./06-state-update-flow.md#settling)). A step sees the
