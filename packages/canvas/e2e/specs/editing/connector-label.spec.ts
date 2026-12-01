@@ -1089,14 +1089,16 @@ test.describe("connector label", () => {
 		const connectorId = await setupConnector(canvas);
 		await canvas.typeTextAt(await pointOnConnector(canvas, connectorId), "Q");
 		await canvas.page.keyboard.press("Enter");
+		// The editor has to hold the trailing newline, or the label is one line and
+		// nothing is left to drift.
+		await expect.poll(() => canvas.textEditorText()).toBe("Q\n");
 
-		const readGlyphTop = (rootSelector: string) =>
-			canvas.page.evaluate((selector) => {
-				const root = document.querySelector(selector);
-				if (!root) {
-					return null;
-				}
-				const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+		/** Top of the "Q" glyph drawn under `root`, in viewport px; null when there is none. */
+		const readGlyphTop = (
+			root: ReturnType<CanvasDriver["textEditorSurface"]>,
+		) =>
+			root.evaluate((element) => {
+				const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
 				for (let node = walker.nextNode(); node; node = walker.nextNode()) {
 					const index = (node.textContent ?? "").indexOf("Q");
 					if (index >= 0) {
@@ -1107,11 +1109,9 @@ test.describe("connector label", () => {
 					}
 				}
 				return null;
-			}, rootSelector);
+			});
 
-		const editingTop = await readGlyphTop(
-			`${selectors.textEditor} [contenteditable="true"]`,
-		);
+		const editingTop = await readGlyphTop(canvas.textEditorSurface());
 		expect(editingTop).not.toBeNull();
 
 		await canvas.commitText();
@@ -1119,16 +1119,15 @@ test.describe("connector label", () => {
 			.poll(
 				async () =>
 					Math.abs(
-						((await readGlyphTop(
-							`foreignObject[data-kind=connector][data-id="${connectorId}"]`,
-						)) ?? Number.NaN) - (editingTop ?? 0),
+						((await readGlyphTop(labelBoxOf(canvas, connectorId))) ??
+							Number.NaN) - (editingTop ?? 0),
 					),
 				{
 					message:
 						"the committed label should draw its text where the editor drew it",
 				},
 			)
-			.toBeLessThanOrEqual(HEIGHT_TOLERANCE_PX);
+			.toBeLessThanOrEqual(1);
 	});
 
 	// A line box is fontSize × 1.5 tall, so an odd size makes the drawn box end on
