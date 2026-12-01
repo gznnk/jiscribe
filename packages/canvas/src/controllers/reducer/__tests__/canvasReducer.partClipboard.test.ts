@@ -12,6 +12,10 @@ import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { readCopiedObjects } from "../../__tests__/support/readCopiedObjects";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { InternalClipboard } from "../../commands/selection/InternalClipboard";
+import {
+	type ClipboardParts,
+	serializeClipboardParts,
+} from "../../commands/selection/PartClipboardFormat";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import type {
@@ -138,6 +142,15 @@ const pasteText = (text: string | null): CanvasAction => ({
 	type: "PASTE_CLIPBOARD",
 	text,
 	objects: null,
+	partsJson: null,
+});
+
+/** A paste of text the OS clipboard carries parts beside, as their payload's JSON. */
+const pasteParts = (text: string, parts: ClipboardParts): CanvasAction => ({
+	type: "PASTE_CLIPBOARD",
+	text,
+	objects: null,
+	partsJson: serializeClipboardParts(parts),
 });
 
 /** What a copy from rect-1's cells a and b left on the internal clipboard. */
@@ -148,6 +161,13 @@ const copiedCells = (
 	objectType,
 	partKind: CELL_KIND,
 	content: { text: "1\t2", data: { copied: ["1", "2"] } },
+	copyId: "copy-1",
+});
+
+/** What a copy from rect-1's cells a and b leaves, under whatever copy id it drew. */
+const freshlyCopiedCells = () => ({
+	...copiedCells(),
+	copyId: expect.any(String),
 });
 
 describe("canvasReducer / clipboard over picked parts", () => {
@@ -163,7 +183,7 @@ describe("canvasReducer / clipboard over picked parts", () => {
 				ranges: [range("a", "b")],
 				partIds: ["a", "b"],
 			});
-			expect(next.internalClipboard).toEqual(copiedCells());
+			expect(next.internalClipboard).toEqual(freshlyCopiedCells());
 			expect(next.commitVersion).toBe(state.commitVersion);
 		});
 
@@ -195,7 +215,7 @@ describe("canvasReducer / clipboard over picked parts", () => {
 
 			const next = reducer(state, cutCommand);
 
-			expect(next.internalClipboard).toEqual(copiedCells());
+			expect(next.internalClipboard).toEqual(freshlyCopiedCells());
 			expect(cellsOf(next)).toEqual({ a: "", b: "", c: "3" });
 			expect(next.selection.objectIds).toEqual(["rect-1"]);
 			expect(next.selection.part).toBe(pick);
@@ -238,7 +258,7 @@ describe("canvasReducer / clipboard over picked parts", () => {
 
 			const next = reducer(state, cutCommand);
 
-			expect(next.internalClipboard).toEqual(copiedCells());
+			expect(next.internalClipboard).toEqual(freshlyCopiedCells());
 			expect(next.objects).toBe(state.objects);
 			expect(next.commitVersion).toBe(state.commitVersion);
 		});
@@ -249,7 +269,7 @@ describe("canvasReducer / clipboard over picked parts", () => {
 
 			const next = reducer(state, cutCommand);
 
-			expect(next.internalClipboard).toEqual(copiedCells());
+			expect(next.internalClipboard).toEqual(freshlyCopiedCells());
 			expect(next.objects["rect-1"]).toBe(state.objects["rect-1"]);
 		});
 	});
@@ -271,6 +291,7 @@ describe("canvasReducer / clipboard over picked parts", () => {
 				type: "PASTE_CLIPBOARD",
 				text: "ignored",
 				objects: readCopiedObjects(copied),
+				partsJson: null,
 			});
 
 			expect(paste).not.toHaveBeenCalled();
@@ -300,6 +321,117 @@ describe("canvasReducer / clipboard over picked parts", () => {
 				},
 			);
 		});
+
+		it("hands the OS clipboard's parts of the same type over the internal clipboard's copy", () => {
+			const paste = vi.fn(writeTextIntoCells);
+			const reducer = pasteKind(paste);
+			const state = createState(cellPick(range("c")), {
+				internalClipboard: copiedCells(),
+			});
+
+			reducer(
+				state,
+				pasteParts("x\r\ny", {
+					objectType: "rect",
+					partKind: "row",
+					text: "x\ny",
+					data: null,
+				}),
+			);
+
+			expect(paste.mock.calls[0][2]).toEqual({
+				text: "x\ny",
+				data: null,
+				sourcePartKind: "row",
+			});
+		});
+
+		it("decides by the internal clipboard when the OS clipboard's parts are of another type", () => {
+			const paste = vi.fn(writeTextIntoCells);
+			const reducer = pasteKind(paste);
+			const state = createState(cellPick(range("c")), {
+				internalClipboard: copiedCells(),
+			});
+
+			reducer(
+				state,
+				pasteParts("1\t2", {
+					objectType: "ellipse",
+					partKind: CELL_KIND,
+					text: "1\t2",
+					data: { copied: ["other"] },
+				}),
+			);
+
+			expect(paste.mock.calls[0][2]).toEqual({
+				text: "1\t2",
+				data: { copied: ["1", "2"] },
+				sourcePartKind: CELL_KIND,
+			});
+		});
+
+		it("hands the text alone for parts of another type with no copy of its own to fall back to", () => {
+			const paste = vi.fn(writeTextIntoCells);
+			const reducer = pasteKind(paste);
+			const state = createState(cellPick(range("c")));
+
+			reducer(
+				state,
+				pasteParts("1\t2", {
+					objectType: "ellipse",
+					partKind: CELL_KIND,
+					text: "1\t2",
+					data: { copied: ["other"] },
+				}),
+			);
+
+			expect(paste.mock.calls[0][2]).toEqual({ text: "1\t2" });
+		});
+
+		it("drops OS clipboard parts whose text is not the text/plain beside them", () => {
+			const paste = vi.fn(writeTextIntoCells);
+			const reducer = pasteKind(paste);
+			const state = createState(cellPick(range("c")));
+
+			reducer(
+				state,
+				pasteParts("rewritten", {
+					objectType: "rect",
+					partKind: CELL_KIND,
+					text: "1\t2",
+					data: { copied: ["1", "2"] },
+				}),
+			);
+
+			expect(paste.mock.calls[0][2]).toEqual({ text: "rewritten" });
+		});
+
+		it.each([
+			["no part picked", null, { paste: writeTextIntoCells }],
+			["a picked kind declaring no paste", cellPick(range("c")), {}],
+		])(
+			"leaves the OS clipboard's parts unparsed with %s",
+			(_label, part, overrides) => {
+				const reducer = createReducer(createCellKind(overrides));
+				const partsJson = serializeClipboardParts({
+					objectType: "rect",
+					partKind: CELL_KIND,
+					text: "1\t2",
+					data: null,
+				});
+				const parseJson = vi.spyOn(JSON, "parse");
+
+				reducer(createState(part), {
+					type: "PASTE_CLIPBOARD",
+					text: "1\t2",
+					objects: null,
+					partsJson,
+				});
+
+				expect(parseJson).not.toHaveBeenCalledWith(partsJson);
+				parseJson.mockRestore();
+			},
+		);
 
 		it("matches the copied text across line-ending conversions", () => {
 			const paste = vi.fn(writeTextIntoCells);

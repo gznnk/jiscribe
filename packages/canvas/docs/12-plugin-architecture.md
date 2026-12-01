@@ -539,7 +539,10 @@ Two more bear on the clipboard:
 - `copy` — what Copy and Cut put on the clipboard while parts of the kind are
   picked: `{ text, data? }` (`ObjectPartClipboardContent`), `text` going to the
   system clipboard as text/plain and `data` kept for a paste back into the same
-  type. It is handed the pick as `ObjectPartPick` — the `ranges` as the selection
+  type, written beside the text in a format of jiscribe's own that other tabs,
+  windows and hosts read (Chromium-based browsers, up to `PART_CLIPBOARD_MAX_BYTES`
+  of JSON) — and
+  that any other application or page can read too. It is handed the pick as `ObjectPartPick` — the `ranges` as the selection
   holds them, the last the active one, and the `partIds` they cover. `data` has to
   come through a JSON round trip unchanged. Cut then empties the same parts
   through `delete`, keeping the pick while `list` names the same parts as before,
@@ -547,9 +550,11 @@ Two more bear on the clipboard:
   nothing. Omitted, they act on the object as a whole
 - `paste` — writes the clipboard into the object at the pick, handed
   `ObjectPartPasteContent`: the copy's `data` (and the kind it came from, as
-  `sourcePartKind`) while the system clipboard still holds the text a copy from
-  the same type wrote, or the text of another application alone, when it is not
-  empty. It returns `{ object, pickedRanges? }`, the ranges to pick afterwards
+  `sourcePartKind`) when the system clipboard carries a copy from the same type in
+  jiscribe's format, or still holds the text a copy from the same type on this
+  screen wrote; otherwise the text of another application alone, when it is not
+  empty. The `data` may come from another screen or any page writing that format,
+  so the kind validates it before reading it. It returns `{ object, pickedRanges? }`, the ranges to pick afterwards
   (omitted keeps the pick), and the object is settled like a part deletion in one
   undo step. Null refuses. Omitted, or with canvas objects on the clipboard, Paste
   pastes objects

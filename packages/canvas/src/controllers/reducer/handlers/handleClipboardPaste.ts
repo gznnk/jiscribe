@@ -1,6 +1,7 @@
 import { handlePaste } from "./handlePaste";
 import type { ObjectPartPasteContent } from "../../../rendering/objects/registry/ObjectPartClipboardTypes";
 import type { CanvasControllerState } from "../../CanvasTypes";
+import { parseClipboardParts } from "../../commands/selection/PartClipboardFormat";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import type {
 	ObjectPartRange,
@@ -9,24 +10,34 @@ import type {
 import type { PickedParts } from "../../selection/readers/readPickedParts";
 import { readPickedParts } from "../../selection/readers/readPickedParts";
 import { commitPartWrite } from "../../utils/commitPartWrite";
+import { normalizeLineEndings } from "../../utils/normalizeLineEndings";
 import type { PasteClipboardAction } from "../CanvasActions";
-
-/** Line endings as `\n` alone, the way a copy writes them and the way a clipboard may not hand them back. */
-const normalizeLineEndings = (text: string): string =>
-	text.replace(/\r\n?/g, "\n");
 
 /**
  * What a paste hands the picked kind's `paste`, or null for a clipboard it is
- * not asked about. The copy's `data` comes back when the internal clipboard
- * holds parts of an object of the same type and the OS clipboard still holds
- * the text that copy wrote (or could not be read); otherwise text from another
- * application is handed over alone, when there is any.
+ * not asked about. A copy's `data` comes back from the parts the OS clipboard
+ * carries (`partsJson`, parsed and checked here) when they are of an object of
+ * the same type, it being the latest copy, made on another screen;
+ * else from the internal clipboard when it holds parts of the same type and
+ * the OS clipboard still holds the text that copy wrote (or could not be read)
+ * — the way a copy of this screen comes back, its payload left unread.
+ * Otherwise text from another application is handed over alone, when there is
+ * any.
  */
 const resolvePartPasteContent = (
 	state: CanvasControllerState,
 	picked: PickedParts,
-	text: string | null,
+	{ text, partsJson }: PasteClipboardAction,
 ): ObjectPartPasteContent | null => {
+	const parts =
+		partsJson === null ? null : parseClipboardParts(partsJson, text ?? "");
+	if (parts !== null && parts.objectType === picked.object.type) {
+		return {
+			text: parts.text,
+			data: parts.data,
+			sourcePartKind: parts.partKind,
+		};
+	}
 	const clipboard = state.internalClipboard;
 	if (
 		clipboard?.kind === "parts" &&
@@ -93,7 +104,7 @@ export const handleClipboardPaste = (
 	const picked = readPickedParts(state, registries);
 	const paste = picked?.partKind.paste;
 	if (picked !== null && paste !== undefined) {
-		const content = resolvePartPasteContent(state, picked, action.text);
+		const content = resolvePartPasteContent(state, picked, action);
 		if (content !== null) {
 			const written = paste(picked.object, picked.pick, content);
 			if (written === null) {

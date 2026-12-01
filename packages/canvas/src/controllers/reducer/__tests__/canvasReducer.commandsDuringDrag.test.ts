@@ -145,12 +145,22 @@ describe("canvasReducer (integration)", () => {
 
 			expect(
 				applyActions(dragging, [
-					{ type: "PASTE_CLIPBOARD", text: null, objects: clipboard },
+					{
+						type: "PASTE_CLIPBOARD",
+						text: null,
+						objects: clipboard,
+						partsJson: null,
+					},
 				]),
 			).toBe(dragging);
 			expect(
 				applyActions(copied, [
-					{ type: "PASTE_CLIPBOARD", text: null, objects: clipboard },
+					{
+						type: "PASTE_CLIPBOARD",
+						text: null,
+						objects: clipboard,
+						partsJson: null,
+					},
 				]).commitVersion,
 			).toBe(copied.commitVersion + 1);
 		});

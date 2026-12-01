@@ -14,8 +14,14 @@ import {
  * Copy, Cut and Paste over picked cells, in a real browser: the shortcuts are
  * core's own, and what is the table's is what they mean over a cell pick (the
  * `copy` / `paste` of its cells). Only a browser shows the OS clipboard holding
- * tab-separated text, and the pasted text, fill and weight drawn where they
- * landed.
+ * tab-separated text, the cells' formatting travelling in jiscribe's own
+ * clipboard format to a screen that did not copy them, and the pasted text,
+ * fill and weight drawn where they landed.
+ *
+ * A paste on the screen that copied recognises its own copy id on the OS
+ * clipboard and is served from the canvas's own clipboard; that path and the
+ * fallback for browsers without custom formats are unit tested
+ * (canvasReducer.partClipboard.test.ts, clipboardPasteRead.test.ts).
  */
 
 /** A swatch of the shared grid. */
@@ -147,6 +153,37 @@ test.describe("table cell clipboard", () => {
 		);
 		expect(await drawnWeights(canvas, "alpha")).toEqual(["700", "700"]);
 		expect(await selectedCellIds(canvas, id)).toEqual(["r1c0", "r1c1"]);
+	});
+
+	test("pastes copied cells with their fill and weight on a screen that did not copy them", async ({
+		canvas,
+	}) => {
+		const sourceId = await canvas.placeShape("Table");
+		await fillCell(canvas, sourceId, "r0c0", "alpha");
+		await canvas.selectAt(await cellCenter(canvas, sourceId, "r1c1"));
+		await clickCell(canvas, sourceId, "r0c0");
+		await canvas.page.keyboard.press("ControlOrMeta+b");
+		await pickMenuFill(canvas, RED);
+		await canvas.copy();
+		await expect.poll(() => readClipboardText(canvas)).toBe("alpha");
+
+		// The reload leaves the canvas empty and its own clipboard with it.
+		await canvas.page.reload();
+		await expect
+			.poll(async () => (await canvas.captureObjects()).length)
+			.toBe(0);
+		const targetId = await canvas.placeShape("Table");
+		await canvas.selectAt(await cellCenter(canvas, targetId, "r1c1"));
+		await clickCell(canvas, targetId, "r1c0");
+		await canvas.paste();
+
+		await expect
+			.poll(() => cellsDrawing(canvas, targetId, "alpha", CELL_IDS_2X2))
+			.toEqual(["r1c0"]);
+		expect(await cellFillColor(canvas, targetId, "r1c0")).toBe(
+			await canvas.normalizeColor(RED),
+		);
+		expect(await drawnWeights(canvas, "alpha")).toEqual(["700"]);
 	});
 
 	test("pastes through the context menu's Paste over a cell pick", async ({

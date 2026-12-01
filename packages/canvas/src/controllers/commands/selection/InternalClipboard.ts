@@ -19,6 +19,12 @@ export type InternalClipboard =
 			objectType: string;
 			/** The part kind that copied them, handed to the paste as `sourcePartKind`. */
 			partKind: string;
-			/** The kind's answer; its `text` is what the OS clipboard is written. */
+			/** The kind's answer; its `text` goes to the OS clipboard, with `data` beside it in PART_CLIPBOARD_FORMAT where the browser takes it (useClipboardWrite). */
 			content: ObjectPartClipboardContent;
+			/**
+			 * A random id of this copy, written beside its `data`
+			 * (PART_CLIPBOARD_ID_FORMAT) so a paste on this screen can tell the OS
+			 * clipboard still holds this copy without reading the payload.
+			 */
+			copyId: string;
 	  };

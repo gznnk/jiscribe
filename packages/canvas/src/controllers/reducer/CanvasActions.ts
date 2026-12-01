@@ -375,6 +375,15 @@ export type PasteClipboardAction = {
 	text: string | null;
 	/** The canvas objects `text` carries, already validated (isClipboardData); null for any other text. */
 	objects: ClipboardData | null;
+	/**
+	 * The PART_CLIPBOARD_FORMAT payload the OS clipboard carries beside `text`,
+	 * unparsed: it is parsed and checked (parseClipboardParts) only when a
+	 * picked part kind's `paste` is asked. Null when there is none, it is over
+	 * PART_CLIPBOARD_MAX_BYTES or could not be read, and when it was left unread
+	 * because its copy id named the internal clipboard's copy, which the paste
+	 * then hands over from memory.
+	 */
+	partsJson: string | null;
 };
 
 /**

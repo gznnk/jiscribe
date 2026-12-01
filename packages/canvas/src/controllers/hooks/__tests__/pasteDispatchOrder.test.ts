@@ -7,6 +7,9 @@ import { enqueueClipboardPaste } from "../useClipboardPaste";
 
 const registries = createTestRegistries();
 
+/** The internal clipboard holds no copied parts. */
+const noInternalCopy = () => null;
+
 /**
  * Regression test for issue #48.
  * navigator.clipboard.readText() does not guarantee resolution order, so with
@@ -51,6 +54,7 @@ const pasteOf = (text: string | null): CanvasAction => ({
 	type: "PASTE_CLIPBOARD",
 	text,
 	objects: null,
+	partsJson: null,
 });
 
 /** Drains the chain's .then continuations (only microtasks; RAF etc. are irrelevant) */
@@ -79,11 +83,13 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 			pasteChain,
 			dispatch,
 			registries.objectStateValidator,
+			noInternalCopy,
 		);
 		const secondPaste = enqueueClipboardPaste(
 			pasteChain,
 			dispatch,
 			registries.objectStateValidator,
+			noInternalCopy,
 		);
 
 		// the second paste does not read the clipboard until the first dispatch completes
@@ -117,11 +123,13 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 			pasteChain,
 			dispatch,
 			registries.objectStateValidator,
+			noInternalCopy,
 		);
 		const secondPaste = enqueueClipboardPaste(
 			pasteChain,
 			dispatch,
 			registries.objectStateValidator,
+			noInternalCopy,
 		);
 
 		firstRead.reject(new Error("clipboard permission denied"));
@@ -148,6 +156,7 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 				pasteChain,
 				dispatch,
 				registries.objectStateValidator,
+				noInternalCopy,
 			),
 		);
 
@@ -178,10 +187,13 @@ describe("enqueueClipboardPaste reads what the OS clipboard holds", () => {
 			{ current: Promise.resolve() },
 			(action) => dispatched.push(action),
 			registries.objectStateValidator,
+			noInternalCopy,
 		);
 		read.resolve(text);
 		await paste;
 
-		expect(dispatched).toEqual([{ type: "PASTE_CLIPBOARD", text, objects }]);
+		expect(dispatched).toEqual([
+			{ type: "PASTE_CLIPBOARD", text, objects, partsJson: null },
+		]);
 	});
 });

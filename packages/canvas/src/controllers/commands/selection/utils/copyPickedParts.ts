@@ -8,7 +8,7 @@ import type { InternalClipboard } from "../InternalClipboard";
  *
  * @param picked - The parts picked inside the selected object (readPickedParts)
  * @param copy - `picked.partKind.copy`, handed separately once the caller has seen it declared
- * @returns The `"parts"` clipboard, or null when the kind refused the copy
+ * @returns The `"parts"` clipboard under a fresh `copyId`, or null when the kind refused the copy
  */
 export const copyPickedParts = (
 	picked: PickedParts,
@@ -22,5 +22,6 @@ export const copyPickedParts = (
 				objectType: picked.object.type,
 				partKind: picked.partKind.kind,
 				content,
+				copyId: crypto.randomUUID(),
 			};
 };

@@ -79,14 +79,20 @@ through the clipboard.
 
 With parts picked inside one object whose kind declares `copy` / `paste` (`ObjectPartKindDefinition`; the table's cells
 do), the three act on the parts instead. `copy` puts the kind's content on the internal clipboard as parts, its `text`
-going to the system clipboard (a table writes tab-separated values); `cut` copies and then empties the parts through the
-kind's `delete`, keeping the pick while the kind's `list` is unchanged. `paste` hands the kind the copy's `data` while the
-system clipboard still holds the text that copy wrote, or other text alone, and its write is settled like a part deletion
-in one undo step. Every way a paste ends, the one pasting nothing included, closes the context menu.
+going to the system clipboard (a table writes tab-separated values) and its `data` beside it in a format of jiscribe's
+own with the copy's id beside it (`commands/selection/PartClipboardFormat.ts`), where the browser takes one
+(Chromium-based) and the JSON is no larger than `PART_CLIPBOARD_MAX_BYTES`; `cut` copies and then empties the parts through the kind's `delete`, keeping the pick while the kind's `list`
+is unchanged. `paste` hands the kind the copy's `data` when the system clipboard carries parts of the same type in that
+format (copied on another screen; a paste reads the payload only when the copy id is not the internal clipboard's, and
+parses it only when a picked part kind's `paste` is asked), else when the internal clipboard holds parts of the same type and the system
+clipboard still holds the text that copy wrote, else other text alone; its write is settled like a part deletion in one
+undo step. Every way a paste ends, the one pasting nothing included, closes the context menu.
 
 > **Validating untrusted input**: JSON coming from outside via the clipboard cannot be trusted, so it is validated
 > at the paste boundary (see "Defense at the boundary" in [Design Philosophy](./01-design-philosophy.md)).
 > `useClipboardPaste` passes the JSON it read through `isClipboardData` (`commands/selection/ClipboardData.ts`, which
-> validates each object with the `ObjectStateValidatorRegistry`) and does not take anything that fails. `handlePaste`
+> validates each object with the `ObjectStateValidatorRegistry`) and does not take anything that fails. Copied parts in
+> jiscribe's own format are taken only within a size limit, as a version 1 payload whose text is the item's text/plain
+> (`parseClipboardParts`); their `data` is the receiving part kind's to validate. `handlePaste`
 > re-stamps each pasted object's `features` from the canvas's own registry instead of trusting the carried value.
 > Related issues: **#40 / #46**.
