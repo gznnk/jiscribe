@@ -56,9 +56,8 @@
 表示・`LOAD_DOCUMENT`・`SYNC_EXTERNAL`）は確定を通さない。そこで導く値は mapper が導き、
 履歴のエントリは host が渡した doc そのものになる。undo・redo・履歴の巻き戻しは確定を
 通るが、group の `structure` の段だけは何もしない。履歴の 1 件を丸ごと採り入れた遷移で、
-そこにある子 1 個の group も記録された文書の一部だからである。段は `history.present` が
-動いたことで見分ける。確定は履歴の記録より前に走るので、`present` を動かしているのは
-採り入れだけになる。
+そこにある子 1 個の group も記録された文書の一部だからである。段の見分け方は
+`groupStructureSettleStep` にある。
 
 ## 履歴記録（commitVersion）
 

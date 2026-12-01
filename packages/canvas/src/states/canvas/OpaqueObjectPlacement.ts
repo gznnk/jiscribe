@@ -3,7 +3,8 @@ import type { OpaqueObjectDoc } from "@jiscribe/doc/model/objects/base/OpaqueObj
 /**
  * Where an opaque object sat in the document's root when the document was
  * loaded: the known objects there that were drawn before it. Only the root is
- * recorded, since that is where every opaque object sits (collectOpaqueDocs).
+ * recorded, since an opaque object anywhere else is inside one held whole
+ * (collectOpaqueDocs).
  */
 export type OpaqueObjectLoadedPlace = {
 	/**

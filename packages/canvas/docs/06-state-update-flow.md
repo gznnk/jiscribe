@@ -64,8 +64,8 @@ document whole — the first paint, `LOAD_DOCUMENT`, `SYNC_EXTERNAL` — is not 
 mapper derives those values, and the history entry is the host's own doc. Undo, redo and
 reverting the history are settled, but the group's `structure` step does nothing there: the
 transition adopts a history entry whole, and a group of one member in it is part of the
-document recorded. The step tells them apart by `history.present` having moved; the
-settling runs before the history is recorded, so only an adoption has moved it by then.
+document recorded. How the step tells them apart is in
+`groupStructureSettleStep`.
 
 ## History Recording (commitVersion)
 

@@ -16,7 +16,8 @@ import { settleTransition } from "../../settle/settleTransition";
  * parentId / root membership / relative z-order, and grouping must compose
  * correctly through the LCA (lowest common ancestor) when nesting. Spans
  * GroupCommand, UngroupCommand, and the group's structure settle step
- * (groupStructureSettleStep) through the real executeCommand path.
+ * (groupStructureSettleStep): each command runs through executeCommand and is
+ * then settled (settleTransition).
  */
 describe("group → ungroup restores the flat structure", () => {
 	it("children return to the root with no parentId, replacing the group at its z position", () => {

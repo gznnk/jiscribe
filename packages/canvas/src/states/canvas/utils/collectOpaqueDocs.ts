@@ -12,8 +12,9 @@ import { readEndpointOwnerId } from "../../utils/readEndpointOwnerId";
  *   - an object whose type the canvas has no mapper for
  *   - a group with an opaque object anywhere below it: it is held whole,
  *     children included, so the state never holds a group whose document node
- *     has members the state lacks. Held this way out to the root, which is where
- *     every opaque doc then sits
+ *     has members the state lacks. Held this way out to the root, so the
+ *     outermost opaque doc of any nest sits in the root; the ones below it are
+ *     in the set too and go with it
  *   - a connector with an end on an object the state will not hold, since
  *     nothing could resolve where that end is
  *

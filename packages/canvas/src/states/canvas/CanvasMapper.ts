@@ -313,7 +313,8 @@ const buildCanvasState = (
 	// z-order as-is. The connector invariant (at least one endpoint is owned)
 	// is already guaranteed by checkSemantics at the boundary, so it is not
 	// re-checked here.
-	// The root is the one container an opaque object sits in (collectOpaqueDocs).
+	// The root is the one container an opaque object is placed in: any other is
+	// inside an opaque object held whole (collectOpaqueDocs).
 	// Its place shares the root's id list, which is complete by the time anything
 	// reads it.
 	const rootIds: string[] = [];

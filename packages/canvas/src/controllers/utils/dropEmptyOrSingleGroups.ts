@@ -28,12 +28,12 @@ const countGroupDepth = (
  * the previous state's, or a group the previous state did not hold) and that are
  * left with fewer than two, innermost first.
  */
-const collectSparseRegroupedIds = (
+const collectChangedGroupIdsBelowTwoMembers = (
 	state: CanvasControllerState,
 	previousState: CanvasControllerState,
 ): string[] => {
-	const sparseIds: string[] = [];
-	const collectIfSparse = (id: string): void => {
+	const groupIdsBelowTwoMembers: string[] = [];
+	const collectIfBelowTwoMembers = (id: string): void => {
 		const object = state.objects[id];
 		if (!isGroupState(object) || object.childIds.length >= 2) {
 			return;
@@ -45,7 +45,7 @@ const collectSparseRegroupedIds = (
 		) {
 			return;
 		}
-		sparseIds.push(id);
+		groupIdsBelowTwoMembers.push(id);
 	};
 	// While a drag holds the map as a copy-on-write view, every untouched id is
 	// the same reference in both maps, so only the overlay is read.
@@ -54,14 +54,17 @@ const collectSparseRegroupedIds = (
 		previousState.objects,
 	);
 	if (changedIds) {
-		changedIds.forEach(collectIfSparse);
+		changedIds.forEach(collectIfBelowTwoMembers);
 	} else {
-		Object.keys(state.objects).forEach(collectIfSparse);
+		Object.keys(state.objects).forEach(collectIfBelowTwoMembers);
 	}
 	const depthById = new Map(
-		sparseIds.map((id) => [id, countGroupDepth(id, state.objects)]),
+		groupIdsBelowTwoMembers.map((id) => [
+			id,
+			countGroupDepth(id, state.objects),
+		]),
 	);
-	return sparseIds.sort(
+	return groupIdsBelowTwoMembers.sort(
 		(leftId, rightId) =>
 			(depthById.get(rightId) ?? 0) - (depthById.get(leftId) ?? 0),
 	);
@@ -91,7 +94,8 @@ const collectSparseRegroupedIds = (
  *   `state` itself returns it unchanged
  * @param registries - What the multi-select frame resolves a selected
  *   connector's route through (createMultiSelectGroup)
- * @returns `state` itself when no group was left with fewer than two members
+ * @returns `state` itself when the transition changed the members of no group
+ *   it left with fewer than two
  */
 export const dropEmptyOrSingleGroups = (
 	state: CanvasControllerState,
@@ -101,8 +105,11 @@ export const dropEmptyOrSingleGroups = (
 	if (state.objects === previousState.objects) {
 		return state;
 	}
-	const sparseIds = collectSparseRegroupedIds(state, previousState);
-	if (sparseIds.length === 0) {
+	const groupIdsBelowTwoMembers = collectChangedGroupIdsBelowTwoMembers(
+		state,
+		previousState,
+	);
+	if (groupIdsBelowTwoMembers.length === 0) {
 		return state;
 	}
 
@@ -112,7 +119,7 @@ export const dropEmptyOrSingleGroups = (
 	/** Each dissolved group's id → the member that took its place. */
 	const successorIds = new Map<string, string>();
 	const removedIds = new Set<string>();
-	const pendingIds = new Set(sparseIds);
+	const pendingIds = new Set(groupIdsBelowTwoMembers);
 
 	const replaceInContainer = (
 		groupId: string,
