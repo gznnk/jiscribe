@@ -7,14 +7,17 @@ import {
 	twoRectsWithConnectorDoc,
 } from "./support/fixtures";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
+import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
+import { settleTransition } from "../../settle/settleTransition";
 
 /**
  * Group and ungroup are structural inverses: ungroup must restore the children's
  * parentId / root membership / relative z-order, and grouping must compose
  * correctly through the LCA (lowest common ancestor) when nesting. Spans
- * GroupCommand, UngroupCommand, and cleanupGroups through the real
- * executeCommand path.
+ * GroupCommand, UngroupCommand, and the group's structure settle step
+ * (groupStructureSettleStep): each command runs through executeCommand and is
+ * then settled (settleTransition).
  */
 describe("group → ungroup restores the flat structure", () => {
 	it("children return to the root with no parentId, replacing the group at its z position", () => {
@@ -114,10 +117,16 @@ describe("nested grouping composes and decomposes through the LCA", () => {
 
 		// Select the two children inside g1 and group them again: the LCA is g1,
 		// which is left holding a single child (the new group) and must be dissolved
-		// by cleanupGroups rather than survive as a pointless one-child wrapper.
-		const regrouped = runCommand(
-			{ ...inner, selection: selectionOf(["rect-1", "rect-2"]) },
-			"group",
+		// by the settling after the command rather than survive as a pointless
+		// one-child wrapper.
+		const reselected = {
+			...inner,
+			selection: selectionOf(["rect-1", "rect-2"]),
+		};
+		const regrouped = settleTransition(
+			runCommand(reselected, "group"),
+			reselected,
+			createTestRegistries(),
 		);
 		const newGroupId = regrouped.selection.objectIds[0];
 		expect(newGroupId).not.toBe(firstGroupId);

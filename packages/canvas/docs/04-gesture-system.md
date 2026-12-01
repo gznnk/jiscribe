@@ -118,8 +118,9 @@ no current path reaches, the text-edit actions that would write the document (a 
 mid-drag, which a history entry recorded then would keep as if it had been chosen. A draw drag
 leaves `mode` at `"draw"` until its `dragEnd`, which disarms the tool.
 
-`dragEnd`, `click` and `doubleClick` are the gesture close-out (`EVENT_CLOSE_OUT_TYPES`): each flattens the
-copy-on-write objects view and drops `drag`. The close-out never advances `commitVersion`;
+`dragEnd`, `click` and `doubleClick` are the gesture close-out (`EVENT_CLOSE_OUT_TYPES`): each drops `drag`, and
+the settling that follows in the reducer flattens the copy-on-write objects view
+([State Update Flow](./06-state-update-flow.md), "Settling"). The close-out never advances `commitVersion`;
 the handler that edited the document does, at the event that completes the edit (`commitEdit` — see
 [State Update Flow](./06-state-update-flow.md)). A drag writer advances it on its `dragEnd`, a click that
 edits — a style swatch, a stencil placed by a click — on that click. A click is part of the close-out

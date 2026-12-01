@@ -5,10 +5,7 @@ import type { GroupDoc } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import type { Point } from "@jiscribe/geometry";
 
 import type { CanvasState } from "./CanvasState";
-import type {
-	OpaqueObjectLoadedPlace,
-	OpaqueObjectPlacement,
-} from "./OpaqueObjectPlacement";
+import type { OpaqueObjectPlacement } from "./OpaqueObjectPlacement";
 import { collectOpaqueDocs } from "./utils/collectOpaqueDocs";
 import {
 	isSameJsonFieldsExcept,
@@ -41,10 +38,11 @@ import { calculateGroupOrientedBounds } from "../utils/calculateGroupOrientedBou
  * states-layer registries (docs/02-architecture.md).
  *
  * An object whose type `mapper` does not carry is not mapped: it is held aside
- * in `opaqueObjects` with where it sat, along with the groups and connectors that
- * cannot stand without it ({@link collectOpaqueDocs}), and {@link canvasToDoc}
- * writes it back unchanged. So nothing that reads `objects` meets it — it is not
- * drawn and cannot be selected — and no save loses it.
+ * in `opaqueObjects` with where it sat, along with the outermost group holding
+ * it, whole, and the connectors with an end on what is held
+ * ({@link collectOpaqueDocs}), and {@link canvasToDoc} writes it back unchanged.
+ * So nothing that reads `objects` meets it — it is not drawn and cannot be
+ * selected, nor is any object sharing a group with it — and no save loses it.
  *
  * @param doc - A doc that has passed `createCanvasParser` (see above); its tree order becomes the z-order
  * @param mapper - The per-canvas object mapper registry; an object of a type it does not carry is held
@@ -249,54 +247,12 @@ const buildCanvasState = (
 		return reuse.remeasure ? resizeToContent(liveState) : liveState;
 	};
 
-	// Maps one container's children in order, holding the opaque ones aside, and
-	// returns the ids of the mapped ones. Places are recorded only where something
-	// can use them — an opaque object, or a group that may hold one — and share the
-	// container's id list, which is complete by the time anything reads it.
-	const processSiblings = (
-		siblingDocs: readonly ObjectDoc[],
-		parentId: string | undefined,
-		outerPlaces: readonly OpaqueObjectLoadedPlace[],
-	): string[] => {
-		const knownSiblingIds: string[] = [];
-		siblingDocs.forEach((siblingDoc) => {
-			const isOpaque = opaqueDocs.has(siblingDoc);
-			const loadedPlaces =
-				opaqueDocs.size > 0 && (isOpaque || siblingDoc.type === "group")
-					? [
-							{
-								parentId,
-								knownSiblingIds,
-								precedingSiblingCount: knownSiblingIds.length,
-							},
-							...outerPlaces,
-						]
-					: outerPlaces;
-			if (isOpaque) {
-				if (
-					isSameAsReference &&
-					!isSameJsonValue(referenceNodes?.get(siblingDoc.id), siblingDoc)
-				) {
-					isSameAsReference = false;
-				}
-				opaqueObjects.push({
-					doc: siblingDoc as OpaqueObjectDoc,
-					loadedPlaces,
-				});
-				return;
-			}
-			knownSiblingIds.push(processObject(siblingDoc, parentId, loadedPlaces));
-		});
-		return knownSiblingIds;
-	};
-
 	// Recurse over the validated tree. It is finite and cannot encode a
 	// parent/child cycle, so no recursion guard is needed; ID uniqueness and
 	// reference integrity are the validator's responsibility. Returns the ID.
 	const processObject = (
 		objDoc: ObjectDoc,
 		parentId: string | undefined,
-		loadedPlaces: readonly OpaqueObjectLoadedPlace[],
 	): string => {
 		const reusableState = findReusableState(objDoc, parentId);
 		// For a group the slot is taken ahead of its children, so the map lists a
@@ -307,10 +263,10 @@ const buildCanvasState = (
 		}
 
 		// State holds children as a flat ID list; the nested Docs are recursed.
-		const childIds = processSiblings(
-			(objDoc as GroupDoc).children,
-			objDoc.id,
-			loadedPlaces,
+		// None of them is opaque: a group holding one is held aside whole
+		// (collectOpaqueDocs).
+		const childIds = (objDoc as GroupDoc).children.map((childDoc) =>
+			processObject(childDoc, objDoc.id),
 		);
 
 		// Kept whole only while every member is the live one, in the live order:
@@ -357,7 +313,30 @@ const buildCanvasState = (
 	// z-order as-is. The connector invariant (at least one endpoint is owned)
 	// is already guaranteed by checkSemantics at the boundary, so it is not
 	// re-checked here.
-	const rootIds = processSiblings(doc.root, undefined, []);
+	// The root is the one container an opaque object is placed in: any other is
+	// inside an opaque object held whole (collectOpaqueDocs).
+	// Its place shares the root's id list, which is complete by the time anything
+	// reads it.
+	const rootIds: string[] = [];
+	doc.root.forEach((rootDoc) => {
+		if (!opaqueDocs.has(rootDoc)) {
+			rootIds.push(processObject(rootDoc, undefined));
+			return;
+		}
+		if (
+			isSameAsReference &&
+			!isSameJsonValue(referenceNodes?.get(rootDoc.id), rootDoc)
+		) {
+			isSameAsReference = false;
+		}
+		opaqueObjects.push({
+			doc: rootDoc as OpaqueObjectDoc,
+			loadedPlace: {
+				knownSiblingIds: rootIds,
+				precedingSiblingCount: rootIds.length,
+			},
+		});
+	});
 
 	return {
 		state: {

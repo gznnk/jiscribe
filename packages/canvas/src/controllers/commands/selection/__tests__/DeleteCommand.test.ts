@@ -15,6 +15,7 @@ import { connectorLabelPartSelection } from "../../../selection/__tests__/suppor
 import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
 import { vertexPartSelection } from "../../../selection/__tests__/support/vertexPartSelection";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
+import { fitGroupFrames } from "../../../utils/fitGroupFrames";
 import { DeleteCommand } from "../DeleteCommand";
 
 const registries = createTestRegistries();
@@ -209,7 +210,7 @@ describe("DeleteCommand", () => {
 			expect(next.objects["r"]).toBe(other);
 		});
 
-		it("propagates the deletion to the bounds of the group the polyline sits in", () => {
+		it("leaves a frame the settling refits to the group the polyline sits in", () => {
 			const state = makeState({
 				selection: selectionOf(["p"], vertexPartSelection(2)),
 				objects: {
@@ -227,7 +228,10 @@ describe("DeleteCommand", () => {
 				rootIds: ["g"],
 			});
 			const next = DeleteCommand.execute(state, registries);
-			const group = next.objects["g"] as GroupState;
+			// What the reducer's frame step does after a command (groupFrameSettleStep).
+			const group = fitGroupFrames(next, state.objects).objects[
+				"g"
+			] as GroupState;
 			expect(group.cx).toBe(5);
 			expect(group.cy).toBe(5);
 			expect(group.width).toBe(10);

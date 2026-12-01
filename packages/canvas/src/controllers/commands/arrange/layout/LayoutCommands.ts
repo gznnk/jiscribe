@@ -7,7 +7,6 @@ import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
 import { reconcileConnectorVertices } from "../../../utils/reconcileConnectorVertices";
-import { updateAffectedGroupBounds } from "../../../utils/updateAffectedGroupBounds";
 import type { ExecutableCommand } from "../../CommandTypes";
 
 /** Directions offered as commands; the other two are left to the AI tool. */
@@ -50,7 +49,7 @@ const executeLayout = (
 	// (reconcileConnectorVerticesIfCommitted): the corners stored last time are the
 	// drawn ones, not the layout's.
 	const laidOut = reconcileConnectorVertices(
-		updateAffectedGroupBounds({ ...state, objects, rootIds }, writtenIds),
+		{ ...state, objects, rootIds },
 		registries,
 	);
 	if (

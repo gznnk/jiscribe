@@ -310,9 +310,9 @@ spells the lock as a property any more.
 
 Slider drags apply once per pointermove frame, so the walk writes through the #213
 `createCowObjects` view (O(changed) instead of an O(all objects) map spread).
-Materialization follows the standard split: the gesture route is flattened at
-`handleGesture`'s end-of-event choke point, and the `STYLE_INTENT` route, which
-bypasses `handleGesture`, materializes right after the write.
+The view is flattened by the settling ([State Update Flow](./06-state-update-flow.md),
+"Settling"), on the gesture route and the `STYLE_INTENT` route alike — except while a
+drag is open, where an uncommitted frame or preview stays a view for the drag to build on.
 
 ## What a type declares
 

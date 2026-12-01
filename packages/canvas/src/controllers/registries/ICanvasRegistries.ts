@@ -16,18 +16,20 @@ import type { ObjectLayoutContainerRegistry } from "../../states/registry/Object
 import type { ObjectMapperRegistry } from "../../states/registry/ObjectMapperRegistry";
 import type { CanvasControllerState } from "../CanvasTypes";
 import type { ObjectBehaviorRegistry } from "../gestures/registry/ObjectBehaviorRegistry";
+import type { SettleKind } from "../settle/settleKinds";
 import type { ObjectStyleRegistry } from "../style/tables/ObjectStyleRegistry";
 import type { StencilRegistry } from "../ui/objects/StencilRegistry";
 
 /**
  * The registry contract passed as an argument to the pure reducer/handler tree
  * (commands' `execute`/`canExecute`, gesture handlers' `handle`, `handleCommand`).
- * Exported as unstable, but all its members except `command` are also members of the
- * stable `CanvasRegistries`, which extends this type, so changing one changes that
- * public type too.
+ * Exported as unstable, but all its members except `command` and `settleStep` are
+ * also members of the stable `CanvasRegistries`, which extends this type, so
+ * changing one changes that public type too.
  *
- * `command` is described by an **inline structural shape** rather than the concrete
- * `CommandRegistry` / `Command`, so `CommandTypes` / `GestureHandlerTypes` can
+ * `command` and `settleStep` are described by **inline structural shapes** rather
+ * than the concrete `CommandRegistry` / `Command` and `SettleStepRegistry` /
+ * `SettleStep`, so `CommandTypes` / `GestureHandlerTypes` / `SettleStepTypes` can
  * reference this contract without it importing them back. The real class is checked
  * against that shape where a bundle is passed as an `ICanvasRegistries`. The
  * registries living in `rendering` are imported type-only, so no runtime edge is added.
@@ -99,6 +101,16 @@ export interface ICanvasRegistries {
 	 */
 	objectShapeStyleDefaults: ObjectShapeStyleDefaultsRegistry;
 
+	// --- Settling ---
+
+	/**
+	 * The steps the reducer settles every transition with (`settleTransition`),
+	 * in the inline shape described above.
+	 */
+	settleStep: {
+		stepsOf(kind: SettleKind): readonly SettleStepLike[];
+	};
+
 	// --- Commands / UI ---
 
 	/** Command lookup, in the inline shape described above. */
@@ -123,5 +135,18 @@ type CommandLike = {
 	execute?(
 		state: CanvasControllerState,
 		registries: ICanvasRegistries,
+	): CanvasControllerState;
+};
+
+/** The slice of a `SettleStep` the settling invokes (structural; not the `SettleStep` type). */
+type SettleStepLike = {
+	settle(
+		state: CanvasControllerState,
+		context: {
+			previousState: CanvasControllerState;
+			transitionResult: CanvasControllerState;
+			registries: ICanvasRegistries;
+			forceRemeasure: boolean;
+		},
 	): CanvasControllerState;
 };

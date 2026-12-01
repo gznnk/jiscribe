@@ -110,6 +110,9 @@ import {
 	placeTextSlotRegions,
 } from "../selection/partKinds/textSlotPartKind";
 import { createVertexPartKindDefinition } from "../selection/partKinds/vertexPartKind";
+import { connectorVerticesSettleStep } from "../settle/steps/connectorVerticesSettleStep";
+import { groupFrameSettleStep } from "../settle/steps/groupFrameSettleStep";
+import { groupStructureSettleStep } from "../settle/steps/groupStructureSettleStep";
 import { CONNECTOR_STYLE_TABLE } from "../style/tables/connectorStyleTable";
 import { coreStyleTable } from "../style/tables/coreStyleTable";
 import type { ObjectTransformHandles } from "../ui/controls/ObjectTransformHandlesRegistry";
@@ -230,6 +233,7 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		stateValidator: isValidGroupState,
 		component: () => null,
 		behavior: createFrameBehavior<GroupState>(),
+		settleSteps: [groupStructureSettleStep, groupFrameSettleStep],
 	}),
 
 	polygon: defineObject({
@@ -272,6 +276,7 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		// (applyObjectDefinition), which has the registries the label's box is
 		// routed through.
 		partKinds: [createVertexPartKindDefinition<ConnectorState>(0)],
+		settleSteps: [connectorVerticesSettleStep],
 		styleEntries: CONNECTOR_STYLE_TABLE,
 		menu: [
 			{
@@ -628,7 +633,7 @@ const createDerivedTextSlotPartKind = (
 /**
  * Registers a single object type described by `definition` across all registries
  * in the given bundle (mapper, component, part kinds, behavior, state validator,
- * menu, property panel), and optionally its factory / stencils.
+ * menu, property panel), and optionally its settle steps and factory / stencils.
  */
 export const applyObjectDefinition = (
 	registries: CanvasRegistries,
@@ -698,6 +703,9 @@ export const applyObjectDefinition = (
 							textStyleDefaults: bodyTextStyleDefaults,
 						}),
 		);
+	}
+	if (definition.settleSteps) {
+		registries.settleStep.registerAll(definition.settleSteps);
 	}
 	if (definition.svgDefs) {
 		registries.objectSvgDefs.register(type, definition.svgDefs);

@@ -109,8 +109,9 @@ StencilLibrary から運ぶプリセット、描画中の範囲）もすべて `
 メニューのスライダーがドラッグ中に objects へ書いている未確定のプレビュー値を、そこで記録した履歴が
 確定値として残してしまうのを防ぐ。描画ドラッグの間 `mode` は `"draw"` のままで、その `dragEnd` で解除される。
 
-ジェスチャーの締めは `dragEnd` / `click` / `doubleClick`（`EVENT_CLOSE_OUT_TYPES`）で、いずれも COW の
-objects ビューを平坦化し、`drag` を落とす。締めは `commitVersion` を進めない。進めるのは
+ジェスチャーの締めは `dragEnd` / `click` / `doubleClick`（`EVENT_CLOSE_OUT_TYPES`）で、いずれも `drag` を落とす。
+COW の objects ビューは、reducer が続けて走らせる確定が平坦化する
+（[状態更新フロー](./06-state-update-flow.ja.md) の「確定（settling）」）。締めは `commitVersion` を進めない。進めるのは
 doc を編集したハンドラ自身で、編集が完結するイベントで進める（`commitEdit`。[状態更新フロー](./06-state-update-flow.ja.md) 参照）。
 ドラッグの書き手は自分の `dragEnd` で、click で完結する編集（スタイルのスウォッチ、click で置くステンシル）は
 その click で進める。click が締めに含まれるのはそれ自体が 1 つのジェスチャーだからで、スウォッチが書き込む

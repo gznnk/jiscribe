@@ -151,6 +151,18 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   for a host to judge; while the page's fonts are still loading it measures
   once more after `document.fonts.ready`, so a heading is not measured in its
   fallback face.
+- **A type can settle values it derives from other objects.**
+  `ObjectTypeDefinition` takes `settleSteps`: steps the reducer runs after every
+  transition that edits, drag frames included, kind by kind in the order
+  `SETTLE_KINDS` holds (`structure`, `content`, `frame`, `dependents`, `view`).
+  The step's types — `SettleStep`, `SettleKind`, `SettleContext` — and
+  `SETTLE_KINDS` are on `@jiscribe/canvas/unstable` (and so
+  `@jiscribe/canvas-sdk`). A step naming another kind throws when the canvas is
+  built. Core's own settling now runs on the same steps: the content-sized
+  boxes and the selection are core's, the connector's vertices are the
+  built-in connector's step, and the frames of groups are the built-in group's. `CanvasRegistries` gains `settleStep`, the
+  registry the steps are kept in. Loading a document and an external sync are
+  not settled, as before.
 - **`diagnoseDoc` takes measurements of the bodies it cannot measure itself.**
   `diagnoseDoc(doc, { measuredSourceText })` (`@jiscribe/doc-tools`) judges a
   `"source"` body (the markdown card) from a `MeasuredSourceText` a browser
@@ -523,6 +535,37 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   its characters, and `setStyle` writes every caption field onto the label
   (`fontFamily` included) and drops what it wrote from the label's runs.
   `updateConnector` refuses a placement on a label holding no character.
+- **A group's frame is fitted to its children by one settle step after every
+  edit, and held still while a drag is under way.** The built-in group's
+  `frame` step fits every group above what an edit rewrote, added, removed or
+  moved to another parent, so a plugin's command or selection control needs
+  no call of its own, and the groups above a removed child are fitted too. A
+  drag leaves those frames as they were until its release, where they are
+  fitted against where the drag started; a plugin's selection control now
+  does the same, where it refitted the surrounding group on every frame (a
+  table's column dragged inside a group moves the group's outline on release).
+  A box re-measured from its content mid-drag still refits the groups above
+  it at once, and a single group being resized or rotated still fits its own
+  frame as it goes. A group whose frame already fits keeps the same object.
+- **A group an edit leaves with one member is dissolved, and one it leaves
+  empty is removed, after any edit.** This was done by Delete and Group alone;
+  it is now the built-in group's `structure` settle step, so cut, paste,
+  duplicate, a plugin's command or selection control and every other edit
+  that changes what a group holds settle the same way. The one member takes
+  the group's place in its parent (or the root), a rotated group included,
+  and the group's own `meta`, rotation, flips and aspect lock go with it; a
+  selected group passes its selection to that member. Only groups whose
+  members the edit changed are looked at, so a group a document loads with
+  one member stays until an edit changes what it holds — pasting or
+  duplicating a copy of one, or restacking its member, dissolves the copy or
+  the group. Loading a document, an external sync, undo and redo leave such a
+  group as it is.
+- **A group holding an object of a type the canvas does not know is no longer
+  drawn.** It was held aside only when every child was of an unknown type;
+  now one such object anywhere below a group holds the group aside whole, out
+  to the outermost group, with the known objects in it and the connectors
+  ending on them. Nothing is lost: saving writes the group back where it sat,
+  as it came.
 - **Breaking: a connector's label is a text slot, edited as a shape's text
   is.** Opening it, typing, styling the text and committing go through the
   same editor and the same commit as a shape's text; the label's own editor is
@@ -915,6 +958,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **SVG export keeps a text's underline and strikethrough through a part styled
+  on its own.** A part of a body styled by range was written with
+  `text-decoration="none"` when it set no decoration itself, so a line drawn
+  under or through the whole text broke off there. A part now keeps the
+  text's lines and adds its own, as the canvas and the PNG export draw it.
 - **Automatic layout keeps a connector's end on the drawn outline.** It chose
   where along a side an end sits as a share of the bounding box, so on a shape
   whose outline does not reach the whole side (a parallelogram's top and
