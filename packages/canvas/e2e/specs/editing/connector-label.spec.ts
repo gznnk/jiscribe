@@ -19,6 +19,7 @@ import { selectors } from "../../support/selectors";
  *   not carried over)
  * - A multi-line label has the same height before committing (the editor's
  *   real layout) and after committing (the measured line boxes)
+ * - A label ending in a newline draws its text where the editor drew it
  * - While editing, the canvas keeps drawing the label's box, styled as committed
  *   and sized from the text typed, under the editor, which paints none
  */
@@ -1074,6 +1075,57 @@ test.describe("connector label", () => {
 				{
 					message:
 						"the rendered height after commit should match the editing height",
+				},
+			)
+			.toBeLessThanOrEqual(HEIGHT_TOLERANCE_PX);
+	});
+
+	// The box counts a label's trailing empty line as a line; the drawn text has to
+	// give it a line box too, or the one line it does draw sits centred in a box
+	// a line taller and drops by half a line on commit.
+	test("keeps its text where the editor drew it when the label ends in a newline", async ({
+		canvas,
+	}) => {
+		const connectorId = await setupConnector(canvas);
+		await canvas.typeTextAt(await pointOnConnector(canvas, connectorId), "Q");
+		await canvas.page.keyboard.press("Enter");
+
+		const readGlyphTop = (rootSelector: string) =>
+			canvas.page.evaluate((selector) => {
+				const root = document.querySelector(selector);
+				if (!root) {
+					return null;
+				}
+				const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+				for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+					const index = (node.textContent ?? "").indexOf("Q");
+					if (index >= 0) {
+						const range = document.createRange();
+						range.setStart(node, index);
+						range.setEnd(node, index + 1);
+						return range.getBoundingClientRect().top;
+					}
+				}
+				return null;
+			}, rootSelector);
+
+		const editingTop = await readGlyphTop(
+			`${selectors.textEditor} [contenteditable="true"]`,
+		);
+		expect(editingTop).not.toBeNull();
+
+		await canvas.commitText();
+		await expect
+			.poll(
+				async () =>
+					Math.abs(
+						((await readGlyphTop(
+							`foreignObject[data-kind=connector][data-id="${connectorId}"]`,
+						)) ?? Number.NaN) - (editingTop ?? 0),
+					),
+				{
+					message:
+						"the committed label should draw its text where the editor drew it",
 				},
 			)
 			.toBeLessThanOrEqual(HEIGHT_TOLERANCE_PX);
