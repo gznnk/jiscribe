@@ -459,22 +459,23 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   written text kept.
 - **`features.text: "pathLabel"`: a caption placed along a path, the
   connector's text type.** `TextType` takes a sixth value, which
-  `ConnectorFeatures` declares: one plain string held in the doc's nested
-  `label`, beside its place on the path and the style of its box, and styled
-  with `fontColor`, `fontSize`, `fontFamily` and `fontWeight` alone
-  (`textStyleKeysOf("pathLabel")`). `isCaptionText`, `hasLabelFill` and
-  `isSingleBodyText` answer false for it, `acceptsTextEmphasisStyle` true. A
-  new predicate, `isPlainText` (`@jiscribe/doc`), answers whether a text type
-  holds a plain string alone and never styled runs: `"source"` and
-  `"pathLabel"`. `resolveDocDefinitions` and `applyObjectDefinition` refuse
+  `ConnectorFeatures` declares: one body held in the doc's nested `label`,
+  beside its place on the path and the style of its box, styled in runs as a
+  shape's body is and taking a caption's style fields, every slot field but
+  `verticalAlign` (`textStyleKeysOf("pathLabel")`). `isCaptionText`,
+  `hasLabelFill` and `isSingleBodyText` answer false for it,
+  `acceptsTextEmphasisStyle` true. A new predicate, `isPlainText`
+  (`@jiscribe/doc`), answers whether a text type holds a plain string alone and
+  never styled runs: `"source"` alone. `resolveDocDefinitions` and `applyObjectDefinition` refuse
   `"pathLabel"` on any type but `"connector"`, and a doc `textRegion` beside
   it; the schema generator refuses to build a `$def` for one. The connector's
   label text-style defaults are declared on its doc definition
   (`textSlotStyleDefaults`), and its label's `"textSlot"` part kind comes with
   the text type rather than being registered by type name. The derived menu
   and sidebar (`createDefaultMenu`, `createDefaultPropertyPanel`) offer an
-  alignment item or row only for a text type taking that field, so a
-  `"pathLabel"` text section holds the font items and the format alone.
+  alignment item or row only for a text type taking that field, and the
+  horizontal one alone for a type taking no `verticalAlign`, a `"pathLabel"`
+  text among them.
 - **`ObjectMenuSection.isShown`**, the ObjectMenu counterpart of
   `PropertyPanelSection.isShown`: `(selection: ObjectMenuSelection) => boolean`,
   `ObjectMenuSelection` being `Pick<ObjectMenuItemProps, "objects" |
@@ -486,7 +487,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   (`textContent`, `set:text:…`), which the connector answers for itself: an
   empty string takes the label away as Delete of the picked label does, its
   placement dropped and its style kept; any other string replaces the label's
-  text alone.
+  text alone, the characters it keeps keeping their runs. The label is read and
+  compared as its plain characters.
 - **`diagnoseDoc` warns about an arrowhead drawn over its line's bend**, and
   `jiscribe diagnose` with it. A head is drawn straight back along its end's
   segment, so where the line turns closer to the end than the head is long, the
@@ -535,6 +537,35 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 - **A host whose definitions leave out the group reads a `group` as an unknown
   type everywhere.** The doc-ops' lookups and the parser's stages before its
   checks walked into a `group` by its name whatever the definitions held.
+- **Breaking: a connector's label is styled in runs, and takes the rest of a
+  caption's typography.** `label.text` in a `.jis` is written as a shape's
+  `text` is, a string or the runs it is styled in (`ConnectorLabel.text` and the
+  slot's `text` on `ConnectorState` are `RichText`), and the label takes
+  `fontStyle`, `textDecoration` and `textAlign` beside `fontColor`,
+  `fontFamily`, `fontSize` and `fontWeight`: everything a caption takes, every
+  slot field but `verticalAlign`. Omitted, they read `"normal"`, `"none"` and
+  `"center"` (`CONNECTOR_LABEL_DEFAULTS`), so a label written before draws as it
+  did. The mapper normalizes the text both ways as it does a body's, so runs
+  styling nothing are the plain string and runs holding no character
+  (`[{ "text": "" }]`) are no label, which drops its `position` and `offset`;
+  every reader asks whether the label holds a character rather than whether it
+  is `""`. A label of runs is a document an earlier engine refuses. The parser
+  reports and drops a name unknown inside a label's runs, as it does one on the
+  label itself (`verticalAlign` among them). In the editor a stretch selected in the label is bolded,
+  italicised or coloured on its own as in a shape's text, the format row
+  offers italic, underline and strikethrough too, and the menu and the
+  sidebar carry a horizontal alignment item and row. The label is drawn in a
+  block inside its box (`foreignObject > LabelBox > block > runs`), which the
+  image export reads its runs from and the box's `text-align` off. The doc-ops
+  style a stretch of a connector's label (`setInlineTextStyle(s)`, ai-tools
+  `set_text_styles`) rather than refusing the connector, and refuse a
+  connector carrying no label with an error saying so; on a connector, the
+  text ops (`setText`, `setTexts`, `getText`, the stretch styling) take `slot`
+  omitted or `"label"` and refuse any other. `setText` keeps the runs of the
+  characters it leaves, `getText` and `listObjects` read a label of runs as
+  its characters, and `setStyle` writes every caption field onto the label
+  (`fontFamily` included) and drops what it wrote from the label's runs.
+  `updateConnector` refuses a placement on a label holding no character.
 - **Breaking: `docOps.setRotation` turns a group the way the canvas does.** A
   group's members turn about the centre of the group's frame by the difference
   between its new angle and its old one, each member's own angle growing by
@@ -609,8 +640,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   same editor and the same commit as a shape's text; the label's own editor is
   gone. The ObjectMenu stays up while the label is edited. `ConnectorState`
   holds the label as its one text slot `text.label`, in the shape the `.jis`
-  keeps its `label` (`ConnectorLabel`): the text, its `fontColor`,
-  `fontFamily`, `fontSize` and `fontWeight`, and the `position`, `offset`,
+  keeps its `label` (`ConnectorLabel`): the text, its typography (above), and
+  the `position`, `offset`,
   `fill`, `stroke`, `strokeWidth` and `strokeDashType`; `ConnectorState` has
   no `label` field. A connector copied in the old shape, with a `label` field
   of its own, is refused on paste. A document's `label: { text: "" }` holding nothing else reads as no
@@ -644,8 +675,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   of several selected types turns down is not offered, whichever type comes
   first; before, only the first type's `isShown` was asked, after the merge.
 - **The sidebar's format row draws only the formats the selection answers
-  for**: a format whose style intent no selected place takes (italic,
-  underline and strikethrough on a connector's label) has no button.
+  for**: a format whose style intent no selected place takes has no button.
 - **`resolveTextSlotIds` (`@jiscribe/canvas-sdk`) reaches the slots the type's
   `"textSlot"` kind lists** (`list`) with nothing picked or under a kind
   declaring no `textSlotIds`, rather than every key of the object's `text`,
@@ -1007,6 +1037,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   whose `parentId` named itself, or two objects naming each other, hung the
   tab for good; a root named twice, or also listed by a group, had its whole
   subtree moved again for each mention.
+- **A connector's label can be styled while it is still empty.** Opening a new
+  label for editing left the ObjectMenu an empty bar, and the properties
+  sidebar without its label rows, until the first character was typed. The
+  label's rows are now offered as soon as it is picked, and what is set before
+  typing is kept on the committed label.
 - **A text ending in a newline stays where it was typed once committed.** The
   box is sized for the empty line such a text ends in, and the editor draws
   that line, but the canvas did not, so a centred text moved half a line down

@@ -534,6 +534,24 @@ describe("validateDocKeys inside a connector", () => {
 		]);
 	});
 
+	it("reports a name inside a run of the label's text", () => {
+		expect(
+			keyPathsOf(
+				connectorDiagnostics({
+					label: { text: [{ text: "yes", fontWeight: "bold", zz: 1 }] },
+				}),
+			),
+		).toEqual([["label", "text", 0, "zz"]]);
+	});
+
+	it("reports the label's verticalAlign, the label taking no vertical alignment", () => {
+		expect(
+			keyPathsOf(
+				connectorDiagnostics({ label: { text: "yes", verticalAlign: "top" } }),
+			),
+		).toEqual([["label", "verticalAlign"]]);
+	});
+
 	it("reports a root `text`, the connector's path label being held in its `label`", () => {
 		expect(connectorDiagnostics({ text: "yes" })).toEqual([
 			{
@@ -564,6 +582,9 @@ describe("validateDocKeys inside a connector", () => {
 					fontFamily: "Noto Sans JP",
 					fontSize: 16,
 					fontWeight: "bold",
+					fontStyle: "italic",
+					textDecoration: "underline",
+					textAlign: "left",
 					fill: "#fff",
 					stroke: "#000",
 					strokeWidth: 1,

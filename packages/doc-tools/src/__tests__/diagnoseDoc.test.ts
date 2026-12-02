@@ -310,6 +310,23 @@ describe("diagnoseDoc", () => {
 			expect(diagnoseDoc(doc)).toEqual([]);
 		});
 
+		it("measures a label styled in runs with each run's own font, and names it by its characters", () => {
+			const doc = readFixture("labelFitting.jis.json");
+			const connector = doc.root[2] as CanvasDoc["root"][number] & {
+				label: { text: unknown };
+			};
+			// The fitting label as one run drawn twice as large: 285px wide.
+			connector.label.text = [
+				{ text: "マイクロタスク" },
+				{ text: "が尽きる", fontSize: 32 },
+			];
+			const diagnostics = diagnoseDoc(doc);
+			expect(diagnostics).toHaveLength(1);
+			expect(diagnostics[0].message).toMatch(
+				/^label "マイクロタスクが尽きる" is \d+(\.\d+)?px wide/,
+			);
+		});
+
 		it("passes over a label pushed off the path by an offset", () => {
 			const doc = docWithGap(120);
 			const connector = doc.root[2] as CanvasDoc["root"][number] & {

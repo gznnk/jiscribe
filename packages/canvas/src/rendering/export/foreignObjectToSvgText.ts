@@ -495,10 +495,12 @@ const createLabelBoxRect = (
  * Converts a connector label foreignObject into a `<g>` holding its box
  * `<rect>` (background + border) and its `<text>`.
  *
- * Unlike a text overlay the label is a single element (`foreignObject >
- * LabelBox`) that both paints the box and centers the text in it, so the
- * generic conversion cannot be used: it would find no content element, and it
- * draws no box.
+ * Expects the ConnectorLabel DOM contract (`foreignObject > LabelBox >
+ * LabelTextBlock > (text | one span per run)`): unlike a text overlay, the
+ * LabelBox both paints the box and carries the typography, its padding and
+ * `text-align` included, while the block inside it holds only the runs. The
+ * generic conversion cannot be used: it reads the typography and the inset off
+ * the inner element, and it draws no box.
  *
  * @param liveForeignObject - Label foreignObject in the live DOM (source of the
  *   computed box/text styles and of innerText)
@@ -513,12 +515,12 @@ export const connectorLabelToSvgGroup = (
 	measureContext: CanvasRenderingContext2D,
 ): SVGGElement | null => {
 	const labelBox = liveForeignObject.firstElementChild;
-	if (!labelBox) {
+	const textBlock = labelBox?.firstElementChild;
+	if (!labelBox || !textBlock) {
 		return null;
 	}
 
-	const content = readRenderedText(labelBox);
-	if (content === null) {
+	if (readRenderedText(textBlock) === null) {
 		return null;
 	}
 
@@ -537,9 +539,7 @@ export const connectorLabelToSvgGroup = (
 	const borderWidth = parsePxOr(boxStyle.borderTopWidth, 0);
 	group.appendChild(
 		createSvgText(
-			// A label carries one styling for the whole of it (its text slot holds
-			// plain text only), so it needs no runs of its own.
-			[{ text: content }],
+			readTextRuns(textBlock),
 			readSvgTextStyle(boxStyle, boxStyle.alignItems),
 			{
 				...geometry,

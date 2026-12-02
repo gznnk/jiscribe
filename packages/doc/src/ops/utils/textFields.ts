@@ -1,4 +1,5 @@
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
+import { CONNECTOR_LABEL_TEXT_SLOT_ID } from "../../model/objects/connector/ConnectorDoc";
 import { isRichText } from "../../model/objects/types/text/RichText";
 import { isTextRows } from "../../model/objects/types/text/TextSlot";
 import { isSingleBodyText } from "../../model/objects/types/text/TextType";
@@ -21,7 +22,7 @@ export const readTextSlots = (
  * Which slot of a keyed type an op works on: the one named, or the object's only
  * slot when `slot` is omitted.
  *
- * @param action - The verb the failure message reads with ("write" / "style" / "read")
+ * @param action - The verb the failure message reads with
  */
 export const requireTextSlotId = (
 	object: ObjectRecord,
@@ -40,15 +41,28 @@ export const requireTextSlotId = (
 	return targetSlotId;
 };
 
-/** A connector's label text; "" for a connector carrying no label. */
-export const readConnectorLabelText = (object: ObjectRecord): string => {
-	const label = object.label;
-	if (typeof label !== "object" || label === null) {
-		return "";
+/**
+ * The text slot id a connector answers to, checked: the label's, whether named
+ * or omitted. A connector has no other slot, so any other name is refused rather
+ * than read past.
+ *
+ * @param action - The verb the failure message reads with
+ */
+export const requireConnectorLabelSlot = (
+	id: string,
+	slot: string | undefined,
+	action: "write" | "style" | "read",
+): void => {
+	if (slot !== undefined && slot !== CONNECTOR_LABEL_TEXT_SLOT_ID) {
+		throw new DocOperationError(
+			`${id} is a connector, whose only text is its label: omit slot or pass "${CONNECTOR_LABEL_TEXT_SLOT_ID}" to ${action} it`,
+		);
 	}
-	const text = (label as Record<string, unknown>).text;
-	return typeof text === "string" ? text : "";
 };
+
+/** A connector's label text, styling dropped; "" for a connector carrying no label. */
+export const readConnectorLabelText = (object: ObjectRecord): string =>
+	readTextField(object.label);
 
 /**
  * The characters the `text` field of an object or of one of its slots holds, styling

@@ -162,6 +162,9 @@ const collectConnectorKeyPaths = (o: Record<string, unknown>): KeyPath[] => [
 		collectEndpointKeyPaths(o[endpointKey], [endpointKey]),
 	),
 	...collectUnknownKeyPaths(o.label, CONNECTOR_LABEL_KEYS, ["label"]),
+	...(isObject(o.label)
+		? collectRunKeyPaths(o.label.text, ["label", "text"])
+		: []),
 ];
 
 /** Unknown names inside a poly geometry's vertices. */

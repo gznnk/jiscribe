@@ -72,6 +72,22 @@ describe("formatMergeConflictMessage", () => {
 		);
 	});
 
+	it("names a connector by its label styled in runs, read as its characters", () => {
+		const theirs = doc([
+			{
+				type: "connector",
+				id: "c1",
+				label: {
+					text: [{ text: "呼び" }, { text: "出す", fontWeight: "bold" }],
+				},
+			},
+		]);
+
+		expect(describeDropped([changedOnBoth("c1")], [theirs])).toBe(
+			"「呼び出す」",
+		);
+	});
+
 	it("cuts a long text short, counting characters rather than code units", () => {
 		const theirs = doc([
 			{ type: "rect", id: "r1", text: "𠮷".repeat(20) },

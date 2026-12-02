@@ -9,6 +9,7 @@ import type {
 	ConnectorLabel,
 } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import { pickDefined } from "@jiscribe/doc/model/objects/utils/pickDefined";
+import { normalizeRichText } from "@jiscribe/doc/rules/text/rich/richText";
 
 import {
 	omitConnectorLabelPlacement,
@@ -32,22 +33,34 @@ const polyMapper = createPolyMapper<ConnectorDoc, ConnectorState>(
 );
 
 /**
+ * The label with its text in canonical form (normalizeRichText), as a body's is
+ * on either side of the mapper: runs that style nothing fold back into the plain
+ * string, and runs holding no character into `""`.
+ */
+const normalizeConnectorLabelText = (
+	label: ConnectorLabel,
+): ConnectorLabel => ({
+	...label,
+	text: normalizeRichText(label.text),
+});
+
+/**
  * The doc's `label` as the state's `text`: the one slot holding every field the
- * doc wrote, on a fresh object, an empty label without its placement (see
- * ConnectorState). The one place that conversion is written, which tests
- * building a connector state by hand go through too.
+ * doc wrote, on a fresh object, its text in canonical form, an empty label
+ * without its placement (see ConnectorState). The one place that conversion is
+ * written, which tests building a connector state by hand go through too.
  *
  * @param label - The doc's label; undefined (no label) gives the empty one, and
- *   one with empty text keeps its styles but not its `position` / `offset`
+ *   one whose text holds no character (`""`, or runs of `""`) keeps its styles but not its `position` / `offset`
  * @returns `text` holding the `label` slot (text "" when there is none), without the keys the doc leaves out
  */
 export const connectorLabelToState = (
 	label: ConnectorLabel | undefined,
 ): Pick<ConnectorState, "text"> => {
-	const slot: ConnectorLabel = {
+	const slot = normalizeConnectorLabelText({
 		text: "",
 		...(label && pickDefined(label, CONNECTOR_LABEL_KEYS)),
-	};
+	});
 	return {
 		text: {
 			[CONNECTOR_LABEL_TEXT_SLOT_ID]:
@@ -57,17 +70,20 @@ export const connectorLabelToState = (
 };
 
 /**
- * The doc's `label` read back off the slot, in the doc's own key order;
- * undefined for a label with no text and no other field, which is how the doc
- * says "no label".
+ * The doc's `label` read back off the slot, in the doc's own key order, its
+ * text in canonical form; undefined for a label with no text and no other
+ * field, which is how the doc says "no label".
  */
 const connectorLabelToDoc = (
 	state: Pick<ConnectorState, "text">,
 ): ConnectorLabel | undefined => {
-	const label = pickDefined(readConnectorLabel(state), CONNECTOR_LABEL_KEYS);
+	const label = normalizeConnectorLabelText({
+		text: "",
+		...pickDefined(readConnectorLabel(state), CONNECTOR_LABEL_KEYS),
+	});
 	return label.text === "" && Object.keys(label).length === 1
 		? undefined
-		: { text: "", ...label };
+		: label;
 };
 
 /**

@@ -2,6 +2,7 @@ import {
 	CONNECTOR_LABEL_DEFAULTS,
 	type ConnectorLabel,
 } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
+import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
 import { calcTextBlockSize } from "@jiscribe/doc/rules/text/block/calcTextBlockSize";
 import type { TextMeasureFont } from "@jiscribe/doc/rules/text/measure/TextMeasureFont";
 import type { Point, Rect } from "@jiscribe/geometry";
@@ -21,13 +22,13 @@ export type ConnectorLabelBox = { width: number; height: number };
  * label runs alongside its connector rather than stacking up over it. Nothing
  * wraps, which is what lets the height follow from the lines alone.
  *
- * @param text - The label; an empty one still yields the minimum box, which is what the editor opens on
- * @param font - Font the label is drawn with; a family other than the drawn one skews the width
+ * @param text - The label, runs included; an empty one still yields the minimum box, which is what the editor opens on
+ * @param font - Font the label is drawn with, which each run overrides where it sets a field; a family other than the drawn one skews the width
  * @param borderWidth - Stroke of the label's own border in world units, added on all four sides because the border-box eats into the inner area; 0 for a borderless label
  * @returns The box size in world units, padding and border included
  */
 export const calcConnectorLabelBox = (
-	text: string,
+	text: RichText,
 	font: ConnectorLabelFont,
 	borderWidth = 0,
 ): ConnectorLabelBox => {
@@ -46,14 +47,20 @@ export const calcConnectorLabelBox = (
  * {@link calcConnectorLabelRect}.
  *
  * @param label - The label's slot (`ConnectorState.text.label`); an omitted
- *   `fontFamily` / `fontSize` / `fontWeight` falls back to
- *   CONNECTOR_LABEL_DEFAULTS, an omitted `strokeWidth` means no border, and
- *   empty text still yields the minimum box
+ *   `fontFamily` / `fontSize` / `fontWeight` / `fontStyle` falls back to
+ *   CONNECTOR_LABEL_DEFAULTS, each run's own font overrides it for its
+ *   characters, an omitted `strokeWidth` means no border, and empty text still
+ *   yields the minimum box
  */
 export const resolveConnectorLabelBox = (
 	label: Pick<
 		ConnectorLabel,
-		"text" | "fontSize" | "fontFamily" | "fontWeight" | "strokeWidth"
+		| "text"
+		| "fontSize"
+		| "fontFamily"
+		| "fontWeight"
+		| "fontStyle"
+		| "strokeWidth"
 	>,
 ): ConnectorLabelBox =>
 	calcConnectorLabelBox(
@@ -62,6 +69,7 @@ export const resolveConnectorLabelBox = (
 			fontSize: label.fontSize ?? CONNECTOR_LABEL_DEFAULTS.fontSize,
 			fontFamily: label.fontFamily ?? CONNECTOR_LABEL_DEFAULTS.fontFamily,
 			fontWeight: label.fontWeight ?? CONNECTOR_LABEL_DEFAULTS.fontWeight,
+			fontStyle: label.fontStyle ?? CONNECTOR_LABEL_DEFAULTS.fontStyle,
 		},
 		label.strokeWidth ?? 0,
 	);

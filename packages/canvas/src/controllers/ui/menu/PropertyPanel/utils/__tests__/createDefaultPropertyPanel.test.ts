@@ -189,7 +189,7 @@ describe("createDefaultPropertyPanel", () => {
 		]);
 	});
 
-	it("offers a path label no alignment row, its text taking none", () => {
+	it("offers a path label the alignment row, as a caption", () => {
 		const sections = createDefaultPropertyPanel(
 			features({
 				type: "connector",
@@ -206,6 +206,7 @@ describe("createDefaultPropertyPanel", () => {
 			"fontSize",
 			"fontColor",
 			"textFormat",
+			"textAlign",
 		]);
 	});
 

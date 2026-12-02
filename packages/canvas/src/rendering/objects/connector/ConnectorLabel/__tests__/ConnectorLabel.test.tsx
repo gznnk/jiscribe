@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type React from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -160,6 +161,105 @@ describe("ConnectorLabel legibility", () => {
 		expect(hiddenElement).toBe(shownElement);
 		expect(hiddenElement?.getAttribute("display")).toBe("none");
 
+		act(() => root.unmount());
+	});
+});
+
+describe("ConnectorLabel text", () => {
+	const renderLabel = (
+		props: Partial<React.ComponentProps<typeof ConnectorLabel>>,
+	) => {
+		const container = document.createElement("div");
+		const root = createRoot(container);
+		act(() =>
+			root.render(
+				<svg>
+					<ConnectorLabel
+						id="connector-1"
+						anchor={LABEL_ANCHOR}
+						text="label"
+						{...props}
+					/>
+				</svg>,
+			),
+		);
+		return {
+			labelBox: container.querySelector<HTMLElement>("foreignObject > div")!,
+			unmount: () => act(() => root.unmount()),
+		};
+	};
+
+	it("centers its lines when no alignment is given", () => {
+		const label = renderLabel({});
+		expect(label.labelBox.style.textAlign).toBe("center");
+		label.unmount();
+	});
+
+	it("aligns its lines as its textAlign says, on the box", () => {
+		const label = renderLabel({ textAlign: "left" });
+		expect(label.labelBox.style.textAlign).toBe("left");
+		label.unmount();
+	});
+
+	it("draws its runs in one block inside the box, one span per run", () => {
+		const label = renderLabel({
+			text: [{ text: "on " }, { text: "failure", fontWeight: "bold" }],
+			fontStyle: "italic",
+			textDecoration: "underline",
+		});
+		expect(label.labelBox.style.fontStyle).toBe("italic");
+		expect(label.labelBox.style.textDecoration).toBe("underline");
+		expect(label.labelBox.children).toHaveLength(1);
+		const textBlock = label.labelBox.firstElementChild as HTMLElement;
+		const runSpans = [...textBlock.children] as HTMLElement[];
+		expect(runSpans.map((span) => span.textContent)).toEqual([
+			"on ",
+			"failure",
+		]);
+		expect(runSpans[1].style.fontWeight).toBe("bold");
+		label.unmount();
+	});
+
+	it("draws nothing for runs holding no character", () => {
+		const container = document.createElement("div");
+		const root = createRoot(container);
+		act(() =>
+			root.render(
+				<svg>
+					<ConnectorLabel
+						id="connector-1"
+						anchor={LABEL_ANCHOR}
+						text={[{ text: "", fontWeight: "bold" }]}
+					/>
+				</svg>,
+			),
+		);
+		expect(container.querySelector("foreignObject")).toBeNull();
+		act(() => root.unmount());
+	});
+
+	it("stays shown while a run drawn larger than the label is legible", () => {
+		const zoomStore = createCanvasZoomStore(0.3);
+		const container = document.createElement("div");
+		const root = createRoot(container);
+		act(() =>
+			root.render(
+				<CanvasZoomStoreContext value={zoomStore}>
+					<svg>
+						<ConnectorLabel
+							id="connector-1"
+							anchor={LABEL_ANCHOR}
+							text={[{ text: "a" }, { text: "B", fontSize: 40 }]}
+							fontSize={12}
+						/>
+					</svg>
+				</CanvasZoomStoreContext>,
+			),
+		);
+		// 12 × 0.3 = 3.6px alone, but 40 × 0.3 = 12px for the larger run.
+		expect(
+			container.querySelector("foreignObject")?.hasAttribute("display"),
+		).toBe(false);
 		act(() => root.unmount());
 	});
 });

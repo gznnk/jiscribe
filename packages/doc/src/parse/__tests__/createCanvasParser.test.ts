@@ -737,6 +737,41 @@ describe("parse: the staged pipeline", () => {
 			}
 		});
 
+		it("takes the unknown properties of a label's runs and a label's verticalAlign out of ok.doc", () => {
+			const result = parse(
+				text(
+					validDoc([
+						rect("r1"),
+						connector({
+							label: {
+								text: [
+									{ text: "ye", fontWeight: "bold", zz: 1 },
+									{ text: "s" },
+								],
+								verticalAlign: "top",
+							},
+						}),
+					]),
+				),
+			);
+			expect(result.kind).toBe("ok");
+			if (result.kind === "ok") {
+				expect(result.doc.root[1]).toEqual(
+					connector({
+						label: {
+							text: [{ text: "ye", fontWeight: "bold" }, { text: "s" }],
+						},
+					}),
+				);
+				expect(
+					result.warnings.map((warning) => warning.unknownKeyPath),
+				).toEqual([
+					["label", "verticalAlign"],
+					["label", "text", 0, "zz"],
+				]);
+			}
+		});
+
 		it("takes a waypoint's unknown property out of ok.doc, keeping its coordinates", () => {
 			const result = parse(
 				text(

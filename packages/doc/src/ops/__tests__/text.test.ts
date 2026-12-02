@@ -120,16 +120,76 @@ describe("setText", () => {
 		expect(readObject(doc, "rect-1").text).toBe("Payment failed");
 	});
 
-	it("refuses a connector, whose label is styled as a whole", () => {
+	it("styles a stretch of a connector's label in runs", () => {
 		const doc = twoConnectedRects();
 		docOps.setText(doc, "connector-1", "on failure");
+
+		docOps.setInlineTextStyle(doc, "connector-1", {
+			match: "failure",
+			fontWeight: "bold",
+			slot: "label",
+		});
+
+		expect(readObject(doc, "connector-1").label).toEqual({
+			text: [{ text: "on " }, { text: "failure", fontWeight: "bold" }],
+		});
+		expectValid(doc);
+	});
+
+	it("refuses a connector carrying no label as such, not as a missing stretch", () => {
+		const doc = twoConnectedRects();
+		readObject(doc, "connector-1").label = { text: [{ text: "" }] };
 
 		expect(() =>
 			docOps.setInlineTextStyle(doc, "connector-1", {
 				match: "failure",
 				fontWeight: "bold",
 			}),
-		).toThrow(DocOperationError);
+		).toThrow(
+			"connector-1 is a connector carrying no label, so there is no text to style: give it one with setText first",
+		);
+	});
+
+	it("refuses a slot other than the label on a connector, in every text op", () => {
+		const doc = twoConnectedRects();
+		docOps.setText(doc, "connector-1", "on failure");
+		const message = (action: string) =>
+			`connector-1 is a connector, whose only text is its label: omit slot or pass "label" to ${action} it`;
+
+		expect(() =>
+			docOps.setInlineTextStyle(doc, "connector-1", {
+				match: "failure",
+				fontWeight: "bold",
+				slot: "body",
+			}),
+		).toThrow(message("style"));
+		expect(() => docOps.setText(doc, "connector-1", "x", "body")).toThrow(
+			message("write"),
+		);
+		expect(() =>
+			docOps.setTexts(doc, [{ id: "connector-1", text: "x", slot: "body" }]),
+		).toThrow(message("write"));
+		expect(() => docOps.getText(doc, "connector-1", "body")).toThrow(
+			message("read"),
+		);
+		expect(readObject(doc, "connector-1").label).toEqual({
+			text: "on failure",
+		});
+	});
+
+	it("keeps the styling of the characters a rewrite of a connector's label leaves in place", () => {
+		const doc = twoConnectedRects();
+		readObject(doc, "connector-1").label = {
+			text: [{ text: "on " }, { text: "failure", fontWeight: "bold" }],
+			position: 0.25,
+		};
+
+		docOps.setText(doc, "connector-1", "on failure!", "label");
+
+		expect(readObject(doc, "connector-1").label).toEqual({
+			text: [{ text: "on " }, { text: "failure!", fontWeight: "bold" }],
+			position: 0.25,
+		});
 	});
 
 	it("keeps the styling of the characters a rewrite leaves in place", () => {
@@ -366,6 +426,11 @@ describe("getText", () => {
 
 		docOps.setText(doc, "connector-1", "on failure");
 		expect(docOps.getText(doc, "connector-1")).toBe("on failure");
+
+		readObject(doc, "connector-1").label = {
+			text: [{ text: "on " }, { text: "failure", fontWeight: "bold" }],
+		};
+		expect(docOps.getText(doc, "connector-1", "label")).toBe("on failure");
 	});
 
 	it("reads a named slot, rows joined one per line", () => {
