@@ -454,7 +454,7 @@ const redrawContainerConnectors = (
  * the settling after the command fits them (groupFrameSettleStep).
  *
  * @param graphs - From resolveLayoutScope; their nodes must not overlap
- * @returns The new object map and root ids (`state.rootIds` itself when nothing at the root was restacked), the ids of every object written, and the ids of the groups whose children were restacked
+ * @returns The new object map and root ids (`state.rootIds` itself when nothing at the root was restacked), the ids of every object written, and the ids of the parents whose children were restacked
  */
 export const applyLayoutResult = (
 	state: CanvasControllerState,
@@ -465,7 +465,7 @@ export const applyLayoutResult = (
 	objects: Record<string, ObjectState>;
 	rootIds: string[];
 	writtenIds: string[];
-	restackedGroupIds: string[];
+	restackedParentIds: string[];
 } => {
 	const objects = { ...state.objects };
 	const takenEnds: TakenEnd[] = [];
@@ -483,10 +483,10 @@ export const applyLayoutResult = (
 	writtenIds.push(
 		...redrawContainerConnectors(state, graphs, objects, takenEnds, registries),
 	);
-	const { rootIds, restackedGroupIds } = restackUnderLabelTexts(
+	const { rootIds, restackedParentIds } = restackUnderLabelTexts(
 		state.rootIds,
 		objects,
 		laidOutGraphs.flatMap(({ underLabelTexts }) => underLabelTexts),
 	);
-	return { objects, rootIds, writtenIds, restackedGroupIds };
+	return { objects, rootIds, writtenIds, restackedParentIds };
 };

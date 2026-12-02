@@ -43,7 +43,7 @@ export const restackUnderLabelTexts = (
 	connectors: readonly ConnectorUnderLabelText[],
 ): {
 	rootIds: string[];
-	restackedGroupIds: string[];
+	restackedParentIds: string[];
 	restackedConnectorIds: string[];
 } => {
 	// Keyed by the parent's id, the root under undefined.
@@ -65,7 +65,7 @@ export const restackUnderLabelTexts = (
 		}
 	}
 	let restackedRootIds = rootIds;
-	const restackedGroupIds: string[] = [];
+	const restackedParentIds: string[] = [];
 	const restackedConnectorIds: string[] = [];
 	for (const [parentId, requests] of requestsByParentId) {
 		if (parentId === undefined) {
@@ -84,13 +84,13 @@ export const restackUnderLabelTexts = (
 		if (movedIds.length > 0) {
 			const restacked: ParentState = { ...parent, childIds: orderedIds };
 			objects[parentId] = restacked;
-			restackedGroupIds.push(parentId);
+			restackedParentIds.push(parentId);
 			restackedConnectorIds.push(...movedIds);
 		}
 	}
 	return {
 		rootIds: restackedRootIds,
-		restackedGroupIds,
+		restackedParentIds,
 		restackedConnectorIds,
 	};
 };

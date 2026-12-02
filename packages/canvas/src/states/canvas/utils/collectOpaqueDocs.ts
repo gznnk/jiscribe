@@ -38,7 +38,12 @@ export const collectOpaqueDocs = (
 			opaqueDocs.add(objectDoc);
 			return true;
 		}
-		const childResults = readChildDocs(objectDoc, isParentType).map(classify);
+		const childDocs = readChildDocs(objectDoc, isParentType);
+		if (childDocs.length === 0) {
+			return false;
+		}
+		// Every child is classified, an opaque one ahead of the rest included.
+		const childResults = childDocs.map(classify);
 		if (childResults.some((isOpaque) => isOpaque)) {
 			opaqueDocs.add(objectDoc);
 			return true;

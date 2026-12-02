@@ -997,6 +997,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **A paste whose objects do not form a tree is refused.** A pasted group
+  listing one object twice, two groups sharing an object, or a listed object
+  whose `parentId` names another group was let through; a few dozen nested
+  groups each listing the next twice made every walk down the pasted tree take
+  exponential time and froze the tab. Each object may now be listed once, by
+  one parent.
 - **A text ending in a newline stays where it was typed once committed.** The
   box is sized for the empty line such a text ends in, and the editor draws
   that line, but the canvas did not, so a centred text moved half a line down

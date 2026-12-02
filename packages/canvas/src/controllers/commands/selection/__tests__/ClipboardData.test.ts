@@ -236,15 +236,71 @@ describe("isClipboardData", () => {
 			expect(isClipboardData(data)).toBe(false);
 		});
 
-		it("non-cyclic nested groups (a DAG) are true", () => {
-			// even if g1 and g2 share the same child r1, it passes as long as it's not cyclic.
+		it("non-cyclic nested groups are true", () => {
 			const objects = {
 				r1: rect("r1"),
-				g2: group("g2", ["r1"]),
-				g1: group("g1", ["g2", "r1"]),
+				r2: rect("r2"),
+				g2: group("g2", ["r1", "r2"]),
+				r3: rect("r3"),
+				g1: group("g1", ["g2", "r3"]),
 			};
 			const data = baseClipboard(objects, ["g1"]);
 			expect(isClipboardData(data)).toBe(true);
+		});
+	});
+
+	describe("one parent per child", () => {
+		it("is false when one group lists the same child twice", () => {
+			const objects = { r1: rect("r1"), g1: group("g1", ["r1", "r1"]) };
+			const data = baseClipboard(objects, ["g1"]);
+			expect(isClipboardData(data)).toBe(false);
+		});
+
+		it("is false when two groups share a child, though nothing is cyclic", () => {
+			const objects = {
+				r1: rect("r1"),
+				r2: rect("r2"),
+				g2: group("g2", ["r1", "r2"]),
+				g1: group("g1", ["g2", "r1"]),
+			};
+			const data = baseClipboard(objects, ["g1"]);
+			expect(isClipboardData(data)).toBe(false);
+		});
+
+		it("is false when a listed child's parentId names another object", () => {
+			const objects = {
+				r1: { ...rect("r1"), parentId: "g2" },
+				r2: rect("r2"),
+				g1: group("g1", ["r1", "r2"]),
+				g2: group("g2", ["g1", "r3"]),
+				r3: rect("r3"),
+			};
+			const data = baseClipboard(objects, ["g2"]);
+			expect(isClipboardData(data)).toBe(false);
+		});
+
+		it("is true when each listed child's parentId names the group listing it", () => {
+			const objects = {
+				r1: { ...rect("r1"), parentId: "g1" },
+				r2: { ...rect("r2"), parentId: "g1" },
+				g1: group("g1", ["r1", "r2"]),
+			};
+			const data = baseClipboard(objects, ["g1"]);
+			expect(isClipboardData(data)).toBe(true);
+		});
+
+		it("refuses 30 nested groups each listing the next twice, without walking 2^30 paths", () => {
+			const objects: Record<string, unknown> = { r1: rect("r1") };
+			const depth = 30;
+			for (let level = 0; level < depth; level++) {
+				const nextId = level === depth - 1 ? "r1" : `g${level + 1}`;
+				objects[`g${level}`] = group(`g${level}`, [nextId, nextId]);
+			}
+			const data = baseClipboard(objects, ["g0"]);
+
+			const startedAt = performance.now();
+			expect(isClipboardData(data)).toBe(false);
+			expect(performance.now() - startedAt).toBeLessThan(1000);
 		});
 	});
 });

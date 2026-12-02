@@ -35,8 +35,13 @@ export type ClipboardData = {
 /**
  * Type guard for {@link ClipboardData}. Treats the value as untrusted input and validates
  * type, version, per-object schema, key↔id consistency, `childIds` only on a type
- * declaring children, referential self-containment, and acyclicity of childIds before
- * accepting it.
+ * declaring children, referential self-containment, one parent per child and acyclicity
+ * of childIds before accepting it.
+ *
+ * What the code after it may assume of an accepted payload: every id it names is a key
+ * of `objects`; the objects form a forest through `childIds`, each object listed by at
+ * most one parent and at most once, with no cycle, so a walk down the tree visits each
+ * object once; a listed child carrying `parentId` names the parent listing it.
  *
  * `objectStateValidator` and `objectMapper` are the canvas's own registries, passed
  * in so this untrusted-input guard reads no module-level singleton (#165).
@@ -110,6 +115,13 @@ export const isClipboardData = (
 		return false;
 	}
 
+	// One parent per child: a parent listing a child twice, or two parents sharing one, lets a
+	// payload of a few dozen nested parents each naming the next twice make every walk down the
+	// tree (moveObjectTree and the like) exponential in the nesting depth, freezing the tab.
+	if (!hasOneParentPerChild(objects)) {
+		return false;
+	}
+
 	// Acyclicity: cyclic childIds (self-references / mutual references) injected from an untrusted
 	// clipboard cause infinite recursion in recursive consumers (ObjectsRenderer's rendering,
 	// createMultiSelectGroup's bounds computation, hasSelectedDescendants' selection check, etc.),
@@ -155,7 +167,34 @@ function isSelfContained(
 }
 
 /**
- * Verifies that the graph formed by childIds is acyclic (a DAG).
+ * Verifies that no id appears in `childIds` more than once across the whole payload — neither
+ * twice in one parent nor under two parents — and that a listed child carrying `parentId`
+ * names the parent listing it: cloneObjects carries `parentId` over as it is, so a mismatch
+ * would leave the pasted child named by one parent and pointing at another. One pass over
+ * every `childIds`.
+ */
+function hasOneParentPerChild(objects: Record<string, unknown>): boolean {
+	const listedChildIds = new Set<string>();
+	for (const [parentId, obj] of Object.entries(objects)) {
+		if (!isParentState(obj)) {
+			continue;
+		}
+		for (const childId of obj.childIds) {
+			if (listedChildIds.has(childId)) {
+				return false;
+			}
+			listedChildIds.add(childId);
+			const child = objects[childId] as Record<string, unknown>;
+			if (child.parentId !== undefined && child.parentId !== parentId) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+/**
+ * Verifies that the graph formed by childIds is acyclic.
  * Existence of referenced targets is already verified by isSelfContained, so here we only
  * check for cycles. Reaching a node that is currently being visited (VISITING) again is treated
  * as a cycle. Since each node is not revisited after being finalized (VISITED), the validation

@@ -13,10 +13,10 @@ export type ParentState = ObjectState & {
 /**
  * Whether a state holds child objects, by its structure alone: a `childIds`
  * array, whatever the type. A state is built by the canvas for registered types
- * only, and a plugin's type cannot name `childIds` among its fields
- * (checkPluginObjectDefinition), so no other state carries one; data from outside
- * the canvas (the clipboard) is not a state until it has been checked against the
- * declarations.
+ * only, and the mapper registry throws when a type not declaring children maps
+ * to a state carrying `childIds` (ObjectMapperRegistry.register), so no other
+ * state carries one; data from outside the canvas (the clipboard) is not a state
+ * until it has been checked against the declarations.
  *
  * @param value - The state to test; an empty `childIds` array still counts
  */
