@@ -996,6 +996,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **A connector's label can be styled while it is still empty.** Opening a new
+  label for editing left the ObjectMenu an empty bar, and the properties
+  sidebar without its label rows, until the first character was typed. The
+  label's rows are now offered as soon as it is picked, and what is set before
+  typing is kept on the committed label.
 - **A text ending in a newline stays where it was typed once committed.** The
   box is sized for the empty line such a text ends in, and the editor draws
   that line, but the canvas did not, so a centred text moved half a line down

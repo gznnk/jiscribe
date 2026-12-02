@@ -404,6 +404,33 @@ test.describe("connector label", () => {
 			.toBeLessThanOrEqual(TOLERANCE_PX);
 	});
 
+	test("offers the label's styling while a new label is still empty, and keeps what is set", async ({
+		canvas,
+	}) => {
+		const connectorId = await setupConnector(canvas);
+		const onLine = await pointOnConnector(canvas, connectorId);
+
+		// Opened and nothing typed yet: the label's items are the menu's whole content.
+		await canvas.typeTextAt(onLine, "");
+		await expect(
+			canvas.page.locator(selectors.objectMenuToggle("label-bg-color")),
+		).toBeVisible();
+		await expect(
+			canvas.page.locator(selectors.objectMenuToggle("font-size")),
+		).toBeVisible();
+
+		await canvas.openObjectMenu("label-bg-color");
+		await canvas.page.click(selectors.objectMenuSet("label.fill", "#dc2626"));
+		await canvas.textEditorSurface().focus();
+		await canvas.page.keyboard.type("Yes");
+		await canvas.commitText();
+
+		await expect(labelBoxOf(canvas, connectorId)).toHaveCSS(
+			"background-color",
+			"rgb(220, 38, 38)",
+		);
+	});
+
 	test("changes the label background color from the styling UI (label.fill)", async ({
 		canvas,
 	}) => {
