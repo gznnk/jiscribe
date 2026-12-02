@@ -1,4 +1,8 @@
-import { FlowFeatures } from "@jiscribe/doc/model/objects/primitives/FlowDoc";
+import {
+	calcFlowMinWidth,
+	FlowFeatures,
+} from "@jiscribe/doc/model/objects/primitives/FlowDoc";
+import { readFlowFrame } from "@jiscribe/doc/rules/flow/readFlowFrame";
 import type { Prettify } from "@jiscribe/utility-types";
 
 import type { ObjectState } from "../../base/ObjectState";
@@ -88,3 +92,14 @@ export const findEnclosingFlow = (
 	}
 	return undefined;
 };
+
+/**
+ * The `minWidth` a flow's state carries: what its padding in effect leaves room
+ * for (calcFlowMinWidth), the default padding when it states none. What the
+ * mapper writes and what a pasted state must hold (isValidFlowState).
+ *
+ * @param flow - A flow's doc or state; only `padding` is read
+ */
+export const readFlowMinWidth = (
+	flow: Readonly<Record<string, unknown>>,
+): number => calcFlowMinWidth(readFlowFrame(flow).padding);

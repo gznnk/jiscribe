@@ -9,7 +9,7 @@ import {
 	FlowFeatures,
 } from "@jiscribe/doc/model/objects/primitives/FlowDoc";
 
-import { readFlowMinWidth } from "./FlowMapper";
+import { readFlowMinWidth } from "./FlowState";
 import type { ObjectStateValidator } from "../../../registry/ObjectStateValidatorRegistry";
 import {
 	hasValidIdAndType,

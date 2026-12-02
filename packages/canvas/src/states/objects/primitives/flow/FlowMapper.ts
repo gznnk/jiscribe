@@ -1,15 +1,11 @@
 import { calcFlowDocBounds } from "@jiscribe/doc/definitions/builtin/flow/calcFlowDocBounds";
 import type { FlowDoc } from "@jiscribe/doc/model/objects/primitives/FlowDoc";
-import {
-	calcFlowMinWidth,
-	FlowFeatures,
-} from "@jiscribe/doc/model/objects/primitives/FlowDoc";
-import { readFlowFrame } from "@jiscribe/doc/rules/flow/readFlowFrame";
+import { FlowFeatures } from "@jiscribe/doc/model/objects/primitives/FlowDoc";
 import { roundDocRect } from "@jiscribe/doc/rules/rounding/roundDocNumbers";
 import { collectStyleKeys } from "@jiscribe/doc/rules/style/collectStyleKeys";
 import { convertFrameToRect, convertRectToFrame } from "@jiscribe/geometry";
 
-import type { FlowState } from "./FlowState";
+import { readFlowMinWidth, type FlowState } from "./FlowState";
 import type {
 	DocToStateMapper,
 	StateToDocMapper,
@@ -23,17 +19,6 @@ const FLOW_STYLE_KEYS = collectStyleKeys(FlowFeatures);
 
 /** The spacing fields a flow passes as they are when the doc states them. */
 const FLOW_SPACING_KEYS = ["padding", "gap"] as const;
-
-/**
- * The `minWidth` a flow's state carries: what its padding in effect leaves room
- * for (calcFlowMinWidth), the default padding when it states none. What the
- * mapper writes and what a pasted state must hold (isValidFlowState).
- *
- * @param flow - A flow's doc or state; only `padding` is read
- */
-export const readFlowMinWidth = (
-	flow: Readonly<Record<string, unknown>>,
-): number => calcFlowMinWidth(readFlowFrame(flow).padding);
 
 /**
  * Converts FlowDoc to FlowState. The children are CanvasMapper's to map. The box
