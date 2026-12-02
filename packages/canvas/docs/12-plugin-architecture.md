@@ -470,8 +470,8 @@ a `"pathLabel"` type — the connector alone, refused for any other — the labe
 own kind, which places it along the routed path; declaring
 `"textSlot"` yourself replaces that one rather than colliding with it; spread
 `createTextSlotPartKindDefinition()` to keep what core derives and add
-only what it cannot (the table adds a `range`, a `delete` and the fill to its
-`styleIntentKinds`), and pass it `region` / `regions` to place the slots.
+only what it cannot (the table adds a `range`, a `delete`, a `copy` and a
+`paste`, and the fill to its `styleIntentKinds`), and pass it `region` / `regions` to place the slots.
 Either way core wraps the registered kind's `region` / `regions` with the
 whole-box fallback and the vertical basis, so a slot is outlined where it is
 drawn and edited.
@@ -555,6 +555,46 @@ so a color or a bold chosen with a row picked lands on that row's cells, and the
 menu offers the text and background controls, without the table declaring any
 text style kind of its own. `fillOpacity` is not among them, being the table
 background's alone, so its row is hidden under any pick.
+
+Two more bear on the clipboard:
+
+- `copy` — what Copy and Cut put on the clipboard while parts of the kind are
+  picked: `{ text, data?, html? }` (`ObjectPartClipboardContent`), `text` going to the
+  system clipboard as text/plain, `html` beside it as text/html for spreadsheets
+  and other applications reading styled tables (up to `PART_CLIPBOARD_MAX_BYTES`),
+  and `data` kept for a paste back into the same
+  type, written beside the text in a format of jiscribe's own that other tabs,
+  windows and hosts read (Chromium-based browsers, up to `PART_CLIPBOARD_MAX_BYTES`
+  of JSON) — and
+  that any other application or page can read too. It is handed the pick as `ObjectPartPick` — the `ranges` as the selection
+  holds them, the last the active one, and the `partIds` they cover. `data` has to
+  come through a JSON round trip unchanged. Cut then empties the same parts
+  through `delete`, keeping the pick while `list` names the same parts as before,
+  and copies alone for a kind declaring no `delete`. Null refuses: Copy and Cut do
+  nothing. Omitted, they act on the object as a whole
+- `paste` — writes the clipboard into the object at the pick, handed
+  `ObjectPartPasteContent`: the copy's `data` (and the kind it came from, as
+  `sourcePartKind`) when the system clipboard carries a copy from the same type in
+  jiscribe's format, or still holds the text a copy from the same type on this
+  screen wrote; otherwise the text of another application, when it is not
+  empty, with the clipboard's text/html as `html` (or, for this screen's copy that
+  gave no `data`, the copy's own `html`). The `data` may come from another screen or any page writing that format,
+  so the kind validates it before reading it; the `html` is untrusted markup, to be
+  parsed inertly (`DOMParser`) and never inserted into the page. It returns `{ object, pickedRanges? }`, the ranges to pick afterwards
+  (omitted keeps the pick), and the object is settled like a part deletion in one
+  undo step. Null refuses. Omitted, or with canvas objects on the clipboard, Paste
+  pastes objects
+
+The table's cells declare both: the picked rectangle is copied as tab-separated
+text a spreadsheet pastes, as an HTML table carrying each cell's fill, weight,
+style, decoration, text color and alignment, and as the cells themselves — runs,
+typography and fill — for a paste into a table. A paste of text replaces the text,
+each cell keeping its own formatting under whatever of those six the `html` beside
+the text gives it (a spreadsheet's white fill and black text, its defaults, left
+out). A paste
+is written from the active range's upper-left cell, rows and columns appended for
+what runs past the table, and one value pasted over several cells fills them all.
+Its `row` and `column` declare neither, so Copy over a track pick copies the table.
 
 A kind's name is an identifier (a letter, then letters, digits, `_` or `-`), so
 the first `:` separates it from the id in the `<kind>:<partId>` address a part's

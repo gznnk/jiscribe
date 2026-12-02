@@ -12,7 +12,7 @@ import type { MovePreview } from "../rendering/layers/content/MovePreview";
 import type { ConnectorLabelBox } from "../rendering/objects/connector/geometry/label/connectorLabelLayout";
 import type { Viewport } from "../rendering/Viewport";
 import type { CanvasState } from "../states/canvas/CanvasState";
-import type { ClipboardData } from "./commands/selection/ClipboardData";
+import type { InternalClipboard } from "./commands/selection/InternalClipboard";
 import type { CanvasSelection } from "./selection/CanvasSelection";
 import type { Stencil } from "./ui/objects/Stencil";
 import type { ObjectState } from "../states/objects/base/ObjectState";
@@ -807,10 +807,11 @@ export type CanvasControllerState = CanvasState & {
 	multiSelectGroup: GroupState | null;
 
 	/**
-	 * Set synchronously by CopyCommand regardless of whether the navigator.clipboard write
+	 * Set synchronously by Copy and Cut regardless of whether the navigator.clipboard write
 	 * succeeds, so paste still works when navigator.clipboard is unavailable after a Cut.
+	 * Objects, or the content a part kind's `copy` gave back (InternalClipboard).
 	 */
-	internalClipboard: ClipboardData | null;
+	internalClipboard: InternalClipboard | null;
 
 	/**
 	 * Previous Duplicate or Paste (both write it), for move-aware offset calculation: on the

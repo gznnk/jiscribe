@@ -31,7 +31,8 @@ test.describe("driver: context menu", () => {
 	});
 
 	// The paste callback item runs through React's onClick rather than a gesture,
-	// but PASTE makes handlePaste set contextMenuPosition to null, so the menu closes.
+	// but PASTE_CLIPBOARD makes handleClipboardPaste set contextMenuPosition to null,
+	// so the menu closes.
 	test("adds an object and closes the menu on a callback item (paste)", async ({
 		canvas,
 	}) => {

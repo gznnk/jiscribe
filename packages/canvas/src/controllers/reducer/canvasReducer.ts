@@ -17,7 +17,7 @@ import { calcViewportToRevealActivePart } from "../utils/calcViewportToRevealAct
 import { extendPastLastTextSlot } from "../utils/extendPastLastTextSlot";
 import { isSameCamera } from "../utils/isSameCamera";
 import { pruneMovePreview } from "../utils/pruneMovePreview";
-import { handlePaste } from "./handlers/handlePaste";
+import { handleClipboardPaste } from "./handlers/handleClipboardPaste";
 import {
 	canApplyTransformProperty,
 	handleTransformPropertyUpdate,
@@ -599,13 +599,13 @@ const reduceCanvasAction = (
 			});
 		}
 
-		case "PASTE": {
+		case "PASTE_CLIPBOARD": {
 			// Paste is a command executed by callback, so it misses the mid-drag
 			// refusal in handleCommand and takes the same one here.
 			if (state.drag !== null) {
 				return UNCHANGED;
 			}
-			return settled(handlePaste(state, action.data, registries), {
+			return settled(handleClipboardPaste(state, action, registries), {
 				afterSettling: (settledState) =>
 					recordHistoryIfNeeded(settledState, state),
 			});
@@ -654,13 +654,6 @@ const reduceCanvasAction = (
 					// cancellable gets a case of its own above.
 					return UNCHANGED;
 			}
-		}
-
-		case "CLOSE_CONTEXT_MENU": {
-			if (state.contextMenuPosition === null) {
-				return UNCHANGED;
-			}
-			return unsettled({ ...state, contextMenuPosition: null });
 		}
 
 		case "CLOSE_MODAL": {

@@ -71,13 +71,35 @@ recording and collapsing.
 ## Clipboard: copy / cut / paste / duplicate
 
 `copy` / `cut` write the selection to the internal clipboard (the state's `internalClipboard`), and `useClipboardWrite`
-writes that out to the system clipboard. `paste` reads the system clipboard (falling back to the internal clipboard when
-it cannot be read or is invalid) and applies the content via the `PASTE` action (`useClipboardPaste` → `handlePaste`).
-`duplicate` clones the selection without going through the clipboard.
+writes that out to the system clipboard. `paste` reads the system clipboard and hands what it holds to the reducer in the
+`PASTE_CLIPBOARD` action (`useClipboardPaste` → `handleClipboardPaste`), which decides what to paste against the selection
+and the internal clipboard as they stand: the canvas objects the system clipboard holds (`handlePaste`); else the
+internal clipboard's objects when it cannot be read or holds other text. `duplicate` clones the selection without going
+through the clipboard.
+
+With parts picked inside one object whose kind declares `copy` / `paste` (`ObjectPartKindDefinition`; the table's cells
+do), the three act on the parts instead. `copy` puts the kind's content on the internal clipboard as parts, its `text`
+going to the system clipboard (a table writes tab-separated values), its `html` beside it as text/html (a table writes
+an HTML table a spreadsheet reads the formatting from) and its `data` in a format of jiscribe's
+own with the copy's id beside it (`commands/selection/PartClipboardFormat.ts`), where the browser takes one
+(Chromium-based); `html` and the `data` JSON are each written only up to `PART_CLIPBOARD_MAX_BYTES`, and a browser
+refusing jiscribe's formats is written the text and the text/html alone, then the text alone;
+`cut` copies and then empties the parts through the kind's `delete`, keeping the pick while the kind's `list`
+is unchanged. `paste` hands the kind the copy's `data` when the system clipboard carries parts of the same type in that
+format (copied on another screen; a paste reads the payload and the text/html only when the copy id is not the internal
+clipboard's, the text/html only while parts of a kind declaring `paste` are picked, and parses the payload only when a
+picked part kind's `paste` is asked), else when the internal clipboard holds parts of the same type and the system
+clipboard still holds the text that copy wrote (with the copy's `html` when it gave no `data`), else other text with the
+system clipboard's text/html as `html` — asked for unsanitized, so a spreadsheet's `<style>` comes with it where the
+browser allows — and its write is settled like a part deletion in one
+undo step. Every way a paste ends, the one pasting nothing included, closes the context menu.
 
 > **Validating untrusted input**: JSON coming from outside via the clipboard cannot be trusted, so it is validated
 > at the paste boundary (see "Defense at the boundary" in [Design Philosophy](./01-design-philosophy.md)).
 > `useClipboardPaste` passes the JSON it read through `isClipboardData` (`commands/selection/ClipboardData.ts`, which
-> validates each object with the `ObjectStateValidatorRegistry`) and does not take anything that fails. `handlePaste`
+> validates each object with the `ObjectStateValidatorRegistry`) and does not take anything that fails. Copied parts in
+> jiscribe's own format are taken only within a size limit, as a version 1 payload whose text is the item's text/plain
+> (`parseClipboardParts`); their `data` is the receiving part kind's to validate, and so is the text/html, handed
+> over unparsed within the same size limit for the kind to parse inertly (`DOMParser`, never into the page). `handlePaste`
 > re-stamps each pasted object's `features` from the canvas's own registry instead of trusting the carried value.
 > Related issues: **#40 / #46**.

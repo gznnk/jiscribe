@@ -113,7 +113,14 @@ describe("canvasReducer: groups left with fewer than two members", () => {
 		const clipboard = copied.internalClipboard;
 		expect(clipboard).not.toBeNull();
 
-		const pasted = dispatch(copied, { type: "PASTE", data: clipboard! });
+		// A null text stands for an unreadable OS clipboard: the internal copy is pasted.
+		const pasted = dispatch(copied, {
+			type: "PASTE_CLIPBOARD",
+			text: null,
+			objects: null,
+			partsJson: null,
+			html: null,
+		});
 
 		const pastedIds = pasted.rootIds.slice(copied.rootIds.length);
 		expect(pastedIds).toHaveLength(1);

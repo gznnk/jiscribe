@@ -251,6 +251,11 @@ export type {
 	ObjectPartPlacementContext,
 	ObjectPartPlacementTransform,
 } from "./rendering/objects/registry/ObjectPartKindRegistry";
+export type {
+	ObjectPartClipboardContent,
+	ObjectPartPasteContent,
+	ObjectPartPick,
+} from "./rendering/objects/registry/ObjectPartClipboardTypes";
 // The `data-part` a text slot's element carries: a shape that draws one hit
 // region per slot marks each region with it, which is how a click picks that
 // slot and a double click opens it for editing.

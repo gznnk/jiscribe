@@ -69,13 +69,34 @@ Command パターンで一元管理するしくみ。
 ## クリップボード：copy / cut / paste / duplicate
 
 `copy` / `cut` は選択を内部クリップボード（state の `internalClipboard`）へ書き、`useClipboardWrite` が
-それをシステムクリップボードへ書き出す。`paste` はシステムクリップボードを読み出し（読めないか不正なら
-内部クリップボードを使う）、`PASTE` アクションで適用する（`useClipboardPaste` → `handlePaste`）。
-`duplicate` はクリップボードを介さずに選択を複製する。
+それをシステムクリップボードへ書き出す。`paste` はシステムクリップボードを読み出し、その中身を
+`PASTE_CLIPBOARD` アクションで reducer に渡す（`useClipboardPaste` → `handleClipboardPaste`）。何を貼るかは
+その時点の選択と内部クリップボードで決める: システムクリップボードの図形（`handlePaste`）、それが読めないか
+他の文字なら内部クリップボードの図形。`duplicate` はクリップボードを介さずに選択を複製する。
+
+1 つのオブジェクトの中で部品を選んでいて、その種別が `copy` / `paste` を宣言している
+（`ObjectPartKindDefinition`。表のセルがそう）なら、3 つは部品に対して働く。`copy` は種別の返す中身を
+部品として内部クリップボードへ書き、その `text` がシステムクリップボードへ行く（表はタブ区切り）。`html` は
+text/html として並べて書く（表は、スプレッドシートが書式を読み取る HTML の表を書く）。`data` は
+ブラウザが受け付ければ（Chromium 系）、jiscribe 専用の形式
+（`commands/selection/PartClipboardFormat.ts`）でコピーの id と共に同じシステムクリップボードに並べて書く。
+`html` と `data` の JSON は、それぞれ `PART_CLIPBOARD_MAX_BYTES` 以下のときだけ書く。jiscribe 専用の形式を
+受け付けないブラウザには文字と text/html だけを、それも駄目なら文字だけを書く。`cut` は
+コピーしてから種別の `delete` で部品を空にし、種別の `list` が変わらなければ部品の選択を残す。`paste` は、
+システムクリップボードがその形式で同じ型の部品を持っていれば（別の画面のコピー。中身と text/html はコピーの id が内部
+クリップボードのものでないときだけ読み、text/html は `paste` を宣言する種別の部品を選んでいる間だけ読み、中身は選んだ部品の種別の `paste` を呼ぶときだけ解析する）その `data` を、そうでなく内部クリップボードが同じ型の部品を持ち、システムクリップボードがそのコピーの書いた文字の
+ままならコピーの `data`（`data` の無いコピーなら `html`）を、どちらでもなければ文字とシステムクリップボードの
+text/html（`html`。スプレッドシートの `<style>` も付いてくるよう、ブラウザが許す範囲でサニタイズせずに読む）を
+種別に渡し、その書き込みは部品の削除と同じく 1 回の
+undo にまとめて確定する。貼り付けは、何も貼らない場合も含め、
+どの経路でもコンテキストメニューを閉じる。
 
 > **untrusted 入力の検証**: クリップボード経由で外部から入る JSON は信頼できないため、貼り付けの
 > 境界で検証する（[設計思想](./01-design-philosophy.ja.md) の「境界での防御」）。`useClipboardPaste` は
 > 読み出した JSON を `isClipboardData`（`commands/selection/ClipboardData.ts`。各オブジェクトを
-> `ObjectStateValidatorRegistry` で検証する）に通し、通らないものは採らない。`handlePaste` は貼り付ける
+> `ObjectStateValidatorRegistry` で検証する）に通し、通らないものは採らない。jiscribe 専用の形式の部品は、
+> 大きさの上限内で、version 1 の形をしていて文字が同じ項目の text/plain と一致するものだけを採る
+> （`parseClipboardParts`）。その `data` の検証は受け取る部品の種別が行う。text/html も同じ大きさの上限内で
+> 解析せずに渡し、種別が生きた文書に入れずに（`DOMParser` で）解析する。`handlePaste` は貼り付ける
 > オブジェクトの `features` を、運ばれてきた値ではなく自キャンバスのレジストリから付け直す。
 > 関連 issue: **#40 / #46**。

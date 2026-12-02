@@ -17,6 +17,8 @@ import { tableDefinition } from "./definition";
  * column takes it (the `row` / `column` part definitions' `delete`). It also
  * carries the four cell steps, taking the bare arrows from the built-in nudge
  * while a cell is picked. Each command carries its own wording per locale.
+ * Copy, Cut and Paste over a cell pick need no command of their own: the cell
+ * part declares what they mean (`copy` / `paste` in ./definition).
  */
 export const tablePlugin: CanvasPlugin = {
 	id: "table-shape",

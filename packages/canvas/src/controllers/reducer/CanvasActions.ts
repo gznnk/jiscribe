@@ -364,11 +364,34 @@ export type MetaPropertyUpdateAction = {
 };
 
 /**
- * Paste action - applies clipboard data to canvas state
+ * Paste action - what the OS clipboard held when a paste was asked for
+ * (useClipboardPaste). What it pastes — those objects, the parts a picked part
+ * kind writes, or the internal clipboard — is decided against the selection and
+ * the internal clipboard as they stand when it is reduced (handleClipboardPaste).
  */
-export type PasteAction = {
-	type: "PASTE";
-	data: ClipboardData;
+export type PasteClipboardAction = {
+	type: "PASTE_CLIPBOARD";
+	/** The clipboard's text/plain, or null when it could not be read. */
+	text: string | null;
+	/** The canvas objects `text` carries, already validated (isClipboardData); null for any other text. */
+	objects: ClipboardData | null;
+	/**
+	 * The PART_CLIPBOARD_FORMAT payload the OS clipboard carries beside `text`,
+	 * unparsed: it is parsed and checked (parseClipboardParts) only when a
+	 * picked part kind's `paste` is asked. Null when there is none, it is over
+	 * PART_CLIPBOARD_MAX_BYTES or could not be read, and when it was left unread
+	 * because its copy id named the internal clipboard's copy, which the paste
+	 * then hands over from memory.
+	 */
+	partsJson: string | null;
+	/**
+	 * The text/html the OS clipboard carries beside `text`, unparsed: handed to
+	 * a picked part kind's `paste` as ObjectPartPasteContent.html when the paste
+	 * carries text from elsewhere. Null when there is none, it is over
+	 * PART_CLIPBOARD_MAX_BYTES or could not be read, and when it was left unread
+	 * as `partsJson` is, its copy being the internal clipboard's.
+	 */
+	html: string | null;
 };
 
 /**
@@ -378,15 +401,6 @@ export type PasteAction = {
  */
 export type RemeasureTextAction = {
 	type: "REMEASURE_TEXT";
-};
-
-/**
- * Close context menu action - clears the context menu without any other change.
- * Used by callback menu items (e.g. paste with empty clipboard) that bypass the
- * gesture system and would otherwise leave the menu open.
- */
-export type CloseContextMenuAction = {
-	type: "CLOSE_CONTEXT_MENU";
 };
 
 /**
@@ -439,9 +453,8 @@ export type CanvasAction =
 	| TransformPropertyUpdateAction
 	| DocumentPropertyUpdateAction
 	| MetaPropertyUpdateAction
-	| PasteAction
+	| PasteClipboardAction
 	| RemeasureTextAction
-	| CloseContextMenuAction
 	| CloseModalAction
 	| CloseOtherShapesPopoverAction
 	| CancelDragAction;

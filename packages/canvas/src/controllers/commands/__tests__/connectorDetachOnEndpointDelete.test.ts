@@ -9,6 +9,7 @@ import {
 	twoRectsWithConnectorDoc,
 } from "./support/fixtures";
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
+import { readCopiedObjects } from "../../__tests__/support/readCopiedObjects";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 
@@ -87,8 +88,8 @@ describe("connectors never dangle after endpoint deletion", () => {
 		// Clipboard side: only the cut shape. The connector's other endpoint is not
 		// in the selection, so copying it would break the clipboard's
 		// self-containment (isClipboardData would reject it on paste).
-		expect(after.internalClipboard?.rootIds).toEqual(["rect-2"]);
-		expect(after.internalClipboard?.objects["conn-1"]).toBeUndefined();
+		expect(readCopiedObjects(after).rootIds).toEqual(["rect-2"]);
+		expect(readCopiedObjects(after).objects["conn-1"]).toBeUndefined();
 	});
 
 	it("deleting a group cascades to its descendants and detaches their connectors", () => {
