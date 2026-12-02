@@ -144,6 +144,7 @@ export type {
 export { isRichText, isTextRun } from "./model/objects/types/text/RichText";
 export {
 	clearInlineStyleFromRuns,
+	isEmptyRichText,
 	normalizeRichText,
 	remapRichText,
 	richTextToPlain,

@@ -5,7 +5,7 @@ import {
 import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
 import type { TextAlign } from "@jiscribe/doc/model/objects/types/text/TextAlign";
 import {
-	richTextLength,
+	isEmptyRichText,
 	richTextMaxFontSize,
 } from "@jiscribe/doc/rules/text/rich/richText";
 import type { Point } from "@jiscribe/geometry";
@@ -123,7 +123,7 @@ const ConnectorLabelComponent: React.FC<ConnectorLabelProps> = ({
 	const isLegible =
 		useIsTextLegible(richTextMaxFontSize(text, fontSize)) || isEditing;
 
-	if (richTextLength(text) === 0 && !isEditing) {
+	if (isEmptyRichText(text) && !isEditing) {
 		return null;
 	}
 

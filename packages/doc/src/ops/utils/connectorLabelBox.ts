@@ -3,14 +3,14 @@ import {
 	type ConnectorDoc,
 } from "../../model/objects/connector/ConnectorDoc";
 import { calcTextBlockSize } from "../../rules/text/block/calcTextBlockSize";
-import { richTextLength } from "../../rules/text/rich/richText";
+import { isEmptyRichText } from "../../rules/text/rich/richText";
 
 /** The box a connector's label is drawn in (see calcTextBlockSize), or undefined without a label. */
 export const measureLabelBox = (
 	connector: ConnectorDoc,
 ): { width: number; height: number } | undefined => {
 	const { label } = connector;
-	if (label === undefined || richTextLength(label.text) === 0) {
+	if (label === undefined || isEmptyRichText(label.text)) {
 		return undefined;
 	}
 	const border = (label.strokeWidth ?? 0) * 2;

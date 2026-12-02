@@ -2,7 +2,7 @@ import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSl
 import { hasLabelFill } from "@jiscribe/doc/model/objects/types/text/TextType";
 import type { ObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectShapeStyleDefaultsRegistry";
 import { readTextMeasurementGeneration } from "@jiscribe/doc/rules/text/measure/textMeasurementSlot";
-import { richTextToPlain } from "@jiscribe/doc/rules/text/rich/richText";
+import { isEmptyRichText } from "@jiscribe/doc/rules/text/rich/richText";
 import { readTextSlotContent } from "@jiscribe/doc/rules/text/slot/textSlotContent";
 import {
 	calcAffineTransformedPoint,
@@ -189,7 +189,7 @@ const resolveCaptionCenter = (
 	const bodySlot = captioned.text?.[BODY_TEXT_SLOT_ID];
 	const center =
 		bodySlot === undefined ||
-		richTextToPlain(readTextSlotContent(bodySlot.text)) === ""
+		isEmptyRichText(readTextSlotContent(bodySlot.text))
 			? null
 			: calcCaptionCenter(captioned, textSlotKind);
 	captionCenterCache.set(obj, { measurementGeneration, textSlotKind, center });

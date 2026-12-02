@@ -1,6 +1,6 @@
 import {
 	isSameRichText,
-	richTextToPlain,
+	isEmptyRichText,
 } from "@jiscribe/doc/rules/text/rich/richText";
 
 import { applySlotFieldsAlongsideText } from "./applySlotFieldsAlongsideText";
@@ -73,7 +73,7 @@ function commitTextSlot(
 		readRichTextSlot(slots, slotId),
 	);
 	const appliesSlotFields =
-		slotFieldsAlongsideText !== undefined && richTextToPlain(nextText) !== "";
+		slotFieldsAlongsideText !== undefined && !isEmptyRichText(nextText);
 	if (isTextUnchanged && !appliesSlotFields) {
 		return clearTextEdit(state);
 	}

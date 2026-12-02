@@ -15,6 +15,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Added
 
+- **`isEmptyRichText` from `@jiscribe/doc`.** Whether a `RichText` holds no
+  character (`""`, `[]`, or runs whose texts are all empty) without building the
+  flattened string; a lone `"\n"` is not empty.
 - **`routeConnectors`: redraw the connectors without moving a shape.** The
   doc-op (`DocOps.routeConnectors`, the ai-tools `route_connectors`) gives each
   connector between two shapes the sides and the right-angled route that go

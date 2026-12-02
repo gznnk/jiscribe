@@ -5,7 +5,7 @@ import {
 } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import type { ConnectorRouting } from "@jiscribe/doc/model/objects/types/ConnectorRouting";
 import type { EndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
-import { richTextLength } from "@jiscribe/doc/rules/text/rich/richText";
+import { isEmptyRichText } from "@jiscribe/doc/rules/text/rich/richText";
 
 import type { CreateObjectState } from "../types/CreateObjectState";
 
@@ -56,7 +56,7 @@ export const readConnectorLabel = (
  */
 export const hasConnectorLabelText = (
 	connector: Pick<ConnectorState, "text">,
-): boolean => richTextLength(readConnectorLabel(connector).text) > 0;
+): boolean => !isEmptyRichText(readConnectorLabel(connector).text);
 
 /**
  * The label without its placement, the form an empty label is held in (see

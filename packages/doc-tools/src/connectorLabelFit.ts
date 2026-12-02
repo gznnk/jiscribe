@@ -1,5 +1,5 @@
 import type { ObjectDoc, RichText } from "@jiscribe/doc";
-import { isRichText, richTextToPlain } from "@jiscribe/doc";
+import { isEmptyRichText, isRichText, richTextToPlain } from "@jiscribe/doc";
 import type { TextMeasureFont } from "@jiscribe/doc/unstable";
 import { CONNECTOR_LABEL_DEFAULTS } from "@jiscribe/doc/unstable";
 import type { Rect } from "@jiscribe/geometry";
@@ -159,7 +159,7 @@ export const resolveConnectorLabel = (
 	if (
 		label === undefined ||
 		!isRichText(label.text) ||
-		richTextToPlain(label.text) === ""
+		isEmptyRichText(label.text)
 	) {
 		return null;
 	}

@@ -2,7 +2,7 @@ import type { TextSlot } from "@jiscribe/doc/model/objects/types/text/TextSlot";
 import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
 import {
 	richTextMaxFontSize,
-	richTextToPlain,
+	isEmptyRichText,
 } from "@jiscribe/doc/rules/text/rich/richText";
 import { readTextSlotContent } from "@jiscribe/doc/rules/text/slot/textSlotContent";
 import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/rules/text/style/textStyleFallback";
@@ -62,7 +62,7 @@ const LabelTextFillComponent: React.FC<LabelTextFillProps> = ({
 		richTextMaxFontSize(text, style.fontSize ?? TEXT_STYLE_FALLBACK.fontSize),
 	);
 
-	if (richTextToPlain(text) === "") {
+	if (isEmptyRichText(text)) {
 		return null;
 	}
 
