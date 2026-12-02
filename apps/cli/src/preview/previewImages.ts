@@ -1,6 +1,5 @@
 import type { CanvasDoc } from "@jiscribe/doc";
-import { collectDocImageSources } from "@jiscribe/doc";
-import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
+import { collectImageSources } from "@jiscribe/doc-tools/file";
 
 import { readDocImage, toDocImageDataUri } from "../docImages";
 
@@ -36,7 +35,7 @@ export const collectPreviewImages = (
 ): PreviewImages => {
 	const dataUris: Record<string, string> = {};
 	const warnings: string[] = [];
-	for (const src of collectDocImageSources(doc, standardObjectDocDefinitions)) {
+	for (const src of collectImageSources(doc)) {
 		const image = readDocImage(docDirPath, src);
 		if (image.ok) {
 			dataUris[src] = toDocImageDataUri(image);

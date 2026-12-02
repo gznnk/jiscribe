@@ -128,7 +128,9 @@ describe("replaceObject", () => {
 			}).replaceObject(doc, "col", column as unknown as ObjectDoc);
 		};
 
-		expect(() => replaceWith(true)).toThrow("cannot replace group");
+		expect(() => replaceWith(true)).toThrow(
+			'cannot replace column "col" wholesale: its children carry ids of their own, so edit them through the ops by those ids',
+		);
 		expect(() => replaceWith(false)).not.toThrow();
 	});
 

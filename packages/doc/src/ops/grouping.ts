@@ -18,7 +18,11 @@ import type { DocDefinitions } from "../plugin/DocDefinitions";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
 import { readChildren } from "../rules/tree/readChildren";
 
-/** The group holding `id`, or undefined when the object sits at the root. */
+/**
+ * The group holding `id` directly, or undefined when the object sits at the root or
+ * in an object of another type holding children. Every holder is descended through,
+ * so a group held by one is found.
+ */
 const findHoldingGroup = (
 	doc: CanvasDoc,
 	id: string,
@@ -28,7 +32,9 @@ const findHoldingGroup = (
 		for (const [index, object] of siblings.entries()) {
 			const children = readChildren(object, definitions);
 			if (children.some((child) => child.id === id)) {
-				return { object: object as ObjectRecord, siblings, index };
+				return object.type === GroupFeatures.type
+					? { object: object as ObjectRecord, siblings, index }
+					: undefined;
 			}
 			const found = visit(children);
 			if (found !== undefined) {

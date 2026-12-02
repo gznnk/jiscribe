@@ -1,4 +1,5 @@
 import type { ObjectDocDefinition } from "../plugin/ObjectDocDefinition";
+import { holdsChildren } from "../rules/tree/holdsChildren";
 
 /**
  * Refuses what a plugin's type may not declare, the built-in types alone being
@@ -18,7 +19,7 @@ export const checkPluginObjectDefinition = (
 	definition: ObjectDocDefinition,
 ): void => {
 	const { features } = definition;
-	if (features.children === true) {
+	if (holdsChildren(features)) {
 		throw new Error(
 			`ObjectDocDefinition "${type}": a plugin's type cannot declare features.children, holding child objects being open to built-in types only`,
 		);

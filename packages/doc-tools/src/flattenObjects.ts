@@ -11,7 +11,9 @@ import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
  * @param objects - The document's `root`, or a parent's `children`
  */
 export const flattenObjects = (objects: readonly ObjectDoc[]): ObjectDoc[] =>
-	objects.flatMap((object) => [
-		object,
-		...flattenObjects(readChildren(object, standardObjectDocDefinitions)),
-	]);
+	objects.flatMap((object) => {
+		const children = readChildren(object, standardObjectDocDefinitions);
+		return children.length === 0
+			? [object]
+			: [object, ...flattenObjects(children)];
+	});

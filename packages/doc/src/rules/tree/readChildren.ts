@@ -21,8 +21,8 @@ export const readChildren = (
 	definitions: DocDefinitions,
 ): ObjectRecord[] => {
 	const children = (object as ObjectRecord).children;
-	return holdsChildren(definitions.get(object.type)?.features) &&
-		Array.isArray(children)
+	return Array.isArray(children) &&
+		holdsChildren(definitions.get(object.type)?.features)
 		? (children as ObjectRecord[])
 		: [];
 };

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
+import { presetDefinitionsWithColumn } from "../../rules/tree/__tests__/support/columnDefinition";
+import { createDocOps } from "../createDocOps";
 import { DocOperationError } from "../errors";
 import {
 	docOps,
@@ -715,5 +717,38 @@ describe("place: a block text's wrap width", () => {
 		).toThrow(/entries\[1\].*has no height of its own to set/);
 		expect(readObject(doc, "rect-1")).toMatchObject({ height: 50 });
 		expectValid(doc);
+	});
+});
+
+/** Column `col` holding rect `a` and an object of a type this instance does not know. */
+const columnDoc = (): CanvasDoc =>
+	({
+		version: 1,
+		root: [
+			{
+				id: "col",
+				type: "column",
+				x: 0,
+				y: 0,
+				children: [
+					{ id: "a", type: "rect", x: 0, y: 0, width: 10, height: 10 },
+					{ id: "u", type: "hexagram" },
+				],
+			},
+		],
+	}) as unknown as CanvasDoc;
+
+const columnOps = createDocOps({
+	presetDefinitions: presetDefinitionsWithColumn(true),
+});
+
+describe("resizeObjects: an object held by a type other than the group", () => {
+	it("is not refused for being given with its holder, whose scale does not reach it", () => {
+		expect(() =>
+			columnOps.resizeObjects(columnDoc(), [
+				{ id: "col", width: 20, height: 20 },
+				{ id: "a", width: 20, height: 20 },
+			]),
+		).toThrow('col ("column") has no size of its own to set');
 	});
 });

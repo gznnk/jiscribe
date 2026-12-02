@@ -1134,6 +1134,25 @@ describe("parse: the staged pipeline", () => {
 			}
 		});
 
+		it("migrates an old form inside it only while it is declared", () => {
+			const root = [column([rect("r1", { text: [] }), rect("r2")])];
+			const declared = parseWith(true, root);
+			const undeclared = parseWith(false, root);
+
+			expect(declared.kind).toBe("ok");
+			if (declared.kind === "ok") {
+				expect(declared.doc.root).toEqual([column([rect("r1"), rect("r2")])]);
+				expect(
+					declared.warnings.map((warning) => [warning.path, warning.id]),
+				).toEqual([["root[0].children[0].text", "r1"]]);
+			}
+			expect(undeclared.kind).toBe("ok");
+			if (undeclared.kind === "ok") {
+				expect(undeclared.doc.root).toEqual(root);
+				expect(undeclared.warnings).toEqual([]);
+			}
+		});
+
 		it("lets a connector end on what it holds only while it is declared", () => {
 			const root = [
 				column([rect("r1")]),

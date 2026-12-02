@@ -328,6 +328,22 @@ describe("createCanvasRegistries", () => {
 			);
 		});
 
+		it('throws when a plugin\'s object type declares geometry "none"', () => {
+			const fakeDefinition = buildFakeDefinition("frame");
+			const framePlugin: CanvasPlugin = {
+				id: "frames",
+				objects: {
+					frame: {
+						...fakeDefinition,
+						features: { ...fakeDefinition.features, geometry: "none" },
+					},
+				},
+			};
+			expect(() => createCanvasRegistries({ plugins: [framePlugin] })).toThrow(
+				'ObjectDocDefinition "frame": a plugin\'s type cannot declare geometry "none"',
+			);
+		});
+
 		it("registers a plugin's commands after the built-in set", () => {
 			const registries = createCanvasRegistries({
 				plugins: [{ id: "cell-plugin", commands: [buildFakeCommand("cell")] }],

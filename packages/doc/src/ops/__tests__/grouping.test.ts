@@ -12,6 +12,8 @@ import {
 } from "./support/docFixtures";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
+import { presetDefinitionsWithColumn } from "../../rules/tree/__tests__/support/columnDefinition";
+import { createDocOps } from "../createDocOps";
 import { DocOperationError } from "../errors";
 
 describe("groupObjects / dissolveGroup", () => {
@@ -651,5 +653,52 @@ describe("getParentGroup / getGroupMembers", () => {
 		expect(() => docOps.getGroupMembers(doc, "missing")).toThrow(
 			DocOperationError,
 		);
+	});
+});
+
+describe("an object held by a type other than the group", () => {
+	const columnOps = createDocOps({
+		presetDefinitions: presetDefinitionsWithColumn(true),
+	});
+	const rect = (id: string) => ({ id, type: "rect" });
+	/** Column `col` holding `a` and group `g`, which holds `b` and `c`. */
+	const columnDoc = (): CanvasDoc =>
+		({
+			version: 1,
+			root: [
+				{
+					id: "col",
+					type: "column",
+					children: [
+						rect("a"),
+						{ id: "g", type: "group", children: [rect("b"), rect("c")] },
+					],
+				},
+			],
+		}) as unknown as CanvasDoc;
+
+	it("has no parent group when the column holds it directly", () => {
+		expect(columnOps.getParentGroup(columnDoc(), "a")).toBeNull();
+	});
+
+	it("is refused by removeObjectsFromGroup, sitting in no group", () => {
+		const doc = columnDoc();
+		const before = structuredClone(doc);
+
+		expect(() => columnOps.removeObjectsFromGroup(doc, ["a"])).toThrow(
+			"a: is not inside a group, so there is nothing to take it out of",
+		);
+		expect(doc).toEqual(before);
+	});
+
+	it("finds the group held by the column", () => {
+		const doc = columnDoc();
+
+		expect(columnOps.getParentGroup(doc, "b")).toBe("g");
+		expect(columnOps.removeObjectsFromGroup(doc, ["b"])).toEqual({
+			releasedIds: ["b"],
+			droppedGroupIds: [],
+			dissolvedGroupIds: ["g"],
+		});
 	});
 });

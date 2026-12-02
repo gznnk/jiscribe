@@ -521,6 +521,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 - **Breaking: `collectDocImageSources` takes the type table as its second
   argument** (type → `ObjectDocDefinition`, such as `standardObjectDocDefinitions`),
   to know which objects hold children to look into; `readChildren` takes the same.
+  `@jiscribe/doc-tools/file` exports `collectImageSources`, the same read against
+  the standard shape set.
 - **A host whose definitions leave out the group reads a `group` as an unknown
   type everywhere.** The doc-ops' lookups and the parser's stages before its
   checks walked into a `group` by its name whatever the definitions held.

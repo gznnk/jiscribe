@@ -125,7 +125,7 @@ function validateObjectNode(
 	errors.push(...diagnostics);
 
 	// Children recursion is a structural rule, so handle it here in checkStructure
-	if (registry.holdsChildren(o.type as string)) {
+	if (isString(o.type) && registry.holdsChildren(o.type)) {
 		if (!isArray(o.children)) {
 			errors.push({
 				path: `${path}.children`,

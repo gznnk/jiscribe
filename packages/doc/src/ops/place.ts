@@ -18,6 +18,7 @@ import {
 } from "./utils/objectGeometry";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
+import { GroupFeatures } from "../model/objects/primitives/GroupDoc";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
 import { supportsAutoHeight } from "../rules/text/block/supportsAutoHeight";
 import { readChildren } from "../rules/tree/readChildren";
@@ -276,15 +277,21 @@ export const resizeObject = (
 	applyResize(planResize(object, params, definitions), definitions);
 };
 
-/** Ids of every object a group holds, at any depth; empty for any other object. */
+/**
+ * Ids of every object a group's scale reaches: its members, and through the groups among
+ * them theirs; empty for any other object, another type holding children included, its
+ * scale not reaching what it holds.
+ */
 const collectDescendantIds = (
 	object: ObjectRecord,
 	definitions: DocDefinitions,
 ): string[] =>
-	readChildren(object, definitions).flatMap((child) => [
-		child.id,
-		...collectDescendantIds(child, definitions),
-	]);
+	object.type === GroupFeatures.type
+		? readChildren(object, definitions).flatMap((child) => [
+				child.id,
+				...collectDescendantIds(child, definitions),
+			])
+		: [];
 
 /**
  * Refuse a batch naming a group together with an object inside it: the group's scale

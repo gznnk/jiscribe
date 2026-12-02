@@ -46,7 +46,7 @@ export const replaceObject = (
 	}
 	if (validatorRegistry.holdsChildren(object.type)) {
 		throw new DocOperationError(
-			`cannot replace group "${id}" wholesale: its children carry ids of their own, so rework it through the grouping ops`,
+			`cannot replace ${object.type} "${id}" wholesale: its children carry ids of their own, so edit them through the ops by those ids`,
 		);
 	}
 	const keyDeclaration = validatorRegistry.getKeyDeclaration(object.type);

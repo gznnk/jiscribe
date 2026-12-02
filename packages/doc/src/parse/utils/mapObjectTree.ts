@@ -38,10 +38,10 @@ export type ObjectTreeVisitor = {
 export const createChildrenDescend =
 	(registry: ObjectDocValidatorRegistry) =>
 	(node: ObjectTreeNode): boolean =>
-		isString(node.type) &&
-		registry.holdsChildren(node.type) &&
 		Array.isArray(node.children) &&
-		node.children.length > 0;
+		node.children.length > 0 &&
+		isString(node.type) &&
+		registry.holdsChildren(node.type);
 
 /**
  * Walks one level of entries — `root`, or a parent's `children` — applying the
