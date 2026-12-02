@@ -35,13 +35,17 @@ export type ClipboardData = {
 /**
  * Type guard for {@link ClipboardData}. Treats the value as untrusted input and validates
  * type, version, per-object schema, key↔id consistency, `childIds` only on a type
- * declaring children, referential self-containment, one parent per child and acyclicity
+ * declaring children, referential self-containment, the forest shape and acyclicity
  * of childIds before accepting it.
  *
- * What the code after it may assume of an accepted payload: every id it names is a key
- * of `objects`; the objects form a forest through `childIds`, each object listed by at
- * most one parent and at most once, with no cycle, so a walk down the tree visits each
- * object once; a listed child carrying `parentId` names the parent listing it.
+ * What the code after it may assume of an accepted payload: every id in `childIds`,
+ * `rootIds` and a connector end's owner is a key of `objects`; the objects form a forest
+ * whose roots are exactly `rootIds`, each named there once: every other object is listed
+ * by exactly one parent, once, and no cycle runs through `childIds`, so a walk down the
+ * tree visits each object once; inside the payload `parentId` and `childIds` agree (an
+ * object's `parentId`, when it names an object of the payload, names the parent listing
+ * it, and a listed object names no other), so a walk up `parentId` ends. A root may
+ * still carry a `parentId` naming nothing in the payload, which cloneObjects drops.
  *
  * `objectStateValidator` and `objectMapper` are the canvas's own registries, passed
  * in so this untrusted-input guard reads no module-level singleton (#165).
@@ -115,10 +119,13 @@ export const isClipboardData = (
 		return false;
 	}
 
-	// One parent per child: a parent listing a child twice, or two parents sharing one, lets a
-	// payload of a few dozen nested parents each naming the next twice make every walk down the
-	// tree (moveObjectTree and the like) exponential in the nesting depth, freezing the tab.
-	if (!hasOneParentPerChild(objects)) {
+	// A forest rooted at rootIds: a parent listing a child twice, or two parents sharing one, lets
+	// a payload of a few dozen nested parents each naming the next twice make every walk down the
+	// tree (moveObjectTree and the like) exponential in the nesting depth; a parentId no childIds
+	// agrees with (a group naming itself) makes every walk up the tree (countGroupDepth,
+	// walkParentChain) endless; a root named twice, or also listed by a parent, makes cloneObjects
+	// move its subtree again for each mention.
+	if (!isForestUnderRootIds(objects, v.rootIds as string[])) {
 		return false;
 	}
 
@@ -167,30 +174,64 @@ function isSelfContained(
 }
 
 /**
- * Verifies that no id appears in `childIds` more than once across the whole payload — neither
- * twice in one parent nor under two parents — and that a listed child carrying `parentId`
- * names the parent listing it: cloneObjects carries `parentId` over as it is, so a mismatch
- * would leave the pasted child named by one parent and pointing at another. One pass over
- * every `childIds`.
+ * Verifies that `objects` is a forest whose roots are exactly `rootIds`, as CopyCommand
+ * writes it (collectSelectionSubset):
+ *   - no id appears in `childIds` more than once across the whole payload, neither twice
+ *     in one parent nor under two parents;
+ *   - an object whose `parentId` names an object of the payload is listed by that object,
+ *     and a listed object carrying `parentId` names the parent listing it. A `parentId`
+ *     naming nothing in the payload is left to cloneObjects, which drops it;
+ *   - `rootIds` names each root once, and no root is listed by a parent;
+ *   - every object is a root or listed by a parent, so none is promoted to the top
+ *     level a second way (cloneObjects' detached ids).
+ * The caller has checked that every id in `childIds` and `rootIds` is a key of
+ * `objects`. One pass over every `childIds`, one over the objects and one over `rootIds`.
  */
-function hasOneParentPerChild(objects: Record<string, unknown>): boolean {
-	const listedChildIds = new Set<string>();
+function isForestUnderRootIds(
+	objects: Record<string, unknown>,
+	rootIds: readonly string[],
+): boolean {
+	const parentIdByChildId = new Map<string, string>();
 	for (const [parentId, obj] of Object.entries(objects)) {
 		if (!isParentState(obj)) {
 			continue;
 		}
 		for (const childId of obj.childIds) {
-			if (listedChildIds.has(childId)) {
+			if (parentIdByChildId.has(childId)) {
 				return false;
 			}
-			listedChildIds.add(childId);
-			const child = objects[childId] as Record<string, unknown>;
-			if (child.parentId !== undefined && child.parentId !== parentId) {
-				return false;
-			}
+			parentIdByChildId.set(childId, parentId);
 		}
 	}
-	return true;
+
+	for (const [id, obj] of Object.entries(objects)) {
+		const { parentId } = obj as Record<string, unknown>;
+		const listingParentId = parentIdByChildId.get(id);
+		if (listingParentId !== undefined) {
+			if (parentId !== undefined && parentId !== listingParentId) {
+				return false;
+			}
+		} else if (
+			typeof parentId === "string" &&
+			Object.hasOwn(objects, parentId)
+		) {
+			return false;
+		}
+	}
+
+	const rootIdSet = new Set(rootIds);
+	if (rootIdSet.size !== rootIds.length) {
+		return false;
+	}
+	for (const rootId of rootIds) {
+		if (parentIdByChildId.has(rootId)) {
+			return false;
+		}
+	}
+	// Roots and listed objects are disjoint keys of `objects`, so covering every key is a count.
+	return (
+		rootIdSet.size + parentIdByChildId.size === Object.keys(objects).length
+	);
 }
 
 /**

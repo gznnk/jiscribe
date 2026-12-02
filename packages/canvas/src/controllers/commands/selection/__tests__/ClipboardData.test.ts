@@ -289,6 +289,45 @@ describe("isClipboardData", () => {
 			expect(isClipboardData(data)).toBe(true);
 		});
 
+		it("is false for a group whose parentId names itself", () => {
+			// Pasted, the clone's parentId would be its own id, and every walk up
+			// parentId (countGroupDepth in the settling) would never end.
+			const objects = {
+				r1: rect("r1"),
+				r2: rect("r2"),
+				g1: { ...group("g1", ["r1", "r2"]), parentId: "g1" },
+			};
+			const data = baseClipboard(objects, ["g1"]);
+			expect(isClipboardData(data)).toBe(false);
+		});
+
+		it("is false for two objects whose parentIds name each other, listed by nobody", () => {
+			const objects = {
+				r1: { ...rect("r1"), parentId: "r2" },
+				r2: { ...rect("r2"), parentId: "r1" },
+			};
+			const data = baseClipboard(objects, ["r1", "r2"]);
+			expect(isClipboardData(data)).toBe(false);
+		});
+
+		it("is false when an object's parentId names a payload group that does not list it", () => {
+			const objects = {
+				r1: rect("r1"),
+				r2: rect("r2"),
+				g1: group("g1", ["r1", "r2"]),
+				r3: { ...rect("r3"), parentId: "g1" },
+			};
+			const data = baseClipboard(objects, ["g1", "r3"]);
+			expect(isClipboardData(data)).toBe(false);
+		});
+
+		it("is true for a root whose parentId names nothing in the payload", () => {
+			// A copied group member: cloneObjects drops the parentId on paste.
+			const objects = { r1: { ...rect("r1"), parentId: "outside" } };
+			const data = baseClipboard(objects, ["r1"]);
+			expect(isClipboardData(data)).toBe(true);
+		});
+
 		it("refuses 30 nested groups each listing the next twice, without walking 2^30 paths", () => {
 			const objects: Record<string, unknown> = { r1: rect("r1") };
 			const depth = 30;
@@ -301,6 +340,41 @@ describe("isClipboardData", () => {
 			const startedAt = performance.now();
 			expect(isClipboardData(data)).toBe(false);
 			expect(performance.now() - startedAt).toBeLessThan(1000);
+		});
+	});
+
+	describe("roots", () => {
+		it("is false when rootIds names one object twice", () => {
+			const data = baseClipboard({ r1: rect("r1") }, ["r1", "r1"]);
+			expect(isClipboardData(data)).toBe(false);
+		});
+
+		it("is false when a root is also listed by a group", () => {
+			const objects = {
+				r1: rect("r1"),
+				r2: rect("r2"),
+				g1: group("g1", ["r1", "r2"]),
+			};
+			const data = baseClipboard(objects, ["g1", "r1"]);
+			expect(isClipboardData(data)).toBe(false);
+		});
+
+		it("is false when a root is also listed by a group, though the objects add up", () => {
+			// r3 is neither a root nor listed, so the count of roots and listed
+			// objects alone would match the payload's size.
+			const objects = {
+				r1: rect("r1"),
+				r2: rect("r2"),
+				g1: group("g1", ["r1", "r2"]),
+				r3: rect("r3"),
+			};
+			const data = baseClipboard(objects, ["g1", "r1"]);
+			expect(isClipboardData(data)).toBe(false);
+		});
+
+		it("is false when an object is neither a root nor listed by a group", () => {
+			const data = baseClipboard({ r1: rect("r1"), r2: rect("r2") }, ["r1"]);
+			expect(isClipboardData(data)).toBe(false);
 		});
 	});
 });

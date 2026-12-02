@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { createCommandState } from "./support/createCommandState";
 import { runCommand } from "./support/dispatch";
-import { twoRectsWithConnectorDoc } from "./support/fixtures";
+import {
+	threeRectsWithConnectorDoc,
+	twoRectsWithConnectorDoc,
+} from "./support/fixtures";
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import type { CanvasControllerState } from "../../CanvasTypes";
@@ -71,6 +74,29 @@ describe("copy output always passes the paste-side clipboard validator", () => {
 		expect(clipboard?.rootIds).toEqual(["conn-1", groupId]);
 		expect(clipboard?.objects["rect-1"]).toBeDefined();
 		expect(clipboard?.objects["rect-2"]).toBeDefined();
+		expect(isClipboardData(clipboard)).toBe(true);
+	});
+
+	it("copying nested groups passes validation: each object a root or listed by its parent", () => {
+		const innerGrouped = runCommand(
+			createCommandState(threeRectsWithConnectorDoc, {
+				selection: selectionOf(["rect-1", "rect-2"]),
+			}),
+			"group",
+		);
+		const innerGroupId = innerGrouped.selection.objectIds[0];
+		const outerGrouped = runCommand(
+			{
+				...innerGrouped,
+				selection: selectionOf([innerGroupId, "rect-3"]),
+			},
+			"group",
+		);
+		const outerGroupId = outerGrouped.selection.objectIds[0];
+		const clipboard = runCommand(outerGrouped, "copy").internalClipboard;
+
+		expect(clipboard?.objects[innerGroupId]?.parentId).toBe(outerGroupId);
+		expect(clipboard?.objects["rect-1"]?.parentId).toBe(innerGroupId);
 		expect(isClipboardData(clipboard)).toBe(true);
 	});
 });
@@ -148,6 +174,29 @@ describe("paste rebuilds the copied structure with all references remapped", () 
 		expect((after.objects[originalGroupId] as GroupState).childIds).toEqual(
 			originalGroup.childIds,
 		);
+	});
+
+	it("a copied group member, its parentId naming a group left out of the payload, is pasted at the root", () => {
+		const grouped = runCommand(
+			createCommandState(twoRectsWithConnectorDoc, {
+				selection: selectionOf(["rect-1", "rect-2"]),
+			}),
+			"group",
+		);
+		const groupId = grouped.selection.objectIds[0];
+		const copied = runCommand(
+			{ ...grouped, selection: selectionOf(["rect-1"]) },
+			"copy",
+		);
+		const clipboard = copied.internalClipboard!;
+		expect(clipboard.objects["rect-1"]?.parentId).toBe(groupId);
+		expect(isClipboardData(clipboard)).toBe(true);
+
+		const after = handlePaste(copied, clipboard, registries);
+
+		const newIds = pastedTopLevelIds(copied, after);
+		expect(newIds).toHaveLength(1);
+		expect(after.objects[newIds[0]]?.parentId).toBeUndefined();
 	});
 
 	it("paste selects only the pasted shapes, never the connectors it brought", () => {

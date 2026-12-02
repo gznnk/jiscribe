@@ -12,11 +12,12 @@ export type ParentState = ObjectState & {
 
 /**
  * Whether a state holds child objects, by its structure alone: a `childIds`
- * array, whatever the type. A state is built by the canvas for registered types
- * only, and the mapper registry throws when a type not declaring children maps
- * to a state carrying `childIds` (ObjectMapperRegistry.register), so no other
- * state carries one; data from outside the canvas (the clipboard) is not a state
- * until it has been checked against the declarations.
+ * array, whatever the type. What is enforced: a state a type's mapper returns
+ * carries `childIds` only when the type declares children
+ * (ObjectMapperRegistry.register), and a pasted object only when its type does
+ * (isClipboardData). The type's other hooks that return a state (behavior,
+ * contentResizer, style entries, selection controls, settle steps) are trusted
+ * to keep that.
  *
  * @param value - The state to test; an empty `childIds` array still counts
  */
