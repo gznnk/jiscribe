@@ -148,6 +148,12 @@ const emptiedGroupsNote = (droppedGroupIds: readonly string[]): string =>
 		? ""
 		: ` (${quoteIds(droppedGroupIds)} went with them: a group with nothing left in it is dropped)`;
 
+/** The note for groups left with one member, which were dissolved with that member taking their place */
+const dissolvedGroupsNote = (dissolvedGroupIds: readonly string[]): string =>
+	dissolvedGroupIds.length === 0
+		? ""
+		: ` (${quoteIds(dissolvedGroupIds)} dissolved: a group left with one member gives its place to that member)`;
+
 /** The note for an object already at the top or bottom of its siblings, where one reorder_objects placement would change nothing; empty otherwise */
 const zOrderPlaceNote = (index: number, total: number): string => {
 	if (index === total - 1) {
@@ -193,7 +199,7 @@ const applyDocRead = (
 		case "getObjectBounds": {
 			const bounds = docOps.getObjectBounds(doc, op.id);
 			return bounds === null
-				? `"${op.id}" has no box of its own to measure: a connector follows the objects it joins, a group holding nothing has nothing to measure, and an object of a type this build does not know is kept unread`
+				? `"${op.id}" has no box of its own to measure: a connector follows the objects it joins, and an object of a type this build does not know is kept unread`
 				: `"${op.id}" occupies ${describeRectEdges(bounds)}`;
 		}
 		case "getCombinedBounds": {
@@ -201,7 +207,7 @@ const applyDocRead = (
 			if (bounds === null) {
 				return op.ids === undefined
 					? "the canvas is empty, so there is nothing to measure"
-					: `nothing among ${quoteIds(op.ids)} has a box to measure: they are connectors, empty groups, or types this canvas cannot measure`;
+					: `nothing among ${quoteIds(op.ids)} has a box to measure: they are connectors or types this canvas cannot measure`;
 			}
 			return op.ids === undefined
 				? `the whole drawing occupies ${describeRectEdges(bounds)}`
@@ -290,7 +296,7 @@ const applyDocCreate = (
 				};
 			}
 			if (op.groupNewObjects === true) {
-				const groupId = docOps.groupObjects(draftDoc, addedIds);
+				const { groupId } = docOps.groupObjects(draftDoc, addedIds);
 				return {
 					text: `added ${addedIds.length} objects as group "${groupId}": ${added}`,
 					createdIds: [...addedIds, groupId],
@@ -316,9 +322,12 @@ const applyDocCreate = (
 			};
 		}
 		case "groupObjects": {
-			const groupId = docOps.groupObjects(draftDoc, op.ids);
+			const { groupId, dissolvedGroupIds } = docOps.groupObjects(
+				draftDoc,
+				op.ids,
+			);
 			return {
-				text: `grouped ${quoteIds(op.ids)} as "${groupId}"`,
+				text: `grouped ${quoteIds(op.ids)} as "${groupId}"${dissolvedGroupsNote(dissolvedGroupIds)}`,
 				createdIds: [groupId],
 			};
 		}
@@ -340,15 +349,13 @@ const applyDocChange = (
 ): string => {
 	switch (op.kind) {
 		case "deleteObjects": {
-			const { deletedIds, cascadedIds } = docOps.deleteObjects(
-				draftDoc,
-				op.ids,
-			);
+			const { deletedIds, cascadedIds, dissolvedGroupIds } =
+				docOps.deleteObjects(draftDoc, op.ids);
 			const cascadeNote =
 				cascadedIds.length === 0
 					? ""
 					: ` (${quoteIds(cascadedIds)} went with them: a connector loses its endpoint, a group its last child)`;
-			return `deleted ${quoteIds(deletedIds)}${cascadeNote}`;
+			return `deleted ${quoteIds(deletedIds)}${cascadeNote}${dissolvedGroupsNote(dissolvedGroupIds)}`;
 		}
 		case "setPositions": {
 			docOps.setPositions(draftDoc, op.entries);
@@ -564,19 +571,17 @@ const applyDocChange = (
 				: `dissolved ${quoteIds(op.ids)}, releasing ${quoteIds(releasedIds)}`;
 		}
 		case "addToGroup": {
-			const droppedGroupIds = docOps.addObjectsToGroup(
+			const { droppedGroupIds, dissolvedGroupIds } = docOps.addObjectsToGroup(
 				draftDoc,
 				op.groupId,
 				op.ids,
 			);
-			return `moved ${quoteIds(op.ids)} into "${op.groupId}"${emptiedGroupsNote(droppedGroupIds)}`;
+			return `moved ${quoteIds(op.ids)} into "${op.groupId}"${emptiedGroupsNote(droppedGroupIds)}${dissolvedGroupsNote(dissolvedGroupIds)}`;
 		}
 		case "removeFromGroup": {
-			const { releasedIds, droppedGroupIds } = docOps.removeObjectsFromGroup(
-				draftDoc,
-				op.ids,
-			);
-			return `took ${quoteIds(releasedIds)} out of their group${emptiedGroupsNote(droppedGroupIds)}`;
+			const { releasedIds, droppedGroupIds, dissolvedGroupIds } =
+				docOps.removeObjectsFromGroup(draftDoc, op.ids);
+			return `took ${quoteIds(releasedIds)} out of their group${emptiedGroupsNote(droppedGroupIds)}${dissolvedGroupsNote(dissolvedGroupIds)}`;
 		}
 		default:
 			// describeCanvas, undo, the plugin tools, the reads and the ops that

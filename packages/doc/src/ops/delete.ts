@@ -1,9 +1,9 @@
 import {
 	collectObjectIds,
-	dropEmptyGroups,
 	requireObjects,
 	visitObjects,
 } from "./utils/objectAccess";
+import { settleGroupStructure } from "./utils/settleGroupStructure";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
@@ -12,10 +12,19 @@ import { isConnectorObject } from "../rules/connector/isConnectorObject";
 import { readChildren } from "../rules/tree/readChildren";
 
 export type DeleteObjectsResult = {
-	/** Every id that left the doc: the named objects, their descendants, and the cascade. */
+	/**
+	 * Every id that left the doc with what it held: the named objects, their descendants,
+	 * and the cascade. A group dissolved by the deletion is not among them, its member
+	 * still being in the doc; it is in `dissolvedGroupIds`.
+	 */
 	deletedIds: string[];
 	/** The subset dropped by the cascade rather than named: connectors and emptied groups. */
 	cascadedIds: string[];
+	/**
+	 * Groups left with one member and dissolved, innermost first, that member standing in
+	 * each one's place (README.md, "Groups").
+	 */
+	dissolvedGroupIds: string[];
 };
 
 const endpointOwnerId = (endpoint: unknown): string | undefined =>
@@ -37,15 +46,16 @@ const removeByIds = (siblings: ObjectDoc[], ids: ReadonlySet<string>): void => {
  * Delete objects by id, mutating `doc` in place.
  *
  * The deletion cascades so the document stays consistent: a group takes its children with
- * it, connectors left with a missing endpoint are removed too, and a group emptied by the
- * cascade goes as well. Nothing is written until every id has been resolved, so a call
- * naming one bad id leaves the document untouched.
+ * it, connectors left with a missing endpoint are removed too, a group emptied by the
+ * cascade goes as well, and a group left with one member is dissolved. Nothing is written
+ * until every id has been resolved, so a call naming one bad id leaves the document
+ * untouched.
  *
  * @param doc - Mutated in place
  * @param ids - Ids to delete; each must exist in the root tree. Naming both a group and one
  *   of its children is harmless — the child is removed once
  * @returns The ids that left the doc, with the cascaded ones listed separately so a caller
- *   can report what it removed on the caller's behalf
+ *   can report what it removed on the caller's behalf, and the groups dissolved
  * @throws {@link DocOperationError} naming every id that was not found
  */
 export const deleteObjects = (
@@ -73,8 +83,12 @@ export const deleteObjects = (
 	});
 
 	removeByIds(doc.root, new Set([...namedIds, ...cascadedIds]));
-	// Removing children can empty a group, and emptying that group can empty its parent.
-	cascadedIds.push(...dropEmptyGroups(doc));
+	const { droppedGroupIds, dissolvedGroupIds } = settleGroupStructure(doc);
+	cascadedIds.push(...droppedGroupIds);
 
-	return { deletedIds: [...namedIds, ...cascadedIds], cascadedIds };
+	return {
+		deletedIds: [...namedIds, ...cascadedIds],
+		cascadedIds,
+		dissolvedGroupIds,
+	};
 };

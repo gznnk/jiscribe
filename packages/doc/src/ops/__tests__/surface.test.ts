@@ -247,7 +247,7 @@ describe("setMeta", () => {
 
 		it("reaches a connector and an object inside a group", () => {
 			const doc = twoConnectedRects();
-			const groupId = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+			const { groupId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
 
 			docOps.setMeta(doc, { id: "connector-1", name: "calls" });
 			docOps.setMeta(doc, { id: "rect-2", name: "Store" });

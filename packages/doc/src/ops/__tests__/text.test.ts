@@ -48,7 +48,7 @@ describe("setText", () => {
 		const doc = emptyDoc();
 		docOps.addObject(doc, "rect", { x: 0, y: 0 });
 		docOps.addObject(doc, "rect", { x: 200, y: 0 });
-		const groupId = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
 
 		expect(() => docOps.setText(doc, groupId, "nope")).toThrow(
 			DocOperationError,
@@ -457,7 +457,7 @@ describe("getText", () => {
 
 	it("refuses a type that holds no text", () => {
 		const doc = twoRects();
-		const groupId = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
 
 		expect(() => docOps.getText(doc, groupId)).toThrow(DocOperationError);
 	});

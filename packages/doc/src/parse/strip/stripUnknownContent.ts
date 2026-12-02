@@ -1,6 +1,6 @@
 import { isArray, isObject, isString } from "@jiscribe/basic-validators";
 
-import { dropEmptiedGroup, stripObjectNode } from "./stripObjectNode";
+import { stripObjectNode } from "./stripObjectNode";
 import { stripUnknownViewFields } from "./stripUnknownViewFields";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
 import type { ObjectDocValidatorRegistry } from "../../registries/ObjectDocValidatorRegistry";
@@ -53,11 +53,10 @@ const findRemovedOwnerId = (
  * in place as an opaque object (`OpaqueObjectDoc`), untouched inside, with a
  * warning saying so, and the editors write it back as it is.
  *
- * Object removal cascades to keep the remaining doc valid:
- *   - a group whose children all get removed is removed with them (an empty group
- *     is rejected by checkStructure as corruption; see {@link dropEmptiedGroup})
- *   - a connector whose endpoint owner was removed is removed with it (a dangling
- *     reference is rejected by checkSemantics)
+ * A connector whose endpoint owner was removed is removed with it, to keep the
+ * remaining doc valid (a dangling reference is rejected by checkSemantics). A group
+ * the removal leaves with fewer than two children is left for the parser's last
+ * stage (settleGroupTree).
  *
  * Entries that are not objects or whose `type` is not a string are left in place —
  * those are corruption, and checkStructure reports them as errors.
@@ -91,8 +90,8 @@ export function stripUnknownContent(
 	// walked array has already closed the gaps left by removed entries.
 	const pathByKeptConnector = new Map<ObjectTreeNode, string>();
 
-	// The hooks are where every finding of the walk is gathered, and the only place
-	// this function accumulates: each calls a helper that returns what it found.
+	// The hook is where every finding of the walk is gathered, and the only place
+	// this function accumulates: it calls a helper that returns what it found.
 	const strippedRoot = mapObjectTree(data.root, "root", {
 		enter: (node, path) => {
 			const stripped = stripObjectNode(node, path, registry);
@@ -102,12 +101,6 @@ export function stripUnknownContent(
 				pathByKeptConnector.set(stripped.node, path);
 			}
 			return stripped.node;
-		},
-		leave: (node, path) => {
-			const kept = dropEmptiedGroup(node, path);
-			warnings.push(...kept.warnings);
-			kept.removedIds.forEach((removedId) => removedIds.add(removedId));
-			return kept.node;
 		},
 	}) as unknown[];
 

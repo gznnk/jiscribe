@@ -218,7 +218,10 @@ describe("text set in a font the canvas does not ship", () => {
 				{
 					id: "group",
 					type: "group",
-					children: [box("child", 0, { fontFamily: UNSHIPPED })],
+					children: [
+						box("child", 0, { fontFamily: UNSHIPPED }),
+						box("sibling", 200),
+					],
 				},
 				box("tagged", 400, { meta: { fontFamily: UNSHIPPED } }),
 			),

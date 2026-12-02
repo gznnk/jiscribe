@@ -21,17 +21,17 @@ jiscribe キャンバスのドキュメントモデル。保存される `Canvas
 
 下から順に並べてある。フォルダのコードが import するのは、この表で自分より上にあるものだけ（テストはそれより下も使う）。この順は ESLint が守らせる（ルートの `eslint.config.js` の `docLayerFences`）。
 
-| ディレクトリ   | 説明                                                                                                                                                                                                                                 |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `model/`       | 保存されるデータ構造: 型・語彙・既定値。ここにある他のどれにも依存しない — 下記参照                                                                                                                                                  |
-| `plugin/`      | doc 側のプラグイン契約（型だけ）: `ObjectDocDefinition`（1 つの型のバリデータ + features + ファクトリ）とその部品の型（`ObjectDocValidator`・`ObjectFactory`・`ObjectDocBounds` など）、`CanvasDocPlugin`                            |
-| `rules/`       | canvas と headless の両方が走らせ、同じ答えを出さなければならない計算: テキストの計測とレイアウト、コネクタの端点と経路、矢じり、重なり順、丸め、スタイルのフォールバック — 下記参照                                                 |
-| `validators/`  | model の値に対して誰でも走らせる検査: 値 1 つ（`fields/`）、フィールド群 1 つ（`fieldGroups/`）、view 宣言（`canvas/`）— 下記参照                                                                                                    |
-| `definitions/` | 型を定義する実装: 組み込み型のファクトリとバリデータ、それを並べた表（`builtin/`）、組み込み型とプラグインの型を組み立てる部品、preset とプラグインの定義をパーサーと ops が使う 1 つの表に束ねる `resolveDocDefinitions` — 下記参照 |
-| `registries/`  | その定義を集めて型で引く器: doc バリデータ・ファクトリ・スタイル既定値の各レジストリ                                                                                                                                                 |
-| `parse/`       | `createCanvasParser` と、それが走らせる段階的な検証（`migrate/migrateDoc` → `stripUnknownContent` → `checkStructure` → レジストリの型ごとの検証と `validateDocKeys` → `checkSemantics` → 報告した未知キーの削除）                    |
-| `ops/`         | `createDocOps` — doc をプログラムから組み立て・作り替える（`ops/README.md` 参照）                                                                                                                                                    |
-| `file/`        | `.jis.png` / `.jis.svg` へのソース埋め込みと取り出し。積み重ねの上ではなく横にある: import するのは `model/` だけで、`parse/` より下のフォルダからは import されない                                                                 |
+| ディレクトリ   | 説明                                                                                                                                                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `model/`       | 保存されるデータ構造: 型・語彙・既定値。ここにある他のどれにも依存しない — 下記参照                                                                                                                                                   |
+| `plugin/`      | doc 側のプラグイン契約（型だけ）: `ObjectDocDefinition`（1 つの型のバリデータ + features + ファクトリ）とその部品の型（`ObjectDocValidator`・`ObjectFactory`・`ObjectDocBounds` など）、`CanvasDocPlugin`                             |
+| `rules/`       | canvas と headless の両方が走らせ、同じ答えを出さなければならない計算: テキストの計測とレイアウト、コネクタの端点と経路、矢じり、重なり順、丸め、スタイルのフォールバック — 下記参照                                                  |
+| `validators/`  | model の値に対して誰でも走らせる検査: 値 1 つ（`fields/`）、フィールド群 1 つ（`fieldGroups/`）、view 宣言（`canvas/`）— 下記参照                                                                                                     |
+| `definitions/` | 型を定義する実装: 組み込み型のファクトリとバリデータ、それを並べた表（`builtin/`）、組み込み型とプラグインの型を組み立てる部品、preset とプラグインの定義をパーサーと ops が使う 1 つの表に束ねる `resolveDocDefinitions` — 下記参照  |
+| `registries/`  | その定義を集めて型で引く器: doc バリデータ・ファクトリ・スタイル既定値の各レジストリ                                                                                                                                                  |
+| `parse/`       | `createCanvasParser` と、それが走らせる段階的な検証（`migrate/migrateDoc` → `stripUnknownContent` → `checkStructure` → レジストリの型ごとの検証と `validateDocKeys` → `checkSemantics` → 報告した未知キーの削除 → `settleGroupTree`） |
+| `ops/`         | `createDocOps` — doc をプログラムから組み立て・作り替える（`ops/README.md` 参照）                                                                                                                                                     |
+| `file/`        | `.jis.png` / `.jis.svg` へのソース埋め込みと取り出し。積み重ねの上ではなく横にある: import するのは `model/` だけで、`parse/` より下のフォルダからは import されない                                                                  |
 
 canvas 側での `plugin/` の相方は canvas 自身の `plugin/` フォルダで、表示側の契約
 （`ObjectTypeDefinition`）を持つ。UI 定義は構造的に doc 定義でもある。

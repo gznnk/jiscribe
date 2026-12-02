@@ -23,8 +23,7 @@ export type ObjectTreeVisitor = {
 	descend?: (node: ObjectTreeNode) => boolean;
 	/**
 	 * Called after the children were walked, on the node holding the walked
-	 * children. Not called on a node that was not descended into, so a stage
-	 * reading an empty `children` here knows the walk is what emptied it.
+	 * children. Not called on a node that was not descended into.
 	 */
 	leave?: (node: ObjectTreeNode, path: string) => ObjectTreeNode | undefined;
 };

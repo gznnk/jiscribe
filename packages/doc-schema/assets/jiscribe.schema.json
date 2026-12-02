@@ -3751,15 +3751,16 @@
 					"$ref": "#/$defs/MetaDoc"
 				},
 				"children": {
-					"description": "Child objects inside this group. Connectors are top-level only and not allowed here. A group must contain at least one child.",
+					"description": "Child objects inside this group, at least two. Connectors are top-level only and not allowed here.",
 					"type": "array",
-					"minItems": 1,
+					"minItems": 2,
 					"items": {
 						"$ref": "#/$defs/GroupChildDoc"
 					}
 				},
 				"rotation": {
-					"$ref": "#/$defs/TransformStyle/properties/rotation"
+					"$ref": "#/$defs/TransformStyle/properties/rotation",
+					"description": "Angle of the group's frame in degrees (clockwise). Default: 0. It records how the frame is turned and is not applied to the children: each child's own position and rotation are where it is drawn."
 				},
 				"flipX": {
 					"$ref": "#/$defs/TransformStyle/properties/flipX"

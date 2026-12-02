@@ -1,5 +1,5 @@
 import type { Ellipse, Point, Rect } from "@jiscribe/geometry";
-import { roundToDecimal } from "@jiscribe/geometry";
+import { normalizeAngleDeg, roundToDecimal } from "@jiscribe/geometry";
 
 import { PRECISION } from "./precision";
 
@@ -43,10 +43,23 @@ export const roundDocSize = (value: number): number =>
 /**
  * Rounds a Doc rotation to {@link PRECISION.ROTATION}.
  *
- * @param value - Angle in degrees; not normalized into a range (see `normalizeRotation`)
+ * @param value - Angle in degrees; not normalized into a range (see {@link normalizeDocRotation})
  */
 export const roundDocRotation = (value: number): number =>
 	roundToDecimal(value, PRECISION.ROTATION);
+
+/**
+ * Brings a Doc rotation into [0, 360) and rounds it to {@link PRECISION.ROTATION}:
+ * the angle as the canvas and the doc ops store it.
+ *
+ * @param value - Angle in degrees, of any magnitude and sign: -90 gives 270, 370
+ *   gives 10, -0.001 gives 359.999, and one that rounds up to a whole turn
+ *   (359.9999, 720) gives 0
+ */
+export const normalizeDocRotation = (value: number): number => {
+	const rounded = roundDocRotation(normalizeAngleDeg(value));
+	return rounded >= 360 ? 0 : rounded;
+};
 
 /**
  * Rounds a Doc point.

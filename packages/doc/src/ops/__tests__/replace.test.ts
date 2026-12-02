@@ -29,7 +29,7 @@ const withRect = () => {
 		{ type: "rect", x: 200, y: 0 },
 		{ type: "rect", x: 400, y: 0 },
 	]);
-	const groupId = docOps.groupObjects(doc, memberIds);
+	const { groupId } = docOps.groupObjects(doc, memberIds);
 	return { doc, rectId, memberIds, groupId };
 };
 

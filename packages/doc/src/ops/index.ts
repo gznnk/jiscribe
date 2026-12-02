@@ -10,7 +10,11 @@ export {
 } from "./connectors";
 export { type AddObjectEntry, type AddObjectParams } from "./create";
 export { type DeleteObjectsResult } from "./delete";
-export { type RemoveObjectsFromGroupResult } from "./grouping";
+export {
+	type AddObjectsToGroupResult,
+	type GroupObjectsResult,
+	type RemoveObjectsFromGroupResult,
+} from "./grouping";
 export {
 	type LayoutDirection,
 	type LayoutObjectsParams,

@@ -535,6 +535,44 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   its characters, and `setStyle` writes every caption field onto the label
   (`fontFamily` included) and drops what it wrote from the label's runs.
   `updateConnector` refuses a placement on a label holding no character.
+- **Breaking: `docOps.setRotation` turns a group the way the canvas does.** A
+  group's members turn about the centre of the group's frame by the difference
+  between its new angle and its old one, each member's own angle growing by
+  the same difference (a polygon or polyline has its vertices turned instead),
+  and the group's `rotation` takes the new angle rounded as the canvas rounds
+  it. Before, only the group's `rotation` was written and nothing moved. A
+  group and an object inside it can no longer be named in the same call, and a
+  group holding an object of a type the build does not know is refused, as the
+  canvas cannot turn it either. The ai-tools `set_rotation` follows.
+- **Breaking: the doc-ops dissolve a group left with one member.**
+  `deleteObjects`, `removeObjectsFromGroup`, `addObjectsToGroup` and
+  `groupObjects` finish by removing every group holding nothing and dissolving
+  every group holding one member, that member taking its place and the group's
+  own fields (`meta`, `rotation`, flips, `lockAspectRatio`) going with it, as
+  the canvas does after an edit. Grouping every member of a group dissolves
+  it, the new group taking its place. Each reports the dissolved groups as
+  `dissolvedGroupIds`, apart from what it deleted: `DeleteObjectsResult` and
+  `RemoveObjectsFromGroupResult` gain the field, `addObjectsToGroup` returns the
+  new `AddObjectsToGroupResult` (`droppedGroupIds`, `dissolvedGroupIds`) in
+  place of a bare list of dropped ids, and `groupObjects` returns the new
+  `GroupObjectsResult` (`groupId`, `dissolvedGroupIds`) in place of the id. The
+  ai-tools `delete_objects`, `remove_from_group`, `add_to_group` and
+  `group_objects` name the dissolved groups in their result sentence.
+- **A file holding an empty group or a group of one member opens, settled,
+  with a warning.** The parser's last stage (`settleGroupTree`, after
+  `checkSemantics` and the unknown-key removal) drops every group holding
+  nothing and dissolves every group holding one member, that member taking its
+  place and the group's own fields going with it, innermost first, with one
+  `ok.warnings` entry per group; `ok.doc` is the settled doc. A group written
+  empty used to be a `structure-error` ("group must have at least one child")
+  and is now dropped. The strip no longer drops a group its removals empty
+  (that group is settled with the rest), so a group it empties that has no `id`
+  of its own is now reported as a `structure-error`, as any group without an
+  `id` is, and a connector ending on a group it empties as a `semantic-error`,
+  as one ending on any group is. A corrupt group (a connector among its children, a broken `id` or
+  `rotation`) is still an error, not settled. The JSON Schema's `GroupDoc`
+  takes `minItems: 2` for `children`, and its `rotation` says it is the frame's
+  angle, not applied to the children.
 - **A group's frame is fitted to its children by one settle step after every
   edit, and held still while a drag is under way.** The built-in group's
   `frame` step fits every group above what an edit rewrote, added, removed or
