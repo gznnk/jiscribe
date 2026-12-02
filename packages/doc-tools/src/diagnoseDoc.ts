@@ -7,6 +7,7 @@ import type {
 	TextSlotStyle,
 } from "@jiscribe/doc";
 import {
+	isEmptyRichText,
 	isMissingBounds,
 	isOwnedEndpointRef,
 	isTextVerticalBasis,
@@ -392,7 +393,7 @@ const isSourceTextObject = (object: ObjectDoc): boolean => {
 	return (
 		definition?.features.text === "source" &&
 		text !== undefined &&
-		richTextToPlain(text) !== ""
+		!isEmptyRichText(text)
 	);
 };
 
@@ -525,7 +526,7 @@ const diagnoseObjectText = (object: ObjectDoc): Diagnostic[] => {
 	}
 	const body = object as TextBodyDoc;
 	const text = body.text;
-	if (text === undefined || richTextToPlain(text) === "") {
+	if (text === undefined || isEmptyRichText(text)) {
 		return [];
 	}
 	const typeDefaults = resolveBodyStyleDefaults(definition);
@@ -686,7 +687,7 @@ const diagnoseConnectorLabelLineStarts = (
 			objectId: connector.id,
 			// A label only reaches here by carrying a break, so the breaks are shown
 			// rather than taken — a diagnostic message is one line.
-			message: `label "${label.text.replace(/\n/g, "\\n")}" breaks a line before a character Japanese typesetting keeps off a line head: ${describeLineStartProhibitions(prohibitions)} (font ${label.font.fontSize}px)`,
+			message: `label "${richTextToPlain(label.text).replace(/\n/g, "\\n")}" breaks a line before a character Japanese typesetting keeps off a line head: ${describeLineStartProhibitions(prohibitions)} (font ${label.font.fontSize}px)`,
 		},
 	];
 };

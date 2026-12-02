@@ -1,6 +1,6 @@
 import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
 import type { OpaqueObjectDoc } from "@jiscribe/doc/model/objects/base/OpaqueObjectDoc";
-import type { GroupDoc } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
+import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
 import { describe, expect, it } from "vitest";
 
 import { rebrand } from "../../../objects/utils/rebrand";
@@ -9,6 +9,8 @@ import type {
 	OpaqueObjectPlacement,
 } from "../../OpaqueObjectPlacement";
 import { restoreOpaqueObjects } from "../restoreOpaqueObjects";
+
+const isParentType = (type: ObjectType): boolean => type === "group";
 
 const rect = (id: string): ObjectDoc => ({ id, type: "rect" });
 const group = (id: string, children: ObjectDoc[]): ObjectDoc =>
@@ -33,36 +35,34 @@ const opaqueConnector = (
 	});
 
 /**
- * One container it sat in: `knownSiblingIds` in drawing order, and how many of
+ * Where it sat in the root: `knownSiblingIds` in drawing order, and how many of
  * them came before it.
  */
 const place = (
-	parentId: string | undefined,
 	knownSiblingIds: readonly string[],
 	precedingSiblingCount: number,
 ): OpaqueObjectLoadedPlace => ({
-	parentId,
 	knownSiblingIds,
 	precedingSiblingCount,
 });
 
 const placement = (
 	doc: OpaqueObjectDoc,
-	...loadedPlaces: readonly OpaqueObjectLoadedPlace[]
-): OpaqueObjectPlacement => ({ doc, loadedPlaces });
+	loadedPlace: OpaqueObjectLoadedPlace,
+): OpaqueObjectPlacement => ({ doc, loadedPlace });
 
 const idsOf = (children: readonly ObjectDoc[]): string[] =>
 	children.map(({ id }) => id);
-const childIdsOf = (root: readonly ObjectDoc[], groupId: string): string[] =>
-	idsOf((root.find(({ id }) => id === groupId) as GroupDoc).children);
 
 describe("restoreOpaqueObjects", () => {
 	it("puts one back after the sibling it was drawn after", () => {
 		const root = [rect("r1"), rect("r2")];
 
-		restoreOpaqueObjects(root, [
-			placement(opaque("h1"), place(undefined, ["r1", "r2"], 1)),
-		]);
+		restoreOpaqueObjects(
+			root,
+			[placement(opaque("h1"), place(["r1", "r2"], 1))],
+			isParentType,
+		);
 
 		expect(idsOf(root)).toEqual(["r1", "h1", "r2"]);
 	});
@@ -70,9 +70,11 @@ describe("restoreOpaqueObjects", () => {
 	it("falls back to the one before it when that sibling is gone", () => {
 		const root = [rect("r1"), rect("r3")];
 
-		restoreOpaqueObjects(root, [
-			placement(opaque("h1"), place(undefined, ["r1", "r2", "r3"], 2)),
-		]);
+		restoreOpaqueObjects(
+			root,
+			[placement(opaque("h1"), place(["r1", "r2", "r3"], 2))],
+			isParentType,
+		);
 
 		expect(idsOf(root)).toEqual(["r1", "h1", "r3"]);
 	});
@@ -80,49 +82,38 @@ describe("restoreOpaqueObjects", () => {
 	it("goes to the front when none of the preceding siblings remain", () => {
 		const root = [rect("r3")];
 
-		restoreOpaqueObjects(root, [
-			placement(opaque("h1"), place(undefined, ["r1", "r2", "r3"], 2)),
-		]);
+		restoreOpaqueObjects(
+			root,
+			[placement(opaque("h1"), place(["r1", "r2", "r3"], 2))],
+			isParentType,
+		);
 
 		expect(idsOf(root)).toEqual(["h1", "r3"]);
 	});
 
-	it("goes back inside the group that held it", () => {
+	it("passes over a preceding sibling that has been grouped since", () => {
 		const root = [rect("r0"), group("g1", [rect("r1"), rect("r2")])];
 
-		restoreOpaqueObjects(root, [
-			placement(
-				opaque("h1"),
-				place("g1", ["r1", "r2"], 1),
-				place(undefined, ["r0", "g1"], 2),
-			),
-		]);
+		restoreOpaqueObjects(
+			root,
+			[placement(opaque("h1"), place(["r0", "r1", "r2"], 2))],
+			isParentType,
+		);
 
-		expect(idsOf(root)).toEqual(["r0", "g1"]);
-		expect(childIdsOf(root, "g1")).toEqual(["r1", "h1", "r2"]);
-	});
-
-	it("lands where the group was when the group is gone around it", () => {
-		const root = [rect("r0"), rect("r1")];
-
-		restoreOpaqueObjects(root, [
-			placement(
-				opaque("h1"),
-				place("g1", ["r1"], 1),
-				place(undefined, ["r0", "g1"], 2),
-			),
-		]);
-
-		expect(idsOf(root)).toEqual(["r0", "h1", "r1"]);
+		expect(idsOf(root)).toEqual(["r0", "h1", "g1"]);
 	});
 
 	it("keeps the document order of two objects going back to the same point", () => {
 		const root = [rect("r1")];
 
-		restoreOpaqueObjects(root, [
-			placement(opaque("h1"), place(undefined, ["r1"], 1)),
-			placement(opaque("h2"), place(undefined, ["r1"], 1)),
-		]);
+		restoreOpaqueObjects(
+			root,
+			[
+				placement(opaque("h1"), place(["r1"], 1)),
+				placement(opaque("h2"), place(["r1"], 1)),
+			],
+			isParentType,
+		);
 
 		expect(idsOf(root)).toEqual(["r1", "h1", "h2"]);
 	});
@@ -130,9 +121,11 @@ describe("restoreOpaqueObjects", () => {
 	it("drops an opaque connector whose end object is no longer in the tree", () => {
 		const root = [rect("r1")];
 
-		restoreOpaqueObjects(root, [
-			placement(opaqueConnector("c1", "r1", "r2"), place(undefined, ["r1"], 1)),
-		]);
+		restoreOpaqueObjects(
+			root,
+			[placement(opaqueConnector("c1", "r1", "r2"), place(["r1"], 1))],
+			isParentType,
+		);
 
 		expect(idsOf(root)).toEqual(["r1"]);
 	});
@@ -140,12 +133,11 @@ describe("restoreOpaqueObjects", () => {
 	it("keeps an opaque connector whose ends are all still there", () => {
 		const root = [rect("r1"), rect("r2")];
 
-		restoreOpaqueObjects(root, [
-			placement(
-				opaqueConnector("c1", "r1", "r2"),
-				place(undefined, ["r1", "r2"], 2),
-			),
-		]);
+		restoreOpaqueObjects(
+			root,
+			[placement(opaqueConnector("c1", "r1", "r2"), place(["r1", "r2"], 2))],
+			isParentType,
+		);
 
 		expect(idsOf(root)).toEqual(["r1", "r2", "c1"]);
 	});
@@ -153,16 +145,14 @@ describe("restoreOpaqueObjects", () => {
 	it("counts an end inside another opaque object as still there", () => {
 		const root = [rect("r1")];
 
-		restoreOpaqueObjects(root, [
-			placement(
-				opaque("h1", [{ id: "h1-inner" }]),
-				place(undefined, ["r1"], 1),
-			),
-			placement(
-				opaqueConnector("c1", "r1", "h1-inner"),
-				place(undefined, ["r1"], 1),
-			),
-		]);
+		restoreOpaqueObjects(
+			root,
+			[
+				placement(opaque("h1", [{ id: "h1-inner" }]), place(["r1"], 1)),
+				placement(opaqueConnector("c1", "r1", "h1-inner"), place(["r1"], 1)),
+			],
+			isParentType,
+		);
 
 		expect(idsOf(root)).toEqual(["r1", "h1", "c1"]);
 	});
@@ -171,9 +161,11 @@ describe("restoreOpaqueObjects", () => {
 		const root = [rect("r1")];
 
 		expect(
-			restoreOpaqueObjects(root, [
-				placement(opaque("h1"), place(undefined, ["r1"], 1)),
-			]),
+			restoreOpaqueObjects(
+				root,
+				[placement(opaque("h1"), place(["r1"], 1))],
+				isParentType,
+			),
 		).toBe(root);
 	});
 });

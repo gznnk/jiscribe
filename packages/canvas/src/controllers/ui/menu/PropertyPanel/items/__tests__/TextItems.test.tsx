@@ -78,7 +78,7 @@ describe("TextFormatItem", () => {
 		]);
 	});
 
-	it("draws bold alone for a connector's label, which takes the weight and no other format", () => {
+	it("draws all four formats for a connector's label, which takes every one", () => {
 		const connector = {
 			id: "c",
 			type: "connector",
@@ -87,6 +87,11 @@ describe("TextFormatItem", () => {
 			text: { label: { text: "Yes" } },
 		} as unknown as ObjectState;
 
-		expect(renderedActions(stateOf(connector))).toEqual(["command:toggleBold"]);
+		expect(renderedActions(stateOf(connector))).toEqual([
+			"command:toggleBold",
+			"command:toggleItalic",
+			"command:toggleUnderline",
+			"command:toggleStrikethrough",
+		]);
 	});
 });

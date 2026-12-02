@@ -416,7 +416,7 @@ export const applyHandleOp = async (
 			if (bounds === null) {
 				return {
 					ok: false,
-					text: `nothing to measure at ${quoteIds(op.ids)}: none of those ids is on the canvas, or none of them draws anything (an empty group, a connector whose ends are gone)`,
+					text: `nothing to measure at ${quoteIds(op.ids)}: none of those ids is on the canvas, or none of them draws anything (a connector whose ends are gone)`,
 				};
 			}
 			return {

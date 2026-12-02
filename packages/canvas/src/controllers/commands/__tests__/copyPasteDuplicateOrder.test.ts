@@ -5,6 +5,7 @@ import type { CanvasControllerState } from "../../CanvasTypes";
 import { createCommandState } from "./support/createCommandState";
 import { runCommand } from "./support/dispatch";
 import { twoRectsWithConnectorDoc } from "./support/fixtures";
+import { createCanvasReducer } from "../../reducer/canvasReducer";
 import { handlePaste } from "../../reducer/handlers/handlePaste";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
@@ -106,9 +107,10 @@ describe("maintains selection mutual exclusivity on paste", () => {
 
 /**
  * The system clipboard is untrusted external input and isValidGroupState does not
- * require the group frame (it is a cached value). handlePaste must re-derive pasted
- * group frames from their children so a crafted/foreign payload cannot inject a
- * zero-size or missing frame (GroupState invariant, issue #35).
+ * require the group frame (it is a cached value). The settling after a paste
+ * (groupFrameSettleStep) re-derives pasted group frames from their children, so a
+ * crafted/foreign payload cannot inject a zero-size or missing frame (GroupState
+ * invariant, issue #35).
  */
 describe("re-derives pasted group frames (GroupState invariant, issue #35)", () => {
 	const craftedClipboard = (
@@ -121,7 +123,8 @@ describe("re-derives pasted group frames (GroupState invariant, issue #35)", () 
 				g: {
 					id: "g",
 					type: "group",
-					childIds: ["a"],
+					// Two members, so the structure step keeps the group.
+					childIds: ["a", "b"],
 					rotation: 0,
 					scaleX: 1,
 					scaleY: 1,
@@ -129,6 +132,18 @@ describe("re-derives pasted group frames (GroupState invariant, issue #35)", () 
 				},
 				a: {
 					id: "a",
+					type: "rect",
+					parentId: "g",
+					cx: 50,
+					cy: 50,
+					width: 100,
+					height: 60,
+					rotation: 0,
+					scaleX: 1,
+					scaleY: 1,
+				},
+				b: {
+					id: "b",
 					type: "rect",
 					parentId: "g",
 					cx: 50,
@@ -157,11 +172,13 @@ describe("re-derives pasted group frames (GroupState invariant, issue #35)", () 
 
 	it("a zero-size group frame is replaced with bounds derived from the children", () => {
 		const state = betweenState();
-		const after = handlePaste(
-			state,
-			craftedClipboard({ cx: 0, cy: 0, width: 0, height: 0 }),
-			registries,
-		);
+		const after = createCanvasReducer(registries)(state, {
+			type: "PASTE_CLIPBOARD",
+			text: null,
+			objects: craftedClipboard({ cx: 0, cy: 0, width: 0, height: 0 }),
+			partsJson: null,
+			html: null,
+		});
 		const group = pastedGroup(after);
 		expect(group.type).toBe("group");
 		// child rect (100x60 at 50,50) + paste offset (20,20)
@@ -173,7 +190,13 @@ describe("re-derives pasted group frames (GroupState invariant, issue #35)", () 
 
 	it("a missing group frame is filled in with bounds derived from the children (no NaN)", () => {
 		const state = betweenState();
-		const after = handlePaste(state, craftedClipboard({}), registries);
+		const after = createCanvasReducer(registries)(state, {
+			type: "PASTE_CLIPBOARD",
+			text: null,
+			objects: craftedClipboard({}),
+			partsJson: null,
+			html: null,
+		});
 		const group = pastedGroup(after);
 		expect(group.type).toBe("group");
 		expect(group.cx).toBeCloseTo(70);

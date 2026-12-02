@@ -96,13 +96,13 @@ The storage shape of the text-bearing fields is **intentionally asymmetric** bet
 - **Shapes titled inside their own box (awsGroup)** … declare `features.text: "innerLabel"`: the same caption, less `labelFill` (`InnerLabelTextStyleDoc`), the title sitting on the shape's own fill. It has no default place, so the UI definition always places it (beside an AWS group's corner badge, through its `textRegion` and `visualBounds`). `isCaptionText` asks whether a type is either caption, `hasLabelFill` whether it carries `labelFill`.
 - **Multi-slot shapes (e.g. the uml-shapes record)** … declare `features.text: "slots"` and hold `text` as an **object keyed by slot id** (`text: { name: {…}, rows: {…} }`; each slot is a `TextSlot` = content plus typography, and the slot set is closed per type).
 - **Connectors** … declare `features.text: "pathLabel"` and hold their annotation as a **single nested object** `label`.
-  It carries the body `text` (a plain string), its placement along the route (`position` / `offset`), text styling (`fontColor` / `fontSize` / `fontFamily` / `fontWeight`, what `textStyleKeysOf("pathLabel")` answers), and a background and border;
+  It carries the body `text` (a `RichText`, styled in runs as a shape's body is), its placement along the route (`position` / `offset`), text styling (a caption's set: the slot's whole typography less `verticalAlign`, what `textStyleKeysOf("pathLabel")` answers), and a background and border;
   the type's source of truth is `ConnectorLabel` in `@jiscribe/doc`'s `ConnectorDoc.ts`. The background `fill` and border `stroke` etc. borrow the same vocabulary as shapes, but differ in that they are nested inside `label`.
-  On the State side the whole label becomes the connector's one text slot (`text.label`, `ConnectorMapper`), in the same `ConnectorLabel` shape, so it is picked, edited and styled as a shape's slot is — its typography through the core text rows, its box through the connector's own `label.*` kinds; the slot carries its placement and box style beside the text, as a type may load its own fields onto a slot (`TextSlots`). The slot is always there, empty text meaning no label, which then holds no placement (a doc's emptied label loses its `position` / `offset` on load); the doc keeps the one `label`, written back only when it has text or any other field.
+  On the State side the whole label becomes the connector's one text slot (`text.label`, `ConnectorMapper`), in the same `ConnectorLabel` shape, so it is picked, edited and styled as a shape's slot is — its typography through the core text rows, its box through the connector's own `label.*` kinds; the slot carries its placement and box style beside the text, as a type may load its own fields onto a slot (`TextSlots`). The slot is always there, text without characters meaning no label, which then holds no placement (a doc's emptied label loses its `position` / `offset` on load); the doc keeps the one `label`, written back only when it has text or any other field.
 
 On the State side every shape form normalizes to the **one keyed-slot form** (a root-form type's mapper expands it into the single `body` slot and folds it back on save; see `TextSlotsMapper`, which moves only the fields the text type accepts, so a `"source"` slot never gains the emphasis fields and its content is written back as a plain string). The rendering / editing / styling consumers read only this normal form and never branch on the doc's shape.
 
-This difference does not reflect layer convenience but a **difference in role**. A shape's `text` is "the _body_ of that shape" (central, essentially the main actor, with in-box alignment). A connector's text is "an _annotation_ attached to an edge (edge label)" (optional, secondary, with no notion of alignment), and it additionally has **connector-specific placement axes**: `position` (a ratio along the route) and `offset` (perpendicular distance). Reusing a flat form would introduce distortions: (1) these connector-specific fields would mix in with the other keys and their ownership would become unreadable; (2) a short tag on a line would carry irrelevant `textAlign` / `verticalAlign`. The judgment is that **different things may take different shapes** (forcing them to match would be "false consistency"). Even from the perspective of the AI that generates the JSON, this is consistent with the premise that each type carries different things (`../../doc-schema/assets/ai-guide.md` describes them type by type in "Object quick reference" and "Geometry by type"), so the cost of confusion is low.
+This difference does not reflect layer convenience but a **difference in role**. A shape's `text` is "the _body_ of that shape" (central, essentially the main actor, with in-box alignment). A connector's text is "an _annotation_ attached to an edge (edge label)" (optional, secondary, with no vertical alignment), and it additionally has **connector-specific placement axes**: `position` (a ratio along the route) and `offset` (perpendicular distance). Reusing a flat form would introduce distortions: (1) these connector-specific fields would mix in with the other keys and their ownership would become unreadable; (2) a short tag on a line would carry an irrelevant `verticalAlign`. The judgment is that **different things may take different shapes** (forcing them to match would be "false consistency"). Even from the perspective of the AI that generates the JSON, this is consistent with the premise that each type carries different things (`../../doc-schema/assets/ai-guide.md` describes them type by type in "Object quick reference" and "Geometry by type"), so the cost of confusion is low.
 
 Guidance for when this asymmetry bothers you:
 
@@ -134,10 +134,10 @@ returns its result as a **discriminated union without throwing exceptions** (`Ca
 prevents errors from slipping through.
 
 Each failure surfaces as its own `kind` (a JSON syntax error, a structure error, a semantic error, or an unexpected
-exception during validation). Success (`ok`) carries, besides the doc, `warnings` reporting what was removed or kept unread.
+exception during validation). Success (`ok`) carries, besides the doc, `warnings` reporting what was removed, kept unread or settled.
 
 Validation happens in two stages, preceded by a step that rewrites the forms the format no longer writes and one
-that removes unknown content. If the structure does not hold,
+that removes unknown content, and followed by one that settles groups of fewer than two members. If the structure does not hold,
 semantic validation is not reached. What each stage of one document's passage looks at, and what it does about
 what it finds:
 
@@ -150,8 +150,9 @@ what it finds:
 | `validateDocKeys` (against the names the registry built from `features` + `extraKeys`) | Every field name the type does not hold, on the object and inside the containers doc owns (text runs and slots, poly vertices, a connector's endpoints, anchors and label); a slot id the key order would not survive                                      | Warning carrying `unknownKeyPath` for an unknown name; error for an integer-like slot id                              |
 | `checkSemantics`                                                                       | What only the whole document answers: id uniqueness, a connector's endpoints, a self-loop's anchors                                                                                                                                                        | Error                                                                                                                 |
 | Unknown-key removal                                                                    | The positions those warnings carry                                                                                                                                                                                                                         | The field is deleted from `ok.doc`, so the next save drops it                                                         |
+| `settleGroupTree`                                                                      | Every group's number of members, innermost first                                                                                                                                                                                                           | A group holding none dropped; one holding one dissolved, its member taking its place — a warning either way           |
 
-The removal runs last and only once both error gates have passed: a document that will not open has nothing to save.
+The removal and the group settling run last and only once both error gates have passed: a document that will not open has nothing to save, and a corrupt group is reported rather than settled.
 
 1. **Migrating an old form `migrateDoc`** — Rewrites a field written in a form the format no longer writes: a
    `"source"` body written as styled runs (read as its plain text), and an empty list of runs (read as the empty
@@ -170,7 +171,7 @@ The removal runs last and only once both error gates have passed: a document tha
    stripped doc, so saving it is what makes the removal stick. An object of an unregistered type is not removed: it
    stays in place as an **opaque object** (`OpaqueObjectDoc`), untouched inside, and is reported in `warnings` as
    well. It needs an id to be referred to and kept in place, so only one without an id is removed (cascading to
-   groups left empty and to connectors pointing at what it held).
+   connectors pointing at what it held; a group it leaves with fewer than two members is settled in step 5).
 3. **Structural validation `checkStructure`** — Validates each node's type and required fields.
    Type-specific validation is delegated to the doc-validator registry the parser built, and only the recursion into a
    `group`'s `children` is handled here as a structural rule. This stage also reports every field written on an object
@@ -193,6 +194,13 @@ The removal runs last and only once both error gates have passed: a document tha
    - **Referential integrity of connectors**: an owner's `id` must exist, and the referenced target must be of a connectable type (decided by the type's `features.connectable`; e.g. group and connector are not). An id of an opaque object, or inside its `children`, only has to exist: its type cannot be judged.
    - **Self-loop ends**: a self-loop, where source and target point to the same object, is permitted, but a `center` anchor on either end is a semantic error (both ends must be pinned to a connectPoint). While its `points` are empty, a self-loop is drawn as a rectangular loop via a dedicated orthogonal route; vertices replace that fixed ring with the authored path (see `resolveConnectorPoints` / `routeSelfLoop`).
 
+5. **Settling groups `settleGroupTree`** — Every group holds two or more members, the rule the doc ops and the
+   canvas also keep (`packages/doc/src/ops/README.md` "Groups"). A group holding none, written so or emptied by the
+   strip, is dropped; a group holding one is dissolved, the member taking its place and the group's own fields
+   (`meta`, `rotation`, …) going with it. Inner groups are settled first, so a group left short by them is caught in
+   the same pass. An opaque object counts as a member. Each group is reported in `warnings`, at its path in the
+   stripped doc, and `ok.doc` is the settled doc, so the next save writes it without the group.
+
 The doc-validator registry used for validation is needed only at parse time, so each parser builds its
 own from the definition set it is given. Nothing global is mutated, so two parsers with different plugin
 sets can coexist in one process.
@@ -204,13 +212,13 @@ version) survives every edit path and is written back where it was. What counts 
 reader: the parser by its registry, a DocOps instance by its definitions, the canvas by its mapper.
 
 - **Canvas**: `canvasToState` keeps an object of a type with no mapper out of `objects` and holds it in
-  `CanvasState.opaqueObjects`, together with where it sat (its container, and the known siblings drawn before
-  it). A group all of whose children are opaque, and a connector with an end on something `objects` will not
-  hold, are held aside whole the same way. Drawing, hit-testing, selection and editing all read `objects`, so
-  these are neither drawn nor touchable. `canvasToDoc` puts them back: after the nearest preceding sibling still
-  there, or, when their group itself is gone, where the group was. The one exception is an opaque connector
-  whose shape at one end was deleted, which is not written back — the same way deleting a shape takes its
-  connectors.
+  `CanvasState.opaqueObjects`, together with where it sat (the known objects drawn before it). A group with an
+  opaque object anywhere below it is held aside whole the same way, out to the outermost group, so the known
+  objects in it are held too; so is a connector with an end on something `objects` will not hold. Every held
+  object therefore sits in the root. Drawing, hit-testing, selection and editing all read `objects`, so these
+  are neither drawn nor touchable. `canvasToDoc` puts them back after the nearest preceding sibling still in
+  the root. The one exception is an opaque connector whose shape at one end was deleted, which is not written
+  back — the same way deleting a shape takes its connectors.
 - **DocOps**: the ops never walk into an opaque object (a `children` array on it does not make it a group). It
   can be deleted, restacked and grouped, but the ops that edit what is inside an object — move, resize, style
   — leave it alone. `listObjects` lists it flagged `unknownType: true`.

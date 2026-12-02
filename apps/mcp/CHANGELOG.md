@@ -86,6 +86,30 @@ covers that.
 
 ### Changed
 
+- **A line's label can have part of it styled, and lines its text up.**
+  `set_text_styles` decorates a stretch of a connector's label as it does a
+  shape's text, and fails on a line carrying no label; `set_style` gives the
+  label `fontStyle`, `textDecoration`, `textAlign` and `fontFamily` too, and
+  takes the decoration it sets off the stretches. On a line, `get_text`,
+  `set_texts` and `set_text_styles` take `slot` omitted or `"label"` and refuse
+  any other. `set_texts` keeps the decoration of the characters it leaves, and
+  `get_text` / `list_objects` read a decorated label as its characters. A
+  `.jis` whose label is written in runs needs this version or later.
+- **`set_rotation` on a group turns what it holds**, about the group's centre,
+  as turning the group in the viewer does; it used to write the group's angle
+  and move nothing.
+- **`delete_objects`, `remove_from_group`, `add_to_group` and `group_objects`
+  dissolve a group they leave with one member**, as editing in the viewer
+  does: that member takes the group's place, and the group's name, note and
+  angle are gone with it. Grouping every member of a group dissolves the old
+  one in favour of the new. The reply names each dissolved group ("… dissolved:
+  a group left with one member gives its place to that member"), so an id held
+  for it no longer finds anything.
+- **A file holding an empty group or a group of one member opens.** The empty
+  group is dropped and the group of one dissolved, its member taking its
+  place; `diagnose_canvas` reports each as a warning, and the next write saves
+  the file without them. A file with an empty group used to be refused as
+  broken.
 - **Breaking: `resize_objects` takes one entry per object.** It takes
   `entries: [{ id, width?, height? }]` in place of one `ids` list sharing one
   `width` / `height`, so each object gets a size of its own; to even several up,

@@ -14,7 +14,7 @@ import {
 	selectionValueOr,
 } from "../../../../../style/SelectionValue";
 import { CONNECTOR_STYLE_TABLE } from "../../../../../style/tables/connectorStyleTable";
-import { hasSelectedConnectorLabelText } from "../../../../../utils/hasSelectedConnectorLabelText";
+import { hasSelectedConnectorLabelToStyle } from "../../../../../utils/hasSelectedConnectorLabelToStyle";
 import { hasSelectedLabelText } from "../../../../../utils/hasSelectedLabelText";
 import { ColorPreviewIcon } from "../../../../icons/ColorPreviewIcon";
 import { useSelectionStyle } from "../../../SelectionStyleReaderContext";
@@ -111,7 +111,7 @@ const ConnectorLabelBackgroundColorMenuComponent: React.FC<
 	<LabelBackgroundColorMenu
 		property="label.fill"
 		fill={useSelectionStyle(CONNECTOR_STYLE_TABLE, "label.fill")}
-		hasLabelText={hasSelectedConnectorLabelText({ objects, selection })}
+		hasLabelText={hasSelectedConnectorLabelToStyle({ objects, selection })}
 		openSectionId={openSectionId}
 		onStyleIntent={onStyleIntent}
 	/>

@@ -191,7 +191,7 @@ const calcDefaultObjectBounds = (
 			return null;
 		case "none":
 			return unionBounds(
-				readChildren(object).flatMap((child) => {
+				readChildren(object, definitions).flatMap((child) => {
 					const childBounds = getObjectBounds(child, definitions);
 					return childBounds === null ? [] : [childBounds];
 				}),

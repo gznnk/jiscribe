@@ -5,13 +5,14 @@ import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
 import type { ObjectDocValidator } from "../../plugin/ObjectDocValidator";
 import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextRegion";
+import { presetDefinitionsWithColumn } from "../../rules/tree/__tests__/support/columnDefinition";
 import type { CanvasParseResult } from "../createCanvasParser";
 import { createCanvasParser } from "../createCanvasParser";
 
 // createCanvasParser builds a dedicated (non-global) registry from a preset/plugin
 // composition and runs the staged pipeline behind `parse` (JSON.parse → migrateDoc →
 // stripUnknownContent → checkStructure → per-type checks → checkSemantics → unknown-key
-// removal). The first suite exercises the composition contract, the second the
+// removal → settleGroupTree). The first suite exercises the composition contract, the second the
 // pipeline's wiring through the default parser (kind dispatch, ordering, the no-throw
 // contract); the individual validation rules are covered by checkStructure.test.ts /
 // checkSemantics.test.ts.
@@ -547,7 +548,7 @@ describe("parse: the staged pipeline", () => {
 						{
 							id: "g",
 							type: "group",
-							children: [rect("gc", { zzUnknown: 1 })],
+							children: [rect("gc", { zzUnknown: 1 }), rect("gd")],
 						},
 					]),
 				),
@@ -733,6 +734,41 @@ describe("parse: the staged pipeline", () => {
 				expect(
 					result.warnings.map((warning) => warning.unknownKeyPath),
 				).toEqual([["label", "zz"]]);
+			}
+		});
+
+		it("takes the unknown properties of a label's runs and a label's verticalAlign out of ok.doc", () => {
+			const result = parse(
+				text(
+					validDoc([
+						rect("r1"),
+						connector({
+							label: {
+								text: [
+									{ text: "ye", fontWeight: "bold", zz: 1 },
+									{ text: "s" },
+								],
+								verticalAlign: "top",
+							},
+						}),
+					]),
+				),
+			);
+			expect(result.kind).toBe("ok");
+			if (result.kind === "ok") {
+				expect(result.doc.root[1]).toEqual(
+					connector({
+						label: {
+							text: [{ text: "ye", fontWeight: "bold" }, { text: "s" }],
+						},
+					}),
+				);
+				expect(
+					result.warnings.map((warning) => warning.unknownKeyPath),
+				).toEqual([
+					["label", "verticalAlign"],
+					["label", "text", 0, "zz"],
+				]);
 			}
 		});
 
@@ -931,6 +967,243 @@ describe("parse: the staged pipeline", () => {
 				]).toContain(result?.kind);
 			},
 		);
+	});
+
+	describe("groups holding fewer than two members", () => {
+		const group = (
+			id: string,
+			children: unknown[],
+			over: Record<string, unknown> = {},
+		) => ({ id, type: "group", children, ...over });
+		const okResult = (root: unknown[]) => {
+			const result = parse(text(validDoc(root)));
+			if (result.kind !== "ok") {
+				throw new Error(`expected ok, got ${result.kind}`);
+			}
+			return result;
+		};
+
+		it("dissolves a one-member group, its member taking its index and its own fields going", () => {
+			const result = okResult([
+				rect("r1"),
+				group("g1", [rect("r2")], { rotation: 30, meta: { name: "G" } }),
+				rect("r3"),
+			]);
+			expect(result.doc.root).toEqual([rect("r1"), rect("r2"), rect("r3")]);
+			expect(result.warnings).toEqual([
+				{
+					path: "root[1]",
+					message:
+						'Group "g1" holds one object: it is dissolved, the object taking its place, and the next save writes the document without the group.',
+					severity: "warning",
+					id: "g1",
+				},
+			]);
+		});
+
+		it("drops a group written with no members, with a warning rather than an error", () => {
+			const result = okResult([rect("r1"), group("g1", [])]);
+			expect(result.doc.root).toEqual([rect("r1")]);
+			expect(result.warnings).toEqual([
+				{
+					path: "root[1]",
+					message:
+						'Group "g1" holds no object: it is dropped, and the next save writes the document without it.',
+					severity: "warning",
+					id: "g1",
+				},
+			]);
+		});
+
+		it("drops a group whose only member is an empty group, innermost first", () => {
+			const result = okResult([group("a", [group("b", [])]), rect("r1")]);
+			expect(result.doc.root).toEqual([rect("r1")]);
+			expect(
+				result.warnings.map((warning) => [warning.id, warning.path]),
+			).toEqual([
+				["b", "root[0].children[0]"],
+				["a", "root[0]"],
+			]);
+		});
+
+		it("counts a member of a type the parser does not know, and keeps it in the group's place", () => {
+			const opaque = { id: "u1", type: "hexagram" };
+			const result = okResult([group("g1", [opaque])]);
+			expect(result.doc.root).toEqual([opaque]);
+			expect(result.warnings.map((warning) => warning.id)).toEqual([
+				"u1",
+				"g1",
+			]);
+		});
+
+		it("settles a group the strip emptied, its warning path in the stripped document's indices", () => {
+			const idless = { type: "hexagram" };
+			const result = okResult([idless, group("g1", [idless]), rect("r1")]);
+			expect(result.doc.root).toEqual([rect("r1")]);
+			expect(result.warnings.map((warning) => warning.path)).toEqual([
+				"root[0].type",
+				"root[1].children[0].type",
+				"root[0]",
+			]);
+		});
+
+		it("lists its warnings after the validators', and the member it puts in place has its unknown fields removed", () => {
+			const result = okResult([group("g1", [rect("r1", { zzUnknown: 1 })])]);
+			expect(result.doc.root).toEqual([rect("r1")]);
+			expect(result.warnings.map((warning) => warning.path)).toEqual([
+				"root[0].children[0].zzUnknown",
+				"root[0]",
+			]);
+		});
+
+		it("removes an unknown field from a group whose member it dissolves", () => {
+			const result = okResult([
+				group("g1", [rect("r1"), group("g2", [rect("r2")])], {
+					zzUnknown: 1,
+				}),
+			]);
+			expect(result.doc.root).toEqual([group("g1", [rect("r1"), rect("r2")])]);
+		});
+
+		it.each([
+			[
+				"whose only member is a connector",
+				group("g1", [
+					{
+						id: "c1",
+						type: "connector",
+						points: [],
+						source: { owner: { id: "r1" }, anchor: { kind: "center" } },
+						target: { owner: { id: "r2" }, anchor: { kind: "center" } },
+					},
+				]),
+			],
+			["with an id that is not a string", group("g1", [rect("r3")], { id: 3 })],
+			[
+				"with a rotation that is not a number",
+				group("g1", [rect("r3")], { rotation: "30" }),
+			],
+			[
+				"with no id, emptied by the strip",
+				{ type: "group", children: [{ type: "hexagram" }] },
+			],
+		])("still refuses a group %s as a structure error", (_, corruptGroup) => {
+			expect(
+				parse(text(validDoc([rect("r1"), rect("r2"), corruptGroup]))).kind,
+			).toBe("structure-error");
+		});
+
+		it("refuses a connector ending on a group the strip emptied, as on any group", () => {
+			const result = parse(
+				text(
+					validDoc([
+						rect("r1"),
+						{ id: "g1", type: "group", children: [{ type: "hexagram" }] },
+						{
+							id: "c1",
+							type: "connector",
+							points: [],
+							source: { owner: { id: "r1" }, anchor: { kind: "center" } },
+							target: { owner: { id: "g1" }, anchor: { kind: "center" } },
+						},
+					]),
+				),
+			);
+
+			expect(result.kind).toBe("semantic-error");
+		});
+	});
+
+	describe("a type other than the group declaring children", () => {
+		const column = (children: unknown[]) => ({
+			id: "col",
+			type: "column",
+			children,
+		});
+		const parseWith = (declared: boolean, root: unknown[]) =>
+			createCanvasParser({
+				presetDefinitions: presetDefinitionsWithColumn(declared),
+			}).parse(text(validDoc(root)));
+		const heldRoot = () => [
+			column([
+				{ type: "hexagram" },
+				rect("r1", { zzUnknown: 1 }),
+				{ id: "g1", type: "group", children: [rect("r2")] },
+			]),
+		];
+
+		it("walks into its children, the strip, the key check and the group rule reaching them", () => {
+			const result = parseWith(true, heldRoot());
+
+			expect(result.kind).toBe("ok");
+			if (result.kind === "ok") {
+				expect(result.doc.root).toEqual([column([rect("r1"), rect("r2")])]);
+				expect(
+					result.warnings.map((warning) => [warning.path, warning.id]),
+				).toEqual([
+					["root[0].children[0].type", undefined],
+					["root[0].children[0].zzUnknown", "r1"],
+					["root[0].children[1]", "g1"],
+				]);
+			}
+		});
+
+		it("keeps the type itself with one child, the two-member rule being the group's", () => {
+			const result = parseWith(true, [
+				column([{ id: "g1", type: "group", children: [rect("r1")] }]),
+			]);
+
+			expect(result.kind).toBe("ok");
+			if (result.kind === "ok") {
+				expect(result.doc.root).toEqual([column([rect("r1")])]);
+			}
+		});
+
+		it("does not walk into the same type left undeclared", () => {
+			const result = parseWith(false, heldRoot());
+
+			expect(result.kind).toBe("ok");
+			if (result.kind === "ok") {
+				expect(result.doc.root).toEqual(heldRoot());
+				expect(result.warnings).toEqual([]);
+			}
+		});
+
+		it("migrates an old form inside it only while it is declared", () => {
+			const root = [column([rect("r1", { text: [] }), rect("r2")])];
+			const declared = parseWith(true, root);
+			const undeclared = parseWith(false, root);
+
+			expect(declared.kind).toBe("ok");
+			if (declared.kind === "ok") {
+				expect(declared.doc.root).toEqual([column([rect("r1"), rect("r2")])]);
+				expect(
+					declared.warnings.map((warning) => [warning.path, warning.id]),
+				).toEqual([["root[0].children[0].text", "r1"]]);
+			}
+			expect(undeclared.kind).toBe("ok");
+			if (undeclared.kind === "ok") {
+				expect(undeclared.doc.root).toEqual(root);
+				expect(undeclared.warnings).toEqual([]);
+			}
+		});
+
+		it("lets a connector end on what it holds only while it is declared", () => {
+			const root = [
+				column([rect("r1")]),
+				rect("r2"),
+				{
+					id: "c1",
+					type: "connector",
+					points: [],
+					source: { owner: { id: "r1" }, anchor: { kind: "center" } },
+					target: { owner: { id: "r2" }, anchor: { kind: "center" } },
+				},
+			];
+
+			expect(parseWith(true, root).kind).toBe("ok");
+			expect(parseWith(false, root).kind).toBe("semantic-error");
+		});
 	});
 
 	describe("internal-error path", () => {

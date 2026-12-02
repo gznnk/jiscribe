@@ -10,8 +10,10 @@ import {
 	unknownObjectFields,
 } from "./support/docFixtures";
 import { cardDefinition } from "./support/pluginFixtures";
+import { resolveDocDefinitions } from "../../definitions/resolveDocDefinitions";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
+import { presetDefinitionsWithColumn } from "../../rules/tree/__tests__/support/columnDefinition";
 import { createDocOps } from "../createDocOps";
 import { DocOperationError } from "../errors";
 import { collectDocImageSources, type ObjectFilter } from "../query";
@@ -37,6 +39,28 @@ describe("getObject", () => {
 	it("throws DocOperationError for an id the doc does not hold", () => {
 		expect(() => docOps.getObject(twoRects(), "nope")).toThrow(
 			DocOperationError,
+		);
+	});
+
+	it("reads an object out of a type other than the group by its declaration alone", () => {
+		const doc = {
+			version: 1,
+			root: [
+				{
+					id: "col",
+					type: "column",
+					children: [{ id: "a", type: "rect" }],
+				},
+			],
+		} as unknown as CanvasDoc;
+		const opsWith = (declared: boolean) =>
+			createDocOps({
+				presetDefinitions: presetDefinitionsWithColumn(declared),
+			});
+
+		expect(opsWith(true).getObject(doc, "a").id).toBe("a");
+		expect(() => opsWith(false).getObject(doc, "a")).toThrow(
+			"object not found: a",
 		);
 	});
 });
@@ -66,7 +90,7 @@ describe("listObjects", () => {
 
 	it("lists a group's children flat, right after the group itself", () => {
 		const doc = twoRects();
-		const groupId = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
 
 		expect(
 			docOps.listObjects(doc).map(({ id, parentId }) => ({
@@ -82,7 +106,7 @@ describe("listObjects", () => {
 
 	it("reports a group's own box and no text at all", () => {
 		const doc = twoRects();
-		const groupId = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
 
 		expect(docOps.listObjects(doc)[0]).toEqual({
 			id: groupId,
@@ -193,8 +217,8 @@ describe("findObjects", () => {
 	it("keeps a group's direct children, leaving its grandchildren to it", () => {
 		const doc = twoRects();
 		docOps.addObject(doc, "rect", { x: 600, y: 0, width: 100, height: 100 });
-		const innerId = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
-		const outerId = docOps.groupObjects(doc, [innerId, "rect-3"]);
+		const { groupId: innerId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		const { groupId: outerId } = docOps.groupObjects(doc, [innerId, "rect-3"]);
 
 		expect(foundIds(doc, { inGroup: outerId })).toEqual([innerId, "rect-3"]);
 		expect(foundIds(doc, { inGroup: innerId })).toEqual(["rect-1", "rect-2"]);
@@ -287,7 +311,7 @@ describe("an object of a type this instance does not know", () => {
 
 	it("names a group holding it as its parent", () => {
 		const doc = docWithUnknownObject();
-		const groupId = docOps.groupObjects(doc, ["rect-1", "hexagram-1"]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", "hexagram-1"]);
 
 		expect(docOps.getParentGroup(doc, "hexagram-1")).toBe(groupId);
 		expect(
@@ -297,6 +321,7 @@ describe("an object of a type this instance does not know", () => {
 });
 
 describe("collectDocImageSources", () => {
+	const definitions = resolveDocDefinitions(undefined);
 	const docWithRoot = (root: unknown[]): CanvasDoc =>
 		({ version: 1, root }) as unknown as CanvasDoc;
 
@@ -321,16 +346,20 @@ describe("collectDocImageSources", () => {
 			},
 		]);
 
-		expect(collectDocImageSources(doc)).toEqual(["a.png", "b.png"]);
+		expect(collectDocImageSources(doc, definitions)).toEqual([
+			"a.png",
+			"b.png",
+		]);
 	});
 
 	it("returns an empty list for a document that draws no image", () => {
-		expect(collectDocImageSources(docWithRoot([]))).toEqual([]);
+		expect(collectDocImageSources(docWithRoot([]), definitions)).toEqual([]);
 		expect(
 			collectDocImageSources(
 				docWithRoot([
 					{ id: "r", type: "rect", x: 0, y: 0, width: 1, height: 1 },
 				]),
+				definitions,
 			),
 		).toEqual([]);
 	});

@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
+	isEmptyRichText,
 	isSameRichText,
 	mapRichTextRangeStyle,
 	normalizeRichText,
 	readRichTextRangeStyle,
 	remapRichText,
+	richTextEndsWithNewline,
 	richTextLength,
 	richTextMaxFontSize,
 	richTextToPlain,
@@ -21,6 +23,47 @@ describe("richTextToPlain / richTextLength", () => {
 		expect(richTextLength("hello")).toBe(5);
 		expect(richTextLength([{ text: "he" }, { text: "llo" }])).toBe(5);
 		expect(richTextLength([])).toBe(0);
+	});
+});
+
+describe("isEmptyRichText", () => {
+	it("is true when no run holds a character", () => {
+		expect(isEmptyRichText("")).toBe(true);
+		expect(isEmptyRichText([])).toBe(true);
+		expect(isEmptyRichText([{ text: "" }])).toBe(true);
+		expect(isEmptyRichText([{ text: "", fontSize: 20 }, { text: "" }])).toBe(
+			true,
+		);
+	});
+
+	it("is false as soon as one character exists, whitespace and newlines included", () => {
+		expect(isEmptyRichText("a")).toBe(false);
+		expect(isEmptyRichText([{ text: "" }, { text: "a" }])).toBe(false);
+		expect(isEmptyRichText("\n")).toBe(false);
+		expect(isEmptyRichText(" ")).toBe(false);
+		expect(isEmptyRichText([{ text: "\n" }])).toBe(false);
+	});
+});
+
+describe("richTextEndsWithNewline", () => {
+	it("reads the last character of either form", () => {
+		expect(richTextEndsWithNewline("a\n")).toBe(true);
+		expect(richTextEndsWithNewline([{ text: "a" }, { text: "b\n" }])).toBe(
+			true,
+		);
+		expect(richTextEndsWithNewline("a\nb")).toBe(false);
+		expect(richTextEndsWithNewline([{ text: "a\n" }, { text: "b" }])).toBe(
+			false,
+		);
+	});
+
+	it("looks past trailing empty runs", () => {
+		expect(richTextEndsWithNewline([{ text: "a\n" }, { text: "" }])).toBe(true);
+	});
+
+	it("is false for an empty body", () => {
+		expect(richTextEndsWithNewline("")).toBe(false);
+		expect(richTextEndsWithNewline([])).toBe(false);
 	});
 });
 

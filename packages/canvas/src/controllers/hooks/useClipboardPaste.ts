@@ -3,6 +3,7 @@ import { type Dispatch, type RefObject, useCallback, useRef } from "react";
 import { useLatestRef } from "../../foundation/hooks/useLatestRef";
 import type { ObjectPartKindRegistry } from "../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
+import type { ObjectMapperRegistry } from "../../states/registry/ObjectMapperRegistry";
 import type { ObjectStateValidatorRegistry } from "../../states/registry/ObjectStateValidatorRegistry";
 import {
 	type ClipboardData,
@@ -25,10 +26,13 @@ import type { CanvasSelection } from "../selection/CanvasSelection";
 const parseClipboardObjects = (
 	text: string,
 	objectStateValidator: ObjectStateValidatorRegistry,
+	objectMapper: ObjectMapperRegistry,
 ): ClipboardData | null => {
 	try {
 		const parsed: unknown = JSON.parse(text);
-		return isClipboardData(parsed, objectStateValidator) ? parsed : null;
+		return isClipboardData(parsed, objectStateValidator, objectMapper)
+			? parsed
+			: null;
 	} catch {
 		return null;
 	}
@@ -188,6 +192,7 @@ export const enqueueClipboardPaste = (
 	pasteChain: RefObject<Promise<void>>,
 	dispatch: Dispatch<CanvasAction>,
 	objectStateValidator: ObjectStateValidatorRegistry,
+	objectMapper: ObjectMapperRegistry,
 	readInternalCopyId: () => string | null,
 	readsHtml: () => boolean,
 ): Promise<void> => {
@@ -203,7 +208,7 @@ export const enqueueClipboardPaste = (
 			objects:
 				text === null
 					? null
-					: parseClipboardObjects(text, objectStateValidator),
+					: parseClipboardObjects(text, objectStateValidator, objectMapper),
 			partsJson,
 			html,
 		});
@@ -270,7 +275,7 @@ export const useClipboardPaste = (
 	const internalClipboardRef = useLatestRef(internalClipboard);
 	const selectionRef = useLatestRef(selection);
 	const objectsRef = useLatestRef(objects);
-	const { objectStateValidator, objectPartKind } = registries;
+	const { objectStateValidator, objectMapper, objectPartKind } = registries;
 
 	const handlePaste = useCallback(
 		() =>
@@ -278,6 +283,7 @@ export const useClipboardPaste = (
 				pasteChainRef,
 				dispatch,
 				objectStateValidator,
+				objectMapper,
 				() =>
 					internalClipboardRef.current?.kind === "parts"
 						? internalClipboardRef.current.copyId
@@ -292,6 +298,7 @@ export const useClipboardPaste = (
 		[
 			dispatch,
 			objectStateValidator,
+			objectMapper,
 			objectPartKind,
 			internalClipboardRef,
 			selectionRef,

@@ -18,6 +18,7 @@ import {
 } from "./utils/objectGeometry";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
+import { GroupFeatures } from "../model/objects/primitives/GroupDoc";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
 import { supportsAutoHeight } from "../rules/text/block/supportsAutoHeight";
 import { readChildren } from "../rules/tree/readChildren";
@@ -55,7 +56,7 @@ export const setPosition = (
 	if (params.y !== undefined) {
 		requireFiniteNumber(params.y, "y");
 	}
-	const { object } = requireObject(doc, id);
+	const { object } = requireObject(doc, id, definitions);
 	const bounds = requireObjectBounds(object, definitions);
 	translateObject(
 		object,
@@ -90,6 +91,7 @@ export const setPositions = (
 	const locations = requireObjects(
 		doc,
 		entries.map(({ id }) => id),
+		definitions,
 	);
 	// Measure every object first: a mid-way failure would leave half the batch moved.
 	locations.forEach(({ object }, index) => {
@@ -133,7 +135,7 @@ export const translateObjects = (
 ): void => {
 	requireFiniteNumber(deltaX, "deltaX");
 	requireFiniteNumber(deltaY, "deltaY");
-	const locations = requireObjects(doc, ids);
+	const locations = requireObjects(doc, ids, definitions);
 	// Measure every object first: a mid-way failure would leave half the cluster moved.
 	locations.forEach(({ object }) => requireObjectBounds(object, definitions));
 	for (const { object } of locations) {
@@ -271,26 +273,38 @@ export const resizeObject = (
 	params: ResizeObjectParams,
 	definitions: DocDefinitions,
 ): void => {
-	const { object } = requireObject(doc, id);
+	const { object } = requireObject(doc, id, definitions);
 	applyResize(planResize(object, params, definitions), definitions);
 };
 
-/** Ids of every object a group holds, at any depth; empty for any other object. */
-const collectDescendantIds = (object: ObjectRecord): string[] =>
-	readChildren(object).flatMap((child) => [
-		child.id,
-		...collectDescendantIds(child),
-	]);
+/**
+ * Ids of every object a group's scale reaches: its members, and through the groups among
+ * them theirs; empty for any other object, another type holding children included, its
+ * scale not reaching what it holds.
+ */
+const collectDescendantIds = (
+	object: ObjectRecord,
+	definitions: DocDefinitions,
+): string[] =>
+	object.type === GroupFeatures.type
+		? readChildren(object, definitions).flatMap((child) => [
+				child.id,
+				...collectDescendantIds(child, definitions),
+			])
+		: [];
 
 /**
  * Refuse a batch naming a group together with an object inside it: the group's scale
  * already moves and scales the member, so a size of the member's own would be applied to a
  * box it no longer has.
  */
-const rejectNestedResizeTargets = (objects: readonly ObjectRecord[]): void => {
+const rejectNestedResizeTargets = (
+	objects: readonly ObjectRecord[],
+	definitions: DocDefinitions,
+): void => {
 	const targetIds = new Set(objects.map(({ id }) => id));
 	const nestedPairs = objects.flatMap((group) =>
-		collectDescendantIds(group)
+		collectDescendantIds(group, definitions)
 			.filter((memberId) => targetIds.has(memberId))
 			.map((memberId) => `${memberId} (inside ${group.id})`),
 	);
@@ -337,8 +351,12 @@ export const resizeObjects = (
 	const locations = requireObjects(
 		doc,
 		entries.map(({ id }) => id),
+		definitions,
 	);
-	rejectNestedResizeTargets(locations.map(({ object }) => object));
+	rejectNestedResizeTargets(
+		locations.map(({ object }) => object),
+		definitions,
+	);
 	// Plan every object first: a mid-way failure would leave half the batch resized.
 	const plans = locations.map(({ object }, index) => {
 		try {
@@ -418,7 +436,7 @@ export const setHeightMode = (
 			`${params.height} is not a height: a fixed height must be greater than 0`,
 		);
 	}
-	const locations = requireObjects(doc, ids);
+	const locations = requireObjects(doc, ids, definitions);
 	// Check every type first: a mid-way failure would leave half the batch switched.
 	locations.forEach(({ object }, index) => {
 		try {

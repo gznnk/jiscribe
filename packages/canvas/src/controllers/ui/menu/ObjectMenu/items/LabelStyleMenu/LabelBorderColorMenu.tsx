@@ -41,7 +41,7 @@ const LabelBorderColorMenuComponent: React.FC<ObjectMenuItemProps> = ({
 		{ objects, selection },
 	);
 
-	// No label text: render nothing, and the emptied section collapses via `:empty`.
+	// No label to style: render nothing, and the emptied section collapses via `:empty`.
 	if (!hasLabelText) {
 		return null;
 	}

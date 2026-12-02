@@ -70,7 +70,30 @@ describe("CONNECTOR_STYLE_TABLE.textContent", () => {
 		);
 	});
 
-	it("reads the label's text, empty for no label", () => {
+	it("keeps the runs of the characters a rewrite leaves, and of all of them when it writes the same characters", () => {
+		const connector = connectorWith({
+			text: [{ text: "Ye", fontWeight: "bold" }, { text: "s" }],
+		});
+		expect(textContent.apply(connector, null, "Yes", contextOf())).toBe(
+			connector,
+		);
+		expect(
+			textContent.apply(connector, null, "Yes!", contextOf())?.text,
+		).toEqual({
+			label: { text: [{ text: "Ye", fontWeight: "bold" }, { text: "s!" }] },
+		});
+	});
+
+	it("reads the label's text as plain characters, empty for no label", () => {
+		expect(
+			textContent.read(
+				connectorWith({
+					text: [{ text: "Ye", fontWeight: "bold" }, { text: "s" }],
+				}),
+				null,
+				contextOf(),
+			),
+		).toEqual(["Yes"]);
 		expect(
 			textContent.read(connectorWith({ text: "Yes" }), null, contextOf()),
 		).toEqual(["Yes"]);

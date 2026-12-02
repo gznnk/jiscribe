@@ -37,6 +37,7 @@ packages/canvas/src/
 │   ├── hooks/              # useCanvasReducer / useSyncExternalDoc など
 │   ├── registries/         # レジストリのバンドルの生成と配線（createCanvasRegistries など）
 │   ├── selection/          # 何が選ばれているか。CanvasSelection モデル + partKinds/ / readers/ / writers/
+│   ├── settle/             # reducer の遷移ごとに通す確定: settleTransition・種別・SettleStepRegistry・中核の段
 │   ├── style/              # スタイルの intent とその行き先。intent のモデル + intent/ / walk/ / tables/ / entries/
 │   ├── ui/                 # 変形コントロール・メニュー・アイコンなど UI 制御（StencilRegistry / ObjectMenuRegistry などを含む）
 │   └── utils/

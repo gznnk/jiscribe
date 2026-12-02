@@ -231,7 +231,7 @@ const textSlotArgSchema = (extraNote: string) =>
 		.string()
 		.optional()
 		.describe(
-			`Named text slot, for a type keeping several (record: "name" / "attributes" / "operations"; list_types names each type's); omit for the single body of text.${extraNote}`,
+			`Named text slot, for a type keeping several (record: "name" / "attributes" / "operations"; list_types names each type's); omit for the single body of text, or for a connector's label (its only slot, "label").${extraNote}`,
 		);
 
 /**
@@ -303,7 +303,9 @@ const connectorDrawSchema = {
 	label: z
 		.string()
 		.optional()
-		.describe("Text drawn on the line, in place of a text shape beside it."),
+		.describe(
+			"Text drawn on the line, in place of a text shape beside it. Plain here; decorate part of it afterwards with set_text_styles.",
+		),
 	...labelPlacementSchema,
 	routing: z
 		.enum(ConnectorRoutings)
@@ -420,7 +422,7 @@ export const createCanvasToolDescriptors = (
 		"list_objects",
 		[
 			"Map the whole canvas: one summary per object (id, type, bounding box, holding group, text), back to front, each group followed by what it holds.",
-			"A connector or an empty group has a null box. A very large drawing is cut off, and the result says so; narrow it with find_objects.",
+			"A connector has a null box. A very large drawing is cut off, and the result says so; narrow it with find_objects.",
 		].join(" "),
 		{},
 		() => ({ kind: "listObjects" }),
@@ -479,7 +481,7 @@ export const createCanvasToolDescriptors = (
 		"get_object_bounds",
 		[
 			"Measure the box one object occupies in world coordinates, in the top-left form add_objects and set_positions take; rotation is ignored.",
-			"A group is measured from what it holds; a connector or an empty group says it has no box rather than failing. For what is drawn, decoration included, use measure_visual_bounds.",
+			"A group is measured from what it holds; a connector says it has no box rather than failing. For what is drawn, decoration included, use measure_visual_bounds.",
 		].join(" "),
 		{
 			id: z.string().describe("id of the object to measure."),
@@ -492,7 +494,7 @@ export const createCanvasToolDescriptors = (
 		"get_combined_bounds",
 		[
 			"Measure the box several objects occupy together, or the whole drawing when ids are omitted; rotation is ignored.",
-			"Ids with no box (a connector, an empty group) are skipped, and a set with none says so rather than failing; an id not on the canvas is an error.",
+			"Ids with no box (a connector) are skipped, and a set with none says so rather than failing; an id not on the canvas is an error.",
 		].join(" "),
 		{
 			ids: z
@@ -719,7 +721,7 @@ export const createCanvasToolDescriptors = (
 
 	const deleteObjectsTool = defineCanvasTool(
 		"delete_objects",
-		"Delete objects by id; the connectors attached to them and a group's children go with them.",
+		"Delete objects by id; the connectors attached to them and a group's children go with them. A group left with one member is dissolved, that member taking its place.",
 		{
 			ids: z.array(z.string()).min(1).describe("ids to delete."),
 		},
@@ -768,7 +770,7 @@ export const createCanvasToolDescriptors = (
 		[
 			"Resize objects, each to a size of its own and keeping its top-left corner, many per call. An omitted axis keeps its extent.",
 			"A group scales its children, so a group and an object inside it cannot share a call.",
-			'A connector or an empty group is refused, and so is a type stored as a point (set_extra_props changes what sizes it), except a text in textLayout "block", which takes a width (the one it wraps in) and never a height.',
+			'A connector is refused, and so is a type stored as a point (set_extra_props changes what sizes it), except a text in textLayout "block", which takes a width (the one it wraps in) and never a height.',
 			"Each id once. All or nothing: the error names the failing entry.",
 		].join(" "),
 		{
@@ -824,6 +826,7 @@ export const createCanvasToolDescriptors = (
 		"set_rotation",
 		[
 			"Turn objects to an absolute angle, clockwise degrees about each one's own centre; 0 stands it upright.",
+			"A group turns what it holds about the group's centre, so the objects inside change angle too; a group holding an object of a type this build does not know fails the call.",
 			"Polygons, polylines and connectors do not turn: they are skipped, and the result names them.",
 		].join(" "),
 		{
@@ -1055,7 +1058,8 @@ export const createCanvasToolDescriptors = (
 			"Decorate part of an object's text, such as a few words in bold, leaving the rest as it was; many stretches per call.",
 			"set_style styles the whole text, and applied later it overrides this.",
 			"A stretch is named by its characters (match), never an offset; occurrence picks one, and omitted every occurrence is decorated. Repeat an id for several stretches; they stack in the order given.",
-			"An entry fails when match does not occur, and on text styled only as a whole (a connector label, a slot of rows, a markdown body): use set_style there. All or nothing: the error names the failing entry.",
+			"On a connector it decorates the label, and fails when there is none.",
+			"An entry fails when match does not occur, and on text styled only as a whole (a slot of rows, a markdown body): use set_style there. All or nothing: the error names the failing entry.",
 		].join(" "),
 		{
 			entries: z
@@ -1193,7 +1197,7 @@ export const createCanvasToolDescriptors = (
 
 	const groupObjectsTool = defineCanvasTool(
 		"group_objects",
-		"Wrap objects in a new group. They must share one parent (not sit in different groups); connectors cannot be grouped.",
+		"Wrap objects in a new group. They must share one parent (not sit in different groups); connectors cannot be grouped. Grouping every member of a group leaves it with one member, so it is dissolved and the new group takes its place.",
 		{
 			ids: z.array(z.string()).min(2).describe("ids to group."),
 		},
@@ -1205,7 +1209,7 @@ export const createCanvasToolDescriptors = (
 		"dissolve_groups",
 		[
 			"Dissolve groups, many per call, each leaving its children in place.",
-			"A group and one nested in it may be named together, in either order. All or nothing: a missing, non-group or rotated id fails the call and is named. Returns the ids released.",
+			"A group and one nested in it may be named together, in either order. All or nothing: a missing or non-group id fails the call and is named. Returns the ids released.",
 		].join(" "),
 		{
 			ids: z
@@ -1219,7 +1223,7 @@ export const createCanvasToolDescriptors = (
 
 	const addToGroupTool = defineCanvasTool(
 		"add_to_group",
-		"Move existing objects into an existing group; nothing moves on the canvas. A group the move empties is dropped, and connectors cannot join a group.",
+		"Move existing objects into an existing group; nothing moves on the canvas. A group the move empties is dropped, one it leaves with one member is dissolved, and connectors cannot join a group.",
 		{
 			groupId: z.string().describe("id of the group to move them into."),
 			ids: z
@@ -1233,7 +1237,7 @@ export const createCanvasToolDescriptors = (
 
 	const removeFromGroupTool = defineCanvasTool(
 		"remove_from_group",
-		"Take objects out of the group holding them, leaving them where they are; dissolve_groups dissolves a whole group. A group left empty is dropped.",
+		"Take objects out of the group holding them, leaving them where they are; dissolve_groups dissolves a whole group. A group left empty is dropped, and one left with one member is dissolved.",
 		{
 			ids: z
 				.array(z.string())

@@ -110,6 +110,9 @@ import {
 	placeTextSlotRegions,
 } from "../selection/partKinds/textSlotPartKind";
 import { createVertexPartKindDefinition } from "../selection/partKinds/vertexPartKind";
+import { connectorVerticesSettleStep } from "../settle/steps/connectorVerticesSettleStep";
+import { groupFrameSettleStep } from "../settle/steps/groupFrameSettleStep";
+import { groupStructureSettleStep } from "../settle/steps/groupStructureSettleStep";
 import { CONNECTOR_STYLE_TABLE } from "../style/tables/connectorStyleTable";
 import { coreStyleTable } from "../style/tables/coreStyleTable";
 import type { ObjectTransformHandles } from "../ui/controls/ObjectTransformHandlesRegistry";
@@ -137,7 +140,7 @@ import { PolygonStencils } from "../ui/objects/primitives/PolygonStencils";
 import { PolylineStencils } from "../ui/objects/primitives/PolylineStencils";
 import { RectStencils } from "../ui/objects/primitives/RectStencils";
 import { TextStencils } from "../ui/objects/primitives/TextStencils";
-import { hasSelectedConnectorLabelText } from "../utils/hasSelectedConnectorLabelText";
+import { hasSelectedConnectorLabelToStyle } from "../utils/hasSelectedConnectorLabelToStyle";
 
 /**
  * The handles a label text puts on its transform frame: none that resize it. Its
@@ -230,6 +233,7 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		stateValidator: isValidGroupState,
 		component: () => null,
 		behavior: createFrameBehavior<GroupState>(),
+		settleSteps: [groupStructureSettleStep, groupFrameSettleStep],
 	}),
 
 	polygon: defineObject({
@@ -272,6 +276,7 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		// (applyObjectDefinition), which has the registries the label's box is
 		// routed through.
 		partKinds: [createVertexPartKindDefinition<ConnectorState>(0)],
+		settleSteps: [connectorVerticesSettleStep],
 		styleEntries: CONNECTOR_STYLE_TABLE,
 		menu: [
 			{
@@ -291,7 +296,8 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 				items: [{ type: "lineColor" }, { type: "lineStyle" }],
 			},
 			// The label's box. Each item renders null while the connector has no
-			// label text, so the section collapses via ObjectMenuSection's `:empty`.
+			// label to style (hasSelectedConnectorLabelToStyle), so the section
+			// collapses via ObjectMenuSection's `:empty`.
 			// Following the shapes, its background and border sit apart from its
 			// text, which takes the core text items. Each names the text slot kind
 			// the label is picked as, so they are what stays while the label is picked.
@@ -318,12 +324,17 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 					},
 				],
 			},
-			// The label's text: no alignment, a `"pathLabel"` text taking none
-			// (textStyleKeysOf). Offered only while there is label text to style.
+			// The label's text: the horizontal alignment alone, a `"pathLabel"`
+			// text taking no `verticalAlign` (textStyleKeysOf). Offered only while
+			// there is a label to style: one holding text, or one open for editing.
 			{
 				id: "text",
-				isShown: hasSelectedConnectorLabelText,
-				items: [{ type: "font" }, { type: "textFormat" }],
+				isShown: hasSelectedConnectorLabelToStyle,
+				items: [
+					{ type: "font" },
+					{ type: "textFormat" },
+					{ type: "textAlignment", vertical: false },
+				],
 			},
 		],
 		// The connector states its own sidebar because its features do not say
@@ -353,13 +364,13 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 				},
 			).map((section) =>
 				section.id === PROPERTY_PANEL_SECTIONS.text.id
-					? { ...section, isShown: hasSelectedConnectorLabelText }
+					? { ...section, isShown: hasSelectedConnectorLabelToStyle }
 					: section,
 			),
 			{
 				id: "label",
 				label: "Label",
-				isShown: hasSelectedConnectorLabelText,
+				isShown: hasSelectedConnectorLabelToStyle,
 				items: [
 					{
 						type: "custom",
@@ -372,7 +383,7 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 			{
 				id: "label-border",
 				label: "Label border",
-				isShown: hasSelectedConnectorLabelText,
+				isShown: hasSelectedConnectorLabelToStyle,
 				items: [
 					{
 						type: "custom",
@@ -623,7 +634,7 @@ const createDerivedTextSlotPartKind = (
 /**
  * Registers a single object type described by `definition` across all registries
  * in the given bundle (mapper, component, part kinds, behavior, state validator,
- * menu, property panel), and optionally its factory / stencils.
+ * menu, property panel), and optionally its settle steps and factory / stencils.
  */
 export const applyObjectDefinition = (
 	registries: CanvasRegistries,
@@ -693,6 +704,9 @@ export const applyObjectDefinition = (
 							textStyleDefaults: bodyTextStyleDefaults,
 						}),
 		);
+	}
+	if (definition.settleSteps) {
+		registries.settleStep.registerAll(definition.settleSteps);
 	}
 	if (definition.svgDefs) {
 		registries.objectSvgDefs.register(type, definition.svgDefs);

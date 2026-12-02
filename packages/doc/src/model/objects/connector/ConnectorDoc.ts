@@ -4,13 +4,14 @@ import type { Prettify } from "@jiscribe/utility-types";
 import type { FillStyleDoc } from "../base/FillStyleDoc";
 import { DEFAULT_STROKE_WIDTH } from "../base/StrokeStyleDoc";
 import type { StrokeStyleDoc } from "../base/StrokeStyleDoc";
-import type { TextStyleDoc } from "../base/TextStyleDoc";
 import type { ConnectorRouting } from "../types/ConnectorRouting";
 import type { CreateObjectType } from "../types/CreateObjectType";
 import type { EndpointRef } from "../types/EndpointRef";
 import type { ObjectFeatures } from "../types/ObjectFeatures";
 import { DEFAULT_FONT_FAMILY } from "../types/text/CanvasFontFamily";
-import { PATH_LABEL_TEXT_STYLE_KEYS } from "../types/text/TextType";
+import { TEXT_INLINE_STYLE_KEYS } from "../types/text/InlineTextStyle";
+import type { RichText } from "../types/text/RichText";
+import type { TextSlotStyle } from "../types/text/TextSlot";
 import { AUTO_COLOR } from "../utils/autoColor";
 import { exhaustiveKeysOf } from "../utils/exhaustiveKeys";
 
@@ -53,15 +54,26 @@ export const CONNECTOR_DOC_DEFAULTS: Required<
 };
 
 /**
+ * The style fields of a connector's label text ({@link ConnectorLabel}): a slot's
+ * whole typography less `verticalAlign`, the box being sized from its text so
+ * there is no slack to place the block in. The same set
+ * `textStyleKeysOf("pathLabel")` answers, as a literal tuple so that
+ * {@link ConnectorLabel} can be typed by it.
+ */
+export const CONNECTOR_LABEL_TEXT_STYLE_KEYS = exhaustiveKeysOf<
+	Omit<TextSlotStyle, "verticalAlign">
+>()(["textAlign", ...TEXT_INLINE_STYLE_KEYS] as const);
+
+/**
  * Annotation (label) attached to a connector.
  *
  * Held as a **single nested object** (`features.text: "pathLabel"`), distinct from a shape's body
- * text, which a root-form type spells out flat on the object (TextStyleDoc). The reasons are: (1) `position` / `offset`, which describe placement along the
- * path, are connector-specific and we want the structure to make ownership explicit; (2) a short
- * tag on a line needs no alignment. Only the fields {@link CONNECTOR_LABEL_TEXT_STYLE_KEYS} names
- * are borrowed from TextStyleDoc for the style (no alignment).
+ * text, which a root-form type spells out flat on the object (TextStyleDoc): `position` / `offset`,
+ * which describe placement along the path, are connector-specific and we want the structure to make
+ * ownership explicit. The text is styled as a shape's body is, in runs over part of it and with
+ * {@link CONNECTOR_LABEL_TEXT_STYLE_KEYS} over the whole, but without `verticalAlign`.
  *
- * A label whose `text` is an empty string is equivalent to "none" and is removed on save.
+ * A label whose text has no characters is equivalent to "none" and is removed on save.
  *
  * Background and border borrow the same vocabulary as shapes (`fill` / `stroke` / `strokeWidth`).
  * When `fill` is omitted, the knockout that hides the line is kept, in the document's `background` when it
@@ -70,13 +82,13 @@ export const CONNECTOR_DOC_DEFAULTS: Required<
  * when `strokeWidth` is omitted, there is no border.
  */
 export type ConnectorLabel = Pick<
-	TextStyleDoc,
+	TextSlotStyle,
 	(typeof CONNECTOR_LABEL_TEXT_STYLE_KEYS)[number]
 > &
 	Pick<FillStyleDoc, "fill"> &
 	Pick<StrokeStyleDoc, "stroke" | "strokeWidth" | "strokeDashType"> & {
-		/** The label string. Empty means hidden (no label). */
-		text: string;
+		/** The label's text; the run form only when part of it is styled on its own (RichText). No characters means hidden (no label). */
+		text: RichText;
 		/** Position along the path, as a ratio from 0 (source) to 1 (target); omitted means {@link CONNECTOR_LABEL_DEFAULTS}. */
 		position?: number;
 		/** Signed offset perpendicular to the path (world units); omitted means {@link CONNECTOR_LABEL_DEFAULTS}. */
@@ -96,17 +108,14 @@ export const CONNECTOR_LABEL_KEYS = exhaustiveKeysOf<ConnectorLabel>()([
 	"fontFamily",
 	"fontSize",
 	"fontWeight",
+	"fontStyle",
+	"textDecoration",
+	"textAlign",
 	"fill",
 	"stroke",
 	"strokeWidth",
 	"strokeDashType",
 ] as const);
-
-/**
- * The fields of a label ({@link ConnectorLabel}) that style its text, the ones
- * it borrows from TextStyleDoc: what a `"pathLabel"` text takes.
- */
-export const CONNECTOR_LABEL_TEXT_STYLE_KEYS = PATH_LABEL_TEXT_STYLE_KEYS;
 
 /**
  * What an omitted {@link ConnectorLabel} field means to whoever reads the label.
@@ -128,6 +137,9 @@ export const CONNECTOR_LABEL_DEFAULTS: Required<
 		| "fontSize"
 		| "fontFamily"
 		| "fontWeight"
+		| "fontStyle"
+		| "textDecoration"
+		| "textAlign"
 		| "position"
 		| "offset"
 	>
@@ -136,6 +148,9 @@ export const CONNECTOR_LABEL_DEFAULTS: Required<
 	fontSize: 16,
 	fontFamily: DEFAULT_FONT_FAMILY,
 	fontWeight: "normal",
+	fontStyle: "normal",
+	textDecoration: "none",
+	textAlign: "center",
 	position: 0.5,
 	offset: 0,
 };

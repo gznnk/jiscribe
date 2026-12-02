@@ -47,6 +47,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A file holding an empty group or a group of one member opens.** The canvas
+  drops the empty group and dissolves the group of one, its member taking its
+  place, and the next save writes the file without them. A file with an empty
+  group used to be refused as broken.
 - **The label below those shapes hides what lies under it.** It is painted on
   the page's color by default, or on the fill of the container or AWS group it
   sits in, so a connector running under an icon's label no longer shows through

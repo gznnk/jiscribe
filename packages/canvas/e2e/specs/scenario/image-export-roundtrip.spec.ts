@@ -472,6 +472,44 @@ test("writes a body styled per range as one <tspan> per run", async ({
 	expect(textBlock).toContain(" failed</tspan>");
 });
 
+// The box's underline runs through every run; a run's own line is drawn beside it.
+test("keeps the box's underline through a run styled on its own", async ({
+	canvas,
+	page,
+}) => {
+	await canvas.drawShape("Rectangle", { x: 300, y: 200 }, { x: 540, y: 300 });
+	await canvas.typeTextAt({ x: 420, y: 250 }, "Payment failed");
+	await page.keyboard.press("Home");
+	for (let i = 0; i < 7; i++) {
+		await page.keyboard.press("Shift+ArrowRight");
+	}
+	await page.keyboard.press("ControlOrMeta+Shift+X");
+	await canvas.commitText();
+	await canvas.selectAt({ x: 420, y: 250 });
+	await canvas.openPropertyPanel();
+	await page.click(selectors.propertyPanelCommand("toggleUnderline"));
+	await canvas.closePropertyPanel();
+	await canvas.deselect();
+
+	const svg = await downloadViaExportDialog(
+		page,
+		canvas,
+		{ x: 750, y: 550 },
+		"svg",
+		{ includeSource: false },
+	);
+	const svgText = Buffer.from(svg.base64, "base64").toString("utf-8");
+
+	const textBlock = (svgText.match(/<text\b[\s\S]*?<\/text>/g) ?? []).find(
+		(block) => block.includes("Payment"),
+	);
+	expect(textBlock).toMatch(/<text\b[^>]*text-decoration="underline"/);
+	expect(textBlock).toMatch(
+		/<tspan[^>]*text-decoration="underline line-through"[^>]*>Payment<\/tspan>/,
+	);
+	expect(textBlock).toMatch(/<tspan>( |&nbsp;|\u00a0)failed<\/tspan>/);
+});
+
 /**
  * Whether a background rect is present: the rect buildExportSvg lays down to
  * cover the whole viewBox via a fill attribute. Shape rects are transform/style
@@ -828,6 +866,71 @@ test("writes connector labels as <text> plus a box <rect> rather than a foreignO
 	expect(viewBox.y + viewBox.height).toBeGreaterThanOrEqual(
 		labelBox.y + labelBox.height,
 	);
+});
+
+/** A labeled connector whose label is styled per range and aligned left. */
+const richLabelDocText = JSON.stringify({
+	version: 1,
+	root: [
+		{ id: "rich-source", type: "rect", x: 150, y: 150, width: 80, height: 60 },
+		{ id: "rich-target", type: "rect", x: 550, y: 150, width: 80, height: 60 },
+		{
+			id: "rich-connector",
+			type: "connector",
+			points: [],
+			routing: "straight",
+			source: { owner: { id: "rich-source" }, anchor: { kind: "center" } },
+			target: { owner: { id: "rich-target" }, anchor: { kind: "center" } },
+			label: {
+				text: [{ text: "Yes", fontWeight: "bold" }, { text: "\nor no" }],
+				textAlign: "left",
+			},
+		},
+	],
+});
+
+test("writes a connector label styled per range as one <tspan> per run, anchored by its textAlign, and embeds the runs", async ({
+	canvas,
+	page,
+}) => {
+	await loadHarnessDoc(page, richLabelDocText);
+	await expect(canvas.objectById("rich-connector")).toHaveCount(1);
+
+	const svg = await downloadViaExportDialog(
+		page,
+		canvas,
+		{ x: 200, y: 550 },
+		"svg",
+	);
+	const svgText = Buffer.from(svg.base64, "base64").toString("utf-8");
+
+	const labelTextBlock = (svgText.match(/<text\b[\s\S]*?<\/text>/g) ?? []).find(
+		(block) => block.includes("or no"),
+	);
+	expect(labelTextBlock, "the label is emitted as <text>").toBeDefined();
+	expect(labelTextBlock).toMatch(/text-anchor="start"/);
+	expect(labelTextBlock).toMatch(
+		/<tspan[^>]*font-weight="(bold|700)"[^>]*>Yes<\/tspan>/,
+	);
+
+	const embeddedLabel = await page.evaluate(async (text) => {
+		// The Vite dev server resolves bare ids through /@id/.
+		const mod = (await import(
+			"/@id/@jiscribe/canvas" as string
+		)) as typeof CanvasModule;
+		const svgDoc = new DOMParser().parseFromString(text, "image/svg+xml");
+		const source = mod.extractCanvasSource(
+			svgDoc.documentElement as unknown as SVGSVGElement,
+		);
+		const connector = source?.root.find(
+			(object) => object.id === "rich-connector",
+		) as { label?: unknown } | undefined;
+		return connector?.label;
+	}, svgText);
+	expect(embeddedLabel).toEqual({
+		text: [{ text: "Yes", fontWeight: "bold" }, { text: "\nor no" }],
+		textAlign: "left",
+	});
 });
 
 /** The document background of the label-knockout export spec, far from the theme's #1e1e1e. */

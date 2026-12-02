@@ -129,8 +129,8 @@ is built, and nothing reads them again afterwards:
 type declares about its text — which fields it may carry at all
 (`textStyleKeysOf`). A body written in a source language sets its emphasis through
 its own syntax, a caption sized from its own text (`"label"` / `"innerLabel"`) has no slack to place
-its block in, and a connector's label (`"pathLabel"`) takes the base fields and the weight alone,
-so each is left out of those intents (the emphasis, `verticalAlign`, the alignments and the other emphasis)
+its block in, and neither has a connector's label (`"pathLabel"`), which takes a caption's set,
+so each is left out of those intents (the emphasis, `verticalAlign`)
 without anyone branching on the text type again:
 
 | Fields accepted  | Entries                                        |
@@ -219,9 +219,9 @@ knows an editor exists; `StyleContext.textEditRange` carries the offsets alone.
 
 `readOpenTextEditForStyle` also owns when a selected stretch is one to style at all: a
 collapsed (or unreported) selection is not, and neither is any stretch of a text
-held as a plain string alone (`isPlainText`: a body written in a source language, a
-connector's label) — a run laid over part of it would be dropped on save and never
-drawn, so the edit takes the whole slot instead.
+held as a plain string alone (`isPlainText`: a body written in a source language) —
+a run laid over part of it would be dropped on save and never drawn, so the edit
+takes the whole slot instead.
 
 ## The transport boundary
 
@@ -310,9 +310,9 @@ spells the lock as a property any more.
 
 Slider drags apply once per pointermove frame, so the walk writes through the #213
 `createCowObjects` view (O(changed) instead of an O(all objects) map spread).
-Materialization follows the standard split: the gesture route is flattened at
-`handleGesture`'s end-of-event choke point, and the `STYLE_INTENT` route, which
-bypasses `handleGesture`, materializes right after the write.
+The view is flattened by the settling ([State Update Flow](./06-state-update-flow.md),
+"Settling"), on the gesture route and the `STYLE_INTENT` route alike — except while a
+drag is open, where an uncommitted frame or preview stays a view for the drag to build on.
 
 ## What a type declares
 

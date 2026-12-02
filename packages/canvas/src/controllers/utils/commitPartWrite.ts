@@ -1,5 +1,4 @@
 import { remapConnectorEnds } from "./remapConnectorEnds";
-import { updateGroupBoundsFromRoot } from "./updateGroupBoundsFromRoot";
 import type { ObjectPartKindDefinition } from "../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { CanvasControllerState } from "../CanvasTypes";
 import type { ObjectPartSelection } from "../selection/CanvasSelection";
@@ -24,7 +23,7 @@ export type PartWrite = NonNullable<
  * @param state - The state the write was worked out against
  * @param write - The kind's answer
  * @param part - The part pick to leave: the selected object stays selected either way, and null drops the pick
- * @returns The state with the object written, `lastDuplicate` cleared, `commitVersion` advanced by one and the owner's ancestor groups re-bounded; `mode` is left as it stands
+ * @returns The state with the object written, `lastDuplicate` cleared, `commitVersion` advanced by one; `mode` is left as it stands. The owner's ancestor group frames are the settling's (groupFrameSettleStep)
  */
 export const commitPartWrite = (
 	state: CanvasControllerState,
@@ -36,7 +35,7 @@ export const commitPartWrite = (
 		...state.objects,
 		[writtenObject.id]: writtenObject,
 	};
-	const nextState: CanvasControllerState = {
+	return {
 		...state,
 		objects:
 			connectPointRemap === undefined
@@ -50,8 +49,4 @@ export const commitPartWrite = (
 		lastDuplicate: null,
 		commitVersion: state.commitVersion + 1,
 	};
-
-	return writtenObject.parentId
-		? updateGroupBoundsFromRoot(nextState, writtenObject.parentId)
-		: nextState;
 };

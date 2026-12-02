@@ -8,7 +8,8 @@ import { updateGroupBounds } from "../../../../../utils/updateGroupBounds";
  *
  * @param state - Current canvas controller state
  * @param groupId - ID of the group to update
- * @returns Updated canvas controller state with recalculated group bounds
+ * @returns Updated canvas controller state with recalculated group bounds;
+ *   `state` itself when the frame already fits
  */
 export function updateSingleGroupBounds(
 	state: CanvasControllerState,
@@ -16,7 +17,7 @@ export function updateSingleGroupBounds(
 ): CanvasControllerState {
 	const updatedGroup = updateGroupBounds(state.objects, groupId);
 
-	if (!updatedGroup) {
+	if (!updatedGroup || updatedGroup === state.objects[groupId]) {
 		return state;
 	}
 

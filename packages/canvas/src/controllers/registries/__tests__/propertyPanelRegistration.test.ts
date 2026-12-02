@@ -146,7 +146,7 @@ describe("propertyPanel registration", () => {
 		).toEqual(["line", "arrow", "text", "label", "label-border"]);
 	});
 
-	it("gives the connector's label text the core text rows it takes, no alignment", () => {
+	it("gives the connector's label text the core text rows it takes, the horizontal alignment included", () => {
 		const registries = createCanvasRegistries();
 
 		const text = registries.propertyPanel
@@ -159,6 +159,7 @@ describe("propertyPanel registration", () => {
 			"fontSize",
 			"fontColor",
 			"textFormat",
+			"textAlign",
 		]);
 	});
 

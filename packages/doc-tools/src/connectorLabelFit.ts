@@ -1,4 +1,5 @@
-import type { ObjectDoc } from "@jiscribe/doc";
+import type { ObjectDoc, RichText } from "@jiscribe/doc";
+import { isEmptyRichText, isRichText, richTextToPlain } from "@jiscribe/doc";
 import type { TextMeasureFont } from "@jiscribe/doc/unstable";
 import { CONNECTOR_LABEL_DEFAULTS } from "@jiscribe/doc/unstable";
 import type { Rect } from "@jiscribe/geometry";
@@ -8,10 +9,11 @@ import { measureWrappedText } from "./measureWrappedText";
 
 /** A connector's label as it sits on the doc (see ConnectorDoc's ConnectorLabel). */
 type ConnectorLabelDoc = {
-	text: string;
+	text: unknown;
 	fontFamily?: string;
 	fontSize?: number;
 	fontWeight?: string;
+	fontStyle?: string;
 	offset?: number;
 };
 
@@ -35,7 +37,7 @@ type BoxedShapeDoc = ObjectDoc &
 
 /** What {@link calcConnectorLabelFit} answers about one labelled connector. */
 export type ConnectorLabelFit = {
-	/** The label string, as authored (newlines included). */
+	/** The label's characters, as authored (newlines included), styling dropped. */
 	text: string;
 	/** Type size the label is drawn at, the renderer's fallback already resolved. */
 	fontSize: number;
@@ -132,15 +134,15 @@ const calcFacingGap = (a: Rect, b: Rect): number | null => {
 
 /** A connector's label as it is drawn, which is what any measurement of it needs. */
 export type ConnectorLabelText = {
-	/** The label string, as authored (newlines included). */
-	text: string;
+	/** The label's text, as authored (newlines included), runs included: what it is measured and laid out from. */
+	text: RichText;
 	/** Font the canvas draws it in, the renderer's fallbacks already resolved. */
 	font: TextMeasureFont;
 };
 
 /**
  * The label a connector is drawn with, or null where there is nothing drawn: an
- * object of another type, no label, or an empty one. The font is resolved here
+ * object of another type, no label, or one holding no character. The font is resolved here
  * rather than by each caller, so every reading of a label — its width, its line
  * breaks — is taken against the same type the canvas uses.
  *
@@ -154,7 +156,11 @@ export const resolveConnectorLabel = (
 		return null;
 	}
 	const { label } = connector as ConnectorFitDoc;
-	if (label === undefined || label.text === "") {
+	if (
+		label === undefined ||
+		!isRichText(label.text) ||
+		isEmptyRichText(label.text)
+	) {
 		return null;
 	}
 	return {
@@ -163,6 +169,7 @@ export const resolveConnectorLabel = (
 			fontSize: label.fontSize ?? CONNECTOR_LABEL_DEFAULTS.fontSize,
 			fontFamily: label.fontFamily ?? CONNECTOR_LABEL_DEFAULTS.fontFamily,
 			fontWeight: label.fontWeight ?? CONNECTOR_LABEL_DEFAULTS.fontWeight,
+			fontStyle: label.fontStyle ?? CONNECTOR_LABEL_DEFAULTS.fontStyle,
 		},
 	};
 };
@@ -219,7 +226,7 @@ export const calcConnectorLabelFit = (
 		return null;
 	}
 	return {
-		text: drawnLabel.text,
+		text: richTextToPlain(drawnLabel.text),
 		fontSize: drawnLabel.font.fontSize,
 		// Laid out as authored: nothing wraps a label, so its widest line is its width.
 		textWidth: measureWrappedText(drawnLabel.text, drawnLabel.font).width,

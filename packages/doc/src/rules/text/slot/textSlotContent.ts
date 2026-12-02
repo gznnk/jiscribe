@@ -4,7 +4,7 @@ import type { TextSlotContent } from "../../../model/objects/types/text/TextSlot
 import {
 	joinRichTextLines,
 	normalizeRichText,
-	richTextToPlain,
+	isEmptyRichText,
 	splitRichTextLines,
 } from "../rich/richText";
 
@@ -40,7 +40,7 @@ export const writeTextSlotContent = (
 	if (!isTextRows(previous)) {
 		return canonicalBody;
 	}
-	return richTextToPlain(canonicalBody) === ""
+	return isEmptyRichText(canonicalBody)
 		? []
 		: splitRichTextLines(canonicalBody);
 };

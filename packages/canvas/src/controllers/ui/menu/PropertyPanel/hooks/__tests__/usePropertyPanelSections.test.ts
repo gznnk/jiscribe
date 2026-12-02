@@ -681,6 +681,7 @@ describe("getPropertyPanelSections - a connector's picked label", () => {
 			"fontSize",
 			"fontColor",
 			"textFormat",
+			"textAlign",
 			"label-background",
 			"label-border-color",
 			"label-border-width",

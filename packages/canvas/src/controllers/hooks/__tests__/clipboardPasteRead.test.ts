@@ -64,6 +64,7 @@ const pasteOnce = async (
 		{ current: Promise.resolve() },
 		(action) => dispatched.push(action),
 		registries.objectStateValidator,
+		registries.objectMapper,
 		() => internalCopyId,
 		() => readsHtml,
 	);

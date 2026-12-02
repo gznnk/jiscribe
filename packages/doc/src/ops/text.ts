@@ -1,8 +1,11 @@
+import { isObject } from "@jiscribe/basic-validators";
+
 import { DocOperationError, TextKeptInOwnFieldsError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
 import { requireObject } from "./utils/objectAccess";
 import {
 	readConnectorLabelText,
+	requireConnectorLabelSlot,
 	readTextSlots,
 	readTextField,
 	requireTextSlotId,
@@ -38,15 +41,19 @@ import {
 const rewriteBody = (previous: unknown, text: string): RichText =>
 	isRichText(previous) ? remapRichText(previous, text) : text;
 
-/** Set a connector's label text; an empty string drops the label entirely. */
+/**
+ * Set a connector's label text, keeping the styling of the characters the rewrite
+ * left in place as a body does (rewriteBody); an empty string drops the label
+ * entirely.
+ */
 const setConnectorLabelText = (object: ObjectRecord, text: string): void => {
 	if (text === "") {
 		delete object.label;
 		return;
 	}
 	const label = object.label;
-	if (typeof label === "object" && label !== null) {
-		(label as Record<string, unknown>).text = text;
+	if (isObject(label)) {
+		label.text = rewriteBody(label.text, text);
 		return;
 	}
 	object.label = { text };
@@ -111,8 +118,9 @@ const planTextWrite = (
 	slot: string | undefined,
 	definitions: DocDefinitions,
 ): TextWrite => {
-	const { object } = requireObject(doc, id);
+	const { object } = requireObject(doc, id, definitions);
 	if (isConnectorObject(object)) {
+		requireConnectorLabelSlot(id, slot, "write");
 		return { kind: "connectorLabel", connector: object, text };
 	}
 
@@ -188,11 +196,12 @@ const applyTextWrite = (write: TextWrite): void => {
  *   characters as they are
  * @param slot - Which slot to write, for a slotted type only. `undefined` is allowed when
  *   the object has exactly one slot; the slot must already exist, since its content shape
- *   (one string or a list of rows) is not inferable for a slot that is absent
+ *   (one string or a list of rows) is not inferable for a slot that is absent. On a
+ *   connector only `undefined` or `"label"` is accepted
  * @param definitions - Type table `features.text` is read from
  * @throws {@link DocOperationError} when the id is missing, when the type holds no text at
- *   all, or when `slot` is absent/unknown on a slotted type — the message lists the slots
- *   the object actually has
+ *   all, when `slot` is absent/unknown on a slotted type — the message lists the slots
+ *   the object actually has — or when `slot` names anything but the label on a connector
  */
 export const setText = (
 	doc: CanvasDoc,
@@ -258,13 +267,14 @@ export const setTexts = (
  * @param doc - Searched but not modified
  * @param id - Id of the object to read; must exist in the root tree
  * @param slot - Which slot to read, for a slotted type only. `undefined` is allowed when
- *   the object has exactly one slot, as in {@link setText}
+ *   the object has exactly one slot, as in {@link setText}; on a connector only `undefined`
+ *   or `"label"` is accepted
  * @param definitions - Type table `features.text` is read from
  * @returns The characters: the rows of a row-partitioned slot joined by "\n", and "" for a
  *   connector carrying no label
  * @throws {@link DocOperationError} when the id is missing, when the type holds no text at
- *   all, or when `slot` is absent/unknown on a slotted type — the message lists the slots
- *   the object actually has
+ *   all, when `slot` is absent/unknown on a slotted type — the message lists the slots
+ *   the object actually has — or when `slot` names anything but the label on a connector
  */
 export const getText = (
 	doc: CanvasDoc,
@@ -272,8 +282,9 @@ export const getText = (
 	slot: string | undefined,
 	definitions: DocDefinitions,
 ): string => {
-	const { object } = requireObject(doc, id);
+	const { object } = requireObject(doc, id, definitions);
 	if (isConnectorObject(object)) {
+		requireConnectorLabelSlot(id, slot, "read");
 		return readConnectorLabelText(object);
 	}
 
@@ -326,7 +337,7 @@ const requestedStyle = (params: InlineTextStyleParams): InlineTextStyle =>
 	pickDefined(params, TEXT_INLINE_STYLE_KEYS);
 
 /** The body a styling job reads: a target holding no text yet reads as empty. */
-const readStyledBody = (target: ObjectRecord): RichText =>
+const readStyledBody = (target: Record<string, unknown>): RichText =>
 	isRichText(target.text) ? target.text : "";
 
 /**
@@ -336,8 +347,8 @@ const readStyledBody = (target: ObjectRecord): RichText =>
  * characters, so what was found while planning is still there.
  */
 type TextStyleWrite = {
-	/** The record holding the text: the object itself, or one of its slots. */
-	target: ObjectRecord;
+	/** The record holding the text: the object itself, one of its slots, or a connector's label. */
+	target: Record<string, unknown>;
 	/** The stretch to style, already checked against the text. */
 	stretch: RichTextMatch;
 	/** The styling to apply to every one of those stretches. */
@@ -351,20 +362,11 @@ const planTextStyle = (
 	params: InlineTextStyleParams,
 	definitions: DocDefinitions,
 ): TextStyleWrite => {
-	const { object } = requireObject(doc, id);
-	if (isConnectorObject(object)) {
-		throw new DocOperationError(
-			`${id} is a connector: a label carries one styling for the whole of it, so use setStyle`,
-		);
-	}
-
+	const { object } = requireObject(doc, id, definitions);
 	const definition = definitions.get(object.type);
-	const target: ObjectRecord = resolveTextTarget(
-		object,
-		id,
-		definition?.features.text,
-		params.slot,
-	);
+	const target: Record<string, unknown> = isConnectorObject(object)
+		? resolveConnectorLabelTarget(object, id, params.slot)
+		: resolveTextTarget(object, id, definition?.features.text, params.slot);
 	if (definition?.features.text === "source") {
 		throw new DocOperationError(
 			`${id} ("${object.type}") holds its text as a plain string that takes no styling on part of it, so use setStyle to style the whole of it`,
@@ -424,13 +426,15 @@ const applyTextStyle = (write: TextStyleWrite): void => {
  *
  * @param doc - Mutated in place
  * @param id - Id of the object to style; must exist in the root tree
- * @param params - The stretch to style and the styling to give it
+ * @param params - The stretch to style and the styling to give it; on a connector, its label's
+ *   text is styled, and `slot` may only be omitted or `"label"`
  * @param definitions - Type table `features.text` is read from
  * @throws {@link DocOperationError} when the id is missing, when the type holds no
- *   text a stretch can be styled in (a connector label, a slot of rows and a
- *   `text: "source"` body are all styled as a whole, through `setStyle`), when
- *   `slot` is absent or unknown on a slotted type, when `match` does not occur in
- *   the text, or when `occurrence` is not a whole number from 1 to the count found
+ *   text a stretch can be styled in (a slot of rows and a `text: "source"` body are
+ *   styled as a whole, through `setStyle`), when a connector carries no label, when
+ *   `slot` is absent or unknown on a slotted type (or not the label's on a connector),
+ *   when `match` does not occur in the text, or when `occurrence` is not a whole
+ *   number from 1 to the count found
  */
 export const setInlineTextStyle = (
 	doc: CanvasDoc,
@@ -478,6 +482,25 @@ export const setInlineTextStyles = (
 	for (const write of writes) {
 		applyTextStyle(write);
 	}
+};
+
+/**
+ * The label a connector's text is styled in. A connector without label text is
+ * refused as such, rather than as a label that does not contain the stretch.
+ */
+const resolveConnectorLabelTarget = (
+	object: ObjectRecord,
+	id: string,
+	slot: string | undefined,
+): Record<string, unknown> => {
+	requireConnectorLabelSlot(id, slot, "style");
+	const label = object.label;
+	if (!isObject(label) || readConnectorLabelText(object) === "") {
+		throw new DocOperationError(
+			`${id} is a connector carrying no label, so there is no text to style: give it one with setText first`,
+		);
+	}
+	return label;
 };
 
 /**

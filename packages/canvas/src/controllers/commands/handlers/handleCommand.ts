@@ -1,6 +1,5 @@
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
-import { reconcileGroupBounds } from "../../utils/reconcileGroupBounds";
 
 type RegisteredCommand = NonNullable<
 	ReturnType<ICanvasRegistries["command"]["get"]>
@@ -58,11 +57,6 @@ export const handleCommand = (
  * new CanvasControllerState. History recording is delegated to canvasReducer.
  * Command lookup and execution both flow through the passed-in `registries` (#165).
  *
- * The ancestor group frames are settled on the way out, so a command is free to
- * hand back an object whose box it derived itself — which the built-in ones that
- * name their own ids do not need, and a contributed one has no way to do
- * (see reconcileGroupBounds).
- *
  * Whether the command runs is isCommandRunnable's answer, the drag rule
  * included. Escape mid-marquee does not come here: it is taken as CANCEL_DRAG
  * instead (useKeyboardShortcuts).
@@ -92,5 +86,5 @@ export const executeCommand = (
 		return state;
 	}
 
-	return reconcileGroupBounds(command.execute(state, registries), state);
+	return command.execute(state, registries);
 };

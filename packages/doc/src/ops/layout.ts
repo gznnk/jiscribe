@@ -114,26 +114,31 @@ const requireLayoutParams = (params: LayoutObjectsParams): void => {
 const collectConnectors = (
 	doc: CanvasDoc,
 	nodeIds: ReadonlySet<string>,
+	definitions: DocDefinitions,
 ): { edges: ConnectorDoc[]; selfLoops: ConnectorDoc[] } => {
 	const edges: ConnectorDoc[] = [];
 	const selfLoops: ConnectorDoc[] = [];
-	visitObjects(doc.root, (object) => {
-		if (!isConnectorObject(object)) {
-			return;
-		}
-		const connector = object as unknown as ConnectorDoc;
-		const sourceId = readOwnerId(connector.source);
-		const targetId = readOwnerId(connector.target);
-		if (
-			sourceId === undefined ||
-			targetId === undefined ||
-			!nodeIds.has(sourceId) ||
-			!nodeIds.has(targetId)
-		) {
-			return;
-		}
-		(sourceId === targetId ? selfLoops : edges).push(connector);
-	});
+	visitObjects(
+		doc.root,
+		(object) => {
+			if (!isConnectorObject(object)) {
+				return;
+			}
+			const connector = object as unknown as ConnectorDoc;
+			const sourceId = readOwnerId(connector.source);
+			const targetId = readOwnerId(connector.target);
+			if (
+				sourceId === undefined ||
+				targetId === undefined ||
+				!nodeIds.has(sourceId) ||
+				!nodeIds.has(targetId)
+			) {
+				return;
+			}
+			(sourceId === targetId ? selfLoops : edges).push(connector);
+		},
+		definitions,
+	);
 	return { edges, selfLoops };
 };
 
@@ -267,7 +272,7 @@ const writeRoutes = (
 	definitions: DocDefinitions,
 ): ConnectorDoc[] => {
 	const nodeIds = new Set(nodes.map(({ object }) => object.id));
-	const locatedOwners = locateObjects(doc, nodeIds);
+	const locatedOwners = locateObjects(doc, nodeIds, definitions);
 	const connectorById = new Map(
 		edges.map((connector) => [connector.id, connector] as const),
 	);
@@ -355,7 +360,11 @@ const redrawContainerConnectors = (
 			box,
 			definitions,
 		);
-	const locatedOwners = locateObjects(doc, new Set(placedById.keys()));
+	const locatedOwners = locateObjects(
+		doc,
+		new Set(placedById.keys()),
+		definitions,
+	);
 	// The ends are stored as ratios of the anchor region; the free spots are found on the box.
 	const writtenEnds: TakenEnd[] = listEdgeAnchoredEnds(written).map((end) => {
 		const box = boxOf(end.ownerId);
@@ -383,46 +392,50 @@ const redrawContainerConnectors = (
 		);
 	};
 	const redrawnIds: string[] = [];
-	visitObjects(doc.root, (object) => {
-		if (!isConnectorObject(object)) {
-			return;
-		}
-		const connector = object as unknown as ConnectorDoc;
-		const sourceId = readOwnerId(connector.source);
-		const targetId = readOwnerId(connector.target);
-		if (
-			sourceId === undefined ||
-			targetId === undefined ||
-			!(containerShapeIds.has(sourceId) || containerShapeIds.has(targetId))
-		) {
-			return;
-		}
-		const sourceBox = boxOf(sourceId);
-		const targetBox = boxOf(targetId);
-		if (sourceBox === undefined || targetBox === undefined) {
-			return;
-		}
-		const sides = calcFacingSides(sourceBox, targetBox);
-		if (!isOnDeclaredConnectPoint(connector.source)) {
-			connector.source = buildEndpoint(
-				locatedOwners,
-				sourceId,
-				placeEnd(sourceId, sides.source.side, sourceBox),
-				definitions,
-			);
-		}
-		if (!isOnDeclaredConnectPoint(connector.target)) {
-			connector.target = buildEndpoint(
-				locatedOwners,
-				targetId,
-				placeEnd(targetId, sides.target.side, targetBox),
-				definitions,
-			);
-		}
-		connector.points = [];
-		delete connector.routing;
-		redrawnIds.push(connector.id);
-	});
+	visitObjects(
+		doc.root,
+		(object) => {
+			if (!isConnectorObject(object)) {
+				return;
+			}
+			const connector = object as unknown as ConnectorDoc;
+			const sourceId = readOwnerId(connector.source);
+			const targetId = readOwnerId(connector.target);
+			if (
+				sourceId === undefined ||
+				targetId === undefined ||
+				!(containerShapeIds.has(sourceId) || containerShapeIds.has(targetId))
+			) {
+				return;
+			}
+			const sourceBox = boxOf(sourceId);
+			const targetBox = boxOf(targetId);
+			if (sourceBox === undefined || targetBox === undefined) {
+				return;
+			}
+			const sides = calcFacingSides(sourceBox, targetBox);
+			if (!isOnDeclaredConnectPoint(connector.source)) {
+				connector.source = buildEndpoint(
+					locatedOwners,
+					sourceId,
+					placeEnd(sourceId, sides.source.side, sourceBox),
+					definitions,
+				);
+			}
+			if (!isOnDeclaredConnectPoint(connector.target)) {
+				connector.target = buildEndpoint(
+					locatedOwners,
+					targetId,
+					placeEnd(targetId, sides.target.side, targetBox),
+					definitions,
+				);
+			}
+			connector.points = [];
+			delete connector.routing;
+			redrawnIds.push(connector.id);
+		},
+		definitions,
+	);
 	return redrawnIds;
 };
 
@@ -475,7 +488,9 @@ export const layoutObjects = (
 	const candidates: ObjectRecord[] =
 		ids === undefined
 			? (doc.root as ObjectRecord[])
-			: requireObjects(doc, [...new Set(ids)]).map(({ object }) => object);
+			: requireObjects(doc, [...new Set(ids)], definitions).map(
+					({ object }) => object,
+				);
 	const { nodes, containers } = collectPlacements(
 		candidates,
 		definitions,
@@ -487,13 +502,13 @@ export const layoutObjects = (
 		);
 	}
 	const nodeIds = new Set(nodes.map(({ object }) => object.id));
-	const { edges, selfLoops } = collectConnectors(doc, nodeIds);
+	const { edges, selfLoops } = collectConnectors(doc, nodeIds, definitions);
 
 	const graph = buildGraph(nodes, containers, edges, definitions);
 	const connectorById = new Map(
 		edges.map((connector) => [connector.id, connector] as const),
 	);
-	const treeOrderIds = listObjectIdsInTreeOrder(doc);
+	const treeOrderIds = listObjectIdsInTreeOrder(doc, definitions);
 	const laidOut = computeLayeredLayout(
 		graph.nodes,
 		sortEdgesByEndOrder(graph.edges, treeOrderIds),
@@ -552,6 +567,7 @@ export const layoutObjects = (
 		graph.nodes,
 		(connectorId) =>
 			isLayoutRouteWritten(connectorById.get(connectorId) as ConnectorDoc),
+		definitions,
 	);
 
 	return {

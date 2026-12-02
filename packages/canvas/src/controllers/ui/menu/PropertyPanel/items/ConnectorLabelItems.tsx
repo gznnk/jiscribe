@@ -8,8 +8,8 @@
  * is one the connector declares for itself, so the rows read it through that
  * declaration (CONNECTOR_STYLE_TABLE), which is what types the value.
  *
- * Every row returns null while the selected connector carries no label text —
- * there is nothing to style until a label exists — and the section's own
+ * Every row returns null while the selected connector has no label to style
+ * (hasSelectedConnectorLabelToStyle), and the section's own
  * `isShown` takes its heading away with them (see applyObjectDefinition). The
  * Label section's background row is LabelBackgroundItems', shared with the
  * background of a `text: "label"` caption; the label's text takes the core

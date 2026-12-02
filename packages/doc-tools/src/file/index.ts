@@ -36,6 +36,7 @@ export { realpathDeepestExisting } from "./realpathDeepestExisting";
 export { isInsideRoot } from "./isInsideRoot";
 
 export { diagnoseImageSources } from "./diagnoseImageSources";
+export { collectImageSources } from "./collectImageSources";
 
 export { isErrnoWithCode } from "./nodeErrors";
 

@@ -1,6 +1,7 @@
 import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
 import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
 import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
+import { holdsChildren } from "@jiscribe/doc/rules/tree/holdsChildren";
 
 import type { ObjectMapperType } from "../objects/base/MapperTypes";
 import type { ObjectState } from "../objects/base/ObjectState";
@@ -19,6 +20,7 @@ export class ObjectMapperRegistry {
 		mapper: ObjectMapperType<TDoc, TState>,
 		features: ObjectFeatures,
 	): void {
+		const isParentType = holdsChildren(features);
 		this.entries.set(type, {
 			// Stamp the type's declaration descriptor onto every state (as a shared
 			// reference, never a copy) so consumers can read per-type specs from the
@@ -27,6 +29,13 @@ export class ObjectMapperRegistry {
 				// mapper.toState always returns a fresh literal, so this owns it and may assign
 				// in place — the same contract as CanvasMapper.processObject's parentId/childIds.
 				const state = mapper.toState(doc as TDoc);
+				// A state holding `childIds` is taken for a parent (isParentState), so only
+				// a type declaring children may return one.
+				if (!isParentType && "childIds" in state) {
+					throw new Error(
+						`Mapper for object type '${type}' returned a state with "childIds", which only a type declaring features.children may hold`,
+					);
+				}
 				state.features = features;
 				return state;
 			},

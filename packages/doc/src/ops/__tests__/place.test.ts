@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
+import { presetDefinitionsWithColumn } from "../../rules/tree/__tests__/support/columnDefinition";
+import { createDocOps } from "../createDocOps";
 import { DocOperationError } from "../errors";
 import {
 	docOps,
@@ -173,7 +175,7 @@ describe("resizeObject", () => {
 		const doc = emptyDoc();
 		docOps.addObject(doc, "rect", { x: 0, y: 0, width: 100, height: 100 });
 		docOps.addObject(doc, "rect", { x: 200, y: 0, width: 100, height: 100 });
-		const groupId = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
 
 		docOps.resizeObject(doc, groupId, { width: 600 });
 
@@ -244,7 +246,7 @@ describe("resizeObjects", () => {
 
 	it("refuses a group named together with a member, naming both and writing nothing", () => {
 		const doc = twoRects();
-		const groupId = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
 		const before = JSON.stringify(doc);
 
 		expect(() =>
@@ -261,8 +263,8 @@ describe("resizeObjects", () => {
 	it("refuses a member nested two groups down, whichever comes first", () => {
 		const doc = twoRects();
 		docOps.addObject(doc, "rect", { x: 600, y: 0, width: 100, height: 100 });
-		const innerId = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
-		const outerId = docOps.groupObjects(doc, [innerId, "rect-3"]);
+		const { groupId: innerId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		const { groupId: outerId } = docOps.groupObjects(doc, [innerId, "rect-3"]);
 		const before = JSON.stringify(doc);
 
 		expect(() =>
@@ -621,7 +623,7 @@ describe("place: a point-geometry shape", () => {
 			text: "hi",
 		});
 		const before = docOps.getObjectBounds(doc, textId);
-		const groupId = docOps.groupObjects(doc, ["rect-1", textId]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", textId]);
 		const groupBefore = docOps.getObjectBounds(doc, groupId);
 
 		docOps.resizeObject(doc, groupId, { width: groupBefore!.width * 2 });
@@ -715,5 +717,38 @@ describe("place: a block text's wrap width", () => {
 		).toThrow(/entries\[1\].*has no height of its own to set/);
 		expect(readObject(doc, "rect-1")).toMatchObject({ height: 50 });
 		expectValid(doc);
+	});
+});
+
+/** Column `col` holding rect `a` and an object of a type this instance does not know. */
+const columnDoc = (): CanvasDoc =>
+	({
+		version: 1,
+		root: [
+			{
+				id: "col",
+				type: "column",
+				x: 0,
+				y: 0,
+				children: [
+					{ id: "a", type: "rect", x: 0, y: 0, width: 10, height: 10 },
+					{ id: "u", type: "hexagram" },
+				],
+			},
+		],
+	}) as unknown as CanvasDoc;
+
+const columnOps = createDocOps({
+	presetDefinitions: presetDefinitionsWithColumn(true),
+});
+
+describe("resizeObjects: an object held by a type other than the group", () => {
+	it("is not refused for being given with its holder, whose scale does not reach it", () => {
+		expect(() =>
+			columnOps.resizeObjects(columnDoc(), [
+				{ id: "col", width: 20, height: 20 },
+				{ id: "a", width: 20, height: 20 },
+			]),
+		).toThrow('col ("column") has no size of its own to set');
 	});
 });

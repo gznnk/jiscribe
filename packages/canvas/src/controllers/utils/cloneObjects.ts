@@ -6,8 +6,11 @@ import type { Point } from "@jiscribe/geometry";
 
 import { moveObjectTree } from "./moveObjectTree";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
+import {
+	isParentState,
+	type ParentState,
+} from "../../states/objects/base/ParentState";
 import type { ConnectorState } from "../../states/objects/connector/ConnectorState";
-import type { GroupState } from "../../states/objects/primitives/group/GroupState";
 import type { ObjectBehaviorRegistry } from "../gestures/registry/ObjectBehaviorRegistry";
 
 const remapEndpointRef = (
@@ -59,7 +62,7 @@ const offsetFreeEndpoint = (ref: EndpointRef, offset: Point): EndpointRef => {
  * object's parent is not present in allObjects), this always produces a self-consistent forest:
  * - Objects whose parentId cannot be resolved within allObjects have their parentId dropped and
  *   are promoted to the top level (newTopLevelIds), preventing orphans.
- * - A group's childIds are narrowed to only the children that exist within allObjects
+ * - A parent's childIds are narrowed to only the children that exist within allObjects
  *   (no dangling references to nonexistent children are left behind).
  *
  * @returns `newTopLevelIds` lists the new IDs in the same order as `topLevelIds`, with promoted
@@ -110,15 +113,14 @@ export function cloneObjects(
 			parentId: remappedParentId,
 		};
 
-		// Group: remap childIds to new IDs (keep only children present in the clone set)
-		if (srcObj.type === "group") {
-			const srcGroup = srcObj as GroupState;
+		// Parent: remap childIds to new IDs (keep only children present in the clone set)
+		if (isParentState(srcObj)) {
 			clone = {
 				...clone,
-				childIds: srcGroup.childIds
+				childIds: srcObj.childIds
 					.filter((id) => idRemap.has(id))
 					.map((id) => idRemap.get(id)!),
-			} as GroupState;
+			} as ParentState;
 		}
 
 		// Connector: remap the endpoint owner IDs to new IDs

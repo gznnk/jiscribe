@@ -19,6 +19,7 @@ import { selectors } from "../../support/selectors";
  *   not carried over)
  * - A multi-line label has the same height before committing (the editor's
  *   real layout) and after committing (the measured line boxes)
+ * - A label ending in a newline draws its text where the editor drew it
  * - While editing, the canvas keeps drawing the label's box, styled as committed
  *   and sized from the text typed, under the editor, which paints none
  */
@@ -62,7 +63,7 @@ async function pointOnConnector(
 	};
 }
 
-/** Locator for the label box (the LabelBox div inside foreignObject). */
+/** Locator for the label box (the LabelBox div inside foreignObject, the outer of its two divs). */
 function labelBoxOf(canvas: CanvasDriver, connectorId: string) {
 	return canvas.page
 		.locator(`foreignObject[data-kind=connector][data-id="${connectorId}"]`)
@@ -403,6 +404,33 @@ test.describe("connector label", () => {
 			.toBeLessThanOrEqual(TOLERANCE_PX);
 	});
 
+	test("offers the label's styling while a new label is still empty, and keeps what is set", async ({
+		canvas,
+	}) => {
+		const connectorId = await setupConnector(canvas);
+		const onLine = await pointOnConnector(canvas, connectorId);
+
+		// Opened and nothing typed yet: the label's items are the menu's whole content.
+		await canvas.typeTextAt(onLine, "");
+		await expect(
+			canvas.page.locator(selectors.objectMenuToggle("label-bg-color")),
+		).toBeVisible();
+		await expect(
+			canvas.page.locator(selectors.objectMenuToggle("font-size")),
+		).toBeVisible();
+
+		await canvas.openObjectMenu("label-bg-color");
+		await canvas.page.click(selectors.objectMenuSet("label.fill", "#dc2626"));
+		await canvas.textEditorSurface().focus();
+		await canvas.page.keyboard.type("Yes");
+		await canvas.commitText();
+
+		await expect(labelBoxOf(canvas, connectorId)).toHaveCSS(
+			"background-color",
+			"rgb(220, 38, 38)",
+		);
+	});
+
 	test("changes the label background color from the styling UI (label.fill)", async ({
 		canvas,
 	}) => {
@@ -504,6 +532,41 @@ test.describe("connector label", () => {
 			.locator("div")
 			.first();
 		await expect(labelBox).toHaveCSS("font-weight", "700");
+	});
+
+	test("bolds only the selected characters of the label being edited, and keeps them bold after the commit", async ({
+		canvas,
+	}) => {
+		const { connectorId } = await setupConnectorWithLabel(canvas, "Yes No");
+		await labelBoxOf(canvas, connectorId).dblclick();
+		await expect(canvas.textEditorSurface()).toHaveText("Yes No");
+		await canvas.page.keyboard.press("Home");
+		for (let i = 0; i < 3; i++) {
+			await canvas.page.keyboard.press("Shift+ArrowRight");
+		}
+		await canvas.page.keyboard.press("ControlOrMeta+b");
+		await canvas.commitText();
+
+		// The label's runs, drawn one span each in the block inside the box.
+		const runSpans = labelForeignObjectOf(canvas, connectorId).locator(
+			":scope > div > div > span",
+		);
+		await expect(runSpans).toHaveText(["Yes", " No"]);
+		await expect(runSpans.nth(0)).toHaveCSS("font-weight", "700");
+		await expect(runSpans.nth(1)).toHaveCSS("font-weight", "400");
+
+		// The run is the label's own: opening it again draws it in the editor too.
+		await labelBoxOf(canvas, connectorId).dblclick();
+		await expect
+			.poll(async () =>
+				(await canvas.drawnTextRuns(connectorId)).map(
+					({ text, fontWeight }) => ({ text, fontWeight }),
+				),
+			)
+			.toEqual([
+				{ text: "Yes", fontWeight: "700" },
+				{ text: " No", fontWeight: "400" },
+			]);
 	});
 
 	test("starts label editing on double click even over the insert handle at the midpoint of a straight connector", async ({
@@ -1042,6 +1105,56 @@ test.describe("connector label", () => {
 				},
 			)
 			.toBeLessThanOrEqual(HEIGHT_TOLERANCE_PX);
+	});
+
+	// The box counts a label's trailing empty line as a line; the drawn text has to
+	// give it a line box too, or the one line it does draw sits centred in a box
+	// a line taller and drops by half a line on commit.
+	test("keeps its text where the editor drew it when the label ends in a newline", async ({
+		canvas,
+	}) => {
+		const connectorId = await setupConnector(canvas);
+		await canvas.typeTextAt(await pointOnConnector(canvas, connectorId), "Q");
+		await canvas.page.keyboard.press("Enter");
+		// The editor has to hold the trailing newline, or the label is one line and
+		// nothing is left to drift.
+		await expect.poll(() => canvas.textEditorText()).toBe("Q\n");
+
+		/** Top of the "Q" glyph drawn under `root`, in viewport px; null when there is none. */
+		const readGlyphTop = (
+			root: ReturnType<CanvasDriver["textEditorSurface"]>,
+		) =>
+			root.evaluate((element) => {
+				const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+				for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+					const index = (node.textContent ?? "").indexOf("Q");
+					if (index >= 0) {
+						const range = document.createRange();
+						range.setStart(node, index);
+						range.setEnd(node, index + 1);
+						return range.getBoundingClientRect().top;
+					}
+				}
+				return null;
+			});
+
+		const editingTop = await readGlyphTop(canvas.textEditorSurface());
+		expect(editingTop).not.toBeNull();
+
+		await canvas.commitText();
+		await expect
+			.poll(
+				async () =>
+					Math.abs(
+						((await readGlyphTop(labelBoxOf(canvas, connectorId))) ??
+							Number.NaN) - (editingTop ?? 0),
+					),
+				{
+					message:
+						"the committed label should draw its text where the editor drew it",
+				},
+			)
+			.toBeLessThanOrEqual(1);
 	});
 
 	// A line box is fontSize × 1.5 tall, so an odd size makes the drawn box end on

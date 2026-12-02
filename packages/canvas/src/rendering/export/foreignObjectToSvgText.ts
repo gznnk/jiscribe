@@ -182,6 +182,25 @@ const lineRuns = (runs: TextRun[], start: number, end: number): TextRun[] => {
 const fontShorthand = (font: TextMeasureFont): string =>
 	`${font.fontStyle ?? "normal"} ${font.fontWeight} ${font.fontSize}px ${font.fontFamily}`;
 
+/**
+ * The decoration lines a run is drawn with. CSS draws the box's lines through
+ * every descendant, and a run can add lines but not take them away, so the
+ * run's lines are added to the box's. A run's span computes
+ * to "none" when it sets nothing (text-decoration-line is not inherited), which
+ * this reads as adding nothing.
+ */
+const mergeDecorationLines = (
+	baseLines: string,
+	runLines: string | undefined,
+): string => {
+	const lines = new Set(
+		[...baseLines.split(/\s+/), ...(runLines ?? "").split(/\s+/)].filter(
+			(line) => line !== "" && line !== "none",
+		),
+	);
+	return lines.size === 0 ? "none" : [...lines].join(" ");
+};
+
 /** The typography a run is drawn with: the box's, with the run's own overrides on top. */
 const resolveRunStyle = (run: TextRun, base: SvgTextStyle): SvgTextStyle => ({
 	...base,
@@ -189,7 +208,7 @@ const resolveRunStyle = (run: TextRun, base: SvgTextStyle): SvgTextStyle => ({
 	fontFamily: run.fontFamily ?? base.fontFamily,
 	fontWeight: run.fontWeight ?? base.fontWeight,
 	fontStyle: run.fontStyle ?? base.fontStyle,
-	textDecoration: run.textDecoration ?? base.textDecoration,
+	textDecoration: mergeDecorationLines(base.textDecoration, run.textDecoration),
 	fill: run.fontColor ?? base.fill,
 });
 
@@ -476,10 +495,12 @@ const createLabelBoxRect = (
  * Converts a connector label foreignObject into a `<g>` holding its box
  * `<rect>` (background + border) and its `<text>`.
  *
- * Unlike a text overlay the label is a single element (`foreignObject >
- * LabelBox`) that both paints the box and centers the text in it, so the
- * generic conversion cannot be used: it would find no content element, and it
- * draws no box.
+ * Expects the ConnectorLabel DOM contract (`foreignObject > LabelBox >
+ * LabelTextBlock > (text | one span per run)`): unlike a text overlay, the
+ * LabelBox both paints the box and carries the typography, its padding and
+ * `text-align` included, while the block inside it holds only the runs. The
+ * generic conversion cannot be used: it reads the typography and the inset off
+ * the inner element, and it draws no box.
  *
  * @param liveForeignObject - Label foreignObject in the live DOM (source of the
  *   computed box/text styles and of innerText)
@@ -494,12 +515,12 @@ export const connectorLabelToSvgGroup = (
 	measureContext: CanvasRenderingContext2D,
 ): SVGGElement | null => {
 	const labelBox = liveForeignObject.firstElementChild;
-	if (!labelBox) {
+	const textBlock = labelBox?.firstElementChild;
+	if (!labelBox || !textBlock) {
 		return null;
 	}
 
-	const content = readRenderedText(labelBox);
-	if (content === null) {
+	if (readRenderedText(textBlock) === null) {
 		return null;
 	}
 
@@ -518,9 +539,7 @@ export const connectorLabelToSvgGroup = (
 	const borderWidth = parsePxOr(boxStyle.borderTopWidth, 0);
 	group.appendChild(
 		createSvgText(
-			// A label carries one styling for the whole of it (its text slot holds
-			// plain text only), so it needs no runs of its own.
-			[{ text: content }],
+			readTextRuns(textBlock),
 			readSvgTextStyle(boxStyle, boxStyle.alignItems),
 			{
 				...geometry,

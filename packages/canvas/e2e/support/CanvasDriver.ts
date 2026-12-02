@@ -461,6 +461,112 @@ export class CanvasDriver {
 		);
 	}
 
+	/**
+	 * The corners of the transform frame (the box the resize handles sit on), read
+	 * off the centers of its four corner handles. The frame of a single selection
+	 * is the selected object's, a group's included; a multi-selection's is the box
+	 * around all of it.
+	 *
+	 * @returns Content coordinates, named after the handle each was read from, so
+	 *   on a rotated frame they are the turned corners and on a flipped one they
+	 *   trade places; null while no corner handle is drawn (nothing selected, a
+	 *   move drag in progress, a text edit open, a type declaring none)
+	 */
+	async transformFrameCorners(): Promise<Record<
+		"topLeft" | "topRight" | "bottomRight" | "bottomLeft",
+		{ x: number; y: number }
+	> | null> {
+		await this.measureOrigin();
+		const screenCorners = await this.page.evaluate(
+			(cornerSelectors) => {
+				const centers = cornerSelectors.map((selector) => {
+					const handle = document.querySelector(selector);
+					const matrix =
+						handle instanceof SVGCircleElement ? handle.getScreenCTM() : null;
+					if (!(handle instanceof SVGCircleElement) || matrix === null) {
+						return null;
+					}
+					const center = new DOMPoint(
+						handle.cx.baseVal.value,
+						handle.cy.baseVal.value,
+					).matrixTransform(matrix);
+					return { x: center.x, y: center.y };
+				});
+				return centers.every((center) => center !== null) ? centers : null;
+			},
+			[
+				selectors.transformControl("topLeft"),
+				selectors.transformControl("topRight"),
+				selectors.transformControl("bottomRight"),
+				selectors.transformControl("bottomLeft"),
+			],
+		);
+		if (screenCorners === null) {
+			return null;
+		}
+		const [topLeft, topRight, bottomRight, bottomLeft] = screenCorners.map(
+			(corner) => this.toContent(corner),
+		);
+		return { topLeft, topRight, bottomRight, bottomLeft };
+	}
+
+	/**
+	 * The four corners of the box an object is drawn in, its own rotation and
+	 * flip applied: the element's `getBBox` (its geometry before its transform,
+	 * stroke left out) carried through its screen matrix. Unlike boundingBox(),
+	 * which gives the upright box around a rotated shape, these are the turned
+	 * corners themselves.
+	 *
+	 * @param id - data-id of the object; for a type drawn as a `<g>` (text) the
+	 *   box is the union of what the group holds
+	 * @returns Content coordinates, in the order top-left, top-right,
+	 *   bottom-right, bottom-left of the unrotated box
+	 */
+	async drawnCorners(id: string): Promise<Array<{ x: number; y: number }>> {
+		await this.measureOrigin();
+		const screenCorners = await this.objectById(id).evaluate((el) => {
+			if (!(el instanceof SVGGraphicsElement)) {
+				throw new Error("the object is not an SVG graphics element");
+			}
+			const matrix = el.getScreenCTM();
+			if (matrix === null) {
+				throw new Error("the object has no screen matrix");
+			}
+			const box = el.getBBox();
+			return [
+				[box.x, box.y],
+				[box.x + box.width, box.y],
+				[box.x + box.width, box.y + box.height],
+				[box.x, box.y + box.height],
+			].map(([x, y]) => {
+				const corner = new DOMPoint(x, y).matrixTransform(matrix);
+				return { x: corner.x, y: corner.y };
+			});
+		});
+		return screenCorners.map((corner) => this.toContent(corner));
+	}
+
+	/**
+	 * The ids the canvas holds selected, as the host's imperative handle reports
+	 * them (`selection.getSelectedIds`): a group clicked through one of its
+	 * members reads as the group's id, which the DOM carries nowhere.
+	 *
+	 * @returns Empty when nothing is selected
+	 */
+	async selectedObjectIds(): Promise<string[]> {
+		return this.page.evaluate(() => {
+			const handle = (
+				window as unknown as {
+					__canvasHandle?: { selection: { getSelectedIds(): string[] } } | null;
+				}
+			).__canvasHandle;
+			if (!handle) {
+				throw new Error("__canvasHandle is not published by this page");
+			}
+			return handle.selection.getSelectedIds();
+		});
+	}
+
 	/** Whether a specific control is shown; the descriptor is "<data-id>/<data-action or data-part>". */
 	async isControlVisible(controlDescriptor: string): Promise<boolean> {
 		return (await this.visibleControlIds()).includes(controlDescriptor);
@@ -1079,7 +1185,8 @@ export class CanvasDriver {
 				if (!content) {
 					return [];
 				}
-				// The editor pads an empty last line with a <br>, which draws no text.
+				// The editor and the display pad an empty last line with a <br>, which
+				// draws no text.
 				const parts = Array.from(content.children).filter(
 					(element) => element.tagName !== "BR",
 				);

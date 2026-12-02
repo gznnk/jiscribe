@@ -41,6 +41,7 @@ The top level must always have `version` / `root` (the array may be empty).
 - Do not put endpoint (start/end) coordinates in a connector's `points`. `points` holds only the intermediate vertices (usually empty).
 - Do not attach a connector endpoint (`owner`) to a `polyline`, `polygon`, `group`, `svg`, or `connector`. Every box shape is connectable, and so is `text`; for those five non-connectable types, use a `free` endpoint to point near them.
 - Do not give a `group` `x`,`y`,`width`,`height`. Its position comes from its `children`.
+- Do not write a `group` with fewer than two `children`. Opening the file dissolves a group of one, its child taking its place, and drops an empty one, each with a warning.
 - Do not give a `text` a `height` — its height is always measured from the text itself. `width` belongs to its `textLayout: "block"` form alone, where it is required and is the width the text wraps in; the default label form measures its width too, and `fontSize` is what makes it bigger.
 - Do not reuse the same `id`.
 - Do not put a `connector` inside a group's `children` (connectors live at the top level of `root` only).
@@ -94,15 +95,18 @@ A connector has **no** top-level `text`. Put the edge label (e.g. `"Yes"`/`"No"`
 in a nested `label` object: `"label": { "text": "Yes" }`. Optional fields:
 `position` (0–1 along the path, default 0.5 = midpoint), `offset` (perpendicular
 shift, default 0), `fontColor` (default `"auto"`), `fontFamily` (one of the four
-shipped stacks; default sans), `fontSize` (default 16), `fontWeight`, plus
+shipped stacks; default sans), `fontSize` (default 16), `fontWeight`,
+`fontStyle`, `textDecoration`, `textAlign` (how its lines line up in the box,
+default `"center"`; there is **no** `verticalAlign`), plus
 background/border — `fill` (default: the document's `background` when it is
 opaque, otherwise the theme's canvas colour, so it masks the line;
 `"transparent"` to show the line), `stroke` (border color), `strokeWidth` (border
 width, default 0 = no border), `strokeDashType` (border line style:
 `"solid"`/`"dashed"`/`"dotted"`). It takes **no** `fillOpacity` /
-`strokeOpacity` — write the alpha into the label's own color. Plain text only;
-the label is drawn horizontally at the midpoint by default. Omit `label` for no
-label.
+`strokeOpacity` — write the alpha into the label's own color. Its `text` is
+written like a shape's: a string, or an array of runs when part of it is drawn
+differently (see "Runs"); never Markdown. The label is drawn horizontally at the
+midpoint by default. Omit `label` for no label.
 
 ## Writing runs, records and raw SVG
 

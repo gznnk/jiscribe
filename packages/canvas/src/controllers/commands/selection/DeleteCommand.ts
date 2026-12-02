@@ -1,4 +1,7 @@
-﻿import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
+﻿import {
+	isParentState,
+	type ParentState,
+} from "../../../states/objects/base/ParentState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { EMPTY_SELECTION } from "../../selection/CanvasSelection";
@@ -6,10 +9,8 @@ import { collectObjectPartIds } from "../../selection/readers/collectObjectPartI
 import type { DeletableParts } from "../../selection/readers/readDeletableParts";
 import { readDeletableParts } from "../../selection/readers/readDeletableParts";
 import { cleanupConnectorsOnDelete } from "../../utils/cleanupConnectorsOnDelete";
-import { cleanupGroups } from "../../utils/cleanupGroups";
 import { closeStencilPopups } from "../../utils/closeStencilPopups";
 import { commitPartDeletion } from "../../utils/commitPartDeletion";
-import { updateGroupBoundsFromRoot } from "../../utils/updateGroupBoundsFromRoot";
 import type { ExecutableCommand } from "../CommandTypes";
 
 /**
@@ -107,13 +108,13 @@ export const DeleteCommand: ExecutableCommand = {
 
 /**
  * Removes the selected objects (a group with its descendants), cleaning up the
- * connectors and groups that referred to them.
+ * connectors that referred to them.
  */
 const deleteSelectedObjects = (
 	state: CanvasControllerState,
 	registries: ICanvasRegistries,
 ): CanvasControllerState => {
-	// Collect the IDs to delete (for groups, recursively include descendants)
+	// Collect the IDs to delete (for parents, recursively include descendants)
 	const idsToDelete = new Set<string>();
 
 	// idsToDelete also serves as the visited set. Since the id is added before
@@ -126,8 +127,8 @@ const deleteSelectedObjects = (
 		}
 		idsToDelete.add(id);
 		const obj = state.objects[id];
-		if (obj?.type === "group") {
-			for (const childId of (obj as GroupState).childIds) {
+		if (isParentState(obj)) {
+			for (const childId of obj.childIds) {
 				collectIds(childId);
 			}
 		}
@@ -152,23 +153,22 @@ const deleteSelectedObjects = (
 	}
 
 	// For selected objects whose parent is not being deleted, remove them from the parent's childIds
-	const affectedParentIds = new Set<string>();
 	for (const id of state.selection.objectIds) {
 		const obj = state.objects[id];
 		if (obj?.parentId != null && !idsToDelete.has(obj.parentId)) {
 			const parent = updatedObjects[obj.parentId];
-			if (parent?.type === "group") {
-				const groupParent = parent as GroupState;
+			if (isParentState(parent)) {
 				updatedObjects[obj.parentId] = {
-					...groupParent,
-					childIds: groupParent.childIds.filter((childId) => childId !== id),
-				} as GroupState;
-				affectedParentIds.add(obj.parentId);
+					...parent,
+					childIds: parent.childIds.filter((childId) => childId !== id),
+				} as ParentState;
 			}
 		}
 	}
 
-	let nextStateBeforeCleanup: CanvasControllerState = {
+	// The groups the deletion emptied, left with one member or shrank are
+	// settled after the command (groupStructureSettleStep, groupFrameSettleStep).
+	return {
 		...state,
 		objects: updatedObjects,
 		// Connectors are also included in rootIds, so from the rootIds left after
@@ -181,16 +181,4 @@ const deleteSelectedObjects = (
 		lastDuplicate: null,
 		commitVersion: state.commitVersion + 1,
 	};
-
-	// Propagate the loss of leaf objects to all ancestor groups (do this before cleanupGroups).
-	// After cleanup, an ungrouped group's ID may be gone, causing updateGroupBoundsFromRoot to no-op.
-	for (const parentId of affectedParentIds) {
-		nextStateBeforeCleanup = updateGroupBoundsFromRoot(
-			nextStateBeforeCleanup,
-			parentId,
-		);
-	}
-
-	// Group cleanup (delete empty groups, dissolve single-child groups)
-	return cleanupGroups(nextStateBeforeCleanup);
 };

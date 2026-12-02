@@ -2,6 +2,7 @@ import { checkSemantics } from "./checkSemantics";
 import type { UnknownKeyRemoval } from "./checkStructure";
 import { checkStructure } from "./checkStructure";
 import { migrateDoc } from "./migrate/migrateDoc";
+import { settleGroupTree } from "./settleGroupTree";
 import { stripUnknownContent } from "./strip";
 import type { DocDefinitionsConfig } from "../definitions/resolveDocDefinitions";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
@@ -23,11 +24,13 @@ import { createDocValidatorRegistry } from "../registries/ObjectDocValidatorRegi
  * `ok.warnings` lists what {@link migrateDoc} rewrote (a field written in a form
  * the format no longer uses), what {@link stripUnknownContent} removed (unknown
  * pure-enum values, and the rare unknown-type object it cannot keep), every object
- * of an unknown type it kept as it is, and every field a type does not hold that
- * the registry found on an object of it. Empty for a document written wholly in the
- * current form with nothing unknown in it. `ok.doc` is the migrated, stripped doc
- * with those fields removed, so serializing it is what makes a rewrite or a removal
- * stick on save, and what writes a kept object back unchanged.
+ * of an unknown type it kept as it is, every field a type does not hold that the
+ * registry found on an object of it, and every group {@link settleGroupTree} dropped
+ * or dissolved for holding fewer than two members. Empty for a document written
+ * wholly in the current form with nothing unknown in it. `ok.doc` is the migrated,
+ * stripped doc with those fields removed and its groups settled, so serializing it is
+ * what makes a rewrite or a removal stick on save, and what writes a kept object back
+ * unchanged.
  *
  * The error cases carry errors only: a warning never appears among them, since a
  * document reported as unreadable has nothing to save.
@@ -68,7 +71,7 @@ const removeUnknownKey = ({ target, keyPath }: UnknownKeyRemoval): void => {
 /**
  * Parses a Canvas document string in stages — JSON syntax → migration of old forms →
  * unknown-content strip → structure → per-type checks → semantics → unknown-key
- * removal — against the given
+ * removal → group settling — against the given
  * registry (see the stage table in packages/canvas/docs/03-data-model-and-persistence.md).
  * The one body behind every parser's `parse`, so parsers composed from different type
  * sets share identical `CanvasParseResult` semantics.
@@ -129,14 +132,23 @@ const parseDocText = (
 		// diagnostics alone, so there is nothing to take the fields out of.
 		structureResult.unknownKeyRemovals.forEach(removeUnknownKey);
 
+		// Last, on the document known to load: a corrupt group is still reported
+		// above rather than settled here, and the removals above still point at the
+		// objects the copy-on-write walk would replace.
+		const { doc, warnings: groupWarnings } = settleGroupTree(
+			strippedData as CanvasDoc,
+			registry,
+		);
+
 		return {
 			kind: "ok",
-			doc: strippedData as CanvasDoc,
+			doc,
 			warnings: [
 				...migrationWarnings,
 				...warnings,
 				...structureResult.diagnostics.filter(isSemanticWarning),
 				...diagnostics.filter(isSemanticWarning),
+				...groupWarnings,
 			],
 		};
 	} catch (e) {

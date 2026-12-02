@@ -116,7 +116,8 @@ const result = parser.parse(text);
 
 `presetDefinitions` defaults to `builtinObjectDocDefinitions`, the record of every
 built-in type. To replace a built-in with your own, pass a `presetDefinitions` with
-that type filtered out and add yours through `plugins`. Calling `createCanvasParser()`
+that type filtered out and add yours through `plugins` — except the group, whose
+`features` declare what a plugin's may not (below). Calling `createCanvasParser()`
 with no config gives the default configuration: every built-in type and nothing else.
 
 ## Lifecycle and conflict rules
@@ -130,6 +131,13 @@ with no config gives the default configuration: every built-in type and nothing 
   last-wins — an accidental collision between two plugins fails loudly instead of
   silently changing which shape renders or which command a menu entry runs.
   Deliberate replacement is expressed as removal plus addition.
+- **A plugin's type declaring `features.children` or `geometry: "none"` throws at
+  construction**, in the parser and in `<Canvas>` alike. `children` says the type
+  holds child objects in a `children` array, which the walks over the object tree
+  descend into; `"none"` says it has no box of its own and takes one from its
+  children. Holding children is open to the built-in types only. So are the
+  field names the core keeps children under: a plugin's type naming `children`
+  or `childIds` in its `extraKeys` throws the same way.
 - **A shared key binding is resolved by `canExecute`, contributed commands
   first.** Several commands may claim the same keystroke; it goes to the first one
   that reports itself available, and to the browser when none does. Commands a
@@ -374,9 +382,9 @@ kind of its own.
 and that includes saying it edited the document: return the state through
 `commitEdit(state)` (from `@jiscribe/canvas/unstable`, so through
 `@jiscribe/canvas-sdk`). The reducer records a history entry and raises a save
-off the `commitVersion` it advances. The COMMAND path settles the ancestor group
-frames, the content-sized boxes and the part selection after `execute`, but never
-commits — a command that changes the document without `commitEdit` leaves
+off the `commitVersion` it advances. The settling after `execute` fits the ancestor
+group frames, the content-sized boxes and the part selection
+([State Update Flow](./06-state-update-flow.md#settling)), but never commits — a command that changes the document without `commitEdit` leaves
 nothing to undo and nothing saved. A command that only moves the selection
 returns its state as it is.
 
@@ -424,6 +432,20 @@ outline as well when it touches the outline and loses nothing by being drawn
 under it — a grip or heading hugging the object's edge (the table's track and
 corner grips). Keep it above when it is the only way to drag what it drags and
 may land on a handle's spot.
+
+**`settleSteps`.** Steps the canvas settles every edit with, for a value the type
+derives from other objects — the built-in connector registers one aligning its
+vertices to the shapes it joins, and the built-in group one removing a group an edit
+emptied and dissolving one an edit left with a single member, and one fitting a
+group's frame to its children. Each is a `SettleStep` (`kind` plus `settle(state,
+context)`, typed in `@jiscribe/canvas/unstable`); the reducer runs every registered
+step after each transition, kind by kind in `SETTLE_KINDS` order, on every drag frame
+too (see [State Update Flow](./06-state-update-flow.md#settling)). A step sees the
+whole state, not only its type's objects. It returns the state it received when
+nothing changes and its own result unchanged when run on it again, does not rely on
+another step of its kind, and finds what changed from the copy-on-write view rather
+than walking the document wherever it can. A step naming a kind outside
+`SETTLE_KINDS` throws when the canvas is built.
 
 **`partKinds`.** One `ObjectPartKindDefinition` per part-id namespace (`kind`) the type
 divides its objects into, stating `has` — whether an id still names a part of

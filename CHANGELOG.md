@@ -52,6 +52,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   validates it. Cut copies and then empties the parts through the kind's
   `delete`. All three types are exported from `@jiscribe/canvas`; a kind
   declaring neither keeps Copy, Cut and Paste acting on objects.
+- **`isEmptyRichText` from `@jiscribe/doc`.** Whether a `RichText` holds no
+  character (`""`, `[]`, or runs whose texts are all empty) without building the
+  flattened string; a lone `"\n"` is not empty.
 - **`routeConnectors`: redraw the connectors without moving a shape.** The
   doc-op (`DocOps.routeConnectors`, the ai-tools `route_connectors`) gives each
   connector between two shapes the sides and the right-angled route that go
@@ -188,6 +191,18 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   for a host to judge; while the page's fonts are still loading it measures
   once more after `document.fonts.ready`, so a heading is not measured in its
   fallback face.
+- **A type can settle values it derives from other objects.**
+  `ObjectTypeDefinition` takes `settleSteps`: steps the reducer runs after every
+  transition that edits, drag frames included, kind by kind in the order
+  `SETTLE_KINDS` holds (`structure`, `content`, `frame`, `dependents`, `view`).
+  The step's types — `SettleStep`, `SettleKind`, `SettleContext` — and
+  `SETTLE_KINDS` are on `@jiscribe/canvas/unstable` (and so
+  `@jiscribe/canvas-sdk`). A step naming another kind throws when the canvas is
+  built. Core's own settling now runs on the same steps: the content-sized
+  boxes and the selection are core's, the connector's vertices are the
+  built-in connector's step, and the frames of groups are the built-in group's. `CanvasRegistries` gains `settleStep`, the
+  registry the steps are kept in. Loading a document and an external sync are
+  not settled, as before.
 - **`diagnoseDoc` takes measurements of the bodies it cannot measure itself.**
   `diagnoseDoc(doc, { measuredSourceText })` (`@jiscribe/doc-tools`) judges a
   `"source"` body (the markdown card) from a `MeasuredSourceText` a browser
@@ -484,22 +499,23 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   written text kept.
 - **`features.text: "pathLabel"`: a caption placed along a path, the
   connector's text type.** `TextType` takes a sixth value, which
-  `ConnectorFeatures` declares: one plain string held in the doc's nested
-  `label`, beside its place on the path and the style of its box, and styled
-  with `fontColor`, `fontSize`, `fontFamily` and `fontWeight` alone
-  (`textStyleKeysOf("pathLabel")`). `isCaptionText`, `hasLabelFill` and
-  `isSingleBodyText` answer false for it, `acceptsTextEmphasisStyle` true. A
-  new predicate, `isPlainText` (`@jiscribe/doc`), answers whether a text type
-  holds a plain string alone and never styled runs: `"source"` and
-  `"pathLabel"`. `resolveDocDefinitions` and `applyObjectDefinition` refuse
+  `ConnectorFeatures` declares: one body held in the doc's nested `label`,
+  beside its place on the path and the style of its box, styled in runs as a
+  shape's body is and taking a caption's style fields, every slot field but
+  `verticalAlign` (`textStyleKeysOf("pathLabel")`). `isCaptionText`,
+  `hasLabelFill` and `isSingleBodyText` answer false for it,
+  `acceptsTextEmphasisStyle` true. A new predicate, `isPlainText`
+  (`@jiscribe/doc`), answers whether a text type holds a plain string alone and
+  never styled runs: `"source"` alone. `resolveDocDefinitions` and `applyObjectDefinition` refuse
   `"pathLabel"` on any type but `"connector"`, and a doc `textRegion` beside
   it; the schema generator refuses to build a `$def` for one. The connector's
   label text-style defaults are declared on its doc definition
   (`textSlotStyleDefaults`), and its label's `"textSlot"` part kind comes with
   the text type rather than being registered by type name. The derived menu
   and sidebar (`createDefaultMenu`, `createDefaultPropertyPanel`) offer an
-  alignment item or row only for a text type taking that field, so a
-  `"pathLabel"` text section holds the font items and the format alone.
+  alignment item or row only for a text type taking that field, and the
+  horizontal one alone for a type taking no `verticalAlign`, a `"pathLabel"`
+  text among them.
 - **`ObjectMenuSection.isShown`**, the ObjectMenu counterpart of
   `PropertyPanelSection.isShown`: `(selection: ObjectMenuSelection) => boolean`,
   `ObjectMenuSelection` being `Pick<ObjectMenuItemProps, "objects" |
@@ -511,7 +527,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   (`textContent`, `set:text:…`), which the connector answers for itself: an
   empty string takes the label away as Delete of the picked label does, its
   placement dropped and its style kept; any other string replaces the label's
-  text alone.
+  text alone, the characters it keeps keeping their runs. The label is read and
+  compared as its plain characters.
 - **`diagnoseDoc` warns about an arrowhead drawn over its line's bend**, and
   `jiscribe diagnose` with it. A head is drawn straight back along its end's
   segment, so where the line turns closer to the end than the head is long, the
@@ -527,15 +544,144 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   line is drawn and its heads aimed along), `calcArrowHeadRadians`,
   `readArrowExtent` and `calcArrowHeadLength`.
 
+- **`ObjectFeatures.children`: a type declares that it holds child objects.**
+  Its objects keep them in a `children` array, and the walks over the object
+  tree — the parser's checks, the doc-ops' id lookup, deletion and settling of
+  groups, doc-tools' diagnostics, the canvas's loading of a document and its
+  paste check — read the declaration to decide where to
+  descend, rather than the type name `"group"`. The group declares it. Only a
+  built-in type may: a plugin's declaring it is refused when the definitions are
+  resolved (`resolveDocDefinitions`, `<Canvas plugins>`), so the group cannot be
+  swapped out for a plugin's own definition. `readChildren` (`@jiscribe/doc`)
+  reads an object's children by the declaration.
+
 ### Changed
 
+- **Breaking: a plugin's type can no longer declare `geometry: "none"`.** A
+  type with no box of its own takes it from the children it holds, which only a
+  built-in type can (`ObjectFeatures.children`); such a plugin is refused when
+  the definitions are resolved, as one declaring `children` is.
+- **Breaking: a plugin's type can no longer name `children` or `childIds` in
+  its `extraKeys`.** They are the names the core keeps child objects under, in
+  the document and in the canvas state, where a state holding a `childIds`
+  array is taken for a parent; such a plugin is refused when the definitions
+  are resolved, in the parser and in `<Canvas>` alike.
+- **A paste carrying `childIds` on an object whose type does not declare
+  children is refused,** as a paste naming a child it does not carry already
+  was. The declaration is the canvas's own, never one the pasted data carries.
+- **Breaking: `collectDocImageSources` takes the type table as its second
+  argument** (type → `ObjectDocDefinition`, such as `standardObjectDocDefinitions`),
+  to know which objects hold children to look into; `readChildren` takes the same.
+  `@jiscribe/doc-tools/file` exports `collectImageSources`, the same read against
+  the standard shape set.
+- **A host whose definitions leave out the group reads a `group` as an unknown
+  type everywhere.** The doc-ops' lookups and the parser's stages before its
+  checks walked into a `group` by its name whatever the definitions held.
+- **Breaking: a connector's label is styled in runs, and takes the rest of a
+  caption's typography.** `label.text` in a `.jis` is written as a shape's
+  `text` is, a string or the runs it is styled in (`ConnectorLabel.text` and the
+  slot's `text` on `ConnectorState` are `RichText`), and the label takes
+  `fontStyle`, `textDecoration` and `textAlign` beside `fontColor`,
+  `fontFamily`, `fontSize` and `fontWeight`: everything a caption takes, every
+  slot field but `verticalAlign`. Omitted, they read `"normal"`, `"none"` and
+  `"center"` (`CONNECTOR_LABEL_DEFAULTS`), so a label written before draws as it
+  did. The mapper normalizes the text both ways as it does a body's, so runs
+  styling nothing are the plain string and runs holding no character
+  (`[{ "text": "" }]`) are no label, which drops its `position` and `offset`;
+  every reader asks whether the label holds a character rather than whether it
+  is `""`. A label of runs is a document an earlier engine refuses. The parser
+  reports and drops a name unknown inside a label's runs, as it does one on the
+  label itself (`verticalAlign` among them). In the editor a stretch selected in the label is bolded,
+  italicised or coloured on its own as in a shape's text, the format row
+  offers italic, underline and strikethrough too, and the menu and the
+  sidebar carry a horizontal alignment item and row. The label is drawn in a
+  block inside its box (`foreignObject > LabelBox > block > runs`), which the
+  image export reads its runs from and the box's `text-align` off. The doc-ops
+  style a stretch of a connector's label (`setInlineTextStyle(s)`, ai-tools
+  `set_text_styles`) rather than refusing the connector, and refuse a
+  connector carrying no label with an error saying so; on a connector, the
+  text ops (`setText`, `setTexts`, `getText`, the stretch styling) take `slot`
+  omitted or `"label"` and refuse any other. `setText` keeps the runs of the
+  characters it leaves, `getText` and `listObjects` read a label of runs as
+  its characters, and `setStyle` writes every caption field onto the label
+  (`fontFamily` included) and drops what it wrote from the label's runs.
+  `updateConnector` refuses a placement on a label holding no character.
+- **Breaking: `docOps.setRotation` turns a group the way the canvas does.** A
+  group's members turn about the centre of the group's frame by the difference
+  between its new angle and its old one, each member's own angle growing by
+  the same difference (a polygon or polyline has its vertices turned instead),
+  and the group's `rotation` takes the new angle rounded as the canvas rounds
+  it. Before, only the group's `rotation` was written and nothing moved. A
+  group and an object inside it can no longer be named in the same call, and a
+  group holding an object of a type the build does not know is refused, as the
+  canvas cannot turn it either. The ai-tools `set_rotation` follows.
+- **Breaking: the doc-ops dissolve a group left with one member.**
+  `deleteObjects`, `removeObjectsFromGroup`, `addObjectsToGroup` and
+  `groupObjects` finish by removing every group holding nothing and dissolving
+  every group holding one member, that member taking its place and the group's
+  own fields (`meta`, `rotation`, flips, `lockAspectRatio`) going with it, as
+  the canvas does after an edit. Grouping every member of a group dissolves
+  it, the new group taking its place. Each reports the dissolved groups as
+  `dissolvedGroupIds`, apart from what it deleted: `DeleteObjectsResult` and
+  `RemoveObjectsFromGroupResult` gain the field, `addObjectsToGroup` returns the
+  new `AddObjectsToGroupResult` (`droppedGroupIds`, `dissolvedGroupIds`) in
+  place of a bare list of dropped ids, and `groupObjects` returns the new
+  `GroupObjectsResult` (`groupId`, `dissolvedGroupIds`) in place of the id. The
+  ai-tools `delete_objects`, `remove_from_group`, `add_to_group` and
+  `group_objects` name the dissolved groups in their result sentence.
+- **A file holding an empty group or a group of one member opens, settled,
+  with a warning.** The parser's last stage (`settleGroupTree`, after
+  `checkSemantics` and the unknown-key removal) drops every group holding
+  nothing and dissolves every group holding one member, that member taking its
+  place and the group's own fields going with it, innermost first, with one
+  `ok.warnings` entry per group; `ok.doc` is the settled doc. A group written
+  empty used to be a `structure-error` ("group must have at least one child")
+  and is now dropped. The strip no longer drops a group its removals empty
+  (that group is settled with the rest), so a group it empties that has no `id`
+  of its own is now reported as a `structure-error`, as any group without an
+  `id` is, and a connector ending on a group it empties as a `semantic-error`,
+  as one ending on any group is. A corrupt group (a connector among its children, a broken `id` or
+  `rotation`) is still an error, not settled. The JSON Schema's `GroupDoc`
+  takes `minItems: 2` for `children`, and its `rotation` says it is the frame's
+  angle, not applied to the children.
+- **A group's frame is fitted to its children by one settle step after every
+  edit, and held still while a drag is under way.** The built-in group's
+  `frame` step fits every group above what an edit rewrote, added, removed or
+  moved to another parent, so a plugin's command or selection control needs
+  no call of its own, and the groups above a removed child are fitted too. A
+  drag leaves those frames as they were until its release, where they are
+  fitted against where the drag started; a plugin's selection control now
+  does the same, where it refitted the surrounding group on every frame (a
+  table's column dragged inside a group moves the group's outline on release).
+  A box re-measured from its content mid-drag still refits the groups above
+  it at once, and a single group being resized or rotated still fits its own
+  frame as it goes. A group whose frame already fits keeps the same object.
+- **A group an edit leaves with one member is dissolved, and one it leaves
+  empty is removed, after any edit.** This was done by Delete and Group alone;
+  it is now the built-in group's `structure` settle step, so cut, paste,
+  duplicate, a plugin's command or selection control and every other edit
+  that changes what a group holds settle the same way. The one member takes
+  the group's place in its parent (or the root), a rotated group included,
+  and the group's own `meta`, rotation, flips and aspect lock go with it; a
+  selected group passes its selection to that member. Only groups whose
+  members the edit changed are looked at, so a group a document loads with
+  one member stays until an edit changes what it holds — pasting or
+  duplicating a copy of one, or restacking its member, dissolves the copy or
+  the group. Loading a document, an external sync, undo and redo leave such a
+  group as it is.
+- **A group holding an object of a type the canvas does not know is no longer
+  drawn.** It was held aside only when every child was of an unknown type;
+  now one such object anywhere below a group holds the group aside whole, out
+  to the outermost group, with the known objects in it and the connectors
+  ending on them. Nothing is lost: saving writes the group back where it sat,
+  as it came.
 - **Breaking: a connector's label is a text slot, edited as a shape's text
   is.** Opening it, typing, styling the text and committing go through the
   same editor and the same commit as a shape's text; the label's own editor is
   gone. The ObjectMenu stays up while the label is edited. `ConnectorState`
   holds the label as its one text slot `text.label`, in the shape the `.jis`
-  keeps its `label` (`ConnectorLabel`): the text, its `fontColor`,
-  `fontFamily`, `fontSize` and `fontWeight`, and the `position`, `offset`,
+  keeps its `label` (`ConnectorLabel`): the text, its typography (above), and
+  the `position`, `offset`,
   `fill`, `stroke`, `strokeWidth` and `strokeDashType`; `ConnectorState` has
   no `label` field. A connector copied in the old shape, with a `label` field
   of its own, is refused on paste. A document's `label: { text: "" }` holding nothing else reads as no
@@ -569,8 +715,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   of several selected types turns down is not offered, whichever type comes
   first; before, only the first type's `isShown` was asked, after the merge.
 - **The sidebar's format row draws only the formats the selection answers
-  for**: a format whose style intent no selected place takes (italic,
-  underline and strikethrough on a connector's label) has no button.
+  for**: a format whose style intent no selected place takes has no button.
 - **`resolveTextSlotIds` (`@jiscribe/canvas-sdk`) reaches the slots the type's
   `"textSlot"` kind lists** (`list`) with nothing picked or under a kind
   declaring no `textSlotIds`, rather than every key of the object's `text`,
@@ -922,6 +1067,36 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **A paste whose objects do not form a tree is refused.** The pasted objects
+  must now form a forest whose roots are the ones the clipboard names, each
+  named once: every other object listed by exactly one parent, once, with no
+  cycle, a listed object's `parentId` naming the parent that lists it, and no
+  other object's naming a pasted object. A group listing one object twice or two groups sharing
+  one was let through, and a few dozen nested groups each listing the next
+  twice made every walk down the pasted tree take exponential time; a group
+  whose `parentId` named itself, or two objects naming each other, hung the
+  tab for good; a root named twice, or also listed by a group, had its whole
+  subtree moved again for each mention.
+- **A connector's label can be styled while it is still empty.** Opening a new
+  label for editing left the ObjectMenu an empty bar, and the properties
+  sidebar without its label rows, until the first character was typed. The
+  label's rows are now offered as soon as it is picked, and what is set before
+  typing is kept on the committed label.
+- **A text ending in a newline stays where it was typed once committed.** The
+  box is sized for the empty line such a text ends in, and the editor draws
+  that line, but the canvas did not, so a centred text moved half a line down
+  and a bottom-aligned one a whole line down the moment the edit was committed.
+  The canvas now draws the empty line too, at the size of the run it ends in,
+  and the editor opens such a text with its last line in that run, so what is
+  typed at its end takes that run's styling as it does after an Enter. A
+  delete that leaves the text ending in a newline no longer redraws that empty
+  line at another size while editing, and stays undoable; what is typed into
+  the line a delete emptied keeps the deleted run's styling.
+- **SVG export keeps a text's underline and strikethrough through a part styled
+  on its own.** A part of a body styled by range was written with
+  `text-decoration="none"` when it set no decoration itself, so a line drawn
+  under or through the whole text broke off there. A part now keeps the
+  text's lines and adds its own, as the canvas and the PNG export draw it.
 - **Automatic layout keeps a connector's end on the drawn outline.** It chose
   where along a side an end sits as a share of the bounding box, so on a shape
   whose outline does not reach the whole side (a parallelogram's top and

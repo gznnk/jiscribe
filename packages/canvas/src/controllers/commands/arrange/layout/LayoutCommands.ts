@@ -7,7 +7,6 @@ import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
 import { reconcileConnectorVertices } from "../../../utils/reconcileConnectorVertices";
-import { updateAffectedGroupBounds } from "../../../utils/updateAffectedGroupBounds";
 import type { ExecutableCommand } from "../../CommandTypes";
 
 /** Directions offered as commands; the other two are left to the AI tool. */
@@ -40,22 +39,18 @@ const executeLayout = (
 	if (graphs.length === 0) {
 		return state;
 	}
-	const { objects, rootIds, writtenIds, restackedGroupIds } = applyLayoutResult(
-		state,
-		graphs,
-		direction,
-		registries,
-	);
+	const { objects, rootIds, writtenIds, restackedParentIds } =
+		applyLayoutResult(state, graphs, direction, registries);
 	// Compared after the vertex pass the reducer runs on every commit
 	// (reconcileConnectorVerticesIfCommitted): the corners stored last time are the
 	// drawn ones, not the layout's.
 	const laidOut = reconcileConnectorVertices(
-		updateAffectedGroupBounds({ ...state, objects, rootIds }, writtenIds),
+		{ ...state, objects, rootIds },
 		registries,
 	);
 	if (
 		isSameJsonValue(laidOut.rootIds, state.rootIds) &&
-		[...writtenIds, ...restackedGroupIds].every((id) =>
+		[...writtenIds, ...restackedParentIds].every((id) =>
 			isSameJsonValue(laidOut.objects[id], state.objects[id]),
 		)
 	) {

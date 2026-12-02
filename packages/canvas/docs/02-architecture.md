@@ -37,6 +37,7 @@ packages/canvas/src/
 │   ├── hooks/              # useCanvasReducer / useSyncExternalDoc, etc.
 │   ├── registries/         # building and wiring the registry bundle (createCanvasRegistries, …)
 │   ├── selection/          # what is selected: the CanvasSelection model + partKinds/ / readers/ / writers/
+│   ├── settle/             # the settling every reducer transition goes through: settleTransition, the kinds, SettleStepRegistry, core's steps
 │   ├── style/              # style intents and where they land: the intent model + intent/ / walk/ / tables/ / entries/
 │   ├── ui/                 # UI control (transform controls, menus, icons) incl. StencilRegistry / ObjectMenuRegistry, among others
 │   └── utils/

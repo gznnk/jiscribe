@@ -26,7 +26,7 @@ import { readOpenTextEdit } from "../../../utils/readOpenTextEdit";
  * `startSnapshot.objects` as well; left out, the next frame would put the old
  * text back. That is the owner, and whatever a commit taking its slot away
  * changed beside it through the kind's `delete` (connector ends moved by its
- * `connectPointRemap`, the bounds of the groups above it).
+ * `connectPointRemap`).
  *
  * Only `objects` is patched; the keyPoints, bboxes and snap candidates frozen
  * beside it are not rebuilt. A commit that writes text changes none of the

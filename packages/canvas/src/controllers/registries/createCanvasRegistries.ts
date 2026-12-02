@@ -1,3 +1,4 @@
+import { checkPluginObjectDefinition } from "@jiscribe/doc/definitions/checkPluginObjectDefinition";
 import { createObjectFactoryRegistry } from "@jiscribe/doc/registries/ObjectFactoryRegistry";
 import { createObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectShapeStyleDefaultsRegistry";
 import { createObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
@@ -28,6 +29,7 @@ import { createObjectStateValidatorRegistry } from "../../states/registry/Object
 import { createCommandRegistry } from "../commands/CommandRegistry";
 import { createGestureHandlerRegistry } from "../gestures/registry/GestureHandlerRegistry";
 import { createObjectBehaviorRegistry } from "../gestures/registry/ObjectBehaviorRegistry";
+import { createSettleStepRegistry } from "../settle/SettleStepRegistry";
 import { createObjectStyleRegistry } from "../style/tables/ObjectStyleRegistry";
 import { createObjectTransformHandlesRegistry } from "../ui/controls/ObjectTransformHandlesRegistry";
 import { createSelectionControlRegistry } from "../ui/controls/SelectionControlRegistry";
@@ -48,7 +50,8 @@ import { createStencilRegistry } from "../ui/objects/StencilRegistry";
  *      restricted by `config.commands`,
  *   5. apply `config.plugins` in declared order. A plugin object type or command
  *      id that collides with a built-in or an earlier plugin throws (see
- *      `CanvasPlugin`).
+ *      `CanvasPlugin`), and so does a plugin object type declaring what only a
+ *      built-in may (`checkPluginObjectDefinition`).
  *
  * Passing no `config` reproduces the full set.
  */
@@ -81,6 +84,7 @@ export const createCanvasRegistries = (
 		objectStyle: createObjectStyleRegistry(),
 		objectTextStyleDefaults: createObjectTextStyleDefaultsRegistry(),
 		objectShapeStyleDefaults: createObjectShapeStyleDefaultsRegistry(),
+		settleStep: createSettleStepRegistry(),
 		command: createCommandRegistry(),
 		objectFactory: createObjectFactoryRegistry(),
 		stencil: createStencilRegistry(),
@@ -118,6 +122,7 @@ export const createCanvasRegistries = (
 					`createCanvasRegistries: plugin "${plugin.id}" object type "${type}" conflicts with ${existingOrigin}`,
 				);
 			}
+			checkPluginObjectDefinition(type, definition);
 			applyObjectDefinition(registries, type, definition);
 			typeOrigins.set(type, `plugin "${plugin.id}"`);
 		}

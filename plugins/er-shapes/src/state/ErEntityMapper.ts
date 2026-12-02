@@ -9,7 +9,7 @@ import {
 	roundDocCoordinate,
 	roundDocSize,
 } from "@jiscribe/canvas-sdk/doc";
-import { richTextToPlain, TEXT_SLOT_STYLE_KEYS } from "@jiscribe/doc";
+import { isEmptyRichText, TEXT_SLOT_STYLE_KEYS } from "@jiscribe/doc";
 import type { RichText, TextSlot } from "@jiscribe/doc";
 import {
 	calcFrameCenterFromTopLeft,
@@ -70,8 +70,7 @@ const mapTextSlotToDoc = (
 
 /** Whether a key or type slot may be left out of its column: empty and unstyled. */
 const isOmissibleSlot = (slot: TextSlot<RichText> | undefined): boolean =>
-	slot === undefined ||
-	(richTextToPlain(slot.text) === "" && isTextOnlySlot(slot));
+	slot === undefined || (isEmptyRichText(slot.text) && isTextOnlySlot(slot));
 
 /** The inverse of mapErEntityDocToTextSlots's columns: an empty, unstyled key or type is omitted. */
 const mapTextSlotsToColumns = (

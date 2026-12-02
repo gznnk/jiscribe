@@ -300,6 +300,49 @@ describe("validateConnectorDoc", () => {
 		expect(errors.some((e) => e.path === "root.label.text")).toBe(true);
 	});
 
+	it("yields no error for a label styled in runs, with the caption's style fields", () => {
+		const o = {
+			points: validPoints,
+			source: ownedRef,
+			target: freeRef,
+			label: {
+				text: [{ text: "Yes", fontWeight: "bold" }, { text: " / No" }],
+				fontStyle: "italic",
+				textDecoration: "underline",
+				textAlign: "left",
+			},
+		};
+		expect(validateConnectorDoc(o, "root")).toEqual([]);
+	});
+
+	it("is an error when label.text is an empty list of runs", () => {
+		const o = {
+			points: validPoints,
+			source: ownedRef,
+			target: freeRef,
+			label: { text: [] },
+		};
+		const errors = validateConnectorDoc(o, "root");
+		expect(errors.map((e) => e.path)).toEqual(["root.label.text"]);
+	});
+
+	it("is an error for a malformed run in label.text and for an unknown label.textAlign", () => {
+		const o = {
+			points: validPoints,
+			source: ownedRef,
+			target: freeRef,
+			label: {
+				text: [{ text: "x", fontSize: 0 }],
+				textAlign: "justify",
+			},
+		};
+		const errors = validateConnectorDoc(o, "root");
+		expect(errors.map((e) => e.path)).toEqual([
+			"root.label.text[0].fontSize",
+			"root.label.textAlign",
+		]);
+	});
+
 	it("is an error when label.position is out of range (>1)", () => {
 		const o = {
 			points: validPoints,

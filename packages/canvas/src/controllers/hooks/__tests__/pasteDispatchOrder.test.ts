@@ -85,6 +85,7 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 			pasteChain,
 			dispatch,
 			registries.objectStateValidator,
+			registries.objectMapper,
 			noInternalCopy,
 			noPartPaste,
 		);
@@ -92,6 +93,7 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 			pasteChain,
 			dispatch,
 			registries.objectStateValidator,
+			registries.objectMapper,
 			noInternalCopy,
 			noPartPaste,
 		);
@@ -127,6 +129,7 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 			pasteChain,
 			dispatch,
 			registries.objectStateValidator,
+			registries.objectMapper,
 			noInternalCopy,
 			noPartPaste,
 		);
@@ -134,6 +137,7 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 			pasteChain,
 			dispatch,
 			registries.objectStateValidator,
+			registries.objectMapper,
 			noInternalCopy,
 			noPartPaste,
 		);
@@ -162,6 +166,7 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 				pasteChain,
 				dispatch,
 				registries.objectStateValidator,
+				registries.objectMapper,
 				noInternalCopy,
 				noPartPaste,
 			),
@@ -194,6 +199,7 @@ describe("enqueueClipboardPaste reads what the OS clipboard holds", () => {
 			{ current: Promise.resolve() },
 			(action) => dispatched.push(action),
 			registries.objectStateValidator,
+			registries.objectMapper,
 			noInternalCopy,
 			noPartPaste,
 		);

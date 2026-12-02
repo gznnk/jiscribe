@@ -136,6 +136,27 @@ describe("text set in a font the canvas does not ship", () => {
 		);
 	});
 
+	it("finds the family on a run of a connector's label", () => {
+		const diagnostics = findFontWarnings(
+			docOf(box("s", 0), box("t", 400), {
+				id: "edge",
+				type: "connector",
+				points: [],
+				source: {
+					owner: { id: "s" },
+					anchor: { kind: "connectPoint", id: "rightCenter" },
+				},
+				target: {
+					owner: { id: "t" },
+					anchor: { kind: "connectPoint", id: "leftCenter" },
+				},
+				label: { text: [{ text: "g" }, { text: "o", fontFamily: UNSHIPPED }] },
+			}),
+		);
+		expect(diagnostics).toHaveLength(1);
+		expect(diagnostics[0].message).toContain(": edge;");
+	});
+
 	it("finds the family of a label hung below its box", () => {
 		const warnings = findFontWarnings(
 			docOf({
@@ -197,7 +218,10 @@ describe("text set in a font the canvas does not ship", () => {
 				{
 					id: "group",
 					type: "group",
-					children: [box("child", 0, { fontFamily: UNSHIPPED })],
+					children: [
+						box("child", 0, { fontFamily: UNSHIPPED }),
+						box("sibling", 200),
+					],
 				},
 				box("tagged", 400, { meta: { fontFamily: UNSHIPPED } }),
 			),

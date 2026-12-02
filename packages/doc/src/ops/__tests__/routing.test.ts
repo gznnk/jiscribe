@@ -398,7 +398,7 @@ describe("routeConnectors", () => {
 		connect(doc, "rect-1", "rect-2");
 		connect(doc, "rect-3", "rect-4");
 		connect(doc, "rect-4", "rect-5");
-		const groupId = routingDocOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		const { groupId } = routingDocOps.groupObjects(doc, ["rect-1", "rect-2"]);
 
 		expect(routingDocOps.routeConnectors(doc, [groupId]).connectorIds).toEqual([
 			"connector-1",
@@ -501,7 +501,7 @@ describe("routeConnectors", () => {
 		addRect(doc, 0, 0);
 		addRect(doc, 300, 0);
 		addRect(doc, 600, 0);
-		const groupId = routingDocOps.groupObjects(doc, ["rect-2", "rect-3"]);
+		const { groupId } = routingDocOps.groupObjects(doc, ["rect-2", "rect-3"]);
 		connect(doc, "rect-1", "rect-2");
 		const connector = readObject(doc, "connector-1") as {
 			target: { owner: { id: string } };
