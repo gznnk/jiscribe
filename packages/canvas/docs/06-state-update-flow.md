@@ -48,7 +48,7 @@ its work and before what the case does with the settled state (the move preview,
 recording history).
 
 The settling runs steps kind by kind, in the order `SETTLE_KINDS` (`settleKinds.ts`) holds:
-`structure` → `content` → `frame` → `dependents` → `view`. Every step of a kind runs before
+`structure` → `content` → `frame` → `placement` → `dependents` → `view`. Every step of a kind runs before
 the next kind; within a kind no step relies on another. Core registers the `content` step
 (`reconcileObjectContentSizes`) and the `view` step (`reconcileSelection`); an object type
 registers its own through `ObjectTypeDefinition.settleSteps` (the group's `structure` step
@@ -56,7 +56,9 @@ looks at the groups whose members changed, removing one left empty and dissolvin
 with a single member, which takes the group's place; its `frame` step fits the frame of every
 group above what the transition rewrote, added, removed or moved; the connector's
 `dependents` step aligns its vertices on a transition that raised `commitVersion`). The group
-frames above what a drag moves wait for its release (`groupFrameSettleStep`). Between `frame` and
+frames above what a drag moves wait for its release (`groupFrameSettleStep`). The `placement`
+kind places the children whose position their parent decides, once the boxes and frames are
+final; no built-in type registers one yet. Between `placement` and
 `dependents` a copy-on-write objects view is flattened, while no drag is open or when the
 transition raised `commitVersion`.
 

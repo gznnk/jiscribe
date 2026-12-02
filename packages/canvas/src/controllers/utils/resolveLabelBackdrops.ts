@@ -15,6 +15,7 @@ import {
 import type { BoundingBox, Point, TransformedFrame } from "@jiscribe/geometry";
 
 import { calcTransformedRectBounds } from "./calcTransformedRectBounds";
+import type { IsolatedRenderScope } from "./SnapshotRenderScope";
 import type { ConnectorRouteRegistries } from "./VisualExtentRegistries";
 import { isTransparentColor } from "../../foundation/color/isTransparentColor";
 import { isConnectorShiftedWithOwners } from "../../rendering/layers/content/MovePreview";
@@ -35,9 +36,11 @@ import { TEXT_SLOT_PART_KIND } from "../../rendering/objects/registry/ObjectPart
 import { calcTextRegion } from "../../rendering/objects/utils/calcTextRegion";
 import { resolveAutoColor } from "../../rendering/objects/utils/resolveAutoColor";
 import { isAutoLabelFill } from "../../rendering/objects/utils/resolveLabelFill";
+import { drawsOwnShape } from "../../states/objects/base/drawsOwnShape";
 import type { FillStyleState } from "../../states/objects/base/FillStyleState";
 import type { LabelTextStyleState } from "../../states/objects/base/LabelTextStyleState";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
+import { isParentState } from "../../states/objects/base/ParentState";
 import type { TextStyleState } from "../../states/objects/base/TextStyleState";
 import {
 	hasConnectorLabelText,
@@ -45,7 +48,6 @@ import {
 	readConnectorLabel,
 	type ConnectorState,
 } from "../../states/objects/connector/ConnectorState";
-import { isGroupState } from "../../states/objects/primitives/group/GroupState";
 
 /**
  * The registries the backdrops are worked out through: the canvas bundle
@@ -382,13 +384,15 @@ export type LabelBackdropPass = {
  *
  * @param objects - The flat object map to draw, the text editor's draft
  *   included
- * @param rootIds - Root ids in drawing order; a group's `childIds` are walked
- *   depth first where the group stands
+ * @param rootIds - Root ids in drawing order; a parent's `childIds` are walked
+ *   depth first where the parent stands, after its own shape when it draws one
+ *   (drawsOwnShape)
  * @param registries - The canvas's registries; a connector's path comes from
  *   the cache the renderer fills (resolveConnectorPointsCached)
- * @param renderScope - When given, only these ids are drawn (an export's
- *   scope, which holds every group above them; buildIdsWithAncestors): an id
- *   outside it is skipped with its subtree, as ObjectsRenderer skips it, so a
+ * @param renderScope - When given, only its objects are drawn (an isolated
+ *   export's scope; buildIsolatedRenderScope), as ObjectsRenderer draws them: an
+ *   id outside `renderedIds` is skipped with its subtree, and a parent in
+ *   `passedThroughIds` is walked into without its own shape or label, so a
  *   frame not drawn paints under no label. Omitted = the whole tree
  * @param labelEditOwnerId - The object the open text edit is on; when it is a
  *   connector, its label — already placed in `objects` where the editor sits
@@ -404,7 +408,7 @@ export const resolveLabelBackdrops = (
 	objects: Record<string, ObjectState>,
 	rootIds: readonly string[],
 	registries: LabelBackdropRegistries,
-	renderScope?: ReadonlySet<string>,
+	renderScope?: IsolatedRenderScope,
 	labelEditOwnerId?: string,
 	drag?: LabelBackdropDrag,
 ): LabelBackdropPass => {
@@ -413,14 +417,17 @@ export const resolveLabelBackdrops = (
 	const approximation = { isApproximate: false };
 
 	const visit = (id: string): void => {
-		if (renderScope !== undefined && !renderScope.has(id)) {
+		if (renderScope !== undefined && !renderScope.renderedIds.has(id)) {
 			return;
 		}
 		const obj = objects[id];
 		if (!obj) {
 			return;
 		}
-		if (isGroupState(obj)) {
+		if (
+			isParentState(obj) &&
+			(!drawsOwnShape(obj) || renderScope?.passedThroughIds.has(id) === true)
+		) {
 			obj.childIds.forEach(visit);
 			return;
 		}
@@ -443,6 +450,9 @@ export const resolveLabelBackdrops = (
 		}
 		// After its own label, so a frame never paints under itself.
 		paintedRegions.push(...collectPaintedRegions(obj, registries));
+		if (isParentState(obj)) {
+			obj.childIds.forEach(visit);
+		}
 	};
 
 	rootIds.forEach(visit);

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 
+import { createPaperState } from "../../../../states/objects/base/__tests__/support/paperParent";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { Mods } from "../../../gestures/registry/ObjectBehaviorTypes";
@@ -224,6 +225,50 @@ describe("determineClickSelection", () => {
 			expect(
 				determineClickSelection(rectObj("root-rect"), state, ctrlMods),
 			).toEqual(["root-rect"]);
+		});
+	});
+
+	describe("objects inside a parent that is not a group", () => {
+		// paper: a parent of another type, holding child1, child2 and the group
+		// figure, which holds figRect
+		const paperObjects = {
+			paper: createPaperState(
+				"paper",
+				{ cx: 0, cy: 0, width: 100, height: 100 },
+				["child1", "child2", "figure"],
+			),
+			child1: rectObj("child1", "paper"),
+			child2: rectObj("child2", "paper"),
+			figure: groupObj("figure", ["figRect"], "paper"),
+			figRect: rectObj("figRect", "figure"),
+		};
+
+		it("selects a child directly, not the parent, with nothing selected", () => {
+			const state = makeState([], paperObjects);
+			expect(
+				determineClickSelection(rectObj("child1", "paper"), state, noMods),
+			).toEqual(["child1"]);
+		});
+
+		it("selects the child when the parent is selected", () => {
+			const state = makeState(["paper"], paperObjects);
+			expect(
+				determineClickSelection(rectObj("child1", "paper"), state, noMods),
+			).toEqual(["child1"]);
+		});
+
+		it("adds a child beside a selected sibling with an additive click", () => {
+			const state = makeState(["child2"], paperObjects);
+			expect(
+				determineClickSelection(rectObj("child1", "paper"), state, ctrlMods),
+			).toEqual(["child2", "child1"]);
+		});
+
+		it("selects the group around a shape first, the parent above it not counting", () => {
+			const state = makeState([], paperObjects);
+			expect(
+				determineClickSelection(rectObj("figRect", "figure"), state, noMods),
+			).toEqual(["figure"]);
 		});
 	});
 

@@ -639,7 +639,7 @@ const CanvasComponent = ({
 	const canvasZoomStore = useCanvasZoomStore(state.viewport.zoom);
 	const { snapshotRenderScope, withSnapshotRenderScope } =
 		useSnapshotRenderScope(canvasZoomStore);
-	const renderedObjectIds = resolveRenderedObjectIds(
+	const { renderedObjectIds, passedThroughIds } = resolveRenderedObjectIds(
 		snapshotRenderScope,
 		culledObjectIds,
 	);
@@ -766,6 +766,7 @@ const CanvasComponent = ({
 								editingTextSlotId={editingTextSlotId}
 								isDrawMode={drawingPresetId !== null}
 								renderedObjectIds={renderedObjectIds}
+								passedThroughIds={passedThroughIds}
 								movePreview={movePreview}
 								showGrid={grid?.show}
 								gridSize={grid?.size}

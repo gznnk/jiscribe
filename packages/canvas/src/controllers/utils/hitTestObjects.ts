@@ -22,6 +22,7 @@ import { calcObjectBoundingBox } from "./calcObjectBoundingBox";
 import { sortObjectIdsByZOrder } from "./sortObjectIdsByZOrder";
 import type { ConnectorRouteRegistries } from "./VisualExtentRegistries";
 import { readCachedObjectOutline } from "../../rendering/objects/connector/geometry/endpoints/readCachedObjectOutline";
+import { drawsOwnShape } from "../../states/objects/base/drawsOwnShape";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isConnectorState } from "../../states/objects/connector/ConnectorState";
 import { isGroupState } from "../../states/objects/primitives/group/GroupState";
@@ -110,7 +111,7 @@ export const isPointOnObject = (
 	registries: ConnectorRouteRegistries,
 	tolerance: number,
 ): boolean => {
-	if (isGroupState(object) || object.features?.geometry === "none") {
+	if (!drawsOwnShape(object)) {
 		return false;
 	}
 

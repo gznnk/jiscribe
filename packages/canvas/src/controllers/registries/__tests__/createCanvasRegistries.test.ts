@@ -1,3 +1,4 @@
+import { builtinObjectDocDefinitions } from "@jiscribe/doc/definitions/builtin/builtinObjectDocDefinitions";
 import { calcFullBoxTextRegion } from "@jiscribe/doc/rules/text/block/calcFullBoxTextRegion";
 import { describe, it, expect } from "vitest";
 
@@ -448,6 +449,60 @@ describe("createCanvasRegistries", () => {
 			expect(() =>
 				createCanvasRegistries({ plugins: [pluginA, pluginB] }),
 			).toThrow(/plugin-b.*"star".*plugin-a/);
+		});
+	});
+
+	describe("docDefinitions", () => {
+		it("holds the built-ins the canvas maps, and no built-in the canvas leaves out", () => {
+			const registries = createCanvasRegistries({
+				objectTypes: ["rect", "group"],
+			});
+
+			expect([...registries.docDefinitions.keys()].sort()).toEqual([
+				"group",
+				"rect",
+			]);
+			expect(registries.docDefinitions.get("rect")).toBe(
+				builtinObjectDocDefinitions.rect,
+			);
+		});
+
+		it("adds the plugins' types, a plugin supplying a built-in the canvas leaves out", () => {
+			const pluginRect = buildFakeDefinition("rect");
+			const registries = createCanvasRegistries({
+				objectTypes: ["group"],
+				plugins: [{ id: "p", objects: { rect: pluginRect } }],
+			});
+
+			expect(registries.docDefinitions.get("rect")).toBe(pluginRect);
+			expect(registries.docDefinitions.has("group")).toBe(true);
+		});
+
+		it("is resolved as the registries are built, so a plugin type the type table refuses throws then", () => {
+			const bodyWithoutRegion = defineObject({
+				...buildFakeDefinition("bodyless"),
+				features: { type: "bodyless", geometry: "rect", text: "body" },
+			});
+
+			expect(() =>
+				createCanvasRegistries({
+					plugins: [{ id: "p", objects: { bodyless: bodyWithoutRegion } }],
+				}),
+			).toThrow('features.text "body" needs a textRegion');
+		});
+
+		it("leaves out a type only the document layer has, which the canvas would hold as opaque", () => {
+			const registries = createCanvasRegistries();
+			const docOnlyTypes = Object.keys(builtinObjectDocDefinitions).filter(
+				(type) => !registries.objectMapper.hasType(type),
+			);
+
+			for (const type of docOnlyTypes) {
+				expect(registries.docDefinitions.has(type)).toBe(false);
+			}
+			expect(registries.docDefinitions.size).toBe(
+				Object.keys(builtinObjectDocDefinitions).length - docOnlyTypes.length,
+			);
 		});
 	});
 

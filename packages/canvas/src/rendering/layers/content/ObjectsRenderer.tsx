@@ -9,8 +9,9 @@ import {
 import type { MovePreview } from "./MovePreview";
 import { ObjectRenderBoundary } from "./ObjectRenderBoundary";
 import type { CanvasState } from "../../../states/canvas/CanvasState";
+import { drawsOwnShape } from "../../../states/objects/base/drawsOwnShape";
+import { isParentState } from "../../../states/objects/base/ParentState";
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
-import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import { resolveEndpointOwner } from "../../objects/connector/geometry/endpoints";
 import { useObjectComponentRegistry } from "../../objects/registry/ObjectComponentRegistryContext";
 
@@ -24,10 +25,16 @@ type ObjectsRendererProps = Pick<CanvasState, "objects" | "rootIds"> & {
 	/**
 	 * When set, only these IDs are rendered: the objects on screen (viewport
 	 * culling, issue #212), or what an export snapshot draws in their place (see
-	 * resolveRenderedObjectIds). A group must be in the set for any of its
+	 * resolveRenderedObjectIds). A parent must be in the set for any of its
 	 * descendants to be drawn. Omit to render the full tree.
 	 */
 	renderedObjectIds?: ReadonlySet<string>;
+	/**
+	 * Parents in `renderedObjectIds` drawn only as the way to their children:
+	 * one that draws a shape of its own (drawsOwnShape) leaves it out, so an
+	 * export of a child does not draw the parent around it. Omit for none.
+	 */
+	passedThroughIds?: ReadonlySet<string>;
 	/**
 	 * The move drag under way, as its handler declared it. Each object it
 	 * translated is drawn from its start state inside a shifted wrapper, so the
@@ -40,10 +47,12 @@ type ObjectsRendererProps = Pick<CanvasState, "objects" | "rootIds"> & {
  * Unified renderer that traverses rootIds (in z-order) to draw content.
  * Objects and connectors are drawn in the same mixed order, so the array order
  * is the stacking order as-is.
- * - group → expand children recursively (a group's children never include a connector)
+ * - a parent drawing no shape of its own (the group, drawsOwnShape) → its
+ *   children, recursively (a parent's children never include a connector)
  * - connector → drawn by the dedicated ConnectorRenderer since it needs endpoint resolution
  * - otherwise → the component from the registry, each inside its own
- *   ObjectRenderBoundary so one object's throw leaves the rest drawn
+ *   ObjectRenderBoundary so one object's throw leaves the rest drawn; a parent
+ *   drawing a shape of its own is followed by its children, which lie on top
  *
  * Every drawn object and connector sits in a wrapper `<g>` of its own, outside
  * the boundary, which carries the move preview's shift while a move drag draws
@@ -62,6 +71,7 @@ const ObjectsRendererComponent: React.FC<ObjectsRendererProps> = ({
 	textEditObjectId,
 	editingTextSlotId,
 	renderedObjectIds,
+	passedThroughIds,
 	movePreview,
 }) => {
 	const objectComponentRegistry = useObjectComponentRegistry();
@@ -72,7 +82,7 @@ const ObjectsRendererComponent: React.FC<ObjectsRendererProps> = ({
 	const reuseElement = useElementReuse();
 
 	const renderObject = (id: string, result: React.ReactNode[]): void => {
-		// Render gate: a group is in the set only when a descendant is to be
+		// Render gate: a parent is in the set whenever a descendant is to be
 		// drawn, so this single check also prunes whole subtrees.
 		if (renderedObjectIds && !renderedObjectIds.has(id)) {
 			return;
@@ -83,10 +93,11 @@ const ObjectsRendererComponent: React.FC<ObjectsRendererProps> = ({
 			return;
 		}
 
-		// For a group, add its children to the array recursively
-		if (objState.type === "group") {
-			const groupState = objState as GroupState;
-			groupState.childIds.forEach((childId) => renderObject(childId, result));
+		if (
+			isParentState(objState) &&
+			(!drawsOwnShape(objState) || passedThroughIds?.has(id) === true)
+		) {
+			objState.childIds.forEach((childId) => renderObject(childId, result));
 			return;
 		}
 
@@ -171,6 +182,10 @@ const ObjectsRendererComponent: React.FC<ObjectsRendererProps> = ({
 				),
 			),
 		);
+
+		if (isParentState(objState)) {
+			objState.childIds.forEach((childId) => renderObject(childId, result));
+		}
 	};
 
 	const renderObjects: React.ReactNode[] = [];

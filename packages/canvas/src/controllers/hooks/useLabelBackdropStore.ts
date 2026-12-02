@@ -12,7 +12,10 @@ import type {
 	LabelBackdropDrag,
 	LabelBackdropRegistries,
 } from "../utils/resolveLabelBackdrops";
-import type { SnapshotRenderScope } from "../utils/SnapshotRenderScope";
+import type {
+	IsolatedRenderScope,
+	SnapshotRenderScope,
+} from "../utils/SnapshotRenderScope";
 
 type UseLabelBackdropStoreParams = {
 	/**
@@ -53,8 +56,8 @@ type BackdropInputs = {
 	rootIds: readonly string[];
 	fontsNonce: number;
 	labelEditOwnerId: string | null;
-	/** The export's set, or null for the whole tree (no export, or one drawing `"all"`). */
-	renderScope: ReadonlySet<string> | null;
+	/** The isolated export's scope, or null for the whole tree (no export, or one drawing `"all"`). */
+	renderScope: IsolatedRenderScope | null;
 };
 
 const isSameInputs = (

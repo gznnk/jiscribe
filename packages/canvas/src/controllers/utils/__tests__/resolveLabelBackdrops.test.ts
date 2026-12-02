@@ -8,6 +8,7 @@ import type { Rect } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
 import { theme } from "../../../foundation/theme/themeTokens";
+import { createPaperState } from "../../../states/objects/base/__tests__/support/paperParent";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
@@ -15,15 +16,17 @@ import type { GroupState } from "../../../states/objects/primitives/group/GroupS
 import { registerFrameLabelBackdrop } from "../../__tests__/support/registerFrameLabelBackdrop";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { createTextSlotPartKindDefinition } from "../../selection/partKinds/textSlotPartKind";
-import { buildIdsWithAncestors } from "../buildIdsWithAncestors";
+import { buildIsolatedRenderScope } from "../buildIsolatedRenderScope";
 import { createCowObjects } from "../cowObjects";
 import { resolveLabelBackdrops } from "../resolveLabelBackdrops";
+import type { IsolatedRenderScope } from "../SnapshotRenderScope";
 
 /** Where a probe caption's box sits in its shape's local space: 40 × 20, hung under a 40 × 40 box. */
 const CAPTION_REGION: Rect = { x: -20, y: 25, width: 40, height: 20 };
 
 const registries = createTestRegistries();
 registerFrameLabelBackdrop(registries);
+registerFrameLabelBackdrop(registries, "paper");
 // A container-like frame: its body, then a title band over its top 30 units.
 registries.objectLabelBackdrop.register("banded", (state, style) => {
 	const { width, height } = state as ObjectState & {
@@ -138,6 +141,18 @@ const group = (id: string, childIds: string[]): GroupState =>
 		scaleY: 1,
 	}) as unknown as GroupState;
 
+/** A `paper` parent filled as a red frame is, over x 0..200 and y 0..200. */
+const redPaper = (childIds: string[]): ObjectState =>
+	({
+		...createPaperState(
+			"paper",
+			{ cx: 100, cy: 100, width: 200, height: 200 },
+			childIds,
+		),
+		fill: "#ff0000",
+		fillOpacity: 0.5,
+	}) as ObjectState;
+
 /** A straight connector between two free points, labelled `text`. */
 const labelledConnector = (
 	id: string,
@@ -158,7 +173,7 @@ const labelledConnector = (
 const resolve = (
 	objects: ObjectState[],
 	rootIds: string[] = objects.map((obj) => obj.id),
-	renderScope?: ReadonlySet<string>,
+	renderScope?: IsolatedRenderScope,
 ) =>
 	resolveLabelBackdrops(
 		Object.fromEntries(objects.map((obj) => [obj.id, obj])),
@@ -246,6 +261,14 @@ describe("resolveLabelBackdrops", () => {
 			captioned("shape", 100, 80, { parentId: "group" }),
 		];
 		expect(resolve(objects, ["group"]).get("shape")).toEqual([RED_LAYER]);
+	});
+
+	it("walks the children of a parent drawing a shape of its own after that shape, which lies under them", () => {
+		const objects = [
+			redPaper(["shape"]),
+			captioned("shape", 100, 80, { parentId: "paper" }),
+		];
+		expect(resolve(objects, ["paper"]).get("shape")).toEqual([RED_LAYER]);
 	});
 
 	it("judges a rotated frame by the same rule, the box's center taken into its space", () => {
@@ -480,6 +503,44 @@ describe("resolveLabelBackdrops", () => {
 		}
 	});
 
+	it("paints nothing under a label from a parent the render scope only passes through", () => {
+		const objects = [
+			redPaper(["shape"]),
+			captioned("shape", 100, 80, { parentId: "paper" }),
+		];
+		const byId = Object.fromEntries(objects.map((obj) => [obj.id, obj]));
+		expect(
+			resolve(
+				objects,
+				["paper"],
+				buildIsolatedRenderScope(["shape"], byId),
+			).has("shape"),
+		).toBe(false);
+		expect(
+			resolve(
+				objects,
+				["paper"],
+				buildIsolatedRenderScope(["paper", "shape"], byId),
+			).get("shape"),
+		).toEqual([RED_LAYER]);
+	});
+
+	it("walks a group the render scope passes through as before", () => {
+		const objects = [
+			group("group", ["frame", "shape"]),
+			frame("frame", 100, 100, 200, 200, { parentId: "group" }),
+			captioned("shape", 100, 80, { parentId: "group" }),
+		];
+		const byId = Object.fromEntries(objects.map((obj) => [obj.id, obj]));
+		expect(
+			resolve(
+				objects,
+				["group"],
+				buildIsolatedRenderScope(["frame", "shape"], byId),
+			).get("shape"),
+		).toEqual([RED_LAYER]);
+	});
+
 	it("counts only the frames inside the render scope", () => {
 		const objects = [
 			frame("frame", 100, 100, 200, 200),
@@ -489,14 +550,14 @@ describe("resolveLabelBackdrops", () => {
 		const backdrops = resolve(
 			objects,
 			undefined,
-			buildIdsWithAncestors(["shape"], byId),
+			buildIsolatedRenderScope(["shape"], byId),
 		);
 		expect(backdrops.has("shape")).toBe(false);
 		expect(
 			resolve(
 				objects,
 				undefined,
-				buildIdsWithAncestors(["shape", "frame"], byId),
+				buildIsolatedRenderScope(["shape", "frame"], byId),
 			).has("shape"),
 		).toBe(true);
 	});

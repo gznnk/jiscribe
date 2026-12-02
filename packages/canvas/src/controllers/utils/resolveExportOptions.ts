@@ -6,7 +6,7 @@ import { resolveViewPadding } from "@jiscribe/doc/rules/view/resolveViewPadding"
 import { convertRectToBoundingBox } from "@jiscribe/geometry";
 import type { BoundingBox, Rect } from "@jiscribe/geometry";
 
-import { buildIdsWithAncestors } from "./buildIdsWithAncestors";
+import { buildIsolatedRenderScope } from "./buildIsolatedRenderScope";
 import { calcContentBounds } from "./calcContentBounds";
 import { calcObjectsBoundingBox } from "./calcObjectBoundingBox";
 import { calcVisibleWorldRect } from "./calcVisibleWorldRect";
@@ -228,7 +228,8 @@ export type ResolvedCanvasExport = {
 	svgOptions: BuildExportSvgOptions;
 	/**
 	 * What the live SVG has to render while it is cloned: everything, or for an
-	 * isolated `{ ids }` region the subset with the groups above it.
+	 * isolated `{ ids }` region the subset, passed through the parents above it
+	 * without their own shapes (buildIsolatedRenderScope).
 	 */
 	renderScope: SnapshotRenderScope;
 };
@@ -358,7 +359,7 @@ export const resolveExportOptions = (
 				: undefined,
 		},
 		renderScope: isolatedSubset
-			? buildIdsWithAncestors(isolatedSubset.objectIds, state.objects)
+			? buildIsolatedRenderScope(isolatedSubset.objectIds, state.objects)
 			: "all",
 	};
 };

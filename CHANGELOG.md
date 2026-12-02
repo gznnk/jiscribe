@@ -174,8 +174,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 - **A type can settle values it derives from other objects.**
   `ObjectTypeDefinition` takes `settleSteps`: steps the reducer runs after every
   transition that edits, drag frames included, kind by kind in the order
-  `SETTLE_KINDS` holds (`structure`, `content`, `frame`, `dependents`, `view`).
-  The step's types — `SettleStep`, `SettleKind`, `SettleContext` — and
+  `SETTLE_KINDS` holds (`structure`, `content`, `frame`, `placement`,
+  `dependents`, `view`); `placement` places the children whose position their
+  parent decides, and no built-in type registers a step of it yet. The step's
+  types — `SettleStep`, `SettleKind`, `SettleContext` — and
   `SETTLE_KINDS` are on `@jiscribe/canvas/unstable` (and so
   `@jiscribe/canvas-sdk`). A step naming another kind throws when the canvas is
   built. Core's own settling now runs on the same steps: the content-sized
@@ -183,6 +185,13 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   built-in connector's step, and the frames of groups are the built-in group's. `CanvasRegistries` gains `settleStep`, the
   registry the steps are kept in. Loading a document and an external sync are
   not settled, as before.
+- **`CanvasRegistries.docDefinitions`.** The document type table of the types a
+  canvas draws — the built-ins it maps and its plugins' types — built with the
+  registries, for the doc ops and rules a canvas runs over its own document.
+  Being built there, a plugin object type the table refuses
+  (`resolveDocDefinitions`, e.g. a `features.text: "body"` with no
+  `textRegion`) now makes `createCanvasRegistries` throw, where it used to
+  throw on the first run of `routeConnectors`.
 - **`diagnoseDoc` takes measurements of the bodies it cannot measure itself.**
   `diagnoseDoc(doc, { measuredSourceText })` (`@jiscribe/doc-tools`) judges a
   `"source"` body (the markdown card) from a `MeasuredSourceText` a browser

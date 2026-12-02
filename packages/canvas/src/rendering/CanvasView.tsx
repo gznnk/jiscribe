@@ -30,6 +30,8 @@ type CanvasViewProps = {
 	isContentHidden?: boolean;
 	/** IDs to render (see ObjectsRenderer). Omit to render the full tree. */
 	renderedObjectIds?: ReadonlySet<string>;
+	/** Parents rendered without their own shape (see ObjectsRenderer). Omit for none. */
+	passedThroughIds?: ReadonlySet<string>;
 	/** The move drag under way, drawn as a shift of its start states (see ObjectsRenderer). */
 	movePreview?: MovePreview;
 	/** Render the background grid (default false). See {@link Grid}. */
@@ -61,6 +63,7 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
 	isDrawMode = false,
 	isContentHidden = false,
 	renderedObjectIds,
+	passedThroughIds,
 	movePreview,
 	showGrid = false,
 	gridSize = 25,
@@ -119,6 +122,7 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
 					textEditObjectId={textEditObjectId}
 					editingTextSlotId={editingTextSlotId}
 					renderedObjectIds={renderedObjectIds}
+					passedThroughIds={passedThroughIds}
 					movePreview={movePreview}
 				/>
 				{/* Overlay layers injected from parent. These are control UI

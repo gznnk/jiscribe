@@ -398,7 +398,7 @@ describe("resolveExportOptions", () => {
 			if (renderScope === "all") {
 				throw new Error("expected an isolated render scope");
 			}
-			return [...renderScope].sort();
+			return [...renderScope.renderedIds].sort();
 		};
 
 		it("renders everything for a region that is not isolated", () => {

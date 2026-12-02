@@ -42,7 +42,7 @@
 履歴の記録）の前に、これを呼ぶ。
 
 確定は段を種別ごとに、`SETTLE_KINDS`（`settleKinds.ts`）の順に走らせる:
-`structure` → `content` → `frame` → `dependents` → `view`。ある種別の段は全部、次の種別の
+`structure` → `content` → `frame` → `placement` → `dependents` → `view`。ある種別の段は全部、次の種別の
 前に走る。同じ種別の中では、段は互いの結果に頼らない。中核は `content` の段
 （`reconcileObjectContentSizes`）と `view` の段（`reconcileSelection`）を登録し、図形の型は
 `ObjectTypeDefinition.settleSteps` で自分の段を登録する（group の `structure` の段は、
@@ -50,7 +50,8 @@
 位置に入れる。group の `frame` の段は、遷移が書き換えた・足した・消した・親を変えた図形の
 上にある group の外枠を、子に合わせる。コネクターの `dependents` の段は、`commitVersion` を
 進めた遷移で頂点を揃える）。ドラッグが動かしている図形の上の group の外枠は、
-離すまで待つ（`groupFrameSettleStep`）。`frame` と `dependents` の間で、
+離すまで待つ（`groupFrameSettleStep`）。`placement` の種別は、位置を親が決める子を、箱と外枠が
+決まった後に置く（今はこれを登録する組み込みの型は無い）。`placement` と `dependents` の間で、
 ドラッグが開いていないか、遷移が `commitVersion` を進めていれば、copy-on-write の objects を
 素の一覧に直す。
 

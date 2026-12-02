@@ -1,3 +1,4 @@
+import type { DocDefinitions } from "@jiscribe/doc/plugin/DocDefinitions";
 import type { ObjectFactoryRegistry } from "@jiscribe/doc/registries/ObjectFactoryRegistry";
 import type { ObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectShapeStyleDefaultsRegistry";
 import type { ObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
@@ -54,6 +55,13 @@ export interface ICanvasRegistries {
 	 * with the title band each answers for a doc of it.
 	 */
 	objectLayoutContainer: ObjectLayoutContainerRegistry;
+	/**
+	 * The document type table of the types this canvas draws: the built-ins it
+	 * maps and its plugins' types, the table a doc op or a doc-layer rule over the
+	 * canvas's document is handed (`resolveDocDefinitions`). Fixed once the
+	 * canvas is built.
+	 */
+	docDefinitions: DocDefinitions;
 
 	// --- Drawing ---
 

@@ -16,7 +16,10 @@ import type { CanvasControllerState } from "../../CanvasTypes";
 import { twoRectsWithConnectorDoc } from "../../commands/__tests__/support/fixtures";
 import { createTestState } from "../../reducer/__tests__/support/createTestState";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
-import type { SnapshotRenderScope } from "../../utils/SnapshotRenderScope";
+import type {
+	IsolatedRenderScope,
+	SnapshotRenderScope,
+} from "../../utils/SnapshotRenderScope";
 import { type CanvasExportHandle, useExportHandle } from "../useExportHandle";
 
 /**
@@ -140,7 +143,9 @@ describe("useExportHandle", () => {
 		await first.toSvgString();
 		await first.toSvgString({ region: { ids: ["rect-1"], isolate: true } });
 		expect(renderScopes[0]).toBe("all");
-		expect([...(renderScopes[1] as ReadonlySet<string>)]).toEqual(["rect-1"]);
+		expect([...(renderScopes[1] as IsolatedRenderScope).renderedIds]).toEqual([
+			"rect-1",
+		]);
 	});
 
 	it("reports the fitted viewBox as the capture region, with the rasterized size and the scale passed through", async () => {
@@ -210,6 +215,8 @@ describe("useExportHandle", () => {
 			resolveImageBlob: unusedResolver,
 		});
 		await first.toSvgString({ region: { ids: ["late"], isolate: true } });
-		expect([...(renderScopes[0] as ReadonlySet<string>)]).toEqual(["late"]);
+		expect([...(renderScopes[0] as IsolatedRenderScope).renderedIds]).toEqual([
+			"late",
+		]);
 	});
 });

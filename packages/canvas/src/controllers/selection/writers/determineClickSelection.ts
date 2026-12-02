@@ -2,7 +2,7 @@ import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { autoSelectParentGroups } from "../../gestures/handlers/objects/utils/autoSelectParentGroups";
-import { getAncestors } from "../../gestures/handlers/objects/utils/getAncestors";
+import { getEnclosingGroups } from "../../gestures/handlers/objects/utils/getEnclosingGroups";
 import { hasSelectedDescendants } from "../../gestures/handlers/objects/utils/hasSelectedDescendants";
 import { isAdditiveSelectionMod } from "../../gestures/handlers/utils/isAdditiveSelectionMod";
 import type { Mods } from "../../gestures/registry/ObjectBehaviorTypes";
@@ -10,7 +10,10 @@ import { getSelectedConnectorId } from "../readers/getSelectedConnectorId";
 
 /**
  * Determines the new selection IDs based on hierarchical selection logic.
- * Extracted from DefaultClickEventHandler to be reused in drag handlers.
+ * Extracted from DefaultClickEventHandler to be reused in drag handlers. The
+ * hierarchy drilled through is the groups above the object
+ * (getEnclosingGroups); a child of a parent that is not a group is selected as
+ * a root object is.
  *
  * A connector takes no part in the object hierarchy and is never selected
  * alongside a shape, so the decision — and the selection it returns — is built
@@ -36,8 +39,8 @@ export function determineClickSelection(
 			: [];
 	const isCurrentlySelected = baseSelectedIds.includes(id);
 
-	// Get ancestors of the clicked object
-	const ancestors = getAncestors(canvasState, id);
+	// Only groups are drilled through: a child of any other parent is selected directly
+	const ancestors = getEnclosingGroups(canvasState, id);
 	const isGroupedItem = ancestors.length > 0;
 
 	// Determine the new selection target and whether to select or deselect
