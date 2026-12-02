@@ -108,6 +108,7 @@ import type { MetaDoc } from "../model/objects/base/MetaDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import type { OwnedEndpointRef } from "../model/objects/types/EndpointRef";
 import { createDocValidatorRegistry } from "../registries/ObjectDocValidatorRegistry";
+import { layoutFlows } from "../rules/flow/layoutFlows";
 
 /**
  * The whole set of programmatic edits to a CanvasDoc: building it up (`addObject` /
@@ -188,15 +189,17 @@ export type DocOps = {
 		deltaY: number,
 	): void;
 	/**
-	 * Resize one object around its bounding box's top-left corner.
-	 * Throws `DocOperationError` for a missing id, an unsizable object, or a size ≤ 0.
+	 * Resize one object around its bounding box's top-left corner; a flow takes a width
+	 * alone, its children keeping their sizes.
+	 * Throws `DocOperationError` for a missing id, an unsizable object (a text a flow
+	 * holds among them), a size ≤ 0, or a flow's height.
 	 */
 	resizeObject(doc: CanvasDoc, id: string, params: ResizeObjectParams): void;
 	/**
 	 * Give each object a size of its own, around its own top-left corner. An omitted axis
 	 * keeps that object's current one, and an entry naming neither leaves it as it is.
-	 * Throws `DocOperationError` for a repeated or missing id, an unsizable object, or a
-	 * size ≤ 0, naming the entry at fault, having resized nothing.
+	 * Throws `DocOperationError` for a repeated or missing id, an unsizable object, a
+	 * size ≤ 0, or a flow's height, naming the entry at fault, having resized nothing.
 	 */
 	resizeObjects(doc: CanvasDoc, entries: readonly ResizeObjectEntry[]): void;
 	/**
@@ -269,7 +272,8 @@ export type DocOps = {
 	 * skipping and reporting the types that have no rotation. A group turns its members with
 	 * it, about the group's centre, as the canvas does.
 	 * Throws `DocOperationError` for an angle that is not finite, a missing id, an id
-	 * inside a group also named, or a group holding an object of an unknown type.
+	 * inside a group also named, a group holding an object of an unknown type, a flow,
+	 * or a text a flow holds.
 	 */
 	setRotation(
 		doc: CanvasDoc,
@@ -289,7 +293,8 @@ export type DocOps = {
 	setPointsMany(doc: CanvasDoc, entries: readonly SetPointsEntry[]): void;
 	/**
 	 * Restack objects within the parent holding them, keeping their order relative to each other.
-	 * Throws `DocOperationError` naming every id that was not found.
+	 * Throws `DocOperationError` naming every id that was not found, and every id a flow
+	 * holds directly.
 	 */
 	reorderObjects(
 		doc: CanvasDoc,
@@ -380,12 +385,14 @@ export type DocOps = {
 	getConnectedObjects(doc: CanvasDoc, id: string): string[];
 	/**
 	 * Line objects up on one edge of their combined bounding box.
-	 * Throws `DocOperationError` for fewer than 2 ids or an object with no position.
+	 * Throws `DocOperationError` for fewer than 2 ids, an object with no position, or one a
+	 * flow holds directly.
 	 */
 	alignObjects(doc: CanvasDoc, ids: readonly string[], edge: AlignEdge): void;
 	/**
 	 * Spread objects along one axis with equal gaps, keeping the first one in place.
-	 * Throws `DocOperationError` for too few ids (2 with `spacing`, 3 without).
+	 * Throws `DocOperationError` for too few ids (2 with `spacing`, 3 without), or one a
+	 * flow holds directly.
 	 */
 	distributeObjects(
 		doc: CanvasDoc,
@@ -397,9 +404,9 @@ export type DocOps = {
 	 * Arrange objects as a layered graph (sources above or left of their targets), re-anchoring
 	 * the connectors between them to the facing sides and routing them around what lies between;
 	 * a group, or a shape whose type declares `layoutContainer`, is a container its members are kept
-	 * inside and that is sized around them. Omitted `ids` means
-	 * every top-level object. Throws `DocOperationError` for fewer than 2 placeable objects or
-	 * an object with no position.
+	 * inside and that is sized around them; a flow is one box. Omitted `ids` means
+	 * every top-level object. Throws `DocOperationError` for fewer than 2 placeable objects,
+	 * an object with no position, or one below a flow.
 	 */
 	layoutObjects(
 		doc: CanvasDoc,
@@ -411,8 +418,9 @@ export type DocOps = {
 	 * are chosen to go around the other shapes, the captions below them and the container
 	 * title bands, and to cross and run along one another as little as they can. Omitted
 	 * `ids` means every connector; a shape, group or container shape named stands for the
-	 * connectors joining what it names. Nothing follows a shape moved afterwards. Throws
-	 * `DocOperationError` for a missing id.
+	 * connectors joining what it names. A flow is one box: a connector ending on what it
+	 * holds is kept. Nothing follows a shape moved afterwards. Throws
+	 * `DocOperationError` for a missing id or one below a flow.
 	 */
 	routeConnectors(
 		doc: CanvasDoc,
@@ -421,13 +429,13 @@ export type DocOps = {
 	/**
 	 * Wrap sibling objects in a new group and return its id, with the groups the grouping
 	 * dissolved: a group whose every member is named is left holding only the new group.
-	 * Throws `DocOperationError` for fewer than 2 distinct ids, a connector, or members of
-	 * different parents.
+	 * Throws `DocOperationError` for fewer than 2 distinct ids, a connector, a flow or an
+	 * object below one, or members of different parents.
 	 */
 	groupObjects(doc: CanvasDoc, ids: readonly string[]): GroupObjectsResult;
 	/**
 	 * Dissolve a group, putting its children back in its place and returning their ids.
-	 * Throws `DocOperationError` when the id is not a group.
+	 * Throws `DocOperationError` when the id is not a group or sits below a flow.
 	 */
 	dissolveGroup(doc: CanvasDoc, id: string): string[];
 	/**
@@ -439,8 +447,8 @@ export type DocOps = {
 	/**
 	 * Move objects already in the doc into an existing group, returning the groups they
 	 * left empty and the groups they left with one member, which are dissolved. Throws
-	 * `DocOperationError` for a missing id, a connector, or a move that would put the group
-	 * inside itself.
+	 * `DocOperationError` for a missing id, a connector, a flow or an object below one, a
+	 * target below a flow, or a move that would put the group inside itself.
 	 */
 	addObjectsToGroup(
 		doc: CanvasDoc,
@@ -450,7 +458,8 @@ export type DocOps = {
 	/**
 	 * Take objects out of the group holding them, dropping a group left with nothing and
 	 * dissolving one left with a single member.
-	 * Throws `DocOperationError` for a missing id or an object outside any group.
+	 * Throws `DocOperationError` for a missing id, an object outside any group, or one
+	 * below a flow.
 	 */
 	removeObjectsFromGroup(
 		doc: CanvasDoc,
@@ -499,6 +508,15 @@ export type DocOps = {
 	 * it answers from the definitions the instance was built with.
 	 */
 	listTypes(): ObjectTypeSummary[];
+	/**
+	 * Lay out every flow in the document (see the package's `layoutFlows`), against the
+	 * definitions this instance was built with. Unlike the editing ops it never mutates
+	 * `doc`: it returns `doc` itself when there is nothing to change and a new document
+	 * otherwise. The ops leave a flow's children where they put them; a host calls this
+	 * once its ops are done, and once after reading a document. Measures text, so a text
+	 * measurement must have been offered where a flow holds any.
+	 */
+	layoutFlows(doc: CanvasDoc): CanvasDoc;
 };
 
 /**
@@ -578,5 +596,6 @@ export const createDocOps = (config?: DocDefinitionsConfig): DocOps => {
 		listObjects: (doc) => listObjects(doc, definitions),
 		findObjects: (doc, filter) => findObjects(doc, filter, definitions),
 		listTypes: () => listTypes(definitions),
+		layoutFlows: (doc) => layoutFlows(doc, definitions),
 	};
 };

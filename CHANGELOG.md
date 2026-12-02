@@ -15,6 +15,21 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Added
 
+- **`flow`: a column that stacks a document body.** A new built-in type of the
+  document layer, at the top level of `root` only: its children (paragraphs as
+  `text`, tables, figures as a `group`) are stacked top to bottom in array order,
+  `gap` apart inside its `padding`, and its `height` is what they come to. Where
+  a child sits down, and a text child's `x` / `width` / `textLayout`, are worked
+  out whenever the document is read (`layoutFlows` from `@jiscribe/doc`,
+  `DocOps.layoutFlows`), so the file may hold any value for them; a child keeps
+  its `x` inside the padding. The CLI and MCP tools lay the flows out when they
+  read a file and after every write, and `diagnoseDoc` judges the laid-out
+  document. The ops refuse what would break a flow — grouping in or out of one,
+  aligning, distributing, laying out, restacking or routing by its children,
+  turning it or a text it holds, giving it a height — and `routeConnectors` keeps
+  a connector ending on what a flow holds (`flowEnd`). A connector, another flow
+  or a `markdown` card may not sit in one. The canvas does not draw a flow yet.
+
 - **`isEmptyRichText` from `@jiscribe/doc`.** Whether a `RichText` holds no
   character (`""`, `[]`, or runs whose texts are all empty) without building the
   flattened string; a lone `"\n"` is not empty.

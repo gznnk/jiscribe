@@ -63,6 +63,18 @@ with a single member is dissolved, that member taking its place and the group's 
 going with it. The pass covers the whole document, so the groups an op reports as dissolved
 are every group the pass dissolved.
 
+## Flows
+
+A flow (`rules/flow/`) places its children itself, and the ops leave the laying out to
+whoever calls them: an op writes what it was asked and moves on, and the host runs
+`layoutFlows` once after its ops are done (`DocOps.layoutFlows`; ai-tools' `applyCanvasOp`
+does so after every write). So a position written to a flow's child is kept across and put
+back down, and a text child keeps neither. What would break the flow's rules, or what is
+not offered yet, is refused naming the ids (`utils/flowMembers.ts`): aligning,
+distributing, restacking, laying out or routing by a flow's child; turning a flow or a text
+it holds; resizing a text it holds or giving a flow a height; and every grouping op that
+would take a flow or anything below one.
+
 ## Reading
 
 A `get` / `list` / `find` prefix marks an op that only reads. `get` names one subject and

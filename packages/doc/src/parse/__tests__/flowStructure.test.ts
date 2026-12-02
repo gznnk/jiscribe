@@ -1,0 +1,140 @@
+import { describe, expect, it } from "vitest";
+
+import { builtinObjectDocDefinitions } from "../../definitions/builtin/builtinObjectDocDefinitions";
+import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
+import { sourceBodyDefinition } from "../../ops/__tests__/support/pluginFixtures";
+import { createCanvasParser } from "../createCanvasParser";
+
+const parser = createCanvasParser({
+	plugins: [
+		{ id: "source-card", objects: { "source-card": sourceBodyDefinition } },
+	],
+});
+
+const parse = (root: unknown[]) =>
+	parser.parse(`${JSON.stringify({ version: 1, root }, null, "\t")}\n`);
+
+const errorsOf = (root: unknown[]): SemanticDiagnostic[] => {
+	const result = parse(root);
+	if (result.kind === "ok") {
+		return [];
+	}
+	expect(result.kind).not.toBe("syntax-error");
+	return "diagnostics" in result
+		? result.diagnostics.filter(({ severity }) => severity === "error")
+		: [];
+};
+
+const rect = (id: string, over: Record<string, unknown> = {}) => ({
+	id,
+	type: "rect",
+	x: 0,
+	y: 0,
+	width: 10,
+	height: 10,
+	...over,
+});
+const flow = (id: string, children: unknown[]) => ({
+	id,
+	type: "flow",
+	x: 0,
+	y: 0,
+	width: 400,
+	children,
+});
+const group = (id: string, children: unknown[]) => ({
+	id,
+	type: "group",
+	children,
+});
+const sourceCard = (id: string) => ({
+	id,
+	type: "source-card",
+	x: 0,
+	y: 0,
+	width: 100,
+	height: 50,
+	text: "# Title",
+});
+
+describe("parsing a flow", () => {
+	it("accepts a flow at the root, an empty one included", () => {
+		expect(parse([flow("f1", [rect("r1")]), flow("f2", [])]).kind).toBe("ok");
+	});
+
+	it("says nothing about children placed nowhere near where the flow stacks them", () => {
+		const result = parse([
+			flow("f1", [
+				rect("r1", { x: -9999.123, y: 123456 }),
+				rect("r2", { x: 7, y: -3 }),
+			]),
+		]);
+
+		expect(result.kind).toBe("ok");
+		expect(result.kind === "ok" && result.warnings).toEqual([]);
+	});
+
+	it("refuses a flow inside a group or inside another flow", () => {
+		expect(
+			errorsOf([group("g1", [flow("f1", []), rect("r1")])]).map(
+				({ path }) => path,
+			),
+		).toEqual(["root[0].children[0]"]);
+		expect(
+			errorsOf([flow("f1", [flow("f2", [])])]).map(({ path }) => path),
+		).toEqual(["root[0].children[0]"]);
+	});
+
+	it("refuses a type drawn from source anywhere inside a flow", () => {
+		expect(
+			errorsOf([flow("f1", [sourceCard("s1")])]).map(({ path }) => path),
+		).toEqual(["root[0].children[0]"]);
+		expect(
+			errorsOf([flow("f1", [group("g1", [rect("r1"), sourceCard("s1")])])]).map(
+				({ path }) => path,
+			),
+		).toEqual(["root[0].children[0].children[1]"]);
+	});
+
+	it("accepts a type drawn from source outside a flow, and a turned group inside one", () => {
+		expect(
+			parse([
+				sourceCard("s1"),
+				group("g0", [rect("r0"), sourceCard("s2")]),
+				flow("f1", [
+					{ ...group("g1", [rect("r1"), rect("r2")]), rotation: 30 },
+				]),
+			]).kind,
+		).toBe("ok");
+	});
+
+	it("refuses a connector among a flow's children", () => {
+		const errors = errorsOf([
+			flow("f1", [
+				rect("r1"),
+				{
+					id: "c1",
+					type: "connector",
+					points: [],
+					source: { owner: { id: "r1" }, anchor: { kind: "center" } },
+					target: { x: 100, y: 100 },
+				},
+			]),
+		]);
+
+		expect(errors.map(({ path }) => path)).toContain("root[0].children[1]");
+	});
+
+	it("keeps a flow as an opaque object where the definitions do not register it", () => {
+		const { flow: _flow, ...withoutFlow } = builtinObjectDocDefinitions;
+		const opaqueParser = createCanvasParser({ presetDefinitions: withoutFlow });
+		const source = flow("f1", [flow("f2", []), sourceCard("s1")]);
+
+		const result = opaqueParser.parse(
+			`${JSON.stringify({ version: 1, root: [source] })}\n`,
+		);
+
+		expect(result.kind).toBe("ok");
+		expect(result.kind === "ok" && result.doc.root).toEqual([source]);
+	});
+});

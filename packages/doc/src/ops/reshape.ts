@@ -2,6 +2,7 @@ import type { Point } from "@jiscribe/geometry";
 
 import { DocOperationError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
+import { collectFlowMembers, isFlowObject } from "./utils/flowMembers";
 import {
 	type ObjectLocation,
 	rejectIds,
@@ -16,6 +17,7 @@ import { type DocDefinitions } from "../plugin/DocDefinitions";
 import { requirePolyPoints } from "./utils/polyFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
+import { isFittedToFlowWidth } from "../rules/flow/flowPlacement";
 import { readChildren } from "../rules/tree/readChildren";
 
 /** A poly shape cleared for reshaping, with the vertex list the doc is to own. */
@@ -184,7 +186,9 @@ const findUnknownGroupMembers = (
  * the group's `rotation` takes the new angle rounded to the canvas's precision. A
  * connector joined to a member keeps its waypoints, as it does when the member is moved.
  * Several groups each turn about their own centre. A group holding, at any depth, an
- * object of a type this build does not know is refused rather than turned without it.
+ * object of a type this build does not know is refused rather than turned without it. A
+ * flow, and a text a flow holds, are refused: the flow lays them out unturned
+ * (layoutFlows).
  *
  * @param doc - Mutated in place
  * @param ids - Ids to turn; all must exist in the root tree, and a duplicate id is reported
@@ -197,8 +201,8 @@ const findUnknownGroupMembers = (
  *   members are not listed, only the group
  * @throws {@link DocOperationError} for an angle that is not finite, naming every id that
  *   was not found, naming every id inside a group also named, and naming each group
- *   holding an object of an unknown type together with that object — in each case before
- *   anything is written
+ *   holding an object of an unknown type together with that object, naming every flow, and
+ *   naming every text a flow holds directly — in each case before anything is written
  */
 export const setRotation = (
 	doc: CanvasDoc,
@@ -211,6 +215,31 @@ export const setRotation = (
 	rejectIds(
 		findNamedDescendants(locations, ids, definitions),
 		"sits inside a group also named, which turns everything it holds: name the group or what it holds, not both",
+	);
+	rejectIds(
+		[
+			...new Set(
+				locations
+					.filter(({ object }) => isFlowObject(object, definitions))
+					.map(({ object }) => object.id),
+			),
+		],
+		"is a flow, which is never turned",
+	);
+	const flowMembers = collectFlowMembers(doc, definitions);
+	rejectIds(
+		[
+			...new Set(
+				locations
+					.filter(
+						({ object }) =>
+							flowMembers.childIds.has(object.id) &&
+							isFittedToFlowWidth(object),
+					)
+					.map(({ object }) => object.id),
+			),
+		],
+		"is a text a flow holds, which the flow lays out unturned",
 	);
 	const unknownMembers = findUnknownGroupMembers(locations, definitions);
 	if (unknownMembers.length > 0) {

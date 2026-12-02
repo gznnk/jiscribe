@@ -46,6 +46,8 @@ const UNEXPOSED_DOC_OPS: Readonly<Record<string, string>> = {
 		"the batch form set_text_styles drives setInlineTextStyles",
 	updateConnector: "the batch form update_connectors drives updateConnectors",
 	dissolveGroup: "the batch form dissolve_groups drives dissolveGroups",
+	layoutFlows:
+		"not an edit the AI asks for: applyCanvasOp runs it after every write, and a host runs it on what it reads",
 };
 
 const toCamelCase = (toolName: string): string =>
