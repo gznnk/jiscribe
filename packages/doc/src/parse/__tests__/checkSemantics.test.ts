@@ -18,7 +18,10 @@ const features = (type: string, connectable: boolean): ObjectFeatures =>
 const mockRegistry = createDocValidatorRegistry({
 	presetDefinitions: {
 		rect: { validateDoc: noopValidate, features: features("rect", true) },
-		group: { validateDoc: noopValidate, features: features("group", false) },
+		group: {
+			validateDoc: noopValidate,
+			features: { ...features("group", false), children: true },
+		},
 		connector: {
 			validateDoc: noopValidate,
 			features: features("connector", false),

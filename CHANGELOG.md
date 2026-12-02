@@ -502,8 +502,28 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   line is drawn and its heads aimed along), `calcArrowHeadRadians`,
   `readArrowExtent` and `calcArrowHeadLength`.
 
+- **`ObjectFeatures.children`: a type declares that it holds child objects.**
+  Its objects keep them in a `children` array, and the walks over the object
+  tree — the parser's checks, the doc-ops' id lookup, deletion and settling of
+  groups, doc-tools' diagnostics — read the declaration to decide where to
+  descend, rather than the type name `"group"`. The group declares it. Only a
+  built-in type may: a plugin's declaring it is refused when the definitions are
+  resolved (`resolveDocDefinitions`, `<Canvas plugins>`), so the group cannot be
+  swapped out for a plugin's own definition. `readChildren` (`@jiscribe/doc`)
+  reads an object's children by the declaration.
+
 ### Changed
 
+- **Breaking: a plugin's type can no longer declare `geometry: "none"`.** A
+  type with no box of its own takes it from the children it holds, which only a
+  built-in type can (`ObjectFeatures.children`); such a plugin is refused when
+  the definitions are resolved, as one declaring `children` is.
+- **Breaking: `collectDocImageSources` takes the type table as its second
+  argument** (type → `ObjectDocDefinition`, such as `standardObjectDocDefinitions`),
+  to know which objects hold children to look into; `readChildren` takes the same.
+- **A host whose definitions leave out the group reads a `group` as an unknown
+  type everywhere.** The doc-ops' lookups and the parser's stages before its
+  checks walked into a `group` by its name whatever the definitions held.
 - **Breaking: `docOps.setRotation` turns a group the way the canvas does.** A
   group's members turn about the centre of the group's frame by the difference
   between its new angle and its old one, each member's own angle growing by

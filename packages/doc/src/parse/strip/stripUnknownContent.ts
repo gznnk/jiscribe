@@ -5,7 +5,7 @@ import { stripUnknownViewFields } from "./stripUnknownViewFields";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
 import type { ObjectDocValidatorRegistry } from "../../registries/ObjectDocValidatorRegistry";
 import type { ObjectTreeNode } from "../utils/mapObjectTree";
-import { mapObjectTree } from "../utils/mapObjectTree";
+import { createChildrenDescend, mapObjectTree } from "../utils/mapObjectTree";
 
 export type StripUnknownContentResult = {
 	/** The input with unknown content removed (the input itself when nothing was removed). */
@@ -63,7 +63,8 @@ const findRemovedOwnerId = (
  *
  * @param data - The JSON.parse result of a candidate document. Anything without an
  *   object shape and a `root` array is returned unchanged (no warnings).
- * @param registry - Decides which types are known via `hasType`.
+ * @param registry - Decides which types are known via `hasType`, and which hold
+ *   children to walk into.
  * @returns The (possibly) stripped data and a warning per removed object or field
  *   and per opaque object kept.
  *   Warning paths use the input's indices, so they point into the text the user sees.
@@ -102,6 +103,7 @@ export function stripUnknownContent(
 			}
 			return stripped.node;
 		},
+		descend: createChildrenDescend(registry),
 	}) as unknown[];
 
 	if (warnings.length === 0) {

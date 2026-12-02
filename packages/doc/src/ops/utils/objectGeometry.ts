@@ -192,7 +192,7 @@ export const translateObject = (
 			}));
 			break;
 		case "none":
-			for (const child of readChildren(object)) {
+			for (const child of readChildren(object, definitions)) {
 				translateObject(child, deltaX, deltaY, definitions);
 			}
 			break;
@@ -285,7 +285,7 @@ export const scaleObject = (
 			break;
 		}
 		case "none":
-			for (const child of readChildren(object)) {
+			for (const child of readChildren(object, definitions)) {
 				scaleObject(child, origin, scaleX, scaleY, definitions);
 			}
 			break;
@@ -318,7 +318,7 @@ const planGroupMemberTurns = (
 	group: ObjectRecord,
 	definitions: DocDefinitions,
 ): GroupMemberTurn[] =>
-	readChildren(group).flatMap((member): GroupMemberTurn[] => {
+	readChildren(group, definitions).flatMap((member): GroupMemberTurn[] => {
 		if (member.type === GroupFeatures.type) {
 			return [
 				{ kind: "group", member },

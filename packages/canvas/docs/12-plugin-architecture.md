@@ -116,7 +116,8 @@ const result = parser.parse(text);
 
 `presetDefinitions` defaults to `builtinObjectDocDefinitions`, the record of every
 built-in type. To replace a built-in with your own, pass a `presetDefinitions` with
-that type filtered out and add yours through `plugins`. Calling `createCanvasParser()`
+that type filtered out and add yours through `plugins` — except the group, whose
+`features` declare what a plugin's may not (below). Calling `createCanvasParser()`
 with no config gives the default configuration: every built-in type and nothing else.
 
 ## Lifecycle and conflict rules
@@ -130,6 +131,11 @@ with no config gives the default configuration: every built-in type and nothing 
   last-wins — an accidental collision between two plugins fails loudly instead of
   silently changing which shape renders or which command a menu entry runs.
   Deliberate replacement is expressed as removal plus addition.
+- **A plugin's type declaring `features.children` or `geometry: "none"` throws at
+  construction**, in the parser and in `<Canvas>` alike. `children` says the type
+  holds child objects in a `children` array, which the walks over the object tree
+  descend into; `"none"` says it has no box of its own and takes one from its
+  children. Holding children is open to the built-in types only.
 - **A shared key binding is resolved by `canExecute`, contributed commands
   first.** Several commands may claim the same keystroke; it goes to the first one
   that reports itself available, and to the browser when none does. Commands a

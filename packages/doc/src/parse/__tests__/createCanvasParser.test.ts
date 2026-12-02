@@ -5,6 +5,7 @@ import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
 import type { ObjectDocValidator } from "../../plugin/ObjectDocValidator";
 import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextRegion";
+import { presetDefinitionsWithColumn } from "../../rules/tree/__tests__/support/columnDefinition";
 import type { CanvasParseResult } from "../createCanvasParser";
 import { createCanvasParser } from "../createCanvasParser";
 
@@ -1075,6 +1076,79 @@ describe("parse: the staged pipeline", () => {
 			);
 
 			expect(result.kind).toBe("semantic-error");
+		});
+	});
+
+	describe("a type other than the group declaring children", () => {
+		const column = (children: unknown[]) => ({
+			id: "col",
+			type: "column",
+			children,
+		});
+		const parseWith = (declared: boolean, root: unknown[]) =>
+			createCanvasParser({
+				presetDefinitions: presetDefinitionsWithColumn(declared),
+			}).parse(text(validDoc(root)));
+		const heldRoot = () => [
+			column([
+				{ type: "hexagram" },
+				rect("r1", { zzUnknown: 1 }),
+				{ id: "g1", type: "group", children: [rect("r2")] },
+			]),
+		];
+
+		it("walks into its children, the strip, the key check and the group rule reaching them", () => {
+			const result = parseWith(true, heldRoot());
+
+			expect(result.kind).toBe("ok");
+			if (result.kind === "ok") {
+				expect(result.doc.root).toEqual([column([rect("r1"), rect("r2")])]);
+				expect(
+					result.warnings.map((warning) => [warning.path, warning.id]),
+				).toEqual([
+					["root[0].children[0].type", undefined],
+					["root[0].children[0].zzUnknown", "r1"],
+					["root[0].children[1]", "g1"],
+				]);
+			}
+		});
+
+		it("keeps the type itself with one child, the two-member rule being the group's", () => {
+			const result = parseWith(true, [
+				column([{ id: "g1", type: "group", children: [rect("r1")] }]),
+			]);
+
+			expect(result.kind).toBe("ok");
+			if (result.kind === "ok") {
+				expect(result.doc.root).toEqual([column([rect("r1")])]);
+			}
+		});
+
+		it("does not walk into the same type left undeclared", () => {
+			const result = parseWith(false, heldRoot());
+
+			expect(result.kind).toBe("ok");
+			if (result.kind === "ok") {
+				expect(result.doc.root).toEqual(heldRoot());
+				expect(result.warnings).toEqual([]);
+			}
+		});
+
+		it("lets a connector end on what it holds only while it is declared", () => {
+			const root = [
+				column([rect("r1")]),
+				rect("r2"),
+				{
+					id: "c1",
+					type: "connector",
+					points: [],
+					source: { owner: { id: "r1" }, anchor: { kind: "center" } },
+					target: { owner: { id: "r2" }, anchor: { kind: "center" } },
+				},
+			];
+
+			expect(parseWith(true, root).kind).toBe("ok");
+			expect(parseWith(false, root).kind).toBe("semantic-error");
 		});
 	});
 

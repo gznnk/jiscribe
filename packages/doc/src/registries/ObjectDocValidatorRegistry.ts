@@ -14,6 +14,7 @@ import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
 import type { ObjectDocDefinition } from "../plugin/ObjectDocDefinition";
 import type { ObjectDocValidator } from "../plugin/ObjectDocValidator";
 import { collectStyleKeys } from "../rules/style/collectStyleKeys";
+import { holdsChildren } from "../rules/tree/holdsChildren";
 import { collectGeometryKeys } from "../validators/fieldGroups/validateGeometryFields";
 
 /**
@@ -142,6 +143,11 @@ class ObjectDocValidatorRegistry {
 	/** Returns whether the given type can be connected as a connector endpoint. Unregistered types return false. */
 	isConnectable(type: string): boolean {
 		return this.entries.get(type as ObjectType)?.features.connectable === true;
+	}
+
+	/** Returns whether the type holds child objects (see holdsChildren). Unregistered types return false. */
+	holdsChildren(type: string): boolean {
+		return holdsChildren(this.entries.get(type as ObjectType)?.features);
 	}
 }
 

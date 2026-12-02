@@ -7,6 +7,7 @@ export const GroupFeatures = {
 	geometry: "none",
 	transform: true,
 	connectable: false,
+	children: true,
 } as const satisfies ObjectFeatures;
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars

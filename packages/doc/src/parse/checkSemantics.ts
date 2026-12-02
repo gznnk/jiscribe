@@ -1,7 +1,7 @@
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
+import type { ObjectRecord } from "../model/objects/base/ObjectRecord";
 import type { ConnectorDoc } from "../model/objects/connector/ConnectorDoc";
-import type { GroupDoc } from "../model/objects/primitives/GroupDoc";
 import type { EndpointRef } from "../model/objects/types/EndpointRef";
 import type { ObjectType } from "../model/objects/types/ObjectType";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
@@ -59,10 +59,10 @@ export function checkSemantics(
 				return;
 			}
 
-			if (obj.type === "group") {
-				const group = obj as GroupDoc;
-				if (group.children) {
-					traverse(group.children, `${objPath}.children`);
+			if (registry.holdsChildren(obj.type)) {
+				const { children } = obj as ObjectRecord;
+				if (children) {
+					traverse(children as ObjectDoc[], `${objPath}.children`);
 				}
 			}
 		});

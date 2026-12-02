@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
+import { presetDefinitionsWithColumn } from "../../rules/tree/__tests__/support/columnDefinition";
+import { createDocOps } from "../createDocOps";
 import { DocOperationError } from "../errors";
 import {
 	docOps,
@@ -112,6 +114,22 @@ describe("replaceObject", () => {
 		expect(() =>
 			docOps.replaceObject(doc, groupId, readDoc(doc, groupId)),
 		).toThrow("cannot replace group");
+	});
+
+	it("refuses any type declaring children, by its declaration alone", () => {
+		const column = { id: "col", type: "column", children: [] };
+		const replaceWith = (declared: boolean) => {
+			const doc = {
+				version: 1,
+				root: [structuredClone(column)],
+			} as unknown as CanvasDoc;
+			createDocOps({
+				presetDefinitions: presetDefinitionsWithColumn(declared),
+			}).replaceObject(doc, "col", column as unknown as ObjectDoc);
+		};
+
+		expect(() => replaceWith(true)).toThrow("cannot replace group");
+		expect(() => replaceWith(false)).not.toThrow();
 	});
 
 	it("refuses an id the document does not hold", () => {

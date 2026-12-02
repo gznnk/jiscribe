@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { resolveDocDefinitions } from "../../definitions/resolveDocDefinitions";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
+import { presetDefinitionsWithColumn } from "../../rules/tree/__tests__/support/columnDefinition";
 import { DocOperationError } from "../errors";
 import { locateObjects, requireObjects } from "../utils/objectAccess";
 
@@ -12,6 +14,8 @@ const leaf = (id: string, marker?: string): ObjectDoc =>
 		type: "rect",
 		...(marker !== undefined ? { marker } : {}),
 	}) as ObjectDoc;
+
+const definitions = resolveDocDefinitions(undefined);
 
 const group = (id: string, children: ObjectDoc[]): ObjectDoc =>
 	({ id, type: "group", children }) as ObjectDoc;
@@ -30,7 +34,7 @@ describe("requireObjects", () => {
 	it("returns the locations in the order the ids were given, group children included", () => {
 		const doc = nestedDoc();
 
-		const locations = requireObjects(doc, ["d", "c", "a", "b"]);
+		const locations = requireObjects(doc, ["d", "c", "a", "b"], definitions);
 
 		expect(locations.map(({ object }) => object.id)).toEqual([
 			"d",
@@ -49,15 +53,15 @@ describe("requireObjects", () => {
 	});
 
 	it("yields a repeated id once per time it was given", () => {
-		const locations = requireObjects(nestedDoc(), ["b", "a", "b"]);
+		const locations = requireObjects(nestedDoc(), ["b", "a", "b"], definitions);
 
 		expect(locations.map(({ object }) => object.id)).toEqual(["b", "a", "b"]);
 	});
 
 	it("names every missing id in one error, in the order given", () => {
-		expect(() => requireObjects(nestedDoc(), ["x", "a", "y", "x"])).toThrow(
-			new DocOperationError("object not found: x, y, x"),
-		);
+		expect(() =>
+			requireObjects(nestedDoc(), ["x", "a", "y", "x"], definitions),
+		).toThrow(new DocOperationError("object not found: x, y, x"));
 	});
 
 	it("takes the first in pre-order when the doc carries an id twice", () => {
@@ -69,30 +73,29 @@ describe("requireObjects", () => {
 			],
 		};
 
-		const [location] = requireObjects(doc, ["dup"]);
+		const [location] = requireObjects(doc, ["dup"], definitions);
 
 		expect(location.object.marker).toBe("inside the group");
 	});
 
 	it("is empty for no ids", () => {
-		expect(requireObjects(nestedDoc(), [])).toEqual([]);
+		expect(requireObjects(nestedDoc(), [], definitions)).toEqual([]);
 	});
 });
 
 describe("locateObjects", () => {
 	it("locates every object, groups and their children, when no ids are named", () => {
-		expect([...locateObjects(nestedDoc()).keys()]).toEqual([
-			"a",
-			"g",
-			"b",
-			"h",
-			"c",
-			"d",
-		]);
+		expect([
+			...locateObjects(nestedDoc(), undefined, definitions).keys(),
+		]).toEqual(["a", "g", "b", "h", "c", "d"]);
 	});
 
 	it("leaves out the ids it was not asked for and the ones no object carries", () => {
-		const located = locateObjects(nestedDoc(), new Set(["c", "missing"]));
+		const located = locateObjects(
+			nestedDoc(),
+			new Set(["c", "missing"]),
+			definitions,
+		);
 
 		expect([...located.keys()]).toEqual(["c"]);
 	});
@@ -103,6 +106,26 @@ describe("locateObjects", () => {
 			root: [group("dup", [leaf("dup")])],
 		};
 
-		expect(locateObjects(doc).get("dup")?.object.type).toBe("group");
+		expect(
+			locateObjects(doc, undefined, definitions).get("dup")?.object.type,
+		).toBe("group");
+	});
+
+	it("descends into a type other than the group by its declaration alone", () => {
+		const doc: CanvasDoc = {
+			version: 1,
+			root: [{ id: "col", type: "column", children: [leaf("c")] } as ObjectDoc],
+		};
+		const locateWith = (declared: boolean) =>
+			locateObjects(
+				doc,
+				undefined,
+				resolveDocDefinitions({
+					presetDefinitions: presetDefinitionsWithColumn(declared),
+				}),
+			);
+
+		expect([...locateWith(true).keys()]).toEqual(["col", "c"]);
+		expect([...locateWith(false).keys()]).toEqual(["col"]);
 	});
 });

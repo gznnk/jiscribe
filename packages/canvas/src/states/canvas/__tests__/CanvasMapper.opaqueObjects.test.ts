@@ -23,7 +23,7 @@ const mapper = createObjectMapperRegistry();
 mapper.register(
 	"group",
 	{ toState: groupToState, toDoc: groupToDoc },
-	{ type: "group", geometry: "none", transform: true },
+	{ type: "group", geometry: "none", transform: true, children: true },
 );
 mapper.register(
 	"rect",

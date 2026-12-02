@@ -312,6 +312,22 @@ describe("createCanvasRegistries", () => {
 			);
 		});
 
+		it("throws when a plugin's object type declares what only a built-in may", () => {
+			const fakeDefinition = buildFakeDefinition("column");
+			const columnPlugin: CanvasPlugin = {
+				id: "stacks",
+				objects: {
+					column: {
+						...fakeDefinition,
+						features: { ...fakeDefinition.features, children: true },
+					},
+				},
+			};
+			expect(() => createCanvasRegistries({ plugins: [columnPlugin] })).toThrow(
+				'ObjectDocDefinition "column": a plugin\'s type cannot declare features.children',
+			);
+		});
+
 		it("registers a plugin's commands after the built-in set", () => {
 			const registries = createCanvasRegistries({
 				plugins: [{ id: "cell-plugin", commands: [buildFakeCommand("cell")] }],

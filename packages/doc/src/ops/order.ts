@@ -1,6 +1,7 @@
 import { requireObject, requireObjects } from "./utils/objectAccess";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
+import type { DocDefinitions } from "../plugin/DocDefinitions";
 
 /**
  * Where objects are taken to in their parent's stacking order. "front" / "back" go the whole
@@ -90,6 +91,7 @@ const stepBackward = (
  * @param placement - "front" / "back" for the extremes of the parent, "forward" / "backward"
  *   for one step past the nearest object that is not itself being moved. A step that would
  *   go past the end does nothing
+ * @param definitions - Type table deciding which objects' children the lookup descends into
  * @throws {@link DocOperationError} naming every id that was not found, before anything is
  *   reordered
  */
@@ -97,8 +99,9 @@ export const reorderObjects = (
 	doc: CanvasDoc,
 	ids: readonly string[],
 	placement: ZOrderPlacement,
+	definitions: DocDefinitions,
 ): void => {
-	const locations = requireObjects(doc, ids);
+	const locations = requireObjects(doc, ids, definitions);
 	const targetIdsByParent = new Map<ObjectDoc[], Set<string>>();
 	for (const { object, siblings } of locations) {
 		const targetIds = targetIdsByParent.get(siblings) ?? new Set<string>();
@@ -137,13 +140,18 @@ export type GetZOrderResult = {
  *
  * @param doc - Searched but not modified, group children included
  * @param id - Id of the object to locate; must exist in the root tree
+ * @param definitions - Type table deciding which objects' children the lookup descends into
  * @returns Its position and how many objects share that parent. Both are counted within
  *   the parent holding it — a group's child among its siblings, never against the root —
  *   so `index === total - 1` means it is drawn over everything else in that parent, which
  *   is what "front" would leave it as
  * @throws {@link DocOperationError} when no object carries the id
  */
-export const getZOrder = (doc: CanvasDoc, id: string): GetZOrderResult => {
-	const { siblings, index } = requireObject(doc, id);
+export const getZOrder = (
+	doc: CanvasDoc,
+	id: string,
+	definitions: DocDefinitions,
+): GetZOrderResult => {
+	const { siblings, index } = requireObject(doc, id, definitions);
 	return { index, total: siblings.length };
 };

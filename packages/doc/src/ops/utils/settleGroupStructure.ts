@@ -1,6 +1,8 @@
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
 import { GroupFeatures } from "../../model/objects/primitives/GroupDoc";
+import type { DocDefinitions } from "../../plugin/DocDefinitions";
+import { holdsChildren } from "../../rules/tree/holdsChildren";
 import { readChildren } from "../../rules/tree/readChildren";
 
 export type SettledGroupStructure = {
@@ -20,20 +22,29 @@ export type SettledGroupStructure = {
  *
  * @param doc - Mutated in place; not touched at all when every group already holds two or
  *   more
+ * @param definitions - Type table deciding which objects' children the walk descends
+ *   into: every type declaring them, so a group held by another such type is settled too.
+ *   The rule itself is the group's alone
  * @returns What was removed and what was dissolved, both empty when nothing changed
  */
-export const settleGroupStructure = (doc: CanvasDoc): SettledGroupStructure => {
+export const settleGroupStructure = (
+	doc: CanvasDoc,
+	definitions: DocDefinitions,
+): SettledGroupStructure => {
 	const droppedGroupIds: string[] = [];
 	const dissolvedGroupIds: string[] = [];
 	const visit = (siblings: ObjectDoc[]): void => {
 		// Back to front so a splice leaves the indexes still to visit untouched.
 		for (let index = siblings.length - 1; index >= 0; index -= 1) {
 			const object = siblings[index];
+			if (!holdsChildren(definitions.get(object.type)?.features)) {
+				continue;
+			}
+			const children = readChildren(object, definitions);
+			visit(children);
 			if (object.type !== GroupFeatures.type) {
 				continue;
 			}
-			const children = readChildren(object);
-			visit(children);
 			if (children.length === 0) {
 				droppedGroupIds.push(object.id);
 				siblings.splice(index, 1);

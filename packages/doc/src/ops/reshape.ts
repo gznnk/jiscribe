@@ -27,7 +27,7 @@ const planPoints = (
 	points: readonly Point[],
 	definitions: DocDefinitions,
 ): PointsPlan => {
-	const { object } = requireObject(doc, id);
+	const { object } = requireObject(doc, id, definitions);
 	if (isConnectorObject(object)) {
 		throw new DocOperationError(
 			`${id} is a connector: its points are the route's waypoints, so change them with updateConnector`,
@@ -116,10 +116,11 @@ export type SetRotationResult = {
 const findNamedDescendants = (
 	locations: readonly ObjectLocation[],
 	ids: readonly string[],
+	definitions: DocDefinitions,
 ): string[] => {
 	const descendantIds = new Set<string>();
 	const visit = (object: ObjectRecord): void => {
-		for (const child of readChildren(object)) {
+		for (const child of readChildren(object, definitions)) {
 			descendantIds.add(child.id);
 			visit(child);
 		}
@@ -139,7 +140,7 @@ const findUnknownGroupMembers = (
 	definitions: DocDefinitions,
 ): { groupId: string; member: ObjectRecord }[] => {
 	const findUnknown = (object: ObjectRecord): ObjectRecord | undefined => {
-		for (const child of readChildren(object)) {
+		for (const child of readChildren(object, definitions)) {
 			const found = definitions.has(child.type) ? findUnknown(child) : child;
 			if (found !== undefined) {
 				return found;
@@ -192,9 +193,9 @@ export const setRotation = (
 	definitions: DocDefinitions,
 ): SetRotationResult => {
 	const degrees = requireRotationDegrees(rotation);
-	const locations = requireObjects(doc, ids);
+	const locations = requireObjects(doc, ids, definitions);
 	rejectIds(
-		findNamedDescendants(locations, ids),
+		findNamedDescendants(locations, ids, definitions),
 		"sits inside a group also named, which turns everything it holds: name the group or what it holds, not both",
 	);
 	const unknownMembers = findUnknownGroupMembers(locations, definitions);

@@ -26,11 +26,15 @@ import { readChildren } from "../rules/tree/readChildren";
  *
  * @param doc - Searched but not modified, group children included
  * @param id - Id to read; unlike a search, a miss is an error rather than a null
+ * @param definitions - Type table deciding which objects' children the lookup descends into
  * @returns The object itself, holding whatever fields its type declares
  * @throws {@link DocOperationError} when no object carries the id
  */
-export const getObject = (doc: CanvasDoc, id: string): Readonly<ObjectDoc> =>
-	requireObject(doc, id).object;
+export const getObject = (
+	doc: CanvasDoc,
+	id: string,
+	definitions: DocDefinitions,
+): Readonly<ObjectDoc> => requireObject(doc, id, definitions).object;
 
 /** What {@link listObjects} reports about one object: enough to decide, without its full doc. */
 export type ObjectSummary = {
@@ -94,7 +98,11 @@ const summarizeObjects = (
 ): ObjectSummary[] =>
 	siblings.flatMap((object) => [
 		summarizeObject(object, parentId, definitions),
-		...summarizeObjects(readChildren(object), object.id, definitions),
+		...summarizeObjects(
+			readChildren(object, definitions),
+			object.id,
+			definitions,
+		),
 	]);
 
 /**
@@ -189,7 +197,7 @@ export const findObjects = (
 	if (filter.inGroup !== undefined) {
 		// Rejected here rather than yielding nothing: an id that names no group would read
 		// back as an empty group, which hides the caller's mistake instead of naming it.
-		requireGroup(doc, filter.inGroup);
+		requireGroup(doc, filter.inGroup, definitions);
 	}
 	const types =
 		filter.type === undefined
@@ -211,14 +219,26 @@ export const findObjects = (
  * resolves it to say (`splitDocRelativePath`).
  *
  * @param doc - Read but not modified; objects are visited in drawing order, descending into group children
+ * @param definitions - Type table deciding which objects' children the walk descends into:
+ *   an image inside an object whose type it does not declare as holding them is not listed
  * @returns Each distinct `src` once, in first-seen order; `[]` for a document that draws no image
  */
-export const collectDocImageSources = (doc: CanvasDoc): string[] => {
+export const collectDocImageSources = (
+	doc: CanvasDoc,
+	definitions: DocDefinitions,
+): string[] => {
 	const sources = new Set<string>();
-	visitObjects(doc.root, (object) => {
-		if (object.type === ImageFeatures.type && typeof object.src === "string") {
-			sources.add(object.src);
-		}
-	});
+	visitObjects(
+		doc.root,
+		(object) => {
+			if (
+				object.type === ImageFeatures.type &&
+				typeof object.src === "string"
+			) {
+				sources.add(object.src);
+			}
+		},
+		definitions,
+	);
 	return [...sources];
 };

@@ -1,17 +1,17 @@
 import type { ObjectDoc } from "@jiscribe/doc";
+import { readChildren } from "@jiscribe/doc";
+import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
 
 /**
  * The whole document's objects, group children included, in drawing order: each
- * group followed straight away by what it holds. Only a group is walked into:
- * what an object of an unknown type holds is kept unread
- * (`OpaqueObjectDoc`), so it is not checked either. Package-internal.
+ * object followed straight away by what it holds. Only an object whose type holds
+ * children is walked into (readChildren): what an object of an unknown type holds
+ * is kept unread (`OpaqueObjectDoc`), so it is not checked either. Package-internal.
  *
- * @param objects - The document's `root`, or a group's `children`
+ * @param objects - The document's `root`, or a parent's `children`
  */
 export const flattenObjects = (objects: readonly ObjectDoc[]): ObjectDoc[] =>
-	objects.flatMap((object) => {
-		const children = (object as { children?: ObjectDoc[] }).children;
-		return object.type === "group" && Array.isArray(children)
-			? [object, ...flattenObjects(children)]
-			: [object];
-	});
+	objects.flatMap((object) => [
+		object,
+		...flattenObjects(readChildren(object, standardObjectDocDefinitions)),
+	]);

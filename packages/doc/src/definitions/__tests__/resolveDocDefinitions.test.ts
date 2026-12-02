@@ -165,3 +165,60 @@ describe("resolveDocDefinitions: a pathLabel text type", () => {
 		);
 	});
 });
+
+describe("resolveDocDefinitions: what only a built-in type may declare", () => {
+	/** A type holding no text, with `features` laid over it. */
+	const shapeDefinition = (
+		features: Partial<ObjectFeatures>,
+	): ObjectDocDefinition => ({
+		validateDoc: () => [],
+		features: { type: "column", geometry: "point", ...features },
+	});
+
+	it("refuses a plugin's type declaring children", () => {
+		expect(() =>
+			resolveDocDefinitions({
+				plugins: [
+					{
+						id: "stacks",
+						objects: { column: shapeDefinition({ children: true }) },
+					},
+				],
+			}),
+		).toThrow(
+			'ObjectDocDefinition "column": a plugin\'s type cannot declare features.children, holding child objects being open to built-in types only',
+		);
+	});
+
+	it('refuses a plugin\'s type declaring geometry "none"', () => {
+		expect(() =>
+			resolveDocDefinitions({
+				plugins: [
+					{
+						id: "stacks",
+						objects: { column: shapeDefinition({ geometry: "none" }) },
+					},
+				],
+			}),
+		).toThrow(
+			'ObjectDocDefinition "column": a plugin\'s type cannot declare geometry "none", a type with no box of its own taking it from the children only a built-in type holds',
+		);
+	});
+
+	it("accepts the built-in group, which declares both", () => {
+		expect(
+			resolveDocDefinitions(undefined).get("group")?.features,
+		).toMatchObject({ geometry: "none", children: true });
+	});
+
+	it("accepts both from presetDefinitions, which are not a plugin's", () => {
+		const definitions = resolveDocDefinitions({
+			presetDefinitions: {
+				column: shapeDefinition({ children: true }),
+				frame: shapeDefinition({ type: "frame", geometry: "none" }),
+			},
+		});
+
+		expect([...definitions.keys()]).toEqual(["column", "frame"]);
+	});
+});

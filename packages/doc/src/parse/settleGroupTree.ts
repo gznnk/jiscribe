@@ -1,8 +1,11 @@
+import { isString } from "@jiscribe/basic-validators";
+
 import type { ObjectTreeNode } from "./utils/mapObjectTree";
 import { mapObjectTree } from "./utils/mapObjectTree";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { GroupFeatures } from "../model/objects/primitives/GroupDoc";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
+import type { ObjectDocValidatorRegistry } from "../registries/ObjectDocValidatorRegistry";
 
 export type SettleGroupTreeResult = {
 	/** The input with the rule restored (the input itself when every group already kept it). */
@@ -10,10 +13,6 @@ export type SettleGroupTreeResult = {
 	/** One warning per group dropped or dissolved, innermost first. */
 	warnings: SemanticDiagnostic[];
 };
-
-/** Every group is walked, an empty one included, so its `leave` sees it. */
-const isGroup = (node: ObjectTreeNode): boolean =>
-	node.type === GroupFeatures.type && Array.isArray(node.children);
 
 /**
  * Restores the rule that every group holds at least two members, on a document the
@@ -25,18 +24,28 @@ const isGroup = (node: ObjectTreeNode): boolean =>
  * other. The doc ops keep the same rule on the documents they write
  * (ops/utils/settleGroupStructure.ts).
  *
- * @param doc - A document that passed checkStructure and checkSemantics, so every group
- *   has an id and a `children` array; not mutated
+ * @param doc - A document that passed checkStructure and checkSemantics, so every object
+ *   whose type holds children has an id and a `children` array; not mutated
+ * @param registry - Decides which objects' children the walk descends into: every type
+ *   declaring them, so a group held by another such type is settled too. The rule itself
+ *   is the group's alone
  * @returns The settled document and a warning per group it dropped or dissolved. Warning
  *   paths use the input's indices.
  */
-export const settleGroupTree = (doc: CanvasDoc): SettleGroupTreeResult => {
+export const settleGroupTree = (
+	doc: CanvasDoc,
+	registry: ObjectDocValidatorRegistry,
+): SettleGroupTreeResult => {
 	const warnings: SemanticDiagnostic[] = [];
 	const root = mapObjectTree(doc.root, "root", {
 		enter: (node) => node,
-		descend: isGroup,
+		// Every parent is walked, an empty one included, so `leave` sees an empty group.
+		descend: (node) =>
+			isString(node.type) &&
+			registry.holdsChildren(node.type) &&
+			Array.isArray(node.children),
 		leave: (node, path) => {
-			if (!isGroup(node)) {
+			if (node.type !== GroupFeatures.type) {
 				return node;
 			}
 			const children = node.children as unknown[];
