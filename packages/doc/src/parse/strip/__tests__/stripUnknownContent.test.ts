@@ -143,26 +143,24 @@ describe("stripUnknownContent", () => {
 		expect(result.warnings[0].message).toContain("will be dropped on save");
 	});
 
-	it("removes a group whose children were all removed", () => {
-		const result = strip(doc([group("g1", [idlessShape()]), rect("r1")]));
-		expect(rootIds(result.data)).toEqual(["r1"]);
+	it("keeps a group whose children were all removed, emptied (left to settleGroupTree)", () => {
+		const result = strip(
+			doc([group("g1", [group("g2", [idlessShape()])]), rect("r1")]),
+		);
+		expect(rootIds(result.data)).toEqual(["g1", "r1"]);
+		expect(
+			(result.data as { root: { children: unknown[] }[] }).root[0].children,
+		).toEqual([group("g2", [])]);
 		expect(result.warnings.map((w) => w.path)).toEqual([
-			"root[0].children[0].type",
-			"root[0]",
+			"root[0].children[0].children[0].type",
 		]);
 	});
 
-	it("keeps a group authored with no children (left to checkStructure)", () => {
+	it("keeps a group authored with no children (left to settleGroupTree)", () => {
 		const input = doc([group("g1", [])]);
 		const result = strip(input);
 		expect(result.data).toBe(input);
 		expect(result.warnings).toEqual([]);
-	});
-
-	it("cascades emptied-group removal through nested groups", () => {
-		const result = strip(doc([group("g1", [group("g2", [idlessShape()])])]));
-		expect(rootIds(result.data)).toEqual([]);
-		expect(result.warnings.map((w) => w.id)).toEqual([undefined, "g2", "g1"]);
 	});
 
 	it("removes a connector attached to a descendant of a removed subtree", () => {

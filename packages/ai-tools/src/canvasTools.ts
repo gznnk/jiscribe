@@ -420,7 +420,7 @@ export const createCanvasToolDescriptors = (
 		"list_objects",
 		[
 			"Map the whole canvas: one summary per object (id, type, bounding box, holding group, text), back to front, each group followed by what it holds.",
-			"A connector or an empty group has a null box. A very large drawing is cut off, and the result says so; narrow it with find_objects.",
+			"A connector has a null box. A very large drawing is cut off, and the result says so; narrow it with find_objects.",
 		].join(" "),
 		{},
 		() => ({ kind: "listObjects" }),
@@ -479,7 +479,7 @@ export const createCanvasToolDescriptors = (
 		"get_object_bounds",
 		[
 			"Measure the box one object occupies in world coordinates, in the top-left form add_objects and set_positions take; rotation is ignored.",
-			"A group is measured from what it holds; a connector or an empty group says it has no box rather than failing. For what is drawn, decoration included, use measure_visual_bounds.",
+			"A group is measured from what it holds; a connector says it has no box rather than failing. For what is drawn, decoration included, use measure_visual_bounds.",
 		].join(" "),
 		{
 			id: z.string().describe("id of the object to measure."),
@@ -492,7 +492,7 @@ export const createCanvasToolDescriptors = (
 		"get_combined_bounds",
 		[
 			"Measure the box several objects occupy together, or the whole drawing when ids are omitted; rotation is ignored.",
-			"Ids with no box (a connector, an empty group) are skipped, and a set with none says so rather than failing; an id not on the canvas is an error.",
+			"Ids with no box (a connector) are skipped, and a set with none says so rather than failing; an id not on the canvas is an error.",
 		].join(" "),
 		{
 			ids: z
@@ -768,7 +768,7 @@ export const createCanvasToolDescriptors = (
 		[
 			"Resize objects, each to a size of its own and keeping its top-left corner, many per call. An omitted axis keeps its extent.",
 			"A group scales its children, so a group and an object inside it cannot share a call.",
-			'A connector or an empty group is refused, and so is a type stored as a point (set_extra_props changes what sizes it), except a text in textLayout "block", which takes a width (the one it wraps in) and never a height.',
+			'A connector is refused, and so is a type stored as a point (set_extra_props changes what sizes it), except a text in textLayout "block", which takes a width (the one it wraps in) and never a height.',
 			"Each id once. All or nothing: the error names the failing entry.",
 		].join(" "),
 		{

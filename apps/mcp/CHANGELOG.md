@@ -96,6 +96,11 @@ covers that.
   one in favour of the new. The reply names each dissolved group ("… dissolved:
   a group left with one member gives its place to that member"), so an id held
   for it no longer finds anything.
+- **A file holding an empty group or a group of one member opens.** The empty
+  group is dropped and the group of one dissolved, its member taking its
+  place; `diagnose_canvas` reports each as a warning, and the next write saves
+  the file without them. A file with an empty group used to be refused as
+  broken.
 - **Breaking: `resize_objects` takes one entry per object.** It takes
   `entries: [{ id, width?, height? }]` in place of one `ids` list sharing one
   `width` / `height`, so each object gets a size of its own; to even several up,

@@ -132,16 +132,9 @@ function validateObjectNode(
 				message: "must be an array",
 				severity: "error",
 			});
-		} else if ((o.children as unknown[]).length === 0) {
-			// An empty group is a degenerate state with undefined bounds. Since the
-			// creation paths always produce children, empty children is treated as
-			// corruption and rejected at the boundary.
-			errors.push({
-				path: `${path}.children`,
-				message: "group must have at least one child",
-				severity: "error",
-			});
 		} else {
+			// An empty group is not corruption: settleGroupTree drops it with a warning
+			// once the document is known to load.
 			(o.children as unknown[]).forEach((child, i) => {
 				const childPath = `${path}.children[${i}]`;
 				// Invariant: connectors live only directly under root; they cannot be a group's child.

@@ -199,7 +199,7 @@ const applyDocRead = (
 		case "getObjectBounds": {
 			const bounds = docOps.getObjectBounds(doc, op.id);
 			return bounds === null
-				? `"${op.id}" has no box of its own to measure: a connector follows the objects it joins, a group holding nothing has nothing to measure, and an object of a type this build does not know is kept unread`
+				? `"${op.id}" has no box of its own to measure: a connector follows the objects it joins, and an object of a type this build does not know is kept unread`
 				: `"${op.id}" occupies ${describeRectEdges(bounds)}`;
 		}
 		case "getCombinedBounds": {
@@ -207,7 +207,7 @@ const applyDocRead = (
 			if (bounds === null) {
 				return op.ids === undefined
 					? "the canvas is empty, so there is nothing to measure"
-					: `nothing among ${quoteIds(op.ids)} has a box to measure: they are connectors, empty groups, or types this canvas cannot measure`;
+					: `nothing among ${quoteIds(op.ids)} has a box to measure: they are connectors or types this canvas cannot measure`;
 			}
 			return op.ids === undefined
 				? `the whole drawing occupies ${describeRectEdges(bounds)}`

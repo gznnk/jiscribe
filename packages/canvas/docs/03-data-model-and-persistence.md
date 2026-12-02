@@ -150,8 +150,9 @@ what it finds:
 | `validateDocKeys` (against the names the registry built from `features` + `extraKeys`) | Every field name the type does not hold, on the object and inside the containers doc owns (text runs and slots, poly vertices, a connector's endpoints, anchors and label); a slot id the key order would not survive                                      | Warning carrying `unknownKeyPath` for an unknown name; error for an integer-like slot id                              |
 | `checkSemantics`                                                                       | What only the whole document answers: id uniqueness, a connector's endpoints, a self-loop's anchors                                                                                                                                                        | Error                                                                                                                 |
 | Unknown-key removal                                                                    | The positions those warnings carry                                                                                                                                                                                                                         | The field is deleted from `ok.doc`, so the next save drops it                                                         |
+| `settleGroupTree`                                                                      | Every group's number of members, innermost first                                                                                                                                                                                                           | A group holding none dropped; one holding one dissolved, its member taking its place — a warning either way           |
 
-The removal runs last and only once both error gates have passed: a document that will not open has nothing to save.
+The removal and the group settling run last and only once both error gates have passed: a document that will not open has nothing to save, and a corrupt group is reported rather than settled.
 
 1. **Migrating an old form `migrateDoc`** — Rewrites a field written in a form the format no longer writes: a
    `"source"` body written as styled runs (read as its plain text), and an empty list of runs (read as the empty
@@ -170,7 +171,7 @@ The removal runs last and only once both error gates have passed: a document tha
    stripped doc, so saving it is what makes the removal stick. An object of an unregistered type is not removed: it
    stays in place as an **opaque object** (`OpaqueObjectDoc`), untouched inside, and is reported in `warnings` as
    well. It needs an id to be referred to and kept in place, so only one without an id is removed (cascading to
-   groups left empty and to connectors pointing at what it held).
+   connectors pointing at what it held; a group it leaves with fewer than two members is settled in step 5).
 3. **Structural validation `checkStructure`** — Validates each node's type and required fields.
    Type-specific validation is delegated to the doc-validator registry the parser built, and only the recursion into a
    `group`'s `children` is handled here as a structural rule. This stage also reports every field written on an object
@@ -192,6 +193,13 @@ The removal runs last and only once both error gates have passed: a document tha
      Because `CanvasDoc` is a nested tree, a "parent-child cycle" cannot occur structurally; any case that looks like a cycle is effectively "different objects sharing the same ID" — that is, nothing more than an ID duplication.
    - **Referential integrity of connectors**: an owner's `id` must exist, and the referenced target must be of a connectable type (decided by the type's `features.connectable`; e.g. group and connector are not). An id of an opaque object, or inside its `children`, only has to exist: its type cannot be judged.
    - **Self-loop ends**: a self-loop, where source and target point to the same object, is permitted, but a `center` anchor on either end is a semantic error (both ends must be pinned to a connectPoint). While its `points` are empty, a self-loop is drawn as a rectangular loop via a dedicated orthogonal route; vertices replace that fixed ring with the authored path (see `resolveConnectorPoints` / `routeSelfLoop`).
+
+5. **Settling groups `settleGroupTree`** — Every group holds two or more members, the rule the doc ops and the
+   canvas also keep (`packages/doc/src/ops/README.md` "Groups"). A group holding none, written so or emptied by the
+   strip, is dropped; a group holding one is dissolved, the member taking its place and the group's own fields
+   (`meta`, `rotation`, …) going with it. Inner groups are settled first, so a group left short by them is caught in
+   the same pass. An opaque object counts as a member. Each group is reported in `warnings`, at its path in the
+   stripped doc, and `ok.doc` is the settled doc, so the next save writes it without the group.
 
 The doc-validator registry used for validation is needed only at parse time, so each parser builds its
 own from the definition set it is given. Nothing global is mutated, so two parsers with different plugin

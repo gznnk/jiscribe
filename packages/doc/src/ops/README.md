@@ -56,7 +56,7 @@ that is not there has made a mistake, and a null would hide it. Ask `listObjects
 ## Groups
 
 Every group holds two or more members, and an op is handed a document that already keeps
-to this. The ops that can take a member away from a group — `deleteObjects`,
+to this: the parser's output does (`parse/settleGroupTree.ts`). The ops that can take a member away from a group — `deleteObjects`,
 `removeObjectsFromGroup`, `addObjectsToGroup`, `groupObjects` — restore it as their last
 write (`utils/settleGroupStructure.ts`): a group left with nothing is removed, and one left
 with a single member is dissolved, that member taking its place and the group's own fields

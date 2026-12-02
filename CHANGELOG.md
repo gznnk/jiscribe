@@ -527,6 +527,20 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `GroupObjectsResult` (`groupId`, `dissolvedGroupIds`) in place of the id. The
   ai-tools `delete_objects`, `remove_from_group`, `add_to_group` and
   `group_objects` name the dissolved groups in their result sentence.
+- **A file holding an empty group or a group of one member opens, settled,
+  with a warning.** The parser's last stage (`settleGroupTree`, after
+  `checkSemantics` and the unknown-key removal) drops every group holding
+  nothing and dissolves every group holding one member, that member taking its
+  place and the group's own fields going with it, innermost first, with one
+  `ok.warnings` entry per group; `ok.doc` is the settled doc. A group written
+  empty used to be a `structure-error` ("group must have at least one child")
+  and is now dropped. The strip no longer drops a group its removals empty
+  (that group is settled with the rest), so a group it empties that has no `id`
+  of its own is now reported as a `structure-error`, as any group without an
+  `id` is. A corrupt group (a connector among its children, a broken `id` or
+  `rotation`) is still an error, not settled. The JSON Schema's `GroupDoc`
+  takes `minItems: 2` for `children`, and its `rotation` says it is the frame's
+  angle, not applied to the children.
 - **A group's frame is fitted to its children by one settle step after every
   edit, and held still while a drag is under way.** The built-in group's
   `frame` step fits every group above what an edit rewrote, added, removed or
