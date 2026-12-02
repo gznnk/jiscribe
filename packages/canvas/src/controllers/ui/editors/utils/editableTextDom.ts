@@ -332,6 +332,25 @@ export const hasUnexpectedMarkup = (surface: HTMLElement): boolean =>
 			!(element.tagName === "SPAN" && element.hasAttribute(RUN_ATTRIBUTE_NAME)),
 	);
 
+/**
+ * Whether a run span holds nothing but a `<br>`. Deleting the characters before
+ * the padding break inside the last run (renderEditableRichText) leaves its span
+ * behind, still at that run's size, so the line it sits on is drawn that tall
+ * although the run is gone from the text — and the line jumps on commit. The
+ * caller rebuilds, which drops the span.
+ *
+ * @param surface - The editable div
+ * @returns True when a span this module drew a run with contains a `<br>` and no
+ *   character; empty text nodes the browser leaves behind do not count
+ */
+export const hasBreakOnlyRunSpan = (surface: HTMLElement): boolean =>
+	Array.from(surface.querySelectorAll(`span[${RUN_ATTRIBUTE_NAME}]`)).some(
+		(span) =>
+			span.textContent === "" &&
+			span.querySelector("br") !== null &&
+			span.querySelector(":not(br)") === null,
+	);
+
 /** What the surface has selected, in the offsets of {@link readEditableText}. */
 export type EditableSelection = {
 	/** First selected offset; never greater than `end`, as with a textarea. */

@@ -264,9 +264,15 @@ test.describe("text editing", () => {
 			await canvas.cancelText();
 		});
 
-		// Bottom alignment is a document field set here through the harness rather
-		// than the menu, as in text-vertical-basis.spec.ts.
-		test("in a bottom-aligned rect", async ({ canvas }) => {
+		/**
+		 * Replaces the document with one holding `shape` alone, through the harness
+		 * hook (as in text-vertical-basis.spec.ts): for fields the menus do not set
+		 * directly, such as a bottom alignment or a run holding only a newline.
+		 */
+		async function loadHarnessDoc(
+			canvas: CanvasDriver,
+			shape: { id: string } & Record<string, unknown>,
+		): Promise<void> {
 			await canvas.page.evaluate(
 				(docText) => {
 					const hook = (
@@ -279,24 +285,23 @@ test.describe("text editing", () => {
 					}
 					hook(docText);
 				},
-				JSON.stringify({
-					version: 1,
-					root: [
-						{
-							id: "bottom",
-							type: "rect",
-							x: 400,
-							y: 180,
-							width: 240,
-							height: 220,
-							fill: "#cbd5e1",
-							verticalAlign: "bottom",
-							text: "",
-						},
-					],
-				}),
+				JSON.stringify({ version: 1, root: [shape] }),
 			);
-			await expect(canvas.objectById("bottom")).toHaveCount(1);
+			await expect(canvas.objectById(shape.id)).toHaveCount(1);
+		}
+
+		test("in a bottom-aligned rect", async ({ canvas }) => {
+			await loadHarnessDoc(canvas, {
+				id: "bottom",
+				type: "rect",
+				x: 400,
+				y: 180,
+				width: 240,
+				height: 220,
+				fill: "#cbd5e1",
+				verticalAlign: "bottom",
+				text: "",
+			});
 
 			await canvas.typeTextAt(SHAPE_CENTER, "R\n");
 			expect(await canvas.textEditorText()).toBe("R\n");
@@ -322,6 +327,33 @@ test.describe("text editing", () => {
 				return contentBottom - 2 * lineHeight + (lineHeight - glyphHeight) / 2;
 			}, drawn.height);
 			expect(Math.abs(drawn.top - expectedTop)).toBeLessThanOrEqual(1);
+		});
+
+		// The padding break sits inside the last run's span, so deleting the run's
+		// newline must not leave that span behind: the line would stay at the run's
+		// size while editing and jump on commit.
+		test("after Backspace deletes a larger last run holding only the newline", async ({
+			canvas,
+		}) => {
+			await loadHarnessDoc(canvas, {
+				id: "runs",
+				type: "rect",
+				x: 400,
+				y: 180,
+				width: 240,
+				height: 220,
+				fill: "#cbd5e1",
+				text: [{ text: "R" }, { text: "\n", fontSize: 40 }],
+			});
+
+			await canvas.typeTextAt(SHAPE_CENTER, "");
+			await canvas.page.keyboard.press("Backspace");
+			await expect.poll(() => canvas.textEditorText()).toBe("R");
+			const editing = await firstGlyphOf(canvas.textEditorSurface());
+			await canvas.commitText();
+			const drawn = await firstGlyphOf(displayTextOf(canvas));
+
+			expect(Math.abs(drawn.top - editing.top)).toBeLessThanOrEqual(1);
 		});
 	});
 
