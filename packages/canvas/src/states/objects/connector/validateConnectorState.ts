@@ -10,7 +10,7 @@ import { isStrokeDashType } from "@jiscribe/doc/model/objects/types/StrokeDashTy
 import { isRichText } from "@jiscribe/doc/model/objects/types/text/RichText";
 import { isTextAlign } from "@jiscribe/doc/model/objects/types/text/TextAlign";
 import { FONT_SIZE_MIN } from "@jiscribe/doc/model/objects/types/text/TextBaseStyle";
-import { richTextLength } from "@jiscribe/doc/rules/text/rich/richText";
+import { isEmptyRichText } from "@jiscribe/doc/rules/text/rich/richText";
 
 import type { ObjectStateValidator } from "../../registry/ObjectStateValidatorRegistry";
 import { createPolyStateValidator } from "../utils/createPolyStateValidator";
@@ -90,7 +90,7 @@ export const isValidConnectorTextState = (text: unknown): boolean => {
 	const record = slot as StateRecord;
 	return (
 		isRichText(record.text) &&
-		(richTextLength(record.text) > 0 ||
+		(!isEmptyRichText(record.text) ||
 			(record.position === undefined && record.offset === undefined)) &&
 		hasValidFields(record, connectorLabelFieldValidators)
 	);

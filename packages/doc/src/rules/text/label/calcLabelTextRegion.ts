@@ -10,7 +10,7 @@ import type {
 	TextSlot,
 	TextSlotStyle,
 } from "../../../model/objects/types/text/TextSlot";
-import { richTextToPlain } from "../rich/richText";
+import { isEmptyRichText } from "../rich/richText";
 import { readTextSlotContent } from "../slot/textSlotContent";
 
 /** Empty band between the bottom edge of the box and the top of a caption. */
@@ -56,8 +56,7 @@ export const calcLabelTextRegion = (
 export const isLabelTextDrawn = (
 	body: Partial<TextSlot> | undefined,
 ): boolean =>
-	body?.text !== undefined &&
-	richTextToPlain(readTextSlotContent(body.text)) !== "";
+	body?.text !== undefined && !isEmptyRichText(readTextSlotContent(body.text));
 
 /**
  * The drawn extent of a `features.text: "label"` type: its box, widened by the

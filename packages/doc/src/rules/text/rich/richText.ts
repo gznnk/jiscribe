@@ -33,6 +33,18 @@ export const richTextLength = (rich: RichText): number =>
 		: rich.reduce((total, run) => total + run.text.length, 0);
 
 /**
+ * Whether a body of text holds no character at all, the check behind "is there a
+ * caption / label / body to draw", made without building the flattened string.
+ *
+ * @param rich - The body to test; styling is not read, so a run that carries only
+ *   a style and no character does not make it non-empty
+ * @returns True for `""`, `[]` and a run list whose every `text` is `""`. False as
+ *   soon as one character exists, a lone `"\n"` or whitespace included
+ */
+export const isEmptyRichText = (rich: RichText): boolean =>
+	isString(rich) ? rich === "" : rich.every((run) => run.text === "");
+
+/**
  * Whether a body of text ends in a newline, i.e. its last line is an empty one
  * the layout counts (layoutVisualLines) but a trailing line break draws no line
  * box for. What the drawing sides read to put a `<br>` behind such a text.

@@ -3,7 +3,7 @@ import type { TextAlign } from "@jiscribe/doc/model/objects/types/text/TextAlign
 import type { VerticalAlign } from "@jiscribe/doc/model/objects/types/text/VerticalAlign";
 import {
 	richTextMaxFontSize,
-	richTextToPlain,
+	isEmptyRichText,
 } from "@jiscribe/doc/rules/text/rich/richText";
 import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/rules/text/style/textStyleFallback";
 import type React from "react";
@@ -62,7 +62,7 @@ const TextOverlayComponent: React.FC<TextOverlayProps> = ({
 	textDecoration,
 	isEditing = false,
 }) => {
-	if (text === undefined || richTextToPlain(text) === "") {
+	if (text === undefined || isEmptyRichText(text)) {
 		return null;
 	}
 	// The editor draws the text itself while it is open, runs included (TextEditor),

@@ -5,7 +5,7 @@ import {
 	isRichText,
 	RADIUS_STYLE_KEYS,
 	isCaptionText,
-	richTextToPlain,
+	isEmptyRichText,
 	STROKE_STYLE_KEYS,
 	TEXT_SLOT_STYLE_KEYS,
 	TRANSFORM_STYLE_KEYS,
@@ -103,7 +103,7 @@ const holdsMeasuredText = (object: ObjectDoc): boolean => {
 	const textType = standardObjectDocDefinitions.get(object.type)?.features.text;
 	if (textType === "body" || isCaptionText(textType)) {
 		const text = (object as { text?: unknown }).text;
-		return isRichText(text) && richTextToPlain(text) !== "";
+		return isRichText(text) && !isEmptyRichText(text);
 	}
 	if (textType === "slots") {
 		// The object's own `id` and `type` are not slots (an entity column's `type`

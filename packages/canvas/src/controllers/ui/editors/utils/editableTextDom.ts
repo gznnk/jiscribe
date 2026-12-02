@@ -8,7 +8,7 @@ import type {
 import {
 	normalizeRichText,
 	richTextEndsWithNewline,
-	richTextToPlain,
+	isEmptyRichText,
 } from "@jiscribe/doc/rules/text/rich/richText";
 import { pickDefinedInlineTextStyle } from "@jiscribe/doc/rules/text/style/pickDefinedInlineTextStyle";
 
@@ -124,7 +124,7 @@ export const renderEditableRichText = (
 			lastSpan = span;
 		}
 	}
-	if (richTextToPlain(text) === "" || richTextEndsWithNewline(text)) {
+	if (isEmptyRichText(text) || richTextEndsWithNewline(text)) {
 		const padding = ownerDocument.createElement("br");
 		if (lastSpan === undefined) {
 			children.push(padding);

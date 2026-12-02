@@ -1,4 +1,4 @@
-import { richTextToPlain } from "@jiscribe/doc";
+import { isEmptyRichText } from "@jiscribe/doc";
 import type { RichText, TextSlot } from "@jiscribe/doc";
 
 import type { ErEntityState } from "./ErEntityState";
@@ -27,7 +27,7 @@ export const clearErEntityTextSlots = (
 	let isCleared = false;
 	for (const slotId of slotIds) {
 		const slot = text[slotId];
-		if (slot === undefined || richTextToPlain(slot.text) === "") {
+		if (slot === undefined || isEmptyRichText(slot.text)) {
 			continue;
 		}
 		text[slotId] = { ...slot, text: "" };
