@@ -41,6 +41,7 @@ The top level must always have `version` / `root` (the array may be empty).
 - Do not put endpoint (start/end) coordinates in a connector's `points`. `points` holds only the intermediate vertices (usually empty).
 - Do not attach a connector endpoint (`owner`) to a `polyline`, `polygon`, `group`, `svg`, or `connector`. Every box shape is connectable, and so is `text`; for those five non-connectable types, use a `free` endpoint to point near them.
 - Do not give a `group` `x`,`y`,`width`,`height`. Its position comes from its `children`.
+- Do not write a `group` with fewer than two `children`. Opening the file dissolves a group of one, its child taking its place, and drops an empty one, each with a warning.
 - Do not give a `text` a `height` — its height is always measured from the text itself. `width` belongs to its `textLayout: "block"` form alone, where it is required and is the width the text wraps in; the default label form measures its width too, and `fontSize` is what makes it bigger.
 - Do not reuse the same `id`.
 - Do not put a `connector` inside a group's `children` (connectors live at the top level of `root` only).

@@ -21,7 +21,7 @@ describe("groupObjects / dissolveGroup", () => {
 		docOps.addObject(doc, "rect", { x: 200, y: 0 });
 		docOps.addObject(doc, "rect", { x: 400, y: 0 });
 
-		const groupId = docOps.groupObjects(doc, ["rect-3", "rect-1"]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-3", "rect-1"]);
 
 		expect(groupId).toBe("group-1");
 		expect(rootIds(doc)).toEqual(["group-1", "rect-2"]);
@@ -47,7 +47,7 @@ describe("groupObjects / dissolveGroup", () => {
 		docOps.addObject(doc, "rect", { x: 0, y: 0 });
 		docOps.addObject(doc, "rect", { x: 200, y: 0 });
 		docOps.addObject(doc, "rect", { x: 400, y: 0 });
-		const groupId = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
 
 		expect(docOps.dissolveGroup(doc, groupId)).toEqual(["rect-1", "rect-2"]);
 		expect(rootIds(doc)).toEqual(["rect-1", "rect-2", "rect-3"]);
@@ -70,7 +70,7 @@ describe("dissolveGroups", () => {
 		for (const x of [0, 200, 400, 600]) {
 			docOps.addObject(doc, "rect", { x, y: 0, width: 100, height: 100 });
 		}
-		const innerId = docOps.groupObjects(doc, ["rect-2", "rect-3"]);
+		const { groupId: innerId } = docOps.groupObjects(doc, ["rect-2", "rect-3"]);
 		docOps.groupObjects(doc, ["rect-1", innerId]);
 		return doc;
 	};
@@ -192,7 +192,7 @@ describe("addObjectsToGroup / removeObjectsFromGroup", () => {
 
 		expect(
 			docOps.addObjectsToGroup(doc, "group-1", ["rect-4", "rect-3"]),
-		).toEqual([]);
+		).toEqual({ droppedGroupIds: [], dissolvedGroupIds: [] });
 		expect(rootIds(doc)).toEqual(["group-1"]);
 		expect(childIds(doc, "group-1")).toEqual([
 			"rect-1",
@@ -209,7 +209,7 @@ describe("addObjectsToGroup / removeObjectsFromGroup", () => {
 
 		expect(
 			docOps.addObjectsToGroup(doc, "group-1", ["rect-3", "rect-4"]),
-		).toEqual(["group-2"]);
+		).toEqual({ droppedGroupIds: ["group-2"], dissolvedGroupIds: [] });
 		expect(rootIds(doc)).toEqual(["group-1"]);
 		expect(childIds(doc, "group-1")).toEqual([
 			"rect-1",
@@ -242,14 +242,15 @@ describe("addObjectsToGroup / removeObjectsFromGroup", () => {
 
 	it("puts a member back right after its group, keeping the given order", () => {
 		const doc = groupedPair();
-		docOps.addObjectsToGroup(doc, "group-1", ["rect-3"]);
+		docOps.addObjectsToGroup(doc, "group-1", ["rect-3", "rect-4"]);
 
-		expect(docOps.removeObjectsFromGroup(doc, ["rect-1", "rect-3"])).toEqual({
-			releasedIds: ["rect-1", "rect-3"],
+		expect(docOps.removeObjectsFromGroup(doc, ["rect-3", "rect-1"])).toEqual({
+			releasedIds: ["rect-3", "rect-1"],
 			droppedGroupIds: [],
+			dissolvedGroupIds: [],
 		});
-		expect(rootIds(doc)).toEqual(["group-1", "rect-1", "rect-3", "rect-4"]);
-		expect(childIds(doc, "group-1")).toEqual(["rect-2"]);
+		expect(rootIds(doc)).toEqual(["group-1", "rect-3", "rect-1"]);
+		expect(childIds(doc, "group-1")).toEqual(["rect-2", "rect-4"]);
 		expectValid(doc);
 	});
 
@@ -273,6 +274,94 @@ describe("addObjectsToGroup / removeObjectsFromGroup", () => {
 	});
 });
 
+describe("a group left with one member", () => {
+	/** `group-1` holding `rect-1` and `rect-2`, with `rect-3` and `rect-4` outside it. */
+	const groupedPair = (): CanvasDoc => {
+		const doc = emptyDoc();
+		for (const x of [0, 200, 400, 600]) {
+			docOps.addObject(doc, "rect", { x, y: 0, width: 100, height: 100 });
+		}
+		docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		return doc;
+	};
+
+	/** The rects as written, to show that dissolving a group rewrites none of them. */
+	const rectSnapshot = (doc: CanvasDoc): string =>
+		JSON.stringify(
+			["rect-1", "rect-2", "rect-3", "rect-4"].map((id) => readObject(doc, id)),
+		);
+
+	it("is dissolved when the rest of its members are taken out", () => {
+		const doc = groupedPair();
+		const before = rectSnapshot(doc);
+
+		expect(docOps.removeObjectsFromGroup(doc, ["rect-1"])).toEqual({
+			releasedIds: ["rect-1"],
+			droppedGroupIds: [],
+			dissolvedGroupIds: ["group-1"],
+		});
+		expect(rootIds(doc)).toEqual(["rect-2", "rect-1", "rect-3", "rect-4"]);
+		expect(rectSnapshot(doc)).toBe(before);
+		expectValid(doc);
+	});
+
+	it("is dissolved when the rest of its members move into another group", () => {
+		const doc = groupedPair();
+		docOps.groupObjects(doc, ["rect-3", "rect-4"]);
+		const before = rectSnapshot(doc);
+
+		expect(docOps.addObjectsToGroup(doc, "group-1", ["rect-3"])).toEqual({
+			droppedGroupIds: [],
+			dissolvedGroupIds: ["group-2"],
+		});
+		expect(rootIds(doc)).toEqual(["group-1", "rect-4"]);
+		expect(docOps.getGroupMembers(doc, "group-1")).toEqual([
+			"rect-1",
+			"rect-2",
+			"rect-3",
+		]);
+		expect(rectSnapshot(doc)).toBe(before);
+		expectValid(doc);
+	});
+
+	// The group grouping every member is the one member left, so it takes the old one's place.
+	it("is dissolved when every member is grouped anew, its own fields going with it", () => {
+		const doc = groupedPair();
+		Object.assign(readObject(doc, "group-1"), {
+			rotation: 30,
+			meta: { name: "pair" },
+		});
+		const before = rectSnapshot(doc);
+
+		expect(docOps.groupObjects(doc, ["rect-1", "rect-2"])).toEqual({
+			groupId: "group-2",
+			dissolvedGroupIds: ["group-1"],
+		});
+		expect(rootIds(doc)).toEqual(["group-2", "rect-3", "rect-4"]);
+		expect(readObject(doc, "group-2")).toEqual({
+			id: "group-2",
+			type: "group",
+			children: [readObject(doc, "rect-1"), readObject(doc, "rect-2")],
+		});
+		expect(rectSnapshot(doc)).toBe(before);
+		expectValid(doc);
+	});
+
+	it("is not dissolved by grouping only some of its members", () => {
+		const doc = groupedPair();
+		docOps.addObjectsToGroup(doc, "group-1", ["rect-3"]);
+
+		expect(docOps.groupObjects(doc, ["rect-1", "rect-2"])).toEqual({
+			groupId: "group-2",
+			dissolvedGroupIds: [],
+		});
+		expect(docOps.getGroupMembers(doc, "group-1")).toEqual([
+			"group-2",
+			"rect-3",
+		]);
+	});
+});
+
 describe("a rotated group", () => {
 	/** Two rects in a group turned by `rotation`, with a third rect left outside. */
 	const rotatedGroup = (rotation: number): CanvasDoc => {
@@ -290,31 +379,45 @@ describe("a rotated group", () => {
 			(child) => child.id,
 		);
 
-	it("cannot be dissolved, because its rotation has nowhere to go", () => {
-		const doc = rotatedGroup(30);
+	/** The rects as written, to show that no op below rewrites a member. */
+	const rectSnapshot = (doc: CanvasDoc): string =>
+		JSON.stringify(
+			["rect-1", "rect-2", "rect-3"].map((id) => readObject(doc, id)),
+		);
 
-		expect(() => docOps.dissolveGroup(doc, "group-1")).toThrow(/rotated by 30/);
-		expect(rootIds(doc)).toEqual(["group-1", "rect-3"]);
+	it("is dissolved, its members left where they are", () => {
+		const doc = rotatedGroup(30);
+		const before = rectSnapshot(doc);
+
+		expect(docOps.dissolveGroup(doc, "group-1")).toEqual(["rect-1", "rect-2"]);
+		expect(rootIds(doc)).toEqual(["rect-1", "rect-2", "rect-3"]);
+		expect(rectSnapshot(doc)).toBe(before);
+		expectValid(doc);
 	});
 
-	it("takes no new member, and lets none of its own go", () => {
+	it("is dissolved in a batch too", () => {
 		const doc = rotatedGroup(30);
+		const before = rectSnapshot(doc);
 
-		expect(() => docOps.addObjectsToGroup(doc, "group-1", ["rect-3"])).toThrow(
-			/rotated/,
-		);
-		expect(() => docOps.removeObjectsFromGroup(doc, ["rect-1"])).toThrow(
-			/rotated/,
-		);
-		expect(groupChildIds(doc)).toEqual(["rect-1", "rect-2"]);
-		expect(rootIds(doc)).toEqual(["group-1", "rect-3"]);
+		expect(docOps.dissolveGroups(doc, ["group-1"])).toEqual([
+			"rect-1",
+			"rect-2",
+		]);
+		expect(rootIds(doc)).toEqual(["rect-1", "rect-2", "rect-3"]);
+		expect(rectSnapshot(doc)).toBe(before);
 	});
 
-	it("is only refused once actually turned, not for a written-out 0", () => {
-		const doc = rotatedGroup(0);
+	it("takes a new member and lets one of its own go, neither rewritten", () => {
+		const doc = rotatedGroup(30);
+		const before = rectSnapshot(doc);
 
-		expect(docOps.addObjectsToGroup(doc, "group-1", ["rect-3"])).toEqual([]);
+		docOps.addObjectsToGroup(doc, "group-1", ["rect-3"]);
 		expect(groupChildIds(doc)).toEqual(["rect-1", "rect-2", "rect-3"]);
+		docOps.removeObjectsFromGroup(doc, ["rect-1"]);
+		expect(groupChildIds(doc)).toEqual(["rect-2", "rect-3"]);
+		expect(rootIds(doc)).toEqual(["group-1", "rect-1"]);
+		expect(rectSnapshot(doc)).toBe(before);
+		expect(readObject(doc, "group-1").rotation).toBe(30);
 		expectValid(doc);
 	});
 });
@@ -353,13 +456,15 @@ describe("an id given more than once", () => {
 
 	it("leaves a group once, and is reported once", () => {
 		const doc = groupedPair();
+		docOps.addObjectsToGroup(doc, "group-1", ["rect-3"]);
 
 		expect(docOps.removeObjectsFromGroup(doc, ["rect-1", "rect-1"])).toEqual({
 			releasedIds: ["rect-1"],
 			droppedGroupIds: [],
+			dissolvedGroupIds: [],
 		});
-		expect(rootIds(doc)).toEqual(["group-1", "rect-1", "rect-3", "rect-4"]);
-		expect(childIds(doc, "group-1")).toEqual(["rect-2"]);
+		expect(rootIds(doc)).toEqual(["group-1", "rect-1", "rect-4"]);
+		expect(childIds(doc, "group-1")).toEqual(["rect-2", "rect-3"]);
 		expectValid(doc);
 	});
 
@@ -369,6 +474,7 @@ describe("an id given more than once", () => {
 		expect(docOps.deleteObjects(doc, ["group-1", "rect-1"])).toEqual({
 			deletedIds: ["group-1", "rect-1", "rect-2"],
 			cascadedIds: [],
+			dissolvedGroupIds: [],
 		});
 		expect(rootIds(doc)).toEqual(["rect-3", "rect-4"]);
 		expectValid(doc);
@@ -423,7 +529,7 @@ describe("an object of a type this instance does not know", () => {
 	it("is grouped and released in its place among the members", () => {
 		const doc = docWithUnknownObject();
 
-		const groupId = docOps.groupObjects(doc, [
+		const { groupId } = docOps.groupObjects(doc, [
 			"rect-1",
 			"hexagram-1",
 			"rect-2",
@@ -448,7 +554,7 @@ describe("an object of a type this instance does not know", () => {
 
 	it("is left as written when the group holding it moves, its geometry not being ours", () => {
 		const doc = docWithUnknownObject();
-		const groupId = docOps.groupObjects(doc, ["rect-1", "hexagram-1"]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", "hexagram-1"]);
 
 		docOps.translateObjects(doc, [groupId], 10, 20);
 
@@ -460,7 +566,7 @@ describe("an object of a type this instance does not know", () => {
 
 	it("does not count toward the box of the group holding it", () => {
 		const doc = docWithUnknownObject();
-		const groupId = docOps.groupObjects(doc, ["rect-1", "hexagram-1"]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", "hexagram-1"]);
 
 		expect(docOps.getObjectBounds(doc, groupId)).toEqual({
 			x: 0,
@@ -518,7 +624,7 @@ describe("getParentGroup / getGroupMembers", () => {
 		]);
 	});
 
-	it("reads a group that is rotated, which only editing its membership refuses", () => {
+	it("reads a group that is rotated", () => {
 		const doc = nestedGroups();
 		docOps.setRotation(doc, ["group-1"], 30);
 
@@ -526,9 +632,6 @@ describe("getParentGroup / getGroupMembers", () => {
 			"rect-2",
 			"rect-3",
 		]);
-		expect(() => docOps.addObjectsToGroup(doc, "group-1", ["rect-4"])).toThrow(
-			DocOperationError,
-		);
 	});
 
 	it("refuses an id that is not a group", () => {

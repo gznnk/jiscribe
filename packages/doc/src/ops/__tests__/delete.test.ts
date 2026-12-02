@@ -29,7 +29,7 @@ describe("deleteObjects", () => {
 		const doc = emptyDoc();
 		docOps.addObject(doc, "rect", { x: 0, y: 0 });
 		docOps.addObject(doc, "rect", { x: 200, y: 0 });
-		const groupId = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
 
 		expect(docOps.deleteObjects(doc, [groupId]).deletedIds).toEqual([
 			groupId,
@@ -73,12 +73,73 @@ describe("groups emptied by a cascade", () => {
 		expect(cascadedIds).toEqual(["group-1", "group-2"]);
 		expect(doc.root).toEqual([]);
 	});
+});
 
-	it("survive as long as one child is left", () => {
+describe("groups left with one member", () => {
+	/** `group-2` holding `group-1` (`rect-1`, `rect-2`) and `rect-3`, beside `rect-4`. */
+	const nestedGroups = (): CanvasDoc => {
+		const doc = emptyDoc();
+		for (const x of [0, 200, 400, 600]) {
+			docOps.addObject(doc, "rect", { x, y: 0, width: 100, height: 100 });
+		}
+		docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		docOps.groupObjects(doc, ["group-1", "rect-3"]);
+		return doc;
+	};
+
+	/** The rects as written, to show that dissolving a group rewrites none of them. */
+	const rectSnapshot = (doc: CanvasDoc, ids: readonly string[]): string =>
+		JSON.stringify(ids.map((id) => readObject(doc, id)));
+
+	it("are dissolved, the member left taking the group's place", () => {
+		const doc = nestedGroups();
+		const before = rectSnapshot(doc, ["rect-2", "rect-3", "rect-4"]);
+
+		expect(docOps.deleteObjects(doc, ["rect-1"])).toEqual({
+			deletedIds: ["rect-1"],
+			cascadedIds: [],
+			dissolvedGroupIds: ["group-1"],
+		});
+		expect(rootIds(doc)).toEqual(["group-2", "rect-4"]);
+		expect(docOps.getGroupMembers(doc, "group-2")).toEqual([
+			"rect-2",
+			"rect-3",
+		]);
+		expect(rectSnapshot(doc, ["rect-2", "rect-3", "rect-4"])).toBe(before);
+		expectValid(doc);
+	});
+
+	it("are dissolved when the one member left is a group", () => {
 		const doc = nestedGroups();
 
-		expect(docOps.deleteObjects(doc, ["rect-1"]).cascadedIds).toEqual([]);
-		expect(rootIds(doc)).toEqual(["group-2"]);
+		expect(docOps.deleteObjects(doc, ["rect-3"]).dissolvedGroupIds).toEqual([
+			"group-2",
+		]);
+		expect(rootIds(doc)).toEqual(["group-1", "rect-4"]);
+		expectValid(doc);
+	});
+
+	it("dissolve outward when dissolving the inner one leaves the outer with one", () => {
+		const doc = nestedGroups();
+
+		expect(docOps.deleteObjects(doc, ["rect-1", "rect-3"])).toEqual({
+			deletedIds: ["rect-1", "rect-3"],
+			cascadedIds: [],
+			dissolvedGroupIds: ["group-1", "group-2"],
+		});
+		expect(rootIds(doc)).toEqual(["rect-2", "rect-4"]);
+		expectValid(doc);
+	});
+
+	it("are dissolved while rotated, the member left unturned", () => {
+		const doc = nestedGroups();
+		readObject(doc, "group-1").rotation = 30;
+		const before = rectSnapshot(doc, ["rect-2"]);
+
+		expect(docOps.deleteObjects(doc, ["rect-1"]).dissolvedGroupIds).toEqual([
+			"group-1",
+		]);
+		expect(rectSnapshot(doc, ["rect-2"])).toBe(before);
 		expectValid(doc);
 	});
 });

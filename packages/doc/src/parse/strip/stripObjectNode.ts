@@ -1,4 +1,4 @@
-import { isArray, isString } from "@jiscribe/basic-validators";
+import { isString } from "@jiscribe/basic-validators";
 
 import { collectRemovedIds } from "./collectRemovedIds";
 import { findUnknownAnchorKind } from "./findUnknownAnchorKind";
@@ -107,44 +107,5 @@ export const stripObjectNode = (
 		node: enumStripped.node,
 		warnings: enumStripped.warnings,
 		removedIds: noRemovedIds,
-	};
-};
-
-/**
- * Removes a group whose children were all removed, after the walk replaced them: an
- * empty group is rejected by checkStructure as corruption, so the group goes with
- * them. Reached only for a node the walk descended into (mapObjectTree's `leave`),
- * so an empty `children` here is the walk's doing — a group authored empty is never
- * descended into, and stays for checkStructure to report.
- *
- * @param node - The node holding its walked children
- * @param path - Diagnostic path of the node itself, which the warning points at as it is
- * @returns The node to keep or undefined when the group is dropped, its warning, and
- *   its own id for the connector cascade (its children added theirs when they went)
- */
-export const dropEmptiedGroup = (
-	node: ObjectTreeNode,
-	path: string,
-): StripObjectNodeResult => {
-	if (
-		node.type !== "group" ||
-		!isArray(node.children) ||
-		node.children.length > 0
-	) {
-		return { node, warnings: noWarnings, removedIds: noRemovedIds };
-	}
-	const id = node.id;
-	return {
-		node: undefined,
-		warnings: [
-			{
-				path,
-				message:
-					"All children had unknown object types and no id: the group was dropped with them.",
-				severity: "warning",
-				...(isString(id) ? { id } : {}),
-			},
-		],
-		removedIds: isString(id) ? [id] : noRemovedIds,
 	};
 };

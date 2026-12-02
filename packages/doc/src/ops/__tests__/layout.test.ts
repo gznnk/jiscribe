@@ -1040,7 +1040,7 @@ describe("layoutObjects on shapes hanging a caption below their box", () => {
 		const doc = emptyDoc();
 		addCaptioned(doc, "Load balancer");
 		addCaptioned(doc, "Server");
-		const groupId = captionDocOps.groupObjects(doc, [
+		const { groupId } = captionDocOps.groupObjects(doc, [
 			"captioned-1",
 			"captioned-2",
 		]);

@@ -3,38 +3,19 @@ import { batchItemError } from "./utils/batchErrors";
 import { createIdAllocator } from "./utils/ids";
 import {
 	collectObjectIds,
-	dropEmptyGroups,
 	type ObjectLocation,
 	rejectIds,
 	requireGroup,
 	requireObject,
 	requireObjects,
 } from "./utils/objectAccess";
+import { settleGroupStructure } from "./utils/settleGroupStructure";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import { GroupFeatures } from "../model/objects/primitives/GroupDoc";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
 import { readChildren } from "../rules/tree/readChildren";
-
-/**
- * {@link requireGroup} that also refuses a turned group.
- * A rotated group's rotation stands for its children as a whole, so a member joining
- * or leaving would be swung to a place the caller never asked for.
- */
-const requireUnrotatedGroup = (
-	doc: CanvasDoc,
-	id: string,
-): ObjectLocation & { children: ObjectDoc[] } => {
-	const group = requireGroup(doc, id);
-	const { rotation } = group.object;
-	if (typeof rotation === "number" && rotation !== 0) {
-		throw new DocOperationError(
-			`${id} is rotated by ${rotation}°: the rotation stands for its children as a whole, so members cannot be added or taken out`,
-		);
-	}
-	return group;
-};
 
 /** The group holding `id`, or undefined when the object sits at the root. */
 const findHoldingGroup = (
@@ -57,8 +38,19 @@ const findHoldingGroup = (
 	return visit(doc.root);
 };
 
+export type GroupObjectsResult = {
+	/** The id assigned to the new group, `group-N` unique across the root tree. */
+	groupId: string;
+	/**
+	 * Groups left with one member and dissolved, innermost first, that member standing in
+	 * each one's place (README.md, "Groups"). Grouping every member of a group leaves it
+	 * holding only the new group, so it is dissolved and the new group takes its place.
+	 */
+	dissolvedGroupIds: string[];
+};
+
 /**
- * Wrap several objects in a new group and return its id, mutating `doc` in place.
+ * Wrap several objects in a new group, mutating `doc` in place.
  *
  * The group takes the position of the earliest member in the drawing order, and the members
  * keep their order inside it. A group stores no frame of its own — it is measured from its
@@ -70,14 +62,14 @@ const findHoldingGroup = (
  * @param doc - Mutated in place: the members are lifted out and the group put in their place
  * @param ids - Ids to group; at least 2 distinct ones, all existing, and all siblings of one
  *   another (a group cannot span two different parents). Repeats are counted once
- * @returns The id assigned to the new group, `group-N` unique across the root tree
+ * @returns The new group's id and the groups the grouping dissolved
  * @throws {@link DocOperationError} for fewer than 2 distinct ids, an id that is missing, a
  *   connector, or a set spread across different parents — before anything is moved
  */
 export const groupObjects = (
 	doc: CanvasDoc,
 	ids: readonly string[],
-): string => {
+): GroupObjectsResult => {
 	// Counted before the minimum, so ["rect-1", "rect-1"] is one object and not a pair.
 	const distinctIds = [...new Set(ids)];
 	if (distinctIds.length < 2) {
@@ -118,7 +110,10 @@ export const groupObjects = (
 		siblings.splice(index, 1);
 	}
 	siblings.splice(orderedIndexes[0], 0, group);
-	return group.id;
+	return {
+		groupId: group.id,
+		dissolvedGroupIds: settleGroupStructure(doc).dissolvedGroupIds,
+	};
 };
 
 /**
@@ -127,12 +122,10 @@ export const groupObjects = (
  * @param doc - Mutated in place
  * @param id - Id of the group to dissolve; must exist and be a group
  * @returns The ids released, in drawing order
- * @throws {@link DocOperationError} when the id is missing, is not a group, or names a
- *   rotated group — whose rotation applies to the children as a whole and has nowhere to
- *   go once they stand on their own
+ * @throws {@link DocOperationError} when the id is missing or is not a group
  */
 export const dissolveGroup = (doc: CanvasDoc, id: string): string[] => {
-	const { siblings, index, children } = requireUnrotatedGroup(doc, id);
+	const { siblings, index, children } = requireGroup(doc, id);
 	siblings.splice(index, 1, ...children);
 	return children.map((child) => child.id);
 };
@@ -149,12 +142,11 @@ export const dissolveGroup = (doc: CanvasDoc, id: string): string[] => {
  * call returns.
  *
  * @param doc - Mutated in place
- * @param ids - Ids of the groups to dissolve; all must exist, be groups, and be unrotated.
- *   Repeats are counted once, the second turn having nothing left to dissolve
+ * @param ids - Ids of the groups to dissolve; all must exist and be groups. Repeats are
+ *   counted once, the second turn having nothing left to dissolve
  * @returns The ids released, in the order their groups were given, each listed once
  * @throws {@link DocOperationError} before dissolving anything, identified as `ids[i] (id)`:
- *   when an id is missing, is not a group, or names a rotated group — whose rotation applies
- *   to the children as a whole and has nowhere to go once they stand on their own
+ *   when an id is missing or is not a group
  */
 export const dissolveGroups = (
 	doc: CanvasDoc,
@@ -164,7 +156,7 @@ export const dissolveGroups = (
 	// Check every group first: a mid-way failure would leave part of the batch broken up.
 	for (const id of dissolvedIds) {
 		try {
-			requireUnrotatedGroup(doc, id);
+			requireGroup(doc, id);
 		} catch (error) {
 			// Reported against the caller's own array, which a repeated id makes wider than the set.
 			throw batchItemError("ids", ids.indexOf(id), id, error);
@@ -182,28 +174,38 @@ export const dissolveGroups = (
 	return [...releasedIds];
 };
 
+export type AddObjectsToGroupResult = {
+	/** Groups the move left with nothing and removed, innermost first. */
+	droppedGroupIds: string[];
+	/**
+	 * Groups left with one member and dissolved, innermost first, that member standing in
+	 * each one's place (README.md, "Groups").
+	 */
+	dissolvedGroupIds: string[];
+};
+
 /**
  * Move objects that are already in the doc into an existing group, mutating `doc` in place.
  *
  * They are appended in the order given, so they end up drawn on top of what the group
  * already held; an object that is already a member is moved to that end too. Nothing moves
- * unless every id passes, and a group left empty by the move is dropped the way a deletion
- * drops it.
+ * unless every id passes. A group the move leaves with nothing is dropped, and one it
+ * leaves with a single member is dissolved, the way a deletion does.
  *
  * @param doc - Mutated in place: the objects are lifted out of wherever they sat
- * @param groupId - Target group; must exist, be a group, and not be rotated
+ * @param groupId - Target group; must exist and be a group
  * @param ids - Ids to move in; each must exist and be neither a connector (it follows the
  *   objects it joins), nor the target group, nor a group containing the target
- * @returns The ids of the groups dropped for being left empty, in the order they went
- * @throws {@link DocOperationError} for a missing or rotated target, an id that does not
- *   exist, a connector, or a move that would put the group inside itself — before anything moves
+ * @returns The groups the move dropped and the groups it dissolved
+ * @throws {@link DocOperationError} for a missing target, an id that does not exist, a
+ *   connector, or a move that would put the group inside itself — before anything moves
  */
 export const addObjectsToGroup = (
 	doc: CanvasDoc,
 	groupId: string,
 	ids: readonly string[],
-): string[] => {
-	const group = requireUnrotatedGroup(doc, groupId);
+): AddObjectsToGroupResult => {
+	const group = requireGroup(doc, groupId);
 	// A repeated id would splice the same object twice and take a bystander with it.
 	const locations = requireObjects(doc, [...new Set(ids)]);
 
@@ -225,7 +227,7 @@ export const addObjectsToGroup = (
 		siblings.splice(siblings.indexOf(object), 1);
 	}
 	group.children.push(...locations.map(({ object }) => object));
-	return dropEmptyGroups(doc);
+	return settleGroupStructure(doc);
 };
 
 export type RemoveObjectsFromGroupResult = {
@@ -233,6 +235,11 @@ export type RemoveObjectsFromGroupResult = {
 	releasedIds: string[];
 	/** Groups dropped for being left with nothing, innermost first. */
 	droppedGroupIds: string[];
+	/**
+	 * Groups left with one member and dissolved, innermost first, that member standing in
+	 * each one's place (README.md, "Groups").
+	 */
+	dissolvedGroupIds: string[];
 };
 
 /**
@@ -242,13 +249,13 @@ export type RemoveObjectsFromGroupResult = {
  *
  * Each object lands directly after its former group in drawing order, so it keeps sitting
  * on top of the rest of it. A group left with nothing is dropped, which makes taking every
- * member out the same thing as ungrouping.
+ * member out the same thing as ungrouping, and one left with a single member is dissolved.
  *
  * @param doc - Mutated in place
- * @param ids - Ids to take out; each must exist and sit inside a group that is not rotated
- * @returns What left the group and which groups that emptied
- * @throws {@link DocOperationError} for a missing id, an object that is not in a group, or
- *   one held by a rotated group — before anything moves
+ * @param ids - Ids to take out; each must exist and sit inside a group
+ * @returns What left the group, and which groups that emptied or dissolved
+ * @throws {@link DocOperationError} for a missing id or an object that is not in a group —
+ *   before anything moves
  */
 export const removeObjectsFromGroup = (
 	doc: CanvasDoc,
@@ -269,8 +276,7 @@ export const removeObjectsFromGroup = (
 	);
 	const moves = holders.map(({ object, holder }) => ({
 		object,
-		// Reject every rotated holder up front, so no half of the move is written.
-		holder: requireUnrotatedGroup(doc, (holder as ObjectLocation).object.id),
+		holder: holder as ObjectLocation,
 	}));
 
 	// Collected per holder so members leaving the same group keep the given order.
@@ -300,7 +306,7 @@ export const removeObjectsFromGroup = (
 	}
 	return {
 		releasedIds: locations.map(({ object }) => object.id),
-		droppedGroupIds: dropEmptyGroups(doc),
+		...settleGroupStructure(doc),
 	};
 };
 

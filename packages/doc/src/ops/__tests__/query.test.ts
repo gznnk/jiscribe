@@ -66,7 +66,7 @@ describe("listObjects", () => {
 
 	it("lists a group's children flat, right after the group itself", () => {
 		const doc = twoRects();
-		const groupId = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
 
 		expect(
 			docOps.listObjects(doc).map(({ id, parentId }) => ({
@@ -82,7 +82,7 @@ describe("listObjects", () => {
 
 	it("reports a group's own box and no text at all", () => {
 		const doc = twoRects();
-		const groupId = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
 
 		expect(docOps.listObjects(doc)[0]).toEqual({
 			id: groupId,
@@ -193,8 +193,8 @@ describe("findObjects", () => {
 	it("keeps a group's direct children, leaving its grandchildren to it", () => {
 		const doc = twoRects();
 		docOps.addObject(doc, "rect", { x: 600, y: 0, width: 100, height: 100 });
-		const innerId = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
-		const outerId = docOps.groupObjects(doc, [innerId, "rect-3"]);
+		const { groupId: innerId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		const { groupId: outerId } = docOps.groupObjects(doc, [innerId, "rect-3"]);
 
 		expect(foundIds(doc, { inGroup: outerId })).toEqual([innerId, "rect-3"]);
 		expect(foundIds(doc, { inGroup: innerId })).toEqual(["rect-1", "rect-2"]);
@@ -287,7 +287,7 @@ describe("an object of a type this instance does not know", () => {
 
 	it("names a group holding it as its parent", () => {
 		const doc = docWithUnknownObject();
-		const groupId = docOps.groupObjects(doc, ["rect-1", "hexagram-1"]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", "hexagram-1"]);
 
 		expect(docOps.getParentGroup(doc, "hexagram-1")).toBe(groupId);
 		expect(
