@@ -42,9 +42,9 @@ export type ClipboardData = {
  * `rootIds` and a connector end's owner is a key of `objects`; the objects form a forest
  * whose roots are exactly `rootIds`, each named there once: every other object is listed
  * by exactly one parent, once, and no cycle runs through `childIds`, so a walk down the
- * tree visits each object once; inside the payload `parentId` and `childIds` agree (an
- * object's `parentId`, when it names an object of the payload, names the parent listing
- * it, and a listed object names no other), so a walk up `parentId` ends. A root may
+ * tree visits each object once; inside the payload `parentId` and `childIds` agree (a
+ * listed object's `parentId` names the parent listing it, and no other object's names
+ * an object of the payload), so a walk up `parentId` ends. A root may
  * still carry a `parentId` naming nothing in the payload, which cloneObjects drops.
  *
  * `objectStateValidator` and `objectMapper` are the canvas's own registries, passed
@@ -178,9 +178,9 @@ function isSelfContained(
  * writes it (collectSelectionSubset):
  *   - no id appears in `childIds` more than once across the whole payload, neither twice
  *     in one parent nor under two parents;
- *   - an object whose `parentId` names an object of the payload is listed by that object,
- *     and a listed object carrying `parentId` names the parent listing it. A `parentId`
- *     naming nothing in the payload is left to cloneObjects, which drops it;
+ *   - a listed object's `parentId` names the parent listing it, and no other object's
+ *     names an object of the payload. A root's `parentId` naming nothing in the payload
+ *     is left to cloneObjects, which drops it;
  *   - `rootIds` names each root once, and no root is listed by a parent;
  *   - every object is a root or listed by a parent, so none is promoted to the top
  *     level a second way (cloneObjects' detached ids).
@@ -208,7 +208,7 @@ function isForestUnderRootIds(
 		const { parentId } = obj as Record<string, unknown>;
 		const listingParentId = parentIdByChildId.get(id);
 		if (listingParentId !== undefined) {
-			if (parentId !== undefined && parentId !== listingParentId) {
+			if (parentId !== listingParentId) {
 				return false;
 			}
 		} else if (

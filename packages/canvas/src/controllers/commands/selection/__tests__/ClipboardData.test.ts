@@ -141,7 +141,7 @@ describe("isClipboardData", () => {
 	describe("referential integrity (self-containment / #40)", () => {
 		it("groups/connectors whose childIds / endpoints are self-contained are true", () => {
 			const objects = {
-				r1: rect("r1"),
+				r1: { ...rect("r1"), parentId: "g1" },
 				g1: group("g1", ["r1"]),
 				c1: connector("c1", "r1"),
 			};
@@ -238,10 +238,10 @@ describe("isClipboardData", () => {
 
 		it("non-cyclic nested groups are true", () => {
 			const objects = {
-				r1: rect("r1"),
-				r2: rect("r2"),
-				g2: group("g2", ["r1", "r2"]),
-				r3: rect("r3"),
+				r1: { ...rect("r1"), parentId: "g2" },
+				r2: { ...rect("r2"), parentId: "g2" },
+				g2: { ...group("g2", ["r1", "r2"]), parentId: "g1" },
+				r3: { ...rect("r3"), parentId: "g1" },
 				g1: group("g1", ["g2", "r3"]),
 			};
 			const data = baseClipboard(objects, ["g1"]);
@@ -276,6 +276,19 @@ describe("isClipboardData", () => {
 				r3: rect("r3"),
 			};
 			const data = baseClipboard(objects, ["g2"]);
+			expect(isClipboardData(data)).toBe(false);
+		});
+
+		it("is false when a listed child carries no parentId", () => {
+			// Pasted, the clone would stay listed by its parent while naming none, so
+			// dissolving a group around it would rewrite the root list instead of the
+			// parent's, leaving the parent a dangling id.
+			const objects = {
+				r1: rect("r1"),
+				r2: { ...rect("r2"), parentId: "g1" },
+				g1: group("g1", ["r1", "r2"]),
+			};
+			const data = baseClipboard(objects, ["g1"]);
 			expect(isClipboardData(data)).toBe(false);
 		});
 

@@ -1000,8 +1000,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 - **A paste whose objects do not form a tree is refused.** The pasted objects
   must now form a forest whose roots are the ones the clipboard names, each
   named once: every other object listed by exactly one parent, once, with no
-  cycle, and an object's `parentId`, where it names a pasted object, naming the
-  parent that lists it. A group listing one object twice or two groups sharing
+  cycle, a listed object's `parentId` naming the parent that lists it, and no
+  other object's naming a pasted object. A group listing one object twice or two groups sharing
   one was let through, and a few dozen nested groups each listing the next
   twice made every walk down the pasted tree take exponential time; a group
   whose `parentId` named itself, or two objects naming each other, hung the
