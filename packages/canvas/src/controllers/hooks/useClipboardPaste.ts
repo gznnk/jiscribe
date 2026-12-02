@@ -1,5 +1,6 @@
 import { type Dispatch, type RefObject, useCallback, useRef } from "react";
 
+import type { ObjectMapperRegistry } from "../../states/registry/ObjectMapperRegistry";
 import type { ObjectStateValidatorRegistry } from "../../states/registry/ObjectStateValidatorRegistry";
 import {
 	type ClipboardData,
@@ -24,13 +25,14 @@ export const enqueueClipboardPaste = (
 	internalClipboard: ClipboardData | null,
 	dispatch: Dispatch<CanvasAction>,
 	objectStateValidator: ObjectStateValidatorRegistry,
+	objectMapper: ObjectMapperRegistry,
 ): Promise<void> => {
 	const runPaste = async () => {
 		let data = null;
 		try {
 			const text = await navigator.clipboard.readText();
 			const parsed: unknown = JSON.parse(text);
-			if (isClipboardData(parsed, objectStateValidator)) {
+			if (isClipboardData(parsed, objectStateValidator, objectMapper)) {
 				data = parsed;
 			}
 		} catch {
@@ -75,7 +77,7 @@ export const useClipboardPaste = (
 	// Held in a ref so the FIFO guarantee survives handlePaste re-creation
 	// (internalClipboard changes remake the callback, but the chain must span them).
 	const pasteChainRef = useRef<Promise<void>>(Promise.resolve());
-	const { objectStateValidator } = registries;
+	const { objectStateValidator, objectMapper } = registries;
 
 	const handlePaste = useCallback(
 		() =>
@@ -84,8 +86,9 @@ export const useClipboardPaste = (
 				internalClipboard,
 				dispatch,
 				objectStateValidator,
+				objectMapper,
 			),
-		[dispatch, internalClipboard, objectStateValidator],
+		[dispatch, internalClipboard, objectStateValidator, objectMapper],
 	);
 
 	return handlePaste;

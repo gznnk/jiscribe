@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
+import { createDocValidatorRegistry } from "../../registries/ObjectDocValidatorRegistry";
 import { settleGroupTree } from "../settleGroupTree";
+
+const registry = createDocValidatorRegistry();
 
 const rect = (id: string) => ({
 	id,
@@ -23,7 +26,7 @@ describe("settleGroupTree", () => {
 		const input = doc([
 			group("g1", [rect("r1"), group("g2", [rect("r2"), rect("r3")])]),
 		]);
-		const result = settleGroupTree(input);
+		const result = settleGroupTree(input, registry);
 		expect(result.doc).toBe(input);
 		expect(result.warnings).toEqual([]);
 	});
@@ -31,13 +34,14 @@ describe("settleGroupTree", () => {
 	it("leaves its input untouched when it settles something", () => {
 		const input = doc([group("g1", [rect("r1")])]);
 		const before = structuredClone(input);
-		settleGroupTree(input);
+		settleGroupTree(input, registry);
 		expect(input).toEqual(before);
 	});
 
 	it("dissolves an inner group and keeps the outer one, still holding two", () => {
 		const result = settleGroupTree(
 			doc([group("g1", [rect("r1"), group("g2", [rect("r2")])])]),
+			registry,
 		);
 		expect(result.doc.root).toEqual([group("g1", [rect("r1"), rect("r2")])]);
 		expect(result.warnings.map((warning) => warning.id)).toEqual(["g2"]);
@@ -46,6 +50,7 @@ describe("settleGroupTree", () => {
 	it("follows a chain three deep, innermost first", () => {
 		const result = settleGroupTree(
 			doc([group("g1", [group("g2", [group("g3", [rect("r1")])])])]),
+			registry,
 		);
 		expect(result.doc.root).toEqual([rect("r1")]);
 		expect(
@@ -61,13 +66,13 @@ describe("settleGroupTree", () => {
 		const input = doc([
 			group("g1", [rect("r1"), { id: "u1", type: "hexagram" }]),
 		]);
-		expect(settleGroupTree(input).doc).toBe(input);
+		expect(settleGroupTree(input, registry).doc).toBe(input);
 	});
 
 	it("does not look inside an object of an unknown type", () => {
 		const input = doc([
 			{ id: "u1", type: "hexagram", children: [group("g1", [])] },
 		]);
-		expect(settleGroupTree(input).doc).toBe(input);
+		expect(settleGroupTree(input, registry).doc).toBe(input);
 	});
 });

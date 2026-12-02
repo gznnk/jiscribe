@@ -29,7 +29,7 @@ const measureAll = (
 			`${operation} needs at least ${minimumCount} objects, got ${ids.length}`,
 		);
 	}
-	return requireObjects(doc, ids).map(({ object }) => ({
+	return requireObjects(doc, ids, definitions).map(({ object }) => ({
 		object,
 		bounds: requireObjectBounds(object, definitions),
 	}));

@@ -1,4 +1,5 @@
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -23,7 +24,7 @@ const mapper = createObjectMapperRegistry();
 mapper.register(
 	"group",
 	{ toState: groupToState, toDoc: groupToDoc },
-	{ type: "group", geometry: "none", transform: true },
+	GroupFeatures,
 );
 mapper.register(
 	"rect",

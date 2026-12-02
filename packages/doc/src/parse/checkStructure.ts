@@ -124,8 +124,8 @@ function validateObjectNode(
 	}
 	errors.push(...diagnostics);
 
-	// Group children recursion is a structural rule, so handle it here in checkStructure
-	if (o.type === "group") {
+	// Children recursion is a structural rule, so handle it here in checkStructure
+	if (isString(o.type) && registry.holdsChildren(o.type)) {
 		if (!isArray(o.children)) {
 			errors.push({
 				path: `${path}.children`,
@@ -137,7 +137,7 @@ function validateObjectNode(
 			// once the document is known to load.
 			(o.children as unknown[]).forEach((child, i) => {
 				const childPath = `${path}.children[${i}]`;
-				// Invariant: connectors live only directly under root; they cannot be a group's child.
+				// Invariant: connectors live only directly under root; they cannot be any object's child.
 				if (
 					isObject(child) &&
 					(child as Record<string, unknown>).type === "connector"
@@ -163,10 +163,11 @@ function validateObjectNode(
  * Checks the structural rules of a CanvasDoc: the version constant, the removal of
  * the legacy top-level `connectors` field, the `$schema` pointer, the canvas
  * surface color, the `view` declaration, the document's and each object's `meta`, and each entry in
- * `root` (delegating per-type checks to the registry and recursing into group
- * children). Every name the frame does not hold — at the root, in `view` and in
- * `view.padding` — is reported as a warning and asked to be removed, the way the
- * registry reports one an object's type does not hold.
+ * `root` (delegating per-type checks to the registry and recursing into the
+ * children of the types declaring them, ObjectFeatures.children). Every name the
+ * frame does not hold — at the root, in `view` and in `view.padding` — is reported
+ * as a warning and asked to be removed, the way the registry reports one an
+ * object's type does not hold.
  *
  * @param doc - The candidate document, already stripped of unknown content; only read here
  * @param registry - Decides which types are known and holds each type's own validator

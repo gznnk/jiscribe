@@ -1,5 +1,5 @@
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
+import type { ParentState } from "../../../states/objects/base/ParentState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { computeDuplicateOffset } from "./utils/computeDuplicateOffset";
 import { collectConnectorsAttachedToSelection } from "../../selection/readers/collectConnectorsAttachedToSelection";
@@ -56,15 +56,15 @@ export const DuplicateCommand: ExecutableCommand = {
 			allObjects[connId] = state.objects[connId];
 		}
 
-		// ── 2. Determine the destination group ───────────────────────────────────────────
-		// If all selected objects share the same parentId, duplicate inside that parent group.
+		// ── 2. Determine the destination parent ──────────────────────────────────────────
+		// If all selected objects share the same parentId, duplicate inside that parent.
 		// A parentId of undefined (root level) is treated as null.
 		const firstParentId = state.objects[selectedIds[0]]?.parentId;
 		const allSameParent = selectedIds.every(
 			(id) => state.objects[id]?.parentId === firstParentId,
 		);
-		// targetGroupId: string → duplicate within group, null → duplicate at root
-		const targetGroupId: string | null =
+		// targetParentId: string → duplicate within that parent, null → duplicate at root
+		const targetParentId: string | null =
 			allSameParent && firstParentId != null ? firstParentId : null;
 
 		// ── 3. Compute the offset (move-aware) ────────────────────────────────────
@@ -95,32 +95,32 @@ export const DuplicateCommand: ExecutableCommand = {
 			(id) => mergedObjects[id]?.type === "connector",
 		);
 
-		// ── 5. Insert into the destination group ────────────────────────────────────
+		// ── 5. Insert into the destination parent ───────────────────────────────────
 		let updatedRootIds = state.rootIds;
 
-		if (targetGroupId !== null) {
-			// In-group duplicate: set parentId to the common parent group
+		if (targetParentId !== null) {
+			// In-parent duplicate: set parentId to the common parent
 			for (const newId of newObjectIds) {
 				mergedObjects[newId] = {
 					...mergedObjects[newId],
-					parentId: targetGroupId,
+					parentId: targetParentId,
 				};
 			}
 
-			// Insert the new objects into the parent group's childIds (right after the last selected position)
-			const parentGroup = mergedObjects[targetGroupId] as GroupState;
-			const childIds = [...parentGroup.childIds];
+			// Insert the new objects into the holding parent's childIds (right after the last selected position)
+			const holdingParent = mergedObjects[targetParentId] as ParentState;
+			const childIds = [...holdingParent.childIds];
 			const selectedSet = new Set(selectedIds);
 			const lastSelectedIndex = childIds.reduce(
 				(max, id, i) => (selectedSet.has(id) ? i : max),
 				-1,
 			);
 			childIds.splice(lastSelectedIndex + 1, 0, ...newObjectIds);
-			mergedObjects[targetGroupId] = {
-				...parentGroup,
+			mergedObjects[targetParentId] = {
+				...holdingParent,
 				childIds,
-			} as GroupState;
-			// Connectors are never children of a group, so add the duplicated ones to the top-level rootIds
+			} as ParentState;
+			// Connectors are never children of a parent, so add the duplicated ones to the top-level rootIds
 			if (newConnectorIds.length > 0) {
 				updatedRootIds = [...state.rootIds, ...newConnectorIds];
 			}

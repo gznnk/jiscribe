@@ -137,6 +137,7 @@ const parseDocText = (
 		// objects the copy-on-write walk would replace.
 		const { doc, warnings: groupWarnings } = settleGroupTree(
 			strippedData as CanvasDoc,
+			registry,
 		);
 
 		return {

@@ -1,4 +1,5 @@
 import { builtinObjectDocDefinitions } from "./builtin/builtinObjectDocDefinitions";
+import { checkPluginObjectDefinition } from "./checkPluginObjectDefinition";
 import {
 	isCaptionText,
 	isSingleBodyText,
@@ -138,14 +139,16 @@ const checkPathLabelTextFeature = (
  * `plugins` entry; a `type` present in both `presetDefinitions` and a plugin (or
  * shared between two plugins) is rejected rather than silently last-wins, so an
  * accidental duplicate fails loudly. Merge order is `presetDefinitions` → `plugins`
- * (declared order).
+ * (declared order). A built-in type declaring `features.children` (the group) cannot
+ * be swapped out this way (ObjectFeatures.children).
  *
  * @param config - The preset / plugin sources to merge; omit for the built-in set as-is
  * @returns One definition per type, keyed by the `type` each was registered under
  * @throws When two sources claim one type, or when a definition's own declarations
  *   contradict each other or leave out one its text needs
  *   ({@link checkTextVerticalBasisFeature}, {@link checkBodyTextRegion},
- *   {@link checkLabelTextFeature}, {@link checkPathLabelTextFeature})
+ *   {@link checkLabelTextFeature}, {@link checkPathLabelTextFeature}), or when a
+ *   plugin's declares what only a built-in type may ({@link checkPluginObjectDefinition})
  */
 export const resolveDocDefinitions = (
 	config: DocDefinitionsConfig | undefined,
@@ -156,12 +159,28 @@ export const resolveDocDefinitions = (
 
 	const sourcedDefinitions = [
 		...Object.entries(presetDefinitions).flatMap(([type, definition]) =>
-			definition ? [{ type, definition, origin: "presetDefinitions" }] : [],
+			definition
+				? [
+						{
+							type,
+							definition,
+							origin: "presetDefinitions",
+							fromPlugin: false,
+						},
+					]
+				: [],
 		),
 		...plugins.flatMap((plugin) =>
 			Object.entries(plugin.objects ?? {}).flatMap(([type, definition]) =>
 				definition
-					? [{ type, definition, origin: `plugin "${plugin.id}"` }]
+					? [
+							{
+								type,
+								definition,
+								origin: `plugin "${plugin.id}"`,
+								fromPlugin: true,
+							},
+						]
 					: [],
 			),
 		),
@@ -170,11 +189,14 @@ export const resolveDocDefinitions = (
 	const resolved = new Map<string, ObjectDocDefinition>();
 	const originByType = new Map<string, string>();
 	const duplicateMessages: string[] = [];
-	sourcedDefinitions.forEach(({ type, definition, origin }) => {
+	sourcedDefinitions.forEach(({ type, definition, origin, fromPlugin }) => {
 		checkTextVerticalBasisFeature(type, definition);
 		checkBodyTextRegion(type, definition);
 		checkLabelTextFeature(type, definition);
 		checkPathLabelTextFeature(type, definition);
+		if (fromPlugin) {
+			checkPluginObjectDefinition(type, definition);
+		}
 		const firstOrigin = originByType.get(type);
 		if (firstOrigin !== undefined) {
 			duplicateMessages.push(

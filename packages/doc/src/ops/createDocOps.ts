@@ -516,7 +516,7 @@ export const createDocOps = (config?: DocDefinitionsConfig): DocOps => {
 		addObjects: (doc, entries) => addObjects(doc, entries, definitions),
 		connect: (doc, params) => connect(doc, params, definitions),
 		connectMany: (doc, entries) => connectMany(doc, entries, definitions),
-		deleteObjects: (doc, ids) => deleteObjects(doc, ids),
+		deleteObjects: (doc, ids) => deleteObjects(doc, ids, definitions),
 		setPosition: (doc, id, params) => setPosition(doc, id, params, definitions),
 		setPositions: (doc, entries) => setPositions(doc, entries, definitions),
 		translateObjects: (doc, ids, deltaX, deltaY) =>
@@ -529,11 +529,11 @@ export const createDocOps = (config?: DocDefinitionsConfig): DocOps => {
 		setStyle: (doc, ids, style) => setStyle(doc, ids, style, definitions),
 		setBackground,
 		setView,
-		setMeta,
+		setMeta: (doc, params) => setMeta(doc, params, definitions),
 		setExtraProps: (doc, id, extraProps) =>
 			setExtraProps(doc, id, extraProps, definitions),
 		replaceObject: (doc, id, replacement) =>
-			replaceObject(doc, id, replacement, validatorRegistry),
+			replaceObject(doc, id, replacement, validatorRegistry, definitions),
 		setInlineTextStyle: (doc, id, params) =>
 			setInlineTextStyle(doc, id, params, definitions),
 		setInlineTextStyles: (doc, entries) =>
@@ -543,8 +543,8 @@ export const createDocOps = (config?: DocDefinitionsConfig): DocOps => {
 		setPoints: (doc, id, points) => setPoints(doc, id, points, definitions),
 		setPointsMany: (doc, entries) => setPointsMany(doc, entries, definitions),
 		reorderObjects: (doc, ids, placement) =>
-			reorderObjects(doc, ids, placement),
-		getZOrder: (doc, id) => getZOrder(doc, id),
+			reorderObjects(doc, ids, placement, definitions),
+		getZOrder: (doc, id) => getZOrder(doc, id, definitions),
 		setText: (doc, id, text, slot) => setText(doc, id, text, slot, definitions),
 		setTexts: (doc, entries) => setTexts(doc, entries, definitions),
 		getText: (doc, id, slot) => getText(doc, id, slot, definitions),
@@ -554,24 +554,26 @@ export const createDocOps = (config?: DocDefinitionsConfig): DocOps => {
 			updateConnectors(doc, entries, definitions),
 		remapConnectPoints: (doc, ownerId, remap) =>
 			remapConnectPoints(doc, ownerId, remap, definitions),
-		getConnectors: (doc, id) => getConnectors(doc, id),
-		getConnectedObjects: (doc, id) => getConnectedObjects(doc, id),
+		getConnectors: (doc, id) => getConnectors(doc, id, definitions),
+		getConnectedObjects: (doc, id) => getConnectedObjects(doc, id, definitions),
 		alignObjects: (doc, ids, edge) => alignObjects(doc, ids, edge, definitions),
 		distributeObjects: (doc, ids, axis, spacing) =>
 			distributeObjects(doc, ids, axis, spacing, definitions),
 		layoutObjects: (doc, ids, params = {}) =>
 			layoutObjects(doc, ids, params, definitions),
 		routeConnectors: (doc, ids) => routeConnectors(doc, ids, definitions),
-		groupObjects: (doc, ids) => groupObjects(doc, ids),
-		dissolveGroup: (doc, id) => dissolveGroup(doc, id),
-		dissolveGroups: (doc, ids) => dissolveGroups(doc, ids),
+		groupObjects: (doc, ids) => groupObjects(doc, ids, definitions),
+		dissolveGroup: (doc, id) => dissolveGroup(doc, id, definitions),
+		dissolveGroups: (doc, ids) => dissolveGroups(doc, ids, definitions),
 		addObjectsToGroup: (doc, groupId, ids) =>
-			addObjectsToGroup(doc, groupId, ids),
-		removeObjectsFromGroup: (doc, ids) => removeObjectsFromGroup(doc, ids),
-		getParentGroup: (doc, id) => getParentGroup(doc, id),
-		getGroupMembers: (doc, groupId) => getGroupMembers(doc, groupId),
+			addObjectsToGroup(doc, groupId, ids, definitions),
+		removeObjectsFromGroup: (doc, ids) =>
+			removeObjectsFromGroup(doc, ids, definitions),
+		getParentGroup: (doc, id) => getParentGroup(doc, id, definitions),
+		getGroupMembers: (doc, groupId) =>
+			getGroupMembers(doc, groupId, definitions),
 		getCombinedBounds: (doc, ids) => getCombinedBounds(doc, ids, definitions),
-		getObject: (doc, id) => getObject(doc, id),
+		getObject: (doc, id) => getObject(doc, id, definitions),
 		getObjectBounds: (doc, id) => getObjectBounds(doc, id, definitions),
 		listObjects: (doc) => listObjects(doc, definitions),
 		findObjects: (doc, filter) => findObjects(doc, filter, definitions),

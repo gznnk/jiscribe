@@ -8,6 +8,7 @@ import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import type { EndpointRef } from "../model/objects/types/EndpointRef";
+import type { DocDefinitions } from "../plugin/DocDefinitions";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
 import { readChildren } from "../rules/tree/readChildren";
 
@@ -30,15 +31,19 @@ export type DeleteObjectsResult = {
 const endpointOwnerId = (endpoint: unknown): string | undefined =>
 	(endpoint as EndpointRef | undefined)?.owner?.id;
 
-/** Splice out every object whose id is in `ids`, recursing into group children. */
-const removeByIds = (siblings: ObjectDoc[], ids: ReadonlySet<string>): void => {
+/** Splice out every object whose id is in `ids`, recursing into the children of the objects holding them. */
+const removeByIds = (
+	siblings: ObjectDoc[],
+	ids: ReadonlySet<string>,
+	definitions: DocDefinitions,
+): void => {
 	for (let index = siblings.length - 1; index >= 0; index -= 1) {
 		const object = siblings[index] as ObjectRecord;
 		if (ids.has(object.id)) {
 			siblings.splice(index, 1);
 			continue;
 		}
-		removeByIds(readChildren(object), ids);
+		removeByIds(readChildren(object, definitions), ids, definitions);
 	}
 };
 
@@ -54,6 +59,8 @@ const removeByIds = (siblings: ObjectDoc[], ids: ReadonlySet<string>): void => {
  * @param doc - Mutated in place
  * @param ids - Ids to delete; each must exist in the root tree. Naming both a group and one
  *   of its children is harmless — the child is removed once
+ * @param definitions - Type table deciding which objects' children the lookup and the
+ *   removal descend into
  * @returns The ids that left the doc, with the cascaded ones listed separately so a caller
  *   can report what it removed on the caller's behalf, and the groups dissolved
  * @throws {@link DocOperationError} naming every id that was not found
@@ -61,29 +68,37 @@ const removeByIds = (siblings: ObjectDoc[], ids: ReadonlySet<string>): void => {
 export const deleteObjects = (
 	doc: CanvasDoc,
 	ids: readonly string[],
+	definitions: DocDefinitions,
 ): DeleteObjectsResult => {
-	const locations = requireObjects(doc, ids);
+	const locations = requireObjects(doc, ids, definitions);
 	const namedIds = new Set(
 		locations.flatMap(({ object }) => collectObjectIds(object)),
 	);
 
 	const cascadedIds: string[] = [];
-	visitObjects(doc.root, (object) => {
-		if (!isConnectorObject(object) || namedIds.has(object.id)) {
-			return;
-		}
-		const sourceOwnerId = endpointOwnerId(object.source);
-		const targetOwnerId = endpointOwnerId(object.target);
-		if (
-			(sourceOwnerId !== undefined && namedIds.has(sourceOwnerId)) ||
-			(targetOwnerId !== undefined && namedIds.has(targetOwnerId))
-		) {
-			cascadedIds.push(object.id);
-		}
-	});
+	visitObjects(
+		doc.root,
+		(object) => {
+			if (!isConnectorObject(object) || namedIds.has(object.id)) {
+				return;
+			}
+			const sourceOwnerId = endpointOwnerId(object.source);
+			const targetOwnerId = endpointOwnerId(object.target);
+			if (
+				(sourceOwnerId !== undefined && namedIds.has(sourceOwnerId)) ||
+				(targetOwnerId !== undefined && namedIds.has(targetOwnerId))
+			) {
+				cascadedIds.push(object.id);
+			}
+		},
+		definitions,
+	);
 
-	removeByIds(doc.root, new Set([...namedIds, ...cascadedIds]));
-	const { droppedGroupIds, dissolvedGroupIds } = settleGroupStructure(doc);
+	removeByIds(doc.root, new Set([...namedIds, ...cascadedIds]), definitions);
+	const { droppedGroupIds, dissolvedGroupIds } = settleGroupStructure(
+		doc,
+		definitions,
+	);
 	cascadedIds.push(...droppedGroupIds);
 
 	return {

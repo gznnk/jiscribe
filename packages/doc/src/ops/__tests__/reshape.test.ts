@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
 import { roundDocCoordinate } from "../../rules/rounding/roundDocNumbers";
+import { presetDefinitionsWithColumn } from "../../rules/tree/__tests__/support/columnDefinition";
+import { createDocOps } from "../createDocOps";
 import { DocOperationError } from "../errors";
 import {
 	docOps,
@@ -697,5 +699,43 @@ describe("setPointsMany", () => {
 		docOps.setPointsMany(batchDoc, [{ id: "polygon-1", points: outline }]);
 
 		expect(JSON.stringify(batchDoc)).toBe(JSON.stringify(singleDoc));
+	});
+});
+
+/** Column `col` holding rect `a` and an object of a type this instance does not know. */
+const columnDoc = (): CanvasDoc =>
+	({
+		version: 1,
+		root: [
+			{
+				id: "col",
+				type: "column",
+				x: 0,
+				y: 0,
+				children: [
+					{ id: "a", type: "rect", x: 0, y: 0, width: 10, height: 10 },
+					{ id: "u", type: "hexagram" },
+				],
+			},
+		],
+	}) as unknown as CanvasDoc;
+
+const columnOps = createDocOps({
+	presetDefinitions: presetDefinitionsWithColumn(true),
+});
+
+describe("setRotation: an object held by a type other than the group", () => {
+	it("turns with its holder named too, the holder's turn not reaching it", () => {
+		expect(columnOps.setRotation(columnDoc(), ["col", "a"], 30)).toEqual({
+			rotatedIds: ["a"],
+			ignoredIds: ["col"],
+		});
+	});
+
+	it("does not refuse a holder holding an object of an unknown type", () => {
+		expect(columnOps.setRotation(columnDoc(), ["col"], 30)).toEqual({
+			rotatedIds: [],
+			ignoredIds: ["col"],
+		});
 	});
 });

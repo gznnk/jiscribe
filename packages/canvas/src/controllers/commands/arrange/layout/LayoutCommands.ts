@@ -39,12 +39,8 @@ const executeLayout = (
 	if (graphs.length === 0) {
 		return state;
 	}
-	const { objects, rootIds, writtenIds, restackedGroupIds } = applyLayoutResult(
-		state,
-		graphs,
-		direction,
-		registries,
-	);
+	const { objects, rootIds, writtenIds, restackedParentIds } =
+		applyLayoutResult(state, graphs, direction, registries);
 	// Compared after the vertex pass the reducer runs on every commit
 	// (reconcileConnectorVerticesIfCommitted): the corners stored last time are the
 	// drawn ones, not the layout's.
@@ -54,7 +50,7 @@ const executeLayout = (
 	);
 	if (
 		isSameJsonValue(laidOut.rootIds, state.rootIds) &&
-		[...writtenIds, ...restackedGroupIds].every((id) =>
+		[...writtenIds, ...restackedParentIds].every((id) =>
 			isSameJsonValue(laidOut.objects[id], state.objects[id]),
 		)
 	) {

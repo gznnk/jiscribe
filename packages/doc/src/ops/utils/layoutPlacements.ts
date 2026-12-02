@@ -74,7 +74,7 @@ export const collectPlacements = (
 					id: object.id,
 					bounds,
 					kind: "group",
-					children: toCandidates(readChildren(object)),
+					children: toCandidates(readChildren(object, definitions)),
 				});
 			} else if (layoutContainer !== undefined) {
 				placementCandidates.push({

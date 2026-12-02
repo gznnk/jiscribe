@@ -34,6 +34,17 @@ export type ObjectFeatures = {
 	textVerticalBasis?: boolean;
 	/** Whether a connector may end on this object; omitted = false. Read by the parser, ops and canvas alike. */
 	connectable?: boolean;
+	/**
+	 * Whether an object of the type holds child objects, in its `children` array;
+	 * omitted = false. The walks over the object tree (an id lookup, a deletion,
+	 * the parser's checks) read it to decide where to descend, so an object of a
+	 * type the definitions do not know is never descended into. Open to built-in
+	 * types only: a plugin's type declaring it is refused when the definitions are
+	 * resolved (checkPluginObjectDefinition), so a built-in type declaring it (the
+	 * group) cannot be swapped out for a plugin's own definition. The type still
+	 * names `children` among its `extraKeys` for a doc to be accepted with one.
+	 */
+	children?: boolean;
 };
 
 /** Boolean flag keys of ObjectFeatures (excludes the structural `type` / `geometry`). */

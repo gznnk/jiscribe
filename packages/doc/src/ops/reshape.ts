@@ -11,6 +11,7 @@ import {
 import { rotateObject } from "./utils/objectGeometry";
 import { requireRotationDegrees } from "./utils/transformFields";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
+import { GroupFeatures } from "../model/objects/primitives/GroupDoc";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
 import { requirePolyPoints } from "./utils/polyFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
@@ -27,7 +28,7 @@ const planPoints = (
 	points: readonly Point[],
 	definitions: DocDefinitions,
 ): PointsPlan => {
-	const { object } = requireObject(doc, id);
+	const { object } = requireObject(doc, id, definitions);
 	if (isConnectorObject(object)) {
 		throw new DocOperationError(
 			`${id} is a connector: its points are the route's waypoints, so change them with updateConnector`,
@@ -112,14 +113,28 @@ export type SetRotationResult = {
 	ignoredIds: string[];
 };
 
-/** The ids in `ids` held, at any depth, by a group `locations` also holds, in the order given. */
+/**
+ * What a group's turn reaches (planGroupMemberTurns): its members, and through the groups
+ * among them theirs; `[]` for any other object, another type holding children included.
+ */
+const readTurnedMembers = (
+	object: ObjectRecord,
+	definitions: DocDefinitions,
+): ObjectRecord[] =>
+	object.type === GroupFeatures.type ? readChildren(object, definitions) : [];
+
+/**
+ * The ids in `ids` a group `locations` also holds turns with it (readTurnedMembers), in
+ * the order given.
+ */
 const findNamedDescendants = (
 	locations: readonly ObjectLocation[],
 	ids: readonly string[],
+	definitions: DocDefinitions,
 ): string[] => {
 	const descendantIds = new Set<string>();
 	const visit = (object: ObjectRecord): void => {
-		for (const child of readChildren(object)) {
+		for (const child of readTurnedMembers(object, definitions)) {
 			descendantIds.add(child.id);
 			visit(child);
 		}
@@ -131,15 +146,15 @@ const findNamedDescendants = (
 };
 
 /**
- * Each group in `locations` holding, at any depth, an object of a type `definitions`
- * does not know, paired with the first such object in drawing order.
+ * Each group in `locations` whose turn reaches (readTurnedMembers) an object of a type
+ * `definitions` does not know, paired with the first such object in drawing order.
  */
 const findUnknownGroupMembers = (
 	locations: readonly ObjectLocation[],
 	definitions: DocDefinitions,
 ): { groupId: string; member: ObjectRecord }[] => {
 	const findUnknown = (object: ObjectRecord): ObjectRecord | undefined => {
-		for (const child of readChildren(object)) {
+		for (const child of readTurnedMembers(object, definitions)) {
 			const found = definitions.has(child.type) ? findUnknown(child) : child;
 			if (found !== undefined) {
 				return found;
@@ -192,9 +207,9 @@ export const setRotation = (
 	definitions: DocDefinitions,
 ): SetRotationResult => {
 	const degrees = requireRotationDegrees(rotation);
-	const locations = requireObjects(doc, ids);
+	const locations = requireObjects(doc, ids, definitions);
 	rejectIds(
-		findNamedDescendants(locations, ids),
+		findNamedDescendants(locations, ids, definitions),
 		"sits inside a group also named, which turns everything it holds: name the group or what it holds, not both",
 	);
 	const unknownMembers = findUnknownGroupMembers(locations, definitions);

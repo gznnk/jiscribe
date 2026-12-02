@@ -118,7 +118,7 @@ const planTextWrite = (
 	slot: string | undefined,
 	definitions: DocDefinitions,
 ): TextWrite => {
-	const { object } = requireObject(doc, id);
+	const { object } = requireObject(doc, id, definitions);
 	if (isConnectorObject(object)) {
 		requireConnectorLabelSlot(id, slot, "write");
 		return { kind: "connectorLabel", connector: object, text };
@@ -282,7 +282,7 @@ export const getText = (
 	slot: string | undefined,
 	definitions: DocDefinitions,
 ): string => {
-	const { object } = requireObject(doc, id);
+	const { object } = requireObject(doc, id, definitions);
 	if (isConnectorObject(object)) {
 		requireConnectorLabelSlot(id, slot, "read");
 		return readConnectorLabelText(object);
@@ -362,7 +362,7 @@ const planTextStyle = (
 	params: InlineTextStyleParams,
 	definitions: DocDefinitions,
 ): TextStyleWrite => {
-	const { object } = requireObject(doc, id);
+	const { object } = requireObject(doc, id, definitions);
 	const definition = definitions.get(object.type);
 	const target: Record<string, unknown> = isConnectorObject(object)
 		? resolveConnectorLabelTarget(object, id, params.slot)

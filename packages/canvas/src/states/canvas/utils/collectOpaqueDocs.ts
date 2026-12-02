@@ -1,18 +1,17 @@
 import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
 import { ConnectorFeatures } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import type { GroupDoc } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
-import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
 
+import { readChildDocs } from "./readChildDocs";
 import { readEndpointOwnerId } from "../../utils/readEndpointOwnerId";
 
 /**
  * The docs a canvas holds aside as opaque objects rather than mapping them into
  * state. Three kinds, each needing the ones before it:
  *   - an object whose type the canvas has no mapper for
- *   - a group with an opaque object anywhere below it: it is held whole,
- *     children included, so the state never holds a group whose document node
- *     has members the state lacks. Held this way out to the root, so the
+ *   - a parent (a type holding children) with an opaque object anywhere below
+ *     it: it is held whole, children included, so the state never holds a
+ *     parent whose document node has members the state lacks. Held this way out to the root, so the
  *     outermost opaque doc of any nest sits in the root; the ones below it are
  *     in the set too and go with it
  *   - a connector with an end on an object the state will not hold, since
@@ -23,11 +22,14 @@ import { readEndpointOwnerId } from "../../utils/readEndpointOwnerId";
  *
  * @param root - The document's root, as the parser accepted it
  * @param isKnownType - Whether the canvas maps objects of a type into state
+ * @param isParentType - Whether a type holds children (see readChildDocs); only
+ *   asked of a type `isKnownType` accepts
  * @returns The opaque docs by identity; empty for a document of known types only
  */
 export const collectOpaqueDocs = (
 	root: readonly ObjectDoc[],
 	isKnownType: (type: ObjectType) => boolean,
+	isParentType: (type: ObjectType) => boolean,
 ): ReadonlySet<ObjectDoc> => {
 	const opaqueDocs = new Set<ObjectDoc>();
 
@@ -36,12 +38,15 @@ export const collectOpaqueDocs = (
 			opaqueDocs.add(objectDoc);
 			return true;
 		}
-		if (objectDoc.type === GroupFeatures.type) {
-			const childResults = (objectDoc as GroupDoc).children.map(classify);
-			if (childResults.some((isOpaque) => isOpaque)) {
-				opaqueDocs.add(objectDoc);
-				return true;
-			}
+		const childDocs = readChildDocs(objectDoc, isParentType);
+		if (childDocs.length === 0) {
+			return false;
+		}
+		// Every child is classified, an opaque one ahead of the rest included.
+		const childResults = childDocs.map(classify);
+		if (childResults.some((isOpaque) => isOpaque)) {
+			opaqueDocs.add(objectDoc);
+			return true;
 		}
 		return false;
 	};
@@ -68,9 +73,7 @@ export const collectOpaqueDocs = (
 				return;
 			}
 			heldIds.add(objectDoc.id);
-			if (objectDoc.type === GroupFeatures.type) {
-				collectHeldIds((objectDoc as GroupDoc).children);
-			}
+			collectHeldIds(readChildDocs(objectDoc, isParentType));
 		});
 	};
 	collectHeldIds(root);

@@ -1,5 +1,6 @@
 import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 
+import type { ParentState } from "../../../states/objects/base/ParentState";
 import { isConnectorState } from "../../../states/objects/connector/ConnectorState";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import { calculateOrientedBoundsFromChildIds } from "../../../states/utils/calculateGroupOrientedBounds";
@@ -103,12 +104,12 @@ export const GroupCommand: ExecutableCommand = {
 		for (const id of selectedIds) {
 			const parentId = state.objects[id]?.parentId;
 			if (parentId != null) {
-				const parent = updatedObjects[parentId] as GroupState;
+				const parent = updatedObjects[parentId] as ParentState;
 				if (parent) {
 					updatedObjects[parentId] = {
 						...parent,
 						childIds: parent.childIds.filter((cid) => cid !== id),
-					} as GroupState;
+					} as ParentState;
 				}
 			}
 		}
@@ -117,12 +118,13 @@ export const GroupCommand: ExecutableCommand = {
 
 		if (lcaId != null) {
 			// ── LCA exists: append the new group to the end of the LCA's childIds (frontmost) ──────────────
-			const currentLcaChildIds = (updatedObjects[lcaId] as GroupState).childIds;
+			const currentLcaChildIds = (updatedObjects[lcaId] as ParentState)
+				.childIds;
 
 			updatedObjects[lcaId] = {
-				...(updatedObjects[lcaId] as GroupState),
+				...(updatedObjects[lcaId] as ParentState),
 				childIds: [...currentLcaChildIds, groupId],
-			} as GroupState;
+			} as ParentState;
 
 			// The LCA itself is never removed from rootIds by the selected items, so
 			// remove any selected items that were at the root

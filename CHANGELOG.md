@@ -507,8 +507,39 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   line is drawn and its heads aimed along), `calcArrowHeadRadians`,
   `readArrowExtent` and `calcArrowHeadLength`.
 
+- **`ObjectFeatures.children`: a type declares that it holds child objects.**
+  Its objects keep them in a `children` array, and the walks over the object
+  tree — the parser's checks, the doc-ops' id lookup, deletion and settling of
+  groups, doc-tools' diagnostics, the canvas's loading of a document and its
+  paste check — read the declaration to decide where to
+  descend, rather than the type name `"group"`. The group declares it. Only a
+  built-in type may: a plugin's declaring it is refused when the definitions are
+  resolved (`resolveDocDefinitions`, `<Canvas plugins>`), so the group cannot be
+  swapped out for a plugin's own definition. `readChildren` (`@jiscribe/doc`)
+  reads an object's children by the declaration.
+
 ### Changed
 
+- **Breaking: a plugin's type can no longer declare `geometry: "none"`.** A
+  type with no box of its own takes it from the children it holds, which only a
+  built-in type can (`ObjectFeatures.children`); such a plugin is refused when
+  the definitions are resolved, as one declaring `children` is.
+- **Breaking: a plugin's type can no longer name `children` or `childIds` in
+  its `extraKeys`.** They are the names the core keeps child objects under, in
+  the document and in the canvas state, where a state holding a `childIds`
+  array is taken for a parent; such a plugin is refused when the definitions
+  are resolved, in the parser and in `<Canvas>` alike.
+- **A paste carrying `childIds` on an object whose type does not declare
+  children is refused,** as a paste naming a child it does not carry already
+  was. The declaration is the canvas's own, never one the pasted data carries.
+- **Breaking: `collectDocImageSources` takes the type table as its second
+  argument** (type → `ObjectDocDefinition`, such as `standardObjectDocDefinitions`),
+  to know which objects hold children to look into; `readChildren` takes the same.
+  `@jiscribe/doc-tools/file` exports `collectImageSources`, the same read against
+  the standard shape set.
+- **A host whose definitions leave out the group reads a `group` as an unknown
+  type everywhere.** The doc-ops' lookups and the parser's stages before its
+  checks walked into a `group` by its name whatever the definitions held.
 - **Breaking: a connector's label is styled in runs, and takes the rest of a
   caption's typography.** `label.text` in a `.jis` is written as a shape's
   `text` is, a string or the runs it is styled in (`ConnectorLabel.text` and the
@@ -999,6 +1030,16 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **A paste whose objects do not form a tree is refused.** The pasted objects
+  must now form a forest whose roots are the ones the clipboard names, each
+  named once: every other object listed by exactly one parent, once, with no
+  cycle, a listed object's `parentId` naming the parent that lists it, and no
+  other object's naming a pasted object. A group listing one object twice or two groups sharing
+  one was let through, and a few dozen nested groups each listing the next
+  twice made every walk down the pasted tree take exponential time; a group
+  whose `parentId` named itself, or two objects naming each other, hung the
+  tab for good; a root named twice, or also listed by a group, had its whole
+  subtree moved again for each mention.
 - **A connector's label can be styled while it is still empty.** Opening a new
   label for editing left the ObjectMenu an empty bar, and the properties
   sidebar without its label rows, until the first character was typed. The

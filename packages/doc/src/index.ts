@@ -44,6 +44,9 @@ export type { MetaDoc } from "./model/objects/base/MetaDoc";
 export type { OpaqueObjectDoc } from "./model/objects/base/OpaqueObjectDoc";
 export type { ObjectType } from "./model/objects/types/ObjectType";
 export type { ObjectFeatures } from "./model/objects/types/ObjectFeatures";
+// What a walk over a document's object tree descends into: the children of an object
+// whose type declares them (ObjectFeatures.children), never an opaque object's.
+export { readChildren } from "./rules/tree/readChildren";
 export type { CreateObjectType } from "./model/objects/types/CreateObjectType";
 // The field names each style group owns, tied to its Doc type so a field added to the
 // group cannot be left out. Consumers that enumerate style properties of their own —

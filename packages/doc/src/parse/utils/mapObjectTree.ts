@@ -1,4 +1,6 @@
-import { isObject } from "@jiscribe/basic-validators";
+import { isObject, isString } from "@jiscribe/basic-validators";
+
+import type { ObjectDocValidatorRegistry } from "../../registries/ObjectDocValidatorRegistry";
 
 /**
  * A node of the object tree as the parse stages see it: a plain record, not yet
@@ -15,12 +17,12 @@ export type ObjectTreeVisitor = {
 	/** Called on a node before its children; what it returns is what the children are read from. */
 	enter: (node: ObjectTreeNode, path: string) => ObjectTreeNode | undefined;
 	/**
-	 * Whether to walk the `children` of the node `enter` returned. Omitted means
-	 * a `group` holding at least one child, the one structural container the
-	 * format has; an object of a type the stage does not know is never descended
-	 * into, its contents being no one's to read (OpaqueObjectDoc).
+	 * Whether to walk the `children` of the node `enter` returned. An object of a
+	 * type the stage does not know is never to be descended into, its contents
+	 * being no one's to read (OpaqueObjectDoc); {@link createChildrenDescend} builds
+	 * the one most stages take.
 	 */
-	descend?: (node: ObjectTreeNode) => boolean;
+	descend: (node: ObjectTreeNode) => boolean;
 	/**
 	 * Called after the children were walked, on the node holding the walked
 	 * children. Not called on a node that was not descended into.
@@ -28,13 +30,21 @@ export type ObjectTreeVisitor = {
 	leave?: (node: ObjectTreeNode, path: string) => ObjectTreeNode | undefined;
 };
 
-const isGroupWithChildren = (node: ObjectTreeNode): boolean =>
-	node.type === "group" &&
-	Array.isArray(node.children) &&
-	node.children.length > 0;
+/**
+ * The `descend` of a stage that walks every object holding children: a node of a
+ * type `registry` declares to hold them (ObjectFeatures.children) with at least one
+ * in its `children` array.
+ */
+export const createChildrenDescend =
+	(registry: ObjectDocValidatorRegistry) =>
+	(node: ObjectTreeNode): boolean =>
+		Array.isArray(node.children) &&
+		node.children.length > 0 &&
+		isString(node.type) &&
+		registry.holdsChildren(node.type);
 
 /**
- * Walks one level of entries — `root`, or a group's `children` — applying the
+ * Walks one level of entries — `root`, or a parent's `children` — applying the
  * visitor to every object among them and recursing into the children of the
  * ones it descends into. Entries that are not objects are passed through as they
  * are: they are corruption, and checkStructure is what reports them.
@@ -83,8 +93,7 @@ const mapObjectTreeNode = (
 	if (entered === undefined) {
 		return undefined;
 	}
-	const descend = visitor.descend ?? isGroupWithChildren;
-	if (!descend(entered)) {
+	if (!visitor.descend(entered)) {
 		return entered;
 	}
 	const children = mapObjectTree(entered.children, `${path}.children`, visitor);
