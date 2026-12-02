@@ -140,7 +140,7 @@ import { PolygonStencils } from "../ui/objects/primitives/PolygonStencils";
 import { PolylineStencils } from "../ui/objects/primitives/PolylineStencils";
 import { RectStencils } from "../ui/objects/primitives/RectStencils";
 import { TextStencils } from "../ui/objects/primitives/TextStencils";
-import { hasSelectedConnectorLabelText } from "../utils/hasSelectedConnectorLabelText";
+import { hasSelectedConnectorLabelToStyle } from "../utils/hasSelectedConnectorLabelToStyle";
 
 /**
  * The handles a label text puts on its transform frame: none that resize it. Its
@@ -296,7 +296,8 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 				items: [{ type: "lineColor" }, { type: "lineStyle" }],
 			},
 			// The label's box. Each item renders null while the connector has no
-			// label text, so the section collapses via ObjectMenuSection's `:empty`.
+			// label to style (hasSelectedConnectorLabelToStyle), so the section
+			// collapses via ObjectMenuSection's `:empty`.
 			// Following the shapes, its background and border sit apart from its
 			// text, which takes the core text items. Each names the text slot kind
 			// the label is picked as, so they are what stays while the label is picked.
@@ -325,10 +326,10 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 			},
 			// The label's text: the horizontal alignment alone, a `"pathLabel"`
 			// text taking no `verticalAlign` (textStyleKeysOf). Offered only while
-			// there is label text to style.
+			// there is a label to style: one holding text, or one open for editing.
 			{
 				id: "text",
-				isShown: hasSelectedConnectorLabelText,
+				isShown: hasSelectedConnectorLabelToStyle,
 				items: [
 					{ type: "font" },
 					{ type: "textFormat" },
@@ -363,13 +364,13 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 				},
 			).map((section) =>
 				section.id === PROPERTY_PANEL_SECTIONS.text.id
-					? { ...section, isShown: hasSelectedConnectorLabelText }
+					? { ...section, isShown: hasSelectedConnectorLabelToStyle }
 					: section,
 			),
 			{
 				id: "label",
 				label: "Label",
-				isShown: hasSelectedConnectorLabelText,
+				isShown: hasSelectedConnectorLabelToStyle,
 				items: [
 					{
 						type: "custom",
@@ -382,7 +383,7 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 			{
 				id: "label-border",
 				label: "Label border",
-				isShown: hasSelectedConnectorLabelText,
+				isShown: hasSelectedConnectorLabelToStyle,
 				items: [
 					{
 						type: "custom",
