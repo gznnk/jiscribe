@@ -16,7 +16,7 @@ import {
 	FLOW_MIN_INNER_WIDTH,
 	FLOW_MIN_WIDTH,
 	hasLabelFill,
-	isPlacedByParent,
+	isFlowDoc,
 	OPACITY_MAX,
 	OPACITY_MIN,
 	STROKE_STYLE_KEYS,
@@ -975,7 +975,7 @@ export function generateSchema(
 	};
 	// A connector, and a flow (which places what it holds), sit at the top level only.
 	const childTypes = CANONICAL_TYPE_ORDER.filter(
-		(type) => type !== "connector" && !isPlacedByParent({ type }),
+		(type) => type !== "connector" && !isFlowDoc({ type }),
 	);
 	defs.GroupChildDoc = {
 		description:

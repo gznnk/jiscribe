@@ -289,6 +289,61 @@ describe("a flow under the existing ops", () => {
 		expect(JSON.stringify(doc)).toBe(json);
 	});
 
+	it("refuses to set through extra props what a flow works out, and sets the rest", () => {
+		const doc = flowDoc();
+		const json = JSON.stringify(doc);
+
+		expectRefused(
+			() => docOps.setExtraProps(doc, "flow-1", { height: 500 }),
+			/^flow-1 \("flow"\) has no height of its own to set/,
+		);
+		expectRefused(
+			() => docOps.setExtraProps(doc, "para", { width: 100 }),
+			/^para \("text"\) sits in a flow, which sets its width itself/,
+		);
+		expectRefused(
+			() =>
+				docOps.setExtraProps(doc, "para", {
+					textLayout: "label",
+					width: undefined,
+				}),
+			/^para \("text"\) sits in a flow, which sets its textLayout itself/,
+		);
+		expect(JSON.stringify(doc)).toBe(json);
+
+		expect(docOps.setExtraProps(doc, "flow-1", { padding: 10 })).toEqual([
+			"padding",
+		]);
+	});
+
+	it("refuses a replacement moving a flow's child off where it is stacked, and keeps one moving it across", () => {
+		const doc = flowDoc();
+		const box = docOps.getObject(doc, "box") as ObjectDoc & {
+			x: number;
+			y: number;
+		};
+
+		expectRefused(
+			() =>
+				docOps.replaceObject(doc, "box", {
+					...box,
+					y: box.y + 40,
+				} as ObjectDoc),
+			/^box \("rect"\) sits in a flow, which sets its y itself/,
+		);
+		docOps.replaceObject(doc, "box", {
+			...box,
+			x: box.x + 10,
+			width: 80,
+		} as ObjectDoc);
+
+		expect(readObject(doc, "box")).toMatchObject({
+			x: box.x + 10,
+			y: box.y,
+			width: 80,
+		});
+	});
+
 	it("deletes what a flow holds with it, and the connectors ending on what it held", () => {
 		const doc = flowDoc();
 

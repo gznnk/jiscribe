@@ -9,7 +9,7 @@ import {
 	DocOperationError,
 	type CanvasDoc,
 	type DocOps,
-	isPlacedByParent,
+	isFlowDoc,
 	type ObjectDoc,
 	type ObjectSummary,
 	type RemappedConnectorEnd,
@@ -52,7 +52,7 @@ const findFlowPlacedIds = (
 	const placedIds = new Set<string>();
 	for (const object of doc.root) {
 		const { children } = object as { children?: unknown };
-		if (isPlacedByParent(object) && Array.isArray(children)) {
+		if (isFlowDoc(object) && Array.isArray(children)) {
 			for (const child of children as ObjectDoc[]) {
 				placedIds.add(child.id);
 			}

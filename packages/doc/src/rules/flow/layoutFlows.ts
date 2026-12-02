@@ -1,5 +1,5 @@
 import { calcFlowLayout } from "./calcFlowLayout";
-import { isFittedToFlowWidth, isPlacedByParent } from "./flowPlacement";
+import { isFittedToFlowWidth, isFlowDoc } from "./flowPlacement";
 import { readFlowFrame } from "./readFlowFrame";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
@@ -148,7 +148,7 @@ export const layoutFlows = (
 	for (const [index, object] of doc.root.entries()) {
 		const record = object as ObjectRecord;
 		if (
-			!isPlacedByParent(record) ||
+			!isFlowDoc(record) ||
 			!holdsChildren(definitions.get(record.type)?.features)
 		) {
 			continue;

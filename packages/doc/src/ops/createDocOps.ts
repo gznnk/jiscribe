@@ -249,8 +249,9 @@ export type DocOps = {
 	 * Set the properties belonging to the type itself on one object (the callout's `tail`,
 	 * the container's `headerHeight`), and return the names written. One object at a time,
 	 * because these names belong to a single type.
-	 * Throws `DocOperationError` for a missing id, a name the type does not declare, or a
-	 * value the type rejects, having written nothing.
+	 * Throws `DocOperationError` for a missing id, a name the type does not declare, a name
+	 * a flow decides for the object (a flow's `height`, a text child's `width` /
+	 * `textLayout`), or a value the type rejects, having written nothing.
 	 */
 	setExtraProps(
 		doc: CanvasDoc,
@@ -263,8 +264,9 @@ export type DocOps = {
 	 * with. The replacement is held to what the parser keeps: the type's `validateDoc`,
 	 * `meta`, and the names the type holds, an unknown one being refused rather than left
 	 * for the next save to drop.
-	 * Throws `DocOperationError` for a missing id, a changed id or type, a group, or a
-	 * replacement those checks reject, having written nothing.
+	 * Throws `DocOperationError` for a missing id, a changed id or type, a group, a change to
+	 * a field a flow decides for the object (its place in the flow), or a replacement those
+	 * checks reject, having written nothing.
 	 */
 	replaceObject(doc: CanvasDoc, id: string, replacement: ObjectDoc): void;
 	/**

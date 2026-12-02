@@ -5,15 +5,25 @@ import { TextFeatures } from "../../model/objects/primitives/TextDoc";
 type PlacedObject = Readonly<{ type: string } & Record<string, unknown>>;
 
 /**
- * Whether the position of an object held by `parent` is the parent's to decide: true
- * for a flow, which stacks what it holds (layoutFlows). Such a child keeps the x it is
- * given within the flow but never its y, and a text keeps neither
- * ({@link isFittedToFlowWidth}). The one place the doc layer tells a flow by its type.
+ * Whether `object` is a flow, the type that stacks what it holds (layoutFlows). The one
+ * place the doc layer tells a flow by its type; a caller with a type table still checks
+ * that the table registers it.
  *
- * @param parent - The object directly holding the one asked about; undefined for an object at the root, whose position nothing decides. Asked of an object itself, the answer is whether it places what it holds
+ * @param object - The object asked about; only its `type` is read, so `{ type }` alone will do
+ */
+export const isFlowDoc = (object: PlacedObject): boolean =>
+	object.type === FlowFeatures.type;
+
+/**
+ * Whether the position of an object held by `parent` is the parent's to decide: true
+ * when the parent is a flow ({@link isFlowDoc}). Such a child keeps the x it is given
+ * within the flow but never its y, and a text keeps neither
+ * ({@link isFittedToFlowWidth}).
+ *
+ * @param parent - The object directly holding the one asked about, not that object itself; undefined for an object at the root, whose position nothing decides
  */
 export const isPlacedByParent = (parent: PlacedObject | undefined): boolean =>
-	parent?.type === FlowFeatures.type;
+	parent !== undefined && isFlowDoc(parent);
 
 /**
  * Whether a flow fits this child to the room inside its padding: a text, which the
@@ -29,26 +39,26 @@ export const isFittedToFlowWidth = (child: PlacedObject): boolean =>
 /**
  * The fields of `object` a flow decides, which a reader rewrites whatever the document
  * holds (layoutFlows): a flow's own `height`; for a flow's child, the vertical place —
- * `y`, or an ellipse's `cy` — and for a text child its `x`, `width` and `textLayout`
- * as well. A child that is moved whole — a group, a polyline or polygon, whose
- * vertical place is spread over what it holds or over its vertices — has none, its
- * fields being moved by the flow but also the author's. Answered from the fields the
- * object holds, without a type table.
+ * `y`, or an ellipse's `cy` — and for a text child its `x`, `width`, `textLayout` and
+ * `rotation` as well (the last removed, a text in a flow being unturned). A child that
+ * is moved whole — a group, a polyline or polygon, whose vertical place is spread over
+ * what it holds or over its vertices — has none, its fields being moved by the flow but
+ * also the author's. Answered from the fields the object holds, without a type table.
  *
- * @param object - The object asked about
- * @param parent - The object directly holding it; undefined for one at the root
+ * @param object - The object asked about; only its `type` and whether it holds `children`, `points` or `cy` are read
+ * @param parent - The object directly holding it, of which only `type` is read; undefined for one at the root
  * @returns The field names, a fresh array; empty for an object no flow places, a group, a polyline and a polygon
  */
 export const listFlowDecidedFields = (
 	object: PlacedObject,
 	parent: PlacedObject | undefined,
 ): string[] => {
-	const fields = isPlacedByParent(object) ? ["height"] : [];
+	const fields = isFlowDoc(object) ? ["height"] : [];
 	if (!isPlacedByParent(parent)) {
 		return fields;
 	}
 	if (isFittedToFlowWidth(object)) {
-		return [...fields, "x", "y", "width", "textLayout"];
+		return [...fields, "x", "y", "width", "textLayout", "rotation"];
 	}
 	if (Array.isArray(object.children) || Array.isArray(object.points)) {
 		return fields;

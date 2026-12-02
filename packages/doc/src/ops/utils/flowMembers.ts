@@ -2,9 +2,13 @@ import { rejectIds, visitObjects } from "./objectAccess";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import type { DocDefinitions } from "../../plugin/DocDefinitions";
-import { isPlacedByParent } from "../../rules/flow/flowPlacement";
+import {
+	isFlowDoc,
+	listFlowDecidedFields,
+} from "../../rules/flow/flowPlacement";
 import { holdsChildren } from "../../rules/tree/holdsChildren";
 import { readChildren } from "../../rules/tree/readChildren";
+import { DocOperationError } from "../errors";
 
 /** The objects the flows of a document hold, by id. */
 export type FlowMembers = {
@@ -22,8 +26,7 @@ export const isFlowObject = (
 	object: ObjectRecord,
 	definitions: DocDefinitions,
 ): boolean =>
-	isPlacedByParent(object) &&
-	holdsChildren(definitions.get(object.type)?.features);
+	isFlowDoc(object) && holdsChildren(definitions.get(object.type)?.features);
 
 /**
  * What the flows of `doc` hold. A flow sits at the root only, so the walk reads
@@ -95,5 +98,55 @@ export const rejectFlowMembers = (
 	rejectIds(
 		[...new Set(ids.filter((id) => members.memberIds.has(id)))],
 		reason,
+	);
+};
+
+/** The flow holding `id` directly, or undefined when no flow does. */
+const findFlowHolding = (
+	doc: CanvasDoc,
+	id: string,
+	definitions: DocDefinitions,
+): ObjectRecord | undefined =>
+	(doc.root as ObjectRecord[]).find(
+		(object) =>
+			isFlowObject(object, definitions) &&
+			readChildren(object, definitions).some((child) => child.id === id),
+	);
+
+/**
+ * Refuse a write naming fields of `object` that a flow decides (listFlowDecidedFields):
+ * a flow's `height`, and a child's place, and a text child's width, layout and rotation.
+ * (layoutFlows would put them back).
+ *
+ * @param doc - Read for the flow holding `object`; not modified
+ * @param object - The object the write is to, as it stands in `doc`
+ * @param fieldNames - The fields the write would set; names no flow decides pass
+ * @param definitions - Type table telling a registered flow (isFlowObject)
+ */
+export const rejectFlowDecidedFields = (
+	doc: CanvasDoc,
+	object: ObjectRecord,
+	fieldNames: readonly string[],
+	definitions: DocDefinitions,
+): void => {
+	const isFlow = isFlowObject(object, definitions);
+	const parent = findFlowHolding(doc, object.id, definitions);
+	if (!isFlow && parent === undefined) {
+		return;
+	}
+	const decidedFields = listFlowDecidedFields(object, parent);
+	const refusedFields = fieldNames.filter((name) =>
+		decidedFields.includes(name),
+	);
+	if (refusedFields.length === 0) {
+		return;
+	}
+	if (isFlowDoc(object) && refusedFields.includes("height")) {
+		throw new DocOperationError(
+			`${object.id} ("${object.type}") has no height of its own to set: its height is what its children stack up to`,
+		);
+	}
+	throw new DocOperationError(
+		`${object.id} ("${object.type}") sits in a flow, which sets its ${refusedFields.join(", ")} itself; change the flow instead`,
 	);
 };

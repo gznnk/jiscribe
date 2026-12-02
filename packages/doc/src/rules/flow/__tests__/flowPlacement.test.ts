@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
 	isFittedToFlowWidth,
+	isFlowDoc,
 	isPlacedByParent,
 	listFlowDecidedFields,
 } from "../flowPlacement";
@@ -9,8 +10,17 @@ import {
 const flow = { type: "flow", x: 0, y: 0, width: 400, children: [] };
 const group = { type: "group", children: [] };
 
+describe("isFlowDoc", () => {
+	it("is true for a flow and false for a group and any other type", () => {
+		expect(isFlowDoc(flow)).toBe(true);
+		expect(isFlowDoc({ type: "flow" })).toBe(true);
+		expect(isFlowDoc(group)).toBe(false);
+		expect(isFlowDoc({ type: "text" })).toBe(false);
+	});
+});
+
 describe("isPlacedByParent", () => {
-	it("is true for a flow and false for the root, a group and any other type", () => {
+	it("is true under a flow and false at the root, under a group and under any other type", () => {
 		expect(isPlacedByParent(flow)).toBe(true);
 		expect(isPlacedByParent(undefined)).toBe(false);
 		expect(isPlacedByParent(group)).toBe(false);
@@ -29,14 +39,16 @@ describe("isFittedToFlowWidth", () => {
 describe("listFlowDecidedFields", () => {
 	it("names a flow's height, wherever it sits", () => {
 		expect(listFlowDecidedFields(flow, undefined)).toEqual(["height"]);
+		expect(listFlowDecidedFields(flow, group)).toEqual(["height"]);
 	});
 
-	it("names a text child's place, width and layout", () => {
+	it("names a text child's place, width, layout and rotation", () => {
 		expect(listFlowDecidedFields({ type: "text", x: 0, y: 0 }, flow)).toEqual([
 			"x",
 			"y",
 			"width",
 			"textLayout",
+			"rotation",
 		]);
 	});
 

@@ -10,7 +10,7 @@ import { CANVAS_DOC_KEYS } from "../model/canvas/CanvasDoc";
 import { VIEW_DOC_KEYS, VIEW_PADDING_KEYS } from "../model/canvas/ViewDoc";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
 import type { ObjectDocValidatorRegistry } from "../registries/ObjectDocValidatorRegistry";
-import { isPlacedByParent } from "../rules/flow/flowPlacement";
+import { isFlowDoc } from "../rules/flow/flowPlacement";
 import { validateViewDoc } from "../validators/canvas/validateViewDoc";
 import { validateMetaFields } from "../validators/fieldGroups/validateMetaFields";
 
@@ -75,7 +75,7 @@ const validateNodePlace = (
 	registry: ObjectDocValidatorRegistry,
 ): SemanticDiagnostic[] => {
 	const type = o.type as string;
-	if (!place.isAtRoot && isPlacedByParent({ type })) {
+	if (!place.isAtRoot && isFlowDoc({ type })) {
 		return [
 			{
 				path,
@@ -183,7 +183,7 @@ function validateObjectNode(
 			// once the document is known to load. An empty flow is a flow.
 			const childPlace: NodePlace = {
 				isAtRoot: false,
-				isInFlow: place.isInFlow || isPlacedByParent({ type: o.type }),
+				isInFlow: place.isInFlow || isFlowDoc({ type: o.type }),
 			};
 			(o.children as unknown[]).forEach((child, i) => {
 				const childPath = `${path}.children[${i}]`;

@@ -184,6 +184,63 @@ describe("layoutFlows", () => {
 		}
 	});
 
+	it("puts on the grid a child already stacked where it belongs but off the grid", () => {
+		const doc = flowDoc(() => ({ x: 0, y: 0 }));
+		readObject(doc, "flow-1").children = [
+			{
+				id: "box",
+				type: "rect",
+				x: 100.123456,
+				y: CONTENT_TOP,
+				width: 100,
+				height: 60,
+			},
+		];
+
+		const laidOut = layoutFlows(doc, definitions);
+
+		expect(readObject(laidOut, "box")).toMatchObject({
+			x: roundDocCoordinate(100.123456),
+			y: CONTENT_TOP,
+		});
+	});
+
+	it("leaves no float's tail on a child moved by a distance on the grid", () => {
+		// -2047.99 + 2101.99 comes to 53.99999999999977 in floating point
+		const doc = flowDoc(() => ({ x: 0, y: 0 }));
+		readObject(doc, "flow-1").children = [
+			{ id: "box", type: "rect", x: 100, y: -2047.99, width: 100, height: 60 },
+		];
+
+		const laidOut = layoutFlows(doc, definitions);
+
+		expect(readObject(laidOut, "box").y).toBe(CONTENT_TOP);
+	});
+
+	it("moves every vertex of a child by one distance on the grid, keeping its shape where the stack lands off the grid", () => {
+		// The polyline lands at 54 + 10.00025 + 16: rounding each vertex after an unrounded
+		// move takes 80.00025 down and 1080.00035 up, widening the gap between them a step
+		const doc = flowDoc(() => ({ x: 0, y: 0 }));
+		readObject(doc, "flow-1").children = [
+			{ id: "box", type: "rect", x: 100, y: 0, width: 100, height: 10.00025 },
+			{
+				id: "line",
+				type: "polyline",
+				points: [
+					{ x: 100, y: 0 },
+					{ x: 200, y: 1000.0001 },
+				],
+			},
+		];
+
+		const laidOut = layoutFlows(doc, definitions);
+
+		const [first, second] = readObject(laidOut, "line").points as {
+			y: number;
+		}[];
+		expect(roundDocCoordinate(second.y - first.y)).toBe(1000.0001);
+	});
+
 	it("changes nothing on a second run, handing the same document back", () => {
 		const laidOut = layoutFlows(
 			flowDoc((index) => ({ x: 33.3333333, y: index * 17.77777 })),

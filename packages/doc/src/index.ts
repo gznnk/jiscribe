@@ -49,8 +49,8 @@ export type { ObjectFeatures } from "./model/objects/types/ObjectFeatures";
 export { readChildren } from "./rules/tree/readChildren";
 // The flow: a column stacking its children top to bottom, whose height and whose
 // children's places a reader works out (layoutFlows) rather than reads from the file.
-// isPlacedByParent and listFlowDecidedFields answer, without a type table, which
-// objects and which fields that working-out rewrites.
+// isFlowDoc, isPlacedByParent, isFittedToFlowWidth and listFlowDecidedFields answer,
+// without a type table, which objects and which fields that working-out rewrites.
 export type { FlowDoc } from "./model/objects/primitives/FlowDoc";
 export {
 	FLOW_DEFAULT_GAP,
@@ -62,6 +62,7 @@ export {
 export { layoutFlows } from "./rules/flow/layoutFlows";
 export {
 	isFittedToFlowWidth,
+	isFlowDoc,
 	isPlacedByParent,
 	listFlowDecidedFields,
 } from "./rules/flow/flowPlacement";

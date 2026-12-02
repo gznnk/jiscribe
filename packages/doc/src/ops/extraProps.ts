@@ -1,5 +1,6 @@
 import { DocOperationError } from "./errors";
 import { applyExtraProps, declaresExtraKey } from "./utils/extraFields";
+import { rejectFlowDecidedFields } from "./utils/flowMembers";
 import { requireObject } from "./utils/objectAccess";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
@@ -66,7 +67,9 @@ const collectStaleLayoutKeys = (
  * @returns The property names written, in the order `props` lists them, minus any the
  *   write itself made meaningless ({@link collectStaleLayoutKeys})
  * @throws {@link DocOperationError} when the id is missing, when a name is not one the
- *   type declares, or when the result fails the type's own `validateDoc`
+ *   type declares, when a name is one a flow decides for the object (a flow's `height`, a
+ *   text child's `width` / `textLayout`; rejectFlowDecidedFields), or when the result
+ *   fails the type's own `validateDoc`
  */
 export const setExtraProps = (
 	doc: CanvasDoc,
@@ -81,6 +84,13 @@ export const setExtraProps = (
 			`object "${id}" has type "${object.type}", which is not registered`,
 		);
 	}
+
+	rejectFlowDecidedFields(
+		doc,
+		object,
+		Object.keys(extraProps).filter((name) => extraProps[name] !== undefined),
+		definitions,
+	);
 
 	const candidate: ObjectRecord = { ...object };
 	const written = applyExtraProps(

@@ -1,4 +1,5 @@
 import { DocOperationError } from "./errors";
+import { rejectFlowDecidedFields } from "./utils/flowMembers";
 import { requireObject } from "./utils/objectAccess";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
@@ -24,7 +25,9 @@ import { validateMetaFields } from "../validators/fieldGroups/validateMetaFields
  * @param definitions - Type table deciding which objects' children the lookup descends into
  * @throws {@link DocOperationError} for a missing id, a replacement whose id or type
  *   differs, an object holding children (ObjectFeatures.children; they carry ids of their
- *   own), a type the definitions do not know, or any diagnostic the checks above raise
+ *   own), a replacement changing a field a flow decides for the object (its place in the
+ *   flow; rejectFlowDecidedFields), a type the definitions do not know, or any diagnostic
+ *   the checks above raise
  */
 export const replaceObject = (
 	doc: CanvasDoc,
@@ -49,6 +52,17 @@ export const replaceObject = (
 			`cannot replace ${object.type} "${id}" wholesale: its children carry ids of their own, so edit them through the ops by those ids`,
 		);
 	}
+	const replacementRecord = replacement as ObjectDoc & Record<string, unknown>;
+	rejectFlowDecidedFields(
+		doc,
+		object,
+		[...new Set([...Object.keys(object), ...Object.keys(replacement)])].filter(
+			(name) =>
+				JSON.stringify(object[name]) !==
+				JSON.stringify(replacementRecord[name]),
+		),
+		definitions,
+	);
 	const keyDeclaration = validatorRegistry.getKeyDeclaration(object.type);
 	if (keyDeclaration === undefined) {
 		throw new DocOperationError(

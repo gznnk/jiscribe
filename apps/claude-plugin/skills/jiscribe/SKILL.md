@@ -3,7 +3,7 @@ name: jiscribe
 description: Use when creating or editing a Jiscribe canvas diagram — a .jis / .jiscribe file, or a flowchart, architecture diagram, sticky-note board or chart the user wants drawn on a Jiscribe canvas.
 ---
 
-<!-- jiscribe guide 0.12.2+e166cf1c -->
+<!-- jiscribe guide 0.12.2+f7f9c338 -->
 
 # Drawing on a Jiscribe canvas
 
@@ -174,8 +174,10 @@ longer) the ones after it move down. Each paragraph is a `text`, a table is a
 - These worked-out values are written into the file and worked out again
   whenever it is read. Moving a child changes its `x` alone; aligning,
   distributing, laying out, restacking or regrouping what a flow holds is
-  refused, and so is turning or resizing a `text` in it. Resize a flow by its
-  `width`; move it and its children move with it.
+  refused, and so is turning or resizing a `text` in it, or setting through
+  `set_extra_props` a value the flow works out (its `height`, a `text`'s
+  `width` or `textLayout`). Resize a flow by its `width`; move it and its
+  children move with it.
 - A flow sits at the top level only. Its children may be anything but a
   connector, another flow or a `markdown` card, at any depth. A connector may
   run to a child, never to the flow itself.
