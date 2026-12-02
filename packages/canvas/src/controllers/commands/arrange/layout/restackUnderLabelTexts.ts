@@ -6,11 +6,11 @@ import type { ConnectorUnderLabelText } from "@jiscribe/doc/rules/text/label/cal
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import {
-	type GroupState,
-	isGroupState,
-} from "../../../../states/objects/primitives/group/GroupState";
+	isParentState,
+	type ParentState,
+} from "../../../../states/objects/base/ParentState";
 
-/** The object's id followed by the ids of the groups holding it, innermost first. */
+/** The object's id followed by the ids of the parents holding it, innermost first. */
 const listPathFrom = (
 	id: string,
 	objects: Record<string, ObjectState>,
@@ -33,9 +33,9 @@ const listPathFrom = (
  * behind it, reads over the line.
  *
  * @param rootIds - The canvas's root ids, as the layout found them
- * @param objects - Written in place: a group whose children were restacked is replaced by one with the new `childIds`
+ * @param objects - Written in place: a parent whose children were restacked is replaced by one with the new `childIds`
  * @param connectors - The connectors to restack, with the owners each runs under the caption of (listConnectorsUnderLabelText)
- * @returns The new root ids (`rootIds` itself when nothing at the root moved), the ids of the groups rewritten, and the ids of the connectors moved
+ * @returns The new root ids (`rootIds` itself when nothing at the root moved), the ids of the parents rewritten, and the ids of the connectors moved
  */
 export const restackUnderLabelTexts = (
 	rootIds: string[],
@@ -46,7 +46,7 @@ export const restackUnderLabelTexts = (
 	restackedGroupIds: string[];
 	restackedConnectorIds: string[];
 } => {
-	// Keyed by the parent group's id, the root under undefined.
+	// Keyed by the parent's id, the root under undefined.
 	const requestsByParentId = new Map<
 		string | undefined,
 		RestackBeneathRequest[]
@@ -77,12 +77,12 @@ export const restackUnderLabelTexts = (
 			continue;
 		}
 		const parent = objects[parentId];
-		if (!isGroupState(parent)) {
+		if (!isParentState(parent)) {
 			continue;
 		}
 		const { orderedIds, movedIds } = restackBeneath(parent.childIds, requests);
 		if (movedIds.length > 0) {
-			const restacked: GroupState = { ...parent, childIds: orderedIds };
+			const restacked: ParentState = { ...parent, childIds: orderedIds };
 			objects[parentId] = restacked;
 			restackedGroupIds.push(parentId);
 			restackedConnectorIds.push(...movedIds);

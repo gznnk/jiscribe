@@ -1,4 +1,5 @@
-﻿import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
+﻿import type { ParentState } from "../../../states/objects/base/ParentState";
+import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import { createMultiSelectGroup } from "../../selection/readers/createMultiSelectGroup";
 import { closeStencilPopups } from "../../utils/closeStencilPopups";
 import type { ExecutableCommand } from "../CommandTypes";
@@ -49,13 +50,13 @@ export const UngroupCommand: ExecutableCommand = {
 			// Replace group with its children in the appropriate list
 			if (parentId != null) {
 				// Group is inside another group: update parent's childIds
-				const parent = updatedObjects[parentId] as GroupState;
+				const parent = updatedObjects[parentId] as ParentState;
 				updatedObjects[parentId] = {
 					...parent,
 					childIds: parent.childIds.flatMap((id) =>
 						id === groupId ? childIds : [id],
 					),
-				} as GroupState;
+				} as ParentState;
 			} else {
 				// Group is at root: update rootIds
 				updatedRootIds = updatedRootIds.flatMap((id) =>

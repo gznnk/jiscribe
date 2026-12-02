@@ -28,19 +28,16 @@ describe("readChildren", () => {
 	});
 
 	it("reads nothing out of a known type carrying a `children` field it does not declare", () => {
+		// Through presetDefinitions: a plugin's type may not name `children` at all
+		// (checkPluginObjectDefinition).
 		const definitions = resolveDocDefinitions({
-			plugins: [
-				{
-					id: "cards",
-					objects: {
-						card: {
-							features: { type: "card", geometry: "rect" },
-							extraKeys: ["children"],
-							validateDoc: () => [],
-						},
-					},
+			presetDefinitions: {
+				card: {
+					features: { type: "card", geometry: "rect" },
+					extraKeys: ["children"],
+					validateDoc: () => [],
 				},
-			],
+			},
 		});
 
 		expect(readChildren(holding("card", [rect("a")]), definitions)).toEqual([]);

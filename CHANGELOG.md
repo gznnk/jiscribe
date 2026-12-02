@@ -505,7 +505,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 - **`ObjectFeatures.children`: a type declares that it holds child objects.**
   Its objects keep them in a `children` array, and the walks over the object
   tree — the parser's checks, the doc-ops' id lookup, deletion and settling of
-  groups, doc-tools' diagnostics — read the declaration to decide where to
+  groups, doc-tools' diagnostics, the canvas's loading of a document and its
+  paste check — read the declaration to decide where to
   descend, rather than the type name `"group"`. The group declares it. Only a
   built-in type may: a plugin's declaring it is refused when the definitions are
   resolved (`resolveDocDefinitions`, `<Canvas plugins>`), so the group cannot be
@@ -518,6 +519,14 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   type with no box of its own takes it from the children it holds, which only a
   built-in type can (`ObjectFeatures.children`); such a plugin is refused when
   the definitions are resolved, as one declaring `children` is.
+- **Breaking: a plugin's type can no longer name `children` or `childIds` in
+  its `extraKeys`.** They are the names the core keeps child objects under, in
+  the document and in the canvas state, where a state holding a `childIds`
+  array is taken for a parent; such a plugin is refused when the definitions
+  are resolved, in the parser and in `<Canvas>` alike.
+- **A paste carrying `childIds` on an object whose type does not declare
+  children is refused,** as a paste naming a child it does not carry already
+  was. The declaration is the canvas's own, never one the pasted data carries.
 - **Breaking: `collectDocImageSources` takes the type table as its second
   argument** (type → `ObjectDocDefinition`, such as `standardObjectDocDefinitions`),
   to know which objects hold children to look into; `readChildren` takes the same.

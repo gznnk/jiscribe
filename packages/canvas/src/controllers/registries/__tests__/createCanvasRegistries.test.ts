@@ -344,6 +344,26 @@ describe("createCanvasRegistries", () => {
 			);
 		});
 
+		it.each(["children", "childIds"])(
+			'throws when a plugin\'s object type declares "%s" in extraKeys',
+			(childFieldName) => {
+				const stackPlugin: CanvasPlugin = {
+					id: "stacks",
+					objects: {
+						column: {
+							...buildFakeDefinition("column"),
+							extraKeys: [childFieldName],
+						},
+					},
+				};
+				expect(() =>
+					createCanvasRegistries({ plugins: [stackPlugin] }),
+				).toThrow(
+					`ObjectDocDefinition "column": a plugin's type cannot declare "${childFieldName}" in extraKeys, the name the core keeps child objects under`,
+				);
+			},
+		);
+
 		it("registers a plugin's commands after the built-in set", () => {
 			const registries = createCanvasRegistries({
 				plugins: [{ id: "cell-plugin", commands: [buildFakeCommand("cell")] }],

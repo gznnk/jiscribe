@@ -5,15 +5,17 @@ import { isValidConnectorState } from "../../../../states/objects/connector/vali
 import { isValidGroupState } from "../../../../states/objects/primitives/group/validateGroupState";
 import { isValidRectState } from "../../../../states/objects/primitives/rect/validateRectState";
 import { createObjectStateValidatorRegistry } from "../../../../states/registry/ObjectStateValidatorRegistry";
+import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { isClipboardData as isClipboardDataRaw } from "../ClipboardData";
 
 // This suite drives the validator registry directly (clear/register per case,
 // including the empty-registry case), so it owns a fresh local instance and binds
-// it into the `isClipboardData` wrapper below.
+// it into the `isClipboardData` wrapper below. The declarations are the built-in ones.
 const objectStateValidatorRegistry = createObjectStateValidatorRegistry();
+const { objectMapper } = createTestRegistries();
 
 const isClipboardData = (value: unknown): boolean =>
-	isClipboardDataRaw(value, objectStateValidatorRegistry);
+	isClipboardDataRaw(value, objectStateValidatorRegistry, objectMapper);
 
 // The `body` slot is part of a rect's normal form — the mapper materializes it
 // for every rect — so a copied one always carries it (issue #235).
@@ -176,6 +178,33 @@ describe("isClipboardData", () => {
 
 		it("a group with empty childIds is false", () => {
 			const data = baseClipboard({ g1: group("g1", []) }, ["g1"]);
+			expect(isClipboardData(data)).toBe(false);
+		});
+	});
+
+	describe("childIds only on a type declaring children", () => {
+		it("is false for a rect carrying childIds, whose type declares none", () => {
+			// The rect validator lets the extra key through; downstream code would
+			// take the rect for a parent and walk into r2.
+			const objects = {
+				r1: { ...rect("r1"), childIds: ["r2"] },
+				r2: rect("r2"),
+			};
+			const data = baseClipboard(objects, ["r1"]);
+			expect(isClipboardData(data)).toBe(false);
+		});
+
+		it("is false for a rect carrying childIds and features claiming children", () => {
+			// The declaration is read from the canvas's registry, not from the data.
+			const objects = {
+				r1: {
+					...rect("r1"),
+					features: { type: "rect", geometry: "rect", children: true },
+					childIds: ["r2"],
+				},
+				r2: rect("r2"),
+			};
+			const data = baseClipboard(objects, ["r1"]);
 			expect(isClipboardData(data)).toBe(false);
 		});
 	});

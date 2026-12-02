@@ -1,8 +1,11 @@
 import { isArray, isObject, isString } from "@jiscribe/basic-validators";
+import { holdsChildren } from "@jiscribe/doc/rules/tree/holdsChildren";
 import type { Point } from "@jiscribe/geometry";
 import { isPoint } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { isParentState } from "../../../states/objects/base/ParentState";
+import type { ObjectMapperRegistry } from "../../../states/registry/ObjectMapperRegistry";
 import type { ObjectStateValidatorRegistry } from "../../../states/registry/ObjectStateValidatorRegistry";
 
 /**
@@ -31,15 +34,19 @@ export type ClipboardData = {
 
 /**
  * Type guard for {@link ClipboardData}. Treats the value as untrusted input and validates
- * type, version, per-object schema, key↔id consistency, referential self-containment, and
- * acyclicity of group childIds before accepting it.
+ * type, version, per-object schema, key↔id consistency, `childIds` only on a type
+ * declaring children, referential self-containment, and acyclicity of childIds before
+ * accepting it.
  *
- * `objectStateValidator` is the canvas's per-type state validator registry, passed
+ * `objectStateValidator` and `objectMapper` are the canvas's own registries, passed
  * in so this untrusted-input guard reads no module-level singleton (#165).
+ * `objectMapper` is read for each type's declaration (holdsChildren), never the
+ * `features` a pasted object carries.
  */
 export const isClipboardData = (
 	value: unknown,
 	objectStateValidator: ObjectStateValidatorRegistry,
+	objectMapper: ObjectMapperRegistry,
 ): value is ClipboardData => {
 	if (!isObject(value)) {
 		return false;
@@ -76,6 +83,11 @@ export const isClipboardData = (
 		if (!objectStateValidator.validate(o.type, o)) {
 			return false;
 		}
+		// Downstream code takes any state holding a `childIds` array for a parent
+		// (isParentState), and a per-type validator lets unknown keys through.
+		if ("childIds" in o && !holdsChildren(objectMapper.getFeatures(o.type))) {
+			return false;
+		}
 		// `objects` is a map keyed by id (CopyCommand). childIds / endpoint owner /
 		// rootIds resolve references by object id, so self-containment (below) does not hold
 		// unless the key matches the id. Reject tampered data where key ≠ id here.
@@ -90,7 +102,7 @@ export const isClipboardData = (
 	}
 
 	// Referential integrity (self-containment): the clipboard is untrusted input (any app can write it).
-	// As with rootIds, verify that group childIds and connector endpoint owner.id are closed within
+	// As with rootIds, verify that childIds and connector endpoint owner.id are closed within
 	// the `objects` key set. Letting these through could trigger cloneObjects' id-remap fallback
 	// (`?? id`) on the untrusted path, causing a reference hijack that pulls existing objects on the
 	// destination canvas in as children of a new group or as connection targets.
@@ -111,7 +123,7 @@ export const isClipboardData = (
 };
 
 /**
- * Verifies that all group childIds and connector endpoint owner.id values are closed
+ * Verifies that all childIds and connector endpoint owner.id values are closed
  * within the `objects` key set (= the objects it itself contains).
  * Per-type validity of each object is already verified before this call, so here we only
  * check the existence of referenced targets.
@@ -123,9 +135,8 @@ function isSelfContained(
 	for (const obj of Object.values(objects)) {
 		const o = obj as Record<string, unknown>;
 
-		if (o.type === "group") {
-			const childIds = o.childIds as string[];
-			if (!childIds.every((childId) => objectKeys.has(childId))) {
+		if (isParentState(o)) {
+			if (!o.childIds.every((childId) => objectKeys.has(childId))) {
 				return false;
 			}
 		} else if (o.type === "connector") {
@@ -144,7 +155,7 @@ function isSelfContained(
 }
 
 /**
- * Verifies that the graph formed by group childIds is acyclic (a DAG).
+ * Verifies that the graph formed by childIds is acyclic (a DAG).
  * Existence of referenced targets is already verified by isSelfContained, so here we only
  * check for cycles. Reaching a node that is currently being visited (VISITING) again is treated
  * as a cycle. Since each node is not revisited after being finalized (VISITED), the validation
@@ -164,15 +175,15 @@ function isAcyclicChildIds(objects: Record<string, unknown>): boolean {
 			return false; // reached a node still being visited = cycle
 		}
 
-		const obj = objects[id] as Record<string, unknown> | undefined;
-		// non-group (or unknown id) is treated as a leaf with no children
-		if (!obj || obj.type !== "group") {
+		const obj = objects[id];
+		// an object holding no childIds array (or an unknown id) is a leaf
+		if (!isParentState(obj)) {
 			states.set(id, VISITED);
 			return true;
 		}
 
 		states.set(id, VISITING);
-		for (const childId of obj.childIds as string[]) {
+		for (const childId of obj.childIds) {
 			if (!visit(childId)) {
 				return false;
 			}

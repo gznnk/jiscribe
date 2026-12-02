@@ -1,4 +1,7 @@
-﻿import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
+﻿import {
+	isParentState,
+	type ParentState,
+} from "../../../states/objects/base/ParentState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { EMPTY_SELECTION } from "../../selection/CanvasSelection";
@@ -111,7 +114,7 @@ const deleteSelectedObjects = (
 	state: CanvasControllerState,
 	registries: ICanvasRegistries,
 ): CanvasControllerState => {
-	// Collect the IDs to delete (for groups, recursively include descendants)
+	// Collect the IDs to delete (for parents, recursively include descendants)
 	const idsToDelete = new Set<string>();
 
 	// idsToDelete also serves as the visited set. Since the id is added before
@@ -124,8 +127,8 @@ const deleteSelectedObjects = (
 		}
 		idsToDelete.add(id);
 		const obj = state.objects[id];
-		if (obj?.type === "group") {
-			for (const childId of (obj as GroupState).childIds) {
+		if (isParentState(obj)) {
+			for (const childId of obj.childIds) {
 				collectIds(childId);
 			}
 		}
@@ -154,12 +157,11 @@ const deleteSelectedObjects = (
 		const obj = state.objects[id];
 		if (obj?.parentId != null && !idsToDelete.has(obj.parentId)) {
 			const parent = updatedObjects[obj.parentId];
-			if (parent?.type === "group") {
-				const groupParent = parent as GroupState;
+			if (isParentState(parent)) {
 				updatedObjects[obj.parentId] = {
-					...groupParent,
-					childIds: groupParent.childIds.filter((childId) => childId !== id),
-				} as GroupState;
+					...parent,
+					childIds: parent.childIds.filter((childId) => childId !== id),
+				} as ParentState;
 			}
 		}
 	}

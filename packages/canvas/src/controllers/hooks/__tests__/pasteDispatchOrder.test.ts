@@ -81,12 +81,14 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 			clipA,
 			dispatch,
 			registries.objectStateValidator,
+			registries.objectMapper,
 		);
 		const secondPaste = enqueueClipboardPaste(
 			pasteChain,
 			clipB,
 			dispatch,
 			registries.objectStateValidator,
+			registries.objectMapper,
 		);
 
 		// the second paste does not read the clipboard until the first dispatch completes
@@ -125,12 +127,14 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 			null,
 			dispatch,
 			registries.objectStateValidator,
+			registries.objectMapper,
 		);
 		const secondPaste = enqueueClipboardPaste(
 			pasteChain,
 			clipB,
 			dispatch,
 			registries.objectStateValidator,
+			registries.objectMapper,
 		);
 
 		firstRead.reject(new Error("clipboard permission denied"));
@@ -161,6 +165,7 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 				clip,
 				dispatch,
 				registries.objectStateValidator,
+				registries.objectMapper,
 			),
 		);
 

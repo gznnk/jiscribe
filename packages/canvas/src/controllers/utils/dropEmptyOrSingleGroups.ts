@@ -3,9 +3,10 @@ import { collectCowChangedKeys, copyObjectsRecord } from "./cowObjects";
 import type { ConnectorRouteRegistries } from "./VisualExtentRegistries";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import {
-	isGroupState,
-	type GroupState,
-} from "../../states/objects/primitives/group/GroupState";
+	isParentState,
+	type ParentState,
+} from "../../states/objects/base/ParentState";
+import { isGroupState } from "../../states/objects/primitives/group/GroupState";
 import type { CanvasControllerState } from "../CanvasTypes";
 import { createMultiSelectGroup } from "../selection/readers/createMultiSelectGroup";
 
@@ -119,13 +120,13 @@ export const dropEmptyOrSingleGroups = (
 			return;
 		}
 		const parent = objects[parentId];
-		if (!isGroupState(parent)) {
+		if (!isParentState(parent)) {
 			return;
 		}
 		objects[parentId] = {
 			...parent,
 			childIds: replace(parent.childIds),
-		} as GroupState;
+		} as ParentState;
 		pendingIds.add(parentId);
 	};
 

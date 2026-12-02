@@ -135,7 +135,9 @@ with no config gives the default configuration: every built-in type and nothing 
   construction**, in the parser and in `<Canvas>` alike. `children` says the type
   holds child objects in a `children` array, which the walks over the object tree
   descend into; `"none"` says it has no box of its own and takes one from its
-  children. Holding children is open to the built-in types only.
+  children. Holding children is open to the built-in types only. So are the
+  field names the core keeps children under: a plugin's type naming `children`
+  or `childIds` in its `extraKeys` throws the same way.
 - **A shared key binding is resolved by `canExecute`, contributed commands
   first.** Several commands may claim the same keystroke; it goes to the first one
   that reports itself available, and to the browser when none does. Commands a

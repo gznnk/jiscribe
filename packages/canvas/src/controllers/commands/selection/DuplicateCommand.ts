@@ -1,5 +1,5 @@
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
+import type { ParentState } from "../../../states/objects/base/ParentState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { computeDuplicateOffset } from "./utils/computeDuplicateOffset";
 import { collectConnectorsAttachedToSelection } from "../../selection/readers/collectConnectorsAttachedToSelection";
@@ -108,7 +108,7 @@ export const DuplicateCommand: ExecutableCommand = {
 			}
 
 			// Insert the new objects into the parent group's childIds (right after the last selected position)
-			const parentGroup = mergedObjects[targetGroupId] as GroupState;
+			const parentGroup = mergedObjects[targetGroupId] as ParentState;
 			const childIds = [...parentGroup.childIds];
 			const selectedSet = new Set(selectedIds);
 			const lastSelectedIndex = childIds.reduce(
@@ -119,7 +119,7 @@ export const DuplicateCommand: ExecutableCommand = {
 			mergedObjects[targetGroupId] = {
 				...parentGroup,
 				childIds,
-			} as GroupState;
+			} as ParentState;
 			// Connectors are never children of a group, so add the duplicated ones to the top-level rootIds
 			if (newConnectorIds.length > 0) {
 				updatedRootIds = [...state.rootIds, ...newConnectorIds];

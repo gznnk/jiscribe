@@ -1,9 +1,9 @@
 import { isArray, isObject } from "@jiscribe/basic-validators";
 import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
 import { ConnectorFeatures } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import type { GroupDoc } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
-import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
+import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
 
+import { readChildDocs } from "./readChildDocs";
 import { readEndpointOwnerId } from "../../utils/readEndpointOwnerId";
 import type {
 	OpaqueObjectLoadedPlace,
@@ -54,22 +54,23 @@ const resolveAfterId = (
  * it would leave the document with a dangling reference the parser rejects.
  *
  * @param root - The rebuilt root, fresh from `canvasToDoc`, since it is spliced
- *   in place; every group in it must carry a `children` array
+ *   in place; every object in it of a type `isParentType` accepts must carry a
+ *   `children` array
  * @param placements - The state's opaque objects, in document order; objects
  *   that go back to the same point keep that order
+ * @param isParentType - Whether a type holds children (see readChildDocs)
  * @returns `root`, now holding the opaque objects
  */
 export const restoreOpaqueObjects = (
 	root: ObjectDoc[],
 	placements: readonly OpaqueObjectPlacement[],
+	isParentType: (type: ObjectType) => boolean,
 ): ObjectDoc[] => {
 	const presentIds = new Set<string>();
 	const indexTree = (children: readonly ObjectDoc[]): void => {
 		children.forEach((child) => {
 			presentIds.add(child.id);
-			if (child.type === GroupFeatures.type) {
-				indexTree((child as GroupDoc).children);
-			}
+			indexTree(readChildDocs(child, isParentType));
 		});
 	};
 	indexTree(root);

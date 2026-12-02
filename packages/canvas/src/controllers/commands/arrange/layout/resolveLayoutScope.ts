@@ -12,6 +12,7 @@ import {
 import { measureObjectBounds } from "./measureObjectBounds";
 import { resolveConnectorLabelBox } from "../../../../rendering/objects/connector/geometry/label/connectorLabelLayout";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
+import { isParentState } from "../../../../states/objects/base/ParentState";
 import {
 	type ConnectorState,
 	hasConnectorLabelText,
@@ -39,8 +40,8 @@ type SelfLoop = { connectorId: string; ownerId: string };
 export const MIN_LAYOUT_NODES = 2;
 
 /**
- * Every connector of the canvas, the root's first and then each group's children,
- * a group before what it holds, so the order never depends on insertion into `objects`.
+ * Every connector of the canvas, the root's first and then each parent's children,
+ * a parent before what it holds, so the order never depends on insertion into `objects`.
  */
 export const collectConnectorsInTreeOrder = (
 	state: CanvasControllerState,
@@ -51,7 +52,7 @@ export const collectConnectorsInTreeOrder = (
 			const object = state.objects[id];
 			if (isConnectorState(object)) {
 				connectors.push(object);
-			} else if (isGroupState(object)) {
+			} else if (isParentState(object)) {
 				visit(object.childIds);
 			}
 		}
@@ -60,14 +61,14 @@ export const collectConnectorsInTreeOrder = (
 	return connectors;
 };
 
-/** Every object's id in tree order: the root's back to front, a group before what it holds. */
+/** Every object's id in tree order: the root's back to front, a parent before what it holds. */
 const listIdsInTreeOrder = (state: CanvasControllerState): string[] => {
 	const ids: string[] = [];
 	const visit = (siblingIds: readonly string[]): void => {
 		for (const id of siblingIds) {
 			ids.push(id);
 			const object = state.objects[id];
-			if (isGroupState(object)) {
+			if (isParentState(object)) {
 				visit(object.childIds);
 			}
 		}
@@ -126,7 +127,7 @@ const toCandidates = (
 			: [{ id, bounds, kind: "containerShape", titleHeight }];
 	});
 
-/** The ids sharing the object's parent: the group's children, or the root's objects. */
+/** The ids sharing the object's parent: the parent's children, or the root's objects. */
 const listSiblingIds = (
 	object: ObjectState,
 	state: CanvasControllerState,
@@ -135,7 +136,7 @@ const listSiblingIds = (
 		return state.rootIds;
 	}
 	const parent = state.objects[object.parentId];
-	return isGroupState(parent) ? parent.childIds : [];
+	return isParentState(parent) ? parent.childIds : [];
 };
 
 /**

@@ -205,10 +205,37 @@ describe("resolveDocDefinitions: what only a built-in type may declare", () => {
 		);
 	});
 
-	it("accepts the built-in group, which declares both", () => {
-		expect(
-			resolveDocDefinitions(undefined).get("group")?.features,
-		).toMatchObject({ geometry: "none", children: true });
+	it.each(["children", "childIds"])(
+		'refuses a plugin\'s type declaring "%s" in extraKeys',
+		(childFieldName) => {
+			expect(() =>
+				resolveDocDefinitions({
+					plugins: [
+						{
+							id: "stacks",
+							objects: {
+								column: {
+									...shapeDefinition({}),
+									extraKeys: ["caption", childFieldName],
+								},
+							},
+						},
+					],
+				}),
+			).toThrow(
+				`ObjectDocDefinition "column": a plugin's type cannot declare "${childFieldName}" in extraKeys, the name the core keeps child objects under`,
+			);
+		},
+	);
+
+	it("accepts the built-in group, which declares all three", () => {
+		const groupDefinition = resolveDocDefinitions(undefined).get("group");
+
+		expect(groupDefinition?.features).toMatchObject({
+			geometry: "none",
+			children: true,
+		});
+		expect(groupDefinition?.extraKeys).toContain("children");
 	});
 
 	it("accepts both from presetDefinitions, which are not a plugin's", () => {
