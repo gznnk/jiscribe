@@ -1047,11 +1047,34 @@ describe("parse: the staged pipeline", () => {
 				"with a rotation that is not a number",
 				group("g1", [rect("r3")], { rotation: "30" }),
 			],
-			["with no id, emptied", { type: "group", children: [] }],
+			[
+				"with no id, emptied by the strip",
+				{ type: "group", children: [{ type: "hexagram" }] },
+			],
 		])("still refuses a group %s as a structure error", (_, corruptGroup) => {
 			expect(
 				parse(text(validDoc([rect("r1"), rect("r2"), corruptGroup]))).kind,
 			).toBe("structure-error");
+		});
+
+		it("refuses a connector ending on a group the strip emptied, as on any group", () => {
+			const result = parse(
+				text(
+					validDoc([
+						rect("r1"),
+						{ id: "g1", type: "group", children: [{ type: "hexagram" }] },
+						{
+							id: "c1",
+							type: "connector",
+							points: [],
+							source: { owner: { id: "r1" }, anchor: { kind: "center" } },
+							target: { owner: { id: "g1" }, anchor: { kind: "center" } },
+						},
+					]),
+				),
+			);
+
+			expect(result.kind).toBe("semantic-error");
 		});
 	});
 

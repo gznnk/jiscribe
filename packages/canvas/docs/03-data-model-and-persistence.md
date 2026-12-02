@@ -134,10 +134,10 @@ returns its result as a **discriminated union without throwing exceptions** (`Ca
 prevents errors from slipping through.
 
 Each failure surfaces as its own `kind` (a JSON syntax error, a structure error, a semantic error, or an unexpected
-exception during validation). Success (`ok`) carries, besides the doc, `warnings` reporting what was removed or kept unread.
+exception during validation). Success (`ok`) carries, besides the doc, `warnings` reporting what was removed, kept unread or settled.
 
 Validation happens in two stages, preceded by a step that rewrites the forms the format no longer writes and one
-that removes unknown content. If the structure does not hold,
+that removes unknown content, and followed by one that settles groups of fewer than two members. If the structure does not hold,
 semantic validation is not reached. What each stage of one document's passage looks at, and what it does about
 what it finds:
 

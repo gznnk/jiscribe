@@ -537,7 +537,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   and is now dropped. The strip no longer drops a group its removals empty
   (that group is settled with the rest), so a group it empties that has no `id`
   of its own is now reported as a `structure-error`, as any group without an
-  `id` is. A corrupt group (a connector among its children, a broken `id` or
+  `id` is, and a connector ending on a group it empties as a `semantic-error`,
+  as one ending on any group is. A corrupt group (a connector among its children, a broken `id` or
   `rotation`) is still an error, not settled. The JSON Schema's `GroupDoc`
   takes `minItems: 2` for `children`, and its `rotation` says it is the frame's
   angle, not applied to the children.
