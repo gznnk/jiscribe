@@ -964,7 +964,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   and a bottom-aligned one a whole line down the moment the edit was committed.
   The canvas now draws the empty line too, at the size of the run it ends in,
   and the editor opens such a text with its last line in that run, so what is
-  typed at its end takes that run's styling as it does after an Enter.
+  typed at its end takes that run's styling as it does after an Enter. A
+  delete that leaves the text ending in a newline no longer redraws that empty
+  line at another size while editing, and stays undoable.
 - **SVG export keeps a text's underline and strikethrough through a part styled
   on its own.** A part of a body styled by range was written with
   `text-decoration="none"` when it set no decoration itself, so a line drawn
