@@ -30,6 +30,7 @@ import {
 	readEditableSelection,
 	renderEditableRichText,
 	setEditableSelection,
+	syncTrailingLineMarkers,
 } from "../utils/editableTextDom";
 import type { CaretTarget } from "../utils/measureCaretInSurface";
 import type { CaretLocalRect } from "../utils/readCaretLocalRect";
@@ -383,6 +384,8 @@ const TextEditorComponent: React.FC<TextEditorProps> = ({
 		// back unstyled, and the surface is redrawn to make it look that way too.
 		if (!isComposing.current && hasUnexpectedMarkup(surface)) {
 			drawOnSurface(surface, edited, readEditableSelection(surface));
+		} else {
+			syncTrailingLineMarkers(surface);
 		}
 		onChange(edited);
 	}, [onChange, drawOnSurface, surfaceRef]);

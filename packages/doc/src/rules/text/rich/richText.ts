@@ -33,6 +33,29 @@ export const richTextLength = (rich: RichText): number =>
 		: rich.reduce((total, run) => total + run.text.length, 0);
 
 /**
+ * Whether a body of text ends in a newline, i.e. its last line is an empty one
+ * the layout counts (layoutVisualLines) but a trailing line break draws no line
+ * box for. What the drawing sides read to put a `<br>` behind such a text.
+ *
+ * @param rich - The body to read; "" and `[]` are false, an empty body having
+ *   no newline
+ * @returns True when the last character, across every run (empty runs skipped),
+ *   is "\n"
+ */
+export const richTextEndsWithNewline = (rich: RichText): boolean => {
+	if (isString(rich)) {
+		return rich.endsWith("\n");
+	}
+	for (let index = rich.length - 1; index >= 0; index -= 1) {
+		const { text } = rich[index];
+		if (text !== "") {
+			return text.endsWith("\n");
+		}
+	}
+	return false;
+};
+
+/**
  * The largest type size anything in a body of text is drawn at.
  *
  * @param rich - The body to read; a plain string carries no size of its own
