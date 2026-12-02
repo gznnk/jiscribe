@@ -329,10 +329,8 @@ test.describe("text editing", () => {
 			expect(Math.abs(drawn.top - expectedTop)).toBeLessThanOrEqual(1);
 		});
 
-		// The padding break sits inside the last run's span, so deleting the run's
-		// newline must not leave that span behind: the line would stay at the run's
-		// size while editing and jump on commit.
-		test("after Backspace deletes a larger last run holding only the newline", async ({
+		// The span a delete leaves behind (see hasBreakOnlyRunSpan).
+		test("and after Backspace deletes a larger last run holding only that newline", async ({
 			canvas,
 		}) => {
 			await loadHarnessDoc(canvas, {
