@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { theme } from "../../../../../foundation/theme/themeTokens";
 import {
 	focusEditableAtEnd,
+	hasBreakOnlyRunSpan,
 	hasUnexpectedMarkup,
 	readEditableRichText,
 	readEditableSelection,
@@ -422,6 +423,45 @@ describe("hasUnexpectedMarkup", () => {
 		surface.replaceChildren(buildElement("div", "a"), buildElement("div", "b"));
 
 		expect(hasUnexpectedMarkup(surface)).toBe(true);
+	});
+});
+
+describe("hasBreakOnlyRunSpan", () => {
+	it("passes a body ending in a newline as the editor draws it", () => {
+		const surface = createSurface();
+
+		renderEditableRichText(surface, [
+			{ text: "R" },
+			{ text: "\n", fontSize: 40 },
+		]);
+
+		expect(hasBreakOnlyRunSpan(surface)).toBe(false);
+	});
+
+	it("flags the last run's span once its characters are deleted", () => {
+		const surface = createSurface();
+		renderEditableRichText(surface, [
+			{ text: "R" },
+			{ text: "\n", fontSize: 40 },
+		]);
+		const lastSpan = surface.lastElementChild;
+		if (!(lastSpan instanceof HTMLElement)) {
+			throw new Error("the last run is not drawn as a span");
+		}
+
+		// What a Backspace before the padding break leaves: an empty text node and the break.
+		(lastSpan.firstChild as Text).data = "";
+
+		expect(hasBreakOnlyRunSpan(surface)).toBe(true);
+		expect(readEditableRichText(surface)).toBe("R");
+	});
+
+	it("passes a `<br>` outside every run span", () => {
+		const surface = createSurface();
+
+		renderEditableRichText(surface, "");
+
+		expect(hasBreakOnlyRunSpan(surface)).toBe(false);
 	});
 });
 
