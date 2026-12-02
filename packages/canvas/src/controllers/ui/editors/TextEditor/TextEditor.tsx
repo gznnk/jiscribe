@@ -25,12 +25,12 @@ import { useCaretReporter } from "../hooks/useCaretReporter";
 import type { TextEditLineBreaks } from "../ObjectTextEditLineBreaksTypes";
 import type { TextEditOverflow } from "../ObjectTextEditOverflowTypes";
 import {
-	hasBreakOnlyRunSpan,
 	hasUnexpectedMarkup,
 	readEditableRichText,
 	readEditableSelection,
 	renderEditableRichText,
 	setEditableSelection,
+	syncTrailingLineMarkers,
 } from "../utils/editableTextDom";
 import type { CaretTarget } from "../utils/measureCaretInSurface";
 import type { CaretLocalRect } from "../utils/readCaretLocalRect";
@@ -382,12 +382,10 @@ const TextEditorComponent: React.FC<TextEditorProps> = ({
 		// typing style of a run that was deleted whole, a <div> per line of a
 		// multi-line insert. Those carry no run marker, so their characters read
 		// back unstyled, and the surface is redrawn to make it look that way too.
-		// So is a run span a delete left holding only a `<br>` (hasBreakOnlyRunSpan).
-		if (
-			!isComposing.current &&
-			(hasUnexpectedMarkup(surface) || hasBreakOnlyRunSpan(surface))
-		) {
+		if (!isComposing.current && hasUnexpectedMarkup(surface)) {
 			drawOnSurface(surface, edited, readEditableSelection(surface));
+		} else {
+			syncTrailingLineMarkers(surface);
 		}
 		onChange(edited);
 	}, [onChange, drawOnSurface, surfaceRef]);

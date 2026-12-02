@@ -5,14 +5,16 @@ import { describe, expect, it } from "vitest";
 
 import { theme } from "../../../../../foundation/theme/themeTokens";
 import {
+	EMPTIED_RUN_ATTRIBUTE_NAME,
 	focusEditableAtEnd,
-	hasBreakOnlyRunSpan,
 	hasUnexpectedMarkup,
+	OPENS_LAST_LINE_ATTRIBUTE_NAME,
 	readEditableRichText,
 	readEditableSelection,
 	readEditableText,
 	renderEditableRichText,
 	setEditableSelection,
+	syncTrailingLineMarkers,
 } from "../editableTextDom";
 
 /**
@@ -426,42 +428,114 @@ describe("hasUnexpectedMarkup", () => {
 	});
 });
 
-describe("hasBreakOnlyRunSpan", () => {
-	it("passes a body ending in a newline as the editor draws it", () => {
-		const surface = createSurface();
+describe("syncTrailingLineMarkers", () => {
+	const markersOf = (surface: HTMLElement) =>
+		Array.from(surface.querySelectorAll("span")).map((span) => ({
+			text: span.textContent,
+			emptied: span.hasAttribute(EMPTIED_RUN_ATTRIBUTE_NAME),
+			opensLastLine: span.hasAttribute(OPENS_LAST_LINE_ATTRIBUTE_NAME),
+		}));
 
+	/** The surface built from markup, as the browser leaves it after an edit. */
+	const surfaceOf = (html: string): HTMLDivElement => {
+		const surface = createSurface();
+		surface.innerHTML = html;
+		return surface;
+	};
+
+	it("marks nothing on a body the editor draws itself", () => {
+		const surface = createSurface();
 		renderEditableRichText(surface, [
 			{ text: "R" },
 			{ text: "\n", fontSize: 40 },
 		]);
 
-		expect(hasBreakOnlyRunSpan(surface)).toBe(false);
+		syncTrailingLineMarkers(surface);
+
+		expect(markersOf(surface)).toEqual([
+			{ text: "R", emptied: false, opensLastLine: false },
+			{ text: "\n", emptied: false, opensLastLine: false },
+		]);
 	});
 
-	it("flags the last run's span once its characters are deleted", () => {
+	it("marks the last run's span once a delete leaves it holding only the padding break, and unmarks it once its text is back", () => {
 		const surface = createSurface();
 		renderEditableRichText(surface, [
 			{ text: "R" },
 			{ text: "\n", fontSize: 40 },
 		]);
-		const lastSpan = surface.lastElementChild;
-		if (!(lastSpan instanceof HTMLElement)) {
-			throw new Error("the last run is not drawn as a span");
-		}
+		const newline = surface.lastElementChild?.firstChild as Text;
 
-		// What a Backspace before the padding break leaves: an empty text node and the break.
-		(lastSpan.firstChild as Text).data = "";
+		newline.data = "";
+		syncTrailingLineMarkers(surface);
+		expect(markersOf(surface)[1]).toEqual({
+			text: "",
+			emptied: true,
+			opensLastLine: false,
+		});
 
-		expect(hasBreakOnlyRunSpan(surface)).toBe(true);
-		expect(readEditableRichText(surface)).toBe("R");
+		newline.data = "\n";
+		syncTrailingLineMarkers(surface);
+		expect(markersOf(surface)[1]).toEqual({
+			text: "\n",
+			emptied: false,
+			opensLastLine: false,
+		});
 	});
 
-	it("passes a `<br>` outside every run span", () => {
-		const surface = createSurface();
+	it("marks the run holding the last newline when the padding break sits outside it", () => {
+		const surface = surfaceOf(
+			'<span data-run="{}">R</span><span data-run=\'{"fontSize":40}\'>\n</span><br>',
+		);
 
-		renderEditableRichText(surface, "");
+		syncTrailingLineMarkers(surface);
 
-		expect(hasBreakOnlyRunSpan(surface)).toBe(false);
+		expect(markersOf(surface)[1]).toEqual({
+			text: "\n",
+			emptied: false,
+			opensLastLine: true,
+		});
+		expect(readEditableRichText(surface)).toEqual([
+			{ text: "R" },
+			{ text: "\n", fontSize: 40 },
+		]);
+	});
+
+	it("marks the run holding the last newline when the padding break is in another run's emptied span", () => {
+		const surface = surfaceOf(
+			'<span data-run="{}">R\n</span><span data-run=\'{"fontSize":40}\'><br></span>',
+		);
+
+		syncTrailingLineMarkers(surface);
+
+		expect(markersOf(surface)).toEqual([
+			{ text: "R\n", emptied: false, opensLastLine: true },
+			{ text: "", emptied: true, opensLastLine: false },
+		]);
+	});
+
+	it("unmarks the run once a character follows its newline", () => {
+		const surface = surfaceOf(
+			'<span data-run="{}">R</span><span data-run=\'{"fontSize":40}\' data-opens-last-line="">\n</span>Q',
+		);
+
+		syncTrailingLineMarkers(surface);
+
+		expect(markersOf(surface)[1].opensLastLine).toBe(false);
+	});
+
+	it("marks nothing when the text does not end in a newline", () => {
+		const surface = surfaceOf(
+			'<span data-run="{}">R</span><span data-run=\'{"fontSize":40}\'>X</span><br>',
+		);
+
+		syncTrailingLineMarkers(surface);
+
+		expect(markersOf(surface)[1]).toEqual({
+			text: "X",
+			emptied: false,
+			opensLastLine: false,
+		});
 	});
 });
 

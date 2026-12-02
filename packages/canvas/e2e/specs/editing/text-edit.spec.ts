@@ -329,29 +329,80 @@ test.describe("text editing", () => {
 			expect(Math.abs(drawn.top - expectedTop)).toBeLessThanOrEqual(1);
 		});
 
-		// The span a delete leaves behind (see hasBreakOnlyRunSpan).
-		test("and after Backspace deletes a larger last run holding only that newline", async ({
-			canvas,
-		}) => {
-			await loadHarnessDoc(canvas, {
-				id: "runs",
-				type: "rect",
-				x: 400,
-				y: 180,
-				width: 240,
-				height: 220,
-				fill: "#cbd5e1",
-				text: [{ text: "R" }, { text: "\n", fontSize: 40 }],
+		// Deletes Chrome resolves by moving the padding break (see syncTrailingLineMarkers).
+		test.describe("and after a delete", () => {
+			/** A centred rect holding `text`, the same box the tests above draw. */
+			const loadCentredRect = (
+				canvas: CanvasDriver,
+				text: { text: string; fontSize?: number }[],
+			) =>
+				loadHarnessDoc(canvas, {
+					id: "runs",
+					type: "rect",
+					x: 400,
+					y: 180,
+					width: 240,
+					height: 220,
+					fill: "#cbd5e1",
+					text,
+				});
+
+			test("empties a larger last run holding only that newline", async ({
+				canvas,
+			}) => {
+				await loadCentredRect(canvas, [
+					{ text: "R" },
+					{ text: "\n", fontSize: 40 },
+				]);
+
+				await canvas.typeTextAt(SHAPE_CENTER, "");
+				await canvas.page.keyboard.press("Backspace");
+				await expect.poll(() => canvas.textEditorText()).toBe("R");
+				const editing = await firstGlyphOf(canvas.textEditorSurface());
+				await canvas.commitText();
+				const drawn = await firstGlyphOf(displayTextOf(canvas));
+
+				expect(Math.abs(drawn.top - editing.top)).toBeLessThanOrEqual(1);
 			});
 
-			await canvas.typeTextAt(SHAPE_CENTER, "");
-			await canvas.page.keyboard.press("Backspace");
-			await expect.poll(() => canvas.textEditorText()).toBe("R");
-			const editing = await firstGlyphOf(canvas.textEditorSurface());
-			await canvas.commitText();
-			const drawn = await firstGlyphOf(displayTextOf(canvas));
+			test("is undone with the newline back at the run's size", async ({
+				canvas,
+			}) => {
+				await loadCentredRect(canvas, [
+					{ text: "R" },
+					{ text: "\n", fontSize: 40 },
+				]);
 
-			expect(Math.abs(drawn.top - editing.top)).toBeLessThanOrEqual(1);
+				await canvas.typeTextAt(SHAPE_CENTER, "");
+				const opened = await firstGlyphOf(canvas.textEditorSurface());
+				await canvas.page.keyboard.press("Backspace");
+				await expect.poll(() => canvas.textEditorText()).toBe("R");
+				await canvas.page.keyboard.press("Control+z");
+				await expect.poll(() => canvas.textEditorText()).toBe("R\n");
+				const undone = await firstGlyphOf(canvas.textEditorSurface());
+
+				expect(Math.abs(undone.top - opened.top)).toBeLessThanOrEqual(1);
+				await canvas.cancelText();
+			});
+
+			test("removes what followed a larger run's newline", async ({
+				canvas,
+			}) => {
+				await loadCentredRect(canvas, [
+					{ text: "R" },
+					{ text: "\n", fontSize: 40 },
+					{ text: "Z" },
+				]);
+
+				await canvas.typeTextAt(SHAPE_CENTER, "");
+				await canvas.page.keyboard.press("Backspace");
+				await expect.poll(() => canvas.textEditorText()).toBe("R\n");
+				const editing = await firstGlyphOf(canvas.textEditorSurface());
+				await canvas.commitText();
+				const drawn = await firstGlyphOf(displayTextOf(canvas));
+
+				expect(Math.abs(drawn.top - editing.top)).toBeLessThanOrEqual(1);
+			});
 		});
 	});
 
