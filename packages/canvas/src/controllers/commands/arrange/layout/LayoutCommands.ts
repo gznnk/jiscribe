@@ -6,6 +6,7 @@ import { isSameJsonValue } from "../../../../states/canvas/utils/isSameJsonValue
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
+import { isSelectionPlacedByParent } from "../../../utils/readSelectionFreedom";
 import { reconcileConnectorVertices } from "../../../utils/reconcileConnectorVertices";
 import type { ExecutableCommand } from "../../CommandTypes";
 
@@ -81,8 +82,11 @@ const createLayoutCommand = (
 	id: LAYOUT_COMMAND_IDS[direction],
 	label: LAYOUT_COMMAND_LABELS[direction],
 	category: "arrange",
+	// Not over a flow's children, whose places the flow decides.
 	canExecute: (state, registries) =>
-		state.mode.kind !== "textEdit" && hasLayoutScope(state, registries),
+		state.mode.kind !== "textEdit" &&
+		!isSelectionPlacedByParent(state.selection.objectIds, state.objects) &&
+		hasLayoutScope(state, registries),
 	execute: (state, registries) => executeLayout(state, registries, direction),
 });
 

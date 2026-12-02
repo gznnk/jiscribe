@@ -131,6 +131,13 @@ ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のド�
 （`objectMenuOpenId !== null`）はスライダーを使えるようにドラッグ中でも隠さない
 （`controllers/ui/menu/ObjectMenu/hooks/useObjectMenuPosition.ts`）。
 
+選択を動かせるか・リサイズできるか・回せるかは `readSelectionFreedom`（`controllers/utils/`）が
+答え、ドラッグ・矢印キー・サイドバーの欄・変形の枠が同じ答えを使う。flow の直接の子を
+単独で選んだときは横にだけ動く。`ObjectEventHandler` がスナップの前にドラッグの縦の成分を
+捨て（縦のガイドは出ない）、子を flow の内側に止める（`clampDragAcrossFlow`）。flow が直接積む
+text と、flow の子を他の図形と一緒に選んだ選択は動かない。ドラッグは `"inert"` のままで、
+変形の枠はハンドルを出さない。
+
 滑走側の対になるのが `inertialScrolling` で、あえて別フィールドにしている。滑走中はポインタが下りて
 おらずドラッグも開いていないため、`drag` に混ぜると `dragStart` / `dragEnd` で対になって開閉する
 という性質が崩れる。読む側の例: ObjectMenu は直前のパンと同じように滑走中も隠れ、

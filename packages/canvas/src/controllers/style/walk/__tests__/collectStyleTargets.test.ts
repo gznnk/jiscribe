@@ -51,6 +51,16 @@ describe("collectStyleTargets", () => {
 		]);
 	});
 
+	it("a selected flow is a target alone, its children left as they are", () => {
+		const f = { ...groupOf("f", ["a"]), type: "flow" } as unknown as ReturnType<
+			typeof groupOf
+		>;
+		const a = rectOf("a");
+		expect(collectStyleTargets(stateOf(["f"], { f, a }))).toEqual([
+			{ object: f, pick: null, selected: true },
+		]);
+	});
+
 	it("the pick is handed to the sole selected object", () => {
 		const a = rectOf("a");
 		const part = partOf("body");

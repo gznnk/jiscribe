@@ -53,6 +53,7 @@ export { readChildren } from "./rules/tree/readChildren";
 // without a type table, which objects and which fields that working-out rewrites.
 export type { FlowDoc } from "./model/objects/primitives/FlowDoc";
 export {
+	calcFlowMinWidth,
 	FLOW_DEFAULT_GAP,
 	FLOW_DEFAULT_PADDING,
 	FLOW_EMPTY_CONTENT_HEIGHT,

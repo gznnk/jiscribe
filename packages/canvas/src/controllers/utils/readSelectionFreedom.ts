@@ -1,0 +1,90 @@
+import { isFittedToFlowWidth } from "@jiscribe/doc/rules/flow/flowPlacement";
+
+import type { ObjectState } from "../../states/objects/base/ObjectState";
+import { isPlacedByParentState } from "../../states/objects/primitives/flow/FlowState";
+
+/**
+ * What the selection may be moved, resized and turned by: each true when the
+ * gestures, the arrow keys and the sidebar's fields may change it.
+ */
+export type SelectionFreedom = {
+	/** Whether it may be moved across (x). */
+	moveX: boolean;
+	/** Whether it may be moved up or down (y). */
+	moveY: boolean;
+	/** Whether it may be resized. */
+	resize: boolean;
+	/** Whether it may be turned. */
+	rotate: boolean;
+};
+
+/** A selection nothing decides the place of. */
+const FREE: SelectionFreedom = {
+	moveX: true,
+	moveY: true,
+	resize: true,
+	rotate: true,
+};
+
+/** A lone child whose y its parent decides, keeping the x it is given. */
+const ACROSS_ONLY: SelectionFreedom = {
+	moveX: true,
+	moveY: false,
+	resize: true,
+	rotate: true,
+};
+
+/** A selection whose place, size and turn are its parent's, or that cannot keep them apart. */
+const FIXED: SelectionFreedom = {
+	moveX: false,
+	moveY: false,
+	resize: false,
+	rotate: false,
+};
+
+/**
+ * What the selection may be moved, resized and turned by, given the objects whose
+ * place a parent decides (isPlacedByParentState):
+ *
+ * - None of them selected: everything.
+ * - One of them alone: across only, still resized and turned — except a text, which
+ *   the flow fits to its width unturned (isFittedToFlowWidth) and so takes nothing.
+ * - One of them among others: nothing, the selection being moved and transformed as
+ *   one while only some of it may go where the gesture takes it.
+ *
+ * What a figure in a flow holds is not placed by its parent and moves freely.
+ *
+ * @param selectedIds - The selection's top-level ids (`selection.objectIds`)
+ * @param objects - The map they are looked up in
+ * @returns One of three shared answers, never a fresh object
+ */
+export const readSelectionFreedom = (
+	selectedIds: readonly string[],
+	objects: Readonly<Record<string, ObjectState>>,
+): SelectionFreedom => {
+	const placedId = selectedIds.find((id) =>
+		isPlacedByParentState(objects[id], objects),
+	);
+	if (placedId === undefined) {
+		return FREE;
+	}
+	if (selectedIds.length > 1 || isFittedToFlowWidth(objects[placedId])) {
+		return FIXED;
+	}
+	return ACROSS_ONLY;
+};
+
+/**
+ * Whether the selection names an object whose place its parent decides
+ * (isPlacedByParentState): what the commands that reorder, regroup or arrange a
+ * parent's children are withheld for, a flow's order and membership being its
+ * reading order.
+ *
+ * @param selectedIds - The selection's top-level ids (`selection.objectIds`)
+ * @param objects - The map they are looked up in
+ */
+export const isSelectionPlacedByParent = (
+	selectedIds: readonly string[],
+	objects: Readonly<Record<string, ObjectState>>,
+): boolean =>
+	selectedIds.some((id) => isPlacedByParentState(objects[id], objects));

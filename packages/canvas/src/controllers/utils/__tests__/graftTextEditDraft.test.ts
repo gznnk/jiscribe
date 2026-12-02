@@ -278,6 +278,25 @@ describe("graftTextEditDraft", () => {
 			expect(objects.below).toBe(below);
 		});
 
+		it("hands it a map of its own to write into, never the committed one", () => {
+			const below = textObj("below", { name: { text: "Below" } });
+			const objects = { r1: textObj("r1", { name: { text: "User" } }), below };
+			const moved = { ...below, cy: 120 } as ObjectState;
+
+			const grafted = graftTextEditDraft(
+				shapeEdit(objects, "r1", "name", "Account"),
+				contentResizer,
+				(graftedObjects) => {
+					expect(graftedObjects).not.toBe(objects);
+					graftedObjects.below = moved;
+					return graftedObjects;
+				},
+			);
+
+			expect(grafted.below).toBe(moved);
+			expect(objects.below).toBe(below);
+		});
+
 		it("is not run while there is nothing to graft", () => {
 			const objects = { r1: textObj("r1", { name: { text: "User" } }) };
 			let calls = 0;

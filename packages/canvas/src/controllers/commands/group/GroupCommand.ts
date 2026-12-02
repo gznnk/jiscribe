@@ -6,6 +6,7 @@ import type { GroupState } from "../../../states/objects/primitives/group/GroupS
 import { calculateOrientedBoundsFromChildIds } from "../../../states/utils/calculateGroupOrientedBounds";
 import { closeStencilPopups } from "../../utils/closeStencilPopups";
 import { findLowestCommonAncestor } from "../../utils/findLowestCommonAncestor";
+import { isGroupingWithheldByFlow } from "../../utils/isRegroupingWithheldByFlow";
 import { sortObjectIdsByZOrder } from "../../utils/sortObjectIdsByZOrder";
 import type { ExecutableCommand } from "../CommandTypes";
 
@@ -20,11 +21,17 @@ export const GroupCommand: ExecutableCommand = {
 	},
 
 	// Connectors are never groupable (they follow their endpoints, not a group transform),
-	// so only shape-type selections count toward the "2 or more" requirement.
-	canExecute: (state) =>
-		state.selection.objectIds.filter(
+	// so only shape-type selections count toward the "2 or more" requirement. A
+	// selection reaching into a flow, or naming one, is withheld
+	// (isGroupingWithheldByFlow).
+	canExecute: (state) => {
+		const shapeIds = state.selection.objectIds.filter(
 			(id) => !isConnectorState(state.objects[id]),
-		).length >= 2,
+		);
+		return (
+			shapeIds.length >= 2 && !isGroupingWithheldByFlow(shapeIds, state.objects)
+		);
+	},
 
 	execute: (state) => {
 		const groupId = crypto.randomUUID();

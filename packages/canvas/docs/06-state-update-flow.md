@@ -58,14 +58,20 @@ group above what the transition rewrote, added, removed or moved; the connector'
 `dependents` step aligns its vertices on a transition that raised `commitVersion`). The group
 frames above what a drag moves wait for its release (`groupFrameSettleStep`). The `placement`
 kind places the children whose position their parent decides, once the boxes and frames are
-final; no built-in type registers one yet. Between `placement` and
+final: the flow's step (`flowPlacementSettleStep`) stacks the children of each flow the
+transition reached and writes the flow's height. It skips the frames of a drag of what a
+flow holds — a move, or a resize or turn of a child or of a shape in one — and lays the flow
+out on the release; the frames of a resize of a flow's own width it lays out one by one.
+Between `placement` and
 `dependents` a copy-on-write objects view is flattened, while no drag is open or when the
 transition raised `commitVersion`.
 
 A transition passes the settling the state to compare against (the state it started from,
 by default) and, for web fonts arriving (`REMEASURE_TEXT`), a forced re-measure. Adopting a
 document whole — the first paint, `LOAD_DOCUMENT`, `SYNC_EXTERNAL` — is not settled: the
-mapper derives those values, and the history entry is the host's own doc. Undo, redo and
+mapper derives those values, the document's flows laid out before it maps them
+(`layoutFlows`), and the history entry is the host's own doc, so opening a document whose
+flows were not laid out asks for no save. Undo, redo and
 reverting the history are settled, but the group's `structure` step does nothing there: the
 transition adopts a history entry whole, and a group of one member in it is part of the
 document recorded. How the step tells them apart is in

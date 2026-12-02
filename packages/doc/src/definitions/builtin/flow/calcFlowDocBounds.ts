@@ -1,3 +1,5 @@
+import type { Rect } from "@jiscribe/geometry";
+
 import type { ObjectDocBoundsCalculator } from "../../../plugin/ObjectDocBounds";
 import { calcFlowLayout } from "../../../rules/flow/calcFlowLayout";
 import { readFlowFrame } from "../../../rules/flow/readFlowFrame";
@@ -11,7 +13,9 @@ import { readFlowFrame } from "../../../rules/flow/readFlowFrame";
  * @param doc - Any flow doc; `x` / `y` / `width` are read as finite numbers, anything else as 0, and `height` where it is a finite number
  * @returns The box in world coordinates, never null
  */
-export const calcFlowDocBounds: ObjectDocBoundsCalculator = (doc) => {
+export const calcFlowDocBounds = ((
+	doc: Readonly<Record<string, unknown>>,
+): Rect => {
 	const frame = readFlowFrame(doc);
 	return {
 		x: frame.x,
@@ -22,4 +26,4 @@ export const calcFlowDocBounds: ObjectDocBoundsCalculator = (doc) => {
 				? doc.height
 				: calcFlowLayout(frame, []).height,
 	};
-};
+}) satisfies ObjectDocBoundsCalculator;

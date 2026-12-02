@@ -18,9 +18,10 @@ import type { CanvasControllerState } from "../CanvasTypes";
  * settle step, and what it writes never reaches the committed state, whose
  * settling writes the same values when the edit commits.
  *
- * @param objects - The grafted map, the edited object already resized to its draft
+ * @param objects - The grafted map, the edited object already resized to its draft;
+ *   made for this call and held by no one else, so the placement may write into it
  * @param editedId - The object the draft is grafted onto
- * @returns `objects` itself when it moves nothing
+ * @returns The map to draw: `objects` itself, written into or not, or a new one
  */
 export type DraftPlacement = (
 	objects: Record<string, ObjectState>,

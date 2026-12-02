@@ -58,10 +58,21 @@ export const FLOW_EXTRA_KEYS = [
 export const FLOW_MIN_WIDTH = 80;
 
 /**
- * Narrowest room `padding` may leave between the two sides, in px: a padding is
- * accepted up to `(width - FLOW_MIN_INNER_WIDTH) / 2`.
+ * Narrowest room `padding` may leave between the two sides, in px
+ * ({@link calcFlowMinWidth}).
  */
 export const FLOW_MIN_INNER_WIDTH = 40;
+
+/**
+ * Narrowest `width` a flow of this padding may have: the one that leaves
+ * {@link FLOW_MIN_INNER_WIDTH} between the two sides, or {@link FLOW_MIN_WIDTH},
+ * whichever is wider. The one statement of how width and padding bound each other.
+ *
+ * @param padding - The padding in px, 0 or more; pass the stated one to judge a document's width, or the one in effect (FLOW_DEFAULT_PADDING when none is stated) to size a flow
+ * @returns At least FLOW_MIN_WIDTH; `2 * padding + FLOW_MIN_INNER_WIDTH` past `(FLOW_MIN_WIDTH - FLOW_MIN_INNER_WIDTH) / 2`
+ */
+export const calcFlowMinWidth = (padding: number): number =>
+	Math.max(FLOW_MIN_WIDTH, 2 * padding + FLOW_MIN_INNER_WIDTH);
 
 /** `padding` a flow states none for, in px. */
 export const FLOW_DEFAULT_PADDING = 24;

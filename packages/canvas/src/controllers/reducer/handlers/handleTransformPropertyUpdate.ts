@@ -26,6 +26,7 @@ import {
 } from "../../gestures/handlers/controls/transform/utils/enforceResizeDimensions";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { createCowObjects } from "../../utils/cowObjects";
+import { isTransformPropertyFree } from "../../utils/isTransformPropertyFree";
 import { moveSelection } from "../../utils/moveSelection";
 import { normalizeRotation } from "../../utils/normalizeRotation";
 import type { TransformProperty } from "../CanvasActions";
@@ -410,8 +411,9 @@ const applyStatedRotation = (
 };
 
 /**
- * Whether a stated value could be applied at all: the selection carries a frame
- * and the value is one the property takes. Says nothing about whether the frame
+ * Whether a stated value could be applied at all: the selection carries a frame,
+ * may take the property (isTransformPropertyFree) and the value is one the
+ * property takes. Says nothing about whether the frame
  * already holds the value — which is what the reducer needs to tell apart: a
  * commit of a value the frame holds is the normal end of a typed edit (the
  * preview applied it already) and is recorded, while a value nothing could take
@@ -432,7 +434,10 @@ export const canApplyTransformProperty = (
 	if ((property === "width" || property === "height") && value <= 0) {
 		return false;
 	}
-	return resolveTransformTarget(state) !== null;
+	return (
+		isTransformPropertyFree(state, property) &&
+		resolveTransformTarget(state) !== null
+	);
 };
 
 /**

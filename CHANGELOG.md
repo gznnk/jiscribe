@@ -30,7 +30,26 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   turning it or a text it holds, giving it a height or writing any other field it
   decides (`setExtraProps`, `replaceObject`) — and `routeConnectors` keeps
   a connector ending on what a flow holds (`flowEnd`). A connector, another flow
-  or a `markdown` card may not sit in one. The canvas does not draw a flow yet.
+  or a `markdown` card may not sit in one. `calcFlowMinWidth` of `@jiscribe/doc`
+  gives the narrowest `width` a flow of a given `padding` may have.
+
+  The canvas draws a flow as a sheet of paper (its `fill`), with a dashed
+  placeholder while it is empty, and lays it out the way the document layer does
+  (`layoutFlows` before mapping a document, and a `"placement"` settle step,
+  `flowPlacementSettleStep`, after every edit that reaches one): typing into a
+  paragraph moves what follows it down while the editor is still open, resizing
+  the flow's width re-wraps its paragraphs and brings a child that no longer fits
+  inside, and deleting a child closes the stack up. A drag of what a flow holds
+  is laid out on its release. Opening a document whose flows are not laid out
+  asks for no save, and a host handing that document in again is not taken for a
+  change. A flow is dragged with what it holds and resized by its width alone. A
+  lone child moves across only, held inside the padding, by a drag, the arrow
+  keys or the sidebar's x; a text child, and a selection holding a child among
+  other objects, do not move, resize or turn. The stacking order, grouping and
+  ungrouping, the layout commands and the text layout switch are withheld from a
+  flow's children, a style set on a flow is not passed down to them, and a
+  pasted payload putting a flow inside another object, or a `markdown` card
+  inside a flow, is refused. `ObjectTypes` of `@jiscribe/doc` now lists `"flow"`.
 
 - **`isEmptyRichText` from `@jiscribe/doc`.** Whether a `RichText` holds no
   character (`""`, `[]`, or runs whose texts are all empty) without building the
@@ -176,7 +195,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   transition that edits, drag frames included, kind by kind in the order
   `SETTLE_KINDS` holds (`structure`, `content`, `frame`, `placement`,
   `dependents`, `view`); `placement` places the children whose position their
-  parent decides, and no built-in type registers a step of it yet. The step's
+  parent decides, the built-in `flow`'s step among them. The step's
   types — `SettleStep`, `SettleKind`, `SettleContext` — and
   `SETTLE_KINDS` are on `@jiscribe/canvas/unstable` (and so
   `@jiscribe/canvas-sdk`). A step naming another kind throws when the canvas is

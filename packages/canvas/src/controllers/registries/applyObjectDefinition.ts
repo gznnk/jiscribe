@@ -25,6 +25,7 @@ import type {
 } from "../../plugin/ObjectTypeDefinition";
 import { Connector } from "../../rendering/objects/connector/Connector";
 import { Ellipse } from "../../rendering/objects/primitives/Ellipse";
+import { Flow } from "../../rendering/objects/primitives/Flow";
 import { Image } from "../../rendering/objects/primitives/Image";
 import { Polygon } from "../../rendering/objects/primitives/Polygon";
 import { Polyline } from "../../rendering/objects/primitives/Polyline";
@@ -48,6 +49,11 @@ import {
 } from "../../states/objects/primitives/ellipse/EllipseMapper";
 import type { EllipseState } from "../../states/objects/primitives/ellipse/EllipseState";
 import { isValidEllipseState } from "../../states/objects/primitives/ellipse/validateEllipseState";
+import {
+	flowToDoc,
+	flowToState,
+} from "../../states/objects/primitives/flow/FlowMapper";
+import { isValidFlowState } from "../../states/objects/primitives/flow/validateFlowState";
 import {
 	groupToDoc,
 	groupToState,
@@ -99,6 +105,7 @@ import {
 	rotateByGroup as connectorRotateByGroup,
 	transformByGroup as connectorTransformByGroup,
 } from "../behaviors/connector/ConnectorController";
+import { flowBehavior } from "../behaviors/primitives/FlowController";
 import {
 	moveByDelta as textMoveByDelta,
 	rotateByGroup as textRotateByGroup,
@@ -111,6 +118,7 @@ import {
 } from "../selection/partKinds/textSlotPartKind";
 import { createVertexPartKindDefinition } from "../selection/partKinds/vertexPartKind";
 import { connectorVerticesSettleStep } from "../settle/steps/connectorVerticesSettleStep";
+import { flowPlacementSettleStep } from "../settle/steps/flowPlacementSettleStep";
 import { groupFrameSettleStep } from "../settle/steps/groupFrameSettleStep";
 import { groupStructureSettleStep } from "../settle/steps/groupStructureSettleStep";
 import { CONNECTOR_STYLE_TABLE } from "../style/tables/connectorStyleTable";
@@ -159,6 +167,15 @@ const TEXT_LABEL_TRANSFORM_HANDLES: ObjectTransformHandles = { resize: false };
  */
 const TEXT_BLOCK_TRANSFORM_HANDLES: ObjectTransformHandles = {
 	resize: "width",
+};
+
+/**
+ * The handles a flow puts on its frame: the two that change its width. Its height
+ * is laid out from what it holds, and the type has no transform to turn.
+ */
+const FLOW_TRANSFORM_HANDLES: ObjectTransformHandles = {
+	resize: "width",
+	rotate: false,
 };
 
 /**
@@ -234,6 +251,18 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		component: () => null,
 		behavior: createFrameBehavior<GroupState>(),
 		settleSteps: [groupStructureSettleStep, groupFrameSettleStep],
+	}),
+
+	// A column stacking its children. No factory: nothing creates a flow on the
+	// canvas yet, so one comes from a document.
+	flow: defineObject({
+		...builtinObjectDocDefinitions.flow,
+		mapper: { toDoc: flowToDoc, toState: flowToState },
+		stateValidator: isValidFlowState,
+		component: Flow,
+		behavior: flowBehavior,
+		transformHandles: FLOW_TRANSFORM_HANDLES,
+		settleSteps: [flowPlacementSettleStep],
 	}),
 
 	polygon: defineObject({

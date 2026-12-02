@@ -1,6 +1,7 @@
 import { isNumber } from "@jiscribe/basic-validators";
 
 import {
+	calcFlowMinWidth,
 	FLOW_MIN_INNER_WIDTH,
 	FLOW_MIN_WIDTH,
 	FlowFeatures,
@@ -14,9 +15,9 @@ import {
 import { createFrameDocValidator } from "../../createFrameDocValidator";
 
 /**
- * `padding` from 0 to `(width - FLOW_MIN_INNER_WIDTH) / 2`. The upper bound is
- * judged only against a width that is itself a number at least the minimum, so a
- * bad width is reported once, as itself.
+ * `padding` of 0 or more, small enough for the width (calcFlowMinWidth). The upper
+ * bound is judged only against a width that is itself a number at least the
+ * minimum, so a bad width is reported once, as itself.
  */
 const validateFlowPadding = (
 	o: Record<string, unknown>,
@@ -31,12 +32,12 @@ const validateFlowPadding = (
 	) {
 		return lowerBoundDiagnostics;
 	}
-	const maxPadding = (o.width - FLOW_MIN_INNER_WIDTH) / 2;
-	return o.padding > maxPadding
+	const minWidth = calcFlowMinWidth(o.padding);
+	return o.width < minWidth
 		? [
 				{
 					path: `${path}.padding`,
-					message: `must be <= ${maxPadding} ((width - ${FLOW_MIN_INNER_WIDTH}) / 2 for a width of ${o.width})`,
+					message: `must leave ${FLOW_MIN_INNER_WIDTH} between the sides: a padding of ${o.padding} needs a width of at least ${minWidth}, not ${o.width}`,
 					severity: "error",
 				},
 			]
