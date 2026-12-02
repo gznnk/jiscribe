@@ -516,7 +516,7 @@ describe("syncTrailingLineMarkers", () => {
 
 	it("unmarks the run once a character follows its newline", () => {
 		const surface = surfaceOf(
-			'<span data-run="{}">R</span><span data-run=\'{"fontSize":40}\' data-opens-last-line="">\n</span>Q',
+			`<span data-run="{}">R</span><span data-run='{"fontSize":40}' ${OPENS_LAST_LINE_ATTRIBUTE_NAME}>\n</span>Q`,
 		);
 
 		syncTrailingLineMarkers(surface);
