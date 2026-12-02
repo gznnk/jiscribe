@@ -1434,14 +1434,25 @@
 				"$ref": "#/$defs/StrokeStyle/properties/strokeOpacity"
 			},
 			"label": {
-				"description": "Optional text annotation drawn on the connector (an edge label such as \"Yes\"/\"No\"). A connector has NO top-level text; put the label here. Omit it for no label. Typography is a SUBSET of the shape text vocabulary: only fontColor, fontFamily, fontSize, and fontWeight apply. A label is always plain text — for Markdown use a separate object of type \"markdown\". It has NO textAlign or verticalAlign — do not add those keys here. It is always drawn horizontally, centered on its anchor point on the path: a rotated or diagonal connector does not tilt it.",
+				"description": "Optional text annotation drawn on the connector (an edge label such as \"Yes\"/\"No\"). A connector has NO top-level text; put the label here. Omit it for no label. Typography is the shape text vocabulary less verticalAlign: fontColor, fontFamily, fontSize, fontWeight, fontStyle, textDecoration and textAlign (how the lines line up inside the box). It has NO verticalAlign — do not add that key here. Like a shape's text, part of the label may be styled on its own with runs. A label is never Markdown — for Markdown use a separate object of type \"markdown\". It is always drawn horizontally, centered on its anchor point on the path: a rotated or diagonal connector does not tilt it.",
 				"type": "object",
 				"required": ["text"],
 				"additionalProperties": false,
 				"properties": {
 					"text": {
-						"description": "Label text. Plain text only (no markdown). Multiple lines are allowed with \"\\n\".",
-						"type": "string"
+						"description": "Label text, no Markdown. Multiple lines are allowed with \"\\n\". Write a plain string unless part of the label has to be drawn differently; the array of runs is only for that (a bold word, a phrase in red), and the runs are concatenated in order to form the text.",
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "array",
+								"items": {
+									"$ref": "#/$defs/TextRun"
+								},
+								"minItems": 1
+							}
+						]
 					},
 					"position": {
 						"description": "Where the label sits along the path, as a fraction of the path length from source (0) to target (1). Optional; defaults to 0.5 (midpoint).",
@@ -1464,6 +1475,15 @@
 					},
 					"fontWeight": {
 						"$ref": "#/$defs/TextStyle/properties/fontWeight"
+					},
+					"fontStyle": {
+						"$ref": "#/$defs/TextStyle/properties/fontStyle"
+					},
+					"textDecoration": {
+						"$ref": "#/$defs/TextStyle/properties/textDecoration"
+					},
+					"textAlign": {
+						"$ref": "#/$defs/TextStyle/properties/textAlign"
 					},
 					"fill": {
 						"description": "Label background color (CSS color, or \"auto\"). Omitted/\"auto\" uses the document's background when it is opaque, otherwise the theme's canvas colour, with the fill of any frame the label's center lies in (a container, an AWS group) over the whole box, to mask the line behind the label (knockout). Use \"transparent\" to let the line show through.",

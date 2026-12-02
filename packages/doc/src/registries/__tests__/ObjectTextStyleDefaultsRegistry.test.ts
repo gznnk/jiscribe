@@ -158,6 +158,9 @@ describe("ObjectTextStyleDefaultsRegistry.registerDefinition", () => {
 			fontColor: CONNECTOR_LABEL_DEFAULTS.fontColor,
 			fontSize: CONNECTOR_LABEL_DEFAULTS.fontSize,
 			fontWeight: CONNECTOR_LABEL_DEFAULTS.fontWeight,
+			fontStyle: CONNECTOR_LABEL_DEFAULTS.fontStyle,
+			textDecoration: CONNECTOR_LABEL_DEFAULTS.textDecoration,
+			textAlign: CONNECTOR_LABEL_DEFAULTS.textAlign,
 		});
 	});
 });

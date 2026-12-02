@@ -2,7 +2,7 @@ import type { CanvasControllerState } from "../../../CanvasTypes";
 import { selectionValueOr } from "../../../style/SelectionValue";
 import type { StyleEntryValueType } from "../../../style/StyleEntry";
 import { CONNECTOR_STYLE_TABLE } from "../../../style/tables/connectorStyleTable";
-import { hasSelectedConnectorLabelText } from "../../../utils/hasSelectedConnectorLabelText";
+import { hasSelectedConnectorLabelToStyle } from "../../../utils/hasSelectedConnectorLabelToStyle";
 import { useSelectionStyle } from "../SelectionStyleReaderContext";
 
 /** What one row of a connector's label sections needs before it draws itself. */
@@ -26,7 +26,7 @@ type ConnectorLabelStyle<TValue> = {
  *
  * @param kind - The property to read, as the connector declares it (CONNECTOR_STYLE_TABLE), which types the value
  * @param fallback - Drawn where the selection states no value of its own; usually what an unset property is drawn with
- * @param selection - The slice the row is handed (`{ objects, selection }`); anything but a lone connector carrying label text answers `hasLabelText: false`
+ * @param selection - The slice the row is handed (`{ objects, selection }`); anything but a lone connector with a label to style (hasSelectedConnectorLabelToStyle) answers `hasLabelText: false`
  * @returns The value to draw and whether to draw the row
  */
 export const useConnectorLabelStyle = <
@@ -47,5 +47,5 @@ export const useConnectorLabelStyle = <
 		useSelectionStyle(CONNECTOR_STYLE_TABLE, kind),
 		fallback,
 	),
-	hasLabelText: hasSelectedConnectorLabelText(selection),
+	hasLabelText: hasSelectedConnectorLabelToStyle(selection),
 });

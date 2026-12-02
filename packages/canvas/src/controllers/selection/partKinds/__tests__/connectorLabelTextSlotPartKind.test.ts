@@ -51,7 +51,14 @@ describe("the connector's text slot part kind", () => {
 				"connector",
 				CONNECTOR_LABEL_TEXT_SLOT_ID,
 			),
-		).toEqual({ fontColor: "auto", fontSize: 16, fontWeight: "normal" });
+		).toEqual({
+			fontColor: "auto",
+			fontSize: 16,
+			fontWeight: "normal",
+			fontStyle: "normal",
+			textDecoration: "none",
+			textAlign: "center",
+		});
 	});
 
 	it("names the label by its slot id while it has text", () => {

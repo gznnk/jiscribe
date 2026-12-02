@@ -106,6 +106,38 @@ describe("setStyle", () => {
 		expectValid(doc);
 	});
 
+	it("sends the caption's typography and alignment to a connector's label, dropping what its runs override", () => {
+		const doc = twoConnectedRects();
+		readObject(doc, "connector-1").label = {
+			text: [
+				{ text: "on " },
+				{ text: "failure", fontColor: "#ff0000", fontWeight: "bold" },
+			],
+		};
+
+		const result = docOps.setStyle(doc, ["connector-1"], {
+			fontColor: "#0000ff",
+			fontFamily: "Noto Sans JP",
+			fontStyle: "italic",
+			textDecoration: "underline",
+			textAlign: "left",
+			verticalAlign: "top",
+		});
+
+		expect(readObject(doc, "connector-1").label).toEqual({
+			text: [{ text: "on " }, { text: "failure", fontWeight: "bold" }],
+			fontColor: "#0000ff",
+			fontFamily: "Noto Sans JP",
+			fontStyle: "italic",
+			textDecoration: "underline",
+			textAlign: "left",
+		});
+		expect(result.ignored).toEqual([
+			{ id: "connector-1", properties: ["verticalAlign"] },
+		]);
+		expectValid(doc);
+	});
+
 	it("sets a fill opacity on a type that has a fill to soften", () => {
 		const doc = emptyDoc();
 		docOps.addObject(doc, "rect", { x: 0, y: 0 });

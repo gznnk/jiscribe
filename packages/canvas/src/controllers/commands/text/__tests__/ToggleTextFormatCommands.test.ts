@@ -330,15 +330,19 @@ describe("toggleTextFormatCommands on a connector's label", () => {
 		});
 	});
 
-	it("offers no italic, underline or strikethrough, the label taking none", () => {
+	it("offers italic, underline and strikethrough too, the label taking every format", () => {
 		const state = connectorStateOf("Yes");
 		for (const id of [
 			"toggleItalic",
 			"toggleUnderline",
 			"toggleStrikethrough",
 		]) {
-			expect(commandOf(id).canExecute(state, registries), id).toBe(false);
+			expect(commandOf(id).canExecute(state, registries), id).toBe(true);
 		}
+		expect(labelOf(press(state, "toggleItalic"))).toEqual({
+			text: "Yes",
+			fontStyle: "italic",
+		});
 	});
 
 	it("Ctrl+B cannot run on a connector whose label is empty, picked whole or at a vertex", () => {

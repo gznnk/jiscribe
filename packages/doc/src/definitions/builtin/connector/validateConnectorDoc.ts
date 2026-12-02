@@ -3,6 +3,7 @@ import type { ConnectorLabel } from "../../../model/objects/connector/ConnectorD
 import { isConnectorRouting } from "../../../model/objects/types/ConnectorRouting";
 import { isOwnedEndpointRef } from "../../../model/objects/types/EndpointRef";
 import { isStrokeDashType } from "../../../model/objects/types/StrokeDashType";
+import { isTextAlign } from "../../../model/objects/types/text/TextAlign";
 import { FONT_SIZE_MIN } from "../../../model/objects/types/text/TextBaseStyle";
 import type { SemanticDiagnostic } from "../../../model/types/SemanticDiagnostic";
 import type { ObjectDocValidator } from "../../../plugin/ObjectDocValidator";
@@ -12,6 +13,7 @@ import {
 	validateArrowFields,
 	validateStrokeStyleFields,
 } from "../../../validators/fieldGroups/validateStyleFields";
+import { validateRichTextContent } from "../../../validators/fieldGroups/validateTextFields";
 import type { DocFieldValidator } from "../../../validators/fields/fieldValidators";
 import {
 	colorValidator,
@@ -19,7 +21,6 @@ import {
 	enumValidator,
 	numberRangeValidator,
 	numberValidator,
-	stringValidator,
 	validateFields,
 } from "../../../validators/fields/fieldValidators";
 
@@ -38,6 +39,9 @@ const connectorLabelValidators = {
 	fontFamily: cssValueValidator("font-family"),
 	fontSize: numberValidator(FONT_SIZE_MIN),
 	fontWeight: cssValueValidator("font-weight"),
+	fontStyle: cssValueValidator("font-style"),
+	textDecoration: cssValueValidator("text-decoration"),
+	textAlign: enumValidator(isTextAlign, "must be one of: left, center, right"),
 	// Background (fill) and border (stroke color + strokeWidth). Same vocabulary as shapes.
 	fill: colorValidator,
 	stroke: colorValidator,
@@ -53,9 +57,9 @@ const connectorLabelValidators = {
 
 /**
  * Validates a connector's `label` (a nested annotation).
- * Unlike a shape body's TextStyleDoc, the fields are narrowed for a short tag placed on
- * the line (`text` required, placement `position`/`offset`, and only color/family/size/weight
- * styling). Unspecified (no key) is allowed as "no label". Kept alongside its caller
+ * `text` is required and checked as a shape body's is (RichText), and the styling is
+ * a caption's (no `verticalAlign`) beside the placement `position`/`offset` and the box
+ * style. Unspecified (no key) is allowed as "no label". Kept alongside its caller
  * since it is connector-specific.
  */
 function validateConnectorLabelFields(
@@ -93,7 +97,7 @@ function validateConnectorLabelFields(
 	const labelPath = `${path}.label`;
 
 	// The only required field, so it is checked outside the table rather than in it.
-	errors.push(...stringValidator(l.text, `${labelPath}.text`));
+	errors.push(...validateRichTextContent(l.text, `${labelPath}.text`));
 	errors.push(...validateFields(l, labelPath, connectorLabelValidators));
 	return errors;
 }

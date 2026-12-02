@@ -1,3 +1,4 @@
+import { isObject } from "@jiscribe/basic-validators";
 import type { Point } from "@jiscribe/geometry";
 
 import { DocOperationError } from "./errors";
@@ -23,6 +24,7 @@ import {
 	requireObject,
 	visitObjects,
 } from "./utils/objectAccess";
+import { readConnectorLabelText } from "./utils/textFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
@@ -420,12 +422,12 @@ const requireLabelRecord = (
 		return undefined;
 	}
 	const label = connector.label;
-	if (typeof label !== "object" || label === null) {
+	if (!isObject(label) || readConnectorLabelText(connector) === "") {
 		throw new DocOperationError(
 			`${connector.id} has no label to place; give it label text first`,
 		);
 	}
-	return label as Record<string, unknown>;
+	return label;
 };
 
 /**

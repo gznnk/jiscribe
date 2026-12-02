@@ -86,6 +86,15 @@ covers that.
 
 ### Changed
 
+- **A line's label can have part of it styled, and lines its text up.**
+  `set_text_styles` decorates a stretch of a connector's label as it does a
+  shape's text, and fails on a line carrying no label; `set_style` gives the
+  label `fontStyle`, `textDecoration`, `textAlign` and `fontFamily` too, and
+  takes the decoration it sets off the stretches. On a line, `get_text`,
+  `set_texts` and `set_text_styles` take `slot` omitted or `"label"` and refuse
+  any other. `set_texts` keeps the decoration of the characters it leaves, and
+  `get_text` / `list_objects` read a decorated label as its characters. A
+  `.jis` whose label is written in runs needs this version or later.
 - **`set_rotation` on a group turns what it holds**, about the group's centre,
   as turning the group in the viewer does; it used to write the group's angle
   and move nothing.

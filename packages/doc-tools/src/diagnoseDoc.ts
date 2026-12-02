@@ -686,7 +686,7 @@ const diagnoseConnectorLabelLineStarts = (
 			objectId: connector.id,
 			// A label only reaches here by carrying a break, so the breaks are shown
 			// rather than taken — a diagnostic message is one line.
-			message: `label "${label.text.replace(/\n/g, "\\n")}" breaks a line before a character Japanese typesetting keeps off a line head: ${describeLineStartProhibitions(prohibitions)} (font ${label.font.fontSize}px)`,
+			message: `label "${richTextToPlain(label.text).replace(/\n/g, "\\n")}" breaks a line before a character Japanese typesetting keeps off a line head: ${describeLineStartProhibitions(prohibitions)} (font ${label.font.fontSize}px)`,
 		},
 	];
 };

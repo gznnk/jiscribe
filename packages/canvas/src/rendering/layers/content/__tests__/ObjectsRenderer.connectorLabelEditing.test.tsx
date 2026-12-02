@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { richTextToPlain } from "@jiscribe/doc/rules/text/rich/richText";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
@@ -37,7 +38,7 @@ vi.mock("../ConnectorRenderer", () => ({
 	}) => {
 		connectorRenders.push({
 			id: connectorState.id,
-			text: connectorState.text.label.text,
+			text: richTextToPlain(connectorState.text.label.text),
 			isLabelEditing: isLabelEditing ?? false,
 		});
 		return null;

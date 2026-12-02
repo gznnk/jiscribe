@@ -174,12 +174,19 @@ describe("extractTextSlotStyleDefaults for a pathLabel type", () => {
 						fontFamily: "Noto Sans JP",
 						textAlign: "center",
 						fontStyle: "italic",
+						verticalAlign: "top",
 					},
 				},
 			}),
 		).toEqual({
 			byTextSlot: {
-				label: { fontColor: "#123456", fontSize: 12, fontWeight: "bold" },
+				label: {
+					fontColor: "#123456",
+					fontSize: 12,
+					fontWeight: "bold",
+					textAlign: "center",
+					fontStyle: "italic",
+				},
 			},
 		});
 	});

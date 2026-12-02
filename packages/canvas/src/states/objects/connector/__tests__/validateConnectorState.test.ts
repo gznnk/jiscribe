@@ -111,11 +111,19 @@ describe("isValidConnectorState", () => {
 		).toBe(true);
 	});
 
-	it("a label in styled runs or rows is false, the label being a plain string (pathLabel)", () => {
+	it("a label in styled runs is true and one in rows is false, the label being one body (pathLabel)", () => {
 		expect(
 			isValidConnectorState({
 				...validConnector,
 				text: { label: { text: [{ text: "x", fontWeight: "bold" }] } },
+			}),
+		).toBe(true);
+		expect(
+			isValidConnectorState({
+				...validConnector,
+				text: {
+					label: { text: [{ text: "x", fontColor: "red;}body{display:none" }] },
+				},
 			}),
 		).toBe(false);
 		expect(
@@ -173,19 +181,28 @@ describe("isValidConnectorState", () => {
 });
 
 describe("isValidConnectorTextState", () => {
-	it("a lone label slot with plain text and the four typography fields is true", () => {
+	it("a lone label slot with its text and the caption's typography is true", () => {
 		expect(isValidConnectorTextState({ label: { text: "" } })).toBe(true);
 		expect(
 			isValidConnectorTextState({
 				label: {
-					text: "Yes",
+					text: [{ text: "Y", fontWeight: "bold" }, { text: "es" }],
 					fontColor: "auto",
 					fontFamily: "Inter, sans-serif",
 					fontSize: 14,
 					fontWeight: "bold",
+					fontStyle: "italic",
+					textDecoration: "underline",
+					textAlign: "left",
 				},
 			}),
 		).toBe(true);
+	});
+
+	it("a label whose text is rows is false", () => {
+		expect(isValidConnectorTextState({ label: { text: ["a", "b"] } })).toBe(
+			false,
+		);
 	});
 
 	it("missing, extra or other slots are false", () => {
@@ -202,7 +219,7 @@ describe("isValidConnectorTextState", () => {
 
 	it("a slot field the label has no use for passes, as it does on a shape's slot", () => {
 		expect(
-			isValidConnectorTextState({ label: { text: "x", textAlign: "left" } }),
+			isValidConnectorTextState({ label: { text: "x", verticalAlign: "top" } }),
 		).toBe(true);
 		expect(
 			isValidConnectorTextState({ label: { text: "x", unknownField: 1 } }),
@@ -227,6 +244,11 @@ describe("isValidConnectorTextState", () => {
 		expect(
 			isValidConnectorTextState({ label: { text: "", fill: "auto" } }),
 		).toBe(true);
+		expect(
+			isValidConnectorTextState({
+				label: { text: [{ text: "" }], position: 0.3 },
+			}),
+		).toBe(false);
 	});
 
 	it("typography fields are held as strictly as on the doc side, CSS injection included", () => {
@@ -252,6 +274,17 @@ describe("isValidConnectorTextState", () => {
 			isValidConnectorTextState({
 				label: { text: "x", fontWeight: injection },
 			}),
+		).toBe(false);
+		expect(
+			isValidConnectorTextState({ label: { text: "x", fontStyle: injection } }),
+		).toBe(false);
+		expect(
+			isValidConnectorTextState({
+				label: { text: "x", textDecoration: injection },
+			}),
+		).toBe(false);
+		expect(
+			isValidConnectorTextState({ label: { text: "x", textAlign: "justify" } }),
 		).toBe(false);
 	});
 });

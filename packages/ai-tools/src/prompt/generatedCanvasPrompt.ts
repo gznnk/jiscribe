@@ -1,7 +1,7 @@
 // 生成物。編集しないこと（pnpm generate:schema で再生成）。
 // 正本は engine/packages/doc-schema/parts/ にある。
 
-export const GENERATED_CANVAS_PROMPT = `<!-- jiscribe guide 0.12.2+0b5db63f -->
+export const GENERATED_CANVAS_PROMPT = `<!-- jiscribe guide 0.12.2+7412f81b -->
 
 # Drawing on a Jiscribe canvas
 
@@ -57,7 +57,7 @@ order to form the text.
   empty runs drop. Prefer writing clean runs, but the file is not rejected for
   them.
 - The same applies inside a \`record\`: a band's text and each row of a compartment
-  take either form.
+  take either form. So does a connector's \`label.text\`.
 - \`markdown\` is the exception: its text is Markdown source, so it is always a
   plain string and its emphasis is written in the syntax (\`**bold**\`).
 

@@ -136,7 +136,7 @@ describe("createDefaultMenu", () => {
 		]);
 	});
 
-	it("pathLabel -> the text section without the alignment item, the label taking no alignment", () => {
+	it("pathLabel -> the text section with the horizontal alignment alone, the label taking no verticalAlign", () => {
 		const sections = createDefaultMenu(
 			features({
 				type: "connector",
@@ -154,6 +154,7 @@ describe("createDefaultMenu", () => {
 		expect(sections[2].items).toEqual([
 			{ type: "font" },
 			{ type: "textFormat" },
+			{ type: "textAlignment", vertical: false },
 		]);
 	});
 
