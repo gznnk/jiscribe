@@ -52,13 +52,16 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   inside a flow, is refused. `ObjectTypes` of `@jiscribe/doc` now lists `"flow"`.
 
 - **Making a flow and putting objects in and out of one.** `addObject(s)`
-  create a `flow`, given a `width` alone (720 when omitted). `DocOps.placeInFlow`
+  create a `flow`, given a `width` alone (`FLOW_CREATED_WIDTH`, 720, when
+  omitted). `DocOps.placeInFlow`
   puts objects from the root or another flow into a flow, or moves its children
   to another place in it, at an `index` counted once they are out of it; one
   arriving from outside is moved across so its box starts at the inner left
   edge. `DocOps.removeFromFlow` takes a flow's children to the end of the root,
   each where it lies, and `DocOps.getFlowOutline` reads a flow's children top to
-  bottom with their boxes and the start of their text (`FlowChildSummary`). The
+  bottom with their boxes and the start of their text (`FlowChildSummary`, cut
+  at `FLOW_OUTLINE_TEXT_LENGTH`). `batchItemError` is exported, for a host
+  that refuses one entry of a batch in the wording the batch operations use. The
   order of a flow's own children changes through these alone: restacking,
   grouping or ungrouping one, or putting it into a group, is refused as a
   `FlowOrderKeptError` (exported, for a host to point at its own flow tools).

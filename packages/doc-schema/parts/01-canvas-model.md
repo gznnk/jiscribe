@@ -174,7 +174,9 @@ longer) the ones after it move down. Each paragraph is a `text`, a table is a
   restacking, grouping and ungrouping them is refused. Build a figure as a
   group at the top level, then put the group in. Inside a figure, objects group,
   ungroup and come in from the top level as anywhere; one taken out of the
-  figure goes to the top level, where it lies.
+  figure goes to the top level, where it lies. A figure in a flow lies where the
+  flow put it, so read its box from `get_flow_outline` before adding to it by
+  coordinates.
 - `get_flow_outline` lists the children top to bottom with their boxes and the
   start of their text, which is how to find the paragraph to change in a long
   column.
