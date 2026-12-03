@@ -34,7 +34,6 @@ export const cardDefinition: ObjectDocDefinition = {
 	features: {
 		type: "slot-card",
 		geometry: "rect",
-		transform: true,
 		text: "slots",
 		connectable: true,
 	},
@@ -49,7 +48,6 @@ export const cellGridDefinition: ObjectDocDefinition = {
 	features: {
 		type: "cell-grid",
 		geometry: "rect",
-		transform: true,
 		text: "slots",
 		connectable: true,
 	},
@@ -58,14 +56,15 @@ export const cellGridDefinition: ObjectDocDefinition = {
 };
 
 /**
- * A frame never turned or flipped (`transform: "identity"`), the way the table
- * plugin's is (which a doc test cannot import), with a factory so a test can create one.
+ * A frame never turned or flipped, keeping its aspect lock
+ * (`transform: { aspectLock: true }`), the way the table plugin's is (which a doc
+ * test cannot import), with a factory so a test can create one.
  */
 export const unturnedGridDefinition: ObjectDocDefinition = {
 	features: {
 		type: "unturned-grid",
 		geometry: "rect",
-		transform: "identity",
+		transform: { aspectLock: true },
 	},
 	validateDoc: () => [],
 	factory: createFrameObjectFactory({
@@ -211,7 +210,6 @@ export const sourceBodyDefinition: ObjectDocDefinition = {
 	features: {
 		type: "source-card",
 		geometry: "rect",
-		transform: true,
 		text: "source",
 		connectable: true,
 	},
@@ -297,7 +295,6 @@ export const columnCardDefinition: ObjectDocDefinition = {
 	features: {
 		type: "column-card",
 		geometry: "rect",
-		transform: true,
 		connectable: true,
 	},
 	extraKeys: ["columns"],
@@ -329,7 +326,6 @@ export const regionDefinition: ObjectDocDefinition = {
 	features: {
 		type: "region",
 		geometry: "rect",
-		transform: true,
 		connectable: true,
 	},
 	validateDoc: () => [],
@@ -356,7 +352,6 @@ export const ovalRegionDefinition: ObjectDocDefinition = {
 	features: {
 		type: "oval-region",
 		geometry: "ellipse",
-		transform: true,
 		connectable: true,
 	},
 	validateDoc: () => [],

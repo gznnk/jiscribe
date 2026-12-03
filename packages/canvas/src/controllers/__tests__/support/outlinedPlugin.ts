@@ -35,12 +35,7 @@ export const outlinedPlugin: CanvasPlugin = {
 	id: "outlined-plugin",
 	objects: {
 		outlined: defineObject({
-			features: {
-				type: "outlined",
-				geometry: "rect",
-				transform: true,
-				connectable: true,
-			},
+			features: { type: "outlined", geometry: "rect", connectable: true },
 			validateDoc: () => [],
 			factory: createFrameObjectFactory({
 				type: "outlined",

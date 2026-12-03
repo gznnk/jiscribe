@@ -13,8 +13,8 @@ import type { ObjectState } from "../../../states/objects/base/ObjectState";
  * from `ObjectContentResizeContext.resizedAxes`.
  *
  * Whether the rotation knob is drawn is not declared here: it follows the
- * selection (readAllowedSelectionTransforms), a type never turned saying so through
- * `features.transform: "identity"`.
+ * selection (readAllowedSelectionTransforms), a frame type never turned saying
+ * so by leaving `turnAndFlip` out of `features.transform`.
  */
 export type ObjectTransformHandles = {
 	/**

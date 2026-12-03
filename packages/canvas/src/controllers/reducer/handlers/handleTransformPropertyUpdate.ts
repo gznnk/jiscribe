@@ -1,15 +1,16 @@
-import type { TransformedFrame } from "@jiscribe/geometry";
 import {
 	calcAffineTransformedPoint,
 	calcFrameKeyPoints,
 	calcInverseAffineTransformedPoint,
 	degreesToRadians,
-	isTransformedFrame,
 } from "@jiscribe/geometry";
 
-import type { TransformState } from "../../../states/objects/base/TransformState";
-import { isTransformState } from "../../../states/objects/base/TransformState";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
+import { keepDeclaredTurn } from "../../../states/objects/utils/carriesTurn";
+import {
+	readResizeFrame,
+	type ResizeFrame,
+} from "../../../states/objects/utils/readResizeFrame";
 import { MIN_GROUP_DIMENSION } from "../../../states/utils/groupDimensions";
 import {
 	rotateChildren,
@@ -33,8 +34,8 @@ import type { TransformProperty } from "../CanvasActions";
 
 /** The frame the transform handles are drawn around, and how it is reached. */
 type TransformTarget = {
-	/** The selected object's own frame, or the multiSelectGroup's for a multi-selection. */
-	frame: TransformedFrame & TransformState;
+	/** The selected object's own frame (readResizeFrame), or the multiSelectGroup's for a multi-selection. */
+	frame: ResizeFrame;
 	/** The id in `state.objects` to write back to; null when the frame is the multiSelectGroup. */
 	selectedId: string | null;
 	/** Whether the children to carry along are the multi-selection rather than one object's. */
@@ -73,16 +74,14 @@ const resolveTransformTarget = (
 	state: CanvasControllerState,
 ): TransformTarget | null => {
 	if (state.selection.objectIds.length > 1) {
-		const multiSelectGroup = state.multiSelectGroup;
-		if (
-			!multiSelectGroup ||
-			!isTransformedFrame(multiSelectGroup) ||
-			!isTransformState(multiSelectGroup)
-		) {
+		const frame = state.multiSelectGroup
+			? readResizeFrame(state.multiSelectGroup)
+			: null;
+		if (!frame) {
 			return null;
 		}
 		return {
-			frame: multiSelectGroup,
+			frame,
 			selectedId: null,
 			isMultiSelect: true,
 			isGroupTarget: true,
@@ -93,15 +92,12 @@ const resolveTransformTarget = (
 	}
 	const selectedId = state.selection.objectIds[0];
 	const selectedObject = state.objects[selectedId];
-	if (
-		!selectedObject ||
-		!isTransformedFrame(selectedObject) ||
-		!isTransformState(selectedObject)
-	) {
+	const frame = selectedObject ? readResizeFrame(selectedObject) : null;
+	if (!frame) {
 		return null;
 	}
 	return {
-		frame: selectedObject,
+		frame,
 		selectedId,
 		isMultiSelect: false,
 		isGroupTarget: selectedObject.type === "group",
@@ -116,8 +112,8 @@ const resolveTransformTarget = (
 const applyResizedFrame = (
 	state: CanvasControllerState,
 	target: TransformTarget,
-	startFrame: TransformedFrame & TransformState,
-	updatedFrame: TransformedFrame & TransformState,
+	startFrame: ResizeFrame,
+	updatedFrame: ResizeFrame,
 	registries: ICanvasRegistries,
 ): CanvasControllerState => {
 	const srcObjects = state.objects;
@@ -167,7 +163,10 @@ const applyResizedFrame = (
 	if (!startObject) {
 		return state;
 	}
-	const updatedObject = { ...startObject, ...updatedFrame };
+	const updatedObject = keepDeclaredTurn(startObject, {
+		...startObject,
+		...updatedFrame,
+	});
 	updatedObjects[selectedId] = updatedObject;
 	if (updatedObject.type === "group") {
 		Object.assign(
@@ -246,20 +245,19 @@ const applyStatedSize = (
 
 	// GroupState invariant: a group's size divides when its children scale, so it
 	// may never be driven to 0 — the same floor the transform drag applies.
-	const startFrame: TransformedFrame & TransformState =
-		settledTarget.isGroupTarget
-			? {
-					...settledTarget.frame,
-					minWidth: Math.max(
-						settledTarget.frame.minWidth ?? 0,
-						MIN_GROUP_DIMENSION,
-					),
-					minHeight: Math.max(
-						settledTarget.frame.minHeight ?? 0,
-						MIN_GROUP_DIMENSION,
-					),
-				}
-			: settledTarget.frame;
+	const startFrame: ResizeFrame = settledTarget.isGroupTarget
+		? {
+				...settledTarget.frame,
+				minWidth: Math.max(
+					settledTarget.frame.minWidth ?? 0,
+					MIN_GROUP_DIMENSION,
+				),
+				minHeight: Math.max(
+					settledTarget.frame.minHeight ?? 0,
+					MIN_GROUP_DIMENSION,
+				),
+			}
+		: settledTarget.frame;
 
 	const aspectRatio =
 		startFrame.width !== 0 && startFrame.height !== 0
@@ -337,7 +335,7 @@ const applyStatedSize = (
 		startFrame.cx,
 		startFrame.cy,
 	);
-	const updatedFrame: TransformedFrame & TransformState = {
+	const updatedFrame: ResizeFrame = {
 		...startFrame,
 		width: Math.abs(resizeResult.width),
 		height: Math.abs(resizeResult.height),

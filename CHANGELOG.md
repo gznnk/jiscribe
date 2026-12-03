@@ -15,21 +15,26 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Added
 
-- **`ObjectFeatures.transform: "free" | "identity"` (`@jiscribe/doc`).** A type
-  declares whether its frame turns: `"free"` for a frame turned and flipped by
-  its doc (`true` is the older spelling of the same, deprecated and still
-  accepted), `"identity"` for one never turned or flipped, whose doc carries no
-  `rotation` / `flipX` / `flipY` (it keeps `lockAspectRatio`) and whose state is
-  at rotation 0 / scale 1: the canvas's transform mapping yields it whatever a
-  doc says, and a type mapping the transform itself must do the same (the
-  canvas throws on a state that is not). A selection holding such an object at any depth
-  offers no rotation knob or field, refuses a rotation gesture and a stated
-  rotation, and stops a resize at the opposite edge instead of flipping;
-  `docOps.setRotation` skips such an object into `ignoredIds` and refuses a
-  group holding one, naming it. `readTransformMode` reads the declaration (every
-  reader goes through it, `"identity"` being truthy), `collectTransformKeys` gives
-  the transform fields a doc of the type may carry, and `TransformMode` names the
-  two modes.
+- **`ObjectFeatures.transform` takes an object form, one flag per part
+  (`@jiscribe/doc`).** `{ turnAndFlip?: boolean; aspectLock?: boolean }`:
+  `turnAndFlip` gives the type's doc `rotation` / `flipX` / `flipY` and its
+  state `rotation` / `scaleX` / `scaleY`, `aspectLock` gives both
+  `lockAspectRatio`. `true` still means both; omitted, `false` or `{}` means
+  neither. A frame type without `turnAndFlip` is a frame on the canvas all the
+  same: it is resized, snapped, hit, anchored by connectors (edge anchors and
+  outline snapping included) and exported as an unturned one is, its state
+  carries no turn fields and none is written back. A selection holding such an
+  object at any depth offers no rotation knob or field, refuses a rotation
+  gesture and a stated rotation, and stops a resize at the opposite edge
+  instead of flipping; `docOps.setRotation` skips such an object into
+  `ignoredIds` and refuses a group holding one, naming it (a group holding a
+  polyline or a polygon still turns). `readTransformFeatures` reads the
+  declaration as a `TransformFeatures` (`{ turnAndFlip, aspectLock }`),
+  `collectTransformKeys` gives the transform fields a doc of the type may
+  carry, `isUnturnableFrame` tells a frame type without `turnAndFlip`, and
+  `readTransformedFrame` reads a value as the turned frame a geometry
+  calculation takes — unturned for a type without `turnAndFlip`, whatever
+  stray fields it holds.
 - **`isEmptyRichText` from `@jiscribe/doc`.** Whether a `RichText` holds no
   character (`""`, `[]`, or runs whose texts are all empty) without building the
   flattened string; a lone `"\n"` is not empty.
@@ -536,7 +541,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 ### Changed
 
 - **Breaking: a table is no longer turned or flipped.** The table declares
-  `transform: "identity"`: it has no rotation knob or field, a selection holding
+  `transform: { aspectLock: true }`: it has no rotation knob or field, a selection holding
   one (a group holding one included) is neither turned nor flipped, and an edge
   dragged past the opposite one stops at the narrowest grid. A file's
   `rotation` / `flipX` / `flipY` on a table are dropped on load with a warning;
@@ -544,16 +549,19 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   turned or flipped lands shifted. A turned group holding a table loads turned,
   and nothing sets it back (no knob, no field, `setRotation` refuses the group);
   ungrouping is the way out. The schema's `TableDoc` loses the three fields.
-- **Breaking: a type with a frame of its own must declare `features.transform`.**
-  A type of geometry `"rect"`, `"ellipse"` or `"point"` declaring neither
-  `"free"` (or `true`) nor `"identity"` is refused when the definitions are
-  resolved, in the parser and in `<Canvas>` alike — a plugin's type and a host's
-  own `presetDefinitions` entry both. No shipped type changes behaviour by it.
 - **Breaking: `mapTransformDocToState` and `mapTransformStateToDoc`
   (`@jiscribe/canvas/unstable`, `@jiscribe/canvas-sdk`) take the type's
-  features as a second argument.** They read its `transform` declaration, so a
-  type never turned (`"identity"`) maps to rotation 0 / scale 1 and writes back
-  `lockAspectRatio` alone. Pass the type's own features constant.
+  features as a second argument.** They map the fields of each flag its
+  `transform` declares and no others, so a type without `turnAndFlip` gets no
+  `rotation` / `scaleX` / `scaleY` on its state and writes no `rotation` /
+  `flipX` / `flipY` back. Pass the type's own features constant.
+- **`createFrameObject` and `createFrameBehavior` (`@jiscribe/canvas/unstable`,
+  `@jiscribe/canvas-sdk`) take any frame state.** `createFrameObject`'s state
+  was required to carry `rotation` / `scaleX` / `scaleY` and now needs only the
+  frame (`cx` / `cy` / `width` / `height`); `createFrameBehavior`'s was
+  required to be a `TransformedFrame` and now is an `ObjectState & Frame`. The
+  turn drawn and computed with is read through `readTransformedFrame`, and a
+  state of a type without `turnAndFlip` is written back with its frame alone.
 - **Breaking: a plugin's type can no longer declare `geometry: "none"`.** A
   type with no box of its own takes it from the children it holds, which only a
   built-in type can (`ObjectFeatures.children`); such a plugin is refused when
@@ -1004,7 +1012,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 - **Breaking: `ObjectTransformHandles.rotate` (`@jiscribe/canvas`) is gone.**
   Whether the rotation knob is drawn follows the selection: it is drawn unless
-  the selection holds a type declaring `features.transform: "identity"`.
+  the selection holds, at any depth, an object of a frame type whose
+  `features.transform` gives no `turnAndFlip`.
 - **Breaking: `calcOutsideBoxTextRegion` (`@jiscribe/doc`) and
   `BELOW_LABEL_STYLE_DEFAULTS` (`@jiscribe/canvas-sdk`) are gone.** A shape
   placing a label sized from its own text off the box declares

@@ -1,5 +1,5 @@
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { Point, TransformedFrame } from "@jiscribe/geometry";
+import type { Point, Transform, TransformedFrame } from "@jiscribe/geometry";
 import { calcFrameKeyPoints } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
@@ -425,19 +425,24 @@ describe("canvasReducer / TRANSFORM_PROPERTY_UPDATE", () => {
 		});
 	});
 
-	describe("a selection holding a type never turned (transform: identity)", () => {
-		/** rect-1 declared never turned, the way a table is. */
+	describe("a selection holding a type without turnAndFlip", () => {
+		/** rect-1 declared with the aspect lock alone, the way a table is: no turn fields. */
 		const asUnturned = (
 			state: CanvasControllerState,
 		): CanvasControllerState => {
-			const rect = state.objects["rect-1"];
+			const {
+				rotation: _rotation,
+				scaleX: _scaleX,
+				scaleY: _scaleY,
+				...rect
+			} = state.objects["rect-1"] as ObjectState & Transform;
 			return {
 				...state,
 				objects: {
 					...state.objects,
 					"rect-1": {
 						...rect,
-						features: { ...rect.features, transform: "identity" },
+						features: { ...rect.features, transform: { aspectLock: true } },
 					} as ObjectState,
 				},
 			};
@@ -448,7 +453,7 @@ describe("canvasReducer / TRANSFORM_PROPERTY_UPDATE", () => {
 
 			const next = update(unturned, "rotation", 30);
 
-			expect(frameOf(next, "rect-1").rotation).toBe(0);
+			expect(next.objects["rect-1"]).not.toHaveProperty("rotation");
 			expect(next.history.past).toHaveLength(unturned.history.past.length);
 		});
 
@@ -462,10 +467,13 @@ describe("canvasReducer / TRANSFORM_PROPERTY_UPDATE", () => {
 			expect(frameOf(next, "rect-2").rotation).toBe(0);
 		});
 
-		it("still takes a stated width", () => {
+		it("still takes a stated width, writing no turn fields back", () => {
 			const next = update(asUnturned(singleRectState()), "width", 30);
 
-			expect(frameOf(next, "rect-1")).toMatchObject({ width: 30, scaleX: 1 });
+			expect(next.objects["rect-1"]).toMatchObject({ width: 30 });
+			expect(next.objects["rect-1"]).not.toHaveProperty("rotation");
+			expect(next.objects["rect-1"]).not.toHaveProperty("scaleX");
+			expect(next.objects["rect-1"]).not.toHaveProperty("scaleY");
 		});
 	});
 

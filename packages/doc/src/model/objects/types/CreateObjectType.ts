@@ -14,7 +14,7 @@ import type {
 	SourceTextStyleDoc,
 	TextStyleDoc,
 } from "../base/TextStyleDoc";
-import type { TransformDoc } from "../base/TransformDoc";
+import type { AspectLockDoc, TurnAndFlipDoc } from "../base/TransformDoc";
 
 /**
  * The doc-side coordinate fields each geometry contributes. Written as a lookup
@@ -54,23 +54,15 @@ type TextDocByType = {
 };
 
 /**
- * The doc-side transform fields each declaration contributes (see
- * ObjectFeatures.transform): all of TransformDoc for a frame turned and flipped,
- * the aspect lock alone for one never turned, nothing for a type without one.
+ * The doc's transform fields, per flag of ObjectFeatures.transform, read at the
+ * type level the way readTransformFeatures reads them at run time: `true`
+ * declares both, the object form each flag set to `true`.
  */
-type TransformDocByMode = {
-	free: TransformDoc;
-	identity: Pick<TransformDoc, "lockAspectRatio">;
-	none: object;
-};
-
-/** The doc's transform fields, picked the way readTransformMode reads the declaration. */
-type TransformDocOf<T extends ObjectFeatures> =
-	TransformDocByMode[T["transform"] extends true | "free"
-		? "free"
-		: T["transform"] extends "identity"
-			? "identity"
-			: "none"];
+type TransformDocOf<T extends ObjectFeatures> = (T["transform"] extends
+	true | { turnAndFlip: true }
+	? TurnAndFlipDoc
+	: object) &
+	(T["transform"] extends true | { aspectLock: true } ? AspectLockDoc : object);
 
 /** Text fields of a doc, picked by the type's declared text feature. */
 type TextDoc<T extends ObjectFeatures> =

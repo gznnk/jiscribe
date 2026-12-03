@@ -3,7 +3,7 @@ import {
 	hasLabelFill,
 	isCaptionText,
 } from "../model/objects/types/text/TextType";
-import { readTransformMode } from "../model/objects/types/TransformMode";
+import { readTransformFeatures } from "../model/objects/types/TransformFeatures";
 import type { ObjectDocValidator } from "../plugin/ObjectDocValidator";
 import type { AutoHeightDeclaration } from "../rules/text/block/supportsAutoHeight";
 import { supportsAutoHeight } from "../rules/text/block/supportsAutoHeight";
@@ -49,12 +49,10 @@ export const createFrameDocValidator = (
 	declaration?: Omit<AutoHeightDeclaration, "features">,
 ): ObjectDocValidator => {
 	const autoHeight = supportsAutoHeight({ features, ...declaration });
-	const transformMode = readTransformMode(features);
+	const transformFeatures = readTransformFeatures(features);
 	return (o, path) => [
 		...validateGeometryFields(o, path, features.geometry, autoHeight),
-		...(transformMode === undefined
-			? []
-			: validateTransformFields(o, path, transformMode)),
+		...validateTransformFields(o, path, transformFeatures),
 		...(features.stroke ? validateStrokeStyleFields(o, path) : []),
 		...(features.fill ? validateFillStyleFields(o, path) : []),
 		// "slots" types carry no root text group at all; their closed slot set is

@@ -37,17 +37,14 @@ describe("a table doc handed to the canvas turned, without the parser", () => {
 		flipY: true,
 	} as TableDoc;
 
-	it("maps to an unturned state centred where the unturned corner puts it", () => {
+	it("maps to a state carrying no turn, centred where the unturned corner puts it", () => {
 		const state = objectMapper.toState(turnedDoc);
 		const unturned = tableToState(unturnedDoc);
 
-		expect(state).toMatchObject({
-			rotation: 0,
-			scaleX: 1,
-			scaleY: 1,
-			cx: unturned.cx,
-			cy: unturned.cy,
-		});
+		expect(state).toMatchObject({ cx: unturned.cx, cy: unturned.cy });
+		expect(state).not.toHaveProperty("rotation");
+		expect(state).not.toHaveProperty("scaleX");
+		expect(state).not.toHaveProperty("scaleY");
 	});
 
 	it("writes back the same corner and none of the three", () => {
@@ -60,18 +57,21 @@ describe("a table doc handed to the canvas turned, without the parser", () => {
 	});
 });
 
-describe("isValidTableState on a turn", () => {
+describe("a table state carrying a stray turn", () => {
+	const { objectMapper } = createCanvasRegistries({ plugins: [tablePlugin] });
 	const state = tableToState(unturnedDoc);
+	const strayTurn = { rotation: 90, scaleX: -1, scaleY: -1 };
 
-	it("accepts the identity transform", () => {
+	it("is still valid, the declaration rather than the fields deciding", () => {
 		expect(isValidTableState(state)).toBe(true);
+		expect(isValidTableState({ ...state, ...strayTurn })).toBe(true);
 	});
 
-	it.each([
-		["a rotation", { rotation: 90 }],
-		["a horizontal flip", { scaleX: -1 }],
-		["a vertical flip", { scaleY: -1 }],
-	])("refuses %s, which a paste could otherwise bring in", (_, turn) => {
-		expect(isValidTableState({ ...state, ...turn })).toBe(false);
+	it("writes back none of it", () => {
+		const doc = objectMapper.toDoc({ ...state, ...strayTurn });
+
+		expect(doc).not.toHaveProperty("rotation");
+		expect(doc).not.toHaveProperty("flipX");
+		expect(doc).not.toHaveProperty("flipY");
 	});
 });

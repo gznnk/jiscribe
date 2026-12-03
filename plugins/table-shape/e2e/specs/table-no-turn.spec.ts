@@ -4,7 +4,7 @@ import type { CanvasDriver } from "@jiscribe/canvas-sdk/testing/e2e";
 import { cellCenter, tableOutlineRect } from "../support/tableDom";
 
 /**
- * A table is never turned (`transform: "identity"`), and neither is a selection
+ * A table is never turned (it declares no `turnAndFlip`), and neither is a selection
  * holding one: no rotation knob is drawn for it, while the resize handles stay.
  */
 

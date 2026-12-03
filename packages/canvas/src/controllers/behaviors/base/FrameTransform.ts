@@ -1,19 +1,30 @@
-import type { TransformedFrame } from "@jiscribe/geometry";
+import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
+import type { Frame } from "@jiscribe/geometry";
 import { calcRotatedPoint, degreesToRadians } from "@jiscribe/geometry";
 
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
+import { carriesTurn } from "../../../states/objects/utils/carriesTurn";
 import { classifyChildRelativeRotation } from "../../utils/classifyChildRelativeRotation";
 import { normalizeRotation } from "../../utils/normalizeRotation";
 
 /**
  * Group transform handling for Frame-based shapes (Rect, Ellipse, Group, etc.).
  * Extracted from the current transformGroupChildren logic as the Frame-based path.
+ *
+ * The state is computed with as the frame it is turned by (readTransformedFrame);
+ * a state of a type without `turnAndFlip` (carriesTurn) is written its `cx` /
+ * `cy` / `width` / `height` alone.
  */
-export function transformFrameByGroup<T extends TransformedFrame>(
-	frame: T,
+export function transformFrameByGroup<T extends Frame & Partial<ObjectState>>(
+	state: T,
 	transformRootGroupStartState: GroupState,
 	transformRootGroupEndState: GroupState,
 ): T {
+	const frame = readTransformedFrame(state);
+	if (frame === null) {
+		return state;
+	}
 	const groupScaleX =
 		transformRootGroupStartState.width !== 0
 			? transformRootGroupEndState.width / transformRootGroupStartState.width
@@ -114,31 +125,38 @@ export function transformFrameByGroup<T extends TransformedFrame>(
 		transformRootGroupStartState.scaleY *
 		transformRootGroupEndState.scaleY;
 
-	return {
-		...frame,
+	const placed = {
+		...state,
 		cx: newChildCenter.x,
 		cy: newChildCenter.y,
 		width: newWidth,
 		height: newHeight,
-		rotation: newRotation,
-		scaleX: newScaleX,
-		scaleY: newScaleY,
-	} as T;
+	};
+	return carriesTurn(state)
+		? { ...placed, rotation: newRotation, scaleX: newScaleX, scaleY: newScaleY }
+		: placed;
 }
 
 /**
  * Group rotation handling for Frame-based shapes (Rect, Ellipse, Group, etc.).
+ * A state of a type without `turnAndFlip` (carriesTurn) is moved and not turned;
+ * a selection holding one is not turned in the first place
+ * (readAllowedSelectionTransforms).
  *
- * @param frame - the Frame to rotate
+ * @param state - the state to rotate
  * @param rotationRootGroup - the state of the group serving as the rotation reference
  * @param endGroupRotation - the group's final rotation angle
  * @returns the rotated Frame
  */
-export function rotateFrameByGroup<T extends TransformedFrame>(
-	frame: T,
+export function rotateFrameByGroup<T extends Frame & Partial<ObjectState>>(
+	state: T,
 	rotationRootGroup: GroupState,
 	endGroupRotation: number,
 ): T {
+	const frame = readTransformedFrame(state);
+	if (frame === null) {
+		return state;
+	}
 	const rotationDelta = endGroupRotation - rotationRootGroup.rotation;
 
 	// Rotate the child's center coordinate about the rotation center
@@ -150,10 +168,11 @@ export function rotateFrameByGroup<T extends TransformedFrame>(
 		degreesToRadians(rotationDelta),
 	);
 
-	return {
-		...frame,
-		cx: rotatedCenter.x,
-		cy: rotatedCenter.y,
-		rotation: normalizeRotation(frame.rotation + rotationDelta),
-	} as T;
+	const placed = { ...state, cx: rotatedCenter.x, cy: rotatedCenter.y };
+	return carriesTurn(state)
+		? {
+				...placed,
+				rotation: normalizeRotation(frame.rotation + rotationDelta),
+			}
+		: placed;
 }

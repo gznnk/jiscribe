@@ -4,7 +4,7 @@ import {
 	resolveConnectorEnds,
 	resolveStoredConnectorWaypoints,
 } from "@jiscribe/doc/rules/connector/resolveConnectorEnds";
-import { isTransformedFrame, type Point, type Rect } from "@jiscribe/geometry";
+import { isFrame, type Point, type Rect } from "@jiscribe/geometry";
 
 import { readCachedObjectOutline } from "./readCachedObjectOutline";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
@@ -24,12 +24,12 @@ const resolveOutline = (
 	outlineRegistry: Pick<ObjectOutlineRegistry, "get"> | null | undefined,
 ): readonly Point[] | null => {
 	// The registry lookup goes first: most types register no outline, and the
-	// frame check reads seven fields.
+	// frame check reads four fields.
 	if (
 		!obj ||
 		!outlineRegistry ||
 		outlineRegistry.get(obj.type) === undefined ||
-		!isTransformedFrame(obj)
+		!isFrame(obj)
 	) {
 		return null;
 	}
@@ -50,7 +50,7 @@ const resolveAnchorRegion = (
 		return null;
 	}
 	const calculator = anchorRegionRegistry.get(obj.type);
-	if (!calculator || !isTransformedFrame(obj)) {
+	if (!calculator || !isFrame(obj)) {
 		return null;
 	}
 	return calculator(obj);
@@ -70,7 +70,7 @@ const resolveExtraConnectPoints = (
 		return null;
 	}
 	const calculator = extraConnectPointsRegistry.get(obj.type);
-	if (!calculator || !isTransformedFrame(obj)) {
+	if (!calculator || !isFrame(obj)) {
 		return null;
 	}
 	return calculator(obj);

@@ -12,7 +12,7 @@ import { rotateObject } from "./utils/objectGeometry";
 import { requireRotationDegrees } from "./utils/transformFields";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import { GroupFeatures } from "../model/objects/primitives/GroupDoc";
-import { readTransformMode } from "../model/objects/types/TransformMode";
+import { isUnturnableFrame } from "../model/objects/types/TransformFeatures";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
 import { requirePolyPoints } from "./utils/polyFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
@@ -170,22 +170,21 @@ const findUnknownGroupMembers = (
 };
 
 /**
- * Each group in `locations` whose turn reaches (readTurnedMembers) an object of a type
- * never turned (`transform: "identity"`), paired with the first such object in drawing
+ * Each group in `locations` whose turn reaches (readTurnedMembers) an object of a frame
+ * type never turned (isUnturnableFrame), paired with the first such object in drawing
  * order. Turning the group would orbit that object's centre while its angle stays.
  */
-const findIdentityGroupMembers = (
+const findUnturnableGroupMembers = (
 	locations: readonly ObjectLocation[],
 	definitions: DocDefinitions,
 ): { groupId: string; member: ObjectRecord }[] => {
-	const findIdentity = (object: ObjectRecord): ObjectRecord | undefined => {
+	const findUnturnable = (object: ObjectRecord): ObjectRecord | undefined => {
 		for (const child of readTurnedMembers(object, definitions)) {
 			const definition = definitions.get(child.type);
 			const found =
-				definition !== undefined &&
-				readTransformMode(definition.features) === "identity"
+				definition !== undefined && isUnturnableFrame(definition.features)
 					? child
-					: findIdentity(child);
+					: findUnturnable(child);
 			if (found !== undefined) {
 				return found;
 			}
@@ -193,7 +192,7 @@ const findIdentityGroupMembers = (
 		return undefined;
 	};
 	return locations.flatMap(({ object }) => {
-		const member = findIdentity(object);
+		const member = findUnturnable(object);
 		return member === undefined ? [] : [{ groupId: object.id, member }];
 	});
 };
@@ -205,8 +204,8 @@ const findIdentityGroupMembers = (
  * measures the same untransformed bounding box to `getCombinedBounds` and still moves by the
  * placement ops. A `geometry: "point"` type (text, say) stores the corner its rotation draws
  * on top-left, so its `x`/`y` are rewritten for that centre to stay. A type that cannot be
- * turned — one without a transform, or one never turned (`transform: "identity"`, the
- * table) — is skipped rather than written, the way {@link import("./style").setStyle} skips
+ * turned — one without `turnAndFlip` (ObjectFeatures.transform): a polygon, a polyline,
+ * a frame never turned such as the table — is skipped rather than written, the way {@link import("./style").setStyle} skips
  * a property a type has no place for, and every such id is reported.
  *
  * A group turns as the canvas turns a group selected on its own: its members turn by the
@@ -215,8 +214,9 @@ const findIdentityGroupMembers = (
  * the group's `rotation` takes the new angle rounded to the canvas's precision. A
  * connector joined to a member keeps its waypoints, as it does when the member is moved.
  * Several groups each turn about their own centre. A group holding, at any depth, an
- * object of a type this build does not know, or of a type never turned, is refused rather
- * than turned without it.
+ * object of a type this build does not know, or of a frame type never turned
+ * (isUnturnableFrame), is refused rather than turned without it. A polygon or a polyline
+ * it holds turns by its points.
  *
  * @param doc - Mutated in place
  * @param ids - Ids to turn; all must exist in the root tree, and a duplicate id is reported
@@ -257,10 +257,10 @@ export const setRotation = (
 				)}: a type this build does not know cannot be turned, so neither can a group holding it`,
 		);
 	}
-	const identityMembers = findIdentityGroupMembers(locations, definitions);
-	if (identityMembers.length > 0) {
+	const unturnableMembers = findUnturnableGroupMembers(locations, definitions);
+	if (unturnableMembers.length > 0) {
 		throw new DocOperationError(
-			`${identityMembers
+			`${unturnableMembers
 				.map(
 					({ groupId, member }) =>
 						`${groupId} holds ${member.id} ("${member.type}")`,

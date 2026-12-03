@@ -1,4 +1,4 @@
-import { readTransformMode } from "@jiscribe/doc/model/objects/types/TransformMode";
+import { isUnturnableFrame } from "@jiscribe/doc/model/objects/types/TransformFeatures";
 
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isParentState } from "../../states/objects/base/ParentState";
@@ -12,7 +12,8 @@ export type AllowedSelectionTransforms = {
 	/**
 	 * Whether the selection may be turned (the rotation knob, a rotation gesture, a
 	 * stated rotation) and flipped (a resize carrying an edge past the opposite
-	 * one). One answer for both, as `features.transform` declares them together.
+	 * one). One answer for both, as `features.transform` declares them together
+	 * (`turnAndFlip`).
 	 */
 	turnAndFlip: boolean;
 };
@@ -22,13 +23,13 @@ const TURN_AND_FLIP_ALLOWED: AllowedSelectionTransforms = Object.freeze({
 	turnAndFlip: true,
 });
 
-/** A selection holding, at some depth, an object of a type never turned. */
+/** A selection holding, at some depth, an object of a frame type never turned. */
 const TURN_AND_FLIP_REFUSED: AllowedSelectionTransforms = Object.freeze({
 	turnAndFlip: false,
 });
 
-/** Whether the object, or anything it holds at any depth, is of a type never turned. */
-const holdsIdentityObject = (
+/** Whether the object, or anything it holds at any depth, is of a frame type never turned (isUnturnableFrame). */
+const holdsUnturnableFrame = (
 	objectId: string,
 	objects: Readonly<Record<string, ObjectState>>,
 ): boolean => {
@@ -36,23 +37,22 @@ const holdsIdentityObject = (
 	if (object === undefined) {
 		return false;
 	}
-	if (
-		object.features !== undefined &&
-		readTransformMode(object.features) === "identity"
-	) {
+	if (object.features !== undefined && isUnturnableFrame(object.features)) {
 		return true;
 	}
 	return (
 		isParentState(object) &&
-		object.childIds.some((childId) => holdsIdentityObject(childId, objects))
+		object.childIds.some((childId) => holdsUnturnableFrame(childId, objects))
 	);
 };
 
 /**
- * Whether a selection may be turned and flipped. One object of a type never
- * turned (`transform: "identity"`, the table) anywhere in it — selected, or held
- * by a selected group at any depth — makes the whole selection neither turnable
- * nor flippable; it is not carried along unturned.
+ * Whether a selection may be turned and flipped. One object of a frame type
+ * without `turnAndFlip` (isUnturnableFrame: geometry `"rect"`, `"ellipse"` or
+ * `"point"`, the table among them) anywhere in it — selected, or held by a
+ * selected group at any depth — makes the whole selection neither turnable nor
+ * flippable; it is not carried along unturned. A `"poly"` type turns by its
+ * points whatever it declares, and a group by what it holds.
  *
  * Walks the selected objects' own subtrees and nothing else, so it may run per
  * pointer frame.
@@ -65,6 +65,6 @@ export const readAllowedSelectionTransforms = (
 	objects: Readonly<Record<string, ObjectState>>,
 	objectIds: readonly string[],
 ): AllowedSelectionTransforms =>
-	objectIds.some((objectId) => holdsIdentityObject(objectId, objects))
+	objectIds.some((objectId) => holdsUnturnableFrame(objectId, objects))
 		? TURN_AND_FLIP_REFUSED
 		: TURN_AND_FLIP_ALLOWED;

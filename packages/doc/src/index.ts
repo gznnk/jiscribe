@@ -44,13 +44,18 @@ export type { MetaDoc } from "./model/objects/base/MetaDoc";
 export type { OpaqueObjectDoc } from "./model/objects/base/OpaqueObjectDoc";
 export type { ObjectType } from "./model/objects/types/ObjectType";
 export type { ObjectFeatures } from "./model/objects/types/ObjectFeatures";
-// The one reading of ObjectFeatures.transform ("free" / "identity" / none), and the
-// TransformDoc field names each reading carries.
-export type { TransformMode } from "./model/objects/types/TransformMode";
+// The one reading of ObjectFeatures.transform (two flags: turnAndFlip, aspectLock),
+// the TransformDoc field names they carry, and the per-type check of a frame never
+// turned that a selection and a group are refused a turn by.
+export type { TransformFeatures } from "./model/objects/types/TransformFeatures";
+// A value that may be a frame (a canvas state, a connector end's owner), read as the
+// TransformedFrame geometry is computed with: unturned for a type without turnAndFlip.
+export { readTransformedFrame } from "./rules/geometry/readTransformedFrame";
 export {
 	collectTransformKeys,
-	readTransformMode,
-} from "./model/objects/types/TransformMode";
+	isUnturnableFrame,
+	readTransformFeatures,
+} from "./model/objects/types/TransformFeatures";
 // What a walk over a document's object tree descends into: the children of an object
 // whose type declares them (ObjectFeatures.children), never an opaque object's.
 export { readChildren } from "./rules/tree/readChildren";

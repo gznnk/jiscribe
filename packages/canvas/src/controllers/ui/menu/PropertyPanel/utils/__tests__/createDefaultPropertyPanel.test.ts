@@ -210,8 +210,39 @@ describe("createDefaultPropertyPanel", () => {
 		]);
 	});
 
-	it("derives nothing from a type that declares no feature at all", () => {
-		expect(createDefaultPropertyPanel(features({}))).toEqual([]);
+	it("derives only the position and size rows from a frame type that declares no other feature", () => {
+		const sections = createDefaultPropertyPanel(features({}));
+
+		expect(sectionIds(sections)).toEqual(["layout"]);
+		expect(itemsOf(sections, "layout")).toEqual(["position", "size"]);
+	});
+
+	it("derives nothing from a type with no frame that declares no feature at all", () => {
+		expect(createDefaultPropertyPanel(features({ geometry: "none" }))).toEqual(
+			[],
+		);
+	});
+
+	it("adds the aspect lock row, without the rotation, for a type declaring only aspectLock", () => {
+		expect(
+			itemsOf(
+				createDefaultPropertyPanel(
+					features({ transform: { aspectLock: true } }),
+				),
+				"layout",
+			),
+		).toEqual(["position", "size", "lockAspectRatio"]);
+	});
+
+	it("adds the rotation row, without the aspect lock, for a type declaring only turnAndFlip", () => {
+		expect(
+			itemsOf(
+				createDefaultPropertyPanel(
+					features({ transform: { turnAndFlip: true } }),
+				),
+				"layout",
+			),
+		).toEqual(["position", "size", "rotation"]);
 	});
 
 	it("labels the core sections with their English wording", () => {

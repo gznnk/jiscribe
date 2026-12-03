@@ -1,5 +1,6 @@
 import {
 	isArray,
+	isBoolean,
 	isCssSafeValue,
 	isNumber,
 	isString,
@@ -40,13 +41,14 @@ import {
 	isSingleBodyText,
 } from "@jiscribe/doc/model/objects/types/text/TextType";
 import { isVerticalAlign } from "@jiscribe/doc/model/objects/types/text/VerticalAlign";
-import type { TransformMode } from "@jiscribe/doc/model/objects/types/TransformMode";
+import type { TransformFeatures } from "@jiscribe/doc/model/objects/types/TransformFeatures";
 import { isAutoColor } from "@jiscribe/doc/model/objects/utils/autoColor";
 import {
 	OPACITY_MAX,
 	OPACITY_MIN,
 } from "@jiscribe/doc/model/objects/utils/opacity";
 import { validateEndpointRef } from "@jiscribe/doc/validators/fieldGroups/validateEndpointRef";
+import { isTransform } from "@jiscribe/geometry";
 
 import { isCssColor } from "../../../foundation/color/isCssColor";
 import { isTextStyleState } from "../base/TextStyleState";
@@ -152,26 +154,32 @@ export const isValidTransformState = (o: StateRecord): boolean =>
 	isTransformState(o);
 
 /**
- * Validates the transform group the way the type declares it
- * (readTransformMode): none to check for a type without one, any
- * TransformState for `"free"`, and for `"identity"` only rotation 0 / scaleX 1 /
- * scaleY 1, so a pasted or synced state cannot bring a turn or a flip in.
+ * Validates the transform fields per flag the type declares
+ * (readTransformFeatures): `rotation` / `scaleX` / `scaleY` (isTransform) for
+ * `turnAndFlip`, `lockAspectRatio` absent or boolean for `aspectLock`. A field of a
+ * flag left undeclared is not checked: the canvas reads past it
+ * (readTransformedFrame) and the mapper writes none back.
  *
  * @param o - The state, read as a plain record
- * @param mode - The type's readTransformMode; undefined accepts anything, there being no group to check
+ * @param features - The type's readTransformFeatures
  */
 export const isValidDeclaredTransformState = (
 	o: StateRecord,
-	mode: TransformMode | undefined,
-): boolean => {
-	if (mode === undefined) {
-		return true;
-	}
-	return (
-		isTransformState(o) &&
-		(mode === "free" || (o.rotation === 0 && o.scaleX === 1 && o.scaleY === 1))
-	);
-};
+	features: TransformFeatures,
+): boolean =>
+	(!features.turnAndFlip || isTransform(o)) &&
+	(!features.aspectLock ||
+		o.lockAspectRatio === undefined ||
+		isBoolean(o.lockAspectRatio));
+
+/**
+ * Validates the resize floors (ResizeFloorState) any frame state may carry:
+ * `minWidth` / `minHeight` absent or numbers, whatever the type declares about
+ * its transform.
+ */
+export const isValidResizeFloorState = (o: StateRecord): boolean =>
+	(o.minWidth === undefined || isNumber(o.minWidth)) &&
+	(o.minHeight === undefined || isNumber(o.minHeight));
 
 /**
  * How one field's value is checked at the paste boundary: true when the value is

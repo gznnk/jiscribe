@@ -138,13 +138,13 @@ with no config gives the default configuration: every built-in type and nothing 
   children. Holding children is open to the built-in types only. So are the
   field names the core keeps children under: a plugin's type naming `children`
   or `childIds` in its `extraKeys` throws the same way.
-- **A type with a frame of its own (geometry `"rect"`, `"ellipse"` or `"point"`)
-  that leaves `features.transform` undeclared throws at construction**, a
-  `presetDefinitions` entry as well as a plugin's. It says `"free"` (or the older
-  `true`) for a frame turned and flipped, or `"identity"` for one never turned or
-  flipped: such a type's doc carries no `rotation` / `flipX` / `flipY`, and a
-  selection holding one, at any depth, offers no rotation and stops a resize at
-  the opposite edge instead of flipping.
+- **A frame type turns only if it declares `turnAndFlip`.** `features.transform`
+  is read per flag (`readTransformFeatures`): `{ turnAndFlip: true }` or `true`
+  gives the type `rotation` / `flipX` / `flipY`; left out, its doc and state
+  carry none, it is drawn, resized, snapped and anchored as an unturned frame,
+  and a selection holding one, at any depth, offers no rotation and stops a
+  resize at the opposite edge instead of flipping. `aspectLock` gives the
+  `lockAspectRatio` switch on its own.
 - **A shared key binding is resolved by `canExecute`, contributed commands
   first.** Several commands may claim the same keystroke; it goes to the first one
   that reports itself available, and to the browser when none does. Commands a

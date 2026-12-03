@@ -7,8 +7,7 @@ import {
 } from "../TransformMapper";
 import type { TransformState } from "../TransformState";
 
-const FREE = { transform: "free" } as const;
-const IDENTITY = { transform: "identity" } as const;
+const FREE = { transform: true } as const;
 
 describe("TransformMapper", () => {
 	describe("mapTransformDocToState", () => {
@@ -140,53 +139,53 @@ describe("TransformMapper", () => {
 			expect(restored.lockAspectRatio).toBe(true);
 		});
 	});
-	describe('on a type never turned (transform: "identity")', () => {
-		it("reads no turn or flip from the doc, and keeps the aspect lock", () => {
-			const state = mapTransformDocToState(
-				{
-					rotation: 180,
-					flipX: true,
-					flipY: true,
-					lockAspectRatio: true,
-				} as TransformDoc,
-				IDENTITY,
-			);
 
-			expect(state).toEqual({
-				rotation: 0,
-				scaleX: 1,
-				scaleY: 1,
+	describe("per flag", () => {
+		const turned = {
+			rotation: 180,
+			flipX: true,
+			flipY: true,
+			lockAspectRatio: true,
+		} as TransformDoc;
+		const ASPECT_LOCK = { transform: { aspectLock: true } } as const;
+		const TURN_AND_FLIP = { transform: { turnAndFlip: true } } as const;
+
+		it("maps the aspect lock alone for aspectLock, reading no turn or flip", () => {
+			expect(mapTransformDocToState(turned, ASPECT_LOCK)).toEqual({
 				lockAspectRatio: true,
 			});
 		});
 
-		it("writes back the aspect lock alone, even from a turned state", () => {
-			const doc = mapTransformStateToDoc(
-				{ rotation: 90, scaleX: -1, scaleY: -1, lockAspectRatio: true },
-				IDENTITY,
-			);
-
-			expect(doc).toEqual({ lockAspectRatio: true });
-		});
-
-		it("writes nothing when the aspect is not locked", () => {
-			const doc = mapTransformStateToDoc(
-				{ rotation: 0, scaleX: 1, scaleY: 1, lockAspectRatio: false },
-				IDENTITY,
-			);
-
-			expect(Object.keys(doc)).toEqual([]);
-		});
-	});
-
-	it("maps a turn as written for the older spelling `true` and for no declaration", () => {
-		const turned = { rotation: 30, flipX: true } as TransformDoc;
-
-		for (const features of [{ transform: true }, {}] as const) {
-			expect(mapTransformDocToState(turned, features)).toMatchObject({
-				rotation: 30,
+		it("maps the turn and flips alone for turnAndFlip", () => {
+			expect(mapTransformDocToState(turned, TURN_AND_FLIP)).toEqual({
+				rotation: 180,
 				scaleX: -1,
+				scaleY: -1,
 			});
-		}
+		});
+
+		it("maps nothing for a type declaring neither", () => {
+			expect(mapTransformDocToState(turned, {})).toEqual({});
+			expect(mapTransformDocToState(turned, { transform: {} })).toEqual({});
+		});
+
+		it("writes back the aspect lock alone for aspectLock, even from a turned state", () => {
+			expect(
+				mapTransformStateToDoc(
+					{ rotation: 90, scaleX: -1, scaleY: -1, lockAspectRatio: true },
+					ASPECT_LOCK,
+				),
+			).toEqual({ lockAspectRatio: true });
+			expect(mapTransformStateToDoc({}, ASPECT_LOCK)).toEqual({});
+		});
+
+		it("writes back the turn and flips alone for turnAndFlip", () => {
+			expect(
+				mapTransformStateToDoc(
+					{ rotation: 90, scaleX: -1, scaleY: 1, lockAspectRatio: true },
+					TURN_AND_FLIP,
+				),
+			).toEqual({ rotation: 90, flipX: true });
+		});
 	});
 });

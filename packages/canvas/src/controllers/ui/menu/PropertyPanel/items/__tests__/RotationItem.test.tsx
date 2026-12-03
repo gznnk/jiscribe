@@ -65,7 +65,7 @@ const groupedState = (): CanvasControllerState =>
 		{ type: "COMMAND", commandId: "group" },
 	);
 
-/** rect-1 declared never turned, the way a table is. */
+/** rect-1 declared without turnAndFlip, the way a table is. */
 const withUnturnedRect = (
 	state: CanvasControllerState,
 ): CanvasControllerState => {
@@ -76,7 +76,7 @@ const withUnturnedRect = (
 			...state.objects,
 			"rect-1": {
 				...rect,
-				features: { ...rect.features, transform: "identity" },
+				features: { ...rect.features, transform: { aspectLock: true } },
 			} as ObjectState,
 		},
 	};

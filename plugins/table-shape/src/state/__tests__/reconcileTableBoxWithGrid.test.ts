@@ -51,9 +51,6 @@ const makeTable = (overrides: Partial<TableState> = {}): TableState => {
 	const grid = {
 		id: "t-1",
 		type: "table",
-		rotation: 0,
-		scaleX: 1,
-		scaleY: 1,
 		strokeWidth: 1,
 		columns: [{ width: 120 }, { width: 120 }],
 		rows: [{}, {}],

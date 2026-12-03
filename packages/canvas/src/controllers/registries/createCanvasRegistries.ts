@@ -1,5 +1,4 @@
 import { checkPluginObjectDefinition } from "@jiscribe/doc/definitions/checkPluginObjectDefinition";
-import { checkTransformFeature } from "@jiscribe/doc/definitions/checkTransformFeature";
 import { createObjectFactoryRegistry } from "@jiscribe/doc/registries/ObjectFactoryRegistry";
 import { createObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectShapeStyleDefaultsRegistry";
 import { createObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
@@ -52,8 +51,7 @@ import { createStencilRegistry } from "../ui/objects/StencilRegistry";
  *   5. apply `config.plugins` in declared order. A plugin object type or command
  *      id that collides with a built-in or an earlier plugin throws (see
  *      `CanvasPlugin`), and so does a plugin object type declaring what only a
- *      built-in may (`checkPluginObjectDefinition`) or a frame-geometry one not
- *      saying whether it turns (`checkTransformFeature`).
+ *      built-in may (`checkPluginObjectDefinition`).
  *
  * Passing no `config` reproduces the full set.
  */
@@ -125,7 +123,6 @@ export const createCanvasRegistries = (
 				);
 			}
 			checkPluginObjectDefinition(type, definition);
-			checkTransformFeature(type, definition);
 			applyObjectDefinition(registries, type, definition);
 			typeOrigins.set(type, `plugin "${plugin.id}"`);
 		}

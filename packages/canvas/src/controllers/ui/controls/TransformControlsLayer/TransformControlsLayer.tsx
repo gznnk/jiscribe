@@ -1,4 +1,4 @@
-import { isTransformedFrame } from "@jiscribe/geometry";
+import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
 import { memo } from "react";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
@@ -84,8 +84,9 @@ const TransformControlsLayerComponent: React.FC<
 			return null;
 		}
 
-		// Check if the object has transform properties (Frame with rotation, scaleX, scaleY)
-		if (!isTransformedFrame(selectedObject)) {
+		// A frame of a type without turnAndFlip is drawn around as unturned.
+		const frame = readTransformedFrame(selectedObject);
+		if (!frame) {
 			return null;
 		}
 
@@ -103,7 +104,7 @@ const TransformControlsLayerComponent: React.FC<
 
 		return (
 			<TransformControls
-				frame={selectedObject}
+				frame={frame}
 				zoom={zoom}
 				handles={handles}
 				rotatable={rotatable}

@@ -310,25 +310,32 @@ describe("TransformControlHandler", () => {
 		});
 	});
 
-	describe("a selection holding a type never turned (transform: identity)", () => {
-		const UNTURNED_FEATURES = {
-			type: "grid",
-			geometry: "point",
-			transform: "identity",
-		};
+	describe("a selection holding a type without turnAndFlip", () => {
+		const UNTURNED_FEATURES = { type: "grid", geometry: "point" };
+		/** A frame of a type declaring no transform: it carries no turn fields. */
 		const unturned = (
 			id: string,
 			cx: number,
 			cy: number,
 			size: number,
-		): ObjectState =>
-			({
-				...makeRect(id, cx, cy, size, size),
+		): ObjectState => {
+			const {
+				rotation: _rotation,
+				scaleX: _scaleX,
+				scaleY: _scaleY,
+				...frame
+			} = makeRect(id, cx, cy, size, size) as unknown as Record<
+				string,
+				unknown
+			>;
+			return {
+				...frame,
 				type: "grid",
 				features: UNTURNED_FEATURES,
 				minWidth: 40,
 				minHeight: 30,
-			}) as unknown as ObjectState;
+			} as unknown as ObjectState;
+		};
 
 		/** A drag carrying the bottom-right corner well past the top-left one. */
 		const PAST_TOP_LEFT = makeDragEvent(-200, -200);
@@ -360,10 +367,9 @@ describe("TransformControlHandler", () => {
 				registries,
 			);
 
-			expect(scaleOf(next.objects["rect-1"])).toMatchObject({
-				scaleX: 1,
-				scaleY: 1,
-			});
+			expect(next.objects["rect-1"]).not.toHaveProperty("scaleX");
+			expect(next.objects["rect-1"]).not.toHaveProperty("scaleY");
+			expect(next.objects["rect-1"]).not.toHaveProperty("rotation");
 			expect(rectOf(next)).toMatchObject({ width: 40, height: 30 });
 		});
 
@@ -422,10 +428,8 @@ describe("TransformControlHandler", () => {
 				scaleX: 1,
 				scaleY: 1,
 			});
-			expect(scaleOf(next.objects["grid-1"])).toMatchObject({
-				scaleX: 1,
-				scaleY: 1,
-			});
+			expect(next.objects["grid-1"]).not.toHaveProperty("scaleX");
+			expect(next.objects["grid-1"]).not.toHaveProperty("scaleY");
 		});
 	});
 

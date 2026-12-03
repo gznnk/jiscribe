@@ -1,7 +1,7 @@
+import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
 import type { TransformedFrame } from "@jiscribe/geometry";
 import {
 	calcVectorAngleRad,
-	isTransformedFrame,
 	normalizeAngleDeg,
 	radiansToDegrees,
 	roundToDecimal,
@@ -51,16 +51,14 @@ export function handleRotationDrag(
 	if (isMultiSelect) {
 		// For multi-selection, use multiSelectGroup
 		const multiSelectGroup = dragStartSnapshot.multiSelectGroup;
-		if (multiSelectGroup && isTransformedFrame(multiSelectGroup)) {
-			startFrame = multiSelectGroup;
-		}
+		startFrame = multiSelectGroup
+			? readTransformedFrame(multiSelectGroup)
+			: null;
 	} else if (state.selection.objectIds.length === 1) {
 		// For single selection
 		selectedId = state.selection.objectIds[0];
 		const startObject = dragStartSnapshot.objects[selectedId];
-		if (startObject && isTransformedFrame(startObject)) {
-			startFrame = startObject;
-		}
+		startFrame = startObject ? readTransformedFrame(startObject) : null;
 	}
 
 	if (!startFrame) {

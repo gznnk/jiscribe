@@ -1,7 +1,7 @@
 import { normalizeAngleDeg } from "@jiscribe/geometry";
 
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
-import { readTransformMode } from "../../model/objects/types/TransformMode";
+import { readTransformFeatures } from "../../model/objects/types/TransformFeatures";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
 import { DocOperationError } from "../errors";
 
@@ -26,8 +26,8 @@ export const requireRotationDegrees = (rotation: number): number => {
 
 /**
  * Whether a rotation applies to a type at all, `false` naming the ones with no angle
- * to write: a type without a transform (polygon, polyline, connector) and one whose
- * frame is never turned (`transform: "identity"`, the table). {@link applyRotation}
+ * to write: a type without `turnAndFlip` (ObjectFeatures.transform) — polygon,
+ * polyline, connector, and a frame never turned (the table). {@link applyRotation}
  * asks this before it writes, and `addObject` before it hands the angle to a factory
  * whose placement depends on it (a point geometry's stored corner is a rotated one).
  *
@@ -36,7 +36,8 @@ export const requireRotationDegrees = (rotation: number): number => {
 export const acceptsRotation = (
 	definition: ObjectDocDefinition | undefined,
 ): boolean =>
-	definition !== undefined && readTransformMode(definition.features) === "free";
+	definition !== undefined &&
+	readTransformFeatures(definition.features).turnAndFlip;
 
 /**
  * Turn an object to a given angle, mutating it in place. Shared by `setRotation` and by

@@ -1,22 +1,26 @@
-import type { TransformMode } from "../../model/objects/types/TransformMode";
+import type { TransformFeatures } from "../../model/objects/types/TransformFeatures";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
 import { validateRequiredNumber } from "../fields/fieldValidators";
 
 /**
- * Validate optional transform fields: `rotation` (number), `flipX`/`flipY`/`lockAspectRatio` (boolean).
- * For an `"identity"` type only `lockAspectRatio` is checked: the other three are not
- * among its names, so the parser reports them as unknown and drops them, whatever they hold.
+ * Validate optional transform fields, per flag the type declares: `rotation` (number)
+ * and `flipX`/`flipY` (boolean) for `turnAndFlip`, `lockAspectRatio` (boolean) for
+ * `aspectLock`. A field of a flag left undeclared is not among the type's names, so
+ * the parser reports it as unknown and drops it, whatever it holds.
  */
 export function validateTransformFields(
 	o: Record<string, unknown>,
 	path: string,
-	mode: TransformMode = "free",
+	features: TransformFeatures,
 ): SemanticDiagnostic[] {
-	const errors: SemanticDiagnostic[] = [];
-	if (mode === "free") {
-		errors.push(...validateTurnAndFlipFields(o, path));
-	}
-	if ("lockAspectRatio" in o && typeof o.lockAspectRatio !== "boolean") {
+	const errors: SemanticDiagnostic[] = features.turnAndFlip
+		? validateTurnAndFlipFields(o, path)
+		: [];
+	if (
+		features.aspectLock &&
+		"lockAspectRatio" in o &&
+		typeof o.lockAspectRatio !== "boolean"
+	) {
 		errors.push({
 			path: `${path}.lockAspectRatio`,
 			message: "must be a boolean",
@@ -26,7 +30,7 @@ export function validateTransformFields(
 	return errors;
 }
 
-/** `rotation` (number) and `flipX` / `flipY` (boolean), the fields a `"free"` type turns and flips by. */
+/** `rotation` (number) and `flipX` / `flipY` (boolean), the fields a `turnAndFlip` type turns and flips by. */
 function validateTurnAndFlipFields(
 	o: Record<string, unknown>,
 	path: string,

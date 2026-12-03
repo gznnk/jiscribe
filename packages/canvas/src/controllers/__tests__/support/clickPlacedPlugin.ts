@@ -17,7 +17,7 @@ export const clickPlacedPlugin: CanvasPlugin = {
 	id: "click-placed-plugin",
 	objects: {
 		pin: defineObject({
-			features: { type: "pin", geometry: "rect", transform: true },
+			features: { type: "pin", geometry: "rect" },
 			validateDoc: () => [],
 			factory: createFrameObjectFactory(
 				{ type: "pin", x: 0, y: 0, width: 40, height: 40 },

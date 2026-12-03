@@ -120,7 +120,7 @@ is built, and nothing reads them again afterwards:
 | `features.stroke`            | `stroke`, `strokeWidth`, `strokeDashType`, `strokeOpacity` |
 | `features.radius`            | `cornerRadius` (stored in `rx`)                            |
 | `features.arrow`             | `startArrow`, `endArrow`, `arrowScale`                     |
-| `features.transform`         | `lockAspectRatio` (`"free"` and `"identity"` alike)        |
+| `features.transform`         | `lockAspectRatio` (when it gives `aspectLock`)             |
 | `features.text`              | `textStyleTable(features.text)`                            |
 | `features.text: "label"`     | `labelFill` (`labelFillEntry`, stored on the object)       |
 | `features.textVerticalBasis` | `textVerticalBasis`                                        |

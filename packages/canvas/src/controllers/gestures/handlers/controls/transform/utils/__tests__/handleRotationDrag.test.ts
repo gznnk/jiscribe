@@ -356,13 +356,21 @@ describe("handleRotationDrag", () => {
 		});
 	});
 
-	describe("a selection holding a type never turned (transform: identity)", () => {
-		const unturned = (id: string, cx: number, cy: number): ObjectState =>
-			({
-				...makeRect(id, cx, cy),
+	describe("a selection holding a type without turnAndFlip", () => {
+		/** A frame of a type declaring no transform: it carries no turn fields. */
+		const unturned = (id: string, cx: number, cy: number): ObjectState => {
+			const {
+				rotation: _rotation,
+				scaleX: _scaleX,
+				scaleY: _scaleY,
+				...frame
+			} = makeRect(id, cx, cy) as unknown as Record<string, unknown>;
+			return {
+				...frame,
 				type: "grid",
-				features: { type: "grid", geometry: "point", transform: "identity" },
-			}) as unknown as ObjectState;
+				features: { type: "grid", geometry: "point" },
+			} as unknown as ObjectState;
+		};
 
 		it("leaves a single one as it was", () => {
 			const state = makeState({ "grid-1": unturned("grid-1", 50, 25) }, [

@@ -1,6 +1,6 @@
 import { isObject } from "@jiscribe/basic-validators";
 import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
-import { readTransformMode } from "@jiscribe/doc/model/objects/types/TransformMode";
+import { readTransformFeatures } from "@jiscribe/doc/model/objects/types/TransformFeatures";
 
 import {
 	hasValidIdAndType,
@@ -42,7 +42,7 @@ export const createPolyStateValidator = (
 	minPoints: number,
 	isExtraValid?: (o: StateRecord) => boolean,
 ): ObjectStateValidator => {
-	const transformMode = readTransformMode(features);
+	const transformFeatures = readTransformFeatures(features);
 	return (value) => {
 		if (!isObject(value)) {
 			return false;
@@ -51,7 +51,7 @@ export const createPolyStateValidator = (
 		return (
 			hasValidIdAndType(o, features.type) &&
 			isValidPolyState(o, minPoints) &&
-			isValidDeclaredTransformState(o, transformMode) &&
+			isValidDeclaredTransformState(o, transformFeatures) &&
 			(!features.stroke || isValidStrokeStyleState(o)) &&
 			(!features.fill || isValidFillStyleState(o)) &&
 			(features.text === undefined ||

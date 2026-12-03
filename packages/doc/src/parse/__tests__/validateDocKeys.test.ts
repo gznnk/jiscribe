@@ -206,12 +206,7 @@ describe("validateDocKeys on the object itself", () => {
 		expect(
 			keyPathsOf(
 				validateWith(
-					{
-						type: "captioned",
-						geometry: "rect",
-						transform: true,
-						text: "label",
-					},
+					{ type: "captioned", geometry: "rect", text: "label" },
 					{ ...rectWith({ text: [{ text: "a", zz: 1 }] }), type: "captioned" },
 				),
 			),
@@ -219,12 +214,7 @@ describe("validateDocKeys on the object itself", () => {
 		expect(
 			keyPathsOf(
 				validateWith(
-					{
-						type: "captioned",
-						geometry: "rect",
-						transform: true,
-						text: "innerLabel",
-					},
+					{ type: "captioned", geometry: "rect", text: "innerLabel" },
 					{ ...rectWith({ text: [{ text: "a", zz: 1 }] }), type: "captioned" },
 				),
 			),

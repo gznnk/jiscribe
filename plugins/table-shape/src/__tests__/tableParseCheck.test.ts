@@ -131,7 +131,7 @@ describe("a table written with a stored size", () => {
 });
 
 describe("a table written turned or flipped", () => {
-	// A table is never turned or flipped (`transform: "identity"`), so the three
+	// A table is never turned or flipped (no `turnAndFlip`), so the three
 	// fields are names it does not carry: dropped with a warning, the table read
 	// unturned from the same corner.
 	const parsed = createCanvasParser({ plugins: [tableDocPlugin] }).parse(

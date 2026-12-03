@@ -7,7 +7,6 @@ import type { RectDoc } from "@jiscribe/doc/model/objects/primitives/RectDoc";
 import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
 import { describe, it, expect } from "vitest";
 
-import { createFrameMapper } from "../../objects/base/FrameMapper";
 import {
 	groupToDoc,
 	groupToState,
@@ -115,38 +114,5 @@ describe("ObjectMapperRegistry", () => {
 		} as unknown as GroupDoc;
 
 		expect(registry.toState(groupDoc)).toMatchObject({ childIds: [] });
-	});
-
-	describe('on a type never turned (transform: "identity")', () => {
-		const UnturnedFeatures = {
-			...RectFeatures,
-			transform: "identity",
-		} as const;
-		const turnedDoc = { ...rectDoc, rotation: 90 } as unknown as RectDoc;
-
-		it("refuses a state its mapper left turned, rather than correcting it", () => {
-			const registry = createObjectMapperRegistry();
-			// The rect's own mapper reads a turn: a mapper that does not hold the identity.
-			registry.register(
-				"rect",
-				{ toState: rectToState, toDoc: rectToDoc },
-				UnturnedFeatures,
-			);
-
-			expect(() => registry.toState(turnedDoc)).toThrow(
-				/off rotation 0 \/ scaleX 1 \/ scaleY 1/,
-			);
-		});
-
-		it("takes the state of a mapper that holds it", () => {
-			const registry = createObjectMapperRegistry();
-			registry.register(
-				"rect",
-				createFrameMapper(UnturnedFeatures),
-				UnturnedFeatures,
-			);
-
-			expect(registry.toState(turnedDoc)).toMatchObject({ rotation: 0 });
-		});
 	});
 });

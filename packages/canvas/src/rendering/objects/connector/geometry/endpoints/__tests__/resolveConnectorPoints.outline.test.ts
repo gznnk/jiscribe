@@ -49,7 +49,7 @@ const frameObj = (
 	({
 		id,
 		type,
-		features: { type, geometry: "rect", transform: true },
+		features: { type, geometry: "rect" },
 		cx: 0,
 		cy: 0,
 		width,
@@ -132,6 +132,83 @@ describe("resolveConnectorPoints — shape outline attachment", () => {
 		expect(result).not.toBeNull();
 		expect(result!.source.x).toBeCloseTo(60, 0);
 		expect(result!.source.y).toBeCloseTo(-60, 0);
+	});
+});
+
+describe("resolveConnectorPoints — an owner of a type without turnAndFlip", () => {
+	/** The same owner as frameObj, carrying no turn fields, as a type declaring no turnAndFlip maps to. */
+	const unturnable = (
+		id: string,
+		type: string,
+		width: number,
+		height: number,
+		strayTurn: Record<string, number> = {},
+	): ObjectState => {
+		const {
+			rotation: _rotation,
+			scaleX: _scaleX,
+			scaleY: _scaleY,
+			...frame
+		} = frameObj(id, type, width, height) as unknown as Record<string, unknown>;
+		return { ...frame, ...strayTurn } as unknown as ObjectState;
+	};
+	const edgeEndpoint = (id: string): EndpointRef =>
+		({
+			owner: { id },
+			anchor: { kind: "edge", side: "right", t: 0.25 },
+		}) as EndpointRef;
+
+	it("snaps onto its outline as an unturned owner does", () => {
+		const conn = connector(centerEndpoint("d1"), freeEndpoint(300, -300));
+
+		const bare = resolveConnectorPoints(
+			conn,
+			unturnable("d1", "diamond", 160, 120),
+			null,
+			outlineRegistry,
+		);
+
+		expect(bare?.source.x).toBeCloseTo(240 / 7, 5);
+		expect(bare?.source.y).toBeCloseTo(-240 / 7, 5);
+	});
+
+	it("lands an edge anchor where an unturned owner's lands", () => {
+		const conn = connector(edgeEndpoint("s1"), freeEndpoint(300, 0));
+
+		const bare = resolveConnectorPoints(
+			conn,
+			unturnable("s1", "plain", 100, 60),
+			null,
+		);
+		const unturned = resolveConnectorPoints(
+			conn,
+			frameObj("s1", "plain", 100, 60),
+			null,
+		);
+
+		expect(bare).not.toBeNull();
+		expect(bare?.source).toEqual(unturned?.source);
+	});
+
+	it("ignores a stray turn it carries, the declaration deciding", () => {
+		const conn = connector(edgeEndpoint("s1"), freeEndpoint(300, 0));
+
+		const stray = resolveConnectorPoints(
+			conn,
+			unturnable("s1", "plain", 100, 60, {
+				rotation: 90,
+				scaleX: -1,
+				scaleY: -1,
+			}),
+			null,
+		);
+		const unturned = resolveConnectorPoints(
+			conn,
+			frameObj("s1", "plain", 100, 60),
+			null,
+		);
+
+		expect(stray?.source).toEqual(unturned?.source);
 	});
 });
 

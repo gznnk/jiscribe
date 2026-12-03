@@ -1,10 +1,7 @@
 import { isPoly } from "@jiscribe/doc/model/objects/types/Poly";
-import {
-	calcFrameKeyPoints,
-	calcPolyKeyPoints,
-	isTransformedFrame,
-} from "@jiscribe/geometry";
-import type { FrameKeyPoints, TransformedFrame } from "@jiscribe/geometry";
+import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
+import { calcFrameKeyPoints, calcPolyKeyPoints } from "@jiscribe/geometry";
+import type { FrameKeyPoints } from "@jiscribe/geometry";
 
 import type { CanvasGestureHandling } from "../../CanvasGestureHandling";
 import type {
@@ -126,8 +123,9 @@ export const handleGesture = (
 			} else {
 				// Cache miss: recompute
 				let computed: FrameKeyPoints | undefined;
-				if (isTransformedFrame(obj)) {
-					computed = calcFrameKeyPoints(obj as TransformedFrame);
+				const frame = readTransformedFrame(obj);
+				if (frame) {
+					computed = calcFrameKeyPoints(frame);
 				} else if (isPoly(obj) && obj.type !== "connector") {
 					const kp = calcPolyKeyPoints(obj.points);
 					if (kp) {
@@ -149,10 +147,12 @@ export const handleGesture = (
 		}
 
 		// keyPoints for multiSelectGroup (recomputed every time since it depends on selection state)
-		if (state.multiSelectGroup && isTransformedFrame(state.multiSelectGroup)) {
-			keyPoints[state.multiSelectGroup.id] = calcFrameKeyPoints(
-				state.multiSelectGroup as TransformedFrame,
-			);
+		const multiSelectFrame = state.multiSelectGroup
+			? readTransformedFrame(state.multiSelectGroup)
+			: null;
+		if (state.multiSelectGroup && multiSelectFrame) {
+			keyPoints[state.multiSelectGroup.id] =
+				calcFrameKeyPoints(multiSelectFrame);
 		}
 
 		// Recompute snapCandidates only when the keyPoints cache changed

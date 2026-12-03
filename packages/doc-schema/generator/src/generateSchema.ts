@@ -22,7 +22,7 @@ import {
 	TEXT_EMPHASIS_STYLE_KEYS,
 	TEXT_SLOT_STYLE_KEYS,
 	textStyleKeysOf,
-	readTransformMode,
+	readTransformFeatures,
 	type ObjectDocDefinition,
 } from "@jiscribe/doc";
 import { AWS_GROUP_KINDS } from "@jiscribe/plugin-aws-shapes/doc";
@@ -240,7 +240,8 @@ const STYLE_PROP_SOURCES: ReadonlyArray<{
 		props: (features) => ["text", ...textStyleKeysOf(features.text)],
 	},
 	{
-		// A frame never turned (`"identity"`) takes the aspect lock alone.
+		// Per flag the type declares: the rotation and the flips for `turnAndFlip`,
+		// the aspect lock for `aspectLock`.
 		feature: "transform",
 		styleDef: "TransformStyle",
 		props: (features) => collectTransformKeys(features),
@@ -255,7 +256,7 @@ const STYLE_PROP_SOURCES: ReadonlyArray<{
 const BOX_SHAPE_FEATURES: ObjectDocDefinition["features"] = {
 	type: "box",
 	geometry: "rect",
-	transform: "free",
+	transform: true,
 	text: "body",
 };
 
@@ -585,13 +586,15 @@ function isBoxShapeCompatible(
 ): boolean {
 	// An `"innerLabel"` caption has no shared $def to extend: BoxShapeDoc gives it a
 	// `verticalAlign` and LabelBoxShapeDoc a `labelFill`, neither of which it takes.
-	// An `"identity"` transform has no shared $def either: BoxShapeDoc carries the
-	// rotation and the flips it does not take.
+	// Nor has a type declaring only one of the two transform flags: BoxShapeDoc
+	// carries the rotation, the flips and the aspect lock alike.
+	const { turnAndFlip, aspectLock } = readTransformFeatures(features);
 	if (
 		features.geometry !== "rect" ||
 		features.radius ||
 		features.text === "innerLabel" ||
-		readTransformMode(features) === "identity"
+		!turnAndFlip ||
+		!aspectLock
 	) {
 		return false;
 	}

@@ -127,12 +127,12 @@ const result = parser.parse(text);
   `"none"` は、自分の箱を持たず子から箱を得ることを表す。子を持てるのは組み込みの
   型だけである。中核が子を持つのに使う項目名も同じで、プラグインの型が `extraKeys` に
   `children` か `childIds` を挙げると、同じく throw する
-- **自前の枠を持つ型（geometry が `"rect"` / `"ellipse"` / `"point"`）が
-  `features.transform` を宣言しないと、構築時に throw する。**プラグインの型でも
-  `presetDefinitions` の型でも同じ。回転・反転する枠なら `"free"`（旧表記 `true`）、
-  決して回転・反転しない枠なら `"identity"` を宣言する。後者の doc は `rotation` /
-  `flipX` / `flipY` を持たず、それを（どの深さでも）含む選択には回転が無く、
-  リサイズは反転せずに反対側の辺で止まる
+- **枠を持つ型が回転するのは `turnAndFlip` を宣言したときだけ。**`features.transform`
+  はフラグごとに読む（`readTransformFeatures`）。`{ turnAndFlip: true }` か `true` で
+  `rotation` / `flipX` / `flipY` を持つ。省くと doc にも state にもそれらが無く、
+  回転していない枠として描画・リサイズ・スナップ・接続される。それを（どの深さでも）
+  含む選択には回転が無く、リサイズは反転せずに反対側の辺で止まる。`aspectLock` は
+  `lockAspectRatio` の切り替えだけを与える
 - **キーバインドの共有は `canExecute` で解き、プラグインのコマンドを先に問う。**
   同じキーストロークを複数のコマンドが名乗ってよく、実行されるのは最初に「今は
   使える」と答えたもの、どれも答えなければブラウザへ渡す。プラグインが足した

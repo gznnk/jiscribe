@@ -1,9 +1,6 @@
 import { isPoly } from "@jiscribe/doc/model/objects/types/Poly";
-import {
-	calcFrameCornerPoints,
-	degreesToRadians,
-	isTransformedFrame,
-} from "@jiscribe/geometry";
+import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
+import { calcFrameCornerPoints, degreesToRadians } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
 import { isConnectorState } from "../../../../../../states/objects/connector/ConnectorState";
@@ -24,7 +21,7 @@ import type { ConnectorRouteRegistries } from "../../../../../utils/VisualExtent
  * (connectors and oblique frames) are listed for per-frame re-collection.
  *
  * Dispatch order mirrors collectObjectPoints (connector before isPoly,
- * group before isTransformedFrame).
+ * group before readTransformedFrame).
  */
 export function createMultiSelectResizeBoundsCache(
 	selectedIds: readonly string[],
@@ -79,14 +76,15 @@ export function createMultiSelectResizeBoundsCache(
 			return;
 		}
 
-		if (isTransformedFrame(obj)) {
+		const frame = readTransformedFrame(obj);
+		if (frame) {
 			if (
-				classifyChildRelativeRotation(obj.rotation, startGroup.rotation) ===
+				classifyChildRelativeRotation(frame.rotation, startGroup.rotation) ===
 				"oblique"
 			) {
 				nonAffineLeafIds.push(obj.id);
 			} else {
-				for (const corner of calcFrameCornerPoints(obj)) {
+				for (const corner of calcFrameCornerPoints(frame)) {
 					foldPointIntoExtents(corner.x, corner.y);
 				}
 			}

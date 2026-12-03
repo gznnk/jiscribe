@@ -200,26 +200,48 @@ describe("createFrameStateValidator extra predicate", () => {
 	});
 });
 
-describe("createFrameStateValidator on a type never turned (transform: identity)", () => {
-	const isValid = createFrameStateValidator(
-		features({ transform: "identity" }),
-	);
-	const unturned = { ...validFrame, rotation: 0, scaleX: 1, scaleY: 1 };
+describe("createFrameStateValidator per transform flag", () => {
+	it("checks the turn fields for turnAndFlip alone", () => {
+		const isValid = createFrameStateValidator(
+			features({ transform: { turnAndFlip: true } }),
+		);
+		const turned = { ...validFrame, rotation: 90, scaleX: -1, scaleY: 1 };
 
-	it("accepts the identity transform", () => {
-		expect(isValid(unturned)).toBe(true);
+		expect(isValid(turned)).toBe(true);
+		expect(isValid(validFrame)).toBe(false);
+		expect(isValid({ ...turned, scaleX: 2 })).toBe(false);
+		expect(isValid({ ...turned, lockAspectRatio: "yes" })).toBe(true);
 	});
 
-	it("refuses a state with no transform, as a free type does", () => {
-		expect(isValid(validFrame)).toBe(false);
+	it("checks the aspect lock for aspectLock alone, and no turn", () => {
+		const isValid = createFrameStateValidator(
+			features({ transform: { aspectLock: true } }),
+		);
+
+		expect(isValid(validFrame)).toBe(true);
+		expect(isValid({ ...validFrame, lockAspectRatio: true })).toBe(true);
+		expect(isValid({ ...validFrame, lockAspectRatio: "yes" })).toBe(false);
+		expect(isValid({ ...validFrame, rotation: "turned" })).toBe(true);
 	});
 
 	it.each([
-		["a rotation", { rotation: 90 }],
-		["a horizontal flip", { scaleX: -1 }],
-		["a vertical flip", { scaleY: -1 }],
-		["a scale other than 1", { scaleX: 2 }],
-	])("refuses %s", (_label, turn) => {
-		expect(isValid({ ...unturned, ...turn })).toBe(false);
-	});
+		["no transform", {}],
+		["aspectLock", { transform: { aspectLock: true } }],
+		["transform true", { transform: true }],
+	] as const)(
+		"refuses a resize floor that is not a number, declaring %s",
+		(_label, extra: Partial<ObjectFeatures>) => {
+			const isValid = createFrameStateValidator(features(extra));
+			const base = {
+				...validFrame,
+				rotation: 0,
+				scaleX: 1,
+				scaleY: 1,
+			};
+
+			expect(isValid({ ...base, minWidth: 40, minHeight: 20 })).toBe(true);
+			expect(isValid({ ...base, minWidth: "40" })).toBe(false);
+			expect(isValid({ ...base, minHeight: "20" })).toBe(false);
+		},
+	);
 });

@@ -14,26 +14,19 @@ export type ObjectFeatures = {
 	/** Which coordinate fields the doc carries (see GeometryType). */
 	geometry: GeometryType;
 	/**
-	 * Whether the type's frame is turned and flipped (TransformDoc); read it
-	 * through readTransformMode, never on its own.
+	 * Which transform fields the type carries; read it through
+	 * readTransformFeatures, never on its own.
 	 *
-	 * - `"free"`: the doc carries `rotation` / `flipX` / `flipY` and the frame is
-	 *   turned and flipped by them. `true` is the older spelling of the same,
-	 *   `@deprecated` and still accepted.
-	 * - `"identity"`: the frame is never turned or flipped. The doc carries none
-	 *   of the three (only `lockAspectRatio`); the state carries the transform at
-	 *   rotation 0 / scale 1, and a selection holding such an object at any depth
-	 *   is neither turned nor flipped. The canvas's transform mapping
-	 *   (`mapTransformDocToState`) yields that state whatever a doc says; a type
-	 *   whose mapper maps the transform itself must do the same — read no turn or
-	 *   flip from the doc and return rotation 0 / scaleX 1 / scaleY 1 — and the
-	 *   canvas refuses a state that is not.
-	 * - omitted (`false` is the same): no transform at all, doc or state.
-	 *
-	 * A type of geometry `"rect"`, `"ellipse"` or `"point"` must declare
-	 * `"free"` or `"identity"` (checkTransformFeature).
+	 * - `turnAndFlip`: the doc carries `rotation` / `flipX` / `flipY`, the state
+	 *   `rotation` / `scaleX` / `scaleY`, and the frame is turned and flipped by
+	 *   them. A frame type (geometry `"rect"`, `"ellipse"`, `"point"`) without it
+	 *   is never turned or flipped: its state carries none of the three, the canvas
+	 *   reads it as unturned, and a selection or a group holding it at any depth is
+	 *   neither turned nor flipped (isUnturnableFrame).
+	 * - `aspectLock`: the doc and the state carry `lockAspectRatio`.
+	 * - `true` declares both; omitted, `false` or `{}` declares neither.
 	 */
-	transform?: boolean | "free" | "identity";
+	transform?: boolean | { turnAndFlip?: boolean; aspectLock?: boolean };
 	/** Stroke/border styling (StrokeStyleDoc) */
 	stroke?: boolean;
 	/** Fill/background styling (FillStyleDoc) */
@@ -66,7 +59,7 @@ export type ObjectFeatures = {
 	children?: boolean;
 };
 
-/** Boolean flag keys of ObjectFeatures (excludes the structural `type` / `geometry`, and `transform`, which takes a mode as well). */
+/** Boolean flag keys of ObjectFeatures (excludes the structural `type` / `geometry`, and `transform`, which takes an object form as well). */
 export type ObjectFeatureFlag = {
 	[K in keyof ObjectFeatures]-?: ObjectFeatures[K] extends boolean | undefined
 		? K

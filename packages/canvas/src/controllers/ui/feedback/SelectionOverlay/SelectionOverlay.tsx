@@ -1,4 +1,4 @@
-import { isTransformedFrame } from "@jiscribe/geometry";
+import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
 import { memo } from "react";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
@@ -60,6 +60,9 @@ const SelectionOverlayComponent: React.FC<SelectionOverlayProps> = ({
 		selection,
 	);
 	const drawsObjectOutlines = outlinedParts.length === 0;
+	const multiSelectFrame = multiSelectGroup
+		? readTransformedFrame(multiSelectGroup)
+		: null;
 
 	return (
 		<g data-layer="selection-overlay">
@@ -70,19 +73,17 @@ const SelectionOverlayComponent: React.FC<SelectionOverlayProps> = ({
 						return null;
 					}
 
-					if (!isTransformedFrame(obj)) {
+					const frame = readTransformedFrame(obj);
+					if (!frame) {
 						return null;
 					}
 
-					return <Outline key={id} frame={obj} />;
+					return <Outline key={id} frame={frame} />;
 				})}
 			{/* For multiple selection, show bounding box outline of the virtual group */}
-			{drawsObjectOutlines &&
-				selectedIds.length > 1 &&
-				multiSelectGroup &&
-				isTransformedFrame(multiSelectGroup) && (
-					<Outline key="multi-select-group" frame={multiSelectGroup} />
-				)}
+			{drawsObjectOutlines && selectedIds.length > 1 && multiSelectFrame && (
+				<Outline key="multi-select-group" frame={multiSelectFrame} />
+			)}
 			{outlinedParts.map(({ partId, region, transform }) => (
 				<ObjectPartOutline
 					key={partId}

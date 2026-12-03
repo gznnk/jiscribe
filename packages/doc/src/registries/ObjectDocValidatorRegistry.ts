@@ -9,7 +9,7 @@ import {
 	isSingleBodyText,
 	textStyleKeysOf,
 } from "../model/objects/types/text/TextType";
-import { collectTransformKeys } from "../model/objects/types/TransformMode";
+import { collectTransformKeys } from "../model/objects/types/TransformFeatures";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
 import type { ObjectDocDefinition } from "../plugin/ObjectDocDefinition";
 import type { ObjectDocValidator } from "../plugin/ObjectDocValidator";
@@ -49,7 +49,7 @@ type ValidatorEntry = DocKeyDeclaration & {
 /**
  * Every field name a type of these features may write on the object itself: the
  * ones every object has, the geometry's coordinates, the transform fields its
- * mode carries (collectTransformKeys: no turn or flip for `"identity"`), the
+ * declaration carries (collectTransformKeys, per flag), the
  * style groups the features enable, the text group in the form the text kind takes, the body
  * placement a type declaring `textVerticalBasis` holds, and the names the type
  * declares for itself. Anything else the document writes is reported as

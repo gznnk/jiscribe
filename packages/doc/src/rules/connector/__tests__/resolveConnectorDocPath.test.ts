@@ -21,13 +21,12 @@ const portedDefinition: ObjectDocDefinition = {
 	extraConnectPointIds: () => ["east", "west"],
 };
 
-/** A rect-geometry type never turned or flipped, its canvas state held at the identity transform. */
+/** A rect-geometry type declaring no transform: never turned or flipped, its canvas state carrying no turn. */
 const unturnedDefinition: ObjectDocDefinition = {
 	features: {
 		type: "unturned",
 		geometry: "rect",
 		connectable: true,
-		transform: "identity",
 	},
 	validateDoc: () => [],
 };

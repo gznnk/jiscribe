@@ -82,8 +82,6 @@ export const tableToState: ObjectMapperType<TableDoc, TableState>["toState"] = (
 	return {
 		...ObjectMapper.toState(doc),
 		...pickPassthrough(doc),
-		// A table is never turned (transform: "identity"): this yields rotation 0 /
-		// scale 1 whatever the doc says, and lockAspectRatio as written.
 		...mapTransformDocToState(doc, TableFeatures),
 		type: "table",
 		cx: box.cx,

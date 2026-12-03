@@ -135,7 +135,7 @@ classDiagram
     class ObjectFeatures {
         +type: ObjectType
         +geometry: GeometryType
-        +transform: boolean | "free" | "identity"
+        +transform: boolean | object
         +stroke: boolean
         +fill: boolean
     }
@@ -267,7 +267,7 @@ so there is no hook.
 
 To add a new object type:
 
-1. Define `ObjectFeatures`, enabling the required features (including the `type` field). A type with a frame of its own (geometry `"rect"`, `"ellipse"` or `"point"`) must declare `transform`: `"free"` for a frame turned and flipped, `"identity"` for one never turned or flipped (a table). `true`, which the built-ins still write, is the older spelling of `"free"`.
+1. Define `ObjectFeatures`, enabling the required features (including the `type` field). `transform` is declared per flag: `{ turnAndFlip: true }` gives the type `rotation` / `flipX` / `flipY`, `{ aspectLock: true }` gives it `lockAspectRatio`, and `true` gives both. Leave a flag out for a frame that never turns or keeps no aspect lock (the table declares `{ aspectLock: true }` alone).
 2. Declare a brand with a `unique symbol`.
 3. Generate the type using `CreateObjectType`.
 

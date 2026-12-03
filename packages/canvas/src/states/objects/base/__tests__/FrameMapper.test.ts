@@ -222,11 +222,11 @@ describe("mapper factories reject a features / Doc / State mismatch", () => {
 	});
 });
 
-describe('createFrameMapper on a type never turned (transform: "identity")', () => {
+describe("createFrameMapper on a type declaring aspectLock alone", () => {
 	const PlateFeatures = {
 		type: "rect",
 		geometry: "rect",
-		transform: "identity",
+		transform: { aspectLock: true },
 	} as const;
 	const mapper = createFrameMapper(PlateFeatures);
 	const turnedPlate = {
@@ -241,13 +241,13 @@ describe('createFrameMapper on a type never turned (transform: "identity")', () 
 		lockAspectRatio: true,
 	} as unknown as RectDoc;
 
-	it("maps to an unturned state and keeps the aspect lock in it", () => {
-		expect(mapper.toState(turnedPlate)).toMatchObject({
-			rotation: 0,
-			scaleX: 1,
-			scaleY: 1,
-			lockAspectRatio: true,
-		});
+	it("maps to a state carrying the aspect lock and no turn", () => {
+		const state = mapper.toState(turnedPlate);
+
+		expect(state).toMatchObject({ lockAspectRatio: true });
+		expect(state).not.toHaveProperty("rotation");
+		expect(state).not.toHaveProperty("scaleX");
+		expect(state).not.toHaveProperty("scaleY");
 	});
 
 	it("writes the aspect lock back and nothing that turns", () => {

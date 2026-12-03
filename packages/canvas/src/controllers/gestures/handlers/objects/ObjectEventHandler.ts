@@ -1,13 +1,9 @@
+import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
 import {
 	calcFrameKeyPoints,
 	calcKeyPointsBoundingBox,
-	isTransformedFrame,
 } from "@jiscribe/geometry";
-import type {
-	FrameKeyPoints,
-	Point,
-	TransformedFrame,
-} from "@jiscribe/geometry";
+import type { FrameKeyPoints, Point } from "@jiscribe/geometry";
 
 import { getAncestors } from "./utils/getAncestors";
 import type { ObjectPartKindRegistry } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
@@ -352,12 +348,13 @@ function handleObjectDragStart(
 		eventStartMultiSelectGroup = newMultiSelectGroup;
 
 		// Also add the keyPoints of the new multiSelectGroup
-		if (newMultiSelectGroup && isTransformedFrame(newMultiSelectGroup)) {
+		const newMultiSelectFrame = newMultiSelectGroup
+			? readTransformedFrame(newMultiSelectGroup)
+			: null;
+		if (newMultiSelectGroup && newMultiSelectFrame) {
 			keyPoints = {
 				...keyPoints,
-				[newMultiSelectGroup.id]: calcFrameKeyPoints(
-					newMultiSelectGroup as TransformedFrame,
-				),
+				[newMultiSelectGroup.id]: calcFrameKeyPoints(newMultiSelectFrame),
 			};
 		}
 	}

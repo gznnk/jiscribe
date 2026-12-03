@@ -12,8 +12,10 @@ const FREE: ObjectFeatures = {
 const UNTURNED: ObjectFeatures = {
 	type: "grid",
 	geometry: "point",
-	transform: "identity",
 };
+
+/** A poly type declares no transform, and still turns: it is no frame. */
+const POLY: ObjectFeatures = { type: "polyline", geometry: "poly" };
 
 const leaf = (id: string, features: ObjectFeatures): ObjectState =>
 	({ id, type: features.type, features }) as unknown as ObjectState;
@@ -28,6 +30,8 @@ const objects: Record<string, ObjectState> = {
 	"inner-1": group("inner-1", ["grid-1", "rect-2"]),
 	"outer-1": group("outer-1", ["inner-1"]),
 	"plain-1": group("plain-1", ["rect-1"]),
+	"poly-1": leaf("poly-1", POLY),
+	"poly-group-1": group("poly-group-1", ["poly-1", "rect-1"]),
 };
 
 describe("readAllowedSelectionTransforms", () => {
@@ -63,6 +67,15 @@ describe("readAllowedSelectionTransforms", () => {
 		expect(
 			readAllowedSelectionTransforms(objects, ["plain-1"]).turnAndFlip,
 		).toBe(true);
+	});
+
+	it("leaves a poly type declaring no transform, and a group holding one, turnable", () => {
+		expect(readAllowedSelectionTransforms(objects, ["poly-1"])).toEqual({
+			turnAndFlip: true,
+		});
+		expect(readAllowedSelectionTransforms(objects, ["poly-group-1"])).toEqual({
+			turnAndFlip: true,
+		});
 	});
 
 	it("reads an empty selection and an unknown id as free", () => {

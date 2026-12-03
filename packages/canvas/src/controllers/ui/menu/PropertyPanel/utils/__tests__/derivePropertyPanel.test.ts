@@ -117,7 +117,7 @@ describe("derivePropertyPanel", () => {
 		).toEqual(["position", "size", "rotation", "lockAspectRatio"]);
 	});
 
-	it("leaves the rotation out of a type never turned, keeping the aspect lock", () => {
+	it("leaves the rotation out of a type declaring only the aspect lock", () => {
 		expect(
 			itemsOf(
 				derivePropertyPanel(
@@ -125,13 +125,26 @@ describe("derivePropertyPanel", () => {
 						features: {
 							type: "rect",
 							geometry: "rect",
-							transform: "identity",
+							transform: { aspectLock: true },
 						},
 					}),
 				),
 				"layout",
 			),
 		).toEqual(["position", "size", "lockAspectRatio"]);
+	});
+
+	it("keeps the position and size rows of a frame type declaring no transform", () => {
+		expect(
+			itemsOf(
+				derivePropertyPanel(
+					rectLikeDefinition({
+						features: { type: "rect", geometry: "rect" },
+					}),
+				),
+				"layout",
+			),
+		).toEqual(["position", "size"]);
 	});
 
 	it("adds the vertical-basis switch to the text section of a type whose outline insets its text", () => {
