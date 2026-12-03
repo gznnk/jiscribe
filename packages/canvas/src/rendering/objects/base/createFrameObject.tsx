@@ -313,13 +313,13 @@ export const createFrameObject = <TState extends FrameRenderState>(
 			TEXT_SLOT_PART_KIND,
 		);
 
-		// A type without turnAndFlip reads unturned, whatever stray field it holds.
 		const turnedFrame = readTransformedFrame(props);
 		if (turnedFrame === null) {
 			throw new Error(
 				`createFrameObject: "${props.type}" ${props.id} was handed without a frame`,
 			);
 		}
+		// A type without turnAndFlip reads unturned, whatever stray field it holds.
 		const { scaleX, scaleY, rotation } = turnedFrame;
 		const transformAttr = createSvgTransform(scaleX, scaleY, rotation, cx, cy);
 		// The features.text gate matches the one used by the text-edit gesture and
