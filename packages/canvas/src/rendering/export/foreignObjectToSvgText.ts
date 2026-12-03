@@ -18,14 +18,19 @@
 
 import type { TextRun } from "@jiscribe/doc/model/objects/types/text/RichText";
 import { layoutVisualLines } from "@jiscribe/doc/rules/text/layout/layoutVisualLines";
+import type { VisualLine } from "@jiscribe/doc/rules/text/layout/VisualLine";
 import type { TextMeasureFont } from "@jiscribe/doc/rules/text/measure/TextMeasureFont";
-import { sliceRichText } from "@jiscribe/doc/rules/text/rich/richText";
+import {
+	richTextToPlain,
+	sliceRichText,
+} from "@jiscribe/doc/rules/text/rich/richText";
 
 import { borderStyleToDasharray } from "./borderStyleToDasharray";
 import { isTransparentColor } from "../../foundation/color/isTransparentColor";
 import { isConnectorLabelPart } from "../objects/connector/ConnectorLabel/isConnectorLabelPart";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
+const XML_NS = "http://www.w3.org/XML/1998/namespace";
 
 /** Vertical placement (flex align-items) → block placement mapping. */
 type VerticalPlacement = "top" | "middle" | "bottom";
@@ -178,6 +183,24 @@ const lineRuns = (runs: TextRun[], start: number, end: number): TextRun[] => {
 	return typeof sliced === "string" ? [{ text: sliced }] : sliced;
 };
 
+/** The spaces and tabs a line ends with: what layoutVisualLines lets a wrap break behind. */
+const TRAILING_SPACES_PATTERN = /[ \t]+$/;
+
+/**
+ * Where the part of a line that is drawn ends. A line cut by a wrap ends in the
+ * spaces the break fell behind, which `pre-wrap` hangs past the edge: they take
+ * no part in the alignment, so the exported line leaves them out. A line ended
+ * by a newline or by the text itself keeps its spaces, as the drawn one does.
+ */
+const drawnLineEnd = (plain: string, line: VisualLine): number => {
+	const isCutByWrap = line.end < plain.length && plain[line.end] !== "\n";
+	if (!isCutByWrap) {
+		return line.end;
+	}
+	const lineText = plain.slice(line.start, line.end);
+	return line.start + lineText.replace(TRAILING_SPACES_PATTERN, "").length;
+};
+
 /** The CSS font shorthand, whose order (style → weight → size → family) is fixed: a mis-ordered value is dropped and leaves the context's previous font in place. */
 const fontShorthand = (font: TextMeasureFont): string =>
 	`${font.fontStyle ?? "normal"} ${font.fontWeight} ${font.fontSize}px ${font.fontFamily}`;
@@ -285,9 +308,19 @@ const createSvgText = (
 		return { height, baseline: (height - (ascent + descent)) / 2 + ascent };
 	};
 
+	const plain = richTextToPlain(runs);
 	const lineBoxes = lines.map((line) => {
-		const pieces = lineRuns(runs, line.start, line.end);
-		return { pieces, width: line.width, ...measureLineBox(pieces) };
+		const drawnEnd = drawnLineEnd(plain, line);
+		const pieces = lineRuns(runs, line.start, drawnEnd);
+		// Measured whole rather than by taking the spaces' width off the line's,
+		// for the reason layoutVisualLines measures every stretch whole.
+		const width =
+			drawnEnd === line.end
+				? line.width
+				: layoutVisualLines(pieces, baseFont)[0].width;
+		// The line box is the whole line's: a hanging space still sets its height.
+		const lineBox = measureLineBox(lineRuns(runs, line.start, line.end));
+		return { pieces, width, ...lineBox };
 	});
 
 	// x: anchor reference position (left / center / right)
@@ -314,6 +347,11 @@ const createSvgText = (
 	textElement.setAttribute("font-style", style.fontStyle);
 	textElement.setAttribute("text-decoration", style.textDecoration);
 	textElement.setAttribute("text-anchor", style.anchor);
+	// The box is drawn under `white-space: pre-wrap` and each line's pinned width
+	// counts the spaces it draws. SVG's default drops the spaces a line opens or
+	// ends with and folds a run of them into one, and textLength would then
+	// stretch the glyphs left over across the width the dropped spaces took.
+	textElement.setAttributeNS(XML_NS, "xml:space", "preserve");
 
 	let lineTop = blockTop;
 	for (const line of lineBoxes) {

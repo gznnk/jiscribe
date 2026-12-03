@@ -61,8 +61,46 @@ const runDecorations = (
 	return decorations;
 };
 
+/** The text of each exported line, top to bottom, of a body too wide for one line of the box. */
+const lineTexts = (text: string): (string | null)[] => {
+	const foreignObject = mountOverlay("font-size: 16px", [{ text, style: "" }]);
+	const group = foreignObjectToSvgText(
+		foreignObject,
+		foreignObject.cloneNode(true) as Element,
+		measureContext,
+	);
+	return Array.from(group?.querySelectorAll("text > tspan") ?? []).map(
+		(tspan) => tspan.textContent,
+	);
+};
+
 afterEach(() => {
 	document.body.innerHTML = "";
+});
+
+describe("foreignObjectToSvgText whitespace", () => {
+	it("keeps the spaces a line opens with, which SVG would drop by default", () => {
+		const foreignObject = mountOverlay("", [
+			{ text: "    indented", style: "" },
+		]);
+		const group = foreignObjectToSvgText(
+			foreignObject,
+			foreignObject.cloneNode(true) as Element,
+			measureContext,
+		);
+		expect(group?.querySelector("text")?.getAttribute("xml:space")).toBe(
+			"preserve",
+		);
+	});
+
+	it("leaves out the spaces a wrap broke behind, and keeps those before a newline", () => {
+		const word = "wwwwwwwwwwwwwwwwwwww";
+		expect(lineTexts(`${word}  ${word}  \n${word}`)).toEqual([
+			word,
+			`${word}  `,
+			word,
+		]);
+	});
 });
 
 describe("foreignObjectToSvgText run decoration", () => {
