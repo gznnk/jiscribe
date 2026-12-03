@@ -29,8 +29,8 @@ type ObjectsRendererProps = Pick<CanvasState, "objects" | "rootIds"> & {
 	 * with their whole subtree, and of those walked only `drawnIds` draw their
 	 * own shape, so a parent outside `drawnIds` still has its children drawn
 	 * without it. The objects on screen (viewport culling, issue #212), or what an
-	 * export snapshot renders in their place (see resolveRenderScope). Keep it the
-	 * same object while its sets hold, or this component's memo breaks.
+	 * export snapshot renders in their place. useRenderScope keeps it the same
+	 * object while its sets hold; this component's memo breaks otherwise.
 	 * `undefined` walks the full tree and draws every object in it.
 	 */
 	renderScope?: RenderScope;
