@@ -24,7 +24,7 @@ const calcHeldOffset = (edge: ResizeHeldEdge, size: number): number => {
  * `state` first, or the edges come out somewhere the table never was.
  *
  * @param state - The table whose box is being replaced; its `cx` / `cy` / `width` / `height` are what the held edges are read from
- * @param size - The box to put on it, in local px
+ * @param size - The box to put on it, in px
  * @param heldEdges - Per axis, the edge to keep: `start` the left or top, `end` the right or bottom, `center` the middle (`ObjectContentResizeContext.resizedAxes` during a resize drag)
  * @returns A new state with the box and the recentred origin; every other field is carried over
  */
