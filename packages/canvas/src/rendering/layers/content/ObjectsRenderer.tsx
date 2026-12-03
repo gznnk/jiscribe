@@ -8,6 +8,7 @@ import {
 } from "./MovePreview";
 import type { MovePreview } from "./MovePreview";
 import { ObjectRenderBoundary } from "./ObjectRenderBoundary";
+import type { RenderScope } from "../../../controllers/utils/SnapshotRenderScope";
 import type { CanvasState } from "../../../states/canvas/CanvasState";
 import { isOwnShapeDrawn } from "../../../states/objects/base/isOwnShapeDrawn";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
@@ -24,20 +25,15 @@ type ObjectsRendererProps = Pick<CanvasState, "objects" | "rootIds"> & {
 	 */
 	editingTextSlotId?: string | null;
 	/**
-	 * When set, the walk enters only these IDs and skips the rest with their
-	 * whole subtree, so a parent must be in it for any of its descendants to be
-	 * drawn: the objects on screen (viewport culling, issue #212), or what an
-	 * export snapshot walks in their place (see resolveRenderedObjectIds). The
-	 * caller keeps it a superset of `drawnObjectIds`. Omit to walk the full tree.
+	 * Narrows the drawing: the walk enters only `walkedIds` and skips the rest
+	 * with their whole subtree, and of those walked only `drawnIds` draw their
+	 * own shape, so a parent outside `drawnIds` still has its children drawn
+	 * without it. The objects on screen (viewport culling, issue #212), or what an
+	 * export snapshot renders in their place (see resolveRenderScope). Keep it the
+	 * same object while its sets hold, or this component's memo breaks.
+	 * `undefined` walks the full tree and draws every object in it.
 	 */
-	walkedObjectIds?: ReadonlySet<string>;
-	/**
-	 * When set, only the walked IDs in it draw their own shape: a parent outside
-	 * it is still walked into, so its children in it are drawn without it (an
-	 * isolated export of a child does not draw the parent around it). Omit to
-	 * draw every ID walked.
-	 */
-	drawnObjectIds?: ReadonlySet<string>;
+	renderScope?: RenderScope;
 	/**
 	 * The move drag under way, as its handler declared it. Each object it
 	 * translated is drawn from its start state inside a shifted wrapper, so the
@@ -74,8 +70,7 @@ const ObjectsRendererComponent: React.FC<ObjectsRendererProps> = ({
 	rootIds,
 	textEditObjectId,
 	editingTextSlotId,
-	walkedObjectIds,
-	drawnObjectIds,
+	renderScope,
 	movePreview,
 }) => {
 	const objectComponentRegistry = useObjectComponentRegistry();
@@ -134,7 +129,7 @@ const ObjectsRendererComponent: React.FC<ObjectsRendererProps> = ({
 	const renderObject = (id: string, result: React.ReactNode[]): void => {
 		// A parent is walked whenever a descendant is to be drawn, so this single
 		// check also prunes whole subtrees.
-		if (walkedObjectIds && !walkedObjectIds.has(id)) {
+		if (renderScope && !renderScope.walkedIds.has(id)) {
 			return;
 		}
 
@@ -143,7 +138,7 @@ const ObjectsRendererComponent: React.FC<ObjectsRendererProps> = ({
 			return;
 		}
 
-		const isDrawn = isOwnShapeDrawn(id, objState, drawnObjectIds);
+		const isDrawn = isOwnShapeDrawn(id, objState, renderScope?.drawnIds);
 		if (isParentState(objState)) {
 			if (isDrawn) {
 				drawObject(id, objState, result);

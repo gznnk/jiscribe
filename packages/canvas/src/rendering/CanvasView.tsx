@@ -9,6 +9,7 @@ import type { MovePreview } from "./layers/content/MovePreview";
 import { ObjectsRenderer } from "./layers/content/ObjectsRenderer";
 import { calcViewportSvgBox } from "./Viewport";
 import type { Viewport } from "./Viewport";
+import type { RenderScope } from "../controllers/utils/SnapshotRenderScope";
 import type { CanvasState } from "../states/canvas/CanvasState";
 
 type CanvasViewProps = {
@@ -28,10 +29,11 @@ type CanvasViewProps = {
 	 * emotion class, which buildExportSvg strips from its clone.
 	 */
 	isContentHidden?: boolean;
-	/** IDs the walk enters (see ObjectsRenderer). Omit to walk the full tree. */
-	walkedObjectIds?: ReadonlySet<string>;
-	/** IDs drawn among those walked (see ObjectsRenderer). Omit to draw every one walked. */
-	drawnObjectIds?: ReadonlySet<string>;
+	/**
+	 * What the walk enters and draws (see ObjectsRenderer). `undefined` walks the
+	 * full tree and draws every object in it.
+	 */
+	renderScope?: RenderScope;
 	/** The move drag under way, drawn as a shift of its start states (see ObjectsRenderer). */
 	movePreview?: MovePreview;
 	/** Render the background grid (default false). See {@link Grid}. */
@@ -62,8 +64,7 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
 	editingTextSlotId,
 	isDrawMode = false,
 	isContentHidden = false,
-	walkedObjectIds,
-	drawnObjectIds,
+	renderScope,
 	movePreview,
 	showGrid = false,
 	gridSize = 25,
@@ -121,8 +122,7 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
 					rootIds={rootIds}
 					textEditObjectId={textEditObjectId}
 					editingTextSlotId={editingTextSlotId}
-					walkedObjectIds={walkedObjectIds}
-					drawnObjectIds={drawnObjectIds}
+					renderScope={renderScope}
 					movePreview={movePreview}
 				/>
 				{/* Overlay layers injected from parent. These are control UI

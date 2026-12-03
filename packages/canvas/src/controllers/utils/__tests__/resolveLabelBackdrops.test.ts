@@ -19,7 +19,7 @@ import { createTextSlotPartKindDefinition } from "../../selection/partKinds/text
 import { buildIsolatedRenderScope } from "../buildIsolatedRenderScope";
 import { createCowObjects } from "../cowObjects";
 import { resolveLabelBackdrops } from "../resolveLabelBackdrops";
-import type { IsolatedRenderScope } from "../SnapshotRenderScope";
+import type { RenderScope } from "../SnapshotRenderScope";
 
 /** Where a probe caption's box sits in its shape's local space: 40 × 20, hung under a 40 × 40 box. */
 const CAPTION_REGION: Rect = { x: -20, y: 25, width: 40, height: 20 };
@@ -173,7 +173,7 @@ const labelledConnector = (
 const resolve = (
 	objects: ObjectState[],
 	rootIds: string[] = objects.map((obj) => obj.id),
-	renderScope?: IsolatedRenderScope,
+	renderScope?: RenderScope,
 ) =>
 	resolveLabelBackdrops(
 		Object.fromEntries(objects.map((obj) => [obj.id, obj])),

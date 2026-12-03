@@ -1,4 +1,4 @@
-import type { IsolatedRenderScope } from "./SnapshotRenderScope";
+import type { RenderScope } from "./SnapshotRenderScope";
 import { walkParentChain } from "./walkParentChain";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 
@@ -17,7 +17,7 @@ import type { ObjectState } from "../../states/objects/base/ObjectState";
 export function buildIsolatedRenderScope(
 	ids: Iterable<string>,
 	objects: Record<string, ObjectState>,
-): IsolatedRenderScope {
+): RenderScope {
 	const drawnIds = new Set<string>(ids);
 	const walkedIds = new Set<string>(drawnIds);
 	for (const id of drawnIds) {

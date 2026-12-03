@@ -15,7 +15,7 @@ import {
 import type { BoundingBox, Point, TransformedFrame } from "@jiscribe/geometry";
 
 import { calcTransformedRectBounds } from "./calcTransformedRectBounds";
-import type { IsolatedRenderScope } from "./SnapshotRenderScope";
+import type { RenderScope } from "./SnapshotRenderScope";
 import type { ConnectorRouteRegistries } from "./VisualExtentRegistries";
 import { isTransparentColor } from "../../foundation/color/isTransparentColor";
 import { isConnectorShiftedWithOwners } from "../../rendering/layers/content/MovePreview";
@@ -393,8 +393,8 @@ export type LabelBackdropPass = {
  *   export's scope; buildIsolatedRenderScope), as ObjectsRenderer draws them: an
  *   id outside `walkedIds` is skipped with its subtree, and one outside
  *   `drawnIds` adds no label or region of its own while its children are still
- *   walked, so a frame not drawn paints under no label. Omitted = the whole
- *   tree, every parent drawing a shape of its own counted
+ *   walked, so a frame not drawn paints under no label. `undefined` = the
+ *   whole tree, every parent drawing a shape of its own counted
  * @param labelEditOwnerId - The object the open text edit is on; when it is a
  *   connector, its label — already placed in `objects` where the editor sits
  *   (graftTextEditDraft) — is taken even while empty, the canvas drawing a box
@@ -409,7 +409,7 @@ export const resolveLabelBackdrops = (
 	objects: Record<string, ObjectState>,
 	rootIds: readonly string[],
 	registries: LabelBackdropRegistries,
-	renderScope?: IsolatedRenderScope,
+	renderScope?: RenderScope,
 	labelEditOwnerId?: string,
 	drag?: LabelBackdropDrag,
 ): LabelBackdropPass => {

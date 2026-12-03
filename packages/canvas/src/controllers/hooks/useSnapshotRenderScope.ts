@@ -7,7 +7,7 @@ import type { SnapshotRenderScope } from "../utils/SnapshotRenderScope";
 type UseSnapshotRenderScopeResult = {
 	/**
 	 * What the running snapshot asked to be rendered, or null while none runs
-	 * (see resolveRenderedObjectIds).
+	 * (see resolveRenderScope).
 	 */
 	snapshotRenderScope: SnapshotRenderScope | null;
 	/**
