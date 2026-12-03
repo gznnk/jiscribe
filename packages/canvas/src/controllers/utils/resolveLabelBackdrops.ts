@@ -19,6 +19,7 @@ import type { ConnectorRouteRegistries } from "./VisualExtentRegistries";
 import { isTransparentColor } from "../../foundation/color/isTransparentColor";
 import { isConnectorShiftedWithOwners } from "../../rendering/layers/content/MovePreview";
 import type { MovePreview } from "../../rendering/layers/content/MovePreview";
+import type { RenderScope } from "../../rendering/layers/content/RenderScope";
 import {
 	listConnectorPathPoints,
 	resolveConnectorPointsCached,
@@ -36,8 +37,10 @@ import { calcTextRegion } from "../../rendering/objects/utils/calcTextRegion";
 import { resolveAutoColor } from "../../rendering/objects/utils/resolveAutoColor";
 import { isAutoLabelFill } from "../../rendering/objects/utils/resolveLabelFill";
 import type { FillStyleState } from "../../states/objects/base/FillStyleState";
+import { isOwnShapeDrawn } from "../../states/objects/base/isOwnShapeDrawn";
 import type { LabelTextStyleState } from "../../states/objects/base/LabelTextStyleState";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
+import { isParentState } from "../../states/objects/base/ParentState";
 import type { TextStyleState } from "../../states/objects/base/TextStyleState";
 import {
 	hasConnectorLabelText,
@@ -45,7 +48,6 @@ import {
 	readConnectorLabel,
 	type ConnectorState,
 } from "../../states/objects/connector/ConnectorState";
-import { isGroupState } from "../../states/objects/primitives/group/GroupState";
 
 /**
  * The registries the backdrops are worked out through: the canvas bundle
@@ -382,14 +384,17 @@ export type LabelBackdropPass = {
  *
  * @param objects - The flat object map to draw, the text editor's draft
  *   included
- * @param rootIds - Root ids in drawing order; a group's `childIds` are walked
- *   depth first where the group stands
+ * @param rootIds - Root ids in drawing order; a parent's `childIds` are walked
+ *   depth first where the parent stands, after its own shape when it draws one
+ *   (drawsOwnShape)
  * @param registries - The canvas's registries; a connector's path comes from
  *   the cache the renderer fills (resolveConnectorPointsCached)
- * @param renderScope - When given, only these ids are drawn (an export's
- *   scope, which holds every group above them; buildIdsWithAncestors): an id
- *   outside it is skipped with its subtree, as ObjectsRenderer skips it, so a
- *   frame not drawn paints under no label. Omitted = the whole tree
+ * @param renderScope - When given, only its objects are drawn (an isolated
+ *   export's scope; buildIsolatedRenderScope), as ObjectsRenderer draws them: an
+ *   id outside `walkedIds` is skipped with its subtree, and one outside
+ *   `drawnIds` adds no label or region of its own while its children are still
+ *   walked, so a frame not drawn paints under no label. `undefined` = the
+ *   whole tree, every parent drawing a shape of its own counted
  * @param labelEditOwnerId - The object the open text edit is on; when it is a
  *   connector, its label — already placed in `objects` where the editor sits
  *   (graftTextEditDraft) — is taken even while empty, the canvas drawing a box
@@ -404,7 +409,7 @@ export const resolveLabelBackdrops = (
 	objects: Record<string, ObjectState>,
 	rootIds: readonly string[],
 	registries: LabelBackdropRegistries,
-	renderScope?: ReadonlySet<string>,
+	renderScope?: RenderScope,
 	labelEditOwnerId?: string,
 	drag?: LabelBackdropDrag,
 ): LabelBackdropPass => {
@@ -413,17 +418,23 @@ export const resolveLabelBackdrops = (
 	const approximation = { isApproximate: false };
 
 	const visit = (id: string): void => {
-		if (renderScope !== undefined && !renderScope.has(id)) {
+		if (renderScope !== undefined && !renderScope.walkedIds.has(id)) {
 			return;
 		}
 		const obj = objects[id];
 		if (!obj) {
 			return;
 		}
-		if (isGroupState(obj)) {
-			obj.childIds.forEach(visit);
-			return;
+		if (isOwnShapeDrawn(id, obj, renderScope?.drawnIds)) {
+			visitOwnShape(id, obj);
 		}
+		if (isParentState(obj)) {
+			obj.childIds.forEach(visit);
+		}
+	};
+
+	/** Takes the object's own label, then adds the regions it paints. */
+	const visitOwnShape = (id: string, obj: ObjectState): void => {
 		const center = isConnectorState(obj)
 			? resolveConnectorLabelCenter(
 					obj,

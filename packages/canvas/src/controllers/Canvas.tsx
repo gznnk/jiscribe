@@ -51,6 +51,7 @@ import { useNotifySidebarsChange } from "./hooks/useNotifySidebarsChange";
 import { useNotifyViewportChange } from "./hooks/useNotifyViewportChange";
 import { usePropertyPanelState } from "./hooks/usePropertyPanelState";
 import { usePropertyUpdaters } from "./hooks/usePropertyUpdaters";
+import { useRenderScope } from "./hooks/useRenderScope";
 import { useRunPendingCommand } from "./hooks/useRunPendingCommand";
 import { useSelfSaveNonceTracker } from "./hooks/useSelfSaveNonceTracker";
 import { useSnapshotRenderScope } from "./hooks/useSnapshotRenderScope";
@@ -97,7 +98,6 @@ import { ShortcutHelpModal } from "./ui/modal/ShortcutHelp/ShortcutHelpModal";
 import type { StencilCategory } from "./ui/objects/StencilCategory";
 import { collectDocFontRequests } from "./utils/collectDocFontRequests";
 import { EXPORT_FIT_PADDING } from "./utils/resolveExportOptions";
-import { resolveRenderedObjectIds } from "./utils/resolveRenderedObjectIds";
 import {
 	isPropertyPanelShown,
 	isStencilLibraryPanelShown,
@@ -639,10 +639,7 @@ const CanvasComponent = ({
 	const canvasZoomStore = useCanvasZoomStore(state.viewport.zoom);
 	const { snapshotRenderScope, withSnapshotRenderScope } =
 		useSnapshotRenderScope(canvasZoomStore);
-	const renderedObjectIds = resolveRenderedObjectIds(
-		snapshotRenderScope,
-		culledObjectIds,
-	);
+	const renderScope = useRenderScope(snapshotRenderScope, culledObjectIds);
 	// Worked out from what is drawn, the edited text's draft included, so a
 	// caption growing as it is typed is judged by where its center now is.
 	const labelBackdropStore = useLabelBackdropStore({
@@ -765,7 +762,7 @@ const CanvasComponent = ({
 								textEditObjectId={textEditObjectId}
 								editingTextSlotId={editingTextSlotId}
 								isDrawMode={drawingPresetId !== null}
-								renderedObjectIds={renderedObjectIds}
+								renderScope={renderScope}
 								movePreview={movePreview}
 								showGrid={grid?.show}
 								gridSize={grid?.size}

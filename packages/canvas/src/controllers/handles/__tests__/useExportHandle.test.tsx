@@ -12,6 +12,7 @@ import {
 	canvasToSvgString,
 	rasterizeSvgToPng,
 } from "../../../rendering/export";
+import type { RenderScope } from "../../../rendering/layers/content/RenderScope";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { twoRectsWithConnectorDoc } from "../../commands/__tests__/support/fixtures";
 import { createTestState } from "../../reducer/__tests__/support/createTestState";
@@ -140,7 +141,7 @@ describe("useExportHandle", () => {
 		await first.toSvgString();
 		await first.toSvgString({ region: { ids: ["rect-1"], isolate: true } });
 		expect(renderScopes[0]).toBe("all");
-		expect([...(renderScopes[1] as ReadonlySet<string>)]).toEqual(["rect-1"]);
+		expect([...(renderScopes[1] as RenderScope).drawnIds]).toEqual(["rect-1"]);
 	});
 
 	it("reports the fitted viewBox as the capture region, with the rasterized size and the scale passed through", async () => {
@@ -210,6 +211,6 @@ describe("useExportHandle", () => {
 			resolveImageBlob: unusedResolver,
 		});
 		await first.toSvgString({ region: { ids: ["late"], isolate: true } });
-		expect([...(renderScopes[0] as ReadonlySet<string>)]).toEqual(["late"]);
+		expect([...(renderScopes[0] as RenderScope).drawnIds]).toEqual(["late"]);
 	});
 });

@@ -4,6 +4,7 @@ import type { WritableLabelBackdropStore } from "./utils/createLabelBackdropStor
 import { createLabelBackdropStore } from "./utils/createLabelBackdropStore";
 import { useConstant } from "../../foundation/hooks/useConstant";
 import type { MovePreview } from "../../rendering/layers/content/MovePreview";
+import type { RenderScope } from "../../rendering/layers/content/RenderScope";
 import type { LabelBackdropStore } from "../../rendering/objects/LabelBackdropStoreContext";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import type { CanvasDragDetail } from "../CanvasTypes";
@@ -53,8 +54,11 @@ type BackdropInputs = {
 	rootIds: readonly string[];
 	fontsNonce: number;
 	labelEditOwnerId: string | null;
-	/** The export's set, or null for the whole tree (no export, or one drawing `"all"`). */
-	renderScope: ReadonlySet<string> | null;
+	/**
+	 * An isolated export's scope, or null for the whole tree (no export, or one
+	 * drawing `"all"`). Never the viewport-culled scope.
+	 */
+	renderScope: RenderScope | null;
 };
 
 const isSameInputs = (

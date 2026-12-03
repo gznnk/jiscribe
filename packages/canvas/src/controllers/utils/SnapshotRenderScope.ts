@@ -1,7 +1,8 @@
+import type { RenderScope } from "../../rendering/layers/content/RenderScope";
+
 /**
  * What a DOM snapshot (export) renders while it clones the live SVG: the whole
- * object tree (`"all"`), or exactly the ids in the set — the set replaces the
- * viewport-culled set (ObjectsRenderer's `renderedObjectIds`), so it has to
- * hold the groups above every id it means to draw (see buildIdsWithAncestors).
+ * object tree (`"all"`), or exactly an isolated scope's objects, in place of the
+ * viewport-culled set.
  */
-export type SnapshotRenderScope = "all" | ReadonlySet<string>;
+export type SnapshotRenderScope = "all" | RenderScope;
