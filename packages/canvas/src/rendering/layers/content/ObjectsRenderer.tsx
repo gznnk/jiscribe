@@ -9,7 +9,7 @@ import {
 import type { MovePreview } from "./MovePreview";
 import { ObjectRenderBoundary } from "./ObjectRenderBoundary";
 import type { CanvasState } from "../../../states/canvas/CanvasState";
-import { drawsOwnShape } from "../../../states/objects/base/drawsOwnShape";
+import { isOwnShapeDrawn } from "../../../states/objects/base/isOwnShapeDrawn";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { isParentState } from "../../../states/objects/base/ParentState";
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
@@ -143,18 +143,16 @@ const ObjectsRendererComponent: React.FC<ObjectsRendererProps> = ({
 			return;
 		}
 
+		const isDrawn = isOwnShapeDrawn(id, objState, drawnObjectIds);
 		if (isParentState(objState)) {
-			if (
-				drawsOwnShape(objState) &&
-				(!drawnObjectIds || drawnObjectIds.has(id))
-			) {
+			if (isDrawn) {
 				drawObject(id, objState, result);
 			}
 			objState.childIds.forEach((childId) => renderObject(childId, result));
 			return;
 		}
 
-		if (drawnObjectIds && !drawnObjectIds.has(id)) {
+		if (!isDrawn) {
 			return;
 		}
 

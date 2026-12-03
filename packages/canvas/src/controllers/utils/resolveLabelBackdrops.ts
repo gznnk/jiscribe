@@ -36,8 +36,8 @@ import { TEXT_SLOT_PART_KIND } from "../../rendering/objects/registry/ObjectPart
 import { calcTextRegion } from "../../rendering/objects/utils/calcTextRegion";
 import { resolveAutoColor } from "../../rendering/objects/utils/resolveAutoColor";
 import { isAutoLabelFill } from "../../rendering/objects/utils/resolveLabelFill";
-import { drawsOwnShape } from "../../states/objects/base/drawsOwnShape";
 import type { FillStyleState } from "../../states/objects/base/FillStyleState";
+import { isOwnShapeDrawn } from "../../states/objects/base/isOwnShapeDrawn";
 import type { LabelTextStyleState } from "../../states/objects/base/LabelTextStyleState";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isParentState } from "../../states/objects/base/ParentState";
@@ -425,14 +425,10 @@ export const resolveLabelBackdrops = (
 		if (!obj) {
 			return;
 		}
-		const isParent = isParentState(obj);
-		const isDrawn =
-			(!isParent || drawsOwnShape(obj)) &&
-			(renderScope === undefined || renderScope.drawnIds.has(id));
-		if (isDrawn) {
+		if (isOwnShapeDrawn(id, obj, renderScope?.drawnIds)) {
 			visitOwnShape(id, obj);
 		}
-		if (isParent) {
+		if (isParentState(obj)) {
 			obj.childIds.forEach(visit);
 		}
 	};
