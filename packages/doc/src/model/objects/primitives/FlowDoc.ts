@@ -54,6 +54,9 @@ export const FLOW_EXTRA_KEYS = [
 	"children",
 ] as const satisfies readonly (keyof FlowDoc)[];
 
+/** `width` a flow is created at when none is given (FlowObjectFactory), in px. */
+export const FLOW_CREATED_WIDTH = 720;
+
 /** Narrowest `width` a flow may have, in px. */
 export const FLOW_MIN_WIDTH = 80;
 

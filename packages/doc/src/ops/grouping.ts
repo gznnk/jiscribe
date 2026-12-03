@@ -72,8 +72,8 @@ const rejectFlows = (
  * Refuse what cannot move into `groupId`: a flow's direct child (its flow's order would
  * change), an object a group in a flow holds unless the target is inside that same
  * group, and, for a target inside a flow, an object holding a body drawn from source.
- * Nothing below a flow leaves the group in it it sits in, and what comes into a flow's
- * group comes from outside every flow.
+ * Nothing below a flow goes into a group outside the flow's group it sits in, and what
+ * comes into a flow's group comes from outside every flow.
  */
 const rejectFlowMovesIntoGroup = (
 	groupId: string,
@@ -429,7 +429,8 @@ export const removeObjectsFromGroup = (
  * @param doc - Searched but not modified, group children included
  * @param id - Id of the object to look up; must exist in the root tree
  * @param definitions - Type table deciding which objects' children the lookup descends into
- * @returns The id of the group directly holding it, or null when it sits at the root.
+ * @returns The id of the group directly holding it, or null when it sits at the root
+ *   or directly in a flow.
  *   One level only: pass the result back in to climb a nesting
  * @throws {@link DocOperationError} when no object carries the id
  */

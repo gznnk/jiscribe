@@ -1,11 +1,11 @@
 import { calcFlowDocBounds } from "./calcFlowDocBounds";
 import type { ObjectDoc } from "../../../model/objects/base/ObjectDoc";
-import { FlowFeatures } from "../../../model/objects/primitives/FlowDoc";
+import {
+	FLOW_CREATED_WIDTH,
+	FlowFeatures,
+} from "../../../model/objects/primitives/FlowDoc";
 import type { ObjectFactory } from "../../../plugin/ObjectFactory";
 import { roundDocCoordinate } from "../../../rules/rounding/roundDocNumbers";
-
-/** `width` a flow is created at when none is given, in px. */
-const FLOW_CREATED_WIDTH = 720;
 
 /**
  * The box a new flow fills: the width asked for, or {@link FLOW_CREATED_WIDTH}, and the

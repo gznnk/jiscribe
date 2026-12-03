@@ -176,7 +176,9 @@ Op modules export `const` arrow functions, not `function` declarations.
 
 Failures are `DocOperationError` with a message meant to be shown to whoever made the call,
 including an AI agent reading it back as a tool result. A batch op wraps a per-element
-failure through `utils/batchErrors.ts`:
+failure through `utils/batchErrors.ts`, which the package exports as `batchItemError` so a
+host building a batch out of several ops (ai-tools' `add_objects` putting entries into a
+flow) words its failures the same way:
 
 ```
 entries[2] (rect-1): <reason> — the document was left unchanged

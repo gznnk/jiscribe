@@ -20,6 +20,8 @@ import {
 	ArrowTypes,
 	ConnectorRoutings,
 	ConnectPointIds,
+	FLOW_CREATED_WIDTH,
+	FLOW_OUTLINE_TEXT_LENGTH,
 	OPACITY_MAX,
 	OPACITY_MIN,
 	TextLayouts,
@@ -562,7 +564,7 @@ export const createCanvasToolDescriptors = (
 	const getFlowOutlineTool = defineCanvasTool(
 		"get_flow_outline",
 		[
-			"List what a flow stacks, top to bottom: each of its own children's index (0 is the top, as place_in_flow counts), id, type, box and the first 80 characters of its text.",
+			`List what a flow stacks, top to bottom: each of its own children's index (0 is the top, as place_in_flow counts), id, type, box and the first ${FLOW_OUTLINE_TEXT_LENGTH} characters of its text.`,
 			"A group in the flow is one entry, read with get_group_members. How to find the paragraph or figure to change in a long column without reading the whole document. Fails when the id is not a flow.",
 		].join(" "),
 		{
@@ -634,7 +636,7 @@ export const createCanvasToolDescriptors = (
 			.min(0)
 			.optional()
 			.describe(
-				"Bounding-box width in px (an ellipse's whole width); the shape's default when omitted. Refused for a type stored as a point (list_types), which its content sizes through extraProps, except a text in textLayout \"block\", where it is the width the text wraps in, and a flow, padding included (720 when omitted).",
+				`Bounding-box width in px (an ellipse's whole width); the shape's default when omitted. Refused for a type stored as a point (list_types), which its content sizes through extraProps, except a text in textLayout "block", where it is the width the text wraps in, and a flow, padding included (${FLOW_CREATED_WIDTH} when omitted).`,
 			),
 		height: z
 			.number()

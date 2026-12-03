@@ -30,7 +30,7 @@ import { roundDocCoordinate } from "../rules/rounding/roundDocNumbers";
 import { readChildren } from "../rules/tree/readChildren";
 
 /** How many characters of a child's text {@link getFlowOutline} reports before cutting it. */
-const FLOW_OUTLINE_TEXT_LENGTH = 80;
+export const FLOW_OUTLINE_TEXT_LENGTH = 80;
 
 /** Read `id` as a flow, with the array it stacks its children in to hand. */
 const requireFlow = (
@@ -214,8 +214,9 @@ export type FlowChildSummary = {
 	 */
 	bounds: Rect | null;
 	/**
-	 * The start of its text as plain characters, as `getText` reads it: the first 80
-	 * characters, followed by "…" when there are more. Null for a type holding no text
+	 * The start of its text as plain characters, as `getText` reads it: the first
+	 * {@link FLOW_OUTLINE_TEXT_LENGTH} characters, followed by "…" when there are more.
+	 * Null for a type holding no text
 	 * (a group included) and one this instance does not know.
 	 */
 	text: string | null;

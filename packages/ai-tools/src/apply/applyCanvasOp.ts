@@ -6,6 +6,7 @@
 import {
 	type ConnectorRouteKeptReason,
 	ConnectorRouteKeptReasons,
+	batchItemError,
 	DocOperationError,
 	type CanvasDoc,
 	type DocOps,
@@ -23,6 +24,7 @@ import { MAX_DESCRIBE_CHARS, MAX_SUMMARY_CHARS } from "../canvasOps";
 import type {
 	AiCanvasOpOutcome,
 	AiDocOp,
+	AiNewObject,
 	AiPoint,
 	AiViewPadding,
 	AiZOrderPlacement,
@@ -51,18 +53,26 @@ const KEPT_CONNECTOR_REASON_TEXTS: Record<ConnectorRouteKeptReason, string> = {
 	unroutable: "no way around the shapes between",
 };
 
-/** Each id a flow at the root holds directly, with the id of that flow. */
-const mapFlowIdsByChildId = (doc: CanvasDoc): Map<string, string> => {
-	const flowIdsByChildId = new Map<string, string>();
+/** Where a flow at the root stacks one of its own children */
+type FlowPlace = {
+	/** The flow's id */
+	flowId: string;
+	/** The child's place among the flow's children, 0 the top */
+	index: number;
+};
+
+/** Each id a flow at the root holds directly, with where that flow stacks it. */
+const mapFlowPlacesByChildId = (doc: CanvasDoc): Map<string, FlowPlace> => {
+	const flowPlacesByChildId = new Map<string, FlowPlace>();
 	for (const object of doc.root) {
 		const { children } = object as { children?: unknown };
 		if (isFlowDoc(object) && Array.isArray(children)) {
-			for (const child of children as ObjectDoc[]) {
-				flowIdsByChildId.set(child.id, object.id);
-			}
+			(children as ObjectDoc[]).forEach((child, index) => {
+				flowPlacesByChildId.set(child.id, { flowId: object.id, index });
+			});
 		}
 	}
-	return flowIdsByChildId;
+	return flowPlacesByChildId;
 };
 
 /** The ids among `ids` a flow at the root holds directly, in the order given, each once. */
@@ -70,8 +80,8 @@ const findFlowPlacedIds = (
 	doc: CanvasDoc,
 	ids: readonly string[],
 ): string[] => {
-	const flowIdsByChildId = mapFlowIdsByChildId(doc);
-	return [...new Set(ids)].filter((id) => flowIdsByChildId.has(id));
+	const flowPlacesByChildId = mapFlowPlacesByChildId(doc);
+	return [...new Set(ids)].filter((id) => flowPlacesByChildId.has(id));
 };
 
 /** What a move result adds for the objects a flow places, empty when it moved none. */
@@ -280,7 +290,7 @@ const applyDocRead = (
 			if (parentId !== null) {
 				return `"${op.id}" is held by group "${parentId}"`;
 			}
-			const flowId = mapFlowIdsByChildId(doc).get(op.id);
+			const flowId = mapFlowPlacesByChildId(doc).get(op.id)?.flowId;
 			return flowId === undefined
 				? `"${op.id}" sits at the top level of the canvas, in no group`
 				: `"${op.id}" is in no group: flow "${flowId}" stacks it as one of its own children (get_flow_outline lists them)`;
@@ -326,6 +336,105 @@ const applyDocRead = (
 /** The result of an operation that created objects */
 type DocCreateResult = { text: string; createdIds: string[] };
 
+/** add_objects entries one placeInFlow puts into a flow together */
+type FlowPlacementRun = {
+	/** The flow they go into */
+	flowId: string;
+	/** The first entry's index, which the others follow on from; undefined for none given */
+	index: number | undefined;
+	/** Their places in the call's objects, in the order they are stacked in */
+	entryIndexes: number[];
+};
+
+/**
+ * Split the add_objects entries naming a flow into runs placeInFlow takes at once. An
+ * entry joins the run before it when it names the same flow and either it and the run
+ * give no index, or its index is the one right after the run's last; that is where
+ * placing each entry in turn, counted after those before it, would put it too. An entry
+ * naming no flow stays at the root and breaks no run
+ */
+const collectFlowPlacementRuns = (
+	objects: readonly AiNewObject[],
+): FlowPlacementRun[] => {
+	const runs: FlowPlacementRun[] = [];
+	objects.forEach(({ flow }, entryIndex) => {
+		if (flow === undefined) {
+			return;
+		}
+		const lastRun = runs.at(-1);
+		const continuesLastRun =
+			lastRun !== undefined &&
+			lastRun.flowId === flow.flowId &&
+			(lastRun.index === undefined
+				? flow.index === undefined
+				: flow.index === lastRun.index + lastRun.entryIndexes.length);
+		if (continuesLastRun) {
+			lastRun.entryIndexes.push(entryIndex);
+		} else {
+			runs.push({
+				flowId: flow.flowId,
+				index: flow.index,
+				entryIndexes: [entryIndex],
+			});
+		}
+	});
+	return runs;
+};
+
+/**
+ * Put one run of new objects into its flow. A refusal is reported against the entry it
+ * belongs to, as placing each in turn would: on one, the run is placed again an entry at a
+ * time to find it, the draft being thrown away with the failure anyway
+ */
+const placeFlowPlacementRun = (
+	draftDoc: CanvasDoc,
+	docOps: DocOps,
+	objects: readonly AiNewObject[],
+	addedIds: readonly string[],
+	{ flowId, index, entryIndexes }: FlowPlacementRun,
+): void => {
+	const placeEntries = (
+		runEntryIndexes: readonly number[],
+		placeIndex: number | undefined,
+	): void =>
+		docOps.placeInFlow(
+			draftDoc,
+			flowId,
+			runEntryIndexes.map((entryIndex) => addedIds[entryIndex]),
+			placeIndex,
+		);
+	try {
+		placeEntries(entryIndexes, index);
+	} catch (runError) {
+		if (!(runError instanceof DocOperationError)) {
+			throw runError;
+		}
+		entryIndexes.forEach((entryIndex, offset) => {
+			try {
+				placeEntries(
+					[entryIndex],
+					index === undefined ? undefined : index + offset,
+				);
+			} catch (entryError) {
+				throw entryError instanceof DocOperationError
+					? batchItemError(
+							"entries",
+							entryIndex,
+							objects[entryIndex].type,
+							entryError,
+						)
+					: entryError;
+			}
+		});
+		throw batchItemError(
+			"entries",
+			entryIndexes[0],
+			objects[entryIndexes[0]].type,
+			runError,
+		);
+	}
+};
+
 /**
  * Applies an operation that creates objects, and builds the result text to hand
  * back to the AI along with the new ids. On failure it throws DocOperationError,
@@ -354,7 +463,7 @@ const applyDocCreate = (
 				(op.groupNewObjects === true || op.parentGroupId !== undefined)
 			) {
 				throw new DocOperationError(
-					`objects[${flowEntryIndex}].flow and ${op.parentGroupId !== undefined ? "parentGroupId" : "groupNewObjects"} ask for two different homes; give only one`,
+					`entries[${flowEntryIndex}].flow and ${op.parentGroupId !== undefined ? "parentGroupId" : "groupNewObjects"} ask for two different homes; give only one`,
 				);
 			}
 			if (op.parentGroupId !== undefined) {
@@ -365,41 +474,30 @@ const applyDocCreate = (
 				draftDoc,
 				op.objects.map(({ flow, x, y, ...params }, index) => {
 					if (flow === undefined && (x === undefined || y === undefined)) {
-						throw new DocOperationError(
-							`entries[${index}] (${params.type}): x and y are required unless flow is given — the document was left unchanged`,
+						throw batchItemError(
+							"entries",
+							index,
+							params.type,
+							new DocOperationError(
+								"x and y are required unless flow is given",
+							),
 						);
 					}
 					// The flow replaces x and decides y, so anything placed by them will do
 					return { ...params, x: x ?? 0, y: y ?? 0 };
 				}),
 			);
-			op.objects.forEach(({ type, flow }, index) => {
-				if (flow === undefined) {
-					return;
-				}
-				try {
-					docOps.placeInFlow(
-						draftDoc,
-						flow.flowId,
-						[addedIds[index]],
-						flow.index,
-					);
-				} catch (error) {
-					throw error instanceof DocOperationError
-						? new DocOperationError(
-								`entries[${index}] (${type}): ${error.message} — the document was left unchanged`,
-								error,
-							)
-						: error;
-				}
-			});
+			for (const run of collectFlowPlacementRuns(op.objects)) {
+				placeFlowPlacementRun(draftDoc, docOps, op.objects, addedIds, run);
+			}
+			const flowPlacesByChildId = mapFlowPlacesByChildId(draftDoc);
 			const added = op.objects
 				.map((newObject, index) => {
 					const addedId = addedIds[index];
 					const flowNote =
 						newObject.flow === undefined
 							? ""
-							: ` (in flow "${newObject.flow.flowId}" at index ${docOps.getZOrder(draftDoc, addedId).index})`;
+							: ` (in flow "${newObject.flow.flowId}" at index ${flowPlacesByChildId.get(addedId)?.index})`;
 					return `${newObject.type} "${addedId}"${flowNote}`;
 				})
 				.join(", ");
@@ -791,8 +889,8 @@ const flowToolsPointer = (
 		return "place_in_flow reorders a flow's own children and puts objects in, and remove_from_flow takes them out";
 	}
 	if (op.kind === "removeFromGroup") {
-		const flowIdsByChildId = mapFlowIdsByChildId(doc);
-		return op.ids.some((id) => flowIdsByChildId.has(id))
+		const flowPlacesByChildId = mapFlowPlacesByChildId(doc);
+		return op.ids.some((id) => flowPlacesByChildId.has(id))
 			? "remove_from_flow takes a flow's own children out"
 			: null;
 	}

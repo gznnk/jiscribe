@@ -4,7 +4,7 @@ import {
 	createEstimateTextMeasurement,
 	offerTextMeasurement,
 } from "@jiscribe/doc/unstable";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import type { AiDocOp } from "../../canvasOps";
@@ -60,7 +60,7 @@ const unlaidFlowDoc = (): CanvasDoc => ({
 	] as unknown as ObjectDoc[],
 });
 
-const createBridge = (initialDoc: CanvasDoc) => {
+const createBridge = (initialDoc: CanvasDoc, bridgeDocOps = docOps) => {
 	let doc = initialDoc;
 	const history = createCanvasOpHistory();
 	return {
@@ -75,7 +75,7 @@ const createBridge = (initialDoc: CanvasDoc) => {
 					},
 				},
 				history,
-				docOps,
+				bridgeDocOps,
 				toolSet,
 			),
 	};
@@ -221,6 +221,128 @@ describe("the flow tools", () => {
 		});
 	});
 
+	describe("puts the entries going into a flow back to back in with one placeInFlow", () => {
+		/** Two empty flows, "flow-1" and "flow-2", and docOps counting its placeInFlow calls */
+		const createTwoFlowBridge = () => {
+			const placeInFlow = vi.fn(docOps.placeInFlow);
+			const bridge = createBridge(
+				{ version: 1, root: [] },
+				{
+					...docOps,
+					placeInFlow,
+				},
+			);
+			bridge.apply({
+				kind: "addObjects",
+				objects: [
+					{ type: "flow", x: 0, y: 0, width: 400 },
+					{ type: "flow", x: 600, y: 0, width: 400 },
+				],
+			});
+			return { ...bridge, placeInFlow };
+		};
+
+		it("one call for entries giving no index, or following on index by index", () => {
+			const { apply, currentDoc, placeInFlow } = createTwoFlowBridge();
+
+			const appended = apply({
+				kind: "addObjects",
+				objects: [
+					{ type: "text", text: "One.", flow: { flowId: "flow-1" } },
+					{ type: "rect", x: 0, y: 0 },
+					{ type: "text", text: "Two.", flow: { flowId: "flow-1" } },
+					{ type: "text", text: "Three.", flow: { flowId: "flow-1" } },
+				],
+			});
+			const inserted = apply({
+				kind: "addObjects",
+				objects: [
+					{ type: "rect", flow: { flowId: "flow-1", index: 1 } },
+					{ type: "rect", flow: { flowId: "flow-1", index: 2 } },
+				],
+			});
+
+			expect(placeInFlow).toHaveBeenCalledTimes(2);
+			expect(appended.text).toBe(
+				'added 4 objects: text "text-1" (in flow "flow-1" at index 0), rect "rect-1", text "text-2" (in flow "flow-1" at index 1), text "text-3" (in flow "flow-1" at index 2)',
+			);
+			expect(inserted.text).toBe(
+				'added 2 objects: rect "rect-2" (in flow "flow-1" at index 1), rect "rect-3" (in flow "flow-1" at index 2)',
+			);
+			expect(flowChildIds(currentDoc())).toEqual([
+				"text-1",
+				"rect-2",
+				"rect-3",
+				"text-2",
+				"text-3",
+			]);
+		});
+
+		it("a new call where another flow comes between", () => {
+			const { apply, currentDoc, placeInFlow } = createTwoFlowBridge();
+
+			const result = apply({
+				kind: "addObjects",
+				objects: [
+					{ type: "rect", flow: { flowId: "flow-1" } },
+					{ type: "rect", flow: { flowId: "flow-2" } },
+					{ type: "rect", flow: { flowId: "flow-1" } },
+				],
+			});
+
+			expect(placeInFlow).toHaveBeenCalledTimes(3);
+			expect(result.text).toBe(
+				'added 3 objects: rect "rect-1" (in flow "flow-1" at index 0), rect "rect-2" (in flow "flow-2" at index 0), rect "rect-3" (in flow "flow-1" at index 1)',
+			);
+			expect(flowChildIds(currentDoc())).toEqual(["rect-1", "rect-3"]);
+			expect(flowChildIds(currentDoc(), "flow-2")).toEqual(["rect-2"]);
+		});
+
+		it("a new call where an index comes after none, none after one, or an index does not follow on", () => {
+			const { apply, currentDoc, placeInFlow } = createTwoFlowBridge();
+
+			const result = apply({
+				kind: "addObjects",
+				objects: [
+					{ type: "rect", flow: { flowId: "flow-1" } },
+					{ type: "rect", flow: { flowId: "flow-1", index: 0 } },
+					{ type: "rect", flow: { flowId: "flow-1" } },
+					{ type: "rect", flow: { flowId: "flow-1", index: 1 } },
+					{ type: "rect", flow: { flowId: "flow-1", index: 1 } },
+				],
+			});
+
+			expect(placeInFlow).toHaveBeenCalledTimes(5);
+			expect(flowChildIds(currentDoc())).toEqual([
+				"rect-2",
+				"rect-5",
+				"rect-4",
+				"rect-1",
+				"rect-3",
+			]);
+			expect(result.text).toBe(
+				'added 5 objects: rect "rect-1" (in flow "flow-1" at index 3), rect "rect-2" (in flow "flow-1" at index 0), rect "rect-3" (in flow "flow-1" at index 4), rect "rect-4" (in flow "flow-1" at index 2), rect "rect-5" (in flow "flow-1" at index 1)',
+			);
+		});
+
+		it("names the entry of a run that is refused, not the run's first", () => {
+			const { apply } = createTwoFlowBridge();
+
+			expect(
+				apply({
+					kind: "addObjects",
+					objects: [
+						{ type: "rect", flow: { flowId: "flow-1" } },
+						{ type: "flow", width: 300, flow: { flowId: "flow-1" } },
+					],
+				}),
+			).toEqual({
+				ok: false,
+				text: "entries[1] (flow): flow-3: is a flow, which sits at the root and cannot be stacked in a flow — the document was left unchanged",
+			});
+		});
+	});
+
 	it("refuses a flow entry with another home, a flow put into a flow, and an entry with no place", () => {
 		const { apply, currentDoc } = createBridge(flowToolsDoc());
 		const before = currentDoc();
@@ -236,7 +358,7 @@ describe("the flow tools", () => {
 			}),
 		).toEqual({
 			ok: false,
-			text: "objects[1].flow and parentGroupId ask for two different homes; give only one",
+			text: "entries[1].flow and parentGroupId ask for two different homes; give only one",
 		});
 		expect(
 			apply({
@@ -294,6 +416,16 @@ describe("the flow tools", () => {
 		expect(apply({ kind: "getGroupMembers", groupId: "flow-1" })).toEqual({
 			ok: false,
 			text: 'flow-1 is "flow", not a group; get_flow_outline lists what a flow holds',
+		});
+		expect(apply({ kind: "findObjects", inGroup: "flow-1" })).toEqual({
+			ok: false,
+			text: 'flow-1 is "flow", not a group; get_flow_outline lists what a flow holds',
+		});
+		expect(
+			apply({ kind: "addToGroup", groupId: "flow-1", ids: ["outside"] }),
+		).toEqual({
+			ok: false,
+			text: 'flow-1 is "flow", not a group; place_in_flow puts objects into a flow, and an add_objects entry\'s flow creates one there',
 		});
 		expect(apply({ kind: "getGroupMembers", groupId: "box" })).toEqual({
 			ok: false,

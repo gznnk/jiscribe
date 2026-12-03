@@ -54,6 +54,7 @@ export { readChildren } from "./rules/tree/readChildren";
 export type { FlowDoc } from "./model/objects/primitives/FlowDoc";
 export {
 	calcFlowMinWidth,
+	FLOW_CREATED_WIDTH,
 	FLOW_DEFAULT_GAP,
 	FLOW_DEFAULT_PADDING,
 	FLOW_EMPTY_CONTENT_HEIGHT,
@@ -248,8 +249,10 @@ export type { CanvasParser, CanvasParseResult } from "./parse";
 export { createCanvasParser } from "./parse";
 export { builtinObjectDocDefinitions } from "./definitions/builtin/builtinObjectDocDefinitions";
 export {
+	batchItemError,
 	createDocOps,
 	DocOperationError,
+	FLOW_OUTLINE_TEXT_LENGTH,
 	FlowOrderKeptError,
 	TextKeptInOwnFieldsError,
 	type AddObjectEntry,
