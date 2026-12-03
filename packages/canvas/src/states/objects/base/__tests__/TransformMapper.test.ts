@@ -7,10 +7,13 @@ import {
 } from "../TransformMapper";
 import type { TransformState } from "../TransformState";
 
+const FREE = { transform: "free" } as const;
+const IDENTITY = { transform: "identity" } as const;
+
 describe("TransformMapper", () => {
 	describe("mapTransformDocToState", () => {
 		it("fills every unspecified field with its default", () => {
-			const state = mapTransformDocToState({} as TransformDoc);
+			const state = mapTransformDocToState({} as TransformDoc, FREE);
 
 			expect(state).toEqual({
 				rotation: 0,
@@ -21,20 +24,26 @@ describe("TransformMapper", () => {
 		});
 
 		it("converts flipX/flipY=true to scaleX/scaleY=-1", () => {
-			const state = mapTransformDocToState({
-				flipX: true,
-				flipY: true,
-			} as TransformDoc);
+			const state = mapTransformDocToState(
+				{
+					flipX: true,
+					flipY: true,
+				} as TransformDoc,
+				FREE,
+			);
 
 			expect(state.scaleX).toBe(-1);
 			expect(state.scaleY).toBe(-1);
 		});
 
 		it("preserves rotation and lockAspectRatio", () => {
-			const state = mapTransformDocToState({
-				rotation: 45,
-				lockAspectRatio: true,
-			} as TransformDoc);
+			const state = mapTransformDocToState(
+				{
+					rotation: 45,
+					lockAspectRatio: true,
+				} as TransformDoc,
+				FREE,
+			);
 
 			expect(state.rotation).toBe(45);
 			expect(state.lockAspectRatio).toBe(true);
@@ -43,22 +52,28 @@ describe("TransformMapper", () => {
 
 	describe("mapTransformStateToDoc", () => {
 		it("leaves out the keys of every field at its default", () => {
-			const doc = mapTransformStateToDoc({
-				rotation: 0,
-				scaleX: 1,
-				scaleY: 1,
-				lockAspectRatio: false,
-			});
+			const doc = mapTransformStateToDoc(
+				{
+					rotation: 0,
+					scaleX: 1,
+					scaleY: 1,
+					lockAspectRatio: false,
+				},
+				FREE,
+			);
 
 			expect(Object.keys(doc)).toEqual([]);
 		});
 
 		it("converts negative scaleX/scaleY to flipX/flipY=true", () => {
-			const doc = mapTransformStateToDoc({
-				rotation: 90,
-				scaleX: -1,
-				scaleY: -1,
-			} as TransformState);
+			const doc = mapTransformStateToDoc(
+				{
+					rotation: 90,
+					scaleX: -1,
+					scaleY: -1,
+				} as TransformState,
+				FREE,
+			);
 
 			expect(doc.rotation).toBe(90);
 			expect(doc.flipX).toBe(true);
@@ -66,32 +81,41 @@ describe("TransformMapper", () => {
 		});
 
 		it("rounds rotation to the persisted precision", () => {
-			const doc = mapTransformStateToDoc({
-				rotation: 10 / 3,
-				scaleX: 1,
-				scaleY: 1,
-			} as TransformState);
+			const doc = mapTransformStateToDoc(
+				{
+					rotation: 10 / 3,
+					scaleX: 1,
+					scaleY: 1,
+				} as TransformState,
+				FREE,
+			);
 
 			expect(doc.rotation).toBe(3.333);
 		});
 
 		it("drops a rotation that is only float noise away from upright", () => {
-			const doc = mapTransformStateToDoc({
-				rotation: 1e-9,
-				scaleX: 1,
-				scaleY: 1,
-			} as TransformState);
+			const doc = mapTransformStateToDoc(
+				{
+					rotation: 1e-9,
+					scaleX: 1,
+					scaleY: 1,
+				} as TransformState,
+				FREE,
+			);
 
 			expect("rotation" in doc).toBe(false);
 		});
 
 		it("preserves lockAspectRatio", () => {
-			const doc = mapTransformStateToDoc({
-				rotation: 0,
-				scaleX: 1,
-				scaleY: 1,
-				lockAspectRatio: true,
-			} as TransformState);
+			const doc = mapTransformStateToDoc(
+				{
+					rotation: 0,
+					scaleX: 1,
+					scaleY: 1,
+					lockAspectRatio: true,
+				} as TransformState,
+				FREE,
+			);
 
 			expect(doc.lockAspectRatio).toBe(true);
 		});
@@ -105,12 +129,64 @@ describe("TransformMapper", () => {
 				lockAspectRatio: true,
 			} as TransformDoc;
 
-			const restored = mapTransformStateToDoc(mapTransformDocToState(src));
+			const restored = mapTransformStateToDoc(
+				mapTransformDocToState(src, FREE),
+				FREE,
+			);
 
 			expect(restored.rotation).toBe(30);
 			expect(restored.flipX).toBe(true);
 			expect(restored.flipY).toBeUndefined();
 			expect(restored.lockAspectRatio).toBe(true);
 		});
+	});
+	describe('on a type never turned (transform: "identity")', () => {
+		it("reads no turn or flip from the doc, and keeps the aspect lock", () => {
+			const state = mapTransformDocToState(
+				{
+					rotation: 180,
+					flipX: true,
+					flipY: true,
+					lockAspectRatio: true,
+				} as TransformDoc,
+				IDENTITY,
+			);
+
+			expect(state).toEqual({
+				rotation: 0,
+				scaleX: 1,
+				scaleY: 1,
+				lockAspectRatio: true,
+			});
+		});
+
+		it("writes back the aspect lock alone, even from a turned state", () => {
+			const doc = mapTransformStateToDoc(
+				{ rotation: 90, scaleX: -1, scaleY: -1, lockAspectRatio: true },
+				IDENTITY,
+			);
+
+			expect(doc).toEqual({ lockAspectRatio: true });
+		});
+
+		it("writes nothing when the aspect is not locked", () => {
+			const doc = mapTransformStateToDoc(
+				{ rotation: 0, scaleX: 1, scaleY: 1, lockAspectRatio: false },
+				IDENTITY,
+			);
+
+			expect(Object.keys(doc)).toEqual([]);
+		});
+	});
+
+	it("maps a turn as written for the older spelling `true` and for no declaration", () => {
+		const turned = { rotation: 30, flipX: true } as TransformDoc;
+
+		for (const features of [{ transform: true }, {}] as const) {
+			expect(mapTransformDocToState(turned, features)).toMatchObject({
+				rotation: 30,
+				scaleX: -1,
+			});
+		}
 	});
 });

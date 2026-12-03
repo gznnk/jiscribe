@@ -21,9 +21,12 @@ export type ObjectFeatures = {
 	 *   turned and flipped by them. `true` is the older spelling of the same,
 	 *   `@deprecated` and still accepted.
 	 * - `"identity"`: the frame is never turned or flipped. The doc carries none
-	 *   of the three (only `lockAspectRatio`); the state carries the transform,
-	 *   held at rotation 0 / scale 1, and a selection holding such an object at
-	 *   any depth is neither turned nor flipped.
+	 *   of the three (only `lockAspectRatio`); the state carries the transform at
+	 *   rotation 0 / scale 1, and a selection holding such an object at any depth
+	 *   is neither turned nor flipped. The canvas's transform mapping
+	 *   (`mapTransformDocToState`) yields that state whatever a doc says; a type
+	 *   whose mapper maps the transform itself must do the same — read no turn or
+	 *   flip from the doc and return rotation 0 / scaleX 1 / scaleY 1.
 	 * - omitted (`false` is the same): no transform at all, doc or state.
 	 *
 	 * A type of geometry `"rect"`, `"ellipse"` or `"point"` must declare

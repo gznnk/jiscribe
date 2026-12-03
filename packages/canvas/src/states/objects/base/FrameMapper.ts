@@ -40,9 +40,8 @@ import { pick } from "../utils/stylePassthrough";
  * (`TextMapper`), which is also what keeps a state that never reaches the
  * derivation pass from reading as a shape with no extent.
  *
- * A type declaring a transform, `"free"` or `"identity"` alike, has it mapped as written;
- * the identity of a type never turned is held where its mapper is registered
- * (ObjectMapperRegistry).
+ * A type declaring a transform has it mapped by TransformMapper, which is what
+ * holds a type never turned (`"identity"`) at rotation 0 / scale 1.
  *
  * The differences between Doc and State are the geometry, the transform, and the text
  * group (whose styling sits flat on a root-form Doc but inside each slot in the State).
@@ -107,7 +106,7 @@ export const createFrameMapper = <
 				? convertEllipseToFrame(doc as unknown as Ellipse)
 				: convertRectToFrame(autoHeight ? { ...rect, height: 0 } : rect);
 			const transform: Partial<TransformState> = hasTransform
-				? mapTransformDocToState(doc as unknown as TransformDoc)
+				? mapTransformDocToState(doc as unknown as TransformDoc, features)
 				: {};
 			return {
 				...ObjectMapper.toState(doc),
@@ -135,7 +134,7 @@ export const createFrameMapper = <
 				delete (geometry as Partial<Rect>).height;
 			}
 			const transform: Partial<TransformDoc> = hasTransform
-				? mapTransformStateToDoc(state as unknown as TransformState)
+				? mapTransformStateToDoc(state as unknown as TransformState, features)
 				: {};
 			return {
 				...ObjectMapper.toDoc(state),

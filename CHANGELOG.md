@@ -20,7 +20,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   its doc (`true` is the older spelling of the same, deprecated and still
   accepted), `"identity"` for one never turned or flipped, whose doc carries no
   `rotation` / `flipX` / `flipY` (it keeps `lockAspectRatio`) and whose state is
-  held at rotation 0 / scale 1. A selection holding such an object at any depth
+  at rotation 0 / scale 1: the canvas's transform mapping yields it whatever a
+  doc says, and a type mapping the transform itself must do the same. A selection holding such an object at any depth
   offers no rotation knob or field, refuses a rotation gesture and a stated
   rotation, and stops a resize at the opposite edge instead of flipping;
   `docOps.setRotation` skips such an object into `ignoredIds` and refuses a
@@ -547,6 +548,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `"free"` (or `true`) nor `"identity"` is refused when the definitions are
   resolved, in the parser and in `<Canvas>` alike — a plugin's type and a host's
   own `presetDefinitions` entry both. No shipped type changes behaviour by it.
+- **Breaking: `mapTransformDocToState` and `mapTransformStateToDoc`
+  (`@jiscribe/canvas/unstable`, `@jiscribe/canvas-sdk`) take the type's
+  features as a second argument.** They read its `transform` declaration, so a
+  type never turned (`"identity"`) maps to rotation 0 / scale 1 and writes back
+  `lockAspectRatio` alone. Pass the type's own features constant.
 - **Breaking: a plugin's type can no longer declare `geometry: "none"`.** A
   type with no box of its own takes it from the children it holds, which only a
   built-in type can (`ObjectFeatures.children`); such a plugin is refused when

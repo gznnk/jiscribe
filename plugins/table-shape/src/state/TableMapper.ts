@@ -82,9 +82,9 @@ export const tableToState: ObjectMapperType<TableDoc, TableState>["toState"] = (
 	return {
 		...ObjectMapper.toState(doc),
 		...pickPassthrough(doc),
-		// lockAspectRatio is the one field of the group a table keeps: the mapper
-		// registry holds a table at rotation 0 / scale 1 (transform: "identity").
-		...mapTransformDocToState(doc),
+		// A table is never turned (transform: "identity"): this yields rotation 0 /
+		// scale 1 whatever the doc says, and lockAspectRatio as written.
+		...mapTransformDocToState(doc, TableFeatures),
 		type: "table",
 		cx: box.cx,
 		cy: box.cy,
@@ -111,7 +111,7 @@ export const tableToDoc: ObjectMapperType<TableDoc, TableState>["toDoc"] = (
 	return {
 		...ObjectMapper.toDoc(state),
 		...pickPassthrough(state),
-		...mapTransformStateToDoc(state),
+		...mapTransformStateToDoc(state, TableFeatures),
 		type: "table",
 		// Rounded because going to the center and back makes the round trip exact
 		// only to a float epsilon, and two callers read the doc as an exact value:

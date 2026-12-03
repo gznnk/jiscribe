@@ -25,7 +25,8 @@ const unturnedDoc = {
 
 /**
  * A doc reaching the canvas without the parser (an initial doc, LOAD_DOCUMENT, an
- * external sync) can still carry a turn; the registered mapper is what holds it.
+ * external sync) can still carry a turn; the table's mapper does not read it
+ * (TransformMapper).
  */
 describe("a table doc handed to the canvas turned, without the parser", () => {
 	const { objectMapper } = createCanvasRegistries({ plugins: [tablePlugin] });
