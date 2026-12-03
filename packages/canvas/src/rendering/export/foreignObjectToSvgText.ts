@@ -17,6 +17,7 @@
  */
 
 import type { TextRun } from "@jiscribe/doc/model/objects/types/text/RichText";
+import { isSpaceCharacter } from "@jiscribe/doc/rules/text/layout/isSpaceCharacter";
 import { layoutVisualLines } from "@jiscribe/doc/rules/text/layout/layoutVisualLines";
 import type { VisualLine } from "@jiscribe/doc/rules/text/layout/VisualLine";
 import type { TextMeasureFont } from "@jiscribe/doc/rules/text/measure/TextMeasureFont";
@@ -183,9 +184,6 @@ const lineRuns = (runs: TextRun[], start: number, end: number): TextRun[] => {
 	return typeof sliced === "string" ? [{ text: sliced }] : sliced;
 };
 
-/** The spaces and tabs a line ends with: what layoutVisualLines lets a wrap break behind. */
-const TRAILING_SPACES_PATTERN = /[ \t]+$/;
-
 /**
  * Where the part of a line that is drawn ends. A line cut by a wrap ends in the
  * spaces the break fell behind, which `pre-wrap` hangs past the edge: they take
@@ -197,8 +195,11 @@ const drawnLineEnd = (plain: string, line: VisualLine): number => {
 	if (!isCutByWrap) {
 		return line.end;
 	}
-	const lineText = plain.slice(line.start, line.end);
-	return line.start + lineText.replace(TRAILING_SPACES_PATTERN, "").length;
+	let end = line.end;
+	while (end > line.start && isSpaceCharacter(plain[end - 1])) {
+		end -= 1;
+	}
+	return end;
 };
 
 /** The CSS font shorthand, whose order (style → weight → size → family) is fixed: a mis-ordered value is dropped and leaves the context's previous font in place. */

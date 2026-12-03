@@ -7,7 +7,11 @@ import { foreignObjectToSvgText } from "../foreignObjectToSvgText";
 const SVG_NS = "http://www.w3.org/2000/svg";
 const XHTML_NS = "http://www.w3.org/1999/xhtml";
 
-/** jsdom has no 2D context; nothing here asserts on the measured widths. */
+/**
+ * jsdom has no 2D context. The conversion reads only the line box's font
+ * metrics off this one; a line's width (`textLength`) comes from the doc
+ * layer's own measurement instead.
+ */
 const measureContext = {
 	measureText: () => ({ width: 0 }),
 } as unknown as CanvasRenderingContext2D;
@@ -61,8 +65,10 @@ const runDecorations = (
 	return decorations;
 };
 
-/** The text of each exported line, top to bottom, of a body too wide for one line of the box. */
-const lineTexts = (text: string): (string | null)[] => {
+/** Each exported line of a body, top to bottom: its text and the width it is pinned to. */
+const exportedLines = (
+	text: string,
+): { text: string | null; textLength: number }[] => {
 	const foreignObject = mountOverlay("font-size: 16px", [{ text, style: "" }]);
 	const group = foreignObjectToSvgText(
 		foreignObject,
@@ -70,7 +76,10 @@ const lineTexts = (text: string): (string | null)[] => {
 		measureContext,
 	);
 	return Array.from(group?.querySelectorAll("text > tspan") ?? []).map(
-		(tspan) => tspan.textContent,
+		(tspan) => ({
+			text: tspan.textContent,
+			textLength: Number(tspan.getAttribute("textLength")),
+		}),
 	);
 };
 
@@ -95,11 +104,16 @@ describe("foreignObjectToSvgText whitespace", () => {
 
 	it("leaves out the spaces a wrap broke behind, and keeps those before a newline", () => {
 		const word = "wwwwwwwwwwwwwwwwwwww";
-		expect(lineTexts(`${word}  ${word}  \n${word}`)).toEqual([
-			word,
-			`${word}  `,
-			word,
-		]);
+		const [cutByWrap, endedByNewline, last] = exportedLines(
+			`${word}  ${word}  \n${word}`,
+		);
+		expect(cutByWrap.text).toBe(word);
+		expect(endedByNewline.text).toBe(`${word}  `);
+		// The pinned width follows the text: the cut line is as wide as the bare
+		// word, the line keeping its spaces wider by them.
+		expect(last.textLength).toBeGreaterThan(0);
+		expect(cutByWrap.textLength).toBe(last.textLength);
+		expect(endedByNewline.textLength).toBeGreaterThan(last.textLength);
 	});
 });
 
