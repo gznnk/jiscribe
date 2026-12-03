@@ -31,14 +31,14 @@ import {
  *
  * @param startTable - The table as of gesture start; its rows, columns, cells and rule width are read, because the floors the rule leaves the text are what a row can be squeezed to
  * @param boundaryIndex - Which inner boundary is dragged: `i` sits between `rows[i]` and `rows[i + 1]`, so 0 .. rows.length - 2. The table's own top and bottom edges are not boundaries here — the trailing one is handleTableTrailingEdge's
- * @param localDeltaY - How far the boundary moved along the table's local y axis, in px; positive heightens the row above it. Measured in local axes (calcTableLocalDragDelta), so rotation and flips are already accounted for
+ * @param deltaY - How far the boundary moved along y, in px; positive heightens the row above it
  * @param mode - Whether the row above alone resizes or the pair trades (readTableBoundaryDragMode)
  * @returns Fresh rows with the touched bounds rewritten, none below `TABLE_MIN_ROW_HEIGHT`, or null when the index names no inner boundary
  */
 export const calcTableRowBoundaryDrag = (
 	startTable: TableLayoutSource,
 	boundaryIndex: number,
-	localDeltaY: number,
+	deltaY: number,
 	mode: TableBoundaryDragMode,
 ): TableRowDoc[] | null => {
 	const trailing = startTable.rows?.[boundaryIndex + 1];
@@ -46,7 +46,7 @@ export const calcTableRowBoundaryDrag = (
 		return null;
 	}
 
-	const resized = calcTableRowResize(startTable, boundaryIndex, localDeltaY);
+	const resized = calcTableRowResize(startTable, boundaryIndex, deltaY);
 	if (mode === "leading" || resized === null) {
 		return resized;
 	}
@@ -55,7 +55,7 @@ export const calcTableRowBoundaryDrag = (
 	// Where the boundary actually lands: never above the text of the row it would
 	// have to cut into. Below is unbounded, the table growing downward instead.
 	const landedY = Math.max(
-		rowEdgeYs[boundaryIndex + 1] + localDeltaY,
+		rowEdgeYs[boundaryIndex + 1] + deltaY,
 		rowEdgeYs[boundaryIndex] + rowFloors[boundaryIndex],
 	);
 	resized[boundaryIndex + 1] = {

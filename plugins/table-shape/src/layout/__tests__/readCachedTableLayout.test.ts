@@ -64,7 +64,7 @@ describe("readCachedTableLayout", () => {
 		const held = readCachedTableLayout(table);
 		measurerCount = 0;
 
-		const moved = { ...table, cx: 500, cy: 300, rotation: 45 };
+		const moved = { ...table, cx: 500, cy: 300 };
 
 		expect(readCachedTableLayout(moved)).toBe(held);
 		expect(measurerCount).toBe(0);

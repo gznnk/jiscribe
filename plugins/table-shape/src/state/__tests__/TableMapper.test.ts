@@ -178,16 +178,10 @@ describe("tableToDoc", () => {
 		expect("minHeight" in doc).toBe(false);
 	});
 
-	it("puts the drawn top-left corner back, rotation included", () => {
+	it("puts the top-left corner back", () => {
 		const state = tableToState(makeDoc());
 		const grown = { ...state, width: 200, height: 72, cx: 200, cy: 136 };
 		expect(tableToDoc(grown)).toMatchObject({ x: 100, y: 100 });
-		// Turned a quarter turn about its center, the local top-left corner lands
-		// where the local top-right one was.
-		expect(tableToDoc({ ...grown, rotation: 90 })).toMatchObject({
-			x: 236,
-			y: 36,
-		});
 	});
 });
 
@@ -230,6 +224,12 @@ describe("doc round trip", () => {
 		expect(state.fill).toBe("#f0f4ff");
 		expect(state.fillOpacity).toBe(0.5);
 		expect(tableToDoc(state)).toEqual(doc);
+	});
+
+	it("keeps the aspect lock", () => {
+		const doc = makeDoc({ lockAspectRatio: true });
+		expect(tableToState(doc).lockAspectRatio).toBe(true);
+		expect(tableToDoc(tableToState(doc))).toEqual(doc);
 	});
 
 	it("keeps the type's own doc defaults", () => {

@@ -7,7 +7,7 @@ import {
 	createEstimateTextMeasurement,
 	offerTextMeasurement,
 } from "@jiscribe/canvas-sdk/doc";
-import { calcFrameKeyPoint } from "@jiscribe/geometry";
+import { convertFrameToRect } from "@jiscribe/geometry";
 import type { Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
@@ -25,7 +25,7 @@ offerTextMeasurement(createEstimateTextMeasurement());
  * A 3x2 table of 100px columns and 50px rows centered at (500, 400) — so its
  * column boundaries are 1 and 2 apart, and its single row boundary is 0.
  */
-const makeTable = (overrides: Partial<TableState> = {}): TableState =>
+const makeTable = (): TableState =>
 	({
 		id: "t-1",
 		type: "table",
@@ -47,7 +47,6 @@ const makeTable = (overrides: Partial<TableState> = {}): TableState =>
 			r1c1: { text: "" },
 			r1c2: { text: "" },
 		},
-		...overrides,
 	}) as unknown as TableState;
 
 const makeContext = (
@@ -81,7 +80,7 @@ const makeEvent = (
  */
 const drawnCornerOf = (table: TableState | null): Point => {
 	expect(table).not.toBeNull();
-	const corner = calcFrameKeyPoint(table as TableState, "topLeft");
+	const corner = convertFrameToRect(table as TableState);
 	return {
 		x: Math.round(corner.x * 1e3) / 1e3,
 		y: Math.round(corner.y * 1e3) / 1e3,
@@ -138,21 +137,6 @@ describe("handleTableColumnBoundary", () => {
 		expect(drawnCornerOf(reconciled)).toEqual(drawnCornerOf(startTable));
 	});
 
-	it("keeps the drawn corner of a rotated, mirrored table", () => {
-		const startTable = makeTable({ rotation: 30, scaleX: -1 });
-		const reconciled = reconciledOf(
-			objectOf(
-				handleTableColumnBoundary(
-					makeContext(startTable),
-					makeEvent("0", { x: 50, y: -20 }),
-				),
-			),
-		);
-
-		expect(reconciled.width).not.toBe(startTable.width);
-		expect(drawnCornerOf(reconciled)).toEqual(drawnCornerOf(startTable));
-	});
-
 	it("stops the column at the minimum", () => {
 		const resized = objectOf(
 			handleTableColumnBoundary(
@@ -191,29 +175,14 @@ describe("handleTableColumnBoundary", () => {
 		expect(widthsOf(resized)).toEqual([100, 140, 100]);
 	});
 
-	it("reads the drag in the table's own axes, so a rotated table resizes along its columns", () => {
-		// Rotated a quarter turn clockwise: the table's local +x points down the
-		// screen, so a downward drag is what widens a column.
+	it("reads only the drag's x, the axis the columns run along", () => {
 		const resized = objectOf(
 			handleTableColumnBoundary(
-				makeContext(makeTable({ rotation: 90 })),
-				makeEvent("0", { x: 0, y: 40 }),
+				makeContext(makeTable()),
+				makeEvent("0", { x: 40, y: 25 }),
 			),
 		);
 		expect(widthsOf(resized)).toEqual([140, 100, 100]);
-	});
-
-	it("follows the cursor on a mirrored table, where the local axis runs the other way", () => {
-		const resized = objectOf(
-			handleTableColumnBoundary(
-				makeContext(makeTable({ scaleX: -1 })),
-				makeEvent("0", { x: 40, y: 0 }),
-			),
-		);
-		// The drag went right, which on a mirrored table is the negative local
-		// direction — and the column drawn to the right of that boundary is
-		// columns[0], which is what has to shrink.
-		expect(widthsOf(resized)).toEqual([60, 100, 100]);
 	});
 
 	it("declines a part that names no boundary", () => {
@@ -248,21 +217,6 @@ describe("handleTableRowBoundary", () => {
 		expect(drawnCornerOf(reconciled)).toEqual(drawnCornerOf(startTable));
 	});
 
-	it("keeps the drawn corner of a rotated, mirrored table as it shrinks", () => {
-		const startTable = makeTable({ rotation: 135, scaleY: -1 });
-		const reconciled = reconciledOf(
-			objectOf(
-				handleTableRowBoundary(
-					makeContext(startTable),
-					makeEvent("0", { x: 10, y: 10 }),
-				),
-			),
-		);
-
-		expect(reconciled.height).not.toBe(startTable.height);
-		expect(drawnCornerOf(reconciled)).toEqual(drawnCornerOf(startTable));
-	});
-
 	it("trades between the pair with Shift held", () => {
 		const startTable = makeTable();
 		const resized = objectOf(
@@ -276,12 +230,11 @@ describe("handleTableRowBoundary", () => {
 		expect(reconciledOf(resized).height).toBe(startTable.height);
 	});
 
-	it("reads the drag in the table's own axes", () => {
-		// Rotated a quarter turn clockwise: local +y points left on screen.
+	it("reads only the drag's y, the axis the rows run along", () => {
 		const resized = objectOf(
 			handleTableRowBoundary(
-				makeContext(makeTable({ rotation: 90 })),
-				makeEvent("0", { x: -30, y: 0 }),
+				makeContext(makeTable()),
+				makeEvent("0", { x: -25, y: 30 }),
 			),
 		);
 		expect(heightsOf(resized)).toEqual([80, 50]);

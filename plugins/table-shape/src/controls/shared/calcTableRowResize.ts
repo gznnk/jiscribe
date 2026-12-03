@@ -34,13 +34,13 @@ export const clampTableRowHeight = (height: number): number =>
  *
  * @param startTable - The table as of gesture start; its rows are rewritten, and its columns, cells and rule width are read to lay out the heights the rows are drawn at
  * @param rowIndex - Which row resizes, 0-based from the table's leading edge; the last row is the one the trailing edge resizes
- * @param localDeltaY - How far the row's trailing rule moved along the table's local y axis, in px; positive heightens it. Measured in local axes (calcTableLocalDragDelta), so rotation and flips are already accounted for
+ * @param deltaY - How far the row's trailing rule moved along y, in px; positive heightens it
  * @returns Fresh rows with that one's bound rewritten, never below `TABLE_MIN_ROW_HEIGHT`, or null when the index names no row
  */
 export const calcTableRowResize = (
 	startTable: TableLayoutSource,
 	rowIndex: number,
-	localDeltaY: number,
+	deltaY: number,
 ): TableRowDoc[] | null => {
 	const startRows = startTable.rows ?? [];
 	const row = startRows[rowIndex];
@@ -52,7 +52,7 @@ export const calcTableRowResize = (
 	const resized = [...startRows];
 	resized[rowIndex] = {
 		...row,
-		height: clampTableRowHeight(drawnHeight + localDeltaY),
+		height: clampTableRowHeight(drawnHeight + deltaY),
 	};
 	return resized;
 };

@@ -1,16 +1,19 @@
 import type { SelectionControlProps } from "@jiscribe/canvas";
-import { getResizeCursorForRotation } from "@jiscribe/canvas-sdk";
 import { memo } from "react";
 
 import { calcTableTrailingEdges } from "./calcTableTrailingEdges";
 import type { TableAxis } from "../../grid/tableTrack";
 import type { TableState } from "../../state/TableState";
 import { TableBoundaryStrip } from "../shared/TableBoundaryStrip";
+import {
+	TABLE_COLUMN_RULE_CURSOR,
+	TABLE_ROW_RULE_CURSOR,
+} from "../shared/tableRuleCursors";
 
 /**
  * Handles for the table's two trailing edges, the ones away from the corner it is
- * drawn from (calcTableTrailingEdges says which those are under a flip): a strip
- * down the edge after the last column and one across the edge after the last row,
+ * drawn from (calcTableTrailingEdges): a strip down the edge after the last
+ * column and one across the edge after the last row,
  * each its full length. Each strip's `data-action` appends the axis whose last
  * track it resizes (handleTableTrailingEdge reads it back).
  *
@@ -19,7 +22,7 @@ import { TableBoundaryStrip } from "../shared/TableBoundaryStrip";
 const TableTrailingEdgeControlComponent: React.FC<
 	SelectionControlProps<TableState>
 > = ({ object, zoom, action }) => {
-	const { id, rotation, scaleX, scaleY } = object;
+	const { id } = object;
 	const edges = calcTableTrailingEdges(object);
 
 	return (
@@ -30,7 +33,7 @@ const TableTrailingEdgeControlComponent: React.FC<
 				zoom={zoom}
 				objectId={id}
 				action={`${action}:${"column" satisfies TableAxis}`}
-				cursor={getResizeCursorForRotation(0, rotation, scaleX, scaleY)}
+				cursor={TABLE_COLUMN_RULE_CURSOR}
 			/>
 			<TableBoundaryStrip
 				from={edges.row.from}
@@ -38,7 +41,7 @@ const TableTrailingEdgeControlComponent: React.FC<
 				zoom={zoom}
 				objectId={id}
 				action={`${action}:${"row" satisfies TableAxis}`}
-				cursor={getResizeCursorForRotation(90, rotation, scaleX, scaleY)}
+				cursor={TABLE_ROW_RULE_CURSOR}
 			/>
 		</>
 	);

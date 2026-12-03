@@ -46,13 +46,13 @@ describe('calcTableColumnBoundaryDrag in "pair" mode', () => {
 		const startColumns = columnsOf(90, 140, 70);
 		const startWidth = tableWidthOf(startColumns);
 		for (const boundaryIndex of [0, 1]) {
-			for (const localDeltaX of [
+			for (const deltaX of [
 				-4000, -211.75, -30, -0.0001, 0, 0.0001, 47.5, 212, 4000,
 			]) {
 				const resized = calcTableColumnBoundaryDrag(
 					startColumns,
 					boundaryIndex,
-					localDeltaX,
+					deltaX,
 					"pair",
 				);
 				expect(resized).not.toBeNull();
