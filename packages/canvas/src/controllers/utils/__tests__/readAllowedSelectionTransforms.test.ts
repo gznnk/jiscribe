@@ -2,7 +2,7 @@ import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFea
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import { readSelectionFreedom } from "../readSelectionFreedom";
+import { readAllowedSelectionTransforms } from "../readAllowedSelectionTransforms";
 
 const FREE: ObjectFeatures = {
 	type: "rect",
@@ -30,50 +30,54 @@ const objects: Record<string, ObjectState> = {
 	"plain-1": group("plain-1", ["rect-1"]),
 };
 
-describe("readSelectionFreedom", () => {
+describe("readAllowedSelectionTransforms", () => {
 	it("leaves a selection of free objects turnable and flippable", () => {
-		expect(readSelectionFreedom(objects, ["rect-1", "rect-2"])).toEqual({
-			rotate: true,
-			flip: true,
+		expect(
+			readAllowedSelectionTransforms(objects, ["rect-1", "rect-2"]),
+		).toEqual({
+			turnAndFlip: true,
 		});
 	});
 
 	it("refuses both for a single object of a type never turned", () => {
-		expect(readSelectionFreedom(objects, ["grid-1"])).toEqual({
-			rotate: false,
-			flip: false,
+		expect(readAllowedSelectionTransforms(objects, ["grid-1"])).toEqual({
+			turnAndFlip: false,
 		});
 	});
 
 	it("refuses both for a multi-selection holding one", () => {
-		expect(readSelectionFreedom(objects, ["rect-1", "grid-1"])).toEqual({
-			rotate: false,
-			flip: false,
+		expect(
+			readAllowedSelectionTransforms(objects, ["rect-1", "grid-1"]),
+		).toEqual({
+			turnAndFlip: false,
 		});
 	});
 
 	it("refuses both for a group holding one two levels down", () => {
-		expect(readSelectionFreedom(objects, ["outer-1"])).toEqual({
-			rotate: false,
-			flip: false,
+		expect(readAllowedSelectionTransforms(objects, ["outer-1"])).toEqual({
+			turnAndFlip: false,
 		});
 	});
 
 	it("leaves a group holding only free objects free", () => {
-		expect(readSelectionFreedom(objects, ["plain-1"]).rotate).toBe(true);
+		expect(
+			readAllowedSelectionTransforms(objects, ["plain-1"]).turnAndFlip,
+		).toBe(true);
 	});
 
 	it("reads an empty selection and an unknown id as free", () => {
-		expect(readSelectionFreedom(objects, []).rotate).toBe(true);
-		expect(readSelectionFreedom(objects, ["missing"]).rotate).toBe(true);
+		expect(readAllowedSelectionTransforms(objects, []).turnAndFlip).toBe(true);
+		expect(
+			readAllowedSelectionTransforms(objects, ["missing"]).turnAndFlip,
+		).toBe(true);
 	});
 
 	it("hands back the same object for the same answer, so a reader may memoize on it", () => {
-		expect(readSelectionFreedom(objects, ["grid-1"])).toBe(
-			readSelectionFreedom(objects, ["outer-1"]),
+		expect(readAllowedSelectionTransforms(objects, ["grid-1"])).toBe(
+			readAllowedSelectionTransforms(objects, ["outer-1"]),
 		);
-		expect(readSelectionFreedom(objects, ["rect-1"])).toBe(
-			readSelectionFreedom(objects, []),
+		expect(readAllowedSelectionTransforms(objects, ["rect-1"])).toBe(
+			readAllowedSelectionTransforms(objects, []),
 		);
 	});
 });

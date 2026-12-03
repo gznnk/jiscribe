@@ -13,7 +13,7 @@ import type { ObjectState } from "../../../states/objects/base/ObjectState";
  * from `ObjectContentResizeContext.resizedAxes`.
  *
  * Whether the rotation knob is drawn is not declared here: it follows the
- * selection (readSelectionFreedom), a type never turned saying so through
+ * selection (readAllowedSelectionTransforms), a type never turned saying so through
  * `features.transform: "identity"`.
  */
 export type ObjectTransformHandles = {
@@ -86,7 +86,7 @@ export const createObjectTransformHandlesRegistry =
  * Decides which handles the transform frame draws for one object type.
  *
  * @param handles - Per-type declaration from ObjectTransformHandlesRegistry. Omitted, or with `resize` omitted, means every resize handle is drawn
- * @returns `resize` decided; `false` with a selection that may not be turned (readSelectionFreedom) leaves the frame nothing to draw
+ * @returns `resize` decided; `false` with a selection that may not be turned (readAllowedSelectionTransforms) leaves the frame nothing to draw
  */
 export const resolveTransformHandles = (
 	handles?: ObjectTransformHandles,

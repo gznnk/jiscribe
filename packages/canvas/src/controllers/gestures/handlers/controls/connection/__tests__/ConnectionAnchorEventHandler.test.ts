@@ -152,7 +152,7 @@ const stateWithConnectors = (
 				snapCandidates: { x: [], y: [] },
 				selectedIds: [],
 				selectedIdsWithDescendants: new Set(),
-				selectionFreedom: { rotate: true, flip: true },
+				allowedSelectionTransforms: { turnAndFlip: true },
 				multiSelectGroup: null,
 				viewport: base.viewport,
 			},

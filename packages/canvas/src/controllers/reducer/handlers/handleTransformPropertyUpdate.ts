@@ -28,7 +28,7 @@ import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { createCowObjects } from "../../utils/cowObjects";
 import { moveSelection } from "../../utils/moveSelection";
 import { normalizeRotation } from "../../utils/normalizeRotation";
-import { readSelectionFreedom } from "../../utils/readSelectionFreedom";
+import { readAllowedSelectionTransforms } from "../../utils/readAllowedSelectionTransforms";
 import type { TransformProperty } from "../CanvasActions";
 
 /** The frame the transform handles are drawn around, and how it is reached. */
@@ -319,8 +319,10 @@ const applyStatedSize = (
 		radians,
 		aspectRatio,
 		doKeepProportion,
-		readSelectionFreedom(settledState.objects, settledState.selection.objectIds)
-			.flip,
+		readAllowedSelectionTransforms(
+			settledState.objects,
+			settledState.selection.objectIds,
+		).turnAndFlip,
 	);
 	if (!resizeResult) {
 		return state;
@@ -415,7 +417,7 @@ const applyStatedRotation = (
 /**
  * Whether a stated value could be applied at all: the selection carries a frame,
  * the value is one the property takes, and for `rotation` the selection may be
- * turned (readSelectionFreedom) — so a stated angle on a selection holding an
+ * turned (readAllowedSelectionTransforms) — so a stated angle on a selection holding an
  * object never turned records no history entry either. Says nothing about whether the frame
  * already holds the value — which is what the reducer needs to tell apart: a
  * commit of a value the frame holds is the normal end of a typed edit (the
@@ -439,7 +441,8 @@ export const canApplyTransformProperty = (
 	}
 	if (
 		property === "rotation" &&
-		!readSelectionFreedom(state.objects, state.selection.objectIds).rotate
+		!readAllowedSelectionTransforms(state.objects, state.selection.objectIds)
+			.turnAndFlip
 	) {
 		return false;
 	}

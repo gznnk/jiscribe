@@ -5,26 +5,26 @@ import { isParentState } from "../../states/objects/base/ParentState";
 
 /**
  * What may be done to a selection as a whole. Read through
- * {@link readSelectionFreedom}, which hands back one of a fixed set of objects, so
+ * {@link readAllowedSelectionTransforms}, which hands back one of a fixed set of objects, so
  * a reader may compare it by identity and memoize on it.
  */
-export type SelectionFreedom = {
-	/** Whether the selection may be turned: the rotation knob, a rotation gesture, a stated rotation. */
-	rotate: boolean;
-	/** Whether a resize may carry an edge past the opposite one and flip the selection. */
-	flip: boolean;
+export type AllowedSelectionTransforms = {
+	/**
+	 * Whether the selection may be turned (the rotation knob, a rotation gesture, a
+	 * stated rotation) and flipped (a resize carrying an edge past the opposite
+	 * one). One answer for both, as `features.transform` declares them together.
+	 */
+	turnAndFlip: boolean;
 };
 
 /** A selection holding nothing that refuses a turn or a flip. */
-const FREE_SELECTION: SelectionFreedom = Object.freeze({
-	rotate: true,
-	flip: true,
+const EVERY_TRANSFORM_ALLOWED: AllowedSelectionTransforms = Object.freeze({
+	turnAndFlip: true,
 });
 
 /** A selection holding, at some depth, an object of a type never turned. */
-const IDENTITY_SELECTION: SelectionFreedom = Object.freeze({
-	rotate: false,
-	flip: false,
+const TURN_AND_FLIP_REFUSED: AllowedSelectionTransforms = Object.freeze({
+	turnAndFlip: false,
 });
 
 /** Whether the object, or anything it holds at any depth, is of a type never turned. */
@@ -61,10 +61,10 @@ const holdsIdentityObject = (
  * @param objectIds - The selected objects; an empty list is free
  * @returns One of two shared constants, never a fresh object
  */
-export const readSelectionFreedom = (
+export const readAllowedSelectionTransforms = (
 	objects: Readonly<Record<string, ObjectState>>,
 	objectIds: readonly string[],
-): SelectionFreedom =>
+): AllowedSelectionTransforms =>
 	objectIds.some((objectId) => holdsIdentityObject(objectId, objects))
-		? IDENTITY_SELECTION
-		: FREE_SELECTION;
+		? TURN_AND_FLIP_REFUSED
+		: EVERY_TRANSFORM_ALLOWED;

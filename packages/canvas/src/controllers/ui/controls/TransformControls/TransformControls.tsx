@@ -31,8 +31,8 @@ type TransformControlsProps = {
 	 */
 	handles?: ObjectTransformHandles;
 	/**
-	 * Whether the rotation knob is drawn: the selection's `rotate` freedom
-	 * (readSelectionFreedom), false when it holds an object of a type never turned.
+	 * Whether the rotation knob is drawn: the selection's `turnAndFlip`
+	 * (readAllowedSelectionTransforms), false when it holds an object of a type never turned.
 	 */
 	rotatable: boolean;
 };

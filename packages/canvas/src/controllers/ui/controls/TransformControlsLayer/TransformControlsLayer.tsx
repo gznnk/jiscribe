@@ -5,7 +5,7 @@ import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
-import { readSelectionFreedom } from "../../../utils/readSelectionFreedom";
+import { readAllowedSelectionTransforms } from "../../../utils/readAllowedSelectionTransforms";
 import { collectOutlinedPartRegions } from "../../utils/collectOutlinedPartRegions";
 import type { SelectionDragKind } from "../../utils/readSelectionDragKind";
 import { resolveTransformHandles } from "../ObjectTransformHandlesRegistry";
@@ -33,7 +33,7 @@ type TransformControlsLayerProps = {
  * very object, provided it has transform properties.
  * For multiple selections: shows controls for the multiSelectGroup.
  * In both, the rotation knob is drawn only for a selection that may be turned
- * (readSelectionFreedom).
+ * (readAllowedSelectionTransforms).
  */
 const TransformControlsLayerComponent: React.FC<
 	TransformControlsLayerProps
@@ -93,7 +93,10 @@ const TransformControlsLayerComponent: React.FC<
 		const { resize } = resolveTransformHandles(handles);
 		// Read only once the frame is to be drawn, past every early return above
 		// (a text edit or a move drag, say).
-		const { rotate: rotatable } = readSelectionFreedom(objects, selectedIds);
+		const { turnAndFlip: rotatable } = readAllowedSelectionTransforms(
+			objects,
+			selectedIds,
+		);
 		if (!resize && !rotatable) {
 			return null;
 		}
@@ -115,7 +118,9 @@ const TransformControlsLayerComponent: React.FC<
 			<TransformControls
 				frame={multiSelectGroup}
 				zoom={zoom}
-				rotatable={readSelectionFreedom(objects, selectedIds).rotate}
+				rotatable={
+					readAllowedSelectionTransforms(objects, selectedIds).turnAndFlip
+				}
 			/>
 		);
 	}

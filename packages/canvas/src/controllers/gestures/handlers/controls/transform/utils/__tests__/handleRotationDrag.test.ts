@@ -5,7 +5,7 @@ import type { GroupState } from "../../../../../../../states/objects/primitives/
 import type { CanvasControllerState } from "../../../../../../CanvasTypes";
 import { createTestRegistries } from "../../../../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../../../../selection/__tests__/support/selectionOf";
-import { readSelectionFreedom } from "../../../../../../utils/readSelectionFreedom";
+import { readAllowedSelectionTransforms } from "../../../../../../utils/readAllowedSelectionTransforms";
 import type { CanvasEvent } from "../../../../../registry/GestureHandlerTypes";
 import { handleRotationDrag } from "../handleRotationDrag";
 
@@ -77,7 +77,10 @@ const makeState = (
 				snapCandidates: { x: [], y: [] },
 				selectedIds,
 				selectedIdsWithDescendants: new Set(selectedIds),
-				selectionFreedom: readSelectionFreedom(objects, selectedIds),
+				allowedSelectionTransforms: readAllowedSelectionTransforms(
+					objects,
+					selectedIds,
+				),
 				multiSelectGroup,
 				viewport: VIEWPORT,
 			},
@@ -407,7 +410,7 @@ describe("handleRotationDrag", () => {
 				...state.drag,
 				startSnapshot: {
 					...state.drag?.startSnapshot,
-					selectionFreedom: { rotate: false, flip: false },
+					allowedSelectionTransforms: { turnAndFlip: false },
 				},
 			},
 		} as CanvasControllerState;

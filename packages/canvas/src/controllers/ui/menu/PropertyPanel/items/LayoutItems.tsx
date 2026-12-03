@@ -7,7 +7,7 @@ import { commandAction } from "../../../../gestures/handlers/menu/utils/menuActi
 import { useMemoAcrossMoveDrag } from "../../../../hooks/useMemoAcrossMoveDrag";
 import { useCanvasRegistries } from "../../../../registries/CanvasRegistriesContext";
 import { resolveSelectedLockAspectRatio } from "../../../../style/walk/getSelectedLockAspectRatio";
-import { readSelectionFreedom } from "../../../../utils/readSelectionFreedom";
+import { readAllowedSelectionTransforms } from "../../../../utils/readAllowedSelectionTransforms";
 import { useSelectionStyle } from "../../SelectionStyleReaderContext";
 import { PropertyCheckbox } from "../common/PropertyCheckbox";
 import { PropertyNumberField } from "../common/PropertyNumberField";
@@ -103,7 +103,7 @@ export const SizeItem = memo(SizeItemComponent);
 
 /**
  * The frame's rotation about its own center, in degrees. Absent for a selection
- * that may not be turned (readSelectionFreedom): a group or a mixed selection
+ * that may not be turned (readAllowedSelectionTransforms): a group or a mixed selection
  * holding an object never turned keeps the row through the panel's merge, which
  * only drops a row some selected type lacks.
  */
@@ -114,9 +114,9 @@ const RotationItemComponent: React.FC<BuiltinItemProps> = ({
 	const messages = useCanvasMessages();
 	const { objectIds } = canvasState.selection;
 	// Held across a move drag, which changes nothing the answer reads (useMemoAcrossMoveDrag).
-	const { rotate: rotatable } = useMemoAcrossMoveDrag(
+	const { turnAndFlip: rotatable } = useMemoAcrossMoveDrag(
 		canvasState,
-		() => readSelectionFreedom(canvasState.objects, objectIds),
+		() => readAllowedSelectionTransforms(canvasState.objects, objectIds),
 		[objectIds],
 	);
 	const frame = getSelectedFrameValues(canvasState);

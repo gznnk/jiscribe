@@ -20,7 +20,7 @@ import { createInertDrag } from "../../utils/createInertDrag";
 import type { Gesture } from "../recognizer/GestureRecognizerTypes";
 import type { CanvasEvent, EventType } from "../registry/GestureHandlerTypes";
 import { calcSnapCandidates } from "./utils/snap/calcSnapCandidates";
-import { readSelectionFreedom } from "../../utils/readSelectionFreedom";
+import { readAllowedSelectionTransforms } from "../../utils/readAllowedSelectionTransforms";
 import { ZOOM } from "../../utils/zoom";
 
 /**
@@ -168,7 +168,7 @@ export const handleGesture = (
 			state.objects,
 		);
 
-		const selectionFreedom = readSelectionFreedom(
+		const allowedSelectionTransforms = readAllowedSelectionTransforms(
 			state.objects,
 			state.selection.objectIds,
 		);
@@ -184,7 +184,7 @@ export const handleGesture = (
 			snapCandidates,
 			selectedIds: state.selection.objectIds,
 			selectedIdsWithDescendants,
-			selectionFreedom,
+			allowedSelectionTransforms,
 			multiSelectGroup: state.multiSelectGroup,
 			viewport: state.viewport,
 		};

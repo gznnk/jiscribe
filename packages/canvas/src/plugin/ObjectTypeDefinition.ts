@@ -202,7 +202,7 @@ export type ObjectTypeDefinition<
 	 * Which resize handles the transform frame offers on a single selection.
 	 * Omitted = all eight. The rotation knob is not declared here: it is drawn
 	 * unless the selection holds a type never turned (`features.transform:
-	 * "identity"`, see readSelectionFreedom). A function is asked per
+	 * "identity"`, see readAllowedSelectionTransforms). A function is asked per
 	 * object, for a type whose objects do not all take the same handles, and must
 	 * return one of a fixed set of values (see ObjectTransformHandlesRegistry).
 	 * Affects the handles only — the selection outline, snapping and the bounding

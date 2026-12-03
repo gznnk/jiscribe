@@ -121,7 +121,7 @@ const signByScale = (
  * unknown value parsed from a control id).
  *
  * @param canFlip - Whether the drag may carry an edge past the opposite one and
- *   flip the frame: the selection's `flip` freedom (readSelectionFreedom). False
+ *   flip the frame: the selection's `turnAndFlip` (readAllowedSelectionTransforms). False
  *   keeps each axis on the start frame's side — the extent stops at the axis's
  *   floor, the start frame's scale is kept (a frame already flipped stays
  *   flipped), and a kept proportion stays at its ratio

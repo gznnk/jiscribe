@@ -27,7 +27,7 @@ const snapAngleToStepDeg = (degrees: number): number =>
 
 /**
  * Handles dragging on the rotation anchor (rotation handle). A selection that may
- * not be turned (the snapshot's `selectionFreedom`) is left as it is, the knob being absent
+ * not be turned (the snapshot's `allowedSelectionTransforms`) is left as it is, the knob being absent
  * for it and a drag reaching here anyway changing nothing.
  */
 export function handleRotationDrag(
@@ -36,7 +36,10 @@ export function handleRotationDrag(
 	registries: ICanvasRegistries,
 ): CanvasControllerState {
 	const dragStartSnapshot = state.drag?.startSnapshot;
-	if (!dragStartSnapshot || !dragStartSnapshot.selectionFreedom.rotate) {
+	if (
+		!dragStartSnapshot ||
+		!dragStartSnapshot.allowedSelectionTransforms.turnAndFlip
+	) {
 		return state;
 	}
 

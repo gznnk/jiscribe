@@ -11,15 +11,22 @@ import { twoRectsDoc } from "../../../../../reducer/__tests__/support/fixtures";
 import { createCanvasReducer } from "../../../../../reducer/canvasReducer";
 import { createTestRegistries } from "../../../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../../../selection/__tests__/support/selectionOf";
-import { readSelectionFreedom } from "../../../../../utils/readSelectionFreedom";
+import { readAllowedSelectionTransforms } from "../../../../../utils/readAllowedSelectionTransforms";
 import { RotationItem } from "../LayoutItems";
 
-vi.mock("../../../../../utils/readSelectionFreedom", async (importOriginal) => {
-	const actual = await importOriginal<{
-		readSelectionFreedom: typeof readSelectionFreedom;
-	}>();
-	return { readSelectionFreedom: vi.fn(actual.readSelectionFreedom) };
-});
+vi.mock(
+	"../../../../../utils/readAllowedSelectionTransforms",
+	async (importOriginal) => {
+		const actual = await importOriginal<{
+			readAllowedSelectionTransforms: typeof readAllowedSelectionTransforms;
+		}>();
+		return {
+			readAllowedSelectionTransforms: vi.fn(
+				actual.readAllowedSelectionTransforms,
+			),
+		};
+	},
+);
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -108,23 +115,23 @@ describe("RotationItem", () => {
 
 		it("asks once for a move drag, however often the objects move", () => {
 			const dragging = moving(groupedState());
-			vi.mocked(readSelectionFreedom).mockClear();
+			vi.mocked(readAllowedSelectionTransforms).mockClear();
 
 			render(dragging);
 			render(moved(dragging));
 			render(moved(dragging));
 
-			expect(readSelectionFreedom).toHaveBeenCalledTimes(1);
+			expect(readAllowedSelectionTransforms).toHaveBeenCalledTimes(1);
 		});
 
 		it("asks again once the objects change outside a move drag", () => {
 			const settled = groupedState();
-			vi.mocked(readSelectionFreedom).mockClear();
+			vi.mocked(readAllowedSelectionTransforms).mockClear();
 
 			render(settled);
 			render(moved(settled));
 
-			expect(readSelectionFreedom).toHaveBeenCalledTimes(2);
+			expect(readAllowedSelectionTransforms).toHaveBeenCalledTimes(2);
 		});
 	});
 });

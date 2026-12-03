@@ -235,7 +235,8 @@ export class TransformControlHandler extends ControlStrategy {
 			(lockAspectRatio || event.mods.shift) && aspectRatio !== undefined;
 		// A selection holding an object never turned is not flipped either: the
 		// drag stops at the floor instead of crossing the opposite edge.
-		const { flip: canFlip } = dragStartSnapshot.selectionFreedom;
+		const { turnAndFlip: canFlip } =
+			dragStartSnapshot.allowedSelectionTransforms;
 
 		// Anchor-specific resize calculation
 		let resizeResult = calcAnchorResize(

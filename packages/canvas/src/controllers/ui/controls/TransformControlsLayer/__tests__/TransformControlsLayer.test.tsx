@@ -8,16 +8,23 @@ import type { ObjectState } from "../../../../../states/objects/base/ObjectState
 import { CanvasRegistriesContext } from "../../../../registries/CanvasRegistriesContext";
 import { createTestRegistries } from "../../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
-import { readSelectionFreedom } from "../../../../utils/readSelectionFreedom";
+import { readAllowedSelectionTransforms } from "../../../../utils/readAllowedSelectionTransforms";
 import type { SelectionDragKind } from "../../../utils/readSelectionDragKind";
 import { TransformControlsLayer } from "../TransformControlsLayer";
 
-vi.mock("../../../../utils/readSelectionFreedom", async (importOriginal) => {
-	const actual = await importOriginal<{
-		readSelectionFreedom: typeof readSelectionFreedom;
-	}>();
-	return { readSelectionFreedom: vi.fn(actual.readSelectionFreedom) };
-});
+vi.mock(
+	"../../../../utils/readAllowedSelectionTransforms",
+	async (importOriginal) => {
+		const actual = await importOriginal<{
+			readAllowedSelectionTransforms: typeof readAllowedSelectionTransforms;
+		}>();
+		return {
+			readAllowedSelectionTransforms: vi.fn(
+				actual.readAllowedSelectionTransforms,
+			),
+		};
+	},
+);
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -69,7 +76,7 @@ const render = ({
 };
 
 beforeEach(() => {
-	vi.mocked(readSelectionFreedom).mockClear();
+	vi.mocked(readAllowedSelectionTransforms).mockClear();
 });
 
 afterEach(() => {
@@ -83,19 +90,19 @@ describe("TransformControlsLayer", () => {
 	it("asks whether the selection turns once it draws the frame", () => {
 		render();
 
-		expect(readSelectionFreedom).toHaveBeenCalledTimes(1);
+		expect(readAllowedSelectionTransforms).toHaveBeenCalledTimes(1);
 	});
 
 	it("asks nothing while the selection is moved, the frame being hidden", () => {
 		const drawn = render({ selectionDragKind: "move" });
 
 		expect(drawn.querySelector("svg")?.childElementCount).toBe(0);
-		expect(readSelectionFreedom).not.toHaveBeenCalled();
+		expect(readAllowedSelectionTransforms).not.toHaveBeenCalled();
 	});
 
 	it("asks nothing while a text edit is open", () => {
 		render({ isTextEditing: true });
 
-		expect(readSelectionFreedom).not.toHaveBeenCalled();
+		expect(readAllowedSelectionTransforms).not.toHaveBeenCalled();
 	});
 });

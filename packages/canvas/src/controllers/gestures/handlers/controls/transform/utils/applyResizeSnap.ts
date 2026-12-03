@@ -26,7 +26,7 @@ export type ApplyResizeSnapParams = {
 	radians: number;
 	aspectRatio: number | undefined;
 	doKeepProportion: boolean;
-	/** The selection's `flip` freedom, handed to every calcAnchorResize this re-runs so a snapped resize does not flip either. */
+	/** Whether the selection may be flipped (`turnAndFlip` of readAllowedSelectionTransforms), handed to every calcAnchorResize this re-runs so a snapped resize does not flip either. */
 	canFlip: boolean;
 	resizeResult: AnchorResizeResult;
 	snapCandidates: SnapCandidates;
