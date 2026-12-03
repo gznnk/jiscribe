@@ -250,6 +250,7 @@ export { builtinObjectDocDefinitions } from "./definitions/builtin/builtinObject
 export {
 	createDocOps,
 	DocOperationError,
+	FlowOrderKeptError,
 	TextKeptInOwnFieldsError,
 	type AddObjectEntry,
 	type AddObjectParams,
@@ -266,6 +267,7 @@ export {
 	type GroupObjectsResult,
 	type EdgeAnchorHandle,
 	type EdgeAnchorSide,
+	type FlowChildSummary,
 	type InlineTextStyleParams,
 	LAYERED_LAYOUT_DEFAULTS,
 	LayoutDirections,

@@ -69,12 +69,29 @@ A flow (`rules/flow/`) places its children itself, and the ops leave the laying 
 whoever calls them: an op writes what it was asked and moves on, and the host runs
 `layoutFlows` once after its ops are done (`DocOps.layoutFlows`; ai-tools' `applyCanvasOp`
 does so after every write). So a position written to a flow's child is kept across and put
-back down, and a text child keeps neither. What would break the flow's rules, or what is
-not offered yet, is refused naming the ids (`utils/flowMembers.ts`): aligning,
-distributing, restacking, laying out or routing by a flow's child; turning a flow or a text
-it holds; resizing a text it holds or giving a flow a height, and any other write of a
-field the flow decides (`listFlowDecidedFields`) through `setExtraProps` or
-`replaceObject`; and every grouping op that would take a flow or anything below one.
+back down, and a text child keeps neither. The ops that read places a flow decides —
+`removeFromFlow`, which leaves each child where it lies, and `getFlowOutline` — expect a
+laid-out document, which is what a host reads (`loadCanvasFile` lays it out).
+
+A flow's own children are put in, reordered and taken out by `placeInFlow` and
+`removeFromFlow` alone. `placeInFlow` moves one arriving from the root or another flow across
+so its box starts at the flow's inner left edge, and writes no y. `addObject(s)` creates a
+flow (`width` only; it has no height of its own) but puts nothing in one, the host following
+it with `placeInFlow`.
+
+The grouping ops keep to one line: the order of a flow's direct children never changes
+through them, while what happens inside one of its groups, and moves between that group and
+the root, do. So grouping, ungrouping or restacking a direct child, and putting one into a
+group, is refused as a `FlowOrderKeptError` (`utils/flowMembers.ts`), which a host offering
+the flow ops recognises to point at them. What a group in a flow holds groups, ungroups and
+moves between the groups inside that one; taken out of that group itself, it goes to the end
+of the root, keeping its place. Into such a group come objects from outside every flow only, never one holding a body
+drawn from source (`features.text: "source"`), which no flow holds at any depth.
+
+What would break the flow's rules is refused naming the ids: aligning, distributing, laying
+out or routing by a flow's child; turning a flow or a text it holds; resizing a text it holds
+or giving a flow a height, and any other write of a field the flow decides
+(`listFlowDecidedFields`) through `setExtraProps` or `replaceObject`.
 
 ## Reading
 

@@ -156,3 +156,250 @@ describe("applyCanvasOp on a document holding a flow", () => {
 		expect(shifted.text).toBe('moved "flow-1" by (10, 0)');
 	});
 });
+
+/**
+ * {@link unlaidFlowDoc} laid out, with a rect at the root beside it and a figure in the
+ * flow: a group of two rects after `last`.
+ */
+const flowToolsDoc = (): CanvasDoc => {
+	const doc = unlaidFlowDoc();
+	(doc.root[0] as unknown as { children: unknown[] }).children.push({
+		id: "figure",
+		type: "group",
+		children: [
+			{ id: "a", type: "rect", x: 50, y: 0, width: 20, height: 20 },
+			{ id: "b", type: "rect", x: 80, y: 0, width: 20, height: 20 },
+		],
+	});
+	doc.root.push({
+		id: "outside",
+		type: "rect",
+		x: 600,
+		y: 40,
+		width: 50,
+		height: 50,
+	} as unknown as ObjectDoc);
+	return docOps.layoutFlows(doc);
+};
+
+const flowChildIds = (doc: CanvasDoc, flowId = "flow-1"): string[] =>
+	(
+		doc.root.find(({ id }) => id === flowId) as unknown as {
+			children: ObjectDoc[];
+		}
+	).children.map(({ id }) => id);
+
+describe("the flow tools", () => {
+	it("creates a flow, and objects straight into it, each index counting the entries before it", () => {
+		const { apply, currentDoc } = createBridge({ version: 1, root: [] });
+
+		const created = apply({
+			kind: "addObjects",
+			objects: [{ type: "flow", x: 0, y: 0, width: 400 }],
+		});
+		const filled = apply({
+			kind: "addObjects",
+			objects: [
+				{ type: "text", text: "Second.", flow: { flowId: "flow-1" } },
+				{ type: "rect", x: 900, y: 900, flow: { flowId: "flow-1", index: 0 } },
+				{ type: "text", text: "Third.", flow: { flowId: "flow-1", index: 2 } },
+			],
+		});
+
+		expect(created).toMatchObject({ ok: true, createdIds: ["flow-1"] });
+		expect(filled).toEqual({
+			ok: true,
+			text: 'added 3 objects: text "text-1" (in flow "flow-1" at index 1), rect "rect-1" (in flow "flow-1" at index 0), text "text-2" (in flow "flow-1" at index 2)',
+			createdIds: ["text-1", "rect-1", "text-2"],
+		});
+		expect(flowChildIds(currentDoc())).toEqual(["rect-1", "text-1", "text-2"]);
+		expect(childOf(currentDoc(), "rect-1")).toMatchObject({ x: 24, y: 24 });
+		expect(childOf(currentDoc(), "text-1")).toMatchObject({
+			x: 24,
+			textLayout: "block",
+			width: 352,
+		});
+	});
+
+	it("refuses a flow entry with another home, a flow put into a flow, and an entry with no place", () => {
+		const { apply, currentDoc } = createBridge(flowToolsDoc());
+		const before = currentDoc();
+
+		expect(
+			apply({
+				kind: "addObjects",
+				objects: [
+					{ type: "rect", x: 0, y: 0 },
+					{ type: "rect", flow: { flowId: "flow-1" } },
+				],
+				parentGroupId: "figure",
+			}),
+		).toEqual({
+			ok: false,
+			text: "objects[1].flow and parentGroupId ask for two different homes; give only one",
+		});
+		expect(
+			apply({
+				kind: "addObjects",
+				objects: [{ type: "flow", width: 300, flow: { flowId: "flow-1" } }],
+			}),
+		).toEqual({
+			ok: false,
+			text: "entries[0] (flow): flow-2: is a flow, which sits at the root and cannot be stacked in a flow — the document was left unchanged",
+		});
+		expect(
+			apply({ kind: "addObjects", objects: [{ type: "rect", x: 0 }] }),
+		).toEqual({
+			ok: false,
+			text: "entries[0] (rect): x and y are required unless flow is given — the document was left unchanged",
+		});
+		expect(currentDoc()).toBe(before);
+	});
+
+	it("adds into a flow's group, and points at the flow tools when named a flow as a group", () => {
+		const { apply, currentDoc } = createBridge(flowToolsDoc());
+
+		expect(
+			apply({
+				kind: "addObjects",
+				objects: [{ type: "rect", x: 50, y: 30 }],
+				parentGroupId: "figure",
+			}),
+		).toMatchObject({ ok: true });
+		expect(
+			(
+				(currentDoc().root[0] as unknown as { children: ObjectDoc[] })
+					.children[3] as unknown as { children: ObjectDoc[] }
+			).children.map(({ id }) => id),
+		).toEqual(["a", "b", "rect-1"]);
+
+		expect(
+			apply({
+				kind: "addObjects",
+				objects: [{ type: "rect", x: 0, y: 0 }],
+				parentGroupId: "flow-1",
+			}),
+		).toEqual({
+			ok: false,
+			text: 'flow-1 is "flow", not a group; place_in_flow puts objects into a flow, and an add_objects entry\'s flow creates one there',
+		});
+		// Named before an entry's own failure, which would say nothing of the flow
+		expect(
+			apply({
+				kind: "addObjects",
+				objects: [{ type: "rect", x: 0 }],
+				parentGroupId: "flow-1",
+			}).text,
+		).toMatch(/^flow-1 is "flow", not a group; place_in_flow/);
+		expect(apply({ kind: "getGroupMembers", groupId: "flow-1" })).toEqual({
+			ok: false,
+			text: 'flow-1 is "flow", not a group; get_flow_outline lists what a flow holds',
+		});
+		expect(apply({ kind: "getGroupMembers", groupId: "box" })).toEqual({
+			ok: false,
+			text: 'box is "rect", not a group',
+		});
+	});
+
+	it("places, reorders and takes out, and says where", () => {
+		const { apply, currentDoc } = createBridge(flowToolsDoc());
+
+		const placed = apply({
+			kind: "placeInFlow",
+			flowId: "flow-1",
+			ids: ["outside", "last"],
+			index: 1,
+		});
+		expect(placed).toEqual({
+			ok: true,
+			text: 'placed "outside", "last" in flow "flow-1" from index 1 of its 5 children (0 is the top); the flow decides their y, so read get_flow_outline for where each one is',
+		});
+		expect(flowChildIds(currentDoc())).toEqual([
+			"para",
+			"outside",
+			"last",
+			"box",
+			"figure",
+		]);
+		expect(childOf(currentDoc(), "outside").x).toBe(24);
+
+		const boxBefore = { ...childOf(currentDoc(), "box") };
+		const removed = apply({ kind: "removeFromFlow", ids: ["box"] });
+		expect(removed).toEqual({
+			ok: true,
+			text: 'took "box" out of its flow onto the top level, where it stays; the flow closes up behind it',
+		});
+		expect(currentDoc().root.at(-1)).toEqual(boxBefore);
+	});
+
+	it("reads a flow's outline and who stacks a child", () => {
+		const { apply } = createBridge(flowToolsDoc());
+
+		const outline = apply({ kind: "getFlowOutline", flowId: "flow-1" });
+
+		expect(outline.ok).toBe(true);
+		expect(outline.text.split("\n")).toEqual([
+			'flow "flow-1" stacks 4 object(s), top to bottom:',
+			expect.stringMatching(
+				/^0\. text "para" at \(24, 24\) 352 x \d+ px: "Short\."$/,
+			),
+			expect.stringMatching(/^1\. rect "box" at \(100, \d+\) 100 x 60 px: ""$/),
+			expect.stringMatching(/^2\. rect "last" at /),
+			expect.stringMatching(/^3\. group "figure" at \(50, \d+\) 50 x 20 px$/),
+		]);
+		expect(apply({ kind: "getParentGroup", id: "box" })).toEqual({
+			ok: true,
+			text: '"box" is in no group: flow "flow-1" stacks it as one of its own children (get_flow_outline lists them)',
+		});
+		expect(apply({ kind: "getParentGroup", id: "a" }).text).toBe(
+			'"a" is held by group "figure"',
+		);
+		expect(apply({ kind: "getParentGroup", id: "outside" }).text).toBe(
+			'"outside" sits at the top level of the canvas, in no group',
+		);
+	});
+
+	it("points a refusal to reorder or group a flow's children at the flow tools", () => {
+		const { apply } = createBridge(flowToolsDoc());
+		const pointer =
+			"; place_in_flow reorders a flow's own children and puts objects in, and remove_from_flow takes them out";
+
+		expect(
+			apply({ kind: "reorderObjects", ids: ["box"], placement: "front" }).text,
+		).toMatch(new RegExp(`^box: sits directly in a flow.*${pointer}$`));
+		expect(apply({ kind: "groupObjects", ids: ["box", "last"] }).text).toMatch(
+			new RegExp(`${pointer}$`),
+		);
+		expect(apply({ kind: "dissolveGroups", ids: ["figure"] }).text).toMatch(
+			new RegExp(`${pointer}$`),
+		);
+		expect(apply({ kind: "removeFromGroup", ids: ["box"] }).text).toBe(
+			"box: is not inside a group, so there is nothing to take it out of; remove_from_flow takes a flow's own children out",
+		);
+		expect(apply({ kind: "removeFromGroup", ids: ["outside"] }).text).toBe(
+			"outside: is not inside a group, so there is nothing to take it out of",
+		);
+	});
+
+	it("undoes each flow write back to the laid-out document it started from", () => {
+		const writes: AiDocOp[] = [
+			{ kind: "addObjects", objects: [{ type: "flow", x: 0, y: 600 }] },
+			{
+				kind: "addObjects",
+				objects: [{ type: "rect", flow: { flowId: "flow-1" } }],
+			},
+			{ kind: "placeInFlow", flowId: "flow-1", ids: ["outside"], index: 0 },
+			{ kind: "placeInFlow", flowId: "flow-1", ids: ["figure"], index: 0 },
+			{ kind: "removeFromFlow", ids: ["para", "box"] },
+		];
+		for (const write of writes) {
+			const startDoc = flowToolsDoc();
+			const { apply, currentDoc } = createBridge(startDoc);
+
+			expect(apply(write).ok).toBe(true);
+			expect(docOps.layoutFlows(currentDoc())).toBe(currentDoc());
+			expect(apply({ kind: "undo" }).ok).toBe(true);
+			expect(currentDoc()).toEqual(startDoc);
+		}
+	});
+});

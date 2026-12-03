@@ -9,6 +9,8 @@ import {
 	DocOperationError,
 	type CanvasDoc,
 	type DocOps,
+	type FlowChildSummary,
+	FlowOrderKeptError,
 	isFlowDoc,
 	type ObjectDoc,
 	type ObjectSummary,
@@ -28,7 +30,12 @@ import type {
 import { canonicalizeFontWeights } from "./canonicalFontWeight";
 import type { CanvasOpHistory } from "./canvasOpHistory";
 import type { CanvasToolSet } from "../canvasToolSet";
-import { describeRectEdges, formatNumber, quoteIds } from "../resultText";
+import {
+	describeRectEdges,
+	formatNumber,
+	formatRect,
+	quoteIds,
+} from "../resultText";
 import type { AiDocBridge } from "./docBridge";
 
 /** Why routeConnectors left a connector alone, as the result sentence says it */
@@ -44,21 +51,27 @@ const KEPT_CONNECTOR_REASON_TEXTS: Record<ConnectorRouteKeptReason, string> = {
 	unroutable: "no way around the shapes between",
 };
 
+/** Each id a flow at the root holds directly, with the id of that flow. */
+const mapFlowIdsByChildId = (doc: CanvasDoc): Map<string, string> => {
+	const flowIdsByChildId = new Map<string, string>();
+	for (const object of doc.root) {
+		const { children } = object as { children?: unknown };
+		if (isFlowDoc(object) && Array.isArray(children)) {
+			for (const child of children as ObjectDoc[]) {
+				flowIdsByChildId.set(child.id, object.id);
+			}
+		}
+	}
+	return flowIdsByChildId;
+};
+
 /** The ids among `ids` a flow at the root holds directly, in the order given, each once. */
 const findFlowPlacedIds = (
 	doc: CanvasDoc,
 	ids: readonly string[],
 ): string[] => {
-	const placedIds = new Set<string>();
-	for (const object of doc.root) {
-		const { children } = object as { children?: unknown };
-		if (isFlowDoc(object) && Array.isArray(children)) {
-			for (const child of children as ObjectDoc[]) {
-				placedIds.add(child.id);
-			}
-		}
-	}
-	return [...new Set(ids)].filter((id) => placedIds.has(id));
+	const flowIdsByChildId = mapFlowIdsByChildId(doc);
+	return [...new Set(ids)].filter((id) => flowIdsByChildId.has(id));
 };
 
 /** What a move result adds for the objects a flow places, empty when it moved none. */
@@ -164,6 +177,15 @@ const matchLabel = (match: string, occurrence: number | undefined): string =>
 		? `every occurrence of "${match}"`
 		: `occurrence ${occurrence} of "${match}"`;
 
+/** One line of the get_flow_outline result: index, type, id, box and the start of the text */
+const describeFlowChild = (
+	{ id, type, bounds, text }: FlowChildSummary,
+	index: number,
+): string => {
+	const box = bounds === null ? "no box" : formatRect(bounds);
+	return `${index}. ${type} "${id}" at ${box}${text === null ? "" : `: ${JSON.stringify(text)}`}`;
+};
+
 /** The reorderObjects placement, in the wording a result sentence uses */
 const PLACEMENT_PHRASES: Record<AiZOrderPlacement, string> = {
 	front: "to the front",
@@ -255,15 +277,25 @@ const applyDocRead = (
 		}
 		case "getParentGroup": {
 			const parentId = docOps.getParentGroup(doc, op.id);
-			return parentId === null
+			if (parentId !== null) {
+				return `"${op.id}" is held by group "${parentId}"`;
+			}
+			const flowId = mapFlowIdsByChildId(doc).get(op.id);
+			return flowId === undefined
 				? `"${op.id}" sits at the top level of the canvas, in no group`
-				: `"${op.id}" is held by group "${parentId}"`;
+				: `"${op.id}" is in no group: flow "${flowId}" stacks it as one of its own children (get_flow_outline lists them)`;
 		}
 		case "getGroupMembers": {
 			const memberIds = docOps.getGroupMembers(doc, op.groupId);
 			return memberIds.length === 0
 				? `group "${op.groupId}" holds nothing`
 				: `group "${op.groupId}" holds ${memberIds.length} object(s) directly, in drawing order (back to front): ${quoteIds(memberIds)}`;
+		}
+		case "getFlowOutline": {
+			const children = docOps.getFlowOutline(doc, op.flowId);
+			return children.length === 0
+				? `flow "${op.flowId}" stacks nothing`
+				: `flow "${op.flowId}" stacks ${children.length} object(s), top to bottom:\n${children.map(describeFlowChild).join("\n")}`;
 		}
 		case "getConnectors": {
 			const connectorIds = docOps.getConnectors(doc, op.id);
@@ -314,9 +346,62 @@ const applyDocCreate = (
 					"groupNewObjects and parentGroupId ask for two different homes; give only one",
 				);
 			}
-			const addedIds = docOps.addObjects(draftDoc, op.objects);
+			const flowEntryIndex = op.objects.findIndex(
+				(newObject) => newObject.flow !== undefined,
+			);
+			if (
+				flowEntryIndex !== -1 &&
+				(op.groupNewObjects === true || op.parentGroupId !== undefined)
+			) {
+				throw new DocOperationError(
+					`objects[${flowEntryIndex}].flow and ${op.parentGroupId !== undefined ? "parentGroupId" : "groupNewObjects"} ask for two different homes; give only one`,
+				);
+			}
+			if (op.parentGroupId !== undefined) {
+				// Read first so a home that is no group is named before any entry fails
+				docOps.getGroupMembers(draftDoc, op.parentGroupId);
+			}
+			const addedIds = docOps.addObjects(
+				draftDoc,
+				op.objects.map(({ flow, x, y, ...params }, index) => {
+					if (flow === undefined && (x === undefined || y === undefined)) {
+						throw new DocOperationError(
+							`entries[${index}] (${params.type}): x and y are required unless flow is given — the document was left unchanged`,
+						);
+					}
+					// The flow replaces x and decides y, so anything placed by them will do
+					return { ...params, x: x ?? 0, y: y ?? 0 };
+				}),
+			);
+			op.objects.forEach(({ type, flow }, index) => {
+				if (flow === undefined) {
+					return;
+				}
+				try {
+					docOps.placeInFlow(
+						draftDoc,
+						flow.flowId,
+						[addedIds[index]],
+						flow.index,
+					);
+				} catch (error) {
+					throw error instanceof DocOperationError
+						? new DocOperationError(
+								`entries[${index}] (${type}): ${error.message} — the document was left unchanged`,
+								error,
+							)
+						: error;
+				}
+			});
 			const added = op.objects
-				.map((newObject, index) => `${newObject.type} "${addedIds[index]}"`)
+				.map((newObject, index) => {
+					const addedId = addedIds[index];
+					const flowNote =
+						newObject.flow === undefined
+							? ""
+							: ` (in flow "${newObject.flow.flowId}" at index ${docOps.getZOrder(draftDoc, addedId).index})`;
+					return `${newObject.type} "${addedId}"${flowNote}`;
+				})
 				.join(", ");
 			if (op.parentGroupId !== undefined) {
 				docOps.addObjectsToGroup(draftDoc, op.parentGroupId, addedIds);
@@ -616,6 +701,21 @@ const applyDocChange = (
 				docOps.removeObjectsFromGroup(draftDoc, op.ids);
 			return `took ${quoteIds(releasedIds)} out of their group${emptiedGroupsNote(droppedGroupIds)}${dissolvedGroupsNote(dissolvedGroupIds)}`;
 		}
+		case "placeInFlow": {
+			docOps.placeInFlow(draftDoc, op.flowId, op.ids, op.index);
+			const [firstId] = op.ids;
+			if (firstId === undefined) {
+				return `placed nothing in flow "${op.flowId}"`;
+			}
+			const { index, total } = docOps.getZOrder(draftDoc, firstId);
+			return `placed ${quoteIds(op.ids)} in flow "${op.flowId}" from index ${index} of its ${total} children (0 is the top); the flow decides their y, so read get_flow_outline for where each one is`;
+		}
+		case "removeFromFlow": {
+			docOps.removeFromFlow(draftDoc, op.ids);
+			return op.ids.length === 1
+				? `took ${quoteIds(op.ids)} out of its flow onto the top level, where it stays; the flow closes up behind it`
+				: `took ${quoteIds(op.ids)} out of their flows onto the top level, each staying where it was; each flow closes up behind them`;
+		}
 		default:
 			// describeCanvas, undo, the plugin tools, the reads and the ops that
 			// create objects never reach here: applyCanvasOp deals with them first
@@ -657,19 +757,74 @@ const findTextKeptInOwnFieldsError = (
 		: null;
 };
 
+/** Whether a failure is, or wraps, a refusal to change the order a flow stacks its children in */
+const isFlowOrderRefusal = (error: unknown): boolean =>
+	error instanceof FlowOrderKeptError ||
+	(error instanceof DocOperationError && isFlowOrderRefusal(error.cause));
+
+/** The id an op names as the group to read or move into; undefined for an op naming none */
+const groupTargetIdOf = (op: AiDocOp): string | undefined => {
+	switch (op.kind) {
+		case "getGroupMembers":
+		case "addToGroup":
+			return op.groupId;
+		case "findObjects":
+			return op.inGroup;
+		case "addObjects":
+			return op.parentGroupId;
+		default:
+			return undefined;
+	}
+};
+
+/**
+ * The sentence pointing at the flow tools for a failure the flow's rules explain: a
+ * refusal to reorder a flow's children, a flow's child named to leave a group, or an
+ * op naming a flow where it wants a group. Null for any other failure
+ */
+const flowToolsPointer = (
+	op: AiDocOp,
+	doc: CanvasDoc,
+	error: unknown,
+): string | null => {
+	if (isFlowOrderRefusal(error)) {
+		return "place_in_flow reorders a flow's own children and puts objects in, and remove_from_flow takes them out";
+	}
+	if (op.kind === "removeFromGroup") {
+		const flowIdsByChildId = mapFlowIdsByChildId(doc);
+		return op.ids.some((id) => flowIdsByChildId.has(id))
+			? "remove_from_flow takes a flow's own children out"
+			: null;
+	}
+	const groupId = groupTargetIdOf(op);
+	if (
+		groupId === undefined ||
+		!doc.root.some((object) => object.id === groupId && isFlowDoc(object))
+	) {
+		return null;
+	}
+	return op.kind === "getGroupMembers" || op.kind === "findObjects"
+		? "get_flow_outline lists what a flow holds"
+		: "place_in_flow puts objects into a flow, and an add_objects entry's flow creates one there";
+};
+
 /**
  * Levels a failure during applying into an ok:false for the AI; what docOps had to say is
  * passed through as it is, a text op refusal for a type with tools of its own followed by
- * the pointer to them
+ * the pointer to them, and a failure the flow's rules explain by the pointer to the flow
+ * tools (flowToolsPointer)
  */
 const toFailureOutcome = (
 	error: unknown,
 	toolSet: CanvasToolSet,
+	flowPointer: string | null = null,
 ): AiCanvasOpOutcome => {
 	if (error instanceof DocOperationError) {
 		const refusal = findTextKeptInOwnFieldsError(error);
 		const pointer =
-			refusal === null ? null : ownToolsPointer(toolSet, refusal.objectType);
+			refusal === null
+				? flowPointer
+				: ownToolsPointer(toolSet, refusal.objectType);
 		return {
 			ok: false,
 			text: pointer === null ? error.message : `${error.message}; ${pointer}`,
@@ -846,7 +1001,11 @@ export const applyCanvasOp = (
 			return { ok: true, text: readText };
 		}
 	} catch (error) {
-		return toFailureOutcome(error, toolSet);
+		return toFailureOutcome(
+			error,
+			toolSet,
+			flowToolsPointer(op, currentDoc, error),
+		);
 	}
 
 	const draftDoc = structuredClone(currentDoc);
@@ -866,6 +1025,10 @@ export const applyCanvasOp = (
 			? { ok: true, text }
 			: { ok: true, text, createdIds: createResult.createdIds };
 	} catch (error) {
-		return toFailureOutcome(error, toolSet);
+		return toFailureOutcome(
+			error,
+			toolSet,
+			flowToolsPointer(op, currentDoc, error),
+		);
 	}
 };

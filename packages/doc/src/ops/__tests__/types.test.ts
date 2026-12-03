@@ -67,7 +67,7 @@ describe("listTypes", () => {
 				.listTypes()
 				.filter(({ creatable }) => !creatable)
 				.map(({ type }) => type),
-		).toEqual(["group", "flow", "connector", "svg", "image"]);
+		).toEqual(["group", "connector", "svg", "image"]);
 	});
 
 	it("calls a group's geometry none, since it is measured from its children", () => {

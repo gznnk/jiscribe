@@ -1,4 +1,4 @@
-import { collectFlowMembers, rejectFlowChildren } from "./utils/flowMembers";
+import { collectFlowMembers, rejectFlowOrderChange } from "./utils/flowMembers";
 import { requireObject, requireObjects } from "./utils/objectAccess";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
@@ -93,9 +93,9 @@ const stepBackward = (
  *   for one step past the nearest object that is not itself being moved. A step that would
  *   go past the end does nothing
  * @param definitions - Type table deciding which objects' children the lookup descends into
- * @throws {@link DocOperationError} naming every id that was not found, and naming every id a
- *   flow holds directly (its order is the order the flow stacks them in), before anything
- *   is reordered
+ * @throws {@link DocOperationError} naming every id that was not found, and
+ *   FlowOrderKeptError naming every id a flow holds directly (its order is the
+ *   order the flow stacks them in; placeInFlow changes it), before anything is reordered
  */
 export const reorderObjects = (
 	doc: CanvasDoc,
@@ -104,11 +104,7 @@ export const reorderObjects = (
 	definitions: DocDefinitions,
 ): void => {
 	const locations = requireObjects(doc, ids, definitions);
-	rejectFlowChildren(
-		ids,
-		collectFlowMembers(doc, definitions),
-		"sits in a flow, whose order is the order it stacks its children in, which cannot be changed yet",
-	);
+	rejectFlowOrderChange(ids, collectFlowMembers(doc, definitions));
 	const targetIdsByParent = new Map<ObjectDoc[], Set<string>>();
 	for (const { object, siblings } of locations) {
 		const targetIds = targetIdsByParent.get(siblings) ?? new Set<string>();

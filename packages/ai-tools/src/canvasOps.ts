@@ -180,7 +180,7 @@ export type AiDocOp =
 			objects: readonly AiNewObject[];
 			/** Wrap everything added here in one new group. Exclusive with parentGroupId */
 			groupNewObjects?: boolean;
-			/** Existing group to add into; omitted adds at the front (root) */
+			/** Existing group to add into; omitted adds at the front (root). Exclusive with an entry's flow */
 			parentGroupId?: string;
 	  }
 	// Endpoints are resolved against the doc as it already stands, so an object added
@@ -268,6 +268,10 @@ export type AiDocOp =
 	| { kind: "dissolveGroups"; ids: string[] }
 	| { kind: "addToGroup"; groupId: string; ids: string[] }
 	| { kind: "removeFromGroup"; ids: string[] }
+	/** Index 0 is the top, counted once the named ids are out of the flow; omitted is after the last */
+	| { kind: "placeInFlow"; flowId: string; ids: string[]; index?: number }
+	| { kind: "removeFromFlow"; ids: string[] }
+	| { kind: "getFlowOutline"; flowId: string }
 	/**
 	 * A tool a plugin offers for one object of its own type, looked up by name in the
 	 * host's tool set; args are what that tool's inputSchema validated, minus the id
@@ -286,8 +290,28 @@ export type AiObjectFilter = ObjectFilter;
 /** One object as an add_objects entry takes it, less the type: place, size, text and style */
 export type AiAddObjectParams = AddObjectParams;
 
-/** One element of add_objects: the same as {@link AiAddObjectParams} plus the type name */
-export type AiNewObject = { type: string } & AiAddObjectParams;
+/** Where an add_objects entry goes into a flow as it is created */
+export type AiFlowPlacement = {
+	/** The flow to put the new object in */
+	flowId: string;
+	/**
+	 * Its place among the flow's children, 0 the top, counted with the entries of the
+	 * same call placed before it already in; omitted puts it after the last
+	 */
+	index?: number;
+};
+
+/**
+ * One element of add_objects: {@link AiAddObjectParams} plus the type name, and the flow
+ * to put the new object in. `x` / `y` may be left out only with `flow`, the flow
+ * deciding the place
+ */
+export type AiNewObject = {
+	type: string;
+	x?: number;
+	y?: number;
+	flow?: AiFlowPlacement;
+} & Omit<AiAddObjectParams, "x" | "y">;
 
 /** One element of connect_many: the endpoint pair, anchors, arrowheads, label and route */
 export type AiConnectEntry = ConnectParams;
