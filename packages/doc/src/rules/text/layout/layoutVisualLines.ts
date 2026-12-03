@@ -1,3 +1,4 @@
+import { isSpaceCharacter } from "./isSpaceCharacter";
 import type { OffsetMeasurer, TextRange } from "./textOffsets";
 import { createOffsetMeasurer, splitAuthoredLines } from "./textOffsets";
 import type { VisualLine } from "./VisualLine";
@@ -11,10 +12,6 @@ import type { TextMeasureFont } from "../measure/TextMeasureFont";
  * character earlier than a browser lays it out.
  */
 const CJK_BREAKABLE_PATTERN = /[⺀-〿ぁ-㏿㐀-䶿一-鿿가-힣豈-﫿︰-﹏＀-｠￠-￦]/;
-
-/** Characters that are horizontal whitespace inside a line (a newline never reaches here). */
-const isSpaceCharacter = (char: string): boolean =>
-	char === " " || char === "\t";
 
 /**
  * The smallest pieces a line may not be broken inside: a run of non-space
