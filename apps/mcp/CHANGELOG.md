@@ -21,7 +21,7 @@ covers that.
   ws is now 8.23.1 (GHSA-37g9-w4hg-h9qr): it answered every ping
   with a pong without bounding the replies it had queued, so a peer that sent
   pings and never read could grow the host's memory without limit. The MCP
-  SDK's hono and @hono/node-server move to 4.13.23 and 2.1.11 with it.
+  SDK's hono and @hono/node-server are also updated, to 4.13.23 and 2.1.11.
 
 ### Added
 
