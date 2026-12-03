@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { foreignObjectToSvgText } from "../foreignObjectToSvgText";
 
@@ -23,12 +23,14 @@ const measureContext = {
 const mountOverlay = (
 	contentStyle: string,
 	runs: { text: string; style: string }[],
+	wrapperStyle = "align-items: center",
 ): Element => {
 	const svg = document.createElementNS(SVG_NS, "svg");
 	const foreignObject = document.createElementNS(SVG_NS, "foreignObject");
 	foreignObject.setAttribute("width", "200");
 	foreignObject.setAttribute("height", "40");
 	const wrapper = document.createElementNS(XHTML_NS, "div");
+	wrapper.setAttribute("style", wrapperStyle);
 	const content = document.createElementNS(XHTML_NS, "div");
 	content.setAttribute("style", contentStyle);
 	for (const run of runs) {
@@ -83,8 +85,57 @@ const exportedLines = (
 	);
 };
 
+/** The baseline y of the one exported line of a box whose wrapper is given `alignItems`. */
+const baselineOf = (alignItems: string): number => {
+	const foreignObject = mountOverlay(
+		"",
+		[{ text: "aligned", style: "" }],
+		`display: flex; align-items: ${alignItems}`,
+	);
+	const group = foreignObjectToSvgText(
+		foreignObject,
+		foreignObject.cloneNode(true) as Element,
+		measureContext,
+	);
+	return Number(group?.querySelector("tspan")?.getAttribute("y"));
+};
+
 afterEach(() => {
 	document.body.innerHTML = "";
+	vi.unstubAllGlobals();
+});
+
+describe("foreignObjectToSvgText vertical placement", () => {
+	it("places the text by the align-items the wrapper was given, whatever name it computes to", () => {
+		// Chrome 158 computes flex-start / flex-end under these names.
+		const computedNames: Record<string, string> = {
+			"flex-start": "flow-start",
+			"flex-end": "flow-end",
+		};
+		const readComputedStyle = getComputedStyle;
+		vi.stubGlobal("getComputedStyle", (element: Element) => {
+			const computed = readComputedStyle(element);
+			return new Proxy(computed, {
+				get: (target, key) => {
+					const value: unknown = Reflect.get(target, key, target);
+					if (key === "alignItems" && typeof value === "string") {
+						return computedNames[value] ?? value;
+					}
+					return typeof value === "function" ? value.bind(target) : value;
+				},
+			});
+		});
+
+		const top = baselineOf("flex-start");
+		const middle = baselineOf("center");
+		const bottom = baselineOf("flex-end");
+		expect(top).toBeLessThan(middle);
+		expect(middle).toBeLessThan(bottom);
+	});
+
+	it("refuses a box whose align-items the canvas does not write, rather than exporting it in the middle", () => {
+		expect(() => baselineOf("baseline")).toThrow(/align-items is "baseline"/);
+	});
 });
 
 describe("foreignObjectToSvgText whitespace", () => {

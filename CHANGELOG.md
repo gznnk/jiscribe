@@ -1030,6 +1030,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **An exported image keeps a text's vertical alignment in every browser.** The
+  export read `verticalAlign` back off the computed `align-items` of the text's
+  box and knew it only as `flex-start` / `flex-end`; Chrome 158 computes those
+  to `flow-start` / `flow-end`, so text aligned to the top or the bottom was
+  exported in the middle. It is now read as the canvas wrote it.
 - **An exported image keeps the spaces a line opens with.** The `<text>` an
   export draws a text box as left whitespace to SVG's default, which drops the
   spaces at the start and end of a line and folds a run of them into one, while
