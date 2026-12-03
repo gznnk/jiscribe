@@ -92,7 +92,7 @@ const TransformControlsLayerComponent: React.FC<
 		const handles = registries.objectTransformHandles.resolve(selectedObject);
 		const { resize } = resolveTransformHandles(handles);
 		// Read only once the frame is to be drawn, past every early return above
-		// (a text edit, a move drag).
+		// (a text edit or a move drag, say).
 		const { rotate: rotatable } = readSelectionFreedom(objects, selectedIds);
 		if (!resize && !rotatable) {
 			return null;
