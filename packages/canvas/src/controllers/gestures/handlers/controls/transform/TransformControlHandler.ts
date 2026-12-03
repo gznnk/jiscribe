@@ -32,6 +32,7 @@ import { claimDrag } from "../../../../utils/claimDrag";
 import { closeStencilPopups } from "../../../../utils/closeStencilPopups";
 import { commitEditIfChanged } from "../../../../utils/commitEdit";
 import { createCowObjects } from "../../../../utils/cowObjects";
+import { readSelectionFreedom } from "../../../../utils/readSelectionFreedom";
 import { writeDragFeedback } from "../../../../utils/writeDragFeedback";
 import { ControlStrategy } from "../../../registry/ControlStrategy";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
@@ -233,6 +234,12 @@ export class TransformControlHandler extends ControlStrategy {
 		const lockAspectRatio = startFrame.lockAspectRatio ?? false;
 		const doKeepProportion =
 			(lockAspectRatio || event.mods.shift) && aspectRatio !== undefined;
+		// A selection holding an object never turned is not flipped either: the
+		// drag stops at the floor instead of crossing the opposite edge.
+		const { flip: canFlip } = readSelectionFreedom(
+			dragStartSnapshot.objects,
+			state.selection.objectIds,
+		);
 
 		// Anchor-specific resize calculation
 		let resizeResult = calcAnchorResize(
@@ -244,6 +251,7 @@ export class TransformControlHandler extends ControlStrategy {
 			radians,
 			aspectRatio,
 			doKeepProportion,
+			canFlip,
 		);
 
 		if (!resizeResult) {
@@ -265,6 +273,7 @@ export class TransformControlHandler extends ControlStrategy {
 				radians,
 				aspectRatio,
 				doKeepProportion,
+				canFlip,
 				resizeResult,
 				snapCandidates: dragStartSnapshot.snapCandidates,
 				excludeIds: dragStartSnapshot.selectedIdsWithDescendants,

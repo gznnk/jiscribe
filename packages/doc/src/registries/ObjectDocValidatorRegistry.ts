@@ -2,7 +2,6 @@ import type { DocDefinitionsConfig } from "../definitions/resolveDocDefinitions"
 import { resolveDocDefinitions } from "../definitions/resolveDocDefinitions";
 import { OBJECT_COMMON_KEYS } from "../model/objects/base/ObjectDoc";
 import { TEXT_BODY_KEYS } from "../model/objects/base/TextStyleDoc";
-import { TRANSFORM_STYLE_KEYS } from "../model/objects/base/TransformDoc";
 import type { ObjectFeatures } from "../model/objects/types/ObjectFeatures";
 import type { ObjectType } from "../model/objects/types/ObjectType";
 import {
@@ -10,6 +9,7 @@ import {
 	isSingleBodyText,
 	textStyleKeysOf,
 } from "../model/objects/types/text/TextType";
+import { collectTransformKeys } from "../model/objects/types/TransformMode";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
 import type { ObjectDocDefinition } from "../plugin/ObjectDocDefinition";
 import type { ObjectDocValidator } from "../plugin/ObjectDocValidator";
@@ -48,8 +48,9 @@ type ValidatorEntry = DocKeyDeclaration & {
 
 /**
  * Every field name a type of these features may write on the object itself: the
- * ones every object has, the geometry's coordinates, the style groups the
- * features enable, the text group in the form the text kind takes, the body
+ * ones every object has, the geometry's coordinates, the transform fields its
+ * mode carries (collectTransformKeys: no turn or flip for `"identity"`), the
+ * style groups the features enable, the text group in the form the text kind takes, the body
  * placement a type declaring `textVerticalBasis` holds, and the names the type
  * declares for itself. Anything else the document writes is reported as
  * unknown and dropped on save, so a name missing here is a value silently lost —
@@ -63,7 +64,7 @@ const collectKnownKeys = (
 	new Set<string>([
 		...OBJECT_COMMON_KEYS,
 		...collectGeometryKeys(features.geometry),
-		...(features.transform ? TRANSFORM_STYLE_KEYS : []),
+		...collectTransformKeys(features),
 		...collectStyleKeys(features),
 		// A "slots" type keeps its styling inside each slot, so the object itself
 		// carries the `text` record and nothing more; which slot ids it may hold is

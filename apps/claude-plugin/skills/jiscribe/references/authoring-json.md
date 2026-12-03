@@ -1,4 +1,4 @@
-<!-- jiscribe guide 0.12.2+7412f81b -->
+<!-- jiscribe guide 0.12.2+6eea3289 -->
 
 # The Jiscribe file format
 

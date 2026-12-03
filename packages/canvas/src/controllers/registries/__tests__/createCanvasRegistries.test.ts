@@ -1,3 +1,4 @@
+import { checkTransformFeature } from "@jiscribe/doc/definitions/checkTransformFeature";
 import { calcFullBoxTextRegion } from "@jiscribe/doc/rules/text/block/calcFullBoxTextRegion";
 import { describe, it, expect } from "vitest";
 
@@ -5,6 +6,7 @@ import type { CanvasPlugin } from "../../../plugin/CanvasPlugin";
 import { defineObject } from "../../../plugin/ObjectTypeDefinition";
 import type { ObjectTypeDefinition } from "../../../plugin/ObjectTypeDefinition";
 import type { Command } from "../../commands/CommandTypes";
+import { BUILTIN_OBJECT_DEFINITIONS } from "../applyObjectDefinition";
 import { createCanvasRegistries } from "../createCanvasRegistries";
 
 // Minimal stand-in for a plugin object type (mirrors how plugin-container-shapes
@@ -12,7 +14,7 @@ import { createCanvasRegistries } from "../createCanvasRegistries";
 // use so this suite has no dependency beyond this layer.
 const buildFakeDefinition = (type: string): ObjectTypeDefinition =>
 	defineObject({
-		features: { type, geometry: "rect" },
+		features: { type, geometry: "rect", transform: true },
 		validateDoc: () => [],
 		mapper: {
 			toDoc: (state) => ({ id: state.id, type }),
@@ -48,6 +50,13 @@ describe("createCanvasRegistries", () => {
 				registries.gestureHandler.getHandler("object-handler"),
 			).toBeDefined();
 		});
+
+		it.each(Object.entries(BUILTIN_OBJECT_DEFINITIONS))(
+			"declares whether the built-in %s turns, if it has a frame",
+			(type, definition) => {
+				expect(() => checkTransformFeature(type, definition)).not.toThrow();
+			},
+		);
 
 		it("registers all commands", () => {
 			const registries = createCanvasRegistries();
@@ -342,6 +351,50 @@ describe("createCanvasRegistries", () => {
 			expect(() => createCanvasRegistries({ plugins: [framePlugin] })).toThrow(
 				'ObjectDocDefinition "frame": a plugin\'s type cannot declare geometry "none"',
 			);
+		});
+
+		it.each([
+			["omits", undefined],
+			["denies", false],
+		] as const)(
+			"throws when a plugin's frame type %s features.transform",
+			(_label, transform) => {
+				const fakeDefinition = buildFakeDefinition("plate");
+				const platePlugin: CanvasPlugin = {
+					id: "plates",
+					objects: {
+						plate: {
+							...fakeDefinition,
+							features: { ...fakeDefinition.features, transform },
+						},
+					},
+				};
+				expect(() =>
+					createCanvasRegistries({ plugins: [platePlugin] }),
+				).toThrow(
+					'ObjectDocDefinition "plate": geometry "rect" has a frame of its own, so features.transform must say whether it turns',
+				);
+			},
+		);
+
+		it("registers a plugin's frame type declared never turned", () => {
+			const fakeDefinition = buildFakeDefinition("plate");
+			const registries = createCanvasRegistries({
+				plugins: [
+					{
+						id: "plates",
+						objects: {
+							plate: {
+								...fakeDefinition,
+								features: { ...fakeDefinition.features, transform: "identity" },
+							},
+						},
+					},
+				],
+			});
+			expect(registries.objectMapper.getFeatures("plate")).toMatchObject({
+				transform: "identity",
+			});
 		});
 
 		it.each(["children", "childIds"])(

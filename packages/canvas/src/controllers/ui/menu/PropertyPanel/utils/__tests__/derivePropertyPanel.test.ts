@@ -117,6 +117,23 @@ describe("derivePropertyPanel", () => {
 		).toEqual(["position", "size", "rotation", "lockAspectRatio"]);
 	});
 
+	it("leaves the rotation out of a type never turned, keeping the aspect lock", () => {
+		expect(
+			itemsOf(
+				derivePropertyPanel(
+					rectLikeDefinition({
+						features: {
+							type: "rect",
+							geometry: "rect",
+							transform: "identity",
+						},
+					}),
+				),
+				"layout",
+			),
+		).toEqual(["position", "size", "lockAspectRatio"]);
+	});
+
 	it("adds the vertical-basis switch to the text section of a type whose outline insets its text", () => {
 		const text = derivePropertyPanel(BUILTIN_OBJECT_DEFINITIONS.ellipse).find(
 			(section) => section.id === "text",

@@ -24,12 +24,17 @@ type TransformControlsProps = {
 	 */
 	zoom?: number;
 	/**
-	 * Which handles to draw, as the selected type declares them for this very
-	 * object (ObjectTransformHandlesRegistry.resolve). Omitted = all. Pass the
+	 * Which resize handles to draw, as the selected type declares them for this
+	 * very object (ObjectTransformHandlesRegistry.resolve). Omitted = all. Pass the
 	 * declaration's own object rather than a freshly built one, so memo keeps
 	 * holding.
 	 */
 	handles?: ObjectTransformHandles;
+	/**
+	 * Whether the rotation knob is drawn: the selection's `rotate` freedom
+	 * (readSelectionFreedom), false when it holds an object of a type never turned.
+	 */
+	rotatable: boolean;
 };
 
 /**
@@ -46,10 +51,10 @@ const TransformControlsComponent: React.FC<TransformControlsProps> = ({
 	frame,
 	zoom = 1,
 	handles,
+	rotatable: drawsRotationHandle,
 }) => {
 	const { cx, cy, width, height, rotation, scaleX, scaleY } = frame;
-	const { resize, rotate: drawsRotationHandle } =
-		resolveTransformHandles(handles);
+	const { resize } = resolveTransformHandles(handles);
 	// The left and right anchors are the ones a "width" declaration keeps: every
 	// other anchor moves a horizontal edge too, which a derived height owns.
 	const drawsWidthHandles = resize !== false;

@@ -4,6 +4,7 @@ import type { ObjectFeatures } from "../../model/objects/types/ObjectFeatures";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
 import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextRegion";
 import { builtinObjectDocDefinitions } from "../builtin/builtinObjectDocDefinitions";
+import { checkTransformFeature } from "../checkTransformFeature";
 import { resolveDocDefinitions } from "../resolveDocDefinitions";
 
 /** A caption-bearing type as a plugin would hand it in, with `extra` laid over it. */
@@ -18,6 +19,7 @@ const labelDefinition = ({
 	features: {
 		type: "label-icon",
 		geometry: "rect",
+		transform: true,
 		text: "label",
 		...features,
 	},
@@ -172,7 +174,12 @@ describe("resolveDocDefinitions: what only a built-in type may declare", () => {
 		features: Partial<ObjectFeatures>,
 	): ObjectDocDefinition => ({
 		validateDoc: () => [],
-		features: { type: "column", geometry: "point", ...features },
+		features: {
+			type: "column",
+			geometry: "point",
+			transform: true,
+			...features,
+		},
 	});
 
 	it("refuses a plugin's type declaring children", () => {
@@ -248,4 +255,82 @@ describe("resolveDocDefinitions: what only a built-in type may declare", () => {
 
 		expect([...definitions.keys()]).toEqual(["column", "frame"]);
 	});
+});
+
+describe("resolveDocDefinitions: whether a frame turns", () => {
+	/** A plugin's type of `geometry`, declaring `transform` as given (omitted when undefined). */
+	const resolveFrame = (
+		geometry: ObjectFeatures["geometry"],
+		transform?: ObjectFeatures["transform"],
+	) =>
+		resolveDocDefinitions({
+			presetDefinitions: {},
+			plugins: [
+				{
+					id: "shapes",
+					objects: {
+						tile: {
+							validateDoc: () => [],
+							features: {
+								type: "tile",
+								geometry,
+								...(transform === undefined ? {} : { transform }),
+							},
+						},
+					},
+				},
+			],
+		});
+
+	it.each(["rect", "ellipse", "point"] as const)(
+		'refuses a geometry "%s" type declaring no transform, or false',
+		(geometry) => {
+			const message = `ObjectDocDefinition "tile": geometry "${geometry}" has a frame of its own, so features.transform must say whether it turns: "free" (turned and flipped) or "identity" (never turned or flipped)`;
+			expect(() => resolveFrame(geometry)).toThrow(message);
+			expect(() => resolveFrame(geometry, false)).toThrow(message);
+		},
+	);
+
+	it.each([true, "free", "identity"] as const)(
+		"accepts a frame declaring transform %s",
+		(transform) => {
+			expect(resolveFrame("rect", transform).get("tile")).toBeDefined();
+		},
+	);
+
+	it.each(["poly", "none"] as const)(
+		'leaves a geometry "%s" type free to declare none',
+		(geometry) => {
+			expect(() =>
+				resolveDocDefinitions({
+					presetDefinitions: {
+						tile: {
+							validateDoc: () => [],
+							features: { type: "tile", geometry },
+						},
+					},
+				}),
+			).not.toThrow();
+		},
+	);
+
+	it("holds a preset to it as well as a plugin", () => {
+		expect(() =>
+			resolveDocDefinitions({
+				presetDefinitions: {
+					tile: {
+						validateDoc: () => [],
+						features: { type: "tile", geometry: "rect" },
+					},
+				},
+			}),
+		).toThrow('ObjectDocDefinition "tile": geometry "rect"');
+	});
+
+	it.each(Object.entries(builtinObjectDocDefinitions))(
+		"finds the built-in %s complying",
+		(type, definition) => {
+			expect(() => checkTransformFeature(type, definition)).not.toThrow();
+		},
+	);
 });

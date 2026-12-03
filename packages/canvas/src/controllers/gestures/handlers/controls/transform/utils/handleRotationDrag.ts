@@ -13,6 +13,7 @@ import { rotateChildren } from "../../../../../behaviors/base/GroupChildrenTrans
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../../../registries/ICanvasRegistries";
 import { createCowObjects } from "../../../../../utils/cowObjects";
+import { readSelectionFreedom } from "../../../../../utils/readSelectionFreedom";
 import type { CanvasEvent } from "../../../../registry/GestureHandlerTypes";
 
 /** Angle step the rotation snaps to while Shift is held, in degrees */
@@ -26,7 +27,9 @@ const snapAngleToStepDeg = (degrees: number): number =>
 	Math.round(degrees / ROTATION_SNAP_STEP_DEG) * ROTATION_SNAP_STEP_DEG;
 
 /**
- * Handles dragging on the rotation anchor (rotation handle).
+ * Handles dragging on the rotation anchor (rotation handle). A selection that may
+ * not be turned (readSelectionFreedom) is left as it is, the knob being absent
+ * for it and a drag reaching here anyway changing nothing.
  */
 export function handleRotationDrag(
 	state: CanvasControllerState,
@@ -34,7 +37,11 @@ export function handleRotationDrag(
 	registries: ICanvasRegistries,
 ): CanvasControllerState {
 	const dragStartSnapshot = state.drag?.startSnapshot;
-	if (!dragStartSnapshot) {
+	if (
+		!dragStartSnapshot ||
+		!readSelectionFreedom(dragStartSnapshot.objects, state.selection.objectIds)
+			.rotate
+	) {
 		return state;
 	}
 

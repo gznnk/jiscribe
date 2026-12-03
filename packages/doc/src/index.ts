@@ -44,6 +44,13 @@ export type { MetaDoc } from "./model/objects/base/MetaDoc";
 export type { OpaqueObjectDoc } from "./model/objects/base/OpaqueObjectDoc";
 export type { ObjectType } from "./model/objects/types/ObjectType";
 export type { ObjectFeatures } from "./model/objects/types/ObjectFeatures";
+// The one reading of ObjectFeatures.transform ("free" / "identity" / none), and the
+// TransformDoc field names each reading carries.
+export type { TransformMode } from "./model/objects/types/TransformMode";
+export {
+	collectTransformKeys,
+	readTransformMode,
+} from "./model/objects/types/TransformMode";
 // What a walk over a document's object tree descends into: the children of an object
 // whose type declares them (ObjectFeatures.children), never an opaque object's.
 export { readChildren } from "./rules/tree/readChildren";

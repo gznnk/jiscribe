@@ -98,9 +98,33 @@ export const RESIZE_ANCHOR_GEOMETRIES: Partial<
 };
 
 /**
+ * The signed extent of an axis the anchor moves, held on the start frame's side
+ * of the opposite edge: one that reached or crossed it reads as 0, which the
+ * floor (enforceResizeDimensions) then raises.
+ */
+const holdStartSide = (extent: number, startScale: number): number =>
+	extent * startScale > 0 ? extent : 0;
+
+/** The floored dimensions, each signed by the scale of its axis. */
+const signByScale = (
+	dimensions: { width: number; height: number },
+	scaleX: number,
+	scaleY: number,
+): { width: number; height: number } => ({
+	width: scaleX * dimensions.width,
+	height: scaleY * dimensions.height,
+});
+
+/**
  * Performs the resize calculation for a transform anchor.
  * Returns null when the anchor type does not resize (e.g. "rotation" or an
  * unknown value parsed from a control id).
+ *
+ * @param canFlip - Whether the drag may carry an edge past the opposite one and
+ *   flip the frame: the selection's `flip` freedom (readSelectionFreedom). False
+ *   keeps each axis on the start frame's side — the extent stops at the axis's
+ *   floor, the start frame's scale is kept (a frame already flipped stays
+ *   flipped), and a kept proportion stays at its ratio
  */
 export function calcAnchorResize(
 	anchorType: TransformAnchorType,
@@ -111,6 +135,7 @@ export function calcAnchorResize(
 	radians: number,
 	aspectRatio: number | undefined,
 	doKeepProportion: boolean,
+	canFlip: boolean,
 ): AnchorResizeResult | null {
 	const anchorGeometry = RESIZE_ANCHOR_GEOMETRIES[anchorType];
 	if (!anchorGeometry) {
@@ -154,39 +179,71 @@ export function calcAnchorResize(
 		startFrame.cy,
 	);
 
+	// The signed extent along a moving axis; held on the start side when the
+	// frame may not flip, before the other axis is derived from it.
+	const readMovedExtent = (extent: number, startScale: number): number =>
+		canFlip ? extent : holdStartSide(extent, startScale);
+
 	// New dimensions: the moving axes follow the cursor (signed by direction),
 	// a fixed axis keeps the start size unless the aspect ratio dictates it.
 	let newWidth: number;
 	let newHeight: number;
 	if (dx === 0) {
-		newHeight = dy * (inversedCursor.y - inversedOpposite.y);
+		newHeight = readMovedExtent(
+			dy * (inversedCursor.y - inversedOpposite.y),
+			startFrame.scaleY,
+		);
 		newWidth =
 			doKeepProportion && aspectRatio !== undefined
 				? calcWidthWithAspectRatio(newHeight, aspectRatio)
 				: startFrame.width;
 	} else {
-		newWidth = dx * (inversedCursor.x - inversedOpposite.x);
+		newWidth = readMovedExtent(
+			dx * (inversedCursor.x - inversedOpposite.x),
+			startFrame.scaleX,
+		);
 		if (doKeepProportion && aspectRatio !== undefined) {
 			newHeight = calcHeightWithAspectRatio(newWidth, aspectRatio);
 		} else if (dy === 0) {
 			newHeight = startFrame.height;
 		} else {
-			newHeight = dy * (inversedCursor.y - inversedOpposite.y);
+			newHeight = readMovedExtent(
+				dy * (inversedCursor.y - inversedOpposite.y),
+				startFrame.scaleY,
+			);
 		}
 	}
 
 	// Calculate scaleX and scaleY from the sign of newWidth and newHeight;
-	// an axis the anchor does not move keeps the current scale
-	const newScaleX = dx !== 0 ? calcNonZeroSign(newWidth) : startFrame.scaleX;
-	const newScaleY = dy !== 0 ? calcNonZeroSign(newHeight) : startFrame.scaleY;
+	// an axis the anchor does not move keeps the current scale, and so does
+	// every axis of a frame that may not flip (calcNonZeroSign(0) being +1)
+	const newScaleX =
+		dx !== 0 && canFlip ? calcNonZeroSign(newWidth) : startFrame.scaleX;
+	const newScaleY =
+		dy !== 0 && canFlip ? calcNonZeroSign(newHeight) : startFrame.scaleY;
 
-	const enforced = enforceResizeDimensions(
-		startFrame,
-		newWidth,
-		newHeight,
-		aspectRatio,
-		doKeepProportion,
-	);
+	// A frame that may not flip is floored by magnitude and signed back with its
+	// start scale afterwards: enforceResizeDimensions signs its floor by the
+	// extent, which would read a held 0 as positive.
+	const enforced = canFlip
+		? enforceResizeDimensions(
+				startFrame,
+				newWidth,
+				newHeight,
+				aspectRatio,
+				doKeepProportion,
+			)
+		: signByScale(
+				enforceResizeDimensions(
+					startFrame,
+					Math.abs(newWidth),
+					Math.abs(newHeight),
+					aspectRatio,
+					doKeepProportion,
+				),
+				dx === 0 ? 1 : startFrame.scaleX,
+				dy === 0 ? 1 : startFrame.scaleY,
+			);
 
 	// The opposite keypoint stays fixed; the center moves half the new size toward the anchor
 	const inversedCenterX =

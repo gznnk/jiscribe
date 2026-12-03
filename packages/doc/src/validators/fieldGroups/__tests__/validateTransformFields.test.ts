@@ -52,3 +52,25 @@ describe("validateTransformFields", () => {
 		expect(validateTransformFields({ rotation: 0 }, "root")).toEqual([]);
 	});
 });
+
+describe("validateTransformFields on a type never turned (mode identity)", () => {
+	it("leaves a malformed rotation or flip alone, as fields the type does not know", () => {
+		expect(
+			validateTransformFields(
+				{ rotation: "45deg", flipX: 1, flipY: "true" },
+				"root",
+				"identity",
+			),
+		).toEqual([]);
+	});
+
+	it("still checks lockAspectRatio", () => {
+		const errors = validateTransformFields(
+			{ lockAspectRatio: "no" },
+			"root",
+			"identity",
+		);
+		expect(errors).toHaveLength(1);
+		expect(errors[0].path).toBe("root.lockAspectRatio");
+	});
+});

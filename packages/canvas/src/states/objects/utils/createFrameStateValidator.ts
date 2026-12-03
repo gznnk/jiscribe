@@ -1,6 +1,7 @@
 import { isObject } from "@jiscribe/basic-validators";
 import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
 import { hasLabelFill } from "@jiscribe/doc/model/objects/types/text/TextType";
+import { readTransformMode } from "@jiscribe/doc/model/objects/types/TransformMode";
 
 import {
 	hasValidIdAndType,
@@ -12,14 +13,15 @@ import {
 	isValidRadiusStyleState,
 	isValidStrokeStyleState,
 	isValidTextStyleState,
-	isValidTransformState,
+	isValidDeclaredTransformState,
 	type StateRecord,
 } from "./validateStateUtils";
 import type { ObjectStateValidator } from "../../registry/ObjectStateValidatorRegistry";
 
 /**
  * Builds a state validator for Frame-type objects (geometry: "rect" | "ellipse")
- * from its features. Validates id/type, Frame, transform, and stroke/fill/text/radius/arrow
+ * from its features. Validates id/type, Frame, transform (held at rotation 0 / scale 1 for a
+ * `transform: "identity"` type, isValidDeclaredTransformState), and stroke/fill/text/radius/arrow
  * (and a `"label"` caption's own fields, hasLabelFill) according to the features. Shape-specific extra validation (e.g. svg's svgText)
  * is passed via `isExtraValid` (a boolean-returning predicate).
  *
@@ -29,6 +31,7 @@ export const createFrameStateValidator = (
 	features: ObjectFeatures,
 	isExtraValid?: (o: StateRecord) => boolean,
 ): ObjectStateValidator => {
+	const transformMode = readTransformMode(features);
 	return (value) => {
 		if (!isObject(value)) {
 			return false;
@@ -38,7 +41,7 @@ export const createFrameStateValidator = (
 			hasValidIdAndType(o, features.type) &&
 			isValidFrameState(o) &&
 			isValidAutoHeightState(o, features.geometry) &&
-			(!features.transform || isValidTransformState(o)) &&
+			isValidDeclaredTransformState(o, transformMode) &&
 			(!features.stroke || isValidStrokeStyleState(o)) &&
 			(!features.fill || isValidFillStyleState(o)) &&
 			(features.text === undefined ||

@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useMemo } from "react";
 
 import type { BuiltinItemProps } from "./BuiltinItemProps";
 import { useCanvasMessages } from "../../../../../foundation/i18n/CanvasMessagesContext";
@@ -6,6 +6,7 @@ import { isSelectionAutoHeight } from "../../../../commands/shape/ToggleAutoHeig
 import { commandAction } from "../../../../gestures/handlers/menu/utils/menuActions";
 import { useCanvasRegistries } from "../../../../registries/CanvasRegistriesContext";
 import { resolveSelectedLockAspectRatio } from "../../../../style/walk/getSelectedLockAspectRatio";
+import { readSelectionFreedom } from "../../../../utils/readSelectionFreedom";
 import { useSelectionStyle } from "../../SelectionStyleReaderContext";
 import { PropertyCheckbox } from "../common/PropertyCheckbox";
 import { PropertyNumberField } from "../common/PropertyNumberField";
@@ -99,14 +100,25 @@ const SizeItemComponent: React.FC<BuiltinItemProps> = ({
 
 export const SizeItem = memo(SizeItemComponent);
 
-/** The frame's rotation about its own center, in degrees. */
+/**
+ * The frame's rotation about its own center, in degrees. Absent for a selection
+ * that may not be turned (readSelectionFreedom): a group or a mixed selection
+ * holding an object never turned keeps the row through the panel's merge, which
+ * only drops a row some selected type lacks.
+ */
 const RotationItemComponent: React.FC<BuiltinItemProps> = ({
 	canvasState,
 	onTransformUpdate,
 }) => {
 	const messages = useCanvasMessages();
+	const { objects } = canvasState;
+	const { objectIds } = canvasState.selection;
+	const { rotate: rotatable } = useMemo(
+		() => readSelectionFreedom(objects, objectIds),
+		[objects, objectIds],
+	);
 	const frame = getSelectedFrameValues(canvasState);
-	if (frame === null) {
+	if (frame === null || !rotatable) {
 		return null;
 	}
 

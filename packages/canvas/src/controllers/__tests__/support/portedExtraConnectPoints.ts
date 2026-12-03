@@ -24,7 +24,12 @@ export const portedShape = (id: string, cx: number, cy: number): ObjectState =>
 	({
 		id,
 		type: "ported",
-		features: { type: "ported", geometry: "rect", connectable: true },
+		features: {
+			type: "ported",
+			geometry: "rect",
+			transform: true,
+			connectable: true,
+		},
 		cx,
 		cy,
 		width: 100,

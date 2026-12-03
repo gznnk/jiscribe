@@ -3,15 +3,18 @@ import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 
 /**
- * Which handles a type puts on the transform frame of a single selection.
+ * Which resize handles a type puts on the transform frame of a single selection.
  *
  * Scoped to the handles alone: the selection outline, snapping, the marquee and
  * every bounding-box consumer keep treating the shape as the box it is, so
- * turning a handle off costs nothing elsewhere (unlike `features.transform`,
- * which drops rotation/scale from the state and makes `isTransformedFrame`
- * false). A type whose size is derived from its own content turns `resize` off
- * so the handles cannot contradict the derivation — or keeps the handles and has
- * its resizer read the dragged axes from `ObjectContentResizeContext.resizedAxes`.
+ * turning a handle off costs nothing elsewhere. A type whose size is derived
+ * from its own content turns `resize` off so the handles cannot contradict the
+ * derivation — or keeps the handles and has its resizer read the dragged axes
+ * from `ObjectContentResizeContext.resizedAxes`.
+ *
+ * Whether the rotation knob is drawn is not declared here: it follows the
+ * selection (readSelectionFreedom), a type never turned saying so through
+ * `features.transform: "identity"`.
  */
 export type ObjectTransformHandles = {
 	/**
@@ -20,11 +23,9 @@ export type ObjectTransformHandles = {
 	 * pair a box may offer while its height stays derived from its own content.
 	 */
 	resize?: boolean | "width";
-	/** Whether the rotation knob is drawn. Omitted = drawn. */
-	rotate?: boolean;
 };
 
-/** {@link ObjectTransformHandles} with both omissions decided (see resolveTransformHandles). */
+/** {@link ObjectTransformHandles} with its omission decided (see resolveTransformHandles). */
 export type ResolvedTransformHandles = Required<ObjectTransformHandles>;
 
 /**
@@ -84,12 +85,11 @@ export const createObjectTransformHandlesRegistry =
 /**
  * Decides which handles the transform frame draws for one object type.
  *
- * @param handles - Per-type declaration from ObjectTransformHandlesRegistry. Omitted, or with either flag omitted, means that handle is drawn
- * @returns Both flags decided; both `false` means the frame has nothing left to draw and the caller should render no controls at all
+ * @param handles - Per-type declaration from ObjectTransformHandlesRegistry. Omitted, or with `resize` omitted, means every resize handle is drawn
+ * @returns `resize` decided; `false` with a selection that may not be turned (readSelectionFreedom) leaves the frame nothing to draw
  */
 export const resolveTransformHandles = (
 	handles?: ObjectTransformHandles,
 ): ResolvedTransformHandles => ({
 	resize: handles?.resize ?? true,
-	rotate: handles?.rotate ?? true,
 });

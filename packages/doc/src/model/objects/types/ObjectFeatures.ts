@@ -13,8 +13,23 @@ export type ObjectFeatures = {
 	type: ObjectType;
 	/** Which coordinate fields the doc carries (see GeometryType). */
 	geometry: GeometryType;
-	/** Position, rotation, and flip transformation (TransformDoc) */
-	transform?: boolean;
+	/**
+	 * Whether the type's frame is turned and flipped (TransformDoc); read it
+	 * through readTransformMode, never on its own.
+	 *
+	 * - `"free"`: the doc carries `rotation` / `flipX` / `flipY` and the frame is
+	 *   turned and flipped by them. `true` is the older spelling of the same,
+	 *   `@deprecated` and still accepted.
+	 * - `"identity"`: the frame is never turned or flipped. The doc carries none
+	 *   of the three (only `lockAspectRatio`); the state carries the transform,
+	 *   held at rotation 0 / scale 1, and a selection holding such an object at
+	 *   any depth is neither turned nor flipped.
+	 * - omitted (`false` is the same): no transform at all, doc or state.
+	 *
+	 * A type of geometry `"rect"`, `"ellipse"` or `"point"` must declare
+	 * `"free"` or `"identity"` (checkTransformFeature).
+	 */
+	transform?: boolean | "free" | "identity";
 	/** Stroke/border styling (StrokeStyleDoc) */
 	stroke?: boolean;
 	/** Fill/background styling (FillStyleDoc) */
@@ -47,7 +62,7 @@ export type ObjectFeatures = {
 	children?: boolean;
 };
 
-/** Boolean flag keys of ObjectFeatures (excludes the structural `type` / `geometry`). */
+/** Boolean flag keys of ObjectFeatures (excludes the structural `type` / `geometry`, and `transform`, which takes a mode as well). */
 export type ObjectFeatureFlag = {
 	[K in keyof ObjectFeatures]-?: ObjectFeatures[K] extends boolean | undefined
 		? K

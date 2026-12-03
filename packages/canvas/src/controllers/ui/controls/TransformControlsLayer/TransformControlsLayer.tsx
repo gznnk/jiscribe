@@ -1,10 +1,11 @@
 import { isTransformedFrame } from "@jiscribe/geometry";
-import { memo } from "react";
+import { memo, useMemo } from "react";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
+import { readSelectionFreedom } from "../../../utils/readSelectionFreedom";
 import { collectOutlinedPartRegions } from "../../utils/collectOutlinedPartRegions";
 import type { SelectionDragKind } from "../../utils/readSelectionDragKind";
 import { resolveTransformHandles } from "../ObjectTransformHandlesRegistry";
@@ -28,9 +29,11 @@ type TransformControlsLayerProps = {
 
 /**
  * Renders TransformControls for objects with transform properties (Frame-based objects).
- * For single selection: shows the handles the object's type declares for that very
- * object, provided it has transform properties.
+ * For single selection: shows the resize handles the object's type declares for that
+ * very object, provided it has transform properties.
  * For multiple selections: shows controls for the multiSelectGroup.
+ * In both, the rotation knob is drawn only for a selection that may be turned
+ * (readSelectionFreedom).
  */
 const TransformControlsLayerComponent: React.FC<
 	TransformControlsLayerProps
@@ -43,6 +46,11 @@ const TransformControlsLayerComponent: React.FC<
 	selectionDragKind,
 }) => {
 	const registries = useCanvasRegistries();
+	const selectedIds = selection.objectIds;
+	const { rotate: rotatable } = useMemo(
+		() => readSelectionFreedom(objects, selectedIds),
+		[objects, selectedIds],
+	);
 
 	// Do not render controls while text editing
 	if (isTextEditing) {
@@ -66,8 +74,6 @@ const TransformControlsLayerComponent: React.FC<
 		return null;
 	}
 
-	const selectedIds = selection.objectIds;
-
 	// No selection, or multiple selection: do not render controls
 	if (selectedIds.length === 0) {
 		return null;
@@ -88,20 +94,31 @@ const TransformControlsLayerComponent: React.FC<
 		}
 
 		const handles = registries.objectTransformHandles.resolve(selectedObject);
-		const { resize, rotate } = resolveTransformHandles(handles);
-		if (!resize && !rotate) {
+		const { resize } = resolveTransformHandles(handles);
+		if (!resize && !rotatable) {
 			return null;
 		}
 
 		return (
-			<TransformControls frame={selectedObject} zoom={zoom} handles={handles} />
+			<TransformControls
+				frame={selectedObject}
+				zoom={zoom}
+				handles={handles}
+				rotatable={rotatable}
+			/>
 		);
 	}
 
 	// A mixed selection has no single declaration to follow, so the group frame keeps
-	// every handle; the per-type declaration applies to single selections only.
+	// every resize handle; the per-type declaration applies to single selections only.
 	if (multiSelectGroup) {
-		return <TransformControls frame={multiSelectGroup} zoom={zoom} />;
+		return (
+			<TransformControls
+				frame={multiSelectGroup}
+				zoom={zoom}
+				rotatable={rotatable}
+			/>
+		);
 	}
 
 	return null;

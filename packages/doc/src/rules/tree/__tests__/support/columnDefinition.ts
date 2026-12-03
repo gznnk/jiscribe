@@ -4,13 +4,15 @@ import type { ObjectDocDefinition } from "../../../../plugin/ObjectDocDefinition
 /**
  * A type holding children other than the group, the way a second built-in one would:
  * `children` among its extraKeys so a doc of it is accepted with one, and a
- * validateDoc saying nothing. `declared: false` leaves ObjectFeatures.children out of
+ * validateDoc saying nothing. Never turned (`transform: "identity"`), so a turn
+ * leaves it alone. `declared: false` leaves ObjectFeatures.children out of
  * the same definition, to show that the declaration is what the walks read.
  */
 const columnDefinition = (declared: boolean): ObjectDocDefinition => ({
 	features: {
 		type: "column",
 		geometry: "point",
+		transform: "identity",
 		...(declared ? { children: true } : {}),
 	},
 	extraKeys: ["children"],

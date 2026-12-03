@@ -28,6 +28,7 @@ import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { createCowObjects } from "../../utils/cowObjects";
 import { moveSelection } from "../../utils/moveSelection";
 import { normalizeRotation } from "../../utils/normalizeRotation";
+import { readSelectionFreedom } from "../../utils/readSelectionFreedom";
 import type { TransformProperty } from "../CanvasActions";
 
 /** The frame the transform handles are drawn around, and how it is reached. */
@@ -318,6 +319,8 @@ const applyStatedSize = (
 		radians,
 		aspectRatio,
 		doKeepProportion,
+		readSelectionFreedom(settledState.objects, settledState.selection.objectIds)
+			.flip,
 	);
 	if (!resizeResult) {
 		return state;
@@ -410,8 +413,10 @@ const applyStatedRotation = (
 };
 
 /**
- * Whether a stated value could be applied at all: the selection carries a frame
- * and the value is one the property takes. Says nothing about whether the frame
+ * Whether a stated value could be applied at all: the selection carries a frame,
+ * the value is one the property takes, and for `rotation` the selection may be
+ * turned (readSelectionFreedom) — so a stated angle on a selection holding an
+ * object never turned records no history entry either. Says nothing about whether the frame
  * already holds the value — which is what the reducer needs to tell apart: a
  * commit of a value the frame holds is the normal end of a typed edit (the
  * preview applied it already) and is recorded, while a value nothing could take
@@ -430,6 +435,12 @@ export const canApplyTransformProperty = (
 		return false;
 	}
 	if ((property === "width" || property === "height") && value <= 0) {
+		return false;
+	}
+	if (
+		property === "rotation" &&
+		!readSelectionFreedom(state.objects, state.selection.objectIds).rotate
+	) {
 		return false;
 	}
 	return resolveTransformTarget(state) !== null;
@@ -452,7 +463,8 @@ export const canApplyTransformProperty = (
  * @param value - World units, `rotation` in degrees; sizes must be finite and above 0
  * @param registries - Per-canvas registries, for the per-shape move / transform / rotate behaviors
  * @returns `state` itself when the selection carries no frame (nothing, or a connector), when the
- *   value is not usable, and when it is the one the frame already has
+ *   value is not usable, when it is the one the frame already has, and for `rotation` on a
+ *   selection that may not be turned (canApplyTransformProperty)
  */
 export const handleTransformPropertyUpdate = (
 	state: CanvasControllerState,

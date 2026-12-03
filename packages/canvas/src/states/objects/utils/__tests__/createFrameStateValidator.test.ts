@@ -199,3 +199,27 @@ describe("createFrameStateValidator extra predicate", () => {
 		expect(called).toBe(false);
 	});
 });
+
+describe("createFrameStateValidator on a type never turned (transform: identity)", () => {
+	const isValid = createFrameStateValidator(
+		features({ transform: "identity" }),
+	);
+	const unturned = { ...validFrame, rotation: 0, scaleX: 1, scaleY: 1 };
+
+	it("accepts the identity transform", () => {
+		expect(isValid(unturned)).toBe(true);
+	});
+
+	it("refuses a state with no transform, as a free type does", () => {
+		expect(isValid(validFrame)).toBe(false);
+	});
+
+	it.each([
+		["a rotation", { rotation: 90 }],
+		["a horizontal flip", { scaleX: -1 }],
+		["a vertical flip", { scaleY: -1 }],
+		["a scale other than 1", { scaleX: 2 }],
+	])("refuses %s", (_label, turn) => {
+		expect(isValid({ ...unturned, ...turn })).toBe(false);
+	});
+});

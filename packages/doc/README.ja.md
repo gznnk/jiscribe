@@ -135,7 +135,7 @@ classDiagram
     class ObjectFeatures {
         +type: ObjectType
         +geometry: GeometryType
-        +transform: boolean
+        +transform: boolean | "free" | "identity"
         +stroke: boolean
         +fill: boolean
     }
@@ -252,7 +252,7 @@ export const CALLOUT_EXTRA_KEYS = [
 
 新しいオブジェクト型を足すには:
 
-1. `ObjectFeatures` を定義し、必要な feature を有効にする（`type` フィールドを含む）。
+1. `ObjectFeatures` を定義し、必要な feature を有効にする（`type` フィールドを含む）。自前の枠を持つ型（geometry が `"rect"` / `"ellipse"` / `"point"`）は `transform` の宣言が必須で、回転・反転する枠なら `"free"`、決して回転・反転しない枠（表）なら `"identity"` にする。組み込み型が今も書いている `true` は `"free"` の旧表記。
 2. `unique symbol` でブランドを宣言する。
 3. `CreateObjectType` で型を生成する。
 

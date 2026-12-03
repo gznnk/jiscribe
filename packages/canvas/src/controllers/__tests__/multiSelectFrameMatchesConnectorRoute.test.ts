@@ -56,7 +56,7 @@ const outlinedShape = (id: string): ObjectState =>
 	({
 		id,
 		type: "outlined",
-		features: { type: "outlined", geometry: "rect" },
+		features: { type: "outlined", geometry: "rect", transform: true },
 		cx: 0,
 		cy: 0,
 		width: 200,

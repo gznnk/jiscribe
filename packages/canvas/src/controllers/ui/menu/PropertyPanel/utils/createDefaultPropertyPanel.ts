@@ -4,6 +4,7 @@ import {
 	hasLabelFill,
 	textStyleKeysOf,
 } from "@jiscribe/doc/model/objects/types/text/TextType";
+import { readTransformMode } from "@jiscribe/doc/model/objects/types/TransformMode";
 
 import { hasSelectedLabelText } from "../../../../utils/hasSelectedLabelText";
 import { PROPERTY_PANEL_SECTIONS } from "../propertyPanelSections";
@@ -24,7 +25,8 @@ import type {
  *
  * @param features - The type's declaration; `transform`, `geometry`, `fill`, `stroke`, `radius`, `arrow` and `text` are read
  * @returns The sections in display order, each labelled with the English wording
- *   its message key carries; the text section leaves the format row out for a
+ *   its message key carries; the layout section leaves the rotation row out for a
+ *   frame never turned (`transform: "identity"`); the text section leaves the format row out for a
  *   type accepting no emphasis field ({@link acceptsTextEmphasisStyle}) and an
  *   alignment row out for a type whose text takes no such field
  *   ({@link textStyleKeysOf}), and a `text: "label"` type (hasLabelFill) gets its
@@ -35,17 +37,21 @@ export const createDefaultPropertyPanel = (
 ): PropertyPanelSection[] => {
 	const sections: PropertyPanelSection[] = [];
 
-	if (features.transform) {
+	const transformMode = readTransformMode(features);
+	if (transformMode !== undefined) {
+		// A frame never turned has no angle to state.
+		const rotationItems: PropertyPanelItem[] =
+			transformMode === "free" ? [{ type: "rotation" }] : [];
 		// A point's box is measured from its content and offers no resize, so
 		// neither a stated size nor the aspect-ratio lock would govern anything;
 		// it still sits and turns somewhere.
 		const items: PropertyPanelItem[] =
 			features.geometry === "point"
-				? [{ type: "position" }, { type: "rotation" }]
+				? [{ type: "position" }, ...rotationItems]
 				: [
 						{ type: "position" },
 						{ type: "size" },
-						{ type: "rotation" },
+						...rotationItems,
 						{ type: "lockAspectRatio" },
 					];
 		sections.push({ ...PROPERTY_PANEL_SECTIONS.layout, items });

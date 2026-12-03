@@ -15,6 +15,19 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Added
 
+- **`ObjectFeatures.transform: "free" | "identity"` (`@jiscribe/doc`).** A type
+  declares whether its frame turns: `"free"` for a frame turned and flipped by
+  its doc (`true` is the older spelling of the same, deprecated and still
+  accepted), `"identity"` for one never turned or flipped, whose doc carries no
+  `rotation` / `flipX` / `flipY` (it keeps `lockAspectRatio`) and whose state is
+  held at rotation 0 / scale 1. A selection holding such an object at any depth
+  offers no rotation knob or field, refuses a rotation gesture and a stated
+  rotation, and stops a resize at the opposite edge instead of flipping;
+  `docOps.setRotation` skips such an object into `ignoredIds` and refuses a
+  group holding one, naming it. `readTransformMode` reads the declaration (every
+  reader goes through it, `"identity"` being truthy), `collectTransformKeys` gives
+  the transform fields a doc of the type may carry, and `TransformMode` names the
+  two modes.
 - **`isEmptyRichText` from `@jiscribe/doc`.** Whether a `RichText` holds no
   character (`""`, `[]`, or runs whose texts are all empty) without building the
   flattened string; a lone `"\n"` is not empty.
@@ -520,6 +533,20 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Changed
 
+- **Breaking: a table is no longer turned or flipped.** The table declares
+  `transform: "identity"`: it has no rotation knob or field, a selection holding
+  one (a group holding one included) is neither turned nor flipped, and an edge
+  dragged past the opposite one stops at the narrowest grid. A file's
+  `rotation` / `flipX` / `flipY` on a table are dropped on load with a warning;
+  the table's `x` / `y` are read as its unturned top-left, so a table that was
+  turned or flipped lands shifted. A turned group holding a table loads turned,
+  and nothing sets it back (no knob, no field, `setRotation` refuses the group);
+  ungrouping is the way out. The schema's `TableDoc` loses the three fields.
+- **Breaking: a type with a frame of its own must declare `features.transform`.**
+  A type of geometry `"rect"`, `"ellipse"` or `"point"` declaring neither
+  `"free"` (or `true`) nor `"identity"` is refused when the definitions are
+  resolved, in the parser and in `<Canvas>` alike — a plugin's type and a host's
+  own `presetDefinitions` entry both. No shipped type changes behaviour by it.
 - **Breaking: a plugin's type can no longer declare `geometry: "none"`.** A
   type with no box of its own takes it from the children it holds, which only a
   built-in type can (`ObjectFeatures.children`); such a plugin is refused when
@@ -968,6 +995,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Removed
 
+- **Breaking: `ObjectTransformHandles.rotate` (`@jiscribe/canvas`) is gone.**
+  Whether the rotation knob is drawn follows the selection: it is drawn unless
+  the selection holds a type declaring `features.transform: "identity"`.
 - **Breaking: `calcOutsideBoxTextRegion` (`@jiscribe/doc`) and
   `BELOW_LABEL_STYLE_DEFAULTS` (`@jiscribe/canvas-sdk`) are gone.** A shape
   placing a label sized from its own text off the box declares

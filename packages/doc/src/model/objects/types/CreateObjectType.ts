@@ -53,6 +53,25 @@ type TextDocByType = {
 	pathLabel: object;
 };
 
+/**
+ * The doc-side transform fields each declaration contributes (see
+ * ObjectFeatures.transform): all of TransformDoc for a frame turned and flipped,
+ * the aspect lock alone for one never turned, nothing for a type without one.
+ */
+type TransformDocByMode = {
+	free: TransformDoc;
+	identity: Pick<TransformDoc, "lockAspectRatio">;
+	none: object;
+};
+
+/** The doc's transform fields, picked the way readTransformMode reads the declaration. */
+type TransformDocOf<T extends ObjectFeatures> =
+	TransformDocByMode[T["transform"] extends true | "free"
+		? "free"
+		: T["transform"] extends "identity"
+			? "identity"
+			: "none"];
+
 /** Text fields of a doc, picked by the type's declared text feature. */
 type TextDoc<T extends ObjectFeatures> =
 	TextDocByType[T["text"] extends undefined ? "none" : NonNullable<T["text"]>];
@@ -91,7 +110,7 @@ export type CreateObjectType<
 	P = object,
 > = Prettify<
 	ObjectDoc & { type: T["type"] } & GeometryDoc<T> &
-		(T["transform"] extends true ? TransformDoc : object) &
+		TransformDocOf<T> &
 		(T["stroke"] extends true ? StrokeStyleDoc : object) &
 		(T["fill"] extends true ? FillStyleDoc : object) &
 		(T["radius"] extends true ? RadiusStyleDoc : object) &

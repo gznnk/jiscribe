@@ -33,7 +33,7 @@ describe("readChildren", () => {
 		const definitions = resolveDocDefinitions({
 			presetDefinitions: {
 				card: {
-					features: { type: "card", geometry: "rect" },
+					features: { type: "card", geometry: "rect", transform: true },
 					extraKeys: ["children"],
 					validateDoc: () => [],
 				},

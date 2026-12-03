@@ -43,7 +43,9 @@ type GeometryState<T extends ObjectFeatures> =
  *
  * Key differences from CreateObjectType (Doc):
  * - Uses Frame instead of Rect/Ellipse (runtime representation)
- * - Uses TransformState instead of TransformDoc (pre-computed transform with UI properties)
+ * - Uses TransformState instead of TransformDoc (pre-computed transform with UI properties),
+ *   for an `"identity"` transform as for a `"free"` one: the state of a frame never turned
+ *   carries the transform all the same, held at rotation 0 / scale 1
  * - Includes Brand to prevent direct assignment from/to Doc types
  * - Mixes in the same TextStyleState for the text shapes ("body" / "label" /
  *   "innerLabel" / "slots"), the state having one normal form regardless of how the doc spells
@@ -77,7 +79,9 @@ export type CreateObjectState<
 	P = object,
 > = Prettify<
 	ObjectState & { type: T["type"] } & GeometryState<T> &
-		(T["transform"] extends true ? TransformState : object) &
+		(T["transform"] extends true | "free" | "identity"
+			? TransformState
+			: object) &
 		(T["stroke"] extends true ? StrokeStyleState : object) &
 		(T["fill"] extends true ? FillStyleState : object) &
 		(T["radius"] extends true ? RadiusStyleState : object) &

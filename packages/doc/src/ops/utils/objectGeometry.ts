@@ -461,7 +461,8 @@ const rotateGroup = (
  * @param object - Mutated in place, and so are a group's members
  * @param rotation - Degrees within [0, 360), as requireRotationDegrees returns; 0 removes the property
  * @param definitions - Type table `features.transform`, `features.geometry` and a declared box are read from
- * @returns Whether the angle was written; false for a type without `features.transform`, left untouched
+ * @returns Whether the angle was written; false for a type taking no rotation (acceptsRotation: no
+ *   transform, or `transform: "identity"`), left untouched
  */
 export const rotateObject = (
 	object: ObjectRecord,

@@ -13,7 +13,12 @@ import { checkSemantics as checkSemanticsWithRegistry } from "../checkSemantics"
 // connectable checks read the registry's features, so register a minimal set for tests.
 const noopValidate = () => [];
 const features = (type: string, connectable: boolean): ObjectFeatures =>
-	({ type, geometry: "rect", connectable }) as unknown as ObjectFeatures;
+	({
+		type,
+		geometry: "rect",
+		transform: true,
+		connectable,
+	}) as unknown as ObjectFeatures;
 
 const mockRegistry = createDocValidatorRegistry({
 	presetDefinitions: {

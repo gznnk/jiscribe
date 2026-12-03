@@ -2,6 +2,10 @@ import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
 import type { TransformDoc } from "@jiscribe/doc/model/objects/base/TransformDoc";
 import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
 import {
+	readTransformMode,
+	type TransformMode,
+} from "@jiscribe/doc/model/objects/types/TransformMode";
+import {
 	roundDocEllipse,
 	roundDocRect,
 } from "@jiscribe/doc/rules/rounding/roundDocNumbers";
@@ -28,6 +32,46 @@ import type { TransformState } from "./TransformState";
 import { pick } from "../utils/stylePassthrough";
 
 /**
+ * The transform state a doc maps to under its type's mode: a frame never turned
+ * reads the aspect lock alone, whatever turn or flip the doc writes.
+ */
+const mapTransformDocByMode = (
+	mode: TransformMode | undefined,
+	transformDoc: TransformDoc,
+): Partial<TransformState> => {
+	switch (mode) {
+		case "free":
+			return mapTransformDocToState(transformDoc);
+		case "identity":
+			return mapTransformDocToState({
+				lockAspectRatio: transformDoc.lockAspectRatio,
+			});
+		default:
+			return {};
+	}
+};
+
+/** The transform fields a state writes back under its type's mode; none that turn a frame never turned. */
+const mapTransformStateByMode = (
+	mode: TransformMode | undefined,
+	transformState: TransformState,
+): Partial<TransformDoc> => {
+	switch (mode) {
+		case "free":
+			return mapTransformStateToDoc(transformState);
+		case "identity":
+			return mapTransformStateToDoc({
+				rotation: 0,
+				scaleX: 1,
+				scaleY: 1,
+				lockAspectRatio: transformState.lockAspectRatio,
+			});
+		default:
+			return {};
+	}
+};
+
+/**
  * Generates a Doc↔State mapper from `features` for Frame-family objects: the ones
  * whose State is a box with a transform that their Doc spells out as well, as a
  * rect or as an ellipse (geometry: "rect" | "ellipse").
@@ -38,6 +82,9 @@ import { pick } from "../utils/stylePassthrough";
  * immediately; such a type measures its content in its own `toState` instead
  * (`TextMapper`), which is also what keeps a state that never reaches the
  * derivation pass from reading as a shape with no extent.
+ *
+ * A type never turned (`transform: "identity"`) gets the identity transform in its State
+ * and writes no `rotation` / `flipX` / `flipY` to its Doc, only `lockAspectRatio`.
  *
  * The differences between Doc and State are the geometry, the transform, and the text
  * group (whose styling sits flat on a root-form Doc but inside each slot in the State).
@@ -79,6 +126,7 @@ export const createFrameMapper = <
 ): ObjectMapperType<TDoc, TState> => {
 	const isEllipse = features.geometry === "ellipse";
 	const passthroughKeys = [...collectStyleKeys(features), ...extraKeys];
+	const transformMode = readTransformMode(features);
 
 	return {
 		toState: (doc) => {
@@ -100,9 +148,10 @@ export const createFrameMapper = <
 			const frame: Frame = isEllipse
 				? convertEllipseToFrame(doc as unknown as Ellipse)
 				: convertRectToFrame(autoHeight ? { ...rect, height: 0 } : rect);
-			const transform: Partial<TransformState> = features.transform
-				? mapTransformDocToState(doc as unknown as TransformDoc)
-				: {};
+			const transform = mapTransformDocByMode(
+				transformMode,
+				doc as unknown as TransformDoc,
+			);
 			return {
 				...ObjectMapper.toState(doc),
 				...pick(doc as unknown as Record<string, unknown>, passthroughKeys),
@@ -128,9 +177,10 @@ export const createFrameMapper = <
 			if (features.geometry === "rect" && state.autoHeight === true) {
 				delete (geometry as Partial<Rect>).height;
 			}
-			const transform: Partial<TransformDoc> = features.transform
-				? mapTransformStateToDoc(state as unknown as TransformState)
-				: {};
+			const transform = mapTransformStateByMode(
+				transformMode,
+				state as unknown as TransformState,
+			);
 			return {
 				...ObjectMapper.toDoc(state),
 				...pick(state as unknown as Record<string, unknown>, passthroughKeys),

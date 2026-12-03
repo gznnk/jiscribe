@@ -40,6 +40,7 @@ import {
 	isSingleBodyText,
 } from "@jiscribe/doc/model/objects/types/text/TextType";
 import { isVerticalAlign } from "@jiscribe/doc/model/objects/types/text/VerticalAlign";
+import type { TransformMode } from "@jiscribe/doc/model/objects/types/TransformMode";
 import { isAutoColor } from "@jiscribe/doc/model/objects/utils/autoColor";
 import {
 	OPACITY_MAX,
@@ -149,6 +150,28 @@ export const isValidColorValue = (value: unknown): boolean =>
 /** Validates TransformState (rotation / scaleX / scaleY are numbers). */
 export const isValidTransformState = (o: StateRecord): boolean =>
 	isTransformState(o);
+
+/**
+ * Validates the transform group the way the type declares it
+ * (readTransformMode): none to check for a type without one, any
+ * TransformState for `"free"`, and for `"identity"` only rotation 0 / scaleX 1 /
+ * scaleY 1, so a pasted or synced state cannot bring a turn or a flip in.
+ *
+ * @param o - The state, read as a plain record
+ * @param mode - The type's readTransformMode; undefined accepts anything, there being no group to check
+ */
+export const isValidDeclaredTransformState = (
+	o: StateRecord,
+	mode: TransformMode | undefined,
+): boolean => {
+	if (mode === undefined) {
+		return true;
+	}
+	return (
+		isTransformState(o) &&
+		(mode === "free" || (o.rotation === 0 && o.scaleX === 1 && o.scaleY === 1))
+	);
+};
 
 /**
  * How one field's value is checked at the paste boundary: true when the value is

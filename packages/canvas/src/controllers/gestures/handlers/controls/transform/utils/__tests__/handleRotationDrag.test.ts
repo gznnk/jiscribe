@@ -350,4 +350,46 @@ describe("handleRotationDrag", () => {
 			).toBe(state);
 		});
 	});
+
+	describe("a selection holding a type never turned (transform: identity)", () => {
+		const unturned = (id: string, cx: number, cy: number): ObjectState =>
+			({
+				...makeRect(id, cx, cy),
+				type: "grid",
+				features: { type: "grid", geometry: "point", transform: "identity" },
+			}) as unknown as ObjectState;
+
+		it("leaves a single one as it was", () => {
+			const state = makeState({ "grid-1": unturned("grid-1", 50, 25) }, [
+				"grid-1",
+			]);
+
+			expect(
+				handleRotationDrag(
+					state,
+					makeDragEvent({ x: 100, y: 125 }),
+					registries,
+				),
+			).toBe(state);
+		});
+
+		it("leaves a group holding one as it was, turning none of its members", () => {
+			const state = makeState(
+				{
+					grp: makeGroup("grp", ["grid-1", "rect-a"], 50, 25),
+					"grid-1": unturned("grid-1", 30, 25),
+					"rect-a": makeRect("rect-a", 70, 25, 10, 10),
+				},
+				["grp"],
+			);
+
+			expect(
+				handleRotationDrag(
+					state,
+					makeDragEvent({ x: 100, y: 125 }),
+					registries,
+				),
+			).toBe(state);
+		});
+	});
 });

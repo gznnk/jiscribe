@@ -49,7 +49,7 @@ const frameObj = (
 	({
 		id,
 		type,
-		features: { type, geometry: "rect" },
+		features: { type, geometry: "rect", transform: true },
 		cx: 0,
 		cy: 0,
 		width,

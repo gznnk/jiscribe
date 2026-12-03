@@ -41,7 +41,7 @@ const band = (): ObjectState =>
 	({
 		id: "b1",
 		type: "band",
-		features: { type: "band", geometry: "rect" },
+		features: { type: "band", geometry: "rect", transform: true },
 		cx: 100,
 		cy: 100,
 		width: 40,
@@ -122,7 +122,12 @@ const tippedPlugin: CanvasPlugin = {
 	id: "tipped-plugin",
 	objects: {
 		tipped: defineObject({
-			features: { type: "tipped", geometry: "rect", connectable: true },
+			features: {
+				type: "tipped",
+				geometry: "rect",
+				transform: true,
+				connectable: true,
+			},
 			validateDoc: () => [],
 			factory: createFrameObjectFactory({
 				type: "tipped",

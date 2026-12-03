@@ -425,6 +425,50 @@ describe("canvasReducer / TRANSFORM_PROPERTY_UPDATE", () => {
 		});
 	});
 
+	describe("a selection holding a type never turned (transform: identity)", () => {
+		/** rect-1 declared never turned, the way a table is. */
+		const asUnturned = (
+			state: CanvasControllerState,
+		): CanvasControllerState => {
+			const rect = state.objects["rect-1"];
+			return {
+				...state,
+				objects: {
+					...state.objects,
+					"rect-1": {
+						...rect,
+						features: { ...rect.features, transform: "identity" },
+					} as ObjectState,
+				},
+			};
+		};
+
+		it("refuses a stated rotation of the object, recording nothing", () => {
+			const unturned = asUnturned(singleRectState());
+
+			const next = update(unturned, "rotation", 30);
+
+			expect(frameOf(next, "rect-1").rotation).toBe(0);
+			expect(next.history.past).toHaveLength(unturned.history.past.length);
+		});
+
+		it("refuses one of a group holding it, turning none of the members", () => {
+			const grouped = groupedState();
+			const unturned = asUnturned(grouped);
+
+			const next = update(unturned, "rotation", 30);
+
+			expect(next.history.past).toHaveLength(unturned.history.past.length);
+			expect(frameOf(next, "rect-2").rotation).toBe(0);
+		});
+
+		it("still takes a stated width", () => {
+			const next = update(asUnturned(singleRectState()), "width", 30);
+
+			expect(frameOf(next, "rect-1")).toMatchObject({ width: 30, scaleX: 1 });
+		});
+	});
+
 	describe("the map it hands back", () => {
 		it("is a plain record for a preview and a commit alike", () => {
 			// The edit writes through a copy-on-write view and this route bypasses

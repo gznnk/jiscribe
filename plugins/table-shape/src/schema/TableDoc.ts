@@ -17,6 +17,10 @@ import type { Prettify } from "../../../../packages/utility-types/src";
  * and the height the resolved row heights summed (see calcTableLayout), so a
  * stored pair could only ever disagree with them.
  *
+ * `transform: "identity"` — a table is never turned or flipped: the doc carries
+ * no `rotation` / `flipX` / `flipY`, and a selection holding one is neither
+ * turned nor flipped (ObjectFeatures.transform).
+ *
  * `fill: true` — a table has a background of its own, as every frame shape
  * does, and it is what a cell with no `fill` shows. A cell's own `fill`
  * (see {@link TableCell}) paints over it.
@@ -29,7 +33,7 @@ import type { Prettify } from "../../../../packages/utility-types/src";
 export const TableFeatures = {
 	type: "table",
 	geometry: "point",
-	transform: true,
+	transform: "identity",
 	stroke: true,
 	fill: true,
 	text: "slots",

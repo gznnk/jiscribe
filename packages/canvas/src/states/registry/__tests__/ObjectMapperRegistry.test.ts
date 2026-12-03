@@ -115,4 +115,78 @@ describe("ObjectMapperRegistry", () => {
 
 		expect(registry.toState(groupDoc)).toMatchObject({ childIds: [] });
 	});
+
+	describe('on a type never turned (transform: "identity")', () => {
+		const UnturnedFeatures = {
+			...RectFeatures,
+			transform: "identity",
+		} as const;
+		// The rect's own mapper, which reads and writes a turn: what the guard holds
+		// is a mapper that does not know the type is never turned.
+		const register = (toState = rectToState) => {
+			const registry = createObjectMapperRegistry();
+			registry.register(
+				"rect",
+				{ toState, toDoc: rectToDoc },
+				UnturnedFeatures,
+			);
+			return registry;
+		};
+		const turnedDoc = {
+			...rectDoc,
+			rotation: 180,
+			flipX: true,
+			flipY: true,
+		} as unknown as RectDoc;
+
+		it("hands the type's mapper a doc without the turn and holds the state unturned", () => {
+			const seen: RectDoc[] = [];
+			const registry = register((doc) => {
+				seen.push(doc);
+				return rectToState(doc);
+			});
+
+			const state = registry.toState(turnedDoc);
+
+			expect(seen[0]).not.toHaveProperty("rotation");
+			expect(seen[0]).not.toHaveProperty("flipX");
+			expect(seen[0]).not.toHaveProperty("flipY");
+			expect(state).toMatchObject({ rotation: 0, scaleX: 1, scaleY: 1 });
+		});
+
+		it("passes a doc carrying none of the three through as the same object", () => {
+			const seen: RectDoc[] = [];
+			const registry = register((doc) => {
+				seen.push(doc);
+				return rectToState(doc);
+			});
+			const plainDoc = {
+				id: "rect-1",
+				type: "rect",
+				x: 0,
+				y: 0,
+				width: 100,
+				height: 60,
+			} as unknown as RectDoc;
+
+			registry.toState(plainDoc);
+
+			expect(seen[0]).toBe(plainDoc);
+		});
+
+		it("writes back none of the three, even from a turned state", () => {
+			const registry = register();
+			const state = registry.toState(rectDoc);
+
+			const doc = registry.toDoc({
+				...state,
+				rotation: 90,
+				scaleX: -1,
+			} as typeof state);
+
+			expect(doc).not.toHaveProperty("rotation");
+			expect(doc).not.toHaveProperty("flipX");
+			expect(doc).not.toHaveProperty("flipY");
+		});
+	});
 });
