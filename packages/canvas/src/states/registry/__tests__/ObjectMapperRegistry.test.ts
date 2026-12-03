@@ -117,37 +117,36 @@ describe("ObjectMapperRegistry", () => {
 		expect(registry.toState(groupDoc)).toMatchObject({ childIds: [] });
 	});
 
-	describe("a frame type never turned, mapped by createFrameMapper", () => {
-		const PlateFeatures = {
-			type: "rect",
-			geometry: "rect",
+	describe('on a type never turned (transform: "identity")', () => {
+		const UnturnedFeatures = {
+			...RectFeatures,
 			transform: "identity",
 		} as const;
-		const registry = createObjectMapperRegistry();
-		registry.register("rect", createFrameMapper(PlateFeatures), PlateFeatures);
-		const turnedPlate = {
-			...rectDoc,
-			rotation: 90,
-			flipX: true,
-			lockAspectRatio: true,
-		} as unknown as RectDoc;
+		const turnedDoc = { ...rectDoc, rotation: 90 } as unknown as RectDoc;
 
-		it("holds the state unturned and keeps the aspect lock in it", () => {
-			expect(registry.toState(turnedPlate)).toMatchObject({
-				rotation: 0,
-				scaleX: 1,
-				scaleY: 1,
-				lockAspectRatio: true,
-			});
+		it("refuses a state its mapper left turned, rather than correcting it", () => {
+			const registry = createObjectMapperRegistry();
+			// The rect's own mapper reads a turn: a mapper that does not hold the identity.
+			registry.register(
+				"rect",
+				{ toState: rectToState, toDoc: rectToDoc },
+				UnturnedFeatures,
+			);
+
+			expect(() => registry.toState(turnedDoc)).toThrow(
+				/off rotation 0 \/ scaleX 1 \/ scaleY 1/,
+			);
 		});
 
-		it("writes the aspect lock back and nothing that turns", () => {
-			const doc = registry.toDoc(registry.toState(turnedPlate));
+		it("takes the state of a mapper that holds it", () => {
+			const registry = createObjectMapperRegistry();
+			registry.register(
+				"rect",
+				createFrameMapper(UnturnedFeatures),
+				UnturnedFeatures,
+			);
 
-			expect(doc).toMatchObject({ lockAspectRatio: true });
-			expect(doc).not.toHaveProperty("rotation");
-			expect(doc).not.toHaveProperty("flipX");
-			expect(doc).not.toHaveProperty("flipY");
+			expect(registry.toState(turnedDoc)).toMatchObject({ rotation: 0 });
 		});
 	});
 });

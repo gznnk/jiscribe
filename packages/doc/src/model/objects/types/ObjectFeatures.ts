@@ -26,7 +26,8 @@ export type ObjectFeatures = {
 	 *   is neither turned nor flipped. The canvas's transform mapping
 	 *   (`mapTransformDocToState`) yields that state whatever a doc says; a type
 	 *   whose mapper maps the transform itself must do the same — read no turn or
-	 *   flip from the doc and return rotation 0 / scaleX 1 / scaleY 1.
+	 *   flip from the doc and return rotation 0 / scaleX 1 / scaleY 1 — and the
+	 *   canvas refuses a state that is not.
 	 * - omitted (`false` is the same): no transform at all, doc or state.
 	 *
 	 * A type of geometry `"rect"`, `"ellipse"` or `"point"` must declare

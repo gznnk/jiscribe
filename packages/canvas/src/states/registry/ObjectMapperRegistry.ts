@@ -1,10 +1,21 @@
 import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
 import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
 import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
+import { readTransformMode } from "@jiscribe/doc/model/objects/types/TransformMode";
 import { holdsChildren } from "@jiscribe/doc/rules/tree/holdsChildren";
 
 import type { ObjectMapperType } from "../objects/base/MapperTypes";
 import type { ObjectState } from "../objects/base/ObjectState";
+
+/** Whether a state carries the transform of a frame neither turned nor flipped. */
+const isAtIdentityTransform = (state: ObjectState): boolean => {
+	const { rotation, scaleX, scaleY } = state as ObjectState & {
+		rotation?: unknown;
+		scaleX?: unknown;
+		scaleY?: unknown;
+	};
+	return rotation === 0 && scaleX === 1 && scaleY === 1;
+};
 
 type MapperEntry = {
 	toState: (doc: ObjectDoc) => ObjectState;
@@ -17,8 +28,10 @@ export class ObjectMapperRegistry {
 
 	/**
 	 * Registers a type's mapper, wrapped so every path to state stamps the type's
-	 * descriptor on the state and refuses `childIds` on a type not declaring
-	 * children.
+	 * descriptor on the state, refuses `childIds` on a type not declaring children,
+	 * and refuses a state off rotation 0 / scale 1 from a type never turned
+	 * (`transform: "identity"`). The last is a check, not a correction: holding
+	 * the identity is the mapper's (mapTransformDocToState does it).
 	 *
 	 * @param type - The doc's `type` the mapper is looked up by
 	 * @param mapper - The type's own mapper; its `toState` must return a fresh object
@@ -30,6 +43,7 @@ export class ObjectMapperRegistry {
 		features: ObjectFeatures,
 	): void {
 		const isParentType = holdsChildren(features);
+		const isIdentity = readTransformMode(features) === "identity";
 		this.entries.set(type, {
 			// Stamp the type's declaration descriptor onto every state (as a shared
 			// reference, never a copy) so consumers can read per-type specs from the
@@ -43,6 +57,11 @@ export class ObjectMapperRegistry {
 				if (!isParentType && "childIds" in state) {
 					throw new Error(
 						`Mapper for object type '${type}' returned a state with "childIds", which only a type declaring features.children may hold`,
+					);
+				}
+				if (isIdentity && !isAtIdentityTransform(state)) {
+					throw new Error(
+						`Mapper for object type '${type}' returned a state off rotation 0 / scaleX 1 / scaleY 1, which a type declaring features.transform "identity" must hold whatever its doc says (mapTransformDocToState does)`,
 					);
 				}
 				state.features = features;

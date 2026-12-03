@@ -21,7 +21,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   accepted), `"identity"` for one never turned or flipped, whose doc carries no
   `rotation` / `flipX` / `flipY` (it keeps `lockAspectRatio`) and whose state is
   at rotation 0 / scale 1: the canvas's transform mapping yields it whatever a
-  doc says, and a type mapping the transform itself must do the same. A selection holding such an object at any depth
+  doc says, and a type mapping the transform itself must do the same (the
+  canvas throws on a state that is not). A selection holding such an object at any depth
   offers no rotation knob or field, refuses a rotation gesture and a stated
   rotation, and stops a resize at the opposite edge instead of flipping;
   `docOps.setRotation` skips such an object into `ignoredIds` and refuses a

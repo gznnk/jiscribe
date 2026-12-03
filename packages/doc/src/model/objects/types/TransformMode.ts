@@ -9,14 +9,6 @@ import { exhaustiveKeysOf } from "../utils/exhaustiveKeys";
  */
 export type TransformMode = "free" | "identity";
 
-/**
- * The fields that turn or flip a frame, which a type of mode `"identity"` never
- * carries in its doc: TransformDoc less `lockAspectRatio`.
- */
-export const TURN_AND_FLIP_KEYS = exhaustiveKeysOf<
-	Omit<TransformDoc, "lockAspectRatio">
->()(["rotation", "flipX", "flipY"] as const);
-
 /** The TransformDoc fields an `"identity"` type keeps: the aspect lock alone. */
 const IDENTITY_TRANSFORM_KEYS = exhaustiveKeysOf<
 	Pick<TransformDoc, "lockAspectRatio">

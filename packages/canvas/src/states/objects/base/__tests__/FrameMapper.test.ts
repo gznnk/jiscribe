@@ -221,3 +221,41 @@ describe("mapper factories reject a features / Doc / State mismatch", () => {
 		expect(true).toBe(true);
 	});
 });
+
+describe('createFrameMapper on a type never turned (transform: "identity")', () => {
+	const PlateFeatures = {
+		type: "rect",
+		geometry: "rect",
+		transform: "identity",
+	} as const;
+	const mapper = createFrameMapper(PlateFeatures);
+	const turnedPlate = {
+		id: "plate-1",
+		type: "rect",
+		x: 0,
+		y: 0,
+		width: 100,
+		height: 60,
+		rotation: 90,
+		flipX: true,
+		lockAspectRatio: true,
+	} as unknown as RectDoc;
+
+	it("maps to an unturned state and keeps the aspect lock in it", () => {
+		expect(mapper.toState(turnedPlate)).toMatchObject({
+			rotation: 0,
+			scaleX: 1,
+			scaleY: 1,
+			lockAspectRatio: true,
+		});
+	});
+
+	it("writes the aspect lock back and nothing that turns", () => {
+		const doc = mapper.toDoc(mapper.toState(turnedPlate));
+
+		expect(doc).toMatchObject({ lockAspectRatio: true });
+		expect(doc).not.toHaveProperty("rotation");
+		expect(doc).not.toHaveProperty("flipX");
+		expect(doc).not.toHaveProperty("flipY");
+	});
+});
