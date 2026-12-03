@@ -90,7 +90,7 @@
 		"typescript": "catalog:",
 		"vite": "catalog:",
 		"vitest": "catalog:",
-		"ws": "^8.21.3",
+		"ws": "^8.23.1",
 		"zod": "catalog:"
 	}
 }
