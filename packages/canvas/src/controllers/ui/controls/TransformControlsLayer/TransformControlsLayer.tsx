@@ -1,5 +1,5 @@
 import { isTransformedFrame } from "@jiscribe/geometry";
-import { memo, useMemo } from "react";
+import { memo } from "react";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
@@ -47,10 +47,6 @@ const TransformControlsLayerComponent: React.FC<
 }) => {
 	const registries = useCanvasRegistries();
 	const selectedIds = selection.objectIds;
-	const { rotate: rotatable } = useMemo(
-		() => readSelectionFreedom(objects, selectedIds),
-		[objects, selectedIds],
-	);
 
 	// Do not render controls while text editing
 	if (isTextEditing) {
@@ -95,6 +91,9 @@ const TransformControlsLayerComponent: React.FC<
 
 		const handles = registries.objectTransformHandles.resolve(selectedObject);
 		const { resize } = resolveTransformHandles(handles);
+		// Read only once the frame is to be drawn, past every early return above
+		// (a text edit, a move drag).
+		const { rotate: rotatable } = readSelectionFreedom(objects, selectedIds);
 		if (!resize && !rotatable) {
 			return null;
 		}
@@ -116,7 +115,7 @@ const TransformControlsLayerComponent: React.FC<
 			<TransformControls
 				frame={multiSelectGroup}
 				zoom={zoom}
-				rotatable={rotatable}
+				rotatable={readSelectionFreedom(objects, selectedIds).rotate}
 			/>
 		);
 	}

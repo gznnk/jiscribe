@@ -7,6 +7,7 @@ import type { RectDoc } from "@jiscribe/doc/model/objects/primitives/RectDoc";
 import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
 import { describe, it, expect } from "vitest";
 
+import { createFrameMapper } from "../../objects/base/FrameMapper";
 import {
 	groupToDoc,
 	groupToState,
@@ -184,6 +185,40 @@ describe("ObjectMapperRegistry", () => {
 				scaleX: -1,
 			} as typeof state);
 
+			expect(doc).not.toHaveProperty("rotation");
+			expect(doc).not.toHaveProperty("flipX");
+			expect(doc).not.toHaveProperty("flipY");
+		});
+	});
+
+	describe("a frame type never turned, mapped by createFrameMapper", () => {
+		const PlateFeatures = {
+			type: "rect",
+			geometry: "rect",
+			transform: "identity",
+		} as const;
+		const registry = createObjectMapperRegistry();
+		registry.register("rect", createFrameMapper(PlateFeatures), PlateFeatures);
+		const turnedPlate = {
+			...rectDoc,
+			rotation: 90,
+			flipX: true,
+			lockAspectRatio: true,
+		} as unknown as RectDoc;
+
+		it("holds the state unturned and keeps the aspect lock in it", () => {
+			expect(registry.toState(turnedPlate)).toMatchObject({
+				rotation: 0,
+				scaleX: 1,
+				scaleY: 1,
+				lockAspectRatio: true,
+			});
+		});
+
+		it("writes the aspect lock back and nothing that turns", () => {
+			const doc = registry.toDoc(registry.toState(turnedPlate));
+
+			expect(doc).toMatchObject({ lockAspectRatio: true });
 			expect(doc).not.toHaveProperty("rotation");
 			expect(doc).not.toHaveProperty("flipX");
 			expect(doc).not.toHaveProperty("flipY");

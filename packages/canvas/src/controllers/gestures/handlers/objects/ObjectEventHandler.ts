@@ -36,6 +36,7 @@ import { claimDrag } from "../../../utils/claimDrag";
 import { closeStencilPopups } from "../../../utils/closeStencilPopups";
 import { commitEditIfChanged } from "../../../utils/commitEdit";
 import { moveSelection } from "../../../utils/moveSelection";
+import { readSelectionFreedom } from "../../../utils/readSelectionFreedom";
 import type {
 	CanvasEvent,
 	GestureHandler,
@@ -386,6 +387,10 @@ function handleObjectDragStart(
 				selectedIdsWithDescendants: buildSelectedIdsWithDescendants(
 					selectedIds,
 					startSnapshot.objects,
+				),
+				selectionFreedom: readSelectionFreedom(
+					startSnapshot.objects,
+					selectedIds,
 				),
 			},
 		},

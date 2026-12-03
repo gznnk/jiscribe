@@ -20,6 +20,7 @@ import { createInertDrag } from "../../utils/createInertDrag";
 import type { Gesture } from "../recognizer/GestureRecognizerTypes";
 import type { CanvasEvent, EventType } from "../registry/GestureHandlerTypes";
 import { calcSnapCandidates } from "./utils/snap/calcSnapCandidates";
+import { readSelectionFreedom } from "../../utils/readSelectionFreedom";
 import { ZOOM } from "../../utils/zoom";
 
 /**
@@ -167,6 +168,11 @@ export const handleGesture = (
 			state.objects,
 		);
 
+		const selectionFreedom = readSelectionFreedom(
+			state.objects,
+			state.selection.objectIds,
+		);
+
 		// Flatten keyPoints into per-object root-level bboxes (groups = union of children),
 		// so the marquee drag hot path never recomputes bboxes per frame (issue #124).
 		const bboxes = buildObjectBBoxes(state.objects, keyPoints);
@@ -178,6 +184,7 @@ export const handleGesture = (
 			snapCandidates,
 			selectedIds: state.selection.objectIds,
 			selectedIdsWithDescendants,
+			selectionFreedom,
 			multiSelectGroup: state.multiSelectGroup,
 			viewport: state.viewport,
 		};

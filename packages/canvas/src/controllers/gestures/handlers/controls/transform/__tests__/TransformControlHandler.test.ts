@@ -6,6 +6,7 @@ import { MIN_GROUP_DIMENSION } from "../../../../../../states/utils/groupDimensi
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import { createTestRegistries } from "../../../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../../../selection/__tests__/support/selectionOf";
+import { readSelectionFreedom } from "../../../../../utils/readSelectionFreedom";
 import type { CanvasEvent } from "../../../../registry/GestureHandlerTypes";
 import { TransformControlHandler } from "../TransformControlHandler";
 
@@ -84,6 +85,7 @@ const makeGroupResizeState = (): CanvasControllerState => {
 				snapCandidates: { x: [], y: [] },
 				selection: selectionOf(["g"]),
 				selectedIdsWithDescendants: new Set(["g", "a"]),
+				selectionFreedom: readSelectionFreedom(objects, ["g"]),
 				multiSelectGroup: null,
 				viewport,
 			},
@@ -114,6 +116,7 @@ const makeDragState = (): CanvasControllerState => {
 				snapCandidates: null,
 				selection: selectionOf(["rect-1"]),
 				selectedIdsWithDescendants: new Set(["rect-1"]),
+				selectionFreedom: readSelectionFreedom({ "rect-1": rect }, ["rect-1"]),
 				multiSelectGroup: null,
 				viewport: { minX: 0, minY: 0, width: 800, height: 600, zoom: 1 },
 			},
@@ -339,6 +342,9 @@ describe("TransformControlHandler", () => {
 				startSnapshot: {
 					...state.drag?.startSnapshot,
 					objects: { "rect-1": grid },
+					selectionFreedom: readSelectionFreedom({ "rect-1": grid }, [
+						"rect-1",
+					]),
 				},
 			} as CanvasControllerState["drag"];
 
@@ -386,6 +392,10 @@ describe("TransformControlHandler", () => {
 						snapCandidates: null,
 						selection: selectionOf(["rect-1", "grid-1"]),
 						selectedIdsWithDescendants: new Set(["rect-1", "grid-1"]),
+						selectionFreedom: readSelectionFreedom(objects, [
+							"rect-1",
+							"grid-1",
+						]),
 						multiSelectGroup,
 						viewport,
 					},
@@ -411,5 +421,38 @@ describe("TransformControlHandler", () => {
 				scaleY: 1,
 			});
 		});
+	});
+
+	it("reads whether it may flip from the drag's start, not from the objects each move", () => {
+		// Free objects under a snapshot saying no: a handler deciding per move
+		// from the objects would flip.
+		const state = makeDragState();
+		const stopped = {
+			...state,
+			drag: {
+				...state.drag,
+				startSnapshot: {
+					...state.drag?.startSnapshot,
+					selectionFreedom: { rotate: false, flip: false },
+				},
+			},
+		} as CanvasControllerState;
+
+		const next = new TransformControlHandler().handle(
+			stopped,
+			makeDragEvent(-200, -200),
+			registries,
+		);
+
+		expect(
+			next.objects["rect-1"] as unknown as { scaleX: number },
+		).toMatchObject({ scaleX: 1 });
+		expect(
+			new TransformControlHandler().handle(
+				state,
+				makeDragEvent(-200, -200),
+				registries,
+			).objects["rect-1"] as unknown as { scaleX: number },
+		).toMatchObject({ scaleX: -1 });
 	});
 });

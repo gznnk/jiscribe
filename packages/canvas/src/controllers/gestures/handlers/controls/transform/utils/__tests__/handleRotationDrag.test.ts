@@ -5,6 +5,7 @@ import type { GroupState } from "../../../../../../../states/objects/primitives/
 import type { CanvasControllerState } from "../../../../../../CanvasTypes";
 import { createTestRegistries } from "../../../../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../../../../selection/__tests__/support/selectionOf";
+import { readSelectionFreedom } from "../../../../../../utils/readSelectionFreedom";
 import type { CanvasEvent } from "../../../../../registry/GestureHandlerTypes";
 import { handleRotationDrag } from "../handleRotationDrag";
 
@@ -76,6 +77,7 @@ const makeState = (
 				snapCandidates: { x: [], y: [] },
 				selectedIds,
 				selectedIdsWithDescendants: new Set(selectedIds),
+				selectionFreedom: readSelectionFreedom(objects, selectedIds),
 				multiSelectGroup,
 				viewport: VIEWPORT,
 			},
@@ -391,5 +393,31 @@ describe("handleRotationDrag", () => {
 				),
 			).toBe(state);
 		});
+	});
+
+	it("reads whether it may turn from the drag's start, not from the objects each move", () => {
+		// A free rect under a snapshot saying no: a handler deciding per move from
+		// the objects would turn it.
+		const state = makeState({ "rect-1": makeRect("rect-1", 50, 25) }, [
+			"rect-1",
+		]);
+		const refused = {
+			...state,
+			drag: {
+				...state.drag,
+				startSnapshot: {
+					...state.drag?.startSnapshot,
+					selectionFreedom: { rotate: false, flip: false },
+				},
+			},
+		} as CanvasControllerState;
+
+		expect(
+			handleRotationDrag(
+				refused,
+				makeDragEvent({ x: 100, y: 125 }),
+				registries,
+			),
+		).toBe(refused);
 	});
 });

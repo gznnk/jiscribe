@@ -1,9 +1,10 @@
-import { memo, useMemo } from "react";
+import { memo } from "react";
 
 import type { BuiltinItemProps } from "./BuiltinItemProps";
 import { useCanvasMessages } from "../../../../../foundation/i18n/CanvasMessagesContext";
 import { isSelectionAutoHeight } from "../../../../commands/shape/ToggleAutoHeightCommand";
 import { commandAction } from "../../../../gestures/handlers/menu/utils/menuActions";
+import { useMemoAcrossMoveDrag } from "../../../../hooks/useMemoAcrossMoveDrag";
 import { useCanvasRegistries } from "../../../../registries/CanvasRegistriesContext";
 import { resolveSelectedLockAspectRatio } from "../../../../style/walk/getSelectedLockAspectRatio";
 import { readSelectionFreedom } from "../../../../utils/readSelectionFreedom";
@@ -111,11 +112,12 @@ const RotationItemComponent: React.FC<BuiltinItemProps> = ({
 	onTransformUpdate,
 }) => {
 	const messages = useCanvasMessages();
-	const { objects } = canvasState;
 	const { objectIds } = canvasState.selection;
-	const { rotate: rotatable } = useMemo(
-		() => readSelectionFreedom(objects, objectIds),
-		[objects, objectIds],
+	// Held across a move drag, which changes nothing the answer reads (useMemoAcrossMoveDrag).
+	const { rotate: rotatable } = useMemoAcrossMoveDrag(
+		canvasState,
+		() => readSelectionFreedom(canvasState.objects, objectIds),
+		[objectIds],
 	);
 	const frame = getSelectedFrameValues(canvasState);
 	if (frame === null || !rotatable) {
