@@ -5,20 +5,27 @@ import { resolveRenderedObjectIds } from "../resolveRenderedObjectIds";
 const culledObjectIds = new Set(["on-screen"]);
 
 describe("resolveRenderedObjectIds", () => {
-	it("renders the culled set while no snapshot runs", () => {
-		expect(resolveRenderedObjectIds(null, culledObjectIds)).toBe(
-			culledObjectIds,
-		);
+	it("walks and draws the culled set itself while no snapshot runs", () => {
+		const resolved = resolveRenderedObjectIds(null, culledObjectIds);
+		expect(resolved.walkedObjectIds).toBe(culledObjectIds);
+		expect(resolved.drawnObjectIds).toBe(culledObjectIds);
 	});
 
 	it('renders the full tree for an "all" snapshot', () => {
-		expect(resolveRenderedObjectIds("all", culledObjectIds)).toBeUndefined();
+		expect(resolveRenderedObjectIds("all", culledObjectIds)).toEqual({
+			walkedObjectIds: undefined,
+			drawnObjectIds: undefined,
+		});
 	});
 
-	it("renders exactly the snapshot's set, off-screen ids included", () => {
-		const renderScope = new Set(["off-screen"]);
-		expect(resolveRenderedObjectIds(renderScope, culledObjectIds)).toBe(
-			renderScope,
+	it("renders exactly the snapshot's scope, off-screen ids included", () => {
+		const walkedIds = new Set(["parent", "off-screen"]);
+		const drawnIds = new Set(["off-screen"]);
+		const resolved = resolveRenderedObjectIds(
+			{ walkedIds, drawnIds },
+			culledObjectIds,
 		);
+		expect(resolved.walkedObjectIds).toBe(walkedIds);
+		expect(resolved.drawnObjectIds).toBe(drawnIds);
 	});
 });
