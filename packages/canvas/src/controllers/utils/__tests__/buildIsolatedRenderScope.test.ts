@@ -18,33 +18,33 @@ const objects = {
 const sorted = (ids: ReadonlySet<string>): string[] => [...ids].sort();
 
 describe("buildIsolatedRenderScope", () => {
-	it("lets every group above a nested id through, passing each through", () => {
+	it("walks every group above a nested id, drawing the id alone", () => {
 		const scope = buildIsolatedRenderScope(["a"], objects);
-		expect(sorted(scope.renderedIds)).toEqual(["a", "inner", "outer"]);
-		expect(sorted(scope.passedThroughIds)).toEqual(["inner", "outer"]);
+		expect(sorted(scope.walkedIds)).toEqual(["a", "inner", "outer"]);
+		expect(sorted(scope.drawnIds)).toEqual(["a"]);
 	});
 
-	it("passes a parent through when only its child is drawn", () => {
+	it("walks a parent without drawing it when only its child is given", () => {
 		const scope = buildIsolatedRenderScope(["c"], objects);
-		expect(sorted(scope.renderedIds)).toEqual(["c", "paper"]);
-		expect(sorted(scope.passedThroughIds)).toEqual(["paper"]);
+		expect(sorted(scope.walkedIds)).toEqual(["c", "paper"]);
+		expect(sorted(scope.drawnIds)).toEqual(["c"]);
 	});
 
 	it("draws a parent that is among the ids itself", () => {
 		const scope = buildIsolatedRenderScope(["paper", "c"], objects);
-		expect(sorted(scope.renderedIds)).toEqual(["c", "paper"]);
-		expect(sorted(scope.passedThroughIds)).toEqual([]);
+		expect(sorted(scope.walkedIds)).toEqual(["c", "paper"]);
+		expect(sorted(scope.drawnIds)).toEqual(["c", "paper"]);
 	});
 
 	it("adds nothing for a root-level id", () => {
 		const scope = buildIsolatedRenderScope(["b"], objects);
-		expect([...scope.renderedIds]).toEqual(["b"]);
-		expect(scope.passedThroughIds.size).toBe(0);
+		expect([...scope.walkedIds]).toEqual(["b"]);
+		expect([...scope.drawnIds]).toEqual(["b"]);
 	});
 
-	it("keeps a missing id as it is", () => {
-		expect([
-			...buildIsolatedRenderScope(["missing"], objects).renderedIds,
-		]).toEqual(["missing"]);
+	it("keeps a missing id in both sets, adding no parent", () => {
+		const scope = buildIsolatedRenderScope(["missing"], objects);
+		expect([...scope.walkedIds]).toEqual(["missing"]);
+		expect([...scope.drawnIds]).toEqual(["missing"]);
 	});
 });

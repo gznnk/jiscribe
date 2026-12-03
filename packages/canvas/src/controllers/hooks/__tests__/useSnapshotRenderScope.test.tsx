@@ -83,8 +83,8 @@ describe("useSnapshotRenderScope", () => {
 	it("has the snapshot's scope rendered before the snapshot runs, and clears it afterwards", () => {
 		const probe = mountScope();
 		const renderScope = {
-			renderedIds: new Set(["off-screen"]),
-			passedThroughIds: new Set<string>(),
+			walkedIds: new Set(["off-screen"]),
+			drawnIds: new Set(["off-screen"]),
 		};
 		const seen = probe.withSnapshotRenderScope(renderScope, () =>
 			probe.latestScope(),

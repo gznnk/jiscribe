@@ -97,7 +97,7 @@ import { ShortcutHelpModal } from "./ui/modal/ShortcutHelp/ShortcutHelpModal";
 import type { StencilCategory } from "./ui/objects/StencilCategory";
 import { collectDocFontRequests } from "./utils/collectDocFontRequests";
 import { EXPORT_FIT_PADDING } from "./utils/resolveExportOptions";
-import { resolveRenderedObjectIds } from "./utils/resolveRenderedObjectIds";
+import { resolveRenderScope } from "./utils/resolveRenderScope";
 import {
 	isPropertyPanelShown,
 	isStencilLibraryPanelShown,
@@ -639,9 +639,13 @@ const CanvasComponent = ({
 	const canvasZoomStore = useCanvasZoomStore(state.viewport.zoom);
 	const { snapshotRenderScope, withSnapshotRenderScope } =
 		useSnapshotRenderScope(canvasZoomStore);
-	const { renderedObjectIds, passedThroughIds } = resolveRenderedObjectIds(
+	const culledRenderScope = useMemo(
+		() => ({ walkedIds: culledObjectIds, drawnIds: culledObjectIds }),
+		[culledObjectIds],
+	);
+	const renderScope = resolveRenderScope(
 		snapshotRenderScope,
-		culledObjectIds,
+		culledRenderScope,
 	);
 	// Worked out from what is drawn, the edited text's draft included, so a
 	// caption growing as it is typed is judged by where its center now is.
@@ -765,8 +769,7 @@ const CanvasComponent = ({
 								textEditObjectId={textEditObjectId}
 								editingTextSlotId={editingTextSlotId}
 								isDrawMode={drawingPresetId !== null}
-								renderedObjectIds={renderedObjectIds}
-								passedThroughIds={passedThroughIds}
+								renderScope={renderScope}
 								movePreview={movePreview}
 								showGrid={grid?.show}
 								gridSize={grid?.size}

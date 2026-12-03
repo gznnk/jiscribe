@@ -8,6 +8,7 @@ import type { Rect } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
 import { theme } from "../../../foundation/theme/themeTokens";
+import type { RenderScope } from "../../../rendering/layers/content/RenderScope";
 import { createPaperState } from "../../../states/objects/base/__tests__/support/paperParent";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
@@ -19,7 +20,6 @@ import { createTextSlotPartKindDefinition } from "../../selection/partKinds/text
 import { buildIsolatedRenderScope } from "../buildIsolatedRenderScope";
 import { createCowObjects } from "../cowObjects";
 import { resolveLabelBackdrops } from "../resolveLabelBackdrops";
-import type { IsolatedRenderScope } from "../SnapshotRenderScope";
 
 /** Where a probe caption's box sits in its shape's local space: 40 × 20, hung under a 40 × 40 box. */
 const CAPTION_REGION: Rect = { x: -20, y: 25, width: 40, height: 20 };
@@ -173,7 +173,7 @@ const labelledConnector = (
 const resolve = (
 	objects: ObjectState[],
 	rootIds: string[] = objects.map((obj) => obj.id),
-	renderScope?: IsolatedRenderScope,
+	renderScope?: RenderScope,
 ) =>
 	resolveLabelBackdrops(
 		Object.fromEntries(objects.map((obj) => [obj.id, obj])),
@@ -503,7 +503,7 @@ describe("resolveLabelBackdrops", () => {
 		}
 	});
 
-	it("paints nothing under a label from a parent the render scope only passes through", () => {
+	it("paints nothing under a label from a parent the render scope walks into without drawing", () => {
 		const objects = [
 			redPaper(["shape"]),
 			captioned("shape", 100, 80, { parentId: "paper" }),
@@ -525,7 +525,7 @@ describe("resolveLabelBackdrops", () => {
 		).toEqual([RED_LAYER]);
 	});
 
-	it("walks a group the render scope passes through as before", () => {
+	it("walks a group the render scope does not draw as before", () => {
 		const objects = [
 			group("group", ["frame", "shape"]),
 			frame("frame", 100, 100, 200, 200, { parentId: "group" }),

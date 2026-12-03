@@ -8,8 +8,10 @@ import {
 } from "./MovePreview";
 import type { MovePreview } from "./MovePreview";
 import { ObjectRenderBoundary } from "./ObjectRenderBoundary";
+import type { RenderScope } from "./RenderScope";
 import type { CanvasState } from "../../../states/canvas/CanvasState";
-import { drawsOwnShape } from "../../../states/objects/base/drawsOwnShape";
+import { isOwnShapeDrawn } from "../../../states/objects/base/isOwnShapeDrawn";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { isParentState } from "../../../states/objects/base/ParentState";
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
 import { resolveEndpointOwner } from "../../objects/connector/geometry/endpoints";
@@ -23,18 +25,15 @@ type ObjectsRendererProps = Pick<CanvasState, "objects" | "rootIds"> & {
 	 */
 	editingTextSlotId?: string | null;
 	/**
-	 * When set, only these IDs are rendered: the objects on screen (viewport
-	 * culling, issue #212), or what an export snapshot draws in their place (see
-	 * resolveRenderedObjectIds). A parent must be in the set for any of its
-	 * descendants to be drawn. Omit to render the full tree.
+	 * Narrows the drawing: the walk enters only `walkedIds` and skips the rest
+	 * with their whole subtree, and of those walked only `drawnIds` draw their
+	 * own shape, so a parent outside `drawnIds` still has its children drawn
+	 * without it. The objects on screen (viewport culling, issue #212), or what an
+	 * export snapshot renders in their place (see resolveRenderScope). Keep it the
+	 * same object while its sets hold, or this component's memo breaks.
+	 * `undefined` walks the full tree and draws every object in it.
 	 */
-	renderedObjectIds?: ReadonlySet<string>;
-	/**
-	 * Parents in `renderedObjectIds` drawn only as the way to their children:
-	 * one that draws a shape of its own (drawsOwnShape) leaves it out, so an
-	 * export of a child does not draw the parent around it. Omit for none.
-	 */
-	passedThroughIds?: ReadonlySet<string>;
+	renderScope?: RenderScope;
 	/**
 	 * The move drag under way, as its handler declared it. Each object it
 	 * translated is drawn from its start state inside a shifted wrapper, so the
@@ -53,6 +52,7 @@ type ObjectsRendererProps = Pick<CanvasState, "objects" | "rootIds"> & {
  * - otherwise → the component from the registry, each inside its own
  *   ObjectRenderBoundary so one object's throw leaves the rest drawn; a parent
  *   drawing a shape of its own is followed by its children, which lie on top
+ *   as siblings of its element, not inside it
  *
  * Every drawn object and connector sits in a wrapper `<g>` of its own, outside
  * the boundary, which carries the move preview's shift while a move drag draws
@@ -70,8 +70,7 @@ const ObjectsRendererComponent: React.FC<ObjectsRendererProps> = ({
 	rootIds,
 	textEditObjectId,
 	editingTextSlotId,
-	renderedObjectIds,
-	passedThroughIds,
+	renderScope,
 	movePreview,
 }) => {
 	const objectComponentRegistry = useObjectComponentRegistry();
@@ -81,10 +80,56 @@ const ObjectsRendererComponent: React.FC<ObjectsRendererProps> = ({
 
 	const reuseElement = useElementReuse();
 
+	/** Draws an object other than a connector with its component from the registry. */
+	const drawObject = (
+		id: string,
+		objState: ObjectState,
+		result: React.ReactNode[],
+	): void => {
+		const ObjectComponent = objectComponentRegistry.get(objState.type);
+		// A type with no component draws nothing of its own; a parent's children
+		// are still drawn by the caller.
+		if (!ObjectComponent) {
+			return;
+		}
+
+		// When text editing, add the isEditing prop
+		const isEditing = id === textEditObjectId;
+		// The edited object is drawn from its draft, which its start state lacks.
+		const shiftedStartState = isEditing
+			? null
+			: readShiftedStartState(id, movePreview, objects);
+		const drawnState = shiftedStartState ?? objState;
+		const transform = shiftedStartState ? shiftTransform : undefined;
+		// Only the edited object receives the slot id; for the rest the prop stays
+		// undefined so starting/ending an edit does not break their memo.
+		const drawnSlotId = isEditing
+			? (editingTextSlotId ?? undefined)
+			: undefined;
+		result.push(
+			reuseElement(
+				id,
+				[drawnState, isEditing, drawnSlotId, transform, ObjectComponent],
+				() => (
+					<g key={id} data-canvas-export="flatten" transform={transform}>
+						<ObjectRenderBoundary
+							objectId={id}
+							objectType={drawnState.type}
+							objectState={drawnState}
+							component={ObjectComponent}
+							isEditing={isEditing}
+							editingTextSlotId={drawnSlotId}
+						/>
+					</g>
+				),
+			),
+		);
+	};
+
 	const renderObject = (id: string, result: React.ReactNode[]): void => {
-		// Render gate: a parent is in the set whenever a descendant is to be
-		// drawn, so this single check also prunes whole subtrees.
-		if (renderedObjectIds && !renderedObjectIds.has(id)) {
+		// A parent is walked whenever a descendant is to be drawn, so this single
+		// check also prunes whole subtrees.
+		if (renderScope && !renderScope.walkedIds.has(id)) {
 			return;
 		}
 
@@ -93,11 +138,16 @@ const ObjectsRendererComponent: React.FC<ObjectsRendererProps> = ({
 			return;
 		}
 
-		if (
-			isParentState(objState) &&
-			(!drawsOwnShape(objState) || passedThroughIds?.has(id) === true)
-		) {
+		const isDrawn = isOwnShapeDrawn(id, objState, renderScope?.drawnIds);
+		if (isParentState(objState)) {
+			if (isDrawn) {
+				drawObject(id, objState, result);
+			}
 			objState.childIds.forEach((childId) => renderObject(childId, result));
+			return;
+		}
+
+		if (!isDrawn) {
 			return;
 		}
 
@@ -145,47 +195,7 @@ const ObjectsRendererComponent: React.FC<ObjectsRendererProps> = ({
 			return;
 		}
 
-		// For a regular object, get the component from the registry and add it to the array
-		const ObjectComponent = objectComponentRegistry.get(objState.type);
-		if (!ObjectComponent) {
-			return;
-		}
-
-		// When text editing, add the isEditing prop
-		const isEditing = id === textEditObjectId;
-		// The edited object is drawn from its draft, which its start state lacks.
-		const shiftedStartState = isEditing
-			? null
-			: readShiftedStartState(id, movePreview, objects);
-		const drawnState = shiftedStartState ?? objState;
-		const transform = shiftedStartState ? shiftTransform : undefined;
-		// Only the edited object receives the slot id; for the rest the prop stays
-		// undefined so starting/ending an edit does not break their memo.
-		const drawnSlotId = isEditing
-			? (editingTextSlotId ?? undefined)
-			: undefined;
-		result.push(
-			reuseElement(
-				id,
-				[drawnState, isEditing, drawnSlotId, transform, ObjectComponent],
-				() => (
-					<g key={id} data-canvas-export="flatten" transform={transform}>
-						<ObjectRenderBoundary
-							objectId={id}
-							objectType={drawnState.type}
-							objectState={drawnState}
-							component={ObjectComponent}
-							isEditing={isEditing}
-							editingTextSlotId={drawnSlotId}
-						/>
-					</g>
-				),
-			),
-		);
-
-		if (isParentState(objState)) {
-			objState.childIds.forEach((childId) => renderObject(childId, result));
-		}
+		drawObject(id, objState, result);
 	};
 
 	const renderObjects: React.ReactNode[] = [];

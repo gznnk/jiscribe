@@ -15,11 +15,11 @@ import {
 import type { BoundingBox, Point, TransformedFrame } from "@jiscribe/geometry";
 
 import { calcTransformedRectBounds } from "./calcTransformedRectBounds";
-import type { IsolatedRenderScope } from "./SnapshotRenderScope";
 import type { ConnectorRouteRegistries } from "./VisualExtentRegistries";
 import { isTransparentColor } from "../../foundation/color/isTransparentColor";
 import { isConnectorShiftedWithOwners } from "../../rendering/layers/content/MovePreview";
 import type { MovePreview } from "../../rendering/layers/content/MovePreview";
+import type { RenderScope } from "../../rendering/layers/content/RenderScope";
 import {
 	listConnectorPathPoints,
 	resolveConnectorPointsCached,
@@ -36,8 +36,8 @@ import { TEXT_SLOT_PART_KIND } from "../../rendering/objects/registry/ObjectPart
 import { calcTextRegion } from "../../rendering/objects/utils/calcTextRegion";
 import { resolveAutoColor } from "../../rendering/objects/utils/resolveAutoColor";
 import { isAutoLabelFill } from "../../rendering/objects/utils/resolveLabelFill";
-import { drawsOwnShape } from "../../states/objects/base/drawsOwnShape";
 import type { FillStyleState } from "../../states/objects/base/FillStyleState";
+import { isOwnShapeDrawn } from "../../states/objects/base/isOwnShapeDrawn";
 import type { LabelTextStyleState } from "../../states/objects/base/LabelTextStyleState";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isParentState } from "../../states/objects/base/ParentState";
@@ -391,9 +391,10 @@ export type LabelBackdropPass = {
  *   the cache the renderer fills (resolveConnectorPointsCached)
  * @param renderScope - When given, only its objects are drawn (an isolated
  *   export's scope; buildIsolatedRenderScope), as ObjectsRenderer draws them: an
- *   id outside `renderedIds` is skipped with its subtree, and a parent in
- *   `passedThroughIds` is walked into without its own shape or label, so a
- *   frame not drawn paints under no label. Omitted = the whole tree
+ *   id outside `walkedIds` is skipped with its subtree, and one outside
+ *   `drawnIds` adds no label or region of its own while its children are still
+ *   walked, so a frame not drawn paints under no label. `undefined` = the
+ *   whole tree, every parent drawing a shape of its own counted
  * @param labelEditOwnerId - The object the open text edit is on; when it is a
  *   connector, its label — already placed in `objects` where the editor sits
  *   (graftTextEditDraft) — is taken even while empty, the canvas drawing a box
@@ -408,7 +409,7 @@ export const resolveLabelBackdrops = (
 	objects: Record<string, ObjectState>,
 	rootIds: readonly string[],
 	registries: LabelBackdropRegistries,
-	renderScope?: IsolatedRenderScope,
+	renderScope?: RenderScope,
 	labelEditOwnerId?: string,
 	drag?: LabelBackdropDrag,
 ): LabelBackdropPass => {
@@ -417,20 +418,23 @@ export const resolveLabelBackdrops = (
 	const approximation = { isApproximate: false };
 
 	const visit = (id: string): void => {
-		if (renderScope !== undefined && !renderScope.renderedIds.has(id)) {
+		if (renderScope !== undefined && !renderScope.walkedIds.has(id)) {
 			return;
 		}
 		const obj = objects[id];
 		if (!obj) {
 			return;
 		}
-		if (
-			isParentState(obj) &&
-			(!drawsOwnShape(obj) || renderScope?.passedThroughIds.has(id) === true)
-		) {
-			obj.childIds.forEach(visit);
-			return;
+		if (isOwnShapeDrawn(id, obj, renderScope?.drawnIds)) {
+			visitOwnShape(id, obj);
 		}
+		if (isParentState(obj)) {
+			obj.childIds.forEach(visit);
+		}
+	};
+
+	/** Takes the object's own label, then adds the regions it paints. */
+	const visitOwnShape = (id: string, obj: ObjectState): void => {
 		const center = isConnectorState(obj)
 			? resolveConnectorLabelCenter(
 					obj,
@@ -450,9 +454,6 @@ export const resolveLabelBackdrops = (
 		}
 		// After its own label, so a frame never paints under itself.
 		paintedRegions.push(...collectPaintedRegions(obj, registries));
-		if (isParentState(obj)) {
-			obj.childIds.forEach(visit);
-		}
 	};
 
 	rootIds.forEach(visit);

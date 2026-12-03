@@ -228,8 +228,8 @@ export type ResolvedCanvasExport = {
 	svgOptions: BuildExportSvgOptions;
 	/**
 	 * What the live SVG has to render while it is cloned: everything, or for an
-	 * isolated `{ ids }` region the subset, passed through the parents above it
-	 * without their own shapes (buildIsolatedRenderScope).
+	 * isolated `{ ids }` region the subset, walked through the parents above it
+	 * without drawing their own shapes (buildIsolatedRenderScope).
 	 */
 	renderScope: SnapshotRenderScope;
 };

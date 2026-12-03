@@ -10,6 +10,7 @@ import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import { createObjectComponentRegistry } from "../../../objects/registry/ObjectComponentRegistry";
 import { ObjectComponentRegistryContext } from "../../../objects/registry/ObjectComponentRegistryContext";
 import { ObjectsRenderer } from "../ObjectsRenderer";
+import type { RenderScope } from "../RenderScope";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -53,18 +54,17 @@ afterEach(() => {
 const drawnIds = (
 	objects: Record<string, ObjectState>,
 	rootIds: string[],
-	renderedObjectIds?: ReadonlySet<string>,
-	passedThroughIds?: ReadonlySet<string>,
+	renderScope?: RenderScope,
+	objectRegistry = registry,
 ): string[] => {
 	act(() =>
 		root.render(
-			<ObjectComponentRegistryContext value={registry}>
+			<ObjectComponentRegistryContext value={objectRegistry}>
 				<svg>
 					<ObjectsRenderer
 						objects={objects}
 						rootIds={rootIds}
-						renderedObjectIds={renderedObjectIds}
-						passedThroughIds={passedThroughIds}
+						renderScope={renderScope}
 					/>
 				</svg>
 			</ObjectComponentRegistryContext>,
@@ -75,85 +75,92 @@ const drawnIds = (
 	);
 };
 
+const paperObjects = {
+	paper: createPaperState("paper", box, ["a", "b"]),
+	a: makeRect("a", "paper"),
+	b: makeRect("b", "paper"),
+};
+
+const groupObjects = {
+	group: {
+		id: "group",
+		type: "group",
+		childIds: ["a", "b"],
+	} as ObjectState,
+	a: makeRect("a", "group"),
+	b: makeRect("b", "group"),
+};
+
 describe("ObjectsRenderer over parents", () => {
 	it("draws a parent with a shape of its own first and its children on top, in order", () => {
-		const objects = {
-			paper: createPaperState("paper", box, ["a", "b"]),
-			a: makeRect("a", "paper"),
-			b: makeRect("b", "paper"),
-		};
+		expect(drawnIds(paperObjects, ["paper"])).toEqual(["paper", "a", "b"]);
+	});
 
-		expect(drawnIds(objects, ["paper"])).toEqual(["paper", "a", "b"]);
+	it("stacks the children as siblings of the parent's element, not inside it", () => {
+		drawnIds(paperObjects, ["paper"]);
+		const paperElement = container.querySelector('[data-probe="paper"]');
+		const childElement = container.querySelector('[data-probe="a"]');
+		expect(paperElement?.closest("g")?.parentElement).toBe(
+			childElement?.closest("g")?.parentElement,
+		);
 	});
 
 	it("draws a group's children only, whatever component its type has", () => {
-		const objects = {
-			group: {
-				id: "group",
-				type: "group",
-				childIds: ["a", "b"],
-			} as ObjectState,
-			a: makeRect("a", "group"),
-			b: makeRect("b", "group"),
-		};
-
-		expect(drawnIds(objects, ["group"])).toEqual(["a", "b"]);
+		expect(drawnIds(groupObjects, ["group"])).toEqual(["a", "b"]);
 	});
 
-	it("draws neither a parent nor its children outside the rendered ids", () => {
-		const objects = {
-			paper: createPaperState("paper", box, ["a"]),
-			a: makeRect("a", "paper"),
-		};
-
-		expect(drawnIds(objects, ["paper"], new Set(["a"]))).toEqual([]);
-		expect(drawnIds(objects, ["paper"], new Set(["paper", "a"]))).toEqual([
-			"paper",
+	it("draws the children of a parent whose type has no component", () => {
+		const withoutPaper = createObjectComponentRegistry();
+		withoutPaper.register("rect", Probe);
+		expect(drawnIds(paperObjects, ["paper"], undefined, withoutPaper)).toEqual([
 			"a",
+			"b",
 		]);
 	});
 
-	describe("under an isolated export's scope", () => {
-		const objects = {
-			paper: createPaperState("paper", box, ["a", "b"]),
-			a: makeRect("a", "paper"),
-			b: makeRect("b", "paper"),
-		};
-
-		it("draws the children in scope without the shape of a parent it only passes through", () => {
+	describe("narrowed by the walked ids", () => {
+		it("draws neither a parent nor its children outside them", () => {
 			expect(
-				drawnIds(
-					objects,
-					["paper"],
-					new Set(["paper", "a"]),
-					new Set(["paper"]),
-				),
-			).toEqual(["a"]);
+				drawnIds(paperObjects, ["paper"], {
+					walkedIds: new Set(["a"]),
+					drawnIds: new Set(["a"]),
+				}),
+			).toEqual([]);
 		});
+	});
 
-		it("draws the parent's shape when the parent is in scope itself", () => {
+	describe("narrowed by the drawn ids", () => {
+		it("draws the parent's shape when it is drawn itself", () => {
+			const ids = new Set(["paper", "a", "b"]);
 			expect(
-				drawnIds(objects, ["paper"], new Set(["paper", "a", "b"]), new Set()),
+				drawnIds(paperObjects, ["paper"], { walkedIds: ids, drawnIds: ids }),
 			).toEqual(["paper", "a", "b"]);
 		});
 
-		it("draws a group it passes through as it draws any group", () => {
-			const groupObjects = {
-				group: {
-					id: "group",
-					type: "group",
-					childIds: ["a", "b"],
-				} as ObjectState,
-				a: makeRect("a", "group"),
-				b: makeRect("b", "group"),
-			};
+		it("draws the children of a parent walked but not drawn, without its shape", () => {
 			expect(
-				drawnIds(
-					groupObjects,
-					["group"],
-					new Set(["group", "a"]),
-					new Set(["group"]),
-				),
+				drawnIds(paperObjects, ["paper"], {
+					walkedIds: new Set(["paper", "a"]),
+					drawnIds: new Set(["a"]),
+				}),
+			).toEqual(["a"]);
+		});
+
+		it("leaves out a walked object outside them", () => {
+			expect(
+				drawnIds(paperObjects, ["paper"], {
+					walkedIds: new Set(["paper", "a", "b"]),
+					drawnIds: new Set(["paper", "a"]),
+				}),
+			).toEqual(["paper", "a"]);
+		});
+
+		it("walks a group not drawn as it walks any group", () => {
+			expect(
+				drawnIds(groupObjects, ["group"], {
+					walkedIds: new Set(["group", "a"]),
+					drawnIds: new Set(["a"]),
+				}),
 			).toEqual(["a"]);
 		});
 	});
