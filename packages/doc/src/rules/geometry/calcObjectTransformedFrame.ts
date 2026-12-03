@@ -1,16 +1,14 @@
-import type { Transform, TransformedFrame } from "@jiscribe/geometry";
+import type { TransformedFrame } from "@jiscribe/geometry";
 
 import { getObjectBounds } from "./objectBounds";
 import { readDocTransform } from "./readDocTransform";
+import { IDENTITY_TRANSFORM } from "./readTransformedFrame";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import {
 	isUnturnableFrame,
 	readTransformFeatures,
 } from "../../model/objects/types/TransformFeatures";
 import { type DocDefinitions } from "../../plugin/DocDefinitions";
-
-/** The transform a frame type never turned is framed by. */
-const IDENTITY_TRANSFORM: Transform = { rotation: 0, scaleX: 1, scaleY: 1 };
 
 /**
  * The frame a doc object is drawn in: its box centred where the box is, turned

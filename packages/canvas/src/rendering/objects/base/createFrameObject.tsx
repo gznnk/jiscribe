@@ -314,11 +314,13 @@ export const createFrameObject = <TState extends FrameRenderState>(
 		);
 
 		// A type without turnAndFlip reads unturned, whatever stray field it holds.
-		const { scaleX, scaleY, rotation } = readTransformedFrame(props) ?? {
-			scaleX: 1,
-			scaleY: 1,
-			rotation: 0,
-		};
+		const turnedFrame = readTransformedFrame(props);
+		if (turnedFrame === null) {
+			throw new Error(
+				`createFrameObject: "${props.type}" ${props.id} was handed without a frame`,
+			);
+		}
+		const { scaleX, scaleY, rotation } = turnedFrame;
 		const transformAttr = createSvgTransform(scaleX, scaleY, rotation, cx, cy);
 		// The features.text gate matches the one used by the text-edit gesture and
 		// property-update side: unset draws no overlay, a root form draws its one

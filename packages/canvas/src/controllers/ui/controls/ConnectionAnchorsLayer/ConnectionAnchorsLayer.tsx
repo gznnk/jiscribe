@@ -175,16 +175,11 @@ const ConnectionAnchorsLayerComponent: React.FC<
 		],
 	);
 
-	// The frames the dots are placed on, read once per object reference for the
-	// same reason: a frame never turned reads as a fresh unturned copy.
-	const selectedFrame = useMemo(
-		() => (selectedObject ? readTransformedFrame(selectedObject) : null),
-		[selectedObject],
-	);
-	const targetFrame = useMemo(
-		() => (targetObject ? readTransformedFrame(targetObject) : null),
-		[targetObject],
-	);
+	// The frames the dots are placed on; the reader keeps one per object reference.
+	const selectedFrame = selectedObject
+		? readTransformedFrame(selectedObject)
+		: null;
+	const targetFrame = targetObject ? readTransformedFrame(targetObject) : null;
 
 	// Apart from the geometry because they alone also follow the zoom: a type
 	// whose controls are sized in world units answers per zoom, and folding them
