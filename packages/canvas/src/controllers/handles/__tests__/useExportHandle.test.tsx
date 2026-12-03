@@ -12,14 +12,12 @@ import {
 	canvasToSvgString,
 	rasterizeSvgToPng,
 } from "../../../rendering/export";
+import type { RenderScope } from "../../../rendering/layers/content/RenderScope";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { twoRectsWithConnectorDoc } from "../../commands/__tests__/support/fixtures";
 import { createTestState } from "../../reducer/__tests__/support/createTestState";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
-import type {
-	RenderScope,
-	SnapshotRenderScope,
-} from "../../utils/SnapshotRenderScope";
+import type { SnapshotRenderScope } from "../../utils/SnapshotRenderScope";
 import { type CanvasExportHandle, useExportHandle } from "../useExportHandle";
 
 /**

@@ -4,6 +4,7 @@ import type { WritableLabelBackdropStore } from "./utils/createLabelBackdropStor
 import { createLabelBackdropStore } from "./utils/createLabelBackdropStore";
 import { useConstant } from "../../foundation/hooks/useConstant";
 import type { MovePreview } from "../../rendering/layers/content/MovePreview";
+import type { RenderScope } from "../../rendering/layers/content/RenderScope";
 import type { LabelBackdropStore } from "../../rendering/objects/LabelBackdropStoreContext";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import type { CanvasDragDetail } from "../CanvasTypes";
@@ -12,10 +13,7 @@ import type {
 	LabelBackdropDrag,
 	LabelBackdropRegistries,
 } from "../utils/resolveLabelBackdrops";
-import type {
-	RenderScope,
-	SnapshotRenderScope,
-} from "../utils/SnapshotRenderScope";
+import type { SnapshotRenderScope } from "../utils/SnapshotRenderScope";
 
 type UseLabelBackdropStoreParams = {
 	/**

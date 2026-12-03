@@ -15,11 +15,11 @@ import {
 import type { BoundingBox, Point, TransformedFrame } from "@jiscribe/geometry";
 
 import { calcTransformedRectBounds } from "./calcTransformedRectBounds";
-import type { RenderScope } from "./SnapshotRenderScope";
 import type { ConnectorRouteRegistries } from "./VisualExtentRegistries";
 import { isTransparentColor } from "../../foundation/color/isTransparentColor";
 import { isConnectorShiftedWithOwners } from "../../rendering/layers/content/MovePreview";
 import type { MovePreview } from "../../rendering/layers/content/MovePreview";
+import type { RenderScope } from "../../rendering/layers/content/RenderScope";
 import {
 	listConnectorPathPoints,
 	resolveConnectorPointsCached,

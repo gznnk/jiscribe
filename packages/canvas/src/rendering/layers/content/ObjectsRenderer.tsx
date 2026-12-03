@@ -8,7 +8,7 @@ import {
 } from "./MovePreview";
 import type { MovePreview } from "./MovePreview";
 import { ObjectRenderBoundary } from "./ObjectRenderBoundary";
-import type { RenderScope } from "../../../controllers/utils/SnapshotRenderScope";
+import type { RenderScope } from "./RenderScope";
 import type { CanvasState } from "../../../states/canvas/CanvasState";
 import { isOwnShapeDrawn } from "../../../states/objects/base/isOwnShapeDrawn";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";

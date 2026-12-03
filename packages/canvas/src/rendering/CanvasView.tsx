@@ -7,9 +7,9 @@ import { deriveGridLineColor } from "./layers/background/deriveGridLineColor";
 import { Grid } from "./layers/background/Grid";
 import type { MovePreview } from "./layers/content/MovePreview";
 import { ObjectsRenderer } from "./layers/content/ObjectsRenderer";
+import type { RenderScope } from "./layers/content/RenderScope";
 import { calcViewportSvgBox } from "./Viewport";
 import type { Viewport } from "./Viewport";
-import type { RenderScope } from "../controllers/utils/SnapshotRenderScope";
 import type { CanvasState } from "../states/canvas/CanvasState";
 
 type CanvasViewProps = {

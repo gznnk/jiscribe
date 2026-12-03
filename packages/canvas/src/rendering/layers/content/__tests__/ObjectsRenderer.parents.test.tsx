@@ -5,12 +5,12 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import type { RenderScope } from "../../../../controllers/utils/SnapshotRenderScope";
 import { createPaperState } from "../../../../states/objects/base/__tests__/support/paperParent";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import { createObjectComponentRegistry } from "../../../objects/registry/ObjectComponentRegistry";
 import { ObjectComponentRegistryContext } from "../../../objects/registry/ObjectComponentRegistryContext";
 import { ObjectsRenderer } from "../ObjectsRenderer";
+import type { RenderScope } from "../RenderScope";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 

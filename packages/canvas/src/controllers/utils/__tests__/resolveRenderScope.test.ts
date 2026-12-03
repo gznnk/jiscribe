@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import type { RenderScope } from "../../../rendering/layers/content/RenderScope";
 import { resolveRenderScope } from "../resolveRenderScope";
-import type { RenderScope } from "../SnapshotRenderScope";
 
 const culledObjectIds = new Set(["on-screen"]);
 const culledRenderScope: RenderScope = {

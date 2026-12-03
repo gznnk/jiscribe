@@ -1,5 +1,5 @@
-import type { RenderScope } from "./SnapshotRenderScope";
 import { walkParentChain } from "./walkParentChain";
+import type { RenderScope } from "../../rendering/layers/content/RenderScope";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 
 /**

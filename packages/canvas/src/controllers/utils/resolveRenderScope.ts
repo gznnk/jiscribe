@@ -1,4 +1,5 @@
-import type { RenderScope, SnapshotRenderScope } from "./SnapshotRenderScope";
+import type { SnapshotRenderScope } from "./SnapshotRenderScope";
+import type { RenderScope } from "../../rendering/layers/content/RenderScope";
 
 /**
  * What ObjectsRenderer draws: the viewport-culled scope, or what a running
