@@ -111,8 +111,8 @@ describe("useRenderScope", () => {
 			snapshotRenderScope: isolatedScope,
 			culledObjectIds,
 		});
-		expect(
-			render({ snapshotRenderScope: null, culledObjectIds })?.drawnIds,
-		).toBe(culledObjectIds);
+		const culledScope = render({ snapshotRenderScope: null, culledObjectIds });
+		expect(culledScope?.walkedIds).toBe(culledObjectIds);
+		expect(culledScope?.drawnIds).toBe(culledObjectIds);
 	});
 });
