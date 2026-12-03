@@ -30,7 +30,8 @@ import { selectors } from "../../support/selectors";
  * - Selection scope: the viewBox covers the selected shape plus the margin and
  *   not the shape left unselected, a shape reaching into that extent is not
  *   drawn, and the embedded source holds the selection alone; the scope is
- *   disabled with nothing selected
+ *   disabled with nothing selected. A group member selected alone is exported
+ *   without its siblings
  *
  * The multi-slot case (record, #167) belongs to the shape that has the slots, so it
  * lives in the uml plugin's own suite (plugins/uml-shapes/e2e/specs/record-image-export).
@@ -682,7 +683,7 @@ const parseViewBox = (svgText: string): Box => {
 	return { x, y, width, height };
 };
 
-/** The shape the selection-scope spec selects. */
+/** The shape the selection-scope specs select. */
 const PICKED_SHAPE_ID = "picked";
 
 /** The picked shape's text, which is how the exported SVG shows it was drawn. */
@@ -801,6 +802,89 @@ test("exports the selected shape alone when the scope is the selection", async (
 	// The canvas draws every shape again once the export is done.
 	await expect(canvas.objectById(INTRUDER_SHAPE_ID)).toHaveCount(1);
 	await expect(canvas.objectById(DISTANT_SHAPE_ID)).toHaveCount(1);
+});
+
+/** The group holding the picked shape and the intruder in the group-member export spec. */
+const GROUP_ID = "pair";
+
+/**
+ * The picked rect (150,120-400,260) and its sibling overlapping its bottom-right
+ * corner on top of it, both members of one group.
+ */
+const groupMemberScopeDocText = JSON.stringify({
+	version: 1,
+	root: [
+		{
+			id: GROUP_ID,
+			type: "group",
+			children: [
+				{
+					id: PICKED_SHAPE_ID,
+					type: "rect",
+					x: 150,
+					y: 120,
+					width: 250,
+					height: 140,
+					text: PICKED_SHAPE_TEXT,
+				},
+				{
+					id: INTRUDER_SHAPE_ID,
+					type: "rect",
+					x: 330,
+					y: 210,
+					width: 150,
+					height: 120,
+					text: INTRUDER_SHAPE_TEXT,
+				},
+			],
+		},
+	],
+});
+
+test("exports a group member alone, without its siblings, when the scope is the selection", async ({
+	canvas,
+	page,
+}) => {
+	await loadHarnessDoc(page, groupMemberScopeDocText);
+	await expect(canvas.objectById(INTRUDER_SHAPE_ID)).toHaveCount(1);
+
+	// The first click selects the group, the second (far enough away not to pair
+	// into a double click) goes down to the member under it.
+	await canvas.selectAt({ x: 200, y: 150 });
+	await expect.poll(() => canvas.selectedObjectIds()).toEqual([GROUP_ID]);
+	await canvas.clickAt({ x: 220, y: 150 });
+	await expect
+		.poll(() => canvas.selectedObjectIds())
+		.toEqual([PICKED_SHAPE_ID]);
+
+	const svg = await downloadViaExportDialog(
+		page,
+		canvas,
+		{ x: 900, y: 650 },
+		"svg",
+		{ scope: "selection" },
+	);
+	const svgText = Buffer.from(svg.base64, "base64").toString("utf-8");
+
+	// The member (150,120-400,260) plus the default margin of 16.
+	const viewBox = parseViewBox(svgText);
+	expect(Math.abs(viewBox.x - (150 - 16))).toBeLessThanOrEqual(2);
+	expect(Math.abs(viewBox.y - (120 - 16))).toBeLessThanOrEqual(2);
+	expect(Math.abs(viewBox.width - (250 + 32))).toBeLessThanOrEqual(4);
+	expect(Math.abs(viewBox.height - (140 + 32))).toBeLessThanOrEqual(4);
+
+	// The sibling reaches into that extent, yet only the member is drawn.
+	expect(svgText).toContain(`data-id="${PICKED_SHAPE_ID}"`);
+	expect(svgText).toContain(PICKED_SHAPE_TEXT);
+	expect(svgText).not.toContain(`data-id="${INTRUDER_SHAPE_ID}"`);
+	expect(svgText).not.toContain(INTRUDER_SHAPE_TEXT);
+
+	expect(await readEmbeddedSvgRootIds(page, svgText)).toEqual([
+		PICKED_SHAPE_ID,
+	]);
+
+	// The canvas draws the sibling again once the export is done.
+	await expect(canvas.objectById(INTRUDER_SHAPE_ID)).toHaveCount(1);
 });
 
 test("writes connector labels as <text> plus a box <rect> rather than a foreignObject", async ({
