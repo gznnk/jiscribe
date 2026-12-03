@@ -18,7 +18,7 @@ export type AllowedSelectionTransforms = {
 };
 
 /** A selection holding nothing that refuses a turn or a flip. */
-const EVERY_TRANSFORM_ALLOWED: AllowedSelectionTransforms = Object.freeze({
+const TURN_AND_FLIP_ALLOWED: AllowedSelectionTransforms = Object.freeze({
 	turnAndFlip: true,
 });
 
@@ -67,4 +67,4 @@ export const readAllowedSelectionTransforms = (
 ): AllowedSelectionTransforms =>
 	objectIds.some((objectId) => holdsIdentityObject(objectId, objects))
 		? TURN_AND_FLIP_REFUSED
-		: EVERY_TRANSFORM_ALLOWED;
+		: TURN_AND_FLIP_ALLOWED;
