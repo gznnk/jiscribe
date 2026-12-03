@@ -10,7 +10,7 @@ import type { ObjectState } from "./ObjectState";
  * @param state - The object's state; a group or a `geometry: "none"` type is
  *   never drawn, whatever the set holds
  * @param drawnObjectIds - The drawn set (a RenderScope's `drawnIds`; see
- *   resolveRenderScope); `undefined` draws every object with a shape of its
+ *   useRenderScope); `undefined` draws every object with a shape of its
  *   own
  */
 export const isOwnShapeDrawn = (

@@ -51,6 +51,7 @@ import { useNotifySidebarsChange } from "./hooks/useNotifySidebarsChange";
 import { useNotifyViewportChange } from "./hooks/useNotifyViewportChange";
 import { usePropertyPanelState } from "./hooks/usePropertyPanelState";
 import { usePropertyUpdaters } from "./hooks/usePropertyUpdaters";
+import { useRenderScope } from "./hooks/useRenderScope";
 import { useRunPendingCommand } from "./hooks/useRunPendingCommand";
 import { useSelfSaveNonceTracker } from "./hooks/useSelfSaveNonceTracker";
 import { useSnapshotRenderScope } from "./hooks/useSnapshotRenderScope";
@@ -97,7 +98,6 @@ import { ShortcutHelpModal } from "./ui/modal/ShortcutHelp/ShortcutHelpModal";
 import type { StencilCategory } from "./ui/objects/StencilCategory";
 import { collectDocFontRequests } from "./utils/collectDocFontRequests";
 import { EXPORT_FIT_PADDING } from "./utils/resolveExportOptions";
-import { resolveRenderScope } from "./utils/resolveRenderScope";
 import {
 	isPropertyPanelShown,
 	isStencilLibraryPanelShown,
@@ -639,14 +639,7 @@ const CanvasComponent = ({
 	const canvasZoomStore = useCanvasZoomStore(state.viewport.zoom);
 	const { snapshotRenderScope, withSnapshotRenderScope } =
 		useSnapshotRenderScope(canvasZoomStore);
-	const culledRenderScope = useMemo(
-		() => ({ walkedIds: culledObjectIds, drawnIds: culledObjectIds }),
-		[culledObjectIds],
-	);
-	const renderScope = resolveRenderScope(
-		snapshotRenderScope,
-		culledRenderScope,
-	);
+	const renderScope = useRenderScope(snapshotRenderScope, culledObjectIds);
 	// Worked out from what is drawn, the edited text's draft included, so a
 	// caption growing as it is typed is judged by where its center now is.
 	const labelBackdropStore = useLabelBackdropStore({
