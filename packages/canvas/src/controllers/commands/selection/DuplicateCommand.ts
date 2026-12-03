@@ -1,5 +1,6 @@
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { ParentState } from "../../../states/objects/base/ParentState";
+import { isPlacedByParentState } from "../../../states/objects/primitives/flow/FlowState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { computeDuplicateOffset } from "./utils/computeDuplicateOffset";
 import { collectConnectorsAttachedToSelection } from "../../selection/readers/collectConnectorsAttachedToSelection";
@@ -68,7 +69,14 @@ export const DuplicateCommand: ExecutableCommand = {
 			allSameParent && firstParentId != null ? firstParentId : null;
 
 		// ── 3. Compute the offset (move-aware) ────────────────────────────────────
-		const offset = computeDuplicateOffset(state);
+		// Copies stacked in a flow are not shifted: the flow decides each y, and the
+		// x stays the original's. They start no chain either.
+		const isStackedInFlow =
+			targetParentId !== null &&
+			isPlacedByParentState(state.objects[selectedIds[0]], state.objects);
+		const offset = isStackedInFlow
+			? { x: 0, y: 0 }
+			: computeDuplicateOffset(state);
 
 		// ── 4. Duplicate the objects ─────────────────────────────────────────────
 		// Sort the copy targets (objects + connectors) by z-order and duplicate them.
@@ -147,7 +155,9 @@ export const DuplicateCommand: ExecutableCommand = {
 		};
 
 		// ── 7. Update lastDuplicate (for the next move-aware offset calculation) ──────
-		const newCenter = getSelectionCenter(nextState, newObjectIds);
+		const newCenter = isStackedInFlow
+			? null
+			: getSelectionCenter(nextState, newObjectIds);
 
 		return {
 			...nextState,

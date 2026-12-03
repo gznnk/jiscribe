@@ -160,32 +160,62 @@ function areFlowsPlaceable(
 	rootIds: readonly string[],
 	objectMapper: ObjectMapperRegistry,
 ): boolean {
-	const isPlaceable = (
-		id: string,
-		isAtRoot: boolean,
-		isInFlow: boolean,
-	): boolean => {
-		const obj = objects[id];
-		const isFlow = isFlowState(obj);
-		if (isFlow && !isAtRoot) {
-			return false;
-		}
-		const { type } = obj as Record<string, unknown>;
-		if (
-			isInFlow &&
-			objectMapper.getFeatures(type as string)?.text === "source"
-		) {
-			return false;
-		}
-		return (
-			!isParentState(obj) ||
-			obj.childIds.every((childId) =>
-				isPlaceable(childId, false, isInFlow || isFlow),
-			)
-		);
-	};
-	return rootIds.every((rootId) => isPlaceable(rootId, true, false));
+	return rootIds.every((rootId) =>
+		isSubtreePlaceable(objects, rootId, true, false, objectMapper),
+	);
 }
+
+/**
+ * Whether a flow may sit where it does and what a flow holds is of a type a flow
+ * can stack, from `id` down: a flow only where `isAtRoot`, and nothing whose body is
+ * source drawn (`features.text: "source"`) under a flow, `isInFlow` saying whether
+ * one holds `id` already.
+ */
+function isSubtreePlaceable(
+	objects: Readonly<Record<string, unknown>>,
+	id: string,
+	isAtRoot: boolean,
+	isInFlow: boolean,
+	objectMapper: ObjectMapperRegistry,
+): boolean {
+	const obj = objects[id];
+	const isFlow = isFlowState(obj);
+	if (isFlow && !isAtRoot) {
+		return false;
+	}
+	const { type } = obj as Record<string, unknown>;
+	if (isInFlow && objectMapper.getFeatures(type as string)?.text === "source") {
+		return false;
+	}
+	return (
+		!isParentState(obj) ||
+		obj.childIds.every((childId) =>
+			isSubtreePlaceable(
+				objects,
+				childId,
+				false,
+				isInFlow || isFlow,
+				objectMapper,
+			),
+		)
+	);
+}
+
+/**
+ * Whether a payload's object, with what it holds, may be stacked in a flow: it is
+ * not a flow, and nothing in it is of a type whose body is source drawn
+ * (`features.text: "source"`), the same rule the guard holds a flow's subtree in
+ * the payload to. A connector is not asked about, never being a flow's child.
+ *
+ * @param objects - The payload's objects, an acyclic forest as {@link isClipboardData} accepts
+ * @param id - The object asked about, usually one of the payload's `rootIds`; its subtree is walked through `childIds`
+ * @param objectMapper - The canvas's own registry, read for each type's declared `features`, never for the `features` a payload object carries
+ */
+export const isPlaceableInFlow = (
+	objects: Readonly<Record<string, unknown>>,
+	id: string,
+	objectMapper: ObjectMapperRegistry,
+): boolean => isSubtreePlaceable(objects, id, false, true, objectMapper);
 
 /**
  * Verifies that all childIds and connector endpoint owner.id values are closed

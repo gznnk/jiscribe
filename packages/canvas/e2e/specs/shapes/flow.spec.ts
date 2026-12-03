@@ -18,6 +18,9 @@ import type { CanvasDriver } from "../../support/CanvasDriver";
  *   the padding the flow
  * - a child dragged moves across only; a paragraph does not move
  * - the handles, and the sidebar's fields for a child, offer only what the flow leaves free
+ * - a paste with a child selected, and a duplicate of a child, go right after it,
+ *   keeping how far across the original sits; a paste with the flow selected goes
+ *   to the root, shifted as anywhere else
  */
 
 type HarnessWindow = {
@@ -358,6 +361,68 @@ test.describe("flow", () => {
 		await expect
 			.poll(transformHandles)
 			.toContain("transform/resize:bottomRight");
+	});
+
+	test("stacks a paste right after the selected child, keeping its x", async ({
+		canvas,
+	}) => {
+		await loadFlowDoc(canvas);
+		const rectBefore = await boxOf(canvas, "rect-1");
+		const figureBefore = await boxOf(canvas, "rect-2");
+		await canvas.clickAt(centerOf(rectBefore));
+		await expect.poll(() => selectedIds(canvas.page)).toEqual(["rect-1"]);
+
+		await canvas.copy();
+		await canvas.paste();
+
+		await expect.poll(() => selectedIds(canvas.page)).not.toEqual(["rect-1"]);
+		const [copyId] = await selectedIds(canvas.page);
+		const copy = await boxOf(canvas, copyId);
+		expectNear(copy.x, rectBefore.x);
+		expectNear(copy.y, rectBefore.y + rectBefore.height + FLOW.gap);
+		expectNear(
+			(await boxOf(canvas, "rect-2")).y,
+			figureBefore.y + rectBefore.height + FLOW.gap,
+		);
+	});
+
+	test("pastes at the root, shifted, with the flow itself selected", async ({
+		canvas,
+	}) => {
+		await loadFlowDoc(canvas);
+		const rectBefore = await boxOf(canvas, "rect-1");
+		const flowBefore = await boxOf(canvas, "flow-1");
+		await canvas.clickAt(centerOf(rectBefore));
+		await canvas.copy();
+		await canvas.clickAt(flowPaddingPoint);
+		await expect.poll(() => selectedIds(canvas.page)).toEqual(["flow-1"]);
+
+		await canvas.paste();
+
+		await expect.poll(() => selectedIds(canvas.page)).not.toEqual(["flow-1"]);
+		const [copyId] = await selectedIds(canvas.page);
+		const copy = await boxOf(canvas, copyId);
+		expectNear(copy.x, rectBefore.x + 20);
+		expectNear(copy.y, rectBefore.y + 20);
+		expectNear((await boxOf(canvas, "flow-1")).height, flowBefore.height);
+		await expectStacked(canvas);
+	});
+
+	test("stacks a duplicate right after the child, not shifted across", async ({
+		canvas,
+	}) => {
+		await loadFlowDoc(canvas);
+		const rectBefore = await boxOf(canvas, "rect-4");
+		await canvas.clickAt(centerOf(rectBefore));
+		await expect.poll(() => selectedIds(canvas.page)).toEqual(["rect-4"]);
+
+		await canvas.duplicate();
+
+		await expect.poll(() => selectedIds(canvas.page)).not.toEqual(["rect-4"]);
+		const [copyId] = await selectedIds(canvas.page);
+		const copy = await boxOf(canvas, copyId);
+		expectNear(copy.x, rectBefore.x);
+		expectNear(copy.y, rectBefore.y + rectBefore.height + FLOW.gap);
 	});
 
 	test("lets the sidebar type only what the flow leaves free", async ({

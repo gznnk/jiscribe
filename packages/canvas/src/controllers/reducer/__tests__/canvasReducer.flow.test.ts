@@ -6,6 +6,7 @@ import { rectDoc } from "./support/fixtures";
 import { canvasToDoc } from "../../../states/canvas/CanvasMapper";
 import type { FlowState } from "../../../states/objects/primitives/flow/FlowState";
 import type { CanvasControllerState } from "../../CanvasTypes";
+import type { ClipboardData } from "../../commands/selection/ClipboardData";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { textSlotPartSelection } from "../../selection/__tests__/support/textSlotPartSelection";
@@ -470,6 +471,180 @@ describe("canvasReducer: commands over a flow's children", () => {
 		const copy = duplicated.objects[copyId ?? ""] as unknown as FlowState;
 		expect(copy.childIds).toHaveLength(4);
 		expect(copy.height).toBe(flowOf(loaded).height);
+	});
+});
+
+describe("canvasReducer: pasting and duplicating into a flow", () => {
+	/** flowDoc, plus `outside2` beside `outside` and the connector `c` between them. */
+	const pasteDoc = {
+		version: 1,
+		root: [
+			...flowDoc.root,
+			rectDoc("outside2", 500, 0, 40),
+			{
+				id: "c",
+				type: "connector",
+				points: [],
+				source: { owner: { id: "outside" }, anchor: { kind: "center" } },
+				target: { anchor: { kind: "center" }, owner: { id: "outside2" } },
+			},
+		],
+	} as unknown as CanvasDoc;
+	const selectingInPasteDoc = (ids: string[]) =>
+		createTestState(pasteDoc, { selection: selectionOf(ids) });
+
+	/**
+	 * Pastes with `selectedIds` selected: a copy of the ids `copied` names, made
+	 * by the copy command, or `copied` itself when it is a payload. `before` is the
+	 * state the paste ran on.
+	 */
+	const pasteCopyOf = (
+		copied: string[] | ClipboardData,
+		selectedIds: string[],
+	) => {
+		const data = Array.isArray(copied)
+			? run(selectingInPasteDoc(copied), "copy").internalClipboard
+			: copied;
+		expect(data).not.toBeNull();
+		const before = selectingInPasteDoc(selectedIds);
+		const pasted = dispatch(before, { type: "PASTE", data: data! });
+		return { before, pasted };
+	};
+
+	/** The ids `state` holds that `before` did not, in the order `ids` lists them. */
+	const addedIn = (
+		ids: readonly string[],
+		before: CanvasControllerState,
+	): string[] => ids.filter((id) => before.objects[id] === undefined);
+
+	/** Where the selection frame of a multi-selection lies. */
+	const selectionFrameEdgesOf = (state: CanvasControllerState): Edges => {
+		expect(state.multiSelectGroup).not.toBeNull();
+		return edgesOf(
+			{
+				...state,
+				objects: { frame: state.multiSelectGroup as never },
+			},
+			"frame",
+		);
+	};
+
+	it("stacks a paste right after the selected child, keeping the copy's x", () => {
+		const { before, pasted } = pasteCopyOf(["b"], ["a"]);
+		const childIds = flowOf(pasted).childIds;
+		const [copyId] = addedIn(childIds, before);
+		expect(childIds).toEqual(["t", "a", copyId, "g", "b"]);
+		expect(pasted.rootIds).toEqual(before.rootIds);
+		expect(pasted.selection.objectIds).toEqual([copyId]);
+		expect(pasted.objects[copyId].parentId).toBe("f");
+		expect(edgesOf(pasted, copyId)).toMatchObject({
+			left: edgesOf(loaded, "b").left,
+			top: edgesOf(pasted, "a").bottom + GAP,
+		});
+		expect(edgesOf(pasted, "g1").top).toBe(
+			edgesOf(pasted, copyId).bottom + GAP,
+		);
+		expect(pasted.lastDuplicate).toBeNull();
+	});
+
+	it("stacks after the last selected child, in the clipboard's order, under one frame", () => {
+		const { before, pasted } = pasteCopyOf(["a", "b"], ["t", "a"]);
+		const childIds = flowOf(pasted).childIds;
+		const [copyA, copyB] = addedIn(childIds, before);
+		expect(childIds).toEqual(["t", "a", copyA, copyB, "g", "b"]);
+		expect(edgesOf(pasted, copyA).left).toBe(INNER_LEFT);
+		expect(edgesOf(pasted, copyB).left).toBe(edgesOf(loaded, "b").left);
+		expect(edgesOf(pasted, copyB).top).toBe(
+			edgesOf(pasted, copyA).bottom + GAP,
+		);
+		expect(selectionFrameEdgesOf(pasted)).toEqual({
+			left: INNER_LEFT,
+			right: edgesOf(pasted, copyB).right,
+			top: edgesOf(pasted, copyA).top,
+			bottom: edgesOf(pasted, copyB).bottom,
+		});
+	});
+
+	it("stacks the shapes and puts the connector between them at the root", () => {
+		const { before, pasted } = pasteCopyOf(["outside", "outside2"], ["b"]);
+		const childIds = flowOf(pasted).childIds;
+		const stackedIds = addedIn(childIds, before);
+		expect(stackedIds).toHaveLength(2);
+		expect(childIds).toEqual(["t", "a", "g", "b", ...stackedIds]);
+		const [connectorCopyId] = addedIn(pasted.rootIds, before);
+		expect(pasted.rootIds).toEqual([...before.rootIds, connectorCopyId]);
+		expect(pasted.objects[connectorCopyId]).toMatchObject({
+			type: "connector",
+			source: { owner: { id: stackedIds[0] } },
+			target: { owner: { id: stackedIds[1] } },
+		});
+	});
+
+	it.each([
+		["nothing is selected", []],
+		["the flow itself is selected", ["f"]],
+		["a shape in a figure is selected", ["g1"]],
+		["a child is selected with an object outside the flow", ["a", "outside"]],
+	])("pastes at the root, shifted, when %s", (_label, selectedIds) => {
+		const { before, pasted } = pasteCopyOf(["b"], selectedIds);
+		const [copyId] = addedIn(pasted.rootIds, before);
+		expect(pasted.objects[copyId].parentId).toBeUndefined();
+		expect(edgesOf(pasted, copyId).left).toBe(edgesOf(loaded, "b").left + 20);
+		expect(flowOf(pasted).childIds).toEqual(flowOf(before).childIds);
+	});
+
+	it("pastes at the root when the clipboard holds what a flow cannot stack", () => {
+		const { before, pasted } = pasteCopyOf(["f"], ["a"]);
+		expect(addedIn(pasted.rootIds, before)).toHaveLength(1);
+		expect(flowOf(pasted).childIds).toEqual(flowOf(before).childIds);
+	});
+
+	it("pastes a payload of connectors alone at the root, shifted", () => {
+		const freeConnector = {
+			__type: "jiscribe-canvas-clipboard",
+			version: 1,
+			objects: {
+				free: {
+					id: "free",
+					type: "connector",
+					points: [{ x: 50, y: 50 }],
+					source: { anchor: { kind: "free", point: { x: 0, y: 0 } } },
+					target: { anchor: { kind: "free", point: { x: 100, y: 100 } } },
+				},
+			},
+			rootIds: ["free"],
+			center: { x: 50, y: 50 },
+		} as unknown as ClipboardData;
+		const { before, pasted } = pasteCopyOf(freeConnector, ["a"]);
+		const [copyId] = addedIn(pasted.rootIds, before);
+		expect(pasted.objects[copyId]).toMatchObject({
+			source: { anchor: { point: { x: 20, y: 20 } } },
+		});
+		expect(flowOf(pasted).childIds).toEqual(flowOf(before).childIds);
+	});
+
+	it("takes a paste into a flow back with one undo", () => {
+		const { before, pasted } = pasteCopyOf(["a", "b"], ["a"]);
+		const undone = run(pasted, "undo");
+		expect(undone.objects).toEqual(before.objects);
+		expect(undone.rootIds).toEqual(before.rootIds);
+	});
+
+	it("duplicates children without shifting them across, under one frame", () => {
+		const before = selecting(["a", "b"]);
+		const duplicated = run(before, "duplicate");
+		const childIds = flowOf(duplicated).childIds;
+		const [copyA, copyB] = addedIn(childIds, before);
+		expect(childIds).toEqual(["t", "a", "g", "b", copyA, copyB]);
+		expect(edgesOf(duplicated, copyA).left).toBe(INNER_LEFT);
+		expect(edgesOf(duplicated, copyB).left).toBe(edgesOf(loaded, "b").left);
+		expect(duplicated.lastDuplicate).toBeNull();
+		expect(selectionFrameEdgesOf(duplicated)).toEqual({
+			left: INNER_LEFT,
+			right: edgesOf(duplicated, copyB).right,
+			top: edgesOf(duplicated, copyA).top,
+			bottom: edgesOf(duplicated, copyB).bottom,
+		});
 	});
 });
 

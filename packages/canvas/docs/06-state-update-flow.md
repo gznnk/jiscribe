@@ -59,10 +59,11 @@ group above what the transition rewrote, added, removed or moved; the connector'
 frames above what a drag moves wait for its release (`groupFrameSettleStep`). The `placement`
 kind places the children whose position their parent decides, once the boxes and frames are
 final: the flow's step (`flowPlacementSettleStep`) stacks the children of each flow the
-transition reached and writes the flow's height. It skips the frames of a drag of what a
-flow holds — a move, or a resize or turn of a child or of a shape in one — and lays the flow
-out on the release; the frames of a resize of a flow's own width it lays out one by one.
-Between `placement` and
+transition reached and writes the flow's height; outside a drag, a multi-selection holding
+a child of a flow it stacked is framed again where the children landed. It skips the frames
+of a drag of what a flow holds — a move, or a resize or turn of a child or of a shape in
+one — and lays the flow out on the release; the frames of a resize of a flow's own width it
+lays out one by one. Between `placement` and
 `dependents` a copy-on-write objects view is flattened, while no drag is open or when the
 transition raised `commitVersion`.
 

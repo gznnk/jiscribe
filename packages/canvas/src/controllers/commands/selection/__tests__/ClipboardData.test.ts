@@ -8,7 +8,10 @@ import { isValidRectState } from "../../../../states/objects/primitives/rect/val
 import type { ObjectMapperRegistry } from "../../../../states/registry/ObjectMapperRegistry";
 import { createObjectStateValidatorRegistry } from "../../../../states/registry/ObjectStateValidatorRegistry";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
-import { isClipboardData as isClipboardDataRaw } from "../ClipboardData";
+import {
+	isClipboardData as isClipboardDataRaw,
+	isPlaceableInFlow,
+} from "../ClipboardData";
 
 // This suite drives the validator registry directly (clear/register per case,
 // including the empty-registry case), so it owns a fresh local instance and binds
@@ -484,6 +487,22 @@ describe("isClipboardData", () => {
 					baseClipboard({ s1: sourceShape("s1") }, ["s1"]),
 				),
 			).toBe(true);
+		});
+
+		it("tells which of a payload's roots a flow can stack (isPlaceableInFlow)", () => {
+			const objects = {
+				r1: rect("r1"),
+				g1: group("g1", ["s1", "r2"]),
+				s1: { ...sourceShape("s1"), parentId: "g1" },
+				r2: { ...rect("r2"), parentId: "g1" },
+				f1: flow("f1", []),
+			};
+			const isPlaceable = (id: string) =>
+				isPlaceableInFlow(objects, id, mapperWithSourceShape);
+			expect(isPlaceable("r1")).toBe(true);
+			expect(isPlaceable("r2")).toBe(true);
+			expect(isPlaceable("g1")).toBe(false);
+			expect(isPlaceable("f1")).toBe(false);
 		});
 	});
 });

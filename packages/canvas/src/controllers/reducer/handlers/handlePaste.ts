@@ -1,7 +1,10 @@
 import type { Point } from "@jiscribe/geometry";
 
+import type { FlowState } from "../../../states/objects/primitives/flow/FlowState";
+import { isFlowState } from "../../../states/objects/primitives/flow/FlowState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { ClipboardData } from "../../commands/selection/ClipboardData";
+import { isPlaceableInFlow } from "../../commands/selection/ClipboardData";
 import {
 	computeDuplicateOffset,
 	DUPLICATE_OFFSET,
@@ -88,6 +91,53 @@ const computePastePlacement = (
 	};
 };
 
+/** Where a paste is stacked in a flow: the flow, and the index of its child the pasted objects follow. */
+type FlowPasteTarget = { flowId: string; afterIndex: number };
+
+/**
+ * The flow a paste is stacked into: the one whose direct children are the whole
+ * selection, when the clipboard holds at least one object besides connectors and
+ * every such top-level object may sit in a flow (isPlaceableInFlow); the
+ * connectors go to the root regardless. The pasted objects follow the last
+ * selected child. Null sends the paste to the root as usual.
+ */
+const resolveFlowPasteTarget = (
+	state: CanvasControllerState,
+	data: ClipboardData,
+	registries: ICanvasRegistries,
+): FlowPasteTarget | null => {
+	const { objects } = state;
+	const selectedIds = state.selection.objectIds;
+	const flowId = objects[selectedIds[0]]?.parentId;
+	const flow = flowId === undefined ? undefined : objects[flowId];
+	if (
+		!isFlowState(flow) ||
+		!selectedIds.every((id) => objects[id]?.parentId === flow.id)
+	) {
+		return null;
+	}
+	const stackedRootIds = data.rootIds.filter(
+		(id) => data.objects[id]?.type !== "connector",
+	);
+	if (
+		stackedRootIds.length === 0 ||
+		!stackedRootIds.every((id) =>
+			isPlaceableInFlow(data.objects, id, registries.objectMapper),
+		)
+	) {
+		return null;
+	}
+	const selectedSet = new Set(selectedIds);
+	return {
+		flowId: flow.id,
+		afterIndex: flow.childIds.reduce(
+			(lastIndex, childId, index) =>
+				selectedSet.has(childId) ? index : lastIndex,
+			-1,
+		),
+	};
+};
+
 /**
  * Pastes clipboard data by cloning its objects and selecting the pasted shapes,
  * bumping the commit version.
@@ -95,20 +145,28 @@ const computePastePlacement = (
  * Placement: the clipboard's own position plus DUPLICATE_OFFSET, or the middle of the
  * view when that would put the set's center off screen. A paste whose result is still
  * selected chains off it instead, so repeated pastes walk rather than stack.
+ *
+ * Into a flow when the selection is direct children of one flow alone and the
+ * clipboard holds nothing a flow cannot stack (resolveFlowPasteTarget): the pasted
+ * objects are stacked right after the last selected child, in the clipboard's
+ * order, unshifted, so each keeps its x and the flow decides its y; the
+ * connectors among them go to the root. Such a paste starts no chain.
  */
 export const handlePaste = (
 	state: CanvasControllerState,
 	data: ClipboardData,
 	registries: ICanvasRegistries,
 ): CanvasControllerState => {
-	const { offset, step } = computePastePlacement(state, data);
+	const flowTarget = resolveFlowPasteTarget(state, data, registries);
+	const placement =
+		flowTarget === null ? computePastePlacement(state, data) : null;
 
 	// data.rootIds is a z-ordered top-level array mixing objects and connectors.
 	// cloneObjects returns new IDs in the same order, so we can push them to the front (end of rootIds) as-is.
 	const { newObjects, newTopLevelIds } = cloneObjects(
 		data.rootIds,
 		data.objects,
-		offset,
+		placement?.offset ?? { x: 0, y: 0 },
 		registries.objectBehavior,
 	);
 
@@ -130,10 +188,27 @@ export const handlePaste = (
 		(id) => mergedObjects[id]?.type !== "connector",
 	);
 
+	let rootIds = [...state.rootIds, ...newTopLevelIds];
+	if (flowTarget !== null) {
+		const flow = mergedObjects[flowTarget.flowId] as FlowState;
+		const childIds = [...flow.childIds];
+		childIds.splice(flowTarget.afterIndex + 1, 0, ...newObjectIds);
+		const stackedFlow: FlowState = { ...flow, childIds };
+		mergedObjects[flow.id] = stackedFlow;
+		for (const newId of newObjectIds) {
+			mergedObjects[newId] = { ...mergedObjects[newId], parentId: flow.id };
+		}
+		const stackedIds = new Set(newObjectIds);
+		rootIds = [
+			...state.rootIds,
+			...newTopLevelIds.filter((id) => !stackedIds.has(id)),
+		];
+	}
+
 	const nextState: CanvasControllerState = {
 		...state,
 		objects: mergedObjects,
-		rootIds: [...state.rootIds, ...newTopLevelIds],
+		rootIds,
 		selection: { objectIds: newObjectIds, part: null },
 		multiSelectGroup: createMultiSelectGroup(
 			newObjectIds,
@@ -156,13 +231,14 @@ export const handlePaste = (
 
 	return {
 		...nextState,
-		lastDuplicate: pastedCenter
-			? {
-					newIds: newObjectIds,
-					cx: pastedCenter.cx,
-					cy: pastedCenter.cy,
-					offset: step,
-				}
-			: null,
+		lastDuplicate:
+			placement !== null && pastedCenter
+				? {
+						newIds: newObjectIds,
+						cx: pastedCenter.cx,
+						cy: pastedCenter.cy,
+						offset: placement.step,
+					}
+				: null,
 	};
 };

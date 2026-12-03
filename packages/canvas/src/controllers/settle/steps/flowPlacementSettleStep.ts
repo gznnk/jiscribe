@@ -2,9 +2,11 @@ import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import {
 	findEnclosingFlow,
 	isFlowState,
+	isPlacedByParentState,
 } from "../../../states/objects/primitives/flow/FlowState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
+import { createMultiSelectGroup } from "../../selection/readers/createMultiSelectGroup";
 import { collectCowChangedKeys } from "../../utils/cowObjects";
 import { layoutStateFlows } from "../../utils/layoutStateFlows";
 import type { SettleStep } from "../SettleStepTypes";
@@ -118,6 +120,36 @@ const layoutChangedFlows = (
 };
 
 /**
+ * Wraps the selection frame around where the layout put a multi-selection holding
+ * a flow's child, which the command that made it (a paste, a duplicate) framed
+ * where the children stood before. Such a selection is never moved, resized or
+ * turned (readSelectionFreedom), so its frame is always the plain one
+ * createMultiSelectGroup builds.
+ */
+const reframeSelectionInFlow = (
+	state: CanvasControllerState,
+	registries: ICanvasRegistries,
+): CanvasControllerState => {
+	const { multiSelectGroup, objects } = state;
+	const selectedIds = state.selection.objectIds;
+	if (
+		multiSelectGroup === null ||
+		!selectedIds.some((id) => isPlacedByParentState(objects[id], objects))
+	) {
+		return state;
+	}
+	return {
+		...state,
+		multiSelectGroup: createMultiSelectGroup(
+			selectedIds,
+			objects,
+			registries,
+			multiSelectGroup,
+		),
+	};
+};
+
+/**
  * The flow type's `"placement"` settle step (its `settleSteps`): lays out each flow
  * an edit reached (layoutStateFlows) — a child grown, moved, added or removed, the
  * flow's own width, spacing or place changed, a flow pasted or duplicated — after
@@ -136,7 +168,9 @@ const layoutChangedFlows = (
  *   from, so what the whole drag changed is laid out there.
  * - Otherwise against `previousState`, undo and redo included: an entry is
  *   recorded after the settling, so its flows are laid out already and stay the
- *   same objects unless the text was measured again since.
+ *   same objects unless the text was measured again since. Where this lays a
+ *   flow out, a multi-selection holding its child is framed again
+ *   (reframeSelectionInFlow).
  */
 export const flowPlacementSettleStep: SettleStep = {
 	kind: "placement",
@@ -154,7 +188,7 @@ export const flowPlacementSettleStep: SettleStep = {
 				registries,
 			);
 		}
-		return layoutChangedFlows(
+		const laidOut = layoutChangedFlows(
 			state,
 			previousState.rootIds,
 			previousState.drag === null
@@ -163,5 +197,8 @@ export const flowPlacementSettleStep: SettleStep = {
 			state.objects,
 			registries,
 		);
+		return laidOut === state
+			? state
+			: reframeSelectionInFlow(laidOut, registries);
 	},
 };

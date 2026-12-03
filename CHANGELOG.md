@@ -73,6 +73,16 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `flow: { flowId, index }` and may then leave out `x` / `y` (`AiNewObject`,
   `AiFlowPlacement`); `get_parent_group` names the flow stacking a child; and a
   refusal a flow explains points at the flow tools.
+
+  On the canvas, a paste with nothing but a flow's children selected is stacked
+  in that flow right after the last of them, in the clipboard's order, when
+  every object it holds may sit in a flow; its connectors go to the root, and
+  any other paste goes to the root as before. A duplicate of a flow's children,
+  which already went right after them, and such a paste are not shifted: each
+  copy keeps the `x` of what it copies, the flow deciding its `y`, and neither
+  starts a chain of shifted copies. The selection frame around several copies
+  is drawn where the flow stacked them.
+
 - **`isEmptyRichText` from `@jiscribe/doc`.** Whether a `RichText` holds no
   character (`""`, `[]`, or runs whose texts are all empty) without building the
   flattened string; a lone `"\n"` is not empty.
