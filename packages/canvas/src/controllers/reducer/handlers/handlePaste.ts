@@ -4,7 +4,6 @@ import type { FlowState } from "../../../states/objects/primitives/flow/FlowStat
 import { isFlowState } from "../../../states/objects/primitives/flow/FlowState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { ClipboardData } from "../../commands/selection/ClipboardData";
-import { isPlaceableInFlow } from "../../commands/selection/ClipboardData";
 import {
 	computeDuplicateOffset,
 	DUPLICATE_OFFSET,
@@ -16,6 +15,7 @@ import { getSelectionCenter } from "../../selection/readers/getSelectionCenter";
 import { calcObjectsBoundingBox } from "../../utils/calcObjectBoundingBox";
 import { calcVisibleWorldRect } from "../../utils/calcVisibleWorldRect";
 import { cloneObjects } from "../../utils/cloneObjects";
+import { isPlaceableInFlow } from "../../utils/isPlaceableInFlow";
 
 /**
  * Decides where the clipboard set lands and which step the next paste should chain by.
