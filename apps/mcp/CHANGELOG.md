@@ -115,6 +115,16 @@ covers that.
 - **`set_rotation` on a group turns what it holds**, about the group's centre,
   as turning the group in the viewer does; it used to write the group's angle
   and move nothing.
+- **A table is never turned or flipped, nor aspect-locked.** `set_rotation`
+  skips a table and names it among the objects left as they were, refuses a
+  group holding one, and `add_objects` ignores a `rotation` given for one; the
+  viewer draws no rotation knob for a selection holding a table. A table's
+  `lockAspectRatio` is dropped on load with a warning, as its `rotation` and
+  flips are.
+- **`list_types` tells what each shape's box allows.** A type stored as a rect,
+  an ellipse or a point carries `transform: { resize, turnAndFlip, aspectLock }`;
+  `resize_objects` refuses a type whose `resize` is false, and a group resized
+  around one moves it and keeps its size.
 - **`delete_objects`, `remove_from_group`, `add_to_group` and `group_objects`
   dissolve a group they leave with one member**, as editing in the viewer
   does: that member takes the group's place, and the group's name, note and

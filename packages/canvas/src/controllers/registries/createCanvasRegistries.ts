@@ -1,5 +1,6 @@
 import { builtinObjectDocDefinitions } from "@jiscribe/doc/definitions/builtin/builtinObjectDocDefinitions";
 import { checkPluginObjectDefinition } from "@jiscribe/doc/definitions/checkPluginObjectDefinition";
+import { checkTransformFeature } from "@jiscribe/doc/definitions/checkTransformFeature";
 import { resolveDocDefinitions } from "@jiscribe/doc/definitions/resolveDocDefinitions";
 import { createObjectFactoryRegistry } from "@jiscribe/doc/registries/ObjectFactoryRegistry";
 import { createObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectShapeStyleDefaultsRegistry";
@@ -53,7 +54,8 @@ import { createStencilRegistry } from "../ui/objects/StencilRegistry";
  *   5. apply `config.plugins` in declared order. A plugin object type or command
  *      id that collides with a built-in or an earlier plugin throws (see
  *      `CanvasPlugin`), and so does a plugin object type declaring what only a
- *      built-in may (`checkPluginObjectDefinition`),
+ *      built-in may (`checkPluginObjectDefinition`) or declaring an aspect lock
+ *      without a resize (`checkTransformFeature`),
  *   6. resolve the document type table (`docDefinitions`) from the built-ins
  *      applied and the plugins, which throws as `resolveDocDefinitions` does.
  *
@@ -135,6 +137,7 @@ export const createCanvasRegistries = (
 				);
 			}
 			checkPluginObjectDefinition(type, definition);
+			checkTransformFeature(type, definition);
 			applyObjectDefinition(registries, type, definition);
 			typeOrigins.set(type, `plugin "${plugin.id}"`);
 		}

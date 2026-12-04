@@ -12,6 +12,7 @@ import { textSlotPartSelection } from "../../selection/__tests__/support/textSlo
 import { flowPlacementSettleStep } from "../../settle/steps/flowPlacementSettleStep";
 import { createFlowDraftPlacement } from "../../utils/createFlowDraftPlacement";
 import { graftTextEditDraft } from "../../utils/graftTextEditDraft";
+import { readAllowedSelectionTransforms } from "../../utils/readAllowedSelectionTransforms";
 import { resolveDocSnapshot } from "../../utils/resolveDocSnapshot";
 import type { CanvasAction } from "../CanvasActions";
 import { createCanvasReducer } from "../canvasReducer";
@@ -367,7 +368,7 @@ describe("canvasReducer: dragging a flow and what it holds", () => {
 		}
 	});
 
-	it("carries a flow in a selection turned or flipped, never turning or flipping it", () => {
+	it("neither turns nor flips a selection holding a flow", () => {
 		const fEdges = edgesOf(loaded, "f");
 		const middleY = (fEdges.top + fEdges.bottom) / 2;
 		const outsideRight = edgesOf(loaded, "outside").right;
@@ -375,6 +376,10 @@ describe("canvasReducer: dragging a flow and what it holds", () => {
 			type: "SET_SELECTION",
 			ids: ["f", "outside"],
 		});
+		expect(
+			readAllowedSelectionTransforms(selected.objects, ["f", "outside"])
+				.turnAndFlip,
+		).toBe(false);
 		const turned = dragThrough(
 			selected,
 			{
@@ -385,28 +390,45 @@ describe("canvasReducer: dragging a flow and what it holds", () => {
 			{ x: outsideRight / 2, y: fEdges.top - 100 },
 			{ x: outsideRight + 200, y: middleY },
 		).released;
-		const flipped = dragThrough(
+		const throughZero = dragThrough(
 			selected,
 			RESIZE_RIGHT,
 			{ x: outsideRight, y: middleY },
 			{ x: -outsideRight, y: middleY },
 		).released;
-		expect(turned.objects.outside).toMatchObject({
-			rotation: expect.not.closeTo(0) as unknown,
-		});
-		expect(flipped.objects.outside).toMatchObject({ scaleX: -1 });
-		for (const state of [turned, flipped]) {
-			expect(flowOf(state)).toMatchObject({
-				rotation: 0,
-				scaleX: 1,
-				scaleY: 1,
-			});
-			expect(edgesOf(state, "f")).not.toEqual(fEdges);
-			expect(edgesOf(state, "t").top).toBeCloseTo(
-				edgesOf(state, "f").top + PADDING,
-				2,
-			);
+		expect(turned.objects.outside).toMatchObject({ rotation: 0 });
+		expect(edgesOf(turned, "f")).toEqual(fEdges);
+		expect(throughZero.objects.outside).toMatchObject({ scaleX: 1 });
+		for (const state of [turned, throughZero]) {
+			expect(flowOf(state)).not.toHaveProperty("rotation");
+			expect(flowOf(state)).not.toHaveProperty("scaleX");
+			expect(flowOf(state)).not.toHaveProperty("scaleY");
 		}
+	});
+
+	it("scales a flow's width in a selection resized, laying its height out again", () => {
+		const fEdges = edgesOf(loaded, "f");
+		const middleY = (fEdges.top + fEdges.bottom) / 2;
+		const outsideRight = edgesOf(loaded, "outside").right;
+		const selected = dispatch(loaded, {
+			type: "SET_SELECTION",
+			ids: ["f", "outside"],
+		});
+		const { released } = dragThrough(
+			selected,
+			RESIZE_RIGHT,
+			{ x: outsideRight, y: middleY },
+			{ x: outsideRight / 2, y: middleY },
+		);
+		// A multi-selection keeps its proportions (createMultiSelectGroup), so the
+		// flow's top moves too.
+		const flowEdges = edgesOf(released, "f");
+		expect(flowEdges).toMatchObject({ left: 0, right: 150 });
+		expect(edgesOf(released, "t")).toMatchObject({
+			top: flowEdges.top + PADDING,
+			right: 150 - PADDING,
+		});
+		expect(flowEdges.bottom).toBe(edgesOf(released, "b").bottom + PADDING);
 	});
 });
 
@@ -497,6 +519,44 @@ describe("canvasReducer: the sidebar's fields on a flow's children", () => {
 		expect(update(text, "x", 60)).toBe(text);
 		const flow = selecting(["f"]);
 		expect(update(flow, "height", 900)).toBe(flow);
+	});
+});
+
+describe("canvasReducer: the sidebar's fields on a flow", () => {
+	const update = (
+		state: CanvasControllerState,
+		property: "x" | "y" | "width",
+		value: number,
+	) =>
+		dispatch(state, {
+			type: "TRANSFORM_PROPERTY_UPDATE",
+			property,
+			value,
+			commit: true,
+		});
+
+	it("moves the flow to a stated x and y, carrying what it holds", () => {
+		const moved = update(update(selecting(["f"]), "x", 50), "y", 70);
+		for (const id of ["f", "t", "a", "g1", "g2", "b"]) {
+			const before = edgesOf(loaded, id);
+			const after = edgesOf(moved, id);
+			expect([after.left - before.left, after.top - before.top]).toEqual([
+				50, 70,
+			]);
+		}
+	});
+
+	it("takes a stated width and lays the stack out at it", () => {
+		const resized = update(selecting(["f"]), "width", 150);
+		expect(edgesOf(resized, "f")).toMatchObject({ left: 0, right: 150 });
+		expect(edgesOf(resized, "t").right).toBe(150 - PADDING);
+		expectStacked(resized);
+	});
+
+	it("offers the two handles that change its width", () => {
+		expect(registries.objectTransformHandles.resolve(flowOf(loaded))).toEqual({
+			resize: "width",
+		});
 	});
 });
 

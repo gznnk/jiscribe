@@ -1,6 +1,7 @@
 import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
 import { hasLabelFill } from "@jiscribe/doc/model/objects/types/text/TextType";
 import type { ObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectShapeStyleDefaultsRegistry";
+import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
 import { readTextMeasurementGeneration } from "@jiscribe/doc/rules/text/measure/textMeasurementSlot";
 import { isEmptyRichText } from "@jiscribe/doc/rules/text/rich/richText";
 import { readTextSlotContent } from "@jiscribe/doc/rules/text/slot/textSlotContent";
@@ -9,10 +10,15 @@ import {
 	calcInverseAffineTransformedPoint,
 	convertRectToBoundingBox,
 	degreesToRadians,
+	isFrame,
 	isPointInBoundingBox,
-	isTransformedFrame,
 } from "@jiscribe/geometry";
-import type { BoundingBox, Point, TransformedFrame } from "@jiscribe/geometry";
+import type {
+	BoundingBox,
+	Frame,
+	Point,
+	TransformedFrame,
+} from "@jiscribe/geometry";
 
 import { calcTransformedRectBounds } from "./calcTransformedRectBounds";
 import type { ConnectorRouteRegistries } from "./VisualExtentRegistries";
@@ -141,18 +147,19 @@ const captionCenterCache = new WeakMap<ObjectState, CaptionCenterEntry>();
 
 /** The center of a caption's box in world coordinates, from the region its part kind places it in, carried through the owner's transform. */
 const calcCaptionCenter = (
-	captioned: ObjectState & TransformedFrame & TextStyleState,
+	captioned: ObjectState & Frame & TextStyleState,
+	frame: TransformedFrame,
 	textSlotKind: ObjectPartKindDefinition | undefined,
 ): Point => {
 	const region = calcTextRegion(captioned, BODY_TEXT_SLOT_ID, textSlotKind);
 	return calcAffineTransformedPoint(
 		region.x + region.width / 2,
 		region.y + region.height / 2,
-		captioned.scaleX,
-		captioned.scaleY,
-		degreesToRadians(captioned.rotation),
-		captioned.cx,
-		captioned.cy,
+		frame.scaleX,
+		frame.scaleY,
+		degreesToRadians(frame.rotation),
+		frame.cx,
+		frame.cy,
 	);
 };
 
@@ -165,11 +172,11 @@ const resolveCaptionCenter = (
 	obj: ObjectState,
 	registries: LabelBackdropRegistries,
 ): Point | null => {
-	if (!hasLabelFill(obj.features?.text) || !isTransformedFrame(obj)) {
+	if (!hasLabelFill(obj.features?.text) || !isFrame(obj)) {
 		return null;
 	}
 	const captioned = obj as ObjectState &
-		TransformedFrame &
+		Frame &
 		Partial<LabelTextStyleState> &
 		TextStyleState;
 	if (!isAutoLabelFill(captioned.labelFill)) {
@@ -189,11 +196,13 @@ const resolveCaptionCenter = (
 		return cached.center;
 	}
 	const bodySlot = captioned.text?.[BODY_TEXT_SLOT_ID];
+	const frame = readTransformedFrame(captioned);
 	const center =
+		frame === null ||
 		bodySlot === undefined ||
 		isEmptyRichText(readTextSlotContent(bodySlot.text))
 			? null
-			: calcCaptionCenter(captioned, textSlotKind);
+			: calcCaptionCenter(captioned, frame, textSlotKind);
 	captionCenterCache.set(obj, { measurementGeneration, textSlotKind, center });
 	return center;
 };
@@ -271,15 +280,16 @@ const collectPaintedRegions = (
 	registries: LabelBackdropRegistries,
 ): PaintedRegion[] => {
 	const calculator = registries.objectLabelBackdrop.get(obj.type);
-	if (calculator === undefined || !isTransformedFrame(obj)) {
+	const frame = calculator === undefined ? null : readTransformedFrame(obj);
+	if (calculator === undefined || frame === null) {
 		return [];
 	}
-	const frame = obj as ObjectState & TransformedFrame & FillStyleState;
+	const filled = obj as ObjectState & FillStyleState;
 	const bodyStyle = registries.objectShapeStyleDefaults.resolveShapeStyle(
 		obj.type,
-		{ fill: frame.fill, fillOpacity: frame.fillOpacity },
+		{ fill: filled.fill, fillOpacity: filled.fillOpacity },
 	);
-	const regions = calculator(frame, {
+	const regions = calculator(obj, {
 		fillColor: resolveAutoColor(bodyStyle.fill, "surface"),
 		fillAlpha: bodyStyle.fillOpacity,
 	});

@@ -1,5 +1,5 @@
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { Point, TransformedFrame } from "@jiscribe/geometry";
+import type { Point, Transform, TransformedFrame } from "@jiscribe/geometry";
 import { calcFrameKeyPoints } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
@@ -422,6 +422,129 @@ describe("canvasReducer / TRANSFORM_PROPERTY_UPDATE", () => {
 		it("leaves it alone for a size at or below zero", () => {
 			expectNoOp(singleRectState(), "width", 0);
 			expectNoOp(singleRectState(), "height", -5);
+		});
+	});
+
+	describe("a selection holding a type without turnAndFlip", () => {
+		/** rect-1 declared resized and aspect-locked but never turned: no turn fields. */
+		const asUnturned = (
+			state: CanvasControllerState,
+		): CanvasControllerState => {
+			const {
+				rotation: _rotation,
+				scaleX: _scaleX,
+				scaleY: _scaleY,
+				...rect
+			} = state.objects["rect-1"] as ObjectState & Transform;
+			return {
+				...state,
+				objects: {
+					...state.objects,
+					"rect-1": {
+						...rect,
+						features: {
+							...rect.features,
+							transform: { resize: true, aspectLock: true },
+						},
+					} as ObjectState,
+				},
+			};
+		};
+
+		it("refuses a stated rotation of the object, recording nothing", () => {
+			const unturned = asUnturned(singleRectState());
+
+			const next = update(unturned, "rotation", 30);
+
+			expect(next.objects["rect-1"]).not.toHaveProperty("rotation");
+			expect(next.history.past).toHaveLength(unturned.history.past.length);
+		});
+
+		it("refuses one of a group holding it, turning none of the members", () => {
+			const grouped = groupedState();
+			const unturned = asUnturned(grouped);
+
+			const next = update(unturned, "rotation", 30);
+
+			expect(next.history.past).toHaveLength(unturned.history.past.length);
+			expect(frameOf(next, "rect-2").rotation).toBe(0);
+		});
+
+		it("still takes a stated width, writing no turn fields back", () => {
+			const next = update(asUnturned(singleRectState()), "width", 30);
+
+			expect(next.objects["rect-1"]).toMatchObject({ width: 30 });
+			expect(next.objects["rect-1"]).not.toHaveProperty("rotation");
+			expect(next.objects["rect-1"]).not.toHaveProperty("scaleX");
+			expect(next.objects["rect-1"]).not.toHaveProperty("scaleY");
+		});
+	});
+
+	describe("a selection holding a type without resize", () => {
+		/** `id` declared turned and flipped but never resized. */
+		const asUnresizable = (
+			state: CanvasControllerState,
+			id = "rect-1",
+		): CanvasControllerState => {
+			const object = state.objects[id];
+			return {
+				...state,
+				objects: {
+					...state.objects,
+					[id]: {
+						...object,
+						features: { ...object.features, transform: { turnAndFlip: true } },
+					} as ObjectState,
+				},
+			};
+		};
+
+		it.each(["width", "height"] as const)(
+			"refuses a stated %s of the object, recording nothing",
+			(property) => {
+				const unresizable = asUnresizable(singleRectState());
+
+				const next = update(unresizable, property, 30);
+
+				expect(next.objects["rect-1"]).toBe(unresizable.objects["rect-1"]);
+				expect(next.history.past).toHaveLength(unresizable.history.past.length);
+			},
+		);
+
+		it("still takes a stated position and rotation of the object", () => {
+			const unresizable = asUnresizable(singleRectState());
+
+			expect(frameOf(update(unresizable, "x", 40), "rect-1").cx).toBe(45);
+			expect(
+				frameOf(update(unresizable, "rotation", 30), "rect-1").rotation,
+			).toBe(30);
+		});
+
+		it("resizes a group holding it, the member keeping its size and moving its centre", () => {
+			// The group spans 0..110 on x; doubling it about its top-left doubles
+			// every centre's x.
+			const next = update(asUnresizable(groupedState()), "width", 220);
+
+			expect(frameOf(next, "rect-1")).toMatchObject({
+				cx: 10,
+				cy: 5,
+				width: 10,
+				height: 10,
+			});
+			expect(frameOf(next, "rect-2")).toMatchObject({
+				cx: 210,
+				width: 20,
+			});
+			expect(next.history.past).toHaveLength(
+				groupedState().history.past.length + 1,
+			);
+		});
+
+		it("resizes a multi-selection holding it the same way", () => {
+			const next = update(asUnresizable(multiSelectState()), "width", 220);
+
+			expect(frameOf(next, "rect-1")).toMatchObject({ cx: 10, width: 10 });
+			expect(frameOf(next, "rect-2")).toMatchObject({ cx: 210, width: 20 });
 		});
 	});
 

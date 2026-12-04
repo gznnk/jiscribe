@@ -1,6 +1,6 @@
 import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
 import type { ObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
-import { isTransformedFrame } from "@jiscribe/geometry";
+import { isFrame } from "@jiscribe/geometry";
 import type { BoundingBox, Rect } from "@jiscribe/geometry";
 import { memo } from "react";
 
@@ -76,7 +76,7 @@ const placeTextEditor = (
 		region,
 		transform,
 		growLimit:
-			overflow === "grow" && isTransformedFrame(target)
+			overflow === "grow" && isFrame(target)
 				? // From the region's top edge down to the shape's bottom edge (local
 					// coordinates, origin at the shape center). A region already at or
 					// below that edge yields 0 rather than a negative length.

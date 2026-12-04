@@ -1,4 +1,8 @@
-import type { FlowDoc } from "@jiscribe/doc/model/objects/primitives/FlowDoc";
+import {
+	type FlowDoc,
+	FlowFeatures,
+} from "@jiscribe/doc/model/objects/primitives/FlowDoc";
+import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../base/ObjectState";
@@ -30,14 +34,23 @@ describe("flowToState / flowToDoc", () => {
 			cy: 80,
 			width: 300,
 			height: 120,
-			rotation: 0,
-			scaleX: 1,
-			scaleY: 1,
 			fill: "#ffeeee",
 			padding: 8,
 			childIds: [],
 		});
+		for (const key of ["rotation", "scaleX", "scaleY", "lockAspectRatio"]) {
+			expect(state).not.toHaveProperty(key);
+		}
 		expect(flowToDoc(state)).toEqual(flowDoc({ fill: "#ffeeee", padding: 8 }));
+	});
+
+	it("drops a stray turn or flip, on load and on save", () => {
+		const state = flowToState(flowDoc({ rotation: 30, flipX: true }));
+		expect(state).not.toHaveProperty("rotation");
+		expect(state).not.toHaveProperty("scaleX");
+		expect(
+			flowToDoc({ ...state, rotation: 30, scaleX: -1 } as typeof state),
+		).toEqual(flowDoc());
 	});
 
 	it("leaves the spacing out when the doc does", () => {
@@ -63,9 +76,25 @@ describe("isValidFlowState", () => {
 	it.each([
 		["a turn", { rotation: 10 }],
 		["a flip", { scaleX: -1 }],
+	])("accepts %s, read as unturned and dropped on save", (_name, fields) => {
+		const stray = { ...valid, ...fields };
+		expect(isValidFlowState(stray)).toBe(true);
+		// As ObjectMapperRegistry.toState stamps them.
+		expect(
+			readTransformedFrame({ ...stray, features: FlowFeatures }),
+		).toMatchObject({
+			rotation: 0,
+			scaleX: 1,
+			scaleY: 1,
+		});
+		expect(flowToDoc(stray)).toEqual(flowDoc());
+	});
+
+	it.each([
 		["a negative padding", { padding: -1 }],
 		["a gap that is no number", { gap: "8" }],
 		["a child id that is no string", { childIds: [1] }],
+		["a minWidth that is no number", { minWidth: "88" }],
 	])("rejects %s", (_name, fields) => {
 		expect(isValidFlowState({ ...valid, ...fields })).toBe(false);
 	});

@@ -24,6 +24,7 @@ import { requireValidObjectDoc } from "./utils/objectValidation";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import { GroupFeatures } from "../model/objects/primitives/GroupDoc";
+import { isUnresizableFrame } from "../model/objects/types/TransformFeatures";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
 import { isFittedToFlowWidth } from "../rules/flow/flowPlacement";
 import { translateObject } from "../rules/geometry/translateObject";
@@ -170,7 +171,7 @@ type ResizePlan =
 			width: number;
 			height: number;
 	  }
-	| { kind: "width"; object: ObjectRecord; width: number | undefined };
+	| { kind: "widthOnly"; object: ObjectRecord; width: number | undefined };
 
 /**
  * Settle the new wrap width of a block text (isBlockLayoutText), writing nothing. Its
@@ -187,7 +188,7 @@ const planBlockTextResize = (
 		);
 	}
 	if (params.width === undefined) {
-		return { kind: "width", object, width: undefined };
+		return { kind: "widthOnly", object, width: undefined };
 	}
 	const width = requireFiniteNumber(params.width, "width");
 	if (width <= 0) {
@@ -195,7 +196,7 @@ const planBlockTextResize = (
 			`${object.id} cannot be resized to width ${width}: it must be greater than 0`,
 		);
 	}
-	return { kind: "width", object, width };
+	return { kind: "widthOnly", object, width };
 };
 
 /**
@@ -214,7 +215,7 @@ const planFlowResize = (
 		);
 	}
 	if (params.width === undefined) {
-		return { kind: "width", object, width: undefined };
+		return { kind: "widthOnly", object, width: undefined };
 	}
 	const width = requireFiniteNumber(params.width, "width");
 	const definition = definitions.get(object.type);
@@ -226,7 +227,7 @@ const planFlowResize = (
 			`${object.id} cannot be resized to width ${width}`,
 		);
 	}
-	return { kind: "width", object, width };
+	return { kind: "widthOnly", object, width };
 };
 
 /** Settle one object's target size and reject what cannot be scaled, writing nothing. */
@@ -245,8 +246,10 @@ const planResize = (
 		);
 	}
 	const definition = definitions.get(object.type);
+	// A type declaring no resize falls through to be refused, block text or not.
 	if (
 		definition?.features.geometry === "point" &&
+		!isUnresizableFrame(definition.features) &&
 		isBlockLayoutText(definition, object.textLayout)
 	) {
 		return planBlockTextResize(object, params);
@@ -276,11 +279,11 @@ const planResize = (
 };
 
 /**
- * Carry out a plan {@link planResize} has already cleared. A width plan keeps the stored
- * corner, which for a point-geometry doc is the drawn top-left.
+ * Carry out a plan {@link planResize} has already cleared. A `widthOnly` plan keeps the
+ * stored corner, which for a point-geometry doc is the drawn top-left.
  */
 const applyResize = (plan: ResizePlan, definitions: DocDefinitions): void => {
-	if (plan.kind === "width") {
+	if (plan.kind === "widthOnly") {
 		if (plan.width !== undefined) {
 			plan.object.width = plan.width;
 		}
@@ -303,19 +306,21 @@ const applyResize = (plan: ResizePlan, definitions: DocDefinitions): void => {
  * are. A group scales its children, so their gaps scale with the box. A block text
  * (isBlockLayoutText) has the width it wraps in rewritten and nothing else, its height
  * following its content. A flow has its `width` rewritten and nothing else: its children
- * keep their sizes and its height is what they stack up to (layoutFlows).
+ * keep their sizes and its height is what they stack up to (layoutFlows). A frame type
+ * declaring no `resize` inside a group keeps its size and has its centre moved
+ * (scaleObject).
  *
  * @param doc - Mutated in place
  * @param id - Id of the object to resize; must exist in the root tree
  * @param params - Target size; an omitted axis keeps its current extent. Both must be
  *   greater than 0
- * @param definitions - Type table `features.geometry` is read from
+ * @param definitions - Type table `features.geometry` and `features.transform` are read from
  * @throws {@link DocOperationError} when the id is missing, names a connector or another
- *   object with no size of its own to set — a `geometry: "point"` shape measured from its
- *   content — has a zero extent on an axis being resized, or when a requested extent is
- *   not greater than 0; for a block text or a flow, when a height is given; for a flow,
- *   when the width breaks its type's checks; for a text a flow holds, whose width the flow
- *   sets
+ *   object with no size of its own to set — a frame type declaring no `resize`, a
+ *   `geometry: "point"` shape measured from its content — has a zero extent on an axis
+ *   being resized, or when a requested extent is not greater than 0; for a block text or
+ *   a flow, when a height is given; for a flow, when the width breaks its type's checks;
+ *   for a text a flow holds, whose width the flow sets
  */
 export const resizeObject = (
 	doc: CanvasDoc,
@@ -392,10 +397,10 @@ export type ResizeObjectEntry = { id: string } & ResizeObjectParams;
  * @throws {@link DocOperationError} before touching the doc: naming every repeated id; for
  *   a missing id, naming every missing one at once; naming every object given together with
  *   a group holding it, and that group; for a size failure — a connector or
- *   other object with no size of its own to set, a zero extent on an axis being resized, a
- *   requested extent not greater than 0, a height for a block text or a flow, a flow
- *   width its type refuses, a text a flow holds — identified as `entries[i] (id)`. One
- *   such entry rejects the whole batch
+ *   other object with no size of its own to set (a frame type declaring no `resize`, a
+ *   point shape), a zero extent on an axis being resized, a requested extent not greater
+ *   than 0, a height for a block text or a flow, a flow width its type refuses, a text a
+ *   flow holds — identified as `entries[i] (id)`. One such entry rejects the whole batch
  */
 export const resizeObjects = (
 	doc: CanvasDoc,

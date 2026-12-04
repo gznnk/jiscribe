@@ -249,3 +249,41 @@ describe("resolveDocDefinitions: what only a built-in type may declare", () => {
 		expect([...definitions.keys()]).toEqual(["column", "frame"]);
 	});
 });
+
+describe("resolveDocDefinitions: an aspect lock needs a resize", () => {
+	/** A type declaring `transform` as given, handed in through `source`. */
+	const resolveTile = (
+		transform: ObjectFeatures["transform"],
+		source: "presetDefinitions" | "plugins",
+	) => {
+		const tile: ObjectDocDefinition = {
+			validateDoc: () => [],
+			features: { type: "tile", geometry: "rect", transform },
+		};
+		return source === "plugins"
+			? resolveDocDefinitions({
+					presetDefinitions: {},
+					plugins: [{ id: "shapes", objects: { tile } }],
+				})
+			: resolveDocDefinitions({ presetDefinitions: { tile } });
+	};
+
+	it.each(["presetDefinitions", "plugins"] as const)(
+		"refuses aspectLock without resize from %s",
+		(source) => {
+			expect(() => resolveTile({ aspectLock: true }, source)).toThrow(
+				'ObjectDocDefinition "tile": features.transform declares aspectLock without resize, but the aspect lock only governs a resize; declare resize: true with it, or drop aspectLock',
+			);
+			expect(() =>
+				resolveTile({ turnAndFlip: true, aspectLock: true }, source),
+			).toThrow("declares aspectLock without resize");
+		},
+	);
+
+	it.each([true, { resize: true, aspectLock: true }, { resize: true }, {}])(
+		"accepts transform %j",
+		(transform) => {
+			expect(resolveTile(transform, "plugins").get("tile")).toBeDefined();
+		},
+	);
+});
