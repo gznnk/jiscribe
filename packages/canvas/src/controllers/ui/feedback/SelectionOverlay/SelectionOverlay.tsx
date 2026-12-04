@@ -6,7 +6,10 @@ import type { GroupState } from "../../../../states/objects/primitives/group/Gro
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
 import { collectDescendantIds } from "../../../utils/collectDescendantIds";
-import { collectOutlinedPartRegions } from "../../utils/collectOutlinedPartRegions";
+import {
+	collectOutlinedPartRegions,
+	readPartOwner,
+} from "../../utils/collectOutlinedPartRegions";
 import { ObjectPartOutline } from "../ObjectPartOutline";
 import { Outline } from "../Outline";
 
@@ -24,11 +27,14 @@ type SelectionOverlayProps = {
 	isTextEditing: boolean;
 };
 
-/** One selected object's outline, its frame kept per object reference so Outline's memo holds for a type the reader copies. */
+/**
+ * One selected object's outline. Memoised on `obj`, so the frame a type the
+ * reader copies gets is read again only when the object changes.
+ */
 const SelectedObjectOutlineComponent: React.FC<{ obj: ObjectState }> = ({
 	obj,
 }) => {
-	const frame = useMemo(() => readTransformedFrame(obj), [obj]);
+	const frame = readTransformedFrame(obj);
 	return frame ? <Outline frame={frame} /> : null;
 };
 
@@ -54,11 +60,16 @@ const SelectionOverlayComponent: React.FC<SelectionOverlayProps> = ({
 	const { objectIds: selectedIds } = selection;
 	// The picked parts' owner read once per owner reference, so a part placed by
 	// its owner's transform keeps that transform's identity across renders.
-	const partOwner =
-		selection.part !== null ? objects[selectedIds[0]] : undefined;
-	const partOwnerFrame = useMemo(
-		() => (partOwner ? readTransformedFrame(partOwner) : null),
-		[partOwner],
+	const partOwnerObject = readPartOwner(objects, selection);
+	const partOwner = useMemo(
+		() =>
+			partOwnerObject
+				? {
+						object: partOwnerObject,
+						transform: readTransformedFrame(partOwnerObject),
+					}
+				: undefined,
+		[partOwnerObject],
 	);
 	if (selectedIds.length === 0) {
 		return null;
@@ -76,7 +87,7 @@ const SelectionOverlayComponent: React.FC<SelectionOverlayProps> = ({
 		objects,
 		objectPartKind,
 		selection,
-		partOwnerFrame,
+		partOwner,
 	);
 	const drawsObjectOutlines = outlinedParts.length === 0;
 	const multiSelectFrame = multiSelectGroup

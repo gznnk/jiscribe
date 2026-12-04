@@ -10,6 +10,7 @@ import { createTestRegistries } from "../../../../registries/createCanvasRegistr
 import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
 import { readAllowedSelectionTransforms } from "../../../../utils/readAllowedSelectionTransforms";
 import type { SelectionDragKind } from "../../../utils/readSelectionDragKind";
+import { TransformControls } from "../../TransformControls";
 import { TransformControlsLayer } from "../TransformControlsLayer";
 
 vi.mock(
@@ -25,6 +26,10 @@ vi.mock(
 		};
 	},
 );
+
+vi.mock("../../TransformControls", () => ({
+	TransformControls: vi.fn(() => null),
+}));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -50,13 +55,18 @@ let root: ReturnType<typeof createRoot> | null = null;
 const render = ({
 	isTextEditing = false,
 	selectionDragKind = null,
+	drawn = objects,
 }: {
 	isTextEditing?: boolean;
 	selectionDragKind?: SelectionDragKind | null;
+	/** The objects to draw; a new record re-renders the layer, and a mount is reused */
+	drawn?: Record<string, ObjectState>;
 } = {}): HTMLDivElement => {
-	container = document.createElement("div");
-	document.body.appendChild(container);
-	root = createRoot(container);
+	if (container === null || root === null) {
+		container = document.createElement("div");
+		document.body.appendChild(container);
+		root = createRoot(container);
+	}
 	const mounted = root;
 	act(() => {
 		mounted.render(
@@ -64,7 +74,7 @@ const render = ({
 				<svg>
 					<TransformControlsLayer
 						selection={selectionOf(["rect-1"])}
-						objects={objects}
+						objects={drawn}
 						isTextEditing={isTextEditing}
 						selectionDragKind={selectionDragKind}
 					/>
@@ -77,6 +87,7 @@ const render = ({
 
 beforeEach(() => {
 	vi.mocked(readAllowedSelectionTransforms).mockClear();
+	vi.mocked(TransformControls).mockClear();
 });
 
 afterEach(() => {
@@ -104,5 +115,27 @@ describe("TransformControlsLayer", () => {
 		render({ isTextEditing: true });
 
 		expect(readAllowedSelectionTransforms).not.toHaveBeenCalled();
+	});
+
+	it("hands TransformControls the same frame on a re-render, for a type the reader copies", () => {
+		const unturned = {
+			id: "rect-1",
+			type: "rect",
+			features: { type: "rect", geometry: "rect", transform: { resize: true } },
+			cx: 50,
+			cy: 25,
+			width: 100,
+			height: 50,
+		} as unknown as ObjectState;
+
+		render({ drawn: { "rect-1": unturned } });
+		render({ drawn: { "rect-1": unturned } });
+
+		const frames = vi
+			.mocked(TransformControls)
+			.mock.calls.map(([props]) => props.frame);
+		expect(frames).toHaveLength(2);
+		expect(frames[0]).not.toBe(unturned);
+		expect(frames[1]).toBe(frames[0]);
 	});
 });

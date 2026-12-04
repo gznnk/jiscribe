@@ -299,7 +299,7 @@ export class ObjectPartKindRegistry {
 	 * @param ownerTransform - `owner` already read by readTransformedFrame, for a caller placing several
 	 *   parts of one owner or keeping the transform's identity across renders; omitted or null = read
 	 *   here, a fresh copy per call for a type without `turnAndFlip`. Not consulted by `place`
-	 * @returns The kind's `place` answer as it stands; otherwise, for a kind declaring `region`, that box with the owner's frame as the transform (readTransformedFrame: unturned for a type without `turnAndFlip`) (null where `region` answers null); null for a kind declaring neither, and for a type or a kind nobody registered
+	 * @returns The kind's `place` answer as it stands; otherwise, for a kind declaring `region`, that box with `ownerTransform` as the transform when given, else the owner's frame (readTransformedFrame: unturned for a type without `turnAndFlip`) (null where `region` answers null); null for a kind declaring neither, and for a type or a kind nobody registered
 	 * @throws When the kind declares `region` alone and the owner has no box to carry it by: such a kind has to declare `place`
 	 */
 	resolvePlacement(
