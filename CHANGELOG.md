@@ -45,8 +45,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   is laid out on its release. Opening a document whose flows are not laid out
   asks for no save, and a host handing that document in again is not taken for a
   change. A flow is dragged with what it holds and resized by its width alone,
-  and a selection holding one is neither turned nor flipped. A lone child moves across only, held inside the padding, by a drag, the arrow
-  keys or the sidebar's x; a text child, and a selection holding a child among
+  and a selection holding one is neither turned nor flipped. A lone child moves
+  across only, held inside the padding, by a drag, the arrow keys or the
+  sidebar's x; a text child, and a selection holding a child among
   other objects, do not move, resize or turn. The stacking order, grouping and
   ungrouping, the layout commands and the text layout switch are withheld from a
   flow's children, a style set on a flow is not passed down to them, and a
