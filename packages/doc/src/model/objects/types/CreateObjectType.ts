@@ -56,7 +56,7 @@ type TextDocByType = {
 /**
  * The doc's transform fields, per flag of ObjectFeatures.transform, read at the
  * type level the way readTransformFeatures reads them at run time: `true`
- * declares both, the object form each flag set to `true`.
+ * declares every flag, the object form each flag set to `true`.
  */
 type TransformDocOf<T extends ObjectFeatures> = (T["transform"] extends
 	true | { turnAndFlip: true }
