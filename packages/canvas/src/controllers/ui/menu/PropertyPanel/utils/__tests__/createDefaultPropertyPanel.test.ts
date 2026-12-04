@@ -210,11 +210,20 @@ describe("createDefaultPropertyPanel", () => {
 		]);
 	});
 
-	it("derives only the position and size rows from a frame type that declares no other feature", () => {
+	it("derives only the position row from a frame type that declares no other feature", () => {
 		const sections = createDefaultPropertyPanel(features({}));
 
 		expect(sectionIds(sections)).toEqual(["layout"]);
-		expect(itemsOf(sections, "layout")).toEqual(["position", "size"]);
+		expect(itemsOf(sections, "layout")).toEqual(["position"]);
+	});
+
+	it("adds the size row for a frame type declaring only resize", () => {
+		expect(
+			itemsOf(
+				createDefaultPropertyPanel(features({ transform: { resize: true } })),
+				"layout",
+			),
+		).toEqual(["position", "size"]);
 	});
 
 	it("derives nothing from a type with no frame that declares no feature at all", () => {
@@ -223,18 +232,29 @@ describe("createDefaultPropertyPanel", () => {
 		);
 	});
 
-	it("adds the aspect lock row, without the rotation, for a type declaring only aspectLock", () => {
+	it("keeps the layout rows of a type with no frame that declares a transform, as the group does", () => {
 		expect(
 			itemsOf(
 				createDefaultPropertyPanel(
-					features({ transform: { aspectLock: true } }),
+					features({ geometry: "none", transform: true }),
+				),
+				"layout",
+			),
+		).toEqual(["position", "size", "rotation", "lockAspectRatio"]);
+	});
+
+	it("adds the aspect lock row, without the rotation, for a type declaring resize and aspectLock", () => {
+		expect(
+			itemsOf(
+				createDefaultPropertyPanel(
+					features({ transform: { resize: true, aspectLock: true } }),
 				),
 				"layout",
 			),
 		).toEqual(["position", "size", "lockAspectRatio"]);
 	});
 
-	it("adds the rotation row, without the aspect lock, for a type declaring only turnAndFlip", () => {
+	it("adds the rotation row, without the size, for a type declaring only turnAndFlip", () => {
 		expect(
 			itemsOf(
 				createDefaultPropertyPanel(
@@ -242,7 +262,18 @@ describe("createDefaultPropertyPanel", () => {
 				),
 				"layout",
 			),
-		).toEqual(["position", "size", "rotation"]);
+		).toEqual(["position", "rotation"]);
+	});
+
+	it("leaves the size and aspect lock rows out of a point type, whatever it declares", () => {
+		expect(
+			itemsOf(
+				createDefaultPropertyPanel(
+					features({ geometry: "point", transform: { resize: true } }),
+				),
+				"layout",
+			),
+		).toEqual(["position"]);
 	});
 
 	it("labels the core sections with their English wording", () => {

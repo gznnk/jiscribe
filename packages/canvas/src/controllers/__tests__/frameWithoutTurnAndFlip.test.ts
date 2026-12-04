@@ -19,12 +19,20 @@ import { calcObjectBoundingBox } from "../utils/calcObjectBoundingBox";
 import { collectObjectPoints } from "../utils/collectObjectPoints";
 
 /**
- * A frame type declaring no transform at all, built from the shared frame
- * helpers the way a plugin builds one: its state carries no rotation or flip,
- * and every geometry reader takes it as an unturned frame (readTransformedFrame).
+ * A frame type declaring a resize alone, built from the shared frame helpers the
+ * way a plugin builds one: its state carries no rotation or flip, and every
+ * geometry reader takes it as an unturned frame (readTransformedFrame).
  */
 const PLAIN_FEATURES = {
 	type: "plain",
+	geometry: "rect",
+	transform: { resize: true },
+	connectable: true,
+} as const satisfies ObjectFeatures;
+
+/** A frame type declaring no transform at all: moved, never resized or turned. */
+const FIXED_FEATURES = {
+	type: "fixed",
 	geometry: "rect",
 	connectable: true,
 } as const satisfies ObjectFeatures;
@@ -50,6 +58,15 @@ const plainPlugin: CanvasPlugin = {
 			behavior: createFrameBehavior() as never,
 			menu: [],
 		}),
+		fixed: defineObject({
+			features: FIXED_FEATURES,
+			validateDoc: () => [],
+			mapper: createFrameMapper(FIXED_FEATURES as never) as never,
+			stateValidator: createFrameStateValidator(FIXED_FEATURES),
+			component: () => null,
+			behavior: createFrameBehavior() as never,
+			menu: [],
+		}),
 	},
 };
 
@@ -57,7 +74,7 @@ const registries = createCanvasRegistries({ plugins: [plainPlugin] });
 const canvasReducer = createCanvasReducer(registries);
 
 /** A `plain` and a `rect` on the same box, x 0..100, y 0..60, each alone on its own canvas. */
-const stateOf = (type: "plain" | "rect"): CanvasControllerState =>
+const stateOf = (type: "plain" | "fixed" | "rect"): CanvasControllerState =>
 	createInitialControllerState(
 		{
 			version: 1,
@@ -77,7 +94,7 @@ const frameOf = (object: ObjectState | undefined) => {
 	return { cx, cy, width, height };
 };
 
-describe("a frame type declaring no transform", () => {
+describe("a frame type declaring a resize alone", () => {
 	it("maps to a state carrying no turn fields", () => {
 		const plain = stateOf("plain").objects.shape;
 
@@ -127,5 +144,34 @@ describe("a frame type declaring no transform", () => {
 		expect(calcContentBounds(plain.objects, registries)).toEqual(
 			calcContentBounds(rect.objects, registries),
 		);
+	});
+});
+
+describe("a frame type declaring no transform", () => {
+	it("is given no resize handle, one shared answer for every object", () => {
+		const fixed = stateOf("fixed").objects.shape;
+		const moved = { ...fixed, id: "moved" };
+
+		const handles = registries.objectTransformHandles.resolve(fixed);
+
+		expect(handles).toEqual({ resize: false });
+		expect(registries.objectTransformHandles.resolve(moved)).toBe(handles);
+		expect(
+			registries.objectTransformHandles.resolve(stateOf("plain").objects.shape),
+		).toBeUndefined();
+	});
+
+	it("is refused a stated width through the reducer, recording nothing", () => {
+		const state = selected(stateOf("fixed"));
+
+		const next = canvasReducer(state, {
+			type: "TRANSFORM_PROPERTY_UPDATE",
+			property: "width",
+			value: 40,
+			commit: true,
+		});
+
+		expect(next.objects.shape).toBe(state.objects.shape);
+		expect(next.history.past).toHaveLength(state.history.past.length);
 	});
 });

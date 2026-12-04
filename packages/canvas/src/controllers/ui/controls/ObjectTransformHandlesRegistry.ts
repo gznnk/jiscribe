@@ -1,9 +1,13 @@
 import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
+import { isUnresizableFrame } from "@jiscribe/doc/model/objects/types/TransformFeatures";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 
 /**
- * Which resize handles a type puts on the transform frame of a single selection.
+ * Which resize handles a type puts on the transform frame of a single selection:
+ * a narrowing of what its declaration allows. A frame type declaring no `resize`
+ * in `features.transform` (isUnresizableFrame) has none whatever it registers
+ * here (ObjectTransformHandlesRegistry.resolve).
  *
  * Scoped to the handles alone: the selection outline, snapping, the marquee and
  * every bounding-box consumer keep treating the shape as the box it is, so
@@ -18,7 +22,9 @@ import type { ObjectState } from "../../../states/objects/base/ObjectState";
  */
 export type ObjectTransformHandles = {
 	/**
-	 * Which resize handles are drawn. Omitted = all eight. `"width"` draws the
+	 * Which resize handles are drawn. Omitted = all eight for a type declaring
+	 * `resize` (and for a `"poly"` or `"none"` type, which resizes by its points or
+	 * what it holds); none for a frame type declaring no `resize`. `"width"` draws the
 	 * left and right ones alone: they move a vertical edge only, so they are the
 	 * pair a box may offer while its height stays derived from its own content.
 	 */
@@ -42,9 +48,15 @@ export type ObjectTransformHandlesDeclaration<
 	TState extends ObjectState = ObjectState,
 > = ObjectTransformHandles | ((state: TState) => ObjectTransformHandles);
 
+/** What a frame type declaring no `resize` resolves to, shared so a memo holds. */
+const NO_RESIZE_HANDLES: ObjectTransformHandles = Object.freeze({
+	resize: false,
+});
+
 /**
  * Per-type registry of transform-handle declarations. Types without a
- * registered declaration get every handle (see resolveTransformHandles).
+ * registered declaration get every handle their declaration allows (see
+ * resolve and resolveTransformHandles).
  */
 export class ObjectTransformHandlesRegistry {
 	private readonly declarations = new Map<
@@ -62,12 +74,21 @@ export class ObjectTransformHandlesRegistry {
 
 	/**
 	 * The declaration that applies to one object, its type's function form
-	 * already asked of it.
+	 * already asked of it, held to what its type's `features.transform` allows.
 	 *
-	 * @param object - The object the frame is drawn around; only its type and whatever that type's own function reads are looked at
-	 * @returns The type's declaration, or undefined when it registered none — which means every handle
+	 * @param object - The object the frame is drawn around; its type, its
+	 *   `features` (the type's declaration; a state carrying none, such as a
+	 *   selection's synthesized frame, counts as resizable) and whatever that
+	 *   type's own function reads are looked at
+	 * @returns One shared `{ resize: false }` for a frame type declaring no
+	 *   `resize` (isUnresizableFrame), the type's function not asked; else the
+	 *   type's declaration, or undefined when it registered none — which means
+	 *   every handle
 	 */
 	resolve(object: ObjectState): ObjectTransformHandles | undefined {
+		if (object.features !== undefined && isUnresizableFrame(object.features)) {
+			return NO_RESIZE_HANDLES;
+		}
 		const declaration = this.declarations.get(object.type);
 		return typeof declaration === "function"
 			? declaration(object)
@@ -85,7 +106,7 @@ export const createObjectTransformHandlesRegistry =
 /**
  * Decides which handles the transform frame draws for one object type.
  *
- * @param handles - Per-type declaration from ObjectTransformHandlesRegistry. Omitted, or with `resize` omitted, means every resize handle is drawn
+ * @param handles - What ObjectTransformHandlesRegistry.resolve gives for the object, which has already held it to its type's `resize`. Omitted, or with `resize` omitted, means every resize handle is drawn
  * @returns `resize` decided; `false` with a selection that may not be turned (readAllowedSelectionTransforms) leaves the frame nothing to draw
  */
 export const resolveTransformHandles = (

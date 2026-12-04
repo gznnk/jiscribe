@@ -1,4 +1,9 @@
+import { isFrameGeometry } from "../model/objects/types/GeometryType";
 import { isSingleBodyText } from "../model/objects/types/text/TextType";
+import {
+	readTransformFeatures,
+	type TransformFeatures,
+} from "../model/objects/types/TransformFeatures";
 import type { DocDefinitions } from "../plugin/DocDefinitions";
 import type { ObjectDocDefinition } from "../plugin/ObjectDocDefinition";
 
@@ -26,6 +31,16 @@ export type ObjectTypeSummary = {
 	 * coming from the content), or "none" for a type measured from its children.
 	 */
 	geometry: string;
+	/**
+	 * What may be done to the shape's frame (ObjectFeatures.transform): `resize`, which
+	 * `resizeObjects` refuses an object of a type without; `turnAndFlip`, which
+	 * `setRotation` and the flips need; `aspectLock`, whether a resize may be held to the
+	 * shape's proportions. Given for a "rect", "ellipse" or "point" geometry alone: a
+	 * "poly" type is resized and turned by its points and a "none" type by its children,
+	 * whatever it declares. A "point" type is refused a size whatever it declares, its
+	 * box being its content's
+	 */
+	transform?: TransformFeatures;
 	/**
 	 * What the type is for, in one line, as its definition states it; absent for a type
 	 * whose definition says nothing.
@@ -69,6 +84,9 @@ export const listTypes = (definitions: DocDefinitions): ObjectTypeSummary[] =>
 		connectable: definition.features.connectable === true,
 		text: textKindOf(definition),
 		geometry: definition.features.geometry,
+		...(isFrameGeometry(definition.features.geometry)
+			? { transform: readTransformFeatures(definition.features) }
+			: {}),
 		...(definition.summary === undefined
 			? {}
 			: { summary: definition.summary }),

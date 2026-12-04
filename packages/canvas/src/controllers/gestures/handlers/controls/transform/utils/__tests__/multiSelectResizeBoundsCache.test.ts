@@ -332,6 +332,40 @@ describe("calcMultiSelectGroupBoundsFromCache", () => {
 		);
 	});
 
+	it("frame of a type never resized keeps its size -> matches the full recollection", () => {
+		const fixed = {
+			...rect("r2", 150, 50, 60, 30),
+			features: { type: "fixed", geometry: "rect" },
+		} as ObjectState;
+		const objects = { r1: rect("r1", 50, 50, 40, 40), r2: fixed };
+		const startGroup = group("multi-select", Object.keys(objects), {
+			cx: 105,
+			cy: 50,
+			width: 150,
+			height: 40,
+		});
+		const updatedGroup = group("multi-select", Object.keys(objects), {
+			cx: 30,
+			cy: 50,
+			width: 300,
+			height: 120,
+		});
+
+		expect(
+			createMultiSelectResizeBoundsCache(
+				Object.keys(objects),
+				objects,
+				startGroup,
+			).nonAffineLeafIds,
+		).toEqual(["r2"]);
+		expectBoundsMatchFullRecollection(
+			Object.keys(objects),
+			objects,
+			startGroup,
+			updatedGroup,
+		);
+	});
+
 	it("connector stays in place (identity transform) -> matches the full recollection", () => {
 		const objects = {
 			r1: rect("r1", 50, 50, 40, 40),

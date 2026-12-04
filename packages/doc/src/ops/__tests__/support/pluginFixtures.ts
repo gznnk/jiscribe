@@ -56,15 +56,15 @@ export const cellGridDefinition: ObjectDocDefinition = {
 };
 
 /**
- * A frame never turned or flipped, keeping its aspect lock
- * (`transform: { aspectLock: true }`), the way the table plugin's is (which a doc
- * test cannot import), with a factory so a test can create one.
+ * A frame resized but never turned or flipped, keeping its aspect lock
+ * (`transform: { resize: true, aspectLock: true }`), with a factory so a test can
+ * create one.
  */
 export const unturnedGridDefinition: ObjectDocDefinition = {
 	features: {
 		type: "unturned-grid",
 		geometry: "rect",
-		transform: { aspectLock: true },
+		transform: { resize: true, aspectLock: true },
 	},
 	validateDoc: () => [],
 	factory: createFrameObjectFactory({
@@ -75,6 +75,39 @@ export const unturnedGridDefinition: ObjectDocDefinition = {
 		stroke: "auto",
 		strokeWidth: 1,
 	}),
+};
+
+/**
+ * A frame moved but never resized, turned or flipped: it declares no
+ * `transform` (isUnresizableFrame), with a factory so a test can create one.
+ * Created 100 by 60.
+ */
+export const fixedTileDefinition: ObjectDocDefinition = {
+	features: {
+		type: "fixed-tile",
+		geometry: "rect",
+	},
+	validateDoc: () => [],
+	factory: createFrameObjectFactory({
+		type: "fixed-tile",
+		width: 100,
+		height: 60,
+		fill: "transparent",
+		stroke: "auto",
+		strokeWidth: 1,
+	}),
+};
+
+/**
+ * An ellipse moved but never resized, turned or flipped, declaring no
+ * `transform`; a test writes its objects by hand, as it has no factory.
+ */
+export const fixedOvalDefinition: ObjectDocDefinition = {
+	features: {
+		type: "fixed-oval",
+		geometry: "ellipse",
+	},
+	validateDoc: () => [],
 };
 
 /**
@@ -326,6 +359,7 @@ export const regionDefinition: ObjectDocDefinition = {
 	features: {
 		type: "region",
 		geometry: "rect",
+		transform: { resize: true },
 		connectable: true,
 	},
 	validateDoc: () => [],

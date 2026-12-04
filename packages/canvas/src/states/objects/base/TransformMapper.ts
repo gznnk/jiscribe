@@ -17,6 +17,16 @@ type TransformStateOf<F extends Pick<ObjectFeatures, "transform">> =
 			: object);
 
 /**
+ * The transform fields `Source` shares with `Fields`, typed as `Fields` types
+ * them. Intersected with a parameter it accepts a doc or state carrying none of
+ * the fields (a type that declares no transform flag) while still refusing one
+ * that carries a field under a conflicting type.
+ */
+type TransformFieldsOf<Source, Fields> = {
+	[K in keyof Source & keyof Fields]?: Fields[K];
+};
+
+/**
  * Maps TransformDoc to the state's transform fields, per flag of the type's
  * `features.transform`:
  * - `turnAndFlip`: rotation defaults to 0; flipX/flipY convert to scaleX/scaleY
@@ -26,22 +36,27 @@ type TransformStateOf<F extends Pick<ObjectFeatures, "transform">> =
  * A field of a flag left undeclared is neither read from the doc nor put on the
  * state, whatever a doc that skipped the parser says.
  *
- * @param doc - Transform properties in Doc format
+ * @param doc - The type's doc, or its transform part; the fields a declaration does not carry may be missing from its type altogether
  * @param features - The type's own declaration, whose `transform` is read through readTransformFeatures; pass the type's features constant rather than a literal, so the mapping cannot drift from the declaration
  * @returns A fresh object holding only the fields the declaration carries
  */
 export function mapTransformDocToState<
+	D extends object,
 	F extends Pick<ObjectFeatures, "transform">,
->(doc: TransformDoc, features: F): TransformStateOf<F> {
+>(
+	doc: D & TransformFieldsOf<D, TransformDoc>,
+	features: F,
+): TransformStateOf<F> {
 	const { turnAndFlip, aspectLock } = readTransformFeatures(features);
+	const transformDoc: TransformDoc = doc;
 	const state: Partial<Transform> & AspectLockState = {};
 	if (turnAndFlip) {
-		state.rotation = doc.rotation ?? 0;
-		state.scaleX = doc.flipX === true ? -1 : 1;
-		state.scaleY = doc.flipY === true ? -1 : 1;
+		state.rotation = transformDoc.rotation ?? 0;
+		state.scaleX = transformDoc.flipX === true ? -1 : 1;
+		state.scaleY = transformDoc.flipY === true ? -1 : 1;
 	}
 	if (aspectLock) {
-		state.lockAspectRatio = doc.lockAspectRatio ?? false;
+		state.lockAspectRatio = transformDoc.lockAspectRatio ?? false;
 	}
 	return state as TransformStateOf<F>;
 }
@@ -57,31 +72,32 @@ export function mapTransformDocToState<
  *
  * A field of a flag left undeclared is not written, whatever the state holds.
  *
- * @param state - Transform properties in State format; a field of a flag left undeclared may be absent
+ * @param state - The type's state, or its transform part; the fields a declaration does not carry may be missing from its type altogether
  * @param features - The type's own declaration, whose `transform` is read through readTransformFeatures; pass the type's features constant rather than a literal
  * @returns Transform properties in Doc format
  */
-export function mapTransformStateToDoc(
-	state: Partial<Transform> & AspectLockState,
+export function mapTransformStateToDoc<S extends object>(
+	state: S & TransformFieldsOf<S, Partial<Transform> & AspectLockState>,
 	features: Pick<ObjectFeatures, "transform">,
 ): TransformDoc {
 	const { turnAndFlip, aspectLock } = readTransformFeatures(features);
+	const transformState: Partial<Transform> & AspectLockState = state;
 	const doc: TransformDoc = {};
 	if (turnAndFlip) {
 		// Rounded before the 0 test so an angle that is only float noise away from
 		// upright is dropped rather than persisted (roundDocNumbers).
-		const rotation = roundDocRotation(state.rotation ?? 0);
+		const rotation = roundDocRotation(transformState.rotation ?? 0);
 		if (rotation !== 0) {
 			doc.rotation = rotation;
 		}
-		if ((state.scaleX ?? 1) < 0) {
+		if ((transformState.scaleX ?? 1) < 0) {
 			doc.flipX = true;
 		}
-		if ((state.scaleY ?? 1) < 0) {
+		if ((transformState.scaleY ?? 1) < 0) {
 			doc.flipY = true;
 		}
 	}
-	if (aspectLock && state.lockAspectRatio === true) {
+	if (aspectLock && transformState.lockAspectRatio === true) {
 		doc.lockAspectRatio = true;
 	}
 	return doc;

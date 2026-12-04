@@ -1,3 +1,4 @@
+import { isUnresizableFrame } from "@jiscribe/doc/model/objects/types/TransformFeatures";
 import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
 import type { Frame } from "@jiscribe/geometry";
 import { calcRotatedPoint, degreesToRadians } from "@jiscribe/geometry";
@@ -14,7 +15,9 @@ import { normalizeRotation } from "../../utils/normalizeRotation";
  *
  * The state is computed with as the frame it is turned by (readTransformedFrame);
  * a state of a type without `turnAndFlip` (carriesTurn) is written its `cx` /
- * `cy` / `width` / `height` alone.
+ * `cy` / `width` / `height` alone. A state of a frame type without `resize`
+ * (isUnresizableFrame) keeps its `width` / `height`: its centre is placed as any
+ * other's and, with `turnAndFlip`, its turn and flip are carried as any other's.
  */
 export function transformFrameByGroup<T extends Frame & Partial<ObjectState>>(
 	state: T,
@@ -73,7 +76,10 @@ export function transformFrameByGroup<T extends Frame & Partial<ObjectState>>(
 	let newWidth: number;
 	let newHeight: number;
 
-	if (rotationClass === "parallel") {
+	if (state.features !== undefined && isUnresizableFrame(state.features)) {
+		newWidth = frame.width;
+		newHeight = frame.height;
+	} else if (rotationClass === "parallel") {
 		// 0 or 180 degrees: parallel
 		newWidth = frame.width * groupScaleX;
 		newHeight = frame.height * groupScaleY;

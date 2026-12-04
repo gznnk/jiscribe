@@ -13,6 +13,7 @@ import {
 import type { TableDoc } from "../../schema/TableDoc";
 import { TABLE_DOC_DEFAULTS } from "../../schema/TableDoc";
 import { tableToDoc, tableToState } from "../TableMapper";
+import type { TableState } from "../TableState";
 
 // `tableToState` sizes the box from the cells' text, and measuring with nothing
 // offered throws (see calcTableLayout.test.ts, which states the estimate's rule).
@@ -226,10 +227,13 @@ describe("doc round trip", () => {
 		expect(tableToDoc(state)).toEqual(doc);
 	});
 
-	it("keeps the aspect lock", () => {
-		const doc = makeDoc({ lockAspectRatio: true });
-		expect(tableToState(doc).lockAspectRatio).toBe(true);
-		expect(tableToDoc(tableToState(doc))).toEqual(doc);
+	it("carries no aspect lock, a stray one dropped both ways", () => {
+		const doc = makeDoc();
+		const state = tableToState({ ...doc, lockAspectRatio: true } as TableDoc);
+		expect(state).not.toHaveProperty("lockAspectRatio");
+		expect(
+			tableToDoc({ ...state, lockAspectRatio: true } as TableState),
+		).toEqual(doc);
 	});
 
 	it("keeps the type's own doc defaults", () => {

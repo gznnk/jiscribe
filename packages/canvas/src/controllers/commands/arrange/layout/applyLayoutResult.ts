@@ -4,6 +4,7 @@ import {
 	isOnDeclaredConnectPoint,
 } from "@jiscribe/doc/model/objects/types/EndpointRef";
 import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
+import { isUnresizableFrame } from "@jiscribe/doc/model/objects/types/TransformFeatures";
 import {
 	type EdgeAnchorOutlineShape,
 	calcEdgeAnchorOutlineRanges,
@@ -313,9 +314,12 @@ const layOutGraph = (
 			continue;
 		}
 		const container = srcObjects[id];
+		const containerFeatures = registries.objectMapper.getFeatures(
+			container.type,
+		);
 		if (
-			registries.objectMapper.getFeatures(container.type)?.geometry ===
-				"rect" &&
+			containerFeatures?.geometry === "rect" &&
+			!isUnresizableFrame(containerFeatures) &&
 			isFrame(container)
 		) {
 			// Rounded edge by edge, as the doc layer writes x / y / width / height,
@@ -450,7 +454,8 @@ const redrawContainerConnectors = (
 
 /**
  * Arrange each graph on its own and write the result: nodes moved to their new
- * places, container shapes moved (and resized when their geometry is a rect's) around
+ * places, container shapes moved (and resized when their geometry is a rect's and
+ * their type declares `resize`) around
  * their members, every connector between arranged objects re-anchored on the facing
  * sides with a right-angled route, and self loops left to the engine. Each graph
  * keeps the top-left its nodes and container shapes occupied together. A connector

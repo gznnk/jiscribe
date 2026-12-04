@@ -24,8 +24,9 @@ type TransformControlsProps = {
 	 */
 	zoom?: number;
 	/**
-	 * Which resize handles to draw, as the selected type declares them for this
-	 * very object (ObjectTransformHandlesRegistry.resolve). Omitted = all. Pass the
+	 * Which resize handles to draw, as ObjectTransformHandlesRegistry.resolve
+	 * gives them for this very object: what its type declares, held to the
+	 * type's `resize`. Omitted = all. Pass the
 	 * declaration's own object rather than a freshly built one, so memo keeps
 	 * holding.
 	 */

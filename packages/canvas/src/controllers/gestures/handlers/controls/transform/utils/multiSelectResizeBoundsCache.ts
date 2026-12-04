@@ -1,4 +1,5 @@
 import { isPoly } from "@jiscribe/doc/model/objects/types/Poly";
+import { isUnresizableFrame } from "@jiscribe/doc/model/objects/types/TransformFeatures";
 import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
 import { calcFrameCornerPoints, degreesToRadians } from "@jiscribe/geometry";
 
@@ -18,7 +19,8 @@ import type { ConnectorRouteRegistries } from "../../../../../utils/VisualExtent
  * Leaves whose group transform is an exact affine map (polys and axis-aligned
  * frames — see classifyChildRelativeRotation) are folded once into extents in
  * the start group's rotation-aligned local space; the remaining leaves
- * (connectors and oblique frames) are listed for per-frame re-collection.
+ * (connectors, oblique frames, and frames of a type never resized, whose size
+ * the scale leaves as it was) are listed for per-frame re-collection.
  *
  * Dispatch order mirrors collectObjectPoints (connector before isPoly,
  * group before readTransformedFrame).
@@ -79,8 +81,9 @@ export function createMultiSelectResizeBoundsCache(
 		const frame = readTransformedFrame(obj);
 		if (frame) {
 			if (
+				(obj.features !== undefined && isUnresizableFrame(obj.features)) ||
 				classifyChildRelativeRotation(frame.rotation, startGroup.rotation) ===
-				"oblique"
+					"oblique"
 			) {
 				nonAffineLeafIds.push(obj.id);
 			} else {

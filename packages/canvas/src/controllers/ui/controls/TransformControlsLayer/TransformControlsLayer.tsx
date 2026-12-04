@@ -30,7 +30,8 @@ type TransformControlsLayerProps = {
 /**
  * Renders TransformControls for objects with transform properties (Frame-based objects).
  * For single selection: shows the resize handles the object's type declares for that
- * very object, provided it has transform properties.
+ * very object (none for a frame type declaring no `resize`,
+ * ObjectTransformHandlesRegistry.resolve), provided it has transform properties.
  * For multiple selections: shows controls for the multiSelectGroup.
  * In both, the rotation knob is drawn only for a selection that may be turned
  * (readAllowedSelectionTransforms).

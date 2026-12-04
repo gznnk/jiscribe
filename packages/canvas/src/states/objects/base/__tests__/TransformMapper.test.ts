@@ -1,5 +1,5 @@
 import type { TransformDoc } from "@jiscribe/doc/model/objects/base/TransformDoc";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 import {
 	mapTransformDocToState,
@@ -167,6 +167,27 @@ describe("TransformMapper", () => {
 		it("maps nothing for a type declaring neither", () => {
 			expect(mapTransformDocToState(turned, {})).toEqual({});
 			expect(mapTransformDocToState(turned, { transform: {} })).toEqual({});
+		});
+
+		it("takes a doc and state whose type has no transform field, for a resize-only type", () => {
+			// The table's case: its doc and state types declare none of the fields.
+			const RESIZE_ONLY = { transform: { resize: true } } as const;
+			const resizeOnlyDoc: { id: string; width: number } = {
+				id: "a",
+				width: 10,
+			};
+			const state = mapTransformDocToState(resizeOnlyDoc, RESIZE_ONLY);
+			expectTypeOf(state).toEqualTypeOf<object>();
+			expect(state).toEqual({});
+			expect(mapTransformStateToDoc(resizeOnlyDoc, RESIZE_ONLY)).toEqual({});
+		});
+
+		it("refuses a doc or state carrying a transform field under another type", () => {
+			const conflicting = { id: "a", rotation: "90" };
+			// @ts-expect-error rotation must be a number
+			mapTransformDocToState(conflicting, FREE);
+			// @ts-expect-error rotation must be a number
+			mapTransformStateToDoc(conflicting, FREE);
 		});
 
 		it("writes back the aspect lock alone for aspectLock, even from a turned state", () => {

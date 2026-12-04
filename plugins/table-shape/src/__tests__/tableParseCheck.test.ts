@@ -130,10 +130,10 @@ describe("a table written with a stored size", () => {
 	});
 });
 
-describe("a table written turned or flipped", () => {
-	// A table is never turned or flipped (no `turnAndFlip`), so the three
-	// fields are names it does not carry: dropped with a warning, the table read
-	// unturned from the same corner.
+describe("a table written turned, flipped or aspect-locked", () => {
+	// A table is never turned or flipped (no `turnAndFlip`) and holds no aspect
+	// lock (no `aspectLock`), so the four fields are names it does not carry:
+	// dropped with a warning, the table read unturned from the same corner.
 	const parsed = createCanvasParser({ plugins: [tableDocPlugin] }).parse(
 		JSON.stringify({
 			version: 1,
@@ -155,7 +155,7 @@ describe("a table written turned or flipped", () => {
 		}),
 	);
 
-	it("parses, and warns about each of the three", () => {
+	it("parses, and warns about each of the four", () => {
 		expect(parsed.kind).toBe("ok");
 		if (parsed.kind !== "ok") {
 			return;
@@ -166,16 +166,18 @@ describe("a table written turned or flipped", () => {
 				"root[0].rotation",
 				"root[0].flipX",
 				"root[0].flipY",
+				"root[0].lockAspectRatio",
 			]),
 		);
 	});
 
-	it("keeps the corner and the aspect lock, and none of the three", () => {
+	it("keeps the corner, and none of the four", () => {
 		if (parsed.kind !== "ok") {
 			return;
 		}
 		const table = parsed.doc.root[0] as Record<string, unknown>;
-		expect(table).toMatchObject({ x: 40, y: 60, lockAspectRatio: true });
+		expect(table).toMatchObject({ x: 40, y: 60 });
+		expect(table).not.toHaveProperty("lockAspectRatio");
 		expect(table).not.toHaveProperty("rotation");
 		expect(table).not.toHaveProperty("flipX");
 		expect(table).not.toHaveProperty("flipY");

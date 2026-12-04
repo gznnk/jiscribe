@@ -199,8 +199,10 @@ export type ObjectTypeDefinition<
 	partKinds?: ObjectPartKindDefinition<TState>[];
 
 	/**
-	 * Which resize handles the transform frame offers on a single selection.
-	 * Omitted = all eight. The rotation knob is not declared here: it is drawn
+	 * Which resize handles the transform frame offers on a single selection: a
+	 * narrowing of what `features.transform` allows. Omitted = all eight for a
+	 * type declaring `resize`; a frame type declaring none gets no handle
+	 * whatever this says (ObjectTransformHandlesRegistry.resolve). The rotation knob is not declared here: it is drawn
 	 * unless the selection holds a frame type never turned (one leaving
 	 * `turnAndFlip` out of `features.transform`, see
 	 * readAllowedSelectionTransforms). A function is asked per

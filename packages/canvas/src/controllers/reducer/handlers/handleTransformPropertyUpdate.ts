@@ -1,3 +1,4 @@
+import { isUnresizableFrame } from "@jiscribe/doc/model/objects/types/TransformFeatures";
 import {
 	calcAffineTransformedPoint,
 	calcFrameKeyPoints,
@@ -414,9 +415,11 @@ const applyStatedRotation = (
 
 /**
  * Whether a stated value could be applied at all: the selection carries a frame,
- * the value is one the property takes, and for `rotation` the selection may be
- * turned (readAllowedSelectionTransforms) — so a stated angle on a selection holding an
- * object never turned records no history entry either. Says nothing about whether the frame
+ * the value is one the property takes, for `rotation` the selection may be
+ * turned (readAllowedSelectionTransforms), and for `width` / `height` it is not a
+ * single object of a type never resized (isUnresizableFrame) — so a stated angle on
+ * a selection holding an object never turned, or a stated size on an object never
+ * resized, records no history entry either. Says nothing about whether the frame
  * already holds the value — which is what the reducer needs to tell apart: a
  * commit of a value the frame holds is the normal end of a typed edit (the
  * preview applied it already) and is recorded, while a value nothing could take
@@ -444,7 +447,26 @@ export const canApplyTransformProperty = (
 	) {
 		return false;
 	}
+	if (
+		(property === "width" || property === "height") &&
+		isSingleUnresizableFrame(state)
+	) {
+		return false;
+	}
 	return resolveTransformTarget(state) !== null;
+};
+
+/**
+ * Whether the selection is one object of a frame type declaring no `resize`
+ * (isUnresizableFrame). A multi-selection or a group holding one is still
+ * resized, the object keeping its size (transformFrameByGroup).
+ */
+const isSingleUnresizableFrame = (state: CanvasControllerState): boolean => {
+	if (state.selection.objectIds.length !== 1) {
+		return false;
+	}
+	const features = state.objects[state.selection.objectIds[0]]?.features;
+	return features !== undefined && isUnresizableFrame(features);
 };
 
 /**
@@ -464,8 +486,9 @@ export const canApplyTransformProperty = (
  * @param value - World units, `rotation` in degrees; sizes must be finite and above 0
  * @param registries - Per-canvas registries, for the per-shape move / transform / rotate behaviors
  * @returns `state` itself when the selection carries no frame (nothing, or a connector), when the
- *   value is not usable, when it is the one the frame already has, and for `rotation` on a
- *   selection that may not be turned (canApplyTransformProperty)
+ *   value is not usable, when it is the one the frame already has, for `rotation` on a
+ *   selection that may not be turned, and for `width` / `height` on a single object of a
+ *   type never resized (canApplyTransformProperty)
  */
 export const handleTransformPropertyUpdate = (
 	state: CanvasControllerState,

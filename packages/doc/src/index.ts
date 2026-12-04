@@ -44,15 +44,17 @@ export type { MetaDoc } from "./model/objects/base/MetaDoc";
 export type { OpaqueObjectDoc } from "./model/objects/base/OpaqueObjectDoc";
 export type { ObjectType } from "./model/objects/types/ObjectType";
 export type { ObjectFeatures } from "./model/objects/types/ObjectFeatures";
-// The one reading of ObjectFeatures.transform (two flags: turnAndFlip, aspectLock),
-// the TransformDoc field names they carry, and the per-type check of a frame never
-// turned that a selection and a group are refused a turn by.
+// The one reading of ObjectFeatures.transform (three flags: resize, turnAndFlip,
+// aspectLock), the TransformDoc field names they carry, and the per-type checks of a
+// frame never resized (kept its size in a group resize) and never turned (a
+// selection and a group holding one are refused a turn).
 export type { TransformFeatures } from "./model/objects/types/TransformFeatures";
 // A value that may be a frame (a canvas state, a connector end's owner), read as the
 // TransformedFrame geometry is computed with: unturned for a type without turnAndFlip.
 export { readTransformedFrame } from "./rules/geometry/readTransformedFrame";
 export {
 	collectTransformKeys,
+	isUnresizableFrame,
 	isUnturnableFrame,
 	readTransformFeatures,
 } from "./model/objects/types/TransformFeatures";

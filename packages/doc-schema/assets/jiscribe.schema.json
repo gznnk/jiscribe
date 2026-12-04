@@ -4163,9 +4163,6 @@
 				},
 				"fillOpacity": {
 					"$ref": "#/$defs/FillStyle/properties/fillOpacity"
-				},
-				"lockAspectRatio": {
-					"$ref": "#/$defs/TransformStyle/properties/lockAspectRatio"
 				}
 			}
 		},
