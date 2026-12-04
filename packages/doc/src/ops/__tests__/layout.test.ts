@@ -278,6 +278,49 @@ describe("layoutObjects with container shapes and declared connect points", () =
 		expectValid(doc);
 	});
 
+	it("moves a container shape of a type declaring no resize whole, keeping its size", () => {
+		const { transform: _transform, ...fixedRegionFeatures } =
+			regionDefinition.features;
+		const fixedRegionOps = createDocOps({
+			plugins: [
+				{
+					id: "region-plugin",
+					objects: {
+						region: { ...regionDefinition, features: fixedRegionFeatures },
+					},
+				},
+			],
+		});
+		const doc = emptyDoc();
+		fixedRegionOps.addObject(doc, "region", {
+			x: 0,
+			y: 0,
+			width: 400,
+			height: 300,
+		});
+		fixedRegionOps.addObject(doc, "rect", {
+			x: 20,
+			y: 40,
+			width: 100,
+			height: 50,
+		});
+		fixedRegionOps.addObject(doc, "rect", {
+			x: 250,
+			y: 200,
+			width: 100,
+			height: 50,
+		});
+		fixedRegionOps.connect(doc, { sourceId: "rect-1", targetId: "rect-2" });
+
+		const result = fixedRegionOps.layoutObjects(doc, undefined, {
+			rankSpacing: 60,
+		});
+
+		expect(result.containerIds).toEqual(["region-1"]);
+		expect(box(doc, "region-1")).toMatchObject({ width: 400, height: 300 });
+		expectValid(doc);
+	});
+
 	it("nests two container shapes with the same box, the earlier one around the later", () => {
 		const doc = emptyDoc();
 		for (let index = 0; index < 2; index++) {

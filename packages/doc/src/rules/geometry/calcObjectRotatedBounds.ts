@@ -19,8 +19,9 @@ import { readChildren } from "../tree/readChildren";
  *
  * A type storing no geometry of its own (`geometry: "none"`, a group) is the union of
  * what it holds, measured the same way all the way down; its own `rotation` is not
- * applied again, a child being stored in world coordinates already turned. A type with
- * no transform (a polygon, a flow) is its untransformed box, which is what it fills.
+ * applied again, a child being stored in world coordinates already turned. A type
+ * without `turnAndFlip` (a polygon, a flow) is its untransformed box, which is what it
+ * fills.
  *
  * A shape storing no `height`, and a text, are measured: the host must have offered a
  * text measurement first (in `@jiscribe/doc-tools`, `offerNodeTextMeasurement()`), or

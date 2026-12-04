@@ -6,7 +6,6 @@ import { readFlowFrame } from "@jiscribe/doc/rules/flow/readFlowFrame";
 import type { Prettify } from "@jiscribe/utility-types";
 
 import type { ObjectState } from "../../base/ObjectState";
-import type { TransformState } from "../../base/TransformState";
 import type { CreateObjectState } from "../../types/CreateObjectState";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -17,17 +16,15 @@ declare const FlowStateBrand: unique symbol;
  * are the author's; its height, and where each child sits, are laid out
  * (flowPlacementSettleStep, and layoutFlows before a document is mapped).
  *
- * The type declares no transform, so the document never holds one; the state
- * still carries the identity transform (rotation 0, no flip) so the frame reads
- * as a `TransformedFrame` to everything that measures, outlines or resizes a box.
- * Its behavior keeps it there (flowBehavior) and its handles offer no
- * rotation.
+ * The type declares `resize` only, so the state carries no turn: the canvas reads
+ * it as unturned (readTransformedFrame). `minWidth` is the floor a resize holds
+ * its width to (readFlowMinWidth).
  */
 export type FlowState = Prettify<
 	CreateObjectState<
 		typeof FlowFeatures,
 		typeof FlowStateBrand,
-		TransformState & {
+		{
 			/** Ids of the stacked objects, top first; also their drawing order. May be empty. */
 			childIds: string[];
 			/** Room inside every edge, in px, as the document states it; omitted = FLOW_DEFAULT_PADDING (readFlowFrame). */

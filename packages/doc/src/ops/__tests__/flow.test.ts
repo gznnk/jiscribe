@@ -160,13 +160,20 @@ describe("a flow under the existing ops", () => {
 		expect(readObject(doc, "box")).toMatchObject({ width: 50, height: 30 });
 	});
 
-	it("refuses to turn a flow or a text child, and turns any other child", () => {
+	it("skips a flow named among others, turning the others", () => {
 		const doc = flowDoc();
 
-		expectRefused(
-			() => docOps.setRotation(doc, ["flow-1"], 30),
-			/flow-1: is a flow, which is never turned/,
-		);
+		expect(docOps.setRotation(doc, ["flow-1", "outside"], 30)).toEqual({
+			rotatedIds: ["outside"],
+			ignoredIds: ["flow-1"],
+		});
+		expect(readObject(doc, "flow-1")).not.toHaveProperty("rotation");
+		expect(readObject(doc, "outside")).toMatchObject({ rotation: 30 });
+	});
+
+	it("refuses to turn a text child, and turns any other child", () => {
+		const doc = flowDoc();
+
 		expectRefused(
 			() => docOps.setRotation(doc, ["para"], 30),
 			/para: is a text a flow holds/,

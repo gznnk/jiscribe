@@ -56,6 +56,61 @@ export const cellGridDefinition: ObjectDocDefinition = {
 };
 
 /**
+ * A frame resized but never turned or flipped, keeping its aspect lock
+ * (`transform: { resize: true, aspectLock: true }`), with a factory so a test can
+ * create one.
+ */
+export const unturnedGridDefinition: ObjectDocDefinition = {
+	features: {
+		type: "unturned-grid",
+		geometry: "rect",
+		transform: { resize: true, aspectLock: true },
+	},
+	validateDoc: () => [],
+	factory: createFrameObjectFactory({
+		type: "unturned-grid",
+		width: 200,
+		height: 100,
+		fill: "transparent",
+		stroke: "auto",
+		strokeWidth: 1,
+	}),
+};
+
+/**
+ * A frame moved but never resized, turned or flipped: it declares no
+ * `transform` (isUnresizableFrame), with a factory so a test can create one.
+ * Created 100 by 60.
+ */
+export const fixedTileDefinition: ObjectDocDefinition = {
+	features: {
+		type: "fixed-tile",
+		geometry: "rect",
+	},
+	validateDoc: () => [],
+	factory: createFrameObjectFactory({
+		type: "fixed-tile",
+		width: 100,
+		height: 60,
+		fill: "transparent",
+		stroke: "auto",
+		strokeWidth: 1,
+	}),
+};
+
+/**
+ * An ellipse moved but never resized, turned or flipped, declaring no
+ * `transform`; a test writes its objects by hand, as it has no factory.
+ */
+export const fixedOvalDefinition: ObjectDocDefinition = {
+	features: {
+		type: "fixed-oval",
+		geometry: "ellipse",
+	},
+	validateDoc: () => [],
+};
+
+/**
  * {@link cardDefinition} with a factory, so a test can create one: a slot card
  * holding a `title` and a `body` slot under `text`, the way a record does.
  */
@@ -304,6 +359,7 @@ export const regionDefinition: ObjectDocDefinition = {
 	features: {
 		type: "region",
 		geometry: "rect",
+		transform: { resize: true },
 		connectable: true,
 	},
 	validateDoc: () => [],

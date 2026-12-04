@@ -138,6 +138,20 @@ with no config gives the default configuration: every built-in type and nothing 
   children. Holding children is open to the built-in types only. So are the
   field names the core keeps children under: a plugin's type naming `children`
   or `childIds` in its `extraKeys` throws the same way.
+- **A frame type turns only if it declares `turnAndFlip`.** `features.transform`
+  is read per flag (`readTransformFeatures`): `{ turnAndFlip: true }` or `true`
+  gives the type `rotation` / `flipX` / `flipY`; left out, its doc and state
+  carry none, it is drawn, resized, snapped and anchored as an unturned frame,
+  and a selection holding one, at any depth, offers no rotation and stops a
+  resize at the opposite edge instead of flipping.
+- **A frame type is resized only if it declares `resize`.** Left out, the type
+  gets no resize handle (whatever its `transformHandles` says), no size row, no
+  stated size and no `resizeObjects`; a group or selection resized around it
+  moves its centre and keeps its size. `aspectLock` gives the
+  `lockAspectRatio` switch, and needs `resize`: declared alone, the definition
+  is refused when it is registered. `true` gives all three flags; a polyline,
+  a polygon or the group is resized and turned by its points or members,
+  whatever it declares.
 - **A shared key binding is resolved by `canExecute`, contributed commands
   first.** Several commands may claim the same keystroke; it goes to the first one
   that reports itself available, and to the browser when none does. Commands a

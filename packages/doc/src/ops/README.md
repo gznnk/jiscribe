@@ -89,9 +89,10 @@ of the root, keeping its place. Into such a group come objects from outside ever
 drawn from source (`features.text: "source"`), which no flow holds at any depth.
 
 What would break the flow's rules is refused naming the ids: aligning, distributing, laying
-out or routing by a flow's child; turning a flow or a text it holds; resizing a text it holds
-or giving a flow a height, and any other write of a field the flow decides
-(`listFlowDecidedFields`) through `setExtraProps` or `replaceObject`.
+out or routing by a flow's child; turning a text it holds; resizing a text it holds or
+giving a flow a height, and any other write of a field the flow decides
+(`listFlowDecidedFields`) through `setExtraProps` or `replaceObject`. A flow itself is never
+turned: its type declares `resize` alone, so `setRotation` skips it as it skips a table.
 
 ## Reading
 

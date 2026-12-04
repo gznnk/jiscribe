@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { foreignObjectToSvgText } from "../foreignObjectToSvgText";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const XHTML_NS = "http://www.w3.org/1999/xhtml";
 
-/** jsdom has no 2D context; nothing here asserts on the measured widths. */
+/**
+ * jsdom has no 2D context. The conversion reads only the line box's font
+ * metrics off this one; a line's width (`textLength`) comes from the doc
+ * layer's own measurement instead.
+ */
 const measureContext = {
 	measureText: () => ({ width: 0 }),
 } as unknown as CanvasRenderingContext2D;
@@ -19,12 +23,14 @@ const measureContext = {
 const mountOverlay = (
 	contentStyle: string,
 	runs: { text: string; style: string }[],
+	wrapperStyle = "align-items: center",
 ): Element => {
 	const svg = document.createElementNS(SVG_NS, "svg");
 	const foreignObject = document.createElementNS(SVG_NS, "foreignObject");
 	foreignObject.setAttribute("width", "200");
 	foreignObject.setAttribute("height", "40");
 	const wrapper = document.createElementNS(XHTML_NS, "div");
+	wrapper.setAttribute("style", wrapperStyle);
 	const content = document.createElementNS(XHTML_NS, "div");
 	content.setAttribute("style", contentStyle);
 	for (const run of runs) {
@@ -61,8 +67,105 @@ const runDecorations = (
 	return decorations;
 };
 
+/** Each exported line of a body, top to bottom: its text and the width it is pinned to. */
+const exportedLines = (
+	text: string,
+): { text: string | null; textLength: number }[] => {
+	const foreignObject = mountOverlay("font-size: 16px", [{ text, style: "" }]);
+	const group = foreignObjectToSvgText(
+		foreignObject,
+		foreignObject.cloneNode(true) as Element,
+		measureContext,
+	);
+	return Array.from(group?.querySelectorAll("text > tspan") ?? []).map(
+		(tspan) => ({
+			text: tspan.textContent,
+			textLength: Number(tspan.getAttribute("textLength")),
+		}),
+	);
+};
+
+/** The baseline y of the one exported line of a box whose wrapper is given `alignItems`. */
+const baselineOf = (alignItems: string): number => {
+	const foreignObject = mountOverlay(
+		"",
+		[{ text: "aligned", style: "" }],
+		`display: flex; align-items: ${alignItems}`,
+	);
+	const group = foreignObjectToSvgText(
+		foreignObject,
+		foreignObject.cloneNode(true) as Element,
+		measureContext,
+	);
+	return Number(group?.querySelector("tspan")?.getAttribute("y"));
+};
+
 afterEach(() => {
 	document.body.innerHTML = "";
+	vi.unstubAllGlobals();
+});
+
+describe("foreignObjectToSvgText vertical placement", () => {
+	it("places the text by the align-items the wrapper was given, whatever name it computes to", () => {
+		// Chrome 158 computes flex-start / flex-end under these names.
+		const computedNames: Record<string, string> = {
+			"flex-start": "flow-start",
+			"flex-end": "flow-end",
+		};
+		const readComputedStyle = getComputedStyle;
+		vi.stubGlobal("getComputedStyle", (element: Element) => {
+			const computed = readComputedStyle(element);
+			return new Proxy(computed, {
+				get: (target, key) => {
+					const value: unknown = Reflect.get(target, key, target);
+					if (key === "alignItems" && typeof value === "string") {
+						return computedNames[value] ?? value;
+					}
+					return typeof value === "function" ? value.bind(target) : value;
+				},
+			});
+		});
+
+		const top = baselineOf("flex-start");
+		const middle = baselineOf("center");
+		const bottom = baselineOf("flex-end");
+		expect(top).toBeLessThan(middle);
+		expect(middle).toBeLessThan(bottom);
+	});
+
+	it("refuses a box whose align-items the canvas does not write, rather than exporting it in the middle", () => {
+		expect(() => baselineOf("baseline")).toThrow(/align-items is "baseline"/);
+	});
+});
+
+describe("foreignObjectToSvgText whitespace", () => {
+	it("keeps the spaces a line opens with, which SVG would drop by default", () => {
+		const foreignObject = mountOverlay("", [
+			{ text: "    indented", style: "" },
+		]);
+		const group = foreignObjectToSvgText(
+			foreignObject,
+			foreignObject.cloneNode(true) as Element,
+			measureContext,
+		);
+		expect(group?.querySelector("text")?.getAttribute("xml:space")).toBe(
+			"preserve",
+		);
+	});
+
+	it("leaves out the spaces a wrap broke behind, and keeps those before a newline", () => {
+		const word = "wwwwwwwwwwwwwwwwwwww";
+		const [cutByWrap, endedByNewline, last] = exportedLines(
+			`${word}  ${word}  \n${word}`,
+		);
+		expect(cutByWrap.text).toBe(word);
+		expect(endedByNewline.text).toBe(`${word}  `);
+		// The pinned width follows the text: the cut line is as wide as the bare
+		// word, the line keeping its spaces wider by them.
+		expect(last.textLength).toBeGreaterThan(0);
+		expect(cutByWrap.textLength).toBe(last.textLength);
+		expect(endedByNewline.textLength).toBeGreaterThan(last.textLength);
+	});
 });
 
 describe("foreignObjectToSvgText run decoration", () => {

@@ -25,9 +25,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `DocOps.layoutFlows`), so the file may hold any value for them; a child keeps
   its `x` inside the padding. The CLI and MCP tools lay the flows out when they
   read a file and after every write, and `diagnoseDoc` judges the laid-out
-  document. The ops refuse what would break a flow — aligning, distributing,
-  laying out or routing by its children, turning it or a text it holds, giving it
-  a height or writing any other field it decides (`setExtraProps`,
+  document. The type declares `transform: { resize: true }`: a flow is resized
+  by its width and never turned or flipped, so `setRotation` skips it as it skips
+  a table. The ops refuse what would break a flow — aligning, distributing,
+  laying out or routing by its children, turning a text it holds, giving it a
+  height or writing any other field it decides (`setExtraProps`,
   `replaceObject`) — and `routeConnectors` keeps
   a connector ending on what a flow holds (`flowEnd`). A connector, another flow
   or a `markdown` card may not sit in one. `calcFlowMinWidth` of `@jiscribe/doc`
@@ -42,9 +44,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   inside, and deleting a child closes the stack up. A drag of what a flow holds
   is laid out on its release. Opening a document whose flows are not laid out
   asks for no save, and a host handing that document in again is not taken for a
-  change. A flow is dragged with what it holds and resized by its width alone. A
-  lone child moves across only, held inside the padding, by a drag, the arrow
-  keys or the sidebar's x; a text child, and a selection holding a child among
+  change. A flow is dragged with what it holds and resized by its width alone,
+  and a selection holding one is neither turned nor flipped. A lone child moves
+  across only, held inside the padding, by a drag, the arrow keys or the
+  sidebar's x; a text child, and a selection holding a child among
   other objects, do not move, resize or turn. The stacking order, grouping and
   ungrouping, the layout commands and the text layout switch are withheld from a
   flow's children, a style set on a flow is not passed down to them, and a
@@ -83,6 +86,38 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   starts a chain of shifted copies. The selection frame around several copies
   is drawn where the flow stacked them.
 
+- **`ObjectFeatures.transform` takes an object form, one flag per part
+  (`@jiscribe/doc`).** `{ resize?: boolean; turnAndFlip?: boolean;
+aspectLock?: boolean }`, each read for a frame type (geometry `"rect"`,
+  `"ellipse"`, `"point"`) alone: a polyline, a polygon or a connector is resized
+  and turned by its points and the group by what it holds, whatever it
+  declares. `resize` lets the frame's size be changed; `turnAndFlip` gives the
+  type's doc `rotation` / `flipX` / `flipY` and its state `rotation` / `scaleX`
+  / `scaleY`; `aspectLock` gives both `lockAspectRatio`, and declared without
+  `resize` the definition is refused when it is resolved
+  (`resolveDocDefinitions`, `<Canvas plugins>`). `true` still means all three;
+  omitted, `false` or `{}` means none: a frame that is moved but never resized,
+  turned or flipped. A frame type without `resize` draws no resize handle, has
+  no size row in the sidebar, is refused a stated width or height (no history
+  entry) and `docOps.resizeObject(s)`, and is moved whole by an auto layout;
+  inside a group or a selection being resized it has its centre placed by the
+  scale and keeps its size (and, with `turnAndFlip`, a flip through zero), while
+  the selection as a whole stays resizable. A frame type without `turnAndFlip`
+  is a frame on the canvas all the same: it is resized, snapped, hit, anchored
+  by connectors (edge anchors and outline snapping included) and exported as an
+  unturned one is, its state carries no turn fields and none is written back. A
+  selection holding such an object at any depth offers no rotation knob or
+  field, refuses a rotation gesture and a stated rotation, and stops a resize at
+  the opposite edge instead of flipping; `docOps.setRotation` skips such an
+  object into `ignoredIds` and refuses a group holding one, naming it (a group
+  holding a polyline or a polygon still turns). `readTransformFeatures` reads the
+  declaration as a `TransformFeatures` (`{ resize, turnAndFlip, aspectLock }`),
+  `collectTransformKeys` gives the transform fields a doc of the type may
+  carry, `isUnresizableFrame` and `isUnturnableFrame` tell a frame type without
+  `resize` or without `turnAndFlip`, and `readTransformedFrame` reads a value as
+  the turned frame a geometry calculation takes — unturned for a type without
+  `turnAndFlip`, whatever stray fields it holds. `docOps.listTypes` gives each
+  frame type's `transform` flags.
 - **`isEmptyRichText` from `@jiscribe/doc`.** Whether a `RichText` holds no
   character (`""`, `[]`, or runs whose texts are all empty) without building the
   flattened string; a lone `"\n"` is not empty.
@@ -597,6 +632,41 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Changed
 
+- **Breaking: a table is no longer turned or flipped, nor aspect-locked.** The
+  table declares `transform: { resize: true }`: it has no rotation knob or
+  field, a selection holding one (a group holding one included) is neither
+  turned nor flipped, and an edge dragged past the opposite one stops at the
+  narrowest grid. A file's `rotation` / `flipX` / `flipY` / `lockAspectRatio` on
+  a table are dropped on load with a warning; the table's `x` / `y` are read as
+  its unturned top-left, so a table that was turned or flipped lands shifted. A
+  turned group holding a table loads turned, and nothing sets it back (no knob,
+  no field, `setRotation` refuses the group); ungrouping is the way out. The
+  schema's `TableDoc` loses the four fields.
+- **Breaking: a frame type that omits `features.transform` is no longer
+  resized.** A plugin type of geometry `"rect"`, `"ellipse"` or `"point"`
+  declaring no `transform` (or `false`, or an object without `resize`) was
+  resized by its handles, the sidebar and `resizeObjects`; it is now moved but
+  never resized (see the object form of `transform` under Added). Declare
+  `transform: { resize: true }` (or `true`) to keep it resizable. Every shipped
+  type already declares `resize`.
+- **`ObjectTransformHandles` narrows what the declaration allows.** A type's
+  `transformHandles` is asked only for a type declaring `resize`;
+  `ObjectTransformHandlesRegistry.resolve` hands back one shared
+  `{ resize: false }` for a frame type declaring none.
+- **Breaking: `mapTransformDocToState` and `mapTransformStateToDoc`
+  (`@jiscribe/canvas/unstable`, `@jiscribe/canvas-sdk`) take the type's
+  features as a second argument.** They map the fields of each flag its
+  `transform` declares and no others, so a type without `turnAndFlip` gets no
+  `rotation` / `scaleX` / `scaleY` on its state and writes no `rotation` /
+  `flipX` / `flipY` back. Pass the type's own features constant. The doc or
+  state argument may be of a type that declares none of the transform fields.
+- **`createFrameObject` and `createFrameBehavior` (`@jiscribe/canvas/unstable`,
+  `@jiscribe/canvas-sdk`) take any frame state.** `createFrameObject`'s state
+  was required to carry `rotation` / `scaleX` / `scaleY` and now needs only the
+  frame (`cx` / `cy` / `width` / `height`); `createFrameBehavior`'s was
+  required to be a `TransformedFrame` and now is an `ObjectState & Frame`. The
+  turn drawn and computed with is read through `readTransformedFrame`, and a
+  state of a type without `turnAndFlip` is written back with its frame alone.
 - **Breaking: a plugin's type can no longer declare `geometry: "none"`.** A
   type with no box of its own takes it from the children it holds, which only a
   built-in type can (`ObjectFeatures.children`); such a plugin is refused when
@@ -1045,6 +1115,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Removed
 
+- **Breaking: `ObjectTransformHandles.rotate` (`@jiscribe/canvas`) is gone.**
+  Whether the rotation knob is drawn follows the selection: it is drawn unless
+  the selection holds, at any depth, an object of a frame type whose
+  `features.transform` gives no `turnAndFlip`.
 - **Breaking: `calcOutsideBoxTextRegion` (`@jiscribe/doc`) and
   `BELOW_LABEL_STYLE_DEFAULTS` (`@jiscribe/canvas-sdk`) are gone.** A shape
   placing a label sized from its own text off the box declares
@@ -1107,6 +1181,19 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **An exported image keeps a text's vertical alignment in every browser.** The
+  export read `verticalAlign` back off the computed `align-items` of the text's
+  box and knew it only as `flex-start` / `flex-end`; Chrome 158 computes those
+  to `flow-start` / `flow-end`, so text aligned to the top or the bottom was
+  exported in the middle. It is now read as the canvas wrote it.
+- **An exported image keeps the spaces a line opens with.** The `<text>` an
+  export draws a text box as left whitespace to SVG's default, which drops the
+  spaces at the start and end of a line and folds a run of them into one, while
+  the line stayed pinned to the width measured with them — so an indented line
+  (code, JSON) lost its indent and had its glyphs stretched over the gap, and
+  letters spaced apart with two spaces closed up. The text now carries
+  `xml:space="preserve"`. This reaches PNG and SVG export and the CLI's
+  `render`.
 - **A paste whose objects do not form a tree is refused.** The pasted objects
   must now form a forest whose roots are the ones the clipboard names, each
   named once: every other object listed by exactly one parent, once, with no

@@ -51,8 +51,10 @@ const snapResizeAt = (
 		snapCandidates?: SnapCandidates;
 		excludeIds?: ReadonlySet<string>;
 		zoom?: number;
+		canFlip?: boolean;
 	} = {},
 ) => {
+	const canFlip = options.canFlip ?? true;
 	const resizeResult = calcAnchorResize(
 		anchorType,
 		startFrame,
@@ -62,6 +64,7 @@ const snapResizeAt = (
 		0,
 		undefined,
 		false,
+		canFlip,
 	);
 	if (!resizeResult) {
 		throw new Error(`not a resize anchor: ${anchorType}`);
@@ -75,6 +78,7 @@ const snapResizeAt = (
 		radians: 0,
 		aspectRatio: undefined,
 		doKeepProportion: false,
+		canFlip,
 		resizeResult,
 		snapCandidates: options.snapCandidates ?? NO_CANDIDATES,
 		excludeIds: options.excludeIds ?? new Set(),
@@ -175,6 +179,28 @@ describe("applyResizeSnap", () => {
 			expect(snapFeedback.y).toHaveLength(1);
 			expect(snapFeedback.y[0]).toMatchObject({ coordinate: 80 });
 			expect(snapFeedback.x).toEqual([]);
+		});
+	});
+
+	describe("a frame that may not flip (canFlip false)", () => {
+		// The right edge dragged to 3px right of the left one, with a candidate 7px
+		// away pulling it across: a frame that may flip lands flipped on the candidate.
+		const pastLeftEdge = {
+			snapCandidates: { x: [makeCandidate("other", -4, "left")], y: [] },
+		};
+
+		it("flips onto the candidate when it may", () => {
+			const { resizeResult } = snapResizeAt("rightCenter", 3, 25, pastLeftEdge);
+			expect(resizeResult.scaleX).toBe(-1);
+		});
+
+		it("stays unflipped, the snap correction included, when it may not", () => {
+			const { resizeResult } = snapResizeAt("rightCenter", 3, 25, {
+				...pastLeftEdge,
+				canFlip: false,
+			});
+			expect(resizeResult.scaleX).toBe(1);
+			expect(resizeResult.width).toBeGreaterThanOrEqual(0);
 		});
 	});
 

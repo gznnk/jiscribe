@@ -20,6 +20,7 @@ const mountOverlaySvg = (isMarkedHtml: boolean): SVGSVGElement => {
 		foreignObject.setAttribute("data-canvas-export", "html");
 	}
 	const wrapper = document.createElementNS(XHTML_NS, "div");
+	wrapper.setAttribute("style", "align-items: center");
 	const content = document.createElementNS(XHTML_NS, "div");
 	content.textContent = "body";
 	wrapper.append(content);

@@ -8,23 +8,29 @@ import {
 	calcFlowMinWidth,
 	FlowFeatures,
 } from "@jiscribe/doc/model/objects/primitives/FlowDoc";
+import { readTransformFeatures } from "@jiscribe/doc/model/objects/types/TransformFeatures";
 
 import { readFlowMinWidth } from "./FlowState";
 import type { ObjectStateValidator } from "../../../registry/ObjectStateValidatorRegistry";
 import {
 	hasValidIdAndType,
 	isValidFillStyleState,
+	isValidDeclaredTransformState,
 	isValidFrameState,
-	isValidTransformState,
+	isValidResizeFloorState,
 	type StateRecord,
 } from "../../utils/validateStateUtils";
+
+/** The flags FlowFeatures declares, read once. */
+const FLOW_TRANSFORM_FEATURES = readTransformFeatures(FlowFeatures);
 
 /** An optional spacing field: absent, or a number of at least 0. */
 const isValidSpacing = (value: unknown): boolean =>
 	value === undefined || (isNumber(value) && value >= 0);
 
 /**
- * Validates a FlowState: its frame, the identity transform it carries, its fill,
+ * Validates a FlowState: its frame, its resize floors, the transform fields its
+ * declaration carries (none, a flow being resized but never turned), its fill,
  * its spacing, its width against the spacing as the document's validator holds
  * them (validateFlowDoc), the `minWidth` the mapper derives (readFlowMinWidth) and
  * its `childIds`, which may be empty (a group's may not, isValidChildIds). Where it
@@ -38,10 +44,8 @@ export const isValidFlowState: ObjectStateValidator = (value) => {
 	return (
 		hasValidIdAndType(o, FlowFeatures.type) &&
 		isValidFrameState(o) &&
-		isValidTransformState(o) &&
-		o.rotation === 0 &&
-		o.scaleX === 1 &&
-		o.scaleY === 1 &&
+		isValidResizeFloorState(o) &&
+		isValidDeclaredTransformState(o, FLOW_TRANSFORM_FEATURES) &&
 		isValidFillStyleState(o) &&
 		isValidSpacing(o.padding) &&
 		isValidSpacing(o.gap) &&

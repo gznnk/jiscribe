@@ -1,3 +1,4 @@
+import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
 import type { TransformedFrame } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
@@ -100,6 +101,64 @@ describe("transformFrameByGroup", () => {
 			expect(Number.isFinite(result.cy)).toBe(true);
 			expect(Number.isFinite(result.width)).toBe(true);
 			expect(Number.isFinite(result.height)).toBe(true);
+		});
+	});
+
+	describe("a state of a frame type without resize", () => {
+		/** A frame of a type declaring `transform` as given, at (100, 100), 50 square. */
+		const makeTypedFrame = (transform: ObjectFeatures["transform"]) => ({
+			...makeFrame(),
+			features: { type: "tile", geometry: "rect", transform } as ObjectFeatures,
+		});
+
+		it("keeps its size and has its centre placed by the scale", () => {
+			const startGroup = makeGroup({ cx: 0, cy: 0, width: 100, height: 100 });
+			const endGroup = makeGroup({ cx: 0, cy: 0, width: 200, height: 300 });
+
+			const result = transformFrameByGroup(
+				makeTypedFrame({ turnAndFlip: true }),
+				startGroup,
+				endGroup,
+			);
+
+			expect(result).toMatchObject({
+				cx: 200,
+				cy: 300,
+				width: 50,
+				height: 50,
+			});
+		});
+
+		it("is flipped by a group resized through zero when it declares turnAndFlip", () => {
+			const startGroup = makeGroup({ cx: 0, cy: 0, width: 100, height: 100 });
+			const endGroup = makeGroup({
+				cx: 0,
+				cy: 0,
+				width: 100,
+				height: 100,
+				scaleX: -1,
+			});
+
+			const result = transformFrameByGroup(
+				makeTypedFrame({ turnAndFlip: true }),
+				startGroup,
+				endGroup,
+			);
+
+			expect(result).toMatchObject({ width: 50, height: 50, scaleX: -1 });
+		});
+
+		it("is scaled as before once its type declares resize", () => {
+			const startGroup = makeGroup({ cx: 0, cy: 0, width: 100, height: 100 });
+			const endGroup = makeGroup({ cx: 0, cy: 0, width: 200, height: 300 });
+
+			const result = transformFrameByGroup(
+				makeTypedFrame({ resize: true, turnAndFlip: true }),
+				startGroup,
+				endGroup,
+			);
+
+			expect(result).toMatchObject({ width: 100, height: 150 });
 		});
 	});
 });

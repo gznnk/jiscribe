@@ -53,6 +53,7 @@ import {
 	flowToDoc,
 	flowToState,
 } from "../../states/objects/primitives/flow/FlowMapper";
+import type { FlowState } from "../../states/objects/primitives/flow/FlowState";
 import { isValidFlowState } from "../../states/objects/primitives/flow/validateFlowState";
 import {
 	groupToDoc,
@@ -105,7 +106,6 @@ import {
 	rotateByGroup as connectorRotateByGroup,
 	transformByGroup as connectorTransformByGroup,
 } from "../behaviors/connector/ConnectorController";
-import { flowBehavior } from "../behaviors/primitives/FlowController";
 import {
 	moveByDelta as textMoveByDelta,
 	rotateByGroup as textRotateByGroup,
@@ -171,11 +171,10 @@ const TEXT_BLOCK_TRANSFORM_HANDLES: ObjectTransformHandles = {
 
 /**
  * The handles a flow puts on its frame: the two that change its width. Its height
- * is laid out from what it holds, and the type has no transform to turn.
+ * is laid out from what it holds.
  */
 const FLOW_TRANSFORM_HANDLES: ObjectTransformHandles = {
 	resize: "width",
-	rotate: false,
 };
 
 /**
@@ -260,7 +259,7 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		mapper: { toDoc: flowToDoc, toState: flowToState },
 		stateValidator: isValidFlowState,
 		component: Flow,
-		behavior: flowBehavior,
+		behavior: createFrameBehavior<FlowState>(),
 		transformHandles: FLOW_TRANSFORM_HANDLES,
 		settleSteps: [flowPlacementSettleStep],
 	}),
