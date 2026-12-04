@@ -11,7 +11,7 @@ import {
 	TableGripHitArea,
 	TableGripLabel,
 } from "./TableGripStyled";
-import { calcSegmentPlacement } from "../shared/calcSegmentPlacement";
+import { calcSegmentStripRect } from "../shared/calcSegmentStripRect";
 
 /**
  * A selected grip's face: the accent faded into the surface. The full accent
@@ -26,9 +26,9 @@ const GRIP_LABEL_FONT_SIZE = 10;
 const GRIP_LABEL_FONT_FAMILY = "Arial, Helvetica, sans-serif";
 
 type TableTrackGripProps = {
-	/** The grip's centre line's start, in world coordinates; already offset clear of the table's edge. */
+	/** The grip's centre line's start, in world coordinates; already offset clear of the table's edge, and running along x or along y. */
 	from: Point;
-	/** Its end, in world coordinates; swapping the two only turns the grip end for end. */
+	/** Its end, in world coordinates; swapping the two changes nothing. */
 	to: Point;
 	/** The table the grip belongs to, as `data-id`. */
 	objectId: string;
@@ -48,10 +48,6 @@ type TableTrackGripProps = {
  * different selection from the tracks' cells, and what makes Delete mean
  * "remove these rows".
  *
- * The cell follows the table's transform; the label is drawn upright whatever
- * the rotation: a heading is read as a heading rather than as part of the
- * drawing, and tilted text would only be harder to read.
- *
  * The drawn cell and the pressable region are separate elements. The cell itself
  * takes no pointer; an unpainted rect on top, covering the whole cell, carries
  * the control data attributes the gesture layer routes on (`data-kind="control"`
@@ -70,26 +66,27 @@ const TableTrackGripComponent: React.FC<TableTrackGripProps> = ({
 	label,
 	selected,
 }) => {
-	const { transform, length } = calcSegmentPlacement(from, to);
-	const thickness = GRIP_THICKNESS;
+	const { x, y, width, height } = calcSegmentStripRect(
+		from,
+		to,
+		GRIP_THICKNESS,
+	);
 	const fill = selected ? SELECTED_GRIP_FILL : theme.surface;
 	const ink = selected ? theme.handleAccent : theme.foregroundMuted;
 	const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
 
 	return (
 		<>
-			<g transform={transform}>
-				<TableGripCell
-					x={-length / 2}
-					y={-thickness / 2}
-					width={length}
-					height={thickness}
-					// World units, not divided by the zoom: the selection outline it
-					// abuts scales with the content, and the two read as one line weight.
-					strokeWidth={SELECTION_OUTLINE_WIDTH}
-					style={{ fill, stroke: theme.borderSubtle }}
-				/>
-			</g>
+			<TableGripCell
+				x={x}
+				y={y}
+				width={width}
+				height={height}
+				// World units, not divided by the zoom: the selection outline it
+				// abuts scales with the content, and the two read as one line weight.
+				strokeWidth={SELECTION_OUTLINE_WIDTH}
+				style={{ fill, stroke: theme.borderSubtle }}
+			/>
 			<TableGripLabel
 				x={mid.x}
 				y={mid.y}
@@ -101,17 +98,15 @@ const TableTrackGripComponent: React.FC<TableTrackGripProps> = ({
 			>
 				{label}
 			</TableGripLabel>
-			<g transform={transform}>
-				<TableGripHitArea
-					x={-length / 2}
-					y={-thickness / 2}
-					width={length}
-					height={thickness}
-					data-kind="control"
-					data-id={objectId}
-					data-action={action}
-				/>
-			</g>
+			<TableGripHitArea
+				x={x}
+				y={y}
+				width={width}
+				height={height}
+				data-kind="control"
+				data-id={objectId}
+				data-action={action}
+			/>
 		</>
 	);
 };

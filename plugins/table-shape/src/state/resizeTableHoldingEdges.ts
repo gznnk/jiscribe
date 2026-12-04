@@ -1,15 +1,11 @@
 import type { ResizedAxes, ResizeHeldEdge } from "@jiscribe/canvas";
 import { PRECISION } from "@jiscribe/canvas-sdk";
-import {
-	calcAffineTransformedPoint,
-	degreesToRadians,
-	roundToDecimal,
-} from "@jiscribe/geometry";
+import { roundToDecimal } from "@jiscribe/geometry";
 import type { Dimensions } from "@jiscribe/geometry";
 
 import type { TableState } from "./TableState";
 
-/** Where an axis's held edge lies from the middle of a box `size` long, before flips. */
+/** Where an axis's held edge lies from the middle of a box `size` long. */
 const calcHeldOffset = (edge: ResizeHeldEdge, size: number): number => {
 	if (edge === "center") {
 		return 0;
@@ -27,9 +23,9 @@ const calcHeldOffset = (edge: ResizeHeldEdge, size: number): number => {
  * box the table is drawn at — a new size belongs in `size`, never written onto
  * `state` first, or the edges come out somewhere the table never was.
  *
- * @param state - The table whose box is being replaced; its `cx` / `cy` / `width` / `height` are what the held edges are read from, and its transform decides where they lie
- * @param size - The box to put on it, in local px
- * @param heldEdges - Per axis, the edge to keep in the table's own frame, flips included (`ObjectContentResizeContext.resizedAxes` during a resize drag)
+ * @param state - The table whose box is being replaced; its `cx` / `cy` / `width` / `height` are what the held edges are read from
+ * @param size - The box to put on it, in px
+ * @param heldEdges - Per axis, the edge to keep: `start` the left or top, `end` the right or bottom, `center` the middle (`ObjectContentResizeContext.resizedAxes` during a resize drag)
  * @returns A new state with the box and the recentred origin; every other field is carried over
  */
 export const resizeTableHoldingEdges = (
@@ -39,29 +35,18 @@ export const resizeTableHoldingEdges = (
 ): TableState => {
 	const widthEdge = heldEdges.width ?? "start";
 	const heightEdge = heldEdges.height ?? "start";
-	const radians = degreesToRadians(state.rotation);
-	const held = calcAffineTransformedPoint(
-		calcHeldOffset(widthEdge, state.width),
-		calcHeldOffset(heightEdge, state.height),
-		state.scaleX,
-		state.scaleY,
-		radians,
-		state.cx,
-		state.cy,
+	const heldX = roundToDecimal(
+		state.cx + calcHeldOffset(widthEdge, state.width),
+		PRECISION.COORDINATE,
 	);
-	const center = calcAffineTransformedPoint(
-		-calcHeldOffset(widthEdge, size.width),
-		-calcHeldOffset(heightEdge, size.height),
-		state.scaleX,
-		state.scaleY,
-		radians,
-		roundToDecimal(held.x, PRECISION.COORDINATE),
-		roundToDecimal(held.y, PRECISION.COORDINATE),
+	const heldY = roundToDecimal(
+		state.cy + calcHeldOffset(heightEdge, state.height),
+		PRECISION.COORDINATE,
 	);
 	return {
 		...state,
-		cx: center.x,
-		cy: center.y,
+		cx: heldX - calcHeldOffset(widthEdge, size.width),
+		cy: heldY - calcHeldOffset(heightEdge, size.height),
 		width: size.width,
 		height: size.height,
 	};

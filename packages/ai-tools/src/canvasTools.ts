@@ -588,8 +588,8 @@ export const createCanvasToolDescriptors = (
 	const listTypesTool = defineCanvasTool(
 		"list_types",
 		[
-			"List every object type the canvas knows and what each takes: whether add_objects creates it, whether connect_many can attach to it, its text (one body, named slots, or none), how its shape is stored, and the plugin tools for it.",
-			'Only a poly type takes set_points_many. A type stored as a point is sized by its content (extraProps), and add_objects and resize_objects refuse it a width or height, except a text in textLayout "block", which takes the width it wraps in.',
+			"List every object type the canvas knows and what each takes: whether add_objects creates it, whether connect_many can attach to it, its text (one body, named slots, or none), how its shape is stored, what its box allows (transform: resize, turnAndFlip, aspectLock; given for a type stored as a rect, an ellipse or a point), and the plugin tools for it.",
+			'Only a poly type takes set_points_many. A type with transform.resize false is placed at a size but never resized: resize_objects refuses it, and a group resized around it moves it and keeps its size. One with transform.turnAndFlip false takes no rotation or flip. A type stored as a point is sized by its content (extraProps), and add_objects and resize_objects refuse it a width or height, except a text in textLayout "block", which takes the width it wraps in.',
 			"Plugin tools reach what the generic ops do not on that type, such as texts kept in fields of its own. The answer is the same on an empty canvas.",
 		].join(" "),
 		{},
@@ -653,7 +653,7 @@ export const createCanvasToolDescriptors = (
 			.number()
 			.optional()
 			.describe(
-				"Clockwise degrees about the shape's own centre; 0 is upright. Ignored by polygon, polyline and connector, which turn by their points.",
+				"Clockwise degrees about the shape's own centre; 0 is upright. Ignored by polygon, polyline and connector, which turn by their points, and by table, which is never turned or flipped.",
 			),
 		extraProps: z
 			.record(z.string(), z.unknown())
@@ -770,7 +770,7 @@ export const createCanvasToolDescriptors = (
 		[
 			"Resize objects, each to a size of its own and keeping its top-left corner, many per call. An omitted axis keeps its extent.",
 			"A group scales its children, so a group and an object inside it cannot share a call.",
-			'A connector is refused, and so is a type stored as a point (set_extra_props changes what sizes it), except a text in textLayout "block", which takes a width (the one it wraps in) and never a height.',
+			'A connector is refused, and so is a type whose transform.resize is false (list_types), and a type stored as a point (set_extra_props changes what sizes it), except a text in textLayout "block", which takes a width (the one it wraps in) and never a height. A group resized around a type that is never resized moves it and keeps its size.',
 			"Each id once. All or nothing: the error names the failing entry.",
 		].join(" "),
 		{
@@ -826,8 +826,8 @@ export const createCanvasToolDescriptors = (
 		"set_rotation",
 		[
 			"Turn objects to an absolute angle, clockwise degrees about each one's own centre; 0 stands it upright.",
-			"A group turns what it holds about the group's centre, so the objects inside change angle too; a group holding an object of a type this build does not know fails the call.",
-			"Polygons, polylines and connectors do not turn: they are skipped, and the result names them.",
+			"A group turns what it holds about the group's centre, so the objects inside change angle too; a group holding a table, or an object of a type this build does not know, fails the call.",
+			"Polygons, polylines and connectors do not turn, and a table is never turned or flipped: they are skipped, and the result names them.",
 		].join(" "),
 		{
 			ids: z.array(z.string()).min(1).describe("ids to turn."),

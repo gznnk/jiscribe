@@ -5,10 +5,7 @@ import {
 	ObjectMapper,
 } from "@jiscribe/canvas-sdk";
 import { collectStyleKeys, roundDocCoordinate } from "@jiscribe/canvas-sdk/doc";
-import {
-	calcFrameCenterFromTopLeft,
-	calcFrameKeyPoint,
-} from "@jiscribe/geometry";
+import { convertFrameToRect, convertRectToFrame } from "@jiscribe/geometry";
 
 import type { TableState } from "./TableState";
 import { mapTableGridToCells } from "../grid/mapTableGridToCells";
@@ -65,7 +62,6 @@ export const tableToState: ObjectMapperType<TableDoc, TableState>["toState"] = (
 	doc,
 ) => {
 	const { columns, rows, text } = readTableDocGrid(doc);
-	const transform = mapTransformDocToState(doc);
 	// Computed outright, not through the layout cache: an entry under a state
 	// nobody renders yet would never be read (as calcTableFrameSize does).
 	const layout = calcTableLayout({
@@ -74,22 +70,22 @@ export const tableToState: ObjectMapperType<TableDoc, TableState>["toState"] = (
 		text,
 		strokeWidth: doc.strokeWidth,
 	});
-	// The doc's (x, y) is the drawn top-left, so the center is that corner plus the
-	// transformed half-diagonal. Left unrounded: rounding both directions would
-	// round the coordinate twice on a doc round trip.
-	const center = calcFrameCenterFromTopLeft(
-		{ x: doc.x, y: doc.y },
-		layout,
-		transform,
-	);
+	// The doc's (x, y) is the top-left. Left unrounded: rounding both directions
+	// would round the coordinate twice on a doc round trip.
+	const box = convertRectToFrame({
+		x: doc.x,
+		y: doc.y,
+		width: layout.width,
+		height: layout.height,
+	});
 
 	return {
 		...ObjectMapper.toState(doc),
 		...pickPassthrough(doc),
-		...transform,
+		...mapTransformDocToState(doc, TableFeatures),
 		type: "table",
-		cx: center.x,
-		cy: center.y,
+		cx: box.cx,
+		cy: box.cy,
 		width: layout.width,
 		height: layout.height,
 		minWidth: calcTableMinWidth(columns),
@@ -108,19 +104,20 @@ export const tableToState: ObjectMapperType<TableDoc, TableState>["toState"] = (
 export const tableToDoc: ObjectMapperType<TableDoc, TableState>["toDoc"] = (
 	state,
 ) => {
-	const drawnTopLeft = calcFrameKeyPoint(state, "topLeft");
+	const { x, y } = convertFrameToRect(state);
 
 	return {
 		...ObjectMapper.toDoc(state),
 		...pickPassthrough(state),
-		...mapTransformStateToDoc(state),
+		...mapTransformStateToDoc(state, TableFeatures),
 		type: "table",
-		// Rounded because the transform makes the round trip exact only to a float
-		// epsilon, and two callers read the doc as an exact value: the mapper
-		// round-trip test compares docs with toEqual, and the external sync
-		// (canvasToStateReusing) compares each object exactly to decide what changed.
-		x: roundDocCoordinate(drawnTopLeft.x),
-		y: roundDocCoordinate(drawnTopLeft.y),
+		// Rounded because going to the center and back makes the round trip exact
+		// only to a float epsilon, and two callers read the doc as an exact value:
+		// the mapper round-trip test compares docs with toEqual, and the external
+		// sync (canvasToStateReusing) compares each object exactly to decide what
+		// changed.
+		x: roundDocCoordinate(x),
+		y: roundDocCoordinate(y),
 		columns: state.columns.map((column) => ({ ...column })),
 		rows: state.rows.map((row) => ({ ...row })),
 		cells: mapTableGridToCells(state),

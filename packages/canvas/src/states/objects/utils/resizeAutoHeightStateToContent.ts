@@ -6,7 +6,7 @@ import { calcAutoShapeHeight } from "@jiscribe/doc/rules/text/block/calcAutoShap
 import { calcFullBoxTextRegion } from "@jiscribe/doc/rules/text/block/calcFullBoxTextRegion";
 import { TEXT_LINE_HEIGHT } from "@jiscribe/doc/rules/text/layout/textLineHeight";
 import { resolveTextSlotStyle } from "@jiscribe/doc/rules/text/style/resolveTextSlotStyle";
-import { isTransformedFrame, roundToDecimal } from "@jiscribe/geometry";
+import { isFrame, roundToDecimal } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../base/ObjectState";
 import { isTextStyleState } from "../base/TextStyleState";
@@ -42,7 +42,7 @@ export const resizeAutoHeightStateToContent = (
 ): ObjectState => {
 	if (
 		state.autoHeight !== true ||
-		!isTransformedFrame(state) ||
+		!isFrame(state) ||
 		!isTextStyleState(state)
 	) {
 		return state;

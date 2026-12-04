@@ -171,11 +171,10 @@ const TEXT_BLOCK_TRANSFORM_HANDLES: ObjectTransformHandles = {
 
 /**
  * The handles a flow puts on its frame: the two that change its width. Its height
- * is laid out from what it holds, and the type has no transform to turn.
+ * is laid out from what it holds.
  */
 const FLOW_TRANSFORM_HANDLES: ObjectTransformHandles = {
 	resize: "width",
-	rotate: false,
 };
 
 /**

@@ -1,7 +1,7 @@
 import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
 import { applyTextVerticalBasis } from "@jiscribe/doc/rules/text/block/applyTextVerticalBasis";
-import type { Dimensions, Rect, TransformedFrame } from "@jiscribe/geometry";
-import { isTransformedFrame } from "@jiscribe/geometry";
+import type { Dimensions, Frame, Rect } from "@jiscribe/geometry";
+import { isFrame } from "@jiscribe/geometry";
 
 import type { ObjectPartSelection } from "../CanvasSelection";
 import type { TextSlotRegionCalculators } from "./ObjectTextRegionCalculatorTypes";
@@ -111,12 +111,15 @@ export function createTextSlotPartKindDefinition<
 	return textSlotKind;
 }
 
-/** A text-holding object with a transformed box: the only kind whose slots have a place. */
-type TextHoldingFrame = ObjectState & TextStyleState & TransformedFrame;
+/**
+ * A text-holding object with a box: the only kind whose slots have a place. Its
+ * turn does not matter, a region being placed in the box's local space.
+ */
+type TextHoldingFrame = ObjectState & TextStyleState & Frame;
 
-/** Whether the object holds keyed text and has a transformed box; false for one lacking either. */
+/** Whether the object holds keyed text and has a box; false for one lacking either. */
 const isTextHoldingFrame = (value: ObjectState): value is TextHoldingFrame =>
-	isTextStyleState(value) && isTransformedFrame(value);
+	isTextStyleState(value) && isFrame(value);
 
 /**
  * The region a batch answer holds for `slotId`, throwing when it holds none: the

@@ -14,7 +14,7 @@ import {
 } from "../schema/TableDoc";
 import type { TableState } from "../state/TableState";
 
-/** Which neighbour of the picked cell a step goes to, on screen before any rotation. */
+/** Which neighbour of the picked cell a step goes to, on screen. */
 export type TableCellStepDirection = "up" | "down" | "left" | "right";
 
 /** The row and column offset of one step, rows growing downwards and columns rightwards. */
@@ -118,7 +118,7 @@ const withPickedTableCellRanges = (
  * collapses a range onto its focus.
  *
  * @param state - The canvas to step; its `selection.part` names the cell the step starts from, and is live because the reducer reconciles it
- * @param direction - The neighbour to move to, in the table's own grid (rows downwards, columns rightwards), regardless of how the table is rotated
+ * @param direction - The neighbour to move to: rows run downwards and columns rightwards
  * @returns A new state with `selection.part` moved and any open ObjectMenu submenu closed; the input state itself when the pick would not change, or when the step cannot run (canSelectAdjacentTableCell)
  */
 export const selectAdjacentTableCell = (
@@ -155,7 +155,7 @@ export const selectAdjacentTableCell = (
  * stay picked. At the grid's edge the focus stays where it is.
  *
  * @param state - The canvas to extend; its `selection.part` names the range the step starts from, and is live because the reducer reconciles it
- * @param direction - The way the focus moves, in the table's own grid (rows downwards, columns rightwards), regardless of how the table is rotated
+ * @param direction - The way the focus moves: rows run downwards and columns rightwards
  * @returns A new state with the active range's focus moved and any open ObjectMenu submenu closed; the input state itself when the focus would not move, or when the step cannot run (canSelectAdjacentTableCell)
  */
 export const extendTableCellSelection = (

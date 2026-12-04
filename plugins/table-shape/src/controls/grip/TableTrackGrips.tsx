@@ -1,9 +1,5 @@
 import type { ObjectPartSelection } from "@jiscribe/canvas";
 import { collectObjectPartIds } from "@jiscribe/canvas-sdk";
-import {
-	calcAffineTransformedPoint,
-	degreesToRadians,
-} from "@jiscribe/geometry";
 import type { Point } from "@jiscribe/geometry";
 import { memo } from "react";
 
@@ -17,7 +13,7 @@ import { TABLE_TRACK_PART_DEFINITIONS } from "../../parts/tableTrackParts";
 import type { TableState } from "../../state/TableState";
 
 type TableTrackGripsProps = {
-	/** The table the grips stand beside; its transform and layout are what they are placed from. */
+	/** The table the grips stand beside; its center and layout are what they are placed from. */
 	object: TableState;
 	/** The control's `data-action`; each grip appends its own track index to it. */
 	action: string;
@@ -38,8 +34,6 @@ type TableTrackGripsProps = {
  * The grips are placed from the layout rather than from the state's box, so they
  * stand beside the drawn grid even on the render before the content resizer has
  * written the derived size back (the same reason the drawing reads it, Table).
- * The outward offset is taken in the table's local coordinates before the
- * transform, which puts the grips outside a rotated or flipped table too.
  */
 const TableTrackGripsComponent: React.FC<TableTrackGripsProps> = ({
 	object,
@@ -47,9 +41,8 @@ const TableTrackGripsComponent: React.FC<TableTrackGripsProps> = ({
 	selectedPart,
 	axis,
 }) => {
-	const { id, cx, cy, rotation, scaleX, scaleY } = object;
+	const { id, cx, cy } = object;
 	const { columnEdgeXs, rowEdgeYs } = readCachedTableLayout(object);
-	const radians = degreesToRadians(rotation);
 
 	// The selection stores the ends of its ranges; the axis's own definition is
 	// what expands them, as it does for every other reader of the pick.
@@ -70,24 +63,8 @@ const TableTrackGripsComponent: React.FC<TableTrackGripsProps> = ({
 	const lead = edge - GRIP_OFFSET;
 	const toWorld = (across: number, along: number): Point =>
 		axis === "row"
-			? calcAffineTransformedPoint(
-					across,
-					along,
-					scaleX,
-					scaleY,
-					radians,
-					cx,
-					cy,
-				)
-			: calcAffineTransformedPoint(
-					along,
-					across,
-					scaleX,
-					scaleY,
-					radians,
-					cx,
-					cy,
-				);
+			? { x: cx + across, y: cy + along }
+			: { x: cx + along, y: cy + across };
 
 	return (
 		<>

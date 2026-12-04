@@ -1,5 +1,6 @@
 import { isConnectorDrawnOrthogonal } from "@jiscribe/doc/rules/connector/isConnectorDrawnOrthogonal";
 import { resolveConnectorEnds } from "@jiscribe/doc/rules/connector/resolveConnectorEnds";
+import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
 import { calcPolyBoundingBox, type BoundingBox } from "@jiscribe/geometry";
 
 import { readEndpointOwnerShape } from "./resolveConnectorPoints";
@@ -36,16 +37,22 @@ export const calcConnectorPathBound = (
 	anchorRegionRegistry: Pick<ObjectAnchorRegionRegistry, "get">,
 	extraConnectPointsRegistry: Pick<ObjectExtraConnectPointsRegistry, "get">,
 ): BoundingBox | null => {
+	// Each end is read once here and handed on, so a type without turnAndFlip is
+	// copied once per end rather than once per callee.
+	const sourceFrame = sourceObj ? readTransformedFrame(sourceObj) : null;
+	const targetFrame = targetObj ? readTransformedFrame(targetObj) : null;
 	const ends = resolveConnectorEnds(
 		connectorState,
 		readEndpointOwnerShape(
 			sourceObj,
+			sourceFrame,
 			outlineRegistry,
 			anchorRegionRegistry,
 			extraConnectPointsRegistry,
 		),
 		readEndpointOwnerShape(
 			targetObj,
+			targetFrame,
 			outlineRegistry,
 			anchorRegionRegistry,
 			extraConnectPointsRegistry,
@@ -59,8 +66,8 @@ export const calcConnectorPathBound = (
 		return calcOrthogonalRouteBound(
 			ends.source,
 			ends.target,
-			sourceObj,
-			targetObj,
+			sourceFrame,
+			targetFrame,
 		);
 	}
 	return calcPolyBoundingBox([ends.source, ...waypoints, ends.target]);

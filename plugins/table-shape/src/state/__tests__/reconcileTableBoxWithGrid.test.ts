@@ -51,9 +51,6 @@ const makeTable = (overrides: Partial<TableState> = {}): TableState => {
 	const grid = {
 		id: "t-1",
 		type: "table",
-		rotation: 0,
-		scaleX: 1,
-		scaleY: 1,
 		strokeWidth: 1,
 		columns: [{ width: 120 }, { width: 120 }],
 		rows: [{}, {}],
@@ -93,7 +90,7 @@ const TOP_LEFT_DRAG: { resizedAxes: ResizedAxes } = {
 	resizedAxes: { width: "end", height: "end" },
 };
 
-/** Left edge of a table drawn with no rotation and no flip. */
+/** Left edge of a table. */
 const leftEdgeOf = (table: TableState): number => table.cx - table.width / 2;
 
 /** The box a drag leaves behind: a new width, with the left edge held where it was. */
@@ -104,7 +101,7 @@ const draggedRightEdgeTo = (table: TableState, width: number): TableState =>
 		cx: leftEdgeOf(table) + width / 2,
 	});
 
-/** Top edge of a table drawn with no rotation and no flip. */
+/** Top edge of a table. */
 const topEdgeOf = (table: TableState): number => table.cy - table.height / 2;
 
 /** The box a bottom-edge drag leaves behind: a new height, with the top edge held. */
@@ -367,44 +364,6 @@ describe("reconcileTableBoxWithGrid", () => {
 		expect(clamped.height).toBeGreaterThan(table.height);
 		expect(clamped.cx + clamped.width / 2).toBeCloseTo(right, 6);
 		expect(clamped.cy + clamped.height / 2).toBeCloseTo(bottom, 6);
-	});
-
-	it("holds the edge in the table's own frame when it is rotated", () => {
-		const table = reconcileTableBoxWithGrid(makeTable({ rotation: 90 }), STILL);
-		// At 90° the table's local bottom edge is on the screen's left.
-		const heldBottomX = table.cx - table.height / 2;
-
-		const draggedHeight = 2;
-		const clamped = reconcileTableBoxWithGrid(
-			makeTable({
-				...table,
-				height: draggedHeight,
-				cx: heldBottomX + draggedHeight / 2,
-			}),
-			{ resizedAxes: { height: "end" } },
-		);
-
-		expect(clamped.height).toBe(clamped.minHeight);
-		expect(clamped.cx - clamped.height / 2).toBeCloseTo(heldBottomX, 6);
-	});
-
-	it("holds the edge in the table's own frame when it is flipped", () => {
-		const table = reconcileTableBoxWithGrid(makeTable({ scaleX: -1 }), STILL);
-		// Flipped on x, the table's local right (end) edge is on the screen's left.
-		const heldRightX = table.cx - table.width / 2;
-
-		const draggedWidth = 2;
-		const clamped = reconcileTableBoxWithGrid(
-			makeTable({
-				...table,
-				width: draggedWidth,
-				cx: heldRightX + draggedWidth / 2,
-			}),
-			{ resizedAxes: { width: "end" } },
-		);
-
-		expect(clamped.width).toBe(TABLE_MIN_COLUMN_WIDTH * 2);
-		expect(clamped.cx - clamped.width / 2).toBeCloseTo(heldRightX, 6);
 	});
 
 	it("shrinks no further than the rows' text about the middle a Shift side-handle drag holds", () => {

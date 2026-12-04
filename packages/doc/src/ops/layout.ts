@@ -53,6 +53,7 @@ import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import type { ConnectorDoc } from "../model/objects/connector/ConnectorDoc";
 import { isOnDeclaredConnectPoint } from "../model/objects/types/EndpointRef";
+import { isUnresizableFrame } from "../model/objects/types/TransformFeatures";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
 import type { EdgeAnchorOutlineShape } from "../rules/connector/calcEdgeAnchorOutlineRange";
 import {
@@ -187,8 +188,9 @@ const buildGraph = (
  * Move every node, and every container shape, to where the layout put it. Every
  * coordinate written lands on a whole pixel, the nodes' as well as the corners', so a
  * route's straight stretches stay straight. A container shape takes the box the layout
- * drew around its members, resized when its geometry is a rect's and moved whole
- * otherwise; a group has no box of its own and simply follows its children.
+ * drew around its members, resized when its geometry is a rect's and its type declares
+ * `resize`, and moved whole otherwise; a group has no box of its own and simply follows
+ * its children.
  *
  * @param origin - Offset from the layout's coordinates to the canvas's, which puts the
  *   laid-out boxes' top-left on the one they occupied together
@@ -224,7 +226,8 @@ const writePlacements = (
 			continue;
 		}
 		const { object, bounds: before } = placed;
-		if (definitions.get(object.type)?.features.geometry === "rect") {
+		const features = definitions.get(object.type)?.features;
+		if (features?.geometry === "rect" && !isUnresizableFrame(features)) {
 			object.x = Math.round(origin.x + bounds.x);
 			object.y = Math.round(origin.y + bounds.y);
 			object.width = Math.round(bounds.width);
@@ -486,7 +489,8 @@ const requireNamedCandidates = (
  *   boundary) is a container around the objects lying inside it when the call is made,
  *   so to lay out a container shape's contents name the contents as well: members are laid
  *   out inside their container, and a container shape is moved and resized to the box the
- *   layout draws around them; one holding nothing is placed as a box of its own. A
+ *   layout draws around them (moved alone when its type declares no `resize`, see
+ *   writePlacements); one holding nothing is placed as a box of its own. A
  *   connector with an end on a container shape is no edge of the graph, but is redrawn
  *   between the facing sides afterwards. An end on a connect point the owner's type
  *   declares (an ER entity's column) stays there, and that connector's route is left to

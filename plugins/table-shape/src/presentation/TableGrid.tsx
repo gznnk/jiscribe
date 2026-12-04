@@ -27,9 +27,8 @@ type TableGridProps = FillPaintProps &
  * lands in and a double click resolves to the cell it landed in
  * (getGestureTarget).
  *
- * Memoized apart from the transform the caller wraps it in: a move or a rotation
- * keeps the cached layout and the cells, so its drag draws none of the cells
- * again. Each cell is memoized as well (TableGridCell), so a pass that does
+ * Memoized apart from the transform the caller wraps it in: a move keeps the
+ * cached layout and the cells, so its drag draws none of the cells again. Each cell is memoized as well (TableGridCell), so a pass that does
  * redraw the grid — a cell's text or fill edited — redraws only the cells it moved.
  */
 const TableGridComponent: React.FC<TableGridProps> = ({

@@ -1,12 +1,6 @@
 import type { Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
-import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
-import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
-import { roundDocCoordinate } from "../../rules/rounding/roundDocNumbers";
-import { presetDefinitionsWithColumn } from "../../rules/tree/__tests__/support/columnDefinition";
-import { createDocOps } from "../createDocOps";
-import { DocOperationError } from "../errors";
 import {
 	docOps,
 	emptyDoc,
@@ -15,6 +9,13 @@ import {
 	twoConnectedRects,
 	unknownObjectFields,
 } from "./support/docFixtures";
+import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
+import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
+import { roundDocCoordinate } from "../../rules/rounding/roundDocNumbers";
+import { presetDefinitionsWithColumn } from "../../rules/tree/__tests__/support/columnDefinition";
+import { createDocOps } from "../createDocOps";
+import { DocOperationError } from "../errors";
+import { unturnedGridDefinition } from "./support/pluginFixtures";
 
 describe("setRotation", () => {
 	it("turns the types that have a rotation and skips the ones that do not", () => {
@@ -737,5 +738,76 @@ describe("setRotation: an object held by a type other than the group", () => {
 			rotatedIds: [],
 			ignoredIds: ["col"],
 		});
+	});
+});
+
+const unturnedOps = createDocOps({
+	plugins: [
+		{ id: "unturned", objects: { "unturned-grid": unturnedGridDefinition } },
+	],
+});
+
+describe("setRotation: a frame type without turnAndFlip", () => {
+	const unturnableTypeError =
+		"that type is never turned or flipped, so neither is a group holding it";
+
+	it("skips it beside a turned rect, refusing nothing", () => {
+		const doc = emptyDoc();
+		unturnedOps.addObject(doc, "rect", { x: 0, y: 0 });
+		unturnedOps.addObject(doc, "unturned-grid", { x: 300, y: 0 });
+		const gridBefore = JSON.stringify(readObject(doc, "unturned-grid-1"));
+
+		const result = unturnedOps.setRotation(
+			doc,
+			["rect-1", "unturned-grid-1"],
+			45,
+		);
+
+		expect(result).toEqual({
+			rotatedIds: ["rect-1"],
+			ignoredIds: ["unturned-grid-1"],
+		});
+		expect(JSON.stringify(readObject(doc, "unturned-grid-1"))).toBe(gridBefore);
+	});
+
+	it("refuses a group holding one two levels down, naming it and moving nothing", () => {
+		const doc = emptyDoc();
+		unturnedOps.addObject(doc, "rect", { x: 0, y: 0 });
+		unturnedOps.addObject(doc, "unturned-grid", { x: 300, y: 0 });
+		unturnedOps.groupObjects(doc, ["rect-1", "unturned-grid-1"]);
+		unturnedOps.addObject(doc, "rect", { x: 0, y: 300 });
+		unturnedOps.groupObjects(doc, ["group-1", "rect-2"]);
+		const before = JSON.stringify(doc);
+
+		expect(() => unturnedOps.setRotation(doc, ["group-2"], 90)).toThrow(
+			`group-2 holds unturned-grid-1 ("unturned-grid"): ${unturnableTypeError}`,
+		);
+		expect(JSON.stringify(doc)).toBe(before);
+	});
+
+	it("turns a group holding a polyline, which declares no transform and turns by its points", () => {
+		const doc = emptyDoc();
+		unturnedOps.addObject(doc, "rect", { x: 0, y: 0 });
+		unturnedOps.addObject(doc, "polyline", {
+			x: 0,
+			y: 0,
+			points: [
+				{ x: 200, y: 0 },
+				{ x: 300, y: 0 },
+			],
+		});
+		unturnedOps.groupObjects(doc, ["rect-1", "polyline-1"]);
+		const pointsBefore = JSON.stringify(
+			(readObject(doc, "polyline-1") as { points: Point[] }).points,
+		);
+
+		const result = unturnedOps.setRotation(doc, ["group-1"], 90);
+
+		expect(result).toEqual({ rotatedIds: ["group-1"], ignoredIds: [] });
+		expect(
+			JSON.stringify(
+				(readObject(doc, "polyline-1") as { points: Point[] }).points,
+			),
+		).not.toBe(pointsBefore);
 	});
 });
