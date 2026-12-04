@@ -71,10 +71,11 @@ whoever calls them: an op writes what it was asked and moves on, and the host ru
 does so after every write). So a position written to a flow's child is kept across and put
 back down, and a text child keeps neither. What would break the flow's rules, or what is
 not offered yet, is refused naming the ids (`utils/flowMembers.ts`): aligning,
-distributing, restacking, laying out or routing by a flow's child; turning a flow or a text
-it holds; resizing a text it holds or giving a flow a height, and any other write of a
-field the flow decides (`listFlowDecidedFields`) through `setExtraProps` or
-`replaceObject`; and every grouping op that would take a flow or anything below one.
+distributing, restacking, laying out or routing by a flow's child; turning a text it
+holds; resizing a text it holds or giving a flow a height, and any other write of a field
+the flow decides (`listFlowDecidedFields`) through `setExtraProps` or `replaceObject`; and
+every grouping op that would take a flow or anything below one. A flow itself is never
+turned: its type declares `resize` alone, so `setRotation` skips it as it skips a table.
 
 ## Reading
 

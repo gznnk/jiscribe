@@ -11,6 +11,10 @@ import type {
 	StateToDocMapper,
 } from "../../base/MapperTypes";
 import { ObjectMapper } from "../../base/ObjectMapper";
+import {
+	mapTransformDocToState,
+	mapTransformStateToDoc,
+} from "../../base/TransformMapper";
 import { rebrand } from "../../utils/rebrand";
 import { pick } from "../../utils/stylePassthrough";
 
@@ -31,11 +35,9 @@ export const flowToState: DocToStateMapper<FlowDoc, FlowState> = (doc) => {
 		...ObjectMapper.toState(doc),
 		...pick(record, FLOW_STYLE_KEYS),
 		...pick(record, FLOW_SPACING_KEYS),
+		...mapTransformDocToState(doc, FlowFeatures),
 		...convertRectToFrame(calcFlowDocBounds(record)),
 		type: FlowFeatures.type,
-		rotation: 0,
-		scaleX: 1,
-		scaleY: 1,
 		minWidth: readFlowMinWidth(record),
 		childIds: [],
 	});
@@ -51,6 +53,7 @@ export const flowToDoc: StateToDocMapper<FlowState, FlowDoc> = (state) => {
 		...ObjectMapper.toDoc(state),
 		...pick(record, FLOW_STYLE_KEYS),
 		...pick(record, FLOW_SPACING_KEYS),
+		...mapTransformStateToDoc(state, FlowFeatures),
 		...roundDocRect(convertFrameToRect(state)),
 		type: FlowFeatures.type,
 		children: [],

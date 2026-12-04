@@ -6,12 +6,14 @@ import type { ObjectFeatures } from "../types/ObjectFeatures";
  * A column that stacks its children top to bottom in array order, a child growing
  * pushing the ones after it down. `x` / `y` are its top-left corner and `width` is
  * the author's; its `height`, and where each child sits, are the reader's to work
- * out (layoutFlows), so a document may hold any value for them. No transform: a flow
- * is never turned or flipped, and no connector ends on it.
+ * out (layoutFlows), so a document may hold any value for them. `transform:
+ * { resize: true }`: a flow is resized (its width; the height is laid out again)
+ * but never turned or flipped, and no connector ends on it.
  */
 export const FlowFeatures = {
 	type: "flow",
 	geometry: "point",
+	transform: { resize: true },
 	fill: true,
 	connectable: false,
 	children: true,

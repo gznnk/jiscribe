@@ -401,9 +401,6 @@ describe("isClipboardData", () => {
 			cy: 50,
 			width: 200,
 			height: 100,
-			rotation: 0,
-			scaleX: 1,
-			scaleY: 1,
 			minWidth: 88,
 			childIds,
 		});

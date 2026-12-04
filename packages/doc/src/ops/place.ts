@@ -171,7 +171,7 @@ type ResizePlan =
 			width: number;
 			height: number;
 	  }
-	| { kind: "width"; object: ObjectRecord; width: number | undefined };
+	| { kind: "blockWidth"; object: ObjectRecord; width: number | undefined };
 
 /**
  * Settle the new wrap width of a block text (isBlockLayoutText), writing nothing. Its
@@ -188,7 +188,7 @@ const planBlockTextResize = (
 		);
 	}
 	if (params.width === undefined) {
-		return { kind: "width", object, width: undefined };
+		return { kind: "blockWidth", object, width: undefined };
 	}
 	const width = requireFiniteNumber(params.width, "width");
 	if (width <= 0) {
@@ -196,7 +196,7 @@ const planBlockTextResize = (
 			`${object.id} cannot be resized to width ${width}: it must be greater than 0`,
 		);
 	}
-	return { kind: "width", object, width };
+	return { kind: "blockWidth", object, width };
 };
 
 /**
@@ -215,7 +215,7 @@ const planFlowResize = (
 		);
 	}
 	if (params.width === undefined) {
-		return { kind: "width", object, width: undefined };
+		return { kind: "blockWidth", object, width: undefined };
 	}
 	const width = requireFiniteNumber(params.width, "width");
 	const definition = definitions.get(object.type);
@@ -227,7 +227,7 @@ const planFlowResize = (
 			`${object.id} cannot be resized to width ${width}`,
 		);
 	}
-	return { kind: "width", object, width };
+	return { kind: "blockWidth", object, width };
 };
 
 /** Settle one object's target size and reject what cannot be scaled, writing nothing. */
@@ -279,11 +279,11 @@ const planResize = (
 };
 
 /**
- * Carry out a plan {@link planResize} has already cleared. A width plan keeps the stored
- * corner, which for a point-geometry doc is the drawn top-left.
+ * Carry out a plan {@link planResize} has already cleared. A `blockWidth` plan keeps the
+ * stored corner, which for a point-geometry doc is the drawn top-left.
  */
 const applyResize = (plan: ResizePlan, definitions: DocDefinitions): void => {
-	if (plan.kind === "width") {
+	if (plan.kind === "blockWidth") {
 		if (plan.width !== undefined) {
 			plan.object.width = plan.width;
 		}

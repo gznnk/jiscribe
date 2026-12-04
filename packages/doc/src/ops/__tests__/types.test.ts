@@ -139,6 +139,11 @@ describe("listTypes", () => {
 			turnAndFlip: true,
 			aspectLock: true,
 		});
+		expect(summaries.get("flow")?.transform).toEqual({
+			resize: true,
+			turnAndFlip: false,
+			aspectLock: false,
+		});
 		expect(summaries.get("polyline")).not.toHaveProperty("transform");
 		expect(summaries.get("group")).not.toHaveProperty("transform");
 	});

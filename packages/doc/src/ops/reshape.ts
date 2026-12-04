@@ -2,7 +2,7 @@ import type { Point } from "@jiscribe/geometry";
 
 import { DocOperationError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
-import { collectFlowMembers, isFlowObject } from "./utils/flowMembers";
+import { collectFlowMembers } from "./utils/flowMembers";
 import {
 	type ObjectLocation,
 	rejectIds,
@@ -207,8 +207,9 @@ const findUnturnableGroupMembers = (
  * placement ops. A `geometry: "point"` type (text, say) stores the corner its rotation draws
  * on top-left, so its `x`/`y` are rewritten for that centre to stay. A type that cannot be
  * turned — one without `turnAndFlip` (ObjectFeatures.transform): a polygon, a polyline,
- * a frame never turned such as the table — is skipped rather than written, the way {@link import("./style").setStyle} skips
- * a property a type has no place for, and every such id is reported.
+ * a frame never turned such as the table or the flow — is skipped rather than written,
+ * the way {@link import("./style").setStyle} skips a property a type has no place for,
+ * and every such id is reported.
  *
  * A group turns as the canvas turns a group selected on its own: its members turn by the
  * difference between its new angle and its old one, about the centre of the frame the
@@ -218,8 +219,8 @@ const findUnturnableGroupMembers = (
  * Several groups each turn about their own centre. A group holding, at any depth, an
  * object of a type this build does not know, or of a frame type never turned
  * (isUnturnableFrame), is refused rather than turned without it. A polygon or a polyline
- * it holds turns by its points. A flow, and a text a flow holds, are refused: the flow
- * lays them out unturned (layoutFlows).
+ * it holds turns by its points. A text a flow holds is refused: the flow lays it out
+ * unturned (layoutFlows).
  *
  * @param doc - Mutated in place
  * @param ids - Ids to turn; all must exist in the root tree, and a duplicate id is reported
@@ -233,8 +234,8 @@ const findUnturnableGroupMembers = (
  * @throws {@link DocOperationError} for an angle that is not finite, naming every id that
  *   was not found, naming every id inside a group also named, and naming each group
  *   holding an object of an unknown type, or of a type never turned, together with that
- *   object, naming every flow, and naming every text a flow holds directly — in each
- *   case before anything is written
+ *   object, and naming every text a flow holds directly — in each case before
+ *   anything is written
  */
 export const setRotation = (
 	doc: CanvasDoc,
@@ -247,16 +248,6 @@ export const setRotation = (
 	rejectIds(
 		findNamedDescendants(locations, ids, definitions),
 		"sits inside a group also named, which turns everything it holds: name the group or what it holds, not both",
-	);
-	rejectIds(
-		[
-			...new Set(
-				locations
-					.filter(({ object }) => isFlowObject(object, definitions))
-					.map(({ object }) => object.id),
-			),
-		],
-		"is a flow, which is never turned",
 	);
 	const flowMembers = collectFlowMembers(doc, definitions);
 	rejectIds(

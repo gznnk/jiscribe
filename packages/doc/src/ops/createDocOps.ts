@@ -273,12 +273,12 @@ export type DocOps = {
 	 * Turn several objects to the same angle, in clockwise degrees about each one's own centre,
 	 * skipping and reporting in `ignoredIds` the types that cannot be turned: one without
 	 * `turnAndFlip` (ObjectFeatures.transform) — a polygon, a polyline, a connector, a frame
-	 * never turned such as the table. A group turns its members with it, about the group's
-	 * centre, as the canvas does.
+	 * never turned such as the table or the flow. A group turns its members with it, about
+	 * the group's centre, as the canvas does.
 	 * Throws `DocOperationError` for an angle that is not finite, a missing id, an id
 	 * inside a group also named, a group holding, at any depth, an object of an unknown
-	 * type or of a frame type never turned (the error names that object), a flow, or a text
-	 * a flow holds, having written nothing.
+	 * type or of a frame type never turned (the error names that object), or a text a
+	 * flow holds, having written nothing.
 	 */
 	setRotation(
 		doc: CanvasDoc,
