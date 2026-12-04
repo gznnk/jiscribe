@@ -1,9 +1,7 @@
 import { isPoly } from "@jiscribe/doc/model/objects/types/Poly";
-import {
-	calcFrameCornerPoints,
-	degreesToRadians,
-	isTransformedFrame,
-} from "@jiscribe/geometry";
+import { isUnresizableFrame } from "@jiscribe/doc/model/objects/types/TransformFeatures";
+import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
+import { calcFrameCornerPoints, degreesToRadians } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
 import { isConnectorState } from "../../../../../../states/objects/connector/ConnectorState";
@@ -21,10 +19,11 @@ import type { ConnectorRouteRegistries } from "../../../../../utils/VisualExtent
  * Leaves whose group transform is an exact affine map (polys and axis-aligned
  * frames — see classifyChildRelativeRotation) are folded once into extents in
  * the start group's rotation-aligned local space; the remaining leaves
- * (connectors and oblique frames) are listed for per-frame re-collection.
+ * (connectors, oblique frames, and frames of a type never resized, whose size
+ * the scale leaves as it was) are listed for per-frame re-collection.
  *
  * Dispatch order mirrors collectObjectPoints (connector before isPoly,
- * group before isTransformedFrame).
+ * group before readTransformedFrame).
  */
 export function createMultiSelectResizeBoundsCache(
 	selectedIds: readonly string[],
@@ -79,14 +78,16 @@ export function createMultiSelectResizeBoundsCache(
 			return;
 		}
 
-		if (isTransformedFrame(obj)) {
+		const frame = readTransformedFrame(obj);
+		if (frame) {
 			if (
-				classifyChildRelativeRotation(obj.rotation, startGroup.rotation) ===
-				"oblique"
+				(obj.features !== undefined && isUnresizableFrame(obj.features)) ||
+				classifyChildRelativeRotation(frame.rotation, startGroup.rotation) ===
+					"oblique"
 			) {
 				nonAffineLeafIds.push(obj.id);
 			} else {
-				for (const corner of calcFrameCornerPoints(obj)) {
+				for (const corner of calcFrameCornerPoints(frame)) {
 					foldPointIntoExtents(corner.x, corner.y);
 				}
 			}

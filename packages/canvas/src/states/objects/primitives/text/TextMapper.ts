@@ -1,5 +1,8 @@
 import type { TextStyleDoc } from "@jiscribe/doc/model/objects/base/TextStyleDoc";
-import type { TextDoc } from "@jiscribe/doc/model/objects/primitives/TextDoc";
+import {
+	TextFeatures,
+	type TextDoc,
+} from "@jiscribe/doc/model/objects/primitives/TextDoc";
 import {
 	roundDocCoordinate,
 	roundDocSize,
@@ -43,7 +46,7 @@ export const textToState: DocToStateMapper<TextDoc, TextState> = (doc) => {
 		resolveTextObjectFont(doc),
 		doc.textLayout === "block" ? doc.width : undefined,
 	);
-	const transform = mapTransformDocToState(doc);
+	const transform = mapTransformDocToState(doc, TextFeatures);
 	// The doc's (x, y) is the drawn top-left, so the center is that corner plus the
 	// transformed half-diagonal. Left unrounded: rounding both directions would
 	// round the coordinate twice on a doc round trip.
@@ -80,7 +83,7 @@ export const textToDoc: StateToDocMapper<TextState, TextDoc> = (state) => {
 		// A "body" type's text folds back to a plain string; the union that covers
 		// keyed types too cannot be narrowed from the argument.
 		...(mapTextStateToDoc("body", state) as TextStyleDoc),
-		...mapTransformStateToDoc(state),
+		...mapTransformStateToDoc(state, TextFeatures),
 		type: "text",
 		// Rounded because the transform makes the round trip exact only to a float
 		// epsilon, and two callers read the doc as an exact value: the mapper

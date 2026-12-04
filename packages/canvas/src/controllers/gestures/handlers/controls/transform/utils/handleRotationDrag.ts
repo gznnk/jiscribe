@@ -1,7 +1,7 @@
+import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
 import type { TransformedFrame } from "@jiscribe/geometry";
 import {
 	calcVectorAngleRad,
-	isTransformedFrame,
 	normalizeAngleDeg,
 	radiansToDegrees,
 	roundToDecimal,
@@ -26,7 +26,9 @@ const snapAngleToStepDeg = (degrees: number): number =>
 	Math.round(degrees / ROTATION_SNAP_STEP_DEG) * ROTATION_SNAP_STEP_DEG;
 
 /**
- * Handles dragging on the rotation anchor (rotation handle).
+ * Handles dragging on the rotation anchor (rotation handle). A selection that may
+ * not be turned (the snapshot's `allowedSelectionTransforms`) is left as it is, the knob being absent
+ * for it and a drag reaching here anyway changing nothing.
  */
 export function handleRotationDrag(
 	state: CanvasControllerState,
@@ -34,7 +36,10 @@ export function handleRotationDrag(
 	registries: ICanvasRegistries,
 ): CanvasControllerState {
 	const dragStartSnapshot = state.drag?.startSnapshot;
-	if (!dragStartSnapshot) {
+	if (
+		!dragStartSnapshot ||
+		!dragStartSnapshot.allowedSelectionTransforms.turnAndFlip
+	) {
 		return state;
 	}
 
@@ -46,16 +51,14 @@ export function handleRotationDrag(
 	if (isMultiSelect) {
 		// For multi-selection, use multiSelectGroup
 		const multiSelectGroup = dragStartSnapshot.multiSelectGroup;
-		if (multiSelectGroup && isTransformedFrame(multiSelectGroup)) {
-			startFrame = multiSelectGroup;
-		}
+		startFrame = multiSelectGroup
+			? readTransformedFrame(multiSelectGroup)
+			: null;
 	} else if (state.selection.objectIds.length === 1) {
 		// For single selection
 		selectedId = state.selection.objectIds[0];
 		const startObject = dragStartSnapshot.objects[selectedId];
-		if (startObject && isTransformedFrame(startObject)) {
-			startFrame = startObject;
-		}
+		startFrame = startObject ? readTransformedFrame(startObject) : null;
 	}
 
 	if (!startFrame) {

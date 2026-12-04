@@ -161,17 +161,17 @@ describe('calcTableRowBoundaryDrag in "pair" mode', () => {
 		const startTable = tableOf([undefined, undefined], [TWO_LINE_TEXT, "a"]);
 		const startHeight = calcTableLayout(startTable).height;
 
-		for (const localDeltaY of [-4000, -120, -40, -1, 0, 1, 40, 120, 4000]) {
+		for (const deltaY of [-4000, -120, -40, -1, 0, 1, 40, 120, 4000]) {
 			const resized = withRows(
 				startTable,
-				calcTableRowBoundaryDrag(startTable, 0, localDeltaY, "pair"),
+				calcTableRowBoundaryDrag(startTable, 0, deltaY, "pair"),
 			);
 			const height = calcTableLayout(resized).height;
 
 			// Nothing shrinks the table: both rows are already at their text.
 			expect(height).toBeGreaterThanOrEqual(startHeight);
 			// And only a downward drag may take it past the height it had.
-			if (localDeltaY <= 0) {
+			if (deltaY <= 0) {
 				expect(height).toBe(startHeight);
 			}
 		}
@@ -189,8 +189,8 @@ describe('calcTableRowBoundaryDrag in "pair" mode', () => {
 
 	it("never writes a negative bound, however far the drag went", () => {
 		const startTable = tableOf([60, 60]);
-		for (const localDeltaY of [-10_000, 10_000]) {
-			const rows = calcTableRowBoundaryDrag(startTable, 0, localDeltaY, "pair");
+		for (const deltaY of [-10_000, 10_000]) {
+			const rows = calcTableRowBoundaryDrag(startTable, 0, deltaY, "pair");
 			for (const row of rows ?? []) {
 				expect(row.height).toBeGreaterThanOrEqual(0);
 			}

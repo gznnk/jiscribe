@@ -21,8 +21,8 @@ const NO_ROWS: readonly TableRowDoc[] = [];
 /**
  * The layout last computed for each grid, kept against its `columns` array and
  * then its `rows` array, and matched on the other two inputs by identity. Keyed
- * on the inputs rather than on the object, because a move or a rotation hands
- * over a new object every frame of its drag while leaving all four untouched,
+ * on the inputs rather than on the object, because a move hands over a new
+ * object every frame of its drag while leaving all four untouched,
  * and none of them is read by the layout. Keyed on both tracks because a row
  * drag lays out the table it started from and the one it hands back in the same
  * frame, which share their columns. Weak, so an entry lives exactly as long as
@@ -40,8 +40,8 @@ const tableLayoutCache = new WeakMap<
  * the same grid is laid out once however many readers ask: the frame renderer
  * placing every cell (calcTableTextSlotRegions), the in-place editor and the slot
  * outline placing one cell each through the same calculator, the controls laying
- * their strips beside the same table. A move or a rotation keeps the grid, so its
- * drag computes nothing; a drag that rewrites the grid computes once per move.
+ * their strips beside the same table. A move keeps the grid, so its drag
+ * computes nothing; a drag that rewrites the grid computes once per move.
  *
  * @param source - The tracks, the cells and the rule width; matched by the identity of each, so a state spread from another with the grid untouched hits, and a source with no `columns` is computed every time
  * @returns The same layout object for the same four inputs, until writeTableLayoutCache replaces it or the measurement generation moves on

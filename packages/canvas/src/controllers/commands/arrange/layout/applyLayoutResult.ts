@@ -4,6 +4,7 @@ import {
 	isOnDeclaredConnectPoint,
 } from "@jiscribe/doc/model/objects/types/EndpointRef";
 import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
+import { isUnresizableFrame } from "@jiscribe/doc/model/objects/types/TransformFeatures";
 import {
 	type EdgeAnchorOutlineShape,
 	calcEdgeAnchorOutlineRanges,
@@ -14,13 +15,14 @@ import {
 	toBoxSidePosition,
 } from "@jiscribe/doc/rules/connector/convertEdgeAnchorRatio";
 import { listEdgeAnchoredEnds } from "@jiscribe/doc/rules/connector/listEdgeAnchoredEnds";
+import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
 import {
 	type ConnectorUnderLabelText,
 	calcLabelTextLayoutMargin,
 	listConnectorsUnderLabelText,
 } from "@jiscribe/doc/rules/text/label/calcLabelTextLayoutMargin";
-import { isFrame, isTransformedFrame } from "@jiscribe/geometry";
-import type { Frame, Point, Rect, TransformedFrame } from "@jiscribe/geometry";
+import { isFrame } from "@jiscribe/geometry";
+import type { Frame, Point, Rect } from "@jiscribe/geometry";
 import {
 	type LayoutDirection,
 	type LayoutEdgeAnchor,
@@ -68,7 +70,7 @@ const resolveAnchorShape = (
 	object: ObjectState,
 	registries: ICanvasRegistries,
 ): EdgeAnchorOutlineShape | undefined => {
-	if (!isTransformedFrame(object)) {
+	if (!isFrame(object)) {
 		return undefined;
 	}
 	return {
@@ -85,8 +87,13 @@ const resolveAnchorShape = (
  * the untransformed box, so where its outline falls along a side, or what it draws past
  * it, is no concern of it.
  */
-const isTransformed = (object: TransformedFrame): boolean =>
-	object.rotation % 360 !== 0 || object.scaleX < 0 || object.scaleY < 0;
+const isTransformed = (object: ObjectState): boolean => {
+	const frame = readTransformedFrame(object);
+	return (
+		frame !== null &&
+		(frame.rotation % 360 !== 0 || frame.scaleX < 0 || frame.scaleY < 0)
+	);
+};
 
 /**
  * The stretch of each side the layout may end an edge on (see
@@ -101,7 +108,6 @@ const readAnchorRanges = (
 	if (
 		shape === undefined ||
 		(shape.outline === undefined && shape.anchorRegion === undefined) ||
-		!isTransformedFrame(object) ||
 		isTransformed(object)
 	) {
 		return undefined;
@@ -126,7 +132,7 @@ const readVisualMargin = (
 		bounds,
 		isTextStyleState(object) ? object.text?.[BODY_TEXT_SLOT_ID] : undefined,
 		registries.objectTextStyleDefaults.get(object.type, BODY_TEXT_SLOT_ID),
-		isTransformedFrame(object) && isTransformed(object),
+		isTransformed(object),
 	);
 
 /**
@@ -308,9 +314,12 @@ const layOutGraph = (
 			continue;
 		}
 		const container = srcObjects[id];
+		const containerFeatures = registries.objectMapper.getFeatures(
+			container.type,
+		);
 		if (
-			registries.objectMapper.getFeatures(container.type)?.geometry ===
-				"rect" &&
+			containerFeatures?.geometry === "rect" &&
+			!isUnresizableFrame(containerFeatures) &&
 			isFrame(container)
 		) {
 			// Rounded edge by edge, as the doc layer writes x / y / width / height,
@@ -445,7 +454,8 @@ const redrawContainerConnectors = (
 
 /**
  * Arrange each graph on its own and write the result: nodes moved to their new
- * places, container shapes moved (and resized when their geometry is a rect's) around
+ * places, container shapes moved (and resized when their geometry is a rect's and
+ * their type declares `resize`) around
  * their members, every connector between arranged objects re-anchored on the facing
  * sides with a right-angled route, and self loops left to the engine. Each graph
  * keeps the top-left its nodes and container shapes occupied together. A connector

@@ -1,7 +1,7 @@
 import type { Point } from "@jiscribe/geometry";
 import { memo } from "react";
 
-import { calcSegmentPlacement } from "./calcSegmentPlacement";
+import { calcSegmentStripRect } from "./calcSegmentStripRect";
 
 /**
  * How thick the strip is, in screen px, straddling the rule it follows. Wide
@@ -21,9 +21,9 @@ const BOUNDARY_HIT_THICKNESS = 8;
 const HIT_STRIP_PAINT = "transparent";
 
 type TableBoundaryStripProps = {
-	/** One end of the boundary in world coordinates. */
+	/** One end of the rule in world coordinates; the rule runs along x or along y. */
 	from: Point;
-	/** The other end in world coordinates; swapping the two only turns the strip end for end. */
+	/** The other end in world coordinates; swapping the two changes nothing. */
 	to: Point;
 	/** Canvas zoom, which the thickness is divided by so the strip stays the same size on screen at any zoom. */
 	zoom: number;
@@ -31,16 +31,13 @@ type TableBoundaryStripProps = {
 	objectId: string;
 	/** The whole `data-action`, the boundary index or trailing edge's axis included, which is what routes the drag to its rule. */
 	action: string;
-	/** CSS cursor shown over the strip; the caller resolves it against the table's rotation and flips (getResizeCursorForRotation), so it points the way the drag actually goes. */
+	/** CSS cursor shown over the strip: TABLE_COLUMN_RULE_CURSOR on a vertical rule, TABLE_ROW_RULE_CURSOR on a horizontal one. */
 	cursor: string;
 };
 
 /**
  * One draggable rule — an inner boundary or a trailing edge: an invisible strip
- * laid along it, from one end to the other. Drawn in world coordinates from the two endpoints rather than
- * from the table's box, so its length and angle follow whatever the transform did
- * to the rule — a rotated table's strips lie on its rules, and a flipped one's
- * are simply turned end for end.
+ * laid along it, from one end to the other, straddling it.
  *
  * Carries the control data attributes the gesture layer routes on
  * (`data-kind="control"` + the table's id + the action naming the rule).
@@ -53,22 +50,23 @@ const TableBoundaryStripComponent: React.FC<TableBoundaryStripProps> = ({
 	action,
 	cursor,
 }) => {
-	const { transform, length } = calcSegmentPlacement(from, to);
-	const thickness = BOUNDARY_HIT_THICKNESS / zoom;
+	const { x, y, width, height } = calcSegmentStripRect(
+		from,
+		to,
+		BOUNDARY_HIT_THICKNESS / zoom,
+	);
 
 	return (
-		<g transform={transform}>
-			<rect
-				x={-length / 2}
-				y={-thickness / 2}
-				width={length}
-				height={thickness}
-				data-kind="control"
-				data-id={objectId}
-				data-action={action}
-				style={{ fill: HIT_STRIP_PAINT, cursor }}
-			/>
-		</g>
+		<rect
+			x={x}
+			y={y}
+			width={width}
+			height={height}
+			data-kind="control"
+			data-id={objectId}
+			data-action={action}
+			style={{ fill: HIT_STRIP_PAINT, cursor }}
+		/>
 	);
 };
 

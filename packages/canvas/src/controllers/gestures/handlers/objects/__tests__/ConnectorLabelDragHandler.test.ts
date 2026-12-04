@@ -87,6 +87,7 @@ const stateWith = (
 				snapCandidates,
 				selectedIds: [],
 				selectedIdsWithDescendants: new Set(),
+				allowedSelectionTransforms: { turnAndFlip: true },
 				multiSelectGroup: null,
 				viewport: base.viewport,
 			},

@@ -344,6 +344,25 @@ describe("createCanvasRegistries", () => {
 			);
 		});
 
+		it("throws when a plugin's object type declares aspectLock without resize", () => {
+			const fakeDefinition = buildFakeDefinition("tile");
+			const tilePlugin: CanvasPlugin = {
+				id: "tiles",
+				objects: {
+					tile: {
+						...fakeDefinition,
+						features: {
+							...fakeDefinition.features,
+							transform: { turnAndFlip: true, aspectLock: true },
+						},
+					},
+				},
+			};
+			expect(() => createCanvasRegistries({ plugins: [tilePlugin] })).toThrow(
+				'ObjectDocDefinition "tile": features.transform declares aspectLock without resize, but the aspect lock only governs a resize; declare resize: true with it, or drop aspectLock',
+			);
+		});
+
 		it.each(["children", "childIds"])(
 			'throws when a plugin\'s object type declares "%s" in extraKeys',
 			(childFieldName) => {

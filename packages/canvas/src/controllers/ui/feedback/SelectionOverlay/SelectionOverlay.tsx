@@ -1,12 +1,15 @@
-import { isTransformedFrame } from "@jiscribe/geometry";
-import { memo } from "react";
+import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
+import { memo, useMemo } from "react";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
 import { collectDescendantIds } from "../../../utils/collectDescendantIds";
-import { collectOutlinedPartRegions } from "../../utils/collectOutlinedPartRegions";
+import {
+	collectOutlinedPartRegions,
+	readPartOwner,
+} from "../../utils/collectOutlinedPartRegions";
 import { ObjectPartOutline } from "../ObjectPartOutline";
 import { Outline } from "../Outline";
 
@@ -23,6 +26,19 @@ type SelectionOverlayProps = {
 	/** Whether a text edit is open; a picked part's box is then outlined only, not tinted (ObjectPartOutline). */
 	isTextEditing: boolean;
 };
+
+/**
+ * One selected object's outline. Memoised on `obj`, so the frame a type the
+ * reader copies gets is read again only when the object changes.
+ */
+const SelectedObjectOutlineComponent: React.FC<{ obj: ObjectState }> = ({
+	obj,
+}) => {
+	const frame = readTransformedFrame(obj);
+	return frame ? <Outline frame={frame} /> : null;
+};
+
+const SelectedObjectOutline = memo(SelectedObjectOutlineComponent);
 
 /**
  * Renders selection outlines for all selected objects and their descendants.
@@ -42,6 +58,19 @@ const SelectionOverlayComponent: React.FC<SelectionOverlayProps> = ({
 	const { objectPartKind } = useCanvasRegistries();
 
 	const { objectIds: selectedIds } = selection;
+	// The picked parts' owner read once per owner reference, so a part placed by
+	// its owner's transform keeps that transform's identity across renders.
+	const partOwnerObject = readPartOwner(objects, selection);
+	const partOwner = useMemo(
+		() =>
+			partOwnerObject
+				? {
+						object: partOwnerObject,
+						transform: readTransformedFrame(partOwnerObject),
+					}
+				: undefined,
+		[partOwnerObject],
+	);
 	if (selectedIds.length === 0) {
 		return null;
 	}
@@ -58,31 +87,24 @@ const SelectionOverlayComponent: React.FC<SelectionOverlayProps> = ({
 		objects,
 		objectPartKind,
 		selection,
+		partOwner,
 	);
 	const drawsObjectOutlines = outlinedParts.length === 0;
+	const multiSelectFrame = multiSelectGroup
+		? readTransformedFrame(multiSelectGroup)
+		: null;
 
 	return (
 		<g data-layer="selection-overlay">
 			{drawsObjectOutlines &&
 				Array.from(uniqueIds).map((id) => {
 					const obj = objects[id];
-					if (!obj) {
-						return null;
-					}
-
-					if (!isTransformedFrame(obj)) {
-						return null;
-					}
-
-					return <Outline key={id} frame={obj} />;
+					return obj ? <SelectedObjectOutline key={id} obj={obj} /> : null;
 				})}
 			{/* For multiple selection, show bounding box outline of the virtual group */}
-			{drawsObjectOutlines &&
-				selectedIds.length > 1 &&
-				multiSelectGroup &&
-				isTransformedFrame(multiSelectGroup) && (
-					<Outline key="multi-select-group" frame={multiSelectGroup} />
-				)}
+			{drawsObjectOutlines && selectedIds.length > 1 && multiSelectFrame && (
+				<Outline key="multi-select-group" frame={multiSelectFrame} />
+			)}
 			{outlinedParts.map(({ partId, region, transform }) => (
 				<ObjectPartOutline
 					key={partId}
