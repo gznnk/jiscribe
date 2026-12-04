@@ -1,6 +1,7 @@
 import type {
 	ObjectPartKindRegistry,
 	ObjectPartPlacement,
+	ObjectPartPlacementTransform,
 } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { CanvasSelection } from "../../selection/CanvasSelection";
@@ -26,6 +27,9 @@ export type OutlinedPartRegion = ObjectPartPlacement & {
  * @param selection - What the canvas is pointed at (`state.selection`, whose
  *   `part` the reducer keeps valid, reconcileSelection); the part's owner is the
  *   sole selected object
+ * @param ownerTransform - The owner already read by readTransformedFrame, handed to
+ *   resolvePlacement so every part placed by the owner's transform shares it;
+ *   omitted = read there, a fresh copy per part for a type without `turnAndFlip`
  * @returns The outlined parts in the order collectObjectPartIds expands the
  *   selection into; empty when no part is selected, the owner is gone, its type
  *   has no definition for the kind or one with neither `place` nor `region`. A
@@ -36,6 +40,7 @@ export const collectOutlinedPartRegions = (
 	objects: Readonly<Record<string, ObjectState>>,
 	registry: ObjectPartKindRegistry,
 	selection: CanvasSelection,
+	ownerTransform?: ObjectPartPlacementTransform | null,
 ): readonly OutlinedPartRegion[] => {
 	const { objectIds, part } = selection;
 	if (part === null) {
@@ -56,6 +61,7 @@ export const collectOutlinedPartRegions = (
 			part.kind,
 			partId,
 			objects,
+			ownerTransform,
 		);
 		if (placement !== null) {
 			outlined.push({ partId, ...placement });

@@ -1,5 +1,5 @@
 import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
-import { memo } from "react";
+import { memo, useMemo } from "react";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
@@ -48,6 +48,15 @@ const TransformControlsLayerComponent: React.FC<
 }) => {
 	const registries = useCanvasRegistries();
 	const selectedIds = selection.objectIds;
+	const selectedObject =
+		selectedIds.length === 1 ? objects[selectedIds[0]] : undefined;
+	// Kept per object reference, so TransformControls' memo holds across renders
+	// for a type without turnAndFlip, which the reader copies. A frame of such a
+	// type is drawn around as unturned.
+	const selectedFrame = useMemo(
+		() => (selectedObject ? readTransformedFrame(selectedObject) : null),
+		[selectedObject],
+	);
 
 	// Do not render controls while text editing
 	if (isTextEditing) {
@@ -78,16 +87,7 @@ const TransformControlsLayerComponent: React.FC<
 
 	// Single selection: render TransformControls if the object has transform properties
 	if (selectedIds.length === 1) {
-		const selectedId = selectedIds[0];
-		const selectedObject = objects[selectedId];
-
-		if (!selectedObject) {
-			return null;
-		}
-
-		// A frame of a type without turnAndFlip is drawn around as unturned.
-		const frame = readTransformedFrame(selectedObject);
-		if (!frame) {
+		if (!selectedObject || !selectedFrame) {
 			return null;
 		}
 
@@ -105,7 +105,7 @@ const TransformControlsLayerComponent: React.FC<
 
 		return (
 			<TransformControls
-				frame={frame}
+				frame={selectedFrame}
 				zoom={zoom}
 				handles={handles}
 				rotatable={rotatable}

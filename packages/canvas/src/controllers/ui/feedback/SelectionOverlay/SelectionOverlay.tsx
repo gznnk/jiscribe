@@ -1,5 +1,5 @@
 import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
-import { memo } from "react";
+import { memo, useMemo } from "react";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
@@ -24,6 +24,16 @@ type SelectionOverlayProps = {
 	isTextEditing: boolean;
 };
 
+/** One selected object's outline, its frame kept per object reference so Outline's memo holds for a type the reader copies. */
+const SelectedObjectOutlineComponent: React.FC<{ obj: ObjectState }> = ({
+	obj,
+}) => {
+	const frame = useMemo(() => readTransformedFrame(obj), [obj]);
+	return frame ? <Outline frame={frame} /> : null;
+};
+
+const SelectedObjectOutline = memo(SelectedObjectOutlineComponent);
+
 /**
  * Renders selection outlines for all selected objects and their descendants.
  * For multiple selection, also renders an outline for the multiSelectGroup bounding box.
@@ -42,6 +52,14 @@ const SelectionOverlayComponent: React.FC<SelectionOverlayProps> = ({
 	const { objectPartKind } = useCanvasRegistries();
 
 	const { objectIds: selectedIds } = selection;
+	// The picked parts' owner read once per owner reference, so a part placed by
+	// its owner's transform keeps that transform's identity across renders.
+	const partOwner =
+		selection.part !== null ? objects[selectedIds[0]] : undefined;
+	const partOwnerFrame = useMemo(
+		() => (partOwner ? readTransformedFrame(partOwner) : null),
+		[partOwner],
+	);
 	if (selectedIds.length === 0) {
 		return null;
 	}
@@ -58,6 +76,7 @@ const SelectionOverlayComponent: React.FC<SelectionOverlayProps> = ({
 		objects,
 		objectPartKind,
 		selection,
+		partOwnerFrame,
 	);
 	const drawsObjectOutlines = outlinedParts.length === 0;
 	const multiSelectFrame = multiSelectGroup
@@ -69,16 +88,7 @@ const SelectionOverlayComponent: React.FC<SelectionOverlayProps> = ({
 			{drawsObjectOutlines &&
 				Array.from(uniqueIds).map((id) => {
 					const obj = objects[id];
-					if (!obj) {
-						return null;
-					}
-
-					const frame = readTransformedFrame(obj);
-					if (!frame) {
-						return null;
-					}
-
-					return <Outline key={id} frame={frame} />;
+					return obj ? <SelectedObjectOutline key={id} obj={obj} /> : null;
 				})}
 			{/* For multiple selection, show bounding box outline of the virtual group */}
 			{drawsObjectOutlines && selectedIds.length > 1 && multiSelectFrame && (

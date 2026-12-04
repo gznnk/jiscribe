@@ -175,11 +175,16 @@ const ConnectionAnchorsLayerComponent: React.FC<
 		],
 	);
 
-	// The frames the dots are placed on; the reader keeps one per object reference.
-	const selectedFrame = selectedObject
-		? readTransformedFrame(selectedObject)
-		: null;
-	const targetFrame = targetObject ? readTransformedFrame(targetObject) : null;
+	// The frames the dots are placed on, kept per object reference: the reader
+	// copies a type without turnAndFlip on every call.
+	const selectedFrame = useMemo(
+		() => (selectedObject ? readTransformedFrame(selectedObject) : null),
+		[selectedObject],
+	);
+	const targetFrame = useMemo(
+		() => (targetObject ? readTransformedFrame(targetObject) : null),
+		[targetObject],
+	);
 
 	// Apart from the geometry because they alone also follow the zoom: a type
 	// whose controls are sized in world units answers per zoom, and folding them

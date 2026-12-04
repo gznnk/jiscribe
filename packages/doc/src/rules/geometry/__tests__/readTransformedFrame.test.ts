@@ -63,15 +63,22 @@ describe("readTransformedFrame", () => {
 		});
 	});
 
-	it("hands back the same copy for every read of the same value", () => {
-		const unturned = { ...frame, features: features({ aspectLock: true }) };
-		const partial = { ...frame, rotation: 30 };
+	it("hands back a type without turnAndFlip itself when it already reads unturned", () => {
+		const declared = features({ resize: true });
+		const unturned = {
+			...frame,
+			rotation: 0,
+			scaleX: 1,
+			scaleY: 1,
+			features: declared,
+		};
+		const bare = { ...frame, features: declared };
 
-		expect(readTransformedFrame(unturned)).toBe(readTransformedFrame(unturned));
-		expect(readTransformedFrame(partial)).toBe(readTransformedFrame(partial));
-		expect(readTransformedFrame(unturned)).not.toBe(
-			readTransformedFrame({ ...unturned }),
-		);
+		expect(readTransformedFrame(unturned)).toBe(unturned);
+		expect(readTransformedFrame(bare)).not.toBe(bare);
+		expect(readTransformedFrame(bare)).not.toBe(readTransformedFrame(bare));
+		const read = readTransformedFrame(bare);
+		expect(readTransformedFrame(read!)).toBe(read);
 	});
 
 	it("reads a value without features by the fields it carries", () => {

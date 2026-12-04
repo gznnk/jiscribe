@@ -4,7 +4,13 @@ import {
 	resolveConnectorEnds,
 	resolveStoredConnectorWaypoints,
 } from "@jiscribe/doc/rules/connector/resolveConnectorEnds";
-import { isFrame, type Point, type Rect } from "@jiscribe/geometry";
+import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
+import {
+	isFrame,
+	type Point,
+	type Rect,
+	type TransformedFrame,
+} from "@jiscribe/geometry";
 
 import { readCachedObjectOutline } from "./readCachedObjectOutline";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
@@ -82,12 +88,15 @@ const resolveExtraConnectPoints = (
  * readCachedObjectOutline) for the doc-side resolution to take as values.
  *
  * @param obj - The owner shape; null/undefined for a free endpoint or a missing owner, which reads every declaration as absent
+ * @param ownerFrame - `obj` already read by readTransformedFrame, handed to the doc-side resolution as the
+ *   owner so it is not copied again there; null for a non-frame owner, which then goes over as `obj`
  * @param outlineRegistry - Per-canvas ObjectOutlineRegistry; omitted = the outline the owner's geometry implies
  * @param anchorRegionRegistry - Per-canvas ObjectAnchorRegionRegistry; omitted = the full bounding box
  * @param extraConnectPointsRegistry - Per-canvas ObjectExtraConnectPointsRegistry; omitted = the four edge anchors only
  */
 export const readEndpointOwnerShape = (
 	obj: ObjectState | null | undefined,
+	ownerFrame: (ObjectState & TransformedFrame) | null,
 	outlineRegistry?: Pick<ObjectOutlineRegistry, "get"> | null,
 	anchorRegionRegistry?: Pick<ObjectAnchorRegionRegistry, "get"> | null,
 	extraConnectPointsRegistry?: Pick<
@@ -95,7 +104,7 @@ export const readEndpointOwnerShape = (
 		"get"
 	> | null,
 ): EndpointOwnerShape => ({
-	owner: obj,
+	owner: ownerFrame ?? obj,
 	outline: resolveOutline(obj, outlineRegistry),
 	anchorRegion: resolveAnchorRegion(obj, anchorRegionRegistry),
 	extraConnectPoints: resolveExtraConnectPoints(
@@ -139,14 +148,20 @@ export const resolveConnectorPoints = (
 		"get"
 	> | null,
 ): { source: Point; target: Point; waypoints: Point[] } | null => {
+	// Each end is read once here and handed on, so a type without turnAndFlip is
+	// copied once per end rather than once per callee.
+	const sourceFrame = sourceObj ? readTransformedFrame(sourceObj) : null;
+	const targetFrame = targetObj ? readTransformedFrame(targetObj) : null;
 	const sourceShape = readEndpointOwnerShape(
 		sourceObj,
+		sourceFrame,
 		outlineRegistry,
 		anchorRegionRegistry,
 		extraConnectPointsRegistry,
 	);
 	const targetShape = readEndpointOwnerShape(
 		targetObj,
+		targetFrame,
 		outlineRegistry,
 		anchorRegionRegistry,
 		extraConnectPointsRegistry,
@@ -171,8 +186,8 @@ export const resolveConnectorPoints = (
 		connectorState.target.anchor,
 		ends.source,
 		ends.target,
-		sourceObj,
-		targetObj,
+		sourceFrame,
+		targetFrame,
 		sourceShape.extraConnectPoints,
 		targetShape.extraConnectPoints,
 	);
