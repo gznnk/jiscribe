@@ -1,4 +1,4 @@
-import { isFittedToFlowWidth } from "@jiscribe/doc/rules/flow/flowPlacement";
+import { readParentDecidedPlacement } from "@jiscribe/doc/rules/flow/flowPlacement";
 
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isPlacedByParentState } from "../../states/objects/primitives/flow/FlowState";
@@ -26,14 +26,6 @@ const FREE: SelectionFreedom = {
 	rotate: true,
 };
 
-/** A lone child whose y its parent decides, keeping the x it is given. */
-const ACROSS_ONLY: SelectionFreedom = {
-	moveX: true,
-	moveY: false,
-	resize: true,
-	rotate: true,
-};
-
 /** A selection whose place, size and turn are its parent's, or that cannot keep them apart. */
 const FIXED: SelectionFreedom = {
 	moveX: false,
@@ -42,13 +34,35 @@ const FIXED: SelectionFreedom = {
 	rotate: false,
 };
 
+/** The four freedoms as the bits of one number. */
+const readFreedomKey = (freedom: SelectionFreedom): number =>
+	(freedom.moveX ? 1 : 0) |
+	(freedom.moveY ? 2 : 0) |
+	(freedom.resize ? 4 : 0) |
+	(freedom.rotate ? 8 : 0);
+
+/** Every freedom handed out, by {@link readFreedomKey}, so each reading is one shared answer. */
+const FREEDOM_BY_KEY = new Map<number, SelectionFreedom>(
+	[FREE, FIXED].map((freedom) => [readFreedomKey(freedom), freedom]),
+);
+
+/** The shared answer equal to `freedom`, which becomes that answer when none is yet. */
+const internFreedom = (freedom: SelectionFreedom): SelectionFreedom => {
+	const key = readFreedomKey(freedom);
+	const shared = FREEDOM_BY_KEY.get(key);
+	if (shared !== undefined) {
+		return shared;
+	}
+	FREEDOM_BY_KEY.set(key, freedom);
+	return freedom;
+};
+
 /**
  * What the selection may be moved, resized and turned by, given the objects whose
  * place a parent decides (isPlacedByParentState):
  *
  * - None of them selected: everything.
- * - One of them alone: across only, still resized and turned — except a text, which
- *   the flow fits to its width unturned (isFittedToFlowWidth) and so takes nothing.
+ * - One of them alone: whatever its parent leaves it (readParentDecidedPlacement).
  * - One of them among others: nothing, the selection being moved and transformed as
  *   one while only some of it may go where the gesture takes it.
  *
@@ -56,7 +70,7 @@ const FIXED: SelectionFreedom = {
  *
  * @param selectedIds - The selection's top-level ids (`selection.objectIds`)
  * @param objects - The map they are looked up in
- * @returns One of three shared answers, never a fresh object
+ * @returns A shared answer, one per reading, never a fresh object
  */
 export const readSelectionFreedom = (
 	selectedIds: readonly string[],
@@ -68,10 +82,20 @@ export const readSelectionFreedom = (
 	if (placedId === undefined) {
 		return FREE;
 	}
-	if (selectedIds.length > 1 || isFittedToFlowWidth(objects[placedId])) {
+	if (selectedIds.length > 1) {
 		return FIXED;
 	}
-	return ACROSS_ONLY;
+	const placed = objects[placedId];
+	const decided = readParentDecidedPlacement(
+		placed,
+		placed.parentId === undefined ? undefined : objects[placed.parentId],
+	);
+	return internFreedom({
+		moveX: !decided.x,
+		moveY: !decided.y,
+		resize: !decided.size,
+		rotate: !decided.turn,
+	});
 };
 
 /**

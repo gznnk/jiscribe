@@ -33,6 +33,18 @@ describe("readSelectionFreedom", () => {
 	])("%s", (_name, ids, freedom) => {
 		expect(readSelectionFreedom(ids, objects)).toEqual(freedom);
 	});
+
+	it("hands out one shared answer per reading", () => {
+		expect(readSelectionFreedom(["r"], objects)).toBe(
+			readSelectionFreedom(["g"], objects),
+		);
+		expect(readSelectionFreedom(["t"], objects)).toBe(
+			readSelectionFreedom(["r", "g"], objects),
+		);
+		expect(readSelectionFreedom([], objects)).toBe(
+			readSelectionFreedom(["loose"], objects),
+		);
+	});
 });
 
 describe("isSelectionPlacedByParent", () => {

@@ -18,7 +18,7 @@ import { type DocDefinitions } from "../plugin/DocDefinitions";
 import { requirePolyPoints } from "./utils/polyFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
-import { isFittedToFlowWidth } from "../rules/flow/flowPlacement";
+import { readParentDecidedPlacement } from "../rules/flow/flowPlacement";
 import { readChildren } from "../rules/tree/readChildren";
 
 /** A poly shape cleared for reshaping, with the vertex list the doc is to own. */
@@ -256,8 +256,10 @@ export const setRotation = (
 				locations
 					.filter(
 						({ object }) =>
-							flowMembers.childIds.has(object.id) &&
-							isFittedToFlowWidth(object),
+							readParentDecidedPlacement(
+								object,
+								flowMembers.parentByChildId.get(object.id),
+							).turn,
 					)
 					.map(({ object }) => object.id),
 			),
