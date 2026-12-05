@@ -491,7 +491,10 @@ describe("mergeCanvasDocs", () => {
 			text: body,
 		});
 		/** A one-line text `r` at the top of the flow, a field or two added. */
-		const para = (extra: Json = {}): Json => ({ ...text("r", "r", 24), ...extra });
+		const para = (extra: Json = {}): Json => ({
+			...text("r", "r", 24),
+			...extra,
+		});
 		const flow = (children: Json[], extra: Json = {}): Json => ({
 			type: "flow",
 			id: "f",

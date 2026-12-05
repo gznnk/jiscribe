@@ -55,7 +55,7 @@ const flowDoc = {
 			y: 0,
 			width: 300,
 			children: [
-					{ id: "t", type: "text", x: 0, y: 0, text: "Heading" },
+				{ id: "t", type: "text", x: 0, y: 0, text: "Heading" },
 				{
 					id: "a",
 					type: "figure",
@@ -266,18 +266,21 @@ describe("canvasReducer: dragging a flow and what it holds", () => {
 		}
 	});
 
-	it.each(["t", "a"])("leaves the child %s where it is, starting no move", (id) => {
-		const state = selecting([id]);
-		const start = { x: 50, y: edgesOf(loaded, id).top + 5 };
-		const { dragged, released } = dragThrough(
-			state,
-			objectTarget(id),
-			start,
-			{ x: 120, y: 200 },
-		);
-		expect(dragged.drag?.kind).toBe("inert");
-		expect(released.objects).toBe(state.objects);
-	});
+	it.each(["t", "a"])(
+		"leaves the child %s where it is, starting no move",
+		(id) => {
+			const state = selecting([id]);
+			const start = { x: 50, y: edgesOf(loaded, id).top + 5 };
+			const { dragged, released } = dragThrough(
+				state,
+				objectTarget(id),
+				start,
+				{ x: 120, y: 200 },
+			);
+			expect(dragged.drag?.kind).toBe("inert");
+			expect(released.objects).toBe(state.objects);
+		},
+	);
 
 	it("leaves a selection holding a child among others where it is", () => {
 		const state = selecting(["b", "outside"]);

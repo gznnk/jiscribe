@@ -1383,7 +1383,9 @@ export const createCanvasToolDescriptors = (
 			ids: z
 				.array(z.string())
 				.min(1)
-				.describe("ids of objects a figure holds directly; several figures may be named."),
+				.describe(
+					"ids of objects a figure holds directly; several figures may be named.",
+				),
 		},
 		(args) => ({ kind: "removeFromFigure", ...args }),
 		{ drives: ["docOps.removeFromFigure"] },

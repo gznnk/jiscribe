@@ -99,9 +99,12 @@ const mapFigureIdsByContentId = (doc: CanvasDoc): Map<string, string> => {
 		}
 		visitDescendants((object as { children?: unknown }).children, (child) => {
 			if (isFigureDoc(child)) {
-				visitDescendants((child as { children?: unknown }).children, ({ id }) => {
-					figureIdsByContentId.set(id, child.id);
-				});
+				visitDescendants(
+					(child as { children?: unknown }).children,
+					({ id }) => {
+						figureIdsByContentId.set(id, child.id);
+					},
+				);
 			}
 		});
 	}
@@ -228,15 +231,13 @@ const describeFlowChild = (
 	{ id, type, bounds, text, memberIds }: FlowChildSummary,
 	index: number,
 ): string => {
-	const content =
-		memberIds !== undefined
-			? memberIds.length === 0
-				? ", holding nothing"
-				: `, holding ${quoteIds(memberIds)} (back to front)`
-			: text === null
-				? ""
-				: `: ${JSON.stringify(text)}`;
-	return `${index}. ${type} "${id}" at ${formatRect(bounds)}${content}`;
+	const head = `${index}. ${type} "${id}" at ${formatRect(bounds)}`;
+	if (memberIds !== undefined) {
+		return memberIds.length === 0
+			? `${head}, holding nothing`
+			: `${head}, holding ${quoteIds(memberIds)} (back to front)`;
+	}
+	return text === null ? head : `${head}: ${JSON.stringify(text)}`;
 };
 
 /** The reorderObjects placement, in the wording a result sentence uses */
@@ -594,13 +595,13 @@ const applyDocCreate = (
 			const added = op.objects
 				.map((newObject, index) => {
 					const addedId = addedIds[index];
-					const homeNote =
-						newObject.flow !== undefined
-							? ` (in flow "${newObject.flow.flowId}" at index ${flowPlacesByChildId.get(addedId)?.index})`
-							: newObject.figureId !== undefined
-								? ` (in figure "${newObject.figureId}")`
-								: "";
-					return `${newObject.type} "${addedId}"${homeNote}`;
+					const entry = `${newObject.type} "${addedId}"`;
+					if (newObject.flow !== undefined) {
+						return `${entry} (in flow "${newObject.flow.flowId}" at index ${flowPlacesByChildId.get(addedId)?.index})`;
+					}
+					return newObject.figureId === undefined
+						? entry
+						: `${entry} (in figure "${newObject.figureId}")`;
 				})
 				.join(", ");
 			if (op.parentGroupId !== undefined) {
@@ -922,7 +923,9 @@ const applyDocChange = (
 		}
 		case "removeFromFigure": {
 			docOps.removeFromFigure(draftDoc, op.ids);
-			return `took ${quoteIds(op.ids)} out of their figure onto the top level, each staying where it was`;
+			return op.ids.length === 1
+				? `took ${quoteIds(op.ids)} out of its figure onto the top level, where it stays`
+				: `took ${quoteIds(op.ids)} out of their figures onto the top level, each staying where it was`;
 		}
 		default:
 			// describeCanvas, undo, the plugin tools, the reads and the ops that

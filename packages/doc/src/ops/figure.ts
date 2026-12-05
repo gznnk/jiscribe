@@ -61,7 +61,10 @@ export const placeInFigure = (
 	const idsWhere = (
 		isRefused: (location: ObjectLocation) => boolean,
 	): string[] => locations.filter(isRefused).map(({ object }) => object.id);
-	const isDirectlyInFigure = ({ object, siblings }: ObjectLocation): boolean => {
+	const isDirectlyInFigure = ({
+		object,
+		siblings,
+	}: ObjectLocation): boolean => {
 		const figure = flowMembers.figureByContentId.get(object.id);
 		return (
 			figure !== undefined && siblings === readChildren(figure, definitions)
@@ -90,7 +93,8 @@ export const placeInFigure = (
 	);
 	rejectIds(
 		idsWhere(
-			(location) => location.siblings !== doc.root && !isDirectlyInFigure(location),
+			(location) =>
+				location.siblings !== doc.root && !isDirectlyInFigure(location),
 		),
 		"sits in a group: take it out with remove_from_group first",
 	);

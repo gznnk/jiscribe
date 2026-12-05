@@ -415,7 +415,11 @@ describe("isClipboardData", () => {
 			minHeight: 40,
 			childIds,
 		});
-		const text = (id: string) => ({ ...rect(id), type: "text", parentId: "f1" });
+		const text = (id: string) => ({
+			...rect(id),
+			type: "text",
+			parentId: "f1",
+		});
 
 		beforeEach(() => {
 			objectStateValidatorRegistry.register("flow", isValidFlowState);
@@ -475,7 +479,11 @@ describe("isClipboardData", () => {
 				},
 			],
 		])("is false for a flow holding %s directly", (_label, children) => {
-			const objects = { f1: flow("f1", ["t1", "r1"]), t1: text("t1"), ...children };
+			const objects = {
+				f1: flow("f1", ["t1", "r1"]),
+				t1: text("t1"),
+				...children,
+			};
 			expect(isClipboardData(baseClipboard(objects, ["f1"]))).toBe(false);
 		});
 	});

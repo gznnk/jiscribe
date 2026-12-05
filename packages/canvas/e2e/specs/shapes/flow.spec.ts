@@ -62,7 +62,14 @@ const flowDocText = (firstText: string): string =>
 						width: 10,
 						height: FIGURE_HEIGHT,
 						children: [
-							{ id: "rect-1", type: "rect", x: 20, y: 10, width: 100, height: 40 },
+							{
+								id: "rect-1",
+								type: "rect",
+								x: 20,
+								y: 10,
+								width: 100,
+								height: 40,
+							},
 							{
 								id: "group-1",
 								type: "group",
@@ -366,10 +373,7 @@ test.describe("flow", () => {
 		const textAfter = await boxOf(canvas, "text-1");
 		expect(textAfter.width).toBeLessThanOrEqual(220 - 2 * FLOW.padding + 2);
 		expect(textAfter.height).toBeGreaterThan(textBefore.height);
-		expectNear(
-			(await boxOf(canvas, "figure-1")).width,
-			220 - 2 * FLOW.padding,
-		);
+		expectNear((await boxOf(canvas, "figure-1")).width, 220 - 2 * FLOW.padding);
 		await expectStacked(canvas);
 	});
 

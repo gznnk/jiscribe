@@ -293,7 +293,9 @@ describe("what a figure holds, under the arranging ops", () => {
 		expect(readObject(doc, "r").y).toBe(readObject(doc, "a").y);
 
 		docOps.distributeObjects(doc, ["r", "g"], "horizontal", 10);
-		expect(readObject(doc, "a").x).toBe((readObject(doc, "r").x as number) + 50);
+		expect(readObject(doc, "a").x).toBe(
+			(readObject(doc, "r").x as number) + 50,
+		);
 
 		docOps.reorderObjects(doc, ["r"], "front");
 		expect(childIdsOf(doc, "fig")).toEqual(["g", "r"]);
@@ -310,10 +312,7 @@ describe("what a figure holds, under the arranging ops", () => {
 			(readObject(doc, "r").y as number) + 40,
 		);
 		expect(childIdsOf(doc, "fig")).toEqual(["r", "g"]);
-		expect(
-			docOps.layoutFlows(doc),
-			"the flow lays out the same",
-		).toBe(doc);
+		expect(docOps.layoutFlows(doc), "the flow lays out the same").toBe(doc);
 	});
 
 	it("routes connectors between shapes in a figure, around the shapes in between", () => {

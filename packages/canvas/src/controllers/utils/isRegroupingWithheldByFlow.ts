@@ -46,7 +46,10 @@ export const isGroupingWithheldByFlow = (
 	) {
 		return false;
 	}
-	const sharedFigureId = findEnclosingFigureId(objects[selectedIds[0]], objects);
+	const sharedFigureId = findEnclosingFigureId(
+		objects[selectedIds[0]],
+		objects,
+	);
 	return !(
 		sharedFigureId !== undefined &&
 		selectedIds.every(

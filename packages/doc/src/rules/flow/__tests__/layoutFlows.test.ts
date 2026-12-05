@@ -58,8 +58,20 @@ const flowDoc = (
 								id: "pair",
 								type: "group",
 								children: [
-									{ id: "a", type: "rect", ...inFigure(0, 0), width: 20, height: 20 },
-									{ id: "b", type: "rect", ...inFigure(30, 10), width: 20, height: 20 },
+									{
+										id: "a",
+										type: "rect",
+										...inFigure(0, 0),
+										width: 20,
+										height: 20,
+									},
+									{
+										id: "b",
+										type: "rect",
+										...inFigure(30, 10),
+										width: 20,
+										height: 20,
+									},
 								],
 							},
 							{
@@ -357,7 +369,6 @@ describe("layoutFlows", () => {
 
 		expect(layoutFlows(doc, withoutFlow)).toBe(doc);
 	});
-
 });
 
 describe("layoutFlows with a figure", () => {

@@ -88,7 +88,7 @@ export const readSelectionFreedom = (
 		placed.parentId === undefined ? undefined : objects[placed.parentId],
 	);
 	return internFreedom({
-		move: !(decided.x || decided.y),
+		move: true,
 		resize: !(decided.width && decided.height),
 		rotate: !decided.turn,
 	});

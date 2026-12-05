@@ -692,12 +692,13 @@ describe("the flow tools", () => {
 			apply({ kind: "removeFromFigure", ids: ["box", "outside"] }),
 		).toEqual({
 			ok: true,
-			text: 'took "box", "outside" out of their figure onto the top level, each staying where it was',
+			text: 'took "box", "outside" out of their figures onto the top level, each staying where it was',
 		});
-		expect(currentDoc().root.map(({ id }) => id).slice(-2)).toEqual([
-			"box",
-			"outside",
-		]);
+		expect(
+			currentDoc()
+				.root.map(({ id }) => id)
+				.slice(-2),
+		).toEqual(["box", "outside"]);
 		expect(apply({ kind: "removeFromFigure", ids: ["a"] })).toEqual({
 			ok: false,
 			text: "a: sits in a group inside a figure: remove_from_group takes it out of the group, leaving it in the figure",
@@ -724,7 +725,9 @@ describe("the flow tools", () => {
 			expect.stringMatching(
 				/^1\. figure "fig" at \(24, \d+\) 352 x 100 px, holding "box", "pair" \(back to front\)$/,
 			),
-			expect.stringMatching(/^2\. text "last" at \(24, \d+\) 352 x \d+ px: "Last\."$/),
+			expect.stringMatching(
+				/^2\. text "last" at \(24, \d+\) 352 x \d+ px: "Last\."$/,
+			),
 		]);
 		expect(apply({ kind: "getParentGroup", id: "para" })).toEqual({
 			ok: true,
@@ -747,8 +750,7 @@ describe("the flow tools", () => {
 			"; place_in_flow reorders a flow's own children and puts texts in, and remove_from_flow takes texts out";
 
 		expect(
-			apply({ kind: "reorderObjects", ids: ["para"], placement: "front" })
-				.text,
+			apply({ kind: "reorderObjects", ids: ["para"], placement: "front" }).text,
 		).toMatch(new RegExp(`^para: sits directly in a flow.*${pointer}$`));
 		expect(apply({ kind: "groupObjects", ids: ["para", "last"] }).text).toMatch(
 			new RegExp(`${pointer}$`),

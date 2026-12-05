@@ -128,14 +128,16 @@ describe("parsing a flow", () => {
 			"root[0].children[2]",
 			"root[0].children[3]",
 		]);
-		expect(errors[0].message).toMatch(/holds only text and figure: put it in a figure/);
+		expect(errors[0].message).toMatch(
+			/holds only text and figure: put it in a figure/,
+		);
 	});
 
 	it("refuses a child of a type the definitions do not know", () => {
 		expect(
-			errorsOf([
-				flow("f1", [{ id: "h1", type: "hexagram", x: 0, y: 0 }]),
-			]).map(({ path }) => path),
+			errorsOf([flow("f1", [{ id: "h1", type: "hexagram", x: 0, y: 0 }])]).map(
+				({ path }) => path,
+			),
 		).toEqual(["root[0].children[0]"]);
 	});
 

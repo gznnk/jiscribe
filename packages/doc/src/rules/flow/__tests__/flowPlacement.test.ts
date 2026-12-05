@@ -108,9 +108,7 @@ describe("readParentDecidedPlacement", () => {
 	});
 
 	it("decides nothing of a flow's child that is neither a text nor a figure, which no valid document holds", () => {
-		expect(readParentDecidedPlacement({ type: "rect" }, flow)).toEqual(
-			nothing,
-		);
+		expect(readParentDecidedPlacement({ type: "rect" }, flow)).toEqual(nothing);
 		expect(readParentDecidedPlacement(group, flow)).toEqual(nothing);
 	});
 

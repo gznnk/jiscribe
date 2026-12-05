@@ -28,13 +28,13 @@ import {
 } from "./create";
 import { deleteObjects, type DeleteObjectsResult } from "./delete";
 import { setExtraProps } from "./extraProps";
+import { placeInFigure, removeFromFigure } from "./figure";
 import {
 	type FlowChildSummary,
 	getFlowOutline,
 	placeInFlow,
 	removeFromFlow,
 } from "./flow";
-import { placeInFigure, removeFromFigure } from "./figure";
 import {
 	addObjectsToGroup,
 	type AddObjectsToGroupResult,

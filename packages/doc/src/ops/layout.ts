@@ -17,10 +17,7 @@ import {
 
 import { DocOperationError } from "./errors";
 import { buildEndpoint } from "./utils/connectorEndpoints";
-import {
-	collectFlowMembers,
-	rejectFlowChildren,
-} from "./utils/flowMembers";
+import { collectFlowMembers, rejectFlowChildren } from "./utils/flowMembers";
 import {
 	readLayoutAnchorRanges,
 	readLayoutAnchorBodyRanges,

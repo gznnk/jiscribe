@@ -46,8 +46,22 @@ const flowDoc = (): CanvasDoc =>
 								id: "pair",
 								type: "group",
 								children: [
-									{ id: "a", type: "rect", x: 150, y: 70, width: 20, height: 20 },
-									{ id: "b", type: "rect", x: 180, y: 80, width: 20, height: 20 },
+									{
+										id: "a",
+										type: "rect",
+										x: 150,
+										y: 70,
+										width: 20,
+										height: 20,
+									},
+									{
+										id: "b",
+										type: "rect",
+										x: 180,
+										y: 80,
+										width: 20,
+										height: 20,
+									},
 								],
 							},
 						],
@@ -455,10 +469,7 @@ describe("placeInFlow", () => {
 		const laidOut = docOps.layoutFlows(doc);
 
 		expect(childIdsOf(laidOut, "flow-2")).toEqual([]);
-		expect(childIdsOf(laidOut, "flow-1").slice(-2)).toEqual([
-			"other",
-			"fig-2",
-		]);
+		expect(childIdsOf(laidOut, "flow-1").slice(-2)).toEqual(["other", "fig-2"]);
 		const fig = readObject(laidOut, "fig-2");
 		expect(readObject(laidOut, "e")).toMatchObject({
 			x: (e.x as number) + (fig.x as number) - (figBefore.x as number),

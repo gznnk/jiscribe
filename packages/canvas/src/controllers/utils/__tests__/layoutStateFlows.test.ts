@@ -175,7 +175,9 @@ describe("layoutStateFlows", () => {
 	});
 
 	it("writes nothing on a second pass", () => {
-		const state = mapState(flowDoc([text("a", 0, 0), figure("b", 0, 0, 10, 60)]));
+		const state = mapState(
+			flowDoc([text("a", 0, 0), figure("b", 0, 0, 10, 60)]),
+		);
 		const once = layoutStateFlows(
 			state.objects,
 			["flow-1"],
@@ -249,7 +251,9 @@ describe("layoutStateFlows", () => {
 	});
 
 	it("writes into a map it may write into, and copies one it may not", () => {
-		const state = mapState(flowDoc([text("a", 0, 0), figure("b", 0, 0, 10, 60)]));
+		const state = mapState(
+			flowDoc([text("a", 0, 0), figure("b", 0, 0, 10, 60)]),
+		);
 		const unstackedA = state.objects.a;
 
 		const copied = layoutStateFlows(
