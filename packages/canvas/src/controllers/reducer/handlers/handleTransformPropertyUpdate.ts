@@ -28,6 +28,7 @@ import {
 } from "../../gestures/handlers/controls/transform/utils/enforceResizeDimensions";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { createCowObjects } from "../../utils/cowObjects";
+import { isTransformPropertyFree } from "../../utils/isTransformPropertyFree";
 import { moveSelection } from "../../utils/moveSelection";
 import { normalizeRotation } from "../../utils/normalizeRotation";
 import { readAllowedSelectionTransforms } from "../../utils/readAllowedSelectionTransforms";
@@ -415,11 +416,12 @@ const applyStatedRotation = (
 
 /**
  * Whether a stated value could be applied at all: the selection carries a frame,
- * the value is one the property takes, for `rotation` the selection may be
- * turned (readAllowedSelectionTransforms), and for `width` / `height` it is not a
- * single object of a type never resized (isUnresizableFrame) — so a stated angle on
- * a selection holding an object never turned, or a stated size on an object never
- * resized, records no history entry either. Says nothing about whether the frame
+ * may take the property (isTransformPropertyFree), the value is one the property
+ * takes, for `rotation` the selection may be turned (readAllowedSelectionTransforms),
+ * and for `width` / `height` it is not a single object of a type never resized
+ * (isUnresizableFrame) — so a stated angle on a selection holding an object never
+ * turned, or a stated size on an object never resized, records no history entry
+ * either. Says nothing about whether the frame
  * already holds the value — which is what the reducer needs to tell apart: a
  * commit of a value the frame holds is the normal end of a typed edit (the
  * preview applied it already) and is recorded, while a value nothing could take
@@ -438,6 +440,9 @@ export const canApplyTransformProperty = (
 		return false;
 	}
 	if ((property === "width" || property === "height") && value <= 0) {
+		return false;
+	}
+	if (!isTransformPropertyFree(state, property)) {
 		return false;
 	}
 	if (

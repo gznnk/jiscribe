@@ -17,6 +17,15 @@ covers that.
 
 ### Added
 
+- **The viewer draws flows.** A column stacking a document body (`flow`) is
+  drawn and laid out as the tools lay it out, and edited as the canvas edits
+  one. Putting a person's unsaved edits on top of a file written meanwhile no
+  longer counts the places a flow decides as a change: an AI lengthening one
+  paragraph no longer drops the person's edit to a child below it. A shape in a
+  figure in a flow is still compared as before, so an edit there made while the
+  AI moved that figure is dropped and named. A flow left with no children is
+  kept.
+
 - **`route_connectors` redraws the lines without moving a shape.** A quick
   draft, for after moving shapes or when speed matters: lines routed by hand
   read better. Each line gets the sides and the

@@ -48,7 +48,7 @@ its work and before what the case does with the settled state (the move preview,
 recording history).
 
 The settling runs steps kind by kind, in the order `SETTLE_KINDS` (`settleKinds.ts`) holds:
-`structure` → `content` → `frame` → `dependents` → `view`. Every step of a kind runs before
+`structure` → `content` → `frame` → `placement` → `dependents` → `view`. Every step of a kind runs before
 the next kind; within a kind no step relies on another. Core registers the `content` step
 (`reconcileObjectContentSizes`) and the `view` step (`reconcileSelection`); an object type
 registers its own through `ObjectTypeDefinition.settleSteps` (the group's `structure` step
@@ -56,14 +56,22 @@ looks at the groups whose members changed, removing one left empty and dissolvin
 with a single member, which takes the group's place; its `frame` step fits the frame of every
 group above what the transition rewrote, added, removed or moved; the connector's
 `dependents` step aligns its vertices on a transition that raised `commitVersion`). The group
-frames above what a drag moves wait for its release (`groupFrameSettleStep`). Between `frame` and
+frames above what a drag moves wait for its release (`groupFrameSettleStep`). The `placement`
+kind places the children whose position their parent decides, once the boxes and frames are
+final: the flow's step (`flowPlacementSettleStep`) stacks the children of each flow the
+transition reached and writes the flow's height. It skips the frames of a drag of what a
+flow holds — a move, or a resize or turn of a child or of a shape in one — and lays the flow
+out on the release; the frames of a resize of a flow's own width it lays out one by one.
+Between `placement` and
 `dependents` a copy-on-write objects view is flattened, while no drag is open or when the
 transition raised `commitVersion`.
 
 A transition passes the settling the state to compare against (the state it started from,
 by default) and, for web fonts arriving (`REMEASURE_TEXT`), a forced re-measure. Adopting a
 document whole — the first paint, `LOAD_DOCUMENT`, `SYNC_EXTERNAL` — is not settled: the
-mapper derives those values, and the history entry is the host's own doc. Undo, redo and
+mapper derives those values, the document's flows laid out before it maps them
+(`layoutFlows`), and the history entry is the host's own doc, so opening a document whose
+flows were not laid out asks for no save. Undo, redo and
 reverting the history are settled, but the group's `structure` step does nothing there: the
 transition adopts a history entry whole, and a group of one member in it is part of the
 document recorded. How the step tells them apart is in

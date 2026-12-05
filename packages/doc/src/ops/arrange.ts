@@ -1,11 +1,17 @@
 import type { Rect } from "@jiscribe/geometry";
 
 import { DocOperationError } from "./errors";
+import {
+	collectFlowMembers,
+	FLOW_CHILD_REASON,
+	rejectFlowChildren,
+} from "./utils/flowMembers";
 import { requireObjects } from "./utils/objectAccess";
-import { requireObjectBounds, translateObject } from "./utils/objectGeometry";
+import { requireObjectBounds } from "./utils/objectGeometry";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
+import { translateObject } from "../rules/geometry/translateObject";
 
 /** Which edge (or midline) of the selection every object is brought to. */
 export type AlignEdge =
@@ -29,7 +35,13 @@ const measureAll = (
 			`${operation} needs at least ${minimumCount} objects, got ${ids.length}`,
 		);
 	}
-	return requireObjects(doc, ids, definitions).map(({ object }) => ({
+	const locations = requireObjects(doc, ids, definitions);
+	rejectFlowChildren(
+		ids,
+		collectFlowMembers(doc, definitions),
+		FLOW_CHILD_REASON,
+	);
+	return locations.map(({ object }) => ({
 		object,
 		bounds: requireObjectBounds(object, definitions),
 	}));
@@ -95,8 +107,9 @@ const isHorizontalEdge = (edge: AlignEdge): boolean =>
  * @param ids - Ids to align; at least 2, all existing and all positionable
  * @param edge - Edge or midline to line up on
  * @param definitions - Type table `features.geometry` is read from
- * @throws {@link DocOperationError} for fewer than 2 ids, an id that is missing, or one
- *   that has no position of its own (a connector) — before anything is moved
+ * @throws {@link DocOperationError} for fewer than 2 ids, an id that is missing, one a
+ *   flow holds directly (the flow places it), or one that has no position of its own (a
+ *   connector) — before anything is moved
  */
 export const alignObjects = (
 	doc: CanvasDoc,
@@ -134,7 +147,8 @@ export const alignObjects = (
  *   and a negative value overlaps them
  * @param definitions - Type table `features.geometry` is read from
  * @throws {@link DocOperationError} for too few ids (2 with `spacing`, 3 without), an id
- *   that is missing, or one that has no position of its own — before anything is moved
+ *   that is missing, one a flow holds directly (the flow places it), or one that has no
+ *   position of its own — before anything is moved
  */
 export const distributeObjects = (
 	doc: CanvasDoc,

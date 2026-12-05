@@ -5,6 +5,7 @@ export const ObjectTypes = [
 	"polyline",
 	"polygon",
 	"group",
+	"flow",
 	"connector",
 	"svg",
 	"image",

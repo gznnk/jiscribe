@@ -9,6 +9,7 @@ import {
 	DocOperationError,
 	type CanvasDoc,
 	type DocOps,
+	isFlowDoc,
 	type ObjectDoc,
 	type ObjectSummary,
 	type RemappedConnectorEnd,
@@ -34,12 +35,41 @@ import type { AiDocBridge } from "./docBridge";
 const KEPT_CONNECTOR_REASON_TEXTS: Record<ConnectorRouteKeptReason, string> = {
 	freeEnd: "an end attached to no shape",
 	selfLoop: "a self loop",
+	flowEnd: "an end on an object a flow holds",
 	declaredConnectPoint: "an end on a connect point the shape declares",
 	containerEnd: "an end on a container shape the other end stands in or around",
 	transformedEnd: "an end on a rotated or flipped shape",
 	unmeasurableEnd: "an end on an object with no box of its own",
 	overlappingEnds: "the two ends' shapes overlap",
 	unroutable: "no way around the shapes between",
+};
+
+/** The ids among `ids` a flow at the root holds directly, in the order given, each once. */
+const findFlowPlacedIds = (
+	doc: CanvasDoc,
+	ids: readonly string[],
+): string[] => {
+	const placedIds = new Set<string>();
+	for (const object of doc.root) {
+		const { children } = object as { children?: unknown };
+		if (isFlowDoc(object) && Array.isArray(children)) {
+			for (const child of children as ObjectDoc[]) {
+				placedIds.add(child.id);
+			}
+		}
+	}
+	return [...new Set(ids)].filter((id) => placedIds.has(id));
+};
+
+/** What a move result adds for the objects a flow places, empty when it moved none. */
+const describeFlowPlacedNote = (
+	doc: CanvasDoc,
+	ids: readonly string[],
+): string => {
+	const placedIds = findFlowPlacedIds(doc, ids);
+	return placedIds.length === 0
+		? ""
+		: `; a flow places ${quoteIds(placedIds)}: each keeps the y the flow stacks it at, and a text its x too, so read the bounds for where each one is`;
 };
 
 const describeCanvas = (doc: CanvasDoc): string => {
@@ -365,11 +395,14 @@ const applyDocChange = (
 						`"${id}" to (${x ?? "unchanged"}, ${y ?? "unchanged"})`,
 				)
 				.join(", ");
-			return `moved ${op.entries.length} object(s): ${moved}`;
+			return `moved ${op.entries.length} object(s): ${moved}${describeFlowPlacedNote(
+				draftDoc,
+				op.entries.map(({ id }) => id),
+			)}`;
 		}
 		case "translateObjects": {
 			docOps.translateObjects(draftDoc, op.ids, op.deltaX, op.deltaY);
-			return `moved ${quoteIds(op.ids)} by (${op.deltaX}, ${op.deltaY})`;
+			return `moved ${quoteIds(op.ids)} by (${op.deltaX}, ${op.deltaY})${describeFlowPlacedNote(draftDoc, op.ids)}`;
 		}
 		case "resizeObjects": {
 			docOps.resizeObjects(draftDoc, op.entries);
@@ -681,7 +714,8 @@ const describeRemappedEnds = (
  * straight back; a write goes through docOps.replaceObject on a clone, so a result the
  * type would refuse (or the parser drop) fails the call and leaves the document as it was.
  * Connector ends the tool's `connectPointRemap` moves are rewritten on the same clone, so
- * one undo step takes back the object and its connectors together.
+ * one undo step takes back the object and its connectors together, and the flows are
+ * laid out (layoutFlows) before the step is taken, as after any other write.
  * What the tool throws is passed to the AI as it is, its message being written for it.
  */
 const applyObjectTool = (
@@ -725,8 +759,9 @@ const applyObjectTool = (
 			change.connectPointRemap !== undefined
 				? docOps.remapConnectPoints(draftDoc, op.id, change.connectPointRemap)
 				: [];
-		history.push(currentDoc, draftDoc);
-		docBridge.replaceDoc(draftDoc);
+		const laidOutDoc = docOps.layoutFlows(draftDoc);
+		history.push(currentDoc, laidOutDoc);
+		docBridge.replaceDoc(laidOutDoc);
 		return { ok: true, text: change.text + describeRemappedEnds(movedEnds) };
 	} catch (error) {
 		return {
@@ -759,7 +794,9 @@ const describePadding = (padding: AiViewPadding): string =>
  *
  * @param op - The operation the host's own tool handler built
  * @param docBridge - A handle on the document being edited; applying happens on
- *   a clone, and only an operation that succeeded reaches replaceDoc
+ *   a clone, and only an operation that succeeded reaches replaceDoc, its flows laid
+ *   out (`DocOps.layoutFlows`). Where a flow holds text, the host must have offered a
+ *   text measurement first, or a write fails
  * @param history - The AI's own undo history; one step is pushed for every
  *   operation that changes the document
  * @param docOps - The doc-ops applying goes through; pass one built with the
@@ -820,8 +857,11 @@ export const applyCanvasOp = (
 			createResult !== null
 				? createResult.text
 				: applyDocChange(canonicalOp, draftDoc, docOps, toolSet);
-		history.push(currentDoc, draftDoc);
-		docBridge.replaceDoc(draftDoc);
+		// What a write changed can move what a flow stacks, so the flows are laid out
+		// once here rather than by every op
+		const laidOutDoc = docOps.layoutFlows(draftDoc);
+		history.push(currentDoc, laidOutDoc);
+		docBridge.replaceDoc(laidOutDoc);
 		return createResult === null
 			? { ok: true, text }
 			: { ok: true, text, createdIds: createResult.createdIds };

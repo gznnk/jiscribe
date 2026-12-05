@@ -1,4 +1,5 @@
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { isPlacedByParentState } from "../../../states/objects/primitives/flow/FlowState";
 import type { TextState } from "../../../states/objects/primitives/text/TextState";
 import { isTextState } from "../../../states/objects/primitives/text/TextState";
 import type { CanvasControllerState } from "../../CanvasTypes";
@@ -20,13 +21,18 @@ export type TextLayoutSelection = Pick<
  * both directions, and therefore the only one that can be told to keep a width
  * instead. A selection mixing it with other shapes switches the texts and leaves
  * the rest alone, the way the style menu writes a property only to the objects
- * declaring it.
+ * declaring it. A text in a flow is left out: the flow keeps it in the block
+ * layout at its own width.
  *
  * @param state - The current selection and the objects it names
  * @returns The switchable ids, in selection order
  */
 export const collectTextLayoutIds = (state: TextLayoutSelection): string[] =>
-	state.selection.objectIds.filter((id) => isTextState(state.objects[id]));
+	state.selection.objectIds.filter(
+		(id) =>
+			isTextState(state.objects[id]) &&
+			!isPlacedByParentState(state.objects[id], state.objects),
+	);
 
 /**
  * Whether every text in the selection already wraps in a width of its own. A

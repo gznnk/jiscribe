@@ -1,4 +1,5 @@
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import { layoutFlows } from "@jiscribe/doc/rules/flow/layoutFlows";
 import { readTextMeasurementGeneration } from "@jiscribe/doc/rules/text/measure/textMeasurementSlot";
 import { type Dispatch, useEffect, useRef } from "react";
 
@@ -7,10 +8,12 @@ import {
 	canvasToState,
 	canvasToStateReusing,
 } from "../../states/canvas/CanvasMapper";
+import { isSameJsonValue } from "../../states/canvas/utils/isSameJsonValue";
 import type { CanvasControllerState } from "../CanvasTypes";
 import type { CanvasAction } from "../reducer/CanvasActions";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
 import type { createSelfSaveNonceTracker } from "./utils/createSelfSaveNonceTracker";
+import { layoutStateFlows } from "../utils/layoutStateFlows";
 import { resolveDocSnapshot } from "../utils/resolveDocSnapshot";
 
 export type UseSyncExternalDocParams = {
@@ -68,7 +71,7 @@ export const useSyncExternalDoc = ({
 	// Seeded with the value of the first render, so the doc the reducer already
 	// initialized from is never mistaken for a second load.
 	const lastDocLoadIdRef = useRef(docLoadId);
-	const { objectMapper, objectContentResizer } = registries;
+	const { objectMapper, objectContentResizer, docDefinitions } = registries;
 
 	// Always-fresh mirror of state so the sync effect below does not need to
 	// depend on (and re-run for) every state change.
@@ -87,7 +90,11 @@ export const useSyncExternalDoc = ({
 			resetGestureState();
 			dispatch({
 				type: "LOAD_DOCUMENT",
-				payload: canvasToState(canvasDoc, objectMapper, objectContentResizer),
+				payload: canvasToState(
+					layoutFlows(canvasDoc, docDefinitions),
+					objectMapper,
+					objectContentResizer,
+				),
 				doc: canvasDoc,
 			});
 			return;
@@ -100,28 +107,51 @@ export const useSyncExternalDoc = ({
 		if (selfSaveNonceTracker.consumeIfSelfSave(syncNonce)) {
 			return;
 		}
-		// One pass both compares the doc with the one on screen and builds its
-		// state, keeping every object the change leaves alone (canvasToStateReusing).
+		// One pass builds the doc's state, keeping every object the change leaves
+		// alone (canvasToStateReusing), and compares the laid-out docs. Both are laid
+		// out first (layoutFlows), so an object is reused only where it lands where
+		// it stands: a child below a sibling whose text changed moves although its
+		// own node did not. Where laying out changed either doc, the docs as received
+		// are compared again below.
 		const { history, objects } = stateRef.current;
-		const { state: newState, isSameAsReference } = canvasToStateReusing(
-			canvasDoc,
-			objectMapper,
-			objectContentResizer,
-			{
-				referenceDoc: resolveDocSnapshot(history.present, objectMapper),
+		const referenceDoc = resolveDocSnapshot(history.present, objectMapper);
+		const laidOutDoc = layoutFlows(canvasDoc, docDefinitions);
+		const laidOutReferenceDoc = layoutFlows(referenceDoc, docDefinitions);
+		const remeasure =
+			history.present.textMeasurementGeneration !==
+			readTextMeasurementGeneration();
+		const { state: builtState, isSameAsReference: isSameLaidOut } =
+			canvasToStateReusing(laidOutDoc, objectMapper, objectContentResizer, {
+				referenceDoc: laidOutReferenceDoc,
 				committedObjects: history.present.source.objects,
 				liveObjects: objects,
-				remeasure:
-					history.present.textMeasurementGeneration !==
-					readTextMeasurementGeneration(),
-			},
-		);
+				remeasure,
+			});
 		// Content-identical doc (e.g. the parent re-created the object): skip
 		// entirely. Proceeding would interrupt an in-progress gesture, clear all UI
 		// state, and push a redundant history entry even though nothing changed.
+		// Judged on the docs as received: one differing only in what a flow decides
+		// is still adopted, so the doc the canvas holds is the one the host has.
+		const isSameAsReference =
+			isSameLaidOut &&
+			((laidOutDoc === canvasDoc && laidOutReferenceDoc === referenceDoc) ||
+				isSameJsonValue(canvasDoc, referenceDoc));
 		if (isSameAsReference) {
 			return;
 		}
+		// A reused state measured again keeps the place its flow gave it under the
+		// old measurement, so the flows are laid out again around the new boxes.
+		const newState = remeasure
+			? {
+					...builtState,
+					objects: layoutStateFlows(
+						builtState.objects,
+						builtState.rootIds,
+						builtState.objects,
+						registries,
+					),
+				}
+			: builtState;
 		resetGestureState();
 		dispatch({
 			type: "SYNC_EXTERNAL",
@@ -137,6 +167,8 @@ export const useSyncExternalDoc = ({
 		selfSaveNonceTracker,
 		objectMapper,
 		objectContentResizer,
+		docDefinitions,
+		registries,
 		stateRef,
 	]);
 };

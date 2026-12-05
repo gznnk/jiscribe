@@ -12,6 +12,7 @@ import { toggleTextFormatCommandId } from "../commands/text/ToggleTextFormatComm
 import type { CanvasAction } from "../reducer/CanvasActions";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
 import type { TextFormat } from "../style/TextFormat";
+import { createFlowDraftPlacement } from "../utils/createFlowDraftPlacement";
 import { graftTextEditDraft } from "../utils/graftTextEditDraft";
 import { readOpenTextEdit } from "../utils/readOpenTextEdit";
 
@@ -78,7 +79,8 @@ export const useTextEditSession = ({
 	// The slot being edited carries the uncommitted editor text, so geometry derived from
 	// it follows every keystroke instead of jumping on commit. Rendering, selection
 	// feedback, editor placement and the menu anchor only — hit testing and snapping
-	// still read committed state.objects.
+	// still read committed state.objects. A flow holding the edited object is laid
+	// out around the draft, as its settle step will lay it out on commit.
 	const draftObjects = useMemo(
 		() =>
 			graftTextEditDraft(
@@ -88,6 +90,7 @@ export const useTextEditSession = ({
 					mode: caretStableMode,
 				},
 				registries.objectContentResizer,
+				createFlowDraftPlacement(registries),
 			),
 		[canvasState.objects, canvasState.selection, caretStableMode, registries],
 	);

@@ -26,6 +26,11 @@ export const SPECIAL_TABLE_CELLS: Readonly<
 	group: {
 		guideGeometry: "`children`",
 	},
+	flow: {
+		guideTypeCell: "`flow` (in `root`)",
+		guideGeometry:
+			"`x`,`y`,`width` + `children` (`height` and where each child sits down are worked out)",
+	},
 	svg: {
 		guideGeometry: "`x`,`y`,`width`,`height` + `svgText`",
 	},

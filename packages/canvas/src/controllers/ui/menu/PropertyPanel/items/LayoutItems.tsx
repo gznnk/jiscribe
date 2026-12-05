@@ -7,6 +7,7 @@ import { commandAction } from "../../../../gestures/handlers/menu/utils/menuActi
 import { useMemoAcrossMoveDrag } from "../../../../hooks/useMemoAcrossMoveDrag";
 import { useCanvasRegistries } from "../../../../registries/CanvasRegistriesContext";
 import { resolveSelectedLockAspectRatio } from "../../../../style/walk/getSelectedLockAspectRatio";
+import { isTransformPropertyFree } from "../../../../utils/isTransformPropertyFree";
 import { readAllowedSelectionTransforms } from "../../../../utils/readAllowedSelectionTransforms";
 import { useSelectionStyle } from "../../SelectionStyleReaderContext";
 import { PropertyCheckbox } from "../common/PropertyCheckbox";
@@ -38,6 +39,7 @@ const PositionItemComponent: React.FC<BuiltinItemProps> = ({
 				<PropertyNumberField
 					value={frame.x}
 					prefix="X"
+					isReadOnly={!isTransformPropertyFree(canvasState, "x")}
 					ariaLabel={messages.propertyPanelFieldX}
 					testId="property-field:x"
 					onUpdate={(value, commit, coalesceHistory) =>
@@ -47,6 +49,7 @@ const PositionItemComponent: React.FC<BuiltinItemProps> = ({
 				<PropertyNumberField
 					value={frame.y}
 					prefix="Y"
+					isReadOnly={!isTransformPropertyFree(canvasState, "y")}
 					ariaLabel={messages.propertyPanelFieldY}
 					testId="property-field:y"
 					onUpdate={(value, commit, coalesceHistory) =>
@@ -78,6 +81,7 @@ const SizeItemComponent: React.FC<BuiltinItemProps> = ({
 					value={frame.width}
 					prefix="W"
 					min={MIN_DIMENSION}
+					isReadOnly={!isTransformPropertyFree(canvasState, "width")}
 					ariaLabel={messages.propertyPanelFieldWidth}
 					testId="property-field:width"
 					onUpdate={(value, commit, coalesceHistory) =>
@@ -88,6 +92,7 @@ const SizeItemComponent: React.FC<BuiltinItemProps> = ({
 					value={frame.height}
 					prefix="H"
 					min={MIN_DIMENSION}
+					isReadOnly={!isTransformPropertyFree(canvasState, "height")}
 					ariaLabel={messages.propertyPanelFieldHeight}
 					testId="property-field:height"
 					onUpdate={(value, commit, coalesceHistory) =>
@@ -130,6 +135,7 @@ const RotationItemComponent: React.FC<BuiltinItemProps> = ({
 				<PropertyNumberField
 					value={frame.rotation}
 					unit="°"
+					isReadOnly={!isTransformPropertyFree(canvasState, "rotation")}
 					ariaLabel={messages.propertyPanelFieldRotation}
 					testId="property-field:rotation"
 					onUpdate={(value, commit, coalesceHistory) =>

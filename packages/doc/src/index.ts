@@ -61,6 +61,26 @@ export {
 // What a walk over a document's object tree descends into: the children of an object
 // whose type declares them (ObjectFeatures.children), never an opaque object's.
 export { readChildren } from "./rules/tree/readChildren";
+// The flow: a column stacking its children top to bottom, whose height and whose
+// children's places a reader works out (layoutFlows) rather than reads from the file.
+// isFlowDoc, isPlacedByParent, isFittedToFlowWidth and listFlowDecidedFields answer,
+// without a type table, which objects and which fields that working-out rewrites.
+export type { FlowDoc } from "./model/objects/primitives/FlowDoc";
+export {
+	calcFlowMinWidth,
+	FLOW_DEFAULT_GAP,
+	FLOW_DEFAULT_PADDING,
+	FLOW_EMPTY_CONTENT_HEIGHT,
+	FLOW_MIN_INNER_WIDTH,
+	FLOW_MIN_WIDTH,
+} from "./model/objects/primitives/FlowDoc";
+export { layoutFlows } from "./rules/flow/layoutFlows";
+export {
+	isFittedToFlowWidth,
+	isFlowDoc,
+	isPlacedByParent,
+	listFlowDecidedFields,
+} from "./rules/flow/flowPlacement";
 export type { CreateObjectType } from "./model/objects/types/CreateObjectType";
 // The field names each style group owns, tied to its Doc type so a field added to the
 // group cannot be left out. Consumers that enumerate style properties of their own —

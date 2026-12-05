@@ -15,6 +15,53 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Added
 
+- **`flow`: a column that stacks a document body.** A new built-in type of the
+  document layer, at the top level of `root` only: its children (paragraphs as
+  `text`, tables, figures as a `group`) are stacked top to bottom in array order,
+  `gap` apart inside its `padding`, and its `height` is what they come to. Where
+  a child sits down, and a text child's `x` / `width` / `textLayout` / `rotation`
+  (`listFlowDecidedFields` of `@jiscribe/doc`), are worked
+  out whenever the document is read (`layoutFlows` from `@jiscribe/doc`,
+  `DocOps.layoutFlows`), so the file may hold any value for them; a child keeps
+  its `x` inside the padding. The CLI and MCP tools lay the flows out when they
+  read a file and after every write, and `diagnoseDoc` judges the laid-out
+  document. The type declares `transform: { resize: true }`: a flow is resized
+  by its width and never turned or flipped, so `setRotation` skips it as it skips
+  a table. The ops refuse what would break a flow — grouping in or out of one,
+  aligning, distributing, laying out, restacking or routing by its children,
+  turning a text it holds, giving it a height or writing any other field it
+  decides (`setExtraProps`, `replaceObject`) — and `routeConnectors` keeps
+  a connector ending on what a flow holds (`flowEnd`). A connector, another flow
+  or a `markdown` card may not sit in one. `calcFlowMinWidth` of `@jiscribe/doc`
+  gives the narrowest `width` a flow of a given `padding` may have.
+
+  The canvas draws a flow as a sheet of paper (its `fill`), with a dashed
+  placeholder while it is empty. A flow takes a border as a rect does (`stroke`,
+  `strokeWidth`, `strokeDashType`, `strokeOpacity`, offered by the style menu and
+  the sidebar), drawn on its edge without pushing its children in; one stating no
+  `stroke` draws none, and none is shown under the pointer. The canvas lays it
+  out the way the document layer does (`layoutFlows` before mapping a document,
+  and a `"placement"` settle step, `flowPlacementSettleStep`, after every edit
+  that reaches one): typing into a paragraph moves what follows it down while
+  the editor is still open, resizing
+  the flow's width re-wraps its paragraphs and brings a child that no longer fits
+  inside, and deleting a child closes the stack up. A drag of what a flow holds
+  is laid out on its release. Opening a document whose flows are not laid out
+  asks for no save, and a host handing that document in again is not taken for a
+  change. A flow is selected (and so dragged, deleted, right-clicked) before
+  its children, as a group is: a press on what it holds picks the flow, and each
+  next press one level further down; a marquee taking in all of a flow's
+  children picks the flow, unless it holds just one. A flow is dragged with what it holds and
+  resized by its width alone, and a selection holding one is neither turned nor
+  flipped. A lone child moves
+  across only, held inside the padding, by a drag, the arrow keys or the
+  sidebar's x; a text child, and a selection holding a child among
+  other objects, do not move, resize or turn. The stacking order, grouping and
+  ungrouping, the layout commands and the text layout switch are withheld from a
+  flow's children, a style set on a flow is not passed down to them, and a
+  pasted payload putting a flow inside another object, or a `markdown` card
+  inside a flow, is refused. `ObjectTypes` of `@jiscribe/doc` now lists `"flow"`.
+
 - **`ObjectFeatures.transform` takes an object form, one flag per part
   (`@jiscribe/doc`).** `{ resize?: boolean; turnAndFlip?: boolean;
 aspectLock?: boolean }`, each read for a frame type (geometry `"rect"`,
@@ -189,8 +236,10 @@ aspectLock?: boolean }`, each read for a frame type (geometry `"rect"`,
 - **A type can settle values it derives from other objects.**
   `ObjectTypeDefinition` takes `settleSteps`: steps the reducer runs after every
   transition that edits, drag frames included, kind by kind in the order
-  `SETTLE_KINDS` holds (`structure`, `content`, `frame`, `dependents`, `view`).
-  The step's types — `SettleStep`, `SettleKind`, `SettleContext` — and
+  `SETTLE_KINDS` holds (`structure`, `content`, `frame`, `placement`,
+  `dependents`, `view`); `placement` places the children whose position their
+  parent decides, the built-in `flow`'s step among them. The step's
+  types — `SettleStep`, `SettleKind`, `SettleContext` — and
   `SETTLE_KINDS` are on `@jiscribe/canvas/unstable` (and so
   `@jiscribe/canvas-sdk`). A step naming another kind throws when the canvas is
   built. Core's own settling now runs on the same steps: the content-sized
@@ -198,6 +247,13 @@ aspectLock?: boolean }`, each read for a frame type (geometry `"rect"`,
   built-in connector's step, and the frames of groups are the built-in group's. `CanvasRegistries` gains `settleStep`, the
   registry the steps are kept in. Loading a document and an external sync are
   not settled, as before.
+- **`CanvasRegistries.docDefinitions`.** The document type table of the types a
+  canvas draws — the built-ins it maps and its plugins' types — built with the
+  registries, for the doc ops and rules a canvas runs over its own document.
+  Being built there, a plugin object type the table refuses
+  (`resolveDocDefinitions`, e.g. a `features.text: "body"` with no
+  `textRegion`) now makes `createCanvasRegistries` throw, where it used to
+  throw on the first run of `routeConnectors`.
 - **`diagnoseDoc` takes measurements of the bodies it cannot measure itself.**
   `diagnoseDoc(doc, { measuredSourceText })` (`@jiscribe/doc-tools`) judges a
   `"source"` body (the markdown card) from a `MeasuredSourceText` a browser

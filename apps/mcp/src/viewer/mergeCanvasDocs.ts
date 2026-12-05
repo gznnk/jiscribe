@@ -15,13 +15,17 @@
 //
 // Everything is compared as JSON, key order aside. The doc on screen comes from the
 // canvas, which writes an object's keys in an order of its own, so the same object
-// read from the file and written by the canvas has to count as unchanged.
+// read from the file and written by the canvas has to count as unchanged. The
+// fields a flow decides (listFlowDecidedFields) are left out of the comparison: a
+// write that lengthens one paragraph moves every child below it, and a reader lays
+// the merged document out again whichever side's values it keeps.
 //
 // Nothing is validated here. A merge can still produce a doc the parser refuses —
 // a connector the other side attached to an object this side deleted — so the
 // caller parses the result before drawing it.
 
 import type { CanvasDoc, ObjectDoc } from "@jiscribe/canvas";
+import { isFlowDoc, listFlowDecidedFields } from "@jiscribe/doc";
 
 /** The key a container keeps its members under (a group's `children`) */
 const CHILDREN_KEY = "children";
@@ -73,6 +77,8 @@ type PlacedObject = {
 	parentId: ContainerId;
 	/** Whether it is a container at all (carries a members array) */
 	isContainer: boolean;
+	/** The fields a flow decides for it where this side has it (listFlowDecidedFields) */
+	flowDecidedFields: readonly string[];
 };
 
 /** A side's document taken apart into objects and container orders */
@@ -126,21 +132,39 @@ const readMembers = (object: JsonRecord): unknown[] | null => {
 	return Array.isArray(members) ? members : null;
 };
 
-/** Whether two objects hold the same, where each of them sits and their members aside */
+/**
+ * Whether two objects hold the same, where each of them sits, their members and
+ * the fields a flow decides for either of them aside
+ */
 const isSameContent = (left: PlacedObject, right: PlacedObject): boolean => {
 	if (left.isContainer !== right.isContainer) {
 		return false;
 	}
-	const { [CHILDREN_KEY]: _leftMembers, ...leftContent } = left.object;
-	const { [CHILDREN_KEY]: _rightMembers, ...rightContent } = right.object;
-	return isSameJsonValue(leftContent, rightContent);
+	const ignoredKeys = new Set([
+		CHILDREN_KEY,
+		...left.flowDecidedFields,
+		...right.flowDecidedFields,
+	]);
+	const readContent = (object: JsonRecord): JsonRecord =>
+		Object.fromEntries(
+			Object.entries(object).filter(([key]) => !ignoredKeys.has(key)),
+		);
+	return isSameJsonValue(readContent(left.object), readContent(right.object));
 };
+
+/** Whether an object names its type, the one field the flow rules read of it */
+const hasType = (value: JsonRecord): value is JsonRecord & { type: string } =>
+	typeof value.type === "string";
 
 const flattenDoc = (doc: CanvasDoc): FlatDoc => {
 	const objects = new Map<string, PlacedObject>();
 	const memberIds = new Map<ContainerId, string[]>();
 	const orderedIds: string[] = [];
-	const visit = (members: readonly unknown[], parentId: ContainerId): void => {
+	const visit = (
+		members: readonly unknown[],
+		parentId: ContainerId,
+		parent: JsonRecord | undefined,
+	): void => {
 		const ids: string[] = [];
 		for (const member of members) {
 			if (!isJsonRecord(member) || typeof member.id !== "string") {
@@ -153,14 +177,20 @@ const flattenDoc = (doc: CanvasDoc): FlatDoc => {
 				object: member,
 				parentId,
 				isContainer: children !== null,
+				flowDecidedFields: hasType(member)
+					? listFlowDecidedFields(
+							member,
+							parent !== undefined && hasType(parent) ? parent : undefined,
+						)
+					: [],
 			});
 			if (children !== null) {
-				visit(children, member.id);
+				visit(children, member.id, member);
 			}
 		}
 		memberIds.set(parentId, ids);
 	};
-	visit(doc.root, null);
+	visit(doc.root, null, undefined);
 	return { objects, memberIds, orderedIds };
 };
 
@@ -274,7 +304,8 @@ const findParentId = (id: string, sides: readonly FlatDoc[]): ContainerId => {
  * @returns The merged document and the person's changes it dropped. Objects are
  *   written the way the side they are taken from wrote them, unknown fields
  *   included; a container left without members is dropped, since the format has
- *   no empty group
+ *   no empty group, unless it is a flow (isFlowDoc). The values a flow decides
+ *   are kept from whichever side the object is taken from, unlaid-out
  */
 export const mergeCanvasDocs = ({
 	base,
@@ -546,7 +577,11 @@ export const mergeCanvasDocs = ({
 				continue;
 			}
 			const children = buildMembers(id);
-			if (children.length > 0) {
+			// The format has no empty group, but an empty flow is a flow
+			if (
+				children.length > 0 ||
+				(hasType(kept.object) && isFlowDoc(kept.object))
+			) {
 				const container: JsonRecord = {
 					...kept.object,
 					[CHILDREN_KEY]: children,

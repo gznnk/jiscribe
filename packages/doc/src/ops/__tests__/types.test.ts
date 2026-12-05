@@ -28,6 +28,7 @@ describe("listTypes", () => {
 			"ellipse",
 			"text",
 			"group",
+			"flow",
 			"polygon",
 			"polyline",
 			"connector",
@@ -70,7 +71,7 @@ describe("listTypes", () => {
 				.listTypes()
 				.filter(({ creatable }) => !creatable)
 				.map(({ type }) => type),
-		).toEqual(["group", "connector", "svg", "image"]);
+		).toEqual(["group", "flow", "connector", "svg", "image"]);
 	});
 
 	it("calls a group's geometry none, since it is measured from its children", () => {
@@ -137,6 +138,11 @@ describe("listTypes", () => {
 			resize: true,
 			turnAndFlip: true,
 			aspectLock: true,
+		});
+		expect(summaries.get("flow")?.transform).toEqual({
+			resize: true,
+			turnAndFlip: false,
+			aspectLock: false,
 		});
 		expect(summaries.get("polyline")).not.toHaveProperty("transform");
 		expect(summaries.get("group")).not.toHaveProperty("transform");

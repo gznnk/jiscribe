@@ -1,10 +1,7 @@
-import { builtinObjectDocDefinitions } from "@jiscribe/doc/definitions/builtin/builtinObjectDocDefinitions";
-import { resolveDocDefinitions } from "@jiscribe/doc/definitions/resolveDocDefinitions";
 import { DocOperationError } from "@jiscribe/doc/ops/errors";
 import { routeConnectors } from "@jiscribe/doc/ops/routing";
 
 import { MIN_LAYOUT_NODES, hasLayoutScope } from "./resolveLayoutScope";
-import type { CanvasPlugin } from "../../../../plugin/CanvasPlugin";
 import {
 	canvasToDoc,
 	canvasToStateReusing,
@@ -16,15 +13,12 @@ import {
 } from "../../../../states/objects/base/ParentState";
 import { isConnectorState } from "../../../../states/objects/connector/ConnectorState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
-import type { CanvasRegistries } from "../../../registries/CanvasRegistries";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
 import { reconcileConnectorVertices } from "../../../utils/reconcileConnectorVertices";
 import type { ExecutableCommand } from "../../CommandTypes";
 
 export const ROUTE_CONNECTORS_COMMAND_ID = "routeConnectors";
-
-type ReadDocDefinitions = () => ReturnType<typeof resolveDocDefinitions>;
 
 /**
  * Whether there may be a connector to redraw, answered without measuring or routing
@@ -66,7 +60,6 @@ const hasRouteScope = (
 const executeRouteConnectors = (
 	state: CanvasControllerState,
 	registries: ICanvasRegistries,
-	readDocDefinitions: ReadDocDefinitions,
 ): CanvasControllerState => {
 	const selectedIds = state.selection.objectIds;
 	const referenceDoc = canvasToDoc(state, registries.objectMapper);
@@ -78,7 +71,7 @@ const executeRouteConnectors = (
 		({ connectorIds } = routeConnectors(
 			routedDoc,
 			selectedIds.length > 0 ? selectedIds : undefined,
-			readDocDefinitions(),
+			registries.docDefinitions,
 		));
 	} catch (error) {
 		// Thrown while building an end (an auto-height shape read as height 0), before
@@ -155,43 +148,18 @@ const executeRouteConnectors = (
 
 /**
  * The command redrawing connectors around shapes that stay put: every connector with
- * nothing selected, or what the selection stands for (routeConnectors' `ids`).
- *
- * Per-canvas, as the op needs a document type table the registries do not hold.
- * Called before the plugins' object types are applied, so `objectMapper` carries the
- * built-ins this canvas maps and nothing else: a built-in it leaves out may be supplied
- * by a plugin, and listing it as well would be a duplicate type. The table is resolved
- * on the first run, so that a colliding plugin is still reported by
- * createCanvasRegistries' own check.
- *
- * @param registries - `objectMapper` is read here, once
- * @param plugins - The canvas's plugins, whose object types join the table
+ * nothing selected, or what the selection stands for (routeConnectors' `ids`), against
+ * the canvas's own type table (`ICanvasRegistries.docDefinitions`).
  */
-export const createRouteConnectorsCommand = (
-	registries: Pick<CanvasRegistries, "objectMapper">,
-	plugins: readonly CanvasPlugin[] | undefined,
-): ExecutableCommand => {
-	const presetDefinitions = Object.fromEntries(
-		Object.entries(builtinObjectDocDefinitions).filter(([type]) =>
-			registries.objectMapper.hasType(type),
-		),
-	);
-	let docDefinitions: ReturnType<ReadDocDefinitions> | undefined;
-	const readDocDefinitions: ReadDocDefinitions = () => {
-		docDefinitions ??= resolveDocDefinitions({ presetDefinitions, plugins });
-		return docDefinitions;
-	};
-	return {
-		id: ROUTE_CONNECTORS_COMMAND_ID,
-		label: {
-			en: "Redraw lines only (shapes stay put)",
-			ja: "線だけ引き直す（図形は動かしません）",
-		},
-		busyLabel: { en: "Redrawing lines…", ja: "線を引き直しています…" },
-		category: "arrange",
-		canExecute: (state, canvasRegistries) =>
-			state.mode.kind !== "textEdit" && hasRouteScope(state, canvasRegistries),
-		execute: (state, canvasRegistries) =>
-			executeRouteConnectors(state, canvasRegistries, readDocDefinitions),
-	};
+export const RouteConnectorsCommand: ExecutableCommand = {
+	id: ROUTE_CONNECTORS_COMMAND_ID,
+	label: {
+		en: "Redraw lines only (shapes stay put)",
+		ja: "線だけ引き直す（図形は動かしません）",
+	},
+	busyLabel: { en: "Redrawing lines…", ja: "線を引き直しています…" },
+	category: "arrange",
+	canExecute: (state, registries) =>
+		state.mode.kind !== "textEdit" && hasRouteScope(state, registries),
+	execute: executeRouteConnectors,
 };

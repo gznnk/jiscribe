@@ -40,6 +40,7 @@ const loaded: CanvasControllerState = {
 const dragAction = (
 	type: "dragStart" | "drag" | "dragEnd",
 	dx: number,
+	targetId = DRAGGED_ID,
 ): CanvasAction =>
 	({
 		type: "GESTURE",
@@ -48,7 +49,7 @@ const dragAction = (
 			button: 0,
 			pointerType: "mouse",
 			targetKind: "object",
-			targetId: DRAGGED_ID,
+			targetId,
 			start: { x: 20, y: 20 },
 			last: { x: 20 + dx, y: 20 },
 			clientLast: { x: 20 + dx, y: 20 },
@@ -76,5 +77,68 @@ describe("canvasReducer: one transition on 2000 shapes in 100 groups", () => {
 
 	bench("a nudge of a grouped shape (command)", () => {
 		reducer(loaded, { type: "COMMAND", commandId: "move-right" });
+	});
+});
+
+const FLOW_CHILD_COUNT = 100;
+const FLOW_ID = "flow";
+
+/** The grid of groups above, and a flow holding 100 rects and figures, alternating. */
+const buildFlowDoc = (): CanvasDoc =>
+	({
+		version: 1,
+		root: [
+			...buildDoc().root,
+			{
+				id: FLOW_ID,
+				type: "flow",
+				x: 0,
+				y: 1000,
+				width: 400,
+				children: Array.from({ length: FLOW_CHILD_COUNT }, (_, index) =>
+					index % 2 === 0
+						? {
+								id: `c-${index}`,
+								type: "rect",
+								x: 24 + (index % 7) * 10,
+								y: 0,
+								width: 80,
+								height: 40,
+							}
+						: {
+								id: `c-${index}`,
+								type: "group",
+								children: [0, 1].map((memberIndex) => ({
+									id: `c-${index}-${memberIndex}`,
+									type: "rect",
+									x: 24 + memberIndex * 50,
+									y: memberIndex * 10,
+									width: 40,
+									height: 40,
+								})),
+							},
+				),
+			},
+		],
+	}) as unknown as CanvasDoc;
+
+const flowLoaded: CanvasControllerState = {
+	...createInitialControllerState(buildFlowDoc(), registries),
+	selection: { objectIds: [FLOW_ID], part: null },
+};
+const flowStarted = reducer(flowLoaded, dragAction("dragStart", 5, FLOW_ID));
+const flowDragged = reducer(flowStarted, dragAction("drag", 30, FLOW_ID));
+
+// The flow's placement step skips every move-drag frame and lays the flow out
+// on the release, where its children have moved with it and nothing changes.
+describe("canvasReducer: one transition on the grid and a flow of 100 children", () => {
+	let frameDx = 30;
+	bench("a move-drag frame of the flow", () => {
+		frameDx = frameDx === 30 ? 31 : 30;
+		reducer(flowDragged, dragAction("drag", frameDx, FLOW_ID));
+	});
+
+	bench("the release of that move drag", () => {
+		reducer(flowDragged, dragAction("dragEnd", 30, FLOW_ID));
 	});
 });

@@ -6,6 +6,7 @@ import type { GroupState } from "../../../../states/objects/primitives/group/Gro
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
 import { readAllowedSelectionTransforms } from "../../../utils/readAllowedSelectionTransforms";
+import { readSelectionFreedom } from "../../../utils/readSelectionFreedom";
 import { collectOutlinedPartRegions } from "../../utils/collectOutlinedPartRegions";
 import type { SelectionDragKind } from "../../utils/readSelectionDragKind";
 import { resolveTransformHandles } from "../ObjectTransformHandlesRegistry";
@@ -82,6 +83,15 @@ const TransformControlsLayerComponent: React.FC<
 
 	// No selection, or multiple selection: do not render controls
 	if (selectedIds.length === 0) {
+		return null;
+	}
+
+	// A selection its parent places and sizes (a text in a flow), or one holding a
+	// flow's child among other objects, takes no transform at all
+	// (readSelectionFreedom); a lone child that may be resized and turned keeps the
+	// handles its type declares.
+	const freedom = readSelectionFreedom(selectedIds, objects);
+	if (!freedom.resize && !freedom.rotate) {
 		return null;
 	}
 

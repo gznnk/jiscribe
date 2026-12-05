@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { connectorLabelToState } from "../../../../states/objects/connector/ConnectorMapper";
 import { isValidConnectorState } from "../../../../states/objects/connector/validateConnectorState";
+import { isValidFlowState } from "../../../../states/objects/primitives/flow/validateFlowState";
 import { isValidGroupState } from "../../../../states/objects/primitives/group/validateGroupState";
 import { isValidRectState } from "../../../../states/objects/primitives/rect/validateRectState";
+import type { ObjectMapperRegistry } from "../../../../states/registry/ObjectMapperRegistry";
 import { createObjectStateValidatorRegistry } from "../../../../states/registry/ObjectStateValidatorRegistry";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { isClipboardData as isClipboardDataRaw } from "../ClipboardData";
@@ -388,6 +390,97 @@ describe("isClipboardData", () => {
 		it("is false when an object is neither a root nor listed by a group", () => {
 			const data = baseClipboard({ r1: rect("r1"), r2: rect("r2") }, ["r1"]);
 			expect(isClipboardData(data)).toBe(false);
+		});
+	});
+
+	describe("where a flow and what it holds may sit", () => {
+		const flow = (id: string, childIds: string[]) => ({
+			id,
+			type: "flow",
+			cx: 100,
+			cy: 50,
+			width: 200,
+			height: 100,
+			minWidth: 88,
+			childIds,
+		});
+		/** A type whose body is source the shape draws (`features.text: "source"`), as markdown. */
+		const sourceShape = (id: string) => ({ ...rect(id), type: "source-shape" });
+		const mapperWithSourceShape: ObjectMapperRegistry = Object.assign(
+			Object.create(objectMapper) as ObjectMapperRegistry,
+			{
+				getFeatures: (type: string) =>
+					type === "source-shape"
+						? { ...objectMapper.getFeatures("rect"), text: "source" }
+						: objectMapper.getFeatures(type),
+			},
+		);
+		const isClipboardDataWithSourceShape = (value: unknown): boolean =>
+			isClipboardDataRaw(
+				value,
+				objectStateValidatorRegistry,
+				mapperWithSourceShape,
+			);
+
+		beforeEach(() => {
+			objectStateValidatorRegistry.register("flow", isValidFlowState);
+			objectStateValidatorRegistry.register("source-shape", () => true);
+		});
+
+		it("is true for a flow at a root, holding a group", () => {
+			const objects = {
+				f1: flow("f1", ["g1"]),
+				g1: { ...group("g1", ["r1", "r2"]), parentId: "f1" },
+				r1: { ...rect("r1"), parentId: "g1" },
+				r2: { ...rect("r2"), parentId: "g1" },
+			};
+			expect(isClipboardData(baseClipboard(objects, ["f1"]))).toBe(true);
+		});
+
+		it.each([
+			["narrower than the narrowest a flow may be", { width: 70 }],
+			[
+				"whose padding leaves too little room between its sides",
+				{ padding: 30, width: 90, minWidth: 100 },
+			],
+			["whose minWidth is not the one its padding gives", { minWidth: 40 }],
+		])("is false for a flow %s", (_label, override) => {
+			const objects = { f1: { ...flow("f1", []), ...override } };
+			expect(isClipboardData(baseClipboard(objects, ["f1"]))).toBe(false);
+		});
+
+		it("is false for a flow inside a group", () => {
+			const objects = {
+				g1: group("g1", ["f1", "r1"]),
+				f1: { ...flow("f1", []), parentId: "g1" },
+				r1: { ...rect("r1"), parentId: "g1" },
+			};
+			expect(isClipboardData(baseClipboard(objects, ["g1"]))).toBe(false);
+		});
+
+		it("is false for a flow inside a flow", () => {
+			const objects = {
+				f1: flow("f1", ["f2"]),
+				f2: { ...flow("f2", []), parentId: "f1" },
+			};
+			expect(isClipboardData(baseClipboard(objects, ["f1"]))).toBe(false);
+		});
+
+		it("is false for a source-drawn type anywhere in a flow, and true outside one", () => {
+			const inFigure = {
+				f1: flow("f1", ["g1"]),
+				g1: { ...group("g1", ["s1", "r1"]), parentId: "f1" },
+				s1: { ...sourceShape("s1"), parentId: "g1" },
+				r1: { ...rect("r1"), parentId: "g1" },
+			};
+			expect(
+				isClipboardDataWithSourceShape(baseClipboard(inFigure, ["f1"])),
+			).toBe(false);
+			expect(
+				isClipboardDataWithSourceShape(
+					baseClipboard({ s1: sourceShape("s1") }, ["s1"]),
+				),
+			).toBe(true);
 		});
 	});
 });

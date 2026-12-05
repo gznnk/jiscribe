@@ -1,5 +1,11 @@
 import { DocOperationError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
+import {
+	collectFlowMembers,
+	FLOW_MEMBER_REASON,
+	isFlowObject,
+	rejectFlowMembers,
+} from "./utils/flowMembers";
 import { createIdAllocator } from "./utils/ids";
 import {
 	collectObjectIds,
@@ -46,6 +52,28 @@ const findHoldingGroup = (
 	return visit(doc.root);
 };
 
+/**
+ * Refuse the objects among `locations` that are flows or sit anywhere below one: a flow
+ * stays at the root, and what it holds cannot change groups yet.
+ */
+const rejectFlowsAndMembers = (
+	doc: CanvasDoc,
+	locations: readonly ObjectLocation[],
+	definitions: DocDefinitions,
+): void => {
+	rejectIds(
+		locations
+			.filter(({ object }) => isFlowObject(object, definitions))
+			.map(({ object }) => object.id),
+		"is a flow, which sits at the root and cannot go into a group",
+	);
+	rejectFlowMembers(
+		locations.map(({ object }) => object.id),
+		collectFlowMembers(doc, definitions),
+		FLOW_MEMBER_REASON,
+	);
+};
+
 export type GroupObjectsResult = {
 	/** The id assigned to the new group, `group-N` unique across the root tree. */
 	groupId: string;
@@ -73,7 +101,8 @@ export type GroupObjectsResult = {
  * @param definitions - Type table deciding which objects' children the lookup descends into
  * @returns The new group's id and the groups the grouping dissolved
  * @throws {@link DocOperationError} for fewer than 2 distinct ids, an id that is missing, a
- *   connector, or a set spread across different parents — before anything is moved
+ *   flow or an object anywhere below one, a connector, or a set spread across different
+ *   parents — before anything is moved
  */
 export const groupObjects = (
 	doc: CanvasDoc,
@@ -88,6 +117,7 @@ export const groupObjects = (
 		);
 	}
 	const locations = requireObjects(doc, distinctIds, definitions);
+	rejectFlowsAndMembers(doc, locations, definitions);
 
 	const connectorIds = locations
 		.filter(({ object }) => isConnectorObject(object))
@@ -133,7 +163,8 @@ export const groupObjects = (
  * @param id - Id of the group to dissolve; must exist and be a group
  * @param definitions - Type table deciding which objects' children the lookup descends into
  * @returns The ids released, in drawing order
- * @throws {@link DocOperationError} when the id is missing or is not a group
+ * @throws {@link DocOperationError} when the id is missing, is not a group, or sits
+ *   anywhere below a flow
  */
 export const dissolveGroup = (
 	doc: CanvasDoc,
@@ -141,6 +172,11 @@ export const dissolveGroup = (
 	definitions: DocDefinitions,
 ): string[] => {
 	const { siblings, index, children } = requireGroup(doc, id, definitions);
+	rejectFlowMembers(
+		[id],
+		collectFlowMembers(doc, definitions),
+		FLOW_MEMBER_REASON,
+	);
 	siblings.splice(index, 1, ...children);
 	return children.map((child) => child.id);
 };
@@ -162,7 +198,7 @@ export const dissolveGroup = (
  * @param definitions - Type table deciding which objects' children the lookup descends into
  * @returns The ids released, in the order their groups were given, each listed once
  * @throws {@link DocOperationError} before dissolving anything, identified as `ids[i] (id)`:
- *   when an id is missing or is not a group
+ *   when an id is missing, is not a group, or sits anywhere below a flow
  */
 export const dissolveGroups = (
 	doc: CanvasDoc,
@@ -170,10 +206,12 @@ export const dissolveGroups = (
 	definitions: DocDefinitions,
 ): string[] => {
 	const dissolvedIds = new Set(ids);
+	const flowMembers = collectFlowMembers(doc, definitions);
 	// Check every group first: a mid-way failure would leave part of the batch broken up.
 	for (const id of dissolvedIds) {
 		try {
 			requireGroup(doc, id, definitions);
+			rejectFlowMembers([id], flowMembers, FLOW_MEMBER_REASON);
 		} catch (error) {
 			// Reported against the caller's own array, which a repeated id makes wider than the set.
 			throw batchItemError("ids", ids.indexOf(id), id, error);
@@ -210,13 +248,16 @@ export type AddObjectsToGroupResult = {
  * leaves with a single member is dissolved, the way a deletion does.
  *
  * @param doc - Mutated in place: the objects are lifted out of wherever they sat
- * @param groupId - Target group; must exist and be a group
+ * @param groupId - Target group; must exist, be a group, and not sit below a flow (a flow
+ *   is not a group, so it is refused as one)
  * @param ids - Ids to move in; each must exist and be neither a connector (it follows the
- *   objects it joins), nor the target group, nor a group containing the target
+ *   objects it joins), nor the target group, nor a group containing the target, nor a flow
+ *   or an object anywhere below one
  * @param definitions - Type table deciding which objects' children the lookup descends into
  * @returns The groups the move dropped and the groups it dissolved
- * @throws {@link DocOperationError} for a missing target, an id that does not exist, a
- *   connector, or a move that would put the group inside itself — before anything moves
+ * @throws {@link DocOperationError} for a missing target or one below a flow, an id that
+ *   does not exist, a flow or an object below one, a connector, or a move that would put
+ *   the group inside itself — before anything moves
  */
 export const addObjectsToGroup = (
 	doc: CanvasDoc,
@@ -227,6 +268,12 @@ export const addObjectsToGroup = (
 	const group = requireGroup(doc, groupId, definitions);
 	// A repeated id would splice the same object twice and take a bystander with it.
 	const locations = requireObjects(doc, [...new Set(ids)], definitions);
+	rejectFlowMembers(
+		[groupId],
+		collectFlowMembers(doc, definitions),
+		FLOW_MEMBER_REASON,
+	);
+	rejectFlowsAndMembers(doc, locations, definitions);
 
 	rejectIds(
 		locations
@@ -271,11 +318,11 @@ export type RemoveObjectsFromGroupResult = {
  * member out the same thing as ungrouping, and one left with a single member is dissolved.
  *
  * @param doc - Mutated in place
- * @param ids - Ids to take out; each must exist and sit inside a group
+ * @param ids - Ids to take out; each must exist and sit inside a group, and not below a flow
  * @param definitions - Type table deciding which objects' children the lookup descends into
  * @returns What left the group, and which groups that emptied or dissolved
- * @throws {@link DocOperationError} for a missing id or an object that is not in a group —
- *   before anything moves
+ * @throws {@link DocOperationError} for a missing id, an object that is not in a group, or
+ *   one below a flow — before anything moves
  */
 export const removeObjectsFromGroup = (
 	doc: CanvasDoc,
@@ -284,6 +331,11 @@ export const removeObjectsFromGroup = (
 ): RemoveObjectsFromGroupResult => {
 	// A repeated id would splice the same object twice and take a bystander with it.
 	const locations = requireObjects(doc, [...new Set(ids)], definitions);
+	rejectFlowMembers(
+		locations.map(({ object }) => object.id),
+		collectFlowMembers(doc, definitions),
+		FLOW_MEMBER_REASON,
+	);
 	const holders = locations.map(({ object }) => ({
 		object,
 		holder: findHoldingGroup(doc, object.id, definitions),

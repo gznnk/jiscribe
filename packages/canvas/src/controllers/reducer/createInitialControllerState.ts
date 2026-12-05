@@ -1,4 +1,5 @@
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import { layoutFlows } from "@jiscribe/doc/rules/flow/layoutFlows";
 
 import type { Viewport } from "../../rendering/Viewport";
 import { canvasToState } from "../../states/canvas/CanvasMapper";
@@ -58,8 +59,11 @@ export const createInitialControllerState = (
 	initialSidebars?: CanvasInitialSidebars,
 ): CanvasControllerState => {
 	const seededChromeSidebars = seedChromeSidebars(initialSidebars);
+	// Laid out on the way in, the host's doc left as it is: what a flow decides is
+	// the reader's to work out (layoutFlows), and the history entry below keeps the
+	// doc the host passed.
 	const baseState = canvasToState(
-		initialDoc,
+		layoutFlows(initialDoc, registries.docDefinitions),
 		registries.objectMapper,
 		registries.objectContentResizer,
 	);

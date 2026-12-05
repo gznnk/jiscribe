@@ -42,7 +42,7 @@
 履歴の記録）の前に、これを呼ぶ。
 
 確定は段を種別ごとに、`SETTLE_KINDS`（`settleKinds.ts`）の順に走らせる:
-`structure` → `content` → `frame` → `dependents` → `view`。ある種別の段は全部、次の種別の
+`structure` → `content` → `frame` → `placement` → `dependents` → `view`。ある種別の段は全部、次の種別の
 前に走る。同じ種別の中では、段は互いの結果に頼らない。中核は `content` の段
 （`reconcileObjectContentSizes`）と `view` の段（`reconcileSelection`）を登録し、図形の型は
 `ObjectTypeDefinition.settleSteps` で自分の段を登録する（group の `structure` の段は、
@@ -50,14 +50,18 @@
 位置に入れる。group の `frame` の段は、遷移が書き換えた・足した・消した・親を変えた図形の
 上にある group の外枠を、子に合わせる。コネクターの `dependents` の段は、`commitVersion` を
 進めた遷移で頂点を揃える）。ドラッグが動かしている図形の上の group の外枠は、
-離すまで待つ（`groupFrameSettleStep`）。`frame` と `dependents` の間で、
+離すまで待つ（`groupFrameSettleStep`）。`placement` の種別は、位置を親が決める子を、箱と外枠が
+決まった後に置く。flow の段（`flowPlacementSettleStep`）が、遷移が及んだ flow の子を積み、
+flow の高さを書く。flow が抱えるもののドラッグ（移動と、子や図の中の図形のリサイズ・回転）の
+途中のフレームでは積まず、離したときに積む。flow 自身の幅のリサイズは、フレームごとに積む。`placement` と `dependents` の間で、
 ドラッグが開いていないか、遷移が `commitVersion` を進めていれば、copy-on-write の objects を
 素の一覧に直す。
 
 遷移が確定に渡すのは、比べる相手の state（既定は遷移の始まりの state）と、web フォントが
 届いたとき（`REMEASURE_TEXT`）の強制の測り直しだけ。文書を丸ごと採り入れる場面（最初の
-表示・`LOAD_DOCUMENT`・`SYNC_EXTERNAL`）は確定を通さない。そこで導く値は mapper が導き、
-履歴のエントリは host が渡した doc そのものになる。undo・redo・履歴の巻き戻しは確定を
+表示・`LOAD_DOCUMENT`・`SYNC_EXTERNAL`）は確定を通さない。そこで導く値は mapper が導き
+（mapper に渡す前に、文書の flow を `layoutFlows` で積む）、履歴のエントリは host が渡した
+doc そのものになる。積まれていない flow を持つ文書を開いただけでは、保存を求めない。undo・redo・履歴の巻き戻しは確定を
 通るが、group の `structure` の段だけは何もしない。履歴の 1 件を丸ごと採り入れた遷移で、
 そこにある子 1 個の group も記録された文書の一部だからである。段の見分け方は
 `groupStructureSettleStep` にある。

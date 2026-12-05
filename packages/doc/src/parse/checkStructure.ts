@@ -10,6 +10,7 @@ import { CANVAS_DOC_KEYS } from "../model/canvas/CanvasDoc";
 import { VIEW_DOC_KEYS, VIEW_PADDING_KEYS } from "../model/canvas/ViewDoc";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
 import type { ObjectDocValidatorRegistry } from "../registries/ObjectDocValidatorRegistry";
+import { isFlowDoc } from "../rules/flow/flowPlacement";
 import { validateViewDoc } from "../validators/canvas/validateViewDoc";
 import { validateMetaFields } from "../validators/fieldGroups/validateMetaFields";
 
@@ -53,11 +54,54 @@ export type StructureValidationResult = {
 	unknownKeyRemovals: UnknownKeyRemoval[];
 };
 
+/** Where in the tree an object sits, as the rules about where a type may sit read it. */
+type NodePlace = {
+	/** Directly in `root`, the one place a flow may sit. */
+	isAtRoot: boolean;
+	/** Below a flow, at any depth. */
+	isInFlow: boolean;
+};
+
+/**
+ * Where a type may not sit, given where it is: a flow anywhere but the root, and in a
+ * flow's subtree a type whose body is source drawn by the shape itself
+ * (`features.text: "source"`), whose height the document layer cannot measure to stack
+ * it (see supportsAutoHeight).
+ */
+const validateNodePlace = (
+	o: Record<string, unknown>,
+	path: string,
+	place: NodePlace,
+	registry: ObjectDocValidatorRegistry,
+): SemanticDiagnostic[] => {
+	const type = o.type as string;
+	if (!place.isAtRoot && isFlowDoc({ type })) {
+		return [
+			{
+				path,
+				message: `${type} must be a top-level entry of 'root', not inside another object's children`,
+				severity: "error",
+			},
+		];
+	}
+	if (place.isInFlow && registry.getFeatures(type)?.text === "source") {
+		return [
+			{
+				path,
+				message: `${type} cannot sit inside a flow, at any depth: its body is drawn from source whose height the document cannot measure to stack it`,
+				severity: "error",
+			},
+		];
+	}
+	return [];
+};
+
 function validateObjectNode(
 	obj: unknown,
 	path: string,
 	registry: ObjectDocValidatorRegistry,
 	unknownKeyRemovals: UnknownKeyRemoval[],
+	place: NodePlace,
 ): SemanticDiagnostic[] {
 	if (!isObject(obj)) {
 		return [{ path, message: "must be an object", severity: "error" }];
@@ -98,6 +142,8 @@ function validateObjectNode(
 		return errors;
 	}
 
+	errors.push(...validateNodePlace(o, path, place, registry));
+
 	// A field every type carries, so it is checked here rather than by any one of
 	// them. Reached only for a registered type: an opaque object is never looked into.
 	errors.push(...validateMetaFields(o.meta, `${path}.meta`));
@@ -134,7 +180,11 @@ function validateObjectNode(
 			});
 		} else {
 			// An empty group is not corruption: settleGroupTree drops it with a warning
-			// once the document is known to load.
+			// once the document is known to load. An empty flow is a flow.
+			const childPlace: NodePlace = {
+				isAtRoot: false,
+				isInFlow: place.isInFlow || isFlowDoc({ type: o.type }),
+			};
 			(o.children as unknown[]).forEach((child, i) => {
 				const childPath = `${path}.children[${i}]`;
 				// Invariant: connectors live only directly under root; they cannot be any object's child.
@@ -150,7 +200,13 @@ function validateObjectNode(
 					});
 				}
 				errors.push(
-					...validateObjectNode(child, childPath, registry, unknownKeyRemovals),
+					...validateObjectNode(
+						child,
+						childPath,
+						registry,
+						unknownKeyRemovals,
+						childPlace,
+					),
 				);
 			});
 		}
@@ -164,7 +220,10 @@ function validateObjectNode(
  * the legacy top-level `connectors` field, the `$schema` pointer, the canvas
  * surface color, the `view` declaration, the document's and each object's `meta`, and each entry in
  * `root` (delegating per-type checks to the registry and recursing into the
- * children of the types declaring them, ObjectFeatures.children). Every name the
+ * children of the types declaring them, ObjectFeatures.children, where a flow may
+ * sit at the root only and a flow's subtree holds no connector and no
+ * `features.text: "source"` type). Where a flow's children lie is not checked: a
+ * reader lays them out (layoutFlows). Every name the
  * frame does not hold — at the root, in `view` and in `view.padding` — is reported
  * as a warning and asked to be removed, the way the registry reports one an
  * object's type does not hold.
@@ -304,7 +363,10 @@ export function checkStructure(
 		// validateConnectorDoc).
 		(d.root as unknown[]).forEach((obj, i) => {
 			errors.push(
-				...validateObjectNode(obj, `root[${i}]`, registry, unknownKeyRemovals),
+				...validateObjectNode(obj, `root[${i}]`, registry, unknownKeyRemovals, {
+					isAtRoot: true,
+					isInFlow: false,
+				}),
 			);
 		});
 	}
