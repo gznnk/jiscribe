@@ -91,7 +91,7 @@ handler is a router delegating to sub-handlers inside its own folder.
 | Handler group | Target                                                                                                              | Main files                                                                                                                                                                                       |
 | ------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `canvas/`     | The entire canvas (empty-space drag = range selection, pan, zoom)                                                   | `CanvasEventHandler.ts`                                                                                                                                                                          |
-| `controls/`   | Transform controls (resize, rotate, vertex, connection)                                                             | `ControlEventHandler.ts` (router; the strategy order is in `initializeGestureHandlerRegistry.ts`), `transform/`, `vertex/`, `connection/`                                                        |
+| `controls/`   | Transform controls (resize, rotate, vertex, connection) and a flow's "+"                                            | `ControlEventHandler.ts` (router; the strategy order is in `initializeGestureHandlerRegistry.ts`), `transform/`, `vertex/`, `connection/`, `flow/`                                               |
 | `menu/`       | Menu UI (toolbar, context menu, ObjectMenu, properties panel, stencil library, and so on)                           | `MenuEventHandler.ts` (router; `MENU_HANDLERS` in the same file is the source of truth for its sub-handlers), `ToolbarHandler.ts`, `ObjectMenuHandler.ts`, `PropertyPanelHandler.ts`, and others |
 | `objects/`    | Shapes and connectors themselves (move, select, launch text editing, drag a connector label or one of its segments) | `ObjectEventHandler.ts`, `ConnectorEventHandler.ts` (router; `CONNECTOR_HANDLERS` in the same file is the source of truth for its sub-handlers), `ConnectorClickHandler.ts`, and others          |
 
@@ -149,6 +149,24 @@ selection holding one among other objects: its drag stays `"inert"` (`ObjectEven
 the arrow keys and the position fields are withheld. The transform frame of a text in a flow
 offers no handle; a figure's offers the bottom handle alone, its height being the one thing
 the flow leaves it. What a figure holds moves and transforms as anywhere.
+
+A flow that is the sole selection shows a "+" just outside its left edge at each place a
+child can be put in (`calcFlowInsertSlots` of the document layer; drawn by
+`FlowInsertControlsLayer`, hidden during a text edit or any drag). It is a control whose
+`data-id` is the flow's id and whose `data-action` is `flow-insert:<index>`, the place in
+`childIds` (`gestures/handlers/controls/flow/flowInsertControlAction.ts` builds and reads
+it), routed to the static strategy `FlowInsertHandler` rather than through the plugins'
+`selection:` namespace. A click on it changes no selection and opens the context menu
+with `contextMenuPosition.flowInsert` set, which then lists only Paragraph and Figure (the
+types the canvas registers); a drag from it stays `"inert"`. A menu item carries
+`flow-insert:<childType>` in the `menu` grammar, and `ContextMenuHandler` inserts at the
+place the open menu holds, after checking it still exists (`insertFlowChild`). A figure
+is committed and selected at once. A paragraph is inserted without a commit and its
+editor opened, the draft marked `uncommittedInsertion`: the edit's commit records the
+insertion and the text as one history entry, the way a connector label created by a
+double click is recorded with its first text, and an edit ending empty or cancelled
+takes the paragraph out again (`removeUncommittedInsertion`), recording nothing and
+selecting the flow unless the press that ended it selected something else.
 
 `inertialScrolling` is the fling's counterpart and deliberately a separate field: no pointer is down
 and no drag is open during a fling, so folding it into `drag` would break its opening and

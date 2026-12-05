@@ -86,7 +86,7 @@
 | ハンドラ群  | 対象                                                                                                | 主なファイル                                                                                                                                                     |
 | ----------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `canvas/`   | キャンバス全体（空白ドラッグ＝範囲選択、パン、ズーム）                                              | `CanvasEventHandler.ts`                                                                                                                                          |
-| `controls/` | 変形コントロール（リサイズ・回転・頂点・接続）                                                      | `ControlEventHandler.ts`（ルーター。ストラテジの並びは `initializeGestureHandlerRegistry.ts`）, `transform/`, `vertex/`, `connection/`                           |
+| `controls/` | 変形コントロール（リサイズ・回転・頂点・接続）と flow の「＋」                                      | `ControlEventHandler.ts`（ルーター。ストラテジの並びは `initializeGestureHandlerRegistry.ts`）, `transform/`, `vertex/`, `connection/`, `flow/`                  |
 | `menu/`     | メニュー系 UI（ツールバー・コンテキストメニュー・ObjectMenu・プロパティパネル・図形ライブラリなど） | `MenuEventHandler.ts`（ルーター。サブハンドラの正本は同ファイルの `MENU_HANDLERS`）, `ToolbarHandler.ts`, `ObjectMenuHandler.ts`, `PropertyPanelHandler.ts` ほか |
 | `objects/`  | 図形・コネクター本体（移動・選択・テキスト編集起動・ラベル移動・線分移動）                          | `ObjectEventHandler.ts`, `ConnectorEventHandler.ts`（ルーター。サブハンドラの正本は同ファイルの `CONNECTOR_HANDLERS`）, `ConnectorClickHandler.ts` ほか          |
 
@@ -137,6 +137,22 @@ ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のド�
 `"inert"` のまま（`ObjectEventHandler`）で、矢印キーと位置の欄も効かない。flow の text の
 変形の枠はハンドルを出さず、figure の枠は下辺のハンドルだけを出す（flow が figure に残すのは
 高さだけ）。figure が持つ図形は、どこにあるときとも同じに動かし、変形できる。
+
+flow だけを選んでいる間は、子を入れられる位置ごとに、左端のすぐ外に「＋」が出る（位置は
+ドキュメント層の `calcFlowInsertSlots`。描くのは `FlowInsertControlsLayer` で、テキスト編集中と
+ドラッグ中は隠れる）。これはコントロールで、`data-id` は flow の id、`data-action` は
+`childIds` 上の位置を表す `flow-insert:<index>`（組み立てと読み取りは
+`gestures/handlers/controls/flow/flowInsertControlAction.ts`）。プラグインの `selection:` 名前空間は
+通らず、静的なストラテジ `FlowInsertHandler` に届く。クリックしても選択は変わらず、
+`contextMenuPosition.flowInsert` を付けてコンテキストメニューを開く。このときメニューは
+「段落」と「図」（キャンバスが登録している型）だけを並べる。「＋」からのドラッグは `"inert"` の
+まま。メニュー項目は `menu` の文法の `flow-insert:<childType>` を持ち、`ContextMenuHandler` が
+開いているメニューの位置がまだあるか確かめてから挿入する（`insertFlowChild`）。図はその場で
+確定して選択する。段落は確定せずに入れて編集を開き、下書きに `uncommittedInsertion` を付ける。
+編集の確定が挿入と文字を 1 つの履歴にまとめて記録する（ダブルクリックで作ったコネクターの
+ラベルが最初の文字と一緒に記録されるのと同じ）。空のまま終わった編集と取り消した編集は段落を
+取り除き（`removeUncommittedInsertion`）、何も記録しない。そのとき flow を選び直すが、編集を
+終わらせた押下が別のものを選んだときはそちらが勝つ。
 
 滑走側の対になるのが `inertialScrolling` で、あえて別フィールドにしている。滑走中はポインタが下りて
 おらずドラッグも開いていないため、`drag` に混ぜると `dragStart` / `dragEnd` で対になって開閉する

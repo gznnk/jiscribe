@@ -115,6 +115,10 @@ export const defaultCanvasMessages: CanvasMessages = {
 		"Failed to write to the clipboard. Paste inside the app is still available.",
 	exportImageError: "Failed to export the image.",
 
+	flowInsertHere: "Insert here",
+	flowInsertParagraph: "Paragraph",
+	flowInsertFigure: "Figure",
+
 	colorPickerAuto: "Auto",
 	colorPickerAutoTitle: "Auto (follows theme)",
 	colorPickerCssColorPlaceholder: "CSS color",

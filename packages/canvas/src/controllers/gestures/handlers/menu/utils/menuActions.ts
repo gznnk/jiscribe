@@ -1,3 +1,7 @@
+import {
+	FLOW_INSERT_CHILD_TYPES,
+	type FlowInsertChildType,
+} from "./insertFlowChild";
 import type { DocumentProperty } from "../../../../reducer/CanvasActions";
 
 /**
@@ -15,6 +19,9 @@ import type { DocumentProperty } from "../../../../reducer/CanvasActions";
  *   on the event (`inputValue`) rather than in the action
  * - `doc:{property}:{value}` — write one of the document's own settings
  *   (`DocumentProperty`); an empty value means null, i.e. drop the setting
+ * - `flow-insert:{childType}` — put a new child of that type (`text` / `figure`)
+ *   into the flow at the place the open context menu was opened for
+ *   (`contextMenuPosition.flowInsert`), which the action does not carry
  *
  * Writers build the strings with the functions below rather than spelling the
  * prefixes, and readers take them apart with {@link parseMenuAction}, so the
@@ -27,6 +34,7 @@ const TOGGLE_PREFIX = "toggle:";
 const SET_PREFIX = "set:";
 const SLIDER_PREFIX = "slider:";
 const DOCUMENT_PREFIX = "doc:";
+const FLOW_INSERT_PREFIX = "flow-insert:";
 
 /**
  * The action of a button that runs a command.
@@ -74,19 +82,32 @@ export const documentAction = (
 	value: string | null,
 ): string => `${DOCUMENT_PREFIX}${property}:${value ?? ""}`;
 
+/**
+ * The action of a context-menu item putting a new child into a flow.
+ *
+ * @param childType - What the item puts in; where it goes is read from the open menu (`contextMenuPosition.flowInsert`) when the press lands
+ */
+export const flowInsertAction = (childType: FlowInsertChildType): string =>
+	`${FLOW_INSERT_PREFIX}${childType}`;
+
 /** A menu action taken apart; `kind` says which grammar it followed. */
 export type MenuAction =
 	| { kind: "command"; commandId: string }
 	| { kind: "toggle"; id: string }
 	| { kind: "set"; property: string; value: string }
 	| { kind: "slider"; property: string }
-	| { kind: "doc"; property: string; value: string | null };
+	| { kind: "doc"; property: string; value: string | null }
+	| { kind: "flowInsert"; childType: FlowInsertChildType };
+
+/** Whether a string names a type a flow takes from its insertion menu. */
+const isFlowInsertChildType = (value: string): value is FlowInsertChildType =>
+	(FLOW_INSERT_CHILD_TYPES as readonly string[]).includes(value);
 
 /**
  * Reads a menu target's action back into its pieces.
  *
  * @param action - `event.targetAction`; undefined (a press on the target's body) and any string outside the grammar give null
- * @returns The pieces, or null. A `set:` or `doc:` with no second separator is null too: there is no value to write
+ * @returns The pieces, or null. A `set:` or `doc:` with no second separator is null too: there is no value to write; so is a `flow-insert:` naming a type outside FLOW_INSERT_CHILD_TYPES
  */
 export const parseMenuAction = (
 	action: string | undefined,
@@ -127,6 +148,12 @@ export const parseMenuAction = (
 	}
 	if (action.startsWith(SLIDER_PREFIX)) {
 		return { kind: "slider", property: action.slice(SLIDER_PREFIX.length) };
+	}
+	if (action.startsWith(FLOW_INSERT_PREFIX)) {
+		const childType = action.slice(FLOW_INSERT_PREFIX.length);
+		return isFlowInsertChildType(childType)
+			? { kind: "flowInsert", childType }
+			: null;
 	}
 	return null;
 };

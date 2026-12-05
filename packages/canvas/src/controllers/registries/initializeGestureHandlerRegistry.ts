@@ -3,6 +3,7 @@ import { CanvasEventHandler } from "../gestures/handlers/canvas/CanvasEventHandl
 import { ConnectionAnchorEventHandler } from "../gestures/handlers/controls/connection/ConnectionAnchorEventHandler";
 import { ConnectorVertexInsertHandler } from "../gestures/handlers/controls/connection/ConnectorVertexInsertHandler";
 import { ControlEventHandler } from "../gestures/handlers/controls/ControlEventHandler";
+import { FlowInsertHandler } from "../gestures/handlers/controls/flow/FlowInsertHandler";
 import { TransformControlHandler } from "../gestures/handlers/controls/transform/TransformControlHandler";
 import { VertexControlHandler } from "../gestures/handlers/controls/vertex/VertexControlHandler";
 import { VertexInsertHandler } from "../gestures/handlers/controls/vertex/VertexInsertHandler";
@@ -41,6 +42,7 @@ export const initializeGestureHandlerRegistry = (
 	const vertexInsertHandler = new VertexInsertHandler();
 	const connectionAnchorEventHandler = new ConnectionAnchorEventHandler();
 	const connectorVertexInsertHandler = new ConnectorVertexInsertHandler();
+	const flowInsertHandler = new FlowInsertHandler();
 	// Future: const pathControlHandler = new PathControlHandler();
 
 	// Instantiate ControlEventHandler with the strategy array.
@@ -54,6 +56,7 @@ export const initializeGestureHandlerRegistry = (
 			vertexInsertHandler,
 			connectionAnchorEventHandler,
 			connectorVertexInsertHandler,
+			flowInsertHandler,
 			// Future: pathControlHandler,
 		],
 		registries.selectionControl,

@@ -63,6 +63,23 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   flow inside another object, or anything but a text or a figure directly in a
   flow, is refused. `ObjectTypes` of `@jiscribe/doc` now lists `"flow"`.
 
+  A person adds to a flow by hand through its "+": while a flow is the sole
+  selection, a "+" sits just outside its left edge above its first child,
+  between each two and below its last (one in an empty flow; zoomed out, those
+  too close together are thinned out, and only those in view are drawn), hidden
+  during a text edit or a drag. Pressing it changes no selection and opens a
+  menu of **Paragraph** and **Figure** (the context menu, listing only the types
+  the canvas registers). Paragraph puts an empty text in at that place and opens
+  its editor; what is typed is recorded together with the insertion as one undo
+  step, and an edit left empty, or cancelled with Escape, takes the paragraph out
+  again with nothing recorded. Figure puts an empty figure of
+  `FIGURE_CREATED_HEIGHT` in and selects it, as one undo step. The places come
+  from `calcFlowInsertSlots`, beside `calcFlowLayout`. `CanvasMessageStrings` gains `flowInsertHere`,
+  `flowInsertParagraph` and `flowInsertFigure` (English and Japanese defaults).
+  On `@jiscribe/canvas/unstable`, `CanvasControllerState.contextMenuPosition`
+  takes an optional `flowInsert: { flowId, index }`, and `TextEditDraft` an
+  optional `uncommittedInsertion`.
+
 - **Making a flow and putting texts and figures in and out of one.**
   `addObject(s)` create a `flow`, given a `width` alone (`FLOW_CREATED_WIDTH`,
   720, when omitted). `DocOps.placeInFlow` puts texts and figures from the root or

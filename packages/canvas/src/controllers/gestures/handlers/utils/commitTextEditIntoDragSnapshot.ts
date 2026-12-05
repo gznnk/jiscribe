@@ -26,7 +26,8 @@ import { readOpenTextEdit } from "../../../utils/readOpenTextEdit";
  * `startSnapshot.objects` as well; left out, the next frame would put the old
  * text back. That is the owner, and whatever a commit taking its slot away
  * changed beside it through the kind's `delete` (connector ends moved by its
- * `connectPointRemap`).
+ * `connectPointRemap`); an owner the commit took out (an empty paragraph a flow's
+ * "+" put in) leaves the snapshot too.
  *
  * Only `objects` is patched; the keyPoints, bboxes and snap candidates frozen
  * beside it are not rebuilt. A commit that writes text changes none of the
@@ -60,6 +61,14 @@ export const commitTextEditIntoDragSnapshot = (
 		if (committedObject !== state.objects[objectId]) {
 			snapshotObjects[objectId] = committedObject;
 		}
+	}
+	// A paragraph a flow's "+" put in, taken out again by an empty commit
+	// (removeUncommittedInsertion).
+	if (
+		openEdit.draft.uncommittedInsertion &&
+		!(openEdit.object.id in committed.objects)
+	) {
+		delete snapshotObjects[openEdit.object.id];
 	}
 	return {
 		...committed,

@@ -7,6 +7,7 @@ import { applySlotFieldsAlongsideText } from "./applySlotFieldsAlongsideText";
 import { commitPartDeletion } from "./commitPartDeletion";
 import { NORMAL_MODE } from "./normalMode";
 import { readOpenTextEdit, type OpenTextEdit } from "./readOpenTextEdit";
+import { removeUncommittedInsertion } from "./removeUncommittedInsertion";
 import { TEXT_SLOT_PART_KIND } from "../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import type { TextStyleState } from "../../states/objects/base/TextStyleState";
@@ -39,6 +40,8 @@ function clearTextEdit(state: CanvasControllerState): CanvasControllerState {
  * commit leaving the slot non-empty, whether or not the text changed; with an
  * empty one they are dropped.
  * If nothing changes, it only closes the editing session and leaves commitVersion untouched.
+ * An object put in for the session (`TextEditDraft.uncommittedInsertion`) that the
+ * commit leaves empty is taken out instead (removeUncommittedInsertion).
  *
  * A commit that takes away a slot the type's `"textSlot"` kind held (`has`
  * true before, false after: a connector's label emptied) lands as a Delete of
@@ -60,11 +63,14 @@ function commitTextSlot(
 	const {
 		object: target,
 		textSlotId: slotId,
-		draft: { text, slotFieldsAlongsideText },
+		draft: { text, slotFieldsAlongsideText, uncommittedInsertion },
 	} = openEdit;
 	const slots = target.text;
 	const nextSlots = writeRichTextSlot(slots, slotId, text);
 	const nextText = readRichTextSlot(nextSlots, slotId);
+	if (uncommittedInsertion && isEmptyRichText(nextText)) {
+		return removeUncommittedInsertion(state, target.id);
+	}
 	// Compared after the write rather than against the draft itself, so a
 	// difference the slot cannot hold (styling on the newline between two rows)
 	// does not commit a slot that reads back unchanged.

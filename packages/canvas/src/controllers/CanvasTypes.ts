@@ -426,6 +426,29 @@ export type CanvasDrag = CanvasDragDetail & {
 	edgeScrollEnabled: boolean;
 };
 
+/** A place in a flow a child is put into: what a flow's "+" stands for. */
+export type FlowInsertTarget = {
+	/** The flow's id. */
+	flowId: string;
+	/** Where in its `childIds` the child goes: 0 before the first, `childIds.length` after the last. */
+	index: number;
+};
+
+/** Where the context menu is open, and what it is open for. */
+export type ContextMenuPosition = {
+	/** Client x of the point the menu opens at. */
+	clientX: number;
+	/** Client y of the point the menu opens at. */
+	clientY: number;
+	/**
+	 * Set when a flow's "+" opened the menu: it then offers only what can be put into
+	 * the flow at this place (ContextMenu), and the item chosen inserts there
+	 * (ContextMenuHandler). Absent = the canvas's own menu, opened by a right click
+	 * or a long press.
+	 */
+	flowInsert?: FlowInsertTarget;
+};
+
 /**
  * The open text-editing session's draft. What is being edited is `selection`,
  * not named here (see {@link CanvasMode}).
@@ -463,6 +486,14 @@ export type TextEditDraft = {
 	slotFieldsAlongsideText?: Readonly<
 		Record<string, NonNullable<unknown> | null>
 	> & { readonly text?: never };
+	/**
+	 * True when the edited object was put in for this session and has reached no
+	 * history entry yet: the paragraph a flow's "+" inserts (insertFlowChild). A
+	 * commit leaving it empty and every cancel take it out again
+	 * (removeUncommittedInsertion); a commit leaving text records it together with
+	 * the text, as one entry. Absent = an object that was there before the session.
+	 */
+	uncommittedInsertion?: true;
 };
 
 /**
@@ -734,8 +765,8 @@ export type CanvasControllerState = CanvasState & {
 	/** Transient signal for merging consecutive nudges into one undo; not part of CanvasDoc */
 	historyCoalesce: HistoryCoalesce;
 
-	/** Client coordinates; null when no context menu should be displayed */
-	contextMenuPosition: { clientX: number; clientY: number } | null;
+	/** Where the context menu is open, and what for; null when no context menu should be displayed */
+	contextMenuPosition: ContextMenuPosition | null;
 
 	/**
 	 * Modal currently open; null when none is. Deliberately left out of UiStateReset:

@@ -2,7 +2,11 @@ import {
 	calcFlowMinWidth,
 	FlowFeatures,
 } from "@jiscribe/doc/model/objects/primitives/FlowDoc";
-import { readFlowFrame } from "@jiscribe/doc/rules/flow/readFlowFrame";
+import {
+	type FlowFrame,
+	readFlowFrame,
+} from "@jiscribe/doc/rules/flow/readFlowFrame";
+import { convertFrameToRect, isFrame, type Rect } from "@jiscribe/geometry";
 import type { Prettify } from "@jiscribe/utility-types";
 
 import type { ObjectState } from "../../base/ObjectState";
@@ -89,6 +93,30 @@ export const findEnclosingFlow = (
 	}
 	return undefined;
 };
+
+/**
+ * The frame a flow's state is stacked by (calcFlowLayout): its left and top edges
+ * read off its centre, its width, and its spacing in effect (readFlowFrame).
+ *
+ * @param flow - The flow's state; read as unturned, a flow carrying no turn
+ */
+export const readFlowStateFrame = (flow: FlowState): FlowFrame => ({
+	...readFlowFrame(flow),
+	x: flow.cx - flow.width / 2,
+	y: flow.cy - flow.height / 2,
+	width: flow.width,
+});
+
+/**
+ * The box a flow stacks one of its children by: its frame, which a text (unturned
+ * once fitted) and a figure (never turned) are. Null for a child that is not a frame,
+ * which takes no room (calcFlowLayout).
+ *
+ * @param child - The child's state; undefined (an id naming nothing) answers null
+ */
+export const readFlowChildBox = (
+	child: ObjectState | undefined,
+): Rect | null => (isFrame(child) ? convertFrameToRect(child) : null);
 
 /**
  * The `minWidth` a flow's state carries: what its padding in effect leaves room

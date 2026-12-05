@@ -1,6 +1,5 @@
 import { calcFlowLayout } from "@jiscribe/doc/rules/flow/calcFlowLayout";
 import { isFittedToFlowWidth } from "@jiscribe/doc/rules/flow/flowPlacement";
-import { readFlowFrame } from "@jiscribe/doc/rules/flow/readFlowFrame";
 import {
 	isSameDocCoordinate,
 	roundDocCoordinate,
@@ -9,11 +8,8 @@ import {
 import {
 	calcFrameCenterFromTopLeft,
 	calcFrameKeyPoint,
-	convertFrameToRect,
-	isFrame,
 	isTransformedFrame,
 } from "@jiscribe/geometry";
-import type { Rect } from "@jiscribe/geometry";
 
 import {
 	copyObjectsRecord,
@@ -28,7 +24,11 @@ import {
 	isFigureState,
 } from "../../states/objects/primitives/figure/FigureState";
 import type { FlowState } from "../../states/objects/primitives/flow/FlowState";
-import { isFlowState } from "../../states/objects/primitives/flow/FlowState";
+import {
+	isFlowState,
+	readFlowChildBox,
+	readFlowStateFrame,
+} from "../../states/objects/primitives/flow/FlowState";
 import type { ICanvasRegistries } from "../registries/ICanvasRegistries";
 
 /** The registries laying a flow out reads: the moves and the text measurement. */
@@ -101,12 +101,7 @@ const layoutFlow = (
 	writes: Record<string, ObjectState>,
 	registries: FlowLayoutRegistries,
 ): void => {
-	const frame = {
-		...readFlowFrame(flow),
-		x: flow.cx - flow.width / 2,
-		y: flow.cy - flow.height / 2,
-		width: flow.width,
-	};
+	const frame = readFlowStateFrame(flow);
 	const innerWidth = frame.width - 2 * frame.padding;
 
 	const children = flow.childIds.map((childId) => {
@@ -122,10 +117,7 @@ const layoutFlow = (
 		}
 		return child;
 	});
-	// A text, unturned once fitted, and a figure, never turned, are their frames.
-	const boxes = children.map((child): Rect | null =>
-		isFrame(child) ? convertFrameToRect(child) : null,
-	);
+	const boxes = children.map(readFlowChildBox);
 	const layout = calcFlowLayout(frame, boxes);
 
 	children.forEach((child, index) => {

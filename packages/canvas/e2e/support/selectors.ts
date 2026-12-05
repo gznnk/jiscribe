@@ -332,6 +332,13 @@ export const selectors = {
 	/** Every handle shown on selection. */
 	control: "[data-kind=control]",
 
+	/** Every "+" a selected flow shows, one per place a child can be put in. */
+	flowInsertControl: '[data-kind=control][data-action^="flow-insert:"]',
+
+	/** The "+" standing for one place of a flow's `childIds`. */
+	flowInsertControlAt: (index: number) =>
+		`[data-kind=control][data-action="flow-insert:${index}"]`,
+
 	/** The layer holding the selection outlines (SelectionOverlay). */
 	selectionOverlay: '[data-layer="selection-overlay"]',
 
@@ -412,6 +419,10 @@ export const selectors = {
 	/** Context-menu command item, such as bring-to-front or duplicate. */
 	contextMenuCommand: (commandId: string) =>
 		`[data-id="context-menu"][data-action="command:${commandId}"]`,
+
+	/** Item of the menu a flow's "+" opens: `text` (Paragraph) or `figure` (Figure). */
+	contextMenuFlowInsert: (childType: "text" | "figure") =>
+		`[data-id="context-menu"][data-action="flow-insert:${childType}"]`,
 
 	/** Context-menu callback item, such as paste. */
 	contextMenuCallback: (id: string) =>

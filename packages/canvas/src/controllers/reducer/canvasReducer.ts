@@ -41,7 +41,9 @@ import { closeStencilPopups } from "../utils/closeStencilPopups";
 import { commitTextEditIfNeeded } from "../utils/commitTextEditIfNeeded";
 import { createInertDrag } from "../utils/createInertDrag";
 import { NORMAL_MODE } from "../utils/normalMode";
+import { readOpenTextEdit } from "../utils/readOpenTextEdit";
 import { readTextEditDraft } from "../utils/readTextEditDraft";
+import { removeUncommittedInsertion } from "../utils/removeUncommittedInsertion";
 import { resetUiState } from "../utils/resetUiState";
 import {
 	createDocSnapshotFromState,
@@ -549,7 +551,15 @@ const reduceCanvasAction = (
 
 			// On cancel, close only the session: nothing reaches the document.
 			// A pick the session held alive past its kind's `has` goes with it (a
-			// connector label still empty, reconcileSelection).
+			// connector label still empty, reconcileSelection). A paragraph put in
+			// for the session goes too, whatever was typed into it.
+			const openEdit = readOpenTextEdit(state);
+			if (openEdit?.draft.uncommittedInsertion) {
+				return settled(removeUncommittedInsertion(state, openEdit.object.id), {
+					afterSettling: (settledState) =>
+						recordHistoryIfNeeded(settledState, state),
+				});
+			}
 			return settled({ ...state, mode: NORMAL_MODE });
 		}
 

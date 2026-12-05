@@ -10,6 +10,7 @@ import { SnapGuides } from "../../feedback/SnapGuides";
 import { readSelectionDragKind } from "../../utils/readSelectionDragKind";
 import { ConnectionAnchorsLayer } from "../ConnectionAnchorsLayer";
 import { ConnectorControlsLayer } from "../ConnectorControlsLayer";
+import { FlowInsertControlsLayer } from "../FlowInsertControlsLayer";
 import { SelectionControlsLayer } from "../SelectionControlsLayer";
 import { TransformControlsLayer } from "../TransformControlsLayer";
 import { VertexControlsLayer } from "../VertexControlsLayer";
@@ -64,6 +65,13 @@ export const CanvasControlLayers = ({
 			<SelectionControlsLayer
 				layer="belowHandles"
 				{...selectionControlsProps}
+			/>
+			<FlowInsertControlsLayer
+				selection={selection}
+				objects={objects}
+				viewport={canvasState.viewport}
+				isTextEditing={isTextEditing}
+				isDragging={drag !== null}
 			/>
 			<ConnectorControlsLayer
 				selection={selection}

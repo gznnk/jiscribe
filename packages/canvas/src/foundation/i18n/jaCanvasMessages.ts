@@ -111,6 +111,10 @@ export const jaCanvasMessages: CanvasMessages = {
 		"クリップボードへの書き込みに失敗しました。アプリ内での貼り付けは引き続き利用できます。",
 	exportImageError: "画像のエクスポートに失敗しました。",
 
+	flowInsertHere: "ここに挿入",
+	flowInsertParagraph: "段落",
+	flowInsertFigure: "図",
+
 	colorPickerAuto: "自動",
 	colorPickerAutoTitle: "自動（テーマに追従）",
 	colorPickerCssColorPlaceholder: "CSS カラー",

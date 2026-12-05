@@ -1,3 +1,4 @@
+import { insertFlowChild } from "./utils/insertFlowChild";
 import { parseMenuAction } from "./utils/menuActions";
 import { handleCommand } from "../../../commands/handlers/handleCommand";
 import type {
@@ -12,6 +13,10 @@ import { isPerTargetInteraction } from "../utils/isPerTargetInteraction";
  *
  * targetAction format:
  * - `command:{commandId}` → execute the command and close the menu
+ * - `flow-insert:{childType}` → put a new child into the flow at the place the
+ *   menu was opened for (`contextMenuPosition.flowInsert`, insertFlowChild) and
+ *   close the menu; with no such place, or one the document no longer has (a
+ *   delete, an undo or an external sync since), only close it
  */
 export const ContextMenuHandler: GestureHandler = {
 	supports(event: CanvasEvent) {
@@ -23,8 +28,11 @@ export const ContextMenuHandler: GestureHandler = {
 	},
 
 	handle(state, event, registries) {
+		if (event.type !== "click") {
+			return state;
+		}
 		const action = parseMenuAction(event.targetAction);
-		if (event.type === "click" && action?.kind === "command") {
+		if (action?.kind === "command") {
 			// Execute the COMMAND action
 			const nextState = handleCommand(state, action.commandId, registries);
 
@@ -33,6 +41,14 @@ export const ContextMenuHandler: GestureHandler = {
 				...nextState,
 				contextMenuPosition: null,
 			};
+		}
+		if (action?.kind === "flowInsert") {
+			const target = state.contextMenuPosition?.flowInsert;
+			const inserted =
+				target === undefined
+					? null
+					: insertFlowChild(state, target, action.childType, registries);
+			return { ...(inserted ?? state), contextMenuPosition: null };
 		}
 
 		return state;
