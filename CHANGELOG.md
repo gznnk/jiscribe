@@ -102,7 +102,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   the root, where it lies; what a group holds leaves the group first. What a
   figure holds goes into no group outside it. `ObjectTypes` lists `"figure"`;
   `FigureDoc`, `FIGURE_MIN_HEIGHT`, `FIGURE_CREATED_HEIGHT` and `isFigureDoc` are
-  exported. The ai-tools add `place_in_figure` and `remove_from_figure`; an
+  exported, and `isFlowChildType` tells what a flow may hold directly. The ai-tools add `place_in_figure` and `remove_from_figure`; an
   `add_objects` entry takes `figureId` (`AiNewObject.figureId`) to create a shape
   straight inside a figure; `add_objects` creates a figure only with an entry's
   `flow`; and `get_parent_group` names the figure an object sits in.

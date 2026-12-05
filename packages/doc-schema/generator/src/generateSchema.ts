@@ -1012,9 +1012,9 @@ export function generateSchema(
 	defs.FlowChildDoc = {
 		description:
 			"Objects allowed inside a flow's children: a text (a paragraph) or a figure, nothing else. Every other shape goes in a figure.",
-		oneOf: CANONICAL_TYPE_ORDER.filter(
-			(type) => isFlowChildType({ type }),
-		).map((type) => ({ $ref: `#/$defs/${docDefName(type)}` })),
+		oneOf: CANONICAL_TYPE_ORDER.filter((type) => isFlowChildType({ type })).map(
+			(type) => ({ $ref: `#/$defs/${docDefName(type)}` }),
+		),
 		$comment: UNION_COMMENT,
 	};
 

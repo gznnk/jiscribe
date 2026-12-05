@@ -316,23 +316,45 @@ describe("what a figure holds, under the arranging ops", () => {
 	});
 
 	it("routes connectors between shapes in a figure, around the shapes in between", () => {
-		const doc = connectedDoc();
+		const doc = figureDoc();
+		docOps.connect(doc, { sourceId: "r", targetId: "b" });
 		const [connectorId] = rootIdsOfType(doc, "connector");
 
 		const result = docOps.routeConnectors(doc, ["r", "g"]);
 
 		expect(result.connectorIds).toEqual([connectorId]);
 		expect(result.keptConnectorIdsByReason).toEqual({});
+		// a sits between r and b, level with both: the route runs beneath it, end to end.
+		const a = readObject(doc, "a") as { [key: string]: number };
+		const points = readObject(doc, connectorId).points as {
+			x: number;
+			y: number;
+		}[];
+		expect(points.length).toBeGreaterThan(0);
+		for (const point of points) {
+			expect(point.y).toBeGreaterThan(a.y + a.height);
+		}
+		expect(points[0].x).toBeLessThan(a.x);
+		expect(points[points.length - 1].x).toBeGreaterThan(a.x + a.width);
 	});
 
-	it("PROBE", () => {
+	it("routes across a flow and its figure, which hold what is routed around and are not in the way", () => {
 		const doc = figureDoc();
-		docOps.connect(doc, { sourceId: "r", targetId: "b" });
+		// Level with the figure and above everything it holds, on either side of the flow.
+		const [westId, eastId] = docOps.addObjects(doc, [
+			{ type: "rect", x: 20, y: 200, width: 40, height: 40 },
+			{ type: "rect", x: 560, y: 200, width: 40, height: 40 },
+		]);
+		docOps.connect(doc, { sourceId: westId, targetId: eastId });
 		const [connectorId] = rootIdsOfType(doc, "connector");
-		require("node:fs").appendFileSync("/tmp/claude-0/-home-user/7f194f31-d629-5ac5-9938-f077ee256edc/scratchpad/probe.out", ["BEFORE", JSON.stringify(readObject(doc, connectorId))].join(" ") + "\n");
-		const result = docOps.routeConnectors(doc, ["r", "g"]);
-		require("node:fs").appendFileSync("/tmp/claude-0/-home-user/7f194f31-d629-5ac5-9938-f077ee256edc/scratchpad/probe.out", ["FIG", JSON.stringify(readObject(doc, "fig")), "FLOW", JSON.stringify({...readObject(doc, "flow-1"), children: undefined})].join(" ") + "\n");
-		require("node:fs").appendFileSync("/tmp/claude-0/-home-user/7f194f31-d629-5ac5-9938-f077ee256edc/scratchpad/probe.out", ["RES", JSON.stringify(result), "AFTER", JSON.stringify(readObject(doc, connectorId))].join(" ") + "\n");
+
+		docOps.routeConnectors(doc, [westId, eastId]);
+
+		expect(readObject(doc, connectorId)).toMatchObject({
+			source: { anchor: { kind: "edge", side: "right", t: 0.5 } },
+			target: { anchor: { kind: "edge", side: "left", t: 0.5 } },
+			points: [],
+		});
 	});
 });
 
