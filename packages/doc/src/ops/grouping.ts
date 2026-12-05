@@ -2,6 +2,7 @@ import { DocOperationError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
 import {
 	collectFlowMembers,
+	FIGURE_MEMBER_REASON,
 	FLOW_MEMBER_REASON,
 	FLOW_SOURCE_REASON,
 	type FlowMembers,
@@ -70,10 +71,11 @@ const rejectFlows = (
 
 /**
  * Refuse what cannot move into `groupId`: a flow's direct child (its flow's order would
- * change), an object a group in a flow holds unless the target is inside that same
- * group, and, for a target inside a flow, an object holding a body drawn from source.
- * Nothing below a flow goes into a group outside the flow's group it sits in, and what
- * comes into a flow's group comes from outside every flow.
+ * change), an object a group or a figure in a flow holds unless the target is inside
+ * that same group or figure, and, for a target inside a flow but in no figure, an
+ * object holding a body drawn from source. Nothing below a flow goes into a group
+ * outside the flow's child it sits in, and what comes into a flow's child comes from
+ * outside every flow.
  */
 const rejectFlowMovesIntoGroup = (
 	groupId: string,
@@ -84,15 +86,17 @@ const rejectFlowMovesIntoGroup = (
 	const ids = locations.map(({ object }) => object.id);
 	rejectFlowOrderChange(ids, members);
 	const targetChildId = members.childIdByMemberId.get(groupId);
-	rejectIds(
-		ids.filter(
-			(id) =>
-				members.memberIds.has(id) &&
-				members.childIdByMemberId.get(id) !== targetChildId,
-		),
-		FLOW_MEMBER_REASON,
+	const leavingIds = ids.filter(
+		(id) =>
+			members.memberIds.has(id) &&
+			members.childIdByMemberId.get(id) !== targetChildId,
 	);
-	if (targetChildId !== undefined) {
+	rejectIds(
+		leavingIds.filter((id) => members.figureMemberIds.has(id)),
+		FIGURE_MEMBER_REASON,
+	);
+	rejectIds(leavingIds, FLOW_MEMBER_REASON);
+	if (targetChildId !== undefined && !members.figureMemberIds.has(groupId)) {
 		rejectIds(
 			locations
 				.filter(({ object }) => holdsSourceText(object, definitions))
@@ -279,14 +283,16 @@ export type AddObjectsToGroupResult = {
  *   refused as one). It may sit in a flow, at any depth
  * @param ids - Ids to move in; each must exist and be neither a connector (it follows the
  *   objects it joins), nor the target group, nor a group containing the target, nor a
- *   flow, nor a flow's direct child. An object a group in a flow holds may only move to
- *   a group inside that same group; into a group in a flow, everything else comes from
- *   outside every flow and holds no body drawn from source
+ *   flow, nor a flow's direct child. An object a group or a figure in a flow holds may
+ *   only move to a group inside that same group or figure; into a group in a flow,
+ *   everything else comes from outside every flow and, unless the group is inside a
+ *   figure, holds no body drawn from source
  * @param definitions - Type table deciding which objects' children the lookup descends into
  * @returns The groups the move dropped and the groups it dissolved
  * @throws {@link DocOperationError} for a missing target, an id that does not exist, a
- *   flow, a connector, a move out of the group in a flow an object sits in, a body drawn
- *   from source going into a flow, or a move that would put the group inside itself, and
+ *   flow, a connector, a move out of the group or figure in a flow an object sits in, a
+ *   body drawn from source going into a flow outside a figure, or a move that would put
+ *   the group inside itself, and
  *   FlowOrderKeptError for a flow's direct child — before anything moves
  */
 export const addObjectsToGroup = (

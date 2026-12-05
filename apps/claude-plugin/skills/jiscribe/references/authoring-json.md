@@ -1,4 +1,4 @@
-<!-- jiscribe guide 0.12.2+845c9952 -->
+<!-- jiscribe guide 0.12.2+e4abcc93 -->
 
 # The Jiscribe file format
 
@@ -126,6 +126,7 @@ shape" here and below means every object type except `text` / `polyline` /
 | `polygon`               | `points` (auto-closed)                                                                |
 | `group`                 | `children`                                                                            |
 | `flow` (in `root`)      | `x`,`y`,`width` + `children` (`height` and where each child sits down are worked out) |
+| `figure` (in a flow)    | `x`,`y`,`width`,`height` + `children` (the flow sets `x`,`y`,`width`)                 |
 | `container`             | `x`,`y`,`width`,`height`                                                              |
 | `sticky`                | `x`,`y`,`width`,`height`                                                              |
 | `table`                 | `x`,`y` + `columns`,`rows`,`cells` (no `width`/`height`)                              |

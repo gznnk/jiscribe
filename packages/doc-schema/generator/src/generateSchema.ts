@@ -12,12 +12,14 @@ import {
 	DEFAULT_STROKE_OPACITY,
 	DEFAULT_STROKE_WIDTH,
 	FILL_STYLE_KEYS,
+	FIGURE_MIN_HEIGHT,
 	FLOW_DEFAULT_GAP,
 	FLOW_DEFAULT_PADDING,
 	FLOW_EMPTY_CONTENT_HEIGHT,
 	FLOW_MIN_INNER_WIDTH,
 	FLOW_MIN_WIDTH,
 	hasLabelFill,
+	isFigureDoc,
 	isFlowDoc,
 	OPACITY_MAX,
 	OPACITY_MIN,
@@ -80,8 +82,8 @@ const ARROW_SCALE_FACTS: TemplatePropertyFacts = {
 /**
  * Bounds, defaults and the number-bearing sentences of the handwritten defs, keyed
  * by def and property: the shared style defs, the arrow group (which has no def of
- * its own and is written into the two defs that carry it), and the flow's size and
- * spacing. The template carries only the prose for these: the numbers and the
+ * its own and is written into the two defs that carry it), the flow's size and
+ * spacing, and the figure's height. The template carries only the prose for these: the numbers and the
  * default colors are the doc package's constants, so the schema cannot drift from
  * what the validators and renderers hold.
  */
@@ -91,6 +93,7 @@ const TEMPLATE_PROPERTY_FACTS: Record<
 	| "PolylineDoc"
 	| "ConnectorDoc"
 	| "FlowDoc"
+	| "FigureDoc"
 	| typeof LABEL_BOX_SHAPE_DEF_NAME,
 	Record<string, TemplatePropertyFacts>
 > = {
@@ -129,6 +132,11 @@ const TEMPLATE_PROPERTY_FACTS: Record<
 		gap: { minimum: 0, default: FLOW_DEFAULT_GAP },
 		// The flow's own fallback (FLOW_DOC_DEFAULTS: no border), not StrokeStyle's.
 		stroke: { default: builtinObjectDocDefinitions.flow.defaults.stroke },
+	},
+	FigureDoc: {
+		height: { minimum: FIGURE_MIN_HEIGHT },
+		// The figure's own fallback (FIGURE_DOC_DEFAULTS: no border), as the flow's.
+		stroke: { default: builtinObjectDocDefinitions.figure.defaults.stroke },
 	},
 };
 
@@ -979,30 +987,35 @@ export function generateSchema(
 ): JsonSchemaNode {
 	const defs: Record<string, JsonSchemaNode> = {};
 
+	// A figure sits directly in a flow and nowhere else.
 	defs.AnyObjectDoc = {
 		description:
-			"Any placeable object at the top level of 'root'. Connectors are allowed here.",
-		oneOf: CANONICAL_TYPE_ORDER.map((type) => ({
-			$ref: `#/$defs/${docDefName(type)}`,
-		})),
+			"Any placeable object at the top level of 'root'. Connectors are allowed here; a figure is not (it sits in a flow's children only).",
+		oneOf: CANONICAL_TYPE_ORDER.filter((type) => !isFigureDoc({ type })).map(
+			(type) => ({ $ref: `#/$defs/${docDefName(type)}` }),
+		),
 		$comment: UNION_COMMENT,
 	};
 	// A connector, and a flow (which places what it holds), sit at the top level only.
 	const childTypes = CANONICAL_TYPE_ORDER.filter(
-		(type) => type !== "connector" && !isFlowDoc({ type }),
+		(type) =>
+			type !== "connector" && !isFlowDoc({ type }) && !isFigureDoc({ type }),
 	);
 	defs.GroupChildDoc = {
 		description:
-			"Objects allowed inside a group's children. Connectors and flows are top-level only (root), so they are excluded here.",
+			"Objects allowed inside a group's or a figure's children. Connectors and flows are top-level only (root), and a figure sits in a flow's children only, so they are excluded here.",
 		oneOf: childTypes.map((type) => ({ $ref: `#/$defs/${docDefName(type)}` })),
 		$comment: UNION_COMMENT,
 	};
 	defs.FlowChildDoc = {
 		description:
-			"Objects allowed inside a flow's children. Connectors and flows are top-level only (root), and a type drawn from source the document cannot measure (markdown) cannot sit in a flow at any depth, so they are excluded here.",
-		oneOf: childTypes
-			.filter((type) => manifest.get(type)!.features.text !== "source")
-			.map((type) => ({ $ref: `#/$defs/${docDefName(type)}` })),
+			"Objects allowed inside a flow's children. Connectors and flows are top-level only (root), and a type drawn from source the document cannot measure (markdown) cannot sit in a flow at any depth outside a figure, so they are excluded here. A figure sits here and nowhere else.",
+		oneOf: [
+			...childTypes.filter(
+				(type) => manifest.get(type)!.features.text !== "source",
+			),
+			...CANONICAL_TYPE_ORDER.filter((type) => isFigureDoc({ type })),
+		].map((type) => ({ $ref: `#/$defs/${docDefName(type)}` })),
 		$comment: UNION_COMMENT,
 	};
 

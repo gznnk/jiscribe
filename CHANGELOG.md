@@ -17,7 +17,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 - **`flow`: a column that stacks a document body.** A new built-in type of the
   document layer, at the top level of `root` only: its children (paragraphs as
-  `text`, tables, figures as a `group`) are stacked top to bottom in array order,
+  `text`, tables, pictures as a `figure` or a `group`) are stacked top to bottom in array order,
   `gap` apart inside its `padding`, and its `height` is what they come to. Where
   a child sits down, and a text child's `x` / `width` / `textLayout` / `rotation`
   (`listFlowDecidedFields` of `@jiscribe/doc`), are worked
@@ -84,6 +84,36 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `flow: { flowId, index }` and may then leave out `x` / `y` (`AiNewObject`,
   `AiFlowPlacement`); `get_parent_group` names the flow stacking a child; and a
   refusal a flow explains points at the flow tools.
+- **`figure`: a region of a flow holding shapes placed freely.** A new built-in
+  type, which sits directly in a flow and nowhere else and holds no flow and no
+  figure (`parseDoc` refuses either). The flow decides its `x`, `y` and `width`
+  (the inner left edge and the inner width; `ParentDecidedPlacement` now reads
+  `width` and `height` apart, and `listFlowDecidedFields` names
+  `x` / `y` / `width` for it); its `height` is the document's own, at least
+  `FIGURE_MIN_HEIGHT` (40). Its `children` are in world coordinates, move with it
+  when the flow restacks it, and are neither laid out nor clipped; a `markdown`
+  card may sit in one, the "nowhere in a flow" rule stopping at a figure. It is
+  never turned or flipped and takes no connector (what it holds does), and one
+  stating no `stroke` draws no border. `addObject(s)` create an empty one, given a
+  `height` alone (`FIGURE_CREATED_HEIGHT`, 240, when omitted; a `width` is
+  refused), which `placeInFlow` then puts in a flow; `resizeObjects` takes its
+  `height` and refuses a `width`; `removeFromFlow` refuses it, and `placeInFlow`
+  moves it to another flow with what it holds but refuses what it holds; what it
+  holds groups and ungroups inside it, and goes into no group outside it.
+  `ObjectTypes` lists `"figure"`; `FigureDoc`, `FIGURE_MIN_HEIGHT`,
+  `FIGURE_CREATED_HEIGHT` and `isFigureDoc` are exported. The ai-tools
+  `add_objects` creates a figure only with an entry's `flow`.
+
+  The canvas draws a figure as a flow is drawn, with a dashed placeholder on its
+  box while it holds nothing, lays it out as the document layer does, and
+  selects it before what it holds, as a group. It offers its bottom resize
+  handle alone and a sidebar size row whose height alone is typed into; it is
+  not dragged, and deleting it deletes what it holds. A figure an edit leaves
+  anywhere but directly in a flow (a paste, a duplicate) is dissolved, what it
+  held taking its place where it lies, by the group type's structure settle step.
+
+- **`ObjectTransformHandles.resize` takes `"bottom"`**, drawing the bottom resize
+  handle alone, for a box whose top, left and width something else decides.
 - **`ObjectFeatures.transform` takes an object form, one flag per part
   (`@jiscribe/doc`).** `{ resize?: boolean; turnAndFlip?: boolean;
 aspectLock?: boolean }`, each read for a frame type (geometry `"rect"`,

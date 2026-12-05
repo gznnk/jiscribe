@@ -3,6 +3,7 @@ import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import type { DocDefinitions } from "../../plugin/DocDefinitions";
 import {
+	isFigureDoc,
 	isFlowDoc,
 	isHeightDecidedByChildren,
 	listFlowDecidedFields,
@@ -21,10 +22,12 @@ export type FlowMembers = {
 	memberIds: ReadonlySet<string>;
 	/**
 	 * For everything below a flow, the flow's direct child it is or sits inside: a
-	 * direct child maps to itself, and what a group in a flow holds, at any depth, to
-	 * that group. An id below no flow has no entry.
+	 * direct child maps to itself, and what a group or a figure in a flow holds, at any
+	 * depth, to that group or figure. An id below no flow has no entry.
 	 */
 	childIdByMemberId: ReadonlyMap<string, string>;
+	/** Everything below a figure a flow holds, at any depth; the figures themselves not. */
+	figureMemberIds: ReadonlySet<string>;
 };
 
 /**
@@ -50,6 +53,7 @@ export const collectFlowMembers = (
 	const parentByChildId = new Map<string, ObjectRecord>();
 	const memberIds = new Set<string>();
 	const childIdByMemberId = new Map<string, string>();
+	const figureMemberIds = new Set<string>();
 	for (const object of doc.root as ObjectRecord[]) {
 		if (!isFlowObject(object, definitions)) {
 			continue;
@@ -57,17 +61,27 @@ export const collectFlowMembers = (
 		for (const child of readChildren(object, definitions)) {
 			childIds.add(child.id);
 			parentByChildId.set(child.id, object);
+			const isFigure = isFigureDoc(child);
 			visitObjects(
 				[child],
 				({ id }) => {
 					memberIds.add(id);
 					childIdByMemberId.set(id, child.id);
+					if (isFigure && id !== child.id) {
+						figureMemberIds.add(id);
+					}
 				},
 				definitions,
 			);
 		}
 	}
-	return { childIds, parentByChildId, memberIds, childIdByMemberId };
+	return {
+		childIds,
+		parentByChildId,
+		memberIds,
+		childIdByMemberId,
+		figureMemberIds,
+	};
 };
 
 /** Why an op that moves or restacks objects among their siblings refuses a flow's child. */
@@ -81,30 +95,42 @@ export const FLOW_CHILD_REASON =
 export const FLOW_MEMBER_REASON =
 	"sits in a group a flow holds, and goes into no group but one inside that same group: take it out of its groups to the root first";
 
-/** Why an object holding a body drawn from source cannot go into a flow, at any depth. */
+/**
+ * Why a grouping op refuses to move an object a figure holds anywhere but into a group
+ * inside that same figure.
+ */
+export const FIGURE_MEMBER_REASON =
+	"sits in a figure, and goes into no group but one inside that same figure; nothing takes it out of the figure yet";
+
+/**
+ * Why an object holding a body drawn from source cannot go into a flow, at any depth
+ * outside a figure.
+ */
 export const FLOW_SOURCE_REASON =
-	"holds a body drawn from source, whose height a flow cannot measure to stack it, so it cannot go into a flow at any depth";
+	"holds a body drawn from source, whose height a flow cannot measure to stack it, so it cannot go into a flow at any depth outside a figure";
 
 /**
  * Whether `object` or anything it holds draws its body from source
- * (`features.text: "source"`), which no flow may hold at any depth (checkStructure).
+ * (`features.text: "source"`), which no flow may hold at any depth outside a figure
+ * (checkStructure). What a figure holds is not looked at, the figure's height being
+ * its own.
  *
- * @param object - The object asked about; what it holds is walked through `definitions`
+ * @param object - The object asked about; what it holds is walked through `definitions`, stopping at a figure
  * @param definitions - Type table `features.text` and `features.children` are read from; a type it does not know holds no source
  */
 export const holdsSourceText = (
 	object: ObjectRecord,
 	definitions: DocDefinitions,
 ): boolean => {
-	let isFound = false;
-	visitObjects(
-		[object],
-		({ type }) => {
-			isFound ||= definitions.get(type)?.features.text === "source";
-		},
-		definitions,
+	if (definitions.get(object.type)?.features.text === "source") {
+		return true;
+	}
+	return (
+		!isFigureDoc(object) &&
+		readChildren(object, definitions).some((child) =>
+			holdsSourceText(child, definitions),
+		)
 	);
-	return isFound;
 };
 
 /**
@@ -177,8 +203,8 @@ const findFlowHolding = (
 
 /**
  * Refuse a write naming fields of `object` that a flow decides (listFlowDecidedFields):
- * a flow's `height`, and a child's place, and a text child's width, layout and rotation.
- * (layoutFlows would put them back).
+ * a flow's `height`, a child's place, a text child's width, layout and rotation, and a
+ * figure child's width (layoutFlows would put them back).
  *
  * @param doc - Read for the flow holding `object`; not modified
  * @param object - The object the write is to, as it stands in `doc`

@@ -1,4 +1,5 @@
 import type { ObjectState } from "../../states/objects/base/ObjectState";
+import { isFigureState } from "../../states/objects/primitives/figure/FigureState";
 import {
 	findEnclosingFlow,
 	isFlowState,
@@ -10,8 +11,9 @@ import { isGroupState } from "../../states/objects/primitives/group/GroupState";
  * Whether grouping the selection is withheld because it would change what a flow
  * holds or put a flow where none may sit: true when the selection names a flow (a
  * flow sits at the root alone), or an object in a flow other than shapes sharing
- * one figure (a group) inside it, which stay in that figure. Grouping a flow's
- * children is how they would leave it or change order, which nothing offers yet.
+ * one group or one figure inside it, which stay in that group or figure. Grouping a
+ * flow's children is how they would leave it or change order, which nothing offers
+ * yet.
  *
  * @param selectedIds - The ids the group command would group, connectors left out
  * @param objects - The map they are looked up in
@@ -33,7 +35,8 @@ export const isGroupingWithheldByFlow = (
 	const sharedParentId = objects[selectedIds[0]]?.parentId;
 	return !(
 		sharedParentId !== undefined &&
-		isGroupState(objects[sharedParentId]) &&
+		(isGroupState(objects[sharedParentId]) ||
+			isFigureState(objects[sharedParentId])) &&
 		selectedIds.every((id) => objects[id]?.parentId === sharedParentId)
 	);
 };

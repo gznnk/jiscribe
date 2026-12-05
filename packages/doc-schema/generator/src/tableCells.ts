@@ -31,6 +31,11 @@ export const SPECIAL_TABLE_CELLS: Readonly<
 		guideGeometry:
 			"`x`,`y`,`width` + `children` (`height` and where each child sits down are worked out)",
 	},
+	figure: {
+		guideTypeCell: "`figure` (in a flow)",
+		guideGeometry:
+			"`x`,`y`,`width`,`height` + `children` (the flow sets `x`,`y`,`width`)",
+	},
 	svg: {
 		guideGeometry: "`x`,`y`,`width`,`height` + `svgText`",
 	},

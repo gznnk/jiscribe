@@ -372,3 +372,105 @@ describe("layoutFlows", () => {
 		expect(readObject(laidOut, "flow-1").height).toBe(10 + 20 + 10);
 	});
 });
+
+describe("layoutFlows with a figure", () => {
+	/** A flow at (40, 30) holding a rect, a figure of two rects placed as given, and a rect below. */
+	const figureDoc = (
+		figurePlace: { x: number; y: number; width: number },
+		flowWidth = 400,
+	): CanvasDoc => ({
+		version: 1,
+		root: [
+			{
+				id: "flow-1",
+				type: "flow",
+				x: 40,
+				y: 30,
+				width: flowWidth,
+				children: [
+					{ id: "top", type: "rect", x: 64, y: 0, width: 100, height: 60 },
+					{
+						id: "fig",
+						type: "figure",
+						...figurePlace,
+						height: 200,
+						children: [
+							{
+								id: "a",
+								type: "rect",
+								x: figurePlace.x + 10,
+								y: figurePlace.y + 20,
+								width: 40,
+								height: 40,
+							},
+							{
+								id: "b",
+								type: "rect",
+								x: figurePlace.x + 500,
+								y: figurePlace.y + 300,
+								width: 40,
+								height: 40,
+							},
+						],
+					},
+					{ id: "below", type: "rect", x: 64, y: 0, width: 100, height: 60 },
+				],
+			},
+		] as unknown as ObjectDoc[],
+	});
+
+	it("gives a figure the inner width at the inner left, keeps its height, and moves what it holds by its delta", () => {
+		const laidOut = layoutFlows(
+			figureDoc({ x: 200, y: 900, width: 50 }),
+			definitions,
+		);
+		const figureTop = CONTENT_TOP + 60 + GAP;
+
+		expect(readObject(laidOut, "fig")).toMatchObject({
+			x: INNER_LEFT,
+			y: figureTop,
+			width: INNER_WIDTH,
+			height: 200,
+		});
+		// Moved by the figure's own delta (-136, figureTop - 900), sticking out or not.
+		expect(readObject(laidOut, "a")).toMatchObject({
+			x: 200 + 10 - 136,
+			y: figureTop + 20,
+		});
+		expect(readObject(laidOut, "b")).toMatchObject({
+			x: 200 + 500 - 136,
+			y: figureTop + 300,
+		});
+		expect(readObject(laidOut, "below")).toMatchObject({
+			y: figureTop + 200 + GAP,
+		});
+		expect(readObject(laidOut, "flow-1").height).toBe(
+			24 + 60 + GAP + 200 + GAP + 60 + 24,
+		);
+	});
+
+	it("widens a figure with its flow, what it holds staying where it lies", () => {
+		const laidOut = layoutFlows(
+			figureDoc({ x: INNER_LEFT, y: CONTENT_TOP + 60 + GAP, width: 100 }, 600),
+			definitions,
+		);
+
+		expect(readObject(laidOut, "fig")).toMatchObject({
+			x: INNER_LEFT,
+			width: 600 - 48,
+		});
+		expect(readObject(laidOut, "a")).toMatchObject({
+			x: INNER_LEFT + 10,
+			y: CONTENT_TOP + 60 + GAP + 20,
+		});
+	});
+
+	it("changes nothing on a second run", () => {
+		const laidOut = layoutFlows(
+			figureDoc({ x: 200, y: 900, width: 50 }),
+			definitions,
+		);
+
+		expect(layoutFlows(laidOut, definitions)).toBe(laidOut);
+	});
+});

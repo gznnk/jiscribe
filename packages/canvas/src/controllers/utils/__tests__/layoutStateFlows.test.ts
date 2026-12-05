@@ -97,20 +97,20 @@ describe("layoutStateFlows lays a flow out as the document layer does", () => {
 			],
 		],
 		[
-			"a figure",
+			"a group",
 			[
 				{
-					id: "figure",
+					id: "grp",
 					type: "group",
 					children: [rect("a", 80, 0), rect("b", 120, 40)],
 				},
 			],
 		],
 		[
-			"a turned figure",
+			"a turned group",
 			[
 				{
-					id: "figure",
+					id: "grp",
 					type: "group",
 					rotation: 25,
 					children: [
@@ -121,10 +121,10 @@ describe("layoutStateFlows lays a flow out as the document layer does", () => {
 			],
 		],
 		[
-			"a figure of two level polylines",
+			"a group of two level polylines",
 			[
 				{
-					id: "figure",
+					id: "grp",
 					type: "group",
 					children: [
 						{
@@ -148,14 +148,45 @@ describe("layoutStateFlows lays a flow out as the document layer does", () => {
 			],
 		],
 		[
+			"a figure off the inner width, holding a shape and a group",
+			[
+				{
+					id: "fig",
+					type: "figure",
+					x: 300,
+					y: 500,
+					width: 90,
+					height: 120,
+					children: [
+						rect("a", 320, 520),
+						{
+							id: "grp",
+							type: "group",
+							children: [rect("b", 340, 560), rect("c", 360, 580)],
+						},
+					],
+				},
+				rect("after", 0, 0),
+			],
+		],
+		[
 			"one of each, all at zero",
 			[
 				{ id: "para", type: "text", x: 0, y: 0, text: "Heading" },
 				rect("box", 0, 0),
 				{
-					id: "figure",
+					id: "grp",
 					type: "group",
 					children: [rect("a", 0, 0), rect("b", 30, 10)],
+				},
+				{
+					id: "fig",
+					type: "figure",
+					x: 0,
+					y: 0,
+					width: 10,
+					height: 40,
+					children: [rect("c", 0, 0)],
 				},
 				{ id: "dot", type: "ellipse", cx: 0, cy: 0, rx: 20, ry: 10 },
 				{
@@ -213,11 +244,11 @@ describe("layoutStateFlows", () => {
 		).toBe(state.objects);
 	});
 
-	it("moves a figure's shapes with it, keeping their offsets", () => {
+	it("moves a group's shapes with it, keeping their offsets", () => {
 		const state = mapState(
 			flowDoc([
 				{
-					id: "figure",
+					id: "grp",
 					type: "group",
 					children: [rect("a", 80, 300), rect("b", 120, 340)],
 				},
@@ -275,5 +306,58 @@ describe("layoutStateFlows", () => {
 		});
 		expect(written).toBe(owned);
 		expect(owned).toEqual(copied);
+	});
+
+	it("fits a figure to a new inner width and moves it in the same pass, what it holds moving with it", () => {
+		const start = mapState(
+			layoutFlows(
+				flowDoc([
+					rect("top", 64, 0),
+					{
+						id: "fig",
+						type: "figure",
+						x: 0,
+						y: 0,
+						width: 10,
+						height: 100,
+						children: [rect("a", 100, 200)],
+					},
+				]),
+				registries.docDefinitions,
+			),
+		);
+		const figBefore = start.objects.fig as unknown as {
+			cx: number;
+			cy: number;
+			width: number;
+		};
+		const aBefore = start.objects.a as unknown as { cx: number; cy: number };
+		expect(figBefore.width).toBe(400 - 48);
+		// The flow narrows to 300 about its left edge, and its first child grows by 40.
+		const flow = start.objects["flow-1"] as unknown as {
+			cx: number;
+			width: number;
+		};
+		const top = start.objects.top as unknown as { height: number };
+		const edited = {
+			...start.objects,
+			"flow-1": { ...flow, width: 300, cx: flow.cx - 50 } as never,
+			top: { ...top, height: top.height + 40 } as never,
+		};
+
+		const objects = layoutStateFlows(edited, ["flow-1"], edited, registries);
+
+		const fig = objects.fig as unknown as {
+			cx: number;
+			cy: number;
+			width: number;
+		};
+		const a = objects.a as unknown as { cx: number; cy: number };
+		expect(fig.width).toBe(300 - 48);
+		// The left edge stays at the inner left.
+		expect(fig.cx - fig.width / 2).toBe(64);
+		expect(fig.cy - figBefore.cy).toBe(40);
+		expect(a.cx).toBe(aBefore.cx);
+		expect(a.cy - aBefore.cy).toBe(40);
 	});
 });

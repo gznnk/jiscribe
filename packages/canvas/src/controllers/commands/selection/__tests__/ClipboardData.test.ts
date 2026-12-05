@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { connectorLabelToState } from "../../../../states/objects/connector/ConnectorMapper";
 import { isValidConnectorState } from "../../../../states/objects/connector/validateConnectorState";
+import { isValidFigureState } from "../../../../states/objects/primitives/figure/validateFigureState";
 import { isValidFlowState } from "../../../../states/objects/primitives/flow/validateFlowState";
 import { isValidGroupState } from "../../../../states/objects/primitives/group/validateGroupState";
 import { isValidRectState } from "../../../../states/objects/primitives/rect/validateRectState";
@@ -425,6 +426,7 @@ describe("isClipboardData", () => {
 		beforeEach(() => {
 			objectStateValidatorRegistry.register("flow", isValidFlowState);
 			objectStateValidatorRegistry.register("source-shape", () => true);
+			objectStateValidatorRegistry.register("figure", isValidFigureState);
 		});
 
 		it("is true for a flow at a root, holding a group", () => {
@@ -466,7 +468,7 @@ describe("isClipboardData", () => {
 			expect(isClipboardData(baseClipboard(objects, ["f1"]))).toBe(false);
 		});
 
-		it("is false for a source-drawn type anywhere in a flow, and true outside one", () => {
+		it("is false for a source-drawn type anywhere in a flow outside a figure, and true outside one", () => {
 			const inFigure = {
 				f1: flow("f1", ["g1"]),
 				g1: { ...group("g1", ["s1", "r1"]), parentId: "f1" },
@@ -480,6 +482,31 @@ describe("isClipboardData", () => {
 				isClipboardDataWithSourceShape(
 					baseClipboard({ s1: sourceShape("s1") }, ["s1"]),
 				),
+			).toBe(true);
+		});
+
+		it("is true for a source-drawn type in a figure, a group in it among them", () => {
+			const figure = (id: string, childIds: string[]) => ({
+				id,
+				type: "figure",
+				parentId: "f1",
+				cx: 100,
+				cy: 50,
+				width: 152,
+				height: 60,
+				minHeight: 40,
+				childIds,
+			});
+			const objects = {
+				f1: flow("f1", ["fig"]),
+				fig: figure("fig", ["s1", "g1"]),
+				s1: { ...sourceShape("s1"), parentId: "fig" },
+				g1: { ...group("g1", ["s2", "r1"]), parentId: "fig" },
+				s2: { ...sourceShape("s2"), parentId: "g1" },
+				r1: { ...rect("r1"), parentId: "g1" },
+			};
+			expect(
+				isClipboardDataWithSourceShape(baseClipboard(objects, ["f1"])),
 			).toBe(true);
 		});
 	});

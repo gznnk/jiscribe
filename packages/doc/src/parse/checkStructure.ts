@@ -10,7 +10,7 @@ import { CANVAS_DOC_KEYS } from "../model/canvas/CanvasDoc";
 import { VIEW_DOC_KEYS, VIEW_PADDING_KEYS } from "../model/canvas/ViewDoc";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
 import type { ObjectDocValidatorRegistry } from "../registries/ObjectDocValidatorRegistry";
-import { isFlowDoc } from "../rules/flow/flowPlacement";
+import { isFigureDoc, isFlowDoc } from "../rules/flow/flowPlacement";
 import { validateViewDoc } from "../validators/canvas/validateViewDoc";
 import { validateMetaFields } from "../validators/fieldGroups/validateMetaFields";
 
@@ -58,15 +58,20 @@ export type StructureValidationResult = {
 type NodePlace = {
 	/** Directly in `root`, the one place a flow may sit. */
 	isAtRoot: boolean;
-	/** Below a flow, at any depth. */
+	/** Directly in a flow, the one place a figure may sit. */
+	isInFlowDirectly: boolean;
+	/**
+	 * Below a flow, at any depth, and not inside a figure: what a figure holds takes
+	 * no part in the stacking, the figure's height being its own.
+	 */
 	isInFlow: boolean;
 };
 
 /**
- * Where a type may not sit, given where it is: a flow anywhere but the root, and in a
- * flow's subtree a type whose body is source drawn by the shape itself
- * (`features.text: "source"`), whose height the document layer cannot measure to stack
- * it (see supportsAutoHeight).
+ * Where a type may not sit, given where it is: a flow anywhere but the root, a figure
+ * anywhere but directly in a flow, and in a flow's subtree outside a figure a type
+ * whose body is source drawn by the shape itself (`features.text: "source"`), whose
+ * height the document layer cannot measure to stack it (see supportsAutoHeight).
  */
 const validateNodePlace = (
 	o: Record<string, unknown>,
@@ -84,11 +89,20 @@ const validateNodePlace = (
 			},
 		];
 	}
+	if (!place.isInFlowDirectly && isFigureDoc({ type })) {
+		return [
+			{
+				path,
+				message: `${type} must be a direct child of a flow, not at the top level of 'root' nor inside another object's children`,
+				severity: "error",
+			},
+		];
+	}
 	if (place.isInFlow && registry.getFeatures(type)?.text === "source") {
 		return [
 			{
 				path,
-				message: `${type} cannot sit inside a flow, at any depth: its body is drawn from source whose height the document cannot measure to stack it`,
+				message: `${type} cannot sit inside a flow, at any depth outside a figure: its body is drawn from source whose height the document cannot measure to stack it`,
 				severity: "error",
 			},
 		];
@@ -180,10 +194,12 @@ function validateObjectNode(
 			});
 		} else {
 			// An empty group is not corruption: settleGroupTree drops it with a warning
-			// once the document is known to load. An empty flow is a flow.
+			// once the document is known to load. An empty flow or figure is one.
+			const isFlow = isFlowDoc({ type: o.type });
 			const childPlace: NodePlace = {
 				isAtRoot: false,
-				isInFlow: place.isInFlow || isFlowDoc({ type: o.type }),
+				isInFlowDirectly: isFlow,
+				isInFlow: !isFigureDoc({ type: o.type }) && (place.isInFlow || isFlow),
 			};
 			(o.children as unknown[]).forEach((child, i) => {
 				const childPath = `${path}.children[${i}]`;
@@ -221,8 +237,9 @@ function validateObjectNode(
  * surface color, the `view` declaration, the document's and each object's `meta`, and each entry in
  * `root` (delegating per-type checks to the registry and recursing into the
  * children of the types declaring them, ObjectFeatures.children, where a flow may
- * sit at the root only and a flow's subtree holds no connector and no
- * `features.text: "source"` type). Where a flow's children lie is not checked: a
+ * sit at the root only, a figure directly in a flow only, and a flow's subtree holds
+ * no connector and, outside its figures, no `features.text: "source"` type). Where a
+ * flow's children lie is not checked: a
  * reader lays them out (layoutFlows). Every name the
  * frame does not hold — at the root, in `view` and in `view.padding` — is reported
  * as a warning and asked to be removed, the way the registry reports one an
@@ -365,6 +382,7 @@ export function checkStructure(
 			errors.push(
 				...validateObjectNode(obj, `root[${i}]`, registry, unknownKeyRemovals, {
 					isAtRoot: true,
+					isInFlowDirectly: false,
 					isInFlow: false,
 				}),
 			);

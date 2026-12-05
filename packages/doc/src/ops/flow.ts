@@ -20,6 +20,7 @@ import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import type { ObjectRecord } from "../model/objects/base/ObjectRecord";
 import type { DocDefinitions } from "../plugin/DocDefinitions";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
+import { isFigureDoc } from "../rules/flow/flowPlacement";
 import { readFlowFrame } from "../rules/flow/readFlowFrame";
 import { calcObjectRotatedBounds } from "../rules/geometry/calcObjectRotatedBounds";
 import {
@@ -80,9 +81,10 @@ const requireFlowIndex = (
  * @param flowId - The flow to put them in; must exist and be a flow
  * @param ids - The objects, in the order they are to be stacked in, each at most once.
  *   Each sits at the root, directly in this flow or directly in another; a connector, a
- *   flow, an object a group holds, one holding a body drawn from source at any depth,
- *   and one from outside this flow with no box to stack it by (a type this instance does
- *   not know) are refused. An empty list moves nothing
+ *   flow, an object a group or a figure holds, one holding a body drawn from source at
+ *   any depth outside a figure, and one from outside this flow with no box to stack it
+ *   by (a type this instance does not know) are refused. A figure sits at the root only
+ *   on its way into a flow, made there by addObject. An empty list moves nothing
  * @param index - Where the first of them goes, 0 being the top, counted among the flow's
  *   children once the ones named here are taken out of it; undefined puts them after
  *   the last
@@ -114,12 +116,19 @@ export const placeInFlow = (
 		idsWhere(({ object }) => isFlowObject(object, definitions)),
 		"is a flow, which sits at the root and cannot be stacked in a flow",
 	);
-	const flowChildIds = collectFlowMembers(doc, definitions).childIds;
+	const flowMembers = collectFlowMembers(doc, definitions);
+	const isNested = ({ object, siblings }: ObjectLocation): boolean =>
+		siblings !== doc.root && !flowMembers.childIds.has(object.id);
 	rejectIds(
 		idsWhere(
-			({ object, siblings }) =>
-				siblings !== doc.root && !flowChildIds.has(object.id),
+			(location) =>
+				isNested(location) &&
+				flowMembers.figureMemberIds.has(location.object.id),
 		),
+		"sits in a figure, whose shapes stay in it",
+	);
+	rejectIds(
+		idsWhere(isNested),
 		"sits in a group: take it out of the group first",
 	);
 	rejectIds(
@@ -179,10 +188,11 @@ export const placeInFlow = (
  * @param doc - Mutated in place
  * @param ids - A flow's own children, each at most once; they may come from different
  *   flows. What a group in a flow holds is no flow's child, and leaves its group with
- *   removeObjectsFromGroup instead. An empty list moves nothing
+ *   removeObjectsFromGroup instead. A figure is refused, sitting nowhere but in a flow.
+ *   An empty list moves nothing
  * @param definitions - Type table `features.children` is read from
  * @throws {@link DocOperationError} before anything moves: for a repeated id, an id that is
- *   missing, and one no flow holds directly
+ *   missing, one no flow holds directly, and a figure
  */
 export const removeFromFlow = (
 	doc: CanvasDoc,
@@ -195,6 +205,12 @@ export const removeFromFlow = (
 	rejectIds(
 		ids.filter((id) => !flowChildIds.has(id)),
 		"is not a flow's own child, so there is no flow to take it out of; what a group holds leaves its group instead",
+	);
+	rejectIds(
+		locations
+			.filter(({ object }) => isFigureDoc(object))
+			.map(({ object }) => object.id),
+		"is a figure, which sits in nothing but a flow: put it in another flow, or delete it",
 	);
 	for (const { object, siblings } of locations) {
 		siblings.splice(siblings.indexOf(object), 1);

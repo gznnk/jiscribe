@@ -1,5 +1,5 @@
 import { calcFlowLayout } from "./calcFlowLayout";
-import { isFittedToFlowWidth, isFlowDoc } from "./flowPlacement";
+import { isFigureDoc, isFittedToFlowWidth, isFlowDoc } from "./flowPlacement";
 import { readFlowFrame } from "./readFlowFrame";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
@@ -55,6 +55,16 @@ const fitTextChild = (draft: ChildDraft, innerWidth: number): void => {
 };
 
 /**
+ * Give a figure child the flow's inner width, its top-left and what it holds left
+ * where they are. A width already that one is left unwritten.
+ */
+const fitFigureChild = (draft: ChildDraft, innerWidth: number): void => {
+	if (draft.object.width !== innerWidth) {
+		ownDraft(draft).width = innerWidth;
+	}
+};
+
+/**
  * Lay out one flow (see {@link layoutFlows}), returning the flow itself when nothing
  * changes and a copy holding the new children and height otherwise.
  */
@@ -70,11 +80,12 @@ const layoutFlow = (
 		isCopy: false,
 	}));
 	const boxes = drafts.map((draft) => {
-		if (
-			isFittedToFlowWidth(draft.object) &&
-			definitions.has(draft.object.type)
-		) {
-			fitTextChild(draft, innerWidth);
+		if (definitions.has(draft.object.type)) {
+			if (isFittedToFlowWidth(draft.object)) {
+				fitTextChild(draft, innerWidth);
+			} else if (isFigureDoc(draft.object)) {
+				fitFigureChild(draft, innerWidth);
+			}
 		}
 		if (isObjectPlaceOffGrid(draft.object, definitions)) {
 			roundObjectPlace(ownDraft(draft), definitions);
@@ -121,7 +132,9 @@ const layoutFlow = (
 
 /**
  * Lay out every flow in the document: each text a flow holds goes into the block
- * layout at the flow's inner width, unturned; each child is moved, with what it holds,
+ * layout at the flow's inner width, unturned; each figure it holds takes that width,
+ * keeping its height, what the figure holds staying where it is; each child is moved,
+ * with what it holds,
  * so the flow stacks them top to bottom and keeps each one's x within its sides
  * (calcFlowLayout); and each flow's `height` becomes what that stack comes to. What
  * the document holds for those fields is read as where a child lies now and nothing

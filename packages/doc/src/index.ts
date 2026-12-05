@@ -76,7 +76,15 @@ export {
 	FLOW_MIN_WIDTH,
 } from "./model/objects/primitives/FlowDoc";
 export { layoutFlows } from "./rules/flow/layoutFlows";
+// The figure: a region a flow holds directly, whose place and width the flow decides
+// and whose height is the document's, holding shapes placed freely inside it.
+export type { FigureDoc } from "./model/objects/primitives/FigureDoc";
 export {
+	FIGURE_CREATED_HEIGHT,
+	FIGURE_MIN_HEIGHT,
+} from "./model/objects/primitives/FigureDoc";
+export {
+	isFigureDoc,
 	isFittedToFlowWidth,
 	isFlowDoc,
 	isPlacedByParent,

@@ -5,6 +5,7 @@ import { isPoint } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { isParentState } from "../../../states/objects/base/ParentState";
+import { isFigureState } from "../../../states/objects/primitives/figure/FigureState";
 import { isFlowState } from "../../../states/objects/primitives/flow/FlowState";
 import type { ObjectMapperRegistry } from "../../../states/registry/ObjectMapperRegistry";
 import type { ObjectStateValidatorRegistry } from "../../../states/registry/ObjectStateValidatorRegistry";
@@ -151,8 +152,10 @@ export const isClipboardData = (
 
 /**
  * Verifies that every flow of the payload is one of its roots, where paste puts it
- * at the canvas's root, and that nothing in a flow's subtree is of a type whose
- * body is source drawn by the shape itself (`features.text: "source"`).
+ * at the canvas's root, and that nothing in a flow's subtree outside a figure is of a
+ * type whose body is source drawn by the shape itself (`features.text: "source"`).
+ * Where a figure lands is not checked: one landing outside a flow is dissolved
+ * (groupStructureSettleStep).
  * The caller has checked the payload is an acyclic forest under `rootIds`.
  */
 function areFlowsPlaceable(
@@ -180,7 +183,11 @@ function areFlowsPlaceable(
 		return (
 			!isParentState(obj) ||
 			obj.childIds.every((childId) =>
-				isPlaceable(childId, false, isInFlow || isFlow),
+				isPlaceable(
+					childId,
+					false,
+					!isFigureState(obj) && (isInFlow || isFlow),
+				),
 			)
 		);
 	};

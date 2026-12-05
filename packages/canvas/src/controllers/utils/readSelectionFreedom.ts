@@ -12,7 +12,11 @@ export type SelectionFreedom = {
 	moveX: boolean;
 	/** Whether it may be moved up or down (y). */
 	moveY: boolean;
-	/** Whether it may be resized. */
+	/**
+	 * Whether it may be resized at all: some side its parent leaves it. Which sides,
+	 * the sidebar reads per field (isTransformPropertyFree) and the handles from the
+	 * type's declaration (a figure's bottom one alone).
+	 */
 	resize: boolean;
 	/** Whether it may be turned. */
 	rotate: boolean;
@@ -66,7 +70,8 @@ const internFreedom = (freedom: SelectionFreedom): SelectionFreedom => {
  * - One of them among others: nothing, the selection being moved and transformed as
  *   one while only some of it may go where the gesture takes it.
  *
- * What a figure in a flow holds is not placed by its parent and moves freely.
+ * What a group or a figure in a flow holds is not placed by its parent and moves
+ * freely.
  *
  * @param selectedIds - The selection's top-level ids (`selection.objectIds`)
  * @param objects - The map they are looked up in
@@ -93,7 +98,7 @@ export const readSelectionFreedom = (
 	return internFreedom({
 		moveX: !decided.x,
 		moveY: !decided.y,
-		resize: !decided.size,
+		resize: !(decided.width && decided.height),
 		rotate: !decided.turn,
 	});
 };

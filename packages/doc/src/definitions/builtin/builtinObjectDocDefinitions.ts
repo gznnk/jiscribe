@@ -2,6 +2,9 @@ import { validateConnectorDoc } from "./connector/validateConnectorDoc";
 import { calcEllipseTextRegion } from "./ellipse/calcEllipseTextRegion";
 import { EllipseObjectFactory } from "./ellipse/EllipseObjectFactory";
 import { validateEllipseDoc } from "./ellipse/validateEllipseDoc";
+import { calcFigureDocBounds } from "./figure/calcFigureDocBounds";
+import { FigureObjectFactory } from "./figure/FigureObjectFactory";
+import { validateFigureDoc } from "./figure/validateFigureDoc";
 import { calcFlowDocBounds } from "./flow/calcFlowDocBounds";
 import { FlowObjectFactory } from "./flow/FlowObjectFactory";
 import { validateFlowDoc } from "./flow/validateFlowDoc";
@@ -28,6 +31,11 @@ import {
 	ELLIPSE_DOC_DEFAULTS,
 	EllipseFeatures,
 } from "../../model/objects/primitives/EllipseDoc";
+import {
+	FIGURE_DOC_DEFAULTS,
+	FIGURE_EXTRA_KEYS,
+	FigureFeatures,
+} from "../../model/objects/primitives/FigureDoc";
 import {
 	FLOW_DOC_DEFAULTS,
 	FLOW_EXTRA_KEYS,
@@ -80,18 +88,20 @@ import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextReg
  * `textRegion` is declared by every type that holds text: it is what a headless
  * overflow check measures against (`@jiscribe/doc-tools`), and the UI table
  * registers the same calculator, so the two cannot drift. The types carrying no
- * text at all (group / flow / polygon / polyline / svg / image) leave it out, and so
+ * text at all (group / flow / figure / polygon / polyline / svg / image) leave it out, and so
  * does the connector, whose label lies along its routed path rather than in a box.
  *
- * `bounds` is declared by every `geometry: "point"` type — text and flow among the
- * built-ins — a doc of one storing no size for the shared rules to read. A text's is
- * built on the same measurement its `factory` places by, so a new shape lands on the
- * box a saved one is measured by; a flow's reads the width and the height laid out
- * for it (calcFlowDocBounds).
+ * `bounds` is declared by every `geometry: "point"` type — text, flow and figure
+ * among the built-ins — a doc of one storing no size for the shared rules to read. A
+ * text's is built on the same measurement its `factory` places by, so a new shape
+ * lands on the box a saved one is measured by; a flow's reads the width and the
+ * height laid out for it (calcFlowDocBounds); a figure's, its own width and height
+ * (calcFigureDocBounds).
  *
  * `description` / `summary` / `defaults` feed the generated JSON schema and AI docs
  * (`pnpm generate:schema`); types whose schema `$def` is a handwritten template
- * (group / flow / connector / svg / image / polyline / polygon) carry no `description`.
+ * (group / flow / figure / connector / svg / image / polyline / polygon) carry no
+ * `description`.
  * `defaults` is declared past that whenever the type has creation defaults to
  * state at all, the draw-time style registries reading the very same field
  * (ObjectShapeStyleDefaultsRegistry); only group, svg and image leave it out. A
@@ -146,6 +156,15 @@ export const builtinObjectDocDefinitions = {
 		defaults: FLOW_DOC_DEFAULTS,
 		bounds: calcFlowDocBounds,
 		summary: "column stacking a document body top to bottom",
+	},
+	figure: {
+		features: FigureFeatures,
+		validateDoc: validateFigureDoc,
+		extraKeys: FIGURE_EXTRA_KEYS,
+		factory: FigureObjectFactory,
+		defaults: FIGURE_DOC_DEFAULTS,
+		bounds: calcFigureDocBounds,
+		summary: "region of a flow holding freely placed shapes",
 	},
 	polygon: {
 		features: PolygonFeatures,

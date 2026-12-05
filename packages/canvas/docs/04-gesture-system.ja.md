@@ -136,7 +136,8 @@ ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のド�
 単独で選んだときは横にだけ動く。`ObjectEventHandler` がスナップの前にドラッグの縦の成分を
 捨て（縦のガイドは出ない）、子を flow の内側に止める（`clampDragAcrossFlow`）。flow が直接積む
 text と、flow の子を他の図形と一緒に選んだ選択は動かない。ドラッグは `"inert"` のままで、
-変形の枠はハンドルを出さない。
+変形の枠はハンドルを出さない。flow が持つ figure も動かず、変形の枠は下辺のハンドルだけを出す
+（flow が figure に残すのは高さだけ）。
 
 滑走側の対になるのが `inertialScrolling` で、あえて別フィールドにしている。滑走中はポインタが下りて
 おらずドラッグも開いていないため、`drag` に混ぜると `dragStart` / `dragEnd` で対になって開閉する

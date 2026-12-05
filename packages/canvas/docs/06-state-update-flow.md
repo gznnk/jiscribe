@@ -52,8 +52,9 @@ The settling runs steps kind by kind, in the order `SETTLE_KINDS` (`settleKinds.
 the next kind; within a kind no step relies on another. Core registers the `content` step
 (`reconcileObjectContentSizes`) and the `view` step (`reconcileSelection`); an object type
 registers its own through `ObjectTypeDefinition.settleSteps` (the group's `structure` step
-looks at the groups whose members changed, removing one left empty and dissolving one left
-with a single member, which takes the group's place; its `frame` step fits the frame of every
+first dissolves a `figure` the transition left anywhere but directly in a flow, what it held
+taking its place, then looks at the groups whose members changed, removing one left empty and
+dissolving one left with a single member, which takes the group's place; its `frame` step fits the frame of every
 group above what the transition rewrote, added, removed or moved; the connector's
 `dependents` step aligns its vertices on a transition that raised `commitVersion`). The group
 frames above what a drag moves wait for its release (`groupFrameSettleStep`). The `placement`

@@ -148,7 +148,8 @@ frame alike. A lone direct child of a flow moves across only: `ObjectEventHandle
 drag's vertical part before snapping, so no vertical guide shows, and holds the child inside
 the flow's padding (`clampDragAcrossFlow`). A text a flow stacks directly, or a selection holding a flow's
 child among other objects, does not move at all: its drag stays `"inert"`, and the transform
-frame offers no handle.
+frame offers no handle. A figure a flow holds does not move either, and its frame offers the
+bottom handle alone, its height being the one thing the flow leaves it.
 
 `inertialScrolling` is the fling's counterpart and deliberately a separate field: no pointer is down
 and no drag is open during a fling, so folding it into `drag` would break its opening and

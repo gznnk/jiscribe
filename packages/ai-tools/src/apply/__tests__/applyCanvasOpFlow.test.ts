@@ -149,7 +149,7 @@ describe("applyCanvasOp on a document holding a flow", () => {
 		});
 
 		expect(moved.text).toMatch(
-			/; a flow places "box", "para": each keeps the y the flow stacks it at, and a text its x too/,
+			/; a flow places "box", "para": each keeps the y the flow stacks it at, and a text or a figure its x too/,
 		);
 		expect(childOf(currentDoc(), "box")).toMatchObject({ x: 210, y: boxY });
 		expect(childOf(currentDoc(), "para").x).toBe(34);
@@ -158,8 +158,8 @@ describe("applyCanvasOp on a document holding a flow", () => {
 });
 
 /**
- * {@link unlaidFlowDoc} laid out, with a rect at the root beside it and a figure in the
- * flow: a group of two rects after `last`.
+ * {@link unlaidFlowDoc} laid out, with a rect at the root beside it and a group of two
+ * rects in the flow after `last` (its id `figure`, a picture as a group of shapes).
  */
 const flowToolsDoc = (): CanvasDoc => {
 	const doc = unlaidFlowDoc();
@@ -341,6 +341,69 @@ describe("the flow tools", () => {
 				text: "entries[1] (flow): flow-3: is a flow, which sits at the root and cannot be stacked in a flow — the document was left unchanged",
 			});
 		});
+	});
+
+	it("creates a figure only with its flow, at a height it is given and never a width", () => {
+		const { apply, currentDoc } = createBridge(flowToolsDoc());
+		const before = currentDoc();
+
+		expect(
+			apply({ kind: "addObjects", objects: [{ type: "figure", x: 0, y: 0 }] }),
+		).toEqual({
+			ok: false,
+			text: "entries[0] (figure): a figure sits in a flow alone, so it is created only with flow given — the document was left unchanged",
+		});
+		expect(
+			apply({
+				kind: "addObjects",
+				objects: [
+					{ type: "figure", width: 200, flow: { flowId: "flow-1", index: 1 } },
+				],
+			}),
+		).toMatchObject({
+			ok: false,
+			text: expect.stringMatching(
+				/^entries\[0\] \(figure\): object type "figure" takes no width/,
+			) as unknown,
+		});
+		expect(currentDoc()).toBe(before);
+
+		const created = apply({
+			kind: "addObjects",
+			objects: [
+				{ type: "figure", flow: { flowId: "flow-1", index: 1 } },
+				{ type: "figure", height: 80, flow: { flowId: "flow-1", index: 2 } },
+			],
+		});
+		expect(created).toMatchObject({
+			ok: true,
+			createdIds: ["figure-1", "figure-2"],
+		});
+		expect(flowChildIds(currentDoc()).slice(0, 3)).toEqual([
+			"para",
+			"figure-1",
+			"figure-2",
+		]);
+		expect(childOf(currentDoc(), "figure-1")).toMatchObject({
+			x: 24,
+			width: 352,
+			height: 240,
+			children: [],
+		});
+		expect(childOf(currentDoc(), "figure-2")).toMatchObject({ height: 80 });
+
+		const resized = apply({
+			kind: "resizeObjects",
+			entries: [{ id: "figure-2", width: 100 }],
+		});
+		expect(resized).toMatchObject({ ok: false });
+		expect(
+			apply({
+				kind: "resizeObjects",
+				entries: [{ id: "figure-2", height: 120 }],
+			}),
+		).toMatchObject({ ok: true });
+		expect(childOf(currentDoc(), "figure-2")).toMatchObject({ height: 120 });
 	});
 
 	it("refuses a flow entry with another home, a flow put into a flow, and an entry with no place", () => {

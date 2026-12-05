@@ -3,7 +3,7 @@ name: jiscribe
 description: Use when creating or editing a Jiscribe canvas diagram — a .jis / .jiscribe file, or a flowchart, architecture diagram, sticky-note board or chart the user wants drawn on a Jiscribe canvas.
 ---
 
-<!-- jiscribe guide 0.12.2+845c9952 -->
+<!-- jiscribe guide 0.12.2+e4abcc93 -->
 
 # Drawing on a Jiscribe canvas
 
@@ -161,7 +161,8 @@ Use `erEntity` for every entity of an ER diagram, never `record`. The title is
 Use `flow` for writing that reads top to bottom — a spec, a report, notes: its
 children are stacked in array order, and when one grows (a paragraph gets
 longer) the ones after it move down. Each paragraph is a `text`, a table is a
-`table`, and a figure is a `group` of shapes (or a single shape).
+`table`, and a picture is a `figure` (below) or, for now, a group of shapes (or a
+single shape) put in the flow — "a group in the flow" from here on.
 
 - You state the column's `x` / `y` / `width` and the order of its children;
   `padding` and `gap` are optional. Each child is put one `gap` below the one
@@ -171,12 +172,24 @@ longer) the ones after it move down. Each paragraph is a `text`, a table is a
   nearer side where it does not. A `text` always fills the inner width
   (`width - 2 * padding`): it is put in the block layout at the inner left edge,
   its `width` set for you, and never turned.
+- A `figure` is a region of the flow holding shapes placed freely inside it: a
+  diagram, a chart, an illustration. It sits directly in a flow and nowhere
+  else. The flow decides its `x`, `y` and `width` (the inner left edge and the
+  inner width); its `height` is yours. Its `children` are in world coordinates
+  like a group's members, move with it when the flow restacks it, and are
+  neither laid out nor clipped. A figure is never turned and takes no
+  connector; what it holds does. `add_objects` creates an empty one with an
+  entry's `flow` (a `height` or none, no `width`), and `resize_objects` changes
+  its `height` alone. No tool puts a shape directly into a figure or takes one
+  out yet; a group already in one takes objects from the top level
+  (`add_to_group`), and what is taken out of that group stays in the figure.
 - These worked-out values are written into the file and worked out again
   whenever it is read. Moving a child changes its `x` alone; aligning,
   distributing or laying out what a flow holds is refused, and so is turning or
   resizing a `text` in it, or setting through `set_extra_props` a value the flow
-  works out (its `height`, a `text`'s `width` or `textLayout`). Resize a flow by
-  its `width`; move it and its children move with it.
+  works out (its `height`, a `text`'s `width` or `textLayout`, a `figure`'s
+  `width`). Resize a flow by its `width`; move it and its children move with
+  it.
 - Make one with `add_objects` (`type: "flow"`, a `width`, no `height`). Give
   an entry `flow: { flowId, index }` to create it straight into a flow (no
   `x` / `y` needed), move objects in or to another place with `place_in_flow`,
@@ -184,18 +197,20 @@ longer) the ones after it move down. Each paragraph is a `text`, a table is a
   Whatever comes in from outside lands at the inner left edge. `index` counts
   from 0 at the top, once the moved objects are out of the flow.
 - The order of a flow's own children changes through those two tools alone:
-  restacking, grouping and ungrouping them is refused. Build a figure as a
-  group at the top level, then put the group in. Inside a figure, objects group,
-  ungroup and come in from the top level as anywhere; one taken out of the
-  figure goes to the top level, where it lies. A figure in a flow lies where the
-  flow put it, so read its box from `get_flow_outline` before adding to it by
-  coordinates.
+  restacking, grouping and ungrouping them is refused; `remove_from_flow`
+  refuses a `figure`, which sits in a flow alone. To put a group in the flow,
+  build it at the top level, then put the group in. Inside a group in the flow
+  or a `figure`, objects group and ungroup as anywhere; a group in the flow
+  also takes objects from the top level, and one taken out of it goes to the
+  top level, where it lies. A group in the flow lies where the flow put it, so
+  read its box from `get_flow_outline` before adding to it by coordinates.
 - `get_flow_outline` lists the children top to bottom with their boxes and the
   start of their text, which is how to find the paragraph to change in a long
   column.
 - A flow sits at the top level only. Its children may be anything but a
-  connector, another flow or a `markdown` card, at any depth. A connector may
-  run to a child, never to the flow itself.
+  connector, another flow or a `markdown` card, at any depth outside a
+  `figure`; a figure holds no flow and no figure. A connector may run to a
+  child, never to the flow or a figure itself.
 - A flow draws no border unless `stroke` is stated.
 
 ### `markdown` — a rendered document card
@@ -343,6 +358,7 @@ rather than a `rect` with a label on it.
 | `polygon`               | closed shape from points                                           |
 | `group`                 | container of child objects                                         |
 | `flow` (in `root`)      | column stacking a document body top to bottom                      |
+| `figure` (in a flow)    | region of a flow holding freely placed shapes                      |
 | `container`             | titled region (module, subsystem, boundary)                        |
 | `sticky`                | sticky note (no stroke or `rx`)                                    |
 | `table`                 | grid of cells (table)                                              |
@@ -378,7 +394,7 @@ where its text actually goes.
 - For `cloud`, text is placed in a reduced central region inside the bumps, so give the shape generous width/height.
 - For `document` and `callout`, text sits above the bottom wave/tail band.
 - For `multiDocument`, text is confined to the front (bottom-left) sheet, so give the shape generous size.
-- For `actor`, `bot`, `server`, `package`, `envelope`, `queue`, `lightning`, `gear`, `clock`, `lock`, `extract`, `cross`, `awsIcon`, `azureIcon` and `gcpIcon`, the drawing fills the whole box and the text is drawn as a label below it, auto-sized to the text itself — so the box does not need to be widened for a long name, and omitting the text leaves a bare figure. The label is painted on `labelFill` (default `"auto"`, the page's color, or the fill of the container / AWS group its center lies in), so a connector running under it is hidden there; set `"transparent"` to let it show through.
+- For `actor`, `bot`, `server`, `package`, `envelope`, `queue`, `lightning`, `gear`, `clock`, `lock`, `extract`, `cross`, `awsIcon`, `azureIcon` and `gcpIcon`, the drawing fills the whole box and the text is drawn as a label below it, auto-sized to the text itself — so the box does not need to be widened for a long name, and omitting the text leaves the bare drawing. The label is painted on `labelFill` (default `"auto"`, the page's color, or the fill of the container / AWS group its center lies in), so a connector running under it is hidden there; set `"transparent"` to let it show through.
 - **`record` is the exception**: its text is a set of named slots, and the typography lives inside each slot rather than on the shape (see "`record` — a titled box with compartments").
 
 ## Layout

@@ -47,6 +47,20 @@ const group = (id: string, children: unknown[]) => ({
 	type: "group",
 	children,
 });
+const figure = (
+	id: string,
+	children: unknown[],
+	over: Record<string, unknown> = {},
+) => ({
+	id,
+	type: "figure",
+	x: 0,
+	y: 0,
+	width: 352,
+	height: 240,
+	children,
+	...over,
+});
 const sourceCard = (id: string) => ({
 	id,
 	type: "source-card",
@@ -136,5 +150,71 @@ describe("parsing a flow", () => {
 
 		expect(result.kind).toBe("ok");
 		expect(result.kind === "ok" && result.doc.root).toEqual([source]);
+	});
+});
+
+describe("parsing a figure", () => {
+	it("accepts a figure directly in a flow, an empty one and one holding a group included", () => {
+		expect(
+			parse([
+				flow("f1", [
+					figure("fig1", []),
+					figure("fig2", [rect("r1"), group("g1", [rect("r2"), rect("r3")])]),
+				]),
+			]).kind,
+		).toBe("ok");
+	});
+
+	it("refuses a figure at the root, in a group, or in a figure", () => {
+		expect(errorsOf([figure("fig1", [])]).map(({ path }) => path)).toEqual([
+			"root[0]",
+		]);
+		expect(
+			errorsOf([group("g1", [figure("fig1", []), rect("r1")])]).map(
+				({ path }) => path,
+			),
+		).toEqual(["root[0].children[0]"]);
+		expect(
+			errorsOf([flow("f1", [figure("fig1", [figure("fig2", [])])])]).map(
+				({ path }) => path,
+			),
+		).toEqual(["root[0].children[0].children[0]"]);
+		expect(
+			errorsOf([
+				flow("f1", [group("g1", [figure("fig1", []), rect("r1")])]),
+			]).map(({ path }) => path),
+		).toEqual(["root[0].children[0].children[0]"]);
+	});
+
+	it("refuses a flow in a figure", () => {
+		expect(
+			errorsOf([flow("f1", [figure("fig1", [flow("f2", [])])])]).map(
+				({ path }) => path,
+			),
+		).toEqual(["root[0].children[0].children[0]"]);
+	});
+
+	it("refuses a height below the minimum", () => {
+		expect(
+			errorsOf([flow("f1", [figure("fig1", [], { height: 39 })])]).map(
+				({ path }) => path,
+			),
+		).toEqual(["root[0].children[0].height"]);
+		expect(parse([flow("f1", [figure("fig1", [], { height: 40 })])]).kind).toBe(
+			"ok",
+		);
+	});
+
+	it("accepts a type drawn from source inside a figure, at any depth", () => {
+		expect(
+			parse([
+				flow("f1", [
+					figure("fig1", [
+						sourceCard("s1"),
+						group("g1", [rect("r1"), sourceCard("s2")]),
+					]),
+				]),
+			]).kind,
+		).toBe("ok");
 	});
 });

@@ -12,6 +12,7 @@ import {
 	type DocOps,
 	type FlowChildSummary,
 	FlowOrderKeptError,
+	isFigureDoc,
 	isFlowDoc,
 	type ObjectDoc,
 	type ObjectSummary,
@@ -92,7 +93,7 @@ const describeFlowPlacedNote = (
 	const placedIds = findFlowPlacedIds(doc, ids);
 	return placedIds.length === 0
 		? ""
-		: `; a flow places ${quoteIds(placedIds)}: each keeps the y the flow stacks it at, and a text its x too, so read the bounds for where each one is`;
+		: `; a flow places ${quoteIds(placedIds)}: each keeps the y the flow stacks it at, and a text or a figure its x too, so read the bounds for where each one is`;
 };
 
 const describeCanvas = (doc: CanvasDoc): string => {
@@ -473,6 +474,18 @@ const applyDocCreate = (
 			const addedIds = docOps.addObjects(
 				draftDoc,
 				op.objects.map(({ flow, x, y, ...params }, index) => {
+					// Judged on what the call leaves: a figure is built at the top level
+					// like any entry, then put in its flow below
+					if (flow === undefined && isFigureDoc(params)) {
+						throw batchItemError(
+							"entries",
+							index,
+							params.type,
+							new DocOperationError(
+								"a figure sits in a flow alone, so it is created only with flow given",
+							),
+						);
+					}
 					if (flow === undefined && (x === undefined || y === undefined)) {
 						throw batchItemError(
 							"entries",

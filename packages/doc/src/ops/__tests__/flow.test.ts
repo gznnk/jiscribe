@@ -176,7 +176,7 @@ describe("a flow under the existing ops", () => {
 
 		expectRefused(
 			() => docOps.setRotation(doc, ["para"], 30),
-			/para: is a text a flow holds/,
+			/para: is a text or a figure a flow holds/,
 		);
 		expect(docOps.setRotation(doc, ["box", "figure"], 30).rotatedIds).toEqual([
 			"box",

@@ -6,6 +6,7 @@ export const ObjectTypes = [
 	"polygon",
 	"group",
 	"flow",
+	"figure",
 	"connector",
 	"svg",
 	"image",

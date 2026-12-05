@@ -46,6 +46,7 @@
 前に走る。同じ種別の中では、段は互いの結果に頼らない。中核は `content` の段
 （`reconcileObjectContentSizes`）と `view` の段（`reconcileSelection`）を登録し、図形の型は
 `ObjectTypeDefinition.settleSteps` で自分の段を登録する（group の `structure` の段は、
+まず遷移が flow の直下以外に置いた `figure` を解いて中身をその位置に入れ、次に
 子の並びが変わった group のうち、空になったものを消し、子 1 個になったものを解いて子をその
 位置に入れる。group の `frame` の段は、遷移が書き換えた・足した・消した・親を変えた図形の
 上にある group の外枠を、子に合わせる。コネクターの `dependents` の段は、`commitVersion` を

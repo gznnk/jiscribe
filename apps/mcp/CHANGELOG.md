@@ -22,17 +22,20 @@ covers that.
   one. Putting a person's unsaved edits on top of a file written meanwhile no
   longer counts the places a flow decides as a change: an AI lengthening one
   paragraph no longer drops the person's edit to a child below it. A shape in a
-  figure in a flow is still compared as before, so an edit there made while the
-  AI moved that figure is dropped and named. A flow left with no children is
-  kept.
+  group or a `figure` in a flow is still compared as before, so an edit there
+  made while the AI moved that group or figure is dropped and named. A flow or a
+  figure left with no children is kept.
 
 - **Flows are built and reworked by the tools.** `add_objects` makes a `flow`
   (a column stacking a document body) and creates objects straight into one
   through an entry's `flow`, `place_in_flow` puts objects in or moves them to
   another place in it, `remove_from_flow` takes them out where they lie, and
   `get_flow_outline` reads a flow top to bottom. `get_parent_group` names the
-  flow stacking a child, and a figure (a group in a flow) is grouped, ungrouped
-  and added to as any group. `undo` takes each of these back.
+  flow stacking a child, and inside a group or a `figure` in a flow objects are
+  grouped, ungrouped and added to as anywhere. `add_objects` makes an empty
+  `figure` (a region of a flow for shapes placed freely) only with an entry's
+  `flow`, and `resize_objects` changes its height alone. `undo` takes each of
+  these back.
 
 - **`route_connectors` redraws the lines without moving a shape.** A quick
   draft, for after moving shapes or when speed matters: lines routed by hand

@@ -29,7 +29,7 @@ import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import type { TextLayout } from "../model/objects/types/text/TextLayout";
 import type { ObjectDocDefinition } from "../plugin/ObjectDocDefinition";
-import { isFlowDoc } from "../rules/flow/flowPlacement";
+import { isFigureDoc, isFlowDoc } from "../rules/flow/flowPlacement";
 import { calcPointDocCenter } from "../rules/geometry/pointDocDrawnTopLeft";
 import { supportsAutoHeight } from "../rules/text/block/supportsAutoHeight";
 
@@ -48,13 +48,14 @@ export type AddObjectParams = StyleParams & {
 	 * Bounding-box width in px; omitted falls back to the type's default dimensions.
 	 * A point-geometry type has no box to size and rejects it, the exceptions being
 	 * the width a `textLayout: "block"` text wraps in ({@link isBlockLayoutText}) and
-	 * a flow's width, padding included.
+	 * a flow's width, padding included. A figure rejects it too, its flow deciding it.
 	 */
 	width?: number;
 	/**
 	 * Bounding-box height in px; omitted falls back to the type's default dimensions, which
 	 * is written into the document just the same — `autoHeight` is what leaves a height out.
-	 * Rejected for point-geometry types, whose height comes from the content.
+	 * Rejected for point-geometry types, whose height comes from the content, except a
+	 * figure's, which is its own.
 	 */
 	height?: number;
 	/**
@@ -133,7 +134,8 @@ export type AddObjectEntry = { type: string } & AddObjectParams;
  * A point-geometry doc has no height field, and keeps a width only as the one a block
  * text wraps in ({@link isBlockLayoutText}) or the one a flow stacks its children in, so
  * honoring any other size is impossible; silently dropping it would hand the caller an
- * object of a size it never asked for.
+ * object of a size it never asked for. A figure is the exception the other way round:
+ * it keeps a height of its own, and its width is the flow's.
  */
 const requireStorableSize = (
 	type: string,
@@ -141,6 +143,14 @@ const requireStorableSize = (
 	definition: ObjectDocDefinition,
 ): void => {
 	if (definition.features.geometry !== "point") {
+		return;
+	}
+	if (isFigureDoc(definition.features)) {
+		if (params.width !== undefined) {
+			throw new DocOperationError(
+				`object type "${type}" takes no width: the flow it is put in sets its width to the flow's inner width; give a height only`,
+			);
+		}
 		return;
 	}
 	const keepsWidth =
@@ -310,8 +320,10 @@ const buildObject = (
 			...textOverride,
 			// A width reaches the factory as one more content field, the geometry having
 			// no box parameter to pass it as; the type keeps it only in the layout that
-			// wraps in it, and drops it otherwise.
+			// wraps in it, and drops it otherwise. A height only a figure gets this far
+			// with (requireStorableSize).
 			...(params.width !== undefined ? { width: params.width } : {}),
+			...(params.height !== undefined ? { height: params.height } : {}),
 			// The angle goes in ahead of `applyRotation`, which writes it again below:
 			// the corner this geometry stores is a rotated one, so the conversion here
 			// and the one inside the factory have to read the same rotation.
@@ -428,7 +440,9 @@ const buildObject = (
  * correctly for both rect-like and ellipse-like shapes — otherwise this falls back to the
  * center-based `createDoc`. A point-geometry type is placed by the box measured from its
  * content, the position still being the top-left of it. The factory's UUID is replaced by
- * a `${type}-N` sequence.
+ * a `${type}-N` sequence. A figure, which sits nowhere but directly in a flow, is pushed
+ * onto the root like anything else and has to be put in a flow (placeInFlow) before the
+ * document is valid again.
  *
  * @param doc - Mutated in place: the created object is pushed onto `doc.root`
  * @param type - Object type name, which must be a key of `definitions` and carry a factory
@@ -440,8 +454,9 @@ const buildObject = (
  * @param definitions - Type table the factory is looked up in; its keys bound what `type` accepts
  * @returns The id assigned to the new object, `${type}-N` unique across the root tree
  * @throws {@link DocOperationError} for an unknown type, for one without a factory
- *   (group / connector / svg and the like), when a height, or a width other than a block
- *   text's or a flow's, is given for a point-geometry type, for `text` on a type holding no text,
+ *   (group / connector / svg and the like), when a height other than a figure's, or a
+ *   width other than a block text's or a flow's, is given for a point-geometry type, for
+ *   `text` on a type holding no text,
  *   when the factory rejects the given size,
  *   when `points` are given to a type not built from vertices or are too few, for a
  *   rotation that is not finite, for a `textLayout` on a type that declares none, for
