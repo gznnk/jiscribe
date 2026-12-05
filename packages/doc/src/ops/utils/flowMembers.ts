@@ -4,6 +4,7 @@ import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import type { DocDefinitions } from "../../plugin/DocDefinitions";
 import {
 	isFlowDoc,
+	isHeightDecidedByChildren,
 	listFlowDecidedFields,
 } from "../../rules/flow/flowPlacement";
 import { holdsChildren } from "../../rules/tree/holdsChildren";
@@ -14,6 +15,8 @@ import { DocOperationError } from "../errors";
 export type FlowMembers = {
 	/** The flows' direct children, whose place their flow decides. */
 	childIds: ReadonlySet<string>;
+	/** The flow holding each of those children directly, by the child's id. */
+	parentByChildId: ReadonlyMap<string, ObjectRecord>;
 	/** Everything below a flow, its direct children included. */
 	memberIds: ReadonlySet<string>;
 };
@@ -38,6 +41,7 @@ export const collectFlowMembers = (
 	definitions: DocDefinitions,
 ): FlowMembers => {
 	const childIds = new Set<string>();
+	const parentByChildId = new Map<string, ObjectRecord>();
 	const memberIds = new Set<string>();
 	for (const object of doc.root as ObjectRecord[]) {
 		if (!isFlowObject(object, definitions)) {
@@ -46,6 +50,7 @@ export const collectFlowMembers = (
 		const children = readChildren(object, definitions);
 		for (const child of children) {
 			childIds.add(child.id);
+			parentByChildId.set(child.id, object);
 		}
 		visitObjects(
 			children,
@@ -55,7 +60,7 @@ export const collectFlowMembers = (
 			definitions,
 		);
 	}
-	return { childIds, memberIds };
+	return { childIds, parentByChildId, memberIds };
 };
 
 /** Why an op that moves or restacks objects among their siblings refuses a flow's child. */
@@ -141,7 +146,7 @@ export const rejectFlowDecidedFields = (
 	if (refusedFields.length === 0) {
 		return;
 	}
-	if (isFlowDoc(object) && refusedFields.includes("height")) {
+	if (isHeightDecidedByChildren(object) && refusedFields.includes("height")) {
 		throw new DocOperationError(
 			`${object.id} ("${object.type}") has no height of its own to set: its height is what its children stack up to`,
 		);

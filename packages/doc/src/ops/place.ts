@@ -26,7 +26,7 @@ import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import { GroupFeatures } from "../model/objects/primitives/GroupDoc";
 import { isUnresizableFrame } from "../model/objects/types/TransformFeatures";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
-import { isFittedToFlowWidth } from "../rules/flow/flowPlacement";
+import { readParentDecidedPlacement } from "../rules/flow/flowPlacement";
 import { translateObject } from "../rules/geometry/translateObject";
 import { supportsAutoHeight } from "../rules/text/block/supportsAutoHeight";
 import { readChildren } from "../rules/tree/readChildren";
@@ -240,7 +240,12 @@ const planResize = (
 	if (isFlowObject(object, definitions)) {
 		return planFlowResize(object, params, definitions);
 	}
-	if (flowMembers.childIds.has(object.id) && isFittedToFlowWidth(object)) {
+	if (
+		readParentDecidedPlacement(
+			object,
+			flowMembers.parentByChildId.get(object.id),
+		).size
+	) {
 		throw new DocOperationError(
 			`${object.id} ("${object.type}") sits in a flow, which sets its width to the flow's inner width and its height to what it holds; resize the flow instead`,
 		);

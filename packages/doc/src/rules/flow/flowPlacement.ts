@@ -16,9 +16,8 @@ export const isFlowDoc = (object: PlacedObject): boolean =>
 
 /**
  * Whether the position of an object held by `parent` is the parent's to decide: true
- * when the parent is a flow ({@link isFlowDoc}). Such a child keeps the x it is given
- * within the flow but never its y, and a text keeps neither
- * ({@link isFittedToFlowWidth}).
+ * when the parent is a flow ({@link isFlowDoc}). What the parent decides of such a
+ * child is {@link readParentDecidedPlacement}'s answer.
  *
  * @param parent - The object directly holding the one asked about, not that object itself; undefined for an object at the root, whose position nothing decides
  */
@@ -36,14 +35,87 @@ export const isPlacedByParent = (parent: PlacedObject | undefined): boolean =>
 export const isFittedToFlowWidth = (child: PlacedObject): boolean =>
 	child.type === TextFeatures.type;
 
+/** What a parent decides of a child it holds: each true when the parent sets it, whatever the child or a write says. */
+export type ParentDecidedPlacement = Readonly<{
+	/** Its place across */
+	x: boolean;
+	/** Its place up and down */
+	y: boolean;
+	/** Its size (a text: its width and layout, fitted to the flow) */
+	size: boolean;
+	/** Its turn and flip (a decided turn is none) */
+	turn: boolean;
+}>;
+
+/** A child whose parent decides nothing of it. */
+const NOTHING_DECIDED: ParentDecidedPlacement = Object.freeze({
+	x: false,
+	y: false,
+	size: false,
+	turn: false,
+});
+
+/** A child whose vertical place its parent decides, keeping the x, size and turn it is given. */
+const PLACE_DOWN_DECIDED: ParentDecidedPlacement = Object.freeze({
+	x: false,
+	y: true,
+	size: false,
+	turn: false,
+});
+
+/** A child its parent places, sizes and turns entirely. */
+const ALL_DECIDED: ParentDecidedPlacement = Object.freeze({
+	x: true,
+	y: true,
+	size: true,
+	turn: true,
+});
+
 /**
- * The fields of `object` a flow decides, which a reader rewrites whatever the document
- * holds (layoutFlows): a flow's own `height`; for a flow's child, the vertical place —
- * `y`, or an ellipse's `cy` — and for a text child its `x`, `width`, `textLayout` and
- * `rotation` as well (the last removed, a text in a flow being unturned). A child that
- * is moved whole — a group, a polyline or polygon, whose vertical place is spread over
- * what it holds or over its vertices — has none, its fields being moved by the flow but
- * also the author's. Answered from the fields the object holds, without a type table.
+ * What `parent` decides of `child`, the one reading the document layer's refusals and
+ * the canvas's selection freedom both derive from: nothing when the parent does not
+ * place what it holds ({@link isPlacedByParent}); everything for a child fitted to the
+ * flow's width ({@link isFittedToFlowWidth}); otherwise its vertical place alone. A
+ * group, polyline or polygon child answers `y` too, though no single field carries that
+ * place ({@link listFlowDecidedFields}).
+ *
+ * @param child - The object asked about; only its `type` is read
+ * @param parent - The object directly holding it, of which only `type` is read; undefined for one at the root
+ * @returns One of three shared frozen answers, never a fresh object
+ */
+export const readParentDecidedPlacement = (
+	child: PlacedObject,
+	parent: PlacedObject | undefined,
+): ParentDecidedPlacement => {
+	if (!isPlacedByParent(parent)) {
+		return NOTHING_DECIDED;
+	}
+	if (isFittedToFlowWidth(child)) {
+		return ALL_DECIDED;
+	}
+	return PLACE_DOWN_DECIDED;
+};
+
+/**
+ * Whether `object`'s height is what its children stack up to rather than its own: true
+ * for a flow ({@link isFlowDoc}).
+ *
+ * @param object - The object asked about; only its `type` is read
+ */
+export const isHeightDecidedByChildren = (object: PlacedObject): boolean =>
+	isFlowDoc(object);
+
+/**
+ * The fields of `object` its parent or its children decide, which a reader rewrites
+ * whatever the document holds (layoutFlows): a flow's own `height`
+ * ({@link isHeightDecidedByChildren}), and the fields carrying what its parent decides
+ * ({@link readParentDecidedPlacement}) — for a flow's child the vertical place, `y` or
+ * an ellipse's `cy`, and for a text child its `x`, `width`, `textLayout` and `rotation`
+ * as well (the last removed, a text in a flow being unturned). A child that is moved
+ * whole — a group, a polyline or polygon, whose vertical place is spread over what it
+ * holds or over its vertices — names no vertical field, its fields being moved by the
+ * flow but also the author's. Answered from the fields the object holds, without a type
+ * table.
  *
  * @param object - The object asked about; only its `type` and whether it holds `children`, `points` or `cy` are read
  * @param parent - The object directly holding it, of which only `type` is read; undefined for one at the root
@@ -53,15 +125,23 @@ export const listFlowDecidedFields = (
 	object: PlacedObject,
 	parent: PlacedObject | undefined,
 ): string[] => {
-	const fields = isFlowDoc(object) ? ["height"] : [];
-	if (!isPlacedByParent(parent)) {
-		return fields;
+	const fields = isHeightDecidedByChildren(object) ? ["height"] : [];
+	const decided = readParentDecidedPlacement(object, parent);
+	if (decided.x) {
+		fields.push("x");
 	}
-	if (isFittedToFlowWidth(object)) {
-		return [...fields, "x", "y", "width", "textLayout", "rotation"];
+	if (
+		decided.y &&
+		!Array.isArray(object.children) &&
+		!Array.isArray(object.points)
+	) {
+		fields.push("cy" in object ? "cy" : "y");
 	}
-	if (Array.isArray(object.children) || Array.isArray(object.points)) {
-		return fields;
+	if (decided.size) {
+		fields.push("width", "textLayout");
 	}
-	return [...fields, "cy" in object ? "cy" : "y"];
+	if (decided.turn) {
+		fields.push("rotation");
+	}
+	return fields;
 };
