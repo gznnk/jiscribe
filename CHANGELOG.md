@@ -48,8 +48,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   inside, and deleting a child closes the stack up. A drag of what a flow holds
   is laid out on its release. Opening a document whose flows are not laid out
   asks for no save, and a host handing that document in again is not taken for a
-  change. A flow is dragged with what it holds and resized by its width alone,
-  and a selection holding one is neither turned nor flipped. A lone child moves
+  change. A flow is selected (and so dragged, deleted, right-clicked) before
+  its children, as a group is: a press on what it holds picks the flow, and each
+  next press one level further down; a marquee taking in all of a flow's
+  children picks the flow, unless it holds just one. A flow is dragged with what it holds and
+  resized by its width alone, and a selection holding one is neither turned nor
+  flipped. A lone child moves
   across only, held inside the padding, by a drag, the arrow keys or the
   sidebar's x; a text child, and a selection holding a child among
   other objects, do not move, resize or turn. The stacking order, grouping and
