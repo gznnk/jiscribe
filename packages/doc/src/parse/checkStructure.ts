@@ -10,7 +10,11 @@ import { CANVAS_DOC_KEYS } from "../model/canvas/CanvasDoc";
 import { VIEW_DOC_KEYS, VIEW_PADDING_KEYS } from "../model/canvas/ViewDoc";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
 import type { ObjectDocValidatorRegistry } from "../registries/ObjectDocValidatorRegistry";
-import { isFlowDoc } from "../rules/flow/flowPlacement";
+import {
+	isFigureDoc,
+	isFlowChildType,
+	isFlowDoc,
+} from "../rules/flow/flowPlacement";
 import { validateViewDoc } from "../validators/canvas/validateViewDoc";
 import { validateMetaFields } from "../validators/fieldGroups/validateMetaFields";
 
@@ -58,21 +62,19 @@ export type StructureValidationResult = {
 type NodePlace = {
 	/** Directly in `root`, the one place a flow may sit. */
 	isAtRoot: boolean;
-	/** Below a flow, at any depth. */
-	isInFlow: boolean;
+	/** Directly in a flow, the one place a figure may sit. */
+	isInFlowDirectly: boolean;
 };
 
 /**
- * Where a type may not sit, given where it is: a flow anywhere but the root, and in a
- * flow's subtree a type whose body is source drawn by the shape itself
- * (`features.text: "source"`), whose height the document layer cannot measure to stack
- * it (see supportsAutoHeight).
+ * Where a type may not sit, given where it is: a flow anywhere but the root, and a
+ * figure anywhere but directly in a flow. What a flow may hold directly is checked
+ * from the flow's side, an opaque child included (validateObjectNode).
  */
 const validateNodePlace = (
 	o: Record<string, unknown>,
 	path: string,
 	place: NodePlace,
-	registry: ObjectDocValidatorRegistry,
 ): SemanticDiagnostic[] => {
 	const type = o.type as string;
 	if (!place.isAtRoot && isFlowDoc({ type })) {
@@ -84,11 +86,11 @@ const validateNodePlace = (
 			},
 		];
 	}
-	if (place.isInFlow && registry.getFeatures(type)?.text === "source") {
+	if (!place.isInFlowDirectly && isFigureDoc({ type })) {
 		return [
 			{
 				path,
-				message: `${type} cannot sit inside a flow, at any depth: its body is drawn from source whose height the document cannot measure to stack it`,
+				message: `${type} must be a direct child of a flow, not at the top level of 'root' nor inside another object's children`,
 				severity: "error",
 			},
 		];
@@ -142,7 +144,7 @@ function validateObjectNode(
 		return errors;
 	}
 
-	errors.push(...validateNodePlace(o, path, place, registry));
+	errors.push(...validateNodePlace(o, path, place));
 
 	// A field every type carries, so it is checked here rather than by any one of
 	// them. Reached only for a registered type: an opaque object is never looked into.
@@ -180,22 +182,35 @@ function validateObjectNode(
 			});
 		} else {
 			// An empty group is not corruption: settleGroupTree drops it with a warning
-			// once the document is known to load. An empty flow is a flow.
+			// once the document is known to load. An empty flow or figure is one.
+			const isFlow = isFlowDoc({ type: o.type });
 			const childPlace: NodePlace = {
 				isAtRoot: false,
-				isInFlow: place.isInFlow || isFlowDoc({ type: o.type }),
+				isInFlowDirectly: isFlow,
 			};
 			(o.children as unknown[]).forEach((child, i) => {
 				const childPath = `${path}.children[${i}]`;
+				const childType = isObject(child)
+					? (child as Record<string, unknown>).type
+					: undefined;
 				// Invariant: connectors live only directly under root; they cannot be any object's child.
-				if (
-					isObject(child) &&
-					(child as Record<string, unknown>).type === "connector"
-				) {
+				if (childType === "connector") {
 					errors.push({
 						path: childPath,
 						message:
 							"connector must be a top-level entry of 'root', not inside a group's children",
+						severity: "error",
+					});
+				} else if (
+					isFlow &&
+					isString(childType) &&
+					!isFlowChildType({ type: childType })
+				) {
+					// Checked from the flow's side: an opaque child never reaches
+					// validateNodePlace.
+					errors.push({
+						path: childPath,
+						message: `${childType} cannot sit directly in a flow, which holds only text and figure: put it in a figure`,
 						severity: "error",
 					});
 				}
@@ -221,8 +236,8 @@ function validateObjectNode(
  * surface color, the `view` declaration, the document's and each object's `meta`, and each entry in
  * `root` (delegating per-type checks to the registry and recursing into the
  * children of the types declaring them, ObjectFeatures.children, where a flow may
- * sit at the root only and a flow's subtree holds no connector and no
- * `features.text: "source"` type). Where a flow's children lie is not checked: a
+ * sit at the root only, a figure directly in a flow only, and a flow holds nothing
+ * directly but text and figure). Where a flow's children lie is not checked: a
  * reader lays them out (layoutFlows). Every name the
  * frame does not hold — at the root, in `view` and in `view.padding` — is reported
  * as a warning and asked to be removed, the way the registry reports one an
@@ -365,7 +380,7 @@ export function checkStructure(
 			errors.push(
 				...validateObjectNode(obj, `root[${i}]`, registry, unknownKeyRemovals, {
 					isAtRoot: true,
-					isInFlow: false,
+					isInFlowDirectly: false,
 				}),
 			);
 		});

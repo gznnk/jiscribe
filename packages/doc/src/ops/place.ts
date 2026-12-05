@@ -26,7 +26,10 @@ import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import { GroupFeatures } from "../model/objects/primitives/GroupDoc";
 import { isUnresizableFrame } from "../model/objects/types/TransformFeatures";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
-import { readParentDecidedPlacement } from "../rules/flow/flowPlacement";
+import {
+	isFigureDoc,
+	readParentDecidedPlacement,
+} from "../rules/flow/flowPlacement";
 import { translateObject } from "../rules/geometry/translateObject";
 import { supportsAutoHeight } from "../rules/text/block/supportsAutoHeight";
 import { readChildren } from "../rules/tree/readChildren";
@@ -160,8 +163,9 @@ export type ResizeObjectParams = {
 };
 
 /**
- * An object cleared for resizing: one scaled from its box to the target extents, or a
- * block text (isBlockLayoutText) or a flow, which has only its `width` rewritten.
+ * An object cleared for resizing: one scaled from its box to the target extents, a
+ * block text (isBlockLayoutText) or a flow, which has only its `width` rewritten, or a
+ * figure, which has only its `height` rewritten.
  */
 type ResizePlan =
 	| {
@@ -171,7 +175,8 @@ type ResizePlan =
 			width: number;
 			height: number;
 	  }
-	| { kind: "widthOnly"; object: ObjectRecord; width: number | undefined };
+	| { kind: "widthOnly"; object: ObjectRecord; width: number | undefined }
+	| { kind: "heightOnly"; object: ObjectRecord; height: number | undefined };
 
 /**
  * Settle the new wrap width of a block text (isBlockLayoutText), writing nothing. Its
@@ -230,6 +235,37 @@ const planFlowResize = (
 	return { kind: "widthOnly", object, width };
 };
 
+/**
+ * Settle the new height of a figure, writing nothing. Its width is the flow's inner
+ * width, so a width asked for is refused rather than dropped, and what it holds is
+ * neither scaled nor moved: its top-left stays where the flow put it.
+ */
+const planFigureResize = (
+	object: ObjectRecord,
+	params: ResizeObjectParams,
+	definitions: DocDefinitions,
+): ResizePlan => {
+	if (params.width !== undefined) {
+		throw new DocOperationError(
+			`${object.id} ("${object.type}") sits in a flow, which sets its width to the flow's inner width; resize it by height alone, or resize the flow`,
+		);
+	}
+	if (params.height === undefined) {
+		return { kind: "heightOnly", object, height: undefined };
+	}
+	const height = requireFiniteNumber(params.height, "height");
+	const definition = definitions.get(object.type);
+	if (definition !== undefined) {
+		requireValidObjectDoc(
+			{ ...object, height },
+			definition,
+			object.id,
+			`${object.id} cannot be resized to height ${height}`,
+		);
+	}
+	return { kind: "heightOnly", object, height };
+};
+
 /** Settle one object's target size and reject what cannot be scaled, writing nothing. */
 const planResize = (
 	object: ObjectRecord,
@@ -240,12 +276,14 @@ const planResize = (
 	if (isFlowObject(object, definitions)) {
 		return planFlowResize(object, params, definitions);
 	}
-	if (
-		readParentDecidedPlacement(
-			object,
-			flowMembers.parentByChildId.get(object.id),
-		).size
-	) {
+	if (isFigureDoc(object) && definitions.has(object.type)) {
+		return planFigureResize(object, params, definitions);
+	}
+	const decided = readParentDecidedPlacement(
+		object,
+		flowMembers.parentByChildId.get(object.id),
+	);
+	if (decided.width && decided.height) {
 		throw new DocOperationError(
 			`${object.id} ("${object.type}") sits in a flow, which sets its width to the flow's inner width and its height to what it holds; resize the flow instead`,
 		);
@@ -284,13 +322,20 @@ const planResize = (
 };
 
 /**
- * Carry out a plan {@link planResize} has already cleared. A `widthOnly` plan keeps the
- * stored corner, which for a point-geometry doc is the drawn top-left.
+ * Carry out a plan {@link planResize} has already cleared. A `widthOnly` or
+ * `heightOnly` plan keeps the stored corner, which for a point-geometry doc is the
+ * drawn top-left.
  */
 const applyResize = (plan: ResizePlan, definitions: DocDefinitions): void => {
 	if (plan.kind === "widthOnly") {
 		if (plan.width !== undefined) {
 			plan.object.width = plan.width;
+		}
+		return;
+	}
+	if (plan.kind === "heightOnly") {
+		if (plan.height !== undefined) {
+			plan.object.height = plan.height;
 		}
 		return;
 	}
@@ -311,7 +356,9 @@ const applyResize = (plan: ResizePlan, definitions: DocDefinitions): void => {
  * are. A group scales its children, so their gaps scale with the box. A block text
  * (isBlockLayoutText) has the width it wraps in rewritten and nothing else, its height
  * following its content. A flow has its `width` rewritten and nothing else: its children
- * keep their sizes and its height is what they stack up to (layoutFlows). A frame type
+ * keep their sizes and its height is what they stack up to (layoutFlows). A figure has
+ * its `height` rewritten and nothing else: what it holds keeps its size and place, and
+ * what the flow stacks below it moves once the flow is laid out again. A frame type
  * declaring no `resize` inside a group keeps its size and has its centre moved
  * (scaleObject).
  *
@@ -325,7 +372,8 @@ const applyResize = (plan: ResizePlan, definitions: DocDefinitions): void => {
  *   `geometry: "point"` shape measured from its content — has a zero extent on an axis
  *   being resized, or when a requested extent is not greater than 0; for a block text or
  *   a flow, when a height is given; for a flow, when the width breaks its type's checks;
- *   for a text a flow holds, whose width the flow sets
+ *   for a text a flow holds, whose width the flow sets; for a figure, when a width is
+ *   given or the height breaks its type's checks
  */
 export const resizeObject = (
 	doc: CanvasDoc,
@@ -405,7 +453,8 @@ export type ResizeObjectEntry = { id: string } & ResizeObjectParams;
  *   other object with no size of its own to set (a frame type declaring no `resize`, a
  *   point shape), a zero extent on an axis being resized, a requested extent not greater
  *   than 0, a height for a block text or a flow, a flow width its type refuses, a text a
- *   flow holds — identified as `entries[i] (id)`. One such entry rejects the whole batch
+ *   flow holds, a width for a figure or a height its type refuses — identified as
+ *   `entries[i] (id)`. One such entry rejects the whole batch
  */
 export const resizeObjects = (
 	doc: CanvasDoc,

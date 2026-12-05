@@ -79,7 +79,7 @@
 	"$comment": "GENERATED FILE — shape $defs and unions are generated from the shape manifest by `pnpm generate:schema` (packages/doc-schema). Edit shape descriptions in the ObjectDocDefinition entries, and the handwritten parts under packages/doc-schema/generator/templates/.",
 	"$defs": {
 		"AnyObjectDoc": {
-			"description": "Any placeable object at the top level of 'root'. Connectors are allowed here.",
+			"description": "Any placeable object at the top level of 'root'. Connectors are allowed here; a figure is not (it sits in a flow's children only).",
 			"oneOf": [
 				{
 					"$ref": "#/$defs/RectDoc"
@@ -277,7 +277,7 @@
 			"$comment": "Branches are tagged by the \"type\" field; each branch pins it with a const, which is what selects the matching branch."
 		},
 		"GroupChildDoc": {
-			"description": "Objects allowed inside a group's children. Connectors and flows are top-level only (root), so they are excluded here.",
+			"description": "Objects allowed inside a group's or a figure's children. Connectors and flows are top-level only (root), and a figure sits in a flow's children only, so they are excluded here.",
 			"oneOf": [
 				{
 					"$ref": "#/$defs/RectDoc"
@@ -469,190 +469,13 @@
 			"$comment": "Branches are tagged by the \"type\" field; each branch pins it with a const, which is what selects the matching branch."
 		},
 		"FlowChildDoc": {
-			"description": "Objects allowed inside a flow's children. Connectors and flows are top-level only (root), and a type drawn from source the document cannot measure (markdown) cannot sit in a flow at any depth, so they are excluded here.",
+			"description": "Objects allowed inside a flow's children: a text (a paragraph) or a figure, nothing else. Every other shape goes in a figure.",
 			"oneOf": [
-				{
-					"$ref": "#/$defs/RectDoc"
-				},
-				{
-					"$ref": "#/$defs/EllipseDoc"
-				},
 				{
 					"$ref": "#/$defs/TextDoc"
 				},
 				{
-					"$ref": "#/$defs/DiamondDoc"
-				},
-				{
-					"$ref": "#/$defs/StadiumDoc"
-				},
-				{
-					"$ref": "#/$defs/ParallelogramDoc"
-				},
-				{
-					"$ref": "#/$defs/HexagonDoc"
-				},
-				{
-					"$ref": "#/$defs/CloudDoc"
-				},
-				{
-					"$ref": "#/$defs/DocumentDoc"
-				},
-				{
-					"$ref": "#/$defs/MultiDocumentDoc"
-				},
-				{
-					"$ref": "#/$defs/ActorDoc"
-				},
-				{
-					"$ref": "#/$defs/BotDoc"
-				},
-				{
-					"$ref": "#/$defs/BrowserWindowDoc"
-				},
-				{
-					"$ref": "#/$defs/TerminalWindowDoc"
-				},
-				{
-					"$ref": "#/$defs/SmartphoneDoc"
-				},
-				{
-					"$ref": "#/$defs/LaptopDoc"
-				},
-				{
-					"$ref": "#/$defs/ServerDoc"
-				},
-				{
-					"$ref": "#/$defs/GearDoc"
-				},
-				{
-					"$ref": "#/$defs/ClockDoc"
-				},
-				{
-					"$ref": "#/$defs/PackageDoc"
-				},
-				{
-					"$ref": "#/$defs/FolderDoc"
-				},
-				{
-					"$ref": "#/$defs/FileDoc"
-				},
-				{
-					"$ref": "#/$defs/EnvelopeDoc"
-				},
-				{
-					"$ref": "#/$defs/QueueDoc"
-				},
-				{
-					"$ref": "#/$defs/LightningDoc"
-				},
-				{
-					"$ref": "#/$defs/LockDoc"
-				},
-				{
-					"$ref": "#/$defs/ShieldDoc"
-				},
-				{
-					"$ref": "#/$defs/LucideIconDoc"
-				},
-				{
-					"$ref": "#/$defs/CalloutDoc"
-				},
-				{
-					"$ref": "#/$defs/NoteDoc"
-				},
-				{
-					"$ref": "#/$defs/BraceDoc"
-				},
-				{
-					"$ref": "#/$defs/BracketWithStemDoc"
-				},
-				{
-					"$ref": "#/$defs/BracketDoc"
-				},
-				{
-					"$ref": "#/$defs/DbDoc"
-				},
-				{
-					"$ref": "#/$defs/StoredDataDoc"
-				},
-				{
-					"$ref": "#/$defs/SubroutineDoc"
-				},
-				{
-					"$ref": "#/$defs/TrapezoidDoc"
-				},
-				{
-					"$ref": "#/$defs/ManualInputDoc"
-				},
-				{
-					"$ref": "#/$defs/CardDoc"
-				},
-				{
-					"$ref": "#/$defs/DelayDoc"
-				},
-				{
-					"$ref": "#/$defs/LoopLimitDoc"
-				},
-				{
-					"$ref": "#/$defs/DisplayDoc"
-				},
-				{
-					"$ref": "#/$defs/ExtractDoc"
-				},
-				{
-					"$ref": "#/$defs/CrossDoc"
-				},
-				{
-					"$ref": "#/$defs/OffPageConnectorDoc"
-				},
-				{
-					"$ref": "#/$defs/RecordDoc"
-				},
-				{
-					"$ref": "#/$defs/UmlPackageDoc"
-				},
-				{
-					"$ref": "#/$defs/UmlComponentDoc"
-				},
-				{
-					"$ref": "#/$defs/ErEntityDoc"
-				},
-				{
-					"$ref": "#/$defs/AwsIconDoc"
-				},
-				{
-					"$ref": "#/$defs/AwsGroupDoc"
-				},
-				{
-					"$ref": "#/$defs/AzureIconDoc"
-				},
-				{
-					"$ref": "#/$defs/GcpIconDoc"
-				},
-				{
-					"$ref": "#/$defs/PolylineDoc"
-				},
-				{
-					"$ref": "#/$defs/PolygonDoc"
-				},
-				{
-					"$ref": "#/$defs/GroupDoc"
-				},
-				{
-					"$ref": "#/$defs/ContainerDoc"
-				},
-				{
-					"$ref": "#/$defs/StickyDoc"
-				},
-				{
-					"$ref": "#/$defs/TableDoc"
-				},
-				{
-					"$ref": "#/$defs/SvgDoc"
-				},
-				{
-					"$ref": "#/$defs/ImageDoc"
+					"$ref": "#/$defs/FigureDoc"
 				}
 			],
 			"$comment": "Branches are tagged by the \"type\" field; each branch pins it with a const, which is what selects the matching branch."
@@ -3966,7 +3789,7 @@
 			}
 		},
 		"FlowDoc": {
-			"description": "A column that stacks its children top to bottom in array order, for a document body: paragraphs (text), tables, figures (a group). You state its x / y / width and the order of its children; the reader works out the rest each time the document is read: every child goes one gap below the one before it (the first at y + padding), whatever y it holds; a child keeps its x where it lies inside the padding and is brought to the nearer side where it does not (one as wide as the inner width or wider sits at x + padding); a text child is laid out as a block at the inner width (width - 2 * padding), at the inner left edge, unturned; and the height becomes what that stack comes to. So the y a child holds, and a text child's x / width / textLayout, may be anything. A flow sits at the top level of 'root' only, is never rotated or flipped, and is NOT a connector target (connect to its children instead).",
+			"description": "A column that stacks its children top to bottom in array order, for a document body. It holds two kinds of child directly and nothing else: paragraphs (type text) and figures (type figure); every other shape — a table, a diagram, a group — goes in a figure. You state its x / y / width and the order of its children; the reader works out the rest each time the document is read: every child goes at the inner left edge (x + padding), one gap below the one before it (the first at y + padding), whatever x and y it holds; a text child is laid out as a block at the inner width (width - 2 * padding), unturned; a figure child takes the inner width, keeping its height, and what it holds moves with it; and the height becomes what that stack comes to. So a child's x and y, a text child's width / textLayout and a figure child's width, may be anything. A flow sits at the top level of 'root' only, is never rotated or flipped, and is NOT a connector target (connect to the shapes its figures hold instead).",
 			"type": "object",
 			"required": ["id", "type", "x", "y", "width", "children"],
 			"additionalProperties": false,
@@ -4034,10 +3857,75 @@
 					"$ref": "#/$defs/FillStyle/properties/fillOpacity"
 				},
 				"children": {
-					"description": "The stacked objects, top first; may be empty. Connectors, flows and markdown are not allowed here, nor inside a group held here.",
+					"description": "The stacked texts and figures, top first; may be empty. Nothing else is allowed here: put any other shape in a figure.",
 					"type": "array",
 					"items": {
 						"$ref": "#/$defs/FlowChildDoc"
+					}
+				}
+			}
+		},
+		"FigureDoc": {
+			"description": "A region of a flow holding shapes placed freely inside it, for a figure in a document body: a diagram, a chart, an illustration. It sits directly in a flow's children and nowhere else. The flow decides its x, y and width (the inner left edge, its place in the stack, the inner width), so those may be anything; its height is yours. What it holds is placed in world coordinates, like a group's members, and moves with it when the flow restacks it; it is neither laid out nor clipped. A figure is never rotated or flipped and is NOT a connector target (connect to what it holds instead).",
+			"type": "object",
+			"required": ["id", "type", "x", "y", "width", "height", "children"],
+			"additionalProperties": false,
+			"properties": {
+				"id": {
+					"description": "Unique identifier.",
+					"type": "string"
+				},
+				"type": {
+					"description": "Must be \"figure\".",
+					"type": "string",
+					"const": "figure"
+				},
+				"meta": {
+					"$ref": "#/$defs/MetaDoc"
+				},
+				"x": {
+					"description": "Left-edge X coordinate; set by the flow to its inner left edge.",
+					"type": "number"
+				},
+				"y": {
+					"description": "Top-edge Y coordinate; set by the flow to the figure's place in the stack.",
+					"type": "number"
+				},
+				"width": {
+					"description": "Width in pixels, greater than 0; set by the flow to its inner width.",
+					"type": "number",
+					"exclusiveMinimum": 0
+				},
+				"height": {
+					"description": "Height in pixels, the figure's own: what it holds does not change it.",
+					"type": "number",
+					"minimum": 40
+				},
+				"stroke": {
+					"description": "Border color as a CSS color string, or \"auto\" to follow the theme foreground (resolved at render time). Drawn on the box edge. Default: \"transparent\"",
+					"type": "string",
+					"default": "transparent"
+				},
+				"strokeWidth": {
+					"$ref": "#/$defs/StrokeStyle/properties/strokeWidth"
+				},
+				"strokeDashType": {
+					"$ref": "#/$defs/StrokeStyle/properties/strokeDashType"
+				},
+				"strokeOpacity": {
+					"$ref": "#/$defs/StrokeStyle/properties/strokeOpacity"
+				},
+				"fill": {
+					"$ref": "#/$defs/FillStyle/properties/fill"
+				},
+				"fillOpacity": {
+					"$ref": "#/$defs/FillStyle/properties/fillOpacity"
+				},
+				"children": {
+					"description": "The shapes placed in it, in world coordinates; may be empty. Connectors, flows and figures are not allowed here; a connector at the top level may run to what it holds.",
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/GroupChildDoc"
 					}
 				}
 			}
@@ -4745,7 +4633,7 @@
 			}
 		},
 		"OwnerRef": {
-			"description": "Reference to an object on the canvas by ID. The referenced object must be connectable: rect / markdown / ellipse / text / diamond / stadium / parallelogram / hexagon / cloud / document / multiDocument / actor / bot / browserWindow / terminalWindow / smartphone / laptop / server / gear / clock / package / folder / file / envelope / queue / lightning / lock / shield / lucideIcon / callout / note / brace / bracketWithStem / bracket / db / storedData / subroutine / trapezoid / manualInput / card / delay / loopLimit / display / extract / cross / offPageConnector / record / umlPackage / umlComponent / erEntity / awsIcon / awsGroup / azureIcon / gcpIcon / container / sticky / table / image (NOT polyline / polygon / group / flow / svg / connector).",
+			"description": "Reference to an object on the canvas by ID. The referenced object must be connectable: rect / markdown / ellipse / text / diamond / stadium / parallelogram / hexagon / cloud / document / multiDocument / actor / bot / browserWindow / terminalWindow / smartphone / laptop / server / gear / clock / package / folder / file / envelope / queue / lightning / lock / shield / lucideIcon / callout / note / brace / bracketWithStem / bracket / db / storedData / subroutine / trapezoid / manualInput / card / delay / loopLimit / display / extract / cross / offPageConnector / record / umlPackage / umlComponent / erEntity / awsIcon / awsGroup / azureIcon / gcpIcon / container / sticky / table / image (NOT polyline / polygon / group / flow / figure / svg / connector).",
 			"type": "object",
 			"required": ["id"],
 			"additionalProperties": false,

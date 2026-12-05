@@ -41,9 +41,9 @@ const GAP = 16;
 const PADDING = 24;
 
 /**
- * Flow `f` holding, top to bottom, the text `t`, the rect `a` (40 square, at the
- * inner left), the figure `g` of `g1` and `g2`, and the rect `b` (40 square,
- * shifted to x 100). Every y is 0, for the layout to decide.
+ * Flow `f` holding, top to bottom, the text `t`, the figure `a` (40 high, holding
+ * `a1`), the figure `g` (60 high, holding `g1` and `g2`) and the text `b`, shifted to
+ * x 100. Every y is 0, for the layout to decide.
  */
 const flowDoc = {
 	version: 1,
@@ -56,13 +56,25 @@ const flowDoc = {
 			width: 300,
 			children: [
 				{ id: "t", type: "text", x: 0, y: 0, text: "Heading" },
-				rectDoc("a", INNER_LEFT, 0, 40),
+				{
+					id: "a",
+					type: "figure",
+					x: 0,
+					y: 0,
+					width: 10,
+					height: 40,
+					children: [rectDoc("a1", 40, 10, 20)],
+				},
 				{
 					id: "g",
-					type: "group",
+					type: "figure",
+					x: 0,
+					y: 0,
+					width: 10,
+					height: 60,
 					children: [rectDoc("g1", 40, 0, 20), rectDoc("g2", 80, 10, 20)],
 				},
-				rectDoc("b", 100, 0, 40),
+				{ id: "b", type: "text", x: 100, y: 0, text: "Body" },
 			],
 		},
 		rectDoc("outside", 400, 0, 40),
@@ -127,10 +139,10 @@ const dragThrough = (
 
 const objectTarget = (id: string) => ({ targetKind: "object", targetId: id });
 
-const RESIZE_BOTTOM_RIGHT = {
+const RESIZE_BOTTOM = {
 	targetKind: "control",
 	targetId: "transform",
-	targetAction: "resize:bottomRight",
+	targetAction: "resize:bottomCenter",
 };
 
 const RESIZE_RIGHT = {
@@ -149,25 +161,24 @@ const flowOf = (state: CanvasControllerState) =>
 
 /** The top of each child's box, in order, and the flow's bottom. */
 const expectStacked = (state: CanvasControllerState): void => {
-	const tops = ["t", "a", "g", "b"].map((id) =>
-		id === "g" ? edgesOf(state, "g1").top : edgesOf(state, id).top,
-	);
-	expect(tops[0]).toBe(CONTENT_TOP);
-	expect(tops[1]).toBe(edgesOf(state, "t").bottom + GAP);
-	expect(tops[2]).toBe(edgesOf(state, "a").bottom + GAP);
-	expect(tops[3]).toBe(edgesOf(state, "g2").bottom + GAP);
+	expect(edgesOf(state, "t").top).toBe(CONTENT_TOP);
+	expect(edgesOf(state, "a").top).toBe(edgesOf(state, "t").bottom + GAP);
+	expect(edgesOf(state, "g").top).toBe(edgesOf(state, "a").bottom + GAP);
+	expect(edgesOf(state, "b").top).toBe(edgesOf(state, "g").bottom + GAP);
 	expect(edgesOf(state, "f").bottom).toBe(edgesOf(state, "b").bottom + PADDING);
 };
 
 describe("canvasReducer: flow on load", () => {
-	it("stacks the children from the top, keeping each one's x", () => {
+	it("stacks the children from the top, each across the room inside", () => {
 		expectStacked(loaded);
-		expect(edgesOf(loaded, "t")).toMatchObject({
-			left: INNER_LEFT,
-			right: INNER_RIGHT,
-		});
-		expect(edgesOf(loaded, "b").left).toBe(100);
+		for (const id of ["t", "a", "g", "b"]) {
+			expect(edgesOf(loaded, id)).toMatchObject({
+				left: INNER_LEFT,
+				right: INNER_RIGHT,
+			});
+		}
 		expect(edgesOf(loaded, "g2").left - edgesOf(loaded, "g1").left).toBe(40);
+		expect(edgesOf(loaded, "a1").top - edgesOf(loaded, "a").top).toBe(10);
 	});
 
 	it("reads back what it writes unchanged", () => {
@@ -246,7 +257,7 @@ describe("canvasReducer: dragging a flow and what it holds", () => {
 			{ x: 150, y: 10 },
 			{ x: 200, y: 80 },
 		);
-		for (const id of ["f", "t", "a", "g1", "g2", "b"]) {
+		for (const id of ["f", "t", "a", "a1", "g", "g1", "g2", "b"]) {
 			const before = edgesOf(loaded, id);
 			const after = edgesOf(released, id);
 			expect([after.left - before.left, after.top - before.top]).toEqual([
@@ -255,64 +266,24 @@ describe("canvasReducer: dragging a flow and what it holds", () => {
 		}
 	});
 
-	it("moves a lone child across only, held inside the padding", () => {
-		const { dragged, released } = dragThrough(
-			selecting(["b"]),
-			objectTarget("b"),
-			{ x: 120, y: 0 },
-			{ x: -200, y: 300 },
-		);
-		// Held there while the drag lasts, not only once the flow lays it out.
-		for (const state of [dragged, released]) {
-			expect(edgesOf(state, "b")).toEqual({
-				...edgesOf(loaded, "b"),
-				left: INNER_LEFT,
-				right: INNER_LEFT + 40,
-			});
-		}
-		expect(edgesOf(released, "b")).toEqual({
-			...edgesOf(loaded, "b"),
-			left: INNER_LEFT,
-			right: INNER_LEFT + 40,
-		});
-	});
-
-	it("offers a dragged child no snap up or down", () => {
-		const state = selecting(["a"]);
-		const aEdges = edgesOf(loaded, "a");
-		const start = { x: aEdges.left + 10, y: aEdges.top + 10 };
-		// The top would come 2 short of the flow's top and the outside rect's.
-		const last = { x: start.x, y: start.y - aEdges.top + 2 };
-		const withSnap = (type: "dragStart" | "drag", to: typeof last) => {
-			const action = drag(type, objectTarget("a"), start, to) as unknown as {
-				gesture: { mods: { ctrl: boolean } };
-			};
-			action.gesture.mods.ctrl = false;
-			return action as unknown as CanvasAction;
-		};
-		const dragged = dispatch(
-			state,
-			withSnap("dragStart", start),
-			withSnap("drag", last),
-		);
-		const { drag: openDrag } = dragged;
-		expect(openDrag?.kind).toBe("move");
-		expect(openDrag?.snapFeedback?.y ?? []).toEqual([]);
-	});
-
-	it("leaves a text child where it is", () => {
-		const state = selecting(["t"]);
-		const { released } = dragThrough(
-			state,
-			objectTarget("t"),
-			{ x: 50, y: 30 },
-			{ x: 120, y: 200 },
-		);
-		expect(released.objects).toBe(state.objects);
-	});
+	it.each(["t", "a"])(
+		"leaves the child %s where it is, starting no move",
+		(id) => {
+			const state = selecting([id]);
+			const start = { x: 50, y: edgesOf(loaded, id).top + 5 };
+			const { dragged, released } = dragThrough(
+				state,
+				objectTarget(id),
+				start,
+				{ x: 120, y: 200 },
+			);
+			expect(dragged.drag?.kind).toBe("inert");
+			expect(released.objects).toBe(state.objects);
+		},
+	);
 
 	it("leaves a selection holding a child among others where it is", () => {
-		const state = selecting(["a", "outside"]);
+		const state = selecting(["b", "outside"]);
 		const { released } = dragThrough(
 			state,
 			objectTarget("outside"),
@@ -322,28 +293,13 @@ describe("canvasReducer: dragging a flow and what it holds", () => {
 		expect(released.objects).toBe(state.objects);
 	});
 
-	it("lets a shape in a figure move freely and lays the flow out on release", () => {
-		const { dragged, released } = dragThrough(
-			selecting(["g2"]),
-			objectTarget("g2"),
-			{ x: 90, y: 0 },
-			{ x: 90, y: 100 },
-		);
-		// Mid-drag the shape goes where the drag takes it, and nothing below moves.
-		expect(edgesOf(dragged, "b")).toEqual(edgesOf(loaded, "b"));
-		expectStacked(released);
-		expect(edgesOf(released, "b").top).toBeGreaterThan(
-			edgesOf(loaded, "b").top,
-		);
-	});
-
-	it("lays the stack out on the release of a child's resize, not before", () => {
+	it("lays the stack out on the release of a figure's resize, not before", () => {
 		const aEdges = edgesOf(loaded, "a");
 		const { dragged, released } = dragThrough(
 			selecting(["a"]),
-			RESIZE_BOTTOM_RIGHT,
-			{ x: aEdges.right, y: aEdges.bottom },
-			{ x: aEdges.right, y: aEdges.bottom + 60 },
+			RESIZE_BOTTOM,
+			{ x: 150, y: aEdges.bottom },
+			{ x: 150, y: aEdges.bottom + 60 },
 		);
 		expect(edgesOf(dragged, "a").bottom).toBe(aEdges.bottom + 60);
 		expect(edgesOf(dragged, "b")).toEqual(edgesOf(loaded, "b"));
@@ -361,9 +317,9 @@ describe("canvasReducer: dragging a flow and what it holds", () => {
 		);
 		for (const state of [dragged, released]) {
 			expect(edgesOf(state, "f").right).toBe(150);
-			expect(edgesOf(state, "t").right).toBe(150 - PADDING);
-			// b, shifted to x 100 and 40 wide, no longer fits and comes inside.
-			expect(edgesOf(state, "b").right).toBe(150 - PADDING);
+			for (const id of ["t", "a", "g", "b"]) {
+				expect(edgesOf(state, id).right).toBe(150 - PADDING);
+			}
 			expectStacked(state);
 		}
 	});
@@ -436,24 +392,27 @@ describe("canvasReducer: commands over a flow's children", () => {
 	const canRun = (state: CanvasControllerState, commandId: string) =>
 		registries.command.get(commandId)?.canExecute?.(state, registries) ?? true;
 
-	it("moves a lone child with the left and right keys only", () => {
-		expect(canRun(selecting(["a"]), "move-left")).toBe(true);
-		expect(canRun(selecting(["a"]), "move-up")).toBe(false);
-		expect(canRun(selecting(["t"]), "move-left")).toBe(false);
-		expect(canRun(selecting(["a", "outside"]), "move-right")).toBe(false);
-		expect(canRun(selecting(["g1"]), "move-up")).toBe(true);
+	it("moves no child with the arrow keys, and what a figure holds with each", () => {
+		for (const command of ["move-left", "move-up"]) {
+			expect(canRun(selecting(["a"]), command)).toBe(false);
+			expect(canRun(selecting(["t"]), command)).toBe(false);
+			expect(canRun(selecting(["g1"]), command)).toBe(true);
+		}
+		expect(canRun(selecting(["b", "outside"]), "move-right")).toBe(false);
 	});
 
 	it("withholds the stacking order, grouping and the layout commands", () => {
 		expect(canRun(selecting(["a"]), "bringForward")).toBe(false);
 		expect(canRun(selecting(["a", "b"]), "group")).toBe(false);
-		expect(canRun(selecting(["a", "outside"]), "group")).toBe(false);
+		expect(canRun(selecting(["b", "outside"]), "group")).toBe(false);
 		expect(canRun(selecting(["f", "outside"]), "group")).toBe(false);
-		expect(canRun(selecting(["g"]), "ungroup")).toBe(false);
-		expect(canRun(selecting(["a", "b"]), "layoutTopToBottom")).toBe(false);
+		expect(canRun(selecting(["a", "g"]), "layoutTopToBottom")).toBe(false);
 		expect(canRun(selecting(["a", "outside"]), "layoutTopToBottom")).toBe(
 			false,
 		);
+		// Shapes of two figures, or a figure's shape with one outside, are not grouped.
+		expect(canRun(selecting(["a1", "g1"]), "group")).toBe(false);
+		expect(canRun(selecting(["g1", "outside"]), "group")).toBe(false);
 		// Inside a figure the shapes stay in it.
 		expect(canRun(selecting(["g1", "g2"]), "group")).toBe(true);
 	});
@@ -465,7 +424,8 @@ describe("canvasReducer: commands over a flow's children", () => {
 	it("closes the stack up when a child is deleted, and undo brings it back", () => {
 		const deleted = run(selecting(["a"]), "delete");
 		expect(deleted.objects.a).toBeUndefined();
-		expect(edgesOf(deleted, "g1").top).toBe(edgesOf(loaded, "a").top);
+		expect(deleted.objects.a1).toBeUndefined();
+		expect(edgesOf(deleted, "g").top).toBe(edgesOf(loaded, "a").top);
 		const undone = run(deleted, "undo");
 		expect(undone.objects).toEqual(loaded.objects);
 	});
@@ -476,6 +436,7 @@ describe("canvasReducer: commands over a flow's children", () => {
 		expect(childIds).toHaveLength(5);
 		expect(childIds.slice(0, 2)).toEqual(["t", "a"]);
 		const copyId = childIds[2];
+		expect(duplicated.objects[copyId].type).toBe("figure");
 		expect(edgesOf(duplicated, copyId).top).toBe(
 			edgesOf(duplicated, "a").bottom + GAP,
 		);
@@ -508,15 +469,12 @@ describe("canvasReducer: the sidebar's fields on a flow's children", () => {
 			commit: true,
 		});
 
-	it("takes a lone child's x and leaves its y to the flow", () => {
-		const state = selecting(["b"]);
-		expect(update(state, "y", 500)).toBe(state);
-		expect(edgesOf(update(state, "x", 60), "b").left).toBe(60);
-	});
-
-	it("takes neither from a text child, nor a height from the flow", () => {
-		const text = selecting(["t"]);
-		expect(update(text, "x", 60)).toBe(text);
+	it("takes no x or y from a child, nor a height from the flow", () => {
+		for (const id of ["t", "a"]) {
+			const state = selecting([id]);
+			expect(update(state, "x", 60)).toBe(state);
+			expect(update(state, "y", 500)).toBe(state);
+		}
 		const flow = selecting(["f"]);
 		expect(update(flow, "height", 900)).toBe(flow);
 	});
@@ -537,7 +495,7 @@ describe("canvasReducer: the sidebar's fields on a flow", () => {
 
 	it("moves the flow to a stated x and y, carrying what it holds", () => {
 		const moved = update(update(selecting(["f"]), "x", 50), "y", 70);
-		for (const id of ["f", "t", "a", "g1", "g2", "b"]) {
+		for (const id of ["f", "t", "a", "a1", "g", "g1", "g2", "b"]) {
 			const before = edgesOf(loaded, id);
 			const after = edgesOf(moved, id);
 			expect([after.left - before.left, after.top - before.top]).toEqual([
@@ -580,7 +538,7 @@ describe("canvasReducer: typing in a flow", () => {
 		expect(draftObjects.b).not.toEqual(loaded.objects.b);
 
 		const committed = dispatch(typed, { type: "END_TEXT_EDIT", commit: true });
-		for (const id of ["t", "a", "g1", "g2", "b", "f"]) {
+		for (const id of ["t", "a", "a1", "g", "g1", "g2", "b", "f"]) {
 			expect(edgesOf({ ...committed, objects: draftObjects }, id)).toEqual(
 				edgesOf(committed, id),
 			);

@@ -1,11 +1,7 @@
 import type { Rect } from "@jiscribe/geometry";
 
 import { DocOperationError } from "./errors";
-import {
-	collectFlowMembers,
-	FLOW_CHILD_REASON,
-	rejectFlowChildren,
-} from "./utils/flowMembers";
+import { collectFlowMembers, rejectFlowChildren } from "./utils/flowMembers";
 import { requireObjects } from "./utils/objectAccess";
 import { requireObjectBounds } from "./utils/objectGeometry";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
@@ -37,9 +33,8 @@ const measureAll = (
 	}
 	const locations = requireObjects(doc, ids, definitions);
 	rejectFlowChildren(
-		ids,
+		locations.map(({ object }) => object),
 		collectFlowMembers(doc, definitions),
-		FLOW_CHILD_REASON,
 	);
 	return locations.map(({ object }) => ({
 		object,

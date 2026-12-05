@@ -180,7 +180,7 @@ export type AiDocOp =
 			objects: readonly AiNewObject[];
 			/** Wrap everything added here in one new group. Exclusive with parentGroupId */
 			groupNewObjects?: boolean;
-			/** Existing group to add into; omitted adds at the front (root). Exclusive with an entry's flow */
+			/** Existing group to add into; omitted adds at the front (root). Exclusive with an entry's flow or figureId */
 			parentGroupId?: string;
 	  }
 	// Endpoints are resolved against the doc as it already stands, so an object added
@@ -272,6 +272,9 @@ export type AiDocOp =
 	| { kind: "placeInFlow"; flowId: string; ids: string[]; index?: number }
 	| { kind: "removeFromFlow"; ids: string[] }
 	| { kind: "getFlowOutline"; flowId: string }
+	/** Appended to what the figure holds in the order given, each keeping its world place */
+	| { kind: "placeInFigure"; figureId: string; ids: string[] }
+	| { kind: "removeFromFigure"; ids: string[] }
 	/**
 	 * A tool a plugin offers for one object of its own type, looked up by name in the
 	 * host's tool set; args are what that tool's inputSchema validated, minus the id
@@ -303,14 +306,16 @@ export type AiFlowPlacement = {
 
 /**
  * One element of add_objects: {@link AiAddObjectParams} plus the type name, and the flow
- * to put the new object in. `x` / `y` may be left out only with `flow`, the flow
- * deciding the place
+ * or the figure to put the new object in. `x` / `y` may be left out only with `flow`,
+ * the flow deciding the place
  */
 export type AiNewObject = {
 	type: string;
 	x?: number;
 	y?: number;
 	flow?: AiFlowPlacement;
+	/** The figure to create it in, at its world `x` / `y`; exclusive with `flow` */
+	figureId?: string;
 } & Omit<AiAddObjectParams, "x" | "y">;
 
 /** One element of connect_many: the endpoint pair, anchors, arrowheads, label and route */

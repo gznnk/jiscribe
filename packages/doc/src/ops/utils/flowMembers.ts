@@ -3,6 +3,7 @@ import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import type { DocDefinitions } from "../../plugin/DocDefinitions";
 import {
+	isFigureDoc,
 	isFlowDoc,
 	isHeightDecidedByChildren,
 	listFlowDecidedFields,
@@ -13,18 +14,18 @@ import { DocOperationError, FlowOrderKeptError } from "../errors";
 
 /** The objects the flows of a document hold, by id. */
 export type FlowMembers = {
-	/** The flows' direct children, whose place their flow decides. */
+	/**
+	 * The flows' direct children, texts and figures, whose place their flow decides.
+	 * What a figure holds is not among them: those are ordinary objects.
+	 */
 	childIds: ReadonlySet<string>;
 	/** The flow holding each of those children directly, by the child's id. */
 	parentByChildId: ReadonlyMap<string, ObjectRecord>;
-	/** Everything below a flow, its direct children included. */
-	memberIds: ReadonlySet<string>;
 	/**
-	 * For everything below a flow, the flow's direct child it is or sits inside: a
-	 * direct child maps to itself, and what a group in a flow holds, at any depth, to
-	 * that group. An id below no flow has no entry.
+	 * The figure each object below one sits in, at any depth, by the object's id; the
+	 * figures themselves have no entry, nor does anything outside a figure.
 	 */
-	childIdByMemberId: ReadonlyMap<string, string>;
+	figureByContentId: ReadonlyMap<string, ObjectRecord>;
 };
 
 /**
@@ -39,8 +40,8 @@ export const isFlowObject = (
 
 /**
  * What the flows of `doc` hold. A flow sits at the root only, so the walk reads
- * `root` and descends into the flows alone; a document holding none costs one pass
- * over `root`.
+ * `root` and descends into the flows and their figures alone; a document holding none
+ * costs one pass over `root`.
  */
 export const collectFlowMembers = (
 	doc: CanvasDoc,
@@ -48,8 +49,7 @@ export const collectFlowMembers = (
 ): FlowMembers => {
 	const childIds = new Set<string>();
 	const parentByChildId = new Map<string, ObjectRecord>();
-	const memberIds = new Set<string>();
-	const childIdByMemberId = new Map<string, string>();
+	const figureByContentId = new Map<string, ObjectRecord>();
 	for (const object of doc.root as ObjectRecord[]) {
 		if (!isFlowObject(object, definitions)) {
 			continue;
@@ -57,17 +57,18 @@ export const collectFlowMembers = (
 		for (const child of readChildren(object, definitions)) {
 			childIds.add(child.id);
 			parentByChildId.set(child.id, object);
-			visitObjects(
-				[child],
-				({ id }) => {
-					memberIds.add(id);
-					childIdByMemberId.set(id, child.id);
-				},
-				definitions,
-			);
+			if (isFigureDoc(child)) {
+				visitObjects(
+					readChildren(child, definitions),
+					({ id }) => {
+						figureByContentId.set(id, child);
+					},
+					definitions,
+				);
+			}
 		}
 	}
-	return { childIds, parentByChildId, memberIds, childIdByMemberId };
+	return { childIds, parentByChildId, figureByContentId };
 };
 
 /** Why an op that moves or restacks objects among their siblings refuses a flow's child. */
@@ -75,41 +76,15 @@ export const FLOW_CHILD_REASON =
 	"sits in a flow, which places its children itself; move the flow, or change what a child holds";
 
 /**
- * Why a grouping op refuses to move an object a group in a flow holds anywhere but
- * into a group inside that same group.
+ * Why a grouping op refuses to move an object a figure holds into a group outside that
+ * figure.
  */
-export const FLOW_MEMBER_REASON =
-	"sits in a group a flow holds, and goes into no group but one inside that same group: take it out of its groups to the root first";
-
-/** Why an object holding a body drawn from source cannot go into a flow, at any depth. */
-export const FLOW_SOURCE_REASON =
-	"holds a body drawn from source, whose height a flow cannot measure to stack it, so it cannot go into a flow at any depth";
-
-/**
- * Whether `object` or anything it holds draws its body from source
- * (`features.text: "source"`), which no flow may hold at any depth (checkStructure).
- *
- * @param object - The object asked about; what it holds is walked through `definitions`
- * @param definitions - Type table `features.text` and `features.children` are read from; a type it does not know holds no source
- */
-export const holdsSourceText = (
-	object: ObjectRecord,
-	definitions: DocDefinitions,
-): boolean => {
-	let isFound = false;
-	visitObjects(
-		[object],
-		({ type }) => {
-			isFound ||= definitions.get(type)?.features.text === "source";
-		},
-		definitions,
-	);
-	return isFound;
-};
+export const FIGURE_CONTENT_REASON =
+	"sits in a figure and goes into no group outside it: take it out with remove_from_figure, or move it to another figure with place_in_figure, first";
 
 /**
  * Refuse the ids among `ids` that a flow holds directly, for an op that would change
- * the order the flow stacks them in: restacking, grouping or ungrouping them. One
+ * the order the flow stacks them in: restacking or grouping them. One
  * {@link FlowOrderKeptError} names all of them.
  *
  * @param ids - Ids the caller named; repeats are named once
@@ -122,45 +97,40 @@ export const rejectFlowOrderChange = (
 	const childIds = [...new Set(ids.filter((id) => members.childIds.has(id)))];
 	if (childIds.length > 0) {
 		throw new FlowOrderKeptError(
-			`${childIds.join(", ")}: sits directly in a flow, whose order is the order it stacks its children in; restacking, grouping and ungrouping do not change it`,
+			`${childIds.join(", ")}: sits directly in a flow, whose order is the order it stacks its children in; restacking and grouping do not change it`,
 			childIds,
 		);
 	}
 };
 
 /**
- * Refuse the ids among `ids` that a flow holds directly, with one message naming all
- * of them.
+ * Refuse the objects among `objects` that a flow holds directly, for an op that would
+ * move them on their own (align, distribute, lay out, route): a figure with a message
+ * pointing at the shapes it holds, which these ops take as anywhere, and a text with
+ * {@link FLOW_CHILD_REASON}.
  *
- * @param ids - Ids the caller named
+ * @param objects - The objects the caller named, as they stand in the document
  * @param members - What the document's flows hold (collectFlowMembers)
- * @param reason - What the message says after the ids
  */
 export const rejectFlowChildren = (
-	ids: readonly string[],
+	objects: readonly ObjectRecord[],
 	members: FlowMembers,
-	reason: string,
 ): void => {
-	rejectIds([...new Set(ids.filter((id) => members.childIds.has(id)))], reason);
-};
-
-/**
- * Refuse the ids among `ids` that sit anywhere below a flow, with one message naming
- * all of them.
- *
- * @param ids - Ids the caller named
- * @param members - What the document's flows hold (collectFlowMembers)
- * @param reason - What the message says after the ids
- */
-export const rejectFlowMembers = (
-	ids: readonly string[],
-	members: FlowMembers,
-	reason: string,
-): void => {
+	const childIds = (isFigure: boolean): string[] => [
+		...new Set(
+			objects
+				.filter(
+					(object) =>
+						members.childIds.has(object.id) && isFigureDoc(object) === isFigure,
+				)
+				.map(({ id }) => id),
+		),
+	];
 	rejectIds(
-		[...new Set(ids.filter((id) => members.memberIds.has(id)))],
-		reason,
+		childIds(true),
+		"is a figure, which its flow places; name the shapes it holds instead",
 	);
+	rejectIds(childIds(false), FLOW_CHILD_REASON);
 };
 
 /** The flow holding `id` directly, or undefined when no flow does. */
@@ -177,8 +147,8 @@ const findFlowHolding = (
 
 /**
  * Refuse a write naming fields of `object` that a flow decides (listFlowDecidedFields):
- * a flow's `height`, and a child's place, and a text child's width, layout and rotation.
- * (layoutFlows would put them back).
+ * a flow's `height`, a child's place, a text child's width, layout and rotation, and a
+ * figure child's width (layoutFlows would put them back).
  *
  * @param doc - Read for the flow holding `object`; not modified
  * @param object - The object the write is to, as it stands in `doc`

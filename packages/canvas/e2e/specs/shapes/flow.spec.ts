@@ -5,22 +5,23 @@ import type { CanvasDriver } from "../../support/CanvasDriver";
 import { selectors } from "../../support/selectors";
 
 /**
- * The flow: a column stacking its children top to bottom, its height and the
+ * The flow: a column stacking its texts and figures top to bottom, its height and the
  * children's places worked out from what they hold. Guarded behavior:
  *
- * - it is drawn, and a document whose children all sit at 0 opens stacked
+ * - it is drawn, and a document whose children all sit at 0 opens stacked at the
+ *   inner left edge
  * - one stacking nothing draws a dashed placeholder inside its padding
  * - it draws the border it states, none when it states none, and none of its
  *   own under the pointer; the sidebar's Border color gives it one
  * - typing into a paragraph pushes what follows it down while the editor is
  *   open, to where the commit leaves it
- * - narrowing it re-wraps a paragraph and brings a child that no longer fits inside
- * - dragging it carries its children along, keeping how far across each one sits
+ * - narrowing it re-wraps a paragraph and narrows a figure
+ * - dragging it carries its children along, and what its figure holds
  * - deleting a child closes the stack up, and undo takes it back
  * - a press on a child picks the flow first and each next press one level
  *   further down, as in a group; a press on the padding picks the flow
  * - a marquee over all of its children picks the flow
- * - a child dragged moves across only; a paragraph does not move
+ * - its own paragraph or figure does not move when dragged
  * - the handles, and the sidebar's fields for a child, offer only what the flow leaves free
  */
 
@@ -32,11 +33,16 @@ type HarnessWindow = {
 type Box = { x: number; y: number; width: number; height: number };
 
 const FLOW = { x: 100, y: 80, width: 400, padding: 20, gap: 16 };
+const FIGURE_HEIGHT = 100;
 
 const LONG_TEXT =
 	"A paragraph long enough to wrap onto several lines once the column it sits in is narrowed by its edge";
 
-/** The flow's children, every one of them at 0: the layout puts them in place. */
+/**
+ * The flow's children, every one of them at 0: the layout puts them in place. The
+ * figure holds `rect-1` and the group of `rect-2` and `rect-3`, placed against the
+ * figure's own 0.
+ */
 const flowDocText = (firstText: string): string =>
 	JSON.stringify({
 		version: 1,
@@ -48,30 +54,47 @@ const flowDocText = (firstText: string): string =>
 				fill: "#ffffff",
 				children: [
 					{ id: "text-1", type: "text", x: 0, y: 0, text: firstText },
-					{ id: "rect-1", type: "rect", x: 0, y: 0, width: 100, height: 40 },
 					{
-						id: "group-1",
-						type: "group",
+						id: "figure-1",
+						type: "figure",
+						x: 0,
+						y: 0,
+						width: 10,
+						height: FIGURE_HEIGHT,
 						children: [
-							{ id: "rect-2", type: "rect", x: 0, y: 0, width: 60, height: 40 },
 							{
-								id: "rect-3",
+								id: "rect-1",
 								type: "rect",
-								x: 200,
-								y: 60,
-								width: 60,
+								x: 20,
+								y: 10,
+								width: 100,
 								height: 40,
+							},
+							{
+								id: "group-1",
+								type: "group",
+								children: [
+									{
+										id: "rect-2",
+										type: "rect",
+										x: 160,
+										y: 10,
+										width: 60,
+										height: 40,
+									},
+									{
+										id: "rect-3",
+										type: "rect",
+										x: 260,
+										y: 50,
+										width: 60,
+										height: 40,
+									},
+								],
 							},
 						],
 					},
-					{
-						id: "rect-4",
-						type: "rect",
-						x: 300,
-						y: 0,
-						width: 60,
-						height: 40,
-					},
+					{ id: "text-2", type: "text", x: 300, y: 0, text: "Closing" },
 				],
 			},
 		],
@@ -90,7 +113,7 @@ const loadFlowDoc = async (
 		}
 		hook(text);
 	}, flowDocText(firstText));
-	await expect(canvas.objectById("rect-4")).toHaveCount(1);
+	await expect(canvas.objectById("text-2")).toHaveCount(1);
 };
 
 /** The drawn box of the element carrying `id`, in content coordinates. */
@@ -144,32 +167,39 @@ const drillAt = async (
 /** A point on the flow's padding, left of everything it stacks. */
 const flowPaddingPoint = { x: FLOW.x + 8, y: FLOW.y + 8 };
 
-/** The top of each stacked child, the figure read by its top shape. */
+/** The top of each stacked child. */
 const stackTops = async (canvas: CanvasDriver): Promise<number[]> => [
 	(await boxOf(canvas, "text-1")).y,
-	(await boxOf(canvas, "rect-1")).y,
-	(await boxOf(canvas, "rect-2")).y,
-	(await boxOf(canvas, "rect-4")).y,
+	(await boxOf(canvas, "figure-1")).y,
+	(await boxOf(canvas, "text-2")).y,
 ];
 
-/** Whether each child starts one gap below the one above, the first at the padding. */
+/**
+ * Whether each child starts at the inner left edge, one gap below the one above, the
+ * first at the padding, and what the figure holds lies where the document put it
+ * against the figure.
+ */
 const expectStacked = async (canvas: CanvasDriver): Promise<void> => {
 	const flow = await boxOf(canvas, "flow-1");
 	const text = await boxOf(canvas, "text-1");
-	const rect = await boxOf(canvas, "rect-1");
-	const figureBottom = Math.max(
-		(await boxOf(canvas, "rect-2")).y + 40,
-		(await boxOf(canvas, "rect-3")).y + 40,
-	);
-	const last = await boxOf(canvas, "rect-4");
+	const figure = await boxOf(canvas, "figure-1");
+	const last = await boxOf(canvas, "text-2");
+	const held = await boxOf(canvas, "rect-1");
+	for (const child of [text, figure, last]) {
+		expectNear(child.x, flow.x + FLOW.padding);
+	}
 	expectNear(text.y, flow.y + FLOW.padding);
-	expectNear(rect.y, text.y + text.height + FLOW.gap);
-	expectNear(
-		(await boxOf(canvas, "rect-2")).y,
-		rect.y + rect.height + FLOW.gap,
-	);
-	expectNear(last.y, figureBottom + FLOW.gap);
+	expectNear(figure.y, text.y + text.height + FLOW.gap);
+	expectNear(last.y, figure.y + figure.height + FLOW.gap);
 	expectNear(flow.y + flow.height, last.y + last.height + FLOW.padding);
+	expectNear(held.x - figure.x, 20);
+	expectNear(held.y - figure.y, 10);
+};
+
+/** A point on the figure's empty area, below the rect it holds. */
+const figureEmptyPoint = async (canvas: CanvasDriver) => {
+	const figure = await boxOf(canvas, "figure-1");
+	return { x: figure.x + 30, y: figure.y + figure.height - 15 };
 };
 
 test.describe("flow", () => {
@@ -179,12 +209,13 @@ test.describe("flow", () => {
 		await loadFlowDoc(canvas);
 		await expect(canvas.objectById("flow-1")).toBeVisible();
 		await expectStacked(canvas);
-		// What the document gives across is kept.
-		expectNear((await boxOf(canvas, "rect-1")).x, FLOW.x + FLOW.padding);
-		expectNear((await boxOf(canvas, "rect-4")).x, 300);
+		expectNear(
+			(await boxOf(canvas, "figure-1")).width,
+			FLOW.width - 2 * FLOW.padding,
+		);
 		expectNear(
 			(await boxOf(canvas, "rect-3")).x - (await boxOf(canvas, "rect-2")).x,
-			200,
+			100,
 		);
 	});
 
@@ -304,7 +335,7 @@ test.describe("flow", () => {
 		canvas,
 	}) => {
 		await loadFlowDoc(canvas);
-		const rectBefore = await boxOf(canvas, "rect-1");
+		const figureBefore = await boxOf(canvas, "figure-1");
 
 		await canvas.typeTextAt(
 			centerOf(await boxOf(canvas, "text-1")),
@@ -313,8 +344,8 @@ test.describe("flow", () => {
 
 		// Still open: the draft alone pushes the rest of the flow down.
 		await expect
-			.poll(async () => (await boxOf(canvas, "rect-1")).y)
-			.toBeGreaterThan(rectBefore.y + 20);
+			.poll(async () => (await boxOf(canvas, "figure-1")).y)
+			.toBeGreaterThan(figureBefore.y + 20);
 		const whileTyping = await stackTops(canvas);
 		const flowWhileTyping = await boxOf(canvas, "flow-1");
 
@@ -324,7 +355,7 @@ test.describe("flow", () => {
 		await expectStacked(canvas);
 	});
 
-	test("re-wraps a paragraph and brings a child inside as it is narrowed", async ({
+	test("re-wraps a paragraph and narrows a figure as it is narrowed", async ({
 		canvas,
 	}) => {
 		await loadFlowDoc(canvas, LONG_TEXT);
@@ -342,15 +373,13 @@ test.describe("flow", () => {
 		const textAfter = await boxOf(canvas, "text-1");
 		expect(textAfter.width).toBeLessThanOrEqual(220 - 2 * FLOW.padding + 2);
 		expect(textAfter.height).toBeGreaterThan(textBefore.height);
-		// rect-4 sat at x 300, past the new right edge: it comes inside.
-		const last = await boxOf(canvas, "rect-4");
-		expectNear(last.x + last.width, FLOW.x + 220 - FLOW.padding);
+		expectNear((await boxOf(canvas, "figure-1")).width, 220 - 2 * FLOW.padding);
 		await expectStacked(canvas);
 	});
 
 	test("carries its children along when it is dragged", async ({ canvas }) => {
 		await loadFlowDoc(canvas);
-		const rectBefore = await boxOf(canvas, "rect-4");
+		const rectBefore = await boxOf(canvas, "text-2");
 		const innerBefore = await boxOf(canvas, "rect-3");
 
 		await canvas.drag(flowPaddingPoint, {
@@ -358,7 +387,7 @@ test.describe("flow", () => {
 			y: flowPaddingPoint.y + 60,
 		});
 
-		const rectAfter = await boxOf(canvas, "rect-4");
+		const rectAfter = await boxOf(canvas, "text-2");
 		const innerAfter = await boxOf(canvas, "rect-3");
 		expectNear(rectAfter.x - rectBefore.x, 120);
 		expectNear(rectAfter.y - rectBefore.y, 60);
@@ -370,20 +399,23 @@ test.describe("flow", () => {
 		canvas,
 	}) => {
 		await loadFlowDoc(canvas);
-		const rectBefore = await boxOf(canvas, "rect-1");
-		const figureBefore = await boxOf(canvas, "rect-2");
+		const figureBefore = await boxOf(canvas, "figure-1");
+		const lastBefore = await boxOf(canvas, "text-2");
 
-		await drillAt(canvas, centerOf(rectBefore), ["flow-1", "rect-1"]);
+		await drillAt(canvas, await figureEmptyPoint(canvas), [
+			"flow-1",
+			"figure-1",
+		]);
 		await canvas.deleteSelection();
 
 		await expect
-			.poll(async () => (await boxOf(canvas, "rect-2")).y)
-			.toBeLessThan(figureBefore.y - 30);
-		expectNear((await boxOf(canvas, "rect-2")).y, rectBefore.y);
+			.poll(async () => (await boxOf(canvas, "text-2")).y)
+			.toBeLessThan(lastBefore.y - 30);
+		expectNear((await boxOf(canvas, "text-2")).y, figureBefore.y);
 
 		await canvas.undo();
 		await expect
-			.poll(async () => (await boxOf(canvas, "rect-2")).y - figureBefore.y)
+			.poll(async () => (await boxOf(canvas, "text-2")).y - lastBefore.y)
 			.toBe(0);
 		await expectStacked(canvas);
 	});
@@ -393,19 +425,20 @@ test.describe("flow", () => {
 	}) => {
 		await loadFlowDoc(canvas);
 
-		await drillAt(canvas, centerOf(await boxOf(canvas, "rect-1")), [
+		await drillAt(canvas, await figureEmptyPoint(canvas), [
 			"flow-1",
-			"rect-1",
+			"figure-1",
 		]);
 	});
 
-	test("drills through the flow and a figure in it to the figure's shape", async ({
+	test("drills through the flow, its figure and a group in it to a shape", async ({
 		canvas,
 	}) => {
 		await loadFlowDoc(canvas);
 
 		await drillAt(canvas, centerOf(await boxOf(canvas, "rect-2")), [
 			"flow-1",
+			"figure-1",
 			"group-1",
 			"rect-2",
 		]);
@@ -431,32 +464,28 @@ test.describe("flow", () => {
 		await expect.poll(() => selectedIds(canvas.page)).toEqual(["flow-1"]);
 	});
 
-	test("moves a dragged child across only, and leaves a paragraph where it is", async ({
+	test("leaves its paragraph and its figure where they are when dragged", async ({
 		canvas,
 	}) => {
 		await loadFlowDoc(canvas);
-		const rectBefore = await boxOf(canvas, "rect-1");
-		const from = centerOf(rectBefore);
-		await drillAt(canvas, from, ["flow-1", "rect-1"]);
-
-		await canvas.drag(from, { x: from.x + 100, y: from.y + 150 });
-
-		await expect
-			.poll(async () => (await boxOf(canvas, "rect-1")).x - rectBefore.x)
-			.toBeGreaterThan(98);
-		expectNear((await boxOf(canvas, "rect-1")).y, rectBefore.y);
-
 		const textBefore = await boxOf(canvas, "text-1");
 		const textCenter = centerOf(textBefore);
-		await canvas.deselect();
 		await drillAt(canvas, textCenter, ["flow-1", "text-1"]);
 		await canvas.drag(textCenter, {
 			x: textCenter.x + 60,
 			y: textCenter.y + 80,
 		});
-		const textAfter = await boxOf(canvas, "text-1");
-		expectNear(textAfter.x, textBefore.x);
-		expectNear(textAfter.y, textBefore.y);
+		expect(await boxOf(canvas, "text-1")).toEqual(textBefore);
+		expect(await selectedIds(canvas.page)).toEqual(["text-1"]);
+
+		await canvas.deselect();
+		const figureBefore = await boxOf(canvas, "figure-1");
+		const heldBefore = await boxOf(canvas, "rect-1");
+		const from = await figureEmptyPoint(canvas);
+		await drillAt(canvas, from, ["flow-1", "figure-1"]);
+		await canvas.drag(from, { x: from.x + 60, y: from.y + 80 });
+		expect(await boxOf(canvas, "figure-1")).toEqual(figureBefore);
+		expect(await boxOf(canvas, "rect-1")).toEqual(heldBefore);
 	});
 
 	test("offers the handles the flow leaves free", async ({ canvas }) => {
@@ -479,13 +508,13 @@ test.describe("flow", () => {
 		await expect.poll(transformHandles).toEqual([]);
 
 		await canvas.deselect();
-		await drillAt(canvas, centerOf(await boxOf(canvas, "rect-1")), [
+		await drillAt(canvas, await figureEmptyPoint(canvas), [
 			"flow-1",
-			"rect-1",
+			"figure-1",
 		]);
 		await expect
 			.poll(transformHandles)
-			.toContain("transform/resize:bottomRight");
+			.toEqual(["transform/resize:bottomCenter"]);
 	});
 
 	test("lets the sidebar type only what the flow leaves free", async ({
@@ -506,9 +535,10 @@ test.describe("flow", () => {
 		await canvas.deselect();
 		await drillAt(canvas, centerOf(await boxOf(canvas, "rect-1")), [
 			"flow-1",
+			"figure-1",
 			"rect-1",
 		]);
 		await expect(field("x")).not.toHaveAttribute("readonly", "");
-		await expect(field("y")).toHaveAttribute("readonly", "");
+		await expect(field("y")).not.toHaveAttribute("readonly", "");
 	});
 });

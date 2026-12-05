@@ -26,11 +26,14 @@ const flowDoc = {
 				{ id: "para", type: "text", x: 999, y: 999.37, text: "Short." },
 				{
 					id: "box",
-					type: "rect",
+					type: "figure",
 					x: 5000,
 					y: -12.345,
 					width: 100,
 					height: 60,
+					children: [
+						{ id: "held", type: "rect", x: 5010, y: 0, width: 40, height: 40 },
+					],
 				},
 			],
 		},
@@ -76,8 +79,8 @@ describe("a file holding a flow its children are not laid out in", () => {
 			width: 352,
 			textLayout: "block",
 		});
-		// Kept inside the flow's right padding, below the text and the gap
-		expect(laidOutBox.x).toBe(316);
+		// At the inner left, across the room inside, below the text and the gap
+		expect(laidOutBox).toMatchObject({ x: 64, width: 352 });
 		expect(laidOutBox.y).toBeGreaterThan(54);
 		expect(await readFile(targetPath, "utf8")).toBe(originalText);
 
@@ -119,8 +122,10 @@ describe("the flow tools on a file", () => {
 				],
 			},
 		],
-		["place_in_flow", { flowId: "flow-1", ids: ["outside"], index: 1 }],
-		["remove_from_flow", { ids: ["box"] }],
+		["place_in_flow", { flowId: "flow-1", ids: ["note"], index: 1 }],
+		["remove_from_flow", { ids: ["para"] }],
+		["place_in_figure", { figureId: "box", ids: ["outside"] }],
+		["remove_from_figure", { ids: ["held"] }],
 	];
 
 	it.each(writes)(
@@ -131,6 +136,7 @@ describe("the flow tools on a file", () => {
 				root: [
 					...flowDoc.root,
 					{ id: "outside", type: "rect", x: 600, y: 0, width: 50, height: 50 },
+					{ id: "note", type: "text", x: 600, y: 100, text: "Note." },
 				],
 			});
 			// A read lays the file out without writing it, so a first write puts the

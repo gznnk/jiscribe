@@ -25,7 +25,7 @@
 // caller parses the result before drawing it.
 
 import type { CanvasDoc, ObjectDoc } from "@jiscribe/canvas";
-import { isFlowDoc, listFlowDecidedFields } from "@jiscribe/doc";
+import { isFigureDoc, isFlowDoc, listFlowDecidedFields } from "@jiscribe/doc";
 
 /** The key a container keeps its members under (a group's `children`) */
 const CHILDREN_KEY = "children";
@@ -304,8 +304,9 @@ const findParentId = (id: string, sides: readonly FlatDoc[]): ContainerId => {
  * @returns The merged document and the person's changes it dropped. Objects are
  *   written the way the side they are taken from wrote them, unknown fields
  *   included; a container left without members is dropped, since the format has
- *   no empty group, unless it is a flow (isFlowDoc). The values a flow decides
- *   are kept from whichever side the object is taken from, unlaid-out
+ *   no empty group, unless it is a flow or a figure (isFlowDoc, isFigureDoc). The
+ *   values a flow decides are kept from whichever side the object is taken from,
+ *   unlaid-out
  */
 export const mergeCanvasDocs = ({
 	base,
@@ -577,10 +578,11 @@ export const mergeCanvasDocs = ({
 				continue;
 			}
 			const children = buildMembers(id);
-			// The format has no empty group, but an empty flow is a flow
+			// The format has no empty group, but an empty flow or figure is one
 			if (
 				children.length > 0 ||
-				(hasType(kept.object) && isFlowDoc(kept.object))
+				(hasType(kept.object) &&
+					(isFlowDoc(kept.object) || isFigureDoc(kept.object)))
 			) {
 				const container: JsonRecord = {
 					...kept.object,

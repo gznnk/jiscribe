@@ -219,8 +219,8 @@ const findUnturnableGroupMembers = (
  * Several groups each turn about their own centre. A group holding, at any depth, an
  * object of a type this build does not know, or of a frame type never turned
  * (isUnturnableFrame), is refused rather than turned without it. A polygon or a polyline
- * it holds turns by its points. A text a flow holds is refused: the flow lays it out
- * unturned (layoutFlows).
+ * it holds turns by its points. A text or a figure a flow holds is refused: the flow
+ * lays it out unturned (layoutFlows).
  *
  * @param doc - Mutated in place
  * @param ids - Ids to turn; all must exist in the root tree, and a duplicate id is reported
@@ -234,7 +234,7 @@ const findUnturnableGroupMembers = (
  * @throws {@link DocOperationError} for an angle that is not finite, naming every id that
  *   was not found, naming every id inside a group also named, and naming each group
  *   holding an object of an unknown type, or of a type never turned, together with that
- *   object, and naming every text a flow holds directly — in each case before
+ *   object, and naming every text and figure a flow holds directly — in each case before
  *   anything is written
  */
 export const setRotation = (
@@ -264,7 +264,7 @@ export const setRotation = (
 					.map(({ object }) => object.id),
 			),
 		],
-		"is a text a flow holds, which the flow lays out unturned",
+		"is a text or a figure a flow holds, which the flow lays out unturned",
 	);
 	const unknownMembers = findUnknownGroupMembers(locations, definitions);
 	if (unknownMembers.length > 0) {

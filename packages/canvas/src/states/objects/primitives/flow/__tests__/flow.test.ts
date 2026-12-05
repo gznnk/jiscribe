@@ -138,9 +138,9 @@ describe("isFlowState / isPlacedByParentState / findEnclosingFlow", () => {
 	const flow = { ...flowToState(flowDoc()), childIds: ["g", "r"] };
 	const objects = {
 		f: flow,
-		g: { id: "g", type: "group", parentId: "f", childIds: ["inner"] },
+		g: { id: "g", type: "figure", parentId: "f", childIds: ["inner"] },
 		inner: { id: "inner", type: "rect", parentId: "g" },
-		r: { id: "r", type: "rect", parentId: "f" },
+		r: { id: "r", type: "text", parentId: "f" },
 		loose: { id: "loose", type: "rect" },
 	} as unknown as Record<string, ObjectState>;
 

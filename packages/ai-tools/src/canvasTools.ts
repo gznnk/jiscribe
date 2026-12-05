@@ -20,6 +20,8 @@ import {
 	ArrowTypes,
 	ConnectorRoutings,
 	ConnectPointIds,
+	FIGURE_CREATED_HEIGHT,
+	FIGURE_MIN_HEIGHT,
 	FLOW_CREATED_WIDTH,
 	FLOW_OUTLINE_TEXT_LENGTH,
 	OPACITY_MAX,
@@ -459,7 +461,7 @@ export const createCanvasToolDescriptors = (
 				.string()
 				.optional()
 				.describe(
-					"Keep this group's direct children only, not a nested group's. Fails when the id is not a group; get_flow_outline lists what a flow holds.",
+					"Keep this group's direct children only, not a nested group's. Fails when the id is not a group; get_flow_outline lists what a flow and its figures hold.",
 				),
 		},
 		(args) => ({ kind: "findObjects", ...args }),
@@ -540,7 +542,7 @@ export const createCanvasToolDescriptors = (
 
 	const getParentGroupTool = defineCanvasTool(
 		"get_parent_group",
-		"Read which group holds an object, or which flow stacks it when it is one of a flow's own children. None, at the top level, is an answer; only an id not on the canvas fails.",
+		"Read which group holds an object, the figure it sits in (directly or inside a group there), or which flow stacks it when it is one of a flow's own children. None, at the top level, is an answer; only an id not on the canvas fails.",
 		{
 			id: z.string().describe("id of the object whose group is read."),
 		},
@@ -552,7 +554,7 @@ export const createCanvasToolDescriptors = (
 		"get_group_members",
 		[
 			"List what a group holds directly, back to front; a nested group is one id, read in turn.",
-			"Fails when the id is not on the canvas or not a group; get_flow_outline lists what a flow holds.",
+			"Fails when the id is not on the canvas or not a group; get_flow_outline lists what a flow holds and what each of its figures holds.",
 		].join(" "),
 		{
 			groupId: z.string().describe("id of the group to read."),
@@ -564,8 +566,8 @@ export const createCanvasToolDescriptors = (
 	const getFlowOutlineTool = defineCanvasTool(
 		"get_flow_outline",
 		[
-			`List what a flow stacks, top to bottom: each of its own children's index (0 is the top, as place_in_flow counts), id, type, box and the first ${FLOW_OUTLINE_TEXT_LENGTH} characters of its text.`,
-			"A group in the flow is one entry, read with get_group_members. How to find the paragraph or figure to change in a long column without reading the whole document. Fails when the id is not a flow.",
+			`List what a flow stacks, top to bottom: each of its own children's index (0 is the top, as place_in_flow counts), id, type and box, with the first ${FLOW_OUTLINE_TEXT_LENGTH} characters of a text and the ids a figure holds directly (back to front), which the other read tools take.`,
+			"How to find the paragraph or figure to change in a long column without reading the whole document. Fails when the id is not a flow.",
 		].join(" "),
 		{
 			flowId: z.string().describe("id of the flow to read."),
@@ -604,7 +606,7 @@ export const createCanvasToolDescriptors = (
 		"list_types",
 		[
 			"List every object type the canvas knows and what each takes: whether add_objects creates it, whether connect_many can attach to it, its text (one body, named slots, or none), how its shape is stored, what its box allows (transform: resize, turnAndFlip, aspectLock; given for a type stored as a rect, an ellipse or a point), and the plugin tools for it.",
-			'Only a poly type takes set_points_many. A type with transform.resize false is placed at a size but never resized: resize_objects refuses it, and a group resized around it moves it and keeps its size. One with transform.turnAndFlip false takes no rotation or flip. A type stored as a point is sized by its content (extraProps), and add_objects and resize_objects refuse it a width or height, except a text in textLayout "block", which takes the width it wraps in, and a flow, which takes its width and never a height (its height is what it stacks).',
+			'Only a poly type takes set_points_many. A type with transform.resize false is placed at a size but never resized: resize_objects refuses it, and a group resized around it moves it and keeps its size. One with transform.turnAndFlip false takes no rotation or flip. A type stored as a point is sized by its content (extraProps), and add_objects and resize_objects refuse it a width or height, except a text in textLayout "block", which takes the width it wraps in, a flow, which takes its width and never a height (its height is what it stacks), and a figure, which takes its height and never a width (its flow\'s).',
 			"Plugin tools reach what the generic ops do not on that type, such as texts kept in fields of its own. The answer is the same on an empty canvas.",
 		].join(" "),
 		{},
@@ -623,7 +625,7 @@ export const createCanvasToolDescriptors = (
 			.number()
 			.optional()
 			.describe(
-				"Top-left x of the bounding box in px; every type, ellipse included, is placed by its box (no cx / cy / rx / ry here). Required unless flow is given.",
+				"Top-left x of the bounding box in px, in canvas coordinates with figureId too; every type, ellipse included, is placed by its box (no cx / cy / rx / ry here). Required unless flow is given.",
 			),
 		y: z
 			.number()
@@ -636,14 +638,14 @@ export const createCanvasToolDescriptors = (
 			.min(0)
 			.optional()
 			.describe(
-				`Bounding-box width in px (an ellipse's whole width); the shape's default when omitted. Refused for a type stored as a point (list_types), which its content sizes through extraProps, except a text in textLayout "block", where it is the width the text wraps in, and a flow, padding included (${FLOW_CREATED_WIDTH} when omitted).`,
+				`Bounding-box width in px (an ellipse's whole width); the shape's default when omitted. Refused for a type stored as a point (list_types), which its content sizes through extraProps, except a text in textLayout "block", where it is the width the text wraps in, and a flow, padding included (${FLOW_CREATED_WIDTH} when omitted). A figure refuses it: its flow sets it.`,
 			),
 		height: z
 			.number()
 			.min(0)
 			.optional()
 			.describe(
-				"Bounding-box height in px (an ellipse's whole height); the shape's default when omitted, written into the document all the same (autoHeight leaves it out). Refused for a type stored as a point.",
+				`Bounding-box height in px (an ellipse's whole height); the shape's default when omitted, written into the document all the same (autoHeight leaves it out). Refused for a type stored as a point, except a figure (at least ${FIGURE_MIN_HEIGHT}; ${FIGURE_CREATED_HEIGHT} when omitted).`,
 			),
 		autoHeight: z
 			.boolean()
@@ -674,7 +676,7 @@ export const createCanvasToolDescriptors = (
 			.number()
 			.optional()
 			.describe(
-				"Clockwise degrees about the shape's own centre; 0 is upright. Ignored by polygon, polyline and connector, which turn by their points, and by table and flow, which are never turned or flipped.",
+				"Clockwise degrees about the shape's own centre; 0 is upright. Ignored by polygon, polyline and connector, which turn by their points, and by table, flow and figure, which are never turned or flipped.",
 			),
 		extraProps: z
 			.record(z.string(), z.unknown())
@@ -697,7 +699,13 @@ export const createCanvasToolDescriptors = (
 			.strict()
 			.optional()
 			.describe(
-				"Put the new object in this flow as it is created, as place_in_flow would: it lands at the flow's inner left edge and the flow decides its y, so x / y may be left out (given, they are overridden). Not with parentGroupId or groupNewObjects, and not for a flow, which sits at the top level.",
+				"Put the new object in this flow as it is created, as place_in_flow would: the flow decides its place, so x / y may be left out (given, they are overridden). A flow holds texts and figures alone; anything else goes in a figure (figureId). Not with parentGroupId, groupNewObjects or figureId. Required for a figure, which sits in a flow alone.",
+			),
+		figureId: z
+			.string()
+			.optional()
+			.describe(
+				"Create the new object inside this figure, at its x / y (canvas coordinates; put it inside the figure's box, get_flow_outline gives it). Not for a flow, a figure or a connector, and not with flow or parentGroupId (to add into a group inside a figure, give parentGroupId alone). With groupNewObjects, every entry names the same figure.",
 			),
 		...styleSchema,
 	};
@@ -707,7 +715,7 @@ export const createCanvasToolDescriptors = (
 		[
 			"Add objects to the canvas, one or many per call.",
 			"x / y are the top-left of each bounding box in px, +x right and +y down. An omitted width / height is the shape's own default, written into the document like any other.",
-			'Type "flow" makes a column that stacks objects top to bottom, given a width alone; an entry\'s flow puts a new object straight into one.',
+			'Type "flow" makes a column of paragraphs and figures stacked top to bottom, given a width alone; an entry\'s flow puts a new text or figure straight into one. Type "figure" makes an empty region in a flow for shapes placed freely, given its flow and a height alone; an entry\'s figureId creates a shape straight inside one.',
 			"Style an entry only with what its type has: anything else is refused, and the error names what it takes.",
 			"Created in the order given. All or nothing: the error names the failing index. Returns the new ids in order.",
 		].join(" "),
@@ -738,6 +746,7 @@ export const createCanvasToolDescriptors = (
 				"docOps.groupObjects",
 				"docOps.addObjectsToGroup",
 				"docOps.placeInFlow",
+				"docOps.placeInFigure",
 			],
 		},
 	);
@@ -810,7 +819,7 @@ export const createCanvasToolDescriptors = (
 		[
 			"Resize objects, each to a size of its own and keeping its top-left corner, many per call. An omitted axis keeps its extent.",
 			"A group scales its children, so a group and an object inside it cannot share a call.",
-			'A connector is refused, and so is a type whose transform.resize is false (list_types), and a type stored as a point (set_extra_props changes what sizes it), except a text in textLayout "block", which takes a width (the one it wraps in) and never a height, and a flow, which takes a width and never a height (it lays out what it holds again at the new width). A group resized around a type that is never resized moves it and keeps its size.',
+			'A connector is refused, and so is a type whose transform.resize is false (list_types), and a type stored as a point (set_extra_props changes what sizes it), except a text in textLayout "block", which takes a width (the one it wraps in) and never a height, a flow, which takes a width and never a height (it lays out what it holds again at the new width), and a figure, which takes a height and never a width (what it holds stays as it is, and what the flow stacks below moves). A group resized around a type that is never resized moves it and keeps its size.',
 			"Each id once. All or nothing: the error names the failing entry.",
 		].join(" "),
 		{
@@ -910,7 +919,7 @@ export const createCanvasToolDescriptors = (
 		"reorder_objects",
 		[
 			"Restack objects inside the parent holding them; objects moved together keep their order relative to each other.",
-			"Creation order is drawing order, the last added on top. A flow's own children are refused, their order being the one the flow stacks them in: place_in_flow moves them.",
+			"Creation order is drawing order, the last added on top. A flow's own texts and figures are refused, their order being the one the flow stacks them in: place_in_flow moves them. What a figure holds restacks inside it.",
 		].join(" "),
 		{
 			ids: z
@@ -1145,7 +1154,10 @@ export const createCanvasToolDescriptors = (
 
 	const alignObjectsTool = defineCanvasTool(
 		"align_objects",
-		"Line objects up on one edge or midline of the box they occupy together. Only that axis moves, and the box stays where it is.",
+		[
+			"Line objects up on one edge or midline of the box they occupy together. Only that axis moves, and the box stays where it is.",
+			"A flow's own texts and figures are refused (name the shapes a figure holds instead); shapes in a figure may end up outside its box, whose height stays its own, and a selection mixing them with others is treated as any mixed selection.",
+		].join(" "),
 		{
 			ids: z.array(z.string()).min(2).describe("ids to align."),
 			edge: z
@@ -1160,7 +1172,10 @@ export const createCanvasToolDescriptors = (
 
 	const distributeObjectsTool = defineCanvasTool(
 		"distribute_objects",
-		"Spread objects along one axis. Without spacing the outermost two stay and the gaps between are evened out (3+ objects); with spacing the first stays and every gap is that many px.",
+		[
+			"Spread objects along one axis. Without spacing the outermost two stay and the gaps between are evened out (3+ objects); with spacing the first stays and every gap is that many px.",
+			"A flow's own texts and figures are refused (name the shapes a figure holds instead); shapes in a figure may end up outside its box, whose height stays its own, and a selection mixing them with others is treated as any mixed selection.",
+		].join(" "),
 		{
 			ids: z.array(z.string()).min(2).describe("ids to spread."),
 			axis: z
@@ -1183,6 +1198,7 @@ export const createCanvasToolDescriptors = (
 			"Arrange objects automatically as a layered graph: connectors decide the layers (a source before its targets), each layer is ordered to cut crossings, and every connector between placed objects is re-attached to the sides that now face each other with a right-angled route around what lies between, a label given room on its line. A shape's caption below its box gets room too, and a connector running through it is moved just beneath the shape.",
 			"Omit ids for the whole canvas; connectors among ids are skipped. A group or a container shape (a titled region shapes sit inside, such as a VPC boundary) keeps its members and is resized around them, and a container holds what lies inside it at the call, so name the contents with it.",
 			"The top-left corner the objects occupied together is kept. An object with no connector goes in the first layer.",
+			"A flow's own texts and figures are refused (name the shapes a figure holds instead); shapes in a figure may end up outside its box, whose height stays its own, and a selection mixing them with others is treated as any mixed selection.",
 		].join(" "),
 		{
 			ids: z
@@ -1220,7 +1236,8 @@ export const createCanvasToolDescriptors = (
 		[
 			"Redraw connectors without moving any shape: each gets the sides and a right-angled route around the other shapes, and its label is moved to cover as little of them as it can.",
 			"A quick draft: lines you route yourself read better. Use it for a first draft or when there are too many lines to route by hand, then fix by hand what reads badly; to arrange the shapes too, use layout_objects. Run it again after moving shapes.",
-			"Omit ids for every connector, or name connectors, or shapes to redraw the lines between them (a group or container shape counts its contents). Lines it cannot redraw (such as one on a declared connect point, like an ER entity's column) are left as they are and reported with the reason.",
+			"Omit ids for every connector, or name connectors, or shapes to redraw the lines between them (a group or container shape counts its contents). Lines it cannot redraw (such as one on a declared connect point, like an ER entity's column, or on a flow's own text) are left as they are and reported with the reason.",
+			"A flow and a figure are not obstacles: what a figure holds is routed around as anywhere. A flow's own texts and figures are refused as ids; name the shapes a figure holds instead.",
 		].join(" "),
 		{
 			ids: z
@@ -1239,7 +1256,7 @@ export const createCanvasToolDescriptors = (
 		"group_objects",
 		[
 			"Wrap objects in a new group. They must share one parent (not sit in different groups); connectors cannot be grouped. Grouping every member of a group leaves it with one member, so it is dissolved and the new group takes its place.",
-			"A flow's own children are refused: build a figure as a group at the top level, then place_in_flow it. Inside a group a flow holds, objects group as anywhere.",
+			"A flow's own texts and figures are refused. Inside a figure, objects group as anywhere.",
 		].join(" "),
 		{
 			ids: z.array(z.string()).min(2).describe("ids to group."),
@@ -1268,7 +1285,7 @@ export const createCanvasToolDescriptors = (
 		"add_to_group",
 		[
 			"Move existing objects into an existing group; nothing moves on the canvas. A group the move empties is dropped, one it leaves with one member is dissolved, and connectors cannot join a group.",
-			"A group in a flow takes objects from the top level or a top-level group, or from inside that same group; a flow's own children cannot join a group.",
+			"A group inside a figure takes objects from the top level or a top-level group (they then sit in the figure), or from inside the same figure; what another figure holds is refused (remove_from_figure or place_in_figure moves it first), and so are a flow's own texts and figures.",
 		].join(" "),
 		{
 			groupId: z.string().describe("id of the group to move them into."),
@@ -1285,7 +1302,7 @@ export const createCanvasToolDescriptors = (
 		"remove_from_group",
 		[
 			"Take objects out of the group holding them, leaving them where they are; dissolve_groups dissolves a whole group. A group left empty is dropped, and one left with one member is dissolved.",
-			"Out of a group that is a flow's own child they go to the top level; a flow's own children leave with remove_from_flow.",
+			"Out of a group a figure holds they stay in the figure (remove_from_figure takes them out of it); a flow's own texts leave with remove_from_flow.",
 		].join(" "),
 		{
 			ids: z
@@ -1300,10 +1317,9 @@ export const createCanvasToolDescriptors = (
 	const placeInFlowTool = defineCanvasTool(
 		"place_in_flow",
 		[
-			"Put existing objects into a flow, or move a flow's children to another place in it, in the order given; the flow stacks them top to bottom and decides each one's y.",
+			"Put existing texts into a flow, or move a flow's texts and figures to another place in it or to another flow, in the order given; the flow places them, stacking them top to bottom, a figure taking what it holds along.",
 			"index counts the flow's children once the named ones are out of it: 0 is the top, omitted is after the last.",
-			"One coming from the top level or another flow lands at the flow's inner left edge; one already in this flow keeps its x.",
-			"Top-level objects and flows' own children only (take an object out of its group first); connectors, flows and a type drawing its body from source (markdown), or a group holding one, are refused. Build a figure as a group outside the flow, then put the group in. All or nothing.",
+			"A text from the top level or another flow, a figure from another flow; anything else is refused, a flow holding texts and figures alone: put shapes in a figure with place_in_figure, or create them there with an add_objects entry's figureId. A text in a group or a figure leaves it first. All or nothing.",
 		].join(" "),
 		{
 			flowId: z.string().describe("id of the flow to put them in."),
@@ -1327,17 +1343,52 @@ export const createCanvasToolDescriptors = (
 	const removeFromFlowTool = defineCanvasTool(
 		"remove_from_flow",
 		[
-			"Take a flow's own children out onto the top level, drawn over everything in the order given. Each stays exactly where it is, a text keeping its width and wrapping, and the flow closes up behind them.",
-			"What a group in a flow holds leaves with remove_from_group instead. All or nothing.",
+			"Take a flow's own texts out onto the top level, drawn over everything in the order given. Each stays exactly where it is, keeping its width and wrapping, and the flow closes up behind them.",
+			"What a figure holds leaves with remove_from_figure instead; a figure is refused, sitting in a flow alone. All or nothing.",
 		].join(" "),
 		{
 			ids: z
 				.array(z.string())
 				.min(1)
-				.describe("ids of a flow's own children; several flows may be named."),
+				.describe("ids of a flow's own texts; several flows may be named."),
 		},
 		(args) => ({ kind: "removeFromFlow", ...args }),
 		{ drives: ["docOps.removeFromFlow"] },
+	);
+
+	const placeInFigureTool = defineCanvasTool(
+		"place_in_figure",
+		[
+			"Put existing objects into a figure, drawn on top of what it holds in the order given. Nothing moves: each keeps its place on the canvas, so translate_objects or set_positions them to sit inside the figure's box (get_flow_outline gives it). The flow then moves them with the figure.",
+			"Each comes from the top level or directly from another figure; a group moves whole. Refused: a connector, a flow, a figure, a flow's own text (remove_from_flow first), an object inside a group (remove_from_group first), and one already directly in this figure. All or nothing.",
+		].join(" "),
+		{
+			figureId: z.string().describe("id of the figure to put them in."),
+			ids: z
+				.array(z.string())
+				.min(1)
+				.describe("ids to put in, each once; drawn on top in this order."),
+		},
+		(args) => ({ kind: "placeInFigure", ...args }),
+		{ drives: ["docOps.placeInFigure"] },
+	);
+
+	const removeFromFigureTool = defineCanvasTool(
+		"remove_from_figure",
+		[
+			"Take objects a figure holds directly out onto the top level, drawn over everything in the order given. Each stays exactly where it is; the figure keeps its height.",
+			"An object inside a group in a figure is refused: remove_from_group takes it out of the group, leaving it in the figure. All or nothing.",
+		].join(" "),
+		{
+			ids: z
+				.array(z.string())
+				.min(1)
+				.describe(
+					"ids of objects a figure holds directly; several figures may be named.",
+				),
+		},
+		(args) => ({ kind: "removeFromFigure", ...args }),
+		{ drives: ["docOps.removeFromFigure"] },
 	);
 
 	const captureCanvasTool = defineCanvasTool(
@@ -1667,6 +1718,8 @@ export const createCanvasToolDescriptors = (
 		removeFromGroupTool,
 		placeInFlowTool,
 		removeFromFlowTool,
+		placeInFigureTool,
+		removeFromFigureTool,
 		selectObjectsTool,
 		centerViewTool,
 		setViewTool,

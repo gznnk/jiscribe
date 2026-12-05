@@ -8,11 +8,13 @@ import { isPlacedByParentState } from "../../states/objects/primitives/flow/Flow
  * gestures, the arrow keys and the sidebar's fields may change it.
  */
 export type SelectionFreedom = {
-	/** Whether it may be moved across (x). */
-	moveX: boolean;
-	/** Whether it may be moved up or down (y). */
-	moveY: boolean;
-	/** Whether it may be resized. */
+	/** Whether it may be moved, either way: a flow decides both of its child's (x, y). */
+	move: boolean;
+	/**
+	 * Whether it may be resized at all: some side its parent leaves it. Which sides,
+	 * the sidebar reads per field (isTransformPropertyFree) and the handles from the
+	 * type's declaration (a figure's bottom one alone).
+	 */
 	resize: boolean;
 	/** Whether it may be turned. */
 	rotate: boolean;
@@ -20,26 +22,21 @@ export type SelectionFreedom = {
 
 /** A selection nothing decides the place of. */
 const FREE: SelectionFreedom = {
-	moveX: true,
-	moveY: true,
+	move: true,
 	resize: true,
 	rotate: true,
 };
 
 /** A selection whose place, size and turn are its parent's, or that cannot keep them apart. */
 const FIXED: SelectionFreedom = {
-	moveX: false,
-	moveY: false,
+	move: false,
 	resize: false,
 	rotate: false,
 };
 
-/** The four freedoms as the bits of one number. */
+/** The three freedoms as the bits of one number. */
 const readFreedomKey = (freedom: SelectionFreedom): number =>
-	(freedom.moveX ? 1 : 0) |
-	(freedom.moveY ? 2 : 0) |
-	(freedom.resize ? 4 : 0) |
-	(freedom.rotate ? 8 : 0);
+	(freedom.move ? 1 : 0) | (freedom.resize ? 2 : 0) | (freedom.rotate ? 4 : 0);
 
 /** Every freedom handed out, by {@link readFreedomKey}, so each reading is one shared answer. */
 const FREEDOM_BY_KEY = new Map<number, SelectionFreedom>(
@@ -66,7 +63,7 @@ const internFreedom = (freedom: SelectionFreedom): SelectionFreedom => {
  * - One of them among others: nothing, the selection being moved and transformed as
  *   one while only some of it may go where the gesture takes it.
  *
- * What a figure in a flow holds is not placed by its parent and moves freely.
+ * What a figure holds is not placed by its parent and moves freely.
  *
  * @param selectedIds - The selection's top-level ids (`selection.objectIds`)
  * @param objects - The map they are looked up in
@@ -91,9 +88,8 @@ export const readSelectionFreedom = (
 		placed.parentId === undefined ? undefined : objects[placed.parentId],
 	);
 	return internFreedom({
-		moveX: !decided.x,
-		moveY: !decided.y,
-		resize: !decided.size,
+		move: !(decided.x || decided.y),
+		resize: !(decided.width && decided.height),
 		rotate: !decided.turn,
 	});
 };

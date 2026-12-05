@@ -1,4 +1,4 @@
-<!-- jiscribe guide 0.12.2+845c9952 -->
+<!-- jiscribe guide 0.12.2+dfa86353 -->
 
 # The Jiscribe file format
 
@@ -49,7 +49,8 @@ The top level must always have `version` / `root` (the array may be empty).
 - Do not attach a connector endpoint (`owner`) to a `polyline`, `polygon`, `group`, `flow`, `svg`, or `connector`. Every box shape is connectable, and so is `text`; for those six non-connectable types, use a `free` endpoint to point near them.
 - Do not give a `group` `x`,`y`,`width`,`height`. Its position comes from its `children`.
 - Do not write a `group` with fewer than two `children`. Opening the file dissolves a group of one, its child taking its place, and drops an empty one, each with a warning.
-- Do not work out where a `flow`'s children sit, the `width` of a `text` in it, or the flow's `height`: they are worked out again whenever the file is read. Write the children in the order they read, top first.
+- Do not put anything but a `text` or a `figure` directly in a `flow`'s `children`: every other shape goes in a figure's `children`.
+- Do not work out where a `flow`'s children sit, the `width` of a `text` or a `figure` in it, or the flow's `height`: they are worked out again whenever the file is read. Write the children in the order they read, top first.
 - Do not give a `text` a `height` — its height is always measured from the text itself. `width` belongs to its `textLayout: "block"` form alone, where it is required and is the width the text wraps in; the default label form measures its width too, and `fontSize` is what makes it bigger.
 - Do not reuse the same `id`.
 - Do not put a `connector` or a `flow` inside a group's or a flow's `children` (both live at the top level of `root` only).
@@ -126,6 +127,7 @@ shape" here and below means every object type except `text` / `polyline` /
 | `polygon`               | `points` (auto-closed)                                                                |
 | `group`                 | `children`                                                                            |
 | `flow` (in `root`)      | `x`,`y`,`width` + `children` (`height` and where each child sits down are worked out) |
+| `figure` (in a flow)    | `x`,`y`,`width`,`height` + `children` (the flow sets `x`,`y`,`width`)                 |
 | `container`             | `x`,`y`,`width`,`height`                                                              |
 | `sticky`                | `x`,`y`,`width`,`height`                                                              |
 | `table`                 | `x`,`y` + `columns`,`rows`,`cells` (no `width`/`height`)                              |

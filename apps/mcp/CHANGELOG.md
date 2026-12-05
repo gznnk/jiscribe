@@ -21,18 +21,24 @@ covers that.
   drawn and laid out as the tools lay it out, and edited as the canvas edits
   one. Putting a person's unsaved edits on top of a file written meanwhile no
   longer counts the places a flow decides as a change: an AI lengthening one
-  paragraph no longer drops the person's edit to a child below it. A shape in a
-  figure in a flow is still compared as before, so an edit there made while the
-  AI moved that figure is dropped and named. A flow left with no children is
-  kept.
+  paragraph no longer drops the person's edit to a child below it. What a
+  `figure` in a flow holds is still compared as before, so an edit there made
+  while the AI restacked that figure is dropped and named. A flow or a figure
+  left with no children is kept.
 
 - **Flows are built and reworked by the tools.** `add_objects` makes a `flow`
-  (a column stacking a document body) and creates objects straight into one
-  through an entry's `flow`, `place_in_flow` puts objects in or moves them to
-  another place in it, `remove_from_flow` takes them out where they lie, and
-  `get_flow_outline` reads a flow top to bottom. `get_parent_group` names the
-  flow stacking a child, and a figure (a group in a flow) is grouped, ungrouped
-  and added to as any group. `undo` takes each of these back.
+  (a column stacking a document body, which holds texts and figures alone) and
+  creates a text or a figure straight into one through an entry's `flow`;
+  `place_in_flow` puts texts and figures in or moves them to another place in
+  it, `remove_from_flow` takes texts out where they lie, and `get_flow_outline`
+  reads a flow top to bottom, listing what each figure holds. `add_objects`
+  makes an empty `figure` (a region of a flow for shapes placed freely) only
+  with an entry's `flow`, and `resize_objects` changes its height alone. An
+  `add_objects` entry's `figureId` creates a shape straight inside a figure,
+  `place_in_figure` puts objects into one and `remove_from_figure` takes them out
+  to the top level, each where it lies. What a figure holds is moved, aligned,
+  laid out, routed, restacked and grouped as anywhere, and `get_parent_group`
+  names the figure an object sits in. `undo` takes each of these back.
 
 - **`route_connectors` redraws the lines without moving a shape.** A quick
   draft, for after moving shapes or when speed matters: lines routed by hand

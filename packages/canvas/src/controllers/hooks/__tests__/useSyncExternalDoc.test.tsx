@@ -289,7 +289,7 @@ describe("useSyncExternalDoc", () => {
 	});
 
 	describe("with a flow", () => {
-		/** A flow stacking the text `t` and the rect `r`, every y left at 0. */
+		/** A flow stacking the text `t` and the figure `r`, every y left at 0. */
 		const flowDocWithText = (text: string): CanvasDoc =>
 			({
 				version: 1,
@@ -302,7 +302,15 @@ describe("useSyncExternalDoc", () => {
 						width: 200,
 						children: [
 							{ id: "t", type: "text", x: 0, y: 0, text },
-							{ id: "r", type: "rect", x: 24, y: 0, width: 40, height: 40 },
+							{
+								id: "r",
+								type: "figure",
+								x: 24,
+								y: 0,
+								width: 152,
+								height: 40,
+								children: [],
+							},
 						],
 					},
 				],

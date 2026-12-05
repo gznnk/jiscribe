@@ -46,8 +46,8 @@ export class TextKeptInOwnFieldsError extends DocOperationError {
 }
 
 /**
- * An op refused to change the order a flow stacks its children in — restacking,
- * grouping or ungrouping a flow's direct child — which the flow ops alone change
+ * An op refused to change the order a flow stacks its children in — restacking or
+ * grouping a flow's direct child — which the flow ops alone change
  * (`placeInFlow`, `removeFromFlow`).
  *
  * A host offering those ops under names of its own recognises the refusal by this class

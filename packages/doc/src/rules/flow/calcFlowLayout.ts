@@ -16,13 +16,12 @@ export type FlowLayout = {
 
 /**
  * Stacks a flow's children top to bottom in the order given, each top edge `gap`
- * below the box before it. Across, a child keeps its left edge where it lies within
- * the room inside the padding and is brought to the nearer side where it does not; one
- * as wide as that room or wider sits on its left side, running past the right unshrunk.
- * The one rule a flow is laid out by, on the canvas and in the document layer alike.
+ * below the box before it and its left edge at the inner left edge, inside the
+ * padding. The one rule a flow is laid out by, on the canvas and in the document
+ * layer alike.
  *
  * @param flow - The flow's own frame and spacing (readFlowFrame)
- * @param childBoxes - Each child's box where it lies now, measured with its rotation applied (an axis-aligned box around the turned shape), in the flow's child order. Null for a child that takes no room — an object of a type the caller does not know — which is stacked as if absent: no height and no gap of its own
+ * @param childBoxes - Each child's box where it lies now, in the flow's child order: a text already fitted to the inner width, a figure already given it, neither turned. Null for a child that takes no room (one the caller cannot measure), which is stacked as if absent: no height and no gap of its own
  * @returns One position per entry of `childBoxes`, and the height: `2 * padding` plus the stacked heights and the gaps between them, or `2 * padding + FLOW_EMPTY_CONTENT_HEIGHT` when no child takes room
  */
 export const calcFlowLayout = (
@@ -30,7 +29,6 @@ export const calcFlowLayout = (
 	childBoxes: readonly (Rect | null)[],
 ): FlowLayout => {
 	const innerLeft = flow.x + flow.padding;
-	const innerWidth = flow.width - 2 * flow.padding;
 	const contentTop = flow.y + flow.padding;
 	// Offset below the content top, so the height is the sum itself rather than a
 	// difference of two world coordinates.
@@ -43,14 +41,7 @@ export const calcFlowLayout = (
 		if (stackedCount > 0) {
 			stackedHeight += flow.gap;
 		}
-		const x =
-			box.width >= innerWidth
-				? innerLeft
-				: Math.min(
-						Math.max(box.x, innerLeft),
-						innerLeft + innerWidth - box.width,
-					);
-		const position = { x, y: contentTop + stackedHeight };
+		const position = { x: innerLeft, y: contentTop + stackedHeight };
 		stackedHeight += box.height;
 		stackedCount += 1;
 		return position;

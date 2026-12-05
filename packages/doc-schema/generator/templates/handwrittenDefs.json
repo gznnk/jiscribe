@@ -1250,7 +1250,7 @@
 		}
 	},
 	"FlowDoc": {
-		"description": "A column that stacks its children top to bottom in array order, for a document body: paragraphs (text), tables, figures (a group). You state its x / y / width and the order of its children; the reader works out the rest each time the document is read: every child goes one gap below the one before it (the first at y + padding), whatever y it holds; a child keeps its x where it lies inside the padding and is brought to the nearer side where it does not (one as wide as the inner width or wider sits at x + padding); a text child is laid out as a block at the inner width (width - 2 * padding), at the inner left edge, unturned; and the height becomes what that stack comes to. So the y a child holds, and a text child's x / width / textLayout, may be anything. A flow sits at the top level of 'root' only, is never rotated or flipped, and is NOT a connector target (connect to its children instead).",
+		"description": "A column that stacks its children top to bottom in array order, for a document body. It holds two kinds of child directly and nothing else: paragraphs (type text) and figures (type figure); every other shape — a table, a diagram, a group — goes in a figure. You state its x / y / width and the order of its children; the reader works out the rest each time the document is read: every child goes at the inner left edge (x + padding), one gap below the one before it (the first at y + padding), whatever x and y it holds; a text child is laid out as a block at the inner width (width - 2 * padding), unturned; a figure child takes the inner width, keeping its height, and what it holds moves with it; and the height becomes what that stack comes to. So a child's x and y, a text child's width / textLayout and a figure child's width, may be anything. A flow sits at the top level of 'root' only, is never rotated or flipped, and is NOT a connector target (connect to the shapes its figures hold instead).",
 		"type": "object",
 		"required": ["id", "type", "x", "y", "width", "children"],
 		"additionalProperties": false,
@@ -1311,10 +1311,73 @@
 				"$ref": "#/$defs/FillStyle/properties/fillOpacity"
 			},
 			"children": {
-				"description": "The stacked objects, top first; may be empty. Connectors, flows and markdown are not allowed here, nor inside a group held here.",
+				"description": "The stacked texts and figures, top first; may be empty. Nothing else is allowed here: put any other shape in a figure.",
 				"type": "array",
 				"items": {
 					"$ref": "#/$defs/FlowChildDoc"
+				}
+			}
+		}
+	},
+	"FigureDoc": {
+		"description": "A region of a flow holding shapes placed freely inside it, for a figure in a document body: a diagram, a chart, an illustration. It sits directly in a flow's children and nowhere else. The flow decides its x, y and width (the inner left edge, its place in the stack, the inner width), so those may be anything; its height is yours. What it holds is placed in world coordinates, like a group's members, and moves with it when the flow restacks it; it is neither laid out nor clipped. A figure is never rotated or flipped and is NOT a connector target (connect to what it holds instead).",
+		"type": "object",
+		"required": ["id", "type", "x", "y", "width", "height", "children"],
+		"additionalProperties": false,
+		"properties": {
+			"id": {
+				"description": "Unique identifier.",
+				"type": "string"
+			},
+			"type": {
+				"description": "Must be \"figure\".",
+				"type": "string",
+				"const": "figure"
+			},
+			"meta": {
+				"$ref": "#/$defs/MetaDoc"
+			},
+			"x": {
+				"description": "Left-edge X coordinate; set by the flow to its inner left edge.",
+				"type": "number"
+			},
+			"y": {
+				"description": "Top-edge Y coordinate; set by the flow to the figure's place in the stack.",
+				"type": "number"
+			},
+			"width": {
+				"description": "Width in pixels, greater than 0; set by the flow to its inner width.",
+				"type": "number",
+				"exclusiveMinimum": 0
+			},
+			"height": {
+				"description": "Height in pixels, the figure's own: what it holds does not change it.",
+				"type": "number"
+			},
+			"stroke": {
+				"description": "Border color as a CSS color string, or \"auto\" to follow the theme foreground (resolved at render time). Drawn on the box edge.",
+				"type": "string"
+			},
+			"strokeWidth": {
+				"$ref": "#/$defs/StrokeStyle/properties/strokeWidth"
+			},
+			"strokeDashType": {
+				"$ref": "#/$defs/StrokeStyle/properties/strokeDashType"
+			},
+			"strokeOpacity": {
+				"$ref": "#/$defs/StrokeStyle/properties/strokeOpacity"
+			},
+			"fill": {
+				"$ref": "#/$defs/FillStyle/properties/fill"
+			},
+			"fillOpacity": {
+				"$ref": "#/$defs/FillStyle/properties/fillOpacity"
+			},
+			"children": {
+				"description": "The shapes placed in it, in world coordinates; may be empty. Connectors, flows and figures are not allowed here; a connector at the top level may run to what it holds.",
+				"type": "array",
+				"items": {
+					"$ref": "#/$defs/GroupChildDoc"
 				}
 			}
 		}

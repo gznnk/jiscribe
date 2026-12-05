@@ -2,10 +2,8 @@ import { DocOperationError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
 import {
 	collectFlowMembers,
-	FLOW_MEMBER_REASON,
-	FLOW_SOURCE_REASON,
+	FIGURE_CONTENT_REASON,
 	type FlowMembers,
-	holdsSourceText,
 	isFlowObject,
 	rejectFlowOrderChange,
 } from "./utils/flowMembers";
@@ -70,36 +68,24 @@ const rejectFlows = (
 
 /**
  * Refuse what cannot move into `groupId`: a flow's direct child (its flow's order would
- * change), an object a group in a flow holds unless the target is inside that same
- * group, and, for a target inside a flow, an object holding a body drawn from source.
- * Nothing below a flow goes into a group outside the flow's group it sits in, and what
- * comes into a flow's group comes from outside every flow.
+ * change), and an object a figure holds unless the target sits in that same figure.
+ * Anything else may go into a group inside a figure, and then sits in the figure.
  */
 const rejectFlowMovesIntoGroup = (
 	groupId: string,
 	locations: readonly ObjectLocation[],
 	members: FlowMembers,
-	definitions: DocDefinitions,
 ): void => {
 	const ids = locations.map(({ object }) => object.id);
 	rejectFlowOrderChange(ids, members);
-	const targetChildId = members.childIdByMemberId.get(groupId);
+	const targetFigure = members.figureByContentId.get(groupId);
 	rejectIds(
-		ids.filter(
-			(id) =>
-				members.memberIds.has(id) &&
-				members.childIdByMemberId.get(id) !== targetChildId,
-		),
-		FLOW_MEMBER_REASON,
+		ids.filter((id) => {
+			const sourceFigure = members.figureByContentId.get(id);
+			return sourceFigure !== undefined && sourceFigure !== targetFigure;
+		}),
+		FIGURE_CONTENT_REASON,
 	);
-	if (targetChildId !== undefined) {
-		rejectIds(
-			locations
-				.filter(({ object }) => holdsSourceText(object, definitions))
-				.map(({ object }) => object.id),
-			FLOW_SOURCE_REASON,
-		);
-	}
 };
 
 export type GroupObjectsResult = {
@@ -130,8 +116,8 @@ export type GroupObjectsResult = {
  * @returns The new group's id and the groups the grouping dissolved
  * @throws {@link DocOperationError} for fewer than 2 distinct ids, an id that is missing, a
  *   flow, a connector, or a set spread across different parents, and FlowOrderKeptError
- *   for a flow's direct child — before anything is moved. What a group in a flow holds
- *   groups as anywhere else
+ *   for a flow's direct child — before anything is moved. What a figure holds groups as
+ *   anywhere else
  */
 export const groupObjects = (
 	doc: CanvasDoc,
@@ -193,8 +179,8 @@ export const groupObjects = (
  * @param id - Id of the group to dissolve; must exist and be a group
  * @param definitions - Type table deciding which objects' children the lookup descends into
  * @returns The ids released, in drawing order
- * @throws {@link DocOperationError} when the id is missing or is not a group, and
- *   FlowOrderKeptError when a flow holds it directly; a group inside one dissolves
+ * @throws {@link DocOperationError} when the id is missing or is not a group; a group
+ *   inside a figure dissolves as anywhere
  */
 export const dissolveGroup = (
 	doc: CanvasDoc,
@@ -202,7 +188,6 @@ export const dissolveGroup = (
 	definitions: DocDefinitions,
 ): string[] => {
 	const { siblings, index, children } = requireGroup(doc, id, definitions);
-	rejectFlowOrderChange([id], collectFlowMembers(doc, definitions));
 	siblings.splice(index, 1, ...children);
 	return children.map((child) => child.id);
 };
@@ -224,8 +209,8 @@ export const dissolveGroup = (
  * @param definitions - Type table deciding which objects' children the lookup descends into
  * @returns The ids released, in the order their groups were given, each listed once
  * @throws {@link DocOperationError} before dissolving anything, identified as `ids[i] (id)`:
- *   when an id is missing, is not a group, or is held directly by a flow (that one's
- *   cause being a FlowOrderKeptError); a group inside one dissolves
+ *   when an id is missing or is not a group; a group inside a figure dissolves as
+ *   anywhere
  */
 export const dissolveGroups = (
 	doc: CanvasDoc,
@@ -233,12 +218,10 @@ export const dissolveGroups = (
 	definitions: DocDefinitions,
 ): string[] => {
 	const dissolvedIds = new Set(ids);
-	const flowMembers = collectFlowMembers(doc, definitions);
 	// Check every group first: a mid-way failure would leave part of the batch broken up.
 	for (const id of dissolvedIds) {
 		try {
 			requireGroup(doc, id, definitions);
-			rejectFlowOrderChange([id], flowMembers);
 		} catch (error) {
 			// Reported against the caller's own array, which a repeated id makes wider than the set.
 			throw batchItemError("ids", ids.indexOf(id), id, error);
@@ -275,19 +258,19 @@ export type AddObjectsToGroupResult = {
  * leaves with a single member is dissolved, the way a deletion does.
  *
  * @param doc - Mutated in place: the objects are lifted out of wherever they sat
- * @param groupId - Target group; must exist and be a group (a flow is not one, so it is
- *   refused as one). It may sit in a flow, at any depth
+ * @param groupId - Target group; must exist and be a group (a flow or a figure is not
+ *   one, so it is refused as one). It may sit in a figure, at any depth
  * @param ids - Ids to move in; each must exist and be neither a connector (it follows the
  *   objects it joins), nor the target group, nor a group containing the target, nor a
- *   flow, nor a flow's direct child. An object a group in a flow holds may only move to
- *   a group inside that same group; into a group in a flow, everything else comes from
- *   outside every flow and holds no body drawn from source
+ *   flow, nor a flow's direct child. An object a figure holds may only move to a group
+ *   inside that same figure; an object outside every figure may go into one inside a
+ *   figure, and then sits in it
  * @param definitions - Type table deciding which objects' children the lookup descends into
  * @returns The groups the move dropped and the groups it dissolved
  * @throws {@link DocOperationError} for a missing target, an id that does not exist, a
- *   flow, a connector, a move out of the group in a flow an object sits in, a body drawn
- *   from source going into a flow, or a move that would put the group inside itself, and
- *   FlowOrderKeptError for a flow's direct child — before anything moves
+ *   flow, a connector, a move out of the figure an object sits in, or a move that would
+ *   put the group inside itself, and FlowOrderKeptError for a flow's direct child —
+ *   before anything moves
  */
 export const addObjectsToGroup = (
 	doc: CanvasDoc,
@@ -303,7 +286,6 @@ export const addObjectsToGroup = (
 		groupId,
 		locations,
 		collectFlowMembers(doc, definitions),
-		definitions,
 	);
 
 	rejectIds(
@@ -345,15 +327,15 @@ export type RemoveObjectsFromGroupResult = {
  * a whole group instead.
  *
  * Each object lands directly after its former group in drawing order, so it keeps sitting
- * on top of the rest of it — except out of a group a flow holds directly, where that place
- * would be in the flow: from there it goes to the end of `doc.root`, in the order given.
- * Nothing moves on the canvas either way. A group left with nothing is dropped, which
- * makes taking every member out the same thing as ungrouping, and one left with a single
- * member is dissolved (in a flow, that member takes the group's place in it).
+ * on top of the rest of it; out of a group inside a figure it stays in the figure.
+ * Nothing moves on the canvas. A group left with nothing is dropped, which makes taking
+ * every member out the same thing as ungrouping, and one left with a single member is
+ * dissolved.
  *
  * @param doc - Mutated in place
  * @param ids - Ids to take out; each must exist and sit inside a group, which may sit in
- *   a flow (a flow's direct child sits in no group, and removeFromFlow takes it out)
+ *   a figure (what a figure holds directly sits in no group, and removeFromFigure takes
+ *   it out)
  * @param definitions - Type table deciding which objects' children the lookup descends into
  * @returns What left the group, and which groups that emptied or dissolved
  * @throws {@link DocOperationError} for a missing id or an object that is not in a group —
@@ -366,7 +348,6 @@ export const removeObjectsFromGroup = (
 ): RemoveObjectsFromGroupResult => {
 	// A repeated id would splice the same object twice and take a bystander with it.
 	const locations = requireObjects(doc, [...new Set(ids)], definitions);
-	const flowChildIds = collectFlowMembers(doc, definitions).childIds;
 	const holders = locations.map(({ object }) => ({
 		object,
 		holder: findHoldingGroup(doc, object.id, definitions),
@@ -402,20 +383,12 @@ export const removeObjectsFromGroup = (
 		for (const object of leaving) {
 			children.splice(children.indexOf(object), 1);
 		}
-		// Beside a group a flow holds would be in the flow's order, so it goes to the root.
-		if (!flowChildIds.has(holder.object.id)) {
-			holder.siblings.splice(
-				holder.siblings.indexOf(holder.object) + 1,
-				0,
-				...leaving,
-			);
-		}
+		holder.siblings.splice(
+			holder.siblings.indexOf(holder.object) + 1,
+			0,
+			...leaving,
+		);
 	}
-	doc.root.push(
-		...moves
-			.filter(({ holder }) => flowChildIds.has(holder.object.id))
-			.map(({ object }) => object),
-	);
 	return {
 		releasedIds: locations.map(({ object }) => object.id),
 		...settleGroupStructure(doc, definitions),
@@ -430,7 +403,7 @@ export const removeObjectsFromGroup = (
  * @param id - Id of the object to look up; must exist in the root tree
  * @param definitions - Type table deciding which objects' children the lookup descends into
  * @returns The id of the group directly holding it, or null when it sits at the root
- *   or directly in a flow.
+ *   or directly in a flow or a figure.
  *   One level only: pass the result back in to climb a nesting
  * @throws {@link DocOperationError} when no object carries the id
  */

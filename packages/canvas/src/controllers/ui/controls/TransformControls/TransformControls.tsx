@@ -57,9 +57,12 @@ const TransformControlsComponent: React.FC<TransformControlsProps> = ({
 	const { cx, cy, width, height, rotation, scaleX, scaleY } = frame;
 	const { resize } = resolveTransformHandles(handles);
 	// The left and right anchors are the ones a "width" declaration keeps: every
-	// other anchor moves a horizontal edge too, which a derived height owns.
-	const drawsWidthHandles = resize !== false;
+	// other anchor moves a horizontal edge too, which a derived height owns. The
+	// bottom one is what a "bottom" declaration keeps: every other anchor moves the
+	// top edge or a vertical one.
+	const drawsWidthHandles = resize === true || resize === "width";
 	const drawsHeightHandles = resize === true;
+	const drawsBottomHandle = resize === true || resize === "bottom";
 	const { handleDimensions } = useCanvasTheme();
 	const rotationIconSize = handleDimensions.rotationIconSize;
 
@@ -182,7 +185,7 @@ const TransformControlsComponent: React.FC<TransformControlsProps> = ({
 						}}
 					/>
 
-					{/* Horizontal edge midpoint anchors */}
+					{/* Top edge midpoint anchor */}
 					<circle
 						cx={points.topCenter.x}
 						cy={points.topCenter.y}
@@ -197,21 +200,23 @@ const TransformControlsComponent: React.FC<TransformControlsProps> = ({
 							cursor: cursors.topCenter,
 						}}
 					/>
-					<circle
-						cx={points.bottomCenter.x}
-						cy={points.bottomCenter.y}
-						r={adjustedAnchorRadius}
-						strokeWidth={adjustedStrokeWidth}
-						data-kind="control"
-						data-id="transform"
-						data-action="resize:bottomCenter"
-						style={{
-							fill: theme.handleFill,
-							stroke: theme.handleAccent,
-							cursor: cursors.bottomCenter,
-						}}
-					/>
 				</>
+			)}
+			{drawsBottomHandle && (
+				<circle
+					cx={points.bottomCenter.x}
+					cy={points.bottomCenter.y}
+					r={adjustedAnchorRadius}
+					strokeWidth={adjustedStrokeWidth}
+					data-kind="control"
+					data-id="transform"
+					data-action="resize:bottomCenter"
+					style={{
+						fill: theme.handleFill,
+						stroke: theme.handleAccent,
+						cursor: cursors.bottomCenter,
+					}}
+				/>
 			)}
 
 			{/* Vertical edge midpoint anchors */}

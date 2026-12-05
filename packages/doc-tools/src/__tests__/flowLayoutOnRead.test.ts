@@ -10,8 +10,9 @@ import { loadCanvasFile } from "../file/canvasStore";
 import { validateDoc } from "../validateDoc";
 
 /**
- * Two rects a flow stacks 200 px apart, and a labelled connector between them. As
- * the file has them, both sit at the flow's corner, one over the other.
+ * Two figures a flow stacks 200 px apart, each holding a rect, and a labelled
+ * connector between the rects. As the file has them, both figures and both rects sit
+ * at the flow's corner, one over the other.
  */
 const flowFile = {
 	version: 1,
@@ -24,8 +25,28 @@ const flowFile = {
 			width: 400,
 			gap: 200,
 			children: [
-				{ id: "top", type: "rect", x: 0, y: 0, width: 100, height: 40 },
-				{ id: "bottom", type: "rect", x: 0, y: 0, width: 100, height: 40 },
+				{
+					id: "top-figure",
+					type: "figure",
+					x: 0,
+					y: 0,
+					width: 352,
+					height: 40,
+					children: [
+						{ id: "top", type: "rect", x: 0, y: 0, width: 100, height: 40 },
+					],
+				},
+				{
+					id: "bottom-figure",
+					type: "figure",
+					x: 0,
+					y: 0,
+					width: 352,
+					height: 40,
+					children: [
+						{ id: "bottom", type: "rect", x: 0, y: 0, width: 100, height: 40 },
+					],
+				},
 			],
 		},
 		{

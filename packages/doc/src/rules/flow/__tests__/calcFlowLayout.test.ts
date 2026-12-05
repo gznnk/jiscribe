@@ -39,42 +39,16 @@ describe("calcFlowLayout", () => {
 		});
 	});
 
-	it("keeps a child's x that lies within the room inside the padding", () => {
+	it("puts every child at the inner left edge, wherever it lies across", () => {
 		const layout = calcFlowLayout(frame, [
-			{ x: 200, y: 0, width: 100, height: 30 },
-			{ x: 280, y: 0, width: 100, height: 30 },
-		]);
-
-		expect(layout.childPositions).toEqual([
-			{ x: 200, y: 70 },
-			{ x: 280, y: 110 },
-		]);
-	});
-
-	it("brings a child running past either side to the nearer one", () => {
-		const layout = calcFlowLayout(frame, [
-			{ x: -500, y: 0, width: 100, height: 30 },
-			{ x: 100, y: 0, width: 100, height: 30 },
-			{ x: 300, y: 0, width: 100, height: 30 },
-			{ x: 5000, y: 0, width: 100, height: 30 },
-		]);
-
-		expect(layout.childPositions.map((position) => position?.x)).toEqual([
-			120, 120, 280, 280,
-		]);
-	});
-
-	it("puts a child as wide as the room or wider on the left side, unshrunk", () => {
-		const layout = calcFlowLayout(frame, [
-			{ x: 300, y: 0, width: 260, height: 30 },
-			{ x: -50, y: 0, width: 1000, height: 30 },
+			{ x: -500, y: 0, width: 260, height: 30 },
+			{ x: 200, y: 0, width: 260, height: 30 },
 		]);
 
 		expect(layout.childPositions).toEqual([
 			{ x: 120, y: 70 },
 			{ x: 120, y: 110 },
 		]);
-		expect(layout.height).toBe(20 + 30 + 10 + 30 + 20);
 	});
 
 	it("stacks a child given no box as if absent: no height, no gap, no position", () => {

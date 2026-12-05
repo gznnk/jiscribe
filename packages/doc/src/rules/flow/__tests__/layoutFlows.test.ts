@@ -3,11 +3,8 @@ import { describe, expect, it } from "vitest";
 import { resolveDocDefinitions } from "../../../definitions/resolveDocDefinitions";
 import type { CanvasDoc } from "../../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../../model/objects/base/ObjectDoc";
-import {
-	readObject,
-	unknownObjectFields,
-} from "../../../ops/__tests__/support/docFixtures";
-import { calcObjectRotatedBounds } from "../../geometry/calcObjectRotatedBounds";
+import { readObject } from "../../../ops/__tests__/support/docFixtures";
+import { getObjectBounds } from "../../geometry/objectBounds";
 import { roundDocCoordinate } from "../../rounding/roundDocNumbers";
 import { layoutFlows } from "../layoutFlows";
 
@@ -19,11 +16,19 @@ const INNER_WIDTH = 352;
 const CONTENT_TOP = 54;
 const GAP = 16;
 
-/** A flow at (40, 30), 400 wide, holding one of each kind of child, placed as given. */
+/**
+ * A flow at (40, 30), 400 wide, holding a text, a figure (holding a group of two rects,
+ * a polyline and an ellipse, placed against the figure's top-left) and a text, each
+ * child at the place given.
+ */
 const flowDoc = (
 	place: (index: number) => { x: number; y: number },
 ): CanvasDoc => {
-	const at = (index: number) => place(index);
+	const figureAt = place(1);
+	const inFigure = (dx: number, dy: number) => ({
+		x: figureAt.x + dx,
+		y: figureAt.y + dy,
+	});
 	return {
 		version: 1,
 		root: [
@@ -38,49 +43,63 @@ const flowDoc = (
 					{
 						id: "para",
 						type: "text",
-						...at(0),
+						...place(0),
 						text: "A paragraph long enough to wrap at the width the flow gives it.",
 						rotation: 30,
 					},
-					{ id: "box", type: "rect", ...at(1), width: 100, height: 60 },
 					{
-						id: "figure",
-						type: "group",
+						id: "fig",
+						type: "figure",
+						...figureAt,
+						width: 100,
+						height: 120,
 						children: [
-							{ id: "a", type: "rect", ...at(2), width: 20, height: 20 },
 							{
-								id: "b",
-								type: "rect",
-								x: at(2).x + 30,
-								y: at(2).y + 10,
-								width: 20,
-								height: 20,
+								id: "pair",
+								type: "group",
+								children: [
+									{
+										id: "a",
+										type: "rect",
+										...inFigure(0, 0),
+										width: 20,
+										height: 20,
+									},
+									{
+										id: "b",
+										type: "rect",
+										...inFigure(30, 10),
+										width: 20,
+										height: 20,
+									},
+								],
+							},
+							{
+								id: "line",
+								type: "polyline",
+								points: [inFigure(0, 40), inFigure(100, 60)],
+							},
+							{
+								id: "dot",
+								type: "ellipse",
+								cx: figureAt.x + 20,
+								cy: figureAt.y + 90,
+								rx: 20,
+								ry: 10,
 							},
 						],
 					},
-					{
-						id: "line",
-						type: "polyline",
-						points: [at(3), { x: at(3).x + 100, y: at(3).y + 20 }],
-					},
-					{
-						id: "dot",
-						type: "ellipse",
-						cx: at(4).x + 20,
-						cy: at(4).y + 10,
-						rx: 20,
-						ry: 10,
-					},
+					{ id: "tail", type: "text", ...place(2), text: "Last." },
 				],
 			},
 		] as unknown as ObjectDoc[],
 	};
 };
 
-const CHILD_IDS = ["para", "box", "figure", "line", "dot"];
+const CHILD_IDS = ["para", "fig", "tail"];
 
 const boxOf = (doc: CanvasDoc, id: string) =>
-	calcObjectRotatedBounds(readObject(doc, id) as ObjectDoc, definitions);
+	getObjectBounds(readObject(doc, id) as ObjectDoc, definitions);
 
 describe("layoutFlows", () => {
 	it("stacks every child a gap apart from the content top, the flow's height hugging them", () => {
@@ -117,36 +136,40 @@ describe("layoutFlows", () => {
 		expect(para).not.toHaveProperty("rotation");
 	});
 
-	it("keeps a child's x inside the padding and brings one past a side to the nearer one", () => {
+	it("puts every child at the inner left edge, wherever it lay across", () => {
 		const laidOut = layoutFlows(
-			flowDoc((index) =>
-				index === 1 ? { x: 200, y: 0 } : { x: index === 3 ? 5000 : -500, y: 0 },
-			),
+			flowDoc((index) => ({ x: index === 1 ? 5000 : -500, y: 0 })),
 			definitions,
 		);
 
-		expect(readObject(laidOut, "box").x).toBe(200);
-		expect(boxOf(laidOut, "figure")?.x).toBe(INNER_LEFT);
-		expect(boxOf(laidOut, "line")?.x).toBe(INNER_LEFT + INNER_WIDTH - 100);
-		expect(boxOf(laidOut, "dot")?.x).toBe(INNER_LEFT);
+		for (const id of CHILD_IDS) {
+			expect(readObject(laidOut, id).x, id).toBe(INNER_LEFT);
+		}
 	});
 
-	it("moves a group's members and a polyline's vertices together, keeping their shape", () => {
+	it("moves what a figure holds by the figure's delta, keeping its shape", () => {
 		const laidOut = layoutFlows(
 			flowDoc(() => ({ x: 100, y: 500 })),
 			definitions,
 		);
 
+		const figure = readObject(laidOut, "fig");
 		const memberA = readObject(laidOut, "a");
 		const memberB = readObject(laidOut, "b");
+		expect(memberA).toMatchObject({ x: figure.x, y: figure.y });
 		expect(memberB.x as number).toBe((memberA.x as number) + 30);
 		expect(memberB.y as number).toBe((memberA.y as number) + 10);
 		const [first, second] = readObject(laidOut, "line").points as {
 			x: number;
 			y: number;
 		}[];
+		expect(first).toEqual({ x: figure.x, y: (figure.y as number) + 40 });
 		expect(second.x - first.x).toBe(100);
 		expect(second.y - first.y).toBe(20);
+		expect(readObject(laidOut, "dot")).toMatchObject({
+			cx: (figure.x as number) + 20,
+			cy: (figure.y as number) + 90,
+		});
 	});
 
 	it("lays out a document whose children all sit at 0 the same way down as one placed at random", () => {
@@ -155,7 +178,7 @@ describe("layoutFlows", () => {
 			definitions,
 		);
 		const fromRandom = layoutFlows(
-			flowDoc((index) => ({ x: 0, y: [713.2, -40.57, 9, 0.0003, 88][index] })),
+			flowDoc((index) => ({ x: 0, y: [713.2, -40.57, 9][index] })),
 			definitions,
 		);
 
@@ -173,9 +196,9 @@ describe("layoutFlows", () => {
 			definitions,
 		);
 
-		const box = readObject(laidOut, "box");
-		expect(roundDocCoordinate(box.x as number)).toBe(box.x);
-		expect(roundDocCoordinate(box.y as number)).toBe(box.y);
+		const figure = readObject(laidOut, "fig");
+		expect(roundDocCoordinate(figure.x as number)).toBe(figure.x);
+		expect(roundDocCoordinate(figure.y as number)).toBe(figure.y);
 		for (const point of readObject(laidOut, "line").points as {
 			x: number;
 			y: number;
@@ -189,18 +212,19 @@ describe("layoutFlows", () => {
 		readObject(doc, "flow-1").children = [
 			{
 				id: "box",
-				type: "rect",
-				x: 100.123456,
+				type: "figure",
+				x: INNER_LEFT + 0.00001234,
 				y: CONTENT_TOP,
-				width: 100,
+				width: INNER_WIDTH,
 				height: 60,
+				children: [],
 			},
 		];
 
 		const laidOut = layoutFlows(doc, definitions);
 
 		expect(readObject(laidOut, "box")).toMatchObject({
-			x: roundDocCoordinate(100.123456),
+			x: INNER_LEFT,
 			y: CONTENT_TOP,
 		});
 	});
@@ -209,7 +233,15 @@ describe("layoutFlows", () => {
 		// -2047.99 + 2101.99 comes to 53.99999999999977 in floating point
 		const doc = flowDoc(() => ({ x: 0, y: 0 }));
 		readObject(doc, "flow-1").children = [
-			{ id: "box", type: "rect", x: 100, y: -2047.99, width: 100, height: 60 },
+			{
+				id: "box",
+				type: "figure",
+				x: INNER_LEFT,
+				y: -2047.99,
+				width: INNER_WIDTH,
+				height: 60,
+				children: [],
+			},
 		];
 
 		const laidOut = layoutFlows(doc, definitions);
@@ -218,17 +250,35 @@ describe("layoutFlows", () => {
 	});
 
 	it("moves every vertex of a child by one distance on the grid, keeping its shape where the stack lands off the grid", () => {
-		// The polyline lands at 54 + 10.00025 + 16: rounding each vertex after an unrounded
+		// The figure lands at 54 + 10.00025 + 16: rounding each vertex after an unrounded
 		// move takes 80.00025 down and 1080.00035 up, widening the gap between them a step
 		const doc = flowDoc(() => ({ x: 0, y: 0 }));
 		readObject(doc, "flow-1").children = [
-			{ id: "box", type: "rect", x: 100, y: 0, width: 100, height: 10.00025 },
 			{
-				id: "line",
-				type: "polyline",
-				points: [
-					{ x: 100, y: 0 },
-					{ x: 200, y: 1000.0001 },
+				id: "box",
+				type: "figure",
+				x: INNER_LEFT,
+				y: 0,
+				width: INNER_WIDTH,
+				height: 10.00025,
+				children: [],
+			},
+			{
+				id: "fig",
+				type: "figure",
+				x: INNER_LEFT,
+				y: 0,
+				width: INNER_WIDTH,
+				height: 1000,
+				children: [
+					{
+						id: "line",
+						type: "polyline",
+						points: [
+							{ x: 100, y: 0 },
+							{ x: 200, y: 1000.0001 },
+						],
+					},
 				],
 			},
 		];
@@ -252,26 +302,6 @@ describe("layoutFlows", () => {
 
 		expect(again).toBe(laidOut);
 		expect(JSON.stringify(again)).toBe(json);
-	});
-
-	it("leaves a turned child where it is on a second run, its box off the grid by less than a step", () => {
-		const doc = flowDoc(() => ({ x: 0, y: 0 }));
-		readObject(doc, "flow-1").children = [
-			{
-				id: "turned",
-				type: "rect",
-				x: 100,
-				y: 0,
-				width: 100,
-				height: 60,
-				rotation: 45,
-			},
-		];
-		const laidOut = layoutFlows(doc, definitions);
-		const turnedBox = boxOf(laidOut, "turned");
-		expect(roundDocCoordinate(turnedBox?.y as number)).not.toBe(turnedBox?.y);
-
-		expect(layoutFlows(laidOut, definitions)).toBe(laidOut);
 	});
 
 	it("leaves the document handed in as it was and shares what did not change", () => {
@@ -339,36 +369,122 @@ describe("layoutFlows", () => {
 
 		expect(layoutFlows(doc, withoutFlow)).toBe(doc);
 	});
+});
 
-	it("stacks a child of a type the definitions do not know as if absent, where it lies", () => {
-		const unknown = {
-			...unknownObjectFields("hexagram-1"),
-			x: 900,
-			y: 900,
-		} as unknown as ObjectDoc;
-		const doc: CanvasDoc = {
-			version: 1,
-			root: [
-				{
-					id: "flow-1",
-					type: "flow",
-					x: 0,
-					y: 0,
-					width: 200,
-					padding: 10,
-					gap: 5,
-					children: [
-						unknown,
-						{ id: "box", type: "rect", x: 10, y: 0, width: 50, height: 20 },
-					],
-				} as unknown as ObjectDoc,
-			],
-		};
+describe("layoutFlows with a figure", () => {
+	/** A flow at (40, 30) holding a figure above, a figure of two rects placed as given, and a figure below. */
+	const figureDoc = (
+		figurePlace: { x: number; y: number; width: number },
+		flowWidth = 400,
+	): CanvasDoc => ({
+		version: 1,
+		root: [
+			{
+				id: "flow-1",
+				type: "flow",
+				x: 40,
+				y: 30,
+				width: flowWidth,
+				children: [
+					{
+						id: "top",
+						type: "figure",
+						x: 64,
+						y: 0,
+						width: 100,
+						height: 60,
+						children: [],
+					},
+					{
+						id: "fig",
+						type: "figure",
+						...figurePlace,
+						height: 200,
+						children: [
+							{
+								id: "a",
+								type: "rect",
+								x: figurePlace.x + 10,
+								y: figurePlace.y + 20,
+								width: 40,
+								height: 40,
+							},
+							{
+								id: "b",
+								type: "rect",
+								x: figurePlace.x + 500,
+								y: figurePlace.y + 300,
+								width: 40,
+								height: 40,
+							},
+						],
+					},
+					{
+						id: "below",
+						type: "figure",
+						x: 64,
+						y: 0,
+						width: 100,
+						height: 60,
+						children: [],
+					},
+				],
+			},
+		] as unknown as ObjectDoc[],
+	});
 
-		const laidOut = layoutFlows(doc, definitions);
+	it("gives a figure the inner width at the inner left, keeps its height, and moves what it holds by its delta", () => {
+		const laidOut = layoutFlows(
+			figureDoc({ x: 200, y: 900, width: 50 }),
+			definitions,
+		);
+		const figureTop = CONTENT_TOP + 60 + GAP;
 
-		expect(readObject(laidOut, "hexagram-1")).toEqual(unknown);
-		expect(readObject(laidOut, "box").y).toBe(10);
-		expect(readObject(laidOut, "flow-1").height).toBe(10 + 20 + 10);
+		expect(readObject(laidOut, "fig")).toMatchObject({
+			x: INNER_LEFT,
+			y: figureTop,
+			width: INNER_WIDTH,
+			height: 200,
+		});
+		// Moved by the figure's own delta (-136, figureTop - 900), sticking out or not.
+		expect(readObject(laidOut, "a")).toMatchObject({
+			x: 200 + 10 - 136,
+			y: figureTop + 20,
+		});
+		expect(readObject(laidOut, "b")).toMatchObject({
+			x: 200 + 500 - 136,
+			y: figureTop + 300,
+		});
+		expect(readObject(laidOut, "below")).toMatchObject({
+			y: figureTop + 200 + GAP,
+		});
+		expect(readObject(laidOut, "flow-1").height).toBe(
+			24 + 60 + GAP + 200 + GAP + 60 + 24,
+		);
+	});
+
+	it("widens a figure with its flow, what it holds staying where it lies", () => {
+		const laidOut = layoutFlows(
+			figureDoc({ x: INNER_LEFT, y: CONTENT_TOP + 60 + GAP, width: 100 }, 600),
+			definitions,
+		);
+
+		expect(readObject(laidOut, "fig")).toMatchObject({
+			x: INNER_LEFT,
+			width: 600 - 48,
+		});
+		expect(readObject(laidOut, "a")).toMatchObject({
+			x: INNER_LEFT + 10,
+			y: CONTENT_TOP + 60 + GAP + 20,
+		});
+	});
+
+	it("changes nothing on a second run", () => {
+		const laidOut = layoutFlows(
+			figureDoc({ x: 200, y: 900, width: 50 }),
+			definitions,
+		);
+
+		expect(layoutFlows(laidOut, definitions)).toBe(laidOut);
 	});
 });

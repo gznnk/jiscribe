@@ -17,11 +17,7 @@ import {
 
 import { DocOperationError } from "./errors";
 import { buildEndpoint } from "./utils/connectorEndpoints";
-import {
-	collectFlowMembers,
-	FLOW_CHILD_REASON,
-	rejectFlowMembers,
-} from "./utils/flowMembers";
+import { collectFlowMembers, rejectFlowChildren } from "./utils/flowMembers";
 import {
 	readLayoutAnchorRanges,
 	readLayoutAnchorBodyRanges,
@@ -449,8 +445,8 @@ const redrawContainerConnectors = (
 };
 
 /**
- * The objects `ids` names, refusing any a flow holds: a flow is laid out as the one box
- * it is, and places what it holds itself.
+ * The objects `ids` names, refusing a flow's own text or figure, which the flow places
+ * itself; what a figure holds is laid out as anywhere.
  */
 const requireNamedCandidates = (
 	doc: CanvasDoc,
@@ -458,10 +454,9 @@ const requireNamedCandidates = (
 	definitions: DocDefinitions,
 ): ObjectRecord[] => {
 	const locations = requireObjects(doc, [...new Set(ids)], definitions);
-	rejectFlowMembers(
-		locations.map(({ object }) => object.id),
+	rejectFlowChildren(
+		locations.map(({ object }) => object),
 		collectFlowMembers(doc, definitions),
-		FLOW_CHILD_REASON,
 	);
 	return locations.map(({ object }) => object);
 };
@@ -494,8 +489,9 @@ const requireNamedCandidates = (
  *   connector with an end on a container shape is no edge of the graph, but is redrawn
  *   between the facing sides afterwards. An end on a connect point the owner's type
  *   declares (an ER entity's column) stays there, and that connector's route is left to
- *   the engine, as is a self loop's. A flow is one box: what it holds is never placed,
- *   and naming it is an error
+ *   the engine, as is a self loop's. A flow's own texts and figures are its to place:
+ *   naming one is an error, and what a figure holds is named itself (laid out where the
+ *   layout puts it, which may be outside the figure's box)
  * @param params - Direction and gaps; see {@link LayoutObjectsParams}
  * @param definitions - Type table `features.geometry`, `layoutContainer` (and the title band
  *   it answers for each object), the offered connect points and the `outline` /
@@ -504,7 +500,7 @@ const requireNamedCandidates = (
  *   connectors were re-anchored or rerouted, and which were moved in the stacking order
  * @throws {@link DocOperationError} for a spacing that is not a finite number of 0 or
  *   more, a direction outside `LayoutDirections`, fewer than 2 placeable objects, an id
- *   that is missing or sits anywhere below a flow, or a named object with no position of
+ *   that is missing or is a flow's own text or figure, or a named object with no position of
  *   its own — before anything is moved
  */
 export const layoutObjects = (

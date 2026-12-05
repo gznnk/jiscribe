@@ -2,7 +2,6 @@
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import { createMultiSelectGroup } from "../../selection/readers/createMultiSelectGroup";
 import { closeStencilPopups } from "../../utils/closeStencilPopups";
-import { isUngroupingWithheldByFlow } from "../../utils/isRegroupingWithheldByFlow";
 import type { ExecutableCommand } from "../CommandTypes";
 
 export const UngroupCommand: ExecutableCommand = {
@@ -19,11 +18,9 @@ export const UngroupCommand: ExecutableCommand = {
 		if (state.selection.objectIds.length === 0) {
 			return false;
 		}
-		// All selected objects must be groups, none of them a flow's child
-		return (
-			state.selection.objectIds.every(
-				(id) => state.objects[id]?.type === "group",
-			) && !isUngroupingWithheldByFlow(state.selection.objectIds, state.objects)
+		// All selected objects must be groups
+		return state.selection.objectIds.every(
+			(id) => state.objects[id]?.type === "group",
 		);
 	},
 

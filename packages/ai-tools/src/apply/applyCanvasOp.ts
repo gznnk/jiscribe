@@ -12,6 +12,7 @@ import {
 	type DocOps,
 	type FlowChildSummary,
 	FlowOrderKeptError,
+	isFigureDoc,
 	isFlowDoc,
 	type ObjectDoc,
 	type ObjectSummary,
@@ -44,7 +45,7 @@ import type { AiDocBridge } from "./docBridge";
 const KEPT_CONNECTOR_REASON_TEXTS: Record<ConnectorRouteKeptReason, string> = {
 	freeEnd: "an end attached to no shape",
 	selfLoop: "a self loop",
-	flowEnd: "an end on an object a flow holds",
+	flowEnd: "an end on a flow's own text",
 	declaredConnectPoint: "an end on a connect point the shape declares",
 	containerEnd: "an end on a container shape the other end stands in or around",
 	transformedEnd: "an end on a rotated or flipped shape",
@@ -75,6 +76,41 @@ const mapFlowPlacesByChildId = (doc: CanvasDoc): Map<string, FlowPlace> => {
 	return flowPlacesByChildId;
 };
 
+/** The objects `children` holds, at any depth, read as plain records. */
+const visitDescendants = (
+	children: unknown,
+	visit: (object: ObjectDoc) => void,
+): void => {
+	if (!Array.isArray(children)) {
+		return;
+	}
+	for (const child of children as ObjectDoc[]) {
+		visit(child);
+		visitDescendants((child as { children?: unknown }).children, visit);
+	}
+};
+
+/** Each id below a figure a flow at the root holds, at any depth, with that figure's id. */
+const mapFigureIdsByContentId = (doc: CanvasDoc): Map<string, string> => {
+	const figureIdsByContentId = new Map<string, string>();
+	for (const object of doc.root) {
+		if (!isFlowDoc(object)) {
+			continue;
+		}
+		visitDescendants((object as { children?: unknown }).children, (child) => {
+			if (isFigureDoc(child)) {
+				visitDescendants(
+					(child as { children?: unknown }).children,
+					({ id }) => {
+						figureIdsByContentId.set(id, child.id);
+					},
+				);
+			}
+		});
+	}
+	return figureIdsByContentId;
+};
+
 /** The ids among `ids` a flow at the root holds directly, in the order given, each once. */
 const findFlowPlacedIds = (
 	doc: CanvasDoc,
@@ -92,7 +128,7 @@ const describeFlowPlacedNote = (
 	const placedIds = findFlowPlacedIds(doc, ids);
 	return placedIds.length === 0
 		? ""
-		: `; a flow places ${quoteIds(placedIds)}: each keeps the y the flow stacks it at, and a text its x too, so read the bounds for where each one is`;
+		: `; a flow places ${quoteIds(placedIds)}: each keeps the place the flow stacks it at, so read the bounds for where each one is`;
 };
 
 const describeCanvas = (doc: CanvasDoc): string => {
@@ -187,13 +223,21 @@ const matchLabel = (match: string, occurrence: number | undefined): string =>
 		? `every occurrence of "${match}"`
 		: `occurrence ${occurrence} of "${match}"`;
 
-/** One line of the get_flow_outline result: index, type, id, box and the start of the text */
+/**
+ * One line of the get_flow_outline result: index, type, id, box, and the start of a
+ * text or the ids a figure holds
+ */
 const describeFlowChild = (
-	{ id, type, bounds, text }: FlowChildSummary,
+	{ id, type, bounds, text, memberIds }: FlowChildSummary,
 	index: number,
 ): string => {
-	const box = bounds === null ? "no box" : formatRect(bounds);
-	return `${index}. ${type} "${id}" at ${box}${text === null ? "" : `: ${JSON.stringify(text)}`}`;
+	const head = `${index}. ${type} "${id}" at ${formatRect(bounds)}`;
+	if (memberIds !== undefined) {
+		return memberIds.length === 0
+			? `${head}, holding nothing`
+			: `${head}, holding ${quoteIds(memberIds)} (back to front)`;
+	}
+	return text === null ? head : `${head}: ${JSON.stringify(text)}`;
 };
 
 /** The reorderObjects placement, in the wording a result sentence uses */
@@ -287,8 +331,14 @@ const applyDocRead = (
 		}
 		case "getParentGroup": {
 			const parentId = docOps.getParentGroup(doc, op.id);
+			const figureId = mapFigureIdsByContentId(doc).get(op.id);
 			if (parentId !== null) {
-				return `"${op.id}" is held by group "${parentId}"`;
+				return figureId === undefined
+					? `"${op.id}" is held by group "${parentId}"`
+					: `"${op.id}" is held by group "${parentId}", inside figure "${figureId}"`;
+			}
+			if (figureId !== undefined) {
+				return `"${op.id}" is in no group: figure "${figureId}" holds it directly`;
 			}
 			const flowId = mapFlowPlacesByChildId(doc).get(op.id)?.flowId;
 			return flowId === undefined
@@ -466,13 +516,52 @@ const applyDocCreate = (
 					`entries[${flowEntryIndex}].flow and ${op.parentGroupId !== undefined ? "parentGroupId" : "groupNewObjects"} ask for two different homes; give only one`,
 				);
 			}
+			const figureEntryIndex = op.objects.findIndex(
+				(newObject) => newObject.figureId !== undefined,
+			);
+			if (figureEntryIndex !== -1 && op.parentGroupId !== undefined) {
+				throw new DocOperationError(
+					`entries[${figureEntryIndex}].figureId and parentGroupId ask for two different homes; to add into a group inside a figure, give parentGroupId alone`,
+				);
+			}
+			if (
+				op.groupNewObjects === true &&
+				figureEntryIndex !== -1 &&
+				new Set(op.objects.map(({ figureId }) => figureId)).size > 1
+			) {
+				throw new DocOperationError(
+					"groupNewObjects puts everything this call adds in one group, so every entry names the same figureId or none does",
+				);
+			}
 			if (op.parentGroupId !== undefined) {
 				// Read first so a home that is no group is named before any entry fails
 				docOps.getGroupMembers(draftDoc, op.parentGroupId);
 			}
 			const addedIds = docOps.addObjects(
 				draftDoc,
-				op.objects.map(({ flow, x, y, ...params }, index) => {
+				op.objects.map(({ flow, figureId, x, y, ...params }, index) => {
+					if (flow !== undefined && figureId !== undefined) {
+						throw batchItemError(
+							"entries",
+							index,
+							params.type,
+							new DocOperationError(
+								"flow and figureId ask for two different homes; give only one",
+							),
+						);
+					}
+					// Judged on what the call leaves: a figure is built at the top level
+					// like any entry, then put in its flow below
+					if (flow === undefined && isFigureDoc(params)) {
+						throw batchItemError(
+							"entries",
+							index,
+							params.type,
+							new DocOperationError(
+								"a figure sits in a flow alone, so it is created only with flow given",
+							),
+						);
+					}
 					if (flow === undefined && (x === undefined || y === undefined)) {
 						throw batchItemError(
 							"entries",
@@ -490,15 +579,29 @@ const applyDocCreate = (
 			for (const run of collectFlowPlacementRuns(op.objects)) {
 				placeFlowPlacementRun(draftDoc, docOps, op.objects, addedIds, run);
 			}
+			op.objects.forEach(({ type, figureId }, index) => {
+				if (figureId === undefined) {
+					return;
+				}
+				try {
+					docOps.placeInFigure(draftDoc, figureId, [addedIds[index]]);
+				} catch (error) {
+					throw error instanceof DocOperationError
+						? batchItemError("entries", index, type, error)
+						: error;
+				}
+			});
 			const flowPlacesByChildId = mapFlowPlacesByChildId(draftDoc);
 			const added = op.objects
 				.map((newObject, index) => {
 					const addedId = addedIds[index];
-					const flowNote =
-						newObject.flow === undefined
-							? ""
-							: ` (in flow "${newObject.flow.flowId}" at index ${flowPlacesByChildId.get(addedId)?.index})`;
-					return `${newObject.type} "${addedId}"${flowNote}`;
+					const entry = `${newObject.type} "${addedId}"`;
+					if (newObject.flow !== undefined) {
+						return `${entry} (in flow "${newObject.flow.flowId}" at index ${flowPlacesByChildId.get(addedId)?.index})`;
+					}
+					return newObject.figureId === undefined
+						? entry
+						: `${entry} (in figure "${newObject.figureId}")`;
 				})
 				.join(", ");
 			if (op.parentGroupId !== undefined) {
@@ -814,6 +917,16 @@ const applyDocChange = (
 				? `took ${quoteIds(op.ids)} out of its flow onto the top level, where it stays; the flow closes up behind it`
 				: `took ${quoteIds(op.ids)} out of their flows onto the top level, each staying where it was; each flow closes up behind them`;
 		}
+		case "placeInFigure": {
+			docOps.placeInFigure(draftDoc, op.figureId, op.ids);
+			return `placed ${quoteIds(op.ids)} in figure "${op.figureId}", drawn on top of what it held, each where it was on the canvas; the flow now moves them with the figure`;
+		}
+		case "removeFromFigure": {
+			docOps.removeFromFigure(draftDoc, op.ids);
+			return op.ids.length === 1
+				? `took ${quoteIds(op.ids)} out of its figure onto the top level, where it stays`
+				: `took ${quoteIds(op.ids)} out of their figures onto the top level, each staying where it was`;
+		}
 		default:
 			// describeCanvas, undo, the plugin tools, the reads and the ops that
 			// create objects never reach here: applyCanvasOp deals with them first
@@ -875,10 +988,36 @@ const groupTargetIdOf = (op: AiDocOp): string | undefined => {
 	}
 };
 
+/** Whether `id` names a flow at the root, or a figure one of them holds directly */
+const findFlowOrFigureType = (
+	doc: CanvasDoc,
+	id: string,
+): "flow" | "figure" | undefined => {
+	for (const object of doc.root) {
+		if (!isFlowDoc(object)) {
+			continue;
+		}
+		if (object.id === id) {
+			return "flow";
+		}
+		const { children } = object as { children?: unknown };
+		if (
+			Array.isArray(children) &&
+			(children as ObjectDoc[]).some(
+				(child) => child.id === id && isFigureDoc(child),
+			)
+		) {
+			return "figure";
+		}
+	}
+	return undefined;
+};
+
 /**
- * The sentence pointing at the flow tools for a failure the flow's rules explain: a
- * refusal to reorder a flow's children, a flow's child named to leave a group, or an
- * op naming a flow where it wants a group. Null for any other failure
+ * The sentence pointing at the flow and figure tools for a failure their rules explain:
+ * a refusal to reorder a flow's children, a flow's own child or a figure's direct
+ * content named to leave a group, or an op naming a flow or a figure where it wants a
+ * group. Null for any other failure
  */
 const flowToolsPointer = (
 	op: AiDocOp,
@@ -886,24 +1025,32 @@ const flowToolsPointer = (
 	error: unknown,
 ): string | null => {
 	if (isFlowOrderRefusal(error)) {
-		return "place_in_flow reorders a flow's own children and puts objects in, and remove_from_flow takes them out";
+		return "place_in_flow reorders a flow's own children and puts texts in, and remove_from_flow takes texts out";
 	}
 	if (op.kind === "removeFromGroup") {
 		const flowPlacesByChildId = mapFlowPlacesByChildId(doc);
-		return op.ids.some((id) => flowPlacesByChildId.has(id))
-			? "remove_from_flow takes a flow's own children out"
+		if (op.ids.some((id) => flowPlacesByChildId.has(id))) {
+			return "remove_from_flow takes a flow's own texts out";
+		}
+		const figureIdsByContentId = mapFigureIdsByContentId(doc);
+		return op.ids.some((id) => figureIdsByContentId.has(id))
+			? "remove_from_figure takes what a figure holds directly out of it"
 			: null;
 	}
 	const groupId = groupTargetIdOf(op);
-	if (
-		groupId === undefined ||
-		!doc.root.some((object) => object.id === groupId && isFlowDoc(object))
-	) {
+	const targetType =
+		groupId === undefined ? undefined : findFlowOrFigureType(doc, groupId);
+	if (targetType === undefined) {
 		return null;
 	}
-	return op.kind === "getGroupMembers" || op.kind === "findObjects"
-		? "get_flow_outline lists what a flow holds"
-		: "place_in_flow puts objects into a flow, and an add_objects entry's flow creates one there";
+	if (op.kind === "getGroupMembers" || op.kind === "findObjects") {
+		return targetType === "flow"
+			? "get_flow_outline lists what a flow holds"
+			: "get_flow_outline lists what each figure of a flow holds";
+	}
+	return targetType === "flow"
+		? "place_in_flow puts texts and figures into a flow, and an add_objects entry's flow creates one there"
+		: "place_in_figure puts objects into a figure, and an add_objects entry's figureId creates one there";
 };
 
 /**

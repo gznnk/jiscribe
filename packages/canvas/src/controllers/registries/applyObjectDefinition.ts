@@ -26,6 +26,7 @@ import type {
 } from "../../plugin/ObjectTypeDefinition";
 import { Connector } from "../../rendering/objects/connector/Connector";
 import { Ellipse } from "../../rendering/objects/primitives/Ellipse";
+import { Figure } from "../../rendering/objects/primitives/Figure";
 import { Flow } from "../../rendering/objects/primitives/Flow";
 import { Image } from "../../rendering/objects/primitives/Image";
 import { Polygon } from "../../rendering/objects/primitives/Polygon";
@@ -50,6 +51,12 @@ import {
 } from "../../states/objects/primitives/ellipse/EllipseMapper";
 import type { EllipseState } from "../../states/objects/primitives/ellipse/EllipseState";
 import { isValidEllipseState } from "../../states/objects/primitives/ellipse/validateEllipseState";
+import {
+	figureToDoc,
+	figureToState,
+} from "../../states/objects/primitives/figure/FigureMapper";
+import type { FigureState } from "../../states/objects/primitives/figure/FigureState";
+import { isValidFigureState } from "../../states/objects/primitives/figure/validateFigureState";
 import {
 	flowToDoc,
 	flowToState,
@@ -257,6 +264,27 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		// what it holds.
 		transformHandles: { resize: "width" },
 		settleSteps: [flowPlacementSettleStep],
+	}),
+
+	// A region of a flow holding freely placed shapes. Its factory comes with the doc
+	// definition, but no stencil offers it, so on the canvas a figure comes from a
+	// document. One landing anywhere but in a flow is dissolved by the group type's
+	// structure step (groupStructureSettleStep).
+	figure: defineObject({
+		...builtinObjectDocDefinitions.figure,
+		mapper: { toDoc: figureToDoc, toState: figureToState },
+		stateValidator: isValidFigureState,
+		component: Figure,
+		behavior: createFrameBehavior<FigureState>(),
+		// Only the bottom handle: the flow decides its top, its left and its width.
+		transformHandles: { resize: "bottom" },
+		// The size row a point type goes without: a figure's height is its own, typed
+		// there, while its width reads as the flow's (isTransformPropertyFree).
+		propertyPanel: appendPropertyPanelItems(
+			createDefaultPropertyPanel(builtinObjectDocDefinitions.figure.features),
+			PROPERTY_PANEL_SECTIONS.layout,
+			{ type: "size" },
+		),
 	}),
 
 	polygon: defineObject({

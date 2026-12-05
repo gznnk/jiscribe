@@ -9,12 +9,12 @@ import {
 import {
 	calcFrameCenterFromTopLeft,
 	calcFrameKeyPoint,
-	convertBoundingBoxToRect,
+	convertFrameToRect,
+	isFrame,
 	isTransformedFrame,
 } from "@jiscribe/geometry";
 import type { Rect } from "@jiscribe/geometry";
 
-import { calcObjectBoundingBox } from "./calcObjectBoundingBox";
 import {
 	copyObjectsRecord,
 	createCowObjects,
@@ -23,6 +23,10 @@ import {
 import { moveObjectTree } from "./moveObjectTree";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isParentState } from "../../states/objects/base/ParentState";
+import {
+	type FigureState,
+	isFigureState,
+} from "../../states/objects/primitives/figure/FigureState";
 import type { FlowState } from "../../states/objects/primitives/flow/FlowState";
 import { isFlowState } from "../../states/objects/primitives/flow/FlowState";
 import type { ICanvasRegistries } from "../registries/ICanvasRegistries";
@@ -71,6 +75,23 @@ const fitTextChild = (
 };
 
 /**
+ * A figure child given the flow's inner width, its left edge kept (a figure being
+ * never turned) and what it holds left where it is; the very state when it has that
+ * width already.
+ */
+const fitFigureChild = (
+	figure: FigureState,
+	innerWidth: number,
+): FigureState =>
+	figure.width === innerWidth
+		? figure
+		: {
+				...figure,
+				width: innerWidth,
+				cx: figure.cx - figure.width / 2 + innerWidth / 2,
+			};
+
+/**
  * Lays out one flow (see {@link layoutStateFlows}), putting into `writes` every
  * object that moves and the flow itself when its height does.
  */
@@ -90,22 +111,21 @@ const layoutFlow = (
 
 	const children = flow.childIds.map((childId) => {
 		const source = childSourceObjects[childId];
-		const child =
-			source !== undefined && isFittedToFlowWidth(source)
-				? fitTextChild(source, innerWidth, registries)
-				: source;
+		let child = source;
+		if (source !== undefined && isFittedToFlowWidth(source)) {
+			child = fitTextChild(source, innerWidth, registries);
+		} else if (isFigureState(source)) {
+			child = fitFigureChild(source, innerWidth);
+		}
 		if (child !== source) {
 			writes[childId] = child;
 		}
 		return child;
 	});
-	const boxes = children.map((child): Rect | null => {
-		const box =
-			child === undefined
-				? null
-				: calcObjectBoundingBox(child, childSourceObjects);
-		return box === null ? null : convertBoundingBoxToRect(box);
-	});
+	// A text, unturned once fitted, and a figure, never turned, are their frames.
+	const boxes = children.map((child): Rect | null =>
+		isFrame(child) ? convertFrameToRect(child) : null,
+	);
 	const layout = calcFlowLayout(frame, boxes);
 
 	children.forEach((child, index) => {
@@ -127,10 +147,22 @@ const layoutFlow = (
 			y: roundDocCoordinate(target.y - box.y),
 		};
 		if (writes[child.id] === child) {
-			// A text just fitted: a leaf, moved from the fitted state.
+			// A text or a figure just fitted, moved from the fitted state; what a
+			// figure holds moves by the same delta, read from where it lies.
 			const moveByDelta = registries.objectBehavior.getMoveByDelta(child.type);
 			if (moveByDelta) {
 				writes[child.id] = moveByDelta(child, delta);
+			}
+			if (isParentState(child)) {
+				for (const memberId of child.childIds) {
+					moveObjectTree(
+						memberId,
+						childSourceObjects,
+						writes,
+						delta,
+						registries.objectBehavior,
+					);
+				}
 			}
 			return;
 		}
@@ -188,16 +220,15 @@ const restoreUnwrittenSubtrees = (
 /**
  * Lays out the named flows on the canvas's state, the counterpart of the document
  * layer's `layoutFlows` and by the same rule (calcFlowLayout): each text a flow
- * holds goes into the block layout at the inner width, unturned; each child is
- * moved, with what it holds (moveObjectTree), so the flow stacks them top to bottom
- * and keeps each one's x within its sides; and the flow's height becomes what the
- * stack comes to. A child is measured by its geometry with its rotation applied, a
- * group by the union of what it holds (calcObjectBoundingBox), never by its own
- * frame. A child within one coordinate step of its place stays, and each move is a
- * distance on the grid a document stores, so laying out a laid-out flow writes
- * nothing.
+ * holds goes into the block layout at the inner width, unturned; each figure it
+ * holds takes that width, keeping its height and what it holds where it lies; each
+ * child is moved to the inner left edge, a figure with what it holds
+ * (moveObjectTree), so the flow stacks them top to bottom; and the flow's height
+ * becomes what the stack comes to. A child is measured by its frame. A child within
+ * one coordinate step of its place stays, and each move is a distance on the grid a
+ * document stores, so laying out a laid-out flow writes nothing.
  *
- * @param objects - The map holding the flows; mutated only with `writeInPlace`
+ * @param objects - The map holding the flows, which hold texts and figures alone; mutated only with `writeInPlace`
  * @param flowIds - The flows to lay out; an id naming no flow is skipped
  * @param childSourceObjects - Where each child, and what it holds, is read from: `objects` itself, or the objects a drag started from while a flow is being resized (flowPlacementSettleStep)
  * @param registries - The moves and the text measurement

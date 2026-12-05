@@ -27,8 +27,10 @@ export type ObjectTransformHandles = {
 	 * what it holds); none for a frame type declaring no `resize`. `"width"` draws the
 	 * left and right ones alone: they move a vertical edge only, so they are the
 	 * pair a box may offer while its height stays derived from its own content.
+	 * `"bottom"` draws the bottom one alone: it moves the bottom edge only, the one a
+	 * box may offer while something else decides its top, left and width.
 	 */
-	resize?: boolean | "width";
+	resize?: boolean | "width" | "bottom";
 };
 
 /** {@link ObjectTransformHandles} with its omission decided (see resolveTransformHandles). */

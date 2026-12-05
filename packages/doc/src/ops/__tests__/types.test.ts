@@ -29,6 +29,7 @@ describe("listTypes", () => {
 			"text",
 			"group",
 			"flow",
+			"figure",
 			"polygon",
 			"polyline",
 			"connector",
