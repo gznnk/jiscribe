@@ -53,6 +53,24 @@ describe("flowToState / flowToDoc", () => {
 		).toEqual(flowDoc());
 	});
 
+	it("passes a stated border through, and states none when the doc does not", () => {
+		const border = {
+			stroke: "#999999",
+			strokeWidth: 2,
+			strokeDashType: "dashed",
+			strokeOpacity: 0.5,
+		};
+		const state = flowToState(flowDoc(border));
+		expect(state).toMatchObject(border);
+		expect(flowToDoc(state)).toEqual(flowDoc(border));
+
+		const bare = flowToState(flowDoc());
+		for (const key of Object.keys(border)) {
+			expect(bare).not.toHaveProperty(key);
+			expect(flowToDoc(bare)).not.toHaveProperty(key);
+		}
+	});
+
 	it("leaves the spacing out when the doc does", () => {
 		const state = flowToState(flowDoc());
 		expect("padding" in state).toBe(false);
@@ -71,6 +89,19 @@ describe("isValidFlowState", () => {
 
 	it("accepts a flow holding nothing", () => {
 		expect(isValidFlowState(valid)).toBe(true);
+	});
+
+	it("accepts a border", () => {
+		expect(
+			isValidFlowState({
+				...valid,
+				// "auto" is judged without the browser's CSS parser (isValidColorValue).
+				stroke: "auto",
+				strokeWidth: 2,
+				strokeDashType: "dotted",
+				strokeOpacity: 0.5,
+			}),
+		).toBe(true);
 	});
 
 	it.each([
@@ -95,6 +126,9 @@ describe("isValidFlowState", () => {
 		["a gap that is no number", { gap: "8" }],
 		["a child id that is no string", { childIds: [1] }],
 		["a minWidth that is no number", { minWidth: "88" }],
+		["a negative strokeWidth", { strokeWidth: -1 }],
+		["a strokeWidth that is no number", { strokeWidth: "2" }],
+		["a stroke that is no color", { stroke: 3 }],
 	])("rejects %s", (_name, fields) => {
 		expect(isValidFlowState({ ...valid, ...fields })).toBe(false);
 	});

@@ -168,6 +168,7 @@ longer) the ones after it move down. Each paragraph is a `text`, a table is a
 - A flow sits at the top level only. Its children may be anything but a
   connector, another flow or a `markdown` card, at any depth. A connector may
   run to a child, never to the flow itself.
+- A flow draws no border unless `stroke` is stated.
 
 ### `markdown` — a rendered document card
 

@@ -36,10 +36,14 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   gives the narrowest `width` a flow of a given `padding` may have.
 
   The canvas draws a flow as a sheet of paper (its `fill`), with a dashed
-  placeholder while it is empty, and lays it out the way the document layer does
-  (`layoutFlows` before mapping a document, and a `"placement"` settle step,
-  `flowPlacementSettleStep`, after every edit that reaches one): typing into a
-  paragraph moves what follows it down while the editor is still open, resizing
+  placeholder while it is empty. A flow takes a border as a rect does (`stroke`,
+  `strokeWidth`, `strokeDashType`, `strokeOpacity`, offered by the style menu and
+  the sidebar), drawn on its edge without pushing its children in; one stating no
+  `stroke` draws none, and none is shown under the pointer. The canvas lays it
+  out the way the document layer does (`layoutFlows` before mapping a document,
+  and a `"placement"` settle step, `flowPlacementSettleStep`, after every edit
+  that reaches one): typing into a paragraph moves what follows it down while
+  the editor is still open, resizing
   the flow's width re-wraps its paragraphs and brings a child that no longer fits
   inside, and deleting a child closes the stack up. A drag of what a flow holds
   is laid out on its release. Opening a document whose flows are not laid out

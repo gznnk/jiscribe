@@ -4,6 +4,7 @@ import {
 	ARROW_SCALE_MAX,
 	ARROW_SCALE_MIN,
 	AUTO_COLOR,
+	builtinObjectDocDefinitions,
 	collectTransformKeys,
 	DEFAULT_ARROW_SCALE,
 	DEFAULT_FILL,
@@ -126,6 +127,8 @@ const TEMPLATE_PROPERTY_FACTS: Record<
 			default: FLOW_DEFAULT_PADDING,
 		},
 		gap: { minimum: 0, default: FLOW_DEFAULT_GAP },
+		// The flow's own fallback (FLOW_DOC_DEFAULTS: no border), not StrokeStyle's.
+		stroke: { default: builtinObjectDocDefinitions.flow.defaults.stroke },
 	},
 };
 

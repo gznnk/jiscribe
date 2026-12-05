@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "../../fixtures";
 import type { CanvasDriver } from "../../support/CanvasDriver";
+import { selectors } from "../../support/selectors";
 
 /**
  * The flow: a column stacking its children top to bottom, its height and the
@@ -9,6 +10,8 @@ import type { CanvasDriver } from "../../support/CanvasDriver";
  *
  * - it is drawn, and a document whose children all sit at 0 opens stacked
  * - one stacking nothing draws a dashed placeholder inside its padding
+ * - it draws the border it states, none when it states none, and none of its
+ *   own under the pointer; the sidebar's Border color gives it one
  * - typing into a paragraph pushes what follows it down while the editor is
  *   open, to where the commit leaves it
  * - narrowing it re-wraps a paragraph and brings a child that no longer fits inside
@@ -200,6 +203,73 @@ test.describe("flow", () => {
 		expectNear(placeholderTopLeft.x, flow.x + FLOW.padding);
 		expectNear(placeholderTopLeft.y, flow.y + FLOW.padding);
 		expectNear(placeholderBox.width, flow.width - 2 * FLOW.padding);
+	});
+
+	test("draws a stated border, none where none is stated, and none under the pointer", async ({
+		canvas,
+	}) => {
+		const borderedFlow = { ...FLOW, x: 600 };
+		await canvas.page.evaluate(
+			(text) => {
+				(window as unknown as HarnessWindow).__setHarnessDoc?.(text);
+			},
+			JSON.stringify({
+				version: 1,
+				root: [
+					{ id: "flow-1", type: "flow", ...FLOW, children: [] },
+					{
+						id: "flow-2",
+						type: "flow",
+						...borderedFlow,
+						stroke: "#999999",
+						strokeWidth: 2,
+						children: [],
+					},
+				],
+			}),
+		);
+		await expect(canvas.objectById("flow-2")).toBeVisible();
+		const strokeOf = (id: string) =>
+			canvas.objectById(id).evaluate((element) => {
+				const style = getComputedStyle(element);
+				return { color: style.stroke, width: style.strokeWidth };
+			});
+
+		expect((await strokeOf("flow-1")).color).toBe("rgba(0, 0, 0, 0)");
+		expect(await strokeOf("flow-2")).toEqual({
+			color: "rgb(153, 153, 153)",
+			width: "2px",
+		});
+
+		const plainPaddingPoint = canvas.toScreen(flowPaddingPoint);
+		await canvas.page.mouse.move(plainPaddingPoint.x, plainPaddingPoint.y);
+		const borderedPaddingPoint = canvas.toScreen({
+			x: borderedFlow.x + 8,
+			y: borderedFlow.y + 8,
+		});
+		expect((await strokeOf("flow-1")).color).toBe("rgba(0, 0, 0, 0)");
+		await canvas.page.mouse.move(
+			borderedPaddingPoint.x,
+			borderedPaddingPoint.y,
+		);
+		expect((await strokeOf("flow-2")).color).toBe("rgb(153, 153, 153)");
+	});
+
+	test("takes a border from the sidebar's Border color", async ({ canvas }) => {
+		await loadFlowDoc(canvas);
+		await canvas.openPropertyPanel();
+		await canvas.clickAt(flowPaddingPoint);
+		await expect.poll(() => selectedIds(canvas.page)).toEqual(["flow-1"]);
+
+		await canvas.page
+			.locator(`${selectors.propertyPanel} [aria-label="Stroke Color"]`)
+			.click();
+		await canvas.page.click(selectors.propertyPanelSet("stroke", "#dc2626"));
+
+		const expected = await canvas.normalizeColor("#dc2626");
+		await expect
+			.poll(() => canvas.computedColor("flow-1", "stroke"))
+			.toBe(expected);
 	});
 
 	test("pushes what follows a paragraph down while it is typed, to where the commit leaves it", async ({

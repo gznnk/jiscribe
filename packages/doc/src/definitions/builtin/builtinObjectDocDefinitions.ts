@@ -28,6 +28,7 @@ import {
 	EllipseFeatures,
 } from "../../model/objects/primitives/EllipseDoc";
 import {
+	FLOW_DOC_DEFAULTS,
 	FLOW_EXTRA_KEYS,
 	FlowFeatures,
 } from "../../model/objects/primitives/FlowDoc";
@@ -92,7 +93,8 @@ import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextReg
  * (group / flow / connector / svg / image / polyline / polygon) carry no `description`.
  * `defaults` is declared past that whenever the type has creation defaults to
  * state at all, the draw-time style registries reading the very same field
- * (ObjectShapeStyleDefaultsRegistry); only group, flow, svg and image leave it out.
+ * (ObjectShapeStyleDefaultsRegistry); only group, svg and image leave it out. A
+ * flow's holds its style fallback alone (no border), nothing creating one.
  */
 export const builtinObjectDocDefinitions = {
 	rect: {
@@ -139,6 +141,7 @@ export const builtinObjectDocDefinitions = {
 		features: FlowFeatures,
 		validateDoc: validateFlowDoc,
 		extraKeys: FLOW_EXTRA_KEYS,
+		defaults: FLOW_DOC_DEFAULTS,
 		bounds: calcFlowDocBounds,
 		summary: "column stacking a document body top to bottom",
 	},

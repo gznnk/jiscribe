@@ -18,6 +18,7 @@ import {
 	isValidDeclaredTransformState,
 	isValidFrameState,
 	isValidResizeFloorState,
+	isValidStrokeStyleState,
 	type StateRecord,
 } from "../../utils/validateStateUtils";
 
@@ -30,11 +31,12 @@ const isValidSpacing = (value: unknown): boolean =>
 
 /**
  * Validates a FlowState: its frame, its resize floors, the transform fields its
- * declaration carries (none, a flow being resized but never turned), its fill,
- * its spacing, its width against the spacing as the document's validator holds
- * them (validateFlowDoc), the `minWidth` the mapper derives (readFlowMinWidth) and
- * its `childIds`, which may be empty (a group's may not, isValidChildIds). Where it
- * may sit and what it may hold are checked across the objects (isClipboardData).
+ * declaration carries (none, a flow being resized but never turned), its stroke
+ * and fill, its spacing, its width against the spacing as the document's
+ * validator holds them (validateFlowDoc), the `minWidth` the mapper derives
+ * (readFlowMinWidth) and its `childIds`, which may be empty (a group's may not,
+ * isValidChildIds). Where it may sit and what it may hold are checked across the
+ * objects (isClipboardData).
  */
 export const isValidFlowState: ObjectStateValidator = (value) => {
 	if (!isObject(value)) {
@@ -46,6 +48,7 @@ export const isValidFlowState: ObjectStateValidator = (value) => {
 		isValidFrameState(o) &&
 		isValidResizeFloorState(o) &&
 		isValidDeclaredTransformState(o, FLOW_TRANSFORM_FEATURES) &&
+		isValidStrokeStyleState(o) &&
 		isValidFillStyleState(o) &&
 		isValidSpacing(o.padding) &&
 		isValidSpacing(o.gap) &&

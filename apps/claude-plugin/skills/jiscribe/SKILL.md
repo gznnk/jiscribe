@@ -3,7 +3,7 @@ name: jiscribe
 description: Use when creating or editing a Jiscribe canvas diagram — a .jis / .jiscribe file, or a flowchart, architecture diagram, sticky-note board or chart the user wants drawn on a Jiscribe canvas.
 ---
 
-<!-- jiscribe guide 0.12.2+17d25e32 -->
+<!-- jiscribe guide 0.12.2+c79c5f02 -->
 
 # Drawing on a Jiscribe canvas
 
@@ -181,6 +181,7 @@ longer) the ones after it move down. Each paragraph is a `text`, a table is a
 - A flow sits at the top level only. Its children may be anything but a
   connector, another flow or a `markdown` card, at any depth. A connector may
   run to a child, never to the flow itself.
+- A flow draws no border unless `stroke` is stated.
 
 ### `markdown` — a rendered document card
 
