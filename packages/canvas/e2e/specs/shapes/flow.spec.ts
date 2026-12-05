@@ -497,8 +497,7 @@ test.describe("flow", () => {
 		await loadFlowDoc(canvas);
 		const rectBefore = await boxOf(canvas, "rect-1");
 		const figureBefore = await boxOf(canvas, "rect-2");
-		await canvas.clickAt(centerOf(rectBefore));
-		await expect.poll(() => selectedIds(canvas.page)).toEqual(["rect-1"]);
+		await drillAt(canvas, centerOf(rectBefore), ["flow-1", "rect-1"]);
 
 		await canvas.copy();
 		await canvas.paste();
@@ -520,7 +519,7 @@ test.describe("flow", () => {
 		await loadFlowDoc(canvas);
 		const rectBefore = await boxOf(canvas, "rect-1");
 		const flowBefore = await boxOf(canvas, "flow-1");
-		await canvas.clickAt(centerOf(rectBefore));
+		await drillAt(canvas, centerOf(rectBefore), ["flow-1", "rect-1"]);
 		await canvas.copy();
 		await canvas.clickAt(flowPaddingPoint);
 		await expect.poll(() => selectedIds(canvas.page)).toEqual(["flow-1"]);
@@ -541,8 +540,7 @@ test.describe("flow", () => {
 	}) => {
 		await loadFlowDoc(canvas);
 		const rectBefore = await boxOf(canvas, "rect-4");
-		await canvas.clickAt(centerOf(rectBefore));
-		await expect.poll(() => selectedIds(canvas.page)).toEqual(["rect-4"]);
+		await drillAt(canvas, centerOf(rectBefore), ["flow-1", "rect-4"]);
 
 		await canvas.duplicate();
 
