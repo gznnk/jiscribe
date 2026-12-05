@@ -152,10 +152,11 @@ export const isClipboardData = (
 
 /**
  * Verifies that every flow of the payload is one of its roots, where paste puts it
- * at the canvas's root, and that nothing in a flow's subtree outside a figure is of a
- * type whose body is source drawn by the shape itself (`features.text: "source"`).
- * Where a figure lands is not checked: one landing outside a flow is dissolved
- * (groupStructureSettleStep).
+ * at the canvas's root, and that nothing in a flow's subtree outside a figure sitting
+ * directly in a flow is of a type whose body is source drawn by the shape itself
+ * (`features.text: "source"`). Where a figure lands is not checked: one landing
+ * anywhere but directly in a flow is dissolved (groupStructureSettleStep), which is
+ * why only such a figure stops the walk.
  * The caller has checked the payload is an acyclic forest under `rootIds`.
  */
 function areFlowsPlaceable(
@@ -167,6 +168,7 @@ function areFlowsPlaceable(
 		id: string,
 		isAtRoot: boolean,
 		isInFlow: boolean,
+		isParentFlow: boolean,
 	): boolean => {
 		const obj = objects[id];
 		const isFlow = isFlowState(obj);
@@ -186,12 +188,13 @@ function areFlowsPlaceable(
 				isPlaceable(
 					childId,
 					false,
-					!isFigureState(obj) && (isInFlow || isFlow),
+					!(isFigureState(obj) && isParentFlow) && (isInFlow || isFlow),
+					isFlow,
 				),
 			)
 		);
 	};
-	return rootIds.every((rootId) => isPlaceable(rootId, true, false));
+	return rootIds.every((rootId) => isPlaceable(rootId, true, false, false));
 }
 
 /**

@@ -83,7 +83,7 @@ describe("canvasReducer: one transition on 2000 shapes in 100 groups", () => {
 const FLOW_CHILD_COUNT = 100;
 const FLOW_ID = "flow";
 
-/** The grid of groups above, and a flow holding 100 rects and figures, alternating. */
+/** The grid of groups above, and a flow holding 100 rects and groups, alternating. */
 const buildFlowDoc = (): CanvasDoc =>
 	({
 		version: 1,

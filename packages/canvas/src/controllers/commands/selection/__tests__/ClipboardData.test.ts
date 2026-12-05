@@ -509,5 +509,28 @@ describe("isClipboardData", () => {
 				isClipboardDataWithSourceShape(baseClipboard(objects, ["f1"])),
 			).toBe(true);
 		});
+
+		it("is false for a source-drawn type in a figure a group in a flow holds, which pasting dissolves", () => {
+			const objects = {
+				f1: flow("f1", ["g1"]),
+				g1: { ...group("g1", ["fig", "r1"]), parentId: "f1" },
+				fig: {
+					id: "fig",
+					type: "figure",
+					parentId: "g1",
+					cx: 100,
+					cy: 50,
+					width: 152,
+					height: 60,
+					minHeight: 40,
+					childIds: ["s1"],
+				},
+				s1: { ...sourceShape("s1"), parentId: "fig" },
+				r1: { ...rect("r1"), parentId: "g1" },
+			};
+			expect(
+				isClipboardDataWithSourceShape(baseClipboard(objects, ["f1"])),
+			).toBe(false);
+		});
 	});
 });

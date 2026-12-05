@@ -68,7 +68,7 @@ const holdsRootFlow = (
 
 /**
  * Whether the open drag works on what a flow holds — a child, or a shape inside a
- * figure in one — rather than on a flow or on nothing in a flow.
+ * group or a figure in one — rather than on a flow or on nothing in a flow.
  */
 const isDraggingFlowContent = (state: CanvasControllerState): boolean =>
 	state.selection.objectIds.some(
@@ -121,7 +121,7 @@ const layoutChangedFlows = (
  * The flow type's `"placement"` settle step (its `settleSteps`): lays out each flow
  * an edit reached (layoutStateFlows) — a child grown, moved, added or removed, the
  * flow's own width, spacing or place changed, a flow pasted or duplicated — after
- * the `"frame"` step has fitted the frames of the figures it holds.
+ * the `"frame"` step has fitted the frames of the groups it holds.
  *
  * Which transitions it lays out on, and against what:
  *

@@ -3,7 +3,7 @@ name: jiscribe
 description: Use when creating or editing a Jiscribe canvas diagram — a .jis / .jiscribe file, or a flowchart, architecture diagram, sticky-note board or chart the user wants drawn on a Jiscribe canvas.
 ---
 
-<!-- jiscribe guide 0.12.2+e4abcc93 -->
+<!-- jiscribe guide 0.12.2+f0baf622 -->
 
 # Drawing on a Jiscribe canvas
 
@@ -177,7 +177,9 @@ single shape) put in the flow — "a group in the flow" from here on.
   else. The flow decides its `x`, `y` and `width` (the inner left edge and the
   inner width); its `height` is yours. Its `children` are in world coordinates
   like a group's members, move with it when the flow restacks it, and are
-  neither laid out nor clipped. A figure is never turned and takes no
+  neither laid out nor clipped. Writing the JSON yourself, place them against
+  the `x` / `y` you give the figure: the reader moves the figure to its place
+  and what it holds by the same amount. A figure is never turned and takes no
   connector; what it holds does. `add_objects` creates an empty one with an
   entry's `flow` (a `height` or none, no `width`), and `resize_objects` changes
   its `height` alone. No tool puts a shape directly into a figure or takes one

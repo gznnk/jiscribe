@@ -178,7 +178,7 @@ describe("a figure under the existing ops", () => {
 		expectRefusedUnchanged(
 			doc,
 			() => docOps.addObjectsToGroup(doc, groupId, ["r", "a"]),
-			/^r, a: sits in a figure, and goes into no group but one inside that same figure; nothing takes it out of the figure yet$/,
+			/^r, a: sits in a figure, and goes into no group but one inside that same figure; nothing takes it out of the figure$/,
 		);
 	});
 

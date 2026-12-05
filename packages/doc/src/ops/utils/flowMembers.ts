@@ -100,7 +100,7 @@ export const FLOW_MEMBER_REASON =
  * inside that same figure.
  */
 export const FIGURE_MEMBER_REASON =
-	"sits in a figure, and goes into no group but one inside that same figure; nothing takes it out of the figure yet";
+	"sits in a figure, and goes into no group but one inside that same figure; nothing takes it out of the figure";
 
 /**
  * Why an object holding a body drawn from source cannot go into a flow, at any depth
