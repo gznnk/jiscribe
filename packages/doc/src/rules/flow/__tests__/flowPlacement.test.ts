@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
 	isFittedToFlowWidth,
 	isFlowDoc,
+	isHeightDecidedByChildren,
 	isPlacedByParent,
 	listFlowDecidedFields,
+	readParentDecidedPlacement,
 } from "../flowPlacement";
 
 const flow = { type: "flow", x: 0, y: 0, width: 400, children: [] };
@@ -33,6 +35,59 @@ describe("isFittedToFlowWidth", () => {
 		expect(isFittedToFlowWidth({ type: "text" })).toBe(true);
 		expect(isFittedToFlowWidth({ type: "rect" })).toBe(false);
 		expect(isFittedToFlowWidth({ type: "markdown" })).toBe(false);
+	});
+});
+
+describe("readParentDecidedPlacement", () => {
+	const nothing = { x: false, y: false, size: false, turn: false };
+	const placeDown = { x: false, y: true, size: false, turn: false };
+	const everything = { x: true, y: true, size: true, turn: true };
+
+	it("decides nothing of an object at the root, in a group or in any other type", () => {
+		expect(readParentDecidedPlacement({ type: "text" }, undefined)).toEqual(
+			nothing,
+		);
+		expect(readParentDecidedPlacement({ type: "rect" }, group)).toEqual(
+			nothing,
+		);
+		expect(
+			readParentDecidedPlacement({ type: "text" }, { type: "rect" }),
+		).toEqual(nothing);
+	});
+
+	it("decides the vertical place alone of a flow's box or figure child", () => {
+		expect(readParentDecidedPlacement({ type: "rect" }, flow)).toEqual(
+			placeDown,
+		);
+		expect(readParentDecidedPlacement(group, flow)).toEqual(placeDown);
+	});
+
+	it("decides everything of a flow's text child", () => {
+		expect(readParentDecidedPlacement({ type: "text" }, flow)).toEqual(
+			everything,
+		);
+	});
+
+	it("hands out one shared frozen answer per reading", () => {
+		expect(readParentDecidedPlacement({ type: "rect" }, flow)).toBe(
+			readParentDecidedPlacement(group, flow),
+		);
+		expect(readParentDecidedPlacement({ type: "rect" }, undefined)).toBe(
+			readParentDecidedPlacement({ type: "text" }, group),
+		);
+		expect(readParentDecidedPlacement({ type: "text" }, flow)).toBe(
+			readParentDecidedPlacement({ type: "text", x: 1 }, flow),
+		);
+		expect(Object.isFrozen(readParentDecidedPlacement(group, flow))).toBe(true);
+	});
+});
+
+describe("isHeightDecidedByChildren", () => {
+	it("is true for a flow and false for a group and any other type", () => {
+		expect(isHeightDecidedByChildren(flow)).toBe(true);
+		expect(isHeightDecidedByChildren(group)).toBe(false);
+		expect(isHeightDecidedByChildren({ type: "rect" })).toBe(false);
+		expect(isHeightDecidedByChildren({ type: "text" })).toBe(false);
 	});
 });
 

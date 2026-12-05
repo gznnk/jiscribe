@@ -52,8 +52,8 @@ export const isFlowState = (value: unknown): value is FlowState =>
 
 /**
  * Whether where `object` sits is its parent's to decide: true for a direct child
- * of a flow, which keeps the x it is given within the flow but never its y — a
- * text keeping neither (`isFittedToFlowWidth`). The state counterpart of the
+ * of a flow, what the flow decides of it being the document layer's
+ * `readParentDecidedPlacement`. The state counterpart of the
  * document layer's `isPlacedByParent`. What a group or a polyline in a flow holds
  * is not placed by its parent: it moves with the figure it belongs to.
  *
