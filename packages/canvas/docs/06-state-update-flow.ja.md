@@ -53,8 +53,8 @@
 進めた遷移で頂点を揃える）。ドラッグが動かしている図形の上の group の外枠は、
 離すまで待つ（`groupFrameSettleStep`）。`placement` の種別は、位置を親が決める子を、箱と外枠が
 決まった後に置く。flow の段（`flowPlacementSettleStep`）が、遷移が及んだ flow の子を積み、
-flow の高さを書く。flow が抱えるもののドラッグ（移動と、子や図の中の図形のリサイズ・回転）の
-途中のフレームでは積まず、離したときに積む。flow 自身の幅のリサイズは、フレームごとに積む。`placement` と `dependents` の間で、
+flow の高さを書く。figure が抱える図形だけの編集はどの flow にも及ばない。移動のドラッグと
+figure の高さのリサイズの途中のフレームでは積まず、離したときに積む。flow 自身の幅のリサイズは、フレームごとに積む。`placement` と `dependents` の間で、
 ドラッグが開いていないか、遷移が `commitVersion` を進めていれば、copy-on-write の objects を
 素の一覧に直す。
 
