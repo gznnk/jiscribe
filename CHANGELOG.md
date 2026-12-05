@@ -27,10 +27,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   read a file and after every write, and `diagnoseDoc` judges the laid-out
   document. The type declares `transform: { resize: true }`: a flow is resized
   by its width and never turned or flipped, so `setRotation` skips it as it skips
-  a table. The ops refuse what would break a flow — grouping in or out of one,
-  aligning, distributing, laying out, restacking or routing by its children,
-  turning a text it holds, giving it a height or writing any other field it
-  decides (`setExtraProps`, `replaceObject`) — and `routeConnectors` keeps
+  a table. The ops refuse what would break a flow — aligning, distributing,
+  laying out or routing by its children, turning a text it holds, giving it a
+  height or writing any other field it decides (`setExtraProps`,
+  `replaceObject`) — and `routeConnectors` keeps
   a connector ending on what a flow holds (`flowEnd`). A connector, another flow
   or a `markdown` card may not sit in one. `calcFlowMinWidth` of `@jiscribe/doc`
   gives the narrowest `width` a flow of a given `padding` may have.
@@ -62,6 +62,28 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   pasted payload putting a flow inside another object, or a `markdown` card
   inside a flow, is refused. `ObjectTypes` of `@jiscribe/doc` now lists `"flow"`.
 
+- **Making a flow and putting objects in and out of one.** `addObject(s)`
+  create a `flow`, given a `width` alone (`FLOW_CREATED_WIDTH`, 720, when
+  omitted). `DocOps.placeInFlow`
+  puts objects from the root or another flow into a flow, or moves its children
+  to another place in it, at an `index` counted once they are out of it; one
+  arriving from outside is moved across so its box starts at the inner left
+  edge. `DocOps.removeFromFlow` takes a flow's children to the end of the root,
+  each where it lies, and `DocOps.getFlowOutline` reads a flow's children top to
+  bottom with their boxes and the start of their text (`FlowChildSummary`, cut
+  at `FLOW_OUTLINE_TEXT_LENGTH`). `batchItemError` is exported, for a host
+  that refuses one entry of a batch in the wording the batch operations use. The
+  order of a flow's own children changes through these alone: restacking,
+  grouping or ungrouping one, or putting it into a group, is refused as a
+  `FlowOrderKeptError` (exported, for a host to point at its own flow tools).
+  Inside a group a flow holds, objects group, ungroup and move between its
+  groups as anywhere, objects come in from outside every flow (never one
+  drawing its body from source), and one taken out of that group goes to the
+  end of the root, where it lies. The ai-tools add `place_in_flow`,
+  `remove_from_flow` and `get_flow_outline`; an `add_objects` entry takes
+  `flow: { flowId, index }` and may then leave out `x` / `y` (`AiNewObject`,
+  `AiFlowPlacement`); `get_parent_group` names the flow stacking a child; and a
+  refusal a flow explains points at the flow tools.
 - **`ObjectFeatures.transform` takes an object form, one flag per part
   (`@jiscribe/doc`).** `{ resize?: boolean; turnAndFlip?: boolean;
 aspectLock?: boolean }`, each read for a frame type (geometry `"rect"`,

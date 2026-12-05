@@ -44,3 +44,25 @@ export class TextKeptInOwnFieldsError extends DocOperationError {
 		this.objectType = objectType;
 	}
 }
+
+/**
+ * An op refused to change the order a flow stacks its children in — restacking,
+ * grouping or ungrouping a flow's direct child — which the flow ops alone change
+ * (`placeInFlow`, `removeFromFlow`).
+ *
+ * A host offering those ops under names of its own recognises the refusal by this class
+ * rather than by its message, and points at them.
+ */
+export class FlowOrderKeptError extends DocOperationError {
+	/** The refused ids, each a flow's direct child, in the order the caller named them. */
+	readonly objectIds: readonly string[];
+
+	/**
+	 * @param message - Handed back to the caller verbatim; names the ids itself
+	 * @param objectIds - The flow's direct children the op was refused for, at least one
+	 */
+	constructor(message: string, objectIds: readonly string[]) {
+		super(message);
+		this.objectIds = objectIds;
+	}
+}

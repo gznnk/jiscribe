@@ -244,8 +244,8 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		settleSteps: [groupStructureSettleStep, groupFrameSettleStep],
 	}),
 
-	// A column stacking its children. No factory: nothing creates a flow on the
-	// canvas yet, so one comes from a document.
+	// A column stacking its children. Its factory comes with the doc definition, but
+	// no stencil offers it, so on the canvas a flow comes from a document.
 	flow: defineObject({
 		...builtinObjectDocDefinitions.flow,
 		mapper: { toDoc: flowToDoc, toState: flowToState },

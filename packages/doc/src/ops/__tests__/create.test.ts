@@ -944,3 +944,61 @@ describe("addObject sizing a point-geometry type", () => {
 		expect(doc.root).toHaveLength(0);
 	});
 });
+
+describe("addObject creating a flow", () => {
+	it("creates an empty flow at the top-left given, 720 wide unless a width is given", () => {
+		const doc = emptyDoc();
+
+		const [defaultId, narrowId] = docOps.addObjects(doc, [
+			{ type: "flow", x: 40, y: 30 },
+			{ type: "flow", x: 0, y: 500, width: 300, extraProps: { gap: 8 } },
+		]);
+
+		expect(readObject(doc, defaultId)).toEqual({
+			id: "flow-1",
+			type: "flow",
+			x: 40,
+			y: 30,
+			width: 720,
+			height: 88,
+			children: [],
+		});
+		expect(readObject(doc, narrowId)).toMatchObject({
+			x: 0,
+			y: 500,
+			width: 300,
+			gap: 8,
+			children: [],
+		});
+		expectValid(doc);
+	});
+
+	it("refuses a height, children given as extra props, and a width its padding leaves no room in", () => {
+		const doc = emptyDoc();
+
+		expect(() =>
+			docOps.addObject(doc, "flow", { x: 0, y: 0, width: 400, height: 80 }),
+		).toThrow(
+			'object type "flow" sizes itself from its content and takes no height, only a width',
+		);
+		expect(() =>
+			docOps.addObject(doc, "flow", { x: 0, y: 0, width: 60 }),
+		).toThrow(DocOperationError);
+		expect(() =>
+			docOps.addObject(doc, "flow", {
+				x: 0,
+				y: 0,
+				extraProps: { children: [{ id: "r", type: "rect" }] },
+			}),
+		).toThrow(/must not carry "children"/);
+		expect(() =>
+			docOps.addObject(doc, "flow", {
+				x: 0,
+				y: 0,
+				width: 100,
+				extraProps: { padding: 40 },
+			}),
+		).toThrow(DocOperationError);
+		expect(doc.root).toHaveLength(0);
+	});
+});

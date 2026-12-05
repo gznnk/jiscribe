@@ -52,7 +52,15 @@ export {
 	type EdgeAnchorHandle,
 } from "./utils/connectorEndpoints";
 export { type StyleParams } from "./utils/styleFields";
-export { DocOperationError, TextKeptInOwnFieldsError } from "./errors";
+export {
+	DocOperationError,
+	FlowOrderKeptError,
+	TextKeptInOwnFieldsError,
+} from "./errors";
+// Exported so a host composing a batch out of several ops words a failing element the
+// way the ops' own batches do.
+export { batchItemError } from "./utils/batchErrors";
+export { FLOW_OUTLINE_TEXT_LENGTH, type FlowChildSummary } from "./flow";
 export type { CanvasDoc } from "../model/canvas/CanvasDoc";
 // Re-exported so a consumer can name what getObject hands back without reaching into the
 // model layer.
