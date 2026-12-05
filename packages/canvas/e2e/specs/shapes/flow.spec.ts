@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "../../fixtures";
 import type { CanvasDriver } from "../../support/CanvasDriver";
+import { selectors } from "../../support/selectors";
 
 /**
  * The flow: a column stacking its children top to bottom, its height and the
@@ -9,13 +10,16 @@ import type { CanvasDriver } from "../../support/CanvasDriver";
  *
  * - it is drawn, and a document whose children all sit at 0 opens stacked
  * - one stacking nothing draws a dashed placeholder inside its padding
+ * - it draws the border it states, none when it states none, and none of its
+ *   own under the pointer; the sidebar's Border color gives it one
  * - typing into a paragraph pushes what follows it down while the editor is
  *   open, to where the commit leaves it
  * - narrowing it re-wraps a paragraph and brings a child that no longer fits inside
  * - dragging it carries its children along, keeping how far across each one sits
  * - deleting a child closes the stack up, and undo takes it back
- * - a click on a child picks the child, on a figure's shape the figure, and on
- *   the padding the flow
+ * - a press on a child picks the flow first and each next press one level
+ *   further down, as in a group; a press on the padding picks the flow
+ * - a marquee over all of its children picks the flow
  * - a child dragged moves across only; a paragraph does not move
  * - the handles, and the sidebar's fields for a child, offer only what the flow leaves free
  * - a paste with a child selected, and a duplicate of a child, go right after it,
@@ -123,6 +127,23 @@ const expectNear = (actual: number, expected: number): void => {
 	).toBeLessThanOrEqual(2);
 };
 
+/**
+ * Presses `point` once for each of `ids`, each press 10px right of the last so
+ * that two do not read as a double click, and expects each id selected in
+ * turn: the drill-down through the flow. No press opens a text editor.
+ */
+const drillAt = async (
+	canvas: CanvasDriver,
+	point: { x: number; y: number },
+	ids: readonly string[],
+): Promise<void> => {
+	for (const [index, id] of ids.entries()) {
+		await canvas.clickAt({ x: point.x + index * 10, y: point.y });
+		await expect.poll(() => selectedIds(canvas.page)).toEqual([id]);
+	}
+	await expect(canvas.page.locator(selectors.textEditor)).toHaveCount(0);
+};
+
 /** A point on the flow's padding, left of everything it stacks. */
 const flowPaddingPoint = { x: FLOW.x + 8, y: FLOW.y + 8 };
 
@@ -205,6 +226,83 @@ test.describe("flow", () => {
 		expectNear(placeholderBox.width, flow.width - 2 * FLOW.padding);
 	});
 
+	test("draws a stated border, none where none is stated, and none under the pointer", async ({
+		canvas,
+	}) => {
+		const borderedFlow = { ...FLOW, x: 600 };
+		await canvas.page.evaluate(
+			(text) => {
+				(window as unknown as HarnessWindow).__setHarnessDoc?.(text);
+			},
+			JSON.stringify({
+				version: 1,
+				root: [
+					{ id: "flow-1", type: "flow", ...FLOW, children: [] },
+					{
+						id: "flow-2",
+						type: "flow",
+						...borderedFlow,
+						stroke: "#999999",
+						strokeWidth: 2,
+						strokeDashType: "dashed",
+						strokeOpacity: 0.5,
+						children: [],
+					},
+				],
+			}),
+		);
+		await expect(canvas.objectById("flow-2")).toBeVisible();
+		const strokeOf = (id: string) =>
+			canvas.objectById(id).evaluate((element) => {
+				const style = getComputedStyle(element);
+				return {
+					color: style.stroke,
+					width: style.strokeWidth,
+					dasharray: style.strokeDasharray,
+					opacity: style.strokeOpacity,
+				};
+			});
+
+		expect((await strokeOf("flow-1")).color).toBe("rgba(0, 0, 0, 0)");
+		const bordered = await strokeOf("flow-2");
+		expect(bordered).toMatchObject({
+			color: "rgb(153, 153, 153)",
+			width: "2px",
+			opacity: "0.5",
+		});
+		expect(bordered.dasharray).not.toBe("none");
+
+		const plainPaddingPoint = canvas.toScreen(flowPaddingPoint);
+		await canvas.page.mouse.move(plainPaddingPoint.x, plainPaddingPoint.y);
+		const borderedPaddingPoint = canvas.toScreen({
+			x: borderedFlow.x + 8,
+			y: borderedFlow.y + 8,
+		});
+		expect((await strokeOf("flow-1")).color).toBe("rgba(0, 0, 0, 0)");
+		await canvas.page.mouse.move(
+			borderedPaddingPoint.x,
+			borderedPaddingPoint.y,
+		);
+		expect((await strokeOf("flow-2")).color).toBe("rgb(153, 153, 153)");
+	});
+
+	test("takes a border from the sidebar's Border color", async ({ canvas }) => {
+		await loadFlowDoc(canvas);
+		await canvas.openPropertyPanel();
+		await canvas.clickAt(flowPaddingPoint);
+		await expect.poll(() => selectedIds(canvas.page)).toEqual(["flow-1"]);
+
+		await canvas.page
+			.locator(`${selectors.propertyPanel} [aria-label="Stroke Color"]`)
+			.click();
+		await canvas.page.click(selectors.propertyPanelSet("stroke", "#dc2626"));
+
+		const expected = await canvas.normalizeColor("#dc2626");
+		await expect
+			.poll(() => canvas.computedColor("flow-1", "stroke"))
+			.toBe(expected);
+	});
+
 	test("pushes what follows a paragraph down while it is typed, to where the commit leaves it", async ({
 		canvas,
 	}) => {
@@ -278,8 +376,7 @@ test.describe("flow", () => {
 		const rectBefore = await boxOf(canvas, "rect-1");
 		const figureBefore = await boxOf(canvas, "rect-2");
 
-		await canvas.clickAt(centerOf(rectBefore));
-		await expect.poll(() => selectedIds(canvas.page)).toEqual(["rect-1"]);
+		await drillAt(canvas, centerOf(rectBefore), ["flow-1", "rect-1"]);
 		await canvas.deleteSelection();
 
 		await expect
@@ -294,20 +391,46 @@ test.describe("flow", () => {
 		await expectStacked(canvas);
 	});
 
-	test("picks a child, a figure, or the flow by where it is clicked", async ({
+	test("picks the flow first, then a child on the next press", async ({
 		canvas,
 	}) => {
 		await loadFlowDoc(canvas);
 
-		await canvas.clickAt(centerOf(await boxOf(canvas, "rect-2")));
-		await expect.poll(() => selectedIds(canvas.page)).toEqual(["group-1"]);
+		await drillAt(canvas, centerOf(await boxOf(canvas, "rect-1")), [
+			"flow-1",
+			"rect-1",
+		]);
+	});
 
-		await canvas.deselect();
-		await canvas.clickAt(centerOf(await boxOf(canvas, "rect-1")));
-		await expect.poll(() => selectedIds(canvas.page)).toEqual(["rect-1"]);
+	test("drills through the flow and a figure in it to the figure's shape", async ({
+		canvas,
+	}) => {
+		await loadFlowDoc(canvas);
+
+		await drillAt(canvas, centerOf(await boxOf(canvas, "rect-2")), [
+			"flow-1",
+			"group-1",
+			"rect-2",
+		]);
 
 		await canvas.deselect();
 		await canvas.clickAt(flowPaddingPoint);
+		await expect.poll(() => selectedIds(canvas.page)).toEqual(["flow-1"]);
+	});
+
+	test("picks the flow with a marquee over all of its children", async ({
+		canvas,
+	}) => {
+		await loadFlowDoc(canvas);
+		const flow = await boxOf(canvas, "flow-1");
+
+		// From outside the flow to inside its bottom-right padding: every child is
+		// enclosed, the flow's own box is not.
+		await canvas.drag(
+			{ x: flow.x - 20, y: flow.y - 20 },
+			{ x: flow.x + flow.width - 8, y: flow.y + flow.height - 8 },
+			12,
+		);
 		await expect.poll(() => selectedIds(canvas.page)).toEqual(["flow-1"]);
 	});
 
@@ -317,7 +440,7 @@ test.describe("flow", () => {
 		await loadFlowDoc(canvas);
 		const rectBefore = await boxOf(canvas, "rect-1");
 		const from = centerOf(rectBefore);
-		await canvas.clickAt(from);
+		await drillAt(canvas, from, ["flow-1", "rect-1"]);
 
 		await canvas.drag(from, { x: from.x + 100, y: from.y + 150 });
 
@@ -328,8 +451,8 @@ test.describe("flow", () => {
 
 		const textBefore = await boxOf(canvas, "text-1");
 		const textCenter = centerOf(textBefore);
-		await canvas.clickAt(textCenter);
-		await expect.poll(() => selectedIds(canvas.page)).toEqual(["text-1"]);
+		await canvas.deselect();
+		await drillAt(canvas, textCenter, ["flow-1", "text-1"]);
 		await canvas.drag(textCenter, {
 			x: textCenter.x + 60,
 			y: textCenter.y + 80,
@@ -352,12 +475,17 @@ test.describe("flow", () => {
 			.toEqual(["transform/resize:leftCenter", "transform/resize:rightCenter"]);
 
 		await canvas.deselect();
-		await canvas.clickAt(centerOf(await boxOf(canvas, "text-1")));
-		await expect.poll(() => selectedIds(canvas.page)).toEqual(["text-1"]);
+		await drillAt(canvas, centerOf(await boxOf(canvas, "text-1")), [
+			"flow-1",
+			"text-1",
+		]);
 		await expect.poll(transformHandles).toEqual([]);
 
 		await canvas.deselect();
-		await canvas.clickAt(centerOf(await boxOf(canvas, "rect-1")));
+		await drillAt(canvas, centerOf(await boxOf(canvas, "rect-1")), [
+			"flow-1",
+			"rect-1",
+		]);
 		await expect
 			.poll(transformHandles)
 			.toContain("transform/resize:bottomRight");
@@ -433,14 +561,18 @@ test.describe("flow", () => {
 		const field = (name: string) =>
 			canvas.page.getByTestId(`property-field:${name}`);
 
-		await canvas.clickAt(centerOf(await boxOf(canvas, "text-1")));
-		await expect.poll(() => selectedIds(canvas.page)).toEqual(["text-1"]);
+		await drillAt(canvas, centerOf(await boxOf(canvas, "text-1")), [
+			"flow-1",
+			"text-1",
+		]);
 		await expect(field("x")).toHaveAttribute("readonly", "");
 		await expect(field("y")).toHaveAttribute("readonly", "");
 
 		await canvas.deselect();
-		await canvas.clickAt(centerOf(await boxOf(canvas, "rect-1")));
-		await expect.poll(() => selectedIds(canvas.page)).toEqual(["rect-1"]);
+		await drillAt(canvas, centerOf(await boxOf(canvas, "rect-1")), [
+			"flow-1",
+			"rect-1",
+		]);
 		await expect(field("x")).not.toHaveAttribute("readonly", "");
 		await expect(field("y")).toHaveAttribute("readonly", "");
 	});

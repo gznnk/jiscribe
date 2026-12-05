@@ -1,7 +1,7 @@
 // 生成物。編集しないこと（pnpm generate:schema で再生成）。
 // 正本は engine/packages/doc-schema/parts/ にある。
 
-export const GENERATED_CANVAS_PROMPT = `<!-- jiscribe guide 0.12.2+db738eb1 -->
+export const GENERATED_CANVAS_PROMPT = `<!-- jiscribe guide 0.12.2+845c9952 -->
 
 # Drawing on a Jiscribe canvas
 
@@ -193,6 +193,7 @@ longer) the ones after it move down. Each paragraph is a \`text\`, a table is a
 - A flow sits at the top level only. Its children may be anything but a
   connector, another flow or a \`markdown\` card, at any depth. A connector may
   run to a child, never to the flow itself.
+- A flow draws no border unless \`stroke\` is stated.
 
 ### \`markdown\` — a rendered document card
 
