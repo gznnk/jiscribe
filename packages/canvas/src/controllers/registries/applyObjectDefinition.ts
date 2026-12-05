@@ -170,14 +170,6 @@ const TEXT_BLOCK_TRANSFORM_HANDLES: ObjectTransformHandles = {
 };
 
 /**
- * The handles a flow puts on its frame: the two that change its width. Its height
- * is laid out from what it holds.
- */
-const FLOW_TRANSFORM_HANDLES: ObjectTransformHandles = {
-	resize: "width",
-};
-
-/**
  * Data-only description of every built-in object type. `createCanvasRegistries`
  * applies a chosen subset of these to a fresh bundle, ahead of the plugins'.
  *
@@ -260,7 +252,9 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		stateValidator: isValidFlowState,
 		component: Flow,
 		behavior: createFrameBehavior<FlowState>(),
-		transformHandles: FLOW_TRANSFORM_HANDLES,
+		// Only the two handles that change its width: its height is laid out from
+		// what it holds.
+		transformHandles: { resize: "width" },
 		settleSteps: [flowPlacementSettleStep],
 	}),
 
