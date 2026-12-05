@@ -569,17 +569,17 @@ describe("autoSelectParentGroups", () => {
 	// ─── (5) Parents other than groups ──────────────────────────────
 
 	describe("a flow", () => {
-		// flow f stacks a, b and the group g of m1, m2; flow solo stacks only
+		// flow f stacks the texts a, b and the figure g of m1, m2; flow solo stacks only
 		const state = {
 			objects: {
 				f: { id: "f", type: "flow", childIds: ["a", "b", "g"] },
-				a: { id: "a", type: "rect", parentId: "f" },
-				b: { id: "b", type: "rect", parentId: "f" },
-				g: { id: "g", type: "group", parentId: "f", childIds: ["m1", "m2"] },
+				a: { id: "a", type: "text", parentId: "f" },
+				b: { id: "b", type: "text", parentId: "f" },
+				g: { id: "g", type: "figure", parentId: "f", childIds: ["m1", "m2"] },
 				m1: { id: "m1", type: "rect", parentId: "g" },
 				m2: { id: "m2", type: "rect", parentId: "g" },
 				solo: { id: "solo", type: "flow", childIds: ["only"] },
-				only: { id: "only", type: "rect", parentId: "solo" },
+				only: { id: "only", type: "text", parentId: "solo" },
 			},
 		} as unknown as CanvasState;
 
@@ -587,7 +587,7 @@ describe("autoSelectParentGroups", () => {
 			expect(autoSelectParentGroups(state, ["a", "b", "g"])).toEqual(["f"]);
 		});
 
-		it("is selected once a group in it folds and completes its children", () => {
+		it("is selected once a figure in it folds and completes its children", () => {
 			expect(autoSelectParentGroups(state, ["a", "b", "m1", "m2"])).toEqual([
 				"f",
 			]);

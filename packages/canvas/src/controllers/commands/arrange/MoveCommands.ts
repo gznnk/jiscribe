@@ -72,8 +72,8 @@ const createMoveCommand = (
 		},
 		// Disabled during text editing so caret movement takes priority. A lone
 		// connector is not nudged either: it follows its endpoints. Nor is a
-		// selection along an axis it may not move on (readSelectionFreedom): a
-		// flow's child goes across only, a text in one not at all.
+		// selection that may not move (readSelectionFreedom): one holding a flow's
+		// own text or figure.
 		canExecute: (state: CanvasControllerState) => {
 			if (
 				state.selection.objectIds.length === 0 ||
@@ -82,13 +82,8 @@ const createMoveCommand = (
 			) {
 				return false;
 			}
-			const freedom = readSelectionFreedom(
-				state.selection.objectIds,
-				state.objects,
-			);
-			return direction === "up" || direction === "down"
-				? freedom.moveY
-				: freedom.moveX;
+			return readSelectionFreedom(state.selection.objectIds, state.objects)
+				.move;
 		},
 		execute: (state: CanvasControllerState, registries: ICanvasRegistries) => {
 			const { objects, multiSelectGroup } = moveSelection({

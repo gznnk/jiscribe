@@ -4,7 +4,12 @@ import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
 import { createDocOps } from "../createDocOps";
 import { DocOperationError } from "../errors";
-import { docOps, expectValid, readObject } from "./support/docFixtures";
+import {
+	docOps,
+	expectValid,
+	readObject,
+	rootIds,
+} from "./support/docFixtures";
 import { sourceBodyDefinition } from "./support/pluginFixtures";
 
 // Room inside the default padding (24) of a flow at (100, 50) 400 wide: x from 124,
@@ -14,7 +19,7 @@ const INNER_WIDTH = 352;
 
 /**
  * A flow at (100, 50) holding a text, a figure 200 high (a rect and a group of two
- * rects), and a rect below it; and a second, empty flow at (700, 50). Laid out.
+ * rects), and a text below it; and a second, empty flow at (700, 50). Laid out.
  */
 const figureDoc = (): CanvasDoc =>
 	docOps.layoutFlows({
@@ -61,13 +66,16 @@ const figureDoc = (): CanvasDoc =>
 							},
 						],
 					},
-					{ id: "below", type: "rect", x: 0, y: 0, width: 100, height: 60 },
+					{ id: "below", type: "text", x: 0, y: 0, text: "Below." },
 				],
 			},
 			{ id: "flow-2", type: "flow", x: 700, y: 50, width: 300, children: [] },
 			{ id: "loose", type: "rect", x: 0, y: 600, width: 30, height: 30 },
 		] as unknown as ObjectDoc[],
 	});
+
+const rootIdsOfType = (doc: CanvasDoc, type: string): string[] =>
+	doc.root.filter((object) => object.type === type).map(({ id }) => id);
 
 const childIdsOf = (doc: CanvasDoc, id: string): string[] =>
 	(readObject(doc, id).children as ObjectDoc[]).map((child) => child.id);
@@ -148,13 +156,13 @@ describe("a figure under the existing ops", () => {
 		expectValid(laidOut);
 	});
 
-	it("keeps what it holds in it: neither placed in a flow nor grouped out", () => {
+	it("keeps what it holds out of a flow and out of the groups outside it", () => {
 		const doc = figureDoc();
 
 		expectRefusedUnchanged(
 			doc,
 			() => docOps.placeInFlow(doc, "flow-2", ["r"], undefined),
-			/^r: sits in a figure, whose shapes stay in it/,
+			/^r: is neither a text nor a figure/,
 		);
 		expectRefusedUnchanged(
 			doc,
@@ -178,7 +186,7 @@ describe("a figure under the existing ops", () => {
 		expectRefusedUnchanged(
 			doc,
 			() => docOps.addObjectsToGroup(doc, groupId, ["r", "a"]),
-			/^r, a: sits in a figure, and goes into no group but one inside that same figure; nothing takes it out of the figure$/,
+			/^r, a: sits in a figure and goes into no group outside it: take it out with remove_from_figure, or move it to another figure with place_in_figure, first$/,
 		);
 	});
 
@@ -205,7 +213,7 @@ describe("a figure under the existing ops", () => {
 		expectValid(docOps.layoutFlows(doc));
 	});
 
-	it("takes a body drawn from source, which a group in a flow refuses", () => {
+	it("takes a body drawn from source, and moves to another flow holding one", () => {
 		const sourceOps = createDocOps({
 			plugins: [
 				{
@@ -266,6 +274,174 @@ describe("adding a figure", () => {
 			() =>
 				docOps.addObjects(doc, [{ type: "figure", x: 0, y: 0, width: 200 }]),
 			/object type "figure" takes no width: the flow it is put in sets its width/,
+		);
+	});
+});
+
+describe("what a figure holds, under the arranging ops", () => {
+	/** {@link figureDoc} with a connector from `r` to `a`. */
+	const connectedDoc = (): CanvasDoc => {
+		const doc = figureDoc();
+		docOps.connect(doc, { sourceId: "r", targetId: "a" });
+		return doc;
+	};
+
+	it("aligns, distributes and restacks shapes in a figure as anywhere", () => {
+		const doc = figureDoc();
+
+		docOps.alignObjects(doc, ["r", "g"], "top");
+		expect(readObject(doc, "r").y).toBe(readObject(doc, "a").y);
+
+		docOps.distributeObjects(doc, ["r", "g"], "horizontal", 10);
+		expect(readObject(doc, "a").x).toBe((readObject(doc, "r").x as number) + 50);
+
+		docOps.reorderObjects(doc, ["r"], "front");
+		expect(childIdsOf(doc, "fig")).toEqual(["g", "r"]);
+		expect(childIdsOf(doc, "flow-1")).toEqual(["para", "fig", "below"]);
+	});
+
+	it("lays out shapes in a figure, keeping them in it", () => {
+		const doc = connectedDoc();
+
+		const result = docOps.layoutObjects(doc, ["r", "g"]);
+
+		expect(result.nodeIds).toEqual(["r", "a", "b"]);
+		expect(readObject(doc, "a").y as number).toBeGreaterThan(
+			(readObject(doc, "r").y as number) + 40,
+		);
+		expect(childIdsOf(doc, "fig")).toEqual(["r", "g"]);
+		expect(
+			docOps.layoutFlows(doc),
+			"the flow lays out the same",
+		).toBe(doc);
+	});
+
+	it("routes connectors between shapes in a figure, around the shapes in between", () => {
+		const doc = connectedDoc();
+		const [connectorId] = rootIdsOfType(doc, "connector");
+
+		const result = docOps.routeConnectors(doc, ["r", "g"]);
+
+		expect(result.connectorIds).toEqual([connectorId]);
+		expect(result.keptConnectorIdsByReason).toEqual({});
+	});
+});
+
+describe("placeInFigure", () => {
+	it("appends top-level objects and a top-level group in the order given, each keeping its place", () => {
+		const doc = figureDoc();
+		const [rectId, otherId] = docOps.addObjects(doc, [
+			{ type: "rect", x: 10, y: 700, width: 30, height: 30 },
+			{ type: "rect", x: 60, y: 700, width: 30, height: 30 },
+		]);
+		const { groupId } = docOps.groupObjects(doc, [rectId, otherId]);
+		const loose = { ...readObject(doc, "loose") };
+
+		docOps.placeInFigure(doc, "fig", ["loose", groupId]);
+
+		expect(childIdsOf(doc, "fig")).toEqual(["r", "g", "loose", groupId]);
+		expect(readObject(doc, "loose")).toEqual(loose);
+		expect(rootIds(doc)).toEqual(["flow-1", "flow-2"]);
+		expectValid(docOps.layoutFlows(doc));
+	});
+
+	it("moves an object from another figure", () => {
+		const doc = figureDoc();
+		const [otherFigureId] = docOps.addObjects(doc, [
+			{ type: "figure", x: 0, y: 0, height: 100 },
+		]);
+		docOps.placeInFlow(doc, "flow-2", [otherFigureId], undefined);
+
+		docOps.placeInFigure(doc, otherFigureId, ["r", "g"]);
+
+		expect(childIdsOf(doc, "fig")).toEqual([]);
+		expect(childIdsOf(doc, otherFigureId)).toEqual(["r", "g"]);
+		expectValid(docOps.layoutFlows(doc));
+	});
+
+	it("refuses what cannot go into a figure, before anything moves", () => {
+		const doc = figureDoc();
+		docOps.connect(doc, { sourceId: "loose", targetId: "r" });
+		const connectorId = rootIdsOfType(doc, "connector")[0];
+		const place = (ids: string[]) => () =>
+			docOps.placeInFigure(doc, "fig", ids);
+
+		expectRefusedUnchanged(
+			doc,
+			() => docOps.placeInFigure(doc, "g", ["loose"]),
+			/^g is "group", not a figure$/,
+		);
+		expectRefusedUnchanged(
+			doc,
+			place(["loose", "loose"]),
+			/^loose: given more than once$/,
+		);
+		expectRefusedUnchanged(doc, place(["nope"]), /^object not found: nope$/);
+		expectRefusedUnchanged(
+			doc,
+			place([connectorId]),
+			/a connector follows the objects it joins and stays at the top level$/,
+		);
+		expectRefusedUnchanged(
+			doc,
+			place(["flow-2"]),
+			/^flow-2: is a flow, which sits at the top level and cannot go into a figure$/,
+		);
+		expectRefusedUnchanged(
+			doc,
+			place(["fig"]),
+			/^fig: is a figure, which sits directly in a flow and cannot go into a figure$/,
+		);
+		expectRefusedUnchanged(
+			doc,
+			place(["loose", "para"]),
+			/^para: sits directly in a flow: take it out with remove_from_flow first$/,
+		);
+		expectRefusedUnchanged(
+			doc,
+			place(["loose", "r"]),
+			/^r: already sits directly in fig$/,
+		);
+		expectRefusedUnchanged(
+			doc,
+			place(["loose", "a"]),
+			/^a: sits in a group: take it out with remove_from_group first$/,
+		);
+	});
+});
+
+describe("removeFromFigure", () => {
+	it("takes objects a figure holds directly to the end of the root, each keeping its place", () => {
+		const doc = figureDoc();
+		const r = { ...readObject(doc, "r") };
+		const figHeight = readObject(doc, "fig").height;
+
+		docOps.removeFromFigure(doc, ["g", "r"]);
+
+		expect(rootIds(doc).slice(-2)).toEqual(["g", "r"]);
+		expect(childIdsOf(doc, "fig")).toEqual([]);
+		expect(readObject(doc, "r")).toEqual(r);
+		expect(readObject(doc, "fig").height).toBe(figHeight);
+		expectValid(docOps.layoutFlows(doc));
+	});
+
+	it("refuses what no figure holds directly, before anything moves", () => {
+		const doc = figureDoc();
+
+		expectRefusedUnchanged(
+			doc,
+			() => docOps.removeFromFigure(doc, ["r", "loose", "para"]),
+			/^loose, para: is in no figure, so there is no figure to take it out of$/,
+		);
+		expectRefusedUnchanged(
+			doc,
+			() => docOps.removeFromFigure(doc, ["r", "a"]),
+			/^a: sits in a group inside a figure: remove_from_group takes it out of the group, leaving it in the figure$/,
+		);
+		expectRefusedUnchanged(
+			doc,
+			() => docOps.removeFromFigure(doc, ["r", "r"]),
+			/^r: given more than once$/,
 		);
 	});
 });

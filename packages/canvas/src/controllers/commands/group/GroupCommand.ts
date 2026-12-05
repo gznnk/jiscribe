@@ -22,8 +22,8 @@ export const GroupCommand: ExecutableCommand = {
 
 	// Connectors are never groupable (they follow their endpoints, not a group transform),
 	// so only shape-type selections count toward the "2 or more" requirement. A
-	// selection reaching into a flow, or naming one, is withheld
-	// (isGroupingWithheldByFlow).
+	// selection naming a flow, or reaching into one other than within one figure, is
+	// withheld (isGroupingWithheldByFlow).
 	canExecute: (state) => {
 		const shapeIds = state.selection.objectIds.filter(
 			(id) => !isConnectorState(state.objects[id]),

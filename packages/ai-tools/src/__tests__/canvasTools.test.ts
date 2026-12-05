@@ -80,6 +80,8 @@ describe("createCanvasToolDescriptors", () => {
 			"remove_from_group",
 			"place_in_flow",
 			"remove_from_flow",
+			"place_in_figure",
+			"remove_from_figure",
 			"select_objects",
 			"center_view",
 			"set_view",

@@ -30,7 +30,7 @@ const GAP = 16;
 
 /**
  * Flow `f` holding, top to bottom, the figure `fig` (100 high, holding `s1`, `s2` and
- * the group `g` of `g1` and `g2`) and the rect `b`; the rect `outside` at the root.
+ * the group `g` of `g1` and `g2`) and the text `b`; the rect `outside` at the root.
  */
 const figureDoc = {
 	version: 1,
@@ -62,7 +62,7 @@ const figureDoc = {
 						},
 					],
 				},
-				rectDoc("b", INNER_LEFT, 0, 40),
+				{ id: "b", type: "text", x: 0, y: 0, text: "Below" },
 			],
 		},
 		rectDoc("outside", 400, 0, 40),
@@ -229,6 +229,7 @@ describe("canvasReducer: what a figure holds", () => {
 	it("groups and ungroups inside the figure, which a figure itself does not", () => {
 		expect(canRun(selecting(["s1", "s2"]), "group")).toBe(true);
 		expect(canRun(selecting(["s1", "g"]), "group")).toBe(true);
+		expect(canRun(selecting(["s1", "g1"]), "group")).toBe(true);
 		expect(canRun(selecting(["g"]), "ungroup")).toBe(true);
 		expect(canRun(selecting(["fig", "b"]), "group")).toBe(false);
 		expect(canRun(selecting(["s1", "outside"]), "group")).toBe(false);
@@ -250,6 +251,33 @@ describe("canvasReducer: what a figure holds", () => {
 			expect(deleted.objects[id]).toBeUndefined();
 		}
 		expect(edgesOf(deleted, "b").top).toBe(CONTENT_TOP);
+	});
+
+	it("is duplicated into the same figure, the copy drawn over it", () => {
+		const duplicated = run(selecting(["s1"]), "duplicate");
+		const figChildIds = childIdsOf(duplicated, "fig");
+		expect(figChildIds).toHaveLength(4);
+		expect(figChildIds.slice(0, 2)).toEqual(["s1", figChildIds[1]]);
+		expect(duplicated.objects[figChildIds[1]]).toMatchObject({
+			type: "rect",
+			parentId: "fig",
+		});
+		expect(childIdsOf(duplicated, "f")).toEqual(["fig", "b"]);
+	});
+
+	it("is laid out and reordered as anywhere, the figure staying put", () => {
+		const shapes = ["s1", "s2", "g"];
+		expect(canRun(selecting(shapes), "layoutTopToBottom")).toBe(true);
+		expect(canRun(selecting(["s1"]), "bringToFront")).toBe(true);
+		const laidOut = run(selecting(shapes), "layoutTopToBottom");
+		expect(edgesOf(laidOut, "s1")).not.toEqual(edgesOf(loaded, "s1"));
+		expect(childIdsOf(laidOut, "fig")).toEqual(["s1", "s2", "g"]);
+		const reordered = run(selecting(["s1"]), "bringToFront");
+		expect(childIdsOf(reordered, "fig")).toEqual(["s2", "g", "s1"]);
+		for (const state of [laidOut, reordered]) {
+			expect(edgesOf(state, "fig")).toEqual(edgesOf(loaded, "fig"));
+			expect(childIdsOf(state, "f")).toEqual(["fig", "b"]);
+		}
 	});
 
 	it("is duplicated with the figure, the copy put right after it in the flow", () => {

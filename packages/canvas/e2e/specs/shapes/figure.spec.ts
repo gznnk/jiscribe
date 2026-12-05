@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "../../fixtures";
 import type { CanvasDriver } from "../../support/CanvasDriver";
+import { selectors } from "../../support/selectors";
 
 /**
  * The figure: a region of a flow holding shapes placed freely inside it. Guarded
@@ -15,6 +16,7 @@ import type { CanvasDriver } from "../../support/CanvasDriver";
  * - it offers its bottom handle alone, which lengthens it and pushes what follows
  *   down, the shapes it holds staying where they are
  * - a shape it holds is dragged freely, the stack staying as it was
+ * - shapes it holds, selected, are laid out by the layout command, staying in it
  * - deleting it takes what it holds with it
  * - the sidebar types its height alone
  */
@@ -30,7 +32,10 @@ const FLOW = { x: 100, y: 80, width: 400, padding: 20, gap: 16 };
 const INNER_WIDTH = FLOW.width - 2 * FLOW.padding;
 const FIGURE_HEIGHT = 160;
 
-/** A flow holding a text, a figure of one rect, an empty figure and a rect, all at 0. */
+/**
+ * A flow holding a text, a figure of `rect-1`, `rect-3` and `rect-4` (the last two
+ * joined by a connector), an empty figure and a closing text, all at 0.
+ */
 const figureDocText = JSON.stringify({
 	version: 1,
 	root: [
@@ -56,6 +61,8 @@ const figureDocText = JSON.stringify({
 							width: 80,
 							height: 40,
 						},
+						{ id: "rect-3", type: "rect", x: 160, y: 40, width: 60, height: 30 },
+						{ id: "rect-4", type: "rect", x: 260, y: 40, width: 60, height: 30 },
 					],
 				},
 				{
@@ -67,8 +74,14 @@ const figureDocText = JSON.stringify({
 					height: 60,
 					children: [],
 				},
-				{ id: "rect-2", type: "rect", x: 0, y: 0, width: 100, height: 40 },
+				{ id: "text-2", type: "text", x: 0, y: 0, text: "Closing" },
 			],
+		},
+		{
+			id: "link-1",
+			type: "connector",
+			source: { owner: { id: "rect-3" }, anchor: { kind: "center" } },
+			target: { owner: { id: "rect-4" }, anchor: { kind: "center" } },
 		},
 	],
 });
@@ -83,7 +96,7 @@ const loadFigureDoc = async (canvas: CanvasDriver): Promise<void> => {
 		}
 		hook(text);
 	}, figureDocText);
-	await expect(canvas.objectById("rect-2")).toHaveCount(1);
+	await expect(canvas.objectById("text-2")).toHaveCount(1);
 };
 
 /** The drawn box of the element carrying `id`, in content coordinates. */
@@ -129,7 +142,7 @@ const drillAt = async (
 	}
 };
 
-/** A point on the figure's empty area, left of the rect it holds. */
+/** A point on the figure's empty area, left of the rects it holds. */
 const emptyPointOf = (figure: Box) => ({ x: figure.x + 20, y: figure.y + 20 });
 
 test.describe("figure", () => {
@@ -141,14 +154,14 @@ test.describe("figure", () => {
 		const text = await boxOf(canvas, "text-1");
 		const figure = await boxOf(canvas, "figure-1");
 		const empty = await boxOf(canvas, "figure-2");
-		const rect = await boxOf(canvas, "rect-2");
+		const closing = await boxOf(canvas, "text-2");
 
 		expectNear(figure.x, flow.x + FLOW.padding);
 		expectNear(figure.width, INNER_WIDTH);
 		expectNear(figure.height, FIGURE_HEIGHT);
 		expectNear(figure.y, text.y + text.height + FLOW.gap);
 		expectNear(empty.y, figure.y + FIGURE_HEIGHT + FLOW.gap);
-		expectNear(rect.y, empty.y + empty.height + FLOW.gap);
+		expectNear(closing.y, empty.y + empty.height + FLOW.gap);
 
 		// The empty one draws a dashed placeholder on its very box.
 		const placeholder = canvas
@@ -240,6 +253,45 @@ test.describe("figure", () => {
 		);
 		expectNear((await boxOf(canvas, "figure-1")).height, FIGURE_HEIGHT);
 		expectNear((await boxOf(canvas, "figure-2")).y, followingBefore.y);
+	});
+
+	test("lays out the shapes it holds that are selected, keeping them in it", async ({
+		canvas,
+	}) => {
+		await loadFigureDoc(canvas);
+		await canvas.openPropertyPanel();
+		const figureBefore = await boxOf(canvas, "figure-1");
+		const followingBefore = await boxOf(canvas, "figure-2");
+		const sourceBefore = await boxOf(canvas, "rect-3");
+		await drillAt(canvas, centerOf(sourceBefore), [
+			"flow-1",
+			"figure-1",
+			"rect-3",
+		]);
+		await canvas.shiftClickAt(centerOf(await boxOf(canvas, "rect-4")));
+		await expect
+			.poll(async () => (await selectedIds(canvas.page)).sort())
+			.toEqual(["rect-3", "rect-4"]);
+
+		await canvas.page
+			.locator(selectors.propertyPanelCommand("layoutTopToBottom"))
+			.click();
+
+		// Joined source above target, one column.
+		await expect
+			.poll(
+				async () =>
+					(await boxOf(canvas, "rect-4")).y - (await boxOf(canvas, "rect-3")).y,
+			)
+			.toBeGreaterThan(30);
+		expect(await boxOf(canvas, "figure-1")).toEqual(figureBefore);
+		expect(await boxOf(canvas, "figure-2")).toEqual(followingBefore);
+		await canvas.deselect();
+		await drillAt(canvas, centerOf(await boxOf(canvas, "rect-4")), [
+			"flow-1",
+			"figure-1",
+			"rect-4",
+		]);
 	});
 
 	test("takes what it holds with it when it is deleted", async ({ canvas }) => {

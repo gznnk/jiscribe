@@ -1,7 +1,7 @@
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import {
-	findEnclosingFlow,
 	isFlowState,
+	isPlacedByParentState,
 } from "../../../states/objects/primitives/flow/FlowState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
@@ -9,17 +9,26 @@ import { collectCowChangedKeys } from "../../utils/cowObjects";
 import { layoutStateFlows } from "../../utils/layoutStateFlows";
 import type { SettleStep } from "../SettleStepTypes";
 
-/** The flow an object is, or sits in at any depth, read in `objects`. */
+/**
+ * The flow an object is, or holds it directly, read in `objects`. What a figure holds
+ * leaves the stack alone, a figure's box being its own frame.
+ */
 const findFlowOf = (
 	object: ObjectState | undefined,
 	objects: Readonly<Record<string, ObjectState>>,
-): string | undefined =>
-	isFlowState(object) ? object.id : findEnclosingFlow(object, objects)?.id;
+): string | undefined => {
+	if (isFlowState(object)) {
+		return object.id;
+	}
+	return object !== undefined && isPlacedByParentState(object, objects)
+		? object.parentId
+		: undefined;
+};
 
 /**
  * The flows the change from `previousObjects` to `objects` can have unsettled: a
- * flow rewritten or new (its fields, its `childIds`), the flow above an object
- * rewritten or added, and the flow an object removed or moved elsewhere left.
+ * flow rewritten or new (its fields, its `childIds`), the flow holding a child
+ * rewritten or added, and the flow a child removed or moved elsewhere left.
  */
 const collectFlowIdsToLayOut = (
 	objects: Record<string, ObjectState>,
@@ -66,13 +75,10 @@ const holdsRootFlow = (
 	objects: Readonly<Record<string, ObjectState>>,
 ): boolean => rootIds.some((id) => isFlowState(objects[id]));
 
-/**
- * Whether the open drag works on what a flow holds — a child, or a shape inside a
- * group or a figure in one — rather than on a flow or on nothing in a flow.
- */
-const isDraggingFlowContent = (state: CanvasControllerState): boolean =>
-	state.selection.objectIds.some(
-		(id) => findEnclosingFlow(state.objects[id], state.objects) !== undefined,
+/** Whether the open drag works on a flow's own child (a figure's height) rather than on a flow. */
+const isDraggingFlowChild = (state: CanvasControllerState): boolean =>
+	state.selection.objectIds.some((id) =>
+		isPlacedByParentState(state.objects[id], state.objects),
 	);
 
 /**
@@ -119,19 +125,18 @@ const layoutChangedFlows = (
 
 /**
  * The flow type's `"placement"` settle step (its `settleSteps`): lays out each flow
- * an edit reached (layoutStateFlows) — a child grown, moved, added or removed, the
- * flow's own width, spacing or place changed, a flow pasted or duplicated — after
- * the `"frame"` step has fitted the frames of the groups it holds.
+ * an edit reached (layoutStateFlows) — a text measured again, a figure's height
+ * changed, a child added or removed, the flow's own width, spacing or place changed,
+ * a flow pasted or duplicated. An edit to what a figure holds alone lays out nothing.
  *
  * Which transitions it lays out on, and against what:
  *
  * - Not mid-drag, except a transform drag that leaves what flows hold alone (a
  *   flow's own width being dragged), which is laid out on every frame from the
  *   children as the drag found them (`startSnapshot.objects`), so a frame never
- *   builds on what an earlier one wrote. A move drag, and a transform drag of a
- *   flow's child or of a shape in one, overlaps its neighbours until it lands
- *   (a move is drawn as one shifted preview, MovePreview, which a layout per frame
- *   would break).
+ *   builds on what an earlier one wrote. A move drag, and a figure's height being
+ *   dragged, overlaps its neighbours until it lands (a move is drawn as one shifted
+ *   preview, MovePreview, which a layout per frame would break).
  * - On the transition that closes a drag, against the objects the drag started
  *   from, so what the whole drag changed is laid out there.
  * - Otherwise against `previousState`, undo and redo included: an entry is
@@ -143,7 +148,7 @@ export const flowPlacementSettleStep: SettleStep = {
 	settle: (state, { previousState, registries }) => {
 		const { drag } = state;
 		if (drag !== null) {
-			if (drag.kind !== "transform" || isDraggingFlowContent(state)) {
+			if (drag.kind !== "transform" || isDraggingFlowChild(state)) {
 				return state;
 			}
 			return layoutChangedFlows(

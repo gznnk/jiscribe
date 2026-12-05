@@ -132,12 +132,11 @@ ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のド�
 （`controllers/ui/menu/ObjectMenu/hooks/useObjectMenuPosition.ts`）。
 
 選択を動かせるか・リサイズできるか・回せるかは `readSelectionFreedom`（`controllers/utils/`）が
-答え、ドラッグ・矢印キー・サイドバーの欄・変形の枠が同じ答えを使う。flow の直接の子を
-単独で選んだときは横にだけ動く。`ObjectEventHandler` がスナップの前にドラッグの縦の成分を
-捨て（縦のガイドは出ない）、子を flow の内側に止める（`clampDragAcrossFlow`）。flow が直接積む
-text と、flow の子を他の図形と一緒に選んだ選択は動かない。ドラッグは `"inert"` のままで、
-変形の枠はハンドルを出さない。flow が持つ figure も動かず、変形の枠は下辺のハンドルだけを出す
-（flow が figure に残すのは高さだけ）。
+答え、ドラッグ・矢印キー・サイドバーの欄・変形の枠が同じ答えを使う。flow の直接の子
+（text と figure）は動かず、それを他の図形と一緒に選んだ選択も動かない。ドラッグは
+`"inert"` のまま（`ObjectEventHandler`）で、矢印キーと位置の欄も効かない。flow の text の
+変形の枠はハンドルを出さず、figure の枠は下辺のハンドルだけを出す（flow が figure に残すのは
+高さだけ）。figure が持つ図形は、どこにあるときとも同じに動かし、変形できる。
 
 滑走側の対になるのが `inertialScrolling` で、あえて別フィールドにしている。滑走中はポインタが下りて
 おらずドラッグも開いていないため、`drag` に混ぜると `dragStart` / `dragEnd` で対になって開閉する

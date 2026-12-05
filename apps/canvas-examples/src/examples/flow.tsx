@@ -2,10 +2,10 @@ import { Canvas } from "@jiscribe/canvas";
 import type { CanvasDoc } from "@jiscribe/canvas";
 
 /**
- * A flow stacking a heading, a paragraph, a box and a figure. Every child is
- * written at y 0: the canvas works out where each one sits, and the flow's
- * height, when it opens the document. Only how far across a child sits is the
- * document's to say.
+ * A flow stacking a heading, a paragraph, a figure holding two steps and a closing
+ * paragraph. Every child is written at 0: the canvas works out where each one sits,
+ * and the flow's height, when it opens the document. The steps are placed against
+ * the figure's own 0, and move with it.
  */
 const flowDoc = {
 	version: 1,
@@ -35,23 +35,18 @@ const flowDoc = {
 					text: "Type into a paragraph and what follows it moves down as you type. Drag the flow's right edge and the paragraphs wrap again.",
 				},
 				{
-					id: "step",
-					type: "rect",
-					x: 104,
-					y: 0,
-					width: 160,
-					height: 48,
-					text: "Tag the release",
-				},
-				{
 					id: "figure",
-					type: "group",
+					type: "figure",
+					x: 0,
+					y: 0,
+					width: 372,
+					height: 80,
 					children: [
 						{
 							id: "build",
 							type: "rect",
-							x: 104,
-							y: 0,
+							x: 56,
+							y: 20,
 							width: 100,
 							height: 40,
 							text: "Build",
@@ -59,13 +54,20 @@ const flowDoc = {
 						{
 							id: "publish",
 							type: "rect",
-							x: 264,
-							y: 0,
+							x: 216,
+							y: 20,
 							width: 100,
 							height: 40,
 							text: "Publish",
 						},
 					],
+				},
+				{
+					id: "closing",
+					type: "text",
+					x: 0,
+					y: 0,
+					text: "The shapes in the figure move freely; the figure keeps its place in the column.",
 				},
 			],
 		},
@@ -85,9 +87,9 @@ const flowDoc = {
 } as unknown as CanvasDoc;
 
 /**
- * A flow: a column that stacks what it holds top to bottom. Its height and each
- * child's place up and down are laid out, on opening and after every edit, so
- * a child only moves across and the paragraphs wrap at the flow's width.
+ * A flow: a column that stacks paragraphs and figures top to bottom. Its height and
+ * each child's place are laid out, on opening and after every edit, so the
+ * paragraphs wrap at the flow's width and what follows a longer one moves down.
  */
 export function FlowExample() {
 	return <Canvas doc={flowDoc} />;

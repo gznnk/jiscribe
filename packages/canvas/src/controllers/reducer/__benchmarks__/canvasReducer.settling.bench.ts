@@ -83,7 +83,10 @@ describe("canvasReducer: one transition on 2000 shapes in 100 groups", () => {
 const FLOW_CHILD_COUNT = 100;
 const FLOW_ID = "flow";
 
-/** The grid of groups above, and a flow holding 100 rects and groups, alternating. */
+/**
+ * The grid of groups above, and a flow holding 100 texts and figures, alternating;
+ * each figure holds a rect and a group of two.
+ */
 const buildFlowDoc = (): CanvasDoc =>
 	({
 		version: 1,
@@ -99,23 +102,40 @@ const buildFlowDoc = (): CanvasDoc =>
 					index % 2 === 0
 						? {
 								id: `c-${index}`,
-								type: "rect",
-								x: 24 + (index % 7) * 10,
+								type: "text",
+								x: 0,
 								y: 0,
-								width: 80,
-								height: 40,
+								text: `Paragraph ${index}`,
 							}
 						: {
 								id: `c-${index}`,
-								type: "group",
-								children: [0, 1].map((memberIndex) => ({
-									id: `c-${index}-${memberIndex}`,
-									type: "rect",
-									x: 24 + memberIndex * 50,
-									y: memberIndex * 10,
-									width: 40,
-									height: 40,
-								})),
+								type: "figure",
+								x: 0,
+								y: 0,
+								width: 352,
+								height: 80,
+								children: [
+									{
+										id: `c-${index}-rect`,
+										type: "rect",
+										x: 24 + (index % 7) * 10,
+										y: 10,
+										width: 80,
+										height: 40,
+									},
+									{
+										id: `c-${index}-group`,
+										type: "group",
+										children: [0, 1].map((memberIndex) => ({
+											id: `c-${index}-${memberIndex}`,
+											type: "rect",
+											x: 160 + memberIndex * 50,
+											y: 10 + memberIndex * 10,
+											width: 40,
+											height: 40,
+										})),
+									},
+								],
 							},
 				),
 			},

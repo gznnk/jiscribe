@@ -25,7 +25,7 @@ export type FlowState = Prettify<
 		typeof FlowFeatures,
 		typeof FlowStateBrand,
 		{
-			/** Ids of the stacked objects, top first; also their drawing order. May be empty. */
+			/** Ids of the stacked texts and figures, top first; also their drawing order. May be empty. */
 			childIds: string[];
 			/** Room inside every edge, in px, as the document states it; omitted = FLOW_DEFAULT_PADDING (readFlowFrame). */
 			padding?: number;
@@ -54,8 +54,8 @@ export const isFlowState = (value: unknown): value is FlowState =>
  * Whether where `object` sits is its parent's to decide: true for a direct child
  * of a flow, what the flow decides of it being the document layer's
  * `readParentDecidedPlacement`. The state counterpart of the
- * document layer's `isPlacedByParent`. What a group or a figure in a flow holds is
- * not placed by its parent: it moves with the group or figure it belongs to.
+ * document layer's `isPlacedByParent`. What a figure holds is not placed by its
+ * parent: it moves freely, and with the figure.
  *
  * @param object - The object asked about; undefined answers false
  * @param objects - The map its `parentId` is looked up in

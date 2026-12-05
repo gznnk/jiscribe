@@ -10,8 +10,8 @@ import type { TransformProperty } from "../reducer/CanvasActions";
 
 /** Which of {@link SelectionFreedom} a stated property needs. */
 const FREEDOM_OF_PROPERTY: Record<TransformProperty, keyof SelectionFreedom> = {
-	x: "moveX",
-	y: "moveY",
+	x: "move",
+	y: "move",
 	width: "resize",
 	height: "resize",
 	rotation: "rotate",
@@ -39,9 +39,9 @@ const isSizeDecidedByParent = (
 /**
  * Whether the selection may take a stated value of `property` at all: false for
  * a property its parent decides (readSelectionFreedom, and for `width` and `height`
- * readParentDecidedPlacement per side) — a flow child's y, every field of a text a
- * flow stacks directly, every field but the height of a figure in one, and anything
- * of a selection holding a flow child among other objects — and for the height of a
+ * readParentDecidedPlacement per side) — every field of a text a flow stacks directly,
+ * every field but the height of a figure in one, and anything of a selection holding
+ * a flow child among other objects — and for the height of a
  * selection holding an object whose children decide it, a flow
  * (isHeightDecidedByChildren). The sidebar shows such a field read-only.
  *

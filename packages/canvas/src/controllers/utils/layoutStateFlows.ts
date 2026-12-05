@@ -9,12 +9,12 @@ import {
 import {
 	calcFrameCenterFromTopLeft,
 	calcFrameKeyPoint,
-	convertBoundingBoxToRect,
+	convertFrameToRect,
+	isFrame,
 	isTransformedFrame,
 } from "@jiscribe/geometry";
 import type { Rect } from "@jiscribe/geometry";
 
-import { calcObjectBoundingBox } from "./calcObjectBoundingBox";
 import {
 	copyObjectsRecord,
 	createCowObjects,
@@ -122,13 +122,10 @@ const layoutFlow = (
 		}
 		return child;
 	});
-	const boxes = children.map((child): Rect | null => {
-		const box =
-			child === undefined
-				? null
-				: calcObjectBoundingBox(child, childSourceObjects);
-		return box === null ? null : convertBoundingBoxToRect(box);
-	});
+	// A text, unturned once fitted, and a figure, never turned, are their frames.
+	const boxes = children.map((child): Rect | null =>
+		isFrame(child) ? convertFrameToRect(child) : null,
+	);
 	const layout = calcFlowLayout(frame, boxes);
 
 	children.forEach((child, index) => {
@@ -225,15 +222,13 @@ const restoreUnwrittenSubtrees = (
  * layer's `layoutFlows` and by the same rule (calcFlowLayout): each text a flow
  * holds goes into the block layout at the inner width, unturned; each figure it
  * holds takes that width, keeping its height and what it holds where it lies; each
- * child is moved, with what it holds (moveObjectTree), so the flow stacks them top to bottom
- * and keeps each one's x within its sides; and the flow's height becomes what the
- * stack comes to. A child is measured by its geometry with its rotation applied, a
- * group by the union of what it holds (calcObjectBoundingBox), never by its own
- * frame. A child within one coordinate step of its place stays, and each move is a
- * distance on the grid a document stores, so laying out a laid-out flow writes
- * nothing.
+ * child is moved to the inner left edge, a figure with what it holds
+ * (moveObjectTree), so the flow stacks them top to bottom; and the flow's height
+ * becomes what the stack comes to. A child is measured by its frame. A child within
+ * one coordinate step of its place stays, and each move is a distance on the grid a
+ * document stores, so laying out a laid-out flow writes nothing.
  *
- * @param objects - The map holding the flows; mutated only with `writeInPlace`
+ * @param objects - The map holding the flows, which hold texts and figures alone; mutated only with `writeInPlace`
  * @param flowIds - The flows to lay out; an id naming no flow is skipped
  * @param childSourceObjects - Where each child, and what it holds, is read from: `objects` itself, or the objects a drag started from while a flow is being resized (flowPlacementSettleStep)
  * @param registries - The moves and the text measurement

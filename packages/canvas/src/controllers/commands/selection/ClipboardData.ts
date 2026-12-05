@@ -1,11 +1,11 @@
 import { isArray, isObject, isString } from "@jiscribe/basic-validators";
+import { isFlowChildType } from "@jiscribe/doc/rules/flow/flowPlacement";
 import { holdsChildren } from "@jiscribe/doc/rules/tree/holdsChildren";
 import type { Point } from "@jiscribe/geometry";
 import { isPoint } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { isParentState } from "../../../states/objects/base/ParentState";
-import { isFigureState } from "../../../states/objects/primitives/figure/FigureState";
 import { isFlowState } from "../../../states/objects/primitives/flow/FlowState";
 import type { ObjectMapperRegistry } from "../../../states/registry/ObjectMapperRegistry";
 import type { ObjectStateValidatorRegistry } from "../../../states/registry/ObjectStateValidatorRegistry";
@@ -141,9 +141,9 @@ export const isClipboardData = (
 	}
 
 	// Where a type may sit, as the parser holds a document to (checkStructure): a
-	// flow nested in another object, or a source-drawn type in a flow, would be
-	// pasted into a tree no document may hold and that the flow cannot lay out.
-	if (!areFlowsPlaceable(objects, v.rootIds as string[], objectMapper)) {
+	// flow nested in another object, or one holding anything but texts and figures,
+	// would be pasted into a tree no document may hold.
+	if (!areFlowsPlaceable(objects, v.rootIds as string[])) {
 		return false;
 	}
 
@@ -152,49 +152,22 @@ export const isClipboardData = (
 
 /**
  * Verifies that every flow of the payload is one of its roots, where paste puts it
- * at the canvas's root, and that nothing in a flow's subtree outside a figure sitting
- * directly in a flow is of a type whose body is source drawn by the shape itself
- * (`features.text: "source"`). Where a figure lands is not checked: one landing
- * anywhere but directly in a flow is dissolved (groupStructureSettleStep), which is
- * why only such a figure stops the walk.
+ * at the canvas's root, and holds texts and figures alone (isFlowChildType).
  * The caller has checked the payload is an acyclic forest under `rootIds`.
  */
 function areFlowsPlaceable(
 	objects: Record<string, unknown>,
 	rootIds: readonly string[],
-	objectMapper: ObjectMapperRegistry,
 ): boolean {
-	const isPlaceable = (
-		id: string,
-		isAtRoot: boolean,
-		isInFlow: boolean,
-		isParentFlow: boolean,
-	): boolean => {
-		const obj = objects[id];
-		const isFlow = isFlowState(obj);
-		if (isFlow && !isAtRoot) {
-			return false;
-		}
-		const { type } = obj as Record<string, unknown>;
-		if (
-			isInFlow &&
-			objectMapper.getFeatures(type as string)?.text === "source"
-		) {
-			return false;
-		}
-		return (
-			!isParentState(obj) ||
-			obj.childIds.every((childId) =>
-				isPlaceable(
-					childId,
-					false,
-					!(isFigureState(obj) && isParentFlow) && (isInFlow || isFlow),
-					isFlow,
-				),
-			)
-		);
-	};
-	return rootIds.every((rootId) => isPlaceable(rootId, true, false, false));
+	const rootIdSet = new Set(rootIds);
+	return Object.entries(objects).every(
+		([id, obj]) =>
+			!isFlowState(obj) ||
+			(rootIdSet.has(id) &&
+				obj.childIds.every((childId) =>
+					isFlowChildType(objects[childId] as ObjectState),
+				)),
+	);
 }
 
 /**

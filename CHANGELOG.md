@@ -16,24 +16,27 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 ### Added
 
 - **`flow`: a column that stacks a document body.** A new built-in type of the
-  document layer, at the top level of `root` only: its children (paragraphs as
-  `text`, tables, pictures as a `figure` or a `group`) are stacked top to bottom in array order,
-  `gap` apart inside its `padding`, and its `height` is what they come to. Where
-  a child sits down, and a text child's `x` / `width` / `textLayout` / `rotation`
-  (`listFlowDecidedFields` of `@jiscribe/doc`), are worked
-  out whenever the document is read (`layoutFlows` from `@jiscribe/doc`,
-  `DocOps.layoutFlows`), so the file may hold any value for them; a child keeps
-  its `x` inside the padding. The CLI and MCP tools lay the flows out when they
-  read a file and after every write, and `diagnoseDoc` judges the laid-out
-  document. The type declares `transform: { resize: true }`: a flow is resized
-  by its width and never turned or flipped, so `setRotation` skips it as it skips
-  a table. The ops refuse what would break a flow — aligning, distributing,
-  laying out or routing by its children, turning a text it holds, giving it a
-  height or writing any other field it decides (`setExtraProps`,
-  `replaceObject`) — and `routeConnectors` keeps
-  a connector ending on what a flow holds (`flowEnd`). A connector, another flow
-  or a `markdown` card may not sit in one. `calcFlowMinWidth` of `@jiscribe/doc`
-  gives the narrowest `width` a flow of a given `padding` may have.
+  document layer, at the top level of `root` only. It holds two kinds of child
+  directly and nothing else: paragraphs (`text`) and regions of freely placed
+  shapes (`figure`, below); every other shape — a table, a diagram, a group — sits
+  in a figure. `parseDoc` refuses anything else directly in a flow, a type it does
+  not know included. The children are stacked top to bottom in array order, each
+  at the inner left edge, `gap` apart inside its `padding`, and its `height` is
+  what they come to. Where a child sits, a text child's `width` / `textLayout` /
+  `rotation` and a figure child's `width` (`listFlowDecidedFields` of
+  `@jiscribe/doc`) are worked out whenever the document is read (`layoutFlows`
+  from `@jiscribe/doc`, `DocOps.layoutFlows`), so the file may hold any value for
+  them. The CLI and MCP tools lay the flows out when they read a file and after
+  every write, and `diagnoseDoc` judges the laid-out document. The type declares
+  `transform: { resize: true }`: a flow is resized by its width and never turned
+  or flipped, so `setRotation` skips it as it skips a table. The ops refuse what
+  would break a flow — moving, aligning, distributing, restacking, laying out or
+  routing by its own texts and figures (a figure named there is pointed to the
+  shapes it holds), turning a text it holds, giving it a height or writing any
+  other field it decides (`setExtraProps`, `replaceObject`) — and
+  `routeConnectors` keeps a connector ending on a flow's own text (`flowEnd`).
+  `calcFlowMinWidth` of `@jiscribe/doc` gives the narrowest `width` a flow of a
+  given `padding` may have.
 
   The canvas draws a flow as a sheet of paper (its `fill`), with a dashed
   placeholder while it is empty. A flow takes a border as a rect does (`stroke`,
@@ -42,48 +45,41 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `stroke` draws none, and none is shown under the pointer. The canvas lays it
   out the way the document layer does (`layoutFlows` before mapping a document,
   and a `"placement"` settle step, `flowPlacementSettleStep`, after every edit
-  that reaches one): typing into a paragraph moves what follows it down while
-  the editor is still open, resizing
-  the flow's width re-wraps its paragraphs and brings a child that no longer fits
-  inside, and deleting a child closes the stack up. A drag of what a flow holds
-  is laid out on its release. Opening a document whose flows are not laid out
-  asks for no save, and a host handing that document in again is not taken for a
-  change. A flow is selected (and so dragged, deleted, right-clicked) before
-  its children, as a group is: a press on what it holds picks the flow, and each
-  next press one level further down; a marquee taking in all of a flow's
-  children picks the flow, unless it holds just one. A flow is dragged with what it holds and
-  resized by its width alone, and a selection holding one is neither turned nor
-  flipped. A lone child moves
-  across only, held inside the padding, by a drag, the arrow keys or the
-  sidebar's x; a text child, and a selection holding a child among
-  other objects, do not move, resize or turn. The stacking order, grouping and
-  ungrouping, the layout commands and the text layout switch are withheld from a
-  flow's children, a style set on a flow is not passed down to them, and a
-  pasted payload putting a flow inside another object, or a `markdown` card
-  inside a flow, is refused. `ObjectTypes` of `@jiscribe/doc` now lists `"flow"`.
+  that reaches a flow or its own children): typing into a paragraph moves what
+  follows it down while the editor is still open, resizing the flow's width
+  re-wraps its paragraphs and widens its figures, and deleting a child closes the
+  stack up. Opening a document whose flows are not laid out asks for no save, and
+  a host handing that document in again is not taken for a change. A flow is
+  selected (and so dragged, deleted, right-clicked) before its children, as a
+  group is: a press on what it holds picks the flow, and each next press one level
+  further down; a marquee taking in all of a flow's children picks the flow,
+  unless it holds just one. A flow is dragged with what it holds and resized by
+  its width alone, and a selection holding one is neither turned nor flipped. A
+  flow's own text or figure, and a selection holding one among other objects, is
+  not moved by a drag, the arrow keys or the sidebar's position fields; a text
+  child is not resized or turned either. The stacking order, grouping, the layout
+  commands and the text layout switch are withheld from a flow's own children, a
+  style set on a flow is not passed down to them, and a pasted payload putting a
+  flow inside another object, or anything but a text or a figure directly in a
+  flow, is refused. `ObjectTypes` of `@jiscribe/doc` now lists `"flow"`.
 
-- **Making a flow and putting objects in and out of one.** `addObject(s)`
-  create a `flow`, given a `width` alone (`FLOW_CREATED_WIDTH`, 720, when
-  omitted). `DocOps.placeInFlow`
-  puts objects from the root or another flow into a flow, or moves its children
-  to another place in it, at an `index` counted once they are out of it; one
-  arriving from outside is moved across so its box starts at the inner left
-  edge. `DocOps.removeFromFlow` takes a flow's children to the end of the root,
-  each where it lies, and `DocOps.getFlowOutline` reads a flow's children top to
-  bottom with their boxes and the start of their text (`FlowChildSummary`, cut
-  at `FLOW_OUTLINE_TEXT_LENGTH`). `batchItemError` is exported, for a host
-  that refuses one entry of a batch in the wording the batch operations use. The
-  order of a flow's own children changes through these alone: restacking,
-  grouping or ungrouping one, or putting it into a group, is refused as a
-  `FlowOrderKeptError` (exported, for a host to point at its own flow tools).
-  Inside a group a flow holds, objects group, ungroup and move between its
-  groups as anywhere, objects come in from outside every flow (never one
-  drawing its body from source), and one taken out of that group goes to the
-  end of the root, where it lies. The ai-tools add `place_in_flow`,
-  `remove_from_flow` and `get_flow_outline`; an `add_objects` entry takes
-  `flow: { flowId, index }` and may then leave out `x` / `y` (`AiNewObject`,
-  `AiFlowPlacement`); `get_parent_group` names the flow stacking a child; and a
-  refusal a flow explains points at the flow tools.
+- **Making a flow and putting texts and figures in and out of one.**
+  `addObject(s)` create a `flow`, given a `width` alone (`FLOW_CREATED_WIDTH`,
+  720, when omitted). `DocOps.placeInFlow` puts texts and figures from the root or
+  another flow into a flow, or moves its children to another place in it, at an
+  `index` counted once they are out of it; anything else is refused, to go into a
+  figure instead. `DocOps.removeFromFlow` takes a flow's texts to the end of the
+  root, each where it lies, and `DocOps.getFlowOutline` reads a flow's children top
+  to bottom with their boxes, the start of each text and the ids each figure holds
+  (`FlowChildSummary`, cut at `FLOW_OUTLINE_TEXT_LENGTH`). `batchItemError` is
+  exported, for a host that refuses one entry of a batch in the wording the batch
+  operations use. The order of a flow's own children changes through these alone:
+  restacking one, or putting it into a group, is refused as a `FlowOrderKeptError`
+  (exported, for a host to point at its own flow tools). The ai-tools add
+  `place_in_flow`, `remove_from_flow` and `get_flow_outline`; an `add_objects`
+  entry takes `flow: { flowId, index }` and may then leave out `x` / `y`
+  (`AiNewObject`, `AiFlowPlacement`); and a refusal a flow explains points at the
+  flow and figure tools.
 - **`figure`: a region of a flow holding shapes placed freely.** A new built-in
   type, which sits directly in a flow and nowhere else and holds no flow and no
   figure (`parseDoc` refuses either). The flow decides its `x`, `y` and `width`
@@ -91,26 +87,36 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `width` and `height` apart, and `listFlowDecidedFields` names
   `x` / `y` / `width` for it); its `height` is the document's own, at least
   `FIGURE_MIN_HEIGHT` (40). Its `children` are in world coordinates, move with it
-  when the flow restacks it, and are neither laid out nor clipped; a `markdown`
-  card may sit in one, the "nowhere in a flow" rule stopping at a figure. It is
-  never turned or flipped and takes no connector (what it holds does), and one
-  stating no `stroke` draws no border. `addObject(s)` create an empty one, given a
-  `height` alone (`FIGURE_CREATED_HEIGHT`, 240, when omitted; a `width` is
-  refused), which `placeInFlow` then puts in a flow; `resizeObjects` takes its
-  `height` and refuses a `width`; `removeFromFlow` refuses it, and `placeInFlow`
-  moves it to another flow with what it holds but refuses what it holds; what it
-  holds groups and ungroups inside it, and goes into no group outside it.
-  `ObjectTypes` lists `"figure"`; `FigureDoc`, `FIGURE_MIN_HEIGHT`,
-  `FIGURE_CREATED_HEIGHT` and `isFigureDoc` are exported. The ai-tools
-  `add_objects` creates a figure only with an entry's `flow`.
+  when the flow restacks it, and are neither laid out nor clipped. They are
+  ordinary objects: they move, resize, turn, align, distribute, restack, group,
+  ungroup, lay out (`layoutObjects`) and route (`routeConnectors`) as anywhere,
+  and nothing holds them inside the figure's box. It is never turned or flipped
+  and takes no connector (what it holds does), and one stating no `stroke` draws
+  no border. `addObject(s)` create an empty one, given a `height` alone
+  (`FIGURE_CREATED_HEIGHT`, 240, when omitted; a `width` is refused), which
+  `placeInFlow` then puts in a flow; `resizeObjects` takes its `height` and
+  refuses a `width`; `removeFromFlow` refuses it, and `placeInFlow` moves it to
+  another flow with what it holds. `DocOps.placeInFigure` puts objects from the
+  root or another figure into one, on top of what it holds, each where it lies,
+  and `DocOps.removeFromFigure` takes what a figure holds directly to the end of
+  the root, where it lies; what a group holds leaves the group first. What a
+  figure holds goes into no group outside it. `ObjectTypes` lists `"figure"`;
+  `FigureDoc`, `FIGURE_MIN_HEIGHT`, `FIGURE_CREATED_HEIGHT` and `isFigureDoc` are
+  exported. The ai-tools add `place_in_figure` and `remove_from_figure`; an
+  `add_objects` entry takes `figureId` (`AiNewObject.figureId`) to create a shape
+  straight inside a figure; `add_objects` creates a figure only with an entry's
+  `flow`; and `get_parent_group` names the figure an object sits in.
 
   The canvas draws a figure as a flow is drawn, with a dashed placeholder on its
   box while it holds nothing, lays it out as the document layer does, and
   selects it before what it holds, as a group. It offers its bottom resize
   handle alone and a sidebar size row whose height alone is typed into; it is
-  not dragged, and deleting it deletes what it holds. A figure an edit leaves
-  anywhere but directly in a flow (a paste, a duplicate) is dissolved, what it
-  held taking its place where it lies, by the group type's structure settle step.
+  not dragged, and deleting it deletes what it holds. What it holds is grouped,
+  ungrouped, laid out and duplicated as anywhere, a duplicate staying in the
+  figure; objects from two figures, or from a figure and outside it, are not
+  grouped together. A figure an edit leaves anywhere but directly in a flow (a
+  paste) is dissolved, what it held taking its place where it lies, by the group
+  type's structure settle step.
 
 - **`ObjectTransformHandles.resize` takes `"bottom"`**, drawing the bottom resize
   handle alone, for a box whose top, left and width something else decides.

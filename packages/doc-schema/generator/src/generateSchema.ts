@@ -20,6 +20,7 @@ import {
 	FLOW_MIN_WIDTH,
 	hasLabelFill,
 	isFigureDoc,
+	isFittedToFlowWidth,
 	isFlowDoc,
 	OPACITY_MAX,
 	OPACITY_MIN,
@@ -1007,15 +1008,13 @@ export function generateSchema(
 		oneOf: childTypes.map((type) => ({ $ref: `#/$defs/${docDefName(type)}` })),
 		$comment: UNION_COMMENT,
 	};
+	// A flow holds a text or a figure directly, nothing else.
 	defs.FlowChildDoc = {
 		description:
-			"Objects allowed inside a flow's children. Connectors and flows are top-level only (root), and a type drawn from source the document cannot measure (markdown) cannot sit in a flow at any depth outside a figure, so they are excluded here. A figure sits here and nowhere else.",
-		oneOf: [
-			...childTypes.filter(
-				(type) => manifest.get(type)!.features.text !== "source",
-			),
-			...CANONICAL_TYPE_ORDER.filter((type) => isFigureDoc({ type })),
-		].map((type) => ({ $ref: `#/$defs/${docDefName(type)}` })),
+			"Objects allowed inside a flow's children: a text (a paragraph) or a figure, nothing else. Every other shape goes in a figure.",
+		oneOf: CANONICAL_TYPE_ORDER.filter(
+			(type) => isFittedToFlowWidth({ type }) || isFigureDoc({ type }),
+		).map((type) => ({ $ref: `#/$defs/${docDefName(type)}` })),
 		$comment: UNION_COMMENT,
 	};
 

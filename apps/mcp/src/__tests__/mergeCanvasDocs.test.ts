@@ -490,6 +490,8 @@ describe("mergeCanvasDocs", () => {
 			textLayout: "block",
 			text: body,
 		});
+		/** A one-line text `r` at the top of the flow, a field or two added. */
+		const para = (extra: Json = {}): Json => ({ ...text("r", "r", 24), ...extra });
 		const flow = (children: Json[], extra: Json = {}): Json => ({
 			type: "flow",
 			id: "f",
@@ -503,17 +505,17 @@ describe("mergeCanvasDocs", () => {
 
 		it("keeps mine's edit below a paragraph theirs lengthened, the places below aside", () => {
 			const base = doc([
-				flow([text("p1", "one", 24), text("p2", "two", 60), rect("r", 24)]),
+				flow([text("p1", "one", 24), text("p2", "two", 60), para()]),
 			]);
 			const mine = doc([
-				flow([text("p1", "one", 24), text("p2", "TWO", 60), rect("r", 24)]),
+				flow([text("p1", "one", 24), text("p2", "TWO", 60), para()]),
 			]);
 			const theirs = doc([
 				flow(
 					[
 						text("p1", "one, longer", 24),
 						text("p2", "two", 80),
-						rect("r", 24, { y: 116 }),
+						para({ y: 116 }),
 					],
 					{ height: 220 },
 				),
@@ -525,11 +527,11 @@ describe("mergeCanvasDocs", () => {
 		});
 
 		it("keeps mine's fill on a flow theirs left alone while writing elsewhere", () => {
-			const base = doc([flow([rect("r", 24)]), rect("a")]);
+			const base = doc([flow([para()]), rect("a")]);
 			const result = merge(
 				base,
-				doc([flow([rect("r", 24)], { fill: "#ffeeee" }), rect("a")]),
-				doc([flow([rect("r", 24)]), rect("a", 70)]),
+				doc([flow([para()], { fill: "#ffeeee" }), rect("a")]),
+				doc([flow([para()]), rect("a", 70)]),
 			);
 			expect(result.conflicts).toEqual([]);
 			expect(objectOf(result.doc, "f")?.fill).toBe("#ffeeee");
@@ -537,35 +539,41 @@ describe("mergeCanvasDocs", () => {
 		});
 
 		it("lets theirs win a field a flow does not decide that both sides changed", () => {
-			const base = doc([flow([rect("r", 24)])]);
+			const base = doc([flow([para()])]);
 			const result = merge(
 				base,
-				doc([flow([rect("r", 24, { fill: "#ff0000" })])]),
-				doc([flow([rect("r", 24, { fill: "#0000ff" })])]),
+				doc([flow([para({ fontColor: "#ff0000" })])]),
+				doc([flow([para({ fontColor: "#0000ff" })])]),
 			);
-			expect(objectOf(result.doc, "r")?.fill).toBe("#0000ff");
+			expect(objectOf(result.doc, "r")?.fontColor).toBe("#0000ff");
 			expect(result.conflicts).toEqual([
 				{ kind: "object", id: "r", reason: "changed-on-both" },
 			]);
 		});
 
-		it("still compares a figure in a flow whole, so theirs wins a figure moved there and edited here", () => {
+		it("still compares what a figure holds whole, so theirs wins a shape it restacked and mine edited", () => {
+			const box = (children: Json[]): Json => ({
+				type: "figure",
+				id: "g",
+				x: 24,
+				y: 60,
+				width: 200,
+				height: 100,
+				children,
+			});
 			const base = doc([
-				flow([
-					text("p1", "one", 24),
-					group("g", [rect("a", 24), rect("b", 60)]),
-				]),
+				flow([text("p1", "one", 24), box([rect("a", 24), rect("b", 60)])]),
 			]);
 			const mine = doc([
 				flow([
 					text("p1", "one", 24),
-					group("g", [rect("a", 24, { fill: "#ff0000" }), rect("b", 60)]),
+					box([rect("a", 24, { fill: "#ff0000" }), rect("b", 60)]),
 				]),
 			]);
 			const theirs = doc([
 				flow([
 					text("p1", "one, longer", 24),
-					group("g", [rect("a", 24, { y: 20 }), rect("b", 60, { y: 20 })]),
+					box([rect("a", 24, { y: 20 }), rect("b", 60, { y: 20 })]),
 				]),
 			]);
 			const result = merge(base, mine, theirs);
@@ -576,11 +584,11 @@ describe("mergeCanvasDocs", () => {
 		});
 
 		it("keeps a flow left without children", () => {
-			const base = doc([flow([rect("r", 24)]), rect("a")]);
+			const base = doc([flow([para()]), rect("a")]);
 			const result = merge(
 				base,
 				doc([flow([]), rect("a")]),
-				doc([flow([rect("r", 24)]), rect("a", 70)]),
+				doc([flow([para()]), rect("a", 70)]),
 			);
 			expect(shapeOf(result.doc)).toEqual([["f", []], "a"]);
 		});

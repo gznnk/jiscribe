@@ -278,18 +278,20 @@ describe("determineClickSelection", () => {
 	});
 
 	describe("objects inside a flow", () => {
-		// flow f stacks a, b and the group g of m1, m2; flow solo stacks only
+		// flow f stacks the texts a, b and the figure g of m1, m2; flow solo stacks only
 		const flowObj = (id: string, childIds: string[]): ObjectState =>
 			({ id, type: "flow", childIds }) as unknown as ObjectState;
+		const textObj = (id: string, parentId: string): ObjectState =>
+			({ id, type: "text", parentId }) as unknown as ObjectState;
 		const flowObjects = {
 			f: flowObj("f", ["a", "b", "g"]),
-			a: rectObj("a", "f"),
-			b: rectObj("b", "f"),
-			g: groupObj("g", ["m1", "m2"], "f"),
+			a: textObj("a", "f"),
+			b: textObj("b", "f"),
+			g: { ...groupObj("g", ["m1", "m2"], "f"), type: "figure" } as ObjectState,
 			m1: rectObj("m1", "g"),
 			m2: rectObj("m2", "g"),
 			solo: flowObj("solo", ["only"]),
-			only: rectObj("only", "solo"),
+			only: textObj("only", "solo"),
 		};
 		const press = (
 			target: ObjectState,
@@ -303,14 +305,14 @@ describe("determineClickSelection", () => {
 			);
 
 		it("selects the flow on the first press on a child", () => {
-			expect(press(rectObj("a", "f"), [])).toEqual(["f"]);
+			expect(press(textObj("a", "f"), [])).toEqual(["f"]);
 		});
 
 		it("selects the child on the next press", () => {
-			expect(press(rectObj("a", "f"), ["f"])).toEqual(["a"]);
+			expect(press(textObj("a", "f"), ["f"])).toEqual(["a"]);
 		});
 
-		it("drills flow, then group, then member", () => {
+		it("drills flow, then figure, then member", () => {
 			const m1 = rectObj("m1", "g");
 			expect(press(m1, [])).toEqual(["f"]);
 			expect(press(m1, ["f"])).toEqual(["g"]);
@@ -318,12 +320,12 @@ describe("determineClickSelection", () => {
 		});
 
 		it("deselects the flow on an additive press on a child while it is selected", () => {
-			expect(press(rectObj("a", "f"), ["f"], ctrlMods)).toEqual([]);
+			expect(press(textObj("a", "f"), ["f"], ctrlMods)).toEqual([]);
 		});
 
 		it("selects a sibling at the same level, or adds it with an additive press", () => {
-			expect(press(rectObj("b", "f"), ["a"])).toEqual(["b"]);
-			expect(press(rectObj("b", "f"), ["a"], ctrlMods)).toEqual(["a", "b"]);
+			expect(press(textObj("b", "f"), ["a"])).toEqual(["b"]);
+			expect(press(textObj("b", "f"), ["a"], ctrlMods)).toEqual(["a", "b"]);
 		});
 
 		it("aligns a press in a figure to a selected sibling of the figure", () => {
@@ -332,12 +334,12 @@ describe("determineClickSelection", () => {
 		});
 
 		it("folds into the flow once an additive press completes its children", () => {
-			// m1's group is aligned to a and b (common ancestor f), completing f
+			// m1's figure is aligned to a and b (common ancestor f), completing f
 			expect(press(rectObj("m1", "g"), ["a", "b"], ctrlMods)).toEqual(["f"]);
 		});
 
 		it("selects a one-child flow's child, not folding it back into the flow", () => {
-			const only = rectObj("only", "solo");
+			const only = textObj("only", "solo");
 			expect(press(only, [])).toEqual(["solo"]);
 			expect(press(only, ["solo"])).toEqual(["only"]);
 		});
