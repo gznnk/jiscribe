@@ -22,9 +22,10 @@ const NON_ADDITIVE_MODS = {
 /**
  * Selects what a context-menu gesture (right button or long press) landed on, so
  * the menu acts on the pointed-at shape rather than on whatever was selected
- * before. A target already in the selection, or inside a selected group, leaves
- * it untouched, which is what lets a multi-selection survive a right click on one
- * of its members (a left click would drill into the group instead). A connector
+ * before. A target already in the selection, or inside a selected parent (a
+ * group or a flow), leaves it untouched, which is what lets a multi-selection
+ * survive a right click on one of its members (a left click would drill into the
+ * parent instead). A connector
  * is picked into as a left click picks into it: its label when the gesture
  * landed on the label box, nothing below it otherwise, so a Delete from the menu
  * takes what was pointed at.
@@ -41,7 +42,7 @@ const NON_ADDITIVE_MODS = {
  *   (selectPartByClick)
  * @returns The state with the target selected, or state itself when the gesture
  *   landed on nothing selectable, on a shape already selected (itself or
- *   through an ancestor group), or on a connector already selected with the
+ *   through an ancestor), or on a connector already selected with the
  *   same pick below it
  */
 export function selectContextMenuTarget(

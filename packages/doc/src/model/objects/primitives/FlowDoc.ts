@@ -8,12 +8,15 @@ import type { ObjectFeatures } from "../types/ObjectFeatures";
  * the author's; its `height`, and where each child sits, are the reader's to work
  * out (layoutFlows), so a document may hold any value for them. `transform:
  * { resize: true }`: a flow is resized (its width; the height is laid out again)
- * but never turned or flipped, and no connector ends on it.
+ * but never turned or flipped, and no connector ends on it. Its border is drawn on
+ * the box edge and pushes no child in; one stating no `stroke` draws none
+ * ({@link FLOW_DOC_DEFAULTS}).
  */
 export const FlowFeatures = {
 	type: "flow",
 	geometry: "point",
 	transform: { resize: true },
+	stroke: true,
 	fill: true,
 	connectable: false,
 	children: true,
@@ -58,6 +61,17 @@ export const FLOW_EXTRA_KEYS = [
 
 /** `width` a flow is created at when none is given (FlowObjectFactory), in px. */
 export const FLOW_CREATED_WIDTH = 720;
+
+/**
+ * What a flow's style falls back to (ObjectDocDefinition.defaults): no border, so a
+ * flow stating no `stroke` draws none rather than the shared `"auto"` ink. Not a
+ * creation template: FlowObjectFactory writes no style, and a flow it creates falls
+ * back to these.
+ */
+export const FLOW_DOC_DEFAULTS = {
+	type: "flow",
+	stroke: "transparent",
+} as const satisfies Partial<FlowDoc>;
 
 /** Narrowest `width` a flow may have, in px. */
 export const FLOW_MIN_WIDTH = 80;

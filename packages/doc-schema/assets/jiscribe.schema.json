@@ -4013,6 +4013,20 @@
 					"minimum": 0,
 					"default": 16
 				},
+				"stroke": {
+					"description": "Border color as a CSS color string, or \"auto\" to follow the theme foreground (resolved at render time). The border is drawn on the box edge and pushes no child in. Default: \"transparent\"",
+					"type": "string",
+					"default": "transparent"
+				},
+				"strokeWidth": {
+					"$ref": "#/$defs/StrokeStyle/properties/strokeWidth"
+				},
+				"strokeDashType": {
+					"$ref": "#/$defs/StrokeStyle/properties/strokeDashType"
+				},
+				"strokeOpacity": {
+					"$ref": "#/$defs/StrokeStyle/properties/strokeOpacity"
+				},
 				"fill": {
 					"$ref": "#/$defs/FillStyle/properties/fill"
 				},

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { FlowFeatures } from "../../../../model/objects/primitives/FlowDoc";
+import { extractShapeStyleDefaults } from "../../../../rules/style/extractShapeStyleDefaults";
+import { resolveShapeStyle } from "../../../../rules/style/shapeStyleFallback";
+import { builtinObjectDocDefinitions } from "../../builtinObjectDocDefinitions";
 import { calcFlowDocBounds } from "../calcFlowDocBounds";
 import { validateFlowDoc } from "../validateFlowDoc";
 
@@ -20,8 +24,18 @@ describe("validateFlowDoc", () => {
 				padding: 0,
 				gap: 0,
 				fill: "#ffffff",
+				stroke: "#999999",
+				strokeWidth: 2,
+				strokeDashType: "dashed",
+				strokeOpacity: 0.5,
 			}),
 		).toEqual([]);
+	});
+
+	it("refuses a bad border field", () => {
+		expect(
+			errorPaths({ ...validFlow, strokeWidth: -1, strokeDashType: "wavy" }),
+		).toEqual(["root.strokeWidth", "root.strokeDashType"]);
 	});
 
 	it("requires a width of at least 80", () => {
@@ -46,6 +60,21 @@ describe("validateFlowDoc", () => {
 		expect(errorPaths({ ...validFlow, width: 50, padding: 1000 })).toEqual([
 			"root.width",
 		]);
+	});
+});
+
+describe("the flow's style defaults", () => {
+	const flowDefaults = extractShapeStyleDefaults(
+		FlowFeatures,
+		builtinObjectDocDefinitions.flow.defaults,
+	);
+
+	it("resolve a flow stating no stroke to no border, and to the stated one otherwise", () => {
+		expect(flowDefaults).toEqual({ stroke: "transparent" });
+		expect(resolveShapeStyle({}, flowDefaults).stroke).toBe("transparent");
+		expect(resolveShapeStyle({ stroke: "#999999" }, flowDefaults).stroke).toBe(
+			"#999999",
+		);
 	});
 });
 
