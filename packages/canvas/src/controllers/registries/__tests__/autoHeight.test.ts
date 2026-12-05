@@ -12,6 +12,10 @@ import type { CanvasControllerState } from "../../CanvasTypes";
 import { ToggleAutoHeightCommand } from "../../commands/shape/ToggleAutoHeightCommand";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { reconcileObjectContentSizes } from "../../utils/reconcileObjectContentSizes";
+import {
+	applyObjectDefinition,
+	BUILTIN_OBJECT_DEFINITIONS,
+} from "../applyObjectDefinition";
 import { createCanvasRegistries } from "../createCanvasRegistries";
 
 const registries = createCanvasRegistries();
@@ -218,6 +222,37 @@ describe("toggleAutoHeight", () => {
 			ToggleAutoHeightCommand.canExecute(
 				controllerStateOf(ellipse),
 				registries,
+			),
+		).toBe(false);
+	});
+});
+
+describe("toggleAutoHeight on a type declaring no resize", () => {
+	const fixedRegistries = createCanvasRegistries();
+	const rectDefinition = BUILTIN_OBJECT_DEFINITIONS.rect;
+	applyObjectDefinition(fixedRegistries, "fixed-note", {
+		...rectDefinition,
+		features: {
+			...rectDefinition.features,
+			type: "fixed-note",
+			transform: { turnAndFlip: true },
+		},
+	});
+
+	it("is not offered, the type keeping the size it has", () => {
+		expect(fixedRegistries.objectAutoHeight.supports("fixed-note")).toBe(false);
+	});
+
+	it("cannot run on a selection holding one", () => {
+		const note = {
+			...toState(autoHeightDoc({ height: 80 })),
+			type: "fixed-note",
+		} as ObjectState;
+
+		expect(
+			ToggleAutoHeightCommand.canExecute(
+				controllerStateOf(note),
+				fixedRegistries,
 			),
 		).toBe(false);
 	});
