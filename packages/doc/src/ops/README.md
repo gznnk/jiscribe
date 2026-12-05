@@ -82,9 +82,9 @@ What a figure holds is ordinary objects: aligned, distributed, laid out, routed,
 and grouped as anywhere. `placeInFigure` puts objects from the root or another figure into
 one and `removeFromFigure` takes them out to the root, each keeping its world place. The
 grouping ops keep to one line: the order of a flow's direct children never changes through
-them, so grouping, ungrouping or restacking a direct child, and putting one into a group, is
-refused as a `FlowOrderKeptError` (`utils/flowMembers.ts`), which a host offering the flow
-ops recognises to point at them; and nothing goes from a figure into a group outside it.
+them, so grouping or restacking a direct child, and putting one into a group, is refused as
+a `FlowOrderKeptError` (`utils/flowMembers.ts`), which a host offering the flow ops
+recognises to point at them; and nothing goes from a figure into a group outside it.
 
 What would break the flow's rules is refused naming the ids: aligning, distributing, laying
 out or routing by a flow's text or figure; turning one; resizing a text it holds, a figure's

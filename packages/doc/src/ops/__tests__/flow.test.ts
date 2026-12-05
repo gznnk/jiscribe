@@ -648,7 +648,7 @@ describe("grouping a flow's own children", () => {
 		expectRefusedUnchanged(
 			doc,
 			() => docOps.groupObjects(doc, ["para", "tail"]),
-			/^para, tail: sits directly in a flow, whose order is the order it stacks its children in; restacking, grouping and ungrouping do not change it$/,
+			/^para, tail: sits directly in a flow, whose order is the order it stacks its children in; restacking and grouping do not change it$/,
 		);
 		expectRefusedUnchanged(
 			doc,

@@ -477,7 +477,8 @@ export type DocOps = {
 	/**
 	 * Take objects out of the group holding them, dropping a group left with nothing and
 	 * dissolving one left with a single member. Each lands right after its group (in a
-	 * figure, staying in it); nothing moves on the canvas. Throws `DocOperationError` for a missing id or an object outside any group.
+	 * figure, staying in it); nothing moves on the canvas. Throws `DocOperationError`
+	 * for a missing id or an object outside any group.
 	 */
 	removeObjectsFromGroup(
 		doc: CanvasDoc,

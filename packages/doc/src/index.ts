@@ -63,8 +63,9 @@ export {
 export { readChildren } from "./rules/tree/readChildren";
 // The flow: a column stacking its children top to bottom, whose height and whose
 // children's places a reader works out (layoutFlows) rather than reads from the file.
-// isFlowDoc, isPlacedByParent, isFittedToFlowWidth and listFlowDecidedFields answer,
-// without a type table, which objects and which fields that working-out rewrites.
+// isFlowDoc, isPlacedByParent, isFittedToFlowWidth, isFlowChildType and
+// listFlowDecidedFields answer, without a type table, which objects a flow may hold and
+// which objects and fields that working-out rewrites.
 export type { FlowDoc } from "./model/objects/primitives/FlowDoc";
 export {
 	calcFlowMinWidth,
@@ -86,6 +87,7 @@ export {
 export {
 	isFigureDoc,
 	isFittedToFlowWidth,
+	isFlowChildType,
 	isFlowDoc,
 	isPlacedByParent,
 	listFlowDecidedFields,

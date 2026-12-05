@@ -324,6 +324,16 @@ describe("what a figure holds, under the arranging ops", () => {
 		expect(result.connectorIds).toEqual([connectorId]);
 		expect(result.keptConnectorIdsByReason).toEqual({});
 	});
+
+	it("PROBE", () => {
+		const doc = figureDoc();
+		docOps.connect(doc, { sourceId: "r", targetId: "b" });
+		const [connectorId] = rootIdsOfType(doc, "connector");
+		require("node:fs").appendFileSync("/tmp/claude-0/-home-user/7f194f31-d629-5ac5-9938-f077ee256edc/scratchpad/probe.out", ["BEFORE", JSON.stringify(readObject(doc, connectorId))].join(" ") + "\n");
+		const result = docOps.routeConnectors(doc, ["r", "g"]);
+		require("node:fs").appendFileSync("/tmp/claude-0/-home-user/7f194f31-d629-5ac5-9938-f077ee256edc/scratchpad/probe.out", ["FIG", JSON.stringify(readObject(doc, "fig")), "FLOW", JSON.stringify({...readObject(doc, "flow-1"), children: undefined})].join(" ") + "\n");
+		require("node:fs").appendFileSync("/tmp/claude-0/-home-user/7f194f31-d629-5ac5-9938-f077ee256edc/scratchpad/probe.out", ["RES", JSON.stringify(result), "AFTER", JSON.stringify(readObject(doc, connectorId))].join(" ") + "\n");
+	});
 });
 
 describe("placeInFigure", () => {

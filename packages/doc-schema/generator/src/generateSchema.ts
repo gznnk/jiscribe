@@ -20,7 +20,7 @@ import {
 	FLOW_MIN_WIDTH,
 	hasLabelFill,
 	isFigureDoc,
-	isFittedToFlowWidth,
+	isFlowChildType,
 	isFlowDoc,
 	OPACITY_MAX,
 	OPACITY_MIN,
@@ -1013,7 +1013,7 @@ export function generateSchema(
 		description:
 			"Objects allowed inside a flow's children: a text (a paragraph) or a figure, nothing else. Every other shape goes in a figure.",
 		oneOf: CANONICAL_TYPE_ORDER.filter(
-			(type) => isFittedToFlowWidth({ type }) || isFigureDoc({ type }),
+			(type) => isFlowChildType({ type }),
 		).map((type) => ({ $ref: `#/$defs/${docDefName(type)}` })),
 		$comment: UNION_COMMENT,
 	};

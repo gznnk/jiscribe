@@ -84,7 +84,7 @@ export const FIGURE_CONTENT_REASON =
 
 /**
  * Refuse the ids among `ids` that a flow holds directly, for an op that would change
- * the order the flow stacks them in: restacking, grouping or ungrouping them. One
+ * the order the flow stacks them in: restacking or grouping them. One
  * {@link FlowOrderKeptError} names all of them.
  *
  * @param ids - Ids the caller named; repeats are named once
@@ -97,7 +97,7 @@ export const rejectFlowOrderChange = (
 	const childIds = [...new Set(ids.filter((id) => members.childIds.has(id)))];
 	if (childIds.length > 0) {
 		throw new FlowOrderKeptError(
-			`${childIds.join(", ")}: sits directly in a flow, whose order is the order it stacks its children in; restacking, grouping and ungrouping do not change it`,
+			`${childIds.join(", ")}: sits directly in a flow, whose order is the order it stacks its children in; restacking and grouping do not change it`,
 			childIds,
 		);
 	}
