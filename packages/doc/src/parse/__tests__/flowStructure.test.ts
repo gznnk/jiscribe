@@ -71,16 +71,30 @@ const sourceCard = (id: string) => ({
 	text: "# Title",
 });
 
+const text = (id: string, over: Record<string, unknown> = {}) => ({
+	id,
+	type: "text",
+	x: 0,
+	y: 0,
+	text: "A paragraph.",
+	...over,
+});
+
 describe("parsing a flow", () => {
-	it("accepts a flow at the root, an empty one included", () => {
-		expect(parse([flow("f1", [rect("r1")]), flow("f2", [])]).kind).toBe("ok");
+	it("accepts a flow at the root holding texts and figures, an empty one included", () => {
+		expect(
+			parse([
+				flow("f1", [text("t1"), figure("fig1", [rect("r1")]), text("t2")]),
+				flow("f2", []),
+			]).kind,
+		).toBe("ok");
 	});
 
 	it("says nothing about children placed nowhere near where the flow stacks them", () => {
 		const result = parse([
 			flow("f1", [
-				rect("r1", { x: -9999.123, y: 123456 }),
-				rect("r2", { x: 7, y: -3 }),
+				text("t1", { x: -9999.123, y: 123456 }),
+				figure("fig1", [], { x: 7, y: -3 }),
 			]),
 		]);
 
@@ -96,41 +110,51 @@ describe("parsing a flow", () => {
 		).toEqual(["root[0].children[0]"]);
 		expect(
 			errorsOf([flow("f1", [flow("f2", [])])]).map(({ path }) => path),
-		).toEqual(["root[0].children[0]"]);
+		).toEqual(["root[0].children[0]", "root[0].children[0]"]);
 	});
 
-	it("refuses a type drawn from source anywhere inside a flow", () => {
-		expect(
-			errorsOf([flow("f1", [sourceCard("s1")])]).map(({ path }) => path),
-		).toEqual(["root[0].children[0]"]);
-		expect(
-			errorsOf([flow("f1", [group("g1", [rect("r1"), sourceCard("s1")])])]).map(
-				({ path }) => path,
-			),
-		).toEqual(["root[0].children[0].children[1]"]);
-	});
-
-	it("accepts a type drawn from source outside a flow, and a turned group inside one", () => {
-		expect(
-			parse([
+	it("refuses any child but a text or a figure, saying to put it in a figure", () => {
+		const errors = errorsOf([
+			flow("f1", [
+				text("t1"),
+				rect("r1"),
+				group("g1", [rect("r2"), rect("r3")]),
 				sourceCard("s1"),
-				group("g0", [rect("r0"), sourceCard("s2")]),
-				flow("f1", [
-					{ ...group("g1", [rect("r1"), rect("r2")]), rotation: 30 },
-				]),
-			]).kind,
+			]),
+		]);
+
+		expect(errors.map(({ path }) => path)).toEqual([
+			"root[0].children[1]",
+			"root[0].children[2]",
+			"root[0].children[3]",
+		]);
+		expect(errors[0].message).toMatch(/holds only text and figure: put it in a figure/);
+	});
+
+	it("refuses a child of a type the definitions do not know", () => {
+		expect(
+			errorsOf([
+				flow("f1", [{ id: "h1", type: "hexagram", x: 0, y: 0 }]),
+			]).map(({ path }) => path),
+		).toEqual(["root[0].children[0]"]);
+	});
+
+	it("accepts a type drawn from source outside a flow", () => {
+		expect(
+			parse([sourceCard("s1"), group("g0", [rect("r0"), sourceCard("s2")])])
+				.kind,
 		).toBe("ok");
 	});
 
 	it("refuses a connector among a flow's children", () => {
 		const errors = errorsOf([
 			flow("f1", [
-				rect("r1"),
+				text("t1"),
 				{
 					id: "c1",
 					type: "connector",
 					points: [],
-					source: { owner: { id: "r1" }, anchor: { kind: "center" } },
+					source: { owner: { id: "t1" }, anchor: { kind: "center" } },
 					target: { x: 100, y: 100 },
 				},
 			]),
@@ -181,9 +205,11 @@ describe("parsing a figure", () => {
 		).toEqual(["root[0].children[0].children[0]"]);
 		expect(
 			errorsOf([
-				flow("f1", [group("g1", [figure("fig1", []), rect("r1")])]),
+				flow("f1", [
+					figure("fig0", [group("g1", [figure("fig1", []), rect("r1")])]),
+				]),
 			]).map(({ path }) => path),
-		).toEqual(["root[0].children[0].children[0]"]);
+		).toEqual(["root[0].children[0].children[0].children[0]"]);
 	});
 
 	it("refuses a flow in a figure", () => {

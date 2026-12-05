@@ -5,7 +5,7 @@ import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import type { DocDefinitions } from "../../plugin/DocDefinitions";
-import { calcObjectRotatedBounds } from "../geometry/calcObjectRotatedBounds";
+import { getObjectBounds } from "../geometry/objectBounds";
 import {
 	isObjectPlaceOffGrid,
 	roundObjectPlace,
@@ -80,17 +80,15 @@ const layoutFlow = (
 		isCopy: false,
 	}));
 	const boxes = drafts.map((draft) => {
-		if (definitions.has(draft.object.type)) {
-			if (isFittedToFlowWidth(draft.object)) {
-				fitTextChild(draft, innerWidth);
-			} else if (isFigureDoc(draft.object)) {
-				fitFigureChild(draft, innerWidth);
-			}
+		if (isFittedToFlowWidth(draft.object)) {
+			fitTextChild(draft, innerWidth);
+		} else if (isFigureDoc(draft.object)) {
+			fitFigureChild(draft, innerWidth);
 		}
 		if (isObjectPlaceOffGrid(draft.object, definitions)) {
 			roundObjectPlace(ownDraft(draft), definitions);
 		}
-		return calcObjectRotatedBounds(draft.object, definitions);
+		return getObjectBounds(draft.object, definitions);
 	});
 	const layout = calcFlowLayout(frame, boxes);
 	drafts.forEach((draft, index) => {
@@ -104,8 +102,8 @@ const layoutFlow = (
 		) {
 			return;
 		}
-		// By a distance on the grid, so what the child holds keeps its shape and
-		// stays on the grid; the sum of two numbers on it can still carry a float's tail.
+		// By a distance on the grid, so what a figure holds keeps its shape and stays
+		// on the grid; the sum of two numbers on it can still carry a float's tail.
 		const child = ownDraft(draft);
 		translateObject(
 			child,
@@ -133,24 +131,22 @@ const layoutFlow = (
 /**
  * Lay out every flow in the document: each text a flow holds goes into the block
  * layout at the flow's inner width, unturned; each figure it holds takes that width,
- * keeping its height, what the figure holds staying where it is; each child is moved,
- * with what it holds,
- * so the flow stacks them top to bottom and keeps each one's x within its sides
- * (calcFlowLayout); and each flow's `height` becomes what that stack comes to. What
- * the document holds for those fields is read as where a child lies now and nothing
- * more, so a document whose children all sit at 0 lays out the same as one already laid
- * out. Places and the height are put on the grid a document stores, and a child within
- * one step of its place stays, so laying out a laid-out document changes nothing.
+ * keeping its height; each child is moved to the inner left edge and stacked top to
+ * bottom (calcFlowLayout), a figure taking what it holds along; and each flow's
+ * `height` becomes what that stack comes to. What the document holds for those fields
+ * is read as where a child lies now and nothing more, so a document whose children all
+ * sit at 0 lays out the same as one already laid out. Places and the height are put on
+ * the grid a document stores, and a child within one step of its place stays, so
+ * laying out a laid-out document changes nothing.
  *
  * Copy-on-write: the document handed in is never mutated. What changes is copied —
  * the root array, the flow, its `children` array and each child written to — and
  * everything else is shared with the input. Measures text, so the host must have
  * offered a text measurement first (in `@jiscribe/doc-tools`,
- * `offerNodeTextMeasurement()`) where a flow holds anything measured by its text, or
- * this throws.
+ * `offerNodeTextMeasurement()`) where a flow holds a text, or this throws.
  *
- * @param doc - A document the parser has accepted; read, never mutated. Only flows at the root are laid out, the one place a flow may sit
- * @param definitions - Type table the boxes, `features.children` and the text type are read from; a flow is laid out only where the table registers its type, and a child of a type the table does not know keeps its place and takes no room
+ * @param doc - A document the parser has accepted, whose flows hold texts and figures alone; read, never mutated. Only flows at the root are laid out, the one place a flow may sit
+ * @param definitions - Type table the boxes and `features.children` are read from; a flow is laid out only where the table registers its type
  * @returns `doc` itself when every flow is laid out already or there is none; otherwise a new document sharing everything that did not change. The same input gives the same output, field order included
  */
 export const layoutFlows = (

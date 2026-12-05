@@ -8,8 +8,8 @@ import {
 
 import {
 	collectFlowMembers,
-	FLOW_CHILD_REASON,
-	rejectFlowMembers,
+	isFlowObject,
+	rejectFlowChildren,
 } from "./utils/flowMembers";
 import {
 	readLayoutNodeAnchorFields,
@@ -52,7 +52,7 @@ import { readChildren } from "../rules/tree/readChildren";
  * Why routeConnectors left a connector as it was, in the order it asks:
  * - `freeEnd`: an end attached to no shape, or to an id the document does not hold
  * - `selfLoop`: both ends on one shape
- * - `flowEnd`: an end on an object a flow holds, at any depth, which the flow places
+ * - `flowEnd`: an end on a flow's own text, which the flow places
  * - `declaredConnectPoint`: an end on a connect point its owner's type declares (an ER
  *   entity's column), which the type, not a side, places
  * - `transformedEnd`: an end on a shape that is rotated or flipped
@@ -113,8 +113,8 @@ type RoutingScene = {
 	/** The container shapes with a box, which a route may end on but goes around nothing of. */
 	containerById: Map<string, SceneShape>;
 	containerIds: Set<string>;
-	/** Everything a flow holds, at any depth: no route ends on it or goes around it. */
-	flowMemberIds: ReadonlySet<string>;
+	/** The flows' own texts and figures: no route ends on one or goes around it. */
+	flowChildIds: ReadonlySet<string>;
 	titleBands: Rect[];
 	frames: Rect[];
 };
@@ -124,8 +124,8 @@ type RoutingScene = {
  * box, as the box it fills once turned (and its caption, likewise), and each container
  * shape's title band and frame. A container shape with a box is recorded apart
  * (`containerById`) as a hollow node a route may end on and never goes around. A
- * connector and a group are nothing here, and neither is what a flow holds: the flow is
- * one box.
+ * connector is nothing here, and neither are a group, a flow and a figure, which only
+ * hold what is routed around, nor a flow's own text, which the flow places.
  */
 const collectRoutingScene = (
 	doc: CanvasDoc,
@@ -135,7 +135,7 @@ const collectRoutingScene = (
 		shapeById: new Map(),
 		containerById: new Map(),
 		containerIds: new Set(),
-		flowMemberIds: collectFlowMembers(doc, definitions).memberIds,
+		flowChildIds: collectFlowMembers(doc, definitions).childIds,
 		titleBands: [],
 		frames: [],
 	};
@@ -145,7 +145,8 @@ const collectRoutingScene = (
 			if (
 				isConnectorObject(object) ||
 				object.type === GroupFeatures.type ||
-				scene.flowMemberIds.has(object.id) ||
+				isFlowObject(object, definitions) ||
+				scene.flowChildIds.has(object.id) ||
 				scene.shapeById.has(object.id)
 			) {
 				return;
@@ -226,10 +227,9 @@ const collectNamedShapeIds = (
 	const shapeIds = new Set<string>();
 	const connectorIds = new Set<string>();
 	const locations = requireObjects(doc, [...new Set(ids)], definitions);
-	rejectFlowMembers(
-		locations.map(({ object }) => object.id),
+	rejectFlowChildren(
+		locations.map(({ object }) => object),
 		collectFlowMembers(doc, definitions),
-		FLOW_CHILD_REASON,
 	);
 	for (const { object, siblings } of locations) {
 		if (isConnectorObject(object)) {
@@ -350,7 +350,7 @@ const readKeptReason = (
 	if (sourceId === targetId) {
 		return "selfLoop";
 	}
-	if (scene.flowMemberIds.has(sourceId) || scene.flowMemberIds.has(targetId)) {
+	if (scene.flowChildIds.has(sourceId) || scene.flowChildIds.has(targetId)) {
 		return "flowEnd";
 	}
 	if (
@@ -399,14 +399,14 @@ const readKeptReason = (
  *   named is redrawn; a shape named stands for itself, a group for every object in it,
  *   and a container shape for itself and the shapes at its own level lying inside it,
  *   and every connector joining two shapes so named is redrawn. Every id must exist, and
- *   none may sit in a flow: a flow is one box, named by its own id
+ *   none may be a flow's own text or figure: what a figure holds is named itself
  * @param definitions - Type table the boxes, `layoutContainer` (the title band), the
  *   captions of `features.text: "label"` types and the `outline` / `anchorRegion` an
  *   end is kept on are read from
  * @returns Which connectors were redrawn, which were left as they were and why, and
  *   which were moved in the stacking order
- * @throws {@link DocOperationError} for an id that is missing or sits anywhere below a
- *   flow, before anything is written
+ * @throws {@link DocOperationError} for an id that is missing or is a flow's own text
+ *   or figure, before anything is written
  */
 export const routeConnectors = (
 	doc: CanvasDoc,

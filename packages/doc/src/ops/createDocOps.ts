@@ -34,6 +34,7 @@ import {
 	placeInFlow,
 	removeFromFlow,
 } from "./flow";
+import { placeInFigure, removeFromFigure } from "./figure";
 import {
 	addObjectsToGroup,
 	type AddObjectsToGroupResult,
@@ -398,13 +399,13 @@ export type DocOps = {
 	/**
 	 * Line objects up on one edge of their combined bounding box.
 	 * Throws `DocOperationError` for fewer than 2 ids, an object with no position, or one a
-	 * flow holds directly.
+	 * flow holds directly; what a figure holds aligns as anywhere.
 	 */
 	alignObjects(doc: CanvasDoc, ids: readonly string[], edge: AlignEdge): void;
 	/**
 	 * Spread objects along one axis with equal gaps, keeping the first one in place.
 	 * Throws `DocOperationError` for too few ids (2 with `spacing`, 3 without), or one a
-	 * flow holds directly.
+	 * flow holds directly; what a figure holds is spread as anywhere.
 	 */
 	distributeObjects(
 		doc: CanvasDoc,
@@ -416,9 +417,10 @@ export type DocOps = {
 	 * Arrange objects as a layered graph (sources above or left of their targets), re-anchoring
 	 * the connectors between them to the facing sides and routing them around what lies between;
 	 * a group, or a shape whose type declares `layoutContainer`, is a container its members are kept
-	 * inside and that is sized around them; a flow is one box. Omitted `ids` means
-	 * every top-level object. Throws `DocOperationError` for fewer than 2 placeable objects,
-	 * an object with no position, or one below a flow.
+	 * inside and that is sized around them; a flow at the top level is one box, and what a
+	 * figure holds is laid out as anywhere. Omitted `ids` means every top-level object.
+	 * Throws `DocOperationError` for fewer than 2 placeable objects, an object with no
+	 * position, or a flow's own text or figure.
 	 */
 	layoutObjects(
 		doc: CanvasDoc,
@@ -430,9 +432,10 @@ export type DocOps = {
 	 * are chosen to go around the other shapes, the captions below them and the container
 	 * title bands, and to cross and run along one another as little as they can. Omitted
 	 * `ids` means every connector; a shape, group or container shape named stands for the
-	 * connectors joining what it names. A flow is one box: a connector ending on what it
-	 * holds is kept. Nothing follows a shape moved afterwards. Throws
-	 * `DocOperationError` for a missing id or one below a flow.
+	 * connectors joining what it names. A flow and a figure are routed through like a group,
+	 * what a figure holds being shapes as anywhere; a connector ending on a flow's own text
+	 * is kept. Nothing follows a shape moved afterwards. Throws `DocOperationError` for a
+	 * missing id or a flow's own text or figure.
 	 */
 	routeConnectors(
 		doc: CanvasDoc,
@@ -443,13 +446,13 @@ export type DocOps = {
 	 * dissolved: a group whose every member is named is left holding only the new group.
 	 * Throws `DocOperationError` for fewer than 2 distinct ids, a connector, a flow, or
 	 * members of different parents, and `FlowOrderKeptError` for a flow's direct child;
-	 * what a group in a flow holds groups as anywhere else.
+	 * what a figure holds groups as anywhere else.
 	 */
 	groupObjects(doc: CanvasDoc, ids: readonly string[]): GroupObjectsResult;
 	/**
 	 * Dissolve a group, putting its children back in its place and returning their ids.
-	 * Throws `DocOperationError` when the id is not a group, and `FlowOrderKeptError`
-	 * when a flow holds it directly; a group inside one dissolves.
+	 * Throws `DocOperationError` when the id is not a group; a group inside a figure
+	 * dissolves as anywhere.
 	 */
 	dissolveGroup(doc: CanvasDoc, id: string): string[];
 	/**
@@ -461,10 +464,10 @@ export type DocOps = {
 	/**
 	 * Move objects already in the doc into an existing group, returning the groups they
 	 * left empty and the groups they left with one member, which are dissolved. The group
-	 * may sit in a flow. Throws `DocOperationError` for a missing id, a connector, a flow,
-	 * an object a group in a flow holds going anywhere but a group inside that one, a body
-	 * drawn from source going into a flow, or a move that would put the group inside
-	 * itself, and `FlowOrderKeptError` for a flow's direct child.
+	 * may sit in a figure. Throws `DocOperationError` for a missing id, a connector, a
+	 * flow, an object a figure holds going anywhere but a group inside that figure, or a
+	 * move that would put the group inside itself, and `FlowOrderKeptError` for a flow's
+	 * direct child.
 	 */
 	addObjectsToGroup(
 		doc: CanvasDoc,
@@ -473,9 +476,8 @@ export type DocOps = {
 	): AddObjectsToGroupResult;
 	/**
 	 * Take objects out of the group holding them, dropping a group left with nothing and
-	 * dissolving one left with a single member. Each lands right after its group, or at
-	 * the end of the root when that group is a flow's direct child; nothing moves on the
-	 * canvas. Throws `DocOperationError` for a missing id or an object outside any group.
+	 * dissolving one left with a single member. Each lands right after its group (in a
+	 * figure, staying in it); nothing moves on the canvas. Throws `DocOperationError` for a missing id or an object outside any group.
 	 */
 	removeObjectsFromGroup(
 		doc: CanvasDoc,
@@ -483,7 +485,7 @@ export type DocOps = {
 	): RemoveObjectsFromGroupResult;
 	/**
 	 * Read the group holding an object, or null when it sits at the root or directly in
-	 * a flow. Throws `DocOperationError` when the id is not in the doc.
+	 * a flow or a figure. Throws `DocOperationError` when the id is not in the doc.
 	 */
 	getParentGroup(doc: CanvasDoc, id: string): string | null;
 	/**
@@ -492,14 +494,12 @@ export type DocOps = {
 	 */
 	getGroupMembers(doc: CanvasDoc, groupId: string): string[];
 	/**
-	 * Put objects from the root or a flow into a flow, or move a flow's children within
-	 * it, in the order given from `index` (0 is the top, counted once they are taken out;
-	 * omitted is after the last). One arriving from outside the flow is moved across so
-	 * its box starts at the flow's inner left edge; one already in it keeps its x, and no
-	 * y is written: layoutFlows stacks them. Throws `DocOperationError` for a flow id that
-	 * is not a flow, a repeated or missing id, a connector, a flow, an object a group
-	 * holds, one holding a body drawn from source, one arriving with no box to stack it
-	 * by, or an index out of range.
+	 * Put texts and figures from the root or a flow into a flow, or move a flow's children
+	 * within it, in the order given from `index` (0 is the top, counted once they are
+	 * taken out; omitted is after the last). Nothing is written but the order:
+	 * layoutFlows places and stacks them. Throws `DocOperationError` for a flow id that
+	 * is not a flow, a repeated or missing id, any type but a text or a figure, a text a
+	 * group or a figure holds, or an index out of range.
 	 */
 	placeInFlow(
 		doc: CanvasDoc,
@@ -508,18 +508,33 @@ export type DocOps = {
 		index?: number,
 	): void;
 	/**
-	 * Take a flow's children out to the end of the root, in the order given, each keeping
-	 * its place and a text its block layout and width; expects a laid-out document.
-	 * Throws `DocOperationError` for a repeated or missing id, or one no flow holds
-	 * directly.
+	 * Take a flow's texts out to the end of the root, in the order given, each keeping
+	 * its place, its block layout and its width; expects a laid-out document.
+	 * Throws `DocOperationError` for a repeated or missing id, one no flow holds
+	 * directly, or a figure.
 	 */
 	removeFromFlow(doc: CanvasDoc, ids: readonly string[]): void;
 	/**
 	 * Read a flow's direct children top to bottom, each with its type, the box the flow
-	 * stacks it by and the start of its text; expects a laid-out document. Throws
-	 * `DocOperationError` when the id is missing or is not a flow.
+	 * stacks it by, the start of a text's text and the ids a figure holds directly;
+	 * expects a laid-out document. Throws `DocOperationError` when the id is missing or is
+	 * not a flow.
 	 */
 	getFlowOutline(doc: CanvasDoc, flowId: string): FlowChildSummary[];
+	/**
+	 * Put objects from the root, or directly from another figure, into a figure, appended
+	 * in the order given and each keeping its world place; a group moves whole. Throws
+	 * `DocOperationError` for a figure id that is not a figure, a repeated or missing id,
+	 * a connector, a flow, a figure, a flow's own text, an object a group holds, or one
+	 * already directly in the figure.
+	 */
+	placeInFigure(doc: CanvasDoc, figureId: string, ids: readonly string[]): void;
+	/**
+	 * Take objects a figure holds directly out to the end of the root, in the order
+	 * given, each keeping its world place. Throws `DocOperationError` for a repeated or
+	 * missing id, one in no figure, or one a group inside a figure holds.
+	 */
+	removeFromFigure(doc: CanvasDoc, ids: readonly string[]): void;
 	/**
 	 * Read the combined bounding box of the given objects, or of the whole doc when `ids` is
 	 * omitted; null when nothing measurable was found. Throws `DocOperationError` naming every
@@ -639,6 +654,9 @@ export const createDocOps = (config?: DocDefinitionsConfig): DocOps => {
 			placeInFlow(doc, flowId, ids, index, definitions),
 		removeFromFlow: (doc, ids) => removeFromFlow(doc, ids, definitions),
 		getFlowOutline: (doc, flowId) => getFlowOutline(doc, flowId, definitions),
+		placeInFigure: (doc, figureId, ids) =>
+			placeInFigure(doc, figureId, ids, definitions),
+		removeFromFigure: (doc, ids) => removeFromFigure(doc, ids, definitions),
 		getCombinedBounds: (doc, ids) => getCombinedBounds(doc, ids, definitions),
 		getObject: (doc, id) => getObject(doc, id, definitions),
 		getObjectBounds: (doc, id) => getObjectBounds(doc, id, definitions),

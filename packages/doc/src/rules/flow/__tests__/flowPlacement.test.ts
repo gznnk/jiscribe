@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
 	isFigureDoc,
 	isFittedToFlowWidth,
+	isFlowChildType,
 	isFlowDoc,
 	isHeightDecidedByChildren,
 	isPlacedByParent,
@@ -58,17 +59,20 @@ describe("isFittedToFlowWidth", () => {
 	});
 });
 
+describe("isFlowChildType", () => {
+	it("is true for a text and a figure alone", () => {
+		expect(isFlowChildType({ type: "text" })).toBe(true);
+		expect(isFlowChildType(figure)).toBe(true);
+		expect(isFlowChildType({ type: "rect" })).toBe(false);
+		expect(isFlowChildType(group)).toBe(false);
+		expect(isFlowChildType(flow)).toBe(false);
+	});
+});
+
 describe("readParentDecidedPlacement", () => {
 	const nothing = {
 		x: false,
 		y: false,
-		width: false,
-		height: false,
-		turn: false,
-	};
-	const placeDown = {
-		x: false,
-		y: true,
 		width: false,
 		height: false,
 		turn: false,
@@ -103,11 +107,11 @@ describe("readParentDecidedPlacement", () => {
 		);
 	});
 
-	it("decides the vertical place alone of a flow's box or group child", () => {
+	it("decides nothing of a flow's child that is neither a text nor a figure, which no valid document holds", () => {
 		expect(readParentDecidedPlacement({ type: "rect" }, flow)).toEqual(
-			placeDown,
+			nothing,
 		);
-		expect(readParentDecidedPlacement(group, flow)).toEqual(placeDown);
+		expect(readParentDecidedPlacement(group, flow)).toEqual(nothing);
 	});
 
 	it("decides everything of a flow's text child", () => {
@@ -122,9 +126,6 @@ describe("readParentDecidedPlacement", () => {
 	});
 
 	it("hands out one shared frozen answer per reading", () => {
-		expect(readParentDecidedPlacement({ type: "rect" }, flow)).toBe(
-			readParentDecidedPlacement(group, flow),
-		);
 		expect(readParentDecidedPlacement({ type: "rect" }, undefined)).toBe(
 			readParentDecidedPlacement({ type: "text" }, group),
 		);
@@ -134,7 +135,9 @@ describe("readParentDecidedPlacement", () => {
 		expect(readParentDecidedPlacement(figure, flow)).toBe(
 			readParentDecidedPlacement({ type: "figure" }, flow),
 		);
-		expect(Object.isFrozen(readParentDecidedPlacement(group, flow))).toBe(true);
+		expect(
+			Object.isFrozen(readParentDecidedPlacement({ type: "text" }, flow)),
+		).toBe(true);
 		expect(Object.isFrozen(readParentDecidedPlacement(figure, flow))).toBe(
 			true,
 		);
@@ -175,25 +178,6 @@ describe("listFlowDecidedFields", () => {
 		expect(listFlowDecidedFields(figure, undefined)).toEqual([]);
 		expect(
 			listFlowDecidedFields({ type: "rect", x: 0, y: 0, width: 1 }, figure),
-		).toEqual([]);
-	});
-
-	it("names the vertical place of a box child: y, or an ellipse's cy", () => {
-		expect(
-			listFlowDecidedFields({ type: "rect", x: 0, y: 0, width: 1 }, flow),
-		).toEqual(["y"]);
-		expect(
-			listFlowDecidedFields({ type: "ellipse", cx: 0, cy: 0, rx: 1 }, flow),
-		).toEqual(["cy"]);
-	});
-
-	it("names nothing for a child moved whole: a group, a polyline, a polygon", () => {
-		expect(listFlowDecidedFields(group, flow)).toEqual([]);
-		expect(
-			listFlowDecidedFields({ type: "polyline", points: [] }, flow),
-		).toEqual([]);
-		expect(
-			listFlowDecidedFields({ type: "polygon", points: [] }, flow),
 		).toEqual([]);
 	});
 

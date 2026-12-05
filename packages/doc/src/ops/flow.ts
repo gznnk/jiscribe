@@ -1,12 +1,7 @@
 import type { Rect } from "@jiscribe/geometry";
 
 import { DocOperationError } from "./errors";
-import {
-	collectFlowMembers,
-	FLOW_SOURCE_REASON,
-	holdsSourceText,
-	isFlowObject,
-} from "./utils/flowMembers";
+import { collectFlowMembers, isFlowObject } from "./utils/flowMembers";
 import {
 	findRepeatedIds,
 	type ObjectLocation,
@@ -20,14 +15,8 @@ import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import type { ObjectRecord } from "../model/objects/base/ObjectRecord";
 import type { DocDefinitions } from "../plugin/DocDefinitions";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
-import { isFigureDoc } from "../rules/flow/flowPlacement";
-import { readFlowFrame } from "../rules/flow/readFlowFrame";
-import { calcObjectRotatedBounds } from "../rules/geometry/calcObjectRotatedBounds";
-import {
-	roundObjectPlace,
-	translateObject,
-} from "../rules/geometry/translateObject";
-import { roundDocCoordinate } from "../rules/rounding/roundDocNumbers";
+import { isFigureDoc, isFlowChildType } from "../rules/flow/flowPlacement";
+import { getObjectBounds } from "../rules/geometry/objectBounds";
 import { readChildren } from "../rules/tree/readChildren";
 
 /** How many characters of a child's text {@link getFlowOutline} reports before cutting it. */
@@ -69,27 +58,23 @@ const requireFlowIndex = (
 };
 
 /**
- * Put objects into a flow, or move a flow's children to another place in it, mutating
- * `doc` in place. They go in together, in the order given, from `index` on.
- *
- * An object from outside the flow — the root, or another flow — is moved across, with
- * what it holds, so its box (measured with its rotation applied, as the flow stacks it)
- * starts at the flow's inner left edge; one already in the flow keeps its x. No y is
- * written, and the flow is not laid out: the host's layoutFlows stacks them.
+ * Put texts and figures into a flow, or move a flow's children to another place in
+ * it, mutating `doc` in place. They go in together, in the order given, from `index`
+ * on. Nothing is moved on the canvas here: the host's layoutFlows puts each at the
+ * inner left edge and stacks them, a figure taking what it holds along.
  *
  * @param doc - Mutated in place
  * @param flowId - The flow to put them in; must exist and be a flow
  * @param ids - The objects, in the order they are to be stacked in, each at most once.
- *   Each sits at the root, directly in this flow or directly in another; a connector, a
- *   flow, an object a group or a figure holds, one holding a body drawn from source at
- *   any depth outside a figure, and one from outside this flow with no box to stack it
- *   by (a type this instance does not know) are refused. A figure sits at the root only
- *   on its way into a flow, made there by addObject. An empty list moves nothing
+ *   Each is a text or a figure sitting at the root, directly in this flow or directly
+ *   in another. Any other type — a connector, a flow, a shape, a group — is refused,
+ *   since a flow holds texts and figures alone, and so is a text a group or a figure
+ *   holds. A figure sits at the root only on its way into a flow, made there by
+ *   addObject. An empty list moves nothing
  * @param index - Where the first of them goes, 0 being the top, counted among the flow's
  *   children once the ones named here are taken out of it; undefined puts them after
  *   the last
- * @param definitions - Type table the boxes and `features.children` / `features.text` are
- *   read from
+ * @param definitions - Type table `features.children` is read from
  * @throws {@link DocOperationError} before anything moves: for a flow id that is missing
  *   or not a flow, a repeated id, an id that is missing, each refusal above, and an index
  *   that is not a whole number from 0 to the number of children the flow keeps
@@ -116,6 +101,10 @@ export const placeInFlow = (
 		idsWhere(({ object }) => isFlowObject(object, definitions)),
 		"is a flow, which sits at the root and cannot be stacked in a flow",
 	);
+	rejectIds(
+		idsWhere(({ object }) => !isFlowChildType(object)),
+		"is neither a text nor a figure, and a flow holds nothing else directly: put it in a figure (place_in_figure, or an add_objects entry's figureId)",
+	);
 	const flowMembers = collectFlowMembers(doc, definitions);
 	const isNested = ({ object, siblings }: ObjectLocation): boolean =>
 		siblings !== doc.root && !flowMembers.childIds.has(object.id);
@@ -123,27 +112,13 @@ export const placeInFlow = (
 		idsWhere(
 			(location) =>
 				isNested(location) &&
-				flowMembers.figureMemberIds.has(location.object.id),
+				flowMembers.figureByContentId.has(location.object.id),
 		),
-		"sits in a figure, whose shapes stay in it",
+		"sits in a figure: take it out with remove_from_figure first",
 	);
 	rejectIds(
 		idsWhere(isNested),
 		"sits in a group: take it out of the group first",
-	);
-	rejectIds(
-		idsWhere(({ object }) => holdsSourceText(object, definitions)),
-		FLOW_SOURCE_REASON,
-	);
-	const arrivals = locations
-		.filter(({ siblings }) => siblings !== flow.children)
-		.map(({ object }) => ({
-			object,
-			box: calcObjectRotatedBounds(object, definitions),
-		}));
-	rejectIds(
-		arrivals.filter(({ box }) => box === null).map(({ object }) => object.id),
-		"has no box a flow could stack it by",
 	);
 	const movedObjects = new Set<ObjectDoc>(
 		locations.map(({ object }) => object),
@@ -153,17 +128,6 @@ export const placeInFlow = (
 		flow.children.filter((child) => !movedObjects.has(child)).length,
 	);
 
-	const frame = readFlowFrame(flow.object);
-	const innerLeft = frame.x + frame.padding;
-	for (const { object, box } of arrivals) {
-		translateObject(
-			object,
-			roundDocCoordinate(innerLeft - (box as Rect).x),
-			0,
-			definitions,
-		);
-		roundObjectPlace(object, definitions);
-	}
 	// Spliced by identity, since taking one out shifts the others' indexes.
 	for (const { object, siblings } of locations) {
 		siblings.splice(siblings.indexOf(object), 1);
@@ -186,9 +150,9 @@ export const placeInFlow = (
  * flow draws it.
  *
  * @param doc - Mutated in place
- * @param ids - A flow's own children, each at most once; they may come from different
- *   flows. What a group in a flow holds is no flow's child, and leaves its group with
- *   removeObjectsFromGroup instead. A figure is refused, sitting nowhere but in a flow.
+ * @param ids - A flow's own texts, each at most once; they may come from different
+ *   flows. What a figure holds is no flow's child, and leaves its figure with
+ *   removeFromFigure instead. A figure is refused, sitting nowhere but in a flow.
  *   An empty list moves nothing
  * @param definitions - Type table `features.children` is read from
  * @throws {@link DocOperationError} before anything moves: for a repeated id, an id that is
@@ -204,7 +168,7 @@ export const removeFromFlow = (
 	const flowChildIds = collectFlowMembers(doc, definitions).childIds;
 	rejectIds(
 		ids.filter((id) => !flowChildIds.has(id)),
-		"is not a flow's own child, so there is no flow to take it out of; what a group holds leaves its group instead",
+		"is not a flow's own child, so there is no flow to take it out of; what a figure holds leaves it with remove_from_figure, and what a group holds with remove_from_group",
 	);
 	rejectIds(
 		locations
@@ -222,20 +186,21 @@ export const removeFromFlow = (
 export type FlowChildSummary = {
 	/** The child's id. */
 	id: string;
-	/** Its type name, as `addObject` takes it. */
+	/** Its type name, as `addObject` takes it: `"text"` or `"figure"`. */
 	type: string;
-	/**
-	 * The box the flow stacks it by, in world px, its rotation applied; null for a type
-	 * this instance does not know, which the flow stacks as taking no room.
-	 */
-	bounds: Rect | null;
+	/** The box the flow stacks it by, in world px. */
+	bounds: Rect;
 	/**
 	 * The start of its text as plain characters, as `getText` reads it: the first
 	 * {@link FLOW_OUTLINE_TEXT_LENGTH} characters, followed by "…" when there are more.
-	 * Null for a type holding no text
-	 * (a group included) and one this instance does not know.
+	 * Null for a figure, which holds no text of its own.
 	 */
 	text: string | null;
+	/**
+	 * For a figure, the ids of what it holds directly, in drawing order (back to front);
+	 * a group among them stands for what it holds. Absent for a text.
+	 */
+	memberIds?: string[];
 };
 
 /** The first {@link FLOW_OUTLINE_TEXT_LENGTH} characters of `text`, "…" marking a cut. */
@@ -248,7 +213,8 @@ const cutOutlineText = (text: string): string => {
 
 /**
  * Read what a flow stacks, top to bottom: the outline to find the paragraph or figure to
- * change in a long column without reading the whole document.
+ * change in a long column without reading the whole document, and, for a figure, the
+ * ids of what it holds to reach them by.
  *
  * Expects a document laid out (layoutFlows), as a host reads one: the boxes are the
  * places the document holds.
@@ -257,8 +223,7 @@ const cutOutlineText = (text: string): string => {
  * @param flowId - The flow to read; must exist and be a flow
  * @param definitions - Type table the boxes and `features.text` are read from. Measures
  *   text, so a text measurement must have been offered where the flow holds any
- * @returns One summary per direct child, top first; what a group holds is left out, the
- *   group standing for it. Empty for a flow holding nothing
+ * @returns One summary per direct child, top first. Empty for a flow holding nothing
  * @throws {@link DocOperationError} when the id is missing or is not a flow
  */
 export const getFlowOutline = (
@@ -268,13 +233,21 @@ export const getFlowOutline = (
 ): FlowChildSummary[] =>
 	requireFlow(doc, flowId, definitions).children.map((child) => {
 		const object = child as ObjectRecord;
-		const text = definitions.has(object.type)
-			? readObjectText(object, definitions)
-			: null;
+		const bounds = getObjectBounds(object, definitions) as Rect;
+		if (isFigureDoc(object)) {
+			return {
+				id: object.id,
+				type: object.type,
+				bounds,
+				text: null,
+				memberIds: readChildren(object, definitions).map(({ id }) => id),
+			};
+		}
+		const text = readObjectText(object, definitions);
 		return {
 			id: object.id,
 			type: object.type,
-			bounds: calcObjectRotatedBounds(object, definitions),
+			bounds,
 			text: text === null ? null : cutOutlineText(text),
 		};
 	});
