@@ -18,6 +18,7 @@ import {
 import type { Dimensions } from "@jiscribe/geometry";
 
 import type { CanvasRegistries } from "./CanvasRegistries";
+import { offersAutoHeightSwitch } from "./offersAutoHeightSwitch";
 import { defineObject } from "../../plugin/ObjectTypeDefinition";
 import type {
 	AnyObjectTypeDefinition,
@@ -688,7 +689,7 @@ export const applyObjectDefinition = (
 		...definition.styleEntries,
 	});
 	const mayLeaveHeightOut = supportsAutoHeight(definition);
-	if (mayLeaveHeightOut) {
+	if (offersAutoHeightSwitch(definition)) {
 		registries.objectAutoHeight.register(type);
 	}
 	if (definition.layoutContainer) {

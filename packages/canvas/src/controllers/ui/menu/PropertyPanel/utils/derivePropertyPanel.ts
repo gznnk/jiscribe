@@ -1,8 +1,7 @@
-import { supportsAutoHeight } from "@jiscribe/doc";
-
 import { appendPropertyPanelItems } from "./appendPropertyPanelItems";
 import { createDefaultPropertyPanel } from "./createDefaultPropertyPanel";
 import type { AnyObjectTypeDefinition } from "../../../../../plugin/ObjectTypeDefinition";
+import { offersAutoHeightSwitch } from "../../../../registries/offersAutoHeightSwitch";
 import { PROPERTY_PANEL_SECTIONS } from "../propertyPanelSections";
 import type { PropertyPanelSection } from "../PropertyPanelTypes";
 
@@ -19,8 +18,9 @@ import type { PropertyPanelSection } from "../PropertyPanelTypes";
  * sit beside the properties it belongs with without endangering them.
  *
  * Appended after whichever sections were chosen, declared or derived, so a type
- * stating its own sidebar still gets them. The auto-height verdict needs the
- * whole definition besides, which `createDefaultPropertyPanel` does not see.
+ * stating its own sidebar still gets them. The auto-height verdict
+ * (offersAutoHeightSwitch) needs the whole definition besides, which
+ * `createDefaultPropertyPanel` does not see.
  *
  * @param definition - The type's UI definition; `propertyPanel` and `features` decide the sections, the rest only through the auto-height predicate
  * @returns The sections in display order, auto-height appended before the vertical basis
@@ -30,7 +30,7 @@ export const derivePropertyPanel = (
 ): PropertyPanelSection[] => {
 	let sections =
 		definition.propertyPanel ?? createDefaultPropertyPanel(definition.features);
-	if (supportsAutoHeight(definition)) {
+	if (offersAutoHeightSwitch(definition)) {
 		sections = appendPropertyPanelItems(
 			sections,
 			PROPERTY_PANEL_SECTIONS.layout,
