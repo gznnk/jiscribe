@@ -41,6 +41,7 @@ const mountOverlaySvg = (
 		foreignObject.setAttribute("data-canvas-export", "html");
 	}
 	const wrapper = document.createElementNS(XHTML_NS, "div");
+	wrapper.setAttribute("style", "align-items: center");
 	const content = document.createElementNS(XHTML_NS, "div");
 	const table = document.createElementNS(XHTML_NS, "table");
 	table.setAttribute("class", "md-table");

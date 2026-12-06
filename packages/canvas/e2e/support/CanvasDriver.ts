@@ -1091,16 +1091,17 @@ export class CanvasDriver {
 	}
 
 	/**
-	 * Vertical alignment of the editor being edited, derived from the flex wrapper's computed
-	 * align-items.
+	 * Vertical alignment of the editor being edited, derived from the align-items its flex
+	 * wrapper was given. Read as written: the computed name differs between browsers (see
+	 * foreignObjectToSvgText).
 	 */
 	async textEditorVerticalAlign(): Promise<"top" | "middle" | "bottom" | null> {
 		return this.page.evaluate((sel) => {
-			const wrapper = document.querySelector(sel);
+			const wrapper = document.querySelector<HTMLElement>(sel);
 			if (!wrapper) {
 				return null;
 			}
-			const align = getComputedStyle(wrapper).alignItems;
+			const align = wrapper.style.alignItems;
 			if (align === "flex-start") {
 				return "top";
 			}
@@ -1793,7 +1794,8 @@ export class CanvasDriver {
 				fontStyle: textStyle.fontStyle,
 				textDecoration: textStyle.textDecorationLine,
 				textAlign: textStyle.textAlign,
-				verticalAlign: getComputedStyle(wrapper).alignItems,
+				// As written, not as computed (see textEditorVerticalAlign).
+				verticalAlign: wrapper.style.alignItems,
 			};
 		}, id);
 	}

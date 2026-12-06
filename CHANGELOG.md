@@ -1067,6 +1067,19 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **An exported image keeps a text's vertical alignment in every browser.** The
+  export read `verticalAlign` back off the computed `align-items` of the text's
+  box and knew it only as `flex-start` / `flex-end`; Chrome 158 computes those
+  to `flow-start` / `flow-end`, so text aligned to the top or the bottom was
+  exported in the middle. It is now read as the canvas wrote it.
+- **An exported image keeps the spaces a line opens with.** The `<text>` an
+  export draws a text box as left whitespace to SVG's default, which drops the
+  spaces at the start and end of a line and folds a run of them into one, while
+  the line stayed pinned to the width measured with them — so an indented line
+  (code, JSON) lost its indent and had its glyphs stretched over the gap, and
+  letters spaced apart with two spaces closed up. The text now carries
+  `xml:space="preserve"`. This reaches PNG and SVG export and the CLI's
+  `render`.
 - **A paste whose objects do not form a tree is refused.** The pasted objects
   must now form a forest whose roots are the ones the clipboard names, each
   named once: every other object listed by exactly one parent, once, with no
