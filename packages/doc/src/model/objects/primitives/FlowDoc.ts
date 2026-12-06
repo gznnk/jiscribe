@@ -59,14 +59,10 @@ export const FLOW_EXTRA_KEYS = [
 	"children",
 ] as const satisfies readonly (keyof FlowDoc)[];
 
-/** `width` a flow is created at when none is given (FlowObjectFactory), in px. */
-export const FLOW_CREATED_WIDTH = 720;
-
 /**
  * What a flow's style falls back to (ObjectDocDefinition.defaults): no border, so a
  * flow stating no `stroke` draws none rather than the shared `"auto"` ink. Not a
- * creation template: FlowObjectFactory writes no style, and a flow it creates falls
- * back to these.
+ * creation template, nothing creating a flow from it.
  */
 export const FLOW_DOC_DEFAULTS = {
 	type: "flow",

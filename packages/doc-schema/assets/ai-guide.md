@@ -1,4 +1,4 @@
-<!-- jiscribe guide 0.12.2+845c9952 -->
+<!-- jiscribe guide 0.12.2+c79c5f02 -->
 
 # Jiscribe AI Authoring Guide
 
@@ -167,26 +167,11 @@ longer) the ones after it move down. Each paragraph is a `text`, a table is a
   its `width` set for you, and never turned.
 - These worked-out values are written into the file and worked out again
   whenever it is read. Moving a child changes its `x` alone; aligning,
-  distributing or laying out what a flow holds is refused, and so is turning or
-  resizing a `text` in it, or setting through `set_extra_props` a value the flow
-  works out (its `height`, a `text`'s `width` or `textLayout`). Resize a flow by
-  its `width`; move it and its children move with it.
-- Make one with `add_objects` (`type: "flow"`, a `width`, no `height`). Give
-  an entry `flow: { flowId, index }` to create it straight into a flow (no
-  `x` / `y` needed), move objects in or to another place with `place_in_flow`,
-  and take them out with `remove_from_flow`, which leaves them where they lie.
-  Whatever comes in from outside lands at the inner left edge. `index` counts
-  from 0 at the top, once the moved objects are out of the flow.
-- The order of a flow's own children changes through those two tools alone:
-  restacking, grouping and ungrouping them is refused. Build a figure as a
-  group at the top level, then put the group in. Inside a figure, objects group,
-  ungroup and come in from the top level as anywhere; one taken out of the
-  figure goes to the top level, where it lies. A figure in a flow lies where the
-  flow put it, so read its box from `get_flow_outline` before adding to it by
-  coordinates.
-- `get_flow_outline` lists the children top to bottom with their boxes and the
-  start of their text, which is how to find the paragraph to change in a long
-  column.
+  distributing, laying out, restacking or regrouping what a flow holds is
+  refused, and so is turning or resizing a `text` in it, or setting through
+  `set_extra_props` a value the flow works out (its `height`, a `text`'s
+  `width` or `textLayout`). Resize a flow by its `width`; move it and its
+  children move with it.
 - A flow sits at the top level only. Its children may be anything but a
   connector, another flow or a `markdown` card, at any depth. A connector may
   run to a child, never to the flow itself.

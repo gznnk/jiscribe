@@ -3,7 +3,6 @@ import { calcEllipseTextRegion } from "./ellipse/calcEllipseTextRegion";
 import { EllipseObjectFactory } from "./ellipse/EllipseObjectFactory";
 import { validateEllipseDoc } from "./ellipse/validateEllipseDoc";
 import { calcFlowDocBounds } from "./flow/calcFlowDocBounds";
-import { FlowObjectFactory } from "./flow/FlowObjectFactory";
 import { validateFlowDoc } from "./flow/validateFlowDoc";
 import { validateGroupDoc } from "./group/validateGroupDoc";
 import { validateImageDoc } from "./image/validateImageDoc";
@@ -74,8 +73,8 @@ import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextReg
  *
  * When adding a new built-in type, add its entry here (otherwise parse-time
  * structure validation and connectability checks report it as unknown). `factory`
- * is present only for types created programmatically (group / connector / svg /
- * image have none).
+ * is present only for types created programmatically (group / flow / connector /
+ * svg / image have none).
  *
  * `textRegion` is declared by every type that holds text: it is what a headless
  * overflow check measures against (`@jiscribe/doc-tools`), and the UI table
@@ -95,7 +94,7 @@ import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextReg
  * `defaults` is declared past that whenever the type has creation defaults to
  * state at all, the draw-time style registries reading the very same field
  * (ObjectShapeStyleDefaultsRegistry); only group, svg and image leave it out. A
- * flow's holds its style fallback alone (no border), its factory writing no style.
+ * flow's holds its style fallback alone (no border), nothing creating one.
  */
 export const builtinObjectDocDefinitions = {
 	rect: {
@@ -142,7 +141,6 @@ export const builtinObjectDocDefinitions = {
 		features: FlowFeatures,
 		validateDoc: validateFlowDoc,
 		extraKeys: FLOW_EXTRA_KEYS,
-		factory: FlowObjectFactory,
 		defaults: FLOW_DOC_DEFAULTS,
 		bounds: calcFlowDocBounds,
 		summary: "column stacking a document body top to bottom",

@@ -9,7 +9,7 @@ import {
 } from "../../rules/flow/flowPlacement";
 import { holdsChildren } from "../../rules/tree/holdsChildren";
 import { readChildren } from "../../rules/tree/readChildren";
-import { DocOperationError, FlowOrderKeptError } from "../errors";
+import { DocOperationError } from "../errors";
 
 /** The objects the flows of a document hold, by id. */
 export type FlowMembers = {
@@ -19,12 +19,6 @@ export type FlowMembers = {
 	parentByChildId: ReadonlyMap<string, ObjectRecord>;
 	/** Everything below a flow, its direct children included. */
 	memberIds: ReadonlySet<string>;
-	/**
-	 * For everything below a flow, the flow's direct child it is or sits inside: a
-	 * direct child maps to itself, and what a group in a flow holds, at any depth, to
-	 * that group. An id below no flow has no entry.
-	 */
-	childIdByMemberId: ReadonlyMap<string, string>;
 };
 
 /**
@@ -49,84 +43,33 @@ export const collectFlowMembers = (
 	const childIds = new Set<string>();
 	const parentByChildId = new Map<string, ObjectRecord>();
 	const memberIds = new Set<string>();
-	const childIdByMemberId = new Map<string, string>();
 	for (const object of doc.root as ObjectRecord[]) {
 		if (!isFlowObject(object, definitions)) {
 			continue;
 		}
-		for (const child of readChildren(object, definitions)) {
+		const children = readChildren(object, definitions);
+		for (const child of children) {
 			childIds.add(child.id);
 			parentByChildId.set(child.id, object);
-			visitObjects(
-				[child],
-				({ id }) => {
-					memberIds.add(id);
-					childIdByMemberId.set(id, child.id);
-				},
-				definitions,
-			);
 		}
+		visitObjects(
+			children,
+			({ id }) => {
+				memberIds.add(id);
+			},
+			definitions,
+		);
 	}
-	return { childIds, parentByChildId, memberIds, childIdByMemberId };
+	return { childIds, parentByChildId, memberIds };
 };
 
 /** Why an op that moves or restacks objects among their siblings refuses a flow's child. */
 export const FLOW_CHILD_REASON =
 	"sits in a flow, which places its children itself; move the flow, or change what a child holds";
 
-/**
- * Why a grouping op refuses to move an object a group in a flow holds anywhere but
- * into a group inside that same group.
- */
+/** Why an op that changes which object holds which refuses an object in a flow. */
 export const FLOW_MEMBER_REASON =
-	"sits in a group a flow holds, and goes into no group but one inside that same group: take it out of its groups to the root first";
-
-/** Why an object holding a body drawn from source cannot go into a flow, at any depth. */
-export const FLOW_SOURCE_REASON =
-	"holds a body drawn from source, whose height a flow cannot measure to stack it, so it cannot go into a flow at any depth";
-
-/**
- * Whether `object` or anything it holds draws its body from source
- * (`features.text: "source"`), which no flow may hold at any depth (checkStructure).
- *
- * @param object - The object asked about; what it holds is walked through `definitions`
- * @param definitions - Type table `features.text` and `features.children` are read from; a type it does not know holds no source
- */
-export const holdsSourceText = (
-	object: ObjectRecord,
-	definitions: DocDefinitions,
-): boolean => {
-	let isFound = false;
-	visitObjects(
-		[object],
-		({ type }) => {
-			isFound ||= definitions.get(type)?.features.text === "source";
-		},
-		definitions,
-	);
-	return isFound;
-};
-
-/**
- * Refuse the ids among `ids` that a flow holds directly, for an op that would change
- * the order the flow stacks them in: restacking, grouping or ungrouping them. One
- * {@link FlowOrderKeptError} names all of them.
- *
- * @param ids - Ids the caller named; repeats are named once
- * @param members - What the document's flows hold (collectFlowMembers)
- */
-export const rejectFlowOrderChange = (
-	ids: readonly string[],
-	members: FlowMembers,
-): void => {
-	const childIds = [...new Set(ids.filter((id) => members.childIds.has(id)))];
-	if (childIds.length > 0) {
-		throw new FlowOrderKeptError(
-			`${childIds.join(", ")}: sits directly in a flow, whose order is the order it stacks its children in; restacking, grouping and ungrouping do not change it`,
-			childIds,
-		);
-	}
-};
+	"sits in a flow, whose children cannot be regrouped or taken out yet";
 
 /**
  * Refuse the ids among `ids` that a flow holds directly, with one message naming all

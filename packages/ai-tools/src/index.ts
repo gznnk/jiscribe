@@ -14,7 +14,6 @@ export {
 	type AiDistributeAxis,
 	type AiDocOp,
 	type AiFitTarget,
-	type AiFlowPlacement,
 	type AiHandleOp,
 	type AiHeightMode,
 	type AiNewObject,

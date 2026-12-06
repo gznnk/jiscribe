@@ -5,7 +5,6 @@ import { extractShapeStyleDefaults } from "../../../../rules/style/extractShapeS
 import { resolveShapeStyle } from "../../../../rules/style/shapeStyleFallback";
 import { builtinObjectDocDefinitions } from "../../builtinObjectDocDefinitions";
 import { calcFlowDocBounds } from "../calcFlowDocBounds";
-import { FlowObjectFactory } from "../FlowObjectFactory";
 import { validateFlowDoc } from "../validateFlowDoc";
 
 const validFlow = { x: 0, y: 0, width: 400, children: [] };
@@ -76,15 +75,6 @@ describe("the flow's style defaults", () => {
 		expect(resolveShapeStyle({ stroke: "#999999" }, flowDefaults).stroke).toBe(
 			"#999999",
 		);
-	});
-
-	it("leave a flow the factory creates with no border", () => {
-		const created: Record<string, unknown> = FlowObjectFactory.createDoc({
-			x: 0,
-			y: 0,
-		});
-		expect(created).not.toHaveProperty("stroke");
-		expect(resolveShapeStyle(created, flowDefaults).stroke).toBe("transparent");
 	});
 });
 

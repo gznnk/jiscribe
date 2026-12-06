@@ -2,16 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
-import { createDocOps } from "../createDocOps";
-import { DocOperationError, FlowOrderKeptError } from "../errors";
-import {
-	docOps,
-	docWithUnknownObject,
-	expectValid,
-	readObject,
-	rootIds,
-} from "./support/docFixtures";
-import { sourceBodyDefinition } from "./support/pluginFixtures";
+import { DocOperationError } from "../errors";
+import { docOps, expectValid, readObject } from "./support/docFixtures";
 
 // Room inside the default padding (24): x from 124 to 476; content from y 74.
 const INNER_LEFT = 124;
@@ -206,12 +198,9 @@ describe("a flow under the existing ops", () => {
 			() => docOps.layoutObjects(doc, ["outside", "a"]),
 			/^a: sits in a flow/,
 		);
-		expect(() => docOps.reorderObjects(doc, ["box"], "front")).toThrow(
-			FlowOrderKeptError,
-		);
 		expectRefused(
 			() => docOps.reorderObjects(doc, ["box"], "front"),
-			/^box: sits directly in a flow, whose order is the order it stacks its children in/,
+			/^box: sits in a flow/,
 		);
 		expect(JSON.stringify(doc)).toBe(json);
 	});
@@ -241,6 +230,70 @@ describe("a flow under the existing ops", () => {
 		expect(
 			docOps.routeConnectors(doc, undefined).keptConnectorIdsByReason,
 		).toEqual({ flowEnd: ["link"] });
+	});
+
+	it("refuses every grouping that would take a flow or what it holds", () => {
+		const doc = flowDoc();
+		const json = JSON.stringify(doc);
+
+		expectRefused(
+			() => docOps.groupObjects(doc, ["outside", "flow-1"]),
+			/^flow-1: is a flow, which sits at the root/,
+		);
+		expectRefused(
+			() => docOps.groupObjects(doc, ["box", "para"]),
+			/^box, para: sits in a flow/,
+		);
+		expectRefused(
+			() => docOps.addObjectsToGroup(doc, "figure", ["outside"]),
+			/^figure: sits in a flow/,
+		);
+		expectRefused(
+			() => docOps.addObjectsToGroup(doc, "flow-1", ["outside"]),
+			/flow-1 is "flow", not a group/,
+		);
+		expectRefused(
+			() => docOps.removeObjectsFromGroup(doc, ["a"]),
+			/^a: sits in a flow/,
+		);
+		expectRefused(
+			() => docOps.dissolveGroup(doc, "figure"),
+			/^figure: sits in a flow/,
+		);
+		expectRefused(
+			() => docOps.dissolveGroups(doc, ["figure"]),
+			/figure: sits in a flow/,
+		);
+		expectRefused(
+			() => docOps.findObjects(doc, { inGroup: "flow-1" }),
+			/flow-1 is "flow", not a group/,
+		);
+		expect(JSON.stringify(doc)).toBe(json);
+	});
+
+	it("refuses to put a flow or what it holds into a group outside it", () => {
+		const doc = flowDoc();
+		docOps.addObjects(doc, [
+			{ type: "rect", x: 700, y: 0, width: 10, height: 10 },
+			{ type: "rect", x: 720, y: 0, width: 10, height: 10 },
+		]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+
+		expectRefused(
+			() => docOps.addObjectsToGroup(doc, groupId, ["flow-1"]),
+			/^flow-1: is a flow/,
+		);
+		expectRefused(
+			() => docOps.addObjectsToGroup(doc, groupId, ["box"]),
+			/^box: sits in a flow/,
+		);
+		const json = JSON.stringify(doc);
+		// Checked before any group is broken up, so the group outside stays whole
+		expectRefused(
+			() => docOps.dissolveGroups(doc, [groupId, "figure"]),
+			/figure: sits in a flow/,
+		);
+		expect(JSON.stringify(doc)).toBe(json);
 	});
 
 	it("refuses to set through extra props what a flow works out, and sets the rest", () => {
@@ -305,531 +358,5 @@ describe("a flow under the existing ops", () => {
 
 		expect(result.cascadedIds).toEqual(["link"]);
 		expect(doc.root.map(({ id }) => id)).toEqual(["outside"]);
-	});
-});
-
-/**
- * Two flows, laid out. At the root: a rect, a group of two rects, a polyline, a rect
- * turned a quarter, and a connector from the root rect to `box`. `flow-1` at (100, 50)
- * holds a text, a rect, and a figure: a group of two rects and a group of two more.
- * `flow-2` at (100, 600) holds a rect and a group of two rects.
- */
-const twoFlowsDoc = (): CanvasDoc =>
-	docOps.layoutFlows({
-		version: 1,
-		root: [
-			{ id: "outside", type: "rect", x: 600, y: 0, width: 50, height: 50 },
-			{
-				id: "loose",
-				type: "group",
-				children: [
-					{ id: "la", type: "rect", x: 700, y: 0, width: 20, height: 20 },
-					{ id: "lb", type: "rect", x: 730, y: 0, width: 20, height: 20 },
-				],
-			},
-			{
-				id: "line",
-				type: "polyline",
-				points: [
-					{ x: 300, y: 500 },
-					{ x: 400, y: 520 },
-				],
-			},
-			{
-				id: "tilted",
-				type: "rect",
-				x: 800,
-				y: 0,
-				width: 100,
-				height: 40,
-				rotation: 90,
-			},
-			{
-				id: "flow-1",
-				type: "flow",
-				x: 100,
-				y: 50,
-				width: 400,
-				children: [
-					{ id: "para", type: "text", x: 0, y: 0, text: "Short." },
-					{ id: "box", type: "rect", x: 200, y: 0, width: 100, height: 60 },
-					{
-						id: "figure",
-						type: "group",
-						children: [
-							{ id: "a", type: "rect", x: 150, y: 0, width: 20, height: 20 },
-							{ id: "b", type: "rect", x: 180, y: 0, width: 20, height: 20 },
-							{
-								id: "inner",
-								type: "group",
-								children: [
-									{
-										id: "c",
-										type: "rect",
-										x: 150,
-										y: 30,
-										width: 20,
-										height: 20,
-									},
-									{
-										id: "d",
-										type: "rect",
-										x: 180,
-										y: 30,
-										width: 20,
-										height: 20,
-									},
-								],
-							},
-						],
-					},
-				],
-			},
-			{
-				id: "flow-2",
-				type: "flow",
-				x: 100,
-				y: 600,
-				width: 400,
-				children: [
-					{ id: "other", type: "rect", x: 130, y: 0, width: 50, height: 50 },
-					{
-						id: "figure-2",
-						type: "group",
-						children: [
-							{ id: "e", type: "rect", x: 130, y: 0, width: 20, height: 20 },
-							{ id: "f", type: "rect", x: 160, y: 0, width: 20, height: 20 },
-						],
-					},
-				],
-			},
-			{
-				id: "link",
-				type: "connector",
-				points: [],
-				source: { owner: { id: "outside" }, anchor: { kind: "center" } },
-				target: { owner: { id: "box" }, anchor: { kind: "center" } },
-			},
-		] as unknown as ObjectDoc[],
-	});
-
-/** The ids an object holding children holds directly, in order. */
-const childIdsOf = (doc: CanvasDoc, id: string): string[] =>
-	(readObject(doc, id).children as ObjectDoc[]).map((child) => child.id);
-
-/** Run `run` expecting a refusal, and check the document was left exactly as it was. */
-const expectRefusedUnchanged = (
-	doc: CanvasDoc,
-	run: () => unknown,
-	message: RegExp,
-): void => {
-	const json = JSON.stringify(doc);
-	expectRefused(run, message);
-	expect(JSON.stringify(doc)).toBe(json);
-};
-
-describe("placeInFlow", () => {
-	it("puts a root object in at the index, its box at the inner left, leaving y to the flow", () => {
-		const doc = twoFlowsDoc();
-
-		docOps.placeInFlow(doc, "flow-1", ["outside"], 1);
-
-		expect(childIdsOf(doc, "flow-1")).toEqual([
-			"para",
-			"outside",
-			"box",
-			"figure",
-		]);
-		expect(readObject(doc, "outside")).toMatchObject({ x: INNER_LEFT, y: 0 });
-		const laidOut = docOps.layoutFlows(doc);
-		expect(readObject(laidOut, "outside").y).toBeGreaterThan(CONTENT_TOP);
-		expectValid(laidOut);
-	});
-
-	it("moves a group, a polyline and a turned shape across by the box the flow stacks them by", () => {
-		const doc = twoFlowsDoc();
-
-		docOps.placeInFlow(doc, "flow-1", ["loose", "line", "tilted"], undefined);
-
-		expect(childIdsOf(doc, "flow-1").slice(-3)).toEqual([
-			"loose",
-			"line",
-			"tilted",
-		]);
-		expect(readObject(doc, "la")).toMatchObject({ x: INNER_LEFT, y: 0 });
-		expect(readObject(doc, "lb")).toMatchObject({ x: INNER_LEFT + 30, y: 0 });
-		expect(readObject(doc, "line").points).toEqual([
-			{ x: INNER_LEFT, y: 500 },
-			{ x: INNER_LEFT + 100, y: 520 },
-		]);
-		// Turned a quarter, the 100 x 40 rect fills a box 40 wide, 30 right of its x.
-		expect(readObject(doc, "tilted")).toMatchObject({ x: INNER_LEFT - 30 });
-		expect(docOps.getFlowOutline(doc, "flow-1").at(-1)?.bounds?.x).toBe(
-			INNER_LEFT,
-		);
-		expectValid(docOps.layoutFlows(doc));
-	});
-
-	it("counts the index among the children left once the named ones are out", () => {
-		const forward = twoFlowsDoc();
-		docOps.placeInFlow(forward, "flow-1", ["para"], 1);
-		expect(childIdsOf(forward, "flow-1")).toEqual(["box", "para", "figure"]);
-
-		const back = twoFlowsDoc();
-		docOps.placeInFlow(back, "flow-1", ["figure"], 0);
-		expect(childIdsOf(back, "flow-1")).toEqual(["figure", "para", "box"]);
-
-		const several = twoFlowsDoc();
-		docOps.placeInFlow(several, "flow-1", ["figure", "para"], 1);
-		expect(childIdsOf(several, "flow-1")).toEqual(["box", "figure", "para"]);
-
-		expectRefusedUnchanged(
-			several,
-			() => docOps.placeInFlow(several, "flow-1", ["para"], 3),
-			/^index must be a whole number from 0 to 2, got 3$/,
-		);
-	});
-
-	it("keeps the x of a child moved within its flow", () => {
-		const doc = twoFlowsDoc();
-		const boxX = readObject(doc, "box").x;
-		const aX = readObject(doc, "a").x;
-
-		docOps.placeInFlow(doc, "flow-1", ["figure", "box"], 0);
-
-		expect(readObject(doc, "box").x).toBe(boxX);
-		expect(readObject(doc, "a").x).toBe(aX);
-	});
-
-	it("moves a child of another flow across, to the inner left of the one it joins", () => {
-		const doc = twoFlowsDoc();
-		docOps.translateObjects(doc, ["flow-1"], 50, 0);
-
-		docOps.placeInFlow(doc, "flow-1", ["other", "figure-2"], undefined);
-
-		expect(childIdsOf(doc, "flow-2")).toEqual([]);
-		expect(childIdsOf(doc, "flow-1").slice(-2)).toEqual(["other", "figure-2"]);
-		expect(readObject(doc, "other").x).toBe(INNER_LEFT + 50);
-		expect(readObject(doc, "e").x).toBe(INNER_LEFT + 50);
-		expectValid(docOps.layoutFlows(doc));
-	});
-
-	it("moves nothing for an empty list, and checks the index all the same", () => {
-		const doc = twoFlowsDoc();
-		const json = JSON.stringify(doc);
-
-		docOps.placeInFlow(doc, "flow-1", [], 3);
-
-		expect(JSON.stringify(doc)).toBe(json);
-		expectRefusedUnchanged(
-			doc,
-			() => docOps.placeInFlow(doc, "flow-1", [], 4),
-			/^index must be a whole number from 0 to 3, got 4$/,
-		);
-	});
-
-	it("refuses what a flow cannot stack, before anything moves", () => {
-		const doc = twoFlowsDoc();
-		const place = (ids: string[], index?: number) => () =>
-			docOps.placeInFlow(doc, "flow-1", ids, index);
-
-		expectRefusedUnchanged(
-			doc,
-			() => docOps.placeInFlow(doc, "box", ["outside"], undefined),
-			/^box is "rect", not a flow$/,
-		);
-		expectRefusedUnchanged(
-			doc,
-			place(["outside", "line", "outside"]),
-			/^outside: given more than once$/,
-		);
-		expectRefusedUnchanged(
-			doc,
-			place(["outside", "nope"]),
-			/^object not found: nope$/,
-		);
-		expectRefusedUnchanged(
-			doc,
-			place(["link"]),
-			/^link: a connector follows the objects it joins and cannot be stacked in a flow$/,
-		);
-		expectRefusedUnchanged(
-			doc,
-			place(["flow-2"]),
-			/^flow-2: is a flow, which sits at the root and cannot be stacked in a flow$/,
-		);
-		expectRefusedUnchanged(
-			doc,
-			place(["outside", "a", "la"]),
-			/^a, la: sits in a group: take it out of the group first$/,
-		);
-		expectRefusedUnchanged(
-			doc,
-			place(["outside"], 4),
-			/^index must be a whole number from 0 to 3, got 4$/,
-		);
-		expectRefusedUnchanged(
-			doc,
-			place(["outside"], 1.5),
-			/^index must be a whole number from 0 to 3, got 1.5$/,
-		);
-	});
-
-	it("refuses a body drawn from source at any depth, and an object with no box", () => {
-		const sourceOps = createDocOps({
-			plugins: [
-				{
-					id: "source-plugin",
-					objects: { "source-card": sourceBodyDefinition },
-				},
-			],
-		});
-		const doc = sourceOps.layoutFlows(twoFlowsDoc());
-		const [cardId, besideId] = sourceOps.addObjects(doc, [
-			{ type: "source-card", x: 0, y: 0 },
-			{ type: "rect", x: 300, y: 0, width: 10, height: 10 },
-		]);
-		const { groupId } = sourceOps.groupObjects(doc, [cardId, besideId]);
-		const [soloId] = sourceOps.addObjects(doc, [
-			{ type: "source-card", x: 0, y: 200 },
-		]);
-
-		expectRefusedUnchanged(
-			doc,
-			() => sourceOps.placeInFlow(doc, "flow-1", [soloId, groupId], undefined),
-			new RegExp(
-				`^${soloId}, ${groupId}: holds a body drawn from source, whose height a flow cannot measure to stack it`,
-			),
-		);
-
-		const unknownDoc = docWithUnknownObject();
-		unknownDoc.root.push({
-			id: "flow-9",
-			type: "flow",
-			x: 0,
-			y: 0,
-			width: 300,
-			children: [],
-		} as unknown as ObjectDoc);
-		expectRefusedUnchanged(
-			unknownDoc,
-			() => docOps.placeInFlow(unknownDoc, "flow-9", ["hexagram-1"], undefined),
-			/^hexagram-1: has no box a flow could stack it by$/,
-		);
-	});
-});
-
-describe("removeFromFlow", () => {
-	it("takes children out to the end of the root, each keeping its place", () => {
-		const doc = twoFlowsDoc();
-		const box = { ...readObject(doc, "box") };
-		const para = { ...readObject(doc, "para") };
-
-		docOps.removeFromFlow(doc, ["box", "para", "other"]);
-
-		expect(rootIds(doc).slice(-3)).toEqual(["box", "para", "other"]);
-		expect(childIdsOf(doc, "flow-1")).toEqual(["figure"]);
-		expect(childIdsOf(doc, "flow-2")).toEqual(["figure-2"]);
-		expect(readObject(doc, "box")).toEqual(box);
-		expect(readObject(doc, "para")).toEqual(para);
-		expect(para).toMatchObject({ textLayout: "block", width: 352 });
-
-		const laidOut = docOps.layoutFlows(doc);
-		expect(readObject(laidOut, "box")).toEqual(box);
-		expect(readObject(laidOut, "a").y).toBe(CONTENT_TOP);
-		expectValid(laidOut);
-	});
-
-	it("refuses what no flow holds directly, before anything moves", () => {
-		const doc = twoFlowsDoc();
-
-		expectRefusedUnchanged(
-			doc,
-			() => docOps.removeFromFlow(doc, ["box", "a", "outside"]),
-			/^a, outside: is not a flow's own child, so there is no flow to take it out of; what a group holds leaves its group instead$/,
-		);
-		expectRefusedUnchanged(
-			doc,
-			() => docOps.removeFromFlow(doc, ["box", "box"]),
-			/^box: given more than once$/,
-		);
-		expectRefusedUnchanged(
-			doc,
-			() => docOps.removeFromFlow(doc, ["box", "nope"]),
-			/^object not found: nope$/,
-		);
-	});
-});
-
-describe("getFlowOutline", () => {
-	it("reads a flow's direct children top to bottom, with their boxes and the start of their text", () => {
-		const doc = twoFlowsDoc();
-		docOps.setTexts(doc, [{ id: "box", text: "x".repeat(81) }]);
-
-		const outline = docOps.getFlowOutline(doc, "flow-1");
-
-		expect(outline.map(({ id, type }) => [id, type])).toEqual([
-			["para", "text"],
-			["box", "rect"],
-			["figure", "group"],
-		]);
-		expect(outline[0]).toMatchObject({
-			bounds: { x: INNER_LEFT, y: CONTENT_TOP },
-			text: "Short.",
-		});
-		expect(outline[1].text).toBe(`${"x".repeat(80)}…`);
-		expect(outline[2]).toMatchObject({
-			bounds: docOps.getObjectBounds(doc, "figure"),
-			text: null,
-		});
-	});
-
-	it("reads an empty flow as an empty list, and refuses an id that is not a flow", () => {
-		const doc = twoFlowsDoc();
-		docOps.removeFromFlow(doc, ["other", "figure-2"]);
-
-		expect(docOps.getFlowOutline(doc, "flow-2")).toEqual([]);
-		expectRefused(
-			() => docOps.getFlowOutline(doc, "figure"),
-			/^figure is "group", not a flow$/,
-		);
-		expectRefused(
-			() => docOps.getFlowOutline(doc, "nope"),
-			/^object not found: nope$/,
-		);
-	});
-});
-
-describe("grouping in a flow", () => {
-	it("refuses a grouping that would change a flow's order", () => {
-		const doc = twoFlowsDoc();
-
-		for (const run of [
-			() => docOps.groupObjects(doc, ["box", "para"]),
-			() => docOps.groupObjects(doc, ["box", "outside"]),
-			() => docOps.dissolveGroup(doc, "figure"),
-			() => docOps.addObjectsToGroup(doc, "figure", ["box"]),
-			() => docOps.addObjectsToGroup(doc, "figure", ["other"]),
-			() => docOps.addObjectsToGroup(doc, "loose", ["box"]),
-		]) {
-			expect(run).toThrow(FlowOrderKeptError);
-		}
-		expectRefusedUnchanged(
-			doc,
-			() => docOps.groupObjects(doc, ["box", "para"]),
-			/^box, para: sits directly in a flow, whose order is the order it stacks its children in; restacking, grouping and ungrouping do not change it$/,
-		);
-		expectRefusedUnchanged(
-			doc,
-			() => docOps.dissolveGroups(doc, ["inner", "figure"]),
-			/^ids\[1\] \(figure\): figure: sits directly in a flow/,
-		);
-		expectRefusedUnchanged(
-			doc,
-			() => docOps.groupObjects(doc, ["outside", "flow-1"]),
-			/^flow-1: is a flow, which sits at the root and cannot go into a group$/,
-		);
-		expectRefusedUnchanged(
-			doc,
-			() => docOps.addObjectsToGroup(doc, "flow-1", ["outside"]),
-			/^flow-1 is "flow", not a group$/,
-		);
-		expectRefusedUnchanged(
-			doc,
-			() => docOps.removeObjectsFromGroup(doc, ["box"]),
-			/^box: is not inside a group/,
-		);
-	});
-
-	it("groups and ungroups inside a flow's group, the flow's order unchanged", () => {
-		const doc = twoFlowsDoc();
-
-		const { groupId } = docOps.groupObjects(doc, ["a", "b"]);
-		expect(childIdsOf(doc, "figure")).toEqual([groupId, "inner"]);
-
-		docOps.dissolveGroups(doc, ["inner", groupId]);
-		expect(childIdsOf(doc, "figure")).toEqual(["a", "b", "c", "d"]);
-		expect(childIdsOf(doc, "flow-1")).toEqual(["para", "box", "figure"]);
-		expectValid(docOps.layoutFlows(doc));
-	});
-
-	it("takes a root object, or one a root group holds, into a flow's group where it lies", () => {
-		const doc = twoFlowsDoc();
-		const outside = { ...readObject(doc, "outside") };
-
-		docOps.addObjectsToGroup(doc, "figure", ["outside"]);
-		const { dissolvedGroupIds } = docOps.addObjectsToGroup(doc, "inner", [
-			"la",
-		]);
-
-		expect(childIdsOf(doc, "figure")).toEqual(["a", "b", "inner", "outside"]);
-		expect(childIdsOf(doc, "inner")).toEqual(["c", "d", "la"]);
-		expect(readObject(doc, "outside")).toEqual(outside);
-		expect(dissolvedGroupIds).toEqual(["loose"]);
-		expectValid(docOps.layoutFlows(doc));
-	});
-
-	it("moves between groups inside one flow's group, and nowhere else", () => {
-		const doc = twoFlowsDoc();
-
-		docOps.addObjectsToGroup(doc, "inner", ["a"]);
-		expect(childIdsOf(doc, "inner")).toEqual(["c", "d", "a"]);
-
-		expectRefusedUnchanged(
-			doc,
-			() => docOps.addObjectsToGroup(doc, "figure", ["e"]),
-			/^e: sits in a group a flow holds, and goes into no group but one inside that same group/,
-		);
-		expectRefusedUnchanged(
-			doc,
-			() => docOps.addObjectsToGroup(doc, "loose", ["c"]),
-			/^c: sits in a group a flow holds/,
-		);
-	});
-
-	it("refuses a body drawn from source going into a flow's group", () => {
-		const sourceOps = createDocOps({
-			plugins: [
-				{
-					id: "source-plugin",
-					objects: { "source-card": sourceBodyDefinition },
-				},
-			],
-		});
-		const doc = twoFlowsDoc();
-		const [cardId] = sourceOps.addObjects(doc, [
-			{ type: "source-card", x: 0, y: 0 },
-		]);
-
-		expectRefusedUnchanged(
-			doc,
-			() => sourceOps.addObjectsToGroup(doc, "inner", [cardId]),
-			new RegExp(`^${cardId}: holds a body drawn from source`),
-		);
-		sourceOps.addObjectsToGroup(doc, "loose", [cardId]);
-		expect(childIdsOf(doc, "loose")).toEqual(["la", "lb", cardId]);
-	});
-
-	it("takes what a flow's group holds out to the end of the root, where it lies", () => {
-		const doc = twoFlowsDoc();
-		const a = { ...readObject(doc, "a") };
-
-		const result = docOps.removeObjectsFromGroup(doc, ["b", "a"]);
-
-		expect(rootIds(doc).slice(-2)).toEqual(["b", "a"]);
-		expect(readObject(doc, "a")).toEqual(a);
-		// Left holding one group, the figure gives that group its place in the flow.
-		expect(result.dissolvedGroupIds).toEqual(["figure"]);
-		expect(childIdsOf(doc, "flow-1")).toEqual(["para", "box", "inner"]);
-		expectValid(docOps.layoutFlows(doc));
-	});
-
-	it("takes what a deeper group holds out to just after that group, inside the flow's group", () => {
-		const doc = twoFlowsDoc();
-
-		const result = docOps.removeObjectsFromGroup(doc, ["c"]);
-
-		expect(result.dissolvedGroupIds).toEqual(["inner"]);
-		expect(childIdsOf(doc, "figure")).toEqual(["a", "b", "d", "c"]);
 	});
 });

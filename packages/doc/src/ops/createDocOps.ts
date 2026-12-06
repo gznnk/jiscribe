@@ -29,12 +29,6 @@ import {
 import { deleteObjects, type DeleteObjectsResult } from "./delete";
 import { setExtraProps } from "./extraProps";
 import {
-	type FlowChildSummary,
-	getFlowOutline,
-	placeInFlow,
-	removeFromFlow,
-} from "./flow";
-import {
 	addObjectsToGroup,
 	type AddObjectsToGroupResult,
 	getGroupMembers,
@@ -304,9 +298,8 @@ export type DocOps = {
 	setPointsMany(doc: CanvasDoc, entries: readonly SetPointsEntry[]): void;
 	/**
 	 * Restack objects within the parent holding them, keeping their order relative to each other.
-	 * Throws `DocOperationError` naming every id that was not found, and
-	 * `FlowOrderKeptError` naming every id a flow holds directly (placeInFlow reorders
-	 * those).
+	 * Throws `DocOperationError` naming every id that was not found, and every id a flow
+	 * holds directly.
 	 */
 	reorderObjects(
 		doc: CanvasDoc,
@@ -441,15 +434,13 @@ export type DocOps = {
 	/**
 	 * Wrap sibling objects in a new group and return its id, with the groups the grouping
 	 * dissolved: a group whose every member is named is left holding only the new group.
-	 * Throws `DocOperationError` for fewer than 2 distinct ids, a connector, a flow, or
-	 * members of different parents, and `FlowOrderKeptError` for a flow's direct child;
-	 * what a group in a flow holds groups as anywhere else.
+	 * Throws `DocOperationError` for fewer than 2 distinct ids, a connector, a flow or an
+	 * object below one, or members of different parents.
 	 */
 	groupObjects(doc: CanvasDoc, ids: readonly string[]): GroupObjectsResult;
 	/**
 	 * Dissolve a group, putting its children back in its place and returning their ids.
-	 * Throws `DocOperationError` when the id is not a group, and `FlowOrderKeptError`
-	 * when a flow holds it directly; a group inside one dissolves.
+	 * Throws `DocOperationError` when the id is not a group or sits below a flow.
 	 */
 	dissolveGroup(doc: CanvasDoc, id: string): string[];
 	/**
@@ -460,11 +451,9 @@ export type DocOps = {
 	dissolveGroups(doc: CanvasDoc, ids: readonly string[]): string[];
 	/**
 	 * Move objects already in the doc into an existing group, returning the groups they
-	 * left empty and the groups they left with one member, which are dissolved. The group
-	 * may sit in a flow. Throws `DocOperationError` for a missing id, a connector, a flow,
-	 * an object a group in a flow holds going anywhere but a group inside that one, a body
-	 * drawn from source going into a flow, or a move that would put the group inside
-	 * itself, and `FlowOrderKeptError` for a flow's direct child.
+	 * left empty and the groups they left with one member, which are dissolved. Throws
+	 * `DocOperationError` for a missing id, a connector, a flow or an object below one, a
+	 * target below a flow, or a move that would put the group inside itself.
 	 */
 	addObjectsToGroup(
 		doc: CanvasDoc,
@@ -473,17 +462,17 @@ export type DocOps = {
 	): AddObjectsToGroupResult;
 	/**
 	 * Take objects out of the group holding them, dropping a group left with nothing and
-	 * dissolving one left with a single member. Each lands right after its group, or at
-	 * the end of the root when that group is a flow's direct child; nothing moves on the
-	 * canvas. Throws `DocOperationError` for a missing id or an object outside any group.
+	 * dissolving one left with a single member.
+	 * Throws `DocOperationError` for a missing id, an object outside any group, or one
+	 * below a flow.
 	 */
 	removeObjectsFromGroup(
 		doc: CanvasDoc,
 		ids: readonly string[],
 	): RemoveObjectsFromGroupResult;
 	/**
-	 * Read the group holding an object, or null when it sits at the root or directly in
-	 * a flow. Throws `DocOperationError` when the id is not in the doc.
+	 * Read the group holding an object, or null when it sits at the root.
+	 * Throws `DocOperationError` when the id is not in the doc.
 	 */
 	getParentGroup(doc: CanvasDoc, id: string): string | null;
 	/**
@@ -491,35 +480,6 @@ export type DocOps = {
 	 * between. Throws `DocOperationError` when the id is missing or names something else.
 	 */
 	getGroupMembers(doc: CanvasDoc, groupId: string): string[];
-	/**
-	 * Put objects from the root or a flow into a flow, or move a flow's children within
-	 * it, in the order given from `index` (0 is the top, counted once they are taken out;
-	 * omitted is after the last). One arriving from outside the flow is moved across so
-	 * its box starts at the flow's inner left edge; one already in it keeps its x, and no
-	 * y is written: layoutFlows stacks them. Throws `DocOperationError` for a flow id that
-	 * is not a flow, a repeated or missing id, a connector, a flow, an object a group
-	 * holds, one holding a body drawn from source, one arriving with no box to stack it
-	 * by, or an index out of range.
-	 */
-	placeInFlow(
-		doc: CanvasDoc,
-		flowId: string,
-		ids: readonly string[],
-		index?: number,
-	): void;
-	/**
-	 * Take a flow's children out to the end of the root, in the order given, each keeping
-	 * its place and a text its block layout and width; expects a laid-out document.
-	 * Throws `DocOperationError` for a repeated or missing id, or one no flow holds
-	 * directly.
-	 */
-	removeFromFlow(doc: CanvasDoc, ids: readonly string[]): void;
-	/**
-	 * Read a flow's direct children top to bottom, each with its type, the box the flow
-	 * stacks it by and the start of its text; expects a laid-out document. Throws
-	 * `DocOperationError` when the id is missing or is not a flow.
-	 */
-	getFlowOutline(doc: CanvasDoc, flowId: string): FlowChildSummary[];
 	/**
 	 * Read the combined bounding box of the given objects, or of the whole doc when `ids` is
 	 * omitted; null when nothing measurable was found. Throws `DocOperationError` naming every
@@ -635,10 +595,6 @@ export const createDocOps = (config?: DocDefinitionsConfig): DocOps => {
 		getParentGroup: (doc, id) => getParentGroup(doc, id, definitions),
 		getGroupMembers: (doc, groupId) =>
 			getGroupMembers(doc, groupId, definitions),
-		placeInFlow: (doc, flowId, ids, index) =>
-			placeInFlow(doc, flowId, ids, index, definitions),
-		removeFromFlow: (doc, ids) => removeFromFlow(doc, ids, definitions),
-		getFlowOutline: (doc, flowId) => getFlowOutline(doc, flowId, definitions),
 		getCombinedBounds: (doc, ids) => getCombinedBounds(doc, ids, definitions),
 		getObject: (doc, id) => getObject(doc, id, definitions),
 		getObjectBounds: (doc, id) => getObjectBounds(doc, id, definitions),

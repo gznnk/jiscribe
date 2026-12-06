@@ -26,14 +26,6 @@ covers that.
   AI moved that figure is dropped and named. A flow left with no children is
   kept.
 
-- **Flows are built and reworked by the tools.** `add_objects` makes a `flow`
-  (a column stacking a document body) and creates objects straight into one
-  through an entry's `flow`, `place_in_flow` puts objects in or moves them to
-  another place in it, `remove_from_flow` takes them out where they lie, and
-  `get_flow_outline` reads a flow top to bottom. `get_parent_group` names the
-  flow stacking a child, and a figure (a group in a flow) is grouped, ungrouped
-  and added to as any group. `undo` takes each of these back.
-
 - **`route_connectors` redraws the lines without moving a shape.** A quick
   draft, for after moving shapes or when speed matters: lines routed by hand
   read better. Each line gets the sides and the

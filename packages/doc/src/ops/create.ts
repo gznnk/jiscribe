@@ -29,7 +29,6 @@ import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import type { TextLayout } from "../model/objects/types/text/TextLayout";
 import type { ObjectDocDefinition } from "../plugin/ObjectDocDefinition";
-import { isFlowDoc } from "../rules/flow/flowPlacement";
 import { calcPointDocCenter } from "../rules/geometry/pointDocDrawnTopLeft";
 import { supportsAutoHeight } from "../rules/text/block/supportsAutoHeight";
 
@@ -46,9 +45,8 @@ export type AddObjectParams = StyleParams & {
 	y: number;
 	/**
 	 * Bounding-box width in px; omitted falls back to the type's default dimensions.
-	 * A point-geometry type has no box to size and rejects it, the exceptions being
-	 * the width a `textLayout: "block"` text wraps in ({@link isBlockLayoutText}) and
-	 * a flow's width, padding included.
+	 * A point-geometry type has no box to size and rejects it, the one exception being
+	 * the width a `textLayout: "block"` text wraps in ({@link isBlockLayoutText}).
 	 */
 	width?: number;
 	/**
@@ -131,9 +129,8 @@ export type AddObjectEntry = { type: string } & AddObjectParams;
  * Check the size parameters against what the type can actually store, writing nothing.
  *
  * A point-geometry doc has no height field, and keeps a width only as the one a block
- * text wraps in ({@link isBlockLayoutText}) or the one a flow stacks its children in, so
- * honoring any other size is impossible; silently dropping it would hand the caller an
- * object of a size it never asked for.
+ * text wraps in ({@link isBlockLayoutText}), so honoring any other size is impossible;
+ * silently dropping it would hand the caller an object of a size it never asked for.
  */
 const requireStorableSize = (
 	type: string,
@@ -143,18 +140,16 @@ const requireStorableSize = (
 	if (definition.features.geometry !== "point") {
 		return;
 	}
-	const keepsWidth =
-		isBlockLayoutText(definition, params.textLayout) ||
-		isFlowDoc(definition.features);
+	const isBlockText = isBlockLayoutText(definition, params.textLayout);
 	if (
 		params.height === undefined &&
-		(params.width === undefined || keepsWidth)
+		(params.width === undefined || isBlockText)
 	) {
 		return;
 	}
 	throw new DocOperationError(
 		`object type "${type}" sizes itself from its content and takes ${
-			keepsWidth ? "no height, only a width" : "no width/height"
+			isBlockText ? "no height, only a width" : "no width/height"
 		}`,
 	);
 };
@@ -441,7 +436,7 @@ const buildObject = (
  * @returns The id assigned to the new object, `${type}-N` unique across the root tree
  * @throws {@link DocOperationError} for an unknown type, for one without a factory
  *   (group / connector / svg and the like), when a height, or a width other than a block
- *   text's or a flow's, is given for a point-geometry type, for `text` on a type holding no text,
+ *   text's, is given for a point-geometry type, for `text` on a type holding no text,
  *   when the factory rejects the given size,
  *   when `points` are given to a type not built from vertices or are too few, for a
  *   rotation that is not finite, for a `textLayout` on a type that declares none, for
