@@ -26,11 +26,8 @@ export const ContextMenuHandler: GestureHandler = {
 	},
 
 	handle(state, event, registries) {
-		if (event.type !== "click") {
-			return state;
-		}
 		const action = parseMenuAction(event.targetAction);
-		if (action?.kind === "command") {
+		if (event.type === "click" && action?.kind === "command") {
 			// Execute the COMMAND action
 			const nextState = handleCommand(state, action.commandId, registries);
 
