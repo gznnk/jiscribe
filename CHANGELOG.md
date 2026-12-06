@@ -75,7 +75,6 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   of the other labels and of the lines redrawn in the same call, as it can: an
   edge given a `label` box (`RoutableEdge.label`) comes back with `labelPosition`
   and `labelOffset` (`RoutedEdge`).
-  The canvas's `DEFAULT_CONNECTOR_MARGIN` now reads `EDGE_ROUTE_MARGIN`, and
   `doRectsOverlap` (`@jiscribe/geometry`) tells whether two rects share area.
 
 - **`features.text: "label"`: a body drawn as a caption sized from its own
@@ -265,9 +264,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   a small indicator with that text at the top centre of the canvas before the
   run blocks the main thread, fading in after 300 ms so a quick run shows
   nothing, its ring turning through the block. The redraw declares one,
-  "Redrawing lines…". The auto layout buttons' tooltip now also says they redraw
-  the lines, and the Japanese label of the Arrange section is 「重なりとグループ」
-  instead of 「重ね順」.
+  "Redrawing lines…". The Japanese label of the Arrange section is
+  「重なりとグループ」 instead of 「重ね順」.
 - **A stencil bar floats over the canvas.** `<Canvas stencilBar>` draws a
   column of buttons over the viewport's left edge, centred top to bottom below
   the top-left pill and scrolling when the room there is shorter, over the
@@ -536,9 +534,6 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   the document and in the canvas state, where a state holding a `childIds`
   array is taken for a parent; such a plugin is refused when the definitions
   are resolved, in the parser and in `<Canvas>` alike.
-- **A paste carrying `childIds` on an object whose type does not declare
-  children is refused,** as a paste naming a child it does not carry already
-  was. The declaration is the canvas's own, never one the pasted data carries.
 - **Breaking: `collectDocImageSources` takes the type table as its second
   argument** (type → `ObjectDocDefinition`, such as `standardObjectDocDefinitions`),
   to know which objects hold children to look into; `readChildren` takes the same.
@@ -692,13 +687,6 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   and throws for a type holding text with no such kind registered. Every
   built-in and shipped kind lists the keys of `text`, so a shape answers as
   before; a connector's label kind lists nothing while the label is empty.
-- **A connector's endpoint and vertex resolution moved from the canvas into
-  `@jiscribe/doc`** (`model/objects/connector/`), along with the arrowheads'
-  dimensions (`model/objects/arrow/`), so the document layer resolves a path
-  and measures a head by the same steps the canvas draws them with. The canvas
-  keeps the automatic route and its registries and calls those; nothing is
-  drawn differently. `ExtraConnectPoint` is now declared in `@jiscribe/doc` and
-  still exported from `@jiscribe/canvas`.
 - **Thirteen shape library icons are redrawn so each reads as its shape at
   24px.** UML: the class is three empty compartments, the abstract class a solid
   box with a slanted A (it was a dashed box), the object a box of two
@@ -725,8 +713,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   look.
 - **The group markers (brace, bracket, bracketWithStem) are `"label"` types,
   and awsGroup an `"innerLabel"` one.** Their label is sized from its own text
-  as before; they now take no `verticalAlign` (a `verticalAlign` in an existing
-  document is dropped on open with a warning), and awsGroup's menu offers no
+  as before; they now take no `verticalAlign`, and awsGroup's menu offers no
   vertical alignment. The group markers take `labelFill`; awsGroup's title,
   drawn on the frame's own fill, takes none, and neither its menu nor the
   properties sidebar offers the label's background.
@@ -805,13 +792,6 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   as well as many; see Removed for the tools that went. Each batch tool's
   description now states on its own every rule the single form's carried.
 
-- **The ends sharing a side fan out over its middle 80%, up from 60%.**
-  `EDGE_ANCHOR_FAN_RANGE` (`@jiscribe/layout`) is 0.1..0.9 of the side, was
-  0.2..0.8, so `docOps.layoutObjects` and the canvas's auto layout commands
-  spread several connectors leaving one side further apart, and
-  `routeConnectors` lets their ends slide over that wider stretch: four ends on
-  a side of a 64px icon stand 16px apart there, up from 12 (`EDGE_END_SPACING`
-  is 20).
 - **A line's drawn extent takes its arrowheads in.** Zoom-to-fit, the export
   viewBox, viewport culling, zoom-to-selection, the object menu's placement and
   `measure.visualBounds` (with the AI's `measure_visual_bounds`) now count each
@@ -832,11 +812,6 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   The Lucide icon category's presets add `bot`, `smartphone`, `send` and `x`
   (24 icons), and the AWS palette (tier 1) adds EBS `Volume` and `IAM Role`
   (102 icons). The rest of each set is still a search away.
-- **`capture_canvas` keeps up to 2576 px on the long edge**, up from 1400 —
-  what Claude Opus 4.7 and Sonnet 5 onward read without scaling it down. A part
-  named by `ids`, `rect` or the selection is still drawn at full size (1 world
-  unit to 1 px) and shrinks only past that edge; the tool's description now
-  says so.
 - **Migration: restored sidebars mount collapsed unless they say otherwise.**
   A host that passes `initialConfig.sidebars` saved before `isExpanded`
   existed, or builds one by hand, gets the collapsed chrome with those
@@ -866,29 +841,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   of a section that follows one ending in a divider, unless the free space
   before the first end-aligned section lies between them.
 - **Both sidebars are 280px wide with one content inset.** The shape library
-  was 248px. Its preset grid now spreads six button-wide columns across the
-  inset, so the last column lines up with the search box instead of leaving a
-  wider margin on the right.
-- **The e2e kit finds presets on either bar.** `selectors.toolButton` and
-  `shapeItem` match the top bar or the stencil bar; `selectors.stencilBar`,
-  `stencilBarOtherShapes`, the Other shapes popover's `otherShapesPopover`
-  / `otherShapesPopoverSection` / `otherShapesPopoverItem` /
-  `otherShapesPopoverSearch`, `sidebarsToggle` and `CanvasDriver.toggleSidebars()`
-  are new. `mountPluginHarness` takes `stencilBarPresetIds` and shows no
-  stencil bar without it. `selectors.toolbar` matches both pills while the bar
-  is collapsed; `selectors.toolbarPill(edge)` scopes to one.
-  `CanvasDriver.openPropertyPanel()` / `closePropertyPanel()` re-measure the
-  canvas origin, which the full-width bar now moves; closing leaves the chrome
-  expanded, and the new `CanvasDriver.collapseSidebars()` collapses it (which
-  `CanvasDriver.arrange()` now does after its click); the new
-  `CanvasDriver.openPropertyPanelWithContentShift()` also returns how content
-  coordinates moved across the opening. `CanvasDriver.goto()` waits for the
-  canvas area (the new `selectors.canvasArea`) rather than the Rectangle preset,
-  which the stencil bar no longer shows while the chrome is expanded. The harness's
-  `?defaultToolbar` switch gives the page the canvas default top bar;
-  `?libraryOpen` mounts expanded; a page passing no `stencilLibrarySections`
-  (or `?noStencilLibrary`) shows the canvas's default library, and the kit's
-  library toggle with it; `?emptyStencilLibrary` declares an empty one.
+  was 248px.
 - **The PNG export draws a markdown card's body as rendered.** Headings,
   lists, tables, code and KaTeX math come out as on the canvas rather than as
   plain text, in every PNG path (`exportCanvasToPng`, `rasterizeSvgToPng`,
@@ -1015,9 +968,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   shape library preset a shape is placed from, and a document edit (an AI's
   included) still changes it. Gone from `@jiscribe/plugin-aws-shapes`:
   `AwsIconPickerMenu`, `AwsIconGlyph`, `awsShapesMessagesByLocale` and
-  `AWS_ICON_STYLE_ENTRIES`; `searchAwsIcons` takes `{ query }` alone, the
-  `tier` and `category` fields of `AwsIconFilter` having gone with the picker's
-  filter chips. Gone from `@jiscribe/plugin-lucide-icon-shape`:
+  `AWS_ICON_STYLE_ENTRIES`. Gone from `@jiscribe/plugin-lucide-icon-shape`:
   `IconPickerMenu`, `IconGlyph` and `ICON_STYLE_ENTRIES`. Neither type
   declares an `icon` style entry any more, so a host writing `icon` through the
   style system has nothing to write to.
@@ -1059,7 +1010,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   twice made every walk down the pasted tree take exponential time; a group
   whose `parentId` named itself, or two objects naming each other, hung the
   tab for good; a root named twice, or also listed by a group, had its whole
-  subtree moved again for each mention.
+  subtree moved again for each mention. A paste carrying `childIds` on an
+  object whose type does not declare children is refused too, by the canvas's
+  own declaration, never one the pasted data carries.
 - **A connector's label can be styled while it is still empty.** Opening a new
   label for editing left the ObjectMenu an empty bar, and the properties
   sidebar without its label rows, until the first character was typed. The
@@ -1080,35 +1033,6 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `text-decoration="none"` when it set no decoration itself, so a line drawn
   under or through the whole text broke off there. A part now keeps the
   text's lines and adds its own, as the canvas and the PNG export draw it.
-- **Automatic layout keeps a connector's end on the drawn outline.** It chose
-  where along a side an end sits as a share of the bounding box, so on a shape
-  whose outline does not reach the whole side (a parallelogram's top and
-  bottom) it could pick a spot past the slanted side, and the line started in
-  mid-air beside the shape. `docOps.layoutObjects` and the canvas's layout
-  commands now keep every end within the stretch of the side where an anchor's
-  ray starts inside the outline and leaves it, from the type's `outline` and
-  `anchorRegion`; a rotated or flipped shape is left out, being laid out by its
-  box. Only an end that would fall outside that stretch moves (to its middle,
-  or to the nearer part of the fan range), so an end already on the outline
-  stays where it was. `LayoutGraphNode` (`@jiscribe/layout`) takes that stretch
-  per side as `anchorRanges` (each a `LayoutAnchorRange`, now exported), and
-  `TakenEnds.place` takes one for its side. The ends are
-  also written as a share of the type's anchor region, which is how they are
-  drawn: on the loop limit's and the off-page connector's left and right sides a
-  line the layout ran straight used to meet the shape off level. Those two
-  shapes' ends are centred and fanned out on the body the anchor region covers,
-  rotated or flipped as well, as they were before: `LayoutGraphNode` takes that
-  stretch per side as `anchorBodyRanges`, and `TakenEnds.place` takes one too.
-- **Automatic layout no longer drifts, fails or writes stray fractions on some
-  drawings.** With a group among the objects, every run moved the drawing down
-  and right by the group's padding; the top-left of the objects' boxes now stays
-  where it was and a second run changes nothing, in `docOps.layoutObjects` and the
-  canvas's layout commands alike. A box with no width or no height no longer makes
-  the layout throw, nor writes `NaN` into the ends of two connectors sharing its
-  side. Two container shapes with the same box no longer throw on a parent cycle:
-  the first of the two (in the ids given, or in the stacking order) holds the
-  other. A `text` no longer gets a float's tail on `x` / `y` from its measured
-  box.
 - **A connector label with no `fill` masks the line in the document's
   `background`.** It drew in the theme's canvas colour, so on a document with its
   own opaque `background` every default label was a box of another colour, in the
@@ -1160,8 +1084,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   the drag selects nothing. Shift+Escape cancels an additive marquee dragged
   with Shift held as well.
 - **The chrome's icons are no longer blurred.** Some sat on half or
-  fractional pixels: the stencil bar's whenever the room it is centred in
-  differed from it by an odd height, the full-width top bar's, the shape
+  fractional pixels: the full-width top bar's, the shape
   library grid's (its columns spread across the panel) and the spin buttons of
   the properties sidebar's number fields. Each now lands on a whole pixel. The
   full-width bar is 1px taller, the grid's columns are packed from the left
