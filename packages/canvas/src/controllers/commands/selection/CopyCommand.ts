@@ -1,4 +1,4 @@
-import { isFrame } from "@jiscribe/geometry";
+import { isTransformedFrame } from "@jiscribe/geometry";
 import type { Point } from "@jiscribe/geometry";
 
 import type { ClipboardData } from "./ClipboardData";
@@ -13,7 +13,7 @@ const resolveClipboardCenter = (state: CanvasControllerState): Point => {
 		return { x: state.multiSelectGroup.cx, y: state.multiSelectGroup.cy };
 	}
 	const firstObj = state.objects[state.selection.objectIds[0]];
-	if (firstObj && isFrame(firstObj)) {
+	if (firstObj && isTransformedFrame(firstObj)) {
 		return { x: firstObj.cx, y: firstObj.cy };
 	}
 	return { x: 0, y: 0 };

@@ -5,7 +5,6 @@ import type { GroupState } from "../../../../../../../states/objects/primitives/
 import type { CanvasControllerState } from "../../../../../../CanvasTypes";
 import { createTestRegistries } from "../../../../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../../../../selection/__tests__/support/selectionOf";
-import { readAllowedSelectionTransforms } from "../../../../../../utils/readAllowedSelectionTransforms";
 import type { CanvasEvent } from "../../../../../registry/GestureHandlerTypes";
 import { handleRotationDrag } from "../handleRotationDrag";
 
@@ -77,10 +76,6 @@ const makeState = (
 				snapCandidates: { x: [], y: [] },
 				selectedIds,
 				selectedIdsWithDescendants: new Set(selectedIds),
-				allowedSelectionTransforms: readAllowedSelectionTransforms(
-					objects,
-					selectedIds,
-				),
 				multiSelectGroup,
 				viewport: VIEWPORT,
 			},
@@ -354,81 +349,5 @@ describe("handleRotationDrag", () => {
 				),
 			).toBe(state);
 		});
-	});
-
-	describe("a selection holding a type without turnAndFlip", () => {
-		/** A frame of a type declaring no transform: it carries no turn fields. */
-		const unturned = (id: string, cx: number, cy: number): ObjectState => {
-			const {
-				rotation: _rotation,
-				scaleX: _scaleX,
-				scaleY: _scaleY,
-				...frame
-			} = makeRect(id, cx, cy) as unknown as Record<string, unknown>;
-			return {
-				...frame,
-				type: "grid",
-				features: { type: "grid", geometry: "point" },
-			} as unknown as ObjectState;
-		};
-
-		it("leaves a single one as it was", () => {
-			const state = makeState({ "grid-1": unturned("grid-1", 50, 25) }, [
-				"grid-1",
-			]);
-
-			expect(
-				handleRotationDrag(
-					state,
-					makeDragEvent({ x: 100, y: 125 }),
-					registries,
-				),
-			).toBe(state);
-		});
-
-		it("leaves a group holding one as it was, turning none of its members", () => {
-			const state = makeState(
-				{
-					grp: makeGroup("grp", ["grid-1", "rect-a"], 50, 25),
-					"grid-1": unturned("grid-1", 30, 25),
-					"rect-a": makeRect("rect-a", 70, 25, 10, 10),
-				},
-				["grp"],
-			);
-
-			expect(
-				handleRotationDrag(
-					state,
-					makeDragEvent({ x: 100, y: 125 }),
-					registries,
-				),
-			).toBe(state);
-		});
-	});
-
-	it("reads whether it may turn from the drag's start, not from the objects each move", () => {
-		// A free rect under a snapshot saying no: a handler deciding per move from
-		// the objects would turn it.
-		const state = makeState({ "rect-1": makeRect("rect-1", 50, 25) }, [
-			"rect-1",
-		]);
-		const refused = {
-			...state,
-			drag: {
-				...state.drag,
-				startSnapshot: {
-					...state.drag?.startSnapshot,
-					allowedSelectionTransforms: { turnAndFlip: false },
-				},
-			},
-		} as CanvasControllerState;
-
-		expect(
-			handleRotationDrag(
-				refused,
-				makeDragEvent({ x: 100, y: 125 }),
-				registries,
-			),
-		).toBe(refused);
 	});
 });

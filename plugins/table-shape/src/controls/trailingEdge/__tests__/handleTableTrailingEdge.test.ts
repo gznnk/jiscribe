@@ -7,7 +7,7 @@ import {
 	createEstimateTextMeasurement,
 	offerTextMeasurement,
 } from "@jiscribe/canvas-sdk/doc";
-import { convertFrameToRect } from "@jiscribe/geometry";
+import { calcFrameKeyPoint } from "@jiscribe/geometry";
 import type { Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
@@ -33,6 +33,9 @@ const makeTable = (overrides: Partial<TableState> = {}): TableState =>
 		cy: 400,
 		width: 300,
 		height: 100,
+		rotation: 0,
+		scaleX: 1,
+		scaleY: 1,
 		strokeWidth: 1,
 		columns: [{ width: 100 }, { width: 100 }, { width: 100 }],
 		rows: [{ height: 50 }, { height: 50 }],
@@ -72,7 +75,7 @@ const makeEvent = (
 /** Where the corner the table is drawn from sits, to 3 decimals. */
 const drawnCornerOf = (table: TableState | null): Point => {
 	expect(table).not.toBeNull();
-	const corner = convertFrameToRect(table as TableState);
+	const corner = calcFrameKeyPoint(table as TableState, "topLeft");
 	return {
 		x: Math.round(corner.x * 1e3) / 1e3,
 		y: Math.round(corner.y * 1e3) / 1e3,
@@ -122,6 +125,33 @@ describe("handleTableTrailingEdge on the column edge", () => {
 		);
 		expect(widthsOf(resized)).toEqual([100, 100, TABLE_MIN_COLUMN_WIDTH]);
 		expect(reconciledOf(resized).width).toBe(TABLE_MIN_COLUMN_WIDTH + 200);
+	});
+
+	it("keeps the drawn corner of a rotated, mirrored table", () => {
+		const startTable = makeTable({ rotation: 30, scaleX: -1 });
+		const reconciled = reconciledOf(
+			objectOf(
+				handleTableTrailingEdge(
+					makeContext(startTable),
+					makeEvent("column", { x: -50, y: 20 }),
+				),
+			),
+		);
+
+		expect(reconciled.width).not.toBe(startTable.width);
+		expect(drawnCornerOf(reconciled)).toEqual(drawnCornerOf(startTable));
+	});
+
+	it("follows the cursor on a mirrored table, whose last column is drawn on the left", () => {
+		// The trailing edge of a table mirrored on x is on its left, so dragging
+		// left is what widens the last column.
+		const resized = objectOf(
+			handleTableTrailingEdge(
+				makeContext(makeTable({ scaleX: -1 })),
+				makeEvent("column", { x: -40, y: 0 }),
+			),
+		);
+		expect(widthsOf(resized)).toEqual([100, 100, 140]);
 	});
 
 	it("ignores Shift, an edge having no neighbour to trade with", () => {
@@ -174,6 +204,21 @@ describe("handleTableTrailingEdge on the row edge", () => {
 		expect(heightsOf(resized)).toEqual([50, floor - 40]);
 		// Drawn: the text still holds the row, so the table did not shrink.
 		expect(reconciledOf(resized).height).toBe(startHeight);
+	});
+
+	it("keeps the drawn corner of a rotated, mirrored table as it shrinks", () => {
+		const startTable = makeTable({ rotation: 135, scaleY: -1 });
+		const reconciled = reconciledOf(
+			objectOf(
+				handleTableTrailingEdge(
+					makeContext(startTable),
+					makeEvent("row", { x: 10, y: 10 }),
+				),
+			),
+		);
+
+		expect(reconciled.height).not.toBe(startTable.height);
+		expect(drawnCornerOf(reconciled)).toEqual(drawnCornerOf(startTable));
 	});
 
 	it("ignores Shift, an edge having no neighbour to trade with", () => {

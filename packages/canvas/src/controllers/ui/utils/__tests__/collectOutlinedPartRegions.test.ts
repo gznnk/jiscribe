@@ -132,32 +132,6 @@ describe("collectOutlinedPartRegions", () => {
 		]);
 	});
 
-	it("places every part by the owner's transform handed in, on the owner handed in", () => {
-		const ownerTransform: ObjectPartPlacementTransform = {
-			cx: 0,
-			cy: 0,
-			scaleX: 1,
-			scaleY: 1,
-			rotation: 0,
-		};
-
-		const outlined = collectOutlinedPartRegions(
-			{},
-			createTextSlotPartRegistry("record"),
-			selectionOf(TEXT_SLOT_PART_KIND, "name", "operations"),
-			{ object: record, transform: ownerTransform },
-		);
-
-		expect(outlined.map(({ partId }) => partId)).toEqual([
-			"name",
-			"attributes",
-			"operations",
-		]);
-		for (const { transform } of outlined) {
-			expect(transform).toBe(ownerTransform);
-		}
-	});
-
 	it("outlines a kind declaring `place` alone, handed the objects, for an owner without a transformed box", () => {
 		const seen: unknown[] = [];
 		const labelTransform: ObjectPartPlacementTransform = {

@@ -65,18 +65,11 @@ const ovalRegionFeatures = {
 	connectable: true,
 } as const;
 
-const fixedRegionFeatures = {
-	type: "fixed-region",
-	geometry: "rect",
-	connectable: true,
-} as const;
-
 /**
- * Three more test types: `ported`, a rect declaring one connect point of its own
+ * Two more test types: `ported`, a rect declaring one connect point of its own
  * (`east`, the middle of its right edge, the way an ER entity declares its
- * columns), `oval-region`, a container whose geometry is an ellipse's, and
- * `fixed-region`, a rect container declaring no `resize`; the layout moves the
- * last two whole instead of resizing them.
+ * columns), and `oval-region`, a container whose geometry is an ellipse's, which the
+ * layout moves whole instead of resizing.
  */
 export const portedPlugin: CanvasPlugin = {
 	id: "ported-plugin",
@@ -107,17 +100,6 @@ export const portedPlugin: CanvasPlugin = {
 			validateDoc: () => [],
 			layoutContainer: () => ({ titleHeight: 0 }),
 			mapper: createFrameMapper<ObjectDoc, RegionState>(ovalRegionFeatures),
-			stateValidator: () => true,
-			component: () => null,
-			behavior: createFrameBehavior<RegionState>(),
-		}),
-		"fixed-region": defineObject({
-			features: fixedRegionFeatures,
-			validateDoc: () => [],
-			layoutContainer: () => ({ titleHeight: 0 }),
-			mapper: createFrameMapper<ObjectDoc, RegionState>(
-				fixedRegionFeatures as never,
-			),
 			stateValidator: () => true,
 			component: () => null,
 			behavior: createFrameBehavior<RegionState>(),
@@ -555,23 +537,6 @@ export const buildOvalRegionDoc = (): CanvasDoc => {
 		height: 40,
 	});
 	layoutDocOps.connect(doc, { sourceId: "rect-1", targetId: "rect-2" });
-	return doc;
-};
-
-/**
- * {@link buildOvalRegionDoc} with a `fixed-region` (a rect 600 by 500 from the origin,
- * declaring no `resize`) in place of the oval.
- */
-export const buildFixedRegionDoc = (): CanvasDoc => {
-	const doc = buildOvalRegionDoc();
-	doc.root[0] = {
-		id: "fixed-1",
-		type: "fixed-region",
-		x: 0,
-		y: 0,
-		width: 600,
-		height: 500,
-	} as ObjectDoc;
 	return doc;
 };
 

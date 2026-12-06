@@ -14,7 +14,7 @@ import type {
 	SourceTextStyleDoc,
 	TextStyleDoc,
 } from "../base/TextStyleDoc";
-import type { AspectLockDoc, TurnAndFlipDoc } from "../base/TransformDoc";
+import type { TransformDoc } from "../base/TransformDoc";
 
 /**
  * The doc-side coordinate fields each geometry contributes. Written as a lookup
@@ -52,17 +52,6 @@ type TextDocByType = {
 	slots: object;
 	pathLabel: object;
 };
-
-/**
- * The doc's transform fields, per flag of ObjectFeatures.transform, read at the
- * type level the way readTransformFeatures reads them at run time: `true`
- * declares every flag, the object form each flag set to `true`.
- */
-type TransformDocOf<T extends ObjectFeatures> = (T["transform"] extends
-	true | { turnAndFlip: true }
-	? TurnAndFlipDoc
-	: object) &
-	(T["transform"] extends true | { aspectLock: true } ? AspectLockDoc : object);
 
 /** Text fields of a doc, picked by the type's declared text feature. */
 type TextDoc<T extends ObjectFeatures> =
@@ -102,7 +91,7 @@ export type CreateObjectType<
 	P = object,
 > = Prettify<
 	ObjectDoc & { type: T["type"] } & GeometryDoc<T> &
-		TransformDocOf<T> &
+		(T["transform"] extends true ? TransformDoc : object) &
 		(T["stroke"] extends true ? StrokeStyleDoc : object) &
 		(T["fill"] extends true ? FillStyleDoc : object) &
 		(T["radius"] extends true ? RadiusStyleDoc : object) &

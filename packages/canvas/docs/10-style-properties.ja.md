@@ -112,7 +112,7 @@ index signature に入る（値型はエンジンが知らないので `unknown`
 | `features.stroke`            | `stroke`, `strokeWidth`, `strokeDashType`, `strokeOpacity` |
 | `features.radius`            | `cornerRadius`（格納先は `rx`）                            |
 | `features.arrow`             | `startArrow`, `endArrow`, `arrowScale`                     |
-| `features.transform`         | `lockAspectRatio`（`aspectLock` を与えるとき）             |
+| `features.transform`         | `lockAspectRatio`                                          |
 | `features.text`              | `textStyleTable(features.text)`                            |
 | `features.text: "label"`     | `labelFill`（`labelFillEntry`。object 自身に格納）         |
 | `features.textVerticalBasis` | `textVerticalBasis`                                        |

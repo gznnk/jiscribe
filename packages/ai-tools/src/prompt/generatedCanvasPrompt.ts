@@ -1,7 +1,7 @@
 // 生成物。編集しないこと（pnpm generate:schema で再生成）。
 // 正本は engine/packages/doc-schema/parts/ にある。
 
-export const GENERATED_CANVAS_PROMPT = `<!-- jiscribe guide 0.12.2+6eea3289 -->
+export const GENERATED_CANVAS_PROMPT = `<!-- jiscribe guide 0.12.2+7412f81b -->
 
 # Drawing on a Jiscribe canvas
 
@@ -414,7 +414,7 @@ Everything you draw stays editable:
 - **A free path** — a chart line, a bracket, a detour around a shape — is one connector: \`routing\` \`"straight"\` plus every corner in \`points\`, as many as it takes. Never put an invisible shape at each bend, and never stack narrow rectangles to fake a line or a filled area.
 - **A line that hangs on nothing** is a \`polyline\` instead: a connector keeps at least one end on an object, and the other may stand at a free coordinate.
 - **Something buried under a fill**: change the stacking order, since creation order is drawing order. Send the fill to the back or bring what it covers to the front, rather than redrawing in another order.
-- **A shape pointing the wrong way**: rotate it (clockwise degrees about its own center). Poly shapes do not turn — give them turned points instead. A table is never turned or flipped.
+- **A shape pointing the wrong way**: rotate it (clockwise degrees about its own center). Poly shapes do not turn — give them turned points instead.
 
 ## Check the drawing before you answer
 

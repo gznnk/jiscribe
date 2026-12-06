@@ -3,6 +3,7 @@
 //
 // e.g. `import { tableDocPlugin } from "@jiscribe/plugin-table-shape/doc";`
 import {
+	calcPointDocCenter,
 	createFrameDocValidator,
 	createPointObjectFactory,
 	numberOverride,
@@ -13,6 +14,7 @@ import type {
 	ObjectDocBoundsCalculator,
 	ObjectDocDefinition,
 } from "@jiscribe/doc";
+import { convertFrameToRect } from "@jiscribe/geometry";
 
 import { calcTableDocFrameSize } from "./layout/calcTableDocFrameSize";
 import type { TableDocLayoutSource } from "./layout/calcTableDocFrameSize";
@@ -36,22 +38,22 @@ const measureTableSize: PointObjectSizeCalculator = (doc) =>
 	calcTableDocFrameSize(doc as TableDocLayoutSource);
 
 /**
- * The box a table document draws: the grid's own extent, from the top-left corner
+ * The box a table document draws: the grid's own extent, pinned by the drawn corner
  * the doc stores. The type's `ObjectDocDefinition.bounds` — what reports, aligns and
  * distributes a saved table — measured by the same measurement the factory places a
  * new one with, so the two agree on where the table ends.
  *
- * @param doc - Any table doc, or the merged defaults a factory is about to write; `x` / `y` are read as the top-left corner, each as the origin where it is not a finite number, and the measurement reads the axes, the cells and the rule width ({@link measureTableSize})
- * @returns The box in world coordinates, the measured grid with its top-left on the stored corner; never null, a doc with no axes measuring `0 x 0` on that corner
+ * @param doc - Any table doc, or the merged defaults a factory is about to write; `x` / `y` are read as the drawn top-left corner, each as the origin where it is not a finite number, and the measurement reads the axes, the cells and the rule width ({@link measureTableSize})
+ * @returns The untransformed box in world coordinates, centred where the stored corner puts the measured grid; never null, a doc with no axes measuring `0 x 0` on that corner
  */
 const calcTableDocBounds: ObjectDocBoundsCalculator = (doc) => {
-	const { width, height } = measureTableSize(doc);
-	return {
-		x: numberOverride(doc.x, 0),
-		y: numberOverride(doc.y, 0),
-		width,
-		height,
-	};
+	const size = measureTableSize(doc);
+	const center = calcPointDocCenter(
+		{ x: numberOverride(doc.x, 0), y: numberOverride(doc.y, 0) },
+		size,
+		doc,
+	);
+	return convertFrameToRect({ cx: center.x, cy: center.y, ...size });
 };
 
 /**
@@ -59,8 +61,8 @@ const calcTableDocBounds: ObjectDocBoundsCalculator = (doc) => {
  * `width` / `height`, and a table's box is the grid's answer rather than the
  * document's (TableFeatures). The three fields it would have filled in are
  * spelled out instead. The point factory is handed the grid's own measurement, so a
- * table is placed by its center like every other shape, and `bounds` puts that same
- * measurement on the stored corner for the doc-ops to measure a saved table by
+ * table is placed by its center like every other shape, and `bounds` pins that same
+ * measurement to the stored corner for the doc-ops to measure a saved table by
  * ({@link calcTableDocBounds}).
  *
  * The cell defaults are declared as `everyTextSlot` rather than per slot: a table's

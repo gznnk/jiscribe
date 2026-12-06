@@ -1,7 +1,6 @@
 import { normalizeAngleDeg } from "@jiscribe/geometry";
 
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
-import { readTransformFeatures } from "../../model/objects/types/TransformFeatures";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
 import { DocOperationError } from "../errors";
 
@@ -26,31 +25,28 @@ export const requireRotationDegrees = (rotation: number): number => {
 
 /**
  * Whether a rotation applies to a type at all, `false` naming the ones with no angle
- * to write: a type without `turnAndFlip` (ObjectFeatures.transform) — polygon,
- * polyline, connector, and a frame never turned (the table). {@link applyRotation}
- * asks this before it writes, and `addObject` before it hands the angle to a factory
- * whose placement depends on it (a point geometry's stored corner is a rotated one).
+ * to write (polygon, polyline, connector). {@link applyRotation} asks this before it
+ * writes, and `addObject` before it hands the angle to a factory whose placement
+ * depends on it (a point geometry's stored corner is a rotated one).
  *
  * @param definition - The object's own definition, or undefined for a type this build does not know, which takes no rotation either
  */
 export const acceptsRotation = (
 	definition: ObjectDocDefinition | undefined,
-): boolean =>
-	definition !== undefined &&
-	readTransformFeatures(definition.features).turnAndFlip;
+): boolean => definition?.features.transform === true;
 
 /**
  * Turn an object to a given angle, mutating it in place. Shared by `setRotation` and by
  * `addObject`, which turns what the factory just built.
  *
- * A type {@link acceptsRotation} refuses — polygon, polyline, connector, table — has no
- * rotation to write, and is left alone rather than given a property its schema does not allow.
+ * A type without `features.transform` — polygon, polyline, connector — has no rotation to
+ * write, and is left alone rather than given a property its schema does not allow.
  *
  * @param object - Mutated in place
  * @param rotation - Degrees within [0, 360), as {@link requireRotationDegrees} returns; 0
  *   removes the property, since an absent rotation is the identity (see TransformDoc)
- * @param definition - The object's own definition, which decides whether the angle
- *   applies ({@link acceptsRotation})
+ * @param definition - The object's own definition, whose `features.transform` decides
+ *   whether the angle applies
  * @returns Whether the angle was written
  */
 export const applyRotation = (

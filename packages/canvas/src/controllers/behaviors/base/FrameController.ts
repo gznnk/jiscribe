@@ -1,4 +1,4 @@
-import type { Frame } from "@jiscribe/geometry";
+import type { TransformedFrame } from "@jiscribe/geometry";
 
 import { rotateFrameByGroup, transformFrameByGroup } from "./FrameTransform";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
@@ -7,16 +7,14 @@ import type { ObjectBehaviorEntry } from "../../gestures/registry/ObjectBehavior
 
 /**
  * Creates the shared behavior for Frame-based objects (rect / ellipse / svg / group,
- * and most plugin shapes, i.e. shapes with geometry: "rect"). A state of a type
- * without `turnAndFlip` is computed with as unturned and is written no turn
- * (transformFrameByGroup).
+ * and most plugin shapes, i.e. shapes with geometry: "rect" + transform).
  *
  * These shapes share identical move, group-transform, and group-rotation behavior:
  * cx/cy are shifted by delta, and transform/rotation are delegated to `FrameTransform`.
  * Since only their rendering differs per shape, the controller is consolidated into this one.
  */
 export const createFrameBehavior = <
-	TState extends ObjectState & Frame,
+	TState extends ObjectState & TransformedFrame,
 >(): ObjectBehaviorEntry<TState> => ({
 	moveByDelta: (state, delta) => ({
 		...state,

@@ -2,8 +2,11 @@ import type { ExtraConnectPoint } from "@jiscribe/doc/model/objects/connector/Ex
 import type { EndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
 import { calcEdgeAnchorDirection } from "@jiscribe/doc/rules/connector/calcConnectPoint";
 import { resolveEndpoint } from "@jiscribe/doc/rules/connector/resolveEndpoint";
-import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
-import { snapToDirection, type Point } from "@jiscribe/geometry";
+import {
+	isTransformedFrame,
+	snapToDirection,
+	type Point,
+} from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
 
@@ -40,9 +43,9 @@ export const snapFreeEndpointStraight = (
 	fixedExtraConnectPoints?: readonly ExtraConnectPoint[] | null,
 ): Point => {
 	const fixedAnchor = fixedEndpoint.anchor;
-	const fixedFrame = fixedObj ? readTransformedFrame(fixedObj) : null;
 	if (
-		!fixedFrame ||
+		!fixedObj ||
+		!isTransformedFrame(fixedObj) ||
 		(fixedAnchor.kind !== "connectPoint" && fixedAnchor.kind !== "edge")
 	) {
 		return cursor;
@@ -50,7 +53,7 @@ export const snapFreeEndpointStraight = (
 
 	const fixedPoint = resolveEndpoint(
 		fixedEndpoint,
-		fixedFrame,
+		fixedObj,
 		null,
 		null,
 		fixedExtraConnectPoints,
@@ -59,7 +62,7 @@ export const snapFreeEndpointStraight = (
 	// that would snap to an arbitrary axis.
 	if (
 		!fixedPoint ||
-		(fixedPoint.x === fixedFrame.cx && fixedPoint.y === fixedFrame.cy)
+		(fixedPoint.x === fixedObj.cx && fixedPoint.y === fixedObj.cy)
 	) {
 		return cursor;
 	}
@@ -68,11 +71,8 @@ export const snapFreeEndpointStraight = (
 	// center, so its axis has to come from the side's own normal instead.
 	const direction =
 		fixedAnchor.kind === "edge"
-			? calcEdgeAnchorDirection(fixedFrame, fixedAnchor.side)
-			: snapToDirection(
-					fixedPoint.x - fixedFrame.cx,
-					fixedPoint.y - fixedFrame.cy,
-				);
+			? calcEdgeAnchorDirection(fixedObj, fixedAnchor.side)
+			: snapToDirection(fixedPoint.x - fixedObj.cx, fixedPoint.y - fixedObj.cy);
 
 	if (direction === "left" || direction === "right") {
 		return Math.abs(cursor.y - fixedPoint.y) <= thresholdSvg

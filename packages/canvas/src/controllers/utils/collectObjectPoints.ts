@@ -1,6 +1,5 @@
 import { isPoly } from "@jiscribe/doc/model/objects/types/Poly";
-import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
-import { calcFrameCornerPoints } from "@jiscribe/geometry";
+import { calcFrameCornerPoints, isTransformedFrame } from "@jiscribe/geometry";
 import type { Point } from "@jiscribe/geometry";
 
 import { collectDrawnConnectorPoints } from "./calcConnectorBoundingBox";
@@ -16,7 +15,7 @@ import { isGroupState } from "../../states/objects/primitives/group/GroupState";
  * collected, so the multi-select frame built from these points leaves it out.
  *
  * Dispatch order mirrors calcObjectBoundingBox (connector before isPoly,
- * group before readTransformedFrame) — see its doc comment for why.
+ * group before isTransformedFrame) — see its doc comment for why.
  *
  * @param obj - The object whose points are collected
  * @param objects - The object map, used to resolve connector endpoints and group children
@@ -47,9 +46,8 @@ export function collectObjectPoints(
 		return childPoints;
 	}
 
-	const frame = readTransformedFrame(obj);
-	if (frame) {
-		return calcFrameCornerPoints(frame);
+	if (isTransformedFrame(obj)) {
+		return calcFrameCornerPoints(obj);
 	}
 
 	if (isPoly(obj)) {

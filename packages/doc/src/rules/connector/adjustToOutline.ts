@@ -3,13 +3,13 @@ import {
 	calcOutlinePointTowardForRotatedEllipse,
 	calcOutlinePointTowardForRotatedFrame,
 	convertTransformedFrameToEllipse,
+	isTransformedFrame,
 	type Point,
 	type TransformedFrame,
 } from "@jiscribe/geometry";
 
 import type { EndpointOwner } from "../../model/objects/connector/EndpointOwner";
 import type { GeometryType } from "../../model/objects/types/GeometryType";
-import { readTransformedFrame } from "../geometry/readTransformedFrame";
 
 /** Snaps onto the outline the shape's box implies, returning null where the line misses it. */
 type OutlineSnapper = (frame: TransformedFrame, toward: Point) => Point | null;
@@ -63,18 +63,19 @@ export const adjustToOutline = (
 		return point;
 	}
 	// The owner carries its features descriptor, so the outline geometry is read
-	// from it directly — no type lookup.
+	// from it directly — no type lookup. Read before the frame check narrows the
+	// owner to a bare frame.
 	const geometry = obj.features?.geometry;
 
-	const frame = readTransformedFrame(obj);
-	if (!frame) {
+	// Check if object has valid TransformedFrame properties (required for both rect and ellipse)
+	if (!isTransformedFrame(obj)) {
 		return point;
 	}
 
 	// Non-rectangular shapes provide a true outline polygon; snap onto it. The
 	// polygon already carries rotation/flip via the object's transform.
 	if (outline && outline.length >= 2) {
-		return calcOutlinePointTowardForPolygon(outline, frame, toward);
+		return calcOutlinePointTowardForPolygon(outline, obj, toward);
 	}
 
 	const snapToOutline = geometry ? outlineSnapperByGeometry[geometry] : null;
@@ -82,5 +83,5 @@ export const adjustToOutline = (
 		return point;
 	}
 
-	return snapToOutline(frame, toward);
+	return snapToOutline(obj, toward);
 };

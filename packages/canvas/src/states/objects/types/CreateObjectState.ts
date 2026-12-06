@@ -1,6 +1,6 @@
 import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
 import type { Poly } from "@jiscribe/doc/model/objects/types/Poly";
-import type { Frame, Transform } from "@jiscribe/geometry";
+import type { Frame } from "@jiscribe/geometry";
 import type { Brand, Prettify } from "@jiscribe/utility-types";
 
 import type { ArrowStyleState } from "../base/ArrowStyleState";
@@ -10,7 +10,7 @@ import type { ObjectState } from "../base/ObjectState";
 import type { RadiusStyleState } from "../base/RadiusStyleState";
 import type { StrokeStyleState } from "../base/StrokeStyleState";
 import type { TextStyleState } from "../base/TextStyleState";
-import type { AspectLockState, ResizeFloorState } from "../base/TransformState";
+import type { TransformState } from "../base/TransformState";
 
 /**
  * The runtime geometry each geometry type takes.
@@ -20,19 +20,16 @@ import type { AspectLockState, ResizeFloorState } from "../base/TransformState";
  * - `poly`: Poly (points array)
  * - `point`: Frame, its size derived from the content the doc does not store
  *
- * A frame carries the resize floors (ResizeFloorState) whatever its type
- * declares about its transform.
- *
  * Written as a lookup keyed by GeometryType rather than a conditional chain: a
  * geometry added to GeometryType and not here makes the indexed access below
  * fail to compile, where a chain would have let it fall through to `none`.
  */
 type GeometryStateByType = {
 	none: object;
-	rect: Frame & ResizeFloorState;
-	ellipse: Frame & ResizeFloorState;
+	rect: Frame;
+	ellipse: Frame;
 	poly: Poly;
-	point: Frame & ResizeFloorState;
+	point: Frame;
 };
 
 /** Geometry fields of a state, picked by the type's declared geometry feature. */
@@ -46,11 +43,7 @@ type GeometryState<T extends ObjectFeatures> =
  *
  * Key differences from CreateObjectType (Doc):
  * - Uses Frame instead of Rect/Ellipse (runtime representation)
- * - Carries the transform per flag of ObjectFeatures.transform: `rotation` / `scaleX` /
- *   `scaleY` (Transform) for `turnAndFlip`, in place of the doc's `rotation` / `flipX` /
- *   `flipY`, and `lockAspectRatio` (AspectLockState) for `aspectLock`. A frame type
- *   without `turnAndFlip` carries no turn; the canvas reads it as unturned
- *   (readTransformedFrame)
+ * - Uses TransformState instead of TransformDoc (pre-computed transform with UI properties)
  * - Includes Brand to prevent direct assignment from/to Doc types
  * - Mixes in the same TextStyleState for the text shapes ("body" / "label" /
  *   "innerLabel" / "slots"), the state having one normal form regardless of how the doc spells
@@ -84,10 +77,7 @@ export type CreateObjectState<
 	P = object,
 > = Prettify<
 	ObjectState & { type: T["type"] } & GeometryState<T> &
-		(T["transform"] extends true | { turnAndFlip: true } ? Transform : object) &
-		(T["transform"] extends true | { aspectLock: true }
-			? AspectLockState
-			: object) &
+		(T["transform"] extends true ? TransformState : object) &
 		(T["stroke"] extends true ? StrokeStyleState : object) &
 		(T["fill"] extends true ? FillStyleState : object) &
 		(T["radius"] extends true ? RadiusStyleState : object) &

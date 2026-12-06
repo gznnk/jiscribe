@@ -1,15 +1,14 @@
 import { isPoly } from "@jiscribe/doc/model/objects/types/Poly";
-import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
 import {
 	calcDistanceToSegment,
 	calcInverseAffineTransformedPoint,
 	convertRectToBoundingBox,
 	degreesToRadians,
 	isPointInPolygon,
+	isTransformedFrame,
 } from "@jiscribe/geometry";
 import type {
 	BoundingBox,
-	Frame,
 	Point,
 	Rect,
 	TransformedFrame,
@@ -61,8 +60,7 @@ const isPointNearPath = (
  */
 const isPointOnFrame = (
 	point: Point,
-	object: ObjectState & Frame,
-	frame: TransformedFrame,
+	object: ObjectState & TransformedFrame,
 	registries: ConnectorRouteRegistries,
 ): boolean => {
 	// The flips are ±1 and the rotation is always present (TransformedFrame), so
@@ -70,11 +68,11 @@ const isPointOnFrame = (
 	const local = calcInverseAffineTransformedPoint(
 		point.x,
 		point.y,
-		frame.scaleX,
-		frame.scaleY,
-		degreesToRadians(frame.rotation),
-		frame.cx,
-		frame.cy,
+		object.scaleX,
+		object.scaleY,
+		degreesToRadians(object.rotation),
+		object.cx,
+		object.cy,
 	);
 
 	const outline = readCachedObjectOutline(object, registries.objectOutline);
@@ -82,8 +80,8 @@ const isPointOnFrame = (
 		return isPointInPolygon(local, outline);
 	}
 
-	const halfWidth = Math.abs(frame.width) / 2;
-	const halfHeight = Math.abs(frame.height) / 2;
+	const halfWidth = Math.abs(object.width) / 2;
+	const halfHeight = Math.abs(object.height) / 2;
 	if (halfWidth === 0 || halfHeight === 0) {
 		return false;
 	}
@@ -138,10 +136,8 @@ export const isPointOnObject = (
 		);
 	}
 
-	const frame = readTransformedFrame(object);
-	// The outline cache is keyed by the object itself, so it is handed on as it is.
-	return frame
-		? isPointOnFrame(point, object as ObjectState & Frame, frame, registries)
+	return isTransformedFrame(object)
+		? isPointOnFrame(point, object, registries)
 		: false;
 };
 

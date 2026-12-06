@@ -1,10 +1,14 @@
 import type { SelectionControlProps } from "@jiscribe/canvas";
+import { getResizeCursorForRotation } from "@jiscribe/canvas-sdk";
+import {
+	calcAffineTransformedPoint,
+	degreesToRadians,
+} from "@jiscribe/geometry";
 import { memo } from "react";
 
 import { readCachedTableLayout } from "../../layout/readCachedTableLayout";
 import type { TableState } from "../../state/TableState";
 import { TableBoundaryStrip } from "../shared/TableBoundaryStrip";
-import { TABLE_ROW_RULE_CURSOR } from "../shared/tableRuleCursors";
 
 /**
  * Handles for the boundaries between rows: one strip per horizontal rule,
@@ -23,8 +27,9 @@ import { TABLE_ROW_RULE_CURSOR } from "../shared/tableRuleCursors";
 const TableRowBoundaryControlComponent: React.FC<
 	SelectionControlProps<TableState>
 > = ({ object, zoom, action }) => {
-	const { id, cx, cy } = object;
+	const { id, cx, cy, rotation, scaleX, scaleY } = object;
 	const { columnEdgeXs, rowEdgeYs } = readCachedTableLayout(object);
+	const radians = degreesToRadians(rotation);
 	const left = columnEdgeXs[0];
 	const right = columnEdgeXs[columnEdgeXs.length - 1];
 
@@ -33,12 +38,28 @@ const TableRowBoundaryControlComponent: React.FC<
 			{rowEdgeYs.slice(1, -1).map((y, boundaryIndex) => (
 				<TableBoundaryStrip
 					key={`row-${boundaryIndex}`}
-					from={{ x: cx + left, y: cy + y }}
-					to={{ x: cx + right, y: cy + y }}
+					from={calcAffineTransformedPoint(
+						left,
+						y,
+						scaleX,
+						scaleY,
+						radians,
+						cx,
+						cy,
+					)}
+					to={calcAffineTransformedPoint(
+						right,
+						y,
+						scaleX,
+						scaleY,
+						radians,
+						cx,
+						cy,
+					)}
 					zoom={zoom}
 					objectId={id}
 					action={`${action}:${boundaryIndex}`}
-					cursor={TABLE_ROW_RULE_CURSOR}
+					cursor={getResizeCursorForRotation(90, rotation, scaleX, scaleY)}
 				/>
 			))}
 		</>

@@ -1,7 +1,9 @@
 import { isPoly } from "@jiscribe/doc/model/objects/types/Poly";
-import { isUnresizableFrame } from "@jiscribe/doc/model/objects/types/TransformFeatures";
-import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
-import { calcFrameCornerPoints, degreesToRadians } from "@jiscribe/geometry";
+import {
+	calcFrameCornerPoints,
+	degreesToRadians,
+	isTransformedFrame,
+} from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
 import { isConnectorState } from "../../../../../../states/objects/connector/ConnectorState";
@@ -19,11 +21,10 @@ import type { ConnectorRouteRegistries } from "../../../../../utils/VisualExtent
  * Leaves whose group transform is an exact affine map (polys and axis-aligned
  * frames — see classifyChildRelativeRotation) are folded once into extents in
  * the start group's rotation-aligned local space; the remaining leaves
- * (connectors, oblique frames, and frames of a type never resized, whose size
- * the scale leaves as it was) are listed for per-frame re-collection.
+ * (connectors and oblique frames) are listed for per-frame re-collection.
  *
  * Dispatch order mirrors collectObjectPoints (connector before isPoly,
- * group before readTransformedFrame).
+ * group before isTransformedFrame).
  */
 export function createMultiSelectResizeBoundsCache(
 	selectedIds: readonly string[],
@@ -78,16 +79,14 @@ export function createMultiSelectResizeBoundsCache(
 			return;
 		}
 
-		const frame = readTransformedFrame(obj);
-		if (frame) {
+		if (isTransformedFrame(obj)) {
 			if (
-				(obj.features !== undefined && isUnresizableFrame(obj.features)) ||
-				classifyChildRelativeRotation(frame.rotation, startGroup.rotation) ===
-					"oblique"
+				classifyChildRelativeRotation(obj.rotation, startGroup.rotation) ===
+				"oblique"
 			) {
 				nonAffineLeafIds.push(obj.id);
 			} else {
-				for (const corner of calcFrameCornerPoints(frame)) {
+				for (const corner of calcFrameCornerPoints(obj)) {
 					foldPointIntoExtents(corner.x, corner.y);
 				}
 			}

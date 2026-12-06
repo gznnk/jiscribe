@@ -17,12 +17,6 @@ import type { Prettify } from "../../../../packages/utility-types/src";
  * and the height the resolved row heights summed (see calcTableLayout), so a
  * stored pair could only ever disagree with them.
  *
- * `transform: { resize: true }` — a table is resized (its columns and rows
- * regrow to the new box, TableContentResizer) but never turned or flipped:
- * neither the doc nor the state carries a rotation, a flip or an aspect lock,
- * and a selection holding one is neither turned nor flipped
- * (ObjectFeatures.transform).
- *
  * `fill: true` — a table has a background of its own, as every frame shape
  * does, and it is what a cell with no `fill` shows. A cell's own `fill`
  * (see {@link TableCell}) paints over it.
@@ -35,7 +29,7 @@ import type { Prettify } from "../../../../packages/utility-types/src";
 export const TableFeatures = {
 	type: "table",
 	geometry: "point",
-	transform: { resize: true },
+	transform: true,
 	stroke: true,
 	fill: true,
 	text: "slots",

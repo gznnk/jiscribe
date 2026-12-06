@@ -135,7 +135,7 @@ classDiagram
     class ObjectFeatures {
         +type: ObjectType
         +geometry: GeometryType
-        +transform: boolean | object
+        +transform: boolean
         +stroke: boolean
         +fill: boolean
     }
@@ -252,7 +252,7 @@ export const CALLOUT_EXTRA_KEYS = [
 
 新しいオブジェクト型を足すには:
 
-1. `ObjectFeatures` を定義し、必要な feature を有効にする（`type` フィールドを含む）。`transform` はフラグごとに宣言する。`{ resize: true }` で枠のサイズを変えられるようになり、`{ turnAndFlip: true }` で `rotation` / `flipX` / `flipY` を、`{ aspectLock: true }` で `lockAspectRatio` を持ち（`resize` を要する）、`true` は 3 つ全部を意味する。リサイズしない枠・回転しない枠・縦横比を固定しない枠はそのフラグを省く（表は `{ resize: true }` だけを宣言する。`transform` を省くと、移動しかしない枠になる）。
+1. `ObjectFeatures` を定義し、必要な feature を有効にする（`type` フィールドを含む）。
 2. `unique symbol` でブランドを宣言する。
 3. `CreateObjectType` で型を生成する。
 

@@ -39,10 +39,6 @@ import { pick } from "../utils/stylePassthrough";
  * (`TextMapper`), which is also what keeps a state that never reaches the
  * derivation pass from reading as a shape with no extent.
  *
- * The transform is mapped by TransformMapper per flag of `features.transform`,
- * so a type without `turnAndFlip` gets no `rotation` / `scaleX` / `scaleY` in its
- * state and writes none back.
- *
  * The differences between Doc and State are the geometry, the transform, and the text
  * group (whose styling sits flat on a root-form Doc but inside each slot in the State).
  * Everything else (stroke / fill / radius / svgText …) shares the same names and types, so
@@ -104,10 +100,9 @@ export const createFrameMapper = <
 			const frame: Frame = isEllipse
 				? convertEllipseToFrame(doc as unknown as Ellipse)
 				: convertRectToFrame(autoHeight ? { ...rect, height: 0 } : rect);
-			const transform = mapTransformDocToState(
-				doc as unknown as TransformDoc,
-				features,
-			);
+			const transform: Partial<TransformState> = features.transform
+				? mapTransformDocToState(doc as unknown as TransformDoc)
+				: {};
 			return {
 				...ObjectMapper.toState(doc),
 				...pick(doc as unknown as Record<string, unknown>, passthroughKeys),
@@ -133,10 +128,9 @@ export const createFrameMapper = <
 			if (features.geometry === "rect" && state.autoHeight === true) {
 				delete (geometry as Partial<Rect>).height;
 			}
-			const transform = mapTransformStateToDoc(
-				state as unknown as Partial<TransformState>,
-				features,
-			);
+			const transform: Partial<TransformDoc> = features.transform
+				? mapTransformStateToDoc(state as unknown as TransformState)
+				: {};
 			return {
 				...ObjectMapper.toDoc(state),
 				...pick(state as unknown as Record<string, unknown>, passthroughKeys),

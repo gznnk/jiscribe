@@ -1,6 +1,6 @@
-import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
 import {
 	calcFrameBoxFeatures,
+	isTransformedFrame,
 	type BoundingBox,
 	type Point,
 } from "@jiscribe/geometry";
@@ -47,9 +47,8 @@ export const calcOrthogonalRouteBound = (
 	let right = Math.max(sourcePoint.x, targetPoint.x);
 	let bottom = Math.max(sourcePoint.y, targetPoint.y);
 	for (const owner of [sourceObj, targetObj]) {
-		const frame = owner ? readTransformedFrame(owner) : null;
-		if (frame) {
-			const box = calcFrameBoxFeatures(frame);
+		if (owner && isTransformedFrame(owner)) {
+			const box = calcFrameBoxFeatures(owner);
 			left = Math.min(left, box.left);
 			top = Math.min(top, box.top);
 			right = Math.max(right, box.right);

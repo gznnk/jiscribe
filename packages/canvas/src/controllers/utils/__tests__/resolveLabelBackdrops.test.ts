@@ -115,12 +115,7 @@ const captioned = (
 		id,
 		type: "captioned",
 		parentId,
-		features: {
-			type: "captioned",
-			geometry: "rect",
-			transform: true,
-			text: "label",
-		},
+		features: { type: "captioned", geometry: "rect", text: "label" },
 		cx,
 		cy,
 		width: 40,

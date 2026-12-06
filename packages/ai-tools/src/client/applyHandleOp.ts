@@ -76,7 +76,7 @@ const describeTextSlot = (
 	}
 	const missing = describeMissingRoom(measurement);
 	const missingNote = missing === "" ? "" : ` It is short ${missing}.`;
-	return `${head}; the shape is clipping it.${missingNote} Fix it by growing the object with resize_objects (where its type allows a resize: list_types, transform.resize), by lowering fontSize with set_style, or by shortening the text with set_texts.`;
+	return `${head}; the shape is clipping it.${missingNote} Fix it by growing the object with resize_objects, by lowering fontSize with set_style, or by shortening the text with set_texts.`;
 };
 
 /** What hit_test was aimed at, written one way for a point and another for a rect (the rect is the one with a width) */

@@ -1,17 +1,15 @@
-import { isUnresizableFrame } from "@jiscribe/doc/model/objects/types/TransformFeatures";
+import type { TransformedFrame } from "@jiscribe/geometry";
 import {
 	calcAffineTransformedPoint,
 	calcFrameKeyPoints,
 	calcInverseAffineTransformedPoint,
 	degreesToRadians,
+	isTransformedFrame,
 } from "@jiscribe/geometry";
 
+import type { TransformState } from "../../../states/objects/base/TransformState";
+import { isTransformState } from "../../../states/objects/base/TransformState";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
-import { keepDeclaredTurn } from "../../../states/objects/utils/carriesTurn";
-import {
-	readResizeFrame,
-	type ResizeFrame,
-} from "../../../states/objects/utils/readResizeFrame";
 import { MIN_GROUP_DIMENSION } from "../../../states/utils/groupDimensions";
 import {
 	rotateChildren,
@@ -30,13 +28,12 @@ import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { createCowObjects } from "../../utils/cowObjects";
 import { moveSelection } from "../../utils/moveSelection";
 import { normalizeRotation } from "../../utils/normalizeRotation";
-import { readAllowedSelectionTransforms } from "../../utils/readAllowedSelectionTransforms";
 import type { TransformProperty } from "../CanvasActions";
 
 /** The frame the transform handles are drawn around, and how it is reached. */
 type TransformTarget = {
-	/** The selected object's own frame (readResizeFrame), or the multiSelectGroup's for a multi-selection. */
-	frame: ResizeFrame;
+	/** The selected object's own frame, or the multiSelectGroup's for a multi-selection. */
+	frame: TransformedFrame & TransformState;
 	/** The id in `state.objects` to write back to; null when the frame is the multiSelectGroup. */
 	selectedId: string | null;
 	/** Whether the children to carry along are the multi-selection rather than one object's. */
@@ -75,14 +72,16 @@ const resolveTransformTarget = (
 	state: CanvasControllerState,
 ): TransformTarget | null => {
 	if (state.selection.objectIds.length > 1) {
-		const frame = state.multiSelectGroup
-			? readResizeFrame(state.multiSelectGroup)
-			: null;
-		if (!frame) {
+		const multiSelectGroup = state.multiSelectGroup;
+		if (
+			!multiSelectGroup ||
+			!isTransformedFrame(multiSelectGroup) ||
+			!isTransformState(multiSelectGroup)
+		) {
 			return null;
 		}
 		return {
-			frame,
+			frame: multiSelectGroup,
 			selectedId: null,
 			isMultiSelect: true,
 			isGroupTarget: true,
@@ -93,12 +92,15 @@ const resolveTransformTarget = (
 	}
 	const selectedId = state.selection.objectIds[0];
 	const selectedObject = state.objects[selectedId];
-	const frame = selectedObject ? readResizeFrame(selectedObject) : null;
-	if (!frame) {
+	if (
+		!selectedObject ||
+		!isTransformedFrame(selectedObject) ||
+		!isTransformState(selectedObject)
+	) {
 		return null;
 	}
 	return {
-		frame,
+		frame: selectedObject,
 		selectedId,
 		isMultiSelect: false,
 		isGroupTarget: selectedObject.type === "group",
@@ -113,8 +115,8 @@ const resolveTransformTarget = (
 const applyResizedFrame = (
 	state: CanvasControllerState,
 	target: TransformTarget,
-	startFrame: ResizeFrame,
-	updatedFrame: ResizeFrame,
+	startFrame: TransformedFrame & TransformState,
+	updatedFrame: TransformedFrame & TransformState,
 	registries: ICanvasRegistries,
 ): CanvasControllerState => {
 	const srcObjects = state.objects;
@@ -164,10 +166,7 @@ const applyResizedFrame = (
 	if (!startObject) {
 		return state;
 	}
-	const updatedObject = keepDeclaredTurn(startObject, {
-		...startObject,
-		...updatedFrame,
-	});
+	const updatedObject = { ...startObject, ...updatedFrame };
 	updatedObjects[selectedId] = updatedObject;
 	if (updatedObject.type === "group") {
 		Object.assign(
@@ -246,19 +245,20 @@ const applyStatedSize = (
 
 	// GroupState invariant: a group's size divides when its children scale, so it
 	// may never be driven to 0 — the same floor the transform drag applies.
-	const startFrame: ResizeFrame = settledTarget.isGroupTarget
-		? {
-				...settledTarget.frame,
-				minWidth: Math.max(
-					settledTarget.frame.minWidth ?? 0,
-					MIN_GROUP_DIMENSION,
-				),
-				minHeight: Math.max(
-					settledTarget.frame.minHeight ?? 0,
-					MIN_GROUP_DIMENSION,
-				),
-			}
-		: settledTarget.frame;
+	const startFrame: TransformedFrame & TransformState =
+		settledTarget.isGroupTarget
+			? {
+					...settledTarget.frame,
+					minWidth: Math.max(
+						settledTarget.frame.minWidth ?? 0,
+						MIN_GROUP_DIMENSION,
+					),
+					minHeight: Math.max(
+						settledTarget.frame.minHeight ?? 0,
+						MIN_GROUP_DIMENSION,
+					),
+				}
+			: settledTarget.frame;
 
 	const aspectRatio =
 		startFrame.width !== 0 && startFrame.height !== 0
@@ -318,10 +318,6 @@ const applyStatedSize = (
 		radians,
 		aspectRatio,
 		doKeepProportion,
-		readAllowedSelectionTransforms(
-			settledState.objects,
-			settledState.selection.objectIds,
-		).turnAndFlip,
 	);
 	if (!resizeResult) {
 		return state;
@@ -336,7 +332,7 @@ const applyStatedSize = (
 		startFrame.cx,
 		startFrame.cy,
 	);
-	const updatedFrame: ResizeFrame = {
+	const updatedFrame: TransformedFrame & TransformState = {
 		...startFrame,
 		width: Math.abs(resizeResult.width),
 		height: Math.abs(resizeResult.height),
@@ -414,12 +410,8 @@ const applyStatedRotation = (
 };
 
 /**
- * Whether a stated value could be applied at all: the selection carries a frame,
- * the value is one the property takes, for `rotation` the selection may be
- * turned (readAllowedSelectionTransforms), and for `width` / `height` it is not a
- * single object of a type never resized (isUnresizableFrame) — so a stated angle on
- * a selection holding an object never turned, or a stated size on an object never
- * resized, records no history entry either. Says nothing about whether the frame
+ * Whether a stated value could be applied at all: the selection carries a frame
+ * and the value is one the property takes. Says nothing about whether the frame
  * already holds the value — which is what the reducer needs to tell apart: a
  * commit of a value the frame holds is the normal end of a typed edit (the
  * preview applied it already) and is recorded, while a value nothing could take
@@ -440,33 +432,7 @@ export const canApplyTransformProperty = (
 	if ((property === "width" || property === "height") && value <= 0) {
 		return false;
 	}
-	if (
-		property === "rotation" &&
-		!readAllowedSelectionTransforms(state.objects, state.selection.objectIds)
-			.turnAndFlip
-	) {
-		return false;
-	}
-	if (
-		(property === "width" || property === "height") &&
-		isSingleUnresizableFrame(state)
-	) {
-		return false;
-	}
 	return resolveTransformTarget(state) !== null;
-};
-
-/**
- * Whether the selection is one object of a frame type declaring no `resize`
- * (isUnresizableFrame). A multi-selection or a group holding one is still
- * resized, the object keeping its size (transformFrameByGroup).
- */
-const isSingleUnresizableFrame = (state: CanvasControllerState): boolean => {
-	if (state.selection.objectIds.length !== 1) {
-		return false;
-	}
-	const features = state.objects[state.selection.objectIds[0]]?.features;
-	return features !== undefined && isUnresizableFrame(features);
 };
 
 /**
@@ -486,9 +452,7 @@ const isSingleUnresizableFrame = (state: CanvasControllerState): boolean => {
  * @param value - World units, `rotation` in degrees; sizes must be finite and above 0
  * @param registries - Per-canvas registries, for the per-shape move / transform / rotate behaviors
  * @returns `state` itself when the selection carries no frame (nothing, or a connector), when the
- *   value is not usable, when it is the one the frame already has, for `rotation` on a
- *   selection that may not be turned, and for `width` / `height` on a single object of a
- *   type never resized (canApplyTransformProperty)
+ *   value is not usable, and when it is the one the frame already has
  */
 export const handleTransformPropertyUpdate = (
 	state: CanvasControllerState,

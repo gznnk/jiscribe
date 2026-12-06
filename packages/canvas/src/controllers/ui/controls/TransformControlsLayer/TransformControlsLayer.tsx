@@ -1,11 +1,10 @@
-import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
-import { memo, useMemo } from "react";
+import { isTransformedFrame } from "@jiscribe/geometry";
+import { memo } from "react";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
-import { readAllowedSelectionTransforms } from "../../../utils/readAllowedSelectionTransforms";
 import { collectOutlinedPartRegions } from "../../utils/collectOutlinedPartRegions";
 import type { SelectionDragKind } from "../../utils/readSelectionDragKind";
 import { resolveTransformHandles } from "../ObjectTransformHandlesRegistry";
@@ -29,12 +28,9 @@ type TransformControlsLayerProps = {
 
 /**
  * Renders TransformControls for objects with transform properties (Frame-based objects).
- * For single selection: shows the resize handles the object's type declares for that
- * very object (none for a frame type declaring no `resize`,
- * ObjectTransformHandlesRegistry.resolve), provided it has transform properties.
+ * For single selection: shows the handles the object's type declares for that very
+ * object, provided it has transform properties.
  * For multiple selections: shows controls for the multiSelectGroup.
- * In both, the rotation knob is drawn only for a selection that may be turned
- * (readAllowedSelectionTransforms).
  */
 const TransformControlsLayerComponent: React.FC<
 	TransformControlsLayerProps
@@ -47,16 +43,6 @@ const TransformControlsLayerComponent: React.FC<
 	selectionDragKind,
 }) => {
 	const registries = useCanvasRegistries();
-	const selectedIds = selection.objectIds;
-	const selectedObject =
-		selectedIds.length === 1 ? objects[selectedIds[0]] : undefined;
-	// Kept per object reference, so TransformControls' memo holds across renders
-	// for a type without turnAndFlip, which the reader copies. A frame of such a
-	// type is drawn around as unturned.
-	const selectedFrame = useMemo(
-		() => (selectedObject ? readTransformedFrame(selectedObject) : null),
-		[selectedObject],
-	);
 
 	// Do not render controls while text editing
 	if (isTextEditing) {
@@ -80,6 +66,8 @@ const TransformControlsLayerComponent: React.FC<
 		return null;
 	}
 
+	const selectedIds = selection.objectIds;
+
 	// No selection, or multiple selection: do not render controls
 	if (selectedIds.length === 0) {
 		return null;
@@ -87,44 +75,33 @@ const TransformControlsLayerComponent: React.FC<
 
 	// Single selection: render TransformControls if the object has transform properties
 	if (selectedIds.length === 1) {
-		if (!selectedObject || !selectedFrame) {
+		const selectedId = selectedIds[0];
+		const selectedObject = objects[selectedId];
+
+		if (!selectedObject) {
+			return null;
+		}
+
+		// Check if the object has transform properties (Frame with rotation, scaleX, scaleY)
+		if (!isTransformedFrame(selectedObject)) {
 			return null;
 		}
 
 		const handles = registries.objectTransformHandles.resolve(selectedObject);
-		const { resize } = resolveTransformHandles(handles);
-		// Read only once the frame is to be drawn, past every early return above
-		// (a text edit or a move drag, say).
-		const { turnAndFlip: rotatable } = readAllowedSelectionTransforms(
-			objects,
-			selectedIds,
-		);
-		if (!resize && !rotatable) {
+		const { resize, rotate } = resolveTransformHandles(handles);
+		if (!resize && !rotate) {
 			return null;
 		}
 
 		return (
-			<TransformControls
-				frame={selectedFrame}
-				zoom={zoom}
-				handles={handles}
-				rotatable={rotatable}
-			/>
+			<TransformControls frame={selectedObject} zoom={zoom} handles={handles} />
 		);
 	}
 
 	// A mixed selection has no single declaration to follow, so the group frame keeps
-	// every resize handle; the per-type declaration applies to single selections only.
+	// every handle; the per-type declaration applies to single selections only.
 	if (multiSelectGroup) {
-		return (
-			<TransformControls
-				frame={multiSelectGroup}
-				zoom={zoom}
-				rotatable={
-					readAllowedSelectionTransforms(objects, selectedIds).turnAndFlip
-				}
-			/>
-		);
+		return <TransformControls frame={multiSelectGroup} zoom={zoom} />;
 	}
 
 	return null;

@@ -1,6 +1,5 @@
 import { builtinObjectDocDefinitions } from "./builtin/builtinObjectDocDefinitions";
 import { checkPluginObjectDefinition } from "./checkPluginObjectDefinition";
-import { checkTransformFeature } from "./checkTransformFeature";
 import {
 	isCaptionText,
 	isSingleBodyText,
@@ -147,9 +146,8 @@ const checkPathLabelTextFeature = (
  * @returns One definition per type, keyed by the `type` each was registered under
  * @throws When two sources claim one type, or when a definition's own declarations
  *   contradict each other or leave out one its text needs
- *   ({@link checkTextVerticalBasisFeature}, {@link checkTransformFeature},
- *   {@link checkBodyTextRegion}, {@link checkLabelTextFeature},
- *   {@link checkPathLabelTextFeature}), or when a
+ *   ({@link checkTextVerticalBasisFeature}, {@link checkBodyTextRegion},
+ *   {@link checkLabelTextFeature}, {@link checkPathLabelTextFeature}), or when a
  *   plugin's declares what only a built-in type may ({@link checkPluginObjectDefinition})
  */
 export const resolveDocDefinitions = (
@@ -193,7 +191,6 @@ export const resolveDocDefinitions = (
 	const duplicateMessages: string[] = [];
 	sourcedDefinitions.forEach(({ type, definition, origin, fromPlugin }) => {
 		checkTextVerticalBasisFeature(type, definition);
-		checkTransformFeature(type, definition);
 		checkBodyTextRegion(type, definition);
 		checkLabelTextFeature(type, definition);
 		checkPathLabelTextFeature(type, definition);

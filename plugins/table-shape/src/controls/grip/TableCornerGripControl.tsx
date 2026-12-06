@@ -3,19 +3,24 @@ import {
 	canvasThemeCssVars as theme,
 	SELECTION_OUTLINE_WIDTH,
 } from "@jiscribe/canvas-sdk";
-import { convertFrameToRect } from "@jiscribe/geometry";
+import {
+	calcAffineTransformedPoint,
+	degreesToRadians,
+} from "@jiscribe/geometry";
 import { memo } from "react";
 
 import { GRIP_REACH } from "./tableGripMetrics";
 import { TableGripCell, TableGripHitArea } from "./TableGripStyled";
 import { readCachedTableLayout } from "../../layout/readCachedTableLayout";
 import type { TableState } from "../../state/TableState";
+import { calcSegmentPlacement } from "../shared/calcSegmentPlacement";
 
 /**
  * The grip in the corner where the row and column headings meet, as a
  * spreadsheet's select-all corner: clicking it picks every cell
  * (handleTableCornerGrip). An empty heading cell the grips' reach square,
- * placed from the layout like the grips (TableTrackGrips).
+ * placed from the layout in the table's local coordinates like the grips
+ * (TableTrackGrips), so it follows a rotated or flipped table.
  *
  * Never drawn selected: what it picks is the cells, and their outlines already
  * show it. Its border is closed on all four sides; the two it shares with the
@@ -24,35 +29,53 @@ import type { TableState } from "../../state/TableState";
 const TableCornerGripControlComponent: React.FC<
 	SelectionControlProps<TableState>
 > = ({ object, action }) => {
-	const { id, cx, cy } = object;
+	const { id, cx, cy, rotation, scaleX, scaleY } = object;
 	const { columnEdgeXs, rowEdgeYs } = readCachedTableLayout(object);
-	const { x, y, width, height } = convertFrameToRect({
-		cx: cx + columnEdgeXs[0] - GRIP_REACH / 2,
-		cy: cy + rowEdgeYs[0] - GRIP_REACH / 2,
-		width: GRIP_REACH,
-		height: GRIP_REACH,
-	});
+	const radians = degreesToRadians(rotation);
+	const centreX = columnEdgeXs[0] - GRIP_REACH / 2;
+	const centreY = rowEdgeYs[0] - GRIP_REACH / 2;
+	const { transform, length } = calcSegmentPlacement(
+		calcAffineTransformedPoint(
+			centreX - GRIP_REACH / 2,
+			centreY,
+			scaleX,
+			scaleY,
+			radians,
+			cx,
+			cy,
+		),
+		calcAffineTransformedPoint(
+			centreX + GRIP_REACH / 2,
+			centreY,
+			scaleX,
+			scaleY,
+			radians,
+			cx,
+			cy,
+		),
+	);
+	const thickness = GRIP_REACH;
 
 	return (
-		<>
+		<g transform={transform}>
 			<TableGripCell
-				x={x}
-				y={y}
-				width={width}
-				height={height}
+				x={-length / 2}
+				y={-thickness / 2}
+				width={length}
+				height={thickness}
 				strokeWidth={SELECTION_OUTLINE_WIDTH}
 				style={{ fill: theme.surface, stroke: theme.borderSubtle }}
 			/>
 			<TableGripHitArea
-				x={x}
-				y={y}
-				width={width}
-				height={height}
+				x={-length / 2}
+				y={-thickness / 2}
+				width={length}
+				height={thickness}
 				data-kind="control"
 				data-id={id}
 				data-action={action}
 			/>
-		</>
+		</g>
 	);
 };
 

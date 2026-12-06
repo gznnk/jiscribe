@@ -26,8 +26,6 @@ export type ApplyResizeSnapParams = {
 	radians: number;
 	aspectRatio: number | undefined;
 	doKeepProportion: boolean;
-	/** Whether the selection may be flipped (`turnAndFlip` of readAllowedSelectionTransforms), handed to every calcAnchorResize this re-runs so a snapped resize does not flip either. */
-	canFlip: boolean;
 	resizeResult: AnchorResizeResult;
 	snapCandidates: SnapCandidates;
 	excludeIds: ReadonlySet<string>;
@@ -55,7 +53,6 @@ export function applyResizeSnap(params: ApplyResizeSnapParams): {
 		radians,
 		aspectRatio,
 		doKeepProportion,
-		canFlip,
 		snapCandidates,
 		excludeIds,
 		zoom,
@@ -83,7 +80,6 @@ export function applyResizeSnap(params: ApplyResizeSnapParams): {
 		radians,
 		aspectRatio,
 		doKeepProportion,
-		canFlip,
 	);
 	const resPlusDy = calcAnchorResize(
 		anchorType,
@@ -94,7 +90,6 @@ export function applyResizeSnap(params: ApplyResizeSnapParams): {
 		radians,
 		aspectRatio,
 		doKeepProportion,
-		canFlip,
 	);
 	const bboxPlusDx = resPlusDx
 		? calcTentativeBBox(resPlusDx, startFrame, radians)
@@ -163,7 +158,6 @@ export function applyResizeSnap(params: ApplyResizeSnapParams): {
 			radians,
 			aspectRatio,
 			doKeepProportion,
-			canFlip,
 		);
 		if (snapped) {
 			resizeResult = snapped;

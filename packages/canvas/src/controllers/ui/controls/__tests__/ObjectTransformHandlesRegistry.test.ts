@@ -55,19 +55,40 @@ describe("ObjectTransformHandlesRegistry", () => {
 });
 
 describe("resolveTransformHandles", () => {
-	it("draws every resize handle for a type with no declaration", () => {
-		expect(resolveTransformHandles()).toEqual({ resize: true });
-		expect(resolveTransformHandles(undefined)).toEqual({ resize: true });
+	it("draws every handle for a type with no declaration", () => {
+		expect(resolveTransformHandles()).toEqual({ resize: true, rotate: true });
+		expect(resolveTransformHandles(undefined)).toEqual({
+			resize: true,
+			rotate: true,
+		});
 	});
 
-	it("draws every resize handle for an empty declaration", () => {
-		expect(resolveTransformHandles({})).toEqual({ resize: true });
+	it("draws every handle for an empty declaration", () => {
+		expect(resolveTransformHandles({})).toEqual({ resize: true, rotate: true });
 	});
 
-	it("carries a declared answer through untouched", () => {
-		expect(resolveTransformHandles(textHandles)).toEqual({ resize: false });
+	it("fills in only the omitted flag", () => {
+		expect(resolveTransformHandles(textHandles)).toEqual({
+			resize: false,
+			rotate: true,
+		});
+		expect(resolveTransformHandles({ rotate: false })).toEqual({
+			resize: true,
+			rotate: false,
+		});
+	});
+
+	it("carries the width-only answer through untouched", () => {
 		expect(resolveTransformHandles(blockHandles)).toEqual({
 			resize: "width",
+			rotate: true,
+		});
+	});
+
+	it("reports both off, which leaves the frame nothing to draw", () => {
+		expect(resolveTransformHandles({ resize: false, rotate: false })).toEqual({
+			resize: false,
+			rotate: false,
 		});
 	});
 });

@@ -7,7 +7,6 @@ import {
 	buildCaptionedFanDoc,
 	buildCaptionedKeptEndDoc,
 	buildChainDoc,
-	buildFixedRegionDoc,
 	buildGroupedDoc,
 	buildKeptEndsDoc,
 	buildMixedDoc,
@@ -181,20 +180,6 @@ describe("the layout commands write what the doc op writes", () => {
 			LayoutLeftToRightCommand.id,
 			"LR",
 		);
-	});
-
-	it("for a rect container of a type never resized, moved whole", () => {
-		const arranged = expectSameAsDocOps(
-			buildFixedRegionDoc(),
-			["fixed-1", "rect-3"],
-			LayoutLeftToRightCommand.id,
-			"LR",
-		);
-
-		expect(arranged.objects["fixed-1"]).toMatchObject({
-			width: 600,
-			height: 500,
-		});
 	});
 
 	it("for a group among the nodes", () => {

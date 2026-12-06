@@ -4,11 +4,11 @@ import type { CanvasDriver } from "@jiscribe/canvas-sdk/testing/e2e";
 import { cellRect, tableOutlineRect } from "../support/tableDom";
 
 /**
- * Dragging the table's trailing edges — right and bottom — in a real browser.
- * What only a browser answers is whether the strip lies on the outline and takes
- * the press, and whether the box comes out of the same reducer tick as the
- * resized track, the table growing from its own top-left corner. The arithmetic
- * is pinned by handleTableTrailingEdge.test.
+ * Dragging the table's trailing edges — right and bottom on a table drawn without
+ * flips — in a real browser. What only a browser answers is whether the strip lies
+ * on the outline and takes the press, and whether the box comes out of the same
+ * reducer tick as the resized track, the table growing from its own top-left
+ * corner. The arithmetic is pinned by handleTableTrailingEdge.test.
  */
 
 /** The strip on one trailing edge, by the `data-action` its control gives it. */

@@ -183,7 +183,7 @@ export function trackGripFace(
 ) {
 	// SVG elements sit in their own namespace, which a bare XPath name never matches.
 	return trackGrip(canvas, axis, trackIndex).locator(
-		"xpath=preceding-sibling::*[local-name()='rect'][1]",
+		"xpath=../preceding-sibling::*[local-name()='g'][1]/*[local-name()='rect']",
 	);
 }
 
@@ -201,7 +201,7 @@ export function trackGripLabel(
 	trackIndex: number,
 ) {
 	return trackGrip(canvas, axis, trackIndex).locator(
-		"xpath=preceding-sibling::*[local-name()='text'][1]",
+		"xpath=../preceding-sibling::*[local-name()='text'][1]",
 	);
 }
 

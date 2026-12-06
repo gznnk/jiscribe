@@ -1,4 +1,9 @@
-import { isCenterPoint, type Point, type Rect } from "@jiscribe/geometry";
+import {
+	isCenterPoint,
+	isTransformedFrame,
+	type Point,
+	type Rect,
+} from "@jiscribe/geometry";
 
 import {
 	calcConnectPoint,
@@ -9,7 +14,6 @@ import type { EndpointOwner } from "../../model/objects/connector/EndpointOwner"
 import type { ExtraConnectPoint } from "../../model/objects/connector/ExtraConnectPoint";
 import type { EndpointRef } from "../../model/objects/types/EndpointRef";
 import { isConnectPointId } from "../../model/objects/types/EndpointRef";
-import { readTransformedFrame } from "../geometry/readTransformedFrame";
 
 /**
  * Resolves an EndpointRef to a Point coordinate. It takes a single target
@@ -74,9 +78,8 @@ export const resolveEndpoint = (
 	// frame has edges; anything else degrades to the center rather than dropping
 	// the connector, the way an undeclared connectPoint id does.
 	if (endpoint.anchor.kind === "edge") {
-		const frame = readTransformedFrame(obj);
-		if (frame) {
-			return calcEdgeAnchorPoint(frame, endpoint.anchor, outline, anchorRegion);
+		if (isTransformedFrame(obj)) {
+			return calcEdgeAnchorPoint(obj, endpoint.anchor, outline, anchorRegion);
 		}
 		if (isCenterPoint(obj)) {
 			return { x: obj.cx, y: obj.cy };
@@ -89,16 +92,16 @@ export const resolveEndpoint = (
 	if (endpoint.anchor.kind === "connectPoint") {
 		const anchorId = endpoint.anchor.id;
 
-		const frame = readTransformedFrame(obj);
-		if (frame) {
+		// Check if the object has transform properties (Frame-based)
+		if (isTransformedFrame(obj)) {
 			if (isConnectPointId(anchorId)) {
-				return calcConnectPoint(frame, anchorId, outline, anchorRegion);
+				return calcConnectPoint(obj, anchorId, outline, anchorRegion);
 			}
 			const declared = extraConnectPoints?.find(
 				(candidate) => candidate.id === anchorId,
 			);
 			if (declared) {
-				return calcExtraConnectPoint(frame, declared);
+				return calcExtraConnectPoint(obj, declared);
 			}
 		}
 

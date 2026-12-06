@@ -8,7 +8,7 @@ import {
 	isSameEndpoint,
 } from "@jiscribe/doc/model/objects/types/EndpointRef";
 import { defaultRoutingForAnchors } from "@jiscribe/doc/rules/connector/defaultRoutingForAnchors";
-import { isFrame, type Point } from "@jiscribe/geometry";
+import { isTransformedFrame, type Point } from "@jiscribe/geometry";
 
 import { isAnchorHandleId } from "./ConnectionAnchorTypes";
 import type { AnchorSnapContext } from "./utils/calcNearestAnchor";
@@ -95,7 +95,7 @@ export class ConnectionAnchorEventHandler extends ControlStrategy {
 		obj: ObjectState | null | undefined,
 		registries: ICanvasRegistries,
 	): readonly ExtraConnectPoint[] {
-		if (!obj || !isFrame(obj)) {
+		if (!obj || !isTransformedFrame(obj)) {
 			return [];
 		}
 		return registries.objectExtraConnectPoints.get(obj.type)?.(obj) ?? [];
@@ -112,7 +112,7 @@ export class ConnectionAnchorEventHandler extends ControlStrategy {
 		registries: ICanvasRegistries,
 		zoom: number,
 	): AnchorSnapContext {
-		if (!obj || !isFrame(obj)) {
+		if (!obj || !isTransformedFrame(obj)) {
 			return { zoom };
 		}
 		return {

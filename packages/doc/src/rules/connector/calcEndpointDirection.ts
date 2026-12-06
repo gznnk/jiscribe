@@ -1,4 +1,5 @@
 import {
+	isTransformedFrame,
 	snapToDirection,
 	type OrthogonalDirection,
 	type Point,
@@ -13,7 +14,6 @@ import type { EndpointOwner } from "../../model/objects/connector/EndpointOwner"
 import type { ExtraConnectPoint } from "../../model/objects/connector/ExtraConnectPoint";
 import type { AnchorSpec } from "../../model/objects/types/EndpointRef";
 import { isConnectPointId } from "../../model/objects/types/EndpointRef";
-import { readTransformedFrame } from "../geometry/readTransformedFrame";
 
 /**
  * Determines an endpoint's outward direction — the direction the line has to leave it in.
@@ -41,22 +41,18 @@ export const calcEndpointDirection = (
 	obj: EndpointOwner | null | undefined,
 	extraConnectPoints?: readonly ExtraConnectPoint[] | null,
 ): OrthogonalDirection => {
-	const frame =
-		(anchor.kind === "edge" || anchor.kind === "connectPoint") && obj
-			? readTransformedFrame(obj)
-			: null;
-	if (anchor.kind === "edge" && frame) {
-		return calcEdgeAnchorDirection(frame, anchor.side);
+	if (anchor.kind === "edge" && obj && isTransformedFrame(obj)) {
+		return calcEdgeAnchorDirection(obj, anchor.side);
 	}
-	if (anchor.kind === "connectPoint" && frame) {
+	if (anchor.kind === "connectPoint" && obj && isTransformedFrame(obj)) {
 		if (isConnectPointId(anchor.id)) {
-			return calcConnectPointDirection(frame, anchor.id);
+			return calcConnectPointDirection(obj, anchor.id);
 		}
 		const declared = extraConnectPoints?.find(
 			(candidate) => candidate.id === anchor.id,
 		);
 		if (declared) {
-			return calcExtraConnectPointDirection(frame, declared);
+			return calcExtraConnectPointDirection(obj, declared);
 		}
 	}
 	return snapToDirection(toward.x - point.x, toward.y - point.y);

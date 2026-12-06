@@ -15,7 +15,6 @@ import type { CanvasState } from "../states/canvas/CanvasState";
 import type { ClipboardData } from "./commands/selection/ClipboardData";
 import type { CanvasSelection } from "./selection/CanvasSelection";
 import type { Stencil } from "./ui/objects/Stencil";
-import type { AllowedSelectionTransforms } from "./utils/readAllowedSelectionTransforms";
 import type { ObjectState } from "../states/objects/base/ObjectState";
 import type { ConnectorState } from "../states/objects/connector/ConnectorState";
 import type { GroupState } from "../states/objects/primitives/group/GroupState";
@@ -292,11 +291,6 @@ export type DragStartSnapshot = {
 	selectedIds: readonly string[];
 	/** Selected objects plus all descendants; the exclusion set for findSnap / buildSnapFeedback */
 	selectedIdsWithDescendants: ReadonlySet<string>;
-	/**
-	 * Whether the selection may be turned and flipped (readAllowedSelectionTransforms), read
-	 * once here since a drag cannot change it; the transform drag reads it per frame.
-	 */
-	allowedSelectionTransforms: AllowedSelectionTransforms;
 	/** null when there is no multi-selection */
 	multiSelectGroup: GroupState | null;
 	/** Reference point for grab scrolling */

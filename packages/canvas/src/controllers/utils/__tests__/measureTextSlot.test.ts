@@ -21,12 +21,7 @@ const textRect = (
 	({
 		id: "r1",
 		type: "rect",
-		features: {
-			type: "rect",
-			geometry: "rect",
-			transform: true,
-			text: "body",
-		},
+		features: { type: "rect", geometry: "rect", text: "body" },
 		cx: 0,
 		cy: 0,
 		width: 200,

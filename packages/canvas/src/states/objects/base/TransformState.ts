@@ -9,29 +9,18 @@ import { isTransform, type Transform } from "@jiscribe/geometry";
  */
 export const DEFAULT_LOCK_ASPECT_RATIO: boolean = false;
 
-/** The state field a type declaring `aspectLock` carries (ObjectFeatures.transform). */
-export type AspectLockState = {
+/**
+ * Transform properties for objects in State layer.
+ * Extends geometry's Transform with additional UI properties.
+ */
+export type TransformState = Transform & {
 	/** Lock aspect ratio during resize; absent means {@link DEFAULT_LOCK_ASPECT_RATIO}. */
 	lockAspectRatio?: boolean;
-};
-
-/**
- * The floors a resize holds a frame to, which any frame state may carry
- * whatever its type declares about its transform.
- */
-export type ResizeFloorState = {
 	/** Minimum width during transformation. Optional. */
 	minWidth?: number;
 	/** Minimum height during transformation. Optional. */
 	minHeight?: number;
 };
-
-/**
- * Transform properties for objects in State layer: geometry's Transform (the
- * `turnAndFlip` fields), the aspect lock and the resize floors together, as a
- * type declaring `transform: true` carries them.
- */
-export type TransformState = Transform & AspectLockState & ResizeFloorState;
 
 /**
  * Type guard to check if an object is TransformState.

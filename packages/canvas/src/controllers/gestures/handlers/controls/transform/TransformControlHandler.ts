@@ -1,8 +1,9 @@
-import type { FrameKeyPoints } from "@jiscribe/geometry";
+import type { FrameKeyPoints, TransformedFrame } from "@jiscribe/geometry";
 import {
 	calcAffineTransformedPoint,
 	calcFrameKeyPoints,
 	degreesToRadians,
+	isTransformedFrame,
 } from "@jiscribe/geometry";
 
 import type { TransformAnchorType } from "./TransformAnchorType";
@@ -17,14 +18,9 @@ import {
 	createMultiSelectResizeBoundsCache,
 } from "./utils/multiSelectResizeBoundsCache";
 import { updateSingleGroupBounds } from "./utils/updateSingleGroupBounds";
-import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
-import type { ResizeFloorState } from "../../../../../states/objects/base/TransformState";
+import type { TransformState } from "../../../../../states/objects/base/TransformState";
+import { isTransformState } from "../../../../../states/objects/base/TransformState";
 import type { GroupState } from "../../../../../states/objects/primitives/group/GroupState";
-import { keepDeclaredTurn } from "../../../../../states/objects/utils/carriesTurn";
-import {
-	readResizeFrame,
-	type ResizeFrame,
-} from "../../../../../states/objects/utils/readResizeFrame";
 import { MIN_GROUP_DIMENSION } from "../../../../../states/utils/groupDimensions";
 import { transformChildren } from "../../../../behaviors/base/GroupChildrenTransform";
 import type {
@@ -157,7 +153,7 @@ export class TransformControlHandler extends ControlStrategy {
 		}
 
 		// Determine the target frame (multiSelectGroup for multi-selection, the selected object for single selection)
-		let startFrame: ResizeFrame | null = null;
+		let startFrame: (TransformedFrame & TransformState) | null = null;
 		let selectedId: string | null = null;
 		let isGroupTarget = false;
 		const isMultiSelect = state.selection.objectIds.length > 1;
@@ -165,14 +161,26 @@ export class TransformControlHandler extends ControlStrategy {
 		if (isMultiSelect) {
 			// For multi-selection, use multiSelectGroup
 			const multiSelectGroup = dragStartSnapshot.multiSelectGroup;
-			startFrame = multiSelectGroup ? readResizeFrame(multiSelectGroup) : null;
-			isGroupTarget = startFrame !== null;
+			if (
+				multiSelectGroup &&
+				isTransformedFrame(multiSelectGroup) &&
+				isTransformState(multiSelectGroup)
+			) {
+				startFrame = multiSelectGroup as TransformedFrame & TransformState;
+				isGroupTarget = true;
+			}
 		} else if (state.selection.objectIds.length === 1) {
 			// For single selection
 			selectedId = state.selection.objectIds[0];
 			const startObject = dragStartSnapshot.objects[selectedId];
-			startFrame = startObject ? readResizeFrame(startObject) : null;
-			isGroupTarget = startObject?.type === "group";
+			if (
+				startObject &&
+				isTransformedFrame(startObject) &&
+				isTransformState(startObject)
+			) {
+				startFrame = startObject as TransformedFrame & TransformState;
+				isGroupTarget = startObject.type === "group";
+			}
 		}
 
 		if (!startFrame) {
@@ -185,10 +193,8 @@ export class TransformControlHandler extends ControlStrategy {
 		// One that rose this frame is the type's to hold, from the edge the drag
 		// keeps (ObjectContentResizeContext.resizedAxes).
 		if (selectedId !== null) {
-			// Read apart from the turn fields, which a frame never turned lacks.
-			const liveObject = state.objects[selectedId] as
-				(ObjectState & ResizeFloorState) | undefined;
-			if (liveObject) {
+			const liveObject = state.objects[selectedId];
+			if (liveObject && isTransformState(liveObject)) {
 				startFrame = {
 					...startFrame,
 					minWidth: liveObject.minWidth,
@@ -227,10 +233,6 @@ export class TransformControlHandler extends ControlStrategy {
 		const lockAspectRatio = startFrame.lockAspectRatio ?? false;
 		const doKeepProportion =
 			(lockAspectRatio || event.mods.shift) && aspectRatio !== undefined;
-		// A selection holding an object never turned is not flipped either: the
-		// drag stops at the floor instead of crossing the opposite edge.
-		const { turnAndFlip: canFlip } =
-			dragStartSnapshot.allowedSelectionTransforms;
 
 		// Anchor-specific resize calculation
 		let resizeResult = calcAnchorResize(
@@ -242,7 +244,6 @@ export class TransformControlHandler extends ControlStrategy {
 			radians,
 			aspectRatio,
 			doKeepProportion,
-			canFlip,
 		);
 
 		if (!resizeResult) {
@@ -264,7 +265,6 @@ export class TransformControlHandler extends ControlStrategy {
 				radians,
 				aspectRatio,
 				doKeepProportion,
-				canFlip,
 				resizeResult,
 				snapCandidates: dragStartSnapshot.snapCandidates,
 				excludeIds: dragStartSnapshot.selectedIdsWithDescendants,
@@ -371,10 +371,10 @@ export class TransformControlHandler extends ControlStrategy {
 				return state;
 			}
 
-			const updatedObject = keepDeclaredTurn(startObject, {
+			const updatedObject = {
 				...startObject,
 				...updatedFrame,
-			});
+			};
 			updatedObjects[selectedId] = updatedObject;
 
 			// If it is a group, also transform the child objects

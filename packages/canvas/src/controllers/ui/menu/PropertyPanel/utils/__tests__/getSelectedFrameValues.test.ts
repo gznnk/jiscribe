@@ -53,8 +53,8 @@ describe("getSelectedFrameValues", () => {
 	});
 
 	it("a connector selection has no frame", () => {
-		// A connector's geometry is its waypoints: no cx / cy / width / height, which
-		// is what readTransformedFrame refuses it on.
+		// A connector's geometry is its waypoints: no cx / cy / width / height and no
+		// transform, which is what isTransformedFrame refuses it on.
 		const state = makeState({
 			selection: selectionOf(["c"]),
 			objects: {

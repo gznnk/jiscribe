@@ -15,12 +15,6 @@ export type TransformDoc = {
 	lockAspectRatio?: boolean;
 };
 
-/** The TransformDoc fields a type declaring `turnAndFlip` carries (ObjectFeatures.transform). */
-export type TurnAndFlipDoc = Pick<TransformDoc, "rotation" | "flipX" | "flipY">;
-
-/** The TransformDoc field a type declaring `aspectLock` carries (ObjectFeatures.transform). */
-export type AspectLockDoc = Pick<TransformDoc, "lockAspectRatio">;
-
 /**
  * Field names owned by TransformDoc/State (identical for Doc and State).
  * Every enumeration of the group is built from this, so a field added to the type
@@ -30,17 +24,5 @@ export const TRANSFORM_STYLE_KEYS = exhaustiveKeysOf<TransformDoc>()([
 	"rotation",
 	"flipX",
 	"flipY",
-	"lockAspectRatio",
-] as const);
-
-/** Field names of TurnAndFlipDoc. */
-export const TURN_AND_FLIP_KEYS = exhaustiveKeysOf<TurnAndFlipDoc>()([
-	"rotation",
-	"flipX",
-	"flipY",
-] as const);
-
-/** Field names of AspectLockDoc. */
-export const ASPECT_LOCK_KEYS = exhaustiveKeysOf<AspectLockDoc>()([
 	"lockAspectRatio",
 ] as const);

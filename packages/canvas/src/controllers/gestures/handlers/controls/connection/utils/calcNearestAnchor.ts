@@ -10,12 +10,12 @@ import {
 	calcEdgeAnchorPoint,
 	calcExtraConnectPoint,
 } from "@jiscribe/doc/rules/connector/calcConnectPoint";
-import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
 import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
 import {
 	calcEuclideanDistance,
 	calcInverseAffineTransformedPoint,
 	degreesToRadians,
+	isTransformedFrame,
 	roundToDecimal,
 	type Point,
 	type Rect,
@@ -292,8 +292,7 @@ export function calcNearestAnchor(
 	exclude?: AnchorExclusion,
 	context?: AnchorSnapContext,
 ): CenterAnchorSpec | ConnectPointAnchorSpec | EdgeAnchorSpec {
-	const frame = readTransformedFrame(obj);
-	if (!frame) {
+	if (!isTransformedFrame(obj)) {
 		return { kind: "center" };
 	}
 
@@ -304,7 +303,7 @@ export function calcNearestAnchor(
 			: 1;
 
 	const nearestNamed = calcNearestNamedAnchor(
-		frame,
+		obj,
 		cursorX,
 		cursorY,
 		exclude,
@@ -317,7 +316,7 @@ export function calcNearestAnchor(
 
 	const cursor = { x: cursorX, y: cursorY };
 	const edgeAnchor = calcEdgeAnchorFromPoint(
-		frame,
+		obj,
 		cursor,
 		snapContext.anchorRegion,
 	);
@@ -326,9 +325,9 @@ export function calcNearestAnchor(
 	// with an outline is judged by its drawn edge and not by its bounding box.
 	// Skipped when center is excluded (a self-loop), which is exactly the case
 	// where the interior has to resolve to an edge position instead.
-	if (!exclude?.center && isCursorInsideFrame(frame, cursor)) {
+	if (!exclude?.center && isCursorInsideFrame(obj, cursor)) {
 		const landing = calcEdgeAnchorPoint(
-			frame,
+			obj,
 			edgeAnchor,
 			snapContext.outline,
 			snapContext.anchorRegion,

@@ -1,7 +1,7 @@
 import type { OwnedEndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
 import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
-import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
 import type { Rect, TransformedFrame } from "@jiscribe/geometry";
+import { isTransformedFrame } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 
@@ -70,8 +70,8 @@ export type ObjectPartKindDefinition<TState extends ObjectState = ObjectState> =
 		 * from the owner alone; null for a part that occupies no area. Asked by the
 		 * drawing side (calcTextRegion) and, through resolvePlacement, by every
 		 * reader of where a part sits on the canvas, which carries it by the
-		 * owner's transform. For a type with a box of its own (a frame, turned or
-		 * not) only: a kind of a type without one declares `place`, and one declaring
+		 * owner's transform. For a type with a transformed box (TransformedFrame)
+		 * only: a kind of a type without one declares `place`, and one declaring
 		 * `region` alone throws whenever such an owner's part is placed
 		 * (resolvePlacement). Omitted, with no `place` either = the kind is never
 		 * outlined (collectOutlinedPartRegions).
@@ -97,9 +97,9 @@ export type ObjectPartKindDefinition<TState extends ObjectState = ObjectState> =
 		 * the editor's placement, the object menu's position and the reveal of a
 		 * picked part. Null = the part has no place right now (a connector whose
 		 * path does not resolve). Omitted = the place is `region` carried by the
-		 * owner's transform, which a type with no box of its own cannot give, so
+		 * owner's transform, which a type with no transformed box cannot give, so
 		 * such a type's kind with a box declares this (resolvePlacement throws
-		 * otherwise). Not for a type with a box of its own: its text is drawn in
+		 * otherwise). Not for a type with a transformed box: its text is drawn in
 		 * `region` (calcTextRegion), which a `"textSlot"` kind of such a type always
 		 * has (placeTextSlotRegions), while these readers would follow `place`, and
 		 * the two would part wherever they answer different boxes.
@@ -296,18 +296,14 @@ export class ObjectPartKindRegistry {
 	 * @param kind - The part-id namespace, as the definition spelled it
 	 * @param partId - The part's id within the owner, as the selection spells it
 	 * @param objects - Every object of the canvas as drawn, the map `owner` was read from; handed to `place`
-	 * @param ownerTransform - `owner` already read by readTransformedFrame, for a caller placing several
-	 *   parts of one owner or keeping the transform's identity across renders; omitted or null = read
-	 *   here, a fresh copy per call for a type without `turnAndFlip`. Not consulted by `place`
-	 * @returns The kind's `place` answer as it stands; otherwise, for a kind declaring `region`, that box with `ownerTransform` as the transform when given, else the owner's frame (readTransformedFrame: unturned for a type without `turnAndFlip`) (null where `region` answers null); null for a kind declaring neither, and for a type or a kind nobody registered
-	 * @throws When the kind declares `region` alone and the owner has no box to carry it by: such a kind has to declare `place`
+	 * @returns The kind's `place` answer as it stands; otherwise, for a kind declaring `region`, that box with the owner itself as the transform (null where `region` answers null); null for a kind declaring neither, and for a type or a kind nobody registered
+	 * @throws When the kind declares `region` alone and the owner has no transformed box to carry it by: such a kind has to declare `place`
 	 */
 	resolvePlacement(
 		owner: ObjectState,
 		kind: string,
 		partId: string,
 		objects: Readonly<Record<string, ObjectState>>,
-		ownerTransform?: ObjectPartPlacementTransform | null,
 	): ObjectPartPlacement | null {
 		const partKind = this.get(owner.type, kind);
 		if (partKind === undefined) {
@@ -319,15 +315,13 @@ export class ObjectPartKindRegistry {
 		if (partKind.region === undefined) {
 			return null;
 		}
-		// The region is asked of the owner itself; only the transform is read as a frame.
-		const transform = ownerTransform ?? readTransformedFrame(owner);
-		if (transform === null) {
+		if (!isTransformedFrame(owner)) {
 			throw new Error(
-				`The "${kind}" part kind of type "${owner.type}" declares region alone, which answers a box inside the owner's own, and "${owner.type}" has no box; declare place to put its parts on the canvas`,
+				`The "${kind}" part kind of type "${owner.type}" declares region alone, which answers a box inside the owner's own, and "${owner.type}" has no transformed box; declare place to put its parts on the canvas`,
 			);
 		}
 		const region = partKind.region(owner, partId);
-		return region === null ? null : { region, transform };
+		return region === null ? null : { region, transform: owner };
 	}
 
 	clear(): void {

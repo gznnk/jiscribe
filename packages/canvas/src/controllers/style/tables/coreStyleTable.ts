@@ -1,6 +1,5 @@
 import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
 import { hasLabelFill } from "@jiscribe/doc/model/objects/types/text/TextType";
-import { readTransformFeatures } from "@jiscribe/doc/model/objects/types/TransformFeatures";
 
 import { textStyleTable } from "./textStyleTable";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
@@ -46,7 +45,8 @@ export const coreStyleTable = (
 		endArrow: objectFieldEntry("endArrow"),
 		arrowScale: objectFieldEntry("arrowScale"),
 	}),
-	...(readTransformFeatures(features).aspectLock && {
+	// The lock rides on the transform the resize it governs acts on.
+	...(features.transform && {
 		lockAspectRatio: lockAspectRatioEntry,
 	}),
 	...(features.text && textStyleTable(features.text)),

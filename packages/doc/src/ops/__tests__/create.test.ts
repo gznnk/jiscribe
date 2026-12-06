@@ -17,7 +17,6 @@ import {
 	badgeDefinition,
 	cellGridDefinition,
 	creatableCardDefinition,
-	unturnedGridDefinition,
 } from "./support/pluginFixtures";
 
 describe("addObject", () => {
@@ -565,24 +564,6 @@ describe("addObject with points", () => {
 
 		expect(readObject(doc, "rect-1").rotation).toBe(315);
 		expectValid(doc);
-	});
-
-	it("drops a rotation on a type never turned, as on a type without one", () => {
-		const unturnedOps = createDocOps({
-			plugins: [
-				{
-					id: "unturned",
-					objects: { "unturned-grid": unturnedGridDefinition },
-				},
-			],
-		});
-		const doc = emptyDoc();
-
-		unturnedOps.addObject(doc, "unturned-grid", { x: 40, y: 60, rotation: 30 });
-
-		const grid = readObject(doc, "unturned-grid-1");
-		expect(grid).not.toHaveProperty("rotation");
-		expect(grid).toMatchObject({ x: 40, y: 60 });
 	});
 
 	it("refuses vertices on a type that is not built from them", () => {
