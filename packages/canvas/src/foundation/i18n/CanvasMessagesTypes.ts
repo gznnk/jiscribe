@@ -199,10 +199,6 @@ export type CanvasMessageStrings = {
 	// A flow's "+"
 	/** aria-label of a flow's "+", which opens the menu of what can be put in at its place */
 	flowInsertHere: string;
-	/** The "+" menu's item putting an empty paragraph in and opening its editor */
-	flowInsertParagraph: string;
-	/** The "+" menu's item putting an empty figure in */
-	flowInsertFigure: string;
 
 	// Color picker
 	colorPickerAuto: string;

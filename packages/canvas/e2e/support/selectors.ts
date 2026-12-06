@@ -420,10 +420,6 @@ export const selectors = {
 	contextMenuCommand: (commandId: string) =>
 		`[data-id="context-menu"][data-action="command:${commandId}"]`,
 
-	/** Item of the menu a flow's "+" opens: `text` (Paragraph) or `figure` (Figure). */
-	contextMenuFlowInsert: (childType: "text" | "figure") =>
-		`[data-id="context-menu"][data-action="flow-insert:${childType}"]`,
-
 	/** Context-menu callback item, such as paste. */
 	contextMenuCallback: (id: string) =>
 		`[data-testid="context-menu-callback:${id}"]`,

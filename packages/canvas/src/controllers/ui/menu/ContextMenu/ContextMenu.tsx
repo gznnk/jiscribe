@@ -21,13 +21,10 @@ import {
 } from "../../../commands/CommandUtils";
 import {
 	FLOW_INSERT_CHILD_TYPES,
-	type FlowInsertChildType,
-	isFlowInsertChildTypeRegistered,
-} from "../../../gestures/handlers/menu/utils/insertFlowChild";
-import {
-	commandAction,
-	flowInsertAction,
-} from "../../../gestures/handlers/menu/utils/menuActions";
+	FLOW_INSERT_COMMAND_IDS,
+	isFlowInsertChildTypeOffered,
+} from "../../../commands/flow/flowInsertChildTypes";
+import { commandAction } from "../../../gestures/handlers/menu/utils/menuActions";
 import { useCommandState } from "../../../hooks/useCommandState";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 
@@ -54,41 +51,45 @@ type ContextMenuBodyProps = {
 	callbacks: Record<string, () => void>;
 };
 
-/** The label of each item a flow's "+" menu lists, from the canvas messages. */
-const FLOW_INSERT_LABEL_KEYS = {
-	text: "flowInsertParagraph",
-	figure: "flowInsertFigure",
-} as const satisfies Record<FlowInsertChildType, string>;
-
 /**
- * The menu a flow's "+" opens: one item per type it can put in that this canvas
- * registers, each inserting at the place the menu was opened for
- * (ContextMenuHandler).
+ * The menu a flow's "+" opens: one item per type it can put in whose type and
+ * command this canvas registers (isFlowInsertChildTypeOffered), each running the
+ * command that inserts at the place the menu was opened for
+ * (InsertFlowChildCommands).
  */
-const FlowInsertMenuBody: React.FC<{ position: ContextMenuPosition }> = ({
-	position,
-}) => {
+const FlowInsertMenuBody: React.FC<{
+	position: ContextMenuPosition;
+	canvasState: CanvasControllerState;
+}> = ({ position, canvasState }) => {
 	const menuRef = useRef<HTMLDivElement>(null);
 	const messages = useCanvasMessages();
+	const locale = useCanvasLocale();
 	const registries = useCanvasRegistries();
+	const resolveCommand = useCommandState(canvasState);
 	const { left, top } = useContextMenuPosition(position, menuRef);
 
 	return (
 		<Menu ref={menuRef} style={{ left, top }}>
-			{FLOW_INSERT_CHILD_TYPES.filter((childType) =>
-				isFlowInsertChildTypeRegistered(childType, registries),
-			).map((childType) => (
-				<MenuItem
-					key={childType}
-					data-kind="menu"
-					data-id="context-menu"
-					data-action={flowInsertAction(childType)}
-				>
-					<MenuItemLabel>
-						{messages[FLOW_INSERT_LABEL_KEYS[childType]]}
-					</MenuItemLabel>
-				</MenuItem>
-			))}
+			{FLOW_INSERT_CHILD_TYPES.map((childType) => {
+				const resolved = isFlowInsertChildTypeOffered(childType, registries)
+					? resolveCommand(FLOW_INSERT_COMMAND_IDS[childType])
+					: null;
+				if (resolved === null) {
+					return null;
+				}
+				return (
+					<MenuItem
+						key={childType}
+						data-kind="menu"
+						data-id="context-menu"
+						data-action={commandAction(resolved.command.id)}
+					>
+						<MenuItemLabel>
+							{resolveCommandLabel(resolved.command, messages, locale)}
+						</MenuItemLabel>
+					</MenuItem>
+				);
+			})}
 		</Menu>
 	);
 };
@@ -188,7 +189,7 @@ const ContextMenuComponent: React.FC<ContextMenuProps> = ({
 	}
 
 	if (position.flowInsert) {
-		return <FlowInsertMenuBody position={position} />;
+		return <FlowInsertMenuBody position={position} canvasState={canvasState} />;
 	}
 
 	return (

@@ -74,8 +74,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   step, and an edit left empty, or cancelled with Escape, takes the paragraph out
   again with nothing recorded. Figure puts an empty figure of
   `FIGURE_CREATED_HEIGHT` in and selects it, as one undo step. The places come
-  from `calcFlowInsertSlots`, beside `calcFlowLayout`. `CanvasMessageStrings` gains `flowInsertHere`,
-  `flowInsertParagraph` and `flowInsertFigure` (English and Japanese defaults).
+  from `calcFlowInsertSlots`, beside `calcFlowLayout`. The two items run the
+  built-in commands `insertFlowParagraph` and `insertFlowFigure`, which are
+  available from that menu alone; a host restricting `commands` lists them to
+  keep the items (with neither, no "+" is drawn), and relabels them through
+  `commandLabels`. `CanvasMessageStrings` gains `flowInsertHere`, the "+"'s
+  accessible name (English and Japanese defaults).
   On `@jiscribe/canvas/unstable`, `CanvasControllerState.contextMenuPosition`
   takes an optional `flowInsert: { flowId, index }`, and `TextEditDraft` an
   optional `uncommittedInsertion`.

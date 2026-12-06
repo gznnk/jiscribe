@@ -1,40 +1,22 @@
-import { FigureFeatures } from "@jiscribe/doc/model/objects/primitives/FigureDoc";
 import { TextFeatures } from "@jiscribe/doc/model/objects/primitives/TextDoc";
 
-import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
+import {
+	type FlowInsertChildType,
+	isFlowInsertChildTypeRegistered,
+} from "./flowInsertChildTypes";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import {
 	type FlowState,
 	isFlowState,
 	readFlowStateFrame,
-} from "../../../../../states/objects/primitives/flow/FlowState";
+} from "../../../states/objects/primitives/flow/FlowState";
 import type {
 	CanvasControllerState,
 	FlowInsertTarget,
-} from "../../../../CanvasTypes";
-import { StartTextEditCommand } from "../../../../commands/text/StartTextEditCommand";
-import type { ICanvasRegistries } from "../../../../registries/ICanvasRegistries";
-import { closeStencilPopups } from "../../../../utils/closeStencilPopups";
-
-/** The types a flow's "+" puts in, in the order its menu lists them. */
-export const FLOW_INSERT_CHILD_TYPES = [
-	TextFeatures.type,
-	FigureFeatures.type,
-] as const;
-
-/** One of {@link FLOW_INSERT_CHILD_TYPES}. */
-export type FlowInsertChildType = (typeof FLOW_INSERT_CHILD_TYPES)[number];
-
-/**
- * Whether this canvas can make a child of the type: a host restricting
- * `config.objectTypes` may leave either out (createCanvasRegistries).
- *
- * @param childType - The type asked about
- * @param registries - Where the type's factory is looked up
- */
-export const isFlowInsertChildTypeRegistered = (
-	childType: FlowInsertChildType,
-	registries: Pick<ICanvasRegistries, "objectFactory">,
-): boolean => registries.objectFactory.get(childType) !== undefined;
+} from "../../CanvasTypes";
+import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
+import { closeStencilPopups } from "../../utils/closeStencilPopups";
+import { StartTextEditCommand } from "../text/StartTextEditCommand";
 
 /**
  * Puts a new, empty child into a flow at a place its "+" stands for, made by the

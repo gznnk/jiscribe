@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
 	commandAction,
 	documentAction,
-	flowInsertAction,
 	parseMenuAction,
 	setAction,
 	sliderAction,
@@ -68,20 +67,6 @@ describe("menuActions", () => {
 		);
 		// A document action with nothing after the property has no value to write.
 		expect(parseMenuAction("doc:view.open")).toBeNull();
-	});
-
-	it("reads a flow insertion back, and nothing for a type a flow's menu does not offer", () => {
-		expect(flowInsertAction("figure")).toBe("flow-insert:figure");
-		expect(parseMenuAction(flowInsertAction("text"))).toEqual({
-			kind: "flowInsert",
-			childType: "text",
-		});
-		expect(parseMenuAction(flowInsertAction("figure"))).toEqual({
-			kind: "flowInsert",
-			childType: "figure",
-		});
-		expect(parseMenuAction("flow-insert:rect")).toBeNull();
-		expect(parseMenuAction("flow-insert:")).toBeNull();
 	});
 
 	it("gives null for a press on the body and for anything outside the grammar", () => {

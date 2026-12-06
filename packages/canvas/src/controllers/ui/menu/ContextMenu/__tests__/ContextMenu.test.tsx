@@ -5,6 +5,10 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { CanvasLocaleContext } from "../../../../../foundation/i18n/CanvasLocaleContext";
+import { defaultCanvasMessages } from "../../../../../foundation/i18n/CanvasMessages";
+import { CanvasMessagesContext } from "../../../../../foundation/i18n/CanvasMessagesContext";
+import type { CanvasMessages } from "../../../../../foundation/i18n/CanvasMessagesTypes";
 import type { ContextMenuPosition } from "../../../../CanvasTypes";
 import { createTestState } from "../../../../reducer/__tests__/support/createTestState";
 import type { CanvasRegistries } from "../../../../registries/CanvasRegistries";
@@ -32,6 +36,8 @@ let root: ReturnType<typeof createRoot> | null = null;
 const renderItems = (
 	position: ContextMenuPosition,
 	registries: CanvasRegistries = createTestRegistries(),
+	messages: CanvasMessages = defaultCanvasMessages,
+	locale = "en",
 ): string[] => {
 	container = document.createElement("div");
 	document.body.appendChild(container);
@@ -40,11 +46,15 @@ const renderItems = (
 	act(() => {
 		mounted.render(
 			<CanvasRegistriesContext.Provider value={registries}>
-				<ContextMenu
-					position={position}
-					canvasState={canvasState}
-					callbacks={{}}
-				/>
+				<CanvasMessagesContext.Provider value={messages}>
+					<CanvasLocaleContext.Provider value={locale}>
+						<ContextMenu
+							position={position}
+							canvasState={canvasState}
+							callbacks={{}}
+						/>
+					</CanvasLocaleContext.Provider>
+				</CanvasMessagesContext.Provider>
 			</CanvasRegistriesContext.Provider>,
 		);
 	});
@@ -64,8 +74,25 @@ afterEach(() => {
 describe("ContextMenu opened by a flow's insert control", () => {
 	it("lists only the two things a flow takes", () => {
 		expect(renderItems(flowInsertPosition)).toEqual([
-			"flow-insert:text Paragraph",
-			"flow-insert:figure Figure",
+			"command:insertFlowParagraph Paragraph",
+			"command:insertFlowFigure Figure",
+		]);
+	});
+
+	it("words the items in the canvas's locale", () => {
+		expect(renderItems(flowInsertPosition, undefined, undefined, "ja")).toEqual(
+			["command:insertFlowParagraph 段落", "command:insertFlowFigure 図"],
+		);
+	});
+
+	it("takes a host's wording for an item from commandLabels", () => {
+		const messages: CanvasMessages = {
+			...defaultCanvasMessages,
+			commandLabels: { insertFlowParagraph: "Text block" },
+		};
+		expect(renderItems(flowInsertPosition, undefined, messages)).toEqual([
+			"command:insertFlowParagraph Text block",
+			"command:insertFlowFigure Figure",
 		]);
 	});
 
@@ -74,13 +101,29 @@ describe("ContextMenu opened by a flow's insert control", () => {
 			objectTypes: ["flow", "text", "rect"],
 		});
 		expect(renderItems(flowInsertPosition, registries)).toEqual([
-			"flow-insert:text Paragraph",
+			"command:insertFlowParagraph Paragraph",
 		]);
+	});
+
+	it("leaves out a type whose command the canvas does not register", () => {
+		const registries = createCanvasRegistries({
+			commands: ["insertFlowFigure", "delete"],
+		});
+		expect(renderItems(flowInsertPosition, registries)).toEqual([
+			"command:insertFlowFigure Figure",
+		]);
+	});
+
+	it("lists nothing on a canvas registering neither command", () => {
+		const registries = createCanvasRegistries({ commands: ["delete"] });
+		expect(renderItems(flowInsertPosition, registries)).toEqual([]);
 	});
 
 	it("lists the commands when opened without a flow's place", () => {
 		const items = renderItems({ clientX: 10, clientY: 10 });
 		expect(items.some((item) => item.startsWith("command:delete "))).toBe(true);
-		expect(items.some((item) => item.startsWith("flow-insert:"))).toBe(false);
+		expect(items.some((item) => item.startsWith("command:insertFlow"))).toBe(
+			false,
+		);
 	});
 });

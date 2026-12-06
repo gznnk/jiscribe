@@ -114,6 +114,12 @@ const selectFlow = async (canvas: CanvasDriver): Promise<void> => {
 	await expect.poll(() => selectedIds(canvas.page)).toEqual(["flow-1"]);
 };
 
+/** The command each item of the "+" menu runs. */
+const INSERT_COMMAND_IDS = {
+	text: "insertFlowParagraph",
+	figure: "insertFlowFigure",
+} as const;
+
 /** Presses the "+" at `index`, then the menu item putting in `childType`. */
 const insertAt = async (
 	canvas: CanvasDriver,
@@ -123,7 +129,9 @@ const insertAt = async (
 	await canvas.page.locator(selectors.flowInsertControlAt(index)).click();
 	const items = canvas.page.locator(selectors.contextMenuAny);
 	await expect(items).toHaveCount(2);
-	await canvas.page.click(selectors.contextMenuFlowInsert(childType));
+	await canvas.page.click(
+		selectors.contextMenuCommand(INSERT_COMMAND_IDS[childType]),
+	);
 };
 
 test.describe("flow insert", () => {

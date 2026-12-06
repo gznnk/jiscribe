@@ -160,9 +160,12 @@ flow だけを選んでいる間は、子を入れられる位置ごとに、左
 `gestures/handlers/controls/flow/flowInsertControlAction.ts`）。プラグインの `selection:` 名前空間は
 通らず、静的なストラテジ `FlowInsertHandler` に届く。クリックしても選択は変わらず、
 `contextMenuPosition.flowInsert` を付けてコンテキストメニューを開く。このときメニューは
-「段落」と「図」（キャンバスが登録している型）だけを並べる。「＋」からのドラッグは `"inert"` の
-まま。メニュー項目は `menu` の文法の `flow-insert:<childType>` を持ち、`ContextMenuHandler` が
-開いているメニューの位置がまだあるか確かめてから挿入する（`insertFlowChild`）。図はその場で
+「段落」と「図」（キャンバスが型とコマンドの両方を登録しているもの）だけを並べる。「＋」からの
+ドラッグは `"inert"` のまま。メニュー項目は `command:` アクションで組み込みコマンド
+`insertFlowParagraph` / `insertFlowFigure`（`commands/flow/InsertFlowChildCommands.ts`）を
+実行する。コマンドは位置を `contextMenuPosition.flowInsert` から読み（`ContextMenuHandler` は
+コマンドの実行後にそれを消す）、位置が無いときは実行できない。位置がまだあるか確かめてから
+挿入する（`insertFlowChild`）。図はその場で
 確定して選択する。段落は確定せずに入れて編集を開き、下書きに `uncommittedInsertion` を付ける。
 編集の確定が挿入と文字を 1 つの履歴にまとめて記録する（ダブルクリックで作ったコネクターの
 ラベルが最初の文字と一緒に記録されるのと同じ）。空のまま終わった編集と取り消した編集は段落を
