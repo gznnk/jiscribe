@@ -392,13 +392,13 @@ describe("resolveExportOptions", () => {
 			};
 		};
 
-		const walkedIdsOf = (
+		const renderedIdsOf = (
 			renderScope: ReturnType<typeof resolveExportOptions>["renderScope"],
 		) => {
 			if (renderScope === "all") {
 				throw new Error("expected an isolated render scope");
 			}
-			return [...renderScope.walkedIds].sort();
+			return [...renderScope].sort();
 		};
 
 		it("renders everything for a region that is not isolated", () => {
@@ -422,7 +422,7 @@ describe("resolveExportOptions", () => {
 				registries,
 				{ region: { ids: ["g"], isolate: true } },
 			);
-			expect(walkedIdsOf(renderScope)).toEqual(["a", "b", "c-ab", "g"]);
+			expect(renderedIdsOf(renderScope)).toEqual(["a", "b", "c-ab", "g"]);
 		});
 
 		it("renders a named child of a group through its group, without the siblings", () => {
@@ -432,9 +432,8 @@ describe("resolveExportOptions", () => {
 				registries,
 				{ region: { ids: ["a"], isolate: true } },
 			);
-			// g is walked only so the walk reaches a; b stays out
-			expect(walkedIdsOf(renderScope)).toEqual(["a", "g"]);
-			expect(renderScope !== "all" && [...renderScope.drawnIds]).toEqual(["a"]);
+			// g is let through only so the gate reaches a; b stays out
+			expect(renderedIdsOf(renderScope)).toEqual(["a", "g"]);
 		});
 
 		it("takes the attached connectors' routes into the extent", () => {
@@ -510,7 +509,7 @@ describe("resolveExportOptions", () => {
 				registries,
 				{ region: { ids: ["missing", "d"], isolate: true } },
 			);
-			expect(walkedIdsOf(partlyMissing.renderScope)).toEqual(["d"]);
+			expect(renderedIdsOf(partlyMissing.renderScope)).toEqual(["d"]);
 			expect(() =>
 				resolveExportOptions(state, registries.objectMapper, registries, {
 					region: { ids: ["missing"], isolate: true },

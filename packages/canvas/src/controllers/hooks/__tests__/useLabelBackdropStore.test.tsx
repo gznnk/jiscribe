@@ -18,7 +18,7 @@ import { registerFrameLabelBackdrop } from "../../__tests__/support/registerFram
 import type { CanvasDragDetail } from "../../CanvasTypes";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { createTextSlotPartKindDefinition } from "../../selection/partKinds/textSlotPartKind";
-import { buildIsolatedRenderScope } from "../../utils/buildIsolatedRenderScope";
+import { buildIdsWithAncestors } from "../../utils/buildIdsWithAncestors";
 import { createCowObjects } from "../../utils/cowObjects";
 import type * as ResolveLabelBackdropsModule from "../../utils/resolveLabelBackdrops";
 import type { SnapshotRenderScope } from "../../utils/SnapshotRenderScope";
@@ -522,7 +522,7 @@ describe("useLabelBackdropStore", () => {
 		render({
 			objects,
 			rootIds: ROOT_IDS,
-			snapshotRenderScope: buildIsolatedRenderScope(["shape"], objects),
+			snapshotRenderScope: buildIdsWithAncestors(["shape"], objects),
 			probeIds: ["shape"],
 		});
 		expect(latestLayers("shape")).toBe(NO_LABEL_BACKDROP_LAYERS);
@@ -563,7 +563,7 @@ describe("useLabelBackdropStore", () => {
 		render({
 			...offScreen,
 			rootIds,
-			snapshotRenderScope: buildIsolatedRenderScope(rootIds, offScreen.objects),
+			snapshotRenderScope: buildIdsWithAncestors(rootIds, offScreen.objects),
 			probeIds: ["connector"],
 		});
 		expect(latestLayers("connector")).toBe(NO_LABEL_BACKDROP_LAYERS);

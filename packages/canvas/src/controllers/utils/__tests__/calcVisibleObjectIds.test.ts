@@ -5,7 +5,6 @@ import type { MovePreview } from "../../../rendering/layers/content/MovePreview"
 import { resolveConnectorPointsCached } from "../../../rendering/objects/connector/geometry/endpoints";
 import type * as RouteOrthogonalConnectorModule from "../../../rendering/objects/connector/geometry/routing/routeOrthogonalConnector";
 import type { Viewport } from "../../../rendering/Viewport";
-import { createPaperState } from "../../../states/objects/base/__tests__/support/paperParent";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
@@ -166,51 +165,6 @@ describe("calcVisibleObjectIds", () => {
 			viewport,
 		});
 		expect(visibleIds).toEqual(new Set());
-	});
-
-	describe("a parent drawing a shape of its own", () => {
-		const onScreenBox = { cx: 500, cy: 400, width: 200, height: 200 };
-		const offScreenBox = { cx: 5000, cy: 5000, width: 200, height: 200 };
-
-		it("is included by its own box while every child is off screen", () => {
-			const paper = createPaperState("paper", onScreenBox, ["child"]);
-			const child = rect("child", 5000, 5000, 50, 50);
-			const { visibleIds } = calcVisibleObjectIds({
-				registries,
-				objects: { paper, child },
-				rootIds: ["paper"],
-				viewport,
-			});
-			expect(visibleIds).toEqual(new Set(["paper"]));
-		});
-
-		it("judges its children individually, and is included with one on screen", () => {
-			const paper = createPaperState("paper", offScreenBox, [
-				"visibleChild",
-				"offscreenChild",
-			]);
-			const visibleChild = rect("visibleChild", 100, 100, 50, 50);
-			const offscreenChild = rect("offscreenChild", 5000, 5000, 50, 50);
-			const { visibleIds } = calcVisibleObjectIds({
-				registries,
-				objects: { paper, visibleChild, offscreenChild },
-				rootIds: ["paper"],
-				viewport,
-			});
-			expect(visibleIds).toEqual(new Set(["paper", "visibleChild"]));
-		});
-
-		it("is excluded with its children when all of it is off screen", () => {
-			const paper = createPaperState("paper", offScreenBox, ["child"]);
-			const child = rect("child", 5000, 5000, 50, 50);
-			const { visibleIds } = calcVisibleObjectIds({
-				registries,
-				objects: { paper, child },
-				rootIds: ["paper"],
-				viewport,
-			});
-			expect(visibleIds).toEqual(new Set());
-		});
 	});
 
 	it("judges a connector by its own bbox even when both endpoints are offscreen", () => {

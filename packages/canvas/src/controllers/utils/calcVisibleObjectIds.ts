@@ -14,13 +14,12 @@ import {
 	resolveEndpointOwner,
 } from "../../rendering/objects/connector/geometry/endpoints";
 import type { Viewport } from "../../rendering/Viewport";
-import { drawsOwnShape } from "../../states/objects/base/drawsOwnShape";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
-import { isParentState } from "../../states/objects/base/ParentState";
 import {
 	isConnectorState,
 	type ConnectorState,
 } from "../../states/objects/connector/ConnectorState";
+import { isGroupState } from "../../states/objects/primitives/group/GroupState";
 
 /**
  * Margin (world px) added around the visible rect. Absorbs extents the bbox
@@ -85,7 +84,7 @@ type CalcVisibleObjectIdsParams = {
 };
 
 type CalcVisibleObjectIdsResult = {
-	/** IDs to render: visible objects and connectors plus parents with a visible descendant. */
+	/** IDs to render: visible leaves/connectors plus groups with a visible descendant. */
 	visibleIds: Set<string>;
 	/** Cache to carry into the next call as `prevCache`. */
 	bboxCache: VisibilityBBoxCache;
@@ -97,10 +96,9 @@ type CalcVisibleObjectIdsResult = {
  *
  * - Connectors are judged by their own bbox, not their endpoint owners
  *   (a connector can cross the screen while both owners are offscreen)
- * - Parents are never pruned as a whole: children are judged individually and
- *   the parent is included when any descendant is (children can extend outside
- *   its frame), or, when it draws a shape of its own (drawsOwnShape), when its
- *   own bbox is on screen
+ * - Groups are never pruned as a whole: children are judged individually and
+ *   the group is included when any descendant is (children can extend outside
+ *   the group frame)
  * - Objects without a computable bbox are conservatively included
  * - A connector is first bounded without routing it (calcConnectorExtentBound),
  *   and routed for its exact box only when that bound reaches the screen
@@ -246,17 +244,15 @@ export function calcVisibleObjectIds({
 			return false;
 		}
 
-		let hasVisibleChild = false;
-		if (isParentState(obj)) {
+		if (isGroupState(obj)) {
+			let hasVisibleChild = false;
 			for (const childId of obj.childIds) {
 				hasVisibleChild = visit(childId) || hasVisibleChild;
 			}
-			if (!drawsOwnShape(obj)) {
-				if (hasVisibleChild) {
-					visibleIds.add(id);
-				}
-				return hasVisibleChild;
+			if (hasVisibleChild) {
+				visibleIds.add(id);
 			}
+			return hasVisibleChild;
 		}
 
 		let bbox: BoundingBox | null;
@@ -277,10 +273,7 @@ export function calcVisibleObjectIds({
 			bbox = resolveObjectBBox(id, obj);
 		}
 		const isVisible =
-			hasVisibleChild ||
-			id === textEditObjectId ||
-			!bbox ||
-			isOnScreen(bbox, shift);
+			id === textEditObjectId || !bbox || isOnScreen(bbox, shift);
 		if (isVisible) {
 			visibleIds.add(id);
 		}
