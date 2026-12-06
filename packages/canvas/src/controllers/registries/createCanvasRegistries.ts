@@ -1,7 +1,5 @@
-import { builtinObjectDocDefinitions } from "@jiscribe/doc/definitions/builtin/builtinObjectDocDefinitions";
 import { checkPluginObjectDefinition } from "@jiscribe/doc/definitions/checkPluginObjectDefinition";
 import { checkTransformFeature } from "@jiscribe/doc/definitions/checkTransformFeature";
-import { resolveDocDefinitions } from "@jiscribe/doc/definitions/resolveDocDefinitions";
 import { createObjectFactoryRegistry } from "@jiscribe/doc/registries/ObjectFactoryRegistry";
 import { createObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectShapeStyleDefaultsRegistry";
 import { createObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
@@ -55,9 +53,7 @@ import { createStencilRegistry } from "../ui/objects/StencilRegistry";
  *      id that collides with a built-in or an earlier plugin throws (see
  *      `CanvasPlugin`), and so does a plugin object type declaring what only a
  *      built-in may (`checkPluginObjectDefinition`) or declaring an aspect lock
- *      without a resize (`checkTransformFeature`),
- *   6. resolve the document type table (`docDefinitions`) from the built-ins
- *      applied and the plugins, which throws as `resolveDocDefinitions` does.
+ *      without a resize (`checkTransformFeature`).
  *
  * Passing no `config` reproduces the full set.
  */
@@ -70,7 +66,6 @@ export const createCanvasRegistries = (
 		objectContentResizer: createObjectContentResizerRegistry(),
 		objectAutoHeight: createObjectAutoHeightRegistry(),
 		objectLayoutContainer: createObjectLayoutContainerRegistry(),
-		docDefinitions: new Map(),
 		objectComponent: createObjectComponentRegistry(),
 		objectSvgDefs: createObjectSvgDefsRegistry(),
 		objectLabelBackdrop: createObjectLabelBackdropRegistry(),
@@ -115,13 +110,6 @@ export const createCanvasRegistries = (
 			typeOrigins.set(type, "a built-in object type");
 		}
 	}
-	// The built-ins this canvas maps and nothing else: a built-in it leaves out may
-	// be supplied by a plugin, and listing it as well would be a duplicate type.
-	const presetDefinitions = Object.fromEntries(
-		Object.entries(builtinObjectDocDefinitions).filter(([type]) =>
-			typeOrigins.has(type),
-		),
-	);
 
 	initializeCommands(registries, config?.commands, config?.plugins);
 
@@ -142,10 +130,6 @@ export const createCanvasRegistries = (
 			typeOrigins.set(type, `plugin "${plugin.id}"`);
 		}
 	}
-	registries.docDefinitions = resolveDocDefinitions({
-		presetDefinitions,
-		plugins: config?.plugins,
-	});
 
 	return registries;
 };

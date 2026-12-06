@@ -105,10 +105,9 @@ export type ReusingCanvasStateResult = {
  *
  * An object keeps its live state when its node equals the reference node of
  * the same id ({@link isSameJsonValue}), it sits under the same parent, and the
- * live state is still the committed one. A type holding children (a group, a
- * flow) keeps its state only when its own fields match and it keeps every child,
- * in the same order; otherwise it is rebuilt around its children, each judged on
- * its own. Opaque objects are
+ * live state is still the committed one. A group keeps its state only when its
+ * own fields match and it keeps every child, in the same order; otherwise it is
+ * rebuilt around its children, each judged on its own. Opaque objects are
  * placed afresh, as {@link canvasToState} does. A reused state is never written
  * to.
  *
@@ -282,13 +281,13 @@ const buildCanvasState = (
 		);
 
 		// Kept whole only while every member is the live one, in the live order:
-		// its stored bounds (a group's) or height (a flow's) were derived from
-		// exactly those.
-		const liveParentState = reusableState as ParentState | undefined;
+		// its stored bounds were derived from exactly those.
+		const liveGroupState = reusableState as GroupState | undefined;
 		if (
-			liveParentState !== undefined &&
-			liveParentState === reuse?.liveObjects[objDoc.id] &&
-			hasSameChildIds(liveParentState.childIds, childIds) &&
+			objDoc.type === "group" &&
+			liveGroupState !== undefined &&
+			liveGroupState === reuse?.liveObjects[objDoc.id] &&
+			hasSameChildIds(liveGroupState.childIds, childIds) &&
 			childIds.every(
 				(childId) => objects[childId] === reuse.liveObjects[childId],
 			)

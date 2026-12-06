@@ -14,7 +14,6 @@ import {
 	listConnectPointIds,
 	readTextSlotStyleDefaults,
 	isCaptionText,
-	layoutFlows,
 	richTextToPlain,
 	supportsAutoHeight,
 } from "@jiscribe/doc";
@@ -881,7 +880,7 @@ const readFinding = (
  * of that type's objects holding text are named in one document-wide warning
  * per type, after the per-object findings and before the font warnings.
  *
- * @param doc - A parsed document, as `validateDoc` returns; group and flow children are checked along with the objects at the root, a flow's laid out first (layoutFlows) so each is checked where the flow puts it
+ * @param doc - A parsed document, as `validateDoc` returns; group children are checked along with the objects at the root
  * @param options - Omitted, every `"source"` body is left unchecked; see {@link DiagnoseDocOptions}
  * @returns One error per overflowing object (a measured `"source"` body included) and per message a type's declared overflow check returns, in document order, plus a warning per text whose lines start where typesetting forbids, per frame-placed body reaching outside its type's declared region, per connector whose label does not fit between its shapes, per connector end naming a connect point its owner does not offer, per arrowhead drawn over its line's first bend, per point-geometry object whose type declares no size, and per svg referring to an id an earlier svg defines — all of these on their object, in document order — then per `"source"` type with text left unmeasured and per font stack measured by estimate (none of these with an `objectId`; the objects are listed in the message); empty when everything fits
  */
@@ -890,11 +889,7 @@ export const diagnoseDoc = (
 	options: DiagnoseDocOptions = {},
 ): Diagnostic[] => {
 	const { measuredSourceText } = options;
-	// Findings that depend on where a flow's children sit are about where it puts them
-	offerNodeTextMeasurement();
-	const objects = flattenObjects(
-		layoutFlows(doc, standardObjectDocDefinitions).root,
-	);
+	const objects = flattenObjects(doc.root);
 	const objectsById = indexObjectsById(objects);
 	const svgIdCollisions = diagnoseSvgIdCollisions(objects);
 	return [

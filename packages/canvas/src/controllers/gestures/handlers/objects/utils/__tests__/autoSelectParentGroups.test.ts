@@ -565,40 +565,4 @@ describe("autoSelectParentGroups", () => {
 		expect(result).toEqual(["rect-1"]);
 		expect(result).not.toContain("missing-group");
 	});
-
-	// ─── (5) Parents other than groups ──────────────────────────────
-
-	describe("a flow", () => {
-		// flow f stacks a, b and the group g of m1, m2; flow solo stacks only
-		const state = {
-			objects: {
-				f: { id: "f", type: "flow", childIds: ["a", "b", "g"] },
-				a: { id: "a", type: "rect", parentId: "f" },
-				b: { id: "b", type: "rect", parentId: "f" },
-				g: { id: "g", type: "group", parentId: "f", childIds: ["m1", "m2"] },
-				m1: { id: "m1", type: "rect", parentId: "g" },
-				m2: { id: "m2", type: "rect", parentId: "g" },
-				solo: { id: "solo", type: "flow", childIds: ["only"] },
-				only: { id: "only", type: "rect", parentId: "solo" },
-			},
-		} as unknown as CanvasState;
-
-		it("is selected in place of all its children", () => {
-			expect(autoSelectParentGroups(state, ["a", "b", "g"])).toEqual(["f"]);
-		});
-
-		it("is selected once a group in it folds and completes its children", () => {
-			expect(autoSelectParentGroups(state, ["a", "b", "m1", "m2"])).toEqual([
-				"f",
-			]);
-		});
-
-		it("keeps its children when only some are selected", () => {
-			expect(autoSelectParentGroups(state, ["a", "b"])).toEqual(["a", "b"]);
-		});
-
-		it("does not take the place of its only child", () => {
-			expect(autoSelectParentGroups(state, ["only"])).toEqual(["only"]);
-		});
-	});
 });

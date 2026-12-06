@@ -6,7 +6,7 @@ import { standardDocPlugins } from "@jiscribe/standard-shapes/doc";
 
 /**
  * Total order of the types shipped in the official schema and AI docs. The
- * schema unions (AnyObjectDoc / GroupChildDoc / FlowChildDoc), the ai-guide tables, and the
+ * schema unions (AnyObjectDoc / GroupChildDoc), the ai-guide tables, and the
  * $defs ordering all follow it. Add one line here when shipping a new
  * shape (a missing or leftover entry fails generation).
  */
@@ -79,7 +79,6 @@ export const CANONICAL_TYPE_ORDER = [
 	"polyline",
 	"polygon",
 	"group",
-	"flow",
 	"container",
 	"sticky",
 	"table",
@@ -104,7 +103,6 @@ export const TEMPLATE_DEF_TYPES: ReadonlySet<string> = new Set([
 	"polyline",
 	"polygon",
 	"group",
-	"flow",
 	"svg",
 	"image",
 	"connector",

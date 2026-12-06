@@ -1,4 +1,3 @@
-import { isSelectionPlacedByParent } from "./readSelectionFreedom";
 import type { CanvasControllerState } from "../CanvasTypes";
 
 /**
@@ -6,8 +5,7 @@ import type { CanvasControllerState } from "../CanvasTypes";
  *
  * Returns true when the selection is non-empty and all of it shares the same
  * parent (within the same group, or all at root). A connector is always directly
- * under root, so on its own it is always true. A flow's children are not
- * reordered here: their order is the flow's reading order (isSelectionPlacedByParent).
+ * under root, so on its own it is always true.
  */
 export function isArrangeableSelection(state: CanvasControllerState): boolean {
 	const ids = state.selection.objectIds;
@@ -15,8 +13,5 @@ export function isArrangeableSelection(state: CanvasControllerState): boolean {
 		return false;
 	}
 	const firstParentId = state.objects[ids[0]]?.parentId;
-	return (
-		ids.every((id) => state.objects[id]?.parentId === firstParentId) &&
-		!isSelectionPlacedByParent(ids, state.objects)
-	);
+	return ids.every((id) => state.objects[id]?.parentId === firstParentId);
 }

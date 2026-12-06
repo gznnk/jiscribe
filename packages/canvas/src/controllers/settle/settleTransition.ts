@@ -13,9 +13,9 @@ export type SettleTransitionOptions = {
 
 /**
  * The kind before which a copy-on-write objects view is flattened: after the
- * re-measure, the frames and the placement, which narrow their scans to the
- * view's written ids (collectCowChangedKeys), and before the vertices, which
- * rewrite through a spread.
+ * re-measure and the frames, which narrow their scans to the view's written ids
+ * (collectCowChangedKeys), and before the vertices, which rewrite through a
+ * spread.
  */
 const FLATTEN_BEFORE_KIND: SettleKind = "dependents";
 

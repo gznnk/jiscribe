@@ -56,12 +56,6 @@ type PropertyNumberFieldProps = {
 	min?: number;
 	/** Upper bound the typed value is clamped to. Omitted leaves it unbounded. */
 	max?: number;
-	/**
-	 * Whether the value is shown but not stated here: the input takes no typing,
-	 * the arrow keys step nothing and the spin buttons are left out. For a number
-	 * something else decides (a flow's child's y). Omitted = editable.
-	 */
-	isReadOnly?: boolean;
 	/** aria-label of the input, since the row's label does not name a single field of a pair. */
 	ariaLabel: string;
 	/** Value of `data-testid`, which is how e2e reaches one field of a pair. */
@@ -104,7 +98,6 @@ const PropertyNumberFieldComponent: React.FC<PropertyNumberFieldProps> = ({
 	unit,
 	min,
 	max,
-	isReadOnly = false,
 	ariaLabel,
 	testId,
 	onUpdate,
@@ -253,7 +246,7 @@ const PropertyNumberFieldComponent: React.FC<PropertyNumberFieldProps> = ({
 			event.currentTarget.blur();
 			return;
 		}
-		if (!isReadOnly && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+		if (event.key === "ArrowUp" || event.key === "ArrowDown") {
 			event.preventDefault();
 			const magnitude = event.shiftKey ? SHIFT_ARROW_STEP : ARROW_STEP;
 			step(event.key === "ArrowUp" ? magnitude : -magnitude);
@@ -322,7 +315,6 @@ const PropertyNumberFieldComponent: React.FC<PropertyNumberFieldProps> = ({
 				}
 				aria-label={ariaLabel}
 				data-testid={testId}
-				readOnly={isReadOnly}
 				onChange={handleChange}
 				onBlur={commit}
 				onKeyDown={handleKeyDown}
@@ -330,38 +322,36 @@ const PropertyNumberFieldComponent: React.FC<PropertyNumberFieldProps> = ({
 			{unit !== undefined && (
 				<PropertyNumberFieldUnit>{unit}</PropertyNumberFieldUnit>
 			)}
-			{!isReadOnly && (
-				<PropertyNumberFieldSpinner>
-					<PropertyNumberFieldSpinButton
-						type="button"
-						direction="up"
-						tabIndex={-1}
-						aria-label={messages.propertyPanelStepUp}
-						title={messages.propertyPanelStepUp}
-						onMouseDown={keepFocus}
-						onPointerDown={(event) => handleSpinPointerDown(event, 1)}
-						onPointerUp={stopSpinRepeat}
-						onPointerLeave={stopSpinRepeat}
-						onPointerCancel={stopSpinRepeat}
-					>
-						<ChevronDownIcon width={SPIN_ICON_SIZE} height={SPIN_ICON_SIZE} />
-					</PropertyNumberFieldSpinButton>
-					<PropertyNumberFieldSpinButton
-						type="button"
-						direction="down"
-						tabIndex={-1}
-						aria-label={messages.propertyPanelStepDown}
-						title={messages.propertyPanelStepDown}
-						onMouseDown={keepFocus}
-						onPointerDown={(event) => handleSpinPointerDown(event, -1)}
-						onPointerUp={stopSpinRepeat}
-						onPointerLeave={stopSpinRepeat}
-						onPointerCancel={stopSpinRepeat}
-					>
-						<ChevronDownIcon width={SPIN_ICON_SIZE} height={SPIN_ICON_SIZE} />
-					</PropertyNumberFieldSpinButton>
-				</PropertyNumberFieldSpinner>
-			)}
+			<PropertyNumberFieldSpinner>
+				<PropertyNumberFieldSpinButton
+					type="button"
+					direction="up"
+					tabIndex={-1}
+					aria-label={messages.propertyPanelStepUp}
+					title={messages.propertyPanelStepUp}
+					onMouseDown={keepFocus}
+					onPointerDown={(event) => handleSpinPointerDown(event, 1)}
+					onPointerUp={stopSpinRepeat}
+					onPointerLeave={stopSpinRepeat}
+					onPointerCancel={stopSpinRepeat}
+				>
+					<ChevronDownIcon width={SPIN_ICON_SIZE} height={SPIN_ICON_SIZE} />
+				</PropertyNumberFieldSpinButton>
+				<PropertyNumberFieldSpinButton
+					type="button"
+					direction="down"
+					tabIndex={-1}
+					aria-label={messages.propertyPanelStepDown}
+					title={messages.propertyPanelStepDown}
+					onMouseDown={keepFocus}
+					onPointerDown={(event) => handleSpinPointerDown(event, -1)}
+					onPointerUp={stopSpinRepeat}
+					onPointerLeave={stopSpinRepeat}
+					onPointerCancel={stopSpinRepeat}
+				>
+					<ChevronDownIcon width={SPIN_ICON_SIZE} height={SPIN_ICON_SIZE} />
+				</PropertyNumberFieldSpinButton>
+			</PropertyNumberFieldSpinner>
 		</PropertyNumberFieldRoot>
 	);
 };

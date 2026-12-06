@@ -4,7 +4,6 @@ import type { CanvasControllerState } from "../../CanvasTypes";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { getSelectedConnectorId } from "../../selection/readers/getSelectedConnectorId";
 import { moveSelection } from "../../utils/moveSelection";
-import { readSelectionFreedom } from "../../utils/readSelectionFreedom";
 import type { ExecutableCommand } from "../CommandTypes";
 
 /** Normal move distance (canvas coordinates, px) */
@@ -71,25 +70,11 @@ const createMoveCommand = (
 			default: [{ code: ARROW_CODE[direction], shift: isLarge }],
 		},
 		// Disabled during text editing so caret movement takes priority. A lone
-		// connector is not nudged either: it follows its endpoints. Nor is a
-		// selection along an axis it may not move on (readSelectionFreedom): a
-		// flow's child goes across only, a text in one not at all.
-		canExecute: (state: CanvasControllerState) => {
-			if (
-				state.selection.objectIds.length === 0 ||
-				state.mode.kind === "textEdit" ||
-				getSelectedConnectorId(state) !== null
-			) {
-				return false;
-			}
-			const freedom = readSelectionFreedom(
-				state.selection.objectIds,
-				state.objects,
-			);
-			return direction === "up" || direction === "down"
-				? freedom.moveY
-				: freedom.moveX;
-		},
+		// connector is not nudged either: it follows its endpoints.
+		canExecute: (state: CanvasControllerState) =>
+			state.selection.objectIds.length > 0 &&
+			state.mode.kind !== "textEdit" &&
+			getSelectedConnectorId(state) === null,
 		execute: (state: CanvasControllerState, registries: ICanvasRegistries) => {
 			const { objects, multiSelectGroup } = moveSelection({
 				selectedIds: state.selection.objectIds,

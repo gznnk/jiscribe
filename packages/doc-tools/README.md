@@ -30,9 +30,7 @@ this entry is where it lives.
 - `toCanvasFilePath(path)` — the one gate every path goes through: absolute, a
   canvas extension (`CANVAS_FILE_EXTENSIONS`), resolved through its links.
 - `loadCanvasFile(path)` / `readCanvasFileText(path)` — the file parsed with the
-  same parser `validateDoc` runs, its flows laid out (`layoutFlows`) so a reading
-  and an edit start from where the flows put their children, or its raw text for
-  diagnosing a broken one.
+  same parser `validateDoc` runs, or its raw text for diagnosing a broken one.
 - `saveCanvasFile(path, doc, { validatorName, loaded, isNewFile })` — written back
   only if the edit adds no finding the loaded file did not carry, and only if the
   file has not changed since it was loaded. `validatorName` is what the caller's

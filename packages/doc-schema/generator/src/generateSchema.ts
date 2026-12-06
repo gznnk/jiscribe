@@ -4,7 +4,6 @@ import {
 	ARROW_SCALE_MAX,
 	ARROW_SCALE_MIN,
 	AUTO_COLOR,
-	builtinObjectDocDefinitions,
 	collectTransformKeys,
 	DEFAULT_ARROW_SCALE,
 	DEFAULT_FILL,
@@ -12,13 +11,7 @@ import {
 	DEFAULT_STROKE_OPACITY,
 	DEFAULT_STROKE_WIDTH,
 	FILL_STYLE_KEYS,
-	FLOW_DEFAULT_GAP,
-	FLOW_DEFAULT_PADDING,
-	FLOW_EMPTY_CONTENT_HEIGHT,
-	FLOW_MIN_INNER_WIDTH,
-	FLOW_MIN_WIDTH,
 	hasLabelFill,
-	isFlowDoc,
 	OPACITY_MAX,
 	OPACITY_MIN,
 	STROKE_STYLE_KEYS,
@@ -56,43 +49,34 @@ const handwrittenDefs = JSON.parse(
  */
 const LABEL_BOX_SHAPE_DEF_NAME = "LabelBoxShapeDoc";
 
-/**
- * The facts of one property of a handwritten $def that `@jiscribe/doc` holds: its
- * bounds, its default, and a sentence built from the doc's constants. The template
- * carries only the prose around them.
- */
-type TemplatePropertyFacts = {
+/** The bound and default facts of one shared style property, read off `@jiscribe/doc`. */
+type SharedStyleFacts = {
 	minimum?: number;
 	maximum?: number;
-	/** Written as the schema `default` and appended to the description as "Default: …"; omitted for a property with none */
-	default?: unknown;
-	/** A sentence appended to the description ahead of the default, for a fact the bounds cannot carry */
-	note?: string;
+	default: unknown;
 };
 
 /** The arrowheads' size, which the two arrow-carrying defs state inline. */
-const ARROW_SCALE_FACTS: TemplatePropertyFacts = {
+const ARROW_SCALE_FACTS: SharedStyleFacts = {
 	minimum: ARROW_SCALE_MIN,
 	maximum: ARROW_SCALE_MAX,
 	default: DEFAULT_ARROW_SCALE,
 };
 
 /**
- * Bounds, defaults and the number-bearing sentences of the handwritten defs, keyed
- * by def and property: the shared style defs, the arrow group (which has no def of
- * its own and is written into the two defs that carry it), and the flow's size and
- * spacing. The template carries only the prose for these: the numbers and the
- * default colors are the doc package's constants, so the schema cannot drift from
- * what the validators and renderers hold.
+ * Bounds and defaults of the shared style defs, keyed by def and property — and
+ * of the arrow group, which has no def of its own and is written into the two
+ * defs that carry it. The template carries only the prose for these: the numbers
+ * and the default colors are the doc package's constants, so the schema cannot
+ * drift from what the validators and renderers hold.
  */
-const TEMPLATE_PROPERTY_FACTS: Record<
+const SHARED_STYLE_FACTS: Record<
 	| "StrokeStyle"
 	| "FillStyle"
 	| "PolylineDoc"
 	| "ConnectorDoc"
-	| "FlowDoc"
 	| typeof LABEL_BOX_SHAPE_DEF_NAME,
-	Record<string, TemplatePropertyFacts>
+	Record<string, SharedStyleFacts>
 > = {
 	StrokeStyle: {
 		stroke: { default: AUTO_COLOR },
@@ -115,36 +99,21 @@ const TEMPLATE_PROPERTY_FACTS: Record<
 	ConnectorDoc: { arrowScale: ARROW_SCALE_FACTS },
 	// Omitted, a caption's background is the knockout an "auto" one is drawn with.
 	[LABEL_BOX_SHAPE_DEF_NAME]: { labelFill: { default: AUTO_COLOR } },
-	FlowDoc: {
-		width: { minimum: FLOW_MIN_WIDTH },
-		height: {
-			minimum: 0,
-			note: `A flow stacking nothing is 2 * padding + ${FLOW_EMPTY_CONTENT_HEIGHT}.`,
-		},
-		padding: {
-			minimum: 0,
-			note: `At most (width - ${FLOW_MIN_INNER_WIDTH}) / 2.`,
-			default: FLOW_DEFAULT_PADDING,
-		},
-		gap: { minimum: 0, default: FLOW_DEFAULT_GAP },
-		// The flow's own fallback (FLOW_DOC_DEFAULTS: no border), not StrokeStyle's.
-		stroke: { default: builtinObjectDocDefinitions.flow.defaults.stroke },
-	},
 };
 
 /**
- * Writes {@link TEMPLATE_PROPERTY_FACTS} into the parsed template, in place, before
+ * Writes {@link SHARED_STYLE_FACTS} into the parsed template, in place, before
  * anything reads it: the per-type defaults comparison (isBoxShapeCompatible) and
  * the override nodes both read the shared defaults off `handwrittenDefs`.
  *
  * @param defs - The parsed template; a property the facts name must exist there with its prose and carry none of the facts itself
  */
-function applyTemplatePropertyFacts(
-	defs: Record<string, JsonSchemaNode>,
-): void {
-	for (const [defName, facts] of Object.entries(TEMPLATE_PROPERTY_FACTS)) {
+function applySharedStyleFacts(defs: Record<string, JsonSchemaNode>): void {
+	for (const [defName, facts] of Object.entries(SHARED_STYLE_FACTS)) {
 		const props = defs[defName].properties as Record<string, JsonSchemaNode>;
-		for (const [prop, propFacts] of Object.entries(facts)) {
+		for (const [prop, { minimum, maximum, default: value }] of Object.entries(
+			facts,
+		)) {
 			const node = props[prop];
 			if (node === undefined) {
 				throw new Error(`${defName}.${prop} is missing from handwrittenDefs`);
@@ -156,27 +125,18 @@ function applyTemplatePropertyFacts(
 					);
 				}
 			}
-			const { minimum, maximum, note } = propFacts;
-			const hasDefault = "default" in propFacts;
-			const sentences = [
-				String(node.description),
-				...(note === undefined ? [] : [note]),
-				...(hasDefault
-					? [`Default: ${formatDefaultValue(propFacts.default)}`]
-					: []),
-			];
 			props[prop] = {
 				...node,
-				description: sentences.join(" "),
+				description: `${String(node.description)} Default: ${formatDefaultValue(value)}`,
 				...(minimum === undefined ? {} : { minimum }),
 				...(maximum === undefined ? {} : { maximum }),
-				...(hasDefault ? { default: propFacts.default } : {}),
+				default: value,
 			};
 		}
 	}
 }
 
-applyTemplatePropertyFacts(handwrittenDefs);
+applySharedStyleFacts(handwrittenDefs);
 
 /**
  * Names a template description can ask for rather than spell out, so a list that also
@@ -987,22 +947,12 @@ export function generateSchema(
 		})),
 		$comment: UNION_COMMENT,
 	};
-	// A connector, and a flow (which places what it holds), sit at the top level only.
-	const childTypes = CANONICAL_TYPE_ORDER.filter(
-		(type) => type !== "connector" && !isFlowDoc({ type }),
-	);
 	defs.GroupChildDoc = {
 		description:
-			"Objects allowed inside a group's children. Connectors and flows are top-level only (root), so they are excluded here.",
-		oneOf: childTypes.map((type) => ({ $ref: `#/$defs/${docDefName(type)}` })),
-		$comment: UNION_COMMENT,
-	};
-	defs.FlowChildDoc = {
-		description:
-			"Objects allowed inside a flow's children. Connectors and flows are top-level only (root), and a type drawn from source the document cannot measure (markdown) cannot sit in a flow at any depth, so they are excluded here.",
-		oneOf: childTypes
-			.filter((type) => manifest.get(type)!.features.text !== "source")
-			.map((type) => ({ $ref: `#/$defs/${docDefName(type)}` })),
+			"Objects allowed inside a group's children. Connectors are top-level only (root), so they are excluded here.",
+		oneOf: CANONICAL_TYPE_ORDER.filter((type) => type !== "connector").map(
+			(type) => ({ $ref: `#/$defs/${docDefName(type)}` }),
+		),
 		$comment: UNION_COMMENT,
 	};
 

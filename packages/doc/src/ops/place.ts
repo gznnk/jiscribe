@@ -3,11 +3,6 @@ import type { Rect } from "@jiscribe/geometry";
 import { DocOperationError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
 import { isBlockLayoutText } from "./utils/extraFields";
-import {
-	collectFlowMembers,
-	type FlowMembers,
-	isFlowObject,
-} from "./utils/flowMembers";
 import { requireFiniteNumber } from "./utils/numberArgs";
 import {
 	findRepeatedIds,
@@ -19,15 +14,13 @@ import {
 	requireObjectBounds,
 	requireResizableObject,
 	scaleObject,
+	translateObject,
 } from "./utils/objectGeometry";
-import { requireValidObjectDoc } from "./utils/objectValidation";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import { GroupFeatures } from "../model/objects/primitives/GroupDoc";
 import { isUnresizableFrame } from "../model/objects/types/TransformFeatures";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
-import { readParentDecidedPlacement } from "../rules/flow/flowPlacement";
-import { translateObject } from "../rules/geometry/translateObject";
 import { supportsAutoHeight } from "../rules/text/block/supportsAutoHeight";
 import { readChildren } from "../rules/tree/readChildren";
 
@@ -161,7 +154,7 @@ export type ResizeObjectParams = {
 
 /**
  * An object cleared for resizing: one scaled from its box to the target extents, or a
- * block text (isBlockLayoutText) or a flow, which has only its `width` rewritten.
+ * block text (isBlockLayoutText), which has only the width it wraps in rewritten.
  */
 type ResizePlan =
 	| {
@@ -171,7 +164,7 @@ type ResizePlan =
 			width: number;
 			height: number;
 	  }
-	| { kind: "widthOnly"; object: ObjectRecord; width: number | undefined };
+	| { kind: "blockWidth"; object: ObjectRecord; width: number | undefined };
 
 /**
  * Settle the new wrap width of a block text (isBlockLayoutText), writing nothing. Its
@@ -188,7 +181,7 @@ const planBlockTextResize = (
 		);
 	}
 	if (params.width === undefined) {
-		return { kind: "widthOnly", object, width: undefined };
+		return { kind: "blockWidth", object, width: undefined };
 	}
 	const width = requireFiniteNumber(params.width, "width");
 	if (width <= 0) {
@@ -196,60 +189,15 @@ const planBlockTextResize = (
 			`${object.id} cannot be resized to width ${width}: it must be greater than 0`,
 		);
 	}
-	return { kind: "widthOnly", object, width };
-};
-
-/**
- * Settle the new width of a flow, writing nothing. Its height is what its children
- * stack up to, so a height asked for is refused rather than dropped, and the children
- * are not scaled: the flow lays them out again at the new width (layoutFlows).
- */
-const planFlowResize = (
-	object: ObjectRecord,
-	params: ResizeObjectParams,
-	definitions: DocDefinitions,
-): ResizePlan => {
-	if (params.height !== undefined) {
-		throw new DocOperationError(
-			`${object.id} ("${object.type}") has no height of its own to set: its height is what its children stack up to, so resize it by width alone`,
-		);
-	}
-	if (params.width === undefined) {
-		return { kind: "widthOnly", object, width: undefined };
-	}
-	const width = requireFiniteNumber(params.width, "width");
-	const definition = definitions.get(object.type);
-	if (definition !== undefined) {
-		requireValidObjectDoc(
-			{ ...object, width },
-			definition,
-			object.id,
-			`${object.id} cannot be resized to width ${width}`,
-		);
-	}
-	return { kind: "widthOnly", object, width };
+	return { kind: "blockWidth", object, width };
 };
 
 /** Settle one object's target size and reject what cannot be scaled, writing nothing. */
 const planResize = (
 	object: ObjectRecord,
 	params: ResizeObjectParams,
-	flowMembers: FlowMembers,
 	definitions: DocDefinitions,
 ): ResizePlan => {
-	if (isFlowObject(object, definitions)) {
-		return planFlowResize(object, params, definitions);
-	}
-	if (
-		readParentDecidedPlacement(
-			object,
-			flowMembers.parentByChildId.get(object.id),
-		).size
-	) {
-		throw new DocOperationError(
-			`${object.id} ("${object.type}") sits in a flow, which sets its width to the flow's inner width and its height to what it holds; resize the flow instead`,
-		);
-	}
 	const definition = definitions.get(object.type);
 	// A type declaring no resize falls through to be refused, block text or not.
 	if (
@@ -284,11 +232,11 @@ const planResize = (
 };
 
 /**
- * Carry out a plan {@link planResize} has already cleared. A `widthOnly` plan keeps the
+ * Carry out a plan {@link planResize} has already cleared. A block text's plan keeps the
  * stored corner, which for a point-geometry doc is the drawn top-left.
  */
 const applyResize = (plan: ResizePlan, definitions: DocDefinitions): void => {
-	if (plan.kind === "widthOnly") {
+	if (plan.kind === "blockWidth") {
 		if (plan.width !== undefined) {
 			plan.object.width = plan.width;
 		}
@@ -310,10 +258,8 @@ const applyResize = (plan: ResizePlan, definitions: DocDefinitions): void => {
  * Geometry alone is scaled: stroke width and font size are styling and are left as they
  * are. A group scales its children, so their gaps scale with the box. A block text
  * (isBlockLayoutText) has the width it wraps in rewritten and nothing else, its height
- * following its content. A flow has its `width` rewritten and nothing else: its children
- * keep their sizes and its height is what they stack up to (layoutFlows). A frame type
- * declaring no `resize` inside a group keeps its size and has its centre moved
- * (scaleObject).
+ * following its content. A frame type declaring no `resize` inside a group keeps its
+ * size and has its centre moved (scaleObject).
  *
  * @param doc - Mutated in place
  * @param id - Id of the object to resize; must exist in the root tree
@@ -322,10 +268,8 @@ const applyResize = (plan: ResizePlan, definitions: DocDefinitions): void => {
  * @param definitions - Type table `features.geometry` and `features.transform` are read from
  * @throws {@link DocOperationError} when the id is missing, names a connector or another
  *   object with no size of its own to set — a frame type declaring no `resize`, a
- *   `geometry: "point"` shape measured from its content — has a zero extent on an axis
- *   being resized, or when a requested extent is not greater than 0; for a block text or
- *   a flow, when a height is given; for a flow, when the width breaks its type's checks;
- *   for a text a flow holds, whose width the flow sets
+ *   `geometry: "point"` shape measured from its content — has a zero extent on an axis being resized, or when a requested extent is
+ *   not greater than 0; for a block text, when a height is given
  */
 export const resizeObject = (
 	doc: CanvasDoc,
@@ -334,15 +278,7 @@ export const resizeObject = (
 	definitions: DocDefinitions,
 ): void => {
 	const { object } = requireObject(doc, id, definitions);
-	applyResize(
-		planResize(
-			object,
-			params,
-			collectFlowMembers(doc, definitions),
-			definitions,
-		),
-		definitions,
-	);
+	applyResize(planResize(object, params, definitions), definitions);
 };
 
 /**
@@ -403,9 +339,9 @@ export type ResizeObjectEntry = { id: string } & ResizeObjectParams;
  *   a missing id, naming every missing one at once; naming every object given together with
  *   a group holding it, and that group; for a size failure — a connector or
  *   other object with no size of its own to set (a frame type declaring no `resize`, a
- *   point shape), a zero extent on an axis being resized, a requested extent not greater
- *   than 0, a height for a block text or a flow, a flow width its type refuses, a text a
- *   flow holds — identified as `entries[i] (id)`. One such entry rejects the whole batch
+ *   point shape), a zero extent on an axis being resized, a
+ *   requested extent not greater than 0, a height for a block text — identified as
+ *   `entries[i] (id)`. One such entry rejects the whole batch
  */
 export const resizeObjects = (
 	doc: CanvasDoc,
@@ -426,11 +362,10 @@ export const resizeObjects = (
 		locations.map(({ object }) => object),
 		definitions,
 	);
-	const flowMembers = collectFlowMembers(doc, definitions);
 	// Plan every object first: a mid-way failure would leave half the batch resized.
 	const plans = locations.map(({ object }, index) => {
 		try {
-			return planResize(object, entries[index], flowMembers, definitions);
+			return planResize(object, entries[index], definitions);
 		} catch (error) {
 			throw batchItemError("entries", index, object.id, error);
 		}

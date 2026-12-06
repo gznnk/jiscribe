@@ -1,21 +1,20 @@
 import type { Point } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../states/objects/base/ObjectState";
-import { isParentState } from "../../states/objects/base/ParentState";
+import { isGroupState } from "../../states/objects/primitives/group/GroupState";
 import type { ObjectBehaviorRegistry } from "../gestures/registry/ObjectBehaviorRegistry";
 
 /**
- * Moves an object and, when it holds children (a group, a flow), all of its descendants by delta.
+ * Moves an object and, when it is a group, all of its descendants (including nested groups) by delta.
  *
- * Every node is translated uniformly through its registered moveByDelta (no per-shape branching),
- * and this is the single place that propagates a move down the containment tree: a flow's children
- * travel with it rather than being laid out again where it lands, so the x each one keeps within
- * the flow is kept.
+ * Every node is translated uniformly through its registered moveByDelta (no per-shape branching);
+ * only the descendant traversal is group-specific, and this is the single place that propagates a
+ * move down the containment tree.
  *
  * Reads always come from srcObjects (the pristine source) and writes go to dstObjects, so an
  * absolute delta is never applied twice. srcObjects and dstObjects may be the same map.
  *
- * @param id - ID of the object (or the root of the subtree) to move
+ * @param id - ID of the object (or group root) to move
  * @param srcObjects - Source objects to read from (e.g. the drag-start snapshot)
  * @param dstObjects - Target objects to write updates to (mutated)
  * @param delta - Movement delta {x, y}
@@ -38,7 +37,8 @@ export function moveObjectTree(
 		dstObjects[id] = moveByDeltaFn(src, delta);
 	}
 
-	if (isParentState(src)) {
+	// Propagate to descendants: only groups own a containment subtree.
+	if (isGroupState(src)) {
 		for (const childId of src.childIds) {
 			moveObjectTree(childId, srcObjects, dstObjects, delta, objectBehavior);
 		}

@@ -5,7 +5,6 @@ import {
 } from "@jiscribe/geometry";
 import type { FrameKeyPoints, Point } from "@jiscribe/geometry";
 
-import { clampDragAcrossFlow } from "./utils/clampDragAcrossFlow";
 import { getAncestors } from "./utils/getAncestors";
 import type { ObjectPartKindRegistry } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import {
@@ -34,7 +33,6 @@ import { closeStencilPopups } from "../../../utils/closeStencilPopups";
 import { commitEditIfChanged } from "../../../utils/commitEdit";
 import { moveSelection } from "../../../utils/moveSelection";
 import { readAllowedSelectionTransforms } from "../../../utils/readAllowedSelectionTransforms";
-import { readSelectionFreedom } from "../../../utils/readSelectionFreedom";
 import type {
 	CanvasEvent,
 	GestureHandler,
@@ -131,12 +129,6 @@ function handleObjectDrag(
 
 	const eventStartObjects = dragStartSnapshot.objects;
 	const selectedIds = canvasState.selection.objectIds;
-	// A flow's lone child goes across only, and a selection that cannot move
-	// stays put (readSelectionFreedom); the drag then started as an inert one.
-	const freedom = readSelectionFreedom(selectedIds, eventStartObjects);
-	if (!freedom.moveX) {
-		return canvasState;
-	}
 
 	// --- Axis lock via Shift ---
 	// The axis comes from calcLockedAxis on the cumulative delta, so the lock
@@ -151,12 +143,11 @@ function handleObjectDrag(
 	const snapToOrigin =
 		lockedAxis !== null && Math.abs(freeAxisDelta) <= ORIGIN_SNAP_PX / zoom;
 
-	const isYFixed = lockedAxis === "y" || !freedom.moveY;
 	const constrainedDelta: Point = snapToOrigin
 		? { x: 0, y: 0 }
 		: {
 				x: lockedAxis === "x" ? 0 : delta.x,
-				y: isYFixed ? 0 : delta.y,
+				y: lockedAxis === "y" ? 0 : delta.y,
 			};
 
 	// --- Snap correction ---
@@ -194,7 +185,9 @@ function handleObjectDrag(
 			lockedAxis === "x"
 				? []
 				: [selectedBBox.left, selectedCenterX, selectedBBox.right],
-			isYFixed ? [] : [selectedBBox.top, selectedCenterY, selectedBBox.bottom],
+			lockedAxis === "y"
+				? []
+				: [selectedBBox.top, selectedCenterY, selectedBBox.bottom],
 			excludeIds,
 		);
 		adjustedDelta = {
@@ -235,19 +228,6 @@ function handleObjectDrag(
 			// Vertical move: vertical line through the center X
 			axisLockFeedback = { x: centerX };
 		}
-	}
-
-	// Held inside the flow it is stacked in, after the snap: that is where the
-	// release would leave it anyway (clampDragAcrossFlow).
-	if (!freedom.moveY) {
-		adjustedDelta = {
-			x: clampDragAcrossFlow(
-				adjustedDelta.x,
-				selectedIds[0],
-				dragStartSnapshot,
-			),
-			y: 0,
-		};
 	}
 
 	const { drag } = canvasState;
@@ -394,13 +374,7 @@ function handleObjectDragStart(
 			objectMenuOpenId: null,
 			...closeStencilPopups(),
 		},
-		// A selection that cannot move holds the pointer and changes nothing.
-		readSelectionFreedom(
-			selectedIds,
-			startSnapshot?.objects ?? canvasState.objects,
-		).moveX
-			? { kind: "move" }
-			: { kind: "inert" },
+		{ kind: "move" },
 		{
 			edgeScroll: true,
 			startSnapshot: startSnapshot && {

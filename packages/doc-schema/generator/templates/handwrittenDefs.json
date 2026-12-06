@@ -1227,7 +1227,7 @@
 				"$ref": "#/$defs/MetaDoc"
 			},
 			"children": {
-				"description": "Child objects inside this group, at least two. Connectors and flows are top-level only and not allowed here.",
+				"description": "Child objects inside this group, at least two. Connectors are top-level only and not allowed here.",
 				"type": "array",
 				"minItems": 2,
 				"items": {
@@ -1246,76 +1246,6 @@
 			},
 			"lockAspectRatio": {
 				"$ref": "#/$defs/TransformStyle/properties/lockAspectRatio"
-			}
-		}
-	},
-	"FlowDoc": {
-		"description": "A column that stacks its children top to bottom in array order, for a document body: paragraphs (text), tables, figures (a group). You state its x / y / width and the order of its children; the reader works out the rest each time the document is read: every child goes one gap below the one before it (the first at y + padding), whatever y it holds; a child keeps its x where it lies inside the padding and is brought to the nearer side where it does not (one as wide as the inner width or wider sits at x + padding); a text child is laid out as a block at the inner width (width - 2 * padding), at the inner left edge, unturned; and the height becomes what that stack comes to. So the y a child holds, and a text child's x / width / textLayout, may be anything. A flow sits at the top level of 'root' only, is never rotated or flipped, and is NOT a connector target (connect to its children instead).",
-		"type": "object",
-		"required": ["id", "type", "x", "y", "width", "children"],
-		"additionalProperties": false,
-		"properties": {
-			"id": {
-				"description": "Unique identifier.",
-				"type": "string"
-			},
-			"type": {
-				"description": "Must be \"flow\".",
-				"type": "string",
-				"const": "flow"
-			},
-			"meta": {
-				"$ref": "#/$defs/MetaDoc"
-			},
-			"x": {
-				"description": "Left-edge X coordinate.",
-				"type": "number"
-			},
-			"y": {
-				"description": "Top-edge Y coordinate.",
-				"type": "number"
-			},
-			"width": {
-				"description": "Column width in pixels, padding included.",
-				"type": "number"
-			},
-			"height": {
-				"description": "Worked out, never stated: 2 * padding + the children's heights + a gap between each two. May be left out; whatever is written is replaced when the document is read.",
-				"type": "number"
-			},
-			"padding": {
-				"description": "Room inside every edge in pixels, the same on all four.",
-				"type": "number"
-			},
-			"gap": {
-				"description": "Room between two stacked children in pixels.",
-				"type": "number"
-			},
-			"stroke": {
-				"description": "Border color as a CSS color string, or \"auto\" to follow the theme foreground (resolved at render time). The border is drawn on the box edge and pushes no child in.",
-				"type": "string"
-			},
-			"strokeWidth": {
-				"$ref": "#/$defs/StrokeStyle/properties/strokeWidth"
-			},
-			"strokeDashType": {
-				"$ref": "#/$defs/StrokeStyle/properties/strokeDashType"
-			},
-			"strokeOpacity": {
-				"$ref": "#/$defs/StrokeStyle/properties/strokeOpacity"
-			},
-			"fill": {
-				"$ref": "#/$defs/FillStyle/properties/fill"
-			},
-			"fillOpacity": {
-				"$ref": "#/$defs/FillStyle/properties/fillOpacity"
-			},
-			"children": {
-				"description": "The stacked objects, top first; may be empty. Connectors, flows and markdown are not allowed here, nor inside a group held here.",
-				"type": "array",
-				"items": {
-					"$ref": "#/$defs/FlowChildDoc"
-				}
 			}
 		}
 	},

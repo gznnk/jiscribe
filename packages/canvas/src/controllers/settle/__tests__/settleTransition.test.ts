@@ -65,19 +65,6 @@ describe("settleTransition", () => {
 		expect(log).toEqual([...SETTLE_KINDS]);
 	});
 
-	it("runs the placement kind after the frames and before the dependents", () => {
-		const log: string[] = [];
-		const registries = registriesWithSteps([
-			loggingStep("dependents", "dependents", log),
-			loggingStep("placement", "placement", log),
-			loggingStep("frame", "frame", log),
-		]);
-
-		settleTransition(state, state, registries);
-
-		expect(log).toEqual(["frame", "placement", "dependents"]);
-	});
-
 	it("runs every step of a kind before the next kind", () => {
 		const log: string[] = [];
 		const registries = registriesWithSteps([
@@ -148,7 +135,7 @@ describe("settleTransition", () => {
 		expect(settleTransition(state, state, registries)).toBe(state);
 	});
 
-	it("flattens a view between the placement and dependents kinds while no drag is open", () => {
+	it("flattens a view between the frame and dependents kinds while no drag is open", () => {
 		const viewSeenBy: Partial<Record<SettleKind, boolean>> = {};
 		const registries = registriesWithSteps(
 			SETTLE_KINDS.map((kind) => ({
@@ -166,7 +153,6 @@ describe("settleTransition", () => {
 			structure: true,
 			content: true,
 			frame: true,
-			placement: true,
 			dependents: false,
 			view: false,
 		});

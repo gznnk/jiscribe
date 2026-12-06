@@ -1,5 +1,5 @@
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import { isParentState } from "../../../states/objects/base/ParentState";
+import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { autoSelectParentGroups } from "../../gestures/handlers/objects/utils/autoSelectParentGroups";
 import { getAncestors } from "../../gestures/handlers/objects/utils/getAncestors";
@@ -10,9 +10,7 @@ import { getSelectedConnectorId } from "../readers/getSelectedConnectorId";
 
 /**
  * Determines the new selection IDs based on hierarchical selection logic.
- * Extracted from DefaultClickEventHandler to be reused in drag handlers. Every
- * parent above the object is drilled through alike, a flow as a group: the
- * first press selects the outermost, each next press one level further down.
+ * Extracted from DefaultClickEventHandler to be reused in drag handlers.
  *
  * A connector takes no part in the object hierarchy and is never selected
  * alongside a shape, so the decision — and the selection it returns — is built
@@ -38,6 +36,7 @@ export function determineClickSelection(
 			: [];
 	const isCurrentlySelected = baseSelectedIds.includes(id);
 
+	// Get ancestors of the clicked object
 	const ancestors = getAncestors(canvasState, id);
 	const isGroupedItem = ancestors.length > 0;
 
@@ -115,20 +114,21 @@ export function determineClickSelection(
 			// 2. AND this ancestor has other selected children
 			const parentWithSelectedSibling = ancestors.find((ancestorId) => {
 				const parent = canvasState.objects[ancestorId];
-				if (!isParentState(parent)) {
+				if (!parent || parent.type !== "group") {
 					return false;
 				}
-				// Check if clicked item is direct child of this parent
-				const isDirectChild = parent.childIds.includes(id);
-				// Check if this parent has other selected children
-				const hasOtherSelectedChildren = parent.childIds.some(
+				const group = parent as GroupState;
+				// Check if clicked item is direct child of this group
+				const isDirectChild = group.childIds.includes(id);
+				// Check if this group has other selected children
+				const hasOtherSelectedChildren = group.childIds.some(
 					(childId) => childId !== id && baseSelectedIds.includes(childId),
 				);
 				return isDirectChild && hasOtherSelectedChildren;
 			});
 
 			if (parentWithSelectedSibling) {
-				// Sibling is selected in the same parent
+				// Sibling is selected in the same group
 				if (!isCurrentlySelected) {
 					// Select the clicked item (same level as sibling)
 					newSelectionTargetId = id;
@@ -152,13 +152,14 @@ export function determineClickSelection(
 					const commonAncestorIdx = reversedAncestors.findIndex(
 						(ancestorId) => {
 							const ancestor = canvasState.objects[ancestorId];
-							if (!isParentState(ancestor)) {
+							if (!ancestor || ancestor.type !== "group") {
 								return false;
 							}
+							const group = ancestor as GroupState;
 							// Check if this ancestor contains any selected items (at any depth)
 							return hasSelectedDescendants(
 								canvasState,
-								ancestor.childIds,
+								group.childIds,
 								selectedSet,
 							);
 						},
@@ -234,7 +235,7 @@ export function determineClickSelection(
 		selectedIds = shouldSelectTarget ? [newSelectionTargetId] : [];
 	}
 
-	// ========== Auto-select parents if all children are selected ==========
+	// ========== Auto-select parent groups if all children are selected ==========
 	selectedIds = autoSelectParentGroups(canvasState, selectedIds);
 
 	return selectedIds;

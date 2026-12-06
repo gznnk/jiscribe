@@ -5,7 +5,6 @@ import { isPoint } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { isParentState } from "../../../states/objects/base/ParentState";
-import { isFlowState } from "../../../states/objects/primitives/flow/FlowState";
 import type { ObjectMapperRegistry } from "../../../states/registry/ObjectMapperRegistry";
 import type { ObjectStateValidatorRegistry } from "../../../states/registry/ObjectStateValidatorRegistry";
 
@@ -36,8 +35,8 @@ export type ClipboardData = {
 /**
  * Type guard for {@link ClipboardData}. Treats the value as untrusted input and validates
  * type, version, per-object schema, key↔id consistency, `childIds` only on a type
- * declaring children, referential self-containment, the forest shape, acyclicity
- * of childIds and where a flow and what it holds may sit before accepting it.
+ * declaring children, referential self-containment, the forest shape and acyclicity
+ * of childIds before accepting it.
  *
  * What the code after it may assume of an accepted payload: every id in `childIds`,
  * `rootIds` and a connector end's owner is a key of `objects`; the objects form a forest
@@ -139,53 +138,8 @@ export const isClipboardData = (
 		return false;
 	}
 
-	// Where a type may sit, as the parser holds a document to (checkStructure): a
-	// flow nested in another object, or a source-drawn type in a flow, would be
-	// pasted into a tree no document may hold and that the flow cannot lay out.
-	if (!areFlowsPlaceable(objects, v.rootIds as string[], objectMapper)) {
-		return false;
-	}
-
 	return true;
 };
-
-/**
- * Verifies that every flow of the payload is one of its roots, where paste puts it
- * at the canvas's root, and that nothing in a flow's subtree is of a type whose
- * body is source drawn by the shape itself (`features.text: "source"`).
- * The caller has checked the payload is an acyclic forest under `rootIds`.
- */
-function areFlowsPlaceable(
-	objects: Record<string, unknown>,
-	rootIds: readonly string[],
-	objectMapper: ObjectMapperRegistry,
-): boolean {
-	const isPlaceable = (
-		id: string,
-		isAtRoot: boolean,
-		isInFlow: boolean,
-	): boolean => {
-		const obj = objects[id];
-		const isFlow = isFlowState(obj);
-		if (isFlow && !isAtRoot) {
-			return false;
-		}
-		const { type } = obj as Record<string, unknown>;
-		if (
-			isInFlow &&
-			objectMapper.getFeatures(type as string)?.text === "source"
-		) {
-			return false;
-		}
-		return (
-			!isParentState(obj) ||
-			obj.childIds.every((childId) =>
-				isPlaceable(childId, false, isInFlow || isFlow),
-			)
-		);
-	};
-	return rootIds.every((rootId) => isPlaceable(rootId, true, false));
-}
 
 /**
  * Verifies that all childIds and connector endpoint owner.id values are closed

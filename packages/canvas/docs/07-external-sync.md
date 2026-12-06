@@ -20,9 +20,6 @@ Skip conditions:
   (dispatching here would produce a redundant history entry).
 - **Doc with identical content**: the doc is compared with the current `history.present`'s doc,
   key order aside, and if they are identical the sync is skipped. This avoids aborting an in-progress gesture, clearing UI state, or creating a meaningless history entry.
-  The docs are compared as received: one differing only in what a flow decides (its
-  height, its children's places) is still adopted, so the doc the canvas holds is the
-  one the host has; adopted, the same doc handed in again is skipped.
 
 ### Keeping the objects an external change leaves alone
 
@@ -30,18 +27,15 @@ An external change usually touches a few objects, so the doc is not rebuilt whol
 `canvasToStateReusing` (`states/canvas/CanvasMapper.ts`) makes the same walk as
 `canvasToState`, and compares each incoming object with the node of the same id in the
 present entry's doc (`resolveDocSnapshot`) as JSON, key order aside (`isSameJsonValue`).
-The same walk answers the identical-content skip above. Both docs are laid out first
-(`layoutFlows`), so a flow's child is kept only where it lands where it stands: one below a
-paragraph whose text changed moves although its own node did not. After a re-measure the
-flows are laid out again on the built state (`layoutStateFlows`).
+The same walk answers the identical-content skip above.
 
 - **An object** keeps its live state when its node is equal, it sits under the same
   parent, and the live state is still the entry's (`objects[id] === source.objects[id]`).
   A state that moved on since (a drag preview, a re-measure after a font load) is
   rebuilt.
-- **A group or a flow** keeps its state only when its own fields are equal and every
-  member kept its state, in the same order. Otherwise it is rebuilt (a group's bounds
-  computed again) and each member is judged on its own.
+- **A group** keeps its state only when its own fields are equal and every member kept
+  its state, in the same order. Otherwise the group is rebuilt (its bounds computed
+  again) and each member is judged on its own.
 - **Opaque objects** are placed afresh every time, as `canvasToState` does.
 - **Font generation**: when the entry was measured under an older text measurement
   generation, each kept state goes through its content resizer again.

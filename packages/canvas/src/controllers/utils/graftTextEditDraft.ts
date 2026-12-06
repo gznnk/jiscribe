@@ -12,23 +12,6 @@ import type { ObjectContentResizerRegistry } from "../../states/registry/ObjectC
 import type { CanvasControllerState } from "../CanvasTypes";
 
 /**
- * Re-derives where other objects are drawn once the edited object's box follows
- * the draft: the children a parent places from their boxes (a stack moving down
- * as one of them grows). Draft only, like the graft it follows: it is not a
- * settle step, and what it writes never reaches the committed state, whose
- * settling writes the same values when the edit commits.
- *
- * @param objects - The grafted map, the edited object already resized to its draft;
- *   made for this call and held by no one else, so the placement may write into it
- * @param editedId - The object the draft is grafted onto
- * @returns The map to draw: `objects` itself, written into or not, or a new one
- */
-export type DraftPlacement = (
-	objects: Record<string, ObjectState>,
-	editedId: string,
-) => Record<string, ObjectState>;
-
-/**
  * Grafts the in-progress editor text onto the object being edited, producing the
  * objects map the rendering, editor-placement and menu-anchoring layers read.
  * Geometry derived from text (the record's title band, a connector label's box,
@@ -52,16 +35,12 @@ export type DraftPlacement = (
  * @param contentResizer - The per-canvas content-resizer registry; the edited
  *   object's type is looked up there, and one absent from it is grafted with its
  *   stored box untouched
- * @param placeAroundDraft - Run on the grafted map after the edited object is
- *   resized; omitted = nothing but the edited object is replaced
- * @returns A map with the edited object replaced (and what `placeAroundDraft`
- *   rewrote), or `state.objects` itself when there is nothing to graft
- *   (unchanged reference, so downstream memos hold)
+ * @returns A map with only the edited object replaced, or `state.objects` itself
+ *   when there is nothing to graft (unchanged reference, so downstream memos hold)
  */
 export const graftTextEditDraft = (
 	state: Pick<CanvasControllerState, "objects" | "selection" | "mode">,
 	contentResizer: ObjectContentResizerRegistry,
-	placeAroundDraft?: DraftPlacement,
 ): Record<string, ObjectState> => {
 	const { objects } = state;
 	const openEdit = readOpenTextEdit(state);
@@ -99,11 +78,8 @@ export const graftTextEditDraft = (
 	};
 
 	const resizeToContent = contentResizer.get(grafted.type);
-	const graftedObjects = {
+	return {
 		...objects,
 		[target.id]: resizeToContent ? resizeToContent(grafted, {}) : grafted,
 	};
-	return placeAroundDraft
-		? placeAroundDraft(graftedObjects, target.id)
-		: graftedObjects;
 };

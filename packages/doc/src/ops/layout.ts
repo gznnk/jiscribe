@@ -18,11 +18,6 @@ import {
 import { DocOperationError } from "./errors";
 import { buildEndpoint } from "./utils/connectorEndpoints";
 import {
-	collectFlowMembers,
-	FLOW_CHILD_REASON,
-	rejectFlowMembers,
-} from "./utils/flowMembers";
-import {
 	readLayoutAnchorRanges,
 	readLayoutAnchorBodyRanges,
 	readLayoutNodeAnchorFields,
@@ -43,7 +38,7 @@ import {
 	requireObjects,
 	visitObjects,
 } from "./utils/objectAccess";
-import { requireObjectBounds } from "./utils/objectGeometry";
+import { requireObjectBounds, translateObject } from "./utils/objectGeometry";
 import {
 	buildConnectorGraphEdge,
 	buildRoutedEndpoint,
@@ -62,7 +57,6 @@ import {
 } from "../rules/connector/convertEdgeAnchorRatio";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
 import { listEdgeAnchoredEnds } from "../rules/connector/listEdgeAnchoredEnds";
-import { translateObject } from "../rules/geometry/translateObject";
 import { roundDocCoordinate } from "../rules/rounding/roundDocNumbers";
 import { sortEdgesByEndOrder } from "../rules/stacking/sortEdgesByEndOrder";
 
@@ -449,24 +443,6 @@ const redrawContainerConnectors = (
 };
 
 /**
- * The objects `ids` names, refusing any a flow holds: a flow is laid out as the one box
- * it is, and places what it holds itself.
- */
-const requireNamedCandidates = (
-	doc: CanvasDoc,
-	ids: readonly string[],
-	definitions: DocDefinitions,
-): ObjectRecord[] => {
-	const locations = requireObjects(doc, [...new Set(ids)], definitions);
-	rejectFlowMembers(
-		locations.map(({ object }) => object.id),
-		collectFlowMembers(doc, definitions),
-		FLOW_CHILD_REASON,
-	);
-	return locations.map(({ object }) => object);
-};
-
-/**
  * Arrange objects as a layered graph, mutating `doc` in place: the connectors between
  * them decide the ranks (a source sits above, or left of, its targets), nodes of one rank
  * are ordered to reduce crossings, and every connector between two placed objects is
@@ -494,8 +470,7 @@ const requireNamedCandidates = (
  *   connector with an end on a container shape is no edge of the graph, but is redrawn
  *   between the facing sides afterwards. An end on a connect point the owner's type
  *   declares (an ER entity's column) stays there, and that connector's route is left to
- *   the engine, as is a self loop's. A flow is one box: what it holds is never placed,
- *   and naming it is an error
+ *   the engine, as is a self loop's
  * @param params - Direction and gaps; see {@link LayoutObjectsParams}
  * @param definitions - Type table `features.geometry`, `layoutContainer` (and the title band
  *   it answers for each object), the offered connect points and the `outline` /
@@ -504,8 +479,8 @@ const requireNamedCandidates = (
  *   connectors were re-anchored or rerouted, and which were moved in the stacking order
  * @throws {@link DocOperationError} for a spacing that is not a finite number of 0 or
  *   more, a direction outside `LayoutDirections`, fewer than 2 placeable objects, an id
- *   that is missing or sits anywhere below a flow, or a named object with no position of
- *   its own — before anything is moved
+ *   that is missing, or a named object with no position of its own — before anything is
+ *   moved
  */
 export const layoutObjects = (
 	doc: CanvasDoc,
@@ -517,7 +492,9 @@ export const layoutObjects = (
 	const candidates: ObjectRecord[] =
 		ids === undefined
 			? (doc.root as ObjectRecord[])
-			: requireNamedCandidates(doc, ids, definitions);
+			: requireObjects(doc, [...new Set(ids)], definitions).map(
+					({ object }) => object,
+				);
 	const { nodes, containers } = collectPlacements(
 		candidates,
 		definitions,

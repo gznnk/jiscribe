@@ -1,15 +1,9 @@
 import { access, mkdir, readFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, resolve } from "node:path";
 
-import {
-	type CanvasDoc,
-	type CanvasParseResult,
-	layoutFlows,
-} from "@jiscribe/doc";
-import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
+import type { CanvasDoc, CanvasParseResult } from "@jiscribe/doc";
 
 import { formatDiagnostics } from "../formatDiagnostics";
-import { offerNodeTextMeasurement } from "../measureWrappedText";
 import { getStandardCanvasParser } from "../standardCanvasParser";
 import {
 	prepareAtomicWrite,
@@ -123,10 +117,7 @@ export async function readCanvasFileText(path: string): Promise<string> {
 
 /** A canvas file as {@link loadCanvasFile} read it. */
 export type LoadedCanvasFile = {
-	/**
-	 * The document the parser made of it, its flows laid out (layoutFlows): what
-	 * a flow holds is where the flow puts it, whatever the file says.
-	 */
+	/** The document the parser made of it. */
 	doc: CanvasDoc;
 	/**
 	 * The file's text exactly as read, which is what a write-back compares its
@@ -148,9 +139,6 @@ export type LoadedCanvasFile = {
  * `validateDoc` runs) at load time, so no modification is let near an
  * invalid file (appending to a broken doc would only spread how it is broken).
  * Warnings do not refuse the load; `doc` is then without what they report.
- * Every flow is laid out (layoutFlows) before the document is handed back, so a
- * reading reports, and an edit starts from, where the flows put their children;
- * the file is not written by the load.
  *
  * @param path Named as a canvas file ({@link toCanvasFilePath}); the file must
  *   exist
@@ -180,13 +168,7 @@ export async function loadCanvasFile(path: string): Promise<LoadedCanvasFile> {
 		);
 	}
 
-	// Laying a flow out measures its text
-	offerNodeTextMeasurement();
-	return {
-		doc: layoutFlows(result.doc, standardObjectDocDefinitions),
-		text,
-		identity,
-	};
+	return { doc: result.doc, text, identity };
 }
 
 /** How {@link saveCanvasFile} is to treat the file it writes over. */

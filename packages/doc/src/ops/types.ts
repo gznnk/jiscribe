@@ -38,8 +38,7 @@ export type ObjectTypeSummary = {
 	 * shape's proportions. Given for a "rect", "ellipse" or "point" geometry alone: a
 	 * "poly" type is resized and turned by its points and a "none" type by its children,
 	 * whatever it declares. A "point" type is refused a size whatever it declares, its
-	 * box being its content's, except a block text and a flow, which take a width and
-	 * never a height
+	 * box being its content's
 	 */
 	transform?: TransformFeatures;
 	/**

@@ -1,5 +1,4 @@
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { ObjectPartSelection } from "../../selection/CanvasSelection";
 import { collectDescendantIds } from "../../utils/collectDescendantIds";
@@ -21,8 +20,7 @@ export type StyleTarget = {
 /**
  * Every object a style intent reaches, in selection order: each selected object
  * followed by the descendants it contributes when it is a group
- * (`collectDescendantIds`). Another type holding children (a flow) contributes
- * none, being styled on its own. A selected connector is one target among the rest.
+ * (`collectDescendantIds`). A selected connector is one target among the rest.
  *
  * The single reading of the selection the style layer has — both walkers take
  * this walk, so writing a style and reporting it can no longer disagree about
@@ -51,9 +49,6 @@ export const collectStyleTargets = (
 			pick: objectIds.length === 1 ? part : null,
 			selected: true,
 		});
-		if (!isGroupState(selectedObject)) {
-			continue;
-		}
 		for (const descendantId of collectDescendantIds(id, objects)) {
 			const descendant = objects[descendantId];
 			if (descendant !== undefined) {

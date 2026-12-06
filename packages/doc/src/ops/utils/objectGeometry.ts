@@ -32,7 +32,6 @@ import {
 	readNumber,
 	readPoints,
 } from "../../rules/geometry/readGeometryFields";
-import { translateObject } from "../../rules/geometry/translateObject";
 import {
 	normalizeDocRotation,
 	roundDocCoordinate,
@@ -172,6 +171,48 @@ const placePointObjectCenter = (
 	// otherwise keep (same rule as createPointObjectFactory).
 	object.x = roundDocCoordinate(drawnTopLeft.x);
 	object.y = roundDocCoordinate(drawnTopLeft.y);
+};
+
+/**
+ * Shift an object by a delta, mutating it in place. A group moves with its children,
+ * since the group itself stores no frame.
+ *
+ * @param object - Mutated in place
+ * @param deltaX - Px to add to every x coordinate; positive moves right
+ * @param deltaY - Px to add to every y coordinate; positive moves down
+ * @param definitions - Type table `features.geometry` is read from
+ */
+export const translateObject = (
+	object: ObjectRecord,
+	deltaX: number,
+	deltaY: number,
+	definitions: DocDefinitions,
+): void => {
+	switch (geometryOf(object, definitions)) {
+		// A point shape is placed by the same pair as a rect; only its size differs
+		case "point":
+		case "rect":
+			object.x = readNumber(object.x) + deltaX;
+			object.y = readNumber(object.y) + deltaY;
+			break;
+		case "ellipse":
+			object.cx = readNumber(object.cx) + deltaX;
+			object.cy = readNumber(object.cy) + deltaY;
+			break;
+		case "poly":
+			object.points = readPoints(object.points).map((point) => ({
+				x: point.x + deltaX,
+				y: point.y + deltaY,
+			}));
+			break;
+		case "none":
+			for (const child of readChildren(object, definitions)) {
+				translateObject(child, deltaX, deltaY, definitions);
+			}
+			break;
+		default:
+			break;
+	}
 };
 
 /**

@@ -1,12 +1,10 @@
 import type { CanvasState } from "../../../../../states/canvas/CanvasState";
-import { isParentState } from "../../../../../states/objects/base/ParentState";
+import type { GroupState } from "../../../../../states/objects/primitives/group/GroupState";
 import { getTopLevelSelectedIds } from "../../../../utils/getTopLevelSelectedIds";
 
 /**
  * For the selected objects, when all children of a group are selected, deselect the children
- * and select the group itself, repeating this upward through the hierarchy. Any parent folds
- * the same way, a flow as a group, but only one holding two or more children: the lone child
- * of a one-child flow stays selected as itself, or it could never be selected.
+ * and select the group itself, repeating this upward through the hierarchy.
  *
  * Example: when all children [rect-1, rect-2, rect-3] of group-1 are selected
  *   Input:  ['rect-1', 'rect-2', 'rect-3']
@@ -75,12 +73,12 @@ export function autoSelectParentGroups(
 		}
 
 		const group = state.objects[groupId];
-		if (!isParentState(group)) {
+		if (!group || group.type !== "group") {
 			continue;
 		}
 
-		const { childIds } = group;
-		if (childIds.length < 2) {
+		const { childIds } = group as GroupState;
+		if (childIds.length === 0) {
 			continue;
 		}
 

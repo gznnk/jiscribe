@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 
 import { ExternalSyncExample } from "./examples/external-sync";
 import { FileIoExample } from "./examples/file-io";
-import { FlowExample } from "./examples/flow";
 import { MinimalExample } from "./examples/minimal";
 import { MultiCanvasExample } from "./examples/multi-canvas";
 import { PluginsExample } from "./examples/plugins";
@@ -64,14 +63,6 @@ const EXAMPLE_ENTRIES: ReadonlyArray<ShellEntry> = [
 			"The outside (an editor, an AI) owns the canonical doc and pushes it by replacing the doc",
 		source: "src/examples/external-sync.tsx",
 		Component: ExternalSyncExample,
-	},
-	{
-		id: "flow",
-		title: "Flow",
-		description:
-			"A column that stacks what it holds: written at y 0, laid out on opening and after every edit",
-		source: "src/examples/flow.tsx",
-		Component: FlowExample,
 	},
 	{
 		id: "multi-canvas",

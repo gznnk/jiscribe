@@ -39,7 +39,6 @@ pnpm build:examples   # ビルド（CI で examples の腐敗防止を兼ねる�
 | `theming`       | theme prop によるテーマ切り替え（プリセット2種の巡回）                                      |
 | `viewport`      | imperative viewport API（initialConfig.viewport / onViewportChange / ref.current.viewport） |
 | `external-sync` | 外部（エディタ・AI）が doc の正本を持ち、doc 差し替えで push する                           |
-| `flow`          | 子を上から積む列（flow）。子は y 0 で書き、開いたときと編集のたびに積まれる                 |
 | `multi-canvas`  | 複数 Canvas の埋め込み（キーボードはフォーカスされた Canvas にスコープ）                    |
 | `plugins`       | 出荷図形プラグインの登録（plugins 配列を Canvas と createCanvasParser の両方へ渡す）        |
 

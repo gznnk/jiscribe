@@ -142,14 +142,6 @@ kind and keeps them. The ObjectMenu
 hides for any kind of drag, except while one of its dropdowns is open (`objectMenuOpenId !== null`), so
 its sliders stay usable mid-drag (`controllers/ui/menu/ObjectMenu/hooks/useObjectMenuPosition.ts`).
 
-What a selection may be moved, resized and turned by is read by `readSelectionFreedom`
-(`controllers/utils/`), for the drag, the arrow keys, the sidebar's fields and the transform
-frame alike. A lone direct child of a flow moves across only: `ObjectEventHandler` drops the
-drag's vertical part before snapping, so no vertical guide shows, and holds the child inside
-the flow's padding (`clampDragAcrossFlow`). A text a flow stacks directly, or a selection holding a flow's
-child among other objects, does not move at all: its drag stays `"inert"`, and the transform
-frame offers no handle.
-
 `inertialScrolling` is the fling's counterpart and deliberately a separate field: no pointer is down
 and no drag is open during a fling, so folding it into `drag` would break its opening and
 closing as a pair on `dragStart` / `dragEnd`. Readers include the ObjectMenu, which hides for the fling
