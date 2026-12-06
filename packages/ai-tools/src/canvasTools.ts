@@ -843,7 +843,7 @@ export const createCanvasToolDescriptors = (
 		"set_height_mode",
 		[
 			'Switch objects between a stated height ("fixed") and one following their text ("auto": as tall as the wrapped text, now and as it is edited).',
-			`${AUTO_HEIGHT_TYPES_NOTE} take this; any other is refused. A type whose transform.resize is false (list_types) keeps its height: "fixed" is refused, and so is "auto" while it states one. All or nothing.`,
+			`${AUTO_HEIGHT_TYPES_NOTE} take this; any other is refused. All or nothing.`,
 		].join(" "),
 		{
 			ids: z.array(z.string()).min(1).describe("ids to switch."),

@@ -486,10 +486,6 @@ const requireAutoHeightType = (
  * a shape labelled outside its outline, one whose bands size themselves, and one
  * storing no height have nothing to derive from — and naming another is an error
  * rather than a skip, since the caller asked for a mode the shape cannot be in.
- * A type declaring no `resize` keeps the size it has, so a change to its height
- * is refused the way a stated size is (requireResizableObject): `"fixed"` always,
- * `"auto"` when the shape holds a height to drop. `"auto"` on one already
- * following its text writes nothing and passes.
  *
  * @param doc - Mutated in place
  * @param ids - Ids to switch; all must exist in the root tree, and repeats are harmless (the second pass writes what the first did)
@@ -497,8 +493,7 @@ const requireAutoHeightType = (
  * @param definitions - Type table `features` and `textRegion` are read from
  * @throws {@link DocOperationError} before touching the doc: for a missing id, naming every
  *   missing one at once; for a `"fixed"` height not greater than 0; and for a type that
- *   cannot size itself from its text or, as above, declares no `resize`, identified as
- *   `ids[i] (id)`
+ *   cannot size itself from its text, identified as `ids[i] (id)`
  */
 export const setHeightMode = (
 	doc: CanvasDoc,
@@ -516,11 +511,6 @@ export const setHeightMode = (
 	locations.forEach(({ object }, index) => {
 		try {
 			requireAutoHeightType(object, definitions);
-			// "auto" on a shape holding no height writes nothing, so only a change to
-			// the height a type never resized keeps is refused.
-			if (params.mode === "fixed" || object.height !== undefined) {
-				requireResizableObject(object, definitions);
-			}
 		} catch (error) {
 			throw batchItemError("ids", index, object.id, error);
 		}

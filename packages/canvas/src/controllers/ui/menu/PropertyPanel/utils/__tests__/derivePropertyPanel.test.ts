@@ -134,25 +134,6 @@ describe("derivePropertyPanel", () => {
 		).toEqual(["position", "size", "lockAspectRatio"]);
 	});
 
-	it("leaves the auto-height switch off a type whose height may follow its text but that declares no resize", () => {
-		expect(
-			itemsOf(
-				derivePropertyPanel(
-					rectLikeDefinition({
-						...insetTextRegionOverrides,
-						features: {
-							type: "rect",
-							geometry: "rect",
-							transform: { turnAndFlip: true },
-							text: "body",
-						},
-					}),
-				),
-				"layout",
-			),
-		).toEqual(["position", "rotation"]);
-	});
-
 	it("keeps only the position row of a frame type declaring no transform", () => {
 		expect(
 			itemsOf(

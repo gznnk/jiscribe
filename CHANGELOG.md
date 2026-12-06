@@ -647,14 +647,6 @@ aspectLock?: boolean }`, each read for a frame type (geometry `"rect"`,
   never resized (see the object form of `transform` under Added). Declare
   `transform: { resize: true }` (or `true`) to keep it resizable. Every shipped
   type already declares `resize`.
-- **A type declaring no `resize` keeps its height mode too.** `setHeightMode`
-  (the AI tool `set_height_mode`) refuses `"fixed"` on such a type as a stated
-  size is refused, and `"auto"` while the shape states a height; `"auto"` on
-  one already following its text writes nothing and passes. The canvas offers
-  such a type no auto-height row in the sidebar and no `toggleAutoHeight`
-  (it is left out of `ObjectAutoHeightRegistry`). Its documents may still leave
-  `height` out, as `add_objects`' `autoHeight` does, and the shape then follows
-  its text. No shipped type is affected.
 - **`ObjectTransformHandles` narrows what the declaration allows.** A type's
   `transformHandles` is asked only for a type declaring `resize`;
   `ObjectTransformHandlesRegistry.resolve` hands back one shared
