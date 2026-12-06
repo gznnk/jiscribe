@@ -9,7 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Auto layout makes room for the label below an icon or a pictogram.** The
+- **Auto layout, and redrawing the lines alone.** The new **Tidy up** section of
+  the properties sidebar, and the context menu, arrange the shapes as a layered
+  graph (**Downward** or **Rightward**): the lines decide the layers, crossings
+  are cut, and each line is re-attached to the sides that face each other with
+  a right-angled route around what lies between. With a selection, the selected
+  shapes are arranged as one graph; with nothing selected, each part of the
+  drawing joined by lines is arranged in place. **Lines only › Redraw** reroutes
+  the lines without moving any shape. Each run is one undo step. The
   shapes that draw their text below the box (actor, server, package, envelope,
   queue, gear, lock, extract, cross, and the AWS, Azure and Google Cloud icons)
   are arranged with that label as part of them, so it stays inside the boundary
@@ -63,10 +70,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   section per AWS category, Compute first, and the Lucide icons in one section
   per Lucide category, Accounts & access first (an icon in several categories
   shows in each), with a search over that set alone and a back button to the
-  library.
-- **The Icon and AWS sections of the shape library fill whole rows of six.**
-  The icon flyout and section add `bot`, `smartphone`, `send` and `x` (24
-  icons), and the AWS palette adds EBS `Volume` and `IAM Role` (102 icons).
+  library. Both sections now fill whole rows of six: the icon flyout and section
+  add `bot`, `smartphone`, `send` and `x` (24 icons), and the AWS palette adds
+  EBS `Volume` and `IAM Role` (102 icons).
 - **The editor's shape presets moved to a bar down the canvas's left edge.**
   The canvas starts collapsed: the top bar splits into two pills at the
   canvas's top corners along the same sides — top-left, undo / redo;

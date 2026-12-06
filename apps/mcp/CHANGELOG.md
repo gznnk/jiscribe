@@ -36,11 +36,18 @@ covers that.
   no way through),
   and the ones it moved beneath a shape whose label they leave through.
 
-- **`layout_objects` makes room for the label below an icon or a pictogram.**
-  The AWS / Azure / Google Cloud icons, the pictograms and the flowchart markers
-  that draw their text below the box are laid out with that label as part of
-  them, so a label no longer crosses its container's border, touches its
-  neighbour's or has a line run across it. A line leaving or entering through
+- **`layout_objects` arranges objects automatically as a layered graph.** The
+  lines between them decide the layers (a source before its targets), each layer
+  is ordered to cut crossings, and every line between two placed objects is
+  re-attached to the sides that now face each other, with a right-angled route
+  around what lies between and room for its label. The direction (`TB`, `LR`,
+  `BT` or `RL`) and the gaps are arguments; omit `ids` for the whole canvas. A
+  group or a container shape is resized around what lies inside it, and the
+  top-left corner the objects occupied together is kept. The AWS / Azure /
+  Google Cloud icons, the pictograms and the flowchart markers that draw their
+  text below the box are laid out with that label as part of them, so a label
+  stays inside its container's border, clear of its neighbour's and of the
+  lines. A line leaving or entering through
   its own shape's label is moved to just beneath that shape in the stacking
   order, so the label reads over it, and the reply names the lines it moved
   ("sent … back to just beneath the shape whose caption each runs under").
