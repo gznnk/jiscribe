@@ -205,7 +205,7 @@ export function createJiscribeMcpServer(
 	const server = new McpServer(
 		{
 			name: "jiscribe",
-			version: "0.12.2",
+			version: "0.13.0",
 		},
 		{ instructions: SERVER_INSTRUCTIONS },
 	);
