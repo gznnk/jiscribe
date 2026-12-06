@@ -1,30 +1,9 @@
-import { TEXT_SLOT_STYLE_KEYS } from "@jiscribe/doc";
-
+import { createEmptyCellStyledAs } from "./createEmptyCellStyledAs";
 import { rebuildTableGrid } from "./rebuildTableGrid";
 import { resolveTableCell } from "./resolveTableCell";
 import type { TableGrid } from "./TableGrid";
 import { countTableTracks } from "./tableTrack";
 import type { TableAxis } from "./tableTrack";
-import type { TableCell } from "../schema/TableDoc";
-
-/**
- * An empty cell styled as `sourceCell` is: its `fill` and every typography field
- * it sets, never its text. Only the fields actually set are copied, so the new
- * cell gains no `undefined`-valued keys and still folds to bare text on save when
- * the source carried nothing but text (mapTableGridToCells).
- */
-const createEmptyCellStyledAs = (sourceCell: TableCell): TableCell => {
-	const emptyCell: TableCell = { text: "" };
-	for (const key of TEXT_SLOT_STYLE_KEYS) {
-		if (sourceCell[key] !== undefined) {
-			Object.assign(emptyCell, { [key]: sourceCell[key] });
-		}
-	}
-	if (sourceCell.fill !== undefined) {
-		emptyCell.fill = sourceCell.fill;
-	}
-	return emptyCell;
-};
 
 /**
  * Inserts one empty track and renumbers the grid behind it. Cell ids are

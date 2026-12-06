@@ -11,6 +11,8 @@ import {
 } from "@jiscribe/canvas-sdk";
 import type { DeclaredStyleTable } from "@jiscribe/canvas-sdk";
 
+import { copyTableCells } from "./clipboard/copyTableCells";
+import { pasteTableCells } from "./clipboard/pasteTableCells";
 import { TABLE_INSERT_PICKED_PART_KINDS } from "./commands/tableInsertCommands";
 import { handleTableColumnBoundary } from "./controls/boundary/handleTableColumnBoundary";
 import { handleTableRowBoundary } from "./controls/boundary/handleTableRowBoundary";
@@ -142,14 +144,18 @@ const TABLE_SELECTION_CONTROLS: SelectionControlDefinition<TableState>[] = [
  * that steps into a shape writes it, Tab walks it, the text style menu reads it.
  * A `"cell"` kind would be a second name for the same thing, selected by nobody.
  *
- * What is declared here is the five things core cannot derive — where the cells
+ * What is declared here is the six things core cannot derive — where the cells
  * are (every cell rect in one layout pass, calcTableTextSlotRegions), what Delete
- * means over a cell range, what the range between two cells is, that a cell
+ * means over a cell range, what the range between two cells is, what Copy, Cut
+ * and Paste mean over one (the cells as tab-separated text, as an HTML table for
+ * a spreadsheet's formatting, and as themselves for a paste back into a table:
+ * copyTableCells / pasteTableCells), that a cell
  * pick receives the fill on top of the text (TABLE_CELL_STYLE_INTENT_KINDS), and
  * that Tab in the editor of the last cell appends a row looking like the last
  * one, as Insert Row Below would, rather than wrapping to the first cell — so
  * `createTextSlotPartKindDefinition` is spread for the rest and only those added (a
- * declared `"textSlot"` replaces the derived one). Emptying is not removing,
+ * declared `"textSlot"` replaces the derived one). Rows and columns declare no
+ * clipboard, so Copy over a track pick copies the table. Emptying is not removing,
  * which is why rows and cells are separate kinds at all: Delete over a row grip
  * takes the row, where the very same cells picked as cells keep their places and
  * lose their text. And a grid's run between two cells is the rectangle they
@@ -167,6 +173,8 @@ const TABLE_PARTS: ObjectPartKindDefinition<TableState>[] = [
 			const clearedTable = clearTableGridCells(table, cellIds);
 			return clearedTable === null ? null : { object: clearedTable };
 		},
+		copy: copyTableCells,
+		paste: pasteTableCells,
 		styleIntentKinds: TABLE_CELL_STYLE_INTENT_KINDS,
 		extend: (table) => ({
 			object: insertTableGridTrack(

@@ -21,7 +21,7 @@ const createState = (): CanvasControllerState =>
 /**
  * A test that surveys in one place whether each event source "records history".
  * Verifies that the paths going through recordHistoryIfNeeded
- * (COMMAND/PASTE/MENU/END_TEXT_EDIT) only push onto past when commitVersion changes.
+ * (COMMAND/PASTE_CLIPBOARD/MENU/END_TEXT_EDIT) only push onto past when commitVersion changes.
  * GESTURE also shares the same recordHistoryIfNeeded plumbing as COMMAND in
  * canvasReducer, so here we do not build individual gestures and instead use a
  * representative path as a substitute.
@@ -41,7 +41,7 @@ describe("canvasReducer (integration)", () => {
 			expect(after).toBe(state); // state is unchanged
 		});
 
-		it("PASTE records history", () => {
+		it("PASTE_CLIPBOARD records history", () => {
 			const state = createState();
 			// Build ClipboardData that passes validation using the real state's objects
 			const clipboard: ClipboardData = {
@@ -51,7 +51,13 @@ describe("canvasReducer (integration)", () => {
 				rootIds: ["rect-2"],
 				center: { x: 105, y: 105 },
 			};
-			const paste: CanvasAction = { type: "PASTE", data: clipboard };
+			const paste: CanvasAction = {
+				type: "PASTE_CLIPBOARD",
+				text: null,
+				objects: clipboard,
+				partsJson: null,
+				html: null,
+			};
 			const after = canvasReducer(state, paste);
 			expect(after.history.past).toHaveLength(1);
 		});
