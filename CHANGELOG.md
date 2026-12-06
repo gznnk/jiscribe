@@ -834,9 +834,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   of a section that follows one ending in a divider, unless the free space
   before the first end-aligned section lies between them.
 - **Both sidebars are 280px wide with one content inset.** The shape library
-  was 248px. Its preset grid now spreads six button-wide columns across the
-  inset, so the last column lines up with the search box instead of leaving a
-  wider margin on the right.
+  was 248px.
 - **The PNG export draws a markdown card's body as rendered.** Headings,
   lists, tables, code and KaTeX math come out as on the canvas rather than as
   plain text, in every PNG path (`exportCanvasToPng`, `rasterizeSvgToPng`,

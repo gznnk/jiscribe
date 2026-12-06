@@ -10,13 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Auto layout, and redrawing the lines alone.** The new **Tidy up** section of
-  the properties sidebar, and the context menu, arrange the shapes as a layered
-  graph (**Downward** or **Rightward**): the lines decide the layers, crossings
+  the properties sidebar (**Downward** / **Rightward**), and the context menu
+  (**Auto layout (top to bottom)** / **(left to right)**), arrange the shapes as
+  a layered graph: the lines decide the layers, crossings
   are cut, and each line is re-attached to the sides that face each other with
   a right-angled route around what lies between. With a selection, the selected
   shapes are arranged as one graph; with nothing selected, each part of the
-  drawing joined by lines is arranged in place. **Lines only › Redraw** reroutes
-  the lines without moving any shape. Each run is one undo step. The
+  drawing joined by lines is arranged in place. **Lines only › Redraw** in the
+  sidebar, and **Redraw lines only** in the context menu, reroute the lines
+  without moving any shape. Each run is one undo step. The
   shapes that draw their text below the box (actor, server, package, envelope,
   queue, gear, lock, extract, cross, and the AWS, Azure and Google Cloud icons)
   are arranged with that label as part of them, so it stays inside the boundary

@@ -52,6 +52,13 @@ covers that.
   order, so the label reads over it, and the reply names the lines it moved
   ("sent … back to just beneath the shape whose caption each runs under").
 
+- **The viewer arranges the drawing and redraws its lines.** The new **Tidy
+  up** section of the properties sidebar, and the context menu, run the same
+  layout as `layout_objects` (top to bottom or left to right) on the selection,
+  or with nothing selected on each part of the drawing joined by lines, and
+  redraw the lines alone without moving a shape, as `route_connectors` does.
+  Each run is one undo step.
+
 - **`set_style` and `add_objects` take `labelFill`**, the background painted
   behind the label of a shape that draws its text below its box (actor, server,
   the AWS / Azure / Google Cloud icons, …). Omitted or `"auto"`, the label knocks
