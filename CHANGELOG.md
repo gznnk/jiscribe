@@ -13,6 +13,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-07
+
 ### Security
 
 - **DOMPurify is now 3.5.1.** The advisories fixed there
@@ -1933,7 +1935,8 @@ The first release in this repository.
 Earlier versions were released before this repository was public and are not
 recorded here.
 
-[Unreleased]: https://github.com/gznnk/jiscribe/compare/v0.12.2...HEAD
+[Unreleased]: https://github.com/gznnk/jiscribe/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/gznnk/jiscribe/compare/v0.12.2...v0.13.0
 [0.12.2]: https://github.com/gznnk/jiscribe/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/gznnk/jiscribe/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/gznnk/jiscribe/compare/v0.11.0...v0.12.0
