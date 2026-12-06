@@ -138,6 +138,21 @@ ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のド�
 変形の枠はハンドルを出さず、figure の枠は下辺のハンドルだけを出す（flow が figure に残すのは
 高さだけ）。figure が持つ図形は、どこにあるときとも同じに動かし、変形できる。
 
+移動のドラッグは、ポインターを離した位置で、動かしたものを figure に入れ、または figure から
+出す。`dragStart` で全 figure の箱を奥から手前の順に一度だけ集め
+（`controllers/utils/figureDropTarget.ts`）、各フレームでポインターを箱に含む最も手前の
+figure（無ければ無し）をドラッグの `figureDrop` に書く。`FigureDropOutline` がその箱を囲む。
+`dragEnd` で `ObjectEventHandler` は、選択のうち figure に入れられるもの（最上位の選択で、
+ルート直下か figure の直下にあり、コネクターでないもの。グループは丸ごとで、掘り下げて選んだ
+グループの中身は含めない）を、その figure へ、または最上位へ移す。ワールド上の位置は保ち、
+奥から手前の順で末尾に足す（`reparentIntoFigure`）。もともとそこにあるものは順序上の位置を
+保ち、軸ロックとスナップを経た最終的な移動量が 0 のドラッグは何も変えない。flow を含む選択
+（flow は自分の figure ごと動く）と、figure に入れられるものを含まない選択は `figureDrop` を
+持たない。StencilLibrary から置く図形も同じ規則で figure に入る。点は作られる位置で、クリックは
+ビューポートの中心、ドラッグはゴースト、描画は描いた範囲の中心。そのドラッグ中も同じ figure を
+囲む。コネクターと flow は常に最上位に置かれる。いずれも figure の高さは変えない。これ以外
+（矢印キー、位置の欄、整列と分配）は図形を持つ側を変えないので、図形が figure の箱の外にあることもある。
+
 flow だけを選んでいる間は、子を入れられる位置ごとに、左端のすぐ外に「＋」が出る（位置は
 ドキュメント層の `calcFlowInsertSlots`。描くのは `FlowInsertControlsLayer` で、テキスト編集中と
 ドラッグ中は隠れる）。これはコントロールで、`data-id` は flow の id、`data-action` は

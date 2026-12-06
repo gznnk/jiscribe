@@ -1,3 +1,4 @@
+import { ConnectorFeatures } from "../../model/objects/connector/ConnectorDoc";
 import { FigureFeatures } from "../../model/objects/primitives/FigureDoc";
 import { FlowFeatures } from "../../model/objects/primitives/FlowDoc";
 import { TextFeatures } from "../../model/objects/primitives/TextDoc";
@@ -54,6 +55,19 @@ export const isFittedToFlowWidth = (child: PlacedObject): boolean =>
  */
 export const isFlowChildType = (child: PlacedObject): boolean =>
 	isFittedToFlowWidth(child) || isFigureDoc(child);
+
+/**
+ * Whether a figure may hold an object of this type, directly or in a group: anything
+ * but a connector (it stays at the top level), a flow (at the top level only) and a
+ * figure (directly in a flow only). The one rule `placeInFigure` and the canvas's drop
+ * into a figure both read.
+ *
+ * @param object - The object asked about; only its `type` is read, and an unknown type answers true
+ */
+export const isFigureContentType = (object: PlacedObject): boolean =>
+	object.type !== ConnectorFeatures.type &&
+	!isFlowDoc(object) &&
+	!isFigureDoc(object);
 
 /** What a parent decides of a child it holds: each true when the parent sets it, whatever the child or a write says. */
 export type ParentDecidedPlacement = Readonly<{

@@ -150,6 +150,25 @@ the arrow keys and the position fields are withheld. The transform frame of a te
 offers no handle; a figure's offers the bottom handle alone, its height being the one thing
 the flow leaves it. What a figure holds moves and transforms as anywhere.
 
+A move drag puts what it moves into a figure, or takes it out of one, by where the
+pointer is let go. Its `dragStart` collects every figure's box once, back to front
+(`controllers/utils/figureDropTarget.ts`), and each frame names in the drag's
+`figureDrop` the front-most figure whose box holds the pointer, or none, which
+`FigureDropOutline` outlines. On `dragEnd` `ObjectEventHandler` puts the selected
+objects that may go into a figure — the top-level ones (a group whole, not a member
+drilled to inside it) sitting directly at the root or directly in a figure, no
+connector — into that figure, or out to the top level, each keeping its world place,
+appended in its back-to-front order (`reparentIntoFigure`); one already there keeps
+its place in the order, and a drag whose final delta, after the axis lock and the
+snaps, is zero changes nothing. A selection holding a flow, which carries its figures
+with it, or holding nothing that may go into a figure, carries no `figureDrop`. A shape
+placed from the StencilLibrary lands in the figure the same way, the point being where
+it is created — the viewport centre for a click, the ghost for a drag, the centre of
+the bounds drawn for a draw — and its drag outlines that figure too; a connector or a
+flow always lands at the top level. None of this changes the figure's height, and
+nothing else (the arrow keys, the position fields, align and distribute) changes what
+holds a shape, so one may lie outside its figure's box.
+
 A flow that is the sole selection shows a "+" just outside its left edge at each place a
 child can be put in (`calcFlowInsertSlots` of the document layer; drawn by
 `FlowInsertControlsLayer`, hidden during a text edit or any drag). It is a control whose

@@ -16,6 +16,9 @@ import { selectors } from "../../support/selectors";
  * - it offers its bottom handle alone, which lengthens it and pushes what follows
  *   down, the shapes it holds staying where they are
  * - a shape it holds is dragged freely, the stack staying as it was
+ * - a shape dragged and let go over it goes into it, its box outlined on the way;
+ *   one it holds let go over no figure goes out to the top level
+ * - a shape dragged off the shape library and let go over it lands in it
  * - shapes it holds, selected, are laid out by the layout command, staying in it
  * - deleting it takes what it holds with it
  * - the sidebar types its height alone
@@ -34,7 +37,8 @@ const FIGURE_HEIGHT = 160;
 
 /**
  * A flow holding a text, a figure of `rect-1`, `rect-3` and `rect-4` (the last two
- * joined by a connector), an empty figure and a closing text, all at 0.
+ * joined by a connector), an empty figure and a closing text, all at 0; right of
+ * the flow, the top-level `rect-top`.
  */
 const figureDocText = JSON.stringify({
 	version: 1,
@@ -97,6 +101,7 @@ const figureDocText = JSON.stringify({
 			source: { owner: { id: "rect-3" }, anchor: { kind: "center" } },
 			target: { owner: { id: "rect-4" }, anchor: { kind: "center" } },
 		},
+		{ id: "rect-top", type: "rect", x: 560, y: 100, width: 60, height: 40 },
 	],
 });
 
@@ -256,17 +261,115 @@ test.describe("figure", () => {
 		const from = centerOf(rectBefore);
 		await drillAt(canvas, from, ["flow-1", "figure-1", "rect-1"]);
 
-		await canvas.drag(from, { x: from.x + 60, y: from.y + 50 });
+		// Let go inside the figure's box, so it stays in the figure.
+		await canvas.drag(from, { x: from.x + 60, y: from.y - 50 });
 
 		await expect
 			.poll(async () => (await boxOf(canvas, "rect-1")).x - rectBefore.x)
 			.toBeGreaterThan(58);
-		// Snapping may take a few px off the way down.
-		expect((await boxOf(canvas, "rect-1")).y - rectBefore.y).toBeGreaterThan(
-			40,
-		);
+		// Snapping may take a few px off the way up.
+		expect((await boxOf(canvas, "rect-1")).y - rectBefore.y).toBeLessThan(-40);
 		expectNear((await boxOf(canvas, "figure-1")).height, FIGURE_HEIGHT);
 		expectNear((await boxOf(canvas, "figure-2")).y, followingBefore.y);
+		await canvas.deselect();
+		await drillAt(canvas, centerOf(await boxOf(canvas, "rect-1")), [
+			"flow-1",
+			"figure-1",
+			"rect-1",
+		]);
+	});
+
+	test("takes a top-level shape let go over it, outlining its box on the way", async ({
+		canvas,
+	}) => {
+		await loadFigureDoc(canvas);
+		const figure = await boxOf(canvas, "figure-2");
+		const from = centerOf(await boxOf(canvas, "rect-top"));
+		const to = centerOf(figure);
+		const outline = canvas.page.getByTestId("figure-drop-outline");
+
+		await canvas.dragInspecting(from, to, async () => {
+			await expect(outline).toBeVisible();
+			const outlineBox = await outline.boundingBox();
+			if (!outlineBox) {
+				throw new Error("cannot read the outline's box");
+			}
+			const outlined = {
+				...canvas.toContent({ x: outlineBox.x, y: outlineBox.y }),
+				width: outlineBox.width,
+				height: outlineBox.height,
+			};
+			// The stroke straddles the box's edges.
+			expectNear(outlined.x + outlined.width / 2, figure.x + figure.width / 2);
+			expectNear(
+				outlined.y + outlined.height / 2,
+				figure.y + figure.height / 2,
+			);
+			expectNear(outlined.width, figure.width);
+		});
+		await expect(outline).toHaveCount(0);
+
+		await canvas.deselect();
+		await drillAt(canvas, centerOf(await boxOf(canvas, "rect-top")), [
+			"flow-1",
+			"figure-2",
+			"rect-top",
+		]);
+		expectNear((await boxOf(canvas, "figure-2")).height, figure.height);
+	});
+
+	test("lets a shape it holds out to the top level when let go over no figure", async ({
+		canvas,
+	}) => {
+		await loadFigureDoc(canvas);
+		const from = centerOf(await boxOf(canvas, "rect-1"));
+		await drillAt(canvas, from, ["flow-1", "figure-1", "rect-1"]);
+		const to = { x: 640, y: 420 };
+
+		await canvas.dragInspecting(from, to, async () => {
+			await expect(canvas.page.getByTestId("figure-drop-outline")).toHaveCount(
+				0,
+			);
+		});
+
+		await canvas.deselect();
+		await canvas.clickAt(centerOf(await boxOf(canvas, "rect-1")));
+		await expect.poll(() => selectedIds(canvas.page)).toEqual(["rect-1"]);
+		expectNear((await boxOf(canvas, "figure-1")).height, FIGURE_HEIGHT);
+	});
+
+	test("takes a shape dragged off the shape library and let go over it", async ({
+		canvas,
+	}) => {
+		await loadFigureDoc(canvas);
+		await canvas.openStencilLibrary();
+		const page = canvas.page;
+		const item = await page
+			.locator(selectors.stencilLibraryPanelItem("rect"))
+			.boundingBox();
+		const figure = await canvas.objectById("figure-2").boundingBox();
+		if (!item || !figure) {
+			throw new Error("cannot read the item's or the figure's box");
+		}
+
+		await page.mouse.move(item.x + item.width / 2, item.y + item.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(
+			figure.x + figure.width / 2,
+			figure.y + figure.height / 2,
+			{ steps: 10 },
+		);
+		await expect(page.getByTestId("figure-drop-outline")).toBeVisible();
+		await page.mouse.up();
+
+		await expect.poll(() => selectedIds(page)).toHaveLength(1);
+		const [placedId] = await selectedIds(page);
+		await canvas.deselect();
+		await drillAt(canvas, centerOf(await boxOf(canvas, placedId)), [
+			"flow-1",
+			"figure-2",
+			placedId,
+		]);
 	});
 
 	test("lays out the shapes it holds that are selected, keeping them in it", async ({

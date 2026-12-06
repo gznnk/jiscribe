@@ -15,7 +15,13 @@ import {
 } from "../../../utils/closeStencilPopups";
 import { commitEdit } from "../../../utils/commitEdit";
 import { commitTextEditIfNeeded } from "../../../utils/commitTextEditIfNeeded";
+import {
+	followFigureDropTarget,
+	isFigureDropType,
+	startFigureDropTarget,
+} from "../../../utils/figureDropTarget";
 import { NORMAL_MODE } from "../../../utils/normalMode";
+import { reparentIntoFigure } from "../../../utils/reparentIntoFigure";
 import { writeDragFeedback } from "../../../utils/writeDragFeedback";
 import { ZOOM } from "../../../utils/zoom";
 import type { GestureHandler } from "../../registry/GestureHandlerTypes";
@@ -215,6 +221,13 @@ export const CanvasEventHandler: GestureHandler = {
 							endX: event.start.x,
 							endY: event.start.y,
 						},
+						...(isFigureDropType(drawingObjectType) && {
+							figureDrop: startFigureDropTarget(
+								event.start,
+								nextState.objects,
+								nextState.rootIds,
+							),
+						}),
 					},
 					{ edgeScroll: true },
 				);
@@ -273,7 +286,17 @@ export const CanvasEventHandler: GestureHandler = {
 				return writeDragFeedback(
 					{
 						...nextState,
-						drag: { ...drawDrag, rect: { ...currentPreview, endX, endY } },
+						drag: {
+							...drawDrag,
+							rect: { ...currentPreview, endX, endY },
+							// The shape lands where the centre of its bounds is.
+							...(drawDrag.figureDrop && {
+								figureDrop: followFigureDropTarget(drawDrag.figureDrop, {
+									x: (currentPreview.startX + endX) / 2,
+									y: (currentPreview.startY + endY) / 2,
+								}),
+							}),
+						},
 					},
 					{ snapFeedback, axisLockFeedback: axisLock.feedback },
 				);
@@ -294,12 +317,18 @@ export const CanvasEventHandler: GestureHandler = {
 				// No doc below the minimum size: nothing is placed, so nothing is committed.
 				if (doc) {
 					const objectState = registries.objectMapper.toState(doc);
-					nextState = commitEdit({
+					const added = {
 						...nextState,
 						objects: { ...nextState.objects, [objectState.id]: objectState },
 						rootIds: [...nextState.rootIds, objectState.id],
 						selection: { objectIds: [objectState.id], part: null },
-					});
+					};
+					const targetFigureId = drawDrag.figureDrop?.figureId ?? null;
+					nextState = commitEdit(
+						targetFigureId === null
+							? added
+							: reparentIntoFigure(added, [objectState.id], targetFigureId),
+					);
 				}
 
 				return { ...nextState, mode: NORMAL_MODE };

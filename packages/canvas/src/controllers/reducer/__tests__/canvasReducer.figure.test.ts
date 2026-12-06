@@ -213,15 +213,20 @@ describe("canvasReducer: resizing a figure", () => {
 });
 
 describe("canvasReducer: what a figure holds", () => {
-	it("moves freely, and the flow stays as it was", () => {
+	it("moves freely, past the figure's box, and the flow stays as it was", () => {
+		// Released with the pointer in the figure's box, so the shape stays in it.
 		const released = dragThrough(
 			selecting(["s1"]),
 			{ targetKind: "object", targetId: "s1" },
 			{ x: 50, y: 60 },
-			{ x: 90, y: 400 },
+			{ x: 90, y: 120 },
 		);
 		expect(edgesOf(released, "s1").left - edgesOf(loaded, "s1").left).toBe(40);
-		expect(edgesOf(released, "s1").top - edgesOf(loaded, "s1").top).toBe(340);
+		expect(edgesOf(released, "s1").top - edgesOf(loaded, "s1").top).toBe(60);
+		expect(edgesOf(released, "s1").bottom).toBeGreaterThan(
+			edgesOf(released, "fig").bottom,
+		);
+		expect(released.objects.s1.parentId).toBe("fig");
 		expect(edgesOf(released, "fig")).toEqual(edgesOf(loaded, "fig"));
 		expect(edgesOf(released, "b")).toEqual(edgesOf(loaded, "b"));
 	});

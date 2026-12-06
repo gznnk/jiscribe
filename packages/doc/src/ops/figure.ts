@@ -11,7 +11,7 @@ import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import type { DocDefinitions } from "../plugin/DocDefinitions";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
-import { isFigureDoc } from "../rules/flow/flowPlacement";
+import { isFigureContentType, isFigureDoc } from "../rules/flow/flowPlacement";
 import { holdsChildren } from "../rules/tree/holdsChildren";
 import { readChildren } from "../rules/tree/readChildren";
 
@@ -82,6 +82,11 @@ export const placeInFigure = (
 	rejectIds(
 		idsWhere(({ object }) => isFigureDoc(object)),
 		"is a figure, which sits directly in a flow and cannot go into a figure",
+	);
+	// Any other type the rule the canvas shares leaves out, with no wording of its own.
+	rejectIds(
+		idsWhere(({ object }) => !isFigureContentType(object)),
+		"is of a type a figure does not hold",
 	);
 	rejectIds(
 		idsWhere(({ object }) => flowMembers.childIds.has(object.id)),

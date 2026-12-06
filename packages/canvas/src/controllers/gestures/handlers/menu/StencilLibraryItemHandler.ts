@@ -1,14 +1,20 @@
 import type { ObjectFactoryRegistry } from "@jiscribe/doc/registries/ObjectFactoryRegistry";
-import type { BoundingBox } from "@jiscribe/geometry";
+import type { BoundingBox, Point } from "@jiscribe/geometry";
 
-import type { CanvasControllerState } from "../../../CanvasTypes";
+import type { CanvasControllerState, CanvasDrag } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { EMPTY_SELECTION } from "../../../selection/CanvasSelection";
 import type { Stencil } from "../../../ui/objects/Stencil";
 import { claimDrag } from "../../../utils/claimDrag";
 import { closeStencilPopups } from "../../../utils/closeStencilPopups";
 import { commitTextEditIfNeeded } from "../../../utils/commitTextEditIfNeeded";
+import {
+	followFigureDropTarget,
+	isFigureDropType,
+	startFigureDropTarget,
+} from "../../../utils/figureDropTarget";
 import { NORMAL_MODE } from "../../../utils/normalMode";
+import { reparentIntoFigure } from "../../../utils/reparentIntoFigure";
 import { writeDragFeedback } from "../../../utils/writeDragFeedback";
 import type {
 	CanvasEvent,
@@ -50,6 +56,8 @@ const calcObjectDimensions = (
 
 /**
  * Adds a shape to the state according to the preset and returns a new CanvasControllerState.
+ * It goes into `targetFigureId` when one is given and its type may go into a
+ * figure (isFigureDropType), otherwise at the top level.
  *
  * Adding an object always modifies the doc, so it is committed here, whether the
  * placement came from a click or a dragEnd (handleGesture's close-out never
@@ -58,7 +66,8 @@ const calcObjectDimensions = (
 const addObjectToState = (
 	state: CanvasControllerState,
 	preset: Stencil,
-	position: { x: number; y: number },
+	position: Point,
+	targetFigureId: string | null,
 	registries: ICanvasRegistries,
 ): CanvasControllerState => {
 	const doc = registries.objectFactory.createDoc(
@@ -68,7 +77,7 @@ const addObjectToState = (
 	);
 	const objectState = registries.objectMapper.toState(doc);
 
-	return {
+	const added: CanvasControllerState = {
 		...state,
 		objects: {
 			...state.objects,
@@ -79,7 +88,25 @@ const addObjectToState = (
 		multiSelectGroup: null,
 		commitVersion: state.commitVersion + 1,
 	};
+	return targetFigureId !== null && isFigureDropType(objectState.type)
+		? reparentIntoFigure(added, [objectState.id], targetFigureId)
+		: added;
 };
+
+/**
+ * The stencil drag with its ghost moved to `ghostPosition`, its drop target
+ * following.
+ */
+const moveGhost = (
+	drag: Extract<CanvasDrag, { kind: "stencil" }>,
+	ghostPosition: Point,
+): Extract<CanvasDrag, { kind: "stencil" }> => ({
+	...drag,
+	ghostPosition,
+	...(drag.figureDrop && {
+		figureDrop: followFigureDropTarget(drag.figureDrop, ghostPosition),
+	}),
+});
 
 /**
  * Gesture handler for StencilLibrary items.
@@ -126,13 +153,18 @@ export const StencilLibraryItemHandler: GestureHandler = {
 					// selection (see CanvasMode), so the draft has to be written back
 					// first or it rides over onto the shape just placed.
 					const committed = commitTextEditIfNeeded(state, registries);
+					const position = { x: centerX, y: centerY };
 					const placed = addObjectToState(
 						committed,
 						preset,
-						{
-							x: centerX,
-							y: centerY,
-						},
+						position,
+						isFigureDropType(preset.objectType)
+							? startFigureDropTarget(
+									position,
+									committed.objects,
+									committed.rootIds,
+								).figureId
+							: null,
 						registries,
 					);
 					// If a non-drawable shape is pressed while in drawing mode, clear drawing mode.
@@ -188,6 +220,13 @@ export const StencilLibraryItemHandler: GestureHandler = {
 							preset,
 							registries.objectFactory,
 						),
+						...(isFigureDropType(preset.objectType) && {
+							figureDrop: startFigureDropTarget(
+								event.last,
+								committed.objects,
+								committed.rootIds,
+							),
+						}),
 					},
 					{ edgeScroll: true },
 				);
@@ -203,11 +242,7 @@ export const StencilLibraryItemHandler: GestureHandler = {
 				if (!snapCandidates || isSnapSuppressed(event)) {
 					return {
 						...state,
-						drag: {
-							...drag,
-							ghostPosition: event.last,
-							snapFeedback: null,
-						},
+						drag: { ...moveGhost(drag, event.last), snapFeedback: null },
 					};
 				}
 
@@ -241,13 +276,10 @@ export const StencilLibraryItemHandler: GestureHandler = {
 				return writeDragFeedback(
 					{
 						...state,
-						drag: {
-							...drag,
-							ghostPosition: {
-								x: pos.x + result.delta.x,
-								y: pos.y + result.delta.y,
-							},
-						},
+						drag: moveGhost(drag, {
+							x: pos.x + result.delta.x,
+							y: pos.y + result.delta.y,
+						}),
 					},
 					{
 						snapFeedback: buildSnapFeedback(
@@ -270,6 +302,7 @@ export const StencilLibraryItemHandler: GestureHandler = {
 					state,
 					drag.preset,
 					drag.ghostPosition,
+					drag.figureDrop?.figureId ?? null,
 					registries,
 				);
 			}

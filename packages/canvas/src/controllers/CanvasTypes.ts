@@ -319,6 +319,26 @@ export type DragRect = {
 	endY: number;
 };
 
+/** A figure a drag may drop objects into, with the box the drop is tested against. */
+export type FigureDropBox = {
+	/** The figure's id. */
+	figureId: string;
+	/** Its box in world coordinates, `cx ± width / 2` by `cy ± height / 2` (a figure is never turned). */
+	box: BoundingBox;
+};
+
+/**
+ * Where a drag that can put objects into a figure would put them on release: in
+ * the figure the drop point is in, or at the top level (collectFigureDropBoxes,
+ * pickFigureDropTarget). Drawn by FigureDropOutline.
+ */
+export type FigureDropTarget = {
+	/** Every figure's box, back to front, collected once at dragStart. */
+	boxes: readonly FigureDropBox[];
+	/** The figure the drop point is in now, the front-most of those holding it; null = the top level. */
+	figureId: string | null;
+};
+
 /**
  * What a drag is doing, with whatever only that kind of drag holds. What each
  * kind means is written once, on {@link DragKind}. handleGesture opens every
@@ -337,6 +357,12 @@ export type CanvasDragDetail =
 			 * from the state alone.
 			 */
 			movePreview?: MovePreview;
+			/**
+			 * Where the release puts the dragged objects that may go into a figure,
+			 * updated on every frame from the pointer. Absent when none of them may
+			 * (collectFigureDropIds), or when the selection holds a flow.
+			 */
+			figureDrop?: FigureDropTarget;
 	  }
 	| {
 			kind: "transform";
@@ -365,6 +391,11 @@ export type CanvasDragDetail =
 			kind: "draw";
 			/** The bounds the shape takes, `end` already snapped */
 			rect: DragRect;
+			/**
+			 * The figure the shape lands in, from the centre of `rect`. Absent when the
+			 * armed type always lands at the top level (isFigureDropType).
+			 */
+			figureDrop?: FigureDropTarget;
 	  }
 	| { kind: "connector"; draft: ConnectorDraft }
 	| {
@@ -374,6 +405,11 @@ export type CanvasDragDetail =
 			ghostPosition: Point;
 			/** Cached at dragStart */
 			objectDimensions: { halfWidth: number; halfHeight: number };
+			/**
+			 * The figure the shape lands in, from `ghostPosition`. Absent when the
+			 * preset's type always lands at the top level (isFigureDropType).
+			 */
+			figureDrop?: FigureDropTarget;
 	  }
 	| { kind: "vertex" }
 	| {

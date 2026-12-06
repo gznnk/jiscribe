@@ -3,6 +3,7 @@ import type { CanvasControllerState } from "../../../CanvasTypes";
 import { AxisLockGuide } from "../../feedback/AxisLockGuide";
 import { DragGhost } from "../../feedback/DragGhost";
 import { DrawingPreviewOverlay } from "../../feedback/DrawingPreviewOverlay";
+import { FigureDropOutline } from "../../feedback/FigureDropOutline";
 import { MarqueeRect } from "../../feedback/MarqueeRect";
 import { PendingConnectorOverlay } from "../../feedback/PendingConnectorOverlay";
 import { SelectionOverlay } from "../../feedback/SelectionOverlay";
@@ -38,6 +39,10 @@ export const CanvasControlLayers = ({
 	const isTextEditing = mode.kind === "textEdit";
 	const selectionDragKind = readSelectionDragKind(drag);
 	const connectorDraft = drag?.kind === "connector" ? drag.draft : null;
+	const figureDrop =
+		drag?.kind === "move" || drag?.kind === "stencil" || drag?.kind === "draw"
+			? (drag.figureDrop ?? null)
+			: null;
 	const selectionControlsProps = {
 		selection,
 		objects,
@@ -104,6 +109,7 @@ export const CanvasControlLayers = ({
 				layer="aboveHandles"
 				{...selectionControlsProps}
 			/>
+			<FigureDropOutline figureDrop={figureDrop} zoom={zoom} />
 			<DragGhost stencilDrag={drag?.kind === "stencil" ? drag : null} />
 			<DrawingPreviewOverlay
 				preset={mode.kind === "draw" ? mode.preset : null}

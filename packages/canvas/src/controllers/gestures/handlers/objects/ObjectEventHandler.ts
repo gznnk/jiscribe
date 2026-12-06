@@ -13,6 +13,7 @@ import {
 } from "../../../../rendering/objects/utils/partAddress";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import { isTextStyleState } from "../../../../states/objects/base/TextStyleState";
+import { isFlowState } from "../../../../states/objects/primitives/flow/FlowState";
 import {
 	readRichTextSlot,
 	resolveTextSlotId,
@@ -20,6 +21,7 @@ import {
 import type {
 	AxisLockFeedback,
 	CanvasControllerState,
+	FigureDropTarget,
 	SnapFeedback,
 } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
@@ -31,9 +33,15 @@ import { buildSelectedIdsWithDescendants } from "../../../utils/buildSelectedIds
 import { claimDrag } from "../../../utils/claimDrag";
 import { closeStencilPopups } from "../../../utils/closeStencilPopups";
 import { commitEditIfChanged } from "../../../utils/commitEdit";
+import {
+	collectFigureDropIds,
+	followFigureDropTarget,
+	startFigureDropTarget,
+} from "../../../utils/figureDropTarget";
 import { moveSelection } from "../../../utils/moveSelection";
 import { readAllowedSelectionTransforms } from "../../../utils/readAllowedSelectionTransforms";
 import { readSelectionFreedom } from "../../../utils/readSelectionFreedom";
+import { reparentIntoFigure } from "../../../utils/reparentIntoFigure";
 import type {
 	CanvasEvent,
 	GestureHandler,
@@ -237,6 +245,12 @@ function handleObjectDrag(
 	}
 
 	const { drag } = canvasState;
+	// The drop target follows the pointer, not the moved shapes, and is updated
+	// even on a frame that moves nothing.
+	const figureDrop =
+		drag?.kind === "move" && drag.figureDrop !== undefined
+			? { figureDrop: followFigureDropTarget(drag.figureDrop, event.last) }
+			: {};
 
 	// A frame landing on the delta the previous one moved by (held by a snap, or
 	// moved along the locked axis's normal) moves nothing: the previous frame's
@@ -253,7 +267,7 @@ function handleObjectDrag(
 	) {
 		return {
 			...canvasState,
-			drag: { ...drag, snapFeedback, axisLockFeedback },
+			drag: { ...drag, snapFeedback, axisLockFeedback, ...figureDrop },
 		};
 	}
 
@@ -284,6 +298,7 @@ function handleObjectDrag(
 						...drag,
 						snapFeedback,
 						axisLockFeedback,
+						...figureDrop,
 						movePreview: {
 							delta: adjustedDelta,
 							translatedIds,
@@ -368,6 +383,13 @@ function handleObjectDragStart(
 	// Re-cache the exclusion set with the selection finalized after dragStart
 	// (refresh the snapshot if the selection changed from what it was when handleGesture was built)
 	const startSnapshot = canvasState.drag?.startSnapshot;
+	const startObjects = startSnapshot?.objects ?? canvasState.objects;
+	const figureDrop = startMoveFigureDrop(
+		selectedIds,
+		startObjects,
+		canvasState.rootIds,
+		event.last,
+	);
 
 	// Update the selection state and enable edge scrolling
 	const nextState = claimDrag(
@@ -381,11 +403,8 @@ function handleObjectDragStart(
 			...closeStencilPopups(),
 		},
 		// A selection that cannot move holds the pointer and changes nothing.
-		readSelectionFreedom(
-			selectedIds,
-			startSnapshot?.objects ?? canvasState.objects,
-		).move
-			? { kind: "move" }
+		readSelectionFreedom(selectedIds, startObjects).move
+			? { kind: "move", ...(figureDrop && { figureDrop }) }
 			: { kind: "inert" },
 		{
 			edgeScroll: true,
@@ -410,7 +429,50 @@ function handleObjectDragStart(
 }
 
 /**
- * Handles the end of a drag.
+ * The drop target a move drag of `selectedIds` starts with, or undefined when it
+ * drops into no figure: none of them may go into one (collectFigureDropIds), or
+ * the selection holds a flow, whose drag carries its figures along.
+ */
+function startMoveFigureDrop(
+	selectedIds: readonly string[],
+	startObjects: Record<string, ObjectState>,
+	rootIds: readonly string[],
+	point: Point,
+): FigureDropTarget | undefined {
+	if (
+		selectedIds.some((id) => isFlowState(startObjects[id])) ||
+		collectFigureDropIds(selectedIds, startObjects).length === 0
+	) {
+		return undefined;
+	}
+	return startFigureDropTarget(point, startObjects, rootIds);
+}
+
+/**
+ * Puts the dragged objects that may go into a figure into the one the drag's drop
+ * target names, or at the top level (reparentIntoFigure). Not when the drag moved
+ * them by nothing after the axis lock and the snaps, so a drag that comes back to
+ * where it started leaves a shape lying outside its figure's box in it.
+ */
+function applyFigureDrop(state: CanvasControllerState): CanvasControllerState {
+	const { drag } = state;
+	if (
+		drag?.kind !== "move" ||
+		drag.figureDrop === undefined ||
+		drag.movePreview === undefined ||
+		(drag.movePreview.delta.x === 0 && drag.movePreview.delta.y === 0)
+	) {
+		return state;
+	}
+	return reparentIntoFigure(
+		state,
+		collectFigureDropIds(state.selection.objectIds, state.objects),
+		drag.figureDrop.figureId,
+	);
+}
+
+/**
+ * Handles the end of a drag: the last frame, then the drop into or out of a figure.
  */
 function handleObjectDragEnd(
 	canvasState: CanvasControllerState,
@@ -418,7 +480,7 @@ function handleObjectDragEnd(
 	registries: ICanvasRegistries,
 ): CanvasControllerState {
 	const draggedState = handleObjectDrag(canvasState, event, registries);
-	return commitEditIfChanged(canvasState, draggedState);
+	return commitEditIfChanged(canvasState, applyFigureDrop(draggedState));
 }
 
 /**

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
 	isFigureDoc,
 	isFittedToFlowWidth,
+	isFigureContentType,
 	isFlowChildType,
 	isFlowDoc,
 	isHeightDecidedByChildren,
@@ -66,6 +67,18 @@ describe("isFlowChildType", () => {
 		expect(isFlowChildType({ type: "rect" })).toBe(false);
 		expect(isFlowChildType(group)).toBe(false);
 		expect(isFlowChildType(flow)).toBe(false);
+	});
+});
+
+describe("isFigureContentType", () => {
+	it("is false for a connector, a flow and a figure alone", () => {
+		expect(isFigureContentType({ type: "connector" })).toBe(false);
+		expect(isFigureContentType(flow)).toBe(false);
+		expect(isFigureContentType(figure)).toBe(false);
+		expect(isFigureContentType({ type: "rect" })).toBe(true);
+		expect(isFigureContentType({ type: "text" })).toBe(true);
+		expect(isFigureContentType(group)).toBe(true);
+		expect(isFigureContentType({ type: "unknown-type" })).toBe(true);
 	});
 });
 

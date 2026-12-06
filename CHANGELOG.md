@@ -135,6 +135,23 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   paste) is dissolved, what it held taking its place where it lies, by the group
   type's structure settle step.
 
+  A person puts shapes into a figure and takes them out by dragging. Shapes
+  dragged and let go with the pointer inside a figure's box go into it, drawn on
+  top of what it holds; let go in no figure's box, shapes a figure held go out to
+  the top level, on top of everything; let go in another figure, they move to it.
+  Each keeps its place on the canvas, and one undo step takes back both the move
+  and the change of figure. A group goes whole, a shape drilled to inside a group
+  stays in it, a connector stays at the top level, and a drag that holds a flow or
+  ends where it started changes no figure. While such a drag is under way the
+  figure that would take the shapes has its box outlined (the front-most, where
+  two overlap). A shape placed from the stencil bar or the shape library lands in
+  the figure the point it is created at is in — the view's centre for a click, the
+  drop point for a drag, the centre of the bounds for a draw — its drag outlining
+  that figure too. None of this changes the figure's height. On
+  `@jiscribe/canvas/unstable`, the `"move"`, `"stencil"` and `"draw"` kinds of
+  `CanvasDragDetail` take an optional `figureDrop`, holding the figures' boxes
+  and the one the drop point is in.
+
 - **`ObjectTransformHandles.resize` takes `"bottom"`**, drawing the bottom resize
   handle alone, for a box whose top, left and width something else decides.
 - **`ObjectFeatures.transform` takes an object form, one flag per part
