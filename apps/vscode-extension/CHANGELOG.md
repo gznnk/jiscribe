@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a right-angled route around what lies between. With a selection, the selected
   shapes are arranged as one graph; with nothing selected, each part of the
   drawing joined by lines is arranged in place. **Lines only › Redraw** in the
-  sidebar, and **Redraw lines only** in the context menu, reroute the lines
+  sidebar, and **Redraw lines only (shapes stay put)** in the context menu, reroute the lines
   without moving any shape. Each run is one undo step. The
   shapes that draw their text below the box (actor, server, package, envelope,
   queue, gear, lock, extract, cross, and the AWS, Azure and Google Cloud icons)
