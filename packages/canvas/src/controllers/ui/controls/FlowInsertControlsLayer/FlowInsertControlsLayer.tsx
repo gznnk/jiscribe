@@ -12,11 +12,11 @@ import {
 	readFlowChildBox,
 	readFlowStateFrame,
 } from "../../../../states/objects/primitives/flow/FlowState";
-import { flowInsertControlAction } from "../../../gestures/handlers/controls/flow/flowInsertControlAction";
 import {
 	FLOW_INSERT_CHILD_TYPES,
-	isFlowInsertChildTypeRegistered,
-} from "../../../gestures/handlers/menu/utils/insertFlowChild";
+	isFlowInsertChildTypeOffered,
+} from "../../../commands/flow/flowInsertChildTypes";
+import { flowInsertControlAction } from "../../../gestures/handlers/controls/flow/flowInsertControlAction";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
 import { calcVisibleWorldRect } from "../../../utils/calcVisibleWorldRect";
@@ -67,8 +67,8 @@ type FlowInsertControlsLayerProps = {
  * under way. Each sits fully outside the flow's left edge, clear of its resize
  * handle and of the padding a drag grabs, at a size constant on screen. Zoomed out,
  * the buttons too close to the one above are left out, and only the ones in view
- * are drawn (pickDrawnFlowInsertSlots). None is drawn when the canvas registers
- * neither of the types the "+" puts in.
+ * are drawn (pickDrawnFlowInsertSlots). None is drawn when its menu would list
+ * nothing (isFlowInsertChildTypeOffered).
  *
  * A "+" is a control: `data-kind="control"`, the flow's id as `data-id`, and
  * `data-action="flow-insert:<index>"` (flowInsertControlAction), which
@@ -87,7 +87,7 @@ const FlowInsertControlsLayerComponent: React.FC<
 		isDragging ||
 		selection.objectIds.length !== 1 ||
 		!FLOW_INSERT_CHILD_TYPES.some((childType) =>
-			isFlowInsertChildTypeRegistered(childType, registries),
+			isFlowInsertChildTypeOffered(childType, registries),
 		)
 	) {
 		return null;

@@ -116,8 +116,6 @@ export const defaultCanvasMessages: CanvasMessages = {
 	exportImageError: "Failed to export the image.",
 
 	flowInsertHere: "Insert here",
-	flowInsertParagraph: "Paragraph",
-	flowInsertFigure: "Figure",
 
 	colorPickerAuto: "Auto",
 	colorPickerAutoTitle: "Auto (follows theme)",

@@ -442,9 +442,9 @@ export type ContextMenuPosition = {
 	clientY: number;
 	/**
 	 * Set when a flow's "+" opened the menu: it then offers only what can be put into
-	 * the flow at this place (ContextMenu), and the item chosen inserts there
-	 * (ContextMenuHandler). Absent = the canvas's own menu, opened by a right click
-	 * or a long press.
+	 * the flow at this place (ContextMenu), and the item chosen runs a command
+	 * inserting there (InsertFlowChildCommands), unavailable while this is absent.
+	 * Absent = the canvas's own menu, opened by a right click or a long press.
 	 */
 	flowInsert?: FlowInsertTarget;
 };

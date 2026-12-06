@@ -158,9 +158,12 @@ child can be put in (`calcFlowInsertSlots` of the document layer; drawn by
 it), routed to the static strategy `FlowInsertHandler` rather than through the plugins'
 `selection:` namespace. A click on it changes no selection and opens the context menu
 with `contextMenuPosition.flowInsert` set, which then lists only Paragraph and Figure (the
-types the canvas registers); a drag from it stays `"inert"`. A menu item carries
-`flow-insert:<childType>` in the `menu` grammar, and `ContextMenuHandler` inserts at the
-place the open menu holds, after checking it still exists (`insertFlowChild`). A figure
+types the canvas registers together with their commands); a drag from it stays `"inert"`.
+A menu item runs one of the built-in commands `insertFlowParagraph` / `insertFlowFigure`
+(`commands/flow/InsertFlowChildCommands.ts`) through the `command:` action. The command
+reads the place from `contextMenuPosition.flowInsert`, which `ContextMenuHandler` clears
+only after it has run, and is unavailable whenever no such place is set; it inserts after
+checking the place still exists (`insertFlowChild`). A figure
 is committed and selected at once. A paragraph is inserted without a commit and its
 editor opened, the draft marked `uncommittedInsertion`: the edit's commit records the
 insertion and the text as one history entry, the way a connector label created by a

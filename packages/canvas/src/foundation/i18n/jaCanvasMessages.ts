@@ -112,8 +112,6 @@ export const jaCanvasMessages: CanvasMessages = {
 	exportImageError: "画像のエクスポートに失敗しました。",
 
 	flowInsertHere: "ここに挿入",
-	flowInsertParagraph: "段落",
-	flowInsertFigure: "図",
 
 	colorPickerAuto: "自動",
 	colorPickerAutoTitle: "自動（テーマに追従）",

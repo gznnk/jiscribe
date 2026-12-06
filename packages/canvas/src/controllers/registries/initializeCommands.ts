@@ -18,6 +18,10 @@ import {
 	SetRoutingStraightCommand,
 } from "../commands/connector/SetConnectorRoutingCommand";
 import { ExportCommand } from "../commands/export/ExportCommand";
+import {
+	InsertFlowFigureCommand,
+	InsertFlowParagraphCommand,
+} from "../commands/flow/InsertFlowChildCommands";
 import { GroupCommand } from "../commands/group/GroupCommand";
 import { UngroupCommand } from "../commands/group/UngroupCommand";
 import { RedoCommand } from "../commands/history/RedoCommand";
@@ -89,6 +93,9 @@ export const ALL_COMMANDS: Command[] = [
 	// Group commands
 	GroupCommand,
 	UngroupCommand,
+	// Flow commands: run from the menu a flow's "+" opens, unavailable elsewhere
+	InsertFlowParagraphCommand,
+	InsertFlowFigureCommand,
 	// Shape commands
 	ToggleAutoHeightCommand,
 	ToggleLockAspectRatioCommand,

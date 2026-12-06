@@ -147,6 +147,31 @@ describe("FlowInsertControlsLayer", () => {
 		expect(renderActions({ registries })).toEqual([]);
 	});
 
+	it("draws nothing when the canvas registers neither command putting a type in", () => {
+		const registries = createCanvasRegistries({ commands: ["delete"] });
+		expect(renderActions({ registries })).toEqual([]);
+	});
+
+	it("draws the buttons when the canvas registers one type together with its command", () => {
+		const registries = createCanvasRegistries({
+			objectTypes: ["flow", "text"],
+			commands: ["insertFlowParagraph"],
+		});
+		expect(renderActions({ registries })).toEqual([
+			"f/flow-insert:0",
+			"f/flow-insert:1",
+			"f/flow-insert:2",
+		]);
+	});
+
+	it("draws nothing when the one registered type's command is left out", () => {
+		const registries = createCanvasRegistries({
+			objectTypes: ["flow", "text"],
+			commands: ["insertFlowFigure"],
+		});
+		expect(renderActions({ registries })).toEqual([]);
+	});
+
 	it("draws only the buttons in view", () => {
 		// The view starts below the first child's top place.
 		const lowered = { ...wideView, minY: 40 };

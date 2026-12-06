@@ -5,8 +5,9 @@ import { describe, expect, it } from "vitest";
 import { createTestState } from "./support/createTestState";
 import type { FlowState } from "../../../states/objects/primitives/flow/FlowState";
 import type { CanvasControllerState } from "../../CanvasTypes";
+import { FLOW_INSERT_COMMAND_IDS } from "../../commands/flow/flowInsertChildTypes";
 import { flowInsertControlAction } from "../../gestures/handlers/controls/flow/flowInsertControlAction";
-import { flowInsertAction } from "../../gestures/handlers/menu/utils/menuActions";
+import { commandAction } from "../../gestures/handlers/menu/utils/menuActions";
 import {
 	createCanvasRegistries,
 	createTestRegistries,
@@ -17,7 +18,7 @@ import { createCanvasReducer } from "../canvasReducer";
 
 /**
  * A flow's "+": a click on it opens the context menu for its place, and the menu's
- * items put a paragraph (left uncommitted, with its editor open) or a figure
+ * items (the commands of InsertFlowChildCommands) put a paragraph (left uncommitted, with its editor open) or a figure
  * (committed and selected) in there.
  */
 
@@ -88,7 +89,7 @@ const plusTarget = (index: number) => ({
 const menuItemTarget = (childType: "text" | "figure") => ({
 	targetKind: "menu",
 	targetId: "context-menu",
-	targetAction: flowInsertAction(childType),
+	targetAction: commandAction(FLOW_INSERT_COMMAND_IDS[childType]),
 });
 
 /** A press and a click on the "+" at `index`. */
@@ -469,5 +470,44 @@ describe("a flow's insert menu, against a place gone stale", () => {
 		const chosen = chooseItem("figure").reduce(restrictedReducer, opened);
 		expect(chosen.objects).toBe(opened.objects);
 		expect(chosen.contextMenuPosition).toBeNull();
+	});
+});
+
+describe('the flow insert commands, outside the menu a flow\'s "+" opens', () => {
+	it.each(Object.values(FLOW_INSERT_COMMAND_IDS))(
+		"%s is unavailable and does nothing with no place set",
+		(commandId) => {
+			const command = registries.command.get(commandId);
+			expect(command?.canExecute(flowSelected, registries)).toBe(false);
+			const run = dispatch(flowSelected, { type: "COMMAND", commandId });
+			expect(run.objects).toBe(flowSelected.objects);
+			expect(run.selection).toBe(flowSelected.selection);
+			expect(run.mode).toBe(flowSelected.mode);
+			expect(run.history).toBe(flowSelected.history);
+		},
+	);
+
+	it("leaves the command of a type the canvas does not register unavailable, the place set", () => {
+		const restricted = createCanvasRegistries({
+			objectTypes: ["flow", "text", "rect"],
+		});
+		const opened: CanvasControllerState = {
+			...flowSelected,
+			contextMenuPosition: {
+				clientX: 10,
+				clientY: 10,
+				flowInsert: { flowId: "f", index: 0 },
+			},
+		};
+		expect(
+			restricted.command
+				.get(FLOW_INSERT_COMMAND_IDS.figure)
+				?.canExecute(opened, restricted),
+		).toBe(false);
+		expect(
+			restricted.command
+				.get(FLOW_INSERT_COMMAND_IDS.text)
+				?.canExecute(opened, restricted),
+		).toBe(true);
 	});
 });

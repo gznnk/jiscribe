@@ -9,7 +9,7 @@ import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
  * Handles a flow's "+" (FlowInsertControlsLayer): a click or a double click opens
  * the context menu at the pointer for the place the "+" stands for
  * (`contextMenuPosition.flowInsert`), whose items put a paragraph or a figure there
- * (ContextMenuHandler). Nothing else does anything: a press leaves the selection
+ * (InsertFlowChildCommands). Nothing else does anything: a press leaves the selection
  * alone and a drag from it stays `"inert"`, moving no flow.
  *
  * Target format: data-id=<flowId>, data-action="flow-insert:<index>"

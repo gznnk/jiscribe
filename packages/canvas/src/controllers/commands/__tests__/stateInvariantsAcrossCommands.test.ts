@@ -9,6 +9,7 @@ import {
 	twoRectsWithConnectorDoc,
 } from "./support/fixtures";
 import { TEXT_SLOT_PART_KIND } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
+import { isParentState } from "../../../states/objects/base/ParentState";
 import { isTextStyleState } from "../../../states/objects/base/TextStyleState";
 import {
 	isConnectorState,
@@ -22,6 +23,7 @@ import { connectorLabelPartSelection } from "../../selection/__tests__/support/c
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { reconcileSelection } from "../../selection/writers/reconcileSelection";
 import { settleTransition } from "../../settle/settleTransition";
+import { FLOW_INSERT_COMMAND_IDS } from "../flow/flowInsertChildTypes";
 
 const registries = createTestRegistries();
 
@@ -37,6 +39,38 @@ const twoRectsWithPlacedLabelDoc: CanvasDoc = {
 			: objectDoc,
 	),
 };
+
+/** Flow `flow-1` holding the texts `text-1` and `text-2`. */
+const flowWithTextsDoc = {
+	version: 1,
+	root: [
+		{
+			id: "flow-1",
+			type: "flow",
+			x: 0,
+			y: 0,
+			width: 300,
+			children: [
+				{ id: "text-1", type: "text", x: 0, y: 0, text: "First" },
+				{ id: "text-2", type: "text", x: 0, y: 0, text: "Second" },
+			],
+		},
+	],
+} as unknown as CanvasDoc;
+
+/**
+ * The place a flow's "+" opened the menu for set, which the flow insert commands
+ * need before they run at all.
+ */
+const buildFlowInsertMenuOpen = (): CanvasControllerState =>
+	createCommandState(flowWithTextsDoc, {
+		selection: selectionOf(["flow-1"]),
+		contextMenuPosition: {
+			clientX: 0,
+			clientY: 0,
+			flowInsert: { flowId: "flow-1", index: 1 },
+		},
+	});
 
 /**
  * Structural invariants that must hold after ANY command, regardless of what it
@@ -102,14 +136,15 @@ const collectInvariantViolations = (state: CanvasControllerState): string[] => {
 	}
 
 	for (const [id, obj] of Object.entries(state.objects)) {
-		// Non-root objects must be reachable: their parent exists, is a group, and links back.
+		// Non-root objects must be reachable: their parent exists, holds children
+		// (a group, a flow, a figure), and links back.
 		if (obj.parentId != null) {
 			const parent = state.objects[obj.parentId];
-			if (parent?.type !== "group") {
+			if (!isParentState(parent)) {
 				violations.push(
-					`${id} has parentId ${obj.parentId} which is not an existing group`,
+					`${id} has parentId ${obj.parentId} which is not an existing parent`,
 				);
-			} else if (!(parent as GroupState).childIds.includes(id)) {
+			} else if (!parent.childIds.includes(id)) {
 				violations.push(
 					`${id} is not in its parent ${obj.parentId}'s childIds`,
 				);
@@ -224,6 +259,10 @@ describe("every command preserves structural invariants", () => {
 				}),
 		},
 		{
+			label: "a flow selected, its insert menu open",
+			build: buildFlowInsertMenuOpen,
+		},
+		{
 			label: "a nested group selected",
 			build: () => {
 				const inner = runCommand(
@@ -242,6 +281,18 @@ describe("every command preserves structural invariants", () => {
 			},
 		},
 	];
+
+	// Sanity: the flow scenario reaches the flow insert commands, or the sweep proves nothing for them.
+	it.each(Object.values(FLOW_INSERT_COMMAND_IDS))(
+		"runs %s from the flow scenario",
+		(commandId) => {
+			const before = buildFlowInsertMenuOpen();
+			const after = runCommand(before, commandId);
+			expect(Object.keys(after.objects)).toHaveLength(
+				Object.keys(before.objects).length + 1,
+			);
+		},
+	);
 
 	for (const scenario of scenarios) {
 		it(`starting from "${scenario.label}", the invariants hold after every command`, () => {
