@@ -15,6 +15,14 @@ covers that.
 
 ## [Unreleased]
 
+### Security
+
+- **The bundled ws is now 8.23.1** (GHSA-37g9-w4hg-h9qr). A WebSocket peer
+  sending pings faster than it read the pongs could grow the viewer host's
+  memory without bound; the host lets a WebSocket in only from a client holding
+  the session token, and never from a page on another origin, so no page from
+  another site could have tried it.
+
 ### Added
 
 - **`route_connectors` redraws the lines without moving a shape.** A quick

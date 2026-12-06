@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **The bundled DOMPurify is now 3.5.1.** The advisories fixed there concern
+  an option the editor does not use, so no drawing was exposed; the bump keeps
+  the shipped version off the advisory list.
+
 ### Added
 
 - **Auto layout makes room for the label below an icon or a pictogram.** The

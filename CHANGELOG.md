@@ -13,6 +13,13 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ## [Unreleased]
 
+### Security
+
+- **DOMPurify is now 3.5.1.** The advisories fixed there
+  (GHSA-qm7q-q8h9-jg8q, GHSA-hrxw-jjj6-2g2j) concern `SAFE_FOR_TEMPLATES`,
+  which neither `@jiscribe/canvas` nor `@jiscribe/markdown` turns on, so no
+  drawing was exposed; the bump keeps the shipped version off the advisory list.
+
 ### Added
 
 - **`isEmptyRichText` from `@jiscribe/doc`.** Whether a `RichText` holds no
