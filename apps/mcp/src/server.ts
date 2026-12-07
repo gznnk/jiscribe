@@ -70,7 +70,7 @@ export type { BrowserOpenOptions } from "./host/openBrowser";
  * The tool definitions of the Jiscribe MCP server. Starting it over stdio is
  * `./index`'s job.
  *
- * The tools it exposes, 76 in all, come in four groups.
+ * The tools it exposes, 78 in all, come in four groups.
  *
  * 1. The ones this server has of its own (written out directly below)
  *    - `read_drawing_guide`: hands back one of the two guides `@jiscribe/doc-schema`
@@ -85,6 +85,9 @@ export type { BrowserOpenOptions } from "./host/openBrowser";
  *      the last window is gone and none has come back within the grace period)
  *    - `diagnose_canvas`: validation, plus diagnosis of drawing problems such
  *      as overflow
+ *    - `get_changes`: what changed in a file since this session last asked,
+ *      write by write and who made it, so the AI learns of a person's edits in
+ *      the viewer (or another editor's) without reading the file again
  *    - `measure_text`: without holding a diagram, measures whether a string fits
  *      a shape of a given size
  *    - `add_ellipses`: places ellipses by centre and radii, the form an ellipse is
@@ -177,13 +180,14 @@ const SERVER_INSTRUCTIONS = [
 	"An image shape is the one path that is not absolute: its `src` is read relative to the .jis file's own directory and cannot leave it, so the image file has to be somewhere under the diagram's own directory before you point at it.",
 	"`open_canvas` puts a file in a viewer: a window the user watches and can edit by hand, or a window-less one with `headless: true`. The tools for capture, image export, camera, selection and on-screen measurement have nothing to work with until a viewer is connected, so call it first; everything else works without one. When the user may be editing in the viewer, read `get_interaction_status` before you edit.",
 	"`diagnose_canvas` is the only validation entry point. Give it a path and it reports what is wrong with the file, from what would stop it opening to what a reader cannot see; run it before telling the user a diagram is finished.",
-	"`undo` steps back through edits you made and keeps its history per file, so it cannot take back what a person changed in the viewer.",
+	"When the user may have edited a file in the viewer or elsewhere, `get_changes` returns what changed since you last asked, without reading the whole file again.",
+	"`undo` takes back your own last change to a file, even after a person has edited other things, unless someone has since changed what that change touched; it never takes back a person's change.",
 	"Call `read_drawing_guide` before you start drawing: `drawing` is what the canvas can hold and how to draw on it well, and `json-format` is for when you have decided to edit a .jis file directly instead of through these tools.",
 ].join("\n\n");
 
 export type JiscribeMcpServerOptions = {
 	/**
-	 * The host, locks and undo history the server's tools act through. Omitted,
+	 * The host, locks and change log the server's tools act through. Omitted,
 	 * the server makes one of its own and folds its host up when the client goes;
 	 * one passed in is left running then, being its owner's to close
 	 */
@@ -211,6 +215,9 @@ export function createJiscribeMcpServer(
 	);
 
 	const runtime = options.runtime ?? createJiscribeMcpRuntime();
+	// One server is one client connection, and that is what a session is: whose
+	// tool writes are its own, and where its reading of changes has got to
+	const session = runtime.openSession();
 	if (options.runtime === undefined) {
 		// The client going away has to take the host with it. The HTTP server keeps
 		// the event loop from ever emptying, so a headless window left connected
@@ -279,7 +286,7 @@ export function createJiscribeMcpServer(
 				.strict(),
 		},
 		async ({ path, headless }) =>
-			runTool(() => runtime.openCanvas(path, { headless })),
+			runTool(() => session.openCanvas(path, { headless })),
 	);
 
 	server.registerTool(
@@ -306,7 +313,7 @@ export function createJiscribeMcpServer(
 		},
 		async ({ path }) =>
 			runTool(async () => {
-				const { filePath, text } = await runtime.withCanvasFileLock(
+				const { filePath, text } = await session.withCanvasFileLock(
 					path,
 					async (filePath) => ({
 						filePath,
@@ -334,6 +341,30 @@ export function createJiscribeMcpServer(
 				}
 				return formatDiagnostics(diagnostics);
 			}),
+	);
+
+	server.registerTool(
+		registerName("get_changes"),
+		{
+			description: [
+				"Return what changed in a .jis file, one entry per write, oldest first: who wrote it (`viewer` for a person in the viewer, `tool` for another session's tools, `outside` for another editor or program), the objects added, removed and moved, and per changed key its value before and after. A person's edits the viewer dropped because the file changed them too come as `dropped`.",
+				"Without `since` it returns what changed since this session last called it on the file, or on the first call since this session first touched the file; a session is this connection. Pass a `position` a reply gave as `since` to read from there again.",
+				"Works without a viewer open. Your own tool writes are not listed, only counted as `ownWrites`.",
+				"Changes are kept only while this server process runs; where they do not reach back, the reply says `unknown`, and you read the file again.",
+			].join(" "),
+			inputSchema: z
+				.object({
+					path: pathArg,
+					since: z
+						.string()
+						.optional()
+						.describe(
+							"A `position` an earlier reply gave; omit to continue from where this session last read.",
+						),
+				})
+				.strict(),
+		},
+		async ({ path, since }) => runTool(() => session.readChanges(path, since)),
 	);
 
 	server.registerTool(
@@ -415,7 +446,7 @@ export function createJiscribeMcpServer(
 		},
 		async ({ path, entries }) =>
 			runTool(async () => {
-				const outcome = await runtime.applyDocOpToFile(path, {
+				const outcome = await session.applyDocOpToFile(path, {
 					kind: "addObjects",
 					objects: entries.map((entry) => {
 						const rx = entry.rx ?? DEFAULT_ELLIPSE_RX;
@@ -502,7 +533,7 @@ export function createJiscribeMcpServer(
 		server,
 		registerName,
 		canvasToolSet.descriptors,
-		runtime.applyDocOpToFile,
+		session.applyDocOpToFile,
 	);
 	registerHandleTools(
 		server,

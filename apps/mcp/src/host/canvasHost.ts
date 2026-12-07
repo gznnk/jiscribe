@@ -215,6 +215,7 @@ export async function startCanvasHost(
 		withFileLock: options.withFileLock,
 		flushEdits: () =>
 			flushViewers(options.flushEditsTimeoutMs ?? FLUSH_EDITS_TIMEOUT_MS),
+		onViewerWrite: options.onViewerWrite,
 	});
 
 	webSocketServer.on("connection", (socket, request) => {
@@ -246,6 +247,23 @@ export async function startCanvasHost(
 						? {}
 						: { textMeasurement: frame.textMeasurement }),
 				});
+				return;
+			}
+			if (frame.type === "editsDropped") {
+				// The relPath is the window's word, so it is used only once it is known
+				// to name the file on display
+				if (frame.relPath !== fileMirror.getOpenPath()) {
+					return;
+				}
+				try {
+					options.onViewerEditsDropped?.({
+						filePath: path.resolve(workspaceRoot, frame.relPath),
+						dropped: frame.dropped,
+					});
+				} catch (error) {
+					// stdout carries the MCP protocol, so nothing but stderr can be written to
+					console.error("failed to record the edits a merge dropped:", error);
+				}
 				return;
 			}
 			flushBroker.answer(frame.requestId, socket);

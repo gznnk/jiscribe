@@ -7,9 +7,11 @@
 // composition root would make a cycle of it.
 
 import type { TextSlotMeasurement } from "@jiscribe/canvas";
+import type { CanvasDoc } from "@jiscribe/doc";
 
 import type { BrowserOpenOptions } from "./openBrowser";
 import type { ViewerOp } from "../shared/canvasHostProtocol";
+import type { DroppedCanvasEdits } from "../shared/canvasMergeConflict";
 import type { HostActionName } from "../shared/hostActionsRoute";
 
 /** The answer to a handleOpRequest, in the shape the AI is handed it */
@@ -255,6 +257,39 @@ export type CanvasHostOptions = {
 	 * dialog on, and its client, not a menu, ends it
 	 */
 	hostActions?: HostActions;
+	/** Told of every person's save that landed (see FileMirrorOptions' onViewerWrite) */
+	onViewerWrite?: (write: ViewerWrite) => void;
+	/**
+	 * Told of a person's edits the viewer's merge dropped on the file on display,
+	 * as the viewer reports it on an editsDropped frame; a frame naming another
+	 * file is dropped without a call. Called outside any lock, from the socket's
+	 * message handler; a throw is written to stderr and goes no further
+	 *
+	 * @param drop.filePath The file, `workspaceRoot` joined with the relPath on
+	 *   display: the key the file's lock is taken on
+	 * @param drop.dropped What the merge named, as the frame carried it once it
+	 *   passed isCanvasHostClientMessage
+	 */
+	onViewerEditsDropped?: (drop: {
+		filePath: string;
+		dropped: DroppedCanvasEdits;
+	}) => void;
+};
+
+/** One person's save that landed, as onViewerWrite is told of it */
+export type ViewerWrite = {
+	/**
+	 * The file written, `workspaceRoot` joined with the relPath on display: the
+	 * key the file's lock is taken on, the same the tools resolve it to
+	 */
+	filePath: string;
+	/**
+	 * What the file held right before the write replaced it, read under the lock;
+	 * null when there was no file
+	 */
+	beforeText: string | null;
+	/** The document written, as the host's parser read the text sent */
+	writtenDoc: CanvasDoc;
 };
 
 /** What became of a write the viewer sent (see the file mirror's writeOpenFile) */
