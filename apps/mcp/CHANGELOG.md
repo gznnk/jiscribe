@@ -13,6 +13,23 @@ how it is registered. The canvas it draws on — the shapes, the styles, what a
 [engine's changelog](https://github.com/gznnk/jiscribe/blob/main/CHANGELOG.md)
 covers that.
 
+## [Unreleased]
+
+### Added
+
+- **`get_changes` tells the AI what changed in a file since it last asked.**
+  One entry per write, oldest first, saying who made it (a person in the
+  viewer, another session's tools, or another editor or program) and what it
+  changed: the objects added, removed and moved, and for each changed key its
+  value before and after (a long value cut short). A connector that only
+  followed a shape it is attached to is listed apart, and a person's edit the
+  viewer dropped because a tool changed the same object is named as dropped.
+  The session's own tool writes are only counted. Without `since` it reads on
+  from where this session last read; a `position` from a reply reads a range
+  again. It works with no viewer open. The record is kept in the server
+  process alone, so after a restart, or past what it keeps, the answer is that
+  it does not reach back, and the file has to be read again.
+
 ## [0.13.0] - 2026-12-07
 
 ### Security

@@ -19,6 +19,7 @@ export {
 	diagnoseImageSources,
 	ensureCanvasFile,
 	realpathDeepestExisting,
+	serializeCanvasFile,
 	toCanvasFilePath,
 	writeFileAtomically,
 } from "@jiscribe/doc-tools/file";

@@ -28,6 +28,8 @@ import {
 	type CanvasDocDiff,
 } from "@jiscribe/doc";
 
+import type { CanvasMergeConflict } from "../shared/canvasMergeConflict";
+
 /** The key a container keeps its members under (a group's `children`) */
 const CHILDREN_KEY = "children";
 
@@ -36,29 +38,6 @@ const ROOT_KEY = "root";
 
 /** A container's key in the maps below: an object's id, or null for the root */
 type ContainerId = string | null;
-
-/**
- * One of the person's changes that the merge dropped, because the file was changed
- * in a way it could not be put together with.
- *
- * - `object`: an object both sides changed differently (`changed-on-both`, which
- *   includes both adding one under the same id), one the person deleted while the
- *   file changed it (`deleted-here`; the file's is kept), or one the person changed
- *   while the file deleted it (`deleted-there`; it stays deleted)
- * - `placement`: an object both sides moved, into different containers
- * - `order`: a container whose members both sides reordered differently; `id` is
- *   the container's id, null for the top level
- * - `field`: a document field (`background`, `view`, …) both sides set differently
- */
-export type CanvasMergeConflict =
-	| {
-			kind: "object";
-			id: string;
-			reason: "changed-on-both" | "deleted-here" | "deleted-there";
-	  }
-	| { kind: "placement"; id: string }
-	| { kind: "order"; id: string | null }
-	| { kind: "field"; key: string };
 
 /** What {@link mergeCanvasDocs} returns */
 export type CanvasMergeResult = {

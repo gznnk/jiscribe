@@ -29,7 +29,7 @@ import {
 	type FileSnapshot,
 } from "@jiscribe/doc-tools/file";
 
-import type { WriteOpenFileOutcome } from "./canvasHostTypes";
+import type { ViewerWrite, WriteOpenFileOutcome } from "./canvasHostTypes";
 import { calcDocRevision } from "./docRevision";
 import { resolveWorkspacePathReal } from "./workspacePaths";
 import { canvasParser } from "../canvasDefinitions";
@@ -126,6 +126,14 @@ export type FileMirrorOptions = {
 	 * the file that is on display when it arrives
 	 */
 	flushEdits: () => Promise<void>;
+	/**
+	 * Told of a person's save once it has landed: after the rename, still under
+	 * the file's lock, before the windows are told. Called synchronously and must
+	 * stay that way, take no lock and do no I/O: it runs inside the lock, which
+	 * cannot be taken again from there without every later call on the file
+	 * waiting for ever. A throw is written to stderr and the save stands
+	 */
+	onViewerWrite?: (write: ViewerWrite) => void;
 };
 
 export type FileMirror = {
@@ -452,6 +460,8 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 					// Written out in full before the revision is looked at, so that only a
 					// stat stands between the check and the rename
 					let prepared = await prepareAtomicWrite(resolvedFile, body);
+					// What the file held before the write, from the look that let it land
+					let beforeText: string | null = null;
 					try {
 						for (;;) {
 							const isLastLook = Date.now() >= settleDeadline;
@@ -498,6 +508,7 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 							if (
 								await prepared.commitIfUnchanged(snapshot?.identity ?? null)
 							) {
+								beforeText = snapshot?.contents.toString("utf8") ?? null;
 								break;
 							}
 							if (isLastLook) {
@@ -515,6 +526,16 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 					// is not taken over this
 					takeRead(beginRead());
 					const revision = recordKnownText(writtenText);
+					try {
+						options.onViewerWrite?.({
+							filePath: path.resolve(workspaceRoot, relPath),
+							beforeText,
+							writtenDoc: parsed.doc,
+						});
+					} catch (error) {
+						// stdout carries the MCP protocol, so nothing but stderr can be written to
+						console.error("failed to record a person's save:", error);
+					}
 					// Every window is told, the one that wrote included: it drops the echo
 					// against the text it sent and takes the revision with it
 					broadcast({

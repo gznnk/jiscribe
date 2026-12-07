@@ -49,11 +49,16 @@ import {
 } from "react";
 
 import { canvasParser } from "./canvasPlugins";
+import {
+	calcEditsDroppedByMerge,
+	type UnsavedEditsMerge,
+} from "./editsDroppedByMerge";
 import { saveFile, type SaveFileResult } from "./files";
-import { mergeCanvasDocs, type CanvasMergeConflict } from "./mergeCanvasDocs";
+import { mergeCanvasDocs } from "./mergeCanvasDocs";
 import { formatMergeConflictMessage } from "./mergeConflictMessage";
 import { classifyIncomingDoc, isSameDoc, type DocIdentity } from "./ownEcho";
 import { useCanvasCommitWait } from "./useCanvasCommitWait";
+import type { DroppedCanvasEdits } from "../shared/canvasMergeConflict";
 
 /**
  * How long to wait after the edits settle before writing out. Writing on every
@@ -156,14 +161,6 @@ const serializeDoc = (doc: CanvasDoc): string =>
 	`${JSON.stringify(doc, null, "\t")}\n`;
 
 /**
- * How the person's unsaved edits went onto a newer file: merged (conflicts naming
- * what was dropped), or not at all
- */
-type UnsavedEditsMerge =
-	| { kind: "merged"; doc: CanvasDoc; conflicts: CanvasMergeConflict[] }
-	| { kind: "failed" };
-
-/**
  * Merges the edits on screen onto a newer file for the same document.
  *
  * @param baseText The text the edits were made on (unsavedEditsRef's baseText)
@@ -242,6 +239,21 @@ export type DocSyncOptions = {
 	 * the canvas still holds the one before
 	 */
 	readWorkInHand: () => WorkInHand | null;
+	/**
+	 * Passes on to the host what of the person's edits a merge dropped, the file
+	 * winning where both changed the same things, so the AI can read it with
+	 * get_changes. Called once per such merge, beside the notice
+	 *
+	 * @param identity The document merged onto, the one whose relPath and host
+	 *   token name where it happened
+	 * @param dropped The conflicts the merge named, or `"all"` when the edits
+	 *   could not be merged at all or the conflicts are more than
+	 *   MAX_DROPPED_EDITS
+	 */
+	reportEditsDropped: (
+		identity: DocIdentity,
+		dropped: DroppedCanvasEdits,
+	) => void;
 };
 
 /**
@@ -344,6 +356,7 @@ export function useDocSync({
 	reportLostEdits,
 	isPersonInteracting,
 	readWorkInHand,
+	reportEditsDropped,
 }: DocSyncOptions): DocSync {
 	const [doc, setDoc] = useState<CanvasDoc>(emptyDoc);
 	const [openDoc, setOpenDoc] = useState<DocIdentity | null>(null);
@@ -387,9 +400,11 @@ export function useDocSync({
 	const heldFrameTimerRef = useRef<number | null>(null);
 	const isPersonInteractingRef = useRef(isPersonInteracting);
 	const readWorkInHandRef = useRef(readWorkInHand);
+	const reportEditsDroppedRef = useRef(reportEditsDropped);
 	useEffect(() => {
 		isPersonInteractingRef.current = isPersonInteracting;
 		readWorkInHandRef.current = readWorkInHand;
+		reportEditsDroppedRef.current = reportEditsDropped;
 	});
 	// What the person had in hand when a newer file for the same document was drawn
 	// over it on the way out of that document (flushPendingSave's isLeavingDocument).
@@ -776,6 +791,12 @@ export function useDocSync({
 						docOnScreen === null ? [result.doc] : [result.doc, docOnScreen],
 					),
 				);
+			}
+			// identity is the document merged onto: a merge is made only on the same
+			// document as the one drawn before (isSameDocument)
+			const droppedEdits = calcEditsDroppedByMerge(merge);
+			if (droppedEdits !== null) {
+				reportEditsDroppedRef.current(identity, droppedEdits);
 			}
 		},
 		[adoptRevision, reportError, reportLostEdits, saveNow, saveWithoutDebounce],

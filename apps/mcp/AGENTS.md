@@ -12,10 +12,13 @@ they hold.
   tool families. `src/index.ts` only wires stdio and shutdown.
 - `src/runtime.ts` — `createJiscribeMcpRuntime()`: what every session of the
   process shares (the host, the path locks, the callBarrier, the undo history,
-  and `open_canvas` / `close_canvas` themselves). A server given no runtime
-  makes its own and folds it when its client leaves; given one, its owner
-  folds it. `apps/desktop` builds one and shares it across its HTTP sessions,
-  plugging its windows in through `launchViewer` / `raiseVisibleViewer`.
+  the change log, and `open_canvas` / `close_canvas` themselves). A server given
+  no runtime makes its own and folds it when its client leaves; given one, its
+  owner folds it. `apps/desktop` builds one and shares it across its HTTP
+  sessions, plugging its windows in through `launchViewer` /
+  `raiseVisibleViewer`. Each server opens one `JiscribeMcpSession` on it
+  (`openSession`), and every file tool goes through the session, so each tool
+  write is recorded as that session's.
 - `src/host/` — the HTTP + WebSocket host `open_canvas` starts. `canvasHost.ts`
   is wiring only: `viewerRegistry` (sockets, host lifetime),
   `viewerRequestBroker` (requestId round trips), `fileMirror` (the file on
@@ -24,9 +27,11 @@ they hold.
 - `src/viewer/` — the SPA. `useCanvasHostSocket` owns connect/reconnect,
   `useDocSync` owns sync and saving.
 - `src/shared/` — what both sides read: WS frames (`canvasHostProtocol.ts`),
-  the file API route, headers and status codes (`fileApiRoute.ts`), and the
+  the file API route, headers and status codes (`fileApiRoute.ts`), the
   host actions' names, route and session answer (`hostActionsRoute.ts`; the
-  owner's callbacks themselves are `HostActions` in `host/canvasHostTypes.ts`).
+  owner's callbacks themselves are `HostActions` in `host/canvasHostTypes.ts`),
+  and the changes a merge drops, which the viewer makes and the host records
+  (`canvasMergeConflict.ts`).
 
 ## Tools
 
@@ -52,7 +57,8 @@ they hold.
   so a mistyped argument would succeed as a default.
 - **`instructions` carries the MCP layer only** (path addressing, which tools
   need a viewer, reading `get_interaction_status` before editing while a person
-  may be at the viewer, where validation starts, undo scope, the pointer to
+  may be at the viewer, reading what changed with `get_changes` when a person
+  may have edited, where validation starts, undo scope, the pointer to
   `read_drawing_guide`). It costs context all session; the canvas model, shape
   usage, drawing craft and JSON format belong in the guides.
 - **`read_drawing_guide` resolves the guides through `@jiscribe/doc-schema`'s
@@ -91,6 +97,17 @@ they hold.
   history.
 - **Undo history is per file** (capped at `MAX_HISTORY_FILES`, LRU) and can
   only step back what the AI left as is.
+- **The change log (`canvasChangeLog.ts`) behind `get_changes` is observed
+  under the file's lock only**: after a tool's load (anything changed since is
+  an `outside` write), after its save (the written text parsed again, not the
+  doc handed over, which the parser would trim into a false `outside` entry on
+  the next read), and inside a person's save (`onViewerWrite`, synchronous and
+  without I/O, since it runs inside the lock `pathLock` cannot re-enter). It is
+  keyed by the `toCanvasFilePath` result, which is also what the host's
+  `workspaceRoot` joined with the file on display comes to. It lives in the
+  process alone: what a restart, `reset` or the caps drop is answered as
+  `unknown`. A viewer's `editsDropped` frame is recorded only when its
+  `relPath` is the file on display, under that file's lock.
 
 ## Host and viewer
 

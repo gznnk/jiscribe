@@ -1,10 +1,8 @@
 import type { CanvasDoc } from "@jiscribe/canvas";
 import { describe, expect, it } from "vitest";
 
-import {
-	mergeCanvasDocs,
-	type CanvasMergeConflict,
-} from "../viewer/mergeCanvasDocs";
+import type { CanvasMergeConflict } from "../shared/canvasMergeConflict";
+import { mergeCanvasDocs } from "../viewer/mergeCanvasDocs";
 
 type Json = Record<string, unknown>;
 

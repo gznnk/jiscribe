@@ -48,6 +48,7 @@ import { createDocImageResolver } from "./resolveDocImage";
 import { useCanvasCommitWait } from "./useCanvasCommitWait";
 import {
 	useCanvasHostSocket,
+	type SendEditsDropped,
 	type ViewerOpOutcome,
 } from "./useCanvasHostSocket";
 import { useDocSync, type WorkInHand } from "./useDocSync";
@@ -200,6 +201,16 @@ export function App() {
 		[showNotice],
 	);
 
+	// The socket's sender, which useCanvasHostSocket gives back only after
+	// useDocSync has been handed what reports through it
+	const sendEditsDroppedRef = useRef<SendEditsDropped | null>(null);
+	const reportEditsDropped = useCallback<SendEditsDropped>(
+		(identity, dropped) => {
+			sendEditsDroppedRef.current?.(identity, dropped);
+		},
+		[],
+	);
+
 	const {
 		doc,
 		openDoc,
@@ -214,6 +225,7 @@ export function App() {
 		reportLostEdits,
 		isPersonInteracting,
 		readWorkInHand,
+		reportEditsDropped,
 	});
 	// Read by an export once the revision it names is drawn, so it is the doc on screen
 	const drawnDocRef = useRef(doc);
@@ -377,7 +389,7 @@ export function App() {
 		[showNotice],
 	);
 
-	const { isConnected, hostSession } = useCanvasHostSocket({
+	const { isConnected, hostSession, sendEditsDropped } = useCanvasHostSocket({
 		isHeadlessWindow,
 		onDocFrame: applyIncomingDoc,
 		onDocError: applyDocError,
@@ -385,6 +397,9 @@ export function App() {
 		onFlushEdits: flushEditsForHost,
 		onHandleOp: runHandleOp,
 	});
+	useEffect(() => {
+		sendEditsDroppedRef.current = sendEditsDropped;
+	}, [sendEditsDropped]);
 
 	/**
 	 * Asks the host's owner for an action chosen from the host menu, with the token

@@ -15,6 +15,12 @@
 import type { AiHandleOp } from "@jiscribe/ai-tools";
 import type { TextSlotMeasurement } from "@jiscribe/canvas";
 
+import {
+	isCanvasMergeConflict,
+	type CanvasMergeConflict,
+	type DroppedCanvasEdits,
+} from "./canvasMergeConflict";
+
 /**
  * The query naming a viewer that nobody can see (the AI's eye). The host puts it
  * on the page URL it opens and the page puts it back on the WebSocket URL, so
@@ -47,6 +53,15 @@ export const DRAWN_REVISION_WAIT_MS = 5_000;
  * one down to it, and the tool's description names it
  */
 export const MAX_EXPORT_PIXEL_SIZE = 8192;
+
+/**
+ * The most conflicts an editsDropped frame may name. The viewer sends `"all"` in
+ * place of a longer list, and the host refuses a frame naming more
+ */
+export const MAX_DROPPED_EDITS = 500;
+
+/** The longest id or field key an editsDropped frame may name, in characters */
+const MAX_DROPPED_EDIT_NAME_CHARS = 1_000;
 
 /**
  * export_image's request: the canvas drawn to an image for a file. It is this
@@ -142,6 +157,14 @@ export type CanvasHostClientMessage =
 			 * out
 			 */
 			textMeasurement?: TextSlotMeasurement;
+	  }
+	// A person's edits a merge dropped on the file named, the file having changed
+	// the same things another way. Sent once per merge that dropped any; nothing
+	// is sent back
+	| {
+			type: "editsDropped";
+			relPath: string;
+			dropped: DroppedCanvasEdits;
 	  };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -173,6 +196,30 @@ const isTextSlotMeasurement = (value: unknown): boolean =>
 	(value.lineCount === null || isFiniteNumber(value.lineCount)) &&
 	typeof value.isOverflowing === "boolean";
 
+/** The id or field key a conflict names; null for the top level's order */
+const readConflictName = (conflict: CanvasMergeConflict): string | null =>
+	conflict.kind === "field" ? conflict.key : conflict.id;
+
+/**
+ * Whether an editsDropped frame's `dropped` is `"all"`, or 1 to MAX_DROPPED_EDITS
+ * conflicts each naming at most MAX_DROPPED_EDIT_NAME_CHARS characters
+ */
+const isDroppedCanvasEdits = (value: unknown): value is DroppedCanvasEdits => {
+	if (value === "all") {
+		return true;
+	}
+	return (
+		Array.isArray(value) &&
+		value.length >= 1 &&
+		value.length <= MAX_DROPPED_EDITS &&
+		value.every(
+			(element) =>
+				isCanvasMergeConflict(element) &&
+				(readConflictName(element)?.length ?? 0) <= MAX_DROPPED_EDIT_NAME_CHARS,
+		)
+	);
+};
+
 /**
  * Checks whether a received frame has the shape of a message from the viewer. The
  * input comes over the network, so for each type the required properties are checked
@@ -201,6 +248,10 @@ export function isCanvasHostClientMessage(
 					typeof value.exportedImageBase64 === "string") &&
 				(value.textMeasurement === undefined ||
 					isTextSlotMeasurement(value.textMeasurement))
+			);
+		case "editsDropped":
+			return (
+				typeof value.relPath === "string" && isDroppedCanvasEdits(value.dropped)
 			);
 		default:
 			return false;

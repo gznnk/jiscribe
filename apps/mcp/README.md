@@ -59,17 +59,24 @@ and a link to a file of another kind is refused. The one exception is an
 and cannot climb out of it — so a drawing and the pictures it names travel
 together.
 
-Four families of tools, 76 in all:
+Four families of tools, 78 in all:
 
-- Seven of its own: `read_drawing_guide` / `open_canvas` / `close_canvas` /
-  `diagnose_canvas` / `measure_text` / `add_ellipses` / `export_image`.
+- Eight of its own: `read_drawing_guide` / `open_canvas` / `close_canvas` /
+  `diagnose_canvas` / `get_changes` / `measure_text` / `add_ellipses` /
+  `export_image`.
   `open_canvas` takes `headless`, which gives the AI a canvas to look at without
   putting a window on screen. `export_image` has the viewer draw the canvas on
   display to a PNG (at a `scale`, default 2, the long edge capped at 8192 px) or
   an SVG and writes it to a file for a person, without handing the picture
   back to the AI; the file has to be under the directory of the `.jis` on
-  display, and is never named `.jis.png` / `.jis.svg`
-- 39 from `@jiscribe/ai-tools` that a document alone can answer — add, move,
+  display, and is never named `.jis.png` / `.jis.svg`. `get_changes` tells
+  the AI what changed in a file since the session last asked — a person's
+  edits in the viewer, another session's tools, another editor — write by
+  write, with each changed key's value before and after, without the file
+  being read again. A session is one client connection, and the record is
+  kept in the server process alone: after a restart, or past what it keeps,
+  the answer is that it does not reach back, and the file is read again
+- 40 from `@jiscribe/ai-tools` that a document alone can answer — add, move,
   align, group, style, name the document or a shape, read, undo — each given a `path` so it names a file
 - 15 more from the same declarations that only a mounted canvas can answer —
   capture, camera, selection, measurement — run over the viewer's WebSocket.
@@ -89,7 +96,8 @@ Four families of tools, 76 in all:
 
 The handshake carries `instructions` describing this server alone: that files are
 addressed by absolute path, which tools need a viewer, that `get_interaction_status`
-comes before editing while a person may be at the viewer, where validation starts.
+comes before editing while a person may be at the viewer, that `get_changes`
+reads what a person may have changed since, where validation starts.
 The canvas itself — what it can hold, what each shape is for, how to draw well,
 and how the JSON is laid out — is not in there. It is prose too large to sit in
 the context all session, so `read_drawing_guide` fetches it on demand:
