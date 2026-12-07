@@ -348,7 +348,7 @@ export class ConnectionAnchorEventHandler extends ControlStrategy {
 			// the edited endpoint's anchor actually changed, derive routing from the new anchors
 			// (onto a center → straight, onto an edge → orthogonal). Gating on an actual anchor
 			// change keeps a no-op grab (or a wiggle back to the start) from silently rewriting
-			// routing; an explicit straight/orthogonal choice is always left intact.
+			// routing; an explicit routing choice is always left intact.
 			const baseEndpoint =
 				endpointToUpdate === "source" ? base.source : base.target;
 			const updatedEndpoint =
@@ -398,7 +398,7 @@ export class ConnectionAnchorEventHandler extends ControlStrategy {
 	 * Derives the routing default from the endpoints' anchors (center endpoint →
 	 * straight, both connectPoint → orthogonal). Applied while creating a connector,
 	 * and on re-anchor only when routing was never explicitly set (the caller gates
-	 * on `routing === undefined`), so an explicit straight/orthogonal choice is kept.
+	 * on `routing === undefined`), so an explicit routing choice is kept.
 	 * Rebuilt each drag frame so a "straight" set on a prior frame is dropped once
 	 * the endpoint moves off a center anchor (orthogonal is the field's absence).
 	 */

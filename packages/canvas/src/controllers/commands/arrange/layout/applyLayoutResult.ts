@@ -14,6 +14,7 @@ import {
 	toBoxSidePosition,
 } from "@jiscribe/doc/rules/connector/convertEdgeAnchorRatio";
 import { listEdgeAnchoredEnds } from "@jiscribe/doc/rules/connector/listEdgeAnchoredEnds";
+import { routingAfterOrthogonalReroute } from "@jiscribe/doc/rules/connector/routingAfterOrthogonalReroute";
 import {
 	type ConnectorUnderLabelText,
 	calcLabelTextLayoutMargin,
@@ -149,10 +150,18 @@ const toStoredAnchor = (
 ): LayoutEdgeAnchor =>
 	shape === undefined ? anchor : toAnchorRegionSidePosition(anchor, shape);
 
-/** The connector with its route left to the engine: no corners, no routing of its own. */
+/**
+ * The connector with its route left to the engine: no corners, and no routing of its own
+ * unless its corners were rounded (see routingAfterOrthogonalReroute).
+ */
 const clearRoute = (connector: ConnectorState): ConnectorState => {
-	const { routing: _routing, ...rest } = connector;
-	return { ...rest, points: [] } as ConnectorState;
+	const { routing: srcRouting, ...rest } = connector;
+	const routing = routingAfterOrthogonalReroute(srcRouting);
+	return (
+		routing === undefined
+			? { ...rest, points: [] }
+			: { ...rest, routing, points: [] }
+	) as ConnectorState;
 };
 
 /**

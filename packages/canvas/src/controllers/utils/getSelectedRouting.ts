@@ -1,12 +1,12 @@
-import { isOrthogonalRouting } from "@jiscribe/doc/model/objects/types/ConnectorRouting";
 import type { ConnectorRouting } from "@jiscribe/doc/model/objects/types/ConnectorRouting";
 
 import type { CanvasControllerState } from "../CanvasTypes";
 import { getSelectedConnectorId } from "../selection/readers/getSelectedConnectorId";
 
 /**
- * Returns the current routing of the selected connector.
- * Defaults to orthogonal when routing is omitted.
+ * Returns the effective routing of the selected connector: the stored value, any of the four, or
+ * `"orthogonal"` when it is omitted. This is the field, which a self-loop can hold apart from the
+ * line it is drawn with (see getSelectedDrawnRouting).
  *
  * @param selection - The selection and the objects it names; a selection that is not a lone connector gives the orthogonal default
  */
@@ -18,5 +18,5 @@ export const getSelectedRouting = (
 		connectorId !== null ? selection.objects[connectorId] : undefined;
 	const routing = (connector as Record<string, unknown> | undefined)
 		?.routing as ConnectorRouting | undefined;
-	return isOrthogonalRouting(routing) ? "orthogonal" : "straight";
+	return routing ?? "orthogonal";
 };

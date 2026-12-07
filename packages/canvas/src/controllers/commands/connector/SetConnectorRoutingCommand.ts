@@ -20,8 +20,9 @@ const isConnectorSelected = (state: CanvasControllerState): boolean =>
 	getSelectedConnectorId(state) !== null;
 
 /**
- * Switching to straight is possible only when a single connector is selected and it is not a self-loop.
- * A self-loop breaks down as a straight line, so it is treated as orthogonal-only.
+ * Switching to a straight routing (rounded or not) is possible only when a single connector is
+ * selected and it is not a self-loop. A self-loop breaks down as a straight line, so it is treated
+ * as right-angled only.
  */
 const canSetStraight = (state: CanvasControllerState): boolean => {
 	const connectorId = getSelectedConnectorId(state);
@@ -70,16 +71,20 @@ const bakeDrawnVertices = (
  * Replace the line shape of the selected connector.
  *
  * `points` keeps holding the route's own vertices across the switch (see ConnectorDoc); the only
- * write is that switching to straight bakes the drawn path into it (see bakeDrawnVertices), so
- * what is on screen is what the per-vertex handles pick up. A connector with no vertices keeps
- * none — straight then draws the single direct line, as before. Switching back to orthogonal
- * writes nothing. Only ResetConnectorRouteCommand discards vertices.
+ * write is that switching from a right-angled routing to a straight one (`straight` or
+ * `straightRounded`) bakes the drawn path into it (see bakeDrawnVertices), so what is on screen is
+ * what the per-vertex handles pick up. A connector with no vertices keeps none — straight then
+ * draws the single direct line, as before. Switching back to a right-angled routing, or between
+ * the rounded and unrounded value of one kind, writes nothing but `routing`. Only
+ * ResetConnectorRouteCommand discards vertices.
  *
- * Since the per-vertex handles disappear under orthogonal, the selected vertex is cleared.
+ * Since the per-vertex handles appear only under straight routings, the selected vertex is
+ * cleared when the switch crosses between straight and right-angled; rounding the corners alone
+ * leaves it selected.
  *
- * No-op if the effective routing does not change. This avoids creating a wasteful history entry
- * on re-click and avoids polluting the document by writing a redundant `routing: "orthogonal"`
- * onto a connector whose default (routing omitted = orthogonal) already applies.
+ * The chosen value is always written explicitly, `"orthogonal"` included. No-op when the
+ * effective routing (`routing ?? "orthogonal"`) already is the chosen value, so a re-click adds no
+ * history entry.
  */
 const applyConnectorRouting = (
 	state: CanvasControllerState,
@@ -96,14 +101,16 @@ const applyConnectorRouting = (
 		return state;
 	}
 
-	const isAlreadyApplied =
-		isOrthogonalRouting(connector.routing) === (routing === "orthogonal");
-	if (isAlreadyApplied) {
+	if ((connector.routing ?? "orthogonal") === routing) {
 		return state;
 	}
 
+	const isOrthogonalityChanged =
+		isOrthogonalRouting(connector.routing) !== isOrthogonalRouting(routing);
 	const points =
-		routing === "straight" && connector.points.length > 0
+		isOrthogonalityChanged &&
+		!isOrthogonalRouting(routing) &&
+		connector.points.length > 0
 			? (bakeDrawnVertices(connector, state, registries) ?? connector.points)
 			: connector.points;
 
@@ -119,9 +126,11 @@ const applyConnectorRouting = (
 			...state.objects,
 			[id]: nextConnector,
 		},
-		// Switching the routing rewrites the waypoints, so a picked one is dropped
-		// rather than left addressing whoever took the number over.
-		selection: { ...state.selection, part: null },
+		// Switching between straight and right-angled rewrites the waypoints, so a picked one is
+		// dropped rather than left addressing whoever took the number over.
+		selection: isOrthogonalityChanged
+			? { ...state.selection, part: null }
+			: state.selection,
 		commitVersion: state.commitVersion + 1,
 	};
 };
@@ -142,4 +151,22 @@ export const SetRoutingOrthogonalCommand: ExecutableCommand = {
 	canExecute: isConnectorSelected,
 	execute: (state, registries) =>
 		applyConnectorRouting(state, "orthogonal", registries),
+};
+
+export const SetRoutingStraightRoundedCommand: ExecutableCommand = {
+	id: "setRoutingStraightRounded",
+	label: { en: "Rounded Straight Routing", ja: "直線経路（角丸）" },
+	category: "edit",
+	canExecute: canSetStraight,
+	execute: (state, registries) =>
+		applyConnectorRouting(state, "straightRounded", registries),
+};
+
+export const SetRoutingOrthogonalRoundedCommand: ExecutableCommand = {
+	id: "setRoutingOrthogonalRounded",
+	label: { en: "Rounded Orthogonal Routing", ja: "直角経路（角丸）" },
+	category: "edit",
+	canExecute: isConnectorSelected,
+	execute: (state, registries) =>
+		applyConnectorRouting(state, "orthogonalRounded", registries),
 };

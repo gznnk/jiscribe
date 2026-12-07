@@ -220,6 +220,63 @@ describe("ConnectorRenderer arrowheads", () => {
 	});
 });
 
+describe("ConnectorRenderer rounded corners", () => {
+	// A bend at (100,100) on the way from (0,0) to (100,0), drawn as stored under straight.
+	const bent = { points: [{ x: 100, y: 100 }] };
+
+	it("draws the line of a straightRounded connector as a path rounding its corner", () => {
+		const container = renderConnector(
+			connectorWith({
+				...bent,
+				routing: "straightRounded",
+				endArrow: "None",
+				strokeDashType: "dashed",
+				strokeOpacity: 0.5,
+			}),
+		);
+		const line = container.querySelector("path:not([data-kind])");
+		expect(line?.getAttribute("d")).toContain("Q 100,100");
+		expect(drawnLineOf(container)).toBeUndefined();
+		// The paint the polyline takes carries over: dash, width and opacity.
+		expect(line?.getAttribute("stroke-dasharray")).toBeTruthy();
+		expect(line?.getAttribute("stroke-width")).toBe("2");
+		expect(getComputedStyle(line as Element).strokeOpacity).toBe("0.5");
+		// The hit area keeps the sharp polyline.
+		expect(
+			container
+				.querySelector('polyline[data-kind="connector"]')
+				?.getAttribute("points"),
+		).toBe("0,0 100,100 100,0");
+	});
+
+	it("draws the line of an orthogonalRounded connector as a path rounding its corners", () => {
+		const container = renderConnector(
+			connectorWith({
+				points: [
+					{ x: 0, y: 100 },
+					{ x: 100, y: 100 },
+				],
+				routing: "orthogonalRounded",
+				endArrow: "None",
+			}),
+		);
+		const line = container.querySelector("path:not([data-kind])");
+		expect(line?.getAttribute("d")).toMatch(/Q .* Q /);
+		expect(drawnLineOf(container)).toBeUndefined();
+	});
+
+	it.each(["straight", "orthogonal", undefined] as const)(
+		"keeps the polyline for routing %s",
+		(routing) => {
+			const container = renderConnector(
+				connectorWith({ ...bent, routing, endArrow: "None" }),
+			);
+			expect(drawnLineOf(container)).toBeDefined();
+			expect(container.querySelector("path:not([data-kind])")).toBeNull();
+		},
+	);
+});
+
 describe("ConnectorRenderer label", () => {
 	const labelledConnector = connectorWith({
 		endArrow: "None",

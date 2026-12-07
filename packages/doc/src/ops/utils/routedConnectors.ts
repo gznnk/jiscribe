@@ -13,6 +13,7 @@ import type { OwnedEndpointRef } from "../../model/objects/types/EndpointRef";
 import type { DocDefinitions } from "../../plugin/DocDefinitions";
 import type { EdgeAnchorOutlineShape } from "../../rules/connector/calcEdgeAnchorOutlineRange";
 import { toAnchorRegionSidePosition } from "../../rules/connector/convertEdgeAnchorRatio";
+import { routingAfterOrthogonalReroute } from "../../rules/connector/routingAfterOrthogonalReroute";
 
 /** The edge a connector with an owner at both ends is to the layout and to the router. */
 export const buildConnectorGraphEdge = (
@@ -51,8 +52,9 @@ export const buildRoutedEndpoint = (
 
 /**
  * Write a connector's new ends and corners, mutating it in place, and drop its
- * `routing`: a straight line is what a centre anchor defaults to, and the right-angled
- * route is the one that reads.
+ * `routing` unless the corners were rounded (see writeRoutingAfterOrthogonalReroute):
+ * a straight line is what a centre anchor defaults to, and the right-angled route is
+ * the one that reads.
  *
  * @param points - The corners in the form the op stores them
  * @param labelPlacement - Where the label goes, on the line where room was found for it and beside the line when the route is too short to hold it anywhere; undefined, or with no `labelPosition`, leaves the label where it is
@@ -74,5 +76,20 @@ export const writeRoutedConnector = (
 		connector.label.position = labelPlacement.labelPosition;
 		connector.label.offset = labelPlacement.labelOffset ?? 0;
 	}
-	delete connector.routing;
+	writeRoutingAfterOrthogonalReroute(connector);
+};
+
+/**
+ * Set the connector's `routing` to what it keeps after a right-angled reroute, mutating it in
+ * place: rounded corners stay, anything else is dropped (see routingAfterOrthogonalReroute).
+ */
+export const writeRoutingAfterOrthogonalReroute = (
+	connector: ConnectorDoc,
+): void => {
+	const routing = routingAfterOrthogonalReroute(connector.routing);
+	if (routing === undefined) {
+		delete connector.routing;
+	} else {
+		connector.routing = routing;
+	}
 };

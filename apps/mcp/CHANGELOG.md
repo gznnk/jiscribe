@@ -13,6 +13,15 @@ how it is registered. The canvas it draws on — the shapes, the styles, what a
 [engine's changelog](https://github.com/gznnk/jiscribe/blob/main/CHANGELOG.md)
 covers that.
 
+## [Unreleased]
+
+### Added
+
+- **Rounded connector corners.** `routing` in `connect_many` and
+  `update_connectors` takes `"straightRounded"` and `"orthogonalRounded"`: the
+  same path as `"straight"` and `"orthogonal"`, its corners drawn rounded. The
+  viewer offers them in the routing menu, a self-loop the right-angled two.
+
 ## [0.13.0] - 2026-12-07
 
 ### Security

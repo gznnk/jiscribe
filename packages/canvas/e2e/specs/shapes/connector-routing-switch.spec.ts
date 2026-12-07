@@ -2,8 +2,8 @@ import { test, expect } from "../../fixtures";
 import type { CanvasDriver } from "../../support/CanvasDriver";
 
 /**
- * Spec verifying, at the UI level, switching connector routing (straight / orthogonal) from the
- * ObjectMenu.
+ * Spec verifying, at the UI level, switching connector routing (orthogonal / orthogonalRounded /
+ * straight / straightRounded) from the ObjectMenu.
  *
  * connector-routing-geometry.spec only covers the output geometry of the default (orthogonal)
  * routing; switching straight <-> orthogonal through the RoutingMenu (the routing dropdown of the
@@ -96,18 +96,47 @@ async function ensureRoutingMenuOpen(canvas: CanvasDriver) {
 	await expect(anyOption).toBeVisible();
 }
 
+const ROUTING_COMMAND_IDS = {
+	orthogonal: "setRoutingOrthogonal",
+	orthogonalRounded: "setRoutingOrthogonalRounded",
+	straight: "setRoutingStraight",
+	straightRounded: "setRoutingStraightRounded",
+} as const;
+
 /**
  * Opens the RoutingMenu and presses the option for the given routing. The connector stays selected
  * after the switch, so another routing can be selected right after.
  */
 async function setRouting(
 	canvas: CanvasDriver,
-	routing: "orthogonal" | "straight",
+	routing: keyof typeof ROUTING_COMMAND_IDS,
 ) {
 	await ensureRoutingMenuOpen(canvas);
-	const commandId =
-		routing === "orthogonal" ? "setRoutingOrthogonal" : "setRoutingStraight";
-	await canvas.page.click(`[data-action="command:${commandId}"]`);
+	await canvas.page.click(
+		`[data-action="command:${ROUTING_COMMAND_IDS[routing]}"]`,
+	);
+}
+
+/**
+ * The drawn line's tag and its `d` (null on a polyline): the element beside the hit area, under
+ * the same parent, that carries no data-kind (the hit area and the arrowheads carry one).
+ */
+async function readDrawnLine(
+	canvas: CanvasDriver,
+	connectorId: string,
+): Promise<{ tagName: string; d: string | null }> {
+	return canvas.page.evaluate((cid) => {
+		const hitEl = document.querySelector(
+			`polyline[data-kind="connector"][data-id="${cid}"]`,
+		);
+		const drawnEl = [...(hitEl?.parentElement?.children ?? [])].find(
+			(el) => el !== hitEl && !el.hasAttribute("data-kind"),
+		);
+		if (!drawnEl) {
+			throw new Error("cannot find the drawn line beside the hit area");
+		}
+		return { tagName: drawnEl.tagName, d: drawnEl.getAttribute("d") };
+	}, connectorId);
 }
 
 /**
@@ -227,6 +256,56 @@ test.describe("switching connector routing (ObjectMenu)", () => {
 			orthoBorderAfter,
 			`orthogonal becomes inactive: before=${orthoBorderInitial} after=${orthoBorderAfter}`,
 		).not.toBe(orthoBorderInitial);
+	});
+
+	test("rounds the corners of an orthogonal line drawn as a path, and squares them again", async ({
+		canvas,
+	}) => {
+		const connectorId = await buildDiagonalConnector(canvas);
+		expect(await readDrawnLine(canvas, connectorId)).toEqual({
+			tagName: "polyline",
+			d: null,
+		});
+		const sharpPoints = await readPoints(canvas, connectorId);
+
+		await selectConnector(canvas, connectorId);
+		await setRouting(canvas, "orthogonalRounded");
+		await expect
+			.poll(async () => (await readDrawnLine(canvas, connectorId)).tagName, {
+				message: "the drawn line becomes a path once the corners are rounded",
+			})
+			.toBe("path");
+		expect((await readDrawnLine(canvas, connectorId)).d).toContain("Q");
+		// The route itself is unchanged: the hit area keeps the same right-angled vertices.
+		expect(await readPoints(canvas, connectorId)).toEqual(sharpPoints);
+
+		// The menu lights the rounded option, which shows the line was written orthogonalRounded.
+		await ensureRoutingMenuOpen(canvas);
+		const borderColorOf = (commandId: string): Promise<string> =>
+			canvas.page
+				.locator(`[data-action="command:${commandId}"]`)
+				.evaluate((el) => getComputedStyle(el).borderColor);
+		// Polled: the border eases between the two states (a CSS transition).
+		await expect
+			.poll(
+				async () => ({
+					isRoundedLit:
+						(await borderColorOf("setRoutingOrthogonalRounded")) !==
+						(await borderColorOf("setRoutingStraight")),
+					isOrthogonalLit:
+						(await borderColorOf("setRoutingOrthogonal")) !==
+						(await borderColorOf("setRoutingStraight")),
+				}),
+				{ message: "only the rounded option is lit" },
+			)
+			.toEqual({ isRoundedLit: true, isOrthogonalLit: false });
+
+		await setRouting(canvas, "orthogonal");
+		await expect
+			.poll(async () => (await readDrawnLine(canvas, connectorId)).tagName, {
+				message: "the drawn line is a polyline again once squared",
+			})
+			.toBe("polyline");
 	});
 
 	test("defaults a new connector dropped on a center to straight", async ({
