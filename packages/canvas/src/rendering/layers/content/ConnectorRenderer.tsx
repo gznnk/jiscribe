@@ -1,6 +1,6 @@
-import { isRoundedRouting } from "@jiscribe/doc/model/objects/types/ConnectorRouting";
 import { isFreeEndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
 import { isConnectorDrawnOrthogonal } from "@jiscribe/doc/rules/connector/isConnectorDrawnOrthogonal";
+import { isConnectorDrawnRounded } from "@jiscribe/doc/rules/connector/isConnectorDrawnRounded";
 import { memo, useMemo } from "react";
 
 import { useResolvedConnectorPoints } from "./hooks/useResolvedConnectorPoints";
@@ -56,7 +56,11 @@ const ConnectorRendererComponent: React.FC<ConnectorRendererProps> = ({
 	const labelAnchor = useMemo(
 		() =>
 			resolved && (hasLabelText || isLabelEditing)
-				? calcConnectorLabelAnchor(resolved.points, labelPosition, labelOffset)
+				? calcConnectorLabelAnchor(
+						resolved.drawnPoints,
+						labelPosition,
+						labelOffset,
+					)
 				: null,
 		[resolved, hasLabelText, labelPosition, labelOffset, isLabelEditing],
 	);
@@ -70,7 +74,7 @@ const ConnectorRendererComponent: React.FC<ConnectorRendererProps> = ({
 		<>
 			<Connector
 				id={connectorState.id}
-				points={resolved.points}
+				points={resolved.drawnPoints}
 				stroke={connectorState.stroke}
 				strokeWidth={connectorState.strokeWidth}
 				strokeDashType={connectorState.strokeDashType}
@@ -78,7 +82,8 @@ const ConnectorRendererComponent: React.FC<ConnectorRendererProps> = ({
 				startArrow={connectorState.startArrow}
 				endArrow={connectorState.endArrow}
 				arrowScale={connectorState.arrowScale}
-				roundedCorners={isRoundedRouting(connectorState.routing)}
+				roundedCorners={isConnectorDrawnRounded(connectorState)}
+				curveSpans={resolved.curve?.spans}
 				disablePointerEvents={disablePointerEvents}
 			/>
 			{/* Drawn between the line and the label, so the label keeps the pointer over itself. */}
@@ -92,6 +97,7 @@ const ConnectorRendererComponent: React.FC<ConnectorRendererProps> = ({
 				<ConnectorSegmentMoveHitAreas
 					id={connectorState.id}
 					points={resolved.points}
+					spanPoints={resolved.curve?.spanPoints}
 					sourceIsFree={isFreeEndpointRef(connectorState.source)}
 					targetIsFree={isFreeEndpointRef(connectorState.target)}
 					disablePointerEvents={disablePointerEvents}

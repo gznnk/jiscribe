@@ -8,7 +8,7 @@ import { createVisualExtentRegistries } from "../../__tests__/support/visualExte
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import {
 	calcConnectorBoundingBox,
-	collectConnectorPoints,
+	collectConnectorDrawnLinePoints,
 } from "../calcConnectorBoundingBox";
 import { calcContentBounds } from "../calcContentBounds";
 import type { VisualExtentRegistries } from "../VisualExtentRegistries";
@@ -221,7 +221,7 @@ describe("calcContentBounds", () => {
 
 		it("includes the route where it leaves the owners' boxes", () => {
 			const bounds = calcContentBounds(objects, connectPointRegistries);
-			const route = collectConnectorPoints(
+			const route = collectConnectorDrawnLinePoints(
 				objects.c as ConnectorState,
 				objects,
 				connectPointRegistries.objectOutline,

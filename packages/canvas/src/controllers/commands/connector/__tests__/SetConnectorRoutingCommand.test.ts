@@ -10,6 +10,7 @@ import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
 import { vertexPartSelection } from "../../../selection/__tests__/support/vertexPartSelection";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
 import {
+	SetRoutingCurvedCommand,
 	SetRoutingOrthogonalCommand,
 	SetRoutingOrthogonalRoundedCommand,
 	SetRoutingStraightCommand,
@@ -185,6 +186,7 @@ describe("SetConnectorRoutingCommand", () => {
 				command: SetRoutingOrthogonalRoundedCommand,
 				routing: "orthogonalRounded",
 			},
+			{ command: SetRoutingCurvedCommand, routing: "curved" },
 		] as const)(
 			"$command.id writes $routing explicitly",
 			({ command, routing }) => {
@@ -212,6 +214,29 @@ describe("SetConnectorRoutingCommand", () => {
 				{ x: 50, y: 120 },
 			]);
 			expect(next.selection.part).toBeNull();
+		});
+
+		it("switching from orthogonal to curved bakes the drawn path and drops the picked vertex", () => {
+			const next = SetRoutingCurvedCommand.execute(
+				makeStaleState(undefined),
+				registries,
+			);
+			const conn = next.objects["c1"] as ConnectorState;
+			expect(conn.routing).toBe("curved");
+			expect(conn.points).toEqual([
+				{ x: 50, y: 0 },
+				{ x: 50, y: 120 },
+			]);
+			expect(next.selection.part).toBeNull();
+		});
+
+		it("switching from straight to curved writes only routing and keeps the picked vertex", () => {
+			const state = makeStaleState("straight");
+			const next = SetRoutingCurvedCommand.execute(state, registries);
+			const conn = next.objects["c1"] as ConnectorState;
+			expect(conn.routing).toBe("curved");
+			expect(conn.points).toBe(staleOrthogonalVertices);
+			expect(next.selection).toBe(state.selection);
 		});
 
 		it("switching from orthogonalRounded to straight bakes the drawn path too", () => {
@@ -343,6 +368,20 @@ describe("SetConnectorRoutingCommand", () => {
 			expect(
 				SetRoutingOrthogonalRoundedCommand.canExecute(state, registries),
 			).toBe(true);
+			expect(SetRoutingCurvedCommand.canExecute(state, registries)).toBe(false);
+		});
+
+		it("curved is executable on a connector between two shapes", () => {
+			const state = makeState({
+				selection: selectionOf(["c1"]),
+				objects: {
+					c1: makeConnector("c1", undefined, [], {
+						sourceId: "r1",
+						targetId: "r2",
+					}),
+				},
+			});
+			expect(SetRoutingCurvedCommand.canExecute(state, registries)).toBe(true);
 		});
 	});
 });

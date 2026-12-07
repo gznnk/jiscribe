@@ -46,6 +46,18 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   the two values, opened in an earlier version, has the value dropped on load
   (as an unknown enum value) and the connector drawn with the default right
   angles.
+- **Curved connectors: `routing` takes `"curved"`.** The line is drawn as a
+  smooth curve through its vertices (`points`), one cubic Bézier between each
+  pair: an end attached to a side or a connect point leaves square to it — to the
+  rotated side on a rotated shape — and a center or unattached end heads for the
+  next point. Vertices are edited as under `"straight"` (dragging the insert
+  handle, now at each span's length midpoint, adds one); the hit area, the label,
+  the bounds and `measure.connectorPath` follow the drawn curve. A self-loop
+  carrying it is drawn as a rounded right-angled loop. The canvas offers it as
+  the last option of the ObjectMenu's routing menu and the properties sidebar's
+  routing row (`setRoutingCurved`). A `.jis` file that uses it, opened in an
+  earlier version, has the value dropped on load and the connector drawn with the
+  default right angles.
 
 ### Changed
 
@@ -56,7 +68,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 - **Auto layout and `routeConnectors` keep rounded corners.** Laying a
   connector again at right angles (`layoutObjects`, `routeConnectors`, the
   canvas's auto layout commands) still drops its `routing`, except that a rounded
-  one becomes `"orthogonalRounded"` instead of losing its rounding.
+  one becomes `"orthogonalRounded"` instead of losing its rounding, and a
+  `"curved"` one stays curved, its `points` cleared and its label left where it
+  was.
 - **The context menu no longer offers auto layout or redrawing the lines.**
   `layoutTopToBottom`, `layoutLeftToRight` and `routeConnectors` stay in the
   properties sidebar's Tidy up section.

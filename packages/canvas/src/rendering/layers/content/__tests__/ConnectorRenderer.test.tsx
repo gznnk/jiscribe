@@ -2,6 +2,7 @@
 
 import type { ArrowType } from "@jiscribe/doc/model/objects/types/ArrowType";
 import { ARROW_SIZE } from "@jiscribe/doc/rules/arrow/arrowHeadDimensions";
+import type { Point } from "@jiscribe/geometry";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +11,7 @@ import { connectorLabelToState } from "../../../../states/objects/connector/Conn
 import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
 import { isConnectorLabelForeignObject } from "../../../export/foreignObjectToSvgText";
 import type * as CalcConnectorLabelAnchorModule from "../../../objects/connector/geometry/label/calcConnectorLabelAnchor";
+import { calcConnectorLabelAnchor } from "../../../objects/connector/geometry/label/calcConnectorLabelAnchor";
 import { resolveConnectorLabelBox } from "../../../objects/connector/geometry/label/connectorLabelLayout";
 import { ConnectorRenderer } from "../ConnectorRenderer";
 
@@ -275,6 +277,84 @@ describe("ConnectorRenderer rounded corners", () => {
 			expect(container.querySelector("path:not([data-kind])")).toBeNull();
 		},
 	);
+});
+
+describe("ConnectorRenderer curved", () => {
+	// One vertex at (50,100) between free ends at (0,0) and (100,0).
+	const arched = { points: [{ x: 50, y: 100 }], routing: "curved" as const };
+
+	/** The hit area's points, which follow the drawn line. */
+	const hitAreaPointsOf = (container: HTMLElement): Point[] =>
+		(
+			container
+				.querySelector('polyline[data-kind="connector"]')
+				?.getAttribute("points") ?? ""
+		)
+			.split(" ")
+			.map((pair) => {
+				const [x, y] = pair.split(",").map(Number);
+				return { x, y };
+			});
+
+	it("draws the line as cubic Béziers through the vertex, the hit area following the curve", () => {
+		const container = renderConnector(
+			connectorWith({ ...arched, endArrow: "None" }),
+		);
+		const line = container.querySelector("path:not([data-kind])");
+		expect(line?.getAttribute("d")).toMatch(/^M 0,0 C .* C .*100,0$/);
+		expect(line?.getAttribute("d")).toContain("50,100");
+		expect(drawnLineOf(container)).toBeUndefined();
+		const hitAreaPoints = hitAreaPointsOf(container);
+		// Both spans flattened, the shared vertex once: more than the 3 vertices.
+		expect(hitAreaPoints.length).toBeGreaterThan(3);
+		expect(hitAreaPoints).toContainEqual({ x: 50, y: 100 });
+	});
+
+	it("stops the curve at an arrowhead's base, measured along it", () => {
+		const container = renderConnector(
+			connectorWith({ ...arched, endArrow: "HollowTriangle" }),
+		);
+		const coordinates = (
+			container.querySelector("path:not([data-kind])")?.getAttribute("d") ?? ""
+		)
+			.split(/[ ,]/)
+			.filter((token) => token !== "" && !/[A-Z]/.test(token))
+			.map(Number);
+		const end = {
+			x: coordinates[coordinates.length - 2],
+			y: coordinates[coordinates.length - 1],
+		};
+		const gap = Math.hypot(end.x - 100, end.y);
+		// The cut lies ARROW_SIZE × 2 along the curve, so no further in a straight line; the
+		// length is measured on the curve flattened, which runs a little short of it.
+		expect(gap).toBeGreaterThan(ARROW_SIZE);
+		expect(gap).toBeLessThanOrEqual(ARROW_SIZE * 2 * 1.01);
+	});
+
+	it("places the label along the curve rather than along its vertices", () => {
+		const container = renderConnector(
+			connectorWith({
+				...arched,
+				endArrow: "None",
+				...connectorLabelToState({ text: "Yes", position: 0.25 }),
+			}),
+		);
+		const foreignObject = container.querySelector("foreignObject") as Element;
+		const { width, height } = resolveConnectorLabelBox({ text: "Yes" });
+		const center = {
+			x: Number(foreignObject.getAttribute("x")) + width / 2,
+			y: Number(foreignObject.getAttribute("y")) + height / 2,
+		};
+		const onCurve = calcConnectorLabelAnchor(
+			hitAreaPointsOf(container),
+			0.25,
+			0,
+		) as Point;
+		expect(center.x).toBeCloseTo(onCurve.x, 6);
+		expect(center.y).toBeCloseTo(onCurve.y, 6);
+		// A quarter of the way along the vertices is (25,50); the curve is elsewhere there.
+		expect(Math.hypot(center.x - 25, center.y - 50)).toBeGreaterThan(1);
+	});
 });
 
 describe("ConnectorRenderer label", () => {

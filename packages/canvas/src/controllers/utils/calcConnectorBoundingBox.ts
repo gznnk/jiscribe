@@ -12,10 +12,12 @@ import type {
 } from "./VisualExtentRegistries";
 import {
 	calcConnectorPathBound,
+	listConnectorDrawnLinePoints,
 	listConnectorPathPoints,
 	resolveConnectorPoints,
 	resolveConnectorPointsCached,
 	resolveEndpointOwner,
+	type ResolvedConnectorPath,
 } from "../../rendering/objects/connector/geometry/endpoints";
 import {
 	resolveConnectorLabelAnchor,
@@ -34,13 +36,58 @@ import {
 } from "../../states/objects/connector/ConnectorState";
 
 /**
- * Collects every point along a connector: the dynamically resolved endpoints
- * (including outline adjustment) plus the intermediate waypoints.
+ * Resolves the connector through whichever registries were passed: with all four, the answer
+ * the renderer and viewport culling resolve and cache (resolveConnectorPointsCached), so an
+ * unchanged connector is not routed again; otherwise resolved afresh.
+ */
+const resolveCollectedConnector = (
+	connector: ConnectorState,
+	objects: Record<string, ObjectState>,
+	outlineRegistry: Pick<ObjectOutlineRegistry, "get"> | null | undefined,
+	anchorRegionRegistry:
+		Pick<ObjectAnchorRegionRegistry, "get"> | null | undefined,
+	extraConnectPointsRegistry:
+		Pick<ObjectExtraConnectPointsRegistry, "get"> | null | undefined,
+	geometryKeyRegistry:
+		Pick<ObjectGeometryKeyRegistry, "get"> | null | undefined,
+): ResolvedConnectorPath | null => {
+	const sourceObj = resolveEndpointOwner(objects, connector.source);
+	const targetObj = resolveEndpointOwner(objects, connector.target);
+	// The answer is shared with the renderer: callers read the points and never write to them.
+	return outlineRegistry &&
+		anchorRegionRegistry &&
+		extraConnectPointsRegistry &&
+		geometryKeyRegistry
+		? resolveConnectorPointsCached(
+				connector,
+				sourceObj,
+				targetObj,
+				outlineRegistry,
+				anchorRegionRegistry,
+				extraConnectPointsRegistry,
+				geometryKeyRegistry,
+			)
+		: resolveConnectorPoints(
+				connector,
+				sourceObj,
+				targetObj,
+				outlineRegistry,
+				anchorRegionRegistry,
+				extraConnectPointsRegistry,
+			);
+};
+
+/**
+ * Collects a connector's vertices: the dynamically resolved endpoints (including outline
+ * adjustment) plus the intermediate waypoints — what the handles sit on, the segment numbers
+ * index and the stored `points` are written back from. For a connector drawn curved these are
+ * the points the curve passes through, not the line drawn (see
+ * collectConnectorDrawnLinePoints).
  *
  * Returns null if the endpoints cannot be resolved (e.g. a referenced object
  * was removed).
  *
- * @param connector - The connector whose path is collected
+ * @param connector - The connector whose vertices are collected
  * @param objects - The object map, used to resolve the endpoint owners
  * @param outlineRegistry - Per-canvas ObjectOutlineRegistry. Pass it whenever the points
  *   are compared against a pointer position: omitting it approximates an outline shape by
@@ -53,10 +100,11 @@ import {
  * @param geometryKeyRegistry - Per-canvas ObjectGeometryKeyRegistry; with it and the three
  *   above the route comes from the cache the renderer and viewport culling fill
  *   (resolveConnectorPointsCached), omitted = routed afresh
- * @returns A new array each call, whose point objects are shared with the renderer's cached
- *   route when all four registries are passed — copy a point before writing to it
+ * @returns `[source, ...waypoints, target]`, a new array each call, whose point objects are
+ *   shared with the renderer's cached route when all four registries are passed — copy a point
+ *   before writing to it
  */
-export const collectConnectorPoints = (
+export const collectConnectorVertexPoints = (
 	connector: ConnectorState,
 	objects: Record<string, ObjectState>,
 	outlineRegistry?: Pick<ObjectOutlineRegistry, "get"> | null,
@@ -67,47 +115,59 @@ export const collectConnectorPoints = (
 	> | null,
 	geometryKeyRegistry?: Pick<ObjectGeometryKeyRegistry, "get"> | null,
 ): Point[] | null => {
-	const sourceObj = resolveEndpointOwner(objects, connector.source);
-	const targetObj = resolveEndpointOwner(objects, connector.target);
-
-	// With all four registries this is the route the renderer and viewport
-	// culling resolve (resolveConnectorPointsCached), so an unchanged connector
-	// is not routed again. The answer is shared with them: callers read the
-	// points and never write to them.
-	const resolved =
-		outlineRegistry &&
-		anchorRegionRegistry &&
-		extraConnectPointsRegistry &&
-		geometryKeyRegistry
-			? resolveConnectorPointsCached(
-					connector,
-					sourceObj,
-					targetObj,
-					outlineRegistry,
-					anchorRegionRegistry,
-					extraConnectPointsRegistry,
-					geometryKeyRegistry,
-				)
-			: resolveConnectorPoints(
-					connector,
-					sourceObj,
-					targetObj,
-					outlineRegistry,
-					anchorRegionRegistry,
-					extraConnectPointsRegistry,
-				);
-	if (!resolved) {
-		return null;
-	}
-
-	return listConnectorPathPoints(resolved);
+	const resolved = resolveCollectedConnector(
+		connector,
+		objects,
+		outlineRegistry,
+		anchorRegionRegistry,
+		extraConnectPointsRegistry,
+		geometryKeyRegistry,
+	);
+	return resolved ? listConnectorPathPoints(resolved) : null;
 };
 
 /**
- * {@link collectConnectorPoints} through a whole registries bundle: the path as
+ * Collects the line a connector is drawn along (listConnectorDrawnLinePoints): its vertices,
+ * or for a connector drawn curved the curve flattened — what the hit test, the label, the
+ * bounds and a measurement read.
+ *
+ * @param connector - The connector whose line is collected
+ * @param objects - The object map, used to resolve the endpoint owners
+ * @param outlineRegistry - Per-canvas ObjectOutlineRegistry, as for collectConnectorVertexPoints
+ * @param anchorRegionRegistry - Per-canvas ObjectAnchorRegionRegistry, as for collectConnectorVertexPoints
+ * @param extraConnectPointsRegistry - Per-canvas ObjectExtraConnectPointsRegistry, as for collectConnectorVertexPoints
+ * @param geometryKeyRegistry - Per-canvas ObjectGeometryKeyRegistry, as for collectConnectorVertexPoints
+ * @returns null if an endpoint cannot be resolved; otherwise a new array whose point objects
+ *   are shared with the renderer's cached route when all four registries are passed — copy a
+ *   point before writing to it
+ */
+export const collectConnectorDrawnLinePoints = (
+	connector: ConnectorState,
+	objects: Record<string, ObjectState>,
+	outlineRegistry?: Pick<ObjectOutlineRegistry, "get"> | null,
+	anchorRegionRegistry?: Pick<ObjectAnchorRegionRegistry, "get"> | null,
+	extraConnectPointsRegistry?: Pick<
+		ObjectExtraConnectPointsRegistry,
+		"get"
+	> | null,
+	geometryKeyRegistry?: Pick<ObjectGeometryKeyRegistry, "get"> | null,
+): Point[] | null => {
+	const resolved = resolveCollectedConnector(
+		connector,
+		objects,
+		outlineRegistry,
+		anchorRegionRegistry,
+		extraConnectPointsRegistry,
+		geometryKeyRegistry,
+	);
+	return resolved ? listConnectorDrawnLinePoints(resolved) : null;
+};
+
+/**
+ * {@link collectConnectorDrawnLinePoints} through a whole registries bundle: the line as
  * the renderer draws it, read from the route cache it fills.
  *
- * @param connector - The connector whose path is collected
+ * @param connector - The connector whose line is collected
  * @param objects - The object map, used to resolve the endpoint owners
  * @param registries - Per-canvas registries; a bundle with `objectVisualBounds`
  *   (VisualExtentRegistries, ICanvasRegistries) is accepted and that one is not read
@@ -119,7 +179,7 @@ export const collectDrawnConnectorPoints = (
 	objects: Record<string, ObjectState>,
 	registries: ConnectorRouteRegistries,
 ): Point[] | null =>
-	collectConnectorPoints(
+	collectConnectorDrawnLinePoints(
 		connector,
 		objects,
 		registries.objectOutline,
@@ -183,7 +243,7 @@ export const calcConnectorBoundingBox = (
 ): BoundingBox | null => {
 	const connectorPoints = visualExtentRegistries
 		? collectDrawnConnectorPoints(connector, objects, visualExtentRegistries)
-		: collectConnectorPoints(connector, objects);
+		: collectConnectorDrawnLinePoints(connector, objects);
 	if (!connectorPoints) {
 		return null;
 	}

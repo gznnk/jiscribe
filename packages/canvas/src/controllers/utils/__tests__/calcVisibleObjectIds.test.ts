@@ -403,6 +403,41 @@ describe("calcVisibleObjectIds", () => {
 		});
 	});
 
+	it("keeps a curve whose bulge alone reaches the screen", () => {
+		// Two shapes just above the cull margin, joined bottom to bottom: the curve dips
+		// 0.75 × 150 below the bottoms, onto the screen, while its ends stay off it.
+		const left = rect("left", 300, -180, 60, 60);
+		const right = rect("right", 700, -180, 60, 60);
+		const joined = (routing: string) =>
+			({
+				id: routing,
+				type: "connector",
+				...connectorLabelToState(undefined),
+				points: [],
+				routing,
+				source: {
+					owner: { id: "left" },
+					anchor: { kind: "connectPoint", id: "bottomCenter" },
+				},
+				target: {
+					owner: { id: "right" },
+					anchor: { kind: "connectPoint", id: "bottomCenter" },
+				},
+			}) as unknown as ConnectorState;
+		const { visibleIds } = calcVisibleObjectIds({
+			registries,
+			objects: {
+				left,
+				right,
+				curved: joined("curved"),
+				straight: joined("straight"),
+			},
+			rootIds: ["curved", "straight"],
+			viewport,
+		});
+		expect(visibleIds).toEqual(new Set(["curved"]));
+	});
+
 	describe("connectors hanging off shapes", () => {
 		const a = rect("a", 100, 100, 50, 50);
 		const b = rect("b", 400, 100, 50, 50);

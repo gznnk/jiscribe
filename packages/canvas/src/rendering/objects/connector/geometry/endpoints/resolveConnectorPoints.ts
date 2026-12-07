@@ -4,6 +4,10 @@ import {
 	resolveConnectorEnds,
 	resolveStoredConnectorWaypoints,
 } from "@jiscribe/doc/rules/connector/resolveConnectorEnds";
+import {
+	resolveCurvedConnectorPath,
+	type CurvedConnectorPath,
+} from "@jiscribe/doc/rules/connector/resolveCurvedConnectorPath";
 import { isTransformedFrame, type Point, type Rect } from "@jiscribe/geometry";
 
 import { readCachedObjectOutline } from "./readCachedObjectOutline";
@@ -105,6 +109,23 @@ export const readEndpointOwnerShape = (
 });
 
 /**
+ * A connector resolved to world coordinates (resolveConnectorPoints). `source`, `waypoints` and
+ * `target` are its vertices — where the handles sit, what the segment numbers count — and, unless
+ * it is drawn curved, also the line drawn; `curve` is the line drawn for a curved one
+ * (listConnectorDrawnLinePoints reads either as one point list).
+ */
+export type ResolvedConnectorPath = {
+	/** The source end. */
+	source: Point;
+	/** The target end. */
+	target: Point;
+	/** The vertices between the ends, source → target. */
+	waypoints: Point[];
+	/** The curves between the vertices for a connector drawn curved (isConnectorDrawnCurved); null otherwise. */
+	curve: CurvedConnectorPath | null;
+};
+
+/**
  * Pure function that resolves both endpoints of a connector to actual coordinates. It handles
  * endpoint resolution and the outline adjustment for center anchors together. It takes the target
  * shapes individually rather than the whole objects map, so React component memoization stays effective.
@@ -114,7 +135,9 @@ export const readEndpointOwnerShape = (
  * endpoints aligned to them), otherwise the corners the router chose. Endpoint outline adjustment
  * aims toward the adjacent point (or the opposite endpoint if there is none). Everything but the
  * router's choice is resolved by the doc layer (resolveConnectorEnds,
- * resolveStoredConnectorWaypoints), which a headless consumer calls the same way.
+ * resolveStoredConnectorWaypoints, resolveCurvedConnectorPath), which a headless consumer calls
+ * the same way. A curved connector's waypoints are its stored vertices, the curve through them
+ * coming in `curve`.
  *
  * @param connectorState - The connector state to resolve. Carries both endpoints, routing, and manual points
  * @param sourceObj - The owner shape of the source endpoint. null/undefined if unreferenced (free endpoint) or not found
@@ -126,7 +149,7 @@ export const readEndpointOwnerShape = (
  * @param extraConnectPointsRegistry - Per-canvas ObjectExtraConnectPointsRegistry. When provided,
  *   an endpoint may name an anchor the shape's type declares itself (the brace's `tip`); omitted =
  *   such an endpoint degrades to the shape's center
- * @returns The resolved source / target points and intermediate waypoints, or null if resolution fails
+ * @returns The resolved source / target points, intermediate waypoints and the curve, or null if resolution fails
  */
 export const resolveConnectorPoints = (
 	connectorState: ConnectorState,
@@ -138,7 +161,7 @@ export const resolveConnectorPoints = (
 		ObjectExtraConnectPointsRegistry,
 		"get"
 	> | null,
-): { source: Point; target: Point; waypoints: Point[] } | null => {
+): ResolvedConnectorPath | null => {
 	const sourceShape = readEndpointOwnerShape(
 		sourceObj,
 		outlineRegistry,
@@ -163,7 +186,18 @@ export const resolveConnectorPoints = (
 		targetShape,
 	);
 	if (waypoints !== null) {
-		return { source: ends.source, target: ends.target, waypoints };
+		return {
+			source: ends.source,
+			target: ends.target,
+			waypoints,
+			curve: resolveCurvedConnectorPath(
+				connectorState,
+				ends,
+				waypoints,
+				sourceShape,
+				targetShape,
+			),
+		};
 	}
 
 	const path = resolveOrthogonalRoute(
@@ -180,11 +214,13 @@ export const resolveConnectorPoints = (
 		source: path[0],
 		target: path[path.length - 1],
 		waypoints: path.slice(1, -1),
+		curve: null,
 	};
 };
 
 /**
- * The drawn path of a resolved connector as one point list.
+ * The vertices of a resolved connector as one point list: where its handles sit and what its
+ * segment numbers index. For a connector not drawn curved this is also the line drawn.
  *
  * @param resolved - What {@link resolveConnectorPoints} returned, past its null check
  * @returns `source`, then the waypoints, then `target`, in world coordinates; a new array each call
@@ -194,3 +230,33 @@ export const listConnectorPathPoints = (resolved: {
 	target: Point;
 	waypoints: readonly Point[];
 }): Point[] => [resolved.source, ...resolved.waypoints, resolved.target];
+
+/**
+ * The line a resolved connector is drawn along as one point list: for a curved one its spans'
+ * flattened points joined, the point two spans share taken once; otherwise its vertices
+ * ({@link listConnectorPathPoints}). What the hit test, the label, the bounds and the culling read.
+ *
+ * @param resolved - What {@link resolveConnectorPoints} returned, past its null check
+ * @returns The points source → target in world coordinates; a new array each call
+ */
+export const listConnectorDrawnLinePoints = (
+	resolved: Pick<
+		ResolvedConnectorPath,
+		"source" | "target" | "waypoints" | "curve"
+	>,
+): Point[] => {
+	if (resolved.curve === null) {
+		return listConnectorPathPoints(resolved);
+	}
+	const points: Point[] = [];
+	resolved.curve.spanPoints.forEach((spanPoints, spanIndex) => {
+		for (
+			let pointIndex = spanIndex === 0 ? 0 : 1;
+			pointIndex < spanPoints.length;
+			pointIndex++
+		) {
+			points.push(spanPoints[pointIndex]);
+		}
+	});
+	return points;
+};

@@ -50,6 +50,19 @@ describe("writeRoutedConnector", () => {
 		},
 	);
 
+	it("keeps a curved connector curved with the new ends, no vertices and its label where it was", () => {
+		const connector = makeConnector("curved");
+		writeRoutedConnector(connector, source, target, [{ x: 9, y: 9 }], {
+			labelPosition: 0.8,
+			labelOffset: 3,
+		});
+		expect(connector.source).toBe(source);
+		expect(connector.target).toBe(target);
+		expect(connector.routing).toBe("curved");
+		expect(connector.points).toEqual([]);
+		expect(connector.label).toMatchObject({ position: 0.25, offset: 7 });
+	});
+
 	it("moves the label to the placement, its offset 0 when none is given", () => {
 		const connector = makeConnector();
 		writeRoutedConnector(connector, source, target, [], { labelPosition: 0.8 });

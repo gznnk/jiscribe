@@ -8,7 +8,7 @@ import { isConnectorState } from "../../states/objects/connector/ConnectorState"
 import { getFirstTextSlotId } from "../../states/objects/types/TextSlots";
 import type { CanvasControllerState } from "../CanvasTypes";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
-import { collectConnectorPoints } from "../utils/calcConnectorBoundingBox";
+import { collectConnectorDrawnLinePoints } from "../utils/calcConnectorBoundingBox";
 import { calcObjectsBoundingBox } from "../utils/calcObjectBoundingBox";
 import {
 	findObjectOverlaps,
@@ -81,7 +81,10 @@ export type CanvasMeasureHandle = {
 	 * The line a connector is actually drawn along: its endpoints as they landed
 	 * on the two silhouettes, with every bend the router chose in between. The
 	 * document stores neither — an endpoint is an anchor reference and an
-	 * orthogonal route is computed at draw time.
+	 * orthogonal route is computed at draw time. For a curved connector
+	 * (`routing: "curved"`) it is the curve approximated by points along it
+	 * (CURVED_CONNECTOR_SPAN_SUBDIVISIONS steps per pair of vertices), not its
+	 * vertices, which are the connector's own `points`.
 	 *
 	 * @param id - The connector to trace
 	 * @returns The path, source end first, or null for a missing object, one
@@ -159,7 +162,7 @@ export const useMeasureHandle = (
 				if (!object || !isConnectorState(object)) {
 					return null;
 				}
-				const path = collectConnectorPoints(
+				const path = collectConnectorDrawnLinePoints(
 					object,
 					objects,
 					registries.objectOutline,

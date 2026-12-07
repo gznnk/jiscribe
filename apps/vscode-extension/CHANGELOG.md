@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   routing row offer **Orthogonal, rounded** and **Straight, rounded**: the same
   line with its corners rounded. A self-loop now shows the menu too, offering the
   two right-angled shapes.
+- **Curved connectors.** The routing menu and the properties sidebar's routing
+  row offer **Curved**: a smooth curve through the line's vertices.
 
 ### Changed
 

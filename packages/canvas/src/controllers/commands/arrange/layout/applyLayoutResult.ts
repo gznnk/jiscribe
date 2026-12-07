@@ -14,7 +14,10 @@ import {
 	toBoxSidePosition,
 } from "@jiscribe/doc/rules/connector/convertEdgeAnchorRatio";
 import { listEdgeAnchoredEnds } from "@jiscribe/doc/rules/connector/listEdgeAnchoredEnds";
-import { routingAfterOrthogonalReroute } from "@jiscribe/doc/rules/connector/routingAfterOrthogonalReroute";
+import {
+	isLayoutRouteWritten,
+	routingAfterReroute,
+} from "@jiscribe/doc/rules/connector/routingAfterReroute";
 import {
 	type ConnectorUnderLabelText,
 	calcLabelTextLayoutMargin,
@@ -152,11 +155,11 @@ const toStoredAnchor = (
 
 /**
  * The connector with its route left to the engine: no corners, and no routing of its own
- * unless its corners were rounded (see routingAfterOrthogonalReroute).
+ * unless its corners were rounded or it is curved (see routingAfterReroute).
  */
 const clearRoute = (connector: ConnectorState): ConnectorState => {
 	const { routing: srcRouting, ...rest } = connector;
-	const routing = routingAfterOrthogonalReroute(srcRouting);
+	const routing = routingAfterReroute(srcRouting);
 	return (
 		routing === undefined
 			? { ...rest, points: [] }
@@ -258,7 +261,7 @@ const layOutGraph = (
 		}
 		const sourceKept = isOnDeclaredConnectPoint(connector.source);
 		const targetKept = isOnDeclaredConnectPoint(connector.target);
-		const keepsRoute = !(sourceKept || targetKept);
+		const keepsRoute = isLayoutRouteWritten(connector);
 		const label = readConnectorLabel(connector);
 		const sourceId = connector.source.owner?.id as string;
 		const targetId = connector.target.owner?.id as string;
@@ -456,7 +459,8 @@ const redrawContainerConnectors = (
  * Arrange each graph on its own and write the result: nodes moved to their new
  * places, container shapes moved (and resized when their geometry is a rect's) around
  * their members, every connector between arranged objects re-anchored on the facing
- * sides with a right-angled route, and self loops left to the engine. Each graph
+ * sides with a right-angled route (a curved one with no vertices, drawn as a curve
+ * between its new ends), and self loops left to the engine. Each graph
  * keeps the top-left its nodes and container shapes occupied together. A connector
  * routed through the caption of an end's owner is moved to just beneath that owner in
  * the stacking order (restackUnderLabelTexts). Group frames are not touched;

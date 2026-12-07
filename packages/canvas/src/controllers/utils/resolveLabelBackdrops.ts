@@ -20,7 +20,7 @@ import { isTransparentColor } from "../../foundation/color/isTransparentColor";
 import { isConnectorShiftedWithOwners } from "../../rendering/layers/content/MovePreview";
 import type { MovePreview } from "../../rendering/layers/content/MovePreview";
 import {
-	listConnectorPathPoints,
+	listConnectorDrawnLinePoints,
 	resolveConnectorPointsCached,
 	resolveEndpointOwner,
 } from "../../rendering/objects/connector/geometry/endpoints";
@@ -247,7 +247,7 @@ const resolveConnectorLabelCenter = (
 		return null;
 	}
 	const anchor = resolveConnectorLabelAnchor(
-		listConnectorPathPoints(resolved),
+		listConnectorDrawnLinePoints(resolved),
 		label,
 	);
 	if (anchor === null) {
