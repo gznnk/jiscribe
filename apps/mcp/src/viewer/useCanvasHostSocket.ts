@@ -6,9 +6,10 @@
 // from the handlers the page passes in.
 
 import type { AiCanvasOpOutcome } from "@jiscribe/ai-tools";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { fetchSession } from "./files";
+import { isConnectedToDocHost, type HostConnection } from "./hostConnection";
 import type { DocIdentity } from "./ownEcho";
 import type {
 	CanvasHostClientMessage,
@@ -18,6 +19,7 @@ import {
 	HEADLESS_VIEWER_QUERY,
 	isCanvasHostServerMessage,
 } from "../shared/canvasHostProtocol";
+import type { DroppedCanvasEdits } from "../shared/canvasMergeConflict";
 import { SESSION_TOKEN_QUERY_PARAM } from "../shared/fileApiRoute";
 import type { SessionApiResponse } from "../shared/hostActionsRoute";
 
@@ -96,7 +98,28 @@ export type CanvasHostSocketState = {
 	 * reconnects; a request made meanwhile fails and says so
 	 */
 	hostSession: SessionApiResponse | null;
+	/**
+	 * Tells the host which of a person's edits a merge dropped (see
+	 * SendEditsDropped). The same function for as long as the page is mounted
+	 */
+	sendEditsDropped: SendEditsDropped;
 };
+
+/**
+ * Tells the host of a person's edits a merge dropped, for get_changes to report.
+ * Sent only while the socket is up to the very host the merged document came
+ * from; otherwise nothing is sent, and it is not sent again later.
+ *
+ * @param identity The document the merge was made on: its relPath is the file
+ *   named, and its session token has to be that of the host connected now, or a
+ *   page that has moved to another host would record it against a file of the
+ *   same name there
+ * @param dropped What the merge named, already capped to MAX_DROPPED_EDITS
+ */
+export type SendEditsDropped = (
+	identity: DocIdentity,
+	dropped: DroppedCanvasEdits,
+) => void;
 
 /**
  * Keeps this page attached to the canvas host for as long as it is mounted.
@@ -105,8 +128,9 @@ export type CanvasHostSocketState = {
  *   (headless or a person's). The handlers are
  *   read at frame time, so they may be fresh objects on every render — the socket
  *   is not reconnected over them
- * @returns Whether the socket is up, and the session the host announced on the
- *   last connect (see CanvasHostSocketState)
+ * @returns Whether the socket is up, the session the host announced on the
+ *   last connect, and how to send what is not an answer to a frame (see
+ *   CanvasHostSocketState)
  */
 export function useCanvasHostSocket(
 	options: CanvasHostSocketOptions,
@@ -121,6 +145,26 @@ export function useCanvasHostSocket(
 	useEffect(() => {
 		optionsRef.current = options;
 	});
+	// Set and cleared with the socket, so the token beside it is always that
+	// socket's own (hostSession is not: it changes before the new socket exists
+	// and outlives a drop)
+	const connectionRef = useRef<HostConnection | null>(null);
+
+	const sendEditsDropped = useCallback<SendEditsDropped>(
+		(identity, dropped) => {
+			const connection = connectionRef.current;
+			if (connection === null || !isConnectedToDocHost(connection, identity)) {
+				return;
+			}
+			const message: CanvasHostClientMessage = {
+				type: "editsDropped",
+				relPath: identity.relPath,
+				dropped,
+			};
+			connection.socket.send(JSON.stringify(message));
+		},
+		[],
+	);
 
 	useEffect(() => {
 		const { isHeadlessWindow } = optionsRef.current;
@@ -128,7 +172,6 @@ export function useCanvasHostSocket(
 		let reconnectDelayMs = RECONNECT_BASE_DELAY_MS;
 		let reconnectTimer: number | null = null;
 		let giveUpTimer: number | null = null;
-		let socket: WebSocket | null = null;
 
 		const cancelGiveUp = (): void => {
 			if (giveUpTimer !== null) {
@@ -189,7 +232,7 @@ export function useCanvasHostSocket(
 			const openedSocket = new WebSocket(
 				`${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}/ws?${SESSION_TOKEN_QUERY_PARAM}=${encodeURIComponent(sessionToken)}${isHeadlessWindow ? `&${HEADLESS_VIEWER_QUERY}` : ""}`,
 			);
-			socket = openedSocket;
+			connectionRef.current = { socket: openedSocket, sessionToken };
 
 			openedSocket.addEventListener("open", () => {
 				if (isDisposed) {
@@ -265,8 +308,8 @@ export function useCanvasHostSocket(
 			openedSocket.addEventListener("close", () => {
 				// A socket whose close lands after the reconnect that replaced it must
 				// not clear the live one, which the cleanup would then leave open
-				if (socket === openedSocket) {
-					socket = null;
+				if (connectionRef.current?.socket === openedSocket) {
+					connectionRef.current = null;
 				}
 				if (isDisposed) {
 					return;
@@ -283,10 +326,10 @@ export function useCanvasHostSocket(
 			if (reconnectTimer !== null) {
 				window.clearTimeout(reconnectTimer);
 			}
-			socket?.close();
-			socket = null;
+			connectionRef.current?.socket.close();
+			connectionRef.current = null;
 		};
 	}, []);
 
-	return { isConnected, hostSession };
+	return { isConnected, hostSession, sendEditsDropped };
 }

@@ -11,6 +11,7 @@ export {
 	createEmptyCanvasDoc,
 	ensureCanvasFile,
 	formatParseResult,
+	IntroducedDiagnosticsError,
 	loadCanvasFile,
 	readCanvasFileText,
 	saveCanvasFile,
