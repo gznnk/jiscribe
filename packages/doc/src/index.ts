@@ -53,8 +53,10 @@ export {
 	isSameJsonFieldsExcept,
 	isSameJsonValue,
 } from "./rules/json/isSameJsonValue";
-// What changed from one document to another, object by object by id.
+// What changed from one document to another, object by object by id, and taking
+// such a change back off a document others may have edited since.
 export { diffCanvasDocs } from "./rules/diff/diffCanvasDocs";
+export { revertCanvasDocDiff } from "./rules/diff/revertCanvasDocDiff";
 export type {
 	CanvasDocDiff,
 	CanvasDocDiffContainerId,

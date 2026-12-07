@@ -11,8 +11,8 @@ they hold.
   handshake `instructions`. Its header comment is the authoritative list of the
   tool families. `src/index.ts` only wires stdio and shutdown.
 - `src/runtime.ts` — `createJiscribeMcpRuntime()`: what every session of the
-  process shares (the host, the path locks, the callBarrier, the undo history,
-  the change log, and `open_canvas` / `close_canvas` themselves). A server given
+  process shares (the host, the path locks, the callBarrier, the change log
+  undo reads too, and `open_canvas` / `close_canvas` themselves). A server given
   no runtime makes its own and folds it when its client leaves; given one, its
   owner folds it. `apps/desktop` builds one and shares it across its HTTP
   sessions, plugging its windows in through `launchViewer` /
@@ -77,7 +77,7 @@ they hold.
 
 - **Every `path` goes through `toCanvasFilePath`** (`@jiscribe/doc-tools/file`):
   absolute, a canvas extension, resolved through symlinks. Its result is the lock
-  key, the undo-history key and the path read and written. `add_ellipses` goes
+  key, the change-log key and the path read and written. `add_ellipses` goes
   through `applyDocOpToFile` as `addObjects`, so it shares the lock and undo.
 - **Calls on one file are serialised** (`pathLock.ts`, entered through
   `canvasFileLock.ts`, which also admits calls in arrival order while their
@@ -93,10 +93,17 @@ they hold.
   `atomicWrite.ts`). The lock only orders our own writers; the host's watch and
   outside editors read without it and must never see a half-written file.
 - **A read-only op writes nothing back**: `applyDocOpToFile` saves only if the
-  op called `replaceDoc`, so reads do not shake the viewer or consume undo
-  history.
-- **Undo history is per file** (capped at `MAX_HISTORY_FILES`, LRU) and can
-  only step back what the AI left as is.
+  op called `replaceDoc`, so reads do not shake the viewer or add a step to
+  undo.
+- **Undo reverts a change-log entry, not a snapshot**: the calling session's
+  newest tool write not undone yet (`planUndo`), taken back off the file as it
+  is now with `revertCanvasDocDiff`. It is refused, writing nothing, when a
+  later write by anyone else touched what that write touched (a person's edit
+  elsewhere does not stand in the way), and when the result would add a
+  finding (`IntroducedDiagnosticsError`); either way the write stays to be
+  tried again. Its depth is what the record still holds of the session's
+  writes, so `reset` and the caps end it. `applyCanvasOp`'s own history is a
+  throwaway per call.
 - **The change log (`canvasChangeLog.ts`) behind `get_changes` is observed
   under the file's lock only**: after a tool's load (anything changed since is
   an `outside` write), after its save (the written text parsed again, not the

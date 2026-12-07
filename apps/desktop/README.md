@@ -6,7 +6,8 @@ no tray, and the window shows nothing but the canvas viewer.
 Where `jiscribe-mcp` is a process an AI client starts over stdio, this app runs
 first and stays up. It serves the same tools over Streamable HTTP on
 `127.0.0.1`, and AI clients connect to it by URL. Every client that connects
-works on the same canvas: one host, one set of file locks, one undo history.
+works on the same canvas: one host, one set of file locks, one record of what
+changed in each file. `undo` takes back only the calling client's own writes.
 The viewer opens in the app's own window instead of a spawned browser, and
 `open_canvas` with `headless: true` opens a hidden window of the app's own.
 
