@@ -5,24 +5,7 @@ All notable changes to the Jiscribe extension are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Added
-
-- **Rounded connector corners.** The routing menu and the properties sidebar's
-  routing row offer **Orthogonal, rounded** and **Straight, rounded**: the same
-  line with its corners rounded. A self-loop now shows the menu too, offering the
-  two right-angled shapes.
-- **Curved connectors.** The routing menu and the properties sidebar's routing
-  row offer **Curved**: a smooth curve through the line's vertices.
-
-### Changed
-
-- **The context menu no longer offers auto layout or redrawing the lines.**
-  **Downward**, **Rightward** and **Redraw** stay in the properties
-  sidebar's **Tidy up** section.
-
-## [0.13.0] - 2026-12-07
+## [0.13.0] - 2026-12-08
 
 ### Security
 
@@ -33,14 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Auto layout, and redrawing the lines alone.** The new **Tidy up** section of
-  the properties sidebar (**Downward** / **Rightward**), and the context menu
-  (**Auto layout (top to bottom)** / **(left to right)**), arrange the shapes as
+  the properties sidebar (**Downward** / **Rightward**) arranges the shapes as
   a layered graph: the lines decide the layers, crossings
   are cut, and each line is re-attached to the sides that face each other with
   a right-angled route around what lies between. With a selection, the selected
   shapes are arranged as one graph; with nothing selected, each part of the
   drawing joined by lines is arranged in place. **Lines only › Redraw** in the
-  sidebar, and **Redraw lines only (shapes stay put)** in the context menu, reroute the lines
+  sidebar reroutes the lines
   without moving any shape. Each run is one undo step. The
   shapes that draw their text below the box (actor, server, package, envelope,
   queue, gear, lock, extract, cross, and the AWS, Azure and Google Cloud icons)
@@ -76,6 +58,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   library gains a clock (schedulers, cron jobs, timers), a lightning bolt
   (events, triggers, webhooks) and a robot head (AI agents and bots). Like the
   gear and the lock, each draws its label below it.
+
+- **Rounded connector corners.** The routing menu and the properties sidebar's
+  routing row offer **Orthogonal, rounded** and **Straight, rounded**: the same
+  line with its corners rounded. A self-loop now shows the menu too, offering the
+  two right-angled shapes.
+
+- **Curved connectors.** The routing menu and the properties sidebar's routing
+  row offer **Curved**: a smooth curve through the line's vertices.
 
 ### Changed
 

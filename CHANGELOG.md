@@ -13,81 +13,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ## [Unreleased]
 
-### Added
-
-- **`diffCanvasDocs` from `@jiscribe/doc`.** What changed from one document to
-  another, by object id at every depth: the objects added, removed, changed (with
-  the keys that differ), moved to another container, the containers whose members
-  were reordered, and the document fields that differ. It reads documents the
-  parser would refuse without throwing and needs no type table.
-- **`revertCanvasDocDiff` from `@jiscribe/doc`.** Takes a `diffCanvasDocs`
-  result back off the document it led to, keeping what others changed since in
-  objects the diff does not name. Groupings, ungroupings and objects moved
-  between containers come apart; a removed or moved object goes back to its
-  earlier position among the members there now. It throws when an object or a
-  container the diff names is not in the document.
-- **`IntroducedDiagnosticsError` from `@jiscribe/doc-tools/file`.** The
-  `CanvasFileError` `saveCanvasFile` throws when the edit would add a finding,
-  so a caller can answer that refusal apart from a failed write.
-- **`isSameJsonValue` and `isSameJsonFieldsExcept` from `@jiscribe/doc`.**
-  Whether two values hold the same JSON, key order aside, the latter with one
-  top-level key left out.
-- **Rounded connector corners: `routing` takes `"straightRounded"` and
-  `"orthogonalRounded"`.** Each takes the same path as `"straight"` /
-  `"orthogonal"` — the same vertices, the same meaning of `points`, the same
-  handles and hit bands — and draws the corners rounded (a quadratic curve
-  starting 8 units before each vertex, less where a segment is too short). Only
-  the visible line changes: it is a `<path>` instead of a `<polyline>`, while the
-  hit area, the arrowheads and the label still follow the sharp vertices. A
-  self-loop, drawn at right angles whatever `routing` says, is drawn rounded under
-  either rounded value. The canvas offers them as two more options of the
-  ObjectMenu's routing menu and the properties sidebar's routing row
-  (`setRoutingStraightRounded` / `setRoutingOrthogonalRounded`). A `.jis` file that uses one of
-  the two values, opened in an earlier version, has the value dropped on load
-  (as an unknown enum value) and the connector drawn with the default right
-  angles.
-- **Curved connectors: `routing` takes `"curved"`.** The line is drawn as a
-  smooth curve through its vertices (`points`), one cubic Bézier between each
-  pair: an end attached to a side or a connect point leaves square to it — to the
-  rotated side on a rotated shape — and a center or unattached end heads for the
-  next point. Vertices are edited as under `"straight"` (dragging the insert
-  handle, now at each span's length midpoint, adds one); the hit area, the label,
-  the bounds and `measure.connectorPath` follow the drawn curve. A self-loop
-  carrying it is drawn as a rounded right-angled loop. The canvas offers it as
-  the last option of the ObjectMenu's routing menu and the properties sidebar's
-  routing row (`setRoutingCurved`). A `.jis` file that uses it, opened in an
-  earlier version, has the value dropped on load and the connector drawn with the
-  default right angles.
-
-### Changed
-
-- **A self-loop now shows the routing menu, offering the two right-angled
-  shapes.** The ObjectMenu's routing menu and the properties sidebar's routing
-  row were hidden for a self-loop; they now offer orthogonal and rounded
-  orthogonal, lighting the one the loop is drawn with.
-- **Auto layout and `routeConnectors` keep rounded corners.** Laying a
-  connector again at right angles (`layoutObjects`, `routeConnectors`, the
-  canvas's auto layout commands) still drops its `routing`, except that a rounded
-  one becomes `"orthogonalRounded"` instead of losing its rounding, and a
-  `"curved"` one stays curved, its `points` cleared and its label left where it
-  was.
-- **The context menu no longer offers auto layout or redrawing the lines.**
-  `layoutTopToBottom`, `layoutLeftToRight` and `routeConnectors` stay in the
-  properties sidebar's Tidy up section.
-- **The doc-ops write a document the way the canvas saves it.** A single body
-  left empty, whether omitted at creation, given as `""` or emptied with
-  `setText` / `setTexts`, is written as no `text` field (its typography stays);
-  a connector with no waypoints as no `points` field (`connect`,
-  `updateConnector` given `[]`, `layoutObjects`, `routeConnectors`); and the
-  coordinates, sizes, vertices and waypoints they write are rounded to the
-  precision the canvas saves them at, angles rounded
-  (`normalizeDocRotation`), so 359.9999 is stored as no rotation. A canvas save
-  that leaves an object a doc-op wrote alone now writes it back unchanged. The
-  UML record's `record_set_compartments` rounds the height it fits the record
-  to the same way. Objects written before are left as they are until they are
-  next saved from the canvas.
-
-## [0.13.0] - 2026-12-07
+## [0.13.0] - 2026-12-08
 
 ### Security
 
@@ -314,7 +240,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   caption may reach past it). The algorithm is dagre's,
   wrapped in the new headless `@jiscribe/layout` package.
 - **Automatic layout from the canvas.** Two new commands, `layoutTopToBottom` and
-  `layoutLeftToRight`, run the same layout from the context menu and from a new
+  `layoutLeftToRight`, run the same layout from a new
   Tidy up section of the properties sidebar, which follows the Canvas section with
   nothing selected and the Arrange section for a selection; its heading is the new
   message `propertyPanelSectionTidyUp`, and a host whose `commands` leave out both
@@ -330,7 +256,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `isRectInside`, `calcFacingSides` and `createTakenEnds`.
 - **Redraw the lines only, from the canvas.** A new command, `routeConnectors`,
   runs the doc-op `routeConnectors` from the properties sidebar (a row of its own
-  after auto layout, in the Tidy up section) and the context menu. What it
+  after auto layout, in the Tidy up section). What it
   redraws is what the op's `ids` means: every connector with nothing selected; a
   selected connector, or the connectors joining the shapes the selection stands
   for. Shapes do not
@@ -598,6 +524,62 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   resolved (`resolveDocDefinitions`, `<Canvas plugins>`), so the group cannot be
   swapped out for a plugin's own definition. `readChildren` (`@jiscribe/doc`)
   reads an object's children by the declaration.
+
+- **`diffCanvasDocs` from `@jiscribe/doc`.** What changed from one document to
+  another, by object id at every depth: the objects added, removed, changed (with
+  the keys that differ), moved to another container, the containers whose members
+  were reordered, and the document fields that differ. It reads documents the
+  parser would refuse without throwing and needs no type table.
+
+- **`revertCanvasDocDiff` from `@jiscribe/doc`.** Takes a `diffCanvasDocs`
+  result back off the document it led to, keeping what others changed since in
+  objects the diff does not name. Groupings, ungroupings and objects moved
+  between containers come apart; a removed or moved object goes back to its
+  earlier position among the members there now. It throws when an object or a
+  container the diff names is not in the document.
+
+- **`IntroducedDiagnosticsError` from `@jiscribe/doc-tools/file`.** The
+  `CanvasFileError` `saveCanvasFile` throws when the edit would add a finding,
+  so a caller can answer that refusal apart from a failed write.
+
+- **`isSameJsonValue` and `isSameJsonFieldsExcept` from `@jiscribe/doc`.**
+  Whether two values hold the same JSON, key order aside, the latter with one
+  top-level key left out.
+
+- **Rounded connector corners: `routing` takes `"straightRounded"` and
+  `"orthogonalRounded"`.** Each takes the same path as `"straight"` /
+  `"orthogonal"` — the same vertices, the same meaning of `points`, the same
+  handles and hit bands — and draws the corners rounded (a quadratic curve
+  starting 8 units before each vertex, less where a segment is too short). Only
+  the visible line changes: it is a `<path>` instead of a `<polyline>`, while the
+  hit area, the arrowheads and the label still follow the sharp vertices. A
+  self-loop, drawn at right angles whatever `routing` says, is drawn rounded under
+  either rounded value. The canvas offers them as two more options of the
+  ObjectMenu's routing menu and the properties sidebar's routing row
+  (`setRoutingStraightRounded` / `setRoutingOrthogonalRounded`). A `.jis` file that uses one of
+  the two values, opened in an earlier version, has the value dropped on load
+  (as an unknown enum value) and the connector drawn with the default right
+  angles.
+
+- **Curved connectors: `routing` takes `"curved"`.** The line is drawn as a
+  smooth curve through its vertices (`points`), one cubic Bézier between each
+  pair: an end attached to a side or a connect point leaves square to it — to the
+  rotated side on a rotated shape — and a center or unattached end heads for the
+  next point. Vertices are edited as under `"straight"` (dragging the insert
+  handle, now at each span's length midpoint, adds one); the hit area, the label,
+  the bounds and `measure.connectorPath` follow the drawn curve. A self-loop
+  carrying it is drawn as a rounded right-angled loop. The canvas offers it as
+  the last option of the ObjectMenu's routing menu and the properties sidebar's
+  routing row (`setRoutingCurved`). A `.jis` file that uses it, opened in an
+  earlier version, has the value dropped on load and the connector drawn with the
+  default right angles.
+
+- **Auto layout and `routeConnectors` keep rounded and curved lines.** Laying
+  a connector again at right angles (`layoutObjects`, `routeConnectors`, the
+  canvas's auto layout commands) drops its `routing`, except that a rounded one
+  becomes `"orthogonalRounded"` instead of losing its rounding, and a
+  `"curved"` one stays curved, its `points` removed and its label left where it
+  was.
 
 ### Changed
 
@@ -1001,6 +983,24 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 - **A shape's outline is computed once per state, not per frame.** A connector
   redrawn while the shape at its other end stands still reuses that shape's
   outline, as do the connection anchors, hit testing and auto layout.
+
+- **A self-loop now shows the routing menu, offering the two right-angled
+  shapes.** The ObjectMenu's routing menu and the properties sidebar's routing
+  row were hidden for a self-loop; they now offer orthogonal and rounded
+  orthogonal, lighting the one the loop is drawn with.
+
+- **The doc-ops write a document the way the canvas saves it.** A single body
+  left empty, whether omitted at creation, given as `""` or emptied with
+  `setText` / `setTexts`, is written as no `text` field (its typography stays);
+  a connector with no waypoints as no `points` field (`connect`,
+  `updateConnector` given `[]`, `layoutObjects`, `routeConnectors`); and the
+  coordinates, sizes, vertices and waypoints they write are rounded to the
+  precision the canvas saves them at, angles rounded
+  (`normalizeDocRotation`), so 359.9999 is stored as no rotation. A canvas save
+  that leaves an object a doc-op wrote alone now writes it back unchanged. The
+  UML record's `record_set_compartments` rounds the height it fits the record
+  to the same way. Objects written before are left as they are until they are
+  next saved from the canvas.
 
 ### Removed
 

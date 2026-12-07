@@ -13,54 +13,7 @@ how it is registered. The canvas it draws on — the shapes, the styles, what a
 [engine's changelog](https://github.com/gznnk/jiscribe/blob/main/CHANGELOG.md)
 covers that.
 
-## [Unreleased]
-
-### Added
-
-- **`get_changes` tells the AI what changed in a file since it last asked.**
-  One entry per write, oldest first, saying who made it (a person in the
-  viewer, another session's tools, or another editor or program) and what it
-  changed: the objects added, removed and moved, and for each changed key its
-  value before and after (a long value cut short). A connector that only
-  followed a shape it is attached to is listed apart, and a person's edit the
-  viewer dropped because a tool changed the same object is named as dropped.
-  The session's own tool writes are only counted. Without `since` it reads on
-  from where this session last read; a `position` from a reply reads a range
-  again. It works with no viewer open. The record is kept in the server
-  process alone, so after a restart, or past what it keeps, the answer is that
-  it does not reach back, and the file has to be read again.
-  A person's save that leaves an object a tool wrote alone is not counted as
-  their change to it.
-- **Rounded connector corners.** `routing` in `connect_many` and
-  `update_connectors` takes `"straightRounded"` and `"orthogonalRounded"`: the
-  same path as `"straight"` and `"orthogonal"`, its corners drawn rounded. The
-  viewer offers them in the routing menu, a self-loop the right-angled two.
-- **Curved connectors.** `routing` in `connect_many` and `update_connectors`
-  takes `"curved"`: a smooth curve through the connector's `points`, leaving
-  each attached side square to it. `measure_connector_path` returns points along
-  the curve for one, and every result now notes that a curved line's points
-  are not its vertices, which are read from `points` (`get_object`). The viewer
-  offers it in the routing menu.
-
-### Changed
-
-- **The viewer's context menu no longer offers auto layout or redrawing the
-  lines.** **Downward**, **Rightward** and **Redraw** stay in the
-  properties sidebar's **Tidy up** section.
-- **`undo` goes through after a person edited something else.** It takes back
-  the session's own last change by reverting what that change did, object by
-  object, on the file as it is now, so a person's edits to other objects stay.
-  It is refused, changing nothing, only when someone has since changed what
-  that change touched (the same object, the order of a container it reordered,
-  a group it made or took something out of, a document setting it changed); the
-  refusal names each of them and who changed it. A connector that only
-  followed a shape a person moved does not stand in the way. It is also refused
-  when taking the change back would add to what `diagnose_canvas` reports, as
-  when a person has connected something to a shape the change added. Each
-  session takes back its own changes only, and as many of them as the change
-  record still holds.
-
-## [0.13.0] - 2026-12-07
+## [0.13.0] - 2026-12-08
 
 ### Security
 
@@ -108,10 +61,10 @@ covers that.
   ("sent … back to just beneath the shape whose caption each runs under").
 
 - **The viewer arranges the drawing and redraws its lines.** The new **Tidy
-  up** section of the properties sidebar, and the context menu, run the same
+  up** section of the properties sidebar runs the same
   layout as `layout_objects` (top to bottom or left to right) on the selection,
   or with nothing selected on each part of the drawing joined by lines, and
-  redraw the lines alone without moving a shape, as `route_connectors` does.
+  redraws the lines alone without moving a shape, as `route_connectors` does.
   Each run is one undo step.
 
 - **`set_style` and `add_objects` take `labelFill`**, the background painted
@@ -152,6 +105,33 @@ covers that.
   far from the end (`update_connectors`) or the shapes apart.
   `route_connectors` can leave such a bend in a narrow gap, so it is no fix by
   itself.
+
+- **`get_changes` tells the AI what changed in a file since it last asked.**
+  One entry per write, oldest first, saying who made it (a person in the
+  viewer, another session's tools, or another editor or program) and what it
+  changed: the objects added, removed and moved, and for each changed key its
+  value before and after (a long value cut short). A connector that only
+  followed a shape it is attached to is listed apart, and a person's edit the
+  viewer dropped because a tool changed the same object is named as dropped.
+  The session's own tool writes are only counted. Without `since` it reads on
+  from where this session last read; a `position` from a reply reads a range
+  again. It works with no viewer open. The record is kept in the server
+  process alone, so after a restart, or past what it keeps, the answer is that
+  it does not reach back, and the file has to be read again.
+  A person's save that leaves an object a tool wrote alone is not counted as
+  their change to it.
+
+- **Rounded connector corners.** `routing` in `connect_many` and
+  `update_connectors` takes `"straightRounded"` and `"orthogonalRounded"`: the
+  same path as `"straight"` and `"orthogonal"`, its corners drawn rounded. The
+  viewer offers them in the routing menu, a self-loop the right-angled two.
+
+- **Curved connectors.** `routing` in `connect_many` and `update_connectors`
+  takes `"curved"`: a smooth curve through the connector's `points`, leaving
+  each attached side square to it. `measure_connector_path` returns points along
+  the curve for one, and every result now notes that a curved line's points
+  are not its vertices, which are read from `points` (`get_object`). The viewer
+  offers it in the routing menu.
 
 ### Changed
 
@@ -257,6 +237,18 @@ covers that.
   answer comes from one open viewer window.
 - **`instructions` sends the AI to `get_interaction_status`** before it edits
   while a person may be at the viewer.
+- **`undo` goes through after a person edited something else.** It takes back
+  the session's own last change by reverting what that change did, object by
+  object, on the file as it is now, so a person's edits to other objects stay.
+  It is refused, changing nothing, only when someone has since changed what
+  that change touched (the same object, the order of a container it reordered,
+  a group it made or took something out of, a document setting it changed); the
+  refusal names each of them and who changed it. A connector that only
+  followed a shape a person moved does not stand in the way. It is also refused
+  when taking the change back would add to what `diagnose_canvas` reports, as
+  when a person has connected something to a shape the change added. Each
+  session takes back its own changes only, and as many of them as the change
+  record still holds.
 
 ### Removed
 
