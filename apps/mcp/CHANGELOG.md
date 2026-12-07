@@ -29,6 +29,8 @@ covers that.
   again. It works with no viewer open. The record is kept in the server
   process alone, so after a restart, or past what it keeps, the answer is that
   it does not reach back, and the file has to be read again.
+  A person's save that leaves an object a tool wrote alone is not counted as
+  their change to it.
 - **Rounded connector corners.** `routing` in `connect_many` and
   `update_connectors` takes `"straightRounded"` and `"orthogonalRounded"`: the
   same path as `"straight"` and `"orthogonal"`, its corners drawn rounded. The

@@ -53,6 +53,27 @@ describe("setRotation", () => {
 		expectValid(doc);
 	});
 
+	// Rounded as the canvas saves an angle (normalizeDocRotation), so a person's save
+	// that leaves the object alone writes back what the op wrote.
+	it.each([
+		[12.34567, 12.346],
+		[359.9999, undefined],
+		[-0.0001, undefined],
+	])(
+		"stores %s as %s, an angle rounding to a whole turn as none",
+		(rotation, stored) => {
+			const doc = emptyDoc();
+			docOps.addObject(doc, "rect", { x: 0, y: 0, rotation: 30 });
+
+			docOps.setRotation(doc, ["rect-1"], rotation);
+
+			expect(readObject(doc, "rect-1").rotation).toBe(stored);
+			expect("rotation" in readObject(doc, "rect-1")).toBe(
+				stored !== undefined,
+			);
+		},
+	);
+
 	it("leaves every object untouched when any id is missing", () => {
 		const doc = emptyDoc();
 		docOps.addObject(doc, "rect", { x: 0, y: 0 });
@@ -523,6 +544,35 @@ describe("setPoints", () => {
 			height: 30,
 		});
 		expectValid(doc);
+	});
+
+	it("rounds the vertices as the canvas saves them", () => {
+		const doc = emptyDoc();
+		docOps.addObject(doc, "polyline", { x: 0, y: 0 });
+		docOps.addObject(doc, "polyline", { x: 0, y: 100 });
+
+		docOps.setPoints(doc, "polyline-1", [
+			{ x: 0.123456, y: 0 },
+			{ x: 50, y: 50.000049 },
+		]);
+		docOps.setPointsMany(doc, [
+			{
+				id: "polyline-2",
+				points: [
+					{ x: 0, y: 100.123456 },
+					{ x: 33.333333, y: 100 },
+				],
+			},
+		]);
+
+		expect(readObject(doc, "polyline-1").points).toEqual([
+			{ x: 0.1235, y: 0 },
+			{ x: 50, y: 50 },
+		]);
+		expect(readObject(doc, "polyline-2").points).toEqual([
+			{ x: 0, y: 100.1235 },
+			{ x: 33.3333, y: 100 },
+		]);
 	});
 
 	it("copies the vertices, so the caller's array is not aliased into the doc", () => {

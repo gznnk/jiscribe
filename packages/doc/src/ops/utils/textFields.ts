@@ -1,11 +1,17 @@
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import { CONNECTOR_LABEL_TEXT_SLOT_ID } from "../../model/objects/connector/ConnectorDoc";
-import { isRichText } from "../../model/objects/types/text/RichText";
+import {
+	isRichText,
+	type RichText,
+} from "../../model/objects/types/text/RichText";
 import { isTextRows } from "../../model/objects/types/text/TextSlot";
 import { isSingleBodyText } from "../../model/objects/types/text/TextType";
 import { type DocDefinitions } from "../../plugin/DocDefinitions";
 import { isConnectorObject } from "../../rules/connector/isConnectorObject";
-import { richTextToPlain } from "../../rules/text/rich/richText";
+import {
+	isEmptyRichText,
+	richTextToPlain,
+} from "../../rules/text/rich/richText";
 import { DocOperationError } from "../errors";
 
 /** Slot objects of a `text: "slots"` doc, keyed by slot id. */
@@ -77,6 +83,42 @@ export const readTextField = (record: unknown): string => {
 	return isTextRows(content)
 		? content.map(richTextToPlain).join("\n")
 		: richTextToPlain(isRichText(content) ? content : "");
+};
+
+/**
+ * Store a single body the way the canvas saves it (mapTextStateToDoc): a body
+ * holding no character is no `text` key at all, the body's typography staying
+ * where it is.
+ *
+ * @param object - An object of a single-body type, mutated in place
+ * @param content - The new body; `""`, `[]` and runs holding no character all
+ *   remove the key
+ */
+export const writeBodyText = (
+	object: ObjectRecord,
+	content: RichText,
+): void => {
+	if (isEmptyRichText(content)) {
+		delete object.text;
+		return;
+	}
+	object.text = content;
+};
+
+/**
+ * A new object of a single-body type, spelled the way the canvas saves it: one whose
+ * body holds no character comes back as a copy without the `text` key (see
+ * {@link writeBodyText}), any other as itself. A copy rather than `delete`, so an
+ * object just built keeps the fast shape V8 gave it.
+ *
+ * @param object - An object of a single-body type that nothing else holds yet
+ */
+export const omitEmptyBodyText = (object: ObjectRecord): ObjectRecord => {
+	if (!isRichText(object.text) || !isEmptyRichText(object.text)) {
+		return object;
+	}
+	const { text: _emptyText, ...withoutText } = object;
+	return withoutText as ObjectRecord;
 };
 
 /**

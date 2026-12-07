@@ -74,6 +74,18 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 - **The context menu no longer offers auto layout or redrawing the lines.**
   `layoutTopToBottom`, `layoutLeftToRight` and `routeConnectors` stay in the
   properties sidebar's Tidy up section.
+- **The doc-ops write a document the way the canvas saves it.** A single body
+  left empty, whether omitted at creation, given as `""` or emptied with
+  `setText` / `setTexts`, is written as no `text` field (its typography stays);
+  a connector with no waypoints as no `points` field (`connect`,
+  `updateConnector` given `[]`, `layoutObjects`, `routeConnectors`); and the
+  coordinates, sizes, vertices and waypoints they write are rounded to the
+  precision the canvas saves them at, angles rounded
+  (`normalizeDocRotation`), so 359.9999 is stored as no rotation. A canvas save
+  that leaves an object a doc-op wrote alone now writes it back unchanged. The
+  UML record's `record_set_compartments` rounds the height it fits the record
+  to the same way. Objects written before are left as they are until they are
+  next saved from the canvas.
 
 ## [0.13.0] - 2026-12-07
 

@@ -24,6 +24,7 @@ import {
 	requireObject,
 	visitObjects,
 } from "./utils/objectAccess";
+import { writeDocPoints } from "./utils/polyFields";
 import { readConnectorLabelText } from "./utils/textFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
@@ -211,7 +212,6 @@ const buildConnector = (
 		type: "connector",
 		source,
 		target,
-		points: params.points !== undefined ? [...params.points] : [],
 		...(routing !== undefined ? { routing } : {}),
 		...(params.startArrow !== undefined
 			? { startArrow: params.startArrow }
@@ -234,6 +234,7 @@ const buildConnector = (
 				}
 			: {}),
 	};
+	writeDocPoints(connector, params.points ?? []);
 	return connector as unknown as ObjectDoc;
 };
 
@@ -573,7 +574,7 @@ const applyConnectorUpdate = ({
 	}
 
 	if (params.points !== undefined) {
-		connector.points = [...params.points];
+		writeDocPoints(connector, params.points);
 	}
 	if (params.startArrow !== undefined) {
 		connector.startArrow = params.startArrow;

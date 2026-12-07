@@ -1,3 +1,4 @@
+import type { Point } from "@jiscribe/geometry";
 import type {
 	LayoutEdgeAnchor,
 	LayoutGraphEdge,
@@ -8,6 +9,7 @@ import { buildEndpoint } from "./connectorEndpoints";
 import { measureLabelBox } from "./connectorLabelBox";
 import { readOwnerId } from "./layoutConnectorEnds";
 import type { ObjectLocation } from "./objectAccess";
+import { writeDocPoints } from "./polyFields";
 import type { ConnectorDoc } from "../../model/objects/connector/ConnectorDoc";
 import type { OwnedEndpointRef } from "../../model/objects/types/EndpointRef";
 import type { DocDefinitions } from "../../plugin/DocDefinitions";
@@ -61,24 +63,24 @@ export const buildRoutedEndpoint = (
  * ends: its vertices are emptied and its label left where it was, the route not being
  * what it is drawn along (isRouterPathDrawnAfterReroute).
  *
- * @param points - The corners in the form the op stores them; not written for a curved line
+ * @param points - The corners in the form the op stores them; none leaves the whole route to the engine (writeDocPoints), and none are written for a curved line
  * @param labelPlacement - Where the label goes, on the line where room was found for it and beside the line when the route is too short to hold it anywhere; undefined, or with no `labelPosition`, leaves the label where it is, as does a curved line
  */
 export const writeRoutedConnector = (
 	connector: ConnectorDoc,
 	source: ConnectorDoc["source"],
 	target: ConnectorDoc["target"],
-	points: ConnectorDoc["points"],
+	points: readonly Point[],
 	labelPlacement: Pick<RoutedEdge, "labelPosition" | "labelOffset"> | undefined,
 ): void => {
 	connector.source = source;
 	connector.target = target;
 	if (!isRouterPathDrawnAfterReroute(connector.routing)) {
-		connector.points = [];
+		writeDocPoints(connector, []);
 		writeRoutingAfterReroute(connector);
 		return;
 	}
-	connector.points = points;
+	writeDocPoints(connector, points);
 	if (
 		connector.label !== undefined &&
 		labelPlacement?.labelPosition !== undefined

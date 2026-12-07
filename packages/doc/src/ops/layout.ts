@@ -39,6 +39,7 @@ import {
 	visitObjects,
 } from "./utils/objectAccess";
 import { requireObjectBounds, translateObject } from "./utils/objectGeometry";
+import { writeDocPoints } from "./utils/polyFields";
 import {
 	buildConnectorGraphEdge,
 	buildRoutedEndpoint,
@@ -58,7 +59,6 @@ import {
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
 import { listEdgeAnchoredEnds } from "../rules/connector/listEdgeAnchoredEnds";
 import { isLayoutRouteWritten } from "../rules/connector/routingAfterReroute";
-import { roundDocCoordinate } from "../rules/rounding/roundDocNumbers";
 import { sortEdgesByEndOrder } from "../rules/stacking/sortEdgesByEndOrder";
 
 export type { LayoutDirection } from "@jiscribe/layout";
@@ -207,12 +207,6 @@ const writePlacements = (
 			Math.round(origin.y + bounds.y) - before.y,
 			definitions,
 		);
-		// A point shape's measured box differs from its stored corner by a float's tail;
-		// rounded as its mapper rounds it (see roundDocCoordinate).
-		if (definitions.get(object.type)?.features.geometry === "point") {
-			object.x = roundDocCoordinate(object.x as number);
-			object.y = roundDocCoordinate(object.y as number);
-		}
 	}
 	for (const { id, bounds } of laidOut.containers) {
 		const placed = placedById.get(id);
@@ -421,7 +415,7 @@ const redrawContainerConnectors = (
 					definitions,
 				);
 			}
-			connector.points = [];
+			writeDocPoints(connector, []);
 			writeRoutingAfterReroute(connector);
 			redrawnIds.push(connector.id);
 		},
@@ -541,7 +535,7 @@ export const layoutObjects = (
 	writePlacements(laidOut, nodes, containerShapes, origin, definitions);
 	// A self loop keeps its ends; its stored corners belong to where the owner was.
 	for (const connector of selfLoops) {
-		connector.points = [];
+		writeDocPoints(connector, []);
 		writeRoutingAfterReroute(connector);
 	}
 	const redrawnIds = redrawContainerConnectors(

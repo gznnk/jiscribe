@@ -1649,7 +1649,7 @@ describe("the batch operations", () => {
 			'set the text of 3 object(s): "rect-1" to "開始", "rect-2" cleared, slot "name" of "record-1" to "User"',
 		);
 		expect(rootObject(currentDoc(), "rect-1").text).toBe("開始");
-		expect(rootObject(currentDoc(), "rect-2").text).toBe("");
+		expect(rootObject(currentDoc(), "rect-2")).not.toHaveProperty("text");
 	});
 
 	it("writes not one object when a single setTexts entry is turned away", () => {
@@ -1667,7 +1667,7 @@ describe("the batch operations", () => {
 		expect(result.ok).toBe(false);
 		expect(result.text).toContain("entries[1]");
 		expect(replacedDocs).toHaveLength(replacedCountBeforeFailure);
-		expect(rootObject(currentDoc(), "rect-1").text).toBe("");
+		expect(rootObject(currentDoc(), "rect-1")).not.toHaveProperty("text");
 	});
 
 	it("re-attaches the ends of every entry in one go", () => {

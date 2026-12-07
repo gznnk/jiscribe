@@ -13,6 +13,7 @@ import {
 	type TransformedFrame,
 } from "@jiscribe/geometry";
 
+import { writeDocPoints } from "./polyFields";
 import { applyRotation } from "./transformFields";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import { GroupFeatures } from "../../model/objects/primitives/GroupDoc";
@@ -34,7 +35,7 @@ import {
 import {
 	normalizeDocRotation,
 	roundDocCoordinate,
-	roundDocPoints,
+	roundDocSize,
 } from "../../rules/rounding/roundDocNumbers";
 import { readChildren } from "../../rules/tree/readChildren";
 import { DocOperationError } from "../errors";
@@ -152,16 +153,15 @@ const placePointObjectCenter = (
 	size: Dimensions,
 ): void => {
 	const drawnTopLeft = calcPointDocDrawnTopLeft(center, size, object);
-	// Rounded, unlike the corner scaleObject's rect case writes: that one comes off a
-	// multiply, this one off an affine transform, whose float tail the doc would
-	// otherwise keep (same rule as createPointObjectFactory).
+	// Rounded as the type's mapper rounds it on save (roundDocNumbers).
 	object.x = roundDocCoordinate(drawnTopLeft.x);
 	object.y = roundDocCoordinate(drawnTopLeft.y);
 };
 
 /**
- * Shift an object by a delta, mutating it in place. A group moves with its children,
- * since the group itself stores no frame.
+ * Shift an object by a delta, mutating it in place, the coordinates it writes rounded
+ * as the canvas saves them (roundDocNumbers). A group moves with its children, since
+ * the group itself stores no frame.
  *
  * @param object - Mutated in place
  * @param deltaX - Px to add to every x coordinate; positive moves right
@@ -178,17 +178,17 @@ export const translateObject = (
 		// A point shape is placed by the same pair as a rect; only its size differs
 		case "point":
 		case "rect":
-			object.x = readNumber(object.x) + deltaX;
-			object.y = readNumber(object.y) + deltaY;
+			object.x = roundDocCoordinate(readNumber(object.x) + deltaX);
+			object.y = roundDocCoordinate(readNumber(object.y) + deltaY);
 			break;
 		case "ellipse":
-			object.cx = readNumber(object.cx) + deltaX;
-			object.cy = readNumber(object.cy) + deltaY;
+			object.cx = roundDocCoordinate(readNumber(object.cx) + deltaX);
+			object.cy = roundDocCoordinate(readNumber(object.cy) + deltaY);
 			break;
 		case "poly":
 			object.points = readPoints(object.points).map((point) => ({
-				x: point.x + deltaX,
-				y: point.y + deltaY,
+				x: roundDocCoordinate(point.x + deltaX),
+				y: roundDocCoordinate(point.y + deltaY),
 			}));
 			break;
 		case "none":
@@ -202,8 +202,9 @@ export const translateObject = (
 };
 
 /**
- * Scale an object about a fixed point, mutating it in place. Only geometry is scaled —
- * stroke width and font size are styling and stay as they are.
+ * Scale an object about a fixed point, mutating it in place, the geometry it writes
+ * rounded as the canvas saves it (roundDocNumbers). Only geometry is scaled — stroke
+ * width and font size are styling and stay as they are.
  *
  * A shape that states no `height` keeps stating none when `scaleY` is exactly 1, and
  * has the height it was drawn at written in otherwise: the scale is the caller stating
@@ -233,9 +234,13 @@ export const scaleObject = (
 		x: origin.x + (point.x - origin.x) * scaleX,
 		y: origin.y + (point.y - origin.y) * scaleY,
 	});
+	const scaleDocPoint = (point: Point): Point => ({
+		x: roundDocCoordinate(origin.x + (point.x - origin.x) * scaleX),
+		y: roundDocCoordinate(origin.y + (point.y - origin.y) * scaleY),
+	});
 	switch (geometryOf(object, definitions)) {
 		case "rect": {
-			const topLeft = scalePoint({
+			const topLeft = scaleDocPoint({
 				x: readNumber(object.x),
 				y: readNumber(object.y),
 			});
@@ -244,28 +249,28 @@ export const scaleObject = (
 			const height = readObjectHeight(object, definitions);
 			object.x = topLeft.x;
 			object.y = topLeft.y;
-			object.width = readNumber(object.width) * scaleX;
+			object.width = roundDocSize(readNumber(object.width) * scaleX);
 			// A change that leaves the vertical extent alone leaves a stated-no-height
 			// shape stating none: re-wrapping at the new width is what such a shape is
 			// for, so a width-only resize must not settle its height.
 			if (object.height !== undefined || scaleY !== 1) {
-				object.height = height * scaleY;
+				object.height = roundDocSize(height * scaleY);
 			}
 			break;
 		}
 		case "ellipse": {
-			const center = scalePoint({
+			const center = scaleDocPoint({
 				x: readNumber(object.cx),
 				y: readNumber(object.cy),
 			});
 			object.cx = center.x;
 			object.cy = center.y;
-			object.rx = readNumber(object.rx) * scaleX;
-			object.ry = readNumber(object.ry) * scaleY;
+			object.rx = roundDocSize(readNumber(object.rx) * scaleX);
+			object.ry = roundDocSize(readNumber(object.ry) * scaleY);
 			break;
 		}
 		case "poly":
-			object.points = readPoints(object.points).map(scalePoint);
+			object.points = readPoints(object.points).map(scaleDocPoint);
 			break;
 		case "point": {
 			// Its box is its content's, so only where the box sits scales. The centre is
@@ -353,20 +358,6 @@ const collectGroupFramePoints = (turns: readonly GroupMemberTurn[]): Point[] =>
 		}
 	});
 
-/** Round the fields {@link translateObject} writes for a rect or ellipse geometry. */
-const roundPlacement = (
-	object: ObjectRecord,
-	geometry: GeometryType | undefined,
-): void => {
-	if (geometry === "rect") {
-		object.x = roundDocCoordinate(readNumber(object.x));
-		object.y = roundDocCoordinate(readNumber(object.y));
-	} else if (geometry === "ellipse") {
-		object.cx = roundDocCoordinate(readNumber(object.cx));
-		object.cy = roundDocCoordinate(readNumber(object.cy));
-	}
-};
-
 /**
  * Turn a group's members by `delta` degrees about `centre`, mutating them in place, as
  * the canvas does when the group is turned (rotateChildren): each member's centre
@@ -397,7 +388,7 @@ const rotateGroupMembers = (
 			continue;
 		}
 		if (turn.kind === "poly") {
-			member.points = roundDocPoints(readPoints(member.points).map(orbit));
+			writeDocPoints(member, readPoints(member.points).map(orbit));
 			continue;
 		}
 		const { frame, geometry } = turn;
@@ -414,7 +405,6 @@ const rotateGroupMembers = (
 			newCentre.y - frame.cy,
 			definitions,
 		);
-		roundPlacement(member, geometry);
 	}
 };
 

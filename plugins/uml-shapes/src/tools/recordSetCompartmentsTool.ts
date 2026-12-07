@@ -1,3 +1,4 @@
+import { roundDocSize } from "@jiscribe/canvas-sdk/doc";
 import { defineObjectAiTool } from "@jiscribe/canvas-sdk/tools";
 import type { TextSlot } from "@jiscribe/doc";
 import { z } from "zod";
@@ -199,10 +200,14 @@ export const recordSetCompartmentsTool = defineObjectAiTool({
 			}
 		}
 
-		const contentHeight = calcRecordContentHeight({
-			width: record.width,
-			text: nextText as Record<string, TextSlot>,
-		});
+		// Rounded as the canvas saves a height (roundDocSize), so a person's save of
+		// the untouched record writes it back unchanged.
+		const contentHeight = roundDocSize(
+			calcRecordContentHeight({
+				width: record.width,
+				text: nextText as Record<string, TextSlot>,
+			}),
+		);
 		const presentSlotIds = listRecordPresentTextSlotIds(
 			nextText as Record<string, TextSlot>,
 		);

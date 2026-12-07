@@ -72,8 +72,8 @@ describe("layoutObjects", () => {
 				owner: { id: "rect-2" },
 				anchor: { kind: "edge", side: "top", t: 0.5 },
 			},
-			points: [],
 		});
+		expect("points" in readObject(doc, "rect-1")).toBe(false);
 		expect(readObject(doc, "connector-1").routing).toBeUndefined();
 	});
 
@@ -104,10 +104,10 @@ describe("layoutObjects", () => {
 		expect(readObject(doc, "connector-1")).toMatchObject({
 			source: { anchor: { kind: "edge", side: "bottom", t: 0.5 } },
 			target: { anchor: { kind: "edge", side: "top", t: 0.5 } },
-			points: [],
 			routing: "curved",
 			label: { text: "go", position: 0.2, offset: 12 },
 		});
+		expect("points" in readObject(doc, "connector-1")).toBe(false);
 	});
 
 	it("lays out left to right when asked", () => {
@@ -504,7 +504,7 @@ describe("layoutObjects with container shapes and declared connect points", () =
 			side: "bottom",
 		});
 		expect(redrawn.target.anchor.t).not.toBe(0.5);
-		expect(redrawn.points).toEqual([]);
+		expect("points" in redrawn).toBe(false);
 	});
 
 	it.each([
@@ -560,8 +560,8 @@ describe("layoutObjects with container shapes and declared connect points", () =
 		expect(readObject(doc, "connector-2")).toMatchObject({
 			source: { anchor: { kind: "connectPoint", id: "col:2:left" } },
 			target: { anchor: { kind: "edge" } },
-			points: [],
 		});
+		expect("points" in readObject(doc, "connector-2")).toBe(false);
 	});
 
 	it("moves a container whose geometry is not a rect's without resizing it", () => {
@@ -669,8 +669,8 @@ describe("layoutObjects with container shapes and declared connect points", () =
 		expect(readObject(doc, "connector-1")).toMatchObject({
 			source: { anchor: { kind: "connectPoint", id: "col:1:right" } },
 			target: { anchor: { kind: "edge", side: "left" } },
-			points: [],
 		});
+		expect("points" in readObject(doc, "connector-1")).toBe(false);
 	});
 
 	it("reroutes a self loop without touching its ends", () => {
@@ -697,8 +697,8 @@ describe("layoutObjects with container shapes and declared connect points", () =
 		expect(readObject(doc, "connector-2")).toMatchObject({
 			source: { anchor: { kind: "connectPoint", id: "rightCenter" } },
 			target: { anchor: { kind: "connectPoint", id: "bottomCenter" } },
-			points: [],
 		});
+		expect("points" in readObject(doc, "connector-2")).toBe(false);
 		expect(readObject(doc, "connector-2").routing).toBeUndefined();
 	});
 
@@ -723,10 +723,8 @@ describe("layoutObjects with container shapes and declared connect points", () =
 
 		regionDocOps.layoutObjects(doc, undefined);
 
-		expect(readObject(doc, "connector-2")).toMatchObject({
-			points: [],
-			routing: "curved",
-		});
+		expect("points" in readObject(doc, "connector-2")).toBe(false);
+		expect(readObject(doc, "connector-2").routing).toBe("curved");
 	});
 
 	it("keeps a rounded self loop rounded when it is rerouted", () => {
@@ -750,10 +748,8 @@ describe("layoutObjects with container shapes and declared connect points", () =
 
 		regionDocOps.layoutObjects(doc, undefined);
 
-		expect(readObject(doc, "connector-2")).toMatchObject({
-			points: [],
-			routing: "orthogonalRounded",
-		});
+		expect("points" in readObject(doc, "connector-2")).toBe(false);
+		expect(readObject(doc, "connector-2").routing).toBe("orthogonalRounded");
 	});
 
 	it("counts an object named together with its group once", () => {
@@ -931,7 +927,7 @@ describe("layoutObjects on shapes whose outline is not their box", () => {
 			drawnY(doc, target, { y: -30, height: 80 }),
 			6,
 		);
-		expect(readObject(doc, "connector-1").points).toEqual([]);
+		expect("points" in readObject(doc, "connector-1")).toBe(false);
 	});
 
 	it("centres a side's only end on a rotated cut-top shape's body, as on an unturned one", () => {
@@ -973,7 +969,7 @@ describe("layoutObjects on shapes whose outline is not their box", () => {
 			drawnY(doc, target, { y: -50, height: 100 }),
 			6,
 		);
-		expect(readObject(doc, "connector-1").points).toEqual([]);
+		expect("points" in readObject(doc, "connector-1")).toBe(false);
 	});
 
 	it("finds a free spot for a line from a container shape on the box, clear of a stored end", () => {
@@ -1128,10 +1124,8 @@ describe("layoutObjects on shapes hanging a caption below their box", () => {
 
 		expect(result.restackedConnectorIds).toEqual([]);
 		expect(rootIds(doc)).toEqual(["captioned-1", "captioned-2", "connector-1"]);
-		expect(readObject(doc, "connector-1")).toMatchObject({
-			points: [],
-			routing: "curved",
-		});
+		expect("points" in readObject(doc, "connector-1")).toBe(false);
+		expect(readObject(doc, "connector-1").routing).toBe("curved");
 	});
 
 	it("reads the edges in the shapes' order, so restacking leaves a second run nothing to change", () => {

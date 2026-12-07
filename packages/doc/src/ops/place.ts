@@ -20,6 +20,7 @@ import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import { GroupFeatures } from "../model/objects/primitives/GroupDoc";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
+import { roundDocSize } from "../rules/rounding/roundDocNumbers";
 import { supportsAutoHeight } from "../rules/text/block/supportsAutoHeight";
 import { readChildren } from "../rules/tree/readChildren";
 
@@ -235,7 +236,7 @@ const planResize = (
 const applyResize = (plan: ResizePlan, definitions: DocDefinitions): void => {
 	if (plan.kind === "blockWidth") {
 		if (plan.width !== undefined) {
-			plan.object.width = plan.width;
+			plan.object.width = roundDocSize(plan.width);
 		}
 		return;
 	}
@@ -449,7 +450,7 @@ export const setHeightMode = (
 		if (params.mode === "auto") {
 			delete object.height;
 		} else {
-			object.height = params.height;
+			object.height = roundDocSize(params.height);
 		}
 	}
 };

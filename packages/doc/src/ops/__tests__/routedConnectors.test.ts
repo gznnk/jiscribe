@@ -59,7 +59,7 @@ describe("writeRoutedConnector", () => {
 		expect(connector.source).toBe(source);
 		expect(connector.target).toBe(target);
 		expect(connector.routing).toBe("curved");
-		expect(connector.points).toEqual([]);
+		expect("points" in connector).toBe(false);
 		expect(connector.label).toMatchObject({ position: 0.25, offset: 7 });
 	});
 

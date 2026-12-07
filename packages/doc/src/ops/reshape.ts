@@ -13,7 +13,7 @@ import { requireRotationDegrees } from "./utils/transformFields";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import { GroupFeatures } from "../model/objects/primitives/GroupDoc";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
-import { requirePolyPoints } from "./utils/polyFields";
+import { requirePolyPoints, writeDocPoints } from "./utils/polyFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
 import { readChildren } from "../rules/tree/readChildren";
@@ -66,7 +66,7 @@ export const setPoints = (
 	definitions: DocDefinitions,
 ): void => {
 	const plan = planPoints(doc, id, points, definitions);
-	plan.object.points = plan.points;
+	writeDocPoints(plan.object, plan.points);
 };
 
 /** One shape's new vertices in a {@link setPointsMany} call. */
@@ -102,7 +102,7 @@ export const setPointsMany = (
 		}
 	});
 	for (const { object, points } of plans) {
-		object.points = points;
+		writeDocPoints(object, points);
 	}
 };
 

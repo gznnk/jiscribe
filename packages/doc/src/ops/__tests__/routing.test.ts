@@ -46,7 +46,7 @@ const connect = (doc: CanvasDoc, sourceId: string, targetId: string): string =>
 type StoredConnector = {
 	source: { owner?: { id: string }; anchor: { side?: string; t?: number } };
 	target: { owner?: { id: string }; anchor: { side?: string; t?: number } };
-	points: Point[];
+	points?: Point[];
 };
 
 const readConnector = (doc: CanvasDoc, id: string): StoredConnector =>
@@ -76,7 +76,7 @@ const pathOf = (doc: CanvasDoc, connectorId: string): Point[] => {
 	};
 	return [
 		endPoint(connector.source),
-		...connector.points,
+		...(connector.points ?? []),
 		endPoint(connector.target),
 	];
 };
@@ -136,9 +136,9 @@ describe("routeConnectors", () => {
 		expect(readObject(doc, "connector-1")).toMatchObject({
 			source: { anchor: { kind: "edge", side: "right", t: 0.5 } },
 			target: { anchor: { kind: "edge", side: "left", t: 0.5 } },
-			points: [],
 			routing: "curved",
 		});
+		expect("points" in readObject(doc, "connector-1")).toBe(false);
 		expect(readObject(doc, "connector-1").label).toEqual(labelBefore);
 		expectValid(doc);
 	});
@@ -175,8 +175,8 @@ describe("routeConnectors", () => {
 		expect(readObject(doc, "connector-1")).toMatchObject({
 			source: { anchor: { kind: "edge", side: "right", t: 0.5 } },
 			target: { anchor: { kind: "edge", side: "left", t: 0.5 } },
-			points: [],
 		});
+		expect("points" in readObject(doc, "connector-1")).toBe(false);
 		expect(readObject(doc, "connector-1").routing).toBeUndefined();
 		// Nothing else on the line, so the label moves to its middle.
 		expect(readObject(doc, "connector-1").label).toEqual({
@@ -281,7 +281,7 @@ describe("routeConnectors", () => {
 		routingDocOps.routeConnectors(doc, undefined);
 
 		const path = pathOf(doc, "connector-1");
-		expect(readConnector(doc, "connector-1").points).not.toEqual([]);
+		expect(readConnector(doc, "connector-1").points?.length).toBeGreaterThan(0);
 		expect(entersRect(path, { x: 270, y: -60, width: 20, height: 200 })).toBe(
 			false,
 		);
@@ -308,7 +308,7 @@ describe("routeConnectors", () => {
 			width: caption.height,
 			height: caption.width,
 		};
-		expect(readConnector(doc, "connector-1").points).not.toEqual([]);
+		expect(readConnector(doc, "connector-1").points?.length).toBeGreaterThan(0);
 		expect(entersRect(pathOf(doc, "connector-1"), turned)).toBe(false);
 	});
 
@@ -325,8 +325,8 @@ describe("routeConnectors", () => {
 		expect(readConnector(doc, "connector-1")).toMatchObject({
 			source: { anchor: { side: "right" } },
 			target: { anchor: { side: "left" } },
-			points: [],
 		});
+		expect("points" in readConnector(doc, "connector-1")).toBe(false);
 	});
 
 	it("keeps off a container's frame rather than run alongside it", () => {
@@ -345,7 +345,7 @@ describe("routeConnectors", () => {
 
 		routingDocOps.routeConnectors(doc, undefined);
 
-		expect(readConnector(doc, "connector-1").points).not.toEqual([]);
+		expect(readConnector(doc, "connector-1").points?.length).toBeGreaterThan(0);
 	});
 
 	it("lists the connectors kept for one reason in tree order", () => {
@@ -381,7 +381,7 @@ describe("routeConnectors", () => {
 
 		const { source, target, points } = readConnector(doc, "connector-1");
 		expect(points).toHaveLength(1);
-		const [corner] = points;
+		const [corner] = points ?? [];
 		// One corner meets both ends: it takes x from a top or bottom end, y from a side end.
 		const sourceVertical =
 			source.anchor.side === "top" || source.anchor.side === "bottom";
@@ -575,8 +575,8 @@ describe("routeConnectors", () => {
 		expect(readObject(doc, "connector-1")).toMatchObject({
 			source: { anchor: { side: "right" } },
 			target: { anchor: { side: "left" } },
-			points: [],
 		});
+		expect("points" in readObject(doc, "connector-1")).toBe(false);
 	});
 
 	it("moves a connector leaving through its source's caption to just beneath that shape, and changes nothing the second time", () => {
@@ -666,7 +666,7 @@ describe("routeConnectors across a container's title band", () => {
 
 		routingDocOps.routeConnectors(doc, undefined);
 
-		expect(readConnector(doc, "connector-1").points).not.toEqual([]);
+		expect(readConnector(doc, "connector-1").points?.length).toBeGreaterThan(0);
 		expect(entersRect(pathOf(doc, "connector-1"), REGION_TITLE_BAND)).toBe(
 			false,
 		);
@@ -741,8 +741,8 @@ describe("routeConnectors with an end on a container shape", () => {
 				owner: { id: "region-2" },
 				anchor: { kind: "edge", side: "left", t: 0.5 },
 			},
-			points: [],
 		});
+		expect("points" in readObject(doc, "connector-1")).toBe(false);
 	});
 
 	it("keeps a connector between it and a shape or container shape inside it as a container end", () => {

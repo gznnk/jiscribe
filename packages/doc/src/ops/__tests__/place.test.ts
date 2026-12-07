@@ -752,3 +752,126 @@ describe("resizeObjects: an object held by a type other than the group", () => {
 		).toThrow('col ("column") has no size of its own to set');
 	});
 });
+
+// The canvas saves geometry rounded (FrameMapper, PolyMapper, TextMapper), so a person's
+// save that leaves a moved or resized object alone writes back what the op wrote.
+describe("place: numbers rounded as the canvas saves them", () => {
+	/** A rect, an ellipse, a polygon and a label text, all on whole coordinates. */
+	const fourShapesDoc = (): CanvasDoc => {
+		const doc = emptyDoc();
+		docOps.addObject(doc, "rect", { x: 0, y: 0, width: 100, height: 50 });
+		docOps.addObject(doc, "ellipse", { x: 0, y: 100, width: 100, height: 50 });
+		docOps.addObject(doc, "polygon", {
+			x: 0,
+			y: 0,
+			points: [
+				{ x: 0, y: 200 },
+				{ x: 100, y: 200 },
+				{ x: 50, y: 300 },
+			],
+		});
+		docOps.addObject(doc, "text", { x: 0, y: 400, text: "label" });
+		return doc;
+	};
+
+	it("rounds every geometry a translation writes", () => {
+		const doc = fourShapesDoc();
+
+		docOps.translateObjects(
+			doc,
+			["rect-1", "ellipse-1", "polygon-1", "text-1"],
+			0.123456,
+			0.000049,
+		);
+
+		expect(readObject(doc, "rect-1")).toMatchObject({ x: 0.1235, y: 0 });
+		expect(readObject(doc, "ellipse-1")).toMatchObject({
+			cx: 50.1235,
+			cy: 125,
+		});
+		expect(readObject(doc, "polygon-1").points).toEqual([
+			{ x: 0.1235, y: 200 },
+			{ x: 100.1235, y: 200 },
+			{ x: 50.1235, y: 300 },
+		]);
+		expect(readObject(doc, "text-1")).toMatchObject({ x: 0.1235, y: 400 });
+		expectValid(doc);
+	});
+
+	it("rounds the corner setPositions writes", () => {
+		const doc = fourShapesDoc();
+
+		docOps.setPositions(doc, [{ id: "rect-1", x: 10.123456, y: 20.000049 }]);
+
+		expect(readObject(doc, "rect-1")).toMatchObject({ x: 10.1235, y: 20 });
+	});
+
+	it("rounds the extents a resize writes", () => {
+		const doc = fourShapesDoc();
+
+		docOps.resizeObjects(doc, [
+			{ id: "rect-1", width: 100.333333, height: 33.333333 },
+			{ id: "ellipse-1", width: 33.333333 },
+			{ id: "polygon-1", width: 33.333333 },
+		]);
+
+		expect(readObject(doc, "rect-1")).toMatchObject({
+			width: 100.3333,
+			height: 33.3333,
+		});
+		expect(readObject(doc, "ellipse-1")).toMatchObject({
+			cx: 16.6667,
+			rx: 16.6667,
+		});
+		expect(readObject(doc, "polygon-1").points).toEqual([
+			{ x: 0, y: 200 },
+			{ x: 33.3333, y: 200 },
+			{ x: 16.6667, y: 300 },
+		]);
+		expectValid(doc);
+	});
+
+	it("rounds the width a block text wraps in", () => {
+		const doc = emptyDoc();
+		const id = docOps.addObject(doc, "text", {
+			x: 10,
+			y: 20,
+			text: "body copy",
+			textLayout: "block",
+			width: 200,
+		});
+
+		docOps.resizeObject(doc, id, { width: 150.123456 });
+
+		expect(readObject(doc, id).width).toBe(150.1235);
+	});
+
+	it("rounds the height a fixed height mode writes", () => {
+		const doc = twoRects();
+
+		docOps.setHeightMode(doc, ["rect-1"], {
+			mode: "fixed",
+			height: 64.123456,
+		});
+
+		expect(readObject(doc, "rect-1").height).toBe(64.1235);
+	});
+
+	it("rounds where a distribution leaves each object", () => {
+		const doc = emptyDoc();
+		for (const x of [0, 50, 100]) {
+			docOps.addObject(doc, "rect", { x, y: 0, width: 10, height: 10 });
+		}
+
+		docOps.distributeObjects(
+			doc,
+			["rect-1", "rect-2", "rect-3"],
+			"horizontal",
+			10.333333,
+		);
+
+		expect(
+			["rect-1", "rect-2", "rect-3"].map((id) => readObject(doc, id).x),
+		).toEqual([0, 20.3333, 40.6667]);
+	});
+});

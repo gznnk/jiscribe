@@ -31,14 +31,14 @@ The top level must always have `version` / `root` (the array may be empty).
 - `rect` and every other box shape use `x`,`y` (top-left) + `width`,`height`. Two types differ: `ellipse` takes `cx`,`cy` (center) + `rx`,`ry` (radii), and `text` takes `x`,`y` alone.
 - Put `connector` in `root` (top level, mixed with the objects), and express its endpoints with `source` / `target` (EndpointRef).
 - A connector must have **at least one owned endpoint** (`source` or `target` referencing an object). Both endpoints `free` is invalid.
-- Leave `points` as an **empty array** `[]` unless a specific route matters. Empty lets the engine route the whole path, which is almost always what you want.
+- Leave `points` **out** unless a specific route matters. Without it the engine routes the whole path, which is almost always what you want.
 - Optional `routing`: the **shape of the segments**. Omitted ⇒ `"orthogonal"` (default) — right angles only. `"straight"` draws the segments at any angle. `"orthogonalRounded"` / `"straightRounded"` take the same path as `"orthogonal"` / `"straight"` with the corners drawn rounded. `"curved"` draws a smooth curve: an end on a side or a connect point leaves square to it, and the curve passes through every point in `points`. For flowchart-style wiring, just omit `routing`.
 - Non-empty `points` are the route's **vertices** — the corners the line bends at, in order. They become the whole path, so under `"orthogonal"` and `"orthogonalRounded"` **consecutive points must share x or y** (and so must the first/last point with its endpoint's axis); the engine no longer avoids anything.
-- A connector may **loop back to the same object** (`source` and `target` referencing the same `owner.id`) — useful for self-transitions in state machines. Point the two endpoints at different anchors (e.g. `topCenter` and `rightCenter`); with `points` `[]` it is drawn as a rectangular loop whatever `routing` says, its corners rounded when `routing` is a rounded value or `"curved"`, so leave `routing` omitted unless you want `"orthogonalRounded"`.
+- A connector may **loop back to the same object** (`source` and `target` referencing the same `owner.id`) — useful for self-transitions in state machines. Point the two endpoints at different anchors (e.g. `topCenter` and `rightCenter`); with no `points` it is drawn as a rectangular loop whatever `routing` says, its corners rounded when `routing` is a rounded value or `"curved"`, so leave `routing` omitted unless you want `"orthogonalRounded"`.
 
 **MUST NOT**
 
-- Do not put endpoint (start/end) coordinates in a connector's `points`. `points` holds only the intermediate vertices (usually empty).
+- Do not put endpoint (start/end) coordinates in a connector's `points`. `points` holds only the intermediate vertices (usually left out).
 - Do not attach a connector endpoint (`owner`) to a `polyline`, `polygon`, `group`, `svg`, or `connector`. Every box shape is connectable, and so is `text`; for those five non-connectable types, use a `free` endpoint to point near them.
 - Do not give a `group` `x`,`y`,`width`,`height`. Its position comes from its `children`.
 - Do not write a `group` with fewer than two `children`. Opening the file dissolves a group of one, its child taking its place, and drops an empty one, each with a warning.
@@ -295,7 +295,6 @@ missing are in "`image` — a picture file beside the `.jis`".
 		{
 			"id": "c1",
 			"type": "connector",
-			"points": [],
 			"source": {
 				"owner": { "id": "start" },
 				"anchor": { "kind": "connectPoint", "id": "rightCenter" }
@@ -311,7 +310,6 @@ missing are in "`image` — a picture file beside the `.jis`".
 		{
 			"id": "c2",
 			"type": "connector",
-			"points": [],
 			"source": {
 				"owner": { "id": "process" },
 				"anchor": { "kind": "connectPoint", "id": "rightCenter" }
@@ -384,7 +382,6 @@ missing are in "`image` — a picture file beside the `.jis`".
 		{
 			"id": "c1",
 			"type": "connector",
-			"points": [],
 			"source": {
 				"owner": { "id": "client" },
 				"anchor": { "kind": "connectPoint", "id": "bottomCenter" }
@@ -400,7 +397,6 @@ missing are in "`image` — a picture file beside the `.jis`".
 		{
 			"id": "c2",
 			"type": "connector",
-			"points": [],
 			"source": {
 				"owner": { "id": "api" },
 				"anchor": { "kind": "connectPoint", "id": "bottomCenter" }
@@ -422,7 +418,7 @@ missing are in "`image` — a picture file beside the `.jis`".
 - ❌ Putting a connector inside a group's `children` → ✅ keep connectors at the top level of `root`.
 - ❌ A connector with both endpoints `free` (no owner) → ✅ at least one endpoint must reference an object.
 - ❌ Attaching a connector endpoint (`owner`) to a `polyline`/`polygon`/`group`/`svg` → ✅ every box shape and `text` are connectable; use a `free` endpoint placed near the target instead.
-- ❌ Putting endpoint coordinates in a connector's `points` → ✅ `points: []`; endpoints go in `source`/`target`.
+- ❌ Putting endpoint coordinates in a connector's `points` → ✅ leave `points` out; endpoints go in `source`/`target`.
 - ❌ Putting a connector's edge label in a top-level `text` field → ✅ use a nested `label`: `"label": { "text": "Yes" }`.
 - ❌ Giving a `group` `x`/`y`/`width`/`height` → ✅ position it via the `children` coordinates.
 - ❌ Using `x`/`y`/`width`/`height` on an `ellipse` → ✅ use `cx`/`cy`/`rx`/`ry`.

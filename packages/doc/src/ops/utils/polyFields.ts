@@ -2,10 +2,11 @@ import type { Point } from "@jiscribe/geometry";
 
 import { isSemanticError } from "../../model/types/SemanticDiagnostic";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
+import { roundDocPoints } from "../../rules/rounding/roundDocNumbers";
 import { DocOperationError } from "../errors";
 
-// The vertex list `setPoints` and `addObject` both write, checked and copied here so
-// neither op restates the other's rules.
+// The vertex list every op writes, checked, copied and stored here so no op restates
+// another's rules.
 
 /** Below this no poly type has a shape at all, whatever its own validator asks for. */
 const MINIMUM_POLY_POINTS = 2;
@@ -66,4 +67,26 @@ export const requirePolyPoints = (
 		);
 	}
 	return copied;
+};
+
+/**
+ * Store a poly object's vertices the way the canvas saves them (PolyMapper): rounded
+ * to the persisted precision, and an empty list as no `points` key at all — the
+ * spelling of a connector the engine routes on its own.
+ *
+ * @param object - Mutated in place: a connector, polygon or polyline
+ * @param points - Vertices or waypoints in world coordinates, copied rather than
+ *   aliased; empty removes the key
+ */
+export const writeDocPoints = (
+	object: Record<string, unknown>,
+	points: readonly Point[],
+): void => {
+	if (points.length === 0) {
+		if ("points" in object) {
+			delete object.points;
+		}
+		return;
+	}
+	object.points = roundDocPoints(points);
 };

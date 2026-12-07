@@ -34,7 +34,7 @@ export const SPECIAL_TABLE_CELLS: Readonly<
 	},
 	connector: {
 		guideTypeCell: "`connector` (in `root`)",
-		guideGeometry: "`source`,`target`,`points:[]`",
+		guideGeometry: "`source`,`target` (`points` optional)",
 	},
 	// The two point-geometry types say what their size comes from, which the
 	// generic cell below cannot: one measures a body of text, the other a grid.

@@ -12,7 +12,7 @@ import { type AllocateId, createIdAllocator } from "./utils/ids";
 import type { ObjectRecord } from "../model/objects/base/ObjectRecord";
 import type { DocDefinitions } from "../plugin/DocDefinitions";
 import { requireValidObjectDoc } from "./utils/objectValidation";
-import { requirePolyPoints } from "./utils/polyFields";
+import { requirePolyPoints, writeDocPoints } from "./utils/polyFields";
 import {
 	ALL_STYLE_KEYS,
 	applicableStyleKeys,
@@ -20,6 +20,7 @@ import {
 	requestedStyleKeys,
 	type StyleParams,
 } from "./utils/styleFields";
+import { omitEmptyBodyText } from "./utils/textFields";
 import {
 	acceptsRotation,
 	applyRotation,
@@ -28,8 +29,14 @@ import {
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import type { TextLayout } from "../model/objects/types/text/TextLayout";
+import { isSingleBodyText } from "../model/objects/types/text/TextType";
 import type { ObjectDocDefinition } from "../plugin/ObjectDocDefinition";
 import { calcPointDocCenter } from "../rules/geometry/pointDocDrawnTopLeft";
+import { readNumber, readPoints } from "../rules/geometry/readGeometryFields";
+import {
+	roundDocCoordinate,
+	roundDocSize,
+} from "../rules/rounding/roundDocNumbers";
 import { supportsAutoHeight } from "../rules/text/block/supportsAutoHeight";
 
 /**
@@ -56,8 +63,9 @@ export type AddObjectParams = StyleParams & {
 	 */
 	height?: number;
 	/**
-	 * Body text; omitted leaves whatever text the factory defaults to. Refused by a type
-	 * holding no text at all (`features.text` unset: polygon, polyline, lucideIcon).
+	 * Body text; omitted leaves whatever text the factory defaults to. An empty body, given
+	 * or defaulted, is written as no `text` field at all, as the canvas saves one. Refused
+	 * by a type holding no text at all (`features.text` unset: polygon, polyline, lucideIcon).
 	 */
 	text?: string;
 	/**
@@ -251,6 +259,68 @@ const requireAppliedStyle = (
 };
 
 /**
+ * Round the geometry a created object stores as the canvas rounds it on save
+ * (FrameMapper, PolyMapper, TextMapper, TableMapper): a rect's corner and extent, an
+ * ellipse's centre and radii, a poly shape's vertices, and a point shape's corner plus
+ * the width a block text wraps in (isBlockLayoutText). A height left out, one that
+ * follows the text, stays out.
+ */
+const roundCreatedGeometry = (
+	created: ObjectRecord,
+	definition: ObjectDocDefinition,
+): void => {
+	switch (definition.features.geometry) {
+		case "rect":
+			created.x = roundDocCoordinate(readNumber(created.x));
+			created.y = roundDocCoordinate(readNumber(created.y));
+			created.width = roundDocSize(readNumber(created.width));
+			if (typeof created.height === "number") {
+				created.height = roundDocSize(created.height);
+			}
+			break;
+		case "ellipse":
+			created.cx = roundDocCoordinate(readNumber(created.cx));
+			created.cy = roundDocCoordinate(readNumber(created.cy));
+			created.rx = roundDocSize(readNumber(created.rx));
+			created.ry = roundDocSize(readNumber(created.ry));
+			break;
+		case "poly":
+			writeDocPoints(created, readPoints(created.points));
+			break;
+		case "point":
+			created.x = roundDocCoordinate(readNumber(created.x));
+			created.y = roundDocCoordinate(readNumber(created.y));
+			if (
+				typeof created.width === "number" &&
+				isBlockLayoutText(definition, created.textLayout)
+			) {
+				created.width = roundDocSize(created.width);
+			}
+			break;
+		default:
+			break;
+	}
+};
+
+/**
+ * Spell what the factory built the way the canvas saves it, so a person's save that
+ * leaves the object alone writes it back unchanged: the geometry rounded
+ * ({@link roundCreatedGeometry}) and an empty single body as no `text`
+ * (omitEmptyBodyText). Not in the factories: the canvas creates objects with them too.
+ *
+ * @returns `created` itself, or a copy of it when a key had to go
+ */
+const spellAsCanvasSaves = (
+	created: ObjectRecord,
+	definition: ObjectDocDefinition,
+): ObjectRecord => {
+	roundCreatedGeometry(created, definition);
+	return isSingleBodyText(definition.features.text)
+		? omitEmptyBodyText(created)
+		: created;
+};
+
+/**
  * Build the object `addObject` would push, id included, without touching the document.
  *
  * @param allocateId - Shared by every object of one op, so a staged one's id is never
@@ -402,6 +472,7 @@ const buildObject = (
 			type,
 		);
 	}
+	created = spellAsCanvasSaves(created as ObjectRecord, definition);
 
 	// Last, so it sees the finished object. The parameters above are each checked as
 	// they are applied, but `extraProps` is an open door: only the type knows which names it
@@ -423,7 +494,8 @@ const buildObject = (
  * correctly for both rect-like and ellipse-like shapes — otherwise this falls back to the
  * center-based `createDoc`. A point-geometry type is placed by the box measured from its
  * content, the position still being the top-left of it. The factory's UUID is replaced by
- * a `${type}-N` sequence.
+ * a `${type}-N` sequence. The geometry and the angle are stored rounded to the precision
+ * the canvas saves them at (roundDocNumbers).
  *
  * @param doc - Mutated in place: the created object is pushed onto `doc.root`
  * @param type - Object type name, which must be a key of `definitions` and carry a factory

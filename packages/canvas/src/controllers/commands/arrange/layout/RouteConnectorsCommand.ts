@@ -104,8 +104,7 @@ const executeRouteConnectors = (
 		},
 	);
 	// Compared after the vertex pass the reducer runs on every commit, and only over
-	// what the op wrote: that pass walks every connector, and the op stores `points: []`
-	// where the reference has no key.
+	// what the op wrote: that pass walks every connector.
 	const routed = reconcileConnectorVertices(
 		{
 			...state,
