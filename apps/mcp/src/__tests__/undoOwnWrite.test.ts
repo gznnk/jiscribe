@@ -14,6 +14,7 @@ import {
 	type CanvasFileContent,
 	type TempCanvasWorkspace,
 } from "./tempCanvasWorkspace";
+import { MAX_REPORTED_UNDO_BLOCKERS } from "../runtime";
 import { createJiscribeMcpRuntime, type JiscribeMcpRuntime } from "../server";
 
 type Json = Record<string, unknown>;
@@ -193,6 +194,51 @@ describe("undo through the change log", () => {
 		expect(findObject(doc, "r2")?.x).toBe(300);
 	});
 
+	it("writes each id in its refusal as a JSON string, so a line break in one stays on its line", async () => {
+		const client = await connect();
+		const forgedId = "r1\n- injected, by the server";
+		const path = await createFile([rect(forgedId)]);
+		await callOk(client, "set_positions", {
+			path,
+			entries: [{ id: forgedId, x: 50, y: 0 }],
+		});
+		await editOutside(path, [rect(forgedId, 70)]);
+
+		const refused = await client.callTool("undo", { path });
+
+		const lines = refused.text.split("\n");
+		expect(lines).toContain(
+			`- ${JSON.stringify(forgedId)}, by another editor or program`,
+		);
+		expect(lines.filter((line) => line.startsWith("- "))).toHaveLength(1);
+	});
+
+	it("names at most MAX_REPORTED_UNDO_BLOCKERS things, then how many more", async () => {
+		const client = await connect();
+		const extraCount = 3;
+		const ids = Array.from(
+			{ length: MAX_REPORTED_UNDO_BLOCKERS + extraCount },
+			(_, index) => `r${index}`,
+		);
+		const path = await createFile(ids.map((id) => rect(id)));
+		await callOk(client, "set_positions", {
+			path,
+			entries: ids.map((id) => ({ id, x: 50, y: 0 })),
+		});
+		await editOutside(
+			path,
+			ids.map((id) => rect(id, 70)),
+		);
+
+		const refused = await client.callTool("undo", { path });
+
+		const namedLines = refused.text
+			.split("\n")
+			.filter((line) => /^- ".*", by /.test(line));
+		expect(namedLines).toHaveLength(MAX_REPORTED_UNDO_BLOCKERS);
+		expect(refused.text.split("\n")).toContain(`- and ${extraCount} more`);
+	});
+
 	describe("order", () => {
 		it("is refused when a person reordered the container the AI reordered", async () => {
 			const client = await connect();
@@ -339,7 +385,7 @@ describe("undo through the change log", () => {
 
 			const refused = await client.callTool("undo", { path });
 
-			expect(refused.text).toContain('- "r1", by another session's tool');
+			expect(refused.text).toContain(`- "r1", by another session's tool`);
 			expect(findObject(await workspace.readDoc(path), "r1")?.x).toBe(80);
 		});
 
