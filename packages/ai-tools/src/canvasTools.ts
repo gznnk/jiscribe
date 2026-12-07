@@ -265,9 +265,13 @@ const labelPlacementSchema = {
 		),
 };
 
+/** What the two rounded routings are; drawing and changing a connector share it. */
+const ROUNDED_ROUTING_NOTE =
+	'"straightRounded" and "orthogonalRounded" take the same path as "straight" and "orthogonal" with the corners rounded.';
+
 /** What a connector's points are; drawing and changing a connector share it. */
 const CONNECTOR_POINTS_NOTE =
-	'Corners between the endpoints, source → target, any number; with routing "straight" the line runs exactly through them.';
+	'Corners between the endpoints, source → target, any number; with routing "straight" the line runs exactly through them, and "straightRounded" rounds each corner off just inside it.';
 
 /** The endpoints and options one connector is drawn with: one connect_many entry. */
 const connectorDrawSchema = {
@@ -310,7 +314,9 @@ const connectorDrawSchema = {
 	routing: z
 		.enum(ConnectorRoutings)
 		.optional()
-		.describe("Line shape; omit to derive it from the anchors."),
+		.describe(
+			`Line shape; omit to derive it from the anchors. ${ROUNDED_ROUTING_NOTE}`,
+		),
 	points: z
 		.array(pointSchema)
 		.optional()
@@ -348,7 +354,10 @@ const connectorChangeSchema = {
 		.optional()
 		.describe('Arrowhead at the target end; "None" removes it.'),
 	arrowScale: arrowScaleSchema,
-	routing: z.enum(ConnectorRoutings).optional().describe("Line shape."),
+	routing: z
+		.enum(ConnectorRoutings)
+		.optional()
+		.describe(`Line shape. ${ROUNDED_ROUTING_NOTE}`),
 	points: z
 		.array(pointSchema)
 		.optional()
@@ -706,7 +715,7 @@ export const createCanvasToolDescriptors = (
 		"connect_many",
 		[
 			'Join objects with connectors, many per call. Both anchors "center" give a straight line; edge anchors give an orthogonal route that keeps off shapes.',
-			'routing "straight" with points draws a free path through those corners. One end may be a bare point (sourcePoint / targetPoint), never both — that is a polyline.',
+			'routing "straight" with points draws a free path through those corners ("straightRounded" rounds them off). One end may be a bare point (sourcePoint / targetPoint), never both — that is a polyline.',
 			"Ends must already exist, so add objects in an earlier call; list_types says which types take an end. All or nothing: the error names the failing entry. Returns the connector ids in order; re-route with update_connectors.",
 		].join(" "),
 		{

@@ -147,7 +147,7 @@ export type CanvasMessageStrings = {
 	propertyPanelRowVertical: string;
 	/** Label of the row choosing which box a body's vertical alignment is measured against */
 	propertyPanelRowTextBasis: string;
-	/** Label of the row choosing a connector's line shape (orthogonal / straight) */
+	/** Label of the row choosing a connector's line shape (the RoutingMenu options) */
 	propertyPanelRowRouting: string;
 	/** Label of the row stating the selected object's name in the document */
 	propertyPanelRowName: string;
@@ -247,7 +247,9 @@ export type CanvasMessageStrings = {
 	menuFitWidthToText: string;
 	menuConnectorRouting: string;
 	menuRoutingOrthogonal: string;
+	menuRoutingOrthogonalRounded: string;
 	menuRoutingStraight: string;
+	menuRoutingStraightRounded: string;
 	menuStartArrow: string;
 	menuEndArrow: string;
 	menuSwapArrows: string;

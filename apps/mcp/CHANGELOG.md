@@ -29,6 +29,10 @@ covers that.
   again. It works with no viewer open. The record is kept in the server
   process alone, so after a restart, or past what it keeps, the answer is that
   it does not reach back, and the file has to be read again.
+- **Rounded connector corners.** `routing` in `connect_many` and
+  `update_connectors` takes `"straightRounded"` and `"orthogonalRounded"`: the
+  same path as `"straight"` and `"orthogonal"`, its corners drawn rounded. The
+  viewer offers them in the routing menu, a self-loop the right-angled two.
 
 ### Changed
 

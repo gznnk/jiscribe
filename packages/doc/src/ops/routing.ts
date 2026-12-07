@@ -363,7 +363,8 @@ const readKeptReason = (
  * place: each one's ends are moved to the sides and spots that give it the cheapest
  * right-angled route around every other shape, caption and container title band in
  * the document (routeEdgesAroundNodes), and its corners are written as `points`
- * (none when it runs straight); `routing` is dropped. An end on a container shape sits
+ * (none when it runs straight); `routing` is dropped unless its corners were rounded
+ * (see routingAfterOrthogonalReroute). An end on a container shape sits
  * on a side of the container's box and leaves outward, the route keeping out of the
  * container (`RoutableNode.isHollow`). The routes are drawn one by one in the order
  * of their ends in the stacking order (sortEdgesByEndOrder), each keeping off the ones

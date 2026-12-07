@@ -3,14 +3,16 @@ import { describe, expect, it } from "vitest";
 import type { ConnectorDoc } from "../../model/objects/connector/ConnectorDoc";
 import { writeRoutedConnector } from "../utils/routedConnectors";
 
-const makeConnector = (): ConnectorDoc =>
+const makeConnector = (
+	routing: ConnectorDoc["routing"] = "straight",
+): ConnectorDoc =>
 	({
 		id: "c1",
 		type: "connector",
 		source: { owner: { id: "old-source" }, anchor: { kind: "center" } },
 		target: { owner: { id: "old-target" }, anchor: { kind: "center" } },
 		points: [{ x: 1, y: 2 }],
-		routing: "straight",
+		routing,
 		label: { text: "yes", position: 0.25, offset: 7 },
 	}) as unknown as ConnectorDoc;
 
@@ -24,7 +26,7 @@ const target = {
 } as unknown as ConnectorDoc["target"];
 
 describe("writeRoutedConnector", () => {
-	it("writes the ends and corners and drops routing", () => {
+	it("writes the ends and corners and drops a routing that is not rounded", () => {
 		const connector = makeConnector();
 		writeRoutedConnector(
 			connector,
@@ -38,6 +40,15 @@ describe("writeRoutedConnector", () => {
 		expect(connector.points).toEqual([{ x: 9, y: 9 }]);
 		expect(connector).not.toHaveProperty("routing");
 	});
+
+	it.each(["straightRounded", "orthogonalRounded"] as const)(
+		"keeps the corners of a %s connector rounded",
+		(routing) => {
+			const connector = makeConnector(routing);
+			writeRoutedConnector(connector, source, target, [], undefined);
+			expect(connector.routing).toBe("orthogonalRounded");
+		},
+	);
 
 	it("moves the label to the placement, its offset 0 when none is given", () => {
 		const connector = makeConnector();

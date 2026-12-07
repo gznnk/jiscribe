@@ -43,6 +43,7 @@ import {
 	buildConnectorGraphEdge,
 	buildRoutedEndpoint,
 	writeRoutedConnector,
+	writeRoutingAfterOrthogonalReroute,
 } from "./utils/routedConnectors";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
@@ -431,7 +432,7 @@ const redrawContainerConnectors = (
 				);
 			}
 			connector.points = [];
-			delete connector.routing;
+			writeRoutingAfterOrthogonalReroute(connector);
 			redrawnIds.push(connector.id);
 		},
 		definitions,
@@ -551,7 +552,7 @@ export const layoutObjects = (
 	// A self loop keeps its ends; its stored corners belong to where the owner was.
 	for (const connector of selfLoops) {
 		connector.points = [];
-		delete connector.routing;
+		writeRoutingAfterOrthogonalReroute(connector);
 	}
 	const redrawnIds = redrawContainerConnectors(
 		doc,

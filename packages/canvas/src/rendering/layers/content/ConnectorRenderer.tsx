@@ -1,3 +1,4 @@
+import { isRoundedRouting } from "@jiscribe/doc/model/objects/types/ConnectorRouting";
 import { isFreeEndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
 import { isConnectorDrawnOrthogonal } from "@jiscribe/doc/rules/connector/isConnectorDrawnOrthogonal";
 import { memo, useMemo } from "react";
@@ -77,6 +78,7 @@ const ConnectorRendererComponent: React.FC<ConnectorRendererProps> = ({
 				startArrow={connectorState.startArrow}
 				endArrow={connectorState.endArrow}
 				arrowScale={connectorState.arrowScale}
+				roundedCorners={isRoundedRouting(connectorState.routing)}
 				disablePointerEvents={disablePointerEvents}
 			/>
 			{/* Drawn between the line and the label, so the label keeps the pointer over itself. */}

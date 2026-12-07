@@ -283,8 +283,6 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 				id: "arrowHead",
 				items: [{ type: "arrowHead" }],
 			},
-			// Self-loops are orthogonal-only, so RoutingMenu renders null.
-			// The resulting empty section is collapsed via ObjectMenuSection's `:empty`.
 			{
 				id: "routing",
 				items: [

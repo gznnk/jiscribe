@@ -40,4 +40,16 @@ describe("getSelectedRouting", () => {
 			}),
 		).toBe("orthogonal");
 	});
+
+	it.each(["straightRounded", "orthogonalRounded"])(
+		"routing is '%s' -> the same value",
+		(routing) => {
+			expect(
+				getSelectedRouting({
+					selection: selectionOf(["c"]),
+					objects: { c: connector("c", { routing }) },
+				}),
+			).toBe(routing);
+		},
+	);
 });

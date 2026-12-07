@@ -342,6 +342,19 @@ describe("layout commands", () => {
 		expect(selfLoop.target).toEqual(before.target);
 	});
 
+	it("keeps a rounded self loop rounded when its route goes back to the engine", () => {
+		const doc = buildKeptEndsDoc();
+		layoutDocOps.updateConnectors(doc, [
+			{ id: "connector-3", routing: "orthogonalRounded" },
+		]);
+
+		const result = runLayout(createState(doc));
+
+		const selfLoop = result.objects["connector-3"] as ConnectorState;
+		expect(selfLoop.points).toEqual([]);
+		expect(selfLoop.routing).toBe("orthogonalRounded");
+	});
+
 	it("moves a container whose geometry is not a rect's whole, keeping its size", () => {
 		const state = createState(buildOvalRegionDoc(), ["oval-1", "rect-3"]);
 
@@ -362,7 +375,7 @@ describe("layout commands", () => {
 		);
 	});
 
-	it("re-anchors a line between arranged objects on the facing sides and drops its routing", () => {
+	it("re-anchors a line between arranged objects on the facing sides and drops a routing that is not rounded", () => {
 		const result = runLayout(createState(buildChainDoc()));
 
 		const connector = result.objects["connector-1"] as ConnectorState;
@@ -375,6 +388,34 @@ describe("layout commands", () => {
 			anchor: { kind: "edge", side: "top", t: 0.5 },
 		});
 		expect(connector.routing).toBeUndefined();
+	});
+
+	it("keeps a rounded line's corners rounded on the right-angled route", () => {
+		const doc = buildChainDoc();
+		layoutDocOps.updateConnectors(doc, [
+			{ id: "connector-1", routing: "straightRounded" },
+		]);
+
+		const result = runLayout(createState(doc));
+
+		const connector = result.objects["connector-1"] as ConnectorState;
+		expect(connector.routing).toBe("orthogonalRounded");
+	});
+
+	it("keeps a rounded line on a container shape rounded when it is redrawn", () => {
+		const doc = buildRegionDoc();
+		layoutDocOps.updateConnectors(doc, [
+			{ id: "connector-2", routing: "straightRounded" },
+		]);
+
+		// rect-3 joins the arranged graph through a box inside the region.
+		layoutDocOps.connect(doc, { sourceId: "rect-3", targetId: "rect-1" });
+
+		const result = runLayout(createState(doc));
+
+		const connector = result.objects["connector-2"] as ConnectorState;
+		expect(connector.points).toEqual([]);
+		expect(connector.routing).toBe("orthogonalRounded");
 	});
 
 	describe("on shapes hanging a caption below their box", () => {

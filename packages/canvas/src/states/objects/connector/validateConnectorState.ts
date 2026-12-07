@@ -103,7 +103,7 @@ export const isValidConnectorTextState = (text: unknown): boolean => {
  * its slot, so the fields of one there would be dropped without a word.
  */
 const isValidConnectorExtras = (o: StateRecord): boolean =>
-	// routing is optional. When specified, only known values (straight | orthogonal) are allowed.
+	// routing is optional. When specified, only known values (ConnectorRoutings) are allowed.
 	(o.routing === undefined || isConnectorRouting(o.routing)) &&
 	isValidConnectorTextState(o.text) &&
 	!Object.prototype.hasOwnProperty.call(o, "label") &&

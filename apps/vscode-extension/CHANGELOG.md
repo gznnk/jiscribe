@@ -5,6 +5,15 @@ All notable changes to the Jiscribe extension are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Rounded connector corners.** The routing menu and the properties sidebar's
+  routing row offer **Orthogonal, rounded** and **Straight, rounded**: the same
+  line with its corners rounded. A self-loop now shows the menu too, offering the
+  two right-angled shapes.
+
 ## [0.13.0] - 2026-12-07
 
 ### Security

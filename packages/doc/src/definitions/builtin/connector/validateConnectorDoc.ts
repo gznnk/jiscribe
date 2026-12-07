@@ -1,6 +1,9 @@
 import { STROKE_WIDTH_MIN } from "../../../model/objects/base/StrokeStyleDoc";
 import type { ConnectorLabel } from "../../../model/objects/connector/ConnectorDoc";
-import { isConnectorRouting } from "../../../model/objects/types/ConnectorRouting";
+import {
+	ConnectorRoutings,
+	isConnectorRouting,
+} from "../../../model/objects/types/ConnectorRouting";
 import { isOwnedEndpointRef } from "../../../model/objects/types/EndpointRef";
 import { isStrokeDashType } from "../../../model/objects/types/StrokeDashType";
 import { isTextAlign } from "../../../model/objects/types/text/TextAlign";
@@ -142,7 +145,7 @@ export const validateConnectorDoc: ObjectDocValidator = (o, path) => [
 		? [
 				{
 					path: `${path}.routing`,
-					message: `connector.routing must be one of "straight" | "orthogonal".`,
+					message: `connector.routing must be one of ${ConnectorRoutings.map((routing) => `"${routing}"`).join(" | ")}.`,
 					severity: "error" as const,
 					...(typeof o.id === "string" ? { id: o.id } : {}),
 				},

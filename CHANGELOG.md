@@ -32,6 +32,31 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 - **`isSameJsonValue` and `isSameJsonFieldsExcept` from `@jiscribe/doc`.**
   Whether two values hold the same JSON, key order aside, the latter with one
   top-level key left out.
+- **Rounded connector corners: `routing` takes `"straightRounded"` and
+  `"orthogonalRounded"`.** Each takes the same path as `"straight"` /
+  `"orthogonal"` — the same vertices, the same meaning of `points`, the same
+  handles and hit bands — and draws the corners rounded (a quadratic curve
+  starting 8 units before each vertex, less where a segment is too short). Only
+  the visible line changes: it is a `<path>` instead of a `<polyline>`, while the
+  hit area, the arrowheads and the label still follow the sharp vertices. A
+  self-loop, drawn at right angles whatever `routing` says, is drawn rounded under
+  either rounded value. The canvas offers them as two more options of the
+  ObjectMenu's routing menu and the properties sidebar's routing row
+  (`setRoutingStraightRounded` / `setRoutingOrthogonalRounded`). A `.jis` file that uses one of
+  the two values, opened in an earlier version, has the value dropped on load
+  (as an unknown enum value) and the connector drawn with the default right
+  angles.
+
+### Changed
+
+- **A self-loop now shows the routing menu, offering the two right-angled
+  shapes.** The ObjectMenu's routing menu and the properties sidebar's routing
+  row were hidden for a self-loop; they now offer orthogonal and rounded
+  orthogonal, lighting the one the loop is drawn with.
+- **Auto layout and `routeConnectors` keep rounded corners.** Laying a
+  connector again at right angles (`layoutObjects`, `routeConnectors`, the
+  canvas's auto layout commands) still drops its `routing`, except that a rounded
+  one becomes `"orthogonalRounded"` instead of losing its rounding.
 
 ## [0.13.0] - 2026-12-07
 

@@ -93,6 +93,23 @@ const entersRect = (path: readonly Point[], rect: Rect): boolean =>
 	});
 
 describe("routeConnectors", () => {
+	it("keeps a rounded connector's corners rounded on the rerouted line", () => {
+		const doc = emptyDoc();
+		addRect(doc, 0, 0);
+		addRect(doc, 300, 0);
+		routingDocOps.connect(doc, {
+			sourceId: "rect-1",
+			targetId: "rect-2",
+			sourceAnchor: "topCenter",
+			targetAnchor: "bottomCenter",
+			routing: "straightRounded",
+		});
+
+		routingDocOps.routeConnectors(doc, undefined);
+
+		expect(readObject(doc, "connector-1").routing).toBe("orthogonalRounded");
+	});
+
 	it("re-anchors every connector onto the facing sides and drops its stored route", () => {
 		const doc = emptyDoc();
 		addRect(doc, 0, 0);

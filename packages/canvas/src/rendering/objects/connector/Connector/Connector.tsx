@@ -13,13 +13,21 @@ import type { Point } from "@jiscribe/geometry";
 import type React from "react";
 import { memo } from "react";
 
-import { ConnectorElement, ConnectorHitArea } from "./ConnectorStyled";
+import {
+	ConnectorElement,
+	ConnectorHitArea,
+	ConnectorRoundedElement,
+} from "./ConnectorStyled";
 import { Arrow } from "../../arrow";
 import { useObjectShapeStyleDefaultsRegistry } from "../../registry/ObjectShapeStyleDefaultsRegistryContext";
 import { formatPolygonPoints } from "../../utils/formatPolygonPoints";
+import { formatRoundedPolylinePath } from "../../utils/formatRoundedPolylinePath";
 import { getStrokeDasharray } from "../../utils/getStrokeDasharray";
 import { insetPolylineEnds } from "../../utils/insetPolylineEnds";
 import { resolveAutoColor } from "../../utils/resolveAutoColor";
+
+/** How far before and after each vertex a rounded connector starts its corner, in world units. */
+const CONNECTOR_CORNER_RADIUS = 8;
 
 type ConnectorProps = {
 	id: string;
@@ -32,6 +40,12 @@ type ConnectorProps = {
 	startArrow?: ArrowType;
 	endArrow?: ArrowType;
 	arrowScale?: number;
+	/**
+	 * Draws the visible line with rounded corners (a `<path>` instead of a `<polyline>`). Only the
+	 * visible line changes: the hit area, the arrowheads and everything placed on the line follow
+	 * the unrounded vertices. Omitted draws sharp corners.
+	 */
+	roundedCorners?: boolean;
 	disablePointerEvents?: boolean;
 };
 
@@ -45,6 +59,7 @@ const ConnectorComponent: React.FC<ConnectorProps> = ({
 	startArrow,
 	endArrow,
 	arrowScale,
+	roundedCorners = false,
 	disablePointerEvents = false,
 }) => {
 	// The component draws that one type, so the type is named here rather than
@@ -76,9 +91,17 @@ const ConnectorComponent: React.FC<ConnectorProps> = ({
 		calcArrowLineInset(startArrow, resolvedStrokeWidth, shapeStyle.arrowScale),
 		calcArrowLineInset(endArrow, resolvedStrokeWidth, shapeStyle.arrowScale),
 	);
-	const linePointsAttr = formatPolygonPoints(insetPoints);
 
 	const { startRadians, endRadians } = calcArrowHeadRadians(polyPoints);
+	const linePaint = {
+		strokeColor,
+		strokeAlpha: shapeStyle.strokeOpacity,
+		strokeWidth: resolvedStrokeWidth,
+		strokeDasharray: getStrokeDasharray(
+			shapeStyle.strokeDashType,
+			resolvedStrokeWidth,
+		),
+	};
 
 	return (
 		<>
@@ -89,16 +112,17 @@ const ConnectorComponent: React.FC<ConnectorProps> = ({
 				points={hitAreaPointsAttr}
 				disablePointerEvents={disablePointerEvents}
 			/>
-			<ConnectorElement
-				points={linePointsAttr}
-				strokeColor={strokeColor}
-				strokeAlpha={shapeStyle.strokeOpacity}
-				strokeWidth={resolvedStrokeWidth}
-				strokeDasharray={getStrokeDasharray(
-					shapeStyle.strokeDashType,
-					resolvedStrokeWidth,
-				)}
-			/>
+			{roundedCorners ? (
+				<ConnectorRoundedElement
+					d={formatRoundedPolylinePath(insetPoints, CONNECTOR_CORNER_RADIUS)}
+					{...linePaint}
+				/>
+			) : (
+				<ConnectorElement
+					points={formatPolygonPoints(insetPoints)}
+					{...linePaint}
+				/>
+			)}
 			{startArrow && startArrow !== "None" && (
 				<Arrow
 					type={startArrow}
@@ -136,5 +160,5 @@ const ConnectorComponent: React.FC<ConnectorProps> = ({
 	);
 };
 
-/** Renders a connector as a polyline with optional start/end arrows. */
+/** Renders a connector as a polyline, its corners optionally rounded, with optional start/end arrows. */
 export const Connector = memo(ConnectorComponent);

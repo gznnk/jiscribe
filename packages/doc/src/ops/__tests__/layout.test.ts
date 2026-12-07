@@ -77,6 +77,17 @@ describe("layoutObjects", () => {
 		expect(readObject(doc, "connector-1").routing).toBeUndefined();
 	});
 
+	it("keeps a rounded connector's corners rounded on the right-angled route", () => {
+		const doc = scatteredChain();
+		docOps.updateConnectors(doc, [
+			{ id: "connector-1", routing: "straightRounded" },
+		]);
+
+		docOps.layoutObjects(doc, undefined);
+
+		expect(readObject(doc, "connector-1").routing).toBe("orthogonalRounded");
+	});
+
 	it("lays out left to right when asked", () => {
 		const doc = scatteredChain();
 
@@ -474,6 +485,25 @@ describe("layoutObjects with container shapes and declared connect points", () =
 		expect(redrawn.points).toEqual([]);
 	});
 
+	it.each([
+		["straight", undefined],
+		["straightRounded", "orthogonalRounded"],
+	] as const)(
+		"redraws a %s connector on a container shape with routing %s",
+		(srcRouting, expected) => {
+			const doc = regionDoc();
+			regionDocOps.connect(doc, {
+				sourceId: "region-1",
+				targetId: "rect-3",
+				routing: srcRouting,
+			});
+
+			regionDocOps.layoutObjects(doc, undefined, { rankSpacing: 60 });
+
+			expect(readObject(doc, "connector-3").routing).toBe(expected);
+		},
+	);
+
 	it("keeps a declared connect point on a connector into a container shape", () => {
 		const doc = emptyDoc();
 		regionDocOps.addObject(doc, "region", {
@@ -645,6 +675,34 @@ describe("layoutObjects with container shapes and declared connect points", () =
 			source: { anchor: { kind: "connectPoint", id: "rightCenter" } },
 			target: { anchor: { kind: "connectPoint", id: "bottomCenter" } },
 			points: [],
+		});
+		expect(readObject(doc, "connector-2").routing).toBeUndefined();
+	});
+
+	it("keeps a rounded self loop rounded when it is rerouted", () => {
+		const doc = emptyDoc();
+		regionDocOps.addObject(doc, "rect", { x: 0, y: 0, width: 100, height: 50 });
+		regionDocOps.addObject(doc, "rect", {
+			x: 300,
+			y: 300,
+			width: 100,
+			height: 50,
+		});
+		regionDocOps.connect(doc, { sourceId: "rect-1", targetId: "rect-2" });
+		regionDocOps.connect(doc, {
+			sourceId: "rect-2",
+			targetId: "rect-2",
+			sourceAnchor: "rightCenter",
+			targetAnchor: "bottomCenter",
+			points: [{ x: 500, y: 500 }],
+			routing: "orthogonalRounded",
+		});
+
+		regionDocOps.layoutObjects(doc, undefined);
+
+		expect(readObject(doc, "connector-2")).toMatchObject({
+			points: [],
+			routing: "orthogonalRounded",
 		});
 	});
 

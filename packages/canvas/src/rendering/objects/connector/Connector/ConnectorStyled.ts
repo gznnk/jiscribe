@@ -47,12 +47,23 @@ export const ConnectorSegmentSlideHitArea = styled.rect<{
 	cursor: ${({ horizontal }) => (horizontal ? "ns-resize" : "ew-resize")};
 `;
 
-export const ConnectorElement = styled.polyline<StrokePaintProps>`
-	${strokePaint}
+const connectorLineStyle = `
 	pointer-events: none;
 	fill: none;
 
 	&:focus {
 		outline: none;
 	}
+`;
+
+/** The visible line through the vertices as they are. */
+export const ConnectorElement = styled.polyline<StrokePaintProps>`
+	${strokePaint}
+	${connectorLineStyle}
+`;
+
+/** The visible line with its corners rounded (formatRoundedPolylinePath). */
+export const ConnectorRoundedElement = styled.path<StrokePaintProps>`
+	${strokePaint}
+	${connectorLineStyle}
 `;
