@@ -53,7 +53,8 @@ Every path a tool takes is absolute and names a canvas file (`.jis`, or the
 longer `.jis.json` / `.jiscribe` / `.jiscribe.json`); anything else is refused,
 so a tool can never rewrite a file of another kind. The path is resolved
 through its symbolic links first: one file named two ways is one file to the
-lock and the undo history, a `.jis` that is a link is edited where it leads,
+lock and the record of its changes that `get_changes` and `undo` read, a
+`.jis` that is a link is edited where it leads,
 and a link to a file of another kind is refused. The one exception is an
 `image` shape's `src`, which is relative to the directory its `.jis` lives in
 and cannot climb out of it — so a drawing and the pictures it names travel
@@ -201,6 +202,8 @@ half the vitest suite cannot see: the file being drawn, a tool's write reaching
 the page, a person's edit reaching the file, a second file taking the page over,
 the edits buffered in the page being written out before another file goes up,
 an undo that stays with its own file across a switch to another directory,
+the AI's `undo` going through after a person dragged another shape, the drag
+kept,
 `capture_canvas` and `export_image` answered by the drawn canvas, and a write refused for a file
 that moved on. The hosts take the usual port (5190 upwards), so nothing else may
 be serving a canvas while it runs.

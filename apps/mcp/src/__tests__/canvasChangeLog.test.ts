@@ -8,6 +8,7 @@ import {
 	toChangePosition,
 	type CanvasChangeEntry,
 	type CanvasChangeLog,
+	type CanvasChangeWriter,
 	type CanvasWriteEntry,
 } from "../canvasChangeLog";
 
@@ -227,6 +228,46 @@ describe("createCanvasChangeLog", () => {
 		expect(changeLog.getPosition(pathOf(MAX_CHANGE_LOG_FILES))).not.toBeNull();
 	});
 
+	it("forgets a file holding no entry before one holding entries, past the cap on files", () => {
+		const changeLog = createCanvasChangeLog();
+		const pathOf = (index: number): string => `/workspace/${index}.jis.json`;
+		changeLog.observe(pathOf(0), docOf(), outside);
+		changeLog.observe(pathOf(0), docOf(rect("r1")), outside);
+		for (let index = 1; index < MAX_CHANGE_LOG_FILES; index += 1) {
+			changeLog.observe(pathOf(index), docOf(), outside);
+		}
+
+		changeLog.observe(pathOf(MAX_CHANGE_LOG_FILES), docOf(), outside);
+
+		// pathOf(0) is the least recently used, but holds an entry
+		expect(changeLog.getPosition(pathOf(0))).not.toBeNull();
+		expect(changeLog.getPosition(pathOf(1))).toBeNull();
+	});
+
+	it("keeps a file just observed when every other file holds entries, forgetting the least recently used of them", () => {
+		const changeLog = createCanvasChangeLog();
+		const pathOf = (index: number): string => `/workspace/${index}.jis.json`;
+		for (let index = 0; index < MAX_CHANGE_LOG_FILES; index += 1) {
+			changeLog.observe(pathOf(index), docOf(), outside);
+			changeLog.observe(pathOf(index), docOf(rect("r1")), outside);
+		}
+
+		changeLog.observe(pathOf(MAX_CHANGE_LOG_FILES), docOf(), outside);
+
+		expect(changeLog.getPosition(pathOf(MAX_CHANGE_LOG_FILES))).not.toBeNull();
+		expect(changeLog.getPosition(pathOf(0))).toBeNull();
+		expect(changeLog.getPosition(pathOf(1))).not.toBeNull();
+		// The new file goes on being recorded
+		changeLog.observe(pathOf(MAX_CHANGE_LOG_FILES), docOf(rect("r1")), {
+			kind: "tool",
+			sessionId: "s1",
+			isUndo: false,
+		});
+		expect(
+			changeLog.planUndo(pathOf(MAX_CHANGE_LOG_FILES), "s1"),
+		).toMatchObject({ kind: "ready", seq: 1 });
+	});
+
 	it("starts a new epoch after a reset, from the next document as its base", () => {
 		const changeLog = createCanvasChangeLog();
 		changeLog.observe(FILE_PATH, docOf(rect("r1")), outside);
@@ -329,5 +370,284 @@ describe("which connectors followed a shape", () => {
 				),
 			),
 		).toEqual([]);
+	});
+});
+
+describe("planUndo / markUndone", () => {
+	const ownWrite = {
+		kind: "tool",
+		sessionId: "s1",
+		isUndo: false,
+	} as const;
+	const otherSessionWrite = {
+		kind: "tool",
+		sessionId: "s2",
+		isUndo: false,
+	} as const;
+	const viewer = { kind: "viewer" } as const;
+
+	const group = (
+		id: string,
+		children: Record<string, unknown>[],
+	): Record<string, unknown> => ({ type: "group", id, children });
+
+	/** A change log holding `docs[0]` as the base and each later one as a write by its writer */
+	const logOf = (
+		base: CanvasDoc,
+		...writes: [CanvasDoc, CanvasChangeWriter][]
+	): CanvasChangeLog => {
+		const changeLog = createCanvasChangeLog();
+		changeLog.observe(FILE_PATH, base, outside);
+		for (const [doc, writer] of writes) {
+			changeLog.observe(FILE_PATH, doc, writer);
+		}
+		return changeLog;
+	};
+
+	it("answers none for a file with no record, or no write of the session's", () => {
+		expect(createCanvasChangeLog().planUndo(FILE_PATH, "s1")).toEqual({
+			kind: "none",
+		});
+		const changeLog = logOf(
+			docOf(),
+			[docOf(rect("r1")), viewer],
+			[docOf(rect("r1"), rect("r2")), otherSessionWrite],
+		);
+		expect(changeLog.planUndo(FILE_PATH, "s1")).toEqual({ kind: "none" });
+	});
+
+	it("takes the session's newest write not undone, then the one before it once marked", () => {
+		const changeLog = logOf(
+			docOf(),
+			[docOf(rect("r1")), ownWrite],
+			[docOf(rect("r1"), rect("r2")), ownWrite],
+		);
+
+		const first = changeLog.planUndo(FILE_PATH, "s1");
+		expect(first).toMatchObject({ kind: "ready", seq: 2 });
+		changeLog.observe(FILE_PATH, docOf(rect("r1")), {
+			...ownWrite,
+			isUndo: true,
+		});
+		changeLog.markUndone(FILE_PATH, 2);
+
+		expect(changeLog.planUndo(FILE_PATH, "s1")).toMatchObject({
+			kind: "ready",
+			seq: 1,
+		});
+		changeLog.markUndone(FILE_PATH, 1);
+		expect(changeLog.planUndo(FILE_PATH, "s1")).toEqual({ kind: "none" });
+	});
+
+	it("leaves the entry unmarked for a seq the record does not hold", () => {
+		const changeLog = logOf(docOf(), [docOf(rect("r1")), ownWrite]);
+
+		changeLog.markUndone(FILE_PATH, 99);
+		changeLog.markUndone("/workspace/other.jis.json", 1);
+
+		expect(changeLog.planUndo(FILE_PATH, "s1")).toMatchObject({
+			kind: "ready",
+			seq: 1,
+		});
+	});
+
+	it("is not blocked by an edit to another object", () => {
+		const changeLog = logOf(
+			docOf(rect("r1"), rect("r2")),
+			[docOf(rect("r1", 5), rect("r2")), ownWrite],
+			[docOf(rect("r1", 5), rect("r2", 9)), viewer],
+		);
+
+		expect(changeLog.planUndo(FILE_PATH, "s1").kind).toBe("ready");
+	});
+
+	it("is blocked by an edit to the same object, naming it once with the first writer", () => {
+		const changeLog = logOf(
+			docOf(rect("r1"), rect("r2")),
+			[docOf(rect("r1", 5), rect("r2", 5)), ownWrite],
+			[docOf(rect("r1", 6), rect("r2", 5)), otherSessionWrite],
+			[docOf(rect("r1", 7), rect("r2", 5)), viewer],
+		);
+
+		expect(changeLog.planUndo(FILE_PATH, "s1")).toEqual({
+			kind: "blocked",
+			blockers: [{ kind: "object", id: "r1", by: "tool" }],
+		});
+	});
+
+	it("does not count the session's own later writes", () => {
+		const changeLog = logOf(
+			docOf(rect("r1")),
+			[docOf(rect("r1", 5)), ownWrite],
+			[docOf(rect("r1", 6)), ownWrite],
+		);
+		changeLog.observe(FILE_PATH, docOf(rect("r1", 5)), {
+			...ownWrite,
+			isUndo: true,
+		});
+		changeLog.markUndone(FILE_PATH, 2);
+
+		expect(changeLog.planUndo(FILE_PATH, "s1")).toMatchObject({
+			kind: "ready",
+			seq: 1,
+		});
+	});
+
+	it("does not count the edits a merge dropped", () => {
+		const changeLog = logOf(docOf(rect("r1")), [
+			docOf(rect("r1", 5)),
+			ownWrite,
+		]);
+		changeLog.recordDroppedEdits(FILE_PATH, "all");
+
+		expect(changeLog.planUndo(FILE_PATH, "s1").kind).toBe("ready");
+	});
+
+	describe("a connector that followed a shape", () => {
+		const connector = (
+			points: { x: number; y: number }[],
+			stroke = "black",
+		): Record<string, unknown> => ({
+			type: "connector",
+			id: "c1",
+			stroke,
+			source: { owner: { id: "r1" } },
+			target: { owner: { id: "r2" } },
+			points,
+		});
+
+		it("is not counted as touched", () => {
+			const changeLog = logOf(
+				docOf(rect("r1"), rect("r2", 100), connector([{ x: 50, y: 5 }])),
+				[
+					docOf(
+						rect("r1"),
+						rect("r2", 100),
+						connector([{ x: 50, y: 5 }], "red"),
+					),
+					ownWrite,
+				],
+				[
+					docOf(
+						rect("r1", 20),
+						rect("r2", 100),
+						connector([{ x: 60, y: 5 }], "red"),
+					),
+					viewer,
+				],
+			);
+
+			expect(changeLog.planUndo(FILE_PATH, "s1").kind).toBe("ready");
+		});
+
+		it("is counted when the write to undo changed its points", () => {
+			const changeLog = logOf(
+				docOf(rect("r1"), rect("r2", 100), connector([{ x: 50, y: 5 }])),
+				[
+					docOf(rect("r1"), rect("r2", 100), connector([{ x: 55, y: 5 }])),
+					ownWrite,
+				],
+				[
+					docOf(rect("r1", 20), rect("r2", 100), connector([{ x: 60, y: 5 }])),
+					viewer,
+				],
+			);
+
+			expect(changeLog.planUndo(FILE_PATH, "s1")).toEqual({
+				kind: "blocked",
+				blockers: [{ kind: "object", id: "c1", by: "viewer" }],
+			});
+		});
+	});
+
+	describe("containers", () => {
+		it("is blocked by a reorder of a container the write reordered", () => {
+			const changeLog = logOf(
+				docOf(rect("r1"), rect("r2"), rect("r3")),
+				[docOf(rect("r2"), rect("r1"), rect("r3")), ownWrite],
+				[docOf(rect("r3"), rect("r2"), rect("r1")), viewer],
+			);
+
+			expect(changeLog.planUndo(FILE_PATH, "s1")).toEqual({
+				kind: "blocked",
+				blockers: [{ kind: "order", containerId: null, by: "viewer" }],
+			});
+		});
+
+		it("is blocked by a reorder of a container the write moved something out of", () => {
+			const changeLog = logOf(
+				docOf(group("g", [rect("r1"), rect("r2"), rect("r3")])),
+				[docOf(group("g", [rect("r2"), rect("r3")]), rect("r1")), ownWrite],
+				[docOf(group("g", [rect("r3"), rect("r2")]), rect("r1")), viewer],
+			);
+
+			expect(changeLog.planUndo(FILE_PATH, "s1")).toEqual({
+				kind: "blocked",
+				blockers: [{ kind: "order", containerId: "g", by: "viewer" }],
+			});
+		});
+
+		it("is not blocked by a reorder of a container where the write only changed or removed a member", () => {
+			const changeLog = logOf(
+				docOf(rect("r1"), rect("r2"), rect("r3")),
+				[docOf(rect("r1", 5), rect("r3")), ownWrite],
+				[docOf(rect("r3"), rect("r1", 5)), viewer],
+			);
+
+			expect(changeLog.planUndo(FILE_PATH, "s1").kind).toBe("ready");
+		});
+
+		it("is blocked by a member put into, taken out of or reordered in a container the write added", () => {
+			const base = docOf(rect("r1"), rect("r2"), rect("r3"));
+			const grouped = docOf(group("g", [rect("r1"), rect("r2")]), rect("r3"));
+			for (const laterDoc of [
+				docOf(group("g", [rect("r1"), rect("r2"), rect("r3")])),
+				docOf(group("g", [rect("r1")]), rect("r2"), rect("r3")),
+				docOf(group("g", [rect("r2"), rect("r1")]), rect("r3")),
+			]) {
+				const changeLog = logOf(base, [grouped, ownWrite], [laterDoc, viewer]);
+
+				expect(changeLog.planUndo(FILE_PATH, "s1")).toMatchObject({
+					kind: "blocked",
+					blockers: expect.arrayContaining([
+						{ kind: "object", id: "g", by: "viewer" },
+					]),
+				});
+			}
+		});
+
+		it("is blocked by the removal of a container the write took something out of", () => {
+			const changeLog = logOf(
+				docOf(group("g", [rect("r1"), rect("r2"), rect("r3")])),
+				[docOf(group("g", [rect("r2"), rect("r3")]), rect("r1")), ownWrite],
+				[docOf(rect("r2"), rect("r3"), rect("r1")), viewer],
+			);
+
+			expect(changeLog.planUndo(FILE_PATH, "s1")).toMatchObject({
+				kind: "blocked",
+				blockers: [{ kind: "object", id: "g", by: "viewer" }],
+			});
+		});
+	});
+
+	it("is blocked by a change to a document field the write changed, not another", () => {
+		const base = { ...docOf(rect("r1")), background: "#fff" } as CanvasDoc;
+		const written = { ...docOf(rect("r1")), background: "#000" } as CanvasDoc;
+		const touchedLog = logOf(
+			base,
+			[written, ownWrite],
+			[{ ...written, background: "#111" } as CanvasDoc, outside],
+		);
+		const untouchedLog = logOf(
+			base,
+			[written, ownWrite],
+			[{ ...written, view: { padding: 4 } } as CanvasDoc, outside],
+		);
+
+		expect(touchedLog.planUndo(FILE_PATH, "s1")).toEqual({
+			kind: "blocked",
+			blockers: [{ kind: "field", key: "background", by: "outside" }],
+		});
+		expect(untouchedLog.planUndo(FILE_PATH, "s1").kind).toBe("ready");
 	});
 });

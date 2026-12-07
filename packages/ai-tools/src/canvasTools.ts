@@ -1513,11 +1513,11 @@ export const createCanvasToolDescriptors = (
 
 	const undoTool = defineCanvasTool(
 		"undo",
-		"Take back your own last canvas change. Refused once the user has edited the canvas themselves; fix things forward then.",
+		"Take back your own last canvas change. Refused when someone else's edit since stands in the way; fix things forward then.",
 		{},
 		() => ({ kind: "undo" }),
-		// The AI's own snapshot history, kept by the host apart from the canvas undo
-		// stack so it can never reach a change the user made
+		// A history of the AI's own changes the host keeps, apart from the canvas
+		// undo stack, so it can never take back a change the user made
 		{ drives: ["agent"] },
 	);
 

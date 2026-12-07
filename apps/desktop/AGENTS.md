@@ -21,8 +21,9 @@ this file is the invariants behind it and why they hold.
   `jiscribe-mcp/server`, a subpath export that points at `src/server.ts` of the
   workspace package. It is not in `dist/`, so the published tarball's
   `publishConfig.exports` replaces it with `./package.json` alone.
-- One runtime per process (host, path locks, callBarrier, undo history), and an
-  `McpServer` per HTTP session over it. The windows are plugged in through the
+- One runtime per process (host, path locks, callBarrier, change log), and an
+  `McpServer` per HTTP session over it; undo takes back the calling session's
+  own writes only. The windows are plugged in through the
   runtime's `launchViewer` / `raiseVisibleViewer`.
 
 ## Windows and lifetime

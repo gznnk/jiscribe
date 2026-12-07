@@ -181,13 +181,13 @@ const SERVER_INSTRUCTIONS = [
 	"`open_canvas` puts a file in a viewer: a window the user watches and can edit by hand, or a window-less one with `headless: true`. The tools for capture, image export, camera, selection and on-screen measurement have nothing to work with until a viewer is connected, so call it first; everything else works without one. When the user may be editing in the viewer, read `get_interaction_status` before you edit.",
 	"`diagnose_canvas` is the only validation entry point. Give it a path and it reports what is wrong with the file, from what would stop it opening to what a reader cannot see; run it before telling the user a diagram is finished.",
 	"When the user may have edited a file in the viewer or elsewhere, `get_changes` returns what changed since you last asked, without reading the whole file again.",
-	"`undo` steps back through edits you made and keeps its history per file, so it cannot take back what a person changed in the viewer.",
+	"`undo` takes back your own last change to a file, even after a person has edited other things, unless someone has since changed what that change touched; it never takes back a person's change.",
 	"Call `read_drawing_guide` before you start drawing: `drawing` is what the canvas can hold and how to draw on it well, and `json-format` is for when you have decided to edit a .jis file directly instead of through these tools.",
 ].join("\n\n");
 
 export type JiscribeMcpServerOptions = {
 	/**
-	 * The host, locks and undo history the server's tools act through. Omitted,
+	 * The host, locks and change log the server's tools act through. Omitted,
 	 * the server makes one of its own and folds its host up when the client goes;
 	 * one passed in is left running then, being its owner's to close
 	 */

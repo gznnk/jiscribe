@@ -7,9 +7,11 @@
 // seen on every path. Every observation is made under the file's lock, so the
 // "before" of one write is the "after" of the one before it.
 //
-// For undoing a person's edits later (#378): a tool write that changed nothing
-// leaves no entry, and what reset and the caps throw away cannot be stepped back
-// over.
+// The undo tool takes a session's own write back from here (planUndo): the
+// entry's diff, reverted off the file as it is now, provided nobody else has
+// touched since what that write touched. A tool write that changed nothing
+// leaves no entry, so it is no step of undo, and what reset and the caps throw
+// away cannot be undone.
 
 import { randomBytes } from "node:crypto";
 
@@ -24,7 +26,11 @@ import type { DroppedCanvasEdits } from "./shared/canvasMergeConflict";
 /** How many entries a file keeps; past it the oldest go first */
 export const MAX_CHANGE_ENTRIES_PER_FILE = 200;
 
-/** How many files are kept at once; past it the one used least recently goes */
+/**
+ * How many files are kept at once. Past it a record holding no entry goes
+ * first, the one used least recently; only when every record holds one does the
+ * least recently used of all go
+ */
 export const MAX_CHANGE_LOG_FILES = 64;
 
 /** Who made one write */
@@ -58,6 +64,11 @@ export type CanvasWriteEntry = {
 	 * and an end's owner is changed or moved in the same diff
 	 */
 	followedIds: string[];
+	/**
+	 * Whether the undo tool has taken this write back. Only ever set on a tool
+	 * write; false when the entry is made
+	 */
+	isUndone: boolean;
 };
 
 /** A person's edits the viewer's merge dropped, the file winning over them */
@@ -88,6 +99,43 @@ export type CanvasChangeReadResult =
 	 * dropped by the cap, a position past the newest, or not a position at all
 	 */
 	| { kind: "unknown" };
+
+/** Who made a write that stands in the way of an undo */
+export type CanvasUndoBlockerWriter = CanvasChangeWriter["kind"];
+
+/**
+ * What a later write by someone else touched of what the write to undo touched,
+ * with who did it (the first such write's maker)
+ */
+export type CanvasUndoBlocker = (
+	| {
+			/**
+			 * An object the write added, removed, changed or moved; a container it
+			 * added whose members were since added, removed, moved or reordered; or
+			 * a container it took something out of, or reordered, that was since
+			 * removed
+			 */
+			kind: "object";
+			id: string;
+	  }
+	/** A container whose members the write reordered, or moved one in or out of, reordered since; null is the top level */
+	| { kind: "order"; containerId: string | null }
+	/** A document field the write changed, changed since */
+	| { kind: "field"; key: string }
+) & { by: CanvasUndoBlockerWriter };
+
+/** What planUndo found */
+export type CanvasUndoPlan =
+	/** No write of the session's is left to undo in the file's record */
+	| { kind: "none" }
+	/**
+	 * The session's newest write not undone yet was touched since by someone
+	 * else; `blockers` lists each thing touched once, objects first, then
+	 * orders, then fields
+	 */
+	| { kind: "blocked"; blockers: CanvasUndoBlocker[] }
+	/** `diff` is the write to take back, `seq` its entry's, for markUndone */
+	| { kind: "ready"; seq: number; diff: CanvasDocDiff };
 
 export type CanvasChangeLog = {
 	/**
@@ -140,6 +188,28 @@ export type CanvasChangeLog = {
 	 *   not written as `"<8 hex digits>-<seq>"` answers unknown
 	 */
 	readSince: (filePath: string, position: string) => CanvasChangeReadResult;
+	/**
+	 * Which write the undo tool would take back for a session, and whether it
+	 * may: the session's newest tool write in the file's record that is neither
+	 * an undo nor undone already, blocked when a later write by anyone other than
+	 * that session touched what it touched. A connector a later write only made
+	 * follow a shape (its followedIds) is not counted as touched, unless the
+	 * write to undo changed its `points`.
+	 *
+	 * @param filePath The file as toCanvasFilePath resolved it; one with no
+	 *   record answers none
+	 * @param sessionId The MCP session undoing. Its own later writes (undone
+	 *   ones and undo writes) are not counted as touching anything
+	 */
+	planUndo: (filePath: string, sessionId: string) => CanvasUndoPlan;
+	/**
+	 * Marks a write as taken back, so planUndo goes past it.
+	 *
+	 * @param filePath The file as toCanvasFilePath resolved it
+	 * @param seq The entry's, as planUndo gave it; one the record no longer holds
+	 *   (another epoch, dropped by the cap) is left alone
+	 */
+	markUndone: (filePath: string, seq: number) => void;
 };
 
 /** One file's record */
@@ -203,6 +273,178 @@ const findFollowedConnectorIds = (diff: CanvasDocDiff): string[] => {
 		.map(({ id }) => id);
 };
 
+const isWriteEntry = (entry: CanvasChangeEntry): entry is CanvasWriteEntry =>
+	"diff" in entry;
+
+/** The ids a later write's diff names, read once for every check against it */
+type LaterWriteIndex = {
+	by: CanvasUndoBlockerWriter;
+	/** Added, removed or moved */
+	placedIds: Set<string>;
+	changedIds: Set<string>;
+	followedIds: Set<string>;
+	removedIds: Set<string>;
+	/** The containers a member was added to, removed from or moved in or out of, or reordered in */
+	refilledContainerIds: Set<string | null>;
+	reorderedContainerIds: Set<string | null>;
+	fieldKeys: Set<string>;
+};
+
+const indexLaterWrite = (entry: CanvasWriteEntry): LaterWriteIndex => {
+	const { diff } = entry;
+	const reorderedContainerIds = new Set(
+		diff.reordered.map(({ containerId }) => containerId),
+	);
+	return {
+		by: entry.writer.kind,
+		placedIds: new Set([
+			...diff.added.map(({ id }) => id),
+			...diff.removed.map(({ id }) => id),
+			...diff.moved.map(({ id }) => id),
+		]),
+		changedIds: new Set(diff.changed.map(({ id }) => id)),
+		followedIds: new Set(entry.followedIds),
+		removedIds: new Set(diff.removed.map(({ id }) => id)),
+		refilledContainerIds: new Set([
+			...diff.added.map(({ parentId }) => parentId),
+			...diff.removed.map(({ parentId }) => parentId),
+			...diff.moved.flatMap(({ beforeParentId, afterParentId }) => [
+				beforeParentId,
+				afterParentId,
+			]),
+			...reorderedContainerIds,
+		]),
+		reorderedContainerIds,
+		fieldKeys: new Set(diff.fields.map(({ key }) => key)),
+	};
+};
+
+type UndoTarget =
+	| { kind: "object"; id: string }
+	| { kind: "order"; containerId: string | null }
+	| { kind: "field"; key: string };
+
+/**
+ * What a write touched, each thing once with what counts as touching it again,
+ * in the order planUndo reports them: objects, then orders, then fields
+ */
+const listUndoTargets = (
+	diff: CanvasDocDiff,
+): {
+	target: UndoTarget;
+	isTouchedBy: (later: LaterWriteIndex) => boolean;
+}[] => {
+	const checksByKey = new Map<
+		string,
+		{ target: UndoTarget; checks: ((later: LaterWriteIndex) => boolean)[] }
+	>();
+	const addCheck = (
+		key: string,
+		target: UndoTarget,
+		check: (later: LaterWriteIndex) => boolean,
+	): void => {
+		const existing = checksByKey.get(key);
+		if (existing === undefined) {
+			checksByKey.set(key, { target, checks: [check] });
+		} else {
+			existing.checks.push(check);
+		}
+	};
+
+	const pointsChangedIds = new Set(
+		diff.changed
+			.filter(({ keys }) => keys.includes("points"))
+			.map(({ id }) => id),
+	);
+	const addObjectCheck = (
+		id: string,
+		check: (later: LaterWriteIndex) => boolean,
+	): void => addCheck(`object:${id}`, { kind: "object", id }, check);
+	const isObjectTouched =
+		(id: string) =>
+		(later: LaterWriteIndex): boolean =>
+			later.placedIds.has(id) ||
+			(later.changedIds.has(id) &&
+				(!later.followedIds.has(id) || pointsChangedIds.has(id)));
+
+	for (const { id } of diff.added) {
+		addObjectCheck(id, isObjectTouched(id));
+		addObjectCheck(id, (later) => later.refilledContainerIds.has(id));
+	}
+	for (const { id } of [...diff.changed, ...diff.moved, ...diff.removed]) {
+		addObjectCheck(id, isObjectTouched(id));
+	}
+	const destinationIds = [
+		...diff.removed.map(({ parentId }) => parentId),
+		...diff.moved.map(({ beforeParentId }) => beforeParentId),
+		...diff.reordered.map(({ containerId }) => containerId),
+	];
+	for (const containerId of destinationIds) {
+		if (containerId !== null) {
+			addObjectCheck(containerId, (later) => later.removedIds.has(containerId));
+		}
+	}
+
+	const orderedContainerIds = [
+		...diff.reordered.map(({ containerId }) => containerId),
+		...diff.moved.flatMap(({ beforeParentId, afterParentId }) => [
+			beforeParentId,
+			afterParentId,
+		]),
+	];
+	for (const containerId of orderedContainerIds) {
+		addCheck(
+			`order:${String(containerId)}`,
+			{ kind: "order", containerId },
+			(later) => later.reorderedContainerIds.has(containerId),
+		);
+	}
+
+	for (const { key } of diff.fields) {
+		addCheck(`field:${key}`, { kind: "field", key }, (later) =>
+			later.fieldKeys.has(key),
+		);
+	}
+
+	return [...checksByKey.values()].map(({ target, checks }) => ({
+		target,
+		isTouchedBy: (later) => checks.some((check) => check(later)),
+	}));
+};
+
+/** planUndo on one file's entries (see CanvasChangeLog's planUndo) */
+const planUndoInEntries = (
+	entries: readonly CanvasChangeEntry[],
+	sessionId: string,
+): CanvasUndoPlan => {
+	const isOwnWrite = (entry: CanvasWriteEntry): boolean =>
+		entry.writer.kind === "tool" && entry.writer.sessionId === sessionId;
+	const writeEntries = entries.filter(isWriteEntry);
+	const undoEntry = writeEntries.findLast(
+		(entry) =>
+			isOwnWrite(entry) &&
+			entry.writer.kind === "tool" &&
+			!entry.writer.isUndo &&
+			!entry.isUndone,
+	);
+	if (undoEntry === undefined) {
+		return { kind: "none" };
+	}
+	const laterWrites = writeEntries
+		.filter((entry) => entry.seq > undoEntry.seq && !isOwnWrite(entry))
+		.map(indexLaterWrite);
+	const blockers: CanvasUndoBlocker[] = [];
+	for (const { target, isTouchedBy } of listUndoTargets(undoEntry.diff)) {
+		const touching = laterWrites.find(isTouchedBy);
+		if (touching !== undefined) {
+			blockers.push({ ...target, by: touching.by });
+		}
+	}
+	return blockers.length > 0
+		? { kind: "blocked", blockers }
+		: { kind: "ready", seq: undoEntry.seq, diff: undoEntry.diff };
+};
+
 const isEmptyDiff = (diff: CanvasDocDiff): boolean =>
 	diff.added.length === 0 &&
 	diff.removed.length === 0 &&
@@ -218,9 +460,9 @@ const isEmptyDiff = (diff: CanvasDocDiff): boolean =>
  *
  * Memory is capped by count only, MAX_CHANGE_ENTRIES_PER_FILE entries in each of
  * MAX_CHANGE_LOG_FILES files, not by bytes. An entry's diff keeps the objects of
- * the documents observed as they are, neither copied nor trimmed, since stepping
- * a person's edit back needs the values from before it; a large drawing edited
- * often holds that many objects alive.
+ * the documents observed as they are, neither copied nor trimmed, since undoing
+ * a write needs the values from before it; a large drawing edited often holds
+ * that many objects alive.
  */
 export function createCanvasChangeLog(): CanvasChangeLog {
 	// Re-inserted on every use, so the Map's own order is least recently used first
@@ -233,6 +475,24 @@ export function createCanvasChangeLog(): CanvasChangeLog {
 			recordByPath.set(filePath, record);
 		}
 		return record;
+	};
+
+	/**
+	 * Drops the least recently used record holding no entry, or the least
+	 * recently used of all when every one holds one
+	 */
+	const dropOneRecord = (): void => {
+		let droppedPath: string | undefined;
+		for (const [filePath, record] of recordByPath) {
+			if (record.entries.length === 0) {
+				droppedPath = filePath;
+				break;
+			}
+		}
+		droppedPath ??= recordByPath.keys().next().value;
+		if (droppedPath !== undefined) {
+			recordByPath.delete(droppedPath);
+		}
 	};
 
 	const addEntry = (
@@ -250,18 +510,18 @@ export function createCanvasChangeLog(): CanvasChangeLog {
 		observe: (filePath, doc, writer) => {
 			const record = touchRecord(filePath);
 			if (record === undefined) {
+				if (recordByPath.size >= MAX_CHANGE_LOG_FILES) {
+					// Chosen before the new record goes in, so it is never the one
+					// dropped: with every other record holding an entry it would be
+					// the only one holding none, and be dropped as soon as made
+					dropOneRecord();
+				}
 				recordByPath.set(filePath, {
 					epoch: calcEpoch(),
 					lastDoc: doc,
 					entries: [],
 					lastSeq: 0,
 				});
-				if (recordByPath.size > MAX_CHANGE_LOG_FILES) {
-					const oldestPath = recordByPath.keys().next().value;
-					if (oldestPath !== undefined) {
-						recordByPath.delete(oldestPath);
-					}
-				}
 				return;
 			}
 			const diff = diffCanvasDocs(record.lastDoc, doc);
@@ -269,7 +529,13 @@ export function createCanvasChangeLog(): CanvasChangeLog {
 				return;
 			}
 			const followedIds = findFollowedConnectorIds(diff);
-			addEntry(record, (seq) => ({ seq, writer, diff, followedIds }));
+			addEntry(record, (seq) => ({
+				seq,
+				writer,
+				diff,
+				followedIds,
+				isUndone: false,
+			}));
 			record.lastDoc = doc;
 		},
 		recordDroppedEdits: (filePath, dropped) => {
@@ -310,6 +576,20 @@ export function createCanvasChangeLog(): CanvasChangeLog {
 				sinceSeq: seq,
 				entries: record.entries.filter((entry) => entry.seq > seq),
 			};
+		},
+		planUndo: (filePath, sessionId) => {
+			const record = touchRecord(filePath);
+			return record === undefined
+				? { kind: "none" }
+				: planUndoInEntries(record.entries, sessionId);
+		},
+		markUndone: (filePath, seq) => {
+			const entry = touchRecord(filePath)?.entries.find(
+				(candidate) => candidate.seq === seq,
+			);
+			if (entry !== undefined && isWriteEntry(entry)) {
+				entry.isUndone = true;
+			}
 		},
 	};
 }

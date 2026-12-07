@@ -18,11 +18,13 @@ export {
 	createEmptyCanvasDoc,
 	diagnoseImageSources,
 	ensureCanvasFile,
+	IntroducedDiagnosticsError,
 	realpathDeepestExisting,
 	serializeCanvasFile,
 	toCanvasFilePath,
 	writeFileAtomically,
 } from "@jiscribe/doc-tools/file";
+export type { LoadedCanvasFile } from "@jiscribe/doc-tools/file";
 
 /**
  * Re-throw a read failure on a path with no file behind it as one naming

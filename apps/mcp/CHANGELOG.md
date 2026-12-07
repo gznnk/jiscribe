@@ -30,6 +30,21 @@ covers that.
   process alone, so after a restart, or past what it keeps, the answer is that
   it does not reach back, and the file has to be read again.
 
+### Changed
+
+- **`undo` goes through after a person edited something else.** It takes back
+  the session's own last change by reverting what that change did, object by
+  object, on the file as it is now, so a person's edits to other objects stay.
+  It is refused, changing nothing, only when someone has since changed what
+  that change touched (the same object, the order of a container it reordered,
+  a group it made or took something out of, a document setting it changed); the
+  refusal names each of them and who changed it. A connector that only
+  followed a shape a person moved does not stand in the way. It is also refused
+  when taking the change back would add to what `diagnose_canvas` reports, as
+  when a person has connected something to a shape the change added. Each
+  session takes back its own changes only, and as many of them as the change
+  record still holds.
+
 ## [0.13.0] - 2026-12-07
 
 ### Security
