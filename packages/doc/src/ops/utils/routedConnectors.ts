@@ -13,7 +13,10 @@ import type { OwnedEndpointRef } from "../../model/objects/types/EndpointRef";
 import type { DocDefinitions } from "../../plugin/DocDefinitions";
 import type { EdgeAnchorOutlineShape } from "../../rules/connector/calcEdgeAnchorOutlineRange";
 import { toAnchorRegionSidePosition } from "../../rules/connector/convertEdgeAnchorRatio";
-import { routingAfterOrthogonalReroute } from "../../rules/connector/routingAfterOrthogonalReroute";
+import {
+	isRouterPathDrawnAfterReroute,
+	routingAfterReroute,
+} from "../../rules/connector/routingAfterReroute";
 
 /** The edge a connector with an owner at both ends is to the layout and to the router. */
 export const buildConnectorGraphEdge = (
@@ -52,12 +55,14 @@ export const buildRoutedEndpoint = (
 
 /**
  * Write a connector's new ends and corners, mutating it in place, and drop its
- * `routing` unless the corners were rounded (see writeRoutingAfterOrthogonalReroute):
- * a straight line is what a centre anchor defaults to, and the right-angled route is
- * the one that reads.
+ * `routing` unless the corners were rounded or the line is curved (see
+ * writeRoutingAfterReroute): a straight line is what a centre anchor defaults to,
+ * and the right-angled route is the one that reads. A curved line takes only the new
+ * ends: its vertices are emptied and its label left where it was, the route not being
+ * what it is drawn along (isRouterPathDrawnAfterReroute).
  *
- * @param points - The corners in the form the op stores them
- * @param labelPlacement - Where the label goes, on the line where room was found for it and beside the line when the route is too short to hold it anywhere; undefined, or with no `labelPosition`, leaves the label where it is
+ * @param points - The corners in the form the op stores them; not written for a curved line
+ * @param labelPlacement - Where the label goes, on the line where room was found for it and beside the line when the route is too short to hold it anywhere; undefined, or with no `labelPosition`, leaves the label where it is, as does a curved line
  */
 export const writeRoutedConnector = (
 	connector: ConnectorDoc,
@@ -68,6 +73,11 @@ export const writeRoutedConnector = (
 ): void => {
 	connector.source = source;
 	connector.target = target;
+	if (!isRouterPathDrawnAfterReroute(connector.routing)) {
+		connector.points = [];
+		writeRoutingAfterReroute(connector);
+		return;
+	}
 	connector.points = points;
 	if (
 		connector.label !== undefined &&
@@ -76,17 +86,15 @@ export const writeRoutedConnector = (
 		connector.label.position = labelPlacement.labelPosition;
 		connector.label.offset = labelPlacement.labelOffset ?? 0;
 	}
-	writeRoutingAfterOrthogonalReroute(connector);
+	writeRoutingAfterReroute(connector);
 };
 
 /**
- * Set the connector's `routing` to what it keeps after a right-angled reroute, mutating it in
- * place: rounded corners stay, anything else is dropped (see routingAfterOrthogonalReroute).
+ * Set the connector's `routing` to what it keeps after a reroute, mutating it in place:
+ * rounded corners and a curve stay, anything else is dropped (see routingAfterReroute).
  */
-export const writeRoutingAfterOrthogonalReroute = (
-	connector: ConnectorDoc,
-): void => {
-	const routing = routingAfterOrthogonalReroute(connector.routing);
+export const writeRoutingAfterReroute = (connector: ConnectorDoc): void => {
+	const routing = routingAfterReroute(connector.routing);
 	if (routing === undefined) {
 		delete connector.routing;
 	} else {

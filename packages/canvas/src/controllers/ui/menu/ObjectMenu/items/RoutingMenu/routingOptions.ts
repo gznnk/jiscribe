@@ -4,6 +4,7 @@ import type { ConnectorRouting } from "@jiscribe/doc/model/objects/types/Connect
 import type { CanvasMessageStrings } from "../../../../../../foundation/i18n/CanvasMessagesTypes";
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import { isSelectedConnectorSelfLoop } from "../../../../../utils/isSelectedConnectorSelfLoop";
+import { CurvedConnectorIcon } from "../../../../icons/CurvedConnectorIcon";
 import { OrthogonalConnectorIcon } from "../../../../icons/OrthogonalConnectorIcon";
 import { OrthogonalRoundedConnectorIcon } from "../../../../icons/OrthogonalRoundedConnectorIcon";
 import { StraightConnectorIcon } from "../../../../icons/StraightConnectorIcon";
@@ -53,6 +54,11 @@ export const ROUTING_OPTION_DETAILS: Record<
 		commandId: "setRoutingStraightRounded",
 		messageKey: "menuRoutingStraightRounded",
 		Icon: StraightRoundedConnectorIcon,
+	},
+	curved: {
+		commandId: "setRoutingCurved",
+		messageKey: "menuRoutingCurved",
+		Icon: CurvedConnectorIcon,
 	},
 };
 

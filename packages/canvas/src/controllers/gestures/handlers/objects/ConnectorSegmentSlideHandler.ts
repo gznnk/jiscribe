@@ -8,7 +8,7 @@ import {
 } from "../../../../states/objects/connector/ConnectorState";
 import type { CanvasControllerState, SnapFeedback } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
-import { collectConnectorPoints } from "../../../utils/calcConnectorBoundingBox";
+import { collectConnectorVertexPoints } from "../../../utils/calcConnectorBoundingBox";
 import { commitEditIfChanged } from "../../../utils/commitEdit";
 import { createCowObjects } from "../../../utils/cowObjects";
 import { writeDragFeedback } from "../../../utils/writeDragFeedback";
@@ -58,7 +58,7 @@ const resolveSegment = (
 		return null;
 	}
 
-	const path = collectConnectorPoints(
+	const path = collectConnectorVertexPoints(
 		connector,
 		snapshot.objects,
 		registries.objectOutline,

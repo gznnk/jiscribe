@@ -43,7 +43,7 @@ import {
 	buildConnectorGraphEdge,
 	buildRoutedEndpoint,
 	writeRoutedConnector,
-	writeRoutingAfterOrthogonalReroute,
+	writeRoutingAfterReroute,
 } from "./utils/routedConnectors";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
@@ -57,6 +57,7 @@ import {
 } from "../rules/connector/convertEdgeAnchorRatio";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
 import { listEdgeAnchoredEnds } from "../rules/connector/listEdgeAnchoredEnds";
+import { isLayoutRouteWritten } from "../rules/connector/routingAfterReroute";
 import { roundDocCoordinate } from "../rules/rounding/roundDocNumbers";
 import { sortEdgesByEndOrder } from "../rules/stacking/sortEdgesByEndOrder";
 
@@ -234,17 +235,6 @@ const writePlacements = (
 		}
 	}
 };
-
-/**
- * Whether the layout writes the connector's route: not when an end stays on a declared
- * connect point, since the corners the layout made were for the end it chose, so the
- * route is then left to the engine.
- */
-const isLayoutRouteWritten = (connector: ConnectorDoc): boolean =>
-	!(
-		isOnDeclaredConnectPoint(connector.source) ||
-		isOnDeclaredConnectPoint(connector.target)
-	);
 
 /** A connector's new ends, resolved before anything is written, and whether its route is the layout's to write. */
 type ConnectorWrite = {
@@ -432,7 +422,7 @@ const redrawContainerConnectors = (
 				);
 			}
 			connector.points = [];
-			writeRoutingAfterOrthogonalReroute(connector);
+			writeRoutingAfterReroute(connector);
 			redrawnIds.push(connector.id);
 		},
 		definitions,
@@ -552,7 +542,7 @@ export const layoutObjects = (
 	// A self loop keeps its ends; its stored corners belong to where the owner was.
 	for (const connector of selfLoops) {
 		connector.points = [];
-		writeRoutingAfterOrthogonalReroute(connector);
+		writeRoutingAfterReroute(connector);
 	}
 	const redrawnIds = redrawContainerConnectors(
 		doc,

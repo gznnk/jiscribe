@@ -68,14 +68,29 @@ const barIcon = (rendered: HTMLElement): Element | null =>
 	rendered.querySelector('[data-action="toggle:connector-routing"] svg');
 
 describe("RoutingMenu", () => {
-	it("offers the four line shapes, right-angled first", () => {
+	it("offers the five line shapes, right-angled first and curved last", () => {
 		expect(optionActions(render(connector(undefined)))).toEqual([
 			"command:setRoutingOrthogonal",
 			"command:setRoutingOrthogonalRounded",
 			"command:setRoutingStraight",
 			"command:setRoutingStraightRounded",
+			"command:setRoutingCurved",
 		]);
 	});
+
+	it.each([
+		["curved", "r2", "C"],
+		// A self-loop carrying curved is drawn as a rounded right-angled loop.
+		["curved", "r1", "Q"],
+	] as const)(
+		"shows the drawn shape's icon on the bar for %s (target %s): a path with %s",
+		(routing, targetId, command) => {
+			const path = barIcon(render(connector(routing, targetId)))?.querySelector(
+				"path",
+			);
+			expect(path?.getAttribute("d")).toContain(command);
+		},
+	);
 
 	it("offers a self-loop only the right-angled shapes", () => {
 		expect(optionActions(render(connector(undefined, "r1")))).toEqual([

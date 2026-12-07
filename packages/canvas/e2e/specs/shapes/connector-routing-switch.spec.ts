@@ -3,7 +3,7 @@ import type { CanvasDriver } from "../../support/CanvasDriver";
 
 /**
  * Spec verifying, at the UI level, switching connector routing (orthogonal / orthogonalRounded /
- * straight / straightRounded) from the ObjectMenu.
+ * straight / straightRounded / curved) from the ObjectMenu.
  *
  * connector-routing-geometry.spec only covers the output geometry of the default (orthogonal)
  * routing; switching straight <-> orthogonal through the RoutingMenu (the routing dropdown of the
@@ -101,6 +101,7 @@ const ROUTING_COMMAND_IDS = {
 	orthogonalRounded: "setRoutingOrthogonalRounded",
 	straight: "setRoutingStraight",
 	straightRounded: "setRoutingStraightRounded",
+	curved: "setRoutingCurved",
 } as const;
 
 /**
@@ -306,6 +307,71 @@ test.describe("switching connector routing (ObjectMenu)", () => {
 				message: "the drawn line is a polyline again once squared",
 			})
 			.toBe("polyline");
+	});
+
+	test("draws a curved line as cubic Béziers, lights its option, and bends it through an inserted vertex", async ({
+		canvas,
+	}) => {
+		const connectorId = await buildDiagonalConnector(canvas);
+
+		await selectConnector(canvas, connectorId);
+		await setRouting(canvas, "curved");
+		await expect
+			.poll(async () => (await readDrawnLine(canvas, connectorId)).tagName, {
+				message: "the drawn line becomes a path once curved",
+			})
+			.toBe("path");
+		expect((await readDrawnLine(canvas, connectorId)).d).toContain("C");
+
+		await ensureRoutingMenuOpen(canvas);
+		const borderColorOf = (commandId: string): Promise<string> =>
+			canvas.page
+				.locator(`[data-action="command:${commandId}"]`)
+				.evaluate((el) => getComputedStyle(el).borderColor);
+		// Polled: the border eases between the two states (a CSS transition).
+		await expect
+			.poll(
+				async () => ({
+					isCurvedLit:
+						(await borderColorOf("setRoutingCurved")) !==
+						(await borderColorOf("setRoutingStraight")),
+					isOrthogonalLit:
+						(await borderColorOf("setRoutingOrthogonal")) !==
+						(await borderColorOf("setRoutingStraight")),
+				}),
+				{ message: "only the curved option is lit" },
+			)
+			.toEqual({ isCurvedLit: true, isOrthogonalLit: false });
+
+		// The curve's one span has one insert handle, halfway along it; dragging it out adds a vertex.
+		const insertHandles = canvas.page.locator(
+			`[data-kind="control"][data-id="${connectorId}"][data-action^="waypoint-insert:"]`,
+		);
+		await expect(insertHandles).toHaveCount(1);
+		const handle = insertHandles.first();
+		const handleAt = {
+			x: Number(await handle.getAttribute("cx")),
+			y: Number(await handle.getAttribute("cy")),
+		};
+		const vertexAt = { x: 560, y: 520 };
+		await canvas.drag(handleAt, vertexAt);
+		await expect(
+			insertHandles,
+			"a vertex splits the curve into two spans, one handle each",
+		).toHaveCount(2);
+
+		// The hit area follows the drawn curve, which passes through the new vertex.
+		const distanceToVertex = (points: Vec[]) =>
+			Math.min(
+				...points.map((point) =>
+					Math.hypot(point.x - vertexAt.x, point.y - vertexAt.y),
+				),
+			);
+		expect(
+			distanceToVertex(await readPoints(canvas, connectorId)),
+			"the curve passes through the inserted vertex",
+		).toBeLessThanOrEqual(EPS);
+		expect((await readDrawnLine(canvas, connectorId)).d).toMatch(/C.*C/);
 	});
 
 	test("defaults a new connector dropped on a center to straight", async ({

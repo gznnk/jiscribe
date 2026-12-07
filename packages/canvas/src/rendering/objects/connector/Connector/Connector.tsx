@@ -9,20 +9,23 @@ import {
 	calcArrowLineEndWedge,
 	calcArrowOutlineWidth,
 } from "@jiscribe/doc/rules/arrow/arrowOutlineThinning";
-import type { Point } from "@jiscribe/geometry";
+import { CURVED_CONNECTOR_SPAN_SUBDIVISIONS } from "@jiscribe/doc/rules/connector/calcCurvedConnectorSpans";
+import type { CubicBezier, Point } from "@jiscribe/geometry";
 import type React from "react";
 import { memo } from "react";
 
 import {
 	ConnectorElement,
 	ConnectorHitArea,
-	ConnectorRoundedElement,
+	ConnectorPathElement,
 } from "./ConnectorStyled";
 import { Arrow } from "../../arrow";
 import { useObjectShapeStyleDefaultsRegistry } from "../../registry/ObjectShapeStyleDefaultsRegistryContext";
+import { formatCubicBezierPath } from "../../utils/formatCubicBezierPath";
 import { formatPolygonPoints } from "../../utils/formatPolygonPoints";
 import { formatRoundedPolylinePath } from "../../utils/formatRoundedPolylinePath";
 import { getStrokeDasharray } from "../../utils/getStrokeDasharray";
+import { insetCubicBezierChainEnds } from "../../utils/insetCubicBezierChainEnds";
 import { insetPolylineEnds } from "../../utils/insetPolylineEnds";
 import { resolveAutoColor } from "../../utils/resolveAutoColor";
 
@@ -31,7 +34,10 @@ const CONNECTOR_CORNER_RADIUS = 8;
 
 type ConnectorProps = {
 	id: string;
-	/** Resolved coordinate sequence in source -> ...waypoints -> target order. At least 2 points. */
+	/**
+	 * The line drawn as a polyline, source first: the vertices, or a curve flattened when
+	 * `curveSpans` is given. At least 2 points. The hit area and the arrowheads' aim read it.
+	 */
 	points: readonly Point[];
 	stroke?: string;
 	strokeWidth?: number;
@@ -46,6 +52,14 @@ type ConnectorProps = {
 	 * the unrounded vertices. Omitted draws sharp corners.
 	 */
 	roundedCorners?: boolean;
+	/**
+	 * Draws the visible line as these cubic Béziers joined (a `<path>` of `C` commands), each
+	 * starting where the one before ends, cut back at the ends along the curve where an arrowhead
+	 * needs it. `points` must then be the same curve flattened, since everything but the visible
+	 * line still reads `points`. Omitted draws the line through `points`; given, it wins over
+	 * `roundedCorners`.
+	 */
+	curveSpans?: readonly CubicBezier[];
 	disablePointerEvents?: boolean;
 };
 
@@ -60,6 +74,7 @@ const ConnectorComponent: React.FC<ConnectorProps> = ({
 	endArrow,
 	arrowScale,
 	roundedCorners = false,
+	curveSpans,
 	disablePointerEvents = false,
 }) => {
 	// The component draws that one type, so the type is named here rather than
@@ -86,10 +101,15 @@ const ConnectorComponent: React.FC<ConnectorProps> = ({
 	const hitAreaPointsAttr = formatPolygonPoints(polyPoints);
 
 	// Stop the line where the head needs it (calcArrowLineInset) so it does not show through a hollow head or past a thinned one.
-	const insetPoints = insetPolylineEnds(
-		polyPoints,
-		calcArrowLineInset(startArrow, resolvedStrokeWidth, shapeStyle.arrowScale),
-		calcArrowLineInset(endArrow, resolvedStrokeWidth, shapeStyle.arrowScale),
+	const startInset = calcArrowLineInset(
+		startArrow,
+		resolvedStrokeWidth,
+		shapeStyle.arrowScale,
+	);
+	const endInset = calcArrowLineInset(
+		endArrow,
+		resolvedStrokeWidth,
+		shapeStyle.arrowScale,
 	);
 
 	const { startRadians, endRadians } = calcArrowHeadRadians(polyPoints);
@@ -103,6 +123,42 @@ const ConnectorComponent: React.FC<ConnectorProps> = ({
 		),
 	};
 
+	let drawnLine: React.ReactNode;
+	if (curveSpans) {
+		drawnLine = (
+			<ConnectorPathElement
+				d={formatCubicBezierPath(
+					insetCubicBezierChainEnds(
+						curveSpans,
+						startInset,
+						endInset,
+						CURVED_CONNECTOR_SPAN_SUBDIVISIONS,
+					),
+				)}
+				{...linePaint}
+			/>
+		);
+	} else if (roundedCorners) {
+		drawnLine = (
+			<ConnectorPathElement
+				d={formatRoundedPolylinePath(
+					insetPolylineEnds(polyPoints, startInset, endInset),
+					CONNECTOR_CORNER_RADIUS,
+				)}
+				{...linePaint}
+			/>
+		);
+	} else {
+		drawnLine = (
+			<ConnectorElement
+				points={formatPolygonPoints(
+					insetPolylineEnds(polyPoints, startInset, endInset),
+				)}
+				{...linePaint}
+			/>
+		);
+	}
+
 	return (
 		<>
 			{/* Wide transparent hit area for easier clicking (same as Polyline pattern) */}
@@ -112,17 +168,7 @@ const ConnectorComponent: React.FC<ConnectorProps> = ({
 				points={hitAreaPointsAttr}
 				disablePointerEvents={disablePointerEvents}
 			/>
-			{roundedCorners ? (
-				<ConnectorRoundedElement
-					d={formatRoundedPolylinePath(insetPoints, CONNECTOR_CORNER_RADIUS)}
-					{...linePaint}
-				/>
-			) : (
-				<ConnectorElement
-					points={formatPolygonPoints(insetPoints)}
-					{...linePaint}
-				/>
-			)}
+			{drawnLine}
 			{startArrow && startArrow !== "None" && (
 				<Arrow
 					type={startArrow}
@@ -160,5 +206,5 @@ const ConnectorComponent: React.FC<ConnectorProps> = ({
 	);
 };
 
-/** Renders a connector as a polyline, its corners optionally rounded, with optional start/end arrows. */
+/** Renders a connector as a polyline, its corners optionally rounded, or as a curve, with optional start/end arrows. */
 export const Connector = memo(ConnectorComponent);

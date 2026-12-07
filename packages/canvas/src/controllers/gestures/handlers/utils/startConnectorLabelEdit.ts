@@ -16,7 +16,7 @@ import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { selectTextSlot } from "../../../selection/writers/selectTextSlot";
 import { createLabelPlacementSlotFields } from "../../../utils/applyLabelPlacement";
-import { collectConnectorPoints } from "../../../utils/calcConnectorBoundingBox";
+import { collectConnectorDrawnLinePoints } from "../../../utils/calcConnectorBoundingBox";
 import { closeStencilPopups } from "../../../utils/closeStencilPopups";
 import type { CanvasEvent } from "../../registry/GestureHandlerTypes";
 
@@ -45,7 +45,7 @@ const calcPendingLabelPlacement = (
 	event: CanvasEvent,
 	registries: ICanvasRegistries,
 ): ConnectorLabelPlacement | null => {
-	const points = collectConnectorPoints(
+	const points = collectConnectorDrawnLinePoints(
 		connector,
 		state.objects,
 		registries.objectOutline,

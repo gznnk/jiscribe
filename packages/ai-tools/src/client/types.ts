@@ -140,7 +140,9 @@ export type AiHandleControl = {
 	 * to its target end.
 	 *
 	 * @param id - The id of the connector to trace
-	 * @returns The vertices of the ends and the corners; null when there is no
+	 * @returns The ends and the corners between them — for a curved connector,
+	 *   points along its curve instead (see CanvasHandle's measure.connectorPath);
+	 *   null when there is no
 	 *   such id, when it is not a connector, or when an end cannot be resolved
 	 *   (what it hangs on is gone)
 	 */

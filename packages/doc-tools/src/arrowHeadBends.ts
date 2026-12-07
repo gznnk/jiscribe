@@ -7,6 +7,7 @@ import type {
 import { extractShapeStyleDefaults } from "@jiscribe/doc";
 import {
 	calcArrowHeadLength,
+	isConnectorDrawnCurved,
 	resolveArrowHeadPath,
 	resolveConnectorDocPath,
 	resolveShapeStyle,
@@ -114,6 +115,16 @@ const resolveArrowPath = (
 	) {
 		return null;
 	}
+	// The resolved path is the curve's vertices, not the line the heads are aimed along.
+	if (
+		isConnectorDrawnCurved({
+			source: line.source,
+			target: line.target,
+			routing: line.routing,
+		})
+	) {
+		return null;
+	}
 	const ownerOf = (endpoint: EndpointRef) => {
 		const ownerId = endpoint.owner?.id;
 		return ownerId === undefined ? undefined : objectsById.get(ownerId);
@@ -143,7 +154,9 @@ const resolveArrowPath = (
  * declares no default arrowhead, the same reading the renderer makes. The head's
  * size is the line's `strokeWidth` and `arrowScale`, over its type's defaults,
  * over the canvas-wide last resort. Passed over: a connector with no stored
- * points (its route is chosen on the canvas), and one whose path cannot be
+ * points (its route is chosen on the canvas), one drawn curved (a curve has no
+ * corner for a head to cover; a self-loop carrying `"curved"` is drawn at right
+ * angles and is looked at), and one whose path cannot be
  * resolved from the document alone — an end on a connect point its owner's type
  * declares, an owner missing or outside the shipped set.
  *

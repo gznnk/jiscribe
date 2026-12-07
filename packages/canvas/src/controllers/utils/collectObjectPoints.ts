@@ -10,9 +10,10 @@ import { isGroupState } from "../../states/objects/primitives/group/GroupState";
 
 /**
  * Collects every outline point of an object for oriented-bounds (OBB)
- * calculations: connector endpoints + waypoints, transformed frame corners,
- * poly vertices, and group children recursively. A connector's label is not
- * collected, so the multi-select frame built from these points leaves it out.
+ * calculations: the line a connector is drawn along (a curve flattened into
+ * points), transformed frame corners, poly vertices, and group children
+ * recursively. A connector's label is not collected, so the multi-select frame
+ * built from these points leaves it out.
  *
  * Dispatch order mirrors calcObjectBoundingBox (connector before isPoly,
  * group before isTransformedFrame) — see its doc comment for why.

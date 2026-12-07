@@ -1,6 +1,6 @@
-import { isRoundedRouting } from "@jiscribe/doc/model/objects/types/ConnectorRouting";
 import type { ConnectorRouting } from "@jiscribe/doc/model/objects/types/ConnectorRouting";
 import { isConnectorDrawnOrthogonal } from "@jiscribe/doc/rules/connector/isConnectorDrawnOrthogonal";
+import { isConnectorDrawnRounded } from "@jiscribe/doc/rules/connector/isConnectorDrawnRounded";
 
 import { getSelectedRouting } from "./getSelectedRouting";
 import type { ConnectorState } from "../../states/objects/connector/ConnectorState";
@@ -10,8 +10,9 @@ import { getSelectedConnectorId } from "../selection/readers/getSelectedConnecto
 /**
  * The routing value that names the line the selected connector is drawn with, for the UI to light.
  * It differs from getSelectedRouting only where the line is drawn at right angles against the
- * field (isConnectorDrawnOrthogonal): `"orthogonalRounded"` when the field is rounded,
- * `"orthogonal"` otherwise.
+ * field (isConnectorDrawnOrthogonal): `"orthogonalRounded"` when its corners are drawn rounded
+ * (isConnectorDrawnRounded — a rounded field, or `"curved"` on a self-loop), `"orthogonal"`
+ * otherwise.
  *
  * @param selection - The selection and the objects it names; a selection that is not a lone connector gives the orthogonal default
  */
@@ -27,5 +28,7 @@ export const getSelectedDrawnRouting = (
 	if (!isConnectorDrawnOrthogonal(connector)) {
 		return routing;
 	}
-	return isRoundedRouting(routing) ? "orthogonalRounded" : "orthogonal";
+	return isConnectorDrawnRounded(connector)
+		? "orthogonalRounded"
+		: "orthogonal";
 };

@@ -397,6 +397,9 @@ describe("applyHandleOp (measuring)", () => {
 		expect(result.ok).toBe(true);
 		expect(result.text).toContain("3 point(s)");
 		expect(result.text).toContain("(10, 20) -> (60, 20) -> (60, 90)");
+		expect(result.text).toContain(
+			"approximate the curve and are not its vertices: read those from get_object's points",
+		);
 	});
 
 	it("fails listing every reason on a connector it cannot trace", async () => {

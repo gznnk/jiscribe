@@ -22,6 +22,12 @@ type VertexInsertControlsProps = {
 	 */
 	points: Point[];
 	/**
+	 * Where each segment's handle goes, one per segment of `points` in order (the closing segment
+	 * not included), for a line whose segments are not straight between their vertices (a curved
+	 * connector's spans). Omitted = the midpoint of each straight segment.
+	 */
+	insertHandlePoints?: readonly Point[];
+	/**
 	 * Whether the shape is closed (e.g. polygon).
 	 * When true, also renders a midpoint handle on the segment from the last point back to the first.
 	 * @default false
@@ -57,6 +63,7 @@ type VertexInsertControlsProps = {
 const VertexInsertControlsComponent: React.FC<VertexInsertControlsProps> = ({
 	objectId,
 	points,
+	insertHandlePoints,
 	closed = false,
 	zoom = 1,
 	insertActionSubtype = "vertex-insert",
@@ -67,9 +74,13 @@ const VertexInsertControlsComponent: React.FC<VertexInsertControlsProps> = ({
 	const adjustedRadius = handleDimensions.anchorRadius / zoom;
 	const adjustedStrokeWidth = handleDimensions.anchorStrokeWidth / zoom;
 
-	// Calculate midpoints for each segment
-	const segmentMidpoints: { point: Point; segmentIndex: number }[] = [];
-	for (let i = 0; i < points.length - 1; i++) {
+	// Calculate midpoints for each segment, unless the caller placed the handles
+	const segmentMidpoints: { point: Point; segmentIndex: number }[] =
+		insertHandlePoints?.map((point, segmentIndex) => ({
+			point,
+			segmentIndex,
+		})) ?? [];
+	for (let i = 0; !insertHandlePoints && i < points.length - 1; i++) {
 		const start = points[i];
 		const end = points[i + 1];
 		const midpoint: Point = {

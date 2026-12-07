@@ -66,13 +66,18 @@ const segments = (rendered: HTMLElement) =>
 	}));
 
 describe("ConnectorRoutingItem", () => {
-	it("offers the four line shapes, lighting the stored one", () => {
+	it("offers the five line shapes, lighting the stored one", () => {
 		expect(segments(render(connector("straightRounded")))).toEqual([
 			{ action: "command:setRoutingOrthogonal", isPressed: false },
 			{ action: "command:setRoutingOrthogonalRounded", isPressed: false },
 			{ action: "command:setRoutingStraight", isPressed: false },
 			{ action: "command:setRoutingStraightRounded", isPressed: true },
+			{ action: "command:setRoutingCurved", isPressed: false },
 		]);
+		expect(
+			segments(render(connector("curved"))).find(({ isPressed }) => isPressed)
+				?.action,
+		).toBe("command:setRoutingCurved");
 	});
 
 	it("lights orthogonal when routing is omitted", () => {
@@ -87,6 +92,7 @@ describe("ConnectorRoutingItem", () => {
 		["straightRounded", "command:setRoutingOrthogonalRounded"],
 		["straight", "command:setRoutingOrthogonal"],
 		["orthogonalRounded", "command:setRoutingOrthogonalRounded"],
+		["curved", "command:setRoutingOrthogonalRounded"],
 	] as const)(
 		"offers a self-loop holding %s the right-angled shapes, lighting the one it is drawn with",
 		(routing, pressedAction) => {

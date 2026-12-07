@@ -35,6 +35,7 @@ describe("getSelectedDrawnRouting", () => {
 		["orthogonalRounded", "orthogonalRounded"],
 		["straight", "straight"],
 		["straightRounded", "straightRounded"],
+		["curved", "curved"],
 	] as const)(
 		"answers the effective routing between two shapes (%s -> %s)",
 		(routing, expected) => {
@@ -47,6 +48,7 @@ describe("getSelectedDrawnRouting", () => {
 		["straight", "orthogonal"],
 		["straightRounded", "orthogonalRounded"],
 		["orthogonalRounded", "orthogonalRounded"],
+		["curved", "orthogonalRounded"],
 	] as const)(
 		"answers the right-angled shape a self-loop is drawn with (%s -> %s)",
 		(routing, expected) => {

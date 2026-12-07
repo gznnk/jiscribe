@@ -88,6 +88,28 @@ describe("layoutObjects", () => {
 		expect(readObject(doc, "connector-1").routing).toBe("orthogonalRounded");
 	});
 
+	it("keeps a curved connector curved, emptying its vertices and leaving its label", () => {
+		const doc = scatteredChain();
+		docOps.updateConnectors(doc, [
+			{ id: "connector-1", routing: "curved", points: [{ x: 999, y: 999 }] },
+		]);
+		readObject(doc, "connector-1").label = {
+			text: "go",
+			position: 0.2,
+			offset: 12,
+		};
+
+		docOps.layoutObjects(doc, undefined);
+
+		expect(readObject(doc, "connector-1")).toMatchObject({
+			source: { anchor: { kind: "edge", side: "bottom", t: 0.5 } },
+			target: { anchor: { kind: "edge", side: "top", t: 0.5 } },
+			points: [],
+			routing: "curved",
+			label: { text: "go", position: 0.2, offset: 12 },
+		});
+	});
+
 	it("lays out left to right when asked", () => {
 		const doc = scatteredChain();
 
@@ -488,6 +510,7 @@ describe("layoutObjects with container shapes and declared connect points", () =
 	it.each([
 		["straight", undefined],
 		["straightRounded", "orthogonalRounded"],
+		["curved", "curved"],
 	] as const)(
 		"redraws a %s connector on a container shape with routing %s",
 		(srcRouting, expected) => {
@@ -677,6 +700,33 @@ describe("layoutObjects with container shapes and declared connect points", () =
 			points: [],
 		});
 		expect(readObject(doc, "connector-2").routing).toBeUndefined();
+	});
+
+	it("keeps a curved self loop curved when it is rerouted", () => {
+		const doc = emptyDoc();
+		regionDocOps.addObject(doc, "rect", { x: 0, y: 0, width: 100, height: 50 });
+		regionDocOps.addObject(doc, "rect", {
+			x: 300,
+			y: 300,
+			width: 100,
+			height: 50,
+		});
+		regionDocOps.connect(doc, { sourceId: "rect-1", targetId: "rect-2" });
+		regionDocOps.connect(doc, {
+			sourceId: "rect-2",
+			targetId: "rect-2",
+			sourceAnchor: "rightCenter",
+			targetAnchor: "bottomCenter",
+			points: [{ x: 500, y: 500 }],
+			routing: "curved",
+		});
+
+		regionDocOps.layoutObjects(doc, undefined);
+
+		expect(readObject(doc, "connector-2")).toMatchObject({
+			points: [],
+			routing: "curved",
+		});
 	});
 
 	it("keeps a rounded self loop rounded when it is rerouted", () => {
@@ -1062,6 +1112,26 @@ describe("layoutObjects on shapes hanging a caption below their box", () => {
 		const again = captionDocOps.layoutObjects(doc, undefined);
 		expect(again.restackedConnectorIds).toEqual([]);
 		expect(doc).toEqual(laidOut);
+	});
+
+	it("does not restack a curved connector, whose route through the caption is not drawn", () => {
+		const doc = emptyDoc();
+		addCaptioned(doc, "Load balancer");
+		addCaptioned(doc, "Server");
+		captionDocOps.connect(doc, {
+			sourceId: "captioned-1",
+			targetId: "captioned-2",
+			routing: "curved",
+		});
+
+		const result = captionDocOps.layoutObjects(doc, undefined);
+
+		expect(result.restackedConnectorIds).toEqual([]);
+		expect(rootIds(doc)).toEqual(["captioned-1", "captioned-2", "connector-1"]);
+		expect(readObject(doc, "connector-1")).toMatchObject({
+			points: [],
+			routing: "curved",
+		});
 	});
 
 	it("reads the edges in the shapes' order, so restacking leaves a second run nothing to change", () => {

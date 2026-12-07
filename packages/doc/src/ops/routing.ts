@@ -39,6 +39,7 @@ import { isOnDeclaredConnectPoint } from "../model/objects/types/EndpointRef";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
 import type { EdgeAnchorOutlineShape } from "../rules/connector/calcEdgeAnchorOutlineRange";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
+import { isRouterPathDrawnAfterReroute } from "../rules/connector/routingAfterReroute";
 import { getObjectBounds } from "../rules/geometry/objectBounds";
 import { sortEdgesByEndOrder } from "../rules/stacking/sortEdgesByEndOrder";
 import { readChildren } from "../rules/tree/readChildren";
@@ -364,7 +365,10 @@ const readKeptReason = (
  * right-angled route around every other shape, caption and container title band in
  * the document (routeEdgesAroundNodes), and its corners are written as `points`
  * (none when it runs straight); `routing` is dropped unless its corners were rounded
- * (see routingAfterOrthogonalReroute). An end on a container shape sits
+ * or the line is curved (see routingAfterReroute). A curved line takes only its new
+ * ends: its vertices are emptied, its label stays where it was, and it is drawn as a
+ * curve between the new ends, the route only standing in for where it runs when the
+ * lines after it keep off it. An end on a container shape sits
  * on a side of the container's box and leaves outward, the route keeping out of the
  * container (`RoutableNode.isHollow`). The routes are drawn one by one in the order
  * of their ends in the stacking order (sortEdgesByEndOrder), each keeping off the ones
@@ -503,7 +507,8 @@ export const routeConnectors = (
 				visualMargin: readLayoutVisualMargin(object, bounds, definitions),
 			};
 		}),
-		() => true,
+		(connectorId) =>
+			isRouterPathDrawnAfterReroute(connectorById.get(connectorId)?.routing),
 		definitions,
 	);
 

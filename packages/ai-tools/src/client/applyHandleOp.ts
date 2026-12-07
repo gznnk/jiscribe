@@ -30,6 +30,10 @@ import {
 	quoteIds,
 } from "../resultText";
 
+/** Says what measure_connector_path's points are on a curved line, which the handle does not tell apart. */
+const CURVED_PATH_NOTE =
+	'On a connector with routing "curved" these points approximate the curve and are not its vertices: read those from get_object\'s points.';
+
 const NO_CANVAS_TEXT =
 	"no canvas is on screen right now, so there is nothing to select, move the view on, measure, or read the view of";
 
@@ -408,7 +412,7 @@ export const applyHandleOp = async (
 			}
 			return {
 				ok: true,
-				text: `connector "${op.id}" is drawn through ${path.length} point(s), source end first: ${path.map(formatPoint).join(" -> ")}`,
+				text: `connector "${op.id}" is drawn through ${path.length} point(s), source end first: ${path.map(formatPoint).join(" -> ")}\n${CURVED_PATH_NOTE}`,
 			};
 		}
 		case "measureVisualBounds": {
