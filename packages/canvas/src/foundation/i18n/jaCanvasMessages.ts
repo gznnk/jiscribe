@@ -159,6 +159,7 @@ export const jaCanvasMessages: CanvasMessages = {
 	menuRoutingOrthogonalRounded: "直角（角丸）",
 	menuRoutingStraight: "直線",
 	menuRoutingStraightRounded: "直線（角丸）",
+	menuRoutingCurved: "曲線",
 	menuStartArrow: "始点の矢印",
 	menuEndArrow: "終点の矢印",
 	menuSwapArrows: "矢印を入れ替え",

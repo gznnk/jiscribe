@@ -1,4 +1,4 @@
-<!-- jiscribe guide 0.13.0+7b070c16 -->
+<!-- jiscribe guide 0.13.0+81ff2a95 -->
 
 # Jiscribe AI Authoring Guide
 
@@ -461,9 +461,9 @@ The top level must always have `version` / `root` (the array may be empty).
 - Put `connector` in `root` (top level, mixed with the objects), and express its endpoints with `source` / `target` (EndpointRef).
 - A connector must have **at least one owned endpoint** (`source` or `target` referencing an object). Both endpoints `free` is invalid.
 - Leave `points` as an **empty array** `[]` unless a specific route matters. Empty lets the engine route the whole path, which is almost always what you want.
-- Optional `routing`: the **shape of the segments**. Omitted ⇒ `"orthogonal"` (default) — right angles only. `"straight"` draws the segments at any angle. `"orthogonalRounded"` / `"straightRounded"` take the same path as `"orthogonal"` / `"straight"` with the corners drawn rounded. For flowchart-style wiring, just omit `routing`.
+- Optional `routing`: the **shape of the segments**. Omitted ⇒ `"orthogonal"` (default) — right angles only. `"straight"` draws the segments at any angle. `"orthogonalRounded"` / `"straightRounded"` take the same path as `"orthogonal"` / `"straight"` with the corners drawn rounded. `"curved"` draws a smooth curve: an end on a side or a connect point leaves square to it, and the curve passes through every point in `points`. For flowchart-style wiring, just omit `routing`.
 - Non-empty `points` are the route's **vertices** — the corners the line bends at, in order. They become the whole path, so under `"orthogonal"` and `"orthogonalRounded"` **consecutive points must share x or y** (and so must the first/last point with its endpoint's axis); the engine no longer avoids anything.
-- A connector may **loop back to the same object** (`source` and `target` referencing the same `owner.id`) — useful for self-transitions in state machines. Point the two endpoints at different anchors (e.g. `topCenter` and `rightCenter`); with `points` `[]` it is drawn as a rectangular loop whatever `routing` says, its corners rounded when `routing` is a rounded value, so leave `routing` omitted unless you want `"orthogonalRounded"`.
+- A connector may **loop back to the same object** (`source` and `target` referencing the same `owner.id`) — useful for self-transitions in state machines. Point the two endpoints at different anchors (e.g. `topCenter` and `rightCenter`); with `points` `[]` it is drawn as a rectangular loop whatever `routing` says, its corners rounded when `routing` is a rounded value or `"curved"`, so leave `routing` omitted unless you want `"orthogonalRounded"`.
 
 **MUST NOT**
 

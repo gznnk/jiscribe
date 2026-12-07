@@ -163,6 +163,7 @@ export const defaultCanvasMessages: CanvasMessages = {
 	menuRoutingOrthogonalRounded: "Orthogonal, rounded",
 	menuRoutingStraight: "Straight",
 	menuRoutingStraightRounded: "Straight, rounded",
+	menuRoutingCurved: "Curved",
 	menuStartArrow: "Start Arrow",
 	menuEndArrow: "End Arrow",
 	menuSwapArrows: "Swap arrows",

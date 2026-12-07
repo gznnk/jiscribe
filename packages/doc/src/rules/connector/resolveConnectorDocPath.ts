@@ -67,6 +67,10 @@ const readDocEndpointOwnerShape = (
  * region its type declares, the vertices next to the ends aligned to them on a
  * right-angled line.
  *
+ * For a connector drawn curved (isConnectorDrawnCurved) the answer is the points
+ * the curve passes through, not the curve: the line between them bends away from
+ * the straight segments joining them.
+ *
  * A shape storing no `height` is measured at the height its text needs, so the
  * host must have offered a text measurement first (in `@jiscribe/doc-tools`,
  * `offerNodeTextMeasurement()`), or this throws.
@@ -75,7 +79,8 @@ const readDocEndpointOwnerShape = (
  * @param sourceOwner - The object the source end names, found by its id anywhere in the tree (group children included); undefined for a free end or a missing owner
  * @param targetOwner - The object the target end names, likewise
  * @param definitions - Type table each owner's `features`, box declaration, `outline`, `anchorRegion` and declared connect point ids are read from
- * @returns The drawn points in world coordinates — source, the vertices, target —
+ * @returns The drawn points in world coordinates — source, the vertices, target;
+ *   for a curved connector, the points its curve passes through —
  *   with points closer than the drawing tells apart not yet collapsed
  *   (resolveArrowHeadPath); null for a connector with no stored vertices (its route is
  *   chosen on the canvas), an owned end whose owner is missing, of a type the

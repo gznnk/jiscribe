@@ -33,6 +33,12 @@ covers that.
   `update_connectors` takes `"straightRounded"` and `"orthogonalRounded"`: the
   same path as `"straight"` and `"orthogonal"`, its corners drawn rounded. The
   viewer offers them in the routing menu, a self-loop the right-angled two.
+- **Curved connectors.** `routing` in `connect_many` and `update_connectors`
+  takes `"curved"`: a smooth curve through the connector's `points`, leaving
+  each attached side square to it. `measure_connector_path` returns points along
+  the curve for one, and every result now notes that a curved line's points
+  are not its vertices, which are read from `points` (`get_object`). The viewer
+  offers it in the routing menu.
 
 ### Changed
 

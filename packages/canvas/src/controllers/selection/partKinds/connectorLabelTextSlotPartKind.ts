@@ -3,7 +3,7 @@ import type { Rect } from "@jiscribe/geometry";
 
 import { createTextSlotPartKindDefinition } from "./textSlotPartKind";
 import {
-	listConnectorPathPoints,
+	listConnectorDrawnLinePoints,
 	resolveConnectorPointsCached,
 	resolveEndpointOwner,
 } from "../../../rendering/objects/connector/geometry/endpoints";
@@ -64,7 +64,7 @@ const calcConnectorLabelTextRegion = (
 	}
 	const label = readConnectorLabel(connector);
 	const anchor = resolveConnectorLabelAnchor(
-		listConnectorPathPoints(resolved),
+		listConnectorDrawnLinePoints(resolved),
 		label,
 	);
 	if (!anchor) {

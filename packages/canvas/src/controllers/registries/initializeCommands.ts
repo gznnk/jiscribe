@@ -14,6 +14,7 @@ import { SwapArrowsCommand } from "../commands/arrow/SwapArrowsCommand";
 import type { Command } from "../commands/CommandTypes";
 import { ResetConnectorRouteCommand } from "../commands/connector/ResetConnectorRouteCommand";
 import {
+	SetRoutingCurvedCommand,
 	SetRoutingOrthogonalCommand,
 	SetRoutingOrthogonalRoundedCommand,
 	SetRoutingStraightCommand,
@@ -89,6 +90,7 @@ export const ALL_COMMANDS: Command[] = [
 	SetRoutingStraightRoundedCommand,
 	SetRoutingOrthogonalCommand,
 	SetRoutingOrthogonalRoundedCommand,
+	SetRoutingCurvedCommand,
 	ResetConnectorRouteCommand,
 	// Group commands
 	GroupCommand,

@@ -144,4 +144,78 @@ describe("ConnectorSegmentMoveHitAreas", () => {
 		});
 		expect(getComputedStyle(disabledBand).pointerEvents).toBe("none");
 	});
+
+	describe("a curved connector", () => {
+		// The middle span arches up between the two vertices, and is long enough to aim at.
+		const middleSpan: readonly Point[] = [
+			{ x: 100, y: 40 },
+			{ x: 150, y: 0 },
+			{ x: 200, y: 40 },
+		];
+		const spanPoints: readonly (readonly Point[])[] = [
+			[FOUR_POINT_PATH[0], FOUR_POINT_PATH[1]],
+			middleSpan,
+			[FOUR_POINT_PATH[2], FOUR_POINT_PATH[3]],
+		];
+
+		/** Renders the bands of `points` with its spans, returning every banded element. */
+		const renderSpanBands = (
+			points: readonly Point[],
+			spans: readonly (readonly Point[])[],
+		) => {
+			const container = document.createElement("div");
+			document.body.appendChild(container);
+			const root = createRoot(container);
+			act(() =>
+				root.render(
+					<svg>
+						<ConnectorSegmentMoveHitAreas
+							id="line"
+							points={points}
+							spanPoints={spans}
+							sourceIsFree={false}
+							targetIsFree={false}
+						/>
+					</svg>,
+				),
+			);
+			unmount = () => {
+				act(() => root.unmount());
+				container.remove();
+			};
+			return [...container.querySelectorAll("[data-action]")];
+		};
+
+		it("lays the band along its span of the curve rather than the chord", () => {
+			const bands = renderSpanBands(FOUR_POINT_PATH, spanPoints);
+
+			expect(bands).toHaveLength(1);
+			const [band] = bands;
+			expect(band.tagName).toBe("polyline");
+			expect(band.getAttribute("points")).toBe("100,40 150,0 200,40");
+			expect(band.getAttribute("data-action")).toBe("segment-move:1");
+		});
+
+		it("measures the span along the curve to decide it is long enough", () => {
+			// Two vertices 10 apart, the curve between them a 60-long detour.
+			const shortChord: readonly Point[] = [
+				{ x: 0, y: 0 },
+				{ x: 100, y: 0 },
+				{ x: 110, y: 0 },
+				{ x: 200, y: 0 },
+			];
+			const bands = renderSpanBands(shortChord, [
+				[shortChord[0], shortChord[1]],
+				[
+					{ x: 100, y: 0 },
+					{ x: 105, y: 30 },
+					{ x: 110, y: 0 },
+				],
+				[shortChord[2], shortChord[3]],
+			]);
+			expect(bands.map((band) => band.getAttribute("data-action"))).toEqual([
+				"segment-move:1",
+			]);
+		});
+	});
 });

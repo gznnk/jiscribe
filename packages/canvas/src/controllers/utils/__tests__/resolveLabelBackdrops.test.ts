@@ -4,10 +4,15 @@ import {
 	degreesToRadians,
 	isPointInBoundingBox,
 } from "@jiscribe/geometry";
-import type { Rect } from "@jiscribe/geometry";
+import type { Point, Rect } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
 import { theme } from "../../../foundation/theme/themeTokens";
+import {
+	listConnectorDrawnLinePoints,
+	resolveConnectorPoints,
+} from "../../../rendering/objects/connector/geometry/endpoints";
+import { calcConnectorLabelAnchor } from "../../../rendering/objects/connector/geometry/label/calcConnectorLabelAnchor";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
@@ -355,6 +360,46 @@ describe("resolveLabelBackdrops", () => {
 			),
 		]);
 		expect(colored.has("connector")).toBe(false);
+	});
+
+	it("judges a curved line's label by its anchor on the curve, not along its vertices", () => {
+		// (0,0) to (200,0) curving through (100,100), the label a quarter of the way along.
+		const connector = {
+			...labelledConnector(
+				"connector",
+				{ x: 0, y: 0 },
+				{ x: 200, y: 0 },
+				{ text: "go", position: 0.25 },
+			),
+			routing: "curved",
+			points: [{ x: 100, y: 100 }],
+		} as ConnectorState;
+		const resolved = resolveConnectorPoints(connector, null, null);
+		if (resolved === null) {
+			throw new Error("the curve does not resolve");
+		}
+		const onCurve = calcConnectorLabelAnchor(
+			listConnectorDrawnLinePoints(resolved),
+			0.25,
+			0,
+		) as Point;
+		// A quarter of the way along the vertices is (50,50); a frame sized to hold only one of the
+		// two points tells which the label is judged by.
+		const onVertices = { x: 50, y: 50 };
+		const size = Math.hypot(onCurve.x - onVertices.x, onCurve.y - onVertices.y);
+		expect(size).toBeGreaterThan(1);
+		expect(
+			resolve([
+				frame("frame", onCurve.x, onCurve.y, size, size),
+				connector,
+			]).get("connector"),
+		).toEqual([RED_LAYER]);
+		expect(
+			resolve([
+				frame("frame", onVertices.x, onVertices.y, size, size),
+				connector,
+			]).has("connector"),
+		).toBe(false);
 	});
 
 	it("takes an empty connector label only while it is open in the editor", () => {

@@ -1,7 +1,13 @@
 import { CONNECTOR_LABEL_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
+import type { Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
+import {
+	listConnectorDrawnLinePoints,
+	resolveConnectorPoints,
+} from "../../../../rendering/objects/connector/geometry/endpoints";
+import { calcConnectorLabelAnchor } from "../../../../rendering/objects/connector/geometry/label/calcConnectorLabelAnchor";
 import {
 	calcConnectorLabelRect,
 	resolveConnectorLabelBox,
@@ -167,6 +173,33 @@ describe("the connector label's place", () => {
 		)?.region;
 		expect(region).toBeDefined();
 		expect(region!.x + region!.width / 2).toBeCloseTo(50);
+	});
+
+	it("follows a curved line's curve, not its vertices", () => {
+		// (0,0) to (200,0) curving through (100,100).
+		const connector = connectorWith(
+			{ text: "Yes", position: 0.25 },
+			{ routing: "curved", points: [{ x: 100, y: 100 }] },
+		);
+		const resolved = resolveConnectorPoints(connector, null, null);
+		if (resolved === null) {
+			throw new Error("the curve does not resolve");
+		}
+		const onCurve = calcConnectorLabelAnchor(
+			listConnectorDrawnLinePoints(resolved),
+			0.25,
+			0,
+		) as Point;
+		const region = labelKind.place?.(
+			connector,
+			CONNECTOR_LABEL_TEXT_SLOT_ID,
+			contextOf(connector),
+		)?.region;
+		expect(region).toBeDefined();
+		expect(region!.x + region!.width / 2).toBeCloseTo(onCurve.x, 6);
+		expect(region!.y + region!.height / 2).toBeCloseTo(onCurve.y, 6);
+		// A quarter of the way along the vertices is (50,50); the curve is elsewhere there.
+		expect(Math.hypot(onCurve.x - 50, onCurve.y - 50)).toBeGreaterThan(1);
 	});
 
 	it("is the minimum box for an empty label, where an editor opens on one being created", () => {

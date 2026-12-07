@@ -23,16 +23,32 @@ export const ConnectorHitArea = styled.polyline<{
 	stroke-linejoin: round;
 `;
 
+const segmentMoveHitAreaStyle = ({
+	disablePointerEvents,
+}: {
+	disablePointerEvents?: boolean;
+}) => `
+	fill: none;
+	stroke: transparent;
+	stroke-width: ${LINE_HIT_STROKE_WIDTH};
+	pointer-events: ${disablePointerEvents ? "none" : "stroke"};
+	/* The segment goes wherever the cursor does, so the cursor says so. */
+	cursor: move;
+`;
+
 /** A straight segment's move band (ConnectorSegmentMoveHitAreas). */
 export const ConnectorSegmentMoveHitArea = styled.line<{
 	disablePointerEvents?: boolean;
 }>`
-	stroke: transparent;
-	stroke-width: ${LINE_HIT_STROKE_WIDTH};
-	pointer-events: ${({ disablePointerEvents }) =>
-		disablePointerEvents ? "none" : "stroke"};
-	/* The segment goes wherever the cursor does, so the cursor says so. */
-	cursor: move;
+	${segmentMoveHitAreaStyle}
+`;
+
+/** A curved span's move band, laid along the span flattened (ConnectorSegmentMoveHitAreas). */
+export const ConnectorSpanMoveHitArea = styled.polyline<{
+	disablePointerEvents?: boolean;
+}>`
+	${segmentMoveHitAreaStyle}
+	stroke-linejoin: round;
 `;
 
 /** A right-angle segment's slide band (ConnectorSegmentSlideHitAreas). */
@@ -62,8 +78,8 @@ export const ConnectorElement = styled.polyline<StrokePaintProps>`
 	${connectorLineStyle}
 `;
 
-/** The visible line with its corners rounded (formatRoundedPolylinePath). */
-export const ConnectorRoundedElement = styled.path<StrokePaintProps>`
+/** The visible line drawn as a path: corners rounded (formatRoundedPolylinePath) or a curve (formatCubicBezierPath). */
+export const ConnectorPathElement = styled.path<StrokePaintProps>`
 	${strokePaint}
 	${connectorLineStyle}
 `;

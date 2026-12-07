@@ -9,7 +9,7 @@ import type { ConnectorState } from "../../../states/objects/connector/Connector
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { getSelectedConnectorId } from "../../selection/readers/getSelectedConnectorId";
-import { collectConnectorPoints } from "../../utils/calcConnectorBoundingBox";
+import { collectConnectorVertexPoints } from "../../utils/calcConnectorBoundingBox";
 import type { ExecutableCommand } from "../CommandTypes";
 
 /**
@@ -20,9 +20,9 @@ const isConnectorSelected = (state: CanvasControllerState): boolean =>
 	getSelectedConnectorId(state) !== null;
 
 /**
- * Switching to a straight routing (rounded or not) is possible only when a single connector is
- * selected and it is not a self-loop. A self-loop breaks down as a straight line, so it is treated
- * as right-angled only.
+ * Switching to a routing that is not right-angled (straight, rounded or not, and curved) is
+ * possible only when a single connector is selected and it is not a self-loop. A self-loop breaks
+ * down as a straight line or a curve, so it is treated as right-angled only.
  */
 const canSetStraight = (state: CanvasControllerState): boolean => {
 	const connectorId = getSelectedConnectorId(state);
@@ -37,8 +37,8 @@ const canSetStraight = (state: CanvasControllerState): boolean => {
 };
 
 /**
- * The vertices to store when switching a shaped route to straight: the path exactly as drawn on
- * screen. Under orthogonal the vertices next to the endpoints are re-aligned at render time
+ * The vertices to store when switching a shaped route to straight or curved: the path's vertices
+ * exactly as drawn on screen. Under orthogonal the vertices next to the endpoints are re-aligned at render time
  * (alignVertexPath), so a stored list the editor never committed — an AI-written doc — can lag
  * behind the endpoints; straight draws the stored list raw, and switching on the stale one would
  * jump to a route the user is not looking at. (Lists touched by editor operations already match:
@@ -50,7 +50,7 @@ const bakeDrawnVertices = (
 	state: CanvasControllerState,
 	registries: ICanvasRegistries,
 ): Point[] | null => {
-	const path = collectConnectorPoints(
+	const path = collectConnectorVertexPoints(
 		connector,
 		state.objects,
 		registries.objectOutline,
@@ -71,15 +71,16 @@ const bakeDrawnVertices = (
  * Replace the line shape of the selected connector.
  *
  * `points` keeps holding the route's own vertices across the switch (see ConnectorDoc); the only
- * write is that switching from a right-angled routing to a straight one (`straight` or
- * `straightRounded`) bakes the drawn path into it (see bakeDrawnVertices), so what is on screen is
- * what the per-vertex handles pick up. A connector with no vertices keeps none — straight then
- * draws the single direct line, as before. Switching back to a right-angled routing, or between
- * the rounded and unrounded value of one kind, writes nothing but `routing`. Only
- * ResetConnectorRouteCommand discards vertices.
+ * write is that switching from a right-angled routing to one that is not (`straight`,
+ * `straightRounded` or `curved`) bakes the drawn path into it (see bakeDrawnVertices), so what is
+ * on screen is what the per-vertex handles pick up — the curve then passing through the corners.
+ * A connector with no vertices keeps none — straight then draws the single direct line, curved a
+ * single curve. Switching back to a right-angled routing, or among the values that are not
+ * right-angled, or between the rounded and unrounded value of one kind, writes nothing but
+ * `routing`. Only ResetConnectorRouteCommand discards vertices.
  *
- * Since the per-vertex handles appear only under straight routings, the selected vertex is
- * cleared when the switch crosses between straight and right-angled; rounding the corners alone
+ * Since the per-vertex handles appear only under routings that are not right-angled, the selected
+ * vertex is cleared when the switch crosses between those and right-angled; any other switch
  * leaves it selected.
  *
  * The chosen value is always written explicitly, `"orthogonal"` included. No-op when the
@@ -126,7 +127,7 @@ const applyConnectorRouting = (
 			...state.objects,
 			[id]: nextConnector,
 		},
-		// Switching between straight and right-angled rewrites the waypoints, so a picked one is
+		// Switching to or from right-angled rewrites the waypoints, so a picked one is
 		// dropped rather than left addressing whoever took the number over.
 		selection: isOrthogonalityChanged
 			? { ...state.selection, part: null }
@@ -169,4 +170,13 @@ export const SetRoutingOrthogonalRoundedCommand: ExecutableCommand = {
 	canExecute: isConnectorSelected,
 	execute: (state, registries) =>
 		applyConnectorRouting(state, "orthogonalRounded", registries),
+};
+
+export const SetRoutingCurvedCommand: ExecutableCommand = {
+	id: "setRoutingCurved",
+	label: { en: "Curved Routing", ja: "曲線経路" },
+	category: "edit",
+	canExecute: canSetStraight,
+	execute: (state, registries) =>
+		applyConnectorRouting(state, "curved", registries),
 };

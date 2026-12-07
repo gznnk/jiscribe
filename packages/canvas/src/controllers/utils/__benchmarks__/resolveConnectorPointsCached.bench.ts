@@ -4,7 +4,7 @@ import { bench, describe } from "vitest";
 
 import {
 	resolveConnectorPoints,
-	listConnectorPathPoints,
+	listConnectorDrawnLinePoints,
 	resolveConnectorPointsCached,
 } from "../../../rendering/objects/connector/geometry/endpoints";
 import type { ObjectOutlineCalculator } from "../../../rendering/objects/registry/ObjectOutlineRegistry";
@@ -115,7 +115,7 @@ describe("resolveConnectorPointsCached: drag a hub, culling + render", () => {
 			if (resolved) {
 				calcConnectorPathBoundingBox(
 					hubConnectors[index],
-					listConnectorPathPoints(resolved),
+					listConnectorDrawnLinePoints(resolved),
 				);
 			}
 			resolveConnectorPointsCached(

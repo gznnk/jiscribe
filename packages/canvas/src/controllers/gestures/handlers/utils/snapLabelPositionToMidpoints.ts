@@ -4,8 +4,9 @@ import type { ConnectorLabelPlacement } from "../../../../rendering/objects/conn
 
 /**
  * Pulls a label's `position` onto the nearest midpoint along its path — the
- * middle of the whole path, or of one of its segments — so a label lands
- * centered on the line or on one leg of it without pixel-perfect aiming.
+ * middle of the whole path, or of one of its legs — so a label lands
+ * centered on the line or on one leg of it without pixel-perfect aiming. A leg
+ * is a segment of `points` unless `legLengths` says otherwise.
  * `offset` is left as it is, so a label beside the line lines up beside the
  * midpoint too.
  *
@@ -20,6 +21,10 @@ import type { ConnectorLabelPlacement } from "../../../../rendering/objects/conn
  *   midpoint of its own
  * @param thresholdSvg - Snap threshold in SVG units (SNAP_THRESHOLD_PX / zoom
  *   for a drag); a midpoint exactly at the threshold is left alone, as in findSnap
+ * @param legLengths - The length of each leg along `points`, source first, when
+ *   the legs are not its segments (a curved connector's spans, each many
+ *   segments of the flattened curve); their sum is the path's length. Omitted =
+ *   one leg per segment. A zero-length leg adds no midpoint of its own
  * @returns The placement with `position` replaced by the midpoint's ratio, or
  *   `placement` itself when no midpoint is inside the threshold or the path has
  *   no length (fewer than 2 points included)
@@ -28,6 +33,7 @@ export const snapLabelPositionToMidpoints = (
 	placement: ConnectorLabelPlacement,
 	points: readonly Point[],
 	thresholdSvg: number,
+	legLengths?: readonly number[],
 ): ConnectorLabelPlacement => {
 	const segmentLengths: number[] = [];
 	let totalLength = 0;
@@ -47,13 +53,11 @@ export const snapLabelPositionToMidpoints = (
 
 	const midpointPositions = [0.5];
 	let traveledLength = 0;
-	for (const segmentLength of segmentLengths) {
-		if (segmentLength > 0) {
-			midpointPositions.push(
-				(traveledLength + segmentLength / 2) / totalLength,
-			);
+	for (const legLength of legLengths ?? segmentLengths) {
+		if (legLength > 0) {
+			midpointPositions.push((traveledLength + legLength / 2) / totalLength);
 		}
-		traveledLength += segmentLength;
+		traveledLength += legLength;
 	}
 
 	let nearestPosition: number | null = null;

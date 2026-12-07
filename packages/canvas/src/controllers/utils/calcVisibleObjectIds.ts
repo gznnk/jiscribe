@@ -9,7 +9,7 @@ import type { VisualExtentRegistries } from "./VisualExtentRegistries";
 import { isConnectorShiftedWithOwners } from "../../rendering/layers/content/MovePreview";
 import type { MovePreview } from "../../rendering/layers/content/MovePreview";
 import {
-	listConnectorPathPoints,
+	listConnectorDrawnLinePoints,
 	resolveConnectorPointsCached,
 	resolveEndpointOwner,
 } from "../../rendering/objects/connector/geometry/endpoints";
@@ -202,7 +202,7 @@ export function calcVisibleObjectIds({
 		const bbox = resolved
 			? calcConnectorDrawnBoundingBox(
 					connector,
-					listConnectorPathPoints(resolved),
+					listConnectorDrawnLinePoints(resolved),
 					registries.objectShapeStyleDefaults,
 				)
 			: null;

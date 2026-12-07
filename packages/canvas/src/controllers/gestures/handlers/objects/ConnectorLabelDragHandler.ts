@@ -3,9 +3,14 @@ import {
 	type ConnectorLabel,
 	CONNECTOR_LABEL_TEXT_SLOT_ID,
 } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import type { Point } from "@jiscribe/geometry";
+import { calcPolylineLength, type Point } from "@jiscribe/geometry";
 
 import { isConnectorLabelPart } from "../../../../rendering/objects/connector/ConnectorLabel/isConnectorLabelPart";
+import {
+	listConnectorDrawnLinePoints,
+	resolveConnectorPointsCached,
+	resolveEndpointOwner,
+} from "../../../../rendering/objects/connector/geometry/endpoints";
 import { calcConnectorLabelAnchor } from "../../../../rendering/objects/connector/geometry/label/calcConnectorLabelAnchor";
 import {
 	calcConnectorLabelPlacement,
@@ -30,7 +35,6 @@ import type {
 } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { applyLabelPlacement } from "../../../utils/applyLabelPlacement";
-import { collectConnectorPoints } from "../../../utils/calcConnectorBoundingBox";
 import { claimDrag } from "../../../utils/claimDrag";
 import { closeStencilPopups } from "../../../utils/closeStencilPopups";
 import { commitEditIfChanged } from "../../../utils/commitEdit";
@@ -138,10 +142,15 @@ type PathSnappedPlacement = {
 	isOffsetSnapped: boolean;
 };
 
-/** Applies the snaps that tie the label to its own path: onto the line, then onto a midpoint along it. */
+/**
+ * Applies the snaps that tie the label to its own path: onto the line, then onto a midpoint along
+ * it — of the whole path or of one leg, a leg being a span of a curved line (`legLengths`) and a
+ * segment of any other.
+ */
 const snapLabelToPath = (
 	rawPlacement: ConnectorLabelPlacement,
 	points: readonly Point[],
+	legLengths: readonly number[] | undefined,
 	thresholdSvg: number,
 ): PathSnappedPlacement => {
 	const onLinePlacement = snapLabelOffsetToLine(rawPlacement, thresholdSvg);
@@ -149,6 +158,7 @@ const snapLabelToPath = (
 		onLinePlacement,
 		points,
 		thresholdSvg,
+		legLengths,
 	);
 	return {
 		placement,
@@ -318,17 +328,21 @@ const handleDrag = (
 	}
 	const { connector, label } = labeled;
 
-	const points = collectConnectorPoints(
+	const resolved = resolveConnectorPointsCached(
 		connector,
-		snapshot.objects,
+		resolveEndpointOwner(snapshot.objects, connector.source),
+		resolveEndpointOwner(snapshot.objects, connector.target),
 		registries.objectOutline,
 		registries.objectAnchorRegion,
 		registries.objectExtraConnectPoints,
 		registries.objectGeometryKey,
 	);
-	if (!points) {
+	if (!resolved) {
 		return state;
 	}
+	// The line drawn, a curve flattened; its spans are the legs whose middles the label snaps to.
+	const points = listConnectorDrawnLinePoints(resolved);
+	const legLengths = resolved.curve?.spanPoints.map(calcPolylineLength);
 
 	const grabbedAnchor = calcConnectorLabelAnchor(
 		points,
@@ -352,7 +366,7 @@ const handleDrag = (
 	if (!isSnapSuppressed(event)) {
 		const thresholdSvg = SNAP_THRESHOLD_PX / state.viewport.zoom;
 		({ placement, snapFeedback } = alignLabelToSnapCandidates(
-			snapLabelToPath(rawPlacement, points, thresholdSvg),
+			snapLabelToPath(rawPlacement, points, legLengths, thresholdSvg),
 			points,
 			drag.labelBox,
 			snapshot.snapCandidates,

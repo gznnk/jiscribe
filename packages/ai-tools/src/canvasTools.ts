@@ -265,13 +265,13 @@ const labelPlacementSchema = {
 		),
 };
 
-/** What the two rounded routings are; drawing and changing a connector share it. */
-const ROUNDED_ROUTING_NOTE =
-	'"straightRounded" and "orthogonalRounded" take the same path as "straight" and "orthogonal" with the corners rounded.';
+/** What the rounded and curved routings are; drawing and changing a connector share it. */
+const ROUTING_VARIANTS_NOTE =
+	'"straightRounded" and "orthogonalRounded" take the same path as "straight" and "orthogonal" with the corners rounded; "curved" draws a smooth curve that leaves each attached end square to its side.';
 
 /** What a connector's points are; drawing and changing a connector share it. */
 const CONNECTOR_POINTS_NOTE =
-	'Corners between the endpoints, source → target, any number; with routing "straight" the line runs exactly through them, and "straightRounded" rounds each corner off just inside it.';
+	'Corners between the endpoints, source → target, any number; with routing "straight" the line runs exactly through them, "straightRounded" rounds each corner off just inside it, and "curved" bends smoothly through each of them.';
 
 /** The endpoints and options one connector is drawn with: one connect_many entry. */
 const connectorDrawSchema = {
@@ -315,7 +315,7 @@ const connectorDrawSchema = {
 		.enum(ConnectorRoutings)
 		.optional()
 		.describe(
-			`Line shape; omit to derive it from the anchors. ${ROUNDED_ROUTING_NOTE}`,
+			`Line shape; omit to derive it from the anchors. ${ROUTING_VARIANTS_NOTE}`,
 		),
 	points: z
 		.array(pointSchema)
@@ -357,7 +357,7 @@ const connectorChangeSchema = {
 	routing: z
 		.enum(ConnectorRoutings)
 		.optional()
-		.describe(`Line shape. ${ROUNDED_ROUTING_NOTE}`),
+		.describe(`Line shape. ${ROUTING_VARIANTS_NOTE}`),
 	points: z
 		.array(pointSchema)
 		.optional()
@@ -715,7 +715,7 @@ export const createCanvasToolDescriptors = (
 		"connect_many",
 		[
 			'Join objects with connectors, many per call. Both anchors "center" give a straight line; edge anchors give an orthogonal route that keeps off shapes.',
-			'routing "straight" with points draws a free path through those corners ("straightRounded" rounds them off). One end may be a bare point (sourcePoint / targetPoint), never both — that is a polyline.',
+			'routing "straight" with points draws a free path through those corners ("straightRounded" rounds them off, "curved" bends smoothly through them). One end may be a bare point (sourcePoint / targetPoint), never both — that is a polyline.',
 			"Ends must already exist, so add objects in an earlier call; list_types says which types take an end. All or nothing: the error names the failing entry. Returns the connector ids in order; re-route with update_connectors.",
 		].join(" "),
 		{
@@ -1324,7 +1324,7 @@ export const createCanvasToolDescriptors = (
 
 	const measureConnectorPathTool = defineCanvasTool(
 		"measure_connector_path",
-		"Trace where a connector is really drawn: both endpoints as they landed on the outlines and every corner the router put in, none of which the document stores.",
+		"Trace where a connector is really drawn: both endpoints as they landed on the outlines and every corner in between, the router's included, none of which the document stores. For a curved connector the points approximate the curve; its vertices are its points (get_object).",
 		{
 			id: z.string().describe("id of the connector to trace."),
 		},

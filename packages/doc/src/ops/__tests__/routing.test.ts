@@ -110,6 +110,39 @@ describe("routeConnectors", () => {
 		expect(readObject(doc, "connector-1").routing).toBe("orthogonalRounded");
 	});
 
+	it("keeps a curved connector curved, with the new ends, no vertices and its label where it was", () => {
+		const doc = emptyDoc();
+		addRect(doc, 0, 0);
+		addRect(doc, 300, 0);
+		routingDocOps.connect(doc, {
+			sourceId: "rect-1",
+			targetId: "rect-2",
+			sourceAnchor: "topCenter",
+			targetAnchor: "bottomCenter",
+			points: [{ x: 150, y: -100 }],
+			routing: "curved",
+			label: "go",
+		});
+		const storedLabel = readObject(doc, "connector-1").label as {
+			position?: number;
+			offset?: number;
+		};
+		storedLabel.position = 0.2;
+		storedLabel.offset = 12;
+		const labelBefore = structuredClone(storedLabel);
+
+		routingDocOps.routeConnectors(doc, undefined);
+
+		expect(readObject(doc, "connector-1")).toMatchObject({
+			source: { anchor: { kind: "edge", side: "right", t: 0.5 } },
+			target: { anchor: { kind: "edge", side: "left", t: 0.5 } },
+			points: [],
+			routing: "curved",
+		});
+		expect(readObject(doc, "connector-1").label).toEqual(labelBefore);
+		expectValid(doc);
+	});
+
 	it("re-anchors every connector onto the facing sides and drops its stored route", () => {
 		const doc = emptyDoc();
 		addRect(doc, 0, 0);
@@ -565,6 +598,27 @@ describe("routeConnectors", () => {
 		const again = routingDocOps.routeConnectors(doc, undefined);
 		expect(again.restackedConnectorIds).toEqual([]);
 		expect(doc).toEqual(routed);
+	});
+
+	it("does not restack a curved connector, whose route through the caption is not drawn", () => {
+		const doc = emptyDoc();
+		routingDocOps.addObject(doc, "captioned", {
+			x: 0,
+			y: 0,
+			text: "Load balancer",
+		});
+		routingDocOps.addObject(doc, "captioned", { x: 0, y: 400, text: "Server" });
+		routingDocOps.connect(doc, {
+			sourceId: "captioned-1",
+			targetId: "captioned-2",
+			routing: "curved",
+		});
+
+		const result = routingDocOps.routeConnectors(doc, undefined);
+
+		expect(readConnector(doc, "connector-1").source.anchor.side).toBe("bottom");
+		expect(result.restackedConnectorIds).toEqual([]);
+		expect(rootIds(doc)).toEqual(["captioned-1", "captioned-2", "connector-1"]);
 	});
 
 	it("routes in the order of the ends, so a second run changes nothing after a restack", () => {

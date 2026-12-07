@@ -7,6 +7,7 @@ export * from "./calcFrameCenterFromTopLeft";
 export * from "./calcOrientedFrameFromPoints";
 export * from "./calcFrameBoxFeatures";
 export * from "./calcPolyBoundingBox";
+export * from "./calcPolylineLength";
 export * from "./unionBoundingBoxes";
 export * from "./isPointInBoundingBox";
 export * from "./calcPolyKeyPoints";

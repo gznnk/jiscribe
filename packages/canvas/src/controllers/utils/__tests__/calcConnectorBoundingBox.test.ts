@@ -13,7 +13,8 @@ import { createCanvasRegistries } from "../../registries/createCanvasRegistries"
 import {
 	calcConnectorBoundingBox,
 	calcConnectorPathBoundingBox,
-	collectConnectorPoints,
+	collectConnectorDrawnLinePoints,
+	collectConnectorVertexPoints,
 } from "../calcConnectorBoundingBox";
 
 const freeConnector = (
@@ -205,7 +206,7 @@ describe("calcConnectorBoundingBox", () => {
 		);
 
 		// The silhouette would put the endpoint at y = 25 (see the
-		// collectConnectorPoints suite); the box edge at 50 is what lands here.
+		// collectConnectorVertexPoints suite); the box edge at 50 is what lands here.
 		expect(bbox).toEqual({ left: 0, right: 0, top: 50, bottom: 500 });
 	});
 
@@ -322,11 +323,11 @@ describe("calcConnectorBoundingBox arrowheads", () => {
 	});
 });
 
-describe("collectConnectorPoints", () => {
+describe("collectConnectorVertexPoints", () => {
 	const registries = createCanvasRegistries({ plugins: [outlinedPlugin] });
 
 	it("attaches a center anchor to the drawn silhouette when the registries are passed", () => {
-		const points = collectConnectorPoints(
+		const points = collectConnectorVertexPoints(
 			outlinedCenteredConnector(),
 			outlinedObjects(),
 			registries.objectOutline,
@@ -352,7 +353,7 @@ describe("collectConnectorPoints", () => {
 		);
 
 		const collect = (owners: Record<string, ObjectState>) =>
-			collectConnectorPoints(
+			collectConnectorVertexPoints(
 				connector,
 				owners,
 				registries.objectOutline,
@@ -387,12 +388,50 @@ describe("collectConnectorPoints", () => {
 	});
 
 	it("falls back to the bounding box when they are omitted", () => {
-		const points = collectConnectorPoints(
+		const points = collectConnectorVertexPoints(
 			outlinedCenteredConnector(),
 			outlinedObjects(),
 		);
 
 		expect(points).not.toBeNull();
 		expect(points![0]).toEqual({ x: 0, y: 50 });
+	});
+});
+
+describe("collecting a curved connector", () => {
+	// Both ends leave their shape's bottom side, 300 apart: a U that dips below the ends.
+	const objects = {
+		a: rectObj("a", 0, 0, 100, 60),
+		b: rectObj("b", 300, 0, 100, 60),
+	};
+	const curved = freeConnector({
+		routing: "curved",
+		source: {
+			owner: { id: "a" },
+			anchor: { kind: "connectPoint", id: "bottomCenter" },
+		},
+		target: {
+			owner: { id: "b" },
+			anchor: { kind: "connectPoint", id: "bottomCenter" },
+		},
+	});
+
+	it("gives the vertices on one side and the curve flattened on the other", () => {
+		expect(collectConnectorVertexPoints(curved, objects)).toEqual([
+			{ x: 0, y: 30 },
+			{ x: 300, y: 30 },
+		]);
+		const drawn = collectConnectorDrawnLinePoints(curved, objects);
+		expect(drawn).toHaveLength(17);
+		expect(drawn![0]).toEqual({ x: 0, y: 30 });
+		expect(drawn![16]).toEqual({ x: 300, y: 30 });
+		// Control points 150 below each end: the curve's lowest point is 0.75 × 150 down.
+		expect(Math.max(...drawn!.map(({ y }) => y))).toBeCloseTo(30 + 112.5, 6);
+	});
+
+	it("boxes the curve's dip, not just its vertices", () => {
+		const bbox = calcConnectorBoundingBox(curved, objects);
+		expect(bbox?.top).toBe(30);
+		expect(bbox?.bottom).toBeCloseTo(30 + 112.5, 6);
 	});
 });

@@ -3,6 +3,11 @@ import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/Conne
 import type { Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
+import {
+	listConnectorDrawnLinePoints,
+	resolveConnectorPoints,
+} from "../../../../../rendering/objects/connector/geometry/endpoints";
+import { calcConnectorLabelAnchor } from "../../../../../rendering/objects/connector/geometry/label/calcConnectorLabelAnchor";
 import { resolveConnectorLabelBox } from "../../../../../rendering/objects/connector/geometry/label/connectorLabelLayout";
 import {
 	connectorToDoc,
@@ -592,6 +597,32 @@ describe("ConnectorLabelDragHandler - midpoint snap", () => {
 			stateWith(connector),
 			// Grabbed at the anchor (200, 0) and dropped 5 past the first leg's middle.
 			dragEvent("drag", { x: 200, y: 0 }, { x: 105, y: 0 }),
+			registries,
+		);
+		expect(labelOf(next)).toEqual({ text: "Yes", position: 0.25 });
+	});
+
+	it("pulls a position near the middle of a curved line's span onto it, measured along the curve", () => {
+		// (0,0) to (200,0) curving through (100,100): each span's middle by length is at 0.25 and
+		// 0.75, and none of the short straight pieces the curve is flattened into is a candidate.
+		const connector = {
+			...labeledConnector({ text: "Yes" }),
+			routing: "curved",
+			points: [{ x: 100, y: 100 }],
+		} as unknown as ConnectorState;
+		const resolved = resolveConnectorPoints(connector, null, null);
+		if (resolved === null) {
+			throw new Error("the curve does not resolve");
+		}
+		const drop = calcConnectorLabelAnchor(
+			listConnectorDrawnLinePoints(resolved),
+			0.27,
+			0,
+		) as Point;
+		const next = ConnectorLabelDragHandler.handle(
+			stateWith(connector),
+			// Grabbed at the anchor (100, 100), the vertex halfway along.
+			dragEvent("drag", { x: 100, y: 100 }, drop),
 			registries,
 		);
 		expect(labelOf(next)).toEqual({ text: "Yes", position: 0.25 });

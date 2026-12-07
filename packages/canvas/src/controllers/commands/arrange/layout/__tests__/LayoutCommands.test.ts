@@ -402,6 +402,31 @@ describe("layout commands", () => {
 		expect(connector.routing).toBe("orthogonalRounded");
 	});
 
+	it("keeps a curved line curved, with no vertices and its label where it was", () => {
+		const doc = buildChainDoc();
+		layoutDocOps.updateConnectors(doc, [
+			{ id: "connector-1", routing: "curved", points: [{ x: 999, y: 999 }] },
+		]);
+		const stored = doc.root.find(({ id }) => id === "connector-1") as {
+			label?: unknown;
+		};
+		stored.label = { text: "go", position: 0.2, offset: 12 };
+		const state = createState(doc);
+
+		const result = runLayout(state);
+
+		const connector = result.objects["connector-1"] as ConnectorState;
+		expect(connector.routing).toBe("curved");
+		expect(connector.points).toEqual([]);
+		expect(connector.source).toEqual({
+			owner: { id: "rect-1" },
+			anchor: { kind: "edge", side: "bottom", t: 0.5 },
+		});
+		expect(connector.text).toEqual(
+			(state.objects["connector-1"] as ConnectorState).text,
+		);
+	});
+
 	it("keeps a rounded line on a container shape rounded when it is redrawn", () => {
 		const doc = buildRegionDoc();
 		layoutDocOps.updateConnectors(doc, [
@@ -439,6 +464,23 @@ describe("layout commands", () => {
 			expect(topLeftOf(undone, "captioned-2")).toEqual(
 				topLeftOf(state, "captioned-2"),
 			);
+		});
+
+		it("does not restack a curved line, whose route through the caption is not drawn", () => {
+			const doc = buildCaptionedDoc();
+			layoutDocOps.updateConnectors(doc, [
+				{ id: "connector-1", routing: "curved" },
+			]);
+			const state = createState(doc);
+
+			const result = runLayout(state);
+
+			// Left on top of the shapes, where connector-2 is taken beneath captioned-1.
+			const rootIndexOf = (id: string) => result.rootIds.indexOf(id);
+			expect(rootIndexOf("connector-1")).toBeGreaterThan(
+				rootIndexOf("captioned-1"),
+			);
+			expect(rootIndexOf("connector-2")).toBe(rootIndexOf("captioned-1") - 1);
 		});
 
 		it("restacks a drawing arranged before, its lines still on top, in a commit of its own", () => {

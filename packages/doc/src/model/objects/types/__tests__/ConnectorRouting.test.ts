@@ -8,11 +8,12 @@ import {
 } from "../ConnectorRouting";
 
 describe("isConnectorRouting", () => {
-	it("accepts the four values and nothing else", () => {
+	it("accepts the five values and nothing else", () => {
 		for (const value of ConnectorRoutings) {
 			expect(isConnectorRouting(value)).toBe(true);
 		}
-		expect(isConnectorRouting("curved")).toBe(false);
+		expect(isConnectorRouting("curved")).toBe(true);
+		expect(isConnectorRouting("bezier")).toBe(false);
 		expect(isConnectorRouting(undefined)).toBe(false);
 	});
 });
@@ -24,6 +25,7 @@ describe("isOrthogonalRouting", () => {
 		["orthogonalRounded", true],
 		["straight", false],
 		["straightRounded", false],
+		["curved", false],
 	] as const)("%s → %s", (routing, expected) => {
 		expect(isOrthogonalRouting(routing)).toBe(expected);
 	});
@@ -36,6 +38,7 @@ describe("isRoundedRouting", () => {
 		["orthogonalRounded", true],
 		["straight", false],
 		["straightRounded", true],
+		["curved", false],
 	] as const)("%s → %s", (routing, expected) => {
 		expect(isRoundedRouting(routing)).toBe(expected);
 	});

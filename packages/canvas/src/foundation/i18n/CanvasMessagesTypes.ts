@@ -250,6 +250,7 @@ export type CanvasMessageStrings = {
 	menuRoutingOrthogonalRounded: string;
 	menuRoutingStraight: string;
 	menuRoutingStraightRounded: string;
+	menuRoutingCurved: string;
 	menuStartArrow: string;
 	menuEndArrow: string;
 	menuSwapArrows: string;
