@@ -42,6 +42,9 @@ covers that.
 
 ### Changed
 
+- **The viewer's context menu no longer offers auto layout or redrawing the
+  lines.** **Downward**, **Rightward** and **Redraw** stay in the
+  properties sidebar's **Tidy up** section.
 - **`undo` goes through after a person edited something else.** It takes back
   the session's own last change by reverting what that change did, object by
   object, on the file as it is now, so a person's edits to other objects stay.

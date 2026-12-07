@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Curved connectors.** The routing menu and the properties sidebar's routing
   row offer **Curved**: a smooth curve through the line's vertices.
 
+### Changed
+
+- **The context menu no longer offers auto layout or redrawing the lines.**
+  **Downward**, **Rightward** and **Redraw** stay in the properties
+  sidebar's **Tidy up** section.
+
 ## [0.13.0] - 2026-12-07
 
 ### Security

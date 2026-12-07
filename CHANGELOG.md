@@ -71,6 +71,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   one becomes `"orthogonalRounded"` instead of losing its rounding, and a
   `"curved"` one stays curved, its `points` cleared and its label left where it
   was.
+- **The context menu no longer offers auto layout or redrawing the lines.**
+  `layoutTopToBottom`, `layoutLeftToRight` and `routeConnectors` stay in the
+  properties sidebar's Tidy up section.
 
 ## [0.13.0] - 2026-12-07
 
