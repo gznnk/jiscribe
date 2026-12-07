@@ -71,7 +71,7 @@ describe("the path argument of the tools", () => {
 		expect(result.text).toMatch(/^error: path must name a canvas file/);
 	});
 
-	it("treats the same file named two ways as one, so the undo history is shared", async () => {
+	it("treats the same file named two ways as one, so undo reaches the write made through the other", async () => {
 		const targetPath = await workspace.writeDoc("alias.jis.json", {
 			version: 1,
 			root: [],
@@ -87,7 +87,7 @@ describe("the path argument of the tools", () => {
 		expect(undone.text).not.toMatch(/^error:/);
 		expect((await workspace.readDoc(targetPath)).root).toEqual([]);
 	});
-	it("keeps the undo history for a file reached through a linked directory under either spelling", async () => {
+	it("keeps the writes to undo for a file reached through a linked directory under either spelling", async () => {
 		const { realDirPath, aliasDirPath } = await createLinkedDirs("undo");
 		await workspace.writeDoc(join("undo-real", "a.jis"), {
 			version: 1,

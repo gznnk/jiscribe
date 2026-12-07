@@ -9,7 +9,7 @@ import type { PathLock } from "./pathLock";
  *   toCanvasFilePath, whose CanvasFileError is what the returned promise
  *   rejects with when the path is refused
  * @param task The work on the file. It receives the resolved path, which is
- *   the lock key and the path to read, write and key the undo history by
+ *   the lock key and the path to read, write and key the change log by
  */
 export type CanvasFileLock = <T>(
 	path: string,

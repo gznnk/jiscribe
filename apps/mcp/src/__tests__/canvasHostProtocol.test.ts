@@ -1,10 +1,14 @@
 // The only thing standing between a frame off the network and the host's state. A
 // frame that gets through is trusted: a "handleOpResult" settles a request the AI
-// is waiting on, and a "flushed" lets a file switch go ahead.
+// is waiting on, a "flushed" lets a file switch go ahead, and an "editsDropped" is
+// what get_changes tells the AI a person lost.
 
 import { describe, expect, it } from "vitest";
 
-import { isCanvasHostClientMessage } from "../shared/canvasHostProtocol";
+import {
+	isCanvasHostClientMessage,
+	MAX_DROPPED_EDITS,
+} from "../shared/canvasHostProtocol";
 
 /** A frame the guard accepts, to vary one field at a time from */
 const flushedFrame = {
@@ -156,4 +160,96 @@ describe("isCanvasHostClientMessage", () => {
 			).toBe(false);
 		},
 	);
+});
+
+describe("isCanvasHostClientMessage on an editsDropped frame", () => {
+	/** A frame the guard accepts, to vary one field at a time from */
+	const editsDroppedFrame = {
+		type: "editsDropped",
+		relPath: "drawing.jis.json",
+		dropped: [
+			{ kind: "object", id: "rect-1", reason: "changed-on-both" },
+			{ kind: "object", id: "rect-2", reason: "deleted-here" },
+			{ kind: "object", id: "rect-3", reason: "deleted-there" },
+			{ kind: "placement", id: "rect-4" },
+			{ kind: "order", id: "group-1" },
+			// The top level's order
+			{ kind: "order", id: null },
+			{ kind: "field", key: "background" },
+		],
+	};
+	const conflict = { kind: "placement", id: "rect-1" };
+
+	it.each([
+		["a frame naming every kind of conflict", editsDroppedFrame],
+		["a frame dropping everything", { ...editsDroppedFrame, dropped: "all" }],
+		[
+			`a frame naming ${MAX_DROPPED_EDITS} conflicts`,
+			{
+				...editsDroppedFrame,
+				dropped: Array.from({ length: MAX_DROPPED_EDITS }, () => conflict),
+			},
+		],
+		[
+			"an id of 1,000 characters",
+			{
+				...editsDroppedFrame,
+				dropped: [{ kind: "placement", id: "x".repeat(1_000) }],
+			},
+		],
+	])("accepts %s", (_label, frame) => {
+		expect(isCanvasHostClientMessage(frame)).toBe(true);
+	});
+
+	it.each([
+		["no relPath", { ...editsDroppedFrame, relPath: undefined }],
+		["a relPath that is not a string", { ...editsDroppedFrame, relPath: 1 }],
+		["no conflict at all", { ...editsDroppedFrame, dropped: [] }],
+		["a word other than all", { ...editsDroppedFrame, dropped: "some" }],
+		[
+			`more than ${MAX_DROPPED_EDITS} conflicts`,
+			{
+				...editsDroppedFrame,
+				dropped: Array.from({ length: MAX_DROPPED_EDITS + 1 }, () => conflict),
+			},
+		],
+		[
+			"a conflict of an unknown kind",
+			{ ...editsDroppedFrame, dropped: [{ kind: "style", id: "rect-1" }] },
+		],
+		[
+			"an object conflict of an unknown reason",
+			{
+				...editsDroppedFrame,
+				dropped: [{ kind: "object", id: "rect-1", reason: "moved" }],
+			},
+		],
+		[
+			"an id longer than 1,000 characters",
+			{
+				...editsDroppedFrame,
+				dropped: [{ kind: "placement", id: "x".repeat(1_001) }],
+			},
+		],
+		[
+			"a field key longer than 1,000 characters",
+			{
+				...editsDroppedFrame,
+				dropped: [{ kind: "field", key: "x".repeat(1_001) }],
+			},
+		],
+		[
+			"a placement with no id",
+			{ ...editsDroppedFrame, dropped: [{ kind: "placement", id: null }] },
+		],
+		[
+			"a conflict carrying a key its kind does not",
+			{
+				...editsDroppedFrame,
+				dropped: [conflict, { kind: "field", key: "view", id: "rect-1" }],
+			},
+		],
+	])("rejects %s", (_label, frame) => {
+		expect(isCanvasHostClientMessage(frame)).toBe(false);
+	});
 });

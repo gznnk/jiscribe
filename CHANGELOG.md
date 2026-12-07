@@ -15,6 +15,23 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Added
 
+- **`diffCanvasDocs` from `@jiscribe/doc`.** What changed from one document to
+  another, by object id at every depth: the objects added, removed, changed (with
+  the keys that differ), moved to another container, the containers whose members
+  were reordered, and the document fields that differ. It reads documents the
+  parser would refuse without throwing and needs no type table.
+- **`revertCanvasDocDiff` from `@jiscribe/doc`.** Takes a `diffCanvasDocs`
+  result back off the document it led to, keeping what others changed since in
+  objects the diff does not name. Groupings, ungroupings and objects moved
+  between containers come apart; a removed or moved object goes back to its
+  earlier position among the members there now. It throws when an object or a
+  container the diff names is not in the document.
+- **`IntroducedDiagnosticsError` from `@jiscribe/doc-tools/file`.** The
+  `CanvasFileError` `saveCanvasFile` throws when the edit would add a finding,
+  so a caller can answer that refusal apart from a failed write.
+- **`isSameJsonValue` and `isSameJsonFieldsExcept` from `@jiscribe/doc`.**
+  Whether two values hold the same JSON, key order aside, the latter with one
+  top-level key left out.
 - **Rounded connector corners: `routing` takes `"straightRounded"` and
   `"orthogonalRounded"`.** Each takes the same path as `"straight"` /
   `"orthogonal"` — the same vertices, the same meaning of `points`, the same
