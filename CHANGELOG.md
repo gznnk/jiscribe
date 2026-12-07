@@ -57,6 +57,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   connector again at right angles (`layoutObjects`, `routeConnectors`, the
   canvas's auto layout commands) still drops its `routing`, except that a rounded
   one becomes `"orthogonalRounded"` instead of losing its rounding.
+- **The context menu no longer offers auto layout or redrawing the lines.**
+  `layoutTopToBottom`, `layoutLeftToRight` and `routeConnectors` stay in the
+  properties sidebar's Tidy up section.
 
 ## [0.13.0] - 2026-12-07
 

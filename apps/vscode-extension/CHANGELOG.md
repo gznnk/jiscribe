@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   line with its corners rounded. A self-loop now shows the menu too, offering the
   two right-angled shapes.
 
+### Changed
+
+- **The context menu no longer offers auto layout or redrawing the lines.**
+  **Downward**, **Rightward** and **Redraw** stay in the properties
+  sidebar's **Tidy up** section.
+
 ## [0.13.0] - 2026-12-07
 
 ### Security
