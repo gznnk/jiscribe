@@ -39,6 +39,7 @@
 // said once and go on their own (reportLostEdits)
 
 import type { CanvasDoc } from "@jiscribe/canvas";
+import { isSameJsonValue } from "@jiscribe/doc";
 import {
 	useCallback,
 	useEffect,
@@ -49,11 +50,7 @@ import {
 
 import { canvasParser } from "./canvasPlugins";
 import { saveFile, type SaveFileResult } from "./files";
-import {
-	isSameJsonValue,
-	mergeCanvasDocs,
-	type CanvasMergeConflict,
-} from "./mergeCanvasDocs";
+import { mergeCanvasDocs, type CanvasMergeConflict } from "./mergeCanvasDocs";
 import { formatMergeConflictMessage } from "./mergeConflictMessage";
 import { classifyIncomingDoc, isSameDoc, type DocIdentity } from "./ownEcho";
 import { useCanvasCommitWait } from "./useCanvasCommitWait";

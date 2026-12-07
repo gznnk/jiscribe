@@ -13,6 +13,17 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ## [Unreleased]
 
+### Added
+
+- **`diffCanvasDocs` from `@jiscribe/doc`.** What changed from one document to
+  another, by object id at every depth: the objects added, removed, changed (with
+  the keys that differ), moved to another container, the containers whose members
+  were reordered, and the document fields that differ. It reads documents the
+  parser would refuse without throwing and needs no type table.
+- **`isSameJsonValue` and `isSameJsonFieldsExcept` from `@jiscribe/doc`.**
+  Whether two values hold the same JSON, key order aside, the latter with one
+  top-level key left out.
+
 ## [0.13.0] - 2026-12-07
 
 ### Security

@@ -2,7 +2,6 @@ import type { CanvasDoc } from "@jiscribe/canvas";
 import { describe, expect, it } from "vitest";
 
 import {
-	isSameJsonValue,
 	mergeCanvasDocs,
 	type CanvasMergeConflict,
 } from "../viewer/mergeCanvasDocs";
@@ -66,27 +65,6 @@ const objectOf = (merged: CanvasDoc, id: string): Json | undefined => {
 
 const merge = (base: CanvasDoc, mine: CanvasDoc, theirs: CanvasDoc) =>
 	mergeCanvasDocs({ base, mine, theirs });
-
-describe("isSameJsonValue", () => {
-	it("ignores the order of object keys", () => {
-		expect(
-			isSameJsonValue({ a: 1, b: { c: 2, d: 3 } }, { b: { d: 3, c: 2 }, a: 1 }),
-		).toBe(true);
-	});
-
-	it("keeps the order of array items", () => {
-		expect(isSameJsonValue([1, 2], [2, 1])).toBe(false);
-	});
-
-	it("counts a key holding undefined as absent", () => {
-		expect(isSameJsonValue({ a: 1, b: undefined }, { a: 1 })).toBe(true);
-	});
-
-	it("tells an empty array from an empty object and from null", () => {
-		expect(isSameJsonValue([], {})).toBe(false);
-		expect(isSameJsonValue(null, {})).toBe(false);
-	});
-});
 
 describe("mergeCanvasDocs", () => {
 	it("returns theirs as it is when mine holds no edits", () => {
@@ -351,6 +329,20 @@ describe("mergeCanvasDocs", () => {
 		);
 		expect(shapeOf(result.doc)).toEqual([["g", ["a", "b", ["h", ["c", "d"]]]]]);
 		expect(result.conflicts).toEqual([{ kind: "placement", id: "g" }]);
+	});
+
+	it("names a group both sides added when its containers close a loop", () => {
+		const base = doc([group("a", [rect("b")])]);
+		const result = merge(
+			base,
+			doc([group("x", [group("a", [rect("b")])])]),
+			doc([group("a", [rect("b"), group("x", [rect("c")])])]),
+		);
+		expect(shapeOf(result.doc)).toEqual([["a", ["b", ["x", ["c"]]]]]);
+		expect(result.conflicts).toEqual([
+			{ kind: "placement", id: "a" },
+			{ kind: "placement", id: "x" },
+		]);
 	});
 
 	it("keeps a reorder made on one side while the other adds", () => {

@@ -47,6 +47,18 @@ export type { ObjectFeatures } from "./model/objects/types/ObjectFeatures";
 // What a walk over a document's object tree descends into: the children of an object
 // whose type declares them (ObjectFeatures.children), never an opaque object's.
 export { readChildren } from "./rules/tree/readChildren";
+// Comparing documents as JSON, key order aside: a document read from a file and
+// the same document written by the canvas spell an object's keys differently.
+export {
+	isSameJsonFieldsExcept,
+	isSameJsonValue,
+} from "./rules/json/isSameJsonValue";
+// What changed from one document to another, object by object by id.
+export { diffCanvasDocs } from "./rules/diff/diffCanvasDocs";
+export type {
+	CanvasDocDiff,
+	CanvasDocDiffContainerId,
+} from "./rules/diff/diffCanvasDocs";
 export type { CreateObjectType } from "./model/objects/types/CreateObjectType";
 // The field names each style group owns, tied to its Doc type so a field added to the
 // group cannot be left out. Consumers that enumerate style properties of their own —

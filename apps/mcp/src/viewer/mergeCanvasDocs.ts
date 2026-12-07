@@ -22,6 +22,11 @@
 // caller parses the result before drawing it.
 
 import type { CanvasDoc, ObjectDoc } from "@jiscribe/canvas";
+import {
+	diffCanvasDocs,
+	isSameJsonValue,
+	type CanvasDocDiff,
+} from "@jiscribe/doc";
 
 /** The key a container keeps its members under (a group's `children`) */
 const CHILDREN_KEY = "children";
@@ -87,53 +92,9 @@ type FlatDoc = {
 const isJsonRecord = (value: unknown): value is JsonRecord =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 
-/**
- * Whether two JSON values are the same, the order of object keys aside. A key
- * holding undefined counts as absent, as it does once serialized.
- *
- * @param left One value, as JSON.parse or a CanvasDoc would hold it
- * @param right The other
- */
-export const isSameJsonValue = (left: unknown, right: unknown): boolean => {
-	if (left === right) {
-		return true;
-	}
-	if (Array.isArray(left) || Array.isArray(right)) {
-		return (
-			Array.isArray(left) &&
-			Array.isArray(right) &&
-			left.length === right.length &&
-			left.every((item, index) => isSameJsonValue(item, right[index]))
-		);
-	}
-	if (!isJsonRecord(left) || !isJsonRecord(right)) {
-		return false;
-	}
-	const leftKeys = Object.keys(left).filter((key) => left[key] !== undefined);
-	const rightKeys = Object.keys(right).filter(
-		(key) => right[key] !== undefined,
-	);
-	return (
-		leftKeys.length === rightKeys.length &&
-		leftKeys.every(
-			(key) => key in right && isSameJsonValue(left[key], right[key]),
-		)
-	);
-};
-
 const readMembers = (object: JsonRecord): unknown[] | null => {
 	const members = object[CHILDREN_KEY];
 	return Array.isArray(members) ? members : null;
-};
-
-/** Whether two objects hold the same, where each of them sits and their members aside */
-const isSameContent = (left: PlacedObject, right: PlacedObject): boolean => {
-	if (left.isContainer !== right.isContainer) {
-		return false;
-	}
-	const { [CHILDREN_KEY]: _leftMembers, ...leftContent } = left.object;
-	const { [CHILDREN_KEY]: _rightMembers, ...rightContent } = right.object;
-	return isSameJsonValue(leftContent, rightContent);
 };
 
 const flattenDoc = (doc: CanvasDoc): FlatDoc => {
@@ -164,37 +125,50 @@ const flattenDoc = (doc: CanvasDoc): FlatDoc => {
 	return { objects, memberIds, orderedIds };
 };
 
+/** A {@link CanvasDocDiff} as sets, to look an id, a container or a field up in */
+type DiffLookup = {
+	addedIds: Set<string>;
+	changedIds: Set<string>;
+	movedIds: Set<string>;
+	reorderedContainerIds: Set<ContainerId>;
+	changedFieldKeys: Set<string>;
+};
+
+const toDiffLookup = (diff: CanvasDocDiff): DiffLookup => ({
+	addedIds: new Set(diff.added.map(({ id }) => id)),
+	changedIds: new Set(diff.changed.map(({ id }) => id)),
+	movedIds: new Set(diff.moved.map(({ id }) => id)),
+	reorderedContainerIds: new Set(
+		diff.reordered.map(({ containerId }) => containerId),
+	),
+	changedFieldKeys: new Set(diff.fields.map(({ key }) => key)),
+});
+
 /**
  * Three-way merge of one value that has no parts worth merging apart.
  *
+ * @param changes.isChangedInMine Whether mine differs from base
+ * @param changes.isChangedInTheirs Whether theirs differs from base
+ * @param changes.isSameOnBoth Whether mine and theirs are the same
  * @returns The value to keep, and whether both sides changed it differently
  *   (theirs is then the one kept)
  */
 const mergeValue = <T>(
-	baseValue: T,
 	mineValue: T,
 	theirsValue: T,
-	isSame: (left: T, right: T) => boolean,
+	changes: {
+		isChangedInMine: boolean;
+		isChangedInTheirs: boolean;
+		isSameOnBoth: boolean;
+	},
 ): { value: T; isConflict: boolean } => {
-	if (isSame(mineValue, baseValue) || isSame(mineValue, theirsValue)) {
+	if (!changes.isChangedInMine || changes.isSameOnBoth) {
 		return { value: theirsValue, isConflict: false };
 	}
-	if (isSame(theirsValue, baseValue)) {
+	if (!changes.isChangedInTheirs) {
 		return { value: mineValue, isConflict: false };
 	}
 	return { value: theirsValue, isConflict: true };
-};
-
-/** Whether the ids two sides list in common come in the same order on both */
-const isSameRelativeOrder = (
-	leftIds: readonly string[],
-	rightIds: readonly string[],
-): boolean => {
-	const leftSet = new Set(leftIds);
-	const rightSet = new Set(rightIds);
-	const leftCommon = leftIds.filter((id) => rightSet.has(id));
-	const rightCommon = rightIds.filter((id) => leftSet.has(id));
-	return leftCommon.every((id, index) => rightCommon[index] === id);
 };
 
 /**
@@ -295,6 +269,10 @@ export const mergeCanvasDocs = ({
 	const flatBase = flattenDoc(base);
 	const flatMine = flattenDoc(mine);
 	const flatTheirs = flattenDoc(theirs);
+	const mineChanges = toDiffLookup(diffCanvasDocs(base, mine));
+	const theirsChanges = toDiffLookup(diffCanvasDocs(base, theirs));
+	// Read with theirs as the earlier side: what tells mine apart from theirs
+	const sideDifferences = toDiffLookup(diffCanvasDocs(theirs, mine));
 	const conflicts: CanvasMergeConflict[] = [];
 	const conflictedIds = new Set<string>();
 	const addObjectConflict = (
@@ -317,11 +295,6 @@ export const mergeCanvasDocs = ({
 		]),
 	];
 
-	const isPlacementChanged = (
-		side: PlacedObject,
-		baseObject: PlacedObject,
-	): boolean => side.parentId !== baseObject.parentId;
-
 	// Which objects stay, and which side's writing of each is kept
 	const keptObjects = new Map<string, PlacedObject>();
 	for (const id of allIds) {
@@ -330,7 +303,7 @@ export const mergeCanvasDocs = ({
 		const theirsObject = flatTheirs.objects.get(id);
 		if (baseObject === undefined) {
 			if (mineObject !== undefined && theirsObject !== undefined) {
-				if (!isSameContent(mineObject, theirsObject)) {
+				if (sideDifferences.changedIds.has(id)) {
 					addObjectConflict({ kind: "object", id, reason: "changed-on-both" });
 				}
 				keptObjects.set(id, theirsObject);
@@ -346,20 +319,14 @@ export const mergeCanvasDocs = ({
 		}
 		if (mineObject === undefined && theirsObject !== undefined) {
 			// Deleted here. It stays deleted unless the file changed it meanwhile
-			if (
-				!isSameContent(theirsObject, baseObject) ||
-				isPlacementChanged(theirsObject, baseObject)
-			) {
+			if (theirsChanges.changedIds.has(id) || theirsChanges.movedIds.has(id)) {
 				addObjectConflict({ kind: "object", id, reason: "deleted-here" });
 				keptObjects.set(id, theirsObject);
 			}
 			continue;
 		}
 		if (mineObject !== undefined && theirsObject === undefined) {
-			if (
-				!isSameContent(mineObject, baseObject) ||
-				isPlacementChanged(mineObject, baseObject)
-			) {
+			if (mineChanges.changedIds.has(id) || mineChanges.movedIds.has(id)) {
 				addObjectConflict({ kind: "object", id, reason: "deleted-there" });
 			}
 			continue;
@@ -367,12 +334,11 @@ export const mergeCanvasDocs = ({
 		if (mineObject === undefined || theirsObject === undefined) {
 			continue;
 		}
-		const { value, isConflict } = mergeValue(
-			baseObject,
-			mineObject,
-			theirsObject,
-			isSameContent,
-		);
+		const { value, isConflict } = mergeValue(mineObject, theirsObject, {
+			isChangedInMine: mineChanges.changedIds.has(id),
+			isChangedInTheirs: theirsChanges.changedIds.has(id),
+			isSameOnBoth: !sideDifferences.changedIds.has(id),
+		});
 		if (isConflict) {
 			addObjectConflict({ kind: "object", id, reason: "changed-on-both" });
 		}
@@ -390,16 +356,14 @@ export const mergeCanvasDocs = ({
 		if (mineParentId === undefined) {
 			return theirsParentId;
 		}
-		const baseParentId = flatBase.objects.get(id)?.parentId;
-		if (baseParentId === undefined) {
+		if (!flatBase.objects.has(id)) {
 			return theirsParentId;
 		}
-		const { value, isConflict } = mergeValue(
-			baseParentId,
-			mineParentId,
-			theirsParentId,
-			(left, right) => left === right,
-		);
+		const { value, isConflict } = mergeValue(mineParentId, theirsParentId, {
+			isChangedInMine: mineChanges.movedIds.has(id),
+			isChangedInTheirs: theirsChanges.movedIds.has(id),
+			isSameOnBoth: !sideDifferences.movedIds.has(id),
+		});
 		if (isConflict) {
 			addObjectConflict({ kind: "placement", id });
 		}
@@ -466,7 +430,7 @@ export const mergeCanvasDocs = ({
 		if (
 			mineParentId !== undefined &&
 			mineParentId !== fileParentId &&
-			mineParentId !== flatBase.objects.get(id)?.parentId
+			(mineChanges.movedIds.has(id) || mineChanges.addedIds.has(id))
 		) {
 			addObjectConflict({ kind: "placement", id });
 		}
@@ -488,19 +452,13 @@ export const mergeCanvasDocs = ({
 		const mineIds = flatMine.memberIds.get(containerId);
 		const theirsIds = flatTheirs.memberIds.get(containerId);
 		const isReorderedInMine =
-			baseIds !== undefined &&
-			mineIds !== undefined &&
-			!isSameRelativeOrder(mineIds, baseIds);
+			mineChanges.reorderedContainerIds.has(containerId);
 		const isReorderedInTheirs =
-			baseIds !== undefined &&
-			theirsIds !== undefined &&
-			!isSameRelativeOrder(theirsIds, baseIds);
+			theirsChanges.reorderedContainerIds.has(containerId);
 		if (
 			isReorderedInMine &&
 			isReorderedInTheirs &&
-			theirsIds !== undefined &&
-			mineIds !== undefined &&
-			!isSameRelativeOrder(mineIds, theirsIds)
+			sideDifferences.reorderedContainerIds.has(containerId)
 		) {
 			conflicts.push({ kind: "order", id: containerId });
 		}
@@ -560,7 +518,6 @@ export const mergeCanvasDocs = ({
 
 	// The document's own fields, per key, in theirs' order with mine's new keys after
 	const mergedDoc: JsonRecord = {};
-	const baseFields = base as unknown as JsonRecord;
 	const mineFields = mine as unknown as JsonRecord;
 	const theirsFields = theirs as unknown as JsonRecord;
 	const fieldKeys = [
@@ -572,10 +529,13 @@ export const mergeCanvasDocs = ({
 			continue;
 		}
 		const { value, isConflict } = mergeValue(
-			baseFields[key],
 			mineFields[key],
 			theirsFields[key],
-			isSameJsonValue,
+			{
+				isChangedInMine: mineChanges.changedFieldKeys.has(key),
+				isChangedInTheirs: theirsChanges.changedFieldKeys.has(key),
+				isSameOnBoth: !sideDifferences.changedFieldKeys.has(key),
+			},
 		);
 		if (isConflict) {
 			conflicts.push({ kind: "field", key });
