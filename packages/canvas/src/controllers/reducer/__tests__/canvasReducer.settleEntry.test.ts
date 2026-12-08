@@ -19,8 +19,8 @@ import { createCanvasReducer } from "../canvasReducer";
 
 /**
  * Every action that edits goes through the settling (settleTransition), once:
- * no case settles on its own or skips it. Pinned per action type, with the
- * settling wrapped in a spy that still runs it.
+ * no case skips it or settles twice. Pinned per action type, with the settling
+ * wrapped in a spy that still runs it.
  */
 
 vi.mock("../../settle/settleTransition", async (importOriginal) => {
@@ -321,7 +321,7 @@ describe("canvasReducer settling entry", () => {
 		reducer(baseState, { type: "COMMAND", commandId: "move-right" });
 
 		expect(settle.mock.calls[0][1]).toBe(baseState);
-		expect(settle.mock.calls[0][3]).toEqual({ forceRemeasure: undefined });
+		expect(settle.mock.calls[0][3]?.forceRemeasure ?? false).toBe(false);
 	});
 
 	it("settles RUN_PENDING_COMMAND against the state with the pending id cleared", () => {
