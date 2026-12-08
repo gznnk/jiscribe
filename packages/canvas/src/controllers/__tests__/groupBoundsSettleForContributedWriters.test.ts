@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../CanvasTypes";
-import { handleCommand } from "../commands/handlers/handleCommand";
-import { handleGesture } from "../gestures/handlers/handleGesture";
 import type { Gesture } from "../gestures/recognizer/GestureRecognizerTypes";
+import type { CanvasAction } from "../reducer/CanvasActions";
+import { createCanvasReducer } from "../reducer/canvasReducer";
 import { createInitialControllerState } from "../reducer/createInitialControllerState";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
 import { createTestRegistries } from "../registries/createCanvasRegistries";
@@ -14,14 +14,10 @@ import type { SelectionControlDefinition } from "../ui/controls/SelectionControl
 
 /**
  * The two channels a plugin writes an object through — a contributed command and
- * a type's selection control — settling the group frames above what they wrote.
- *
- * Both write a box they derived themselves, which is what makes them worth a
- * test of their own: the content-resizer pass settles the ancestors only for the
- * boxes it moved, so an already-derived one used to leave the group behind. That
- * is how it showed up: a shape inside a group edited by a contributed command or
- * a selection control left the group's frame at its old size, while the same
- * edit made by a core writer that names its ids settled it.
+ * a type's selection control — with the group frames above what they wrote
+ * settled by the reducer (groupFrameSettleStep), though neither names a group.
+ * Both write a box they derived themselves, so the content step has nothing to
+ * re-measure and the frame follows from the comparison alone.
  */
 
 const emptyDoc: CanvasDoc = { version: 1, root: [] } as unknown as CanvasDoc;
@@ -92,8 +88,9 @@ const groupHeight = (state: CanvasControllerState): number =>
 	(state.objects[GROUP_ID] as unknown as { height: number }).height;
 
 /** A drag gesture aimed at the selection control, with the fields the route reads. */
-const controlDrag = (type: "dragStart" | "dragEnd"): Gesture =>
-	({
+const controlDrag = (type: "dragStart" | "drag" | "dragEnd"): CanvasAction => ({
+	type: "GESTURE",
+	gesture: {
 		type,
 		button: 0,
 		targetKind: "control",
@@ -105,25 +102,23 @@ const controlDrag = (type: "dragStart" | "dragEnd"): Gesture =>
 		delta: { x: 0, y: 100 },
 		clientDelta: { x: 0, y: 100 },
 		mods: { shift: false, alt: false, ctrl: false, meta: false },
-	}) as unknown as Gesture;
+	} as unknown as Gesture,
+});
 
-/**
- * Drives one whole drag of the selection control: dragStart takes the snapshot
- * the control reads its start object from, dragEnd is where it writes.
- */
-const dragControl = (
+const runCommand = (
 	state: CanvasControllerState,
 	registries: CanvasRegistries,
-): CanvasControllerState => {
-	const started = handleGesture(state, controlDrag("dragStart"), registries);
-	return handleGesture(started, controlDrag("dragEnd"), registries);
-};
+): CanvasControllerState =>
+	createCanvasReducer(registries)(state, {
+		type: "COMMAND",
+		commandId: COMMAND_ID,
+	});
 
 const growOnDrag: SelectionControlDefinition["handle"] = (context) => ({
 	object: growChild(context.startObject),
 });
 
-describe("group bounds settle for contributed writers", () => {
+describe("group frames settled after contributed writers", () => {
 	it("a contributed command's already-derived box → the group frame follows", () => {
 		const registries = createTestRegistries();
 		registries.command.register({
@@ -142,7 +137,7 @@ describe("group bounds settle for contributed writers", () => {
 		const state = stateWithGroupedRect(registries);
 		expect(groupHeight(state)).toBe(START_HEIGHT);
 
-		const next = handleCommand(state, COMMAND_ID, registries);
+		const next = runCommand(state, registries);
 
 		expect(groupHeight(next)).toBe(GROWN_HEIGHT);
 	});
@@ -150,6 +145,7 @@ describe("group bounds settle for contributed writers", () => {
 	it("a contributed command moving a child out to the root → the group frame shrinks to the rest", () => {
 		const registries = createTestRegistries();
 		const remainingId = "r2";
+		const otherRemainingId = "r3";
 		registries.command.register({
 			id: COMMAND_ID,
 			label: "Move child to root",
@@ -177,7 +173,8 @@ describe("group bounds settle for contributed writers", () => {
 			},
 		});
 		const base = stateWithGroupedRect(registries);
-		// A second child below the first, the group frame spanning both.
+		// Two more children side by side below the first, the group frame
+		// spanning all three; two stay, so the structure step keeps the group.
 		const state: CanvasControllerState = {
 			...base,
 			objects: {
@@ -187,16 +184,24 @@ describe("group bounds settle for contributed writers", () => {
 					id: remainingId,
 					cy: 200,
 				} as ObjectState,
+				[otherRemainingId]: {
+					...base.objects[CHILD_ID],
+					id: otherRemainingId,
+					cx: 140,
+					cy: 200,
+				} as ObjectState,
 				[GROUP_ID]: {
 					...base.objects[GROUP_ID],
-					childIds: [CHILD_ID, remainingId],
+					childIds: [CHILD_ID, remainingId, otherRemainingId],
+					cx: 120,
 					cy: 150,
+					width: 80,
 					height: 140,
 				} as ObjectState,
 			},
 		};
 
-		const next = handleCommand(state, COMMAND_ID, registries);
+		const next = runCommand(state, registries);
 
 		expect(groupHeight(next)).toBe(START_HEIGHT);
 		expect((next.objects[GROUP_ID] as unknown as { cy: number }).cy).toBe(200);
@@ -212,7 +217,7 @@ describe("group bounds settle for contributed writers", () => {
 		});
 		const state = stateWithGroupedRect(registries);
 
-		expect(handleCommand(state, COMMAND_ID, registries)).toBe(state);
+		expect(runCommand(state, registries)).toBe(state);
 	});
 
 	it("a selection control's already-derived box → the group frame follows", () => {
@@ -224,12 +229,22 @@ describe("group bounds settle for contributed writers", () => {
 				handle: growOnDrag,
 			},
 		]);
+		const reducer = createCanvasReducer(registries);
 		const state = stateWithGroupedRect(registries);
 		expect(groupHeight(state)).toBe(START_HEIGHT);
 
-		const next = dragControl(state, registries);
+		const started = reducer(state, controlDrag("dragStart"));
+		const dragged = reducer(started, controlDrag("drag"));
+		// Mid-drag the box has grown and the group waits for the release, as on
+		// every other drag.
+		expect(
+			(dragged.objects[CHILD_ID] as unknown as { height: number }).height,
+		).toBe(GROWN_HEIGHT);
+		expect(groupHeight(dragged)).toBe(START_HEIGHT);
 
-		expect(groupHeight(next)).toBe(GROWN_HEIGHT);
+		const released = reducer(dragged, controlDrag("dragEnd"));
+
+		expect(groupHeight(released)).toBe(GROWN_HEIGHT);
 	});
 
 	it("a selection control reporting no change → no group frame is rewritten", () => {
@@ -241,9 +256,13 @@ describe("group bounds settle for contributed writers", () => {
 				handle: () => null,
 			},
 		]);
+		const reducer = createCanvasReducer(registries);
 		const state = stateWithGroupedRect(registries);
 
-		const next = dragControl(state, registries);
+		const next = [controlDrag("dragStart"), controlDrag("dragEnd")].reduce(
+			reducer,
+			state,
+		);
 
 		expect(next.objects[GROUP_ID]).toBe(state.objects[GROUP_ID]);
 	});

@@ -107,7 +107,7 @@ describe("erEntity column selection commands", () => {
 				canRun(
 					id,
 					canvasWith(pickOf([["col:0", "col:0"]]), {
-						mode: { kind: "textEdit", draft: { kind: "shape", text: "email" } },
+						mode: { kind: "textEdit", draft: { text: "email" } },
 					} as Partial<CanvasControllerState>),
 				),
 			).toBe(false);

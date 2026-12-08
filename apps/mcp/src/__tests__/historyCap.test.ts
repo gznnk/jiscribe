@@ -1,18 +1,20 @@
-// The undo history is kept per file, up to a cap of files. Only a file that was
-// written holds a step to take back, so reading files must not take up places in
-// that cap: an AI that reads its way through a workspace would otherwise push the
-// history of the file it is drawing out of reach.
+// undo takes back writes from the change log, which keeps a record per file up
+// to a cap of files. Reading a file makes a record holding no entry, so past the
+// cap those records go before one holding writes: an AI that reads its way
+// through a workspace would otherwise push the record of the file it is drawing,
+// and with it undo, out of reach.
 
 import { afterAll, beforeAll, expect, it } from "vitest";
 
+import { MAX_CHANGE_LOG_FILES } from "../canvasChangeLog";
 import { connectMcpTestClient, type McpTestClient } from "./mcpTestClient";
 import {
 	createTempCanvasWorkspace,
 	type TempCanvasWorkspace,
 } from "./tempCanvasWorkspace";
 
-/** One past the cap in server.ts, so that reads alone would fill it */
-const READ_FILE_COUNT = 65;
+/** One past the cap, so that reads alone would fill it */
+const READ_FILE_COUNT = MAX_CHANGE_LOG_FILES + 1;
 
 const emptyDocText = '{"version":1,"root":[]}\n';
 
@@ -29,9 +31,12 @@ afterAll(async () => {
 	await workspace.remove();
 });
 
-it("keeps a written file's undo history however many other files are read", async () => {
+it("keeps a written file's writes to undo however many other files are read", async () => {
 	const drawnPath = await workspace.writeText("drawn.jis.json", emptyDocText);
-	await client.callTool("add_rect", { path: drawnPath, x: 0, y: 0 });
+	await client.callTool("add_objects", {
+		path: drawnPath,
+		objects: [{ type: "rect", x: 0, y: 0 }],
+	});
 
 	for (let index = 0; index < READ_FILE_COUNT; index += 1) {
 		const readPath = await workspace.writeText(

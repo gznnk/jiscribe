@@ -1,4 +1,3 @@
-import { createObjectDoc } from "@jiscribe/doc/model/objects/utils/createObjectDoc";
 import type { ObjectFactoryRegistry } from "@jiscribe/doc/registries/ObjectFactoryRegistry";
 import type { BoundingBox } from "@jiscribe/geometry";
 
@@ -7,6 +6,7 @@ import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { EMPTY_SELECTION } from "../../../selection/CanvasSelection";
 import type { Stencil } from "../../../ui/objects/Stencil";
 import { claimDrag } from "../../../utils/claimDrag";
+import { closeStencilPopups } from "../../../utils/closeStencilPopups";
 import { commitTextEditIfNeeded } from "../../../utils/commitTextEditIfNeeded";
 import { NORMAL_MODE } from "../../../utils/normalMode";
 import { writeDragFeedback } from "../../../utils/writeDragFeedback";
@@ -61,10 +61,9 @@ const addObjectToState = (
 	position: { x: number; y: number },
 	registries: ICanvasRegistries,
 ): CanvasControllerState => {
-	const doc = createObjectDoc(
+	const doc = registries.objectFactory.createDoc(
 		preset.objectType,
 		position,
-		registries.objectFactory,
 		preset.defaultOverrides,
 	);
 	const objectState = registries.objectMapper.toState(doc);
@@ -126,7 +125,7 @@ export const StencilLibraryItemHandler: GestureHandler = {
 					// Placing selects the new shape, and the open session is owned by the
 					// selection (see CanvasMode), so the draft has to be written back
 					// first or it rides over onto the shape just placed.
-					const committed = commitTextEditIfNeeded(state);
+					const committed = commitTextEditIfNeeded(state, registries);
 					const placed = addObjectToState(
 						committed,
 						preset,
@@ -141,7 +140,7 @@ export const StencilLibraryItemHandler: GestureHandler = {
 					return {
 						...placed,
 						mode: NORMAL_MODE,
-						stencilLibraryOpenCategory: null,
+						...closeStencilPopups(),
 					};
 				}
 
@@ -152,26 +151,26 @@ export const StencilLibraryItemHandler: GestureHandler = {
 					return {
 						...state,
 						mode: NORMAL_MODE,
-						stencilLibraryOpenCategory: null,
+						...closeStencilPopups(),
 					};
 				}
 
 				// Drawing mode ON: commit any text edit and clear the selection
-				const committed = commitTextEditIfNeeded(state);
+				const committed = commitTextEditIfNeeded(state, registries);
 				return {
 					...committed,
 					mode: { kind: "draw", preset },
 					selection: EMPTY_SELECTION,
 					multiSelectGroup: null,
 					objectMenuOpenId: null,
-					stencilLibraryOpenCategory: null,
+					...closeStencilPopups(),
 				};
 			}
 
 			case "dragStart": {
 				// Commit any text edit and clear the selection before starting
 				// drag-and-drop, and drawing mode, regardless of shape type
-				const committed = commitTextEditIntoDragSnapshot(state);
+				const committed = commitTextEditIntoDragSnapshot(state, registries);
 				return claimDrag(
 					{
 						...committed,
@@ -179,7 +178,7 @@ export const StencilLibraryItemHandler: GestureHandler = {
 						selection: EMPTY_SELECTION,
 						multiSelectGroup: null,
 						objectMenuOpenId: null,
-						stencilLibraryOpenCategory: null,
+						...closeStencilPopups(),
 					},
 					{
 						kind: "stencil",

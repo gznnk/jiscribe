@@ -1,11 +1,13 @@
-import { isConnectorDrawnOrthogonal } from "@jiscribe/doc/model/objects/connector/isConnectorDrawnOrthogonal";
 import { isFreeEndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
-import { memo } from "react";
+import { isConnectorDrawnOrthogonal } from "@jiscribe/doc/rules/connector/isConnectorDrawnOrthogonal";
+import type { Point } from "@jiscribe/geometry";
+import { memo, useMemo } from "react";
 
 import { useCanvasTheme } from "../../../../foundation/theme/CanvasThemeContext";
 import { theme } from "../../../../foundation/theme/themeTokens";
 import { useResolvedConnectorPoints } from "../../../../rendering/layers/content/hooks/useResolvedConnectorPoints";
 import { resolveEndpointOwner } from "../../../../rendering/objects/connector/geometry/endpoints";
+import { calcConnectorLabelAnchor } from "../../../../rendering/objects/connector/geometry/label/calcConnectorLabelAnchor";
 import type { CanvasState } from "../../../../states/canvas/CanvasState";
 import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
@@ -27,7 +29,7 @@ type ConnectorControlsProps = {
 	/**
 	 * What the canvas is pointed at, `state.selection` as it stands: a picked
 	 * waypoint of this very connector rings its handle, anything else leaves the
-	 * handles plain
+	 * handles plain (a picked label is outlined by SelectionOverlay)
 	 */
 	selection: CanvasControllerState["selection"];
 };
@@ -38,12 +40,15 @@ type ConnectorControlsProps = {
  *   (data-id=<id> + data-action="endpoint:source|target" → ConnectionAnchorEventHandler)
  * - Waypoint move handles: move existing waypoints
  *   (data-id=<id> + data-part="vertex:<i>" → reuses VertexControlHandler)
- * - Waypoint insert handles (lines drawn straight only): the midpoint of each segment of the resolved path
- *   [source, ...waypoints, target]. Drag to add a new waypoint
+ * - Waypoint insert handles (lines not drawn at right angles): the midpoint of each segment of the
+ *   resolved path [source, ...waypoints, target] — on a curved line, the point halfway along each
+ *   span of the curve by length.
+ *   Drag to add a new waypoint
  *   (data-id=<id> + data-action="waypoint-insert:<segment>" → ConnectorVertexInsertHandler)
  *
  * The two shapes are edited differently because a point means a different thing in each. Under
- * straight a point is a bend the user places and then moves freely, so it gets a handle; under
+ * straight (and curved, which passes through its points) a point is a bend the user places and then
+ * moves freely, so it gets a handle; under
  * orthogonal the vertices have to stay axis-aligned and are only ever moved a whole segment at a
  * time, which needs no handle at all.
  *
@@ -66,6 +71,16 @@ const ConnectorControlsComponent: React.FC<ConnectorControlsProps> = ({
 		resolveEndpointOwner(objects, connectorState.target),
 	);
 	const { handleDimensions } = useCanvasTheme();
+	// Halfway along each span by length, as a label's position is measured. A span always holds
+	// two points or more, so the anchor is never null.
+	const curve = resolved?.curve ?? null;
+	const curvedInsertHandlePoints = useMemo(
+		() =>
+			curve?.spanPoints.map(
+				(spanPoints) => calcConnectorLabelAnchor(spanPoints, 0.5, 0) as Point,
+			),
+		[curve],
+	);
 
 	if (!resolved) {
 		return null;
@@ -102,6 +117,7 @@ const ConnectorControlsComponent: React.FC<ConnectorControlsProps> = ({
 				<VertexInsertControls
 					objectId={connectorState.id}
 					points={resolved.points}
+					insertHandlePoints={curvedInsertHandlePoints}
 					insertActionSubtype="waypoint-insert"
 					zoom={zoom}
 				/>

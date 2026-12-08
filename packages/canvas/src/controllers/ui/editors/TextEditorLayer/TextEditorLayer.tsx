@@ -1,41 +1,35 @@
 import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
 import type { ObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
-import type { BoundingBox, TransformedFrame } from "@jiscribe/geometry";
+import { isTransformedFrame } from "@jiscribe/geometry";
+import type { BoundingBox, Rect } from "@jiscribe/geometry";
 import { memo } from "react";
 
-import {
-	listConnectorPathPoints,
-	resolveConnectorPoints,
-	resolveEndpointOwner,
-} from "../../../../rendering/objects/connector/geometry/endpoints";
-import { calcConnectorLabelAnchor } from "../../../../rendering/objects/connector/geometry/label/calcConnectorLabelAnchor";
-import type { ConnectorLabelPlacement } from "../../../../rendering/objects/connector/geometry/label/calcConnectorLabelPlacement";
-import type { ObjectAnchorRegionRegistry } from "../../../../rendering/objects/registry/ObjectAnchorRegionRegistry";
-import type { ObjectExtraConnectPointsRegistry } from "../../../../rendering/objects/registry/ObjectExtraConnectPointsRegistry";
-import type { ObjectOutlineRegistry } from "../../../../rendering/objects/registry/ObjectOutlineRegistry";
-import type { ObjectPartKindDefinition } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
-import { calcTextRegion } from "../../../../rendering/objects/utils/calcTextRegion";
+import { TEXT_SLOT_PART_KIND } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import type {
+	ObjectPartKindRegistry,
+	ObjectPartPlacementTransform,
+} from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { TextStyleState } from "../../../../states/objects/base/TextStyleState";
-import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
-import { TEXT_SLOT_PART_KIND } from "../../../selection/partKinds/textSlotPartKind";
 import type { TextFormat } from "../../../style/TextFormat";
 import { readOpenTextEdit } from "../../../utils/readOpenTextEdit";
-import { ConnectorLabelEditor } from "../ConnectorLabelEditor";
 import { resolveTextEditLineBreaks } from "../ObjectTextEditLineBreaksRegistry";
 import type { ObjectTextEditLineBreaksResolver } from "../ObjectTextEditLineBreaksTypes";
 import { resolveTextEditOverflow } from "../ObjectTextEditOverflowRegistry";
-import type { ObjectTextEditOverflowResolver } from "../ObjectTextEditOverflowTypes";
+import type {
+	ObjectTextEditOverflowResolver,
+	TextEditOverflow,
+} from "../ObjectTextEditOverflowTypes";
 import { TextEditor } from "../TextEditor";
 
 /** Handlers that report editor input, caret and exit to the parent (Canvas). Common across all types. */
 type EditorHandlers = {
-	/** The edited body; the shape editor reports it with styling, a label editor as a plain string. */
+	/** The edited body, as the editor reads it back with its styling. */
 	onChange: (text: RichText) => void;
 	onEscape: () => void;
-	/** Cmd+Enter / Ctrl+Enter in either editor: commit and close, as a press outside does. */
+	/** Cmd+Enter / Ctrl+Enter in the editor: commit and close, as a press outside does. */
 	onCommit: () => void;
 	/** Where the caret moved to, in world coordinates (see useRevealTextEditCaret). */
 	onCaretMove: (caretWorldBox: BoundingBox) => void;
@@ -43,96 +37,67 @@ type EditorHandlers = {
 	onSelectionChange: (selection: { start: number; end: number }) => void;
 	/** A bold / italic / underline / strikethrough keystroke over that selection. */
 	onToggleFormat: (format: TextFormat) => void;
-	/** Tab (1) / Shift+Tab (-1) in a shape's editor; a label editor keeps the keystroke to itself. */
+	/** Tab (1) / Shift+Tab (-1) in the editor: step to the adjacent slot (nothing for an object with one). */
 	onTab: (step: 1 | -1) => void;
 };
 
 /**
- * Renders the label editor for a connector. Since a connector has no bbox, the
- * dedicated editor is placed on the label anchor: the pending placement of a
- * label being created, else the label's own (defaulting to the path midpoint).
- * Renders nothing if the path or anchor cannot be resolved.
+ * Where the editor for one slot is laid: the slot's place on the canvas as its
+ * registered kind answers it (ObjectPartKindRegistry.resolvePlacement), the same box the overlay draws
+ * the text in and the part outline traces.
  *
- * @param connector - The connector whose label is being edited
- * @param objects - All objects, used to resolve endpoints
- * @param text - The text being edited
- * @param pendingPlacement - Placement of the label being created, if any. Takes
- *   precedence over the label's own keys, which for a label being created can
- *   only be leftovers from a deleted one (a re-edit carries no pending placement)
- * @param handlers - Input and exit handlers
- * @param outlineRegistry - Per-canvas ObjectOutlineRegistry, so the path the anchor
- *   is measured along is the rendered one
- * @param anchorRegionRegistry - Per-canvas ObjectAnchorRegionRegistry, the companion of
- *   `outlineRegistry` in path resolution
- * @param extraConnectPointsRegistry - Per-canvas ObjectExtraConnectPointsRegistry, the other
- *   companion of `outlineRegistry` in path resolution
- * @returns The label editor, or null if it cannot be rendered
+ * @param overflow - The slot's resolved overflow; a growing slot of an owner with a transformed box may extend to the owner's bottom edge, any other is capped at its region
+ * @returns The placement, or null when the slot has no place (no kind
+ *   registered, or a connector whose path does not resolve)
  */
-function renderConnectorLabelEditor(
-	connector: ConnectorState,
+const placeTextEditor = (
+	target: ObjectState & TextStyleState,
+	slotId: string,
 	objects: CanvasControllerState["objects"],
-	text: string,
-	pendingPlacement: ConnectorLabelPlacement | undefined,
-	handlers: EditorHandlers,
-	outlineRegistry: ObjectOutlineRegistry,
-	anchorRegionRegistry: ObjectAnchorRegionRegistry,
-	extraConnectPointsRegistry: ObjectExtraConnectPointsRegistry,
-): React.ReactElement | null {
-	const sourceObj = resolveEndpointOwner(objects, connector.source);
-	const targetObj = resolveEndpointOwner(objects, connector.target);
-	const resolved = resolveConnectorPoints(
-		connector,
-		sourceObj,
-		targetObj,
-		outlineRegistry,
-		anchorRegionRegistry,
-		extraConnectPointsRegistry,
+	objectPartKind: Pick<ObjectPartKindRegistry, "resolvePlacement">,
+	overflow: TextEditOverflow,
+): {
+	region: Rect;
+	transform: ObjectPartPlacementTransform;
+	/** How far a growing editor may extend from the region's top edge (local px). */
+	growLimit: number;
+} | null => {
+	const placement = objectPartKind.resolvePlacement(
+		target,
+		TEXT_SLOT_PART_KIND,
+		slotId,
+		objects,
 	);
-	if (!resolved) {
+	if (placement === null) {
 		return null;
 	}
-
-	const points = listConnectorPathPoints(resolved);
-	const anchor = calcConnectorLabelAnchor(
-		points,
-		pendingPlacement?.position ?? connector.label?.position,
-		pendingPlacement?.offset ?? connector.label?.offset,
-	);
-	if (!anchor) {
-		return null;
-	}
-
-	return (
-		<ConnectorLabelEditor
-			anchor={anchor}
-			text={text}
-			fontColor={connector.label?.fontColor}
-			fontFamily={connector.label?.fontFamily}
-			fontSize={connector.label?.fontSize}
-			fontWeight={connector.label?.fontWeight}
-			fill={connector.label?.fill}
-			stroke={connector.label?.stroke}
-			strokeWidth={connector.label?.strokeWidth}
-			strokeDashType={connector.label?.strokeDashType}
-			onChange={handlers.onChange}
-			onEscape={handlers.onEscape}
-			onCommit={handlers.onCommit}
-			onCaretMove={handlers.onCaretMove}
-		/>
-	);
-}
+	const { region, transform } = placement;
+	return {
+		region,
+		transform,
+		growLimit:
+			overflow === "grow" && isTransformedFrame(target)
+				? // From the region's top edge down to the shape's bottom edge (local
+					// coordinates, origin at the shape center). A region already at or
+					// below that edge yields 0 rather than a negative length.
+					Math.max(target.height / 2 - region.y, 0)
+				: region.height,
+	};
+};
 
 /**
- * Renders the text editor for one slot of a shape that has text (such as rect), overlaid on that
- * slot's region (derived via calcTextRegion, the seam shared with the rendering-side TextOverlay).
- * The typography is the edited slot's, resolved against the shape type's own
+ * Renders the text editor for one slot of an object that has text (a rect's
+ * body, a record's row, a connector's label), overlaid on that slot's region
+ * (placeTextEditor).
+ * The typography is the edited slot's, resolved against the type's own
  * defaults exactly as the overlay resolves it, so the editor matches the overlay
  * it replaces.
  *
- * @param target - The shape being edited (carries geometry, and the slot content
+ * @param target - The object being edited (carries geometry, and the slot content
  *   with the draft already grafted in, so the editor is placed on the box as it
  *   now stands rather than as it was committed)
- * @param objectId - ID of the target shape
+ * @param objects - The draft-grafted objects `target` was read from, handed to a
+ *   kind placing its slot against other objects (ObjectPartKindDefinition.place)
  * @param slotId - The slot being edited; a key of `target.text`
  * @param richText - The draft body the editor draws, handed back verbatim from
  *   the editing session so the editor's own prediction of it always matches
@@ -140,49 +105,56 @@ function renderConnectorLabelEditor(
  * @param handlers - Input and exit handlers
  * @param textStyleDefaults - Per-canvas ObjectTextStyleDefaultsRegistry, so a field
  *   the slot leaves unset is drawn with the same value the overlay uses
- * @param textSlotKind - The `"textSlot"` part kind registered for the type, which places the slot. Omitted = full bbox
+ * @param objectPartKind - Per-canvas ObjectPartKindRegistry, asked where the slot sits (resolvePlacement); a type with no `"textSlot"` kind registered gets no editor
  * @param textEditOverflowResolver - Per-type resolver from ObjectTextEditOverflowRegistry. Omitted = the slot scrolls
  * @param textEditLineBreaksResolver - Per-type resolver from ObjectTextEditLineBreaksRegistry. Omitted = the slot takes line breaks
- * @returns The text editor
+ * @returns The text editor, or null when the slot has no place
  */
 function renderTextEditor(
-	target: ObjectState & TextStyleState & TransformedFrame,
-	objectId: string,
+	target: ObjectState & TextStyleState,
+	objects: CanvasControllerState["objects"],
 	slotId: string,
 	richText: RichText,
 	handlers: EditorHandlers,
 	textStyleDefaults: ObjectTextStyleDefaultsRegistry,
-	textSlotKind?: ObjectPartKindDefinition,
+	objectPartKind: Pick<ObjectPartKindRegistry, "resolvePlacement">,
 	textEditOverflowResolver?: ObjectTextEditOverflowResolver,
 	textEditLineBreaksResolver?: ObjectTextEditLineBreaksResolver,
-): React.ReactElement {
-	const textRegion = calcTextRegion(target, slotId, textSlotKind);
+): React.ReactElement | null {
+	const overflow = resolveTextEditOverflow(slotId, textEditOverflowResolver);
+	const placement = placeTextEditor(
+		target,
+		slotId,
+		objects,
+		objectPartKind,
+		overflow,
+	);
+	if (placement === null) {
+		return null;
+	}
+	const { region: textRegion, transform, growLimit } = placement;
 	const style = textStyleDefaults.resolveTextSlotStyle(
 		target.type,
 		slotId,
 		target.text?.[slotId],
 	);
-	// How far a growing editor may extend: from the region's top edge down to the
-	// shape's bottom edge (local coordinates, origin at the shape center). A region
-	// already at or below that edge yields 0 rather than a negative length.
-	const growLimit = Math.max(target.height / 2 - textRegion.y, 0);
 	// Keyed by the slot so a Tab onto the next one mounts a fresh editor, which
 	// takes the focus and places the caret as an editor opened by Enter does.
 	return (
 		<TextEditor
-			key={`${objectId}/${slotId}`}
-			objectId={objectId}
+			key={`${target.id}/${slotId}`}
+			objectId={target.id}
 			richText={richText}
-			cx={target.cx}
-			cy={target.cy}
+			cx={transform.cx}
+			cy={transform.cy}
 			x={textRegion.x}
 			y={textRegion.y}
 			width={textRegion.width}
 			height={textRegion.height}
-			scaleX={target.scaleX ?? 1}
-			scaleY={target.scaleY ?? 1}
-			rotation={target.rotation ?? 0}
-			overflow={resolveTextEditOverflow(slotId, textEditOverflowResolver)}
+			scaleX={transform.scaleX ?? 1}
+			scaleY={transform.scaleY ?? 1}
+			rotation={transform.rotation ?? 0}
+			overflow={overflow}
 			lineBreaks={resolveTextEditLineBreaks(slotId, textEditLineBreaksResolver)}
 			growLimit={growLimit}
 			textAlign={style.textAlign}
@@ -210,10 +182,10 @@ type TextEditorLayerProps = {
 	/** Who the session belongs to; the object and the slot are read off it (readOpenTextEdit). */
 	selection: CanvasControllerState["selection"];
 	objects: CanvasControllerState["objects"];
-	/** The edited body; the shape editor reports it with styling, a label editor as a plain string. */
+	/** The edited body, as the editor reads it back with its styling. */
 	onTextChange: (text: RichText) => void;
 	onEscape: () => void;
-	/** Cmd+Enter / Ctrl+Enter in either editor: commit and close, as a press outside does. */
+	/** Cmd+Enter / Ctrl+Enter in the editor: commit and close, as a press outside does. */
 	onCommit: () => void;
 	/** Where the caret moved to, in world coordinates (see useRevealTextEditCaret). */
 	onCaretMove: (caretWorldBox: BoundingBox) => void;
@@ -226,8 +198,8 @@ type TextEditorLayerProps = {
 };
 
 /**
- * If there is an active text-editing session, dispatches to the dedicated editor for the editing kind.
- * The render-side dispatcher that pairs with commitTextEditIfNeeded on the commit side.
+ * If there is an active text-editing session, renders the editor over the slot it is open on.
+ * The render-side counterpart of commitTextEditIfNeeded on the commit side.
  */
 const TextEditorLayerComponent: React.FC<TextEditorLayerProps> = ({
 	mode,
@@ -261,30 +233,14 @@ const TextEditorLayerComponent: React.FC<TextEditorLayerProps> = ({
 		onTab,
 	};
 
-	if (openEdit.kind === "connectorLabel") {
-		return renderConnectorLabelEditor(
-			openEdit.connector,
-			objects,
-			openEdit.text,
-			openEdit.placement,
-			handlers,
-			registries.objectOutline,
-			registries.objectAnchorRegion,
-			registries.objectExtraConnectPoints,
-		);
-	}
-
-	// Shapes with text also carry geometry (cx/cy/width...).
-	const geometryObject = openEdit.object as typeof openEdit.object &
-		TransformedFrame;
 	return renderTextEditor(
-		geometryObject,
-		openEdit.object.id,
+		openEdit.object,
+		objects,
 		openEdit.textSlotId,
-		openEdit.text,
+		openEdit.draft.text,
 		handlers,
 		registries.objectTextStyleDefaults,
-		registries.objectPartKind.get(openEdit.object.type, TEXT_SLOT_PART_KIND),
+		registries.objectPartKind,
 		registries.objectTextEditOverflow.get(openEdit.object.type),
 		registries.objectTextEditLineBreaks.get(openEdit.object.type),
 	);

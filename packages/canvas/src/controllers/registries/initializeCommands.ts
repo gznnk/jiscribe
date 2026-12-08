@@ -2,6 +2,11 @@ import type { CanvasRegistries } from "./CanvasRegistries";
 import type { CanvasPlugin } from "../../plugin/CanvasPlugin";
 import { BringForwardCommand } from "../commands/arrange/BringForwardCommand";
 import { BringToFrontCommand } from "../commands/arrange/BringToFrontCommand";
+import {
+	LayoutLeftToRightCommand,
+	LayoutTopToBottomCommand,
+} from "../commands/arrange/layout/LayoutCommands";
+import { createRouteConnectorsCommand } from "../commands/arrange/layout/RouteConnectorsCommand";
 import { moveCommands } from "../commands/arrange/MoveCommands";
 import { SendBackwardCommand } from "../commands/arrange/SendBackwardCommand";
 import { SendToBackCommand } from "../commands/arrange/SendToBackCommand";
@@ -9,8 +14,11 @@ import { SwapArrowsCommand } from "../commands/arrow/SwapArrowsCommand";
 import type { Command } from "../commands/CommandTypes";
 import { ResetConnectorRouteCommand } from "../commands/connector/ResetConnectorRouteCommand";
 import {
+	SetRoutingCurvedCommand,
 	SetRoutingOrthogonalCommand,
+	SetRoutingOrthogonalRoundedCommand,
 	SetRoutingStraightCommand,
+	SetRoutingStraightRoundedCommand,
 } from "../commands/connector/SetConnectorRoutingCommand";
 import { ExportCommand } from "../commands/export/ExportCommand";
 import { GroupCommand } from "../commands/group/GroupCommand";
@@ -37,6 +45,7 @@ import { toggleTextFormatCommands } from "../commands/text/ToggleTextFormatComma
 import { ResetZoomCommand } from "../commands/view/ResetZoomCommand";
 import { ShortcutHelpCommand } from "../commands/view/ShortcutHelpCommand";
 import { TogglePropertyPanelCommand } from "../commands/view/TogglePropertyPanelCommand";
+import { ToggleSidebarsCommand } from "../commands/view/ToggleSidebarsCommand";
 import { ToggleStencilLibraryCommand } from "../commands/view/ToggleStencilLibraryCommand";
 import { ZoomInCommand } from "../commands/view/ZoomInCommand";
 import { ZoomOutCommand } from "../commands/view/ZoomOutCommand";
@@ -44,7 +53,7 @@ import { ZoomToFitCommand } from "../commands/view/ZoomToFitCommand";
 import { ZoomToSelectionCommand } from "../commands/view/ZoomToSelectionCommand";
 
 /**
- * Every command available to a canvas, in registration order.
+ * Every command available to a canvas whatever its registries, in registration order.
  * `createCanvasRegistries` registers all of these by default, or a filtered
  * subset when `config.commands` restricts the enabled command ids.
  */
@@ -69,13 +78,19 @@ export const ALL_COMMANDS: Command[] = [
 	BringForwardCommand,
 	SendBackwardCommand,
 	SendToBackCommand,
+	// Automatic layout commands
+	LayoutTopToBottomCommand,
+	LayoutLeftToRightCommand,
 	// Move (nudge) commands: 8 commands (up/down/left/right x normal/Shift)
 	...moveCommands,
 	// Arrow commands
 	SwapArrowsCommand,
 	// Connector routing commands
 	SetRoutingStraightCommand,
+	SetRoutingStraightRoundedCommand,
 	SetRoutingOrthogonalCommand,
+	SetRoutingOrthogonalRoundedCommand,
+	SetRoutingCurvedCommand,
 	ResetConnectorRouteCommand,
 	// Group commands
 	GroupCommand,
@@ -99,6 +114,7 @@ export const ALL_COMMANDS: Command[] = [
 	ShortcutHelpCommand,
 	ToggleStencilLibraryCommand,
 	TogglePropertyPanelCommand,
+	ToggleSidebarsCommand,
 	// Export command (opens the dialog; the export itself runs via callback)
 	ExportCommand,
 ];
@@ -108,7 +124,7 @@ export const ALL_COMMANDS: Command[] = [
  *
  * Clears first so re-running it — tests, partial init, hot reload — never leaves
  * stale commands behind: the registry always ends up with exactly the listed
- * command ids.
+ * command ids. `routeConnectors` is built here, per canvas, after `ALL_COMMANDS`.
  *
  * @param registries Target bundle to populate.
  * @param commandIds When provided, only commands whose id is included are
@@ -135,5 +151,8 @@ export const initializeCommands = (
 		enabled === undefined || enabled.has(command.id);
 	registries.command
 		.registerAll(ALL_COMMANDS.filter(isEnabled))
+		.registerAll(
+			[createRouteConnectorsCommand(registries, plugins)].filter(isEnabled),
+		)
 		.registerAll(contributed.filter(isEnabled), "contributed");
 };

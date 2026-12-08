@@ -4,9 +4,10 @@ import { dirname } from "node:path";
 /**
  * The `@fontsource` package each family the canvas can be drawn in ships as,
  * keyed by the family name exactly as a document spells it (the quoted names of
- * `CANVAS_FONT_FAMILIES` in packages/doc/src/text/style/fontFamilies.ts). Only
- * these can be measured from metrics; a document naming anything else falls back
- * to the character-count estimate.
+ * `CANVAS_FONT_FAMILIES` in
+ * packages/doc/src/model/objects/types/text/CanvasFontFamily.ts). Only these can
+ * be measured from metrics; a document naming anything else falls back to the
+ * character-count estimate.
  */
 const PACKAGE_BY_FAMILY: Readonly<Record<string, string>> = {
 	"Source Sans 3": "@fontsource/source-sans-3",
@@ -65,6 +66,19 @@ export const parseFontStack = (fontFamily: string): string[] =>
 		.filter(
 			(family) => family !== "" && PACKAGE_BY_FAMILY[family] !== undefined,
 		);
+
+/**
+ * Whether text set in a font stack is measured from font files rather than
+ * estimated: true when the stack names at least one family the canvas ships
+ * whose package is installed here. Package-internal — not exported from the
+ * package root.
+ *
+ * @param fontFamily - A `font-family` value as a document stores it; generic keywords count for nothing, and an empty string answers false
+ */
+export const isFontStackMeasured = (fontFamily: string): boolean =>
+	parseFontStack(fontFamily).some(
+		(family) => resolveFontSourceDir(family) !== null,
+	);
 
 /**
  * The numeric weight a CSS `font-weight` names. Only the two keywords a document

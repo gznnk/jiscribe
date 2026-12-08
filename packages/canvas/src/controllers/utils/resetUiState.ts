@@ -1,4 +1,5 @@
 import type { CanvasControllerState } from "../CanvasTypes";
+import { closeStencilPopups } from "./closeStencilPopups";
 import { NORMAL_MODE } from "./normalMode";
 import { EMPTY_SELECTION } from "../selection/CanvasSelection";
 
@@ -26,6 +27,8 @@ export type UiStateReset = Pick<
 	| "contextMenuPosition"
 	| "objectMenuOpenId"
 	| "stencilLibraryOpenCategory"
+	| "isOtherShapesPopoverOpen"
+	| "pendingBusyCommandId"
 	| "multiSelectGroup"
 	| "lastDuplicate"
 >;
@@ -53,7 +56,8 @@ export const resetUiState = (): UiStateReset => ({
 	dragStartCaches: { keyPoints: {}, snapCandidates: null },
 	contextMenuPosition: null,
 	objectMenuOpenId: null,
-	stencilLibraryOpenCategory: null,
+	...closeStencilPopups(),
+	pendingBusyCommandId: null,
 	multiSelectGroup: null,
 	lastDuplicate: null,
 });

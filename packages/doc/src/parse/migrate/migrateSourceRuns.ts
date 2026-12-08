@@ -1,8 +1,6 @@
 import type { ObjectMigration } from "./ObjectMigration";
-import {
-	isStyledRichText,
-	richTextToPlain,
-} from "../../model/objects/types/text/RichText";
+import { isStyledRichText } from "../../model/objects/types/text/RichText";
+import { richTextToPlain } from "../../rules/text/rich/richText";
 
 /**
  * A source body written as styled runs, from before a `"source"` text was held to

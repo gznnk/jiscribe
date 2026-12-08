@@ -1,4 +1,4 @@
-import { calcTextObjectFrameSize } from "@jiscribe/doc/text/object/calcTextObjectFrameSize";
+import { calcTextObjectFrameSize } from "@jiscribe/doc/rules/text/object/calcTextObjectFrameSize";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
@@ -275,6 +275,18 @@ describe("reconcileObjectContentSizes", () => {
 		);
 	});
 
+	it("skips an object whose name or description alone was rewritten", () => {
+		// Nothing draws them, and their fields rewrite `meta` on every keystroke.
+		const stale = withStaleBox(textObject("t1", "hello"));
+		const previous = stateOf([stale]);
+		const renamed = { ...stale, meta: { name: "Title" } } as ObjectState;
+		const state = stateOf([renamed]);
+
+		expect(reconcileObjectContentSizes(state, previous, contentResizer)).toBe(
+			state,
+		);
+	});
+
 	it("re-measures nothing at all when the registry holds no resizer", () => {
 		// The state of a canvas configured without a single derived-box type: the
 		// pass must be a no-op even for the objects that would otherwise qualify.
@@ -312,7 +324,7 @@ describe("reconcileObjectContentSizes", () => {
 		expect(next.objects.r1).toBe(untouched);
 	});
 
-	it("grows the frame of the group holding a re-measured text", () => {
+	it("leaves the frame of the group holding a re-measured text to the frame step", () => {
 		const measured = calcTextObjectFrameSize(
 			"hello",
 			resolveTextObjectFont({ fontSize: 16 }),
@@ -339,17 +351,13 @@ describe("reconcileObjectContentSizes", () => {
 
 		const next = reconcileObjectContentSizes(state, previous, contentResizer);
 
-		const group = next.objects.g1 as unknown as {
-			width: number;
-			height: number;
-		};
 		const text = next.objects.t1 as unknown as {
 			width: number;
 			height: number;
 		};
 		expect(text.width).toBeCloseTo(measured.width);
-		expect(group.width).toBeCloseTo(measured.width);
-		expect(group.height).toBeCloseTo(measured.height);
+		// Fitted by the group's own step (groupFrameSettleStep).
+		expect(next.objects.g1).toBe(state.objects.g1);
 	});
 
 	describe("over a copy-on-write view", () => {

@@ -1,6 +1,6 @@
 {
 	"name": "jiscribe-mcp",
-	"version": "0.12.2",
+	"version": "0.13.0",
 	"description": "An MCP server that gives an AI the Jiscribe canvas tool set, with a local viewer a person can edit alongside it.",
 	"keywords": [
 		"mcp",
@@ -28,7 +28,8 @@
 		"dist",
 		"!dist/**/*.map",
 		"CHANGELOG.md",
-		"LICENSE"
+		"LICENSE",
+		"THIRD-PARTY-NOTICES.txt"
 	],
 	"bin": {
 		"jiscribe-mcp": "dist/index.mjs"
@@ -50,7 +51,9 @@
 		"typecheck": "tsc --noEmit",
 		"test": "vitest run",
 		"test:e2e": "playwright test",
-		"dev:viewer": "vite"
+		"dev:viewer": "vite",
+		"generate:notices": "node scripts/generateNotices.mjs",
+		"check:notices": "node scripts/generateNotices.mjs --check"
 	},
 	"comments": {
 		"exports": "./server は同じ workspace の apps/desktop が src/server.ts を直接読むための入口。dist には無いので、公開する tarball では publishConfig が ./package.json だけに差し替える。",
@@ -87,7 +90,7 @@
 		"typescript": "catalog:",
 		"vite": "catalog:",
 		"vitest": "catalog:",
-		"ws": "^8.21.3",
+		"ws": "^8.23.1",
 		"zod": "catalog:"
 	}
 }

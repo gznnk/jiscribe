@@ -21,6 +21,12 @@ describe("resolveCanvasMessages", () => {
 		);
 	});
 
+	it("names the Arrange section 重なりとグループ in Japanese, after the two things it holds", () => {
+		expect(jaCanvasMessages.propertyPanelSectionArrange).toBe(
+			"重なりとグループ",
+		);
+	});
+
 	it("language subtag fallback -> ja-JP resolves to the ja dictionary", () => {
 		expect(resolveCanvasMessages("ja-JP").toolbarZoomIn).toBe(
 			jaCanvasMessages.toolbarZoomIn,

@@ -36,9 +36,9 @@ type TextEditSessionParams = {
 type TextEditSession = {
 	/** `state.objects` with the uncommitted editor text grafted onto the edited slot. */
 	draftObjects: CanvasControllerState["objects"];
-	/** The object or connector the open editor covers, or null when none is open. */
+	/** The object the open editor covers (a connector, for its label), or null when none is open. */
 	textEditObjectId: string | null;
-	/** The shape slot the open editor covers; null for a connector label or no session. */
+	/** The slot the open editor covers; null when no session is open. */
 	editingTextSlotId: string | null;
 	/** `canvasState` carrying `draftObjects`, for the menus anchored to the drawn extent. */
 	menuCanvasState: CanvasControllerState;
@@ -62,16 +62,6 @@ const dispatchIfCommandRegistered = (
 	dispatch(action);
 };
 
-/** The id of the shape or connector the open editor covers, or null when none is open. */
-const readTextEditObjectId = (
-	textEdit: ReturnType<typeof readOpenTextEdit>,
-): string | null => {
-	if (textEdit === null) {
-		return null;
-	}
-	return textEdit.kind === "shape" ? textEdit.object.id : textEdit.connector.id;
-};
-
 /**
  * Derives what the open in-place text edit draws over, and builds the editor
  * callbacks that feed its keystrokes back into the canvas.
@@ -81,8 +71,8 @@ export const useTextEditSession = ({
 	dispatch,
 	registries,
 }: TextEditSessionParams): TextEditSession => {
-	// Neither memo below reads the caret, so both key on the session held through
-	// caret-only moves.
+	// None of the memos below reads the caret, so they key on the session held
+	// through caret-only moves.
 	const caretStableMode = useModeHeldAcrossCaretMoves(canvasState.mode);
 
 	// The slot being edited carries the uncommitted editor text, so geometry derived from
@@ -114,9 +104,8 @@ export const useTextEditSession = ({
 			}),
 		[canvasState.objects, canvasState.selection, caretStableMode],
 	);
-	const textEditObjectId = readTextEditObjectId(textEdit);
-	const editingTextSlotId =
-		textEdit?.kind === "shape" ? textEdit.textSlotId : null;
+	const textEditObjectId = textEdit?.object.id ?? null;
+	const editingTextSlotId = textEdit?.textSlotId ?? null;
 
 	// The menu is anchored below the drawn extent, which during a text edit is the
 	// draft-grafted box (a keystroke regrows an auto-sized text before commit), so

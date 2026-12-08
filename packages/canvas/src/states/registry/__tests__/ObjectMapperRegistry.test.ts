@@ -1,8 +1,16 @@
-import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/rect/RectDoc";
-import type { RectDoc } from "@jiscribe/doc/model/objects/primitives/rect/RectDoc";
+import {
+	GroupFeatures,
+	type GroupDoc,
+} from "@jiscribe/doc/model/objects/primitives/GroupDoc";
+import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
+import type { RectDoc } from "@jiscribe/doc/model/objects/primitives/RectDoc";
 import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
 import { describe, it, expect } from "vitest";
 
+import {
+	groupToDoc,
+	groupToState,
+} from "../../objects/primitives/group/GroupMapper";
 import {
 	rectToDoc,
 	rectToState,
@@ -74,5 +82,37 @@ describe("ObjectMapperRegistry", () => {
 		const doc = registry.toDoc(registry.toState(rectDoc));
 
 		expect("features" in doc).toBe(false);
+	});
+
+	it("throws when a type not declaring children maps to a state carrying childIds", () => {
+		const registry = createObjectMapperRegistry();
+		registry.register(
+			"rect",
+			{
+				toState: (doc: RectDoc) => ({ ...rectToState(doc), childIds: [] }),
+				toDoc: rectToDoc,
+			},
+			RectFeatures,
+		);
+
+		expect(() => registry.toState(rectDoc)).toThrow(
+			`Mapper for object type 'rect' returned a state with "childIds", which only a type declaring features.children may hold`,
+		);
+	});
+
+	it("maps a group, which declares children, to a state carrying childIds", () => {
+		const registry = createObjectMapperRegistry();
+		registry.register(
+			"group",
+			{ toState: groupToState, toDoc: groupToDoc },
+			GroupFeatures,
+		);
+		const groupDoc = {
+			id: "g1",
+			type: "group",
+			children: [],
+		} as unknown as GroupDoc;
+
+		expect(registry.toState(groupDoc)).toMatchObject({ childIds: [] });
 	});
 });

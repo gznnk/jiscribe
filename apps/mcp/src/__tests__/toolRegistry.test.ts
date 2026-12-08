@@ -22,14 +22,15 @@ describe("createJiscribeMcpServer", () => {
 		// ai-tools ones move as that side grows or shrinks, so the two tests below
 		// only look at their count and at duplicates
 		const names = await client.listToolNames();
-		expect(names.slice(0, 7)).toEqual([
+		expect(names.slice(0, 8)).toEqual([
 			"read_drawing_guide",
 			"open_canvas",
 			"close_canvas",
 			"diagnose_canvas",
+			"get_changes",
 			"measure_text",
-			"add_rect",
-			"add_ellipse",
+			"add_ellipses",
+			"export_image",
 		]);
 	});
 
@@ -44,7 +45,7 @@ describe("createJiscribeMcpServer", () => {
 				: descriptor.name,
 		);
 		expect(names).toEqual(expect.arrayContaining(expectedNames));
-		expect(descriptors.filter(isCanvasHandleTool)).toHaveLength(16);
+		expect(descriptors.filter(isCanvasHandleTool)).toHaveLength(15);
 	});
 
 	it("never registers the same tool name twice", async () => {
@@ -74,7 +75,7 @@ describe("createJiscribeMcpServer", () => {
 	});
 
 	it("does not add that sentence to a tool a document alone can answer", async () => {
-		expect(await client.getToolDescription("add_object")).not.toContain(
+		expect(await client.getToolDescription("add_objects")).not.toContain(
 			"it takes no path",
 		);
 	});
@@ -87,11 +88,31 @@ describe("createJiscribeMcpServer", () => {
 		expect(description).toContain("use measure_text instead");
 	});
 
-	it("exposes the one-shot creation arguments (autoHeight / textLayout) on add_object", async () => {
-		const schema = await client.getToolInputProperties("add_object");
+	it("loosens get_interaction_status's wait for a text being edited, on this server only", async () => {
+		// The viewer merges a file that arrived mid-edit object by object, so only
+		// the object being typed in is at risk here; the declaration itself cannot
+		// say that, since a host writing straight into the canvas loses the typing
+		// whichever object it writes
+		const description = await client.getToolDescription(
+			"get_interaction_status",
+		);
+		const declaration = canvasToolSet.descriptors.find(
+			(descriptor) => descriptor.name === "get_interaction_status",
+		);
+		expect(description).toContain("objects other than the one being typed in");
+		expect(declaration?.description).not.toContain("objects other than");
+	});
+
+	it("exposes the one-shot creation arguments (autoHeight / textLayout) on an add_objects entry", async () => {
+		const schema = await client.getToolInputProperties("add_objects");
 		expect(Object.keys(schema)).toEqual(
+			expect.arrayContaining(["path", "objects"]),
+		);
+		const entrySchema = (
+			schema.objects as { items: { properties: Record<string, unknown> } }
+		).items.properties;
+		expect(Object.keys(entrySchema)).toEqual(
 			expect.arrayContaining([
-				"path",
 				"type",
 				"x",
 				"y",

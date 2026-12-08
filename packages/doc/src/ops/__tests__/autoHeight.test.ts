@@ -4,20 +4,22 @@ import { docOps, emptyDoc, readObject } from "./support/docFixtures";
 import { cappedDefinition } from "./support/pluginFixtures";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
-import { AUTO_HEIGHT_COMFORT_PADDING_EM } from "../../text/block/autoHeightComfortPadding";
+import { DEFAULT_FONT_FAMILY } from "../../model/objects/types/text/CanvasFontFamily";
+import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
+import { AUTO_HEIGHT_COMFORT_PADDING_EM } from "../../rules/text/block/autoHeightComfortPadding";
+import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextRegion";
 import {
 	TEXT_BOX_PADDING_X,
 	TEXT_BOX_PADDING_Y,
-} from "../../text/block/textBoxPadding";
-import { calcVisualTextHeight } from "../../text/layout/calcVisualTextHeight";
-import type { TextMeasureFont } from "../../text/measure/TextMeasureFont";
-import { createEstimateTextMeasurement } from "../../text/measure/TextMeasurement";
+} from "../../rules/text/block/textBoxPadding";
+import { calcVisualTextHeight } from "../../rules/text/layout/calcVisualTextHeight";
+import type { TextMeasureFont } from "../../rules/text/measure/TextMeasureFont";
+import { createEstimateTextMeasurement } from "../../rules/text/measure/TextMeasurement";
 import {
 	offerTextMeasurement,
 	resetTextMeasurementForTests,
-} from "../../text/measure/textMeasurementSlot";
-import { DEFAULT_FONT_FAMILY } from "../../text/style/fontFamilies";
-import { TEXT_STYLE_FALLBACK } from "../../text/style/textStyleFallback";
+} from "../../rules/text/measure/textMeasurementSlot";
+import { TEXT_STYLE_FALLBACK } from "../../rules/text/style/textStyleFallback";
 import { createDocOps } from "../createDocOps";
 
 /**
@@ -109,6 +111,36 @@ describe("bounds of a shape that states no height", () => {
 		).toBeGreaterThan(
 			cappedDocOps.getObjectBounds(onRegion.doc, onRegion.id)!.height,
 		);
+	});
+
+	it("leaves the room the type declares above and below the text", () => {
+		const fullBoxDefinition = (type: string): ObjectDocDefinition => ({
+			...cappedDefinition,
+			features: { ...cappedDefinition.features, type },
+			textRegion: calcFullBoxTextRegion,
+		});
+		const paddedDocOps = createDocOps({
+			plugins: [
+				{
+					id: "padded-plugin",
+					objects: {
+						unpadded: fullBoxDefinition("unpadded"),
+						padded: {
+							...fullBoxDefinition("padded"),
+							autoHeightPaddingEm: 2,
+						},
+					},
+				},
+			],
+		});
+		const unpadded = autoHeightDoc({ type: "unpadded" });
+		const padded = autoHeightDoc({ type: "padded" });
+
+		// 16px body × (2em − the 0.75em default) above and below.
+		expect(
+			paddedDocOps.getObjectBounds(padded.doc, padded.id)!.height -
+				paddedDocOps.getObjectBounds(unpadded.doc, unpadded.id)!.height,
+		).toBe(16 * (2 - AUTO_HEIGHT_COMFORT_PADDING_EM) * 2);
 	});
 
 	it("aligns against the derived box, not against a flat one", () => {

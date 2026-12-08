@@ -1,6 +1,7 @@
 import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
 import { describe, expect, it } from "vitest";
 
+import { hasSelectedLabelText } from "../../../../../utils/hasSelectedLabelText";
 import { createDefaultPropertyPanel } from "../createDefaultPropertyPanel";
 
 const features = (extra: Partial<ObjectFeatures>): ObjectFeatures => ({
@@ -132,6 +133,80 @@ describe("createDefaultPropertyPanel", () => {
 			"fontColor",
 			"textAlign",
 			"verticalAlign",
+		]);
+	});
+
+	it("offers a caption's background under label-style, offered while there is caption text, and no vertical alignment", () => {
+		const sections = createDefaultPropertyPanel(
+			features({
+				type: "server",
+				transform: true,
+				stroke: true,
+				fill: true,
+				text: "label",
+			}),
+		);
+
+		expect(sectionIds(sections)).toEqual([
+			"layout",
+			"fill",
+			"stroke",
+			"label-style",
+			"text",
+		]);
+		expect(itemsOf(sections, "label-style")).toEqual(["labelBackgroundColor"]);
+		expect(itemsOf(sections, "text")).toEqual([
+			"fontFamily",
+			"fontSize",
+			"fontColor",
+			"textFormat",
+			"textAlign",
+		]);
+		expect(
+			sections.find((section) => section.id === "label-style")?.isShown,
+		).toBe(hasSelectedLabelText);
+	});
+
+	it("offers an innerLabel caption no background and no vertical alignment", () => {
+		const sections = createDefaultPropertyPanel(
+			features({
+				type: "awsGroup",
+				geometry: "rect",
+				transform: true,
+				stroke: true,
+				fill: true,
+				text: "innerLabel",
+			}),
+		);
+
+		expect(sectionIds(sections)).toEqual(["layout", "fill", "stroke", "text"]);
+		expect(itemsOf(sections, "text")).toEqual([
+			"fontFamily",
+			"fontSize",
+			"fontColor",
+			"textFormat",
+			"textAlign",
+		]);
+	});
+
+	it("offers a path label the alignment row, as a caption", () => {
+		const sections = createDefaultPropertyPanel(
+			features({
+				type: "connector",
+				geometry: "poly",
+				stroke: true,
+				arrow: true,
+				text: "pathLabel",
+			}),
+		);
+
+		expect(sectionIds(sections)).toEqual(["line", "arrow", "text"]);
+		expect(itemsOf(sections, "text")).toEqual([
+			"fontFamily",
+			"fontSize",
+			"fontColor",
+			"textFormat",
+			"textAlign",
 		]);
 	});
 

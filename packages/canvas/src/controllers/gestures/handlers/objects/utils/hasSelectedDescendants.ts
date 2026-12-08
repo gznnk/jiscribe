@@ -1,5 +1,5 @@
 import type { CanvasState } from "../../../../../states/canvas/CanvasState";
-import type { GroupState } from "../../../../../states/objects/primitives/group/GroupState";
+import { isParentState } from "../../../../../states/objects/base/ParentState";
 
 /**
  * Recursively checks if any descendants (at any depth) are selected.
@@ -21,11 +21,10 @@ export function hasSelectedDescendants(
 			return true;
 		}
 
-		// Recursively check grandchildren if this is a group
+		// Recursively check grandchildren if this is a parent
 		const child = state.objects[childId];
-		if (child && child.type === "group") {
-			const group = child as GroupState;
-			if (hasSelectedDescendants(state, group.childIds, selectedIds)) {
+		if (isParentState(child)) {
+			if (hasSelectedDescendants(state, child.childIds, selectedIds)) {
 				return true;
 			}
 		}

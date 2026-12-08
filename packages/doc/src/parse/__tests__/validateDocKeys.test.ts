@@ -4,14 +4,15 @@ import {
 	CONNECTOR_EXTRA_KEYS,
 	ConnectorFeatures,
 } from "../../model/objects/connector/ConnectorDoc";
-import { GroupFeatures } from "../../model/objects/primitives/group/GroupDoc";
-import { PolygonFeatures } from "../../model/objects/primitives/polygon/PolygonDoc";
-import { RectFeatures } from "../../model/objects/primitives/rect/RectDoc";
-import { TextFeatures } from "../../model/objects/primitives/text/TextDoc";
+import { GroupFeatures } from "../../model/objects/primitives/GroupDoc";
+import { PolygonFeatures } from "../../model/objects/primitives/PolygonDoc";
+import { RectFeatures } from "../../model/objects/primitives/RectDoc";
+import { TextFeatures } from "../../model/objects/primitives/TextDoc";
 import type { ObjectFeatures } from "../../model/objects/types/ObjectFeatures";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
-import type { ObjectDocValidateFn } from "../../plugin/ObjectDocValidateFn";
+import type { ObjectDocValidator } from "../../plugin/ObjectDocValidator";
 import { createDocValidatorRegistry } from "../../registries/ObjectDocValidatorRegistry";
+import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextRegion";
 import { validateDocKeys } from "../validateDocKeys";
 
 // The key check as checkStructure runs it: the type's own validator first, then
@@ -19,18 +20,27 @@ import { validateDocKeys } from "../validateDocKeys";
 // itself, then inside the containers doc owns (runs, slots, poly vertices, a
 // connector's endpoints, anchors and label).
 
-const noopValidate: ObjectDocValidateFn = () => [];
+const noopValidate: ObjectDocValidator = () => [];
 
 /** One registered type, checked the way checkStructure checks an object of it. */
 const validateWith = (
 	features: ObjectFeatures,
 	obj: Record<string, unknown>,
 	extraKeys?: readonly string[],
-	validateDoc: ObjectDocValidateFn = noopValidate,
+	validateDoc: ObjectDocValidator = noopValidate,
 ): SemanticDiagnostic[] => {
 	const registry = createDocValidatorRegistry({
 		presetDefinitions: {
-			[features.type]: { features, validateDoc, extraKeys },
+			[features.type]: {
+				features,
+				validateDoc,
+				extraKeys,
+				// What a body laid out inside the box has to declare; refused on a caption.
+				textRegion:
+					features.text === "body" || features.text === "source"
+						? calcFullBoxTextRegion
+						: undefined,
+			},
 		},
 	});
 	const typeDiagnostics = registry.validate(features.type, obj, "root[0]");
@@ -163,6 +173,52 @@ describe("validateDocKeys on the object itself", () => {
 				validateWith(RectFeatures, rectWith({ textVerticalBasis: "frame" })),
 			),
 		).toEqual([["textVerticalBasis"]]);
+	});
+
+	it("holds a caption's background and the typography it takes only on a label type", () => {
+		const captionFeatures = {
+			type: "captioned",
+			geometry: "rect",
+			transform: true,
+			text: "label",
+		} as const satisfies ObjectFeatures;
+		const captioned = (over: Record<string, unknown>) => ({
+			...rectWith(over),
+			type: "captioned",
+		});
+		expect(
+			validateWith(
+				captionFeatures,
+				captioned({ labelFill: "auto", fontWeight: "bold", textAlign: "left" }),
+			),
+		).toEqual([]);
+		expect(
+			keyPathsOf(
+				validateWith(captionFeatures, captioned({ verticalAlign: "top" })),
+			),
+		).toEqual([["verticalAlign"]]);
+		expect(
+			keyPathsOf(validateWith(RectFeatures, rectWith({ labelFill: "auto" }))),
+		).toEqual([["labelFill"]]);
+	});
+
+	it("reaches the runs of a caption's body", () => {
+		expect(
+			keyPathsOf(
+				validateWith(
+					{ type: "captioned", geometry: "rect", text: "label" },
+					{ ...rectWith({ text: [{ text: "a", zz: 1 }] }), type: "captioned" },
+				),
+			),
+		).toEqual([["text", 0, "zz"]]);
+		expect(
+			keyPathsOf(
+				validateWith(
+					{ type: "captioned", geometry: "rect", text: "innerLabel" },
+					{ ...rectWith({ text: [{ text: "a", zz: 1 }] }), type: "captioned" },
+				),
+			),
+		).toEqual([["text", 0, "zz"]]);
 	});
 
 	it("accepts the names the definition declares for the type, and only those", () => {
@@ -478,6 +534,37 @@ describe("validateDocKeys inside a connector", () => {
 		]);
 	});
 
+	it("reports a name inside a run of the label's text", () => {
+		expect(
+			keyPathsOf(
+				connectorDiagnostics({
+					label: { text: [{ text: "yes", fontWeight: "bold", zz: 1 }] },
+				}),
+			),
+		).toEqual([["label", "text", 0, "zz"]]);
+	});
+
+	it("reports the label's verticalAlign, the label taking no vertical alignment", () => {
+		expect(
+			keyPathsOf(
+				connectorDiagnostics({ label: { text: "yes", verticalAlign: "top" } }),
+			),
+		).toEqual([["label", "verticalAlign"]]);
+	});
+
+	it("reports a root `text`, the connector's path label being held in its `label`", () => {
+		expect(connectorDiagnostics({ text: "yes" })).toEqual([
+			{
+				path: "root[0].text",
+				message:
+					'Unknown property "text" on a "connector": it was ignored and will be dropped on save.',
+				severity: "warning",
+				id: "c1",
+				unknownKeyPath: ["text"],
+			},
+		]);
+	});
+
 	it("reports nothing for endpoints, anchors and a label holding only the names they may carry", () => {
 		expect(
 			connectorDiagnostics({
@@ -495,6 +582,9 @@ describe("validateDocKeys inside a connector", () => {
 					fontFamily: "Noto Sans JP",
 					fontSize: 16,
 					fontWeight: "bold",
+					fontStyle: "italic",
+					textDecoration: "underline",
+					textAlign: "left",
 					fill: "#fff",
 					stroke: "#000",
 					strokeWidth: 1,

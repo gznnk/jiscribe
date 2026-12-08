@@ -5,6 +5,133 @@ All notable changes to the Jiscribe extension are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.0] - 2026-12-08
+
+### Security
+
+- **The bundled DOMPurify is now 3.5.1.** The advisories fixed there concern
+  an option the editor does not use, so no drawing was exposed; the bump keeps
+  the shipped version off the advisory list.
+
+### Added
+
+- **Auto layout, and redrawing the lines alone.** The new **Tidy up** section of
+  the properties sidebar (**Downward** / **Rightward**) arranges the shapes as
+  a layered graph: the lines decide the layers, crossings
+  are cut, and each line is re-attached to the sides that face each other with
+  a right-angled route around what lies between. With a selection, the selected
+  shapes are arranged as one graph; with nothing selected, each part of the
+  drawing joined by lines is arranged in place. **Lines only › Redraw** in the
+  sidebar reroutes the lines
+  without moving any shape. Each run is one undo step. The
+  shapes that draw their text below the box (actor, server, package, envelope,
+  queue, gear, lock, extract, cross, and the AWS, Azure and Google Cloud icons)
+  are arranged with that label as part of them, so it stays inside the boundary
+  around it and clear of its neighbours and of other lines. A line leaving or
+  entering through its own shape's label is moved just behind that shape, in the
+  same undo step, so the label reads over it.
+
+- **A label background color for the pictograms, the icons and the flowchart
+  markers.** The shapes that draw their text below the box (actor, server,
+  package, envelope, queue, gear, lock, extract, cross, and the AWS, Azure and
+  Google Cloud icons) offer **Label background color** in the floating menu and
+  a **Label** section in the properties sidebar, while their label has text. A
+  selection of several of them shows every color it holds.
+- **Azure Architecture Icons.** The shape library gains an **Azure** section:
+  54 of the icons an Azure diagram reaches for, each labelled with the
+  product's official name when placed, and **Show all ›** for all 637 in one
+  section per Azure category — the Azure Architecture Icons and Microsoft Entra
+  ID from the Entra icon package. A `.jis` file names one with `azureIcon` and
+  its `icon` (`virtual-machine`, or a short name such as `vm`, `aks` or
+  `entra`). The icons are Microsoft's, shipped unmodified under Microsoft's icon terms
+  (THIRD-PARTY-NOTICES.txt).
+- **Google Cloud product icons.** The shape library gains a **Google Cloud**
+  section: 42 of the 45 icons, each labelled with Google's official name when
+  placed, and **Show all ›** for all of them in 10 sections. Google draws its
+  core products with icons of their own and every other product with its
+  category's icon, so a `.jis` file names one with `gcpIcon` and its `icon` as
+  either (`compute-engine`, `networking`) or as any product's name, which draws
+  its category's icon (`pubsub`, `vpc`, `iam`). The icons are Google's, shipped
+  unmodified with attribution; Google publishes them with no license attached
+  (THIRD-PARTY-NOTICES.txt).
+- **Clock, Lightning and Bot shapes.** The General section of the shape
+  library gains a clock (schedulers, cron jobs, timers), a lightning bolt
+  (events, triggers, webhooks) and a robot head (AI agents and bots). Like the
+  gear and the lock, each draws its label below it.
+
+- **Rounded connector corners.** The routing menu and the properties sidebar's
+  routing row offer **Orthogonal, rounded** and **Straight, rounded**: the same
+  line with its corners rounded. A self-loop now shows the menu too, offering the
+  two right-angled shapes.
+
+- **Curved connectors.** The routing menu and the properties sidebar's routing
+  row offer **Curved**: a smooth curve through the line's vertices.
+
+### Changed
+
+- **A file holding an empty group or a group of one member opens.** The canvas
+  drops the empty group and dissolves the group of one, its member taking its
+  place, and the next save writes the file without them. A file with an empty
+  group used to be refused as broken.
+- **The label below those shapes hides what lies under it.** It is painted on
+  the page's color by default, or on the fill of the container or AWS group it
+  sits in, so a connector running under an icon's label no longer shows through
+  it, in exported images too. A connector's label sitting in a filled container
+  or AWS group takes its fill the same way. Pick a transparent label
+  background color to see through it again. A vertical text alignment saved on
+  one of them is dropped when the file opens, having never moved the label.
+- **The Icon and AWS sections of the shape library can show every icon.**
+  **Show all ›** under either section opens all of it: the AWS icons in one
+  section per AWS category, Compute first, and the Lucide icons in one section
+  per Lucide category, Accounts & access first (an icon in several categories
+  shows in each), with a search over that set alone and a back button to the
+  library. Both sections now fill whole rows of six: the icon flyout and section
+  add `bot`, `smartphone`, `send` and `x` (24 icons), and the AWS palette adds
+  EBS `Volume` and `IAM Role` (102 icons).
+- **The editor's shape presets moved to a bar down the canvas's left edge.**
+  The canvas starts collapsed: the top bar splits into two pills at the
+  canvas's top corners along the same sides — top-left, undo / redo;
+  top-right, the zoom controls and, at the far right, one switch for both
+  sidebars — and the shape bar, centred top to bottom under the top-left pill,
+  and the floating menu show. There is no help button then (`?` still opens
+  the shortcut help). The switch expands it: the
+  full bar is back with a toggle for each sidebar just before the switch, the
+  sidebars that were open last time open again (both, the first time), and
+  the shape bar and the floating menu are hidden, the sidebars holding the
+  shapes and the properties instead. Closing both sidebars keeps it expanded; only the switch collapses
+  it again. The shape bar's "Other shapes" button opens every shape, with a
+  search, in a panel beside the bar running down the canvas.
+  The editor remembers which of the two forms it was in, and which sidebars
+  were open, across a tab hidden and shown again.
+- **An exported PNG draws a markdown card's body as rendered** — headings,
+  lists, tables, code and math — rather than as plain text; the exported SVG
+  still holds plain text. The editor's Content-Security-Policy adds `data:` to
+  `img-src` for it: the PNG export of a drawing with a markdown card loads
+  its image from a data URL, which reaches no network. The editor cannot embed its fonts in the PNG, so the
+  card's body is set in a fallback face there and may wrap at other places
+  than on the canvas.
+
+### Removed
+
+- **A placed icon no longer offers to change its icon.** The floating menu's
+  icon picker and the properties sidebar's Icon section are gone for AWS and
+  Lucide icons; place the icon you want from the shape library instead. The
+  icon a file names can still be changed by editing the file.
+- The floating menu's **…** button. Open the properties sidebar from the top
+  bar instead.
+
+### Fixed
+
+- **Picking the text colour a shape already has no longer throws redo away.**
+  The shape and line colour pickers stopped doing this in 0.10.0; the font
+  colour pickers (the floating menu's, the connector label's and the
+  sidebar's) still wrote every time, marking the document dirty and emptying
+  the redo stack for a pick that changed nothing. A pick of the colour the
+  text is drawn with — on the whole shape, or on the stretch selected while
+  editing — now changes nothing and records nothing. Picking it for a shape
+  whose text has a word in another colour is still an edit, as before: the
+  word takes the shape's colour.
+
 ## [0.12.2] - 2026-10-25
 
 ### Security

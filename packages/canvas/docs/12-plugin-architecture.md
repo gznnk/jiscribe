@@ -84,8 +84,9 @@ every doc field over untouched — `textRegion` included — which is why a full
 array feeds both `<Canvas>` and the parser.
 
 The doc's `textRegion` is the headless answer (the overflow checks, the
-auto-height verdict) and may say "the box does not hold the text" with `null`, so
-it is not what the canvas draws with. A type places its text on the canvas through
+auto-height measurement), not what the canvas draws with; a `"body"` /
+`"source"` type has to declare one, and a `"label"` / `"innerLabel"` type none. A type places its
+text on the canvas through
 the `"textSlot"` part kind's `region` (`(state, slotId) => Rect`, one slot at a
 time) or `regions` (`(state) => Record<slotId, Rect>`, every slot in one call),
 built with `createTextSlotPartKindDefinition({ region })` /
@@ -115,7 +116,8 @@ const result = parser.parse(text);
 
 `presetDefinitions` defaults to `builtinObjectDocDefinitions`, the record of every
 built-in type. To replace a built-in with your own, pass a `presetDefinitions` with
-that type filtered out and add yours through `plugins`. Calling `createCanvasParser()`
+that type filtered out and add yours through `plugins` — except the group, whose
+`features` declare what a plugin's may not (below). Calling `createCanvasParser()`
 with no config gives the default configuration: every built-in type and nothing else.
 
 ## Lifecycle and conflict rules
@@ -129,6 +131,13 @@ with no config gives the default configuration: every built-in type and nothing 
   last-wins — an accidental collision between two plugins fails loudly instead of
   silently changing which shape renders or which command a menu entry runs.
   Deliberate replacement is expressed as removal plus addition.
+- **A plugin's type declaring `features.children` or `geometry: "none"` throws at
+  construction**, in the parser and in `<Canvas>` alike. `children` says the type
+  holds child objects in a `children` array, which the walks over the object tree
+  descend into; `"none"` says it has no box of its own and takes one from its
+  children. Holding children is open to the built-in types only. So are the
+  field names the core keeps children under: a plugin's type naming `children`
+  or `childIds` in its `extraKeys` throws the same way.
 - **A shared key binding is resolved by `canExecute`, contributed commands
   first.** Several commands may claim the same keystroke; it goes to the first one
   that reports itself available, and to the browser when none does. Commands a
@@ -242,6 +251,15 @@ narrows the built-in types only: a plugin's types, and their `svgDefs` with them
 always registered once the plugin is in `plugins`. Export clones the live SVG, so
 plugin-provided defs are included automatically.
 
+**`textMeasurer`** (`features.text: "source"`). `measure.textSlot` measures a
+slot as plain text with `layoutVisualLines`, which is wrong for a body the type
+draws itself (Markdown: headings at `em` multiples, block margins, tables). Such a
+type declares `textMeasurer` (`ObjectTextMeasurer`), which lays the body out the
+way its overlay draws it — `measureTextOverlayContent` renders it into the same
+`TextOverlayFrame` off screen — and returns its size with `lineCount: null`. Core
+adds the region and the overflow verdict, so the answer is shaped like every
+other type's. It runs in the browser only, when a host asks.
+
 **Text slots** (`features.text: "slots"`). Do not use integer-like slot ids
 (`"0"`, `"1"`). JavaScript enumerates integer-like own keys in ascending numeric
 order before insertion order, so the key order of `state.text` — which decides the
@@ -312,12 +330,15 @@ before writing one:
   `PropertyCommandButton`, `resolveCommandLabel` and `commandAction`. The
   ObjectMenu narrows its items by the same rule.
 
-**`propertyPanel` section visibility.** A section may carry
-`isShown(selection)`, asked before it is drawn with the slice of the selection
-its rows read (`PropertyPanelSelection`). A section every row of which would return null needs it:
-the rows leave on their own, but the accordion heading would stay behind over an
-empty body. Core's own use is the connector's Label and Label border sections, offered
-only once the label has text. Omitted means always offered.
+**Section visibility (`propertyPanel` and `menu`).** A section of either may carry
+`isShown(selection)`, asked with the slice of the selection its rows read
+(`PropertyPanelSelection` / `ObjectMenuSelection`). It is asked of each selected
+type's sections before they are merged, so a section one of the selected types
+turns down is not offered for the selection, whichever type comes first. A section
+every row of which would return null needs it: the rows leave on their own, but the
+accordion heading would stay behind over an empty body. Core's own use is the
+connector's text sections on both surfaces and its Label and Label border sidebar
+sections, offered only once the label has text. Omitted means always offered.
 
 `plugins/container-shapes` is the worked example: it declares both of its own
 styles as a table of its own (`src/style/containerStyleEntries.ts`), handed to
@@ -361,9 +382,9 @@ kind of its own.
 and that includes saying it edited the document: return the state through
 `commitEdit(state)` (from `@jiscribe/canvas/unstable`, so through
 `@jiscribe/canvas-sdk`). The reducer records a history entry and raises a save
-off the `commitVersion` it advances. The COMMAND path settles the ancestor group
-frames, the content-sized boxes and the part selection after `execute`, but never
-commits — a command that changes the document without `commitEdit` leaves
+off the `commitVersion` it advances. The settling after `execute` fits the ancestor
+group frames, the content-sized boxes and the part selection
+([State Update Flow](./06-state-update-flow.md#settling)), but never commits — a command that changes the document without `commitEdit` leaves
 nothing to undo and nothing saved. A command that only moves the selection
 returns its state as it is.
 
@@ -412,6 +433,20 @@ under it — a grip or heading hugging the object's edge (the table's track and
 corner grips). Keep it above when it is the only way to drag what it drags and
 may land on a handle's spot.
 
+**`settleSteps`.** Steps the canvas settles every edit with, for a value the type
+derives from other objects — the built-in connector registers one aligning its
+vertices to the shapes it joins, and the built-in group one removing a group an edit
+emptied and dissolving one an edit left with a single member, and one fitting a
+group's frame to its children. Each is a `SettleStep` (`kind` plus `settle(state,
+context)`, typed in `@jiscribe/canvas/unstable`); the reducer runs every registered
+step after each transition, kind by kind in `SETTLE_KINDS` order, on every drag frame
+too (see [State Update Flow](./06-state-update-flow.md#settling)). A step sees the
+whole state, not only its type's objects. It returns the state it received when
+nothing changes and its own result unchanged when run on it again, does not rely on
+another step of its kind, and finds what changed from the copy-on-write view rather
+than walking the document wherever it can. A step naming a kind outside
+`SETTLE_KINDS` throws when the canvas is built.
+
 **`partKinds`.** One `ObjectPartKindDefinition` per part-id namespace (`kind`) the type
 divides its objects into, stating `has` — whether an id still names a part of
 that object — and `delete`. Core treats a part id as an opaque string and hands
@@ -424,9 +459,15 @@ ends owned by the object in the same undo step — the map an AI tool's
 `connectPointRemap` carries, applied on the canvas by
 `remapConnectorEnds`. The built-in `vertex` kind is the worked example: polyline, polygon and
 connector each declare it with the vertex floor below which deletion is refused.
+A text edit whose commit takes a slot away — the `"textSlot"` kind's `has`
+true before the commit and false after it (a connector's label emptied) —
+lands as a Delete of that slot would, the kind's `delete` asked with the
+object as it stood; one refusing or declaring none has the written text kept.
 Every type with a `features.text` is given the `"textSlot"` kind without
 declaring anything, its part ids being the keys of its own `text` (`body` alone
-for a one-body type, which is the slot its open text editor keeps picked); declaring
+for a one-body type, which is the slot its open text editor keeps picked), and
+a `"pathLabel"` type — the connector alone, refused for any other — the label's
+own kind, which places it along the routed path; declaring
 `"textSlot"` yourself replaces that one rather than colliding with it; spread
 `createTextSlotPartKindDefinition()` to keep what core derives and add
 only what it cannot (the table adds a `range`, a `delete` and the fill to its
@@ -435,18 +476,35 @@ Either way core wraps the registered kind's `region` / `regions` with the
 whole-box fallback and the vertical basis, so a slot is outlined where it is
 drawn and edited.
 
-Five optional members bear on selection:
+Six optional members bear on selection:
 
-- `region` — the part's box in the object's local coordinates. A kind that
-  declares it has a box drawn around every selected part, in place of the
-  owner's own outline. A part answering null is not outlined. While any box
-  is drawn the transform handles are hidden, since they would compete with it.
+- `region` — the part's box inside its owner's own box, in the owner's local
+  coordinates, worked out from the owner alone. A kind that declares it (or
+  `place`) has a box drawn around every selected part, in place of the owner's
+  own outline. A part answering null is not outlined. While any box is drawn
+  the transform handles are hidden, since they would compete with it.
   `vertex` declares none (a vertex has handles of its own), so it neither draws
-  a box nor hides the handles
+  a box nor hides the handles. Answered for an owner with a transformed box
+  only; the drawing side asks it too
 - `regions` — every part's box in one call, keyed by part id, in the same
   coordinates as `region`, for a kind whose one part cannot be placed without
-  laying out the rest (the table's cells); a kind declaring both answers the
-  same boxes from each
+  laying out the rest (the table's cells); a `"textSlot"` kind declaring no
+  `region` answers each slot's `region` from it, and a kind declaring both
+  answers the same boxes from each
+- `place` — where the part sits on the canvas, for a kind whose parts are not
+  laid out inside a box of the owner's own: `{ region, transform }`, the box
+  and the transform that carries it to world coordinates, or null for a part
+  with no place right now. Its third argument, `context: { objects }`
+  (`ObjectPartPlacementContext`), is what a part placed against other objects
+  is worked out from. The connector's label is such a kind: its `"textSlot"`
+  kind declares `place` alone, answering the label's box along the path routed
+  between the objects its ends sit on, in world coordinates under the identity
+  transform. Omitted, the place is `region` carried by the owner's transform;
+  a kind declaring `region` alone on a type with no transformed box throws
+  when one of its parts is placed.
+  Every reader of a part's place — the part outline, the editor's placement,
+  the object menu's position and the reveal of a picked part — asks through
+  the registry's `resolvePlacement`, which makes that choice
 - `list` — every part id the object currently holds, in the order Tab walks them;
   it is also the order the linear default resolves a Shift-click range in (the
   run between the anchor and the focus)
@@ -487,7 +545,8 @@ Two more bear on styling a pick:
   kinds (`TEXT_STYLE_INTENT_KINDS`)
 - `textSlotIds` — the text slots a pick of this kind reaches, handed the ids it
   covers with its ranges already expanded. The text entries write and read those
-  slots (`resolveTextSlotIds`); omitted, a pick reaches every slot. The `"textSlot"`
+  slots (`resolveTextSlotIds`); omitted, a pick reaches every slot the type's
+  `"textSlot"` kind lists. The `"textSlot"`
   kind answers with the picked slots themselves
 
 The table's `row` and `column` declare both: a track pick receives the text kinds
@@ -500,7 +559,7 @@ background's alone, so its row is hidden under any pick.
 A kind's name is an identifier (a letter, then letters, digits, `_` or `-`), so
 the first `:` separates it from the id in the `<kind>:<partId>` address a part's
 element carries in its `data-part`
-(`controllers/gestures/handlers/utils/partAddress.ts`). Marking the element is
+(`rendering/objects/utils/partAddress.ts`). Marking the element is
 all a part takes to be pickable: core parses the address, checks it against the
 kind's `has` and writes the selection (`selectPartByClick`). For text slots the
 builder is `textSlotPart`, exported from `@jiscribe/canvas`.

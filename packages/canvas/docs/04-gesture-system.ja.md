@@ -109,8 +109,9 @@ StencilLibrary から運ぶプリセット、描画中の範囲）もすべて `
 メニューのスライダーがドラッグ中に objects へ書いている未確定のプレビュー値を、そこで記録した履歴が
 確定値として残してしまうのを防ぐ。描画ドラッグの間 `mode` は `"draw"` のままで、その `dragEnd` で解除される。
 
-ジェスチャーの締めは `dragEnd` / `click` / `doubleClick`（`EVENT_CLOSE_OUT_TYPES`）で、いずれも COW の
-objects ビューを平坦化し、`drag` を落とす。締めは `commitVersion` を進めない。進めるのは
+ジェスチャーの締めは `dragEnd` / `click` / `doubleClick`（`EVENT_CLOSE_OUT_TYPES`）で、いずれも `drag` を落とす。
+COW の objects ビューは、reducer が続けて走らせる確定が平坦化する
+（[状態更新フロー](./06-state-update-flow.ja.md) の「確定（settling）」）。締めは `commitVersion` を進めない。進めるのは
 doc を編集したハンドラ自身で、編集が完結するイベントで進める（`commitEdit`。[状態更新フロー](./06-state-update-flow.ja.md) 参照）。
 ドラッグの書き手は自分の `dragEnd` で、click で完結する編集（スタイルのスウォッチ、click で置くステンシル）は
 その click で進める。click が締めに含まれるのはそれ自体が 1 つのジェスチャーだからで、スウォッチが書き込む
@@ -120,7 +121,8 @@ COW ビューは履歴と永続化に届く前に平坦化される。
 `"inert"` で開くので、`drag !== null` は常に「ドラッグ中」を意味する。ドラッグを受けたハンドラが自分の
 `dragStart` で `claimDrag` を通して名付ける（例: `ObjectEventHandler` の `"move"`、`CanvasEventHandler` の
 `"marquee"`。全種類は `DragKind`、種類ごとに持つものは `CanvasDragDetail`）。どのハンドラも
-受けないドラッグは `"inert"` のまま。コントロール層は軸ごとに 1 つの prop を、読むものだけ受け取る。
+受けないドラッグは `"inert"` のまま。Escape で取り消した範囲選択も `"inert"` に落ち
+（`CANCEL_DRAG`）、離すまでの残りのドラッグは何も選ばない。コントロール層は軸ごとに 1 つの prop を、読むものだけ受け取る。
 `mode` からの `isTextEditing` と、`drag` を `"move"` / `"transform"` に絞った `selectionDragKind`
 （`controllers/ui/utils/readSelectionDragKind.ts`）である。テキスト編集中は変形フレーム・接続アンカー・型固有のセレクションコントロールが隠れ、移動中は変形フレームを、
 移動中と変形中は接続アンカー・頂点ハンドル・型固有のセレクションコントロールを隠す。
@@ -148,11 +150,12 @@ ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のド�
 ジェスチャーとの関わり方を宣言する。**空白区切りのトークンリスト**を取り、各トークンは
 `[data-gesture~="token"]` で**祖先方向に `closest` 探索**される。
 
-| トークン         | 意味                                                                                                                              | 主な付与先                                                                                         |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `none`           | ジェスチャーの起点にしない。pointerdown を無視し、contextmenu もネイティブに任せる                                                | テキスト編集の入力面のラッパー、メニュー内の数値・カラー入力、コンテキストメニューの callback 項目 |
-| `native-pointer` | ジェスチャーには参加するが**ポインタキャプチャを行わない**。`inputValue` 収穫の対象にもなる                                       | スライダー（range input）                                                                          |
-| `native-wheel`   | 要素がスクロール可能（`scrollHeight > clientHeight`）なら wheel をネイティブスクロールに任せる（Ctrl 押下時はズームのため対象外） | テキスト編集の入力面                                                                               |
+| トークン              | 意味                                                                                                                              | 主な付与先                                                                                         |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `none`                | ジェスチャーの起点にしない。pointerdown を無視し、contextmenu もネイティブに任せる                                                | テキスト編集の入力面のラッパー、メニュー内の数値・カラー入力、コンテキストメニューの callback 項目 |
+| `native-pointer`      | ジェスチャーには参加するが**ポインタキャプチャを行わない**。`inputValue` 収穫の対象にもなる                                       | スライダー（range input）                                                                          |
+| `native-wheel`        | 要素がスクロール可能（`scrollHeight > clientHeight`）なら wheel をネイティブスクロールに任せる（Ctrl 押下時はズームのため対象外） | テキスト編集の入力面                                                                               |
+| `native-wheel-always` | 要素の中の wheel は、スクロール可能かどうか・Ctrl 押下かどうかを問わずすべてブラウザに任せる（ビューポートの外のクロームと同じ）  | ステンシルバーの「その他の図形」ポップオーバー                                                     |
 
 併用例: `data-gesture="none native-wheel"`（ジェスチャー対象外かつネイティブスクロール）。
 
@@ -160,7 +163,7 @@ ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のド�
 
 - `none` → `isGestureOptedOut`（`GestureRecognizer.getHandlers()` の onPointerDown、`Canvas.tsx` の handleContextMenu）
 - `native-pointer` → `isNativePointerTarget`（キャプチャ抑止と `inputValue` 収穫の対象判定。pointerdown 時に一度だけ判定し `Pressed` に保持）
-- `native-wheel` → `shouldUseNativeWheel`（`useCanvasWheel`）
+- `native-wheel` / `native-wheel-always` → `shouldUseNativeWheel`（`useCanvasWheel`）
 
 判定ユーティリティはいずれも `findGestureElement(target, token)` を土台にし、
 `controllers/gestures/recognizer/targeting/` に配置している。
@@ -189,9 +192,9 @@ ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のド�
 - 実体のサブタイプ（rect / connector / …）は DOM に書かず `objects[id].type` で解決する
 - `data-part` が運ぶのは**モデルの部分の住所だけ**。`parsePartAddress` が読める文字列で、クリックが
   `selection.part` に変える。それ以外の自己申告——メニューのコマンド、リサイズハンドル、コネクターの
-  ラベルボックス——はすべて `data-action`。1 つの要素が持つのはどちらか片方まで
+  セグメント帯——はすべて `data-action`。1 つの要素が持つのはどちらか片方まで
 - `action`（args 含む）は「押すと何が始まるか」で要素を名指す（`set:fill:red` / `resize:topLeft` /
-  `label`）。その押下を超えたコマンド伝達チャネルではない
+  `segment-move:0`）。その押下を超えたコマンド伝達チャネルではない
 - `data-kind` はジェスチャーハンドラを持つ要素にだけ付ける。「インタラクティブだが
   ジェスチャー対象外」はハンドラ無しの kind ではなく `data-gesture="none"` で表現する
 - `menu` kind の action 文法（`command:` などの接頭辞とその意味）の正本は
@@ -199,12 +202,19 @@ ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のド�
   （`commandAction` など。プラグイン向けに `@jiscribe/canvas/unstable` からも公開）で文字列を
   組み、menu 系ハンドラは `parseMenuAction` で分解する。接頭辞をどこにも二度書かない
 
-例: コネクターのラベルボックスは `data-kind="connector" data-id={connectorId} data-action="label"`。
+例: コネクターのラベルボックスは `data-kind="connector" data-id={connectorId}
+data-part="textSlot:label"`。ほかの部品と同じ住所で、コネクターのハンドラと画像エクスポートにとってラベル
+ボックスの目印もこれ（`isConnectorLabelPart`）。そのクリック（とそこからのドラッグ、右クリック）はラベルを、コネクターが持つ
+唯一のスロット（`label`）の `"textSlot"` パートとして、箱自身の住所で選ぶ。ラベルの編集を開いても
+ラベルが選ばれ、テキストを残して確定した後も選ばれたまま残る。線の左クリック・右クリックと、
+セグメントを掴む操作は、コネクター自身の選択へ戻る。
 ラベルがあるコネクターは、線ではなくラベルボックスのダブルクリックだけがラベル編集を開始する。
-ラベルボックスのドラッグは経路上の移動（`label.position` / `label.offset`）になり、
-線から `SNAP_THRESHOLD_PX` 以内に落とすと `offset` は 0 に吸着する（Ctrl 押下で解除）。
-ラベルが無いときは線のダブルクリックがクリック点（経路へ射影し同じ吸着をかけた位置）に
-ラベルを作る。確定するまでは `"textEdit"` モードの下書きが保持し、コネクターには書き込まない。
+ラベルボックスのドラッグは経路上の移動（`text.label.position` / `text.label.offset`）になる。
+`SNAP_THRESHOLD_PX` 以内なら `offset` は 0（線上）に、`position` は経路全体か各セグメントの中点に
+吸着し、そのうえで図形の移動と同じく他オブジェクトへ整列する（整列は上の 2 つの吸着を崩さない軸だけ。
+いずれも Ctrl 押下で解除）。
+ラベルが無いときは線のダブルクリックがクリック点（経路へ射影し、`offset` だけを線上へ吸着した位置。
+中点への吸着や整列は掛けない）にラベルを作る。確定するまでは `"textEdit"` モードの下書きが保持し、コネクターには書き込まない。
 複数スロットを持つ図形は入れ子の形を使う: 例えば UML の `record`
 （`plugins/uml-shapes/src/presentation/RecordBox.tsx`）の `<g data-kind="object">` は、その箱が持つ
 区画ごとの矩形を包み、各区画にそのスロットの部品住所を `data-part` として付ける
@@ -215,7 +225,7 @@ ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のド�
 
 オブジェクト自身のサブ部品の part 文法——`<kind>:<partId>`。`kind` は `ObjectPartKindRegistry` が
 答える名前空間、`partId` はコアには不透明——の正本は
-`controllers/gestures/handlers/utils/partAddress.ts` で、`menu` kind の action が自分の正本を持つのと同じ形。
+`rendering/objects/utils/partAddress.ts` で、`menu` kind の action が自分の正本を持つのと同じ形。
 書く側は kind ごとの組み立て関数（`textSlotPart`。プラグイン向けに `@jiscribe/canvas` からも公開。
 `vertexPart`）で住所を組み、クリック経路は `parsePartAddress` で分解する（`selectPartByClick`）。
 ハンドラが kind を書くことはない。
@@ -238,6 +248,7 @@ ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のド�
 1. ブラウザ標準の操作で完結する要素 → `data-gesture="none"`
 2. ジェスチャー経由で値を伝えつつネイティブのポインタ挙動も必要 → `data-gesture="native-pointer"` + `data-action`（`data-kind` / `data-id` は、それを収める部品の容器が持つ）
 3. スクロール可能で内部スクロールを優先したい → `data-gesture="native-wheel"`
+4. ビューポートの中に浮かぶが、wheel でキャンバスをスクロール・ズームさせたくないクローム → `data-gesture="native-wheel-always"`
 
 ## ホストページとジェスチャーを分け合う（`gestureHandling`）
 

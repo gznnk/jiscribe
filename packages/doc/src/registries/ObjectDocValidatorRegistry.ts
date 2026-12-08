@@ -1,19 +1,21 @@
+import type { DocDefinitionsConfig } from "../definitions/resolveDocDefinitions";
+import { resolveDocDefinitions } from "../definitions/resolveDocDefinitions";
 import { OBJECT_COMMON_KEYS } from "../model/objects/base/ObjectDoc";
 import { TEXT_BODY_KEYS } from "../model/objects/base/TextStyleDoc";
 import { TRANSFORM_STYLE_KEYS } from "../model/objects/base/TransformDoc";
 import type { ObjectFeatures } from "../model/objects/types/ObjectFeatures";
 import type { ObjectType } from "../model/objects/types/ObjectType";
 import {
+	hasRootTextField,
 	isSingleBodyText,
 	textStyleKeysOf,
 } from "../model/objects/types/text/TextType";
-import { collectStyleKeys } from "../model/objects/utils/collectStyleKeys";
-import { collectGeometryKeys } from "../model/objects/validators/validateGeometryFields";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
 import type { ObjectDocDefinition } from "../plugin/ObjectDocDefinition";
-import type { ObjectDocValidateFn } from "../plugin/ObjectDocValidateFn";
-import type { DocDefinitionsConfig } from "../plugin/resolveDocDefinitions";
-import { resolveDocDefinitions } from "../plugin/resolveDocDefinitions";
+import type { ObjectDocValidator } from "../plugin/ObjectDocValidator";
+import { collectStyleKeys } from "../rules/style/collectStyleKeys";
+import { holdsChildren } from "../rules/tree/holdsChildren";
+import { collectGeometryKeys } from "../validators/fieldGroups/validateGeometryFields";
 
 /**
  * What the registry reads off a type's definition: its own check of a doc, and
@@ -41,7 +43,7 @@ export type DocKeyDeclaration = {
 };
 
 type ValidatorEntry = DocKeyDeclaration & {
-	validate: ObjectDocValidateFn;
+	validate: ObjectDocValidator;
 };
 
 /**
@@ -65,8 +67,9 @@ const collectKnownKeys = (
 		...collectStyleKeys(features),
 		// A "slots" type keeps its styling inside each slot, so the object itself
 		// carries the `text` record and nothing more; which slot ids it may hold is
-		// the type's own to check, and its `validateDoc` is where it does it.
-		...(features.text !== undefined ? ["text"] : []),
+		// the type's own to check, and its `validateDoc` is where it does it. A
+		// "pathLabel" type holds its text in a field it declares itself (extraKeys).
+		...(hasRootTextField(features.text) ? ["text"] : []),
 		...(isSingleBodyText(features.text) ? textStyleKeysOf(features.text) : []),
 		// The placement of the one body against the shape, which only a type
 		// declaring the feature holds (TEXT_BODY_KEYS).
@@ -140,6 +143,11 @@ class ObjectDocValidatorRegistry {
 	/** Returns whether the given type can be connected as a connector endpoint. Unregistered types return false. */
 	isConnectable(type: string): boolean {
 		return this.entries.get(type as ObjectType)?.features.connectable === true;
+	}
+
+	/** Returns whether the type holds child objects (see holdsChildren). Unregistered types return false. */
+	holdsChildren(type: string): boolean {
+		return holdsChildren(this.entries.get(type as ObjectType)?.features);
 	}
 }
 

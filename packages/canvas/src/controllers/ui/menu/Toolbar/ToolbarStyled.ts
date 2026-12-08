@@ -1,9 +1,12 @@
 import styled from "@emotion/styled";
 
 import { theme } from "../../../../foundation/theme/themeTokens";
+import { FLOATING_BAR_INSET, TOOLBAR_BUTTON_SIZE } from "../floatingBarLayout";
+import { floatingBarStyles } from "../floatingBarStyles";
 
 /**
- * Container for the full-width integrated toolbar pinned to the top.
+ * Container for the full-width integrated toolbar pinned to the top, the form
+ * the bar takes while the chrome is expanded (see ToolbarPill for the other).
  * Holds the sections in order, the `align: "start"` ones packed left and the
  * `align: "end"` ones right.
  *
@@ -18,7 +21,9 @@ import { theme } from "../../../../foundation/theme/themeTokens";
  */
 export const ToolbarContainer = styled.div`
 	position: relative;
-	flex: 0 0 40px;
+	/* Odd, so the bottom border leaves an even height inside and a button
+	   centred in it sits on a whole pixel, its icon sharp. */
+	flex: 0 0 41px;
 	width: 100%;
 	box-sizing: border-box;
 	display: flex;
@@ -30,6 +35,23 @@ export const ToolbarContainer = styled.div`
 	border-bottom: 1px solid ${theme.border};
 	pointer-events: auto;
 	user-select: none;
+`;
+
+/**
+ * One of the two pills the toolbar collapses into while the chrome is
+ * collapsed, floating over a top corner of the viewport with the stencil
+ * bar's look. Positioned inside the viewport like the stencil bar, so it
+ * covers the canvas instead of shrinking it; a wheel over it reaches the
+ * canvas.
+ */
+export const ToolbarPill = styled.div<{ edge: "start" | "end" }>`
+	position: absolute;
+	top: ${FLOATING_BAR_INSET}px;
+	${(props) =>
+		props.edge === "start"
+			? `left: ${FLOATING_BAR_INSET}px;`
+			: `right: ${FLOATING_BAR_INSET}px;`}
+	${floatingBarStyles}
 `;
 
 /**
@@ -77,8 +99,8 @@ export const ToolbarIconButton = styled.button`
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	width: 32px;
-	height: 32px;
+	width: ${TOOLBAR_BUTTON_SIZE}px;
+	height: ${TOOLBAR_BUTTON_SIZE}px;
 	padding: 0;
 	border: 1px solid transparent;
 	border-radius: ${theme.radius};
@@ -119,17 +141,18 @@ export const ToolbarIconButton = styled.button`
 `;
 
 /**
- * Toolbar toggle button for a panel that stays open (the shape library sidebar).
+ * Toolbar toggle button for chrome that stays on screen (either sidebar, or the
+ * expanded form through the one switch).
  *
  * Sized like ToolbarIconButton, but takes the pressed look of a category button
- * while its panel is open so the bar shows what is currently on screen.
+ * while what it toggles is shown, so the bar shows what is currently on screen.
  */
 export const ToolbarToggleButton = styled.button<{ isOpen: boolean }>`
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	width: 32px;
-	height: 32px;
+	width: ${TOOLBAR_BUTTON_SIZE}px;
+	height: ${TOOLBAR_BUTTON_SIZE}px;
 	padding: 0;
 	border: 1px solid ${(props) => (props.isOpen ? theme.accent : "transparent")};
 	border-radius: ${theme.radius};
@@ -156,7 +179,7 @@ export const ZoomReadout = styled.button`
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	height: 32px;
+	height: ${TOOLBAR_BUTTON_SIZE}px;
 	min-width: 44px;
 	padding: 0 4px;
 	border: 1px solid transparent;

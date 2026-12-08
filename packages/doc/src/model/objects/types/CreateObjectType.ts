@@ -8,7 +8,12 @@ import type { FillStyleDoc } from "../base/FillStyleDoc";
 import type { ObjectDoc } from "../base/ObjectDoc";
 import type { RadiusStyleDoc } from "../base/RadiusStyleDoc";
 import type { StrokeStyleDoc } from "../base/StrokeStyleDoc";
-import type { SourceTextStyleDoc, TextStyleDoc } from "../base/TextStyleDoc";
+import type {
+	InnerLabelTextStyleDoc,
+	LabelTextStyleDoc,
+	SourceTextStyleDoc,
+	TextStyleDoc,
+} from "../base/TextStyleDoc";
 import type { TransformDoc } from "../base/TransformDoc";
 
 /**
@@ -34,13 +39,18 @@ type GeometryDoc<T extends ObjectFeatures> = GeometryDocByType[T["geometry"]];
  * value added to TextType and not here makes the indexed access
  * below fail to compile, where a chain would have let it fall through to the
  * no-text case. `slots` contributes nothing, a keyed doc's slot set being closed
- * and spelled out by the type itself through `P` (see the record shape).
+ * and spelled out by the type itself through `P` (see the record shape); nor
+ * does `pathLabel`, whose nested `label` the type adds through `P` the same way
+ * (ConnectorDoc).
  */
 type TextDocByType = {
 	none: object;
 	body: TextStyleDoc;
 	source: SourceTextStyleDoc;
+	label: LabelTextStyleDoc;
+	innerLabel: InnerLabelTextStyleDoc;
 	slots: object;
+	pathLabel: object;
 };
 
 /** Text fields of a doc, picked by the type's declared text feature. */
@@ -84,9 +94,9 @@ export type CreateObjectType<
 		(T["transform"] extends true ? TransformDoc : object) &
 		(T["stroke"] extends true ? StrokeStyleDoc : object) &
 		(T["fill"] extends true ? FillStyleDoc : object) &
-		TextDoc<T> &
 		(T["radius"] extends true ? RadiusStyleDoc : object) &
 		(T["arrow"] extends true ? ArrowStyleDoc : object) &
+		TextDoc<T> &
 		Brand<S> &
 		P
 >;

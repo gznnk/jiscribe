@@ -56,3 +56,41 @@ export type SourceTextStyleDoc = Omit<
 export const TEXT_BODY_KEYS = exhaustiveKeysOf<
 	Omit<TextStyleDoc, keyof TextSlot>
 >()(["textVerticalBasis"] as const);
+
+/**
+ * The doc form of a body drawn as a caption sized from its own text
+ * (features.text: "label" / "innerLabel", isCaptionText): the single-body form less
+ * what has no meaning for a box sized from its own text — `verticalAlign` and the
+ * basis it is measured against. Derived from {@link TextStyleDoc} rather than
+ * copied, like {@link SourceTextStyleDoc}. An `"innerLabel"` caption is this alone.
+ */
+export type InnerLabelTextStyleDoc = Omit<
+	TextStyleDoc,
+	"verticalAlign" | "textVerticalBasis"
+>;
+
+/**
+ * The doc form of a `features.text: "label"` caption: {@link InnerLabelTextStyleDoc}
+ * plus the color painted behind the caption.
+ */
+export type LabelTextStyleDoc = InnerLabelTextStyleDoc & {
+	/**
+	 * Color painted behind the caption, any CSS color. Omitted or `"auto"`
+	 * (AUTO_COLOR) knocks out what lies behind it in what is under the caption:
+	 * the page's color — the document's opaque `background`, else the theme's
+	 * canvas color — with the fill of any frame the caption's center lies in (a
+	 * container, an AWS group) over the whole box, the way a connector's label
+	 * does.
+	 */
+	labelFill?: string;
+};
+
+/**
+ * Field names a `text: "label"` doc carries beyond the slot's own styling and
+ * the content: what belongs to the caption as a whole rather than to its slot.
+ * The one list the parser's known names, the doc and state validators, the
+ * mappers, the style tables and `setStyle` read the field off.
+ */
+export const LABEL_TEXT_KEYS = exhaustiveKeysOf<
+	Omit<LabelTextStyleDoc, keyof TextSlot>
+>()(["labelFill"] as const);

@@ -3,8 +3,8 @@ import { describe, it, expect } from "vitest";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
 import type { ConnectorDoc } from "../../model/objects/connector/ConnectorDoc";
-import type { GroupDoc } from "../../model/objects/primitives/group/GroupDoc";
-import type { RectDoc } from "../../model/objects/primitives/rect/RectDoc";
+import type { GroupDoc } from "../../model/objects/primitives/GroupDoc";
+import type { RectDoc } from "../../model/objects/primitives/RectDoc";
 import type { ObjectFeatures } from "../../model/objects/types/ObjectFeatures";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
 import { createDocValidatorRegistry } from "../../registries/ObjectDocValidatorRegistry";
@@ -18,7 +18,10 @@ const features = (type: string, connectable: boolean): ObjectFeatures =>
 const mockRegistry = createDocValidatorRegistry({
 	presetDefinitions: {
 		rect: { validateDoc: noopValidate, features: features("rect", true) },
-		group: { validateDoc: noopValidate, features: features("group", false) },
+		group: {
+			validateDoc: noopValidate,
+			features: { ...features("group", false), children: true },
+		},
 		connector: {
 			validateDoc: noopValidate,
 			features: features("connector", false),

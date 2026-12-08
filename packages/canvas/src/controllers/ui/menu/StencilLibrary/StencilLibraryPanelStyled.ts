@@ -1,14 +1,12 @@
 import styled from "@emotion/styled";
 
-import { scrollbarStyles } from "../../../../foundation/theme/themeScrollbarStyles";
+import { STENCIL_BUTTON_SIZE } from "./StencilLibraryStyled";
+import {
+	SCROLLBAR_WIDTH,
+	scrollbarStyles,
+} from "../../../../foundation/theme/themeScrollbarStyles";
 import { theme } from "../../../../foundation/theme/themeTokens";
-
-/**
- * Width of the sidebar. Sized for six 34px stencil buttons per row with 2px gaps
- * (214px) inside 12px side paddings, plus the scrollbar gutter the list reserves
- * (SCROLLBAR_WIDTH) and the border.
- */
-const PANEL_WIDTH = "248px";
+import { SIDE_PANEL_INSET, SIDE_PANEL_WIDTH } from "../sidePanelLayout";
 
 /**
  * The shape library sidebar: a fixed-width column between the toolbar and the
@@ -24,7 +22,7 @@ export const StencilLibraryPanelContainer = styled.aside`
 	box-sizing: border-box;
 	display: flex;
 	flex-direction: column;
-	width: ${PANEL_WIDTH};
+	width: ${SIDE_PANEL_WIDTH}px;
 	background: ${theme.surface};
 	border-right: 1px solid ${theme.border};
 	user-select: none;
@@ -37,7 +35,7 @@ export const StencilLibraryPanelHeader = styled.div`
 	align-items: center;
 	justify-content: space-between;
 	height: 36px;
-	padding: 0 8px 0 12px;
+	padding: 0 8px 0 ${SIDE_PANEL_INSET}px;
 `;
 
 /** Panel heading. Sized as a section label rather than a document title. */
@@ -76,7 +74,7 @@ export const StencilLibrarySearchBox = styled.div`
 	position: relative;
 	display: flex;
 	align-items: center;
-	margin: 0 12px 8px;
+	margin: 0 ${SIDE_PANEL_INSET}px 8px;
 
 	svg {
 		position: absolute;
@@ -127,7 +125,7 @@ export const StencilLibrarySectionHeader = styled.button`
 	gap: 6px;
 	width: 100%;
 	height: 28px;
-	padding: 0 12px 0 8px;
+	padding: 0 ${SIDE_PANEL_INSET}px 0 8px;
 	border: none;
 	background: transparent;
 	color: ${theme.foreground};
@@ -170,41 +168,59 @@ export const StencilLibrarySectionLabel = styled.span`
 	white-space: nowrap;
 `;
 
+/** Number of button-wide columns in {@link StencilLibraryPanelGrid}. */
+export const STENCIL_LIBRARY_PANEL_GRID_COLUMNS = 6;
+
+/**
+ * Gap in px between the columns of {@link StencilLibraryPanelGrid}. Fixed
+ * rather than spread from the free width, which would put the icons on
+ * fractional pixels and blur them.
+ */
+const STENCIL_LIBRARY_PANEL_GRID_COLUMN_GAP = 12;
+
 /**
  * Grid of stencil buttons under a section header (and of the flat search
- * results). Six fixed columns rather than wrapping, so the items of every
- * section line up down the panel.
+ * results). A fixed number of button-wide columns rather than wrapping, so the
+ * items of every section line up down the panel, packed from the start inset.
  */
 export const StencilLibraryPanelGrid = styled.div`
 	display: grid;
-	grid-template-columns: repeat(6, minmax(0, 1fr));
-	gap: 2px;
-	padding: 4px 12px 8px;
+	grid-template-columns: repeat(
+		${STENCIL_LIBRARY_PANEL_GRID_COLUMNS},
+		${STENCIL_BUTTON_SIZE}px
+	);
+	justify-content: start;
+	gap: 2px ${STENCIL_LIBRARY_PANEL_GRID_COLUMN_GAP}px;
+	/* The list reserves the scrollbar's gutter on the right (SCROLLBAR_WIDTH
+	   wide where the webkit scrollbar styles apply), so the end padding leaves
+	   only what is left of the inset. */
+	padding: 4px ${SIDE_PANEL_INSET - SCROLLBAR_WIDTH}px 8px ${SIDE_PANEL_INSET}px;
 `;
 
 /** Shown in place of the results when a search matches no stencil. */
 export const StencilLibraryEmptyMessage = styled.div`
-	padding: 8px 12px;
+	padding: 8px ${SIDE_PANEL_INSET}px;
 	font-size: 12px;
 	color: ${theme.foregroundMuted};
 `;
 
 /** Line under the search results telling that categories cut their matches short. */
 export const StencilLibraryMoreMatchesMessage = styled.div`
-	padding: 0 12px 8px;
+	padding: 0 ${SIDE_PANEL_INSET}px 8px;
 	font-size: 11px;
 	color: ${theme.foregroundMuted};
 `;
 
 /**
- * Text button under a section holding more presets than it lists; it moves the
- * focus to the search box. Opts out of the gesture system (`data-gesture="none"`
- * on the element) so the press reaches React's onClick instead of the panel's
- * handler, and the focus it moves is not taken back.
+ * Text button under a section's grid: "find more shapes", which moves the focus
+ * to the search box, or "show all", which opens the section's "show all" view.
+ * Opts out of the gesture system (`data-gesture="none"` on the element) so the
+ * press reaches React's onClick instead of the panel's handler, and the focus
+ * it moves is not taken back.
  */
-export const StencilLibraryMoreViaSearchButton = styled.button`
+export const StencilLibrarySectionFooterButton = styled.button`
 	display: block;
-	margin: -4px 12px 8px;
+	margin: -4px ${SIDE_PANEL_INSET}px 8px;
 	padding: 0;
 	border: none;
 	background: transparent;
@@ -217,4 +233,54 @@ export const StencilLibraryMoreViaSearchButton = styled.button`
 		color: ${theme.foreground};
 		text-decoration: underline;
 	}
+`;
+
+/**
+ * Leading row of a "show all" view, above the search box: the back button,
+ * then the category's icon and label.
+ */
+export const StencilLibraryBrowseHeader = styled.div`
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 6px;
+	height: 28px;
+	margin-bottom: 8px;
+	padding: 0 ${SIDE_PANEL_INSET}px 0 4px;
+	color: ${theme.foreground};
+	font-size: 12px;
+	font-weight: 600;
+`;
+
+/**
+ * Back (‹) button of a "show all" view. Opts out of the gesture system like
+ * StencilLibrarySectionFooterButton, for the same reason.
+ */
+export const StencilLibraryBackButton = styled.button`
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	border: none;
+	border-radius: ${theme.radius};
+	background: transparent;
+	color: ${theme.iconForeground};
+	cursor: pointer;
+	transition: background-color 0.2s cubic-bezier(0.645, 0.045, 0.355, 1);
+
+	&:hover {
+		background-color: ${theme.surfaceHover};
+	}
+`;
+
+/**
+ * Marker after the presets a "show all" group has drawn so far; its nearing
+ * the list's visible area draws the next batch. One pixel tall so it has an
+ * area to intersect with.
+ */
+export const StencilLibraryBrowseSentinel = styled.div`
+	height: 1px;
 `;

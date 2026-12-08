@@ -1,3 +1,4 @@
+import { TEXT_SLOT_PART_KIND } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type {
 	ObjectPartKindDefinition,
 	ObjectPartKindRegistry,
@@ -6,7 +7,6 @@ import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { TextStyleState } from "../../../states/objects/base/TextStyleState";
 import { isTextStyleState } from "../../../states/objects/base/TextStyleState";
 import type { CanvasControllerState } from "../../CanvasTypes";
-import { TEXT_SLOT_PART_KIND } from "../partKinds/textSlotPartKind";
 
 /** The sole selection, its `textSlot` definition and the slot order that definition lists. */
 export type SelectedTextSlotOrder = {

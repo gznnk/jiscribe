@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-	isValidConnectorLabelState,
 	isValidConnectorState,
+	isValidConnectorTextState,
 } from "../validateConnectorState";
 
 // Colours are the "auto" sentinel: a real colour would reach isCssColor
@@ -21,6 +21,7 @@ const validConnector = {
 	stroke: "auto",
 	source: ownedRef,
 	target: freeRef,
+	text: { label: { text: "" } },
 };
 
 describe("isValidConnectorState", () => {
@@ -89,123 +90,245 @@ describe("isValidConnectorState", () => {
 		).toBe(false);
 	});
 
-	it("connector with malformed label structure is false (verifies label validation is wired in)", () => {
+	it("connector with a malformed label slot is false (verifies the slot is checked)", () => {
 		expect(
-			isValidConnectorState({ ...validConnector, label: { text: 123 } }),
+			isValidConnectorState({
+				...validConnector,
+				text: { label: { text: 123 } },
+			}),
 		).toBe(false);
 		expect(
 			isValidConnectorState({
 				...validConnector,
-				label: { text: "Yes", position: 0.5 },
+				text: { label: { text: "Yes", position: 5 } },
+			}),
+		).toBe(false);
+		expect(
+			isValidConnectorState({
+				...validConnector,
+				text: { label: { text: "Yes", fontSize: 14, position: 0.5 } },
 			}),
 		).toBe(true);
+	});
+
+	it("a label in styled runs is true and one in rows is false, the label being one body (pathLabel)", () => {
+		expect(
+			isValidConnectorState({
+				...validConnector,
+				text: { label: { text: [{ text: "x", fontWeight: "bold" }] } },
+			}),
+		).toBe(true);
+		expect(
+			isValidConnectorState({
+				...validConnector,
+				text: {
+					label: { text: [{ text: "x", fontColor: "red;}body{display:none" }] },
+				},
+			}),
+		).toBe(false);
+		expect(
+			isValidConnectorState({
+				...validConnector,
+				text: { label: { text: ["a", "b"] } },
+			}),
+		).toBe(false);
+	});
+
+	it("a shape slot's styling fields on the label are held to a shape slot's checks", () => {
+		const injection = "red;}body{display:none";
+		const withSlotField = (field: Record<string, unknown>) =>
+			isValidConnectorState({
+				...validConnector,
+				text: { label: { text: "x", ...field } },
+			});
+		expect(withSlotField({ textAlign: "justify" })).toBe(false);
+		expect(withSlotField({ verticalAlign: "baseline" })).toBe(false);
+		expect(withSlotField({ fontStyle: injection })).toBe(false);
+		expect(withSlotField({ textDecoration: injection })).toBe(false);
+		expect(withSlotField({ verticalAlign: "top" })).toBe(true);
+		expect(withSlotField({ fontStyle: "italic" })).toBe(true);
+	});
+
+	it("connector missing its label slot is false", () => {
+		const { text: _text, ...withoutText } = validConnector;
+		expect(isValidConnectorState(withoutText)).toBe(false);
+	});
+
+	it("refuses a top-level label", () => {
+		expect(
+			isValidConnectorState({
+				...validConnector,
+				label: {},
+			}),
+		).toBe(false);
+		expect(
+			isValidConnectorState({
+				...validConnector,
+				label: { position: 0.5, fill: "auto" },
+			}),
+		).toBe(false);
+	});
+
+	it("refuses a top-level label with no slot", () => {
+		const { text: _text, ...withoutText } = validConnector;
+		expect(
+			isValidConnectorState({
+				...withoutText,
+				label: { text: "Yes", position: 0.5 },
+			}),
+		).toBe(false);
 	});
 });
 
-describe("isValidConnectorLabelState", () => {
-	it("unspecified (undefined) is treated as no label and is true", () => {
-		expect(isValidConnectorLabelState(undefined)).toBe(true);
-	});
-
-	it("minimal label with only text is true", () => {
-		expect(isValidConnectorLabelState({ text: "Yes" })).toBe(true);
-	});
-
-	it("is true when position and style have correct types", () => {
+describe("isValidConnectorTextState", () => {
+	it("a lone label slot with its text and the caption's typography is true", () => {
+		expect(isValidConnectorTextState({ label: { text: "" } })).toBe(true);
 		expect(
-			isValidConnectorLabelState({
-				text: "Success",
-				position: 0.25,
-				offset: -8,
-				fontColor: "auto",
-				fontFamily: '"Source Serif 4", "Noto Serif JP", serif',
-				fontSize: 14,
-				fontWeight: "bold",
+			isValidConnectorTextState({
+				label: {
+					text: [{ text: "Y", fontWeight: "bold" }, { text: "es" }],
+					fontColor: "auto",
+					fontFamily: "Inter, sans-serif",
+					fontSize: 14,
+					fontWeight: "bold",
+					fontStyle: "italic",
+					textDecoration: "underline",
+					textAlign: "left",
+				},
 			}),
 		).toBe(true);
 	});
 
-	it("is true when background (fill) and border (stroke/strokeWidth/strokeDashType) have correct types", () => {
+	it("a label whose text is rows is false", () => {
+		expect(isValidConnectorTextState({ label: { text: ["a", "b"] } })).toBe(
+			false,
+		);
+	});
+
+	it("missing, extra or other slots are false", () => {
+		expect(isValidConnectorTextState(undefined)).toBe(false);
+		expect(isValidConnectorTextState({})).toBe(false);
+		expect(isValidConnectorTextState({ body: { text: "x" } })).toBe(false);
 		expect(
-			isValidConnectorLabelState({
-				text: "Yes",
-				fill: "auto",
-				stroke: "auto",
-				strokeWidth: 2,
-				strokeDashType: "dashed",
+			isValidConnectorTextState({
+				label: { text: "x" },
+				body: { text: "x" },
+			}),
+		).toBe(false);
+	});
+
+	it("a slot field the label has no use for passes, as it does on a shape's slot", () => {
+		expect(
+			isValidConnectorTextState({ label: { text: "x", verticalAlign: "top" } }),
+		).toBe(true);
+		expect(
+			isValidConnectorTextState({ label: { text: "x", unknownField: 1 } }),
+		).toBe(true);
+		expect(
+			isValidConnectorTextState({ label: { text: "x", constructor: 1 } }),
+		).toBe(true);
+	});
+
+	it("an empty label holding a placement is false", () => {
+		expect(
+			isValidConnectorTextState({ label: { text: "", position: 0.3 } }),
+		).toBe(false);
+		expect(isValidConnectorTextState({ label: { text: "", offset: 0 } })).toBe(
+			false,
+		);
+		expect(
+			isValidConnectorTextState({
+				label: { text: "", position: undefined, offset: undefined },
+			}),
+		).toBe(true);
+		expect(
+			isValidConnectorTextState({ label: { text: "", fill: "auto" } }),
+		).toBe(true);
+		expect(
+			isValidConnectorTextState({
+				label: { text: [{ text: "" }], position: 0.3 },
+			}),
+		).toBe(false);
+	});
+
+	it("typography fields are held as strictly as on the doc side, CSS injection included", () => {
+		const injection = "red;}body{display:none";
+		expect(
+			isValidConnectorTextState({ label: { text: "x", fontSize: 0 } }),
+		).toBe(false);
+		expect(
+			isValidConnectorTextState({ label: { text: "x", fontSize: "14" } }),
+		).toBe(false);
+		expect(
+			isValidConnectorTextState({ label: { text: "x", fontWeight: 700 } }),
+		).toBe(false);
+		expect(
+			isValidConnectorTextState({ label: { text: "x", fontColor: injection } }),
+		).toBe(false);
+		expect(
+			isValidConnectorTextState({
+				label: { text: "x", fontFamily: injection },
+			}),
+		).toBe(false);
+		expect(
+			isValidConnectorTextState({
+				label: { text: "x", fontWeight: injection },
+			}),
+		).toBe(false);
+		expect(
+			isValidConnectorTextState({ label: { text: "x", fontStyle: injection } }),
+		).toBe(false);
+		expect(
+			isValidConnectorTextState({
+				label: { text: "x", textDecoration: injection },
+			}),
+		).toBe(false);
+		expect(
+			isValidConnectorTextState({ label: { text: "x", textAlign: "justify" } }),
+		).toBe(false);
+	});
+});
+
+describe("isValidConnectorTextState: placement and box style on the slot", () => {
+	it("placement and box style are true", () => {
+		expect(
+			isValidConnectorTextState({
+				label: {
+					text: "Yes",
+					position: 0.3,
+					offset: -8,
+					fill: "auto",
+					stroke: "auto",
+					strokeWidth: 2,
+					strokeDashType: "dashed",
+				},
 			}),
 		).toBe(true);
 	});
 
-	it("is false when fill / stroke / strokeWidth / strokeDashType have wrong types", () => {
-		expect(isValidConnectorLabelState({ text: "x", fill: 0 })).toBe(false);
-		expect(isValidConnectorLabelState({ text: "x", stroke: 1 })).toBe(false);
-		expect(isValidConnectorLabelState({ text: "x", strokeWidth: "2" })).toBe(
-			false,
-		);
+	it("box fields of the wrong type or out of range are false", () => {
+		const withSlotField = (field: Record<string, unknown>) =>
+			isValidConnectorTextState({ label: { text: "x", ...field } });
+		expect(withSlotField({ fill: 0 })).toBe(false);
+		expect(withSlotField({ stroke: 1 })).toBe(false);
+		expect(withSlotField({ strokeWidth: "2" })).toBe(false);
+		expect(withSlotField({ strokeDashType: "double" })).toBe(false);
+		expect(withSlotField({ position: "0.5" })).toBe(false);
+		expect(withSlotField({ offset: "0" })).toBe(false);
+		expect(withSlotField({ position: 0 })).toBe(true);
+		expect(withSlotField({ position: 1 })).toBe(true);
+		expect(withSlotField({ position: 5 })).toBe(false);
+		expect(withSlotField({ position: -0.1 })).toBe(false);
+		expect(withSlotField({ strokeWidth: -1 })).toBe(false);
+	});
+
+	it("colors carrying CSS injection are false", () => {
+		const injection = "red;}body{display:none";
 		expect(
-			isValidConnectorLabelState({ text: "x", strokeDashType: "double" }),
-		).toBe(false);
-	});
-
-	it("non-object (string, null) is false", () => {
-		expect(isValidConnectorLabelState("Yes")).toBe(false);
-		expect(isValidConnectorLabelState(null)).toBe(false);
-	});
-
-	it("is false when text is missing or not a string", () => {
-		expect(isValidConnectorLabelState({})).toBe(false);
-		expect(isValidConnectorLabelState({ text: 123 })).toBe(false);
-	});
-
-	it("fields with wrong types when present are false", () => {
-		expect(isValidConnectorLabelState({ text: "x", position: "0.5" })).toBe(
-			false,
-		);
-		expect(isValidConnectorLabelState({ text: "x", offset: "0" })).toBe(false);
-		expect(isValidConnectorLabelState({ text: "x", fontSize: "14" })).toBe(
-			false,
-		);
-		expect(isValidConnectorLabelState({ text: "x", fontColor: 0 })).toBe(false);
-		expect(isValidConnectorLabelState({ text: "x", fontWeight: 700 })).toBe(
-			false,
-		);
-	});
-
-	// Parity with the Doc-side validator: anything accepted at this clipboard boundary
-	// must also survive re-parse, so the same range / CSS-safety invariants apply.
-	it("position out of the 0..1 range is false", () => {
-		expect(isValidConnectorLabelState({ text: "x", position: 0 })).toBe(true);
-		expect(isValidConnectorLabelState({ text: "x", position: 1 })).toBe(true);
-		expect(isValidConnectorLabelState({ text: "x", position: 5 })).toBe(false);
-		expect(isValidConnectorLabelState({ text: "x", position: -0.1 })).toBe(
-			false,
-		);
-	});
-
-	it("CSS-injection strings in the style fields are false", () => {
-		const injection = "red;} body { display: none }";
-		expect(isValidConnectorLabelState({ text: "x", stroke: injection })).toBe(
-			false,
-		);
-		expect(isValidConnectorLabelState({ text: "x", fill: injection })).toBe(
-			false,
-		);
-		expect(
-			isValidConnectorLabelState({ text: "x", fontColor: injection }),
+			isValidConnectorTextState({ label: { text: "x", stroke: injection } }),
 		).toBe(false);
 		expect(
-			isValidConnectorLabelState({ text: "x", fontWeight: injection }),
+			isValidConnectorTextState({ label: { text: "x", fill: injection } }),
 		).toBe(false);
-		expect(
-			isValidConnectorLabelState({ text: "x", fontFamily: injection }),
-		).toBe(false);
-	});
-
-	it("fontSize below 1 / negative strokeWidth is false", () => {
-		expect(isValidConnectorLabelState({ text: "x", fontSize: 0 })).toBe(false);
-		expect(isValidConnectorLabelState({ text: "x", strokeWidth: -1 })).toBe(
-			false,
-		);
 	});
 });

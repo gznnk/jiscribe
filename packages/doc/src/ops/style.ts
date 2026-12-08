@@ -1,5 +1,5 @@
 import { requireObjects } from "./utils/objectAccess";
-import type { DocDefinitions } from "./utils/objectGeometry";
+import type { DocDefinitions } from "../plugin/DocDefinitions";
 import {
 	applyStyle,
 	requestedStyleKeys,
@@ -35,7 +35,7 @@ export const setStyle = (
 	style: StyleParams,
 	definitions: DocDefinitions,
 ): SetStyleResult => {
-	const locations = requireObjects(doc, ids);
+	const locations = requireObjects(doc, ids, definitions);
 	const result: SetStyleResult = { styledIds: [], ignored: [] };
 	const requestedCount = requestedStyleKeys(style).length;
 

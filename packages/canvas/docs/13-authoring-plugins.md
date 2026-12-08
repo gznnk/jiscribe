@@ -78,6 +78,12 @@ export const stickyDocPlugin: CanvasDocPlugin = {
 };
 ```
 
+A shape whose silhouette is not its box declares `outline` here too (and
+`anchorRegion` where its edge anchors should center on part of it): connector
+ends land on it, and an automatic layout keeps its edge anchors where it
+reaches. The UI definition inherits both from `doc` and has no field of its own
+for them.
+
 ```ts
 // src/definition.ts
 import type { ObjectTypeDefinition } from "@jiscribe/canvas";
@@ -129,22 +135,57 @@ need to reach past it. On top of that it adds, among others, the following (the
 exports of `index.ts` / `doc.ts` / `testing.ts` under `packages/canvas-sdk/src/` are
 the full list):
 
-| Export                                                                                                                  | Replaces                                                                   |
-| ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `createFrameObjectDoc` (`/doc`)                                                                                         | the per-shape factory and doc-validator files                              |
-| `createFrameObjectDefinition`                                                                                           | the per-shape mapper and state-validator files                             |
-| `createTypeStencils` / `createStencilIcon`                                                                              | the stencil array and the `<svg>` wrapper every palette icon repeats       |
-| `createInsetTextRegion`                                                                                                 | a hand-written `calc*TextRegion` when the region is a fixed ratio inset    |
-| `ShapeBodyPath` / `ShapeBodyPolygon`                                                                                    | the styled silhouette every frame shape draws (stroked, filled, grabbable) |
-| `calcRoundedRectOutline` / `centeredPolygonOutline` / `formatPolygonPoints`                                             | hand-rolled outline maths                                                  |
-| `calcBelowLabelTextRegion` / `calcBelowLabelVisualBounds` / `BelowLabelHitArea` / `BELOW_LABEL_STYLE_DEFAULTS` (`/doc`) | the "drawing fills the box, so the caption hangs underneath" trio          |
-| `createParseCheckSuite` (`/testing`)                                                                                    | the parse-check test every shape package writes                            |
+| Export                                                                                                            | Replaces                                                                                                 |
+| ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `createFrameObjectDoc` (`/doc`)                                                                                   | the per-shape factory and doc-validator files                                                            |
+| `createFrameObjectDefinition`                                                                                     | the per-shape mapper and state-validator files                                                           |
+| `createTypeStencils` / `createStencilIcon`                                                                        | the stencil array and the `<svg>` wrapper every palette icon repeats                                     |
+| `createInsetTextRegion`                                                                                           | a hand-written `calc*TextRegion` when the region is a fixed ratio inset                                  |
+| `ShapeBodyPath` / `ShapeBodyPolygon`                                                                              | the styled silhouette every frame shape draws (stroked, filled, grabbable)                               |
+| `calcRoundedRectOutline` / `centeredPolygonOutline` (also `/doc`) / `formatPolygonPoints`                         | hand-rolled outline maths                                                                                |
+| `BelowLabelHitArea` / `calcLabelBoxSize`                                                                          | the grab area of a `features.text: "label"` caption, and the size of one a `"label"` shape places itself |
+| `createParseCheckSuite` (`/testing`)                                                                              | the parse-check test every shape package writes                                                          |
+| `createIconSetCatalog` (`/doc`) / `createIconSetObject` / `createIconSetStencilCategory` / `./icon-set-generator` | the name lookup, the shape, the presets and the generator of an icon set                                 |
 
-The below-label parts go together: pass the region as `createFrameObjectDefinition`'s
-`textRegion` (which builds the text slot part kind placing the label) and the bounds
-as its `visualBounds` — without the latter, zoom-to-fit and the
-export viewBox crop the label away — and place the hit area inside the shape's own
-`data-kind="object"` group so the label can be grabbed.
+A shape whose drawing fills its box declares `features.text: "label"`, and its
+text hangs under the box as a caption sized from the text itself. The core places it
+— its text slot region, its visual bounds and the box painted behind it in the
+shape's `labelFill` all come from `calcLabelTextRegion` (`@jiscribe/doc`), measured
+with the type's own text defaults — so such a type declares no `textRegion` on its
+doc definition (refused by the parser and at registration), and leaves the UI
+definition's `textRegion` and `visualBounds` out. Spread `LABEL_TEXT_STYLE_DEFAULTS`
+(`@jiscribe/doc`) into its doc defaults, and place `BelowLabelHitArea` inside the
+shape's own `data-kind="object"` group so the caption can be grabbed. A caption
+placed anywhere else — beyond a group marker's tip — is still a `"label"` type: its UI definition passes `textRegion` and
+`visualBounds` together (sized with `calcLabelBoxSize`, handed the type's own text
+defaults where they are not `LABEL_TEXT_STYLE_DEFAULTS`), and the core registers
+them in place of its own; one without the other, or a `"textSlot"` part kind
+placing nothing, is refused at registration. Such a shape draws its own grab area
+over the caption. A component written
+without `createFrameObject` draws `LabelTextFill` (part of the unstable surface the kit re-exports) itself, ahead of the caption's
+text, as it draws the text, and passes it the shape's id as `ownerId` (required), under
+which an `"auto"` caption finds the frames it lies on. The default menus offer the caption's background under
+the `label-style` section; a type stating its own `menu` puts
+`{ type: "labelBackgroundColor" }` there too, so the item survives a selection
+mixing it with another label type.
+
+A shape titling itself inside its own box, over its own fill — an AWS group's
+title beside its corner badge — declares `features.text: "innerLabel"`. It is the
+same caption with no default place and no `labelFill`: its UI definition always
+passes `textRegion` and `visualBounds` (refused at registration otherwise), no box
+is painted behind it, and the default menus offer no background for it.
+
+A frame that other shapes sit on (container, awsGroup) declares `labelBackdrop` on its UI
+definition, so an `"auto"` label lying on it — a caption's `labelFill`, a connector label's
+`fill` — is painted on its fill rather than standing out in the page's color: each region
+holding the center of the label's box paints the whole box. It returns
+the regions the frame paints, bottom first, each a rect in the shape's local coordinates
+with a resolved color and an opacity (`ObjectLabelBackdropRegion`); the second argument is
+the body fill the core resolved the way `createFrameObject` draws it (`fillColor`, `"auto"`
+already the theme surface, and `fillAlpha`), so the type repeats none of its defaults.
+A region painting nothing (a transparent color, opacity 0) is dropped. Only a type
+declaring it counts: a filled rectangle is no backdrop. It is read whenever the drawing
+changes, on every frame of a drag that moves or reshapes something, so keep it cheap.
 
 A type whose slots are laid out against each other (a table's cells, a record's
 compartments) declares the `"textSlot"` part kind itself, with
@@ -160,6 +201,13 @@ function of the doc returning one English line per overflow — what is short, b
 how many pixels, and how to fix it — which `diagnoseDoc` turns into an error on
 the object. The record does this for its compartments.
 
+On the canvas side, `measure.textSlot` measures a slot as plain text by
+default. A type that draws its body as HTML of its own (`features.text:
+"source"`, as Markdown does) declares `textMeasurer` on its definition, usually a call to
+`measureTextOverlayContent` with the very frame props and body its overlay draws
+— share one helper between the two so the measured box is the drawn one. The
+markdown plugin is the example (`measureMarkdownText`).
+
 A shape that hand-draws instead of going through `createFrameObject` has to redo
 what that helper resolved (the sticky is the example). Colors above all: resolve
 them with `resolveAutoColor(fill, "surface")` and **apply the result through CSS,
@@ -173,7 +221,7 @@ A type's properties-sidebar sections are declared as `propertyPanel`, and a row 
 
 ## Offering AI tools for your shapes
 
-The generic tools (`set_text`, `set_extra_props`, …) cannot express an edit that
+The generic tools (`set_texts`, `set_extra_props`, …) cannot express an edit that
 only makes sense for one type — inserting a table row, say. A plugin offers those
 as tools of its own: each acts on the one object the call names by `id` and either
 rebuilds it (`apply`) or reads it (`read`). Write them against
@@ -231,10 +279,10 @@ writing it (the document keeps `"normal"` / `"bold"`). Both come from
 `@jiscribe/canvas-sdk/tools`; the table's `table_set_cell_style` is the example.
 
 A tool that decorates part of a text of its own does the same with what the
-built-in `set_text_style` declares: `textMatchSchema` (`match` / `occurrence`,
+built-in `set_text_styles` declares: `textMatchSchema` (`match` / `occurrence`,
 the stretch named by its characters) and `inlineTextStyleSchema` (the typography
 a run carries on its own). `styleRichTextMatches` from `@jiscribe/doc` finds and
-styles the stretch, the same function behind `set_text_style`, and reports what
+styles the stretch, the same function behind `set_text_styles`, and reports what
 it could not find for the tool to word. The table's `table_set_text_style` is
 the example.
 
@@ -343,16 +391,19 @@ Two things that file has to get right:
   external author has, and taking it is what proves the package's `exports` suffice on their
   own.
 - **Keep `toolbarItems` down to what the specs draw** — this plugin's pinned presets or its
-  category (as a `{ type: "stencilCategory", category }` item), plus `{ type: "stencilPreset", presetId: "rect" }`, which is always required
-  because `CanvasDriver.goto()` waits for the "Rectangle" tool button before handing the page
-  over. The items are the bar's shape tools only: the kit
+  category (as a `{ type: "stencilCategory", category }` item), plus
+  `{ type: "stencilPreset", presetId: "rect" }` only when a spec draws a core rectangle
+  (`drawShape("Rectangle", …)`). The items are the bar's shape tools only: the kit
   (`packages/canvas/e2e/kit/mountPluginHarness.tsx`) puts the shape library toggle and a
-  divider before them and appends the rest of core's default bar after them (undo / redo,
-  zoom, the properties toggle and so on), so the page keeps those without naming them. The
-  toggle and its divider survive only when `stencilLibrarySections` is passed; without it
-  they are dropped at resolution, so the example above shows no toggle. A plugin's presets
-  and categories are absent from the canvas default bar, so without items the specs cannot
-  reach them at all.
+  divider before them and appends the rest of core's sections after them (undo / redo,
+  zoom, the properties toggle, the switch for both sidebars and so on), so the page keeps
+  those without naming them. The toggle and its divider survive only when
+  `stencilLibrarySections` is passed; without it they are dropped at resolution, so the
+  example above shows no toggle. A plugin's presets and categories are absent from the
+  canvas defaults, so without items the specs cannot reach them at all. The page shows no
+  stencil bar unless it passes `stencilBarPresetIds`, so a preset named in
+  `toolbarItems` is never pinned twice; a page may put its presets there instead, which is
+  where `selectors.toolButton` / `shapeItem` find them too.
 
 Specs take everything from the spec entry:
 
@@ -403,9 +454,9 @@ The playbook for moving a built-in shape into a plugin.
    ones are below; grep `packages/doc/src` and `packages/canvas/src` for the type name
    to catch the rest.
    - the `ObjectTypes` union (`packages/doc/src/model/objects/types/ObjectType.ts`)
-   - the headless `builtinObjectDocDefinitions` (`packages/doc/src/plugin/builtinObjectDocDefinitions.ts`)
+   - the headless `builtinObjectDocDefinitions` (`packages/doc/src/definitions/builtin/builtinObjectDocDefinitions.ts`)
    - the UI `BUILTIN_OBJECT_DEFINITIONS` (`packages/canvas/src/controllers/registries/applyObjectDefinition.ts`)
-   - the places naming its preset: `DEFAULT_TOOLBAR_TOOLS_SECTION` (`packages/canvas/src/controllers/ui/menu/Toolbar/toolbarSections.ts`) and `basicStencilCategory`'s `presetIds` (`packages/canvas/src/controllers/ui/objects/StencilCategory.ts`)
+   - the places naming its preset: `DEFAULT_STENCIL_BAR_PRESET_IDS` (`packages/canvas/src/controllers/ui/menu/StencilBar/stencilBarPresets.ts`, which `DEFAULT_TOOLBAR_TOOLS_SECTION` is built from) and `basicStencilCategory`'s `presetIds` (`packages/canvas/src/controllers/ui/objects/StencilCategory.ts`)
 4. **Handle the fallout in the engine's own tests.** Engine tests that used the shape
    as a representative — "a shape with an outline", "a click-placed shape" — lose
    their subject. Declare a minimal type in the test instead of reaching for another
@@ -423,9 +474,11 @@ places — `stencilLibrary.sections`, where it becomes a section of the shape
 library sidebar, and optionally `toolbar.sections`, where wrapped as
 `{ type: "stencilCategory", category }` it becomes a category flyout on the bar. The standard set files every plugin category as a sidebar
 section in `standardStencilLibrarySections` (`packages/standard-shapes`) and pins
-only presets on the bar. Plugin categories are not part of
-`DEFAULT_TOOLBAR_SECTIONS`, so a host that uses the default bar unchanged and
-declares no library will not show the shape until it adds the category.
+only presets, on the stencil bar (`standardStencilBarPresetIds`). Plugin
+categories are not part of `DEFAULT_TOOLBAR_SECTIONS`, so a host that uses the
+default bar unchanged and declares no library finds the shape only in the
+default library, among every other registered preset, until it adds the
+category.
 
 A category with more presets than it can list (an icon set with hundreds of
 glyphs) lists a curated few in `presetIds`, registers every preset as a stencil all
@@ -435,6 +488,20 @@ cap, plus `matchCount` before the cut. The sidebar shows those after the label
 matches of the listed presets, drops ids already shown or not registered, adds a
 line when anything was cut, and while not searching points to the search from under
 the section. The toolbar flyout ignores `search` and shows `presetIds` only.
+
+To let people browse the rest as well, declare `browseGroups`
+(`StencilCategoryBrowseGroup[]`): the whole category in sections, each an `id` unique
+within the category, a `label` and its `presetIds` in display order. The section
+then shows "Show all" under its grid instead of the pointer to the search, and it
+opens a view of that category alone: its groups as collapsible sections (the
+first non-empty one open, each drawn in batches as the list scrolls) and the
+search box narrowed to the category, answered by `search` when the category
+declares one and by a label match over the groups otherwise. Unregistered ids
+are dropped and a group left empty is not shown; a repeated group id, or a
+preset id repeated within a group, throws. The toolbar flyout ignores
+`browseGroups` too. `awsStencilCategory` and `lucideIconStencilCategory` declare
+both; for a set built on canvas-sdk's icon-set kit, `createIconSetStencilCategory`
+derives both from the set's catalog.
 
 ## Wiring checklist
 

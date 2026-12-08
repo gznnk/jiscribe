@@ -6,6 +6,7 @@ import { createTestState } from "../../../reducer/__tests__/support/createTestSt
 import type { CanvasAction } from "../../../reducer/CanvasActions";
 import { createCanvasReducer } from "../../../reducer/canvasReducer";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
+import { connectorLabelPartSelection } from "../../../selection/__tests__/support/connectorLabelPartSelection";
 import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
 import { textSlotPartSelection } from "../../../selection/__tests__/support/textSlotPartSelection";
 import { readTextEditDraft } from "../../../utils/readTextEditDraft";
@@ -48,13 +49,13 @@ const doc = {
 const shapeEditState = (draft: string): CanvasControllerState =>
 	createTestState(doc, {
 		selection: selectionOf(["text-1"], textSlotPartSelection("body")),
-		mode: { kind: "textEdit", draft: { kind: "shape", text: draft } },
+		mode: { kind: "textEdit", draft: { text: draft } },
 	});
 
 const labelEditState = (draft: string): CanvasControllerState =>
 	createTestState(doc, {
-		selection: selectionOf(["conn-2"]),
-		mode: { kind: "textEdit", draft: { kind: "connectorLabel", text: draft } },
+		selection: selectionOf(["conn-2"], connectorLabelPartSelection()),
+		mode: { kind: "textEdit", draft: { text: draft } },
 	});
 
 const commitByCommand: CanvasAction = {
@@ -126,8 +127,8 @@ describe("CommitTextEditCommand", () => {
 
 			expect(readTextEditDraft(byCommand)).toBeNull();
 			expect(
-				(byCommand.objects["conn-2"] as unknown as { label: unknown }).label,
-			).toEqual({ text: "new" });
+				(byCommand.objects["conn-2"] as unknown as { text: unknown }).text,
+			).toEqual({ label: { text: "new" } });
 			expect(byCommand.history.past).toHaveLength(1);
 			expect(outcomeOf(byCommand)).toEqual(outcomeOf(byPressOutside));
 		});

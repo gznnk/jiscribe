@@ -1,15 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { createObjectPartKindRegistry } from "../../../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import {
+	createObjectPartKindRegistry,
+	TEXT_SLOT_PART_KIND,
+} from "../../../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../../../../states/objects/connector/ConnectorMapper";
 import type { GroupState } from "../../../../../../states/objects/primitives/group/GroupState";
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
+import { createTestRegistries } from "../../../../../registries/createCanvasRegistries";
+import { connectorLabelPartSelection } from "../../../../../selection/__tests__/support/connectorLabelPartSelection";
 import { selectionOf } from "../../../../../selection/__tests__/support/selectionOf";
 import { textSlotPartSelection } from "../../../../../selection/__tests__/support/textSlotPartSelection";
-import {
-	createTextSlotPartKindDefinition,
-	TEXT_SLOT_PART_KIND,
-} from "../../../../../selection/partKinds/textSlotPartKind";
+import type { ObjectPartSelection } from "../../../../../selection/CanvasSelection";
+import { createTextSlotPartKindDefinition } from "../../../../../selection/partKinds/textSlotPartKind";
 import { TEXT_STYLE_INTENT_KINDS } from "../../../../../style/StyleIntent";
 import { createPropertyPanelRegistry } from "../../PropertyPanelRegistry";
 import type { PropertyPanelSection } from "../../PropertyPanelTypes";
@@ -108,6 +112,27 @@ const BADGE_SECTIONS: PropertyPanelSection[] = [
 	},
 ];
 
+/** A plugin type offering the gauge section unconditionally, beside one hiding it. */
+const OPEN_GAUGE_SECTIONS: PropertyPanelSection[] = [
+	{ id: "fill", label: "Fill", items: [{ type: "fill" }] },
+	{
+		id: "gauge",
+		label: "Gauge",
+		items: [{ type: "custom", id: "gauge-range", component: BadgeRow }],
+	},
+];
+
+/** A plugin type whose gauge section turns every selection down. */
+const HIDDEN_GAUGE_SECTIONS: PropertyPanelSection[] = [
+	{ id: "fill", label: "Fill", items: [{ type: "fill" }] },
+	{
+		id: "gauge",
+		label: "Gauge",
+		isShown: () => false,
+		items: [{ type: "custom", id: "gauge-range", component: BadgeRow }],
+	},
+];
+
 const registry = createPropertyPanelRegistry();
 registry.register("rect", RECT_SECTIONS);
 registry.register("ellipse", ELLIPSE_SECTIONS);
@@ -115,6 +140,8 @@ registry.register("connector", LINE_SECTIONS);
 registry.register("container", CONTAINER_SECTIONS);
 registry.register("badge", BADGE_SECTIONS);
 registry.register("gauge", GAUGE_SECTIONS);
+registry.register("open-gauge", OPEN_GAUGE_SECTIONS);
+registry.register("hidden-gauge", HIDDEN_GAUGE_SECTIONS);
 registry.register("box", BOX_SECTIONS);
 // The rect's sections, from a type that says where a fill lands under a pick.
 registry.register("filled-rect", RECT_SECTIONS);
@@ -123,7 +150,16 @@ registry.register("filled-rect", RECT_SECTIONS);
 // whose pick receives the fill as well.
 const coreTextSlot = createTextSlotPartKindDefinition();
 const partKindRegistry = createObjectPartKindRegistry();
-for (const type of ["rect", "ellipse", "container", "badge", "gauge", "box"]) {
+for (const type of [
+	"rect",
+	"ellipse",
+	"container",
+	"badge",
+	"gauge",
+	"open-gauge",
+	"hidden-gauge",
+	"box",
+]) {
 	partKindRegistry.register(type, [coreTextSlot]);
 }
 // A table-like type whose whole rows receive the text and the fill of their
@@ -363,6 +399,24 @@ describe("getPropertyPanelSections", () => {
 		).toEqual(["fill"]);
 	});
 
+	it("drops a section one of two selected types hides, whichever comes first", () => {
+		const sectionIdsOf = (selectedIds: string[]): string[] =>
+			getPropertyPanelSections(
+				stateOf({
+					objects: {
+						"o-1": shape("o-1", "open-gauge"),
+						"h-1": shape("h-1", "hidden-gauge"),
+					},
+					selection: selectionOf(selectedIds),
+				}),
+				registry,
+				partKindRegistry,
+			).map((section) => section.id);
+
+		expect(sectionIdsOf(["o-1", "h-1"])).toEqual(["fill"]);
+		expect(sectionIdsOf(["h-1", "o-1"])).toEqual(["fill"]);
+	});
+
 	it("offers the aspect-ratio lock to a multi-selection no selected type carries it", () => {
 		const state = stateOf({
 			objects: {
@@ -482,7 +536,7 @@ describe("getPropertyPanelSections", () => {
 		const state = stateOf({
 			objects: { "r-1": shape("r-1", "rect") },
 			selection: selectionOf(["r-1"], textSlotPartSelection("body")),
-			mode: { kind: "textEdit", draft: { kind: "shape" } },
+			mode: { kind: "textEdit", draft: {} },
 		} as unknown as Partial<CanvasControllerState>);
 
 		expect(
@@ -517,7 +571,7 @@ describe("getPropertyPanelSections", () => {
 		const state = stateOf({
 			objects: { "r-1": shape("r-1", "filled-rect") },
 			selection: selectionOf(["r-1"], textSlotPartSelection("body")),
-			mode: { kind: "textEdit", draft: { kind: "shape" } },
+			mode: { kind: "textEdit", draft: {} },
 		} as unknown as Partial<CanvasControllerState>);
 
 		expect(
@@ -578,5 +632,60 @@ describe("getPropertyPanelSections", () => {
 
 		expect(sectionIdsUnder("row", "0")).toEqual(["text", "insert"]);
 		expect(sectionIdsUnder(TEXT_SLOT_PART_KIND, "body")).toEqual(["text"]);
+	});
+});
+
+describe("getPropertyPanelSections - a connector's picked label", () => {
+	const registries = createTestRegistries();
+	const connectorState = (part: ObjectPartSelection | null) =>
+		stateOf({
+			objects: {
+				c1: {
+					id: "c1",
+					type: "connector",
+					points: [],
+					...connectorLabelToState({ text: "Yes" }),
+				} as unknown as ObjectState,
+			},
+			selection: selectionOf(["c1"], part),
+		});
+	const rowKeysOf = (sections: PropertyPanelSection[]): string[] =>
+		sections.flatMap((section) =>
+			section.items.map((item) =>
+				item.type === "custom" ? item.id : item.type,
+			),
+		);
+
+	it("keeps the label sections whole, dropping the line's rows", () => {
+		const unpicked = getPropertyPanelSections(
+			connectorState(null),
+			registries.propertyPanel,
+			registries.objectPartKind,
+		);
+		expect(rowKeysOf(unpicked)).toEqual(
+			expect.arrayContaining(["strokeColor", "connector-routing"]),
+		);
+
+		const picked = getPropertyPanelSections(
+			connectorState(connectorLabelPartSelection()),
+			registries.propertyPanel,
+			registries.objectPartKind,
+		);
+		expect(picked.map((section) => section.id)).toEqual([
+			"text",
+			"label",
+			"label-border",
+		]);
+		expect(rowKeysOf(picked)).toEqual([
+			"fontFamily",
+			"fontSize",
+			"fontColor",
+			"textFormat",
+			"textAlign",
+			"label-background",
+			"label-border-color",
+			"label-border-width",
+			"label-border-type",
+		]);
 	});
 });

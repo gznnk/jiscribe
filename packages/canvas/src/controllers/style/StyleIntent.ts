@@ -19,6 +19,8 @@ import type { VerticalAlign } from "@jiscribe/doc/model/objects/types/text/Verti
 export type CoreStyleIntent =
 	| { kind: "fill"; color: string }
 	| { kind: "fillOpacity"; opacity: number }
+	/** The background painted behind a `text: "label"` caption (`labelFill`); `"auto"` knocks out in what lies under it (the page's color, and the frames it lies on). */
+	| { kind: "labelFill"; color: string }
 	| { kind: "stroke"; color: string }
 	| { kind: "strokeWidth"; width: number }
 	| { kind: "strokeDashType"; dash: StrokeDashType }
@@ -26,6 +28,8 @@ export type CoreStyleIntent =
 	| { kind: "cornerRadius"; radius: number }
 	| { kind: "startArrow"; arrow: ArrowType }
 	| { kind: "endArrow"; arrow: ArrowType }
+	/** The factor on both arrowheads' size (`arrowScale`), 1 being the size the stroke width alone gives. */
+	| { kind: "arrowScale"; scale: number }
 	| { kind: "fontColor"; color: string }
 	| { kind: "fontSize"; size: number }
 	| { kind: "fontFamily"; family: string }

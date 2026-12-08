@@ -1,7 +1,7 @@
 import { quoteNames } from "./errorText";
-import type { ObjectRecord } from "./objectAccess";
+import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import { TEXT_BODY_KEYS } from "../../model/objects/base/TextStyleDoc";
-import { GROUP_EXTRA_KEYS } from "../../model/objects/primitives/group/GroupDoc";
+import { GROUP_EXTRA_KEYS } from "../../model/objects/primitives/GroupDoc";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
 import { DocOperationError } from "../errors";
 

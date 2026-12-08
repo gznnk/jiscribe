@@ -1,5 +1,5 @@
-import type { RectDoc } from "@jiscribe/doc/model/objects/primitives/rect/RectDoc";
-import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/rect/RectDoc";
+import type { RectDoc } from "@jiscribe/doc/model/objects/primitives/RectDoc";
+import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
 
 import type { RectState } from "./RectState";
 import { createFrameMapper } from "../../base/FrameMapper";

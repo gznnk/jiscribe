@@ -1,4 +1,3 @@
-import { isNumber } from "@jiscribe/basic-validators";
 import type { ObjectTypeDefinition } from "@jiscribe/canvas";
 import { createFrameObjectDefinition } from "@jiscribe/canvas-sdk";
 
@@ -6,9 +5,11 @@ import { ContainerHeaderHeightControl } from "./controls/ContainerHeaderHeightCo
 import { handleContainerHeaderHeight } from "./controls/handleContainerHeaderHeight";
 import { containerDocDefinition } from "./doc";
 import { HeaderColorMenu } from "./menu/HeaderColorMenu";
+import { calcContainerLabelBackdrop } from "./presentation/calcContainerLabelBackdrop";
 import { Container } from "./presentation/Container";
 import { HeaderColorProperty } from "./propertyPanel/HeaderColorProperty";
 import { HeaderHeightProperty } from "./propertyPanel/HeaderHeightProperty";
+import { isContainerHeaderHeight } from "./schema/calcContainerHeaderHeight";
 import type { ContainerDoc } from "./schema/ContainerDoc";
 import { calcContainerTextRegion } from "./schema/textRegions";
 import type { ContainerState } from "./state/ContainerState";
@@ -37,13 +38,12 @@ export const containerDefinition: ObjectTypeDefinition<
 	ContainerState
 > = createFrameObjectDefinition<ContainerDoc, ContainerState>({
 	doc: containerDocDefinition,
-	component: Container,
-	textRegion: calcContainerTextRegion,
-	// The headerHeight bound (>= 1) matches validateContainerHeaderFields and the
-	// JSON schema.
 	isExtraStateValid: (state) =>
 		state.headerHeight === undefined ||
-		(isNumber(state.headerHeight) && state.headerHeight >= 1),
+		isContainerHeaderHeight(state.headerHeight),
+	component: Container,
+	textRegion: calcContainerTextRegion,
+	labelBackdrop: calcContainerLabelBackdrop,
 	selectionControls: [
 		{
 			name: "headerHeight",
@@ -53,6 +53,25 @@ export const containerDefinition: ObjectTypeDefinition<
 	],
 	styleEntries: CONTAINER_STYLE_ENTRIES,
 	stencils: ContainerStencils,
+	menu: [
+		{
+			id: "style",
+			items: [
+				{ type: "backgroundColor" },
+				{ type: "custom", id: "header-color", component: HeaderColorMenu },
+				{ type: "borderColor" },
+				{ type: "borderStyle", radius: false },
+			],
+		},
+		{
+			id: "text",
+			items: [
+				{ type: "font" },
+				{ type: "textFormat" },
+				{ type: "textAlignment" },
+			],
+		},
+	],
 	propertyPanel: [
 		{
 			id: "layout",
@@ -98,25 +117,6 @@ export const containerDefinition: ObjectTypeDefinition<
 				{ type: "textFormat" },
 				{ type: "textAlign" },
 				{ type: "verticalAlign" },
-			],
-		},
-	],
-	menu: [
-		{
-			id: "style",
-			items: [
-				{ type: "backgroundColor" },
-				{ type: "custom", id: "header-color", component: HeaderColorMenu },
-				{ type: "borderColor" },
-				{ type: "borderStyle", radius: false },
-			],
-		},
-		{
-			id: "text",
-			items: [
-				{ type: "font" },
-				{ type: "textFormat" },
-				{ type: "textAlignment" },
 			],
 		},
 	],

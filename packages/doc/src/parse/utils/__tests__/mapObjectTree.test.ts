@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 
+import { createDocValidatorRegistry } from "../../../registries/ObjectDocValidatorRegistry";
 import type { ObjectTreeNode } from "../mapObjectTree";
-import { mapObjectTree } from "../mapObjectTree";
+import { createChildrenDescend, mapObjectTree } from "../mapObjectTree";
 
 const keep = (node: ObjectTreeNode): ObjectTreeNode => node;
+
+const descend = createChildrenDescend(createDocValidatorRegistry());
 
 const tree = () => [
 	{ id: "a", type: "rect" },
@@ -21,7 +24,9 @@ const tree = () => [
 describe("mapObjectTree", () => {
 	it("returns the very same array when the visitor changes nothing", () => {
 		const entries = tree();
-		expect(mapObjectTree(entries, "root", { enter: keep })).toBe(entries);
+		expect(mapObjectTree(entries, "root", { enter: keep, descend })).toBe(
+			entries,
+		);
 	});
 
 	it("visits every object in document order with its path, and not the non-objects", () => {
@@ -31,6 +36,7 @@ describe("mapObjectTree", () => {
 				visited.push(`${path}:${String(node.id)}`);
 				return node;
 			},
+			descend,
 		});
 		expect(visited).toEqual([
 			"root[0]:a",
@@ -44,6 +50,7 @@ describe("mapObjectTree", () => {
 		const entries = tree();
 		const walked = mapObjectTree(entries, "root", {
 			enter: (node) => (node.id === "c" ? { ...node, x: 1 } : node),
+			descend,
 		}) as unknown[];
 		expect(walked).not.toBe(entries);
 		expect(walked[0]).toBe(entries[0]);
@@ -58,6 +65,7 @@ describe("mapObjectTree", () => {
 	it("drops a node the visitor returns undefined for, children included", () => {
 		const walked = mapObjectTree(tree(), "root", {
 			enter: (node) => (node.id === "g" ? undefined : node),
+			descend,
 		}) as unknown[];
 		expect(
 			walked.map((entry) => (entry as ObjectTreeNode).id ?? entry),
@@ -67,6 +75,7 @@ describe("mapObjectTree", () => {
 	it("lets leave see the walked children and drop the node", () => {
 		const walked = mapObjectTree(tree(), "root", {
 			enter: (node) => (node.type === "rect" ? undefined : node),
+			descend,
 			leave: (node) =>
 				node.type === "group" && (node.children as unknown[]).length === 0
 					? undefined
@@ -85,6 +94,7 @@ describe("mapObjectTree", () => {
 			"root",
 			{
 				enter: keep,
+				descend,
 				leave: (node) => {
 					left.push(String(node.id));
 					return node;
@@ -107,6 +117,8 @@ describe("mapObjectTree", () => {
 	});
 
 	it("passes anything that is not an array through", () => {
-		expect(mapObjectTree("root", "root", { enter: keep })).toBe("root");
+		expect(mapObjectTree("root", "root", { enter: keep, descend })).toBe(
+			"root",
+		);
 	});
 });

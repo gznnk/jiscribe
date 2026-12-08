@@ -131,7 +131,7 @@ describe("canvasReducer (integration)", () => {
 
 		it("is a no-op while a text edit is open, like undo itself", () => {
 			const state = createState({
-				mode: { kind: "textEdit", draft: { kind: "shape", text: "" } },
+				mode: { kind: "textEdit", draft: { text: "" } },
 			} as Partial<CanvasControllerState>);
 
 			expect(applyActions(state, [revertTo(entries.oldest)])).toBe(state);

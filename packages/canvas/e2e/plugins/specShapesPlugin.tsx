@@ -20,6 +20,7 @@
  */
 
 // Relative, never through @jiscribe/canvas-sdk: canvas may not depend on the kit it ships.
+import { calcFullBoxTextRegion } from "@jiscribe/doc";
 import {
 	AUTO_COLOR,
 	DEFAULT_FONT_FAMILY,
@@ -439,6 +440,7 @@ const Card = memo(CardComponent);
 const cardDefinition: ObjectTypeDefinition<CardDoc, CardState> = {
 	features: CardFeatures,
 	validateDoc: createFrameDocValidator(CardFeatures),
+	textRegion: calcFullBoxTextRegion,
 	factory: createFrameObjectFactory(CARD_DOC_DEFAULTS, {
 		supportsBounds: false,
 	}),
@@ -495,6 +497,7 @@ const memoDefinition: ObjectTypeDefinition<MemoDoc, MemoState> = {
 	features: MemoFeatures,
 	defaults: MEMO_DOC_DEFAULTS,
 	validateDoc: createFrameDocValidator(MemoFeatures),
+	textRegion: calcFullBoxTextRegion,
 	factory: createFrameObjectFactory(MEMO_DOC_DEFAULTS, {
 		supportsBounds: false,
 	}),
@@ -547,4 +550,21 @@ export const specShapesStencilCategory: StencilCategory = {
 		).map((preset) => preset.id);
 		return { presetIds, matchCount: presetIds.length };
 	},
+};
+
+/**
+ * Category whose "show all" view holds two groups, for the specs of that view:
+ * `places` with the click-placed `pin` and `memo`, then `draws` with the
+ * drag-drawn `tile` and `brick`. It lists `memo` alone up front and declares no
+ * `search`, so the view's search matches the groups' labels.
+ */
+export const specBrowseStencilCategory: StencilCategory = {
+	id: "spec-browse",
+	label: "Spec browse",
+	icon: SpecShapeIcon,
+	presetIds: ["memo"],
+	browseGroups: [
+		{ id: "places", label: "Places", presetIds: ["pin", "memo"] },
+		{ id: "draws", label: "Draws", presetIds: ["tile", "brick"] },
+	],
 };

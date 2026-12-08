@@ -1,9 +1,7 @@
-// The undo history must not move ahead of the file.
-//
-// applyCanvasOp pushes its entry before the write-back happens, so a write that
-// fails used to leave an entry describing a document that was never written.
-// Every later undo was then refused as "someone else's work", the file no longer
-// matching what the newest entry recorded.
+// A write-back that fails is no step of undo, and an undo whose write-back fails
+// leaves its write to be taken back by the next one. The change log records a
+// tool's write only once it is on disk, and marks a write undone only once the
+// undo is; the failure itself comes back as `error: failed to write file:`.
 
 import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -70,23 +68,15 @@ beforeEach(async () => {
 
 describe("a write-back that fails", () => {
 	it("leaves undo able to take back the last change that did get written", async () => {
-		await client.callTool("add_object", {
+		await client.callTool("add_objects", {
 			path: targetPath,
-			type: "rect",
-			x: 0,
-			y: 0,
-			width: 100,
-			height: 50,
+			objects: [{ type: "rect", x: 0, y: 0, width: 100, height: 50 }],
 		});
 
 		injection.shouldFailNextSave = true;
-		const refused = await client.callTool("add_object", {
+		const refused = await client.callTool("add_objects", {
 			path: targetPath,
-			type: "rect",
-			x: 200,
-			y: 0,
-			width: 100,
-			height: 50,
+			objects: [{ type: "rect", x: 200, y: 0, width: 100, height: 50 }],
 		});
 		expect(refused.text).toMatch(/^error: failed to write file:/);
 		expect((await workspace.readDoc(targetPath)).root).toHaveLength(1);
@@ -98,13 +88,9 @@ describe("a write-back that fails", () => {
 	});
 
 	it("leaves an undo that could not be written to be tried again", async () => {
-		await client.callTool("add_object", {
+		await client.callTool("add_objects", {
 			path: targetPath,
-			type: "rect",
-			x: 0,
-			y: 0,
-			width: 100,
-			height: 50,
+			objects: [{ type: "rect", x: 0, y: 0, width: 100, height: 50 }],
 		});
 
 		injection.shouldFailNextSave = true;
@@ -132,15 +118,17 @@ describe.skipIf(!isPermissionEnforced)(
 			await mkdir(readOnlyDir);
 			const lockedPath = join(readOnlyDir, "locked.jis.json");
 			await writeFile(lockedPath, `${JSON.stringify(emptyDoc)}\n`, "utf8");
-			await client.callTool("add_rect", { path: lockedPath, x: 0, y: 0 });
+			await client.callTool("add_objects", {
+				path: lockedPath,
+				objects: [{ type: "rect", x: 0, y: 0 }],
+			});
 
 			await chmod(readOnlyDir, 0o500);
 			let refused: { text: string };
 			try {
-				refused = await client.callTool("add_rect", {
+				refused = await client.callTool("add_objects", {
 					path: lockedPath,
-					x: 200,
-					y: 0,
+					objects: [{ type: "rect", x: 200, y: 0 }],
 				});
 			} finally {
 				// Put back whatever happened, or the teardown cannot remove the directory

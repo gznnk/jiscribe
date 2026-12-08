@@ -2,12 +2,13 @@ import { describe, it, expect } from "vitest";
 
 import { ObjectExtraConnectPointsRegistry } from "../../../rendering/objects/registry/ObjectExtraConnectPointsRegistry";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
 import { createVisualExtentRegistries } from "../../__tests__/support/visualExtentRegistries";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import {
 	calcConnectorBoundingBox,
-	collectConnectorPoints,
+	collectConnectorDrawnLinePoints,
 } from "../calcConnectorBoundingBox";
 import { calcContentBounds } from "../calcContentBounds";
 import type { VisualExtentRegistries } from "../VisualExtentRegistries";
@@ -204,6 +205,7 @@ describe("calcContentBounds", () => {
 			{
 				id: "c",
 				type: "connector",
+				...connectorLabelToState(undefined),
 				routing: "orthogonal",
 				points: [],
 				source: {
@@ -219,7 +221,7 @@ describe("calcContentBounds", () => {
 
 		it("includes the route where it leaves the owners' boxes", () => {
 			const bounds = calcContentBounds(objects, connectPointRegistries);
-			const route = collectConnectorPoints(
+			const route = collectConnectorDrawnLinePoints(
 				objects.c as ConnectorState,
 				objects,
 				connectPointRegistries.objectOutline,

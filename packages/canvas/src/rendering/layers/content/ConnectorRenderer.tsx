@@ -1,10 +1,15 @@
-import { isConnectorDrawnOrthogonal } from "@jiscribe/doc/model/objects/connector/isConnectorDrawnOrthogonal";
 import { isFreeEndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
+import { isConnectorDrawnOrthogonal } from "@jiscribe/doc/rules/connector/isConnectorDrawnOrthogonal";
+import { isConnectorDrawnRounded } from "@jiscribe/doc/rules/connector/isConnectorDrawnRounded";
 import { memo, useMemo } from "react";
 
 import { useResolvedConnectorPoints } from "./hooks/useResolvedConnectorPoints";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
+import {
+	hasConnectorLabelText,
+	readConnectorLabel,
+	type ConnectorState,
+} from "../../../states/objects/connector/ConnectorState";
 import {
 	Connector,
 	ConnectorSegmentMoveHitAreas,
@@ -22,12 +27,11 @@ type ConnectorRendererProps = {
 	targetObj: ObjectState | null;
 	disablePointerEvents?: boolean;
 	/**
-	 * True while this connector's label is being text-edited; suppresses the
-	 * static label, which ConnectorLabelEditor draws at the same position.
-	 * Derived per connector (not the global edited id) so starting/ending an
-	 * edit anywhere does not break the other connectors' memo.
+	 * Whether this connector's label is open in the editor: its box is then
+	 * drawn under the editor even while its text is empty, `connectorState`
+	 * carrying the draft text and placement (graftTextEditDraft). Default false.
 	 */
-	isEditing?: boolean;
+	isLabelEditing?: boolean;
 };
 
 const ConnectorRendererComponent: React.FC<ConnectorRendererProps> = ({
@@ -35,7 +39,7 @@ const ConnectorRendererComponent: React.FC<ConnectorRendererProps> = ({
 	sourceObj,
 	targetObj,
 	disablePointerEvents = false,
-	isEditing = false,
+	isLabelEditing = false,
 }) => {
 	const resolved = useResolvedConnectorPoints(
 		connectorState,
@@ -43,19 +47,22 @@ const ConnectorRendererComponent: React.FC<ConnectorRendererProps> = ({
 		targetObj,
 	);
 
-	const label = connectorState.label;
+	const label = readConnectorLabel(connectorState);
+	const { position: labelPosition, offset: labelOffset } = label;
+	const hasLabelText = hasConnectorLabelText(connectorState);
 	// Memoized so the anchor Point keeps its identity across unrelated re-renders
-	// and does not break ConnectorLabel's memo.
+	// and does not break ConnectorLabel's memo. Keyed on the placement values,
+	// the slot being rebuilt on every keystroke.
 	const labelAnchor = useMemo(
 		() =>
-			resolved && label && label.text !== "" && !isEditing
+			resolved && (hasLabelText || isLabelEditing)
 				? calcConnectorLabelAnchor(
-						resolved.points,
-						label.position,
-						label.offset,
+						resolved.drawnPoints,
+						labelPosition,
+						labelOffset,
 					)
 				: null,
-		[resolved, label, isEditing],
+		[resolved, hasLabelText, labelPosition, labelOffset, isLabelEditing],
 	);
 
 	// Skip rendering if endpoints cannot be resolved
@@ -67,13 +74,16 @@ const ConnectorRendererComponent: React.FC<ConnectorRendererProps> = ({
 		<>
 			<Connector
 				id={connectorState.id}
-				points={resolved.points}
+				points={resolved.drawnPoints}
 				stroke={connectorState.stroke}
 				strokeWidth={connectorState.strokeWidth}
 				strokeDashType={connectorState.strokeDashType}
 				strokeOpacity={connectorState.strokeOpacity}
 				startArrow={connectorState.startArrow}
 				endArrow={connectorState.endArrow}
+				arrowScale={connectorState.arrowScale}
+				roundedCorners={isConnectorDrawnRounded(connectorState)}
+				curveSpans={resolved.curve?.spans}
 				disablePointerEvents={disablePointerEvents}
 			/>
 			{/* Drawn between the line and the label, so the label keeps the pointer over itself. */}
@@ -87,12 +97,13 @@ const ConnectorRendererComponent: React.FC<ConnectorRendererProps> = ({
 				<ConnectorSegmentMoveHitAreas
 					id={connectorState.id}
 					points={resolved.points}
+					spanPoints={resolved.curve?.spanPoints}
 					sourceIsFree={isFreeEndpointRef(connectorState.source)}
 					targetIsFree={isFreeEndpointRef(connectorState.target)}
 					disablePointerEvents={disablePointerEvents}
 				/>
 			)}
-			{label && labelAnchor && (
+			{labelAnchor && (
 				<ConnectorLabel
 					id={connectorState.id}
 					anchor={labelAnchor}
@@ -101,11 +112,15 @@ const ConnectorRendererComponent: React.FC<ConnectorRendererProps> = ({
 					fontFamily={label.fontFamily}
 					fontSize={label.fontSize}
 					fontWeight={label.fontWeight}
+					fontStyle={label.fontStyle}
+					textDecoration={label.textDecoration}
+					textAlign={label.textAlign}
 					fill={label.fill}
 					stroke={label.stroke}
 					strokeWidth={label.strokeWidth}
 					strokeDashType={label.strokeDashType}
 					disablePointerEvents={disablePointerEvents}
+					isEditing={isLabelEditing}
 				/>
 			)}
 		</>

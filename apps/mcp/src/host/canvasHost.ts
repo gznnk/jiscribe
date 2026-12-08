@@ -11,9 +11,10 @@
 // - headlessLauncher: the window-less browser the AI looks through
 //
 // The single source of truth is one .jis file in the workspace. Only the queries
-// the file has no answer for (capture, camera, selection, measurement) are put to
-// the windows under a requestId (runHandleOp), each one after the file on display
-// has been passed on and naming the revision to be drawn first; the one other
+// the file has no answer for (capture, camera, selection, measurement, an image
+// export) are put to the windows under a requestId (runHandleOp), each one after
+// the file on display has been passed on and naming the revision to be drawn
+// first; the one other
 // round trip is the flush the windows are asked for before the file on display
 // changes (flushViewers).
 //
@@ -214,6 +215,7 @@ export async function startCanvasHost(
 		withFileLock: options.withFileLock,
 		flushEdits: () =>
 			flushViewers(options.flushEditsTimeoutMs ?? FLUSH_EDITS_TIMEOUT_MS),
+		onViewerWrite: options.onViewerWrite,
 	});
 
 	webSocketServer.on("connection", (socket, request) => {
@@ -238,7 +240,30 @@ export async function startCanvasHost(
 					...(frame.imagePngBase64 === undefined
 						? {}
 						: { imagePngBase64: frame.imagePngBase64 }),
+					...(frame.exportedImageBase64 === undefined
+						? {}
+						: { exportedImageBase64: frame.exportedImageBase64 }),
+					...(frame.textMeasurement === undefined
+						? {}
+						: { textMeasurement: frame.textMeasurement }),
 				});
+				return;
+			}
+			if (frame.type === "editsDropped") {
+				// The relPath is the window's word, so it is used only once it is known
+				// to name the file on display
+				if (frame.relPath !== fileMirror.getOpenPath()) {
+					return;
+				}
+				try {
+					options.onViewerEditsDropped?.({
+						filePath: path.resolve(workspaceRoot, frame.relPath),
+						dropped: frame.dropped,
+					});
+				} catch (error) {
+					// stdout carries the MCP protocol, so nothing but stderr can be written to
+					console.error("failed to record the edits a merge dropped:", error);
+				}
 				return;
 			}
 			flushBroker.answer(frame.requestId, socket);
@@ -283,7 +308,7 @@ export async function startCanvasHost(
 		openFile: fileMirror.openFile,
 		getOpenPath: fileMirror.getOpenPath,
 		flushViewers,
-		runHandleOp: async (op) => {
+		runHandleOp: async (op, timeoutMs = HANDLE_OP_TIMEOUT_MS) => {
 			// The watch would get a tool's write to the windows one poll later, and the
 			// op would be answered against the drawing from before it
 			const fileSync = await fileMirror.syncOpenFile();
@@ -307,7 +332,7 @@ export async function startCanvasHost(
 					text: "no canvas viewer is connected, so there is nothing on screen to capture, move, select, or measure; open one with open_canvas and keep the browser tab open",
 				};
 			}
-			return await handleOpBroker.ask({
+			const outcome = await handleOpBroker.ask({
 				askedSockets,
 				calcFrame: (requestId) => ({
 					type: "handleOpRequest",
@@ -317,7 +342,7 @@ export async function startCanvasHost(
 						? { expectedRevision: fileSync.revision }
 						: {}),
 				}),
-				timeoutMs: HANDLE_OP_TIMEOUT_MS,
+				timeoutMs,
 				calcTimeoutOutcome: () => ({
 					ok: false,
 					text: "the canvas viewer did not answer in time",
@@ -327,6 +352,9 @@ export async function startCanvasHost(
 					text: "the canvas viewer was closed before it could answer",
 				}),
 			});
+			return fileSync.kind === "synced"
+				? { ...outcome, relPath: fileSync.relPath, revision: fileSync.revision }
+				: outcome;
 		},
 		closeViewers: () =>
 			viewerRegistry.closeSockets(viewerRegistry.openSockets()),

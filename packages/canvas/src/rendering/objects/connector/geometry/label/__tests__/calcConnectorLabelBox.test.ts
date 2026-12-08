@@ -1,10 +1,20 @@
 import { CONNECTOR_LABEL_DEFAULTS } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import { TEXT_BLOCK_MIN_WIDTH } from "@jiscribe/doc/text/block/calcTextBlockSize";
-import { describe, expect, it } from "vitest";
+import { TEXT_BLOCK_MIN_WIDTH } from "@jiscribe/doc/rules/text/block/calcTextBlockSize";
+import type { TextMeasureFont } from "@jiscribe/doc/rules/text/measure/TextMeasureFont";
+import { createEstimateTextMeasurement } from "@jiscribe/doc/rules/text/measure/TextMeasurement";
+import {
+	offerTextMeasurement,
+	resetTextMeasurementForTests,
+} from "@jiscribe/doc/rules/text/measure/textMeasurementSlot";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { calcConnectorLabelAnchor } from "../calcConnectorLabelAnchor";
 import {
 	calcConnectorLabelBox,
+	calcConnectorLabelRect,
+	resolveConnectorLabelAnchor,
 	resolveConnectorLabelBox,
+	resolveConnectorLabelRect,
 	type ConnectorLabelFont,
 } from "../connectorLabelLayout";
 
@@ -89,5 +99,83 @@ describe("resolveConnectorLabelBox", () => {
 		expect(styled.height).toBeGreaterThan(
 			resolveConnectorLabelBox({ text: "Yes" }).height,
 		);
+	});
+});
+
+describe("calcConnectorLabelRect", () => {
+	it("centers the box on the anchor, unrotated", () => {
+		expect(
+			calcConnectorLabelRect({ x: 100, y: 40 }, { width: 30, height: 20 }),
+		).toEqual({ x: 85, y: 30, width: 30, height: 20 });
+	});
+});
+
+describe("resolveConnectorLabelAnchor", () => {
+	const path = [
+		{ x: 0, y: 0 },
+		{ x: 200, y: 0 },
+	];
+
+	it("reads the label's own placement along the path", () => {
+		expect(
+			resolveConnectorLabelAnchor(path, {
+				position: 0.25,
+				offset: 10,
+			}),
+		).toEqual(calcConnectorLabelAnchor(path, 0.25, 10));
+	});
+
+	it("puts a label without a placement at the default one, the path's midpoint on the line", () => {
+		expect(resolveConnectorLabelAnchor(path, {})).toEqual({ x: 100, y: 0 });
+	});
+
+	it("is null for an empty path", () => {
+		expect(resolveConnectorLabelAnchor([], { position: 0.25 })).toBeNull();
+	});
+});
+
+describe("resolveConnectorLabelRect", () => {
+	it("centers the label's measured box, border included, on the anchor", () => {
+		const label = { text: "Yes", fontSize: 20, strokeWidth: 2 };
+		expect(resolveConnectorLabelRect({ x: 100, y: 40 }, label)).toEqual(
+			calcConnectorLabelRect(
+				{ x: 100, y: 40 },
+				resolveConnectorLabelBox(label),
+			),
+		);
+	});
+});
+
+describe("the label's fontStyle in its box", () => {
+	beforeEach(() => {
+		// Italic is charged wider than upright, so a font that reaches the
+		// measurer with its style shows in the width.
+		resetTextMeasurementForTests();
+		offerTextMeasurement({
+			source: "estimate",
+			createMeasurer: (measureFont: TextMeasureFont) => (text) =>
+				text.length *
+				measureFont.fontSize *
+				(measureFont.fontStyle === "italic" ? 0.9 : 0.6),
+		});
+	});
+
+	afterEach(() => {
+		resetTextMeasurementForTests();
+		offerTextMeasurement(createEstimateTextMeasurement());
+	});
+
+	it("calcConnectorLabelBox measures in the fontStyle it is given", () => {
+		expect(
+			calcConnectorLabelBox("on failure", { ...font, fontStyle: "italic" })
+				.width,
+		).toBeGreaterThan(calcConnectorLabelBox("on failure", font).width);
+	});
+
+	it("resolveConnectorLabelBox measures in the label's own fontStyle", () => {
+		expect(
+			resolveConnectorLabelBox({ text: "on failure", fontStyle: "italic" })
+				.width,
+		).toBeGreaterThan(resolveConnectorLabelBox({ text: "on failure" }).width);
 	});
 });

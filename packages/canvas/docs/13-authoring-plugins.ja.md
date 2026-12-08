@@ -77,6 +77,11 @@ export const stickyDocPlugin: CanvasDocPlugin = {
 };
 ```
 
+外形が箱と一致しない図形は、`outline` もここで宣言する（エッジのアンカーを一部に
+寄せたいなら `anchorRegion` も）。コネクターの端はその上に着き、自動レイアウトは
+エッジのアンカーを外形のある範囲に収める。UI 定義は `doc` からこの 2 つを
+引き継ぎ、自分では持たない。
+
 ```ts
 // src/definition.ts
 import type { ObjectTypeDefinition } from "@jiscribe/canvas";
@@ -127,22 +132,49 @@ canvas に残して SDK が再エクスポートする。物理的に移すと c
 そのうえで足している主なものが次である（全体は `packages/canvas-sdk/src/` の
 `index.ts` / `doc.ts` / `testing.ts` の export が正本）。
 
-| export                                                                                                                   | 置き換わるもの                                                  |
-| ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| `createFrameObjectDoc`（`/doc`）                                                                                         | 図形ごとの factory / doc バリデータのファイル                   |
-| `createFrameObjectDefinition`                                                                                            | 図形ごとの mapper / state バリデータのファイル                  |
-| `createTypeStencils` / `createStencilIcon`                                                                               | ステンシル配列と、全アイコンが繰り返す `<svg>` ラッパー         |
-| `createInsetTextRegion`                                                                                                  | 領域が固定比率の inset でしかない場合の手書き `calc*TextRegion` |
-| `ShapeBodyPath` / `ShapeBodyPolygon`                                                                                     | frame 系図形が描くシルエット（線・塗り・掴める本体）            |
-| `calcRoundedRectOutline` / `centeredPolygonOutline` / `formatPolygonPoints`                                              | 手書きの輪郭計算                                                |
-| `calcBelowLabelTextRegion` / `calcBelowLabelVisualBounds` / `BelowLabelHitArea` / `BELOW_LABEL_STYLE_DEFAULTS`（`/doc`） | 「箱いっぱいに描くので文字を下へ吊る」機構一式                  |
-| `createParseCheckSuite`（`/testing`）                                                                                    | 図形パッケージが毎回書く parse-check テスト                     |
+| export                                                                                                            | 置き換わるもの                                                                            |
+| ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `createFrameObjectDoc`（`/doc`）                                                                                  | 図形ごとの factory / doc バリデータのファイル                                             |
+| `createFrameObjectDefinition`                                                                                     | 図形ごとの mapper / state バリデータのファイル                                            |
+| `createTypeStencils` / `createStencilIcon`                                                                        | ステンシル配列と、全アイコンが繰り返す `<svg>` ラッパー                                   |
+| `createInsetTextRegion`                                                                                           | 領域が固定比率の inset でしかない場合の手書き `calc*TextRegion`                           |
+| `ShapeBodyPath` / `ShapeBodyPolygon`                                                                              | frame 系図形が描くシルエット（線・塗り・掴める本体）                                      |
+| `calcRoundedRectOutline` / `centeredPolygonOutline`（`/doc` にもある）/ `formatPolygonPoints`                     | 手書きの輪郭計算                                                                          |
+| `BelowLabelHitArea` / `calcLabelBoxSize`                                                                          | `features.text: "label"` の下ラベルの掴み領域、`"label"` の図形が自分で置くラベルの大きさ |
+| `createParseCheckSuite`（`/testing`）                                                                             | 図形パッケージが毎回書く parse-check テスト                                               |
+| `createIconSetCatalog`（`/doc`）/ `createIconSetObject` / `createIconSetStencilCategory` / `./icon-set-generator` | アイコンセットの名前引き・図形・プリセット・生成スクリプト                                |
 
-下ラベルの部材は 3 つで 1 組である。領域を `createFrameObjectDefinition` の
-`textRegion`（ラベルを置くテキストスロットの部分種別になる）に、bounds を
-`visualBounds` に渡す。後者が無いと zoom-to-fit とエクスポートの viewBox が
-ラベルを切り落とす。ヒットエリアは図形自身の `data-kind="object"` グループの中に
-置き、ラベルを掴めるようにする。
+箱いっぱいに描く図形は `features.text: "label"` を宣言し、文字はテキスト自身から
+大きさを決めるラベルとして箱の下に吊る。置き場所は core が決める。テキストスロットの
+領域・見た目の範囲・図形の `labelFill` で塗る背景の四角は、どれも型の文字の既定で測った
+`calcLabelTextRegion`（`@jiscribe/doc`）から出る。そのためこの型は doc 定義に
+`textRegion` を宣言せず（パーサーと登録時に拒否される）、UI 定義の `textRegion` と
+`visualBounds` も渡さない。doc の既定には `LABEL_TEXT_STYLE_DEFAULTS`
+（`@jiscribe/doc`）を spread し、`BelowLabelHitArea` を図形自身の `data-kind="object"`
+グループの中に置いてラベルを掴めるようにする。箱の下以外に置くラベル（group marker の
+先端の先）も `"label"` の型で、UI 定義に `textRegion` と
+`visualBounds` を揃えて渡す（大きさは `calcLabelBoxSize` で測り、型の文字の既定が
+`LABEL_TEXT_STYLE_DEFAULTS` でなければそれを渡す）。core は自分の置き場所の代わりに
+それを登録する。片方だけ、または何も置かない `"textSlot"` の部分種別は登録時に
+拒否される。そうした図形はラベルの掴み領域を自分で描く。`createFrameObject` を使わずに書いた
+component は、文字と同じく `LabelTextFill`（キットが再エクスポートする unstable 面にある）も自分で文字より前に描き、
+`ownerId`（必須）に図形の id を渡す（`"auto"` のラベルはこの id で下にある枠の塗りを引く）。既定のメニューは
+ラベルの背景色を `label-style` セクションに出す。`menu` を自分で書く型もそこに
+`{ type: "labelBackgroundColor" }` を置く。別のラベル型と一緒に選んでも項目が残るように
+するためである。
+
+自分の箱の内側、自分の塗りの上に見出しを置く図形（角のバッジの横に置く AWS グループの
+見出し）は `features.text: "innerLabel"` を宣言する。同じ見出しだが、既定の置き場所と
+`labelFill` を持たない。UI 定義は必ず `textRegion` と `visualBounds` を渡し（無ければ
+登録時に拒否される）、背景の四角は描かれず、既定のメニューも背景色を出さない。
+
+他の図形を載せる枠（container・awsGroup）は UI 定義に `labelBackdrop` を宣言する。その上にある
+`"auto"` のラベル（見出しの `labelFill`・コネクターラベルの `fill`）が、ページ色で浮かずに枠の塗りの上に
+描かれる。ラベルの箱の中心点が入っている領域ごとに、その塗りで箱全体を塗る。返すのは枠が塗る領域を下から順に並べたもので、それぞれ図形のローカル座標の矩形と、解決済みの
+色・不透明度を持つ（`ObjectLabelBackdropRegion`）。第 2 引数は core が `createFrameObject` と同じく解決した
+本体の塗り（`fillColor` は `"auto"` をテーマの面の色に解決済み、と `fillAlpha`）なので、型は既定値を
+書き写さない。何も塗らない領域（透明な色・不透明度 0）は捨てられる。数えるのは宣言した型だけで、塗った
+四角は下地にならない。描くものが変わるたびに読まれ、図形を動かす・変形するドラッグでは毎フレーム読まれるので、軽く保つ。
 
 スロット同士を並べてレイアウトする型（表のセル、record の区画）は、`"textSlot"` の
 部分種別を自分で宣言し、`createTextSlotPartKindDefinition({ regions })` を
@@ -156,6 +188,12 @@ canvas に残して SDK が再エクスポートする。物理的に移すと c
 （何が何 px 足りないかと直し方）を返す関数で、`diagnoseDoc` がそれぞれを図形の id
 付きのエラーにする。record が区画の高さで実例を示している。
 
+キャンバス側の `measure.textSlot` も、既定ではスロットを平文として測る。本体を自前の HTML
+として描く型（Markdown のような `features.text: "source"`）は、定義に `textMeasurer`
+を宣言する。中身はたいてい、overlay が描くのと同じ frame の props と本体を
+`measureTextOverlayContent` に渡す呼び出しで、測る箱が描く箱と同じになるよう両者で
+1 つのヘルパを共有する。markdown プラグインが実例（`measureMarkdownText`）。
+
 `createFrameObject` を通さず手描きするなら、それが解決していたものは自分で解決する
 （sticky が実例）。特に色は `resolveAutoColor(fill, "surface")` で解決し、**結果は
 SVG の `fill` 属性ではなく CSS で当てる**。`"auto"` の解決先は `var(--jiscribe-*)` で、
@@ -167,7 +205,7 @@ SVG の `fill` 属性ではなく CSS で当てる**。`"auto"` の解決先は 
 
 ## 図形用の AI ツールを足す
 
-汎用ツール（`set_text`・`set_extra_props` など）では、ある型にしか意味の無い編集
+汎用ツール（`set_texts`・`set_extra_props` など）では、ある型にしか意味の無い編集
 （表への行の挿入など）を表せない。そうした編集はプラグインが自前のツールとして出す。
 各ツールは呼び出しが `id` で名指す 1 オブジェクトに作用し、作り直す（`apply`）か
 読む（`read`）かのどちらかを持つ。`@jiscribe/canvas-sdk/tools` に対して書き、
@@ -220,11 +258,11 @@ throw する。
 書き込む前に `canonicalizeFontWeight` を通す（doc は `"normal"` / `"bold"` で持つ）。
 どちらも `@jiscribe/canvas-sdk/tools` から取る。実例はテーブルの `table_set_cell_style`。
 
-自分の型のテキストの一部を装飾するツールも同じように、組み込みの `set_text_style` が
+自分の型のテキストの一部を装飾するツールも同じように、組み込みの `set_text_styles` が
 宣言する語彙を展開する。`textMatchSchema`（`match` / `occurrence`。装飾する箇所を
 文字そのもので名指す）と `inlineTextStyleSchema`（文字の並びが単独で持てる文字装飾）
 の 2 つ。箇所を探して装飾するのは `@jiscribe/doc` の `styleRichTextMatches` で、
-`set_text_style` の裏にあるのと同じ関数。見つからなかった理由は結果で返すので、
+`set_text_styles` の裏にあるのと同じ関数。見つからなかった理由は結果で返すので、
 文言はツール側で組む。実例はテーブルの `table_set_text_style`。
 
 ## e2e スイートを持たせる
@@ -331,16 +369,18 @@ mountPluginHarness({
 - **プラグインは自分のパッケージ名で読む。**`../../src` ではない。外部の作者が通る経路が
   こちらであり、それに乗ることがパッケージの `exports` だけで足りていることの証明になる
 - **`toolbarItems` は spec が描く分だけに絞る。**自分のピン留めプリセットかカテゴリ
-  （`{ type: "stencilCategory", category }` の項目にする）と、それに必ず `{ type: "stencilPreset", presetId: "rect" }` を足す。後者は必須で、
-  `CanvasDriver.goto()` が "Rectangle" ツールボタンの出現を待ってからページを引き渡すため。
+  （`{ type: "stencilCategory", category }` の項目にする）。spec が core の矩形を描く
+  （`drawShape("Rectangle", …)`）ときだけ `{ type: "stencilPreset", presetId: "rect" }` も足す。
   渡すのはバーの図形ツールだけである。キット
   （`packages/canvas/e2e/kit/mountPluginHarness.tsx`）はその前に図形ライブラリの
-  トグルと区切りを置き、後ろに core の既定バーの残りのセクション（undo / redo・
-  ズーム・プロパティのトグルなど）を足すので、それらは名指ししなくても残る。ただし
-  トグルと区切りが残るのは `stencilLibrarySections` を渡したときだけで、渡さなければ
+  トグルと区切りを置き、後ろに core のセクション（undo / redo・ズーム・プロパティの
+  トグル・両サイドバーの開閉スイッチなど）を足すので、それらは名指ししなくても残る。
+  ただしトグルと区切りが残るのは `stencilLibrarySections` を渡したときだけで、渡さなければ
   解決時に落ちる（上の例は渡していないので、トグルは出ない）。プラグインのプリセットと
-  カテゴリは canvas の既定バーに含まれないので、項目を渡さなければ spec からそもそも
-  触れない
+  カテゴリは canvas の既定に含まれないので、項目を渡さなければ spec からそもそも
+  触れない。ステンシルバーは `stencilBarPresetIds` を渡したときだけ出るので、
+  `toolbarItems` に書いたプリセットが 2 つ並ぶことはない。プリセットをステンシルバーへ置く
+  ページもあってよく、`selectors.toolButton` / `shapeItem` はどちらのバーでも見つける
 
 spec 側は spec 用エントリからすべて取る。
 
@@ -387,9 +427,9 @@ import type { CanvasDriver } from "@jiscribe/canvas-sdk/testing/e2e";
    次のとおりで、取りこぼしは型名で `packages/doc/src` と `packages/canvas/src` を
    grep して拾う
    - 型の union `ObjectTypes`（`packages/doc/src/model/objects/types/ObjectType.ts`）
-   - headless 定義の `builtinObjectDocDefinitions`（`packages/doc/src/plugin/builtinObjectDocDefinitions.ts`）
+   - headless 定義の `builtinObjectDocDefinitions`（`packages/doc/src/definitions/builtin/builtinObjectDocDefinitions.ts`）
    - UI 定義の `BUILTIN_OBJECT_DEFINITIONS`（`packages/canvas/src/controllers/registries/applyObjectDefinition.ts`）
-   - プリセットを名指ししている `DEFAULT_TOOLBAR_TOOLS_SECTION`（`packages/canvas/src/controllers/ui/menu/Toolbar/toolbarSections.ts`）と `basicStencilCategory` の `presetIds`（`packages/canvas/src/controllers/ui/objects/StencilCategory.ts`）
+   - プリセットを名指ししている `DEFAULT_STENCIL_BAR_PRESET_IDS`（`packages/canvas/src/controllers/ui/menu/StencilBar/stencilBarPresets.ts`。`DEFAULT_TOOLBAR_TOOLS_SECTION` はここから作る）と `basicStencilCategory` の `presetIds`（`packages/canvas/src/controllers/ui/objects/StencilCategory.ts`）
 4. **エンジン側テストの副作用を処理する。**「輪郭を持つ図形」「クリック配置の図形」の
    代表としてその図形を使っていたテストが主語を失う。別の組み込みに乗り換えるのではなく、
    テスト側に最小の型を宣言する。前例は
@@ -407,10 +447,11 @@ import type { CanvasDriver } from "@jiscribe/canvas-sdk/testing/e2e";
 `toolbar.sections` へ `{ type: "stencilCategory", category }` として入れればツールバーの
 カテゴリフライアウトになる（任意）。出荷図形
 セットは全プラグインのカテゴリを `standardStencilLibrarySections`
-（`packages/standard-shapes`）でサイドバーのセクションとして並べ、バーにはプリセット
-だけをピン留めしている。プラグインの
+（`packages/standard-shapes`）でサイドバーのセクションとして並べ、プリセットだけを
+ステンシルバーにピン留めしている（`standardStencilBarPresetIds`）。プラグインの
 カテゴリは `DEFAULT_TOOLBAR_SECTIONS` に含まれないので、既定のバーをそのまま使い
-library も宣言しないホストでは、カテゴリを足すまでその図形は出てこない。
+library も宣言しないホストでは、カテゴリを足すまでその図形は既定のライブラリに
+登録済みの全プリセットと並んで出るだけになる。
 
 並べきれない数のプリセットを持つカテゴリ（数百のグリフを抱えるアイコンセット）は、
 `presetIds` には選んだ数個だけを並べ、プリセットは全てステンシルとして登録したうえで
@@ -420,6 +461,19 @@ library も宣言しないホストでは、カテゴリを足すまでその図
 後ろに並べ、表示済みの id と未登録の id を落とし、切られた分があれば 1 行添える。
 検索していない間は、セクションの下に「ほかの図形を探す」と検索への導線を出す。
 ツールバーのフライアウトは `search` を見ず、`presetIds` だけを出す。
+
+残りを見渡せるようにもするなら `browseGroups`（`StencilCategoryBrowseGroup[]`）を宣言する。
+カテゴリの全体を節に分けたもので、各節はカテゴリ内で一意な `id`、`label`、表示順の
+`presetIds` を持つ。宣言したセクションはグリッドの下に検索への導線の代わりに
+「すべて表示」を出し、それがそのカテゴリだけのビューを開く。節は折りたたみ式で
+（空でない最初の節だけが開いた状態で始まり、各節はスクロールに合わせて少しずつ
+描かれる）、検索欄はそのカテゴリに絞られる。検索の答えは、カテゴリが `search` を
+宣言していればそれだけ、無ければ節のプリセットのラベル一致になる。未登録の id は
+落とし、空になった節は出さない。節の id の重複と、1 つの節の中での preset id の
+重複は throw する。ツールバーのフライアウトは `browseGroups` も見ない。
+`awsStencilCategory` と `lucideIconStencilCategory` は両方を宣言している。
+canvas-sdk のアイコンセット用キットに載せたセットなら、`createIconSetStencilCategory`
+がセットの目録から両方を作る。
 
 ## 配線チェックリスト
 

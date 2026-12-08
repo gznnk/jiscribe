@@ -6,6 +6,7 @@ import { resolveConnectorPointsCached } from "../../../rendering/objects/connect
 import type * as RouteOrthogonalConnectorModule from "../../../rendering/objects/connector/geometry/routing/routeOrthogonalConnector";
 import type { Viewport } from "../../../rendering/Viewport";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
@@ -67,6 +68,7 @@ const freeConnector = (
 	({
 		id,
 		type: "connector",
+		...connectorLabelToState(undefined),
 		points: [],
 		routing: "straight",
 		source: { anchor: { kind: "free", point: sourcePoint } },
@@ -186,6 +188,58 @@ describe("calcVisibleObjectIds", () => {
 		expect(visibleIds).toEqual(new Set(["crossing"]));
 	});
 
+	it("keeps a line whose arrowhead alone reaches the screen", () => {
+		// The lines end at x = -200, 100 short of the culled rect's left edge
+		// (-VIEWPORT_CULL_MARGIN); a head 9 × 5 × 4 long reaches past it, one at
+		// scale 1 does not.
+		const headed = {
+			endArrow: "FilledTriangle",
+			strokeWidth: 5,
+			features: { type: "polyline", geometry: "poly", arrow: true },
+		};
+		const objects = {
+			bigConnector: {
+				...freeConnector(
+					"bigConnector",
+					{ x: -400, y: 400 },
+					{ x: -200, y: 400 },
+				),
+				...headed,
+				arrowScale: 4,
+			},
+			smallConnector: {
+				...freeConnector(
+					"smallConnector",
+					{ x: -400, y: 500 },
+					{ x: -200, y: 500 },
+				),
+				...headed,
+			},
+			bigPolyline: {
+				...poly("bigPolyline", [
+					{ x: -400, y: 600 },
+					{ x: -200, y: 600 },
+				]),
+				...headed,
+				arrowScale: 4,
+			},
+			smallPolyline: {
+				...poly("smallPolyline", [
+					{ x: -400, y: 700 },
+					{ x: -200, y: 700 },
+				]),
+				...headed,
+			},
+		} as unknown as Record<string, ObjectState>;
+		const { visibleIds } = calcVisibleObjectIds({
+			registries,
+			objects,
+			rootIds: Object.keys(objects),
+			viewport,
+		});
+		expect(visibleIds).toEqual(new Set(["bigConnector", "bigPolyline"]));
+	});
+
 	it("conservatively includes objects without a computable bbox", () => {
 		const emptyPoly = poly("emptyPoly", []);
 		const { visibleIds } = calcVisibleObjectIds({
@@ -262,6 +316,7 @@ describe("calcVisibleObjectIds", () => {
 			const connector = {
 				id: "c",
 				type: "connector",
+				...connectorLabelToState(undefined),
 				points: [],
 				routing: "straight",
 				source: { owner: { id: "r" }, anchor: { kind: "center" } },
@@ -287,6 +342,7 @@ describe("calcVisibleObjectIds", () => {
 			const connector = {
 				id: "c",
 				type: "connector",
+				...connectorLabelToState(undefined),
 				points: [],
 				routing: "straight",
 				source: { owner: { id: "r" }, anchor: { kind: "center" } },
@@ -323,6 +379,7 @@ describe("calcVisibleObjectIds", () => {
 			const connector = {
 				id: "c",
 				type: "connector",
+				...connectorLabelToState(undefined),
 				points: [],
 				routing: "straight",
 				source: { owner: { id: "r" }, anchor: { kind: "center" } },
@@ -346,12 +403,48 @@ describe("calcVisibleObjectIds", () => {
 		});
 	});
 
+	it("keeps a curve whose bulge alone reaches the screen", () => {
+		// Two shapes just above the cull margin, joined bottom to bottom: the curve dips
+		// 0.75 × 150 below the bottoms, onto the screen, while its ends stay off it.
+		const left = rect("left", 300, -180, 60, 60);
+		const right = rect("right", 700, -180, 60, 60);
+		const joined = (routing: string) =>
+			({
+				id: routing,
+				type: "connector",
+				...connectorLabelToState(undefined),
+				points: [],
+				routing,
+				source: {
+					owner: { id: "left" },
+					anchor: { kind: "connectPoint", id: "bottomCenter" },
+				},
+				target: {
+					owner: { id: "right" },
+					anchor: { kind: "connectPoint", id: "bottomCenter" },
+				},
+			}) as unknown as ConnectorState;
+		const { visibleIds } = calcVisibleObjectIds({
+			registries,
+			objects: {
+				left,
+				right,
+				curved: joined("curved"),
+				straight: joined("straight"),
+			},
+			rootIds: ["curved", "straight"],
+			viewport,
+		});
+		expect(visibleIds).toEqual(new Set(["curved"]));
+	});
+
 	describe("connectors hanging off shapes", () => {
 		const a = rect("a", 100, 100, 50, 50);
 		const b = rect("b", 400, 100, 50, 50);
 		const connector = {
 			id: "c",
 			type: "connector",
+			...connectorLabelToState(undefined),
 			points: [],
 			routing: "orthogonal",
 			source: { owner: { id: "a" }, anchor: { kind: "center" } },
@@ -430,6 +523,7 @@ describe("calcVisibleObjectIds", () => {
 			({
 				id,
 				type: "connector",
+				...connectorLabelToState(undefined),
 				points: [],
 				routing: "orthogonal",
 				source: {

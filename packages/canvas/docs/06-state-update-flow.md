@@ -27,7 +27,8 @@ what each action means is documented on its type in that file. The main actions 
 | `END_TEXT_EDIT`             | Committing / cancelling a text edit                                             | A commit goes to `commitTextEditIfNeeded`; a cancel just discards the edit state                                                                                                               |
 
 Other actions only swap a piece of state inside the reducer, such as setting the camera or the selection, or
-updating the draft during a text edit. `UPDATE_TEXT_EDIT`, for instance, only replaces the draft; the commit into
+updating the draft during a text edit; `RUN_PENDING_COMMAND` is the exception, running the command a press
+from any entry left pending through `executeCommand` rather than `handleCommand`, so it is not deferred again. `UPDATE_TEXT_EDIT`, for instance, only replaces the draft; the commit into
 the doc happens when `END_TEXT_EDIT` commits, or when the editor's Ctrl/Cmd+Enter runs the `commitTextEdit`
 command, which ends in the same state and the same undo entry.
 
@@ -36,6 +37,37 @@ Each handler (`handleGesture` / `handleCommand` / `handlePaste`, …) is impleme
 with no side effects.
 This is the foundation that lets unit and integration tests run entirely in a node
 environment ([Testing](./09-testing.md)).
+
+## Settling
+
+A handler writes only what was decided: where an object went, what was added. The values
+derived from that — a box measured from its content, a group's frame, a connector's
+vertices, the selection the objects still back — are written by the **settling** (`settleTransition`,
+`controllers/settle/`), which the reducer runs once per transition, after the case has done
+its work and before what the case does with the settled state (the move preview, the camera,
+recording history).
+
+The settling runs steps kind by kind, in the order `SETTLE_KINDS` (`settleKinds.ts`) holds:
+`structure` → `content` → `frame` → `dependents` → `view`. Every step of a kind runs before
+the next kind; within a kind no step relies on another. Core registers the `content` step
+(`reconcileObjectContentSizes`) and the `view` step (`reconcileSelection`); an object type
+registers its own through `ObjectTypeDefinition.settleSteps` (the group's `structure` step
+looks at the groups whose members changed, removing one left empty and dissolving one left
+with a single member, which takes the group's place; its `frame` step fits the frame of every
+group above what the transition rewrote, added, removed or moved; the connector's
+`dependents` step aligns its vertices on a transition that raised `commitVersion`). The group
+frames above what a drag moves wait for its release (`groupFrameSettleStep`). Between `frame` and
+`dependents` a copy-on-write objects view is flattened, while no drag is open or when the
+transition raised `commitVersion`.
+
+A transition passes the settling the state to compare against (the state it started from,
+by default) and, for web fonts arriving (`REMEASURE_TEXT`), a forced re-measure. Adopting a
+document whole — the first paint, `LOAD_DOCUMENT`, `SYNC_EXTERNAL` — is not settled: the
+mapper derives those values, and the history entry is the host's own doc. Undo, redo and
+reverting the history are settled, but the group's `structure` step does nothing there: the
+transition adopts a history entry whole, and a group of one member in it is part of the
+document recorded. How the step tells them apart is in
+`groupStructureSettleStep`.
 
 ## History Recording (commitVersion)
 
@@ -48,8 +80,8 @@ fresh `nonce`; see [External Sync / VSCode Integration](./07-external-sync.md)).
 - The writer that edits the document advances `commitVersion` itself (`commitEdit`),
   and only when it wrote: a drag writer on its `dragEnd`, a command in its `execute`,
   a click that edits on that click. `handleGesture`'s close-out (`dragEnd`, `click`,
-  `doubleClick` — see [Gesture System](./04-gesture-system.md)) only flattens the
-  copy-on-write view and drops the drag bookkeeping; it never advances the version.
+  `doubleClick` — see [Gesture System](./04-gesture-system.md)) only drops the
+  drag bookkeeping; it never advances the version.
   So a gesture that produces no doc change — a drawing abandoned below the minimum
   size, a click that merely moved the selection — leaves no ghost undo entry, and
   undo / redo, which restore a snapshot without advancing it, are not recorded as

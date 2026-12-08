@@ -46,6 +46,13 @@ describe("textStyleTable", () => {
 		]);
 	});
 
+	it("a path label takes a caption's set, every kind but the vertical alignment", () => {
+		expect(kindsOf("pathLabel")).toEqual(kindsOf("label"));
+		expect(kindsOf("pathLabel")).toEqual(
+			kindsOf("body").filter((kind) => kind !== "verticalAlign"),
+		);
+	});
+
 	it("holds no kind TEXT_STYLE_INTENT_KINDS leaves out, and a body holds them all", () => {
 		expect(kindsOf("body")).toEqual([...TEXT_STYLE_INTENT_KINDS].sort());
 		for (const kind of kindsOf("source")) {

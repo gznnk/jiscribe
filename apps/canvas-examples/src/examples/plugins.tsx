@@ -1,4 +1,5 @@
 import type {
+	StencilBarOptions,
 	CanvasConfig,
 	CanvasDoc,
 	StencilCategory,
@@ -7,8 +8,10 @@ import type {
 import {
 	basicStencilCategory,
 	Canvas,
+	DEFAULT_TOOLBAR_HELP_SECTION,
 	DEFAULT_TOOLBAR_HISTORY_SECTION,
-	DEFAULT_TOOLBAR_PROPERTIES_SECTION,
+	DEFAULT_TOOLBAR_PER_SIDEBAR_TOGGLES_SECTION,
+	DEFAULT_TOOLBAR_SIDEBARS_SECTION,
 	DEFAULT_TOOLBAR_VIEW_SECTION,
 } from "@jiscribe/canvas";
 import { createCanvasParser } from "@jiscribe/doc";
@@ -22,6 +25,10 @@ import {
 	awsStencilCategory,
 } from "@jiscribe/plugin-aws-shapes";
 import {
+	azureShapesPlugin,
+	azureStencilCategory,
+} from "@jiscribe/plugin-azure-shapes";
+import {
 	containerPlugin,
 	containerStencilCategory,
 } from "@jiscribe/plugin-container-shapes";
@@ -30,6 +37,10 @@ import {
 	flowchartPlugin,
 	flowchartStencilCategory,
 } from "@jiscribe/plugin-flowchart-shapes";
+import {
+	gcpShapesPlugin,
+	gcpStencilCategory,
+} from "@jiscribe/plugin-gcp-shapes";
 import {
 	generalPlugin,
 	generalStencilCategory,
@@ -53,7 +64,7 @@ import { umlPlugin, umlStencilCategory } from "@jiscribe/plugin-uml-shapes";
 //   sticky     sticky
 //   markdown   markdown
 //   lucide     lucideIcon
-// Only rect / ellipse / polyline / polygon / text / connector are core. The aws and er
+// Only rect / ellipse / polyline / polygon / text / connector are core. The aws, azure, gcp and er
 // plugins are registered alongside them; their shapes are reached through the shape
 // library below.
 const plugins = [
@@ -68,6 +79,8 @@ const plugins = [
 	annotationPlugin,
 	lucideIconPlugin,
 	awsShapesPlugin,
+	azureShapesPlugin,
+	gcpShapesPlugin,
 ];
 
 // The same array has to reach BOTH sides, and neither side complains when it does not:
@@ -80,36 +93,35 @@ const plugins = [
 const initialConfig: CanvasConfig = { plugins };
 const pluginParser = createCanvasParser({ plugins });
 
-// Core's default bar knows nothing of plugin shapes, so the host arranges them, over
-// two surfaces: the bar pins the handful of presets a diagram is mostly built out of, and
-// the shape library sidebar (`stencilLibrary.sections`, behind the toggle at the bar's far
-// left) holds the whole set grouped into sections. Both are declared the same way — the
-// categories come from the plugins (flowchartStencilCategory and friends) and single shapes
-// are referenced by preset id.
+// Core's defaults know nothing of plugin shapes, so the host arranges them, over
+// three surfaces: the stencil bar pins the handful of presets a diagram is mostly
+// built out of, the top bar keeps one category as a flyout, and the shape library sidebar
+// (`stencilLibrary.sections`, opened by the switch at the top bar's far right) holds the
+// whole set grouped into sections. All are declared the same way — the categories come from
+// the plugins (flowchartStencilCategory and friends) and single shapes are referenced by
+// preset id.
 //
-// `toolbar.sections` is the whole bar, so the host names the library toggle itself and
-// reuses core's remaining three sections rather than restating undo / redo / zoom / help /
-// properties.
+// `toolbar.sections` is the whole bar, so the host names its own flyout and reuses
+// core's remaining sections rather than restating undo / redo / zoom / help and the
+// sidebar controls.
 const toolbarSections: ToolbarSection[] = [
 	{
 		id: "tools",
 		items: [
-			{ type: "stencilLibraryToggle" },
-			{ type: "divider" },
-			{ type: "stencilPreset", presetId: "rect" },
-			{ type: "stencilPreset", presetId: "ellipse" },
-			{ type: "stencilPreset", presetId: "polygon" },
-			{ type: "stencilPreset", presetId: "polyline" },
-			{ type: "stencilPreset", presetId: "text" },
-			{ type: "stencilPreset", presetId: "sticky" },
 			// One category left on the bar as a flyout: the same object also feeds the sidebar below.
 			{ type: "stencilCategory", category: lucideIconStencilCategory },
 		],
 	},
 	DEFAULT_TOOLBAR_HISTORY_SECTION,
 	DEFAULT_TOOLBAR_VIEW_SECTION,
-	DEFAULT_TOOLBAR_PROPERTIES_SECTION,
+	DEFAULT_TOOLBAR_HELP_SECTION,
+	DEFAULT_TOOLBAR_PER_SIDEBAR_TOGGLES_SECTION,
+	DEFAULT_TOOLBAR_SIDEBARS_SECTION,
 ];
+
+const stencilBar: StencilBarOptions = {
+	presetIds: ["rect", "ellipse", "polygon", "polyline", "text", "sticky"],
+};
 
 // The sidebar carries every shape on the canvas: core's primitives (with the two
 // single-shape plugin presets folded in beside them) and one section per plugin category.
@@ -132,6 +144,8 @@ const stencilLibrarySections: StencilCategory[] = [
 	lucideIconStencilCategory,
 	awsStencilCategory,
 	awsGroupStencilCategory,
+	azureStencilCategory,
+	gcpStencilCategory,
 ];
 
 const legendMarkdown = [
@@ -351,9 +365,9 @@ const buildPluginsDoc = (): CanvasDoc => {
 const pluginsDoc = buildPluginsDoc();
 
 /**
- * Assembling a canvas out of shape plugins: the ten shipped plugins are registered at
+ * Assembling a canvas out of shape plugins: the thirteen shipped plugins are registered at
  * once, and their shapes are drawn, edited and validated exactly like the core ones. Open
- * the shape library (the toggle at the toolbar's far left) to draw more of them.
+ * the shape library (the switch at the toolbar's far right) to draw more of them.
  */
 export function PluginsExample() {
 	return (
@@ -361,6 +375,7 @@ export function PluginsExample() {
 			doc={pluginsDoc}
 			initialConfig={initialConfig}
 			toolbar={{ sections: toolbarSections }}
+			stencilBar={stencilBar}
 			stencilLibrary={{ sections: stencilLibrarySections }}
 		/>
 	);

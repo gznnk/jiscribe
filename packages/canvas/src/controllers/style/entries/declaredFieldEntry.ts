@@ -98,7 +98,7 @@ const readDeclaredValue = <TValueType extends StyleValueType>(
 /**
  * An intent stored as one field of the type's own data — the field a type names
  * when it declares a style no `ObjectFeatures` flag covers (a container's
- * `headerFill`, a connector's `label.fill`). The engine knows neither what the
+ * `headerFill`, a connector's label `fill` at `["text", "label", "fill"]`). The engine knows neither what the
  * kind means nor what it is for, only where the declaration says it lands and
  * what type it holds.
  *
@@ -107,7 +107,7 @@ const readDeclaredValue = <TValueType extends StyleValueType>(
  * defaults; this one reports what the object states and nothing more, there
  * being no defaults for a type's own field to resolve through.
  *
- * @param path - The field written and read: a dotted name ("label.fill"), split here, or its parts spelled out. A nested write merges into the existing parent and answers null when there is none, so a kind under a part the object does not carry (a connector with no label) applies to nothing
+ * @param path - The field written and read: a dotted name ("badge.fill"), split here, or its parts spelled out. A nested write merges into the existing parent and answers null when there is none, so a kind under a parent the object does not carry applies to nothing
  * @param valueType - What the field holds, which fixes the entry's value type; an incoming value is read against it (readDeclaredValue)
  * @returns The pair, writing the value read and reporting the stored one per object — `undefined` where the object states nothing, and no value at all where a parent on the path is missing, matching what `apply` would reach
  * @template TState - The state the entry is written against; left out, it is written against every object, which is what a kind outside the core vocabulary needs (DeclaredStyleTable)

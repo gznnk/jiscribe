@@ -1,3 +1,6 @@
+import { realpath } from "node:fs/promises";
+import path from "node:path";
+
 import {
 	isAiDocOp,
 	isCanvasHandleTool,
@@ -10,11 +13,13 @@ import {
 	type CanvasToolDescriptor,
 } from "@jiscribe/ai-tools";
 import { DocOperationError } from "@jiscribe/doc";
-import type { Diagnostic } from "@jiscribe/doc-tools";
+import type { Diagnostic, MeasuredSourceText } from "@jiscribe/doc-tools";
 import {
 	resolveContentBox,
 	diagnoseDoc,
 	formatDiagnostics,
+	formatSourceTextMeasureNote,
+	listSourceTextObjects,
 	measureWrappedText,
 	validateDoc,
 } from "@jiscribe/doc-tools";
@@ -29,12 +34,26 @@ import { z } from "zod";
 import { canvasToolSet } from "./canvasDefinitions";
 import {
 	CanvasFileError,
+	diagnoseImageSources,
 	readCanvasFileText,
+	writeFileAtomically,
 	CANVAS_FILE_EXTENSIONS,
 } from "./canvasStore";
+import {
+	isCanvasImageName,
+	readExportImageFormat,
+	resolveExportImageOutputPath,
+} from "./exportImageOutput";
 import type { CanvasHost } from "./host/canvasHost";
 import { CanvasHostError } from "./host/canvasHostError";
+import { calcDocRevision } from "./host/docRevision";
+import { resolveWorkspacePathReal } from "./host/workspacePaths";
 import { createJiscribeMcpRuntime, type JiscribeMcpRuntime } from "./runtime";
+import {
+	DRAWN_REVISION_WAIT_MS,
+	MAX_EXPORT_PIXEL_SIZE,
+	type ExportImageOp,
+} from "./shared/canvasHostProtocol";
 
 export {
 	createJiscribeMcpRuntime,
@@ -51,7 +70,7 @@ export type { BrowserOpenOptions } from "./host/openBrowser";
  * The tool definitions of the Jiscribe MCP server. Starting it over stdio is
  * `./index`'s job.
  *
- * The tools it exposes, 85 in all, come in four groups.
+ * The tools it exposes, 78 in all, come in four groups.
  *
  * 1. The ones this server has of its own (written out directly below)
  *    - `read_drawing_guide`: hands back one of the two guides `@jiscribe/doc-schema`
@@ -66,10 +85,17 @@ export type { BrowserOpenOptions } from "./host/openBrowser";
  *      the last window is gone and none has come back within the grace period)
  *    - `diagnose_canvas`: validation, plus diagnosis of drawing problems such
  *      as overflow
+ *    - `get_changes`: what changed in a file since this session last asked,
+ *      write by write and who made it, so the AI learns of a person's edits in
+ *      the viewer (or another editor's) without reading the file again
  *    - `measure_text`: without holding a diagram, measures whether a string fits
  *      a shape of a given size
- *    - `add_rect` / `add_ellipse`: entry points giving default sizes to the two
- *      most frequently used shapes
+ *    - `add_ellipses`: places ellipses by centre and radii, the form an ellipse is
+ *      thought of in, where add_objects takes every shape by its top-left
+ *    - `export_image`: has the viewer draw the canvas on display to a PNG or SVG
+ *      and writes it to a file under the workspace, for a person rather than the
+ *      AI (which looks through capture_canvas). Run as group 3's round trip,
+ *      under a longer timeout
  * 2. The ones `@jiscribe/ai-tools` declares that a document alone can answer
  *    (`registerDocTools`). Adding, moving, aligning, grouping, style, the colour
  *    of the canvas surface, declaring the view, naming the document or an object,
@@ -102,12 +128,8 @@ export type { BrowserOpenOptions } from "./host/openBrowser";
  * (built-ins plus plugins).
  */
 
-// The tools' default dimensions. addObject falls through to the factory defaults
-// (rect 100x100 and so on), so they are stated explicitly at the boundary to keep
-// the tool behaviour as it has been. add_ellipse keeps its center-based
-// (cx/cy/rx/ry) input and converts it to addObject's top-left basis.
-const DEFAULT_RECT_WIDTH = 160;
-const DEFAULT_RECT_HEIGHT = 80;
+// add_ellipses' radii when an entry gives none. Stated here rather than left to
+// the ellipse factory's default box, so the argument descriptions can name them.
 const DEFAULT_ELLIPSE_RX = 80;
 const DEFAULT_ELLIPSE_RY = 50;
 
@@ -120,6 +142,31 @@ const DEFAULT_FONT_FAMILY = '"Source Sans 3", "Noto Sans JP", sans-serif';
 
 const pathArg = z.string().describe("Absolute path to the target .jis file.");
 
+/** export_image's PNG scale when none is given, and the most it takes */
+const DEFAULT_EXPORT_SCALE = 2;
+const MAX_EXPORT_SCALE = 8;
+
+/**
+ * How long export_image waits for the viewer. A PNG at a high scale takes far
+ * longer to draw and encode than a capture_canvas picture does
+ */
+const EXPORT_IMAGE_TIMEOUT_MS = 60_000;
+
+/**
+ * Room diagnose_canvas leaves past the viewer's drawn-revision hold for the
+ * measurement itself: the off-screen layout and, while faces are still
+ * loading, the wait for them and a second layout
+ */
+const DIAGNOSE_MEASURE_OP_MARGIN_MS = 3_000;
+
+/**
+ * How long diagnose_canvas waits for the viewer to measure one markdown body:
+ * the viewer's hold for a person's drag, plus the margin for the op.
+ * Shorter than the 15 s default, since the measurements run one per card
+ */
+const DIAGNOSE_MEASURE_TIMEOUT_MS =
+	DRAWN_REVISION_WAIT_MS + DIAGNOSE_MEASURE_OP_MARGIN_MS;
+
 /**
  * What the server tells a client about itself at handshake time. It stays in the
  * model's context for the whole session, so it holds only what is true of this
@@ -131,15 +178,16 @@ const SERVER_INSTRUCTIONS = [
 	"Jiscribe draws diagrams as .jis files. The file on disk is the single source of truth: no canvas state is kept in the tools, so anything not written to a file does not exist.",
 	`Every document tool takes an absolute \`path\` naming the file it acts on, and the file has to be a canvas file: ${CANVAS_FILE_EXTENSIONS.join(", ")}. There is no concept of a currently open document, and a tool that only reads does not write the file back.`,
 	"An image shape is the one path that is not absolute: its `src` is read relative to the .jis file's own directory and cannot leave it, so the image file has to be somewhere under the diagram's own directory before you point at it.",
-	"`open_canvas` puts a file in a viewer: a window the user watches and can edit by hand, or a window-less one with `headless: true`. The 16 tools for capture, camera, selection and on-screen measurement have nothing to work with until a viewer is connected, so call it first; everything else works without one.",
-	"`diagnose_canvas` is the only validation entry point. Give it a path and it reports what would stop the file from opening, what the parser would drop from it on the next save, and text that does not fit; run it before telling the user a diagram is finished.",
-	"`undo` steps back through edits you made and keeps its history per file, so it cannot take back what a person changed in the viewer.",
+	"`open_canvas` puts a file in a viewer: a window the user watches and can edit by hand, or a window-less one with `headless: true`. The tools for capture, image export, camera, selection and on-screen measurement have nothing to work with until a viewer is connected, so call it first; everything else works without one. When the user may be editing in the viewer, read `get_interaction_status` before you edit.",
+	"`diagnose_canvas` is the only validation entry point. Give it a path and it reports what is wrong with the file, from what would stop it opening to what a reader cannot see; run it before telling the user a diagram is finished.",
+	"When the user may have edited a file in the viewer or elsewhere, `get_changes` returns what changed since you last asked, without reading the whole file again.",
+	"`undo` takes back your own last change to a file, even after a person has edited other things, unless someone has since changed what that change touched; it never takes back a person's change.",
 	"Call `read_drawing_guide` before you start drawing: `drawing` is what the canvas can hold and how to draw on it well, and `json-format` is for when you have decided to edit a .jis file directly instead of through these tools.",
 ].join("\n\n");
 
 export type JiscribeMcpServerOptions = {
 	/**
-	 * The host, locks and undo history the server's tools act through. Omitted,
+	 * The host, locks and change log the server's tools act through. Omitted,
 	 * the server makes one of its own and folds its host up when the client goes;
 	 * one passed in is left running then, being its owner's to close
 	 */
@@ -161,12 +209,15 @@ export function createJiscribeMcpServer(
 	const server = new McpServer(
 		{
 			name: "jiscribe",
-			version: "0.12.2",
+			version: "0.13.0",
 		},
 		{ instructions: SERVER_INSTRUCTIONS },
 	);
 
 	const runtime = options.runtime ?? createJiscribeMcpRuntime();
+	// One server is one client connection, and that is what a session is: whose
+	// tool writes are its own, and where its reading of changes has got to
+	const session = runtime.openSession();
 	if (options.runtime === undefined) {
 		// The client going away has to take the host with it. The HTTP server keeps
 		// the event loop from ever emptying, so a headless window left connected
@@ -195,18 +246,17 @@ export function createJiscribeMcpServer(
 		registerName("read_drawing_guide"),
 		{
 			description: [
-				"Read one of the two Jiscribe guides: the background the tool list cannot carry.",
-				'"drawing" is what a canvas can hold, what each shape type is for, and how to draw well with it. Read it once before you start drawing, whichever tools you then use.',
-				'"json-format" is the structure of a .jis file. Read it only once you have decided to read or write such a file directly with your own file tools instead of the tools here.',
-				"Neither changes while this session runs, so read one once and work from what you read rather than calling again.",
-				"Both open with a `<!-- jiscribe guide <version>+<digest> -->` stamp naming the generation they came from. A workspace may also hold a .jiscribe/ai-guide.md placed there by the Jiscribe editor extension, stamped the same way; when the two stamps differ, the higher version is the newer text, and the one you read here is the generation these tools belong to.",
+				"Read one of the two Jiscribe guides, the background the tool list cannot carry.",
+				'"drawing" is what the canvas holds, what each shape type is for and how to draw well: read it before you start drawing. "json-format" is the .jis file structure, only for reading or writing a file with your own file tools.',
+				"Neither changes during a session, so read one once.",
+				"Each opens with a `<!-- jiscribe guide <version>+<digest> -->` stamp. A workspace's .jiscribe/ai-guide.md from the Jiscribe editor extension is stamped the same way: the higher version is the newer text, and the one here is the generation these tools belong to.",
 			].join(" "),
 			inputSchema: z
 				.object({
 					guide: z
 						.enum(["drawing", "json-format"])
 						.describe(
-							'Which guide to read: "drawing" for the canvas, its shapes and how to draw on it; "json-format" for the .jis file format.',
+							'"drawing" for the canvas and its shapes; "json-format" for the .jis file format.',
 						),
 				})
 				.strict(),
@@ -218,11 +268,10 @@ export function createJiscribeMcpServer(
 		registerName("open_canvas"),
 		{
 			description: [
-				"Open a .jis file in a canvas viewer: starts a local web server inside this MCP process and opens the file in a browser window.",
-				"The file stays the single source of truth. The editing tools below write to it and the viewer follows within a moment; when a person moves or retypes shapes in the viewer, it writes the file back, so reading the file again shows what they changed.",
-				"A file that does not exist yet is created as an empty canvas, which is how a new diagram is started.",
-				"Calling it again switches the viewer to another file. Naming a file outside the directory currently being served restarts the server on that file's directory, and the open viewer reconnects on its own.",
-				"Returns the viewer URL, which is worth passing on to the user.",
+				"Open a .jis file in a browser viewer served from a local web server in this process.",
+				"The editing tools write the file and the viewer follows within a moment; a person's edits in the viewer are written back to the file. A missing file is created as an empty canvas.",
+				"Calling it again switches the viewer to another file; one outside the directory being served restarts the server there, and the viewer reconnects on its own.",
+				"Returns the viewer URL, worth passing on to the user.",
 			].join(" "),
 			inputSchema: z
 				.object({
@@ -231,21 +280,20 @@ export function createJiscribeMcpServer(
 						.boolean()
 						.default(false)
 						.describe(
-							"Open a headless viewer instead: nothing appears on the user's screen, and the canvas exists only for the tools that need one on screen (capture, camera, selection, measurement). Use it to check your own work; leave it false when the user is meant to watch or edit the diagram. A viewer already open is used as it is, headless or not.",
+							"Open a window-less viewer, for the screen tools to check your own work; leave false when the user is meant to watch or edit. A viewer already open is used as it is, headless or not.",
 						),
 				})
 				.strict(),
 		},
 		async ({ path, headless }) =>
-			runTool(() => runtime.openCanvas(path, { headless })),
+			runTool(() => session.openCanvas(path, { headless })),
 	);
 
 	server.registerTool(
 		registerName("close_canvas"),
 		{
 			description: [
-				"Close the canvas viewer window and stop the local web server that open_canvas started.",
-				"Use it when the diagram is finished and the window is in the way; the .jis file is untouched and open_canvas brings it back.",
+				"Close the canvas viewer window and stop the server open_canvas started; the .jis file is untouched.",
 				"A window the browser refuses to close is reported as still open, and the server is left running for it.",
 			].join(" "),
 			inputSchema: z.object({}).strict(),
@@ -257,34 +305,75 @@ export function createJiscribeMcpServer(
 		registerName("diagnose_canvas"),
 		{
 			description: [
-				"Check an existing .jis file: validation with the canvas parser plus a diagnosis of whether each shape's text actually fits inside it.",
-				"Names the file by path, so a large diagram never has to be sent through the conversation; this is the only validation entry point, and it reports JSON syntax errors too.",
-				"Overflow is only diagnosed when the file itself validates, since a shape with an invalid size has no meaningful content box.",
+				"Check an existing .jis file: validation with the canvas parser (JSON syntax included), then, once it validates, whether each shape's text fits and what a reader cannot see, such as an image whose file is missing.",
+				"A markdown card is measured only while this file is open in the viewer drawing the same text as the file (unsaved edits there included); otherwise it is reported as not checked.",
 				"Returns one line per finding, or valid: true when there is nothing to report.",
 			].join(" "),
 			inputSchema: z.object({ path: pathArg }).strict(),
 		},
 		async ({ path }) =>
 			runTool(async () => {
-				const text = await runtime.withCanvasFileLock(path, readCanvasFileText);
+				const { filePath, text } = await session.withCanvasFileLock(
+					path,
+					async (filePath) => ({
+						filePath,
+						text: await readCanvasFileText(filePath),
+					}),
+				);
 				const result = validateDoc(text);
 				const diagnostics: Diagnostic[] = [...result.diagnostics];
 				if (result.ok && result.doc !== undefined) {
-					diagnostics.push(...diagnoseDoc(result.doc));
+					// Asked only now, outside the lock and outside the call the barrier
+					// tracks: the viewer's round trip re-reads the file under the same
+					// lock, and a screen op waiting on the barrier would wait on this call
+					const measuredSourceText = await measureSourceTextOnViewer(
+						runtime.getHost(),
+						filePath,
+						text,
+						listSourceTextObjects(result.doc).map(({ id }) => id),
+					);
+					diagnostics.push(...diagnoseDoc(result.doc, { measuredSourceText }));
+					// The image files are not the lock's to guard, so they are read
+					// after it is released.
+					diagnostics.push(
+						...(await diagnoseImageSources(result.doc, filePath)),
+					);
 				}
 				return formatDiagnostics(diagnostics);
 			}),
 	);
 
 	server.registerTool(
+		registerName("get_changes"),
+		{
+			description: [
+				"Return what changed in a .jis file, one entry per write, oldest first: who wrote it (`viewer` for a person in the viewer, `tool` for another session's tools, `outside` for another editor or program), the objects added, removed and moved, and per changed key its value before and after. A person's edits the viewer dropped because the file changed them too come as `dropped`.",
+				"Without `since` it returns what changed since this session last called it on the file, or on the first call since this session first touched the file; a session is this connection. Pass a `position` a reply gave as `since` to read from there again.",
+				"Works without a viewer open. Your own tool writes are not listed, only counted as `ownWrites`.",
+				"Changes are kept only while this server process runs; where they do not reach back, the reply says `unknown`, and you read the file again.",
+			].join(" "),
+			inputSchema: z
+				.object({
+					path: pathArg,
+					since: z
+						.string()
+						.optional()
+						.describe(
+							"A `position` an earlier reply gave; omit to continue from where this session last read.",
+						),
+				})
+				.strict(),
+		},
+		async ({ path, since }) => runTool(() => session.readChanges(path, since)),
+	);
+
+	server.registerTool(
 		registerName("measure_text"),
 		{
 			description: [
-				"Measure how a single string lays out inside a shape of a given size, without a document to put it in.",
-				"width / height are the shape's own bounding box, the same numbers a document holds; the content box is what the outline and the shared text padding leave of them.",
-				"height may be omitted only for rect, whose content width follows from its width alone, and for types that draw their label outside their box.",
-				"Returns the line count, the box the wrapped lines take, the content box, and whether the text fits.",
-				"Use this before sizing a shape, so a label is not written into a box too small for it.",
+				"Measure how a single string lays out inside a shape of a given size, without a document.",
+				"width / height are the shape's bounding box, as a document holds it; the content box is what the outline and the text padding leave. height may be omitted only for rect and for types that draw their label outside their box.",
+				"Returns the line count, the wrapped lines' box, the content box and whether the text fits. For a markdown card the numbers are a plain-text lower bound with no verdict; measure_rendered_text measures it as drawn.",
 			].join(" "),
 			inputSchema: z
 				.object({
@@ -294,14 +383,14 @@ export function createJiscribeMcpServer(
 						.string()
 						.default("rect")
 						.describe(
-							"Object type to measure against (rect, stadium, card, ...). A type that draws its label outside its outline is measured without a fit verdict, since its box does not constrain the text.",
+							"Object type to measure against (rect, stadium, card, …); one drawing its label outside its outline gets no fit verdict.",
 						),
 					width: z.number().positive().describe("Shape width in px."),
 					height: z
 						.number()
 						.positive()
 						.optional()
-						.describe("Shape height in px (required for every type but rect)."),
+						.describe("Shape height in px."),
 					bold: z
 						.boolean()
 						.default(false)
@@ -313,95 +402,129 @@ export function createJiscribeMcpServer(
 	);
 
 	server.registerTool(
-		registerName("add_rect"),
+		registerName("add_ellipses"),
 		{
-			description:
-				"Add a rectangle to a .jis file (read → modify → validate → write). Returns the new object id.",
+			description: [
+				"Add ellipses to a .jis file by centre and radii, one or many per call; add_objects takes an ellipse's bounding box instead.",
+				"Each entry becomes x = cx - rx, y = cy - ry, width 2 rx, height 2 ry, all in one write that one undo takes back.",
+				"All or nothing. Returns the new ids in order, each with its centre.",
+			].join(" "),
 			inputSchema: z
 				.object({
 					path: pathArg,
-					x: z.number().describe("Top-left x in px."),
-					y: z.number().describe("Top-left y in px."),
-					width: z
-						.number()
-						.min(0)
-						.optional()
-						.describe(`Width in px (default ${DEFAULT_RECT_WIDTH}).`),
-					height: z
-						.number()
-						.min(0)
-						.optional()
-						.describe(`Height in px (default ${DEFAULT_RECT_HEIGHT}).`),
-					text: z
-						.string()
-						.optional()
-						.describe("Label text inside the rectangle."),
+					entries: z
+						.array(
+							z
+								.object({
+									cx: z.number().describe("Center x in px."),
+									cy: z.number().describe("Center y in px."),
+									rx: z
+										.number()
+										.min(0)
+										.optional()
+										.describe(
+											`X radius in px (default ${DEFAULT_ELLIPSE_RX}).`,
+										),
+									ry: z
+										.number()
+										.min(0)
+										.optional()
+										.describe(
+											`Y radius in px (default ${DEFAULT_ELLIPSE_RY}).`,
+										),
+									text: z
+										.string()
+										.optional()
+										.describe("Label text inside the ellipse."),
+								})
+								.strict(),
+						)
+						.min(1)
+						.describe("The ellipses to add, in creation order."),
 				})
 				.strict(),
 		},
-		async ({ path, ...params }) =>
+		async ({ path, entries }) =>
 			runTool(async () => {
-				// Fill in the tool's own defaults at the boundary, rather than falling
-				// through to addObject's factory defaults.
-				const outcome = await runtime.applyDocOpToFile(path, {
-					kind: "addObject",
-					type: "rect",
-					x: params.x,
-					y: params.y,
-					width: params.width ?? DEFAULT_RECT_WIDTH,
-					height: params.height ?? DEFAULT_RECT_HEIGHT,
-					...(params.text !== undefined ? { text: params.text } : {}),
+				const outcome = await session.applyDocOpToFile(path, {
+					kind: "addObjects",
+					objects: entries.map((entry) => {
+						const rx = entry.rx ?? DEFAULT_ELLIPSE_RX;
+						const ry = entry.ry ?? DEFAULT_ELLIPSE_RY;
+						return {
+							type: "ellipse",
+							x: entry.cx - rx,
+							y: entry.cy - ry,
+							width: rx * 2,
+							height: ry * 2,
+							...(entry.text !== undefined ? { text: entry.text } : {}),
+						};
+					}),
 				});
-				return toOutcomeText(outcome);
+				if (!outcome.ok || outcome.createdIds === undefined) {
+					return toOutcomeText(outcome);
+				}
+				// addObjects' own sentence names no position; the tool took centres, so
+				// those are what the reply names, or the AI reads it as a misplacement
+				const added = outcome.createdIds
+					.map(
+						(id, index) =>
+							`"${id}" centred at (${entries[index].cx}, ${entries[index].cy})`,
+					)
+					.join(", ");
+				return `added ${outcome.createdIds.length} ellipse(s): ${added}`;
 			}),
 	);
 
 	server.registerTool(
-		registerName("add_ellipse"),
+		registerName("export_image"),
 		{
-			description:
-				"Add an ellipse to a .jis file (read → modify → validate → write). Returns the new object id.",
+			description: [
+				"Write the canvas on display in the viewer to an image file for a person: a PNG at the scale asked for, or an SVG.",
+				"Only its path and size come back; capture_canvas is for looking yourself.",
+				"No ids is the whole drawing fitted to its content; ids take those objects' extent with the document's margin. The .jis source is not embedded, so it does not reopen as a diagram.",
+				"It acts on the canvas in the viewer, not on a path: call open_canvas first (headless: true opens no window).",
+			].join(" "),
 			inputSchema: z
 				.object({
-					path: pathArg,
-					cx: z.number().describe("Center x in px."),
-					cy: z.number().describe("Center y in px."),
-					rx: z
-						.number()
-						.min(0)
-						.optional()
-						.describe(`X radius in px (default ${DEFAULT_ELLIPSE_RX}).`),
-					ry: z
-						.number()
-						.min(0)
-						.optional()
-						.describe(`Y radius in px (default ${DEFAULT_ELLIPSE_RY}).`),
-					text: z
+					output: z
 						.string()
+						.describe(
+							"Absolute path ending in .png or .svg (either case), which decides the format, in an existing directory under the one holding the .jis on display. A file there is replaced, but a .jis.png / .jis.svg is refused.",
+						),
+					scale: z
+						.number()
+						.positive()
+						.max(MAX_EXPORT_SCALE)
 						.optional()
-						.describe("Label text inside the ellipse."),
+						.describe(
+							`PNG only (an error with .svg): pixels per world unit, default ${DEFAULT_EXPORT_SCALE}. Past ${MAX_EXPORT_PIXEL_SIZE} px on the long edge the image is scaled down, and the result says so.`,
+						),
+					ids: z
+						.array(z.string())
+						.min(1)
+						.optional()
+						.describe(
+							"Objects to export, as the union of what they draw; omit for the whole drawing.",
+						),
+					isolate: z
+						.boolean()
+						.optional()
+						.describe(
+							"With ids only (an error without). true draws just the objects named, their descendants and the connectors whose attached ends are all on them; the default false crops, keeping whatever else is drawn there.",
+						),
 				})
 				.strict(),
 		},
-		async ({ path, ...params }) =>
-			runTool(async () => {
-				const rx = params.rx ?? DEFAULT_ELLIPSE_RX;
-				const ry = params.ry ?? DEFAULT_ELLIPSE_RY;
-				const outcome = await runtime.applyDocOpToFile(path, {
-					kind: "addObject",
-					type: "ellipse",
-					x: params.cx - rx,
-					y: params.cy - ry,
-					width: rx * 2,
-					height: ry * 2,
-					...(params.text !== undefined ? { text: params.text } : {}),
-				});
-				// ai-tools reports the top-left the document holds; the tool took a
-				// center, so it is named as well or the AI reads the reply as a misplacement
-				return outcome.ok
-					? `${outcome.text}, center (${params.cx}, ${params.cy})`
-					: toOutcomeText(outcome);
-			}),
+		async (args) => {
+			// Called before the first await, as every screen tool does (see
+			// registerHandleTools)
+			const earlierCalls = runtime.waitForEarlierCalls();
+			return runTool(async () => {
+				await earlierCalls;
+				return await exportImageToFile(runtime.getHost(), args);
+			});
+		},
 	);
 
 	// The declarations are read twice, once for each group; applying resolves the
@@ -410,7 +533,7 @@ export function createJiscribeMcpServer(
 		server,
 		registerName,
 		canvasToolSet.descriptors,
-		runtime.applyDocOpToFile,
+		session.applyDocOpToFile,
 	);
 	registerHandleTools(
 		server,
@@ -492,12 +615,21 @@ const HANDLE_TOOL_RENAMES: Readonly<Record<string, string>> = {
  * off the tool list
  */
 const HANDLE_TOOL_SCOPE_NOTE =
-	"This acts on the canvas open in the viewer rather than on a file, which is why it takes no path: call open_canvas first, and note that the editing tools write to the path they are given, not to whatever is on screen.";
+	"It acts on the canvas open in the viewer, so it takes no path: call open_canvas first.";
 
-/** Adds a sentence to a renamed tool making clear which of the two to use */
+/**
+ * What this server adds to one screen tool's description: which of the two
+ * measure tools to use, and how the viewer's sync loosens get_interaction_status's
+ * wait (useDocSync.ts, mergeCanvasDocs.ts)
+ */
 const HANDLE_TOOL_DESCRIPTION_NOTES: Readonly<Record<string, string>> = {
 	measure_text:
-		"To size a shape before putting it in the document, use measure_text instead.",
+		"To size a shape before it is in a document, use measure_text instead.",
+	get_interaction_status: [
+		"On this server file edits do not wait for the user: a file arriving mid-edit is held by the viewer and merged object by object once they let go, the file winning where both changed the same object (even different properties of it) and the user's change to it dropped with a notice.",
+		"So while a text is open you may edit objects other than the one being typed in; still wait out a drag that changes the document, as which objects it holds is not reported.",
+		"The answer comes from one open viewer window, not all of them.",
+	].join(" "),
 };
 
 /**
@@ -585,6 +717,69 @@ function round(value: number): number {
 }
 
 /**
+ * Has the viewer measure the `"source"` bodies (markdown) of the file being
+ * diagnosed as it draws them, for diagnoseDoc to judge. Asked only when the
+ * viewer shows that very file, and one object at a time; the first answer that
+ * cannot be taken (a failure, a timeout, a tab too old to send the numbers, or
+ * one drawn from other text than was diagnosed) ends the asking, and the
+ * objects not measured stay in diagnoseDoc's unchecked warning.
+ *
+ * @param host The current host; null (no open_canvas) measures nothing
+ * @param filePath The diagnosed file as toCanvasFilePath resolved it, compared
+ *   with the file on display
+ * @param docText The text diagnosed, read under the file's lock; a measurement
+ *   is taken only from a window that drew this text's revision
+ * @param objectIds The objects to measure, as listSourceTextObjects lists them
+ * @returns The measurements taken, keyed by object id; empty when nothing could be
+ */
+async function measureSourceTextOnViewer(
+	host: CanvasHost | null,
+	filePath: string,
+	docText: string,
+	objectIds: readonly string[],
+): Promise<Map<string, MeasuredSourceText>> {
+	const measured = new Map<string, MeasuredSourceText>();
+	if (objectIds.length === 0 || host === null) {
+		return measured;
+	}
+	const openPath = host.getOpenPath();
+	if (openPath === null) {
+		return measured;
+	}
+	try {
+		// resolveWorkspacePathReal answers with the lexical path, and filePath has
+		// been through every link (toCanvasFilePath), so the two are compared as
+		// where they lead
+		const displayedPath = await realpath(
+			await resolveWorkspacePathReal(host.workspaceRoot, openPath),
+		);
+		if (displayedPath !== filePath) {
+			return measured;
+		}
+	} catch {
+		// A path on display that no longer resolves is not the diagnosed file
+		return measured;
+	}
+	const diagnosedRevision = calcDocRevision(docText);
+	for (const objectId of objectIds) {
+		const outcome = await host.runHandleOp(
+			{ kind: "measureText", id: objectId },
+			DIAGNOSE_MEASURE_TIMEOUT_MS,
+		);
+		if (
+			!outcome.ok ||
+			outcome.textMeasurement === undefined ||
+			outcome.relPath !== openPath ||
+			outcome.revision !== diagnosedRevision
+		) {
+			break;
+		}
+		measured.set(objectId, outcome.textMeasurement);
+	}
+	return measured;
+}
+
+/**
  * Read one guide off disk (see readDrawingGuide in @jiscribe/doc-tools/guides,
  * whose files `build.mjs` stages beside `dist/index.mjs`).
  *
@@ -611,7 +806,8 @@ function readDrawingGuide(guide: DrawingGuideName): string {
  * given the height is not judged). The wording is kept in line with the CLI too
  * (engine/apps/cli/src/measureCommand.ts): a type that draws outside its box is
  * only measured and gets no fit verdict, and a type outside the shipped set comes
- * back as an error.
+ * back as an error, and a type that lays its body out itself (markdown) gets a
+ * note in place of the verdict.
  */
 function measureTextInShape(params: {
 	text: string;
@@ -658,19 +854,106 @@ function measureTextInShape(params: {
 
 	const box = resolution.rect;
 	const metrics = measureWrappedText(text, font, box.width);
+	const measuredLines = [
+		`shape ${shape} ${width}x${height ?? "-"}`,
+		`lines ${metrics.lines}`,
+		`text ${round(metrics.width)}x${round(metrics.height)}`,
+		`content ${round(box.width)}x${height === undefined ? "-" : round(box.height)}`,
+	];
+	// The plain-text lines only bound what an HTML body takes from below, so no
+	// verdict is given on them
+	if (resolution.isSourceText) {
+		return [
+			...measuredLines,
+			`note: ${formatSourceTextMeasureNote(shape)}`,
+		].join("\n");
+	}
 	// The wrap width is only exceeded when a single character is wider than the box.
 	// A rounding difference of 0.5px is tolerated.
 	const fits =
 		metrics.width <= box.width + 0.5 &&
 		(height === undefined || metrics.height <= box.height);
 
-	return [
-		`shape ${shape} ${width}x${height ?? "-"}`,
-		`lines ${metrics.lines}`,
-		`text ${round(metrics.width)}x${round(metrics.height)}`,
-		`content ${round(box.width)}x${height === undefined ? "-" : round(box.height)}`,
-		`fits ${fits ? "yes" : "no"}`,
-	].join("\n");
+	return [...measuredLines, `fits ${fits ? "yes" : "no"}`].join("\n");
+}
+
+/**
+ * Runs export_image: checks the arguments and the output path, has the viewer
+ * draw the image, and writes it.
+ *
+ * @param host The host open_canvas started; null when there is none
+ * @param args The tool's arguments, as its schema let them through
+ * @returns The result text: what was written and its size, or `error: ...`
+ * @throws CanvasFileError when the output cannot be written
+ */
+async function exportImageToFile(
+	host: CanvasHost | null,
+	args: {
+		output: string;
+		scale?: number;
+		ids?: string[];
+		isolate?: boolean;
+	},
+): Promise<string> {
+	const { output, scale, ids, isolate } = args;
+	const format = readExportImageFormat(output);
+	if (format === null) {
+		return `error: ${output} has to end in .png or .svg, which decides the format`;
+	}
+	if (isCanvasImageName(output)) {
+		return `error: ${output} is named as an editable diagram (.jis.${format}), which an export would overwrite without its source; name it plain .${format} instead`;
+	}
+	if (format === "svg" && scale !== undefined) {
+		return "error: scale is for a PNG only; drop it for an .svg";
+	}
+	if (isolate === true && ids === undefined) {
+		return "error: isolate works with ids only, since it draws just the objects they name; drop isolate or give ids";
+	}
+	if (!path.isAbsolute(output)) {
+		return `error: output has to be an absolute path: ${output}`;
+	}
+	if (host === null) {
+		return "error: no canvas is open, so there is nothing on screen to export; call open_canvas first (headless: true opens no window)";
+	}
+	// Checked before the viewer is asked so a refusal costs no render, and again
+	// below, since the directories may have changed while it drew
+	await resolveExportImageOutputPath(host.workspaceRoot, output);
+	const region = {
+		...(ids === undefined ? {} : { ids }),
+		...(isolate === undefined ? {} : { isolate }),
+	};
+	const op: ExportImageOp =
+		format === "png"
+			? {
+					kind: "exportImage",
+					format,
+					scale: scale ?? DEFAULT_EXPORT_SCALE,
+					...region,
+				}
+			: { kind: "exportImage", format, ...region };
+	const outcome = await host.runHandleOp(op, EXPORT_IMAGE_TIMEOUT_MS);
+	if (!outcome.ok) {
+		return toOutcomeText(outcome);
+	}
+	if (outcome.exportedImageBase64 === undefined) {
+		return "error: the canvas viewer answered without an image, which an outdated viewer tab does; reload the viewer and try again";
+	}
+	const bytes = Buffer.from(outcome.exportedImageBase64, "base64");
+	const targetPath = await resolveExportImageOutputPath(
+		host.workspaceRoot,
+		output,
+	);
+	try {
+		await writeFileAtomically(targetPath, bytes);
+	} catch (error) {
+		throw new CanvasFileError(
+			`failed to write ${output}: ${error instanceof Error ? error.message : String(error)}`,
+		);
+	}
+	const writtenPath = path.resolve(output);
+	return format === "svg"
+		? `wrote ${writtenPath} (SVG, ${bytes.length} bytes)`
+		: `wrote ${writtenPath}: ${outcome.text}`;
 }
 
 /** What a tool can return: text, and the PNG a capture returns */

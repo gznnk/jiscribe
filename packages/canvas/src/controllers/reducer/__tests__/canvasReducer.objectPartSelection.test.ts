@@ -3,16 +3,14 @@ import { describe, expect, it } from "vitest";
 
 import { createTestState } from "./support/createTestState";
 import { rectDoc, twoRectsDoc } from "./support/fixtures";
+import { TEXT_SLOT_PART_KIND } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
 import { canvasToState } from "../../../states/canvas/CanvasMapper";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import type { ObjectPartSelection } from "../../selection/CanvasSelection";
-import {
-	createTextSlotPartKindDefinition,
-	TEXT_SLOT_PART_KIND,
-} from "../../selection/partKinds/textSlotPartKind";
+import { createTextSlotPartKindDefinition } from "../../selection/partKinds/textSlotPartKind";
 import type { CanvasAction } from "../CanvasActions";
 import { createCanvasReducer } from "../canvasReducer";
 

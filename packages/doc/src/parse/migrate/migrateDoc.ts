@@ -1,11 +1,12 @@
 import { isArray, isObject, isString } from "@jiscribe/basic-validators";
 
 import { migrateEmptyRunList } from "./migrateEmptyRunList";
+import { migrateLabelVerticalAlign } from "./migrateLabelVerticalAlign";
 import { migrateSourceRuns } from "./migrateSourceRuns";
 import type { ObjectMigration } from "./ObjectMigration";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
 import type { ObjectDocValidatorRegistry } from "../../registries/ObjectDocValidatorRegistry";
-import { mapObjectTree } from "../utils/mapObjectTree";
+import { createChildrenDescend, mapObjectTree } from "../utils/mapObjectTree";
 
 export type MigrateDocResult = {
 	/** The input with every old form rewritten (the input itself when there was none). */
@@ -27,6 +28,7 @@ export type MigrateDocResult = {
 const objectMigrations: readonly ObjectMigration[] = [
 	migrateSourceRuns,
 	migrateEmptyRunList,
+	migrateLabelVerticalAlign,
 ];
 
 /**
@@ -46,7 +48,8 @@ const objectMigrations: readonly ObjectMigration[] = [
  * @param data - The JSON.parse result of a candidate document. Anything without an
  *   object shape and a `root` array is returned unchanged (no warnings).
  * @param registry - Supplies each type's `features`, which is what the migrations
- *   read to know how the type holds its text.
+ *   read to know how the type holds its text, and the walk to know which types hold
+ *   children.
  * @returns The (possibly) rewritten data — the input itself when nothing was — and
  *   a warning per rewrite, carrying the object's `id` when it has a string one.
  *   Warning paths use the input's indices, so they point into the text the user sees.
@@ -79,6 +82,7 @@ export const migrateDoc = (
 			});
 			return migrated;
 		},
+		descend: createChildrenDescend(registry),
 	});
 
 	return migratedRoot === data.root

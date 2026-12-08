@@ -9,7 +9,7 @@ import type {
 } from "@jiscribe/geometry";
 
 import type { MovePreview } from "../rendering/layers/content/MovePreview";
-import type { ConnectorLabelPlacement } from "../rendering/objects/connector/geometry/label/calcConnectorLabelPlacement";
+import type { ConnectorLabelBox } from "../rendering/objects/connector/geometry/label/connectorLabelLayout";
 import type { Viewport } from "../rendering/Viewport";
 import type { CanvasState } from "../states/canvas/CanvasState";
 import type { ClipboardData } from "./commands/selection/ClipboardData";
@@ -370,14 +370,18 @@ export type CanvasDragDetail =
 			objectDimensions: { halfWidth: number; halfHeight: number };
 	  }
 	| { kind: "vertex" }
-	| { kind: "label" }
+	| {
+			kind: "label";
+			/** The dragged label's box size, measured at dragStart (resolveConnectorLabelBox) */
+			labelBox: ConnectorLabelBox;
+	  }
 	| { kind: "segment" }
 	| { kind: "selectionControl" };
 
 /**
  * What a drag is doing, as `interaction.getStatus().drag` reports it and as
  * `drag.kind` holds it:
- * - `"inert"`: no handler took the drag up; it holds the pointer until release and changes nothing
+ * - `"inert"`: no handler took the drag up; it holds the pointer until release and changes nothing; a cancelled marquee drag also drops to inert (CANCEL_DRAG)
  * - `"pan"`: moving the view (middle or right button, or one finger on the background)
  * - `"menu"`: working a control of a menu or sidebar, such as an ObjectMenu slider; leaves an open text edit open
  * - `"move"`: moving objects — a shape, a group or a multi-selection
@@ -420,54 +424,55 @@ export type CanvasDrag = CanvasDragDetail & {
  * The open text-editing session's draft. What is being edited is `selection`,
  * not named here (see {@link CanvasMode}).
  */
-export type TextEditDraft =
-	| {
-			kind: "shape";
-			/**
-			 * The draft body, styling included; a slot holding rows is joined with
-			 * "\n" while editing. Every keystroke advances it with the same
-			 * carry-over the editor predicts with (remapRichText), and the editor is
-			 * handed this value back, so what it draws, what the draft holds and
-			 * what the commit writes never diverge.
-			 */
-			text: RichText;
-			/**
-			 * What the editor currently has selected, in UTF-16 offsets of `text`.
-			 * Reported by the editor on every caret and selection change, and read
-			 * by the styling that applies to a stretch of the text rather than to the
-			 * whole slot (readOpenTextEditForStyle). Collapsed (start === end) for
-			 * a plain caret, and absent until the editor has reported once.
-			 */
-			selection?: { start: number; end: number };
-	  }
-	| {
-			kind: "connectorLabel";
-			text: string;
-			/**
-			 * Placement the label being created takes on commit: the double-clicked point
-			 * projected onto the line, or the midpoint when creation started from the Enter
-			 * shortcut, which has no pointer position. Set only while creating, so a
-			 * re-edited label keeps its own placement; when present it wins over any
-			 * placement left on an emptied label. Nothing reaches the connector until the
-			 * edit is committed, so cancelling leaves no trace.
-			 */
-			placement?: ConnectorLabelPlacement;
-	  };
+export type TextEditDraft = {
+	/**
+	 * The draft body, styling included; a slot holding rows is joined with
+	 * "\n" while editing. Every keystroke advances it with the same
+	 * carry-over the editor predicts with (remapRichText), and the editor is
+	 * handed this value back, so what it draws, what the draft holds and
+	 * what the commit writes never diverge.
+	 */
+	text: RichText;
+	/**
+	 * What the editor currently has selected, in UTF-16 offsets of `text`.
+	 * Reported by the editor on every caret and selection change, and read
+	 * by the styling that applies to a stretch of the text rather than to the
+	 * whole slot (readOpenTextEditForStyle). Collapsed (start === end) for
+	 * a plain caret, and absent until the editor has reported once.
+	 */
+	selection?: { start: number; end: number };
+	/**
+	 * Fields of the edited slot the commit writes alongside the text: each key
+	 * replaces what the slot holds under it (applySlotFieldsAlongsideText).
+	 * `text` is never one of them, which the type refuses; a field to leave
+	 * alone is left out rather than set to undefined, which the merge would
+	 * write as it is.
+	 * Written only by a commit leaving the slot non-empty, changed or not; an
+	 * empty commit and a cancel drop them, so nothing of them reaches the slot
+	 * before then. Drawn meanwhile: the draft-grafted objects carry them
+	 * (graftTextEditDraft). A connector's label being created carries its
+	 * placement here (createLabelPlacementSlotFields). Absent = the commit
+	 * writes the text alone.
+	 */
+	slotFieldsAlongsideText?: Readonly<
+		Record<string, NonNullable<unknown> | null>
+	> & { readonly text?: never };
+};
 
 /**
  * What the canvas is in the middle of across drags: one of these at a time,
  * so a text edit and an armed drawing tool cannot both be up.
  *
  * `"textEdit"` holds the open session's draft. Read it through readOpenTextEdit,
- * which pairs the draft with its owner again. Three invariants every writer
+ * which pairs the draft with its owner again. Two invariants every writer
  * keeps:
  * - `selection.objectIds` holds exactly one id, the owner's
- * - a `"shape"` draft means that object holds text and `selection.part` is one
- *   collapsed textSlot range naming the slot being edited, whatever the type's
- *   text shape (a one-body type's slot is its `body`); nothing else there, no
- *   pick or a pick of another kind included, keeps the session alive
- * - a `"connectorLabel"` draft means that one id is a connector, with
- *   `selection.part` null
+ * - that object holds text (a connector holds its label's slot) and
+ *   `selection.part` is one collapsed textSlot range naming the slot being
+ *   edited, whatever the type's text shape (a one-body type's slot is its
+ *   `body`); nothing else there, no pick or a pick of another kind included,
+ *   keeps the session alive. The pick lives with the session even where the
+ *   slot is no part to pick (a connector label still empty, reconcileSelection)
  *
  * And one duty: a writer that moves `selection.objectIds` while a session is
  * open runs commitTextEditIfNeeded first (SET_SELECTION, the press handlers).
@@ -535,18 +540,29 @@ export type ScrollBoundsConfig = {
 
 /** State of the shape library sidebar; see CanvasControllerState.stencilLibraryPanel. */
 export type StencilLibraryPanelState = {
-	/** Whether the panel is open. Toggled by the toolbar `…` button and the panel's own close button. */
+	/**
+	 * Whether the panel is open within the expanded chrome: it is drawn only
+	 * while `CanvasControllerState.isChromeExpanded` is also true, and kept as it
+	 * is while collapsed. Written by the `toggleStencilLibrary` /
+	 * `toggleSidebars` commands and the panel's own close button.
+	 */
 	isOpen: boolean;
 	/**
 	 * Ids of the collapsed sections; every section not listed is expanded, so the
-	 * empty array is "all open". Survives closing and reopening the panel.
+	 * empty array is "all open". Survives closing and reopening the panel, and is
+	 * shared with the Other shapes popover, whose section headers write it too.
 	 */
 	collapsedSectionIds: string[];
 };
 
 /** State of the properties sidebar; see CanvasControllerState.propertyPanel. */
 export type PropertyPanelState = {
-	/** Whether the panel is open. Toggled by the toolbar button and the panel's own close button. */
+	/**
+	 * Whether the panel is open within the expanded chrome: it is drawn only
+	 * while `CanvasControllerState.isChromeExpanded` is also true, and kept as it
+	 * is while collapsed. Written by the `togglePropertyPanel` (the toolbar
+	 * toggle and the panel's own close button) / `toggleSidebars` commands.
+	 */
 	isOpen: boolean;
 	/**
 	 * Ids of the collapsed sections; every section not listed is expanded, so the
@@ -563,7 +579,11 @@ export type SidebarPanelId = "stencilLibrary" | "properties";
  * on the left, `"properties"` on the right.
  */
 export type SidebarSideState = {
-	/** Whether that edge is showing its panel. Defaults to false. */
+	/**
+	 * Whether that edge shows its panel while the chrome is expanded (see
+	 * `CanvasSidebarsState.isExpanded`). Kept while collapsed, so expanding
+	 * again brings back the panels the user left open. Defaults to false.
+	 */
 	isOpen: boolean;
 };
 
@@ -577,10 +597,18 @@ export type SidebarPanelState = {
 };
 
 /**
- * Both sidebars, as the canvas reports them and a host persists them (see
- * `CanvasConfig.sidebars`).
+ * The chrome's form and both sidebars, as the canvas reports them and a host
+ * persists them (see `CanvasConfig.sidebars`).
  */
 export type CanvasSidebarsState = {
+	/**
+	 * Which form the chrome is in. Expanded: the full-width top bar and the
+	 * edges whose `isOpen` is true. Collapsed: the top bar's two corner pills,
+	 * the stencil bar and the floating ObjectMenu, and no sidebar whatever
+	 * the edges say. Moved only by the switch for both sidebars
+	 * (`sidebarsToggle`), and by a per-edge toggle pressed while collapsed.
+	 */
+	isExpanded: boolean;
 	/** The left edge, which shows the `"stencilLibrary"` panel. */
 	left: SidebarSideState;
 	/** The right edge, which shows the `"properties"` panel. */
@@ -594,6 +622,12 @@ export type CanvasSidebarsState = {
  * missing one takes the default.
  */
 export type CanvasInitialSidebars = {
+	/**
+	 * The chrome's form (see `CanvasSidebarsState.isExpanded`); omitted, it
+	 * starts collapsed, so an edge restored open shows only once the user
+	 * expands.
+	 */
+	isExpanded?: boolean;
 	/** The left edge; omitted, it starts closed. */
 	left?: SidebarSideState;
 	/** The right edge; omitted, it starts closed. */
@@ -715,10 +749,45 @@ export type CanvasControllerState = CanvasState & {
 	stencilLibraryOpenCategory: string | null;
 
 	/**
+	 * Whether the stencil bar's "Other shapes" popover is open. Closed
+	 * together with stencilLibraryOpenCategory through closeStencilPopups,
+	 * except where a press keeps it open (one on the Other shapes button,
+	 * OtherShapesToggleHandler; one inside the popover,
+	 * StencilLibraryPanelHandler) and where it closes alone (a press on the
+	 * ObjectMenu; Escape, CLOSE_OTHER_SHAPES_POPOVER, which leaves the selection
+	 * as it is). Opening either picker closes the other.
+	 */
+	isOtherShapesPopoverOpen: boolean;
+
+	/**
+	 * Id of the command a press from any entry left pending while its busy
+	 * indicator is painted (`Command.busyLabel`; handleCommand,
+	 * useRunPendingCommand). Set only between that press and the
+	 * RUN_PENDING_COMMAND it leads to; resetUiState drops it, which cancels the
+	 * run. Not part of CanvasDoc, carries no history. A command without a
+	 * `busyLabel` runs regardless of it.
+	 */
+	pendingBusyCommandId: string | null;
+
+	/**
+	 * Which form the chrome is in (`CanvasSidebarsState.isExpanded`, as a host
+	 * sees it): true for the full-width top bar with the open sidebars beside
+	 * the viewport, false for the top bar's corner pills, the stencil bar
+	 * and the floating ObjectMenu. Everything that differs between the two
+	 * forms reads this alone; a sidebar is drawn while this and its own `isOpen`
+	 * are both true (see `isStencilLibraryPanelShown` /
+	 * `isPropertyPanelShown`). Editor chrome on the same terms as the panels.
+	 * Written only by the `toggleSidebars` command, and by
+	 * `toggleStencilLibrary` / `togglePropertyPanel` pressed while collapsed.
+	 */
+	isChromeExpanded: boolean;
+
+	/**
 	 * The shape library sidebar (StencilLibraryPanel). Editor chrome rather than
 	 * part of the document: canvas presses, Escape, selection changes and a doc
 	 * swap (resetUiState / restoreHistorySnapshot) all leave it as it is. Written
-	 * only by the `toggleStencilLibrary` command and StencilLibraryPanelHandler.
+	 * only by the `toggleStencilLibrary` / `toggleSidebars` commands and
+	 * StencilLibraryPanelHandler.
 	 */
 	stencilLibraryPanel: StencilLibraryPanelState;
 
@@ -726,7 +795,8 @@ export type CanvasControllerState = CanvasState & {
 	 * The properties sidebar (PropertyPanel), on the opposite edge from the shape
 	 * library. Editor chrome on the same terms: canvas presses, Escape, selection
 	 * changes and a doc swap (resetUiState / restoreHistorySnapshot) all leave it
-	 * as it is. Written only by the `togglePropertyPanel` command.
+	 * as it is. Written only by the `togglePropertyPanel` / `toggleSidebars`
+	 * commands.
 	 */
 	propertyPanel: PropertyPanelState;
 

@@ -1,13 +1,18 @@
 import type { Rect } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
-import type { ObjectPartKindDefinition } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
-import { createObjectPartKindRegistry } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import type {
+	ObjectPartKindDefinition,
+	ObjectPartPlacementTransform,
+} from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import {
+	createObjectPartKindRegistry,
+	TEXT_SLOT_PART_KIND,
+} from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import { createTextSlotPartRegistry } from "../../../selection/__tests__/support/textSlotPartRegistry";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
 import { EMPTY_SELECTION } from "../../../selection/CanvasSelection";
-import { TEXT_SLOT_PART_KIND } from "../../../selection/partKinds/textSlotPartKind";
 import { collectOutlinedPartRegions } from "../collectOutlinedPartRegions";
 
 /** Slot order is the key order of `text`: name → attributes → operations. */
@@ -70,7 +75,7 @@ describe("collectOutlinedPartRegions", () => {
 	});
 
 	// A part the shape is grabbed by rather than an area of it — a callout's tail tip.
-	it("is empty for a kind that declares no region", () => {
+	it("is empty for a kind that declares neither place nor region", () => {
 		const pointLike: ObjectPartKindDefinition = {
 			kind: "tail",
 			has: () => true,
@@ -108,8 +113,8 @@ describe("collectOutlinedPartRegions", () => {
 				selectionOf("cell", "a", "c"),
 			),
 		).toEqual([
-			{ partId: "a", region: WHOLE_BOX },
-			{ partId: "c", region: WHOLE_BOX },
+			{ partId: "a", region: WHOLE_BOX, transform: record },
+			{ partId: "c", region: WHOLE_BOX, transform: record },
 		]);
 	});
 
@@ -121,9 +126,50 @@ describe("collectOutlinedPartRegions", () => {
 				selectionOf(TEXT_SLOT_PART_KIND, "operations", "name"),
 			),
 		).toEqual([
-			{ partId: "name", region: WHOLE_BOX },
-			{ partId: "attributes", region: WHOLE_BOX },
-			{ partId: "operations", region: WHOLE_BOX },
+			{ partId: "name", region: WHOLE_BOX, transform: record },
+			{ partId: "attributes", region: WHOLE_BOX, transform: record },
+			{ partId: "operations", region: WHOLE_BOX, transform: record },
 		]);
+	});
+
+	it("outlines a kind declaring `place` alone, handed the objects, for an owner without a transformed box", () => {
+		const seen: unknown[] = [];
+		const labelTransform: ObjectPartPlacementTransform = {
+			cx: 0,
+			cy: 0,
+			scaleX: 1,
+			scaleY: 1,
+			rotation: 0,
+		};
+		const registry = createObjectPartKindRegistry();
+		registry.register("line", [
+			{
+				kind: "label",
+				has: () => true,
+				place: (_object, _partId, context) => {
+					seen.push(context);
+					return {
+						region: { x: 10, y: 20, width: 30, height: 40 },
+						transform: labelTransform,
+					};
+				},
+			},
+		]);
+		const line = { id: "line-1", type: "line" } as unknown as ObjectState;
+		const lineObjects = { "line-1": line };
+
+		expect(
+			collectOutlinedPartRegions(lineObjects, registry, {
+				objectIds: ["line-1"],
+				part: { kind: "label", ranges: [{ anchorId: "a", focusId: "a" }] },
+			}),
+		).toEqual([
+			{
+				partId: "a",
+				region: { x: 10, y: 20, width: 30, height: 40 },
+				transform: labelTransform,
+			},
+		]);
+		expect(seen).toEqual([{ objects: lineObjects }]);
 	});
 });

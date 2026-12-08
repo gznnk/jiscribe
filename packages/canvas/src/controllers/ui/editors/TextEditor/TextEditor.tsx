@@ -1,9 +1,9 @@
+import { DEFAULT_FONT_FAMILY } from "@jiscribe/doc/model/objects/types/text/CanvasFontFamily";
 import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
-import { isSameRichText } from "@jiscribe/doc/model/objects/types/text/RichText";
 import type { TextAlign } from "@jiscribe/doc/model/objects/types/text/TextAlign";
 import type { VerticalAlign } from "@jiscribe/doc/model/objects/types/text/VerticalAlign";
-import { DEFAULT_FONT_FAMILY } from "@jiscribe/doc/text/style/fontFamilies";
-import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/text/style/textStyleFallback";
+import { isSameRichText } from "@jiscribe/doc/rules/text/rich/richText";
+import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/rules/text/style/textStyleFallback";
 import type { BoundingBox } from "@jiscribe/geometry";
 import {
 	calcAffineTransformedPoint,
@@ -25,12 +25,12 @@ import { useCaretReporter } from "../hooks/useCaretReporter";
 import type { TextEditLineBreaks } from "../ObjectTextEditLineBreaksTypes";
 import type { TextEditOverflow } from "../ObjectTextEditOverflowTypes";
 import {
-	focusEditableAtEnd,
 	hasUnexpectedMarkup,
 	readEditableRichText,
 	readEditableSelection,
 	renderEditableRichText,
 	setEditableSelection,
+	syncTrailingLineMarkers,
 } from "../utils/editableTextDom";
 import type { CaretTarget } from "../utils/measureCaretInSurface";
 import type { CaretLocalRect } from "../utils/readCaretLocalRect";
@@ -62,13 +62,13 @@ type TextEditorProps = {
 	richText: RichText;
 	cx: number;
 	cy: number;
-	/** Text region top-left X in the object's local coordinates (from calcTextRegion) */
+	/** Text region top-left X, in the coordinates the cx / cy / scale / rotation below carry to the canvas (ObjectPartKindRegistry.resolvePlacement) */
 	x: number;
-	/** Text region top-left Y in the object's local coordinates (from calcTextRegion) */
+	/** Text region top-left Y, in the same coordinates as `x` */
 	y: number;
-	/** Text region width (from calcTextRegion) */
+	/** Text region width (ObjectPartKindRegistry.resolvePlacement) */
 	width: number;
-	/** Text region height (from calcTextRegion); a cap when `overflow` is "scroll", a minimum when it is "grow" */
+	/** Text region height (ObjectPartKindRegistry.resolvePlacement); a cap when `overflow` is "scroll", a minimum when it is "grow" */
 	height: number;
 	scaleX: number;
 	scaleY: number;
@@ -192,13 +192,11 @@ const TextEditorComponent: React.FC<TextEditorProps> = ({
 		[],
 	);
 
-	const { surfaceRef, wrapperRef, reportCaret } =
-		useCaretReporter<HTMLDivElement>({
-			onCaretMove,
-			calcCaretWorldBox,
-			focusAtEnd: focusEditableAtEnd,
-			readCaretTarget,
-		});
+	const { surfaceRef, wrapperRef, reportCaret } = useCaretReporter({
+		onCaretMove,
+		calcCaretWorldBox,
+		readCaretTarget,
+	});
 
 	const reportSelection = useCallback(() => {
 		const surface = surfaceRef.current;
@@ -386,6 +384,8 @@ const TextEditorComponent: React.FC<TextEditorProps> = ({
 		// back unstyled, and the surface is redrawn to make it look that way too.
 		if (!isComposing.current && hasUnexpectedMarkup(surface)) {
 			drawOnSurface(surface, edited, readEditableSelection(surface));
+		} else {
+			syncTrailingLineMarkers(surface);
 		}
 		onChange(edited);
 	}, [onChange, drawOnSurface, surfaceRef]);

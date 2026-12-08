@@ -18,7 +18,7 @@ For the core design principles (Type Composition, Branded Types, ObjectFeatures)
 | Directory        | Description                                                                                                               |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `canvas/`        | Defines the runtime state of the whole canvas (`CanvasState`) and its conversion to/from Doc (`CanvasMapper`).            |
-| `canvas/utils/`  | Helpers the whole-canvas conversion leans on (`collectOpaqueDocs`, `restoreOpaqueObjects`).                               |
+| `canvas/utils/`  | Helpers the whole-canvas conversion leans on (`collectOpaqueDocs`, `restoreOpaqueObjects`, `readChildDocs`).              |
 | `objects/`       | Individual object State definitions and Doc⇔State mappers (`XxxMapper`). Structurally symmetric with the doc `model/`.    |
 | `objects/types/` | Utilities that compose State types (`CreateObjectState`). Enums are reused from `@jiscribe/doc`'s `model/objects/types/`. |
 | `objects/utils/` | Runtime helpers that assist State validation (`validateStateUtils`, etc.).                                                |
@@ -35,7 +35,7 @@ Generates a State type by reusing the `ObjectFeatures` defined in `@jiscribe/doc
 
 ```typescript
 // Example: RectState.ts
-import type { RectFeatures } from "@jiscribe/doc/model/objects/primitives/rect/RectDoc";
+import type { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
 import type { CreateObjectState } from "../../types/CreateObjectState";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars

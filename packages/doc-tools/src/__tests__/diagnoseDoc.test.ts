@@ -6,7 +6,7 @@ import { isMissingBounds } from "@jiscribe/doc";
 import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { diagnoseDoc } from "../diagnoseDoc";
+import { diagnoseDoc, listSourceTextObjects } from "../diagnoseDoc";
 import { validateDoc } from "../validateDoc";
 
 /**
@@ -44,6 +44,30 @@ afterEach(() => {
 describe("diagnoseDoc", () => {
 	it("reports nothing for shapes their text fits in", () => {
 		expect(diagnoseDoc(readFixture("fitting.jis.json"))).toEqual([]);
+	});
+
+	it("leaves a shape drawn wholly under a later shape's opaque fill unreported", () => {
+		// Layering is the author's to judge: an illustration hides shapes on
+		// purpose, so covering is left to the find_overlaps tool.
+		const doc = parseDoc(
+			{
+				version: 1,
+				root: [
+					{ type: "rect", id: "under", x: 40, y: 40, width: 80, height: 40 },
+					{
+						type: "rect",
+						id: "cover",
+						x: 0,
+						y: 0,
+						width: 200,
+						height: 120,
+						fill: "#E2E8F0",
+					},
+				],
+			},
+			"a rect covered by a later opaque rect",
+		);
+		expect(diagnoseDoc(doc)).toEqual([]);
 	});
 
 	it("reports the object whose text does not fit, and only that one", () => {
@@ -125,6 +149,94 @@ describe("diagnoseDoc", () => {
 			);
 		});
 
+		describe("measured as drawn (options.measuredSourceText)", () => {
+			const overflowing = {
+				isOverflowing: true,
+				textSize: { width: 40, height: 61.25 },
+				regionSize: { width: 40, height: 20 },
+			};
+			const fitting = {
+				isOverflowing: false,
+				textSize: { width: 40, height: 18 },
+				regionSize: { width: 40, height: 20 },
+			};
+
+			it("reports an overflowing body as an error on the object, in document order, and keeps only the unmeasured in the warning", () => {
+				const doc: CanvasDoc = {
+					version: 1,
+					root: [
+						markdown("md-1", "# Heading\n\nbody"),
+						// overflowing.jis.json's "cramped": a rect whose text overflows
+						readFixture("overflowing.jis.json").root[0],
+						markdown("md-2", "unmeasured"),
+						markdown("md-3", "# Heading"),
+					],
+				};
+				const diagnostics = diagnoseDoc(doc, {
+					measuredSourceText: new Map([
+						["md-1", overflowing],
+						[
+							"md-3",
+							{
+								isOverflowing: true,
+								textSize: { width: 52, height: 30 },
+								regionSize: { width: 40, height: 20 },
+							},
+						],
+					]),
+				});
+				expect(
+					diagnostics.map(({ severity, objectId }) => [severity, objectId]),
+				).toEqual([
+					["error", "md-1"],
+					["error", "cramped"],
+					["error", "md-3"],
+					["warning", undefined],
+				]);
+				// Only the axis that overflows is named
+				expect(diagnostics[0].message).toBe(
+					"text overflows markdown 40x20: the rendered body needs 61.3px of height but the region is 20px tall (measured as drawn on the open canvas)",
+				);
+				expect(diagnostics[2].message).toBe(
+					"text overflows markdown 40x20: the rendered body needs 52x30px but the region is 40x20px (measured as drawn on the open canvas)",
+				);
+				expect(diagnostics[3].message).toMatch(
+					/^text in markdown md-2 is not checked for overflow/,
+				);
+			});
+
+			it("says nothing about a body that fits, and leaves it out of the warning", () => {
+				const doc: CanvasDoc = {
+					version: 1,
+					root: [markdown("md-1", "short")],
+				};
+				expect(
+					diagnoseDoc(doc, {
+						measuredSourceText: new Map([["md-1", fitting]]),
+					}),
+				).toEqual([]);
+			});
+		});
+
+		it("lists the objects to measure in document order, group children included", () => {
+			const doc: CanvasDoc = {
+				version: 1,
+				root: [
+					markdown("md-1", "text"),
+					markdown("md-empty", ""),
+					{
+						id: "group1",
+						type: "group",
+						children: [markdown("md-2", "short")],
+					} as never,
+				],
+			};
+			expect(listSourceTextObjects(doc).map(({ id }) => id)).toEqual([
+				"md-1",
+				"md-2",
+			]);
+		});
+
 		it("says nothing about a markdown object with no text", () => {
 			const doc: CanvasDoc = {
 				version: 1,
@@ -196,6 +308,23 @@ describe("diagnoseDoc", () => {
 				anchor: { kind: "free", point: { x: 900, y: 308 } },
 			};
 			expect(diagnoseDoc(doc)).toEqual([]);
+		});
+
+		it("measures a label styled in runs with each run's own font, and names it by its characters", () => {
+			const doc = readFixture("labelFitting.jis.json");
+			const connector = doc.root[2] as CanvasDoc["root"][number] & {
+				label: { text: unknown };
+			};
+			// The fitting label as one run drawn twice as large: 285px wide.
+			connector.label.text = [
+				{ text: "マイクロタスク" },
+				{ text: "が尽きる", fontSize: 32 },
+			];
+			const diagnostics = diagnoseDoc(doc);
+			expect(diagnostics).toHaveLength(1);
+			expect(diagnostics[0].message).toMatch(
+				/^label "マイクロタスクが尽きる" is \d+(\.\d+)?px wide/,
+			);
 		});
 
 		it("passes over a label pushed off the path by an offset", () => {
@@ -280,21 +409,6 @@ describe("diagnoseDoc", () => {
 				),
 			).toBe(true);
 		});
-	});
-
-	it("warns rather than passes over a text-bearing type that declares no region", () => {
-		// Unreachable with the shipped set — every `text: "body"` type declares one
-		// — so the gap is staged here, which is what the warning is a guard against.
-		const rect = standardObjectDocDefinitions.get(
-			"rect",
-		) as ObjectDocDefinition;
-		vi.spyOn(standardObjectDocDefinitions, "get").mockImplementation((type) =>
-			type === "rect" ? { ...rect, textRegion: undefined } : undefined,
-		);
-
-		const diagnostics = diagnoseDoc(readFixture("overflowing.jis.json"));
-		expect(diagnostics.every((one) => one.severity === "warning")).toBe(true);
-		expect(diagnostics[0].message).toMatch(/rect declares no text region/);
 	});
 
 	describe("a point-geometry type that declares no box", () => {
@@ -406,7 +520,7 @@ describe("diagnoseDoc", () => {
 					severity: "error",
 					objectId: "user",
 					message:
-						"rows overflow record 180x60: its compartments need 95px but the box is 60px tall, 35px short, so the bottom rows are drawn past its edge; record_set_compartments refits the height to them, or resize_object it to height 95",
+						"rows overflow record 180x60: its compartments need 95px but the box is 60px tall, 35px short, so the bottom rows are drawn past its edge; record_set_compartments refits the height to them, or give it height 95 with resize_objects",
 				},
 			]);
 		});
@@ -568,13 +682,13 @@ describe("diagnoseDoc on connector ends naming connect points", () => {
 				severity: "warning",
 				objectId: "toGoneColumn",
 				message:
-					'the source end names connect point "col:2:right", which users (erEntity) does not offer, so it is drawn at the center of users: the part of users it belonged to is gone (on an erEntity, a column deleted since); re-anchor it with update_connector',
+					'the source end names connect point "col:2:right", which users (erEntity) does not offer, so it is drawn at the center of users: the part of users it belonged to is gone (on an erEntity, a column deleted since); re-anchor it with update_connectors',
 			},
 			{
 				severity: "warning",
 				objectId: "toRectColumn",
 				message:
-					'the source end names connect point "col:0:left", which box (rect) does not offer, so it is drawn at the center of box: rect offers only topCenter, rightCenter, bottomCenter, leftCenter; re-anchor it with update_connector',
+					'the source end names connect point "col:0:left", which box (rect) does not offer, so it is drawn at the center of box: rect offers only topCenter, rightCenter, bottomCenter, leftCenter; re-anchor it with update_connectors',
 			},
 		]);
 	});

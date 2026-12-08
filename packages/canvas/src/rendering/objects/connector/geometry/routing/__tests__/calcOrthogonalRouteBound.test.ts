@@ -2,11 +2,11 @@ import type {
 	ConnectPointId,
 	AnchorSpec,
 } from "@jiscribe/doc/model/objects/types/EndpointRef";
+import { calcConnectPoint } from "@jiscribe/doc/rules/connector/calcConnectPoint";
 import type { Point, TransformedFrame } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
-import { calcConnectPoint } from "../../calcConnectPoint";
 import { calcOrthogonalRouteBound } from "../calcOrthogonalRouteBound";
 import { resolveOrthogonalRoute } from "../resolveOrthogonalRoute";
 

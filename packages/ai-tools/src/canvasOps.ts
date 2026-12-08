@@ -6,26 +6,23 @@
 // answer — a document, or a canvas that is mounted — because that is what decides
 // where the host has to send it.
 
+import type { TextSlotMeasurement } from "@jiscribe/canvas";
 import type {
 	AddObjectParams,
 	AlignEdge,
-	AnchorHandleId,
-	ArrowType,
 	ConnectParams,
-	ConnectorRouting,
 	DistributeAxis,
-	InlineTextStyleParams,
+	LayoutDirection,
 	ObjectFilter,
 	Rect,
+	ResizeObjectEntry,
 	SetInlineTextStyleEntry,
 	SetHeightModeParams,
 	SetPointsEntry,
 	SetPositionEntry,
 	SetTextEntry,
 	StyleParams,
-	TextLayout,
 	UpdateConnectorEntry,
-	UpdateConnectorParams,
 	ZOrderPlacement,
 } from "@jiscribe/doc";
 
@@ -65,7 +62,12 @@ export type AiHandleOp =
 			slot?: string;
 	  }
 	// Omitting ids compares every object on the canvas
-	| { kind: "findOverlaps"; ids?: string[] }
+	| {
+			kind: "findOverlaps";
+			ids?: string[];
+			/** Whether pairs where one box contains the other are listed line by line; false (the default) only counts them */
+			includeContained?: boolean;
+	  }
 	| { kind: "measureConnectorPath"; id: string }
 	// The result is one rectangle: the union of what all of them draw
 	| { kind: "measureVisualBounds"; ids: string[] }
@@ -79,7 +81,6 @@ export type AiHandleOp =
 			tolerance?: number;
 	  }
 	| { kind: "getSelection" }
-	| { kind: "toSvg" }
 	| { kind: "getInteractionStatus" }
 	// Client coordinates, the space PointerEvent.clientX/Y is in
 	| { kind: "toWorld"; x: number; y: number }
@@ -136,7 +137,6 @@ const HANDLE_OP_KINDS: Readonly<Record<AiHandleOp["kind"], true>> = {
 	measureVisualBounds: true,
 	hitTest: true,
 	getSelection: true,
-	toSvg: true,
 	getInteractionStatus: true,
 	toWorld: true,
 	toClient: true,
@@ -175,7 +175,6 @@ export type AiDocOp =
 	| { kind: "getConnectors"; id: string }
 	| { kind: "getConnectedObjects"; id: string }
 	| { kind: "listTypes" }
-	| ({ kind: "addObject"; type: string } & AiAddObjectParams)
 	| {
 			kind: "addObjects";
 			objects: readonly AiNewObject[];
@@ -184,40 +183,14 @@ export type AiDocOp =
 			/** Existing group to add into; omitted adds at the front (root) */
 			parentGroupId?: string;
 	  }
-	| {
-			kind: "connect";
-			/** Object the source end attaches to. Exclusive with sourcePoint */
-			sourceId?: string;
-			/** Object the target end attaches to. Exclusive with targetPoint */
-			targetId?: string;
-			/** Unattached source end at a world coordinate. Both ends cannot be bare */
-			sourcePoint?: AiPoint;
-			/** Unattached target end at a world coordinate. Both ends cannot be bare */
-			targetPoint?: AiPoint;
-			sourceAnchor?: AnchorHandleId;
-			targetAnchor?: AnchorHandleId;
-			startArrow?: AiArrowType;
-			endArrow?: AiArrowType;
-			label?: string;
-			routing?: AiRouting;
-			points?: AiPoint[];
-	  }
 	// Endpoints are resolved against the doc as it already stands, so an object added
 	// in the same turn must be added before this runs
 	| { kind: "connectMany"; entries: readonly AiConnectEntry[] }
 	| { kind: "deleteObjects"; ids: string[] }
-	| { kind: "setPosition"; id: string; x?: number; y?: number }
 	| { kind: "setPositions"; entries: readonly AiSetPositionEntry[] }
 	| { kind: "translateObjects"; ids: string[]; deltaX: number; deltaY: number }
-	| { kind: "resizeObject"; id: string; width?: number; height?: number }
-	| {
-			kind: "resizeObjects";
-			ids: string[];
-			/** One width for every id; omitted keeps each object's own */
-			width?: number;
-			/** One height for every id; omitted keeps each object's own */
-			height?: number;
-	  }
+	// An id may appear only once, each entry holding both axes for that object
+	| { kind: "resizeObjects"; entries: readonly AiResizeObjectEntry[] }
 	| {
 			kind: "setHeightMode";
 			ids: string[];
@@ -231,13 +204,6 @@ export type AiDocOp =
 			ids: string[];
 			/** Clockwise degrees about the shape's own centre; absolute, not a step */
 			rotation: number;
-	  }
-	| {
-			kind: "setPoints";
-			/** id of a polygon or polyline; no other type is accepted */
-			id: string;
-			/** The whole new outline in world coordinates; the shape follows its vertices */
-			points: AiPoint[];
 	  }
 	| { kind: "setPointsMany"; entries: readonly AiSetPointsEntry[] }
 	| {
@@ -277,14 +243,21 @@ export type AiDocOp =
 			id: string;
 			extraProps: Readonly<Record<string, unknown>>;
 	  }
-	| { kind: "setText"; id: string; text: string; slot?: string }
 	| { kind: "setTexts"; entries: readonly AiSetTextEntry[] }
-	| ({ kind: "setTextStyle"; id: string } & AiInlineTextStyleParams)
 	| { kind: "setTextStyles"; entries: readonly AiSetTextStyleEntry[] }
-	| ({ kind: "updateConnector"; id: string } & UpdateConnectorParams)
 	// An id may appear only once, each entry holding every change to that connector
 	| { kind: "updateConnectors"; entries: readonly AiUpdateConnectorEntry[] }
 	| { kind: "alignObjects"; ids: string[]; edge: AiAlignEdge }
+	// Omitted ids lays out every top-level object
+	| {
+			kind: "layoutObjects";
+			ids?: string[];
+			direction?: AiLayoutDirection;
+			nodeSpacing?: number;
+			rankSpacing?: number;
+	  }
+	// Omitted ids redraw every connector
+	| { kind: "routeConnectors"; ids?: string[] }
 	| {
 			kind: "distributeObjects";
 			ids: string[];
@@ -292,7 +265,6 @@ export type AiDocOp =
 			spacing?: number;
 	  }
 	| { kind: "groupObjects"; ids: string[] }
-	| { kind: "dissolveGroup"; id: string }
 	| { kind: "dissolveGroups"; ids: string[] }
 	| { kind: "addToGroup"; groupId: string; ids: string[] }
 	| { kind: "removeFromGroup"; ids: string[] }
@@ -311,47 +283,38 @@ export type AiDocOp =
 /** The conditions find_objects narrows by; every one given must hold */
 export type AiObjectFilter = ObjectFilter;
 
-/** One object as add_object / add_objects takes it: place, size, text and style */
+/** One object as an add_objects entry takes it, less the type: place, size, text and style */
 export type AiAddObjectParams = AddObjectParams;
 
 /** One element of add_objects: the same as {@link AiAddObjectParams} plus the type name */
 export type AiNewObject = { type: string } & AiAddObjectParams;
 
-/** One element of connect_many: the endpoint pair and options connect itself takes */
+/** One element of connect_many: the endpoint pair, anchors, arrowheads, label and route */
 export type AiConnectEntry = ConnectParams;
 
-/** One element of set_positions: an id and the absolute top-left set_position takes */
+/** One element of set_positions: an id and the absolute top-left it moves to */
 export type AiSetPositionEntry = SetPositionEntry;
 
-/** One element of set_points_many: an id and the whole outline set_points takes */
+/** One element of resize_objects: an id and the size it takes, either axis optional */
+export type AiResizeObjectEntry = ResizeObjectEntry;
+
+/** One element of set_points_many: an id and the whole new outline, in world coordinates */
 export type AiSetPointsEntry = SetPointsEntry;
 
-/** One element of set_texts: an id and the text and slot set_text takes */
+/** One element of set_texts: an id, the new text and the optional slot it goes in */
 export type AiSetTextEntry = SetTextEntry;
 
-/** One element of update_connectors: an id and the changes update_connector takes */
+/** One element of update_connectors: an id and the changes to that connector */
 export type AiUpdateConnectorEntry = UpdateConnectorEntry;
 
 /**
- * What set_text_style decorates and how: the characters to match, which occurrence
- * of them, the slot they sit in, and the inline typography to lay over them
+ * One element of set_text_styles: an id, the characters to match, which occurrence of
+ * them, the slot they sit in, and the inline typography to lay over them
  */
-export type AiInlineTextStyleParams = InlineTextStyleParams;
-
-/** One element of set_text_styles: an id and one {@link AiInlineTextStyleParams} */
 export type AiSetTextStyleEntry = SetInlineTextStyleEntry;
 
 /** Which way set_height_mode switches a height: stated by the document, or derived from the text */
 export type AiHeightMode = SetHeightModeParams["mode"];
-
-/** The text layout add_object may create a shape in; the tool declarations enumerate it from doc's TextLayouts */
-export type AiTextLayout = TextLayout;
-
-/** Arrowhead kind; the tool declarations enumerate it from doc's ArrowTypes */
-export type AiArrowType = ArrowType;
-
-/** How a connector line bends; the tool declarations enumerate it from doc's ConnectorRoutings */
-export type AiRouting = ConnectorRouting;
 
 /** A bend on a connector route; geometry's Point borrowed through canvas */
 export type AiPoint = NonNullable<ConnectParams["points"]>[number];
@@ -359,12 +322,14 @@ export type AiPoint = NonNullable<ConnectParams["points"]>[number];
 /** A world region: top-left plus size, the same form every bounds result is read in */
 export type AiRect = Rect;
 
-/** The whole style vocabulary set_style and add_object accept */
+/** The whole style vocabulary set_style and add_objects accept */
 export type AiStyle = StyleParams;
 
 export type AiAlignEdge = AlignEdge;
 
 export type AiDistributeAxis = DistributeAxis;
+
+export type AiLayoutDirection = LayoutDirection;
 
 export type AiZOrderPlacement = ZOrderPlacement;
 
@@ -389,6 +354,12 @@ export type AiCanvasOpOutcome = {
 	 * including a failure and an undo that brings deleted objects back
 	 */
 	createdIds?: string[];
+	/**
+	 * The measurement `measureText` answered with, as numbers, so a host can act
+	 * on it beyond the text (the MCP server's `diagnose_canvas` turns it into a
+	 * finding). Absent for every other op and for a failed measurement
+	 */
+	textMeasurement?: TextSlotMeasurement;
 };
 
 /**
@@ -408,11 +379,10 @@ export const MAX_DESCRIBE_CHARS = 20_000;
 export const MAX_SUMMARY_CHARS = 20_000;
 
 /**
- * The same budget again for the markup `to_svg` hands back. Rendered markup runs
- * several times the length of the document it came from — one shape becomes a
- * group of elements with its own transform, paths and text spans — so this cuts
- * in well before the drawings {@link MAX_DESCRIBE_CHARS} still fits whole. That is
- * the intended shape of the tool: the markup is worth reading in the small, and
- * capture_canvas is what a whole drawing is judged by.
+ * The longest edge (px) of the image capture_canvas hands to the AI. It travels
+ * over IPC as base64 and then rides into the model's input, so it is held to
+ * what the model reads without scaling it down itself: 2576px for Claude Opus
+ * 4.7 and Sonnet 5 onward (Opus 4.6 and earlier scale past some 1568px).
+ * Declared here because the tool's description states the figure
  */
-export const MAX_SVG_CHARS = 20_000;
+export const MAX_CAPTURE_PIXEL_SIZE = 2576;

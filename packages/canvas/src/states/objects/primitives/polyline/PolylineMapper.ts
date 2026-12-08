@@ -1,5 +1,5 @@
-import { PolylineFeatures } from "@jiscribe/doc/model/objects/primitives/polyline/PolylineDoc";
-import type { PolylineDoc } from "@jiscribe/doc/model/objects/primitives/polyline/PolylineDoc";
+import { PolylineFeatures } from "@jiscribe/doc/model/objects/primitives/PolylineDoc";
+import type { PolylineDoc } from "@jiscribe/doc/model/objects/primitives/PolylineDoc";
 
 import type { PolylineState } from "./PolylineState";
 import { createPolyMapper } from "../../base/PolyMapper";

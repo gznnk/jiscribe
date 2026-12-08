@@ -1,16 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { RectFeatures } from "../../model/objects/primitives/rect/RectDoc";
-import type { ObjectDocValidateFn } from "../../plugin/ObjectDocValidateFn";
+import { RectFeatures } from "../../model/objects/primitives/RectDoc";
+import type { ObjectDocValidator } from "../../plugin/ObjectDocValidator";
+import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextRegion";
 import { createDocValidatorRegistry } from "../ObjectDocValidatorRegistry";
 
-const noopValidate: ObjectDocValidateFn = () => [];
+const noopValidate: ObjectDocValidator = () => [];
 
 describe("ObjectDocValidatorRegistry", () => {
 	it("hasType answers for a registered type and for one never registered", () => {
 		const registry = createDocValidatorRegistry({
 			presetDefinitions: {
-				rect: { features: RectFeatures, validateDoc: noopValidate },
+				rect: {
+					features: RectFeatures,
+					validateDoc: noopValidate,
+					textRegion: calcFullBoxTextRegion,
+				},
 			},
 		});
 
@@ -25,6 +30,7 @@ describe("ObjectDocValidatorRegistry", () => {
 			presetDefinitions: {
 				rect: {
 					features: RectFeatures,
+					textRegion: calcFullBoxTextRegion,
 					validateDoc: () => [
 						{ path: "root[0]", message: "always fails", severity: "error" },
 					],

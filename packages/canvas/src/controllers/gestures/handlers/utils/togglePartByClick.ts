@@ -1,9 +1,10 @@
-import { parsePartAddress } from "./partAddress";
 import type { ObjectPartKindRegistry } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import { parsePartAddress } from "../../../../rendering/objects/utils/partAddress";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ObjectPartRange } from "../../../selection/CanvasSelection";
 import { collectObjectPartIds } from "../../../selection/readers/collectObjectPartIds";
+import { closeStencilPopups } from "../../../utils/closeStencilPopups";
 
 /** A range naming the one part. */
 const singlePartRange = (partId: string): ObjectPartRange => ({
@@ -94,6 +95,6 @@ export const togglePartByClick = (
 					: { kind: part.kind, ranges: nextRanges },
 		},
 		objectMenuOpenId: null,
-		stencilLibraryOpenCategory: null,
+		...closeStencilPopups(),
 	};
 };

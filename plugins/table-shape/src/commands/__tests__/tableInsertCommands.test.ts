@@ -282,7 +282,7 @@ describe("TABLE_INSERT_COMMANDS", () => {
 
 	it("is unavailable while a cell is being edited, the arrows being the caret's", () => {
 		const editing = canvasWith(cellSelection(["r0c0"]), {
-			mode: { kind: "textEdit", draft: { kind: "shape", text: "" } },
+			mode: { kind: "textEdit", draft: { text: "" } },
 		} as unknown as Partial<CanvasControllerState>);
 
 		expect(

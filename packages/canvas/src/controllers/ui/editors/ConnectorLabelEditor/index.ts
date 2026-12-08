@@ -1,1 +1,0 @@
-export { ConnectorLabelEditor } from "./ConnectorLabelEditor";

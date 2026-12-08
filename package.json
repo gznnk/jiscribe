@@ -31,16 +31,17 @@
 		"check:schema": "pnpm --filter @jiscribe/doc-schema check",
 		"generate:fonts": "pnpm --filter @jiscribe/canvas generate:fonts",
 		"check:fonts": "pnpm --filter @jiscribe/canvas check:fonts",
-		"generate:notices": "pnpm --filter jiscribe generate:notices",
-		"check:notices": "pnpm --filter jiscribe check:notices",
-		"typecheck": "pnpm -r --parallel typecheck",
-		"typecheck:packages": "pnpm -r --parallel --filter './packages/*' --filter './plugins/*' typecheck",
+		"generate:notices": "pnpm --filter jiscribe --filter jiscribe-mcp generate:notices",
+		"check:notices": "pnpm --filter jiscribe --filter jiscribe-mcp check:notices",
+		"typecheck": "pnpm -r --workspace-concurrency=4 typecheck",
+		"typecheck:packages": "pnpm -r --workspace-concurrency=4 --filter './packages/*' --filter './plugins/*' typecheck",
 		"format": "prettier --cache --ignore-path .prettierignore --write .",
 		"format:check": "prettier --cache --ignore-path .prettierignore --check .",
 		"test": "pnpm -r --if-present test",
 		"test:coverage": "pnpm -r --if-present test:coverage",
 		"test:e2e": "pnpm -r --if-present test:e2e",
-		"test:e2e:canvas": "pnpm --filter @jiscribe/canvas test:e2e"
+		"test:e2e:canvas": "pnpm --filter @jiscribe/canvas test:e2e",
+		"bench": "pnpm -r --if-present bench"
 	},
 	"packageManager": "pnpm@11.21.0",
 	"comments": {
@@ -48,8 +49,8 @@
 	},
 	"devDependencies": {
 		"@eslint/js": "9.39.2",
-		"@typescript-eslint/eslint-plugin": "8.66.0",
-		"@typescript-eslint/parser": "8.66.0",
+		"@typescript-eslint/eslint-plugin": "8.74.0",
+		"@typescript-eslint/parser": "8.74.0",
 		"eslint": "9.39.2",
 		"eslint-config-prettier": "10.1.8",
 		"eslint-plugin-import": "2.32.0",
@@ -60,6 +61,6 @@
 		"prettier": "3.9.6",
 		"rimraf": "catalog:",
 		"typescript": "~5.9.3",
-		"typescript-eslint": "8.66.0"
+		"typescript-eslint": "8.74.0"
 	}
 }

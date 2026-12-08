@@ -5,7 +5,6 @@ import { TEXT_BASE_STYLE_KEYS } from "./TextBaseStyle";
 import type { TextEmphasisStyle } from "./TextEmphasisStyle";
 import { TEXT_EMPHASIS_STYLE_KEYS } from "./TextEmphasisStyle";
 import { exhaustiveKeysOf } from "../../utils/exhaustiveKeys";
-import { pickDefined } from "../../utils/pickDefined";
 
 /**
  * The typography that may differ *inside* one body of text. Alignment is
@@ -62,8 +61,3 @@ export const isSameInlineTextStyle = (
 	a: InlineTextStyle,
 	b: InlineTextStyle,
 ): boolean => TEXT_INLINE_STYLE_KEYS.every((key) => a[key] === b[key]);
-
-/** Copies the inline fields that are actually set, so a run gains no `undefined`-valued keys. */
-export const pickDefinedInlineTextStyle = (
-	source: InlineTextStyle,
-): InlineTextStyle => pickDefined(source, TEXT_INLINE_STYLE_KEYS);

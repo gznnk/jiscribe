@@ -44,30 +44,42 @@ server, the viewer, and the files the text measurement needs at runtime.
 ## What it is
 
 The workspace `.jis` file is the single source of truth. The AI edits it
-through path-based tools (`add_rect`, `align_objects`, …); the host watches the
-file and mirrors it into the viewer. When a person moves or retypes something in
-the viewer, it is written back, so the next read shows what they changed. No
-canvas state is kept in the tools themselves.
+through path-based tools (`add_objects`, `align_objects`, …); the host watches
+the file and mirrors it into the viewer. When a person moves or retypes
+something in the viewer, it is written back, so the next read shows what they
+changed. No canvas state is kept in the tools themselves.
 
 Every path a tool takes is absolute and names a canvas file (`.jis`, or the
 longer `.jis.json` / `.jiscribe` / `.jiscribe.json`); anything else is refused,
 so a tool can never rewrite a file of another kind. The path is resolved
 through its symbolic links first: one file named two ways is one file to the
-lock and the undo history, a `.jis` that is a link is edited where it leads,
+lock and the record of its changes that `get_changes` and `undo` read, a
+`.jis` that is a link is edited where it leads,
 and a link to a file of another kind is refused. The one exception is an
 `image` shape's `src`, which is relative to the directory its `.jis` lives in
 and cannot climb out of it — so a drawing and the pictures it names travel
 together.
 
-Four families of tools, 85 in all:
+Four families of tools, 78 in all:
 
-- Seven of its own: `read_drawing_guide` / `open_canvas` / `close_canvas` /
-  `diagnose_canvas` / `measure_text` / `add_rect` / `add_ellipse`.
+- Eight of its own: `read_drawing_guide` / `open_canvas` / `close_canvas` /
+  `diagnose_canvas` / `get_changes` / `measure_text` / `add_ellipses` /
+  `export_image`.
   `open_canvas` takes `headless`, which gives the AI a canvas to look at without
-  putting a window on screen
-- 47 from `@jiscribe/ai-tools` that a document alone can answer — add, move,
+  putting a window on screen. `export_image` has the viewer draw the canvas on
+  display to a PNG (at a `scale`, default 2, the long edge capped at 8192 px) or
+  an SVG and writes it to a file for a person, without handing the picture
+  back to the AI; the file has to be under the directory of the `.jis` on
+  display, and is never named `.jis.png` / `.jis.svg`. `get_changes` tells
+  the AI what changed in a file since the session last asked — a person's
+  edits in the viewer, another session's tools, another editor — write by
+  write, with each changed key's value before and after, without the file
+  being read again. A session is one client connection, and the record is
+  kept in the server process alone: after a restart, or past what it keeps,
+  the answer is that it does not reach back, and the file is read again
+- 40 from `@jiscribe/ai-tools` that a document alone can answer — add, move,
   align, group, style, name the document or a shape, read, undo — each given a `path` so it names a file
-- 16 more from the same declarations that only a mounted canvas can answer —
+- 15 more from the same declarations that only a mounted canvas can answer —
   capture, camera, selection, measurement — run over the viewer's WebSocket.
   The one that measures a slot as drawn is registered as `measure_rendered_text`,
   since `measure_text` above answers from dimensions alone
@@ -84,7 +96,9 @@ Four families of tools, 85 in all:
   the `id` of the one object it acts on
 
 The handshake carries `instructions` describing this server alone: that files are
-addressed by absolute path, which tools need a viewer, where validation starts.
+addressed by absolute path, which tools need a viewer, that `get_interaction_status`
+comes before editing while a person may be at the viewer, that `get_changes`
+reads what a person may have changed since, where validation starts.
 The canvas itself — what it can hold, what each shape is for, how to draw well,
 and how the JSON is laid out — is not in there. It is prose too large to sit in
 the context all session, so `read_drawing_guide` fetches it on demand:
@@ -138,7 +152,7 @@ to resolve; the error bar is kept for what lasts until it is fixed — a broken
 or missing file, a write that failed.
 
 `open_canvas` with `headless: true` opens a window-less Chromium instead, so the
-16 screen-side tools have something to work with while the user's screen stays
+15 screen-side tools have something to work with while the user's screen stays
 as it was. It names a Chromium executable directly and never falls back to a
 tab, since no default browser has a headless mode; with none installed the tool
 says so rather than leaving the AI blind. It runs on a throwaway profile in a
@@ -188,6 +202,20 @@ half the vitest suite cannot see: the file being drawn, a tool's write reaching
 the page, a person's edit reaching the file, a second file taking the page over,
 the edits buffered in the page being written out before another file goes up,
 an undo that stays with its own file across a switch to another directory,
-`capture_canvas` answered by the drawn canvas, and a write refused for a file
+the AI's `undo` going through after a person dragged another shape, the drag
+kept,
+`capture_canvas` and `export_image` answered by the drawn canvas, and a write refused for a file
 that moved on. The hosts take the usual port (5190 upwards), so nothing else may
 be serving a canvas while it runs.
+
+## License
+
+[MIT](./LICENSE) © gznnk, apart from what the package bundles from others.
+`dist/` carries third-party open-source software, and in the viewer the
+drawings of the **AWS Architecture Icons**, the **Microsoft Azure Architecture
+Icons** (with Microsoft Entra ID from the **Microsoft Entra architecture
+icons**) and the **Google Cloud product icons**. **The MIT license does not
+cover the icons**: they are not open source, and are redistributed unmodified
+under their owners' terms (Microsoft's limit them to architecture diagrams,
+training materials and documentation). The bundled `THIRD-PARTY-NOTICES.txt`
+reproduces the license texts and those terms.

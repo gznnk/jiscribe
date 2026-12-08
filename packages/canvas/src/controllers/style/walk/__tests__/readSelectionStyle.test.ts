@@ -1,5 +1,5 @@
-import { SHAPE_STYLE_FALLBACK } from "@jiscribe/doc/model/objects/utils/shapeStyleFallback";
 import { createObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectShapeStyleDefaultsRegistry";
+import { SHAPE_STYLE_FALLBACK } from "@jiscribe/doc/rules/style/shapeStyleFallback";
 import { describe, it, expect } from "vitest";
 
 import {
@@ -280,9 +280,33 @@ describe("readSelectionStyle on a text style", () => {
 		expect(readColor(state)).toEqual({ kind: "single", value: "#f00" });
 	});
 
+	it("a connector answers a text intent through its label, and none while the label is empty", () => {
+		const labelled = connectorOf("c", {
+			text: { label: { text: "Yes", fontSize: 12 } },
+		});
+		expect(
+			readSelectionStyle(
+				stateOf(["c"], { c: labelled }),
+				"fontSize",
+				registries,
+			),
+		).toEqual({ kind: "single", value: 12 });
+		const empty = connectorOf("c", {
+			text: { label: { text: "", fontSize: 12 } },
+		});
+		for (const kind of ["fontSize", "fontWeight", "fontColor"] as const) {
+			expect(
+				readSelectionStyle(stateOf(["c"], { c: empty }), kind, registries),
+				kind,
+			).toEqual({ kind: "none" });
+		}
+	});
+
 	describe("through a table a type declared", () => {
 		it("reads the declared kind, typed from the declaration", () => {
-			const c = connectorOf("c", { label: { text: "Yes", fill: "#f00" } });
+			const c = connectorOf("c", {
+				text: { label: { text: "Yes", fill: "#f00" } },
+			});
 			const fill: SelectionValue<string | undefined> = readSelectionStyle(
 				stateOf(["c"], { c }),
 				CONNECTOR_STYLE_TABLE,
@@ -293,7 +317,7 @@ describe("readSelectionStyle on a text style", () => {
 		});
 
 		it("reads unset as the value it is, a label being there to write to", () => {
-			const c = connectorOf("c", { label: { text: "Yes" } });
+			const c = connectorOf("c", { text: { label: { text: "Yes" } } });
 			expect(
 				readSelectionStyle(
 					stateOf(["c"], { c }),

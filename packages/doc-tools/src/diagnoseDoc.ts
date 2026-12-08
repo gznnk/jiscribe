@@ -7,11 +7,13 @@ import type {
 	TextSlotStyle,
 } from "@jiscribe/doc";
 import {
+	isEmptyRichText,
 	isMissingBounds,
 	isOwnedEndpointRef,
 	isTextVerticalBasis,
 	listConnectPointIds,
 	readTextSlotStyleDefaults,
+	isCaptionText,
 	richTextToPlain,
 	supportsAutoHeight,
 } from "@jiscribe/doc";
@@ -21,18 +23,21 @@ import {
 	calcAutoShapeHeight,
 	DEFAULT_FONT_FAMILY,
 	extractTextSlotStyleDefaults,
+	resolveAutoHeightPaddingEm,
 	TEXT_LINE_HEIGHT,
 	TEXT_STYLE_FALLBACK,
 } from "@jiscribe/doc/unstable";
-import type { Rect } from "@jiscribe/geometry";
+import type { Dimensions, Rect } from "@jiscribe/geometry";
 import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
 
+import { findArrowHeadsOverBends } from "./arrowHeadBends";
 import {
 	calcConnectorLabelFit,
 	indexObjectsById,
 	resolveConnectorLabel,
 } from "./connectorLabelFit";
 import type { Diagnostic } from "./Diagnostic";
+import { flattenObjects } from "./flattenObjects";
 import {
 	describeLineStartProhibitions,
 	findLineStartProhibitions,
@@ -43,6 +48,8 @@ import {
 	offerNodeTextMeasurement,
 } from "./measureWrappedText";
 import { resolveContentBox } from "./resolveContentBox";
+import { diagnoseSvgIdCollisions } from "./svgIdCollisions";
+import { diagnoseUnmeasuredFonts } from "./unmeasuredFonts";
 
 /**
  * Height a text may exceed its content box by before a reader sees anything, in
@@ -59,19 +66,6 @@ import { resolveContentBox } from "./resolveContentBox";
  */
 const calcOverflowTolerance = (fontSize: number): number =>
 	(fontSize * (TEXT_LINE_HEIGHT - 1)) / 2;
-
-/**
- * The whole document's objects, group children included, in document order. Only a
- * group is walked into: what an object of an unknown type holds is kept unread
- * (`OpaqueObjectDoc`), so it is not checked either.
- */
-const flattenObjects = (objects: readonly ObjectDoc[]): ObjectDoc[] =>
-	objects.flatMap((object) => {
-		const children = (object as { children?: ObjectDoc[] }).children;
-		return object.type === "group" && Array.isArray(children)
-			? [object, ...flattenObjects(children)]
-			: [object];
-	});
 
 /** A single-body doc's own style fields, which sit flat on the object. */
 type TextBodyDoc = ObjectDoc & {
@@ -203,6 +197,8 @@ const resolveDrawnHeight = (
 	if (typeof body.height === "number") {
 		return { height: body.height, heightIsDrawn: true };
 	}
+	// The first test narrows the type only: a "body" type always declares a
+	// region (resolveDocDefinitions refuses it otherwise).
 	if (definition.textRegion === undefined || !supportsAutoHeight(definition)) {
 		return { height: 0, heightIsDrawn: false };
 	}
@@ -220,6 +216,7 @@ const resolveDrawnHeight = (
 		isTextVerticalBasis(body.textVerticalBasis)
 			? body.textVerticalBasis
 			: undefined,
+		resolveAutoHeightPaddingEm(definition),
 	);
 	return derivedHeight === null
 		? null
@@ -337,11 +334,13 @@ const diagnoseDecorationOverlap = (
  * somewhere Japanese typesetting allows. One diagnostic however many lines
  * offend: they are all the same remark about the same text, and the author fixes
  * them by rewriting or resizing once.
+ *
+ * @param wrapWidth - Width of the content box the lines were wrapped at, or null for text nothing wraps, whose breaks are the author's newlines alone
  */
 const diagnoseObjectTextLineStarts = (
 	object: ObjectDoc,
 	text: RichText,
-	box: Rect,
+	wrapWidth: number | null,
 	font: TextMeasureFont,
 	lines: readonly VisualLine[],
 ): Diagnostic[] => {
@@ -349,32 +348,152 @@ const diagnoseObjectTextLineStarts = (
 	if (prohibitions.length === 0) {
 		return [];
 	}
+	const wrapping =
+		wrapWidth === null
+			? "nothing wraps it"
+			: `content box ${round(wrapWidth)}px wide`;
 	return [
 		{
 			severity: "warning",
 			objectId: object.id,
-			message: `text in ${object.type} breaks a line before a character Japanese typesetting keeps off a line head: ${describeLineStartProhibitions(prohibitions)} (content box ${round(box.width)}px wide, font ${font.fontSize}px)`,
+			message: `text in ${object.type} breaks a line before a character Japanese typesetting keeps off a line head: ${describeLineStartProhibitions(prohibitions)} (${wrapping}, font ${font.fontSize}px)`,
 		},
 	];
 };
 
 /**
- * One warning per `"source"` type with text in the document, naming its objects,
- * so a caller does not read the silence of {@link diagnoseObjectText} as "fits".
- * The body is laid out by the shape's own renderer (Markdown as HTML), which the
- * shared typesetting cannot reproduce, so only the drawn canvas can tell.
+ * A `"source"` body as the drawn canvas measured it, the numbers
+ * {@link diagnoseDoc} words its finding from. The shape a browser's
+ * `measure.textSlot` answers with, cut to what the finding reads.
+ */
+export type MeasuredSourceText = {
+	/** The canvas's own verdict, its tolerance applied: it alone decides whether an error is reported, the sizes only word it. */
+	isOverflowing: boolean;
+	/** Size the laid-out body takes, padding included, in the shape's local px. */
+	textSize: Dimensions;
+	/** Size of the region the body is drawn in, in the shape's local px. */
+	regionSize: Dimensions;
+};
+
+/** What {@link diagnoseDoc} takes beyond the document. */
+export type DiagnoseDocOptions = {
+	/**
+	 * `"source"` bodies already measured as drawn, keyed by object id (the ids
+	 * {@link listSourceTextObjects} lists). Each one is reported from its
+	 * measurement and drops out of the unchecked warning; an id missing here
+	 * stays in it, and an id of anything else is ignored.
+	 */
+	measuredSourceText?: ReadonlyMap<string, MeasuredSourceText>;
+};
+
+/** Whether the object holds a `"source"` body with any text in it. */
+const isSourceTextObject = (object: ObjectDoc): boolean => {
+	const definition = standardObjectDocDefinitions.get(object.type);
+	const text = (object as TextBodyDoc).text;
+	return (
+		definition?.features.text === "source" &&
+		text !== undefined &&
+		!isEmptyRichText(text)
+	);
+};
+
+/**
+ * The objects whose body only a drawn canvas can measure: every object, group
+ * children included, of a `features.text: "source"` type (Markdown) holding
+ * text. What a host measures on screen to fill
+ * {@link DiagnoseDocOptions.measuredSourceText}.
+ *
+ * @param doc - A parsed document, as `validateDoc` returns
+ * @returns The objects in document order (a group before its children); empty when the document holds no such text
+ */
+export const listSourceTextObjects = (doc: CanvasDoc): ObjectDoc[] =>
+	flattenObjects(doc.root).filter(isSourceTextObject);
+
+/**
+ * What a measured `"source"` body is short of, naming only the axes that
+ * overflow (both when neither does by the sizes alone).
+ */
+const describeSourceTextShortfall = ({
+	textSize,
+	regionSize,
+}: MeasuredSourceText): string => {
+	const isWidthShort = textSize.width > regionSize.width;
+	const isHeightShort = textSize.height > regionSize.height;
+	if (isHeightShort && !isWidthShort) {
+		return `needs ${round(textSize.height)}px of height but the region is ${round(regionSize.height)}px tall`;
+	}
+	if (isWidthShort && !isHeightShort) {
+		return `needs ${round(textSize.width)}px of width but the region is ${round(regionSize.width)}px wide`;
+	}
+	return `needs ${round(textSize.width)}x${round(textSize.height)}px but the region is ${round(regionSize.width)}x${round(regionSize.height)}px`;
+};
+
+/**
+ * The finding about a `"source"` body measured as drawn, empty when it fits or
+ * was not measured.
+ */
+const diagnoseMeasuredSourceText = (
+	object: ObjectDoc,
+	measuredSourceText: ReadonlyMap<string, MeasuredSourceText> | undefined,
+): Diagnostic[] => {
+	const measurement = measuredSourceText?.get(object.id);
+	if (
+		measurement === undefined ||
+		!measurement.isOverflowing ||
+		!isSourceTextObject(object)
+	) {
+		return [];
+	}
+	const body = object as TextBodyDoc;
+	const size =
+		typeof body.width === "number" && typeof body.height === "number"
+			? ` ${body.width}x${body.height}`
+			: "";
+	return [
+		{
+			severity: "error",
+			objectId: object.id,
+			message: `text overflows ${object.type}${size}: the rendered body ${describeSourceTextShortfall(measurement)} (measured as drawn on the open canvas)`,
+		},
+	];
+};
+
+/**
+ * {@link diagnoseObjectTextLineStarts} for a body nothing wraps — a `text` in its
+ * label layout, a caption (`features.text: "label"` / `"innerLabel"`), a label its type hangs
+ * outside the box — laid out as authored, so the lines it looks at open after the
+ * author's own newlines (`calcLabelTextBoxSize` sizes a caption the same way,
+ * with no width to wrap at).
+ */
+const diagnoseUnwrappedTextLineStarts = (
+	object: ObjectDoc,
+	text: RichText,
+	font: TextMeasureFont,
+): Diagnostic[] =>
+	diagnoseObjectTextLineStarts(
+		object,
+		text,
+		null,
+		font,
+		layoutTextLines(text, font),
+	);
+
+/**
+ * One warning per `"source"` type with text in the document that went
+ * unmeasured, naming its objects, so a caller does not read the silence of
+ * {@link diagnoseObjectText} as "fits". The body is laid out by the shape's own
+ * renderer (Markdown as HTML), which the shared typesetting cannot reproduce, so
+ * only the drawn canvas can tell.
  */
 const diagnoseUncheckedSourceText = (
 	objects: readonly ObjectDoc[],
+	measuredSourceText: ReadonlyMap<string, MeasuredSourceText> | undefined,
 ): Diagnostic[] => {
 	const idsByType = new Map<string, string[]>();
 	for (const object of objects) {
-		const definition = standardObjectDocDefinitions.get(object.type);
-		const text = (object as TextBodyDoc).text;
 		if (
-			definition?.features.text !== "source" ||
-			text === undefined ||
-			richTextToPlain(text) === ""
+			!isSourceTextObject(object) ||
+			measuredSourceText?.has(object.id) === true
 		) {
 			continue;
 		}
@@ -390,35 +509,40 @@ const diagnoseUncheckedSourceText = (
 
 /**
  * Every finding about one object's text, empty when it fits and breaks well.
- * Only a `"body"` type is measured: a `"source"` body is drawn by the shape's own
- * renderer rather than by the shared typesetting these metrics come from, and a
- * `"slots"` type holds no single body to place against the shape.
+ * Only a `"body"` type and a caption (`"label"` / `"innerLabel"`, isCaptionText) are measured: a `"source"` body is drawn by
+ * the shape's own renderer rather than by the shared typesetting these metrics
+ * come from, and a `"slots"` type holds no single body to place against the
+ * shape. A caption is sized from its own text, so it cannot overflow
+ * and is only looked at for where its lines start.
  */
 const diagnoseObjectText = (object: ObjectDoc): Diagnostic[] => {
 	const definition = standardObjectDocDefinitions.get(object.type);
-	if (definition?.features.text !== "body") {
+	const textType = definition?.features.text;
+	if (
+		definition === undefined ||
+		(textType !== "body" && !isCaptionText(textType))
+	) {
 		return [];
 	}
 	const body = object as TextBodyDoc;
 	const text = body.text;
-	if (text === undefined || richTextToPlain(text) === "") {
+	if (text === undefined || isEmptyRichText(text)) {
 		return [];
-	}
-	const boxWidth = resolveWrapBoxWidth(body, definition);
-	if (boxWidth === null) {
-		return [];
-	}
-	if (definition.textRegion === undefined) {
-		return [
-			{
-				severity: "warning",
-				objectId: object.id,
-				message: `${object.type} declares no text region, so its text is not checked against the shape (ObjectDocDefinition.textRegion)`,
-			},
-		];
 	}
 	const typeDefaults = resolveBodyStyleDefaults(definition);
 	const font = resolveBodyFont(body, typeDefaults);
+	if (isCaptionText(textType)) {
+		return diagnoseUnwrappedTextLineStarts(object, text, font);
+	}
+	const boxWidth = resolveWrapBoxWidth(body, definition);
+	if (boxWidth === null) {
+		// A `text` in its label layout is drawn at whatever width it comes to. The
+		// other ways to have no wrap width (an ellipse storing no width) are not a
+		// layout that leaves the text unwrapped, and are passed over.
+		return object.type === "text" && body.textLayout !== "block"
+			? diagnoseUnwrappedTextLineStarts(object, text, font)
+			: [];
+	}
 	const drawnHeight = resolveDrawnHeight(
 		body,
 		definition,
@@ -465,7 +589,7 @@ const diagnoseObjectText = (object: ObjectDoc): Diagnostic[] => {
 					resolveBodyVerticalAlign(body, typeDefaults),
 				)
 			: []),
-		...diagnoseObjectTextLineStarts(object, text, box, font, lines),
+		...diagnoseObjectTextLineStarts(object, text, box.width, font, lines),
 	];
 };
 
@@ -497,8 +621,8 @@ const diagnoseDeclaredOverflow = (object: ObjectDoc): Diagnostic[] => {
  * every op working off one — reporting bounds, aligning, distributing, finding
  * overlaps — passes it over.
  *
- * A warning rather than an error, and reported the same way a missing text region
- * is: the document is sound, and the gap is in the shape set.
+ * A warning rather than an error: the document is sound, and the gap is in the
+ * shape set.
  */
 const diagnoseObjectBounds = (object: ObjectDoc): Diagnostic[] => {
 	const definition = standardObjectDocDefinitions.get(object.type);
@@ -563,7 +687,7 @@ const diagnoseConnectorLabelLineStarts = (
 			objectId: connector.id,
 			// A label only reaches here by carrying a break, so the breaks are shown
 			// rather than taken — a diagnostic message is one line.
-			message: `label "${label.text.replace(/\n/g, "\\n")}" breaks a line before a character Japanese typesetting keeps off a line head: ${describeLineStartProhibitions(prohibitions)} (font ${label.font.fontSize}px)`,
+			message: `label "${richTextToPlain(label.text).replace(/\n/g, "\\n")}" breaks a line before a character Japanese typesetting keeps off a line head: ${describeLineStartProhibitions(prohibitions)} (font ${label.font.fontSize}px)`,
 		},
 	];
 };
@@ -622,10 +746,57 @@ const diagnoseConnectorConnectPoints = (
 			{
 				severity: "warning",
 				objectId: connector.id,
-				message: `the ${end} end names connect point "${connectPointId}", which ${ownerId} (${owner.type}) does not offer, so it is drawn at the center of ${ownerId}: ${cause}; re-anchor it with update_connector`,
+				message: `the ${end} end names connect point "${connectPointId}", which ${ownerId} (${owner.type}) does not offer, so it is drawn at the center of ${ownerId}: ${cause}; re-anchor it with update_connectors`,
 			},
 		];
 	});
+};
+
+/** How each end a head sits on is named in a finding: a connector's by the object it leaves or enters, a polyline's by its point. */
+const ARROW_END_NAMES = {
+	connector: { startArrow: "source end", endArrow: "target end" },
+	polyline: { startArrow: "first point", endArrow: "last point" },
+} as const;
+
+/**
+ * The findings about a connector's or a polyline's arrowheads drawn over the
+ * line's first bend from their end, one per such head
+ * ({@link import("./arrowHeadBends").findArrowHeadsOverBends}); empty for any
+ * other object.
+ *
+ * A warning rather than an error: the line is all there, only its head points
+ * off it. The fix named is the bend's position, never redrawing the route —
+ * `route_connectors` shortens an end segment in a narrow gap itself, so it can
+ * be what put the bend there.
+ */
+const diagnoseArrowHeadBends = (
+	object: ObjectDoc,
+	objectsById: ReadonlyMap<string, ObjectDoc>,
+): Diagnostic[] =>
+	findArrowHeadsOverBends(object, objectsById).map(
+		({ end, arrow, bendDistance, headLength }) => {
+			const isConnector = object.type === "connector";
+			const endName =
+				ARROW_END_NAMES[isConnector ? "connector" : "polyline"][end];
+			const headText = headLength.toFixed(1);
+			const fix = isConnector
+				? `move that bend at least ${headText}px from the end (update_connectors), or move the shapes further apart`
+				: `move that bend at least ${headText}px from the end`;
+			return {
+				severity: "warning",
+				objectId: object.id,
+				message: `${end} (${arrow}) is drawn ${headText}px back along the line, but the line bends ${bendDistance.toFixed(1)}px from its ${endName}, so the arrowhead covers the bend: ${fix}`,
+			};
+		},
+	);
+
+/** The finding a whole-document check keyed to this object, as a list to spread. */
+const readFinding = (
+	findings: ReadonlyMap<ObjectDoc, Diagnostic>,
+	object: ObjectDoc,
+): Diagnostic[] => {
+	const finding = findings.get(object);
+	return finding === undefined ? [] : [finding];
 };
 
 /**
@@ -648,7 +819,9 @@ const diagnoseConnectorConnectPoints = (
  * — is a warning, one per text however many of its lines offend. The canvas
  * breaks lines the way the browser does and the browser applies no such rule, so
  * this is an appearance the author changes in the wording or the width rather
- * than a fault the drawing could fix.
+ * than a fault the drawing could fix. Text nothing wraps — a `text` in its label
+ * layout, a label its type hangs outside the box — is looked at too, laid out as
+ * authored, so the lines are the ones the author's newlines open.
  *
  * A body placed on the shape's whole height (`textVerticalBasis: "frame"`) is
  * additionally checked against the region its type declares: a block reaching
@@ -665,42 +838,73 @@ const diagnoseConnectorConnectPoints = (
  * ER entity no longer has — is drawn at the owner's center, and is a warning
  * ({@link diagnoseConnectorConnectPoints}).
  *
+ * An arrowhead longer than the stretch of line it is drawn along — a connector's
+ * or a polyline's end segment shorter than the head before the line bends — is
+ * drawn across the bend and points off the line, and is a warning
+ * ({@link diagnoseArrowHeadBends}). Passed over are a connector the canvas routes
+ * itself (one with no stored `points`), an end on a connect point its owner's
+ * type declares, and an end that cannot be resolved from the document alone (an
+ * owner missing or outside the shipped set).
+ *
+ * What a reader cannot see as drawn is a warning too: an svg whose markup
+ * refers to an id an svg drawn before it also defines, the two sharing one page
+ * ({@link import("./svgIdCollisions").diagnoseSvgIdCollisions}). Whether an
+ * image's file is there is a matter of the disk rather than the document, and is
+ * `diagnoseImageSources` in `./file`.
+ *
+ * Text in a font stack naming no family the canvas ships — or none installed
+ * here, the default family's included — is measured by estimate, so every
+ * finding above is approximate for it; each such stack is named in one
+ * document-wide warning ({@link import("./unmeasuredFonts").diagnoseUnmeasuredFonts}).
+ *
  * Only text that cannot be read where it is drawn is reported as an error.
  * Spacing, aspect ratio and the other matters of style are deliberately left out:
  * the errors answer "would a reader see the text cut off", which is a fact about
  * the document rather than a matter of taste.
  *
- * Objects the check passes over: types whose text the box does not hold (a label
- * drawn outside the outline, a `record`'s text-sized bands, a shape with no
- * text), objects with no text, text nothing wraps (a `text` in its label layout,
- * whose box is measured from the text itself) and types outside the shipped set.
- * The overflow check additionally passes over an object with no stored `height`,
+ * Objects the text checks pass over: types whose text the box does not hold (a
+ * caption (`features.text: "label"` / `"innerLabel"`) sized from its own text — whose line heads
+ * are still looked at — a `record`'s text-sized bands, a shape with no text), objects with no text, a
+ * shape storing no width to wrap at (an `ellipse`), and types outside the
+ * shipped set. Text nothing wraps (a `text` in its label layout and a
+ * caption (`"label"` / `"innerLabel"`), whose boxes are measured from the text
+ * itself) cannot overflow, and only its line heads are looked at. The overflow check additionally passes over an object with no stored `height`,
  * which is sized from its text on every read — but where its lines fall is still
- * looked at, the width being the author's. A shipped type that holds text but
- * declares no region is reported as a warning rather than passed over silently —
- * nothing measures it, and that is a gap in the shape set rather than a fact
- * about the document. A `geometry: "point"` object whose type declares no size is
- * reported for the same reason ({@link diagnoseObjectBounds}): nothing can
- * measure a box the type never stated. A type whose body is source its own
- * renderer lays out (`features.text: "source"`, Markdown) is not measured
- * either, and the objects of it holding text are named in one document-wide
- * warning per type, after the per-object findings.
+ * looked at, the width being the author's. A `geometry: "point"` object whose
+ * type declares no size is reported as a warning ({@link diagnoseObjectBounds}):
+ * nothing can measure a box the type never stated, and that is a gap in the
+ * shape set rather than a fact about the document. A type whose body is source its own
+ * renderer lays out (`features.text: "source"`, Markdown) is not measured here
+ * either: a body the caller measured on a drawn canvas
+ * (`options.measuredSourceText`) is judged from that measurement, and the rest
+ * of that type's objects holding text are named in one document-wide warning
+ * per type, after the per-object findings and before the font warnings.
  *
  * @param doc - A parsed document, as `validateDoc` returns; group children are checked along with the objects at the root
- * @returns One error per overflowing object and per message a type's declared overflow check returns, in document order, plus a warning per text whose lines start where typesetting forbids, per frame-placed body reaching outside its type's declared region, per connector whose label does not fit between its shapes, per connector end naming a connect point its owner does not offer, per object of a text-bearing type that declares no region, per point-geometry object whose type declares no size, and per `"source"` type whose text went unmeasured (no `objectId`; its objects are listed in the message); empty when everything fits
+ * @param options - Omitted, every `"source"` body is left unchecked; see {@link DiagnoseDocOptions}
+ * @returns One error per overflowing object (a measured `"source"` body included) and per message a type's declared overflow check returns, in document order, plus a warning per text whose lines start where typesetting forbids, per frame-placed body reaching outside its type's declared region, per connector whose label does not fit between its shapes, per connector end naming a connect point its owner does not offer, per arrowhead drawn over its line's first bend, per point-geometry object whose type declares no size, and per svg referring to an id an earlier svg defines — all of these on their object, in document order — then per `"source"` type with text left unmeasured and per font stack measured by estimate (none of these with an `objectId`; the objects are listed in the message); empty when everything fits
  */
-export const diagnoseDoc = (doc: CanvasDoc): Diagnostic[] => {
+export const diagnoseDoc = (
+	doc: CanvasDoc,
+	options: DiagnoseDocOptions = {},
+): Diagnostic[] => {
+	const { measuredSourceText } = options;
 	const objects = flattenObjects(doc.root);
 	const objectsById = indexObjectsById(objects);
+	const svgIdCollisions = diagnoseSvgIdCollisions(objects);
 	return [
 		...objects.flatMap((object) => [
 			...diagnoseObjectText(object),
+			...diagnoseMeasuredSourceText(object, measuredSourceText),
 			...diagnoseDeclaredOverflow(object),
 			...diagnoseObjectBounds(object),
 			...diagnoseConnectorLabel(object, objectsById),
 			...diagnoseConnectorLabelLineStarts(object),
 			...diagnoseConnectorConnectPoints(object, objectsById),
+			...diagnoseArrowHeadBends(object, objectsById),
+			...readFinding(svgIdCollisions, object),
 		]),
-		...diagnoseUncheckedSourceText(objects),
+		...diagnoseUncheckedSourceText(objects, measuredSourceText),
+		...diagnoseUnmeasuredFonts(objects),
 	];
 };

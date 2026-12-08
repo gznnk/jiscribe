@@ -14,6 +14,8 @@ describe("resetUiState", () => {
 			contextMenuPosition: null,
 			objectMenuOpenId: null,
 			stencilLibraryOpenCategory: null,
+			isOtherShapesPopoverOpen: false,
+			pendingBusyCommandId: null,
 			multiSelectGroup: null,
 			mode: { kind: "normal" },
 			lastDuplicate: null,

@@ -1,6 +1,100 @@
 {
+	"LabelBoxShapeDoc": {
+		"description": "Shared structure of the box shapes whose text is a caption sized from the text itself rather than laid out inside the box, placed where the shape puts it — below the box unless the shape's own description says otherwise (the pictograms, the icon sets, the flowchart markers; a group marker's label sits beyond its tip): rect geometry plus the Stroke / Fill / Text / Transform styles, with no `verticalAlign` (the label's box is sized from its text, leaving nothing to align it within) and with `labelFill`, the color painted behind the label. Each concrete shape def pins `type` with a const.",
+		"type": "object",
+		"required": ["id", "type", "x", "y", "width", "height"],
+		"additionalProperties": false,
+		"properties": {
+			"id": {
+				"description": "Unique identifier.",
+				"type": "string"
+			},
+			"type": {
+				"type": "string"
+			},
+			"meta": {
+				"$ref": "#/$defs/MetaDoc"
+			},
+			"x": {
+				"description": "Left-edge X coordinate of the bounding box.",
+				"type": "number"
+			},
+			"y": {
+				"description": "Top-edge Y coordinate of the bounding box.",
+				"type": "number"
+			},
+			"width": {
+				"description": "Bounding-box width in pixels.",
+				"type": "number",
+				"minimum": 0
+			},
+			"height": {
+				"description": "Bounding-box height in pixels.",
+				"type": "number",
+				"minimum": 0
+			},
+			"stroke": {
+				"$ref": "#/$defs/StrokeStyle/properties/stroke"
+			},
+			"strokeWidth": {
+				"$ref": "#/$defs/StrokeStyle/properties/strokeWidth"
+			},
+			"strokeDashType": {
+				"$ref": "#/$defs/StrokeStyle/properties/strokeDashType"
+			},
+			"strokeOpacity": {
+				"$ref": "#/$defs/StrokeStyle/properties/strokeOpacity"
+			},
+			"fill": {
+				"$ref": "#/$defs/FillStyle/properties/fill"
+			},
+			"fillOpacity": {
+				"$ref": "#/$defs/FillStyle/properties/fillOpacity"
+			},
+			"text": {
+				"$ref": "#/$defs/TextStyle/properties/text"
+			},
+			"textAlign": {
+				"$ref": "#/$defs/TextStyle/properties/textAlign"
+			},
+			"fontColor": {
+				"$ref": "#/$defs/TextStyle/properties/fontColor"
+			},
+			"fontSize": {
+				"$ref": "#/$defs/TextStyle/properties/fontSize"
+			},
+			"fontFamily": {
+				"$ref": "#/$defs/TextStyle/properties/fontFamily"
+			},
+			"fontWeight": {
+				"$ref": "#/$defs/TextStyle/properties/fontWeight"
+			},
+			"fontStyle": {
+				"$ref": "#/$defs/TextStyle/properties/fontStyle"
+			},
+			"textDecoration": {
+				"$ref": "#/$defs/TextStyle/properties/textDecoration"
+			},
+			"rotation": {
+				"$ref": "#/$defs/TransformStyle/properties/rotation"
+			},
+			"flipX": {
+				"$ref": "#/$defs/TransformStyle/properties/flipX"
+			},
+			"flipY": {
+				"$ref": "#/$defs/TransformStyle/properties/flipY"
+			},
+			"lockAspectRatio": {
+				"$ref": "#/$defs/TransformStyle/properties/lockAspectRatio"
+			},
+			"labelFill": {
+				"description": "Background painted behind the caption, as a CSS color string, or \"auto\" to knock out what lies behind the label (connectors running under it) in what is under it: the page's color (the document's opaque `background`, else the theme's canvas color), with the fill of any frame the label's center lies in (a container, an AWS group) over the whole box. Set \"transparent\" to let what lies behind show through.",
+				"type": "string"
+			}
+		}
+	},
 	"MarkdownDoc": {
-		"description": "A card whose text is Markdown source, rendered as HTML on the canvas. Use it for notes, specs, summaries, and any block of prose that needs headings, lists, tables, code fences, or math ($...$ inline, $$...$$ block) — a rect CANNOT do this, its text is always plain. Same rect-based geometry (x/y/width/height) as RectDoc. Write the body as ordinary Markdown in `text` (a plain string, never runs), using \"\\n\" for line breaks; emphasis is the Markdown's own (`**bold**`), so the card has NO fontWeight / fontStyle / textDecoration and its typography sets the whole document's ground. Defaults suit a document: 300x200, left/top aligned, and a theme-following fill so the card reads as a page. Image export flattens the rendering to plain text, so do not rely on it for exported diagrams.",
+		"description": "A card whose text is Markdown source, rendered as HTML on the canvas. Use it for notes, specs, summaries, and any block of prose that needs headings, lists, tables, code fences, or math ($...$ inline, $$...$$ block) — a rect CANNOT do this, its text is always plain. Same rect-based geometry (x/y/width/height) as RectDoc. Write the body as ordinary Markdown in `text` (a plain string, never runs), using \"\\n\" for line breaks; emphasis is the Markdown's own (`**bold**`), so the card has NO fontWeight / fontStyle / textDecoration and its typography sets the whole document's ground. Defaults suit a document: 300x200, left/top aligned, and a theme-following fill so the card reads as a page. A PNG export draws it rendered, but an SVG export flattens it to plain text, so do not rely on it for diagrams exported as SVG.",
 		"type": "object",
 		"required": ["id", "type", "x", "y", "width", "height"],
 		"additionalProperties": false,
@@ -1062,6 +1156,10 @@
 				"description": "Arrow at the end point.",
 				"$ref": "#/$defs/ArrowType"
 			},
+			"arrowScale": {
+				"description": "Factor on both arrowheads' size: each head is drawn 9 × strokeWidth × arrowScale px, its outline staying at strokeWidth down to arrowScale 0.5 and thinning with the head below it.",
+				"type": "number"
+			},
 			"stroke": {
 				"$ref": "#/$defs/StrokeStyle/properties/stroke"
 			},
@@ -1141,15 +1239,16 @@
 				"$ref": "#/$defs/MetaDoc"
 			},
 			"children": {
-				"description": "Child objects inside this group. Connectors are top-level only and not allowed here. A group must contain at least one child.",
+				"description": "Child objects inside this group, at least two. Connectors are top-level only and not allowed here.",
 				"type": "array",
-				"minItems": 1,
+				"minItems": 2,
 				"items": {
 					"$ref": "#/$defs/GroupChildDoc"
 				}
 			},
 			"rotation": {
-				"$ref": "#/$defs/TransformStyle/properties/rotation"
+				"$ref": "#/$defs/TransformStyle/properties/rotation",
+				"description": "Angle of the group's frame in degrees (clockwise). Default: 0. It records how the frame is turned and is not applied to the children: each child's own position and rotation are where it is drawn."
 			},
 			"flipX": {
 				"$ref": "#/$defs/TransformStyle/properties/flipX"
@@ -1290,7 +1389,7 @@
 				"$ref": "#/$defs/MetaDoc"
 			},
 			"points": {
-				"description": "Ordered list of the route's vertices from source to target, in world coordinates - the corners the line bends at. Endpoint coordinates are NOT included; they are defined by source/target and resolved dynamically. Empty (the normal case) lets the engine route the whole path. Non-empty, these points ARE the path: under the default \"orthogonal\" shape consecutive points must share x or y, and the first/last must share the axis its endpoint is left on, because nothing straightens or re-routes them. When a connected shape moves, only the vertex next to each endpoint slides along, so the segment touching that endpoint stays axis-aligned; an editor operation writes that slid position back into this list when it commits, so a stored list read back always matches what is drawn. Nothing else re-routes, so a route pinned by vertices survives a big layout change as a detour. Use vertices only when a specific route matters.",
+				"description": "Ordered list of the route's vertices from source to target, in world coordinates - the corners the line bends at. Endpoint coordinates are NOT included; they are defined by source/target and resolved dynamically. Empty (the normal case) lets the engine route the whole path. Non-empty, these points ARE the path: under the default \"orthogonal\" shape (and \"orthogonalRounded\") consecutive points must share x or y, and the first/last must share the axis its endpoint is left on, because nothing straightens or re-routes them; under \"curved\" the curve passes through each of them. When a connected shape moves, only the vertex next to each endpoint slides along, so the segment touching that endpoint stays axis-aligned; an editor operation writes that slid position back into this list when it commits, so a stored list read back always matches what is drawn. Nothing else re-routes, so a route pinned by vertices survives a big layout change as a detour. Use vertices only when a specific route matters.",
 				"type": "array",
 				"items": {
 					"$ref": "#/$defs/Point"
@@ -1298,9 +1397,15 @@
 				"default": []
 			},
 			"routing": {
-				"description": "Shape of the connector's segments. \"orthogonal\" keeps every segment axis-aligned, so the line bends only at right angles. \"straight\" lets segments run at any angle: a single direct line, or a polyline through the \"points\" vertices. Optional; omitting it means \"orthogonal\" (the default). This chooses the shape only - whether the path is engine-routed or authored is decided by \"points\".",
+				"description": "Shape of the connector's segments. \"orthogonal\" keeps every segment axis-aligned, so the line bends only at right angles. \"straight\" lets segments run at any angle: a single direct line, or a polyline through the \"points\" vertices. \"orthogonalRounded\" and \"straightRounded\" take the same path as \"orthogonal\" and \"straight\" with the corners drawn rounded; the vertices and \"points\" mean the same. \"curved\" draws a smooth curve: each end attached to a side or a connect point leaves square to it, a center or unattached end heads for the next point, and the curve passes through every \"points\" vertex. Rerouting a \"curved\" connector (layout, reroute) keeps it curved and clears \"points\"; a connector that loops back to its own shape is drawn as a rounded rectangular loop. Optional; omitting it means \"orthogonal\" (the default). This chooses the shape only - whether the path is engine-routed or authored is decided by \"points\".",
 				"type": "string",
-				"enum": ["straight", "orthogonal"]
+				"enum": [
+					"straight",
+					"straightRounded",
+					"orthogonal",
+					"orthogonalRounded",
+					"curved"
+				]
 			},
 			"source": {
 				"description": "Where the connector starts.",
@@ -1318,6 +1423,10 @@
 				"description": "Arrow at the end point.",
 				"$ref": "#/$defs/ArrowType"
 			},
+			"arrowScale": {
+				"description": "Factor on both arrowheads' size: each head is drawn 9 × strokeWidth × arrowScale px, its outline staying at strokeWidth down to arrowScale 0.5 and thinning with the head below it.",
+				"type": "number"
+			},
 			"stroke": {
 				"$ref": "#/$defs/StrokeStyle/properties/stroke"
 			},
@@ -1331,14 +1440,25 @@
 				"$ref": "#/$defs/StrokeStyle/properties/strokeOpacity"
 			},
 			"label": {
-				"description": "Optional text annotation drawn on the connector (an edge label such as \"Yes\"/\"No\"). A connector has NO top-level text; put the label here. Omit it for no label. Typography is a SUBSET of the shape text vocabulary: only fontColor, fontFamily, fontSize, and fontWeight apply. A label is always plain text — for Markdown use a separate object of type \"markdown\". It has NO textAlign or verticalAlign — do not add those keys here. It is always drawn horizontally, centered on its anchor point on the path: a rotated or diagonal connector does not tilt it.",
+				"description": "Optional text annotation drawn on the connector (an edge label such as \"Yes\"/\"No\"). A connector has NO top-level text; put the label here. Omit it for no label. Typography is the shape text vocabulary less verticalAlign: fontColor, fontFamily, fontSize, fontWeight, fontStyle, textDecoration and textAlign (how the lines line up inside the box). It has NO verticalAlign — do not add that key here. Like a shape's text, part of the label may be styled on its own with runs. A label is never Markdown — for Markdown use a separate object of type \"markdown\". It is always drawn horizontally, centered on its anchor point on the path: a rotated or diagonal connector does not tilt it.",
 				"type": "object",
 				"required": ["text"],
 				"additionalProperties": false,
 				"properties": {
 					"text": {
-						"description": "Label text. Plain text only (no markdown). Multiple lines are allowed with \"\\n\".",
-						"type": "string"
+						"description": "Label text, no Markdown. Multiple lines are allowed with \"\\n\". Write a plain string unless part of the label has to be drawn differently; the array of runs is only for that (a bold word, a phrase in red), and the runs are concatenated in order to form the text.",
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "array",
+								"items": {
+									"$ref": "#/$defs/TextRun"
+								},
+								"minItems": 1
+							}
+						]
 					},
 					"position": {
 						"description": "Where the label sits along the path, as a fraction of the path length from source (0) to target (1). Optional; defaults to 0.5 (midpoint).",
@@ -1362,8 +1482,17 @@
 					"fontWeight": {
 						"$ref": "#/$defs/TextStyle/properties/fontWeight"
 					},
+					"fontStyle": {
+						"$ref": "#/$defs/TextStyle/properties/fontStyle"
+					},
+					"textDecoration": {
+						"$ref": "#/$defs/TextStyle/properties/textDecoration"
+					},
+					"textAlign": {
+						"$ref": "#/$defs/TextStyle/properties/textAlign"
+					},
 					"fill": {
-						"description": "Label background color (CSS color, or \"auto\"). Omitted/\"auto\" uses the canvas background to mask the line behind the label (knockout). Use \"transparent\" to let the line show through.",
+						"description": "Label background color (CSS color, or \"auto\"). Omitted/\"auto\" uses the document's background when it is opaque, otherwise the theme's canvas colour, with the fill of any frame the label's center lies in (a container, an AWS group) over the whole box, to mask the line behind the label (knockout). Use \"transparent\" to let the line show through.",
 						"$ref": "#/$defs/FillStyle/properties/fill"
 					},
 					"stroke": {

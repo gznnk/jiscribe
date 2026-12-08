@@ -140,7 +140,9 @@ export type AiHandleControl = {
 	 * to its target end.
 	 *
 	 * @param id - The id of the connector to trace
-	 * @returns The vertices of the ends and the corners; null when there is no
+	 * @returns The ends and the corners between them — for a curved connector,
+	 *   points along its curve instead (see CanvasHandle's measure.connectorPath);
+	 *   null when there is no
 	 *   such id, when it is not a connector, or when an end cannot be resolved
 	 *   (what it hangs on is gone)
 	 */
@@ -167,12 +169,6 @@ export type AiHandleControl = {
 	 *   tested one by one
 	 */
 	hitTest: (target: Point | Rect, tolerance?: number) => readonly string[];
-	/**
-	 * Turns the current canvas into an SVG string.
-	 *
-	 * @returns The SVG string; null while the canvas is not mounted. It is awaited because the image files an `<image>` draws are read into the document here
-	 */
-	toSvgString: () => Promise<string | null>;
 	/**
 	 * Reads what the user is doing to the canvas at this moment: whether a drag is
 	 * under way, which text is open for editing, whether a modal is open.

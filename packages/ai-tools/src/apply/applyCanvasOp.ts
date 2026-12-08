@@ -4,6 +4,8 @@
 // host (given the same object, Canvas never decides it has to sync).
 
 import {
+	type ConnectorRouteKeptReason,
+	ConnectorRouteKeptReasons,
 	DocOperationError,
 	type CanvasDoc,
 	type DocOps,
@@ -27,6 +29,18 @@ import type { CanvasOpHistory } from "./canvasOpHistory";
 import type { CanvasToolSet } from "../canvasToolSet";
 import { describeRectEdges, formatNumber, quoteIds } from "../resultText";
 import type { AiDocBridge } from "./docBridge";
+
+/** Why routeConnectors left a connector alone, as the result sentence says it */
+const KEPT_CONNECTOR_REASON_TEXTS: Record<ConnectorRouteKeptReason, string> = {
+	freeEnd: "an end attached to no shape",
+	selfLoop: "a self loop",
+	declaredConnectPoint: "an end on a connect point the shape declares",
+	containerEnd: "an end on a container shape the other end stands in or around",
+	transformedEnd: "an end on a rotated or flipped shape",
+	unmeasurableEnd: "an end on an object with no box of its own",
+	overlappingEnds: "the two ends' shapes overlap",
+	unroutable: "no way around the shapes between",
+};
 
 const describeCanvas = (doc: CanvasDoc): string => {
 	// The document's own fields ahead of root whatever order the file holds them
@@ -134,6 +148,12 @@ const emptiedGroupsNote = (droppedGroupIds: readonly string[]): string =>
 		? ""
 		: ` (${quoteIds(droppedGroupIds)} went with them: a group with nothing left in it is dropped)`;
 
+/** The note for groups left with one member, which were dissolved with that member taking their place */
+const dissolvedGroupsNote = (dissolvedGroupIds: readonly string[]): string =>
+	dissolvedGroupIds.length === 0
+		? ""
+		: ` (${quoteIds(dissolvedGroupIds)} dissolved: a group left with one member gives its place to that member)`;
+
 /** The note for an object already at the top or bottom of its siblings, where one reorder_objects placement would change nothing; empty otherwise */
 const zOrderPlaceNote = (index: number, total: number): string => {
 	if (index === total - 1) {
@@ -179,7 +199,7 @@ const applyDocRead = (
 		case "getObjectBounds": {
 			const bounds = docOps.getObjectBounds(doc, op.id);
 			return bounds === null
-				? `"${op.id}" has no box of its own to measure: a connector follows the objects it joins, a group holding nothing has nothing to measure, and an object of a type this build does not know is kept unread`
+				? `"${op.id}" has no box of its own to measure: a connector follows the objects it joins, and an object of a type this build does not know is kept unread`
 				: `"${op.id}" occupies ${describeRectEdges(bounds)}`;
 		}
 		case "getCombinedBounds": {
@@ -187,7 +207,7 @@ const applyDocRead = (
 			if (bounds === null) {
 				return op.ids === undefined
 					? "the canvas is empty, so there is nothing to measure"
-					: `nothing among ${quoteIds(op.ids)} has a box to measure: they are connectors, empty groups, or types this canvas cannot measure`;
+					: `nothing among ${quoteIds(op.ids)} has a box to measure: they are connectors or types this canvas cannot measure`;
 			}
 			return op.ids === undefined
 				? `the whole drawing occupies ${describeRectEdges(bounds)}`
@@ -258,14 +278,6 @@ const applyDocCreate = (
 	docOps: DocOps,
 ): DocCreateResult | null => {
 	switch (op.kind) {
-		case "addObject": {
-			const { kind: _kind, type, ...params } = op;
-			const newId = docOps.addObject(draftDoc, type, params);
-			return {
-				text: `added ${type} "${newId}" at (${params.x}, ${params.y})`,
-				createdIds: [newId],
-			};
-		}
 		case "addObjects": {
 			if (op.groupNewObjects === true && op.parentGroupId !== undefined) {
 				throw new DocOperationError(
@@ -284,7 +296,7 @@ const applyDocCreate = (
 				};
 			}
 			if (op.groupNewObjects === true) {
-				const groupId = docOps.groupObjects(draftDoc, addedIds);
+				const { groupId } = docOps.groupObjects(draftDoc, addedIds);
 				return {
 					text: `added ${addedIds.length} objects as group "${groupId}": ${added}`,
 					createdIds: [...addedIds, groupId],
@@ -293,16 +305,6 @@ const applyDocCreate = (
 			return {
 				text: `added ${addedIds.length} objects: ${added}`,
 				createdIds: addedIds,
-			};
-		}
-		case "connect": {
-			const { kind: _kind, ...params } = op;
-			const newId = docOps.connect(draftDoc, params);
-			const source = endpointLabel(params.sourceId, params.sourcePoint);
-			const target = endpointLabel(params.targetId, params.targetPoint);
-			return {
-				text: `connected ${source} → ${target} as "${newId}"`,
-				createdIds: [newId],
 			};
 		}
 		case "connectMany": {
@@ -320,9 +322,12 @@ const applyDocCreate = (
 			};
 		}
 		case "groupObjects": {
-			const groupId = docOps.groupObjects(draftDoc, op.ids);
+			const { groupId, dissolvedGroupIds } = docOps.groupObjects(
+				draftDoc,
+				op.ids,
+			);
 			return {
-				text: `grouped ${quoteIds(op.ids)} as "${groupId}"`,
+				text: `grouped ${quoteIds(op.ids)} as "${groupId}"${dissolvedGroupsNote(dissolvedGroupIds)}`,
 				createdIds: [groupId],
 			};
 		}
@@ -344,19 +349,13 @@ const applyDocChange = (
 ): string => {
 	switch (op.kind) {
 		case "deleteObjects": {
-			const { deletedIds, cascadedIds } = docOps.deleteObjects(
-				draftDoc,
-				op.ids,
-			);
+			const { deletedIds, cascadedIds, dissolvedGroupIds } =
+				docOps.deleteObjects(draftDoc, op.ids);
 			const cascadeNote =
 				cascadedIds.length === 0
 					? ""
 					: ` (${quoteIds(cascadedIds)} went with them: a connector loses its endpoint, a group its last child)`;
-			return `deleted ${quoteIds(deletedIds)}${cascadeNote}`;
-		}
-		case "setPosition": {
-			docOps.setPosition(draftDoc, op.id, { x: op.x, y: op.y });
-			return `moved "${op.id}" to (${op.x ?? "unchanged"}, ${op.y ?? "unchanged"})`;
+			return `deleted ${quoteIds(deletedIds)}${cascadeNote}${dissolvedGroupsNote(dissolvedGroupIds)}`;
 		}
 		case "setPositions": {
 			docOps.setPositions(draftDoc, op.entries);
@@ -372,19 +371,15 @@ const applyDocChange = (
 			docOps.translateObjects(draftDoc, op.ids, op.deltaX, op.deltaY);
 			return `moved ${quoteIds(op.ids)} by (${op.deltaX}, ${op.deltaY})`;
 		}
-		case "resizeObject": {
-			docOps.resizeObject(draftDoc, op.id, {
-				width: op.width,
-				height: op.height,
-			});
-			return `resized "${op.id}" to ${op.width ?? "unchanged"} x ${op.height ?? "unchanged"}`;
-		}
 		case "resizeObjects": {
-			docOps.resizeObjects(draftDoc, op.ids, {
-				width: op.width,
-				height: op.height,
-			});
-			return `resized ${quoteIds(op.ids)} to ${op.width ?? "unchanged"} x ${op.height ?? "unchanged"} each`;
+			docOps.resizeObjects(draftDoc, op.entries);
+			const resized = op.entries
+				.map(
+					({ id, width, height }) =>
+						`"${id}" to ${width ?? "unchanged"} x ${height ?? "unchanged"}`,
+				)
+				.join(", ");
+			return `resized ${op.entries.length} object(s): ${resized}`;
 		}
 		case "setHeightMode": {
 			if (op.mode === "auto") {
@@ -417,10 +412,6 @@ const applyDocChange = (
 			return rotatedIds.length === 0
 				? `nothing turned: none of ${quoteIds(op.ids)} has a rotation of its own`
 				: `turned ${quoteIds(rotatedIds)} to ${op.rotation}°${ignoredNote}`;
-		}
-		case "setPoints": {
-			docOps.setPoints(draftDoc, op.id, op.points);
-			return `reshaped "${op.id}" to ${op.points.length} vertices`;
 		}
 		case "setPointsMany": {
 			docOps.setPointsMany(draftDoc, op.entries);
@@ -508,12 +499,6 @@ const applyDocChange = (
 				? `nothing to set on "${op.id}": every value was empty`
 				: `set ${written.join(" / ")} on "${op.id}"`;
 		}
-		case "setText": {
-			docOps.setText(draftDoc, op.id, op.text, op.slot);
-			return op.text === ""
-				? `cleared the text of "${op.id}"`
-				: `set the text of "${op.id}" to "${op.text}"`;
-		}
 		case "setTexts": {
 			docOps.setTexts(draftDoc, op.entries);
 			const written = op.entries
@@ -525,11 +510,6 @@ const applyDocChange = (
 				.join(", ");
 			return `set the text of ${op.entries.length} object(s): ${written}`;
 		}
-		case "setTextStyle": {
-			const { kind: _kind, id, ...params } = op;
-			docOps.setInlineTextStyle(draftDoc, id, params);
-			return `styled ${matchLabel(params.match, params.occurrence)} in ${textSlotLabel(id, params.slot)}`;
-		}
 		case "setTextStyles": {
 			docOps.setInlineTextStyles(draftDoc, op.entries);
 			const styled = op.entries
@@ -539,11 +519,6 @@ const applyDocChange = (
 				)
 				.join(", ");
 			return `styled ${op.entries.length} stretch(es) of text: ${styled}`;
-		}
-		case "updateConnector": {
-			const { kind: _kind, id, ...params } = op;
-			docOps.updateConnector(draftDoc, id, params);
-			return `updated connector "${id}"`;
 		}
 		case "updateConnectors": {
 			docOps.updateConnectors(draftDoc, op.entries);
@@ -558,9 +533,36 @@ const applyDocChange = (
 			docOps.distributeObjects(draftDoc, op.ids, op.axis, op.spacing);
 			return `distributed ${quoteIds(op.ids)} ${op.axis}ly`;
 		}
-		case "dissolveGroup": {
-			const releasedIds = docOps.dissolveGroup(draftDoc, op.id);
-			return `dissolved "${op.id}", releasing ${quoteIds(releasedIds)}`;
+		case "layoutObjects": {
+			const { kind: _kind, ids, ...params } = op;
+			const { nodeIds, connectorIds, restackedConnectorIds } =
+				docOps.layoutObjects(draftDoc, ids, params);
+			const laidOut =
+				connectorIds.length === 0
+					? `laid out ${quoteIds(nodeIds)} (no connectors between them)`
+					: `laid out ${quoteIds(nodeIds)}, re-anchoring ${quoteIds(connectorIds)}`;
+			return restackedConnectorIds.length === 0
+				? laidOut
+				: `${laidOut}; sent ${quoteIds(restackedConnectorIds)} back to just beneath the shape whose caption each runs under`;
+		}
+		case "routeConnectors": {
+			const { connectorIds, keptConnectorIdsByReason, restackedConnectorIds } =
+				docOps.routeConnectors(draftDoc, op.ids);
+			const routed =
+				connectorIds.length === 0
+					? "redrew no connector"
+					: `redrew ${quoteIds(connectorIds)}`;
+			const kept = ConnectorRouteKeptReasons.flatMap((reason) => {
+				const keptIds = keptConnectorIdsByReason[reason];
+				return keptIds === undefined
+					? []
+					: [`${quoteIds(keptIds)} (${KEPT_CONNECTOR_REASON_TEXTS[reason]})`];
+			});
+			const restacked =
+				restackedConnectorIds.length === 0
+					? ""
+					: `; sent ${quoteIds(restackedConnectorIds)} back to just beneath the shape whose caption each runs under`;
+			return `${routed}${kept.length === 0 ? "" : `; left as they were: ${kept.join(", ")}`}${restacked}`;
 		}
 		case "dissolveGroups": {
 			const releasedIds = docOps.dissolveGroups(draftDoc, op.ids);
@@ -569,19 +571,17 @@ const applyDocChange = (
 				: `dissolved ${quoteIds(op.ids)}, releasing ${quoteIds(releasedIds)}`;
 		}
 		case "addToGroup": {
-			const droppedGroupIds = docOps.addObjectsToGroup(
+			const { droppedGroupIds, dissolvedGroupIds } = docOps.addObjectsToGroup(
 				draftDoc,
 				op.groupId,
 				op.ids,
 			);
-			return `moved ${quoteIds(op.ids)} into "${op.groupId}"${emptiedGroupsNote(droppedGroupIds)}`;
+			return `moved ${quoteIds(op.ids)} into "${op.groupId}"${emptiedGroupsNote(droppedGroupIds)}${dissolvedGroupsNote(dissolvedGroupIds)}`;
 		}
 		case "removeFromGroup": {
-			const { releasedIds, droppedGroupIds } = docOps.removeObjectsFromGroup(
-				draftDoc,
-				op.ids,
-			);
-			return `took ${quoteIds(releasedIds)} out of their group${emptiedGroupsNote(droppedGroupIds)}`;
+			const { releasedIds, droppedGroupIds, dissolvedGroupIds } =
+				docOps.removeObjectsFromGroup(draftDoc, op.ids);
+			return `took ${quoteIds(releasedIds)} out of their group${emptiedGroupsNote(droppedGroupIds)}${dissolvedGroupsNote(dissolvedGroupIds)}`;
 		}
 		default:
 			// describeCanvas, undo, the plugin tools, the reads and the ops that

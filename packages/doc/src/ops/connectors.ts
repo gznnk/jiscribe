@@ -1,3 +1,4 @@
+import { isObject } from "@jiscribe/basic-validators";
 import type { Point } from "@jiscribe/geometry";
 
 import { DocOperationError } from "./errors";
@@ -13,26 +14,32 @@ import {
 	requireOwnedEnd,
 	requireSingleEndpointTarget,
 } from "./utils/connectorEndpoints";
-import { generateUniqueId } from "./utils/ids";
+import { type AllocateId, createIdAllocator } from "./utils/ids";
 import {
-	type ObjectRecord,
+	findRepeatedIds,
+	locateObjects,
+	type ObjectLocation,
 	rejectIds,
+	requireLocatedObject,
 	requireObject,
 	visitObjects,
 } from "./utils/objectAccess";
-import { type DocDefinitions, isConnectorObject } from "./utils/objectGeometry";
+import { writeDocPoints } from "./utils/polyFields";
+import { readConnectorLabelText } from "./utils/textFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
+import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import type { ArrowType } from "../model/objects/types/ArrowType";
-import {
-	type ConnectorRouting,
-	defaultRoutingForAnchors,
-} from "../model/objects/types/ConnectorRouting";
+import { type ConnectorRouting } from "../model/objects/types/ConnectorRouting";
 import type {
 	EdgeAnchorSide,
 	EndpointRef,
 	OwnedEndpointRef,
 } from "../model/objects/types/EndpointRef";
+import { type DocDefinitions } from "../plugin/DocDefinitions";
+import { defaultRoutingForAnchors } from "../rules/connector/defaultRoutingForAnchors";
+import { isConnectorObject } from "../rules/connector/isConnectorObject";
+import { validateArrowFields } from "../validators/fieldGroups/validateStyleFields";
 
 export type ConnectParams = {
 	/**
@@ -65,8 +72,23 @@ export type ConnectParams = {
 	startArrow?: ArrowType;
 	/** Arrowhead at the target end; omitted leaves the property off the doc entirely. */
 	endArrow?: ArrowType;
+	/**
+	 * Factor on both arrowheads' size, ARROW_SCALE_MIN..ARROW_SCALE_MAX (0.2..4); omitted
+	 * leaves the property off the doc entirely, which draws them at 1.
+	 */
+	arrowScale?: number;
 	/** Label drawn on the line; omitted or empty leaves the connector unlabelled. */
 	label?: string;
+	/**
+	 * Where the label sits along the line, 0 at the source to 1 at the target; needs `label`
+	 * text. Omitted leaves the property off the label.
+	 */
+	labelPosition?: number;
+	/**
+	 * How far the label sits off the line, in px; the sign picks the side. Needs `label`
+	 * text. Omitted leaves the property off the label.
+	 */
+	labelOffset?: number;
 	/**
 	 * Line shape; omitted derives it from the anchors, which is what makes a
 	 * centre-to-centre connector straight. A free end derives like an edge anchor, so
@@ -80,9 +102,42 @@ export type ConnectParams = {
 	points?: readonly Point[];
 };
 
+/** The objects the entries ask their ends to attach to, for one walk to locate them all. */
+const collectRequestedOwnerIds = (
+	entries: readonly ConnectParams[],
+): Set<string> => {
+	const ownerIds = new Set<string>();
+	for (const { sourceId, targetId } of entries) {
+		if (sourceId !== undefined) {
+			ownerIds.add(sourceId);
+		}
+		if (targetId !== undefined) {
+			ownerIds.add(targetId);
+		}
+	}
+	return ownerIds;
+};
+
+/**
+ * Refuses an `arrowScale` the document could not hold, with the doc validator's own
+ * constraint, before anything is written.
+ *
+ * @param arrowScale - The requested factor; undefined is not asked for and passes
+ * @throws {@link DocOperationError} naming the field and its range
+ */
+const requireValidArrowScale = (arrowScale: number | undefined): void => {
+	if (arrowScale === undefined) {
+		return;
+	}
+	const [diagnostic] = validateArrowFields({ arrowScale }, "");
+	if (diagnostic !== undefined) {
+		throw new DocOperationError(`arrowScale: ${diagnostic.message}`);
+	}
+};
+
 /** Endpoint for one end: attached to an object, or standing at a coordinate. */
 const buildRequestedEndpoint = (
-	doc: CanvasDoc,
+	locatedObjects: ReadonlyMap<string, ObjectLocation>,
 	end: ConnectorEnd,
 	ownerId: string | undefined,
 	point: Point | undefined,
@@ -99,26 +154,38 @@ const buildRequestedEndpoint = (
 		);
 	}
 	return buildEndpoint(
-		doc,
-		requireConnectable(doc, ownerId, definitions),
+		locatedObjects,
+		requireConnectable(locatedObjects, ownerId, definitions),
 		anchorId,
 		definitions,
 	);
 };
 
 /**
- * Build the connector `connect` would push, id included, without touching `doc`.
+ * Build the connector `connect` would push, id included, without touching the document.
  *
- * @param reservedIds - Ids already handed out to connectors staged but not yet pushed
+ * @param locatedObjects - What locateObjects found in the document for the ends' owners
+ * @param allocateId - Shared by every connector of one op, so a staged one's id is never
+ *   handed out again
  */
 const buildConnector = (
-	doc: CanvasDoc,
+	locatedObjects: ReadonlyMap<string, ObjectLocation>,
 	params: ConnectParams,
 	definitions: DocDefinitions,
-	reservedIds?: ReadonlySet<string>,
+	allocateId: AllocateId,
 ): ObjectDoc => {
+	const hasLabelText = params.label !== undefined && params.label !== "";
+	if (
+		!hasLabelText &&
+		(params.labelPosition !== undefined || params.labelOffset !== undefined)
+	) {
+		throw new DocOperationError(
+			"labelPosition / labelOffset need label text; pass label as well",
+		);
+	}
+	requireValidArrowScale(params.arrowScale);
 	const source = buildRequestedEndpoint(
-		doc,
+		locatedObjects,
 		"source",
 		params.sourceId,
 		params.sourcePoint,
@@ -126,7 +193,7 @@ const buildConnector = (
 		definitions,
 	);
 	const target = buildRequestedEndpoint(
-		doc,
+		locatedObjects,
 		"target",
 		params.targetId,
 		params.targetPoint,
@@ -135,7 +202,7 @@ const buildConnector = (
 	);
 	requireOwnedEnd(source, target);
 
-	const id = generateUniqueId(doc, "connector", reservedIds);
+	const id = allocateId("connector");
 	// A center endpoint defaults to straight; anchors that carry a direction, and free ends,
 	// leave routing omitted.
 	const routing =
@@ -145,16 +212,29 @@ const buildConnector = (
 		type: "connector",
 		source,
 		target,
-		points: params.points !== undefined ? [...params.points] : [],
 		...(routing !== undefined ? { routing } : {}),
 		...(params.startArrow !== undefined
 			? { startArrow: params.startArrow }
 			: {}),
 		...(params.endArrow !== undefined ? { endArrow: params.endArrow } : {}),
-		...(params.label !== undefined && params.label !== ""
-			? { label: { text: params.label } }
+		...(params.arrowScale !== undefined
+			? { arrowScale: params.arrowScale }
+			: {}),
+		...(hasLabelText
+			? {
+					label: {
+						text: params.label,
+						...(params.labelPosition !== undefined
+							? { position: params.labelPosition }
+							: {}),
+						...(params.labelOffset !== undefined
+							? { offset: params.labelOffset }
+							: {}),
+					},
+				}
 			: {}),
 	};
+	writeDocPoints(connector, params.points ?? []);
 	return connector as unknown as ObjectDoc;
 };
 
@@ -166,22 +246,29 @@ const buildConnector = (
  * be attached: two loose ends make a polyline, which the doc model rejects as a connector.
  *
  * @param doc - Mutated in place: the created connector is pushed onto `doc.root`
- * @param params - Both endpoints, plus optional anchors, arrowheads, label and route; the
- *   anchor kinds decide the default routing, so a center endpoint yields a straight line
+ * @param params - Both endpoints, plus optional anchors, arrowheads, label, label placement
+ *   and route; the anchor kinds decide the default routing, so a center endpoint yields a
+ *   straight line
  * @param definitions - Type table whose `features.connectable` decides which endpoints are legal
  * @returns The id assigned to the new connector, `connector-N` unique across the root tree
  * @throws {@link DocOperationError} with a user-facing message when an end names both an object
  *   and a point or neither, when an object is missing from the root tree, is not connectable,
  *   carries an unusable edge anchor (see {@link AnchorHandleId}) or is asked for a connect point
- *   it does not offer (the message lists the ones it does), when a point is not finite, or when
- *   both ends would be free
+ *   it does not offer (the message lists the ones it does), when a point is not finite, when
+ *   both ends would be free, when `labelPosition` / `labelOffset` is given without
+ *   non-empty `label` text, or when `arrowScale` is outside its range
  */
 export const connect = (
 	doc: CanvasDoc,
 	params: ConnectParams,
 	definitions: DocDefinitions,
 ): string => {
-	const connector = buildConnector(doc, params, definitions);
+	const connector = buildConnector(
+		locateObjects(doc, collectRequestedOwnerIds([params]), definitions),
+		params,
+		definitions,
+		createIdAllocator(doc),
+	);
 	doc.root.push(connector);
 	return connector.id;
 };
@@ -198,8 +285,8 @@ export const connect = (
  * @param doc - Mutated in place: the created connectors are pushed onto `doc.root`, in the
  *   order they appear in `entries`
  * @param entries - One endpoint pair per connector, with the same optional anchors,
- *   arrowheads, label and route `connect` takes; an empty array is a no-op returning an empty
- *   array. Several connectors may name the same object and anchor
+ *   arrowheads, label, label placement and route `connect` takes; an empty array is a no-op
+ *   returning an empty array. Several connectors may name the same object and anchor
  * @param definitions - Type table whose `features.connectable` decides which endpoints are legal
  * @returns The assigned ids, positionally matching `entries`
  * @throws {@link DocOperationError} for anything {@link connect} rejects, prefixed with
@@ -210,16 +297,27 @@ export const connectMany = (
 	entries: readonly ConnectParams[],
 	definitions: DocDefinitions,
 ): string[] => {
-	const reservedIds = new Set<string>();
+	// Nothing is pushed until every entry is built, so the owners located up front stay
+	// what each entry would find on its own.
+	const locatedObjects = locateObjects(
+		doc,
+		collectRequestedOwnerIds(entries),
+		definitions,
+	);
+	const allocateId = createIdAllocator(doc);
 	const staged: ObjectDoc[] = [];
 	entries.forEach((params, index) => {
 		let connector: ObjectDoc;
 		try {
-			connector = buildConnector(doc, params, definitions, reservedIds);
+			connector = buildConnector(
+				locatedObjects,
+				params,
+				definitions,
+				allocateId,
+			);
 		} catch (error) {
 			throw batchItemError("entries", index, undefined, error);
 		}
-		reservedIds.add(connector.id);
 		staged.push(connector);
 	});
 
@@ -250,6 +348,11 @@ export type UpdateConnectorParams = {
 	startArrow?: ArrowType;
 	/** Arrowhead at the target end; "None" removes it. */
 	endArrow?: ArrowType;
+	/**
+	 * Factor on both arrowheads' size, ARROW_SCALE_MIN..ARROW_SCALE_MAX (0.2..4); omitted
+	 * keeps it.
+	 */
+	arrowScale?: number;
 	/** Line shape; omitted keeps it, except when re-anchoring a connector that never set one. */
 	routing?: ConnectorRouting;
 	/**
@@ -265,7 +368,7 @@ export type UpdateConnectorParams = {
 
 /** Rebuild one end, keeping whatever the params leave out; undefined leaves the end alone. */
 const nextEndpoint = (
-	doc: CanvasDoc,
+	locatedObjects: ReadonlyMap<string, ObjectLocation>,
 	end: ConnectorEnd,
 	current: EndpointRef | undefined,
 	ownerId: string | undefined,
@@ -286,7 +389,7 @@ const nextEndpoint = (
 			`the ${end} end is not attached to an object, so give ${end}Id to attach it`,
 		);
 	}
-	requireConnectable(doc, nextOwnerId, definitions);
+	requireConnectable(locatedObjects, nextOwnerId, definitions);
 	// A free anchor carries a coordinate that means nothing once the end is owned.
 	const keptAnchor =
 		current?.anchor !== undefined && current.anchor.kind !== "free"
@@ -300,7 +403,12 @@ const nextEndpoint = (
 			: (keptAnchor ?? { kind: "center" });
 	return {
 		owner: { id: nextOwnerId },
-		anchor: requireOfferedConnectPoint(doc, nextOwnerId, anchor, definitions),
+		anchor: requireOfferedConnectPoint(
+			locatedObjects,
+			nextOwnerId,
+			anchor,
+			definitions,
+		),
 	};
 };
 
@@ -319,12 +427,12 @@ const requireLabelRecord = (
 		return undefined;
 	}
 	const label = connector.label;
-	if (typeof label !== "object" || label === null) {
+	if (!isObject(label) || readConnectorLabelText(connector) === "") {
 		throw new DocOperationError(
 			`${connector.id} has no label to place; give it label text first`,
 		);
 	}
-	return label as Record<string, unknown>;
+	return label;
 };
 
 /**
@@ -345,22 +453,57 @@ type ConnectorWrite = {
 	params: UpdateConnectorParams;
 };
 
-/** Resolve one connector change, failing before any of it is written. */
-const planConnectorUpdate = (
+/**
+ * Locate what the entries' connector changes read: the connectors, then the owners they
+ * are attached to now and the ones the entries move them to. Which owners a connector
+ * keeps only shows once it is found, hence the second walk.
+ */
+const locateConnectorUpdateObjects = (
 	doc: CanvasDoc,
+	entries: readonly UpdateConnectorEntry[],
+	definitions: DocDefinitions,
+): Map<string, ObjectLocation> => {
+	const connectorIds = new Set(entries.map(({ id }) => id));
+	const connectorLocations = locateObjects(doc, connectorIds, definitions);
+	const wantedIds = new Set(connectorIds);
+	for (const { id, sourceId, targetId } of entries) {
+		const connector = connectorLocations.get(id)?.object;
+		if (connector !== undefined && isConnectorObject(connector)) {
+			for (const ownerId of endpointOwnerIds(connector)) {
+				wantedIds.add(ownerId);
+			}
+		}
+		if (sourceId !== undefined) {
+			wantedIds.add(sourceId);
+		}
+		if (targetId !== undefined) {
+			wantedIds.add(targetId);
+		}
+	}
+	return locateObjects(doc, wantedIds, definitions);
+};
+
+/**
+ * Resolve one connector change, failing before any of it is written.
+ *
+ * @param locatedObjects - What {@link locateConnectorUpdateObjects} found for the entry
+ */
+const planConnectorUpdate = (
+	locatedObjects: ReadonlyMap<string, ObjectLocation>,
 	id: string,
 	params: UpdateConnectorParams,
 	definitions: DocDefinitions,
 ): ConnectorWrite => {
-	const { object } = requireObject(doc, id);
+	const { object } = requireLocatedObject(locatedObjects, id);
 	if (!isConnectorObject(object)) {
 		throw new DocOperationError(`${id} is "${object.type}", not a connector`);
 	}
+	requireValidArrowScale(params.arrowScale);
 
 	const currentSource = object.source as EndpointRef;
 	const currentTarget = object.target as EndpointRef;
 	const source = nextEndpoint(
-		doc,
+		locatedObjects,
 		"source",
 		currentSource,
 		params.sourceId,
@@ -369,7 +512,7 @@ const planConnectorUpdate = (
 		definitions,
 	);
 	const target = nextEndpoint(
-		doc,
+		locatedObjects,
 		"target",
 		currentTarget,
 		params.targetId,
@@ -431,7 +574,7 @@ const applyConnectorUpdate = ({
 	}
 
 	if (params.points !== undefined) {
-		connector.points = [...params.points];
+		writeDocPoints(connector, params.points);
 	}
 	if (params.startArrow !== undefined) {
 		connector.startArrow = params.startArrow;
@@ -439,25 +582,14 @@ const applyConnectorUpdate = ({
 	if (params.endArrow !== undefined) {
 		connector.endArrow = params.endArrow;
 	}
-};
-
-/** Ids listed more than once, each named once, in the order they were first repeated. */
-const findRepeatedIds = (ids: readonly string[]): string[] => {
-	const seenIds = new Set<string>();
-	const repeatedIds = new Set<string>();
-	for (const id of ids) {
-		if (seenIds.has(id)) {
-			repeatedIds.add(id);
-		} else {
-			seenIds.add(id);
-		}
+	if (params.arrowScale !== undefined) {
+		connector.arrowScale = params.arrowScale;
 	}
-	return [...repeatedIds];
 };
 
 /**
- * Change an existing connector: where it attaches, how it is routed, its arrowheads, and
- * where its label sits. Mutates `doc` in place.
+ * Change an existing connector: where it attaches, how it is routed, its arrowheads and
+ * their size, and where its label sits. Mutates `doc` in place.
  *
  * This is the way out of a route that crosses the wrong shape — pin the ends to the edges
  * facing each other, or give the corners explicitly through `points`. A non-empty `points`
@@ -475,7 +607,8 @@ const findRepeatedIds = (ids: readonly string[]): string[] => {
  *   carries an unusable edge anchor (see {@link AnchorHandleId}), when an end would name a
  *   connect point its owner does not offer — a kept one included, when the end moves to
  *   another owner — when detaching would leave
- *   both ends free, or when a label placement is given for a connector that has no label
+ *   both ends free, when a label placement is given for a connector that has no label, or
+ *   when `arrowScale` is outside its range
  */
 export const updateConnector = (
 	doc: CanvasDoc,
@@ -483,7 +616,14 @@ export const updateConnector = (
 	params: UpdateConnectorParams,
 	definitions: DocDefinitions,
 ): void => {
-	applyConnectorUpdate(planConnectorUpdate(doc, id, params, definitions));
+	applyConnectorUpdate(
+		planConnectorUpdate(
+			locateConnectorUpdateObjects(doc, [{ ...params, id }], definitions),
+			id,
+			params,
+			definitions,
+		),
+	);
 };
 
 /** One connector's changes in an {@link updateConnectors} call. */
@@ -523,9 +663,16 @@ export const updateConnectors = (
 		findRepeatedIds(entries.map(({ id }) => id)),
 		"given more than once; put every change to one connector in a single entry",
 	);
+	// Every entry is planned before any is written, so the objects located up front stay
+	// what each entry would find on its own.
+	const locatedObjects = locateConnectorUpdateObjects(
+		doc,
+		entries,
+		definitions,
+	);
 	const writes = entries.map((entry, index) => {
 		try {
-			return planConnectorUpdate(doc, entry.id, entry, definitions);
+			return planConnectorUpdate(locatedObjects, entry.id, entry, definitions);
 		} catch (error) {
 			throw batchItemError("entries", index, entry.id, error);
 		}
@@ -547,7 +694,7 @@ export type RemappedConnectorEnd = {
 
 /** One remap value checked and copied, so the doc never holds the caller's object. */
 const buildRemapAnchor = (
-	doc: CanvasDoc,
+	locatedObjects: ReadonlyMap<string, ObjectLocation>,
 	ownerId: string,
 	fromId: string,
 	value: unknown,
@@ -572,7 +719,7 @@ const buildRemapAnchor = (
 				);
 			}
 			return requireOfferedConnectPoint(
-				doc,
+				locatedObjects,
 				ownerId,
 				{ kind: "connectPoint", id: anchor.id },
 				definitions,
@@ -630,47 +777,53 @@ export const remapConnectPoints = (
 	remap: Readonly<Record<string, OwnedEndpointRef["anchor"]>>,
 	definitions: DocDefinitions,
 ): RemappedConnectorEnd[] => {
-	requireObject(doc, ownerId);
+	const ownerLocations = new Map([
+		[ownerId, requireObject(doc, ownerId, definitions)],
+	]);
 	const anchorsByFromId = new Map(
 		Object.entries(remap).map(([fromId, value]) => [
 			fromId,
-			buildRemapAnchor(doc, ownerId, fromId, value, definitions),
+			buildRemapAnchor(ownerLocations, ownerId, fromId, value, definitions),
 		]),
 	);
 
 	const movedEnds: RemappedConnectorEnd[] = [];
-	visitObjects(doc.root, (object) => {
-		if (!isConnectorObject(object)) {
-			return;
-		}
-		let moved = false;
-		for (const end of ["source", "target"] as const) {
-			const endpoint = object[end] as EndpointRef;
-			if (
-				endpoint.owner?.id !== ownerId ||
-				endpoint.anchor.kind !== "connectPoint"
-			) {
-				continue;
+	visitObjects(
+		doc.root,
+		(object) => {
+			if (!isConnectorObject(object)) {
+				return;
 			}
-			const fromId = endpoint.anchor.id;
-			const anchor = anchorsByFromId.get(fromId);
-			if (anchor === undefined || isUnchangedConnectPoint(fromId, anchor)) {
-				continue;
+			let moved = false;
+			for (const end of ["source", "target"] as const) {
+				const endpoint = object[end] as EndpointRef;
+				if (
+					endpoint.owner?.id !== ownerId ||
+					endpoint.anchor.kind !== "connectPoint"
+				) {
+					continue;
+				}
+				const fromId = endpoint.anchor.id;
+				const anchor = anchorsByFromId.get(fromId);
+				if (anchor === undefined || isUnchangedConnectPoint(fromId, anchor)) {
+					continue;
+				}
+				object[end] = { owner: { id: ownerId }, anchor: { ...anchor } };
+				movedEnds.push({ connectorId: object.id, end, anchor: { ...anchor } });
+				moved = true;
 			}
-			object[end] = { owner: { id: ownerId }, anchor: { ...anchor } };
-			movedEnds.push({ connectorId: object.id, end, anchor: { ...anchor } });
-			moved = true;
-		}
-		if (moved && object.routing === undefined) {
-			const derived = defaultRoutingForAnchors(
-				(object.source as EndpointRef).anchor,
-				(object.target as EndpointRef).anchor,
-			);
-			if (derived !== undefined) {
-				object.routing = derived;
+			if (moved && object.routing === undefined) {
+				const derived = defaultRoutingForAnchors(
+					(object.source as EndpointRef).anchor,
+					(object.target as EndpointRef).anchor,
+				);
+				if (derived !== undefined) {
+					object.routing = derived;
+				}
 			}
-		}
-	});
+		},
+		definitions,
+	);
 	return movedEnds;
 };
 
@@ -696,14 +849,19 @@ const collectConnectors = (doc: CanvasDoc, id: string): ObjectRecord[] =>
  *   barred from a group's children (see checkStructure)
  * @param id - Id of the object the connectors hang on; must exist in the root tree.
  *   A connector's own id yields an empty array, since a connector is never an endpoint owner
+ * @param definitions - Type table deciding which objects' children the lookup descends into
  * @returns The id of every connector holding `id` at either end, in drawing order, each
  *   listed once however many of its ends are on it, so a self-loop appears the same as any
  *   other; empty when nothing is attached to the object. Pass one to {@link getObject} for
  *   the connector itself, or to {@link updateConnector} to change it
  * @throws {@link DocOperationError} when no object carries the id
  */
-export const getConnectors = (doc: CanvasDoc, id: string): string[] => {
-	requireObject(doc, id);
+export const getConnectors = (
+	doc: CanvasDoc,
+	id: string,
+	definitions: DocDefinitions,
+): string[] => {
+	requireObject(doc, id, definitions);
 	return collectConnectors(doc, id).map(({ id: connectorId }) => connectorId);
 };
 
@@ -713,14 +871,19 @@ export const getConnectors = (doc: CanvasDoc, id: string): string[] => {
  *
  * @param doc - Searched but not modified
  * @param id - Id of the object to start from; must exist in the root tree
+ * @param definitions - Type table deciding which objects' children the lookup descends into
  * @returns The other end's owner id per connector, in the connectors' drawing order and
  *   each listed once however many connectors lead to it. A free end contributes nothing,
  *   and a self-loop leaves `id` out of its own result, so the length is not the number of
  *   connectors {@link getConnectors} returns
  * @throws {@link DocOperationError} when no object carries the id
  */
-export const getConnectedObjects = (doc: CanvasDoc, id: string): string[] => {
-	requireObject(doc, id);
+export const getConnectedObjects = (
+	doc: CanvasDoc,
+	id: string,
+	definitions: DocDefinitions,
+): string[] => {
+	requireObject(doc, id, definitions);
 	const ownerIds = collectConnectors(doc, id).flatMap(endpointOwnerIds);
 	return [...new Set(ownerIds)].filter((ownerId) => ownerId !== id);
 };

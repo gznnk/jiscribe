@@ -45,8 +45,8 @@ describe("menuActions", () => {
 			"command:togglePropertyPanel",
 		);
 		expect(toggleAction("fill")).toBe("toggle:fill");
-		expect(setAction("label.fontWeight", "bold")).toBe(
-			"set:label.fontWeight:bold",
+		expect(setAction("label.strokeDashType", "dashed")).toBe(
+			"set:label.strokeDashType:dashed",
 		);
 		expect(sliderAction("fontSize")).toBe("slider:fontSize");
 	});

@@ -1,55 +1,11 @@
-import { ARROW_STYLE_KEYS } from "../model/objects/base/ArrowStyleDoc";
-import { FILL_STYLE_KEYS } from "../model/objects/base/FillStyleDoc";
-import { RADIUS_STYLE_KEYS } from "../model/objects/base/RadiusStyleDoc";
-import { STROKE_STYLE_KEYS } from "../model/objects/base/StrokeStyleDoc";
 import type { ObjectFeatures } from "../model/objects/types/ObjectFeatures";
 import type { ObjectType } from "../model/objects/types/ObjectType";
-import { pickDefined } from "../model/objects/utils/pickDefined";
-import { SHAPE_STYLE_FALLBACK } from "../model/objects/utils/shapeStyleFallback";
-import type { ResolvedShapeStyle } from "../model/objects/utils/shapeStyleFallback";
-
-/**
- * The shape-style fields one object may set: whichever of the four style groups
- * it carries, each optional. What every side that resolves a shape style hands
- * over, and the shape a type's own defaults are held in — a type holding only
- * the fields its creation defaults actually set.
- */
-export type ObjectShapeStyleDefaults = Readonly<Partial<ResolvedShapeStyle>>;
-
-/**
- * The draw-time shape-style defaults of one type, read out of the creation
- * defaults it already declares (`ObjectDocDefinition.defaults`), so a type gets
- * its draw-time defaults from the same place its factory materializes them from
- * and the two cannot diverge.
- *
- * Only the groups the type's features enable are read: a stroke-only type
- * contributes no fill even where its defaults happen to state one, and an
- * ellipse's `rx` — geometry rather than a corner radius — is left out for want
- * of `features.radius`. Values are taken as they stand — the doc validator is
- * what judges them.
- *
- * @param features - The type's feature flags; one enabling none of `stroke` / `fill` / `radius` / `arrow` yields undefined
- * @param defaults - The type's creation defaults (its `*_DOC_DEFAULTS`), undefined for a type that declares none
- * @returns The defaults, or undefined when nothing is declared — the value `register` is meant to be handed
- */
-export const extractShapeStyleDefaults = (
-	features: ObjectFeatures,
-	defaults: Readonly<Record<string, unknown>> | undefined,
-): ObjectShapeStyleDefaults | undefined => {
-	if (defaults === undefined) {
-		return undefined;
-	}
-	// The creation defaults spell every style group out flat on the doc, so they
-	// are read as the groups' own fields.
-	const shapeDefaults: ObjectShapeStyleDefaults = defaults;
-	const style = pickDefined(shapeDefaults, [
-		...(features.stroke ? STROKE_STYLE_KEYS : []),
-		...(features.fill ? FILL_STYLE_KEYS : []),
-		...(features.radius ? RADIUS_STYLE_KEYS : []),
-		...(features.arrow ? ARROW_STYLE_KEYS : []),
-	]);
-	return Object.keys(style).length === 0 ? undefined : style;
-};
+import { extractShapeStyleDefaults } from "../rules/style/extractShapeStyleDefaults";
+import { resolveShapeStyle } from "../rules/style/shapeStyleFallback";
+import type {
+	ObjectShapeStyleDefaults,
+	ResolvedShapeStyle,
+} from "../rules/style/shapeStyleFallback";
 
 /**
  * Per-type shape-style defaults: what a shape's style field falls back to when
@@ -123,34 +79,7 @@ export class ObjectShapeStyleDefaultsRegistry {
 		type: ObjectType,
 		own: ObjectShapeStyleDefaults,
 	): ResolvedShapeStyle {
-		const typeDefaults = this.get(type);
-		return {
-			stroke: own.stroke ?? typeDefaults?.stroke ?? SHAPE_STYLE_FALLBACK.stroke,
-			strokeWidth:
-				own.strokeWidth ??
-				typeDefaults?.strokeWidth ??
-				SHAPE_STYLE_FALLBACK.strokeWidth,
-			strokeDashType:
-				own.strokeDashType ??
-				typeDefaults?.strokeDashType ??
-				SHAPE_STYLE_FALLBACK.strokeDashType,
-			strokeOpacity:
-				own.strokeOpacity ??
-				typeDefaults?.strokeOpacity ??
-				SHAPE_STYLE_FALLBACK.strokeOpacity,
-			fill: own.fill ?? typeDefaults?.fill ?? SHAPE_STYLE_FALLBACK.fill,
-			fillOpacity:
-				own.fillOpacity ??
-				typeDefaults?.fillOpacity ??
-				SHAPE_STYLE_FALLBACK.fillOpacity,
-			rx: own.rx ?? typeDefaults?.rx ?? SHAPE_STYLE_FALLBACK.rx,
-			startArrow:
-				own.startArrow ??
-				typeDefaults?.startArrow ??
-				SHAPE_STYLE_FALLBACK.startArrow,
-			endArrow:
-				own.endArrow ?? typeDefaults?.endArrow ?? SHAPE_STYLE_FALLBACK.endArrow,
-		};
+		return resolveShapeStyle(own, this.get(type));
 	}
 
 	clear(): void {

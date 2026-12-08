@@ -44,8 +44,11 @@ export type EdgeAnchorSpec = {
 	/**
 	 * Position along that edge, 0..1. Measured left → right on `top`/`bottom`
 	 * and top → bottom on `left`/`right`, in local space (a flip mirrors where
-	 * the ratio lands rather than renumbering it). 0.5 is the edge midpoint,
-	 * i.e. the same place as the matching {@link ConnectPointId}.
+	 * the ratio lands rather than renumbering it), along the side of the owner
+	 * type's anchor region where it declares one
+	 * (`ObjectDocDefinition.anchorRegion`) and of the bounding box otherwise.
+	 * 0.5 is the edge midpoint, i.e. the same place as the matching
+	 * {@link ConnectPointId}.
 	 */
 	t: number;
 };
@@ -123,36 +126,17 @@ export const isConnectPointId = (value: unknown): value is ConnectPointId =>
 export const isEdgeAnchorSide = (value: unknown): value is EdgeAnchorSide =>
 	EdgeAnchorSides.includes(value as EdgeAnchorSide);
 
-/** The side each built-in edge midpoint sits on the middle of. */
-const edgeSideByConnectPointId: Record<ConnectPointId, EdgeAnchorSide> = {
-	topCenter: "top",
-	rightCenter: "right",
-	bottomCenter: "bottom",
-	leftCenter: "left",
-};
-
 /**
- * Restates an anchor as the edge anchor that resolves to the very same place, so
- * a rule written over edge positions still catches an anchor of another kind
- * standing on one (a self-loop keeping its two ends apart, say).
+ * Whether an end sits on a connect point its owner's type declares beyond the four
+ * edge midpoints (an ER entity's column): the type, not an edge, says where on the
+ * owner the line belongs, so an automatic layout leaves that end where it is.
  *
- * @param anchor The anchor to restate; an edge anchor is returned as-is and a
- *   built-in edge midpoint becomes `t` 0.5 on its side
- * @returns The equivalent edge anchor, or null when the anchor holds no edge
- *   position of its own: a center, a free point, or a connectPoint id the owner's
- *   type declares (where the type, not the edge, decides the position)
+ * @param endpoint The end to test; a built-in edge midpoint id, an edge, a center
+ *   or a free anchor all answer false
  */
-export const toEquivalentEdgeAnchor = (
-	anchor: AnchorSpec,
-): EdgeAnchorSpec | null => {
-	if (anchor.kind === "edge") {
-		return anchor;
-	}
-	if (anchor.kind === "connectPoint" && isConnectPointId(anchor.id)) {
-		return { kind: "edge", side: edgeSideByConnectPointId[anchor.id], t: 0.5 };
-	}
-	return null;
-};
+export const isOnDeclaredConnectPoint = (endpoint: EndpointRef): boolean =>
+	endpoint.anchor.kind === "connectPoint" &&
+	!isConnectPointId(endpoint.anchor.id);
 
 /**
  * Every AnchorKind as a lookup table. Typed as a full Record so that adding a member

@@ -10,6 +10,7 @@ import {
 	twoConnectedRects,
 } from "./support/docFixtures";
 import {
+	captionedDefinition,
 	creatableCardDefinition,
 	sourceBodyDefinition,
 } from "./support/pluginFixtures";
@@ -71,6 +72,22 @@ describe("setStyle", () => {
 		expectValid(doc);
 	});
 
+	it("sets a connector's arrowScale with its arrowheads", () => {
+		const doc = twoConnectedRects();
+
+		const result = docOps.setStyle(doc, ["connector-1"], {
+			endArrow: "HollowTriangle",
+			arrowScale: 1.5,
+		});
+
+		expect(readObject(doc, "connector-1")).toMatchObject({
+			endArrow: "HollowTriangle",
+			arrowScale: 1.5,
+		});
+		expect(result.ignored).toEqual([]);
+		expectValid(doc);
+	});
+
 	it("sends a connector's fill and typography to its label once it has one", () => {
 		const doc = twoConnectedRects();
 		docOps.setText(doc, "connector-1", "yes");
@@ -86,6 +103,38 @@ describe("setStyle", () => {
 			fontSize: 12,
 		});
 		expect(result.ignored).toEqual([]);
+		expectValid(doc);
+	});
+
+	it("sends the caption's typography and alignment to a connector's label, dropping what its runs override", () => {
+		const doc = twoConnectedRects();
+		readObject(doc, "connector-1").label = {
+			text: [
+				{ text: "on " },
+				{ text: "failure", fontColor: "#ff0000", fontWeight: "bold" },
+			],
+		};
+
+		const result = docOps.setStyle(doc, ["connector-1"], {
+			fontColor: "#0000ff",
+			fontFamily: "Noto Sans JP",
+			fontStyle: "italic",
+			textDecoration: "underline",
+			textAlign: "left",
+			verticalAlign: "top",
+		});
+
+		expect(readObject(doc, "connector-1").label).toEqual({
+			text: [{ text: "on " }, { text: "failure", fontWeight: "bold" }],
+			fontColor: "#0000ff",
+			fontFamily: "Noto Sans JP",
+			fontStyle: "italic",
+			textDecoration: "underline",
+			textAlign: "left",
+		});
+		expect(result.ignored).toEqual([
+			{ id: "connector-1", properties: ["verticalAlign"] },
+		]);
 		expectValid(doc);
 	});
 
@@ -150,6 +199,8 @@ describe("setStyle: values the document could not hold", () => {
 		["a fill opacity above the range", { fillOpacity: 1.5 }],
 		["a fill opacity written as text", { fillOpacity: "0.5" }],
 		["a stroke opacity that is not a number", { strokeOpacity: Number.NaN }],
+		["an arrow scale below the range", { arrowScale: 0.19 }],
+		["an arrow scale above the range", { arrowScale: 4.5 }],
 	])("refuses %s", (_label, style) => {
 		const doc = emptyDoc();
 		docOps.addObject(doc, "rect", { x: 0, y: 0 });
@@ -240,6 +291,101 @@ describe("setStyle on a source-text type", () => {
 		expect(card).not.toHaveProperty("fontWeight");
 		expect(card).not.toHaveProperty("fontStyle");
 		expect(card).not.toHaveProperty("textDecoration");
+	});
+});
+
+describe("setStyle on a label-text type", () => {
+	const captionOps = createDocOps({
+		plugins: [
+			{ id: "caption-plugin", objects: { captioned: captionedDefinition } },
+		],
+	});
+
+	it("writes the caption's background and reports the vertical placement as ignored", () => {
+		const doc = emptyDoc();
+		captionOps.addObject(doc, "captioned", { x: 0, y: 0, text: "Lambda" });
+
+		const result = captionOps.setStyle(doc, ["captioned-1"], {
+			labelFill: "#ffffff",
+			fontWeight: "bold",
+			verticalAlign: "top",
+		});
+
+		expect(result).toEqual({
+			styledIds: ["captioned-1"],
+			ignored: [{ id: "captioned-1", properties: ["verticalAlign"] }],
+		});
+		const captioned = readObject(doc, "captioned-1");
+		expect(captioned).toMatchObject({
+			labelFill: "#ffffff",
+			fontWeight: "bold",
+		});
+		expect(captioned).not.toHaveProperty("verticalAlign");
+	});
+
+	it("refuses a background the document could not hold, writing nothing", () => {
+		const doc = emptyDoc();
+		captionOps.addObject(doc, "captioned", { x: 0, y: 0, text: "Lambda" });
+
+		expect(() =>
+			captionOps.setStyle(doc, ["captioned-1"], {
+				labelFill: "url(javascript:alert(1))",
+			}),
+		).toThrow("labelFill: must be a safe CSS color value");
+		expect(readObject(doc, "captioned-1")).not.toHaveProperty("labelFill");
+	});
+
+	it("reports the caption's background as ignored on every other type, a connector included", () => {
+		const doc = twoConnectedRects();
+
+		const result = captionOps.setStyle(doc, ["rect-1", "connector-1"], {
+			labelFill: "#ffffff",
+		});
+
+		expect(result.ignored).toEqual([
+			{ id: "rect-1", properties: ["labelFill"] },
+			{ id: "connector-1", properties: ["labelFill"] },
+		]);
+		expect(readObject(doc, "rect-1")).not.toHaveProperty("labelFill");
+		expect(readObject(doc, "connector-1")).not.toHaveProperty("labelFill");
+	});
+});
+
+describe("setStyle on an innerLabel-text type", () => {
+	const innerLabelOps = createDocOps({
+		plugins: [
+			{
+				id: "caption-plugin",
+				objects: {
+					captioned: {
+						...captionedDefinition,
+						features: { ...captionedDefinition.features, text: "innerLabel" },
+					},
+				},
+			},
+		],
+	});
+
+	it("writes the caption's typography and reports its background and vertical placement as ignored", () => {
+		const doc = emptyDoc();
+		innerLabelOps.addObject(doc, "captioned", { x: 0, y: 0, text: "VPC" });
+
+		const result = innerLabelOps.setStyle(doc, ["captioned-1"], {
+			labelFill: "#ffffff",
+			fontWeight: "bold",
+			verticalAlign: "top",
+		});
+
+		expect(result).toEqual({
+			styledIds: ["captioned-1"],
+			ignored: [
+				{ id: "captioned-1", properties: ["verticalAlign", "labelFill"] },
+			],
+		});
+		const captioned = readObject(doc, "captioned-1");
+		expect(captioned).toMatchObject({ fontWeight: "bold" });
+		expect(captioned).not.toHaveProperty("labelFill");
+		expect(captioned).not.toHaveProperty("verticalAlign");
 	});
 });
 

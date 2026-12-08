@@ -24,17 +24,20 @@ export const CANONICAL_TYPE_ORDER = [
 	"multiDocument",
 	"actor",
 	// The general-purpose pictograms of general-shapes (things, people and places, belonging to no notation)
+	"bot",
 	"browserWindow",
 	"terminalWindow",
 	"smartphone",
 	"laptop",
 	"server",
 	"gear",
+	"clock",
 	"package",
 	"folder",
 	"file",
 	"envelope",
 	"queue",
+	"lightning",
 	"lock",
 	"shield",
 	// A named pictogram from the bundled Lucide set, belonging to no notation either
@@ -67,6 +70,12 @@ export const CANONICAL_TYPE_ORDER = [
 	// frame drawn around a group of them
 	"awsIcon",
 	"awsGroup",
+	// azure-shapes: one Azure Architecture Icon or Microsoft Entra ID (frames come
+	// from container)
+	"azureIcon",
+	// gcp-shapes: one Google Cloud product icon, a core product's or a
+	// category's (frames come from container)
+	"gcpIcon",
 	"polyline",
 	"polygon",
 	"group",

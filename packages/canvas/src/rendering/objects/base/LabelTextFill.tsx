@@ -1,0 +1,106 @@
+import type { TextSlot } from "@jiscribe/doc/model/objects/types/text/TextSlot";
+import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
+import {
+	richTextMaxFontSize,
+	isEmptyRichText,
+} from "@jiscribe/doc/rules/text/rich/richText";
+import { readTextSlotContent } from "@jiscribe/doc/rules/text/slot/textSlotContent";
+import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/rules/text/style/textStyleFallback";
+import type { Rect } from "@jiscribe/geometry";
+import type React from "react";
+import { memo } from "react";
+
+import {
+	LABEL_BACKDROP_SHAPE_RENDERING,
+	LabelBackdropLayers,
+} from "./LabelBackdropLayers";
+import { useDocumentSurface } from "../DocumentSurfaceContext";
+import { useObjectTextStyleDefaultsRegistry } from "../registry/ObjectTextStyleDefaultsRegistryContext";
+import { useIsTextLegible } from "../useIsTextLegible";
+import { useLabelBackdropLayers } from "../useLabelBackdropLayers";
+import { resolveLabelFill } from "../utils/resolveLabelFill";
+
+type LabelTextFillProps = {
+	/** The shape's type, which the caption's style defaults are looked up under. */
+	objectType: string;
+	/** The shape's body slot: the caption whose box is painted. */
+	textSlot: TextSlot;
+	/**
+	 * The shape's `labelFill` as stored; omitted or `"auto"` knocks out in the
+	 * page's color (resolveLabelFill), with the fills of the frames the caption's
+	 * center lies in painted over it. Whether it has those is decided from the
+	 * stored value (resolveLabelBackdrops), not from what is passed here.
+	 */
+	labelFill: string | undefined;
+	/** The caption's box in the shape's local coordinates, as its `"textSlot"` part kind places it. */
+	region: Rect;
+	/**
+	 * The id of the shape owning the caption, under which the surrounding
+	 * `<Canvas>` keeps the caption's backdrop layers (useLabelBackdropLayers); outside
+	 * a `<Canvas>` there are none, whatever the id.
+	 */
+	ownerId: string;
+};
+
+const LabelTextFillComponent: React.FC<LabelTextFillProps> = ({
+	objectType,
+	textSlot,
+	labelFill,
+	region,
+	ownerId,
+}) => {
+	const documentSurface = useDocumentSurface();
+	const layers = useLabelBackdropLayers(ownerId);
+	const style = useObjectTextStyleDefaultsRegistry().resolveTextSlotStyle(
+		objectType,
+		BODY_TEXT_SLOT_ID,
+		textSlot,
+	);
+	const text = readTextSlotContent(textSlot.text);
+	// Hidden at the zoom the caption's own text is, so the box never shows empty.
+	const isLegible = useIsTextLegible(
+		richTextMaxFontSize(text, style.fontSize ?? TEXT_STYLE_FALLBACK.fontSize),
+	);
+
+	if (isEmptyRichText(text)) {
+		return null;
+	}
+
+	return (
+		<>
+			<rect
+				x={region.x}
+				y={region.y}
+				width={region.width}
+				height={region.height}
+				pointerEvents="none"
+				display={isLegible ? undefined : "none"}
+				shapeRendering={
+					layers.length > 0 ? LABEL_BACKDROP_SHAPE_RENDERING : undefined
+				}
+				// A style rather than the attribute: the knockout is the theme's canvas
+				// color unless the document sets an opaque background, and a CSS variable
+				// does not resolve in a presentation attribute.
+				style={{ fill: resolveLabelFill(labelFill, documentSurface) }}
+			/>
+			{layers.length > 0 && (
+				<LabelBackdropLayers box={region} layers={layers} isShown={isLegible} />
+			)}
+		</>
+	);
+};
+
+/**
+ * The box painted behind a `features.text: "label"` caption, in the shape's
+ * `labelFill`: what knocks out the lines running under the caption, the way a
+ * connector's label does. Drawn by createFrameObject ahead of the caption's text;
+ * a component written by hand draws it itself, as it does the text, passing the
+ * shape's id as `ownerId`, under which an `"auto"` caption finds the frames
+ * its center lies in (LabelBackdropLayers).
+ *
+ * Carries no `data-kind`, so it is no object of its own (the DOM allows one per
+ * object), and takes no pointer, the shape's own hit area being what grabs the
+ * caption. Draws nothing for an empty caption, and is hidden while the
+ * caption's text is too small to read at the canvas's zoom (useIsTextLegible).
+ */
+export const LabelTextFill = memo(LabelTextFillComponent);

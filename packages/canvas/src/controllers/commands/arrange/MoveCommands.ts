@@ -4,7 +4,6 @@ import type { CanvasControllerState } from "../../CanvasTypes";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { getSelectedConnectorId } from "../../selection/readers/getSelectedConnectorId";
 import { moveSelection } from "../../utils/moveSelection";
-import { updateAffectedGroupBounds } from "../../utils/updateAffectedGroupBounds";
 import type { ExecutableCommand } from "../CommandTypes";
 
 /** Normal move distance (canvas coordinates, px) */
@@ -84,21 +83,19 @@ const createMoveCommand = (
 				delta: calcNudgeDelta(direction, step),
 				objectBehavior: registries.objectBehavior,
 			});
-			// A nudge is a committing operation, so recompute and commit the parent group bounds each time.
-			// The moveSelection result is a COW view, left one so the passes after this
-			// narrow their scan to the moved IDs (collectCowChangedKeys); every route a
-			// command result takes into history flattens it (the COMMAND reducer case,
-			// handleGesture's close-out for a menu click).
-			const moved = updateAffectedGroupBounds(
-				{ ...state, objects, multiSelectGroup },
-				state.selection.objectIds,
-			);
+			// The moveSelection result is a COW view, left one so the settling after
+			// this narrows its scan to the moved IDs (collectCowChangedKeys); every
+			// route a command result takes into history flattens it (the COMMAND
+			// reducer case, handleGesture's close-out for a menu click).
+			//
 			// Coalesce consecutive nudges to the same selection (including key repeat) into
 			// a single undo. Since the selection IDs are part of the key, a changed target
 			// automatically becomes a separate entry.
 			// pending is set only together with a commit (the history layer consumes it and resets to null).
 			return {
-				...moved,
+				...state,
+				objects,
+				multiSelectGroup,
 				commitVersion: state.commitVersion + 1,
 				historyCoalesce: {
 					...state.historyCoalesce,

@@ -1,14 +1,14 @@
 /**
  * Converts foreignObject (HTML text) into native SVG `<text>`.
  *
- * An SVG containing foreignObject taints the canvas when drawn via `<img>`,
- * which blocks PNG export, and Markdown renderers such as GitHub sanitize
- * foreignObject away. So at export time text is replaced with
- * `<text>`/`<tspan>`, producing an SVG that renders everywhere and can be
- * rasterized.
+ * Markdown renderers such as GitHub sanitize foreignObject away, so at export
+ * time text is replaced with `<text>`/`<tspan>`, producing an SVG that renders
+ * everywhere.
  *
- * Markdown is flattened to plain text (`innerText`); rich decorations such as
- * tables and lists are not reproduced in this phase.
+ * The SVG export converts every foreignObject. The PNG export converts all but
+ * those marked `data-canvas-export="html"` (Markdown), which it keeps as HTML
+ * (see bakeHtmlOverlayStyles). Where Markdown does come through here, it is
+ * flattened to plain text (`innerText`); tables, lists and the like are lost.
  *
  * Two DOM shapes are converted, each by its own entry point: text overlays
  * (`foreignObject > wrapper > content`, the TextOverlayFrame contract) and
@@ -17,26 +17,40 @@
  */
 
 import type { TextRun } from "@jiscribe/doc/model/objects/types/text/RichText";
-import { sliceRichText } from "@jiscribe/doc/model/objects/types/text/RichText";
-import { layoutVisualLines } from "@jiscribe/doc/text/layout/layoutVisualLines";
-import type { TextMeasureFont } from "@jiscribe/doc/text/measure/TextMeasureFont";
+import type { VerticalAlign } from "@jiscribe/doc/model/objects/types/text/VerticalAlign";
+import { VerticalAligns } from "@jiscribe/doc/model/objects/types/text/VerticalAlign";
+import { isSpaceCharacter } from "@jiscribe/doc/rules/text/layout/isSpaceCharacter";
+import { layoutVisualLines } from "@jiscribe/doc/rules/text/layout/layoutVisualLines";
+import type { VisualLine } from "@jiscribe/doc/rules/text/layout/VisualLine";
+import type { TextMeasureFont } from "@jiscribe/doc/rules/text/measure/TextMeasureFont";
+import {
+	richTextToPlain,
+	sliceRichText,
+} from "@jiscribe/doc/rules/text/rich/richText";
 
 import { borderStyleToDasharray } from "./borderStyleToDasharray";
 import { isTransparentColor } from "../../foundation/color/isTransparentColor";
+import { isConnectorLabelPart } from "../objects/connector/ConnectorLabel/isConnectorLabelPart";
+import { verticalAlignToAlignItems } from "../objects/utils/verticalAlignToAlignItems";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
+const XML_NS = "http://www.w3.org/XML/1998/namespace";
 
-/** Vertical placement (flex align-items) → block placement mapping. */
-type VerticalPlacement = "top" | "middle" | "bottom";
-
-const toVerticalPlacement = (alignItems: string): VerticalPlacement => {
-	if (alignItems === "flex-start") {
-		return "top";
+/**
+ * The vertical alignment a flex box's `align-items` stands for: the inverse of
+ * what the canvas draws a text box with (verticalAlignToAlignItems).
+ *
+ * @throws for a value that table does not write
+ */
+const toVerticalAlign = (alignItems: string): VerticalAlign => {
+	for (const verticalAlign of VerticalAligns) {
+		if (verticalAlignToAlignItems[verticalAlign] === alignItems) {
+			return verticalAlign;
+		}
 	}
-	if (alignItems === "flex-end") {
-		return "bottom";
-	}
-	return "middle";
+	throw new Error(
+		`Cannot export a text box whose align-items is "${alignItems}": expected one of the values verticalAlignToAlignItems writes`,
+	);
 };
 
 /** text-align → SVG text-anchor mapping. */
@@ -131,17 +145,17 @@ type SvgTextStyle = {
 	/** Horizontal alignment inside the box. */
 	anchor: "start" | "middle" | "end";
 	/** Vertical placement of the text block inside the box. */
-	placement: VerticalPlacement;
+	placement: VerticalAlign;
 };
 
 /**
  * @param textStyle - Computed style of the element holding the text
- * @param alignItems - Computed `align-items` of the flex box laying that
- *   element out (it may be the same element)
+ * @param placement - Where the flex box laying that element out puts the text
+ *   block vertically (it may be the same element)
  */
 const readSvgTextStyle = (
 	textStyle: CSSStyleDeclaration,
-	alignItems: string,
+	placement: VerticalAlign,
 ): SvgTextStyle => {
 	const fontSize = parsePxOr(textStyle.fontSize, 16);
 	return {
@@ -155,7 +169,7 @@ const readSvgTextStyle = (
 		fill: textStyle.color || "#000000",
 		lineHeight: parsePxOr(textStyle.lineHeight, fontSize * 1.5),
 		anchor: toTextAnchor(textStyle.textAlign),
-		placement: toVerticalPlacement(alignItems),
+		placement,
 	};
 };
 
@@ -177,9 +191,46 @@ const lineRuns = (runs: TextRun[], start: number, end: number): TextRun[] => {
 	return typeof sliced === "string" ? [{ text: sliced }] : sliced;
 };
 
+/**
+ * Where the part of a line that is drawn ends. A line cut by a wrap ends in the
+ * spaces the break fell behind, which `pre-wrap` hangs past the edge: they take
+ * no part in the alignment, so the exported line leaves them out. A line ended
+ * by a newline or by the text itself keeps its spaces, as the drawn one does.
+ */
+const drawnLineEnd = (plain: string, line: VisualLine): number => {
+	const isCutByWrap = line.end < plain.length && plain[line.end] !== "\n";
+	if (!isCutByWrap) {
+		return line.end;
+	}
+	let end = line.end;
+	while (end > line.start && isSpaceCharacter(plain[end - 1])) {
+		end -= 1;
+	}
+	return end;
+};
+
 /** The CSS font shorthand, whose order (style → weight → size → family) is fixed: a mis-ordered value is dropped and leaves the context's previous font in place. */
 const fontShorthand = (font: TextMeasureFont): string =>
 	`${font.fontStyle ?? "normal"} ${font.fontWeight} ${font.fontSize}px ${font.fontFamily}`;
+
+/**
+ * The decoration lines a run is drawn with. CSS draws the box's lines through
+ * every descendant, and a run can add lines but not take them away, so the
+ * run's lines are added to the box's. A run's span computes
+ * to "none" when it sets nothing (text-decoration-line is not inherited), which
+ * this reads as adding nothing.
+ */
+const mergeDecorationLines = (
+	baseLines: string,
+	runLines: string | undefined,
+): string => {
+	const lines = new Set(
+		[...baseLines.split(/\s+/), ...(runLines ?? "").split(/\s+/)].filter(
+			(line) => line !== "" && line !== "none",
+		),
+	);
+	return lines.size === 0 ? "none" : [...lines].join(" ");
+};
 
 /** The typography a run is drawn with: the box's, with the run's own overrides on top. */
 const resolveRunStyle = (run: TextRun, base: SvgTextStyle): SvgTextStyle => ({
@@ -188,7 +239,7 @@ const resolveRunStyle = (run: TextRun, base: SvgTextStyle): SvgTextStyle => ({
 	fontFamily: run.fontFamily ?? base.fontFamily,
 	fontWeight: run.fontWeight ?? base.fontWeight,
 	fontStyle: run.fontStyle ?? base.fontStyle,
-	textDecoration: run.textDecoration ?? base.textDecoration,
+	textDecoration: mergeDecorationLines(base.textDecoration, run.textDecoration),
 	fill: run.fontColor ?? base.fill,
 });
 
@@ -265,9 +316,19 @@ const createSvgText = (
 		return { height, baseline: (height - (ascent + descent)) / 2 + ascent };
 	};
 
+	const plain = richTextToPlain(runs);
 	const lineBoxes = lines.map((line) => {
-		const pieces = lineRuns(runs, line.start, line.end);
-		return { pieces, width: line.width, ...measureLineBox(pieces) };
+		const drawnEnd = drawnLineEnd(plain, line);
+		const pieces = lineRuns(runs, line.start, drawnEnd);
+		// Measured whole rather than by taking the spaces' width off the line's,
+		// for the reason layoutVisualLines measures every stretch whole.
+		const width =
+			drawnEnd === line.end
+				? line.width
+				: layoutVisualLines(pieces, baseFont)[0].width;
+		// The line box is the whole line's: a hanging space still sets its height.
+		const lineBox = measureLineBox(lineRuns(runs, line.start, line.end));
+		return { pieces, width, ...lineBox };
 	});
 
 	// x: anchor reference position (left / center / right)
@@ -294,6 +355,11 @@ const createSvgText = (
 	textElement.setAttribute("font-style", style.fontStyle);
 	textElement.setAttribute("text-decoration", style.textDecoration);
 	textElement.setAttribute("text-anchor", style.anchor);
+	// The box is drawn under `white-space: pre-wrap` and each line's pinned width
+	// counts the spaces it draws. SVG's default drops the spaces a line opens or
+	// ends with and folds a run of them into one, and textLength would then
+	// stretch the glyphs left over across the width the dropped spaces took.
+	textElement.setAttributeNS(XML_NS, "xml:space", "preserve");
 
 	let lineTop = blockTop;
 	for (const line of lineBoxes) {
@@ -386,9 +452,12 @@ export const foreignObjectToSvgText = (
 	}
 
 	const textStyle = getComputedStyle(textDiv);
+	// The wrapper's align-items is read as TextOverlayFrame wrote it rather than
+	// as it computes: Chrome 158 computes "flex-start" / "flex-end" to
+	// "flow-start" / "flow-end".
 	const style = readSvgTextStyle(
 		textStyle,
-		getComputedStyle(wrapper).alignItems,
+		toVerticalAlign((wrapper as HTMLElement).style.alignItems),
 	);
 	const geometry = readForeignObjectGeometry(clonedForeignObject);
 
@@ -410,15 +479,17 @@ export const foreignObjectToSvgText = (
 
 /**
  * True for the foreignObject a connector label is drawn in (the attributes
- * ConnectorLabel.tsx puts on it).
+ * ConnectorLabel.tsx puts on it, read by isConnectorLabelPart).
  *
  * @param foreignObject - Any foreignObject of the canvas SVG (live or cloned)
  */
 export const isConnectorLabelForeignObject = (
 	foreignObject: Element,
 ): boolean =>
-	foreignObject.getAttribute("data-kind") === "connector" &&
-	foreignObject.getAttribute("data-action") === "label";
+	isConnectorLabelPart(
+		foreignObject.getAttribute("data-kind") ?? undefined,
+		foreignObject.getAttribute("data-part") ?? undefined,
+	);
 
 /**
  * Builds the `<rect>` standing in for the label box's background and border,
@@ -473,10 +544,12 @@ const createLabelBoxRect = (
  * Converts a connector label foreignObject into a `<g>` holding its box
  * `<rect>` (background + border) and its `<text>`.
  *
- * Unlike a text overlay the label is a single element (`foreignObject >
- * LabelBox`) that both paints the box and centers the text in it, so the
- * generic conversion cannot be used: it would find no content element, and it
- * draws no box.
+ * Expects the ConnectorLabel DOM contract (`foreignObject > LabelBox >
+ * LabelTextBlock > (text | one span per run)`): unlike a text overlay, the
+ * LabelBox both paints the box and carries the typography, its padding and
+ * `text-align` included, while the block inside it holds only the runs. The
+ * generic conversion cannot be used: it reads the typography and the inset off
+ * the inner element, and it draws no box.
  *
  * @param liveForeignObject - Label foreignObject in the live DOM (source of the
  *   computed box/text styles and of innerText)
@@ -491,12 +564,12 @@ export const connectorLabelToSvgGroup = (
 	measureContext: CanvasRenderingContext2D,
 ): SVGGElement | null => {
 	const labelBox = liveForeignObject.firstElementChild;
-	if (!labelBox) {
+	const textBlock = labelBox?.firstElementChild;
+	if (!labelBox || !textBlock) {
 		return null;
 	}
 
-	const content = readRenderedText(labelBox);
-	if (content === null) {
+	if (readRenderedText(textBlock) === null) {
 		return null;
 	}
 
@@ -509,16 +582,14 @@ export const connectorLabelToSvgGroup = (
 		group.appendChild(rect);
 	}
 
-	// The LabelBox centers its text with flex (align-items / justify-content),
-	// which readSvgTextStyle reads as the "middle" placement: the block is
+	// The LabelBox always centers its text with flex (align-items /
+	// justify-content, see ConnectorLabelStyled), hence "middle": the block is
 	// centered on the box, not offset from the padding edge.
 	const borderWidth = parsePxOr(boxStyle.borderTopWidth, 0);
 	group.appendChild(
 		createSvgText(
-			// A label carries one styling for the whole of it (it is not a text slot),
-			// so it needs no runs of its own.
-			[{ text: content }],
-			readSvgTextStyle(boxStyle, boxStyle.alignItems),
+			readTextRuns(textBlock),
+			readSvgTextStyle(boxStyle, "middle"),
 			{
 				...geometry,
 				insetX: parsePxOr(boxStyle.paddingLeft, 6) + borderWidth,

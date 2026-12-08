@@ -1,9 +1,11 @@
+import type { CurvedConnectorPath } from "@jiscribe/doc/rules/connector/resolveCurvedConnectorPath";
 import type { Point } from "@jiscribe/geometry";
 import { useMemo } from "react";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
 import {
+	listConnectorDrawnLinePoints,
 	listConnectorPathPoints,
 	readOwnerGeometry,
 	resolveConnectorPointsCached,
@@ -17,14 +19,21 @@ import { useObjectOutlineRegistry } from "../../../objects/registry/ObjectOutlin
  * Resolved connector coordinates.
  *
  * `source` / `target` are the endpoints (owned anchors are outline-adjusted).
- * `points` is the point list for polyline rendering, ordered `source → ...waypoints → target`
- * (`points[0]` is `source`, the last entry is `target`). The intermediate waypoints are folded
- * into `points`, so they are not exposed separately.
+ * `points` is the vertex list, ordered `source → ...waypoints → target`
+ * (`points[0]` is `source`, the last entry is `target`): where the handles sit and what the
+ * segment numbers index. The intermediate waypoints are folded into `points`, so they are not
+ * exposed separately. `drawnPoints` is the line drawn, which for a curved connector is its curve
+ * flattened (listConnectorDrawnLinePoints).
  */
 export type ResolvedConnectorPoints = {
 	source: Point;
 	target: Point;
+	/** The vertices, source → target. */
 	points: Point[];
+	/** The line drawn as one point list; the very `points` array unless the connector is drawn curved. */
+	drawnPoints: Point[];
+	/** The curve between the vertices for a connector drawn curved, as resolveConnectorPoints returns it; null otherwise. */
+	curve: CurvedConnectorPath | null;
 };
 
 /**
@@ -35,15 +44,14 @@ export type ResolvedConnectorPoints = {
  * reads — not the object references — so it only re-runs when the route can actually
  * change, not on non-geometry edits or unrelated canvas changes.
  *
- * The polyline point list `points` (source → ...waypoints → target) is assembled and
- * returned inside the same useMemo. This keeps the `points` reference stable so the
- * memoized `Connector` does not re-render on unrelated redraws (matching the behavior
- * from when endpoints were passed as scalars).
+ * The point lists `points` and `drawnPoints` are assembled and returned inside the same
+ * useMemo. This keeps their references stable so the memoized `Connector` does not re-render
+ * on unrelated redraws (matching the behavior from when endpoints were passed as scalars).
  *
  * @param connectorState - The connector state to resolve
  * @param sourceObj - Owner shape of the source endpoint. null if unreferenced (free endpoint) or not found
  * @param targetObj - Owner shape of the target endpoint. null if unreferenced (free endpoint) or not found
- * @returns Resolved endpoints and the assembled point list, or null if resolution fails
+ * @returns Resolved endpoints, the vertices, the line drawn and the curve, or null if resolution fails
  */
 export const useResolvedConnectorPoints = (
 	connectorState: ConnectorState,
@@ -77,10 +85,16 @@ export const useResolvedConnectorPoints = (
 		if (!resolved) {
 			return null;
 		}
+		const points = listConnectorPathPoints(resolved);
 		return {
 			source: resolved.source,
 			target: resolved.target,
-			points: listConnectorPathPoints(resolved),
+			points,
+			drawnPoints:
+				resolved.curve === null
+					? points
+					: listConnectorDrawnLinePoints(resolved),
+			curve: resolved.curve,
 		};
 		/* eslint-disable react-hooks/exhaustive-deps */
 	}, [

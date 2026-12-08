@@ -3,14 +3,14 @@
 - The canvas is an **infinite plane**. Coordinates follow the SVG convention: **x increases to the right, y increases downward** (the opposite of math; screen coordinates). Unit is **px**.
 - Coordinate values are arbitrary (**negatives are allowed**). The origin `(0, 0)` is **not** pinned to the top-left of the screen (the view pans and zooms).
 - Objects have a **stacking order** (z-order): one is drawn on top of another, and overlapping is allowed.
-- There is no auto-layout. You compute coordinates yourself (see "Layout").
+- Nothing is laid out by itself. A diagram whose structure the connectors give (a flow, an architecture, dependencies, states, classes, entities) is arranged by `layout_objects` once its nodes and connectors are in; everything else you place yourself (see "Layout").
 
 ## Colors, lines, fill and text
 
 - Colors (`stroke` / `fontColor` / `fill`): a CSS color string, or `"auto"` to follow the editor theme. `"auto"` is the default for `stroke` / `fontColor` (resolved to the theme foreground) and adapts to light/dark; `fill` defaults to `"transparent"`. Prefer `"auto"` (or omit the field) unless a specific color is needed.
 - Stroke: `stroke` (color, default `"auto"`), `strokeWidth` (default 2), `strokeDashType`: `"solid"`/`"dashed"`/`"dotted"`, `strokeOpacity` (0–1, default 1)
 - Fill: `fill` (default `"transparent"`), `fillOpacity` (0–1, default 1)
-- Text (every box shape, and `text`): `text`, `textAlign`: `"left"`/`"center"`/`"right"`, `verticalAlign`: `"top"`/`"middle"`/`"bottom"`, `fontColor` (default `"auto"`), `fontSize` (default 16). Where inside a shape the text lands differs by type — see "Where text is drawn".
+- Text (every box shape, and `text`): `text`, `textAlign`: `"left"`/`"center"`/`"right"`, `verticalAlign`: `"top"`/`"middle"`/`"bottom"`, `fontColor` (default `"auto"`), `fontSize` (default 16). Where inside a shape the text lands differs by type — see "Where text is drawn". A shape that draws its text as a label below the box takes no `verticalAlign` (the label's box is sized from its text, leaving nothing to align within) and takes `labelFill` instead: the color painted behind the label, default `"auto"`, which knocks out connectors running under it in the page's color, or in the fill of the container / AWS group its center lies in.
 
 ## Arrows and relationship notation
 
@@ -19,6 +19,7 @@
 - Two further UML ends are circles rather than heads: `"Circle"` (filled) is an owned association end, and is also the endpoint of a lost / found message in a sequence diagram; `"HollowCircle"` (unfilled) is a provided interface — the lollipop
 - `"ConcaveTriangle"` is a filled triangle with a notch cut into the middle of its base (a swallowtail). It belongs to no notation — reach for it only when a plain arrow needs a silhouette of its own
 - ER cardinality (crow's foot notation) goes on the end nearest the entity it describes: `"CrowFootMany"` (many) / `"CrowFootOneMany"` (`1..*`) / `"CrowFootZeroMany"` (`0..*`) / `"CrowFootOne"` (`1..1`) / `"CrowFootZeroOne"` (`0..1`). A one-to-many relationship therefore sets **both** ends, e.g. `"startArrow": "CrowFootOne"` with `"endArrow": "CrowFootZeroMany"`
+- Arrowhead size: each head is drawn `9 × strokeWidth × arrowScale` px, so `arrowScale` (on polyline and connector, shared by both ends) is the multiplier on the size the line width alone gives — `0.2` to `4`, `1` when omitted. `1.5` makes the heads clearly larger, `0.6` keeps them modest on a thick line, and ER cardinality marks read well at `1.3` to `1.5`. The heads' outline stays at `strokeWidth` down to `arrowScale` `0.5` and thins with the head below it
 
 ## Styling part of a text
 
@@ -46,7 +47,7 @@ order to form the text.
   empty runs drop. Prefer writing clean runs, but the file is not rejected for
   them.
 - The same applies inside a `record`: a band's text and each row of a compartment
-  take either form.
+  take either form. So does a connector's `label.text`.
 - `markdown` is the exception: its text is Markdown source, so it is always a
   plain string and its emphasis is written in the syntax (`**bold**`).
 
@@ -115,12 +116,12 @@ Use `erEntity` for every entity of an ER diagram, never `record`. The title is
   written.
 - Leave out `keyWidth` / `nameWidth` / `typeWidth` unless a column needs more
   room than its texts: the key gutter follows the widest key, and the name and
-  type columns start at 96 and 104 px. `add_object` / `resize_object` take no
+  type columns start at 96 and 104 px. `add_objects` / `resize_objects` take no
   `width` or `height` for an entity: set these three through `extraProps`
   instead.
 - Write every text as a plain string. An entity has no typography at its
   root: to style a text (one column's name in red, say), write it as
-  `{ "text": "email", "fontColor": "#c00" }`. `set_style` and `set_text` do
+  `{ "text": "email", "fontColor": "#c00" }`. `set_style` and `set_texts` do
   not reach an entity's texts: on an existing entity, style them with
   `er_entity_set_text_style` and rewrite them with `er_entity_set_texts`.
 - Change the columns of an existing entity with `er_entity_insert_columns` /
@@ -130,10 +131,15 @@ Use `erEntity` for every entity of an ER diagram, never `record`. The title is
   whatever column now holds its old index.
 - A relationship is a `connector` from the FK column's `col:<i>:right` (or
   `col:<i>:left`) to the referenced PK column's `col:<j>:left`, `<i>` counting
-  `columns` from 0. Draw it with `connect`, passing those ids as
+  `columns` from 0. Draw it with `connect_many`, passing those ids as
   `sourceAnchor` / `targetAnchor`. `startArrow` is the FK side's cardinality (usually
   `"CrowFootZeroMany"`), `endArrow` the PK side's (`"CrowFootOne"`). An
-  identifying relationship is solid, a non-identifying one `"dashed"`.
+  identifying relationship is solid, a non-identifying one `"dashed"`, set with
+  `set_style` afterwards. `layout_objects` leaves an end on a column where it is, so
+  pick the sides for the direction you will lay the diagram out in: with `LR` the FK
+  entity lands left of the one it references, so FK `:right` to PK `:left`. Two FK
+  columns pointing at entities above and below can share one trunk unless the column
+  nearer the top points at the entity above (`er_entity_move_columns`).
 - Resolve a many-to-many relationship through a junction entity holding both
   foreign keys.
 
@@ -148,7 +154,8 @@ labels. Its own typography is the ground the whole document is drawn on
 `fontWeight` / `fontStyle` / `textDecoration`, those being what the Markdown
 writes. Defaults suit a document: 300x200, `textAlign` `"left"`, `verticalAlign`
 `"top"`, `fill` `"auto"`. Content taller than the height is clipped, so leave
-headroom. Image export flattens it to plain text.
+headroom. A PNG export draws it rendered; an SVG export flattens it to plain
+text.
 
 ### `svg` — the escape hatch for complex visuals
 

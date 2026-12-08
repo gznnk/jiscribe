@@ -5,11 +5,16 @@ import {
 	isString,
 } from "@jiscribe/basic-validators";
 import type { ArrowStyleDoc } from "@jiscribe/doc/model/objects/base/ArrowStyleDoc";
+import {
+	ARROW_SCALE_MAX,
+	ARROW_SCALE_MIN,
+} from "@jiscribe/doc/model/objects/base/ArrowStyleDoc";
 import type { FillStyleDoc } from "@jiscribe/doc/model/objects/base/FillStyleDoc";
 import type { RadiusStyleDoc } from "@jiscribe/doc/model/objects/base/RadiusStyleDoc";
 import { CORNER_RADIUS_MIN } from "@jiscribe/doc/model/objects/base/RadiusStyleDoc";
 import type { StrokeStyleDoc } from "@jiscribe/doc/model/objects/base/StrokeStyleDoc";
 import { STROKE_WIDTH_MIN } from "@jiscribe/doc/model/objects/base/StrokeStyleDoc";
+import type { LABEL_TEXT_KEYS } from "@jiscribe/doc/model/objects/base/TextStyleDoc";
 import { isArrowType } from "@jiscribe/doc/model/objects/types/ArrowType";
 import { isOwnedEndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
 import type { GeometryType } from "@jiscribe/doc/model/objects/types/GeometryType";
@@ -30,14 +35,17 @@ import {
 	BODY_TEXT_SLOT_ID,
 } from "@jiscribe/doc/model/objects/types/text/TextSlot";
 import type { TextType } from "@jiscribe/doc/model/objects/types/text/TextType";
-import { isSingleBodyText } from "@jiscribe/doc/model/objects/types/text/TextType";
+import {
+	isPlainText,
+	isSingleBodyText,
+} from "@jiscribe/doc/model/objects/types/text/TextType";
 import { isVerticalAlign } from "@jiscribe/doc/model/objects/types/text/VerticalAlign";
 import { isAutoColor } from "@jiscribe/doc/model/objects/utils/autoColor";
 import {
 	OPACITY_MAX,
 	OPACITY_MIN,
 } from "@jiscribe/doc/model/objects/utils/opacity";
-import { validateEndpointRef } from "@jiscribe/doc/model/objects/validators/validateEndpointFields";
+import { validateEndpointRef } from "@jiscribe/doc/validators/fieldGroups/validateEndpointRef";
 
 import { isCssColor } from "../../../foundation/color/isCssColor";
 import { isTextStyleState } from "../base/TextStyleState";
@@ -203,6 +211,14 @@ const fillStyleValidators = {
 	fillOpacity: numberRangeValidator(OPACITY_MIN, OPACITY_MAX),
 } as const satisfies Record<keyof FillStyleDoc, StateFieldValidator>;
 
+/** A caption's own fields; its background is held to the rule a shape's `fill` is. */
+const labelTextStyleValidators = {
+	labelFill: fillStyleValidators.fill,
+} as const satisfies Record<
+	(typeof LABEL_TEXT_KEYS)[number],
+	StateFieldValidator
+>;
+
 /** The corner-radius group's fields. */
 const radiusStyleValidators = {
 	rx: numberValidator(CORNER_RADIUS_MIN),
@@ -212,6 +228,7 @@ const radiusStyleValidators = {
 const arrowStyleValidators = {
 	startArrow: isArrowType,
 	endArrow: isArrowType,
+	arrowScale: numberRangeValidator(ARROW_SCALE_MIN, ARROW_SCALE_MAX),
 } as const satisfies Record<keyof ArrowStyleDoc, StateFieldValidator>;
 
 /**
@@ -234,6 +251,15 @@ const textSlotStyleValidators = {
 	...inlineTextStyleValidators,
 } as const satisfies Record<keyof TextSlotStyle, StateFieldValidator>;
 
+/**
+ * Validates a text slot's own styling fields (TextSlotStyle: the alignment and
+ * the inline typography) when present; its text and its runs are not read.
+ *
+ * @param o - The untrusted slot record to check; keys outside TextSlotStyle are ignored
+ */
+export const isValidTextSlotStyleState = (o: StateRecord): boolean =>
+	hasValidFields(o, textSlotStyleValidators);
+
 /** Validates StrokeStyleState's optional fields for type/safety when present. */
 export const isValidStrokeStyleState = (o: StateRecord): boolean =>
 	hasValidFields(o, strokeStyleValidators);
@@ -241,6 +267,10 @@ export const isValidStrokeStyleState = (o: StateRecord): boolean =>
 /** Validates FillStyleState's fill as a color when present. */
 export const isValidFillStyleState = (o: StateRecord): boolean =>
 	hasValidFields(o, fillStyleValidators);
+
+/** Validates a `text: "label"` caption's own fields (LabelTextStyleState), `labelFill` as a color, when present. */
+export const isValidLabelTextStyleState = (o: StateRecord): boolean =>
+	hasValidFields(o, labelTextStyleValidators);
 
 /**
  * Validates one styling group beyond its declared types: CSS-injection safety for
@@ -267,7 +297,7 @@ const isValidRichTextStyle = (content: RichText): boolean =>
  * the slot gains a field.
  */
 const isValidTextSlotStyle = (slot: TextSlot): boolean =>
-	hasValidFields(slot, textSlotStyleValidators) &&
+	isValidTextSlotStyleState(slot) &&
 	(isTextRows(slot.text)
 		? slot.text.every(isValidRichTextStyle)
 		: isValidRichTextStyle(slot.text));
@@ -279,7 +309,8 @@ const isValidTextSlotStyle = (slot: TextSlot): boolean =>
  * carrying a key beside it, never came through the mapper. Left unchecked, such
  * a key would be drawn and editable yet dropped on save, since `mapTextStateToDoc`
  * reads only `body`. A `"slots"` type's key set is the type's own to pin
- * (see validateRecordState), so it passes here.
+ * (see validateRecordState), and so is a `"pathLabel"` type's
+ * (validateConnectorState), so both pass here.
  */
 const hasDeclaredTextSlots = (
 	text: unknown,
@@ -293,16 +324,16 @@ const hasDeclaredTextSlots = (
 };
 
 /**
- * Whether the content is the plain form a source-language body is held in. Such
- * a body is drawn by the shape's own renderer, which reads no run, so a
- * run-styled text pasted onto one would be lost on the next save (the mapper
- * flattens it) after having been drawn as its characters alone.
+ * Whether every slot's content is a plain string, where the text type holds
+ * nothing else (isPlainText): a source-language body, drawn by the shape's own
+ * renderer, which reads no run. A run-styled text pasted onto it would be lost
+ * on the next save after having been drawn as its characters alone.
  */
-const hasPlainSourceText = (
+const hasPlainTextContent = (
 	text: TextSlots | undefined,
 	textType: TextType | undefined,
 ): boolean =>
-	textType !== "source" ||
+	!isPlainText(textType) ||
 	Object.values(text ?? {}).every((slot) => isString(slot.text));
 
 /**
@@ -319,7 +350,7 @@ const hasPlainSourceText = (
  * @param o - The untrusted state record to check
  * @param textType - The type's `features.text`; decides which slot keys are
  *   admissible (see {@link hasDeclaredTextSlots}) and which content forms are
- *   (see {@link hasPlainSourceText})
+ *   (see {@link hasPlainTextContent})
  */
 export const isValidTextStyleState = (
 	o: StateRecord,
@@ -327,22 +358,21 @@ export const isValidTextStyleState = (
 ): boolean =>
 	isTextStyleState(o) &&
 	hasDeclaredTextSlots(o.text, textType) &&
-	hasPlainSourceText(o.text, textType) &&
+	hasPlainTextContent(o.text, textType) &&
 	Object.values(o.text ?? {}).every(isValidTextSlotStyle);
 
 /** Validates RadiusStyleState's rx as a number (minimum: 0 in the schema) when present. */
 export const isValidRadiusStyleState = (o: StateRecord): boolean =>
 	hasValidFields(o, radiusStyleValidators);
 
-/** Validates arrow ends (startArrow / endArrow) as ArrowType when present. */
+/** Validates arrow ends (startArrow / endArrow) as ArrowType and arrowScale within its range when present. */
 export const isValidArrowFields = (o: StateRecord): boolean =>
 	hasValidFields(o, arrowStyleValidators);
 
 /**
  * Validates that childIds is a non-empty array of strings.
  * An empty group is a degenerate state where bounds are undefined, and creation paths always
- * produce children, so an empty array is treated as corruption and rejected (corresponds to the
- * empty-children rejection in the Doc-side checkStructure).
+ * produce children, so an empty array is treated as corruption and rejected.
  * Whether the child IDs actually exist in `objects` (self-containedness) is cross-validated by isClipboardData.
  */
 export const isValidChildIds = (o: StateRecord): boolean =>

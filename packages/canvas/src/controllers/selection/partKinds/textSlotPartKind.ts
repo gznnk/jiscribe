@@ -1,5 +1,5 @@
 import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
-import { applyTextVerticalBasis } from "@jiscribe/doc/text/block/applyTextVerticalBasis";
+import { applyTextVerticalBasis } from "@jiscribe/doc/rules/text/block/applyTextVerticalBasis";
 import type { Dimensions, Rect, TransformedFrame } from "@jiscribe/geometry";
 import { isTransformedFrame } from "@jiscribe/geometry";
 
@@ -13,8 +13,7 @@ import type { TextStyleState } from "../../../states/objects/base/TextStyleState
 import { isTextStyleState } from "../../../states/objects/base/TextStyleState";
 import type { TextSlots } from "../../../states/objects/types/TextSlots";
 import { TEXT_STYLE_INTENT_KINDS } from "../../style/StyleIntent";
-
-export { TEXT_SLOT_PART_KIND };
+import { textSlotsOf } from "../../utils/textSlotsOf";
 
 /**
  * Whether what is picked one level below the object is a text slot. Core
@@ -32,10 +31,6 @@ export const isTextSlotPart = (
 	part: ObjectPartSelection | null,
 ): part is ObjectPartSelection =>
 	part !== null && part.kind === TEXT_SLOT_PART_KIND;
-
-/** The object's slots, or undefined when it carries no keyed text at all. */
-const readTextSlots = (object: ObjectState): TextSlots | undefined =>
-	isTextStyleState(object) ? object.text : undefined;
 
 /** hasOwnProperty rather than a lookup: "toString" names an Object.prototype member on every slot map, and a slot is not that. */
 const holdsTextSlot = (slots: TextSlots | undefined, partId: string): boolean =>
@@ -95,11 +90,11 @@ export function createTextSlotPartKindDefinition<
 	const textSlotKind: ObjectPartKindDefinition<TState> = {
 		kind: TEXT_SLOT_PART_KIND,
 
-		has: (object, partId) => holdsTextSlot(readTextSlots(object), partId),
+		has: (object, partId) => holdsTextSlot(textSlotsOf(object), partId),
 
 		// The key order is the order the type stacks its slots in (see the mappers),
 		// which is what Tab walks and a range runs along.
-		list: (object) => Object.keys(readTextSlots(object) ?? {}),
+		list: (object) => Object.keys(textSlotsOf(object) ?? {}),
 
 		multiPick: true,
 

@@ -2,13 +2,17 @@ import styled from "@emotion/styled";
 import {
 	TEXT_BOX_PADDING_X,
 	TEXT_BOX_PADDING_Y,
-} from "@jiscribe/doc/text/block/textBoxPadding";
-import { TEXT_LINE_HEIGHT } from "@jiscribe/doc/text/layout/textLineHeight";
+} from "@jiscribe/doc/rules/text/block/textBoxPadding";
+import { TEXT_LINE_HEIGHT } from "@jiscribe/doc/rules/text/layout/textLineHeight";
 
 import {
 	SCROLLBAR_WIDTH,
 	scrollbarStyles,
 } from "../../../../foundation/theme/themeScrollbarStyles";
+import {
+	EMPTIED_RUN_ATTRIBUTE_NAME,
+	OPENS_LAST_LINE_ATTRIBUTE_NAME,
+} from "../utils/editableTextDom";
 
 /**
  * Wrapper that carries the shape's position/transform and aligns the editable
@@ -83,4 +87,13 @@ export const EditableTextSurface = styled.div`
 	   inside the text selects nothing. */
 	user-select: text;
 	-webkit-user-select: text;
+
+	/* An empty last line drawn at the size of the run that opens it
+	   (syncTrailingLineMarkers). */
+	& span[${EMPTIED_RUN_ATTRIBUTE_NAME}] {
+		font: inherit !important;
+	}
+	& span[${OPENS_LAST_LINE_ATTRIBUTE_NAME}]::after {
+		content: "\\200b";
+	}
 `;

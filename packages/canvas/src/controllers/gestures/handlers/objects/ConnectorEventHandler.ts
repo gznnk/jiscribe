@@ -43,7 +43,7 @@ export const ConnectorEventHandler: GestureHandler = {
 		// The one commit for every sub-handler, ahead of routing (deferred for a
 		// touch press): a dragStart's lands in the snapshot before any frame, and a
 		// drag no sub-handler claims (one on the bare line) ends the edit too.
-		const nextState = commitTextEditUnlessTouchPress(state, event);
+		const nextState = commitTextEditUnlessTouchPress(state, event, registries);
 		for (const handler of CONNECTOR_HANDLERS) {
 			if (handler.supports(event)) {
 				return handler.handle(nextState, event, registries);

@@ -43,6 +43,14 @@ export type ContainerResizeAction = {
 	 * held still, which is the case for every resize from the right.
 	 */
 	leftEdgeShift?: number;
+	/**
+	 * Screen pixels the container's top edge moved inside CanvasRoot since the
+	 * last measurement; positive means it moved down (the full-width toolbar
+	 * taking its row above the viewport as a sidebar opens). Added to `minY`
+	 * after dividing by the zoom, as `leftEdgeShift` is to `minX`. Absent or 0
+	 * when the edge held still.
+	 */
+	topEdgeShift?: number;
 };
 
 /**
@@ -116,6 +124,17 @@ export type CommandAction = {
 };
 
 /**
+ * Runs the command a press from any entry left pending (`pendingBusyCommandId`),
+ * once its busy indicator is on screen (useRunPendingCommand), through
+ * executeCommand so it is not deferred again. Carries no id: dropped when
+ * nothing is pending any more, and clears the pending id on every other exit, a
+ * refused or empty run included.
+ */
+export type RunPendingCommandAction = {
+	type: "RUN_PENDING_COMMAND";
+};
+
+/**
  * Undoes back to one specific history entry in a single step, however many
  * entries lie in between (`ref.current.history.revertTo`).
  *
@@ -141,8 +160,7 @@ export type RevertHistoryAction = {
 /**
  * Update text edit action - updates text during editing. The editor reports the
  * whole edited body as it reads back off its surface, styling included
- * (readEditableRichText), so the draft holds exactly what is on screen; a
- * connector label editor reports a plain string, the only form its label holds.
+ * (readEditableRichText), so the draft holds exactly what is on screen.
  */
 export type UpdateTextEditAction = {
 	type: "UPDATE_TEXT_EDIT";
@@ -381,6 +399,25 @@ export type CloseModalAction = {
 };
 
 /**
+ * Closes the stencil bar's "Other shapes" popover and changes nothing else.
+ * Dispatched by Escape (useCloseOtherShapesPopoverOnEscape), which must not
+ * step the selection back the way EscapeSelectionCommand would.
+ */
+export type CloseOtherShapesPopoverAction = {
+	type: "CLOSE_OTHER_SHAPES_POPOVER";
+};
+
+/**
+ * Cancels the drag under way, as far as its kind can be undone: only a marquee
+ * today, whose selection goes back to what it started from (other kinds leave
+ * the state as it is). Dispatched by Escape (useKeyboardShortcuts). Not a
+ * commit, so nothing is recorded in the history.
+ */
+export type CancelDragAction = {
+	type: "CANCEL_DRAG";
+};
+
+/**
  * Union of all canvas actions
  */
 export type CanvasAction =
@@ -392,6 +429,7 @@ export type CanvasAction =
 	| SetViewportAction
 	| SetSelectionAction
 	| CommandAction
+	| RunPendingCommandAction
 	| RevertHistoryAction
 	| UpdateTextEditAction
 	| UpdateTextEditSelectionAction
@@ -404,4 +442,6 @@ export type CanvasAction =
 	| PasteAction
 	| RemeasureTextAction
 	| CloseContextMenuAction
-	| CloseModalAction;
+	| CloseModalAction
+	| CloseOtherShapesPopoverAction
+	| CancelDragAction;

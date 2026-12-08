@@ -1,4 +1,3 @@
-import { createObjectDoc } from "@jiscribe/doc/model/objects/utils/createObjectDoc";
 import type { Point } from "@jiscribe/geometry";
 import React, { memo } from "react";
 
@@ -34,10 +33,9 @@ const createGhostElement = (
 		return null;
 	}
 
-	const doc = createObjectDoc(
+	const doc = registries.objectFactory.createDoc(
 		preset.objectType,
 		position,
-		registries.objectFactory,
 		preset.defaultOverrides,
 	);
 	const ghostState = registries.objectMapper.toState(doc);

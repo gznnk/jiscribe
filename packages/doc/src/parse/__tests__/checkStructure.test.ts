@@ -459,18 +459,10 @@ describe("checkStructure: group children", () => {
 		expect(has(errors, "root[0].children", "must be an array")).toBe(true);
 	});
 
-	it("empty children is an error", () => {
-		const errors = checkStructure(doc([group("g1", [])]));
-		expect(has(errors, "root[0].children", "at least one child")).toBe(true);
-	});
-
-	it("also rejects a nested empty group", () => {
-		const errors = checkStructure(
-			doc([group("g1", [rect("r1"), group("g2", [])])]),
-		);
+	it("empty children is not an error, at any depth (settleGroupTree drops the group)", () => {
 		expect(
-			has(errors, "root[0].children[1].children", "at least one child"),
-		).toBe(true);
+			checkStructure(doc([group("g1", []), group("g2", [group("g3", [])])])),
+		).toEqual([]);
 	});
 
 	it("a non-object child is 'must be an object'", () => {

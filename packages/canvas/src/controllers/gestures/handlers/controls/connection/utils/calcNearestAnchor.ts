@@ -1,10 +1,16 @@
+import type { ExtraConnectPoint } from "@jiscribe/doc/model/objects/connector/ExtraConnectPoint";
 import {
 	ConnectPointIds,
 	type CenterAnchorSpec,
 	type ConnectPointAnchorSpec,
 	type EdgeAnchorSpec,
 } from "@jiscribe/doc/model/objects/types/EndpointRef";
-import { PRECISION } from "@jiscribe/doc/model/objects/utils/precision";
+import {
+	calcConnectPoint,
+	calcEdgeAnchorPoint,
+	calcExtraConnectPoint,
+} from "@jiscribe/doc/rules/connector/calcConnectPoint";
+import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
 import {
 	calcEuclideanDistance,
 	calcInverseAffineTransformedPoint,
@@ -16,14 +22,8 @@ import {
 	type TransformedFrame,
 } from "@jiscribe/geometry";
 
-import {
-	calcConnectPoint,
-	calcEdgeAnchorFromPoint,
-	calcEdgeAnchorPoint,
-	calcExtraConnectPoint,
-} from "../../../../../../rendering/objects/connector/geometry/calcConnectPoint";
+import { calcEdgeAnchorFromPoint } from "../../../../../../rendering/objects/connector/geometry/calcEdgeAnchorFromPoint";
 import type { ConnectionAnchors } from "../../../../../../rendering/objects/registry/ObjectConnectionAnchorsRegistry";
-import type { ExtraConnectPoint } from "../../../../../../rendering/objects/registry/ObjectExtraConnectPointsRegistry";
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
 
 /**

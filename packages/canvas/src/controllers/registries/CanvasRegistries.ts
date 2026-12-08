@@ -1,21 +1,11 @@
 import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
-import type { ObjectFactoryRegistry } from "@jiscribe/doc/registries/ObjectFactoryRegistry";
-import type { ObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectShapeStyleDefaultsRegistry";
-import type { ObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
 
+import type { ICanvasRegistries } from "./ICanvasRegistries";
 import type { CanvasPlugin } from "../../plugin/CanvasPlugin";
-import type { ObjectAnchorRegionRegistry } from "../../rendering/objects/registry/ObjectAnchorRegionRegistry";
 import type { ObjectComponentRegistry } from "../../rendering/objects/registry/ObjectComponentRegistry";
-import type { ObjectConnectionAnchorsRegistry } from "../../rendering/objects/registry/ObjectConnectionAnchorsRegistry";
-import type { ObjectExtraConnectPointsRegistry } from "../../rendering/objects/registry/ObjectExtraConnectPointsRegistry";
-import type { ObjectGeometryKeyRegistry } from "../../rendering/objects/registry/ObjectGeometryKeyRegistry";
-import type { ObjectOutlineRegistry } from "../../rendering/objects/registry/ObjectOutlineRegistry";
-import type { ObjectPartKindRegistry } from "../../rendering/objects/registry/ObjectPartKindRegistry";
+import type { ObjectLabelBackdropRegistry } from "../../rendering/objects/registry/ObjectLabelBackdropRegistry";
 import type { ObjectSvgDefsRegistry } from "../../rendering/objects/registry/ObjectSvgDefsRegistry";
-import type { ObjectVisualBoundsRegistry } from "../../rendering/objects/registry/ObjectVisualBoundsRegistry";
-import type { ObjectAutoHeightRegistry } from "../../states/registry/ObjectAutoHeightRegistry";
-import type { ObjectContentResizerRegistry } from "../../states/registry/ObjectContentResizerRegistry";
-import type { ObjectMapperRegistry } from "../../states/registry/ObjectMapperRegistry";
+import type { ObjectTextMeasurerRegistry } from "../../rendering/objects/registry/ObjectTextMeasurerRegistry";
 import type { ObjectStateValidatorRegistry } from "../../states/registry/ObjectStateValidatorRegistry";
 import type {
 	Camera,
@@ -24,80 +14,69 @@ import type {
 } from "../CanvasTypes";
 import type { CommandRegistry } from "../commands/CommandRegistry";
 import type { GestureHandlerRegistry } from "../gestures/registry/GestureHandlerRegistry";
-import type { ObjectBehaviorRegistry } from "../gestures/registry/ObjectBehaviorRegistry";
-import type { ObjectStyleRegistry } from "../style/tables/ObjectStyleRegistry";
+import type { SettleStepRegistry } from "../settle/SettleStepRegistry";
 import type { ObjectTransformHandlesRegistry } from "../ui/controls/ObjectTransformHandlesRegistry";
 import type { SelectionControlRegistry } from "../ui/controls/SelectionControlRegistry";
 import type { ObjectTextEditLineBreaksRegistry } from "../ui/editors/ObjectTextEditLineBreaksRegistry";
 import type { ObjectTextEditOverflowRegistry } from "../ui/editors/ObjectTextEditOverflowRegistry";
 import type { ObjectMenuRegistry } from "../ui/menu/ObjectMenu/ObjectMenuRegistry";
 import type { PropertyPanelRegistry } from "../ui/menu/PropertyPanel/PropertyPanelRegistry";
-import type { StencilRegistry } from "../ui/objects/StencilRegistry";
 
 /**
- * The full set of UI registries a single `<Canvas>` instance operates against.
- *
- * Historically these were module-level singletons shared by every canvas. The
- * bundle groups them so a canvas can own its own configured set (see
- * `createCanvasRegistries`), which is the foundation for per-canvas configuration
- * (`<Canvas initialConfig={...}>`).
+ * The full set of UI registries a single `<Canvas>` instance operates against (see
+ * `createCanvasRegistries`): the {@link ICanvasRegistries} contract, its `command`
+ * and `settleStep` narrowed to the real classes, plus what the pure tree does not
+ * read.
  *
  * The doc validators are intentionally NOT part of this bundle: they are used only
  * during parse-time validation at the input boundary (before a `<Canvas>` exists),
  * so their registry is parser-scoped rather than canvas-scoped and is built by
  * `createCanvasParser`.
  */
-export type CanvasRegistries = {
-	objectMapper: ObjectMapperRegistry;
+export type CanvasRegistries = Omit<
+	ICanvasRegistries,
+	"command" | "settleStep"
+> & {
+	// --- State ---
+
 	objectStateValidator: ObjectStateValidatorRegistry;
-	objectContentResizer: ObjectContentResizerRegistry;
-	/**
-	 * Which types a document may leave `height` out of, so the canvas offers the
-	 * switch exactly where the parser accepts the result.
-	 */
-	objectAutoHeight: ObjectAutoHeightRegistry;
+
+	// --- Drawing ---
+
 	objectComponent: ObjectComponentRegistry;
+	objectSvgDefs: ObjectSvgDefsRegistry;
+	/** Per-type backdrops: what a frame paints under the `"auto"` labels lying on it. */
+	objectLabelBackdrop: ObjectLabelBackdropRegistry;
+
+	// --- Text ---
+
 	/**
-	 * Per-type, per-slot text-style defaults, read by every side that draws,
-	 * edits, measures or reports a text style so a field the author left unset
-	 * resolves to what that slot of that type is drawn with rather than a
-	 * type-agnostic default.
+	 * Per-type measurers for a body the type lays out itself; a type without one is
+	 * measured as plain text.
 	 */
-	objectTextStyleDefaults: ObjectTextStyleDefaultsRegistry;
-	/**
-	 * Per-type stroke / fill defaults, read by every side that draws or reports a
-	 * shape style so a field the author left unset resolves to what that type is
-	 * drawn with rather than a type-agnostic default.
-	 */
-	objectShapeStyleDefaults: ObjectShapeStyleDefaultsRegistry;
+	objectTextMeasurer: ObjectTextMeasurerRegistry;
 	objectTextEditOverflow: ObjectTextEditOverflowRegistry;
 	objectTextEditLineBreaks: ObjectTextEditLineBreaksRegistry;
-	objectOutline: ObjectOutlineRegistry;
-	objectAnchorRegion: ObjectAnchorRegionRegistry;
-	objectExtraConnectPoints: ObjectExtraConnectPointsRegistry;
-	objectConnectionAnchors: ObjectConnectionAnchorsRegistry;
-	objectGeometryKey: ObjectGeometryKeyRegistry;
-	objectVisualBounds: ObjectVisualBoundsRegistry;
-	objectSvgDefs: ObjectSvgDefsRegistry;
-	objectBehavior: ObjectBehaviorRegistry;
-	objectTransformHandles: ObjectTransformHandlesRegistry;
+
+	// --- Interaction ---
+
 	selectionControl: SelectionControlRegistry;
-	/**
-	 * Per-type sub-part definitions, keyed by `(type, kind)`: what a part
-	 * selection inside an object means to the type that owns it.
-	 */
-	objectPartKind: ObjectPartKindRegistry;
+	objectTransformHandles: ObjectTransformHandlesRegistry;
 	gestureHandler: GestureHandlerRegistry;
+
+	// --- Settling ---
+
+	/**
+	 * The steps every reducer transition is settled with: core's own, then those
+	 * the object types declare (`ObjectTypeDefinition.settleSteps`).
+	 */
+	settleStep: SettleStepRegistry;
+
+	// --- Commands / UI ---
+
 	command: CommandRegistry;
 	objectMenu: ObjectMenuRegistry;
 	propertyPanel: PropertyPanelRegistry;
-	stencil: StencilRegistry;
-	objectFactory: ObjectFactoryRegistry;
-	/**
-	 * Per-type style tables: which style intents a type takes and where each
-	 * lands in its data, so writing a style and reporting it read one answer.
-	 */
-	objectStyle: ObjectStyleRegistry;
 };
 
 /**
@@ -162,16 +141,17 @@ export type CanvasConfig = CanvasCapabilities & {
 	 */
 	scrollBounds?: ScrollBoundsConfig;
 	/**
-	 * How the two sidebars start out ({@link CanvasInitialSidebars}), so a host
-	 * can restore what the user left open. Every key is optional and a missing one
-	 * takes its default: an edge starts closed, a panel starts with every section
-	 * expanded.
+	 * How the chrome and the two sidebars start out ({@link CanvasInitialSidebars}),
+	 * so a host can restore the form and the panels the user left. Every key is
+	 * optional and a missing one takes its default: the chrome starts collapsed,
+	 * an edge closed, a panel with every section expanded.
 	 *
-	 * Read once at mount and never again: the panels are the user's from then on,
-	 * and passing a new value does not move them. Their live state is reported
+	 * Read once at mount and never again: the chrome is the user's from then on,
+	 * and passing a new value does not move it. Its live state is reported
 	 * through `onSidebarsChange` — read-only, so there is no controlled mode to
 	 * feed it back into. Loading another document (a new `docLoadId` included)
-	 * leaves the panels as the user left them.
+	 * leaves the chrome as the user left it. The first paint already has the
+	 * restored form, so restoring it does not move the camera.
 	 */
 	sidebars?: CanvasInitialSidebars;
 };

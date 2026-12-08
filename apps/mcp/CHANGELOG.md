@@ -13,6 +13,292 @@ how it is registered. The canvas it draws on — the shapes, the styles, what a
 [engine's changelog](https://github.com/gznnk/jiscribe/blob/main/CHANGELOG.md)
 covers that.
 
+## [0.13.0] - 2026-12-08
+
+### Security
+
+- **The bundled ws is now 8.23.1** (GHSA-37g9-w4hg-h9qr). A WebSocket peer
+  sending pings faster than it read the pongs could grow the viewer host's
+  memory without bound; the host lets a WebSocket in only from a client holding
+  the session token, and never from a page on another origin, so no page from
+  another site could have tried it.
+
+### Added
+
+- **`route_connectors` redraws the lines without moving a shape.** A quick
+  draft, for after moving shapes or when speed matters: lines routed by hand
+  read better. Each line gets the sides and the
+  right-angled route that go around the other shapes, the labels below icons
+  and container title bands without hugging their edges or a container's frame, staying inside the
+  container both its ends stand in where it finds a way there, crossing and
+  running along the other lines as little as it can; each
+  line's label is moved to where it covers as little of any shape, and as few
+  of the other labels and of the lines redrawn in the same call, as it can. A
+  line ending on a container is drawn to the container's side. It runs once, so
+  run it again after moving shapes. Give it
+  lines, or shapes (a group or a container counting its contents) to redraw the
+  lines among them, or nothing for every line. The reply names the lines it
+  redrew, the ones it left as they were and why (a self loop, a line between
+  a container and a shape inside it, an end on a rotated shape, an end on a
+  declared connect point, overlapping shapes,
+  no way through),
+  and the ones it moved beneath a shape whose label they leave through.
+
+- **`layout_objects` arranges objects automatically as a layered graph.** The
+  lines between them decide the layers (a source before its targets), each layer
+  is ordered to cut crossings, and every line between two placed objects is
+  re-attached to the sides that now face each other, with a right-angled route
+  around what lies between and room for its label. The direction (`TB`, `LR`,
+  `BT` or `RL`) and the gaps are arguments; omit `ids` for the whole canvas. A
+  group or a container shape is resized around what lies inside it, and the
+  top-left corner the objects occupied together is kept. The AWS / Azure /
+  Google Cloud icons, the pictograms and the flowchart markers that draw their
+  text below the box are laid out with that label as part of them, so a label
+  stays inside its container's border, clear of its neighbour's and of the
+  lines. A line leaving or entering through
+  its own shape's label is moved to just beneath that shape in the stacking
+  order, so the label reads over it, and the reply names the lines it moved
+  ("sent … back to just beneath the shape whose caption each runs under").
+
+- **The viewer arranges the drawing and redraws its lines.** The new **Tidy
+  up** section of the properties sidebar runs the same
+  layout as `layout_objects` (top to bottom or left to right) on the selection,
+  or with nothing selected on each part of the drawing joined by lines, and
+  redraws the lines alone without moving a shape, as `route_connectors` does.
+  Each run is one undo step.
+
+- **`set_style` and `add_objects` take `labelFill`**, the background painted
+  behind the label of a shape that draws its text below its box (actor, server,
+  the AWS / Azure / Google Cloud icons, …). Omitted or `"auto"`, the label knocks
+  out what runs under it in the page's color, or in the fill of the container
+  or AWS group its center lies in; on any other type, a connector included,
+  `set_style` names it as not supported by the type.
+- **`diagnose_canvas` reports images a reader cannot see, and more.** An image whose
+  file is missing, or whose `src` no host accepts, is an error; an image
+  reached through a link out of the diagram's directory is a warning, since
+  this server's viewer refuses it. It also warns about an `svg` referencing an
+  internal id an earlier `svg` defines too, a line-start prohibition at a break
+  the author typed in text nothing wraps, and a font measured by estimate
+  because the canvas does not ship it.
+- **`export_image` writes the drawing to an image file for a person.** It has
+  the viewer draw the canvas on display — the whole drawing, or the extent of
+  `ids` (with `isolate`, those objects alone) — to a PNG at `scale` (default 2,
+  at most 8, the long edge capped at 8192 px) or an SVG, picked by the
+  `output` extension, without the `.jis` source embedded. The image is not
+  handed back to the AI: the result names the path and the size. `output` has
+  to be under the directory of the `.jis` on display (checked through links)
+  in a directory that exists; an image already there is replaced, but a name
+  ending in `.jis.png` / `.jis.svg` is refused. Like `capture_canvas`, it
+  needs a viewer.
+- **`connect_many` places the label it draws.** An entry takes
+  `labelPosition` and `labelOffset` as an `update_connectors` entry does, so a
+  label lands where it should without a second call. Either one needs `label`
+  text in the same entry.
+- **`set_style`, `connect_many` and `update_connectors` size the arrowheads.**
+  They take `arrowScale`, the factor on both heads of a polyline or connector
+  (0.2 to 4, omitted = 1); a value outside the range is refused.
+  `measure_visual_bounds` now counts the heads in.
+- **`diagnose_canvas` warns about an arrowhead drawn over its line's bend.**
+  Where a connector with `points`, or a polyline, turns closer to an end than
+  that end's head is long, the head covers the corner and points off the line;
+  the warning names the end, the two lengths and the fix: move the bend that
+  far from the end (`update_connectors`) or the shapes apart.
+  `route_connectors` can leave such a bend in a narrow gap, so it is no fix by
+  itself.
+
+- **`get_changes` tells the AI what changed in a file since it last asked.**
+  One entry per write, oldest first, saying who made it (a person in the
+  viewer, another session's tools, or another editor or program) and what it
+  changed: the objects added, removed and moved, and for each changed key its
+  value before and after (a long value cut short). A connector that only
+  followed a shape it is attached to is listed apart, and a person's edit the
+  viewer dropped because a tool changed the same object is named as dropped.
+  The session's own tool writes are only counted. Without `since` it reads on
+  from where this session last read; a `position` from a reply reads a range
+  again. It works with no viewer open. The record is kept in the server
+  process alone, so after a restart, or past what it keeps, the answer is that
+  it does not reach back, and the file has to be read again.
+  A person's save that leaves an object a tool wrote alone is not counted as
+  their change to it.
+
+- **Rounded connector corners.** `routing` in `connect_many` and
+  `update_connectors` takes `"straightRounded"` and `"orthogonalRounded"`: the
+  same path as `"straight"` and `"orthogonal"`, its corners drawn rounded. The
+  viewer offers them in the routing menu, a self-loop the right-angled two.
+
+- **Curved connectors.** `routing` in `connect_many` and `update_connectors`
+  takes `"curved"`: a smooth curve through the connector's `points`, leaving
+  each attached side square to it. `measure_connector_path` returns points along
+  the curve for one, and every result now notes that a curved line's points
+  are not its vertices, which are read from `points` (`get_object`). The viewer
+  offers it in the routing menu.
+
+### Changed
+
+- **A line's label can have part of it styled, and lines its text up.**
+  `set_text_styles` decorates a stretch of a connector's label as it does a
+  shape's text, and fails on a line carrying no label; `set_style` gives the
+  label `fontStyle`, `textDecoration`, `textAlign` and `fontFamily` too, and
+  takes the decoration it sets off the stretches. On a line, `get_text`,
+  `set_texts` and `set_text_styles` take `slot` omitted or `"label"` and refuse
+  any other. `set_texts` keeps the decoration of the characters it leaves, and
+  `get_text` / `list_objects` read a decorated label as its characters. A
+  `.jis` whose label is written in runs needs this version or later.
+- **`set_rotation` on a group turns what it holds**, about the group's centre,
+  as turning the group in the viewer does; it used to write the group's angle
+  and move nothing.
+- **`delete_objects`, `remove_from_group`, `add_to_group` and `group_objects`
+  dissolve a group they leave with one member**, as editing in the viewer
+  does: that member takes the group's place, and the group's name, note and
+  angle are gone with it. Grouping every member of a group dissolves the old
+  one in favour of the new. The reply names each dissolved group ("… dissolved:
+  a group left with one member gives its place to that member"), so an id held
+  for it no longer finds anything.
+- **A file holding an empty group or a group of one member opens.** The empty
+  group is dropped and the group of one dissolved, its member taking its
+  place; `diagnose_canvas` reports each as a warning, and the next write saves
+  the file without them. A file with an empty group used to be refused as
+  broken.
+- **Breaking: `resize_objects` takes one entry per object.** It takes
+  `entries: [{ id, width?, height? }]` in place of one `ids` list sharing one
+  `width` / `height`, so each object gets a size of its own; to even several up,
+  give every entry the same value. An id may appear only once, a group and an
+  object inside it cannot be named together, an entry naming neither axis
+  leaves that object as it is, and one refused entry still leaves every object
+  unresized. The reply names each object with its new size.
+- **Breaking: `add_ellipse` is now `add_ellipses`.** It takes
+  `entries: [{ cx, cy, rx?, ry?, text? }]` beside `path`, adds every entry in
+  one write that one `undo` takes back, and replies with each new id and the
+  centre it was placed at.
+- **The Icon and AWS sections of the shape library can show every icon.**
+  **Show all ›** under either section opens all of it: the AWS icons in one
+  section per AWS category, Compute first, and the Lucide icons in one section
+  per Lucide category, Accounts & access first (an icon in several categories
+  shows in each), with a search over that set alone and a back button to the
+  library.
+- **`capture_canvas` keeps up to 2576 px on the long edge**, up from 1400. A
+  part named by `ids`, `rect` or the selection is drawn at full size (1 world
+  unit to 1 px) and shrinks only past that edge.
+- **The viewer's shape presets moved to a bar down the canvas's left edge.**
+  The canvas starts collapsed: the top bar splits into two pills at the
+  canvas's top corners along the same sides — top-left, undo / redo;
+  top-right, the zoom controls and, at the far right, one switch for both
+  sidebars — and the shape bar, centred top to bottom under the top-left pill,
+  and the floating menu show. There is no help button then (`?` still opens
+  the shortcut help). The switch expands it: the
+  full bar is back with a toggle for each sidebar just before the switch, the
+  sidebars that were open last time open again (both, the first time), and
+  the shape bar and the floating menu are hidden, the sidebars holding the
+  shapes and the properties instead. Closing both sidebars keeps it expanded; only the switch collapses
+  it again. The shape bar's "Other shapes" button opens every shape, with a
+  search, in a panel beside the bar running down the canvas.
+- **`diagnose_canvas` measures a markdown card's body as the viewer draws
+  it.** While the file is open in the viewer and the viewer draws the same
+  text as the file (a person's unsaved edits there included), each markdown
+  card is measured on screen one at a time and a body that does not fit is an
+  error on that card, naming the size it needs and the region it has; one that
+  fits is no longer listed. Without a viewer, with another file on display, or
+  from the first card the viewer cannot measure (no answer within 8 s, a tab
+  too old to send the numbers, other text drawn), the cards are reported as
+  not checked, as before.
+- **`measure_rendered_text` measures a markdown card as the HTML it renders
+  to** — headings, lists and spacing included — rather than as the plain text
+  it holds, and reports no line count for it.
+- **`measure_text` gives no verdict for a markdown card.** It still reports
+  the plain-text lines and the content box, with a note that they are only a
+  lower bound on the rendered body and that `measure_rendered_text` measures it
+  as drawn; `jiscribe measure` answers the same way.
+- **A markdown card reads as rendered in `capture_canvas` and in
+  `export_image`'s PNG** — headings, lists, tables, code and math — rather
+  than as plain text. `export_image`'s SVG still holds plain text.
+- **`find_overlaps` is a measurement for when overlap is suspected, not a
+  check to run after every edit.** Its description no longer asks for a call
+  after `add_objects` and after each move, and says overlapping is allowed: a
+  text on a shape, an icon on a card and a node in a container overlap on
+  purpose. The reply drops its verdicts ("usually a layout mistake", "usually
+  deliberate") and sorts the pairs into three groups, widest first within each:
+  pairs whose boxes are identical (a shape placed twice, or a text sized to its
+  shape), then partial overlaps, then pairs where one box contains the other.
+  The containments are only counted unless the new `includeContained: true`
+  asks for them, which lists them last and names which shape holds the other.
+- **The tool descriptions are shorter.** The descriptions of the tools and of
+  their arguments keep what a call depends on and drop reasons, examples and
+  advice, so the tool list a client loads goes from some 33k tokens to some 24k.
+  `connect_many` no longer lists the types an end attaches to and points to
+  `list_types`, which says so per type; the note every screen tool carries is
+  one sentence.
+- **`get_interaction_status` says what work in progress means on this
+  server.** It no longer claims a drag refuses or wipes out an edit, nor that an
+  idle canvas is safe to write to. File edits do not wait for the user: the
+  viewer holds a file arriving mid-edit and merges it object by object once
+  they let go, the file winning where both changed the same object and the
+  user's change to it dropped with a notice. So while a text is open the AI may
+  edit other objects, and during a drag that changes the document it waits. The
+  answer comes from one open viewer window.
+- **`instructions` sends the AI to `get_interaction_status`** before it edits
+  while a person may be at the viewer.
+- **`undo` goes through after a person edited something else.** It takes back
+  the session's own last change by reverting what that change did, object by
+  object, on the file as it is now, so a person's edits to other objects stay.
+  It is refused, changing nothing, only when someone has since changed what
+  that change touched (the same object, the order of a container it reordered,
+  a group it made or took something out of, a document setting it changed); the
+  refusal names each of them and who changed it. A connector that only
+  followed a shape a person moved does not stand in the way. It is also refused
+  when taking the change back would add to what `diagnose_canvas` reports, as
+  when a person has connected something to a shape the change added. Each
+  session takes back its own changes only, and as many of them as the change
+  record still holds.
+
+### Removed
+
+- **Breaking: the single-object tools are gone; their batch forms take one
+  entry as well as many.** Use instead:
+  - `add_object` → `add_objects`
+  - `connect` → `connect_many`
+  - `set_position` → `set_positions`
+  - `resize_object` → `resize_objects`
+  - `set_points` → `set_points_many`
+  - `set_text` → `set_texts`
+  - `set_text_style` → `set_text_styles`
+  - `update_connector` → `update_connectors`
+  - `dissolve_group` → `dissolve_groups`
+  - `add_rect` → `add_objects` with `type: "rect"`. An entry giving no `width` /
+    `height` takes the rect's own default of 100 x 100, not the 160 x 80
+    `add_rect` gave
+  - `add_ellipse` → `add_ellipses` (see Changed)
+- **A placed icon no longer offers to change its icon.** The floating menu's
+  icon picker and the properties sidebar's Icon section are gone for AWS and
+  Lucide icons; place the icon you want from the shape library instead. The
+  icon a file names can still be changed by editing the file.
+- The floating menu's **…** button. Open the properties sidebar from the top
+  bar instead.
+- **Breaking: `to_svg` is gone.** `export_image` with an `.svg` `output` writes
+  the same markup, without the `.jis` source, to a file.
+
+### Fixed
+
+- **The package ships `THIRD-PARTY-NOTICES.txt`.** It bundles third-party code
+  into the server and the viewer, the viewer's fonts, and the drawings of the
+  AWS, Azure and Google Cloud icons, yet carried only its own MIT license. The
+  notices now reproduce each bundled package's license and the terms the icons
+  are redistributed under, which the MIT license does not cover.
+- **`list_types` answers before the file exists.** It lists the shape set, not
+  the drawing, yet it read the file it was given and failed with `ENOENT` when
+  `open_canvas` had not created it yet. Now it answers without reading the file
+  (and still without creating it), so a file that does not parse no longer
+  stops it either; the `path` is checked as before.
+- **A document tool on a file that does not exist yet points at `open_canvas`.**
+  `get_object`, `add_objects`, `diagnose_canvas` and the rest of the tools that
+  take a `path` passed the raw `ENOENT` through; now the error says the file
+  does not exist yet and that `open_canvas` creates it as an empty canvas.
+- **Panning or area-selecting through a file switch is no longer reported as a
+  lost drag.** When `open_canvas` moved the viewer to another file mid-drag,
+  every drag was named in the "not saved" notice, and the switch waited up to
+  1.5 s for it to be let go. Now only a drag that edits the drawing (moving,
+  resizing, a connector, a menu slider and the like) is; panning the view and
+  an area selection change nothing in the file, so they pass without either.
+
 ## [0.12.2] - 2026-10-25
 
 ### Security

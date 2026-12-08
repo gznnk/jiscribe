@@ -3,7 +3,11 @@ import { describe, it, expect } from "vitest";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
 import type { ConnectorState } from "../../../../../../states/objects/connector/ConnectorState";
-import { resolveConnectorPoints } from "../resolveConnectorPoints";
+import {
+	listConnectorDrawnLinePoints,
+	listConnectorPathPoints,
+	resolveConnectorPoints,
+} from "../resolveConnectorPoints";
 
 const freeEndpoint = (x: number, y: number): EndpointRef =>
 	({ anchor: { kind: "free", point: { x, y } } }) as EndpointRef;
@@ -21,7 +25,7 @@ const connector = (
 	source: EndpointRef,
 	target: EndpointRef,
 	points: { x: number; y: number }[] = [],
-	routing?: "straight" | "orthogonal",
+	routing?: "straight" | "orthogonal" | "curved",
 ): ConnectorState =>
 	({ source, target, points, routing }) as unknown as ConnectorState;
 
@@ -239,6 +243,79 @@ describe("resolveConnectorPoints", () => {
 			expect(allOrthogonal(path)).toBe(true);
 			// the vertical offset produces a bend (intermediate point) = not a straight line.
 			expect(result!.waypoints.length).toBeGreaterThan(0);
+		});
+	});
+
+	describe("routing === curved", () => {
+		const vertices = [
+			{ x: 200, y: -50 },
+			{ x: 300, y: 50 },
+		];
+
+		it("keeps the stored points as the vertices and draws the curve through them", () => {
+			const result = resolveConnectorPoints(
+				connector(
+					connectPointEndpoint("a", "rightCenter"),
+					freeEndpoint(400, 0),
+					vertices,
+					"curved",
+				),
+				rectObj("a", 0, 0, 100, 60),
+				null,
+			);
+			expect(result?.waypoints).toEqual(vertices);
+			expect(result?.curve?.spans).toHaveLength(3);
+			expect(result?.curve?.spans[0].p3).toEqual(vertices[0]);
+			expect(result?.curve?.spans[1].p3).toEqual(vertices[1]);
+		});
+
+		it("lists the vertices apart from the drawn line, one point at each seam", () => {
+			const result = resolveConnectorPoints(
+				connector(freeEndpoint(0, 0), freeEndpoint(400, 0), vertices, "curved"),
+				null,
+				null,
+			);
+			if (result === null || result.curve === null) {
+				throw new Error("the curve does not resolve");
+			}
+			expect(listConnectorPathPoints(result)).toEqual([
+				{ x: 0, y: 0 },
+				...vertices,
+				{ x: 400, y: 0 },
+			]);
+			const drawn = listConnectorDrawnLinePoints(result);
+			const spanPointCounts = result.curve.spanPoints.map(
+				(points) => points.length,
+			);
+			// Each seam's shared vertex is listed once.
+			expect(drawn).toHaveLength(
+				spanPointCounts.reduce((sum, count) => sum + count, 0) -
+					(spanPointCounts.length - 1),
+			);
+			expect(drawn).toContainEqual(vertices[0]);
+			expect(drawn).toContainEqual(vertices[1]);
+			expect(drawn[0]).toEqual({ x: 0, y: 0 });
+			expect(drawn[drawn.length - 1]).toEqual({ x: 400, y: 0 });
+		});
+
+		it("gives no curve for any other routing, the drawn line being the vertices", () => {
+			const result = resolveConnectorPoints(
+				connector(
+					freeEndpoint(0, 0),
+					freeEndpoint(400, 0),
+					vertices,
+					"straight",
+				),
+				null,
+				null,
+			);
+			expect(result?.curve).toBe(null);
+			if (result === null) {
+				throw new Error("the line does not resolve");
+			}
+			expect(listConnectorDrawnLinePoints(result)).toEqual(
+				listConnectorPathPoints(result),
+			);
 		});
 	});
 });

@@ -1,5 +1,6 @@
 import { test, expect } from "../../fixtures";
 import type { CanvasDriver } from "../../support/CanvasDriver";
+import { findIconsOffWholePixels } from "../../support/pixelAlignment";
 import { selectors } from "../../support/selectors";
 
 /**
@@ -357,6 +358,39 @@ test.describe("Shape library sidebar", () => {
 			.locator(selectors.stencilLibrarySection(SPEC_SECTION))
 			.click();
 		await expect(moreButton).toHaveCount(0);
+	});
+
+	/**
+	 * The grid's first column starts at the search box's left edge and the six
+	 * columns end inside its right one, every icon on a whole pixel.
+	 */
+	test("starts its grid at the search box's left edge, its icons on whole pixels", async ({
+		canvas,
+	}) => {
+		await canvas.openStencilLibrary();
+		const panel = canvas.page.locator(selectors.stencilLibraryPanel);
+		const searchBox = await canvas.page
+			.locator(selectors.stencilLibrarySearch)
+			.boundingBox();
+		const itemBoxes = await panel
+			.locator('[data-action^="item:"]')
+			.evaluateAll((elements) =>
+				elements.slice(0, 6).map((element) => {
+					const rect = element.getBoundingClientRect();
+					return { x: rect.left, width: rect.width };
+				}),
+			);
+		if (!searchBox || itemBoxes.length < 6) {
+			throw new Error("cannot measure the search box and the first row");
+		}
+		const first = itemBoxes[0];
+		const last = itemBoxes[5];
+
+		expect(Math.abs(first.x - searchBox.x)).toBeLessThanOrEqual(1);
+		expect(last.x + last.width).toBeLessThanOrEqual(
+			searchBox.x + searchBox.width,
+		);
+		expect(await findIconsOffWholePixels(panel)).toEqual([]);
 	});
 
 	test("closes from the panel's close button", async ({ canvas }) => {

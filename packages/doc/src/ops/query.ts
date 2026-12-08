@@ -1,17 +1,18 @@
 import { isRect, type Rect } from "@jiscribe/geometry";
 
 import {
-	type ObjectRecord,
-	readChildren,
 	requireGroup,
 	requireObject,
 	visitObjects,
 } from "./utils/objectAccess";
-import { type DocDefinitions, getObjectBounds } from "./utils/objectGeometry";
 import { readObjectText } from "./utils/textFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
-import { ImageFeatures } from "../model/objects/primitives/image/ImageDoc";
+import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
+import { ImageFeatures } from "../model/objects/primitives/ImageDoc";
+import { type DocDefinitions } from "../plugin/DocDefinitions";
+import { getObjectBounds } from "../rules/geometry/objectBounds";
+import { readChildren } from "../rules/tree/readChildren";
 
 /**
  * Read one object as it sits in the document.
@@ -25,11 +26,15 @@ import { ImageFeatures } from "../model/objects/primitives/image/ImageDoc";
  *
  * @param doc - Searched but not modified, group children included
  * @param id - Id to read; unlike a search, a miss is an error rather than a null
+ * @param definitions - Type table deciding which objects' children the lookup descends into
  * @returns The object itself, holding whatever fields its type declares
  * @throws {@link DocOperationError} when no object carries the id
  */
-export const getObject = (doc: CanvasDoc, id: string): Readonly<ObjectDoc> =>
-	requireObject(doc, id).object;
+export const getObject = (
+	doc: CanvasDoc,
+	id: string,
+	definitions: DocDefinitions,
+): Readonly<ObjectDoc> => requireObject(doc, id, definitions).object;
 
 /** What {@link listObjects} reports about one object: enough to decide, without its full doc. */
 export type ObjectSummary = {
@@ -39,7 +44,10 @@ export type ObjectSummary = {
 	type: string;
 	/** Its bounding box, or null for a type that cannot be measured. */
 	bounds: Rect | null;
-	/** The group holding it, or null when it sits at the root. */
+	/**
+	 * The object holding it directly — a group, or another type holding children
+	 * (ObjectFeatures.children) — or null when it sits at the root.
+	 */
 	parentId: string | null;
 	/** Its text as plain characters, or null for a type that holds none. */
 	text: string | null;
@@ -85,7 +93,7 @@ const summarizeObject = (
 				unknownType: true,
 			};
 
-/** One summary per object, each group followed straight away by what it holds. */
+/** One summary per object, each followed straight away by what it holds. */
 const summarizeObjects = (
 	siblings: readonly ObjectRecord[],
 	parentId: string | null,
@@ -93,21 +101,25 @@ const summarizeObjects = (
 ): ObjectSummary[] =>
 	siblings.flatMap((object) => [
 		summarizeObject(object, parentId, definitions),
-		...summarizeObjects(readChildren(object), object.id, definitions),
+		...summarizeObjects(
+			readChildren(object, definitions),
+			object.id,
+			definitions,
+		),
 	]);
 
 /**
  * Summarize every object in the document — what a caller reads instead of the whole doc
  * to find out what is on the canvas and where.
  *
- * The list is flat: a group's children follow the group itself rather than nesting inside
- * it, and `parentId` is what the nesting is read back from. Nothing is truncated, a summary
- * being smaller than the doc it stands for by an order of magnitude.
+ * The list is flat: an object's children follow the object itself rather than nesting
+ * inside it, and `parentId` is what the nesting is read back from. Nothing is truncated,
+ * a summary being smaller than the doc it stands for by an order of magnitude.
  *
  * @param doc - Searched but not modified
  * @param definitions - Type table `features.geometry` and `features.text` are read from
  * @returns One summary per object, in drawing order: `doc.root` back to front, with each
- *   group's children between it and its next sibling
+ *   object's children between it and its next sibling
  */
 export const listObjects = (
 	doc: CanvasDoc,
@@ -188,7 +200,7 @@ export const findObjects = (
 	if (filter.inGroup !== undefined) {
 		// Rejected here rather than yielding nothing: an id that names no group would read
 		// back as an empty group, which hides the caller's mistake instead of naming it.
-		requireGroup(doc, filter.inGroup);
+		requireGroup(doc, filter.inGroup, definitions);
 	}
 	const types =
 		filter.type === undefined
@@ -209,15 +221,27 @@ export const findObjects = (
  * untouched: whether one is a legal document-relative path is for whoever
  * resolves it to say (`splitDocRelativePath`).
  *
- * @param doc - Read but not modified; objects are visited in drawing order, descending into group children
+ * @param doc - Read but not modified; objects are visited in drawing order, descending into the children of the objects holding them
+ * @param definitions - Type table deciding which objects' children the walk descends into:
+ *   an image inside an object whose type it does not declare as holding them is not listed
  * @returns Each distinct `src` once, in first-seen order; `[]` for a document that draws no image
  */
-export const collectDocImageSources = (doc: CanvasDoc): string[] => {
+export const collectDocImageSources = (
+	doc: CanvasDoc,
+	definitions: DocDefinitions,
+): string[] => {
 	const sources = new Set<string>();
-	visitObjects(doc.root, (object) => {
-		if (object.type === ImageFeatures.type && typeof object.src === "string") {
-			sources.add(object.src);
-		}
-	});
+	visitObjects(
+		doc.root,
+		(object) => {
+			if (
+				object.type === ImageFeatures.type &&
+				typeof object.src === "string"
+			) {
+				sources.add(object.src);
+			}
+		},
+		definitions,
+	);
 	return [...sources];
 };

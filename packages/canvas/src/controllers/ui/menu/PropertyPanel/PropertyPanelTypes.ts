@@ -20,9 +20,11 @@ import type { StyleIntentUpdater } from "../ObjectMenu/ObjectMenuTypes";
  *   shape resizes
  * - `fill` / `fillOpacity` / `strokeColor` / `strokeWidth` / `strokeDashType` /
  *   `strokeOpacity` / `radius` — the shape style
- * - `arrowHeads` — the two ends of an arrow
+ * - `arrowHeads` — the two ends of an arrow, and the size they share
  * - `fontFamily` / `fontSize` / `fontColor` / `textFormat` / `textAlign` /
  *   `verticalAlign` / `textLayout` — the text style of the selected slot
+ * - `labelBackgroundColor` — the background a `text: "label"` caption is
+ *   painted on (`labelFill`)
  */
 export type PropertyPanelBuiltinItemKey =
 	| "position"
@@ -45,7 +47,8 @@ export type PropertyPanelBuiltinItemKey =
 	| "textAlign"
 	| "verticalAlign"
 	| "textVerticalBasis"
-	| "textLayout";
+	| "textLayout"
+	| "labelBackgroundColor";
 
 /** One of the controls the panel itself draws, named by its kind. */
 export type PropertyPanelBuiltinItem = { type: PropertyPanelBuiltinItemKey };
@@ -99,7 +102,13 @@ export type PropertyPanelSection = {
 	 */
 	label: string | LocaleMessages<string>;
 	items: PropertyPanelItem[];
-	/** Whether the section is offered for the selection at all; a section every row of which would return null hides its heading with it. Omitted = always offered. */
+	/**
+	 * Whether the section is offered for the selection at all; a section every
+	 * row of which would return null hides its heading with it. Asked per
+	 * selected type before the sections of several types are merged, so a
+	 * section one of them turns down is not offered for the selection. Omitted =
+	 * always offered.
+	 */
 	isShown?: (selection: PropertyPanelSelection) => boolean;
 };
 

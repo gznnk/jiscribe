@@ -1,22 +1,14 @@
 import { isArray, isObject } from "@jiscribe/basic-validators";
 import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
 import { ConnectorFeatures } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import type { GroupDoc } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
-import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
+import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
 
+import { readChildDocs } from "./readChildDocs";
 import { readEndpointOwnerId } from "../../utils/readEndpointOwnerId";
 import type {
 	OpaqueObjectLoadedPlace,
 	OpaqueObjectPlacement,
 } from "../OpaqueObjectPlacement";
-
-/** Where one opaque object goes back: a container, and the child it follows. */
-type InsertionPoint = {
-	/** The group to insert into; undefined for the root. */
-	parentId: string | undefined;
-	/** The child it goes right after; undefined for the back of the container. */
-	afterId: string | undefined;
-};
 
 /** Adds the ids of `value` and of everything reachable through `children` arrays. */
 const collectNestedIds = (value: unknown, ids: Set<string>): void => {
@@ -32,75 +24,58 @@ const collectNestedIds = (value: unknown, ids: Set<string>): void => {
 };
 
 /**
- * The first place whose container is still in the tree, placed after the
- * nearest object that was drawn before it at load and still sits in that same
- * container. The root is always the last place, so something always answers.
+ * The root child an opaque object goes right after: the nearest object drawn
+ * before it at load that still sits in the root; undefined for the back.
  */
-const resolveInsertionPoint = (
-	loadedPlaces: readonly OpaqueObjectLoadedPlace[],
-	childrenByContainer: ReadonlyMap<string | undefined, ObjectDoc[]>,
-	containerOf: ReadonlyMap<string, string | undefined>,
-): InsertionPoint => {
-	for (const loadedPlace of loadedPlaces) {
-		if (!childrenByContainer.has(loadedPlace.parentId)) {
-			continue;
+const resolveAfterId = (
+	loadedPlace: OpaqueObjectLoadedPlace,
+	rootChildIds: ReadonlySet<string>,
+): string | undefined => {
+	for (
+		let index = loadedPlace.precedingSiblingCount - 1;
+		index >= 0;
+		index -= 1
+	) {
+		const precedingId = loadedPlace.knownSiblingIds[index];
+		if (rootChildIds.has(precedingId)) {
+			return precedingId;
 		}
-		for (
-			let index = loadedPlace.precedingSiblingCount - 1;
-			index >= 0;
-			index -= 1
-		) {
-			const precedingId = loadedPlace.knownSiblingIds[index];
-			if (
-				containerOf.has(precedingId) &&
-				containerOf.get(precedingId) === loadedPlace.parentId
-			) {
-				return { parentId: loadedPlace.parentId, afterId: precedingId };
-			}
-		}
-		return { parentId: loadedPlace.parentId, afterId: undefined };
 	}
-	return { parentId: undefined, afterId: undefined };
+	return undefined;
 };
 
 /**
- * Puts the opaque objects back into a document tree rebuilt from state, each
- * where it sat among its siblings (see {@link OpaqueObjectPlacement.loadedPlaces}).
+ * Puts the opaque objects back into the root of a document tree rebuilt from
+ * state, each where it sat among its siblings (see
+ * {@link OpaqueObjectPlacement.loadedPlace}).
  *
  * An opaque connector with an end on an object that is no longer in the tree is
  * left out, the way deleting a shape takes its connectors on the canvas; kept,
  * it would leave the document with a dangling reference the parser rejects.
  *
- * @param root - The rebuilt root; it and every group's `children` must be arrays
- *   fresh from `canvasToDoc`, since they are spliced in place
+ * @param root - The rebuilt root, fresh from `canvasToDoc`, since it is spliced
+ *   in place; every object in it of a type `isParentType` accepts must carry a
+ *   `children` array
  * @param placements - The state's opaque objects, in document order; objects
  *   that go back to the same point keep that order
+ * @param isParentType - Whether a type holds children (see readChildDocs)
  * @returns `root`, now holding the opaque objects
  */
 export const restoreOpaqueObjects = (
 	root: ObjectDoc[],
 	placements: readonly OpaqueObjectPlacement[],
+	isParentType: (type: ObjectType) => boolean,
 ): ObjectDoc[] => {
-	const childrenByContainer = new Map<string | undefined, ObjectDoc[]>([
-		[undefined, root],
-	]);
-	const containerOf = new Map<string, string | undefined>();
-	const indexTree = (
-		children: readonly ObjectDoc[],
-		parentId: string | undefined,
-	): void => {
+	const presentIds = new Set<string>();
+	const indexTree = (children: readonly ObjectDoc[]): void => {
 		children.forEach((child) => {
-			containerOf.set(child.id, parentId);
-			if (child.type === GroupFeatures.type) {
-				const groupChildren = (child as GroupDoc).children;
-				childrenByContainer.set(child.id, groupChildren);
-				indexTree(groupChildren, child.id);
-			}
+			presentIds.add(child.id);
+			indexTree(readChildDocs(child, isParentType));
 		});
 	};
-	indexTree(root, undefined);
+	indexTree(root);
+	const rootChildIds = new Set(root.map(({ id }) => id));
 
-	const presentIds = new Set(containerOf.keys());
 	placements.forEach(({ doc }) => {
 		if (doc.type !== ConnectorFeatures.type) {
 			collectNestedIds(doc, presentIds);
@@ -111,44 +86,30 @@ export const restoreOpaqueObjects = (
 		return ownerId === undefined || presentIds.has(ownerId);
 	};
 
-	const insertions = new Map<
-		string | undefined,
-		Map<string | undefined, ObjectDoc[]>
-	>();
-	placements.forEach(({ doc, loadedPlaces }) => {
+	const docsByAfterId = new Map<string | undefined, ObjectDoc[]>();
+	placements.forEach(({ doc, loadedPlace }) => {
 		if (
 			doc.type === ConnectorFeatures.type &&
 			!(isPresentEnd(doc.source) && isPresentEnd(doc.target))
 		) {
 			return;
 		}
-		const { parentId, afterId } = resolveInsertionPoint(
-			loadedPlaces,
-			childrenByContainer,
-			containerOf,
-		);
-		const byAfterId =
-			insertions.get(parentId) ?? new Map<string | undefined, ObjectDoc[]>();
-		insertions.set(parentId, byAfterId);
-		const docsAtPoint = byAfterId.get(afterId);
+		const afterId = resolveAfterId(loadedPlace, rootChildIds);
+		const docsAtPoint = docsByAfterId.get(afterId);
 		if (docsAtPoint === undefined) {
-			byAfterId.set(afterId, [doc]);
+			docsByAfterId.set(afterId, [doc]);
 		} else {
 			docsAtPoint.push(doc);
 		}
 	});
 
-	insertions.forEach((byAfterId, parentId) => {
-		// Every key of insertions came from a container resolveInsertionPoint found.
-		const children = childrenByContainer.get(parentId) as ObjectDoc[];
-		const merged = [
-			...(byAfterId.get(undefined) ?? []),
-			...children.flatMap((child) => [
-				child,
-				...(byAfterId.get(child.id) ?? []),
-			]),
-		];
-		children.splice(0, children.length, ...merged);
-	});
+	if (docsByAfterId.size === 0) {
+		return root;
+	}
+	const merged = [
+		...(docsByAfterId.get(undefined) ?? []),
+		...root.flatMap((child) => [child, ...(docsByAfterId.get(child.id) ?? [])]),
+	];
+	root.splice(0, root.length, ...merged);
 	return root;
 };

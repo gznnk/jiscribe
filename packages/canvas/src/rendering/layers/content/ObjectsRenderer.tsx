@@ -93,6 +93,8 @@ const ObjectsRendererComponent: React.FC<ObjectsRendererProps> = ({
 		// Connectors need dynamic resolution of their endpoints (source/target), so draw them with the dedicated renderer.
 		if (objState.type === "connector") {
 			const connectorState = objState as ConnectorState;
+			// The edited connector is drawn from the draft-grafted objects like any
+			// edited object; only whether its label is open is passed on.
 			const isEditing = id === textEditObjectId;
 			const isShifted =
 				movePreview !== undefined &&
@@ -123,9 +125,7 @@ const ObjectsRendererComponent: React.FC<ObjectsRendererProps> = ({
 								connectorState={connectorState}
 								sourceObj={sourceObj}
 								targetObj={targetObj}
-								// Derived here so only the edited connector's prop changes and
-								// starting/ending an edit does not break the others' memo.
-								isEditing={isEditing}
+								isLabelEditing={isEditing}
 							/>
 						</g>
 					),

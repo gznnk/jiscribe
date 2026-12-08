@@ -1,9 +1,11 @@
 import type {
 	ObjectDoc,
+	ObjectDocAnchorRegionCalculator,
 	ObjectDocDefinition,
+	ObjectDocOutlineCalculator,
 	ObjectDocOverflowDiagnoser,
 	ObjectDocTextRegionCalculator,
-	ObjectDocValidateFn,
+	ObjectDocValidator,
 	ObjectFeatures,
 	ObjectTextSlotStyleDefaults,
 } from "@jiscribe/doc";
@@ -24,15 +26,11 @@ type FrameObjectDocCommonParams = {
 	features: ObjectFeatures;
 
 	/**
-	 * Creation defaults of the shape (its `*_DOC_DEFAULTS`, minus `id`). Feeds the
-	 * derived factory and is carried into the definition as-is, so the generated
-	 * schema and the object the canvas creates read the same values. Required even
-	 * when `factory` is given, since the definition carries it either way.
+	 * Doc checks beyond the ones features implies (the closed slot set of a
+	 * `text: "slots"` type, say), run after them. Returns the diagnostics it found;
+	 * an empty array means valid.
 	 */
-	defaults: Omit<ObjectDoc, "id"> & {
-		width: number;
-		height: number;
-	} & Record<string, unknown>;
+	validateExtra?: ObjectDocValidator;
 
 	/**
 	 * Names of the doc fields this shape carries beyond the ones `features` implies
@@ -46,13 +44,72 @@ type FrameObjectDocCommonParams = {
 	extraKeys?: readonly string[];
 
 	/**
-	 * Where the shape lays its text out (see `ObjectDocDefinition.textRegion`).
-	 * Pass the same function the UI definition registers as its `textRegion`, or
-	 * `calcOutsideBoxTextRegion` for a shape that draws its label outside the box.
-	 * It also reaches the derived validator, which is what lets a shape whose box
-	 * holds its text leave `height` out of the document (`supportsAutoHeight`).
+	 * Creation defaults of the shape (its `*_DOC_DEFAULTS`, minus `id`). Feeds the
+	 * derived factory and is carried into the definition as-is, so the generated
+	 * schema and the object the canvas creates read the same values. Required even
+	 * when `factory` is given, since the definition carries it either way.
+	 */
+	defaults: Omit<ObjectDoc, "id"> & {
+		width: number;
+		height: number;
+	} & Record<string, unknown>;
+
+	/**
+	 * The drawn silhouette, for a shape whose outline is not its box (see
+	 * `ObjectDocDefinition.outline`): what connector ends land on and what an
+	 * automatic layout keeps its edge anchors on. Carried into the definition
+	 * as-is, which is the one place it is declared — the UI definition built by
+	 * `createFrameObjectDefinition` inherits it. Omitted = the bounding box.
+	 */
+	outline?: ObjectDocOutlineCalculator;
+
+	/**
+	 * The band the edge anchors are centered on and measured along (see
+	 * `ObjectDocDefinition.anchorRegion`). Carried into the definition as-is.
+	 * Omitted = the full bounding box.
+	 */
+	anchorRegion?: ObjectDocAnchorRegionCalculator;
+
+	/**
+	 * Declares the shape a titled region other objects sit inside, answering the
+	 * title band's height for a doc (see `ObjectDocDefinition.layoutContainer`). Carried
+	 * into the definition as-is.
+	 */
+	layoutContainer?: ObjectDocDefinition["layoutContainer"];
+
+	/**
+	 * Where the shape lays its text out (see `ObjectDocDefinition.textRegion`):
+	 * the rectangle the headless checks and the auto-height measurement read,
+	 * `calcFullBoxTextRegion` for the whole box. Where the canvas draws the text
+	 * is the UI definition's `textRegion` (the `"textSlot"` part kind), and the
+	 * shipped shapes pass the same function to both sides. Required of a
+	 * `"body"` / `"source"` shape; a `"label"` / `"innerLabel"` shape declares none.
 	 */
 	textRegion?: ObjectDocTextRegionCalculator;
+
+	/**
+	 * Draw-time text-style defaults of a `text: "slots"` shape — `byTextSlot` for the
+	 * slots it names, `everyTextSlot` for a shape whose slot set is not fixed (see
+	 * `ObjectDocDefinition.textSlotStyleDefaults`). A root-form shape (`"body"` /
+	 * `"source"` / `"label"` / `"innerLabel"`) omits it: its single slot's defaults are read off
+	 * {@link defaults}.
+	 */
+	textSlotStyleDefaults?: ObjectTextSlotStyleDefaults;
+
+	/**
+	 * Pass `false` for a `"body"` shape whose box must not be sized from its
+	 * text, its height being settled by something else (the children it frames;
+	 * see `ObjectDocDefinition.autoHeight`). Omit it in every other case. It also
+	 * reaches the derived validator, which is what keeps `height` required.
+	 */
+	autoHeight?: false;
+
+	/**
+	 * Room a height derived from the text leaves above and below it (see
+	 * `ObjectDocDefinition.autoHeightPaddingEm`). Carried into the definition
+	 * as-is.
+	 */
+	autoHeightPaddingEm?: number;
 
 	/**
 	 * Reports content the shape stacks or sizes by a rule of its own that the box
@@ -61,35 +118,11 @@ type FrameObjectDocCommonParams = {
 	 */
 	diagnoseOverflow?: ObjectDocOverflowDiagnoser;
 
-	/**
-	 * Pass `false` for a shape whose box must not be sized from its text even
-	 * though its `textRegion` says it could — one whose height is settled by
-	 * something else (the children it frames), or whose body is not drawn by the
-	 * shared text layout (see `ObjectDocDefinition.autoHeight`). Omit it in every
-	 * other case and let the region decide.
-	 */
-	autoHeight?: false;
-
 	/** AI-facing description of the shape (see `ObjectDocDefinition.description`). */
 	description?: string;
 
 	/** One-line usage summary for doc tables (see `ObjectDocDefinition.summary`). */
 	summary?: string;
-
-	/**
-	 * Doc checks beyond the ones features implies (the closed slot set of a
-	 * `text: "slots"` type, say), run after them. Returns the diagnostics it found;
-	 * an empty array means valid.
-	 */
-	validateExtra?: ObjectDocValidateFn;
-
-	/**
-	 * Draw-time text-style defaults of a `text: "slots"` shape — `byTextSlot` for the
-	 * slots it names, `everyTextSlot` for a shape whose slot set is not fixed (see
-	 * `ObjectDocDefinition.textSlotStyleDefaults`). A `"body"` shape omits it: its
-	 * single slot's defaults are read off {@link defaults}.
-	 */
-	textSlotStyleDefaults?: ObjectTextSlotStyleDefaults;
 };
 
 /**
@@ -142,8 +175,12 @@ export const createFrameObjectDoc = ({
 	defaults,
 	extraKeys,
 	textRegion,
+	outline,
+	anchorRegion,
+	layoutContainer,
 	diagnoseOverflow,
 	autoHeight,
+	autoHeightPaddingEm,
 	description,
 	summary,
 	validateExtra,
@@ -153,16 +190,19 @@ export const createFrameObjectDoc = ({
 }: FrameObjectDocParams): ObjectDocDefinition => ({
 	features,
 	validateDoc: createFrameDocValidator(features, validateExtra, {
-		textRegion,
 		autoHeight,
 	}),
 	extraKeys,
 	factory: factory ?? createFrameObjectFactory(defaults, { supportsBounds }),
+	defaults,
+	outline,
+	anchorRegion,
+	layoutContainer,
 	textRegion,
-	diagnoseOverflow,
+	textSlotStyleDefaults,
 	autoHeight,
+	autoHeightPaddingEm,
+	diagnoseOverflow,
 	description,
 	summary,
-	defaults,
-	textSlotStyleDefaults,
 });

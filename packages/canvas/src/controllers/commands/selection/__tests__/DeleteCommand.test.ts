@@ -1,14 +1,21 @@
+import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
+import {
+	connectorToDoc,
+	connectorLabelToState,
+} from "../../../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
 import type { PolylineState } from "../../../../states/objects/primitives/polyline/PolylineState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
+import { connectorLabelPartSelection } from "../../../selection/__tests__/support/connectorLabelPartSelection";
 import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
 import { vertexPartSelection } from "../../../selection/__tests__/support/vertexPartSelection";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
+import { fitGroupFrames } from "../../../utils/fitGroupFrames";
 import { DeleteCommand } from "../DeleteCommand";
 
 const registries = createTestRegistries();
@@ -203,7 +210,7 @@ describe("DeleteCommand", () => {
 			expect(next.objects["r"]).toBe(other);
 		});
 
-		it("propagates the deletion to the bounds of the group the polyline sits in", () => {
+		it("leaves a frame the settling refits to the group the polyline sits in", () => {
 			const state = makeState({
 				selection: selectionOf(["p"], vertexPartSelection(2)),
 				objects: {
@@ -221,11 +228,59 @@ describe("DeleteCommand", () => {
 				rootIds: ["g"],
 			});
 			const next = DeleteCommand.execute(state, registries);
-			const group = next.objects["g"] as GroupState;
+			// What the reducer's frame step does after a command (groupFrameSettleStep).
+			const group = fitGroupFrames(next, state.objects).objects[
+				"g"
+			] as GroupState;
 			expect(group.cx).toBe(5);
 			expect(group.cy).toBe(5);
 			expect(group.width).toBe(10);
 			expect(group.height).toBe(10);
+		});
+	});
+
+	describe("connector label deletion", () => {
+		const labeledConnector = (label: ConnectorLabel): ConnectorState =>
+			({
+				id: "c1",
+				type: "connector",
+				points: [],
+				source: { anchor: { kind: "free", point: { x: 0, y: 0 } } },
+				target: { anchor: { kind: "free", point: { x: 200, y: 0 } } },
+				...connectorLabelToState(label),
+			}) as unknown as ConnectorState;
+
+		it("takes the picked label away in one commit, leaving the connector selected with nothing picked", () => {
+			const state = makeState({
+				objects: {
+					c1: labeledConnector({ text: "Yes", position: 0.25, fill: "#fff" }),
+				},
+				rootIds: ["c1"],
+				selection: selectionOf(["c1"], connectorLabelPartSelection()),
+			});
+
+			expect(DeleteCommand.canExecute(state, registries)).toBe(true);
+			const next = DeleteCommand.execute(state, registries);
+
+			expect(
+				connectorToDoc(next.objects["c1"] as ConnectorState).label,
+			).toEqual({ text: "", fill: "#fff" });
+			expect(next.rootIds).toEqual(["c1"]);
+			expect(next.selection).toEqual(selectionOf(["c1"]));
+			expect(next.commitVersion).toBe(1);
+		});
+
+		it("removes a label left with no style outright", () => {
+			const state = makeState({
+				objects: { c1: labeledConnector({ text: "Yes" }) },
+				rootIds: ["c1"],
+				selection: selectionOf(["c1"], connectorLabelPartSelection()),
+			});
+			const next = DeleteCommand.execute(state, registries);
+			expect(next.objects["c1"]).toBeDefined();
+			expect(
+				connectorToDoc(next.objects["c1"] as ConnectorState),
+			).not.toHaveProperty("label");
 		});
 	});
 

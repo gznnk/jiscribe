@@ -18,7 +18,7 @@ packages/canvas/
 │   ├── kit/               # the shared implementation behind the testing entries
 │   │   ├── createCanvasPlaywrightConfig.ts  # ephemeral-port webServer, viewport, headed ergonomics
 │   │   ├── createPluginHarnessViteConfig.ts # dev-server-only vite config
-│   │   ├── mountPluginHarness.tsx  # a single Canvas with an empty document (dark theme fixed). ?multi and ?pageScroll switch pages. The default page publishes its CanvasHandle as window.__canvasHandle and logs every onOpenReference payload to window.__openedReferences
+│   │   ├── mountPluginHarness.tsx  # a single Canvas with an empty document (dark theme fixed). ?multi and ?pageScroll switch pages; ?noStencilLibrary drops the page's library for the canvas default, ?emptyStencilLibrary declares an empty one, ?libraryOpen mounts expanded with it open and ?defaultToolbar swaps the page's top bar for the canvas default. The default page publishes its CanvasHandle as window.__canvasHandle and logs every onOpenReference payload to window.__openedReferences
 │   │   ├── MultiCanvasApp.tsx      # a 2-canvas page for verifying keyboard scope
 │   │   ├── PageScrollApp.tsx       # a canvas embedded in a scrolling document, for verifying gestureHandling="cooperative"
 │   │   └── harness.css
@@ -29,7 +29,8 @@ packages/canvas/
 │   ├── fixtures.ts        # the canvas fixture (injects CanvasDriver)
 │   ├── support/
 │   │   ├── selectors.ts   # data-kind / data-id selector constants
-│   │   └── CanvasDriver.ts # operation API (drawing, selection, text, color, connectors)
+│   │   ├── CanvasDriver.ts # operation API (drawing, selection, text, color, connectors)
+│   │   └── pixelAlignment.ts # finds button icons drawn off whole pixels (blurred)
 │   └── specs/             # the tests themselves (run by test:e2e)
 ```
 
@@ -83,22 +84,21 @@ How to pick between the attributes:
 
 ### data-testid list
 
-| data-testid                     | Element                                                                                              | Notes                                                                                                                                                                                     |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `menu-number-input:{property}`  | number input in the ObjectMenu                                                                       | a form element that does not go through gestures                                                                                                                                          |
-| `text-editor`                   | the text editing overlay                                                                             | shared by shapes and connector labels. The surface inside it is a contenteditable DIV for a shape and a TEXTAREA for a connector label; `CanvasDriver.textEditorSurface()` matches either |
-| `context-menu-callback:{id}`    | callback items of the context menu                                                                   | items such as paste that do not go through gestures                                                                                                                                       |
-| `snap-guide:x` / `snap-guide:y` | snap guide lines (vertical / horizontal)                                                             | decoration with `pointerEvents: none`. Present only during a drag. The aligned coordinate is held in the line's `x1` (x axis) / `y1` (y axis)                                             |
-| `part-outline`                  | tinted box around a picked part (a text slot, a cell, a row); outline only while a text edit is open | decoration with `pointerEvents: none`, drawn in place of the owner's selection outline and the same way, so this is what tells the two apart (`selectors.partOutline`)                    |
+| data-testid                     | Element                                                                                              | Notes                                                                                                                                                                  |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `menu-number-input:{property}`  | number input in the ObjectMenu                                                                       | a form element that does not go through gestures                                                                                                                       |
+| `text-editor`                   | the text editing overlay                                                                             | shared by shapes and connector labels. The surface inside it is a contenteditable DIV for both (`CanvasDriver.textEditorSurface()`)                                    |
+| `context-menu-callback:{id}`    | callback items of the context menu                                                                   | items such as paste that do not go through gestures                                                                                                                    |
+| `snap-guide:x` / `snap-guide:y` | snap guide lines (vertical / horizontal)                                                             | decoration with `pointerEvents: none`. Present only during a drag. The aligned coordinate is held in the line's `x1` (x axis) / `y1` (y axis)                          |
+| `part-outline`                  | tinted box around a picked part (a text slot, a cell, a row); outline only while a text edit is open | decoration with `pointerEvents: none`, drawn in place of the owner's selection outline and the same way, so this is what tells the two apart (`selectors.partOutline`) |
 
-| data-kind     | Meaning                                | data-id / data-part / data-action                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `canvas`      | the canvas itself (DIV)                | id: `canvas`                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `object`      | a shape (rect / ellipse / polyline …)  | id: UUID. **1 object = 1 element** (what `captureObjects` counts). Shapes with sections (record) carry part: `textSlot:name` / `textSlot:rows` on their section elements                                                                                                                                                                                                                                                                                                                 |
-| `connector`   | a connector (polyline + arrow + label) | id: UUID. The label box carries action: `label` (dragging it moves position / offset)                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `control`     | handles shown while selected           | see the table below                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `menu`        | UI menus in general                    | id: `toolbar` / `object-menu` / `property-panel` / `context-menu` / `stencil-library` / `stencil-library-panel` / `stencil-category`. Buttons carry an action (see the table below). The toolbar's and the properties sidebar's own controls, and every ObjectMenu item (core's and a plugin's alike), carry **only** an action and take kind / id from the container, so select them as a descendant: `[data-id="toolbar"] [data-action="command:zoomIn"]` (`selectors.toolbarCommand`) |
-| `text-editor` | the surface while editing text         | id: `textarea`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| data-kind   | Meaning                                | data-id / data-part / data-action                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `canvas`    | the canvas itself (DIV)                | id: `canvas`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `object`    | a shape (rect / ellipse / polyline …)  | id: UUID. **1 object = 1 element** (what `captureObjects` counts). Shapes with sections (record) carry part: `textSlot:name` / `textSlot:rows` on their section elements                                                                                                                                                                                                                                                                                                                                                                                  |
+| `connector` | a connector (polyline + arrow + label) | id: UUID. The label box carries action: `label` (dragging it moves position / offset)                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `control`   | handles shown while selected           | see the table below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `menu`      | UI menus in general                    | id: `toolbar` / `stencil-bar` / `other-shapes-button` / `other-shapes-popover` / `object-menu` / `property-panel` / `context-menu` / `stencil-library` / `stencil-library-panel` / `stencil-category`. Buttons carry an action (see the table below). The toolbar's and the properties sidebar's own controls, and every ObjectMenu item (core's and a plugin's alike), carry **only** an action and take kind / id from the container, so select them as a descendant: `[data-id="toolbar"] [data-action="command:zoomIn"]` (`selectors.toolbarCommand`) |
 
 `data-part` addresses a model part (`textSlot:<slotId>` / `vertex:<i>`, what a
 click picks); `data-action` names what pressing the element starts. For the
@@ -107,19 +107,42 @@ grammar of kind / id / part / action, see
 Shape library buttons carry action: `item:<presetId>` (for example `item:rect`).
 The shape library sidebar (`stencil-library-panel`, in the DOM only while open)
 uses action: `section:<categoryId>` for a section's disclosure header and
-action: `close` for the button that shuts it.
+action: `close` for the button that shuts it. The stencil bar's Other shapes
+popover (`other-shapes-popover`, in the DOM only while open) holds the same
+search box and `section:<categoryId>` headers without the header row.
 
-Toolbar buttons can also be identified by the `title` attribute, as in
-`[data-id="toolbar"] button[title="Rectangle"]` (Rectangle / Ellipse / Polyline /
-Polygon / Text from core, plus Pin / Card / Memo from
-`e2e/plugins/specShapesPlugin` —
-the harness pins all of them). No shipped plugin is mounted here; a spec that
-needs one belongs in that plugin's own suite.
+Presets are pinned on one of two bars: the top toolbar (`data-id="toolbar"`) or
+the stencil bar floating over the canvas (`data-id="stencil-bar"`), which
+holds the pinned presets, a divider and an "Other shapes" button
+(`data-id="other-shapes-button"`, `selectors.stencilBarOtherShapes`) that opens
+and closes the Other shapes popover (`selectors.otherShapesPopover`), drawn beside
+the bar and outside it. A press on either bar's empty area only dismisses the
+open menus, the popover among them. A preset button can be identified by its `title`
+attribute, as in `[data-id="stencil-bar"] button[title="Rectangle"]`
+(Rectangle / Ellipse / Polyline / Polygon / Text from core, plus Pin / Card /
+Memo from `e2e/plugins/specShapesPlugin` — this harness pins all of them on the
+stencil bar and keeps the category flyout on the top one). The stencil bar is not
+always shown (see Canvas's `stencilBar` prop): draw from it while the chrome is
+collapsed, or from the library (`selectors.stencilLibraryPanelItem`) while it is
+expanded. No shipped plugin is
+mounted here; a spec that needs one belongs in that plugin's own suite.
 
-`selectors.toolButton` and `selectors.shapeItem` are scoped to the bar for that
-reason: an open sidebar holds a twin of every pinned preset, carrying the same
-`title` and the same `item:<presetId>`, so an unscoped selector matches two
-elements. The sidebar's copy is `selectors.stencilLibraryPanelItem`.
+`selectors.toolButton` and `selectors.shapeItem` match a preset on either bar,
+wherever the harness put it, and are scoped to the two bars: an open sidebar
+holds a twin of every pinned preset, carrying the same `title` and the same
+`item:<presetId>`, so an unscoped selector matches two elements. The sidebar's
+copy is `selectors.stencilLibraryPanelItem`, and the open popover's
+`selectors.otherShapesPopoverItem`. A harness pins each preset on one
+bar only, which is why the kit shows the stencil bar only for a page passing
+`stencilBarPresetIds` (a plugin harness pinning its presets with
+`toolbarItems` gets none). `selectors.stencilBar` is the bar itself.
+
+The toolbar's switch for both sidebars is `selectors.sidebarsToggle`
+(`command:toggleSidebars`, the chrome's form on `aria-expanded`; see the
+command for what a press opens). `CanvasDriver.toggleSidebars()` presses it and
+re-measures the canvas origin, which moves with the shape library sidebar and
+the full-width bar; `CanvasDriver.collapseSidebars()` presses it only while
+expanded. A panel's own close button leaves the chrome expanded.
 
 ### data-id / data-part / data-action of control
 
@@ -162,7 +185,7 @@ colors that are not in the presets.
 | select           | click the shape                                                            | hits the frontmost shape                                                                                            |
 | multi-select     | drag from empty space (marquee)                                            |                                                                                                                     |
 | move             | mousedown on the shape → move → up                                         |                                                                                                                     |
-| edit text        | double click → type into the TEXTAREA                                      | **Escape cancels**. Commit by **clicking outside** (starting another gesture also commits)                          |
+| edit text        | double click → type into the editor                                        | **Escape cancels**. Commit by **clicking outside** (starting another gesture also commits)                          |
 | color and style  | from the ObjectMenu while selected                                         | see the data-id above                                                                                               |
 | create connector | select the source → drag from the creation anchor to an edge of the target | **it is not selected right after creation**. To style it, click the line to select it again                         |
 | rotate           | drag the rotation handle along a circular path around the center           | compute the radius from the handle position                                                                         |
@@ -188,7 +211,7 @@ Countermeasures:
 
 ```js
 const before = await captureObjects(); // id and transform of [data-kind=object]
-await page.click('[data-id="toolbar"] button[title="Rectangle"]');
+await page.click('[data-id="stencil-bar"] button[title="Rectangle"]');
 await drag(...);
 const after = await captureObjects();
 if (after.length === before.length) {
@@ -209,7 +232,7 @@ the panel (a preset swatch), which misbehaves: the text editor does not open, an
 color is applied, and so on.
 
 Countermeasure: **clear the selection to close the menu** before editing text. On top of
-that, confirm with `waitForSelector` that `[data-kind=text-editor]` appeared after the
+that, confirm with `waitForSelector` that `[data-testid=text-editor]` appeared after the
 double click, and retry if it did not.
 
 ### 4. Auto-scroll (pan) within 20px of the viewport edge

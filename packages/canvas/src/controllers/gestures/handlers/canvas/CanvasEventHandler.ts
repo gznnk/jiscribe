@@ -1,5 +1,4 @@
-﻿import { createObjectDocFromBounds } from "@jiscribe/doc/model/objects/utils/createObjectDocFromBounds";
-import { PRECISION } from "@jiscribe/doc/model/objects/utils/precision";
+﻿import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
 import { roundToDecimal } from "@jiscribe/geometry";
 
 import { calcPannedViewport } from "./utils/calcPannedViewport";
@@ -10,6 +9,10 @@ import { EMPTY_SELECTION } from "../../../selection/CanvasSelection";
 import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
 import { getSelectedConnectorId } from "../../../selection/readers/getSelectedConnectorId";
 import { claimDrag } from "../../../utils/claimDrag";
+import {
+	closeStencilPopups,
+	isAnyStencilPopupOpen,
+} from "../../../utils/closeStencilPopups";
 import { commitEdit } from "../../../utils/commitEdit";
 import { commitTextEditIfNeeded } from "../../../utils/commitTextEditIfNeeded";
 import { NORMAL_MODE } from "../../../utils/normalMode";
@@ -107,7 +110,9 @@ export const CanvasEventHandler: GestureHandler = {
 		// navigation must not destroy an active edit the way it doesn't for wheel
 		// scroll.
 		const isTouch = event.pointerType === "touch";
-		let nextState = isTouch ? state : commitTextEditIntoDragSnapshot(state);
+		let nextState = isTouch
+			? state
+			: commitTextEditIntoDragSnapshot(state, registries);
 
 		// Touch long press: open the context menu, mirroring the right-button click.
 		// The recognizer ends the gesture (the lift fires no click), so the touch
@@ -118,7 +123,7 @@ export const CanvasEventHandler: GestureHandler = {
 				// Selecting first: the menu has to act on what was pressed
 				// (see selectContextMenuTarget).
 				...selectContextMenuTarget(
-					commitTextEditIfNeeded(nextState),
+					commitTextEditIfNeeded(nextState, registries),
 					event,
 					registries,
 				),
@@ -128,7 +133,7 @@ export const CanvasEventHandler: GestureHandler = {
 				},
 				// A new context menu supersedes any open ObjectMenu / category flyout.
 				objectMenuOpenId: null,
-				stencilLibraryOpenCategory: null,
+				...closeStencilPopups(),
 			};
 		}
 
@@ -148,7 +153,7 @@ export const CanvasEventHandler: GestureHandler = {
 					},
 					// A new context menu supersedes any open ObjectMenu / category flyout.
 					objectMenuOpenId: null,
-					stencilLibraryOpenCategory: null,
+					...closeStencilPopups(),
 				};
 			}
 
@@ -185,15 +190,16 @@ export const CanvasEventHandler: GestureHandler = {
 			drawingPreset !== null &&
 			drawingObjectType !== null
 		) {
-			// Starting to draw dismisses an open ObjectMenu / category flyout.
+			// Starting to draw dismisses an open ObjectMenu / category flyout /
+			// Other shapes popover.
 			if (
 				nextState.objectMenuOpenId !== null ||
-				nextState.stencilLibraryOpenCategory !== null
+				isAnyStencilPopupOpen(nextState)
 			) {
 				nextState = {
 					...nextState,
 					objectMenuOpenId: null,
-					stencilLibraryOpenCategory: null,
+					...closeStencilPopups(),
 				};
 			}
 
@@ -276,13 +282,12 @@ export const CanvasEventHandler: GestureHandler = {
 			if (event.type === "dragEnd" && drawDrag !== null) {
 				// endX/endY are already snapped during the drag event, so use the rect as-is.
 				const { startX, startY, endX, endY } = drawDrag.rect;
-				const doc = createObjectDocFromBounds(
+				const doc = registries.objectFactory.createDocFromBounds(
 					drawingObjectType,
 					startX,
 					startY,
 					endX,
 					endY,
-					registries.objectFactory,
 					drawingPreset.defaultOverrides,
 				);
 
@@ -370,7 +375,7 @@ export const CanvasEventHandler: GestureHandler = {
 						// first hit rebuilds it.
 						multiSelectGroup: isAdditive ? nextState.multiSelectGroup : null,
 						objectMenuOpenId: null,
-						stencilLibraryOpenCategory: null,
+						...closeStencilPopups(),
 					},
 					{
 						kind: "marquee",
@@ -463,7 +468,7 @@ export const CanvasEventHandler: GestureHandler = {
 		if (event.button === 0 && event.type === (isTouch ? "click" : "pressed")) {
 			if (isTouch) {
 				// The deferred commit from the top of handle()
-				nextState = commitTextEditIfNeeded(nextState);
+				nextState = commitTextEditIfNeeded(nextState, registries);
 			}
 			nextState = {
 				...nextState,
@@ -471,7 +476,7 @@ export const CanvasEventHandler: GestureHandler = {
 				contextMenuPosition: null,
 				// Reset the ObjectMenu expansion
 				objectMenuOpenId: null,
-				stencilLibraryOpenCategory: null,
+				...closeStencilPopups(),
 			};
 			// An additive modifier means this press opens an additive marquee, so the
 			// selection it builds on has to survive the press. Touch carries no

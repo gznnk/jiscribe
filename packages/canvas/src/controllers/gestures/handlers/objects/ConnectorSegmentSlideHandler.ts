@@ -1,4 +1,4 @@
-import { PRECISION } from "@jiscribe/doc/model/objects/utils/precision";
+import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
 import { roundToDecimal } from "@jiscribe/geometry";
 import type { Point } from "@jiscribe/geometry";
 
@@ -8,7 +8,7 @@ import {
 } from "../../../../states/objects/connector/ConnectorState";
 import type { CanvasControllerState, SnapFeedback } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
-import { collectConnectorPoints } from "../../../utils/calcConnectorBoundingBox";
+import { collectConnectorVertexPoints } from "../../../utils/calcConnectorBoundingBox";
 import { commitEditIfChanged } from "../../../utils/commitEdit";
 import { createCowObjects } from "../../../utils/cowObjects";
 import { writeDragFeedback } from "../../../utils/writeDragFeedback";
@@ -58,7 +58,7 @@ const resolveSegment = (
 		return null;
 	}
 
-	const path = collectConnectorPoints(
+	const path = collectConnectorVertexPoints(
 		connector,
 		snapshot.objects,
 		registries.objectOutline,
@@ -153,8 +153,9 @@ const handleDrag = (
  * Target: data-kind="connector", data-action="segment-slide:<segmentIndex>", indexing the drawn path
  * `[source, ...vertices, target]` (see ConnectorSegmentSlideHitAreas). It stays exclusive of its siblings
  * on the connector targetKind by the action it answers to: "segment-slide:" here, "segment-move:" for
- * the free straight drag (ConnectorSegmentMoveHandler), "label" for ConnectorLabelDragHandler,
- * and clicks on any action go to ConnectorClickHandler (#110).
+ * the free straight drag (ConnectorSegmentMoveHandler), while ConnectorLabelDragHandler answers to
+ * the label box's part address (isConnectorLabelPart), a box carrying no action; clicks go to
+ * ConnectorClickHandler (#110).
  *
  * The drag writes the connector's vertices (see ConnectorDoc). A connector still routed by the
  * engine has none, so the first drag takes the corners it drew as the starting list — from then on

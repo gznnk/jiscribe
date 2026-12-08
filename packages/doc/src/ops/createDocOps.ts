@@ -30,14 +30,21 @@ import { deleteObjects, type DeleteObjectsResult } from "./delete";
 import { setExtraProps } from "./extraProps";
 import {
 	addObjectsToGroup,
+	type AddObjectsToGroupResult,
 	getGroupMembers,
 	getParentGroup,
 	groupObjects,
+	type GroupObjectsResult,
 	dissolveGroup,
 	dissolveGroups,
 	removeObjectsFromGroup,
 	type RemoveObjectsFromGroupResult,
 } from "./grouping";
+import {
+	type LayoutObjectsParams,
+	type LayoutObjectsResult,
+	layoutObjects,
+} from "./layout";
 import {
 	type GetZOrderResult,
 	getZOrder,
@@ -47,6 +54,7 @@ import {
 import {
 	resizeObject,
 	resizeObjects,
+	type ResizeObjectEntry,
 	type ResizeObjectParams,
 	setHeightMode,
 	type SetHeightModeParams,
@@ -71,6 +79,7 @@ import {
 	setRotation,
 	type SetRotationResult,
 } from "./reshape";
+import { type RouteConnectorsResult, routeConnectors } from "./routing";
 import { setStyle, type SetStyleResult } from "./style";
 import {
 	setBackground,
@@ -91,13 +100,13 @@ import {
 } from "./text";
 import { listTypes, type ObjectTypeSummary } from "./types";
 import type { StyleParams } from "./utils/styleFields";
+import type { DocDefinitionsConfig } from "../definitions/resolveDocDefinitions";
+import { resolveDocDefinitions } from "../definitions/resolveDocDefinitions";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ViewDoc } from "../model/canvas/ViewDoc";
 import type { MetaDoc } from "../model/objects/base/MetaDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import type { OwnedEndpointRef } from "../model/objects/types/EndpointRef";
-import type { DocDefinitionsConfig } from "../plugin/resolveDocDefinitions";
-import { resolveDocDefinitions } from "../plugin/resolveDocDefinitions";
 import { createDocValidatorRegistry } from "../registries/ObjectDocValidatorRegistry";
 
 /**
@@ -120,8 +129,8 @@ import { createDocValidatorRegistry } from "../registries/ObjectDocValidatorRegi
  * write for itself: it holds the same all-or-nothing guarantee across the whole list, so a
  * bad element anywhere leaves the document untouched rather than half-edited. Which of the
  * two shapes the batch takes follows what the op does — an argument that means the same for
- * every object is given once (`setStyle`, `resizeObjects`), while one that differs per object
- * is given as a list of `entries` (`addObjects`, `setPositions`).
+ * every object is given once (`setStyle`, `setRotation`), while one that differs per object
+ * is given as a list of `entries` (`addObjects`, `setPositions`, `resizeObjects`).
  *
  * A `get` / `list` / `find` prefix marks an op that only reads, and each one sits beside the
  * op that writes what it reads, so a write always has its counterpart in view. The naming
@@ -140,17 +149,20 @@ export type DocOps = {
 	addObjects(doc: CanvasDoc, entries: readonly AddObjectEntry[]): string[];
 	/**
 	 * Join two objects with a connector, mutating `doc` in place and returning the new id.
-	 * Throws `DocOperationError` when an endpoint is missing or not connectable.
+	 * Throws `DocOperationError` when an endpoint is missing or not connectable, or when a
+	 * label placement is given without label text.
 	 */
 	connect(doc: CanvasDoc, params: ConnectParams): string;
 	/**
 	 * Add several connectors at once and return their new ids positionally. Endpoints are
 	 * resolved against the doc as it already is, so objects to be wired up must be added first.
-	 * Throws `DocOperationError` naming the entry at fault, having added none of them.
+	 * Throws `DocOperationError` for anything `connect` rejects, a label placement without
+	 * label text included, naming the entry at fault, having added none of them.
 	 */
 	connectMany(doc: CanvasDoc, entries: readonly ConnectParams[]): string[];
 	/**
-	 * Delete objects by id, cascading to a group's children and to connectors left dangling.
+	 * Delete objects by id, cascading to a group's children and to connectors left dangling,
+	 * then dropping a group left with nothing and dissolving one left with a single member.
 	 * Throws `DocOperationError` naming every id that was not found.
 	 */
 	deleteObjects(doc: CanvasDoc, ids: readonly string[]): DeleteObjectsResult;
@@ -181,15 +193,12 @@ export type DocOps = {
 	 */
 	resizeObject(doc: CanvasDoc, id: string, params: ResizeObjectParams): void;
 	/**
-	 * Give several objects the same size, each around its own top-left corner. An omitted
-	 * axis keeps each object's current one, so the results match only on the axis given.
-	 * Throws `DocOperationError` for a missing id, an unsizable object, or a size ≤ 0.
+	 * Give each object a size of its own, around its own top-left corner. An omitted axis
+	 * keeps that object's current one, and an entry naming neither leaves it as it is.
+	 * Throws `DocOperationError` for a repeated or missing id, an unsizable object, or a
+	 * size ≤ 0, naming the entry at fault, having resized nothing.
 	 */
-	resizeObjects(
-		doc: CanvasDoc,
-		ids: readonly string[],
-		params: ResizeObjectParams,
-	): void;
+	resizeObjects(doc: CanvasDoc, entries: readonly ResizeObjectEntry[]): void;
 	/**
 	 * Switch objects between a stated height and one that follows their text, the latter
 	 * being spelled as no `height` field at all.
@@ -257,8 +266,10 @@ export type DocOps = {
 	replaceObject(doc: CanvasDoc, id: string, replacement: ObjectDoc): void;
 	/**
 	 * Turn several objects to the same angle, in clockwise degrees about each one's own centre,
-	 * skipping and reporting the types that have no rotation.
-	 * Throws `DocOperationError` for an angle that is not finite, or for a missing id.
+	 * skipping and reporting the types that have no rotation. A group turns its members with
+	 * it, about the group's centre, as the canvas does.
+	 * Throws `DocOperationError` for an angle that is not finite, a missing id, an id
+	 * inside a group also named, or a group holding an object of an unknown type.
 	 */
 	setRotation(
 		doc: CanvasDoc,
@@ -383,14 +394,40 @@ export type DocOps = {
 		spacing?: number,
 	): void;
 	/**
-	 * Wrap sibling objects in a new group and return its id.
+	 * Arrange objects as a layered graph (sources above or left of their targets), re-anchoring
+	 * the connectors between them to the facing sides and routing them around what lies between;
+	 * a group, or a shape whose type declares `layoutContainer`, is a container its members are kept
+	 * inside and that is sized around them. Omitted `ids` means
+	 * every top-level object. Throws `DocOperationError` for fewer than 2 placeable objects or
+	 * an object with no position.
+	 */
+	layoutObjects(
+		doc: CanvasDoc,
+		ids: readonly string[] | undefined,
+		params?: LayoutObjectsParams,
+	): LayoutObjectsResult;
+	/**
+	 * Redraw connectors without moving any shape: each one's ends and right-angled route
+	 * are chosen to go around the other shapes, the captions below them and the container
+	 * title bands, and to cross and run along one another as little as they can. Omitted
+	 * `ids` means every connector; a shape, group or container shape named stands for the
+	 * connectors joining what it names. Nothing follows a shape moved afterwards. Throws
+	 * `DocOperationError` for a missing id.
+	 */
+	routeConnectors(
+		doc: CanvasDoc,
+		ids: readonly string[] | undefined,
+	): RouteConnectorsResult;
+	/**
+	 * Wrap sibling objects in a new group and return its id, with the groups the grouping
+	 * dissolved: a group whose every member is named is left holding only the new group.
 	 * Throws `DocOperationError` for fewer than 2 distinct ids, a connector, or members of
 	 * different parents.
 	 */
-	groupObjects(doc: CanvasDoc, ids: readonly string[]): string;
+	groupObjects(doc: CanvasDoc, ids: readonly string[]): GroupObjectsResult;
 	/**
 	 * Dissolve a group, putting its children back in its place and returning their ids.
-	 * Throws `DocOperationError` when the id is not a group, or names a rotated one.
+	 * Throws `DocOperationError` when the id is not a group.
 	 */
 	dissolveGroup(doc: CanvasDoc, id: string): string[];
 	/**
@@ -401,18 +438,19 @@ export type DocOps = {
 	dissolveGroups(doc: CanvasDoc, ids: readonly string[]): string[];
 	/**
 	 * Move objects already in the doc into an existing group, returning the groups they
-	 * left empty. Throws `DocOperationError` for a missing id, a connector, a rotated
-	 * target, or a move that would put the group inside itself.
+	 * left empty and the groups they left with one member, which are dissolved. Throws
+	 * `DocOperationError` for a missing id, a connector, or a move that would put the group
+	 * inside itself.
 	 */
 	addObjectsToGroup(
 		doc: CanvasDoc,
 		groupId: string,
 		ids: readonly string[],
-	): string[];
+	): AddObjectsToGroupResult;
 	/**
-	 * Take objects out of the group holding them, dropping a group left with nothing.
-	 * Throws `DocOperationError` for a missing id, an object outside any group, or one
-	 * held by a rotated group.
+	 * Take objects out of the group holding them, dropping a group left with nothing and
+	 * dissolving one left with a single member.
+	 * Throws `DocOperationError` for a missing id or an object outside any group.
 	 */
 	removeObjectsFromGroup(
 		doc: CanvasDoc,
@@ -478,25 +516,24 @@ export const createDocOps = (config?: DocDefinitionsConfig): DocOps => {
 		addObjects: (doc, entries) => addObjects(doc, entries, definitions),
 		connect: (doc, params) => connect(doc, params, definitions),
 		connectMany: (doc, entries) => connectMany(doc, entries, definitions),
-		deleteObjects: (doc, ids) => deleteObjects(doc, ids),
+		deleteObjects: (doc, ids) => deleteObjects(doc, ids, definitions),
 		setPosition: (doc, id, params) => setPosition(doc, id, params, definitions),
 		setPositions: (doc, entries) => setPositions(doc, entries, definitions),
 		translateObjects: (doc, ids, deltaX, deltaY) =>
 			translateObjects(doc, ids, deltaX, deltaY, definitions),
 		resizeObject: (doc, id, params) =>
 			resizeObject(doc, id, params, definitions),
-		resizeObjects: (doc, ids, params) =>
-			resizeObjects(doc, ids, params, definitions),
+		resizeObjects: (doc, entries) => resizeObjects(doc, entries, definitions),
 		setHeightMode: (doc, ids, params) =>
 			setHeightMode(doc, ids, params, definitions),
 		setStyle: (doc, ids, style) => setStyle(doc, ids, style, definitions),
 		setBackground,
 		setView,
-		setMeta,
+		setMeta: (doc, params) => setMeta(doc, params, definitions),
 		setExtraProps: (doc, id, extraProps) =>
 			setExtraProps(doc, id, extraProps, definitions),
 		replaceObject: (doc, id, replacement) =>
-			replaceObject(doc, id, replacement, validatorRegistry),
+			replaceObject(doc, id, replacement, validatorRegistry, definitions),
 		setInlineTextStyle: (doc, id, params) =>
 			setInlineTextStyle(doc, id, params, definitions),
 		setInlineTextStyles: (doc, entries) =>
@@ -506,8 +543,8 @@ export const createDocOps = (config?: DocDefinitionsConfig): DocOps => {
 		setPoints: (doc, id, points) => setPoints(doc, id, points, definitions),
 		setPointsMany: (doc, entries) => setPointsMany(doc, entries, definitions),
 		reorderObjects: (doc, ids, placement) =>
-			reorderObjects(doc, ids, placement),
-		getZOrder: (doc, id) => getZOrder(doc, id),
+			reorderObjects(doc, ids, placement, definitions),
+		getZOrder: (doc, id) => getZOrder(doc, id, definitions),
 		setText: (doc, id, text, slot) => setText(doc, id, text, slot, definitions),
 		setTexts: (doc, entries) => setTexts(doc, entries, definitions),
 		getText: (doc, id, slot) => getText(doc, id, slot, definitions),
@@ -517,21 +554,26 @@ export const createDocOps = (config?: DocDefinitionsConfig): DocOps => {
 			updateConnectors(doc, entries, definitions),
 		remapConnectPoints: (doc, ownerId, remap) =>
 			remapConnectPoints(doc, ownerId, remap, definitions),
-		getConnectors: (doc, id) => getConnectors(doc, id),
-		getConnectedObjects: (doc, id) => getConnectedObjects(doc, id),
+		getConnectors: (doc, id) => getConnectors(doc, id, definitions),
+		getConnectedObjects: (doc, id) => getConnectedObjects(doc, id, definitions),
 		alignObjects: (doc, ids, edge) => alignObjects(doc, ids, edge, definitions),
 		distributeObjects: (doc, ids, axis, spacing) =>
 			distributeObjects(doc, ids, axis, spacing, definitions),
-		groupObjects: (doc, ids) => groupObjects(doc, ids),
-		dissolveGroup: (doc, id) => dissolveGroup(doc, id),
-		dissolveGroups: (doc, ids) => dissolveGroups(doc, ids),
+		layoutObjects: (doc, ids, params = {}) =>
+			layoutObjects(doc, ids, params, definitions),
+		routeConnectors: (doc, ids) => routeConnectors(doc, ids, definitions),
+		groupObjects: (doc, ids) => groupObjects(doc, ids, definitions),
+		dissolveGroup: (doc, id) => dissolveGroup(doc, id, definitions),
+		dissolveGroups: (doc, ids) => dissolveGroups(doc, ids, definitions),
 		addObjectsToGroup: (doc, groupId, ids) =>
-			addObjectsToGroup(doc, groupId, ids),
-		removeObjectsFromGroup: (doc, ids) => removeObjectsFromGroup(doc, ids),
-		getParentGroup: (doc, id) => getParentGroup(doc, id),
-		getGroupMembers: (doc, groupId) => getGroupMembers(doc, groupId),
+			addObjectsToGroup(doc, groupId, ids, definitions),
+		removeObjectsFromGroup: (doc, ids) =>
+			removeObjectsFromGroup(doc, ids, definitions),
+		getParentGroup: (doc, id) => getParentGroup(doc, id, definitions),
+		getGroupMembers: (doc, groupId) =>
+			getGroupMembers(doc, groupId, definitions),
 		getCombinedBounds: (doc, ids) => getCombinedBounds(doc, ids, definitions),
-		getObject: (doc, id) => getObject(doc, id),
+		getObject: (doc, id) => getObject(doc, id, definitions),
 		getObjectBounds: (doc, id) => getObjectBounds(doc, id, definitions),
 		listObjects: (doc) => listObjects(doc, definitions),
 		findObjects: (doc, filter) => findObjects(doc, filter, definitions),

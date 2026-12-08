@@ -1,7 +1,7 @@
 import type { CanvasDoc } from "@jiscribe/canvas";
 import { describe, expect, it } from "vitest";
 
-import type { CanvasMergeConflict } from "../viewer/mergeCanvasDocs";
+import type { CanvasMergeConflict } from "../shared/canvasMergeConflict";
 import {
 	formatMergeConflictMessage,
 	MERGE_CONFLICT_MESSAGE_PREFIX,
@@ -65,6 +65,22 @@ describe("formatMergeConflictMessage", () => {
 	it("names a connector by its label", () => {
 		const theirs = doc([
 			{ type: "connector", id: "c1", label: { text: "呼び出す" } },
+		]);
+
+		expect(describeDropped([changedOnBoth("c1")], [theirs])).toBe(
+			"「呼び出す」",
+		);
+	});
+
+	it("names a connector by its label styled in runs, read as its characters", () => {
+		const theirs = doc([
+			{
+				type: "connector",
+				id: "c1",
+				label: {
+					text: [{ text: "呼び" }, { text: "出す", fontWeight: "bold" }],
+				},
+			},
 		]);
 
 		expect(describeDropped([changedOnBoth("c1")], [theirs])).toBe(

@@ -102,6 +102,35 @@ describe("applyObjectDefinition: style", () => {
 		).toBeDefined();
 	});
 
+	it("counts the text group among the doc's fields for a text type, but not for a path label", () => {
+		const writesText: DeclaredStyleEntry<ObjectState, string> = {
+			fields: ["text"],
+			apply: (object) => object,
+			read: () => [],
+		};
+		expect(() =>
+			applyObjectDefinition(
+				createTestRegistries(),
+				"note",
+				buildFakeDefinition("note", {
+					features: { type: "note", geometry: "rect", text: "slots" },
+					styleEntries: { noteText: writesText },
+				}),
+			),
+		).not.toThrow();
+		expect(() =>
+			applyObjectDefinition(
+				createTestRegistries(),
+				"connector",
+				buildFakeDefinition("connector", {
+					features: { type: "connector", geometry: "poly", text: "pathLabel" },
+					extraKeys: ["label"],
+					styleEntries: { labelText: writesText },
+				}),
+			),
+		).toThrow(/"connector".*"labelText".*writes "text"/);
+	});
+
 	it("refuses an entry that does not state the fields it writes", () => {
 		const registries = createTestRegistries();
 		// What a definition written in JavaScript, or cast past the type, can hand in.

@@ -119,16 +119,19 @@ is built, and nothing reads them again afterwards:
 | `features.fill`              | `fill`, `fillOpacity`                                      |
 | `features.stroke`            | `stroke`, `strokeWidth`, `strokeDashType`, `strokeOpacity` |
 | `features.radius`            | `cornerRadius` (stored in `rx`)                            |
-| `features.arrow`             | `startArrow`, `endArrow`                                   |
+| `features.arrow`             | `startArrow`, `endArrow`, `arrowScale`                     |
 | `features.transform`         | `lockAspectRatio`                                          |
 | `features.text`              | `textStyleTable(features.text)`                            |
+| `features.text: "label"`     | `labelFill` (`labelFillEntry`, stored on the object)       |
 | `features.textVerticalBasis` | `textVerticalBasis`                                        |
 
 `textStyleTable(textType)` derives the text half from the one thing a
 type declares about its text — which fields it may carry at all
 (`textStyleKeysOf`). A body written in a source language sets its emphasis through
-its own syntax, so it is left out of those intents without anyone branching on the
-text type again:
+its own syntax, a caption sized from its own text (`"label"` / `"innerLabel"`) has no slack to place
+its block in, and neither has a connector's label (`"pathLabel"`), which takes a caption's set,
+so each is left out of those intents (the emphasis, `verticalAlign`)
+without anyone branching on the text type again:
 
 | Fields accepted  | Entries                                        |
 | ---------------- | ---------------------------------------------- |
@@ -165,13 +168,15 @@ through the type's defaults.
 Which slots an intent lands on is the picked part kind's answer, not the type's:
 `resolveTextSlotIds(object, pick, ctx)` asks the kind of the pick for its `textSlotIds`
 (`ObjectPartKindDefinition`) — the picked slots for a text slot pick, a table row's
-cells for a row pick — and reaches every slot the object holds with nothing picked
-or under a kind declaring none (a vertex), which is what makes a text style written
-over the whole object reach the whole shape.
+cells for a row pick — and reaches every slot the type's `"textSlot"` kind lists
+(`list`) with nothing picked or under a kind declaring none (a vertex), which is what
+makes a text style written over the whole object reach the whole shape. A connector's
+label kind lists nothing while the label is empty, so a text intent reads `none` and
+writes nothing there. A type holding text with no such kind registered throws.
 
-A nested write merges into an existing parent and **never fabricates one**: a
-connector with no label takes no `label.*` write at all, rather than growing a
-label out of a colour press.
+A nested write merges into an existing parent and **never fabricates one**: an
+object without the parent takes no write at all, rather than growing one out of
+a colour press.
 
 ## The one reading of the selection
 
@@ -213,9 +218,10 @@ the draft afterwards. A graft the entry did not write to is dropped. No entry
 knows an editor exists; `StyleContext.textEditRange` carries the offsets alone.
 
 `readOpenTextEditForStyle` also owns when a selected stretch is one to style at all: a
-collapsed (or unreported) selection is not, and neither is any stretch of a body
-written in a source language — a run laid over part of it would be dropped on save
-and never drawn, so the edit takes the whole slot instead.
+collapsed (or unreported) selection is not, and neither is any stretch of a text
+held as a plain string alone (`isPlainText`: a body written in a source language) —
+a run laid over part of it would be dropped on save and never drawn, so the edit
+takes the whole slot instead.
 
 ## The transport boundary
 
@@ -304,9 +310,9 @@ spells the lock as a property any more.
 
 Slider drags apply once per pointermove frame, so the walk writes through the #213
 `createCowObjects` view (O(changed) instead of an O(all objects) map spread).
-Materialization follows the standard split: the gesture route is flattened at
-`handleGesture`'s end-of-event choke point, and the `STYLE_INTENT` route, which
-bypasses `handleGesture`, materializes right after the write.
+The view is flattened by the settling ([State Update Flow](./06-state-update-flow.md),
+"Settling"), on the gesture route and the `STYLE_INTENT` route alike — except while a
+drag is open, where an uncommitted frame or preview stays a view for the drag to build on.
 
 ## What a type declares
 
@@ -328,8 +334,11 @@ the cells) needs. A kind the vocabulary does not own is a style of that type
 alone: the declaration's existence **is** the gate, so a name nobody declares
 applies to nothing (fail-closed), and a declared name reaches the declaring
 objects of the selection — descendants of a selected group included — and no
-others. Dots in the name are the write path (`label.fill` merges into
-`connector.label`).
+others. Dots in the name are the write path when the entry is given the name
+alone (`declaredFieldEntry("badge.fill", …)` merges into the object's `badge`);
+a connector's `label.*` kinds name their path apart, the label's slot
+(`["text", "label", "fill"]`, `connectorStyleTable`). The connector also replaces
+`textContent`, so that writing an empty string takes the label away as Delete does.
 
 Every declared entry states the fields it writes (`fields`, which `declaredFieldEntry`
 fills from the root of its path; `[]` when it writes nothing the document
@@ -337,7 +346,8 @@ stores), and one stating none is refused at registration — `DeclaredStyleTable
 makes it required at compile time. **Registration also refuses a field the
 type's doc cannot hold**:
 the admitted names are `extraKeys` plus the ones its `features` imply
-(`collectStyleKeys`, and `text`). Without that check an entry could write state
+(`collectStyleKeys`, and `text` unless the text type is `"pathLabel"`, whose text the
+type's own `label` holds). Without that check an entry could write state
 the mapper drops on the way back to the document, which no one would see until a
 save.
 

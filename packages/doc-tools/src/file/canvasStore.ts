@@ -20,6 +20,13 @@ import { realpathDeepestExisting } from "./realpathDeepestExisting";
 export class CanvasFileError extends Error {}
 
 /**
+ * The {@link CanvasFileError} {@link saveCanvasFile} throws when the document
+ * would carry a finding the file it was loaded from did not, for a caller that
+ * answers that refusal apart from a failed or overtaken write.
+ */
+export class IntroducedDiagnosticsError extends CanvasFileError {}
+
+/**
  * The extensions a canvas document is allowed to carry. A path ending in none of
  * them is refused, so a caller handed the wrong file never rewrites it as a canvas.
  */
@@ -46,7 +53,7 @@ const hasCanvasExtension = (path: string): boolean => {
  * This is the single gate every function here passes a path through. A relative
  * path is refused rather than resolved: the process's cwd need not be the
  * directory whoever wrote the path meant. The path is resolved through its
- * symbolic links, so anything a caller keys by it (a lock, an undo history) and
+ * symbolic links, so anything a caller keys by it (a lock, a change log) and
  * the file actually read and written are the same string for the same file
  * however it was spelled (`/tmp` against `/private/tmp`, a linked project
  * directory).
@@ -109,7 +116,9 @@ export async function readCanvasFileText(path: string): Promise<string> {
 		return await readFile(filePath, "utf8");
 	} catch (error) {
 		const reason = error instanceof Error ? error.message : String(error);
-		throw new CanvasFileError(`failed to read file: ${reason}`);
+		throw new CanvasFileError(`failed to read file: ${reason}`, {
+			cause: error,
+		});
 	}
 }
 
@@ -154,7 +163,9 @@ export async function loadCanvasFile(path: string): Promise<LoadedCanvasFile> {
 		identity = snapshot.identity;
 	} catch (error) {
 		const reason = error instanceof Error ? error.message : String(error);
-		throw new CanvasFileError(`failed to read file: ${reason}`);
+		throw new CanvasFileError(`failed to read file: ${reason}`, {
+			cause: error,
+		});
 	}
 
 	const result = getStandardCanvasParser().parse(text);
@@ -226,8 +237,9 @@ export type SaveCanvasFileOptions = {
  *   validated and written
  * @param options The validator's name for the refusal message, and the file as
  *   `doc` was loaded from it
- * @throws CanvasFileError when the document is refused, the file changed after
- *   it was loaded, or the write fails; the file is left as it was
+ * @throws CanvasFileError when the document is refused (an
+ *   {@link IntroducedDiagnosticsError}), the file changed after it was loaded,
+ *   or the write fails; the file is left as it was
  */
 export async function saveCanvasFile(
 	path: string,
@@ -240,7 +252,7 @@ export async function saveCanvasFile(
 
 	const introduced = findIntroducedDiagnostics(loaded?.text, serialized);
 	if (introduced.length > 0) {
-		throw new CanvasFileError(
+		throw new IntroducedDiagnosticsError(
 			`refused to write (the edit would add this to what ${validatorName} reports for the file):\n${formatDiagnostics(introduced)}`,
 		);
 	}

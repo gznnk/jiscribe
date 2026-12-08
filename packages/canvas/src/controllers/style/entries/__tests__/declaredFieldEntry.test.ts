@@ -1,24 +1,20 @@
 import { describe, it, expect } from "vitest";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
-import {
-	connectorOf,
-	contextOf,
-	rectOf,
-} from "../../__tests__/support/styleFixtures";
+import { contextOf, rectOf } from "../../__tests__/support/styleFixtures";
 import type { ExtraStyleEntry } from "../../StyleEntry";
 import { declaredFieldEntry } from "../declaredFieldEntry";
 
 const accentColor = declaredFieldEntry("accentColor", "string");
-const labelFill = declaredFieldEntry("label.fill", "string");
-const labelStrokeWidth = declaredFieldEntry(["label", "strokeWidth"], "number");
+const badgeFill = declaredFieldEntry("badge.fill", "string");
+const badgeStrokeWidth = declaredFieldEntry(["badge", "strokeWidth"], "number");
 const collapsed = declaredFieldEntry("collapsed", "boolean");
 
 const fieldOf = (object: unknown, field: string): unknown =>
 	(object as Record<string, unknown>)[field];
 
-const labelOf = (object: unknown): Record<string, unknown> =>
-	(object as { label: Record<string, unknown> }).label;
+const badgeOf = (object: unknown): Record<string, unknown> =>
+	(object as { badge: Record<string, unknown> }).badge;
 
 /**
  * `apply` as the walkers reach it: through the table, where the value is
@@ -33,7 +29,7 @@ const applyUntyped = (
 describe("declaredFieldEntry", () => {
 	it("states the field it writes, the root of the path", () => {
 		expect(accentColor.fields).toEqual(["accentColor"]);
-		expect(labelFill.fields).toEqual(["label"]);
+		expect(badgeFill.fields).toEqual(["badge"]);
 	});
 
 	describe("apply", () => {
@@ -59,20 +55,20 @@ describe("declaredFieldEntry", () => {
 		});
 
 		it("reads a string as the declared number", () => {
-			const c = connectorOf("c", { label: { text: "Yes" } });
-			const updated = applyUntyped(labelStrokeWidth, c, "2");
-			expect(labelOf(updated).strokeWidth).toBe(2);
+			const a = rectOf("a", { badge: { text: "Yes" } });
+			const updated = applyUntyped(badgeStrokeWidth, a, "2");
+			expect(badgeOf(updated).strokeWidth).toBe(2);
 		});
 
 		it("a value already of the declared type is taken as it stands", () => {
-			const c = connectorOf("c", { label: { text: "Yes" } });
-			const updated = labelStrokeWidth.apply(c, null, 2, contextOf());
-			expect(labelOf(updated).strokeWidth).toBe(2);
+			const a = rectOf("a", { badge: { text: "Yes" } });
+			const updated = badgeStrokeWidth.apply(a, null, 2, contextOf());
+			expect(badgeOf(updated).strokeWidth).toBe(2);
 		});
 
 		it("a string no number can be made of → applies to nothing", () => {
-			const c = connectorOf("c", { label: { text: "Yes" } });
-			expect(applyUntyped(labelStrokeWidth, c, "x")).toBeNull();
+			const a = rectOf("a", { badge: { text: "Yes" } });
+			expect(applyUntyped(badgeStrokeWidth, a, "x")).toBeNull();
 		});
 
 		it("a value of neither the declared type nor a string → applies to nothing", () => {
@@ -100,26 +96,26 @@ describe("declaredFieldEntry", () => {
 		});
 
 		it("a nested write merges into the parent, keeping what it holds", () => {
-			const c = connectorOf("c", { label: { text: "Yes" } });
-			const updated = labelFill.apply(c, null, "#f00", contextOf());
-			expect(labelOf(updated)).toEqual({ text: "Yes", fill: "#f00" });
+			const a = rectOf("a", { badge: { text: "Yes" } });
+			const updated = badgeFill.apply(a, null, "#f00", contextOf());
+			expect(badgeOf(updated)).toEqual({ text: "Yes", fill: "#f00" });
 		});
 
 		it("no parent to merge into → applies to nothing, rather than fabricating one", () => {
-			const c = connectorOf("c");
-			expect(labelFill.apply(c, null, "#f00", contextOf())).toBeNull();
+			const a = rectOf("a");
+			expect(badgeFill.apply(a, null, "#f00", contextOf())).toBeNull();
 		});
 
 		it("a parent that is not a plain object → applies to nothing", () => {
-			const c = connectorOf("c", { label: ["Yes"] });
-			expect(labelFill.apply(c, null, "#f00", contextOf())).toBeNull();
+			const a = rectOf("a", { badge: ["Yes"] });
+			expect(badgeFill.apply(a, null, "#f00", contextOf())).toBeNull();
 		});
 
 		it("leaves the parent it was given as it was", () => {
-			const label = { text: "Yes" };
-			const c = connectorOf("c", { label });
-			labelFill.apply(c, null, "#f00", contextOf());
-			expect(label).toEqual({ text: "Yes" });
+			const badge = { text: "Yes" };
+			const a = rectOf("a", { badge });
+			badgeFill.apply(a, null, "#f00", contextOf());
+			expect(badge).toEqual({ text: "Yes" });
 		});
 	});
 
@@ -136,8 +132,8 @@ describe("declaredFieldEntry", () => {
 
 		it("the nested value, the one stored", () => {
 			expect(
-				labelFill.read(
-					connectorOf("c", { label: { fill: "#f00" } }),
+				badgeFill.read(
+					rectOf("a", { badge: { fill: "#f00" } }),
 					null,
 					contextOf(),
 				),
@@ -151,19 +147,19 @@ describe("declaredFieldEntry", () => {
 		});
 
 		it("a nested field whose parent is absent → no value, as a write reaches nothing", () => {
-			expect(labelFill.read(connectorOf("c"), null, contextOf())).toEqual([]);
+			expect(badgeFill.read(rectOf("a"), null, contextOf())).toEqual([]);
 		});
 
 		it("a parent that is not a plain object → no value either", () => {
 			expect(
-				labelFill.read(connectorOf("c", { label: ["Yes"] }), null, contextOf()),
+				badgeFill.read(rectOf("a", { badge: ["Yes"] }), null, contextOf()),
 			).toEqual([]);
 		});
 
 		it("a nested field the parent states nothing for reads as unset", () => {
 			expect(
-				labelFill.read(
-					connectorOf("c", { label: { text: "Yes" } }),
+				badgeFill.read(
+					rectOf("a", { badge: { text: "Yes" } }),
 					null,
 					contextOf(),
 				),

@@ -1,15 +1,19 @@
-import { parsePartAddress } from "./partAddress";
 import type { ObjectPartKindRegistry } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import { parsePartAddress } from "../../../../rendering/objects/utils/partAddress";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
+import { closeStencilPopups } from "../../../utils/closeStencilPopups";
 
 /**
  * Moves the part selection to where a click landed inside one object: the single
  * part the click's address names, or nothing at all when it names no live part
  * of that object — a click beside the parts steps the selection back up to the
  * object level. The one path from a part's DOM address to
- * `state.selection.part`, shared by the object click (ObjectEventHandler)
- * and the vertex handles (VertexControlHandler), so neither spells a kind.
+ * `state.selection.part`, shared by the object click (ObjectEventHandler),
+ * the vertex handles (VertexControlHandler), the connector's label
+ * (ConnectorClickHandler, ConnectorLabelDragHandler, ConnectorVertexInsertHandler)
+ * and the right click or long press on a connector (selectContextMenuTarget),
+ * so none of them spells a kind.
  *
  * @param state - Current canvas controller state, with this click's object
  *   selection already written (the part lives one level below it)
@@ -48,7 +52,7 @@ export const selectPartByClick = (
 			...state,
 			selection: { ...state.selection, part: null },
 			objectMenuOpenId: null,
-			stencilLibraryOpenCategory: null,
+			...closeStencilPopups(),
 		};
 	}
 
@@ -75,6 +79,6 @@ export const selectPartByClick = (
 			},
 		},
 		objectMenuOpenId: null,
-		stencilLibraryOpenCategory: null,
+		...closeStencilPopups(),
 	};
 };

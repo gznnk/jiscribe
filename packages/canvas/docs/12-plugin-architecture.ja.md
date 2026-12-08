@@ -78,8 +78,8 @@ headless 半分である。パース層がその型を知り、doc を検証し�
 `textRegion` も含めてそのまま引き継ぐ。だから `CanvasPlugin` は `CanvasDocPlugin` に
 **構造的に代入できる** — 同じ `plugins` 配列が `<Canvas>` にもパーサーにも渡せる。
 
-doc の `textRegion` は headless の答え（はみ出し検査・高さ自動の判定）で、「箱が
-文字を持たない」を `null` で答えられるので、キャンバスが文字を描く位置ではない。
+doc の `textRegion` は headless の答え（はみ出し検査・高さ自動の計測）で、キャンバスが
+文字を描く位置ではない。`"body"` / `"source"` の型は宣言が必須で、`"label"` / `"innerLabel"` の型は宣言しない。
 キャンバス上の置き場所は `"textSlot"` 部分種別の `region`（`(state, slotId) => Rect`。
 1 スロットずつ）か `regions`（`(state) => Record<slotId, Rect>`。全スロットを 1 回で）
 で宣言する。`createTextSlotPartKindDefinition({ region })` /
@@ -107,7 +107,8 @@ const result = parser.parse(text);
 
 `presetDefinitions` の既定は `builtinObjectDocDefinitions`（組み込み全型の Record）。
 組み込み型を自前の定義に差し替えたい場合は、その型を除いた `presetDefinitions` を
-渡し、`plugins` 側で足す。`createCanvasParser()` を引数なしで呼べば既定構成（組み込み型のみ）になる。
+渡し、`plugins` 側で足す。ただし group は差し替えられない（`features` にプラグインが宣言
+できないものを持つため。後述）。`createCanvasParser()` を引数なしで呼べば既定構成（組み込み型のみ）になる。
 
 ## ライフサイクルと競合規則
 
@@ -120,6 +121,12 @@ const result = parser.parse(text);
   2 つのプラグインが偶然衝突したとき、どちらの図形が描かれるか・メニューの項目が
   どのコマンドを走らせるかが黙って変わるより、大きな音を立てて失敗するほうがよい。
   意図的な差し替えは「除去 + 追加」で表現する
+- **プラグインの型が `features.children` か `geometry: "none"` を宣言すると、構築時に
+  throw する。**パーサーでも `<Canvas>` でも同じ。`children` は、その型が子の図形を
+  `children` 配列に持ち、オブジェクトの木をたどる処理がそこへ降りることを表す。
+  `"none"` は、自分の箱を持たず子から箱を得ることを表す。子を持てるのは組み込みの
+  型だけである。中核が子を持つのに使う項目名も同じで、プラグインの型が `extraKeys` に
+  `children` か `childIds` を挙げると、同じく throw する
 - **キーバインドの共有は `canExecute` で解き、プラグインのコマンドを先に問う。**
   同じキーストロークを複数のコマンドが名乗ってよく、実行されるのは最初に「今は
   使える」と答えたもの、どれも答えなければブラウザへ渡す。プラグインが足した
@@ -220,6 +227,14 @@ CodeMirror の `EditorView`）。
 （`sticky-shadow`）。ホストの `objectTypes` が絞るのは組み込み型だけで、`plugins` に
 入れたプラグインの型とその `svgDefs` は常に登録される。エクスポートは live SVG の `cloneNode` なので、プラグイン提供分も自動で入る。
 
+**`textMeasurer`**（`features.text: "source"`）。`measure.textSlot` はスロットを
+`layoutVisualLines` で平文として測るが、型が自分で描く本体（Markdown: `em` 倍率の
+見出し・ブロックの margin・表）ではそれが外れる。そういう型は `textMeasurer`
+（`ObjectTextMeasurer`）を宣言し、overlay が描くとおりに本体を組む —
+`measureTextOverlayContent` が同じ `TextOverlayFrame` に画面外で描く — その大きさを
+`lineCount: null` で返す。領域と溢れの判定は core が付けるので、答えの形は他の型と
+同じになる。ブラウザでだけ、ホストが問うたときに走る。
+
 **テキストスロット**（`features.text: "slots"`）。整数風のスロット ID（`"0"` /
 `"1"`）を使わない。JS は整数風の自前キーを挿入順より前に数値昇順で列挙するため、
 `state.text` のキー順 — 既定スロット（Enter 編集）と描画順を決めているもの — が
@@ -275,16 +290,17 @@ mixed になれる（[スタイルシステム](./10-style-properties.ja.md) 参
   含む — サイドバーに残るのは、扱う種別がすべてその中にある組み込みの行だけ。カスタム行は
   何を書くかを申告できないので落ちる。部分選択に向けたカスタム行は、残る部分の
   種別を `pickedPartKinds` に並べる（表の挿入行なら `row` / `column` / `textSlot`）。
-  ボタンでコマンドを走らせるなら、組み込みの「重ね順」セクションと同じく
+  ボタンでコマンドを走らせるなら、組み込みの「重なりとグループ」セクションと同じく
   `PropertyCommandGrid` / `PropertyCommandButton`・`resolveCommandLabel`・
   `commandAction` で組む。ObjectMenu も項目を同じ規則で絞る
 
-**`propertyPanel` のセクション表示。**セクションは `isShown(selection)` を持てる。
-描く前に、行が読むのと同じ選択の切片（`PropertyPanelSelection`）を渡して
-尋ねられる。全ての行が null を返す
+**セクションの表示（`propertyPanel` と `menu`）。**どちらのセクションも `isShown(selection)` を
+持てる。行が読むのと同じ選択の切片（`PropertyPanelSelection` / `ObjectMenuSelection`）を渡して
+尋ねられる。尋ねるのは選択した型ごとの節に対して、複数の型を AND マージする前なので、選択した
+型のどれか 1 つが断った節は、型の並び順にかかわらずその選択には出ない。全ての行が null を返す
 セクションにはこれが要る。行は自分で消えるが、アコーディオンの見出しだけが空の中身の
-上に残るためである。コア自身の用例はコネクターの「ラベル」「ラベルの枠線」セクションで、ラベルに
-文字があるときだけ出る。省略は常に出す。
+上に残るためである。コア自身の用例は、両方の面でのコネクターの文字の節と、サイドバーの
+「ラベル」「ラベルの枠線」セクションで、ラベルに文字があるときだけ出る。省略は常に出す。
 
 実例は `plugins/container-shapes` である。自前のスタイル 2 つを自分の表
 （`src/style/containerStyleEntries.ts`）として宣言し、`createFrameObjectDefinition` の
@@ -325,9 +341,9 @@ const TABLE_STYLE_ENTRIES = {
 **コマンド。**プラグインが足したコマンドの `execute` は遷移のすべてを担い、
 Doc を編集したと述べることもそこに含む。返す状態を `commitEdit(state)`
 （`@jiscribe/canvas/unstable`、したがって `@jiscribe/canvas-sdk` から取れる）に通す。
-reducer は、これが進める `commitVersion` を見て履歴を積み、保存を起こす。COMMAND の
-経路は `execute` の後で祖先グループの枠・内容から決まる箱・部分選択を整えるが、commit は
-しない。`commitEdit` を通さずに Doc を変えたコマンドは、undo できず保存もされない。
+reducer は、これが進める `commitVersion` を見て履歴を積み、保存を起こす。`execute` の
+後の確定（[状態更新フロー](./06-state-update-flow.ja.md#確定settling)）が祖先グループの枠・
+内容から決まる箱・部分選択を整えるが、commit はしない。`commitEdit` を通さずに Doc を変えたコマンドは、undo できず保存もされない。
 選択だけを動かすコマンドは状態をそのまま返す。
 
 **i18n。**プラグインが足したコマンドは自分の `label` をロケール別に宣言する。
@@ -365,6 +381,17 @@ COW 書き戻し・エッジスクロール解除は内部 adapter が肩代わ�
 寄り添うつまみや見出し。表の行列と左上のグリップ）は外枠の下まで下げる。ドラッグする
 対象を動かす唯一の手段で、ハンドルと同じ位置に来うるものは上に残す。
 
+**`settleSteps`。**型がほかの図形から導く値のために、キャンバスが編集のたびに通す段
+（組み込みのコネクターは、つないだ図形に頂点を揃える段を、組み込みの group は、編集で
+空になった group を消し、子 1 個になった group を解く段と、外枠を子に合わせる段を登録している）。各段は
+`SettleStep`（`kind` と `settle(state, context)`。型は `@jiscribe/canvas/unstable`）で、
+reducer は遷移のたびに、登録された段を `SETTLE_KINDS` の種別の順に走らせる。ドラッグの
+毎フレームでも走る（[状態更新フロー](./06-state-update-flow.ja.md#確定settling) 参照）。
+段が見るのは state 全体で、自分の型の図形だけではない。何も変わらなければ受け取った
+state をそのまま返し、自分の結果をもう一度通しても同じものを返し、同じ種別のほかの段に
+頼らず、変わったものはできる限り copy-on-write の一覧から見つけて文書全体を舐めない。
+`SETTLE_KINDS` に無い種別を名乗る段は、キャンバスを作るときに throw する。
+
 **`partKinds`。**その型がオブジェクトを分割する部分 id の名前空間（`kind`）ごとに
 `ObjectPartKindDefinition` を 1 つ宣言し、`has`（その id がまだそのオブジェクトの部分を
 指すか）と `delete` を述べる。core は部分 id を不透明な文字列として運び、型へ渡し
@@ -376,9 +403,13 @@ COW 書き戻し・エッジスクロール解除は内部 adapter が肩代わ�
 `connectPointRemap` と同じ写像で、キャンバス側では `remapConnectorEnds` が
 適用する。組み込みの `vertex` が
 実例で、polyline / polygon / connector がそれぞれ、削除を断る頂点数の下限とともに
-宣言している。`features.text` を持つ型には `"textSlot"` の種別が宣言なしで
+宣言している。テキスト編集の確定でスロットが無くなる（`"textSlot"` 種別の `has` が
+確定前に真・確定後に偽。コネクタのラベルを空にしたとき）なら、そのスロットを Delete
+したのと同じ結果になる。種別の `delete` には確定前のオブジェクトを渡し、断るか宣言が
+無ければ書いた文字をそのまま採る。`features.text` を持つ型には `"textSlot"` の種別が宣言なしで
 付き、部分 id は自分の `text` のキーになる（1 ボディの型なら `body` だけで、テキスト
-編集中はこのスロットが選ばれている）。自分で `"textSlot"` を宣言すれば、
+編集中はこのスロットが選ばれている）。`"pathLabel"` の型（コネクタだけで、ほかの型は拒否する）
+には、ラベルを経路に沿って置くラベル自身の種別が付く。自分で `"textSlot"` を宣言すれば、
 衝突ではなくその既定を置き換える。core が導くものを残して足りない分だけ足すなら、
 `createTextSlotPartKindDefinition()` を spread する（表は `range` と
 `delete` を足し、`styleIntentKinds` に fill を足している）。スロットの置き場所は
@@ -387,23 +418,35 @@ COW 書き戻し・エッジスクロール解除は内部 adapter が肩代わ�
 枠が出る。
 
 部分を押せるようにするには、その要素の `data-part` に `<kind>:<partId>` の住所を
-書くだけでよい（`controllers/gestures/handlers/utils/partAddress.ts`。テキストスロットの
+書くだけでよい（`rendering/objects/utils/partAddress.ts`。テキストスロットの
 組み立て関数は `@jiscribe/canvas` の `textSlotPart`）。`data-part` が運ぶのはこの住所
 だけで、押すと何かが始まる要素——メニューの行や選択コントロールのハンドル——は
 代わりに `data-action` を持つ。メニュー用の文字列は `@jiscribe/canvas/unstable` の
 `commandAction` / `toggleAction` / `setAction` / `sliderAction` で組む（文法は
 `04-gesture-system.ja.md`）。
 
-選択に関わる宣言は 5 つあり、どれも省略できる。
+選択に関わる宣言は 6 つあり、どれも省略できる。
 
-- `region` — 部分のオブジェクトローカル座標での矩形。宣言した種別は、選ばれた部分
-  ごとに枠が描かれ、持ち主自身の枠は描かない。null を返した部分は枠を描かない。
+- `region` — 持ち主の箱の中での部分の矩形。持ち主のローカル座標で、持ち主だけから
+  答える。宣言した種別（`place` を宣言した種別も）は、選ばれた部分ごとに枠が描かれ、
+  持ち主自身の枠は描かない。null を返した部分は枠を描かない。
   枠が 1 つでも描かれている間は、それと競う transform のハンドルが隠れる。
   `vertex` は宣言しない（頂点には自前のハンドルがある）ので、枠もハンドルの隠れも
-  起きない
+  起きない。答えるのは変形済みの箱を持つ持ち主の部分だけで、描画側からも呼ばれる
 - `regions` — 全部分の矩形を 1 回で返す（部分 id がキー、座標は `region` と同じ）。
-  1 つの部分を置くのに全体のレイアウトが要る種別（表のセル）向け。両方を宣言した
+  1 つの部分を置くのに全体のレイアウトが要る種別（表のセル）向け。`region` を宣言
+  しない `"textSlot"` 種別は各スロットの `region` をこれから答える。両方を宣言した
   種別は、どちらからも同じ矩形を答える
+- `place` — 部分のキャンバス上の置き場所。部分が持ち主自身の箱の中に割り付けられない
+  種別向けで、`{ region, transform }`（矩形と、それをワールド座標へ運ぶ変換）を返す。
+  いま置き場所が無い部分には null を返す。第 3 引数 `context: { objects }`
+  （`ObjectPartPlacementContext`）は、他のオブジェクトに対して置く部分を求める材料。
+  コネクタのラベルがその例で、`"textSlot"` 種別は `place` だけを宣言し、両端の載る
+  オブジェクトの間に引いた経路上のラベルの箱を、恒等変換のワールド座標で答える。
+  省略すれば、置き場所は `region` を持ち主の変換で運んだもの。変形済みの箱を持たない
+  型で `region` だけを宣言した種別は、部品を置こうとした時点で throw する。部分の置き場所を尋ねる
+  読み手（部分の枠・エディタの配置・オブジェクトメニューの位置・選んだ部分を見せる
+  スクロール）はどれも、この選択をするレジストリの `resolvePlacement` を通す
 - `list` — その時点の全部分 id。Tab が巡る順序で、Shift クリックで伸ばした範囲の
   既定の解決（アンカーとフォーカスの間の区間）もこの順序で取る
 - `range` — アンカーとフォーカスから範囲に含まれる部分を返す。部分が一列に並ばない
@@ -438,7 +481,8 @@ pick へのスタイルに関わる宣言がさらに 2 つある。
   （`TEXT_STYLE_INTENT_KINDS`）を宣言している
 - `textSlotIds` — この種別の pick が届くテキストスロット。範囲を展開済みの、pick が覆う
   id を受け取る。文字系のエントリはこのスロットに書き、ここから読む
-  （`resolveTextSlotIds`）。省略すれば pick は全スロットに届く。`"textSlot"` は選ばれた
+  （`resolveTextSlotIds`）。省略すれば pick は、型の `"textSlot"` の種別が挙げる全スロットに
+  届く。`"textSlot"` は選ばれた
   スロットそのものを答える
 
 表の `row` / `column` は両方を宣言する。トラックの pick はセルの pick と同じく文字系の

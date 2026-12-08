@@ -1,16 +1,13 @@
 import type { Rect } from "@jiscribe/geometry";
 
+import { requireObject, requireObjects } from "./utils/objectAccess";
+import type { CanvasDoc } from "../model/canvas/CanvasDoc";
+import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
+import { type DocDefinitions } from "../plugin/DocDefinitions";
 import {
-	type ObjectRecord,
-	requireObject,
-	requireObjects,
-} from "./utils/objectAccess";
-import {
-	type DocDefinitions,
 	getObjectBounds as measureObjectBounds,
 	unionBounds,
-} from "./utils/objectGeometry";
-import type { CanvasDoc } from "../model/canvas/CanvasDoc";
+} from "../rules/geometry/objectBounds";
 
 /**
  * Axis-aligned box one object occupies, in world coordinates — the same top-left form
@@ -31,7 +28,7 @@ export const getObjectBounds = (
 	id: string,
 	definitions: DocDefinitions,
 ): Rect | null =>
-	measureObjectBounds(requireObject(doc, id).object, definitions);
+	measureObjectBounds(requireObject(doc, id, definitions).object, definitions);
 
 /**
  * Smallest axis-aligned box containing several objects, in world coordinates — where a
@@ -55,7 +52,7 @@ export const getCombinedBounds = (
 	const targets =
 		ids === undefined
 			? (doc.root as ObjectRecord[])
-			: requireObjects(doc, ids).map(({ object }) => object);
+			: requireObjects(doc, ids, definitions).map(({ object }) => object);
 	return unionBounds(
 		targets.flatMap((object) => {
 			const bounds = measureObjectBounds(object, definitions);

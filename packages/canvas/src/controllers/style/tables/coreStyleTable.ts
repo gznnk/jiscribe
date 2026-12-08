@@ -1,7 +1,9 @@
 import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
+import { hasLabelFill } from "@jiscribe/doc/model/objects/types/text/TextType";
 
 import { textStyleTable } from "./textStyleTable";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { labelFillEntry } from "../entries/labelFillEntry";
 import { lockAspectRatioEntry } from "../entries/lockAspectRatioEntry";
 import { objectFieldEntry } from "../entries/objectFieldEntry";
 import { textVerticalBasisEntry } from "../entries/textVerticalBasisEntry";
@@ -41,12 +43,16 @@ export const coreStyleTable = (
 	...(features.arrow && {
 		startArrow: objectFieldEntry("startArrow"),
 		endArrow: objectFieldEntry("endArrow"),
+		arrowScale: objectFieldEntry("arrowScale"),
 	}),
 	// The lock rides on the transform the resize it governs acts on.
 	...(features.transform && {
 		lockAspectRatio: lockAspectRatioEntry,
 	}),
 	...(features.text && textStyleTable(features.text)),
+	...(hasLabelFill(features.text) && {
+		labelFill: labelFillEntry,
+	}),
 	...(features.textVerticalBasis && {
 		textVerticalBasis: textVerticalBasisEntry,
 	}),

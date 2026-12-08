@@ -1,4 +1,4 @@
-import { calcFullBoxTextRegion } from "@jiscribe/doc/plugin/ObjectDocTextRegion";
+import { calcFullBoxTextRegion } from "@jiscribe/doc/rules/text/block/calcFullBoxTextRegion";
 import { describe, it, expect } from "vitest";
 
 import type { CanvasPlugin } from "../../../plugin/CanvasPlugin";
@@ -311,6 +311,58 @@ describe("createCanvasRegistries", () => {
 				/rect-plugin.*"rect"/,
 			);
 		});
+
+		it("throws when a plugin's object type declares what only a built-in may", () => {
+			const fakeDefinition = buildFakeDefinition("column");
+			const columnPlugin: CanvasPlugin = {
+				id: "stacks",
+				objects: {
+					column: {
+						...fakeDefinition,
+						features: { ...fakeDefinition.features, children: true },
+					},
+				},
+			};
+			expect(() => createCanvasRegistries({ plugins: [columnPlugin] })).toThrow(
+				'ObjectDocDefinition "column": a plugin\'s type cannot declare features.children',
+			);
+		});
+
+		it('throws when a plugin\'s object type declares geometry "none"', () => {
+			const fakeDefinition = buildFakeDefinition("frame");
+			const framePlugin: CanvasPlugin = {
+				id: "frames",
+				objects: {
+					frame: {
+						...fakeDefinition,
+						features: { ...fakeDefinition.features, geometry: "none" },
+					},
+				},
+			};
+			expect(() => createCanvasRegistries({ plugins: [framePlugin] })).toThrow(
+				'ObjectDocDefinition "frame": a plugin\'s type cannot declare geometry "none"',
+			);
+		});
+
+		it.each(["children", "childIds"])(
+			'throws when a plugin\'s object type declares "%s" in extraKeys',
+			(childFieldName) => {
+				const stackPlugin: CanvasPlugin = {
+					id: "stacks",
+					objects: {
+						column: {
+							...buildFakeDefinition("column"),
+							extraKeys: [childFieldName],
+						},
+					},
+				};
+				expect(() =>
+					createCanvasRegistries({ plugins: [stackPlugin] }),
+				).toThrow(
+					`ObjectDocDefinition "column": a plugin's type cannot declare "${childFieldName}" in extraKeys, the name the core keeps child objects under`,
+				);
+			},
+		);
 
 		it("registers a plugin's commands after the built-in set", () => {
 			const registries = createCanvasRegistries({

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
+import { presetDefinitionsWithColumn } from "../../rules/tree/__tests__/support/columnDefinition";
+import { createDocOps } from "../createDocOps";
 import { DocOperationError } from "../errors";
 import {
 	docOps,
@@ -173,7 +175,7 @@ describe("resizeObject", () => {
 		const doc = emptyDoc();
 		docOps.addObject(doc, "rect", { x: 0, y: 0, width: 100, height: 100 });
 		docOps.addObject(doc, "rect", { x: 200, y: 0, width: 100, height: 100 });
-		const groupId = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
 
 		docOps.resizeObject(doc, groupId, { width: 600 });
 
@@ -192,54 +194,115 @@ describe("resizeObject", () => {
 });
 
 describe("resizeObjects", () => {
-	it("gives every id the same size and keeps the omitted axis per object", () => {
+	it("gives each entry its own size and keeps the omitted axis per object", () => {
 		const doc = emptyDoc();
 		docOps.addObject(doc, "rect", { x: 0, y: 0, width: 100, height: 100 });
 		docOps.addObject(doc, "rect", { x: 300, y: 0, width: 100, height: 40 });
 
-		docOps.resizeObjects(doc, ["rect-1", "rect-2"], { width: 200 });
+		docOps.resizeObjects(doc, [
+			{ id: "rect-1", width: 200 },
+			{ id: "rect-2", width: 80, height: 60 },
+		]);
 
 		expect(readObject(doc, "rect-1")).toMatchObject({
+			x: 0,
+			y: 0,
 			width: 200,
 			height: 100,
 		});
-		expect(readObject(doc, "rect-2")).toMatchObject({ width: 200, height: 40 });
+		expect(readObject(doc, "rect-2")).toMatchObject({
+			x: 300,
+			y: 0,
+			width: 80,
+			height: 60,
+		});
 		expectValid(doc);
 	});
 
-	it("counts a repeated id once, rather than scaling it twice", () => {
+	it("leaves an entry naming neither axis as it is", () => {
 		const doc = twoRects();
+		const before = structuredClone(readObject(doc, "rect-1"));
 
-		docOps.resizeObjects(doc, ["rect-1", "rect-1"], { width: 200 });
+		docOps.resizeObjects(doc, [{ id: "rect-1" }, { id: "rect-2", width: 50 }]);
 
-		expect(readObject(doc, "rect-1")).toMatchObject({
-			width: 200,
-			height: 100,
-		});
+		expect(readObject(doc, "rect-1")).toEqual(before);
+		expect(readObject(doc, "rect-2")).toMatchObject({ width: 50 });
 	});
 
-	it("leaves the doc untouched when one id cannot be sized", () => {
-		const doc = twoConnectedRects();
+	it("refuses an id given twice, leaving the doc untouched", () => {
+		const doc = twoRects();
 		const before = JSON.stringify(doc);
 
 		expect(() =>
-			docOps.resizeObjects(doc, ["rect-1", "connector-1"], { width: 20 }),
+			docOps.resizeObjects(doc, [
+				{ id: "rect-1", width: 200 },
+				{ id: "rect-1", height: 50 },
+			]),
 		).toThrow(
-			"ids[1] (connector-1): connector-1 is a connector: it follows the objects it joins, so move or resize those instead — the document was left unchanged",
+			"rect-1: given more than once; put both axes of one object in a single entry",
 		);
 		expect(JSON.stringify(doc)).toBe(before);
 	});
 
-	// The repeat is dropped before the objects are planned, so the reported index has to
-	// be looked up in the caller's array rather than taken from the deduplicated one.
-	it("reports the failing entry at its place in the caller's own array", () => {
-		const doc = twoConnectedRects();
+	it("refuses a group named together with a member, naming both and writing nothing", () => {
+		const doc = twoRects();
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		const before = JSON.stringify(doc);
 
 		expect(() =>
-			docOps.resizeObjects(doc, ["rect-1", "rect-1", "connector-1"], {
-				width: 20,
-			}),
-		).toThrow("ids[2] (connector-1): ");
+			docOps.resizeObjects(doc, [
+				{ id: groupId, width: 400 },
+				{ id: "rect-2", width: 50 },
+			]),
+		).toThrow(
+			`rect-2 (inside ${groupId}): given together with a group holding it; resize the group or what it holds, not both`,
+		);
+		expect(JSON.stringify(doc)).toBe(before);
+	});
+
+	it("refuses a member nested two groups down, whichever comes first", () => {
+		const doc = twoRects();
+		docOps.addObject(doc, "rect", { x: 600, y: 0, width: 100, height: 100 });
+		const { groupId: innerId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		const { groupId: outerId } = docOps.groupObjects(doc, [innerId, "rect-3"]);
+		const before = JSON.stringify(doc);
+
+		expect(() =>
+			docOps.resizeObjects(doc, [
+				{ id: "rect-1", height: 20 },
+				{ id: outerId, width: 900 },
+			]),
+		).toThrow(`rect-1 (inside ${outerId}): given together with a group`);
+		expect(JSON.stringify(doc)).toBe(before);
+	});
+
+	it("names every missing id at once, without an index", () => {
+		const doc = twoRects();
+		const before = JSON.stringify(doc);
+
+		expect(() =>
+			docOps.resizeObjects(doc, [
+				{ id: "a", width: 10 },
+				{ id: "rect-1", width: 10 },
+				{ id: "b", width: 10 },
+			]),
+		).toThrow("object not found: a, b");
+		expect(JSON.stringify(doc)).toBe(before);
+	});
+
+	it("leaves the doc untouched when one entry cannot be sized", () => {
+		const doc = twoConnectedRects();
+		const before = JSON.stringify(doc);
+
+		expect(() =>
+			docOps.resizeObjects(doc, [
+				{ id: "rect-1", width: 20 },
+				{ id: "connector-1", width: 20 },
+			]),
+		).toThrow(
+			"entries[1] (connector-1): connector-1 is a connector: it follows the objects it joins, so move or resize those instead — the document was left unchanged",
+		);
+		expect(JSON.stringify(doc)).toBe(before);
 	});
 
 	it("leaves the doc untouched for a size that is not greater than 0", () => {
@@ -247,9 +310,12 @@ describe("resizeObjects", () => {
 		const before = JSON.stringify(doc);
 
 		expect(() =>
-			docOps.resizeObjects(doc, ["rect-1", "rect-2"], { height: 0 }),
+			docOps.resizeObjects(doc, [
+				{ id: "rect-1", width: 50 },
+				{ id: "rect-2", height: 0 },
+			]),
 		).toThrow(
-			"ids[0] (rect-1): rect-1 cannot be resized to 100x0: both sides must be greater than 0 — the document was left unchanged",
+			"entries[1] (rect-2): rect-2 cannot be resized to 100x0: both sides must be greater than 0 — the document was left unchanged",
 		);
 		expect(JSON.stringify(doc)).toBe(before);
 	});
@@ -258,17 +324,17 @@ describe("resizeObjects", () => {
 		const doc = twoRects();
 		const before = JSON.stringify(doc);
 
-		docOps.resizeObjects(doc, [], { width: 200 });
+		docOps.resizeObjects(doc, []);
 
 		expect(JSON.stringify(doc)).toBe(before);
 	});
 
-	it("matches resizeObject for a single id", () => {
+	it("matches resizeObject for a single entry", () => {
 		const singleDoc = twoRects();
 		docOps.resizeObject(singleDoc, "rect-2", { width: 250, height: 30 });
 
 		const batchDoc = twoRects();
-		docOps.resizeObjects(batchDoc, ["rect-2"], { width: 250, height: 30 });
+		docOps.resizeObjects(batchDoc, [{ id: "rect-2", width: 250, height: 30 }]);
 
 		expect(JSON.stringify(batchDoc)).toBe(JSON.stringify(singleDoc));
 	});
@@ -557,7 +623,7 @@ describe("place: a point-geometry shape", () => {
 			text: "hi",
 		});
 		const before = docOps.getObjectBounds(doc, textId);
-		const groupId = docOps.groupObjects(doc, ["rect-1", textId]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", textId]);
 		const groupBefore = docOps.getObjectBounds(doc, groupId);
 
 		docOps.resizeObject(doc, groupId, { width: groupBefore!.width * 2 });
@@ -581,8 +647,11 @@ describe("place: a point-geometry shape", () => {
 		const textId = docOps.addObject(doc, "text", { x: 300, y: 0, text: "hi" });
 
 		expect(() =>
-			docOps.resizeObjects(doc, ["rect-1", textId], { width: 200 }),
-		).toThrow(/ids\[1\]/);
+			docOps.resizeObjects(doc, [
+				{ id: "rect-1", width: 200 },
+				{ id: textId, width: 200 },
+			]),
+		).toThrow(/entries\[1\]/);
 
 		expect(readObject(doc, "rect-1")).toMatchObject({ width: 100 });
 	});
@@ -620,18 +689,189 @@ describe("place: a block text's wrap width", () => {
 		expect(readObject(doc, id)).toEqual(before);
 	});
 
+	it("leaves a block text as it was for a batch entry naming no width", () => {
+		const { doc, id } = blockTextDoc();
+		const before = structuredClone(readObject(doc, id));
+
+		docOps.resizeObjects(doc, [{ id }]);
+
+		expect(readObject(doc, id)).toEqual(before);
+	});
+
 	it("gives a block text the width of a batch, and refuses the batch for a height", () => {
 		const { doc, id } = blockTextDoc();
 		docOps.addObject(doc, "rect", { x: 300, y: 0, width: 100, height: 50 });
 
-		docOps.resizeObjects(doc, ["rect-1", id], { width: 260 });
+		docOps.resizeObjects(doc, [
+			{ id: "rect-1", width: 260 },
+			{ id, width: 260 },
+		]);
 
 		expect(readObject(doc, "rect-1")).toMatchObject({ width: 260, height: 50 });
 		expect(readObject(doc, id)).toMatchObject({ x: 10, y: 20, width: 260 });
 		expect(() =>
-			docOps.resizeObjects(doc, ["rect-1", id], { height: 80 }),
-		).toThrow(/ids\[1\].*has no height of its own to set/);
+			docOps.resizeObjects(doc, [
+				{ id: "rect-1", height: 80 },
+				{ id, height: 80 },
+			]),
+		).toThrow(/entries\[1\].*has no height of its own to set/);
 		expect(readObject(doc, "rect-1")).toMatchObject({ height: 50 });
 		expectValid(doc);
+	});
+});
+
+/** Column `col` holding rect `a` and an object of a type this instance does not know. */
+const columnDoc = (): CanvasDoc =>
+	({
+		version: 1,
+		root: [
+			{
+				id: "col",
+				type: "column",
+				x: 0,
+				y: 0,
+				children: [
+					{ id: "a", type: "rect", x: 0, y: 0, width: 10, height: 10 },
+					{ id: "u", type: "hexagram" },
+				],
+			},
+		],
+	}) as unknown as CanvasDoc;
+
+const columnOps = createDocOps({
+	presetDefinitions: presetDefinitionsWithColumn(true),
+});
+
+describe("resizeObjects: an object held by a type other than the group", () => {
+	it("is not refused for being given with its holder, whose scale does not reach it", () => {
+		expect(() =>
+			columnOps.resizeObjects(columnDoc(), [
+				{ id: "col", width: 20, height: 20 },
+				{ id: "a", width: 20, height: 20 },
+			]),
+		).toThrow('col ("column") has no size of its own to set');
+	});
+});
+
+// The canvas saves geometry rounded (FrameMapper, PolyMapper, TextMapper), so a person's
+// save that leaves a moved or resized object alone writes back what the op wrote.
+describe("place: numbers rounded as the canvas saves them", () => {
+	/** A rect, an ellipse, a polygon and a label text, all on whole coordinates. */
+	const fourShapesDoc = (): CanvasDoc => {
+		const doc = emptyDoc();
+		docOps.addObject(doc, "rect", { x: 0, y: 0, width: 100, height: 50 });
+		docOps.addObject(doc, "ellipse", { x: 0, y: 100, width: 100, height: 50 });
+		docOps.addObject(doc, "polygon", {
+			x: 0,
+			y: 0,
+			points: [
+				{ x: 0, y: 200 },
+				{ x: 100, y: 200 },
+				{ x: 50, y: 300 },
+			],
+		});
+		docOps.addObject(doc, "text", { x: 0, y: 400, text: "label" });
+		return doc;
+	};
+
+	it("rounds every geometry a translation writes", () => {
+		const doc = fourShapesDoc();
+
+		docOps.translateObjects(
+			doc,
+			["rect-1", "ellipse-1", "polygon-1", "text-1"],
+			0.123456,
+			0.000049,
+		);
+
+		expect(readObject(doc, "rect-1")).toMatchObject({ x: 0.1235, y: 0 });
+		expect(readObject(doc, "ellipse-1")).toMatchObject({
+			cx: 50.1235,
+			cy: 125,
+		});
+		expect(readObject(doc, "polygon-1").points).toEqual([
+			{ x: 0.1235, y: 200 },
+			{ x: 100.1235, y: 200 },
+			{ x: 50.1235, y: 300 },
+		]);
+		expect(readObject(doc, "text-1")).toMatchObject({ x: 0.1235, y: 400 });
+		expectValid(doc);
+	});
+
+	it("rounds the corner setPositions writes", () => {
+		const doc = fourShapesDoc();
+
+		docOps.setPositions(doc, [{ id: "rect-1", x: 10.123456, y: 20.000049 }]);
+
+		expect(readObject(doc, "rect-1")).toMatchObject({ x: 10.1235, y: 20 });
+	});
+
+	it("rounds the extents a resize writes", () => {
+		const doc = fourShapesDoc();
+
+		docOps.resizeObjects(doc, [
+			{ id: "rect-1", width: 100.333333, height: 33.333333 },
+			{ id: "ellipse-1", width: 33.333333 },
+			{ id: "polygon-1", width: 33.333333 },
+		]);
+
+		expect(readObject(doc, "rect-1")).toMatchObject({
+			width: 100.3333,
+			height: 33.3333,
+		});
+		expect(readObject(doc, "ellipse-1")).toMatchObject({
+			cx: 16.6667,
+			rx: 16.6667,
+		});
+		expect(readObject(doc, "polygon-1").points).toEqual([
+			{ x: 0, y: 200 },
+			{ x: 33.3333, y: 200 },
+			{ x: 16.6667, y: 300 },
+		]);
+		expectValid(doc);
+	});
+
+	it("rounds the width a block text wraps in", () => {
+		const doc = emptyDoc();
+		const id = docOps.addObject(doc, "text", {
+			x: 10,
+			y: 20,
+			text: "body copy",
+			textLayout: "block",
+			width: 200,
+		});
+
+		docOps.resizeObject(doc, id, { width: 150.123456 });
+
+		expect(readObject(doc, id).width).toBe(150.1235);
+	});
+
+	it("rounds the height a fixed height mode writes", () => {
+		const doc = twoRects();
+
+		docOps.setHeightMode(doc, ["rect-1"], {
+			mode: "fixed",
+			height: 64.123456,
+		});
+
+		expect(readObject(doc, "rect-1").height).toBe(64.1235);
+	});
+
+	it("rounds where a distribution leaves each object", () => {
+		const doc = emptyDoc();
+		for (const x of [0, 50, 100]) {
+			docOps.addObject(doc, "rect", { x, y: 0, width: 10, height: 10 });
+		}
+
+		docOps.distributeObjects(
+			doc,
+			["rect-1", "rect-2", "rect-3"],
+			"horizontal",
+			10.333333,
+		);
+
+		expect(
+			["rect-1", "rect-2", "rect-3"].map((id) => readObject(doc, id).x),
+		).toEqual([0, 20.3333, 40.6667]);
 	});
 });

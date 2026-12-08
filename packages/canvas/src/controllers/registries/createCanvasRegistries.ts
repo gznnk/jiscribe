@@ -1,3 +1,4 @@
+import { checkPluginObjectDefinition } from "@jiscribe/doc/definitions/checkPluginObjectDefinition";
 import { createObjectFactoryRegistry } from "@jiscribe/doc/registries/ObjectFactoryRegistry";
 import { createObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectShapeStyleDefaultsRegistry";
 import { createObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
@@ -14,17 +15,21 @@ import { createObjectComponentRegistry } from "../../rendering/objects/registry/
 import { createObjectConnectionAnchorsRegistry } from "../../rendering/objects/registry/ObjectConnectionAnchorsRegistry";
 import { createObjectExtraConnectPointsRegistry } from "../../rendering/objects/registry/ObjectExtraConnectPointsRegistry";
 import { createObjectGeometryKeyRegistry } from "../../rendering/objects/registry/ObjectGeometryKeyRegistry";
+import { createObjectLabelBackdropRegistry } from "../../rendering/objects/registry/ObjectLabelBackdropRegistry";
 import { createObjectOutlineRegistry } from "../../rendering/objects/registry/ObjectOutlineRegistry";
 import { createObjectPartKindRegistry } from "../../rendering/objects/registry/ObjectPartKindRegistry";
 import { createObjectSvgDefsRegistry } from "../../rendering/objects/registry/ObjectSvgDefsRegistry";
+import { createObjectTextMeasurerRegistry } from "../../rendering/objects/registry/ObjectTextMeasurerRegistry";
 import { createObjectVisualBoundsRegistry } from "../../rendering/objects/registry/ObjectVisualBoundsRegistry";
 import { createObjectAutoHeightRegistry } from "../../states/registry/ObjectAutoHeightRegistry";
 import { createObjectContentResizerRegistry } from "../../states/registry/ObjectContentResizerRegistry";
+import { createObjectLayoutContainerRegistry } from "../../states/registry/ObjectLayoutContainerRegistry";
 import { createObjectMapperRegistry } from "../../states/registry/ObjectMapperRegistry";
 import { createObjectStateValidatorRegistry } from "../../states/registry/ObjectStateValidatorRegistry";
 import { createCommandRegistry } from "../commands/CommandRegistry";
 import { createGestureHandlerRegistry } from "../gestures/registry/GestureHandlerRegistry";
 import { createObjectBehaviorRegistry } from "../gestures/registry/ObjectBehaviorRegistry";
+import { createSettleStepRegistry } from "../settle/SettleStepRegistry";
 import { createObjectStyleRegistry } from "../style/tables/ObjectStyleRegistry";
 import { createObjectTransformHandlesRegistry } from "../ui/controls/ObjectTransformHandlesRegistry";
 import { createSelectionControlRegistry } from "../ui/controls/SelectionControlRegistry";
@@ -45,10 +50,10 @@ import { createStencilRegistry } from "../ui/objects/StencilRegistry";
  *      restricted by `config.commands`,
  *   5. apply `config.plugins` in declared order. A plugin object type or command
  *      id that collides with a built-in or an earlier plugin throws (see
- *      `CanvasPlugin`).
+ *      `CanvasPlugin`), and so does a plugin object type declaring what only a
+ *      built-in may (`checkPluginObjectDefinition`).
  *
- * Passing no `config` reproduces the full set, matching the historical singleton
- * behavior (backward compatible).
+ * Passing no `config` reproduces the full set.
  */
 export const createCanvasRegistries = (
 	config?: CanvasCapabilities,
@@ -58,29 +63,33 @@ export const createCanvasRegistries = (
 		objectStateValidator: createObjectStateValidatorRegistry(),
 		objectContentResizer: createObjectContentResizerRegistry(),
 		objectAutoHeight: createObjectAutoHeightRegistry(),
+		objectLayoutContainer: createObjectLayoutContainerRegistry(),
 		objectComponent: createObjectComponentRegistry(),
-		objectTextStyleDefaults: createObjectTextStyleDefaultsRegistry(),
-		objectShapeStyleDefaults: createObjectShapeStyleDefaultsRegistry(),
-		objectTextEditOverflow: createObjectTextEditOverflowRegistry(),
-		objectTextEditLineBreaks: createObjectTextEditLineBreaksRegistry(),
+		objectSvgDefs: createObjectSvgDefsRegistry(),
+		objectLabelBackdrop: createObjectLabelBackdropRegistry(),
+		objectVisualBounds: createObjectVisualBoundsRegistry(),
 		objectOutline: createObjectOutlineRegistry(),
 		objectAnchorRegion: createObjectAnchorRegionRegistry(),
 		objectExtraConnectPoints: createObjectExtraConnectPointsRegistry(),
 		objectConnectionAnchors: createObjectConnectionAnchorsRegistry(),
 		objectGeometryKey: createObjectGeometryKeyRegistry(),
-		objectVisualBounds: createObjectVisualBoundsRegistry(),
-		objectSvgDefs: createObjectSvgDefsRegistry(),
+		objectTextMeasurer: createObjectTextMeasurerRegistry(),
+		objectTextEditOverflow: createObjectTextEditOverflowRegistry(),
+		objectTextEditLineBreaks: createObjectTextEditLineBreaksRegistry(),
 		objectBehavior: createObjectBehaviorRegistry(),
-		objectTransformHandles: createObjectTransformHandlesRegistry(),
 		selectionControl: createSelectionControlRegistry(),
 		objectPartKind: createObjectPartKindRegistry(),
+		objectTransformHandles: createObjectTransformHandlesRegistry(),
 		gestureHandler: createGestureHandlerRegistry(),
+		objectStyle: createObjectStyleRegistry(),
+		objectTextStyleDefaults: createObjectTextStyleDefaultsRegistry(),
+		objectShapeStyleDefaults: createObjectShapeStyleDefaultsRegistry(),
+		settleStep: createSettleStepRegistry(),
 		command: createCommandRegistry(),
+		objectFactory: createObjectFactoryRegistry(),
+		stencil: createStencilRegistry(),
 		objectMenu: createObjectMenuRegistry(),
 		propertyPanel: createPropertyPanelRegistry(),
-		stencil: createStencilRegistry(),
-		objectFactory: createObjectFactoryRegistry(),
-		objectStyle: createObjectStyleRegistry(),
 	};
 
 	initializeGestureHandlerRegistry(registries);
@@ -113,6 +122,7 @@ export const createCanvasRegistries = (
 					`createCanvasRegistries: plugin "${plugin.id}" object type "${type}" conflicts with ${existingOrigin}`,
 				);
 			}
+			checkPluginObjectDefinition(type, definition);
 			applyObjectDefinition(registries, type, definition);
 			typeOrigins.set(type, `plugin "${plugin.id}"`);
 		}

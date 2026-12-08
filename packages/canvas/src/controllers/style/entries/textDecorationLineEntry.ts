@@ -1,13 +1,13 @@
 import { isString } from "@jiscribe/basic-validators";
 import type { InlineTextStyle } from "@jiscribe/doc/model/objects/types/text/InlineTextStyle";
 import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+import { isTextRows } from "@jiscribe/doc/model/objects/types/text/TextSlot";
 import {
 	isSameRichText,
 	mapRichTextRangeStyle,
 	richTextLength,
 	sliceRichText,
-} from "@jiscribe/doc/model/objects/types/text/RichText";
-import { isTextRows } from "@jiscribe/doc/model/objects/types/text/TextSlot";
+} from "@jiscribe/doc/rules/text/rich/richText";
 
 import { textSlotEntry } from "./textSlotEntry";
 import { readRangeEdit } from "./utils/readRangeEdit";

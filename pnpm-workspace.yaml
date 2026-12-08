@@ -10,27 +10,27 @@ packages:
 # private ルートと 2 つのロックファイルが独立に浮動し、同じ ^ が別の版に解決されて
 # THIRD-PARTY-NOTICES が両方で同時に緑にならなくなるため。両ルートで同じ版を書く。
 catalog:
+  "@dagrejs/dagre": 3.1.3
   "@emotion/react": 11.14.0
   "@emotion/styled": 11.14.1
   "@types/node": ^22.20.1
   "@types/react": ^19.2.18
   "@types/react-dom": ^19.2.4
   "@vitejs/plugin-react-swc": ^4.3.3
-  "@vitest/coverage-v8": ^4.1.11
-  dompurify: 3.4.16
+  "@vitest/coverage-v8": ^4.1.12
+  dompurify: 3.5.1
   esbuild: ^0.28.2
   jsdom: ^30.1.2
   katex: 0.18.4
   madge: ^8.0.0
   react: 19.2.8
   react-dom: 19.2.8
-  rimraf: ^6.1.3
+  rimraf: ^6.1.4
   typescript: ~5.9.3
-  vite: ^7.3.6
-  vitest: ^4.1.11
-  # 版で書く。範囲だと private 側では remotion（apps/promo）が版で固定する 4.5.4 と
-  # 別の版に解決され、ロックファイルに zod が 2 つ入る。
-  zod: 4.5.4
+  vite: ^7.3.7
+  vitest: ^4.1.12
+  # private ルートの overrides が remotion（apps/promo）の zod をこの版へ寄せている。
+  zod: 4.6.7
 
 # @vscode/test-cli 0.0.15 が連れてくる mocha 11 は、脆弱性の残る diff 7 と
 # serialize-javascript 6 に上限付きで依存している。mocha 12 は両方を上げているが
@@ -40,7 +40,22 @@ catalog:
 # 両ルートで同じ内容を保つ。
 overrides:
   diff: ^8.0.3
-  serialize-javascript: ^7.1.2
+  serialize-javascript: ^7.1.3
+  # @vscode/vsce が連れてくる @azure/identity は最新の 4.14 でも msal-node を ^6
+  # までしか許さず、GHSA の修正版（7.1.0 以上）に届かないため上書きする。
+  # identity が msal-node を読むのは vsce publish の Azure 認証経路だけで、
+  # package / ls では読み込まれない。
+  "@azure/msal-node": ^7.1.0
+  # glob と minimatch の GHSA の修正版は新しいメジャー（glob 14.0.6 / minimatch
+  # 11.0.8 以上）にしか出ていない。@vscode/test-cli 0.0.15（と、その mocha 11・
+  # c8 → test-exclude）と @vscode/vsce（最新の 4.1 でも minimatch 10）は最新でも
+  # 旧メジャーに上限付きで依存しているため上書きする。どれも dev 専用で、上書き先も
+  # CJS の入口を保っている。mocha が両者を読むのは CLI（lib/cli/）だけで、
+  # VSCode 1.85.0（Node 18）の拡張ホストで動く test-cli の runner は読み込まない。
+  # madge（detective-typescript → typescript-estree）の minimatch も上書きされる（dep:check で確認）。
+  # eslint が使う minimatch 3 は API が違うので、範囲で絞って巻き込まない。
+  "glob@>=9 <14.0.6": ^14.0.7
+  "minimatch@>=7.4 <11.0.8": ^11.0.10
 
 # pnpm 11 の allowBuilds（旧 ignoredBuiltDependencies）。列挙外のビルドスクリプトが
 # 現れると strictDepBuilds 既定 ON で install が落ちる。
@@ -53,3 +68,9 @@ allowBuilds:
   "@vscode/vsce-sign": false
   esbuild: false
   keytar: false
+
+# dagre ships one declaration file, typed as ESM by its package.json; the patch marks
+# dist/types/ CommonJS so the VSCode extension's Node16 resolution can import it from
+# a CommonJS-typed file. private ルートにも同じ patch を置き、同じ内容を保つ。
+patchedDependencies:
+  "@dagrejs/dagre@3.1.3": patches/@dagrejs__dagre@3.1.3.patch

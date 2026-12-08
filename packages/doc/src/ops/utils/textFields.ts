@@ -1,11 +1,17 @@
-import type { ObjectRecord } from "./objectAccess";
-import { type DocDefinitions, isConnectorObject } from "./objectGeometry";
+import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
+import { CONNECTOR_LABEL_TEXT_SLOT_ID } from "../../model/objects/connector/ConnectorDoc";
 import {
 	isRichText,
-	richTextToPlain,
+	type RichText,
 } from "../../model/objects/types/text/RichText";
 import { isTextRows } from "../../model/objects/types/text/TextSlot";
 import { isSingleBodyText } from "../../model/objects/types/text/TextType";
+import { type DocDefinitions } from "../../plugin/DocDefinitions";
+import { isConnectorObject } from "../../rules/connector/isConnectorObject";
+import {
+	isEmptyRichText,
+	richTextToPlain,
+} from "../../rules/text/rich/richText";
 import { DocOperationError } from "../errors";
 
 /** Slot objects of a `text: "slots"` doc, keyed by slot id. */
@@ -22,7 +28,7 @@ export const readTextSlots = (
  * Which slot of a keyed type an op works on: the one named, or the object's only
  * slot when `slot` is omitted.
  *
- * @param action - The verb the failure message reads with ("write" / "style" / "read")
+ * @param action - The verb the failure message reads with
  */
 export const requireTextSlotId = (
 	object: ObjectRecord,
@@ -41,15 +47,28 @@ export const requireTextSlotId = (
 	return targetSlotId;
 };
 
-/** A connector's label text; "" for a connector carrying no label. */
-export const readConnectorLabelText = (object: ObjectRecord): string => {
-	const label = object.label;
-	if (typeof label !== "object" || label === null) {
-		return "";
+/**
+ * The text slot id a connector answers to, checked: the label's, whether named
+ * or omitted. A connector has no other slot, so any other name is refused rather
+ * than read past.
+ *
+ * @param action - The verb the failure message reads with
+ */
+export const requireConnectorLabelSlot = (
+	id: string,
+	slot: string | undefined,
+	action: "write" | "style" | "read",
+): void => {
+	if (slot !== undefined && slot !== CONNECTOR_LABEL_TEXT_SLOT_ID) {
+		throw new DocOperationError(
+			`${id} is a connector, whose only text is its label: omit slot or pass "${CONNECTOR_LABEL_TEXT_SLOT_ID}" to ${action} it`,
+		);
 	}
-	const text = (label as Record<string, unknown>).text;
-	return typeof text === "string" ? text : "";
 };
+
+/** A connector's label text, styling dropped; "" for a connector carrying no label. */
+export const readConnectorLabelText = (object: ObjectRecord): string =>
+	readTextField(object.label);
 
 /**
  * The characters the `text` field of an object or of one of its slots holds, styling
@@ -64,6 +83,42 @@ export const readTextField = (record: unknown): string => {
 	return isTextRows(content)
 		? content.map(richTextToPlain).join("\n")
 		: richTextToPlain(isRichText(content) ? content : "");
+};
+
+/**
+ * Store a single body the way the canvas saves it (mapTextStateToDoc): a body
+ * holding no character is no `text` key at all, the body's typography staying
+ * where it is.
+ *
+ * @param object - An object of a single-body type, mutated in place
+ * @param content - The new body; `""`, `[]` and runs holding no character all
+ *   remove the key
+ */
+export const writeBodyText = (
+	object: ObjectRecord,
+	content: RichText,
+): void => {
+	if (isEmptyRichText(content)) {
+		delete object.text;
+		return;
+	}
+	object.text = content;
+};
+
+/**
+ * A new object of a single-body type, spelled the way the canvas saves it: one whose
+ * body holds no character comes back as a copy without the `text` key (see
+ * {@link writeBodyText}), any other as itself. A copy rather than `delete`, so an
+ * object just built keeps the fast shape V8 gave it.
+ *
+ * @param object - An object of a single-body type that nothing else holds yet
+ */
+export const omitEmptyBodyText = (object: ObjectRecord): ObjectRecord => {
+	if (!isRichText(object.text) || !isEmptyRichText(object.text)) {
+		return object;
+	}
+	const { text: _emptyText, ...withoutText } = object;
+	return withoutText as ObjectRecord;
 };
 
 /**

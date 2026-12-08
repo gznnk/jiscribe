@@ -8,7 +8,7 @@ import { isConnectorState } from "../../states/objects/connector/ConnectorState"
 import { getFirstTextSlotId } from "../../states/objects/types/TextSlots";
 import type { CanvasControllerState } from "../CanvasTypes";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
-import { collectConnectorPoints } from "../utils/calcConnectorBoundingBox";
+import { collectConnectorDrawnLinePoints } from "../utils/calcConnectorBoundingBox";
 import { calcObjectsBoundingBox } from "../utils/calcObjectBoundingBox";
 import {
 	findObjectOverlaps,
@@ -43,14 +43,16 @@ export type CanvasHitTestOptions = {
  * out, an agent drawing one) needs the second kind to check its own work, and
  * every method here is a read: none of them touches the document.
  *
- * Everything is measured from the committed state rather than from the DOM, so
- * an object the current view has scrolled past (and viewport culling has
- * dropped) measures the same as one on screen.
+ * Everything is measured from the committed state rather than from the elements
+ * on screen, so an object the current view has scrolled past (and viewport
+ * culling has dropped) measures the same as one on screen, at any zoom. A type
+ * that draws its text body itself (Markdown) has that body laid out off screen
+ * from the same state to be measured (see ObjectTextMeasurerRegistry).
  */
 export type CanvasMeasureHandle = {
 	/**
 	 * Bounds of what the objects *draw*, decoration outside their geometry
-	 * included (an actor's label, a sticky's shadow) — the extent zoom-to-fit
+	 * included (an actor's label, a sticky's shadow, a line's arrowheads) — the extent zoom-to-fit
 	 * and the export viewBox use. `docOps.getCombinedBounds` is the geometry-box
 	 * counterpart, which is what a layout should be computed from.
 	 *
@@ -60,7 +62,7 @@ export type CanvasMeasureHandle = {
 	 */
 	visualBounds(ids: readonly string[]): Rect | null;
 	/**
-	 * How one text slot came out: the box it is drawn in, the size the wrapped
+	 * How one text slot came out: the box it is drawn in, the size the laid-out
 	 * text takes, and whether the shape is clipping it
 	 * (see {@link TextSlotMeasurement}).
 	 *
@@ -69,13 +71,20 @@ export type CanvasMeasureHandle = {
 	 *   one editing opens by default. An unknown slot yields null
 	 * @returns The measurement, or null for a missing object, a shape with no
 	 *   text region (a connector, a poly shape), or an absent slot
+	 * @throws for a type that measures its body itself (Markdown) when called
+	 *   while React is rendering or committing — from a render or an effect
+	 *   body — since its body is laid out off screen by a synchronous render
+	 *   (see measureTextOverlayContent). Call it from an event handler or a task
 	 */
 	textSlot(id: string, slotId?: string): TextSlotMeasurement | null;
 	/**
 	 * The line a connector is actually drawn along: its endpoints as they landed
 	 * on the two silhouettes, with every bend the router chose in between. The
 	 * document stores neither — an endpoint is an anchor reference and an
-	 * orthogonal route is computed at draw time.
+	 * orthogonal route is computed at draw time. For a curved connector
+	 * (`routing: "curved"`) it is the curve approximated by points along it
+	 * (CURVED_CONNECTOR_SPAN_SUBDIVISIONS steps per pair of vertices), not its
+	 * vertices, which are the connector's own `points`.
 	 *
 	 * @param id - The connector to trace
 	 * @returns The path, source end first, or null for a missing object, one
@@ -84,8 +93,7 @@ export type CanvasMeasureHandle = {
 	 */
 	connectorPath(id: string): Point[] | null;
 	/**
-	 * The shapes sitting on top of one another (see {@link ObjectOverlap}) — the
-	 * check a computed layout is verified with.
+	 * The pairs of shapes whose boxes share area (see {@link ObjectOverlap}).
 	 *
 	 * @param ids - Shapes to compare, or every object on the canvas when omitted
 	 * @returns One entry per overlapping pair, largest shared area first
@@ -111,8 +119,8 @@ export type CanvasMeasureHandle = {
  * @param canvasState - Current controller state, read at call time (not at
  *   render time) so the handle stays referentially stable
  * @param registries - The canvas's registry bundle, supplying the per-type
- *   silhouettes, text regions and style defaults every measurement resolves
- *   through; a plugin type is measured like a built-in one because of it
+ *   silhouettes, text regions, style defaults and text measurers every
+ *   measurement resolves through; a plugin type is measured like a built-in one because of it
  */
 export const useMeasureHandle = (
 	canvasState: CanvasControllerState,
@@ -154,7 +162,7 @@ export const useMeasureHandle = (
 				if (!object || !isConnectorState(object)) {
 					return null;
 				}
-				const path = collectConnectorPoints(
+				const path = collectConnectorDrawnLinePoints(
 					object,
 					objects,
 					registries.objectOutline,

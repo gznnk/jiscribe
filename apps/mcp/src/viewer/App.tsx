@@ -12,15 +12,15 @@
 // goes on its own, since there is nothing about it left to resolve.
 //
 // Its other job is answering the queries only the drawn result can answer (capture,
-// camera, selection, measurement). Reading the file does not tell the AI those, so
-// it comes here to ask, and is answered once the file it wrote has been drawn.
+// camera, selection, measurement, export_image's file). Reading the file does not
+// tell the AI those, so it comes here to ask, and is answered once the file it
+// wrote has been drawn.
 //
 // The same page is used for the window a person looks at and for the headless one
 // the AI looks through (?headless=1). The headless one has nobody to close it, so
 // it is the one page that closes itself when the host stays unreachable, or when
 // the canvas it exists to draw has thrown.
 
-import type { AiHandleOp } from "@jiscribe/ai-tools";
 import {
 	applyHandleOp,
 	captureCanvasImage,
@@ -38,15 +38,26 @@ import type { CSSProperties } from "react";
 
 import { CanvasErrorBoundary } from "./CanvasErrorBoundary";
 import { CanvasSurface } from "./CanvasSurface";
+import { DRAG_RELEASE_WAIT_MS } from "./dragReleaseWait";
+import { exportCanvasImage } from "./exportCanvasImage";
 import { requestHostAction } from "./files";
+import { isDocEditingDrag } from "./isDocEditingDrag";
 import { noticeDurationsMs, type NoticeKind } from "./noticeDurations";
 import { calcDocLoadId } from "./ownEcho";
 import { createDocImageResolver } from "./resolveDocImage";
 import { useCanvasCommitWait } from "./useCanvasCommitWait";
-import { useCanvasHostSocket } from "./useCanvasHostSocket";
+import {
+	useCanvasHostSocket,
+	type SendEditsDropped,
+	type ViewerOpOutcome,
+} from "./useCanvasHostSocket";
 import { useDocSync, type WorkInHand } from "./useDocSync";
 import { viewerTheme } from "./viewerTheme";
-import { isHeadlessViewerSearch } from "../shared/canvasHostProtocol";
+import {
+	DRAWN_REVISION_WAIT_MS,
+	isHeadlessViewerSearch,
+	type ViewerOp,
+} from "../shared/canvasHostProtocol";
 import type { HostActionName } from "../shared/hostActionsRoute";
 
 /**
@@ -89,23 +100,8 @@ const noticeStyles: Record<NoticeKind, CSSProperties> = {
 /** One notice on screen. The id remounts the element when the same text is said again */
 type Notice = { id: number; kind: NoticeKind; message: string };
 
-/**
- * How long a flush waits for a drag in progress to be let go before it answers.
- * The canvas has no way to end a drag from outside, and the host gives up on the
- * flush after 3 seconds, which leaves the rest for the commit and the write
- */
-const DRAG_RELEASE_WAIT_MS = 1_500;
-
 /** How often that wait looks, the canvas having nothing to call when a drag ends */
 const DRAG_RELEASE_POLL_MS = 50;
-
-/**
- * How long a query waits for the file the host named to be drawn before it
- * answers with an error. What holds it up is a person's gesture, which the file
- * waits behind; the host gives up on the query at 15 seconds, which leaves room
- * for the op itself
- */
-const DRAWN_REVISION_WAIT_MS = 5_000;
 
 /** How often that wait looks, the gesture having nothing to call when it ends */
 const DRAWN_REVISION_POLL_MS = 50;
@@ -154,18 +150,20 @@ export function App() {
 		if (status.editingTextId !== null) {
 			return "text";
 		}
-		return status.drag === null ? null : "drag";
+		return isDocEditingDrag(status.drag) ? "drag" : null;
 	}, []);
 
 	/**
-	 * Waits for a drag in progress to be let go, up to DRAG_RELEASE_WAIT_MS, so that
-	 * it ends as the person ends it rather than being dropped with the document
+	 * Waits for a drag that edits the document to be let go, up to
+	 * DRAG_RELEASE_WAIT_MS, so that it ends as the person ends it rather than being
+	 * dropped with the document
 	 */
 	const waitForDragRelease = useCallback(async (): Promise<void> => {
 		const deadline = performance.now() + DRAG_RELEASE_WAIT_MS;
 		while (
-			(canvasHandleRef.current?.interaction.getStatus().drag ?? null) !==
-				null &&
+			isDocEditingDrag(
+				canvasHandleRef.current?.interaction.getStatus().drag ?? null,
+			) &&
 			performance.now() < deadline
 		) {
 			await new Promise((resolve) => {
@@ -203,6 +201,16 @@ export function App() {
 		[showNotice],
 	);
 
+	// The socket's sender, which useCanvasHostSocket gives back only after
+	// useDocSync has been handed what reports through it
+	const sendEditsDroppedRef = useRef<SendEditsDropped | null>(null);
+	const reportEditsDropped = useCallback<SendEditsDropped>(
+		(identity, dropped) => {
+			sendEditsDroppedRef.current?.(identity, dropped);
+		},
+		[],
+	);
+
 	const {
 		doc,
 		openDoc,
@@ -217,6 +225,12 @@ export function App() {
 		reportLostEdits,
 		isPersonInteracting,
 		readWorkInHand,
+		reportEditsDropped,
+	});
+	// Read by an export once the revision it names is drawn, so it is the doc on screen
+	const drawnDocRef = useRef(doc);
+	useEffect(() => {
+		drawnDocRef.current = doc;
 	});
 	const waitForCanvasCommit = useCanvasCommitWait();
 	// The hand-over count a query last waited out a render for; null before the first
@@ -285,17 +299,28 @@ export function App() {
 	);
 
 	/**
-	 * Answers the queries about the drawn result. Capture alone carries an image
-	 * rather than text, so it has a path of its own
+	 * Answers the queries about the drawn result. Capture and export carry an
+	 * image rather than text, so each has a path of its own
 	 */
 	const runHandleOp = useCallback(
-		async (op: AiHandleOp, expectedRevision: string | undefined) => {
+		async (
+			op: ViewerOp,
+			expectedRevision: string | undefined,
+		): Promise<ViewerOpOutcome> => {
 			try {
 				if (expectedRevision !== undefined) {
 					const notDrawnReason = await waitForDrawnRevision(expectedRevision);
 					if (notDrawnReason !== null) {
 						return { ok: false, text: notDrawnReason };
 					}
+				}
+				if (op.kind === "exportImage") {
+					return await exportCanvasImage(
+						op,
+						canvasHandleRef.current?.export ?? null,
+						handleControl,
+						drawnDocRef.current.root.map(({ id }) => id),
+					);
 				}
 				return op.kind === "captureCanvas"
 					? await captureCanvasImage(op, capturePng, handleControl)
@@ -364,7 +389,7 @@ export function App() {
 		[showNotice],
 	);
 
-	const { isConnected, hostSession } = useCanvasHostSocket({
+	const { isConnected, hostSession, sendEditsDropped } = useCanvasHostSocket({
 		isHeadlessWindow,
 		onDocFrame: applyIncomingDoc,
 		onDocError: applyDocError,
@@ -372,6 +397,9 @@ export function App() {
 		onFlushEdits: flushEditsForHost,
 		onHandleOp: runHandleOp,
 	});
+	useEffect(() => {
+		sendEditsDroppedRef.current = sendEditsDropped;
+	}, [sendEditsDropped]);
 
 	/**
 	 * Asks the host's owner for an action chosen from the host menu, with the token

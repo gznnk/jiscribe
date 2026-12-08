@@ -21,12 +21,8 @@ import {
 import { Brace } from "./presentation/Brace";
 import { Bracket } from "./presentation/Bracket";
 import { BracketWithStem } from "./presentation/BracketWithStem";
-import {
-	Callout,
-	calloutGeometryKey,
-	calloutOutline,
-} from "./presentation/Callout";
-import { Note, noteOutline } from "./presentation/Note";
+import { Callout, calloutGeometryKey } from "./presentation/Callout";
+import { Note } from "./presentation/Note";
 import {
 	calcGroupMarkerConnectPoints,
 	calcGroupMarkerTextRegion,
@@ -63,8 +59,9 @@ import {
 } from "./style/groupMarkerStyleEntries";
 
 /**
- * The label hangs off the tip, outside the geometry box, so `visualBounds` is
- * what keeps zoom-to-fit and the export viewBox from cropping it. `outline`
+ * The label hangs off the tip, outside the geometry box, so these `"label"`
+ * types place it themselves: `textRegion` and `visualBounds` together, the
+ * latter being what keeps zoom-to-fit and the export viewBox from cropping it. `outline`
  * stays undeclared on all three group markers: the box is the marker band itself, so the
  * default bounding-box outline is already the shape's extent. The one place a
  * connector should really land is the tip, so all three declare it as an
@@ -77,12 +74,12 @@ import {
 export const braceDefinition: ObjectTypeDefinition<BraceDoc, BraceState> =
 	createFrameObjectDefinition<BraceDoc, BraceState>({
 		doc: braceDocDefinition,
+		isExtraStateValid: isValidGroupMarkerTipFields,
 		component: Brace,
-		textRegion: calcGroupMarkerTextRegion,
 		visualBounds: calcGroupMarkerVisualBounds,
 		extraConnectPoints: calcGroupMarkerConnectPoints,
 		geometryKey: groupMarkerGeometryKey,
-		isExtraStateValid: isValidGroupMarkerTipFields,
+		textRegion: calcGroupMarkerTextRegion,
 		selectionControls: [
 			{
 				name: "tip",
@@ -113,12 +110,12 @@ export const braceDefinition: ObjectTypeDefinition<BraceDoc, BraceState> =
 export const bracketDefinition: ObjectTypeDefinition<BracketDoc, BracketState> =
 	createFrameObjectDefinition<BracketDoc, BracketState>({
 		doc: bracketDocDefinition,
+		isExtraStateValid: isValidGroupMarkerDirection,
 		component: Bracket,
-		textRegion: calcGroupMarkerTextRegion,
 		visualBounds: calcGroupMarkerVisualBounds,
 		extraConnectPoints: calcGroupMarkerConnectPoints,
 		geometryKey: groupMarkerGeometryKey,
-		isExtraStateValid: isValidGroupMarkerDirection,
+		textRegion: calcGroupMarkerTextRegion,
 		selectionControls: [
 			{
 				name: "tip",
@@ -141,12 +138,12 @@ export const bracketWithStemDefinition: ObjectTypeDefinition<
 	BracketWithStemState
 > = createFrameObjectDefinition<BracketWithStemDoc, BracketWithStemState>({
 	doc: bracketWithStemDocDefinition,
+	isExtraStateValid: isValidGroupMarkerTipFields,
 	component: BracketWithStem,
-	textRegion: calcGroupMarkerTextRegion,
 	visualBounds: calcGroupMarkerVisualBounds,
 	extraConnectPoints: calcGroupMarkerConnectPoints,
 	geometryKey: groupMarkerGeometryKey,
-	isExtraStateValid: isValidGroupMarkerTipFields,
+	textRegion: calcGroupMarkerTextRegion,
 	selectionControls: [
 		{
 			name: "tip",
@@ -169,18 +166,16 @@ export const bracketWithStemDefinition: ObjectTypeDefinition<
  * a connector attached to the callout keeps the endpoints it resolved before the
  * drag. Text
  * goes inside the bubble body as it does in the note, so there is no label
- * outside the box and no `visualBounds` to widen; `outline` is required because
- * the tail band leaves the body edge short of the bounding box.
+ * outside the box and no `visualBounds` to widen.
  */
 export const calloutDefinition: ObjectTypeDefinition<CalloutDoc, CalloutState> =
 	createFrameObjectDefinition<CalloutDoc, CalloutState>({
 		doc: calloutDocDefinition,
-		component: Callout,
-		textRegion: calcCalloutTextRegion,
-		outline: calloutOutline,
-		geometryKey: calloutGeometryKey,
 		isExtraStateValid: (state) =>
 			state.tail === undefined || isCalloutTail(state.tail),
+		component: Callout,
+		geometryKey: calloutGeometryKey,
+		textRegion: calcCalloutTextRegion,
 		selectionControls: [
 			{
 				name: "tailTip",
@@ -198,16 +193,13 @@ export const calloutDefinition: ObjectTypeDefinition<CalloutDoc, CalloutState> =
 /**
  * Like the callout, and unlike the group markers, the note takes its text inside
  * the box, so there is no label hanging outside it and no `visualBounds` to
- * widen. `outline` on the other hand is required — the folded corner is cut off
- * the bounding box, so without it a connector aimed at the note's center would
- * stop in mid-air beside the fold.
+ * widen.
  */
 export const noteDefinition: ObjectTypeDefinition<NoteDoc, NoteState> =
 	createFrameObjectDefinition<NoteDoc, NoteState>({
 		doc: noteDocDefinition,
 		component: Note,
 		textRegion: calcNoteTextRegion,
-		outline: noteOutline,
 		stencils: createTypeStencils({
 			objectType: "note",
 			label: { en: "Note", ja: "ノート" },

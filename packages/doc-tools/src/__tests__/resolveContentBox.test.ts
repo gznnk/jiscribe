@@ -77,12 +77,18 @@ describe("resolveContentBox", () => {
 		});
 	});
 
-	it("reports outside for a shape whose label is drawn outside the outline", () => {
+	it("reports outside for a label type, whose caption is sized from its own text", () => {
 		expect(
 			resolveContentBox({ type: "actor", width: 80, height: 120 }),
 		).toEqual({ kind: "outside" });
 		expect(
 			resolveContentBox({ type: "brace", width: 40, height: 200 }),
+		).toEqual({ kind: "outside" });
+	});
+
+	it("reports outside for an innerLabel type, whose title is sized from its own text", () => {
+		expect(
+			resolveContentBox({ type: "awsGroup", width: 320, height: 200 }),
 		).toEqual({ kind: "outside" });
 	});
 
@@ -95,10 +101,19 @@ describe("resolveContentBox", () => {
 		).toEqual({ kind: "outside" });
 	});
 
-	it("reports outside for a shipped shape that declares no region at all", () => {
+	it("reports outside for a shipped shape holding no text at all", () => {
 		expect(
 			resolveContentBox({ type: "lucideIcon", width: 64, height: 64 }),
 		).toEqual({ kind: "outside" });
+	});
+
+	it("marks a type that lays its body out itself as source text, and a shared-typesetting one as not", () => {
+		expect(
+			resolveContentBox({ type: "markdown", width: 200, height: 100 }),
+		).toMatchObject({ kind: "region", isSourceText: true });
+		expect(
+			resolveContentBox({ type: "rect", width: 200, height: 100 }),
+		).toMatchObject({ kind: "region", isSourceText: false });
 	});
 
 	it("clamps to zero rather than reporting a negative box", () => {

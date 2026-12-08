@@ -1,7 +1,10 @@
 import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import { describe, expect, it } from "vitest";
 
-import { applyLabelPlacement } from "../applyLabelPlacement";
+import {
+	applyLabelPlacement,
+	createLabelPlacementSlotFields,
+} from "../applyLabelPlacement";
 
 const label: ConnectorLabel = { text: "Yes" };
 
@@ -62,5 +65,22 @@ describe("applyLabelPlacement", () => {
 			position: 0.25,
 			offset: 4,
 		});
+	});
+});
+
+describe("createLabelPlacementSlotFields", () => {
+	it("writes the placement rounded and clamped, as applyLabelPlacement does", () => {
+		expect(
+			createLabelPlacementSlotFields({ position: 1.5, offset: 12.98765 }),
+		).toStrictEqual({ position: 1, offset: 12.9877 });
+	});
+
+	it("leaves out a key that lands on its default, rather than holding it as undefined", () => {
+		expect(
+			createLabelPlacementSlotFields({ position: 0.25, offset: -0 }),
+		).toStrictEqual({ position: 0.25 });
+		expect(
+			createLabelPlacementSlotFields({ position: 0.5, offset: 0 }),
+		).toStrictEqual({});
 	});
 });

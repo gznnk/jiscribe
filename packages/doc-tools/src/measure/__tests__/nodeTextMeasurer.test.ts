@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { nodeTextMeasurement } from "../nodeTextMeasurer";
 
-/** The stack a document that names no family is drawn with (fontFamilies.ts `sans`). */
+/** The stack a document that names no family is drawn with (CanvasFontFamily.ts `sans`). */
 const SANS_STACK = '"Source Sans 3", "Noto Sans JP", sans-serif';
 
 const measureWidth = (
@@ -50,6 +50,41 @@ describe("nodeTextMeasurement", () => {
 		// nothing kerns across the boundary, which is where the runs are split.
 		expect(measureWidth("AI エージェント", 14)).toBeCloseTo(
 			measureWidth("AI ", 14) + measureWidth("エージェント", 14),
+			3,
+		);
+	});
+
+	it.each([
+		// Source Sans 3 draws U+2002 itself, so Noto Sans JP's copy needs a stack
+		// that starts there.
+		["U+2002", "\u2002", '"Noto Sans JP", sans-serif'],
+		["U+2009", "\u2009", SANS_STACK],
+		["U+200B", "\u200B", SANS_STACK],
+		["U+FEFF", "\uFEFF", SANS_STACK],
+	])(
+		"measures %s, an empty glyph fontkit cannot read, without throwing",
+		(_label, space, fontFamily) => {
+			for (const fontWeight of ["normal", "bold"]) {
+				const spacedWidth = measureWidth(
+					`a${space}b`,
+					16,
+					fontFamily,
+					fontWeight,
+				);
+				expect(spacedWidth).toBeGreaterThanOrEqual(
+					measureWidth("ab", 16, fontFamily, fontWeight),
+				);
+				expect(spacedWidth).toBeLessThan(
+					measureWidth("ab", 16, fontFamily, fontWeight) + 16,
+				);
+			}
+		},
+	);
+
+	it("measures a thin space as Source Sans 3's hmtx advance", () => {
+		// 100 / 1000 em at 16px.
+		expect(measureWidth("a\u2009b", 16)).toBeCloseTo(
+			measureWidth("a", 16) + 1.6 + measureWidth("b", 16),
 			3,
 		);
 	});

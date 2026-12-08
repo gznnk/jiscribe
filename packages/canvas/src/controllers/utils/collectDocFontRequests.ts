@@ -1,16 +1,13 @@
-import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import { CONNECTOR_LABEL_DEFAULTS } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
+import { DEFAULT_FONT_FAMILY } from "@jiscribe/doc/model/objects/types/text/CanvasFontFamily";
 import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
 import type { TextSlot } from "@jiscribe/doc/model/objects/types/text/TextSlot";
 import { isTextRows } from "@jiscribe/doc/model/objects/types/text/TextSlot";
 import type { ObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
-import { DEFAULT_FONT_FAMILY } from "@jiscribe/doc/text/style/fontFamilies";
-import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/text/style/textStyleFallback";
+import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/rules/text/style/textStyleFallback";
 
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isTextStyleState } from "../../states/objects/base/TextStyleState";
-import { isConnectorState } from "../../states/objects/connector/ConnectorState";
 
 /** One face a document draws in, in the three fields the CSS font shorthand names it by. */
 type DocFontFace = {
@@ -114,25 +111,7 @@ export const collectDocFontRequests = (
 		addRichText(face, slot.text);
 	};
 
-	const addConnectorLabel = (label: ConnectorLabel): void => {
-		addText(
-			{
-				// A label carries no fontStyle at all, so it is always drawn upright.
-				fontStyle: TEXT_STYLE_FALLBACK.fontStyle,
-				fontWeight: label.fontWeight ?? CONNECTOR_LABEL_DEFAULTS.fontWeight,
-				fontFamily: label.fontFamily ?? CONNECTOR_LABEL_DEFAULTS.fontFamily,
-			},
-			label.text,
-		);
-	};
-
 	for (const object of Object.values(objects)) {
-		if (isConnectorState(object)) {
-			if (object.label !== undefined) {
-				addConnectorLabel(object.label);
-			}
-			continue;
-		}
 		if (!isTextStyleState(object) || object.text === undefined) {
 			continue;
 		}

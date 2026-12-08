@@ -1,4 +1,4 @@
-import type { EllipseFeatures } from "@jiscribe/doc/model/objects/primitives/ellipse/EllipseDoc";
+import type { EllipseFeatures } from "@jiscribe/doc/model/objects/primitives/EllipseDoc";
 
 import type { CreateObjectState } from "../../types/CreateObjectState";
 

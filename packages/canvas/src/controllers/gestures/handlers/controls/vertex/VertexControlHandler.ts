@@ -1,21 +1,21 @@
 import { isPoly } from "@jiscribe/doc/model/objects/types/Poly";
 import type { Point } from "@jiscribe/geometry";
 
+import { VERTEX_PART_KIND } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import { parsePartAddress } from "../../../../../rendering/objects/utils/partAddress";
 import type {
 	CanvasControllerState,
 	SnapFeedback,
 } from "../../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../../registries/ICanvasRegistries";
-import { VERTEX_PART_KIND } from "../../../../selection/partKinds/vertexPartKind";
 import { claimDrag } from "../../../../utils/claimDrag";
+import { closeStencilPopups } from "../../../../utils/closeStencilPopups";
 import { commitEditIfChanged } from "../../../../utils/commitEdit";
 import { createCowObjects } from "../../../../utils/cowObjects";
-import { updateGroupBoundsFromRoot } from "../../../../utils/updateGroupBoundsFromRoot";
 import { writeDragFeedback } from "../../../../utils/writeDragFeedback";
 import { ControlStrategy } from "../../../registry/ControlStrategy";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
 import { applyAxisLock } from "../../utils/axisLock";
-import { parsePartAddress } from "../../utils/partAddress";
 import { selectPartByClick } from "../../utils/selectPartByClick";
 import { excludeCenterCandidates } from "../../utils/snap/excludeCenterCandidates";
 import {
@@ -108,7 +108,7 @@ export class VertexControlHandler extends ControlStrategy {
 				...state,
 				selection: { ...state.selection, part: null },
 				objectMenuOpenId: null,
-				stencilLibraryOpenCategory: null,
+				...closeStencilPopups(),
 			},
 			{ kind: "vertex" },
 			{
@@ -221,10 +221,6 @@ export class VertexControlHandler extends ControlStrategy {
 		vertexIndex: number,
 	): CanvasControllerState {
 		const draggedState = this.handleDrag(state, event, objectId, vertexIndex);
-		const committedState = commitEditIfChanged(state, draggedState);
-		const parentId = committedState.objects[objectId]?.parentId;
-		return parentId
-			? updateGroupBoundsFromRoot(committedState, parentId)
-			: committedState;
+		return commitEditIfChanged(state, draggedState);
 	}
 }

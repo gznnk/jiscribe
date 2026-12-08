@@ -1,7 +1,7 @@
 import { ConnectorFeatures } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import { EllipseFeatures } from "@jiscribe/doc/model/objects/primitives/ellipse/EllipseDoc";
-import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
-import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/rect/RectDoc";
+import { EllipseFeatures } from "@jiscribe/doc/model/objects/primitives/EllipseDoc";
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
+import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
 import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
 import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
 import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
@@ -10,14 +10,18 @@ import { createObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries
 import type { ObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
 import { createObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
 
+import { TEXT_SLOT_PART_KIND } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectPartKindRegistry } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
+import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
 import type { TextSlots } from "../../../../states/objects/types/TextSlots";
 import type { CanvasControllerState } from "../../../CanvasTypes";
+import { createCanvasRegistries } from "../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
 import { createTextSlotPartRegistry } from "../../../selection/__tests__/support/textSlotPartRegistry";
 import type { ObjectPartSelection } from "../../../selection/CanvasSelection";
-import { TEXT_SLOT_PART_KIND } from "../../../selection/partKinds/textSlotPartKind";
+import { createConnectorLabelTextSlotPartKind } from "../../../selection/partKinds/connectorLabelTextSlotPartKind";
+import { createVertexPartKindDefinition } from "../../../selection/partKinds/vertexPartKind";
 import type { StyleContext, TextEditRange } from "../../StyleEntry";
 import { CONNECTOR_STYLE_TABLE } from "../../tables/connectorStyleTable";
 import { coreStyleTable } from "../../tables/coreStyleTable";
@@ -111,17 +115,24 @@ export const sourceRectOf = (id: string, text: TextSlots): ObjectState =>
 	objectOf(SourceFeatures, id, { text });
 
 /**
- * The part kinds the fixtures' slot picks expand through: the slot kind
+ * The part kinds the fixtures' picks expand through: the slot kind
  * applyObjectDefinition registers for every text-holding type, given to each
  * one the fixtures build (the slotted rects of {@link textRectOf} stand in for
- * a `features.text === "slots"` type).
+ * a `features.text === "slots"` type), and the connector's own — its vertex and
+ * its label's slot, the one listing nothing while the label is empty.
  */
-const slotPartKindsOf = (): ObjectPartKindRegistry =>
-	createTextSlotPartRegistry(
+const slotPartKindsOf = (): ObjectPartKindRegistry => {
+	const registry = createTextSlotPartRegistry(
 		RectFeatures.type,
 		EllipseFeatures.type,
 		SourceFeatures.type,
 	);
+	registry.register<ConnectorState>(ConnectorFeatures.type, [
+		createVertexPartKindDefinition<ConnectorState>(0),
+		createConnectorLabelTextSlotPartKind(createCanvasRegistries()),
+	]);
+	return registry;
+};
 
 /** A pick naming one text slot, the way a press on a slot stores it. */
 export const slotPickOf = (slotId: string): ObjectPartSelection => ({
@@ -168,7 +179,7 @@ export const editingStateOf = (
 		objects,
 		mode: {
 			kind: "textEdit",
-			draft: { kind: "shape", text: draft, selection },
+			draft: { text: draft, selection },
 		},
 	}) as unknown as CanvasControllerState;
 

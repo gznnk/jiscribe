@@ -28,8 +28,6 @@ import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { createCowObjects } from "../../utils/cowObjects";
 import { moveSelection } from "../../utils/moveSelection";
 import { normalizeRotation } from "../../utils/normalizeRotation";
-import { updateAffectedGroupBounds } from "../../utils/updateAffectedGroupBounds";
-import { updateGroupBoundsForSelection } from "../../utils/updateGroupBoundsForSelection";
 import type { TransformProperty } from "../CanvasActions";
 
 /** The frame the transform handles are drawn around, and how it is reached. */
@@ -185,20 +183,9 @@ const applyResizedFrame = (
 	return { ...state, objects: updatedObjects };
 };
 
-/** The group frames above and inside the selection re-derived from its roots, unless nothing changed. */
-const settleGroupsIfChanged = (
-	state: CanvasControllerState,
-	updatedState: CanvasControllerState,
-): CanvasControllerState =>
-	updatedState === state ? state : updateGroupBoundsForSelection(updatedState);
-
 /**
  * Moves the whole selection so the frame's top-left corner lands on the stated
  * coordinate.
- *
- * @returns The state with every group frame the move affects settled: a
- *   translation carries the frames inside the selection along with it, so only
- *   the ancestors above it are re-derived — the set the nudge commands settle
  */
 const applyStatedPosition = (
 	state: CanvasControllerState,
@@ -220,21 +207,10 @@ const applyStatedPosition = (
 		delta: property === "x" ? { x: offset, y: 0 } : { x: 0, y: offset },
 		objectBehavior: registries.objectBehavior,
 	});
-	// A moved selection carries its own groups along, so only the ancestors it
-	// hangs from are left to re-derive (the nudge commands settle the same set).
-	return updateAffectedGroupBounds(
-		{ ...state, objects, multiSelectGroup },
-		state.selection.objectIds,
-	);
+	return { ...state, objects, multiSelectGroup };
 };
 
-/**
- * Resizes the frame about its top-left corner to the stated width or height.
- *
- * @returns The state with every group frame the resize affects settled, re-derived
- *   from the roots of the selection: a scaled group's own frame follows the
- *   children it just scaled, and its ancestors follow it
- */
+/** Resizes the frame about its top-left corner to the stated width or height. */
 const applyStatedSize = (
 	state: CanvasControllerState,
 	target: TransformTarget,
@@ -366,24 +342,16 @@ const applyStatedSize = (
 		scaleY: resizeResult.scaleY,
 	};
 
-	return settleGroupsIfChanged(
-		state,
-		applyResizedFrame(
-			settledState,
-			settledTarget,
-			startFrame,
-			updatedFrame,
-			registries,
-		),
+	return applyResizedFrame(
+		settledState,
+		settledTarget,
+		startFrame,
+		updatedFrame,
+		registries,
 	);
 };
 
-/**
- * Turns the frame to the stated angle, carrying the children it rotates with it.
- *
- * @returns The state with every group frame the rotation affects settled,
- *   re-derived from the roots of the selection
- */
+/** Turns the frame to the stated angle, carrying the children it rotates with it. */
 const applyStatedRotation = (
 	state: CanvasControllerState,
 	target: TransformTarget,
@@ -409,11 +377,11 @@ const applyStatedRotation = (
 				registries.objectBehavior,
 			),
 		);
-		return updateGroupBoundsForSelection({
+		return {
 			...state,
 			objects: updatedObjects,
 			multiSelectGroup: updatedGroup,
-		});
+		};
 	}
 
 	const selectedId = target.selectedId;
@@ -438,7 +406,7 @@ const applyStatedRotation = (
 			),
 		);
 	}
-	return updateGroupBoundsForSelection({ ...state, objects: updatedObjects });
+	return { ...state, objects: updatedObjects };
 };
 
 /**
@@ -476,7 +444,8 @@ export const canApplyTransformProperty = (
  * name its top-left corner in world coordinates and move the whole selection by
  * the difference; `width` / `height` resize it about that corner, honouring
  * `lockAspectRatio` and the minimum dimensions; `rotation` turns it about its
- * center.
+ * center. The frames of the groups the edit reaches are the settling's
+ * (groupFrameSettleStep).
  *
  * @param state - The state to edit; its selection names the frame, and nothing else is read
  * @param property - Which of the frame's five numbers is being stated

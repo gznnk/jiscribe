@@ -13,6 +13,10 @@ describe("toStyleIntent (the one translation)", () => {
 				kind: "stroke",
 				color: "auto",
 			});
+			expect(toStyleIntent("labelFill", "#ffffff")).toEqual({
+				kind: "labelFill",
+				color: "#ffffff",
+			});
 		});
 
 		it("a number property is read as one", () => {
@@ -27,6 +31,10 @@ describe("toStyleIntent (the one translation)", () => {
 			expect(toStyleIntent("fillOpacity", "0.5")).toEqual({
 				kind: "fillOpacity",
 				opacity: 0.5,
+			});
+			expect(toStyleIntent("arrowScale", "1.5")).toEqual({
+				kind: "arrowScale",
+				scale: 1.5,
 			});
 		});
 
@@ -126,8 +134,8 @@ describe("toStyleIntent (the one translation)", () => {
 		});
 
 		it("a write path keeps its dots, which is how the entry lands", () => {
-			expect(toStyleIntent("label.fontSize", "12")).toEqual({
-				kind: "label.fontSize",
+			expect(toStyleIntent("label.strokeWidth", "12")).toEqual({
+				kind: "label.strokeWidth",
 				value: "12",
 			});
 		});

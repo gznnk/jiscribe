@@ -1,4 +1,4 @@
-<!-- jiscribe guide 0.12.2+9f74aee8 -->
+<!-- jiscribe guide 0.13.0+de995429 -->
 
 # Drawing on a Jiscribe canvas
 
@@ -10,14 +10,14 @@ What follows is what the canvas can hold, and how to draw on it well.
 - The canvas is an **infinite plane**. Coordinates follow the SVG convention: **x increases to the right, y increases downward** (the opposite of math; screen coordinates). Unit is **px**.
 - Coordinate values are arbitrary (**negatives are allowed**). The origin `(0, 0)` is **not** pinned to the top-left of the screen (the view pans and zooms).
 - Objects have a **stacking order** (z-order): one is drawn on top of another, and overlapping is allowed.
-- There is no auto-layout. You compute coordinates yourself (see "Layout").
+- Nothing is laid out by itself. A diagram whose structure the connectors give (a flow, an architecture, dependencies, states, classes, entities) is arranged by `layout_objects` once its nodes and connectors are in; everything else you place yourself (see "Layout").
 
 ## Colors, lines, fill and text
 
 - Colors (`stroke` / `fontColor` / `fill`): a CSS color string, or `"auto"` to follow the editor theme. `"auto"` is the default for `stroke` / `fontColor` (resolved to the theme foreground) and adapts to light/dark; `fill` defaults to `"transparent"`. Prefer `"auto"` (or omit the field) unless a specific color is needed.
 - Stroke: `stroke` (color, default `"auto"`), `strokeWidth` (default 2), `strokeDashType`: `"solid"`/`"dashed"`/`"dotted"`, `strokeOpacity` (0–1, default 1)
 - Fill: `fill` (default `"transparent"`), `fillOpacity` (0–1, default 1)
-- Text (every box shape, and `text`): `text`, `textAlign`: `"left"`/`"center"`/`"right"`, `verticalAlign`: `"top"`/`"middle"`/`"bottom"`, `fontColor` (default `"auto"`), `fontSize` (default 16). Where inside a shape the text lands differs by type — see "Where text is drawn".
+- Text (every box shape, and `text`): `text`, `textAlign`: `"left"`/`"center"`/`"right"`, `verticalAlign`: `"top"`/`"middle"`/`"bottom"`, `fontColor` (default `"auto"`), `fontSize` (default 16). Where inside a shape the text lands differs by type — see "Where text is drawn". A shape that draws its text as a label below the box takes no `verticalAlign` (the label's box is sized from its text, leaving nothing to align within) and takes `labelFill` instead: the color painted behind the label, default `"auto"`, which knocks out connectors running under it in the page's color, or in the fill of the container / AWS group its center lies in.
 
 ## Arrows and relationship notation
 
@@ -26,6 +26,7 @@ What follows is what the canvas can hold, and how to draw on it well.
 - Two further UML ends are circles rather than heads: `"Circle"` (filled) is an owned association end, and is also the endpoint of a lost / found message in a sequence diagram; `"HollowCircle"` (unfilled) is a provided interface — the lollipop
 - `"ConcaveTriangle"` is a filled triangle with a notch cut into the middle of its base (a swallowtail). It belongs to no notation — reach for it only when a plain arrow needs a silhouette of its own
 - ER cardinality (crow's foot notation) goes on the end nearest the entity it describes: `"CrowFootMany"` (many) / `"CrowFootOneMany"` (`1..*`) / `"CrowFootZeroMany"` (`0..*`) / `"CrowFootOne"` (`1..1`) / `"CrowFootZeroOne"` (`0..1`). A one-to-many relationship therefore sets **both** ends, e.g. `"startArrow": "CrowFootOne"` with `"endArrow": "CrowFootZeroMany"`
+- Arrowhead size: each head is drawn `9 × strokeWidth × arrowScale` px, so `arrowScale` (on polyline and connector, shared by both ends) is the multiplier on the size the line width alone gives — `0.2` to `4`, `1` when omitted. `1.5` makes the heads clearly larger, `0.6` keeps them modest on a thick line, and ER cardinality marks read well at `1.3` to `1.5`. The heads' outline stays at `strokeWidth` down to `arrowScale` `0.5` and thins with the head below it
 
 ## Styling part of a text
 
@@ -53,7 +54,7 @@ order to form the text.
   empty runs drop. Prefer writing clean runs, but the file is not rejected for
   them.
 - The same applies inside a `record`: a band's text and each row of a compartment
-  take either form.
+  take either form. So does a connector's `label.text`.
 - `markdown` is the exception: its text is Markdown source, so it is always a
   plain string and its emphasis is written in the syntax (`**bold**`).
 
@@ -122,12 +123,12 @@ Use `erEntity` for every entity of an ER diagram, never `record`. The title is
   written.
 - Leave out `keyWidth` / `nameWidth` / `typeWidth` unless a column needs more
   room than its texts: the key gutter follows the widest key, and the name and
-  type columns start at 96 and 104 px. `add_object` / `resize_object` take no
+  type columns start at 96 and 104 px. `add_objects` / `resize_objects` take no
   `width` or `height` for an entity: set these three through `extraProps`
   instead.
 - Write every text as a plain string. An entity has no typography at its
   root: to style a text (one column's name in red, say), write it as
-  `{ "text": "email", "fontColor": "#c00" }`. `set_style` and `set_text` do
+  `{ "text": "email", "fontColor": "#c00" }`. `set_style` and `set_texts` do
   not reach an entity's texts: on an existing entity, style them with
   `er_entity_set_text_style` and rewrite them with `er_entity_set_texts`.
 - Change the columns of an existing entity with `er_entity_insert_columns` /
@@ -137,10 +138,15 @@ Use `erEntity` for every entity of an ER diagram, never `record`. The title is
   whatever column now holds its old index.
 - A relationship is a `connector` from the FK column's `col:<i>:right` (or
   `col:<i>:left`) to the referenced PK column's `col:<j>:left`, `<i>` counting
-  `columns` from 0. Draw it with `connect`, passing those ids as
+  `columns` from 0. Draw it with `connect_many`, passing those ids as
   `sourceAnchor` / `targetAnchor`. `startArrow` is the FK side's cardinality (usually
   `"CrowFootZeroMany"`), `endArrow` the PK side's (`"CrowFootOne"`). An
-  identifying relationship is solid, a non-identifying one `"dashed"`.
+  identifying relationship is solid, a non-identifying one `"dashed"`, set with
+  `set_style` afterwards. `layout_objects` leaves an end on a column where it is, so
+  pick the sides for the direction you will lay the diagram out in: with `LR` the FK
+  entity lands left of the one it references, so FK `:right` to PK `:left`. Two FK
+  columns pointing at entities above and below can share one trunk unless the column
+  nearer the top points at the entity above (`er_entity_move_columns`).
 - Resolve a many-to-many relationship through a junction entity holding both
   foreign keys.
 
@@ -155,7 +161,8 @@ labels. Its own typography is the ground the whole document is drawn on
 `fontWeight` / `fontStyle` / `textDecoration`, those being what the Markdown
 writes. Defaults suit a document: 300x200, `textAlign` `"left"`, `verticalAlign`
 `"top"`, `fill` `"auto"`. Content taller than the height is clipped, so leave
-headroom. Image export flattens it to plain text.
+headroom. A PNG export draws it rendered; an SVG export flattens it to plain
+text.
 
 ### `svg` — the escape hatch for complex visuals
 
@@ -242,17 +249,20 @@ rather than a `rect` with a label on it.
 | `document`              | report, file                                                       |
 | `multiDocument`         | report batch / file set                                            |
 | `actor`                 | user, role, stakeholder                                            |
+| `bot`                   | AI agent, LLM, automation bot                                      |
 | `browserWindow`         | web UI node (a symbol, not a frame to lay a screen out in)         |
 | `terminalWindow`        | CLI, shell session                                                 |
 | `smartphone`            | mobile client                                                      |
 | `laptop`                | desktop client, web client                                         |
 | `server`                | host, node, running process                                        |
 | `gear`                  | service, batch job, daemon                                         |
+| `clock`                 | scheduler, cron, timer, timeout                                    |
 | `package`               | library, artifact, deployment unit                                 |
 | `folder`                | directory, grouping                                                |
 | `file`                  | source file, configuration                                         |
 | `envelope`              | message, event                                                     |
 | `queue`                 | job queue, message queue                                           |
+| `lightning`             | event, trigger, webhook                                            |
 | `lock`                  | authentication, protected resource                                 |
 | `shield`                | security boundary, trust zone                                      |
 | `lucideIcon`            | Lucide icon (line-art pictogram, no text of its own)               |
@@ -279,6 +289,8 @@ rather than a `rect` with a label on it.
 | `erEntity`              | entity with typed columns (ER diagram)                             |
 | `awsIcon`               | AWS service / resource icon (a labelled, connectable node)         |
 | `awsGroup`              | AWS boundary frame (VPC, subnet, region, account)                  |
+| `azureIcon`             | Azure service icon (a labelled, connectable node)                  |
+| `gcpIcon`               | Google Cloud product icon (a labelled, connectable node)           |
 | `polyline`              | open line                                                          |
 | `polygon`               | closed shape from points                                           |
 | `group`                 | container of child objects                                         |
@@ -293,8 +305,9 @@ rather than a `rect` with a label on it.
 
 ## Pictograms are symbols, not frames
 
-`browserWindow` / `terminalWindow` / `smartphone` / `laptop` / `server` / `gear` /
-`package` / `folder` / `file` / `envelope` / `queue` / `lock` / `shield` are
+`bot` / `browserWindow` / `terminalWindow` / `smartphone` / `laptop` / `server` /
+`gear` / `clock` / `package` / `folder` / `file` / `envelope` / `queue` /
+`lightning` / `lock` / `shield` are
 **pictograms**: symbols that stand for a thing in a diagram. Every detail they
 draw — a title bar, a screen, teeth, a lid — is a fraction of the bounding box,
 so they read at around their default size (roughly 100–160px) and distort when
@@ -310,12 +323,13 @@ Every box shape draws its text somewhere inside its own box, but not always in
 the middle of it, and for some types not inside it at all. Size the shape for
 where its text actually goes.
 
-- For `diamond` and `stadium`, text is placed within the full bounding box (not clipped to the shape interior).
+- For `diamond`, text is placed in the rhombus's inscribed rectangle, the middle half of the box on each axis: a 200×100 diamond lays its text out in 100×50, before padding.
+- For `stadium`, text is placed between the semicircular caps, which take the short side off the long one: a 200×60 stadium lays its text out in 140×60, before padding, so widen it rather than heighten it for a long label.
 - For `db`, text is placed in the body region below the top cap ellipse.
 - For `cloud`, text is placed in a reduced central region inside the bumps, so give the shape generous width/height.
 - For `document` and `callout`, text sits above the bottom wave/tail band.
 - For `multiDocument`, text is confined to the front (bottom-left) sheet, so give the shape generous size.
-- For `actor`, `server`, `package`, `envelope`, `queue`, `gear`, `lock`, `extract` and `cross`, the drawing fills the whole box and the text is drawn as a label below it, auto-sized to the text itself — so the box does not need to be widened for a long name, and omitting the text leaves a bare figure.
+- For `actor`, `bot`, `server`, `package`, `envelope`, `queue`, `lightning`, `gear`, `clock`, `lock`, `extract`, `cross`, `awsIcon`, `azureIcon` and `gcpIcon`, the drawing fills the whole box and the text is drawn as a label below it, auto-sized to the text itself — so the box does not need to be widened for a long name, and omitting the text leaves a bare figure. The label is painted on `labelFill` (default `"auto"`, the page's color, or the fill of the container / AWS group its center lies in), so a connector running under it is hidden there; set `"transparent"` to let it show through.
 - **`record` is the exception**: its text is a set of named slots, and the typography lives inside each slot rather than on the shape (see "`record` — a titled box with compartments").
 
 ## Layout
@@ -323,11 +337,51 @@ where its text actually goes.
 These are guidelines for readability, not part of the spec. Overlapping itself is
 allowed (see "The canvas"); what these avoid is the overlap nobody meant.
 
+### A diagram the connectors structure: build it, then `layout_objects`
+
+A flow, an architecture, a dependency graph, a state machine, a class diagram or an
+entity-relationship model is arranged by `layout_objects`, not by hand:
+
+1. Add the nodes. Their coordinates are placeholders — any value, even one spot for all
+   of them — since the arrangement keeps only the top-left corner they occupy together.
+   The exception is a container shape (a titled region other shapes sit inside, such as
+   `container` or an AWS boundary): what sits inside its box when `layout_objects` is
+   called is what it holds, so draw its members inside it and every other node outside
+   it. The container keeps its members and is resized around them.
+2. Draw the connectors between them. Leave the connect points and label positions to
+   the layout: on an ordinary connector it sets both, replacing any you gave.
+3. Call `layout_objects` with the flow direction (`TB` for a process read top to bottom,
+   `LR` for a pipeline or an architecture). It layers the nodes along the connectors,
+   orders each layer to reduce crossings, re-attaches every connector to the sides that
+   face each other, routes it around the objects in between and seats its label.
+   Omit `ids` for a canvas that is the diagram alone; on a canvas that also holds things
+   that are not part of it (a legend, a note, a sticky), name the diagram's ids, a
+   container together with its contents.
+4. Read the canvas back and finish by hand what the layout leaves to you: a self loop
+   and a connector end on a connect point the owner's type declares (an entity's column
+   in an ER diagram) keep their place; a label may still sit where it reads badly. Move,
+   align, resize only where it is still needed — the numbers below say how far apart.
+
+Run it again on a diagram that got tangled while you edited it.
+
+### Everything else: place it yourself
+
+A board of sticky notes, a table, a chart, a legend, an article laid out as a page, and
+any drawing where the user says where things go, is placed by hand. The same numbers,
+but not the connect points, guide the adjustments after `layout_objects`.
+
 - Standard node: `width: 160`, `height: 80`.
 - Spacing between nodes: horizontal **80–120px**, vertical **60–100px**. Lay the shapes out on a grid with gaps that generous so connectors stay readable.
 - Keep a single flow direction (left→right or top→bottom).
 - Choose connect points to match the connection direction (for left→right, source = `rightCenter`, target = `leftCenter`).
 - Do not overlap objects that are already there.
+
+For a drawing that has to read well, route the lines yourself: choose each
+line's sides and bends, and gather lines to one shape into a trunk.
+`route_connectors` is the fast way (after moving shapes, a first draft, too many
+lines to route by hand). Leave room between the shapes for the lines, then render
+and fix by hand what reads badly. `layout_objects` moves the shapes as well; keep
+it for a diagram the connectors structure.
 
 ## Choosing what to draw with
 
@@ -351,8 +405,8 @@ Add the nodes first, then draw the connectors between them.
 Everything you draw stays editable:
 
 - **Wrong shape, wrong label, wrong color**: delete or restyle the object itself. Never leave a mistake standing and put a second object beside it.
-- **A line that crosses a shape**: fix the connector — pin both ends to the edges that face each other, or give the corners as route points. Do not redraw the diagram to dodge it.
-- **A layout that got tight**: move shapes to open space up, align and distribute to tidy rows and columns, resize a shape when a label no longer fits.
+- **A line that crosses a shape**: give that line other sides and corners yourself, or run `route_connectors` on that one line, which reroutes it around the shapes without moving any; on a diagram the connectors structure, `layout_objects` again rearranges it all instead. Do not redraw the diagram to dodge it.
+- **A layout that got tight**: on a diagram the connectors structure, run `layout_objects` again first. Otherwise move shapes to open space up, align and distribute to tidy rows and columns, resize a shape when a label no longer fits.
 - **Text on a line belongs to the line**: it is the connector's own label. Never place a text shape next to a connector to fake a label.
 - **A free path** — a chart line, a bracket, a detour around a shape — is one connector: `routing` `"straight"` plus every corner in `points`, as many as it takes. Never put an invisible shape at each bend, and never stack narrow rectangles to fake a line or a filled area.
 - **A line that hangs on nothing** is a `polyline` instead: a connector keeps at least one end on an object, and the other may stand at a free coordinate.

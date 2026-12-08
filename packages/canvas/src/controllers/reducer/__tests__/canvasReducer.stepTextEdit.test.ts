@@ -43,7 +43,6 @@ const editingState = (slotId: string): CanvasControllerState =>
 		mode: {
 			kind: "textEdit",
 			draft: {
-				kind: "shape",
 				text: readRichTextSlot(
 					(slottedObjects["rect-1"] as unknown as { text: TextSlots }).text,
 					slotId,
@@ -79,7 +78,7 @@ describe("canvasReducer STEP_TEXT_EDIT", () => {
 		expect(after.selection).toEqual(
 			selectionOf(["rect-1"], textSlotPartSelection("b")),
 		);
-		expect(readTextEditDraft(after)).toEqual({ kind: "shape", text: "B" });
+		expect(readTextEditDraft(after)).toEqual({ text: "B" });
 	});
 
 	it("steps back on -1, wrapping from the first slot to the last", () => {
@@ -89,7 +88,7 @@ describe("canvasReducer STEP_TEXT_EDIT", () => {
 		expect(after.selection).toEqual(
 			selectionOf(["rect-1"], textSlotPartSelection("c")),
 		);
-		expect(readTextEditDraft(after)).toEqual({ kind: "shape", text: "C" });
+		expect(readTextEditDraft(after)).toEqual({ text: "C" });
 	});
 
 	it("records one undo step per committed slot and none for a slot left unchanged", () => {
@@ -116,7 +115,7 @@ describe("canvasReducer STEP_TEXT_EDIT", () => {
 					} as unknown as ObjectState,
 				},
 				selection: selectionOf(["rect-1"], textSlotPartSelection("body")),
-				mode: { kind: "textEdit", draft: { kind: "shape", text: "hi!" } },
+				mode: { kind: "textEdit", draft: { text: "hi!" } },
 			},
 		);
 
@@ -198,7 +197,7 @@ describe("canvasReducer STEP_TEXT_EDIT past the last slot", () => {
 		expect(after.selection).toEqual(
 			selectionOf(["rect-1"], textSlotPartSelection("d")),
 		);
-		expect(readTextEditDraft(after)).toEqual({ kind: "shape", text: "" });
+		expect(readTextEditDraft(after)).toEqual({ text: "" });
 		// Settled by the content resizer, as a structural edit is.
 		expect(heightOf(after)).toBe(50);
 	});
@@ -318,7 +317,7 @@ describe("canvasReducer STEP_TEXT_EDIT past the last slot", () => {
 		expect(after.selection).toEqual(
 			selectionOf(["rect-1"], textSlotPartSelection("e")),
 		);
-		expect(readTextEditDraft(after)).toEqual({ kind: "shape", text: "" });
+		expect(readTextEditDraft(after)).toEqual({ text: "" });
 	});
 
 	describe("on an object of one slot", () => {
@@ -333,7 +332,7 @@ describe("canvasReducer STEP_TEXT_EDIT past the last slot", () => {
 					} as unknown as ObjectState,
 				},
 				selection: selectionOf(["rect-1"], textSlotPartSelection("a")),
-				mode: { kind: "textEdit", draft: { kind: "shape", text: "A" } },
+				mode: { kind: "textEdit", draft: { text: "A" } },
 			});
 
 		it("grows the object on Tab, the sole slot being the last", () => {
@@ -349,7 +348,7 @@ describe("canvasReducer STEP_TEXT_EDIT past the last slot", () => {
 			expect(after.selection).toEqual(
 				selectionOf(["rect-1"], textSlotPartSelection("d")),
 			);
-			expect(readTextEditDraft(after)).toEqual({ kind: "shape", text: "" });
+			expect(readTextEditDraft(after)).toEqual({ text: "" });
 			expect(after.history.past).toHaveLength(1);
 		});
 

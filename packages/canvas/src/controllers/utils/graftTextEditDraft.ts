@@ -1,7 +1,9 @@
-import { isSameRichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+import { isSameRichText } from "@jiscribe/doc/rules/text/rich/richText";
 
+import { applySlotFieldsAlongsideText } from "./applySlotFieldsAlongsideText";
 import { readOpenTextEdit } from "./readOpenTextEdit";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
+import type { TextStyleState } from "../../states/objects/base/TextStyleState";
 import {
 	readRichTextSlot,
 	writeRichTextSlot,
@@ -12,18 +14,24 @@ import type { CanvasControllerState } from "../CanvasTypes";
 /**
  * Grafts the in-progress editor text onto the object being edited, producing the
  * objects map the rendering, editor-placement and menu-anchoring layers read.
- * Geometry derived from text (the record's title band, and every region split
- * that follows it) is computed from the slots, so without this graft it would
- * only move once the edit is committed and would jump at that moment.
+ * Geometry derived from text (the record's title band, a connector label's box,
+ * and every region split that follows it) is computed from the slots, so without
+ * this graft it would only move once the edit is committed and would jump at
+ * that moment.
+ *
+ * The session's slot fields written alongside the text
+ * (`TextEditDraft.slotFieldsAlongsideText`, a connector label's placement while
+ * it is created) are grafted too, whether or not the text has moved yet: they
+ * are where the editor opens, so leaving them out until the first keystroke
+ * would jump it then.
  *
  * Draft only: the result never reaches the committed state (the reducer, hit
- * testing and snapping all stay on `state.objects`), and the write goes
- * through the same {@link writeRichTextSlot} the commit uses, so a rows-holding
- * slot takes the split form rather than the joined body.
+ * testing and snapping all stay on `state.objects`), and the writes go through
+ * the same {@link writeRichTextSlot} and applySlotFieldsAlongsideText the commit
+ * uses, so a rows-holding slot takes the split form rather than the joined body.
  *
  * @param state - The committed objects map with the editing session and the
- *   selection that owns it; no session (or a connector label, whose editor is
- *   already live off its own measurement) grafts nothing
+ *   selection that owns it; no session grafts nothing
  * @param contentResizer - The per-canvas content-resizer registry; the edited
  *   object's type is looked up there, and one absent from it is grafted with its
  *   stored box untouched
@@ -36,24 +44,38 @@ export const graftTextEditDraft = (
 ): Record<string, ObjectState> => {
 	const { objects } = state;
 	const openEdit = readOpenTextEdit(state);
-	if (openEdit?.kind !== "shape") {
+	if (openEdit === null) {
 		return objects;
 	}
-	const { object: target, textSlotId: slotId } = openEdit;
-	if (target.text === undefined) {
-		return objects;
-	}
+	const {
+		object: target,
+		textSlotId: slotId,
+		draft: { text: draftText, slotFieldsAlongsideText },
+	} = openEdit;
 
 	// The draft equals the committed body until the first keystroke (and again
 	// whenever it is typed back), so the identity is kept through both.
-	if (isSameRichText(readRichTextSlot(target.text, slotId), openEdit.text)) {
+	const isTextUnchanged = isSameRichText(
+		readRichTextSlot(target.text, slotId),
+		draftText,
+	);
+	if (isTextUnchanged && slotFieldsAlongsideText === undefined) {
 		return objects;
 	}
 
-	const grafted = {
+	const slotsWithFields = {
+		...target.text,
+		[slotId]: applySlotFieldsAlongsideText(
+			target.text[slotId],
+			slotFieldsAlongsideText,
+		),
+	};
+	const grafted: ObjectState & TextStyleState = {
 		...target,
-		text: writeRichTextSlot(target.text, slotId, openEdit.text),
-	} as ObjectState;
+		text: isTextUnchanged
+			? slotsWithFields
+			: writeRichTextSlot(slotsWithFields, slotId, draftText),
+	};
 
 	const resizeToContent = contentResizer.get(grafted.type);
 	return {

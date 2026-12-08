@@ -1,7 +1,9 @@
-import { isConnectorDrawnOrthogonal } from "@jiscribe/doc/model/objects/connector/isConnectorDrawnOrthogonal";
+import { isConnectorDrawnOrthogonal } from "@jiscribe/doc/rules/connector/isConnectorDrawnOrthogonal";
+import { resolveConnectorEnds } from "@jiscribe/doc/rules/connector/resolveConnectorEnds";
+import { resolveCurvedConnectorSpans } from "@jiscribe/doc/rules/connector/resolveCurvedConnectorPath";
 import { calcPolyBoundingBox, type BoundingBox } from "@jiscribe/geometry";
 
-import { resolveConnectorEnds } from "./resolveConnectorPoints";
+import { readEndpointOwnerShape } from "./resolveConnectorPoints";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import type { ConnectorState } from "../../../../../states/objects/connector/ConnectorState";
 import type { ObjectAnchorRegionRegistry } from "../../../registry/ObjectAnchorRegionRegistry";
@@ -15,7 +17,9 @@ import { calcOrthogonalRouteBound } from "../routing";
  * route between them is bounded instead of chosen. A straight line is boxed
  * exactly; a stored vertex list is boxed with its endpoints, which contains the
  * aligned path (alignVertexPath only slides the end vertices onto coordinates
- * the endpoints or their neighbours already have); a route the router chooses is
+ * the endpoints or their neighbours already have); a curve is boxed with its
+ * control points, which contain it (a Bézier lies inside the hull of its control
+ * points) where the vertices alone do not; a route the router chooses is
  * bounded by calcOrthogonalRouteBound.
  *
  * @param connectorState - The connector to bound; only its endpoints, routing and `points` are read
@@ -35,18 +39,40 @@ export const calcConnectorPathBound = (
 	anchorRegionRegistry: Pick<ObjectAnchorRegionRegistry, "get">,
 	extraConnectPointsRegistry: Pick<ObjectExtraConnectPointsRegistry, "get">,
 ): BoundingBox | null => {
-	const ends = resolveConnectorEnds(
-		connectorState,
+	const sourceShape = readEndpointOwnerShape(
 		sourceObj,
+		outlineRegistry,
+		anchorRegionRegistry,
+		extraConnectPointsRegistry,
+	);
+	const targetShape = readEndpointOwnerShape(
 		targetObj,
 		outlineRegistry,
 		anchorRegionRegistry,
 		extraConnectPointsRegistry,
 	);
+	const ends = resolveConnectorEnds(connectorState, sourceShape, targetShape);
 	if (!ends) {
 		return null;
 	}
 	const waypoints = connectorState.points ?? [];
+	const spans = resolveCurvedConnectorSpans(
+		connectorState,
+		ends,
+		waypoints,
+		sourceShape,
+		targetShape,
+	);
+	if (spans !== null) {
+		return calcPolyBoundingBox(
+			spans.flatMap(({ p0, control1, control2, p3 }) => [
+				p0,
+				control1,
+				control2,
+				p3,
+			]),
+		);
+	}
 	if (isConnectorDrawnOrthogonal(connectorState) && waypoints.length === 0) {
 		return calcOrthogonalRouteBound(
 			ends.source,

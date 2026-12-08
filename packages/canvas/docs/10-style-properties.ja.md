@@ -111,15 +111,18 @@ index signature に入る（値型はエンジンが知らないので `unknown`
 | `features.fill`              | `fill`, `fillOpacity`                                      |
 | `features.stroke`            | `stroke`, `strokeWidth`, `strokeDashType`, `strokeOpacity` |
 | `features.radius`            | `cornerRadius`（格納先は `rx`）                            |
-| `features.arrow`             | `startArrow`, `endArrow`                                   |
+| `features.arrow`             | `startArrow`, `endArrow`, `arrowScale`                     |
 | `features.transform`         | `lockAspectRatio`                                          |
 | `features.text`              | `textStyleTable(features.text)`                            |
+| `features.text: "label"`     | `labelFill`（`labelFillEntry`。object 自身に格納）         |
 | `features.textVerticalBasis` | `textVerticalBasis`                                        |
 
 `textStyleTable(textType)` は、型がテキストについて宣言する唯一のこと —
 そのテキストがどのフィールドを持ちうるか（`textStyleKeysOf`）— からテキスト半分を
-導出する。ソース言語で書かれた本文は自身の構文で強調を表すので、誰も text type で
-分岐し直すことなくそれらの intent から外れる:
+導出する。ソース言語で書かれた本文は自身の構文で強調を表し、文字から箱を決めるラベル
+（`"label"` / `"innerLabel"`）とコネクタのラベル（`"pathLabel"`）は文字のブロックを動かす余白を
+持たないので、誰も text type で分岐し直すことなくそれぞれの intent
+（強調・`verticalAlign`）から外れる:
 
 | 受け付けるフィールド | 入るエントリ                                   |
 | -------------------- | ---------------------------------------------- |
@@ -154,11 +157,13 @@ index signature に入る（値型はエンジンが知らないので `unknown`
 どのスロットに当たるかは型ではなく、選ばれた part kind の答え。`resolveTextSlotIds(object, pick, ctx)`
 が pick の kind に `textSlotIds`（`ObjectPartKindDefinition`）を問う — テキストスロットの pick なら
 選んだスロット、表の行の pick ならその行のセル。何も選んでいないとき、また宣言の無い kind
-（vertex）の pick では object が持つ全スロット — これが「何も選ばずに文字スタイルを書くと
-図形全体に当たる」の正体。
+（vertex）の pick では、型の `"textSlot"` の種別が `list` で挙げる全スロット — これが「何も選ばずに
+文字スタイルを書くと図形全体に当たる」の正体。コネクタのラベルの種別は、ラベルが空のあいだ
+何も挙げないので、文字の intent はそこで `none` と答え、何も書かない。文字を持つのにその種別が
+登録されていない型は throw する。
 
-ネストへの書き込みは既存の親に merge し、**親を捏造しない**。ラベルの無いコネクターは
-`label.*` の書きを一切受けない（色を押したらラベルが生える、にはならない）。
+ネストへの書き込みは既存の親に merge し、**親を捏造しない**。親を持たないオブジェクトは
+その書きを一切受けない（色を押したら親が生える、にはならない）。
 
 ## 選択の解釈は 1 箇所
 
@@ -193,8 +198,9 @@ index signature に入る（値型はエンジンが知らないので `unknown`
 `StyleContext.textEditRange` が運ぶのはオフセットだけ。
 
 「選ばれた範囲がそもそもスタイルを当てる範囲か」も `readOpenTextEditForStyle` が持つ。
-崩れた（または未報告の）選択は範囲ではなく、ソース言語の本文の範囲も範囲ではない —
-その一部に run を載せても保存時に落ちて描かれないので、スロット全体への書きになる。
+崩れた（または未報告の）選択は範囲ではなく、平文だけを持つ文字（`isPlainText`。ソース言語の
+本文）の範囲も範囲ではない — その一部に run を載せても保存時に落ちて描かれない
+ので、スロット全体への書きになる。
 
 ## 輸送の境界
 
@@ -273,9 +279,9 @@ DOM から名前と文字列を受け取って読み、React 経路（`STYLE_INT
 
 スライダーのドラッグは pointermove フレームごとに適用されるので、歩き手は #213 の
 `createCowObjects` ビューへ書く（全オブジェクトの map 展開ではなく変更数のオーダー）。
-materialize は従来どおりの分担で、ジェスチャー経路は `handleGesture` のイベント末尾の
-関門で平らにし、`handleGesture` を通らない `STYLE_INTENT` 経路は書き込みの
-直後に平らにする。
+ビューを平らにするのは確定（[状態更新フロー](./06-state-update-flow.ja.md) の
+「確定（settling）」）で、ジェスチャー経路も `STYLE_INTENT` 経路も同じ。ドラッグが開いている間の
+確定していないフレームとプレビューだけは平らにせず、ドラッグが続きを書くビューのまま残す。
 
 ## 型が宣言するもの
 
@@ -295,14 +301,17 @@ export const CONTAINER_STYLE_ENTRIES = {
 （セルに `fill` を持つ表）が必要としているのはそれである。語彙が持たない kind は
 その型だけのスタイルで、宣言の存在が gate そのもの。誰も宣言していない名前は何にも
 当たらない（fail-closed）。宣言された名前は選択のうち宣言している object
-— 選択グループの子孫も含む — にだけ当たる。名前のドットは書き込み path
-（`label.fill` は `connector.label` へ merge）。
+— 選択グループの子孫も含む — にだけ当たる。名前だけを渡したエントリでは、名前のドットが書き込み path
+（`declaredFieldEntry("badge.fill", …)` はオブジェクトの `badge` へ merge）。コネクターの
+`label.*` は path を別に名指し、ラベルのスロットへ書く（`["text", "label", "fill"]`。`connectorStyleTable`）。
+コネクターは `textContent` も差し替え、空文字を書くと Delete と同じくラベルを取り去る。
 
 宣言するエントリは必ず自分が書くフィールドを述べる（`fields`。`declaredFieldEntry` は path の
 根から埋める。Doc に保存するものを何も書かないなら `[]`）。述べないエントリは登録時に
 拒否し、`DeclaredStyleTable` がコンパイル時にも必須にする。**加えて、その型の Doc が
 持てないフィールドを書くエントリも登録時に拒否する**。持てる名前は
-`extraKeys` と `features` が示すもの（`collectStyleKeys` と `text`）。この検査が無いと、
+`extraKeys` と `features` が示すもの（`collectStyleKeys` と、文字の種別が `"pathLabel"` でなければ `text`。
+`"pathLabel"` の文字は型自身の `label` が持つ）。この検査が無いと、
 エントリは mapper が Doc へ戻すときに落とす state を書けてしまい、保存するまで誰も
 気づかない。
 

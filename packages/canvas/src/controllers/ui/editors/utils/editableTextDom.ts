@@ -1,17 +1,16 @@
 import { isObject } from "@jiscribe/basic-validators";
 import type { InlineTextStyle } from "@jiscribe/doc/model/objects/types/text/InlineTextStyle";
-import {
-	hasValidInlineTextStyle,
-	pickDefinedInlineTextStyle,
-} from "@jiscribe/doc/model/objects/types/text/InlineTextStyle";
+import { hasValidInlineTextStyle } from "@jiscribe/doc/model/objects/types/text/InlineTextStyle";
 import type {
 	RichText,
 	TextRun,
 } from "@jiscribe/doc/model/objects/types/text/RichText";
 import {
 	normalizeRichText,
-	richTextToPlain,
-} from "@jiscribe/doc/model/objects/types/text/RichText";
+	richTextEndsWithNewline,
+	isEmptyRichText,
+} from "@jiscribe/doc/rules/text/rich/richText";
+import { pickDefinedInlineTextStyle } from "@jiscribe/doc/rules/text/style/pickDefinedInlineTextStyle";
 
 import { resolveAutoColor } from "../../../../rendering/objects/utils/resolveAutoColor";
 
@@ -91,7 +90,10 @@ const applyRunStyle = (span: HTMLElement, run: TextRun): void => {
  * A body whose last line is empty gets a trailing `<br>`: the line break that ends
  * the text has no line box of its own, and without one the caret cannot be put on
  * that last line at all. Chrome keeps the same padding on its own while editing,
- * which is why {@link readEditableText} drops one trailing break again.
+ * which is why {@link readEditableText} drops one trailing break again. In the run
+ * form the `<br>` goes inside the last run's span, where the display side puts it
+ * too (RichTextContent) and where Enter at the end of that run leaves the line it
+ * opens, so the empty line is drawn at that run's size.
  *
  * @param surface - The editable div; its children are replaced wholesale, so any
  *   selection inside it is lost and the caller has to restore it
@@ -104,6 +106,7 @@ export const renderEditableRichText = (
 ): void => {
 	const ownerDocument = surface.ownerDocument;
 	const children: Node[] = [];
+	let lastSpan: HTMLElement | undefined;
 	if (typeof text === "string") {
 		if (text !== "") {
 			children.push(ownerDocument.createTextNode(text));
@@ -118,11 +121,16 @@ export const renderEditableRichText = (
 			applyRunStyle(span, run);
 			span.textContent = run.text;
 			children.push(span);
+			lastSpan = span;
 		}
 	}
-	const plain = richTextToPlain(text);
-	if (plain === "" || plain.endsWith("\n")) {
-		children.push(ownerDocument.createElement("br"));
+	if (isEmptyRichText(text) || richTextEndsWithNewline(text)) {
+		const padding = ownerDocument.createElement("br");
+		if (lastSpan === undefined) {
+			children.push(padding);
+		} else {
+			lastSpan.append(padding);
+		}
 	}
 	surface.replaceChildren(...children);
 };
@@ -323,6 +331,78 @@ export const hasUnexpectedMarkup = (surface: HTMLElement): boolean =>
 			element.tagName !== "BR" &&
 			!(element.tagName === "SPAN" && element.hasAttribute(RUN_ATTRIBUTE_NAME)),
 	);
+
+/**
+ * Marks a run span left holding only a `<br>`, its characters deleted. The span
+ * still carries the run's size, but no character of the text is drawn in it, so
+ * the editor draws it at the surface's own font (EditableTextSurface).
+ */
+export const EMPTIED_RUN_ATTRIBUTE_NAME = "data-emptied-run";
+
+/**
+ * Marks the run span holding the newline that opens the empty last line when the
+ * padding break sits outside it. The editor puts a zero-width character after the
+ * span's text (EditableTextSurface), which lands on that empty line and gives it
+ * the run's size.
+ */
+export const OPENS_LAST_LINE_ATTRIBUTE_NAME = "data-opens-last-line";
+
+/** The run span a node is drawn inside, or null for one outside every span. */
+const findRunSpan = (surface: HTMLElement, node: Node): Element | null => {
+	const element =
+		node.nodeType === Node.ELEMENT_NODE
+			? (node as Element)
+			: node.parentElement;
+	const span = element?.closest(`span[${RUN_ATTRIBUTE_NAME}]`) ?? null;
+	return span !== null && surface.contains(span) ? span : null;
+};
+
+/**
+ * Keeps an empty last line drawn at the size of the run holding the newline that
+ * opens it — the size the box is measured at (layoutVisualLines) and the display
+ * draws it at (RichTextContent). renderEditableRichText builds that shape, but
+ * Chrome's own edits move the padding break: a delete inside the last run leaves
+ * its span around the `<br>` with no character left, and a delete after a run
+ * ending in a newline puts the `<br>` outside that run. Both are corrected with
+ * attributes rather than by rebuilding the surface, which would drop the
+ * browser's undo history.
+ *
+ * @param surface - The editable div, in whatever shape the browser left it; only
+ *   the marker attributes of its run spans are changed
+ */
+export const syncTrailingLineMarkers = (surface: HTMLElement): void => {
+	const units = collectUnits(surface);
+	const padding = units[units.length - 1];
+	let opensLastLine: Element | null = null;
+	if (padding?.kind === "break" && padding.node.nodeName === "BR") {
+		const lastCharacter = units
+			.slice(0, -1)
+			.findLast((unit) => unit.length > 0);
+		const endsWithNewline =
+			lastCharacter !== undefined &&
+			(lastCharacter.kind === "break" ||
+				(lastCharacter.node as Text).data.endsWith("\n"));
+		if (endsWithNewline) {
+			const newlineSpan = findRunSpan(surface, lastCharacter.node);
+			if (newlineSpan !== findRunSpan(surface, padding.node)) {
+				opensLastLine = newlineSpan;
+			}
+		}
+	}
+	// Array.from: see collectUnits on NodeList iteration in the VSCode extension.
+	for (const span of Array.from(
+		surface.querySelectorAll(`span[${RUN_ATTRIBUTE_NAME}]`),
+	)) {
+		span.toggleAttribute(
+			EMPTIED_RUN_ATTRIBUTE_NAME,
+			span.textContent === "" && span.querySelector("br") !== null,
+		);
+		span.toggleAttribute(
+			OPENS_LAST_LINE_ATTRIBUTE_NAME,
+			span === opensLastLine,
+		);
+	}
+};
 
 /** What the surface has selected, in the offsets of {@link readEditableText}. */
 export type EditableSelection = {

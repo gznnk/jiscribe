@@ -13,6 +13,1178 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-08
+
+### Security
+
+- **DOMPurify is now 3.5.1.** The advisories fixed there
+  (GHSA-qm7q-q8h9-jg8q, GHSA-hrxw-jjj6-2g2j) concern `SAFE_FOR_TEMPLATES`,
+  which neither `@jiscribe/canvas` nor `@jiscribe/markdown` turns on, so no
+  drawing was exposed; the bump keeps the shipped version off the advisory list.
+
+### Added
+
+- **`isEmptyRichText` from `@jiscribe/doc`.** Whether a `RichText` holds no
+  character (`""`, `[]`, or runs whose texts are all empty) without building the
+  flattened string; a lone `"\n"` is not empty.
+- **`routeConnectors`: redraw the connectors without moving a shape.** The
+  doc-op (`DocOps.routeConnectors`, the ai-tools `route_connectors`) gives each
+  connector between two shapes the sides and the right-angled route that go
+  around every other shape, the caption hung below a `"label"` type and a
+  container's title band, running flush along none of their edges, paying for
+  running within its margin (`EDGE_ROUTE_MARGIN`) of them or of a container's
+  frame (the nearer, the dearer) and crossing and running along the other routes
+  drawn in the same call as little as it can; the corners are written as `points` and
+  `routing` is dropped. It runs once: a shape moved
+  afterwards is not followed. Omitted ids redraw every connector; named shapes
+  (a group or a container shape standing for its contents) redraw the
+  connectors among them. An end on a container shape sits on
+  the container's side and leaves outward (the new `RoutableNode.isHollow` of
+  `@jiscribe/layout`). Two connectors between facing shapes run straight side
+  by side where the gap between the shapes is clear. A self loop, an end that
+  is free or on a rotated or flipped shape, a connector between a container
+  shape and a shape standing in it, an end on a declared connect point, ends
+  whose boxes overlap and a connector no
+  way is found for are left as they are and reported by reason
+  (`ConnectorRouteKeptReasons`). A connector leaving
+  through its own end's caption is moved to just beneath that shape, as
+  `layoutObjects` does. The routing itself is `routeEdgesAroundNodes`
+  (`@jiscribe/layout`): edge by edge in the order given, an A* search over an
+  orthogonal visibility graph run from the obstacles' corners, their margins and
+  the ends' stubs, first close around the two ends and further out only when
+  no route is found there; once every edge has a route, each one that a later
+  route runs along or crosses is taken back and found again against all the
+  others, up to twice, so an early edge gives way where a later one needed the
+  room. An end's stub runs to the middle of a channel between its side and
+  what faces it (up to four margins wide), so the lines between two columns of
+  boxes bend down the middle. A route between two boxes inside one border stays
+  inside the innermost such border where it finds a way there, and a run within
+  a third of the margin of a box costs much more (`ROUTE_COSTS.hugWeight`). Then
+  the routes running together are spread `GAP_LANE_SPACING` apart (less in a
+  tight channel, and a pair that has no room to part at all is left as it
+  stands) in an order that keeps them from crossing
+  where they need not, which can bring a run within half that of a shape,
+  caption or frame, but never nearer than it already was. A route's first and
+  last segments are spread too, each end sliding along its side within the
+  stretch a layered layout fans a side's ends over (`EDGE_ANCHOR_FAN_RANGE`), so
+  the ends sharing a side stand up to `EDGE_END_SPACING` apart (closer on a side
+  too short for that, before any run is drawn closer); an end that slides gets
+  its `t` rewritten. A jog, however long, is then straightened out where one of
+  the segments either side of it can move onto the other's line without coming
+  within `GAP_LANE_SPACING` of a shape, frame or other run, unless already
+  nearer, or crossing more lines. Last, a connector's label is moved
+  (`position` and `offset`) to where it covers as little of any shape, and as few
+  of the other labels and of the lines redrawn in the same call, as it can: an
+  edge given a `label` box (`RoutableEdge.label`) comes back with `labelPosition`
+  and `labelOffset` (`RoutedEdge`).
+  `doRectsOverlap` (`@jiscribe/geometry`) tells whether two rects share area.
+
+- **`features.text: "label"`: a body drawn as a caption sized from its own
+  text.** A type whose drawing fills its box, or that places its label off the
+  box itself, declares it. By default the caption is centred under the box, 4px
+  below it, by `calcLabelTextRegion` / `calcLabelTextVisualBounds` /
+  `calcLabelTextBoxSize` (`@jiscribe/doc`, with `LABEL_TEXT_GAP`), measured with
+  the type's own text defaults, so a headless reader and the canvas place it
+  alike. A type placing it elsewhere declares a `"textSlot"` part kind and
+  `visualBounds` together on its UI definition (`createFrameObjectDefinition`'s
+  `textRegion` and `visualBounds`), and the core registers them in place of its
+  own. The doc declares no `textRegion`: `resolveDocDefinitions` and
+  `applyObjectDefinition` refuse one on a `"label"` type, along with
+  `textVerticalBasis` and a geometry other than `"rect"`, and
+  `applyObjectDefinition` refuses a `"textSlot"` kind or `visualBounds` declared
+  without the other, or a kind with no `region` / `regions`;
+  `createFrameObjectDefinition` refuses a `textRegion` or `visualBounds` passed
+  alone. Its doc takes the `"body"` typography less `verticalAlign`
+  (`LabelTextStyleDoc`, `textStyleKeysOf("label")`); `LABEL_TEXT_STYLE_DEFAULTS`
+  is the creation typography to spread into its defaults. The fifteen shapes
+  whose label is sized from its own text and stands off their drawing are
+  `"label"` types now: actor, server, package, envelope, queue, gear and lock
+  (general), extract and cross (flowchart), brace, bracket and bracketWithStem
+  (annotation), and awsIcon, azureIcon and gcpIcon.
+- **`features.text: "innerLabel"`: a caption sized from its own text that the
+  shape places on itself.** It is a `"label"` caption in every rule above —
+  one body, no `verticalAlign` or `textVerticalBasis`, geometry `"rect"`, no
+  doc `textRegion` — but has no default place and no `labelFill`: its UI
+  definition always declares a `"textSlot"` part kind and `visualBounds`
+  (`createFrameObjectDefinition`'s `textRegion` and `visualBounds`), and
+  `applyObjectDefinition` and `createFrameObjectDefinition` refuse it with
+  either missing. Its doc is `InnerLabelTextStyleDoc` (`@jiscribe/doc`), the
+  form `LabelTextStyleDoc` now extends with `labelFill`. awsGroup, whose title
+  sits inside the frame on its own fill, is the one shipped `"innerLabel"`
+  type. `isCaptionText` (true for both) and `hasLabelFill` (`"label"` alone),
+  from `@jiscribe/doc`, are the two questions the core asks of a text type.
+- **`labelFill`: the background of a `"label"` caption.** The caption is drawn
+  over a box painted in `labelFill`, which `set_style` / `add_objects`, the
+  ObjectMenu and the properties sidebar (a `label-style` section, built-in item
+  `labelBackgroundColor`) set; omitted or `"auto"` knocks out what lies behind
+  in the page's color, with the fill of any frame it lies on painted over it
+  (`labelBackdrop`, below), the way a connector's label does. The field is
+  `LABEL_TEXT_KEYS` (`@jiscribe/doc`), held by a `"label"` type alone; on any
+  other type, a connector included, `setStyle` reports it as not taken. A
+  component written without `createFrameObject` draws the box itself with
+  `LabelTextFill` (`@jiscribe/canvas/unstable`, and so `@jiscribe/canvas-sdk`),
+  passing the shape's id as its required `ownerId`, under which an `"auto"`
+  caption finds the frames it lies on.
+- **`labelBackdrop`: a frame's fill under the `"auto"` labels lying on it.**
+  `ObjectTypeDefinition` takes `labelBackdrop`, returning the regions a frame
+  paints, bottom first (`ObjectLabelBackdropRegion`, from `@jiscribe/canvas`: a
+  rect in the shape's local coordinates, a resolved color and an opacity); it is
+  handed the body fill the core resolved (`fillColor` / `fillAlpha`, as
+  `createFrameObject` draws it), and `createFrameObjectDefinition` passes it
+  through. An `"auto"` caption background or connector label `fill` lying on such
+  a frame is painted in the page's color and then, over the whole box, in each
+  region the center of the label's box lies in (its edge included), so the label
+  blends into a filled container or awsGroup instead of standing out as a
+  page-colored box. A label straddling a frame's edge takes the frame's fill
+  when its center is inside, and the page's color alone when it is outside.
+  Only the frames drawn before the label count, rotated or flipped ones by the
+  same rule. It is worked out again whenever the drawing changes, each frame of
+  a drag included, so a label follows a frame or a shape as it is dragged; an
+  export of a subset counts only the frames in it. container and awsGroup
+  declare one; a filled rectangle is no backdrop. A connector label being
+  edited is painted the same way, judged at the anchor the editor sits on, an
+  empty one being created included; the box follows the text as typed.
+- **`@jiscribe/geometry` exports `isPointInBoundingBox`**, whether a point lies
+  inside a box or on its edge, `false` for an inverted box or a `NaN`
+  coordinate.
+- **A type can measure the text body it draws itself.** `ObjectTypeDefinition`
+  takes `textMeasurer` (`ObjectTextMeasurer`, returning an
+  `ObjectTextMeasurement`), which `CanvasHandle.measure.textSlot` calls in place
+  of the plain-text layout; core still adds the region and the overflow verdict.
+  `measureTextOverlayContent` (`@jiscribe/canvas/unstable`, and so
+  `@jiscribe/canvas-sdk`) lays content out in a `TextOverlayFrame` off screen and
+  returns its size, the building block for one. The markdown card declares one,
+  so `measure.textSlot` on it now measures the body as it is drawn — headings at
+  their larger size, block margins, tables — and reports a card the rendering
+  overflows as `isOverflowing: true` where the plain-text layout said it fit.
+  The ai-tools `measure_text` result says so too ("laid out as HTML blocks (no
+  line count)") and carries the numbers as `AiCanvasOpOutcome.textMeasurement`,
+  for a host to judge; while the page's fonts are still loading it measures
+  once more after `document.fonts.ready`, so a heading is not measured in its
+  fallback face.
+- **A type can settle values it derives from other objects.**
+  `ObjectTypeDefinition` takes `settleSteps`: steps the reducer runs after every
+  transition that edits, drag frames included, kind by kind in the order
+  `SETTLE_KINDS` holds (`structure`, `content`, `frame`, `dependents`, `view`).
+  The step's types — `SettleStep`, `SettleKind`, `SettleContext` — and
+  `SETTLE_KINDS` are on `@jiscribe/canvas/unstable` (and so
+  `@jiscribe/canvas-sdk`). A step naming another kind throws when the canvas is
+  built. Core's own settling now runs on the same steps: the content-sized
+  boxes and the selection are core's, the connector's vertices are the
+  built-in connector's step, and the frames of groups are the built-in group's. `CanvasRegistries` gains `settleStep`, the
+  registry the steps are kept in. Loading a document and an external sync are
+  not settled, as before.
+- **`diagnoseDoc` takes measurements of the bodies it cannot measure itself.**
+  `diagnoseDoc(doc, { measuredSourceText })` (`@jiscribe/doc-tools`) judges a
+  `"source"` body (the markdown card) from a `MeasuredSourceText` a browser
+  took, reporting an overflow as an error on the object and leaving a measured
+  body out of the "not checked" warning; `listSourceTextObjects(doc)` lists the
+  objects such a caller has to measure, and `resolveContentBox` reports
+  `isSourceText` on a `region`, so a tool can tell a plain-text lower bound
+  from a verdict (`formatSourceTextMeasureNote` is the sentence that says so,
+  shared by `jiscribe measure` and the MCP server). The MCP server's
+  `diagnose_canvas` is the first caller (see its changelog).
+- **`diagnoseDoc` reports three more things a reader cannot see as written**,
+  and `jiscribe diagnose` with it. An `svg` that references an internal id an
+  earlier `svg` also defines is a warning, all markup sharing one page. A Japanese line-start prohibition is
+  now looked for in text nothing wraps too — a `text` in its label layout and a
+  label drawn outside its shape — at the breaks the author typed. And a font
+  stack naming no family the canvas ships (or none installed) is one
+  document-wide warning, since text in it is measured by estimate.
+- **`@jiscribe/doc-tools/file` exports `diagnoseImageSources`**, which checks
+  the file each `image` `src` names against the `.jis` file's directory: a
+  missing file, a `src` no host accepts or an extension no host serves is an
+  error (the canvas draws a placeholder), and a link leading out of the
+  directory is a warning (the MCP viewer refuses it, other hosts follow it).
+  `jiscribe diagnose` runs it; `validate` does not. `isInsideRoot`, the
+  containment test the MCP host already used, moves here with it.
+- **Automatic layout for graphs.** `docOps.layoutObjects` (and the `layout_objects`
+  AI tool over it) arranges objects as a layered graph the way a flowchart renderer
+  does: the connectors between them decide the layers, each layer is ordered to
+  reduce crossings, and every connector between two placed objects is re-anchored
+  onto the facing sides (straight on the column it travels in where that crosses
+  the side, at the midpoint when it is the side's only connector, fanned out
+  along a side several of them share; one between neighbouring ranks whose sides
+  are both shared runs on a single straight column where both sides have room for
+  it) and given
+  a right-angled route around the objects between them, on a lane of its own where
+  it overlaps another route crossing the same gap sideways; two connectors joining
+  the same pair run side by side, and the ends sharing a side sit in the order their
+  lines are headed, opened to arrowhead width where they would touch; a labelled connector gets room for its label, which
+  moves onto a stretch of the line that holds it clear of every corner and of the
+  boxes it joins (beside the line when none does). A route leaves a box straight
+  for at least a stub's length before it first bends, and a gap too narrow for the
+  routes crossing it is widened. A group, and a shape whose type declares the new
+  `ObjectDocDefinition.layoutContainer` hook (`container`, `awsGroup`), is a container:
+  what lies inside it is laid out inside it, the container is resized around them,
+  and the title band the hook answers for it (the container's own `headerHeight`)
+  is kept clear below its top edge; a connector
+  with an end on a container shape is redrawn between the facing sides afterwards;
+  one holding nothing is placed as a box of its own. An end on a connect point the
+  owner's type declares (an ER entity's column) stays where it is, with that
+  connector's route left to the engine, as is a self loop's. A `"label"` shape's
+  caption is laid out as part of it (`LayoutGraphNode.visualMargin`, which
+  `calcLabelTextLayoutMargin` measures): its neighbours, the border of the
+  container around it and the other routes keep clear of it, the boxes of a rank
+  stay lined up on their centres, and a connector leaving or entering through it
+  runs straight through it before it first bends, with no label put there. Such a
+  connector is moved to just beneath the shape in the stacking order (within its
+  own parent, beneath the group holding the shape), so the caption reads over it;
+  `LayoutObjectsResult.restackedConnectorIds` lists them. The layout reads the
+  connectors in the stacking order of the shapes they join (source, then target,
+  then the connector itself; `sortEdgesByEndOrder`), so restacking leaves a second
+  run nothing to change. A spacing below 0 or a
+  direction outside `LayoutDirections` is refused before anything moves. Direction (`TB` /
+  `LR` / `BT` / `RL`) and the two gaps are parameters; omitting ids lays out the
+  whole canvas, and the top-left corner of the objects' boxes stays where it was (a
+  caption may reach past it). The algorithm is dagre's,
+  wrapped in the new headless `@jiscribe/layout` package.
+- **Automatic layout from the canvas.** Two new commands, `layoutTopToBottom` and
+  `layoutLeftToRight`, run the same layout from a new
+  Tidy up section of the properties sidebar, which follows the Canvas section with
+  nothing selected and the Arrange section for a selection; its heading is the new
+  message `propertyPanelSectionTidyUp`, and a host whose `commands` leave out both
+  directions and `routeConnectors` gets no such section. With a selection, the
+  selected objects are arranged as one graph, and a selected container shape
+  brings what lies inside it along; with nothing selected, each part of the
+  drawing joined by lines is arranged in place and a part with no line is left
+  alone. One run is one undo step, the restacking
+  of the connectors under a caption included, and a second run that changes
+  nothing records nothing. `@jiscribe/layout` now also exports the
+  pure steps the doc op and the canvas share: `resolvePlacements` (which objects
+  are nodes and which are containers), `splitLayoutGraph` (connected parts),
+  `isRectInside`, `calcFacingSides` and `createTakenEnds`.
+- **Redraw the lines only, from the canvas.** A new command, `routeConnectors`,
+  runs the doc-op `routeConnectors` from the properties sidebar (a row of its own
+  after auto layout, in the Tidy up section). What it
+  redraws is what the op's `ids` means: every connector with nothing selected; a
+  selected connector, or the connectors joining the shapes the selection stands
+  for. Shapes do not
+  move, hand-shaped routes and moved labels in scope are redrawn, one run is one
+  undo step, and a run that changes nothing records nothing. A command, a
+  plugin's included, may now declare `busyLabel`: a press from any entry paints
+  a small indicator with that text at the top centre of the canvas before the
+  run blocks the main thread, fading in after 300 ms so a quick run shows
+  nothing, its ring turning through the block. The redraw declares one,
+  "Redrawing lines…". The Japanese label of the Arrange section is
+  「重なりとグループ」 instead of 「重ね順」.
+- **A stencil bar floats over the canvas.** `<Canvas stencilBar>` draws a
+  column of buttons over the viewport's left edge, centred top to bottom below
+  the top-left pill and scrolling when the room there is shorter, over the
+  canvas rather than shrinking it. It shows while the chrome is collapsed and
+  hides while it is expanded, the shape library then holding the shapes. It pins
+  presets (`presetIds`, default `DEFAULT_STENCIL_BAR_PRESET_IDS`, core's
+  basic primitives) that click to draw and drag to place as the top bar's do,
+  then an "Other shapes" button that opens a popover to the right of the bar,
+  as tall as the room below the pill, listing every shape in the shape library,
+  with the sidebar's search and sections.
+  Choosing a shape, Escape, a press outside it and expanding the chrome close
+  it. Its sections fold together with the sidebar's, so a fold there reaches
+  `onSidebarsChange` too. `show: false` removes it. `@jiscribe/standard-shapes` exports
+  `standardStencilBarPresetIds` for it.
+- **The canvas chrome has two forms, collapsed and expanded.** Collapsed, the
+  full-width top bar gives its row back to the canvas and splits into two pills
+  floating over the canvas's top corners along the same sides, in the stencil
+  bar's look; shortcut help is hidden (`?` still opens it); the stencil
+  bar and the floating ObjectMenu show, and no sidebar does. Expanded, the
+  full-width bar is back with whichever sidebars are open, and neither the
+  stencil bar nor the ObjectMenu shows — with both sidebars closed too. The form
+  is state of its own, not read off the sidebars, so closing both sidebars
+  does not collapse it. The drawing stays put on screen as the canvas area's
+  top edge moves. The new `ToolbarSection.collapsedAlign` (`"start"` / `"end"` /
+  `"hidden"`, omitted = the section's `align`) overrides a section's pill;
+  within a pill sections keep their array order, exactly one divider separates
+  neighbours, and an empty pill is not drawn. A host listing its own sections
+  sets `collapsedAlign: "hidden"` on those that only matter while editing (a
+  settings menu, say).
+- **One switch collapses and expands the chrome.** The `sidebarsToggle`
+  toolbar item runs the new `toggleSidebars` command, the only way to
+  collapse, and shows pressed while expanded. Expanding brings back the
+  sidebars the user left open, or opens both when that was neither.
+  `DEFAULT_TOOLBAR_SIDEBARS_SECTION` places it at the far right.
+  `toggleStencilLibrary` / `togglePropertyPanel` and a sidebar's own close
+  button move that sidebar alone within the expanded form; pressed while
+  collapsed (a host keeping one in the pills), a sidebar toggle expands with
+  its own sidebar alone open.
+- **Each sidebar has its own toggle beside the switch.** The new
+  `DEFAULT_TOOLBAR_PER_SIDEBAR_TOGGLES_SECTION` holds the shape library and
+  properties toggles (each pressed while its own panel is shown), and
+  `DEFAULT_TOOLBAR_SECTIONS` and `standardToolbarSections` place it just before
+  the switch. It is hidden while the chrome is collapsed, where the switch
+  alone expands it. A host
+  composing the default sections itself adds it before
+  `DEFAULT_TOOLBAR_SIDEBARS_SECTION` to match.
+
+- **The chrome's form is saved and restored with the sidebars.**
+  `CanvasSidebarsState` (the `onSidebarsChange` payload) carries `isExpanded`,
+  and `CanvasInitialSidebars` (`initialConfig.sidebars`) takes it; omitted, the
+  canvas mounts collapsed. A sidebar's `left` / `right` `isOpen` now means open
+  within the expanded form, and is kept while collapsed. Restoring the
+  expanded form does not move the camera.
+- **A canvas declaring no shape library gets a default one.** With
+  `stencilLibrary` omitted, the library sidebar shows one section, headed by
+  the new `messages.stencilLibraryAllShapes` ("All shapes" / "すべての図形"),
+  listing the first few dozen registered presets in registration order; the
+  section's search reaches every registered preset, icon sets included. A host
+  applying an icon set still declares its own sections to get them grouped. The library toggle and
+  the switch work the same with or without a declared library.
+- **A connector's label is placed as it is drawn.** `ConnectParams` (`connect` /
+  `connectMany` in `@jiscribe/doc`) takes `labelPosition` and `labelOffset`,
+  and so does a `jiscribe op <file> connect_many` entry, so placing the label
+  no longer takes a second `update_connectors`. Either one without non-empty
+  `label` text is refused.
+- For plugin authors: `ObjectDocDefinition.autoHeightPaddingEm` (also taken by
+  `createFrameObjectDoc`) sets the room a type's derived height leaves above
+  and below its text, in multiples of the body's font size, where it was
+  0.75em for every type. Omitted, it stays 0.75em.
+  The canvas, the doc ops and `diagnoseDoc` all derive with it; documents do
+  not carry it.
+- **A shape library section can open its whole category.** The new
+  `StencilCategory.browseGroups` (`StencilCategoryBrowseGroup[]`: `id`, `label`,
+  `presetIds`) lists everything a category holds, in sections. A section
+  declaring it shows **Show all ›** under its grid, in place of **Find more
+  shapes**, in the sidebar and the Other shapes popover alike. It opens a view of
+  that category alone: a back button, the search box, now matching that category
+  only, and the groups as collapsible sections, the first one open. The groups
+  are drawn a batch at a time as the list scrolls. Using a shape there
+  works as anywhere in the library. The toolbar flyout ignores the field. Two
+  groups sharing an `id`, or one group naming a preset twice, throw on
+  resolution; unregistered ids are dropped, and a group left empty is not
+  shown. `CanvasMessages` gains `stencilLibraryShowAll` and
+  `stencilLibraryBack`. `awsStencilCategory` declares 25 groups, one per AWS
+  category ordered for architecture diagrams, holding all 781 icons;
+  `lucideIconStencilCategory` declares 42 groups, one per Lucide category
+  ordered for diagrams, holding all 1767 icons; an icon in several categories
+  is listed in each.
+- **`TextOverlayFrame` takes `exportAs`.** `"html"` keeps the box's rendered
+  HTML in the PNG export instead of converting it to `<text>`; the SVG export
+  still writes plain `<text>`, since a viewer such as GitHub strips
+  foreignObject. The default `"text"` is what every box did before. The
+  markdown card passes `"html"`.
+- **canvas-sdk carries a kit for icon sets shipped as generated data.**
+  `createIconSetCatalog` (`@jiscribe/canvas-sdk/doc`) closes one set's name
+  tables into its lookup: resolution through aliases, mechanical shorthands and
+  spelling variants, suggestions, the library search, the "show all" sections
+  and the `icon` validator. On the drawing side, `createIconSetObject`,
+  `createIconSetStencils` and `createIconSetStencilCategory` build the shape's
+  component, its presets and its stencil category from that lookup and the
+  generated drawings. `IconSetArt` suffixes the ids a drawing defines per
+  instance, so the same icon drawn twice never puts one id in the document
+  twice. `@jiscribe/canvas-sdk/icon-set-generator` is the set-independent half
+  of a generator: it converts an SVG on allow-lists and fails on anything not
+  on them, and writes the catalog and the drawings as two modules.
+- **Azure architecture diagrams: `@jiscribe/plugin-azure-shapes`.** The new
+  `azureIcon` draws any of the 636 Microsoft Azure Architecture Icons (V24),
+  and Microsoft Entra ID (`entra-id`, also `entra` / `aad`) from the Microsoft
+  Entra architecture icons (Oct 2023), which the Azure package does not carry,
+  all redistributed unmodified under Microsoft's icon terms (the plugin's
+  `LICENSE-ICONS.md`). It is built the way `awsIcon` is — a labelled,
+  connectable node whose label hangs under the box, with no stroke or fill — and
+  `icon` takes a flat kebab-case name (`virtual-machine`, `azure-cosmos-db`), the
+  short names diagrams use (`vm`, `aks`, `vnet`, `kv`) and the name with
+  `azure-` / `microsoft-` dropped (`cosmos-db`). `azureStencilCategory` lays out
+  a palette of 54 icons labelled with the products' official names, searches the
+  whole set and browses it in 25 sections. `@jiscribe/standard-shapes` now
+  carries twelve plugins: `standardPlugins`, `standardDocPlugins` and
+  `standardStencilLibrarySections` include it, so every host — the editors, the
+  VSCode extension, the MCP viewer, the CLI — draws Azure icons. There is no
+  Azure frame shape; the container plugin's frames serve.
+- **An arrowhead's size can be set apart from the line width.** Polyline and
+  connector take `arrowScale` (0.2 to 4, omitted = 1, both ends alike), and each
+  head is drawn `9 × strokeWidth × arrowScale` px with its outline kept at the
+  stroke width down to 0.5 and thinning with the head below it; the line still
+  stops at the scaled head's base. The property panel's Arrows section gains a
+  size row in percent (20–400%), `set_style`, `connect_many` and
+  `update_connectors` take it, and `docOps.connect` / `updateConnector` refuse a value outside the range
+  before writing. `@jiscribe/doc` exports `ARROW_SCALE_MIN`, `ARROW_SCALE_MAX`,
+  `DEFAULT_ARROW_SCALE` and `ARROW_OUTLINE_THINNING_SCALE`; `CanvasMessages` gains `propertyPanelRowArrowScale`
+  and `menuArrowScale`.
+- **Google Cloud architecture diagrams: `@jiscribe/plugin-gcp-shapes`.** The
+  new `gcpIcon` draws the 45 Google Cloud product icons (May 2026): the 19 core
+  products' own icons and the 26 category icons Google draws every other
+  product with, redistributed unmodified with attribution (Google publishes
+  them for diagrams and documentation with no license attached; the plugin's
+  `LICENSE-ICONS.md`). It is built the way `awsIcon` is — a labelled,
+  connectable node whose label hangs under the box, with no stroke or fill —
+  and `icon` takes a flat kebab-case name (`compute-engine`, `cloud-run`,
+  `networking`), the short names diagrams use (`gce`, `gcs`, `spanner`) and the
+  name of any product on Google's icon overview, which resolves to its
+  category's icon (`pubsub` → `data-analytics`, `vpc` → `networking`).
+  `gcpStencilCategory` lays out a palette of 42 icons labelled with Google's
+  official names, searches the whole set and browses it in 10 sections.
+  `@jiscribe/standard-shapes` now carries thirteen plugins, so every host
+  draws Google Cloud icons. There is no Google Cloud frame shape; the
+  container plugin's frames serve.
+- **general-shapes: `clock`, `lightning` and `bot`.** Three more pictograms
+  whose drawing fills the box and whose label hangs below it
+  (`features.text: "label"`): `clock` (a face with hour and minute hands) for
+  schedulers, cron jobs, timers and timeouts, `lightning` (a bolt) for events,
+  triggers and webhooks, and `bot` (a robot head with an antenna) for AI
+  agents, LLMs and automation bots. Each declares an outline that follows its
+  drawing, so a connector aimed at the center stops on the face, the bolt or
+  the head and antenna; `bot` also hit-tests the area its antenna stands in.
+  They sit in `generalStencilCategory` after `actor` (`bot`), `gear` (`clock`)
+  and `queue` (`lightning`).
+- **canvas: a connector's label can be picked, and its drag snaps.** A click on
+  the label box (or the drag that moves it, or a right click) selects the
+  connector with its label picked one level below it, as the connector's one
+  text slot (`textSlot:label`, below): the label is tinted inside and outlined
+  along the inside of its border, the ObjectMenu and
+  the properties sidebar narrow to the label's own controls, Delete takes the
+  label away alone (as emptying it in the editor does, styles kept) and Escape
+  steps back to the connector. Editing the label picks it too, the outline
+  following the editor's box as it grows, and the pick stays once text is
+  committed; a label committed empty, or one being created and cancelled,
+  leaves the connector selected. A click or right click on the line, or a
+  segment grabbed, leaves nothing picked, so the context menu's Delete removes
+  the connector rather than its label. While dragged, the label snaps onto the middle of the
+  route or of one of its segments as well as onto the line, and lines its box up
+  with other objects the way a moved shape does, guides included, on whichever
+  axes keep it on those snaps; Ctrl stands every snap down.
+- **`ObjectPartKindDefinition.place`**: where a part sits on the canvas, for a
+  kind whose parts are not laid out inside a box of the owner's own (a
+  connector's label, placed along its routed path). It is handed
+  `context: ObjectPartPlacementContext` (`{ objects }`), what a part placed
+  against other objects is worked out from, and answers an
+  `ObjectPartPlacement` — `{ region, transform }`, the box and the
+  `ObjectPartPlacementTransform` that carries it to world coordinates — or null
+  for a part with no place right now. All three types are exported from
+  `@jiscribe/canvas`. A kind declaring no `place` is placed by its `region`,
+  carried by the owner's transform, so `region` / `regions` keep answering the
+  box inside the owner's own, from the owner alone. The part outline, the text
+  editor, the ObjectMenu's position and the reveal of a picked part all read a
+  part's place this one way, through
+  `ICanvasRegistries["objectPartKind"].resolvePlacement(owner, kind, partId, objects)`
+  (`@jiscribe/canvas/unstable`, and so `@jiscribe/canvas-sdk`), which answers
+  null for a type or a kind nobody registered. A kind declaring `region` alone on a type with no
+  transformed box now throws when one of its parts is placed, naming the kind
+  and the type, rather than leaving the part unplaced.
+- **A `"textSlot"` kind's `delete` is also asked when a text edit's commit
+  takes a slot away**: where the kind's `has` holds the slot before the commit
+  and not after it (a connector's label emptied), `delete` is handed the object
+  as it stood before the commit, and its answer lands as a Delete of the slot
+  would — `connectPointRemap` applied, the part pick and `lastDuplicate`
+  cleared, the bounds of the groups above the object updated, in the commit's
+  one undo step. A kind refusing (`null`) or declaring no `delete` has the
+  written text kept.
+- **`features.text: "pathLabel"`: a caption placed along a path, the
+  connector's text type.** `TextType` takes a sixth value, which
+  `ConnectorFeatures` declares: one body held in the doc's nested `label`,
+  beside its place on the path and the style of its box, styled in runs as a
+  shape's body is and taking a caption's style fields, every slot field but
+  `verticalAlign` (`textStyleKeysOf("pathLabel")`). `isCaptionText`,
+  `hasLabelFill` and `isSingleBodyText` answer false for it,
+  `acceptsTextEmphasisStyle` true. A new predicate, `isPlainText`
+  (`@jiscribe/doc`), answers whether a text type holds a plain string alone and
+  never styled runs: `"source"` alone. `resolveDocDefinitions` and `applyObjectDefinition` refuse
+  `"pathLabel"` on any type but `"connector"`, and a doc `textRegion` beside
+  it; the schema generator refuses to build a `$def` for one. The connector's
+  label text-style defaults are declared on its doc definition
+  (`textSlotStyleDefaults`), and its label's `"textSlot"` part kind comes with
+  the text type rather than being registered by type name. The derived menu
+  and sidebar (`createDefaultMenu`, `createDefaultPropertyPanel`) offer an
+  alignment item or row only for a text type taking that field, and the
+  horizontal one alone for a type taking no `verticalAlign`, a `"pathLabel"`
+  text among them.
+- **`ObjectMenuSection.isShown`**, the ObjectMenu counterpart of
+  `PropertyPanelSection.isShown`: `(selection: ObjectMenuSelection) => boolean`,
+  `ObjectMenuSelection` being `Pick<ObjectMenuItemProps, "objects" |
+"selection">` (both exported from `@jiscribe/canvas`). It is asked of each
+  selected type's sections before they are merged, so a section one selected
+  type turns down is not offered; omitted, the section is always offered. The
+  connector's text section uses it to stay hidden while the label is empty.
+- **A host can write a connector's label text** through the content intent
+  (`textContent`, `set:text:…`), which the connector answers for itself: an
+  empty string takes the label away as Delete of the picked label does, its
+  placement dropped and its style kept; any other string replaces the label's
+  text alone, the characters it keeps keeping their runs. The label is read and
+  compared as its plain characters.
+- **`diagnoseDoc` warns about an arrowhead drawn over its line's bend**, and
+  `jiscribe diagnose` with it. A head is drawn straight back along its end's
+  segment, so where the line turns closer to the end than the head is long, the
+  head covers the corner and points off the line. A connector with stored
+  `points` is measured on the path the canvas draws, and a polyline on its
+  points, each with every point within 0.5px of the last point kept dropped as
+  the drawing drops them; the warning names the end, the distance to the bend
+  and the head's length. A connector the canvas routes itself (no `points`), an end on
+  a connect point its owner's type declares and an end that cannot be resolved
+  from the document are passed over. Behind it, `@jiscribe/doc/unstable`
+  exports `resolveConnectorDocPath` (a connector's drawn path from the document
+  alone), `calcObjectTransformedFrame`, `resolveArrowHeadPath` (the path a
+  line is drawn and its heads aimed along), `calcArrowHeadRadians`,
+  `readArrowExtent` and `calcArrowHeadLength`.
+
+- **`ObjectFeatures.children`: a type declares that it holds child objects.**
+  Its objects keep them in a `children` array, and the walks over the object
+  tree — the parser's checks, the doc-ops' id lookup, deletion and settling of
+  groups, doc-tools' diagnostics, the canvas's loading of a document and its
+  paste check — read the declaration to decide where to
+  descend, rather than the type name `"group"`. The group declares it. Only a
+  built-in type may: a plugin's declaring it is refused when the definitions are
+  resolved (`resolveDocDefinitions`, `<Canvas plugins>`), so the group cannot be
+  swapped out for a plugin's own definition. `readChildren` (`@jiscribe/doc`)
+  reads an object's children by the declaration.
+
+- **`diffCanvasDocs` from `@jiscribe/doc`.** What changed from one document to
+  another, by object id at every depth: the objects added, removed, changed (with
+  the keys that differ), moved to another container, the containers whose members
+  were reordered, and the document fields that differ. It reads documents the
+  parser would refuse without throwing and needs no type table.
+
+- **`revertCanvasDocDiff` from `@jiscribe/doc`.** Takes a `diffCanvasDocs`
+  result back off the document it led to, keeping what others changed since in
+  objects the diff does not name. Groupings, ungroupings and objects moved
+  between containers come apart; a removed or moved object goes back to its
+  earlier position among the members there now. It throws when an object or a
+  container the diff names is not in the document.
+
+- **`IntroducedDiagnosticsError` from `@jiscribe/doc-tools/file`.** The
+  `CanvasFileError` `saveCanvasFile` throws when the edit would add a finding,
+  so a caller can answer that refusal apart from a failed write.
+
+- **`isSameJsonValue` and `isSameJsonFieldsExcept` from `@jiscribe/doc`.**
+  Whether two values hold the same JSON, key order aside, the latter with one
+  top-level key left out.
+
+- **Rounded connector corners: `routing` takes `"straightRounded"` and
+  `"orthogonalRounded"`.** Each takes the same path as `"straight"` /
+  `"orthogonal"` — the same vertices, the same meaning of `points`, the same
+  handles and hit bands — and draws the corners rounded (a quadratic curve
+  starting 8 units before each vertex, less where a segment is too short). Only
+  the visible line changes: it is a `<path>` instead of a `<polyline>`, while the
+  hit area, the arrowheads and the label still follow the sharp vertices. A
+  self-loop, drawn at right angles whatever `routing` says, is drawn rounded under
+  either rounded value. The canvas offers them as two more options of the
+  ObjectMenu's routing menu and the properties sidebar's routing row
+  (`setRoutingStraightRounded` / `setRoutingOrthogonalRounded`). A `.jis` file that uses one of
+  the two values, opened in an earlier version, has the value dropped on load
+  (as an unknown enum value) and the connector drawn with the default right
+  angles.
+
+- **Curved connectors: `routing` takes `"curved"`.** The line is drawn as a
+  smooth curve through its vertices (`points`), one cubic Bézier between each
+  pair: an end attached to a side or a connect point leaves square to it — to the
+  rotated side on a rotated shape — and a center or unattached end heads for the
+  next point. Vertices are edited as under `"straight"` (dragging the insert
+  handle, now at each span's length midpoint, adds one); the hit area, the label,
+  the bounds and `measure.connectorPath` follow the drawn curve. A self-loop
+  carrying it is drawn as a rounded right-angled loop. The canvas offers it as
+  the last option of the ObjectMenu's routing menu and the properties sidebar's
+  routing row (`setRoutingCurved`). A `.jis` file that uses it, opened in an
+  earlier version, has the value dropped on load and the connector drawn with the
+  default right angles.
+
+- **Auto layout and `routeConnectors` keep rounded and curved lines.** Laying
+  a connector again at right angles (`layoutObjects`, `routeConnectors`, the
+  canvas's auto layout commands) drops its `routing`, except that a rounded one
+  becomes `"orthogonalRounded"` instead of losing its rounding, and a
+  `"curved"` one stays curved, its `points` removed and its label left where it
+  was.
+
+### Changed
+
+- **Breaking: a plugin's type can no longer declare `geometry: "none"`.** A
+  type with no box of its own takes it from the children it holds, which only a
+  built-in type can (`ObjectFeatures.children`); such a plugin is refused when
+  the definitions are resolved, as one declaring `children` is.
+- **Breaking: a plugin's type can no longer name `children` or `childIds` in
+  its `extraKeys`.** They are the names the core keeps child objects under, in
+  the document and in the canvas state, where a state holding a `childIds`
+  array is taken for a parent; such a plugin is refused when the definitions
+  are resolved, in the parser and in `<Canvas>` alike.
+- **Breaking: `collectDocImageSources` takes the type table as its second
+  argument** (type → `ObjectDocDefinition`, such as `standardObjectDocDefinitions`),
+  to know which objects hold children to look into; `readChildren` takes the same.
+  `@jiscribe/doc-tools/file` exports `collectImageSources`, the same read against
+  the standard shape set.
+- **A host whose definitions leave out the group reads a `group` as an unknown
+  type everywhere.** The doc-ops' lookups and the parser's stages before its
+  checks walked into a `group` by its name whatever the definitions held.
+- **Breaking: a connector's label is styled in runs, and takes the rest of a
+  caption's typography.** `label.text` in a `.jis` is written as a shape's
+  `text` is, a string or the runs it is styled in (`ConnectorLabel.text` and the
+  slot's `text` on `ConnectorState` are `RichText`), and the label takes
+  `fontStyle`, `textDecoration` and `textAlign` beside `fontColor`,
+  `fontFamily`, `fontSize` and `fontWeight`: everything a caption takes, every
+  slot field but `verticalAlign`. Omitted, they read `"normal"`, `"none"` and
+  `"center"` (`CONNECTOR_LABEL_DEFAULTS`), so a label written before draws as it
+  did. The mapper normalizes the text both ways as it does a body's, so runs
+  styling nothing are the plain string and runs holding no character
+  (`[{ "text": "" }]`) are no label, which drops its `position` and `offset`;
+  every reader asks whether the label holds a character rather than whether it
+  is `""`. A label of runs is a document an earlier engine refuses. The parser
+  reports and drops a name unknown inside a label's runs, as it does one on the
+  label itself (`verticalAlign` among them). In the editor a stretch selected in the label is bolded,
+  italicised or coloured on its own as in a shape's text, the format row
+  offers italic, underline and strikethrough too, and the menu and the
+  sidebar carry a horizontal alignment item and row. The label is drawn in a
+  block inside its box (`foreignObject > LabelBox > block > runs`), which the
+  image export reads its runs from and the box's `text-align` off. The doc-ops
+  style a stretch of a connector's label (`setInlineTextStyle(s)`, ai-tools
+  `set_text_styles`) rather than refusing the connector, and refuse a
+  connector carrying no label with an error saying so; on a connector, the
+  text ops (`setText`, `setTexts`, `getText`, the stretch styling) take `slot`
+  omitted or `"label"` and refuse any other. `setText` keeps the runs of the
+  characters it leaves, `getText` and `listObjects` read a label of runs as
+  its characters, and `setStyle` writes every caption field onto the label
+  (`fontFamily` included) and drops what it wrote from the label's runs.
+  `updateConnector` refuses a placement on a label holding no character.
+- **Breaking: `docOps.setRotation` turns a group the way the canvas does.** A
+  group's members turn about the centre of the group's frame by the difference
+  between its new angle and its old one, each member's own angle growing by
+  the same difference (a polygon or polyline has its vertices turned instead),
+  and the group's `rotation` takes the new angle rounded as the canvas rounds
+  it. Before, only the group's `rotation` was written and nothing moved. A
+  group and an object inside it can no longer be named in the same call, and a
+  group holding an object of a type the build does not know is refused, as the
+  canvas cannot turn it either. The ai-tools `set_rotation` follows.
+- **Breaking: the doc-ops dissolve a group left with one member.**
+  `deleteObjects`, `removeObjectsFromGroup`, `addObjectsToGroup` and
+  `groupObjects` finish by removing every group holding nothing and dissolving
+  every group holding one member, that member taking its place and the group's
+  own fields (`meta`, `rotation`, flips, `lockAspectRatio`) going with it, as
+  the canvas does after an edit. Grouping every member of a group dissolves
+  it, the new group taking its place. Each reports the dissolved groups as
+  `dissolvedGroupIds`, apart from what it deleted: `DeleteObjectsResult` and
+  `RemoveObjectsFromGroupResult` gain the field, `addObjectsToGroup` returns the
+  new `AddObjectsToGroupResult` (`droppedGroupIds`, `dissolvedGroupIds`) in
+  place of a bare list of dropped ids, and `groupObjects` returns the new
+  `GroupObjectsResult` (`groupId`, `dissolvedGroupIds`) in place of the id. The
+  ai-tools `delete_objects`, `remove_from_group`, `add_to_group` and
+  `group_objects` name the dissolved groups in their result sentence.
+- **A file holding an empty group or a group of one member opens, settled,
+  with a warning.** The parser's last stage (`settleGroupTree`, after
+  `checkSemantics` and the unknown-key removal) drops every group holding
+  nothing and dissolves every group holding one member, that member taking its
+  place and the group's own fields going with it, innermost first, with one
+  `ok.warnings` entry per group; `ok.doc` is the settled doc. A group written
+  empty used to be a `structure-error` ("group must have at least one child")
+  and is now dropped. The strip no longer drops a group its removals empty
+  (that group is settled with the rest), so a group it empties that has no `id`
+  of its own is now reported as a `structure-error`, as any group without an
+  `id` is, and a connector ending on a group it empties as a `semantic-error`,
+  as one ending on any group is. A corrupt group (a connector among its children, a broken `id` or
+  `rotation`) is still an error, not settled. The JSON Schema's `GroupDoc`
+  takes `minItems: 2` for `children`, and its `rotation` says it is the frame's
+  angle, not applied to the children.
+- **A group's frame is fitted to its children by one settle step after every
+  edit, and held still while a drag is under way.** The built-in group's
+  `frame` step fits every group above what an edit rewrote, added, removed or
+  moved to another parent, so a plugin's command or selection control needs
+  no call of its own, and the groups above a removed child are fitted too. A
+  drag leaves those frames as they were until its release, where they are
+  fitted against where the drag started; a plugin's selection control now
+  does the same, where it refitted the surrounding group on every frame (a
+  table's column dragged inside a group moves the group's outline on release).
+  A box re-measured from its content mid-drag still refits the groups above
+  it at once, and a single group being resized or rotated still fits its own
+  frame as it goes. A group whose frame already fits keeps the same object.
+- **A group an edit leaves with one member is dissolved, and one it leaves
+  empty is removed, after any edit.** This was done by Delete and Group alone;
+  it is now the built-in group's `structure` settle step, so cut, paste,
+  duplicate, a plugin's command or selection control and every other edit
+  that changes what a group holds settle the same way. The one member takes
+  the group's place in its parent (or the root), a rotated group included,
+  and the group's own `meta`, rotation, flips and aspect lock go with it; a
+  selected group passes its selection to that member. Only groups whose
+  members the edit changed are looked at, so a group a document loads with
+  one member stays until an edit changes what it holds — pasting or
+  duplicating a copy of one, or restacking its member, dissolves the copy or
+  the group. Loading a document, an external sync, undo and redo leave such a
+  group as it is.
+- **A group holding an object of a type the canvas does not know is no longer
+  drawn.** It was held aside only when every child was of an unknown type;
+  now one such object anywhere below a group holds the group aside whole, out
+  to the outermost group, with the known objects in it and the connectors
+  ending on them. Nothing is lost: saving writes the group back where it sat,
+  as it came.
+- **Breaking: a connector's label is a text slot, edited as a shape's text
+  is.** Opening it, typing, styling the text and committing go through the
+  same editor and the same commit as a shape's text; the label's own editor is
+  gone. The ObjectMenu stays up while the label is edited. `ConnectorState`
+  holds the label as its one text slot `text.label`, in the shape the `.jis`
+  keeps its `label` (`ConnectorLabel`): the text, its typography (above), and
+  the `position`, `offset`,
+  `fill`, `stroke`, `strokeWidth` and `strokeDashType`; `ConnectorState` has
+  no `label` field. A connector copied in the old shape, with a `label` field
+  of its own, is refused on paste. A document's `label: { text: "" }` holding nothing else reads as no
+  label and is written back without one; an empty label holding another field
+  (`{ text: "", fill }`) is kept, less its `position` and `offset`: an empty
+  label has no place on the line, so such a document loses them when saved
+  again, and a pasted connector whose empty label carries one is refused.
+- **Breaking: `TextEditDraft.kind` (`@jiscribe/canvas/unstable`) is gone.** A connector's label being a text
+  slot, there is one kind of draft, and a draft is `{ text }` with the optional
+  `selection` and `slotFieldsAlongsideText`, whose type names no `text`. Code opening a text edit drops `kind: "shape"`
+  from the draft it builds.
+- **Breaking: a connector's label text is styled through the core text rows.**
+  The style intents `label.fontColor`, `label.fontSize`, `label.fontFamily` and
+  `label.fontWeight` are gone; the label's text answers to `fontColor`,
+  `fontSize`, `fontFamily` and `fontWeight` as a shape's text does, while the
+  box keeps `label.fill`, `label.stroke`, `label.strokeWidth` and
+  `label.strokeDashType`. Ctrl/Cmd+B makes a selected connector's label bold
+  (and does nothing on one whose label is empty), and a value equal to the
+  label's default is no longer written. The ObjectMenu's label font items
+  (`label-font-family`, `label-font-size`, `label-font-color`, `label-bold`)
+  give way to the core `font` and `textFormat` items in a `text` section, and
+  the sidebar's label text rows to the core rows in the Text section the
+  connector's features derive, which comes after Line and Arrows and before
+  Label and Label border; the Label section keeps the background alone. Both
+  text sections are offered only while the label has text. The `CanvasMessages`
+  keys `menuLabelBold`, `menuLabelFontSize`, `menuLabelFontFamily` and
+  `menuLabelFontColor`, read by the removed items alone, are gone with them; a
+  host's own message set drops the four.
+- **`PropertyPanelSection.isShown` is asked of each selected type's sections
+  before they are merged**, as `ObjectMenuSection.isShown` is, so a section one
+  of several selected types turns down is not offered, whichever type comes
+  first; before, only the first type's `isShown` was asked, after the merge.
+- **The sidebar's format row draws only the formats the selection answers
+  for**: a format whose style intent no selected place takes has no button.
+- **`resolveTextSlotIds` (`@jiscribe/canvas-sdk`) reaches the slots the type's
+  `"textSlot"` kind lists** (`list`) with nothing picked or under a kind
+  declaring no `textSlotIds`, rather than every key of the object's `text`,
+  and throws for a type holding text with no such kind registered. Every
+  built-in and shipped kind lists the keys of `text`, so a shape answers as
+  before; a connector's label kind lists nothing while the label is empty.
+- **Thirteen shape library icons are redrawn so each reads as its shape at
+  24px.** UML: the class is three empty compartments, the abstract class a solid
+  box with a slanted A (it was a dashed box), the object a box of two
+  `attribute = value` rows (it was a filled title band), the enum three short
+  rows without bullets, and the UML category shows the class. The sticky note
+  folds at its bottom-right corner, apart from the file and the note. The
+  terminal window shows a `>_` prompt, the browser window three separate dots,
+  the Markdown shape the M↓ mark, the clock two hands, the smartphone one case
+  with a home bar, the ellipse an ellipse rather than a circle, the boundary a
+  dashed frame with no dashed band, and the multi-document two outlined sheets.
+- **Adding a column to an `erEntity` picks the new column instead of opening
+  its name.** Add Above, Add Below and Add at Bottom leave the editor closed,
+  as a table's row insertion does, and Enter opens the new column's name. Tab
+  off the last slot still adds a column and carries on editing.
+- **The label below a pictogram, an icon or a flowchart marker is painted on
+  the page's color.** The twelve `"label"` shapes hanging their label below the
+  box draw a box in `labelFill` behind it, so a connector or a shape lying under
+  it is hidden where the label is, in images exported too, with the fill of any
+  frame it lies on painted over it (`labelBackdrop`, under Added). Set
+  `labelFill` to `"transparent"` for the old look, or reorder the objects. The
+  group markers create with `labelFill: "transparent"`, and look as they did;
+  one saved before this release carries no `labelFill`, so its label is painted
+  on the page's color too. Set its `labelFill` to `"transparent"` for the old
+  look.
+- **The group markers (brace, bracket, bracketWithStem) are `"label"` types,
+  and awsGroup an `"innerLabel"` one.** Their label is sized from its own text
+  as before; they now take no `verticalAlign`, and awsGroup's menu offers no
+  vertical alignment. The group markers take `labelFill`; awsGroup's title,
+  drawn on the frame's own fill, takes none, and neither its menu nor the
+  properties sidebar offers the label's background.
+- **Breaking: `ObjectDocTextRegionCalculator` answers a rectangle, never
+  `null`.** A shape whose label is not laid out inside its box is a `"label"`
+  or `"innerLabel"` type instead; one that places that label itself declares a `"textSlot"` part
+  kind and `visualBounds` together on its UI definition. A `"body"` /
+  `"source"` type has to declare one: `resolveDocDefinitions` refuses it
+  otherwise (`calcFullBoxTextRegion` for the whole box). `supportsAutoHeight` reads `features` and `autoHeight` alone
+  (`AutoHeightDeclaration` loses `textRegion`, and so does
+  `createFrameDocValidator`'s third argument), so a `geometry: "rect"`,
+  `text: "body"` type may leave `height` out unless it declares
+  `autoHeight: false`.
+- **A `verticalAlign` on a `"label"` or `"innerLabel"` shape is dropped on open.** It never
+  moved the label, whose box is sized from its text; the parser's migration
+  removes it with a warning, and the next save writes the object without it.
+- **`calcLabelBoxSize` (`@jiscribe/canvas-sdk`) is for a `"label"` or
+  `"innerLabel"` shape that places its caption itself** (the group markers,
+  awsGroup). It measures through `calcLabelTextBoxSize` over
+  `LABEL_TEXT_STYLE_DEFAULTS`, or over the type's own text defaults handed as
+  its new third argument (as awsGroup does with its 14px bold).
+  `BelowLabelHitArea` places its grab area with `calcLabelTextRegion` from the
+  shape's `type`, which its `state` now has to carry; it serves a type on the
+  core's placement under the box. `resolveLabelFill` resolves a caption's `labelFill` as well as a
+  connector label's `fill`.
+- **Breaking: `ObjectDocValidateFn` is renamed `ObjectDocValidator`.** The type
+  of a type's own doc check (`ObjectDocDefinition.validateDoc`, and what
+  `createFrameDocValidator` returns), under `@jiscribe/doc`,
+  `@jiscribe/doc/unstable` and `@jiscribe/canvas-sdk/doc`. Its shape is
+  unchanged; a plugin naming the type renames it.
+- **Breaking: a type declares its `outline` and `anchorRegion` on its doc
+  definition.** Both move from `ObjectTypeDefinition` to `ObjectDocDefinition`
+  (typed `ObjectDocOutlineCalculator` / `ObjectDocAnchorRegionCalculator`, new
+  exports of `@jiscribe/doc`), which `ObjectTypeDefinition` inherits, so the
+  headless layer can read where a shape's silhouette runs. A plugin passing
+  `outline` / `anchorRegion` to `createFrameObjectDefinition` gets a type error:
+  pass them to `createFrameObjectDoc` (`@jiscribe/canvas-sdk/doc`), which now
+  takes both and carries them into the definition, and the UI definition picks
+  them up from `doc`. The calculator reads only fields a doc and a state share
+  under the same name, since the canvas calls it with the state and the doc
+  layer with the doc. `ObjectOutlineCalculator` / `ObjectAnchorRegionCalculator`
+  (`@jiscribe/canvas`) remain as aliases of the doc types, and their default
+  type argument is now `Dimensions` rather than `ObjectState & Dimensions`.
+  `centeredPolygonOutline`, `OUTLINE_CURVE_SEGMENTS` and
+  `calcRoundedRectOutline` are exported from `@jiscribe/canvas-sdk/doc` as well
+  as from `@jiscribe/canvas-sdk`. The shipped plugins' outline functions move
+  into their headless `schema/` layer and keep their package-root exports.
+- **Breaking: `TextSlotMeasurement.lineCount` is `number | null`.** A body laid
+  out as HTML blocks (the markdown card, or any type declaring `textMeasurer`)
+  has no line count and reports `null`; code that does arithmetic on it has to
+  handle that.
+- **`jiscribe measure` gives no verdict for a markdown card.** It still prints
+  the plain-text lines, the text box and the content box, but in place of
+  `fits` a note says those are only a lower bound on the rendered body, since
+  the card lays it out as HTML, and names the MCP server's
+  `measure_rendered_text` as what measures it as drawn. The JSON form carries
+  `fits: null` beside the note, and the exit code is 0, as for a type that
+  draws its label outside its box. `--height` is still required.
+- **Breaking: `ObjectOverlap.covers` gains `"both"`, for two boxes with all four
+  edges equal.** `CanvasHandle.measure.findOverlaps` used to report such a pair as
+  `"first"`; it now reports `"both"`. Code that reads the containing shape as
+  `covers === "first" ? ids[0] : ids[1]`, or switches over `covers` with a
+  `never` default, has to handle the new value.
+- **Breaking: `DocOps.resizeObjects` takes one entry per object.**
+  `resizeObjects(doc, entries)` takes `ResizeObjectEntry[]` (an `id` with an
+  optional `width` and `height`, exported from `@jiscribe/doc`) in place of
+  `(doc, ids, params)`, so each object gets a size of its own, as
+  `setPositions` gives each its own place. An id given twice is refused, and so
+  is a group given together with an object inside it; an entry naming neither
+  axis leaves its object as it is, and a refused entry is named
+  `entries[i] (id)` with nothing resized. The `resize_objects` tool (and
+  `jiscribe op <file> resize_objects`) takes the same `entries`, and its reply
+  names each object with its new size.
+- **Breaking: the AI tool set (`@jiscribe/ai-tools`, and so `jiscribe op` and
+  `jiscribe tools`) keeps only the batch form of each edit,** taking one entry
+  as well as many; see Removed for the tools that went. Each batch tool's
+  description now states on its own every rule the single form's carried.
+
+- **A line's drawn extent takes its arrowheads in.** Zoom-to-fit, the export
+  viewBox, viewport culling, zoom-to-selection, the object menu's placement and
+  `measure.visualBounds` (with the AI's `measure_visual_bounds`) now count each
+  head as a square of its reach around the tip, so a large head is no longer
+  cropped from an exported image. Exports and fits of a drawing whose lines end
+  in heads come out slightly larger than before. The selection frame, hit test,
+  snapping and group bounds still use the line alone.
+- **A sticky or note whose height follows its text no longer leaves extra
+  room above and below it.** Both hold top-left prose, where the 0.75em every
+  other shape keeps opened the top alone while the text sat 6px off the left
+  edge; they now declare `autoHeightPaddingEm: 0`, so the text sits about as
+  far from the top and bottom as from the left. A document that leaves their
+  `height` out draws them shorter.
+- **The sticky note's properties sidebar offers its own pastel palette.** The
+  Fill section's color row lays out the same ten swatches as the sticky's
+  ObjectMenu, in the row itself, in place of the generic color dropdown.
+- **The Icon and AWS sections of the shape library fill whole rows of six.**
+  The Lucide icon category's presets add `bot`, `smartphone`, `send` and `x`
+  (24 icons), and the AWS palette (tier 1) adds EBS `Volume` and `IAM Role`
+  (102 icons). The rest of each set is still a search away.
+- **Migration: restored sidebars mount collapsed unless they say otherwise.**
+  A host that passes `initialConfig.sidebars` saved before `isExpanded`
+  existed, or builds one by hand, gets the collapsed chrome with those
+  sidebars kept for the next expand; add `isExpanded: true` to mount expanded.
+  Code building a `CanvasSidebarsState` itself has to add `isExpanded`.
+- **The default top bar no longer carries the shape presets.**
+  `DEFAULT_TOOLBAR_SECTIONS` is now history, view, help, the per-sidebar toggles
+  and the sidebars switch; the presets moved to the stencil bar.
+  `standardToolbarSections` changed the same way.
+  `DEFAULT_TOOLBAR_TOOLS_SECTION`, `DEFAULT_TOOLBAR_PROPERTIES_SECTION` and
+  `standardToolbarToolsSection` are still exported.
+- **Migration: the stencil bar is shown unless you hide it.**
+  `stencilBar.show` is independent of `toolbar.show`. A host that keeps
+  presets on the top bar (composing `DEFAULT_TOOLBAR_TOOLS_SECTION` /
+  `standardToolbarToolsSection`), or passes `toolbar={{ show: false }}`, must
+  also pass `stencilBar={{ show: false }}`; otherwise each preset shows
+  twice, or a canvas meant to have no bar keeps one.
+- **Shortcut help has a section of its own.** `DEFAULT_TOOLBAR_VIEW_SECTION`
+  is now zoom and zoom to fit; the help button moved to the new
+  `DEFAULT_TOOLBAR_HELP_SECTION`, which `DEFAULT_TOOLBAR_SECTIONS` and
+  `standardToolbarSections` place right after it, so the full-width bar looks
+  as before. A host composing `DEFAULT_TOOLBAR_VIEW_SECTION` itself adds
+  `DEFAULT_TOOLBAR_HELP_SECTION` after it, or loses the help button.
+- **A divider no longer opens or closes the whole top bar, nor stands doubled
+  between sections.** One left at the very start or end of the resolved bar is
+  dropped, since it separates the bar from nothing; so is the leading divider
+  of a section that follows one ending in a divider, unless the free space
+  before the first end-aligned section lies between them.
+- **Both sidebars are 280px wide with one content inset.** The shape library
+  was 248px.
+- **The PNG export draws a markdown card's body as rendered.** Headings,
+  lists, tables, code and KaTeX math come out as on the canvas rather than as
+  plain text, in every PNG path (`exportCanvasToPng`, `rasterizeSvgToPng`,
+  `export.capturePng`, `jiscribe render -o x.png`). The SVG export is
+  unchanged: the body is still flattened to `<text>`. Not drawn: what KaTeX
+  draws with pseudo-elements (parts of its stretchy
+  constructs, `\tag` numbers). Rarely, a value that matches the browser's
+  default for a bare element but not the one for its context (`ul ul`
+  margins) reverts to the browser's. In Firefox, which has no Typed OM, every
+  `auto` width and height is pinned to its size on the canvas, so the spacing
+  between blocks can come out tighter. Should a browser taint the canvas over
+  the HTML (WebKit is untested), the PNG falls back to the plain text it
+  carried before, and a `console.warn` says how many cards were drawn so.
+- **A PNG export of a drawing with a markdown card needs `img-src data:` in
+  the host's CSP.** The rasterizer hands such an SVG to an `<img>` as a data
+  URL rather than a `blob:` URL, which a foreignObject would taint the canvas
+  through. A drawing without one still goes through a `blob:` URL. A page whose
+  CSP allows `img-src blob:` alone fails to export a markdown card to PNG
+  until `data:` is added.
+- **Breaking: `@jiscribe/plugin-aws-shapes` keeps its icon names and its
+  drawings in two modules.** `@jiscribe/plugin-aws-shapes/doc` loads the
+  catalog alone (names, labels, categories, viewBoxes) and no drawing, so a
+  headless host no longer reads the 2.4 MB of drawings. The per-function name
+  API is folded into `awsIconCatalog` (`resolveName`, `isKnownName`,
+  `readEntry`, `readLabel`, `suggestNames`, `search`, `listBrowseGroups`,
+  `categories`, `validateIconName`), and the drawings are `AWS_ICON_DRAWINGS`.
+  Gone: `AWS_ICON_ENTRIES` (now `AWS_ICON_CATALOG_ENTRIES`, without drawings),
+  `AwsIconEntry` / `AwsIconNode` (now `AwsIconCatalogEntry` / canvas-sdk's
+  `IconSetNode`), `resolveAwsIconName`, `isKnownAwsIconName`, `readAwsIcon`,
+  `normalizeAwsIconName`, `suggestAwsIconNames`, `searchAwsIcons` with
+  `AwsIconFilter` / `AwsIconSearchResult`, `AWS_ICON_CATEGORIES`,
+  `validateAwsIconName`, `AwsIconArt`, `renderAwsIconNodes`,
+  `calcAwsIconArtPlacement`, `readViewBoxSize`, `AwsIconArtPlacement`,
+  `readAwsIconDrawing` and `createAwsStencilIcon`; their counterparts are the
+  canvas-sdk icon-set kit's. Every name an `awsIcon`'s `icon` could hold
+  resolves to the same icon as before, and the diagnostics read the same.
+- **An icon's `icon` takes the product name as it is written under the icon.**
+  `awsIcon`, `azureIcon` and `gcpIcon` resolve camel case, spaces, `&` and
+  parentheses as the vendor writes them (`Amazon DynamoDB`, `Azure DevOps`,
+  `BigQuery`, `Web & Mobile`, `Cloud Services (Classic)`), and a camel-case name
+  split into words (`big-query`). `normalizeIconSetName` turns every character
+  other than a letter, a digit or `/` into `-`, and `createIconSetCatalog`'s
+  `resolveName` tries a last round with every `-` and `/` dropped, where a
+  canonical name wins over an alias or a shorthand. `microsoft-entra-id` is an
+  alias of `entra-id`. A library search for a term that normalizes to nothing
+  (`&`, a term in Japanese) now matches nothing instead of laying out the palette.
+- **Hit testing and snapping to a polygon outline are faster, with the same
+  results.** `calcDistanceToSegment` (and so `isPointInPolygon`) takes a plain
+  square root in place of `Math.hypot`, `calcOutlinePointTowardForPolygon`
+  casts its ray in the shape's local space and transforms only the hit instead
+  of the whole polygon, and `calcBoundingBox` derives a rotated frame's extents
+  without turning its four corners.
+- **Typing in a markdown card no longer renders its Markdown on every
+  keystroke.** The card draws nothing over the editor, so it renders the body
+  once, when editing closes.
+- **Widening an ER entity no longer measures its texts on every frame.** A
+  drag on a slot boundary or the right edge, and a resize of the box, lay the
+  entity out from the texts as last measured; only the title band is wrapped
+  again at the new width.
+- **The AI tool descriptions are shorter.** `@jiscribe/ai-tools`, the style
+  vocabularies of `@jiscribe/ai-tools-sdk` and the table, ER entity and record
+  tools keep what a call depends on and drop reasons, examples and advice, so
+  `jiscribe tools` prints shorter summaries and descriptions. `connect_many`
+  points to `list_types` for the types an end attaches to instead of listing
+  them; `AiCanvasCapabilities.connectableObjectTypes` is still filled in, but no
+  tool wording reads it. `get_interaction_status` asks to hold off on edits
+  while a text is open or a drag that changes the document is under way, and no
+  longer calls an idle canvas safe to write to.
+- **A caption sized from its own text is measured once per text, not per
+  frame.** `calcLabelTextBoxSize` caches the size on the body it is given,
+  matched on its text and resolved font, so moving, rotating or resizing a
+  `features.text: "label"` shape, an annotation bracket or an AWS group measures
+  nothing while the caption is unchanged.
+- **An AWS, Azure or Google Cloud icon is not rebuilt while the shape around it
+  is rotated, resized or has its label edited.** `IconSetArt` (canvas-sdk) is
+  memoized on its `drawing`.
+- **Searching the stencil library no longer re-ranks every icon on each
+  keystroke.** The AWS, Azure and Google Cloud catalogs (`createIconSetCatalog`)
+  and the Lucide set build a ranked search index on the first search and filter
+  it after that; the results are unchanged.
+- **A shape's outline is computed once per state, not per frame.** A connector
+  redrawn while the shape at its other end stands still reuses that shape's
+  outline, as do the connection anchors, hit testing and auto layout.
+
+- **A self-loop now shows the routing menu, offering the two right-angled
+  shapes.** The ObjectMenu's routing menu and the properties sidebar's routing
+  row were hidden for a self-loop; they now offer orthogonal and rounded
+  orthogonal, lighting the one the loop is drawn with.
+
+- **The doc-ops write a document the way the canvas saves it.** A single body
+  left empty, whether omitted at creation, given as `""` or emptied with
+  `setText` / `setTexts`, is written as no `text` field (its typography stays);
+  a connector with no waypoints as no `points` field (`connect`,
+  `updateConnector` given `[]`, `layoutObjects`, `routeConnectors`); and the
+  coordinates, sizes, vertices and waypoints they write are rounded to the
+  precision the canvas saves them at, angles rounded
+  (`normalizeDocRotation`), so 359.9999 is stored as no rotation. A canvas save
+  that leaves an object a doc-op wrote alone now writes it back unchanged. The
+  UML record's `record_set_compartments` rounds the height it fits the record
+  to the same way. Objects written before are left as they are until they are
+  next saved from the canvas.
+
+### Removed
+
+- **Breaking: `calcOutsideBoxTextRegion` (`@jiscribe/doc`) and
+  `BELOW_LABEL_STYLE_DEFAULTS` (`@jiscribe/canvas-sdk`) are gone.** A shape
+  placing a label sized from its own text off the box declares
+  `features.text: "label"`, spreads `LABEL_TEXT_STYLE_DEFAULTS`
+  (`@jiscribe/doc`) into its defaults, and passes its UI definition a
+  `textRegion` and `visualBounds` together.
+- **Breaking: `calcBelowLabelTextRegion`, `calcBelowLabelVisualBounds` and
+  `BELOW_LABEL_GAP` are gone from `@jiscribe/canvas-sdk`.** A shape hanging its
+  text below the box declares `features.text: "label"` and passes neither a
+  `textRegion` nor a `visualBounds`: the core places the caption
+  (`calcLabelTextRegion`, `LABEL_TEXT_GAP` in `@jiscribe/doc`). Its doc
+  definition drops `textRegion: calcOutsideBoxTextRegion` with it, and spreads
+  `LABEL_TEXT_STYLE_DEFAULTS` (`@jiscribe/doc`) in place of
+  `BELOW_LABEL_STYLE_DEFAULTS`.
+- **Breaking: the single-object AI tools are gone.** `@jiscribe/ai-tools` no
+  longer declares them, nor the op kinds behind them (`AiDocOp`'s
+  `addObject`, `connect`, `setPosition`, `resizeObject`, `setPoints`,
+  `setText`, `setTextStyle`, `updateConnector`, `dissolveGroup`), and
+  `jiscribe op` refuses their names. Use instead:
+  - `add_object` → `add_objects`
+  - `connect` → `connect_many`
+  - `set_position` → `set_positions`
+  - `resize_object` → `resize_objects` (see Changed)
+  - `set_points` → `set_points_many`
+  - `set_text` → `set_texts`
+  - `set_text_style` → `set_text_styles`
+  - `update_connector` → `update_connectors`
+  - `dissolve_group` → `dissolve_groups`
+
+  `@jiscribe/ai-tools` no longer exports `AiInlineTextStyleParams`,
+  `AiArrowType`, `AiRouting` and `AiTextLayout`, which only those op kinds
+  used, and exports `AiResizeObjectEntry` for a `resize_objects` entry. The
+  single ops themselves stay on `DocOps`.
+
+- **Breaking: a placed AWS or Lucide icon no longer offers to change its
+  icon.** The floating menu's icon picker and the properties sidebar's icon
+  section are gone from `awsIcon` and `lucideIcon`; the icon is chosen by the
+  shape library preset a shape is placed from, and a document edit (an AI's
+  included) still changes it. Gone from `@jiscribe/plugin-aws-shapes`:
+  `AwsIconPickerMenu`, `AwsIconGlyph`, `awsShapesMessagesByLocale` and
+  `AWS_ICON_STYLE_ENTRIES`. Gone from `@jiscribe/plugin-lucide-icon-shape`:
+  `IconPickerMenu`, `IconGlyph` and `ICON_STYLE_ENTRIES`. Neither type
+  declares an `icon` style entry any more, so a host writing `icon` through the
+  style system has nothing to write to.
+
+- **Breaking: the floating menu no longer opens the properties sidebar.** The
+  **…** button at its end is gone, and with it the `menuPropertyPanel` key of
+  `CanvasMessages`, so a host whose messages object names that key gets a type
+  error until it drops it. The menu shows only while the chrome is collapsed,
+  and opening a sidebar from it switched the whole chrome to its expanded form. With
+  the default bar the sidebars are opened by the switch for both; a host
+  composing `DEFAULT_TOOLBAR_PROPERTIES_SECTION` keeps a properties toggle on the
+  collapsed bar, and a canvas with no top bar has no way into the sidebars.
+- **Breaking: `@jiscribe/ai-tools` no longer declares `to_svg`.** The `toSvg`
+  op kind, `AiHandleControl.toSvgString` and `MAX_SVG_CHARS` go with it;
+  `CanvasHandle.export.toSvgString` stays. `jiscribe op <file> to_svg` now
+  reports an unknown tool rather than one only jiscribe-mcp runs.
+
+### Fixed
+
+- **An exported image keeps a text's vertical alignment in every browser.** The
+  export read `verticalAlign` back off the computed `align-items` of the text's
+  box and knew it only as `flex-start` / `flex-end`; Chrome 158 computes those
+  to `flow-start` / `flow-end`, so text aligned to the top or the bottom was
+  exported in the middle. It is now read as the canvas wrote it.
+- **An exported image keeps the spaces a line opens with.** The `<text>` an
+  export draws a text box as left whitespace to SVG's default, which drops the
+  spaces at the start and end of a line and folds a run of them into one, while
+  the line stayed pinned to the width measured with them — so an indented line
+  (code, JSON) lost its indent and had its glyphs stretched over the gap, and
+  letters spaced apart with two spaces closed up. The text now carries
+  `xml:space="preserve"`. This reaches PNG and SVG export and the CLI's
+  `render`.
+- **A paste whose objects do not form a tree is refused.** The pasted objects
+  must now form a forest whose roots are the ones the clipboard names, each
+  named once: every other object listed by exactly one parent, once, with no
+  cycle, a listed object's `parentId` naming the parent that lists it, and no
+  other object's naming a pasted object. A group listing one object twice or two groups sharing
+  one was let through, and a few dozen nested groups each listing the next
+  twice made every walk down the pasted tree take exponential time; a group
+  whose `parentId` named itself, or two objects naming each other, hung the
+  tab for good; a root named twice, or also listed by a group, had its whole
+  subtree moved again for each mention. A paste carrying `childIds` on an
+  object whose type does not declare children is refused too, by the canvas's
+  own declaration, never one the pasted data carries.
+- **A connector's label can be styled while it is still empty.** Opening a new
+  label for editing left the ObjectMenu an empty bar, and the properties
+  sidebar without its label rows, until the first character was typed. The
+  label's rows are now offered as soon as it is picked, and what is set before
+  typing is kept on the committed label.
+- **A text ending in a newline stays where it was typed once committed.** The
+  box is sized for the empty line such a text ends in, and the editor draws
+  that line, but the canvas did not, so a centred text moved half a line down
+  and a bottom-aligned one a whole line down the moment the edit was committed.
+  The canvas now draws the empty line too, at the size of the run it ends in,
+  and the editor opens such a text with its last line in that run, so what is
+  typed at its end takes that run's styling as it does after an Enter. A
+  delete that leaves the text ending in a newline no longer redraws that empty
+  line at another size while editing, and stays undoable; what is typed into
+  the line a delete emptied keeps the deleted run's styling.
+- **SVG export keeps a text's underline and strikethrough through a part styled
+  on its own.** A part of a body styled by range was written with
+  `text-decoration="none"` when it set no decoration itself, so a line drawn
+  under or through the whole text broke off there. A part now keeps the
+  text's lines and adds its own, as the canvas and the PNG export draw it.
+- **A connector label with no `fill` masks the line in the document's
+  `background`.** It drew in the theme's canvas colour, so on a document with its
+  own opaque `background` every default label was a box of another colour, in the
+  viewer and in PNG / SVG export alike. A default label now knocks the line out
+  in the document's opaque `background`, and otherwise in the theme's canvas
+  colour; its inline editor, the label-fill swatches and export follow it. A
+  frame's fill goes over it (`labelBackdrop`, under Added).
+- **A `set:` style action that changes nothing is no longer committed.** The
+  ObjectMenu's and the properties sidebar's swatches wrote through it whether
+  or not the value was already in place, and every write was a commit: a
+  history entry holding the same document, the redo stack dropped, a save
+  request raised. The shape colour pickers worked around it in 0.10.0 by
+  skipping the swatch shown as picked where they could prove the pick idle;
+  the font colour pickers could not, a text colour landing on the slots or on
+  the run being edited rather than on the object. The proof now comes from
+  the style entries themselves: `runOrTextSlotEntry` returns the object it was
+  handed when every place the write would land is drawn with the value
+  already — the slot, read through its type's defaults, with no run overriding
+  the field, or every run the selected stretch covers, each read over the
+  slot's — which is the same-reference contract the other entries kept, and
+  `applyStyleAction` leaves `commitVersion` alone when `applyStyleIntent`
+  answered with the same state. So a slot leaving the field to its defaults
+  is no longer written for that default either, and a stretch inheriting the
+  slot's value is not given a run of its own. A pick that reaches a type's
+  own entry still commits where that entry rebuilds its object; the shipped
+  entries do not.
+- **Measuring text in Node no longer throws on some space and zero-width characters.** `@jiscribe/doc-tools`
+  failed with `RangeError: Offset is outside the bounds of the DataView` on
+  U+2009, U+200B and U+FEFF under Source Sans 3 and on U+2002 under Noto Sans
+  JP, so the MCP server's `measure_text`, `add_objects` and `diagnose_canvas` and
+  the CLI's `measure` / `diagnose` failed on any text holding one. fontkit cannot
+  read these empty glyphs; their advance is now read from the font's `hmtx`.
+- **The drawing guide no longer says `diamond` and `stadium` lay text out over
+  the whole box.** They never did: a diamond uses its inscribed rectangle and a
+  stadium the band between its caps, so text sized to the box wrapped. The guide
+  and both shapes' schema descriptions now give the real region.
+- **`docOps.setRotation` turns a text, table or ER entity about its centre.**
+  These `geometry: "point"` types store the corner their rotation draws on
+  top-left, and the op wrote the angle without moving that corner, so the shape
+  swung about it: a text turned 90° by the MCP server's or the CLI's
+  `set_rotation` landed well off where it stood. The corner is now rewritten
+  for the centre to stay, as the op already promised; the box types, which
+  store their box before the turn, were never affected.
+- **Escape cancels an area selection while it is being dragged.** It did
+  nothing until the button was released, since a drag refuses every command
+  but the view ones. It now ends the marquee where it is: the rectangle goes,
+  the selection returns to what the drag started from — nothing for a plain
+  marquee, the selection being added to for an additive one — and the rest of
+  the drag selects nothing. Shift+Escape cancels an additive marquee dragged
+  with Shift held as well.
+- **The chrome's icons are no longer blurred.** Some sat on half or
+  fractional pixels: the full-width top bar's, the shape
+  library grid's (its columns spread across the panel) and the spin buttons of
+  the properties sidebar's number fields. Each now lands on a whole pixel. The
+  full-width bar is 1px taller, the grid's columns are packed from the left
+  with a fixed gap, and the properties sidebar's label column is 1px wider.
+- **Doc ops that take many ids no longer walk the document once per id.**
+  `translateObjects` and the other ops taking an id list, `connectMany` and
+  `updateConnectors` look every id up in one walk of the tree, so moving all
+  5000 shapes of a document with as many connectors takes about 3ms instead of
+  230ms, and re-attaching those connectors about 5ms instead of 1.3s. Results and
+  error messages are unchanged.
+- **Doc ops that create many objects no longer walk the document once per id.**
+  `connectMany` and `addObjects` collect the document's ids once per call and
+  hand out each new one from where the last of its type stopped, so drawing 5000
+  connectors into a document of 5000 shapes takes about 4ms instead of 3.1s,
+  and adding 5000 shapes to one about 40ms instead of 4.3s. The ids handed out
+  and error messages are unchanged.
+- **A polyline's arrowhead points along the line past a point lying on its
+  end.** With a point within 0.5px of an end, the head was aimed along that
+  zero-length segment and pointed right whichever way the line ran, and the
+  line ran on through a hollow head. A polyline now collapses such points
+  before drawing and aiming its heads, as a connector does, so the head follows
+  the next distinct point and the line stops at its base. A polyline whose
+  points all lie within 0.5px of its first point draws no heads.
+
 ## [0.12.2] - 2026-10-25
 
 ### Security
@@ -837,7 +2009,8 @@ The first release in this repository.
 Earlier versions were released before this repository was public and are not
 recorded here.
 
-[Unreleased]: https://github.com/gznnk/jiscribe/compare/v0.12.2...HEAD
+[Unreleased]: https://github.com/gznnk/jiscribe/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/gznnk/jiscribe/compare/v0.12.2...v0.13.0
 [0.12.2]: https://github.com/gznnk/jiscribe/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/gznnk/jiscribe/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/gznnk/jiscribe/compare/v0.11.0...v0.12.0

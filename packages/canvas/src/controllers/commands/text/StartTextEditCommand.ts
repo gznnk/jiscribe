@@ -6,10 +6,9 @@ import {
 	readRichTextSlot,
 } from "../../../states/objects/types/TextSlots";
 import { isTextSlotPart } from "../../selection/partKinds/textSlotPartKind";
-import { getSelectedConnectorId } from "../../selection/readers/getSelectedConnectorId";
 import { readActivePartFocusId } from "../../selection/readers/readActivePartFocusId";
 import { selectTextSlot } from "../../selection/writers/selectTextSlot";
-import { DEFAULT_LABEL_PLACEMENT } from "../../utils/applyLabelPlacement";
+import { closeStencilPopups } from "../../utils/closeStencilPopups";
 import type { ExecutableCommand } from "../CommandTypes";
 
 /**
@@ -43,11 +42,6 @@ export const StartTextEditCommand: ExecutableCommand = {
 			return false;
 		}
 
-		// A selected connector edits its label instead.
-		if (getSelectedConnectorId(state) !== null) {
-			return true;
-		}
-
 		// Single selection only
 		if (state.selection.objectIds.length !== 1) {
 			return false;
@@ -57,40 +51,6 @@ export const StartTextEditCommand: ExecutableCommand = {
 	},
 
 	execute(state) {
-		// When a connector is selected, start editing its label (label.text).
-		const connectorId = getSelectedConnectorId(state);
-		if (connectorId !== null) {
-			const connector = state.objects[connectorId];
-			const labelText =
-				(connector as { label?: { text?: string } }).label?.text ?? "";
-			return {
-				...state,
-				// An open submenu does not survive the edit session (the menu is hidden or
-				// re-laid out), so it would otherwise pop back on exit.
-				objectMenuOpenId: null,
-				// The selection is already that one connector
-				// (getSelectedConnectorId), so only a part picked below it has to go:
-				// the label is no part, and the session's owner must be the object
-				// itself (see CanvasMode).
-				selection:
-					state.selection.part === null
-						? state.selection
-						: { ...state.selection, part: null },
-				mode: {
-					kind: "textEdit",
-					draft: {
-						kind: "connectorLabel",
-						text: labelText,
-						// Enter carries no pointer position, so a label being created takes
-						// the default placement. Without it the commit would spread the
-						// connector's own keys and revive the placement of a deleted label
-						// (the pointer path overrides those with the clicked point).
-						...(labelText === "" ? { placement: DEFAULT_LABEL_PLACEMENT } : {}),
-					},
-				},
-			};
-		}
-
 		const objectId = state.selection.objectIds[0];
 		const targetObject = state.objects[objectId];
 
@@ -112,7 +72,10 @@ export const StartTextEditCommand: ExecutableCommand = {
 
 		return {
 			...state,
+			// The submenu would pop back on exit, and a shape picker would take the
+			// editor's Escape (useCloseOtherShapesPopoverOnEscape).
 			objectMenuOpenId: null,
+			...closeStencilPopups(),
 			// The slot being edited is the selection (see CanvasMode), so the one
 			// the fallback picked is written there too; a slot already selected keeps
 			// the reference.
@@ -120,7 +83,6 @@ export const StartTextEditCommand: ExecutableCommand = {
 			mode: {
 				kind: "textEdit",
 				draft: {
-					kind: "shape",
 					text: readRichTextSlot(targetObject.text, slotId),
 				},
 			},

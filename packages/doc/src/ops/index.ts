@@ -1,4 +1,4 @@
-// docOps aggregation; the public entry is src/doc.ts.
+// docOps aggregation; the public entry is src/index.ts.
 // Layout, naming and the argument-order rule are in ./README.md.
 export { createDocOps, type DocOps } from "./createDocOps";
 export { type AlignEdge, type DistributeAxis } from "./arrange";
@@ -10,9 +10,27 @@ export {
 } from "./connectors";
 export { type AddObjectEntry, type AddObjectParams } from "./create";
 export { type DeleteObjectsResult } from "./delete";
-export { type RemoveObjectsFromGroupResult } from "./grouping";
+export {
+	type AddObjectsToGroupResult,
+	type GroupObjectsResult,
+	type RemoveObjectsFromGroupResult,
+} from "./grouping";
+export {
+	type LayoutDirection,
+	type LayoutObjectsParams,
+	type LayoutObjectsResult,
+} from "./layout";
+// Re-exported so a consumer can name the layout's defaults and directions without
+// taking a dependency on @jiscribe/layout.
+export { LAYERED_LAYOUT_DEFAULTS, LayoutDirections } from "@jiscribe/layout";
 export { type GetZOrderResult, type ZOrderPlacement } from "./order";
 export {
+	ConnectorRouteKeptReasons,
+	type ConnectorRouteKeptReason,
+	type RouteConnectorsResult,
+} from "./routing";
+export {
+	type ResizeObjectEntry,
 	type ResizeObjectParams,
 	type SetHeightModeParams,
 	type SetPositionEntry,
@@ -37,10 +55,10 @@ export { type StyleParams } from "./utils/styleFields";
 export { DocOperationError, TextKeptInOwnFieldsError } from "./errors";
 export type { CanvasDoc } from "../model/canvas/CanvasDoc";
 // Re-exported so a consumer can name what getObject hands back without reaching into the
-// schemas layer.
+// model layer.
 export type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 // Re-exported so a consumer can name an EdgeAnchorHandle's side without reaching into
-// the schemas layer.
+// the model layer.
 export type { EdgeAnchorSide } from "../model/objects/types/EndpointRef";
 // Re-exported so a consumer can name what getCombinedBounds returns, and the vertices
 // setPoints takes, without taking a dependency on @jiscribe/geometry.

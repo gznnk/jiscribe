@@ -62,6 +62,7 @@ const baseState = (): CanvasControllerState => {
 		},
 		rootIds: ["selected", "other", "group"],
 		selection: selectionOf(["selected"]),
+		isChromeExpanded: true,
 		propertyPanel: { ...initial.propertyPanel, isOpen: true },
 	};
 };
@@ -118,6 +119,21 @@ describe("usePropertyPanelState", () => {
 			objects: { ...initial.objects, other: rectAt("other", 200) },
 		};
 		expect(render(otherMoved)).toBe(first);
+	});
+
+	it("moves to the new state on any change of the objects while nothing is selected", () => {
+		const initial = { ...baseState(), selection: selectionOf([]) };
+		const { first, render } = mount(initial);
+		const panned = {
+			...initial,
+			viewport: { ...initial.viewport, minX: initial.viewport.minX + 10 },
+		};
+		expect(render(panned)).toBe(first);
+		const otherMoved = {
+			...panned,
+			objects: { ...panned.objects, other: rectAt("other", 200) },
+		};
+		expect(render(otherMoved)).toBe(otherMoved);
 	});
 
 	it("moves to the new state when the selected object changes", () => {
@@ -181,7 +197,7 @@ describe("usePropertyPanelState", () => {
 		expect(render(reframed)).toBe(reframed);
 		const editing = {
 			...reframed,
-			mode: { kind: "textEdit", draft: { kind: "shape", text: "" } },
+			mode: { kind: "textEdit", draft: { text: "" } },
 		} as unknown as CanvasControllerState;
 		expect(render(editing)).toBe(editing);
 	});
@@ -193,6 +209,16 @@ describe("usePropertyPanelState", () => {
 		};
 		const { render } = mount(closed);
 		const panned = { ...closed, viewport: { ...closed.viewport, minX: 99 } };
+		expect(render(panned)).toBe(panned);
+	});
+
+	it("hands out every state while the chrome is collapsed, the sidebar's flag kept open", () => {
+		const collapsed = { ...baseState(), isChromeExpanded: false };
+		const { render } = mount(collapsed);
+		const panned = {
+			...collapsed,
+			viewport: { ...collapsed.viewport, minX: 99 },
+		};
 		expect(render(panned)).toBe(panned);
 	});
 

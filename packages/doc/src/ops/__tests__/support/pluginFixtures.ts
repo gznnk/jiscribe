@@ -1,8 +1,8 @@
 import type { Rect } from "@jiscribe/geometry";
 
-import { createFrameObjectFactory } from "../../../model/objects/utils/createFrameObjectFactory";
+import { createFrameObjectFactory } from "../../../definitions/factories/createFrameObjectFactory";
 import type { ObjectDocDefinition } from "../../../plugin/ObjectDocDefinition";
-import { calcFullBoxTextRegion } from "../../../plugin/ObjectDocTextRegion";
+import { calcFullBoxTextRegion } from "../../../rules/text/block/calcFullBoxTextRegion";
 
 /**
  * The dependency direction stops a canvas test from importing a real plugin, so build a
@@ -102,9 +102,11 @@ export const cappedDefinition: ObjectDocDefinition = {
 };
 
 /**
- * A body-text shape whose label hangs below its outline, the way a pictogram's
- * does: its declared region lies outside the box, so it declares no
- * `textVerticalBasis` and a body placement has nothing to move on it.
+ * A body-text shape declaring a region below its outline: the region lies
+ * outside the box, so it declares no `textVerticalBasis` and a body placement
+ * has nothing to move on it. No shipped type is in this state (a caption below
+ * the box is a `"label"` type, which declares no region), so the case is staged
+ * here.
  */
 export const belowLabelDefinition: ObjectDocDefinition = {
 	features: {
@@ -200,6 +202,29 @@ export const sourceBodyDefinition: ObjectDocDefinition = {
 };
 
 /**
+ * A `text: "label"` shape, its caption hung below the box: what the pictograms and
+ * the icon sets declare, none of which a doc test can import.
+ */
+export const captionedDefinition: ObjectDocDefinition = {
+	features: {
+		type: "captioned",
+		geometry: "rect",
+		transform: true,
+		stroke: true,
+		text: "label",
+		connectable: true,
+	},
+	validateDoc: () => [],
+	factory: createFrameObjectFactory({
+		type: "captioned",
+		width: 64,
+		height: 64,
+		stroke: "auto",
+		text: "",
+	}),
+};
+
+/**
  * A `geometry: "point"` shape declaring no `bounds`, which is the gap the
  * declaration exists to close: such a doc states no size of its own, so nothing
  * else answers how big it is. No shipped type is in this state, so the case is
@@ -267,5 +292,152 @@ export const columnCardDefinition: ObjectDocDefinition = {
 		width: 100,
 		height: 100,
 		columns: 4,
+	}),
+};
+
+/**
+ * A titled region other shapes sit inside, declaring `layoutContainer` the way the container
+ * and AWS group shapes do (which a doc test cannot import). Its title band is 20px tall
+ * unless the doc sets `headerHeight`. Created 400 by 300.
+ */
+export const regionDefinition: ObjectDocDefinition = {
+	features: {
+		type: "region",
+		geometry: "rect",
+		connectable: true,
+	},
+	validateDoc: () => [],
+	extraKeys: ["headerHeight"],
+	layoutContainer: (doc) => {
+		const { headerHeight } = doc as { headerHeight?: unknown };
+		return {
+			titleHeight: typeof headerHeight === "number" ? headerHeight : 20,
+		};
+	},
+	factory: createFrameObjectFactory({
+		type: "region",
+		width: 400,
+		height: 300,
+	}),
+};
+
+/**
+ * A container whose geometry is an ellipse's, so the layout can only move it, never
+ * resize it to its members. Written by hand (`cx` / `cy` / `rx` / `ry`), as it has no
+ * factory.
+ */
+export const ovalRegionDefinition: ObjectDocDefinition = {
+	features: {
+		type: "oval-region",
+		geometry: "ellipse",
+		connectable: true,
+	},
+	validateDoc: () => [],
+	layoutContainer: () => ({ titleHeight: 0 }),
+};
+
+/**
+ * A parallelogram whose top edge is shifted right by 22% of the width, the way the
+ * flowchart plugin's is (which a doc test cannot import): its top and bottom only reach
+ * along 0.11 .. 0.89 of the box's side on the center line. Created 160 by 80.
+ */
+export const slantedDefinition: ObjectDocDefinition = {
+	features: {
+		type: "slanted",
+		geometry: "rect",
+		transform: true,
+		connectable: true,
+	},
+	validateDoc: () => [],
+	outline: ({ width, height }) => {
+		const skew = width * 0.22;
+		return [
+			{ x: -width / 2 + skew, y: -height / 2 },
+			{ x: width / 2, y: -height / 2 },
+			{ x: width / 2 - skew, y: height / 2 },
+			{ x: -width / 2, y: height / 2 },
+		];
+	},
+	factory: createFrameObjectFactory({
+		type: "slanted",
+		width: 160,
+		height: 80,
+	}),
+};
+
+/**
+ * Corners cut off the top (by a fifth of the shorter side) and the edge anchors
+ * centered on the body below the cut, the way the flowchart plugin's loop limit
+ * declares them. Created 160 by 100, so the cut is 20 and the anchor region's left
+ * and right sides run over the box's 0.2 .. 1.
+ */
+export const cutTopDefinition: ObjectDocDefinition = {
+	features: {
+		type: "cut-top",
+		geometry: "rect",
+		transform: true,
+		connectable: true,
+	},
+	validateDoc: () => [],
+	outline: ({ width, height }) => {
+		const cut = Math.min(width, height) * 0.2;
+		return [
+			{ x: -width / 2 + cut, y: -height / 2 },
+			{ x: width / 2 - cut, y: -height / 2 },
+			{ x: width / 2, y: -height / 2 + cut },
+			{ x: width / 2, y: height / 2 },
+			{ x: -width / 2, y: height / 2 },
+			{ x: -width / 2, y: -height / 2 + cut },
+		];
+	},
+	anchorRegion: ({ width, height }) => {
+		const cut = Math.min(width, height) * 0.2;
+		return {
+			x: -width / 2,
+			y: -height / 2 + cut,
+			width,
+			height: height - cut,
+		};
+	},
+	factory: createFrameObjectFactory({
+		type: "cut-top",
+		width: 160,
+		height: 100,
+	}),
+};
+
+/**
+ * A body with a tip below it (the bottom quarter) and the edge anchors centered on the
+ * body, the way the flowchart plugin's off-page connector declares them. Created 160
+ * by 100, so the anchor region's left and right sides run over the box's 0 .. 0.75.
+ */
+export const tippedDefinition: ObjectDocDefinition = {
+	features: {
+		type: "tipped",
+		geometry: "rect",
+		transform: true,
+		connectable: true,
+	},
+	validateDoc: () => [],
+	outline: ({ width, height }) => {
+		const shoulderY = height / 2 - height * 0.25;
+		return [
+			{ x: -width / 2, y: -height / 2 },
+			{ x: width / 2, y: -height / 2 },
+			{ x: width / 2, y: shoulderY },
+			{ x: 0, y: height / 2 },
+			{ x: -width / 2, y: shoulderY },
+		];
+	},
+	anchorRegion: ({ width, height }) => ({
+		x: -width / 2,
+		y: -height / 2,
+		width,
+		height: height * 0.75,
+	}),
+	factory: createFrameObjectFactory({
+		type: "tipped",
+		width: 160,
+		height: 100,
 	}),
 };

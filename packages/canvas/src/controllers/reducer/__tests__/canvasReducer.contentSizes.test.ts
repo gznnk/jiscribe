@@ -1,6 +1,6 @@
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import { PRECISION } from "@jiscribe/doc/model/objects/utils/precision";
-import { calcTextObjectFrameSize } from "@jiscribe/doc/text/object/calcTextObjectFrameSize";
+import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
+import { calcTextObjectFrameSize } from "@jiscribe/doc/rules/text/object/calcTextObjectFrameSize";
 import { roundToDecimal } from "@jiscribe/geometry";
 import { describe, expect, it, vi } from "vitest";
 
@@ -276,7 +276,7 @@ describe("canvasReducer (integration)", () => {
 				selection: selectionOf(["text-1"], textSlotPartSelection("body")),
 				mode: {
 					kind: "textEdit",
-					draft: { kind: "shape", text: "hello world" },
+					draft: { text: "hello world" },
 				},
 			};
 			return reducer(state, { type: "END_TEXT_EDIT", commit: true });

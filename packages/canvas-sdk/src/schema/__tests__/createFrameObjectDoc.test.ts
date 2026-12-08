@@ -50,6 +50,31 @@ describe("createFrameObjectDoc", () => {
 		expect(definition.summary).toBe("demo");
 	});
 
+	it("carries the layoutContainer hook into the definition as-is", () => {
+		const layoutContainer = () => ({ titleHeight: 24 });
+		const definition = createFrameObjectDoc({
+			features: DemoFeatures,
+			defaults: DEMO_DOC_DEFAULTS,
+			layoutContainer,
+		});
+
+		expect(definition.layoutContainer).toBe(layoutContainer);
+	});
+
+	it("carries the outline and the anchor region into the definition as-is", () => {
+		const outline = () => [];
+		const anchorRegion = () => ({ x: -10, y: -5, width: 20, height: 10 });
+		const definition = createFrameObjectDoc({
+			features: DemoFeatures,
+			defaults: DEMO_DOC_DEFAULTS,
+			outline,
+			anchorRegion,
+		});
+
+		expect(definition.outline).toBe(outline);
+		expect(definition.anchorRegion).toBe(anchorRegion);
+	});
+
 	it("derives a doc validator from features", () => {
 		const { validateDoc } = createFrameObjectDoc({
 			features: DemoFeatures,
@@ -58,8 +83,8 @@ describe("createFrameObjectDoc", () => {
 
 		expect(validateDoc(validDoc, "objects[0]")).toEqual([]);
 
-		const { height: _height, ...missingHeight } = validDoc;
-		expect(validateDoc(missingHeight, "objects[0]").length).toBeGreaterThan(0);
+		const { width: _width, ...missingWidth } = validDoc;
+		expect(validateDoc(missingWidth, "objects[0]").length).toBeGreaterThan(0);
 	});
 
 	it("appends validateExtra after the feature-derived checks", () => {

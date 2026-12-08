@@ -11,6 +11,10 @@ import type {
 
 import { getAncestors } from "./utils/getAncestors";
 import type { ObjectPartKindRegistry } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import {
+	parsePartAddress,
+	readTextSlotPart,
+} from "../../../../rendering/objects/utils/partAddress";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import { isTextStyleState } from "../../../../states/objects/base/TextStyleState";
 import {
@@ -29,9 +33,9 @@ import { selectObjectByClick } from "../../../selection/writers/selectObjectByCl
 import { selectTextSlot } from "../../../selection/writers/selectTextSlot";
 import { buildSelectedIdsWithDescendants } from "../../../utils/buildSelectedIdsWithDescendants";
 import { claimDrag } from "../../../utils/claimDrag";
+import { closeStencilPopups } from "../../../utils/closeStencilPopups";
 import { commitEditIfChanged } from "../../../utils/commitEdit";
 import { moveSelection } from "../../../utils/moveSelection";
-import { updateAffectedGroupBounds } from "../../../utils/updateAffectedGroupBounds";
 import type {
 	CanvasEvent,
 	GestureHandler,
@@ -39,7 +43,6 @@ import type {
 import { calcLockedAxis, ORIGIN_SNAP_PX } from "../utils/axisLock";
 import { commitTextEditUnlessTouchPress } from "../utils/commitTextEditUnlessTouchPress";
 import { isPerTargetInteraction } from "../utils/isPerTargetInteraction";
-import { parsePartAddress, readTextSlotPart } from "../utils/partAddress";
 import { selectPartByClick } from "../utils/selectPartByClick";
 import {
 	buildSnapFeedback,
@@ -108,7 +111,7 @@ const extendPartRange = (
 			},
 		},
 		objectMenuOpenId: null,
-		stencilLibraryOpenCategory: null,
+		...closeStencilPopups(),
 	};
 };
 
@@ -230,9 +233,30 @@ function handleObjectDrag(
 		}
 	}
 
+	const { drag } = canvasState;
+
+	// A frame landing on the delta the previous one moved by (held by a snap, or
+	// moved along the locked axis's normal) moves nothing: the previous frame's
+	// objects, preview and multiSelectGroup stand, so everything keyed on their
+	// identity (the renderer's memos, the label backdrops) has nothing to redo.
+	const previousMovePreview =
+		drag?.kind === "move" ? drag.movePreview : undefined;
+	if (
+		drag?.kind === "move" &&
+		previousMovePreview !== undefined &&
+		previousMovePreview.startObjects === eventStartObjects &&
+		previousMovePreview.delta.x === adjustedDelta.x &&
+		previousMovePreview.delta.y === adjustedDelta.y
+	) {
+		return {
+			...canvasState,
+			drag: { ...drag, snapFeedback, axisLockFeedback },
+		};
+	}
+
 	// --- Move all selected objects by adjustedDelta (shared with nudge move) ---
 	// Dragging moves by the cumulative delta from the drag-start snapshot as the source.
-	// Parent group bounds updates are done together on dragEnd, not here.
+	// Group frames are settled on release, not here (groupFrameSettleStep).
 	const eventStartMultiSelectGroup = dragStartSnapshot.multiSelectGroup;
 	const {
 		objects: updatedObjects,
@@ -246,7 +270,6 @@ function handleObjectDrag(
 		objectBehavior: registries.objectBehavior,
 	});
 
-	const { drag } = canvasState;
 	const nextState: CanvasControllerState = {
 		...canvasState,
 		objects: updatedObjects,
@@ -351,7 +374,7 @@ function handleObjectDragStart(
 			multiSelectGroup: newMultiSelectGroup,
 			// Close the object menu dropdown at drag start
 			objectMenuOpenId: null,
-			stencilLibraryOpenCategory: null,
+			...closeStencilPopups(),
 		},
 		{ kind: "move" },
 		{
@@ -381,11 +404,7 @@ function handleObjectDragEnd(
 	registries: ICanvasRegistries,
 ): CanvasControllerState {
 	const draggedState = handleObjectDrag(canvasState, event, registries);
-	const committedState = commitEditIfChanged(canvasState, draggedState);
-	return updateAffectedGroupBounds(
-		committedState,
-		committedState.selection.objectIds,
-	);
+	return commitEditIfChanged(canvasState, draggedState);
 }
 
 /**
@@ -407,7 +426,7 @@ export const ObjectEventHandler: GestureHandler = {
 		// (the overlay covers the edited shape's bbox and is gesture-excluded), so a
 		// pending edit is committed first, like any outside tap — deferred only for
 		// a touch press (see commitTextEditUnlessTouchPress).
-		let nextState = commitTextEditUnlessTouchPress(state, event);
+		let nextState = commitTextEditUnlessTouchPress(state, event, registries);
 
 		const targetObjectId = event.targetId;
 		if (!targetObjectId) {
@@ -517,12 +536,13 @@ export const ObjectEventHandler: GestureHandler = {
 					// the group it leaves behind is dropped with the selection it wrapped.
 					multiSelectGroup: null,
 					// The click that precedes the double-click leaves an already-selected
-					// slot untouched, so the submenu open over it is closed here.
+					// slot untouched, so the submenu open over it is closed here, and so
+					// is a shape picker, which would take the editor's Escape.
 					objectMenuOpenId: null,
+					...closeStencilPopups(),
 					mode: {
 						kind: "textEdit",
 						draft: {
-							kind: "shape",
 							text: readRichTextSlot(targetObject.text, slotId),
 						},
 					},

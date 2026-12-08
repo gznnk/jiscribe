@@ -1,3 +1,4 @@
+import { isConnectorLabelPart } from "../../../../rendering/objects/connector/ConnectorLabel/isConnectorLabelPart";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { selectConnectorAlone } from "../../../selection/writers/selectConnectorAlone";
@@ -6,25 +7,29 @@ import type {
 	GestureHandler,
 } from "../../registry/GestureHandlerTypes";
 import { isPerTargetInteraction } from "../utils/isPerTargetInteraction";
+import { selectPartByClick } from "../utils/selectPartByClick";
 import { startConnectorLabelEdit } from "../utils/startConnectorLabelEdit";
 
 /**
  * Handles click events on connectors.
  * A connector is selected on its own: selecting one replaces whatever was
- * selected, and selecting a shape replaces it in turn.
+ * selected, and selecting a shape replaces it in turn. A click on the label box
+ * also picks the label one level below the connector (its `"textSlot"` part,
+ * which the box addresses); a click on the line leaves nothing picked.
  *
- * Label editing (label.text) starts on a double click, with the edit target
+ * Label editing (the `text.label` slot) starts on a double click, with the edit target
  * depending on whether a label exists:
  * - No committed label: a double click anywhere on the line starts editing
  *   (there is no label box to aim at yet), and the label being created takes the
  *   clicked point as its placement (carried in the textEdit mode until committed).
- * - Committed label: only a double click on the label box (targetAction "label")
+ * - Committed label: only a double click on the label box (isConnectorLabelPart)
  *   starts editing; a double click on the bare line just selects.
+ * Either way, opening the editor picks the label too (startConnectorLabelEdit).
  *
- * While editing, the static label box is not rendered and the editor overlay
- * (data-gesture="none") sits in its place, so any click that reaches this handler
- * is outside the editor, and ConnectorEventHandler has committed the pending
- * edit before routing it here, like any other outside click.
+ * While editing, the label box under the editor takes no pointer (ConnectorLabel's
+ * `isEditing`) and the editor overlay (data-gesture="none") lies over it, so any
+ * click that reaches this handler is outside the editor, and ConnectorEventHandler
+ * has committed the pending edit before routing it here, like any other outside click.
  */
 export const ConnectorClickHandler: GestureHandler = {
 	supports(event: CanvasEvent): boolean {
@@ -59,7 +64,7 @@ export const ConnectorClickHandler: GestureHandler = {
 				nextState,
 				connectorId,
 				event,
-				event.targetAction === "label",
+				isConnectorLabelPart(event.targetKind, event.targetPart),
 				registries,
 			);
 		}
@@ -69,9 +74,20 @@ export const ConnectorClickHandler: GestureHandler = {
 			nextState = { ...nextState, contextMenuPosition: null };
 		}
 
-		// A click selects the connector (clearing shape selection to enforce exclusivity)
+		// A click selects the connector (clearing shape selection to enforce
+		// exclusivity), then picks the label when the click landed on its box.
 		if (event.type === "click" && connectorId) {
 			nextState = selectConnectorAlone(nextState, connectorId);
+			const connector = nextState.objects[connectorId];
+			if (connector) {
+				nextState = selectPartByClick(
+					nextState,
+					connector,
+					// The label box carries its text slot's address; the line carries none.
+					event.targetPart,
+					registries.objectPartKind,
+				);
+			}
 		}
 
 		return nextState;

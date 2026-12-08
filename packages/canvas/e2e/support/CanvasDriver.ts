@@ -55,17 +55,22 @@ export class CanvasDriver {
 	/**
 	 * Screen origin (top-left) of the canvas area (the SVG), as of the last measurement.
 	 *
-	 * Every test is written in content coordinates, which are screen coordinates minus this
-	 * origin. Chrome takes its layout space out of the canvas area — the toolbar above it,
-	 * the shape library sidebar beside it — so the origin moves whenever a piece of chrome
-	 * opens or closes. Pan and zoom never move it: they only change the viewBox.
+	 * Every test is written in content coordinates, which are screen coordinates
+	 * minus this origin. Chrome takes its layout space out of the canvas area —
+	 * the full-width toolbar above it while the chrome is expanded, the shape
+	 * library sidebar beside it — so the origin moves whenever the chrome changes
+	 * form or the library opens or closes; the stencil bar, and the two pills
+	 * the toolbar collapses into, float over the canvas and take none. Pan and
+	 * zoom never move it: they only change the viewBox.
 	 *
-	 * Every driver operation that converts content coordinates re-measures this first, so its
-	 * input lands where the caller meant even while the sidebar is open. toScreen() and
-	 * toContent() stay synchronous and answer from the last measurement — fresh as of the
-	 * driver call before them, so a spec that moves chrome by clicking the DOM itself and then
-	 * converts reads the old origin. Open and close the sidebar through openStencilLibrary()
-	 * and closeStencilLibrary(), which re-measure.
+	 * Every driver operation that converts content coordinates re-measures this
+	 * first, so its input lands where the caller meant even while the sidebar is
+	 * open. toScreen() and toContent() stay synchronous and answer from the last
+	 * measurement — fresh as of the driver call before them, so a spec that moves
+	 * chrome by clicking the DOM itself and then converts reads the old origin.
+	 * Open and close the sidebars through openStencilLibrary(),
+	 * closeStencilLibrary(), openPropertyPanel(), closePropertyPanel(),
+	 * toggleSidebars() or collapseSidebars(), which re-measure.
 	 *
 	 * Coordinates from boundingBox() are screen coordinates — pass them through toContent()
 	 * before handing them to the driver.
@@ -75,26 +80,33 @@ export class CanvasDriver {
 
 	constructor(readonly page: Page) {}
 
-	async goto() {
-		await this.page.goto("/", { waitUntil: "networkidle" });
-		await expect(
-			this.page.locator(selectors.toolButton("Rectangle")),
-		).toBeVisible();
+	/**
+	 * Open the harness page and wait until it can be driven.
+	 *
+	 * @param search - Query string selecting a variant of the default page
+	 *   (`"?noStencilLibrary"`, see mountPluginHarness); empty for the page itself
+	 */
+	async goto(search = "") {
+		await this.page.goto(`/${search}`, { waitUntil: "networkidle" });
+		// The canvas area rather than a preset: the stencil bar holding them is
+		// absent on a variant that mounts expanded.
+		await expect(this.page.locator(selectors.canvasArea).first()).toBeVisible();
 		await this.measureOrigin();
 	}
 
 	/**
-	 * Re-read the screen offset of the canvas area. As a flex child it has real size from
-	 * mount, and its top-left sits one toolbar height down and one open sidebar to the right.
-	 * querySelector rather than a locator: the multi-canvas page mounts two of them, and the
-	 * first is the one the driver drives.
+	 * Re-read the screen offset of the canvas area. As a flex child it has real
+	 * size from mount, and its top-left sits one toolbar height down while the
+	 * chrome is expanded (at the top while collapsed) and one open shape library
+	 * to the right. querySelector rather than a locator: the multi-canvas
+	 * page mounts two of them, and the first is the one the driver drives.
 	 */
 	private async measureOrigin() {
-		const origin = await this.page.evaluate(() => {
-			const el = document.querySelector('[data-kind="canvas"]');
+		const origin = await this.page.evaluate((canvasArea) => {
+			const el = document.querySelector(canvasArea);
 			const rect = el?.getBoundingClientRect();
 			return { x: rect?.left ?? 0, y: rect?.top ?? 0 };
-		});
+		}, selectors.canvasArea);
 		this.originX = origin.x;
 		this.originY = origin.y;
 	}
@@ -449,6 +461,112 @@ export class CanvasDriver {
 		);
 	}
 
+	/**
+	 * The corners of the transform frame (the box the resize handles sit on), read
+	 * off the centers of its four corner handles. The frame of a single selection
+	 * is the selected object's, a group's included; a multi-selection's is the box
+	 * around all of it.
+	 *
+	 * @returns Content coordinates, named after the handle each was read from, so
+	 *   on a rotated frame they are the turned corners and on a flipped one they
+	 *   trade places; null while no corner handle is drawn (nothing selected, a
+	 *   move drag in progress, a text edit open, a type declaring none)
+	 */
+	async transformFrameCorners(): Promise<Record<
+		"topLeft" | "topRight" | "bottomRight" | "bottomLeft",
+		{ x: number; y: number }
+	> | null> {
+		await this.measureOrigin();
+		const screenCorners = await this.page.evaluate(
+			(cornerSelectors) => {
+				const centers = cornerSelectors.map((selector) => {
+					const handle = document.querySelector(selector);
+					const matrix =
+						handle instanceof SVGCircleElement ? handle.getScreenCTM() : null;
+					if (!(handle instanceof SVGCircleElement) || matrix === null) {
+						return null;
+					}
+					const center = new DOMPoint(
+						handle.cx.baseVal.value,
+						handle.cy.baseVal.value,
+					).matrixTransform(matrix);
+					return { x: center.x, y: center.y };
+				});
+				return centers.every((center) => center !== null) ? centers : null;
+			},
+			[
+				selectors.transformControl("topLeft"),
+				selectors.transformControl("topRight"),
+				selectors.transformControl("bottomRight"),
+				selectors.transformControl("bottomLeft"),
+			],
+		);
+		if (screenCorners === null) {
+			return null;
+		}
+		const [topLeft, topRight, bottomRight, bottomLeft] = screenCorners.map(
+			(corner) => this.toContent(corner),
+		);
+		return { topLeft, topRight, bottomRight, bottomLeft };
+	}
+
+	/**
+	 * The four corners of the box an object is drawn in, its own rotation and
+	 * flip applied: the element's `getBBox` (its geometry before its transform,
+	 * stroke left out) carried through its screen matrix. Unlike boundingBox(),
+	 * which gives the upright box around a rotated shape, these are the turned
+	 * corners themselves.
+	 *
+	 * @param id - data-id of the object; for a type drawn as a `<g>` (text) the
+	 *   box is the union of what the group holds
+	 * @returns Content coordinates, in the order top-left, top-right,
+	 *   bottom-right, bottom-left of the unrotated box
+	 */
+	async drawnCorners(id: string): Promise<Array<{ x: number; y: number }>> {
+		await this.measureOrigin();
+		const screenCorners = await this.objectById(id).evaluate((el) => {
+			if (!(el instanceof SVGGraphicsElement)) {
+				throw new Error("the object is not an SVG graphics element");
+			}
+			const matrix = el.getScreenCTM();
+			if (matrix === null) {
+				throw new Error("the object has no screen matrix");
+			}
+			const box = el.getBBox();
+			return [
+				[box.x, box.y],
+				[box.x + box.width, box.y],
+				[box.x + box.width, box.y + box.height],
+				[box.x, box.y + box.height],
+			].map(([x, y]) => {
+				const corner = new DOMPoint(x, y).matrixTransform(matrix);
+				return { x: corner.x, y: corner.y };
+			});
+		});
+		return screenCorners.map((corner) => this.toContent(corner));
+	}
+
+	/**
+	 * The ids the canvas holds selected, as the host's imperative handle reports
+	 * them (`selection.getSelectedIds`): a group clicked through one of its
+	 * members reads as the group's id, which the DOM carries nowhere.
+	 *
+	 * @returns Empty when nothing is selected
+	 */
+	async selectedObjectIds(): Promise<string[]> {
+		return this.page.evaluate(() => {
+			const handle = (
+				window as unknown as {
+					__canvasHandle?: { selection: { getSelectedIds(): string[] } } | null;
+				}
+			).__canvasHandle;
+			if (!handle) {
+				throw new Error("__canvasHandle is not published by this page");
+			}
+			return handle.selection.getSelectedIds();
+		});
+	}
+
 	/** Whether a specific control is shown; the descriptor is "<data-id>/<data-action or data-part>". */
 	async isControlVisible(controlDescriptor: string): Promise<boolean> {
 		return (await this.visibleControlIds()).includes(controlDescriptor);
@@ -640,7 +758,8 @@ export class CanvasDriver {
 
 	/**
 	 * Close the sidebar from its own close button, which unmounts it; the counterpart of
-	 * openStencilLibrary, re-measuring the origin the same way.
+	 * openStencilLibrary, re-measuring the origin the same way. The chrome stays
+	 * expanded (see collapseSidebars).
 	 */
 	async closeStencilLibrary() {
 		await this.page.click(selectors.stencilLibraryPanelClose);
@@ -651,22 +770,78 @@ export class CanvasDriver {
 	}
 
 	/**
-	 * Open the properties sidebar from the toolbar toggle and wait for its panel. It takes
-	 * its width off the right of the canvas area, so the origin does not move; the wait is
-	 * what the caller needs.
+	 * Press the toolbar's switch for both sidebars and wait for the chrome's form
+	 * (`aria-expanded`) to flip (see the `toggleSidebars` command for which panels
+	 * expanding brings). The shape library takes its width out of the canvas area
+	 * and the full-width toolbar its height, so the origin is re-measured before
+	 * returning, as openStencilLibrary does.
+	 */
+	async toggleSidebars() {
+		const sidebarsToggle = this.page.locator(selectors.sidebarsToggle);
+		const wasExpanded =
+			(await sidebarsToggle.getAttribute("aria-expanded")) === "true";
+		await sidebarsToggle.click();
+		await expect(sidebarsToggle).toHaveAttribute(
+			"aria-expanded",
+			String(!wasExpanded),
+		);
+		await this.measureOrigin();
+	}
+
+	/**
+	 * Collapse the chrome through the switch for both sidebars when it is
+	 * expanded, and do nothing when it is not: the way back to the corner pills,
+	 * the stencil bar and the ObjectMenu, which a panel's own close button does not
+	 * take. Each panel's open flag is kept for the next expand.
+	 */
+	async collapseSidebars() {
+		const sidebarsToggle = this.page.locator(selectors.sidebarsToggle);
+		if ((await sidebarsToggle.getAttribute("aria-expanded")) === "true") {
+			await this.toggleSidebars();
+		}
+	}
+
+	/**
+	 * Open the properties sidebar from the toolbar toggle and wait for its panel.
+	 * It takes its width off the right of the canvas area, but opening it from
+	 * collapsed expands the chrome (with this panel alone open), bringing the
+	 * full-width toolbar back above the canvas, so the origin is re-measured.
 	 */
 	async openPropertyPanel() {
 		await this.page.click(selectors.propertyPanelToggle);
 		await expect(this.page.locator(selectors.propertyPanel)).toBeVisible();
+		await this.measureOrigin();
+	}
+
+	/**
+	 * Open the properties sidebar as openPropertyPanel() does, and return a map
+	 * from a content point taken before the opening to the content point of the
+	 * same spot on the drawing after it. The drawing stays put on screen while
+	 * the full-width toolbar the sidebar brings back moves the canvas origin, so
+	 * a point on a shape drawn before has other content coordinates after.
+	 */
+	async openPropertyPanelWithContentShift(): Promise<
+		(point: { x: number; y: number }) => { x: number; y: number }
+	> {
+		await this.measureOrigin();
+		const originBefore = { x: this.originX, y: this.originY };
+		await this.openPropertyPanel();
+		const shift = {
+			x: originBefore.x - this.originX,
+			y: originBefore.y - this.originY,
+		};
+		return (point) => ({ x: point.x + shift.x, y: point.y + shift.y });
 	}
 
 	/**
 	 * Close the properties sidebar from its own close button, which unmounts it; the
-	 * counterpart of openPropertyPanel.
+	 * counterpart of openPropertyPanel, re-measuring the origin the same way. The
+	 * chrome stays expanded (see collapseSidebars).
 	 */
 	async closePropertyPanel() {
 		await this.page.click(selectors.propertyPanelClose);
 		await expect(this.page.locator(selectors.propertyPanel)).toHaveCount(0);
+		await this.measureOrigin();
 	}
 
 	/**
@@ -676,7 +851,7 @@ export class CanvasDriver {
 	 */
 	async isDrawingMode(): Promise<boolean> {
 		const cursor = await this.page
-			.locator('[data-kind="canvas"]')
+			.locator(selectors.canvasArea)
 			.evaluate((el) => getComputedStyle(el).cursor);
 		return cursor === "crosshair";
 	}
@@ -805,18 +980,18 @@ export class CanvasDriver {
 	}
 
 	/**
-	 * Locator for the surface being edited, inside the data-kind wrapper: the shape
-	 * editor's contenteditable div, or the connector label's textarea.
+	 * Locator for the surface being edited, inside the `text-editor` wrapper: the
+	 * editor's contenteditable div, a shape's and a connector label's alike.
 	 */
 	textEditorSurface() {
 		return this.page.locator(
-			`${selectors.textEditor} :is(textarea, [contenteditable="true"])`,
+			`${selectors.textEditor} [contenteditable="true"]`,
 		);
 	}
 
 	/**
 	 * Everything the driver reads back off the open editor, gathered in one page
-	 * call so the two kinds of surface are told apart in one place.
+	 * call.
 	 */
 	private async probeTextEditor(): Promise<{
 		focused: boolean;
@@ -825,24 +1000,11 @@ export class CanvasDriver {
 		scrollTop: number;
 	} | null> {
 		return this.page.evaluate((sel) => {
-			const surface = document.querySelector(
-				`${sel} :is(textarea, [contenteditable="true"])`,
-			);
+			const surface = document.querySelector(`${sel} [contenteditable="true"]`);
 			if (!(surface instanceof HTMLElement)) {
 				return null;
 			}
 			const focused = document.activeElement === surface;
-			if (surface instanceof HTMLTextAreaElement) {
-				return {
-					focused,
-					text: surface.value,
-					selection: {
-						start: surface.selectionStart,
-						end: surface.selectionEnd,
-					},
-					scrollTop: surface.scrollTop,
-				};
-			}
 			// The contenteditable surface, walked the way the editor itself
 			// serializes it (editableTextDom): text nodes plus <br> and the block
 			// per line the browser may leave behind, with the trailing break dropped
@@ -919,9 +1081,8 @@ export class CanvasDriver {
 	}
 
 	/**
-	 * The text the open editor holds. The counterpart of a textarea's `inputValue`
-	 * for an editor that may be a contenteditable div, so it is read rather than
-	 * asserted with `toHaveValue`.
+	 * The text the open editor holds. The editor is a contenteditable div, which
+	 * has no value to assert with `toHaveValue`, so it is read.
 	 *
 	 * @returns The text, or null when no editor is open
 	 */
@@ -930,16 +1091,17 @@ export class CanvasDriver {
 	}
 
 	/**
-	 * Vertical alignment of the editor being edited, derived from the flex wrapper's computed
-	 * align-items.
+	 * Vertical alignment of the editor being edited, derived from the align-items its flex
+	 * wrapper was given. Read as written: the computed name differs between browsers (see
+	 * foreignObjectToSvgText).
 	 */
 	async textEditorVerticalAlign(): Promise<"top" | "middle" | "bottom" | null> {
 		return this.page.evaluate((sel) => {
-			const wrapper = document.querySelector(sel);
+			const wrapper = document.querySelector<HTMLElement>(sel);
 			if (!wrapper) {
 				return null;
 			}
-			const align = getComputedStyle(wrapper).alignItems;
+			const align = wrapper.style.alignItems;
 			if (align === "flex-start") {
 				return "top";
 			}
@@ -1024,7 +1186,8 @@ export class CanvasDriver {
 				if (!content) {
 					return [];
 				}
-				// The editor pads an empty last line with a <br>, which draws no text.
+				// The editor and the display pad an empty last line with a <br>, which
+				// draws no text.
 				const parts = Array.from(content.children).filter(
 					(element) => element.tagName !== "BR",
 				);
@@ -1433,15 +1596,16 @@ export class CanvasDriver {
 
 	/**
 	 * Run a stacking-order command from the properties sidebar's Arrange section.
-	 * The sidebar is opened and closed around the click, so the canvas is back at
-	 * its full width when this returns and measured screen points still hold.
+	 * The sidebar is opened for the click and the chrome collapsed after it, so
+	 * the canvas fills the root again when this returns and measured screen
+	 * points still hold.
 	 */
 	async arrange(
 		commandId: "bringToFront" | "bringForward" | "sendBackward" | "sendToBack",
 	) {
 		await this.openPropertyPanel();
 		await this.page.click(selectors.propertyPanelCommand(commandId));
-		await this.closePropertyPanel();
+		await this.collapseSidebars();
 	}
 
 	/** DOM-order index among shapes, excluding connectors; later elements are in front in SVG. */
@@ -1630,7 +1794,8 @@ export class CanvasDriver {
 				fontStyle: textStyle.fontStyle,
 				textDecoration: textStyle.textDecorationLine,
 				textAlign: textStyle.textAlign,
-				verticalAlign: getComputedStyle(wrapper).alignItems,
+				// As written, not as computed (see textEditorVerticalAlign).
+				verticalAlign: wrapper.style.alignItems,
 			};
 		}, id);
 	}
@@ -1655,7 +1820,7 @@ export class CanvasDriver {
 	 */
 	async canvasSurfaceColor(): Promise<string> {
 		return this.page
-			.locator('[data-kind="canvas"] svg')
+			.locator(`${selectors.canvasArea} svg`)
 			.first()
 			.evaluate((el) => getComputedStyle(el).backgroundColor);
 	}

@@ -11,6 +11,12 @@ import { useSelectionStyle } from "../SelectionStyleReaderContext";
 type TextFormatToggle = {
 	/** Whether the selected text is drawn with the format, so the button reads lit. */
 	isActive: boolean;
+	/**
+	 * Whether anything the selection reaches answers for the format's intent (its
+	 * reading is not `none`): false for a format the selected text takes no field
+	 * for, such as italic on a connector's label, whose button a surface leaves out.
+	 */
+	isAnswered: boolean;
 	/** The action the press writes: the format's command, which decides the value to land on itself. */
 	action: string;
 };
@@ -19,13 +25,14 @@ type TextFormatToggle = {
 type TextFormatToggles = Record<TextFormat, TextFormatToggle>;
 
 /** One format's button: lit by the intent it is read through, pressing its command. */
-const useTextFormatToggle = (format: TextFormat): TextFormatToggle => ({
-	isActive: isTextFormatOn(
-		format,
-		useSelectionStyle(textFormatStyleIntentKind(format)),
-	),
-	action: commandAction(toggleTextFormatCommandId(format)),
-});
+const useTextFormatToggle = (format: TextFormat): TextFormatToggle => {
+	const selectionValue = useSelectionStyle(textFormatStyleIntentKind(format));
+	return {
+		isActive: isTextFormatOn(format, selectionValue),
+		isAnswered: selectionValue.kind !== "none",
+		action: commandAction(toggleTextFormatCommandId(format)),
+	};
+};
 
 /**
  * Bold / italic / underline / strikethrough for the selected text: what each

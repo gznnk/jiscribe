@@ -2,12 +2,13 @@ import { test, expect, selectors } from "@jiscribe/canvas/testing";
 import type { CanvasDriver } from "@jiscribe/canvas/testing";
 
 /**
- * All ten shipped plugins registered on one canvas. Each plugin's own e2e suite
+ * All thirteen shipped plugins registered on one canvas. Each plugin's own e2e suite
  * loads a harness holding that plugin alone, so nothing there can see what only
  * breaks when they share a canvas. That is all this suite owns:
  * - a canvas mounting at all with every plugin applied (a type claimed twice
  *   throws while the registries are built, leaving nothing rendered)
- * - the toolbar carrying every pinned preset and the one category left on the bar
+ * - the stencil bar carrying every pinned preset, and the top bar the one
+ *   category left on it
  * - the shape library sidebar holding one section per plugin category, each onto
  *   its own plugin's presets, with no preset id showing up in two sections
  * - shapes from every plugin coexisting in one document
@@ -18,7 +19,7 @@ import type { CanvasDriver } from "@jiscribe/canvas/testing";
  * owning plugin's suite covers it, and repeating it here would only double the cost.
  */
 
-/** Presets pinned straight on the harness toolbar, in layout order. */
+/** Presets pinned on the harness's stencil bar, in layout order. */
 const PINNED_PRESET_IDS = [
 	"rect",
 	"ellipse",
@@ -36,10 +37,20 @@ const PINNED_PRESET_IDS = [
 const FLYOUT_CATEGORY = { id: "icon", ownPresetId: "lucideIconUser" };
 
 /**
- * The awsIcon preset the aws section is found by and both AWS icons are placed from.
+ * The awsIcon preset the aws section is found by and the AWS icon is placed from.
  * Any one would do; S3 is picked because it is a shape every AWS diagram carries.
  */
 const AWS_S3_PRESET_ID = "awsIconServiceAmazonSimpleStorageService";
+
+/**
+ * The azureIcon preset the azure section is found by and both Azure icons are
+ * placed from. Its drawing fills with gradients it defines by id, which is what
+ * the SVG id test needs two copies of.
+ */
+const AZURE_VM_PRESET_ID = "azureIconVirtualMachine";
+
+/** The gcpIcon preset the gcp section is found by and the Google Cloud icon is placed from. */
+const GCP_COMPUTE_ENGINE_PRESET_ID = "gcpIconComputeEngine";
 
 /**
  * Sections of the shape library sidebar, in declaration order. `ownPresetId` is a
@@ -57,6 +68,8 @@ const LIBRARY_SECTIONS = [
 	{ id: "icon", ownPresetId: "lucideIconUser" },
 	{ id: "aws", ownPresetId: AWS_S3_PRESET_ID },
 	{ id: "aws-group", ownPresetId: "awsGroupVpc" },
+	{ id: "azure", ownPresetId: AZURE_VM_PRESET_ID },
+	{ id: "gcp", ownPresetId: GCP_COMPUTE_ENGINE_PRESET_ID },
 ];
 
 /** Every toolbar category button, pinned presets excluded. */
@@ -188,8 +201,9 @@ async function placeFromLibrary(
  * data-ids in creation order.
  *
  * Every shape comes out of the shape library sidebar, which is where the harness
- * (like the apps) files everything the plugins contribute. The sidebar is left
- * closed again at the end, the way a user would leave it.
+ * (like the apps) files everything the plugins contribute. The chrome is left
+ * collapsed again at the end, the way a user would leave it, so the stencil bar
+ * is back.
  *
  * The flowchart representative is multiDocument rather than a plain box because it
  * is the one shipped shape minting per-object SVG ids.
@@ -280,15 +294,21 @@ async function drawOneShapePerPlugin(canvas: CanvasDriver): Promise<string[]> {
 	);
 	await canvas.deselect();
 
-	// Two of the same AWS icon, both center-placed: the icon drawing rewrites the
-	// SVG ids it carries per object, so a second copy of one icon is what tells a
-	// working rewrite from one document-wide set of ids shared by every instance.
-	ids.push(await placeFromLibrary(canvas, AWS_S3_PRESET_ID));
-	await canvas.deselect();
 	ids.push(await placeFromLibrary(canvas, AWS_S3_PRESET_ID));
 	await canvas.deselect();
 
-	await canvas.closeStencilLibrary();
+	ids.push(await placeFromLibrary(canvas, GCP_COMPUTE_ENGINE_PRESET_ID));
+	await canvas.deselect();
+
+	// Two of the same Azure icon, center-placed too. Its drawing defines the ids
+	// its gradients are referred to by, so a second copy is what tells a working
+	// per-instance rewrite from one set of ids every instance shares.
+	ids.push(await placeFromLibrary(canvas, AZURE_VM_PRESET_ID));
+	await canvas.deselect();
+	ids.push(await placeFromLibrary(canvas, AZURE_VM_PRESET_ID));
+	await canvas.deselect();
+
+	await canvas.collapseSidebars();
 
 	return ids;
 }
@@ -297,13 +317,15 @@ test.describe("plugin coexistence", () => {
 	test("mounts every plugin and lays the toolbar out with no duplicates", async ({
 		canvas,
 	}) => {
-		await expect(canvas.page.locator('[data-kind="canvas"]')).toBeVisible();
+		await expect(canvas.page.locator(selectors.canvasArea)).toBeVisible();
 
 		// Exact equality, not containment: it pins the order and rules out both a
 		// missing entry and a second copy of one.
-		expect(await readPresetIds(canvas, selectors.toolbar)).toEqual(
+		expect(await readPresetIds(canvas, selectors.stencilBar)).toEqual(
 			PINNED_PRESET_IDS,
 		);
+		// With the flyout closed the top bar holds no preset, so none shows twice.
+		expect(await readPresetIds(canvas, selectors.toolbar)).toEqual([]);
 
 		const categoryIds = await canvas.page
 			.locator(CATEGORY_TOGGLES)
@@ -368,7 +390,7 @@ test.describe("plugin coexistence", () => {
 	});
 
 	test("keeps every SVG id in the canvas unique", async ({ canvas }) => {
-		await drawOneShapePerPlugin(canvas);
+		const ids = await drawOneShapePerPlugin(canvas);
 		// A second sticky: `svgDefs` is registered per type, so its shared gradients
 		// have to stay one set however many instances reference them.
 		await canvas.placeShape("Sticky");
@@ -381,11 +403,44 @@ test.describe("plugin coexistence", () => {
 		// SVG ids are document-global, so core, the plugins and the per-object defs
 		// all draw from one namespace and a clash silently rebinds a url(#…).
 		const svgIds = await canvas.page
-			.locator('[data-kind="canvas"] [id]')
+			.locator(`${selectors.canvasArea} [id]`)
 			.evaluateAll((elements) => elements.map((element) => element.id));
 		// A query that reached nothing would pass the duplicate check for free, so
 		// pin one id known to be down there.
 		expect(svgIds).toContain("sticky-shadow-bottom");
 		expect(findDuplicates(svgIds)).toEqual([]);
+
+		// Unique ids are not enough on their own: a reference has to land in the
+		// drawing that made it. The two Azure icons are the last two shapes drawn.
+		for (const azureId of ids.slice(-2)) {
+			const strayReferences = await canvas.page.evaluate((shapeId) => {
+				const shape = document.querySelector(`[data-id="${shapeId}"]`);
+				if (shape === null) {
+					throw new Error(`no shape ${shapeId}`);
+				}
+				const referencedIds = [...shape.querySelectorAll("*")].flatMap(
+					(element) =>
+						[...element.attributes].flatMap((attribute) =>
+							attribute.name === "href" && attribute.value.startsWith("#")
+								? [attribute.value.slice(1)]
+								: [...attribute.value.matchAll(/url\(#([^)]+)\)/g)].map(
+										(match) => match[1],
+									),
+						),
+				);
+				return {
+					count: referencedIds.length,
+					stray: referencedIds.filter(
+						(id) =>
+							document
+								.getElementById(id)
+								?.closest("[data-id]")
+								?.getAttribute("data-id") !== shapeId,
+					),
+				};
+			}, azureId);
+			expect(strayReferences.count).toBeGreaterThan(0);
+			expect(strayReferences.stray).toEqual([]);
+		}
 	});
 });

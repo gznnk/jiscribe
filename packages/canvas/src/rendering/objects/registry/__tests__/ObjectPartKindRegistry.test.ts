@@ -1,8 +1,15 @@
+import type { Rect } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
-import type { ObjectPartKindDefinition } from "../ObjectPartKindRegistry";
-import { createObjectPartKindRegistry } from "../ObjectPartKindRegistry";
+import type {
+	ObjectPartKindDefinition,
+	ObjectPartPlacement,
+} from "../ObjectPartKindRegistry";
+import {
+	createObjectPartKindRegistry,
+	IDENTITY_PART_PLACEMENT_TRANSFORM,
+} from "../ObjectPartKindRegistry";
 
 const partOf = (kind: string): ObjectPartKindDefinition => ({
 	kind,
@@ -109,5 +116,108 @@ describe("ObjectPartKindRegistry", () => {
 		registry.register<PointyState>("polyline", [pointy]);
 
 		expect(registry.get("polyline", "vertex")).toBe(pointy);
+	});
+});
+
+describe("ObjectPartKindRegistry.resolvePlacement", () => {
+	const rect = {
+		id: "r1",
+		type: "rect",
+		cx: 40,
+		cy: 30,
+		width: 80,
+		height: 60,
+		scaleX: -1,
+		scaleY: 1,
+		rotation: 30,
+	} as unknown as ObjectState;
+	const line = { id: "l1", type: "line", points: [] } as unknown as ObjectState;
+	const objects = { r1: rect, l1: line };
+	const CELL_REGION: Rect = { x: -40, y: -30, width: 40, height: 30 };
+	const regionKind: ObjectPartKindDefinition = {
+		kind: "cell",
+		has: () => true,
+		region: (_object, partId) => (partId === "gone" ? null : CELL_REGION),
+	};
+	const pointKind: ObjectPartKindDefinition = { kind: "tail", has: () => true };
+
+	/** A registry holding `kinds` under both the rect and the line type. */
+	const registryOf = (...kinds: ObjectPartKindDefinition[]) => {
+		const registry = createObjectPartKindRegistry();
+		registry.register("rect", kinds);
+		registry.register("line", kinds);
+		return registry;
+	};
+
+	it("carries a kind's region by the owner itself, for an owner with a transformed box", () => {
+		const placement = registryOf(regionKind).resolvePlacement(
+			rect,
+			"cell",
+			"a",
+			objects,
+		);
+
+		expect(placement?.region).toEqual(CELL_REGION);
+		expect(placement?.transform).toBe(rect);
+	});
+
+	it("places nowhere a part whose region answers null", () => {
+		expect(
+			registryOf(regionKind).resolvePlacement(rect, "cell", "gone", objects),
+		).toBeNull();
+	});
+
+	it("throws for a region-only kind on an owner with no transformed box, naming the kind and the type", () => {
+		expect(() =>
+			registryOf(regionKind).resolvePlacement(line, "cell", "a", objects),
+		).toThrow(/"cell" part kind of type "line".*declare place/);
+	});
+
+	it("places nowhere a kind declaring neither place nor region, whatever the owner", () => {
+		const registry = registryOf(pointKind);
+
+		expect(registry.resolvePlacement(line, "tail", "tip", objects)).toBeNull();
+		expect(registry.resolvePlacement(rect, "tail", "tip", objects)).toBeNull();
+	});
+
+	it("places nowhere a part of a type, or of a kind, nobody registered", () => {
+		const registry = createObjectPartKindRegistry();
+		registry.register("rect", [regionKind]);
+
+		expect(registry.resolvePlacement(line, "cell", "a", objects)).toBeNull();
+		expect(registry.resolvePlacement(rect, "tail", "a", objects)).toBeNull();
+	});
+
+	it("answers a kind's own place as it stands, handed the objects, ahead of its region", () => {
+		const placed: ObjectPartPlacement = {
+			region: { x: 10, y: 20, width: 30, height: 40 },
+			transform: IDENTITY_PART_PLACEMENT_TRANSFORM,
+		};
+		const seen: unknown[] = [];
+		const registry = registryOf({
+			...regionKind,
+			place: (object, partId, context) => {
+				seen.push([object, partId, context]);
+				return partId === "gone" ? null : placed;
+			},
+		});
+
+		expect(registry.resolvePlacement(rect, "cell", "a", objects)).toBe(placed);
+		expect(registry.resolvePlacement(line, "cell", "gone", objects)).toBeNull();
+		expect(seen).toEqual([
+			[rect, "a", { objects }],
+			[line, "gone", { objects }],
+		]);
+	});
+
+	it("shares one frozen identity transform", () => {
+		expect(IDENTITY_PART_PLACEMENT_TRANSFORM).toEqual({
+			cx: 0,
+			cy: 0,
+			scaleX: 1,
+			scaleY: 1,
+			rotation: 0,
+		});
+		expect(Object.isFrozen(IDENTITY_PART_PLACEMENT_TRANSFORM)).toBe(true);
 	});
 });

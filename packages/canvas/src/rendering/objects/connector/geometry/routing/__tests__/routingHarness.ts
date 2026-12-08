@@ -1,5 +1,9 @@
 import type { ConnectPointId } from "@jiscribe/doc/model/objects/types/EndpointRef";
 import {
+	calcConnectPoint,
+	calcConnectPointDirection,
+} from "@jiscribe/doc/rules/connector/calcConnectPoint";
+import {
 	calcFrameBoxFeatures,
 	degreesToRadians,
 	type BoxFeatures,
@@ -8,10 +12,6 @@ import {
 } from "@jiscribe/geometry";
 
 import { routeOrthogonalConnector } from "..";
-import {
-	calcConnectPoint,
-	calcConnectPointDirection,
-} from "../../calcConnectPoint";
 import { calcPathSignature } from "../pathSignature";
 import { countReversals } from "../routeCost";
 import type { OrthogonalConnectorEndpoint } from "../types";
@@ -40,9 +40,10 @@ const FACE_KEY: Record<Face, ConnectPointId> = {
 
 /**
  * Builds an endpoint exactly as the app resolves it: point and outward direction come from the
- * same `calcConnectPoint` / `calcConnectPointDirection` the renderer uses (no outline or anchor
- * region here, so both reduce to the face midpoint and its normal), and the box is the AABB of
- * the (rotated) frame. `rotation` is in degrees (0 = axis-aligned).
+ * same `calcConnectPoint` the renderer uses, and `calcConnectPointDirection`, which snaps the
+ * same vector as `calcEndpointDirection` does for a connect point (calcConnectPointOutwardVector)
+ * (no outline or anchor region here, so both reduce to the face midpoint and its normal), and the
+ * box is the AABB of the (rotated) frame. `rotation` is in degrees (0 = axis-aligned).
  */
 export const endpoint = (
 	cx: number,

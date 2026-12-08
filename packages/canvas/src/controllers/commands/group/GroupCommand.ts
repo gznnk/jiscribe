@@ -1,13 +1,12 @@
-import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/group/GroupDoc";
+import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
 
+import type { ParentState } from "../../../states/objects/base/ParentState";
 import { isConnectorState } from "../../../states/objects/connector/ConnectorState";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import { calculateOrientedBoundsFromChildIds } from "../../../states/utils/calculateGroupOrientedBounds";
-import type { CanvasControllerState } from "../../CanvasTypes";
-import { cleanupGroups } from "../../utils/cleanupGroups";
+import { closeStencilPopups } from "../../utils/closeStencilPopups";
 import { findLowestCommonAncestor } from "../../utils/findLowestCommonAncestor";
 import { sortObjectIdsByZOrder } from "../../utils/sortObjectIdsByZOrder";
-import { updateGroupBoundsFromRoot } from "../../utils/updateGroupBoundsFromRoot";
 import type { ExecutableCommand } from "../CommandTypes";
 
 export const GroupCommand: ExecutableCommand = {
@@ -102,18 +101,15 @@ export const GroupCommand: ExecutableCommand = {
 		}
 
 		// Remove each selected item from its original parent group's childIds.
-		// Record the affected parents in affectedParentIds since their bounds must be updated later.
-		const affectedParentIds = new Set<string>();
 		for (const id of selectedIds) {
 			const parentId = state.objects[id]?.parentId;
 			if (parentId != null) {
-				const parent = updatedObjects[parentId] as GroupState;
+				const parent = updatedObjects[parentId] as ParentState;
 				if (parent) {
 					updatedObjects[parentId] = {
 						...parent,
 						childIds: parent.childIds.filter((cid) => cid !== id),
-					} as GroupState;
-					affectedParentIds.add(parentId);
+					} as ParentState;
 				}
 			}
 		}
@@ -122,12 +118,13 @@ export const GroupCommand: ExecutableCommand = {
 
 		if (lcaId != null) {
 			// ── LCA exists: append the new group to the end of the LCA's childIds (frontmost) ──────────────
-			const currentLcaChildIds = (updatedObjects[lcaId] as GroupState).childIds;
+			const currentLcaChildIds = (updatedObjects[lcaId] as ParentState)
+				.childIds;
 
 			updatedObjects[lcaId] = {
-				...(updatedObjects[lcaId] as GroupState),
+				...(updatedObjects[lcaId] as ParentState),
 				childIds: [...currentLcaChildIds, groupId],
-			} as GroupState;
+			} as ParentState;
 
 			// The LCA itself is never removed from rootIds by the selected items, so
 			// remove any selected items that were at the root
@@ -143,9 +140,11 @@ export const GroupCommand: ExecutableCommand = {
 			updatedRootIds = [...currentRootIds, groupId];
 		}
 
-		// Clean up groups (including the LCA) that became empty or singletons as a side effect of removing the selected items.
-		// If the LCA itself is reduced to one item, cleanupGroups dissolves it (this is correct behavior).
-		let nextState: CanvasControllerState = {
+		// A group (the LCA included) left empty or with one member by taking the
+		// selected items out is settled after the command
+		// (groupStructureSettleStep), and so are the frames of the groups they
+		// left (groupFrameSettleStep).
+		return {
 			...state,
 			objects: updatedObjects,
 			rootIds: updatedRootIds,
@@ -155,13 +154,9 @@ export const GroupCommand: ExecutableCommand = {
 			// the real group object (multiSelectGroup takes precedence in both).
 			multiSelectGroup: null,
 			objectMenuOpenId: null,
-			stencilLibraryOpenCategory: null,
+			...closeStencilPopups(),
 			lastDuplicate: null,
 			commitVersion: state.commitVersion + 1,
 		};
-		for (const parentId of affectedParentIds) {
-			nextState = updateGroupBoundsFromRoot(nextState, parentId);
-		}
-		return cleanupGroups(nextState);
 	},
 };

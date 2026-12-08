@@ -2,59 +2,41 @@ import { memo } from "react";
 
 import { useCanvasMessages } from "../../../../../foundation/i18n/CanvasMessagesContext";
 import { commandAction } from "../../../../gestures/handlers/menu/utils/menuActions";
-import { getSelectedRouting } from "../../../../utils/getSelectedRouting";
-import { isSelectedConnectorSelfLoop } from "../../../../utils/isSelectedConnectorSelfLoop";
-import { OrthogonalConnectorIcon } from "../../../icons/OrthogonalConnectorIcon";
-import { StraightConnectorIcon } from "../../../icons/StraightConnectorIcon";
+import { getSelectedDrawnRouting } from "../../../../utils/getSelectedDrawnRouting";
+import { listRoutingOptions } from "../../ObjectMenu/items/RoutingMenu/routingOptions";
 import { PropertyRow } from "../common/PropertyRow";
 import { PropertySegmentedControl } from "../common/PropertySegmentedControl";
 import type { PropertyPanelItemProps } from "../PropertyPanelTypes";
 
 /**
- * The shape of the selected connector's line: right-angled or direct. The
- * sidebar twin of the ObjectMenu's RoutingMenu, writing through the same two
- * commands (SetConnectorRoutingCommand) rather than a property, since the
- * command is what redraws the route.
+ * The shape of the selected connector's line. The sidebar twin of the
+ * ObjectMenu's RoutingMenu, offering the same options (listRoutingOptions) and
+ * writing through the same commands (SetConnectorRoutingCommand) rather than a
+ * property, since the command is what redraws the route.
  *
- * Self-loops are fixed to orthogonal, so this returns null for one — switching
- * them to straight would collapse the loop.
+ * A self-loop is offered only the right-angled shapes — switching it to
+ * straight would collapse the loop — and the segment lit is the shape it is
+ * drawn with (getSelectedDrawnRouting).
  */
 const ConnectorRoutingItemComponent: React.FC<PropertyPanelItemProps> = ({
 	objects,
 	selection,
 }) => {
 	const messages = useCanvasMessages();
-
-	if (isSelectedConnectorSelfLoop({ objects, selection })) {
-		return null;
-	}
-
-	// An omitted routing draws orthogonal, so that is the segment to light.
-	const routing = getSelectedRouting({ objects, selection });
+	const drawnRouting = getSelectedDrawnRouting({ objects, selection });
 
 	return (
 		<PropertyRow label={messages.propertyPanelRowRouting}>
 			<PropertySegmentedControl
-				options={[
-					{
-						id: "orthogonal",
-						action: commandAction("setRoutingOrthogonal"),
-						title: messages.menuRoutingOrthogonal,
-						content: (
-							<OrthogonalConnectorIcon title={messages.menuRoutingOrthogonal} />
-						),
-						isActive: routing === "orthogonal",
-					},
-					{
-						id: "straight",
-						action: commandAction("setRoutingStraight"),
-						title: messages.menuRoutingStraight,
-						content: (
-							<StraightConnectorIcon title={messages.menuRoutingStraight} />
-						),
-						isActive: routing === "straight",
-					},
-				]}
+				options={listRoutingOptions({ objects, selection }).map(
+					({ routing, commandId, messageKey, Icon }) => ({
+						id: routing,
+						action: commandAction(commandId),
+						title: messages[messageKey],
+						content: <Icon title={messages[messageKey]} />,
+						isActive: routing === drawnRouting,
+					}),
+				)}
 			/>
 		</PropertyRow>
 	);

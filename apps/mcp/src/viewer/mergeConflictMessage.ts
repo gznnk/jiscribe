@@ -6,7 +6,7 @@
 import type { CanvasDoc } from "@jiscribe/canvas";
 import { isRichText, isTextRows, richTextToPlain } from "@jiscribe/doc";
 
-import type { CanvasMergeConflict } from "./mergeCanvasDocs";
+import type { CanvasMergeConflict } from "../shared/canvasMergeConflict";
 
 /** What the message opens with, the dropped changes following it */
 export const MERGE_CONFLICT_MESSAGE_PREFIX =
@@ -78,10 +78,9 @@ const readTextContent = (content: unknown): string => {
 
 /** The text an object shows, on one line and cut short; "" for none */
 const readObjectLabel = (object: JsonRecord): string => {
-	const connectorLabel = isJsonRecord(object.label) ? object.label.text : "";
 	const text =
 		readTextContent(object.text) ||
-		(typeof connectorLabel === "string" ? connectorLabel : "");
+		(isJsonRecord(object.label) ? readTextContent(object.label.text) : "");
 	const characters = Array.from(text.replace(/\s+/g, " ").trim());
 	return characters.length > MAX_LABEL_LENGTH
 		? `${characters.slice(0, MAX_LABEL_LENGTH).join("")}…`

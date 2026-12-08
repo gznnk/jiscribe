@@ -72,10 +72,9 @@ test("keeps both a drag and a tool's write to another object", async ({
 		x: from.x + DRAG_DELTA.x,
 		y: from.y + DRAG_DELTA.y,
 	});
-	const moved = await mcp.callTool("set_position", {
+	const moved = await mcp.callTool("set_positions", {
 		path: filePath,
-		id: SECOND_RECT.id,
-		...TOOL_POSITION,
+		entries: [{ id: SECOND_RECT.id, ...TOOL_POSITION }],
 	});
 	expect(moved.text).not.toContain("error:");
 	releaseWrites();
@@ -109,6 +108,11 @@ test("lets a tool's write win over a drag of the same object, and says so", asyn
 }) => {
 	const filePath = await workspace.writeDoc("drawing.jis.json", twoRectDoc());
 	await openInViewer(filePath);
+	// Where the session's reading starts, named so that polling below reads the
+	// same range every time
+	const { position: start } = JSON.parse(
+		(await mcp.callTool("get_changes", { path: filePath })).text,
+	) as { position: string };
 	const releaseWrites = await holdWrites(page);
 
 	const from = await objectCenter(canvas, SINGLE_RECT.id);
@@ -116,10 +120,9 @@ test("lets a tool's write win over a drag of the same object, and says so", asyn
 		x: from.x + DRAG_DELTA.x,
 		y: from.y + DRAG_DELTA.y,
 	});
-	const moved = await mcp.callTool("set_position", {
+	const moved = await mcp.callTool("set_positions", {
 		path: filePath,
-		id: SINGLE_RECT.id,
-		...TOOL_POSITION,
+		entries: [{ id: SINGLE_RECT.id, ...TOOL_POSITION }],
 	});
 	expect(moved.text).not.toContain("error:");
 	releaseWrites();
@@ -129,6 +132,29 @@ test("lets a tool's write win over a drag of the same object, and says so", asyn
 		`${MERGE_CONFLICT_PREFIX}「hello」`,
 	);
 	await expect(page.locator(".viewer-error")).toHaveCount(0);
+	// And the AI is told of it: the tool's own write is only counted, and the
+	// drag it won over is named as dropped
+	await expect
+		.poll(
+			async () =>
+				JSON.parse(
+					(await mcp.callTool("get_changes", { path: filePath, since: start }))
+						.text,
+				) as { changes: unknown[]; ownWrites?: number },
+			{ message: "get_changes names the drag the tool's write won over" },
+		)
+		.toEqual({
+			position: expect.any(String),
+			changes: [
+				{
+					by: "viewer",
+					dropped: [
+						{ kind: "object", id: SINGLE_RECT.id, reason: "changed-on-both" },
+					],
+				},
+			],
+			ownWrites: 1,
+		});
 	// The file is the tool's, and the page draws it rather than the drag: the tool
 	// put the first rectangle right of the second
 	const doc = await workspace.readDoc(filePath);
@@ -163,10 +189,9 @@ test("the notice of a change lost to a tool's write goes on its own", async ({
 		x: from.x + DRAG_DELTA.x,
 		y: from.y + DRAG_DELTA.y,
 	});
-	const moved = await mcp.callTool("set_position", {
+	const moved = await mcp.callTool("set_positions", {
 		path: filePath,
-		id: SINGLE_RECT.id,
-		...TOOL_POSITION,
+		entries: [{ id: SINGLE_RECT.id, ...TOOL_POSITION }],
 	});
 	expect(moved.text).not.toContain("error:");
 	releaseWrites();

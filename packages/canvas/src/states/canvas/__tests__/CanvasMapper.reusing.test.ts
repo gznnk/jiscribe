@@ -1,10 +1,10 @@
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { TextMeasurement } from "@jiscribe/doc/text/measure/TextMeasurement";
+import type { TextMeasurement } from "@jiscribe/doc/rules/text/measure/TextMeasurement";
 import {
 	advanceTextMeasurementGeneration,
 	offerTextMeasurement,
 	resetTextMeasurementForTests,
-} from "@jiscribe/doc/text/measure/textMeasurementSlot";
+} from "@jiscribe/doc/rules/text/measure/textMeasurementSlot";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { CanvasControllerState } from "../../../controllers/CanvasTypes";
@@ -30,7 +30,7 @@ const switchingMeasurement: TextMeasurement = {
 resetTextMeasurementForTests();
 offerTextMeasurement(switchingMeasurement);
 
-/** What the browser host does when a face finishes loading (Canvas, useDocFonts). */
+/** What the browser host does when a face finishes loading (useFontsLoadedNonce, useDocFonts). */
 const loadWiderFace = (): void => {
 	characterWidthRatio = 0.9;
 	advanceTextMeasurementGeneration();

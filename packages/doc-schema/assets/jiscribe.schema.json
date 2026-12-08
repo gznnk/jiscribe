@@ -118,6 +118,9 @@
 					"$ref": "#/$defs/ActorDoc"
 				},
 				{
+					"$ref": "#/$defs/BotDoc"
+				},
+				{
 					"$ref": "#/$defs/BrowserWindowDoc"
 				},
 				{
@@ -136,6 +139,9 @@
 					"$ref": "#/$defs/GearDoc"
 				},
 				{
+					"$ref": "#/$defs/ClockDoc"
+				},
+				{
 					"$ref": "#/$defs/PackageDoc"
 				},
 				{
@@ -149,6 +155,9 @@
 				},
 				{
 					"$ref": "#/$defs/QueueDoc"
+				},
+				{
+					"$ref": "#/$defs/LightningDoc"
 				},
 				{
 					"$ref": "#/$defs/LockDoc"
@@ -227,6 +236,12 @@
 				},
 				{
 					"$ref": "#/$defs/AwsGroupDoc"
+				},
+				{
+					"$ref": "#/$defs/AzureIconDoc"
+				},
+				{
+					"$ref": "#/$defs/GcpIconDoc"
 				},
 				{
 					"$ref": "#/$defs/PolylineDoc"
@@ -298,6 +313,9 @@
 					"$ref": "#/$defs/ActorDoc"
 				},
 				{
+					"$ref": "#/$defs/BotDoc"
+				},
+				{
 					"$ref": "#/$defs/BrowserWindowDoc"
 				},
 				{
@@ -316,6 +334,9 @@
 					"$ref": "#/$defs/GearDoc"
 				},
 				{
+					"$ref": "#/$defs/ClockDoc"
+				},
+				{
 					"$ref": "#/$defs/PackageDoc"
 				},
 				{
@@ -329,6 +350,9 @@
 				},
 				{
 					"$ref": "#/$defs/QueueDoc"
+				},
+				{
+					"$ref": "#/$defs/LightningDoc"
 				},
 				{
 					"$ref": "#/$defs/LockDoc"
@@ -407,6 +431,12 @@
 				},
 				{
 					"$ref": "#/$defs/AwsGroupDoc"
+				},
+				{
+					"$ref": "#/$defs/AzureIconDoc"
+				},
+				{
+					"$ref": "#/$defs/GcpIconDoc"
 				},
 				{
 					"$ref": "#/$defs/PolylineDoc"
@@ -537,7 +567,7 @@
 			}
 		},
 		"MarkdownDoc": {
-			"description": "A card whose text is Markdown source, rendered as HTML on the canvas. Use it for notes, specs, summaries, and any block of prose that needs headings, lists, tables, code fences, or math ($...$ inline, $$...$$ block) — a rect CANNOT do this, its text is always plain. Same rect-based geometry (x/y/width/height) as RectDoc. Write the body as ordinary Markdown in `text` (a plain string, never runs), using \"\\n\" for line breaks; emphasis is the Markdown's own (`**bold**`), so the card has NO fontWeight / fontStyle / textDecoration and its typography sets the whole document's ground. Defaults suit a document: 300x200, left/top aligned, and a theme-following fill so the card reads as a page. Image export flattens the rendering to plain text, so do not rely on it for exported diagrams.",
+			"description": "A card whose text is Markdown source, rendered as HTML on the canvas. Use it for notes, specs, summaries, and any block of prose that needs headings, lists, tables, code fences, or math ($...$ inline, $$...$$ block) — a rect CANNOT do this, its text is always plain. Same rect-based geometry (x/y/width/height) as RectDoc. Write the body as ordinary Markdown in `text` (a plain string, never runs), using \"\\n\" for line breaks; emphasis is the Markdown's own (`**bold**`), so the card has NO fontWeight / fontStyle / textDecoration and its typography sets the whole document's ground. Defaults suit a document: 300x200, left/top aligned, and a theme-following fill so the card reads as a page. A PNG export draws it rendered, but an SVG export flattens it to plain text, so do not rely on it for diagrams exported as SVG.",
 			"type": "object",
 			"required": ["id", "type", "x", "y", "width", "height"],
 			"additionalProperties": false,
@@ -835,7 +865,7 @@
 			}
 		},
 		"DiamondDoc": {
-			"description": "Diamond (rhombus) shape, typically used for decision/branch nodes in flowcharts. Uses the same rect-based geometry (x/y/width/height) as RectDoc; only the rendering is a diamond, with its four vertices at the midpoints of the box's edges — so a connector on topCenter / rightCenter / bottomCenter / leftCenter lands exactly on a point. Text is laid out within the full bounding box (not clipped to the diamond interior).",
+			"description": "Diamond (rhombus) shape, typically used for decision/branch nodes in flowcharts. Uses the same rect-based geometry (x/y/width/height) as RectDoc; only the rendering is a diamond, with its four vertices at the midpoints of the box's edges — so a connector on topCenter / rightCenter / bottomCenter / leftCenter lands exactly on a point. Text is laid out in the rhombus's inscribed rectangle, the middle half of the box on each axis.",
 			"type": "object",
 			"allOf": [
 				{
@@ -851,7 +881,7 @@
 			}
 		},
 		"StadiumDoc": {
-			"description": "Stadium (pill) shape with fully rounded ends, typically used for start/end terminators in flowcharts. Uses the same rect-based geometry (x/y/width/height) as RectDoc; only the rendering is a stadium. Text is laid out within the full bounding box.",
+			"description": "Stadium (pill) shape with fully rounded ends, typically used for start/end terminators in flowcharts. Uses the same rect-based geometry (x/y/width/height) as RectDoc; only the rendering is a stadium. Text is laid out between the semicircular caps, which take the short side off the long one.",
 			"type": "object",
 			"allOf": [
 				{
@@ -947,11 +977,11 @@
 			}
 		},
 		"ActorDoc": {
-			"description": "Actor (stick figure) shape, typically used for users/roles in use-case diagrams or stakeholders in business diagrams. Uses the same rect-based geometry (x/y/width/height) as RectDoc; only the rendering differs. The stick figure fills the whole box. \"fill\" paints the head circle only — the limbs are strokes and take no fill. Text is drawn as a label below the box, auto-sized to the text itself, so the box may be kept small without making the text unreadable. A portrait aspect ratio (e.g. 80x100) looks best.",
+			"description": "Actor (stick figure) shape, typically used for users/roles in use-case diagrams or stakeholders in business diagrams. Uses the same rect-based geometry (x/y/width/height) as RectDoc; only the rendering differs. The stick figure fills the whole box. \"fill\" paints the head circle only — the limbs are strokes and take no fill. Text is drawn as a label below the box, auto-sized to the text itself, so the box may be kept small without making the text unreadable. A portrait aspect ratio (e.g. 80x100) looks best. Prefer \"bot\" for an AI agent or an automated bot rather than a person.",
 			"type": "object",
 			"allOf": [
 				{
-					"$ref": "#/$defs/BoxShapeDoc"
+					"$ref": "#/$defs/LabelBoxShapeDoc"
 				}
 			],
 			"properties": {
@@ -959,6 +989,22 @@
 					"description": "Must be \"actor\".",
 					"type": "string",
 					"const": "actor"
+				}
+			}
+		},
+		"BotDoc": {
+			"description": "Robot head shape (a rounded head with an antenna and two eyes), typically used for AI agents, LLMs and automation bots. Uses the same rect-based geometry (x/y/width/height) as RectDoc; only the rendering differs. The head spans the full width, with the antenna standing above it. \"fill\" paints the head only — the antenna and the eyes are strokes and take no fill. Text is drawn as a label below the box, auto-sized to the text itself, so the box may be kept small without making the text unreadable. A square aspect ratio (e.g. 100x100) looks best. Prefer \"actor\" for a person or a human role.",
+			"type": "object",
+			"allOf": [
+				{
+					"$ref": "#/$defs/LabelBoxShapeDoc"
+				}
+			],
+			"properties": {
+				"type": {
+					"description": "Must be \"bot\".",
+					"type": "string",
+					"const": "bot"
 				}
 			}
 		},
@@ -1201,7 +1247,7 @@
 			"type": "object",
 			"allOf": [
 				{
-					"$ref": "#/$defs/BoxShapeDoc"
+					"$ref": "#/$defs/LabelBoxShapeDoc"
 				}
 			],
 			"properties": {
@@ -1217,7 +1263,7 @@
 			"type": "object",
 			"allOf": [
 				{
-					"$ref": "#/$defs/BoxShapeDoc"
+					"$ref": "#/$defs/LabelBoxShapeDoc"
 				}
 			],
 			"properties": {
@@ -1228,12 +1274,28 @@
 				}
 			}
 		},
+		"ClockDoc": {
+			"description": "Clock shape (a round face with hour and minute hands), typically used for schedulers, cron jobs, periodic runs, timers and timeouts. Uses the same rect-based geometry (x/y/width/height) as RectDoc; only the rendering differs. The face fills the whole box. \"fill\" paints the face only — the hands and the quarter marks are strokes and take no fill. Text is drawn as a label below the box, auto-sized to the text itself, so the box may be kept small without making the text unreadable. A square aspect ratio (e.g. 100x100) looks best. Distinct from the flowchart \"delay\", a notation shape for a waiting step in a flow: a clock is the thing that keeps the time.",
+			"type": "object",
+			"allOf": [
+				{
+					"$ref": "#/$defs/LabelBoxShapeDoc"
+				}
+			],
+			"properties": {
+				"type": {
+					"description": "Must be \"clock\".",
+					"type": "string",
+					"const": "clock"
+				}
+			}
+		},
 		"PackageDoc": {
 			"description": "Isometric box shape, typically used for libraries, build artifacts and deployment units. Uses the same rect-based geometry (x/y/width/height) as RectDoc; only the rendering differs. Text is drawn as a label below the box, auto-sized to the text itself, so the box may be kept small without making the text unreadable. The hexagon is a cube in isometric projection, so it reads as a cube only when the box is slightly taller than wide (e.g. 95x110); a square box widens it. Prefer \"server\" for something that runs rather than something that is deployed.",
 			"type": "object",
 			"allOf": [
 				{
-					"$ref": "#/$defs/BoxShapeDoc"
+					"$ref": "#/$defs/LabelBoxShapeDoc"
 				}
 			],
 			"properties": {
@@ -1277,11 +1339,11 @@
 			}
 		},
 		"EnvelopeDoc": {
-			"description": "Closed envelope shape, typically used for a single message or event. Uses the same rect-based geometry (x/y/width/height) as RectDoc; only the rendering differs. Text is drawn as a label below the box, auto-sized to the text itself, so the box may be kept small without making the text unreadable. A landscape aspect ratio (e.g. 120x84) looks best. Prefer \"queue\" for the buffer messages sit in rather than for one message.",
+			"description": "Closed envelope shape, typically used for a single message or event. Uses the same rect-based geometry (x/y/width/height) as RectDoc; only the rendering differs. Text is drawn as a label below the box, auto-sized to the text itself, so the box may be kept small without making the text unreadable. A landscape aspect ratio (e.g. 120x84) looks best. Prefer \"queue\" for the buffer messages sit in rather than for one message, and \"lightning\" for the event or trigger that sets work off rather than the message it carries.",
 			"type": "object",
 			"allOf": [
 				{
-					"$ref": "#/$defs/BoxShapeDoc"
+					"$ref": "#/$defs/LabelBoxShapeDoc"
 				}
 			],
 			"properties": {
@@ -1297,7 +1359,7 @@
 			"type": "object",
 			"allOf": [
 				{
-					"$ref": "#/$defs/BoxShapeDoc"
+					"$ref": "#/$defs/LabelBoxShapeDoc"
 				}
 			],
 			"properties": {
@@ -1308,12 +1370,28 @@
 				}
 			}
 		},
+		"LightningDoc": {
+			"description": "Lightning bolt shape, typically used for events, triggers and webhooks — something that happens and sets work off. Uses the same rect-based geometry (x/y/width/height) as RectDoc; only the rendering differs. \"fill\" paints the bolt. Text is drawn as a label below the box, auto-sized to the text itself, so the box may be kept small without making the text unreadable. A portrait aspect ratio (e.g. 70x100) looks best. Prefer \"envelope\" for a single message as a thing that is sent, and \"queue\" for the buffer messages sit in.",
+			"type": "object",
+			"allOf": [
+				{
+					"$ref": "#/$defs/LabelBoxShapeDoc"
+				}
+			],
+			"properties": {
+				"type": {
+					"description": "Must be \"lightning\".",
+					"type": "string",
+					"const": "lightning"
+				}
+			}
+		},
 		"LockDoc": {
 			"description": "Padlock shape, typically used for authentication steps and protected resources. Uses the same rect-based geometry (x/y/width/height) as RectDoc; only the rendering differs. Text is drawn as a label below the box, auto-sized to the text itself, so the box may be kept small without making the text unreadable. A portrait aspect ratio (e.g. 80x100) looks best. Prefer \"shield\" for a boundary that other things sit behind.",
 			"type": "object",
 			"allOf": [
 				{
-					"$ref": "#/$defs/BoxShapeDoc"
+					"$ref": "#/$defs/LabelBoxShapeDoc"
 				}
 			],
 			"properties": {
@@ -1783,9 +1861,6 @@
 				"textAlign": {
 					"$ref": "#/$defs/TextStyle/properties/textAlign"
 				},
-				"verticalAlign": {
-					"$ref": "#/$defs/TextStyle/properties/verticalAlign"
-				},
 				"fontColor": {
 					"$ref": "#/$defs/TextStyle/properties/fontColor"
 				},
@@ -1815,6 +1890,11 @@
 				},
 				"lockAspectRatio": {
 					"$ref": "#/$defs/TransformStyle/properties/lockAspectRatio"
+				},
+				"labelFill": {
+					"description": "Background painted behind the caption, as a CSS color string, or \"auto\" to knock out what lies behind the label (connectors running under it) in what is under it: the page's color (the document's opaque `background`, else the theme's canvas color), with the fill of any frame the label's center lies in (a container, an AWS group) over the whole box. Set \"transparent\" to let what lies behind show through. Default: \"transparent\" (overrides the shared default \"auto\").",
+					"type": "string",
+					"default": "transparent"
 				}
 			}
 		},
@@ -1883,9 +1963,6 @@
 				"textAlign": {
 					"$ref": "#/$defs/TextStyle/properties/textAlign"
 				},
-				"verticalAlign": {
-					"$ref": "#/$defs/TextStyle/properties/verticalAlign"
-				},
 				"fontColor": {
 					"$ref": "#/$defs/TextStyle/properties/fontColor"
 				},
@@ -1915,6 +1992,11 @@
 				},
 				"lockAspectRatio": {
 					"$ref": "#/$defs/TransformStyle/properties/lockAspectRatio"
+				},
+				"labelFill": {
+					"description": "Background painted behind the caption, as a CSS color string, or \"auto\" to knock out what lies behind the label (connectors running under it) in what is under it: the page's color (the document's opaque `background`, else the theme's canvas color), with the fill of any frame the label's center lies in (a container, an AWS group) over the whole box. Set \"transparent\" to let what lies behind show through. Default: \"transparent\" (overrides the shared default \"auto\").",
+					"type": "string",
+					"default": "transparent"
 				}
 			}
 		},
@@ -1977,9 +2059,6 @@
 				"textAlign": {
 					"$ref": "#/$defs/TextStyle/properties/textAlign"
 				},
-				"verticalAlign": {
-					"$ref": "#/$defs/TextStyle/properties/verticalAlign"
-				},
 				"fontColor": {
 					"$ref": "#/$defs/TextStyle/properties/fontColor"
 				},
@@ -2009,6 +2088,11 @@
 				},
 				"lockAspectRatio": {
 					"$ref": "#/$defs/TransformStyle/properties/lockAspectRatio"
+				},
+				"labelFill": {
+					"description": "Background painted behind the caption, as a CSS color string, or \"auto\" to knock out what lies behind the label (connectors running under it) in what is under it: the page's color (the document's opaque `background`, else the theme's canvas color), with the fill of any frame the label's center lies in (a container, an AWS group) over the whole box. Set \"transparent\" to let what lies behind show through. Default: \"transparent\" (overrides the shared default \"auto\").",
+					"type": "string",
+					"default": "transparent"
 				}
 			}
 		},
@@ -2161,7 +2245,7 @@
 			"type": "object",
 			"allOf": [
 				{
-					"$ref": "#/$defs/BoxShapeDoc"
+					"$ref": "#/$defs/LabelBoxShapeDoc"
 				}
 			],
 			"properties": {
@@ -2177,7 +2261,7 @@
 			"type": "object",
 			"allOf": [
 				{
-					"$ref": "#/$defs/BoxShapeDoc"
+					"$ref": "#/$defs/LabelBoxShapeDoc"
 				}
 			],
 			"properties": {
@@ -3164,7 +3248,7 @@
 					"$ref": "#/$defs/MetaDoc"
 				},
 				"icon": {
-					"description": "Which icon to draw, as a layer-prefixed kebab-case name from the official AWS Architecture Icons set: \"service/<service>\" for an AWS service (\"service/aws-lambda\"), \"resource/<service>/<resource>\" for a resource of one (\"resource/amazon-ec2/instance\"), \"general/<thing>\" for a generic figure (\"general/user\"), \"group/<boundary>\" for a boundary badge (\"group/region\"). The short names people say resolve too (\"lambda\", \"s3\", \"ec2\", \"alb\", \"igw\", \"nat\"), as does a name with the \"amazon-\" / \"aws-\" prefix or the layer prefix dropped wherever that is unambiguous (\"ec2/instance\", \"cloudfront\"). A name that resolves to nothing is rejected with the nearest candidates named, so a wrong guess costs one correction rather than a broken document. Do not invent a name from another icon set. Omitted = \"service/amazon-ec2\".",
+					"description": "Which icon to draw, as a layer-prefixed kebab-case name from the official AWS Architecture Icons set: \"service/<service>\" for an AWS service (\"service/aws-lambda\"), \"resource/<service>/<resource>\" for a resource of one (\"resource/amazon-ec2/instance\"), \"general/<thing>\" for a generic figure (\"general/user\"), \"group/<boundary>\" for a boundary badge (\"group/region\"). The short names people say resolve too (\"lambda\", \"s3\", \"ec2\", \"alb\", \"igw\", \"nat\"), as does a name with the \"amazon-\" / \"aws-\" prefix or the layer prefix dropped wherever that is unambiguous (\"ec2/instance\", \"cloudfront\"). So does the product name as it is written under the icon, camel case, spaces, \"&\" and parentheses included (\"Amazon DynamoDB\"). A name that resolves to nothing is rejected with the nearest candidates named, so a wrong guess costs one correction rather than a broken document. Do not invent a name from another icon set. Omitted = \"service/amazon-ec2\".",
 					"type": "string",
 					"default": "service/amazon-ec2",
 					"examples": [
@@ -3199,9 +3283,6 @@
 				"textAlign": {
 					"$ref": "#/$defs/TextStyle/properties/textAlign"
 				},
-				"verticalAlign": {
-					"$ref": "#/$defs/TextStyle/properties/verticalAlign"
-				},
 				"fontColor": {
 					"$ref": "#/$defs/TextStyle/properties/fontColor"
 				},
@@ -3233,6 +3314,9 @@
 					"description": "Lock aspect ratio during resize. Default: true (overrides the shared default false).",
 					"type": "boolean",
 					"default": true
+				},
+				"labelFill": {
+					"$ref": "#/$defs/LabelBoxShapeDoc/properties/labelFill"
 				}
 			}
 		},
@@ -3328,9 +3412,6 @@
 					],
 					"default": "left"
 				},
-				"verticalAlign": {
-					"$ref": "#/$defs/TextStyle/properties/verticalAlign"
-				},
 				"fontColor": {
 					"$ref": "#/$defs/TextStyle/properties/fontColor"
 				},
@@ -3368,6 +3449,188 @@
 				}
 			}
 		},
+		"AzureIconDoc": {
+			"description": "One icon from Microsoft's official Azure Architecture Icons, or Microsoft Entra ID from the Microsoft Entra architecture icons, drawn as a node: it holds text and can be a connector endpoint, so arrows attach to it directly. `icon` names the picture as a flat kebab-case name with no category prefix — \"virtual-machine\", \"azure-cosmos-db\", \"app-services\", \"key-vaults\". Common short names resolve too (\"vm\", \"aks\", \"vnet\", \"kv\", \"apim\", \"cosmos\"; \"entra\" and \"aad\" reach \"entra-id\"), as does a name with the \"azure-\"/\"microsoft-\" prefix dropped where that is unambiguous (\"cosmos-db\", \"service-bus\"); a name that resolves to nothing is a validation error carrying suggestions. `text` is drawn as a label below the box, auto-sized to itself: write the product's official name there (\"Azure Cosmos DB\", \"Azure Kubernetes Service\"), which Microsoft's terms ask to be placed near the icon. There is no stroke or fill: the icons may not be recoloured or altered. Keep the box square (the 64x64 default) — the drawing is scaled uniformly and centred, so a non-square box only adds margin. Group them with a container frame to show which subscription, resource group or virtual network they live in.",
+			"type": "object",
+			"required": ["id", "type", "x", "y", "width", "height"],
+			"additionalProperties": false,
+			"properties": {
+				"id": {
+					"description": "Unique identifier.",
+					"type": "string"
+				},
+				"type": {
+					"description": "Must be \"azureIcon\".",
+					"type": "string",
+					"const": "azureIcon"
+				},
+				"meta": {
+					"$ref": "#/$defs/MetaDoc"
+				},
+				"icon": {
+					"description": "Which icon to draw, as a flat kebab-case name, with no category prefix, from Microsoft's official Azure Architecture Icons and, for Microsoft Entra ID alone, the Microsoft Entra architecture icons: \"virtual-machine\", \"azure-cosmos-db\", \"app-services\", \"key-vaults\", \"virtual-networks\", \"entra-id\". The short names people say resolve too (\"vm\", \"vmss\", \"aks\", \"acr\", \"vnet\", \"nsg\", \"kv\", \"apim\", \"cosmos\"; \"entra\" and \"aad\" reach \"entra-id\"), as does a name with the \"azure-\" / \"microsoft-\" prefix dropped wherever that is unambiguous (\"cosmos-db\", \"service-bus\", \"openai\"). So does the product name as it is written under the icon, camel case, spaces, \"&\" and parentheses included (\"Azure DevOps\", \"Microsoft Entra ID\"). A name that resolves to nothing is rejected with the nearest candidates named, so a wrong guess costs one correction rather than a broken document. Do not invent a name from another icon set. Omitted = \"virtual-machine\".",
+					"type": "string",
+					"default": "virtual-machine",
+					"examples": [
+						"virtual-machine",
+						"azure-cosmos-db",
+						"app-services",
+						"kubernetes-services",
+						"key-vaults"
+					]
+				},
+				"x": {
+					"description": "Left-edge X coordinate of the bounding box.",
+					"type": "number"
+				},
+				"y": {
+					"description": "Top-edge Y coordinate of the bounding box.",
+					"type": "number"
+				},
+				"width": {
+					"description": "Bounding-box width in pixels. Size written when a creation omits it: 64",
+					"type": "number",
+					"minimum": 0
+				},
+				"height": {
+					"description": "Bounding-box height in pixels. Size written when a creation omits it: 64",
+					"type": "number",
+					"minimum": 0
+				},
+				"text": {
+					"$ref": "#/$defs/TextStyle/properties/text"
+				},
+				"textAlign": {
+					"$ref": "#/$defs/TextStyle/properties/textAlign"
+				},
+				"fontColor": {
+					"$ref": "#/$defs/TextStyle/properties/fontColor"
+				},
+				"fontSize": {
+					"$ref": "#/$defs/TextStyle/properties/fontSize"
+				},
+				"fontFamily": {
+					"$ref": "#/$defs/TextStyle/properties/fontFamily"
+				},
+				"fontWeight": {
+					"$ref": "#/$defs/TextStyle/properties/fontWeight"
+				},
+				"fontStyle": {
+					"$ref": "#/$defs/TextStyle/properties/fontStyle"
+				},
+				"textDecoration": {
+					"$ref": "#/$defs/TextStyle/properties/textDecoration"
+				},
+				"rotation": {
+					"$ref": "#/$defs/TransformStyle/properties/rotation"
+				},
+				"flipX": {
+					"$ref": "#/$defs/TransformStyle/properties/flipX"
+				},
+				"flipY": {
+					"$ref": "#/$defs/TransformStyle/properties/flipY"
+				},
+				"lockAspectRatio": {
+					"description": "Lock aspect ratio during resize. Default: true (overrides the shared default false).",
+					"type": "boolean",
+					"default": true
+				},
+				"labelFill": {
+					"$ref": "#/$defs/LabelBoxShapeDoc/properties/labelFill"
+				}
+			}
+		},
+		"GcpIconDoc": {
+			"description": "One icon from Google's official Google Cloud product icons, drawn as a node: it holds text and can be a connector endpoint, so arrows attach to it directly. Google draws its core products with icons of their own and every other product with the icon of its category, and `icon` follows that: it names the picture as a flat kebab-case name — a core product (\"compute-engine\", \"cloud-run\", \"gke\", \"cloud-storage\", \"cloud-sql\", \"bigquery\", \"vertex-ai\") or a category (\"networking\", \"data-analytics\", \"security-identity\", \"serverless-computing\"). Any other product's name resolves to its category's icon (\"pubsub\" and \"dataflow\" draw \"data-analytics\", \"cloud-functions\" draws \"serverless-computing\", \"vpc\" draws \"networking\", \"iam\" draws \"security-identity\"), and common short names resolve too (\"gce\", \"gcs\", \"spanner\", \"scc\"); a name that resolves to nothing is a validation error carrying suggestions. `text` is drawn as a label below the box, auto-sized to itself: write the product's official name there (\"Compute Engine\", \"Pub/Sub\", \"Cloud Load Balancing\"), which tells apart the products sharing one category icon and belongs near the icon. There is no stroke or fill: the icons may not be recoloured or altered. Keep the box square (the 64x64 default) — the drawing is scaled uniformly and centred, so a non-square box only adds margin. Group them with a container frame to show which project, region or VPC network they live in.",
+			"type": "object",
+			"required": ["id", "type", "x", "y", "width", "height"],
+			"additionalProperties": false,
+			"properties": {
+				"id": {
+					"description": "Unique identifier.",
+					"type": "string"
+				},
+				"type": {
+					"description": "Must be \"gcpIcon\".",
+					"type": "string",
+					"const": "gcpIcon"
+				},
+				"meta": {
+					"$ref": "#/$defs/MetaDoc"
+				},
+				"icon": {
+					"description": "Which icon to draw, as a flat kebab-case name from Google's official Google Cloud product icons. Google draws its core products with icons of their own (\"compute-engine\", \"cloud-run\", \"gke\", \"cloud-storage\", \"cloud-sql\", \"cloud-spanner\", \"alloydb\", \"bigquery\", \"looker\", \"vertex-ai\", \"apigee\") and every other product with the icon of its category (\"networking\", \"data-analytics\", \"databases\", \"security-identity\", \"serverless-computing\", \"integration-services\", \"observability\"). Name the product you mean: a product without an icon of its own resolves to its category's icon (\"pubsub\" and \"dataflow\" draw \"data-analytics\", \"cloud-functions\" draws \"serverless-computing\", \"vpc\" and \"cloud-load-balancing\" draw \"networking\", \"iam\" draws \"security-identity\", \"firestore\" draws \"databases\"), and the short names people say resolve too (\"gce\", \"gcs\", \"spanner\", \"scc\", \"google-kubernetes-engine\"). So does the product name as it is written under the icon, camel case, spaces, \"&\" and parentheses included (\"BigQuery\", \"AutoML Vision\", \"Web & Mobile\"). Write the product's official name in `text`: it is what tells apart the products sharing one category icon. A name that resolves to nothing is rejected with the nearest candidates named, so a wrong guess costs one correction rather than a broken document. Do not invent a name from another icon set. Omitted = \"compute-engine\".",
+					"type": "string",
+					"default": "compute-engine",
+					"examples": [
+						"compute-engine",
+						"cloud-run",
+						"bigquery",
+						"networking",
+						"pubsub"
+					]
+				},
+				"x": {
+					"description": "Left-edge X coordinate of the bounding box.",
+					"type": "number"
+				},
+				"y": {
+					"description": "Top-edge Y coordinate of the bounding box.",
+					"type": "number"
+				},
+				"width": {
+					"description": "Bounding-box width in pixels. Size written when a creation omits it: 64",
+					"type": "number",
+					"minimum": 0
+				},
+				"height": {
+					"description": "Bounding-box height in pixels. Size written when a creation omits it: 64",
+					"type": "number",
+					"minimum": 0
+				},
+				"text": {
+					"$ref": "#/$defs/TextStyle/properties/text"
+				},
+				"textAlign": {
+					"$ref": "#/$defs/TextStyle/properties/textAlign"
+				},
+				"fontColor": {
+					"$ref": "#/$defs/TextStyle/properties/fontColor"
+				},
+				"fontSize": {
+					"$ref": "#/$defs/TextStyle/properties/fontSize"
+				},
+				"fontFamily": {
+					"$ref": "#/$defs/TextStyle/properties/fontFamily"
+				},
+				"fontWeight": {
+					"$ref": "#/$defs/TextStyle/properties/fontWeight"
+				},
+				"fontStyle": {
+					"$ref": "#/$defs/TextStyle/properties/fontStyle"
+				},
+				"textDecoration": {
+					"$ref": "#/$defs/TextStyle/properties/textDecoration"
+				},
+				"rotation": {
+					"$ref": "#/$defs/TransformStyle/properties/rotation"
+				},
+				"flipX": {
+					"$ref": "#/$defs/TransformStyle/properties/flipX"
+				},
+				"flipY": {
+					"$ref": "#/$defs/TransformStyle/properties/flipY"
+				},
+				"lockAspectRatio": {
+					"description": "Lock aspect ratio during resize. Default: true (overrides the shared default false).",
+					"type": "boolean",
+					"default": true
+				},
+				"labelFill": {
+					"$ref": "#/$defs/LabelBoxShapeDoc/properties/labelFill"
+				}
+			}
+		},
 		"PolylineDoc": {
 			"description": "Open polyline (non-closed path).",
 			"type": "object",
@@ -3401,6 +3664,13 @@
 				"endArrow": {
 					"description": "Arrow at the end point.",
 					"$ref": "#/$defs/ArrowType"
+				},
+				"arrowScale": {
+					"description": "Factor on both arrowheads' size: each head is drawn 9 × strokeWidth × arrowScale px, its outline staying at strokeWidth down to arrowScale 0.5 and thinning with the head below it. Default: 1",
+					"type": "number",
+					"minimum": 0.2,
+					"maximum": 4,
+					"default": 1
 				},
 				"stroke": {
 					"$ref": "#/$defs/StrokeStyle/properties/stroke"
@@ -3481,15 +3751,16 @@
 					"$ref": "#/$defs/MetaDoc"
 				},
 				"children": {
-					"description": "Child objects inside this group. Connectors are top-level only and not allowed here. A group must contain at least one child.",
+					"description": "Child objects inside this group, at least two. Connectors are top-level only and not allowed here.",
 					"type": "array",
-					"minItems": 1,
+					"minItems": 2,
 					"items": {
 						"$ref": "#/$defs/GroupChildDoc"
 					}
 				},
 				"rotation": {
-					"$ref": "#/$defs/TransformStyle/properties/rotation"
+					"$ref": "#/$defs/TransformStyle/properties/rotation",
+					"description": "Angle of the group's frame in degrees (clockwise). Default: 0. It records how the frame is turned and is not applied to the children: each child's own position and rotation are where it is drawn."
 				},
 				"flipX": {
 					"$ref": "#/$defs/TransformStyle/properties/flipX"
@@ -4035,7 +4306,7 @@
 					"$ref": "#/$defs/MetaDoc"
 				},
 				"points": {
-					"description": "Ordered list of the route's vertices from source to target, in world coordinates - the corners the line bends at. Endpoint coordinates are NOT included; they are defined by source/target and resolved dynamically. Empty (the normal case) lets the engine route the whole path. Non-empty, these points ARE the path: under the default \"orthogonal\" shape consecutive points must share x or y, and the first/last must share the axis its endpoint is left on, because nothing straightens or re-routes them. When a connected shape moves, only the vertex next to each endpoint slides along, so the segment touching that endpoint stays axis-aligned; an editor operation writes that slid position back into this list when it commits, so a stored list read back always matches what is drawn. Nothing else re-routes, so a route pinned by vertices survives a big layout change as a detour. Use vertices only when a specific route matters.",
+					"description": "Ordered list of the route's vertices from source to target, in world coordinates - the corners the line bends at. Endpoint coordinates are NOT included; they are defined by source/target and resolved dynamically. Empty (the normal case) lets the engine route the whole path. Non-empty, these points ARE the path: under the default \"orthogonal\" shape (and \"orthogonalRounded\") consecutive points must share x or y, and the first/last must share the axis its endpoint is left on, because nothing straightens or re-routes them; under \"curved\" the curve passes through each of them. When a connected shape moves, only the vertex next to each endpoint slides along, so the segment touching that endpoint stays axis-aligned; an editor operation writes that slid position back into this list when it commits, so a stored list read back always matches what is drawn. Nothing else re-routes, so a route pinned by vertices survives a big layout change as a detour. Use vertices only when a specific route matters.",
 					"type": "array",
 					"items": {
 						"$ref": "#/$defs/Point"
@@ -4043,9 +4314,15 @@
 					"default": []
 				},
 				"routing": {
-					"description": "Shape of the connector's segments. \"orthogonal\" keeps every segment axis-aligned, so the line bends only at right angles. \"straight\" lets segments run at any angle: a single direct line, or a polyline through the \"points\" vertices. Optional; omitting it means \"orthogonal\" (the default). This chooses the shape only - whether the path is engine-routed or authored is decided by \"points\".",
+					"description": "Shape of the connector's segments. \"orthogonal\" keeps every segment axis-aligned, so the line bends only at right angles. \"straight\" lets segments run at any angle: a single direct line, or a polyline through the \"points\" vertices. \"orthogonalRounded\" and \"straightRounded\" take the same path as \"orthogonal\" and \"straight\" with the corners drawn rounded; the vertices and \"points\" mean the same. \"curved\" draws a smooth curve: each end attached to a side or a connect point leaves square to it, a center or unattached end heads for the next point, and the curve passes through every \"points\" vertex. Rerouting a \"curved\" connector (layout, reroute) keeps it curved and clears \"points\"; a connector that loops back to its own shape is drawn as a rounded rectangular loop. Optional; omitting it means \"orthogonal\" (the default). This chooses the shape only - whether the path is engine-routed or authored is decided by \"points\".",
 					"type": "string",
-					"enum": ["straight", "orthogonal"]
+					"enum": [
+						"straight",
+						"straightRounded",
+						"orthogonal",
+						"orthogonalRounded",
+						"curved"
+					]
 				},
 				"source": {
 					"description": "Where the connector starts.",
@@ -4063,6 +4340,13 @@
 					"description": "Arrow at the end point.",
 					"$ref": "#/$defs/ArrowType"
 				},
+				"arrowScale": {
+					"description": "Factor on both arrowheads' size: each head is drawn 9 × strokeWidth × arrowScale px, its outline staying at strokeWidth down to arrowScale 0.5 and thinning with the head below it. Default: 1",
+					"type": "number",
+					"minimum": 0.2,
+					"maximum": 4,
+					"default": 1
+				},
 				"stroke": {
 					"$ref": "#/$defs/StrokeStyle/properties/stroke"
 				},
@@ -4076,14 +4360,25 @@
 					"$ref": "#/$defs/StrokeStyle/properties/strokeOpacity"
 				},
 				"label": {
-					"description": "Optional text annotation drawn on the connector (an edge label such as \"Yes\"/\"No\"). A connector has NO top-level text; put the label here. Omit it for no label. Typography is a SUBSET of the shape text vocabulary: only fontColor, fontFamily, fontSize, and fontWeight apply. A label is always plain text — for Markdown use a separate object of type \"markdown\". It has NO textAlign or verticalAlign — do not add those keys here. It is always drawn horizontally, centered on its anchor point on the path: a rotated or diagonal connector does not tilt it.",
+					"description": "Optional text annotation drawn on the connector (an edge label such as \"Yes\"/\"No\"). A connector has NO top-level text; put the label here. Omit it for no label. Typography is the shape text vocabulary less verticalAlign: fontColor, fontFamily, fontSize, fontWeight, fontStyle, textDecoration and textAlign (how the lines line up inside the box). It has NO verticalAlign — do not add that key here. Like a shape's text, part of the label may be styled on its own with runs. A label is never Markdown — for Markdown use a separate object of type \"markdown\". It is always drawn horizontally, centered on its anchor point on the path: a rotated or diagonal connector does not tilt it.",
 					"type": "object",
 					"required": ["text"],
 					"additionalProperties": false,
 					"properties": {
 						"text": {
-							"description": "Label text. Plain text only (no markdown). Multiple lines are allowed with \"\\n\".",
-							"type": "string"
+							"description": "Label text, no Markdown. Multiple lines are allowed with \"\\n\". Write a plain string unless part of the label has to be drawn differently; the array of runs is only for that (a bold word, a phrase in red), and the runs are concatenated in order to form the text.",
+							"anyOf": [
+								{
+									"type": "string"
+								},
+								{
+									"type": "array",
+									"items": {
+										"$ref": "#/$defs/TextRun"
+									},
+									"minItems": 1
+								}
+							]
 						},
 						"position": {
 							"description": "Where the label sits along the path, as a fraction of the path length from source (0) to target (1). Optional; defaults to 0.5 (midpoint).",
@@ -4107,8 +4402,17 @@
 						"fontWeight": {
 							"$ref": "#/$defs/TextStyle/properties/fontWeight"
 						},
+						"fontStyle": {
+							"$ref": "#/$defs/TextStyle/properties/fontStyle"
+						},
+						"textDecoration": {
+							"$ref": "#/$defs/TextStyle/properties/textDecoration"
+						},
+						"textAlign": {
+							"$ref": "#/$defs/TextStyle/properties/textAlign"
+						},
 						"fill": {
-							"description": "Label background color (CSS color, or \"auto\"). Omitted/\"auto\" uses the canvas background to mask the line behind the label (knockout). Use \"transparent\" to let the line show through.",
+							"description": "Label background color (CSS color, or \"auto\"). Omitted/\"auto\" uses the document's background when it is opaque, otherwise the theme's canvas colour, with the fill of any frame the label's center lies in (a container, an AWS group) over the whole box, to mask the line behind the label (knockout). Use \"transparent\" to let the line show through.",
 							"$ref": "#/$defs/FillStyle/properties/fill"
 						},
 						"stroke": {
@@ -4190,7 +4494,7 @@
 			}
 		},
 		"OwnerRef": {
-			"description": "Reference to an object on the canvas by ID. The referenced object must be connectable: rect / markdown / ellipse / text / diamond / stadium / parallelogram / hexagon / cloud / document / multiDocument / actor / browserWindow / terminalWindow / smartphone / laptop / server / gear / package / folder / file / envelope / queue / lock / shield / lucideIcon / callout / note / brace / bracketWithStem / bracket / db / storedData / subroutine / trapezoid / manualInput / card / delay / loopLimit / display / extract / cross / offPageConnector / record / umlPackage / umlComponent / erEntity / awsIcon / awsGroup / container / sticky / table / image (NOT polyline / polygon / group / svg / connector).",
+			"description": "Reference to an object on the canvas by ID. The referenced object must be connectable: rect / markdown / ellipse / text / diamond / stadium / parallelogram / hexagon / cloud / document / multiDocument / actor / bot / browserWindow / terminalWindow / smartphone / laptop / server / gear / clock / package / folder / file / envelope / queue / lightning / lock / shield / lucideIcon / callout / note / brace / bracketWithStem / bracket / db / storedData / subroutine / trapezoid / manualInput / card / delay / loopLimit / display / extract / cross / offPageConnector / record / umlPackage / umlComponent / erEntity / awsIcon / awsGroup / azureIcon / gcpIcon / container / sticky / table / image (NOT polyline / polygon / group / svg / connector).",
 			"type": "object",
 			"required": ["id"],
 			"additionalProperties": false,
@@ -4505,99 +4809,6 @@
 				}
 			}
 		},
-		"BoxShapeDoc": {
-			"description": "Shared structure of the plain box shapes that always state a height: rect geometry plus the Stroke / Fill / Text / Transform styles. Each concrete shape def pins `type` with a const.",
-			"type": "object",
-			"required": ["id", "type", "x", "y", "width", "height"],
-			"additionalProperties": false,
-			"properties": {
-				"id": {
-					"description": "Unique identifier.",
-					"type": "string"
-				},
-				"type": {
-					"type": "string"
-				},
-				"meta": {
-					"$ref": "#/$defs/MetaDoc"
-				},
-				"x": {
-					"description": "Left-edge X coordinate of the bounding box.",
-					"type": "number"
-				},
-				"y": {
-					"description": "Top-edge Y coordinate of the bounding box.",
-					"type": "number"
-				},
-				"width": {
-					"description": "Bounding-box width in pixels.",
-					"type": "number",
-					"minimum": 0
-				},
-				"height": {
-					"description": "Bounding-box height in pixels.",
-					"type": "number",
-					"minimum": 0
-				},
-				"stroke": {
-					"$ref": "#/$defs/StrokeStyle/properties/stroke"
-				},
-				"strokeWidth": {
-					"$ref": "#/$defs/StrokeStyle/properties/strokeWidth"
-				},
-				"strokeDashType": {
-					"$ref": "#/$defs/StrokeStyle/properties/strokeDashType"
-				},
-				"strokeOpacity": {
-					"$ref": "#/$defs/StrokeStyle/properties/strokeOpacity"
-				},
-				"fill": {
-					"$ref": "#/$defs/FillStyle/properties/fill"
-				},
-				"fillOpacity": {
-					"$ref": "#/$defs/FillStyle/properties/fillOpacity"
-				},
-				"text": {
-					"$ref": "#/$defs/TextStyle/properties/text"
-				},
-				"textAlign": {
-					"$ref": "#/$defs/TextStyle/properties/textAlign"
-				},
-				"verticalAlign": {
-					"$ref": "#/$defs/TextStyle/properties/verticalAlign"
-				},
-				"fontColor": {
-					"$ref": "#/$defs/TextStyle/properties/fontColor"
-				},
-				"fontSize": {
-					"$ref": "#/$defs/TextStyle/properties/fontSize"
-				},
-				"fontFamily": {
-					"$ref": "#/$defs/TextStyle/properties/fontFamily"
-				},
-				"fontWeight": {
-					"$ref": "#/$defs/TextStyle/properties/fontWeight"
-				},
-				"fontStyle": {
-					"$ref": "#/$defs/TextStyle/properties/fontStyle"
-				},
-				"textDecoration": {
-					"$ref": "#/$defs/TextStyle/properties/textDecoration"
-				},
-				"rotation": {
-					"$ref": "#/$defs/TransformStyle/properties/rotation"
-				},
-				"flipX": {
-					"$ref": "#/$defs/TransformStyle/properties/flipX"
-				},
-				"flipY": {
-					"$ref": "#/$defs/TransformStyle/properties/flipY"
-				},
-				"lockAspectRatio": {
-					"$ref": "#/$defs/TransformStyle/properties/lockAspectRatio"
-				}
-			}
-		},
 		"AutoHeightBoxShapeDoc": {
 			"description": "Shared structure of the plain box shapes that size themselves from their text when no height is given: rect geometry plus the Stroke / Fill / Text / Transform styles. Each concrete shape def pins `type` with a const.",
 			"type": "object",
@@ -4784,6 +4995,101 @@
 				},
 				"textVerticalBasis": {
 					"$ref": "#/$defs/TextStyle/properties/textVerticalBasis"
+				}
+			}
+		},
+		"LabelBoxShapeDoc": {
+			"description": "Shared structure of the box shapes whose text is a caption sized from the text itself rather than laid out inside the box, placed where the shape puts it — below the box unless the shape's own description says otherwise (the pictograms, the icon sets, the flowchart markers; a group marker's label sits beyond its tip): rect geometry plus the Stroke / Fill / Text / Transform styles, with no `verticalAlign` (the label's box is sized from its text, leaving nothing to align it within) and with `labelFill`, the color painted behind the label. Each concrete shape def pins `type` with a const.",
+			"type": "object",
+			"required": ["id", "type", "x", "y", "width", "height"],
+			"additionalProperties": false,
+			"properties": {
+				"id": {
+					"description": "Unique identifier.",
+					"type": "string"
+				},
+				"type": {
+					"type": "string"
+				},
+				"meta": {
+					"$ref": "#/$defs/MetaDoc"
+				},
+				"x": {
+					"description": "Left-edge X coordinate of the bounding box.",
+					"type": "number"
+				},
+				"y": {
+					"description": "Top-edge Y coordinate of the bounding box.",
+					"type": "number"
+				},
+				"width": {
+					"description": "Bounding-box width in pixels.",
+					"type": "number",
+					"minimum": 0
+				},
+				"height": {
+					"description": "Bounding-box height in pixels.",
+					"type": "number",
+					"minimum": 0
+				},
+				"stroke": {
+					"$ref": "#/$defs/StrokeStyle/properties/stroke"
+				},
+				"strokeWidth": {
+					"$ref": "#/$defs/StrokeStyle/properties/strokeWidth"
+				},
+				"strokeDashType": {
+					"$ref": "#/$defs/StrokeStyle/properties/strokeDashType"
+				},
+				"strokeOpacity": {
+					"$ref": "#/$defs/StrokeStyle/properties/strokeOpacity"
+				},
+				"fill": {
+					"$ref": "#/$defs/FillStyle/properties/fill"
+				},
+				"fillOpacity": {
+					"$ref": "#/$defs/FillStyle/properties/fillOpacity"
+				},
+				"text": {
+					"$ref": "#/$defs/TextStyle/properties/text"
+				},
+				"textAlign": {
+					"$ref": "#/$defs/TextStyle/properties/textAlign"
+				},
+				"fontColor": {
+					"$ref": "#/$defs/TextStyle/properties/fontColor"
+				},
+				"fontSize": {
+					"$ref": "#/$defs/TextStyle/properties/fontSize"
+				},
+				"fontFamily": {
+					"$ref": "#/$defs/TextStyle/properties/fontFamily"
+				},
+				"fontWeight": {
+					"$ref": "#/$defs/TextStyle/properties/fontWeight"
+				},
+				"fontStyle": {
+					"$ref": "#/$defs/TextStyle/properties/fontStyle"
+				},
+				"textDecoration": {
+					"$ref": "#/$defs/TextStyle/properties/textDecoration"
+				},
+				"rotation": {
+					"$ref": "#/$defs/TransformStyle/properties/rotation"
+				},
+				"flipX": {
+					"$ref": "#/$defs/TransformStyle/properties/flipX"
+				},
+				"flipY": {
+					"$ref": "#/$defs/TransformStyle/properties/flipY"
+				},
+				"lockAspectRatio": {
+					"$ref": "#/$defs/TransformStyle/properties/lockAspectRatio"
+				},
+				"labelFill": {
+					"description": "Background painted behind the caption, as a CSS color string, or \"auto\" to knock out what lies behind the label (connectors running under it) in what is under it: the page's color (the document's opaque `background`, else the theme's canvas color), with the fill of any frame the label's center lies in (a container, an AWS group) over the whole box. Set \"transparent\" to let what lies behind show through. Default: \"auto\"",
+					"type": "string",
+					"default": "auto"
 				}
 			}
 		},

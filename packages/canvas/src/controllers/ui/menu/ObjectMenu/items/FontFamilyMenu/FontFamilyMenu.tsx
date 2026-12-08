@@ -1,4 +1,4 @@
-import { DEFAULT_FONT_FAMILY } from "@jiscribe/doc/text/style/fontFamilies";
+import { DEFAULT_FONT_FAMILY } from "@jiscribe/doc/model/objects/types/text/CanvasFontFamily";
 import { memo, useRef } from "react";
 
 import { useCanvasMessages } from "../../../../../../foundation/i18n/CanvasMessagesContext";
@@ -66,10 +66,7 @@ const FontFamilyMenuComponent: React.FC<FontFamilyMenuProps> = ({
 					placement={placement}
 					offsetX={offsetX}
 				>
-					<ObjectMenuFontFamilyList
-						activeFontFamily={fontFamily}
-						property="fontFamily"
-					/>
+					<ObjectMenuFontFamilyList activeFontFamily={fontFamily} />
 				</ObjectMenuDropdownPanel>
 			)}
 		</ObjectMenuItemPositioner>

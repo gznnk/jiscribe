@@ -1,263 +1,78 @@
-import { calcPolyBoundingBox, type Point, type Rect } from "@jiscribe/geometry";
-
-import { type ObjectRecord, readChildren } from "./objectAccess";
-import { ConnectorFeatures } from "../../model/objects/connector/ConnectorDoc";
-import type { GeometryType } from "../../model/objects/types/GeometryType";
-import { isRichText } from "../../model/objects/types/text/RichText";
-import { BODY_TEXT_SLOT_ID } from "../../model/objects/types/text/TextSlot";
-import { isTextVerticalBasis } from "../../model/objects/types/text/TextVerticalBasis";
-import { calcPointDocDrawnTopLeft } from "../../model/objects/utils/pointDocDrawnTopLeft";
-import { roundDocCoordinate } from "../../model/objects/utils/roundDocNumbers";
-import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
-import { supportsAutoHeight } from "../../plugin/supportsAutoHeight";
 import {
-	extractTextSlotStyleDefaults,
-	readTextSlotStyleDefaults,
-} from "../../registries/ObjectTextStyleDefaultsRegistry";
-import { calcAutoShapeHeight } from "../../text/block/calcAutoShapeHeight";
-import type { TextMeasureFont } from "../../text/measure/TextMeasureFont";
-import type { TextMeasurement } from "../../text/measure/TextMeasurement";
-import { adoptTextMeasurement } from "../../text/measure/textMeasurementSlot";
-import { resolveDocBodyFont } from "../../text/object/resolveDocBodyFont";
+	calcAffineTransformedPoint,
+	calcBoundingBox,
+	calcFrameCornerPoints,
+	calcOrientedFrameFromPoints,
+	calcRotatedPoint,
+	convertBoundingBoxToRect,
+	degreesToRadians,
+	type Dimensions,
+	normalizeAngleDeg,
+	type Point,
+	type Rect,
+	type TransformedFrame,
+} from "@jiscribe/geometry";
+
+import { writeDocPoints } from "./polyFields";
+import { applyRotation } from "./transformFields";
+import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
+import { GroupFeatures } from "../../model/objects/primitives/GroupDoc";
+import type { GeometryType } from "../../model/objects/types/GeometryType";
+import type { DocDefinitions } from "../../plugin/DocDefinitions";
+import { isConnectorObject } from "../../rules/connector/isConnectorObject";
+import { calcObjectTransformedFrame } from "../../rules/geometry/calcObjectTransformedFrame";
+import {
+	getObjectBounds,
+	readObjectHeight,
+} from "../../rules/geometry/objectBounds";
+import { calcPointDocDrawnTopLeft } from "../../rules/geometry/pointDocDrawnTopLeft";
+import { readDocTransform } from "../../rules/geometry/readDocTransform";
+import {
+	geometryOf,
+	readNumber,
+	readPoints,
+} from "../../rules/geometry/readGeometryFields";
+import {
+	normalizeDocRotation,
+	roundDocCoordinate,
+	roundDocSize,
+} from "../../rules/rounding/roundDocNumbers";
+import { readChildren } from "../../rules/tree/readChildren";
 import { DocOperationError } from "../errors";
 
-/** Type table every geometry helper resolves `features.geometry` through. */
-export type DocDefinitions = ReadonlyMap<string, ObjectDocDefinition>;
-
 /**
- * True for a connector, whose `points` are the route's waypoints rather than its own
- * shape and whose endpoints follow the objects it joins. Placement ops refuse it.
+ * The box a rect in a shape's local coordinates (its centre the origin) fills in the
+ * world, turned and flipped with the shape; an untransformed shape only moves it.
+ *
+ * @param centre - The shape's centre in world coordinates
+ * @param object - The shape, whose `rotation`, `flipX` and `flipY` are read; a field left out counts as no turn
  */
-export const isConnectorObject = (object: ObjectRecord): boolean =>
-	object.type === ConnectorFeatures.type;
-
-const geometryOf = (
+export const calcWorldBoundsOfLocalRect = (
+	localRect: Rect,
+	centre: Point,
 	object: ObjectRecord,
-	definitions: DocDefinitions,
-): GeometryType | undefined => definitions.get(object.type)?.features.geometry;
-
-const readNumber = (value: unknown): number =>
-	typeof value === "number" && Number.isFinite(value) ? value : 0;
-
-const readPoints = (value: unknown): Point[] =>
-	Array.isArray(value) ? (value as Point[]) : [];
-
-/**
- * Font the body of `object` is measured with: the type's own body defaults resolved
- * into whatever the object states itself ({@link resolveDocBodyFont}), the defaults
- * being the one part of it this layer has to look up.
- */
-const resolveBodyFont = (
-	object: ObjectRecord,
-	definition: ObjectDocDefinition,
-): TextMeasureFont =>
-	resolveDocBodyFont(
-		object,
-		readTextSlotStyleDefaults(
-			extractTextSlotStyleDefaults(definition.features, definition.defaults),
-			BODY_TEXT_SLOT_ID,
-		),
+): Rect => {
+	const { rotation, scaleX, scaleY } = readDocTransform(object);
+	const rectCentre = calcAffineTransformedPoint(
+		localRect.x + localRect.width / 2,
+		localRect.y + localRect.height / 2,
+		scaleX,
+		scaleY,
+		degreesToRadians(rotation),
+		centre.x,
+		centre.y,
 	);
-
-/**
- * Fields of an object that cannot move its derived height, so that changing one
- * does not throw the derivation away ({@link calcDerivationInputs}). Its position
- * is the whole list: the region a type declares is in the shape's own
- * coordinates, taken from its size and the fields its outline reads, and an op
- * that only moves the object leaves every one of those alone.
- */
-const POSITION_FIELDS: ReadonlySet<string> = new Set(["x", "y"]);
-
-/**
- * Everything about `object` the derivation reads, as one string to compare
- * against the string a cached height was derived under. Every field but its
- * position goes in, rather than the handful the shipped types happen to read:
- * `textRegion` takes the whole doc, so a type may read any field it declares,
- * and a field left out here would hand back a height derived before it changed.
- */
-const calcDerivationInputs = (object: ObjectRecord): string =>
-	JSON.stringify(
-		Object.keys(object)
-			.filter((field) => !POSITION_FIELDS.has(field))
-			.sort()
-			.map((field) => [field, object[field]]),
+	return convertBoundingBoxToRect(
+		calcBoundingBox({
+			cx: rectCentre.x,
+			cy: rectCentre.y,
+			width: localRect.width,
+			height: localRect.height,
+			rotation,
+			scaleX,
+			scaleY,
+		}),
 	);
-
-/**
- * The last height derived for an object, kept against the object itself: the
- * ops mutate the objects they are given in place, so the identity that survives
- * an op is the identity to cache against. Module-level and weak, so an entry
- * lives exactly as long as the document holding the object and no doc has to be
- * closed for it to go.
- *
- * An entry is used only where every input it was derived under still reads the
- * same — the object's own fields, the type's definition, and the adopted
- * measurement — since any of them moving moves the answer. The measurement is
- * held by identity rather than by a version number: it is sealed for the life of
- * the process, so this only ever misses after a test has replaced it.
- */
-const derivedHeightCache = new WeakMap<
-	ObjectRecord,
-	{
-		definition: ObjectDocDefinition;
-		measurement: TextMeasurement;
-		inputs: string;
-		height: number;
-	}
->();
-
-/**
- * Height of a rect-geometry object: the one the document states, or — for an
- * object that states none, which is how the format spells "size this from the
- * text" (`supportsAutoHeight`) — the one its text needs
- * ({@link calcAutoShapeHeight}). The derived height is a function of the text,
- * the width, the styling and the basis its body is placed against, any of which
- * the op about to run may just have
- * changed, so it is re-derived whenever any of them reads differently and only
- * then ({@link derivedHeightCache}) — which is what stops a batch op from
- * measuring the same untouched object once per pass.
- *
- * A derivation that cannot answer — an unknown type, a type whose height is not
- * the text's to decide, or a text that fits at no height at all — reads as 0,
- * which is what a missing number read as before auto height existed.
- */
-const readObjectHeight = (
-	object: ObjectRecord,
-	definitions: DocDefinitions,
-): number => {
-	if (object.height !== undefined) {
-		return readNumber(object.height);
-	}
-	const definition = definitions.get(object.type);
-	if (definition?.textRegion === undefined || !supportsAutoHeight(definition)) {
-		return 0;
-	}
-	const measurement = adoptTextMeasurement();
-	const inputs = calcDerivationInputs(object);
-	const cached = derivedHeightCache.get(object);
-	if (
-		cached !== undefined &&
-		cached.definition === definition &&
-		cached.measurement === measurement &&
-		cached.inputs === inputs
-	) {
-		return cached.height;
-	}
-	const height =
-		calcAutoShapeHeight(
-			{ ...object, width: readNumber(object.width), height: 0 },
-			isRichText(object.text) ? object.text : "",
-			resolveBodyFont(object, definition),
-			definition.textRegion,
-			// An unknown value reads as the default rather than as an error: the ops
-			// also run over objects the parser has not stripped, and the field is a
-			// pure enum there too.
-			isTextVerticalBasis(object.textVerticalBasis)
-				? object.textVerticalBasis
-				: undefined,
-		) ?? 0;
-	derivedHeightCache.set(object, {
-		definition,
-		measurement,
-		inputs,
-		height,
-	});
-	return height;
-};
-
-/** Smallest box containing all of `boxes`, or null when there are none. */
-export const unionBounds = (boxes: readonly Rect[]): Rect | null => {
-	if (boxes.length === 0) {
-		return null;
-	}
-	const left = Math.min(...boxes.map((box) => box.x));
-	const top = Math.min(...boxes.map((box) => box.y));
-	const right = Math.max(...boxes.map((box) => box.x + box.width));
-	const bottom = Math.max(...boxes.map((box) => box.y + box.height));
-	return { x: left, y: top, width: right - left, height: bottom - top };
-};
-
-/**
- * The box a type's geometry settles on its own, from the fields the doc stores.
- * What a type declaring no `bounds` is measured by; a `geometry: "point"` doc
- * stores no size, so there is nothing here to measure one from.
- */
-const calcDefaultObjectBounds = (
-	object: ObjectRecord,
-	definitions: DocDefinitions,
-): Rect | null => {
-	switch (geometryOf(object, definitions)) {
-		case "rect":
-			return {
-				x: readNumber(object.x),
-				y: readNumber(object.y),
-				width: readNumber(object.width),
-				height: readObjectHeight(object, definitions),
-			};
-		case "ellipse": {
-			const radiusX = readNumber(object.rx);
-			const radiusY = readNumber(object.ry);
-			return {
-				x: readNumber(object.cx) - radiusX,
-				y: readNumber(object.cy) - radiusY,
-				width: radiusX * 2,
-				height: radiusY * 2,
-			};
-		}
-		case "poly": {
-			const box = calcPolyBoundingBox(readPoints(object.points));
-			return box === null
-				? null
-				: {
-						x: box.left,
-						y: box.top,
-						width: box.right - box.left,
-						height: box.bottom - box.top,
-					};
-		}
-		case "point":
-			return null;
-		case "none":
-			return unionBounds(
-				readChildren(object).flatMap((child) => {
-					const childBounds = getObjectBounds(child, definitions);
-					return childBounds === null ? [] : [childBounds];
-				}),
-			);
-		default:
-			return null;
-	}
-};
-
-/**
- * Axis-aligned bounding box of an object in world coordinates, in the same top-left
- * form `addObject` takes. Rotation is ignored: the doc's `rotation` turns the shape
- * around its own centre, and every placement op here works on the untransformed box.
- *
- * A type declaring a box of its own (`ObjectDocDefinition.bounds`) is measured by
- * that declaration; every other type is measured from the fields its geometry
- * stores. A shape that states no `height` is measured at the height its text needs
- * ({@link readObjectHeight}), so it is placed, aligned and distributed by the box it is
- * actually drawn at rather than by a flat one.
- *
- * @param object - Any doc object; a group is measured from its children, which is where
- *   its frame comes from (see GroupDoc)
- * @param definitions - Type table the box declaration, `features.geometry` and a
- *   stated-no-height shape's `textRegion` are read from
- * @returns The box, or null for a connector, an empty group, a type this instance does
- *   not know, and a `geometry: "point"` type declaring no box
- */
-export const getObjectBounds = (
-	object: ObjectRecord,
-	definitions: DocDefinitions,
-): Rect | null => {
-	if (isConnectorObject(object)) {
-		return null;
-	}
-	const declaredBounds = definitions.get(object.type)?.bounds;
-	return declaredBounds === undefined
-		? calcDefaultObjectBounds(object, definitions)
-		: declaredBounds(object);
 };
 
 /** Why {@link getObjectBounds} found no box for `object`, as requireObjectBounds reports it. */
@@ -323,9 +138,30 @@ export const requireResizableObject = (
 	);
 };
 
+const calcRectCenter = (rect: Rect): Point => ({
+	x: rect.x + rect.width / 2,
+	y: rect.y + rect.height / 2,
+});
+
 /**
- * Shift an object by a delta, mutating it in place. A group moves with its children,
- * since the group itself stores no frame.
+ * Rewrite a point geometry's stored corner so its box of `size` is drawn centred on
+ * `center` under the transform the object holds now (see calcPointDocDrawnTopLeft).
+ */
+const placePointObjectCenter = (
+	object: ObjectRecord,
+	center: Point,
+	size: Dimensions,
+): void => {
+	const drawnTopLeft = calcPointDocDrawnTopLeft(center, size, object);
+	// Rounded as the type's mapper rounds it on save (roundDocNumbers).
+	object.x = roundDocCoordinate(drawnTopLeft.x);
+	object.y = roundDocCoordinate(drawnTopLeft.y);
+};
+
+/**
+ * Shift an object by a delta, mutating it in place, the coordinates it writes rounded
+ * as the canvas saves them (roundDocNumbers). A group moves with its children, since
+ * the group itself stores no frame.
  *
  * @param object - Mutated in place
  * @param deltaX - Px to add to every x coordinate; positive moves right
@@ -342,21 +178,21 @@ export const translateObject = (
 		// A point shape is placed by the same pair as a rect; only its size differs
 		case "point":
 		case "rect":
-			object.x = readNumber(object.x) + deltaX;
-			object.y = readNumber(object.y) + deltaY;
+			object.x = roundDocCoordinate(readNumber(object.x) + deltaX);
+			object.y = roundDocCoordinate(readNumber(object.y) + deltaY);
 			break;
 		case "ellipse":
-			object.cx = readNumber(object.cx) + deltaX;
-			object.cy = readNumber(object.cy) + deltaY;
+			object.cx = roundDocCoordinate(readNumber(object.cx) + deltaX);
+			object.cy = roundDocCoordinate(readNumber(object.cy) + deltaY);
 			break;
 		case "poly":
 			object.points = readPoints(object.points).map((point) => ({
-				x: point.x + deltaX,
-				y: point.y + deltaY,
+				x: roundDocCoordinate(point.x + deltaX),
+				y: roundDocCoordinate(point.y + deltaY),
 			}));
 			break;
 		case "none":
-			for (const child of readChildren(object)) {
+			for (const child of readChildren(object, definitions)) {
 				translateObject(child, deltaX, deltaY, definitions);
 			}
 			break;
@@ -366,8 +202,9 @@ export const translateObject = (
 };
 
 /**
- * Scale an object about a fixed point, mutating it in place. Only geometry is scaled —
- * stroke width and font size are styling and stay as they are.
+ * Scale an object about a fixed point, mutating it in place, the geometry it writes
+ * rounded as the canvas saves it (roundDocNumbers). Only geometry is scaled — stroke
+ * width and font size are styling and stay as they are.
  *
  * A shape that states no `height` keeps stating none when `scaleY` is exactly 1, and
  * has the height it was drawn at written in otherwise: the scale is the caller stating
@@ -397,9 +234,13 @@ export const scaleObject = (
 		x: origin.x + (point.x - origin.x) * scaleX,
 		y: origin.y + (point.y - origin.y) * scaleY,
 	});
+	const scaleDocPoint = (point: Point): Point => ({
+		x: roundDocCoordinate(origin.x + (point.x - origin.x) * scaleX),
+		y: roundDocCoordinate(origin.y + (point.y - origin.y) * scaleY),
+	});
 	switch (geometryOf(object, definitions)) {
 		case "rect": {
-			const topLeft = scalePoint({
+			const topLeft = scaleDocPoint({
 				x: readNumber(object.x),
 				y: readNumber(object.y),
 			});
@@ -408,28 +249,28 @@ export const scaleObject = (
 			const height = readObjectHeight(object, definitions);
 			object.x = topLeft.x;
 			object.y = topLeft.y;
-			object.width = readNumber(object.width) * scaleX;
+			object.width = roundDocSize(readNumber(object.width) * scaleX);
 			// A change that leaves the vertical extent alone leaves a stated-no-height
 			// shape stating none: re-wrapping at the new width is what such a shape is
 			// for, so a width-only resize must not settle its height.
 			if (object.height !== undefined || scaleY !== 1) {
-				object.height = height * scaleY;
+				object.height = roundDocSize(height * scaleY);
 			}
 			break;
 		}
 		case "ellipse": {
-			const center = scalePoint({
+			const center = scaleDocPoint({
 				x: readNumber(object.cx),
 				y: readNumber(object.cy),
 			});
 			object.cx = center.x;
 			object.cy = center.y;
-			object.rx = readNumber(object.rx) * scaleX;
-			object.ry = readNumber(object.ry) * scaleY;
+			object.rx = roundDocSize(readNumber(object.rx) * scaleX);
+			object.ry = roundDocSize(readNumber(object.ry) * scaleY);
 			break;
 		}
 		case "poly":
-			object.points = readPoints(object.points).map(scalePoint);
+			object.points = readPoints(object.points).map(scaleDocPoint);
 			break;
 		case "point": {
 			// Its box is its content's, so only where the box sits scales. The centre is
@@ -439,31 +280,199 @@ export const scaleObject = (
 			// the same. Scaling the corner instead would leave the label at the icon's
 			// old centre, half the icon's growth to its left.
 			const bounds = getObjectBounds(object, definitions);
-			if (bounds === null) {
-				break;
+			if (bounds !== null) {
+				placePointObjectCenter(
+					object,
+					scalePoint(calcRectCenter(bounds)),
+					bounds,
+				);
 			}
-			const size = { width: bounds.width, height: bounds.height };
-			const drawnTopLeft = calcPointDocDrawnTopLeft(
-				scalePoint({
-					x: bounds.x + size.width / 2,
-					y: bounds.y + size.height / 2,
-				}),
-				size,
-				object,
-			);
-			// Rounded, unlike the corner the rect case writes: that one comes off a
-			// multiply, this one off an affine transform, whose float tail the doc would
-			// otherwise keep (same rule as createPointObjectFactory).
-			object.x = roundDocCoordinate(drawnTopLeft.x);
-			object.y = roundDocCoordinate(drawnTopLeft.y);
 			break;
 		}
 		case "none":
-			for (const child of readChildren(object)) {
+			for (const child of readChildren(object, definitions)) {
 				scaleObject(child, origin, scaleX, scaleY, definitions);
 			}
 			break;
 		default:
 			break;
 	}
+};
+
+/**
+ * One object below a group, as a group turn moves it: a nested group has only its
+ * angle to turn, a poly shape its vertices, and any other member its frame, measured
+ * once before anything moves.
+ */
+type GroupMemberTurn =
+	| { kind: "group"; member: ObjectRecord }
+	| { kind: "poly"; member: ObjectRecord }
+	| {
+			kind: "frame";
+			member: ObjectRecord;
+			frame: TransformedFrame;
+			geometry: GeometryType | undefined;
+	  };
+
+/**
+ * Every object below a group that a turn of it moves, nested groups' members
+ * included. A connector, and a member with no frame (a `geometry: "point"` type
+ * declaring no box, say), are left out.
+ */
+const planGroupMemberTurns = (
+	group: ObjectRecord,
+	definitions: DocDefinitions,
+): GroupMemberTurn[] =>
+	readChildren(group, definitions).flatMap((member): GroupMemberTurn[] => {
+		if (member.type === GroupFeatures.type) {
+			return [
+				{ kind: "group", member },
+				...planGroupMemberTurns(member, definitions),
+			];
+		}
+		if (isConnectorObject(member)) {
+			return [];
+		}
+		const geometry = geometryOf(member, definitions);
+		if (geometry === "poly") {
+			return [{ kind: "poly", member }];
+		}
+		const frame = calcObjectTransformedFrame(member, definitions);
+		return frame === null ? [] : [{ kind: "frame", member, frame, geometry }];
+	});
+
+/**
+ * Every corner and vertex a group's frame encloses, the way the canvas fits it
+ * (calculateGroupOrientedBounds): a member's corners turned and flipped with it, and a
+ * poly shape's vertices.
+ */
+const collectGroupFramePoints = (turns: readonly GroupMemberTurn[]): Point[] =>
+	turns.flatMap((turn) => {
+		switch (turn.kind) {
+			case "poly":
+				return readPoints(turn.member.points);
+			case "frame":
+				return calcFrameCornerPoints(turn.frame);
+			default:
+				return [];
+		}
+	});
+
+/**
+ * Turn a group's members by `delta` degrees about `centre`, mutating them in place, as
+ * the canvas does when the group is turned (rotateChildren): each member's centre
+ * orbits `centre` and its own angle grows by `delta`, a poly shape's vertices orbit it
+ * instead, and a nested group's angle grows too. Flips are left as they are.
+ */
+const rotateGroupMembers = (
+	turns: readonly GroupMemberTurn[],
+	centre: Point,
+	delta: number,
+	definitions: DocDefinitions,
+): void => {
+	const radians = degreesToRadians(delta);
+	const orbit = (point: Point): Point =>
+		calcRotatedPoint(point.x, point.y, centre.x, centre.y, radians);
+	const turnOwnAngle = (member: ObjectRecord): void => {
+		applyRotation(
+			member,
+			normalizeDocRotation(readDocTransform(member).rotation + delta),
+			definitions.get(member.type),
+		);
+	};
+
+	for (const turn of turns) {
+		const { member } = turn;
+		if (turn.kind === "group") {
+			turnOwnAngle(member);
+			continue;
+		}
+		if (turn.kind === "poly") {
+			writeDocPoints(member, readPoints(member.points).map(orbit));
+			continue;
+		}
+		const { frame, geometry } = turn;
+		const newCentre = orbit({ x: frame.cx, y: frame.cy });
+		turnOwnAngle(member);
+		if (geometry === "point") {
+			// Placed after the angle changes: the stored corner is the one drawn under it.
+			placePointObjectCenter(member, newCentre, frame);
+			continue;
+		}
+		translateObject(
+			member,
+			newCentre.x - frame.cx,
+			newCentre.y - frame.cy,
+			definitions,
+		);
+	}
+};
+
+/**
+ * The group case of setRotation (see there): the members turn about the centre of the
+ * group's frame by the difference between the two angles. The stored angle is read
+ * normalized, so a stored -30 set to 330 moves nothing and is rewritten as 330.
+ */
+const rotateGroup = (
+	group: ObjectRecord,
+	rotation: number,
+	definitions: DocDefinitions,
+): void => {
+	const newRotation = normalizeDocRotation(rotation);
+	const oldRotation = normalizeAngleDeg(readDocTransform(group).rotation);
+	if (newRotation !== oldRotation) {
+		const turns = planGroupMemberTurns(group, definitions);
+		// The orientation decides the frame's centre; the flips do not.
+		const frame = calcOrientedFrameFromPoints(
+			collectGroupFramePoints(turns),
+			1,
+			1,
+			oldRotation,
+		);
+		if (frame !== null) {
+			rotateGroupMembers(
+				turns,
+				{ x: frame.cx, y: frame.cy },
+				newRotation - oldRotation,
+				definitions,
+			);
+		}
+	}
+	applyRotation(group, newRotation, definitions.get(group.type));
+};
+
+/**
+ * Turn an object to an angle about its own centre, mutating it in place. A
+ * `geometry: "point"` doc stores the corner its transform draws on top-left (see
+ * GeometryType), so its `x`/`y` are rewritten for the centre to stay; every other
+ * geometry stores its box before the transform, which the angle does not move. A group
+ * turns its members with it ({@link rotateGroup}).
+ *
+ * @param object - Mutated in place, and so are a group's members
+ * @param rotation - Degrees within [0, 360), as requireRotationDegrees returns; 0 removes the property
+ * @param definitions - Type table `features.transform`, `features.geometry` and a declared box are read from
+ * @returns Whether the angle was written; false for a type without `features.transform`, left untouched
+ */
+export const rotateObject = (
+	object: ObjectRecord,
+	rotation: number,
+	definitions: DocDefinitions,
+): boolean => {
+	if (object.type === GroupFeatures.type) {
+		rotateGroup(object, rotation, definitions);
+		return true;
+	}
+	// Measured before the angle changes: the stored corner is only read back to the
+	// centre under the transform it was written with.
+	const pointBounds =
+		geometryOf(object, definitions) === "point"
+			? getObjectBounds(object, definitions)
+			: null;
+	if (!applyRotation(object, rotation, definitions.get(object.type))) {
+		return false;
+	}
+	if (pointBounds !== null) {
+		placePointObjectCenter(object, calcRectCenter(pointBounds), pointBounds);
+	}
+	return true;
 };

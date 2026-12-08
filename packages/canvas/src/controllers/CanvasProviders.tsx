@@ -10,7 +10,10 @@ import type { CanvasTheme } from "../foundation/theme/CanvasTheme";
 import { CanvasThemeContext } from "../foundation/theme/CanvasThemeContext";
 import type { CanvasZoomStore } from "../rendering/objects/CanvasZoomStoreContext";
 import { CanvasZoomStoreContext } from "../rendering/objects/CanvasZoomStoreContext";
+import { DocumentSurfaceContext } from "../rendering/objects/DocumentSurfaceContext";
 import { FontsLoadedNonceContext } from "../rendering/objects/FontsLoadedNonceContext";
+import type { LabelBackdropStore } from "../rendering/objects/LabelBackdropStoreContext";
+import { LabelBackdropStoreContext } from "../rendering/objects/LabelBackdropStoreContext";
 import { RenderingRegistriesProvider } from "../rendering/objects/registry/RenderingRegistriesProvider";
 import type { ResolvedImageLookup } from "../rendering/objects/ResolvedImagesContext";
 import { ResolvedImagesContext } from "../rendering/objects/ResolvedImagesContext";
@@ -24,8 +27,12 @@ type CanvasProvidersProps = {
 	fontsNonce: number;
 	/** The store from `useCanvasZoomStore`, handed to the text overlays. */
 	zoomStore: CanvasZoomStore;
+	/** The store from `useLabelBackdropStore`, handed to the `"auto"` labels. */
+	labelBackdropStore: LabelBackdropStore;
 	/** The lookup from `useDocImages`, handed to the image shapes. */
 	lookupResolvedImage: ResolvedImageLookup;
+	/** The color from `resolveDocumentSurface`, handed to the default connector label knockout. */
+	documentSurface: string;
 	viewportElementRef: RefObject<HTMLDivElement | null>;
 	children: ReactNode;
 };
@@ -33,7 +40,7 @@ type CanvasProvidersProps = {
 /**
  * Aggregates the context providers a live `<Canvas>` needs (theme, locale,
  * messages, the registry bundle, its rendering registries, the
- * fonts-loaded counter, the zoom store, the resolved images, and the viewport element ref) into one node, so
+ * fonts-loaded counter, the zoom store, the label backdrop store, the resolved images, the document surface, and the viewport element ref) into one node, so
  * Canvas.tsx renders its tree without the deep provider nesting.
  */
 export function CanvasProviders({
@@ -43,7 +50,9 @@ export function CanvasProviders({
 	registries,
 	fontsNonce,
 	zoomStore,
+	labelBackdropStore,
 	lookupResolvedImage,
+	documentSurface,
 	viewportElementRef,
 	children,
 }: CanvasProvidersProps) {
@@ -66,11 +75,17 @@ export function CanvasProviders({
 						>
 							<FontsLoadedNonceContext value={fontsNonce}>
 								<CanvasZoomStoreContext value={zoomStore}>
-									<ResolvedImagesContext value={lookupResolvedImage}>
-										<CanvasViewportElementRefContext value={viewportElementRef}>
-											{children}
-										</CanvasViewportElementRefContext>
-									</ResolvedImagesContext>
+									<LabelBackdropStoreContext value={labelBackdropStore}>
+										<ResolvedImagesContext value={lookupResolvedImage}>
+											<DocumentSurfaceContext value={documentSurface}>
+												<CanvasViewportElementRefContext
+													value={viewportElementRef}
+												>
+													{children}
+												</CanvasViewportElementRefContext>
+											</DocumentSurfaceContext>
+										</ResolvedImagesContext>
+									</LabelBackdropStoreContext>
 								</CanvasZoomStoreContext>
 							</FontsLoadedNonceContext>
 						</RenderingRegistriesProvider>

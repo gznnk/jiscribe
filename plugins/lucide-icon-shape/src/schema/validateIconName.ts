@@ -1,4 +1,4 @@
-import type { ObjectDocValidateFn } from "@jiscribe/canvas-sdk/doc";
+import type { ObjectDocValidator } from "@jiscribe/canvas-sdk/doc";
 import type { SemanticDiagnostic } from "@jiscribe/doc";
 
 import { isKnownIconName } from "./icon/resolveIconName";
@@ -18,7 +18,7 @@ import { suggestIconNames } from "./icon/suggestIconNames";
  * rather than an enum of ~1800 names, so schema-driven consumers must not treat
  * this as a rule they already checked.
  */
-export const validateIconName: ObjectDocValidateFn = (o, path) => {
+export const validateIconName: ObjectDocValidator = (o, path) => {
 	if (!("icon" in o) || o.icon === undefined) {
 		return [];
 	}

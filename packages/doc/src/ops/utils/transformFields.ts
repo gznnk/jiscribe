@@ -1,17 +1,18 @@
-import { normalizeAngleDeg } from "@jiscribe/geometry";
-
-import { DocOperationError } from "../errors";
-import type { ObjectRecord } from "./objectAccess";
+import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
+import { normalizeDocRotation } from "../../rules/rounding/roundDocNumbers";
+import { DocOperationError } from "../errors";
 
 // The rotation field `setRotation` and `addObject` both write, checked and applied here so
 // neither op restates the other's rules.
 
 /**
- * Bring an angle into the range the doc stores, failing on a value that is not an angle.
+ * Bring an angle into the range and precision the doc stores, failing on a value that
+ * is not an angle.
  *
  * @param rotation - Degrees, clockwise, of any magnitude and sign
- * @returns The same angle within [0, 360)
+ * @returns The same angle within [0, 360), rounded as the canvas saves it
+ *   (normalizeDocRotation): 359.9999 and -0.0001 come back as 0
  * @throws {@link DocOperationError} for NaN and for either infinity, which name no direction
  */
 export const requireRotationDegrees = (rotation: number): number => {
@@ -20,7 +21,7 @@ export const requireRotationDegrees = (rotation: number): number => {
 			`rotation must be a finite number of degrees, got ${rotation}`,
 		);
 	}
-	return normalizeAngleDeg(rotation);
+	return normalizeDocRotation(rotation);
 };
 
 /**
@@ -64,3 +65,14 @@ export const applyRotation = (
 	}
 	return true;
 };
+
+/**
+ * Whether the doc turns the object off its box: a `rotation` that is not a whole turn,
+ * or `flipX` / `flipY` set.
+ *
+ * @param object - Any doc object; a field of another type, or one left out, counts as no turn
+ */
+export const isTransformed = (object: ObjectRecord): boolean =>
+	(typeof object.rotation === "number" && object.rotation % 360 !== 0) ||
+	object.flipX === true ||
+	object.flipY === true;

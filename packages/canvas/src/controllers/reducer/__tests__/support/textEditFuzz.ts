@@ -1,15 +1,14 @@
+import { isString } from "@jiscribe/basic-validators";
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
 import type { InlineTextStyle } from "@jiscribe/doc/model/objects/types/text/InlineTextStyle";
-import {
-	isSameInlineTextStyle,
-	pickDefinedInlineTextStyle,
-} from "@jiscribe/doc/model/objects/types/text/InlineTextStyle";
+import { isSameInlineTextStyle } from "@jiscribe/doc/model/objects/types/text/InlineTextStyle";
 import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
 import {
 	normalizeRichText,
 	remapRichText,
 	richTextToPlain,
-} from "@jiscribe/doc/model/objects/types/text/RichText";
+} from "@jiscribe/doc/rules/text/rich/richText";
+import { pickDefinedInlineTextStyle } from "@jiscribe/doc/rules/text/style/pickDefinedInlineTextStyle";
 
 import { createTestState } from "./createTestState";
 import type { TextSlots } from "../../../../states/objects/types/TextSlots";
@@ -249,7 +248,7 @@ type FuzzModel = {
 
 const readDraft = (state: CanvasControllerState): RichText => {
 	const draft = readTextEditDraft(state);
-	if (draft?.kind !== "shape") {
+	if (draft === null) {
 		throw new Error("session is not open");
 	}
 	return draft.text;
@@ -287,7 +286,6 @@ const openSession = (scenario: FuzzScenario): CanvasControllerState => {
 		mode: {
 			kind: "textEdit",
 			draft: {
-				kind: "shape",
 				text: readRichTextSlot(
 					(seeded as unknown as { text: TextSlots }).text,
 					SLOT_ID,
@@ -474,7 +472,7 @@ export const runTextEditFuzzSession = (
 
 	const reopen = (): void => {
 		dispatch({ type: "COMMAND", commandId: "start-text-edit" });
-		if (readTextEditDraft(state)?.kind !== "shape") {
+		if (readTextEditDraft(state) === null) {
 			fail("session did not reopen");
 		}
 		const draft = readDraft(state);
@@ -538,10 +536,22 @@ export const runTextEditFuzzSession = (
 					`the menu op states a value nothing reads: ${op.property}=${op.value}`,
 				);
 			}
-			dispatch({ type: "STYLE_INTENT", intent, commit: op.commit });
 			const coerced = op.property === "fontSize" ? Number(op.value) : op.value;
+			// A slot-wide write of the value the slot is drawn with already, with no
+			// run overriding the field, lands nowhere (runOrTextSlotEntry): the slot
+			// keeps stating what it did, a default it left unstated included. Read
+			// before the write, as the entry reads it.
+			const drawn = readSelectionStyle(state, op.property, registries);
+			const draftBeforeWrite = readDraft(state);
+			const isSlotWideNoop =
+				op.start === op.end &&
+				drawn.kind === "single" &&
+				Object.is(drawn.value, coerced) &&
+				(isString(draftBeforeWrite) ||
+					draftBeforeWrite.every((run) => run[op.property] === undefined));
+			dispatch({ type: "STYLE_INTENT", intent, commit: op.commit });
 			model.allowedRunValues[op.property].add(coerced);
-			if (op.start === op.end) {
+			if (op.start === op.end && !isSlotWideNoop) {
 				model.expectedSlotStyle = {
 					...model.expectedSlotStyle,
 					[op.property]: coerced,

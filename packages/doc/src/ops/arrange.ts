@@ -1,13 +1,11 @@
 import type { Rect } from "@jiscribe/geometry";
 
 import { DocOperationError } from "./errors";
-import { type ObjectRecord, requireObjects } from "./utils/objectAccess";
-import {
-	type DocDefinitions,
-	requireObjectBounds,
-	translateObject,
-} from "./utils/objectGeometry";
+import { requireObjects } from "./utils/objectAccess";
+import { requireObjectBounds, translateObject } from "./utils/objectGeometry";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
+import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
+import { type DocDefinitions } from "../plugin/DocDefinitions";
 
 /** Which edge (or midline) of the selection every object is brought to. */
 export type AlignEdge =
@@ -31,7 +29,7 @@ const measureAll = (
 			`${operation} needs at least ${minimumCount} objects, got ${ids.length}`,
 		);
 	}
-	return requireObjects(doc, ids).map(({ object }) => ({
+	return requireObjects(doc, ids, definitions).map(({ object }) => ({
 		object,
 		bounds: requireObjectBounds(object, definitions),
 	}));

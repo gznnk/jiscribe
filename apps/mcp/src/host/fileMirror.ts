@@ -17,7 +17,6 @@
 // read itself, and a file that holds the named revision again by the time it is
 // looked at is written rather than refused.
 
-import { createHash } from "node:crypto";
 import { unwatchFile, watchFile } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -30,7 +29,8 @@ import {
 	type FileSnapshot,
 } from "@jiscribe/doc-tools/file";
 
-import type { WriteOpenFileOutcome } from "./canvasHostTypes";
+import type { ViewerWrite, WriteOpenFileOutcome } from "./canvasHostTypes";
+import { calcDocRevision } from "./docRevision";
 import { resolveWorkspacePathReal } from "./workspacePaths";
 import { canvasParser } from "../canvasDefinitions";
 import type { CanvasHostServerMessage } from "../shared/canvasHostProtocol";
@@ -52,16 +52,6 @@ const SETTLE_TIMEOUT_MS = 500;
 
 /** How long a read that has not settled waits before it looks again */
 const SETTLE_RETRY_MS = 25;
-
-/**
- * The revision a text is handed out under, and has to be named by again when it is
- * written back.
- *
- * @param docText The text as the viewer was given it, or as it was just written
- * @returns The lowercase hex SHA-256 of the text's UTF-8 bytes
- */
-const calcDocRevision = (docText: string): string =>
-	createHash("sha256").update(docText, "utf8").digest("hex");
 
 /**
  * Reads a file with the identity it was read under (see readFileSnapshot),
@@ -107,8 +97,8 @@ type OpenFileRead =
 
 /** What the windows hold once syncOpenFile has passed the file on display on */
 export type OpenFileSyncOutcome =
-	/** The text under this revision is the last the windows were sent */
-	| { kind: "synced"; revision: string }
+	/** The text under this revision, of relPath, is the last the windows were sent */
+	| { kind: "synced"; relPath: string; revision: string }
 	/** The file cannot be read, and the windows have been told why */
 	| { kind: "unreadable"; relPath: string; reason: string }
 	/**
@@ -136,6 +126,14 @@ export type FileMirrorOptions = {
 	 * the file that is on display when it arrives
 	 */
 	flushEdits: () => Promise<void>;
+	/**
+	 * Told of a person's save once it has landed: after the rename, still under
+	 * the file's lock, before the windows are told. Called synchronously and must
+	 * stay that way, take no lock and do no I/O: it runs inside the lock, which
+	 * cannot be taken again from there without every later call on the file
+	 * waiting for ever. A throw is written to stderr and the save stands
+	 */
+	onViewerWrite?: (write: ViewerWrite) => void;
 };
 
 export type FileMirror = {
@@ -462,6 +460,8 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 					// Written out in full before the revision is looked at, so that only a
 					// stat stands between the check and the rename
 					let prepared = await prepareAtomicWrite(resolvedFile, body);
+					// What the file held before the write, from the look that let it land
+					let beforeText: string | null = null;
 					try {
 						for (;;) {
 							const isLastLook = Date.now() >= settleDeadline;
@@ -508,6 +508,7 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 							if (
 								await prepared.commitIfUnchanged(snapshot?.identity ?? null)
 							) {
+								beforeText = snapshot?.contents.toString("utf8") ?? null;
 								break;
 							}
 							if (isLastLook) {
@@ -525,6 +526,16 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 					// is not taken over this
 					takeRead(beginRead());
 					const revision = recordKnownText(writtenText);
+					try {
+						options.onViewerWrite?.({
+							filePath: path.resolve(workspaceRoot, relPath),
+							beforeText,
+							writtenDoc: parsed.doc,
+						});
+					} catch (error) {
+						// stdout carries the MCP protocol, so nothing but stderr can be written to
+						console.error("failed to record a person's save:", error);
+					}
 					// Every window is told, the one that wrote included: it drops the echo
 					// against the text it sent and takes the revision with it
 					broadcast({
@@ -546,7 +557,7 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 			// What the windows were last sent is the answer rather than what this read
 			// found: a newer read, or a person's write, may have been taken over it
 			if (openPath === relPath && lastKnownRevision !== null) {
-				return { kind: "synced", revision: lastKnownRevision };
+				return { kind: "synced", relPath, revision: lastKnownRevision };
 			}
 			if (read.kind === "unreadable") {
 				return { kind: "unreadable", relPath, reason: read.reason };

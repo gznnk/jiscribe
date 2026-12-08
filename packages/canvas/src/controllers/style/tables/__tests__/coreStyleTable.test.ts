@@ -36,8 +36,12 @@ describe("coreStyleTable", () => {
 		expect(kindsOf({ radius: true })).toEqual(["cornerRadius"]);
 	});
 
-	it("the arrow group brings both ends", () => {
-		expect(kindsOf({ arrow: true })).toEqual(["endArrow", "startArrow"]);
+	it("the arrow group brings both ends and their size", () => {
+		expect(kindsOf({ arrow: true })).toEqual([
+			"arrowScale",
+			"endArrow",
+			"startArrow",
+		]);
 	});
 
 	it("the transform group brings the aspect-ratio lock", () => {
@@ -51,6 +55,21 @@ describe("coreStyleTable", () => {
 			"textVerticalBasis",
 		);
 		expect(kindsOf({ text: "body" })).not.toContain("textVerticalBasis");
+	});
+
+	it("a label text brings its caption's background, and no vertical placement", () => {
+		const kinds = kindsOf({ text: "label" });
+		expect(kinds).toContain("labelFill");
+		expect(kinds).toContain("fontWeight");
+		expect(kinds).not.toContain("verticalAlign");
+		expect(kindsOf({ text: "body" })).not.toContain("labelFill");
+	});
+
+	it("an innerLabel text brings no caption background, and no vertical placement", () => {
+		const kinds = kindsOf({ text: "innerLabel" });
+		expect(kinds).not.toContain("labelFill");
+		expect(kinds).toContain("fontWeight");
+		expect(kinds).not.toContain("verticalAlign");
 	});
 
 	// Which text intents a body brings is textStyleTable's own business; what this

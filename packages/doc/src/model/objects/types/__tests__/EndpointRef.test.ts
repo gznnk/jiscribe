@@ -6,9 +6,9 @@ import {
 	isConnectPointId,
 	isEdgeAnchorSide,
 	isFreeEndpointRef,
+	isOnDeclaredConnectPoint,
 	isOwnedEndpointRef,
 	isSameEndpoint,
-	toEquivalentEdgeAnchor,
 } from "../EndpointRef";
 
 describe("isConnectPointId", () => {
@@ -263,29 +263,24 @@ describe("isEdgeAnchorSide", () => {
 	);
 });
 
-describe("toEquivalentEdgeAnchor", () => {
-	it("returns an edge anchor unchanged", () => {
-		const anchor = { kind: "edge", side: "left", t: 0.2 } as const;
-		expect(toEquivalentEdgeAnchor(anchor)).toBe(anchor);
+describe("isOnDeclaredConnectPoint", () => {
+	it("answers true for a connect point id the type declares", () => {
+		expect(
+			isOnDeclaredConnectPoint({
+				owner: { id: "a" },
+				anchor: { kind: "connectPoint", id: "col:0:left" },
+			}),
+		).toBe(true);
 	});
 
-	it("restates each built-in edge midpoint as the middle of its side", () => {
-		expect(
-			toEquivalentEdgeAnchor({ kind: "connectPoint", id: "topCenter" }),
-		).toEqual({ kind: "edge", side: "top", t: 0.5 });
-		expect(
-			toEquivalentEdgeAnchor({ kind: "connectPoint", id: "leftCenter" }),
-		).toEqual({ kind: "edge", side: "left", t: 0.5 });
-	});
-
-	it("returns null for anchors that hold no edge position of their own", () => {
-		expect(toEquivalentEdgeAnchor({ kind: "center" })).toBeNull();
-		expect(
-			toEquivalentEdgeAnchor({ kind: "free", point: { x: 0, y: 0 } }),
-		).toBeNull();
-		// A declared id: where it sits is the owner type's business, not the edge's.
-		expect(
-			toEquivalentEdgeAnchor({ kind: "connectPoint", id: "tip" }),
-		).toBeNull();
+	it("answers false for a built-in midpoint, an edge, a centre and a free end", () => {
+		for (const endpoint of [
+			{ owner: { id: "a" }, anchor: { kind: "connectPoint", id: "topCenter" } },
+			{ owner: { id: "a" }, anchor: { kind: "edge", side: "left", t: 0.2 } },
+			{ owner: { id: "a" }, anchor: { kind: "center" } },
+			{ anchor: { kind: "free", point: { x: 0, y: 0 } } },
+		] as const) {
+			expect(isOnDeclaredConnectPoint(endpoint)).toBe(false);
+		}
 	});
 });

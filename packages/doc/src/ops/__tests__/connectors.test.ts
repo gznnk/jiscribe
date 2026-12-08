@@ -44,6 +44,62 @@ describe("connect", () => {
 		expectValid(doc);
 	});
 
+	it("writes arrowScale when given, and leaves it off when not", () => {
+		const doc = twoRects();
+
+		docOps.connect(doc, {
+			sourceId: "rect-1",
+			targetId: "rect-2",
+			endArrow: "FilledTriangle",
+			arrowScale: 1.5,
+		});
+		docOps.connect(doc, { sourceId: "rect-1", targetId: "rect-2" });
+
+		expect(readObject(doc, "connector-1").arrowScale).toBe(1.5);
+		expect("arrowScale" in readObject(doc, "connector-2")).toBe(false);
+		expectValid(doc);
+	});
+
+	// The canvas saves no waypoints as no key and rounds the rest (PolyMapper), so a
+	// person's save that leaves the connector alone writes it back unchanged.
+	it("writes no points key for an engine-routed connector, and rounds the waypoints given", () => {
+		const doc = twoRects();
+
+		docOps.connect(doc, { sourceId: "rect-1", targetId: "rect-2" });
+		docOps.connect(doc, {
+			sourceId: "rect-1",
+			targetId: "rect-2",
+			points: [],
+		});
+		docOps.connect(doc, {
+			sourceId: "rect-1",
+			targetId: "rect-2",
+			routing: "orthogonal",
+			points: [{ x: 150.123456, y: 50.000049 }],
+		});
+
+		expect("points" in readObject(doc, "connector-1")).toBe(false);
+		expect("points" in readObject(doc, "connector-2")).toBe(false);
+		expect(readObject(doc, "connector-3").points).toEqual([
+			{ x: 150.1235, y: 50 },
+		]);
+		expectValid(doc);
+	});
+
+	it("refuses an arrowScale outside 0.2..4 before writing anything", () => {
+		const doc = twoRects();
+		const before = JSON.stringify(doc);
+
+		expect(() =>
+			docOps.connect(doc, {
+				sourceId: "rect-1",
+				targetId: "rect-2",
+				arrowScale: 5,
+			}),
+		).toThrow("arrowScale: must be a number between 0.2 and 4");
+		expect(JSON.stringify(doc)).toBe(before);
+	});
+
 	it("defaults to straight routing for the center-to-center default (no anchors)", () => {
 		const doc = emptyDoc();
 		const source = docOps.addObject(doc, "rect", { x: 0, y: 0 });
@@ -186,6 +242,14 @@ describe("connect", () => {
 							fontFamily: "Noto Sans JP",
 							fontWeight: "normal",
 						},
+						{
+							id: "inner-rect-2",
+							type: "rect",
+							x: 500,
+							y: 300,
+							width: 120,
+							height: 60,
+						},
 					],
 				},
 			],
@@ -220,6 +284,71 @@ describe("connect", () => {
 		expect(() =>
 			docOps.connect(doc, { sourceId: first, targetId: connectorId }),
 		).toThrow(DocOperationError);
+	});
+
+	it("places the label it draws", () => {
+		const doc = twoRects();
+
+		docOps.connect(doc, {
+			sourceId: "rect-1",
+			targetId: "rect-2",
+			label: "yes",
+			labelPosition: 0.3,
+			labelOffset: -12,
+		});
+
+		expect(readObject(doc, "connector-1").label).toEqual({
+			text: "yes",
+			position: 0.3,
+			offset: -12,
+		});
+		expectValid(doc);
+	});
+
+	it("writes only the placement it was given", () => {
+		const doc = twoRects();
+
+		docOps.connect(doc, {
+			sourceId: "rect-1",
+			targetId: "rect-2",
+			label: "yes",
+			labelPosition: 0.3,
+		});
+		docOps.connect(doc, {
+			sourceId: "rect-1",
+			targetId: "rect-2",
+			label: "no",
+			labelOffset: 8,
+		});
+
+		expect(readObject(doc, "connector-1").label).toEqual({
+			text: "yes",
+			position: 0.3,
+		});
+		expect(readObject(doc, "connector-2").label).toEqual({
+			text: "no",
+			offset: 8,
+		});
+	});
+
+	it.each([
+		["no label", {}],
+		["an empty label", { label: "" }],
+	])("refuses a label placement with %s", (_case, labelParams) => {
+		const doc = twoRects();
+		const before = JSON.stringify(doc);
+
+		expect(() =>
+			docOps.connect(doc, {
+				sourceId: "rect-1",
+				targetId: "rect-2",
+				labelPosition: 0.3,
+				...labelParams,
+			}),
+		).toThrow(
+			"labelPosition / labelOffset need label text; pass label as well",
+		);
+		expect(JSON.stringify(doc)).toBe(before);
 	});
 });
 
@@ -383,10 +512,12 @@ describe("connectMany", () => {
 				targetId: "rect-3",
 				sourceAnchor: "rightCenter",
 				targetAnchor: "leftCenter",
+				arrowScale: 1.5,
 			},
 		]);
 
 		expect(ids).toEqual(["connector-1", "connector-2"]);
+		expect(readObject(doc, "connector-2").arrowScale).toBe(1.5);
 		expect(rootIds(doc)).toEqual([
 			"rect-1",
 			"rect-2",
@@ -395,6 +526,7 @@ describe("connectMany", () => {
 			"connector-2",
 		]);
 		expect(readObject(doc, "connector-1").endArrow).toBe("FilledTriangle");
+		expect("arrowScale" in readObject(doc, "connector-1")).toBe(false);
 		expect(readObject(doc, "connector-2").source).toMatchObject({
 			anchor: { kind: "connectPoint", id: "rightCenter" },
 		});
@@ -415,6 +547,25 @@ describe("connectMany", () => {
 		expectValid(doc);
 	});
 
+	it("fills the holes the doc's connector ids leave before carrying on past them", () => {
+		const doc = twoRects();
+		docOps.connectMany(doc, [
+			{ sourceId: "rect-1", targetId: "rect-2" },
+			{ sourceId: "rect-1", targetId: "rect-2" },
+			{ sourceId: "rect-1", targetId: "rect-2" },
+		]);
+		docOps.deleteObjects(doc, ["connector-2"]);
+
+		expect(
+			docOps.connectMany(doc, [
+				{ sourceId: "rect-2", targetId: "rect-1" },
+				{ sourceId: "rect-2", targetId: "rect-1" },
+				{ sourceId: "rect-2", targetId: "rect-1" },
+			]),
+		).toEqual(["connector-2", "connector-4", "connector-5"]);
+		expectValid(doc);
+	});
+
 	it("leaves the doc untouched when one entry is bad", () => {
 		const doc = twoRects();
 		const before = JSON.stringify(doc);
@@ -428,6 +579,50 @@ describe("connectMany", () => {
 			"entries[1]: object not found: missing — the document was left unchanged",
 		);
 		expect(JSON.stringify(doc)).toBe(before);
+	});
+
+	it("leaves the doc untouched when one entry places a label it does not have", () => {
+		const doc = twoRects();
+		const before = JSON.stringify(doc);
+
+		expect(() =>
+			docOps.connectMany(doc, [
+				{ sourceId: "rect-1", targetId: "rect-2", label: "yes" },
+				{ sourceId: "rect-2", targetId: "rect-1", labelOffset: 8 },
+			]),
+		).toThrow(
+			"entries[1]: labelPosition / labelOffset need label text; pass label as well",
+		);
+		expect(JSON.stringify(doc)).toBe(before);
+	});
+
+	it("cannot connect to a connector staged earlier in the same call", () => {
+		const doc = twoRects();
+		const before = JSON.stringify(doc);
+
+		expect(() =>
+			docOps.connectMany(doc, [
+				{ sourceId: "rect-1", targetId: "rect-2" },
+				{ sourceId: "rect-1", targetId: "connector-1" },
+			]),
+		).toThrow(
+			"entries[1]: object not found: connector-1 — the document was left unchanged",
+		);
+		expect(JSON.stringify(doc)).toBe(before);
+	});
+
+	it("names the first entry at fault when several are", () => {
+		const doc = twoRects();
+
+		expect(() =>
+			docOps.connectMany(doc, [
+				{ sourceId: "rect-1", targetId: "rect-2" },
+				{ sourceId: "missing-a", targetId: "rect-2" },
+				{ sourceId: "rect-1", targetId: "missing-b" },
+			]),
+		).toThrow(
+			"entries[1]: object not found: missing-a — the document was left unchanged",
+		);
 	});
 
 	it("is a no-op returning no ids for an empty array", () => {
@@ -462,6 +657,29 @@ describe("connectMany", () => {
 });
 
 describe("updateConnector", () => {
+	it("writes arrowScale, and keeps it when the params leave it out", () => {
+		const doc = twoConnectedRects();
+
+		docOps.updateConnector(doc, "connector-1", { arrowScale: 0.5 });
+		docOps.updateConnector(doc, "connector-1", { endArrow: "OpenArrow" });
+
+		expect(readObject(doc, "connector-1").arrowScale).toBe(0.5);
+		expectValid(doc);
+	});
+
+	it("refuses an arrowScale outside 0.2..4, leaving the connector as it was", () => {
+		const doc = twoConnectedRects();
+		const before = JSON.stringify(doc);
+
+		expect(() =>
+			docOps.updateConnector(doc, "connector-1", {
+				endArrow: "OpenArrow",
+				arrowScale: 0.19,
+			}),
+		).toThrow("arrowScale: must be a number between 0.2 and 4");
+		expect(JSON.stringify(doc)).toBe(before);
+	});
+
 	it("re-attaches an end to another object", () => {
 		const doc = twoConnectedRects();
 		docOps.addObject(doc, "rect", { x: 600, y: 0 });
@@ -512,8 +730,16 @@ describe("updateConnector", () => {
 		});
 		expectValid(doc);
 
+		docOps.updateConnector(doc, "connector-1", {
+			points: [{ x: 150.123456, y: 200.000049 }],
+		});
+		expect(readObject(doc, "connector-1").points).toEqual([
+			{ x: 150.1235, y: 200 },
+		]);
+
+		// No waypoints is spelled as no key, as the canvas saves it (PolyMapper).
 		docOps.updateConnector(doc, "connector-1", { points: [] });
-		expect(readObject(doc, "connector-1").points).toEqual([]);
+		expect("points" in readObject(doc, "connector-1")).toBe(false);
 	});
 
 	it("re-derives the routing only for a connector that never stored one", () => {
@@ -554,6 +780,15 @@ describe("updateConnector", () => {
 			offset: -12,
 		});
 		expectValid(doc);
+	});
+
+	it("refuses to place a label whose runs hold no characters, which is no label", () => {
+		const doc = twoConnectedRects();
+		readObject(doc, "connector-1").label = { text: [{ text: "" }] };
+
+		expect(() =>
+			docOps.updateConnector(doc, "connector-1", { labelPosition: 0.3 }),
+		).toThrow("connector-1 has no label to place; give it label text first");
 	});
 
 	it("refuses an id that is not a connector", () => {
@@ -668,6 +903,7 @@ describe("updateConnectors", () => {
 				id: "connector-1",
 				sourceAnchor: "rightCenter",
 				targetAnchor: "leftCenter",
+				arrowScale: 2,
 			},
 			{ id: "connector-2", endArrow: "None", targetPoint: { x: 800, y: 300 } },
 		]);
@@ -676,6 +912,7 @@ describe("updateConnectors", () => {
 			owner: { id: "rect-1" },
 			anchor: { kind: "connectPoint", id: "rightCenter" },
 		});
+		expect(readObject(doc, "connector-1").arrowScale).toBe(2);
 		expect(readObject(doc, "connector-2").endArrow).toBe("None");
 		expect(readObject(doc, "connector-2").target).toEqual({
 			anchor: { kind: "free", point: { x: 800, y: 300 } },
@@ -713,6 +950,44 @@ describe("updateConnectors", () => {
 			'entries[1] (rect-1): rect-1 is "rect", not a connector — the document was left unchanged',
 		);
 		expect(JSON.stringify(doc)).toBe(before);
+	});
+
+	// Every entry is checked against the doc as it stood before the call, so an entry
+	// re-attaching connector-1 does not make it an owner a later entry may attach to.
+	it("checks every entry against the doc before any is written", () => {
+		const doc = twoConnectors();
+		const before = JSON.stringify(doc);
+
+		expect(() =>
+			docOps.updateConnectors(doc, [
+				{ id: "connector-1", targetId: "rect-3" },
+				{ id: "connector-2", targetId: "connector-1" },
+			]),
+		).toThrow(
+			'entries[1] (connector-2): object connector-1 is "connector" which is not connectable',
+		);
+		expect(JSON.stringify(doc)).toBe(before);
+	});
+
+	it("names a missing connector or owner in the entry at fault", () => {
+		const doc = twoConnectors();
+
+		expect(() =>
+			docOps.updateConnectors(doc, [
+				{ id: "connector-1", targetId: "rect-3" },
+				{ id: "missing", endArrow: "None" },
+			]),
+		).toThrow(
+			"entries[1] (missing): object not found: missing — the document was left unchanged",
+		);
+		expect(() =>
+			docOps.updateConnectors(doc, [
+				{ id: "connector-1", targetId: "rect-3" },
+				{ id: "connector-2", sourceId: "missing" },
+			]),
+		).toThrow(
+			"entries[1] (connector-2): object not found: missing — the document was left unchanged",
+		);
 	});
 
 	it("is a no-op for an empty array", () => {
@@ -982,6 +1257,29 @@ describe("connect points the owner offers", () => {
 		expect(sourceAnchorOf(doc, "connector-1")).toEqual({
 			kind: "connectPoint",
 			id: "col:0:left",
+		});
+	});
+
+	// Only the anchor is given, so the owner each end keeps is read off the connector.
+	it("re-anchors several connectors onto points the owners they keep declare", () => {
+		const doc = cardAndRect();
+		columnOps.connectMany(doc, [
+			{ sourceId: "column-card-1", targetId: "rect-1" },
+			{ sourceId: "column-card-1", targetId: "rect-1" },
+		]);
+
+		columnOps.updateConnectors(doc, [
+			{ id: "connector-1", sourceAnchor: "col:0:right" },
+			{ id: "connector-2", sourceAnchor: "col:3:right" },
+		]);
+
+		expect(sourceAnchorOf(doc, "connector-1")).toEqual({
+			kind: "connectPoint",
+			id: "col:0:right",
+		});
+		expect(sourceAnchorOf(doc, "connector-2")).toEqual({
+			kind: "connectPoint",
+			id: "col:3:right",
 		});
 	});
 

@@ -1,8 +1,45 @@
 import type { OwnedEndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
 import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
-import type { Rect } from "@jiscribe/geometry";
+import type { Rect, TransformedFrame } from "@jiscribe/geometry";
+import { isTransformedFrame } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+
+/**
+ * What a part's place on the canvas may be worked out against beyond its own
+ * object (ObjectPartKindDefinition.place).
+ */
+export type ObjectPartPlacementContext = {
+	/** Every object of the canvas as drawn, by id: the map the owner itself was read from. */
+	objects: Readonly<Record<string, ObjectState>>;
+};
+
+/**
+ * The transform that carries a placed part's box (ObjectPartPlacement.region)
+ * to world coordinates: center, flips and rotation in degrees, applied the way
+ * an object's own TransformedFrame is.
+ */
+export type ObjectPartPlacementTransform = Readonly<
+	Pick<TransformedFrame, "cx" | "cy" | "scaleX" | "scaleY" | "rotation">
+>;
+
+/** The transform of a part whose box is in world coordinates already. */
+export const IDENTITY_PART_PLACEMENT_TRANSFORM: ObjectPartPlacementTransform =
+	Object.freeze({
+		cx: 0,
+		cy: 0,
+		scaleX: 1,
+		scaleY: 1,
+		rotation: 0,
+	});
+
+/** Where a part sits on the canvas: its box, and the transform that box is drawn under. */
+export type ObjectPartPlacement = {
+	/** The part's box in the coordinates `transform` carries to world coordinates. */
+	region: Rect;
+	/** The owner's own transform for a part of a box-holding owner; the identity for a box already in world coordinates. */
+	transform: ObjectPartPlacementTransform;
+};
 
 /**
  * What an object type tells core about one namespace of its sub-parts — the
@@ -28,20 +65,50 @@ export type ObjectPartKindDefinition<TState extends ObjectState = ObjectState> =
 		has: (object: TState, partId: string) => boolean;
 
 		/**
-		 * The part's box in the object's local coordinates, for the overlay that
-		 * draws a selected part; null for a part that occupies no area. Omitted = the
-		 * kind is never outlined (collectOutlinedPartRegions).
+		 * The part's box inside its owner's own box, in the owner's local
+		 * coordinates (origin at its center, before its transform), worked out
+		 * from the owner alone; null for a part that occupies no area. Asked by the
+		 * drawing side (calcTextRegion) and, through resolvePlacement, by every
+		 * reader of where a part sits on the canvas, which carries it by the
+		 * owner's transform. For a type with a transformed box (TransformedFrame)
+		 * only: a kind of a type without one declares `place`, and one declaring
+		 * `region` alone throws whenever such an owner's part is placed
+		 * (resolvePlacement). Omitted, with no `place` either = the kind is never
+		 * outlined (collectOutlinedPartRegions).
 		 */
 		region?: (object: TState, partId: string) => Rect | null;
 
 		/**
 		 * The box of every part of this kind the object holds, in one call: part id
-		 * → box, in the same coordinates as `region`. For a kind whose one part
-		 * cannot be placed without laying out the rest (a table's cells). A kind
-		 * declaring both answers the same boxes from each; omitted = the boxes are
-		 * asked of `region` one part at a time.
+		 * → box, in the same coordinates as `region`. Asked by the drawing side
+		 * (calcTextSlotRegions), and a `"textSlot"` kind declaring no `region`
+		 * answers each slot's `region` from it (placeTextSlotRegions). For a kind
+		 * whose one part cannot be placed without laying out the rest (a table's
+		 * cells). A kind declaring both answers the same boxes from each; omitted =
+		 * the boxes are asked of `region` one part at a time.
 		 */
 		regions?: (object: TState) => Readonly<Record<string, Rect>>;
+
+		/**
+		 * Where the part sits on the canvas, for a kind whose parts are not laid out
+		 * inside a box of the owner's own — a connector's label, placed along the
+		 * path routed between the objects its ends sit on. Asked only through
+		 * resolvePlacement, by the readers that hold the objects: the part outline,
+		 * the editor's placement, the object menu's position and the reveal of a
+		 * picked part. Null = the part has no place right now (a connector whose
+		 * path does not resolve). Omitted = the place is `region` carried by the
+		 * owner's transform, which a type with no transformed box cannot give, so
+		 * such a type's kind with a box declares this (resolvePlacement throws
+		 * otherwise). Not for a type with a transformed box: its text is drawn in
+		 * `region` (calcTextRegion), which a `"textSlot"` kind of such a type always
+		 * has (placeTextSlotRegions), while these readers would follow `place`, and
+		 * the two would part wherever they answer different boxes.
+		 */
+		place?: (
+			object: TState,
+			partId: string,
+			context: ObjectPartPlacementContext,
+		) => ObjectPartPlacement | null;
 
 		/**
 		 * Every part id the object currently holds, in the order Tab walks them.
@@ -112,6 +179,12 @@ export type ObjectPartKindDefinition<TState extends ObjectState = ObjectState> =
 		 * kinds and ids absent from it are left alone. Omitted = no connect point
 		 * moved.
 		 *
+		 * A `"textSlot"` kind is also asked by a text edit whose commit takes the
+		 * slot away (`has` true before it, false after: a connector's label
+		 * emptied), with the object as it stood before the commit; its answer is
+		 * applied as Delete applies it, and a refusal keeps the written text
+		 * (commitTextEditIfNeeded).
+		 *
 		 * Omitted entirely means Delete is not about this kind of part: with one of
 		 * them picked, the key keeps meaning what it means for the object as a whole.
 		 * A kind that wants the key held over a picked part, and nothing removed,
@@ -156,6 +229,13 @@ export type ObjectPartKindDefinition<TState extends ObjectState = ObjectState> =
  * builds.
  */
 export const TEXT_SLOT_PART_KIND = "textSlot";
+
+/**
+ * The part-id namespace of the vertices a poly-geometry type stores in `points`,
+ * with part ids spelled as the decimal index into it. The kind half of the
+ * `data-part` its vertex handles carry, which `vertexPart` builds.
+ */
+export const VERTEX_PART_KIND = "vertex";
 
 /** A kind as an identifier: a letter, then letters, digits, `_` or `-`. */
 const KIND_IDENTIFIER = /^[A-Za-z][\w-]*$/;
@@ -206,6 +286,42 @@ export class ObjectPartKindRegistry {
 	 */
 	get(type: ObjectType, kind: string): ObjectPartKindDefinition | undefined {
 		return this.entries.get(type)?.get(kind);
+	}
+
+	/**
+	 * Where one part of `owner` sits on the canvas: the kind's own `place` when it
+	 * declares one, otherwise its `region` carried by the owner's transform.
+	 *
+	 * @param owner - The object the part belongs to; its type is the one looked under
+	 * @param kind - The part-id namespace, as the definition spelled it
+	 * @param partId - The part's id within the owner, as the selection spells it
+	 * @param objects - Every object of the canvas as drawn, the map `owner` was read from; handed to `place`
+	 * @returns The kind's `place` answer as it stands; otherwise, for a kind declaring `region`, that box with the owner itself as the transform (null where `region` answers null); null for a kind declaring neither, and for a type or a kind nobody registered
+	 * @throws When the kind declares `region` alone and the owner has no transformed box to carry it by: such a kind has to declare `place`
+	 */
+	resolvePlacement(
+		owner: ObjectState,
+		kind: string,
+		partId: string,
+		objects: Readonly<Record<string, ObjectState>>,
+	): ObjectPartPlacement | null {
+		const partKind = this.get(owner.type, kind);
+		if (partKind === undefined) {
+			return null;
+		}
+		if (partKind.place !== undefined) {
+			return partKind.place(owner, partId, { objects });
+		}
+		if (partKind.region === undefined) {
+			return null;
+		}
+		if (!isTransformedFrame(owner)) {
+			throw new Error(
+				`The "${kind}" part kind of type "${owner.type}" declares region alone, which answers a box inside the owner's own, and "${owner.type}" has no transformed box; declare place to put its parts on the canvas`,
+			);
+		}
+		const region = partKind.region(owner, partId);
+		return region === null ? null : { region, transform: owner };
 	}
 
 	clear(): void {

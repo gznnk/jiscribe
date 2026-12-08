@@ -69,23 +69,33 @@ export type {
 // and category metadata: each item names, in display order, a pinned preset, a
 // category flyout, a command button, the zoom group, a sidebar toggle, a divider
 // or a host UI slot. Pass a custom `toolbar.sections` to `<Canvas>`; the default
-// bar is itself such an array, and each of its four sections is exported on its
-// own so a host replacing only the tools can reuse the rest. A `StencilCategory` is the
+// bar is itself such an array, and each section is exported on its own (with the
+// former shape tools and the lone properties toggle, which the default no longer
+// holds) so a host can reuse what it keeps. A `StencilCategory` is the
 // same object whether it becomes a flyout there or a section of the shape library
 // sidebar (`stencilLibrary.sections`); core exports `basicStencilCategory` and
-// plugins export their own (e.g. `containerStencilCategory`).
+// plugins export their own (e.g. `containerStencilCategory`). The presets the
+// default places on the stencil bar (`stencilBar`) are exported too.
 export {
+	DEFAULT_TOOLBAR_HELP_SECTION,
 	DEFAULT_TOOLBAR_HISTORY_SECTION,
 	DEFAULT_TOOLBAR_PROPERTIES_SECTION,
 	DEFAULT_TOOLBAR_SECTIONS,
+	DEFAULT_TOOLBAR_PER_SIDEBAR_TOGGLES_SECTION,
+	DEFAULT_TOOLBAR_SIDEBARS_SECTION,
 	DEFAULT_TOOLBAR_TOOLS_SECTION,
 	DEFAULT_TOOLBAR_VIEW_SECTION,
 	type ToolbarItem,
 	type ToolbarSection,
 } from "./controllers/ui/menu/Toolbar";
 export {
+	DEFAULT_STENCIL_BAR_PRESET_IDS,
+	type StencilBarOptions,
+} from "./controllers/ui/menu/StencilBar";
+export {
 	basicStencilCategory,
 	type StencilCategory,
+	type StencilCategoryBrowseGroup,
 	type StencilCategorySearch,
 	type StencilCategorySearchResult,
 } from "./controllers/ui/objects/StencilCategory";
@@ -176,7 +186,7 @@ export type { GeometryType } from "@jiscribe/doc/model/objects/types/GeometryTyp
 export type {
 	ObjectFactory,
 	ObjectDimensions,
-} from "@jiscribe/doc/model/objects/types/ObjectFactory";
+} from "@jiscribe/doc/plugin/ObjectFactory";
 export type {
 	ObjectMapperType,
 	DocToStateMapper,
@@ -203,6 +213,7 @@ export type {
 } from "./controllers/selection/CanvasSelection";
 export type {
 	ObjectMenuSection,
+	ObjectMenuSelection,
 	ObjectMenuItem,
 	BuiltinItem,
 	CustomItem,
@@ -234,21 +245,26 @@ export type {
 	SelectionControlResult,
 } from "./controllers/ui/controls/SelectionControlTypes";
 export { DEFAULT_SELECTION_CONTROL_EVENTS } from "./controllers/gestures/registry/RegisteredSelectionControl";
-export type { ObjectPartKindDefinition } from "./rendering/objects/registry/ObjectPartKindRegistry";
+export type {
+	ObjectPartKindDefinition,
+	ObjectPartPlacement,
+	ObjectPartPlacementContext,
+	ObjectPartPlacementTransform,
+} from "./rendering/objects/registry/ObjectPartKindRegistry";
 // The `data-part` a text slot's element carries: a shape that draws one hit
 // region per slot marks each region with it, which is how a click picks that
 // slot and a double click opens it for editing.
-export { textSlotPart } from "./controllers/gestures/handlers/utils/partAddress";
+export { textSlotPart } from "./rendering/objects/utils/partAddress";
 export type { Mods } from "./controllers/gestures/recognizer/GestureRecognizerTypes";
-// The slot id every single-body shape (`features.text: "body"` / `"source"`)
+// The slot id every single-body shape (`features.text: "body"` / `"source"` / `"label"` / `"innerLabel"`)
 // holds, i.e. the key its `state.text` carries. A shape with several slots names
 // its own instead.
 export { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-export { CANVAS_FONT_FAMILIES } from "@jiscribe/doc/text/style/fontFamilies";
+export { CANVAS_FONT_FAMILIES } from "@jiscribe/doc/model/objects/types/text/CanvasFontFamily";
 export type {
 	CanvasFontFamily,
 	CanvasFontFamilyId,
-} from "@jiscribe/doc/text/style/fontFamilies";
+} from "@jiscribe/doc/model/objects/types/text/CanvasFontFamily";
 // Where a type places its text slots: the calculators the `"textSlot"` part
 // kind takes (`createTextSlotPartKindDefinition({ region | regions })`).
 export type {
@@ -260,23 +276,25 @@ export type {
 // unset text style through, reachable as
 // `CanvasRegistries["objectTextStyleDefaults"]`.
 export type { TextSlotStyle } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-export { resolveTextSlotStyle } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-export type {
-	ObjectTextSlotStyleDefaults,
-	ObjectTextStyleDefaultsRegistry,
-} from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
+export { resolveTextSlotStyle } from "@jiscribe/doc/rules/text/style/resolveTextSlotStyle";
+export type { ObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
+export type { ObjectTextSlotStyleDefaults } from "@jiscribe/doc/plugin/ObjectTextSlotStyleDefaults";
 // Per-type stroke / fill defaults: the registry a canvas resolves an unset
 // stroke, width, dash or fill through, reachable as
 // `CanvasRegistries["objectShapeStyleDefaults"]`.
+export type { ObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectShapeStyleDefaultsRegistry";
 export type {
 	ObjectShapeStyleDefaults,
-	ObjectShapeStyleDefaultsRegistry,
-} from "@jiscribe/doc/registries/ObjectShapeStyleDefaultsRegistry";
-export type { ResolvedShapeStyle } from "@jiscribe/doc/model/objects/utils/shapeStyleFallback";
+	ResolvedShapeStyle,
+} from "@jiscribe/doc/rules/style/shapeStyleFallback";
 export type {
 	ObjectTextEditOverflowResolver,
 	TextEditOverflow,
 } from "./controllers/ui/editors/ObjectTextEditOverflowTypes";
+export type {
+	ObjectTextMeasurement,
+	ObjectTextMeasurer,
+} from "./rendering/objects/registry/ObjectTextMeasurerRegistry";
 export type {
 	ObjectTextEditLineBreaksResolver,
 	TextEditLineBreaks,
@@ -289,12 +307,11 @@ export type {
 	ObjectConnectionAnchorsCalculator,
 	ObjectConnectionAnchorsDeclaration,
 } from "./rendering/objects/registry/ObjectConnectionAnchorsRegistry";
-export type {
-	ExtraConnectPoint,
-	ObjectExtraConnectPointsCalculator,
-} from "./rendering/objects/registry/ObjectExtraConnectPointsRegistry";
+export type { ObjectExtraConnectPointsCalculator } from "./rendering/objects/registry/ObjectExtraConnectPointsRegistry";
+export type { ExtraConnectPoint } from "@jiscribe/doc/model/objects/connector/ExtraConnectPoint";
 export type { ObjectGeometryKeyCalculator } from "./rendering/objects/registry/ObjectGeometryKeyRegistry";
 export type { ObjectVisualBoundsCalculator } from "./rendering/objects/registry/ObjectVisualBoundsRegistry";
+export type { ObjectLabelBackdropRegion } from "./rendering/objects/registry/ObjectLabelBackdropRegistry";
 export type {
 	ObjectTransformHandles,
 	ObjectTransformHandlesDeclaration,

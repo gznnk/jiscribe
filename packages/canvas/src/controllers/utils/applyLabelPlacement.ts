@@ -2,24 +2,13 @@ import {
 	CONNECTOR_LABEL_DEFAULTS,
 	type ConnectorLabel,
 } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import { PRECISION } from "@jiscribe/doc/model/objects/utils/precision";
+import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
 import { roundToDecimal } from "@jiscribe/geometry";
 
 import type { ConnectorLabelPlacement } from "../../rendering/objects/connector/geometry/label/calcConnectorLabelPlacement";
 
 /** Decimal places for label.position (a 0..1 ratio; 4 ≒ sub-pixel on paths up to ~10k px). */
 const LABEL_POSITION_PRECISION = 4;
-
-/**
- * Placement of a label nobody aimed: the path midpoint, on the line. Passing it
- * to {@link applyLabelPlacement} strips `position` / `offset` (both equal their
- * defaults), which is how a creation path with no pointer point — the Enter
- * shortcut — discards what a deleted label left on the connector.
- */
-export const DEFAULT_LABEL_PLACEMENT: ConnectorLabelPlacement = {
-	position: CONNECTOR_LABEL_DEFAULTS.position,
-	offset: CONNECTOR_LABEL_DEFAULTS.offset,
-};
 
 /**
  * Returns the label with its placement replaced by a rounded, document-safe
@@ -29,9 +18,9 @@ export const DEFAULT_LABEL_PLACEMENT: ConnectorLabelPlacement = {
  * outside it. A key that lands back on its default is dropped rather than
  * written, so returning the label to the midpoint restores the original
  * document shape (`-0 === 0`, so a negative zero offset is dropped too).
- * Style keys are carried over untouched.
+ * The text and the style keys are carried over untouched.
  *
- * @param label Label to rebase; only `position` / `offset` are replaced
+ * @param label The label's slot (`ConnectorState.text.label`) to rebase; only `position` / `offset` are replaced
  * @param placement Raw placement from calcConnectorLabelPlacement (unrounded,
  *   `position` possibly outside [0, 1])
  */
@@ -51,4 +40,24 @@ export const applyLabelPlacement = (
 		...(position === CONNECTOR_LABEL_DEFAULTS.position ? {} : { position }),
 		...(offset === CONNECTOR_LABEL_DEFAULTS.offset ? {} : { offset }),
 	};
+};
+
+/**
+ * The slot fields a text edit writes alongside the text
+ * (TextEditDraft.slotFieldsAlongsideText) that place a label being created:
+ * `placement` rounded and clamped as {@link applyLabelPlacement} writes it, a key
+ * that lands on its default left out, so the label reads the default.
+ *
+ * @param placement Raw placement from calcConnectorLabelPlacement
+ * @returns `{ position, offset }`, either key absent when it is its default
+ *   (`{}` for a placement on both defaults)
+ */
+export const createLabelPlacementSlotFields = (
+	placement: ConnectorLabelPlacement,
+): Pick<ConnectorLabel, "position" | "offset"> => {
+	const { text: _placedText, ...placementFields } = applyLabelPlacement(
+		{ text: "" },
+		placement,
+	);
+	return placementFields;
 };

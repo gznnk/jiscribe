@@ -1,4 +1,4 @@
-import { isTransformedFrame, unionBoundingBoxes } from "@jiscribe/geometry";
+import { unionBoundingBoxes } from "@jiscribe/geometry";
 import type { BoundingBox } from "@jiscribe/geometry";
 import {
 	type RefObject,
@@ -15,7 +15,7 @@ import type { CanvasControllerState } from "../../../../CanvasTypes";
 import { useCanvasRegistries } from "../../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../../selection/CanvasSelection";
 import { calcObjectsBoundingBox } from "../../../../utils/calcObjectBoundingBox";
-import { calcTransformedRectBounds } from "../../../../utils/calcTransformedRectBounds";
+import { calcPartRegionWorldBounds } from "../../../../utils/calcPartRegionWorldBounds";
 import { readTextEditDraft } from "../../../../utils/readTextEditDraft";
 import { collectOutlinedPartRegions } from "../../../utils/collectOutlinedPartRegions";
 
@@ -45,23 +45,18 @@ type ObjectMenuPosition = {
 /**
  * World bounds of the outlined parts (a picked text slot, say), so the menu sits
  * by the boxes drawn around them rather than by the whole object; null when no
- * part is outlined or its owner has no transformed box.
+ * part is outlined.
  */
 const calcOutlinedPartsBoundingBox = (
 	objects: Readonly<Record<string, ObjectState>>,
 	objectPartKind: ObjectPartKindRegistry,
 	selection: CanvasSelection,
-): BoundingBox | null => {
-	const partOwner = objects[selection.objectIds[0]];
-	if (partOwner === undefined || !isTransformedFrame(partOwner)) {
-		return null;
-	}
-	return unionBoundingBoxes(
+): BoundingBox | null =>
+	unionBoundingBoxes(
 		collectOutlinedPartRegions(objects, objectPartKind, selection).map(
-			({ region }) => calcTransformedRectBounds(region, partOwner),
+			calcPartRegionWorldBounds,
 		),
 	);
-};
 
 /**
  * Computes the coordinates for positioning the menu below the selected object(s),
@@ -91,13 +86,13 @@ export function useObjectMenuPosition(
 		drag,
 		inertialScrolling,
 		objectMenuOpenId,
-		propertyPanel,
+		isChromeExpanded,
 	} = state;
 	const isMarqueeDragging = drag?.kind === "marquee";
-	// The kind alone, which the menu measurement below keys on: what the session
-	// is open over is `selectedIdsString` and `partKey`, deps of the same
-	// measurement.
-	const textEditKind = readTextEditDraft(state)?.kind ?? null;
+	// Whether a session is open, which the menu measurement below keys on: what
+	// the session is open over is `selectedIdsString` and `partKey`, deps of the
+	// same measurement.
+	const isTextEditing = readTextEditDraft(state) !== null;
 
 	// The menu sits below the selection's drawn extent, so a shape whose label
 	// hangs outside its geometry box must not have the menu land on the label.
@@ -141,18 +136,14 @@ export function useObjectMenuPosition(
 		if (contextMenuPosition !== null) {
 			return false;
 		}
-		// A shape's text editor keeps the menu: its text items are how a stretch of
+		// An open text editor keeps the menu: its text items are how a stretch of
 		// the text being edited is styled (runOrTextSlotEntry), and the menu is
 		// the only place the color and the size of one live. The menu itself never
 		// commits the edit — ObjectMenuHandler runs no commit, and the press does
 		// not even move the focus off the editing surface (TextEditorFocusScope) —
 		// so the session survives a menu interaction instead of being left
-		// dangling (U6).
-		// A connector label is still hidden: it is one text with one styling, so
-		// there is nothing the menu could do mid-edit that it cannot do after.
-		if (textEditKind !== null && textEditKind !== "shape") {
-			return false;
-		}
+		// dangling (U6). A connector's label is no exception: its label items
+		// style the label being typed whole.
 		// Away while the view moves under the selection — a drag of any kind, and
 		// the fling that continues a released pan, which would otherwise fly the
 		// menu across the screen.
@@ -162,10 +153,9 @@ export function useObjectMenuPosition(
 		if (isMarqueeDragging) {
 			return false;
 		}
-		// The properties sidebar states everything the menu does, so while it is
-		// open the menu would only duplicate it and cover the drawing beside the
-		// selection.
-		if (propertyPanel.isOpen) {
+		// The menu belongs to the collapsed chrome: expanded, the properties
+		// sidebar is one press away and states everything the menu does.
+		if (isChromeExpanded) {
 			return false;
 		}
 		return true;
@@ -174,8 +164,7 @@ export function useObjectMenuPosition(
 		contextMenuPosition,
 		isViewUnsettled,
 		isMarqueeDragging,
-		textEditKind,
-		propertyPanel.isOpen,
+		isChromeExpanded,
 	]);
 
 	useLayoutEffect(() => {
@@ -183,7 +172,7 @@ export function useObjectMenuPosition(
 			const rect = menuRef.current.getBoundingClientRect();
 			setMenuDimensions({ width: rect.width, height: rect.height });
 		}
-	}, [menuRef, shouldRender, selectedIdsString, partKey, textEditKind]);
+	}, [menuRef, shouldRender, selectedIdsString, partKey, isTextEditing]);
 
 	// Not measured while the menu is hidden: a drag hides it and moves the
 	// selection on every frame, which would re-measure every selected object for a

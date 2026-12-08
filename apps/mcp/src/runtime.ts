@@ -1,26 +1,37 @@
 // What every MCP session of one process shares: the canvas host, the locks the
 // tools and a person's saves queue on, the barrier the screen tools wait behind,
-// and the undo history. A server built per client session reads all of it from
-// here, so two sessions never start a host each or undo each other's history
-// from separate copies.
+// and the record of what changed in each file, which undo reads too. A server
+// built per client session reads all of it from here, so two sessions never
+// start a host each or keep separate records of one file. What is a session's
+// own (where it last read the changes, which writes were its own and so which
+// one undo takes back) is on the JiscribeMcpSession it opens.
 
+import { randomUUID } from "node:crypto";
 import { basename, dirname } from "node:path";
 
 import type { AiCanvasOpOutcome, AiDocOp } from "@jiscribe/ai-tools";
-import {
-	applyCanvasOp,
-	createCanvasOpHistory,
-	type CanvasOpHistory,
-} from "@jiscribe/ai-tools/apply";
-import type { CanvasDoc } from "@jiscribe/doc";
+import { applyCanvasOp, createCanvasOpHistory } from "@jiscribe/ai-tools/apply";
+import { revertCanvasDocDiff, type CanvasDoc } from "@jiscribe/doc";
 
 import { createCallBarrier } from "./callBarrier";
-import { canvasToolSet, docOps } from "./canvasDefinitions";
+import {
+	createCanvasChangeLog,
+	MAX_CHANGE_LOG_FILES,
+	type CanvasChangeLog,
+	type CanvasChangeWriter,
+	type CanvasUndoBlocker,
+} from "./canvasChangeLog";
+import { buildCanvasChangeReport } from "./canvasChangeReport";
+import { canvasParser, canvasToolSet, docOps } from "./canvasDefinitions";
 import { createCanvasFileLock, type CanvasFileLock } from "./canvasFileLock";
 import {
+	createEmptyCanvasDoc,
 	ensureCanvasFile,
+	IntroducedDiagnosticsError,
 	loadCanvasFile,
 	saveCanvasFile,
+	serializeCanvasFile,
+	type LoadedCanvasFile,
 } from "./canvasStore";
 import {
 	FLUSH_EDITS_TIMEOUT_MS,
@@ -28,7 +39,7 @@ import {
 	startCanvasHost,
 	type CanvasHost,
 } from "./host/canvasHost";
-import type { HostActions } from "./host/canvasHostTypes";
+import type { HostActions, ViewerWrite } from "./host/canvasHostTypes";
 import { openBrowser, type BrowserOpenOptions } from "./host/openBrowser";
 import { createPathLock } from "./pathLock";
 
@@ -49,12 +60,53 @@ const HOST_LOCK_KEY = "\0canvas-host";
  */
 const RECONNECT_GRACE_MS = 4_000;
 
+/** How many of the things that stand in the way of an undo its refusal names */
+export const MAX_REPORTED_UNDO_BLOCKERS = 20;
+
+const describeUndoBlockerWriter = (by: CanvasUndoBlocker["by"]): string => {
+	switch (by) {
+		case "viewer":
+			return "the user in the viewer";
+		case "tool":
+			return "another session's tool";
+		case "outside":
+			return "another editor or program";
+	}
+};
+
 /**
- * How many files' undo histories are kept at once. The map is only ever added
- * to, so without a cap a long session holds every file it has touched; the
- * least recently used entry goes first.
+ * One thing an undo was refused over. The ids and keys come from the file, so
+ * they are written as JSON strings: one holding a line break cannot pass for a
+ * line of the reply
  */
-const MAX_HISTORY_FILES = 64;
+const describeUndoBlocker = (blocker: CanvasUndoBlocker): string => {
+	switch (blocker.kind) {
+		case "object":
+			return JSON.stringify(blocker.id);
+		case "order":
+			return `the order of ${blocker.containerId === null ? "the top level" : JSON.stringify(blocker.containerId)}`;
+		case "field":
+			return `the document's ${JSON.stringify(blocker.key)}`;
+	}
+};
+
+/** The undo tool's refusal when someone else's write since touched what the write to undo touched */
+const formatUndoBlockedText = (blockers: CanvasUndoBlocker[]): string => {
+	const lines = blockers
+		.slice(0, MAX_REPORTED_UNDO_BLOCKERS)
+		.map(
+			(blocker) =>
+				`- ${describeUndoBlocker(blocker)}, by ${describeUndoBlockerWriter(blocker.by)}`,
+		);
+	if (blockers.length > MAX_REPORTED_UNDO_BLOCKERS) {
+		lines.push(`- and ${blockers.length - MAX_REPORTED_UNDO_BLOCKERS} more`);
+	}
+	return [
+		"did not undo your last change, since someone else has changed what it touched since; nothing was changed. Changed since:",
+		...lines,
+		"Read what changed with get_changes and fix things forward instead.",
+	].join("\n");
+};
 
 export type JiscribeMcpRuntimeOptions = {
 	/**
@@ -87,7 +139,9 @@ export type JiscribeMcpRuntime = {
 	/**
 	 * Does what the open_canvas tool does: creates the file if it is missing,
 	 * starts or moves the host to the file's directory, shows the file, and puts
-	 * a window up when none is there.
+	 * a window up when none is there. It is no session's touch of the file: the
+	 * tool calls JiscribeMcpSession's openCanvas, and this one is for an owner
+	 * opening a file itself (the desktop app at startup and on Open…).
 	 *
 	 * @param path The file as the AI gave it; it has to be absolute and name a
 	 *   canvas file, or a CanvasFileError is thrown
@@ -112,16 +166,12 @@ export type JiscribeMcpRuntime = {
 	 */
 	close: () => Promise<void>;
 	/**
-	 * Applies one document operation to one file under its lock, writing it back
-	 * only when the operation changed the document and recording it for undo.
-	 *
-	 * @param path The file as the AI gave it, resolved by toCanvasFilePath
-	 * @param op The operation; a read-only one leaves the file and the undo
-	 *   history untouched
+	 * Opens one MCP session's view of the runtime: the file tools through it are
+	 * recorded as that session's writes, and get_changes reads from where that
+	 * session last read. createJiscribeMcpServer opens one per server, so one per
+	 * client connection
 	 */
-	applyDocOpToFile: (path: string, op: AiDocOp) => Promise<AiCanvasOpOutcome>;
-	/** The gate every tool naming a canvas file goes through (see CanvasFileLock) */
-	withCanvasFileLock: CanvasFileLock;
+	openSession: () => JiscribeMcpSession;
 	/** The host running now, or null before openCanvas and after it is folded up */
 	getHost: () => CanvasHost | null;
 	/**
@@ -130,6 +180,68 @@ export type JiscribeMcpRuntime = {
 	 * calls were handed over in
 	 */
 	waitForEarlierCalls: () => Promise<void>;
+};
+
+/**
+ * What one MCP session (one client connection) reaches the files through. Every
+ * call is tracked by the runtime's callBarrier, so a screen tool waits for it.
+ *
+ * The first time the session touches a file through any of these, the file is
+ * read and its change-log position taken as where the session's reading of
+ * changes starts; a file that cannot be read then is tried again next time.
+ */
+export type JiscribeMcpSession = {
+	/**
+	 * Does what JiscribeMcpRuntime's openCanvas does, and counts as touching the
+	 * file, so changes a person makes in the viewer from then on are the
+	 * session's to read.
+	 *
+	 * @param path The file as the AI gave it; it has to be absolute and name a
+	 *   canvas file, or a CanvasFileError is thrown
+	 * @param options `headless: true` puts up a window nobody sees, unless a
+	 *   viewer of either kind is already connected
+	 * @returns The tool's reply, as JiscribeMcpRuntime's openCanvas gives it
+	 */
+	openCanvas: (path: string, options: { headless: boolean }) => Promise<string>;
+	/**
+	 * Applies one document operation to one file under its lock, writing it back
+	 * only when the operation changed the document, recorded in the change log as
+	 * this session's write. `undo` takes back the session's newest write in the
+	 * change log not undone yet, refused when someone else has touched since what
+	 * it touched.
+	 *
+	 * @param path The file as the AI gave it, resolved by toCanvasFilePath
+	 * @param op The operation; a read-only one leaves the file untouched and is
+	 *   no step of undo. `listTypes` does not read the file at all, so it
+	 *   answers for a missing or unparseable one and does not count as touching it
+	 */
+	applyDocOpToFile: (path: string, op: AiDocOp) => Promise<AiCanvasOpOutcome>;
+	/** The gate every other tool naming a canvas file goes through (see CanvasFileLock) */
+	withCanvasFileLock: CanvasFileLock;
+	/**
+	 * What get_changes answers: the writes to one file from a position on, oldest
+	 * first, as JSON text (see buildCanvasChangeReport).
+	 *
+	 * @param path The file as the AI gave it, resolved by toCanvasFilePath. It is
+	 *   read first, so a change made outside since the last look is the newest
+	 *   entry; a file that cannot be read throws as the other file tools do
+	 * @param since A position a reply gave earlier. Omitted, the session's own:
+	 *   where its last call without `since` got to, else where it first touched
+	 *   the file. Only a call without it moves the session's position on
+	 */
+	readChanges: (path: string, since: string | undefined) => Promise<string>;
+};
+
+/** What the runtime's file calls need of the session they are made for */
+type SessionState = {
+	/** Recorded on the session's tool writes, to tell them from other sessions' */
+	sessionId: string;
+	/**
+	 * Takes the file's change-log position now as where the session's reading of
+	 * it starts, unless the session has a position for it already. Called under
+	 * the file's lock, right after the file was observed
+	 */
+	startReadingAtCurrent: (filePath: string) => void;
 };
 
 /**
@@ -164,6 +276,28 @@ export function createJiscribeMcpRuntime(
 	// run in the order they arrived even though resolving the path is asynchronous
 	const withCanvasFileLock: CanvasFileLock = (path, task) =>
 		callBarrier.track(() => withCanvasFileLockUntracked(path, task));
+	// Every observation in it is made under the file's lock, so a write's
+	// "before" is the "after" of the write ahead of it
+	const changeLog: CanvasChangeLog = createCanvasChangeLog();
+
+	/**
+	 * Records a person's save, under the lock the save holds. Synchronous and
+	 * without I/O: it runs inside that lock, and taking the lock again would wait
+	 * on itself
+	 */
+	const observeViewerWrite = ({
+		filePath,
+		beforeText,
+		writtenDoc,
+	}: ViewerWrite): void => {
+		const before = beforeText === null ? null : canvasParser.parse(beforeText);
+		if (before?.kind === "ok") {
+			changeLog.observe(filePath, before.doc, { kind: "outside" });
+		} else {
+			changeLog.reset(filePath);
+		}
+		changeLog.observe(filePath, writtenDoc, { kind: "viewer" });
+	};
 
 	/**
 	 * Start the host, arranging for it to be folded up once every window is closed.
@@ -186,6 +320,15 @@ export function createJiscribeMcpRuntime(
 			withFileLock: withPathLock,
 			launchBrowser: launchViewer,
 			hostActions: options.hostActions,
+			onViewerWrite: observeViewerWrite,
+			onViewerEditsDropped: ({ filePath, dropped }) => {
+				// Taken under the file's lock, after whatever is writing it now
+				withPathLock(filePath, async () => {
+					changeLog.recordDroppedEdits(filePath, dropped);
+				}).catch((error: unknown) => {
+					console.error("failed to record the edits a merge dropped:", error);
+				});
+			},
 			onViewersGone: () => {
 				void (async () => {
 					// If another host has already taken over, this one is done with and
@@ -210,36 +353,64 @@ export function createJiscribeMcpRuntime(
 	const withHostLock = <T>(task: () => Promise<T>): Promise<T> =>
 		callBarrier.track(() => withPathLock(HOST_LOCK_KEY, task));
 
-	// undo can only go back while things are "as the AI left them", so the history
-	// is held per edited file
-	const historyByPath = new Map<string, CanvasOpHistory>();
-	const rememberHistory = (
+	/**
+	 * Records a tool's write as the file will read it back: the text written,
+	 * parsed again, rather than the document handed to the save, which the
+	 * parser trims (unknown properties, empty groups) and which would otherwise
+	 * show up as an outside change on the next read. A text that does not parse
+	 * leaves no "before" for the next write, so the record starts over.
+	 *
+	 * @param writtenDoc The document saveCanvasFile was given and wrote
+	 */
+	const observeToolWrite = (
 		filePath: string,
-		history: CanvasOpHistory,
+		writtenDoc: CanvasDoc,
+		writer: CanvasChangeWriter,
 	): void => {
-		// Re-inserting puts it back at the end, which makes the Map's own order a
-		// least-recently-used one
-		historyByPath.delete(filePath);
-		historyByPath.set(filePath, history);
-		if (historyByPath.size > MAX_HISTORY_FILES) {
-			const oldestPath = historyByPath.keys().next().value;
-			if (oldestPath !== undefined) {
-				historyByPath.delete(oldestPath);
-			}
+		const written = canvasParser.parse(serializeCanvasFile(writtenDoc));
+		if (written.kind === "ok") {
+			changeLog.observe(filePath, written.doc, writer);
+		} else {
+			changeLog.reset(filePath);
 		}
 	};
 
+	/**
+	 * Applies one document operation to one file under its lock (see
+	 * JiscribeMcpSession's applyDocOpToFile).
+	 *
+	 * @param session The session it is applied for, whose write it is recorded as
+	 */
 	const applyDocOpToFile = async (
 		path: string,
 		op: AiDocOp,
+		session: SessionState,
 	): Promise<AiCanvasOpOutcome> => {
 		return await withCanvasFileLock(path, async (filePath) => {
+			if (op.kind === "listTypes") {
+				// It answers from the shape set, not the drawing, so a file open_canvas
+				// has not created yet answers the same as an empty one
+				const emptyDoc = createEmptyCanvasDoc();
+				return applyCanvasOp(
+					op,
+					{ getDoc: () => emptyDoc, replaceDoc: () => {} },
+					createCanvasOpHistory(),
+					docOps,
+					canvasToolSet,
+				);
+			}
 			const loaded = await loadCanvasFile(filePath);
 			const loadedDoc = loaded.doc;
+			// What changed since the last write we saw is someone else's, and the
+			// session's reading starts here if it has not touched the file before
+			changeLog.observe(filePath, loadedDoc, { kind: "outside" });
+			session.startReadingAtCurrent(filePath);
+			if (op.kind === "undo") {
+				return await undoOwnWrite(filePath, loaded, session);
+			}
 			let nextDoc: CanvasDoc | null = null;
-			// A read leaves no step to take back, so it neither creates a history nor
-			// counts as a use of one (which would push a real one out of the cap)
-			const history = historyByPath.get(filePath) ?? createCanvasOpHistory();
+			// The steps undo takes back are the change log's entries, so the history
+			// applyCanvasOp keeps is thrown away with the call
 			const outcome = applyCanvasOp(
 				op,
 				{
@@ -248,44 +419,91 @@ export function createJiscribeMcpRuntime(
 						nextDoc = replacement;
 					},
 				},
-				history,
+				createCanvasOpHistory(),
 				docOps,
 				canvasToolSet,
 			);
 			if (nextDoc !== null) {
-				rememberHistory(filePath, history);
-				try {
-					await saveCanvasFile(filePath, nextDoc, loaded);
-				} catch (error) {
-					// The file still holds what it held, so the history is put back the
-					// way it was. Left as it is, its newest entry would describe a
-					// document nobody wrote, and every later undo would be refused as
-					// someone else's work
-					if (op.kind === "undo") {
-						// undo took its entry out; nextDoc is what that entry held before,
-						// and the file still holds what it recorded after
-						history.push(nextDoc, loadedDoc);
-					} else {
-						history.pop(nextDoc);
-					}
-					throw error;
-				}
+				await saveCanvasFile(filePath, nextDoc, loaded);
+				observeToolWrite(filePath, nextDoc, {
+					kind: "tool",
+					sessionId: session.sessionId,
+					isUndo: false,
+				});
 			}
 			return outcome;
 		});
 	};
 
+	/**
+	 * Takes the session's newest write not undone yet back off the file as it is
+	 * now, under the file's lock, after the load has been observed. Nothing is
+	 * written, and the write is left to be tried again, when it is refused.
+	 *
+	 * @param loaded The file as just loaded and observed
+	 */
+	const undoOwnWrite = async (
+		filePath: string,
+		loaded: LoadedCanvasFile,
+		session: SessionState,
+	): Promise<AiCanvasOpOutcome> => {
+		const plan = changeLog.planUndo(filePath, session.sessionId);
+		if (plan.kind === "none") {
+			return { ok: false, text: "nothing of yours left to undo" };
+		}
+		if (plan.kind === "blocked") {
+			return { ok: false, text: formatUndoBlockedText(plan.blockers) };
+		}
+		let revertedDoc: CanvasDoc;
+		try {
+			revertedDoc = revertCanvasDocDiff(loaded.doc, plan.diff);
+		} catch (error) {
+			const reason = error instanceof Error ? error.message : String(error);
+			return {
+				ok: false,
+				text: `did not undo your last change, since the record of it and the file now disagree; nothing was changed: ${reason}`,
+			};
+		}
+		try {
+			await saveCanvasFile(filePath, revertedDoc, loaded);
+		} catch (error) {
+			if (error instanceof IntroducedDiagnosticsError) {
+				return {
+					ok: false,
+					text: `did not undo your last change, since undoing it would add to what diagnose_canvas reports for the file; nothing was changed. ${error.message}`,
+				};
+			}
+			throw error;
+		}
+		observeToolWrite(filePath, revertedDoc, {
+			kind: "tool",
+			sessionId: session.sessionId,
+			isUndo: true,
+		});
+		changeLog.markUndone(filePath, plan.seq);
+		return { ok: true, text: "undid your last change" };
+	};
+
+	/**
+	 * Does what the open_canvas tool does (see JiscribeMcpRuntime's openCanvas).
+	 *
+	 * @param onFileLocked Run under the file's lock once the file exists, before
+	 *   the lock is let go; a session marks the file touched here. It must not
+	 *   take that lock itself, which it is already inside
+	 */
 	const openCanvas = (
 		path: string,
 		{ headless }: { headless: boolean },
+		onFileLocked?: (filePath: string) => Promise<void>,
 	): Promise<string> =>
 		withHostLock(async () => {
 			const { filePath, isCreated } = await withCanvasFileLock(
 				path,
-				async (resolvedPath) => ({
-					filePath: resolvedPath,
-					isCreated: await ensureCanvasFile(resolvedPath),
-				}),
+				async (resolvedPath) => {
+					const isFileCreated = await ensureCanvasFile(resolvedPath);
+					await onFileLocked?.(resolvedPath);
+					return { filePath: resolvedPath, isCreated: isFileCreated };
+				},
 			);
 			// filePath is resolved through its links, so the key a person's save
 			// locks on (this root joined with the file name) is the tools' key
@@ -383,12 +601,100 @@ export function createJiscribeMcpRuntime(
 		await started.close();
 	};
 
+	const openSession = (): JiscribeMcpSession => {
+		const sessionId = randomUUID();
+		// Where this session's reading of each file's changes has got to, as a
+		// change-log position. Re-inserted on every use, so the Map's own order is
+		// least recently used first
+		const readPositionByPath = new Map<string, string>();
+		const rememberReadPosition = (filePath: string, position: string): void => {
+			readPositionByPath.delete(filePath);
+			readPositionByPath.set(filePath, position);
+			if (readPositionByPath.size > MAX_CHANGE_LOG_FILES) {
+				const oldestPath = readPositionByPath.keys().next().value;
+				if (oldestPath !== undefined) {
+					readPositionByPath.delete(oldestPath);
+				}
+			}
+		};
+		const session: SessionState = {
+			sessionId,
+			startReadingAtCurrent: (filePath) => {
+				if (readPositionByPath.has(filePath)) {
+					return;
+				}
+				const position = changeLog.getPosition(filePath);
+				if (position !== null) {
+					rememberReadPosition(filePath, position);
+				}
+			},
+		};
+
+		/**
+		 * Marks a file touched for a session that has not touched it yet: reads it,
+		 * records what changed outside, and starts the session's reading there. A
+		 * file that cannot be read is left for the next touch, without an error.
+		 * Run under the file's lock, before the task that touches it
+		 */
+		const touchFile = async (filePath: string): Promise<void> => {
+			if (readPositionByPath.has(filePath)) {
+				return;
+			}
+			let loadedDoc: CanvasDoc;
+			try {
+				loadedDoc = (await loadCanvasFile(filePath)).doc;
+			} catch {
+				return;
+			}
+			changeLog.observe(filePath, loadedDoc, { kind: "outside" });
+			session.startReadingAtCurrent(filePath);
+		};
+
+		const readChanges = (
+			path: string,
+			since: string | undefined,
+		): Promise<string> =>
+			withCanvasFileLock(path, async (filePath) => {
+				const loaded = await loadCanvasFile(filePath);
+				changeLog.observe(filePath, loaded.doc, { kind: "outside" });
+				session.startReadingAtCurrent(filePath);
+				// The file was just observed, so it has a record and the session a
+				// position in it
+				const currentPosition = changeLog.getPosition(filePath);
+				const sessionPosition = readPositionByPath.get(filePath);
+				if (currentPosition === null || sessionPosition === undefined) {
+					throw new Error(`no change record is held for ${filePath}`);
+				}
+				const read = changeLog.readSince(filePath, since ?? sessionPosition);
+				const report = buildCanvasChangeReport(read, {
+					sessionId,
+					currentPosition,
+				});
+				// A call naming its own start reads a range again, or a broken one;
+				// either way it leaves the session's place alone
+				if (since === undefined) {
+					rememberReadPosition(filePath, report.position);
+				}
+				return report.text;
+			});
+
+		return {
+			openCanvas: (path, options) => openCanvas(path, options, touchFile),
+			applyDocOpToFile: (path, op) => applyDocOpToFile(path, op, session),
+			withCanvasFileLock: (path, task) =>
+				withCanvasFileLock(path, async (filePath) => {
+					await touchFile(filePath);
+					return await task(filePath);
+				}),
+			readChanges,
+		};
+	};
+
 	return {
-		openCanvas,
+		openCanvas: (path, options) => openCanvas(path, options),
 		closeCanvas,
 		close,
-		applyDocOpToFile,
-		withCanvasFileLock,
+		openSession,
 		getHost: () => host,
 		waitForEarlierCalls: callBarrier.waitForTrackedCalls,
 	};

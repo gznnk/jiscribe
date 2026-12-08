@@ -1,4 +1,4 @@
-import { TextFeatures } from "@jiscribe/doc/model/objects/primitives/text/TextDoc";
+import { TextFeatures } from "@jiscribe/doc/model/objects/primitives/TextDoc";
 import { isTextLayout } from "@jiscribe/doc/model/objects/types/text/TextLayout";
 
 import type { ObjectStateValidator } from "../../../registry/ObjectStateValidatorRegistry";

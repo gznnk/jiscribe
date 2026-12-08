@@ -1,15 +1,15 @@
 import type { ConnectPointId } from "@jiscribe/doc/model/objects/types/EndpointRef";
+import { alignVertexPath } from "@jiscribe/doc/rules/connector/alignVertexPath";
+import {
+	calcConnectPoint,
+	calcConnectPointDirection,
+} from "@jiscribe/doc/rules/connector/calcConnectPoint";
 import {
 	calcFrameBoxFeatures,
 	type Point,
 	type TransformedFrame,
 } from "@jiscribe/geometry";
 
-import {
-	calcConnectPoint,
-	calcConnectPointDirection,
-} from "../../../../../rendering/objects/connector/geometry/calcConnectPoint";
-import { alignVertexPath } from "../../../../../rendering/objects/connector/geometry/routing";
 import type { OrthogonalConnectorEndpoint } from "../../../../../rendering/objects/connector/geometry/routing";
 
 /**
@@ -17,10 +17,11 @@ import type { OrthogonalConnectorEndpoint } from "../../../../../rendering/objec
  * configuration space and the .fuzz run over operation sequences (the same role routingHarness plays).
  *
  * Endpoints are built the way the app resolves them: point and outward direction come from the
- * same `calcConnectPoint` / `calcConnectPointDirection` the renderer uses (no outline or anchor
- * region here, so both reduce to the face midpoint and its normal). The defect finders are the
- * machine checks for the promise the drag utils make — a stored route is nothing but real right
- * angles, and a drawn route never goes diagonal.
+ * same `calcConnectPoint` the renderer uses, and `calcConnectPointDirection`, which snaps the
+ * same vector as `calcEndpointDirection` does for a connect point (calcConnectPointOutwardVector)
+ * (no outline or anchor region here, so both reduce to the face midpoint and its normal). The
+ * defect finders are the machine checks for the promise the drag utils make — a stored route is
+ * nothing but real right angles, and a drawn route never goes diagonal.
  */
 
 export type Face = "top" | "bottom" | "left" | "right";

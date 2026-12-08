@@ -90,7 +90,7 @@ describe("canvasReducer / SET_SELECTION", () => {
 		const editingState = (): CanvasControllerState =>
 			createState({
 				selection: selectionOf(["rect-1"], textSlotPartSelection("body")),
-				mode: { kind: "textEdit", draft: { kind: "shape", text: "typed" } },
+				mode: { kind: "textEdit", draft: { text: "typed" } },
 			});
 
 		it("commits the edit before the selection moves off its owner", () => {
@@ -126,7 +126,7 @@ describe("canvasReducer / SET_SELECTION", () => {
 		it("records nothing when the draft was never changed", () => {
 			const state = createState({
 				selection: selectionOf(["rect-1"], textSlotPartSelection("body")),
-				mode: { kind: "textEdit", draft: { kind: "shape", text: "" } },
+				mode: { kind: "textEdit", draft: { text: "" } },
 			});
 
 			const next = canvasReducer(state, setSelection(["rect-2"]));

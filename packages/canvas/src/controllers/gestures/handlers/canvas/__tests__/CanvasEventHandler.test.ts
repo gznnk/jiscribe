@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../../../states/objects/connector/ConnectorMapper";
 import type {
 	CanvasControllerState,
 	SnapCandidates,
 	SnapEdge,
 } from "../../../../CanvasTypes";
 import { createTestRegistries } from "../../../../registries/createCanvasRegistries";
+import { connectorLabelPartSelection } from "../../../../selection/__tests__/support/connectorLabelPartSelection";
 import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
 import { textSlotPartSelection } from "../../../../selection/__tests__/support/textSlotPartSelection";
+import { vertexPartSelection } from "../../../../selection/__tests__/support/vertexPartSelection";
+import type { ObjectPartSelection } from "../../../../selection/CanvasSelection";
 import { readTextEditDraft } from "../../../../utils/readTextEditDraft";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
 import { CanvasEventHandler } from "../CanvasEventHandler";
@@ -28,7 +32,7 @@ const makeState = (
 		multiSelectGroup: null,
 		contextMenuPosition: null,
 		objectMenuOpenId: null,
-		mode: { kind: "textEdit", draft: { kind: "shape", text: "edited text" } },
+		mode: { kind: "textEdit", draft: { text: "edited text" } },
 		viewport: { minX: 0, minY: 0, width: 800, height: 600, zoom: 1 },
 		commitVersion: 0,
 		drag: null,
@@ -56,7 +60,6 @@ describe("CanvasEventHandler", () => {
 			const nextState = CanvasEventHandler.handle(state, event, registries);
 
 			expect(readTextEditDraft(nextState)).toEqual({
-				kind: "shape",
 				text: "edited text",
 			});
 			expect(nextState.viewport.minX).toBe(10);
@@ -89,7 +92,6 @@ describe("CanvasEventHandler", () => {
 			const nextState = CanvasEventHandler.handle(state, event, registries);
 
 			expect(readTextEditDraft(nextState)).toEqual({
-				kind: "shape",
 				text: "edited text",
 			});
 			expect(nextState.viewport.zoom).toBeCloseTo(1.1);
@@ -767,6 +769,92 @@ describe("CanvasEventHandler", () => {
 			expect(nextState.selection.objectIds).toEqual(["line"]);
 		});
 
+		describe("on a selected connector, picking into it as a left click does", () => {
+			/** A labelled connector with one waypoint, selected with `part` picked below it. */
+			const makeConnectorState = (
+				part: ObjectPartSelection | null,
+			): CanvasControllerState =>
+				makeTwoRectState({
+					objects: {
+						line: {
+							id: "line",
+							type: "connector",
+							points: [{ x: 50, y: 50 }],
+							...connectorLabelToState({ text: "Yes" }),
+						},
+					},
+					rootIds: ["line"],
+					selection: selectionOf(["line"], part),
+				} as unknown as Partial<CanvasControllerState>);
+
+			it("picks the label when its box is right-clicked", () => {
+				const nextState = CanvasEventHandler.handle(
+					makeConnectorState(null),
+					makeRightClickEvent({
+						targetKind: "connector",
+						targetId: "line",
+						targetPart: "textSlot:label",
+					}),
+					registries,
+				);
+
+				expect(nextState.selection).toEqual(
+					selectionOf(["line"], connectorLabelPartSelection()),
+				);
+				expect(nextState.contextMenuPosition).not.toBeNull();
+			});
+
+			it("picks the label when its box is long-pressed", () => {
+				const nextState = CanvasEventHandler.handle(
+					makeConnectorState(null),
+					makeRightClickEvent({
+						type: "longPress",
+						button: 0,
+						pointerType: "touch",
+						targetKind: "connector",
+						targetId: "line",
+						targetPart: "textSlot:label",
+					}),
+					registries,
+				);
+
+				expect(nextState.selection).toEqual(
+					selectionOf(["line"], connectorLabelPartSelection()),
+				);
+			});
+
+			it.each([
+				["the label", connectorLabelPartSelection()],
+				["a waypoint", vertexPartSelection(0)],
+			])(
+				"drops %s picked when the line is right-clicked, so the menu acts on the connector",
+				(_, part) => {
+					const nextState = CanvasEventHandler.handle(
+						makeConnectorState(part),
+						makeRightClickEvent({ targetKind: "connector", targetId: "line" }),
+						registries,
+					);
+
+					expect(nextState.selection).toEqual(selectionOf(["line"]));
+				},
+			);
+
+			it("keeps the pick when one of its handles is right-clicked", () => {
+				const state = makeConnectorState(connectorLabelPartSelection());
+				const nextState = CanvasEventHandler.handle(
+					state,
+					makeRightClickEvent({
+						targetKind: "control",
+						targetId: "line",
+						targetAction: "endpoint:source",
+					}),
+					registries,
+				);
+
+				expect(nextState.selection).toBe(state.selection);
+			});
+		});
+
 		it("selects an unselected shape on a touch long press too", () => {
 			const nextState = CanvasEventHandler.handle(
 				makeTwoRectState(),
@@ -797,5 +885,18 @@ describe("CanvasEventHandler", () => {
 			registries,
 		);
 		expect(nextState.stencilLibraryOpenCategory).toBeNull();
+	});
+
+	it("a background press closes the Other shapes popover", () => {
+		const state = makeState({
+			mode: { kind: "normal" },
+			isOtherShapesPopoverOpen: true,
+		} as Partial<CanvasControllerState>);
+		const nextState = CanvasEventHandler.handle(
+			state,
+			makeEvent({ type: "pressed", button: 0 }),
+			registries,
+		);
+		expect(nextState.isOtherShapesPopoverOpen).toBe(false);
 	});
 });

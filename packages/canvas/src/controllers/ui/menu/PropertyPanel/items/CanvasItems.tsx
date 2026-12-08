@@ -1,5 +1,4 @@
 import { isString } from "@jiscribe/basic-validators";
-import { resolveViewPadding } from "@jiscribe/doc/model/canvas/resolveViewPadding";
 import type {
 	ViewDoc,
 	ViewPaddingDoc,
@@ -8,6 +7,7 @@ import {
 	AUTO_COLOR,
 	isAutoColor,
 } from "@jiscribe/doc/model/objects/utils/autoColor";
+import { resolveViewPadding } from "@jiscribe/doc/rules/view/resolveViewPadding";
 import { memo, useCallback } from "react";
 
 import { useCanvasMessages } from "../../../../../foundation/i18n/CanvasMessagesContext";

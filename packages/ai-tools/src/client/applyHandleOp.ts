@@ -1,10 +1,10 @@
 // Applies the operations that arrived from an AI tool and need a mounted canvas
-// (selection, the camera, measuring, turning into SVG, reading the interaction
-// status) to the canvas on screen. They do not change the document, so nothing
-// is pushed onto the undo history and this is a route apart from applyCanvasOp
-// (capturing is held by captureCanvasImage for the same reason, and because it
-// carries an image rather than text). Turning into SVG has to await the image
-// files, so applying is async as a whole even though the rest answers at once.
+// (selection, the camera, measuring, reading the interaction status) to the
+// canvas on screen. They do not change the document, so nothing is pushed onto
+// the undo history and this is a route apart from applyCanvasOp (capturing is
+// held by captureCanvasImage for the same reason, and because it carries an
+// image rather than text). Measuring text may wait for the fonts to settle, so
+// applying is async as a whole even though the rest answers at once.
 //
 // Result text is written in a form the AI can copy straight into its next
 // instruction. For the measurements the numbers themselves are the deliverable,
@@ -20,7 +20,6 @@ import type {
 import type { Point, Rect } from "@jiscribe/geometry";
 
 import type { AiCanvasOpOutcome, AiHandleOp, AiRect } from "../canvasOps";
-import { MAX_SVG_CHARS } from "../canvasOps";
 import { resolveAiRegion } from "./resolveAiRegion";
 import type { AiHandleControl } from "./types";
 import {
@@ -30,6 +29,10 @@ import {
 	formatRect,
 	quoteIds,
 } from "../resultText";
+
+/** Says what measure_connector_path's points are on a curved line, which the handle does not tell apart. */
+const CURVED_PATH_NOTE =
+	'On a connector with routing "curved" these points approximate the curve and are not its vertices: read those from get_object\'s points.';
 
 const NO_CANVAS_TEXT =
 	"no canvas is on screen right now, so there is nothing to select, move the view on, measure, or read the view of";
@@ -65,7 +68,7 @@ const describeTextSlotSize = ({
 	regionSize,
 	bounds,
 }: TextSlotMeasurement): string =>
-	`${lineCount} line(s) taking ${formatNumber(textSize.width)} x ${formatNumber(textSize.height)} px in a text region of ${formatNumber(regionSize.width)} x ${formatNumber(regionSize.height)} px, drawn at ${formatPoint(bounds)}`;
+	`${lineCount === null ? "laid out as HTML blocks (no line count)," : `${lineCount} line(s)`} taking ${formatNumber(textSize.width)} x ${formatNumber(textSize.height)} px in a text region of ${formatNumber(regionSize.width)} x ${formatNumber(regionSize.height)} px, drawn at ${formatPoint(bounds)}`;
 
 const describeTextSlot = (
 	id: string,
@@ -77,7 +80,7 @@ const describeTextSlot = (
 	}
 	const missing = describeMissingRoom(measurement);
 	const missingNote = missing === "" ? "" : ` It is short ${missing}.`;
-	return `${head}; the shape is clipping it.${missingNote} Fix it by growing the object with resize_object, by lowering fontSize with set_style, or by shortening the text with set_text.`;
+	return `${head}; the shape is clipping it.${missingNote} Fix it by growing the object with resize_objects, by lowering fontSize with set_style, or by shortening the text with set_texts.`;
 };
 
 /** What hit_test was aimed at, written one way for a point and another for a rect (the rect is the one with a width) */
@@ -85,22 +88,10 @@ const formatHitTarget = (target: Point | Rect): string =>
 	"width" in target ? formatRect(target) : formatPoint(target);
 
 /**
- * The SVG string. Over the budget it returns only the start and says outright
- * that the rest cannot be had this way, along with what to read instead
- * (written the same way as the describe_canvas truncation)
- */
-const describeSvg = (svg: string): string =>
-	svg.length <= MAX_SVG_CHARS
-		? svg
-		: [
-				`(SVG truncated: ${svg.length} chars total, showing the first ${MAX_SVG_CHARS}. The rest cannot be reached this way: look at the drawing with capture_canvas, or read the objects with list_objects and get_object.)`,
-				svg.slice(0, MAX_SVG_CHARS),
-			].join("\n");
-
-/**
- * The user's interaction status. What the AI cares about is what it must not
- * touch and why a write of its own may be turned away, so the text being edited
- * and the drag come first, and the rest is added only where it is on
+ * The user's interaction status: the text being edited and the drag first, since
+ * those are what an edit written meanwhile can cut off, and the rest only where it
+ * is on. The closing note names no drag kind; the drags that change nothing are
+ * named in get_interaction_status's declaration
  */
 const describeInteractionStatus = ({
 	drag,
@@ -108,15 +99,14 @@ const describeInteractionStatus = ({
 	editingTextId,
 	drawingShapeType,
 	modal,
-	isBusy,
 }: CanvasInteractionStatus): string => {
 	const parts = [
 		editingTextId === null
 			? "no text is open in the editor"
-			: `the user is typing in "${editingTextId}", so leave that object's text alone until they are done`,
+			: `the user is typing in "${editingTextId}"`,
 		drag === null
 			? "no drag is in progress"
-			: `a "${drag}" drag is in progress, which is why an edit of yours may be refused or wiped out; wait for it to end rather than calling again`,
+			: `a "${drag}" drag is in progress`,
 		isInertialScrolling
 			? "the view is still coasting from a released pan"
 			: null,
@@ -125,10 +115,11 @@ const describeInteractionStatus = ({
 			: `the ${drawingShapeType} drawing tool is armed`,
 		modal === null ? null : `the "${modal}" dialog is open`,
 	].filter((part) => part !== null);
-	const busyNote = isBusy
-		? "The canvas is busy: hold off on edits and read this again in a moment."
-		: "The canvas is idle, so it is safe to write to.";
-	return `${parts.join("; ")}. ${busyNote}`;
+	const holdNote =
+		editingTextId === null && drag === null
+			? ""
+			: " Hold off on edits until the text is closed, or a drag that changes the document has ended, then read this again.";
+	return `${parts.join("; ")}.${holdNote}`;
 };
 
 /** The rect form of fit_view. The rect fitted and what actually shows are two different things, so the result says as much */
@@ -207,14 +198,74 @@ const applyFitView = (
 	}
 };
 
-/** One overlapping pair. Containment is usually deliberate, so which of the two this is always comes with it */
-const describeOverlap = ({ ids, overlap, covers }: ObjectOverlap): string => {
-	const [first, second] = ids;
-	const coverNote =
-		covers === null
-			? "neither contains the other, so this is usually a layout mistake"
-			: `"${covers === "first" ? first : second}" contains the other entirely, which is usually deliberate`;
-	return `- "${first}" and "${second}" share ${formatRect(overlap)}; ${coverNote}`;
+/** An overlapping pair whose two boxes are identical */
+type CoincidingOverlap = ObjectOverlap & { covers: "both" };
+
+/** An overlapping pair where neither box covers the other */
+type PartialOverlap = ObjectOverlap & { covers: null };
+
+/** An overlapping pair where one box covers the other, which `covers` names */
+type Containment = ObjectOverlap & { covers: "first" | "second" };
+
+const isCoincidingOverlap = (
+	value: ObjectOverlap,
+): value is CoincidingOverlap => value.covers === "both";
+
+const isPartialOverlap = (value: ObjectOverlap): value is PartialOverlap =>
+	value.covers === null;
+
+const isContainment = (value: ObjectOverlap): value is Containment =>
+	value.covers === "first" || value.covers === "second";
+
+/** The pairs whose boxes are identical */
+const describeCoincidingOverlaps = (
+	coincidingOverlaps: CoincidingOverlap[],
+): string[] =>
+	coincidingOverlaps.length === 0
+		? []
+		: [
+				`${coincidingOverlaps.length} pair(s) occupying the same box:`,
+				...coincidingOverlaps.map(
+					({ ids: [first, second], overlap }) =>
+						`- "${first}" and "${second}" both occupy ${formatRect(overlap)}`,
+				),
+			];
+
+/** The pairs that share area without either box containing the other */
+const describePartialOverlaps = (
+	partialOverlaps: PartialOverlap[],
+): string[] =>
+	partialOverlaps.length === 0
+		? []
+		: [
+				`${partialOverlaps.length} partly overlapping pair(s), widest overlap first:`,
+				...partialOverlaps.map(
+					({ ids: [first, second], overlap }) =>
+						`- "${first}" and "${second}" share ${formatRect(overlap)}`,
+				),
+			];
+
+/** The pairs where one box contains the other: a count, or with includeContained one line each naming which contains which */
+const describeContainments = (
+	containments: Containment[],
+	includeContained: boolean,
+): string[] => {
+	if (containments.length === 0) {
+		return [];
+	}
+	if (!includeContained) {
+		return [
+			`${containments.length} pair(s) where one box contains the other are not listed (includeContained: true lists them).`,
+		];
+	}
+	return [
+		`${containments.length} pair(s) where one box contains the other, widest overlap first:`,
+		...containments.map(({ ids: [first, second], overlap, covers }) => {
+			const [outerId, innerId] =
+				covers === "first" ? [first, second] : [second, first];
+			return `- "${first}" and "${second}" share ${formatRect(overlap)}; "${outerId}" contains "${innerId}" entirely`;
+		}),
+	];
 };
 
 /**
@@ -292,7 +343,18 @@ export const applyHandleOp = async (
 		case "fitView":
 			return applyFitView(op, handleControl);
 		case "measureText": {
-			const measurement = handleControl.measureText(op.id, op.slot);
+			let measurement = handleControl.measureText(op.id, op.slot);
+			// A type that measures its own body lays it out off screen at once, so a
+			// face the page has not loaded yet (a bold heading, a code font) is
+			// measured with its fallback; once the fonts settle, measure again
+			if (
+				measurement !== null &&
+				typeof document !== "undefined" &&
+				document.fonts?.status === "loading"
+			) {
+				await document.fonts.ready;
+				measurement = handleControl.measureText(op.id, op.slot);
+			}
 			if (measurement === null) {
 				const slotNote = op.slot === undefined ? "" : ` slot "${op.slot}" of`;
 				return {
@@ -300,7 +362,11 @@ export const applyHandleOp = async (
 					text: `nothing to measure at${slotNote} "${op.id}": either no object has that id, its type has no text region (connectors and poly shapes have none), or it holds no such text slot — describe_canvas lists the slots an object has`,
 				};
 			}
-			return { ok: true, text: describeTextSlot(op.id, measurement) };
+			return {
+				ok: true,
+				text: describeTextSlot(op.id, measurement),
+				textMeasurement: measurement,
+			};
 		}
 		case "findOverlaps": {
 			const overlaps = handleControl.findOverlaps(op.ids);
@@ -313,12 +379,26 @@ export const applyHandleOp = async (
 							: `none of the ${op.ids.length} shape(s) named overlaps another (connectors, groups and ids that are not on the canvas are skipped, so check the ids if you expected an overlap)`,
 				};
 			}
+			// filter keeps the canvas's order (widest shared area first) within each group
+			const coincidingOverlaps = overlaps.filter(isCoincidingOverlap);
+			const partialOverlaps = overlaps.filter(isPartialOverlap);
+			const containments = overlaps.filter(isContainment);
+			const hasUncontainedOverlap =
+				coincidingOverlaps.length > 0 || partialOverlaps.length > 0;
 			return {
 				ok: true,
 				text: [
-					`${overlaps.length} overlapping pair(s), widest overlap first:`,
-					...overlaps.map(describeOverlap),
-					"Open the layout up with translate_objects, or re-place one shape with set_position.",
+					...describeCoincidingOverlaps(coincidingOverlaps),
+					...describePartialOverlaps(partialOverlaps),
+					...(hasUncontainedOverlap
+						? []
+						: ["no pair(s) occupying the same box or partly overlapping"]),
+					...describeContainments(containments, op.includeContained ?? false),
+					...(hasUncontainedOverlap
+						? [
+								"Overlaps are allowed; where one was not meant, open the layout up with translate_objects, re-place shapes with set_positions, or remove a shape placed twice with delete_objects.",
+							]
+						: []),
 				].join("\n"),
 			};
 		}
@@ -332,7 +412,7 @@ export const applyHandleOp = async (
 			}
 			return {
 				ok: true,
-				text: `connector "${op.id}" is drawn through ${path.length} point(s), source end first: ${path.map(formatPoint).join(" -> ")}`,
+				text: `connector "${op.id}" is drawn through ${path.length} point(s), source end first: ${path.map(formatPoint).join(" -> ")}\n${CURVED_PATH_NOTE}`,
 			};
 		}
 		case "measureVisualBounds": {
@@ -340,7 +420,7 @@ export const applyHandleOp = async (
 			if (bounds === null) {
 				return {
 					ok: false,
-					text: `nothing to measure at ${quoteIds(op.ids)}: none of those ids is on the canvas, or none of them draws anything (an empty group, a connector whose ends are gone)`,
+					text: `nothing to measure at ${quoteIds(op.ids)}: none of those ids is on the canvas, or none of them draws anything (a connector whose ends are gone)`,
 				};
 			}
 			return {
@@ -388,13 +468,6 @@ export const applyHandleOp = async (
 				ok: true,
 				text: `the user has ${ids.length} object(s) selected: ${quoteIds(ids)}`,
 			};
-		}
-		case "toSvg": {
-			const svg = await handleControl.toSvgString();
-			if (svg === null) {
-				return { ok: false, text: NO_CANVAS_TEXT };
-			}
-			return { ok: true, text: describeSvg(svg) };
 		}
 		case "getInteractionStatus": {
 			const status = handleControl.getInteractionStatus();

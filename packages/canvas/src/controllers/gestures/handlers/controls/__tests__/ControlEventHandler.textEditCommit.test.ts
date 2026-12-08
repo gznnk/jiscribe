@@ -1,9 +1,9 @@
-import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/rect/RectDoc";
+import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
-import type { ICanvasRegistries } from "../../../../registries/ICanvasRegistries";
+import { createTestRegistries } from "../../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
 import { textSlotPartSelection } from "../../../../selection/__tests__/support/textSlotPartSelection";
 import { SelectionControlRegistry } from "../../../../ui/controls/SelectionControlRegistry";
@@ -11,7 +11,7 @@ import { readTextEditDraft } from "../../../../utils/readTextEditDraft";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
 import { ControlEventHandler } from "../ControlEventHandler";
 
-const registries = undefined as unknown as ICanvasRegistries;
+const registries = createTestRegistries();
 
 const makeTextRect = (id: string, text: string): ObjectState =>
 	({
@@ -30,7 +30,7 @@ const makeEditState = (pendingText: string): CanvasControllerState =>
 	({
 		objects: { "rect-1": makeTextRect("rect-1", "old") },
 		selection: selectionOf(["rect-1"], textSlotPartSelection("body")),
-		mode: { kind: "textEdit", draft: { kind: "shape", text: pendingText } },
+		mode: { kind: "textEdit", draft: { text: pendingText } },
 		commitVersion: 5,
 		drag: null,
 		contextMenuPosition: { x: 1, y: 1 },

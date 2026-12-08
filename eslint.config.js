@@ -72,7 +72,7 @@ const controllerLayerFences = CONTROLLER_LAYERS.slice(0, -1).map(
 				{
 					patterns: [
 						{
-							// A layer name can recur inside a package path (`@jiscribe/doc/text/style/…`);
+							// A layer name can recur inside a package path (`@jiscribe/doc/rules/text/style/…`);
 							// the fences are about this package's own layers only.
 							group: [
 								...CONTROLLER_LAYERS.slice(i + 1).map((up) => `**/${up}/**`),
@@ -80,6 +80,122 @@ const controllerLayerFences = CONTROLLER_LAYERS.slice(0, -1).map(
 							],
 							allowTypeImports: true,
 							message: `controllers/${layer} is below these layers and cannot import a value from them (types are allowed). Move the value down, or take it as a type.`,
+						},
+					],
+				},
+			],
+		},
+	}),
+);
+
+/**
+ * The stack inside packages/doc/src, low to high (the "Directory structure" table of
+ * packages/doc/README.md). A folder may not import from a folder above it, and types
+ * count: a type two folders need lives in the lower one. Tests are left out, since a
+ * test checks its subject against the built-in definitions and the parser.
+ *
+ * Left out on purpose: the files directly under src/ are the package's entries, which
+ * reach into every folder.
+ */
+const DOC_LAYERS = [
+	"model",
+	"plugin",
+	"rules",
+	"validators",
+	"definitions",
+	"registries",
+	"parse",
+	"ops",
+];
+
+/**
+ * file/ reads and writes the bytes a document is saved in and stands beside the stack:
+ * it imports model/ alone, and nothing below parse/ imports it.
+ */
+const DOC_FILE_LAYER = "file";
+const DOC_LAYERS_BELOW_PARSE = DOC_LAYERS.slice(0, DOC_LAYERS.indexOf("parse"));
+
+const docLayerForbiddenImports = {
+	...Object.fromEntries(
+		DOC_LAYERS.map((layer, i) => [
+			layer,
+			[
+				...DOC_LAYERS.slice(i + 1),
+				...(DOC_LAYERS_BELOW_PARSE.includes(layer) ? [DOC_FILE_LAYER] : []),
+			],
+		]),
+	),
+	[DOC_FILE_LAYER]: DOC_LAYERS.filter((layer) => layer !== "model"),
+};
+
+// The specifiers are relative, as for the controller fences above.
+const docLayerFences = Object.entries(docLayerForbiddenImports)
+	.filter(([, forbidden]) => forbidden.length > 0)
+	.map(([layer, forbidden]) => ({
+		files: [`packages/doc/src/${layer}/**`],
+		ignores: ["**/__tests__/**", "**/__benchmarks__/**"],
+		rules: {
+			"@typescript-eslint/no-restricted-imports": [
+				"error",
+				{
+					patterns: [
+						{
+							// "**/<layer>" is the folder's own index ("../ops").
+							group: [
+								...forbidden.flatMap((up) => [`**/${up}`, `**/${up}/**`]),
+								"!@jiscribe/**",
+							],
+							message: `doc/src/${layer} cannot import from these folders (types included); see "Directory structure" in packages/doc/README.md. Move what both sides need down to a folder both may import.`,
+						},
+					],
+				},
+			],
+		},
+	}));
+
+/** The stages of layout/src/routing, which only routeEdgesAroundNodes joins. */
+const LAYOUT_ROUTING_STAGES = ["search", "nudge", "labels"];
+
+const LAYOUT_ROUTING_FORBIDDEN_IMPORTS = ["**/layered/**"];
+
+/**
+ * The layout package's two features share only shared/: routing never reaches into
+ * layered/ or the other way round, and shared/ reaches into neither. Types count, so a
+ * type two features need has to live in shared/ too. Inside routing/, no stage imports
+ * another stage or the orchestration. A stage's list starts from routing/'s because
+ * its block comes after routing/'s and replaces that block's options for the same rule.
+ */
+const LAYOUT_FOLDER_FORBIDDEN_IMPORTS = {
+	shared: ["**/layered/**", "**/routing/**"],
+	layered: ["**/routing/**"],
+	routing: LAYOUT_ROUTING_FORBIDDEN_IMPORTS,
+	...Object.fromEntries(
+		LAYOUT_ROUTING_STAGES.map((stage) => [
+			`routing/${stage}`,
+			[
+				...LAYOUT_ROUTING_FORBIDDEN_IMPORTS,
+				...LAYOUT_ROUTING_STAGES.filter((other) => other !== stage).map(
+					(other) => `**/${other}/**`,
+				),
+				"**/routeEdgesAroundNodes",
+				"**/endCandidates",
+			],
+		]),
+	),
+};
+
+// The specifiers are relative, as for the controller fences above.
+const layoutFolderFences = Object.entries(LAYOUT_FOLDER_FORBIDDEN_IMPORTS).map(
+	([folder, forbidden]) => ({
+		files: [`packages/layout/src/${folder}/**`],
+		rules: {
+			"@typescript-eslint/no-restricted-imports": [
+				"error",
+				{
+					patterns: [
+						{
+							group: [...forbidden, "!@jiscribe/**"],
+							message: `layout/src/${folder} cannot import this. Move what both sides need to where both may import it: shared/, or routing/ for its stages.`,
 						},
 					],
 				},
@@ -260,9 +376,7 @@ export default tseslint.config(
 	{
 		// The canvas view layers are the one place the @jiscribe/doc deep import fence is
 		// lifted: rendering / controllers / states name every built-in Doc type module
-		// individually, which is who that package's "./*" wildcard exists for. The four
-		// re-export shims are canvas files too, and the next block holds them to the
-		// curated entries again.
+		// individually, which is who that package's "./*" wildcard exists for.
 		files: ["packages/canvas/src/**"],
 		rules: {
 			"no-restricted-imports": [
@@ -280,6 +394,8 @@ export default tseslint.config(
 		},
 	},
 	...controllerLayerFences,
+	...docLayerFences,
+	...layoutFolderFences,
 	{
 		// rendering/ is the pure drawing layer: components that draw what their Props hand
 		// them and reach no controller, so a shape can be drawn by the export path and by
@@ -322,7 +438,7 @@ export default tseslint.config(
 		],
 	].map(([files, climbOut]) => ({
 		files: [files],
-		ignores: ["**/__tests__/**"],
+		ignores: ["**/__tests__/**", "**/__benchmarks__/**"],
 		rules: {
 			"@typescript-eslint/no-restricted-imports": [
 				"error",
@@ -468,6 +584,9 @@ export default tseslint.config(
 		files: [
 			"packages/canvas/src/states/**",
 			"packages/doc/src/model/**",
+			"packages/doc/src/rules/**",
+			"packages/doc/src/validators/**",
+			"packages/doc/src/definitions/**",
 			"packages/doc/src/plugin/**",
 			"packages/doc/src/registries/**",
 			"packages/doc/src/parse/**",
@@ -733,6 +852,13 @@ export default tseslint.config(
 							],
 							message:
 								"The headless (doc) layer cannot depend on the presentation / state / stencil / controls / menu / propertyPanel layers.",
+						},
+						{
+							// An icon set's drawings are megabytes of a vendor's work; the headless
+							// side reads the catalog of names alone.
+							group: ["**/drawing/**"],
+							message:
+								"The headless (doc) layer cannot load an icon set's drawings. Read the generated catalog instead.",
 						},
 						docCuratedEntriesOnly,
 					],

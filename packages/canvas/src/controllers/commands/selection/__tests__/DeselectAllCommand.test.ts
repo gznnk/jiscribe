@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import { TEXT_SLOT_PART_KIND } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
 import { vertexPartSelection } from "../../../selection/__tests__/support/vertexPartSelection";
-import { TEXT_SLOT_PART_KIND } from "../../../selection/partKinds/textSlotPartKind";
 import { DeselectAllCommand } from "../DeselectAllCommand";
 
 const registries = createTestRegistries();
@@ -20,6 +20,7 @@ const baseState = (
 		drag: null,
 		objectMenuOpenId: null,
 		stencilLibraryOpenCategory: null,
+		isOtherShapesPopoverOpen: false,
 		...overrides,
 	}) as unknown as CanvasControllerState;
 
@@ -42,7 +43,7 @@ describe("DeselectAllCommand", () => {
 	it("leaves an open text edit's mode for reconcileSelection to settle", () => {
 		const mode = {
 			kind: "textEdit",
-			draft: { kind: "connectorLabel", text: "a" },
+			draft: { text: "a" },
 		} as const;
 		const state = baseState({ selection: selectionOf(["a"]), mode });
 		expect(DeselectAllCommand.execute(state, registries).mode).toBe(mode);
@@ -111,6 +112,15 @@ describe("DeselectAllCommand", () => {
 			expect(DeselectAllCommand.canExecute(baseState({}), registries)).toBe(
 				false,
 			);
+		});
+
+		it("is executable when the Other shapes popover is open", () => {
+			expect(
+				DeselectAllCommand.canExecute(
+					baseState({ isOtherShapesPopoverOpen: true }),
+					registries,
+				),
+			).toBe(true);
 		});
 
 		it("is executable when a StencilLibrary category flyout is open (Escape closes it)", () => {

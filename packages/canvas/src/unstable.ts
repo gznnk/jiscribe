@@ -6,8 +6,8 @@
  * This entry carries state / rendering / control dependencies (react /
  * @emotion). The headless schema-side helpers a plugin's `schema/**` needs
  * (createFrameObjectFactory / createFrameDocValidator / validateOptionalNumber /
- * ObjectDocValidateFn / AUTO_COLOR / DEFAULT_FONT_FAMILY) live in `./unstable-doc`
- * so they can be imported without pulling in the UI.
+ * ObjectDocValidator / AUTO_COLOR / DEFAULT_FONT_FAMILY) live in
+ * `@jiscribe/doc/unstable` so they can be imported without pulling in the UI.
  */
 
 // Side-effect first, as in `.`: a host reaching the canvas through this entry
@@ -28,6 +28,15 @@ export type { TextEditable } from "./rendering/objects/base/TextOverlay/TextOver
 // contents are swapped. Use together with createFrameObject's renderTextOverlay.
 export { TextOverlayFrame } from "./rendering/objects/base/TextOverlay/TextOverlayFrame";
 export type { TextOverlayFrameProps } from "./rendering/objects/base/TextOverlay/TextOverlayFrame";
+
+// The box a `features.text: "label"` caption is painted on in its `labelFill`,
+// which createFrameObject draws ahead of the caption: for a type that hand-writes
+// its component instead, which draws it itself as it draws the text.
+export { LabelTextFill } from "./rendering/objects/base/LabelTextFill";
+
+// Lays content out in that same box off screen and reports its size, for a
+// type's textMeasurer (ObjectTypeDefinition) to measure the body it draws itself.
+export { measureTextOverlayContent } from "./rendering/objects/base/TextOverlay/measureTextOverlayContent";
 
 // For shapes that keep plain-text bodies but vary typography per slot (a record's title
 // band, say). Pass the props from renderTextOverlay straight through and override only
@@ -83,9 +92,9 @@ export type { TextSlots } from "./states/objects/types/TextSlots";
 
 // For a type that draws its own group instead of going through createFrameObject
 // (the sticky's shadowed paper, say): the same two derivations createFrameObject
-// makes internally. `calcTextRegion` is the seam the in-place editor also goes
-// through, so a renderer that places text itself must use it or the text jumps
-// on entering edit mode. Both region readers take the type's registered
+// makes internally. `calcTextRegion` answers the box the registered kind places
+// the slot in, which is where the in-place editor opens too, so a renderer that
+// places text itself must use it or the text jumps on entering edit mode. Both region readers take the type's registered
 // `"textSlot"` part kind (`objectPartKind.get(type, TEXT_SLOT_PART_KIND)`).
 export {
 	calcTextRegion,
@@ -113,21 +122,21 @@ export type {
 // the box grows sideways with the longest line and breaks only where the author
 // typed a newline; nothing here wraps, and no caller has to reproduce the
 // display-side wrapping to find its height.
-export { calcTextBlockSize } from "@jiscribe/doc/text/block/calcTextBlockSize";
+export { calcTextBlockSize } from "@jiscribe/doc/rules/text/block/calcTextBlockSize";
 
 // For shapes deriving a text box's size from its content: measureTextWidth gives the
 // width of one line, calcVisualLineCount the number of lines by reproducing the
 // wrapping of the display-side CSS (pre-wrap + break-word), and calcVisualTextHeight
 // what those lines add up to — which is not the count times the type size once part
 // of the text is drawn larger, or in another font family (RichText).
-export { calcVisualLineCount } from "@jiscribe/doc/text/layout/calcVisualLineCount";
-export { calcVisualTextHeight } from "@jiscribe/doc/text/layout/calcVisualTextHeight";
-export { layoutVisualLines } from "@jiscribe/doc/text/layout/layoutVisualLines";
-export { measureTextWidth } from "@jiscribe/doc/text/layout/measureTextWidth";
-export type { VisualLine } from "@jiscribe/doc/text/layout/VisualLine";
-export type { TextMeasureFont } from "@jiscribe/doc/text/measure/TextMeasureFont";
+export { calcVisualLineCount } from "@jiscribe/doc/rules/text/layout/calcVisualLineCount";
+export { calcVisualTextHeight } from "@jiscribe/doc/rules/text/layout/calcVisualTextHeight";
+export { layoutVisualLines } from "@jiscribe/doc/rules/text/layout/layoutVisualLines";
+export { measureTextWidth } from "@jiscribe/doc/rules/text/layout/measureTextWidth";
+export type { VisualLine } from "@jiscribe/doc/rules/text/layout/VisualLine";
+export type { TextMeasureFont } from "@jiscribe/doc/rules/text/measure/TextMeasureFont";
 
-export { PRECISION } from "@jiscribe/doc/model/objects/utils/precision";
+export { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
 
 // ---------------------------------------------------------------------------
 // Phase A: type-specific selection control parts (packages/canvas/docs/12-plugin-architecture.md)
@@ -209,7 +218,7 @@ export {
 	selectionValueOr,
 	selectionValueOrFirst,
 } from "./controllers/style/SelectionValue";
-export { SHAPE_STYLE_FALLBACK } from "@jiscribe/doc/model/objects/utils/shapeStyleFallback";
+export { SHAPE_STYLE_FALLBACK } from "@jiscribe/doc/rules/style/shapeStyleFallback";
 
 // What a type declares about its own styles (packages/canvas/docs/10-style-properties.md).
 // A type's table is `ObjectTypeDefinition.styleEntries`: one `{ apply, read }` pair per
@@ -260,8 +269,9 @@ export type {
 // Custom rows are dropped while a picked part narrows the sidebar (its kind's
 // `styleIntentKinds`), unless the row names that kind in `pickedPartKinds`.
 // A section may also carry `isShown`, asked about the selection
-// (PropertyPanelSelection) before the section is drawn: a section whose every row
-// would return null uses it to take its heading away with them.
+// (PropertyPanelSelection) for each selected type before the types' sections are
+// merged, so a section one of them turns down is not drawn: a section whose every
+// row would return null uses it to take its heading away with them.
 
 export type {
 	PropertyPanelSection,
@@ -371,9 +381,17 @@ export type {
 export {
 	createTextSlotPartKindDefinition,
 	isTextSlotPart,
-	TEXT_SLOT_PART_KIND,
 } from "./controllers/selection/partKinds/textSlotPartKind";
+export { TEXT_SLOT_PART_KIND } from "./rendering/objects/registry/ObjectPartKindRegistry";
 export { collectObjectPartIds } from "./controllers/selection/readers/collectObjectPartIds";
 export { readActivePartFocusId } from "./controllers/selection/readers/readActivePartFocusId";
 export { getSelectedConnectorId } from "./controllers/selection/readers/getSelectedConnectorId";
 export type { ICanvasRegistries } from "./controllers/registries/ICanvasRegistries";
+// What a type's `settleSteps` (ObjectTypeDefinition) are written against: the
+// step, the kind it runs among, and what it receives beside the state.
+export type {
+	SettleContext,
+	SettleStep,
+} from "./controllers/settle/SettleStepTypes";
+export { SETTLE_KINDS } from "./controllers/settle/settleKinds";
+export type { SettleKind } from "./controllers/settle/settleKinds";

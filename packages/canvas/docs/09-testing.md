@@ -3,6 +3,7 @@
 # Testing
 
 Testing for canvas is structured as **two layers — unit (vitest) → E2E (Playwright)** — plus a dependency check.
+Benchmarks sit outside both layers: they measure and never pass or fail ([Benchmarks](#benchmarks-vitest-bench)).
 Its pure-function-centric design ([Design Philosophy](./01-design-philosophy.md), Principle 2) is what makes this structure possible.
 
 ## Drawing the line between unit and E2E (Detroit school)
@@ -19,7 +20,7 @@ Even a test that bundles several real collaborators (Command / Registry / `canva
 
 - **solitary** … verifies a single pure function in isolation (Mapper round-trips, `validateXxxDoc`, etc.)
 - **sociable** … bundles real collaborators to verify behavior through an entry point
-  (Undo/Redo via `canvasReducer`, the real command path via `handleCommand`, etc.)
+  (Undo/Redo via `canvasReducer`, the real command path via `executeCommand`, etc.)
 
 Both solitary and sociable tests belong to the **same unit layer**, and we do not separate them by folder (both live under `__tests__/`).
 
@@ -54,9 +55,9 @@ and sociable behavior tests are placed right next to the files they target
   **Do not use facet naming for solitary pure-function tests** (facet splitting is limited to sociable / large SUTs)
 - Choosing between `<SUT>` naming and `<scenario>` naming is decided **not by whether an entry point exists, but by what the file name refers to**.
   If the file name refers to a single SUT's contract, use `<SUT>(.<facet>)`; if it refers to an invariant spanning multiple modules, use `<scenario>`.
-  Even when a scenario test goes through a specific entry point (`handleCommand`, etc.), do not prefix the file name with the entry point
+  Even when a scenario test goes through a specific entry point (`executeCommand`, etc.), do not prefix the file name with the entry point
   — when the test fails, the place to open is the code implementing the invariant, not the entry point, and there may be more than one entry point
-  (e.g. `copyPasteDuplicateOrder` drives both `handleCommand` and `handlePaste`).
+  (e.g. `copyPasteDuplicateOrder` drives both `executeCommand` and `handlePaste`).
   The entry point is conveyed by the folder location (table below) and the doc comment at the top of the test
 - Tests of an entry point's own contract (for `handleCommand`: Registry resolution, the `canExecute` gate, etc.) use normal SUT naming
   with the entry point as the SUT, not scenario naming (e.g. `canvasReducer`'s contract lives in `canvasReducer.<facet>.test.ts`)
@@ -66,10 +67,10 @@ and sociable behavior tests are placed right next to the files they target
 
 #### Main sociable tests
 
-| Location                          | Entry point     | Aspects verified                                                                                                                                                 |
-| --------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `controllers/reducer/__tests__/`  | `canvasReducer` | `coalescing` (history aggregation) / `commitSources` (history record sources) / `externalSync` ([External Sync](./07-external-sync.md)) / `undoRedo` (Undo/Redo) |
-| `controllers/commands/__tests__/` | `handleCommand` | The real command path (CommandRegistry resolution + `canExecute` + `execute`). Example: StackOrder when a connector is selected                                  |
+| Location                          | Entry point      | Aspects verified                                                                                                                                                                        |
+| --------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `controllers/reducer/__tests__/`  | `canvasReducer`  | `coalescing` (history aggregation) / `commitSources` (history record sources) / `externalSync` ([External Sync](./07-external-sync.md)) / `undoRedo` (Undo/Redo)                        |
+| `controllers/commands/__tests__/` | `executeCommand` | The real command path (CommandRegistry resolution + `canExecute` + `execute`), a `busyLabel` command run at once rather than deferred. Example: StackOrder when a connector is selected |
 
 ## E2E (Playwright)
 
@@ -157,6 +158,24 @@ the spec side (see each file under `e2e/kit/` for the parameters). canvas itself
 kit relatively (`./e2e/testing-playwright-config`), never through the SDK: the
 `canvas → canvas-sdk → canvas` cycle is what this split removed. Standing up a suite for a
 plugin is walked through in [Authoring Plugins](./13-authoring-plugins.md).
+
+## Benchmarks (vitest bench)
+
+A benchmark measures how long a hot path takes; it asserts nothing, so it is not a third
+test layer. `test` never runs one and CI does not either.
+
+- Placement: `src/**/__benchmarks__/**/*.bench.ts`, co-located like `__tests__/`, with
+  fixture builders under `__benchmarks__/support/`. `benchmark.include` in each package's
+  `vitest.config.ts` is what picks them up
+- Run: `pnpm --filter @jiscribe/canvas bench` (`vitest bench --run`), or `pnpm bench` for
+  every package that has one
+- No baseline is committed and no threshold fails a run: numbers are only comparable when
+  taken on the same machine, so a comparison measures both sides afresh —
+  `vitest bench --run --outputJson <file>` on the base, then `--compare <file>` on the head
+- A benchmark measures the current implementation only. Name the `describe` for what is
+  measured and the `bench` for the scale, and keep both stable: `--compare` pairs a
+  benchmark with its baseline by file and position alone, and the names are what shows
+  whether a pairing still holds
 
 ## Circular dependency check (madge)
 

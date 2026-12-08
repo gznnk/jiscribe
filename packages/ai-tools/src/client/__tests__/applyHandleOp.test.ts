@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import type { ObjectOverlap } from "@jiscribe/canvas";
+import { describe, expect, it, vi } from "vitest";
 
-import { MAX_SVG_CHARS } from "../../canvasOps";
 import { applyHandleOp } from "../applyHandleOp";
 import { createFakeHandleControl } from "./fakeHandleControl";
 
@@ -156,9 +156,96 @@ describe("applyHandleOp (measuring)", () => {
 		expect(result.ok).toBe(true);
 		expect(result.text).toContain("clipping");
 		expect(result.text).toContain("60 px of width and 14 px of height");
-		expect(result.text).toContain("resize_object");
+		expect(result.text).toContain("resize_objects");
 		expect(result.text).toContain("fontSize");
-		expect(result.text).toContain("set_text");
+		expect(result.text).toContain("set_texts");
+	});
+
+	it("says a body laid out as blocks has no line count, and carries the numbers on the outcome", async () => {
+		const measurement = {
+			textSlotId: "body",
+			bounds: { x: 0, y: 0, width: 200, height: 80 },
+			textSize: { width: 200, height: 132.5 },
+			regionSize: { width: 200, height: 80 },
+			lineCount: null,
+			isOverflowing: true,
+		};
+		const result = await applyHandleOp(
+			{ kind: "measureText", id: "md-1" },
+			createFakeHandleControl({ measureText: () => measurement }),
+		);
+
+		expect(result.ok).toBe(true);
+		expect(result.text).toContain("laid out as HTML blocks (no line count)");
+		expect(result.text).not.toContain("line(s)");
+		expect(result.text).toContain("52.5 px of height");
+		expect(result.textMeasurement).toEqual(measurement);
+	});
+
+	it("measures again once fonts still loading have settled", async () => {
+		let resolveFontsReady = (): void => {};
+		const fontsReady = new Promise<void>((resolve) => {
+			resolveFontsReady = resolve;
+		});
+		vi.stubGlobal("document", {
+			fonts: { status: "loading", ready: fontsReady },
+		});
+		try {
+			const measureText = vi
+				.fn()
+				.mockReturnValueOnce({
+					textSlotId: "body",
+					bounds: { x: 0, y: 0, width: 200, height: 80 },
+					textSize: { width: 200, height: 70 },
+					regionSize: { width: 200, height: 80 },
+					lineCount: null,
+					isOverflowing: false,
+				})
+				.mockReturnValueOnce({
+					textSlotId: "body",
+					bounds: { x: 0, y: 0, width: 200, height: 80 },
+					textSize: { width: 200, height: 90 },
+					regionSize: { width: 200, height: 80 },
+					lineCount: null,
+					isOverflowing: true,
+				});
+			const pending = applyHandleOp(
+				{ kind: "measureText", id: "md-1" },
+				createFakeHandleControl({ measureText }),
+			);
+			resolveFontsReady();
+			const result = await pending;
+
+			expect(measureText).toHaveBeenCalledTimes(2);
+			expect(result.textMeasurement?.isOverflowing).toBe(true);
+			expect(result.text).toContain("10 px of height");
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it("measures once when the fonts have already loaded", async () => {
+		vi.stubGlobal("document", {
+			fonts: { status: "loaded", ready: Promise.resolve() },
+		});
+		try {
+			const measureText = vi.fn().mockReturnValue({
+				textSlotId: "body",
+				bounds: { x: 0, y: 0, width: 120, height: 40 },
+				textSize: { width: 96, height: 36 },
+				regionSize: { width: 120, height: 40 },
+				lineCount: 2,
+				isOverflowing: false,
+			});
+			await applyHandleOp(
+				{ kind: "measureText", id: "rect-1" },
+				createFakeHandleControl({ measureText }),
+			);
+
+			expect(measureText).toHaveBeenCalledTimes(1);
+		} finally {
+			vi.unstubAllGlobals();
+		}
 	});
 
 	it("fails listing every reason when there is no text to measure", async () => {
@@ -173,34 +260,107 @@ describe("applyHandleOp (measuring)", () => {
 		expect(result.text).toContain("describe_canvas");
 	});
 
-	it("reports overlaps with the pair, the rect, and whether one contains the other", async () => {
+	// Canvas order (widest shared area first) interleaves the three groups
+	const mixedOverlaps: ObjectOverlap[] = [
+		{
+			ids: ["client", "client-dup"],
+			overlap: { x: 80, y: 420, width: 160, height: 80 },
+			covers: "both",
+		},
+		{
+			ids: ["frame", "box-c"],
+			overlap: { x: 0, y: 0, width: 100, height: 100 },
+			covers: "first",
+		},
+		{
+			ids: ["box-a", "box-b"],
+			overlap: { x: 30, y: 40, width: 50, height: 20 },
+			covers: null,
+		},
+		{
+			ids: ["icon", "card"],
+			overlap: { x: 200, y: 0, width: 20, height: 20 },
+			covers: "second",
+		},
+		{
+			ids: ["box-d", "box-e"],
+			overlap: { x: 300, y: 0, width: 10, height: 10 },
+			covers: null,
+		},
+	];
+	const containedOnly: ObjectOverlap[] = [
+		{
+			ids: ["frame", "box-c"],
+			overlap: { x: 0, y: 0, width: 40, height: 10 },
+			covers: "first",
+		},
+	];
+	const OVERLAP_ACTIONS_LINE =
+		"Overlaps are allowed; where one was not meant, open the layout up with translate_objects, re-place shapes with set_positions, or remove a shape placed twice with delete_objects.";
+
+	it("reports same-box pairs, then partial overlaps, and only counts containments, with no verdict on any", async () => {
 		const result = await applyHandleOp(
 			{ kind: "findOverlaps" },
-			createFakeHandleControl({
-				findOverlaps: () => [
-					{
-						ids: ["box-a", "box-b"],
-						overlap: { x: 30, y: 40, width: 50, height: 20 },
-						covers: null,
-					},
-					{
-						ids: ["frame", "box-c"],
-						overlap: { x: 0, y: 0, width: 40, height: 10 },
-						covers: "first",
-					},
-				],
-			}),
+			createFakeHandleControl({ findOverlaps: () => mixedOverlaps }),
 		);
 
 		expect(result.ok).toBe(true);
-		expect(result.text).toContain("2 overlapping pair(s)");
-		expect(result.text).toContain(
-			'"box-a" and "box-b" share (30, 40) 50 x 20 px',
-		);
-		expect(result.text).toContain("usually a layout mistake");
-		expect(result.text).toContain('"frame" contains the other entirely');
-		expect(result.text).toContain("translate_objects");
+		expect(result.text.split("\n")).toEqual([
+			"1 pair(s) occupying the same box:",
+			'- "client" and "client-dup" both occupy (80, 420) 160 x 80 px',
+			"2 partly overlapping pair(s), widest overlap first:",
+			'- "box-a" and "box-b" share (30, 40) 50 x 20 px',
+			'- "box-d" and "box-e" share (300, 0) 10 x 10 px',
+			"2 pair(s) where one box contains the other are not listed (includeContained: true lists them).",
+			OVERLAP_ACTIONS_LINE,
+		]);
+		expect(result.text).not.toMatch(/usually|mistake|deliberate|duplicate/);
 	});
+
+	it("lists the containments last, naming which box contains which, with includeContained", async () => {
+		const result = await applyHandleOp(
+			{ kind: "findOverlaps", includeContained: true },
+			createFakeHandleControl({ findOverlaps: () => mixedOverlaps }),
+		);
+
+		expect(result.ok).toBe(true);
+		expect(result.text.split("\n").slice(5)).toEqual([
+			"2 pair(s) where one box contains the other, widest overlap first:",
+			'- "frame" and "box-c" share (0, 0) 100 x 100 px; "frame" contains "box-c" entirely',
+			'- "icon" and "card" share (200, 0) 20 x 20 px; "card" contains "icon" entirely',
+			OVERLAP_ACTIONS_LINE,
+		]);
+	});
+
+	it.each([
+		[
+			false,
+			[
+				"1 pair(s) where one box contains the other are not listed (includeContained: true lists them).",
+			],
+		],
+		[
+			true,
+			[
+				"1 pair(s) where one box contains the other, widest overlap first:",
+				'- "frame" and "box-c" share (0, 0) 40 x 10 px; "frame" contains "box-c" entirely',
+			],
+		],
+	])(
+		"says nothing else overlaps and offers no fix when only containments are found (includeContained: %s)",
+		async (includeContained, containmentLines) => {
+			const result = await applyHandleOp(
+				{ kind: "findOverlaps", includeContained },
+				createFakeHandleControl({ findOverlaps: () => containedOnly }),
+			);
+
+			expect(result.ok).toBe(true);
+			expect(result.text.split("\n")).toEqual([
+				"no pair(s) occupying the same box or partly overlapping",
+				...containmentLines,
+			]);
+		},
+	);
 
 	it("succeeds on no overlaps at all, and names what it never compared", async () => {
 		const all = await applyHandleOp(
@@ -237,6 +397,9 @@ describe("applyHandleOp (measuring)", () => {
 		expect(result.ok).toBe(true);
 		expect(result.text).toContain("3 point(s)");
 		expect(result.text).toContain("(10, 20) -> (60, 20) -> (60, 90)");
+		expect(result.text).toContain(
+			"approximate the curve and are not its vertices: read those from get_object's points",
+		);
 	});
 
 	it("fails listing every reason on a connector it cannot trace", async () => {
@@ -521,47 +684,79 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 		expect(result.ok).toBe(true);
 		expect(result.text).toContain('typing in "rect-1"');
 		expect(result.text).toContain('a "move" drag is in progress');
-		expect(result.text).toContain("busy");
+		expect(result.text).toContain("Hold off on edits");
 	});
 
-	it("says outright that it is safe to write when nothing is going on", async () => {
+	it("asks to hold off on edits while only a text is open", async () => {
+		const result = await applyHandleOp(
+			{ kind: "getInteractionStatus" },
+			createFakeHandleControl({
+				getInteractionStatus: () => ({
+					drag: null,
+					isInertialScrolling: false,
+					editingTextId: "rect-1",
+					drawingShapeType: null,
+					modal: null,
+					isBusy: true,
+				}),
+			}),
+		);
+
+		expect(result.text).toContain("Hold off on edits");
+	});
+
+	it("asks to hold off on edits while only a drag is under way", async () => {
+		const result = await applyHandleOp(
+			{ kind: "getInteractionStatus" },
+			createFakeHandleControl({
+				getInteractionStatus: () => ({
+					drag: "move",
+					isInertialScrolling: false,
+					editingTextId: null,
+					drawingShapeType: null,
+					modal: null,
+					isBusy: true,
+				}),
+			}),
+		);
+
+		expect(result.text).toContain('a "move" drag is in progress');
+		expect(result.text).toContain("Hold off on edits");
+	});
+
+	it("asks for no hold while the view only coasts from a pan", async () => {
+		const result = await applyHandleOp(
+			{ kind: "getInteractionStatus" },
+			createFakeHandleControl({
+				getInteractionStatus: () => ({
+					drag: null,
+					isInertialScrolling: true,
+					editingTextId: null,
+					drawingShapeType: null,
+					modal: null,
+					isBusy: true,
+				}),
+			}),
+		);
+
+		expect(result.text).toContain("the view is still coasting");
+		expect(result.text).not.toContain("Hold off");
+	});
+
+	it("reports nothing going on without calling it safe to write", async () => {
 		const result = await applyHandleOp(
 			{ kind: "getInteractionStatus" },
 			createFakeHandleControl(),
 		);
 
-		expect(result.ok).toBe(true);
-		expect(result.text).toContain("no text is open in the editor");
-		expect(result.text).toContain("no drag is in progress");
-		expect(result.text).toContain("idle");
+		expect(result).toEqual({
+			ok: true,
+			text: "no text is open in the editor; no drag is in progress.",
+		});
 	});
 });
 
-describe("applyHandleOp (SVG, coordinate conversion)", () => {
-	it("returns SVG within the budget as it is", async () => {
-		const result = await applyHandleOp(
-			{ kind: "toSvg" },
-			createFakeHandleControl({
-				toSvgString: async () => "<svg><rect /></svg>",
-			}),
-		);
-
-		expect(result).toEqual({ ok: true, text: "<svg><rect /></svg>" });
-	});
-
-	it("returns only the start of SVG over the budget, and adds what to read instead", async () => {
-		const svg = "<svg>".padEnd(MAX_SVG_CHARS + 100, "x");
-		const result = await applyHandleOp(
-			{ kind: "toSvg" },
-			createFakeHandleControl({ toSvgString: async () => svg }),
-		);
-
-		expect(result.ok).toBe(true);
-		expect(result.text).toContain("SVG truncated");
-		expect(result.text).toContain("capture_canvas");
-		expect(result.text).not.toContain(svg);
-	});
-
+describe("applyHandleOp (coordinate conversion)", () => {
 	it("converts a client coordinate into a world coordinate", async () => {
 		const result = await applyHandleOp(
 			{ kind: "toWorld", x: 320, y: 240 },

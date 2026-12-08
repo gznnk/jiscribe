@@ -1,3 +1,4 @@
+import type { ConnectorRouting } from "@jiscribe/doc/model/objects/types/ConnectorRouting";
 import type { Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
@@ -9,8 +10,11 @@ import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
 import { vertexPartSelection } from "../../../selection/__tests__/support/vertexPartSelection";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
 import {
+	SetRoutingCurvedCommand,
 	SetRoutingOrthogonalCommand,
+	SetRoutingOrthogonalRoundedCommand,
 	SetRoutingStraightCommand,
+	SetRoutingStraightRoundedCommand,
 } from "../SetConnectorRoutingCommand";
 
 const registries = createTestRegistries();
@@ -21,7 +25,7 @@ const registries = createTestRegistries();
  */
 const makeConnector = (
 	id: string,
-	routing: "straight" | "orthogonal" | undefined,
+	routing: ConnectorRouting | undefined,
 	points: Point[],
 	owners?: { sourceId?: string; targetId?: string },
 	freePoints?: { source?: Point; target?: Point },
@@ -156,6 +160,165 @@ describe("SetConnectorRoutingCommand", () => {
 		});
 	});
 
+	describe("the rounded routings", () => {
+		const staleOrthogonalVertices: Point[] = [
+			{ x: 50, y: 0 },
+			{ x: 50, y: 100 },
+		];
+		const makeStaleState = (
+			routing: ConnectorRouting | undefined,
+		): CanvasControllerState =>
+			makeState({
+				selection: selectionOf(["c1"], vertexPartSelection(0)),
+				objects: {
+					c1: makeConnector("c1", routing, staleOrthogonalVertices, undefined, {
+						source: { x: 0, y: 0 },
+						target: { x: 100, y: 120 },
+					}),
+				},
+			});
+
+		it.each([
+			{ command: SetRoutingStraightCommand, routing: "straight" },
+			{ command: SetRoutingStraightRoundedCommand, routing: "straightRounded" },
+			{ command: SetRoutingOrthogonalCommand, routing: "orthogonal" },
+			{
+				command: SetRoutingOrthogonalRoundedCommand,
+				routing: "orthogonalRounded",
+			},
+			{ command: SetRoutingCurvedCommand, routing: "curved" },
+		] as const)(
+			"$command.id writes $routing explicitly",
+			({ command, routing }) => {
+				const other: ConnectorRouting =
+					routing === "orthogonal" ? "orthogonalRounded" : "orthogonal";
+				const state = makeState({
+					selection: selectionOf(["c1"]),
+					objects: { c1: makeConnector("c1", other, []) },
+				});
+				const next = command.execute(state, registries);
+				expect((next.objects["c1"] as ConnectorState).routing).toBe(routing);
+				expect(next.commitVersion).toBe(1);
+			},
+		);
+
+		it("switching from orthogonal to straightRounded bakes the drawn path and drops the picked vertex", () => {
+			const next = SetRoutingStraightRoundedCommand.execute(
+				makeStaleState(undefined),
+				registries,
+			);
+			const conn = next.objects["c1"] as ConnectorState;
+			expect(conn.routing).toBe("straightRounded");
+			expect(conn.points).toEqual([
+				{ x: 50, y: 0 },
+				{ x: 50, y: 120 },
+			]);
+			expect(next.selection.part).toBeNull();
+		});
+
+		it("switching from orthogonal to curved bakes the drawn path and drops the picked vertex", () => {
+			const next = SetRoutingCurvedCommand.execute(
+				makeStaleState(undefined),
+				registries,
+			);
+			const conn = next.objects["c1"] as ConnectorState;
+			expect(conn.routing).toBe("curved");
+			expect(conn.points).toEqual([
+				{ x: 50, y: 0 },
+				{ x: 50, y: 120 },
+			]);
+			expect(next.selection.part).toBeNull();
+		});
+
+		it("switching from straight to curved writes only routing and keeps the picked vertex", () => {
+			const state = makeStaleState("straight");
+			const next = SetRoutingCurvedCommand.execute(state, registries);
+			const conn = next.objects["c1"] as ConnectorState;
+			expect(conn.routing).toBe("curved");
+			expect(conn.points).toBe(staleOrthogonalVertices);
+			expect(next.selection).toBe(state.selection);
+		});
+
+		it("switching from orthogonalRounded to straight bakes the drawn path too", () => {
+			const next = SetRoutingStraightCommand.execute(
+				makeStaleState("orthogonalRounded"),
+				registries,
+			);
+			expect((next.objects["c1"] as ConnectorState).points).toEqual([
+				{ x: 50, y: 0 },
+				{ x: 50, y: 120 },
+			]);
+		});
+
+		it.each([
+			{ command: SetRoutingOrthogonalRoundedCommand, routing: undefined },
+			{ command: SetRoutingOrthogonalCommand, routing: "orthogonalRounded" },
+		] as const)(
+			"$command.id from $routing writes only routing and keeps the picked vertex",
+			({ command, routing: srcRouting }) => {
+				const state = makeStaleState(srcRouting);
+				const next = command.execute(state, registries);
+				const conn = next.objects["c1"] as ConnectorState;
+				expect(conn.points).toBe(staleOrthogonalVertices);
+				expect(next.selection).toBe(state.selection);
+			},
+		);
+
+		it.each([
+			{ command: SetRoutingStraightRoundedCommand, routing: "straight" },
+			{ command: SetRoutingStraightCommand, routing: "straightRounded" },
+		] as const)(
+			"$command.id from $routing writes only routing and keeps the picked vertex",
+			({ command, routing: srcRouting }) => {
+				const state = makeStaleState(srcRouting);
+				const next = command.execute(state, registries);
+				const conn = next.objects["c1"] as ConnectorState;
+				expect(conn.points).toBe(staleOrthogonalVertices);
+				expect(next.selection).toBe(state.selection);
+			},
+		);
+
+		it("switching from straightRounded to orthogonal keeps the vertices and drops the picked one", () => {
+			const state = makeStaleState("straightRounded");
+			const next = SetRoutingOrthogonalCommand.execute(state, registries);
+			const conn = next.objects["c1"] as ConnectorState;
+			expect(conn.routing).toBe("orthogonal");
+			expect(conn.points).toBe(staleOrthogonalVertices);
+			expect(next.selection.part).toBeNull();
+		});
+
+		it.each([
+			{ command: SetRoutingStraightRoundedCommand, routing: "straightRounded" },
+			{
+				command: SetRoutingOrthogonalRoundedCommand,
+				routing: "orthogonalRounded",
+			},
+		] as const)(
+			"re-applying $command.id to $routing is a no-op",
+			({ command, routing }) => {
+				const state = makeState({
+					selection: selectionOf(["c1"]),
+					objects: { c1: makeConnector("c1", routing, []) },
+				});
+				expect(command.execute(state, registries)).toBe(state);
+			},
+		);
+
+		it("orthogonalRounded on the default (routing omitted) is not a no-op", () => {
+			const state = makeState({
+				selection: selectionOf(["c1"]),
+				objects: { c1: makeConnector("c1", undefined, []) },
+			});
+			const next = SetRoutingOrthogonalRoundedCommand.execute(
+				state,
+				registries,
+			);
+			expect((next.objects["c1"] as ConnectorState).routing).toBe(
+				"orthogonalRounded",
+			);
+		});
+	});
+
 	describe("canExecute", () => {
 		it("is executable when a connector is selected", () => {
 			const state = makeState({
@@ -183,7 +346,7 @@ describe("SetConnectorRoutingCommand", () => {
 			);
 		});
 
-		it("self-loops cannot be straight but can be orthogonal (orthogonal only)", () => {
+		it("self-loops cannot take either straight routing but can take both right-angled ones", () => {
 			const state = makeState({
 				selection: selectionOf(["c1"]),
 				objects: {
@@ -199,6 +362,26 @@ describe("SetConnectorRoutingCommand", () => {
 			expect(SetRoutingOrthogonalCommand.canExecute(state, registries)).toBe(
 				true,
 			);
+			expect(
+				SetRoutingStraightRoundedCommand.canExecute(state, registries),
+			).toBe(false);
+			expect(
+				SetRoutingOrthogonalRoundedCommand.canExecute(state, registries),
+			).toBe(true);
+			expect(SetRoutingCurvedCommand.canExecute(state, registries)).toBe(false);
+		});
+
+		it("curved is executable on a connector between two shapes", () => {
+			const state = makeState({
+				selection: selectionOf(["c1"]),
+				objects: {
+					c1: makeConnector("c1", undefined, [], {
+						sourceId: "r1",
+						targetId: "r2",
+					}),
+				},
+			});
+			expect(SetRoutingCurvedCommand.canExecute(state, registries)).toBe(true);
 		});
 	});
 });

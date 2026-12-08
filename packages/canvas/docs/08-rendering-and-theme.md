@@ -133,10 +133,40 @@ each resolves to are defined there (`AutoColorRole` and its token table); for ex
 `objectInk` / `objectSurface` are shape-only tokens, separate from the UI chrome's `foreground` / `surface`,
 so a host can set the shape ink (e.g. pure black on a light theme) without changing its menu text color.
 
-A connector label's background (`fill`) is the exception: it bypasses `resolveAutoColor`, and
-`resolveLabelFill` (`rendering/objects/connector/ConnectorLabel/utils/resolveLabelFill.ts`) resolves auto
-and an unspecified value to the canvas surface color, `theme.canvasBg` (so the label knocks out the line
-behind it).
+A label's background is the exception — a connector label's `fill`, and the `labelFill` a
+`features.text: "label"` shape paints behind its caption: it bypasses `resolveAutoColor`, and
+`resolveLabelFill` (`rendering/objects/utils/resolveLabelFill.ts`) resolves auto and an unspecified value
+to the document surface color (so the label knocks out the line behind it). That
+is the document's `background` when it is opaque, otherwise the theme's canvas colour, `theme.canvasBg`,
+which stays a CSS variable and so still follows the theme. `<Canvas>` works it out from `state.background`
+(`rendering/objects/utils/resolveDocumentSurface.ts`) and hands it down through `DocumentSurfaceContext`
+(`rendering/objects/DocumentSurfaceContext.ts`), which the labels and
+the label-fill swatches read; image export bakes the labels' computed style, so it follows too. Opaque means
+the browser resolves it to an `rgb()` color with alpha 1. Anything else keeps the theme value, since that is
+what shows through it: a see-through `background` (`transparent`, alpha below 1 in any spelling), one
+resolved per element (`var()`, `currentColor`), one the browser keeps in another color space (`oklch()`,
+`color-mix()`), and a value it does not parse (`foundation/color/isOpaqueCssColor.ts`).
+
+An auto label lying on a frame is painted on that frame's fill too, so it blends into the frame rather
+than standing out in the page's color. Only a type declaring `labelBackdrop` (container, awsGroup)
+counts as a frame. `resolveLabelBackdrops` (`controllers/utils/resolveLabelBackdrops.ts`) walks the
+objects in drawing order and tests the center of each label's box against the regions the frames drawn
+before it paint, a point on a region's edge counting as inside.
+`<Canvas>` works this out again whenever what it draws changes, a drag's frames included
+(`useLabelBackdropStore`), and hands the result to each label through a store it subscribes to by its owner's id
+(`rendering/objects/LabelBackdropStoreContext.ts`, `useLabelBackdropLayers`). The label then draws the
+page's color and, over it, one rect over its whole box for each region holding that center
+(`rendering/objects/base/LabelBackdropLayers.tsx`), in the region's own color and opacity, so a translucent
+fill or a theme token looks the same as on the frame. A label straddling a frame's edge therefore takes the
+frame's fill all over when its center is inside, and the page's color alone when it is outside; one across a
+container's title band and body takes the color of the side its center is on.
+While it has layers, the page's color and the layers are drawn with `shape-rendering="crispEdges"`, so their
+edges land on the same pixels and no rim of the page's color shows around the box. A
+frame or a label owner that is rotated or flipped answers by the same rule, the center being taken into the
+frame's own space. A connector label open in the inline editor keeps its box drawn on the canvas, under
+the editor, which is transparent and draws the text alone: the box and its backdrops are worked out from
+the draft-grafted objects, which carry the draft text and the placement of a label being created
+(`graftTextEditDraft`), so both follow each keystroke, and an empty label being created is included.
 
 **Single rule**: "auto resolves to the role's theme token, and color is applied via CSS." Because
 `var(--jiscribe-*)` is not resolved by SVG presentation attributes, **color is never applied via attributes**,
@@ -187,7 +217,7 @@ Theming is host-injectable and neutral — the canvas knows nothing about VSCode
   (e.g. handle dimensions, for zoom-adjusted geometry, and `colorScheme` below) flow through `CanvasThemeContext`
   (`useCanvasTheme()`) and must be concrete values, never `var(...)` strings.
   - **Why fonts are not on the theme**: a box derived from its content is measured in JS against the
-    family the doc names (`@jiscribe/doc`'s `text/layout`), so a family the canvas does not ship is one it cannot
+    family the doc names (`@jiscribe/doc`'s `rules/text/layout`), so a family the canvas does not ship is one it cannot
     measure faithfully — the box comes out sized for a face the text is not drawn in. The families a
     document may name are therefore a closed set (`CANVAS_FONT_FAMILIES`, shipped by
     `@jiscribe/canvas/fonts.css`), and a slot naming none falls back to `DEFAULT_FONT_FAMILY`. That
@@ -204,7 +234,10 @@ Theming is host-injectable and neutral — the canvas knows nothing about VSCode
     dispatches its own re-measure as it settles. Neither hook is reached directly: `useDocFonts`
     (`controllers/hooks/useDocFonts.ts`) is the entry point Canvas takes, with the two behind
     it — it folds them into one counter and one `onFacesChanged` callback and reports whether
-    the content is still held back. A dispatch only reaches boxes that live in the state, so
+    the content is still held back. Each change advances the text measurement generation first
+    (`useFontsLoadedNonce` before the counter moves, the preload's settle before the callback),
+    so neither the render reacting to the counter nor the dispatch reads a size cached against
+    the fallback face. A dispatch only reaches boxes that live in the state, so
     the render layer is handed a counter as `FontsLoadedNonceContext` as well — this one plus the
     gate's settling, since neither says anything but "measure again". The sites
     that measure while they render (a record's bands, a connector's label box, a text object's hit
@@ -234,7 +267,8 @@ Theming is host-injectable and neutral — the canvas knows nothing about VSCode
 - **`colorScheme`**: a theme field shapes read as a JS value (`CanvasColorScheme`). It names the ground
   the tokens paint (`"light"` / `"dark"`) for artwork that ships a rendition per ground and cannot be
   recoloured through tokens — the AWS icons pick their official Light or Dark drawing by it
-  (`plugins/aws-shapes/src/presentation/AwsIconArt.tsx`, read through `useCanvasTheme()`). It is required
+  (canvas-sdk's `IconSetArt`, `packages/canvas-sdk/src/presentation/iconSet/IconSetArt.tsx`, read
+  through `useCanvasTheme()`). It is required
   rather than inferred from `canvasBg`, because a token may be a `var(...)` string the canvas cannot
   read. A host that keeps its tokens fixed but follows the editor's ground (VSCode) therefore holds one
   theme per scheme and swaps them.

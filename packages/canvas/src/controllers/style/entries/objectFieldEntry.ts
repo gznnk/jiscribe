@@ -1,4 +1,4 @@
-import type { ResolvedShapeStyle } from "@jiscribe/doc/model/objects/utils/shapeStyleFallback";
+import type { ResolvedShapeStyle } from "@jiscribe/doc/rules/style/shapeStyleFallback";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { ShapeStyleField } from "../../utils/pickShapeStyleFields";

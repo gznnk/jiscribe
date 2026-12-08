@@ -96,7 +96,9 @@ list `e2e` in the package's `tsconfig.json` `include` so it is typechecked, and
 leave it out of `pnpm test`. These two are a package's only test entry points
 (variants such as `test:watch` or `test:e2e:ui` are fine, a third layer is not),
 which is what lets `pnpm test` and `pnpm test:e2e` each mean one thing at the
-repository root.
+repository root. Benchmarks are the one exception: they measure rather than
+pass or fail, so they sit outside both layers behind a `bench` script (see
+[09-testing](packages/canvas/docs/09-testing.md#benchmarks-vitest-bench)).
 
 The full e2e suite is heavy; CI runs it on pull requests targeting `main`.
 
@@ -113,13 +115,11 @@ These are not style preferences — ESLint fails the build on them.
   and the equivalent layers in `canvas-sdk` and the plugins must not import
   `react`, `react-dom`, `@emotion/*`, `@jiscribe/canvas`, or the presentation /
   controller / state layers. This is what lets the document layer run in a
-  VSCode extension host or a Node process. Canvas keeps `./doc` /
-  `./unstable-doc` / `./png-source` / `./svg-source` as re-export shims over
-  `@jiscribe/doc`.
+  VSCode extension host or a Node process.
 - **Import through package roots.** `@jiscribe/geometry`, never
   `@jiscribe/geometry/src/...`.
 - **No double casts in the Doc↔State boundary.** `as unknown as` is banned under
-  `packages/canvas/src/states` and `packages/doc/src/{model,plugin,parse}`; use
+  `packages/canvas/src/states` and `packages/doc/src/{model,rules,validators,plugin,definitions,registries,parse}`; use
   `rebrand<T>()` instead.
 
 ## Reuse before you write

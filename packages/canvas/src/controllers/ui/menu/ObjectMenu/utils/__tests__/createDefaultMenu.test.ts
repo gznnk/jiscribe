@@ -94,6 +94,70 @@ describe("createDefaultMenu", () => {
 		]);
 	});
 
+	it("label-like -> the caption's background under label-style, and no vertical row", () => {
+		const sections = createDefaultMenu(
+			features({
+				type: "server",
+				transform: true,
+				stroke: true,
+				fill: true,
+				text: "label",
+			}),
+		);
+		expect(sections.map((section) => section.id)).toEqual([
+			"style",
+			"label-style",
+			"text",
+		]);
+		expect(sections[1].items).toEqual([{ type: "labelBackgroundColor" }]);
+		expect(sections[2].items).toEqual([
+			{ type: "font" },
+			{ type: "textFormat" },
+			{ type: "textAlignment", vertical: false },
+		]);
+	});
+
+	it("innerLabel -> no caption background, and no vertical row", () => {
+		const sections = createDefaultMenu(
+			features({
+				type: "awsGroup",
+				geometry: "rect",
+				transform: true,
+				stroke: true,
+				fill: true,
+				text: "innerLabel",
+			}),
+		);
+		expect(sections.map((section) => section.id)).toEqual(["style", "text"]);
+		expect(sections[1].items).toEqual([
+			{ type: "font" },
+			{ type: "textFormat" },
+			{ type: "textAlignment", vertical: false },
+		]);
+	});
+
+	it("pathLabel -> the text section with the horizontal alignment alone, the label taking no verticalAlign", () => {
+		const sections = createDefaultMenu(
+			features({
+				type: "connector",
+				geometry: "poly",
+				stroke: true,
+				arrow: true,
+				text: "pathLabel",
+			}),
+		);
+		expect(sections.map((section) => section.id)).toEqual([
+			"arrowHead",
+			"line",
+			"text",
+		]);
+		expect(sections[2].items).toEqual([
+			{ type: "font" },
+			{ type: "textFormat" },
+			{ type: "textAlignment", vertical: false },
+		]);
+	});
+
 	it("no flags -> empty", () => {
 		expect(createDefaultMenu(features({}))).toEqual([]);
 	});

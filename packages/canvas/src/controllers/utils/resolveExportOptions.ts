@@ -1,8 +1,8 @@
-import { resolveViewPadding } from "@jiscribe/doc/model/canvas/resolveViewPadding";
 import type {
 	ResolvedViewPadding,
 	ViewPaddingDoc,
 } from "@jiscribe/doc/model/canvas/ViewDoc";
+import { resolveViewPadding } from "@jiscribe/doc/rules/view/resolveViewPadding";
 import { convertRectToBoundingBox } from "@jiscribe/geometry";
 import type { BoundingBox, Rect } from "@jiscribe/geometry";
 
@@ -29,7 +29,7 @@ import {
 /**
  * Fallback margin (world px) kept around the content in exported images, used
  * where neither the caller nor the document says otherwise. Also absorbs extents
- * the content bounds do not account for (stroke widths, arrow heads). A
+ * the content bounds do not account for (stroke widths). A
  * document's `view.padding`, the export dialog and {@link CanvasExportOptions}
  * all take precedence over it.
  */

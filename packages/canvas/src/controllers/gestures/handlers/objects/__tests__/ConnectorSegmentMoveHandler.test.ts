@@ -1,9 +1,12 @@
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import { CONNECTOR_LABEL_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import type { Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
+import { textSlotPart } from "../../../../../rendering/objects/utils/partAddress";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
-import type { ConnectorState } from "../../../../../states/objects/connector/ConnectorState";
+import { connectorLabelToState } from "../../../../../states/objects/connector/ConnectorMapper";
+import { type ConnectorState } from "../../../../../states/objects/connector/ConnectorState";
 import { deepFreezeState } from "../../../../__tests__/support/deepFreezeState";
 import type {
 	CanvasControllerState,
@@ -12,6 +15,7 @@ import type {
 } from "../../../../CanvasTypes";
 import { createInitialControllerState } from "../../../../reducer/createInitialControllerState";
 import { createTestRegistries } from "../../../../registries/createCanvasRegistries";
+import { connectorLabelPartSelection } from "../../../../selection/__tests__/support/connectorLabelPartSelection";
 import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
 import { vertexPartSelection } from "../../../../selection/__tests__/support/vertexPartSelection";
 import type {
@@ -62,6 +66,7 @@ const connectorWithVertices = (
 		routing: "straight",
 		stroke: "auto",
 		strokeWidth: 2,
+		...connectorLabelToState(undefined),
 	}) as unknown as ConnectorState;
 
 /** One candidate on an object other than the dragged connector, at `coordinate`. */
@@ -205,12 +210,12 @@ describe("ConnectorSegmentMoveHandler - supports", () => {
 		);
 		expect(ConnectorSegmentMoveHandler.supports(onSlideBand)).toBe(false);
 
-		const onLabel = dragEvent(
-			"dragStart",
-			{ x: 0, y: 0 },
-			{ x: 1, y: 1 },
-			"label",
-		);
+		// The label box carries its text slot's address and no action (ConnectorLabel).
+		const onLabel = {
+			...dragEvent("dragStart", { x: 0, y: 0 }, { x: 1, y: 1 }),
+			targetAction: undefined,
+			targetPart: textSlotPart(CONNECTOR_LABEL_TEXT_SLOT_ID),
+		} as CanvasEvent;
 		expect(ConnectorSegmentMoveHandler.supports(onLabel)).toBe(false);
 
 		const onBareLine = {
@@ -234,6 +239,26 @@ describe("ConnectorSegmentMoveHandler - supports", () => {
 });
 
 describe("ConnectorSegmentMoveHandler - dragStart", () => {
+	it("drops the label picked on the connector it grabs, a left press beside the label box", () => {
+		const connector = {
+			...connectorWithVertices(),
+			...connectorLabelToState({ text: "Yes" }),
+		} as ConnectorState;
+		const state = {
+			...stateWith(connector),
+			selection: selectionOf(["c1"], connectorLabelPartSelection()),
+		} as unknown as CanvasControllerState;
+
+		const next = ConnectorSegmentMoveHandler.handle(
+			state,
+			dragEvent("dragStart", { x: 150, y: 0 }, { x: 150, y: 0 }),
+			registries,
+		);
+
+		expect(next.drag?.kind).toBe("segment");
+		expect(next.selection).toEqual(selectionOf(["c1"]));
+	});
+
 	it("selects the connector exclusively and enables edge scrolling", () => {
 		const state = {
 			...stateWith(connectorWithVertices()),
@@ -265,12 +290,12 @@ describe("ConnectorSegmentMoveHandler - dragStart", () => {
 		const state = {
 			...stateWith({
 				...connectorWithVertices(),
-				label: { text: "Yes" },
+				...connectorLabelToState({ text: "Yes" }),
 			} as ConnectorState),
-			selection: selectionOf(["c1"]),
+			selection: selectionOf(["c1"], connectorLabelPartSelection()),
 			mode: {
 				kind: "textEdit",
-				draft: { kind: "connectorLabel", text: "No" },
+				draft: { text: "No" },
 			},
 		} as unknown as CanvasControllerState;
 		const touch = (event: CanvasEvent): CanvasEvent =>
@@ -282,14 +307,14 @@ describe("ConnectorSegmentMoveHandler - dragStart", () => {
 			registries,
 		);
 		expect(started.mode.kind).toBe("normal");
-		expect(connectorOf(started).label?.text).toBe("No");
+		expect(connectorOf(started).text.label.text).toBe("No");
 
 		const dragged = ConnectorEventHandler.handle(
 			started,
 			touch(dragEvent("drag", { x: 150, y: 0 }, { x: 150, y: 40 })),
 			registries,
 		);
-		expect(connectorOf(dragged).label?.text).toBe("No");
+		expect(connectorOf(dragged).text.label.text).toBe("No");
 		expect(pointsOf(dragged)).toEqual([
 			{ x: 100, y: 40 },
 			{ x: 200, y: 40 },

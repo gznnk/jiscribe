@@ -120,7 +120,7 @@ export function handleRotationDrag(
 			multiSelectGroup: updatedGroup,
 		};
 
-		// Parent group updates are not done during drag (done on dragEnd)
+		// Group frames are settled on release, not mid-drag (groupFrameSettleStep).
 	} else {
 		// Single selection: rotate the selected object itself
 		if (!selectedId) {
@@ -156,7 +156,7 @@ export function handleRotationDrag(
 		};
 
 		// Only for a single group selection, update that group's own bounds (during drag).
-		// Parent group updates happen on dragEnd.
+		// Its ancestors are settled on release (groupFrameSettleStep).
 		if (updatedObject.type === "group") {
 			return updateSingleGroupBounds(nextState, selectedId);
 		}

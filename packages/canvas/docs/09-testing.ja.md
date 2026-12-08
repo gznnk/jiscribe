@@ -3,6 +3,7 @@
 # テスト
 
 canvas のテストは **ユニット（vitest）→ E2E（Playwright）の 2 層** + 依存関係チェックで構成する。
+ベンチマークはどちらの層にも入らない。測るだけで合否を出さない（[ベンチマーク](#ベンチマークvitest-bench)）。
 純粋関数中心の設計（[設計思想](./01-design-philosophy.ja.md) 原則 2）がこの構成を可能にしている。
 
 ## ユニット/E2E の線引き（デトロイト派）
@@ -21,7 +22,7 @@ canvas のテストは **ユニット（vitest）→ E2E（Playwright）の 2 �
 
 - **solitary（単体）** … 1 つの純粋関数を単独で検証する（Mapper の往復、`validateXxxDoc` など）
 - **sociable（社交的）** … 本物のコラボレータを束ねて入口経由の振る舞いを検証する
-  （`canvasReducer` 経由の Undo/Redo、`handleCommand` 経由のコマンド実経路など）
+  （`canvasReducer` 経由の Undo/Redo、`executeCommand` 経由のコマンド実経路など）
 
 solitary も sociable も**同じユニット層**であり、フォルダでは区別しない（どちらも `__tests__/`）。
 
@@ -56,9 +57,9 @@ solitary も sociable も**同じユニット層**であり、フォルダでは
   **solitary な純粋関数テストでは facet 命名を使わない**（観点分割は sociable / 大きい SUT に限る）
 - `<SUT>` 命名と `<scenario>` 命名の使い分けは**入口の有無ではなく、ファイル名が指す主語**で決める。
   ファイル名が単一 SUT の契約を指すなら `<SUT>(.<facet>)`、複数モジュールに跨る不変条件を指すなら `<scenario>`。
-  scenario テストが特定の入口（`handleCommand` 等）を通っていてもファイル名に入口は冠しない
+  scenario テストが特定の入口（`executeCommand` 等）を通っていてもファイル名に入口は冠しない
   — 落ちたとき開くべきは入口ではなく不変条件を実装する側であり、入口が複数のこともある
-  （例: `copyPasteDuplicateOrder` は `handleCommand` と `handlePaste` の両方を叩く）。
+  （例: `copyPasteDuplicateOrder` は `executeCommand` と `handlePaste` の両方を叩く）。
   入口はフォルダ位置（下表）とテスト先頭の doc コメントで示す
 - 入口そのものの契約（`handleCommand` なら Registry 解決・`canExecute` ゲートなど）をテストする場合は、
   scenario 命名にせず、通常どおり入口を SUT とする命名に乗せる
@@ -69,10 +70,10 @@ solitary も sociable も**同じユニット層**であり、フォルダでは
 
 #### 主な sociable テスト
 
-| 置き場所                          | 入口            | 検証する観点                                                                                                                             |
-| --------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `controllers/reducer/__tests__/`  | `canvasReducer` | `coalescing`（履歴集約）/ `commitSources`（履歴記録源）/ `externalSync`（[外部同期](./07-external-sync.ja.md)）/ `undoRedo`（Undo/Redo） |
-| `controllers/commands/__tests__/` | `handleCommand` | コマンドの実経路（CommandRegistry 解決 + `canExecute` + `execute`）。例: コネクター選択時の StackOrder                                   |
+| 置き場所                          | 入口             | 検証する観点                                                                                                                                               |
+| --------------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `controllers/reducer/__tests__/`  | `canvasReducer`  | `coalescing`（履歴集約）/ `commitSources`（履歴記録源）/ `externalSync`（[外部同期](./07-external-sync.ja.md)）/ `undoRedo`（Undo/Redo）                   |
+| `controllers/commands/__tests__/` | `executeCommand` | コマンドの実経路（CommandRegistry 解決 + `canExecute` + `execute`）。`busyLabel` のコマンドも保留にせずその場で走らせる。例: コネクター選択時の StackOrder |
 
 ## E2E（Playwright）
 
@@ -160,6 +161,22 @@ API は `createCanvasPlaywrightConfig` / `createPluginHarnessViteConfig` /
 取る（`./e2e/testing-playwright-config`）。SDK 経由にはしない — `canvas → canvas-sdk → canvas`
 の循環こそ、この分離で解消したものだからである。プラグインのスイートを立ち上げる手順は
 [プラグインの作り方](./13-authoring-plugins.ja.md) にある。
+
+## ベンチマーク（vitest bench）
+
+ベンチマークはホットパスの所要時間を測る。何も判定しないので、テストの第 3 の層ではない。
+`test` からは走らず、CI にも乗せない。
+
+- 置き場: `src/**/__benchmarks__/**/*.bench.ts`。`__tests__/` と同じく対象の隣に置き、
+  フィクスチャの組み立ては `__benchmarks__/support/` に置く。拾うファイルは各パッケージの
+  `vitest.config.ts` の `benchmark.include` が正本
+- 実行: `pnpm --filter @jiscribe/canvas bench`（`vitest bench --run`）。bench を持つ全パッケージは `pnpm bench`
+- 基準値はコミットせず、閾値で落とすこともしない。数字は同じ機械で測ったもの同士でしか
+  比べられないので、比べるたびに両側を測り直す（base で `vitest bench --run --outputJson <file>`、
+  head で `--compare <file>`）
+- 測るのは現行の実装だけ。`describe` には何を測るかを、`bench` には規模を名付け、どちらも
+  安易に変えない。`--compare` は bench と基準値をファイルと並び順だけで対応付けるので、
+  その対応が合っているかを示すのは名前になる
 
 ## 循環依存チェック（madge）
 

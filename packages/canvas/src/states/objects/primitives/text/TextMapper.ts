@@ -1,10 +1,10 @@
 import type { TextStyleDoc } from "@jiscribe/doc/model/objects/base/TextStyleDoc";
-import type { TextDoc } from "@jiscribe/doc/model/objects/primitives/text/TextDoc";
+import type { TextDoc } from "@jiscribe/doc/model/objects/primitives/TextDoc";
 import {
 	roundDocCoordinate,
 	roundDocSize,
-} from "@jiscribe/doc/model/objects/utils/roundDocNumbers";
-import { calcTextObjectFrameSize } from "@jiscribe/doc/text/object/calcTextObjectFrameSize";
+} from "@jiscribe/doc/rules/rounding/roundDocNumbers";
+import { calcTextObjectFrameSize } from "@jiscribe/doc/rules/text/object/calcTextObjectFrameSize";
 import {
 	calcFrameCenterFromTopLeft,
 	calcFrameKeyPoint,

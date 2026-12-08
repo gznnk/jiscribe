@@ -12,6 +12,12 @@ export type CanvasMessageStrings = {
 	toolbarStencilLibrary: string;
 	/** title / aria-label of the toggle opening the properties sidebar */
 	toolbarPropertyPanel: string;
+	/** title / aria-label of the switch collapsing and expanding the chrome (both sidebars) */
+	toolbarSidebars: string;
+
+	// Stencil bar
+	/** title / aria-label of the bar's button for the shapes it does not pin */
+	stencilBarOtherShapes: string;
 
 	// Shape library sidebar
 	/** Heading of the sidebar */
@@ -24,8 +30,17 @@ export type CanvasMessageStrings = {
 	stencilLibraryNoMatch: string;
 	/** Line under the search results when a category cut its matches short. */
 	stencilLibraryMoreMatches: string;
-	/** Button under a section that declares `search`; it focuses the search box. */
+	/** Button under a section that declares `search` and no `browseGroups`; it focuses the search box. */
 	stencilLibraryMoreViaSearch: string;
+	/** Button under a section that declares `browseGroups`; it opens the section's "show all" view. */
+	stencilLibraryShowAll: string;
+	/** aria-label / title of the back button leading a "show all" view */
+	stencilLibraryBack: string;
+	/**
+	 * Heading of the one section the sidebar shows when the host declares no
+	 * `stencilLibrary.sections`, which searches every registered preset.
+	 */
+	stencilLibraryAllShapes: string;
 
 	// Properties sidebar
 	/** Heading of the sidebar */
@@ -54,12 +69,14 @@ export type CanvasMessageStrings = {
 	propertyPanelSectionArrow: string;
 	/** Heading of the section stating the text style of the selected slot */
 	propertyPanelSectionText: string;
-	/** Heading of the section stating a connector label's text and face, shown only once the label has text */
+	/** Heading of the section stating a connector label's face, shown only once the label has text */
 	propertyPanelSectionLabel: string;
 	/** Heading of the section stating a connector label's border, shown only once the label has text */
 	propertyPanelSectionLabelBorder: string;
-	/** Heading of the section holding the stacking-order commands, shown for any selection they apply to */
+	/** Heading of the section holding the stacking-order and grouping commands, shown for any selection they apply to */
 	propertyPanelSectionArrange: string;
+	/** Heading of the section holding the automatic layout and line-redrawing commands */
+	propertyPanelSectionTidyUp: string;
 	/** Heading of the section stating the note a single selected object carries in the document */
 	propertyPanelSectionMeta: string;
 	/** Label of the row stating the canvas surface color, and the aria-label of its field */
@@ -90,6 +107,20 @@ export type CanvasMessageStrings = {
 	propertyPanelViewOpenFitAllTitle: string;
 	/** Checkbox walling panning in at the padded content rather than leaving the board endless */
 	propertyPanelViewScrollContent: string;
+	/** Label of the row holding the two automatic layout buttons */
+	propertyPanelAutoLayout: string;
+	/** Second line of both automatic layout buttons' tooltip, after the command's label: says the shapes move as well as the lines */
+	propertyPanelAutoLayoutTitle: string;
+	/** Button running the top-to-bottom automatic layout; drawn in half the row after an arrow the panel draws itself, so keep it short and leave the arrow out (the command's label is the start of its tooltip) */
+	propertyPanelAutoLayoutTopToBottom: string;
+	/** Button running the left-to-right automatic layout; drawn in half the row after an arrow the panel draws itself, so keep it short and leave the arrow out (the command's label is the start of its tooltip) */
+	propertyPanelAutoLayoutLeftToRight: string;
+	/** Label of the row redrawing connectors without moving a shape */
+	propertyPanelRouteConnectors: string;
+	/** The one button of the {@link propertyPanelRouteConnectors} row */
+	propertyPanelRouteConnectorsButton: string;
+	/** Tooltip of {@link propertyPanelRouteConnectorsButton}: says the shapes stay where they are */
+	propertyPanelRouteConnectorsButtonTitle: string;
 	/** Label of the color row (fill, stroke, font color) */
 	propertyPanelRowColor: string;
 	/** Label of the stroke-thickness row */
@@ -100,6 +131,8 @@ export type CanvasMessageStrings = {
 	propertyPanelRowOpacity: string;
 	/** Label of the corner-radius row */
 	propertyPanelRowRadius: string;
+	/** Label of the arrowhead-size row, stated in percent of the size the stroke width alone gives */
+	propertyPanelRowArrowScale: string;
 	/** Label of the font-size row */
 	propertyPanelRowSize: string;
 	/** Label of the layout row holding the frame's X / Y fields */
@@ -114,7 +147,7 @@ export type CanvasMessageStrings = {
 	propertyPanelRowVertical: string;
 	/** Label of the row choosing which box a body's vertical alignment is measured against */
 	propertyPanelRowTextBasis: string;
-	/** Label of the row choosing a connector's line shape (orthogonal / straight) */
+	/** Label of the row choosing a connector's line shape (the RoutingMenu options) */
 	propertyPanelRowRouting: string;
 	/** Label of the row stating the selected object's name in the document */
 	propertyPanelRowName: string;
@@ -214,20 +247,19 @@ export type CanvasMessageStrings = {
 	menuFitWidthToText: string;
 	menuConnectorRouting: string;
 	menuRoutingOrthogonal: string;
+	menuRoutingOrthogonalRounded: string;
 	menuRoutingStraight: string;
+	menuRoutingStraightRounded: string;
+	menuRoutingCurved: string;
 	menuStartArrow: string;
 	menuEndArrow: string;
 	menuSwapArrows: string;
-	menuLabelBold: string;
-	menuLabelFontSize: string;
-	menuLabelFontFamily: string;
-	menuLabelFontColor: string;
+	/** Accessible name of the field stating both arrowheads' size, in percent */
+	menuArrowScale: string;
 	menuLabelBackgroundColor: string;
 	menuLabelBorderColor: string;
 	menuLabelBorderStyle: string;
 	menuOpenReference: string;
-	/** Title of the ellipsis at the end of the ObjectMenu that opens the properties sidebar. */
-	menuPropertyPanel: string;
 };
 
 /**

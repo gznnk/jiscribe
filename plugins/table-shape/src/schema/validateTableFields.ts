@@ -4,7 +4,7 @@ import {
 	isNumber,
 	isObject,
 } from "@jiscribe/basic-validators";
-import type { ObjectDocValidateFn } from "@jiscribe/canvas-sdk/doc";
+import type { ObjectDocValidator } from "@jiscribe/canvas-sdk/doc";
 import {
 	validateRichTextContent,
 	validateTextSlotStyleFields,
@@ -218,7 +218,7 @@ const validateCells = (
  * counterpart, which raises the parser's unknown-key warning to an error for the
  * same reason).
  */
-const validateNoRootTextStyle: ObjectDocValidateFn = (o, path) =>
+const validateNoRootTextStyle: ObjectDocValidator = (o, path) =>
 	TEXT_SLOT_STYLE_KEYS.filter((key) => key in o).map((key) => ({
 		path: `${path}.${key}`,
 		message: 'is not a field of a table: set it on a cell of "cells" instead',
@@ -239,7 +239,7 @@ const validateNoRootTextStyle: ObjectDocValidateFn = (o, path) =>
  *   grid index below is appended to
  * @returns One diagnostic per malformed field; empty for a valid table
  */
-export const validateTableFields: ObjectDocValidateFn = (o, path) => {
+export const validateTableFields: ObjectDocValidator = (o, path) => {
 	const columns = validateTrackList(
 		o.columns,
 		`${path}.columns`,

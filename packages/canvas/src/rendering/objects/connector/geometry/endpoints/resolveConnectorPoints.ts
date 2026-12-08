@@ -1,39 +1,43 @@
-import { isConnectorDrawnOrthogonal } from "@jiscribe/doc/model/objects/connector/isConnectorDrawnOrthogonal";
+import type { EndpointOwnerShape } from "@jiscribe/doc/model/objects/connector/EndpointOwner";
+import type { ExtraConnectPoint } from "@jiscribe/doc/model/objects/connector/ExtraConnectPoint";
+import {
+	resolveConnectorEnds,
+	resolveStoredConnectorWaypoints,
+} from "@jiscribe/doc/rules/connector/resolveConnectorEnds";
+import {
+	resolveCurvedConnectorPath,
+	type CurvedConnectorPath,
+} from "@jiscribe/doc/rules/connector/resolveCurvedConnectorPath";
 import { isTransformedFrame, type Point, type Rect } from "@jiscribe/geometry";
 
-import { adjustToOutline } from "./adjustToOutline";
-import { resolveEndpoint } from "./resolveEndpoint";
+import { readCachedObjectOutline } from "./readCachedObjectOutline";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import type { ConnectorState } from "../../../../../states/objects/connector/ConnectorState";
 import type { ObjectAnchorRegionRegistry } from "../../../registry/ObjectAnchorRegionRegistry";
-import type {
-	ExtraConnectPoint,
-	ObjectExtraConnectPointsRegistry,
-} from "../../../registry/ObjectExtraConnectPointsRegistry";
+import type { ObjectExtraConnectPointsRegistry } from "../../../registry/ObjectExtraConnectPointsRegistry";
 import type { ObjectOutlineRegistry } from "../../../registry/ObjectOutlineRegistry";
-import {
-	alignVertexPath,
-	calcEndpointDirection,
-	resolveOrthogonalRoute,
-} from "../routing";
+import { resolveOrthogonalRoute } from "../routing";
 
 /**
- * Reads a shape's local outline polygon from the registry, or null when the
- * shape is not a frame or has no registered outline (rect/ellipse fall through
- * to their analytic handling in resolveEndpoint / adjustToOutline).
+ * Reads a shape's local outline polygon from the registry (readCachedObjectOutline),
+ * or null when the shape is not a frame or has no registered outline (rect/ellipse
+ * fall through to their analytic handling in resolveEndpoint / adjustToOutline).
  */
 const resolveOutline = (
 	obj: ObjectState | null | undefined,
 	outlineRegistry: Pick<ObjectOutlineRegistry, "get"> | null | undefined,
-): Point[] | null => {
-	if (!obj || !outlineRegistry) {
+): readonly Point[] | null => {
+	// The registry lookup goes first: most types register no outline, and the
+	// frame check reads seven fields.
+	if (
+		!obj ||
+		!outlineRegistry ||
+		outlineRegistry.get(obj.type) === undefined ||
+		!isTransformedFrame(obj)
+	) {
 		return null;
 	}
-	const calculator = outlineRegistry.get(obj.type);
-	if (!calculator || !isTransformedFrame(obj)) {
-		return null;
-	}
-	return calculator(obj);
+	return readCachedObjectOutline(obj, outlineRegistry) ?? null;
 };
 
 /**
@@ -77,114 +81,48 @@ const resolveExtraConnectPoints = (
 };
 
 /**
- * The two endpoints of a connector as they are drawn, before any route between
- * them: each anchor resolved on its owner, and a center anchor snapped onto the
- * outline toward the point the line heads to next (the first or last stored
- * vertex, otherwise the opposite endpoint). The first half of
- * {@link resolveConnectorPoints}, which routes from exactly these points.
+ * One end's owner with what its type registers on this canvas about where an
+ * end lands on it, read once from the registries (the outline through
+ * readCachedObjectOutline) for the doc-side resolution to take as values.
  *
- * @param connectorState - The connector whose endpoints are resolved; its `points` aim a center anchor
- * @param sourceObj - The owner shape of the source endpoint; null/undefined for a free endpoint or a missing owner
- * @param targetObj - The owner shape of the target endpoint; null/undefined for a free endpoint or a missing owner
- * @param outlineRegistry - Per-canvas ObjectOutlineRegistry, as for resolveConnectorPoints
- * @param anchorRegionRegistry - Per-canvas ObjectAnchorRegionRegistry, as for resolveConnectorPoints
- * @param extraConnectPointsRegistry - Per-canvas ObjectExtraConnectPointsRegistry, as for resolveConnectorPoints
- * @returns The endpoints in world coordinates with each owner's declared extra anchors (read
- *   once here for the route), or null exactly when resolveConnectorPoints returns null
+ * @param obj - The owner shape; null/undefined for a free endpoint or a missing owner, which reads every declaration as absent
+ * @param outlineRegistry - Per-canvas ObjectOutlineRegistry; omitted = the outline the owner's geometry implies
+ * @param anchorRegionRegistry - Per-canvas ObjectAnchorRegionRegistry; omitted = the full bounding box
+ * @param extraConnectPointsRegistry - Per-canvas ObjectExtraConnectPointsRegistry; omitted = the four edge anchors only
  */
-export const resolveConnectorEnds = (
-	connectorState: ConnectorState,
-	sourceObj: ObjectState | null | undefined,
-	targetObj: ObjectState | null | undefined,
+export const readEndpointOwnerShape = (
+	obj: ObjectState | null | undefined,
 	outlineRegistry?: Pick<ObjectOutlineRegistry, "get"> | null,
 	anchorRegionRegistry?: Pick<ObjectAnchorRegionRegistry, "get"> | null,
 	extraConnectPointsRegistry?: Pick<
 		ObjectExtraConnectPointsRegistry,
 		"get"
 	> | null,
-): {
+): EndpointOwnerShape => ({
+	owner: obj,
+	outline: resolveOutline(obj, outlineRegistry),
+	anchorRegion: resolveAnchorRegion(obj, anchorRegionRegistry),
+	extraConnectPoints: resolveExtraConnectPoints(
+		obj,
+		extraConnectPointsRegistry,
+	),
+});
+
+/**
+ * A connector resolved to world coordinates (resolveConnectorPoints). `source`, `waypoints` and
+ * `target` are its vertices — where the handles sit, what the segment numbers count — and, unless
+ * it is drawn curved, also the line drawn; `curve` is the line drawn for a curved one
+ * (listConnectorDrawnLinePoints reads either as one point list).
+ */
+export type ResolvedConnectorPath = {
+	/** The source end. */
 	source: Point;
+	/** The target end. */
 	target: Point;
-	sourceExtraConnectPoints: readonly ExtraConnectPoint[] | null;
-	targetExtraConnectPoints: readonly ExtraConnectPoint[] | null;
-} | null => {
-	const sourceOutline = resolveOutline(sourceObj, outlineRegistry);
-	const targetOutline = resolveOutline(targetObj, outlineRegistry);
-	const sourceAnchorRegion = resolveAnchorRegion(
-		sourceObj,
-		anchorRegionRegistry,
-	);
-	const targetAnchorRegion = resolveAnchorRegion(
-		targetObj,
-		anchorRegionRegistry,
-	);
-	const sourceExtraConnectPoints = resolveExtraConnectPoints(
-		sourceObj,
-		extraConnectPointsRegistry,
-	);
-	const targetExtraConnectPoints = resolveExtraConnectPoints(
-		targetObj,
-		extraConnectPointsRegistry,
-	);
-
-	// Resolve endpoints to coordinates
-	let sourcePoint = resolveEndpoint(
-		connectorState.source,
-		sourceObj,
-		sourceOutline,
-		sourceAnchorRegion,
-		sourceExtraConnectPoints,
-	);
-	let targetPoint = resolveEndpoint(
-		connectorState.target,
-		targetObj,
-		targetOutline,
-		targetAnchorRegion,
-		targetExtraConnectPoints,
-	);
-
-	if (!sourcePoint || !targetPoint) {
-		return null;
-	}
-
-	const waypoints = connectorState.points ?? [];
-
-	// Outline adjustment for center anchors aims toward "the point the line heads to next".
-	// Use the first/last waypoint if present, otherwise the opposite endpoint.
-	const sourceToward = waypoints[0] ?? targetPoint;
-	const targetToward = waypoints[waypoints.length - 1] ?? sourcePoint;
-
-	// Adjust to outline for center anchors (true outline when available, else rect/ellipse)
-	if (connectorState.source.anchor.kind === "center") {
-		sourcePoint = adjustToOutline(
-			sourcePoint,
-			sourceToward,
-			sourceObj,
-			sourceOutline,
-		);
-		if (!sourcePoint) {
-			return null;
-		}
-	}
-
-	if (connectorState.target.anchor.kind === "center") {
-		targetPoint = adjustToOutline(
-			targetPoint,
-			targetToward,
-			targetObj,
-			targetOutline,
-		);
-		if (!targetPoint) {
-			return null;
-		}
-	}
-
-	return {
-		source: sourcePoint,
-		target: targetPoint,
-		sourceExtraConnectPoints,
-		targetExtraConnectPoints,
-	};
+	/** The vertices between the ends, source → target. */
+	waypoints: Point[];
+	/** The curves between the vertices for a connector drawn curved (isConnectorDrawnCurved); null otherwise. */
+	curve: CurvedConnectorPath | null;
 };
 
 /**
@@ -195,7 +133,11 @@ export const resolveConnectorEnds = (
  * `waypoints` returns the intermediate points of the drawn path (in world coordinates) in
  * source → target order: the connector's own vertices when it has any (with the two next to the
  * endpoints aligned to them), otherwise the corners the router chose. Endpoint outline adjustment
- * aims toward the adjacent point (or the opposite endpoint if there is none).
+ * aims toward the adjacent point (or the opposite endpoint if there is none). Everything but the
+ * router's choice is resolved by the doc layer (resolveConnectorEnds,
+ * resolveStoredConnectorWaypoints, resolveCurvedConnectorPath), which a headless consumer calls
+ * the same way. A curved connector's waypoints are its stored vertices, the curve through them
+ * coming in `curve`.
  *
  * @param connectorState - The connector state to resolve. Carries both endpoints, routing, and manual points
  * @param sourceObj - The owner shape of the source endpoint. null/undefined if unreferenced (free endpoint) or not found
@@ -207,7 +149,7 @@ export const resolveConnectorEnds = (
  * @param extraConnectPointsRegistry - Per-canvas ObjectExtraConnectPointsRegistry. When provided,
  *   an endpoint may name an anchor the shape's type declares itself (the brace's `tip`); omitted =
  *   such an endpoint degrades to the shape's center
- * @returns The resolved source / target points and intermediate waypoints, or null if resolution fails
+ * @returns The resolved source / target points, intermediate waypoints and the curve, or null if resolution fails
  */
 export const resolveConnectorPoints = (
 	connectorState: ConnectorState,
@@ -219,80 +161,66 @@ export const resolveConnectorPoints = (
 		ObjectExtraConnectPointsRegistry,
 		"get"
 	> | null,
-): { source: Point; target: Point; waypoints: Point[] } | null => {
-	const ends = resolveConnectorEnds(
-		connectorState,
+): ResolvedConnectorPath | null => {
+	const sourceShape = readEndpointOwnerShape(
 		sourceObj,
+		outlineRegistry,
+		anchorRegionRegistry,
+		extraConnectPointsRegistry,
+	);
+	const targetShape = readEndpointOwnerShape(
 		targetObj,
 		outlineRegistry,
 		anchorRegionRegistry,
 		extraConnectPointsRegistry,
 	);
+	const ends = resolveConnectorEnds(connectorState, sourceShape, targetShape);
 	if (!ends) {
 		return null;
 	}
 
-	// Intermediate waypoints. The polyline passes through source → ...waypoints → target.
-	const waypoints = connectorState.points ?? [];
-
-	// A self-loop (both endpoints on the same shape) degenerates as a straight line, so it uses the
-	// dedicated rectangular loop route regardless of the routing setting — which is why the branch
-	// asks how the line is drawn, not what `routing` says (see isConnectorDrawnOrthogonal). Vertices
-	// override the route itself: a path the author shaped by hand is no longer degenerate.
-	if (isConnectorDrawnOrthogonal(connectorState)) {
-		// With vertices, `points` **is** the path: the corners are drawn exactly as stored, with only
-		// the two next to the endpoints sliding along to keep their segment axis-aligned
-		// (see alignVertexPath). Nothing is routed, so nothing is avoided — a shape moved across the
-		// route is simply crossed.
-		if (waypoints.length > 0) {
-			return {
-				source: ends.source,
-				target: ends.target,
-				waypoints: alignVertexPath(
-					waypoints,
-					ends.source,
-					ends.target,
-					calcEndpointDirection(
-						connectorState.source.anchor,
-						ends.source,
-						waypoints[0],
-						sourceObj,
-						ends.sourceExtraConnectPoints,
-					),
-					calcEndpointDirection(
-						connectorState.target.anchor,
-						ends.target,
-						waypoints[waypoints.length - 1],
-						targetObj,
-						ends.targetExtraConnectPoints,
-					),
-				),
-			};
-		}
-
-		// No vertices: the whole path is the router's to choose.
-		const path = resolveOrthogonalRoute(
-			connectorState.source.anchor,
-			connectorState.target.anchor,
-			ends.source,
-			ends.target,
-			sourceObj,
-			targetObj,
-			ends.sourceExtraConnectPoints,
-			ends.targetExtraConnectPoints,
-		);
+	const waypoints = resolveStoredConnectorWaypoints(
+		connectorState,
+		ends,
+		sourceShape,
+		targetShape,
+	);
+	if (waypoints !== null) {
 		return {
-			source: path[0],
-			target: path[path.length - 1],
-			waypoints: path.slice(1, -1),
+			source: ends.source,
+			target: ends.target,
+			waypoints,
+			curve: resolveCurvedConnectorPath(
+				connectorState,
+				ends,
+				waypoints,
+				sourceShape,
+				targetShape,
+			),
 		};
 	}
 
-	return { source: ends.source, target: ends.target, waypoints };
+	const path = resolveOrthogonalRoute(
+		connectorState.source.anchor,
+		connectorState.target.anchor,
+		ends.source,
+		ends.target,
+		sourceObj,
+		targetObj,
+		sourceShape.extraConnectPoints,
+		targetShape.extraConnectPoints,
+	);
+	return {
+		source: path[0],
+		target: path[path.length - 1],
+		waypoints: path.slice(1, -1),
+		curve: null,
+	};
 };
 
 /**
- * The drawn path of a resolved connector as one point list.
+ * The vertices of a resolved connector as one point list: where its handles sit and what its
+ * segment numbers index. For a connector not drawn curved this is also the line drawn.
  *
  * @param resolved - What {@link resolveConnectorPoints} returned, past its null check
  * @returns `source`, then the waypoints, then `target`, in world coordinates; a new array each call
@@ -302,3 +230,33 @@ export const listConnectorPathPoints = (resolved: {
 	target: Point;
 	waypoints: readonly Point[];
 }): Point[] => [resolved.source, ...resolved.waypoints, resolved.target];
+
+/**
+ * The line a resolved connector is drawn along as one point list: for a curved one its spans'
+ * flattened points joined, the point two spans share taken once; otherwise its vertices
+ * ({@link listConnectorPathPoints}). What the hit test, the label, the bounds and the culling read.
+ *
+ * @param resolved - What {@link resolveConnectorPoints} returned, past its null check
+ * @returns The points source → target in world coordinates; a new array each call
+ */
+export const listConnectorDrawnLinePoints = (
+	resolved: Pick<
+		ResolvedConnectorPath,
+		"source" | "target" | "waypoints" | "curve"
+	>,
+): Point[] => {
+	if (resolved.curve === null) {
+		return listConnectorPathPoints(resolved);
+	}
+	const points: Point[] = [];
+	resolved.curve.spanPoints.forEach((spanPoints, spanIndex) => {
+		for (
+			let pointIndex = spanIndex === 0 ? 0 : 1;
+			pointIndex < spanPoints.length;
+			pointIndex++
+		) {
+			points.push(spanPoints[pointIndex]);
+		}
+	});
+	return points;
+};

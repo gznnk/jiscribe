@@ -131,9 +131,35 @@ foreignObject に `display="none"` を付ける。テキストオーバーレイ
 `objectInk` / `objectSurface` は図形専用トークンで、UI クロームの `foreground` / `surface` とは別枠。
 ホストはメニュー文字色を変えずに図形の墨だけを設定できる（ライトテーマで純黒にする等）。
 
-コネクターラベルの背景（`fill`）は例外で、`resolveAutoColor` を通さず
-`resolveLabelFill`（`rendering/objects/connector/ConnectorLabel/utils/resolveLabelFill.ts`）が auto と
-未指定をキャンバス面の色 `theme.canvasBg` へ解決する（背後の線を抜くため）。
+ラベルの背景は例外で（コネクターラベルの `fill` と、`features.text: "label"` の図形が下ラベルの後ろに
+塗る `labelFill`）、`resolveAutoColor` を通さず
+`resolveLabelFill`（`rendering/objects/utils/resolveLabelFill.ts`）が auto と
+未指定を文書の面の色へ解決する（背後の線を抜くため）。これは文書の `background` が不透明ならその色、
+そうでなければテーマのキャンバス色 `theme.canvasBg` で、こちらは CSS 変数のままなのでテーマに追従する。
+`<Canvas>` が `state.background` からこれを求め（`rendering/objects/utils/resolveDocumentSurface.ts`）、
+`DocumentSurfaceContext`（`rendering/objects/DocumentSurfaceContext.ts`）で配る。読むのは両方のラベルと
+ラベル背景のスウォッチで、画像エクスポートはラベルの computed style を
+焼き込むのでこれにも揃う。
+不透明とは、ブラウザが alpha 1 の `rgb()` 色へ解決できること。それ以外はテーマの値のままにする。
+透けて見えるのはそちらだから。透ける `background`（`transparent`・どの書き方でも alpha 1 未満）、要素ごとに
+解決されるもの（`var()`・`currentColor`）、ブラウザが別の色空間のまま保つもの（`oklch()`・`color-mix()`）、
+ブラウザが色と解釈しない値が当たる（`foundation/color/isOpaqueCssColor.ts`）。
+
+枠の上にある auto のラベルは、その枠の塗りの上にも描き、ページ色で浮かずに枠に馴染ませる。枠に数えるのは
+`labelBackdrop` を宣言した型（container・awsGroup）だけ。`resolveLabelBackdrops`
+（`controllers/utils/resolveLabelBackdrops.ts`）が描画順に図形を舐め、各ラベルの箱の中心点が、それより前に
+描かれた枠の塗る領域に入っているかを見る（領域の辺の上は内側に数える）。`<Canvas>` は描くものが変わるたびに、ドラッグの各フレームも含めてこれを求め直す（`useLabelBackdropStore`）。結果は
+ストアに入れ、各ラベルは持ち主の id で自分の分だけを購読する（`rendering/objects/LabelBackdropStoreContext.ts`・
+`useLabelBackdropLayers`）。ラベルはページ色を塗り、その上に、中心点が入っている領域ごとに箱全体の矩形を
+領域の色と不透明度で重ねる（`rendering/objects/base/LabelBackdropLayers.tsx`）。半透明の塗りもテーマ色も枠と
+同じ見た目になる。枠の境界をまたぐラベルは、中心点が枠の中なら箱全体が枠の塗りになり、外ならページ色だけになる。
+container の見出し帯と本体をまたぐラベルは、中心点がある側の色になる。
+層があるときはページ色と層を `shape-rendering="crispEdges"` で描き、縁を同じピクセルに揃えて、箱の周りに
+ページ色の縁が出ないようにする。
+枠かラベルの持ち主が回転・反転していても同じ規則で、中心点を枠の座標に直して比べる。
+コネクターラベルをインライン編集している間も、箱はキャンバスがエディターの下に描き続ける。エディターは
+透明で文字だけを描く。箱と背景は、入力中の文字と作成中のラベルの配置を接いだオブジェクト
+（`graftTextEditDraft`）から求めるので、どちらも打鍵ごとに追随する。作成中の空のラベルも含む。
 
 **単一ルール**: 「auto はロールのテーマトークンへ解決し、色は CSS で当てる」。`var(--jiscribe-*)` は
 SVG presentation 属性では解決されないため、stroke / fill / arrow の color も含め**色は属性では当てない**。
@@ -179,7 +205,7 @@ style」という 2 方式混在を解消）。
   （例: ズーム補正計算に使うハンドル寸法、後述の `colorScheme`）は `CanvasThemeContext`（`useCanvasTheme()`）経由で、
   `var(...)` 文字列ではなく具体値でなければならない。
   - **フォントをテーマに載せない理由**: 内容から導出する箱は doc が名指すファミリで JS 計測する
-    （`@jiscribe/doc` の `text/layout`）ので、canvas が同梱していないファミリは正しく計測できない — テキストが実際に
+    （`@jiscribe/doc` の `rules/text/layout`）ので、canvas が同梱していないファミリは正しく計測できない — テキストが実際に
     描かれる字面とは別の字面で箱が決まってしまう。したがって doc が名指せるファミリは閉じた集合
     （`CANVAS_FONT_FAMILIES`。`@jiscribe/canvas/fonts.css` が同梱する）で、どれも指定しないスロット
     は `DEFAULT_FONT_FAMILY` へフォールバックする。この定数が唯一のフォールバックで、描画・計測の
@@ -195,7 +221,9 @@ style」という 2 方式混在を解消）。
     する。どちらのフックも直接は使わない。Canvas の入口は
     `useDocFonts`（`controllers/hooks/useDocFonts.ts`）で、この 2 つはその後ろにいる —
     2 つの信号を 1 つのカウンタと 1 つの `onFacesChanged` コールバックに畳み、内容をまだ
-    隠しているかどうかも返す。dispatch が届くのは state に
+    隠しているかどうかも返す。どちらの変化でも先にテキスト計測の世代を進める
+    （`useFontsLoadedNonce` はカウンタを動かす前、事前読み込みは決着でコールバックを呼ぶ前）。
+    カウンタに反応するレンダーも dispatch も、代替フェースで測ってキャッシュした大きさを読まない。dispatch が届くのは state に
     現れる箱だけなので、描画層へもカウンタを `FontsLoadedNonceContext` として配る。こちらは
     このカウンタとゲートの決着を足したもので、どちらも「計測し直せ」以上のことを言わない。レンダー中に
     計測するもの（レコードの帯・コネクターのラベル箱・テキストの当たり帯）はこれを購読しており、
@@ -224,9 +252,10 @@ style」という 2 方式混在を解消）。
   `lightCanvasTheme` をパッケージから export する（`foundation/theme/themePresets.ts`）。
 - **`colorScheme`**: 図形が JS の値として読むテーマ項目（`CanvasColorScheme`）。トークンが塗る地の明暗
   （`"light"` / `"dark"`）を名指し、地ごとに図版を出荷していてトークンでは塗り替えられない絵が使う —
-  AWS アイコンはこれで公式の Light / Dark の図版を選ぶ（`plugins/aws-shapes/src/presentation/AwsIconArt.tsx`。
-  `useCanvasTheme()` から読む）。`canvasBg` から推定せず必須項目にしているのは、トークンが canvas には
-  読めない `var(...)` 文字列でありうるため。そのため、トークンは固定のままエディタの地に追従するホスト
+  AWS アイコンはこれで公式の Light / Dark の図版を選ぶ（canvas-sdk の `IconSetArt`、
+  `packages/canvas-sdk/src/presentation/iconSet/IconSetArt.tsx`。`useCanvasTheme()` から読む）。
+  `canvasBg` から推定せず必須項目にしているのは、トークンが canvas には読めない `var(...)`
+  文字列でありうるため。そのため、トークンは固定のままエディタの地に追従するホスト
   （VSCode）は配色ごとにテーマを持って差し替える。
 - **VSCode マッピング層**: VSCode ホスト側（このパッケージではない）が、トークン値として
   `var(--vscode-..., <ダークフォールバック>)` 文字列を渡すことで `--vscode-*` を中立トークンへ

@@ -1,7 +1,10 @@
 import type { Rect } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
-import type { ObjectPartKindRegistry } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
+import {
+	createObjectPartKindRegistry,
+	IDENTITY_PART_PLACEMENT_TRANSFORM,
+} from "../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { Viewport } from "../../../rendering/Viewport";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
@@ -37,16 +40,14 @@ const cellRegion = (partId: string): Rect => ({
 	height: 20,
 });
 
-const registry: Pick<ObjectPartKindRegistry, "get"> = {
-	get: (type, kind) =>
-		type === "strip" && kind === "cell"
-			? {
-					kind: "cell",
-					has: () => true,
-					region: (_object, partId) => cellRegion(partId),
-				}
-			: undefined,
-};
+const registry = createObjectPartKindRegistry();
+registry.register("strip", [
+	{
+		kind: "cell",
+		has: () => true,
+		region: (_object, partId) => cellRegion(partId),
+	},
+]);
 
 const objects = { strip };
 
@@ -114,5 +115,41 @@ describe("calcViewportToRevealActivePart", () => {
 		const unmeasured: Viewport = { ...viewport, width: 0, height: 0 };
 
 		expect(reveal(cellPick("5"), cellPick("6"), unmeasured)).toBe(unmeasured);
+	});
+
+	it("reveals the part of an owner without a transformed box as its kind places it, in world coordinates", () => {
+		const line = { id: "line", type: "line" } as unknown as ObjectState;
+		const lineObjects = { line };
+		const seen: unknown[] = [];
+		const lineRegistry = createObjectPartKindRegistry();
+		lineRegistry.register("line", [
+			{
+				kind: "label",
+				has: () => true,
+				place: (_object, _partId, context) => {
+					seen.push(context);
+					return {
+						region: { x: 1000, y: 280, width: 50, height: 40 },
+						transform: IDENTITY_PART_PLACEMENT_TRANSFORM,
+					};
+				},
+			},
+		]);
+		const labelPick = selectionOf(["line"], {
+			kind: "label",
+			ranges: [{ anchorId: "label", focusId: "label" }],
+		} satisfies ObjectPartSelection);
+
+		const revealed = calcViewportToRevealActivePart(
+			viewport,
+			selectionOf(["line"]),
+			labelPick,
+			lineObjects,
+			lineRegistry,
+		);
+
+		// x 1000..1050 untransformed: its right edge plus 24 lands on the view's right.
+		expect(revealed).toEqual({ ...viewport, minX: 274 });
+		expect(seen).toEqual([{ objects: lineObjects }]);
 	});
 });

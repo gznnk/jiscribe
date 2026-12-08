@@ -1,4 +1,4 @@
-import { isSameRichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+import { isSameRichText } from "@jiscribe/doc/rules/text/rich/richText";
 
 import { collectStyleTargets } from "./collectStyleTargets";
 import type { StyleTextEdit } from "./readOpenTextEditForStyle";
@@ -36,7 +36,7 @@ const redraftTextEdit = (
 ): Pick<CanvasControllerState, "mode"> | undefined => {
 	const draft = readTextEditDraft(state);
 	const slots = textSlotsOf(edited);
-	if (draft?.kind !== "shape" || slots === undefined) {
+	if (draft === null || slots === undefined) {
 		return undefined;
 	}
 	const content = readRichTextSlot(slots, textEdit.textSlotId);

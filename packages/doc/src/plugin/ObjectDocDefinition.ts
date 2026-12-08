@@ -1,30 +1,27 @@
+import type { ObjectDocAnchorRegionCalculator } from "./ObjectDocAnchorRegion";
 import type { ObjectDocBoundsCalculator } from "./ObjectDocBounds";
+import type { ObjectDocOutlineCalculator } from "./ObjectDocOutline";
 import type { ObjectDocOverflowDiagnoser } from "./ObjectDocOverflow";
 import type { ObjectDocTextRegionCalculator } from "./ObjectDocTextRegion";
-import type { ObjectDocValidateFn } from "./ObjectDocValidateFn";
+import type { ObjectDocValidator } from "./ObjectDocValidator";
+import type { ObjectFactory } from "./ObjectFactory";
+import type { ObjectTextSlotStyleDefaults } from "./ObjectTextSlotStyleDefaults";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
-import type { ObjectFactory } from "../model/objects/types/ObjectFactory";
 import type { ObjectFeatures } from "../model/objects/types/ObjectFeatures";
-import type { ObjectTextSlotStyleDefaults } from "../registries/ObjectTextStyleDefaultsRegistry";
 
 /**
- * Headless (UI-independent) description of a single object type: everything the
- * parse layer needs to know a type exists, validate its doc, and create it from
- * a doc — with no React / rendering / control dependency — plus the
- * AI-facing metadata the schema/docs generator reads (`pnpm generate:schema`,
- * packages/doc-schema). The full `ObjectTypeDefinition`
- * (`@jiscribe/canvas`, plugin/ObjectTypeDefinition) is this intersected with the
- * UI-side contracts, so a UI definition is structurally a doc definition.
+ * Headless (UI-independent) description of a single object type, usable without
+ * React or a rendering layer. Read by the parser, the doc ops, doc-tools, ai-tools
+ * and the schema generator (packages/doc-schema) as well as the canvas. The full `ObjectTypeDefinition` (`@jiscribe/canvas`)
+ * is this intersected with the UI-side contracts, so a UI definition is
+ * structurally a doc definition.
  */
 export type ObjectDocDefinition = {
 	/** Geometry kind and per-type capability flags (see ObjectFeatures). */
 	features: ObjectFeatures;
 
 	/** Doc validator used by parse-time structure/semantic validation. */
-	validateDoc: ObjectDocValidateFn;
-
-	/** Doc creation, dimensions, and bounds generation. Omitted for types not created programmatically. */
-	factory?: ObjectFactory;
+	validateDoc: ObjectDocValidator;
 
 	/**
 	 * Names of the doc fields this type carries beyond the ones `features` implies —
@@ -35,31 +32,53 @@ export type ObjectDocDefinition = {
 	 *
 	 * Tie the array to the doc type with `satisfies readonly (keyof XxxDoc)[]`, so a
 	 * field added to one and not the other fails to compile. Omitted means the type has
-	 * no fields of its own.
+	 * no fields of its own. A plugin's type may not name `children` or `childIds`
+	 * (checkPluginObjectDefinition).
 	 */
 	extraKeys?: readonly string[];
 
 	/**
-	 * The box this type's doc implies, where the geometry does not settle it on its
-	 * own — a `geometry: "point"` type, whose doc stores the corner it is drawn from
-	 * and no size (see {@link ObjectDocBoundsCalculator}). A declaration outranks the
-	 * geometry's own rule whatever that geometry is; every type but a point one
-	 * leaves it out and is measured from the fields it stores.
-	 *
-	 * A point type measuring its own box is why nothing shared has to: the
-	 * conversion from the stored corner to the box is one call
-	 * (`calcPointDocCenter`), and what differs — the measurement — is the type's
-	 * alone. Hand that same measurement to the type's factory
-	 * (`createPointObjectFactory`), so where a new shape is placed and where a saved
-	 * one is measured, aligned and distributed cannot disagree.
-	 *
-	 * Every `geometry: "point"` type has to declare one; omitting it leaves the type
-	 * with no box at all, which is checked rather than guessed at
-	 * ({@link import("./isMissingBounds").isMissingBounds}) — a plugin's own
-	 * parse-check suite fails on it, and `diagnoseDoc` reports it against a document
-	 * already holding one.
+	 * How a new doc of this type is made: placed at a point, sized for the ghost, or
+	 * drawn between two points (see ObjectFactory). Omitted = the type cannot be
+	 * created from scratch — the doc ops refuse to add one and the canvas offers no
+	 * tool for it; documents may still hold it.
+	 */
+	factory?: ObjectFactory;
+
+	/**
+	 * Creation defaults of the shape (its `*_DOC_DEFAULTS`, minus `id`). Also where the
+	 * shape-style and body-slot text-style fallbacks are read from when a document sets
+	 * none (ObjectShapeStyleDefaultsRegistry / ObjectTextStyleDefaultsRegistry), and
+	 * the per-field defaults of the generated schema, which calls out fields differing
+	 * from the shared style defaults.
+	 */
+	defaults?: Omit<ObjectDoc, "id"> & Readonly<Record<string, unknown>>;
+
+	/**
+	 * The box a `geometry: "point"` type's doc implies, its doc storing the corner it
+	 * is drawn from and no size (see {@link ObjectDocBoundsCalculator}). Every point
+	 * type must declare one; other types normally leave it out, and a declaration
+	 * outranks the geometry's own rule whatever the geometry. Hand the same measurement to the factory
+	 * (`createPointObjectFactory`) so placing and measuring cannot disagree. A point
+	 * type missing it is caught by its plugin's parse-check suite and by `diagnoseDoc`
+	 * ({@link import("../rules/geometry/isMissingBounds").isMissingBounds}).
 	 */
 	bounds?: ObjectDocBoundsCalculator;
+
+	/**
+	 * The drawn silhouette, for a type whose outline is not the box its geometry
+	 * implies (see {@link ObjectDocOutlineCalculator}): where a connector end and a
+	 * connection anchor land on the canvas, and the stretch of each side an
+	 * automatic layout keeps its edge anchors on. Omitted = the bounding-box
+	 * rectangle, or the ellipse for a `geometry: "ellipse"` type.
+	 */
+	outline?: ObjectDocOutlineCalculator;
+
+	/**
+	 * The band the edge anchors are centered on and measured along (see
+	 * {@link ObjectDocAnchorRegionCalculator}). Omitted = the full bounding box.
+	 */
+	anchorRegion?: ObjectDocAnchorRegionCalculator;
 
 	/**
 	 * The connect point ids a doc of this type offers beyond the built-in four
@@ -72,33 +91,64 @@ export type ObjectDocDefinition = {
 	extraConnectPointIds?: (doc: ObjectDoc) => readonly string[];
 
 	/**
-	 * Where the type lays one text slot out, given a doc of it: the rectangle the
-	 * canvas places that slot in, answerable with no rendering layer present. A
-	 * declaration for any text form — the one `body` of a `"body"` / `"source"`
-	 * type, a cell or a band of a `"slots"` type — the headless counterpart of the
-	 * `"textSlot"` part kind's `region` on the canvas side, which the UI
-	 * definition builds from the same calculator wherever it can, so a headless
-	 * check (`@jiscribe/doc-tools`) and the canvas do not disagree about it.
+	 * Declared by a titled region other objects sit inside (a VPC, a subsystem
+	 * boundary). An automatic layout keeps the objects a doc of this type holds inside
+	 * it and sizes it to them, instead of moving it as one box among the others, and
+	 * keeps `titleHeight` px below the top edge clear for the title band. Answered per
+	 * doc, since a type may let a document size its band (the container's
+	 * `headerHeight`); the answer may exceed the box's height. Only a type whose
+	 * `geometry` is `"rect"` is resized that way; any other is moved whole. Omitted = a
+	 * doc of this type is a box like any other.
+	 */
+	layoutContainer?: (doc: ObjectDoc) => { titleHeight: number };
+
+	/**
+	 * Where the type lays one text slot out, given a doc of it. Read by the headless
+	 * checks (`diagnoseDoc` / `resolveContentBox`) and auto height; the canvas draws the text in the
+	 * `"textSlot"` part kind's `region`, and the shipped shapes pass the same
+	 * calculator to both.
 	 *
-	 * Today's readers ask for the body alone (the overflow check, the content box,
-	 * {@link import("./supportsAutoHeight").supportsAutoHeight}), and each gates on
-	 * `features.text` itself, so a `"slots"` type may leave this out until a
-	 * reader asks for its slots.
-	 *
-	 * `null` from the calculator means the box does not hold that slot (a label
-	 * drawn outside the outline); omitting the field means the type has not
-	 * declared one at all, which a checker reports rather than guessing at.
-	 * Declaring a rectangle is also what lets a document leave the type's
-	 * `height` out and have it follow the text
-	 * ({@link import("./supportsAutoHeight").supportsAutoHeight}), so a
-	 * `geometry: "rect"` type's declaration decides the shape of its schema too.
-	 * Every type holding a single body (`features.text: "body"` / `"source"`)
-	 * should declare one — {@link import("./ObjectDocTextRegion").calcFullBoxTextRegion}
-	 * for a plain box,
-	 * {@link import("./ObjectDocTextRegion").calcOutsideBoxTextRegion} for a label
-	 * drawn outside the outline.
+	 * Required of every `"body"` / `"source"` type, the parser refusing the
+	 * definition otherwise ({@link import("../rules/text/block/calcFullBoxTextRegion").calcFullBoxTextRegion}
+	 * for a plain box); optional for a `"slots"` type, which may place its slots on
+	 * its `"textSlot"` part kind instead; refused on a `"label"` / `"innerLabel"` type, whose caption
+	 * is placed on the canvas side.
 	 */
 	textRegion?: ObjectDocTextRegionCalculator;
+
+	/**
+	 * Draw-time text-style defaults of a `features.text: "slots"` or
+	 * `"pathLabel"` type: what each slot's typography falls back to where the
+	 * document sets none
+	 * (ObjectTextStyleDefaultsRegistry). Declared as `byTextSlot` for the slots the
+	 * type names (a map, or a function of the slot id), or as `everyTextSlot` by a
+	 * type whose slot set is not fixed (see {@link ObjectTextSlotStyleDefaults}).
+	 * A `"body"` / `"source"` / `"label"` / `"innerLabel"` type needs none, its one slot's defaults
+	 * being read off {@link defaults}. Resolved per read and never written back, so a
+	 * field the author omitted stays omitted in the saved document.
+	 */
+	textSlotStyleDefaults?: ObjectTextSlotStyleDefaults;
+
+	/**
+	 * Set to `false` by a `geometry: "rect"`, `"body"` type whose height is settled by
+	 * something other than its text (`container` is as tall as the children it
+	 * frames) — the one denial
+	 * {@link import("../rules/text/block/supportsAutoHeight").supportsAutoHeight} cannot derive from the
+	 * features. A type may only deny what its features imply, so there is no `true`;
+	 * a `"source"` type needs none, the features already ruling it out.
+	 */
+	autoHeight?: false;
+
+	/**
+	 * Room a derived height leaves above the text and again below it, in multiples
+	 * of the body slot's font size, outside the text box's own `TEXT_BOX_PADDING_Y`.
+	 * A finite number at or above 0; omitted, or any other value, means
+	 * `AUTO_HEIGHT_COMFORT_PADDING_EM`. Matters only for a type supporting auto
+	 * height ({@link import("../rules/text/block/supportsAutoHeight").supportsAutoHeight}), and there
+	 * only to an object leaving `height` out; a document never carries it. Ignored on the canvas by a type declaring its own
+	 * `contentResizer`.
+	 */
+	autoHeightPaddingEm?: number;
 
 	/**
 	 * Reports content the type places itself that its box is too small for (see
@@ -110,24 +160,6 @@ export type ObjectDocDefinition = {
 	 * {@link textRegion} to check.
 	 */
 	diagnoseOverflow?: ObjectDocOverflowDiagnoser;
-
-	/**
-	 * Set to `false` by a type whose box must not be sized from the text laid out
-	 * in its region, even though {@link textRegion} says it could — the one
-	 * declaration {@link import("./supportsAutoHeight").supportsAutoHeight} cannot
-	 * derive from the region, since neither reason is visible in a rectangle:
-	 *
-	 * - the height is settled by something other than the text (`container` is as
-	 *   tall as the children it frames; its region is only the title band)
-	 * - the body is not drawn by the shared text layout, so measuring it as
-	 *   wrapped plain text gives a height the shape is not drawn at (`markdown`
-	 *   renders its source)
-	 *
-	 * There is no `true`: a type may only ever deny what its region implies, never
-	 * claim what it does not — leaving this out is the normal case and lets the
-	 * region decide.
-	 */
-	autoHeight?: false;
 
 	/**
 	 * AI-facing description of the shape (1–3 sentences, English): what it draws,
@@ -142,27 +174,4 @@ export type ObjectDocDefinition = {
 	 * flowcharts"). Shorter than {@link description}: a noun phrase, no period.
 	 */
 	summary?: string;
-
-	/**
-	 * Creation defaults of the shape (its `*_DOC_DEFAULTS`, minus `id`). The doc
-	 * generator reads per-field defaults from here; fields that differ from the
-	 * shared style defaults are called out in the generated schema.
-	 */
-	defaults?: Omit<ObjectDoc, "id"> & Readonly<Record<string, unknown>>;
-
-	/**
-	 * Draw-time text-style defaults of a `features.text: "slots"` type: what each
-	 * slot's typography falls back to where the document sets none
-	 * (ObjectTextStyleDefaultsRegistry). Declared as `byTextSlot` for the slots the
-	 * type names (a map, or a function of the slot id), or as `everyTextSlot` by a
-	 * type whose slot set is not fixed (see
-	 * {@link ObjectTextSlotStyleDefaults}). Declared here because a keyed type's
-	 * styling has no flat doc field for {@link defaults} to carry it in; a
-	 * `"body"` type needs none, its single slot's defaults being read off
-	 * {@link defaults} instead.
-	 *
-	 * Resolved per read and never written back, so a field the author omitted
-	 * stays omitted in the saved document.
-	 */
-	textSlotStyleDefaults?: ObjectTextSlotStyleDefaults;
 };

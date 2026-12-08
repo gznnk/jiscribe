@@ -1,8 +1,8 @@
-import { PRECISION } from "@jiscribe/doc/model/objects/utils/precision";
+import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
 import { roundToDecimal } from "@jiscribe/geometry";
 import type { Point } from "@jiscribe/geometry";
 
-import { collectConnectorPoints } from "./calcConnectorBoundingBox";
+import { collectConnectorVertexPoints } from "./calcConnectorBoundingBox";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import {
 	isConnectorState,
@@ -44,7 +44,7 @@ export const reconcileConnectorVertices = (
 		if (!isConnectorState(object) || object.points.length === 0) {
 			continue;
 		}
-		const drawnPath = collectConnectorPoints(
+		const drawnPath = collectConnectorVertexPoints(
 			object,
 			state.objects,
 			registries.objectOutline,
@@ -80,7 +80,7 @@ export const reconcileConnectorVertices = (
 /**
  * reconcileConnectorVertices with the commit gate on top: runs only when this transition raised
  * `commitVersion` (the same test recordHistoryIfNeeded applies). Undo/redo restore snapshots
- * without raising it, and external sync bypasses this path entirely, so neither rewrites
+ * without raising it, and external sync is not settled at all, so neither rewrites
  * `points` — the doc stays untouched outside the user's own committed edits.
  *
  * @param state - The transition's resulting state

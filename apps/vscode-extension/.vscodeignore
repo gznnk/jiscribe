@@ -12,6 +12,8 @@ vitest.config.ts
 **/*.map
 tsconfig.json
 tsconfig.tsbuildinfo
+CLAUDE.md
+AGENTS.md
 .gitignore
 **/*.jis.json
 *.vsix

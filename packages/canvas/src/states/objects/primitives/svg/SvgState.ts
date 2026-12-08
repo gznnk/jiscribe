@@ -1,7 +1,7 @@
 import type {
 	SvgExtraDoc,
 	SvgFeatures,
-} from "@jiscribe/doc/model/objects/primitives/svg/SvgDoc";
+} from "@jiscribe/doc/model/objects/primitives/SvgDoc";
 
 import type { CreateObjectState } from "../../types/CreateObjectState";
 

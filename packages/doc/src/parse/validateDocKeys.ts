@@ -13,6 +13,7 @@ import {
 	TEXT_SLOT_KEYS,
 	isIntegerLikeTextSlotId,
 } from "../model/objects/types/text/TextSlot";
+import { isCaptionText } from "../model/objects/types/text/TextType";
 import { exhaustiveKeysOf } from "../model/objects/utils/exhaustiveKeys";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
 import { isSemanticError } from "../model/types/SemanticDiagnostic";
@@ -161,6 +162,9 @@ const collectConnectorKeyPaths = (o: Record<string, unknown>): KeyPath[] => [
 		collectEndpointKeyPaths(o[endpointKey], [endpointKey]),
 	),
 	...collectUnknownKeyPaths(o.label, CONNECTOR_LABEL_KEYS, ["label"]),
+	...(isObject(o.label)
+		? collectRunKeyPaths(o.label.text, ["label", "text"])
+		: []),
 ];
 
 /** Unknown names inside a poly geometry's vertices. */
@@ -229,7 +233,9 @@ export const validateDocKeys = (
 			.filter((key) => !declaration.knownKeys.has(key))
 			.map((key) => [key]),
 		...(features.geometry === "poly" ? collectPolyPointKeyPaths(o.points) : []),
-		...(features.text === "body" ? collectRunKeyPaths(o.text, ["text"]) : []),
+		...(features.text === "body" || isCaptionText(features.text)
+			? collectRunKeyPaths(o.text, ["text"])
+			: []),
 		...slots.keyPaths,
 		...(features.type === "connector" ? collectConnectorKeyPaths(o) : []),
 	];

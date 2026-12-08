@@ -1,9 +1,10 @@
+import { calcFullBoxTextRegion } from "@jiscribe/doc/rules/text/block/calcFullBoxTextRegion";
 import { describe, expect, it } from "vitest";
 
 import { defineObject } from "../../../plugin/ObjectTypeDefinition";
 import type { ObjectTypeDefinition } from "../../../plugin/ObjectTypeDefinition";
+import { TEXT_SLOT_PART_KIND } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectPartKindDefinition } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
-import { TEXT_SLOT_PART_KIND } from "../../selection/partKinds/textSlotPartKind";
 import { applyObjectDefinition } from "../applyObjectDefinition";
 import { createTestRegistries } from "../createCanvasRegistries";
 
@@ -16,6 +17,7 @@ const buildFakeDefinition = (
 	defineObject({
 		features: { type, geometry: "rect", ...(text ? { text } : {}) },
 		validateDoc: () => [],
+		...(text === "body" ? { textRegion: calcFullBoxTextRegion } : {}),
 		mapper: {
 			toDoc: (state) => ({ id: state.id, type }),
 			toState: (doc) => ({ id: doc.id, type }),
@@ -98,6 +100,33 @@ describe("applyObjectDefinition: partKinds", () => {
 		expect(
 			registries.objectPartKind.get("marker", TEXT_SLOT_PART_KIND),
 		).toBeUndefined();
+	});
+
+	it("gives the connector's path label the label's own kind, beside its vertex", () => {
+		const registries = createTestRegistries();
+		const labelKind = registries.objectPartKind.get(
+			"connector",
+			TEXT_SLOT_PART_KIND,
+		);
+
+		expect(labelKind?.place).toBeDefined();
+		expect(labelKind?.region).toBeUndefined();
+		expect(registries.objectPartKind.get("connector", "vertex")).toBeDefined();
+	});
+
+	it("refuses a path label on a type other than the connector", () => {
+		expect(() =>
+			applyObjectDefinition(
+				createTestRegistries(),
+				"arc",
+				defineObject({
+					...buildFakeDefinition("arc", undefined),
+					features: { type: "arc", geometry: "poly", text: "pathLabel" },
+				}),
+			),
+		).toThrow(
+			'ObjectTypeDefinition "arc": features.text "pathLabel" is the connector\'s alone, its label being placed along the connector\'s routed path',
+		);
 	});
 
 	it("keeps the kinds a slots type declares alongside the automatic one", () => {

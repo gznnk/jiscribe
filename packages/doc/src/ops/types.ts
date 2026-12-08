@@ -1,6 +1,6 @@
 import { isSingleBodyText } from "../model/objects/types/text/TextType";
+import type { DocDefinitions } from "../plugin/DocDefinitions";
 import type { ObjectDocDefinition } from "../plugin/ObjectDocDefinition";
-import type { DocDefinitions } from "./utils/objectGeometry";
 
 /** What one object type can be asked to do, read off its definition's `features`. */
 export type ObjectTypeSummary = {

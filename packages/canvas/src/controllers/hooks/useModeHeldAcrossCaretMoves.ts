@@ -10,7 +10,7 @@ import type { CanvasMode } from "../CanvasTypes";
  * layout cache keyed on them, which a caret move must not pay for.
  *
  * @param mode - The state's `mode`
- * @returns `mode` itself whenever a session opens, closes, changes kind or its draft text is replaced, and whenever no session is open; otherwise the one returned last time, whose draft `selection` may lag the caret — read that off the state, not off this
+ * @returns `mode` itself whenever a session opens, closes, its draft text is replaced or its slot fields written alongside the text change, and whenever no session is open; otherwise the one returned last time, whose draft `selection` may lag the caret — read that off the state, not off this
  */
 export const useModeHeldAcrossCaretMoves = (mode: CanvasMode): CanvasMode => {
 	const heldRef = useRef(mode);
@@ -18,8 +18,8 @@ export const useModeHeldAcrossCaretMoves = (mode: CanvasMode): CanvasMode => {
 	const isSameDraft =
 		held.kind === "textEdit" &&
 		mode.kind === "textEdit" &&
-		held.draft.kind === mode.draft.kind &&
-		held.draft.text === mode.draft.text;
+		held.draft.text === mode.draft.text &&
+		held.draft.slotFieldsAlongsideText === mode.draft.slotFieldsAlongsideText;
 	// Held during render rather than in an effect: the memos reading it run in the
 	// same render.
 	if (!isSameDraft) {

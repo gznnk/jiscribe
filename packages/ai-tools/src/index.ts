@@ -7,7 +7,7 @@ export type { CanvasApiRef } from "./canvasApiRef";
 export {
 	type AiAddObjectParams,
 	type AiAlignEdge,
-	type AiArrowType,
+	type AiLayoutDirection,
 	type AiCanvasOp,
 	type AiCanvasOpOutcome,
 	type AiConnectEntry,
@@ -16,19 +16,17 @@ export {
 	type AiFitTarget,
 	type AiHandleOp,
 	type AiHeightMode,
-	type AiInlineTextStyleParams,
 	type AiNewObject,
 	type AiObjectFilter,
 	type AiPoint,
 	type AiRect,
 	type AiRegionArgs,
-	type AiRouting,
+	type AiResizeObjectEntry,
 	type AiSetPointsEntry,
 	type AiSetPositionEntry,
 	type AiSetTextEntry,
 	type AiSetTextStyleEntry,
 	type AiStyle,
-	type AiTextLayout,
 	type AiViewOpen,
 	type AiViewPadding,
 	type AiViewScroll,
@@ -37,7 +35,6 @@ export {
 	isAiDocOp,
 	MAX_DESCRIBE_CHARS,
 	MAX_SUMMARY_CHARS,
-	MAX_SVG_CHARS,
 } from "./canvasOps";
 export { type CanvasToolArgs, type CanvasToolDescriptor } from "./canvasTools";
 export { type CanvasToolSet, createCanvasToolSet } from "./canvasToolSet";

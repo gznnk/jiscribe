@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { createObjectPartKindRegistry } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
-import { createTestRegistries } from "../../../../registries/createCanvasRegistries";
 import {
-	createTextSlotPartKindDefinition,
+	createObjectPartKindRegistry,
 	TEXT_SLOT_PART_KIND,
-} from "../../../../selection/partKinds/textSlotPartKind";
+} from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import { createTestRegistries } from "../../../../registries/createCanvasRegistries";
+import { vertexPartSelection } from "../../../../selection/__tests__/support/vertexPartSelection";
+import { createTextSlotPartKindDefinition } from "../../../../selection/partKinds/textSlotPartKind";
 import {
+	connectorOf,
 	contextOf,
 	rectOf,
 	slotPickOf,
@@ -87,6 +89,43 @@ describe("resolveTextSlotIds", () => {
 	it("throws on a pick of a kind the type does not register", () => {
 		const pick = { kind: "cell", ranges: [{ anchorId: "0", focusId: "0" }] };
 		expect(() => resolveTextSlotIds(keyedRect(), pick, ctx)).toThrow(/"cell"/);
+	});
+
+	it("throws when every slot is asked for and the type registers no textSlot kind", () => {
+		const bare = contextOf({ objectPartKind: createObjectPartKindRegistry() });
+		expect(() => resolveTextSlotIds(keyedRect(), null, bare)).toThrow(
+			'resolveTextSlotIds: "rect" holds text but has no "textSlot" part kind with a list registered',
+		);
+	});
+
+	it("reaches the slots the textSlot kind lists, not every key, with nothing picked or a vertex picked", () => {
+		const listing = createObjectPartKindRegistry();
+		listing.register("rect", [
+			{ ...createTextSlotPartKindDefinition(), list: () => ["attributes"] },
+			{ kind: "handle", has: () => true },
+		]);
+		const listingCtx = contextOf({ objectPartKind: listing });
+		const handlePick = {
+			kind: "handle",
+			ranges: [{ anchorId: "0", focusId: "0" }],
+		};
+		expect(resolveTextSlotIds(keyedRect(), null, listingCtx)).toEqual([
+			"attributes",
+		]);
+		expect(resolveTextSlotIds(keyedRect(), handlePick, listingCtx)).toEqual([
+			"attributes",
+		]);
+	});
+
+	it("reaches nothing on a connector whose label is empty, picked whole or at a vertex", () => {
+		const { objectPartKind: applied } = createTestRegistries();
+		const ctxApplied = contextOf({ objectPartKind: applied });
+		const emptyLabel = connectorOf("c", { text: { label: { text: "" } } });
+		const vertexPick = vertexPartSelection(0);
+		expect(resolveTextSlotIds(emptyLabel, null, ctxApplied)).toEqual([]);
+		expect(resolveTextSlotIds(emptyLabel, vertexPick, ctxApplied)).toEqual([]);
+		const labelled = connectorOf("c", { text: { label: { text: "Yes" } } });
+		expect(resolveTextSlotIds(labelled, null, ctxApplied)).toEqual(["label"]);
 	});
 
 	it("resolves a rect's body pick through the textSlot kind applyObjectDefinition registers", () => {

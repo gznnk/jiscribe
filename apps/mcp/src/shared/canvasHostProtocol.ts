@@ -8,10 +8,18 @@
 //    and saves. A one-way notification is enough here, except for the flush before
 //    the host moves to another file, which has to be waited on.
 // 2. Operations that need a mounted canvas (capture, camera, selection,
-//    measurement). The file holds no answer, so there is nothing for it but to ask
-//    the viewer, which makes it a round trip under a requestId.
+//    measurement, and export_image's file export). The file holds no answer, so
+//    there is nothing for it but to ask the viewer, which makes it a round trip
+//    under a requestId.
 
 import type { AiHandleOp } from "@jiscribe/ai-tools";
+import type { TextSlotMeasurement } from "@jiscribe/canvas";
+
+import {
+	isCanvasMergeConflict,
+	type CanvasMergeConflict,
+	type DroppedCanvasEdits,
+} from "./canvasMergeConflict";
 
 /**
  * The query naming a viewer that nobody can see (the AI's eye). The host puts it
@@ -29,6 +37,56 @@ export const HEADLESS_VIEWER_QUERY = "headless=1";
  */
 export const isHeadlessViewerSearch = (search: string): boolean =>
 	search.replace(/^\?/, "").split("&").includes(HEADLESS_VIEWER_QUERY);
+
+/**
+ * How long the viewer holds a handleOpRequest for the revision it names to be
+ * drawn before it answers with an error. What holds it up is a person's gesture,
+ * which the file waits behind. A host asking with a timeout of its own has to
+ * leave room past this for the op itself: the 15 s default does, and
+ * diagnose_canvas's measurements add a margin of their own
+ * (DIAGNOSE_MEASURE_TIMEOUT_MS in server.ts)
+ */
+export const DRAWN_REVISION_WAIT_MS = 5_000;
+
+/**
+ * The longest edge (px) of a PNG export_image writes; the viewer scales a larger
+ * one down to it, and the tool's description names it
+ */
+export const MAX_EXPORT_PIXEL_SIZE = 8192;
+
+/**
+ * The most conflicts an editsDropped frame may name. The viewer sends `"all"` in
+ * place of a longer list, and the host refuses a frame naming more
+ */
+export const MAX_DROPPED_EDITS = 500;
+
+/** The longest id or field key an editsDropped frame may name, in characters */
+const MAX_DROPPED_EDIT_NAME_CHARS = 1_000;
+
+/**
+ * export_image's request: the canvas drawn to an image for a file. It is this
+ * server's own, so it rides the handleOp round trip without being an AiHandleOp
+ */
+export type ExportImageOp = {
+	kind: "exportImage";
+	/**
+	 * The objects whose extent is exported, with the document's margin around
+	 * what they draw; omitted exports the whole drawing
+	 */
+	ids?: readonly string[];
+	/** Whether only the objects ids names are drawn (capture_canvas's isolate); only with ids */
+	isolate?: boolean;
+} & (
+	| {
+			format: "png";
+			/** Pixels per world unit, before the cap on the long edge */
+			scale: number;
+	  }
+	| { format: "svg" }
+);
+
+/** What a handleOpRequest can ask the viewer to run */
+export type ViewerOp = AiHandleOp | ExportImageOp;
 
 /** Server to viewer */
 export type CanvasHostServerMessage =
@@ -54,7 +112,7 @@ export type CanvasHostServerMessage =
 	| {
 			type: "handleOpRequest";
 			requestId: string;
-			op: AiHandleOp;
+			op: ViewerOp;
 			/**
 			 * The revision of the last doc frame the host sent, which the window is to
 			 * have drawn before it runs the op. Left out when the host has no file text
@@ -88,10 +146,79 @@ export type CanvasHostClientMessage =
 			text: string;
 			/** The PNG (base64, no data-URL prefix), present only for capture_canvas */
 			imagePngBase64?: string;
+			/**
+			 * The exported file's bytes (base64), present only for a successful
+			 * exportImage; the format is the one the request named
+			 */
+			exportedImageBase64?: string;
+			/**
+			 * The numbers behind a successful measureText's text, which
+			 * diagnose_canvas turns into a finding. A tab too old to send it leaves it
+			 * out
+			 */
+			textMeasurement?: TextSlotMeasurement;
+	  }
+	// A person's edits a merge dropped on the file named, the file having changed
+	// the same things another way. Sent once per merge that dropped any; nothing
+	// is sent back
+	| {
+			type: "editsDropped";
+			relPath: string;
+			dropped: DroppedCanvasEdits;
 	  };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null;
+
+const isFiniteNumber = (value: unknown): value is number =>
+	typeof value === "number" && Number.isFinite(value);
+
+/** Whether a value is a width and height, both finite numbers */
+const isFiniteSize = (value: unknown): boolean =>
+	isRecord(value) &&
+	isFiniteNumber(value.width) &&
+	isFiniteNumber(value.height);
+
+/**
+ * Whether a value has the shape of a TextSlotMeasurement, field by field. It
+ * arrives over the network and its numbers are written into a diagnosis, so a
+ * NaN or a string in their place is refused rather than passed on
+ */
+const isTextSlotMeasurement = (value: unknown): boolean =>
+	isRecord(value) &&
+	typeof value.textSlotId === "string" &&
+	isRecord(value.bounds) &&
+	isFiniteNumber(value.bounds.x) &&
+	isFiniteNumber(value.bounds.y) &&
+	isFiniteSize(value.bounds) &&
+	isFiniteSize(value.textSize) &&
+	isFiniteSize(value.regionSize) &&
+	(value.lineCount === null || isFiniteNumber(value.lineCount)) &&
+	typeof value.isOverflowing === "boolean";
+
+/** The id or field key a conflict names; null for the top level's order */
+const readConflictName = (conflict: CanvasMergeConflict): string | null =>
+	conflict.kind === "field" ? conflict.key : conflict.id;
+
+/**
+ * Whether an editsDropped frame's `dropped` is `"all"`, or 1 to MAX_DROPPED_EDITS
+ * conflicts each naming at most MAX_DROPPED_EDIT_NAME_CHARS characters
+ */
+const isDroppedCanvasEdits = (value: unknown): value is DroppedCanvasEdits => {
+	if (value === "all") {
+		return true;
+	}
+	return (
+		Array.isArray(value) &&
+		value.length >= 1 &&
+		value.length <= MAX_DROPPED_EDITS &&
+		value.every(
+			(element) =>
+				isCanvasMergeConflict(element) &&
+				(readConflictName(element)?.length ?? 0) <= MAX_DROPPED_EDIT_NAME_CHARS,
+		)
+	);
+};
 
 /**
  * Checks whether a received frame has the shape of a message from the viewer. The
@@ -116,7 +243,15 @@ export function isCanvasHostClientMessage(
 				typeof value.ok === "boolean" &&
 				typeof value.text === "string" &&
 				(value.imagePngBase64 === undefined ||
-					typeof value.imagePngBase64 === "string")
+					typeof value.imagePngBase64 === "string") &&
+				(value.exportedImageBase64 === undefined ||
+					typeof value.exportedImageBase64 === "string") &&
+				(value.textMeasurement === undefined ||
+					isTextSlotMeasurement(value.textMeasurement))
+			);
+		case "editsDropped":
+			return (
+				typeof value.relPath === "string" && isDroppedCanvasEdits(value.dropped)
 			);
 		default:
 			return false;

@@ -9,13 +9,14 @@ import {
 	twoRects,
 } from "./support/docFixtures";
 import {
+	captionedDefinition,
 	cardDefinition,
 	cellGridDefinition,
 	sourceBodyDefinition,
 } from "./support/pluginFixtures";
+import { createFrameObjectFactory } from "../../definitions/factories/createFrameObjectFactory";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
-import { createFrameObjectFactory } from "../../model/objects/utils/createFrameObjectFactory";
 import { createDocOps } from "../createDocOps";
 import { DocOperationError, TextKeptInOwnFieldsError } from "../errors";
 
@@ -29,6 +30,26 @@ describe("setText", () => {
 		expect(readObject(doc, "rect-1").text).toBe("yes (2FA off)");
 		expectValid(doc);
 	});
+
+	// An empty body is spelled as no `text` at all, as the canvas saves it
+	// (mapTextStateToDoc); a styled body emptied leaves runs holding no character.
+	it.each([
+		["plain", "kept"],
+		["styled", [{ text: "kept", bold: true }]],
+	])(
+		"drops the text field of a %s body set to empty, keeping the body's typography",
+		(_label, body) => {
+			const doc = emptyDoc();
+			docOps.addObject(doc, "rect", { x: 0, y: 0, fontSize: 20 });
+			readObject(doc, "rect-1").text = body;
+
+			docOps.setTexts(doc, [{ id: "rect-1", text: "" }]);
+
+			expect("text" in readObject(doc, "rect-1")).toBe(false);
+			expect(readObject(doc, "rect-1").fontSize).toBe(20);
+			expectValid(doc);
+		},
+	);
 
 	it("labels a connector, and drops the label when set to empty", () => {
 		const doc = twoConnectedRects();
@@ -47,7 +68,7 @@ describe("setText", () => {
 		const doc = emptyDoc();
 		docOps.addObject(doc, "rect", { x: 0, y: 0 });
 		docOps.addObject(doc, "rect", { x: 200, y: 0 });
-		const groupId = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
 
 		expect(() => docOps.setText(doc, groupId, "nope")).toThrow(
 			DocOperationError,
@@ -119,16 +140,76 @@ describe("setText", () => {
 		expect(readObject(doc, "rect-1").text).toBe("Payment failed");
 	});
 
-	it("refuses a connector, whose label is styled as a whole", () => {
+	it("styles a stretch of a connector's label in runs", () => {
 		const doc = twoConnectedRects();
 		docOps.setText(doc, "connector-1", "on failure");
+
+		docOps.setInlineTextStyle(doc, "connector-1", {
+			match: "failure",
+			fontWeight: "bold",
+			slot: "label",
+		});
+
+		expect(readObject(doc, "connector-1").label).toEqual({
+			text: [{ text: "on " }, { text: "failure", fontWeight: "bold" }],
+		});
+		expectValid(doc);
+	});
+
+	it("refuses a connector carrying no label as such, not as a missing stretch", () => {
+		const doc = twoConnectedRects();
+		readObject(doc, "connector-1").label = { text: [{ text: "" }] };
 
 		expect(() =>
 			docOps.setInlineTextStyle(doc, "connector-1", {
 				match: "failure",
 				fontWeight: "bold",
 			}),
-		).toThrow(DocOperationError);
+		).toThrow(
+			"connector-1 is a connector carrying no label, so there is no text to style: give it one with setText first",
+		);
+	});
+
+	it("refuses a slot other than the label on a connector, in every text op", () => {
+		const doc = twoConnectedRects();
+		docOps.setText(doc, "connector-1", "on failure");
+		const message = (action: string) =>
+			`connector-1 is a connector, whose only text is its label: omit slot or pass "label" to ${action} it`;
+
+		expect(() =>
+			docOps.setInlineTextStyle(doc, "connector-1", {
+				match: "failure",
+				fontWeight: "bold",
+				slot: "body",
+			}),
+		).toThrow(message("style"));
+		expect(() => docOps.setText(doc, "connector-1", "x", "body")).toThrow(
+			message("write"),
+		);
+		expect(() =>
+			docOps.setTexts(doc, [{ id: "connector-1", text: "x", slot: "body" }]),
+		).toThrow(message("write"));
+		expect(() => docOps.getText(doc, "connector-1", "body")).toThrow(
+			message("read"),
+		);
+		expect(readObject(doc, "connector-1").label).toEqual({
+			text: "on failure",
+		});
+	});
+
+	it("keeps the styling of the characters a rewrite of a connector's label leaves in place", () => {
+		const doc = twoConnectedRects();
+		readObject(doc, "connector-1").label = {
+			text: [{ text: "on " }, { text: "failure", fontWeight: "bold" }],
+			position: 0.25,
+		};
+
+		docOps.setText(doc, "connector-1", "on failure!", "label");
+
+		expect(readObject(doc, "connector-1").label).toEqual({
+			text: [{ text: "on " }, { text: "failure!", fontWeight: "bold" }],
+			position: 0.25,
+		});
 	});
 
 	it("keeps the styling of the characters a rewrite leaves in place", () => {
@@ -144,6 +225,27 @@ describe("setText", () => {
 			{ text: " (2FA off)", fontWeight: "bold" },
 		]);
 		expectValid(doc);
+	});
+
+	it("keeps the styling of a caption's characters a rewrite leaves in place", () => {
+		const captionOps = createDocOps({
+			plugins: [
+				{ id: "caption-plugin", objects: { captioned: captionedDefinition } },
+			],
+		});
+		const doc = emptyDoc();
+		captionOps.addObject(doc, "captioned", { x: 0, y: 0 });
+		readObject(doc, "captioned-1").text = [
+			{ text: "Web" },
+			{ text: " (old)", fontWeight: "bold" },
+		];
+
+		captionOps.setText(doc, "captioned-1", "Web (new)");
+
+		expect(readObject(doc, "captioned-1").text).toEqual([
+			{ text: "Web" },
+			{ text: " (new)", fontWeight: "bold" },
+		]);
 	});
 });
 
@@ -344,6 +446,11 @@ describe("getText", () => {
 
 		docOps.setText(doc, "connector-1", "on failure");
 		expect(docOps.getText(doc, "connector-1")).toBe("on failure");
+
+		readObject(doc, "connector-1").label = {
+			text: [{ text: "on " }, { text: "failure", fontWeight: "bold" }],
+		};
+		expect(docOps.getText(doc, "connector-1", "label")).toBe("on failure");
 	});
 
 	it("reads a named slot, rows joined one per line", () => {
@@ -370,7 +477,7 @@ describe("getText", () => {
 
 	it("refuses a type that holds no text", () => {
 		const doc = twoRects();
-		const groupId = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
+		const { groupId } = docOps.groupObjects(doc, ["rect-1", "rect-2"]);
 
 		expect(() => docOps.getText(doc, groupId)).toThrow(DocOperationError);
 	});
