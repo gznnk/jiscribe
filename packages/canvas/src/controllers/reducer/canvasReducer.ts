@@ -111,11 +111,9 @@ const settled = (
  * a case hands back to be settled (see CanvasTransition).
  *
  * @param registries - The canvas's registry bundle
- * @param settle - The settling every transition goes through; settleTransition
- *   unless a test counts the calls
  */
 export const createCanvasReducer =
-	(registries: CanvasRegistries, settle = settleTransition) =>
+	(registries: CanvasRegistries) =>
 	(
 		state: CanvasControllerState,
 		action: CanvasAction,
@@ -127,7 +125,7 @@ export const createCanvasReducer =
 			case "unsettled":
 				return transition.state;
 			case "settled": {
-				const settledState = settle(
+				const settledState = settleTransition(
 					transition.result,
 					transition.previousState ?? state,
 					registries,
