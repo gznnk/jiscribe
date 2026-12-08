@@ -54,6 +54,8 @@ const CONTROLLER_LAYERS = [
 	"behaviors",
 	"commands",
 	"gestures",
+	// Just below reducer, the one layer that runs the settling.
+	"settle",
 	"reducer",
 	"hooks",
 	"handles",
