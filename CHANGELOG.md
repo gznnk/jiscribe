@@ -13,6 +13,16 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ## [Unreleased]
 
+### Fixed
+
+- **A shape sized from its text no longer stalls on a styled paragraph.** Where
+  the text region narrows as the box grows (`stadium`, `delay`,
+  `multiDocument`, `note`), a text with any run setting its own size, family,
+  weight or style was laid out once for every pixel of height tried: a
+  900-character paragraph with styled runs took 8 to 18 seconds to derive one
+  height, and now takes about 0.1. Plain text in those four types derives two to
+  three times faster as well. The heights derived are unchanged.
+
 ## [0.13.0] - 2026-12-08
 
 ### Security

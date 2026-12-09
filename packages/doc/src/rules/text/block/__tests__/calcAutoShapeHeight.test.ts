@@ -213,9 +213,10 @@ describe("calcAutoShapeHeight", () => {
 
 	it("finds a band of fitting heights lying wholly between two of the climb's probes", () => {
 		// A delay-like cap that keeps eating width as the box grows: the text fits
-		// only over a band of heights, and the fixture places that band strictly
-		// inside the (256, 512) probe gap — the doubling alone never sees it, and
-		// the rescue beside the closest probe is what answers.
+		// over a band of heights, and the fixture places that band strictly inside
+		// the (256, 512) probe gap. The cap leaves a box tall enough holding the
+		// text a character per line, so the climb does bracket a ceiling far above
+		// the band, and the walk below that ceiling is what answers.
 		const width = 400;
 		const text = "a".repeat(740);
 		const shrinkingBox: ObjectDocTextRegionCalculator = (doc) => ({
@@ -228,8 +229,8 @@ describe("calcAutoShapeHeight", () => {
 			heightOfTextAt(shapeHeight, text, shrinkingBox, width) +
 				COMFORT_PADDING <=
 			shapeHeight - VERTICAL_PADDING;
-		// The regression's precondition: both probes around the band fail, so the
-		// old search would have exhausted its climb and answered null.
+		// The precondition: both probes around the band fail, so the bisection
+		// alone never lands in it.
 		expect(fitsMirror(256)).toBe(false);
 		expect(fitsMirror(512)).toBe(false);
 
@@ -238,6 +239,59 @@ describe("calcAutoShapeHeight", () => {
 			text,
 			FALLBACK_FONT,
 			shrinkingBox,
+			undefined,
+			AUTO_HEIGHT_COMFORT_PADDING_EM,
+		);
+
+		expect(height).not.toBeNull();
+		expect(fitsMirror(height!)).toBe(true);
+		expect(fitsMirror(height! - 1)).toBe(false);
+	});
+
+	it("rescues such a band where no probe of the climb fits, for a text of differing runs", () => {
+		// The same cap, on a region that closes once the cap has taken the whole
+		// width: without that a box tall enough holds the text a character per
+		// line, the climb brackets it and the walk finds the band on its own.
+		const width = 400;
+		// The second family is what makes the runs differ under the estimate:
+		// every line it reaches is a pixel taller.
+		const runs = [
+			{ text: "a".repeat(440) },
+			{ text: "a".repeat(200), fontFamily: "Noto Serif JP" },
+			{ text: "a".repeat(100) },
+		];
+		const closingBox: ObjectDocTextRegionCalculator = (doc) => {
+			const regionWidth = Math.max(0, doc.width - doc.height / 2);
+			return {
+				x: -doc.width / 2,
+				y: -doc.height / 2,
+				width: regionWidth,
+				height: regionWidth === 0 ? 0 : doc.height,
+			};
+		};
+		const fitsMirror = (shapeHeight: number): boolean => {
+			const box = calcTextContentBox(
+				closingBox({ width, height: shapeHeight }, "body") as Rect,
+			);
+			const textHeight = layoutVisualLines(
+				runs,
+				FALLBACK_FONT,
+				box.width,
+			).reduce((total, line) => total + line.height, 0);
+			return textHeight + COMFORT_PADDING <= box.height;
+		};
+		// Every probe of the climb fails, the last one at the search's cap
+		// (MAX_AUTO_SHAPE_HEIGHT) included, so only the rescue can answer.
+		for (let probe = 1; probe < 1_000_000; probe *= 2) {
+			expect(fitsMirror(probe), `probe ${probe}`).toBe(false);
+		}
+		expect(fitsMirror(1_000_000)).toBe(false);
+
+		const height = calcAutoShapeHeight(
+			{ width, height: 0 },
+			runs,
+			FALLBACK_FONT,
+			closingBox,
 			undefined,
 			AUTO_HEIGHT_COMFORT_PADDING_EM,
 		);
@@ -433,5 +487,66 @@ describe("calcAutoShapeHeight sharing one layout between heights", () => {
 
 		expect(regionCalls).toBeGreaterThan(1);
 		expect(layoutPasses).toBe(1);
+	});
+
+	/** Stadium-like: the caps take the height off the width, so every height wraps at a width of its own. */
+	const narrowingRegion: ObjectDocTextRegionCalculator = ({
+		width,
+		height,
+	}) => ({
+		x: -width / 2,
+		y: -height / 2,
+		width: Math.max(0, width - height),
+		height,
+	});
+
+	const WRAPPING_WORDS =
+		"aaaa bbbb cccc dddd eeee ffff gggg hhhh iiii jjjj ".repeat(8);
+
+	it("climbs on fewer layouts than probes where the region narrows as the box grows", () => {
+		layoutPasses = 0;
+
+		const height = calcAutoShapeHeight(
+			{ width: 600, height: 0 },
+			WRAPPING_WORDS,
+			FALLBACK_FONT,
+			narrowingRegion,
+			undefined,
+			AUTO_HEIGHT_COMFORT_PADDING_EM,
+		);
+
+		// The doubling tries 1, 2, 4, … up to the first power of two that fits,
+		// each at a width of its own.
+		const climbProbes = Math.ceil(Math.log2(height!)) + 1;
+		expect(climbProbes).toBeGreaterThan(4);
+		expect(layoutPasses).toBeLessThan(climbProbes);
+	});
+
+	it("does not lay a text of differing runs out once per height walked", () => {
+		layoutPasses = 0;
+		const runs = [
+			{ text: "aaaa bbbb cccc " },
+			{ text: "dddd eeee ", fontWeight: "bold" as const },
+			{ text: "ffff gggg hhhh " },
+			{ text: "iiii", fontSize: 14 },
+			{ text: " jjjj " },
+			// Below the body size, which leaves every line box as tall as it was.
+			{ text: "kkkk ", fontSize: 7 },
+			{ text: WRAPPING_WORDS },
+		];
+
+		const height = calcAutoShapeHeight(
+			{ width: 600, height: 0 },
+			runs,
+			FALLBACK_FONT,
+			narrowingRegion,
+			undefined,
+			AUTO_HEIGHT_COMFORT_PADDING_EM,
+		);
+
+		// One measurer per run per pass. Every height below the answer wraps at
+		// its own width, so a pass per height walked would be `height` of them.
+		expect(height).toBeGreaterThan(100);
+		expect(layoutPasses / runs.length).toBeLessThan(height! / 4);
 	});
 });
