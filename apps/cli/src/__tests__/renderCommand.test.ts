@@ -156,11 +156,9 @@ describe.skipIf(!isHarnessBuilt)("render in a browser", () => {
 		expect(height % 2).toBe(0);
 		expect(width).toBeGreaterThan(400);
 		expect(height).toBeGreaterThan(100);
-		// The .jis.json is embedded, so the image reopens for editing.
-		expect(png.includes(Buffer.from("jiscribe"))).toBe(true);
 	}, 120_000);
 
-	it("draws the same document to an SVG carrying its source", async (ctx) => {
+	it("draws the same document to an SVG", async (ctx) => {
 		const output = join(workDir, "fitting.svg");
 		const { code, stderr } = await capture(() =>
 			runRenderCommand([fixture("fitting.jis.json"), "-o", output]),
@@ -173,7 +171,6 @@ describe.skipIf(!isHarnessBuilt)("render in a browser", () => {
 		const svg = readFileSync(output, "utf8");
 		expect(svg).toMatch(/^<\?xml version="1\.0"/);
 		expect(svg).toMatch(/<svg width="\d+" height="\d+" viewBox=/);
-		expect(svg).toContain("jiscribe:source");
 	}, 120_000);
 
 	describe("the document the image carries", () => {
@@ -187,7 +184,7 @@ describe.skipIf(!isHarnessBuilt)("render in a browser", () => {
 			{ timeout: 120_000 },
 			async (extension, ctx) => {
 				const output = join(workDir, `source.jis.${extension}`);
-				const { code, stderr } = await capture(() =>
+				const { code, stdout, stderr } = await capture(() =>
 					runRenderCommand([
 						fixture("fitting.jis.json"),
 						"-o",
@@ -201,29 +198,26 @@ describe.skipIf(!isHarnessBuilt)("render in a browser", () => {
 					return;
 				}
 				expect(code).toBe(0);
+				expect(stdout).toMatch(/^rendered .*, document embedded$/m);
 				expect(fittingDocJson).not.toContain("background");
 				expect(readDocText(output)).toBe(fittingDocJson);
 			},
 		);
 
 		it.for(["png", "svg"])(
-			"is left out under --no-source (%s)",
+			"is left out of an output not named .jis.%s",
 			{ timeout: 120_000 },
 			async (extension, ctx) => {
-				const output = join(workDir, `no-source.${extension}`);
-				const { code, stderr } = await capture(() =>
-					runRenderCommand([
-						fixture("fitting.jis.json"),
-						"-o",
-						output,
-						"--no-source",
-					]),
+				const output = join(workDir, `plain.${extension}`);
+				const { code, stdout, stderr } = await capture(() =>
+					runRenderCommand([fixture("fitting.jis.json"), "-o", output]),
 				);
 				if (code === 1 && /needs a Chromium-based browser/.test(stderr)) {
 					ctx.skip();
 					return;
 				}
 				expect(code).toBe(0);
+				expect(stdout).not.toMatch(/document embedded/);
 				expect(() => readDocText(output)).toThrow(
 					/no jiscribe document is embedded/,
 				);

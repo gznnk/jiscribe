@@ -19,6 +19,7 @@ export {
 	diagnoseImageSources,
 	ensureCanvasFile,
 	IntroducedDiagnosticsError,
+	isCanvasImageName,
 	realpathDeepestExisting,
 	serializeCanvasFile,
 	toCanvasFilePath,

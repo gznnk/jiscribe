@@ -6,7 +6,11 @@
 import { realpath, stat } from "node:fs/promises";
 import path from "node:path";
 
-import { CanvasFileError, realpathDeepestExisting } from "./canvasStore";
+import {
+	CanvasFileError,
+	isCanvasImageName,
+	realpathDeepestExisting,
+} from "./canvasStore";
 import {
 	resolveWorkspacePathReal,
 	WorkspacePathError,
@@ -22,12 +26,6 @@ const FORMATS_BY_EXTENSION: Readonly<Record<string, ExportImageFormat>> = {
 };
 
 /**
- * The names an editable diagram saved as an image takes. Written over with a
- * plain export, the `.jis` source it carries would be gone
- */
-const CANVAS_IMAGE_NAME_PATTERN = /\.jis\.(?:png|svg)$/i;
-
-/**
  * Reads the format off an output path's extension.
  *
  * @param outputPath The path as the tool was given it; case does not matter
@@ -37,15 +35,6 @@ export const readExportImageFormat = (
 	outputPath: string,
 ): ExportImageFormat | null =>
 	FORMATS_BY_EXTENSION[path.extname(outputPath).toLowerCase()] ?? null;
-
-/**
- * Whether an output path is named as a `.jis.png` / `.jis.svg`, which
- * export_image refuses whether or not the file exists.
- *
- * @param outputPath The path as the tool was given it; case does not matter
- */
-export const isCanvasImageName = (outputPath: string): boolean =>
-	CANVAS_IMAGE_NAME_PATTERN.test(outputPath);
 
 /**
  * Resolves export_image's output to the path to write, refusing one outside the

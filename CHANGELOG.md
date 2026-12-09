@@ -22,11 +22,15 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   again in place. `jiscribe extract <image> -o <out.jis.json>` writes the
   embedded document out as a canvas file for `op` to edit. An image carrying no
   document is an error, where it used to be reported as a JSON syntax error.
-- **CLI: `render --no-source`** leaves the document out of the image. `render`
-  has always embedded it; the README and the usage now say so.
 
 ### Changed
 
+- **CLI: `render` embeds the document only in an output named `.jis.png` /
+  `.jis.svg`.** It used to embed it in every image it wrote, which nothing
+  documented, so a picture handed to someone carried the whole diagram. Any
+  other `.png` / `.svg` is now only a picture; rename the output to keep an
+  image that reopens as a diagram. The line `render` prints says `document
+embedded` when it did.
 - **CLI: the document `render` embeds is the one it read.** The background the
   render paints — `--background`, or white for a document naming none — used to
   be written into the embedded document, so an image reopened with a

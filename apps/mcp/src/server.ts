@@ -35,12 +35,12 @@ import { canvasToolSet } from "./canvasDefinitions";
 import {
 	CanvasFileError,
 	diagnoseImageSources,
+	isCanvasImageName,
 	readCanvasFileText,
 	writeFileAtomically,
 	CANVAS_FILE_EXTENSIONS,
 } from "./canvasStore";
 import {
-	isCanvasImageName,
 	readExportImageFormat,
 	resolveExportImageOutputPath,
 } from "./exportImageOutput";

@@ -12,11 +12,11 @@ import { formatDiagnosticLine, formatWarningLine } from "./reportLines";
 import { IMAGE_SETTLE_DEADLINE_MS } from "../harness/harnessBridge";
 
 const USAGE =
-	"usage: jiscribe render <file> -o <out.png|out.svg> [--scale <n>] [--region content|viewbox] [--background <css color>] [--no-source] [--browser <channel|path>]\n";
+	"usage: jiscribe render <file> -o <out.png|out.svg> [--scale <n>] [--region content|viewbox] [--background <css color>] [--browser <channel|path>]\n";
 
 /**
  * Draws a document to a PNG or an SVG, with the document embedded in the image
- * unless `--no-source` is given.
+ * when the output is named `.jis.png` / `.jis.svg`.
  *
  * The document is validated first: a file the canvas would refuse to open is not
  * one to spend a browser launch on, and the diagnostics say more than a blank
@@ -36,7 +36,6 @@ export const runRenderCommand = async (
 				scale: { type: "string" },
 				region: { type: "string" },
 				background: { type: "string" },
-				"no-source": { type: "boolean", default: false },
 				browser: { type: "string" },
 			},
 			allowPositionals: true,
@@ -53,7 +52,6 @@ export const runRenderCommand = async (
 		scale: values.scale,
 		region: values.region,
 		background: values.background,
-		noSource: values["no-source"],
 		browser: values.browser,
 	});
 	if (!resolved.ok) {
@@ -109,7 +107,7 @@ export const runRenderCommand = async (
 				? "svg"
 				: `${image.pixelSize.width}x${image.pixelSize.height}`;
 		process.stdout.write(
-			`rendered ${options.input} -> ${options.output} ${size} via ${image.browserDescription}\n`,
+			`rendered ${options.input} -> ${options.output} ${size} via ${image.browserDescription}${options.includeSource ? ", document embedded" : ""}\n`,
 		);
 		return 0;
 	} catch (error) {

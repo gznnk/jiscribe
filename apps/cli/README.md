@@ -16,7 +16,7 @@ node engine/apps/cli/dist/index.mjs --help
 jiscribe validate <files...>   read it with the canvas parser; exit 1 on any error
 jiscribe diagnose <files...>   validate, then report what a reader cannot see
 jiscribe measure  <text>       how a string lays out in a given box
-jiscribe render   <file>       draw the document to a .png or .svg, the document embedded in it
+jiscribe render   <file>       draw the document to a .png or .svg
 jiscribe extract  <image>      write the document embedded in a .png or .svg out as a canvas file
 jiscribe preview  <file>       write the document into one HTML file that draws it
 jiscribe tools    [<tool>]     list the editing tools, or describe one
@@ -43,7 +43,6 @@ jiscribe render <file> -o <out.png|out.svg>
     [--scale <n>]                 output pixels per logical px (PNG only, default 1)
     [--region content|viewbox]    default content
     [--background <css color>]    a colour, or "transparent"
-    [--no-source]                 leave the document out of the image
     [--browser <channel|path>]    which Chromium to drive
 ```
 
@@ -51,16 +50,17 @@ The format comes from the output extension. The document is validated first: a
 file the canvas would refuse to open is not worth a browser launch, and the
 diagnostics say more than a blank image would.
 
-### The image carries the document
+### An image named `.jis.png` / `.jis.svg` carries the document
 
-Every image `render` writes has the document embedded in it: a PNG in an `iTXt`
-chunk under the keyword `jiscribe`, an SVG in a `jiscribe:source` element inside
-its `<metadata>`. It is the same embedding the editors' export writes, so the
-image opens as a diagram in the VSCode extension when it is named `.jis.png` /
-`.jis.svg`, and everywhere else it is a plain picture.
+The output's name decides it. Into an output ending in `.jis.png` or `.jis.svg`
+`render` embeds the document: a PNG in an `iTXt` chunk under the keyword
+`jiscribe`, an SVG in a `jiscribe:source` element inside its `<metadata>`. It is
+the same embedding the editors' export writes, and those are the names the
+VSCode extension opens as a diagram; everywhere else the file is a plain picture.
+The line `render` prints ends in `document embedded` when it did.
 
-**Whoever is given the image is given the diagram.** Pass
-`--no-source` for a picture that is only a picture.
+Any other `.png` / `.svg` is only a picture, so the diagram goes to whoever is
+given the image only when the name says so.
 
 What is embedded is the document as it was read, not as it was drawn: the
 background `render` paints (`--background`, or white for a document that names
@@ -69,9 +69,9 @@ none) is not written into it.
 ### One file for a diagram
 
 `validate`, `diagnose`, `render` and `preview` take such an image wherever they
-take a document, and read the document out of it. The extension decides — a
-`.png` or `.svg` is read for its embedded document, whatever the name before it —
-and an image carrying none is an error. So the image can be the only file a
+take a document, and read the document out of it. Reading goes by the extension
+alone — a `.png` or `.svg` is read for its embedded document, whatever the name
+before it — and an image carrying none is an error. So the image can be the only file a
 diagram is kept in, beside the Markdown that shows it:
 
 ```bash

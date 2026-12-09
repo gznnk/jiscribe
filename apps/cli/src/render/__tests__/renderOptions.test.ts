@@ -27,22 +27,29 @@ describe("resolveRenderOptions", () => {
 				scale: 1,
 				region: "content",
 				background: null,
-				includeSource: true,
+				includeSource: false,
 				browser: null,
 			},
 		});
 	});
 
-	it("leaves the document out of the image only when asked to", () => {
-		expect(resolveRenderOptions(args({ noSource: true }))).toMatchObject({
-			ok: true,
-			options: { includeSource: false },
-		});
-		expect(resolveRenderOptions(args({ noSource: false }))).toMatchObject({
-			ok: true,
-			options: { includeSource: true },
-		});
-	});
+	it.each([
+		["fig.jis.png", true],
+		["dir.jis.png/FIG.JIS.SVG", true],
+		["fig.png", false],
+		["fig.svg", false],
+		["fig.jis.json.png", false],
+		["fig.jiscribe.png", false],
+		["dir.jis.png/fig.png", false],
+	])(
+		"embeds the document by the output's name alone: %s -> %s",
+		(output, includeSource) => {
+			expect(resolveRenderOptions(args({ output }))).toMatchObject({
+				ok: true,
+				options: { includeSource },
+			});
+		},
+	);
 
 	it("takes the format from the output extension, case and all", () => {
 		expect(resolveRenderOptions(args({ output: "OUT.SVG" }))).toMatchObject({

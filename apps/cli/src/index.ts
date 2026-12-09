@@ -6,11 +6,11 @@
 // `render` is the exception to "headless": it drives a real browser over the real
 // Canvas, which is what makes the image faithful. It is also the only command
 // that loads playwright, and it does so on demand — every other command runs with
-// no browser on the machine. It embeds the document in the image it writes, and
-// `extract` and every reading command take the document back out of one, so an
-// image can be the only file a diagram is kept in. `preview` reaches the same
-// canvas the other way round: it writes it into a file for a browser elsewhere
-// to run.
+// no browser on the machine. It embeds the document in an image it writes as
+// `.jis.png` / `.jis.svg`, and `extract` and every reading command take the
+// document back out of one, so an image can be the only file a diagram is kept
+// in. `preview` reaches the same canvas the other way round: it writes it into
+// a file for a browser elsewhere to run.
 //
 // `tools` / `op` / `guide` are jiscribe-mcp's document editing from a shell: the
 // same ai-tools declarations, so a tool's name, arguments and reply are the
@@ -36,9 +36,9 @@ const USAGE = `usage: jiscribe <command> [options]
   measure  <text>       report how the text lays out in a given box
                         --width <px> --font-size <px> [--bold] [--shape <type> --height <px>] [--json]
   render   <file>       draw the document to a .png or .svg (needs a Chromium-based browser);
-                        the document is embedded in the image unless --no-source is given
+                        an output named .jis.png / .jis.svg also carries the document
                         -o <out.png|out.svg> [--scale <n>] [--region content|viewbox]
-                        [--background <css color>] [--no-source] [--browser <channel|path>]
+                        [--background <css color>] [--browser <channel|path>]
   extract  <image>      write the document embedded in a .png or .svg out as a canvas file
                         -o <out.jis.json>
   preview  <file>       write the document into one HTML file that draws it in a real canvas

@@ -24,8 +24,8 @@ export const isDocImagePath = (file: string): boolean =>
 
 /**
  * Reads a document's text from the file a command was pointed at: the file
- * itself, or, for an image, the document embedded in it by `render` or by an
- * editor's export.
+ * itself, or, for an image, the document embedded in it by `render` (into a
+ * `.jis.png` / `.jis.svg`) or by an editor's export.
  *
  * The extension decides which, never the content: a `.png` / `.svg` is only ever
  * read for its embedded document, so a picture with none is an error instead of
@@ -46,7 +46,7 @@ export const readDocText = (file: string): string => {
 			: extractCanvasSourceFromSvgText(readFileSync(file, "utf8"));
 	if (embeddedText === null) {
 		throw new Error(
-			`no jiscribe document is embedded in this .${imageKind} (one is written by "jiscribe render" and by an editor's export, unless it was asked to leave the document out)`,
+			`no jiscribe document is embedded in this .${imageKind} ("jiscribe render" embeds one in an output named .jis.png / .jis.svg, as does an editor's export when asked to)`,
 		);
 	}
 	return embeddedText;
