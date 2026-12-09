@@ -52,6 +52,11 @@ this entry is where it lives.
   the MCP viewer alone refusing it. `diagnoseDoc` reads no file, so this is the
   half of `jiscribe diagnose` and `diagnose_canvas` that does.
 
+- `isCanvasImageName(path)` — whether a path is named as an image carrying its
+  diagram (`.jis.png` / `.jis.svg`, case ignored). The name alone, the file never
+  opened: `jiscribe render` embeds the document in an output named so, and
+  `export_image` refuses to write over one.
+
 Every refusal is a `CanvasFileError` whose message can be shown as it is.
 
 ### Canvas tools: `@jiscribe/doc-tools/canvas-tools`

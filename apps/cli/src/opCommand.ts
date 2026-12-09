@@ -11,6 +11,7 @@ import {
 	type OpReport,
 } from "./applyOpBatch";
 import { parseCommandArgs } from "./parseCommandArgs";
+import { isDocImagePath } from "./readDocText";
 
 const USAGE = `usage: jiscribe op <file> <tool> [--args <json | @path | ->] [--create] [--text]
        jiscribe op <file> --batch <@path | -> [--create] [--text]
@@ -180,8 +181,11 @@ export const runOpCommand = async (
 	try {
 		filePath = await toCanvasFilePath(givenPath);
 	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
 		return failWithoutRunning(givenPath, {
-			message: error instanceof Error ? error.message : String(error),
+			message: isDocImagePath(givenPath)
+				? `${message}. To edit the document embedded in an image, write it out with "jiscribe extract", edit that file, and "jiscribe render" it back into the image`
+				: message,
 		});
 	}
 
