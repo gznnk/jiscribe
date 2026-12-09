@@ -79,9 +79,9 @@ const BASE_FONT_SIZES = [10, 12, 16, 24];
 const PADDING_EMS = [0, 0.5, 0.75, 1.25];
 
 /**
- * How far the exhaustive walk climbs. Above it a trial is still checked for
- * holding its text; the estimate makes a pixel cheap, so this is set where only
- * the answers of a region that has run out of width land.
+ * How far the exhaustive walk climbs, which bounds what one trial can cost.
+ * Above it a trial is still checked for holding its text. What lands there is a
+ * region the box has closed, or one a few characters wide.
  */
 const EXHAUSTIVE_WALK_CEILING = 3000;
 

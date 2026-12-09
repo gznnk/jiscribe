@@ -213,9 +213,10 @@ describe("calcAutoShapeHeight", () => {
 
 	it("finds a band of fitting heights lying wholly between two of the climb's probes", () => {
 		// A delay-like cap that keeps eating width as the box grows: the text fits
-		// only over a band of heights, and the fixture places that band strictly
-		// inside the (256, 512) probe gap — the doubling alone never sees it, and
-		// the rescue beside the closest probe is what answers.
+		// over a band of heights, and the fixture places that band strictly inside
+		// the (256, 512) probe gap. The cap leaves a box tall enough holding the
+		// text a character per line, so the climb does bracket a ceiling far above
+		// the band, and the walk below that ceiling is what answers.
 		const width = 400;
 		const text = "a".repeat(740);
 		const shrinkingBox: ObjectDocTextRegionCalculator = (doc) => ({
@@ -228,8 +229,8 @@ describe("calcAutoShapeHeight", () => {
 			heightOfTextAt(shapeHeight, text, shrinkingBox, width) +
 				COMFORT_PADDING <=
 			shapeHeight - VERTICAL_PADDING;
-		// The regression's precondition: both probes around the band fail, so the
-		// old search would have exhausted its climb and answered null.
+		// The precondition: both probes around the band fail, so the bisection
+		// alone never lands in it.
 		expect(fitsMirror(256)).toBe(false);
 		expect(fitsMirror(512)).toBe(false);
 
@@ -247,16 +248,17 @@ describe("calcAutoShapeHeight", () => {
 		expect(fitsMirror(height! - 1)).toBe(false);
 	});
 
-	it("finds such a band for a text of differing runs too", () => {
+	it("rescues such a band where no probe of the climb fits, for a text of differing runs", () => {
 		// The same cap, on a region that closes once the cap has taken the whole
 		// width: without that a box tall enough holds the text a character per
 		// line, the climb brackets it and the walk finds the band on its own.
 		const width = 400;
+		// The second family is what makes the runs differ under the estimate:
+		// every line it reaches is a pixel taller.
 		const runs = [
-			{ text: "a".repeat(300) },
-			{ text: "a".repeat(140), fontWeight: "bold" as const },
+			{ text: "a".repeat(440) },
 			{ text: "a".repeat(200), fontFamily: "Noto Serif JP" },
-			{ text: "a".repeat(100), fontStyle: "italic" as const },
+			{ text: "a".repeat(100) },
 		];
 		const closingBox: ObjectDocTextRegionCalculator = (doc) => {
 			const regionWidth = Math.max(0, doc.width - doc.height / 2);
@@ -278,10 +280,12 @@ describe("calcAutoShapeHeight", () => {
 			).reduce((total, line) => total + line.height, 0);
 			return textHeight + COMFORT_PADDING <= box.height;
 		};
-		// Every probe of the climb fails, so only the rescue can answer.
-		for (let probe = 1; probe <= 1_000_000; probe *= 2) {
+		// Every probe of the climb fails, the last one at the search's cap
+		// (MAX_AUTO_SHAPE_HEIGHT) included, so only the rescue can answer.
+		for (let probe = 1; probe < 1_000_000; probe *= 2) {
 			expect(fitsMirror(probe), `probe ${probe}`).toBe(false);
 		}
+		expect(fitsMirror(1_000_000)).toBe(false);
 
 		const height = calcAutoShapeHeight(
 			{ width, height: 0 },
