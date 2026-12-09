@@ -165,7 +165,7 @@ export const renderDoc = async (
 				? Buffer.from(result.svg, "utf8")
 				: Buffer.from(result.base64, "base64");
 		return {
-			// The page embedded docToDraw, which carries the render's own background
+			// (see embedDocSource)
 			body: options.includeSource
 				? embedDocSource(drawnBody, result.format, doc)
 				: drawnBody,

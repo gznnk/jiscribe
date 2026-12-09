@@ -1,11 +1,10 @@
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 import { validateDoc } from "@jiscribe/doc-tools";
 import {
 	CanvasFileError,
-	serializeCanvasFile,
+	saveCanvasFile,
 	toCanvasFilePath,
 } from "@jiscribe/doc-tools/file";
 
@@ -21,12 +20,13 @@ const USAGE =
  * editing tools (`op`) to work on; `render` turns the edited file back into the
  * image.
  *
- * The embedded document is validated like any other input and written in the
- * form every canvas file is saved in, so what lands on disk is what the parser
- * read: a property it does not know is left out, and reported as a warning.
+ * The embedded document is validated like any other input and written the way
+ * every canvas file is saved (`saveCanvasFile`), so what lands on disk is what
+ * the parser read: a property it does not know is left out, and reported as a
+ * warning.
  *
  * @param argv - Arguments after the sub-command name; the image is the single positional (`.png` or `.svg`), and `-o` names the canvas file to write, replacing one already there
- * @returns The process exit code: 0 on success, 1 when the image cannot be read, carries no document or carries one that does not validate, 2 for a malformed command line
+ * @returns The process exit code: 0 on success, 1 when the image cannot be read, carries no document or carries one that does not validate, or the file cannot be written, 2 for a malformed command line
  */
 export const runExtractCommand = async (
 	argv: readonly string[],
@@ -94,12 +94,14 @@ export const runExtractCommand = async (
 	}
 
 	try {
-		mkdirSync(dirname(outputPath), { recursive: true });
-		writeFileSync(outputPath, serializeCanvasFile(validation.doc));
+		await saveCanvasFile(outputPath, validation.doc, {
+			validatorName: "jiscribe validate",
+		});
 	} catch (error) {
-		process.stderr.write(
-			`cannot write ${values.out}: ${error instanceof Error ? error.message : String(error)}\n`,
-		);
+		if (!(error instanceof CanvasFileError)) {
+			throw error;
+		}
+		process.stderr.write(`cannot write ${values.out}: ${error.message}\n`);
 		return 1;
 	}
 	process.stdout.write(`extracted ${input} -> ${values.out}\n`);
