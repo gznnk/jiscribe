@@ -23,7 +23,7 @@ const bodyFont = (fontSize: number): TextMeasureFont => ({
 	fontStyle: TEXT_STYLE_FALLBACK.fontStyle,
 });
 
-/** Texts spanning what decides a break: nothing, one word, wrapping, CJK, authored lines, mixed runs. */
+/** Texts spanning what decides a break: nothing, one word, wrapping, CJK, authored lines, mixed runs, and mixed runs that wrap. */
 const MATRIX_TEXTS: readonly { name: string; text: RichText }[] = [
 	{ name: "empty", text: "" },
 	{ name: "one word", text: "Label" },
@@ -39,6 +39,18 @@ const MATRIX_TEXTS: readonly { name: string; text: RichText }[] = [
 			{ text: "small " },
 			{ text: "LARGE ", fontSize: 24 },
 			{ text: "another family", fontFamily: "Noto Serif JP" },
+		],
+	},
+	{
+		// Wraps over several lines with the large runs apart, so a narrower box can
+		// bring them onto one line and come out shorter.
+		name: "mixed sizes wrapping",
+		text: [
+			{ text: "aa bb cc " },
+			{ text: "DD EE ", fontSize: 24 },
+			{ text: "ff gg hh ii jj ", fontWeight: "bold" },
+			{ text: "KK", fontSize: 24 },
+			{ text: " ll mm nn oo" },
 		],
 	},
 ];

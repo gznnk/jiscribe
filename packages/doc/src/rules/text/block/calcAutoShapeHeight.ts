@@ -7,6 +7,7 @@ import { BODY_TEXT_SLOT_ID } from "../../../model/objects/types/text/TextSlot";
 import type { TextVerticalBasis } from "../../../model/objects/types/text/TextVerticalBasis";
 import type { ObjectDocTextRegionCalculator } from "../../../plugin/ObjectDocTextRegion";
 import { layoutVisualLines } from "../layout/layoutVisualLines";
+import { TEXT_LINE_HEIGHT } from "../layout/textLineHeight";
 import type { TextMeasureFont } from "../measure/TextMeasureFont";
 
 /**
@@ -58,8 +59,9 @@ const MAX_AUTO_SHAPE_HEIGHT = 1_000_000;
  * layout — a type whose region keeps its width, which is most of them, measures
  * its text exactly once however many heights are tried. Where the width does
  * move, a height is turned down against the layouts already run rather than by
- * running another wherever those are enough to say so, which is what leaves the
- * walk cheaper than the bisection it backs up.
+ * running another wherever those are enough to say so (`calcTextHeightFloor`
+ * inside), in the climb as much as in the walk, so the layouts stay a handful
+ * however many pixels are walked and however the text is styled.
  *
  * A shape placing its body on its whole height (`textVerticalBasis: "frame"`) is
  * derived against that placement: the block is centred on the frame, and the
@@ -86,65 +88,67 @@ export const calcAutoShapeHeight = (
 	paddingEm: number,
 ): number | null => {
 	/**
-	 * Height the text takes when wrapped at a content width, one entry per width
-	 * the search has met. Lives for this call alone: it is the repetition within
-	 * one search that it takes out, the text and the font being fixed for it.
+	 * What one layout says, one entry per content width the search has met. Lives
+	 * for this call alone: it is the repetition within one search that it takes
+	 * out, the text and the font being fixed for it.
 	 */
-	const textHeightByWidth = new Map<number, number>();
+	const layoutByWidth = new Map<
+		number,
+		{
+			/** Height the text takes when wrapped at this width, in px. */
+			textHeight: number;
+			/** Height the text cannot come in under at any narrower width, in px ({@link calcTextHeightFloor}). */
+			narrowerHeightFloor: number;
+		}
+	>();
+
+	/**
+	 * The shortest line box this text can be drawn with, whatever its runs set:
+	 * the body font's own, which no line comes in under (`readLineTypography`).
+	 */
+	const minLineHeight = font.fontSize * TEXT_LINE_HEIGHT;
 
 	const calcTextHeight = (contentWidth: number): number => {
-		const known = textHeightByWidth.get(contentWidth);
+		const known = layoutByWidth.get(contentWidth);
 		if (known !== undefined) {
-			return known;
+			return known.textHeight;
 		}
-		const measured = layoutVisualLines(text, font, contentWidth).reduce(
-			(total, line) => total + line.height,
-			0,
-		);
-		textHeightByWidth.set(contentWidth, measured);
-		return measured;
+		let textHeight = 0;
+		// Added up line by line, as the height is, rather than multiplied out: for
+		// a text of one type size and family the two are then the same number to the last
+		// bit, and a floor a rounding error above the height would turn down a
+		// height the text exactly fits.
+		let narrowerHeightFloor = 0;
+		for (const line of layoutVisualLines(text, font, contentWidth)) {
+			textHeight += line.height;
+			narrowerHeightFloor += minLineHeight;
+		}
+		layoutByWidth.set(contentWidth, { textHeight, narrowerHeightFloor });
+		return textHeight;
 	};
 
 	/**
-	 * Whether every line of this text is drawn at the same height, which is what
-	 * makes its total height fall as the width grows: the lines are then only ever
-	 * merged by a wider box, never made taller by the run that moves onto them. A
-	 * text carrying its own type sizes and families breaks that — a serif run
-	 * joining a line raises it by more than the line it left, so the total can go
-	 * *up* by a fraction of a pixel as the box widens — so such a text is measured
-	 * at every width rather than bounded ({@link calcTextHeightFloor}).
-	 */
-	const isUniformlyStyled =
-		typeof text === "string" ||
-		text.every(
-			(run) =>
-				run.fontSize === undefined &&
-				run.fontFamily === undefined &&
-				run.fontWeight === undefined &&
-				run.fontStyle === undefined,
-		);
-
-	/**
 	 * A height the text cannot come in under at `contentWidth`, read off the
-	 * layouts already run rather than by running another: for a text of one type
-	 * size and family, wrapping never turns two lines into one as the width
-	 * shrinks, so any width already laid out that is no narrower than this one
-	 * bounds it from below, and the narrowest of those bounds it hardest. 0 where
-	 * none of them do and for a text whose lines differ in height, which still
-	 * rules out a box too short for the padding on its own.
+	 * layouts already run rather than by running another. Wrapping never turns
+	 * two lines into one as the width shrinks, so a width already laid out that
+	 * is no narrower than this one bounds the line count from below, and the
+	 * narrowest of those bounds it hardest; each of those lines is at least the
+	 * shortest line box the text has. For a text of one type size and family that is its
+	 * height at the wider width exactly. The height itself is no bound once the
+	 * sizes differ — a narrower box can bring two large runs, each of
+	 * which raised a line of its own, together onto one line — which is why the
+	 * lines are counted. 0 where no layout bounds it, which still rules out a box too
+	 * short for the padding on its own.
 	 *
 	 * @param contentWidth - Width to bound the text's height at, in px
 	 */
 	const calcTextHeightFloor = (contentWidth: number): number => {
-		if (!isUniformlyStyled) {
-			return 0;
-		}
 		let floor = 0;
 		let floorWidth = Infinity;
-		for (const [width, height] of textHeightByWidth) {
+		for (const [width, layout] of layoutByWidth) {
 			if (width >= contentWidth && width < floorWidth) {
 				floorWidth = width;
-				floor = height;
+				floor = layout.narrowerHeightFloor;
 			}
 		}
 		return floor;
@@ -203,10 +207,10 @@ export const calcAutoShapeHeight = (
 	 * The sign is exact either way; `exact` decides the positive magnitudes.
 	 * Without it a positive answer may be the lower bound
 	 * {@link calcTextHeightFloor} settles the sign with, skipping a layout —
-	 * right wherever only the sign is read (the bisection, the walk), and wrong
-	 * wherever shortfalls are *compared*: the climb feeds the rescue's
-	 * closest-probe choice, which a lower bound of 0 + padding at a tiny height
-	 * would win over the genuinely nearest miss.
+	 * right wherever only the sign is read (the climb, the bisection, the walk),
+	 * and wrong wherever shortfalls are *compared*: the rescue's closest-probe
+	 * choice, which a lower bound of 0 + padding at a tiny height would win over
+	 * the genuinely nearest miss.
 	 */
 	const calcFitShortfall = (height: number, exact = false): number => {
 		const room = calcTextRoom(height);
@@ -231,18 +235,21 @@ export const calcAutoShapeHeight = (
 	 * shortfall shaped in more bands than one can still hide from this, and the
 	 * answer is then null exactly as it was before the rescue existed.
 	 *
-	 * @param climbShortfalls - Every probe the climb tried with the shortfall it answered, in climbing order
+	 * @param climbHeights - Every height the climb tried, none of which fit, in climbing order
 	 */
 	const rescueBandBetweenProbes = (
-		climbShortfalls: readonly [height: number, shortfall: number][],
+		climbHeights: readonly number[],
 	): number | null => {
-		let closestProbe: [number, number] | null = null;
-		for (const probe of climbShortfalls) {
+		let closestProbe: [height: number, shortfall: number] | null = null;
+		for (const height of climbHeights) {
+			// Exact, unlike the climb's own reading of the same height: the
+			// magnitudes are compared here.
+			const shortfall = calcFitShortfall(height, true);
 			if (
-				Number.isFinite(probe[1]) &&
-				(closestProbe === null || probe[1] < closestProbe[1])
+				Number.isFinite(shortfall) &&
+				(closestProbe === null || shortfall < closestProbe[1])
 			) {
-				closestProbe = probe;
+				closestProbe = [height, shortfall];
 			}
 		}
 		// No probe answered a finite shortfall (a non-finite `paddingEm`); there is
@@ -259,7 +266,7 @@ export const calcAutoShapeHeight = (
 			const third = Math.floor((unfitHigh - unfitLow) / 3);
 			const lowProbe = unfitLow + third;
 			const highProbe = unfitHigh - third;
-			// Exact, as in the climb: the narrowing compares magnitudes.
+			// Exact, as above: the narrowing compares magnitudes.
 			const lowShortfall = calcFitShortfall(lowProbe, true);
 			if (lowShortfall <= 0) {
 				fittingHeight = lowProbe;
@@ -303,20 +310,18 @@ export const calcAutoShapeHeight = (
 	};
 
 	// Climb by doubling from a single pixel, so a tall text is reached in a few
-	// tries, and bisect what that brackets. Exact shortfalls (a couple dozen
-	// layouts at most), because a missed bracket hands them to the rescue's
-	// closest-probe comparison.
-	const climbShortfalls: [height: number, shortfall: number][] = [];
+	// tries, and bisect what that brackets. Only the sign is read on the way up;
+	// a missed bracket has the rescue measure the same heights exactly.
+	const climbHeights: number[] = [];
 	let tooShort = 0;
 	let fitting = 1;
 	let bracketed = false;
 	for (;;) {
-		const shortfall = calcFitShortfall(fitting, true);
-		if (shortfall <= 0) {
+		if (calcFitShortfall(fitting) <= 0) {
 			bracketed = true;
 			break;
 		}
-		climbShortfalls.push([fitting, shortfall]);
+		climbHeights.push(fitting);
 		if (fitting >= MAX_AUTO_SHAPE_HEIGHT) {
 			break;
 		}
@@ -324,7 +329,7 @@ export const calcAutoShapeHeight = (
 		fitting = Math.min(fitting * 2, MAX_AUTO_SHAPE_HEIGHT);
 	}
 	if (!bracketed) {
-		return rescueBandBetweenProbes(climbShortfalls);
+		return rescueBandBetweenProbes(climbHeights);
 	}
 	while (fitting - tooShort > 1) {
 		const middle = Math.floor((tooShort + fitting) / 2);
