@@ -103,17 +103,10 @@ export const calcAutoShapeHeight = (
 	>();
 
 	/**
-	 * The shortest line box this text can be drawn with: a line is as tall as the
-	 * largest type size on it, so none is shorter than the smallest size any run
-	 * asks for. An allowance a line takes on top (a second family) only adds.
+	 * The shortest line box this text can be drawn with, whatever its runs set:
+	 * the body font's own, which no line comes in under (`readLineTypography`).
 	 */
-	const minLineHeight =
-		Math.min(
-			font.fontSize,
-			...(typeof text === "string"
-				? []
-				: text.map((run) => run.fontSize ?? font.fontSize)),
-		) * TEXT_LINE_HEIGHT;
+	const minLineHeight = font.fontSize * TEXT_LINE_HEIGHT;
 
 	const calcTextHeight = (contentWidth: number): number => {
 		const known = layoutByWidth.get(contentWidth);
@@ -122,7 +115,7 @@ export const calcAutoShapeHeight = (
 		}
 		let textHeight = 0;
 		// Added up line by line, as the height is, rather than multiplied out: for
-		// a text of one type size the two are then the same number to the last
+		// a text of one type size and family the two are then the same number to the last
 		// bit, and a floor a rounding error above the height would turn down a
 		// height the text exactly fits.
 		let narrowerHeightFloor = 0;
@@ -140,7 +133,7 @@ export const calcAutoShapeHeight = (
 	 * two lines into one as the width shrinks, so a width already laid out that
 	 * is no narrower than this one bounds the line count from below, and the
 	 * narrowest of those bounds it hardest; each of those lines is at least the
-	 * shortest line box the text has. For a text of one type size that is its
+	 * shortest line box the text has. For a text of one type size and family that is its
 	 * height at the wider width exactly. The height itself is no bound once the
 	 * sizes differ — a narrower box can bring two large runs, each of
 	 * which raised a line of its own, together onto one line — which is why the

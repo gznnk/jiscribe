@@ -78,7 +78,7 @@ describe("calcAutoShapeHeight", () => {
 	it("leaves the room above and below in proportion to the type size", () => {
 		const heightAt = (fontSize: number): number | null =>
 			calcAutoShapeHeight(
-				{ width: 600, height: 0 },
+				{ width: 400, height: 0 },
 				"one line",
 				{ ...FALLBACK_FONT, fontSize },
 				calcFullBoxTextRegion,
@@ -95,7 +95,7 @@ describe("calcAutoShapeHeight", () => {
 	it("leaves the room it is asked for, none included", () => {
 		const heightWith = (paddingEm: number): number | null =>
 			calcAutoShapeHeight(
-				{ width: 600, height: 0 },
+				{ width: 400, height: 0 },
 				"one line",
 				FALLBACK_FONT,
 				calcFullBoxTextRegion,
