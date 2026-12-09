@@ -78,7 +78,7 @@ describe("calcAutoShapeHeight", () => {
 	it("leaves the room above and below in proportion to the type size", () => {
 		const heightAt = (fontSize: number): number | null =>
 			calcAutoShapeHeight(
-				{ width: 400, height: 0 },
+				{ width: 600, height: 0 },
 				"one line",
 				{ ...FALLBACK_FONT, fontSize },
 				calcFullBoxTextRegion,
@@ -95,7 +95,7 @@ describe("calcAutoShapeHeight", () => {
 	it("leaves the room it is asked for, none included", () => {
 		const heightWith = (paddingEm: number): number | null =>
 			calcAutoShapeHeight(
-				{ width: 400, height: 0 },
+				{ width: 600, height: 0 },
 				"one line",
 				FALLBACK_FONT,
 				calcFullBoxTextRegion,
@@ -433,5 +433,64 @@ describe("calcAutoShapeHeight sharing one layout between heights", () => {
 
 		expect(regionCalls).toBeGreaterThan(1);
 		expect(layoutPasses).toBe(1);
+	});
+
+	/** Stadium-like: the caps take the height off the width, so every height wraps at a width of its own. */
+	const narrowingRegion: ObjectDocTextRegionCalculator = ({
+		width,
+		height,
+	}) => ({
+		x: -width / 2,
+		y: -height / 2,
+		width: Math.max(0, width - height),
+		height,
+	});
+
+	const WRAPPING_WORDS =
+		"aaaa bbbb cccc dddd eeee ffff gggg hhhh iiii jjjj ".repeat(8);
+
+	it("climbs on fewer layouts than probes where the region narrows as the box grows", () => {
+		layoutPasses = 0;
+
+		const height = calcAutoShapeHeight(
+			{ width: 600, height: 0 },
+			WRAPPING_WORDS,
+			FALLBACK_FONT,
+			narrowingRegion,
+			undefined,
+			AUTO_HEIGHT_COMFORT_PADDING_EM,
+		);
+
+		// The doubling tries 1, 2, 4, … up to the first power of two that fits,
+		// each at a width of its own.
+		const climbProbes = Math.ceil(Math.log2(height!)) + 1;
+		expect(climbProbes).toBeGreaterThan(4);
+		expect(layoutPasses).toBeLessThan(climbProbes);
+	});
+
+	it("does not lay a text of differing runs out once per height walked", () => {
+		layoutPasses = 0;
+		const runs = [
+			{ text: "aaaa bbbb cccc " },
+			{ text: "dddd eeee ", fontWeight: "bold" as const },
+			{ text: "ffff gggg hhhh " },
+			{ text: "iiii", fontSize: 14 },
+			{ text: " jjjj " },
+			{ text: WRAPPING_WORDS },
+		];
+
+		const height = calcAutoShapeHeight(
+			{ width: 600, height: 0 },
+			runs,
+			FALLBACK_FONT,
+			narrowingRegion,
+			undefined,
+			AUTO_HEIGHT_COMFORT_PADDING_EM,
+		);
+
+		// One measurer per run per pass. Every height below the answer wraps at
+		// its own width, so a pass per height walked would be `height` of them.
+		expect(height).toBeGreaterThan(100);
+		expect(layoutPasses / runs.length).toBeLessThan(height! / 4);
 	});
 });
