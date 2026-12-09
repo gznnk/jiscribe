@@ -247,6 +247,56 @@ describe("calcAutoShapeHeight", () => {
 		expect(fitsMirror(height! - 1)).toBe(false);
 	});
 
+	it("finds such a band for a text of differing runs too", () => {
+		// The same cap, on a region that closes once the cap has taken the whole
+		// width: without that a box tall enough holds the text a character per
+		// line, the climb brackets it and the walk finds the band on its own.
+		const width = 400;
+		const runs = [
+			{ text: "a".repeat(300) },
+			{ text: "a".repeat(140), fontWeight: "bold" as const },
+			{ text: "a".repeat(200), fontFamily: "Noto Serif JP" },
+			{ text: "a".repeat(100), fontStyle: "italic" as const },
+		];
+		const closingBox: ObjectDocTextRegionCalculator = (doc) => {
+			const regionWidth = Math.max(0, doc.width - doc.height / 2);
+			return {
+				x: -doc.width / 2,
+				y: -doc.height / 2,
+				width: regionWidth,
+				height: regionWidth === 0 ? 0 : doc.height,
+			};
+		};
+		const fitsMirror = (shapeHeight: number): boolean => {
+			const box = calcTextContentBox(
+				closingBox({ width, height: shapeHeight }, "body") as Rect,
+			);
+			const textHeight = layoutVisualLines(
+				runs,
+				FALLBACK_FONT,
+				box.width,
+			).reduce((total, line) => total + line.height, 0);
+			return textHeight + COMFORT_PADDING <= box.height;
+		};
+		// Every probe of the climb fails, so only the rescue can answer.
+		for (let probe = 1; probe <= 1_000_000; probe *= 2) {
+			expect(fitsMirror(probe), `probe ${probe}`).toBe(false);
+		}
+
+		const height = calcAutoShapeHeight(
+			{ width, height: 0 },
+			runs,
+			FALLBACK_FONT,
+			closingBox,
+			undefined,
+			AUTO_HEIGHT_COMFORT_PADDING_EM,
+		);
+
+		expect(height).not.toBeNull();
+		expect(fitsMirror(height!)).toBe(true);
+		expect(fitsMirror(height! - 1)).toBe(false);
+	});
+
 	it("searches through a region that only opens above a minimum height", () => {
 		// A region squeezed to nothing below the height its drawing needs: no
 		// height there fits, which is not a verdict on the taller ones.
@@ -476,6 +526,8 @@ describe("calcAutoShapeHeight sharing one layout between heights", () => {
 			{ text: "ffff gggg hhhh " },
 			{ text: "iiii", fontSize: 14 },
 			{ text: " jjjj " },
+			// Below the body size, which leaves every line box as tall as it was.
+			{ text: "kkkk ", fontSize: 7 },
 			{ text: WRAPPING_WORDS },
 		];
 
