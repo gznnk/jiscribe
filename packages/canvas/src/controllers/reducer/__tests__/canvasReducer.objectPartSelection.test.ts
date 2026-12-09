@@ -7,7 +7,7 @@ import { TEXT_SLOT_PART_KIND } from "../../../rendering/objects/registry/ObjectP
 import { canvasToState } from "../../../states/canvas/CanvasMapper";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../CanvasTypes";
-import { createTextSlotPartKindDefinition } from "../../parts/textSlotPartKind";
+import { createTextSlotPartKindDefinition } from "../../parts/kinds/textSlotPartKind";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import type { ObjectPartSelection } from "../../selection/CanvasSelection";

@@ -8,7 +8,7 @@ import type { ObjectState } from "../../../../../../states/objects/base/ObjectSt
 import { connectorLabelToState } from "../../../../../../states/objects/connector/ConnectorMapper";
 import type { GroupState } from "../../../../../../states/objects/primitives/group/GroupState";
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
-import { createTextSlotPartKindDefinition } from "../../../../../parts/textSlotPartKind";
+import { createTextSlotPartKindDefinition } from "../../../../../parts/kinds/textSlotPartKind";
 import { createTestRegistries } from "../../../../../registries/createCanvasRegistries";
 import { connectorLabelPartSelection } from "../../../../../selection/__tests__/support/connectorLabelPartSelection";
 import { selectionOf } from "../../../../../selection/__tests__/support/selectionOf";

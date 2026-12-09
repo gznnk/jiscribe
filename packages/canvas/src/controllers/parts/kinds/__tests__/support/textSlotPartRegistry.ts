@@ -1,7 +1,7 @@
 import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
 
-import { createObjectPartKindRegistry } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
-import type { ObjectPartKindRegistry } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import { createObjectPartKindRegistry } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import type { ObjectPartKindRegistry } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import {
 	createTextSlotPartKindDefinition,
 	placeTextSlotRegions,

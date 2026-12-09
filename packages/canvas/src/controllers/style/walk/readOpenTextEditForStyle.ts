@@ -8,7 +8,7 @@ import {
 	writeRichTextSlot,
 } from "../../../states/objects/types/TextSlots";
 import type { CanvasControllerState } from "../../CanvasTypes";
-import { readOpenTextEdit } from "../../utils/readOpenTextEdit";
+import { readOpenTextEdit } from "../../textEdit/readOpenTextEdit";
 import { textSlotsOf } from "../../utils/textSlotsOf";
 import type { TextEditRange } from "../StyleEntry";
 

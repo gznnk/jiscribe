@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
-import { createTextSlotPartRegistry } from "../../../../../parts/__tests__/support/textSlotPartRegistry";
+import { createTextSlotPartRegistry } from "../../../../../parts/kinds/__tests__/support/textSlotPartRegistry";
 import { selectionOf } from "../../../../../selection/__tests__/support/selectionOf";
 import { textSlotPartSelection } from "../../../../../selection/__tests__/support/textSlotPartSelection";
 import { isArrangeSectionShown } from "../isArrangeSectionShown";

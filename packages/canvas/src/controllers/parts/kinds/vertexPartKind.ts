@@ -1,8 +1,8 @@
 import type { Poly } from "@jiscribe/doc/model/objects/types/Poly";
 
-import type { ObjectPartKindDefinition } from "../../rendering/objects/registry/ObjectPartKindRegistry";
-import { VERTEX_PART_KIND } from "../../rendering/objects/registry/ObjectPartKindRegistry";
-import type { ObjectState } from "../../states/objects/base/ObjectState";
+import type { ObjectPartKindDefinition } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
+import { VERTEX_PART_KIND } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
 
 /** A vertex id as the handles spell it: a non-negative integer with no sign, padding or exponent. */
 const CANONICAL_INDEX = /^(0|[1-9]\d*)$/;

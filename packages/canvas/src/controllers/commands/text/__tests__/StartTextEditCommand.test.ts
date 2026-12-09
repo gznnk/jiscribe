@@ -8,7 +8,7 @@ import {
 } from "../../../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
 import { deepFreezeState } from "../../../__tests__/support/deepFreezeState";
-import { createTextSlotPartKindDefinition } from "../../../parts/textSlotPartKind";
+import { createTextSlotPartKindDefinition } from "../../../parts/kinds/textSlotPartKind";
 import { createInitialControllerState } from "../../../reducer/createInitialControllerState";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { connectorLabelPartSelection } from "../../../selection/__tests__/support/connectorLabelPartSelection";
@@ -16,7 +16,7 @@ import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
 import { textSlotPartSelection } from "../../../selection/__tests__/support/textSlotPartSelection";
 import { vertexPartSelection } from "../../../selection/__tests__/support/vertexPartSelection";
 import type { ObjectPartSelection } from "../../../selection/CanvasSelection";
-import { commitTextEditIfNeeded } from "../../../utils/commitTextEditIfNeeded";
+import { commitTextEditIfNeeded } from "../../../textEdit/commitTextEditIfNeeded";
 import { readTextEditDraft } from "../../../utils/readTextEditDraft";
 import { StartTextEditCommand } from "../StartTextEditCommand";
 

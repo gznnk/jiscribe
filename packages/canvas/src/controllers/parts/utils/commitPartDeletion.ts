@@ -1,6 +1,6 @@
-import type { ObjectPartKindDefinition } from "../../rendering/objects/registry/ObjectPartKindRegistry";
-import type { CanvasControllerState } from "../CanvasTypes";
-import { remapConnectorEnds } from "../utils/remapConnectorEnds";
+import type { ObjectPartKindDefinition } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
+import type { CanvasControllerState } from "../../CanvasTypes";
+import { remapConnectorEnds } from "../../utils/remapConnectorEnds";
 
 /** What a part kind's `delete` gives back when it accepts the deletion. */
 type PartDeletion = NonNullable<

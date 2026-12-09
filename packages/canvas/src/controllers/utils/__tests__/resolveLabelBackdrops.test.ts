@@ -18,7 +18,7 @@ import { connectorLabelToState } from "../../../states/objects/connector/Connect
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import { registerFrameLabelBackdrop } from "../../__tests__/support/registerFrameLabelBackdrop";
-import { createTextSlotPartKindDefinition } from "../../parts/textSlotPartKind";
+import { createTextSlotPartKindDefinition } from "../../parts/kinds/textSlotPartKind";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { buildIdsWithAncestors } from "../buildIdsWithAncestors";
 import { createCowObjects } from "../cowObjects";

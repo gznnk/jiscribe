@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { registerFrameLabelBackdrop } from "../../__tests__/support/registerFrameLabelBackdrop";
-import { createTextSlotPartKindDefinition } from "../../parts/textSlotPartKind";
+import { createTextSlotPartKindDefinition } from "../../parts/kinds/textSlotPartKind";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { createCowObjects } from "../cowObjects";
 import { resolveLabelBackdrops } from "../resolveLabelBackdrops";

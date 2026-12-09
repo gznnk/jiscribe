@@ -4,15 +4,15 @@ import type { Dimensions, Rect, TransformedFrame } from "@jiscribe/geometry";
 import { isTransformedFrame } from "@jiscribe/geometry";
 
 import type { TextSlotRegionCalculators } from "./ObjectTextRegionCalculatorTypes";
-import type { ObjectPartKindDefinition } from "../../rendering/objects/registry/ObjectPartKindRegistry";
-import { TEXT_SLOT_PART_KIND } from "../../rendering/objects/registry/ObjectPartKindRegistry";
-import { calcFullTextRegion } from "../../rendering/objects/utils/calcTextRegion";
-import type { ObjectState } from "../../states/objects/base/ObjectState";
-import type { TextStyleState } from "../../states/objects/base/TextStyleState";
-import { isTextStyleState } from "../../states/objects/base/TextStyleState";
-import type { TextSlots } from "../../states/objects/types/TextSlots";
-import { TEXT_STYLE_INTENT_KINDS } from "../style/StyleIntent";
-import { textSlotsOf } from "../utils/textSlotsOf";
+import type { ObjectPartKindDefinition } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
+import { TEXT_SLOT_PART_KIND } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
+import { calcFullTextRegion } from "../../../rendering/objects/utils/calcTextRegion";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import type { TextStyleState } from "../../../states/objects/base/TextStyleState";
+import { isTextStyleState } from "../../../states/objects/base/TextStyleState";
+import type { TextSlots } from "../../../states/objects/types/TextSlots";
+import { TEXT_STYLE_INTENT_KINDS } from "../../style/StyleIntent";
+import { textSlotsOf } from "../../utils/textSlotsOf";
 
 /** hasOwnProperty rather than a lookup: "toString" names an Object.prototype member on every slot map, and a slot is not that. */
 const holdsTextSlot = (slots: TextSlots | undefined, partId: string): boolean =>

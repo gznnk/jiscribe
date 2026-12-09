@@ -1,6 +1,6 @@
 import type { ObjectPartKindDefinition } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import { collectPartIdsBetween } from "../../parts/collectPartIdsBetween";
+import { collectPartIdsBetween } from "../../parts/utils/collectPartIdsBetween";
 import type { ObjectPartSelection } from "../CanvasSelection";
 
 /**

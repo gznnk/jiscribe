@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { PolylineState } from "../../../states/objects/primitives/polyline/PolylineState";
+import type { PolylineState } from "../../../../states/objects/primitives/polyline/PolylineState";
 import { createVertexPartKindDefinition } from "../vertexPartKind";
 
 const polyline = {

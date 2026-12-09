@@ -36,10 +36,11 @@ packages/canvas/src/
 │   ├── reducer/            # canvasReducer + CanvasActions
 │   ├── hooks/              # useCanvasReducer / useSyncExternalDoc, etc.
 │   ├── registries/         # building and wiring the registry bundle (createCanvasRegistries, …)
-│   ├── parts/              # what an object type declares about its parts: core's part kinds, range, deletion (see its MODULE.md)
+│   ├── parts/              # what an object type declares about its parts: kinds/ (core's part kinds) + utils/ (range, deletion) (see its MODULE.md)
 │   ├── selection/          # what is selected: the CanvasSelection model + readers/ / writers/
 │   ├── settle/             # the settling every reducer transition goes through: settleTransition, the kinds, SettleStepRegistry, core's steps
 │   ├── style/              # style intents and where they land: the intent model + intent/ / walk/ / tables/ / entries/
+│   ├── textEdit/           # the open text edit session: reading it, committing it, grafting its draft for drawing (see its MODULE.md)
 │   ├── ui/                 # UI control (transform controls, menus, icons) incl. StencilRegistry / ObjectMenuRegistry, among others
 │   └── utils/
 ├── rendering/              # pure rendering components + the Viewport type + the PNG / SVG output of what they draw
@@ -69,7 +70,7 @@ changing it, and `writers/` turns one state into the next (including
 A folder that holds a `MODULE.md` is the home of one logical module: a concept whose
 files may sit in more than one folder. That file lists the files that make up the
 module, wherever they are, and says why they are placed as they are. A folder without
-one is a grouping only. `controllers/parts/` is the only folder marked so far.
+one is a grouping only. The folder tree above marks each one with "see its MODULE.md".
 
 `controllers/parts/` is the controller half of the parts module (what an object type
 declares about its parts); the other half sits under `rendering/objects/`. Which

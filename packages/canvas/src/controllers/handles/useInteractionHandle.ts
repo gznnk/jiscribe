@@ -7,7 +7,7 @@ import type {
 	DragKind,
 } from "../CanvasTypes";
 import { useCanvasStateMirror } from "./useCanvasStateMirror";
-import { readOpenTextEdit } from "../utils/readOpenTextEdit";
+import { readOpenTextEdit } from "../textEdit/readOpenTextEdit";
 
 /** What the user is doing to the canvas at this instant. */
 export type CanvasInteractionStatus = {

@@ -50,7 +50,11 @@ const docCuratedEntriesOnly = {
  */
 const CONTROLLER_LAYERS = [
 	"utils",
+	// controllers/parts is two entries (see controllers/parts/MODULE.md).
+	"parts/utils",
+	"textEdit",
 	"style",
+	"parts/kinds",
 	"behaviors",
 	"commands",
 	"gestures",
@@ -61,6 +65,12 @@ const CONTROLLER_LAYERS = [
 	"handles",
 	"ui",
 ];
+
+// What "**/<layer>/**" cannot match: a sibling under controllers/parts is imported
+// as "../kinds/…", with no "parts/" in the specifier.
+const CONTROLLER_LAYER_SIBLING_PATTERNS = {
+	"parts/utils": ["../kinds/**"],
+};
 
 // The patterns match the import specifier, which is relative here, so they are
 // written as "**/<layer>/**" rather than by full path.
@@ -78,6 +88,7 @@ const controllerLayerFences = CONTROLLER_LAYERS.slice(0, -1).map(
 							// the fences are about this package's own layers only.
 							group: [
 								...CONTROLLER_LAYERS.slice(i + 1).map((up) => `**/${up}/**`),
+								...(CONTROLLER_LAYER_SIBLING_PATTERNS[layer] ?? []),
 								"!@jiscribe/**",
 							],
 							allowTypeImports: true,

@@ -10,7 +10,7 @@ import {
 	TEXT_SLOT_PART_KIND,
 } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
-import { createTextSlotPartRegistry } from "../../../parts/__tests__/support/textSlotPartRegistry";
+import { createTextSlotPartRegistry } from "../../../parts/kinds/__tests__/support/textSlotPartRegistry";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
 import { EMPTY_SELECTION } from "../../../selection/CanvasSelection";
 import { collectOutlinedPartRegions } from "../collectOutlinedPartRegions";

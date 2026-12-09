@@ -271,7 +271,7 @@ export type {
 	ObjectTextRegionCalculator,
 	ObjectTextSlotRegionsCalculator,
 	TextSlotRegionCalculators,
-} from "./controllers/parts/ObjectTextRegionCalculatorTypes";
+} from "./controllers/parts/kinds/ObjectTextRegionCalculatorTypes";
 // Per-type, per-slot text-style defaults: the registry a canvas resolves an
 // unset text style through, reachable as
 // `CanvasRegistries["objectTextStyleDefaults"]`.

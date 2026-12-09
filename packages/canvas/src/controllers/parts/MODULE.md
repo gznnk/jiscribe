@@ -12,7 +12,7 @@ and this file does not restate it.
 
 ## Where the files are
 
-The module is split over two folders.
+The module is split between `rendering/objects/` and `controllers/parts/`.
 
 Under `rendering/objects/` (paths below are relative to it):
 
@@ -24,7 +24,8 @@ Under `rendering/objects/` (paths below are relative to it):
 - `utils/calcTextRegion.ts` — where a text slot is placed, read through the
   registered `"textSlot"` kind
 
-Under `controllers/parts/` (this folder):
+Under `controllers/parts/` (this folder), `kinds/` holds the kind definitions core
+registers:
 
 - `textSlotPartKind.ts` — the `"textSlot"` kind every type holding text gets, and
   the wrapping that registration puts on a type's own slot placement
@@ -33,6 +34,9 @@ Under `controllers/parts/` (this folder):
 - `connectorLabelTextSlotPartKind.ts` — the connector's `"textSlot"` kind, for its
   label
 - `vertexPartKind.ts` — the `"vertex"` kind of a poly shape
+
+and `utils/` holds what works on a part of any kind:
+
 - `collectPartIdsBetween.ts` — the default range between two parts, for a kind
   declaring no `range` of its own
 - `readDeletableParts.ts` — the parts a deletion may act on, checked against the
@@ -40,7 +44,7 @@ Under `controllers/parts/` (this folder):
 - `commitPartDeletion.ts` — commits what a kind's `delete` gave back
 - `calcPartRegionWorldBounds.ts` — the world bounds of a placed part's box
 
-## Why two folders
+## Why it is split between rendering and controllers
 
 The rendering layer cannot import a value from `controllers/`, and it reads where a
 text slot sits from the contract: the renderers place text slots through
@@ -62,11 +66,10 @@ Nothing in this folder imports a value from `controllers/selection/`.
 deletion renumbers part ids; it does so without importing anything from the
 selection.
 
-## Not yet a lint layer
+## Two lint layers
 
-`controllers/parts` is not in `CONTROLLER_LAYERS` (the repository root's
-`eslint.config.js`), so no
-fence keeps its imports in order. No position in that stack holds yet:
-`controllers/utils` imports a value from here (`commitTextEditIfNeeded` takes
-`commitPartDeletion`), while the kind definitions here import values from
-`controllers/utils` and `controllers/style`.
+`CONTROLLER_LAYERS` (the repository root's `eslint.config.js`) holds the two
+subfolders as separate entries, `parts/utils` below `parts/kinds`, not
+`controllers/parts` as one. One position would not hold. The kind definitions import
+values from `controllers/style`, while `style` reads the selection's pick through
+`controllers/selection/readers/`, which takes the default range from `parts/utils/`.

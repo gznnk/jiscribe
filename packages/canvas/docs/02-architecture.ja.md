@@ -36,10 +36,11 @@ packages/canvas/src/
 │   ├── reducer/            # canvasReducer + CanvasActions
 │   ├── hooks/              # useCanvasReducer / useSyncExternalDoc など
 │   ├── registries/         # レジストリのバンドルの生成と配線（createCanvasRegistries など）
-│   ├── parts/              # 型がパーツについて宣言するもの。中核のパーツの kind・範囲・削除（MODULE.md 参照）
+│   ├── parts/              # 型がパーツについて宣言するもの。kinds/（中核のパーツの kind）+ utils/（範囲・削除）（MODULE.md 参照）
 │   ├── selection/          # 何が選ばれているか。CanvasSelection モデル + readers/ / writers/
 │   ├── settle/             # reducer の遷移ごとに通す確定: settleTransition・種別・SettleStepRegistry・中核の段
 │   ├── style/              # スタイルの intent とその行き先。intent のモデル + intent/ / walk/ / tables/ / entries/
+│   ├── textEdit/           # 開いているテキスト編集のセッション: 読み取り・確定・描画用の下書きの仮載せ（MODULE.md 参照）
 │   ├── ui/                 # 変形コントロール・メニュー・アイコンなど UI 制御（StencilRegistry / ObjectMenuRegistry などを含む）
 │   └── utils/
 ├── rendering/              # 純粋な描画コンポーネント + Viewport 型 + 描いたものの PNG / SVG 出力
@@ -67,7 +68,7 @@ Doc モデルはこのパッケージには**無い**。canvas が依存する `
 `MODULE.md` のあるフォルダは、1 つの論理的なモジュール（ファイルが複数のフォルダに
 またがりうる 1 つの概念）の本拠である。そのファイルは、モジュールをなすファイルを置き場所に
 よらず列挙し、なぜその配置なのかを述べる。`MODULE.md` の無いフォルダは、ただのまとまりで
-ある。今のところ、この印が付いているのは `controllers/parts/` だけである。
+ある。上のフォルダ一覧では「MODULE.md 参照」と書いてある。
 
 `controllers/parts/` はパーツのモジュール（型がパーツについて宣言するもの）の制御層の
 半分で、残りの半分は `rendering/objects/` の下にある。どのファイルからなるか、なぜ

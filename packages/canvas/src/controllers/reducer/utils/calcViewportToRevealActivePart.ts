@@ -1,7 +1,7 @@
 import type { ObjectPartKindRegistry } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { Viewport } from "../../../rendering/Viewport";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import { calcPartRegionWorldBounds } from "../../parts/calcPartRegionWorldBounds";
+import { calcPartRegionWorldBounds } from "../../parts/utils/calcPartRegionWorldBounds";
 import type { CanvasSelection } from "../../selection/CanvasSelection";
 import { readActivePartFocusId } from "../../selection/readers/readActivePartFocusId";
 import {

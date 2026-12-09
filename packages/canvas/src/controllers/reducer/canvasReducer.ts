@@ -33,12 +33,12 @@ import {
 import { selectRequestedIds } from "../selection/writers/selectRequestedIds";
 import { settleTransition } from "../settle/settleTransition";
 import { applyStyleIntent } from "../style/walk/applyStyleIntent";
+import { commitTextEditIfNeeded } from "../textEdit/commitTextEditIfNeeded";
 import {
 	applyDocumentProperty,
 	canApplyDocumentProperty,
 } from "../utils/applyDocumentProperty";
 import { closeStencilPopups } from "../utils/closeStencilPopups";
-import { commitTextEditIfNeeded } from "../utils/commitTextEditIfNeeded";
 import { createInertDrag } from "../utils/createInertDrag";
 import { NORMAL_MODE } from "../utils/normalMode";
 import { readTextEditDraft } from "../utils/readTextEditDraft";

@@ -6,22 +6,22 @@ import { describe, expect, it } from "vitest";
 import {
 	listConnectorDrawnLinePoints,
 	resolveConnectorPoints,
-} from "../../../rendering/objects/connector/geometry/endpoints";
-import { calcConnectorLabelAnchor } from "../../../rendering/objects/connector/geometry/label/calcConnectorLabelAnchor";
+} from "../../../../rendering/objects/connector/geometry/endpoints";
+import { calcConnectorLabelAnchor } from "../../../../rendering/objects/connector/geometry/label/calcConnectorLabelAnchor";
 import {
 	calcConnectorLabelRect,
 	resolveConnectorLabelBox,
-} from "../../../rendering/objects/connector/geometry/label/connectorLabelLayout";
+} from "../../../../rendering/objects/connector/geometry/label/connectorLabelLayout";
 import {
 	IDENTITY_PART_PLACEMENT_TRANSFORM,
 	TEXT_SLOT_PART_KIND,
-} from "../../../rendering/objects/registry/ObjectPartKindRegistry";
-import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
-import { type ConnectorState } from "../../../states/objects/connector/ConnectorState";
-import { createCanvasRegistries } from "../../registries/createCanvasRegistries";
-import { TEXT_STYLE_INTENT_KINDS } from "../../style/StyleIntent";
-import { CONNECTOR_STYLE_TABLE } from "../../style/tables/connectorStyleTable";
+} from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import type { ObjectState } from "../../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../../states/objects/connector/ConnectorMapper";
+import { type ConnectorState } from "../../../../states/objects/connector/ConnectorState";
+import { createCanvasRegistries } from "../../../registries/createCanvasRegistries";
+import { TEXT_STYLE_INTENT_KINDS } from "../../../style/StyleIntent";
+import { CONNECTOR_STYLE_TABLE } from "../../../style/tables/connectorStyleTable";
 
 const connectorWith = (
 	label: ConnectorLabel | undefined,

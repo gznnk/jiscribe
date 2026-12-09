@@ -13,9 +13,9 @@ import type {
 	CanvasControllerState,
 	TextEditDraft,
 } from "../../../CanvasTypes";
-import { createConnectorLabelTextSlotPartKind } from "../../../parts/connectorLabelTextSlotPartKind";
-import { createTextSlotPartKindDefinition } from "../../../parts/textSlotPartKind";
-import { createVertexPartKindDefinition } from "../../../parts/vertexPartKind";
+import { createConnectorLabelTextSlotPartKind } from "../../../parts/kinds/connectorLabelTextSlotPartKind";
+import { createTextSlotPartKindDefinition } from "../../../parts/kinds/textSlotPartKind";
+import { createVertexPartKindDefinition } from "../../../parts/kinds/vertexPartKind";
 import { createCanvasRegistries } from "../../../registries/createCanvasRegistries";
 import { readTextEditDraft } from "../../../utils/readTextEditDraft";
 import { connectorLabelPartSelection } from "../../__tests__/support/connectorLabelPartSelection";

@@ -1,4 +1,4 @@
-import { commitTextEditIfNeeded } from "../../../utils/commitTextEditIfNeeded";
+import { commitTextEditIfNeeded } from "../../../textEdit/commitTextEditIfNeeded";
 import type {
 	CanvasEvent,
 	GestureHandler,

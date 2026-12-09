@@ -11,8 +11,8 @@ import {
 } from "../../../../../rendering/objects/utils/partAddress";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
-import { createTextSlotPartKindDefinition } from "../../../../parts/textSlotPartKind";
-import { createVertexPartKindDefinition } from "../../../../parts/vertexPartKind";
+import { createTextSlotPartKindDefinition } from "../../../../parts/kinds/textSlotPartKind";
+import { createVertexPartKindDefinition } from "../../../../parts/kinds/vertexPartKind";
 import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
 import { vertexPartSelection } from "../../../../selection/__tests__/support/vertexPartSelection";
 import type {

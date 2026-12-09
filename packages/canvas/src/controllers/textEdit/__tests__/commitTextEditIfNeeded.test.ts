@@ -19,9 +19,9 @@ import type { CanvasControllerState } from "../../CanvasTypes";
 import { defaultCanvasRegistries } from "../../registries/createCanvasRegistries";
 import { connectorLabelPartSelection } from "../../selection/__tests__/support/connectorLabelPartSelection";
 import { textSlotPartSelection } from "../../selection/__tests__/support/textSlotPartSelection";
-import { createLabelPlacementSlotFields } from "../applyLabelPlacement";
+import { createLabelPlacementSlotFields } from "../../utils/applyLabelPlacement";
+import { readTextEditDraft } from "../../utils/readTextEditDraft";
 import { commitTextEditIfNeeded } from "../commitTextEditIfNeeded";
-import { readTextEditDraft } from "../readTextEditDraft";
 
 type MinState = Pick<
 	CanvasControllerState,

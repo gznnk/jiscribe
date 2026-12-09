@@ -6,25 +6,25 @@ import {
 	listConnectorDrawnLinePoints,
 	resolveConnectorPointsCached,
 	resolveEndpointOwner,
-} from "../../rendering/objects/connector/geometry/endpoints";
+} from "../../../rendering/objects/connector/geometry/endpoints";
 import {
 	resolveConnectorLabelAnchor,
 	resolveConnectorLabelRect,
-} from "../../rendering/objects/connector/geometry/label/connectorLabelLayout";
+} from "../../../rendering/objects/connector/geometry/label/connectorLabelLayout";
 import type {
 	ObjectPartKindDefinition,
 	ObjectPartPlacementContext,
-} from "../../rendering/objects/registry/ObjectPartKindRegistry";
-import { IDENTITY_PART_PLACEMENT_TRANSFORM } from "../../rendering/objects/registry/ObjectPartKindRegistry";
+} from "../../../rendering/objects/registry/ObjectPartKindRegistry";
+import { IDENTITY_PART_PLACEMENT_TRANSFORM } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
 import {
 	hasConnectorLabelText,
 	readConnectorLabel,
 	type ConnectorState,
-} from "../../states/objects/connector/ConnectorState";
-import { TEXT_STYLE_INTENT_KINDS } from "../style/StyleIntent";
-import { CONNECTOR_STYLE_TABLE } from "../style/tables/connectorStyleTable";
-import { clearConnectorLabel } from "../utils/clearConnectorLabel";
-import type { ConnectorRouteRegistries } from "../utils/VisualExtentRegistries";
+} from "../../../states/objects/connector/ConnectorState";
+import { TEXT_STYLE_INTENT_KINDS } from "../../style/StyleIntent";
+import { CONNECTOR_STYLE_TABLE } from "../../style/tables/connectorStyleTable";
+import { clearConnectorLabel } from "../../utils/clearConnectorLabel";
+import type { ConnectorRouteRegistries } from "../../utils/VisualExtentRegistries";
 
 /**
  * The style intent kinds a picked label receives: every `label.*` row of the
