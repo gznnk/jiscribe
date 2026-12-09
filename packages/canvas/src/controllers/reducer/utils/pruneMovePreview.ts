@@ -1,5 +1,5 @@
-import type { ObjectState } from "../../states/objects/base/ObjectState";
-import type { CanvasControllerState } from "../CanvasTypes";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import type { CanvasControllerState } from "../../CanvasTypes";
 
 /**
  * Narrows a move preview to the ids whose object is still the one the move

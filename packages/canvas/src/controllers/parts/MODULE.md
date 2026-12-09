@@ -67,7 +67,6 @@ selection.
 `controllers/parts` is not in `CONTROLLER_LAYERS` (the repository root's
 `eslint.config.js`), so no
 fence keeps its imports in order. No position in that stack holds yet:
-`controllers/utils` imports values from here (`commitTextEditIfNeeded` takes
-`commitPartDeletion`, `calcViewportToRevealActivePart` takes
-`calcPartRegionWorldBounds`), while the kind definitions here import values from
+`controllers/utils` imports a value from here (`commitTextEditIfNeeded` takes
+`commitPartDeletion`), while the kind definitions here import values from
 `controllers/utils` and `controllers/style`.

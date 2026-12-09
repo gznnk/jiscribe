@@ -59,6 +59,5 @@ JSDoc が正本で、このファイルでは繰り返さない。
 `controllers/parts` はリポジトリルートの `eslint.config.js` の `CONTROLLER_LAYERS` に
 入っておらず、import の向きを守る柵が無い。今はその積み重ねのどの位置にも収まらない。
 `controllers/utils` がここから値を import しており（`commitTextEditIfNeeded` が
-`commitPartDeletion` を、`calcViewportToRevealActivePart` が
-`calcPartRegionWorldBounds` を使う）、一方でここの kind の定義は `controllers/utils` と
+`commitPartDeletion` を使う）、一方でここの kind の定義は `controllers/utils` と
 `controllers/style` から値を import している。

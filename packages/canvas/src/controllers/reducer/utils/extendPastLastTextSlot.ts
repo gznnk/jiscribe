@@ -1,10 +1,10 @@
-import { TEXT_SLOT_PART_KIND } from "../../rendering/objects/registry/ObjectPartKindRegistry";
-import type { ObjectPartKindRegistry } from "../../rendering/objects/registry/ObjectPartKindRegistry";
-import type { CanvasControllerState } from "../CanvasTypes";
-import { commitEdit } from "./commitEdit";
-import { isTextSlotPart } from "../selection/readers/isTextSlotPart";
-import { readSelectedTextSlotOrder } from "../selection/readers/readSelectedTextSlotOrder";
-import { selectTextSlot } from "../selection/writers/selectTextSlot";
+import { TEXT_SLOT_PART_KIND } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
+import type { ObjectPartKindRegistry } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
+import type { CanvasControllerState } from "../../CanvasTypes";
+import { isTextSlotPart } from "../../selection/readers/isTextSlotPart";
+import { readSelectedTextSlotOrder } from "../../selection/readers/readSelectedTextSlotOrder";
+import { selectTextSlot } from "../../selection/writers/selectTextSlot";
+import { commitEdit } from "../../utils/commitEdit";
 
 /**
  * Grows the sole selected object past its last text slot through its

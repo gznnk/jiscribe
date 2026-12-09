@@ -1,13 +1,13 @@
+import type { ObjectPartKindRegistry } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
+import type { Viewport } from "../../../rendering/Viewport";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { calcPartRegionWorldBounds } from "../../parts/calcPartRegionWorldBounds";
+import type { CanvasSelection } from "../../selection/CanvasSelection";
+import { readActivePartFocusId } from "../../selection/readers/readActivePartFocusId";
 import {
 	calcCameraToRevealBox,
 	FOCUS_REVEAL_PADDING,
-} from "./calcCameraToRevealBox";
-import type { ObjectPartKindRegistry } from "../../rendering/objects/registry/ObjectPartKindRegistry";
-import type { Viewport } from "../../rendering/Viewport";
-import type { ObjectState } from "../../states/objects/base/ObjectState";
-import { calcPartRegionWorldBounds } from "../parts/calcPartRegionWorldBounds";
-import type { CanvasSelection } from "../selection/CanvasSelection";
-import { readActivePartFocusId } from "../selection/readers/readActivePartFocusId";
+} from "../../utils/calcCameraToRevealBox";
 
 /** Whether the two selections name the same active part of the same object. */
 const isSameActivePart = (

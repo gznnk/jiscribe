@@ -2,28 +2,28 @@ import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
 import { normalizeRichText } from "@jiscribe/doc/rules/text/rich/richText";
 
 import type { CanvasAction } from "./CanvasActions";
+import type { CanvasControllerState, DocSnapshot } from "../CanvasTypes";
 import {
 	canApplyMetaProperty,
 	handleMetaPropertyUpdate,
 } from "./handlers/handleMetaPropertyUpdate";
-import type { CanvasState } from "../../states/canvas/CanvasState";
-import type { CanvasControllerState, DocSnapshot } from "../CanvasTypes";
-import {
-	executeCommand,
-	handleCommand,
-} from "../commands/handlers/handleCommand";
-import { StartTextEditCommand } from "../commands/text/StartTextEditCommand";
-import { calcViewportToRevealActivePart } from "../utils/calcViewportToRevealActivePart";
-import { extendPastLastTextSlot } from "../utils/extendPastLastTextSlot";
-import { isSameCamera } from "../utils/isSameCamera";
-import { pruneMovePreview } from "../utils/pruneMovePreview";
 import { handlePaste } from "./handlers/handlePaste";
 import {
 	canApplyTransformProperty,
 	handleTransformPropertyUpdate,
 } from "./handlers/handleTransformPropertyUpdate";
-import { handleGesture } from "../gestures/handlers/handleGesture";
+import { calcViewportToRevealActivePart } from "./utils/calcViewportToRevealActivePart";
+import { extendPastLastTextSlot } from "./utils/extendPastLastTextSlot";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
+import { isSameCamera } from "../utils/isSameCamera";
+import { pruneMovePreview } from "./utils/pruneMovePreview";
+import type { CanvasState } from "../../states/canvas/CanvasState";
+import {
+	executeCommand,
+	handleCommand,
+} from "../commands/handlers/handleCommand";
+import { StartTextEditCommand } from "../commands/text/StartTextEditCommand";
+import { handleGesture } from "../gestures/handlers/handleGesture";
 import { createMultiSelectGroup } from "../selection/readers/createMultiSelectGroup";
 import { reconcileSelection } from "../selection/writers/reconcileSelection";
 import {
