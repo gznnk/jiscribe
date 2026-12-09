@@ -30,13 +30,7 @@ import {
 	resolveBatchReferences,
 } from "./batchReferences";
 import { findDocTool, toArgsSchema } from "./docToolCatalog";
-
-/**
- * The name a refused write-back cites as the validation to run: the
- * introduced-findings check is validateDoc's, which is what `jiscribe validate`
- * reports (overflow, `diagnose`'s addition, is not checked).
- */
-const VALIDATOR_NAME = "jiscribe validate";
+import { VALIDATOR_NAME } from "./validatorName";
 
 /** One entry of a batch as given, before its references are resolved. */
 const batchEntrySchema = z

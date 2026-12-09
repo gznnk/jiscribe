@@ -11,6 +11,7 @@ import {
 import { parseCommandArgs } from "./parseCommandArgs";
 import { isDocImagePath, readDocText } from "./readDocText";
 import { formatDiagnosticLine } from "./reportLines";
+import { VALIDATOR_NAME } from "./validatorName";
 
 const USAGE =
 	"usage: jiscribe extract <image.png|image.svg> -o <out.jis.json>\n";
@@ -95,7 +96,7 @@ export const runExtractCommand = async (
 
 	try {
 		await saveCanvasFile(outputPath, validation.doc, {
-			validatorName: "jiscribe validate",
+			validatorName: VALIDATOR_NAME,
 		});
 	} catch (error) {
 		if (!(error instanceof CanvasFileError)) {
