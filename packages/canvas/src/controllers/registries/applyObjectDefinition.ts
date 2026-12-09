@@ -8,6 +8,7 @@ import type { TextType } from "@jiscribe/doc/model/objects/types/text/TextType";
 import {
 	hasRootTextField,
 	isCaptionText,
+	textStyleKeysOf,
 } from "@jiscribe/doc/model/objects/types/text/TextType";
 import { collectStyleKeys } from "@jiscribe/doc/rules/style/collectStyleKeys";
 import { resolveAutoHeightPaddingEm } from "@jiscribe/doc/rules/text/block/autoHeightComfortPadding";
@@ -322,16 +323,22 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 					},
 				],
 			},
-			// The label's text: the horizontal alignment alone, a `"pathLabel"`
-			// text taking no `verticalAlign` (textStyleKeysOf). Offered only while
-			// there is a label to style: one holding text, or one open for editing.
+			// The label's text, its alignment rows following the fields its
+			// `features.text` accepts as a shape's default menu does
+			// (createDefaultMenu). Offered only while there is a label to style:
+			// one holding text, or one open for editing.
 			{
 				id: "text",
 				isShown: hasSelectedConnectorLabelToStyle,
 				items: [
 					{ type: "font" },
 					{ type: "textFormat" },
-					{ type: "textAlignment", vertical: false },
+					{
+						type: "textAlignment",
+						vertical: textStyleKeysOf(
+							builtinObjectDocDefinitions.connector.features.text,
+						).includes("verticalAlign"),
+					},
 				],
 			},
 		],

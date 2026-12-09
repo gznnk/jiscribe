@@ -9,9 +9,9 @@ import type { CreateObjectType } from "../types/CreateObjectType";
 import type { EndpointRef } from "../types/EndpointRef";
 import type { ObjectFeatures } from "../types/ObjectFeatures";
 import { DEFAULT_FONT_FAMILY } from "../types/text/CanvasFontFamily";
-import { TEXT_INLINE_STYLE_KEYS } from "../types/text/InlineTextStyle";
 import type { RichText } from "../types/text/RichText";
 import type { TextSlotStyle } from "../types/text/TextSlot";
+import { TEXT_STYLE_KEYS_BY_TYPE } from "../types/text/TextType";
 import { AUTO_COLOR } from "../utils/autoColor";
 import { exhaustiveKeysOf } from "../utils/exhaustiveKeys";
 
@@ -54,15 +54,13 @@ export const CONNECTOR_DOC_DEFAULTS: Required<
 };
 
 /**
- * The style fields of a connector's label text ({@link ConnectorLabel}): a slot's
- * whole typography less `verticalAlign`, the box being sized from its text so
- * there is no slack to place the block in. The same set
- * `textStyleKeysOf("pathLabel")` answers, as a literal tuple so that
- * {@link ConnectorLabel} can be typed by it.
+ * The style fields of a connector's label text ({@link ConnectorLabel}): the
+ * `"pathLabel"` row of `TEXT_STYLE_KEYS_BY_TYPE` (a slot's whole typography less
+ * `verticalAlign`), as a literal tuple so that {@link ConnectorLabel} can be
+ * typed by it.
  */
-export const CONNECTOR_LABEL_TEXT_STYLE_KEYS = exhaustiveKeysOf<
-	Omit<TextSlotStyle, "verticalAlign">
->()(["textAlign", ...TEXT_INLINE_STYLE_KEYS] as const);
+export const CONNECTOR_LABEL_TEXT_STYLE_KEYS =
+	TEXT_STYLE_KEYS_BY_TYPE.pathLabel;
 
 /**
  * Annotation (label) attached to a connector.

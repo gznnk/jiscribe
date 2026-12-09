@@ -1,5 +1,6 @@
 import { DEFAULT_FONT_FAMILY } from "../../../model/objects/types/text/CanvasFontFamily";
 import type { TextSlotStyle } from "../../../model/objects/types/text/TextSlot";
+import type { TextStyleKeyOf } from "../../../model/objects/types/text/TextType";
 import { AUTO_COLOR } from "../../../model/objects/utils/autoColor";
 import { TEXT_STYLE_FALLBACK } from "../style/textStyleFallback";
 
@@ -21,4 +22,4 @@ export const LABEL_TEXT_STYLE_DEFAULTS = {
 	fontSize: TEXT_STYLE_FALLBACK.fontSize,
 	fontFamily: DEFAULT_FONT_FAMILY,
 	fontWeight: TEXT_STYLE_FALLBACK.fontWeight,
-} as const satisfies Omit<TextSlotStyle, "verticalAlign">;
+} as const satisfies Pick<TextSlotStyle, TextStyleKeyOf<"label">>;
