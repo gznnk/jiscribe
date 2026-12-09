@@ -21,7 +21,7 @@ import { createLabelBackdropStore } from "../../../../controllers/hooks/utils/cr
 import {
 	createTextSlotPartKindDefinition,
 	placeTextSlotRegions,
-} from "../../../../controllers/selection/partKinds/textSlotPartKind";
+} from "../../../../controllers/parts/textSlotPartKind";
 import { theme } from "../../../../foundation/theme/themeTokens";
 import type { FillStyleState } from "../../../../states/objects/base/FillStyleState";
 import type { LabelTextStyleState } from "../../../../states/objects/base/LabelTextStyleState";

@@ -13,15 +13,15 @@ import type {
 	CanvasControllerState,
 	TextEditDraft,
 } from "../../../CanvasTypes";
+import { createConnectorLabelTextSlotPartKind } from "../../../parts/connectorLabelTextSlotPartKind";
+import { createTextSlotPartKindDefinition } from "../../../parts/textSlotPartKind";
+import { createVertexPartKindDefinition } from "../../../parts/vertexPartKind";
 import { createCanvasRegistries } from "../../../registries/createCanvasRegistries";
 import { readTextEditDraft } from "../../../utils/readTextEditDraft";
 import { connectorLabelPartSelection } from "../../__tests__/support/connectorLabelPartSelection";
 import { selectionOf } from "../../__tests__/support/selectionOf";
 import { vertexPartSelection } from "../../__tests__/support/vertexPartSelection";
 import type { ObjectPartSelection } from "../../CanvasSelection";
-import { createConnectorLabelTextSlotPartKind } from "../../partKinds/connectorLabelTextSlotPartKind";
-import { createTextSlotPartKindDefinition } from "../../partKinds/textSlotPartKind";
-import { createVertexPartKindDefinition } from "../../partKinds/vertexPartKind";
 import { reconcileSelection } from "../reconcileSelection";
 
 /** A record-like shape: multiple text slots, declared via features.text = "slots". */

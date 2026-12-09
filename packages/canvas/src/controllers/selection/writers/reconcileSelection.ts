@@ -5,7 +5,7 @@ import type { CanvasControllerState, TextEditDraft } from "../../CanvasTypes";
 import { NORMAL_MODE } from "../../utils/normalMode";
 import { readTextEditDraft } from "../../utils/readTextEditDraft";
 import type { ObjectPartSelection } from "../CanvasSelection";
-import { isTextSlotPart } from "../partKinds/textSlotPartKind";
+import { isTextSlotPart } from "../readers/isTextSlotPart";
 
 /**
  * Whether the part selection still describes something real: its object is the

@@ -12,10 +12,10 @@ import { useLingeringFlag } from "./useLingeringFlag";
 import type { ObjectPartKindRegistry } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
+import { calcPartRegionWorldBounds } from "../../../../parts/calcPartRegionWorldBounds";
 import { useCanvasRegistries } from "../../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../../selection/CanvasSelection";
 import { calcObjectsBoundingBox } from "../../../../utils/calcObjectBoundingBox";
-import { calcPartRegionWorldBounds } from "../../../../utils/calcPartRegionWorldBounds";
 import { readTextEditDraft } from "../../../../utils/readTextEditDraft";
 import { collectOutlinedPartRegions } from "../../../utils/collectOutlinedPartRegions";
 

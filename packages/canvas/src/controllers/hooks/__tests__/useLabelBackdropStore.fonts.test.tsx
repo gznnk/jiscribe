@@ -12,8 +12,8 @@ import {
 import { useLabelBackdropLayers } from "../../../rendering/objects/useLabelBackdropLayers";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { registerFrameLabelBackdrop } from "../../__tests__/support/registerFrameLabelBackdrop";
+import { createTextSlotPartKindDefinition } from "../../parts/textSlotPartKind";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
-import { createTextSlotPartKindDefinition } from "../../selection/partKinds/textSlotPartKind";
 import { useDocFonts } from "../useDocFonts";
 import { useLabelBackdropStore } from "../useLabelBackdropStore";
 

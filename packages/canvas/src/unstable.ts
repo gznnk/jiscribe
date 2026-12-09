@@ -378,10 +378,8 @@ export type {
 // declaring it itself to place its slots (`region` / `regions`) or to add what
 // core cannot derive (a range that is not a slice of the slot order, a Delete):
 // spread the definition and add to it.
-export {
-	createTextSlotPartKindDefinition,
-	isTextSlotPart,
-} from "./controllers/selection/partKinds/textSlotPartKind";
+export { createTextSlotPartKindDefinition } from "./controllers/parts/textSlotPartKind";
+export { isTextSlotPart } from "./controllers/selection/readers/isTextSlotPart";
 export { TEXT_SLOT_PART_KIND } from "./rendering/objects/registry/ObjectPartKindRegistry";
 export { collectObjectPartIds } from "./controllers/selection/readers/collectObjectPartIds";
 export { readActivePartFocusId } from "./controllers/selection/readers/readActivePartFocusId";

@@ -4,7 +4,6 @@ import {
 } from "@jiscribe/doc/rules/text/rich/richText";
 
 import { applySlotFieldsAlongsideText } from "./applySlotFieldsAlongsideText";
-import { commitPartDeletion } from "./commitPartDeletion";
 import { NORMAL_MODE } from "./normalMode";
 import { readOpenTextEdit, type OpenTextEdit } from "./readOpenTextEdit";
 import { TEXT_SLOT_PART_KIND } from "../../rendering/objects/registry/ObjectPartKindRegistry";
@@ -15,6 +14,7 @@ import {
 	writeRichTextSlot,
 } from "../../states/objects/types/TextSlots";
 import type { CanvasControllerState } from "../CanvasTypes";
+import { commitPartDeletion } from "../parts/commitPartDeletion";
 import type { ICanvasRegistries } from "../registries/ICanvasRegistries";
 
 /** The registry slice a commit reads: the text slot kind, which says whether the slot outlives its text. */

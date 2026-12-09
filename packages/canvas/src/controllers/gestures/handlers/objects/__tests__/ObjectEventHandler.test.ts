@@ -5,9 +5,9 @@ import { TEXT_SLOT_PART_KIND } from "../../../../../rendering/objects/registry/O
 import { textSlotPart } from "../../../../../rendering/objects/utils/partAddress";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
+import { registerTextSlotParts } from "../../../../parts/__tests__/support/textSlotPartRegistry";
 import { createTestRegistries } from "../../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
-import { registerTextSlotParts } from "../../../../selection/__tests__/support/textSlotPartRegistry";
 import { textSlotPartSelection } from "../../../../selection/__tests__/support/textSlotPartSelection";
 import type { ObjectPartSelection } from "../../../../selection/CanvasSelection";
 import { readTextEditDraft } from "../../../../utils/readTextEditDraft";

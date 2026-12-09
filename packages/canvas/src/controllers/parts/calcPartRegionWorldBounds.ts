@@ -1,7 +1,7 @@
 import type { BoundingBox } from "@jiscribe/geometry";
 
-import { calcTransformedRectBounds } from "./calcTransformedRectBounds";
 import type { ObjectPartPlacement } from "../../rendering/objects/registry/ObjectPartKindRegistry";
+import { calcTransformedRectBounds } from "../utils/calcTransformedRectBounds";
 
 /**
  * World-space bounds of a placed part's box (ObjectPartKindRegistry.resolvePlacement).
