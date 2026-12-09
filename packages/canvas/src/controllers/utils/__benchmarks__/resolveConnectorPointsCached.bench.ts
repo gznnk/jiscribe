@@ -1,4 +1,4 @@
-import type { EndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
+import type { EndpointRef } from "@jiscribe/doc";
 import { sampleCubicBezier, type Point } from "@jiscribe/geometry";
 import { bench, describe } from "vitest";
 

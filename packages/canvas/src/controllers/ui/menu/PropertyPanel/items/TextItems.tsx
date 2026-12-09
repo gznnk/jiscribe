@@ -1,5 +1,4 @@
-import { DEFAULT_FONT_FAMILY } from "@jiscribe/doc/model/objects/types/text/CanvasFontFamily";
-import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/rules/text/style/textStyleFallback";
+import { DEFAULT_FONT_FAMILY, TEXT_STYLE_FALLBACK } from "@jiscribe/doc";
 import { memo } from "react";
 
 import type { BuiltinItemProps } from "./BuiltinItemProps";

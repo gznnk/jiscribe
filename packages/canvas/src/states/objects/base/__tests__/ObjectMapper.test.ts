@@ -1,5 +1,4 @@
-import type { MetaDoc } from "@jiscribe/doc/model/objects/base/MetaDoc";
-import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
+import type { MetaDoc, ObjectDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import type { MetaState } from "../MetaState";

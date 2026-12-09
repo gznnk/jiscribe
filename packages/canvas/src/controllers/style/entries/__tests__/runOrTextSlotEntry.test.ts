@@ -1,5 +1,7 @@
-import { createObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
-import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/rules/text/style/textStyleFallback";
+import {
+	createObjectTextStyleDefaultsRegistry,
+	TEXT_STYLE_FALLBACK,
+} from "@jiscribe/doc";
 import { describe, it, expect } from "vitest";
 
 import {

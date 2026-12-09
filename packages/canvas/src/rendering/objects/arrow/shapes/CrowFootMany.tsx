@@ -1,4 +1,4 @@
-import { CROW_FOOT_MANY_INSET } from "@jiscribe/doc/rules/arrow/arrowHeadDimensions";
+import { CROW_FOOT_MANY_INSET } from "@jiscribe/doc";
 import { radiansToDegrees } from "@jiscribe/geometry";
 import type React from "react";
 import { memo } from "react";

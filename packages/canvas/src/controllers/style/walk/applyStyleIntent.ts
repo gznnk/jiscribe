@@ -1,4 +1,4 @@
-import { isSameRichText } from "@jiscribe/doc/rules/text/rich/richText";
+import { isSameRichText } from "@jiscribe/doc";
 
 import { collectStyleTargets } from "./collectStyleTargets";
 import type { StyleTextEdit } from "./readOpenTextEditForStyle";

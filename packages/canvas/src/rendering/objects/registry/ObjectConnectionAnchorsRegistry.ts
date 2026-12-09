@@ -1,5 +1,4 @@
-import type { ConnectPointId } from "@jiscribe/doc/model/objects/types/EndpointRef";
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
+import type { ConnectPointId, ObjectType } from "@jiscribe/doc";
 import type { Dimensions } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";

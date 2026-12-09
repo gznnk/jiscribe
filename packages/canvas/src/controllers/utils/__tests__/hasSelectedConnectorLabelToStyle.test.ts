@@ -1,7 +1,7 @@
 import {
 	CONNECTOR_LABEL_TEXT_SLOT_ID,
 	type ConnectorLabel,
-} from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
+} from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { TEXT_SLOT_PART_KIND } from "../../../rendering/objects/registry/ObjectPartKindRegistry";

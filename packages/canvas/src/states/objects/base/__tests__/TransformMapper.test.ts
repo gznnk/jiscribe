@@ -1,4 +1,4 @@
-import type { TransformDoc } from "@jiscribe/doc/model/objects/base/TransformDoc";
+import type { TransformDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import {

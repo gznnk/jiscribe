@@ -1,4 +1,4 @@
-import type { ResizedAxes, ResizeHeldEdge } from "@jiscribe/canvas";
+import type { ResizedAxes, ResizeHeldEdge } from "@jiscribe/canvas-sdk";
 import { PRECISION } from "@jiscribe/canvas-sdk";
 import {
 	calcAffineTransformedPoint,

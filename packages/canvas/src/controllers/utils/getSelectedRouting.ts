@@ -1,4 +1,4 @@
-import type { ConnectorRouting } from "@jiscribe/doc/model/objects/types/ConnectorRouting";
+import type { ConnectorRouting } from "@jiscribe/doc";
 
 import type { CanvasControllerState } from "../CanvasTypes";
 import { getSelectedConnectorId } from "../selection/readers/getSelectedConnectorId";

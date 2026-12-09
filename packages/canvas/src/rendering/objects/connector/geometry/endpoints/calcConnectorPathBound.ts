@@ -1,6 +1,8 @@
-import { isConnectorDrawnOrthogonal } from "@jiscribe/doc/rules/connector/isConnectorDrawnOrthogonal";
-import { resolveConnectorEnds } from "@jiscribe/doc/rules/connector/resolveConnectorEnds";
-import { resolveCurvedConnectorSpans } from "@jiscribe/doc/rules/connector/resolveCurvedConnectorPath";
+import {
+	isConnectorDrawnOrthogonal,
+	resolveConnectorEnds,
+	resolveCurvedConnectorSpans,
+} from "@jiscribe/doc";
 import { calcPolyBoundingBox, type BoundingBox } from "@jiscribe/geometry";
 
 import { readEndpointOwnerShape } from "./resolveConnectorPoints";

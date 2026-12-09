@@ -1,5 +1,5 @@
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
-import { applyTextVerticalBasis } from "@jiscribe/doc/rules/text/block/applyTextVerticalBasis";
+import type { ObjectType } from "@jiscribe/doc";
+import { applyTextVerticalBasis } from "@jiscribe/doc";
 import type { Dimensions, Rect, TransformedFrame } from "@jiscribe/geometry";
 import { isTransformedFrame } from "@jiscribe/geometry";
 

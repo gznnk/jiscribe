@@ -1,9 +1,9 @@
 import {
 	createEstimateTextMeasurement,
 	offerTextMeasurement,
+	createDocOps,
 } from "@jiscribe/canvas-sdk/doc";
-import { createDocOps } from "@jiscribe/doc";
-import type { CanvasDoc } from "@jiscribe/doc";
+import type { CanvasDoc } from "@jiscribe/canvas-sdk/doc";
 import { describe, expect, it } from "vitest";
 
 import { tableDocDefinition, tableDocPlugin } from "../doc";

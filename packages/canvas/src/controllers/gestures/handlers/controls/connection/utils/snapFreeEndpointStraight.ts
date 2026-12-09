@@ -1,7 +1,5 @@
-import type { ExtraConnectPoint } from "@jiscribe/doc/model/objects/connector/ExtraConnectPoint";
-import type { EndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
-import { calcEdgeAnchorDirection } from "@jiscribe/doc/rules/connector/calcConnectPoint";
-import { resolveEndpoint } from "@jiscribe/doc/rules/connector/resolveEndpoint";
+import type { ExtraConnectPoint, EndpointRef } from "@jiscribe/doc";
+import { calcEdgeAnchorDirection, resolveEndpoint } from "@jiscribe/doc";
 import {
 	isTransformedFrame,
 	snapToDirection,

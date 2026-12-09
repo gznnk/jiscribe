@@ -1,14 +1,11 @@
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
-import type { TextSlot } from "@jiscribe/doc/model/objects/types/text/TextSlot";
+import type { RichText, TextSlot } from "@jiscribe/doc";
 import {
 	isTextRows,
 	BODY_TEXT_SLOT_ID,
-} from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import {
 	hasLabelFill,
 	isSingleBodyText,
-} from "@jiscribe/doc/model/objects/types/text/TextType";
-import { joinRichTextLines } from "@jiscribe/doc/rules/text/rich/richText";
+	joinRichTextLines,
+} from "@jiscribe/doc";
 import type { TransformedFrame } from "@jiscribe/geometry";
 import { memo, useMemo, useRef } from "react";
 import type React from "react";

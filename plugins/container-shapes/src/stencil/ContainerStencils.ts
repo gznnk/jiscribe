@@ -1,4 +1,4 @@
-import type { Stencil } from "@jiscribe/canvas";
+import type { Stencil } from "@jiscribe/canvas-sdk";
 
 import { BoundaryIcon } from "./BoundaryIcon";
 import { FrameIcon } from "./FrameIcon";

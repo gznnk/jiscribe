@@ -11,12 +11,11 @@ model without the UI coming with it.
 
 ## Entry points
 
-| Entry                      | Description                                                                                                       |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `@jiscribe/doc`            | The stable API: doc types, `createCanvasParser`, `createDocOps`, `builtinObjectDocDefinitions`                    |
-| `@jiscribe/doc/unstable`   | Implementation details plugin authors build frame-family types with (doc factories, doc validators, text metrics) |
-| `@jiscribe/doc/png-source` | `.jis.png` iTXt source embedding / extraction                                                                     |
-| `@jiscribe/doc/svg-source` | `.jis.svg` `<metadata>` source extraction / replacement                                                           |
+| Entry                      | Description                                                                                                                                                                                                    |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@jiscribe/doc`            | Everything else: doc types, `createCanvasParser`, `createDocOps`, `builtinObjectDocDefinitions`, and the parts a type is built from (doc factories, doc validators, text metrics). There are no deeper entries |
+| `@jiscribe/doc/png-source` | `.jis.png` iTXt source embedding / extraction                                                                                                                                                                  |
+| `@jiscribe/doc/svg-source` | `.jis.svg` `<metadata>` source extraction / replacement                                                                                                                                                        |
 
 ## Directory structure
 

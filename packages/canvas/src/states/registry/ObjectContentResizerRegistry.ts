@@ -1,5 +1,4 @@
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
-import type { TextSlotStyle } from "@jiscribe/doc/model/objects/types/text/TextSlot";
+import type { ObjectType, TextSlotStyle } from "@jiscribe/doc";
 
 import type { ObjectState } from "../objects/base/ObjectState";
 

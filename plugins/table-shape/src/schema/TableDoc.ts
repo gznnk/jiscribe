@@ -1,12 +1,11 @@
-import { AUTO_COLOR } from "@jiscribe/canvas-sdk/doc";
-import { DEFAULT_STROKE_WIDTH } from "@jiscribe/doc";
+import { AUTO_COLOR, DEFAULT_STROKE_WIDTH } from "@jiscribe/canvas-sdk/doc";
 import type {
 	CreateObjectType,
 	ObjectFeatures,
 	RichText,
 	TextSlot,
 	TextSlotStyle,
-} from "@jiscribe/doc";
+} from "@jiscribe/canvas-sdk/doc";
 
 import { readTableCellTextSlotId } from "./tableCellTextSlotIdCache";
 import type { Prettify } from "../../../../packages/utility-types/src";

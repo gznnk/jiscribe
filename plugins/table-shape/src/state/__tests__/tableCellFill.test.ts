@@ -8,7 +8,7 @@
  *
  * Reach: the shared **write** helpers (writeRichTextSlot / writeTextSlot /
  * blankTextSlots) are not on the plugin-facing surface
- * (`@jiscribe/canvas/unstable`, hence `@jiscribe/canvas-sdk`), so what is pinned
+ * (`@jiscribe/canvas-sdk`), so what is pinned
  * here is the guard, the read path, the paste boundary and the mapper round trip.
  * Covering the writers needs them exported from that entry first.
  */
@@ -16,8 +16,9 @@ import { readRichTextSlot, readTextSlot } from "@jiscribe/canvas-sdk";
 import {
 	createEstimateTextMeasurement,
 	offerTextMeasurement,
+	isTextSlot,
+	resolveTextSlotStyle,
 } from "@jiscribe/canvas-sdk/doc";
-import { isTextSlot, resolveTextSlotStyle } from "@jiscribe/doc";
 import { describe, it, expect } from "vitest";
 
 import type { TableCell, TableDoc } from "../../schema/TableDoc";

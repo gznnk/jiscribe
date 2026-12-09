@@ -1,4 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import type { CanvasDoc } from "@jiscribe/doc";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { useConstant } from "../../foundation/hooks/useConstant";

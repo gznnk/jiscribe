@@ -1,5 +1,4 @@
-import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+import type { ConnectorLabel, RichText } from "@jiscribe/doc";
 import { describe, it, expect } from "vitest";
 
 import type { ConnectorLabelPlacement } from "../../../rendering/objects/connector/geometry/label/calcConnectorLabelPlacement";

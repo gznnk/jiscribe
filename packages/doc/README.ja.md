@@ -10,12 +10,11 @@ jiscribe キャンバスのドキュメントモデル。保存される `Canvas
 
 ## エントリポイント
 
-| エントリ                   | 説明                                                                                              |
-| -------------------------- | ------------------------------------------------------------------------------------------------- |
-| `@jiscribe/doc`            | 安定 API: doc の型、`createCanvasParser`、`createDocOps`、`builtinObjectDocDefinitions`           |
-| `@jiscribe/doc/unstable`   | プラグイン作者が frame 族の型を作るための実装詳細（doc ファクトリ・doc バリデータ・テキスト計測） |
-| `@jiscribe/doc/png-source` | `.jis.png` の iTXt へのソース埋め込み・取り出し                                                   |
-| `@jiscribe/doc/svg-source` | `.jis.svg` の `<metadata>` からのソース取り出し・差し替え                                         |
+| エントリ                   | 説明                                                                                                                                                                                                 |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@jiscribe/doc`            | 下の 2 つ以外のすべて: doc の型、`createCanvasParser`、`createDocOps`、`builtinObjectDocDefinitions`、型を組み立てる部品（doc ファクトリ・doc バリデータ・テキスト計測）。これより深いエントリは無い |
+| `@jiscribe/doc/png-source` | `.jis.png` の iTXt へのソース埋め込み・取り出し                                                                                                                                                      |
+| `@jiscribe/doc/svg-source` | `.jis.svg` の `<metadata>` からのソース取り出し・差し替え                                                                                                                                            |
 
 ## ディレクトリ構成
 

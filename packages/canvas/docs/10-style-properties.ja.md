@@ -324,7 +324,7 @@ export const CONTAINER_STYLE_ENTRIES = {
 `src/style/containerStyleEntries.ts` で `CONTAINER_STYLE_ENTRIES` を宣言し、`@jiscribe/canvas-sdk` の
 `createFrameObjectDefinition` へ渡す。
 
-行が値を述べ返すのは `useSelectionStyle`（`@jiscribe/canvas/unstable`）。選択全体の答え
+行が値を述べ返すのは `useSelectionStyle`（`@jiscribe/canvas`）。選択全体の答え
 （`single` / `mixed` / `none`。描ける形へ畳むのは `selectionValue*` ヘルパー）を、同じ
 kind の書き込みが届くのとまったく同じ object について返す。kind の手前に表を渡すと
 （`useSelectionStyle(CONTAINER_STYLE_ENTRIES, "headerFill")`）宣言から型が付くので、行の側で

@@ -1,9 +1,9 @@
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
-import { calcFullBoxTextRegion } from "@jiscribe/doc/rules/text/block/calcFullBoxTextRegion";
+import type { ObjectFeatures } from "@jiscribe/doc";
 import {
+	calcFullBoxTextRegion,
 	calcLabelTextRegion,
 	calcLabelTextVisualBounds,
-} from "@jiscribe/doc/rules/text/label/calcLabelTextRegion";
+} from "@jiscribe/doc";
 import type { Dimensions } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 

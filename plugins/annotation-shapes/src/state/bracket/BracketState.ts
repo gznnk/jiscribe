@@ -1,4 +1,4 @@
-import type { CreateObjectState } from "@jiscribe/canvas";
+import type { CreateObjectState } from "@jiscribe/canvas-sdk";
 
 import type { BracketFeatures } from "../../schema/bracket/BracketDoc";
 import type { GroupMarkerDirectionField } from "../../schema/shared/GroupMarkerFields";

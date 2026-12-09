@@ -1,10 +1,12 @@
-import type { TextSlotStyle } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import type { ObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
+import type {
+	TextSlotStyle,
+	ObjectTextStyleDefaultsRegistry,
+} from "@jiscribe/doc";
 import {
 	TEXT_BOX_PADDING_X,
 	TEXT_BOX_PADDING_Y,
-} from "@jiscribe/doc/rules/text/block/textBoxPadding";
-import { layoutVisualLines } from "@jiscribe/doc/rules/text/layout/layoutVisualLines";
+	layoutVisualLines,
+} from "@jiscribe/doc";
 import {
 	convertBoundingBoxToRect,
 	isTransformedFrame,

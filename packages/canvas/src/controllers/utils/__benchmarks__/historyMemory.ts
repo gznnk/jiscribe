@@ -16,14 +16,12 @@
  *   node --expose-gc --import tsx src/controllers/utils/__benchmarks__/historyMemory.ts
  */
 
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
-import type { GroupDoc } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
-import { RECT_DOC_DEFAULTS } from "@jiscribe/doc/model/objects/primitives/RectDoc";
+import type { CanvasDoc, ObjectDoc, GroupDoc } from "@jiscribe/doc";
 import {
+	RECT_DOC_DEFAULTS,
 	createEstimateTextMeasurement,
 	offerTextMeasurement,
-} from "@jiscribe/doc/unstable";
+} from "@jiscribe/doc";
 
 import { canvasToState } from "../../../states/canvas/CanvasMapper";
 import type { CanvasState } from "../../../states/canvas/CanvasState";

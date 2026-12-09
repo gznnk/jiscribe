@@ -1,10 +1,9 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { TextMeasurement } from "@jiscribe/doc/rules/text/measure/TextMeasurement";
+import type { CanvasDoc, TextMeasurement } from "@jiscribe/doc";
 import {
 	advanceTextMeasurementGeneration,
 	offerTextMeasurement,
 	resetTextMeasurementForTests,
-} from "@jiscribe/doc/rules/text/measure/textMeasurementSlot";
+} from "@jiscribe/doc";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { createTestState } from "./support/createTestState";

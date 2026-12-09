@@ -106,10 +106,13 @@ The full e2e suite is heavy; CI runs it on pull requests targeting `main`.
 
 These are not style preferences — ESLint fails the build on them.
 
-- **Plugins are external.** Packages under `plugins/` may import
-  `@jiscribe/canvas`, `@jiscribe/canvas-sdk` and their `/doc` entry points.
-  Reaching into `@jiscribe/canvas/unstable` or any `src/` path is rejected.
-  `@jiscribe/canvas-sdk` is the single supported surface for shape authoring.
+- **Plugins are external.** Code under `plugins/*/src` may import
+  `@jiscribe/canvas-sdk` and its `/doc` and `/tools` entry points, which name
+  what they pass on one by one. Importing `@jiscribe/canvas`, `@jiscribe/doc`
+  or any `src/` path directly is rejected. `@jiscribe/canvas-sdk` is the single
+  supported surface for shape authoring.
+- **No deep imports into `@jiscribe/doc`.** Take it from the root, or from
+  `./png-source`, `./svg-source` or `./testing`.
 - **The document layer stays headless.** `packages/doc` — the document model,
   the plugin contract, the parser, the ops, the text metrics and the file I/O —
   and the equivalent layers in `canvas-sdk` and the plugins must not import

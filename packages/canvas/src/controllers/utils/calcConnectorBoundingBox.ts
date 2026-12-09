@@ -1,4 +1,4 @@
-import { CONNECTOR_LABEL_DEFAULTS } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
+import { CONNECTOR_LABEL_DEFAULTS } from "@jiscribe/doc";
 import { calcPolyBoundingBox } from "@jiscribe/geometry";
 import type { BoundingBox, Point } from "@jiscribe/geometry";
 

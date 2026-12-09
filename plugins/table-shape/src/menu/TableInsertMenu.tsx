@@ -1,4 +1,4 @@
-import type { ObjectMenuItemProps } from "@jiscribe/canvas";
+import type { ObjectMenuItemProps } from "@jiscribe/canvas-sdk";
 import {
 	commandAction,
 	formatShortcut,

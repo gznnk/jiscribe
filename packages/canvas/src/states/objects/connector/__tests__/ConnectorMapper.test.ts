@@ -1,4 +1,4 @@
-import type { ConnectorDoc } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
+import type { ConnectorDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import {

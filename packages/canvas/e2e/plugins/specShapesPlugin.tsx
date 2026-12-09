@@ -20,13 +20,13 @@
  */
 
 // Relative, never through @jiscribe/canvas-sdk: canvas may not depend on the kit it ships.
-import { calcFullBoxTextRegion } from "@jiscribe/doc";
 import {
+	calcFullBoxTextRegion,
 	AUTO_COLOR,
 	DEFAULT_FONT_FAMILY,
 	createFrameDocValidator,
 	createFrameObjectFactory,
-} from "@jiscribe/doc/unstable";
+} from "@jiscribe/doc";
 import { memo } from "react";
 
 import type {
@@ -39,10 +39,11 @@ import type {
 	ObjectTypeDefinition,
 	StencilCategory,
 	StencilIconProps,
+	FrameShapeProps,
+	TextEditable,
 } from "../../src";
-import { BODY_TEXT_SLOT_ID } from "../../src";
-import type { FrameShapeProps, TextEditable } from "../../src/unstable";
 import {
+	BODY_TEXT_SLOT_ID,
 	PropertyDropdownField,
 	PropertyRow,
 	TextOverlay,
@@ -56,7 +57,7 @@ import {
 	readTextSlot,
 	resolveAutoColor,
 	setAction,
-} from "../../src/unstable";
+} from "../../src";
 
 /** Stencil icon edge length in px, the size StencilLibraryItem asks for. */
 const ICON_SIZE = 24;

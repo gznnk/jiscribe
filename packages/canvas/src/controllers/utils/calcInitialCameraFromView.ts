@@ -1,9 +1,5 @@
-import type {
-	ViewOpenMode,
-	ViewPaddingDoc,
-} from "@jiscribe/doc/model/canvas/ViewDoc";
-import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
-import { resolveViewPadding } from "@jiscribe/doc/rules/view/resolveViewPadding";
+import type { ViewOpenMode, ViewPaddingDoc } from "@jiscribe/doc";
+import { PRECISION, resolveViewPadding } from "@jiscribe/doc";
 import { roundToDecimal } from "@jiscribe/geometry";
 import type { BoundingBox, Dimensions } from "@jiscribe/geometry";
 

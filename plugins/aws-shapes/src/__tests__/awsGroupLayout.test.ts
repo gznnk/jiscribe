@@ -1,5 +1,5 @@
-import { createDocOps } from "@jiscribe/doc";
-import type { CanvasDoc, ObjectDoc } from "@jiscribe/doc";
+import { createDocOps } from "@jiscribe/canvas-sdk/doc";
+import type { CanvasDoc, ObjectDoc } from "@jiscribe/canvas-sdk/doc";
 import { describe, expect, it } from "vitest";
 
 import { awsShapesDocPlugin } from "../doc";

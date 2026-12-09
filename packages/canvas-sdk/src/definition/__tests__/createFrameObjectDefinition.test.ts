@@ -2,10 +2,9 @@ import type { CreateObjectState } from "@jiscribe/canvas";
 import {
 	createTextSlotPartKindDefinition,
 	TEXT_SLOT_PART_KIND,
-} from "@jiscribe/canvas/unstable";
+} from "@jiscribe/canvas";
 import type { CreateObjectType, ObjectFeatures } from "@jiscribe/doc";
-import { calcFullBoxTextRegion } from "@jiscribe/doc";
-import { AUTO_COLOR } from "@jiscribe/doc/unstable";
+import { calcFullBoxTextRegion, AUTO_COLOR } from "@jiscribe/doc";
 import type { Dimensions } from "@jiscribe/geometry";
 import { describe, it, expect } from "vitest";
 

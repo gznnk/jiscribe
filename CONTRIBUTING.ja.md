@@ -99,10 +99,13 @@ e2e スイート全体は重い。`main` を対象とした Pull Request では 
 
 これらはスタイルの好みではなく、違反すると ESLint がビルドを落とす。
 
-- **プラグインは外部である。** `plugins/` 配下のパッケージが import してよいのは
-  `@jiscribe/canvas`、`@jiscribe/canvas-sdk` と、それぞれの `/doc` エントリポイント
-  だけ。`@jiscribe/canvas/unstable` や `src/` パスへの参照は拒否される。図形
-  オーサリングでサポートされる唯一の窓口が `@jiscribe/canvas-sdk` である。
+- **プラグインは外部である。** `plugins/*/src` 配下のコードが import してよいのは
+  `@jiscribe/canvas-sdk` と、その `/doc`・`/tools` エントリポイントだけで、これらは
+  渡す名前を 1 つずつ名指しする。`@jiscribe/canvas`・`@jiscribe/doc` の直接の import や
+  `src/` パスへの参照は拒否される。図形オーサリングでサポートされる唯一の窓口が
+  `@jiscribe/canvas-sdk` である。
+- **`@jiscribe/doc` の深い import をしない。** ルートか、`./png-source`・
+  `./svg-source`・`./testing` から取る。
 - **ドキュメント層はヘッドレスを保つ。** `packages/doc`（ドキュメントモデル・
   プラグイン契約・パーサー・ops・テキスト計測・ファイル I/O）、および canvas-sdk と
   プラグインの同等の層は、`react`、`react-dom`、`@emotion/*`、`@jiscribe/canvas`、

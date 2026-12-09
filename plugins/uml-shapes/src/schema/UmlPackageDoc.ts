@@ -1,6 +1,12 @@
-import { AUTO_COLOR, DEFAULT_FONT_FAMILY } from "@jiscribe/canvas-sdk/doc";
-import { DEFAULT_STROKE_WIDTH } from "@jiscribe/doc";
-import type { CreateObjectType, ObjectFeatures } from "@jiscribe/doc";
+import {
+	AUTO_COLOR,
+	DEFAULT_FONT_FAMILY,
+	DEFAULT_STROKE_WIDTH,
+} from "@jiscribe/canvas-sdk/doc";
+import type {
+	CreateObjectType,
+	ObjectFeatures,
+} from "@jiscribe/canvas-sdk/doc";
 
 /** Type size the name is drawn at, shared with the record so the two read alike. */
 export const UML_PACKAGE_FONT_SIZE = 14;

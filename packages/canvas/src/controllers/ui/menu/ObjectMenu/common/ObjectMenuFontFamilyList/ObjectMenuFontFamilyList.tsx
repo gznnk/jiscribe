@@ -1,5 +1,5 @@
-import type { CanvasFontFamilyId } from "@jiscribe/doc/model/objects/types/text/CanvasFontFamily";
-import { CANVAS_FONT_FAMILIES } from "@jiscribe/doc/model/objects/types/text/CanvasFontFamily";
+import type { CanvasFontFamilyId } from "@jiscribe/doc";
+import { CANVAS_FONT_FAMILIES } from "@jiscribe/doc";
 import type React from "react";
 import { memo, useEffect } from "react";
 

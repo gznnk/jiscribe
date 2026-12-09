@@ -1,8 +1,5 @@
-import type {
-	EndpointRef,
-	OwnedEndpointRef,
-} from "@jiscribe/doc/model/objects/types/EndpointRef";
-import { isOwnedEndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
+import type { EndpointRef, OwnedEndpointRef } from "@jiscribe/doc";
+import { isOwnedEndpointRef } from "@jiscribe/doc";
 
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import {

@@ -1,4 +1,4 @@
-import type { StencilCategory } from "@jiscribe/canvas";
+import type { StencilCategory } from "@jiscribe/canvas-sdk";
 import { createIconSetStencilCategory } from "@jiscribe/canvas-sdk";
 
 import { AZURE_ICON_STENCIL_ID_PREFIX } from "./AzureIconStencils";

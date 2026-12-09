@@ -1,7 +1,7 @@
 import type {
 	SelectionControlContext,
 	SelectionControlEvent,
-} from "@jiscribe/canvas";
+} from "@jiscribe/canvas-sdk";
 import {
 	calcInverseAffineTransformedPoint,
 	degreesToRadians,

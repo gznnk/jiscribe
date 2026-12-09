@@ -1,4 +1,4 @@
-import { advanceTextMeasurementGeneration } from "@jiscribe/doc/rules/text/measure/textMeasurementSlot";
+import { advanceTextMeasurementGeneration } from "@jiscribe/doc";
 import { useEffect } from "react";
 
 import { useDocFontsPreload } from "./useDocFontsPreload";

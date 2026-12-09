@@ -1,15 +1,12 @@
-import type { ArrowType } from "@jiscribe/doc/model/objects/types/ArrowType";
-import type { StrokeDashType } from "@jiscribe/doc/model/objects/types/StrokeDashType";
+import type { ArrowType, StrokeDashType } from "@jiscribe/doc";
 import {
 	calcArrowHeadRadians,
 	resolveArrowHeadPath,
-} from "@jiscribe/doc/rules/arrow/arrowHeadAim";
-import { calcArrowLineInset } from "@jiscribe/doc/rules/arrow/arrowLineInsets";
-import {
+	calcArrowLineInset,
 	calcArrowLineEndWedge,
 	calcArrowOutlineWidth,
-} from "@jiscribe/doc/rules/arrow/arrowOutlineThinning";
-import { CURVED_CONNECTOR_SPAN_SUBDIVISIONS } from "@jiscribe/doc/rules/connector/calcCurvedConnectorSpans";
+	CURVED_CONNECTOR_SPAN_SUBDIVISIONS,
+} from "@jiscribe/doc";
 import type { CubicBezier, Point } from "@jiscribe/geometry";
 import type React from "react";
 import { memo } from "react";

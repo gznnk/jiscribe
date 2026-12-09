@@ -1,7 +1,11 @@
-import type { ObjectDocTextRegionCalculator, RichText } from "@jiscribe/doc";
-import { supportsAutoHeight } from "@jiscribe/doc";
-import type { AutoHeightShape, TextMeasureFont } from "@jiscribe/doc/unstable";
+import type {
+	ObjectDocTextRegionCalculator,
+	RichText,
+	AutoHeightShape,
+	TextMeasureFont,
+} from "@jiscribe/doc";
 import {
+	supportsAutoHeight,
 	AUTO_HEIGHT_COMFORT_PADDING_EM,
 	calcAutoShapeHeight,
 	calcTextContentBox,
@@ -9,7 +13,7 @@ import {
 	layoutVisualLines,
 	offerTextMeasurement,
 	TEXT_STYLE_FALLBACK,
-} from "@jiscribe/doc/unstable";
+} from "@jiscribe/doc";
 import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
 import { describe, expect, it } from "vitest";
 

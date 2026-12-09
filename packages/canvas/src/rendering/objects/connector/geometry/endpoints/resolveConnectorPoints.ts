@@ -1,13 +1,13 @@
-import type { EndpointOwnerShape } from "@jiscribe/doc/model/objects/connector/EndpointOwner";
-import type { ExtraConnectPoint } from "@jiscribe/doc/model/objects/connector/ExtraConnectPoint";
+import type {
+	EndpointOwnerShape,
+	ExtraConnectPoint,
+	CurvedConnectorPath,
+} from "@jiscribe/doc";
 import {
 	resolveConnectorEnds,
 	resolveStoredConnectorWaypoints,
-} from "@jiscribe/doc/rules/connector/resolveConnectorEnds";
-import {
 	resolveCurvedConnectorPath,
-	type CurvedConnectorPath,
-} from "@jiscribe/doc/rules/connector/resolveCurvedConnectorPath";
+} from "@jiscribe/doc";
 import { isTransformedFrame, type Point, type Rect } from "@jiscribe/geometry";
 
 import { readCachedObjectOutline } from "./readCachedObjectOutline";

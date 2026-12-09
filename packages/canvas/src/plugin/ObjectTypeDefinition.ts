@@ -1,5 +1,4 @@
-import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
-import type { ObjectDocDefinition } from "@jiscribe/doc/plugin/ObjectDocDefinition";
+import type { ObjectDoc, ObjectDocDefinition } from "@jiscribe/doc";
 import type { FC } from "react";
 
 import type { ObjectBehaviorEntry } from "../controllers/gestures/registry/ObjectBehaviorTypes";

@@ -1,4 +1,4 @@
-import type { CreateObjectState } from "@jiscribe/canvas";
+import type { CreateObjectState } from "@jiscribe/canvas-sdk";
 
 import type { BracketWithStemFeatures } from "../../schema/bracketWithStem/BracketWithStemDoc";
 import type {

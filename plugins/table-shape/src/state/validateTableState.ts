@@ -4,10 +4,9 @@ import {
 	isNumber,
 	isObject,
 } from "@jiscribe/basic-validators";
-import type { ObjectStateValidator } from "@jiscribe/canvas";
+import type { ObjectStateValidator, StateRecord } from "@jiscribe/canvas-sdk";
 import { createFrameStateValidator } from "@jiscribe/canvas-sdk";
-import type { StateRecord } from "@jiscribe/canvas-sdk";
-import { isRichText, isTextRows, isTextSlot } from "@jiscribe/doc";
+import { isRichText, isTextRows, isTextSlot } from "@jiscribe/canvas-sdk/doc";
 
 import {
 	tableCellTextSlotIds,

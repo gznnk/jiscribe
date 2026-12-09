@@ -1,4 +1,4 @@
-import type { ObjectPartSelection } from "@jiscribe/canvas";
+import type { ObjectPartSelection } from "@jiscribe/canvas-sdk";
 import { collectObjectPartIds } from "@jiscribe/canvas-sdk";
 import {
 	calcAffineTransformedPoint,

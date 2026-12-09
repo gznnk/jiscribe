@@ -2,12 +2,10 @@ import {
 	isCaptionText,
 	isSingleBodyText,
 	isTextVerticalBasis,
-} from "@jiscribe/doc";
-import {
 	applyTextVerticalBasis,
 	BODY_TEXT_SLOT_ID,
 	calcTextContentBox,
-} from "@jiscribe/doc/unstable";
+} from "@jiscribe/doc";
 import type { Dimensions, Rect } from "@jiscribe/geometry";
 import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
 

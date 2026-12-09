@@ -1,14 +1,13 @@
-import type { CanvasDoc } from "@jiscribe/doc";
-import { supportsAutoHeight } from "@jiscribe/doc";
+import type { CanvasDoc, TextMeasureFont } from "@jiscribe/doc";
 import {
+	supportsAutoHeight,
 	AUTO_HEIGHT_COMFORT_PADDING_EM,
 	calcAutoShapeHeight,
 	DEFAULT_FONT_FAMILY,
 	offerTextMeasurement,
 	resolveAutoHeightPaddingEm,
 	TEXT_STYLE_FALLBACK,
-	type TextMeasureFont,
-} from "@jiscribe/doc/unstable";
+} from "@jiscribe/doc";
 import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
 import { describe, expect, it } from "vitest";
 

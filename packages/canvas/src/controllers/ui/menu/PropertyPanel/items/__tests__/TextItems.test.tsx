@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
-import { ConnectorFeatures } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
+import { ConnectorFeatures, RectFeatures } from "@jiscribe/doc";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";

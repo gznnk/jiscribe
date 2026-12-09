@@ -1,4 +1,4 @@
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+import type { RichText } from "@jiscribe/doc";
 import { describe, expect, it, vi } from "vitest";
 
 import { createTestState } from "./support/createTestState";

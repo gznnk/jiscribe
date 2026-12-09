@@ -1,5 +1,5 @@
 import { OUTLINE_CURVE_SEGMENTS } from "@jiscribe/canvas-sdk/doc";
-import type { ObjectDocOutlineCalculator } from "@jiscribe/doc";
+import type { ObjectDocOutlineCalculator } from "@jiscribe/canvas-sdk/doc";
 import { sampleEllipseArc } from "@jiscribe/geometry";
 import type { Dimensions } from "@jiscribe/geometry";
 

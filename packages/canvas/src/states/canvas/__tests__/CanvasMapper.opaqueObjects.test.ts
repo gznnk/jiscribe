@@ -1,5 +1,5 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
+import type { CanvasDoc } from "@jiscribe/doc";
+import { GroupFeatures } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import {

@@ -4,48 +4,42 @@ import {
 	isNumber,
 	isString,
 } from "@jiscribe/basic-validators";
-import type { ArrowStyleDoc } from "@jiscribe/doc/model/objects/base/ArrowStyleDoc";
+import type {
+	ArrowStyleDoc,
+	FillStyleDoc,
+	RadiusStyleDoc,
+	StrokeStyleDoc,
+	LABEL_TEXT_KEYS,
+	GeometryType,
+	ObjectType,
+	InlineTextStyle,
+	RichText,
+	TextSlot,
+	TextSlotStyle,
+	TextType,
+} from "@jiscribe/doc";
 import {
 	ARROW_SCALE_MAX,
 	ARROW_SCALE_MIN,
-} from "@jiscribe/doc/model/objects/base/ArrowStyleDoc";
-import type { FillStyleDoc } from "@jiscribe/doc/model/objects/base/FillStyleDoc";
-import type { RadiusStyleDoc } from "@jiscribe/doc/model/objects/base/RadiusStyleDoc";
-import { CORNER_RADIUS_MIN } from "@jiscribe/doc/model/objects/base/RadiusStyleDoc";
-import type { StrokeStyleDoc } from "@jiscribe/doc/model/objects/base/StrokeStyleDoc";
-import { STROKE_WIDTH_MIN } from "@jiscribe/doc/model/objects/base/StrokeStyleDoc";
-import type { LABEL_TEXT_KEYS } from "@jiscribe/doc/model/objects/base/TextStyleDoc";
-import { isArrowType } from "@jiscribe/doc/model/objects/types/ArrowType";
-import { isOwnedEndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
-import type { GeometryType } from "@jiscribe/doc/model/objects/types/GeometryType";
-import { GEOMETRY_SIZE_MIN } from "@jiscribe/doc/model/objects/types/GeometryType";
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
-import { isPoly } from "@jiscribe/doc/model/objects/types/Poly";
-import { isStrokeDashType } from "@jiscribe/doc/model/objects/types/StrokeDashType";
-import type { InlineTextStyle } from "@jiscribe/doc/model/objects/types/text/InlineTextStyle";
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
-import { isTextAlign } from "@jiscribe/doc/model/objects/types/text/TextAlign";
-import { FONT_SIZE_MIN } from "@jiscribe/doc/model/objects/types/text/TextBaseStyle";
-import type {
-	TextSlot,
-	TextSlotStyle,
-} from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import {
+	CORNER_RADIUS_MIN,
+	STROKE_WIDTH_MIN,
+	isArrowType,
+	isOwnedEndpointRef,
+	GEOMETRY_SIZE_MIN,
+	isPoly,
+	isStrokeDashType,
+	isTextAlign,
+	FONT_SIZE_MIN,
 	isTextRows,
 	BODY_TEXT_SLOT_ID,
-} from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import type { TextType } from "@jiscribe/doc/model/objects/types/text/TextType";
-import {
 	isPlainText,
 	isSingleBodyText,
-} from "@jiscribe/doc/model/objects/types/text/TextType";
-import { isVerticalAlign } from "@jiscribe/doc/model/objects/types/text/VerticalAlign";
-import { isAutoColor } from "@jiscribe/doc/model/objects/utils/autoColor";
-import {
+	isVerticalAlign,
+	isAutoColor,
 	OPACITY_MAX,
 	OPACITY_MIN,
-} from "@jiscribe/doc/model/objects/utils/opacity";
-import { validateEndpointRef } from "@jiscribe/doc/validators/fieldGroups/validateEndpointRef";
+	validateEndpointRef,
+} from "@jiscribe/doc";
 
 import { isCssColor } from "../../../foundation/color/isCssColor";
 import { isTextStyleState } from "../base/TextStyleState";

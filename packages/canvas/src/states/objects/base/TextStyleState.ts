@@ -1,5 +1,5 @@
-import type { TextVerticalBasis } from "@jiscribe/doc/model/objects/types/text/TextVerticalBasis";
-import { isTextVerticalBasis } from "@jiscribe/doc/model/objects/types/text/TextVerticalBasis";
+import type { TextVerticalBasis } from "@jiscribe/doc";
+import { isTextVerticalBasis } from "@jiscribe/doc";
 
 import { isTextSlots, type TextSlots } from "../types/TextSlots";
 

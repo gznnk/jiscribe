@@ -1,5 +1,5 @@
+import { isRichText } from "@jiscribe/canvas-sdk/doc";
 import { defineObjectAiTool } from "@jiscribe/canvas-sdk/tools";
-import { isRichText } from "@jiscribe/doc";
 import { z } from "zod";
 
 import {

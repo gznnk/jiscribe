@@ -1,8 +1,9 @@
-import { createDocOps, type CanvasDoc } from "@jiscribe/doc";
 import {
+	createDocOps,
+	type CanvasDoc,
 	createEstimateTextMeasurement,
 	offerTextMeasurement,
-} from "@jiscribe/doc/unstable";
+} from "@jiscribe/doc";
 import { erDocPlugin } from "@jiscribe/plugin-er-shapes/doc";
 import { erAiToolPlugin } from "@jiscribe/plugin-er-shapes/tools";
 import { beforeAll, describe, expect, it } from "vitest";

@@ -1,4 +1,4 @@
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
+import type { ObjectType } from "@jiscribe/doc";
 import type { FC } from "react";
 
 /** One registered `<defs>` contribution, paired with the type that declared it. */

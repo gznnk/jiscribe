@@ -1,4 +1,4 @@
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
+import type { ObjectFeatures } from "@jiscribe/doc";
 import type { Dimensions, Rect } from "@jiscribe/geometry";
 import { describe, expect, it, vi } from "vitest";
 

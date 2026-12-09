@@ -1,5 +1,4 @@
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
-import type { ObjectDocDefinition } from "@jiscribe/doc/plugin/ObjectDocDefinition";
+import type { ObjectType, ObjectDocDefinition } from "@jiscribe/doc";
 
 /**
  * A type's answer to whether a doc of it is a container other objects sit inside,

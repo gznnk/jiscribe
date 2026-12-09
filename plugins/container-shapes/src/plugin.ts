@@ -1,4 +1,4 @@
-import type { CanvasPlugin } from "@jiscribe/canvas";
+import type { CanvasPlugin } from "@jiscribe/canvas-sdk";
 
 import { containerDefinition } from "./definition";
 

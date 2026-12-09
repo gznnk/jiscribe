@@ -1,6 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { ViewDoc } from "@jiscribe/doc/model/canvas/ViewDoc";
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+import type { CanvasDoc, ViewDoc, RichText } from "@jiscribe/doc";
 import type {
 	BoundingBox,
 	FrameKeyPoints,

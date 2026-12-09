@@ -1,5 +1,5 @@
 import { roundDocCoordinate } from "@jiscribe/canvas-sdk/doc";
-import type { OwnedEndpointRef } from "@jiscribe/doc";
+import type { OwnedEndpointRef } from "@jiscribe/canvas-sdk/doc";
 
 import type { ErEntityColumnSource } from "./ErEntityColumnSource";
 import type { ErEntityLayout } from "../layout/calcErEntityLayout";

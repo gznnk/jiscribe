@@ -1,6 +1,8 @@
-import type { ObjectFactoryRegistry } from "@jiscribe/doc/registries/ObjectFactoryRegistry";
-import type { ObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectShapeStyleDefaultsRegistry";
-import type { ObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
+import type {
+	ObjectFactoryRegistry,
+	ObjectShapeStyleDefaultsRegistry,
+	ObjectTextStyleDefaultsRegistry,
+} from "@jiscribe/doc";
 
 import type { LocaleMessages } from "../../foundation/i18n/resolveLocaleMessages";
 import type { ObjectAnchorRegionRegistry } from "../../rendering/objects/registry/ObjectAnchorRegionRegistry";
@@ -23,8 +25,8 @@ import type { StencilRegistry } from "../ui/objects/StencilRegistry";
 /**
  * The registry contract passed as an argument to the pure reducer/handler tree
  * (commands' `execute`/`canExecute`, gesture handlers' `handle`, `handleCommand`).
- * Exported as unstable, but all its members except `command` and `settleStep` are
- * also members of the stable `CanvasRegistries`, which extends this type, so
+ * Exported for plugin commands, and all its members except `command` and
+ * `settleStep` are also members of `CanvasRegistries`, which extends this type, so
  * changing one changes that public type too.
  *
  * `command` and `settleStep` are described by **inline structural shapes** rather

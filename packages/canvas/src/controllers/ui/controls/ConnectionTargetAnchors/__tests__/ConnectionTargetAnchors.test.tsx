@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
-import type { ExtraConnectPoint } from "@jiscribe/doc/model/objects/connector/ExtraConnectPoint";
-import type { AnchorFrame } from "@jiscribe/doc/rules/connector/calcConnectPoint";
+import type { ExtraConnectPoint, AnchorFrame } from "@jiscribe/doc";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";

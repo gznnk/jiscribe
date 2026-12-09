@@ -1,7 +1,9 @@
-import { isOrthogonalRouting } from "@jiscribe/doc/model/objects/types/ConnectorRouting";
-import type { ConnectorRouting } from "@jiscribe/doc/model/objects/types/ConnectorRouting";
-import { isSelfLoopConnector } from "@jiscribe/doc/rules/connector/isSelfLoopConnector";
-import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
+import {
+	isOrthogonalRouting,
+	isSelfLoopConnector,
+	PRECISION,
+} from "@jiscribe/doc";
+import type { ConnectorRouting } from "@jiscribe/doc";
 import type { Point } from "@jiscribe/geometry";
 import { roundToDecimal } from "@jiscribe/geometry";
 

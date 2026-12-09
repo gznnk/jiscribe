@@ -1,8 +1,5 @@
-import type { ConnectPointId } from "@jiscribe/doc/model/objects/types/EndpointRef";
-import {
-	calcConnectPoint,
-	calcConnectPointDirection,
-} from "@jiscribe/doc/rules/connector/calcConnectPoint";
+import type { ConnectPointId } from "@jiscribe/doc";
+import { calcConnectPoint, calcConnectPointDirection } from "@jiscribe/doc";
 import {
 	calcFrameBoxFeatures,
 	degreesToRadians,

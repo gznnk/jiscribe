@@ -2,7 +2,7 @@ import {
 	CONNECTOR_LABEL_DEFAULTS,
 	type ConnectorLabel,
 	CONNECTOR_LABEL_TEXT_SLOT_ID,
-} from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
+} from "@jiscribe/doc";
 import { calcPolylineLength, type Point } from "@jiscribe/geometry";
 
 import { isConnectorLabelPart } from "../../../../rendering/objects/connector/ConnectorLabel/isConnectorLabelPart";

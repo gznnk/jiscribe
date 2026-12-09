@@ -1,7 +1,5 @@
-import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
-import { roundDocPoints } from "@jiscribe/doc/rules/rounding/roundDocNumbers";
-import { collectStyleKeys } from "@jiscribe/doc/rules/style/collectStyleKeys";
+import type { ObjectDoc, ObjectFeatures } from "@jiscribe/doc";
+import { roundDocPoints, collectStyleKeys } from "@jiscribe/doc";
 import type { Point } from "@jiscribe/geometry";
 
 import type { ObjectMapperType } from "./MapperTypes";

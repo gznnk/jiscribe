@@ -1,4 +1,4 @@
-import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
+import type { ObjectDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { BUILTIN_OBJECT_DEFINITIONS } from "../applyObjectDefinition";

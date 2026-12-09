@@ -1,5 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { ViewDoc } from "@jiscribe/doc/model/canvas/ViewDoc";
+import type { CanvasDoc, ViewDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { canvasToState } from "../../../../states/canvas/CanvasMapper";

@@ -4,13 +4,15 @@ import {
 	isNumber,
 	isObject,
 } from "@jiscribe/basic-validators";
-import type { ObjectDocValidator } from "@jiscribe/canvas-sdk/doc";
+import type {
+	ObjectDocValidator,
+	SemanticDiagnostic,
+} from "@jiscribe/canvas-sdk/doc";
 import {
 	validateRichTextContent,
 	validateTextSlotStyleFields,
+	TEXT_SLOT_STYLE_KEYS,
 } from "@jiscribe/canvas-sdk/doc";
-import type { SemanticDiagnostic } from "@jiscribe/doc";
-import { TEXT_SLOT_STYLE_KEYS } from "@jiscribe/doc";
 
 import { TABLE_MIN_COLUMN_WIDTH, TABLE_MIN_ROW_HEIGHT } from "./TableDoc";
 

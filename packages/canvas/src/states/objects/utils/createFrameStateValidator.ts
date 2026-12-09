@@ -1,6 +1,6 @@
 import { isObject } from "@jiscribe/basic-validators";
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
-import { hasLabelFill } from "@jiscribe/doc/model/objects/types/text/TextType";
+import type { ObjectFeatures } from "@jiscribe/doc";
+import { hasLabelFill } from "@jiscribe/doc";
 
 import {
 	hasValidIdAndType,

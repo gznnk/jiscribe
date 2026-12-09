@@ -1,5 +1,5 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import { readTextMeasurementGeneration } from "@jiscribe/doc/rules/text/measure/textMeasurementSlot";
+import type { CanvasDoc } from "@jiscribe/doc";
+import { readTextMeasurementGeneration } from "@jiscribe/doc";
 import { type Dispatch, useEffect, useRef } from "react";
 
 import { useLatestRef } from "../../foundation/hooks/useLatestRef";

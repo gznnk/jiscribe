@@ -17,8 +17,8 @@ import {
 	createCanvasOpHistory,
 	type AiDocBridge,
 } from "@jiscribe/ai-tools/apply";
+import { createDocOps, type CanvasDoc } from "@jiscribe/canvas-sdk/doc";
 import type { ObjectAiToolDefinition } from "@jiscribe/canvas-sdk/tools";
-import { createDocOps, type CanvasDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 

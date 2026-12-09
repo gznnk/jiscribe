@@ -1,5 +1,4 @@
-import { textSlotPart } from "@jiscribe/canvas";
-import { createFrameObject } from "@jiscribe/canvas-sdk";
+import { textSlotPart, createFrameObject } from "@jiscribe/canvas-sdk";
 
 import { calcErEntityColumnSlotBands } from "./calcErEntityTextSlotRegions";
 import {

@@ -1,4 +1,4 @@
-import type { CanvasPlugin } from "@jiscribe/canvas";
+import type { CanvasPlugin } from "@jiscribe/canvas-sdk";
 
 import { RECORD_SLOT_SELECTION_COMMANDS } from "./commands/recordSlotSelectionCommands";
 import {

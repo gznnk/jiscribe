@@ -3,15 +3,13 @@
 import {
 	DEFAULT_FILL,
 	DEFAULT_FILL_OPACITY,
-} from "@jiscribe/doc/model/objects/base/FillStyleDoc";
-import {
 	DEFAULT_STROKE_OPACITY,
 	DEFAULT_STROKE_WIDTH,
-} from "@jiscribe/doc/model/objects/base/StrokeStyleDoc";
-import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import { AUTO_COLOR } from "@jiscribe/doc/model/objects/utils/autoColor";
-import type { ObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectShapeStyleDefaultsRegistry";
-import { createObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectShapeStyleDefaultsRegistry";
+	BODY_TEXT_SLOT_ID,
+	AUTO_COLOR,
+	createObjectShapeStyleDefaultsRegistry,
+} from "@jiscribe/doc";
+import type { ObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc";
 import type { TransformedFrame } from "@jiscribe/geometry";
 import { act } from "react";
 import { createRoot } from "react-dom/client";

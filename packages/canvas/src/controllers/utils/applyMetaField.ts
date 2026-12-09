@@ -1,4 +1,4 @@
-import { mergeMetaDoc } from "@jiscribe/doc/rules/meta/mergeMetaDoc";
+import { mergeMetaDoc } from "@jiscribe/doc";
 
 import type { MetaState } from "../../states/objects/base/MetaState";
 import { rebrand } from "../../states/objects/utils/rebrand";

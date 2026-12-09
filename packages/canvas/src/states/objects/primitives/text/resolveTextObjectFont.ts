@@ -1,7 +1,5 @@
-import { DEFAULT_FONT_FAMILY } from "@jiscribe/doc/model/objects/types/text/CanvasFontFamily";
-import type { TextSlot } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import type { TextMeasureFont } from "@jiscribe/doc/rules/text/measure/TextMeasureFont";
-import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/rules/text/style/textStyleFallback";
+import { DEFAULT_FONT_FAMILY, TEXT_STYLE_FALLBACK } from "@jiscribe/doc";
+import type { TextSlot, TextMeasureFont } from "@jiscribe/doc";
 
 /** The styling a text object's box is measured from — the style half of a slot, all of it optional. */
 export type TextObjectTypography = Pick<

@@ -1,10 +1,11 @@
-import { ConnectorFeatures } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import { ImageFeatures } from "@jiscribe/doc/model/objects/primitives/ImageDoc";
-import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
-import { SvgFeatures } from "@jiscribe/doc/model/objects/primitives/SvgDoc";
-import { TextFeatures } from "@jiscribe/doc/model/objects/primitives/TextDoc";
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
+import {
+	ConnectorFeatures,
+	ImageFeatures,
+	RectFeatures,
+	SvgFeatures,
+	TextFeatures,
+} from "@jiscribe/doc";
+import type { ObjectFeatures, ObjectType } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";

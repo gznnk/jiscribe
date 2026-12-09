@@ -1,4 +1,4 @@
-import type { TextSlot } from "@jiscribe/doc/model/objects/types/text/TextSlot";
+import type { TextSlot } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import type { TextSlots } from "../TextSlots";

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { CURVED_CONNECTOR_SPAN_SUBDIVISIONS } from "@jiscribe/doc/rules/connector/calcCurvedConnectorSpans";
+import { CURVED_CONNECTOR_SPAN_SUBDIVISIONS } from "@jiscribe/doc";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";

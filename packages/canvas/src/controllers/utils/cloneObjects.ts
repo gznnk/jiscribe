@@ -1,7 +1,4 @@
-import {
-	isFreeEndpointRef,
-	type EndpointRef,
-} from "@jiscribe/doc/model/objects/types/EndpointRef";
+import { isFreeEndpointRef, type EndpointRef } from "@jiscribe/doc";
 import type { Point } from "@jiscribe/geometry";
 
 import { moveObjectTree } from "./moveObjectTree";

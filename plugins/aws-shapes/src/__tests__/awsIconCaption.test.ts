@@ -1,6 +1,8 @@
-import { createCanvasRegistries } from "@jiscribe/canvas";
-import { TEXT_SLOT_PART_KIND } from "@jiscribe/canvas-sdk";
-import { calcLabelTextRegion } from "@jiscribe/doc";
+import {
+	createCanvasRegistries,
+	TEXT_SLOT_PART_KIND,
+} from "@jiscribe/canvas-sdk";
+import { calcLabelTextRegion } from "@jiscribe/canvas-sdk/doc";
 import { describe, expect, it } from "vitest";
 
 import { awsIconDefinition } from "../definition";

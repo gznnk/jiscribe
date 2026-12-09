@@ -1,6 +1,5 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { ViewDoc } from "@jiscribe/doc/model/canvas/ViewDoc";
-import { resolveViewPadding } from "@jiscribe/doc/rules/view/resolveViewPadding";
+import type { CanvasDoc, ViewDoc } from "@jiscribe/doc";
+import { resolveViewPadding } from "@jiscribe/doc";
 import { convertRectToBoundingBox } from "@jiscribe/geometry";
 import type { BoundingBox } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";

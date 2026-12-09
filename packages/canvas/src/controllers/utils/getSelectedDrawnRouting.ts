@@ -1,6 +1,8 @@
-import type { ConnectorRouting } from "@jiscribe/doc/model/objects/types/ConnectorRouting";
-import { isConnectorDrawnOrthogonal } from "@jiscribe/doc/rules/connector/isConnectorDrawnOrthogonal";
-import { isConnectorDrawnRounded } from "@jiscribe/doc/rules/connector/isConnectorDrawnRounded";
+import type { ConnectorRouting } from "@jiscribe/doc";
+import {
+	isConnectorDrawnOrthogonal,
+	isConnectorDrawnRounded,
+} from "@jiscribe/doc";
 
 import { getSelectedRouting } from "./getSelectedRouting";
 import type { ConnectorState } from "../../states/objects/connector/ConnectorState";

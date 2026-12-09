@@ -1,4 +1,4 @@
-import { DEFAULT_FONT_FAMILY } from "@jiscribe/doc/model/objects/types/text/CanvasFontFamily";
+import { DEFAULT_FONT_FAMILY } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { resolveTextObjectFont } from "../resolveTextObjectFont";

@@ -1,5 +1,4 @@
-import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
-import { calcTextObjectFrameSize } from "@jiscribe/doc/rules/text/object/calcTextObjectFrameSize";
+import { PRECISION, calcTextObjectFrameSize } from "@jiscribe/doc";
 import {
 	calcAffineTransformedPoint,
 	degreesToRadians,

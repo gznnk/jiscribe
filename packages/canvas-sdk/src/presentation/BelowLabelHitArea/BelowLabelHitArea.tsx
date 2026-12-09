@@ -1,8 +1,8 @@
-import { BODY_TEXT_SLOT_ID } from "@jiscribe/canvas";
 import {
+	BODY_TEXT_SLOT_ID,
 	readTextSlot,
 	useObjectTextStyleDefaultsRegistry,
-} from "@jiscribe/canvas/unstable";
+} from "@jiscribe/canvas";
 import type { TextSlot } from "@jiscribe/doc";
 import { calcLabelTextRegion } from "@jiscribe/doc";
 import type { Dimensions } from "@jiscribe/geometry";

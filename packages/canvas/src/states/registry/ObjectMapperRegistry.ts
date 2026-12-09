@@ -1,7 +1,5 @@
-import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
-import { holdsChildren } from "@jiscribe/doc/rules/tree/holdsChildren";
+import type { ObjectDoc, ObjectFeatures, ObjectType } from "@jiscribe/doc";
+import { holdsChildren } from "@jiscribe/doc";
 
 import type { ObjectMapperType } from "../objects/base/MapperTypes";
 import type { ObjectState } from "../objects/base/ObjectState";

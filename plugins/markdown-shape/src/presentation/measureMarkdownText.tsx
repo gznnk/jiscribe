@@ -1,5 +1,4 @@
-import type { ObjectTextMeasurer } from "@jiscribe/canvas";
-import type { TextSlots } from "@jiscribe/canvas-sdk";
+import type { ObjectTextMeasurer, TextSlots } from "@jiscribe/canvas-sdk";
 import { measureTextOverlayContent, readTextSlot } from "@jiscribe/canvas-sdk";
 import { renderMarkdown } from "@jiscribe/markdown";
 

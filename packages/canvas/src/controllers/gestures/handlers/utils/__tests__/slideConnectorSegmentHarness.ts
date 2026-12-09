@@ -1,9 +1,9 @@
-import type { ConnectPointId } from "@jiscribe/doc/model/objects/types/EndpointRef";
-import { alignVertexPath } from "@jiscribe/doc/rules/connector/alignVertexPath";
+import type { ConnectPointId } from "@jiscribe/doc";
 import {
+	alignVertexPath,
 	calcConnectPoint,
 	calcConnectPointDirection,
-} from "@jiscribe/doc/rules/connector/calcConnectPoint";
+} from "@jiscribe/doc";
 import {
 	calcFrameBoxFeatures,
 	type Point,

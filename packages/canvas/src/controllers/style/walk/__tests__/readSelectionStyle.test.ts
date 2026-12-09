@@ -1,5 +1,7 @@
-import { createObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectShapeStyleDefaultsRegistry";
-import { SHAPE_STYLE_FALLBACK } from "@jiscribe/doc/rules/style/shapeStyleFallback";
+import {
+	createObjectShapeStyleDefaultsRegistry,
+	SHAPE_STYLE_FALLBACK,
+} from "@jiscribe/doc";
 import { describe, it, expect } from "vitest";
 
 import {

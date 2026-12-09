@@ -1,4 +1,4 @@
-import type { SelectionControlProps } from "@jiscribe/canvas";
+import type { SelectionControlProps } from "@jiscribe/canvas-sdk";
 import {
 	canvasThemeCssVars as theme,
 	SELECTION_OUTLINE_WIDTH,

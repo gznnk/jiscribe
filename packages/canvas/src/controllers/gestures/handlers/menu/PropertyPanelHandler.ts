@@ -1,7 +1,4 @@
-import {
-	isViewOpenMode,
-	isViewScrollMode,
-} from "@jiscribe/doc/model/canvas/ViewDoc";
+import { isViewOpenMode, isViewScrollMode } from "@jiscribe/doc";
 
 import { applyStyleAction } from "./utils/applyStyleAction";
 import { parseMenuAction } from "./utils/menuActions";

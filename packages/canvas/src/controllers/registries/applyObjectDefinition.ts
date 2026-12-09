@@ -1,21 +1,17 @@
-import { supportsAutoHeight } from "@jiscribe/doc";
-import { builtinObjectDocDefinitions } from "@jiscribe/doc/definitions/builtin/builtinObjectDocDefinitions";
-import { calcEllipseTextRegion } from "@jiscribe/doc/definitions/builtin/ellipse/calcEllipseTextRegion";
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
-import type { TextSlotStyle } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import type { TextType } from "@jiscribe/doc/model/objects/types/text/TextType";
 import {
+	supportsAutoHeight,
+	builtinObjectDocDefinitions,
+	calcEllipseTextRegion,
+	BODY_TEXT_SLOT_ID,
 	hasRootTextField,
 	isCaptionText,
 	textStyleKeysOf,
-} from "@jiscribe/doc/model/objects/types/text/TextType";
-import { collectStyleKeys } from "@jiscribe/doc/rules/style/collectStyleKeys";
-import { resolveAutoHeightPaddingEm } from "@jiscribe/doc/rules/text/block/autoHeightComfortPadding";
-import {
+	collectStyleKeys,
+	resolveAutoHeightPaddingEm,
 	calcLabelTextRegion,
 	calcLabelTextVisualBounds,
-} from "@jiscribe/doc/rules/text/label/calcLabelTextRegion";
+} from "@jiscribe/doc";
+import type { ObjectType, TextSlotStyle, TextType } from "@jiscribe/doc";
 import type { Dimensions } from "@jiscribe/geometry";
 
 import type { CanvasRegistries } from "./CanvasRegistries";

@@ -8,6 +8,6 @@
 import {
 	createEstimateTextMeasurement,
 	offerTextMeasurement,
-} from "@jiscribe/doc/unstable";
+} from "@jiscribe/doc";
 
 offerTextMeasurement(createEstimateTextMeasurement());

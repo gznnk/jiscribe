@@ -1,5 +1,4 @@
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
-import type { ObjectDocOutlineCalculator } from "@jiscribe/doc/plugin/ObjectDocOutline";
+import type { ObjectType, ObjectDocOutlineCalculator } from "@jiscribe/doc";
 import type { Dimensions } from "@jiscribe/geometry";
 
 /**

@@ -1,4 +1,4 @@
-import { useCanvasTheme } from "@jiscribe/canvas/unstable";
+import { useCanvasTheme } from "@jiscribe/canvas";
 import { createElement, memo, useId, useMemo } from "react";
 
 import { readIconSetDrawingNodes } from "./readIconSetDrawingNodes";

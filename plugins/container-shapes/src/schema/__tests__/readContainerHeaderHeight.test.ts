@@ -1,4 +1,4 @@
-import type { ObjectDoc } from "@jiscribe/doc";
+import type { ObjectDoc } from "@jiscribe/canvas-sdk/doc";
 import { describe, expect, it } from "vitest";
 
 import { containerDocDefinition } from "../../doc";

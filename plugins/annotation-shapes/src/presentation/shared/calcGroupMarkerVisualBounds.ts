@@ -1,7 +1,6 @@
-import type { ObjectVisualBoundsCalculator } from "@jiscribe/canvas";
-import { BODY_TEXT_SLOT_ID } from "@jiscribe/canvas";
-import { readTextSlot } from "@jiscribe/canvas-sdk";
-import type { TextSlot } from "@jiscribe/doc";
+import type { ObjectVisualBoundsCalculator } from "@jiscribe/canvas-sdk";
+import { BODY_TEXT_SLOT_ID, readTextSlot } from "@jiscribe/canvas-sdk";
+import type { TextSlot } from "@jiscribe/canvas-sdk/doc";
 import type { Dimensions } from "@jiscribe/geometry";
 
 import { calcGroupMarkerTextRegion } from "./calcGroupMarkerTextRegion";

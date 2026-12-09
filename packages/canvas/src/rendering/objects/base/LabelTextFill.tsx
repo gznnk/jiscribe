@@ -1,11 +1,11 @@
-import type { TextSlot } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
+import type { TextSlot } from "@jiscribe/doc";
 import {
+	BODY_TEXT_SLOT_ID,
 	richTextMaxFontSize,
 	isEmptyRichText,
-} from "@jiscribe/doc/rules/text/rich/richText";
-import { readTextSlotContent } from "@jiscribe/doc/rules/text/slot/textSlotContent";
-import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/rules/text/style/textStyleFallback";
+	readTextSlotContent,
+	TEXT_STYLE_FALLBACK,
+} from "@jiscribe/doc";
 import type { Rect } from "@jiscribe/geometry";
 import type React from "react";
 import { memo } from "react";

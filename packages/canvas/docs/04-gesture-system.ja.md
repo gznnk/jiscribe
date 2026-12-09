@@ -199,7 +199,7 @@ ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のド�
   ジェスチャー対象外」はハンドラ無しの kind ではなく `data-gesture="none"` で表現する
 - `menu` kind の action 文法（`command:` などの接頭辞とその意味）の正本は
   `controllers/gestures/handlers/menu/utils/menuActions.ts` の 1 箇所。書く側は同ファイルの組み立て関数
-  （`commandAction` など。プラグイン向けに `@jiscribe/canvas/unstable` からも公開）で文字列を
+  （`commandAction` など。プラグイン向けに `@jiscribe/canvas` からも公開）で文字列を
   組み、menu 系ハンドラは `parseMenuAction` で分解する。接頭辞をどこにも二度書かない
 
 例: コネクターのラベルボックスは `data-kind="connector" data-id={connectorId}

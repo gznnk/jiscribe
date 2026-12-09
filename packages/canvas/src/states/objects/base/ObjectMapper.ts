@@ -1,4 +1,4 @@
-import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
+import type { ObjectDoc } from "@jiscribe/doc";
 
 import { MetaMapper } from "./MetaMapper";
 import type { ObjectState } from "./ObjectState";
