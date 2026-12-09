@@ -13,6 +13,25 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ## [Unreleased]
 
+### Added
+
+- **CLI: an image can be the only file a diagram is kept in.** `validate`,
+  `diagnose`, `render` and `preview` take a `.png` or `.svg` with a document
+  embedded (one `render` or an editor's export wrote) wherever they take a
+  document, so `jiscribe render fig.jis.png -o fig.jis.png` draws a diagram
+  again in place. `jiscribe extract <image> -o <out.jis.json>` writes the
+  embedded document out as a canvas file for `op` to edit. An image carrying no
+  document is an error, where it used to be reported as a JSON syntax error.
+- **CLI: `render --no-source`** leaves the document out of the image. `render`
+  has always embedded it; the README and the usage now say so.
+
+### Changed
+
+- **CLI: the document `render` embeds is the one it read.** The background the
+  render paints — `--background`, or white for a document naming none — used to
+  be written into the embedded document, so an image reopened with a
+  `background` its source never had.
+
 ## [0.13.0] - 2026-12-08
 
 ### Security

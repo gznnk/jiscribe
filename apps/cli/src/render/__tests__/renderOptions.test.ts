@@ -27,8 +27,20 @@ describe("resolveRenderOptions", () => {
 				scale: 1,
 				region: "content",
 				background: null,
+				includeSource: true,
 				browser: null,
 			},
+		});
+	});
+
+	it("leaves the document out of the image only when asked to", () => {
+		expect(resolveRenderOptions(args({ noSource: true }))).toMatchObject({
+			ok: true,
+			options: { includeSource: false },
+		});
+		expect(resolveRenderOptions(args({ noSource: false }))).toMatchObject({
+			ok: true,
+			options: { includeSource: true },
 		});
 	});
 

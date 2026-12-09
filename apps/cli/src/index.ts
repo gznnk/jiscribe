@@ -6,8 +6,11 @@
 // `render` is the exception to "headless": it drives a real browser over the real
 // Canvas, which is what makes the image faithful. It is also the only command
 // that loads playwright, and it does so on demand — every other command runs with
-// no browser on the machine. `preview` reaches the same canvas the other way round:
-// it writes it into a file for a browser elsewhere to run.
+// no browser on the machine. It embeds the document in the image it writes, and
+// `extract` and every reading command take the document back out of one, so an
+// image can be the only file a diagram is kept in. `preview` reaches the same
+// canvas the other way round: it writes it into a file for a browser elsewhere
+// to run.
 //
 // `tools` / `op` / `guide` are jiscribe-mcp's document editing from a shell: the
 // same ai-tools declarations, so a tool's name, arguments and reply are the
@@ -15,6 +18,7 @@
 // by programs more than by people, and takes --text for lines.
 
 import { runCheckCommand } from "./checkCommand";
+import { runExtractCommand } from "./extractCommand";
 import { runGuideCommand } from "./guideCommand";
 import { runMeasureCommand } from "./measureCommand";
 import { runOpCommand } from "./opCommand";
@@ -31,9 +35,12 @@ const USAGE = `usage: jiscribe <command> [options]
                         [--json]
   measure  <text>       report how the text lays out in a given box
                         --width <px> --font-size <px> [--bold] [--shape <type> --height <px>] [--json]
-  render   <file>       draw the document to a .png or .svg (needs a Chromium-based browser)
+  render   <file>       draw the document to a .png or .svg (needs a Chromium-based browser);
+                        the document is embedded in the image unless --no-source is given
                         -o <out.png|out.svg> [--scale <n>] [--region content|viewbox]
-                        [--background <css color>] [--browser <channel|path>]
+                        [--background <css color>] [--no-source] [--browser <channel|path>]
+  extract  <image>      write the document embedded in a .png or .svg out as a canvas file
+                        -o <out.jis.json>
   preview  <file>       write the document into one HTML file that draws it in a real canvas
                         -o <out.html>
   tools    [<tool>]     list the editing tools, or show one's description and argument schema
@@ -47,6 +54,8 @@ const USAGE = `usage: jiscribe <command> [options]
   guide    <drawing | json-format>
                         print the guide to drawing with the tools, or to the file format
 
+validate, diagnose, render and preview also take a .png or .svg with a document embedded
+(one render or an editor's export wrote) in place of the document, and read that document.
 Options are per command; each prints its own usage when its arguments are malformed.
 Globs are left to the shell: jiscribe validate diagrams/**/*.jis
 `;
@@ -62,6 +71,8 @@ const run = async (argv: readonly string[]): Promise<number> => {
 			return runMeasureCommand(rest);
 		case "render":
 			return runRenderCommand(rest);
+		case "extract":
+			return runExtractCommand(rest);
 		case "preview":
 			return runPreviewCommand(rest);
 		case "tools":

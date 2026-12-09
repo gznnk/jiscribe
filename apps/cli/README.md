@@ -16,7 +16,8 @@ node engine/apps/cli/dist/index.mjs --help
 jiscribe validate <files...>   read it with the canvas parser; exit 1 on any error
 jiscribe diagnose <files...>   validate, then report what a reader cannot see
 jiscribe measure  <text>       how a string lays out in a given box
-jiscribe render   <file>       draw the document to a .png or .svg
+jiscribe render   <file>       draw the document to a .png or .svg, the document embedded in it
+jiscribe extract  <image>      write the document embedded in a .png or .svg out as a canvas file
 jiscribe preview  <file>       write the document into one HTML file that draws it
 jiscribe tools    [<tool>]     list the editing tools, or describe one
 jiscribe op       <file> ...   run editing tools on the document, writing it back once
@@ -42,12 +43,50 @@ jiscribe render <file> -o <out.png|out.svg>
     [--scale <n>]                 output pixels per logical px (PNG only, default 1)
     [--region content|viewbox]    default content
     [--background <css color>]    a colour, or "transparent"
+    [--no-source]                 leave the document out of the image
     [--browser <channel|path>]    which Chromium to drive
 ```
 
 The format comes from the output extension. The document is validated first: a
 file the canvas would refuse to open is not worth a browser launch, and the
 diagnostics say more than a blank image would.
+
+### The image carries the document
+
+Every image `render` writes has the document embedded in it: a PNG in an `iTXt`
+chunk under the keyword `jiscribe`, an SVG in a `jiscribe:source` element inside
+its `<metadata>`. It is the same embedding the editors' export writes, so the
+image opens as a diagram in the VSCode extension when it is named `.jis.png` /
+`.jis.svg`, and everywhere else it is a plain picture.
+
+**Whoever is given the image is given the diagram.** Pass
+`--no-source` for a picture that is only a picture.
+
+What is embedded is the document as it was read, not as it was drawn: the
+background `render` paints (`--background`, or white for a document that names
+none) is not written into it.
+
+### One file for a diagram
+
+`validate`, `diagnose`, `render` and `preview` take such an image wherever they
+take a document, and read the document out of it. The extension decides — a
+`.png` or `.svg` is read for its embedded document, whatever the name before it —
+and an image carrying none is an error. So the image can be the only file a
+diagram is kept in, beside the Markdown that shows it:
+
+```bash
+jiscribe render fig.jis.png -o fig.jis.png          # draw it again, in place
+jiscribe diagnose fig.jis.png
+
+jiscribe extract fig.jis.png -o fig.jis.json        # to edit: take the document out,
+jiscribe op fig.jis.json set_texts --args '...'     # edit that,
+jiscribe render fig.jis.json -o fig.jis.png         # and draw it back into the image
+```
+
+`op` does not take an image: every edit would have to redraw it in a browser.
+`extract` validates the embedded document and writes it in the form every canvas
+file is saved in; `-o` must name a canvas file (`.jis`, `.jis.json`, `.jiscribe`,
+`.jiscribe.json`), so it cannot be pointed back at the image.
 
 ### It draws with the real canvas
 
@@ -71,7 +110,8 @@ works on a machine with no browser at all.
 
 ### The output is repeatable
 
-Two renders of one document give byte-identical files. What it takes:
+Two renders of one document give byte-identical files — a render of an image
+onto itself included. What it takes:
 
 - **Fonts are waited for.** Faces are fetched per unicode-range as text needs
   them, so `document.fonts.ready` before the first paint means nothing. The page

@@ -1,6 +1,7 @@
 import type { CanvasDoc } from "@jiscribe/doc";
 
 import { createDocImageHandler } from "./docImageRoute";
+import { embedDocSource } from "./embedDocSource";
 import { createHarnessAssetHandler, HARNESS_ORIGIN } from "./harnessAssets";
 import { launchBrowser } from "./launchBrowser";
 import type { RenderOptions } from "./renderOptions";
@@ -63,9 +64,9 @@ const applyBackground = (
  * `validate`, `diagnose` and `measure` never load a browser driver they have no
  * use for.
  *
- * @param doc - The document to draw, already parsed and validated
- * @param docDirPath - Directory the input `.jis` sits in; every image `src` is resolved against it and cannot leave it
- * @param options - Format, region, scale, background and the browser to use
+ * @param doc - The document to draw, already parsed and validated; it is also what the image carries as its embedded source when `options.includeSource` is on, without the background the render paints
+ * @param docDirPath - Directory the input file sits in; every image `src` is resolved against it and cannot leave it
+ * @param options - Format, region, scale, background, whether to embed the document, and the browser to use
  * @param reportImageUnavailable - Told the reason for each image file the page asked for and could not get; the image is drawn as a placeholder, so the caller is what makes the gap visible
  * @returns The encoded image, its pixel size when it has one, and what drew it
  * @throws When no Chromium can be launched, or the page fails to produce an image
@@ -138,7 +139,7 @@ export const renderDoc = async (
 					: undefined,
 			scale: options.scale,
 			transparentBackground: transparent,
-			includeSource: true,
+			includeSource: options.includeSource,
 		};
 
 		const result = await page.evaluate<
@@ -159,19 +160,22 @@ export const renderDoc = async (
 			throw new Error(`the harness page failed: ${pageErrors.join("; ")}`);
 		}
 
-		return result.format === "svg"
-			? {
-					body: Buffer.from(result.svg, "utf8"),
-					pixelSize: null,
-					browserDescription: description,
-					unsettledImageCount: result.unsettledImageCount,
-				}
-			: {
-					body: Buffer.from(result.base64, "base64"),
-					pixelSize: { width: result.pixelWidth, height: result.pixelHeight },
-					browserDescription: description,
-					unsettledImageCount: result.unsettledImageCount,
-				};
+		const drawnBody =
+			result.format === "svg"
+				? Buffer.from(result.svg, "utf8")
+				: Buffer.from(result.base64, "base64");
+		return {
+			// The page embedded docToDraw, which carries the render's own background
+			body: options.includeSource
+				? embedDocSource(drawnBody, result.format, doc)
+				: drawnBody,
+			pixelSize:
+				result.format === "svg"
+					? null
+					: { width: result.pixelWidth, height: result.pixelHeight },
+			browserDescription: description,
+			unsettledImageCount: result.unsettledImageCount,
+		};
 	} finally {
 		await browser.close();
 	}

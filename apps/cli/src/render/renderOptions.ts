@@ -5,7 +5,7 @@ export type RenderRegion = "content" | "viewbox";
 
 /** Everything a render needs, once the command line has been read and checked. */
 export type RenderOptions = {
-	/** Path of the `.jis` to draw. */
+	/** Path of the document to draw: a `.jis`, or an image with one embedded. */
 	input: string;
 	/** Path to write; its extension decided {@link format}. */
 	output: string;
@@ -20,6 +20,11 @@ export type RenderOptions = {
 	 * or null to leave the document's own `background` in force.
 	 */
 	background: string | null;
+	/**
+	 * Whether the document is embedded in the image, so the image reopens as the
+	 * diagram. On unless `--no-source` is given.
+	 */
+	includeSource: boolean;
 	/** Channel name or executable path to launch, or null to search for one. */
 	browser: string | null;
 };
@@ -52,6 +57,7 @@ export type RawRenderArgs = {
 	scale?: string;
 	region?: string;
 	background?: string;
+	noSource?: boolean;
 	browser?: string;
 };
 
@@ -123,6 +129,7 @@ export const resolveRenderOptions = (
 			scale,
 			region,
 			background: args.background ?? null,
+			includeSource: args.noSource !== true,
 			browser: args.browser ?? null,
 		},
 	};

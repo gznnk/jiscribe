@@ -3,8 +3,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { validateDoc } from "@jiscribe/doc-tools";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
+import { readDocText } from "../readDocText";
 import { RENDER_CONTENT_MARGIN } from "../render/renderOptions";
 import { runRenderCommand } from "../renderCommand";
 
@@ -173,6 +175,85 @@ describe.skipIf(!isHarnessBuilt)("render in a browser", () => {
 		expect(svg).toMatch(/<svg width="\d+" height="\d+" viewBox=/);
 		expect(svg).toContain("jiscribe:source");
 	}, 120_000);
+
+	describe("the document the image carries", () => {
+		/** The fixture as the parser reads it — what an image of it has to reopen as. */
+		const fittingDocJson = JSON.stringify(
+			validateDoc(readFileSync(fixture("fitting.jis.json"), "utf8")).doc,
+		);
+
+		it.for(["png", "svg"])(
+			"is the document that was read, without the background the render painted (%s)",
+			{ timeout: 120_000 },
+			async (extension, ctx) => {
+				const output = join(workDir, `source.jis.${extension}`);
+				const { code, stderr } = await capture(() =>
+					runRenderCommand([
+						fixture("fitting.jis.json"),
+						"-o",
+						output,
+						"--background",
+						"#123456",
+					]),
+				);
+				if (code === 1 && /needs a Chromium-based browser/.test(stderr)) {
+					ctx.skip();
+					return;
+				}
+				expect(code).toBe(0);
+				expect(fittingDocJson).not.toContain("background");
+				expect(readDocText(output)).toBe(fittingDocJson);
+			},
+		);
+
+		it.for(["png", "svg"])(
+			"is left out under --no-source (%s)",
+			{ timeout: 120_000 },
+			async (extension, ctx) => {
+				const output = join(workDir, `no-source.${extension}`);
+				const { code, stderr } = await capture(() =>
+					runRenderCommand([
+						fixture("fitting.jis.json"),
+						"-o",
+						output,
+						"--no-source",
+					]),
+				);
+				if (code === 1 && /needs a Chromium-based browser/.test(stderr)) {
+					ctx.skip();
+					return;
+				}
+				expect(code).toBe(0);
+				expect(() => readDocText(output)).toThrow(
+					/no jiscribe document is embedded/,
+				);
+			},
+		);
+
+		it("is drawn again in place, to the same bytes, when the image is the input", async (ctx) => {
+			const image = join(workDir, "in-place.jis.png");
+			const first = await capture(() =>
+				runRenderCommand([fixture("fitting.jis.json"), "-o", image]),
+			);
+			if (
+				first.code === 1 &&
+				/needs a Chromium-based browser/.test(first.stderr)
+			) {
+				ctx.skip();
+				return;
+			}
+			expect(first.code).toBe(0);
+			const firstBytes = readFileSync(image);
+
+			vi.restoreAllMocks();
+			const second = await capture(() =>
+				runRenderCommand([image, "-o", image]),
+			);
+			expect(second.stderr).toBe("");
+			expect(second.code).toBe(0);
+			expect(readFileSync(image).equals(firstBytes)).toBe(true);
+		}, 240_000);
+	});
 
 	it("gives byte-identical output for the same input twice", async (ctx) => {
 		const first = join(workDir, "repeat-a.png");
