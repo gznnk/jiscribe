@@ -1,10 +1,10 @@
+import { getSelectedConnectorId } from "./getSelectedConnectorId";
+import { isTextSlotPart } from "./isTextSlotPart";
 import {
 	hasConnectorLabelText,
 	type ConnectorState,
-} from "../../states/objects/connector/ConnectorState";
-import type { CanvasControllerState } from "../CanvasTypes";
-import { getSelectedConnectorId } from "../selection/readers/getSelectedConnectorId";
-import { isTextSlotPart } from "../selection/readers/isTextSlotPart";
+} from "../../../states/objects/connector/ConnectorState";
+import type { CanvasControllerState } from "../../CanvasTypes";
 
 /**
  * Whether the selected connector has a label to style: one carrying text, or one

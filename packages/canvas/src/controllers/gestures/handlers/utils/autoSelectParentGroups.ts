@@ -1,6 +1,6 @@
-import type { CanvasState } from "../../../../../states/canvas/CanvasState";
-import type { GroupState } from "../../../../../states/objects/primitives/group/GroupState";
-import { getTopLevelSelectedIds } from "../../../../utils/getTopLevelSelectedIds";
+import type { CanvasState } from "../../../../states/canvas/CanvasState";
+import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
+import { getTopLevelSelectedIds } from "../../../utils/getTopLevelSelectedIds";
 
 /**
  * For the selected objects, when all children of a group are selected, deselect the children

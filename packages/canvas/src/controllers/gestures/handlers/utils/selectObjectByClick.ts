@@ -1,10 +1,10 @@
 import { determineClickSelection } from "./determineClickSelection";
-import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import type { CanvasControllerState } from "../../CanvasTypes";
-import type { Mods } from "../../gestures/registry/ObjectBehaviorTypes";
-import { closeStencilPopups } from "../../utils/closeStencilPopups";
-import type { ConnectorRouteRegistries } from "../../utils/VisualExtentRegistries";
-import { createMultiSelectGroup } from "../readers/createMultiSelectGroup";
+import type { ObjectState } from "../../../../states/objects/base/ObjectState";
+import type { CanvasControllerState } from "../../../CanvasTypes";
+import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
+import { closeStencilPopups } from "../../../utils/closeStencilPopups";
+import type { ConnectorRouteRegistries } from "../../../utils/VisualExtentRegistries";
+import type { Mods } from "../../registry/ObjectBehaviorTypes";
 
 /**
  * Writes the hierarchical selection decision for an object into the state.

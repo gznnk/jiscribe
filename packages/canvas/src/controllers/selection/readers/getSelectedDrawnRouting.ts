@@ -4,10 +4,10 @@ import {
 	isConnectorDrawnRounded,
 } from "@jiscribe/doc";
 
+import { getSelectedConnectorId } from "./getSelectedConnectorId";
 import { getSelectedRouting } from "./getSelectedRouting";
-import type { ConnectorState } from "../../states/objects/connector/ConnectorState";
-import type { CanvasControllerState } from "../CanvasTypes";
-import { getSelectedConnectorId } from "../selection/readers/getSelectedConnectorId";
+import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
+import type { CanvasControllerState } from "../../CanvasTypes";
 
 /**
  * The routing value that names the line the selected connector is drawn with, for the UI to light.

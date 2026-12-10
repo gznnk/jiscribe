@@ -1,8 +1,8 @@
 import type { ConnectorRouting } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
-import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import { selectionOf } from "../../selection/__tests__/support/selectionOf";
+import type { ObjectState } from "../../../../states/objects/base/ObjectState";
+import { selectionOf } from "../../__tests__/support/selectionOf";
 import { getSelectedDrawnRouting } from "../getSelectedDrawnRouting";
 
 /** A connector between two shapes; the same owner at both ends makes a self-loop. */

@@ -1,7 +1,7 @@
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { getSelectedConnectorId } from "../../selection/readers/getSelectedConnectorId";
-import { hasSelectedConnectorShapedRoute } from "../../utils/hasSelectedConnectorShapedRoute";
+import { hasSelectedConnectorShapedRoute } from "../../selection/readers/hasSelectedConnectorShapedRoute";
 import type { ExecutableCommand } from "../CommandTypes";
 
 /** The selected connector, when a single one is selected and its route is hand-shaped. */

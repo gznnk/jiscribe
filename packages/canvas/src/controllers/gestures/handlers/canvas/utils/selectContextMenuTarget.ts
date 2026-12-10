@@ -1,10 +1,10 @@
 import type { ObjectPartKindRegistry } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
 import { selectConnectorAlone } from "../../../../selection/writers/selectConnectorAlone";
-import { selectObjectByClick } from "../../../../selection/writers/selectObjectByClick";
 import type { ConnectorRouteRegistries } from "../../../../utils/VisualExtentRegistries";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
-import { getAncestors } from "../../objects/utils/getAncestors";
+import { getAncestors } from "../../utils/getAncestors";
+import { selectObjectByClick } from "../../utils/selectObjectByClick";
 import { selectPartByClick } from "../../utils/selectPartByClick";
 
 /**

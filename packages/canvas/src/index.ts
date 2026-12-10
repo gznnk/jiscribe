@@ -34,7 +34,7 @@ export type {
 	CanvasExportOptions,
 	CanvasExportRegion,
 	CanvasPngExportOptions,
-} from "./controllers/utils/resolveExportOptions";
+} from "./controllers/hooks/utils/resolveExportOptions";
 export type { CanvasExportImagePayload } from "./controllers/hooks/useExportDialog";
 // The image side of a host integration: `<Canvas resolveImage>` reads the bytes
 // of the file an `image` object names, and the rendering layer reads what came

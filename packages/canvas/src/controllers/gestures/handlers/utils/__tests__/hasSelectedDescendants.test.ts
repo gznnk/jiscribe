@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import type { CanvasState } from "../../../../../../states/canvas/CanvasState";
+import type { CanvasState } from "../../../../../states/canvas/CanvasState";
 import { hasSelectedDescendants } from "../hasSelectedDescendants";
 
 const makeState = (objects: Record<string, unknown>): CanvasState =>

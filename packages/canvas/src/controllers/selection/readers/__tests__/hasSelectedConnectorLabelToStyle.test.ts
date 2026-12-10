@@ -4,10 +4,10 @@ import {
 } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
-import { TEXT_SLOT_PART_KIND } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
-import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
-import { selectionOf } from "../../selection/__tests__/support/selectionOf";
+import { TEXT_SLOT_PART_KIND } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import type { ObjectState } from "../../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../../states/objects/connector/ConnectorMapper";
+import { selectionOf } from "../../__tests__/support/selectionOf";
 import { hasSelectedConnectorLabelToStyle } from "../hasSelectedConnectorLabelToStyle";
 
 const objectsOf = (label: ConnectorLabel | undefined) =>

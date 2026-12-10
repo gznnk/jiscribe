@@ -1,8 +1,8 @@
 import type { CanvasDoc, RectDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
-import { canvasToState } from "../../../states/canvas/CanvasMapper";
-import { createTestRegistries } from "../../registries/createCanvasRegistries";
+import { canvasToState } from "../../../../states/canvas/CanvasMapper";
+import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import {
 	EXPORT_FIT_PADDING,
 	resolveExportOptions,

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 
-import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import { selectionOf } from "../../selection/__tests__/support/selectionOf";
+import type { ObjectState } from "../../../../states/objects/base/ObjectState";
+import { selectionOf } from "../../__tests__/support/selectionOf";
 import { getSelectedRouting } from "../getSelectedRouting";
 
 const connector = (id: string, extra?: Record<string, unknown>): ObjectState =>

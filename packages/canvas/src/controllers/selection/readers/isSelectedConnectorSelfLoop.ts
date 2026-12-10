@@ -1,8 +1,8 @@
 import { isSelfLoopConnector } from "@jiscribe/doc";
 
-import type { ConnectorState } from "../../states/objects/connector/ConnectorState";
-import type { CanvasControllerState } from "../CanvasTypes";
-import { getSelectedConnectorId } from "../selection/readers/getSelectedConnectorId";
+import { getSelectedConnectorId } from "./getSelectedConnectorId";
+import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
+import type { CanvasControllerState } from "../../CanvasTypes";
 
 /**
  * Whether the selected connector is a self-loop. Self-loops are drawn at right

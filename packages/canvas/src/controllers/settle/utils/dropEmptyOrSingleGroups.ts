@@ -1,14 +1,17 @@
-import { countGroupDepth } from "./countGroupDepth";
-import { collectCowChangedKeys, copyObjectsRecord } from "./cowObjects";
-import type { ConnectorRouteRegistries } from "./VisualExtentRegistries";
-import type { ObjectState } from "../../states/objects/base/ObjectState";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import {
 	isParentState,
 	type ParentState,
-} from "../../states/objects/base/ParentState";
-import { isGroupState } from "../../states/objects/primitives/group/GroupState";
-import type { CanvasControllerState } from "../CanvasTypes";
-import { createMultiSelectGroup } from "../selection/readers/createMultiSelectGroup";
+} from "../../../states/objects/base/ParentState";
+import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
+import type { CanvasControllerState } from "../../CanvasTypes";
+import { createMultiSelectGroup } from "../../selection/readers/createMultiSelectGroup";
+import { countGroupDepth } from "../../utils/countGroupDepth";
+import {
+	collectCowChangedKeys,
+	copyObjectsRecord,
+} from "../../utils/cowObjects";
+import type { ConnectorRouteRegistries } from "../../utils/VisualExtentRegistries";
 
 /**
  * The groups whose members changed in the transition (a `childIds` other than

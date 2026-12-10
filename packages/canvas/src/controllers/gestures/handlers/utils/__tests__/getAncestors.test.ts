@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import type { CanvasControllerState } from "../../../../../CanvasTypes";
+import type { CanvasControllerState } from "../../../../CanvasTypes";
 import { getAncestors } from "../getAncestors";
 
 const makeState = (objects: Record<string, unknown>): CanvasControllerState =>

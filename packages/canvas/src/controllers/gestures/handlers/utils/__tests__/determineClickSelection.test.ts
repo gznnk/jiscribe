@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
 
-import type { ObjectState } from "../../../../states/objects/base/ObjectState";
-import type { CanvasControllerState } from "../../../CanvasTypes";
-import type { Mods } from "../../../gestures/registry/ObjectBehaviorTypes";
-import { selectionOf } from "../../__tests__/support/selectionOf";
+import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
+import type { CanvasControllerState } from "../../../../CanvasTypes";
+import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
+import type { Mods } from "../../../registry/ObjectBehaviorTypes";
 import { determineClickSelection } from "../determineClickSelection";
 
 const rectObj = (id: string, parentId?: string): ObjectState =>

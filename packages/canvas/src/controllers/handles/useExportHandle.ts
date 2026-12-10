@@ -6,13 +6,13 @@ import { useLatestRef } from "../../foundation/hooks/useLatestRef";
 import { canvasToSvgString, rasterizeSvgToPng } from "../../rendering/export";
 import type { ResolveImageBlob } from "../../rendering/export";
 import type { CanvasControllerState } from "../CanvasTypes";
-import type { CanvasRegistries } from "../registries";
-import { calcVisibleWorldRect } from "../utils/calcVisibleWorldRect";
 import {
 	resolveExportOptions,
 	type CanvasExportOptions,
 	type CanvasPngExportOptions,
-} from "../utils/resolveExportOptions";
+} from "../hooks/utils/resolveExportOptions";
+import type { CanvasRegistries } from "../registries";
+import { calcVisibleWorldRect } from "../utils/calcVisibleWorldRect";
 import type { SnapshotRenderScope } from "../utils/SnapshotRenderScope";
 
 /**

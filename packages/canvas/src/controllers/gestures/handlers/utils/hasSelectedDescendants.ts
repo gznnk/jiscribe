@@ -1,5 +1,5 @@
-import type { CanvasState } from "../../../../../states/canvas/CanvasState";
-import { isParentState } from "../../../../../states/objects/base/ParentState";
+import type { CanvasState } from "../../../../states/canvas/CanvasState";
+import { isParentState } from "../../../../states/objects/base/ParentState";
 
 /**
  * Recursively checks if any descendants (at any depth) are selected.

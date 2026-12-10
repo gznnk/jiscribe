@@ -19,7 +19,7 @@ import { NORMAL_MODE } from "../../../utils/normalMode";
 import { writeDragFeedback } from "../../../utils/writeDragFeedback";
 import { ZOOM } from "../../../utils/zoom";
 import type { GestureHandler } from "../../registry/GestureHandlerTypes";
-import { autoSelectParentGroups } from "../objects/utils/autoSelectParentGroups";
+import { autoSelectParentGroups } from "../utils/autoSelectParentGroups";
 import { applyAxisLock } from "../utils/axisLock";
 import { commitTextEditIntoDragSnapshot } from "../utils/commitTextEditIntoDragSnapshot";
 import { isAdditiveSelectionMod } from "../utils/isAdditiveSelectionMod";

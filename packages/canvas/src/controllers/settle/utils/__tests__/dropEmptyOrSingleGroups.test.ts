@@ -1,16 +1,16 @@
 import type { CanvasDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
-import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
-import type { CanvasControllerState } from "../../CanvasTypes";
-import { createTestState } from "../../reducer/__tests__/support/createTestState";
-import { rectDoc } from "../../reducer/__tests__/support/fixtures";
-import { createTestRegistries } from "../../registries/createCanvasRegistries";
-import { selectionOf } from "../../selection/__tests__/support/selectionOf";
-import { vertexPartSelection } from "../../selection/__tests__/support/vertexPartSelection";
-import { groupStructureSettleStep } from "../../settle/steps/groupStructureSettleStep";
-import { createCowObjects } from "../cowObjects";
+import type { ObjectState } from "../../../../states/objects/base/ObjectState";
+import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
+import type { CanvasControllerState } from "../../../CanvasTypes";
+import { createTestState } from "../../../reducer/__tests__/support/createTestState";
+import { rectDoc } from "../../../reducer/__tests__/support/fixtures";
+import { createTestRegistries } from "../../../registries/createCanvasRegistries";
+import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
+import { vertexPartSelection } from "../../../selection/__tests__/support/vertexPartSelection";
+import { createCowObjects } from "../../../utils/cowObjects";
+import { groupStructureSettleStep } from "../../steps/groupStructureSettleStep";
 import { dropEmptyOrSingleGroups } from "../dropEmptyOrSingleGroups";
 
 const registries = createTestRegistries();

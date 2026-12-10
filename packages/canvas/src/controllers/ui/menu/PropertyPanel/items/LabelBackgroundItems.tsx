@@ -6,6 +6,7 @@ import { useCanvasMessages } from "../../../../../foundation/i18n/CanvasMessages
 import { useDocumentSurface } from "../../../../../rendering/objects/DocumentSurfaceContext";
 import { resolveLabelFill } from "../../../../../rendering/objects/utils/resolveLabelFill";
 import { useMemoAcrossMoveDrag } from "../../../../hooks/useMemoAcrossMoveDrag";
+import { hasSelectedConnectorLabelToStyle } from "../../../../selection/readers/hasSelectedConnectorLabelToStyle";
 import type { SelectionValue } from "../../../../style/SelectionValue";
 import {
 	isMixedSelectionValue,
@@ -13,7 +14,6 @@ import {
 	selectionValueOr,
 } from "../../../../style/SelectionValue";
 import { CONNECTOR_STYLE_TABLE } from "../../../../style/tables/connectorStyleTable";
-import { hasSelectedConnectorLabelToStyle } from "../../../../utils/hasSelectedConnectorLabelToStyle";
 import { hasSelectedLabelText } from "../../../../utils/hasSelectedLabelText";
 import type { StyleIntentUpdater } from "../../ObjectMenu/ObjectMenuTypes";
 import { useSelectionStyle } from "../../SelectionStyleReaderContext";

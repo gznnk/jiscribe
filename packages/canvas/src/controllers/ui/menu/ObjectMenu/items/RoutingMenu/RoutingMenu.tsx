@@ -7,7 +7,7 @@ import {
 	commandAction,
 	toggleAction,
 } from "../../../../../gestures/handlers/menu/utils/menuActions";
-import { getSelectedDrawnRouting } from "../../../../../utils/getSelectedDrawnRouting";
+import { getSelectedDrawnRouting } from "../../../../../selection/readers/getSelectedDrawnRouting";
 import { ObjectMenuDropdownPanel } from "../../common/ObjectMenuDropdownPanel";
 import { useSubmenuPosition } from "../../hooks/useSubmenuPosition";
 import {

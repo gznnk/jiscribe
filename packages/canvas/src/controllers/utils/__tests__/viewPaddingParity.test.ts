@@ -6,15 +6,15 @@ import { describe, expect, it } from "vitest";
 
 import { canvasToState } from "../../../states/canvas/CanvasMapper";
 import { createVisualExtentRegistries } from "../../__tests__/support/visualExtentRegistries";
+import {
+	EXPORT_FIT_PADDING,
+	resolveExportOptions,
+} from "../../hooks/utils/resolveExportOptions";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { calcContentBounds } from "../calcContentBounds";
 import { calcInitialCameraFromView } from "../calcInitialCameraFromView";
 import { calcScrollBounds } from "../calcScrollBounds";
 import { calcVisibleWorldRect } from "../calcVisibleWorldRect";
-import {
-	EXPORT_FIT_PADDING,
-	resolveExportOptions,
-} from "../resolveExportOptions";
 import { resolveScrollWallPadding } from "../resolveScrollWallPadding";
 import type { VisualExtentRegistries } from "../VisualExtentRegistries";
 import { ZOOM } from "../zoom";

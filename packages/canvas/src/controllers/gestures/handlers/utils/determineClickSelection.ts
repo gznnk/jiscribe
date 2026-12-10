@@ -1,12 +1,12 @@
-import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
-import type { CanvasControllerState } from "../../CanvasTypes";
-import { autoSelectParentGroups } from "../../gestures/handlers/objects/utils/autoSelectParentGroups";
-import { getAncestors } from "../../gestures/handlers/objects/utils/getAncestors";
-import { hasSelectedDescendants } from "../../gestures/handlers/objects/utils/hasSelectedDescendants";
-import { isAdditiveSelectionMod } from "../../gestures/handlers/utils/isAdditiveSelectionMod";
-import type { Mods } from "../../gestures/registry/ObjectBehaviorTypes";
-import { getSelectedConnectorId } from "../readers/getSelectedConnectorId";
+import { autoSelectParentGroups } from "./autoSelectParentGroups";
+import { getAncestors } from "./getAncestors";
+import { hasSelectedDescendants } from "./hasSelectedDescendants";
+import { isAdditiveSelectionMod } from "./isAdditiveSelectionMod";
+import type { ObjectState } from "../../../../states/objects/base/ObjectState";
+import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
+import type { CanvasControllerState } from "../../../CanvasTypes";
+import { getSelectedConnectorId } from "../../../selection/readers/getSelectedConnectorId";
+import type { Mods } from "../../registry/ObjectBehaviorTypes";
 
 /**
  * Determines the new selection IDs based on hierarchical selection logic.

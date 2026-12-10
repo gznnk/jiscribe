@@ -3,25 +3,25 @@ import { resolveViewPadding } from "@jiscribe/doc";
 import { convertRectToBoundingBox } from "@jiscribe/geometry";
 import type { BoundingBox, Rect } from "@jiscribe/geometry";
 
-import { buildIdsWithAncestors } from "./buildIdsWithAncestors";
-import { calcContentBounds } from "./calcContentBounds";
-import { calcObjectsBoundingBox } from "./calcObjectBoundingBox";
-import { calcVisibleWorldRect } from "./calcVisibleWorldRect";
-import { getTopLevelSelectedIds } from "./getTopLevelSelectedIds";
-import type { SnapshotRenderScope } from "./SnapshotRenderScope";
-import type { VisualExtentRegistries } from "./VisualExtentRegistries";
 import type {
 	BuildExportSvgOptions,
 	RasterizeSvgOptions,
-} from "../../rendering/export";
-import type { Viewport } from "../../rendering/Viewport";
-import { canvasToDoc } from "../../states/canvas/CanvasMapper";
-import type { CanvasState } from "../../states/canvas/CanvasState";
-import type { ObjectMapperRegistry } from "../../states/registry/ObjectMapperRegistry";
+} from "../../../rendering/export";
+import type { Viewport } from "../../../rendering/Viewport";
+import { canvasToDoc } from "../../../states/canvas/CanvasMapper";
+import type { CanvasState } from "../../../states/canvas/CanvasState";
+import type { ObjectMapperRegistry } from "../../../states/registry/ObjectMapperRegistry";
 import {
 	collectSelectionSubset,
 	type SelectionSubset,
-} from "../selection/readers/collectSelectionSubset";
+} from "../../selection/readers/collectSelectionSubset";
+import { buildIdsWithAncestors } from "../../utils/buildIdsWithAncestors";
+import { calcContentBounds } from "../../utils/calcContentBounds";
+import { calcObjectsBoundingBox } from "../../utils/calcObjectBoundingBox";
+import { calcVisibleWorldRect } from "../../utils/calcVisibleWorldRect";
+import { getTopLevelSelectedIds } from "../../utils/getTopLevelSelectedIds";
+import type { SnapshotRenderScope } from "../../utils/SnapshotRenderScope";
+import type { VisualExtentRegistries } from "../../utils/VisualExtentRegistries";
 
 /**
  * Fallback margin (world px) kept around the content in exported images, used

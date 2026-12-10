@@ -1,7 +1,7 @@
 import type { ConnectorRouting } from "@jiscribe/doc";
 
-import type { CanvasControllerState } from "../CanvasTypes";
-import { getSelectedConnectorId } from "../selection/readers/getSelectedConnectorId";
+import { getSelectedConnectorId } from "./getSelectedConnectorId";
+import type { CanvasControllerState } from "../../CanvasTypes";
 
 /**
  * Returns the effective routing of the selected connector: the stored value, any of the four, or
