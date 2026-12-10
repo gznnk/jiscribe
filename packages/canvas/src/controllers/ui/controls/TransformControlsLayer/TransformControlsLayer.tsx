@@ -35,7 +35,10 @@ type TransformControlsLayerProps = {
 	 * polyline being rotated), otherwise null
 	 */
 	rotatingPointsFrame: TransformedFrame | null;
-	/** Whether a vertex or a midpoint is being dragged (`drag.kind === "vertex"`) */
+	/**
+	 * Whether a vertex, a midpoint or a vertex's curve handle is being dragged,
+	 * or handles are being pulled out of a vertex (`drag.kind === "vertex"`)
+	 */
 	isVertexDragging: boolean;
 };
 

@@ -10,6 +10,7 @@ export * from "./calcPolyBoundingBox";
 export * from "./isCurvedPolySegment";
 export * from "./hasPolyCurve";
 export * from "./calcPolySegmentBezier";
+export * from "./splitPolySegment";
 export * from "./flattenPolySegment";
 export * from "./flattenPolyVertices";
 export * from "./flattenPolyEndSegments";

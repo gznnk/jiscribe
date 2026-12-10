@@ -29,6 +29,14 @@ type VertexControlsProps = {
 	 * @default null
 	 */
 	selectedVertexIndex?: number | null;
+	/**
+	 * Which vertices to draw: all of them, all but the selected one, or only the
+	 * selected one (nothing while none is selected). A layer splits them so that
+	 * what it draws in between (insert handles, curve handles) sits above the
+	 * other vertices and beneath the selected one.
+	 * @default "all"
+	 */
+	vertexFilter?: "all" | "unselected" | "selected";
 };
 
 /**
@@ -46,6 +54,7 @@ const VertexControlsComponent: React.FC<VertexControlsProps> = ({
 	points,
 	zoom = 1,
 	selectedVertexIndex = null,
+	vertexFilter = "all",
 }) => {
 	const { handleDimensions } = useCanvasTheme();
 	const adjustedVertexRadius = handleDimensions.anchorRadius / zoom;
@@ -56,6 +65,12 @@ const VertexControlsComponent: React.FC<VertexControlsProps> = ({
 		<g>
 			{points.map((point, index) => {
 				const isSelected = selectedVertexIndex === index;
+				if (
+					(vertexFilter === "unselected" && isSelected) ||
+					(vertexFilter === "selected" && !isSelected)
+				) {
+					return null;
+				}
 				return (
 					<Fragment key={index}>
 						{isSelected && (

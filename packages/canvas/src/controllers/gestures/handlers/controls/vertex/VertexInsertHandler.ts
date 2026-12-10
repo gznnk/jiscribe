@@ -1,6 +1,11 @@
-import { isPoly } from "@jiscribe/doc";
-import { isCurvedPolySegment, type Point } from "@jiscribe/geometry";
+import { isClosedPoly, isPoly } from "@jiscribe/doc";
+import {
+	mapPolyVertex,
+	splitPolySegment,
+	type Point,
+} from "@jiscribe/geometry";
 
+import { VERTEX_INSERT_T } from "./vertexInsertT";
 import type {
 	CanvasControllerState,
 	SnapFeedback,
@@ -19,16 +24,6 @@ import {
 } from "../../utils/snap/findSnap";
 import { isSnapSuppressed } from "../../utils/snap/isSnapSuppressed";
 
-/** Whether segment `segmentIndex` (the closing one included) of `points` is curved. */
-const isInsertSegmentCurved = (
-	points: readonly Point[],
-	segmentIndex: number,
-): boolean =>
-	isCurvedPolySegment(
-		points[segmentIndex],
-		points[(segmentIndex + 1) % points.length],
-	);
-
 /**
  * Handles vertex-insert control operations (adding a vertex to a segment).
  *
@@ -36,10 +31,12 @@ const isInsertSegmentCurved = (
  * Example: data-action="vertex-insert:0" (the segment between points[0] and points[1])
  *
  * Behavior:
- * - dragStart: add a new vertex to the specified segment; a curved segment
- *   (isCurvedPolySegment) takes none, its handle not being drawn
- *   (calcVertexInsertHandles), and the whole drag then does nothing
- * - drag: move the newly added vertex
+ * - dragStart: add a new vertex to the specified segment, splitting it at
+ *   VERTEX_INSERT_T (splitPolySegment) so a curved segment keeps its shape: the
+ *   new vertex takes handles of its own and the segment's ends shorten theirs.
+ *   A segment the shape does not have (an open line's `points.length - 1`
+ *   included) takes none, and the whole drag then does nothing
+ * - drag: move the newly added vertex, its handles with it
  * - dragEnd: commit the final position
  */
 export class VertexInsertHandler extends ControlStrategy {
@@ -104,19 +101,26 @@ export class VertexInsertHandler extends ControlStrategy {
 			return state;
 		}
 
-		if (segmentIndex < 0 || segmentIndex >= currentObject.points.length) {
-			return state;
-		}
-		if (isInsertSegmentCurved(currentObject.points, segmentIndex)) {
+		const isClosed =
+			currentObject.features !== undefined &&
+			isClosedPoly(currentObject.features);
+		const splitPoints = splitPolySegment(
+			currentObject.points,
+			segmentIndex,
+			VERTEX_INSERT_T,
+			isClosed,
+		);
+		if (splitPoints === currentObject.points) {
 			return state;
 		}
 
-		// Add a new vertex at the drag start position
-		const newPosition: Point = { x: event.last.x, y: event.last.y };
-
-		// Insert the vertex (added at the segmentIndex + 1 position)
-		const newPoints = [...currentObject.points];
-		newPoints.splice(segmentIndex + 1, 0, newPosition);
+		// The new vertex (at segmentIndex + 1) starts at the drag start position
+		const newPoints = [...splitPoints];
+		newPoints[segmentIndex + 1] = mapPolyVertex(
+			newPoints[segmentIndex + 1],
+			() => event.last,
+			(offset) => offset,
+		);
 
 		const updatedObject = {
 			...currentObject,
@@ -179,14 +183,10 @@ export class VertexInsertHandler extends ControlStrategy {
 		// The index of the newly added vertex is segmentIndex + 1
 		const newVertexIndex = segmentIndex + 1;
 
-		// Prevent writing to an out-of-range vertex index
-		// (always in range if a vertex was inserted on dragStart)
+		// Prevent writing to an out-of-range vertex index: the drag start
+		// inserted nothing only for a segment past the last one, which leaves
+		// newVertexIndex past the end as well
 		if (newVertexIndex >= startObject.points.length) {
-			return state;
-		}
-		// Still curved here means the drag start inserted nothing, and the vertex
-		// at newVertexIndex is one the shape already had.
-		if (isInsertSegmentCurved(startObject.points, segmentIndex)) {
 			return state;
 		}
 
@@ -223,9 +223,13 @@ export class VertexInsertHandler extends ControlStrategy {
 		// Compute the new vertex position
 		const newPosition: Point = { x: cursorX, y: cursorY };
 
-		// Update the vertex position
+		// Update the vertex position; its handles are offsets and travel with it
 		const newPoints = [...startObject.points];
-		newPoints[newVertexIndex] = newPosition;
+		newPoints[newVertexIndex] = mapPolyVertex(
+			startObject.points[newVertexIndex],
+			() => newPosition,
+			(offset) => offset,
+		);
 
 		const updatedObject = {
 			...startObject,

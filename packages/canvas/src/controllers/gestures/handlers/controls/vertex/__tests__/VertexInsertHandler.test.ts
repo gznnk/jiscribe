@@ -1,5 +1,6 @@
+import { builtinObjectDocDefinitions } from "@jiscribe/doc";
 import { calcPolyKeyPoints } from "@jiscribe/geometry";
-import type { FrameKeyPoints, Point } from "@jiscribe/geometry";
+import type { FrameKeyPoints, Point, PolyVertex } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
@@ -134,22 +135,109 @@ describe("VertexInsertHandler - handleDragEnd", () => {
 
 describe("VertexInsertHandler - curved segments", () => {
 	const curvedPoints = [
-		{ x: 0, y: 0, handleOut: { x: 30, y: -40 } },
-		{ x: 100, y: 0 },
-		{ x: 200, y: 0, handleIn: { x: 0, y: 0 } },
-	] as Point[];
+		{ x: 0, y: 0, handleOut: { x: 40, y: -80 } },
+		{ x: 200, y: 0, handleIn: { x: -20, y: 120 } },
+		{ x: 300, y: 0, handleIn: { x: 0, y: 0 } },
+	] satisfies PolyVertex[];
 
-	it("inserts nothing on a curved segment, and the drag after it moves nothing", () => {
+	it("splits a curved segment so its shape holds, the new vertex starting under the pointer", () => {
+		// The split point of segment 0 at t = 0.5 is (107.5, 15)
+		const afterStart = handler.handle(
+			makeState(curvedPoints),
+			makeEvent("dragStart", { x: 107.5, y: 15 }, 0),
+		);
+
+		expect(pointsOf(afterStart)).toEqual([
+			{ x: 0, y: 0, handleOut: { x: 20, y: -40 } },
+			{
+				x: 107.5,
+				y: 15,
+				handleIn: { x: -42.5, y: -25 },
+				handleOut: { x: 42.5, y: 25 },
+			},
+			{ x: 200, y: 0, handleIn: { x: -10, y: 60 } },
+			{ x: 300, y: 0, handleIn: { x: 0, y: 0 } },
+		]);
+		expect(afterStart.drag?.kind).toBe("vertex");
+	});
+
+	it("moves the inserted vertex with its handles, the neighbours' shortened handles kept", () => {
+		const afterStart = handler.handle(
+			makeState(curvedPoints),
+			makeEvent("dragStart", { x: 107.5, y: 15 }, 0),
+		);
+		const next = handler.handle(
+			afterStart,
+			makeEvent("dragEnd", { x: 110, y: 50 }, 0),
+		);
+
+		expect(pointsOf(next)).toEqual([
+			{ x: 0, y: 0, handleOut: { x: 20, y: -40 } },
+			{
+				x: 110,
+				y: 50,
+				handleIn: { x: -42.5, y: -25 },
+				handleOut: { x: 42.5, y: 25 },
+			},
+			{ x: 200, y: 0, handleIn: { x: -10, y: 60 } },
+			{ x: 300, y: 0, handleIn: { x: 0, y: 0 } },
+		]);
+	});
+
+	it("splits a polygon's closing segment, appending the new vertex", () => {
+		const polygon = {
+			id: "poly-1",
+			type: "polygon",
+			points: [
+				{ x: 0, y: 0, handleIn: { x: -60, y: 0 } },
+				{ x: 100, y: 0 },
+				{ x: 100, y: 100, handleOut: { x: -60, y: 0 } },
+			],
+			features: builtinObjectDocDefinitions.polygon.features,
+		};
+		const base = makeState([]);
+		const baseDrag = base.drag as NonNullable<CanvasControllerState["drag"]>;
+		const state = {
+			...base,
+			objects: { "poly-1": polygon },
+			drag: {
+				...baseDrag,
+				startSnapshot: {
+					...baseDrag.startSnapshot,
+					objects: { "poly-1": polygon },
+				},
+			},
+		} as unknown as CanvasControllerState;
+
+		const afterStart = handler.handle(
+			state,
+			makeEvent("dragStart", { x: 5, y: 50 }, 2),
+		);
+
+		expect(pointsOf(afterStart)).toEqual([
+			{ x: 0, y: 0, handleIn: { x: -30, y: 0 } },
+			{ x: 100, y: 0 },
+			{ x: 100, y: 100, handleOut: { x: -30, y: 0 } },
+			{
+				x: 5,
+				y: 50,
+				handleIn: { x: 25, y: 25 },
+				handleOut: { x: -25, y: -25 },
+			},
+		]);
+	});
+
+	it("inserts nothing past an open line's last segment, and the drag after it moves nothing", () => {
 		const state = makeState(curvedPoints);
 		const afterStart = handler.handle(
 			state,
-			makeEvent("dragStart", { x: 50, y: -20 }, 0),
+			makeEvent("dragStart", { x: 50, y: -20 }, 2),
 		);
 		expect(afterStart).toBe(state);
 
 		const afterDrag = handler.handle(
 			afterStart,
-			makeEvent("drag", { x: 70, y: 30 }, 0),
+			makeEvent("drag", { x: 70, y: 30 }, 2),
 		);
 		expect(afterDrag).toBe(state);
 	});
@@ -157,18 +245,18 @@ describe("VertexInsertHandler - curved segments", () => {
 	it("inserts a plain vertex on a straight segment, the neighbours' handles kept", () => {
 		const afterStart = handler.handle(
 			makeState(curvedPoints),
-			makeEvent("dragStart", { x: 150, y: 0 }, 1),
+			makeEvent("dragStart", { x: 250, y: 0 }, 1),
 		);
 		const next = handler.handle(
 			afterStart,
-			makeEvent("dragEnd", { x: 150, y: 20 }, 1),
+			makeEvent("dragEnd", { x: 250, y: 20 }, 1),
 		);
 
 		expect(pointsOf(next)).toEqual([
-			{ x: 0, y: 0, handleOut: { x: 30, y: -40 } },
-			{ x: 100, y: 0 },
-			{ x: 150, y: 20 },
-			{ x: 200, y: 0, handleIn: { x: 0, y: 0 } },
+			{ x: 0, y: 0, handleOut: { x: 40, y: -80 } },
+			{ x: 200, y: 0, handleIn: { x: -20, y: 120 } },
+			{ x: 250, y: 20 },
+			{ x: 300, y: 0, handleIn: { x: 0, y: 0 } },
 		]);
 	});
 });

@@ -20,7 +20,7 @@ type VertexInsertControlsProps = {
 	objectId: string;
 	/**
 	 * The array of vertex points to calculate segment midpoints. A segment their
-	 * handles curve gets no handle (calcVertexInsertHandles).
+	 * handles curve gets its handle on the curve (calcVertexInsertHandles).
 	 */
 	points: readonly PolyVertex[];
 	/**

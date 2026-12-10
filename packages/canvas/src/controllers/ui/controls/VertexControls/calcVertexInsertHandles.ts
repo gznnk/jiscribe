@@ -1,5 +1,11 @@
-import { isCurvedPolySegment } from "@jiscribe/geometry";
+import {
+	calcPolySegmentBezier,
+	isCurvedPolySegment,
+	sliceCubicBezier,
+} from "@jiscribe/geometry";
 import type { Point, PolyVertex } from "@jiscribe/geometry";
+
+import { VERTEX_INSERT_T } from "../../../gestures/handlers/controls/vertex/vertexInsertT";
 
 /** One insert handle: where it is drawn, and the segment it inserts into. */
 export type VertexInsertHandle = {
@@ -11,8 +17,9 @@ export type VertexInsertHandle = {
 /**
  * The insert handles of a line or shape: at `insertHandlePoints` where given
  * (one per segment, a curved connector's spans), and otherwise at the midpoint
- * of each straight segment. A curved segment (isCurvedPolySegment) gets no
- * handle, and the handles after it keep their own segment's index.
+ * of each straight segment, or, on a segment its handles curve
+ * (isCurvedPolySegment), at the point of the curve VertexInsertHandler splits
+ * it at (VERTEX_INSERT_T).
  *
  * @param points - The vertices in drawing order, handles and all
  * @param closed - Whether a segment also runs from the last vertex back to the
@@ -36,11 +43,17 @@ export const calcVertexInsertHandles = (
 		start: PolyVertex,
 		end: PolyVertex,
 	) => {
-		if (isCurvedPolySegment(start, end)) {
-			return;
-		}
 		handles.push({
-			point: { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 },
+			point: isCurvedPolySegment(start, end)
+				? sliceCubicBezier(
+						calcPolySegmentBezier(start, end),
+						0,
+						VERTEX_INSERT_T,
+					).p3
+				: {
+						x: start.x + (end.x - start.x) * VERTEX_INSERT_T,
+						y: start.y + (end.y - start.y) * VERTEX_INSERT_T,
+					},
 			segmentIndex,
 		});
 	};

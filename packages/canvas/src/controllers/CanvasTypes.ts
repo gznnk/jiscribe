@@ -375,7 +375,15 @@ export type CanvasDragDetail =
 			/** Cached at dragStart */
 			objectDimensions: { halfWidth: number; halfHeight: number };
 	  }
-	| { kind: "vertex" }
+	| {
+			kind: "vertex";
+			/**
+			 * `"pullHandles"` while an Alt-drag on a vertex pulls a pair of curve
+			 * handles out of it (decided at dragStart, held to the end); absent
+			 * while a vertex is moved or inserted, or a handle's knob is dragged
+			 */
+			vertexMode?: "pullHandles";
+	  }
 	| {
 			kind: "label";
 			/** The dragged label's box size, measured at dragStart (resolveConnectorLabelBox) */
@@ -396,7 +404,7 @@ export type CanvasDragDetail =
  * - `"draw"`: drawing the shape `mode` is armed with; `mode` stays `"draw"` until dragEnd
  * - `"connector"`: pulling a connector out of a connection anchor, or re-anchoring one end
  * - `"stencil"`: dragging a preset off the StencilLibrary; the shape is added on dragEnd
- * - `"vertex"`: moving or inserting a vertex of a polyline, polygon or connector
+ * - `"vertex"`: moving or inserting a vertex of a polyline, polygon or connector, or pulling out or dragging a polygon's or polyline's curve handle
  * - `"label"`: moving a connector's label along its line
  * - `"segment"`: moving or sliding a connector segment
  * - `"selectionControl"`: working a control a type contributes for its own selection (selectionControls)
