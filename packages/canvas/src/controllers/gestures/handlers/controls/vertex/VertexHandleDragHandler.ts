@@ -13,14 +13,14 @@ import {
 	type VertexHandleTarget,
 } from "./vertexHandleAction";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
-import { claimDrag } from "../../../../utils/claimDrag";
 import { closeStencilPopups } from "../../../../utils/closeStencilPopups";
 import { commitEdit, commitEditIfChanged } from "../../../../utils/commitEdit";
 import { createCowObjects } from "../../../../utils/cowObjects";
-import { writeDragFeedback } from "../../../../utils/writeDragFeedback";
 import { ControlStrategy } from "../../../registry/ControlStrategy";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
+import { claimDrag } from "../../../utils/claimDrag";
 import { applyAxisLock } from "../../utils/axisLock";
+import { writeDragFeedback } from "../../utils/writeDragFeedback";
 
 /**
  * How far from exactly opposite (degrees) a vertex's two handles may point and
