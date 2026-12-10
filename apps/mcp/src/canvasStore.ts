@@ -26,6 +26,7 @@ import {
 
 export {
 	CANVAS_FILE_EXTENSIONS,
+	CANVAS_IMAGE_EXTENSIONS,
 	CanvasFileError,
 	createEmptyCanvasDoc,
 	diagnoseImageSources,
@@ -62,8 +63,8 @@ export const toCanvasDocPath = (path: string): Promise<string> =>
 /**
  * Re-throw a read failure on a path with no file behind it as one saying what
  * to do about it; any other error passes through unchanged. A canvas file is
- * created by open_canvas; an image is not created by any tool, and open_canvas
- * does not take one.
+ * created by open_canvas; an image is not created by any tool, open_canvas
+ * included, which refuses a missing one with this same message.
  */
 const explainMissingFile = (filePath: string, error: unknown): never => {
 	if (

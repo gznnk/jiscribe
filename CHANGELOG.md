@@ -37,6 +37,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `RENDER_CONTENT_MARGIN`, `resolveRenderContentMargin`,
   `resolveRenderBackground` — is exported from here too, so `jiscribe render`
   and jiscribe-mcp draw alike.
+  `embedCanvasImageSourceText` embeds a text as given,
+  `readCanvasImageDocText` reads the embedded text in the one form a PNG and
+  an SVG give alike (trimmed, one line break after it), and
+  `CANVAS_IMAGE_EXTENSIONS` names the two extensions.
 
 ### Changed
 

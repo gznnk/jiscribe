@@ -70,7 +70,9 @@ this file is the invariants behind it and why they hold.
   headless Chromium does. When the last HTTP session ends,
   `closeHeadlessWindows` destroys them; the drawer jiscribe-mcp redraws a
   `.jis.png` / `.jis.svg` in is one of them, and also goes on the runtime's
-  own idle close. A session ends on DELETE, or once the
+  own idle close. That close does not wait for a person's save of an
+  image on display: the drawer is put up cold again for it, and a save
+  drawing at that moment fails into the viewer's error bar (a known gap). A session ends on DELETE, or once the
   GET event stream its client holds has been gone for 30 s
   (`abandonedSessionGraceMs` in `mcpHttpServer.ts`): neither the SDK client's
   `close()` nor Claude Code exiting sends a DELETE. The main window is the

@@ -167,10 +167,12 @@ export type CanvasHost = {
 	openHeadlessViewer: () => Promise<HeadlessViewerOutcome>;
 	/**
 	 * Opens the drawer, the window-less browser that draws images for the document
-	 * tools, and waits until its page has connected. It is no viewer: it is asked
-	 * nothing but drawDocImage, is sent no file, and holds no part of the host's
-	 * lifetime. With a drawer already connected nothing is opened, and a second
-	 * call while one is opening joins it.
+	 * tools and for a person's save of an image on display, and waits until its
+	 * page has connected. It is no viewer: it is asked nothing but drawDocImage, is
+	 * sent no file, and holds no part of the host's lifetime. A closeDrawer under
+	 * way is waited out first, so a drawer on its way out is never taken for a
+	 * connected one. With a drawer already connected nothing is opened, and a
+	 * second call while one is opening joins it.
 	 *
 	 * @returns Whether a drawer is now connected; a failure carries the launch's
 	 *   reason
@@ -180,7 +182,9 @@ export type CanvasHost = {
 	 * Closes the drawer: sends the open drawer windows closeViewer, which is all
 	 * that closes a window whose launch handed over no process, kills the browser
 	 * the drawer launch spawned if it did, and waits for the windows to go (up to
-	 * VIEWER_CLOSE_TIMEOUT_MS). With no drawer it returns at once
+	 * VIEWER_CLOSE_TIMEOUT_MS). With no drawer it returns at once. An open under
+	 * way is not waited for, so a drawer it launches can connect after this has
+	 * returned: the caller is the one to know no open is in the air
 	 */
 	closeDrawer: () => Promise<void>;
 	/**
@@ -323,6 +327,15 @@ export type CanvasHostOptions = {
 	/** Told of every person's save that landed (see FileMirrorOptions' onViewerWrite) */
 	onViewerWrite?: (write: ViewerWrite) => void;
 	/**
+	 * Told that a person's save of the image on display is about to be drawn: called
+	 * synchronously before the drawer is opened for it, and the function it returns
+	 * is called once that draw has settled, whether it drew or not. It is how the
+	 * drawer's owner learns of draws it did not start; the host takes no lock of
+	 * its owner's for them. A throw from either is written to stderr and the save
+	 * goes on
+	 */
+	onViewerSaveDraw?: () => () => void;
+	/**
 	 * Told of a person's edits the viewer's merge dropped on the file on display,
 	 * as the viewer reports it on an editsDropped frame; a frame naming another
 	 * file is dropped without a call. Called outside any lock, from the socket's
@@ -348,6 +361,7 @@ export type ViewerWrite = {
 	filePath: string;
 	/**
 	 * What the file held right before the write replaced it, read under the lock;
+	 * for an image, the document it carried as readCanvasImageDocText gives it.
 	 * null when there was no file
 	 */
 	beforeText: string | null;
@@ -374,4 +388,15 @@ export type WriteOpenFileOutcome =
 	 */
 	| { kind: "file-unsettled" }
 	/** The body is not a document the tools could load, so nothing was written */
-	| { kind: "invalid-doc"; message: string };
+	| { kind: "invalid-doc"; message: string }
+	/**
+	 * The file on display is an image, and no drawing of the body could be had,
+	 * so nothing was written. Sent again unchanged, it would most likely fail the
+	 * same way
+	 */
+	| { kind: "draw-failed"; message: string }
+	/**
+	 * The file on display is an image that, for as long as the write waited, held
+	 * no document to check the revision against, so nothing was written
+	 */
+	| { kind: "image-without-doc" };

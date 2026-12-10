@@ -25,10 +25,10 @@
 // closeViewer frame rather than the browser's window.
 //
 // The drawer is a third kind and no viewer: a headless window of the same page
-// that draws an image carrying its diagram for a document tool (drawDocImage). It
-// is sent no file and asked nothing else, so it never answers for the person's
-// window, and its image reads go through a grant on the drawn image's directory
-// rather than the workspace.
+// that draws an image carrying its diagram (drawDocImage), for a document tool or
+// for a person's save of an image on display. It is sent no file and asked nothing
+// else, so it never answers for the person's window, and its image reads go
+// through a grant on the drawn image's directory rather than the workspace.
 
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -43,7 +43,9 @@ import { WebSocketServer } from "ws";
 import type {
 	CanvasHost,
 	CanvasHostOptions,
+	DrawDocImageOutcome,
 	HandleOpOutcome,
+	HeadlessViewerOutcome,
 } from "./canvasHostTypes";
 import { createFileMirror } from "./fileMirror";
 import { createHeadlessLauncher } from "./headlessLauncher";
@@ -101,6 +103,14 @@ const DRAW_DOC_TIMEOUT_MS = 60_000;
  * person's last edit while waiting only holds up a file switch
  */
 export const FLUSH_EDITS_TIMEOUT_MS = 3_000;
+
+/**
+ * Why an image could not be drawn when no drawer could be put up.
+ *
+ * @param launchFailure The reason the drawer's open gave
+ */
+export const describeDrawerUnavailable = (launchFailure: string): string =>
+	`no browser could be started to draw the image: ${launchFailure}`;
 
 /**
  * Whether a window may be put on the user's screen. `JISCRIBE_MCP_NO_OPEN` is the
@@ -244,6 +254,7 @@ export async function startCanvasHost(
 		flushEdits: () =>
 			flushViewers(options.flushEditsTimeoutMs ?? FLUSH_EDITS_TIMEOUT_MS),
 		onViewerWrite: options.onViewerWrite,
+		drawImage: (request) => drawViewerSave(request),
 	});
 
 	webSocketServer.on("connection", (socket, request) => {
@@ -345,12 +356,134 @@ export async function startCanvasHost(
 		connectTimeoutMs: options.headlessConnectTimeoutMs,
 	});
 
-	const closeDrawer = async (): Promise<void> => {
-		// The frame goes out whether or not there was a process to kill: the
-		// desktop app's hidden window hands none over, and the frame is all that
-		// closes it
-		drawerLauncher.killBrowser();
-		await viewerRegistry.closeSockets(viewerRegistry.openDrawerSockets());
+	/**
+	 * The closeDrawer under way, which an open waits out: until its windows have
+	 * gone they still count as connected, and a draw sent to one is lost with it
+	 */
+	let drawerClosing: Promise<void> | null = null;
+
+	const closeDrawer = (): Promise<void> => {
+		const closing = (async () => {
+			// The frame goes out whether or not there was a process to kill: the
+			// desktop app's hidden window hands none over, and the frame is all that
+			// closes it
+			drawerLauncher.killBrowser();
+			await viewerRegistry.closeSockets(viewerRegistry.openDrawerSockets());
+		})();
+		const tracked = closing.finally(() => {
+			if (drawerClosing === tracked) {
+				drawerClosing = null;
+			}
+		});
+		drawerClosing = tracked;
+		return tracked;
+	};
+
+	const openDrawer = async (): Promise<HeadlessViewerOutcome> => {
+		while (drawerClosing !== null) {
+			await drawerClosing.catch(() => undefined);
+		}
+		return await drawerLauncher.open();
+	};
+
+	const drawDocImage: CanvasHost["drawDocImage"] = async ({
+		doc,
+		docDirPath,
+		format,
+	}) => {
+		const askedSockets = viewerRegistry.openDrawerSockets();
+		if (askedSockets.length === 0) {
+			return {
+				ok: false,
+				reason: "no drawer window is connected to draw the image",
+			};
+		}
+		const { doc: docToDraw, transparent } = resolveRenderBackground(doc, null);
+		const margin = resolveRenderContentMargin(docToDraw);
+		const imageGrant = randomUUID();
+		drawGrantDirectories.set(imageGrant, docDirPath);
+		try {
+			const op: DrawDocOp = {
+				kind: "drawDoc",
+				docText: JSON.stringify(docToDraw),
+				...(margin === undefined ? {} : { margin }),
+				transparentBackground: transparent,
+				imageGrant,
+				...(format === "png"
+					? { format, scale: RENDER_DEFAULT_SCALE }
+					: { format }),
+			};
+			const outcome = await handleOpBroker.ask({
+				askedSockets,
+				calcFrame: (requestId) => ({
+					type: "handleOpRequest",
+					requestId,
+					op,
+				}),
+				timeoutMs: DRAW_DOC_TIMEOUT_MS,
+				calcTimeoutOutcome: () => ({
+					ok: false,
+					text: `the drawer window did not draw the image within ${DRAW_DOC_TIMEOUT_MS / 1000} s`,
+				}),
+				calcAllDoneOutcome: () => ({
+					ok: false,
+					text: "the drawer window was closed before it drew the image",
+				}),
+			});
+			if (!outcome.ok) {
+				return { ok: false, reason: outcome.text };
+			}
+			if (outcome.exportedImageBase64 === undefined) {
+				return {
+					ok: false,
+					reason:
+						"the drawer window answered without an image, which an outdated viewer build does",
+				};
+			}
+			return {
+				ok: true,
+				image: new Uint8Array(
+					Buffer.from(outcome.exportedImageBase64, "base64"),
+				),
+				placeholderNote: outcome.text === "" ? null : outcome.text,
+			};
+		} finally {
+			drawGrantDirectories.delete(imageGrant);
+		}
+	};
+
+	/**
+	 * Draws a person's save of the image on display: puts the drawer up when none
+	 * is connected, then draws. The owner is told before the drawer is opened and
+	 * once the draw has settled (onViewerSaveDraw); nothing of the owner's is
+	 * locked, since the owner may hold its own locks waiting on this save (a flush
+	 * before a file switch, a window closing)
+	 */
+	const drawViewerSave = async (
+		request: Parameters<CanvasHost["drawDocImage"]>[0],
+	): Promise<DrawDocImageOutcome> => {
+		let endDraw: (() => void) | null = null;
+		try {
+			endDraw = options.onViewerSaveDraw?.() ?? null;
+		} catch (error) {
+			console.error("failed to report a person's save being drawn:", error);
+		}
+		try {
+			const drawer = await openDrawer();
+			if (!drawer.ok) {
+				return {
+					ok: false,
+					reason: describeDrawerUnavailable(drawer.reason),
+				};
+			}
+			return await drawDocImage(request);
+		} finally {
+			try {
+				endDraw?.();
+			} catch (error) {
+				console.error("failed to report a person's save drawn:", error);
+			}
+		}
 	};
 
 	// shouldOpenBrowser is about this moment alone: a host started for a headless
@@ -423,72 +556,9 @@ export async function startCanvasHost(
 			launchBrowser(url, {});
 		},
 		openHeadlessViewer: headlessLauncher.open,
-		openDrawer: drawerLauncher.open,
+		openDrawer,
 		closeDrawer,
-		drawDocImage: async ({ doc, docDirPath, format }) => {
-			const askedSockets = viewerRegistry.openDrawerSockets();
-			if (askedSockets.length === 0) {
-				return {
-					ok: false,
-					reason: "no drawer window is connected to draw the image",
-				};
-			}
-			const { doc: docToDraw, transparent } = resolveRenderBackground(
-				doc,
-				null,
-			);
-			const margin = resolveRenderContentMargin(docToDraw);
-			const imageGrant = randomUUID();
-			drawGrantDirectories.set(imageGrant, docDirPath);
-			try {
-				const op: DrawDocOp = {
-					kind: "drawDoc",
-					docText: JSON.stringify(docToDraw),
-					...(margin === undefined ? {} : { margin }),
-					transparentBackground: transparent,
-					imageGrant,
-					...(format === "png"
-						? { format, scale: RENDER_DEFAULT_SCALE }
-						: { format }),
-				};
-				const outcome = await handleOpBroker.ask({
-					askedSockets,
-					calcFrame: (requestId) => ({
-						type: "handleOpRequest",
-						requestId,
-						op,
-					}),
-					timeoutMs: DRAW_DOC_TIMEOUT_MS,
-					calcTimeoutOutcome: () => ({
-						ok: false,
-						text: `the drawer window did not draw the image within ${DRAW_DOC_TIMEOUT_MS / 1000} s`,
-					}),
-					calcAllDoneOutcome: () => ({
-						ok: false,
-						text: "the drawer window was closed before it drew the image",
-					}),
-				});
-				if (!outcome.ok) {
-					return { ok: false, reason: outcome.text };
-				}
-				if (outcome.exportedImageBase64 === undefined) {
-					return {
-						ok: false,
-						reason:
-							"the drawer window answered without an image, which an outdated viewer build does",
-					};
-				}
-				return {
-					ok: true,
-					image: new Uint8Array(
-						Buffer.from(outcome.exportedImageBase64, "base64"),
-					),
-					placeholderNote: outcome.text === "" ? null : outcome.text,
-				};
-			} finally {
-				drawGrantDirectories.delete(imageGrant);
-			}
-		},
+		drawDocImage,
 		waitForViewer: viewerRegistry.waitForViewer,
 		hasHeadlessViewer: viewerRegistry.hasHeadlessViewer,
 		close: async () => {

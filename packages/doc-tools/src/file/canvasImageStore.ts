@@ -60,12 +60,66 @@ export const readCanvasImageSource = (
 		: extractCanvasSourceFromSvgText(new TextDecoder().decode(image));
 
 /**
- * Puts a document into an image as its embedded source, in place of whatever
- * the image carried.
+ * Takes the document embedded in an image out as the text a host compares and
+ * hands out for that image: the embedded text with the whitespace around it
+ * dropped and one line break after it. An SVG's embedding is read back trimmed
+ * and a PNG's as stored, so this is the form both give the same, and the one a
+ * text ending in one line break with nothing before it (the canvas's own
+ * serialization) comes back as once embedded by {@link embedCanvasImageSourceText}.
+ *
+ * @param image The whole image file, read as {@link readCanvasImageSource} reads it
+ * @param format Which of the two embeddings to look for
+ * @returns The normalized text, not parsed or validated; null when the image
+ *   carries none, or only whitespace
+ */
+export const readCanvasImageDocText = (
+	image: Uint8Array,
+	format: CanvasImageFormat,
+): string | null => {
+	const trimmedText = readCanvasImageSource(image, format)?.trim() ?? "";
+	return trimmedText === "" ? null : `${trimmedText}\n`;
+};
+
+/**
+ * Puts a text into an image as its embedded source, in place of whatever the
+ * image carried.
  *
  * @param image The image to embed into. A PNG gains the chunk or has its
  *   existing one replaced; an SVG must already carry a `jiscribe:source`
  *   element, which the canvas's export writes when asked to include the source
+ * @param format Which of the two embeddings `image` takes
+ * @param sourceText Embedded exactly as given, neither validated nor trimmed;
+ *   an SVG holds it XML-escaped, and reads it back trimmed
+ * @returns A new image with the text embedded; its pixels and drawing are
+ *   untouched
+ * @throws Error when `image` is not a PNG, or is an SVG with no source element
+ *   to rewrite
+ */
+export const embedCanvasImageSourceText = (
+	image: Uint8Array,
+	format: CanvasImageFormat,
+	sourceText: string,
+): Uint8Array => {
+	if (format === "png") {
+		return insertPngTextChunk(image, PNG_SOURCE_KEYWORD, sourceText);
+	}
+	const svgText = replaceCanvasSourceInSvgText(
+		new TextDecoder().decode(image),
+		sourceText,
+	);
+	if (svgText === null) {
+		throw new Error(
+			"the SVG carries no jiscribe:source element to write the document into",
+		);
+	}
+	return new TextEncoder().encode(svgText);
+};
+
+/**
+ * Puts a document into an image as its embedded source, in place of whatever
+ * the image carried (see {@link embedCanvasImageSourceText}).
+ *
+ * @param image The image to embed into, as embedCanvasImageSourceText takes it
  * @param format Which of the two embeddings `image` takes
  * @param doc Embedded as `JSON.stringify` gives it, the form the canvas itself
  *   embeds
@@ -77,22 +131,7 @@ export const embedCanvasImageSource = (
 	image: Uint8Array,
 	format: CanvasImageFormat,
 	doc: CanvasDoc,
-): Uint8Array => {
-	const sourceJson = JSON.stringify(doc);
-	if (format === "png") {
-		return insertPngTextChunk(image, PNG_SOURCE_KEYWORD, sourceJson);
-	}
-	const svgText = replaceCanvasSourceInSvgText(
-		new TextDecoder().decode(image),
-		sourceJson,
-	);
-	if (svgText === null) {
-		throw new Error(
-			"the SVG carries no jiscribe:source element to write the document into",
-		);
-	}
-	return new TextEncoder().encode(svgText);
-};
+): Uint8Array => embedCanvasImageSourceText(image, format, JSON.stringify(doc));
 
 /** The format a path that has passed {@link toCanvasImagePath} names. */
 const formatOfCanvasImagePath = (imagePath: string): CanvasImageFormat => {

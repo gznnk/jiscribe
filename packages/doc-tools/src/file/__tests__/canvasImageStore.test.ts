@@ -18,8 +18,10 @@ import {
 } from "../canvasFileError";
 import {
 	embedCanvasImageSource,
+	embedCanvasImageSourceText,
 	loadCanvasImageFile,
 	imageFormatOfPath,
+	readCanvasImageDocText,
 	readCanvasImageFileText,
 	readCanvasImageSource,
 	saveCanvasImageFile,
@@ -138,6 +140,22 @@ describe("embedCanvasImageSource and readCanvasImageSource", () => {
 		expect(readCanvasImageSource(pngWithDoc, "svg")).toBeNull();
 	});
 
+	it.each(["png", "svg"] as const)(
+		"embed a text in a %s, through embedCanvasImageSourceText, as it is",
+		(format) => {
+			const sourceText = '  {"version":1}\n';
+			const embedded = embedCanvasImageSourceText(
+				BLANK_IMAGES[format],
+				format,
+				sourceText,
+			);
+			// An SVG's embedding is read back trimmed, a PNG's as stored
+			expect(readCanvasImageSource(embedded, format)).toBe(
+				format === "png" ? sourceText : sourceText.trim(),
+			);
+		},
+	);
+
 	it("throw for an SVG with no source element instead of handing back one that would not reopen", () => {
 		expect(() =>
 			embedCanvasImageSource(
@@ -152,6 +170,53 @@ describe("embedCanvasImageSource and readCanvasImageSource", () => {
 		expect(() =>
 			embedCanvasImageSource(new TextEncoder().encode("nope"), "png", firstDoc),
 		).toThrow(/Not a PNG/);
+	});
+});
+
+describe("readCanvasImageDocText", () => {
+	/**
+	 * The canvas's own serialization (tab indented, one line break at the end) of
+	 * a document whose text needs UTF-8, XML escaping and a CDATA end to survive
+	 */
+	const serializedText = `${JSON.stringify(
+		boxDoc("図 <A> & B ]]> 'q' \"dq\"\nsecond line"),
+		null,
+		"\t",
+	)}\n`;
+
+	it.each(["png", "svg"] as const)(
+		"reads a serialized text embedded trimmed in a %s back as exactly that text",
+		(format) => {
+			const embedded = embedCanvasImageSourceText(
+				BLANK_IMAGES[format],
+				format,
+				serializedText.trim(),
+			);
+			expect(readCanvasImageDocText(embedded, format)).toBe(serializedText);
+		},
+	);
+
+	it.each(["png", "svg"] as const)(
+		"reads the same text out of a %s whatever whitespace the embedding has around it",
+		(format) => {
+			const embedded = embedCanvasImageSourceText(
+				BLANK_IMAGES[format],
+				format,
+				`\n \t${serializedText}\n\n`,
+			);
+			expect(readCanvasImageDocText(embedded, format)).toBe(serializedText);
+		},
+	);
+
+	it("reads null from an image carrying no document, or only whitespace", () => {
+		expect(readCanvasImageDocText(BLANK_PNG, "png")).toBeNull();
+		expect(readCanvasImageDocText(BLANK_SVG, "svg")).toBeNull();
+		expect(
+			readCanvasImageDocText(
+				embedCanvasImageSourceText(BLANK_PNG, "png", " \n"),
+				"png",
+			),
+		).toBeNull();
 	});
 });
 

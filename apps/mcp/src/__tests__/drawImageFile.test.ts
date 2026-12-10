@@ -1,6 +1,8 @@
 // The document tools on an image carrying its diagram (.jis.png / .jis.svg): the
 // document is read out of the image, and a change has the host's drawer draw it
-// afresh and replaces the image with the drawing and the document together.
+// afresh and replaces the image with the drawing and the document together. And
+// open_canvas on one: the viewer is sent the document it carries, and a person's
+// save is drawn by the same drawer and written the same way, or not at all.
 //
 // No browser is opened: the runtime's launchViewer stands in for it and connects
 // a ws client where each window would have connected. The drawer's stand-in
@@ -17,6 +19,7 @@ import type { CanvasDoc } from "@jiscribe/doc";
 import { insertPngTextChunk, readPngTextChunk } from "@jiscribe/doc";
 import {
 	embedCanvasImageSource,
+	embedCanvasImageSourceText,
 	readCanvasImageSource,
 	type CanvasImageFormat,
 } from "@jiscribe/doc-tools/file";
@@ -28,6 +31,7 @@ import {
 	describe,
 	expect,
 	it,
+	onTestFinished,
 	vi,
 	type Mock,
 } from "vitest";
@@ -36,7 +40,9 @@ import WebSocket from "ws";
 import { readSessionToken } from "./hostSession";
 import { connectMcpTestClient, type McpTestClient } from "./mcpTestClient";
 import { VIEWER_STUB_HTML } from "./viewerStubHtml";
+import { startCanvasHost } from "../host/canvasHost";
 import type { BrowserOpenOptions } from "../host/openBrowser";
+import { createPathLock } from "../pathLock";
 import { DRAWER_IDLE_MS } from "../runtime";
 import { createJiscribeMcpRuntime, type JiscribeMcpRuntime } from "../server";
 import {
@@ -44,6 +50,13 @@ import {
 	type CanvasHostServerMessage,
 	type DrawDocOp,
 } from "../shared/canvasHostProtocol";
+import {
+	IMAGE_NOT_WRITTEN_STATUS,
+	NOT_ON_DISPLAY_STATUS,
+	REVISION_HEADER,
+	REVISION_MISMATCH_STATUS,
+	SESSION_TOKEN_HEADER,
+} from "../shared/fileApiRoute";
 
 /** A 1x1 transparent PNG carrying no text chunk */
 const BLANK_PNG = new Uint8Array(
@@ -87,6 +100,8 @@ type DrawerBehaviour = {
 	launchFailure: string | null;
 	/** Run when a drawDoc arrives, before it is answered */
 	onDraw: ((op: DrawDocOp, origin: string) => Promise<void>) | null;
+	/** How long the drawer takes to go once asked to close (milliseconds) */
+	closeDelayMs: number;
 };
 
 /** One window a launch connected */
@@ -103,6 +118,11 @@ let canvasDir: string;
 let drawer: DrawerBehaviour;
 let windows: FakeWindow[];
 let runtime: JiscribeMcpRuntime;
+/**
+ * Run when a viewer (not the drawer) is asked to close, before its socket goes:
+ * where a test has it write a person's edits out on its way, as the page does
+ */
+let beforeViewerCloses: ((origin: string) => Promise<void>) | null;
 let launchViewer: Mock<
 	(url: string, browserOptions: BrowserOpenOptions) => void
 >;
@@ -157,7 +177,16 @@ const connectWindow = async (
 		const frame = JSON.parse(String(data)) as CanvasHostServerMessage;
 		window.frames.push(frame);
 		if (frame.type === "closeViewer") {
-			socket.close();
+			void (async () => {
+				if (kind === "drawer" && drawer.closeDelayMs > 0) {
+					await new Promise((resolve) =>
+						setTimeout(resolve, drawer.closeDelayMs),
+					);
+				} else if (kind !== "drawer") {
+					await beforeViewerCloses?.(parsedUrl.origin);
+				}
+				socket.close();
+			})();
 		} else if (frame.type === "flushEdits") {
 			socket.send(
 				JSON.stringify({ type: "flushed", requestId: frame.requestId }),
@@ -274,7 +303,9 @@ beforeEach(async () => {
 		connectDelayMs: 0,
 		launchFailure: null,
 		onDraw: null,
+		closeDelayMs: 0,
 	};
+	beforeViewerCloses = null;
 	windows = [];
 	launchViewer = vi.fn((url: string, browserOptions: BrowserOpenOptions) => {
 		const isDrawer = isDrawerViewerSearch(new URL(url).search);
@@ -282,12 +313,17 @@ beforeEach(async () => {
 			browserOptions.onFailure?.(drawer.launchFailure);
 			return;
 		}
+		// A window whose host is closed before it connects, as a test's end
+		// closes it, is nothing to report
+		const ignoreConnectFailure = (): void => {};
 		if (isDrawer) {
-			void connectWindow(url, "drawer", drawer.connectDelayMs);
+			connectWindow(url, "drawer", drawer.connectDelayMs).catch(
+				ignoreConnectFailure,
+			);
 			return;
 		}
 		const kind = browserOptions.mode === "headless" ? "headless" : "visible";
-		void connectWindow(url, kind, 0);
+		connectWindow(url, kind, 0).catch(ignoreConnectFailure);
 	});
 	runtime = createJiscribeMcpRuntime({ launchViewer });
 	client = await connectMcpTestClient({ runtime });
@@ -714,16 +750,640 @@ describe("a host with nothing on display", () => {
 	});
 });
 
+/** A document as the viewer serializes it for a save: tab indented, one line break after */
+const serializeAsViewer = (doc: CanvasDoc): string =>
+	`${JSON.stringify(doc, null, "\t")}\n`;
+
+/** The text the host mirrors an image carrying `doc` as, embedded compactly */
+const mirroredText = (doc: CanvasDoc): string => `${JSON.stringify(doc)}\n`;
+
+/** The newest frame a window was sent that carries a document and its revision */
+const latestDocFrame = (
+	window: FakeWindow,
+): Extract<CanvasHostServerMessage, { revision: string }> | null => {
+	for (const frame of [...window.frames].reverse()) {
+		if (frame.type === "openCanvas" || frame.type === "docChanged") {
+			return frame;
+		}
+	}
+	return null;
+};
+
+/** The frames of one type a window was sent, in order */
+const framesOf = <Type extends CanvasHostServerMessage["type"]>(
+	window: FakeWindow,
+	type: Type,
+): Extract<CanvasHostServerMessage, { type: Type }>[] =>
+	window.frames.filter(
+		(frame): frame is Extract<CanvasHostServerMessage, { type: Type }> =>
+			frame.type === type,
+	);
+
+/** What a person's save came back as */
+type SaveOutcome = { status: number; body: Record<string, unknown> };
+
+/**
+ * Writes back the way the viewer's own save does, over a connection of its own
+ * (see readSession for why not fetch).
+ *
+ * @param origin The host's URL
+ * @param relPath The file on display, relative to the host's directory
+ * @param text The document text the window sends
+ * @param revision The revision the write names
+ */
+const saveAsViewer = async (
+	origin: string,
+	relPath: string,
+	text: string,
+	revision: string,
+): Promise<SaveOutcome> => {
+	const token = await readSessionToken(origin);
+	return await new Promise((resolve, reject) => {
+		const request = http.request(
+			`${origin}/api/file?path=${encodeURIComponent(relPath)}`,
+			{
+				method: "PUT",
+				agent: false,
+				headers: {
+					[SESSION_TOKEN_HEADER]: token,
+					[REVISION_HEADER]: revision,
+				},
+			},
+			(response) => {
+				let body = "";
+				response.setEncoding("utf8");
+				response.on("data", (chunk: string) => {
+					body += chunk;
+				});
+				response.on("end", () => {
+					resolve({
+						status: response.statusCode ?? 0,
+						body: JSON.parse(body) as Record<string, unknown>,
+					});
+				});
+			},
+		);
+		request.on("error", reject);
+		request.end(text);
+	});
+};
+
+/** The document a person's save in these tests leaves: the box moved */
+const movedDoc = (): CanvasDoc =>
+	toCanvasDoc([
+		{ id: "box", type: "rect", x: 140, y: 60, width: 160, height: 80 },
+	]);
+
+/**
+ * Opens an image in imageDir in a visible window and waits for the window to be
+ * sent it.
+ *
+ * @returns The image's path, the window, and the host's URL
+ */
+const openImageInViewer = async (
+	format: CanvasImageFormat = "png",
+): Promise<{ imagePath: string; viewer: FakeWindow; origin: string }> => {
+	const imagePath = await writeImage(`fig.jis.${format}`, format, startDoc());
+	const opened = await client.callTool("open_canvas", { path: imagePath });
+	const origin = runtime.getHost()?.url ?? "";
+	expect(opened.text).toBe(`opened fig.jis.${format} — viewer: ${origin}`);
+	await expect.poll(() => windowsOf("visible").length).toBe(1);
+	const [viewer] = windowsOf("visible");
+	await expect.poll(() => latestDocFrame(viewer)).not.toBeNull();
+	return { imagePath, viewer, origin };
+};
+
+/** A promise and the function that settles it, for holding a stand-in up */
+const createGate = (): { opened: Promise<void>; open: () => void } => {
+	let open = (): void => {};
+	const opened = new Promise<void>((resolve) => {
+		open = resolve;
+	});
+	return { opened, open };
+};
+
+/** Holds back the visible windows an open puts up, for the rest of the test */
+const putUpNoVisibleWindow = (): void => {
+	process.env.JISCRIBE_MCP_NO_OPEN = "1";
+	onTestFinished(() => {
+		delete process.env.JISCRIBE_MCP_NO_OPEN;
+	});
+};
+
+/** How long the watch (300 ms polls) is left to speak before its silence is taken */
+const WATCH_SETTLE_MS = 900;
+
 describe("open_canvas on an image", () => {
-	it("refuses it with a message of its own, starting no host", async () => {
+	it.each(["png", "svg"] as const)(
+		"shows a .jis.%s as the document it carries, and puts the drawer up without waiting for it",
+		async (format) => {
+			drawer.connectDelayMs = 1_500;
+			const startedAtMs = Date.now();
+
+			const { viewer } = await openImageInViewer(format);
+
+			expect(Date.now() - startedAtMs).toBeLessThan(1_000);
+			expect(framesOf(viewer, "openCanvas")).toEqual([
+				{
+					type: "openCanvas",
+					relPath: `fig.jis.${format}`,
+					docText: mirroredText(startDoc()),
+					revision: expect.stringMatching(/^[0-9a-f]{64}$/),
+				},
+			]);
+			expect(
+				launchViewer.mock.calls.some(([url]) =>
+					isDrawerViewerSearch(new URL(url).search),
+				),
+			).toBe(true);
+			await expect
+				.poll(() => windowsOf("drawer").length, { timeout: 5_000 })
+				.toBe(1);
+		},
+	);
+
+	it("refuses an image that is not there in the document tools' words, creating nothing and starting no host", async () => {
+		const imagePath = join(imageDir, "absent.jis.png");
+
+		const opened = await client.callTool("open_canvas", { path: imagePath });
+
+		expect(opened.text).toBe(
+			`error: ${imagePath} does not exist; the tools edit a .jis.png / .jis.svg that already carries a document, and do not create one`,
+		);
+		await expect(readFile(imagePath)).rejects.toThrow();
+		expect(runtime.getHost()).toBeNull();
+	});
+
+	it("refuses an image carrying no document, or one that is not valid, starting no host", async () => {
+		const blankPath = join(imageDir, "blank.jis.png");
+		await writeFile(blankPath, BLANK_PNG);
+		const invalidPath = join(imageDir, "invalid.jis.svg");
+		await writeFile(
+			invalidPath,
+			embedCanvasImageSourceText(BLANK_SVG, "svg", '{"version":1}'),
+		);
+
+		const blank = await client.callTool("open_canvas", { path: blankPath });
+		const invalid = await client.callTool("open_canvas", {
+			path: invalidPath,
+		});
+
+		expect(blank.text).toMatch(/^error: no jiscribe document is embedded/);
+		expect(invalid.text).toMatch(
+			/^error: the document embedded in the image is not a valid CanvasDoc/,
+		);
+		expect(runtime.getHost()).toBeNull();
+		expect(launchViewer).not.toHaveBeenCalled();
+	});
+
+	it("opens even when the drawer cannot be put up, nothing left unhandled", async () => {
+		drawer.launchFailure = "no Chromium was found on this machine";
 		const imagePath = await writeImage("fig.jis.png", "png", startDoc());
 
 		const opened = await client.callTool("open_canvas", { path: imagePath });
 
-		expect(opened.text).toMatch(
-			/^error: open_canvas does not show a \.jis\.png \/ \.jis\.svg yet/,
+		expect(opened.text).toMatch(/^opened fig\.jis\.png — viewer: /);
+		expect(runtime.getHost()?.getOpenPath()).toBe("fig.jis.png");
+		await expect
+			.poll(() => windowsOf("visible")[0]?.socket.readyState)
+			.toBe(WebSocket.OPEN);
+	});
+
+	it("opens even when launching the drawer throws", async () => {
+		const launchVisible = launchViewer.getMockImplementation();
+		launchViewer.mockImplementation((url, browserOptions) => {
+			if (isDrawerViewerSearch(new URL(url).search)) {
+				throw new Error("the launcher broke");
+			}
+			launchVisible?.(url, browserOptions);
+		});
+		const imagePath = await writeImage("fig.jis.png", "png", startDoc());
+
+		const opened = await client.callTool("open_canvas", { path: imagePath });
+		// Leaves the rejection time to surface as unhandled, if it were
+		await new Promise((resolve) => setTimeout(resolve, 50));
+
+		expect(opened.text).toMatch(/^opened fig\.jis\.png — viewer: /);
+		await expect
+			.poll(() => windowsOf("visible")[0]?.socket.readyState)
+			.toBe(WebSocket.OPEN);
+	});
+
+	it("does not wait on a document tool's write to the same image, nor hold it up", async () => {
+		const imagePath = await writeImage("fig.jis.png", "png", startDoc());
+		// A host is running already, so the write asks for the host lock as soon as
+		// it has drawn its file's lock, while the open has gone ahead of it
+		await openVisibleViewer();
+
+		const [added, opened] = await Promise.all([
+			client.callTool("add_objects", {
+				path: imagePath,
+				objects: [{ type: "rect", x: 300, y: 40, text: "added" }],
+			}),
+			client.callTool("open_canvas", { path: imagePath }),
+		]);
+
+		expect(added.text).not.toContain("error:");
+		expect(opened.text).toMatch(/^opened fig\.jis\.png — viewer: /);
+		expect(JSON.stringify(await readEmbeddedDoc(imagePath, "png"))).toContain(
+			'"added"',
+		);
+	});
+
+	it("is not overtaken by a close_canvas sent while it waits on the image's lock", async () => {
+		// No window is put up, so the close has none to wait for
+		putUpNoVisibleWindow();
+		const imagePath = await writeImage("fig.jis.png", "png", startDoc());
+		const drawHeld = createGate();
+		drawer.onDraw = async () => {
+			await drawHeld.opened;
+		};
+		const adding = client.callTool("add_objects", {
+			path: imagePath,
+			objects: [{ type: "rect", x: 300, y: 40 }],
+		});
+		await expect
+			.poll(() => windowsOf("drawer").flatMap(drawRequests).length)
+			.toBe(1);
+
+		const opening = client.callTool("open_canvas", { path: imagePath });
+		const closing = client.callTool("close_canvas", {});
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		drawHeld.open();
+		const [opened, closed] = await Promise.all([opening, closing]);
+		await adding;
+
+		expect(opened.text).toMatch(/^opened fig\.jis\.png — viewer: /);
+		// The close came after the open, so it found the host the open showed the
+		// image on, and folded it
+		expect(closed.text).toBe(
+			"no viewer window was open; stopped the local server",
 		);
 		expect(runtime.getHost()).toBeNull();
+	});
+
+	it.each(["open_canvas", "close_canvas"] as const)(
+		"holds a screen tool sent after a %s queued behind another open, until it is done",
+		async (laterCall) => {
+			// A window put up by an open would be left connecting to a host closed
+			putUpNoVisibleWindow();
+			const imagePath = await writeImage("fig.jis.png", "png", startDoc());
+			const otherPath = join(imageDir, "other.jis.json");
+			const drawHeld = createGate();
+			drawer.onDraw = async () => {
+				await drawHeld.opened;
+			};
+			void client.callTool("add_objects", {
+				path: imagePath,
+				objects: [{ type: "rect", x: 300, y: 40 }],
+			});
+			await expect
+				.poll(() => windowsOf("drawer").flatMap(drawRequests).length)
+				.toBe(1);
+			// The first open waits on the image's lock, the later call on the first
+			const firstOpening = runtime.openCanvas(imagePath, { headless: false });
+			let isLaterCallDone = false;
+			const laterCalling = (
+				laterCall === "open_canvas"
+					? runtime.openCanvas(otherPath, { headless: false })
+					: runtime.closeCanvas()
+			).finally(() => {
+				isLaterCallDone = true;
+			});
+
+			let wasLaterCallDoneFirst: boolean | null = null;
+			const waiting = runtime.waitForEarlierCalls().then(() => {
+				wasLaterCallDoneFirst = isLaterCallDone;
+			});
+			drawHeld.open();
+			await Promise.all([firstOpening, laterCalling, waiting]);
+
+			expect(wasLaterCallDoneFirst).toBe(true);
+		},
+	);
+});
+
+describe("a person's save of an image on display", () => {
+	it.each(["png", "svg"] as const)(
+		"draws the .jis.%s afresh with the text sent embedded, and the watch reads it back as known",
+		async (format) => {
+			const { imagePath, viewer, origin } = await openImageInViewer(format);
+			const before = await readFile(imagePath);
+			const savedText = serializeAsViewer(movedDoc());
+
+			const saved = await saveAsViewer(
+				origin,
+				`fig.jis.${format}`,
+				savedText,
+				latestDocFrame(viewer)?.revision ?? "",
+			);
+
+			expect(saved).toEqual({
+				status: 200,
+				body: { ok: true, revision: expect.any(String) },
+			});
+			const after = await readFile(imagePath);
+			expect(after.equals(before)).toBe(false);
+			expect(readCanvasImageSource(after, format)).toBe(savedText.trim());
+			if (format === "png") {
+				expect(readPngTextChunk(after, DRAWN_BY_KEYWORD)).toBe("fake-drawer");
+			}
+			// Drawn from the document sent, laid on white
+			const [drawn] = drawRequests(windowsOf("drawer")[0]);
+			const drawnDoc = JSON.parse(drawn.docText) as CanvasDoc;
+			expect(drawnDoc.root).toEqual(movedDoc().root);
+			// The sender is told the text it sent, so it drops the echo, under the
+			// revision its next write names
+			expect(framesOf(viewer, "docChanged")).toEqual([
+				{
+					type: "docChanged",
+					relPath: `fig.jis.${format}`,
+					docText: savedText,
+					revision: saved.body.revision,
+				},
+			]);
+			await new Promise((resolve) => setTimeout(resolve, WATCH_SETTLE_MS));
+			expect(framesOf(viewer, "docChanged")).toHaveLength(1);
+			// The control: the watch still speaks for a change from outside
+			await writeImage(`fig.jis.${format}`, format, startDoc());
+			await expect.poll(() => framesOf(viewer, "docChanged").length).toBe(2);
+			expect(latestDocFrame(viewer)?.docText).toBe(mirroredText(startDoc()));
+		},
+	);
+
+	it("records the save as the person's in the change log", async () => {
+		const { imagePath, viewer, origin } = await openImageInViewer();
+
+		await saveAsViewer(
+			origin,
+			"fig.jis.png",
+			serializeAsViewer(movedDoc()),
+			latestDocFrame(viewer)?.revision ?? "",
+		);
+		const changes = await client.callTool("get_changes", { path: imagePath });
+
+		const report = JSON.parse(changes.text) as {
+			changes: { by: string }[];
+		};
+		expect(report.changes.map(({ by }) => by)).toEqual(["viewer"]);
+	});
+
+	it("is answered with the text read back and its revision when the text sent is not in the serialized form", async () => {
+		const { imagePath, viewer, origin } = await openImageInViewer();
+		const savedText = `  ${JSON.stringify(movedDoc())}`;
+
+		const saved = await saveAsViewer(
+			origin,
+			"fig.jis.png",
+			savedText,
+			latestDocFrame(viewer)?.revision ?? "",
+		);
+
+		expect(saved.status).toBe(200);
+		expect(readCanvasImageSource(await readFile(imagePath), "png")).toBe(
+			savedText.trim(),
+		);
+		expect(latestDocFrame(viewer)).toEqual({
+			type: "docChanged",
+			relPath: "fig.jis.png",
+			docText: mirroredText(movedDoc()),
+			revision: saved.body.revision,
+		});
+		await new Promise((resolve) => setTimeout(resolve, WATCH_SETTLE_MS));
+		expect(framesOf(viewer, "docChanged")).toHaveLength(1);
+	});
+
+	it("is refused over a revision the image no longer carries, leaving it", async () => {
+		const { imagePath, viewer, origin } = await openImageInViewer();
+		const openedRevision = latestDocFrame(viewer)?.revision ?? "";
+		await writeImage("fig.jis.png", "png", movedDoc());
+		const before = await readFile(imagePath);
+
+		const saved = await saveAsViewer(
+			origin,
+			"fig.jis.png",
+			serializeAsViewer(startDoc()),
+			openedRevision,
+		);
+
+		expect(saved.status).toBe(REVISION_MISMATCH_STATUS);
+		expect((await readFile(imagePath)).equals(before)).toBe(true);
+		// The window is handed the document the image carries now
+		await expect
+			.poll(() => latestDocFrame(viewer)?.docText)
+			.toBe(mirroredText(movedDoc()));
+	});
+
+	it("writes nothing, and says why without asking to be sent again, when no drawing can be had", async () => {
+		const { imagePath, viewer, origin } = await openImageInViewer("svg");
+		drawer.mode = "sourceless";
+		const before = await readFile(imagePath);
+
+		const saved = await saveAsViewer(
+			origin,
+			"fig.jis.svg",
+			serializeAsViewer(movedDoc()),
+			latestDocFrame(viewer)?.revision ?? "",
+		);
+
+		expect(saved.status).toBe(IMAGE_NOT_WRITTEN_STATUS);
+		expect(saved.body.error).toMatch(
+			/^the image could not be drawn, so nothing was written: .*no jiscribe:source element/,
+		);
+		expect((await readFile(imagePath)).equals(before)).toBe(true);
+		expect(framesOf(viewer, "docChanged")).toHaveLength(0);
+	});
+
+	it("writes nothing over an image that carries no document for as long as the save waits", async () => {
+		const { imagePath, viewer, origin } = await openImageInViewer();
+		await writeFile(imagePath, BLANK_PNG);
+
+		const saved = await saveAsViewer(
+			origin,
+			"fig.jis.png",
+			serializeAsViewer(movedDoc()),
+			latestDocFrame(viewer)?.revision ?? "",
+		);
+
+		expect(saved).toEqual({
+			status: IMAGE_NOT_WRITTEN_STATUS,
+			body: {
+				error:
+					"the image on disk carries no jiscribe document to check this write against, so nothing was written",
+			},
+		});
+		expect((await readFile(imagePath)).equals(Buffer.from(BLANK_PNG))).toBe(
+			true,
+		);
+	});
+
+	it("writes over an image that holds its document again within the save's wait", async () => {
+		const { imagePath, viewer, origin } = await openImageInViewer();
+		const before = await readFile(imagePath);
+		await writeFile(imagePath, BLANK_PNG);
+		const savedText = serializeAsViewer(movedDoc());
+
+		const saving = saveAsViewer(
+			origin,
+			"fig.jis.png",
+			savedText,
+			latestDocFrame(viewer)?.revision ?? "",
+		);
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		await writeFile(imagePath, before);
+		const saved = await saving;
+
+		expect(saved.status).toBe(200);
+		expect(readCanvasImageSource(await readFile(imagePath), "png")).toBe(
+			savedText.trim(),
+		);
+	});
+
+	it("writes an image that went missing, drawing and document together", async () => {
+		const { imagePath, viewer, origin } = await openImageInViewer();
+		await rm(imagePath);
+		const savedText = serializeAsViewer(movedDoc());
+
+		const saved = await saveAsViewer(
+			origin,
+			"fig.jis.png",
+			savedText,
+			latestDocFrame(viewer)?.revision ?? "",
+		);
+
+		expect(saved.status).toBe(200);
+		const after = await readFile(imagePath);
+		expect(readCanvasImageSource(after, "png")).toBe(savedText.trim());
+		expect(readPngTextChunk(after, DRAWN_BY_KEYWORD)).toBe("fake-drawer");
+	});
+
+	it("writes and records nothing when the file on display changes while it is drawn", async () => {
+		const { imagePath, viewer, origin } = await openImageInViewer();
+		const before = await readFile(imagePath);
+		const drawHeld = createGate();
+		drawer.onDraw = async () => {
+			await drawHeld.opened;
+		};
+		await expect.poll(() => windowsOf("drawer").length).toBe(1);
+
+		const saving = saveAsViewer(
+			origin,
+			"fig.jis.png",
+			serializeAsViewer(movedDoc()),
+			latestDocFrame(viewer)?.revision ?? "",
+		);
+		await expect
+			.poll(() => drawRequests(windowsOf("drawer")[0]).length)
+			.toBe(1);
+		await client.callTool("open_canvas", {
+			path: join(imageDir, "other.jis.json"),
+		});
+		drawHeld.open();
+		const saved = await saving;
+		const changes = await client.callTool("get_changes", { path: imagePath });
+
+		expect(saved.status).toBe(NOT_ON_DISPLAY_STATUS);
+		expect((await readFile(imagePath)).equals(before)).toBe(true);
+		expect(framesOf(viewer, "docChanged")).toHaveLength(0);
+		expect(
+			(JSON.parse(changes.text) as { changes: unknown[] }).changes,
+		).toEqual([]);
+	});
+
+	it("is drawn, when the window writes out its edits on close_canvas, before the drawer goes", async () => {
+		const { imagePath, viewer, origin } = await openImageInViewer();
+		await expect.poll(() => windowsOf("drawer").length).toBe(1);
+		const savedText = serializeAsViewer(movedDoc());
+		let closingSave: SaveOutcome | null = null;
+		beforeViewerCloses = async () => {
+			closingSave = await saveAsViewer(
+				origin,
+				"fig.jis.png",
+				savedText,
+				latestDocFrame(viewer)?.revision ?? "",
+			);
+		};
+
+		await runtime.close();
+
+		expect(closingSave).toMatchObject({ status: 200 });
+		expect(readCanvasImageSource(await readFile(imagePath), "png")).toBe(
+			savedText.trim(),
+		);
+		// Drawn by the drawer put up for the image, not one launched again after it
+		// went
+		expect(windowsOf("drawer")).toHaveLength(1);
+	});
+});
+
+describe("an image on display mirrored to the windows", () => {
+	it("waits out an image caught without its document, and sends the one written after", async () => {
+		const { imagePath, viewer } = await openImageInViewer();
+
+		await writeFile(imagePath, BLANK_PNG);
+		await new Promise((resolve) => setTimeout(resolve, 350));
+		await writeImage("fig.jis.png", "png", movedDoc());
+
+		await expect
+			.poll(() => latestDocFrame(viewer)?.docText)
+			.toBe(mirroredText(movedDoc()));
+		expect(framesOf(viewer, "docError")).toEqual([]);
+	});
+
+	it("tells the windows once why an image that stays without its document shows nothing", async () => {
+		const { imagePath, viewer } = await openImageInViewer();
+
+		await writeFile(imagePath, BLANK_PNG);
+
+		await expect.poll(() => framesOf(viewer, "docError").length).toBe(1);
+		await new Promise((resolve) => setTimeout(resolve, WATCH_SETTLE_MS));
+		expect(framesOf(viewer, "docError")).toEqual([
+			{
+				type: "docError",
+				relPath: "fig.jis.png",
+				message: "no jiscribe document can be taken out of fig.jis.png",
+			},
+		]);
+	});
+
+	it("is shown by openFile once the image holds its document again, or else said to show nothing", async () => {
+		const blankPath = join(imageDir, "blank.jis.png");
+		await writeFile(blankPath, BLANK_PNG);
+		const laterPath = join(imageDir, "later.jis.png");
+		await writeFile(laterPath, BLANK_PNG);
+		const host = await startCanvasHost({
+			workspaceRoot: imageDir,
+			shouldOpenBrowser: false,
+			withFileLock: createPathLock(),
+		});
+		try {
+			await connectWindow(host.url, "visible", 0);
+			const [viewer] = windowsOf("visible");
+
+			const showingLater = host.openFile("later.jis.png");
+			await new Promise((resolve) => setTimeout(resolve, 100));
+			await writeImage("later.jis.png", "png", startDoc());
+			await showingLater;
+			await expect
+				.poll(() => framesOf(viewer, "openCanvas"))
+				.toEqual([
+					expect.objectContaining({ docText: mirroredText(startDoc()) }),
+				]);
+			expect(framesOf(viewer, "docError")).toEqual([]);
+
+			await host.openFile("blank.jis.png");
+			expect(host.getOpenPath()).toBe("blank.jis.png");
+			await expect.poll(() => framesOf(viewer, "docError").length).toBe(1);
+			expect(framesOf(viewer, "docError")).toEqual([
+				{
+					type: "docError",
+					relPath: "blank.jis.png",
+					message: "no jiscribe document can be taken out of blank.jis.png",
+				},
+			]);
+		} finally {
+			await host.close();
+		}
 	});
 });
 
@@ -822,5 +1482,155 @@ describe("the drawer's idle close", () => {
 			'"late"',
 		);
 		expect(windowsOf("drawer")[1].socket.readyState).toBe(WebSocket.OPEN);
+	});
+
+	it("leaves the drawer up while an image is on display, and closes it once a canvas file is shown instead", async () => {
+		useAdvancingFakeTimers();
+		await openImageInViewer();
+		await expect.poll(() => windowsOf("drawer").length).toBe(1);
+		const [drawerWindow] = windowsOf("drawer");
+
+		await vi.advanceTimersByTimeAsync(DRAWER_IDLE_MS + 1_000);
+		expect(drawerWindow.socket.readyState).toBe(WebSocket.OPEN);
+
+		// Nothing has been drawn: the drawer was only put up for the image
+		await client.callTool("open_canvas", {
+			path: join(imageDir, "other.jis.json"),
+		});
+		await vi.advanceTimersByTimeAsync(DRAWER_IDLE_MS + 1_000);
+
+		await expect
+			.poll(() => drawerWindow.socket.readyState)
+			.toBe(WebSocket.CLOSED);
+		expect(runtime.getHost()?.getOpenPath()).toBe("other.jis.json");
+	});
+
+	it("leaves the drawer to a person's save it is still drawing", async () => {
+		useAdvancingFakeTimers();
+		const { viewer, origin } = await openImageInViewer();
+		await expect.poll(() => windowsOf("drawer").length).toBe(1);
+		const [drawerWindow] = windowsOf("drawer");
+		// The save starts late enough that the close falls due while it draws,
+		// short of the draw's own timeout
+		await vi.advanceTimersByTimeAsync(DRAWER_IDLE_MS - 20_000);
+		const drawHeld = createGate();
+		drawer.onDraw = async () => {
+			await drawHeld.opened;
+		};
+		const saving = saveAsViewer(
+			origin,
+			"fig.jis.png",
+			serializeAsViewer(movedDoc()),
+			latestDocFrame(viewer)?.revision ?? "",
+		);
+		await expect.poll(() => drawRequests(drawerWindow).length).toBe(1);
+		// A canvas file on display, so only the draw in the air keeps the drawer
+		await client.callTool("open_canvas", {
+			path: join(imageDir, "other.jis.json"),
+		});
+
+		const host = runtime.getHost();
+		if (host === null) {
+			throw new Error("open_canvas left no host");
+		}
+		// The fake drawer answers nothing while it draws, a close included, so the
+		// socket alone would not show a close asked for
+		const closingDrawer = vi.spyOn(host, "closeDrawer");
+
+		await vi.advanceTimersByTimeAsync(21_000);
+		expect(closingDrawer).not.toHaveBeenCalled();
+		drawHeld.open();
+		await saving;
+		// The save's draw armed the close again, and nothing holds it now
+		await vi.advanceTimersByTimeAsync(DRAWER_IDLE_MS + 1_000);
+
+		await expect
+			.poll(() => drawerWindow.socket.readyState)
+			.toBe(WebSocket.CLOSED);
+	});
+
+	it("is not disarmed for the host running by a person's save drawn on the host it replaced", async () => {
+		useAdvancingFakeTimers();
+		const { imagePath, viewer, origin } = await openImageInViewer();
+		await expect.poll(() => windowsOf("drawer").length).toBe(1);
+		const drawHeld = createGate();
+		drawer.onDraw = async () => {
+			await drawHeld.opened;
+		};
+		// Holds the image's lock through the switch below: the first write is
+		// drawn on the old host and fails as it closes; the second, queued ahead
+		// of the person's save, waits for the host lock and is drawn on the new
+		// host, which arms its drawer's close
+		const firstAdding = client.callTool("add_objects", {
+			path: imagePath,
+			objects: [{ type: "rect", x: 300, y: 40 }],
+		});
+		await expect
+			.poll(() => drawRequests(windowsOf("drawer")[0]).length)
+			.toBe(1);
+		const secondAdding = client.callTool("add_objects", {
+			path: imagePath,
+			objects: [{ type: "rect", x: 500, y: 40, text: "second" }],
+		});
+		// Lets the second write queue on the image's lock first
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		const saving = saveAsViewer(
+			origin,
+			"fig.jis.png",
+			serializeAsViewer(movedDoc()),
+			latestDocFrame(viewer)?.revision ?? "",
+		).catch(() => null);
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		drawer.onDraw = null;
+		// The held draw is let go of by the old host closing, not by the test
+		const opening = client.callTool("open_canvas", {
+			path: join(canvasDir, "next.jis.json"),
+		});
+		await vi.advanceTimersByTimeAsync(5_000);
+		const [firstAdded] = await Promise.all([
+			firstAdding,
+			secondAdding,
+			opening,
+			saving,
+		]);
+		drawHeld.open();
+		expect(firstAdded.text).toMatch(/^error: failed to draw the image: /);
+		const nextHost = runtime.getHost();
+		expect(nextHost?.workspaceRoot).toBe(canvasDir);
+		const nextDrawers = windowsOf("drawer").slice(1);
+		expect(nextDrawers).toHaveLength(1);
+
+		await vi.advanceTimersByTimeAsync(DRAWER_IDLE_MS + 1_000);
+
+		await expect
+			.poll(() => nextDrawers[0].socket.readyState)
+			.toBe(WebSocket.CLOSED);
+		expect(runtime.getHost()).toBe(nextHost);
+	});
+});
+
+describe("the drawer's open and close", () => {
+	it("waits out a close under way before it opens, putting up a drawer of its own", async () => {
+		const imagePath = await writeImage("fig.jis.png", "png", startDoc());
+		await client.callTool("add_objects", {
+			path: imagePath,
+			objects: [{ type: "rect", x: 300, y: 40 }],
+		});
+		const host = runtime.getHost();
+		if (host === null) {
+			throw new Error("the draw started no host");
+		}
+		const [firstDrawer] = windowsOf("drawer");
+		drawer.closeDelayMs = 300;
+
+		const closing = host.closeDrawer();
+		const opened = await host.openDrawer();
+		await closing;
+
+		expect(opened).toEqual({ ok: true, didOpenWindow: true });
+		expect(firstDrawer.socket.readyState).toBe(WebSocket.CLOSED);
+		await expect
+			.poll(() => windowsOf("drawer")[1]?.socket.readyState)
+			.toBe(WebSocket.OPEN);
 	});
 });

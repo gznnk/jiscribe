@@ -66,7 +66,7 @@ export {
 export { listenOnAvailablePort } from "./host/listenOnAvailablePort";
 export { FLUSH_EDITS_TIMEOUT_MS } from "./host/canvasHost";
 export { VIEWER_CLOSE_TIMEOUT_MS } from "./host/viewerRegistry";
-export { CANVAS_FILE_EXTENSIONS } from "./canvasStore";
+export { CANVAS_FILE_EXTENSIONS, CANVAS_IMAGE_EXTENSIONS } from "./canvasStore";
 export type { BrowserOpenOptions } from "./host/openBrowser";
 
 /**
@@ -81,7 +81,8 @@ export type { BrowserOpenOptions } from "./host/openBrowser";
  *      canvas is or how to draw well, and `instructions` is too small to hold it
  *    - `open_canvas`: starts a viewer locally and opens it in a browser. From
  *      then on the same file is where the AI rewriting it and a person correcting
- *      it on screen work together. With `headless` it opens a window-less browser
+ *      it on screen work together. An image carrying its diagram opens too, and
+ *      a person's edit redraws it. With `headless` it opens a window-less browser
  *      instead, so the AI gets its eye without anything appearing on screen
  *    - `close_canvas`: closes that window and folds the server up too. A person
  *      closing the window ends up in the same place (the host is folded up once
@@ -151,10 +152,12 @@ const pathArg = z
 		"Absolute path to the target: a canvas file (.jis), or a .jis.png / .jis.svg carrying its diagram, which a change redraws.",
 	);
 
-/** open_canvas's path, which does not take an image yet */
+/** open_canvas's path, which takes an image only when it is there */
 const openCanvasPathArg = z
 	.string()
-	.describe("Absolute path to the .jis file to open.");
+	.describe(
+		"Absolute path to the file to open: a canvas file (.jis), or an existing .jis.png / .jis.svg carrying its diagram.",
+	);
 
 /** export_image's PNG scale when none is given, and the most it takes */
 const DEFAULT_EXPORT_SCALE = 2;
@@ -191,7 +194,7 @@ const DIAGNOSE_MEASURE_TIMEOUT_MS =
 const SERVER_INSTRUCTIONS = [
 	"Jiscribe draws diagrams as .jis files. The file on disk is the single source of truth: no canvas state is kept in the tools, so anything not written to a file does not exist.",
 	`Every document tool takes an absolute \`path\` naming its file: a canvas file (${CANVAS_FILE_EXTENSIONS.join(", ")}) or a .jis.png / .jis.svg image. There is no concept of a currently open document, and a tool that only reads does not write the file back.`,
-	"Editing an image redraws it in a browser (headless if no viewer is open), or fails leaving it untouched; `open_canvas` and the screen tools take none yet.",
+	"Editing an image redraws it in a browser (headless if no viewer is open), or fails leaving it untouched; `open_canvas` shows one, and a person's edits redraw it.",
 	"An image shape is the one path that is not absolute: its `src` is read relative to the diagram file's own directory and cannot leave it, so the image file has to be somewhere under that directory before you point at it.",
 	"`open_canvas` puts a file in a viewer: a window the user watches and can edit by hand, or a window-less one with `headless: true`. The tools for capture, image export, camera, selection and on-screen measurement have nothing to work with until a viewer is connected, so call it first; everything else works without one. When the user may be editing in the viewer, read `get_interaction_status` before you edit.",
 	"`diagnose_canvas` is the only validation entry point. Give it a path and it reports what is wrong with the file, from what would stop it opening to what a reader cannot see; run it before telling the user a diagram is finished.",
@@ -283,8 +286,8 @@ export function createJiscribeMcpServer(
 		registerName("open_canvas"),
 		{
 			description: [
-				"Open a .jis file in a browser viewer served from a local web server in this process.",
-				"The editing tools write the file and the viewer follows within a moment; a person's edits in the viewer are written back to the file. A missing file is created as an empty canvas.",
+				"Open a .jis file, or a .jis.png / .jis.svg carrying its diagram, in a browser viewer served from a local web server in this process.",
+				"The editing tools write the file and the viewer follows within a moment; a person's edits in the viewer are written back to the file, an image being redrawn. A missing .jis is created as an empty canvas; a missing image is not.",
 				"Calling it again switches the viewer to another file; one outside the directory being served restarts the server there, and the viewer reconnects on its own.",
 				"Returns the viewer URL, worth passing on to the user.",
 			].join(" "),

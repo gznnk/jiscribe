@@ -68,11 +68,17 @@ this entry is where it lives.
   document sets `view.padding`), and the background painted (the colour asked
   for, else the document's own, else white; `"transparent"` paints none).
 - `imageFormatOfPath(path)` / `readCanvasImageSource(image, format)` /
-  `embedCanvasImageSource(image, format, doc)` — the embedding itself, on bytes:
-  which of the two formats a name says, the embedded text or null, and an image
-  with its document replaced.
-- `isCanvasImageName(path)` — whether a path is named as an image carrying its
-  diagram (`.jis.png` / `.jis.svg`, case ignored). The name alone, the file never
+  `embedCanvasImageSource(image, format, doc)` /
+  `embedCanvasImageSourceText(image, format, text)` — the embedding itself, on
+  bytes: which of the two formats a name says, the embedded text or null, and an
+  image with its document (or a text as given) replaced.
+- `readCanvasImageDocText(image, format)` — the embedded text trimmed with one
+  line break after it, or null: the form a host compares an image's document
+  in, which a PNG and an SVG give alike (the SVG's embedding reads back trimmed).
+  jiscribe-mcp's viewer mirrors an image on display as this text.
+- `isCanvasImageName(path)` / `CANVAS_IMAGE_EXTENSIONS` — whether a path is named
+  as an image carrying its diagram (`.jis.png` / `.jis.svg`, case ignored), and
+  those two extensions. The name alone, the file never
   opened: `jiscribe render` embeds the document in an output named so, and
   `export_image` refuses to write over one.
 

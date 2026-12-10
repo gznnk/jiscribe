@@ -74,9 +74,18 @@ drawing and the document together. When no browser can be started, or the
 drawing fails, the call fails and the image is left as it was. An `image`
 shape that could not be drawn is drawn as a placeholder, and the reply says
 so. That window closes after five minutes without a draw, and the host with it
-when nothing else is on display. `open_canvas` does not show an image yet,
-nor do the tools that need a viewer act on one, and the tools do not create an
-image that is not there.
+when nothing else is on display. The tools do not create an image that is not
+there.
+
+`open_canvas` shows an existing `.jis.png` / `.jis.svg` in the viewer as the
+document it carries, and the tools that need a viewer act on it as on a `.jis`.
+A person's edits there are saved the same way a tool's are: the image is drawn
+again in that window-less Chromium (put up as soon as the image is shown, and
+kept while it is) and replaced with the drawing and the document together. A
+save that cannot be drawn writes nothing, and the viewer's error bar says why.
+Drawing makes a save slower; an edit made just before switching files or
+closing the viewer can be lost when its drawing takes longer than the few
+seconds those wait.
 
 Four families of tools, 78 in all:
 

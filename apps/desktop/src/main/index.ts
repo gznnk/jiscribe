@@ -5,6 +5,7 @@
 import { app, dialog, Menu } from "electron";
 import {
 	CANVAS_FILE_EXTENSIONS,
+	CANVAS_IMAGE_EXTENSIONS,
 	createJiscribeMcpRuntime,
 	FLUSH_EDITS_TIMEOUT_MS,
 	VIEWER_CLOSE_TIMEOUT_MS,
@@ -38,9 +39,10 @@ const FORCED_EXIT_DELAY_MS =
 	FLUSH_EDITS_TIMEOUT_MS + VIEWER_CLOSE_TIMEOUT_MS + FORCED_EXIT_MARGIN_MS;
 
 /** What open_canvas accepts, in the dot-less form the file dialog's filter takes */
-const CANVAS_DIALOG_EXTENSIONS = CANVAS_FILE_EXTENSIONS.map((extension) =>
-	extension.slice(1),
-);
+const CANVAS_DIALOG_EXTENSIONS = [
+	...CANVAS_FILE_EXTENSIONS,
+	...CANVAS_IMAGE_EXTENSIONS,
+].map((extension) => extension.slice(1));
 
 /** The title of the error box an Open… that failed is reported in */
 const OPEN_CANVAS_ERROR_TITLE = "Could not open the canvas";

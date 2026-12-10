@@ -36,14 +36,16 @@ export { realpathDeepestExisting } from "./realpathDeepestExisting";
 
 export { isInsideRoot } from "./isInsideRoot";
 
-export { isCanvasImageName } from "./canvasImageName";
+export { CANVAS_IMAGE_EXTENSIONS, isCanvasImageName } from "./canvasImageName";
 
 // The same gate, load and write-back for an image that carries its diagram
 // (.jis.png / .jis.svg), where a write-back draws the image again
 export {
 	embedCanvasImageSource,
+	embedCanvasImageSourceText,
 	loadCanvasImageFile,
 	imageFormatOfPath,
+	readCanvasImageDocText,
 	readCanvasImageFileText,
 	readCanvasImageSource,
 	saveCanvasImageFile,

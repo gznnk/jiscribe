@@ -50,6 +50,7 @@ import {
 	FILE_API_DRAW_GRANT_PARAM,
 	FILE_API_PATH_PARAM,
 	FILE_API_PATHNAME,
+	IMAGE_NOT_WRITTEN_STATUS,
 	INVALID_SESSION_STATUS,
 	MAX_WRITE_BODY_BYTES,
 	NOT_ON_DISPLAY_STATUS,
@@ -311,6 +312,19 @@ const handleWriteFile = async (
 		// in the error bar (isTransientWriteStatus)
 		sendJson(response, 503, {
 			error: "the file kept changing while this write waited to land",
+		});
+		return;
+	}
+	if (outcome.kind === "draw-failed") {
+		sendJson(response, IMAGE_NOT_WRITTEN_STATUS, {
+			error: `the image could not be drawn, so nothing was written: ${outcome.message}`,
+		});
+		return;
+	}
+	if (outcome.kind === "image-without-doc") {
+		sendJson(response, IMAGE_NOT_WRITTEN_STATUS, {
+			error:
+				"the image on disk carries no jiscribe document to check this write against, so nothing was written",
 		});
 		return;
 	}

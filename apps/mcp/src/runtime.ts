@@ -38,6 +38,7 @@ import {
 	type LoadedCanvasFile,
 } from "./canvasStore";
 import {
+	describeDrawerUnavailable,
 	FLUSH_EDITS_TIMEOUT_MS,
 	isBrowserOpeningAllowed,
 	startCanvasHost,
@@ -49,11 +50,22 @@ import { openBrowser, type BrowserOpenOptions } from "./host/openBrowser";
 import { createPathLock } from "./pathLock";
 
 /**
- * The lock key `open_canvas` and `close_canvas` share. Both swap the one host
- * the runtime holds, so they are let through one at a time; a NUL byte cannot
- * appear in a file name, so this key can never queue behind a real file.
+ * The lock key of the one host the runtime holds: `open_canvas` and
+ * `close_canvas` swap it, a document tool's draw starts one or puts its drawer
+ * up, and the drawer's idle close folds them, so they are let through one at a
+ * time. A NUL byte cannot appear in a file name, so this key can never queue
+ * behind a real file.
  */
 const HOST_LOCK_KEY = "\0canvas-host";
+
+/**
+ * The lock key that keeps `open_canvas` and `close_canvas` in the order they
+ * arrived. Each holds it from start to finish, around the file lock it takes and
+ * lets go of and the host lock it takes after: without it, one waiting on a file
+ * lock would be overtaken by one arriving later. Nothing else takes it, so
+ * nothing waits on it while holding another lock.
+ */
+const OPEN_ORDER_LOCK_KEY = "\0canvas-open-order";
 
 /**
  * How long a host started in place of one that was serving another directory
@@ -156,9 +168,15 @@ export type JiscribeMcpRuntime = {
 	 * tool calls JiscribeMcpSession's openCanvas, and this one is for an owner
 	 * opening a file itself (the desktop app at startup and on Open…).
 	 *
+	 * An image carrying its diagram (.jis.png / .jis.svg) is shown as the
+	 * document it carries, and a person's save of it is drawn afresh by the host's
+	 * drawer, which is put up (not waited for) once the image is on display. An
+	 * image is never created: a missing one is refused, as one carrying no valid
+	 * document is.
+	 *
 	 * @param path The file as the AI gave it; it has to be absolute and name a
-	 *   canvas file, or a CanvasFileError is thrown. An image carrying its
-	 *   diagram (.jis.png / .jis.svg) is refused before any lock is taken
+	 *   canvas file or an image carrying its diagram, or a CanvasFileError is
+	 *   thrown, as it is for a file that exists but does not load
 	 * @param options `headless: true` puts up a window nobody sees, unless a
 	 *   viewer of either kind is already connected
 	 * @returns The tool's reply. A canvas that opened but got no headless window
@@ -167,7 +185,8 @@ export type JiscribeMcpRuntime = {
 	openCanvas: (path: string, options: { headless: boolean }) => Promise<string>;
 	/**
 	 * Does what the close_canvas tool does: asks the windows to close and stops
-	 * the host, unless a window refused to close.
+	 * the host, unless a window refused to close. Taken in the order it arrived
+	 * among openCanvas and closeCanvas calls.
 	 *
 	 * @returns The tool's reply; a window left open is reported as text starting
 	 *   with `error:`, with the host left running
@@ -175,8 +194,10 @@ export type JiscribeMcpRuntime = {
 	closeCanvas: () => Promise<string>;
 	/**
 	 * Asks the viewers and the drawer to close and folds the host up, whether or
-	 * not they did. Calling it again, or with no host running, does nothing. The
-	 * runtime stays usable: a later openCanvas starts a new host
+	 * not they did. With an image on display, the drawer is asked only once the
+	 * viewers have gone, since a viewer's save on its way out needs it. Calling it
+	 * again, or with no host running, does nothing. Takes no lock. The runtime
+	 * stays usable: a later openCanvas starts a new host
 	 */
 	close: () => Promise<void>;
 	/**
@@ -214,8 +235,8 @@ export type JiscribeMcpSession = {
 	 * file, so changes a person makes in the viewer from then on are the
 	 * session's to read.
 	 *
-	 * @param path The file as the AI gave it; it has to be absolute and name a
-	 *   canvas file, or a CanvasFileError is thrown (an image included)
+	 * @param path The file as the AI gave it, as JiscribeMcpRuntime's openCanvas
+	 *   takes it
 	 * @param options `headless: true` puts up a window nobody sees, unless a
 	 *   viewer of either kind is already connected
 	 * @returns The tool's reply, as JiscribeMcpRuntime's openCanvas gives it
@@ -340,6 +361,125 @@ export function createJiscribeMcpRuntime(
 	};
 
 	/**
+	 * The drawer's idle close, armed for one host: the time it is due at, and the
+	 * timer. Re-armed by every draw; null when none is armed
+	 */
+	let drawerIdleClose: {
+		armedHost: CanvasHost;
+		dueAtMs: number;
+		timer: ReturnType<typeof setTimeout>;
+	} | null = null;
+	/**
+	 * How many draws are in the air: a document tool's, counted from the moment
+	 * it has its drawer until drawDocImage settles; a person's save of an image,
+	 * from before its drawer is opened (see startHost's onViewerSaveDraw); and the
+	 * drawer being put up for an image on display (warmDrawer). The idle close
+	 * leaves the drawer alone while any is, so it never closes one an open is
+	 * still bringing up
+	 */
+	let drawsInFlightCount = 0;
+
+	const cancelDrawerIdleClose = (): void => {
+		if (drawerIdleClose !== null) {
+			clearTimeout(drawerIdleClose.timer);
+			drawerIdleClose = null;
+		}
+	};
+
+	/**
+	 * (Re-)arms the drawer's idle close for a host, DRAWER_IDLE_MS from now. Called
+	 * under the host lock. When it fires it takes the host lock and closes the
+	 * drawer only if an arm is still set for the host running, no draw is in the
+	 * air and that arm's time has really run out: a draw that took the lock first
+	 * re-armed it, and a fired callback queued behind that draw must not close the
+	 * drawer under it. Nor is it closed while the host has an image on display,
+	 * whose next save by a person needs it: the arm is set again instead. The
+	 * host goes too when it has no viewer and nothing on display, which is a host
+	 * only drawing started
+	 */
+	const armDrawerIdleClose = (armedHost: CanvasHost): void => {
+		cancelDrawerIdleClose();
+		const dueAtMs = Date.now() + DRAWER_IDLE_MS;
+		const timer = setTimeout(() => {
+			// Not through the callBarrier: closing an idle drawer is nothing a screen
+			// tool has to wait behind
+			withPathLock(HOST_LOCK_KEY, async () => {
+				// Read off the arm as it is now, not as it was when this timer was set
+				const currentArm = drawerIdleClose;
+				if (
+					currentArm === null ||
+					host !== currentArm.armedHost ||
+					Date.now() < currentArm.dueAtMs
+				) {
+					return;
+				}
+				const idleHost = currentArm.armedHost;
+				const displayedPath = idleHost.getOpenPath();
+				if (
+					drawsInFlightCount > 0 ||
+					(displayedPath !== null && isCanvasImageName(displayedPath))
+				) {
+					armDrawerIdleClose(idleHost);
+					return;
+				}
+				drawerIdleClose = null;
+				await idleHost.closeDrawer();
+				if (
+					!idleHost.hasVisibleViewer() &&
+					!idleHost.hasHeadlessViewer() &&
+					idleHost.getOpenPath() === null
+				) {
+					host = null;
+					await idleHost.close();
+				}
+			}).catch((error: unknown) => {
+				console.error("failed to close the idle drawer:", error);
+			});
+		}, DRAWER_IDLE_MS);
+		timer.unref();
+		drawerIdleClose = { armedHost, dueAtMs, timer };
+	};
+
+	/**
+	 * Puts the drawer up for an image just put on display, without waiting for it,
+	 * so a person's save does not spend the flush's or a closing window's time on
+	 * a cold browser. Counted as a draw in the air until the open settles, and
+	 * arms the idle close, which a switch to a canvas file then leaves to close
+	 * it. Called under the host lock; a failure is written to stderr alone, a save
+	 * opening the drawer again for itself.
+	 */
+	const warmDrawer = (warmedHost: CanvasHost): void => {
+		armDrawerIdleClose(warmedHost);
+		drawsInFlightCount += 1;
+		void Promise.resolve()
+			.then(() => warmedHost.openDrawer())
+			.then(
+				(outcome) => {
+					// A host folded up meanwhile has nothing to report
+					if (!outcome.ok && host === warmedHost) {
+						// stdout carries the MCP protocol, so nothing but stderr can be
+						// written to
+						console.error(
+							`could not put the drawer up for the image on display: ${outcome.reason}`,
+						);
+					}
+				},
+				(error: unknown) => {
+					console.error(
+						"could not put the drawer up for the image on display:",
+						error,
+					);
+				},
+			)
+			.finally(() => {
+				drawsInFlightCount -= 1;
+				if (host === warmedHost) {
+					armDrawerIdleClose(warmedHost);
+				}
+			});
+	};
+
+	/**
 	 * Start the host, arranging for it to be folded up once every window is closed.
 	 *
 	 * @param workspaceRoot The base directory of the file API (absolute path)
@@ -361,6 +501,19 @@ export function createJiscribeMcpRuntime(
 			launchBrowser: launchViewer,
 			hostActions: options.hostActions,
 			onViewerWrite: observeViewerWrite,
+			// The idle close has to know of a person's save being drawn, or it could
+			// close the drawer under it. Only the host running now is armed: a save
+			// that settles on a host replaced since must not cancel the arm of the
+			// one that replaced it
+			onViewerSaveDraw: () => {
+				drawsInFlightCount += 1;
+				return () => {
+					drawsInFlightCount -= 1;
+					if (host === started) {
+						armDrawerIdleClose(started);
+					}
+				};
+			},
 			onViewerEditsDropped: ({ filePath, dropped }) => {
 				// Taken under the file's lock, after whatever is writing it now
 				withPathLock(filePath, async () => {
@@ -390,79 +543,19 @@ export function createJiscribeMcpRuntime(
 	 * two calls arriving together would each start a host and one would be left
 	 * running with nothing pointing at it.
 	 */
+	const withHostLockUntracked = <T>(task: () => Promise<T>): Promise<T> =>
+		withPathLock(HOST_LOCK_KEY, task);
 	const withHostLock = <T>(task: () => Promise<T>): Promise<T> =>
-		callBarrier.track(() => withPathLock(HOST_LOCK_KEY, task));
+		callBarrier.track(() => withHostLockUntracked(task));
 
 	/**
-	 * The drawer's idle close, armed for one host: the time it is due at, and the
-	 * timer. Re-armed by every draw; null when none is armed
+	 * Runs an openCanvas or closeCanvas in arrival order (OPEN_ORDER_LOCK_KEY),
+	 * tracked by the callBarrier as one call from the moment it arrives, so a
+	 * screen tool sent after it waits for all of it, the gaps between its locks
+	 * included. The locks inside are taken untracked.
 	 */
-	let drawerIdleClose: {
-		armedHost: CanvasHost;
-		dueAtMs: number;
-		timer: ReturnType<typeof setTimeout>;
-	} | null = null;
-	/**
-	 * How many draws are in the air, counted from the moment one has its drawer
-	 * until drawDocImage settles. The idle close leaves the drawer alone while any
-	 * is
-	 */
-	let drawsInFlightCount = 0;
-
-	const cancelDrawerIdleClose = (): void => {
-		if (drawerIdleClose !== null) {
-			clearTimeout(drawerIdleClose.timer);
-			drawerIdleClose = null;
-		}
-	};
-
-	/**
-	 * (Re-)arms the drawer's idle close for a host, DRAWER_IDLE_MS from now. Called
-	 * under the host lock. When it fires it takes the host lock and closes the
-	 * drawer only if an arm is still set for the host running, no draw is in the
-	 * air and that arm's time has really run out: a draw that took the lock first
-	 * re-armed it, and a fired callback queued behind that draw must not close the
-	 * drawer under it. The host goes too when it has no viewer and nothing on display, which
-	 * is a host only drawing started
-	 */
-	const armDrawerIdleClose = (armedHost: CanvasHost): void => {
-		cancelDrawerIdleClose();
-		const dueAtMs = Date.now() + DRAWER_IDLE_MS;
-		const timer = setTimeout(() => {
-			// Not through the callBarrier: closing an idle drawer is nothing a screen
-			// tool has to wait behind
-			withPathLock(HOST_LOCK_KEY, async () => {
-				// Read off the arm as it is now, not as it was when this timer was set
-				const currentArm = drawerIdleClose;
-				if (
-					currentArm === null ||
-					host !== currentArm.armedHost ||
-					Date.now() < currentArm.dueAtMs
-				) {
-					return;
-				}
-				const idleHost = currentArm.armedHost;
-				if (drawsInFlightCount > 0) {
-					armDrawerIdleClose(idleHost);
-					return;
-				}
-				drawerIdleClose = null;
-				await idleHost.closeDrawer();
-				if (
-					!idleHost.hasVisibleViewer() &&
-					!idleHost.hasHeadlessViewer() &&
-					idleHost.getOpenPath() === null
-				) {
-					host = null;
-					await idleHost.close();
-				}
-			}).catch((error: unknown) => {
-				console.error("failed to close the idle drawer:", error);
-			});
-		}, DRAWER_IDLE_MS);
-		timer.unref();
-		drawerIdleClose = { armedHost, dueAtMs, timer };
-	};
+	const withOpenOrder = <T>(task: () => Promise<T>): Promise<T> =>
+		callBarrier.track(() => withPathLock(OPEN_ORDER_LOCK_KEY, task));
 
 	/**
 	 * Draws a document as the image a document tool writes it back as, with the
@@ -478,9 +571,8 @@ export function createJiscribeMcpRuntime(
 	 * images run side by side; the host closing meanwhile fails it.
 	 *
 	 * This runs inside the image's file lock and takes the host lock: file lock →
-	 * host lock. openCanvas takes them the other way round, host lock → file lock,
-	 * and that is no cycle only because openCanvas refuses an image before taking
-	 * either, so it never waits on an image's file lock.
+	 * host lock. Nothing takes them the other way round: openCanvas lets go of the
+	 * file lock before it takes the host lock (see openCanvas).
 	 *
 	 * @param imagePath The image as toCanvasDocPath resolved it, through its
 	 *   links; image `src`s are read relative to its directory
@@ -510,9 +602,7 @@ export function createJiscribeMcpRuntime(
 					host = null;
 					await startedHost.close();
 				}
-				throw new CanvasFileError(
-					`no browser could be started to draw the image: ${drawer.reason}`,
-				);
+				throw new CanvasFileError(describeDrawerUnavailable(drawer.reason));
 			}
 			armDrawerIdleClose(currentHost);
 			drawsInFlightCount += 1;
@@ -717,117 +807,140 @@ export function createJiscribeMcpRuntime(
 	/**
 	 * Does what the open_canvas tool does (see JiscribeMcpRuntime's openCanvas).
 	 *
-	 * @param onFileLocked Run under the file's lock once the file exists, before
-	 *   the lock is let go; a session marks the file touched here. It must not
-	 *   take that lock itself, which it is already inside
+	 * Lock order: the open order lock for the whole call; inside it the file's
+	 * lock, let go of before the host lock is taken. Drawing an image for a
+	 * document tool takes its file lock and then the host lock, so holding the
+	 * host lock while waiting on a file lock would make a cycle of the two.
+	 *
+	 * @param onFileLocked Run under the file's lock once the file is known to
+	 *   open, before the lock is let go; a session marks the file touched here. It
+	 *   must not take that lock itself, which it is already inside
 	 */
 	const openCanvas = (
 		path: string,
 		{ headless }: { headless: boolean },
 		onFileLocked?: (filePath: string) => Promise<void>,
-	): Promise<string> => {
-		// Refused before either lock: drawing an image takes its file lock and then
-		// the host lock, so an open must never wait on an image's file lock while
-		// holding the host lock (see drawCanvasImage)
-		if (isCanvasImageName(path)) {
-			return Promise.reject(
-				new CanvasFileError(
-					`open_canvas does not show a .jis.png / .jis.svg yet; the document tools edit one by its path with no viewer on display: ${path}`,
-				),
-			);
-		}
-		return withHostLock(async () => {
-			const { filePath, isCreated } = await withCanvasFileLock(
+	): Promise<string> =>
+		withOpenOrder(async () => {
+			const { filePath, isCreated } = await withCanvasFileLockUntracked(
 				path,
 				async (resolvedPath) => {
-					const isFileCreated = await ensureCanvasFile(resolvedPath);
+					let isFileCreated = false;
+					if (isCanvasImageName(resolvedPath)) {
+						// Never created; one that is missing or carries no valid
+						// document is refused as a broken canvas file is
+						await loadCanvasFile(resolvedPath);
+					} else {
+						isFileCreated = await ensureCanvasFile(resolvedPath);
+					}
 					await onFileLocked?.(resolvedPath);
 					return { filePath: resolvedPath, isCreated: isFileCreated };
 				},
 			);
-			// filePath is resolved through its links, so the key a person's save
-			// locks on (this root joined with the file name) is the tools' key
-			const workspaceRoot = dirname(filePath);
-
-			// The file API cannot get outside the workspace, so being pointed at
-			// another directory restarts the host on that directory (the viewer
-			// reconnects on its own)
-			let hadVisibleViewer = false;
-			if (host !== null && host.workspaceRoot !== workspaceRoot) {
-				// The window the old host had comes back to the port on its own,
-				// so the host replacing it must not open one of its own before it
-				// is clear that window is not returning
-				hadVisibleViewer = host.hasVisibleViewer();
-				// A save the window is still holding has nowhere to go once this
-				// host is gone, so it is asked for before the teardown
-				await host.flushViewers(FLUSH_EDITS_TIMEOUT_MS);
-				await host.close();
-				host = null;
-			}
-			// The environment variable that says not to open a window means "do
-			// not put one up unasked", so an explicit headless request goes ahead
-			const isReusedHost = host !== null;
-			host ??= await startHost(
-				workspaceRoot,
-				headless || hadVisibleViewer ? false : undefined,
+			return await withHostLockUntracked(() =>
+				showCanvas(filePath, isCreated, headless),
 			);
-			await host.openFile(basename(filePath));
-
-			const state = isCreated ? "created and opened" : "opened";
-			// The window the closed host had is given time to come back before
-			// anything is opened in its place, visible or not. With no window
-			// allowed on screen there is nothing to open instead, so nothing to
-			// wait for
-			const didWindowReturn =
-				hadVisibleViewer && (headless || isBrowserOpeningAllowed())
-					? await host.waitForViewer(RECONNECT_GRACE_MS)
-					: false;
-			if (!headless) {
-				// A host kept alive by a headless window has nothing on screen, so
-				// a plain open has to put a window up even though the host is
-				// already running. A host started just above opened its own,
-				// except where it was waiting for the window the closed host had
-				if (hadVisibleViewer || isReusedHost) {
-					if (host.hasVisibleViewer()) {
-						options.raiseVisibleViewer?.();
-					} else if (!hadVisibleViewer || !didWindowReturn) {
-						host.openVisibleViewer();
-					}
-				}
-				return `${state} ${basename(filePath)} — viewer: ${host.url}`;
-			}
-			const outcome = await host.openHeadlessViewer();
-			if (!outcome.ok) {
-				return `error: ${state} ${basename(filePath)}, but no headless viewer could be opened, so the tools that need a canvas on screen have nothing to work with: ${outcome.reason}`;
-			}
-			const openedIn = outcome.didOpenWindow
-				? "a headless viewer (nothing is on the user's screen)"
-				: "the viewer window already open";
-			return `${state} ${basename(filePath)} in ${openedIn} — viewer: ${host.url}`;
 		});
+
+	/**
+	 * openCanvas's part under the host lock: moves or starts the host, shows the
+	 * file, and puts a window up as asked.
+	 *
+	 * @param filePath The file as toCanvasDocPath resolved it, known to open
+	 * @param isCreated Whether openCanvas has just created it
+	 */
+	const showCanvas = async (
+		filePath: string,
+		isCreated: boolean,
+		headless: boolean,
+	): Promise<string> => {
+		// filePath is resolved through its links, so the key a person's save
+		// locks on (this root joined with the file name) is the tools' key
+		const workspaceRoot = dirname(filePath);
+
+		// The file API cannot get outside the workspace, so being pointed at
+		// another directory restarts the host on that directory (the viewer
+		// reconnects on its own)
+		let hadVisibleViewer = false;
+		if (host !== null && host.workspaceRoot !== workspaceRoot) {
+			// The window the old host had comes back to the port on its own,
+			// so the host replacing it must not open one of its own before it
+			// is clear that window is not returning
+			hadVisibleViewer = host.hasVisibleViewer();
+			// A save the window is still holding has nowhere to go once this
+			// host is gone, so it is asked for before the teardown
+			await host.flushViewers(FLUSH_EDITS_TIMEOUT_MS);
+			await host.close();
+			host = null;
+		}
+		// The environment variable that says not to open a window means "do
+		// not put one up unasked", so an explicit headless request goes ahead
+		const isReusedHost = host !== null;
+		host ??= await startHost(
+			workspaceRoot,
+			headless || hadVisibleViewer ? false : undefined,
+		);
+		await host.openFile(basename(filePath));
+		if (isCanvasImageName(filePath)) {
+			warmDrawer(host);
+		}
+
+		const state = isCreated ? "created and opened" : "opened";
+		// The window the closed host had is given time to come back before
+		// anything is opened in its place, visible or not. With no window
+		// allowed on screen there is nothing to open instead, so nothing to
+		// wait for
+		const didWindowReturn =
+			hadVisibleViewer && (headless || isBrowserOpeningAllowed())
+				? await host.waitForViewer(RECONNECT_GRACE_MS)
+				: false;
+		if (!headless) {
+			// A host kept alive by a headless window has nothing on screen, so
+			// a plain open has to put a window up even though the host is
+			// already running. A host started just above opened its own,
+			// except where it was waiting for the window the closed host had
+			if (hadVisibleViewer || isReusedHost) {
+				if (host.hasVisibleViewer()) {
+					options.raiseVisibleViewer?.();
+				} else if (!hadVisibleViewer || !didWindowReturn) {
+					host.openVisibleViewer();
+				}
+			}
+			return `${state} ${basename(filePath)} — viewer: ${host.url}`;
+		}
+		const outcome = await host.openHeadlessViewer();
+		if (!outcome.ok) {
+			return `error: ${state} ${basename(filePath)}, but no headless viewer could be opened, so the tools that need a canvas on screen have nothing to work with: ${outcome.reason}`;
+		}
+		const openedIn = outcome.didOpenWindow
+			? "a headless viewer (nothing is on the user's screen)"
+			: "the viewer window already open";
+		return `${state} ${basename(filePath)} in ${openedIn} — viewer: ${host.url}`;
 	};
 
 	const closeCanvas = (): Promise<string> =>
-		withHostLock(async () => {
-			if (host === null) {
-				return "no canvas viewer is open";
-			}
-			const { closedCount, remainingCount } = await host.closeViewers();
-			if (remainingCount > 0) {
-				// Stopping the server while a window remains leaves that window
-				// looking for somewhere to reconnect. It would join whichever host
-				// takes this port next, so it is not stopped
-				const advice = host.hasHeadlessViewer()
-					? "a headless viewer cannot be closed by hand, so the port is held until this MCP session ends, which folds the server and lets that window close itself"
-					: "close the window(s) by hand";
-				return `error: ${remainingCount} viewer window(s) refused to close, so the local server is left running; ${advice}`;
-			}
-			await host.close();
-			host = null;
-			return closedCount === 0
-				? "no viewer window was open; stopped the local server"
-				: `closed ${closedCount} viewer window(s) and stopped the local server`;
-		});
+		withOpenOrder(() =>
+			withHostLockUntracked(async () => {
+				if (host === null) {
+					return "no canvas viewer is open";
+				}
+				const { closedCount, remainingCount } = await host.closeViewers();
+				if (remainingCount > 0) {
+					// Stopping the server while a window remains leaves that window
+					// looking for somewhere to reconnect. It would join whichever host
+					// takes this port next, so it is not stopped
+					const advice = host.hasHeadlessViewer()
+						? "a headless viewer cannot be closed by hand, so the port is held until this MCP session ends, which folds the server and lets that window close itself"
+						: "close the window(s) by hand";
+					return `error: ${remainingCount} viewer window(s) refused to close, so the local server is left running; ${advice}`;
+				}
+				await host.close();
+				host = null;
+				return closedCount === 0
+					? "no viewer window was open; stopped the local server"
+					: `closed ${closedCount} viewer window(s) and stopped the local server`;
+			}),
+		);
 
 	const close = async (): Promise<void> => {
 		cancelDrawerIdleClose();
@@ -839,8 +952,16 @@ export function createJiscribeMcpRuntime(
 		// Ask the windows to close before the connections are cut. A headless one
 		// has no person to close it, and a window told nothing would only spend
 		// its time looking for a host to reconnect to. The drawer is asked
-		// alongside, so its wait adds nothing to the time a shutdown takes
-		await Promise.all([started.closeViewers(), started.closeDrawer()]);
+		// alongside, so its wait adds nothing to the time a shutdown takes,
+		// except while an image is on display: a viewer writes its edits out on
+		// its way, and that save is drawn by the drawer
+		const displayedPath = started.getOpenPath();
+		if (displayedPath !== null && isCanvasImageName(displayedPath)) {
+			await started.closeViewers();
+			await started.closeDrawer();
+		} else {
+			await Promise.all([started.closeViewers(), started.closeDrawer()]);
+		}
 		await started.close();
 	};
 
