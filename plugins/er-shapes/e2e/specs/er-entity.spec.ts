@@ -1,7 +1,5 @@
-import type { CanvasDoc, CanvasHandle } from "@jiscribe/canvas";
 import { test, expect, selectors } from "@jiscribe/canvas-sdk/testing/e2e";
 import type { CanvasDriver } from "@jiscribe/canvas-sdk/testing/e2e";
-import { extractCanvasSourceFromSvgText } from "@jiscribe/doc/svg-source";
 import {
 	ER_ENTITY_DEFAULT_NAME_WIDTH,
 	ER_ENTITY_DEFAULT_TYPE_WIDTH,
@@ -314,33 +312,12 @@ async function slotCenter(
 	});
 }
 
-/** The global mountPluginHarness publishes the default page's handle on. */
-type HarnessWindow = { __canvasHandle?: CanvasHandle | null };
-
-/**
- * One object of the document as the canvas would save it, read back out of the
- * `.jis` source an SVG export embeds — the same state-to-document conversion a
- * save goes through.
- */
+/** One object of the document as the canvas would save it (`savedDoc`). */
 async function savedObject(
 	canvas: CanvasDriver,
 	objectId: string,
 ): Promise<Record<string, unknown>> {
-	const svgText = await canvas.page.evaluate(() => {
-		const handle = (window as unknown as HarnessWindow).__canvasHandle;
-		if (!handle) {
-			throw new Error(
-				"__canvasHandle is undefined (harness hook not installed)",
-			);
-		}
-		return handle.export.toSvgString();
-	});
-	const sourceText =
-		svgText === null ? null : extractCanvasSourceFromSvgText(svgText);
-	if (sourceText === null) {
-		throw new Error("the export embeds no source");
-	}
-	const saved = (JSON.parse(sourceText) as CanvasDoc).root.find(
+	const saved = (await canvas.savedDoc()).root.find(
 		(object) => object.id === objectId,
 	);
 	if (saved === undefined) {

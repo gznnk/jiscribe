@@ -111,8 +111,8 @@ These are not style preferences — ESLint fails the build on them.
   what they pass on one by one. Importing `@jiscribe/canvas`, `@jiscribe/doc`
   or any `src/` path directly is rejected. `@jiscribe/canvas-sdk` is the single
   supported surface for shape authoring.
-- **No deep imports into `@jiscribe/doc`.** Take it from the root, or from
-  `./png-source`, `./svg-source` or `./testing`.
+- **No deep imports into `@jiscribe/doc`.** Take it from the root, or the
+  testing kit from `./testing`.
 - **The document layer stays headless.** `packages/doc` — the document model,
   the plugin contract, the parser, the ops, the text metrics and the file I/O —
   and the equivalent layers in `canvas-sdk` and the plugins must not import

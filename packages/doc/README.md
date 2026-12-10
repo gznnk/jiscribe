@@ -11,11 +11,9 @@ model without the UI coming with it.
 
 ## Entry points
 
-| Entry                      | Description                                                                                                                                                                                                    |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@jiscribe/doc`            | Everything else: doc types, `createCanvasParser`, `createDocOps`, `builtinObjectDocDefinitions`, and the parts a type is built from (doc factories, doc validators, text metrics). There are no deeper entries |
-| `@jiscribe/doc/png-source` | `.jis.png` iTXt source embedding / extraction                                                                                                                                                                  |
-| `@jiscribe/doc/svg-source` | `.jis.svg` `<metadata>` source extraction / replacement                                                                                                                                                        |
+| Entry           | Description                                                                                                                                                                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@jiscribe/doc` | Doc types, `createCanvasParser`, `createDocOps`, `builtinObjectDocDefinitions`, the parts a type is built from (doc factories, doc validators, text metrics), and `.jis.png` / `.jis.svg` source embedding and extraction. There are no deeper entries |
 
 ## Directory structure
 

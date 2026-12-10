@@ -107,8 +107,8 @@ ESLint fails on all of these — see `eslint.config.js` for the exact patterns.
   and its `/doc` and `/tools` entry points, which name what they pass on one by one.
   `@jiscribe/canvas`, `@jiscribe/doc`, `@jiscribe/ai-tools-sdk` and any `src/`
   path are rejected.
-- `@jiscribe/doc` has no deep import surface: take it from the root, or from
-  `./png-source`, `./svg-source` or `./testing`.
+- `@jiscribe/doc` has no deep import surface: take it from the root, or the
+  testing kit from `./testing`.
 - The headless document layer (`packages/doc` — the document model, plugin
   contract, parser, ops, text metrics and file I/O — plus `packages/ai-tools-sdk`
   and the equivalent layers in `canvas-sdk` and the plugins) must not import

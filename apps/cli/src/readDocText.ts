@@ -1,8 +1,11 @@
 import { readFileSync } from "node:fs";
 import { extname } from "node:path";
 
-import { PNG_SOURCE_KEYWORD, readPngTextChunk } from "@jiscribe/doc/png-source";
-import { extractCanvasSourceFromSvgText } from "@jiscribe/doc/svg-source";
+import {
+	extractCanvasSourceFromSvgText,
+	PNG_SOURCE_KEYWORD,
+	readPngTextChunk,
+} from "@jiscribe/doc";
 
 /** Which image format a path names by its extension, or null for any other file. */
 const docImageKindOf = (file: string): "png" | "svg" | null => {

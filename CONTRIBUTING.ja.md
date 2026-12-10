@@ -104,8 +104,8 @@ e2e スイート全体は重い。`main` を対象とした Pull Request では 
   渡す名前を 1 つずつ名指しする。`@jiscribe/canvas`・`@jiscribe/doc` の直接の import や
   `src/` パスへの参照は拒否される。図形オーサリングでサポートされる唯一の窓口が
   `@jiscribe/canvas-sdk` である。
-- **`@jiscribe/doc` の深い import をしない。** ルートか、`./png-source`・
-  `./svg-source`・`./testing` から取る。
+- **`@jiscribe/doc` の深い import をしない。** ルートから取る。テスト用の
+  キットだけは `./testing` から取る。
 - **ドキュメント層はヘッドレスを保つ。** `packages/doc`（ドキュメントモデル・
   プラグイン契約・パーサー・ops・テキスト計測・ファイル I/O）、および canvas-sdk と
   プラグインの同等の層は、`react`、`react-dom`、`@emotion/*`、`@jiscribe/canvas`、

@@ -16,19 +16,14 @@ import tseslint from "typescript-eslint";
 // (both configs need to do so).
 const tsconfigRootDir = fileURLToPath(new URL(".", import.meta.url));
 
-// @jiscribe/doc has four entries in its package.json: the root and the three that
-// carry what the root must not (the .jis.png / .jis.svg readers, the testing kit).
-// The package map already refuses any other subpath; this pattern says so at lint
-// time, with the way out in the message.
+// @jiscribe/doc has two entries in its package.json: the root and the one that
+// carries what the root must not (the testing kit). The package map already
+// refuses any other subpath; this pattern says so at lint time, with the way out
+// in the message.
 const docCuratedEntriesOnly = {
-	group: [
-		"@jiscribe/doc/**",
-		"!@jiscribe/doc/png-source",
-		"!@jiscribe/doc/svg-source",
-		"!@jiscribe/doc/testing",
-	],
+	group: ["@jiscribe/doc/**", "!@jiscribe/doc/testing"],
 	message:
-		"@jiscribe/doc has no deep import surface. Take it from @jiscribe/doc, ./png-source, ./svg-source or ./testing.",
+		"@jiscribe/doc has no deep import surface. Take it from @jiscribe/doc, or the testing kit from @jiscribe/doc/testing.",
 };
 
 /**

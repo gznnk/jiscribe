@@ -2,8 +2,8 @@ import type { CanvasDoc } from "@jiscribe/doc";
 import {
 	insertPngTextChunk,
 	PNG_SOURCE_KEYWORD,
-} from "@jiscribe/doc/png-source";
-import { replaceCanvasSourceInSvgText } from "@jiscribe/doc/svg-source";
+	replaceCanvasSourceInSvgText,
+} from "@jiscribe/doc";
 
 /**
  * Puts a document into a rendered image as its embedded source, in place of

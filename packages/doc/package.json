@@ -6,8 +6,6 @@
 	"types": "src/index.ts",
 	"exports": {
 		".": "./src/index.ts",
-		"./png-source": "./src/png-source.ts",
-		"./svg-source": "./src/svg-source.ts",
 		"./testing": "./testing/index.ts"
 	},
 	"scripts": {

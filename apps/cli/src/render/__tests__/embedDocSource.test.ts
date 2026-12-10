@@ -1,10 +1,10 @@
 import type { CanvasDoc } from "@jiscribe/doc";
 import {
+	extractCanvasSourceFromSvgText,
 	insertPngTextChunk,
 	PNG_SOURCE_KEYWORD,
 	readPngTextChunk,
-} from "@jiscribe/doc/png-source";
-import { extractCanvasSourceFromSvgText } from "@jiscribe/doc/svg-source";
+} from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import {

@@ -1,7 +1,7 @@
 // The API of @jiscribe/doc — parsing, validating, and programmatically building
-// and editing a CanvasDoc. Everything but the .jis.png / .jis.svg readers
-// (./png-source, ./svg-source) and the testing kit (./testing) is taken from
-// here; there are no deeper entries. The whole package is headless
+// and editing a CanvasDoc, and reading and writing the one a .jis.png / .jis.svg
+// carries. Everything but the testing kit (./testing) is taken from here; there
+// are no deeper entries. The whole package is headless
 // (UI-independent), so nothing here carries a React / @emotion dependency.
 //
 // The root entry of @jiscribe/canvas exports Canvas (a React component), so importing
@@ -302,6 +302,26 @@ export { resolveDocImageMimeType } from "./file/docImageMimeType";
 export { collectDocImageSources } from "./ops/query";
 
 // ---------------------------------------------------------------------------
+// The document a .jis.png / .jis.svg carries. All of it works on Blob /
+// Uint8Array / plain strings only (no DOM) and runs in Node 18+ as well as
+// browsers.
+// ---------------------------------------------------------------------------
+export {
+	embedCanvasSourceInPng,
+	extractCanvasSourceFromPng,
+	PNG_SOURCE_KEYWORD,
+} from "./file/pngCanvasSource";
+// Synchronous byte-level primitives, for hosts that hold Uint8Array directly
+// (e.g. VSCode extension host writing hot-exit backups synchronously).
+export { insertPngTextChunk, readPngTextChunk } from "./file/pngChunks";
+export {
+	extractCanvasSourceFromSvgText,
+	replaceCanvasSourceInSvgText,
+	SVG_SOURCE_LOCAL_NAME,
+	SVG_SOURCE_NS,
+} from "./file/svgSourceText";
+
+// ---------------------------------------------------------------------------
 // The parts a shape type's doc side is built from. Plugins reach them through
 // @jiscribe/canvas-sdk/doc, which names the ones it passes on.
 // ---------------------------------------------------------------------------
@@ -489,15 +509,6 @@ export type { ArrowExtent } from "./rules/arrow/arrowHeadDimensions";
 export { calcEllipseTextRegion } from "./definitions/builtin/ellipse/calcEllipseTextRegion";
 export { checkPluginObjectDefinition } from "./definitions/checkPluginObjectDefinition";
 export { resolveDocDefinitions } from "./definitions/resolveDocDefinitions";
-export {
-	embedCanvasSourceInPng,
-	extractCanvasSourceFromPng,
-} from "./file/pngCanvasSource";
-export {
-	extractCanvasSourceFromSvgText,
-	SVG_SOURCE_LOCAL_NAME,
-	SVG_SOURCE_NS,
-} from "./file/svgSourceText";
 export type { ArrowStyleDoc } from "./model/objects/base/ArrowStyleDoc";
 export { DEFAULT_ARROW } from "./model/objects/base/ArrowStyleDoc";
 export type { FillStyleDoc } from "./model/objects/base/FillStyleDoc";

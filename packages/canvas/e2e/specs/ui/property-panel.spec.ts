@@ -1,5 +1,4 @@
 import type * as CanvasModule from "@jiscribe/canvas";
-import { extractCanvasSourceFromSvgText } from "@jiscribe/doc/svg-source";
 
 import { test, expect } from "../../fixtures";
 import type { CanvasDriver } from "../../support/CanvasDriver";
@@ -59,34 +58,14 @@ function expectSameBox(actual: ScreenBox, expected: ScreenBox, hint: string) {
 	}
 }
 
-/** The global mountPluginHarness publishes the default page's handle on. */
-type HarnessWindow = { __canvasHandle?: CanvasModule.CanvasHandle | null };
-
 /**
- * The `view` of the document as the canvas would write it, read back out of the
- * `.jis` source an SVG export embeds — the same state-to-document conversion a
- * save goes through. null when the document declares no view.
+ * The `view` of the document as the canvas would write it (`savedDoc`). null
+ * when the document declares no view.
  */
 async function writtenView(
 	canvas: CanvasDriver,
 ): Promise<CanvasModule.ViewDoc | null> {
-	const svgText = await canvas.page.evaluate(() => {
-		const handle = (window as unknown as HarnessWindow).__canvasHandle;
-		if (!handle) {
-			throw new Error(
-				"__canvasHandle is undefined (harness hook not installed)",
-			);
-		}
-		return handle.export.toSvgString();
-	});
-	if (svgText === null) {
-		throw new Error("the canvas is not mounted");
-	}
-	const sourceText = extractCanvasSourceFromSvgText(svgText);
-	if (sourceText === null) {
-		throw new Error("the export embeds no source");
-	}
-	return (JSON.parse(sourceText) as CanvasModule.CanvasDoc).view ?? null;
+	return (await canvas.savedDoc()).view ?? null;
 }
 
 /** Centre of the injected card, in content coordinates. */
