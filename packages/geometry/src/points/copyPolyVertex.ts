@@ -1,9 +1,14 @@
-import type { PolyVertex } from "@jiscribe/geometry";
+import type { PolyVertex } from "../types/PolyVertex";
 
 /**
  * A vertex copied with its coordinates and the handles it holds, nothing else:
  * a vertex without handles becomes `{ x, y }` alone, and each handle a fresh
  * `{ x, y }`, so nothing is shared with `vertex`.
+ *
+ * @param vertex - The vertex to copy, in any coordinate system; only `x`, `y`,
+ *   `handleIn` and `handleOut` are read, and a handle is copied when it is not
+ *   `undefined`
+ * @returns A new vertex whose handles are new objects too
  */
 export const copyPolyVertex = (vertex: PolyVertex): PolyVertex => {
 	const copied: PolyVertex = { x: vertex.x, y: vertex.y };

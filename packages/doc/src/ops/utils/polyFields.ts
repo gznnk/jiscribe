@@ -1,10 +1,10 @@
 import type { Point, PolyVertex } from "@jiscribe/geometry";
+import { copyPolyVertex } from "@jiscribe/geometry";
 
 import type { ObjectFeatures } from "../../model/objects/types/ObjectFeatures";
 import { VERTEX_HANDLE_KEYS } from "../../model/objects/types/Poly";
 import { isSemanticError } from "../../model/types/SemanticDiagnostic";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
-import { copyPolyVertex } from "../../rules/geometry/copyPolyVertex";
 import {
 	roundDocPoints,
 	roundDocPolyVertices,

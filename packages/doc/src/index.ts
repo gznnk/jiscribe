@@ -272,6 +272,7 @@ export {
 	type ObjectSummary,
 	type ObjectTypeSummary,
 	type Point,
+	type PolyVertex,
 	type Rect,
 	type RemappedConnectorEnd,
 	type RemoveObjectsFromGroupResult,

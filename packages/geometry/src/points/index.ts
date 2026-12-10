@@ -15,5 +15,6 @@ export * from "./sampleCubicBezier";
 export * from "./sampleQuadraticBezier";
 export * from "./sliceCubicBezier";
 export * from "./sliceQuadraticBezier";
+export * from "./copyPolyVertex";
 export * from "./mapPolyVertex";
 export * from "./calcPolyEndTangentPoints";

@@ -1,6 +1,8 @@
-import { isCurvedPolySegment, type PolyVertex } from "@jiscribe/geometry";
-
-import { copyPolyVertex } from "../geometry/copyPolyVertex";
+import {
+	copyPolyVertex,
+	isCurvedPolySegment,
+	type PolyVertex,
+} from "@jiscribe/geometry";
 
 /** Consecutive points closer than this distance (px) are treated as identical and collapsed. */
 const COINCIDENT_EPSILON = 0.5;

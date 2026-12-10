@@ -1,5 +1,6 @@
 import { flattenPolySegment } from "./flattenPolySegment";
 import { isCurvedPolySegment } from "./isCurvedPolySegment";
+import { copyPolyVertex } from "../points/copyPolyVertex";
 import type { PolyVertex } from "../types/PolyVertex";
 
 /** `vertex` copied with the handles named dropped and the rest kept as they are. */
@@ -8,12 +9,12 @@ const copyVertex = (
 	dropHandleIn: boolean,
 	dropHandleOut: boolean,
 ): PolyVertex => {
-	const copied: PolyVertex = { x: vertex.x, y: vertex.y };
-	if (!dropHandleIn && vertex.handleIn !== undefined) {
-		copied.handleIn = { x: vertex.handleIn.x, y: vertex.handleIn.y };
+	const copied = copyPolyVertex(vertex);
+	if (dropHandleIn) {
+		delete copied.handleIn;
 	}
-	if (!dropHandleOut && vertex.handleOut !== undefined) {
-		copied.handleOut = { x: vertex.handleOut.x, y: vertex.handleOut.y };
+	if (dropHandleOut) {
+		delete copied.handleOut;
 	}
 	return copied;
 };

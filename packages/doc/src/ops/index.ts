@@ -62,4 +62,4 @@ export type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 export type { EdgeAnchorSide } from "../model/objects/types/EndpointRef";
 // Re-exported so a consumer can name what getCombinedBounds returns, and the vertices
 // setPoints takes, without taking a dependency on @jiscribe/geometry.
-export type { Point, Rect } from "@jiscribe/geometry";
+export type { Point, PolyVertex, Rect } from "@jiscribe/geometry";
