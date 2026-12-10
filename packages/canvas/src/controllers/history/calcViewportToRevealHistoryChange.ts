@@ -2,14 +2,14 @@ import type { ResolvedViewPadding } from "@jiscribe/doc";
 import { unionBoundingBoxes } from "@jiscribe/geometry";
 import type { BoundingBox } from "@jiscribe/geometry";
 
-import { calcCameraToRevealBox } from "./calcCameraToRevealBox";
-import { calcObjectBoundingBox } from "./calcObjectBoundingBox";
-import { calcScrollBounds } from "./calcScrollBounds";
-import { clampScrolledCamera } from "./clampScrolledCamera";
-import { isSameCamera } from "./isSameCamera";
-import type { VisualExtentRegistries } from "./VisualExtentRegistries";
 import type { Viewport } from "../../rendering/Viewport";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
+import { calcCameraToRevealBox } from "../utils/calcCameraToRevealBox";
+import { calcObjectBoundingBox } from "../utils/calcObjectBoundingBox";
+import { calcScrollBounds } from "../utils/calcScrollBounds";
+import { clampScrolledCamera } from "../utils/clampScrolledCamera";
+import { isSameCamera } from "../utils/isSameCamera";
+import type { VisualExtentRegistries } from "../utils/VisualExtentRegistries";
 
 /**
  * Empty margin kept between the revealed change and the viewport edge, in

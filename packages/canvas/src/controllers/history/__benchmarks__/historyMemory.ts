@@ -13,7 +13,7 @@
  *                 for an unchanged ObjectState.
  *
  * Run with:
- *   node --expose-gc --import tsx src/controllers/utils/__benchmarks__/historyMemory.ts
+ *   node --expose-gc --import tsx src/controllers/history/__benchmarks__/historyMemory.ts
  */
 
 import type { CanvasDoc, ObjectDoc, GroupDoc } from "@jiscribe/doc";
@@ -32,8 +32,8 @@ import type { DocSnapshot, DocSnapshotSource } from "../../CanvasTypes";
 import type { ObjectBehaviorRegistry } from "../../gestures/registry/ObjectBehaviorRegistry";
 import type { CanvasRegistries } from "../../registries/CanvasRegistries";
 import { createCanvasRegistries } from "../../registries/createCanvasRegistries";
-import { materializeObjects } from "../cowObjects";
-import { moveSelection } from "../moveSelection";
+import { materializeObjects } from "../../utils/cowObjects";
+import { moveSelection } from "../../utils/moveSelection";
 import {
 	createDocSnapshotFromState,
 	dropDocCache,

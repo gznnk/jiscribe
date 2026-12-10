@@ -7,9 +7,9 @@ import {
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { CanvasControllerState } from "../../../controllers/CanvasTypes";
+import { resolveDocSnapshot } from "../../../controllers/history/resolveDocSnapshot";
 import { createInitialControllerState } from "../../../controllers/reducer/createInitialControllerState";
 import { createTestRegistries } from "../../../controllers/registries/createCanvasRegistries";
-import { resolveDocSnapshot } from "../../../controllers/utils/resolveDocSnapshot";
 import type { ObjectState } from "../../objects/base/ObjectState";
 import type { GroupState } from "../../objects/primitives/group/GroupState";
 import { canvasToStateReusing } from "../CanvasMapper";

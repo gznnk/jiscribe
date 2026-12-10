@@ -8,9 +8,9 @@ import type {
 	CanvasInitialSidebars,
 	ScrollBoundsConfig,
 } from "../CanvasTypes";
+import { createDocSnapshotFromState } from "../history/resolveDocSnapshot";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
 import { resetUiState } from "../utils/resetUiState";
-import { createDocSnapshotFromState } from "../utils/resolveDocSnapshot";
 import { seedChromeSidebars } from "../utils/sidebarsState";
 
 /**

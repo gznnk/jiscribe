@@ -1,9 +1,9 @@
-import { dropDocCache } from "../../utils/resolveDocSnapshot";
+import { dropDocCache } from "../../history/resolveDocSnapshot";
 import {
 	canNavigateHistory,
 	canOfferHistoryNavigation,
 	restoreHistorySnapshot,
-} from "../../utils/restoreHistorySnapshot";
+} from "../../history/restoreHistorySnapshot";
 import type { ExecutableCommand } from "../CommandTypes";
 
 /**

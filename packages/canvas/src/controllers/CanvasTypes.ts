@@ -44,7 +44,7 @@ export type SaveRequest = {
 
 /**
  * Coalescing state for merging consecutive operations into a single undo entry.
- * The history layer owns `recorded`; each event handler owns `pending`.
+ * recordHistoryIfNeeded owns `recorded`; each event handler owns `pending`.
  */
 export type HistoryCoalesce = {
 	/**

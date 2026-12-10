@@ -74,7 +74,7 @@ canvas は `doc` プロップを検証し直さない。外部から入る doc �
 ## 保存通知：useNotifySaveRequest
 
 コミットで履歴を記録するとき（`recordHistoryIfNeeded`）と、undo / redo などで履歴を復元するとき
-（`controllers/utils/restoreHistorySnapshot.ts`）に、state の `saveRequest` が進む（`version` を 1 つ上げ、
+（`controllers/history/restoreHistorySnapshot.ts`）に、state の `saveRequest` が進む（`version` を 1 つ上げ、
 新しい `nonce` を振る）。`useNotifySaveRequest`（`controllers/hooks/useNotifySaveRequest.ts`）はこれを受けて
 親へ `onCommit(doc, saveNonce)` を通知する。
 

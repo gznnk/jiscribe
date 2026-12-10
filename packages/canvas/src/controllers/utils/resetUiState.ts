@@ -1,7 +1,7 @@
 import type { CanvasControllerState } from "../CanvasTypes";
 import { closeStencilPopups } from "./closeStencilPopups";
+import { EMPTY_SELECTION } from "./emptySelection";
 import { NORMAL_MODE } from "./normalMode";
-import { EMPTY_SELECTION } from "../selection/CanvasSelection";
 
 /**
  * Transient UI/interaction fields of CanvasControllerState.

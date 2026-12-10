@@ -46,10 +46,13 @@ const CONTROLLER_LAYERS = [
 	"utils",
 	// controllers/parts is two entries (see controllers/parts/MODULE.md).
 	"parts/utils",
+	"selection",
 	"textEdit",
 	"style",
 	"parts/kinds",
 	"behaviors",
+	// Its position: see controllers/history/MODULE.md.
+	"history",
 	"commands",
 	"gestures",
 	// Just below reducer, the one layer that runs the settling.

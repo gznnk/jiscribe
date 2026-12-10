@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 
 import type { KeyPointsCacheEntry } from "../../CanvasTypes";
-import { EMPTY_SELECTION } from "../../selection/CanvasSelection";
+import { EMPTY_SELECTION } from "../emptySelection";
 import { resetUiState } from "../resetUiState";
 
 describe("resetUiState", () => {

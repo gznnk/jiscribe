@@ -1,13 +1,13 @@
 import { readTextMeasurementGeneration } from "@jiscribe/doc";
 
 import { calcViewportToRevealHistoryChange } from "./calcViewportToRevealHistoryChange";
-import { reconcileObjectContentSizes } from "./reconcileObjectContentSizes";
-import { resetUiState } from "./resetUiState";
-import { resolveScrollWallPadding } from "./resolveScrollWallPadding";
 import type { CanvasControllerState, HistoryState } from "../CanvasTypes";
 import type { ICanvasRegistries } from "../registries/ICanvasRegistries";
 import { createMultiSelectGroup } from "../selection/readers/createMultiSelectGroup";
 import { selectRequestedIds } from "../selection/writers/selectRequestedIds";
+import { reconcileObjectContentSizes } from "../utils/reconcileObjectContentSizes";
+import { resetUiState } from "../utils/resetUiState";
+import { resolveScrollWallPadding } from "../utils/resolveScrollWallPadding";
 
 /**
  * Whether undo, redo and revert should be offered right now — the enabled look

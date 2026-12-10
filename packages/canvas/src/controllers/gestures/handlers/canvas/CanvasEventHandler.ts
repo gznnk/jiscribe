@@ -5,7 +5,6 @@ import { calcPannedViewport } from "./utils/calcPannedViewport";
 import { collectIdsInArea } from "./utils/collectIdsInArea";
 import { selectContextMenuTarget } from "./utils/selectContextMenuTarget";
 import type { SnapFeedback } from "../../../CanvasTypes";
-import { EMPTY_SELECTION } from "../../../selection/CanvasSelection";
 import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
 import { getSelectedConnectorId } from "../../../selection/readers/getSelectedConnectorId";
 import { commitTextEditIfNeeded } from "../../../textEdit/commitTextEditIfNeeded";
@@ -15,6 +14,7 @@ import {
 	isAnyStencilPopupOpen,
 } from "../../../utils/closeStencilPopups";
 import { commitEdit } from "../../../utils/commitEdit";
+import { EMPTY_SELECTION } from "../../../utils/emptySelection";
 import { NORMAL_MODE } from "../../../utils/normalMode";
 import { writeDragFeedback } from "../../../utils/writeDragFeedback";
 import { ZOOM } from "../../../utils/zoom";

@@ -3,11 +3,11 @@ import type { BoundingBox } from "@jiscribe/geometry";
 
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
-import { EMPTY_SELECTION } from "../../../selection/CanvasSelection";
 import { commitTextEditIfNeeded } from "../../../textEdit/commitTextEditIfNeeded";
 import type { Stencil } from "../../../ui/objects/Stencil";
 import { claimDrag } from "../../../utils/claimDrag";
 import { closeStencilPopups } from "../../../utils/closeStencilPopups";
+import { EMPTY_SELECTION } from "../../../utils/emptySelection";
 import { NORMAL_MODE } from "../../../utils/normalMode";
 import { writeDragFeedback } from "../../../utils/writeDragFeedback";
 import type {
