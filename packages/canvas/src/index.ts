@@ -40,8 +40,8 @@ export type { CanvasExportImagePayload } from "./controllers/hooks/useExportDial
 // of the file an `image` object names, and the rendering layer reads what came
 // of it through the lookup (a shape component cannot await).
 export type { ResolveImage } from "./controllers/hooks/useDocImages";
-export type { TextSlotMeasurement } from "./controllers/utils/measureTextSlot";
-export type { ObjectOverlap } from "./controllers/utils/findObjectOverlaps";
+export type { TextSlotMeasurement } from "./controllers/handles/utils/measureTextSlot";
+export type { ObjectOverlap } from "./controllers/handles/utils/findObjectOverlaps";
 export type { CanvasModalKind, DragKind } from "./controllers/CanvasTypes";
 export type { RequestedSelection } from "./controllers/selection/writers/selectRequestedIds";
 export {

@@ -11,7 +11,6 @@ import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { collectConnectorVertexPoints } from "../../../utils/calcConnectorBoundingBox";
 import { commitEditIfChanged } from "../../../utils/commitEdit";
 import { createCowObjects } from "../../../utils/cowObjects";
-import { writeDragFeedback } from "../../../utils/writeDragFeedback";
 import type {
 	CanvasEvent,
 	GestureHandler,
@@ -25,6 +24,7 @@ import {
 	SNAP_THRESHOLD_PX,
 } from "../utils/snap/findSnap";
 import { isSnapSuppressed } from "../utils/snap/isSnapSuppressed";
+import { writeDragFeedback } from "../utils/writeDragFeedback";
 
 const TARGET_ACTION_PREFIX = "segment-slide:";
 

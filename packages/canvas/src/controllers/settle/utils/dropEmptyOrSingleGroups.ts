@@ -1,3 +1,4 @@
+import { countGroupDepth } from "./countGroupDepth";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import {
 	isParentState,
@@ -6,7 +7,6 @@ import {
 import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { createMultiSelectGroup } from "../../selection/readers/createMultiSelectGroup";
-import { countGroupDepth } from "../../utils/countGroupDepth";
 import {
 	collectCowChangedKeys,
 	copyObjectsRecord,

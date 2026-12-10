@@ -3,6 +3,7 @@ import { resolveViewPadding } from "@jiscribe/doc";
 import { convertRectToBoundingBox } from "@jiscribe/geometry";
 import type { BoundingBox, Rect } from "@jiscribe/geometry";
 
+import { buildIdsWithAncestors } from "./buildIdsWithAncestors";
 import type {
 	BuildExportSvgOptions,
 	RasterizeSvgOptions,
@@ -15,7 +16,6 @@ import {
 	collectSelectionSubset,
 	type SelectionSubset,
 } from "../../selection/readers/collectSelectionSubset";
-import { buildIdsWithAncestors } from "../../utils/buildIdsWithAncestors";
 import { calcContentBounds } from "../../utils/calcContentBounds";
 import { calcObjectsBoundingBox } from "../../utils/calcObjectBoundingBox";
 import { calcVisibleWorldRect } from "../../utils/camera/calcVisibleWorldRect";

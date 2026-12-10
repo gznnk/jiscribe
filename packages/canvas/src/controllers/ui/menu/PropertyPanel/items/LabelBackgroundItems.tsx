@@ -14,9 +14,9 @@ import {
 	selectionValueOr,
 } from "../../../../style/SelectionValue";
 import { CONNECTOR_STYLE_TABLE } from "../../../../style/tables/connectorStyleTable";
-import { hasSelectedLabelText } from "../../../../utils/hasSelectedLabelText";
 import type { StyleIntentUpdater } from "../../ObjectMenu/ObjectMenuTypes";
 import { useSelectionStyle } from "../../SelectionStyleReaderContext";
+import { hasSelectedLabelText } from "../../utils/hasSelectedLabelText";
 import { PropertyColorField } from "../common/PropertyColorField";
 import { PropertyRow } from "../common/PropertyRow";
 import type { PropertyPanelItemProps } from "../PropertyPanelTypes";

@@ -9,7 +9,6 @@ import { createMultiSelectGroup } from "../../../selection/readers/createMultiSe
 import { getSelectedConnectorId } from "../../../selection/readers/getSelectedConnectorId";
 import { commitTextEditIfNeeded } from "../../../textEdit/commitTextEditIfNeeded";
 import { ZOOM } from "../../../utils/camera/zoom";
-import { claimDrag } from "../../../utils/claimDrag";
 import {
 	closeStencilPopups,
 	isAnyStencilPopupOpen,
@@ -17,8 +16,8 @@ import {
 import { commitEdit } from "../../../utils/commitEdit";
 import { EMPTY_SELECTION } from "../../../utils/emptySelection";
 import { NORMAL_MODE } from "../../../utils/normalMode";
-import { writeDragFeedback } from "../../../utils/writeDragFeedback";
 import type { GestureHandler } from "../../registry/GestureHandlerTypes";
+import { claimDrag } from "../../utils/claimDrag";
 import { autoSelectParentGroups } from "../utils/autoSelectParentGroups";
 import { applyAxisLock } from "../utils/axisLock";
 import { commitTextEditIntoDragSnapshot } from "../utils/commitTextEditIntoDragSnapshot";
@@ -29,6 +28,7 @@ import {
 	findSnap,
 } from "../utils/snap/findSnap";
 import { isSnapSuppressed } from "../utils/snap/isSnapSuppressed";
+import { writeDragFeedback } from "../utils/writeDragFeedback";
 
 /**
  * Handles events that occur on the canvas.

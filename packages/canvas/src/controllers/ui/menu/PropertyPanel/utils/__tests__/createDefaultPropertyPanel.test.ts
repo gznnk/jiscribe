@@ -1,7 +1,7 @@
 import type { ObjectFeatures } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
-import { hasSelectedLabelText } from "../../../../../utils/hasSelectedLabelText";
+import { hasSelectedLabelText } from "../../../utils/hasSelectedLabelText";
 import { createDefaultPropertyPanel } from "../createDefaultPropertyPanel";
 
 const features = (extra: Partial<ObjectFeatures>): ObjectFeatures => ({

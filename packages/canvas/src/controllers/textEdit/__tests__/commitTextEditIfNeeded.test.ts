@@ -15,10 +15,10 @@ import {
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
 import type { TextSlots } from "../../../states/objects/types/TextSlots";
 import type { CanvasControllerState } from "../../CanvasTypes";
+import { createLabelPlacementSlotFields } from "../../gestures/handlers/utils/applyLabelPlacement";
 import { defaultCanvasRegistries } from "../../registries/createCanvasRegistries";
 import { connectorLabelPartSelection } from "../../selection/__tests__/support/connectorLabelPartSelection";
 import { textSlotPartSelection } from "../../selection/__tests__/support/textSlotPartSelection";
-import { createLabelPlacementSlotFields } from "../../utils/applyLabelPlacement";
 import { readTextEditDraft } from "../../utils/readTextEditDraft";
 import { commitTextEditIfNeeded } from "../commitTextEditIfNeeded";
 

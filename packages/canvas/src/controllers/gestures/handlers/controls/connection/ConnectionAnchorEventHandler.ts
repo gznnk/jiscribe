@@ -25,7 +25,6 @@ import type {
 	DragStartSnapshot,
 } from "../../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../../registries/ICanvasRegistries";
-import { claimDrag } from "../../../../utils/claimDrag";
 import { closeStencilPopups } from "../../../../utils/closeStencilPopups";
 import { commitEdit, commitEditIfChanged } from "../../../../utils/commitEdit";
 import { createCowObjects } from "../../../../utils/cowObjects";
@@ -33,6 +32,7 @@ import { EMPTY_SELECTION } from "../../../../utils/emptySelection";
 import { isConnectableObject } from "../../../../utils/isConnectableObject";
 import { ControlStrategy } from "../../../registry/ControlStrategy";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
+import { claimDrag } from "../../../utils/claimDrag";
 import { SNAP_THRESHOLD_PX } from "../../utils/snap/findSnap";
 
 /**

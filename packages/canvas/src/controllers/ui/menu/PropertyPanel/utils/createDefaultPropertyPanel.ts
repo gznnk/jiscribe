@@ -5,7 +5,7 @@ import {
 	textStyleKeysOf,
 } from "@jiscribe/doc";
 
-import { hasSelectedLabelText } from "../../../../utils/hasSelectedLabelText";
+import { hasSelectedLabelText } from "../../utils/hasSelectedLabelText";
 import { PROPERTY_PANEL_SECTIONS } from "../propertyPanelSections";
 import type {
 	PropertyPanelItem,

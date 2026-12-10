@@ -9,15 +9,15 @@ import {
 } from "@jiscribe/doc";
 
 import { textSlotEntry } from "./textSlotEntry";
+import type { StyleEntry } from "../StyleEntry";
 import { readRangeEdit } from "./utils/readRangeEdit";
-import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import { writeRichTextSlot } from "../../../states/objects/types/TextSlots";
-import type { TextDecorationToken } from "../../utils/textDecorationToken";
+import type { TextDecorationToken } from "./utils/textDecorationToken";
 import {
 	hasTextDecorationToken,
 	setTextDecorationToken,
-} from "../../utils/textDecorationToken";
-import type { StyleEntry } from "../StyleEntry";
+} from "./utils/textDecorationToken";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { writeRichTextSlot } from "../../../states/objects/types/TextSlots";
 
 /**
  * One decoration line — the underline or the strikethrough — put on or taken off

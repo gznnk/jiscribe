@@ -34,16 +34,15 @@ import type {
 	SnapFeedback,
 } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
-import { applyLabelPlacement } from "../../../utils/applyLabelPlacement";
-import { claimDrag } from "../../../utils/claimDrag";
 import { closeStencilPopups } from "../../../utils/closeStencilPopups";
 import { commitEditIfChanged } from "../../../utils/commitEdit";
 import { createCowObjects } from "../../../utils/cowObjects";
-import { writeDragFeedback } from "../../../utils/writeDragFeedback";
 import type {
 	CanvasEvent,
 	GestureHandler,
 } from "../../registry/GestureHandlerTypes";
+import { claimDrag } from "../../utils/claimDrag";
+import { applyLabelPlacement } from "../utils/applyLabelPlacement";
 import { isPerTargetInteraction } from "../utils/isPerTargetInteraction";
 import { selectPartByClick } from "../utils/selectPartByClick";
 import {
@@ -56,6 +55,7 @@ import {
 import { isSnapSuppressed } from "../utils/snap/isSnapSuppressed";
 import { snapLabelOffsetToLine } from "../utils/snapLabelOffsetToLine";
 import { snapLabelPositionToMidpoints } from "../utils/snapLabelPositionToMidpoints";
+import { writeDragFeedback } from "../utils/writeDragFeedback";
 
 type LabeledConnector = {
 	connector: ConnectorState;

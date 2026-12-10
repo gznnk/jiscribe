@@ -14,9 +14,9 @@ import {
 } from "../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
 import type { SelectionControlDefinition } from "../../../ui/controls/SelectionControlTypes";
-import { claimDrag } from "../../../utils/claimDrag";
 import { collectCowChangedKeys } from "../../../utils/cowObjects";
 import type { Gesture } from "../../recognizer/GestureRecognizerTypes";
+import { claimDrag } from "../../utils/claimDrag";
 import { handleGesture } from "../handleGesture";
 
 /**

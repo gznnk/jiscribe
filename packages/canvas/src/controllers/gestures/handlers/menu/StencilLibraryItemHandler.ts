@@ -5,15 +5,14 @@ import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { commitTextEditIfNeeded } from "../../../textEdit/commitTextEditIfNeeded";
 import type { Stencil } from "../../../ui/objects/Stencil";
-import { claimDrag } from "../../../utils/claimDrag";
 import { closeStencilPopups } from "../../../utils/closeStencilPopups";
 import { EMPTY_SELECTION } from "../../../utils/emptySelection";
 import { NORMAL_MODE } from "../../../utils/normalMode";
-import { writeDragFeedback } from "../../../utils/writeDragFeedback";
 import type {
 	CanvasEvent,
 	GestureHandler,
 } from "../../registry/GestureHandlerTypes";
+import { claimDrag } from "../../utils/claimDrag";
 import { commitTextEditIntoDragSnapshot } from "../utils/commitTextEditIntoDragSnapshot";
 import { isPerTargetInteraction } from "../utils/isPerTargetInteraction";
 import {
@@ -22,6 +21,7 @@ import {
 	findSnap,
 } from "../utils/snap/findSnap";
 import { isSnapSuppressed } from "../utils/snap/isSnapSuppressed";
+import { writeDragFeedback } from "../utils/writeDragFeedback";
 
 /**
  * Extracts the preset ID from a targetAction.

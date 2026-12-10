@@ -15,9 +15,9 @@ import {
 	selectionValueOr,
 } from "../../../../../style/SelectionValue";
 import { CONNECTOR_STYLE_TABLE } from "../../../../../style/tables/connectorStyleTable";
-import { hasSelectedLabelText } from "../../../../../utils/hasSelectedLabelText";
 import { ColorPreviewIcon } from "../../../../icons/ColorPreviewIcon";
 import { useSelectionStyle } from "../../../SelectionStyleReaderContext";
+import { hasSelectedLabelText } from "../../../utils/hasSelectedLabelText";
 import { ObjectMenuColorPickerGrid } from "../../common/ObjectMenuColorPickerGrid/ObjectMenuColorPickerGrid";
 import { ObjectMenuDropdownPanel } from "../../common/ObjectMenuDropdownPanel";
 import { useSubmenuPosition } from "../../hooks/useSubmenuPosition";

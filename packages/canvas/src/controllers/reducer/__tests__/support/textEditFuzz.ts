@@ -16,6 +16,10 @@ import { toggleTextFormatCommandId } from "../../../commands/text/ToggleTextForm
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
 import { textSlotPartSelection } from "../../../selection/__tests__/support/textSlotPartSelection";
+import {
+	hasTextDecorationToken,
+	setTextDecorationToken,
+} from "../../../style/entries/utils/textDecorationToken";
 import { toStyleIntent } from "../../../style/intent/toStyleIntent";
 import type { CoreStyleIntent } from "../../../style/StyleIntent";
 import { styleIntentValue } from "../../../style/StyleIntent";
@@ -28,10 +32,6 @@ import {
 import { readSelectionStyle } from "../../../style/walk/readSelectionStyle";
 import { graftTextEditDraft } from "../../../textEdit/graftTextEditDraft";
 import { readTextEditDraft } from "../../../utils/readTextEditDraft";
-import {
-	hasTextDecorationToken,
-	setTextDecorationToken,
-} from "../../../utils/textDecorationToken";
 import type { CanvasAction } from "../../CanvasActions";
 import { createCanvasReducer } from "../../canvasReducer";
 
