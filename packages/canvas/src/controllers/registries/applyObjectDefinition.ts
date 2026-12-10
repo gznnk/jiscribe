@@ -159,6 +159,15 @@ const TEXT_BLOCK_TRANSFORM_HANDLES: ObjectTransformHandles = {
 };
 
 /**
+ * The handles a polygon or polyline puts on its frame: the rotation knob alone.
+ * Its vertex handles reshape it, and the knob turns the vertices, so a resize
+ * handle would only sit on top of them.
+ */
+const VERTEX_SHAPED_TRANSFORM_HANDLES: ObjectTransformHandles = {
+	resize: false,
+};
+
+/**
  * Data-only description of every built-in object type. `createCanvasRegistries`
  * applies a chosen subset of these to a fresh bundle, ahead of the plugins'.
  *
@@ -242,6 +251,7 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		// A closed outline needs three corners; the third-to-last vertex is where
 		// deletion stops.
 		partKinds: [createVertexPartKindDefinition<PolygonState>(3)],
+		transformHandles: VERTEX_SHAPED_TRANSFORM_HANDLES,
 		stencils: PolygonStencils,
 	}),
 
@@ -253,6 +263,7 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		behavior: createPolyBehavior<PolylineState>(),
 		// An open line needs the two ends it runs between.
 		partKinds: [createVertexPartKindDefinition<PolylineState>(2)],
+		transformHandles: VERTEX_SHAPED_TRANSFORM_HANDLES,
 		stencils: PolylineStencils,
 	}),
 

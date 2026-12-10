@@ -1,6 +1,7 @@
 import type { TransformedFrame } from "@jiscribe/geometry";
 import {
 	calcVectorAngleRad,
+	convertPointsToTransformedFrame,
 	isTransformedFrame,
 	normalizeAngleDeg,
 	radiansToDegrees,
@@ -9,7 +10,11 @@ import {
 
 import { updateSingleGroupBounds } from "./updateSingleGroupBounds";
 import type { GroupState } from "../../../../../../states/objects/primitives/group/GroupState";
+import type { PolygonState } from "../../../../../../states/objects/primitives/polygon/PolygonState";
+import type { PolylineState } from "../../../../../../states/objects/primitives/polyline/PolylineState";
+import { isVertexShapedState } from "../../../../../../states/objects/utils/isVertexShapedState";
 import { rotateChildren } from "../../../../../behaviors/base/GroupChildrenTransform";
+import { rotatePolyAboutCenter } from "../../../../../behaviors/base/PolyTransform";
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../../../registries/ICanvasRegistries";
 import { createCowObjects } from "../../../../../utils/cowObjects";
@@ -27,6 +32,10 @@ const snapAngleToStepDeg = (degrees: number): number =>
 
 /**
  * Handles dragging on the rotation anchor (rotation handle).
+ *
+ * A single polygon or polyline stores no angle: its vertices turn about the
+ * center of their start bounding box, and the turned frame goes to
+ * `drag.pointsFrame` for the knob to be drawn on.
  */
 export function handleRotationDrag(
 	state: CanvasControllerState,
@@ -41,6 +50,7 @@ export function handleRotationDrag(
 	// Determine the target frame (multiSelectGroup for multi-selection, the selected object for single selection)
 	let startFrame: TransformedFrame | null = null;
 	let selectedId: string | null = null;
+	let startVertexShaped: PolygonState | PolylineState | null = null;
 	const isMultiSelect = state.selection.objectIds.length > 1;
 
 	if (isMultiSelect) {
@@ -55,6 +65,9 @@ export function handleRotationDrag(
 		const startObject = dragStartSnapshot.objects[selectedId];
 		if (startObject && isTransformedFrame(startObject)) {
 			startFrame = startObject;
+		} else if (startObject && isVertexShapedState(startObject)) {
+			startFrame = convertPointsToTransformedFrame(startObject.points);
+			startVertexShaped = startObject;
 		}
 	}
 
@@ -125,6 +138,24 @@ export function handleRotationDrag(
 		// Single selection: rotate the selected object itself
 		if (!selectedId) {
 			return state;
+		}
+
+		if (startVertexShaped) {
+			// The start frame is axis-aligned, so the angle is the turn itself.
+			updatedObjects[selectedId] = rotatePolyAboutCenter(
+				startVertexShaped,
+				{ x: startFrame.cx, y: startFrame.cy },
+				newRotation,
+			);
+			const drag = state.drag;
+			return {
+				...state,
+				objects: updatedObjects,
+				drag:
+					drag?.kind === "transform"
+						? { ...drag, pointsFrame: { ...startFrame, rotation: newRotation } }
+						: drag,
+			};
 		}
 
 		const startObject = dragStartSnapshot.objects[selectedId];

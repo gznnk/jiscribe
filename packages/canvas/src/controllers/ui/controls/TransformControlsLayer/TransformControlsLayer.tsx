@@ -1,8 +1,13 @@
-import { isTransformedFrame } from "@jiscribe/geometry";
-import { memo } from "react";
+import {
+	convertPointsToTransformedFrame,
+	isTransformedFrame,
+} from "@jiscribe/geometry";
+import type { TransformedFrame } from "@jiscribe/geometry";
+import { memo, useMemo } from "react";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
+import { isVertexShapedState } from "../../../../states/objects/utils/isVertexShapedState";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
 import { collectOutlinedPartRegions } from "../../utils/collectOutlinedPartRegions";
@@ -24,12 +29,22 @@ type TransformControlsLayerProps = {
 	isTextEditing: boolean;
 	/** The drag changing the selection's geometry (readSelectionDragKind); null for none or any other drag */
 	selectionDragKind: SelectionDragKind | null;
+	/**
+	 * `drag.pointsFrame` while a transform drag carries one (a single polygon or
+	 * polyline being rotated), otherwise null
+	 */
+	rotatingPointsFrame: TransformedFrame | null;
+	/** Whether a vertex or a midpoint is being dragged (`drag.kind === "vertex"`) */
+	isVertexDragging: boolean;
 };
 
 /**
  * Renders TransformControls for objects with transform properties (Frame-based objects).
  * For single selection: shows the handles the object's type declares for that very
- * object, provided it has transform properties.
+ * object, provided it has transform properties or its vertices define it
+ * (isVertexShapedState). The latter is framed by its vertices' bounding box, or
+ * by the turned frame while it is being rotated, and shows nothing while one of
+ * its vertices is dragged.
  * For multiple selections: shows controls for the multiSelectGroup.
  */
 const TransformControlsLayerComponent: React.FC<
@@ -41,8 +56,29 @@ const TransformControlsLayerComponent: React.FC<
 	zoom = 1,
 	isTextEditing,
 	selectionDragKind,
+	rotatingPointsFrame,
+	isVertexDragging,
 }) => {
 	const registries = useCanvasRegistries();
+
+	const singleSelectedObject =
+		selection.objectIds.length === 1
+			? objects[selection.objectIds[0]]
+			: undefined;
+	const vertexShapedPoints =
+		singleSelectedObject &&
+		!isTransformedFrame(singleSelectedObject) &&
+		isVertexShapedState(singleSelectedObject)
+			? singleSelectedObject.points
+			: null;
+	// Same reference while the points are, since TransformControls is memoized on it
+	const pointsFrame = useMemo(
+		() =>
+			vertexShapedPoints
+				? convertPointsToTransformedFrame(vertexShapedPoints)
+				: null,
+		[vertexShapedPoints],
+	);
 
 	// Do not render controls while text editing
 	if (isTextEditing) {
@@ -73,7 +109,7 @@ const TransformControlsLayerComponent: React.FC<
 		return null;
 	}
 
-	// Single selection: render TransformControls if the object has transform properties
+	// Single selection: render TransformControls on the object's frame, or on its vertices' bounding box
 	if (selectedIds.length === 1) {
 		const selectedId = selectedIds[0];
 		const selectedObject = objects[selectedId];
@@ -82,8 +118,22 @@ const TransformControlsLayerComponent: React.FC<
 			return null;
 		}
 
+		let frame: TransformedFrame;
 		// Check if the object has transform properties (Frame with rotation, scaleX, scaleY)
-		if (!isTransformedFrame(selectedObject)) {
+		if (isTransformedFrame(selectedObject)) {
+			frame = selectedObject;
+		} else if (isVertexShapedState(selectedObject)) {
+			// Its bounding box changes on every frame of a vertex drag, so the knob
+			// would jump around.
+			if (isVertexDragging) {
+				return null;
+			}
+			const vertexShapedFrame = rotatingPointsFrame ?? pointsFrame;
+			if (!vertexShapedFrame) {
+				return null;
+			}
+			frame = vertexShapedFrame;
+		} else {
 			return null;
 		}
 
@@ -93,9 +143,7 @@ const TransformControlsLayerComponent: React.FC<
 			return null;
 		}
 
-		return (
-			<TransformControls frame={selectedObject} zoom={zoom} handles={handles} />
-		);
+		return <TransformControls frame={frame} zoom={zoom} handles={handles} />;
 	}
 
 	// A mixed selection has no single declaration to follow, so the group frame keeps

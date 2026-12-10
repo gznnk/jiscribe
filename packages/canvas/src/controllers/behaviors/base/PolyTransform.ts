@@ -1,4 +1,5 @@
 import { calcRotatedPoint, degreesToRadians } from "@jiscribe/geometry";
+import type { Point } from "@jiscribe/geometry";
 
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import type { PolygonState } from "../../../states/objects/primitives/polygon/PolygonState";
@@ -64,6 +65,26 @@ export function transformPolyByGroup<T extends PolygonState | PolylineState>(
 }
 
 /**
+ * Rotates every vertex of a Poly-family shape (Polygon, Polyline) about `center`
+ * (world coordinates) by `rotationDeltaDeg` degrees, clockwise on screen.
+ */
+export function rotatePolyAboutCenter<T extends PolygonState | PolylineState>(
+	poly: T,
+	center: Point,
+	rotationDeltaDeg: number,
+): T {
+	const rotationDeltaRad = degreesToRadians(rotationDeltaDeg);
+	const rotatedPoints = poly.points.map((point) =>
+		calcRotatedPoint(point.x, point.y, center.x, center.y, rotationDeltaRad),
+	);
+
+	return {
+		...poly,
+		points: rotatedPoints,
+	};
+}
+
+/**
  * Group rotation handling for Poly-family shapes (Polygon, Polyline).
  * Rotates each vertex around the group's center.
  *
@@ -77,21 +98,9 @@ export function rotatePolyByGroup<T extends PolygonState | PolylineState>(
 	rotationRootGroup: GroupState,
 	endGroupRotation: number,
 ): T {
-	const rotationDelta = endGroupRotation - rotationRootGroup.rotation;
-
-	// Rotate each vertex around the rotation center
-	const rotatedPoints = poly.points.map((point) =>
-		calcRotatedPoint(
-			point.x,
-			point.y,
-			rotationRootGroup.cx,
-			rotationRootGroup.cy,
-			degreesToRadians(rotationDelta),
-		),
+	return rotatePolyAboutCenter(
+		poly,
+		{ x: rotationRootGroup.cx, y: rotationRootGroup.cy },
+		endGroupRotation - rotationRootGroup.rotation,
 	);
-
-	return {
-		...poly,
-		points: rotatedPoints,
-	};
 }

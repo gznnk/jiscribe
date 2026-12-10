@@ -48,16 +48,20 @@ describe("applyObjectDefinition: transformHandles", () => {
 		applyObjectDefinition(registries, "plain", buildFakeDefinition("plain"));
 
 		expect(registries.objectTransformHandles.get("plain")).toBeUndefined();
-		// Every built-in stays on the default (all handles) too.
-		for (const type of [
-			"rect",
-			"ellipse",
-			"polygon",
-			"polyline",
-			"svg",
-			"image",
-		]) {
+		// Every built-in framed by its box stays on the default (all handles) too.
+		for (const type of ["rect", "ellipse", "svg", "image"]) {
 			expect(registries.objectTransformHandles.get(type)).toBeUndefined();
 		}
+	});
+
+	it("gives a polygon and a polyline the rotation knob alone, as one shared object", () => {
+		const registries = createTestRegistries();
+		const polygonHandles = registries.objectTransformHandles.get("polygon");
+
+		expect(polygonHandles).toEqual({ resize: false });
+		// The same object every time, so the memoized frame holds.
+		expect(registries.objectTransformHandles.get("polyline")).toBe(
+			polygonHandles,
+		);
 	});
 });
