@@ -15,6 +15,7 @@ import type { ObjectVisualBoundsRegistry } from "../../rendering/objects/registr
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isConnectorState } from "../../states/objects/connector/ConnectorState";
 import { isGroupState } from "../../states/objects/primitives/group/GroupState";
+import { readPolyBoundsPoints } from "../../states/utils/readPolyBoundsPoints";
 
 /**
  * Widens a frame's geometry box by what the type draws outside it, mapping the
@@ -99,7 +100,8 @@ export function calcObjectBoundingBox(
 	}
 
 	if (isPoly(obj)) {
-		const pointsBox = calcPolyBoundingBox(obj.points);
+		// A curve bulging past its vertices is inside the box (readPolyBoundsPoints).
+		const pointsBox = calcPolyBoundingBox(readPolyBoundsPoints(obj));
 		return pointsBox && visualExtentRegistries
 			? unionArrowHeadsBoundingBox(
 					pointsBox,

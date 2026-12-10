@@ -1,5 +1,5 @@
 import { isPoly } from "@jiscribe/doc";
-import type { Point } from "@jiscribe/geometry";
+import { isCurvedPolySegment, type Point } from "@jiscribe/geometry";
 
 import type {
 	CanvasControllerState,
@@ -19,6 +19,16 @@ import {
 } from "../../utils/snap/findSnap";
 import { isSnapSuppressed } from "../../utils/snap/isSnapSuppressed";
 
+/** Whether segment `segmentIndex` (the closing one included) of `points` is curved. */
+const isInsertSegmentCurved = (
+	points: readonly Point[],
+	segmentIndex: number,
+): boolean =>
+	isCurvedPolySegment(
+		points[segmentIndex],
+		points[(segmentIndex + 1) % points.length],
+	);
+
 /**
  * Handles vertex-insert control operations (adding a vertex to a segment).
  *
@@ -26,7 +36,9 @@ import { isSnapSuppressed } from "../../utils/snap/isSnapSuppressed";
  * Example: data-action="vertex-insert:0" (the segment between points[0] and points[1])
  *
  * Behavior:
- * - dragStart: add a new vertex to the specified segment
+ * - dragStart: add a new vertex to the specified segment; a curved segment
+ *   (isCurvedPolySegment) takes none, its handle not being drawn
+ *   (calcVertexInsertHandles), and the whole drag then does nothing
  * - drag: move the newly added vertex
  * - dragEnd: commit the final position
  */
@@ -93,6 +105,9 @@ export class VertexInsertHandler extends ControlStrategy {
 		}
 
 		if (segmentIndex < 0 || segmentIndex >= currentObject.points.length) {
+			return state;
+		}
+		if (isInsertSegmentCurved(currentObject.points, segmentIndex)) {
 			return state;
 		}
 
@@ -167,6 +182,11 @@ export class VertexInsertHandler extends ControlStrategy {
 		// Prevent writing to an out-of-range vertex index
 		// (always in range if a vertex was inserted on dragStart)
 		if (newVertexIndex >= startObject.points.length) {
+			return state;
+		}
+		// Still curved here means the drag start inserted nothing, and the vertex
+		// at newVertexIndex is one the shape already had.
+		if (isInsertSegmentCurved(startObject.points, segmentIndex)) {
 			return state;
 		}
 

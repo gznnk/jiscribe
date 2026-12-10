@@ -1,6 +1,10 @@
 import type { ObjectDoc, ObjectFeatures } from "@jiscribe/doc";
-import { roundDocPoints, collectStyleKeys } from "@jiscribe/doc";
-import type { Point } from "@jiscribe/geometry";
+import {
+	roundDocPoints,
+	roundDocPolyVertices,
+	collectStyleKeys,
+} from "@jiscribe/doc";
+import type { PolyVertex } from "@jiscribe/geometry";
 
 import type { ObjectMapperType } from "./MapperTypes";
 import { ObjectMapper } from "./ObjectMapper";
@@ -51,6 +55,10 @@ export const createPolyMapper = <
 	extraKeys: readonly string[] = [],
 ): ObjectMapperType<TDoc, TState> => {
 	const passthroughKeys = [...collectStyleKeys(features), ...extraKeys];
+	// A type declaring `curve` keeps each vertex's handles, a zero offset
+	// included, so a doc that wrote one round-trips spelled the same.
+	const roundPoints =
+		features.curve === true ? roundDocPolyVertices : roundDocPoints;
 
 	return {
 		toState: (doc) =>
@@ -65,7 +73,7 @@ export const createPolyMapper = <
 			}) as unknown as TState,
 
 		toDoc: (state) => {
-			const points = (state as unknown as { points: Point[] }).points;
+			const points = (state as unknown as { points: PolyVertex[] }).points;
 			return {
 				...ObjectMapper.toDoc(state),
 				...pick(state as unknown as Record<string, unknown>, passthroughKeys),
@@ -78,7 +86,7 @@ export const createPolyMapper = <
 				// change (canvasToStateReusing) and trigger a needless external sync.
 				// Polygon / polyline are unaffected: their validators require ≥ 3 / ≥ 2
 				// points, so a valid state never reaches this with an empty array.
-				...(points.length > 0 ? { points: roundDocPoints(points) } : {}),
+				...(points.length > 0 ? { points: roundPoints(points) } : {}),
 			} as unknown as TDoc;
 		},
 	};

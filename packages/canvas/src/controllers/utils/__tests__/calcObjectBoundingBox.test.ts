@@ -1,3 +1,4 @@
+import type { PolyVertex } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
@@ -34,8 +35,10 @@ const group = (id: string, childIds: string[]): GroupState =>
 
 const poly = (
 	id: string,
-	points: Array<{ x: number; y: number }>,
-): ObjectState => ({ id, type: "polyline", points }) as unknown as ObjectState;
+	points: Array<PolyVertex>,
+	features?: Record<string, unknown>,
+): ObjectState =>
+	({ id, type: "polyline", points, features }) as unknown as ObjectState;
 
 /**
  * Stands in for a type that draws outside its geometry box (an actor's label):
@@ -104,6 +107,38 @@ describe("calcObjectBoundingBox", () => {
 				right: 50,
 				bottom: 80,
 			});
+		});
+
+		it("takes in a curve bulging past the vertices, within 0.1 of its extreme", () => {
+			// Peaks at y = -60: 3/4 of the handles' common height.
+			const obj = poly("pl", [
+				{ x: 0, y: 0, handleOut: { x: 0, y: -80 } },
+				{ x: 100, y: 0, handleIn: { x: 0, y: -80 } },
+			]);
+			const box = calcObjectBoundingBox(obj, { pl: obj });
+			expect(box?.top).toBeGreaterThanOrEqual(-60);
+			expect(box?.top).toBeLessThan(-59.9);
+			expect(box).toMatchObject({ left: 0, right: 100, bottom: 0 });
+		});
+
+		it("takes in a polygon's curved closing segment, which a polyline does not draw", () => {
+			const points = [
+				{ x: 0, y: 0, handleIn: { x: -80, y: 0 } },
+				{ x: 100, y: 0 },
+				{ x: 100, y: 100 },
+				{ x: 0, y: 100, handleOut: { x: -80, y: 0 } },
+			];
+			const polygon = poly("pg", points, {
+				type: "polygon",
+				geometry: "poly",
+				fill: true,
+				curve: true,
+			});
+			const polyline = poly("pl", points);
+			expect(
+				calcObjectBoundingBox(polygon, { pg: polygon })?.left,
+			).toBeLessThan(-59.9);
+			expect(calcObjectBoundingBox(polyline, { pl: polyline })?.left).toBe(0);
 		});
 
 		it("returns null for a polyline with empty points", () => {

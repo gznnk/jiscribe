@@ -13,6 +13,15 @@ how it is registered. The canvas it draws on — the shapes, the styles, what a
 [engine's changelog](https://github.com/gznnk/jiscribe/blob/main/CHANGELOG.md)
 covers that.
 
+## [Unreleased]
+
+### Added
+
+- **`add_objects` and `set_points_many` take curve handles.** A vertex of a
+  polygon's or a polyline's `points` may carry `handleIn` / `handleOut`, offsets
+  from the vertex that bend the segment beside it into a cubic Bézier. Handles
+  on a connector's points are refused.
+
 ## [0.13.0] - 2026-12-08
 
 ### Security

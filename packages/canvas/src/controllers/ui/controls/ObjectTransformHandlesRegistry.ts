@@ -12,7 +12,7 @@ import type { ObjectState } from "../../../states/objects/base/ObjectState";
  * false). A type whose size is derived from its own content turns `resize` off
  * so the handles cannot contradict the derivation — or keeps the handles and has
  * its resizer read the dragged axes from `ObjectContentResizeContext.resizedAxes`.
- * A poly type framed by its vertices' bounding box (a polygon, a polyline) has
+ * A poly type framed by its outline's bounding box (a polygon, a polyline) has
  * no resize path at all, so it turns `resize` off.
  */
 export type ObjectTransformHandles = {

@@ -35,9 +35,15 @@ const checkTextVerticalBasisFeature = (
 
 /**
  * Refuses a type declaring `features.curve` whose geometry is not `"poly"`: the
- * handles bend the segments between vertices, which no other geometry has.
+ * handles bend the segments between vertices, which no other geometry has. Run
+ * by resolveDocDefinitions and by the canvas's own registration
+ * (applyObjectDefinition), which does not pass through it.
+ *
+ * @param type - The type the definition is registered under, named in the error
+ * @param definition - The definition; only `features.curve` and `features.geometry` are read
+ * @throws When a type of another geometry declares `curve`
  */
-const checkCurveFeature = (
+export const checkCurveFeature = (
 	type: string,
 	definition: ObjectDocDefinition,
 ): void => {

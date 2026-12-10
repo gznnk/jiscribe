@@ -507,7 +507,10 @@ export type { ArrowExtent } from "./rules/arrow/arrowHeadDimensions";
 // ---------------------------------------------------------------------------
 export { calcEllipseTextRegion } from "./definitions/builtin/ellipse/calcEllipseTextRegion";
 export { checkPluginObjectDefinition } from "./definitions/checkPluginObjectDefinition";
-export { resolveDocDefinitions } from "./definitions/resolveDocDefinitions";
+export {
+	checkCurveFeature,
+	resolveDocDefinitions,
+} from "./definitions/resolveDocDefinitions";
 export type { ArrowStyleDoc } from "./model/objects/base/ArrowStyleDoc";
 export { DEFAULT_ARROW } from "./model/objects/base/ArrowStyleDoc";
 export type { FillStyleDoc } from "./model/objects/base/FillStyleDoc";

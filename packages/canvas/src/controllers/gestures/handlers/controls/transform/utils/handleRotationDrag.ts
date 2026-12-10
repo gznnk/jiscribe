@@ -13,6 +13,7 @@ import {
 import { updateSingleGroupBounds } from "./updateSingleGroupBounds";
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../../../states/objects/primitives/group/GroupState";
+import { readPolyBoundsPoints } from "../../../../../../states/utils/readPolyBoundsPoints";
 import { rotateChildren } from "../../../../../behaviors/base/GroupChildrenTransform";
 import { rotatePolyAboutCenter } from "../../../../../behaviors/base/PolyTransform";
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
@@ -33,8 +34,9 @@ const snapAngleToStepDeg = (degrees: number): number =>
 /**
  * Handles dragging on the rotation anchor (rotation handle).
  *
- * A single polygon or polyline stores no angle: its vertices turn about the
- * center of their start bounding box, and the turned frame goes to
+ * A single polygon or polyline stores no angle: its vertices and their handles
+ * turn about the center of its outline's start bounding box (curves included,
+ * readPolyBoundsPoints), and the turned frame goes to
  * `drag.pointsFrame` for the knob to be drawn on.
  */
 export function handleRotationDrag(
@@ -70,7 +72,9 @@ export function handleRotationDrag(
 			isPoly(startObject) &&
 			startObject.type !== "connector"
 		) {
-			startFrame = convertPointsToTransformedFrame(startObject.points);
+			startFrame = convertPointsToTransformedFrame([
+				...readPolyBoundsPoints(startObject),
+			]);
 			startPoly = startObject;
 		}
 	}

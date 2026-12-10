@@ -26,6 +26,17 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   one shows the knob beside its vertex handles, with no resize handles. The
   shape keeps no angle: turning it moves its vertices, and once released its
   frame is upright around them again.
+- **`.jis`: a polygon or a polyline can curve.** A vertex in `points` may carry
+  `handleIn` / `handleOut`, offsets from the vertex that make the segment to
+  its neighbour a cubic Bézier; a polygon's closing segment takes the last
+  vertex's `handleOut` and the first vertex's `handleIn`. The canvas draws such
+  a shape as a path, measures its box and its hit area by the curve, aims an
+  arrowhead along the curve's tangent, and keeps the handles through a move, a
+  rotation, a group resize, a vertex drag, copy and paste. The handles cannot
+  be grabbed yet, and a curved segment offers no handle for inserting a
+  vertex. `add_objects` and `set_points_many` (MCP, and `jiscribe op`) take
+  them. A connector's waypoints stay plain points, and a plugin's type cannot
+  declare the new `features.curve`.
 
 ### Changed
 

@@ -49,6 +49,24 @@ describe("createPolyStateValidator id / type / points", () => {
 	});
 });
 
+describe("createPolyStateValidator curve handles", () => {
+	const curvedPoints = [
+		{ x: 0, y: 0, handleOut: { x: 10, y: -10 } },
+		{ x: 50, y: 0 },
+		{ x: 25, y: 40 },
+	];
+
+	it("takes vertices with handles where features.curve is declared", () => {
+		const isValid = createPolyStateValidator(features({ curve: true }), 3);
+		expect(isValid({ ...validPoly, points: curvedPoints })).toBe(true);
+	});
+
+	it("refuses them where it is not", () => {
+		const isValid = createPolyStateValidator(features(), 3);
+		expect(isValid({ ...validPoly, points: curvedPoints })).toBe(false);
+	});
+});
+
 describe("createPolyStateValidator feature gating", () => {
 	/** One malformed value per optional group, all present at once. */
 	const brokenStyles = {

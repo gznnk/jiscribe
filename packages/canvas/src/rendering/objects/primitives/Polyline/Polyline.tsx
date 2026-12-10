@@ -5,16 +5,27 @@ import {
 	calcArrowLineEndWedge,
 	calcArrowOutlineWidth,
 } from "@jiscribe/doc";
+import { hasPolyCurve } from "@jiscribe/geometry";
 import type React from "react";
 import { memo } from "react";
 
-import { PolylineElement, PolylineHitArea } from "./PolylineStyled";
+import {
+	PolylineElement,
+	PolylineHitArea,
+	PolylinePathElement,
+	PolylinePathHitArea,
+} from "./PolylineStyled";
 import type { PolylineState } from "../../../../states/objects/primitives/polyline/PolylineState";
 import { Arrow } from "../../arrow";
 import { useObjectShapeStyleDefaultsRegistry } from "../../registry/ObjectShapeStyleDefaultsRegistryContext";
 import { formatPolygonPoints } from "../../utils/formatPolygonPoints";
 import { getStrokeDasharray } from "../../utils/getStrokeDasharray";
 import { insetPolylineEnds } from "../../utils/insetPolylineEnds";
+import {
+	buildPolyPathSegments,
+	formatPolyPathSegments,
+	insetPolyPathSegmentEnds,
+} from "../../utils/polyPathSegments";
 import { resolveAutoColor } from "../../utils/resolveAutoColor";
 
 type PolylineProps = PolylineState;
@@ -31,7 +42,6 @@ const PolylineComponent: React.FC<PolylineProps> = ({
 	endArrow,
 	arrowScale,
 }) => {
-	const pointsAttr = formatPolygonPoints(points);
 	const shapeStyle = useObjectShapeStyleDefaultsRegistry().resolveShapeStyle(
 		type,
 		{ stroke, strokeWidth, strokeDashType, strokeOpacity, arrowScale },
@@ -46,15 +56,66 @@ const PolylineComponent: React.FC<PolylineProps> = ({
 	// collapsed path; where it is null (too short to aim a head on) the line
 	// keeps the stored points and no head is drawn.
 	const arrowPath = resolveArrowHeadPath(points);
+	const linePath = arrowPath ?? points;
 	// Stop the line where the head needs it (calcArrowLineInset) so it does not
 	// show through a hollow head or past a thinned one. The arrow itself is drawn
 	// at the path's endpoint (tip), so the visible endpoint position is unchanged.
-	const linePoints = insetPolylineEnds(
-		arrowPath ?? points,
-		calcArrowLineInset(startArrow, resolvedStrokeWidth, shapeStyle.arrowScale),
-		calcArrowLineInset(endArrow, resolvedStrokeWidth, shapeStyle.arrowScale),
+	const startInset = calcArrowLineInset(
+		startArrow,
+		resolvedStrokeWidth,
+		shapeStyle.arrowScale,
 	);
-	const linePointsAttr = formatPolygonPoints(linePoints);
+	const endInset = calcArrowLineInset(
+		endArrow,
+		resolvedStrokeWidth,
+		shapeStyle.arrowScale,
+	);
+	const lineStyleProps = {
+		strokeColor,
+		strokeAlpha: shapeStyle.strokeOpacity,
+		strokeWidth: resolvedStrokeWidth,
+		strokeDasharray: getStrokeDasharray(
+			shapeStyle.strokeDashType,
+			resolvedStrokeWidth,
+		),
+	};
+	// A polyline with no curve keeps its `<polyline>` elements, which the e2e
+	// suites read; a curved one draws both as paths.
+	const isCurved = hasPolyCurve(points, false);
+	const line = isCurved ? (
+		<>
+			<PolylinePathHitArea
+				data-kind="object"
+				data-id={id}
+				d={formatPolyPathSegments(buildPolyPathSegments(points, false), false)}
+			/>
+			<PolylinePathElement
+				d={formatPolyPathSegments(
+					insetPolyPathSegmentEnds(
+						buildPolyPathSegments(linePath, false),
+						startInset,
+						endInset,
+					),
+					false,
+				)}
+				{...lineStyleProps}
+			/>
+		</>
+	) : (
+		<>
+			<PolylineHitArea
+				data-kind="object"
+				data-id={id}
+				points={formatPolygonPoints(points)}
+			/>
+			<PolylineElement
+				points={formatPolygonPoints(
+					insetPolylineEnds(linePath, startInset, endInset),
+				)}
+				{...lineStyleProps}
+			/>
+		</>
+	);
 	const arrowHeads =
 		arrowPath === null
 			? null
@@ -66,17 +127,7 @@ const PolylineComponent: React.FC<PolylineProps> = ({
 
 	return (
 		<>
-			<PolylineHitArea data-kind="object" data-id={id} points={pointsAttr} />
-			<PolylineElement
-				points={linePointsAttr}
-				strokeColor={strokeColor}
-				strokeAlpha={shapeStyle.strokeOpacity}
-				strokeWidth={resolvedStrokeWidth}
-				strokeDasharray={getStrokeDasharray(
-					shapeStyle.strokeDashType,
-					resolvedStrokeWidth,
-				)}
-			/>
+			{line}
 			{startArrow && startArrow !== "None" && arrowHeads && (
 				<Arrow
 					type={startArrow}

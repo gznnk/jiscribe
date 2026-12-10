@@ -25,6 +25,7 @@ import { readCachedObjectOutline } from "../../rendering/objects/connector/geome
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isConnectorState } from "../../states/objects/connector/ConnectorState";
 import { isGroupState } from "../../states/objects/primitives/group/GroupState";
+import { readPolyBoundsPoints } from "../../states/utils/readPolyBoundsPoints";
 
 /** Extra reach (world px) a line-like shape is hit from, beyond half its stroke. */
 export const DEFAULT_HIT_TOLERANCE = 4;
@@ -126,11 +127,11 @@ export const isPointOnObject = (
 	// carries points of its own) is already resolved above.
 	if (isPoly(object)) {
 		const isClosed = object.features?.fill === true;
-		const path = isClosed
-			? [...object.points, object.points[0]]
-			: object.points;
+		// A curved outline is tested flattened, well within the reach a hit allows.
+		const outline = readPolyBoundsPoints(object);
+		const path = isClosed ? [...outline, outline[0]] : outline;
 		return (
-			(isClosed && isPointInPolygon(point, object.points)) ||
+			(isClosed && isPointInPolygon(point, outline)) ||
 			isPointNearPath(point, path, resolveLineReach(object, tolerance))
 		);
 	}

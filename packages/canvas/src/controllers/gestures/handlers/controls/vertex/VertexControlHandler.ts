@@ -1,5 +1,5 @@
 import { isPoly } from "@jiscribe/doc";
-import type { Point } from "@jiscribe/geometry";
+import { mapPolyVertex, type Point } from "@jiscribe/geometry";
 
 import { VERTEX_PART_KIND } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import { parsePartAddress } from "../../../../../rendering/objects/utils/partAddress";
@@ -192,9 +192,13 @@ export class VertexControlHandler extends ControlStrategy {
 		// Compute the new vertex position
 		const newPosition: Point = { x: cursorX, y: cursorY };
 
-		// Update the vertex position
+		// Update the vertex position; its handles are offsets and travel with it
 		const newPoints = [...startObject.points];
-		newPoints[vertexIndex] = newPosition;
+		newPoints[vertexIndex] = mapPolyVertex(
+			startPoint,
+			() => newPosition,
+			(offset) => offset,
+		);
 
 		const updatedObject = {
 			...startObject,

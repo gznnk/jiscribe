@@ -1,3 +1,4 @@
+import type { PolyVertex } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../../../../states/objects/base/ObjectState";
@@ -206,7 +207,7 @@ describe("handleRotationDrag", () => {
 	describe("single selection (polygon / polyline)", () => {
 		const makePoly = (
 			type: "polygon" | "polyline",
-			points: { x: number; y: number }[],
+			points: PolyVertex[],
 		): ObjectState => ({ id: "poly", type, points }) as unknown as ObjectState;
 
 		// Bounding box 100x50 centered at (50, 25), so cursorForRotation applies
@@ -219,7 +220,7 @@ describe("handleRotationDrag", () => {
 		const pointsOf = (state: CanvasControllerState) =>
 			(
 				state.objects["poly"] as unknown as {
-					points: { x: number; y: number }[];
+					points: PolyVertex[];
 				}
 			).points;
 
@@ -272,6 +273,35 @@ describe("handleRotationDrag", () => {
 				scaleX: 1,
 				scaleY: 1,
 			});
+		});
+
+		it("turns a curved poly about its curve's box, turning its handles with it", () => {
+			// Peaks at y = -10 (3/4 of 80 above y = 50): the box is about
+			// x 0..100, y -10..50, its center about (50, 20).
+			const state = makeState(
+				{
+					poly: makePoly("polyline", [
+						{ x: 0, y: 50, handleOut: { x: 0, y: -80 } },
+						{ x: 100, y: 50, handleIn: { x: 0, y: -80 } },
+					]),
+				},
+				["poly"],
+				null,
+				"transform",
+			);
+			const next = handleRotationDrag(
+				state,
+				makeDragEvent({ x: 200, y: 200 }),
+				registries,
+			);
+
+			const frame = pointsFrameOf(next);
+			expect(frame?.cy).toBeCloseTo(20, 0);
+			expect(frame?.height).toBeCloseTo(60, 0);
+			const [start] = pointsOf(next);
+			const turnedRadians = ((frame?.rotation ?? 0) * Math.PI) / 180;
+			expect(start.handleOut?.x).toBeCloseTo(80 * Math.sin(turnedRadians));
+			expect(start.handleOut?.y).toBeCloseTo(-80 * Math.cos(turnedRadians));
 		});
 
 		it("snaps to 15-degree steps while Shift is held", () => {

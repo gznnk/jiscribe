@@ -1,4 +1,4 @@
-import type { ObjectFeatures, Poly } from "@jiscribe/doc";
+import type { CurvedPoly, ObjectFeatures, Poly } from "@jiscribe/doc";
 import type { Frame } from "@jiscribe/geometry";
 import type { Brand, Prettify } from "@jiscribe/utility-types";
 
@@ -16,24 +16,25 @@ import type { TransformState } from "../base/TransformState";
  *
  * - `none`: No geometry properties
  * - `rect`/`ellipse`: Frame (keyPoints are stored in DragStartSnapshot.keyPoints)
- * - `poly`: Poly (points array)
+ * - `poly`: Poly (points array); CurvedPoly, whose vertices may carry handles,
+ *   for a type declaring `features.curve`
  * - `point`: Frame, its size derived from the content the doc does not store
  *
  * Written as a lookup keyed by GeometryType rather than a conditional chain: a
  * geometry added to GeometryType and not here makes the indexed access below
  * fail to compile, where a chain would have let it fall through to `none`.
  */
-type GeometryStateByType = {
+type GeometryStateByType<T extends ObjectFeatures> = {
 	none: object;
 	rect: Frame;
 	ellipse: Frame;
-	poly: Poly;
+	poly: T["curve"] extends true ? CurvedPoly : Poly;
 	point: Frame;
 };
 
 /** Geometry fields of a state, picked by the type's declared geometry feature. */
 type GeometryState<T extends ObjectFeatures> =
-	GeometryStateByType[T["geometry"]];
+	GeometryStateByType<T>[T["geometry"]];
 
 /**
  * Generic type creator for object state types (runtime in-memory data).

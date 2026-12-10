@@ -22,7 +22,7 @@ import type { ObjectStateValidator } from "../../registry/ObjectStateValidatorRe
  * same descriptor keeps a feature added later from flowing through the mapper
  * while silently skipping state validation.
  *
- * Validates id/type, the points array, and transform/stroke/fill/text/radius/arrow
+ * Validates id/type, the points array (its handles by `features.curve`), and transform/stroke/fill/text/radius/arrow
  * according to the features. Shape-specific extra validation (a connector's
  * endpoints / label / routing) is passed via `isExtraValid`.
  *
@@ -48,7 +48,7 @@ export const createPolyStateValidator = (
 		const o = value as StateRecord;
 		return (
 			hasValidIdAndType(o, features.type) &&
-			isValidPolyState(o, minPoints) &&
+			isValidPolyState(o, minPoints, features.curve === true) &&
 			(!features.transform || isValidTransformState(o)) &&
 			(!features.stroke || isValidStrokeStyleState(o)) &&
 			(!features.fill || isValidFillStyleState(o)) &&

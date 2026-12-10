@@ -132,6 +132,47 @@ describe("VertexInsertHandler - handleDragEnd", () => {
 	});
 });
 
+describe("VertexInsertHandler - curved segments", () => {
+	const curvedPoints = [
+		{ x: 0, y: 0, handleOut: { x: 30, y: -40 } },
+		{ x: 100, y: 0 },
+		{ x: 200, y: 0, handleIn: { x: 0, y: 0 } },
+	] as Point[];
+
+	it("inserts nothing on a curved segment, and the drag after it moves nothing", () => {
+		const state = makeState(curvedPoints);
+		const afterStart = handler.handle(
+			state,
+			makeEvent("dragStart", { x: 50, y: -20 }, 0),
+		);
+		expect(afterStart).toBe(state);
+
+		const afterDrag = handler.handle(
+			afterStart,
+			makeEvent("drag", { x: 70, y: 30 }, 0),
+		);
+		expect(afterDrag).toBe(state);
+	});
+
+	it("inserts a plain vertex on a straight segment, the neighbours' handles kept", () => {
+		const afterStart = handler.handle(
+			makeState(curvedPoints),
+			makeEvent("dragStart", { x: 150, y: 0 }, 1),
+		);
+		const next = handler.handle(
+			afterStart,
+			makeEvent("dragEnd", { x: 150, y: 20 }, 1),
+		);
+
+		expect(pointsOf(next)).toEqual([
+			{ x: 0, y: 0, handleOut: { x: 30, y: -40 } },
+			{ x: 100, y: 0 },
+			{ x: 150, y: 20 },
+			{ x: 200, y: 0, handleIn: { x: 0, y: 0 } },
+		]);
+	});
+});
+
 describe("VertexInsertHandler - snapping against the edited poly", () => {
 	// bbox (0,0)-(100,60), center (50,30)
 	const polyPoints: Point[] = [

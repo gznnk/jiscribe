@@ -173,4 +173,89 @@ describe("Polyline arrowheads", () => {
 			root = null;
 		}
 	});
+
+	it("aims a head on a curved end along the tangent, not the chord", () => {
+		// The last segment arrives at (100,0) heading straight down (+y).
+		const container = renderPolyline({
+			points: [
+				{ x: 0, y: 0 },
+				{ x: 100, y: 0, handleIn: { x: 0, y: -50 } },
+			],
+			endArrow: "HollowTriangle",
+		});
+
+		const [a, b] = (
+			container
+				.querySelector('polygon[data-kind="object"]')
+				?.getAttribute("transform")
+				?.match(/-?[\d.e+-]+/g) ?? []
+		).map(Number);
+		expect(Math.atan2(b, a)).toBeCloseTo(Math.PI / 2, 9);
+	});
+});
+
+describe("Polyline curves", () => {
+	it("draws a curved polyline and its hit area as paths, the hit area carrying the object's data", () => {
+		const container = renderPolyline({
+			points: [
+				{ x: 0, y: 0, handleOut: { x: 30, y: -40 } },
+				{ x: 100, y: 0 },
+				{ x: 100, y: 50 },
+			],
+		});
+
+		expect(container.querySelector("polyline")).toBeNull();
+		const paths = [...container.querySelectorAll("path")];
+		expect(paths).toHaveLength(2);
+		const hitArea = paths.find((path) => path.hasAttribute("data-kind"));
+		expect(hitArea?.getAttribute("data-kind")).toBe("object");
+		expect(hitArea?.getAttribute("data-id")).toBe("line");
+		for (const path of paths) {
+			expect(path.getAttribute("d")).toBe(
+				"M 0,0 C 30,-40 100,0 100,0 L 100,50",
+			);
+		}
+	});
+
+	it("keeps the polyline elements where every handle is a zero offset or bends nothing", () => {
+		const container = renderPolyline({
+			points: [
+				{ x: 0, y: 0, handleIn: { x: 40, y: 40 } },
+				{ x: 100, y: 0, handleIn: { x: 0, y: 0 }, handleOut: { x: 9, y: 9 } },
+			],
+		});
+
+		expect(container.querySelector("path")).toBeNull();
+		expect(
+			container
+				.querySelector('polyline[data-kind="object"]')
+				?.getAttribute("points"),
+		).toBe("0,0 100,0");
+	});
+
+	it("stops a curved line short of its head, cut along the curve", () => {
+		const container = renderPolyline({
+			points: [
+				{ x: 0, y: 0, handleOut: { x: 0, y: -50 } },
+				{ x: 100, y: 0 },
+			],
+			startArrow: "HollowTriangle",
+			arrowScale: 0.5,
+		});
+
+		const drawnLine = [...container.querySelectorAll("path")].find(
+			(path) => !path.hasAttribute("data-kind"),
+		);
+		const [startX, startY] = (
+			drawnLine
+				?.getAttribute("d")
+				?.match(/^M (\S+),(\S+) C/)
+				?.slice(1) ?? []
+		).map(Number);
+		// The curve leaves (0,0) heading up (-y), so the cut lies above it, about
+		// ARROW_SIZE along the curve.
+		expect(startY).toBeLessThan(0);
+		expect(Math.hypot(startX, startY)).toBeGreaterThan(ARROW_SIZE * 0.9);
+		expect(Math.hypot(startX, startY)).toBeLessThanOrEqual(ARROW_SIZE);
+	});
 });

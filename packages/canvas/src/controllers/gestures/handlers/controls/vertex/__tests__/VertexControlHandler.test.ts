@@ -176,6 +176,25 @@ describe("VertexControlHandler - handleDragEnd", () => {
 		expect(vertexAt(state, 0)).toEqual({ x: 0, y: 0 });
 	});
 
+	it("moves the vertex with the handles it holds, as offsets", () => {
+		const state = makeDragState([
+			{ x: 0, y: 0, handleIn: { x: -5, y: 0 }, handleOut: { x: 20, y: 10 } },
+			{ x: 100, y: 0 },
+		] as Point[]);
+		const next = handler.handle(
+			state,
+			makeDragEvent({ x: 30, y: 12 }, false),
+			registries,
+		);
+
+		expect(vertexAt(next, 0)).toEqual({
+			x: 30,
+			y: 12,
+			handleIn: { x: -5, y: 0 },
+			handleOut: { x: 20, y: 10 },
+		});
+	});
+
 	it("commits the moved vertex once", () => {
 		const state = {
 			...makeDragState([

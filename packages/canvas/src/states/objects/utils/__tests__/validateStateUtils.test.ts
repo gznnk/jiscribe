@@ -337,15 +337,42 @@ describe("validateStateUtils", () => {
 			Array.from({ length: n }, (_v, i) => ({ x: i, y: i }));
 
 		it("points array meeting minPoints is true", () => {
-			expect(isValidPolyState({ points: pts(2) }, 2)).toBe(true);
-			expect(isValidPolyState({ points: pts(3) }, 3)).toBe(true);
+			expect(isValidPolyState({ points: pts(2) }, 2, false)).toBe(true);
+			expect(isValidPolyState({ points: pts(3) }, 3, false)).toBe(true);
 		});
 		it("below minPoints is false (thresholds polyline:2 / polygon:3)", () => {
-			expect(isValidPolyState({ points: pts(1) }, 2)).toBe(false);
-			expect(isValidPolyState({ points: pts(2) }, 3)).toBe(false);
+			expect(isValidPolyState({ points: pts(1) }, 2, false)).toBe(false);
+			expect(isValidPolyState({ points: pts(2) }, 3, false)).toBe(false);
 		});
 		it("no points is false", () => {
-			expect(isValidPolyState({}, 2)).toBe(false);
+			expect(isValidPolyState({}, 2, false)).toBe(false);
+		});
+		it("a curve type keeps vertices whose handles are finite offsets", () => {
+			const points = [
+				{ x: 0, y: 0, handleOut: { x: 10, y: 0 } },
+				{ x: 50, y: 0, handleIn: { x: 0, y: 0 } },
+			];
+			expect(isValidPolyState({ points }, 2, true)).toBe(true);
+		});
+		it("a curve type refuses a handle that is not a finite offset", () => {
+			const broken = (handleOut: unknown) => ({
+				points: [
+					{ x: 0, y: 0, handleOut },
+					{ x: 50, y: 0 },
+				],
+			});
+			expect(isValidPolyState(broken({ x: Number.NaN, y: 0 }), 2, true)).toBe(
+				false,
+			);
+			expect(isValidPolyState(broken({ x: 1 }), 2, true)).toBe(false);
+			expect(isValidPolyState(broken(null), 2, true)).toBe(false);
+		});
+		it("a type not declaring curve refuses a vertex holding a handle", () => {
+			const points = [{ x: 0, y: 0, handleIn: { x: 1, y: 1 } }];
+			expect(isValidPolyState({ points }, 0, false)).toBe(false);
+			expect(isValidPolyState({ points: [{ x: 0, y: 0 }] }, 0, false)).toBe(
+				true,
+			);
 		});
 	});
 

@@ -13,3 +13,17 @@ export const PolygonElement = styled.polygon<StrokePaintProps & FillPaintProps>`
 		outline: none;
 	}
 `;
+
+/** PolygonElement's paint and pointer handling on a `<path>`, for a polygon whose segments curve. */
+export const PolygonPathElement = styled.path<
+	StrokePaintProps & FillPaintProps
+>`
+	${strokePaint}
+	${fillPaint}
+	pointer-events: all;
+	cursor: grab;
+
+	&:focus {
+		outline: none;
+	}
+`;

@@ -7,6 +7,7 @@ import {
 import type { Point, Transform, TransformedFrame } from "@jiscribe/geometry";
 
 import { MIN_GROUP_DIMENSION } from "./groupDimensions";
+import { readPolyBoundsPoints } from "./readPolyBoundsPoints";
 import type { ObjectState } from "../objects/base/ObjectState";
 import type { GroupState } from "../objects/primitives/group/GroupState";
 
@@ -117,7 +118,7 @@ function calcClampedOrientedBounds(
 
 /**
  * Recursively collects all points of the children.
- * Frame-based shapes contribute corner points; Poly-based shapes contribute vertices.
+ * Frame-based shapes contribute corner points; Poly-based shapes contribute the points their extent is measured from (readPolyBoundsPoints).
  */
 function collectChildPoints(
 	objects: Record<string, ObjectState>,
@@ -149,8 +150,8 @@ function collectChildPoints(
 			// For objects with a TransformedFrame, add their corner points
 			points.push(...calcFrameCornerPoints(child));
 		} else if (isPoly(child)) {
-			// For Poly-based shapes, add the points array directly
-			points.push(...child.points);
+			// The vertices, or the outline flattened where a segment curves
+			points.push(...readPolyBoundsPoints(child));
 		}
 	}
 
