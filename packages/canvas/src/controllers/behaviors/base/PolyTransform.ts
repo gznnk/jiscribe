@@ -1,3 +1,4 @@
+import type { Poly } from "@jiscribe/doc";
 import { calcRotatedPoint, degreesToRadians } from "@jiscribe/geometry";
 import type { Point } from "@jiscribe/geometry";
 
@@ -68,7 +69,7 @@ export function transformPolyByGroup<T extends PolygonState | PolylineState>(
  * Rotates every vertex of a Poly-family shape (Polygon, Polyline) about `center`
  * (world coordinates) by `rotationDeltaDeg` degrees, clockwise on screen.
  */
-export function rotatePolyAboutCenter<T extends PolygonState | PolylineState>(
+export function rotatePolyAboutCenter<T extends Poly>(
 	poly: T,
 	center: Point,
 	rotationDeltaDeg: number,

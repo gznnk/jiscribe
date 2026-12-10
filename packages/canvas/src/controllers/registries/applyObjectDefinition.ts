@@ -163,7 +163,7 @@ const TEXT_BLOCK_TRANSFORM_HANDLES: ObjectTransformHandles = {
  * Its vertex handles reshape it, and the knob turns the vertices, so a resize
  * handle would only sit on top of them.
  */
-const VERTEX_SHAPED_TRANSFORM_HANDLES: ObjectTransformHandles = {
+const POLY_TRANSFORM_HANDLES: ObjectTransformHandles = {
 	resize: false,
 };
 
@@ -251,7 +251,7 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		// A closed outline needs three corners; the third-to-last vertex is where
 		// deletion stops.
 		partKinds: [createVertexPartKindDefinition<PolygonState>(3)],
-		transformHandles: VERTEX_SHAPED_TRANSFORM_HANDLES,
+		transformHandles: POLY_TRANSFORM_HANDLES,
 		stencils: PolygonStencils,
 	}),
 
@@ -263,7 +263,7 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		behavior: createPolyBehavior<PolylineState>(),
 		// An open line needs the two ends it runs between.
 		partKinds: [createVertexPartKindDefinition<PolylineState>(2)],
-		transformHandles: VERTEX_SHAPED_TRANSFORM_HANDLES,
+		transformHandles: POLY_TRANSFORM_HANDLES,
 		stencils: PolylineStencils,
 	}),
 

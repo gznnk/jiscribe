@@ -1,3 +1,4 @@
+import { isPoly } from "@jiscribe/doc";
 import {
 	convertPointsToTransformedFrame,
 	isTransformedFrame,
@@ -7,7 +8,6 @@ import { memo, useMemo } from "react";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
-import { isVertexShapedState } from "../../../../states/objects/utils/isVertexShapedState";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
 import { collectOutlinedPartRegions } from "../../utils/collectOutlinedPartRegions";
@@ -41,10 +41,10 @@ type TransformControlsLayerProps = {
 /**
  * Renders TransformControls for objects with transform properties (Frame-based objects).
  * For single selection: shows the handles the object's type declares for that very
- * object, provided it has transform properties or its vertices define it
- * (isVertexShapedState). The latter is framed by its vertices' bounding box, or
- * by the turned frame while it is being rotated, and shows nothing while one of
- * its vertices is dragged.
+ * object, provided it has transform properties or is a poly other than a
+ * connector. The latter is framed by its vertices' bounding box, or by the
+ * turned frame while it is being rotated, and shows nothing while one of its
+ * vertices is dragged.
  * For multiple selections: shows controls for the multiSelectGroup.
  */
 const TransformControlsLayerComponent: React.FC<
@@ -65,19 +65,17 @@ const TransformControlsLayerComponent: React.FC<
 		selection.objectIds.length === 1
 			? objects[selection.objectIds[0]]
 			: undefined;
-	const vertexShapedPoints =
+	const polyPoints =
 		singleSelectedObject &&
 		!isTransformedFrame(singleSelectedObject) &&
-		isVertexShapedState(singleSelectedObject)
+		isPoly(singleSelectedObject) &&
+		singleSelectedObject.type !== "connector"
 			? singleSelectedObject.points
 			: null;
 	// Same reference while the points are, since TransformControls is memoized on it
 	const pointsFrame = useMemo(
-		() =>
-			vertexShapedPoints
-				? convertPointsToTransformedFrame(vertexShapedPoints)
-				: null,
-		[vertexShapedPoints],
+		() => (polyPoints ? convertPointsToTransformedFrame(polyPoints) : null),
+		[polyPoints],
 	);
 
 	// Do not render controls while text editing
@@ -122,17 +120,17 @@ const TransformControlsLayerComponent: React.FC<
 		// Check if the object has transform properties (Frame with rotation, scaleX, scaleY)
 		if (isTransformedFrame(selectedObject)) {
 			frame = selectedObject;
-		} else if (isVertexShapedState(selectedObject)) {
+		} else if (polyPoints) {
 			// Its bounding box changes on every frame of a vertex drag, so the knob
 			// would jump around.
 			if (isVertexDragging) {
 				return null;
 			}
-			const vertexShapedFrame = rotatingPointsFrame ?? pointsFrame;
-			if (!vertexShapedFrame) {
+			const polyFrame = rotatingPointsFrame ?? pointsFrame;
+			if (!polyFrame) {
 				return null;
 			}
-			frame = vertexShapedFrame;
+			frame = polyFrame;
 		} else {
 			return null;
 		}

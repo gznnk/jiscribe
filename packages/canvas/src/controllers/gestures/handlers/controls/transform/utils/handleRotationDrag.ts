@@ -1,3 +1,5 @@
+import type { Poly } from "@jiscribe/doc";
+import { isPoly } from "@jiscribe/doc";
 import type { TransformedFrame } from "@jiscribe/geometry";
 import {
 	calcVectorAngleRad,
@@ -9,10 +11,8 @@ import {
 } from "@jiscribe/geometry";
 
 import { updateSingleGroupBounds } from "./updateSingleGroupBounds";
+import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../../../states/objects/primitives/group/GroupState";
-import type { PolygonState } from "../../../../../../states/objects/primitives/polygon/PolygonState";
-import type { PolylineState } from "../../../../../../states/objects/primitives/polyline/PolylineState";
-import { isVertexShapedState } from "../../../../../../states/objects/utils/isVertexShapedState";
 import { rotateChildren } from "../../../../../behaviors/base/GroupChildrenTransform";
 import { rotatePolyAboutCenter } from "../../../../../behaviors/base/PolyTransform";
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
@@ -50,7 +50,7 @@ export function handleRotationDrag(
 	// Determine the target frame (multiSelectGroup for multi-selection, the selected object for single selection)
 	let startFrame: TransformedFrame | null = null;
 	let selectedId: string | null = null;
-	let startVertexShaped: PolygonState | PolylineState | null = null;
+	let startPoly: (ObjectState & Poly) | null = null;
 	const isMultiSelect = state.selection.objectIds.length > 1;
 
 	if (isMultiSelect) {
@@ -65,9 +65,13 @@ export function handleRotationDrag(
 		const startObject = dragStartSnapshot.objects[selectedId];
 		if (startObject && isTransformedFrame(startObject)) {
 			startFrame = startObject;
-		} else if (startObject && isVertexShapedState(startObject)) {
+		} else if (
+			startObject &&
+			isPoly(startObject) &&
+			startObject.type !== "connector"
+		) {
 			startFrame = convertPointsToTransformedFrame(startObject.points);
-			startVertexShaped = startObject;
+			startPoly = startObject;
 		}
 	}
 
@@ -140,10 +144,10 @@ export function handleRotationDrag(
 			return state;
 		}
 
-		if (startVertexShaped) {
+		if (startPoly) {
 			// The start frame is axis-aligned, so the angle is the turn itself.
 			updatedObjects[selectedId] = rotatePolyAboutCenter(
-				startVertexShaped,
+				startPoly,
 				{ x: startFrame.cx, y: startFrame.cy },
 				newRotation,
 			);

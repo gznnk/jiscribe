@@ -1,7 +1,7 @@
+import type { Point } from "@jiscribe/geometry";
 import { memo } from "react";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
-import { isVertexShapedState } from "../../../../states/objects/utils/isVertexShapedState";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
 import { readSelectedVertexIndex } from "../../../selection/readers/readSelectedVertexIndex";
 import type { SelectionDragKind } from "../../utils/readSelectionDragKind";
@@ -22,8 +22,7 @@ type VertexControlsLayerProps = {
 };
 
 /**
- * Renders VertexControls for a polygon or polyline (isVertexShapedState) when
- * exactly one is selected.
+ * Renders VertexControls for Polyline objects when exactly one is selected.
  * This layer is responsible for showing vertex editing controls for poly-based shapes.
  *
  * Hidden while the shape is moved or transformed, the handles only trailing it;
@@ -52,8 +51,13 @@ const VertexControlsLayerComponent: React.FC<VertexControlsLayerProps> = ({
 		return null;
 	}
 
-	if (isVertexShapedState(selectedObject)) {
-		const points = selectedObject.points;
+	// Only render for Polyline or Polygon objects with points
+	if (
+		(selectedObject.type === "polyline" || selectedObject.type === "polygon") &&
+		"points" in selectedObject &&
+		Array.isArray(selectedObject.points)
+	) {
+		const points = selectedObject.points as Point[];
 		const isClosed = selectedObject.type === "polygon";
 		const selectedVertexIndex = readSelectedVertexIndex(selection, selectedId);
 		return (
