@@ -82,8 +82,10 @@ export type { BrowserOpenOptions } from "./host/openBrowser";
  *    - `open_canvas`: starts a viewer locally and opens it in a browser. From
  *      then on the same file is where the AI rewriting it and a person correcting
  *      it on screen work together. An image carrying its diagram opens too, and
- *      a person's edit redraws it. With `headless` it opens a window-less browser
- *      instead, so the AI gets its eye without anything appearing on screen
+ *      a person's edit redraws it; a missing one is created as a missing .jis
+ *      is, drawn by the host's drawer. With `headless` it opens a window-less
+ *      browser instead, so the AI gets its eye without anything appearing on
+ *      screen
  *    - `close_canvas`: closes that window and folds the server up too. A person
  *      closing the window ends up in the same place (the host is folded up once
  *      the last window is gone and none has come back within the grace period)
@@ -99,7 +101,9 @@ export type { BrowserOpenOptions } from "./host/openBrowser";
  *    - `export_image`: has the viewer draw the canvas on display to a PNG or SVG
  *      and writes it to a file under the workspace, for a person rather than the
  *      AI (which looks through capture_canvas). Run as group 3's round trip,
- *      under a longer timeout
+ *      under a longer timeout. An output named .jis.png / .jis.svg is instead
+ *      the saved file on display drawn by the drawer and written carrying its
+ *      diagram, as a document tool writes an image
  * 2. The ones `@jiscribe/ai-tools` declares that a document alone can answer
  *    (`registerDocTools`). Adding, moving, aligning, grouping, style, the colour
  *    of the canvas surface, declaring the view, naming the document or an object,
@@ -152,11 +156,11 @@ const pathArg = z
 		"Absolute path to the target: a canvas file (.jis), or a .jis.png / .jis.svg carrying its diagram, which a change redraws.",
 	);
 
-/** open_canvas's path, which takes an image only when it is there */
+/** open_canvas's path, which may name a file still to be created */
 const openCanvasPathArg = z
 	.string()
 	.describe(
-		"Absolute path to the file to open: a canvas file (.jis), or an existing .jis.png / .jis.svg carrying its diagram.",
+		"Absolute path to the file to open: a canvas file (.jis), or a .jis.png / .jis.svg carrying its diagram. A missing one is created as an empty canvas.",
 	);
 
 /** export_image's PNG scale when none is given, and the most it takes */
@@ -194,7 +198,7 @@ const DIAGNOSE_MEASURE_TIMEOUT_MS =
 const SERVER_INSTRUCTIONS = [
 	"Jiscribe draws diagrams as .jis files. The file on disk is the single source of truth: no canvas state is kept in the tools, so anything not written to a file does not exist.",
 	`Every document tool takes an absolute \`path\` naming its file: a canvas file (${CANVAS_FILE_EXTENSIONS.join(", ")}) or a .jis.png / .jis.svg image. There is no concept of a currently open document, and a tool that only reads does not write the file back.`,
-	"Editing an image redraws it in a browser (headless if no viewer is open), or fails leaving it untouched; `open_canvas` shows one, and a person's edits redraw it.",
+	"Editing an image redraws it in a browser (headless without a viewer), or fails leaving it untouched; `open_canvas` shows or creates one; a person's edits redraw it.",
 	"An image shape is the one path that is not absolute: its `src` is read relative to the diagram file's own directory and cannot leave it, so the image file has to be somewhere under that directory before you point at it.",
 	"`open_canvas` puts a file in a viewer: a window the user watches and can edit by hand, or a window-less one with `headless: true`. The tools for capture, image export, camera, selection and on-screen measurement have nothing to work with until a viewer is connected, so call it first; everything else works without one. When the user may be editing in the viewer, read `get_interaction_status` before you edit.",
 	"`diagnose_canvas` is the only validation entry point. Give it a path and it reports what is wrong with the file, from what would stop it opening to what a reader cannot see; run it before telling the user a diagram is finished.",
@@ -287,7 +291,7 @@ export function createJiscribeMcpServer(
 		{
 			description: [
 				"Open a .jis file, or a .jis.png / .jis.svg carrying its diagram, in a browser viewer served from a local web server in this process.",
-				"The editing tools write the file and the viewer follows within a moment; a person's edits in the viewer are written back to the file, an image being redrawn. A missing .jis is created as an empty canvas; a missing image is not.",
+				"The editing tools write the file and the viewer follows within a moment; a person's edits in the viewer are written back to the file, an image being redrawn. A missing file is created as an empty canvas, an image drawn in a browser (headless) first; when it cannot be drawn, nothing is created and the call fails.",
 				"Calling it again switches the viewer to another file; one outside the directory being served restarts the server there, and the viewer reconnects on its own.",
 				"Returns the viewer URL, worth passing on to the user.",
 			].join(" "),
@@ -503,7 +507,8 @@ export function createJiscribeMcpServer(
 			description: [
 				"Write the canvas on display in the viewer to an image file for a person: a PNG at the scale asked for, or an SVG.",
 				"Only its path and size come back; capture_canvas is for looking yourself.",
-				"No ids is the whole drawing fitted to its content; ids take those objects' extent with the document's margin. The .jis source is not embedded, so it does not reopen as a diagram.",
+				"No ids is the whole drawing fitted to its content; ids take those objects' extent with the document's margin. A plain .png / .svg carries no source, so it does not reopen as a diagram.",
+				"Named .jis.png / .jis.svg, it is instead the saved file on display (unsaved edits in the viewer not included) written as an image carrying its diagram, which open_canvas and the document tools can edit: whole, at the default scale, beside that file; scale, ids and isolate are refused.",
 				"It acts on the canvas in the viewer, not on a path: call open_canvas first (headless: true opens no window).",
 			].join(" "),
 			inputSchema: z
@@ -511,7 +516,7 @@ export function createJiscribeMcpServer(
 					output: z
 						.string()
 						.describe(
-							"Absolute path ending in .png or .svg (either case), which decides the format, in an existing directory under the one holding the .jis on display. A file there is replaced, but a .jis.png / .jis.svg is refused.",
+							"Absolute path ending in .png or .svg (either case), which decides the format, in an existing directory under the one holding the file on display; a .jis.png / .jis.svg goes in that directory itself and cannot be the file on display. A file there is replaced; a plain name leading to a .jis.png / .jis.svg is refused.",
 						),
 					scale: z
 						.number()
@@ -543,7 +548,7 @@ export function createJiscribeMcpServer(
 			const earlierCalls = runtime.waitForEarlierCalls();
 			return runTool(async () => {
 				await earlierCalls;
-				return await exportImageToFile(findHostWithCanvasOpen(runtime), args);
+				return await exportImageToFile(runtime, args);
 			});
 		},
 	);
@@ -916,16 +921,16 @@ function measureTextInShape(params: {
 
 /**
  * Runs export_image: checks the arguments and the output path, has the viewer
- * draw the image, and writes it.
+ * draw the image, and writes it. An output named as a diagram image is written
+ * by the runtime instead (exportCanvasAsImage).
  *
- * @param host The host open_canvas started; null when there is none, or it
- *   has nothing on display
+ * @param runtime The runtime whose host is read, before the first await
  * @param args The tool's arguments, as its schema let them through
  * @returns The result text: what was written and its size, or `error: ...`
  * @throws CanvasFileError when the output cannot be written
  */
 async function exportImageToFile(
-	host: CanvasHost | null,
+	runtime: JiscribeMcpRuntime,
 	args: {
 		output: string;
 		scale?: number;
@@ -938,8 +943,17 @@ async function exportImageToFile(
 	if (format === null) {
 		return `error: ${output} has to end in .png or .svg, which decides the format`;
 	}
-	if (isCanvasImageName(output)) {
-		return `error: ${output} is named as an editable diagram (.jis.${format}), which an export would overwrite without its source; name it plain .${format} instead`;
+	const isDiagramImage = isCanvasImageName(output);
+	if (isDiagramImage) {
+		const givenOptions = [
+			...(scale === undefined ? [] : ["scale"]),
+			...(ids === undefined ? [] : ["ids"]),
+			...(isolate === undefined ? [] : ["isolate"]),
+		];
+		if (givenOptions.length > 0) {
+			const pronoun = givenOptions.length === 1 ? "it" : "them";
+			return `error: ${givenOptions.join(", ")} cannot be used with a .jis.${format}: it is drawn whole at the default scale, so that its picture is the diagram it carries and an edit redraws it the same way; drop ${pronoun}, or name a plain .${format} to use ${pronoun}`;
+		}
 	}
 	if (format === "svg" && scale !== undefined) {
 		return "error: scale is for a PNG only; drop it for an .svg";
@@ -950,8 +964,17 @@ async function exportImageToFile(
 	if (!path.isAbsolute(output)) {
 		return `error: output has to be an absolute path: ${output}`;
 	}
+	const host = findHostWithCanvasOpen(runtime);
 	if (host === null) {
 		return "error: no canvas is open, so there is nothing on screen to export; call open_canvas first (headless: true opens no window)";
+	}
+	if (isDiagramImage) {
+		// Called before any await, so the runtime reads the host just found
+		const written = await runtime.exportCanvasAsImage(output);
+		const reply = `wrote ${written.writtenPath} (${written.format.toUpperCase()}, ${written.byteCount} bytes), carrying the diagram; open_canvas and the document tools can edit it`;
+		return written.placeholderNote === null
+			? reply
+			: `${reply}\n${written.placeholderNote}`;
 	}
 	// Checked before the viewer is asked so a refusal costs no render, and again
 	// below, since the directories may have changed while it drew

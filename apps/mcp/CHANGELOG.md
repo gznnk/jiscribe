@@ -26,15 +26,23 @@ covers that.
   viewer, which goes after five minutes without a draw. Where no browser can be
   started the call fails and the image is left as it was. An `image` shape
   that could not be drawn is drawn as a placeholder, and the reply says so.
-  A missing image is not created.
+  A missing image is created by `open_canvas`, as a missing `.jis` is.
 - **`open_canvas` shows a `.jis.png` / `.jis.svg`, and a person's edits in the
   viewer are saved into it.** The viewer shows the document the image carries;
   a save draws the image again in the same window-less Chromium (put up as the
   image is opened) and replaces it with the drawing and the document together,
   or, when it cannot be drawn, writes nothing and says why in the viewer's
-  error bar without sending it again. A missing image is refused as the
-  document tools refuse it, and one carrying no valid document as a broken
-  `.jis` is.
+  error bar without sending it again. A missing image is created carrying an
+  empty canvas, drawn in that Chromium; where it cannot be drawn nothing is
+  created and the call fails. One carrying no valid document is refused as a
+  broken `.jis` is.
+- **`export_image` writes a `.jis.png` / `.jis.svg`.** Named so, the output is
+  the file on display as last saved (edits still being saved in the viewer are
+  not in it), drawn in that window-less Chromium and written carrying its
+  diagram, so `open_canvas` and the document tools can edit it. It is drawn
+  whole at the default scale beside the file on display, and replaces what is
+  at the output; `scale`, `ids` and `isolate`, the file on display itself and
+  any other directory are refused. It used to refuse every such name.
 
 ### Changed
 

@@ -1,7 +1,8 @@
 // export_image writes what the viewer drew to a file the AI names, so the output
 // is held to the directory on display, and the viewer is asked only once the
 // output has passed. No browser is opened: a ws client stands in for the window
-// and answers with bytes of its own.
+// and answers with bytes of its own. An output named .jis.png / .jis.svg is
+// drawn by the drawer instead, which drawImageFile.test.ts covers.
 
 import {
 	mkdir,
@@ -311,25 +312,67 @@ describe("export_image", () => {
 		);
 	});
 
-	it.each([
-		["a .jpg", "out.jpg", /has to end in \.png or \.svg/],
-		["a .jis.png", "drawing.jis.png", /editable diagram.*plain \.png/],
-		["a .JIS.SVG", "drawing.JIS.SVG", /editable diagram.*plain \.svg/],
-	])(
-		"refuses %s before asking the viewer",
-		async (_label, fileName, expected) => {
-			const viewer = await openEmptyCanvas();
+	it("refuses a .jpg before asking the viewer", async () => {
+		const viewer = await openEmptyCanvas();
 
+		const result = await client.callTool("export_image", {
+			output: join(workspace.dirPath, "out.jpg"),
+		});
+
+		expect(result.text).toMatch(/^error: .*has to end in \.png or \.svg/);
+		expect(viewer.requestedOps).toEqual([]);
+		expect(await readdir(workspace.dirPath)).toEqual(["drawing.jis.json"]);
+	});
+
+	it.each([
+		["scale", "drawing.jis.png", { scale: 2 }, "scale", "png", "it"],
+		["ids", "drawing.JIS.SVG", { ids: ["r1"] }, "ids", "svg", "it"],
+		[
+			"ids and isolate",
+			"drawing.jis.png",
+			{ ids: ["r1"], isolate: false },
+			"ids, isolate",
+			"png",
+			"them",
+		],
+	])(
+		"refuses %s for a .jis.png / .jis.svg, before looking for a canvas",
+		async (_label, fileName, options, named, format, pronoun) => {
 			const result = await client.callTool("export_image", {
 				output: join(workspace.dirPath, fileName),
+				...options,
 			});
 
-			expect(result.text).toMatch(/^error: /);
-			expect(result.text).toMatch(expected);
-			expect(viewer.requestedOps).toEqual([]);
-			expect(await readdir(workspace.dirPath)).toEqual(["drawing.jis.json"]);
+			expect(result.text).toBe(
+				`error: ${named} cannot be used with a .jis.${format}: it is drawn whole at the default scale, so that its picture is the diagram it carries and an edit redraws it the same way; drop ${pronoun}, or name a plain .${format} to use ${pronoun}`,
+			);
+			expect(await readdir(workspace.dirPath)).toEqual([]);
 		},
 	);
+
+	it("leaves a .jis.png to the drawer, never asking the viewer", async () => {
+		const viewer = await openEmptyCanvas();
+		const exportCanvasAsImage = vi
+			.spyOn(runtime, "exportCanvasAsImage")
+			.mockResolvedValue({
+				writtenPath: "/written.jis.png",
+				format: "png",
+				byteCount: 7,
+				placeholderNote: null,
+			});
+
+		const result = await client.callTool("export_image", {
+			output: join(workspace.dirPath, "drawing.jis.png"),
+		});
+
+		expect(result.text).toBe(
+			"wrote /written.jis.png (PNG, 7 bytes), carrying the diagram; open_canvas and the document tools can edit it",
+		);
+		expect(exportCanvasAsImage).toHaveBeenCalledWith(
+			join(workspace.dirPath, "drawing.jis.png"),
+		);
+		expect(viewer.requestedOps).toEqual([]);
+	});
 
 	it("refuses scale on an SVG", async () => {
 		const viewer = await openEmptyCanvas();

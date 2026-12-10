@@ -71,8 +71,20 @@ they hold.
   (`shared/canvasHostProtocol.ts`, not an `AiHandleOp`) goes through
   `runHandleOp` with a 60 s timeout, and the bytes come back on
   `handleOpResult` (the drawer's `drawDoc` answers the same way). Its `output` is held to the host's `workspaceRoot`
-  through links (`exportImageOutput.ts`) and never named `.jis.png` /
-  `.jis.svg`, since it writes over what is there.
+  through links (`exportImageOutput.ts`); a plain name leading to a `.jis.png`
+  / `.jis.svg` is refused, since it writes over what is there.
+- **`export_image` to a `.jis.png` / `.jis.svg` is a file write, not a screen
+  op** (`runtime.exportCanvasAsImage`): the file on display, fixed at the call's
+  start, is loaded under its lock, which is let go of; under the output's lock
+  (taken through `toCanvasDocPath`) the output is checked to sit in that file's
+  directory (image `src`s are read relative to it) and to be neither that file
+  nor the one on display then, drawn by `drawCanvasImage` and written by
+  doc-tools' `writeCanvasImageFile` (no findings check: it is no edit).
+  `scale` / `ids` / `isolate` are refused, so the picture is what the next
+  redraw would draw. The output's change-log record is then `reset`: the write
+  is recorded as no one's, a session that had touched the output is answered
+  `unknown` by `get_changes`, and undo no longer reaches its writes before.
+  What a person has not saved yet is not in it.
 
 ## Files and concurrency
 
@@ -83,9 +95,10 @@ they hold.
   the change-log key and the path read and written. `add_ellipses` goes
   through `applyDocOpToFile` as `addObjects`, so it shares the lock and undo.
   `open_canvas` takes an image too, under its file lock: a missing one is
-  refused in the document tools' words (no tool creates an image), and one
-  carrying no valid document is refused as a broken `.jis` is, before any host
-  is started.
+  created as a missing `.jis` is, carrying an empty canvas drawn by
+  `drawCanvasImage` and written as a new file (`isNewFile`), or not at all when
+  it cannot be drawn; one put there meanwhile is opened instead. One carrying no
+  valid document is refused as a broken `.jis` is, before any host is started.
 - **An image is written only as a fresh drawing of what it carries.**
   `saveCanvasFile` hands an image to `saveCanvasImageFile` with
   `runtime.drawCanvasImage` as its `drawImage`, so the drawing and the document
@@ -132,9 +145,11 @@ they hold.
   lock, then the host lock (`drawCanvasImage`). `open_canvas` and
   `close_canvas` take the open order lock (`OPEN_ORDER_LOCK_KEY`) for the whole
   call, and inside it `open_canvas` takes the file lock (the check, the
-  creation of a missing `.jis`, the session's first read) and lets go of it
-  before it takes the host lock; nothing holds the host lock while waiting on
-  a file lock, so the two never make a cycle. The order lock keeps the two
+  creation of a missing file, the session's first read) and lets go of it
+  before it takes the host lock, except that creating a missing image draws it
+  there, taking the host lock inside the file lock as a document tool's draw
+  does; nothing holds the host lock while waiting on a file lock, so the two
+  never make a cycle. The order lock keeps the two
   tools in arrival order, which the file lock waited on first would not; only
   they take it, and nothing waits on it holding another lock. The drawer's idle
   close and a person's save do not take it, and `runtime.close` takes no lock.

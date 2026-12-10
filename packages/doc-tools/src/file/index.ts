@@ -50,6 +50,7 @@ export {
 	readCanvasImageSource,
 	saveCanvasImageFile,
 	toCanvasImagePath,
+	writeCanvasImageFile,
 } from "./canvasImageStore";
 export type {
 	CanvasImageFormat,

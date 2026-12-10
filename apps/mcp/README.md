@@ -74,11 +74,14 @@ drawing and the document together. When no browser can be started, or the
 drawing fails, the call fails and the image is left as it was. An `image`
 shape that could not be drawn is drawn as a placeholder, and the reply says
 so. That window closes after five minutes without a draw, and the host with it
-when nothing else is on display. The tools do not create an image that is not
-there.
+when nothing else is on display. An image that is not there is created by
+`open_canvas`, not by these tools.
 
-`open_canvas` shows an existing `.jis.png` / `.jis.svg` in the viewer as the
-document it carries, and the tools that need a viewer act on it as on a `.jis`.
+`open_canvas` shows a `.jis.png` / `.jis.svg` in the viewer as the document it
+carries, and the tools that need a viewer act on it as on a `.jis`. A missing
+one is created first, as a missing `.jis` is: an empty canvas drawn in that
+window-less Chromium; when it cannot be drawn, nothing is created and the call
+fails.
 A person's edits there are saved the same way a tool's are: the image is drawn
 again in that window-less Chromium (put up as soon as the image is shown, and
 kept while it is) and replaced with the drawing and the document together. A
@@ -96,8 +99,11 @@ Four families of tools, 78 in all:
   putting a window on screen. `export_image` has the viewer draw the canvas on
   display to a PNG (at a `scale`, default 2, the long edge capped at 8192 px) or
   an SVG and writes it to a file for a person, without handing the picture
-  back to the AI; the file has to be under the directory of the `.jis` on
-  display, and is never named `.jis.png` / `.jis.svg`. `get_changes` tells
+  back to the AI; the file has to be under the directory of the file on
+  display. An output named `.jis.png` / `.jis.svg` is instead the file on
+  display as last saved, drawn in the window-less Chromium the document tools
+  draw in and written carrying its diagram, whole and at the default scale,
+  beside the file on display and never over it. `get_changes` tells
   the AI what changed in a file since the session last asked — a person's
   edits in the viewer, another session's tools, another editor — write by
   write, with each changed key's value before and after, without the file

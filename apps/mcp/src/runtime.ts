@@ -7,7 +7,8 @@
 // one undo takes back) is on the JiscribeMcpSession it opens.
 
 import { randomUUID } from "node:crypto";
-import { basename, dirname } from "node:path";
+import { access } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
 
 import type { AiCanvasOpOutcome, AiDocOp } from "@jiscribe/ai-tools";
 import { applyCanvasOp, createCanvasOpHistory } from "@jiscribe/ai-tools/apply";
@@ -34,9 +35,11 @@ import {
 	loadCanvasFile,
 	saveCanvasFile,
 	serializeCanvasFile,
+	writeCanvasImageFile,
 	type CanvasImageFormat,
 	type LoadedCanvasFile,
 } from "./canvasStore";
+import { assertCanvasImageExportTarget } from "./exportImageOutput";
 import {
 	describeDrawerUnavailable,
 	FLUSH_EDITS_TIMEOUT_MS,
@@ -170,13 +173,15 @@ export type JiscribeMcpRuntime = {
 	 *
 	 * An image carrying its diagram (.jis.png / .jis.svg) is shown as the
 	 * document it carries, and a person's save of it is drawn afresh by the host's
-	 * drawer, which is put up (not waited for) once the image is on display. An
-	 * image is never created: a missing one is refused, as one carrying no valid
-	 * document is.
+	 * drawer, which is put up (not waited for) once the image is on display. A
+	 * missing image is created as a .jis is, carrying an empty canvas drawn by the
+	 * drawer; when it cannot be drawn nothing is created and the call fails. One
+	 * carrying no valid document is refused.
 	 *
 	 * @param path The file as the AI gave it; it has to be absolute and name a
 	 *   canvas file or an image carrying its diagram, or a CanvasFileError is
-	 *   thrown, as it is for a file that exists but does not load
+	 *   thrown, as it is for a file that exists but does not load and for an
+	 *   image that cannot be drawn to create it
 	 * @param options `headless: true` puts up a window nobody sees, unless a
 	 *   viewer of either kind is already connected
 	 * @returns The tool's reply. A canvas that opened but got no headless window
@@ -192,6 +197,27 @@ export type JiscribeMcpRuntime = {
 	 *   with `error:`, with the host left running
 	 */
 	closeCanvas: () => Promise<string>;
+	/**
+	 * Writes the document of the file on display, as saved (a person's edits not
+	 * saved yet are not in it), to an image carrying it: what export_image does
+	 * for a .jis.png / .jis.svg output. The file on display is read under its
+	 * lock, which is let go of before the output's lock is taken; under that one
+	 * the output is checked, drawn by the drawer (see drawCanvasImage) and
+	 * written in one atomic write, replacing whatever is there without checking
+	 * the document for findings. The output's change-log record then starts
+	 * over: the write is no session's and no outside change, and no undo reaches
+	 * back past it.
+	 *
+	 * @param outputPath Absolute, named as a canvas image. It has to sit in the
+	 *   directory of the file on display, once resolved through its links, and
+	 *   not be that file, nor the one on display when its lock is taken
+	 * @returns What was written: the resolved path, its format and size, and the
+	 *   placeholder sentence of the drawing (null when every image shape was drawn)
+	 * @throws CanvasFileError when nothing is on display, the file on display
+	 *   does not load, the output is refused, or it cannot be drawn or written;
+	 *   nothing is written then
+	 */
+	exportCanvasAsImage: (outputPath: string) => Promise<CanvasImageExport>;
 	/**
 	 * Asks the viewers and the drawer to close and folds the host up, whether or
 	 * not they did. With an image on display, the drawer is asked only once the
@@ -281,6 +307,21 @@ export type JiscribeMcpSession = {
 	 *   the file. Only a call without it moves the session's position on
 	 */
 	readChanges: (path: string, since: string | undefined) => Promise<string>;
+};
+
+/** What exportCanvasAsImage wrote */
+export type CanvasImageExport = {
+	/** The image written, resolved through its links */
+	writtenPath: string;
+	/** The image's format, read off its name */
+	format: CanvasImageFormat;
+	/** The size of the file written, in bytes */
+	byteCount: number;
+	/**
+	 * The sentence saying how many image shapes were drawn as placeholders; null
+	 * when every one was drawn
+	 */
+	placeholderNote: string | null;
 };
 
 /** What applyDocOpToFile answers: the op's outcome, with what a drawing added */
@@ -572,7 +613,8 @@ export function createJiscribeMcpRuntime(
 	 *
 	 * This runs inside the image's file lock and takes the host lock: file lock →
 	 * host lock. Nothing takes them the other way round: openCanvas lets go of the
-	 * file lock before it takes the host lock (see openCanvas).
+	 * file lock before it takes the host lock (see openCanvas), and creating an
+	 * image, the one draw openCanvas makes, is this same order.
 	 *
 	 * @param imagePath The image as toCanvasDocPath resolved it, through its
 	 *   links; image `src`s are read relative to its directory
@@ -643,15 +685,20 @@ export function createJiscribeMcpRuntime(
 		loaded: LoadedCanvasFile,
 	): Promise<string | null> => {
 		if (!isCanvasImageName(filePath)) {
-			await saveCanvasFile(filePath, doc, loaded);
+			await saveCanvasFile(filePath, doc, { loaded });
 			return null;
 		}
 		let placeholderNote: string | null = null;
-		await saveCanvasFile(filePath, doc, loaded, async (docToDraw, format) => {
-			const drawn = await drawCanvasImage(filePath, docToDraw, format);
-			placeholderNote = drawn.placeholderNote;
-			return drawn.image;
-		});
+		await saveCanvasFile(
+			filePath,
+			doc,
+			{ loaded },
+			async (docToDraw, format) => {
+				const drawn = await drawCanvasImage(filePath, docToDraw, format);
+				placeholderNote = drawn.placeholderNote;
+				return drawn.image;
+			},
+		);
 		return placeholderNote;
 	};
 
@@ -805,12 +852,55 @@ export function createJiscribeMcpRuntime(
 	};
 
 	/**
+	 * openCanvas's part for an image, under its file lock: a missing one is
+	 * created carrying an empty canvas, as ensureCanvasFile creates a .jis, and an
+	 * existing one is loaded, refused when it carries no valid document. The
+	 * empty canvas is drawn by drawCanvasImage, so the host lock is taken inside
+	 * this file lock, in the order a document tool's draw takes them.
+	 *
+	 * @param imagePath The image as toCanvasDocPath resolved it
+	 * @returns true when it was created; false when it was there, one put there
+	 *   while the empty canvas was drawn included
+	 * @throws CanvasFileError when the existing image does not load, or a missing
+	 *   one cannot be drawn or written, which leaves nothing at the path
+	 */
+	const ensureCanvasImageFile = async (imagePath: string): Promise<boolean> => {
+		const isImagePresent = (): Promise<boolean> =>
+			access(imagePath).then(
+				() => true,
+				() => false,
+			);
+		if (!(await isImagePresent())) {
+			try {
+				await saveCanvasFile(
+					imagePath,
+					createEmptyCanvasDoc(),
+					{ isNewFile: true },
+					async (docToDraw, format) =>
+						(await drawCanvasImage(imagePath, docToDraw, format)).image,
+				);
+				return true;
+			} catch (error) {
+				// A file put there by something else meanwhile, which the write
+				// refused to replace, is opened as one found there
+				if (!(await isImagePresent())) {
+					throw error;
+				}
+			}
+		}
+		await loadCanvasFile(imagePath);
+		return false;
+	};
+
+	/**
 	 * Does what the open_canvas tool does (see JiscribeMcpRuntime's openCanvas).
 	 *
 	 * Lock order: the open order lock for the whole call; inside it the file's
 	 * lock, let go of before the host lock is taken. Drawing an image for a
 	 * document tool takes its file lock and then the host lock, so holding the
-	 * host lock while waiting on a file lock would make a cycle of the two.
+	 * host lock while waiting on a file lock would make a cycle of the two. The
+	 * one exception is creating a missing image, which draws it under the file
+	 * lock and so takes the host lock inside it, in that same order.
 	 *
 	 * @param onFileLocked Run under the file's lock once the file is known to
 	 *   open, before the lock is let go; a session marks the file touched here. It
@@ -825,14 +915,9 @@ export function createJiscribeMcpRuntime(
 			const { filePath, isCreated } = await withCanvasFileLockUntracked(
 				path,
 				async (resolvedPath) => {
-					let isFileCreated = false;
-					if (isCanvasImageName(resolvedPath)) {
-						// Never created; one that is missing or carries no valid
-						// document is refused as a broken canvas file is
-						await loadCanvasFile(resolvedPath);
-					} else {
-						isFileCreated = await ensureCanvasFile(resolvedPath);
-					}
+					const isFileCreated = isCanvasImageName(resolvedPath)
+						? await ensureCanvasImageFile(resolvedPath)
+						: await ensureCanvasFile(resolvedPath);
 					await onFileLocked?.(resolvedPath);
 					return { filePath: resolvedPath, isCreated: isFileCreated };
 				},
@@ -916,6 +1001,62 @@ export function createJiscribeMcpRuntime(
 			? "a headless viewer (nothing is on the user's screen)"
 			: "the viewer window already open";
 		return `${state} ${basename(filePath)} in ${openedIn} — viewer: ${host.url}`;
+	};
+
+	/** Does what export_image does for an image output (see JiscribeMcpRuntime's) */
+	const exportCanvasAsImage = async (
+		outputPath: string,
+	): Promise<CanvasImageExport> => {
+		// Decided once, before the first await: what is compared with the output
+		// below is this file, wherever the host goes meanwhile
+		const displayingHost = host;
+		const displayedRelPath = displayingHost?.getOpenPath() ?? null;
+		if (displayingHost === null || displayedRelPath === null) {
+			throw new CanvasFileError(
+				"no canvas is on display, so there is nothing to export",
+			);
+		}
+		const sourcePath = join(displayingHost.workspaceRoot, displayedRelPath);
+		const sourceDoc = await withCanvasFileLock(
+			sourcePath,
+			async (filePath) => (await loadCanvasFile(filePath)).doc,
+		);
+		return await withCanvasFileLock(outputPath, async (targetPath) => {
+			await assertCanvasImageExportTarget(sourcePath, targetPath, outputPath);
+			const displayedNowRelPath = host?.getOpenPath() ?? null;
+			const displayedNowPath =
+				host === null || displayedNowRelPath === null
+					? null
+					: join(host.workspaceRoot, displayedNowRelPath);
+			if (targetPath === sourcePath || targetPath === displayedNowPath) {
+				throw new CanvasFileError(
+					`${outputPath} is the file on display, which export_image does not write over; name another .jis.png / .jis.svg`,
+				);
+			}
+			// Set by the draw; typed wide so the check after the write is not
+			// narrowed away
+			let written = null as Omit<CanvasImageExport, "writtenPath"> | null;
+			await writeCanvasImageFile(
+				targetPath,
+				sourceDoc,
+				async (docToDraw, format) => {
+					const drawn = await drawCanvasImage(targetPath, docToDraw, format);
+					written = {
+						format,
+						byteCount: drawn.image.length,
+						placeholderNote: drawn.placeholderNote,
+					};
+					return drawn.image;
+				},
+			);
+			if (written === null) {
+				throw new Error(`${targetPath} was written without being drawn`);
+			}
+			// The export is no edit: what the record held of the file is not
+			// carried past a write that replaced it whole
+			changeLog.reset(targetPath);
+			return { writtenPath: targetPath, ...written };
+		});
 	};
 
 	const closeCanvas = (): Promise<string> =>
@@ -1057,6 +1198,7 @@ export function createJiscribeMcpRuntime(
 	return {
 		openCanvas: (path, options) => openCanvas(path, options),
 		closeCanvas,
+		exportCanvasAsImage,
 		close,
 		openSession,
 		getHost: () => host,

@@ -1,8 +1,10 @@
 // The document tools on an image carrying its diagram (.jis.png / .jis.svg): the
 // document is read out of the image, and a change has the host's drawer draw it
 // afresh and replaces the image with the drawing and the document together. And
-// open_canvas on one: the viewer is sent the document it carries, and a person's
-// save is drawn by the same drawer and written the same way, or not at all.
+// open_canvas on one: the viewer is sent the document it carries, a missing one
+// is drawn as an empty canvas first, and a person's save is drawn by the same
+// drawer and written the same way, or not at all. And export_image to one: the
+// file on display written as an image carrying it, drawn by the same drawer.
 //
 // No browser is opened: the runtime's launchViewer stands in for it and connects
 // a ws client where each window would have connected. The drawer's stand-in
@@ -10,7 +12,14 @@
 // was sent and a marker of its own, so what is written can be told to be its
 // drawing.
 
-import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import {
+	mkdir,
+	mkdtemp,
+	readFile,
+	rm,
+	symlink,
+	writeFile,
+} from "node:fs/promises";
 import http from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -588,13 +597,15 @@ describe("a document tool on a .jis.png / .jis.svg", () => {
 		expect(runtime.getHost()).toBeNull();
 	});
 
-	it("names no open_canvas for an image that is not there", async () => {
-		const listed = await client.callTool("list_objects", {
-			path: join(imageDir, "absent.jis.png"),
-		});
+	it("says open_canvas creates an image that is not there, as for a .jis", async () => {
+		const imagePath = join(imageDir, "absent.jis.png");
 
-		expect(listed.text).toMatch(/^error: .*does not exist/);
-		expect(listed.text).not.toContain("open_canvas");
+		const listed = await client.callTool("list_objects", { path: imagePath });
+
+		expect(listed.text).toBe(
+			`error: ${imagePath} does not exist yet; open_canvas creates it as an empty canvas (headless: true opens no window), then call this again`,
+		);
+		await expect(readFile(imagePath)).rejects.toThrow();
 	});
 
 	it("draws while the file on display cannot be read, the draw not being held to it", async () => {
@@ -902,16 +913,86 @@ describe("open_canvas on an image", () => {
 		},
 	);
 
-	it("refuses an image that is not there in the document tools' words, creating nothing and starting no host", async () => {
-		const imagePath = join(imageDir, "absent.jis.png");
+	it.each(["png", "svg"] as const)(
+		"creates a missing .jis.%s as the drawer's drawing of an empty canvas, and opens it",
+		async (format) => {
+			const imagePath = join(imageDir, `new.jis.${format}`);
+
+			const opened = await client.callTool("open_canvas", { path: imagePath });
+
+			const origin = runtime.getHost()?.url ?? "";
+			expect(opened.text).toBe(
+				`created and opened new.jis.${format} — viewer: ${origin}`,
+			);
+			expect(await readEmbeddedDoc(imagePath, format)).toEqual({
+				version: 1,
+				root: [],
+			});
+			if (format === "png") {
+				expect(
+					readPngTextChunk(await readFile(imagePath), DRAWN_BY_KEYWORD),
+				).toBe("fake-drawer");
+			}
+			expect(runtime.getHost()?.getOpenPath()).toBe(`new.jis.${format}`);
+			await expect.poll(() => windowsOf("visible").length).toBe(1);
+			await expect
+				.poll(() => framesOf(windowsOf("visible")[0], "openCanvas"))
+				.toEqual([
+					expect.objectContaining({
+						docText: mirroredText({ version: 1, root: [] }),
+					}),
+				]);
+			// The document tools take it from there
+			const added = await client.callTool("add_objects", {
+				path: imagePath,
+				objects: [{ type: "rect", x: 40, y: 40, text: "added" }],
+			});
+			expect(added.text).not.toContain("error:");
+			expect(
+				JSON.stringify(await readEmbeddedDoc(imagePath, format)),
+			).toContain('"added"');
+		},
+	);
+
+	it("creates the directory a missing image sits in, as for a .jis", async () => {
+		const imagePath = join(imageDir, "nested", "deeper", "new.jis.png");
+
+		const opened = await client.callTool("open_canvas", {
+			path: imagePath,
+			headless: true,
+		});
+
+		expect(opened.text).toMatch(/^created and opened new\.jis\.png in /);
+		expect((await readEmbeddedDoc(imagePath, "png")).root).toEqual([]);
+		expect(runtime.getHost()?.workspaceRoot).toBe(
+			join(imageDir, "nested", "deeper"),
+		);
+	});
+
+	it("creates nothing, fails with the reason and leaves no host, when the empty canvas cannot be drawn", async () => {
+		drawer.launchFailure = "no Chromium was found on this machine";
+		const imagePath = join(imageDir, "new.jis.png");
 
 		const opened = await client.callTool("open_canvas", { path: imagePath });
 
-		expect(opened.text).toBe(
-			`error: ${imagePath} does not exist; the tools edit a .jis.png / .jis.svg that already carries a document, and do not create one`,
+		expect(opened.text).toMatch(
+			/^error: failed to draw the image: .*no Chromium was found on this machine/,
 		);
 		await expect(readFile(imagePath)).rejects.toThrow();
 		expect(runtime.getHost()).toBeNull();
+		expect(windowsOf("visible")).toEqual([]);
+	});
+
+	it("opens an image put there while the empty canvas was drawn, leaving it as it is", async () => {
+		const imagePath = join(imageDir, "new.jis.png");
+		drawer.onDraw = async () => {
+			await writeImage("new.jis.png", "png", startDoc());
+		};
+
+		const opened = await client.callTool("open_canvas", { path: imagePath });
+
+		expect(opened.text).toMatch(/^opened new\.jis\.png — viewer: /);
+		expect(await readEmbeddedDoc(imagePath, "png")).toEqual(startDoc());
 	});
 
 	it("refuses an image carrying no document, or one that is not valid, starting no host", async () => {
@@ -1632,5 +1713,279 @@ describe("the drawer's open and close", () => {
 		await expect
 			.poll(() => windowsOf("drawer")[1]?.socket.readyState)
 			.toBe(WebSocket.OPEN);
+	});
+});
+
+describe("export_image to a .jis.png / .jis.svg", () => {
+	/** A document with the one box and an image shape, so a drawing can name a placeholder */
+	const shownDoc = (): CanvasDoc =>
+		toCanvasDoc([
+			{ id: "box", type: "rect", x: 40, y: 40, width: 160, height: 80 },
+			{ id: "shown", type: "rect", x: 240, y: 40, width: 80, height: 80 },
+		]);
+
+	/** Writes a canvas file carrying shownDoc into imageDir and opens it in a visible window */
+	const openCanvasBesideImages = async (): Promise<string> => {
+		const canvasPath = join(imageDir, "shown.jis.json");
+		await writeFile(canvasPath, serializeAsViewer(shownDoc()), "utf8");
+		const opened = await client.callTool("open_canvas", { path: canvasPath });
+		expect(opened.text).toMatch(/^opened shown\.jis\.json — viewer: /);
+		await expect.poll(() => windowsOf("visible").length).toBe(1);
+		return canvasPath;
+	};
+
+	it.each(["png", "svg"] as const)(
+		"writes the saved file on display as a .jis.%s carrying it, which the document tools then edit",
+		async (format) => {
+			await openCanvasBesideImages();
+			const outputPath = join(imageDir, `out.jis.${format}`);
+
+			const exported = await client.callTool("export_image", {
+				output: outputPath,
+			});
+
+			const written = await readFile(outputPath);
+			expect(exported.text).toBe(
+				`wrote ${outputPath} (${format.toUpperCase()}, ${written.length} bytes), carrying the diagram; open_canvas and the document tools can edit it`,
+			);
+			expect(await readEmbeddedDoc(outputPath, format)).toEqual(shownDoc());
+			if (format === "png") {
+				expect(readPngTextChunk(written, DRAWN_BY_KEYWORD)).toBe("fake-drawer");
+			}
+			// Drawn by the drawer as a document tool's write is, never asked of the
+			// viewer, at the render defaults
+			expect(drawRequests(windowsOf("visible")[0])).toEqual([]);
+			const [drawn] = drawRequests(windowsOf("drawer")[0]);
+			expect(drawn.margin).toBe(40);
+			expect(drawn.format === "png" ? drawn.scale : 1).toBe(1);
+			const added = await client.callTool("add_objects", {
+				path: outputPath,
+				objects: [{ type: "rect", x: 400, y: 40, text: "added" }],
+			});
+			expect(added.text).not.toContain("error:");
+			expect(
+				JSON.stringify(await readEmbeddedDoc(outputPath, format)),
+			).toContain('"added"');
+			// The file on display is left as it was
+			expect(runtime.getHost()?.getOpenPath()).toBe("shown.jis.json");
+		},
+	);
+
+	it("writes the document an image on display carries", async () => {
+		const { imagePath } = await openImageInViewer();
+		const outputPath = join(imageDir, "copy.jis.svg");
+
+		const exported = await client.callTool("export_image", {
+			output: outputPath,
+		});
+
+		expect(exported.text).toMatch(/^wrote .* \(SVG, \d+ bytes\), carrying/);
+		expect(await readEmbeddedDoc(outputPath, "svg")).toEqual(
+			await readEmbeddedDoc(imagePath, "png"),
+		);
+	});
+
+	it("replaces an image already at the output, carrying another diagram", async () => {
+		await openCanvasBesideImages();
+		const outputPath = await writeImage("out.jis.png", "png", movedDoc());
+
+		const exported = await client.callTool("export_image", {
+			output: outputPath,
+		});
+
+		expect(exported.text).toMatch(/^wrote /);
+		expect(await readEmbeddedDoc(outputPath, "png")).toEqual(shownDoc());
+	});
+
+	it("refuses to write over the file on display, drawing nothing", async () => {
+		const { imagePath } = await openImageInViewer();
+		const before = await readFile(imagePath);
+
+		const exported = await client.callTool("export_image", {
+			output: imagePath,
+		});
+
+		expect(exported.text).toBe(
+			`error: ${imagePath} is the file on display, which export_image does not write over; name another .jis.png / .jis.svg`,
+		);
+		expect((await readFile(imagePath)).equals(before)).toBe(true);
+		expect(drawRequests(windowsOf("drawer")[0] ?? { frames: [] })).toEqual([]);
+	});
+
+	it.skipIf(process.platform === "win32")(
+		"refuses a link leading to the file on display",
+		async () => {
+			const { imagePath } = await openImageInViewer();
+			const linkPath = join(imageDir, "alias.jis.png");
+			await symlink(imagePath, linkPath);
+			const before = await readFile(imagePath);
+
+			const exported = await client.callTool("export_image", {
+				output: linkPath,
+			});
+
+			expect(exported.text).toMatch(/^error: .* is the file on display/);
+			expect((await readFile(imagePath)).equals(before)).toBe(true);
+		},
+	);
+
+	it("refuses an output that has come on display while the call waited for its lock", async () => {
+		await openCanvasBesideImages();
+		const outputPath = await writeImage("out.jis.png", "png", movedDoc());
+		const drawHeld = createGate();
+		drawer.onDraw = async () => {
+			await drawHeld.opened;
+		};
+		// A write to the output holds its lock while the export queues behind it.
+		// The export is called on the runtime, since the tool would wait for that
+		// write before it read the file on display
+		const adding = client.callTool("add_objects", {
+			path: outputPath,
+			objects: [{ type: "rect", x: 300, y: 40 }],
+		});
+		await expect
+			.poll(() => windowsOf("drawer").flatMap(drawRequests).length)
+			.toBe(1);
+		const exporting = runtime.exportCanvasAsImage(outputPath);
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		await runtime.getHost()?.openFile("out.jis.png");
+		drawer.onDraw = null;
+		drawHeld.open();
+		await adding;
+
+		await expect(exporting).rejects.toThrow(
+			`${outputPath} is the file on display, which export_image does not write over`,
+		);
+		expect((await readEmbeddedDoc(outputPath, "png")).root).toHaveLength(2);
+	});
+
+	it.each([
+		[
+			"a directory under it",
+			(): string => join(imageDir, "sub", "out.jis.png"),
+		],
+		["another directory", (): string => join(canvasDir, "out.jis.png")],
+	])(
+		"refuses an output in %s, drawing and writing nothing",
+		async (_label, calcOutputPath) => {
+			await openCanvasBesideImages();
+			await mkdir(join(imageDir, "sub"));
+			const outputPath = calcOutputPath();
+
+			const exported = await client.callTool("export_image", {
+				output: outputPath,
+			});
+
+			expect(exported.text).toBe(
+				`error: ${outputPath} is not in ${imageDir}, the directory of the canvas on display: a .jis.png / .jis.svg is written only beside it, since the image files the diagram names are read relative to the file carrying it`,
+			);
+			await expect(readFile(outputPath)).rejects.toThrow();
+			expect(windowsOf("drawer")).toEqual([]);
+		},
+	);
+
+	it.skipIf(process.platform === "win32")(
+		"refuses a link beside the file on display that leads out of its directory",
+		async () => {
+			await openCanvasBesideImages();
+			const outsidePath = await (async () => {
+				const outsideImage = join(canvasDir, "outside.jis.png");
+				await writeFile(
+					outsideImage,
+					embedCanvasImageSource(BLANK_PNG, "png", movedDoc()),
+				);
+				return outsideImage;
+			})();
+			const before = await readFile(outsidePath);
+			await symlink(outsidePath, join(imageDir, "escape.jis.png"));
+
+			const exported = await client.callTool("export_image", {
+				output: join(imageDir, "escape.jis.png"),
+			});
+
+			expect(exported.text).toMatch(/^error: .* is not in /);
+			expect((await readFile(outsidePath)).equals(before)).toBe(true);
+		},
+	);
+
+	it("refuses an output that is a directory, drawing nothing", async () => {
+		await openCanvasBesideImages();
+		await mkdir(join(imageDir, "folder.jis.png"));
+
+		const exported = await client.callTool("export_image", {
+			output: join(imageDir, "folder.jis.png"),
+		});
+
+		expect(exported.text).toMatch(/^error: .*folder\.jis\.png is a directory/);
+		expect(windowsOf("drawer")).toEqual([]);
+	});
+
+	it("writes nothing, leaving an image already there, when it cannot be drawn", async () => {
+		drawer.launchFailure = "no Chromium was found on this machine";
+		await openCanvasBesideImages();
+		const outputPath = await writeImage("out.jis.png", "png", movedDoc());
+		const before = await readFile(outputPath);
+
+		const exported = await client.callTool("export_image", {
+			output: outputPath,
+		});
+
+		expect(exported.text).toMatch(
+			/^error: failed to draw the image: .*no Chromium was found on this machine/,
+		);
+		expect((await readFile(outputPath)).equals(before)).toBe(true);
+	});
+
+	it("fails with the reason when the file on display does not load, writing nothing", async () => {
+		const canvasPath = await openCanvasBesideImages();
+		await writeFile(canvasPath, "{ not json", "utf8");
+		const outputPath = join(imageDir, "out.jis.png");
+
+		const exported = await client.callTool("export_image", {
+			output: outputPath,
+		});
+
+		expect(exported.text).toMatch(/^error: file is not a valid CanvasDoc/);
+		await expect(readFile(outputPath)).rejects.toThrow();
+	});
+
+	it("adds the placeholder sentence to the reply", async () => {
+		drawer.answerText =
+			"1 image shape(s) were drawn into the image as placeholders";
+		await openCanvasBesideImages();
+
+		const exported = await client.callTool("export_image", {
+			output: join(imageDir, "out.jis.png"),
+		});
+
+		expect(exported.text).toMatch(
+			/^wrote .*can edit it\n1 image shape\(s\) were drawn into the image as placeholders$/,
+		);
+	});
+
+	it("starts the output's change record over: unknown to a session that had read it, nothing to one that had not", async () => {
+		await openCanvasBesideImages();
+		const outputPath = await writeImage("out.jis.png", "png", movedDoc());
+		await client.callTool("get_changes", { path: outputPath });
+		const otherClient = await connectMcpTestClient({ runtime });
+		onTestFinished(() => otherClient.close());
+
+		await client.callTool("export_image", { output: outputPath });
+		const readByToucher = await client.callTool("get_changes", {
+			path: outputPath,
+		});
+		const readByOther = await otherClient.callTool("get_changes", {
+			path: outputPath,
+		});
+
+		expect(JSON.parse(readByToucher.text)).toMatchObject({
+			unknown: expect.any(String),
+		});
+		const otherReport = JSON.parse(readByOther.text) as {
+			changes: unknown[];
+			unknown?: string;
+		};
+		expect(otherReport.unknown).toBeUndefined();
+		expect(otherReport.changes).toEqual([]);
 	});
 });

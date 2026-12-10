@@ -316,12 +316,69 @@ export async function saveCanvasImageFile(
 	options: SaveCanvasImageFileOptions,
 ): Promise<void> {
 	const imagePath = await toCanvasImagePath(path);
-	const format = formatOfCanvasImagePath(imagePath);
 	const expectedIdentity = checkCanvasWrite(serializeCanvasFile(doc), options);
+	await drawAndWriteCanvasImage(
+		imagePath,
+		path,
+		doc,
+		options.drawImage,
+		expectedIdentity,
+	);
+}
 
+/**
+ * Draw a CanvasDoc and write the drawing, carrying the document, to an image,
+ * replacing whatever is at the path. Unlike {@link saveCanvasImageFile} the
+ * document is not checked for findings and the file is not held to one loaded
+ * earlier: for writing out a document read from elsewhere, not for an edit of
+ * the image itself.
+ *
+ * The drawing and the document land in one atomic write, and a document that
+ * cannot be drawn is not written, as with saveCanvasImageFile.
+ *
+ * @param path Absolute path to write to, named as a canvas image
+ *   ({@link toCanvasImagePath}). The parent directory is created when missing;
+ *   a file there, an image carrying another diagram included, is replaced
+ * @param doc The document to draw and embed, written as it is
+ * @param drawImage What draws `doc`, as {@link SaveCanvasImageFileOptions}'s
+ *   `drawImage`: the image it returns has to carry `doc` already
+ * @throws CanvasFileError when the path is refused, `doc` cannot be drawn, the
+ *   drawing does not carry `doc`, or the write fails; the file is left as it was
+ */
+export async function writeCanvasImageFile(
+	path: string,
+	doc: CanvasDoc,
+	drawImage: SaveCanvasImageFileOptions["drawImage"],
+): Promise<void> {
+	await drawAndWriteCanvasImage(
+		await toCanvasImagePath(path),
+		path,
+		doc,
+		drawImage,
+		undefined,
+	);
+}
+
+/**
+ * The part of every image write after its checks: draws `doc`, makes sure the
+ * drawing carries it, and writes the drawing.
+ *
+ * @param imagePath The path toCanvasImagePath resolved, which is written
+ * @param path The path as given, which the messages name
+ * @param expectedIdentity As writeCanvasContents takes it: what the file must
+ *   still be for the write to land, undefined to replace whatever is there
+ */
+const drawAndWriteCanvasImage = async (
+	imagePath: string,
+	path: string,
+	doc: CanvasDoc,
+	drawImage: SaveCanvasImageFileOptions["drawImage"],
+	expectedIdentity: FileIdentity | null | undefined,
+): Promise<void> => {
+	const format = formatOfCanvasImagePath(imagePath);
 	let image: Uint8Array;
 	try {
-		image = await options.drawImage(doc, format);
+		image = await drawImage(doc, format);
 	} catch (error) {
 		const reason = error instanceof Error ? error.message : String(error);
 		throw new CanvasFileError(`failed to draw the image: ${reason}`, {
@@ -335,4 +392,4 @@ export async function saveCanvasImageFile(
 	}
 
 	await writeCanvasContents(imagePath, image, expectedIdentity);
-}
+};

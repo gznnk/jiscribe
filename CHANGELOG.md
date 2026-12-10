@@ -40,7 +40,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `embedCanvasImageSourceText` embeds a text as given,
   `readCanvasImageDocText` reads the embedded text in the one form a PNG and
   an SVG give alike (trimmed, one line break after it), and
-  `CANVAS_IMAGE_EXTENSIONS` names the two extensions.
+  `CANVAS_IMAGE_EXTENSIONS` names the two extensions. `writeCanvasImageFile`
+  draws and writes a document read from elsewhere into an image, replacing
+  what is there without the findings check `saveCanvasImageFile` applies.
 
 ### Changed
 

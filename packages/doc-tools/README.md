@@ -60,6 +60,10 @@ this entry is where it lives.
   a broken one), and written back by replacing the whole image with what
   `drawImage(doc, format)` draws, refused unless that image carries exactly the
   document. The layer draws nothing itself; the caller brings the browser.
+- `writeCanvasImageFile(path, doc, drawImage)` — the same drawing and one write,
+  for a document read from another file: no findings check, and whatever is at
+  the path is replaced. jiscribe-mcp's `export_image` writes a `.jis.png` /
+  `.jis.svg` through it.
 - `RENDER_DEFAULT_SCALE` / `RENDER_CONTENT_MARGIN` /
   `resolveRenderContentMargin(doc)` / `resolveRenderBackground(doc, background)`
   — how a document is drawn as an image when nothing else is asked for, shared
@@ -79,8 +83,9 @@ this entry is where it lives.
 - `isCanvasImageName(path)` / `CANVAS_IMAGE_EXTENSIONS` — whether a path is named
   as an image carrying its diagram (`.jis.png` / `.jis.svg`, case ignored), and
   those two extensions. The name alone, the file never
-  opened: `jiscribe render` embeds the document in an output named so, and
-  `export_image` refuses to write over one.
+  opened: `jiscribe render` and jiscribe-mcp's `export_image` embed the
+  document in an output named so, and `export_image` refuses to write a plain
+  picture over one.
 
 Every refusal is a `CanvasFileError` whose message can be shown as it is.
 

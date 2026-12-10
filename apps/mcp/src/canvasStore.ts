@@ -36,6 +36,7 @@ export {
 	isCanvasImageName,
 	realpathDeepestExisting,
 	serializeCanvasFile,
+	writeCanvasImageFile,
 	writeFileAtomically,
 } from "@jiscribe/doc-tools/file";
 export type {
@@ -62,9 +63,8 @@ export const toCanvasDocPath = (path: string): Promise<string> =>
 
 /**
  * Re-throw a read failure on a path with no file behind it as one saying what
- * to do about it; any other error passes through unchanged. A canvas file is
- * created by open_canvas; an image is not created by any tool, open_canvas
- * included, which refuses a missing one with this same message.
+ * to do about it; any other error passes through unchanged. open_canvas creates
+ * a missing file of either kind.
  */
 const explainMissingFile = (filePath: string, error: unknown): never => {
 	if (
@@ -72,9 +72,7 @@ const explainMissingFile = (filePath: string, error: unknown): never => {
 		isErrnoWithCode(error.cause, "ENOENT")
 	) {
 		throw new CanvasFileError(
-			isCanvasImageName(filePath)
-				? `${filePath} does not exist; the tools edit a .jis.png / .jis.svg that already carries a document, and do not create one`
-				: `${filePath} does not exist yet; open_canvas creates it as an empty canvas (headless: true opens no window), then call this again`,
+			`${filePath} does not exist yet; open_canvas creates it as an empty canvas (headless: true opens no window), then call this again`,
 		);
 	}
 	throw error;
@@ -109,6 +107,24 @@ export const readCanvasFileText = (path: string): Promise<string> =>
 	).catch((error: unknown) => explainMissingFile(path, error));
 
 /**
+ * Where the document saveCanvasFile writes came from, which decides what the
+ * file must still be for the write to land (see SaveCanvasFileOptions in
+ * @jiscribe/doc-tools/file)
+ */
+export type CanvasFileWriteOrigin =
+	| {
+			/** The file as the document was loaded from it */
+			loaded: LoadedCanvasFile;
+	  }
+	| {
+			/**
+			 * The file was found missing and is being created: the write is refused
+			 * when something has appeared at the path since
+			 */
+			isNewFile: true;
+	  };
+
+/**
  * Validate a CanvasDoc and write it back, refusing with what `diagnose_canvas`
  * would add (see saveCanvasFile and saveCanvasImageFile in
  * @jiscribe/doc-tools/file). An image is replaced with a fresh drawing of `doc`
@@ -116,8 +132,8 @@ export const readCanvasFileText = (path: string): Promise<string> =>
  *
  * @param path Absolute path as toCanvasDocPath resolved it
  * @param doc The CanvasDoc to write out
- * @param loaded The file as `doc` was loaded from it; omitted for a file being
- *   created, which only a canvas file can be
+ * @param origin The file as `doc` was loaded from it, or that it is being
+ *   created
  * @param drawImage What draws an image; required for an image and unused for a
  *   canvas file
  * @throws Error when `path` names an image and no `drawImage` is given, which is
@@ -126,7 +142,7 @@ export const readCanvasFileText = (path: string): Promise<string> =>
 export const saveCanvasFile = (
 	path: string,
 	doc: CanvasDoc,
-	loaded?: LoadedCanvasFile,
+	origin: CanvasFileWriteOrigin,
 	drawImage?: (
 		doc: CanvasDoc,
 		format: CanvasImageFormat,
@@ -135,7 +151,7 @@ export const saveCanvasFile = (
 	if (!isCanvasImageName(path)) {
 		return saveCanvasFileWithOptions(path, doc, {
 			validatorName: VALIDATOR_NAME,
-			loaded,
+			...origin,
 		});
 	}
 	if (drawImage === undefined) {
@@ -143,7 +159,7 @@ export const saveCanvasFile = (
 	}
 	return saveCanvasImageFile(path, doc, {
 		validatorName: VALIDATOR_NAME,
-		loaded,
+		...origin,
 		drawImage,
 	});
 };

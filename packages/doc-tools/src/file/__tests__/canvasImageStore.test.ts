@@ -26,6 +26,7 @@ import {
 	readCanvasImageSource,
 	saveCanvasImageFile,
 	toCanvasImagePath,
+	writeCanvasImageFile,
 	type CanvasImageFormat,
 } from "../canvasImageStore";
 
@@ -438,5 +439,70 @@ describe("saveCanvasImageFile", () => {
 			}),
 		).rejects.toThrow(/was created by something else/);
 		expect((await stat(imagePath)).size).toBe(sizeBefore);
+	});
+});
+
+describe("writeCanvasImageFile", () => {
+	it.each(["png", "svg"] as const)(
+		"writes a new .jis.%s, and the directory it sits in, carrying the document",
+		async (format) => {
+			const imagePath = join(dirPath, "nested", `new.jis.${format}`);
+			const drawImage = vi.fn(drawBlankImage);
+
+			await writeCanvasImageFile(imagePath, firstDoc, drawImage);
+
+			expect(drawImage).toHaveBeenCalledExactlyOnceWith(firstDoc, format);
+			expect((await loadCanvasImageFile(imagePath)).doc).toEqual(firstDoc);
+		},
+	);
+
+	it("replaces an image carrying another diagram, without asking how it was loaded", async () => {
+		const imagePath = await writeImage("fig.jis.png", "png", firstDoc);
+
+		await writeCanvasImageFile(imagePath, editedDoc, drawBlankImage);
+
+		expect(new Uint8Array(await readFile(imagePath))).toEqual(
+			await drawBlankImage(editedDoc, "png"),
+		);
+	});
+
+	it("writes a document carrying a finding, which saveCanvasImageFile refuses", async () => {
+		const imagePath = join(dirPath, "fig.jis.png");
+		const duplicated = {
+			...firstDoc,
+			root: [...firstDoc.root, ...firstDoc.root],
+		} as CanvasDoc;
+
+		await writeCanvasImageFile(imagePath, duplicated, drawBlankImage);
+
+		expect(readCanvasImageSource(await readFile(imagePath), "png")).toBe(
+			JSON.stringify(duplicated),
+		);
+	});
+
+	it("leaves the image as it was when the document cannot be drawn, or the drawing does not carry it", async () => {
+		const imagePath = await writeImage("fig.jis.png", "png", firstDoc);
+		const before = await readFile(imagePath);
+
+		await expect(
+			writeCanvasImageFile(imagePath, editedDoc, () =>
+				Promise.reject(new Error("no browser here")),
+			),
+		).rejects.toThrow(/failed to draw the image: no browser here/);
+		await expect(
+			writeCanvasImageFile(imagePath, editedDoc, () =>
+				drawBlankImage(firstDoc, "png"),
+			),
+		).rejects.toThrow(/does not carry the document it was drawn from/);
+		expect((await readFile(imagePath)).equals(before)).toBe(true);
+	});
+
+	it("refuses a path not named as a canvas image, drawing nothing", async () => {
+		const drawImage = vi.fn(drawBlankImage);
+
+		await expect(
+			writeCanvasImageFile(join(dirPath, "plain.png"), firstDoc, drawImage),
+		).rejects.toThrow(CanvasFileError);
+		expect(drawImage).not.toHaveBeenCalled();
 	});
 });
