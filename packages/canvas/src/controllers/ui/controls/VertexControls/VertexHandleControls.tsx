@@ -9,9 +9,6 @@ import {
 	type VertexHandleSide,
 } from "../../../gestures/handlers/controls/vertex/vertexHandleAction";
 
-/** Side of a handle's square knob, as a multiple of the vertex knob's radius (`anchorRadius`). */
-const HANDLE_KNOB_SIZE_RATIO = 1.5;
-
 const HANDLE_SIDES: readonly VertexHandleSide[] = ["in", "out"];
 
 type VertexHandleControlsProps = {
@@ -51,8 +48,8 @@ const VertexHandleControlsComponent: React.FC<VertexHandleControlsProps> = ({
 	zoom = 1,
 }) => {
 	const { handleDimensions } = useCanvasTheme();
-	const knobSize =
-		(handleDimensions.anchorRadius * HANDLE_KNOB_SIZE_RATIO) / zoom;
+	// As wide as a vertex knob's circle (VertexControls), told apart by its shape.
+	const knobSize = (handleDimensions.anchorRadius * 2) / zoom;
 	const strokeWidth = handleDimensions.anchorStrokeWidth / zoom;
 
 	return (

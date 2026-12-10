@@ -95,6 +95,23 @@ describe("VertexControlsLayer - curve handles", () => {
 		]);
 	});
 
+	it("draws each handle knob as wide as a vertex knob", () => {
+		const container = renderLayer(curvedPolyline, 1);
+
+		const vertexDiameter =
+			Number(
+				container.querySelector('[data-part="vertex:0"]')?.getAttribute("r"),
+			) * 2;
+		const knobs = [
+			...container.querySelectorAll('[data-action^="vertex-handle:"]'),
+		];
+		expect(knobs).toHaveLength(2);
+		knobs.forEach((knob) => {
+			expect(Number(knob.getAttribute("width"))).toBe(vertexDiameter);
+			expect(Number(knob.getAttribute("height"))).toBe(vertexDiameter);
+		});
+	});
+
 	it("draws no handle while no vertex is picked", () => {
 		const container = renderLayer(curvedPolyline, null);
 
