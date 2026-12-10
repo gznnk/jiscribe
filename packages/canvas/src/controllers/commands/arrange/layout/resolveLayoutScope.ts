@@ -22,7 +22,7 @@ import {
 import { isGroupState } from "../../../../states/objects/primitives/group/GroupState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
-import { sortObjectIdsByZOrder } from "../../../utils/sortObjectIdsByZOrder";
+import { sortObjectIdsByZOrder } from "../../../utils/tree/sortObjectIdsByZOrder";
 
 /** One graph to arrange on its own, as `computeLayeredLayout` takes it once sized. */
 export type LayoutScopeGraph = {

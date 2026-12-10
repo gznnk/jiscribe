@@ -6,10 +6,10 @@ import { collectConnectorsAttachedToSelection } from "../../selection/readers/co
 import { createMultiSelectGroup } from "../../selection/readers/createMultiSelectGroup";
 import { getSelectedConnectorId } from "../../selection/readers/getSelectedConnectorId";
 import { getSelectionCenter } from "../../selection/readers/getSelectionCenter";
-import { buildSelectedIdsWithDescendants } from "../../utils/buildSelectedIdsWithDescendants";
 import { cloneObjects } from "../../utils/cloneObjects";
-import { getRootConnectorIds } from "../../utils/getRootConnectorIds";
-import { sortObjectIdsByZOrder } from "../../utils/sortObjectIdsByZOrder";
+import { buildSelectedIdsWithDescendants } from "../../utils/tree/buildSelectedIdsWithDescendants";
+import { getRootConnectorIds } from "../../utils/tree/getRootConnectorIds";
+import { sortObjectIdsByZOrder } from "../../utils/tree/sortObjectIdsByZOrder";
 import type { ExecutableCommand } from "../CommandTypes";
 
 export const DuplicateCommand: ExecutableCommand = {

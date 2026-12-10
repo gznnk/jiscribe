@@ -20,7 +20,7 @@ import {
 } from "./extent/calcConnectorBoundingBox";
 import { calcObjectBoundingBox } from "./extent/calcObjectBoundingBox";
 import type { ConnectorRouteRegistries } from "./extent/VisualExtentRegistries";
-import { sortObjectIdsByZOrder } from "./sortObjectIdsByZOrder";
+import { sortObjectIdsByZOrder } from "./tree/sortObjectIdsByZOrder";
 import { readCachedObjectOutline } from "../../rendering/objects/connector/geometry/endpoints/readCachedObjectOutline";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isConnectorState } from "../../states/objects/connector/ConnectorState";

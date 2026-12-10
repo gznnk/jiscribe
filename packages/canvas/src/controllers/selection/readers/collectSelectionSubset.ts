@@ -1,8 +1,8 @@
 import { collectConnectorsAttachedToSelection } from "./collectConnectorsAttachedToSelection";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import { buildSelectedIdsWithDescendants } from "../../utils/buildSelectedIdsWithDescendants";
-import { getRootConnectorIds } from "../../utils/getRootConnectorIds";
-import { sortObjectIdsByZOrder } from "../../utils/sortObjectIdsByZOrder";
+import { buildSelectedIdsWithDescendants } from "../../utils/tree/buildSelectedIdsWithDescendants";
+import { getRootConnectorIds } from "../../utils/tree/getRootConnectorIds";
+import { sortObjectIdsByZOrder } from "../../utils/tree/sortObjectIdsByZOrder";
 
 /** The part of a canvas a selection carries with it when it is lifted out on its own. */
 export type SelectionSubset = {

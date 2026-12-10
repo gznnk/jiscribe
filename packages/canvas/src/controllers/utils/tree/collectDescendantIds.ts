@@ -1,5 +1,5 @@
-import type { ObjectState } from "../../states/objects/base/ObjectState";
-import { isParentState } from "../../states/objects/base/ParentState";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { isParentState } from "../../../states/objects/base/ParentState";
 
 /**
  * Collects all descendant IDs for a given object ID using BFS.

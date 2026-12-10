@@ -1,5 +1,5 @@
 import { collectDescendantIds } from "./collectDescendantIds";
-import type { ObjectState } from "../../states/objects/base/ObjectState";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
 
 /**
  * Builds a Set containing the selected IDs plus all of their descendant IDs.

@@ -1,4 +1,4 @@
-import type { ObjectState } from "../../states/objects/base/ObjectState";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
 
 /**
  * Returns the connector-type IDs among rootIds in z-order (back to front).

@@ -20,8 +20,8 @@ import { calcVisibleWorldRect } from "../../utils/camera/calcVisibleWorldRect";
 import { calcContentBounds } from "../../utils/extent/calcContentBounds";
 import { calcObjectsBoundingBox } from "../../utils/extent/calcObjectBoundingBox";
 import type { VisualExtentRegistries } from "../../utils/extent/VisualExtentRegistries";
-import { getTopLevelSelectedIds } from "../../utils/getTopLevelSelectedIds";
 import type { SnapshotRenderScope } from "../../utils/SnapshotRenderScope";
+import { getTopLevelSelectedIds } from "../../utils/tree/getTopLevelSelectedIds";
 
 /**
  * Fallback margin (world px) kept around the content in exported images, used

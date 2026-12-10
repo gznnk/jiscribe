@@ -6,7 +6,7 @@ import { isConnectorState } from "../../../states/objects/connector/ConnectorSta
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import { calculateOrientedBoundsFromChildIds } from "../../../states/utils/calculateGroupOrientedBounds";
 import { closeStencilPopups } from "../../utils/closeStencilPopups";
-import { sortObjectIdsByZOrder } from "../../utils/sortObjectIdsByZOrder";
+import { sortObjectIdsByZOrder } from "../../utils/tree/sortObjectIdsByZOrder";
 import type { ExecutableCommand } from "../CommandTypes";
 
 export const GroupCommand: ExecutableCommand = {

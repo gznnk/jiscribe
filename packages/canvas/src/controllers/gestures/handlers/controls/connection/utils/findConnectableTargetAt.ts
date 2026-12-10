@@ -8,7 +8,7 @@ import {
 	isPointOnObject,
 } from "../../../../../utils/hitTestObjects";
 import { isConnectableObject } from "../../../../../utils/isConnectableObject";
-import { sortObjectIdsByZOrder } from "../../../../../utils/sortObjectIdsByZOrder";
+import { sortObjectIdsByZOrder } from "../../../../../utils/tree/sortObjectIdsByZOrder";
 
 /** The lookups the search reads: silhouettes and routes, plus the connectable feature. */
 export type ConnectableTargetRegistries = ConnectorRouteRegistries & {

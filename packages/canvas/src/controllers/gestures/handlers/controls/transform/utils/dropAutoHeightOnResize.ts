@@ -3,8 +3,8 @@ import type {
 	CanvasControllerState,
 	TransformDragResize,
 } from "../../../../../CanvasTypes";
-import { buildSelectedIdsWithDescendants } from "../../../../../utils/buildSelectedIdsWithDescendants";
 import { calcObjectResizedAxes } from "../../../../../utils/calcObjectResizedAxes";
+import { buildSelectedIdsWithDescendants } from "../../../../../utils/tree/buildSelectedIdsWithDescendants";
 
 /**
  * Strips the flag from the ids that carry it and whose height the resize writes,

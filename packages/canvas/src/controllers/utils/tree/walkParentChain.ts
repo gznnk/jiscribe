@@ -1,4 +1,4 @@
-import type { ObjectState } from "../../states/objects/base/ObjectState";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
 
 /**
  * Walks up the parent chain from the given object and returns the ancestor IDs

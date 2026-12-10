@@ -1,6 +1,6 @@
 import { getPathFromRoot } from "./getPathFromRoot";
-import type { ObjectState } from "../../states/objects/base/ObjectState";
-import type { ParentState } from "../../states/objects/base/ParentState";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import type { ParentState } from "../../../states/objects/base/ParentState";
 
 /**
  * Sorts an array of object IDs by their z-order on the canvas (back to front)

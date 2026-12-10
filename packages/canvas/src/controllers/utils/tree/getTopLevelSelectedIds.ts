@@ -1,4 +1,4 @@
-import type { ObjectState } from "../../states/objects/base/ObjectState";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
 
 /**
  * Returns only the top-level items from selectedIds, excluding descendants whose

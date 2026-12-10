@@ -1,5 +1,5 @@
 import { walkParentChain } from "./walkParentChain";
-import type { ObjectState } from "../../states/objects/base/ObjectState";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
 
 /**
  * Traverses from the given object up to the root and returns the path (array of IDs)

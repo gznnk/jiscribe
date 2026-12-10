@@ -1,5 +1,5 @@
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import { walkParentChain } from "../../utils/walkParentChain";
+import { walkParentChain } from "../../utils/tree/walkParentChain";
 
 /**
  * Builds a Set containing the given IDs plus every group above them — what the
