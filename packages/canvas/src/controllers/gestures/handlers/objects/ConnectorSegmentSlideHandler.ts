@@ -8,9 +8,9 @@ import {
 } from "../../../../states/objects/connector/ConnectorState";
 import type { CanvasControllerState, SnapFeedback } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
-import { collectConnectorVertexPoints } from "../../../utils/calcConnectorBoundingBox";
 import { commitEditIfChanged } from "../../../utils/commitEdit";
 import { createCowObjects } from "../../../utils/cowObjects";
+import { collectConnectorVertexPoints } from "../../../utils/extent/calcConnectorBoundingBox";
 import type {
 	CanvasEvent,
 	GestureHandler,

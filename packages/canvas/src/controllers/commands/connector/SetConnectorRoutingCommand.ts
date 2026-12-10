@@ -11,7 +11,7 @@ import type { ConnectorState } from "../../../states/objects/connector/Connector
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { getSelectedConnectorId } from "../../selection/readers/getSelectedConnectorId";
-import { collectConnectorVertexPoints } from "../../utils/calcConnectorBoundingBox";
+import { collectConnectorVertexPoints } from "../../utils/extent/calcConnectorBoundingBox";
 import type { ExecutableCommand } from "../CommandTypes";
 
 /**

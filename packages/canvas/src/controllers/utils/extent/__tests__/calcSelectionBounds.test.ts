@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 
-import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import { createVisualExtentRegistries } from "../../__tests__/support/visualExtentRegistries";
-import { createTestRegistries } from "../../registries/createCanvasRegistries";
+import type { ObjectState } from "../../../../states/objects/base/ObjectState";
+import { createVisualExtentRegistries } from "../../../__tests__/support/visualExtentRegistries";
+import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { calcSelectionBounds } from "../calcSelectionBounds";
 
 const registries = createTestRegistries();

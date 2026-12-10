@@ -1,10 +1,10 @@
 import type { ObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc";
 
-import type { ObjectAnchorRegionRegistry } from "../../rendering/objects/registry/ObjectAnchorRegionRegistry";
-import type { ObjectExtraConnectPointsRegistry } from "../../rendering/objects/registry/ObjectExtraConnectPointsRegistry";
-import type { ObjectGeometryKeyRegistry } from "../../rendering/objects/registry/ObjectGeometryKeyRegistry";
-import type { ObjectOutlineRegistry } from "../../rendering/objects/registry/ObjectOutlineRegistry";
-import type { ObjectVisualBoundsRegistry } from "../../rendering/objects/registry/ObjectVisualBoundsRegistry";
+import type { ObjectAnchorRegionRegistry } from "../../../rendering/objects/registry/ObjectAnchorRegionRegistry";
+import type { ObjectExtraConnectPointsRegistry } from "../../../rendering/objects/registry/ObjectExtraConnectPointsRegistry";
+import type { ObjectGeometryKeyRegistry } from "../../../rendering/objects/registry/ObjectGeometryKeyRegistry";
+import type { ObjectOutlineRegistry } from "../../../rendering/objects/registry/ObjectOutlineRegistry";
+import type { ObjectVisualBoundsRegistry } from "../../../rendering/objects/registry/ObjectVisualBoundsRegistry";
 
 /**
  * The registries an object's drawn extent is measured through (zoom-to-fit, the

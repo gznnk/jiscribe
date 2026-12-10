@@ -3,8 +3,8 @@ import type { BoundingBox } from "@jiscribe/geometry";
 
 import { calcObjectBoundingBox } from "./calcObjectBoundingBox";
 import type { VisualExtentRegistries } from "./VisualExtentRegistries";
-import type { ObjectState } from "../../states/objects/base/ObjectState";
-import { isGroupState } from "../../states/objects/primitives/group/GroupState";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
 
 /**
  * Pure function that computes the world-coordinate bounding box of all

@@ -2,11 +2,11 @@ import { ArrowTypes } from "@jiscribe/doc";
 import type { BoundingBox, Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
-import { resolveEndpointOwner } from "../../../rendering/objects/connector/geometry/endpoints";
-import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
-import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
-import { createCanvasRegistries } from "../../registries/createCanvasRegistries";
+import { resolveEndpointOwner } from "../../../../rendering/objects/connector/geometry/endpoints";
+import type { ObjectState } from "../../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../../states/objects/connector/ConnectorMapper";
+import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
+import { createCanvasRegistries } from "../../../registries/createCanvasRegistries";
 import {
 	calcConnectorBoundingBox,
 	calcConnectorExtentBound,

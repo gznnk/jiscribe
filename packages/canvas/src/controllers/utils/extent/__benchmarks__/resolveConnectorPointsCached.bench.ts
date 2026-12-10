@@ -6,11 +6,11 @@ import {
 	resolveConnectorPoints,
 	listConnectorDrawnLinePoints,
 	resolveConnectorPointsCached,
-} from "../../../rendering/objects/connector/geometry/endpoints";
-import type { ObjectOutlineCalculator } from "../../../rendering/objects/registry/ObjectOutlineRegistry";
-import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
-import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
+} from "../../../../rendering/objects/connector/geometry/endpoints";
+import type { ObjectOutlineCalculator } from "../../../../rendering/objects/registry/ObjectOutlineRegistry";
+import type { ObjectState } from "../../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../../states/objects/connector/ConnectorMapper";
+import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
 import { calcConnectorPathBoundingBox } from "../calcConnectorBoundingBox";
 
 const SPOKE_COUNT = 20;

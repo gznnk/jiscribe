@@ -4,9 +4,9 @@ import {
 } from "@jiscribe/geometry";
 import type { BoundingBox, FrameKeyPoints } from "@jiscribe/geometry";
 
-import type { ObjectState } from "../../states/objects/base/ObjectState";
-import { isConnectorState } from "../../states/objects/connector/ConnectorState";
-import { isGroupState } from "../../states/objects/primitives/group/GroupState";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { isConnectorState } from "../../../states/objects/connector/ConnectorState";
+import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
 
 /**
  * Builds a flat "object ID → root-level bounding box" map in a single bottom-up pass.

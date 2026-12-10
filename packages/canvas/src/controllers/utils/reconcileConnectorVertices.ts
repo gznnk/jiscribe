@@ -2,7 +2,7 @@ import { PRECISION } from "@jiscribe/doc";
 import { roundToDecimal } from "@jiscribe/geometry";
 import type { Point } from "@jiscribe/geometry";
 
-import { collectConnectorVertexPoints } from "./calcConnectorBoundingBox";
+import { collectConnectorVertexPoints } from "./extent/calcConnectorBoundingBox";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import {
 	isConnectorState,

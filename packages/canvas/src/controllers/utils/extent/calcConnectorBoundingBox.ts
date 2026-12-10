@@ -18,22 +18,22 @@ import {
 	resolveConnectorPointsCached,
 	resolveEndpointOwner,
 	type ResolvedConnectorPath,
-} from "../../rendering/objects/connector/geometry/endpoints";
+} from "../../../rendering/objects/connector/geometry/endpoints";
 import {
 	resolveConnectorLabelAnchor,
 	resolveConnectorLabelBox,
 	resolveConnectorLabelRect,
-} from "../../rendering/objects/connector/geometry/label/connectorLabelLayout";
-import type { ObjectAnchorRegionRegistry } from "../../rendering/objects/registry/ObjectAnchorRegionRegistry";
-import type { ObjectExtraConnectPointsRegistry } from "../../rendering/objects/registry/ObjectExtraConnectPointsRegistry";
-import type { ObjectGeometryKeyRegistry } from "../../rendering/objects/registry/ObjectGeometryKeyRegistry";
-import type { ObjectOutlineRegistry } from "../../rendering/objects/registry/ObjectOutlineRegistry";
-import type { ObjectState } from "../../states/objects/base/ObjectState";
+} from "../../../rendering/objects/connector/geometry/label/connectorLabelLayout";
+import type { ObjectAnchorRegionRegistry } from "../../../rendering/objects/registry/ObjectAnchorRegionRegistry";
+import type { ObjectExtraConnectPointsRegistry } from "../../../rendering/objects/registry/ObjectExtraConnectPointsRegistry";
+import type { ObjectGeometryKeyRegistry } from "../../../rendering/objects/registry/ObjectGeometryKeyRegistry";
+import type { ObjectOutlineRegistry } from "../../../rendering/objects/registry/ObjectOutlineRegistry";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import {
 	hasConnectorLabelText,
 	readConnectorLabel,
 	type ConnectorState,
-} from "../../states/objects/connector/ConnectorState";
+} from "../../../states/objects/connector/ConnectorState";
 
 /**
  * Resolves the connector through whichever registries were passed: with all four, the answer

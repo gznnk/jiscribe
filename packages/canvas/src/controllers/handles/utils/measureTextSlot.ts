@@ -27,7 +27,7 @@ import {
 } from "../../../states/objects/base/TextStyleState";
 import { resolveTextObjectFont } from "../../../states/objects/primitives/text/resolveTextObjectFont";
 import { readRichTextSlot } from "../../../states/objects/types/TextSlots";
-import { calcTransformedRectBounds } from "../../utils/calcTransformedRectBounds";
+import { calcTransformedRectBounds } from "../../utils/extent/calcTransformedRectBounds";
 
 /**
  * Slack allowed before the text counts as outgrowing its region, in local px.

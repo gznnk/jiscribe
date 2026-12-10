@@ -4,9 +4,9 @@ import type { Point } from "@jiscribe/geometry";
 
 import { collectDrawnConnectorPoints } from "./calcConnectorBoundingBox";
 import type { ConnectorRouteRegistries } from "./VisualExtentRegistries";
-import type { ObjectState } from "../../states/objects/base/ObjectState";
-import { isConnectorState } from "../../states/objects/connector/ConnectorState";
-import { isGroupState } from "../../states/objects/primitives/group/GroupState";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { isConnectorState } from "../../../states/objects/connector/ConnectorState";
+import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
 
 /**
  * Collects every outline point of an object for oriented-bounds (OBB)

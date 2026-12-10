@@ -15,7 +15,7 @@ import type { CanvasControllerState } from "../../../../CanvasTypes";
 import { calcPartRegionWorldBounds } from "../../../../parts/utils/calcPartRegionWorldBounds";
 import { useCanvasRegistries } from "../../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../../selection/CanvasSelection";
-import { calcObjectsBoundingBox } from "../../../../utils/calcObjectBoundingBox";
+import { calcObjectsBoundingBox } from "../../../../utils/extent/calcObjectBoundingBox";
 import { readTextEditDraft } from "../../../../utils/readTextEditDraft";
 import { collectOutlinedPartRegions } from "../../../utils/collectOutlinedPartRegions";
 

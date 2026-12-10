@@ -46,8 +46,8 @@ import {
 	type ConnectorState,
 } from "../../../states/objects/connector/ConnectorState";
 import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
-import { calcTransformedRectBounds } from "../../utils/calcTransformedRectBounds";
-import type { ConnectorRouteRegistries } from "../../utils/VisualExtentRegistries";
+import { calcTransformedRectBounds } from "../../utils/extent/calcTransformedRectBounds";
+import type { ConnectorRouteRegistries } from "../../utils/extent/VisualExtentRegistries";
 
 /**
  * The registries the backdrops are worked out through: the canvas bundle

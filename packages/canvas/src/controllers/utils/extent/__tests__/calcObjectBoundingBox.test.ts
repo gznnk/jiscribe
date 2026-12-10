@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
-import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
-import { createVisualExtentRegistries } from "../../__tests__/support/visualExtentRegistries";
+import type { ObjectState } from "../../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../../states/objects/connector/ConnectorMapper";
+import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
+import { createVisualExtentRegistries } from "../../../__tests__/support/visualExtentRegistries";
 import {
 	calcObjectBoundingBox,
 	calcObjectsBoundingBox,

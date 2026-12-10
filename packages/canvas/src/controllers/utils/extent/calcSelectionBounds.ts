@@ -1,11 +1,11 @@
 import { unionBoundingBoxes } from "@jiscribe/geometry";
 import type { BoundingBox } from "@jiscribe/geometry";
 
-import { buildSelectedIdsWithDescendants } from "./buildSelectedIdsWithDescendants";
+import { buildSelectedIdsWithDescendants } from "../buildSelectedIdsWithDescendants";
 import { calcObjectBoundingBox } from "./calcObjectBoundingBox";
 import type { VisualExtentRegistries } from "./VisualExtentRegistries";
-import type { ObjectState } from "../../states/objects/base/ObjectState";
-import { isGroupState } from "../../states/objects/primitives/group/GroupState";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
 
 /**
  * Pure function that computes the world-coordinate bounding box of the given

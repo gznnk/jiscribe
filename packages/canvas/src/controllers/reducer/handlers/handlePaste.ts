@@ -10,9 +10,9 @@ import {
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { createMultiSelectGroup } from "../../selection/readers/createMultiSelectGroup";
 import { getSelectionCenter } from "../../selection/readers/getSelectionCenter";
-import { calcObjectsBoundingBox } from "../../utils/calcObjectBoundingBox";
 import { calcVisibleWorldRect } from "../../utils/camera/calcVisibleWorldRect";
 import { cloneObjects } from "../../utils/cloneObjects";
+import { calcObjectsBoundingBox } from "../../utils/extent/calcObjectBoundingBox";
 
 /**
  * Decides where the clipboard set lands and which step the next paste should chain by.

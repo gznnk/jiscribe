@@ -12,8 +12,8 @@ import type { GroupState } from "../../../../../../states/objects/primitives/gro
 import { MIN_GROUP_DIMENSION } from "../../../../../../states/utils/groupDimensions";
 import type { MultiSelectResizeBoundsCache } from "../../../../../CanvasTypes";
 import { classifyChildRelativeRotation } from "../../../../../utils/classifyChildRelativeRotation";
-import { collectObjectPoints } from "../../../../../utils/collectObjectPoints";
-import type { ConnectorRouteRegistries } from "../../../../../utils/VisualExtentRegistries";
+import { collectObjectPoints } from "../../../../../utils/extent/collectObjectPoints";
+import type { ConnectorRouteRegistries } from "../../../../../utils/extent/VisualExtentRegistries";
 
 /**
  * Builds the dragStart cache for multi-select resize bounds (#215).

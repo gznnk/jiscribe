@@ -11,10 +11,10 @@ import { calcConnectorBoundingBox } from "./calcConnectorBoundingBox";
 import { calcTransformedRectBounds } from "./calcTransformedRectBounds";
 import { unionArrowHeadsBoundingBox } from "./unionArrowHeadsBoundingBox";
 import type { VisualExtentRegistries } from "./VisualExtentRegistries";
-import type { ObjectVisualBoundsRegistry } from "../../rendering/objects/registry/ObjectVisualBoundsRegistry";
-import type { ObjectState } from "../../states/objects/base/ObjectState";
-import { isConnectorState } from "../../states/objects/connector/ConnectorState";
-import { isGroupState } from "../../states/objects/primitives/group/GroupState";
+import type { ObjectVisualBoundsRegistry } from "../../../rendering/objects/registry/ObjectVisualBoundsRegistry";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { isConnectorState } from "../../../states/objects/connector/ConnectorState";
+import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
 
 /**
  * Widens a frame's geometry box by what the type draws outside it, mapping the

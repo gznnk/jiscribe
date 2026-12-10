@@ -8,12 +8,12 @@ import { isConnectorState } from "../../states/objects/connector/ConnectorState"
 import { getFirstTextSlotId } from "../../states/objects/types/TextSlots";
 import type { CanvasControllerState } from "../CanvasTypes";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
-import { collectConnectorDrawnLinePoints } from "../utils/calcConnectorBoundingBox";
-import { calcObjectsBoundingBox } from "../utils/calcObjectBoundingBox";
 import {
 	findObjectOverlaps,
 	type ObjectOverlap,
 } from "./utils/findObjectOverlaps";
+import { collectConnectorDrawnLinePoints } from "../utils/extent/calcConnectorBoundingBox";
+import { calcObjectsBoundingBox } from "../utils/extent/calcObjectBoundingBox";
 import { hitTestObjects } from "../utils/hitTestObjects";
 import {
 	measureTextSlot,

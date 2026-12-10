@@ -16,8 +16,8 @@ import {
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { selectTextSlot } from "../../../selection/writers/selectTextSlot";
-import { collectConnectorDrawnLinePoints } from "../../../utils/calcConnectorBoundingBox";
 import { closeStencilPopups } from "../../../utils/closeStencilPopups";
+import { collectConnectorDrawnLinePoints } from "../../../utils/extent/calcConnectorBoundingBox";
 import type { CanvasEvent } from "../../registry/GestureHandlerTypes";
 
 /**

@@ -2,7 +2,7 @@ import { calcFrameKeyPoints, calcPolyKeyPoints } from "@jiscribe/geometry";
 import type { FrameKeyPoints, TransformedFrame } from "@jiscribe/geometry";
 import { describe, it, expect } from "vitest";
 
-import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import { buildObjectBBoxes, calcUnionBoundingBox } from "../buildObjectBBoxes";
 
 const rect = (
