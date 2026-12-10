@@ -154,21 +154,17 @@ export async function toCanvasImagePath(path: string): Promise<string> {
 }
 
 /**
- * Read the image at an absolute path and return the document embedded in it,
- * validated, together with the text it was parsed from. The image counterpart
- * of loadCanvasFile.
+ * Reads the image at a path that has passed {@link toCanvasImagePath}, and takes
+ * the document embedded in it out as text, together with the file's identity.
  *
- * @param path Named as a canvas image ({@link toCanvasImagePath}); the file
- *   must exist
- * @returns `text` is the embedded text, not the file's bytes; `identity` is the
- *   file's own, so a write-back refuses to land once the image has changed
- * @throws CanvasFileError when the path is refused, the file cannot be read,
- *   the image carries no document, or the document is not a valid CanvasDoc
+ * @param imagePath The resolved path, which is the one read
+ * @param path The path as given, which the message names
+ * @throws CanvasFileError when the file cannot be read or carries no document
  */
-export async function loadCanvasImageFile(
+const readCanvasImageSnapshot = async (
+	imagePath: string,
 	path: string,
-): Promise<LoadedCanvasFile> {
-	const imagePath = await toCanvasImagePath(path);
+): Promise<{ text: string; identity: FileIdentity }> => {
 	const format = formatOfCanvasImagePath(imagePath);
 
 	let image: Uint8Array;
@@ -190,6 +186,44 @@ export async function loadCanvasImageFile(
 			`no jiscribe document is embedded in this .${format}, so there is nothing to edit: ${path}`,
 		);
 	}
+	return { text, identity };
+};
+
+/**
+ * Read the image at an absolute path and return the document embedded in it as
+ * text, without validating it. The image counterpart of readCanvasFileText, for
+ * a caller that diagnoses a broken document.
+ *
+ * @param path Named as a canvas image ({@link toCanvasImagePath}); the file
+ *   must exist
+ * @returns The embedded text exactly as stored, not the file's bytes
+ * @throws CanvasFileError when the path is refused, the file cannot be read, or
+ *   the image carries no document
+ */
+export async function readCanvasImageFileText(path: string): Promise<string> {
+	return (await readCanvasImageSnapshot(await toCanvasImagePath(path), path))
+		.text;
+}
+
+/**
+ * Read the image at an absolute path and return the document embedded in it,
+ * validated, together with the text it was parsed from. The image counterpart
+ * of loadCanvasFile.
+ *
+ * @param path Named as a canvas image ({@link toCanvasImagePath}); the file
+ *   must exist
+ * @returns `text` is the embedded text, not the file's bytes; `identity` is the
+ *   file's own, so a write-back refuses to land once the image has changed
+ * @throws CanvasFileError when the path is refused, the file cannot be read,
+ *   the image carries no document, or the document is not a valid CanvasDoc
+ */
+export async function loadCanvasImageFile(
+	path: string,
+): Promise<LoadedCanvasFile> {
+	const { text, identity } = await readCanvasImageSnapshot(
+		await toCanvasImagePath(path),
+		path,
+	);
 	const result = getStandardCanvasParser().parse(text);
 	if (result.kind !== "ok") {
 		throw new CanvasFileError(

@@ -25,12 +25,16 @@ import { buildCanvasChangeReport } from "./canvasChangeReport";
 import { canvasParser, canvasToolSet, docOps } from "./canvasDefinitions";
 import { createCanvasFileLock, type CanvasFileLock } from "./canvasFileLock";
 import {
+	CanvasFileError,
 	createEmptyCanvasDoc,
+	embedCanvasImageSource,
 	ensureCanvasFile,
 	IntroducedDiagnosticsError,
+	isCanvasImageName,
 	loadCanvasFile,
 	saveCanvasFile,
 	serializeCanvasFile,
+	type CanvasImageFormat,
 	type LoadedCanvasFile,
 } from "./canvasStore";
 import {
@@ -38,6 +42,7 @@ import {
 	isBrowserOpeningAllowed,
 	startCanvasHost,
 	type CanvasHost,
+	type DrawDocImageOutcome,
 } from "./host/canvasHost";
 import type { HostActions, ViewerWrite } from "./host/canvasHostTypes";
 import { openBrowser, type BrowserOpenOptions } from "./host/openBrowser";
@@ -59,6 +64,14 @@ const HOST_LOCK_KEY = "\0canvas-host";
  * cutting it short leaves a person with two.
  */
 const RECONNECT_GRACE_MS = 4_000;
+
+/**
+ * How long the drawer is kept after its last draw. Launching one costs a
+ * Chromium's cold start, so a run of edits on an image is drawn by one, and a
+ * drawer nobody uses gives its browser back. The host it was started on goes
+ * with it when that host has nothing else to do (see armDrawerIdleClose)
+ */
+export const DRAWER_IDLE_MS = 5 * 60 * 1_000;
 
 /** How many of the things that stand in the way of an undo its refusal names */
 export const MAX_REPORTED_UNDO_BLOCKERS = 20;
@@ -144,7 +157,8 @@ export type JiscribeMcpRuntime = {
 	 * opening a file itself (the desktop app at startup and on Open…).
 	 *
 	 * @param path The file as the AI gave it; it has to be absolute and name a
-	 *   canvas file, or a CanvasFileError is thrown
+	 *   canvas file, or a CanvasFileError is thrown. An image carrying its
+	 *   diagram (.jis.png / .jis.svg) is refused before any lock is taken
 	 * @param options `headless: true` puts up a window nobody sees, unless a
 	 *   viewer of either kind is already connected
 	 * @returns The tool's reply. A canvas that opened but got no headless window
@@ -160,9 +174,9 @@ export type JiscribeMcpRuntime = {
 	 */
 	closeCanvas: () => Promise<string>;
 	/**
-	 * Asks the viewers to close and folds the host up, whether or not they did.
-	 * Calling it again, or with no host running, does nothing. The runtime stays
-	 * usable: a later openCanvas starts a new host
+	 * Asks the viewers and the drawer to close and folds the host up, whether or
+	 * not they did. Calling it again, or with no host running, does nothing. The
+	 * runtime stays usable: a later openCanvas starts a new host
 	 */
 	close: () => Promise<void>;
 	/**
@@ -172,7 +186,11 @@ export type JiscribeMcpRuntime = {
 	 * client connection
 	 */
 	openSession: () => JiscribeMcpSession;
-	/** The host running now, or null before openCanvas and after it is folded up */
+	/**
+	 * The host running now, or null before openCanvas and after it is folded up.
+	 * A host started to draw an image for a document tool has nothing on display
+	 * (getOpenPath null) until openCanvas
+	 */
 	getHost: () => CanvasHost | null;
 	/**
 	 * Waits out every file or host call that started before this one was made. A
@@ -197,7 +215,7 @@ export type JiscribeMcpSession = {
 	 * session's to read.
 	 *
 	 * @param path The file as the AI gave it; it has to be absolute and name a
-	 *   canvas file, or a CanvasFileError is thrown
+	 *   canvas file, or a CanvasFileError is thrown (an image included)
 	 * @param options `headless: true` puts up a window nobody sees, unless a
 	 *   viewer of either kind is already connected
 	 * @returns The tool's reply, as JiscribeMcpRuntime's openCanvas gives it
@@ -210,19 +228,31 @@ export type JiscribeMcpSession = {
 	 * change log not undone yet, refused when someone else has touched since what
 	 * it touched.
 	 *
-	 * @param path The file as the AI gave it, resolved by toCanvasFilePath
+	 * An image carrying its diagram (.jis.png / .jis.svg) is edited through the
+	 * document embedded in it, and a write replaces the image with a fresh
+	 * drawing of the result carrying it. The drawing is the drawer's (see
+	 * drawCanvasImage), launched when none is connected; when nothing can draw,
+	 * the call fails and the image is left as it was.
+	 *
+	 * @param path The file as the AI gave it, resolved by toCanvasDocPath
 	 * @param op The operation; a read-only one leaves the file untouched and is
 	 *   no step of undo. `listTypes` does not read the file at all, so it
 	 *   answers for a missing or unparseable one and does not count as touching it
+	 * @returns The op's outcome. When image shapes were drawn into an image as
+	 *   placeholders, the sentence saying so is appended to `text` and given
+	 *   alone as `placeholderNote`, for a tool that replies in words of its own
 	 */
-	applyDocOpToFile: (path: string, op: AiDocOp) => Promise<AiCanvasOpOutcome>;
-	/** The gate every other tool naming a canvas file goes through (see CanvasFileLock) */
+	applyDocOpToFile: (path: string, op: AiDocOp) => Promise<DocOpFileOutcome>;
+	/**
+	 * The gate every other tool naming a canvas file or an image goes through
+	 * (see CanvasFileLock)
+	 */
 	withCanvasFileLock: CanvasFileLock;
 	/**
 	 * What get_changes answers: the writes to one file from a position on, oldest
 	 * first, as JSON text (see buildCanvasChangeReport).
 	 *
-	 * @param path The file as the AI gave it, resolved by toCanvasFilePath. It is
+	 * @param path The file as the AI gave it, resolved by toCanvasDocPath. It is
 	 *   read first, so a change made outside since the last look is the newest
 	 *   entry; a file that cannot be read throws as the other file tools do
 	 * @param since A position a reply gave earlier. Omitted, the session's own:
@@ -230,6 +260,16 @@ export type JiscribeMcpSession = {
 	 *   the file. Only a call without it moves the session's position on
 	 */
 	readChanges: (path: string, since: string | undefined) => Promise<string>;
+};
+
+/** What applyDocOpToFile answers: the op's outcome, with what a drawing added */
+export type DocOpFileOutcome = AiCanvasOpOutcome & {
+	/**
+	 * The sentence saying how many image shapes were drawn into the written image
+	 * as placeholders, also appended to `text`; absent when the op wrote no image
+	 * or every image shape was drawn
+	 */
+	placeholderNote?: string;
 };
 
 /** What the runtime's file calls need of the session they are made for */
@@ -354,6 +394,191 @@ export function createJiscribeMcpRuntime(
 		callBarrier.track(() => withPathLock(HOST_LOCK_KEY, task));
 
 	/**
+	 * The drawer's idle close, armed for one host: the time it is due at, and the
+	 * timer. Re-armed by every draw; null when none is armed
+	 */
+	let drawerIdleClose: {
+		armedHost: CanvasHost;
+		dueAtMs: number;
+		timer: ReturnType<typeof setTimeout>;
+	} | null = null;
+	/**
+	 * How many draws are in the air, counted from the moment one has its drawer
+	 * until drawDocImage settles. The idle close leaves the drawer alone while any
+	 * is
+	 */
+	let drawsInFlightCount = 0;
+
+	const cancelDrawerIdleClose = (): void => {
+		if (drawerIdleClose !== null) {
+			clearTimeout(drawerIdleClose.timer);
+			drawerIdleClose = null;
+		}
+	};
+
+	/**
+	 * (Re-)arms the drawer's idle close for a host, DRAWER_IDLE_MS from now. Called
+	 * under the host lock. When it fires it takes the host lock and closes the
+	 * drawer only if an arm is still set for the host running, no draw is in the
+	 * air and that arm's time has really run out: a draw that took the lock first
+	 * re-armed it, and a fired callback queued behind that draw must not close the
+	 * drawer under it. The host goes too when it has no viewer and nothing on display, which
+	 * is a host only drawing started
+	 */
+	const armDrawerIdleClose = (armedHost: CanvasHost): void => {
+		cancelDrawerIdleClose();
+		const dueAtMs = Date.now() + DRAWER_IDLE_MS;
+		const timer = setTimeout(() => {
+			// Not through the callBarrier: closing an idle drawer is nothing a screen
+			// tool has to wait behind
+			withPathLock(HOST_LOCK_KEY, async () => {
+				// Read off the arm as it is now, not as it was when this timer was set
+				const currentArm = drawerIdleClose;
+				if (
+					currentArm === null ||
+					host !== currentArm.armedHost ||
+					Date.now() < currentArm.dueAtMs
+				) {
+					return;
+				}
+				const idleHost = currentArm.armedHost;
+				if (drawsInFlightCount > 0) {
+					armDrawerIdleClose(idleHost);
+					return;
+				}
+				drawerIdleClose = null;
+				await idleHost.closeDrawer();
+				if (
+					!idleHost.hasVisibleViewer() &&
+					!idleHost.hasHeadlessViewer() &&
+					idleHost.getOpenPath() === null
+				) {
+					host = null;
+					await idleHost.close();
+				}
+			}).catch((error: unknown) => {
+				console.error("failed to close the idle drawer:", error);
+			});
+		}, DRAWER_IDLE_MS);
+		timer.unref();
+		drawerIdleClose = { armedHost, dueAtMs, timer };
+	};
+
+	/**
+	 * Draws a document as the image a document tool writes it back as, with the
+	 * document embedded: what saveCanvasFile is handed as drawImage for an image.
+	 *
+	 * First, under the host lock, a host and a connected drawer are made sure of,
+	 * without touching the file on display: a running host is used as it is
+	 * (whatever its directory, file and windows), and with none one is started on
+	 * the image's directory with nothing on display and no window put up. A
+	 * drawer is launched when none is connected, and its failure is the error; a
+	 * host started by this call is then folded up again before the lock is let
+	 * go. The draw itself runs outside the host lock, so draws of different
+	 * images run side by side; the host closing meanwhile fails it.
+	 *
+	 * This runs inside the image's file lock and takes the host lock: file lock →
+	 * host lock. openCanvas takes them the other way round, host lock → file lock,
+	 * and that is no cycle only because openCanvas refuses an image before taking
+	 * either, so it never waits on an image's file lock.
+	 *
+	 * @param imagePath The image as toCanvasDocPath resolved it, through its
+	 *   links; image `src`s are read relative to its directory
+	 * @param doc The document to draw and embed, as it is to be written
+	 * @param format The image's format
+	 * @returns The image to write, carrying `doc` exactly, and the placeholder
+	 *   sentence, null when every image shape was drawn
+	 * @throws CanvasFileError when no drawer could be had or it could not draw
+	 */
+	const drawCanvasImage = async (
+		imagePath: string,
+		doc: CanvasDoc,
+		format: CanvasImageFormat,
+	): Promise<{ image: Uint8Array; placeholderNote: string | null }> => {
+		const drawingHost = await withHostLock(async () => {
+			let startedHost: CanvasHost | null = null;
+			if (host === null) {
+				startedHost = await startHost(dirname(imagePath), false);
+				host = startedHost;
+			}
+			const currentHost = host;
+			const drawer = await currentHost.openDrawer();
+			if (!drawer.ok) {
+				// It has no window and nothing on display, and would hold the port
+				// until the process exits
+				if (startedHost !== null && host === startedHost) {
+					host = null;
+					await startedHost.close();
+				}
+				throw new CanvasFileError(
+					`no browser could be started to draw the image: ${drawer.reason}`,
+				);
+			}
+			armDrawerIdleClose(currentHost);
+			drawsInFlightCount += 1;
+			return currentHost;
+		});
+		let drawn: DrawDocImageOutcome;
+		try {
+			drawn = await drawingHost.drawDocImage({
+				doc,
+				docDirPath: dirname(imagePath),
+				format,
+			});
+		} finally {
+			drawsInFlightCount -= 1;
+		}
+		if (!drawn.ok) {
+			throw new CanvasFileError(drawn.reason);
+		}
+		return {
+			// The page embedded the document it drew, which carries the background
+			// painted for the drawing; the image has to reopen as the one it was
+			// made from
+			image: embedCanvasImageSource(drawn.image, format, doc),
+			placeholderNote: drawn.placeholderNote,
+		};
+	};
+
+	/**
+	 * Writes a tool's edit back (see saveCanvasFile in ./canvasStore), drawing an
+	 * image afresh when the file is one.
+	 *
+	 * @returns The placeholder sentence of the drawing, or null when nothing was
+	 *   drawn as a placeholder or the file is no image
+	 */
+	const saveToolWrite = async (
+		filePath: string,
+		doc: CanvasDoc,
+		loaded: LoadedCanvasFile,
+	): Promise<string | null> => {
+		if (!isCanvasImageName(filePath)) {
+			await saveCanvasFile(filePath, doc, loaded);
+			return null;
+		}
+		let placeholderNote: string | null = null;
+		await saveCanvasFile(filePath, doc, loaded, async (docToDraw, format) => {
+			const drawn = await drawCanvasImage(filePath, docToDraw, format);
+			placeholderNote = drawn.placeholderNote;
+			return drawn.image;
+		});
+		return placeholderNote;
+	};
+
+	/** Appends the placeholder sentence of a write, when there is one, to an outcome */
+	const withPlaceholderNote = (
+		outcome: AiCanvasOpOutcome,
+		placeholderNote: string | null,
+	): DocOpFileOutcome =>
+		placeholderNote === null
+			? outcome
+			: {
+					...outcome,
+					text: `${outcome.text}\n${placeholderNote}`,
+					placeholderNote,
+				};
+
+	/**
 	 * Records a tool's write as the file will read it back: the text written,
 	 * parsed again, rather than the document handed to the save, which the
 	 * parser trims (unknown properties, empty groups) and which would otherwise
@@ -385,7 +610,7 @@ export function createJiscribeMcpRuntime(
 		path: string,
 		op: AiDocOp,
 		session: SessionState,
-	): Promise<AiCanvasOpOutcome> => {
+	): Promise<DocOpFileOutcome> => {
 		return await withCanvasFileLock(path, async (filePath) => {
 			if (op.kind === "listTypes") {
 				// It answers from the shape set, not the drawing, so a file open_canvas
@@ -423,15 +648,16 @@ export function createJiscribeMcpRuntime(
 				docOps,
 				canvasToolSet,
 			);
-			if (nextDoc !== null) {
-				await saveCanvasFile(filePath, nextDoc, loaded);
-				observeToolWrite(filePath, nextDoc, {
-					kind: "tool",
-					sessionId: session.sessionId,
-					isUndo: false,
-				});
+			if (nextDoc === null) {
+				return outcome;
 			}
-			return outcome;
+			const placeholderNote = await saveToolWrite(filePath, nextDoc, loaded);
+			observeToolWrite(filePath, nextDoc, {
+				kind: "tool",
+				sessionId: session.sessionId,
+				isUndo: false,
+			});
+			return withPlaceholderNote(outcome, placeholderNote);
 		});
 	};
 
@@ -446,7 +672,7 @@ export function createJiscribeMcpRuntime(
 		filePath: string,
 		loaded: LoadedCanvasFile,
 		session: SessionState,
-	): Promise<AiCanvasOpOutcome> => {
+	): Promise<DocOpFileOutcome> => {
 		const plan = changeLog.planUndo(filePath, session.sessionId);
 		if (plan.kind === "none") {
 			return { ok: false, text: "nothing of yours left to undo" };
@@ -464,8 +690,9 @@ export function createJiscribeMcpRuntime(
 				text: `did not undo your last change, since the record of it and the file now disagree; nothing was changed: ${reason}`,
 			};
 		}
+		let placeholderNote: string | null;
 		try {
-			await saveCanvasFile(filePath, revertedDoc, loaded);
+			placeholderNote = await saveToolWrite(filePath, revertedDoc, loaded);
 		} catch (error) {
 			if (error instanceof IntroducedDiagnosticsError) {
 				return {
@@ -481,7 +708,10 @@ export function createJiscribeMcpRuntime(
 			isUndo: true,
 		});
 		changeLog.markUndone(filePath, plan.seq);
-		return { ok: true, text: "undid your last change" };
+		return withPlaceholderNote(
+			{ ok: true, text: "undid your last change" },
+			placeholderNote,
+		);
 	};
 
 	/**
@@ -495,8 +725,18 @@ export function createJiscribeMcpRuntime(
 		path: string,
 		{ headless }: { headless: boolean },
 		onFileLocked?: (filePath: string) => Promise<void>,
-	): Promise<string> =>
-		withHostLock(async () => {
+	): Promise<string> => {
+		// Refused before either lock: drawing an image takes its file lock and then
+		// the host lock, so an open must never wait on an image's file lock while
+		// holding the host lock (see drawCanvasImage)
+		if (isCanvasImageName(path)) {
+			return Promise.reject(
+				new CanvasFileError(
+					`open_canvas does not show a .jis.png / .jis.svg yet; the document tools edit one by its path with no viewer on display: ${path}`,
+				),
+			);
+		}
+		return withHostLock(async () => {
 			const { filePath, isCreated } = await withCanvasFileLock(
 				path,
 				async (resolvedPath) => {
@@ -565,6 +805,7 @@ export function createJiscribeMcpRuntime(
 				: "the viewer window already open";
 			return `${state} ${basename(filePath)} in ${openedIn} — viewer: ${host.url}`;
 		});
+	};
 
 	const closeCanvas = (): Promise<string> =>
 		withHostLock(async () => {
@@ -589,6 +830,7 @@ export function createJiscribeMcpRuntime(
 		});
 
 	const close = async (): Promise<void> => {
+		cancelDrawerIdleClose();
 		const started = host;
 		if (started === null) {
 			return;
@@ -596,8 +838,9 @@ export function createJiscribeMcpRuntime(
 		host = null;
 		// Ask the windows to close before the connections are cut. A headless one
 		// has no person to close it, and a window told nothing would only spend
-		// its time looking for a host to reconnect to
-		await started.closeViewers();
+		// its time looking for a host to reconnect to. The drawer is asked
+		// alongside, so its wait adds nothing to the time a shutdown takes
+		await Promise.all([started.closeViewers(), started.closeDrawer()]);
 		await started.close();
 	};
 

@@ -44,6 +44,7 @@ export {
 	embedCanvasImageSource,
 	loadCanvasImageFile,
 	imageFormatOfPath,
+	readCanvasImageFileText,
 	readCanvasImageSource,
 	saveCanvasImageFile,
 	toCanvasImagePath,
@@ -52,6 +53,15 @@ export type {
 	CanvasImageFormat,
 	SaveCanvasImageFileOptions,
 } from "./canvasImageStore";
+
+// What a drawn image is framed with and laid on, so every host that draws a
+// document to an image draws the same picture of it
+export {
+	RENDER_CONTENT_MARGIN,
+	RENDER_DEFAULT_SCALE,
+	resolveRenderBackground,
+	resolveRenderContentMargin,
+} from "./imageRenderDefaults";
 
 export { diagnoseImageSources } from "./diagnoseImageSources";
 export { collectImageSources } from "./collectImageSources";

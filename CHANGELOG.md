@@ -32,6 +32,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   diagram** — `toCanvasImagePath`, `loadCanvasImageFile`, `saveCanvasImageFile`
   (the caller supplies the drawing), and the embedding on bytes
   (`imageFormatOfPath`, `readCanvasImageSource`, `embedCanvasImageSource`).
+  `readCanvasImageFileText` reads the embedded document as text, unparsed. How
+  an image is drawn when nothing else is asked for — `RENDER_DEFAULT_SCALE`,
+  `RENDER_CONTENT_MARGIN`, `resolveRenderContentMargin`,
+  `resolveRenderBackground` — is exported from here too, so `jiscribe render`
+  and jiscribe-mcp draw alike.
 
 ### Changed
 

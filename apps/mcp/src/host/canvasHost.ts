@@ -8,7 +8,8 @@
 // - viewerRegistry: the windows connected, and the host's lifetime hanging off them
 // - fileMirror: the file on display, watched outwards and written back inwards
 // - viewerRequestBroker: the requestId round trips, one broker per kind of question
-// - headlessLauncher: the window-less browser the AI looks through
+// - headlessLauncher: the window-less browsers, one launcher for the AI's headless
+//   viewer and one for the drawer
 //
 // The single source of truth is one .jis file in the workspace. Only the queries
 // the file has no answer for (capture, camera, selection, measurement, an image
@@ -22,10 +23,21 @@
 // through. Both are viewers as far as everything here is concerned; where they
 // differ is that a headless one has nobody to close it, so closing goes through the
 // closeViewer frame rather than the browser's window.
+//
+// The drawer is a third kind and no viewer: a headless window of the same page
+// that draws an image carrying its diagram for a document tool (drawDocImage). It
+// is sent no file and asked nothing else, so it never answers for the person's
+// window, and its image reads go through a grant on the drawn image's directory
+// rather than the workspace.
 
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 
+import {
+	resolveRenderBackground,
+	resolveRenderContentMargin,
+	RENDER_DEFAULT_SCALE,
+} from "@jiscribe/doc-tools/file";
 import { WebSocketServer } from "ws";
 
 import type {
@@ -43,8 +55,12 @@ import { resolveViewerAssets } from "./viewerAssets";
 import { createViewerRegistry } from "./viewerRegistry";
 import { createViewerRequestBroker } from "./viewerRequestBroker";
 import {
-	isHeadlessViewerSearch,
+	DRAWER_VIEWER_QUERY,
+	HEADLESS_VIEWER_QUERY,
 	isCanvasHostClientMessage,
+	isDrawerViewerSearch,
+	isHeadlessViewerSearch,
+	type DrawDocOp,
 } from "../shared/canvasHostProtocol";
 import {
 	INVALID_SESSION_STATUS,
@@ -55,6 +71,7 @@ import {
 export type {
 	CanvasHost,
 	CanvasHostOptions,
+	DrawDocImageOutcome,
 	HandleOpOutcome,
 	HeadlessViewerOutcome,
 	ViewerCloseOutcome,
@@ -69,6 +86,13 @@ const DEFAULT_PORT = 5190;
  * is a frozen tab
  */
 const HANDLE_OP_TIMEOUT_MS = 15_000;
+
+/**
+ * How long drawDocImage waits for the drawer's image: the document mounted twice,
+ * each time waited out for its fonts and up to IMAGE_SETTLE_DEADLINE_MS
+ * (@jiscribe/doc-tools/render-settle) for its images, then encoded
+ */
+const DRAW_DOC_TIMEOUT_MS = 60_000;
 
 /**
  * How long openFile waits for the windows to write out the edits they have
@@ -128,6 +152,8 @@ export async function startCanvasHost(
 	// workspace on this port reconnects with the token it was given, is refused, and
 	// rejoins once it has picked this host's up
 	const sessionToken = randomUUID();
+	// The directory each draw in the air may read images out of, by its grant
+	const drawGrantDirectories = new Map<string, string>();
 	const server = createViewerHttpServer({
 		workspaceRoot,
 		viewerHtml,
@@ -136,6 +162,8 @@ export async function startCanvasHost(
 		sessionToken,
 		writeOpenFile: (relPath, body, ifMatch) =>
 			fileMirror.writeOpenFile(relPath, body, ifMatch),
+		findDrawGrantDirectory: (drawGrant) =>
+			drawGrantDirectories.get(drawGrant) ?? null,
 		hostActions: options.hostActions,
 	});
 	const port = await listenOnAvailablePort(
@@ -219,10 +247,14 @@ export async function startCanvasHost(
 	});
 
 	webSocketServer.on("connection", (socket, request) => {
-		viewerRegistry.register(
-			socket,
-			isHeadlessViewerSearch(readSearch(request.url)),
-		);
+		const search = readSearch(request.url);
+		// The drawer's URL carries the headless query too, so it is told apart first
+		const isDrawer = isDrawerViewerSearch(search);
+		if (isDrawer) {
+			viewerRegistry.registerDrawer(socket);
+		} else {
+			viewerRegistry.register(socket, isHeadlessViewerSearch(search));
+		}
 		socket.on("message", (data) => {
 			let frame: unknown;
 			try {
@@ -280,8 +312,10 @@ export async function startCanvasHost(
 			handleOpBroker.dropSocket(socket);
 		});
 		// The order connections arrive in does not matter: if a file to open is
-		// already chosen, send it right away
-		const openingMessage = fileMirror.calcOpenCanvasMessage();
+		// already chosen, send it right away. Never to the drawer: drawing a
+		// person's file it has no use for could throw there, and a headless page
+		// closes itself on a canvas error, taking its draws with it
+		const openingMessage = isDrawer ? null : fileMirror.calcOpenCanvasMessage();
 		if (openingMessage !== null) {
 			socket.send(JSON.stringify(openingMessage));
 		}
@@ -289,12 +323,35 @@ export async function startCanvasHost(
 
 	const launchBrowser = options.launchBrowser ?? openBrowser;
 	const headlessLauncher = createHeadlessLauncher({
-		url,
+		launchUrl: `${url}?${HEADLESS_VIEWER_QUERY}`,
 		launchBrowser,
-		viewerRegistry,
+		isConnected: () => viewerRegistry.countOpenSockets() > 0,
+		waitForConnection: viewerRegistry.waitForViewer,
+		settleWaitsOnFailure: () => {
+			viewerRegistry.settleViewerWaiters(false);
+		},
 		isHostClosed: () => isClosed,
 		connectTimeoutMs: options.headlessConnectTimeoutMs,
 	});
+	const drawerLauncher = createHeadlessLauncher({
+		launchUrl: `${url}?${HEADLESS_VIEWER_QUERY}&${DRAWER_VIEWER_QUERY}`,
+		launchBrowser,
+		isConnected: () => viewerRegistry.openDrawerSockets().length > 0,
+		waitForConnection: viewerRegistry.waitForDrawer,
+		settleWaitsOnFailure: () => {
+			viewerRegistry.settleDrawerWaiters(false);
+		},
+		isHostClosed: () => isClosed,
+		connectTimeoutMs: options.headlessConnectTimeoutMs,
+	});
+
+	const closeDrawer = async (): Promise<void> => {
+		// The frame goes out whether or not there was a process to kill: the
+		// desktop app's hidden window hands none over, and the frame is all that
+		// closes it
+		drawerLauncher.killBrowser();
+		await viewerRegistry.closeSockets(viewerRegistry.openDrawerSockets());
+	};
 
 	// shouldOpenBrowser is about this moment alone: a host started for a headless
 	// window puts nothing up now, and still opens one later if asked
@@ -366,6 +423,72 @@ export async function startCanvasHost(
 			launchBrowser(url, {});
 		},
 		openHeadlessViewer: headlessLauncher.open,
+		openDrawer: drawerLauncher.open,
+		closeDrawer,
+		drawDocImage: async ({ doc, docDirPath, format }) => {
+			const askedSockets = viewerRegistry.openDrawerSockets();
+			if (askedSockets.length === 0) {
+				return {
+					ok: false,
+					reason: "no drawer window is connected to draw the image",
+				};
+			}
+			const { doc: docToDraw, transparent } = resolveRenderBackground(
+				doc,
+				null,
+			);
+			const margin = resolveRenderContentMargin(docToDraw);
+			const imageGrant = randomUUID();
+			drawGrantDirectories.set(imageGrant, docDirPath);
+			try {
+				const op: DrawDocOp = {
+					kind: "drawDoc",
+					docText: JSON.stringify(docToDraw),
+					...(margin === undefined ? {} : { margin }),
+					transparentBackground: transparent,
+					imageGrant,
+					...(format === "png"
+						? { format, scale: RENDER_DEFAULT_SCALE }
+						: { format }),
+				};
+				const outcome = await handleOpBroker.ask({
+					askedSockets,
+					calcFrame: (requestId) => ({
+						type: "handleOpRequest",
+						requestId,
+						op,
+					}),
+					timeoutMs: DRAW_DOC_TIMEOUT_MS,
+					calcTimeoutOutcome: () => ({
+						ok: false,
+						text: `the drawer window did not draw the image within ${DRAW_DOC_TIMEOUT_MS / 1000} s`,
+					}),
+					calcAllDoneOutcome: () => ({
+						ok: false,
+						text: "the drawer window was closed before it drew the image",
+					}),
+				});
+				if (!outcome.ok) {
+					return { ok: false, reason: outcome.text };
+				}
+				if (outcome.exportedImageBase64 === undefined) {
+					return {
+						ok: false,
+						reason:
+							"the drawer window answered without an image, which an outdated viewer build does",
+					};
+				}
+				return {
+					ok: true,
+					image: new Uint8Array(
+						Buffer.from(outcome.exportedImageBase64, "base64"),
+					),
+					placeholderNote: outcome.text === "" ? null : outcome.text,
+				};
+			} finally {
+				drawGrantDirectories.delete(imageGrant);
+			}
+		},
 		waitForViewer: viewerRegistry.waitForViewer,
 		hasHeadlessViewer: viewerRegistry.hasHeadlessViewer,
 		close: async () => {
@@ -376,15 +499,24 @@ export async function startCanvasHost(
 			// in leaves at the guard above
 			isClosed = true;
 			viewerRegistry.settleViewerWaiters(false);
-			// Only the headless windows are asked to close: a person's window is left
-			// to reconnect to the next host, which a workspace switch relies on. The
-			// kill comes before any wait, since the process is ended outright shortly
-			// after the waits are due (FORCED_EXIT_DELAY_MS in index.ts); the frame
-			// still goes out because a Windows-side browser launched from WSL outlives
-			// the kill (it only takes the interop proxy)
-			if (headlessLauncher.killBrowser()) {
-				await viewerRegistry.closeSockets(viewerRegistry.openHeadlessSockets());
-			}
+			viewerRegistry.settleDrawerWaiters(false);
+			// Only the headless windows and the drawer are asked to close: a person's
+			// window is left to reconnect to the next host, which a workspace switch
+			// relies on. The kill comes before any wait, since the process is ended
+			// outright shortly after the waits are due (FORCED_EXIT_DELAY_MS in
+			// index.ts); the frame still goes out because a Windows-side browser
+			// launched from WSL outlives the kill (it only takes the interop proxy).
+			// The two waits run side by side, so the drawer adds none to the bound
+			await Promise.all([
+				(async () => {
+					if (headlessLauncher.killBrowser()) {
+						await viewerRegistry.closeSockets(
+							viewerRegistry.openHeadlessSockets(),
+						);
+					}
+				})(),
+				closeDrawer(),
+			]);
 			viewerRegistry.cancelIdleShutdown();
 			fileMirror.stopWatching();
 			handleOpBroker.settleAll({

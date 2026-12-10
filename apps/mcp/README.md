@@ -50,8 +50,10 @@ something in the viewer, it is written back, so the next read shows what they
 changed. No canvas state is kept in the tools themselves.
 
 Every path a tool takes is absolute and names a canvas file (`.jis`, or the
-longer `.jis.json` / `.jiscribe` / `.jiscribe.json`); anything else is refused,
-so a tool can never rewrite a file of another kind. The path is resolved
+longer `.jis.json` / `.jiscribe` / `.jiscribe.json`) or, for the tools that
+work on the document alone, an image carrying its diagram (`.jis.png` /
+`.jis.svg`, see below); anything else is refused, so a tool can never rewrite
+a file of another kind. The path is resolved
 through its symbolic links first: one file named two ways is one file to the
 lock and the record of its changes that `get_changes` and `undo` read, a
 `.jis` that is a link is edited where it leads,
@@ -59,6 +61,22 @@ and a link to a file of another kind is refused. The one exception is an
 `image` shape's `src`, which is relative to the directory its `.jis` lives in
 and cannot climb out of it — so a drawing and the pictures it names travel
 together.
+
+A `.jis.png` / `.jis.svg` (what `jiscribe render` writes, or a canvas saved as
+one) is edited as the document embedded in it. A tool that only reads answers
+from that document and writes nothing. A change has the image drawn again:
+the host is started if it is not running (with nothing on display and no
+window put up), launches a window-less Chromium of its own beside any viewer,
+and draws the edited document there the way `jiscribe render` would (scale 1,
+a 40 px margin unless the document sets `view.padding`, on white unless it
+names a background). The image is then replaced in one write with that
+drawing and the document together. When no browser can be started, or the
+drawing fails, the call fails and the image is left as it was. An `image`
+shape that could not be drawn is drawn as a placeholder, and the reply says
+so. That window closes after five minutes without a draw, and the host with it
+when nothing else is on display. `open_canvas` does not show an image yet,
+nor do the tools that need a viewer act on one, and the tools do not create an
+image that is not there.
 
 Four families of tools, 78 in all:
 
@@ -131,7 +149,9 @@ and quit; this server offers nothing, and `/api/session` says so).
 The file API writes only the file on display and reads only the images a
 diagram points at (reads check the `Host` alone, since a page elsewhere can
 embed such an image but not read it), never a path outside the diagram's
-directory, symbolic links included. Every write is parsed as a canvas document
+directory, symbolic links included. While an image is being drawn again, the
+images its document points at are read from that image's directory under a
+one-off key the host makes for the draw and forgets once it is done. Every write is parsed as a canvas document
 first, names the revision the window last synced (`If-Match`, the SHA-256 the
 host put on the `openCanvas` / `docChanged` frame) and goes through the same
 per-file lock the tools use, so a person's save and the AI's write cannot

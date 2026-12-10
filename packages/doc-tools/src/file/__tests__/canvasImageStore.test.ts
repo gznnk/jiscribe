@@ -20,6 +20,7 @@ import {
 	embedCanvasImageSource,
 	loadCanvasImageFile,
 	imageFormatOfPath,
+	readCanvasImageFileText,
 	readCanvasImageSource,
 	saveCanvasImageFile,
 	toCanvasImagePath,
@@ -237,6 +238,32 @@ describe("loadCanvasImageFile", () => {
 		await expect(
 			loadCanvasImageFile(join(dirPath, "absent.jis.png")),
 		).rejects.toThrow(/failed to read file: .*ENOENT/);
+	});
+});
+
+describe("readCanvasImageFileText", () => {
+	it("reads the embedded text as stored, a document the parser refuses included", async () => {
+		const brokenText = '{"version":1,"root":[{"id":"a","type":"rect"}]}';
+		const imagePath = await writeImage(
+			"invalid.jis.png",
+			"png",
+			JSON.parse(brokenText) as CanvasDoc,
+		);
+		await expect(readCanvasImageFileText(imagePath)).resolves.toBe(brokenText);
+	});
+
+	it("refuses an image that carries no document, and a path not named as one", async () => {
+		const imagePath = join(dirPath, "plain.jis.svg");
+		await writeFile(
+			imagePath,
+			'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>',
+		);
+		await expect(readCanvasImageFileText(imagePath)).rejects.toThrow(
+			/no jiscribe document is embedded in this \.svg/,
+		);
+		await expect(
+			readCanvasImageFileText(join(dirPath, "fig.jis.json")),
+		).rejects.toThrow(CanvasFileError);
 	});
 });
 

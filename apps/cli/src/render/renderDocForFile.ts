@@ -1,10 +1,10 @@
 import { dirname } from "node:path";
 
 import type { CanvasDoc } from "@jiscribe/doc";
+import { IMAGE_SETTLE_DEADLINE_MS } from "@jiscribe/doc-tools/render-settle";
 
 import { renderDoc, type RenderedImage } from "./renderDoc";
 import type { RenderOptions } from "./renderOptions";
-import { IMAGE_SETTLE_DEADLINE_MS } from "../../harness/harnessBridge";
 import { formatWarningLine } from "../reportLines";
 
 /**

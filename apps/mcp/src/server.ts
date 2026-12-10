@@ -7,7 +7,6 @@ import {
 	toDrivesMismatchText,
 	toOutcomeText,
 	toThrownText,
-	type AiCanvasOpOutcome,
 	type AiDocOp,
 	type CanvasToolArgs,
 	type CanvasToolDescriptor,
@@ -48,7 +47,11 @@ import type { CanvasHost } from "./host/canvasHost";
 import { CanvasHostError } from "./host/canvasHostError";
 import { calcDocRevision } from "./host/docRevision";
 import { resolveWorkspacePathReal } from "./host/workspacePaths";
-import { createJiscribeMcpRuntime, type JiscribeMcpRuntime } from "./runtime";
+import {
+	createJiscribeMcpRuntime,
+	type DocOpFileOutcome,
+	type JiscribeMcpRuntime,
+} from "./runtime";
 import {
 	DRAWN_REVISION_WAIT_MS,
 	MAX_EXPORT_PIXEL_SIZE,
@@ -102,7 +105,9 @@ export type { BrowserOpenOptions } from "./host/openBrowser";
  *    reading, undo and so on.
  *    The declarations are written assuming "the document
  *    currently open", so a `path` that picks the target is added to read them as
- *    file operations
+ *    file operations. The target is a canvas file or an image carrying its
+ *    diagram (.jis.png / .jis.svg), which a change redraws through the host's
+ *    drawer window
  * 3. The ones from ai-tools that need a mounted canvas (`registerHandleTools`).
  *    Capture, camera, selection, measurement. Running them becomes a round trip
  *    to the viewer open_canvas started, made once the file calls that arrived
@@ -140,7 +145,16 @@ const DEFAULT_ELLIPSE_RY = 50;
  */
 const DEFAULT_FONT_FAMILY = '"Source Sans 3", "Noto Sans JP", sans-serif';
 
-const pathArg = z.string().describe("Absolute path to the target .jis file.");
+const pathArg = z
+	.string()
+	.describe(
+		"Absolute path to the target: a canvas file (.jis), or a .jis.png / .jis.svg carrying its diagram, which a change redraws.",
+	);
+
+/** open_canvas's path, which does not take an image yet */
+const openCanvasPathArg = z
+	.string()
+	.describe("Absolute path to the .jis file to open.");
 
 /** export_image's PNG scale when none is given, and the most it takes */
 const DEFAULT_EXPORT_SCALE = 2;
@@ -176,8 +190,9 @@ const DIAGNOSE_MEASURE_TIMEOUT_MS =
  */
 const SERVER_INSTRUCTIONS = [
 	"Jiscribe draws diagrams as .jis files. The file on disk is the single source of truth: no canvas state is kept in the tools, so anything not written to a file does not exist.",
-	`Every document tool takes an absolute \`path\` naming the file it acts on, and the file has to be a canvas file: ${CANVAS_FILE_EXTENSIONS.join(", ")}. There is no concept of a currently open document, and a tool that only reads does not write the file back.`,
-	"An image shape is the one path that is not absolute: its `src` is read relative to the .jis file's own directory and cannot leave it, so the image file has to be somewhere under the diagram's own directory before you point at it.",
+	`Every document tool takes an absolute \`path\` naming its file: a canvas file (${CANVAS_FILE_EXTENSIONS.join(", ")}) or a .jis.png / .jis.svg image. There is no concept of a currently open document, and a tool that only reads does not write the file back.`,
+	"Editing an image redraws it in a browser (headless if no viewer is open), or fails leaving it untouched; `open_canvas` and the screen tools take none yet.",
+	"An image shape is the one path that is not absolute: its `src` is read relative to the diagram file's own directory and cannot leave it, so the image file has to be somewhere under that directory before you point at it.",
 	"`open_canvas` puts a file in a viewer: a window the user watches and can edit by hand, or a window-less one with `headless: true`. The tools for capture, image export, camera, selection and on-screen measurement have nothing to work with until a viewer is connected, so call it first; everything else works without one. When the user may be editing in the viewer, read `get_interaction_status` before you edit.",
 	"`diagnose_canvas` is the only validation entry point. Give it a path and it reports what is wrong with the file, from what would stop it opening to what a reader cannot see; run it before telling the user a diagram is finished.",
 	"When the user may have edited a file in the viewer or elsewhere, `get_changes` returns what changed since you last asked, without reading the whole file again.",
@@ -275,7 +290,7 @@ export function createJiscribeMcpServer(
 			].join(" "),
 			inputSchema: z
 				.object({
-					path: pathArg,
+					path: openCanvasPathArg,
 					headless: z
 						.boolean()
 						.default(false)
@@ -472,7 +487,10 @@ export function createJiscribeMcpServer(
 							`"${id}" centred at (${entries[index].cx}, ${entries[index].cy})`,
 					)
 					.join(", ");
-				return `added ${outcome.createdIds.length} ellipse(s): ${added}`;
+				const reply = `added ${outcome.createdIds.length} ellipse(s): ${added}`;
+				return outcome.placeholderNote === undefined
+					? reply
+					: `${reply}\n${outcome.placeholderNote}`;
 			}),
 	);
 
@@ -522,7 +540,7 @@ export function createJiscribeMcpServer(
 			const earlierCalls = runtime.waitForEarlierCalls();
 			return runTool(async () => {
 				await earlierCalls;
-				return await exportImageToFile(runtime.getHost(), args);
+				return await exportImageToFile(findHostWithCanvasOpen(runtime), args);
 			});
 		},
 	);
@@ -539,11 +557,26 @@ export function createJiscribeMcpServer(
 		server,
 		registerName,
 		canvasToolSet.descriptors,
-		runtime.getHost,
+		() => findHostWithCanvasOpen(runtime),
 		runtime.waitForEarlierCalls,
 	);
 
 	return server;
+}
+
+/**
+ * The host the screen tools and export_image act through: the runtime's, when
+ * it has a canvas on display. One started only to draw an image for a document
+ * tool shows nothing, and is answered as no host is ("call open_canvas first").
+ *
+ * @param runtime The runtime whose host is read
+ * @returns null when there is no host, or one with nothing on display
+ */
+function findHostWithCanvasOpen(
+	runtime: JiscribeMcpRuntime,
+): CanvasHost | null {
+	const host = runtime.getHost();
+	return host !== null && host.getOpenPath() !== null ? host : null;
 }
 
 /**
@@ -564,7 +597,7 @@ function registerDocTools(
 	server: McpServer,
 	registerName: (name: string) => string,
 	descriptors: readonly CanvasToolDescriptor[],
-	applyToFile: (filePath: string, op: AiDocOp) => Promise<AiCanvasOpOutcome>,
+	applyToFile: (filePath: string, op: AiDocOp) => Promise<DocOpFileOutcome>,
 ): void {
 	for (const descriptor of descriptors) {
 		if (isCanvasHandleTool(descriptor)) {
@@ -645,9 +678,10 @@ const HANDLE_TOOL_DESCRIPTION_NOTES: Readonly<Record<string, string>> = {
  * @param registerName The registration entry that rejects duplicate names
  * @param descriptors Every declaration ai-tools offers; the ones a document
  *   alone can answer are skipped here and picked up by registerDocTools
- * @param getHost The current host. null when called before open_canvas. Read
- *   only once the calls ahead have settled, so an open_canvas sent just before
- *   is the host asked
+ * @param getHost The current host with a canvas on display. null when called
+ *   before open_canvas, and for a host started only to draw an image. Read only
+ *   once the calls ahead have settled, so an open_canvas sent just before is the
+ *   host asked
  * @param waitForEarlierCalls Waits out the calls that arrived before the one
  *   being answered. Called before the handler's first await, which is what
  *   makes "before" the order the MCP SDK hands the calls over in
@@ -725,7 +759,7 @@ function round(value: number): number {
  * objects not measured stay in diagnoseDoc's unchecked warning.
  *
  * @param host The current host; null (no open_canvas) measures nothing
- * @param filePath The diagnosed file as toCanvasFilePath resolved it, compared
+ * @param filePath The diagnosed file as toCanvasDocPath resolved it, compared
  *   with the file on display
  * @param docText The text diagnosed, read under the file's lock; a measurement
  *   is taken only from a window that drew this text's revision
@@ -748,7 +782,7 @@ async function measureSourceTextOnViewer(
 	}
 	try {
 		// resolveWorkspacePathReal answers with the lexical path, and filePath has
-		// been through every link (toCanvasFilePath), so the two are compared as
+		// been through every link (toCanvasDocPath), so the two are compared as
 		// where they lead
 		const displayedPath = await realpath(
 			await resolveWorkspacePathReal(host.workspaceRoot, openPath),
@@ -881,7 +915,8 @@ function measureTextInShape(params: {
  * Runs export_image: checks the arguments and the output path, has the viewer
  * draw the image, and writes it.
  *
- * @param host The host open_canvas started; null when there is none
+ * @param host The host open_canvas started; null when there is none, or it
+ *   has nothing on display
  * @param args The tool's arguments, as its schema let them through
  * @returns The result text: what was written and its size, or `error: ...`
  * @throws CanvasFileError when the output cannot be written

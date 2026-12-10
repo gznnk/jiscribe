@@ -13,6 +13,28 @@ how it is registered. The canvas it draws on — the shapes, the styles, what a
 [engine's changelog](https://github.com/gznnk/jiscribe/blob/main/CHANGELOG.md)
 covers that.
 
+## [Unreleased]
+
+### Added
+
+- **The tools that work on the document alone take a `.jis.png` / `.jis.svg`.**
+  Give one as the `path` and the tool reads the diagram embedded in the image;
+  a change draws the image again and replaces it with the drawing and the
+  document together, so the picture and the diagram it carries never part. No
+  `open_canvas` is needed first: the server starts its local host itself, with
+  nothing on display, and draws in a window-less Chromium of its own beside any
+  viewer, which goes after five minutes without a draw. Where no browser can be
+  started the call fails and the image is left as it was. An `image` shape
+  that could not be drawn is drawn as a placeholder, and the reply says so.
+  `open_canvas` refuses an image for now, and the tools that need a viewer do
+  not act on one; a missing image is not created.
+
+### Changed
+
+- **A host started only to draw an image counts as no canvas open.** The tools
+  that need a viewer and `export_image` answer it as they answer no host at
+  all, asking for `open_canvas` first.
+
 ## [0.13.0] - 2026-12-08
 
 ### Security

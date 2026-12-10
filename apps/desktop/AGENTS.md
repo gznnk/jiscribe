@@ -48,8 +48,9 @@ this file is the invariants behind it and why they hold.
   how `close_canvas` and the host's idle fold learn the window is gone. It
   comes back on `open_canvas`, or on starting the app again (`second-instance`:
   while the host is alive its viewer is loaded, not the placeholder; with no
-  host, after `close_canvas`, the startup canvas is opened again — the only
-  way a person gets a canvas back without the AI). Quitting is the viewer's
+  host, after `close_canvas`, or a host with nothing on display, one started
+  only to draw a `.jis.png` / `.jis.svg` again, the startup canvas is opened
+  again — the only way a person gets a canvas back without the AI). Quitting is the viewer's
   Quit (the `quit` host action), Cmd+Q on macOS, or SIGINT: `before-quit`
   records the open canvas, calls `host.flushViewers(FLUSH_EDITS_TIMEOUT_MS)`
   (`runtime.close` only asks viewers to close and would lose a debounced
@@ -67,7 +68,9 @@ this file is the invariants behind it and why they hold.
   decision.
 - **Headless windows live as long as the AI clients**, as the stdio server's
   headless Chromium does. When the last HTTP session ends,
-  `closeHeadlessWindows` destroys them. A session ends on DELETE, or once the
+  `closeHeadlessWindows` destroys them; the drawer jiscribe-mcp redraws a
+  `.jis.png` / `.jis.svg` in is one of them, and also goes on the runtime's
+  own idle close. A session ends on DELETE, or once the
   GET event stream its client holds has been gone for 30 s
   (`abandonedSessionGraceMs` in `mcpHttpServer.ts`): neither the SDK client's
   `close()` nor Claude Code exiting sends a DELETE. The main window is the

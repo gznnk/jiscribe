@@ -22,7 +22,8 @@ they hold.
 - `src/host/` — the HTTP + WebSocket host `open_canvas` starts. `canvasHost.ts`
   is wiring only: `viewerRegistry` (sockets, host lifetime),
   `viewerRequestBroker` (requestId round trips), `fileMirror` (the file on
-  display: state, watch, writes), `headlessLauncher` (the window-less browser),
+  display: state, watch, writes), `headlessLauncher` (a window-less browser:
+  one instance for the headless viewer, one for the drawer),
   `httpServer` + `requestGuards` (HTTP surface and access checks).
 - `src/viewer/` — the SPA. `useCanvasHostSocket` owns connect/reconnect,
   `useDocSync` owns sync and saving.
@@ -69,16 +70,25 @@ they hold.
 - **`export_image` is ours but runs as a screen op**: its `exportImage` op
   (`shared/canvasHostProtocol.ts`, not an `AiHandleOp`) goes through
   `runHandleOp` with a 60 s timeout, and the bytes come back on
-  `handleOpResult`. Its `output` is held to the host's `workspaceRoot`
+  `handleOpResult` (the drawer's `drawDoc` answers the same way). Its `output` is held to the host's `workspaceRoot`
   through links (`exportImageOutput.ts`) and never named `.jis.png` /
   `.jis.svg`, since it writes over what is there.
 
 ## Files and concurrency
 
-- **Every `path` goes through `toCanvasFilePath`** (`@jiscribe/doc-tools/file`):
-  absolute, a canvas extension, resolved through symlinks. Its result is the lock
-  key, the change-log key and the path read and written. `add_ellipses` goes
+- **Every `path` goes through `toCanvasDocPath`** (`canvasStore.ts`): an image
+  name (`.jis.png` / `.jis.svg`) through doc-tools' `toCanvasImagePath`,
+  anything else through `toCanvasFilePath`; absolute, a known extension,
+  resolved through symlinks. Its result keeps its kind, and is the lock key,
+  the change-log key and the path read and written. `add_ellipses` goes
   through `applyDocOpToFile` as `addObjects`, so it shares the lock and undo.
+  `open_canvas` takes canvas files alone and refuses an image with its own
+  message before taking any lock (the lock order below depends on it).
+- **An image is written only as a fresh drawing of what it carries.**
+  `saveCanvasFile` hands an image to `saveCanvasImageFile` with
+  `runtime.drawCanvasImage` as its `drawImage`, so the drawing and the document
+  land in one atomic write; with no drawing the call fails and the image is
+  untouched. The drawing comes from the drawer (below), never from a viewer.
 - **Calls on one file are serialised** (`pathLock.ts`, entered through
   `canvasFileLock.ts`, which also admits calls in arrival order while their
   paths resolve). Every tool is load → modify → write back, and the AI sends
@@ -110,7 +120,7 @@ they hold.
   doc handed over, which the parser would trim into a false `outside` entry on
   the next read), and inside a person's save (`onViewerWrite`, synchronous and
   without I/O, since it runs inside the lock `pathLock` cannot re-enter). It is
-  keyed by the `toCanvasFilePath` result, which is also what the host's
+  keyed by the `toCanvasDocPath` result, which for a canvas file is also what the host's
   `workspaceRoot` joined with the file on display comes to. It lives in the
   process alone: what a restart, `reset` or the caps drop is answered as
   `unknown`. A viewer's `editsDropped` frame is recorded only when its
@@ -163,6 +173,33 @@ they hold.
   the last viewer leaves with none back, the host shuts down. The grace is long
   because background windows are frozen and only reconnect when a person
   returns. A headless window counts as a window.
+- **The drawer is a window of its own, not a viewer** (`viewerRegistry.ts`'s
+  drawer set, the second `headlessLauncher`, `?headless=1&drawer=1`). It is
+  launched beside any viewer, waited for by its own waiter, and asked only
+  `drawDoc` (`drawDocImage`); it is not in `openSockets`, is sent no
+  `openCanvas` / `docChanged` / `flushEdits`, starts no part of the host's
+  lifetime and is not counted by `close_canvas`. A viewer would answer
+  screen tools for another file, take the file on display with it and be
+  drawn from the viewer's own state; the drawer draws only the document it is
+  sent, off screen, in a React root of its own (`drawDocOffScreen.tsx`).
+- **A draw reads image files through a grant**: `drawDocImage` registers a
+  random key for the image's directory, sent on the `drawDoc` op.
+  `GET /api/file?path=…&draw=<key>` serves from that directory (same
+  containment as the workspace read) and answers 404 for any key not in the
+  air. It is removed once the draw settles.
+- **Lock order: image file lock → host lock.** `drawCanvasImage` takes the host
+  lock (start a host with nothing on display if none, put up the drawer) inside
+  the image's file lock, and draws outside the host lock. `open_canvas` takes
+  host lock → file lock, which is no cycle only because it refuses images
+  before either.
+- **A host with nothing on display counts as no host** for the screen tools,
+  `export_image` (`findHostWithCanvasOpen` in `server.ts`) and the desktop
+  app's restore. One started only to draw has no file on display.
+- **The drawer closes after `DRAWER_IDLE_MS` without a draw** (unref'd,
+  re-armed by each draw under the host lock). When it fires it takes the host
+  lock and acts only if the arm is still set for the running host, no draw is
+  in the air and that arm's time has run out; it closes the host too when no
+  viewer is connected and nothing is on display.
 - **Client disconnect must fold the host** (`index.ts`: stdin `end`, SIGINT,
   SIGTERM → `server.close()`, which asks windows to close then closes the
   host; a 10 s unref'd timer forces exit). Without it a connected headless
@@ -198,7 +235,10 @@ they hold.
   and drives `tools/call`.
 - **Playwright** (`pnpm --filter jiscribe-mcp test:e2e`, `e2e/`): builds first,
   then drives the built viewer against a real host while the AI side talks
-  stdio to `dist/index.mjs` (`e2e/support/mcpStdioClient.ts`). The headless
-  spec skips when run as uid 0 (Chromium will not start as root without
-  `--no-sandbox`). Hosts take port 5190 upward, so nothing else may be serving
+  stdio to `dist/index.mjs` (`e2e/support/mcpStdioClient.ts`). The specs whose host
+  launches a window-less Chromium (the headless viewer, the drawer) skip when
+  run as uid 0 unless `JISCRIBE_E2E_CHROMIUM_PATH` names one
+  (`e2e/support/headlessChromium.ts`): Chromium will not start as root without
+  `--no-sandbox`, which the launcher never passes, so on such a machine it
+  names an executable that adds it itself. Hosts take port 5190 upward, so nothing else may be serving
   a canvas meanwhile.
