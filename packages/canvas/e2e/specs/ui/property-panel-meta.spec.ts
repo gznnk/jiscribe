@@ -93,7 +93,7 @@ async function openedReferences(
 /**
  * What an SVG export holds of the document's note: the `meta` of the `.jis` source
  * it embeds — the same state-to-document conversion a save goes through — and
- * the `<title>` it opens with.
+ * the `<title>` it opens with. Each is read from an export of its own.
  */
 async function exportedDocumentMeta(canvas: CanvasDriver): Promise<{
 	meta: CanvasModule.CanvasDoc["meta"] | null;

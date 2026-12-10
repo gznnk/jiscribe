@@ -797,7 +797,8 @@ export default tseslint.config(
 						},
 						{
 							group: ["@jiscribe/canvas/**"],
-							message: "Use @jiscribe/canvas-sdk instead.",
+							message:
+								"This would break the headless (doc) layer. Use @jiscribe/canvas-sdk/doc.",
 						},
 						{
 							group: ["@jiscribe/doc/**"],
