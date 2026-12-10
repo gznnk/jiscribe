@@ -1,4 +1,4 @@
-import type { FreeEndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
+import type { FreeEndpointRef } from "@jiscribe/doc";
 
 import { getRootConnectorIds } from "./getRootConnectorIds";
 import {

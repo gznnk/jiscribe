@@ -1,6 +1,8 @@
-import { createCanvasRegistries } from "@jiscribe/canvas";
-import type { ConnectionAnchors } from "@jiscribe/canvas";
-import { TEXT_SLOT_PART_KIND } from "@jiscribe/canvas-sdk";
+import {
+	createCanvasRegistries,
+	TEXT_SLOT_PART_KIND,
+} from "@jiscribe/canvas-sdk";
+import type { ConnectionAnchors } from "@jiscribe/canvas-sdk";
 import { describe, expect, it } from "vitest";
 
 import { GRIP_REACH } from "../controls/ErEntityGrip";

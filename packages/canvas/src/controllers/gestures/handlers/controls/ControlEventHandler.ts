@@ -1,4 +1,4 @@
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
+import type { ObjectType } from "@jiscribe/doc";
 
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";

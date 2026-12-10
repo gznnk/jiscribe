@@ -14,7 +14,7 @@ import {
 	type CanvasDoc,
 	type RichText,
 	type TextSlot,
-} from "@jiscribe/doc";
+} from "@jiscribe/canvas-sdk/doc";
 import {
 	calcAffineTransformedPoint,
 	degreesToRadians,

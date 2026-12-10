@@ -1,8 +1,8 @@
 import {
 	CONNECTOR_LABEL_DEFAULTS,
 	type ConnectorLabel,
-} from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
+	PRECISION,
+} from "@jiscribe/doc";
 import { roundToDecimal } from "@jiscribe/geometry";
 
 import type { ConnectorLabelPlacement } from "../../rendering/objects/connector/geometry/label/calcConnectorLabelPlacement";

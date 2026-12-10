@@ -1,5 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+import type { CanvasDoc, RichText } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { createTestState } from "./support/createTestState";

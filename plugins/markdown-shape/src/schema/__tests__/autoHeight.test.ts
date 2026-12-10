@@ -1,4 +1,4 @@
-import { supportsAutoHeight } from "@jiscribe/doc";
+import { supportsAutoHeight } from "@jiscribe/canvas-sdk/doc";
 import { describe, expect, it } from "vitest";
 
 import { markdownDocDefinition } from "../../doc";

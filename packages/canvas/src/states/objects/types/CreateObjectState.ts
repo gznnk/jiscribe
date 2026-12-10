@@ -1,5 +1,4 @@
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
-import type { Poly } from "@jiscribe/doc/model/objects/types/Poly";
+import type { ObjectFeatures, Poly } from "@jiscribe/doc";
 import type { Frame } from "@jiscribe/geometry";
 import type { Brand, Prettify } from "@jiscribe/utility-types";
 

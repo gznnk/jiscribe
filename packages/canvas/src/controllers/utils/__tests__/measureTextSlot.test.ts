@@ -1,4 +1,4 @@
-import { TEXT_LINE_HEIGHT } from "@jiscribe/doc/rules/text/layout/textLineHeight";
+import { TEXT_LINE_HEIGHT } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";

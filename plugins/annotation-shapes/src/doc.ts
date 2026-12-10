@@ -5,7 +5,10 @@
 // @jiscribe/doc / @jiscribe/canvas-sdk/doc, and never pulls in
 // presentation / state / stencil.
 import { createFrameObjectDoc } from "@jiscribe/canvas-sdk/doc";
-import type { CanvasDocPlugin, ObjectDocDefinition } from "@jiscribe/doc";
+import type {
+	CanvasDocPlugin,
+	ObjectDocDefinition,
+} from "@jiscribe/canvas-sdk/doc";
 
 import type { BraceDoc } from "./schema/brace/BraceDoc";
 import { BRACE_DOC_DEFAULTS, BraceFeatures } from "./schema/brace/BraceDoc";

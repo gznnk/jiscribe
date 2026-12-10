@@ -1,4 +1,4 @@
-import { isAutoColor } from "@jiscribe/doc/model/objects/utils/autoColor";
+import { isAutoColor } from "@jiscribe/doc";
 import { memo } from "react";
 
 import {

@@ -2,7 +2,7 @@ import type {
 	ObjectDoc,
 	ObjectState,
 	ObjectTypeDefinition,
-} from "@jiscribe/canvas";
+} from "@jiscribe/canvas-sdk";
 import type { Dimensions } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 

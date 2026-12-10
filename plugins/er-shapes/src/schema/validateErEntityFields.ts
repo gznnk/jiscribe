@@ -1,11 +1,13 @@
 import { isArray, isNumber, isObject } from "@jiscribe/basic-validators";
-import type { ObjectDocValidator } from "@jiscribe/canvas-sdk/doc";
+import type {
+	ObjectDocValidator,
+	SemanticDiagnostic,
+} from "@jiscribe/canvas-sdk/doc";
 import {
 	validateRichTextContent,
 	validateTextSlotStyleFields,
+	TEXT_SLOT_STYLE_KEYS,
 } from "@jiscribe/canvas-sdk/doc";
-import type { SemanticDiagnostic } from "@jiscribe/doc";
-import { TEXT_SLOT_STYLE_KEYS } from "@jiscribe/doc";
 
 import {
 	ER_ENTITY_COLUMN_FIELDS,

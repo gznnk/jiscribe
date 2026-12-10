@@ -1,14 +1,18 @@
-import type { ConnectorDoc } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import { ConnectorFeatures } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import { EllipseFeatures } from "@jiscribe/doc/model/objects/primitives/EllipseDoc";
-import type { PolylineDoc } from "@jiscribe/doc/model/objects/primitives/PolylineDoc";
-import { PolylineFeatures } from "@jiscribe/doc/model/objects/primitives/PolylineDoc";
-import type { RectDoc } from "@jiscribe/doc/model/objects/primitives/RectDoc";
-import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
-import type { TextDoc } from "@jiscribe/doc/model/objects/primitives/TextDoc";
-import { TextFeatures } from "@jiscribe/doc/model/objects/primitives/TextDoc";
-import type { CreateObjectType } from "@jiscribe/doc/model/objects/types/CreateObjectType";
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
+import type {
+	ConnectorDoc,
+	PolylineDoc,
+	RectDoc,
+	TextDoc,
+	CreateObjectType,
+	ObjectFeatures,
+} from "@jiscribe/doc";
+import {
+	ConnectorFeatures,
+	EllipseFeatures,
+	PolylineFeatures,
+	RectFeatures,
+	TextFeatures,
+} from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import type { ConnectorState } from "../../connector/ConnectorState";

@@ -1,14 +1,18 @@
-import { ConnectorFeatures } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import { EllipseFeatures } from "@jiscribe/doc/model/objects/primitives/EllipseDoc";
-import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
-import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
-import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import type { ObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectShapeStyleDefaultsRegistry";
-import { createObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectShapeStyleDefaultsRegistry";
-import type { ObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
-import { createObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
+import {
+	ConnectorFeatures,
+	EllipseFeatures,
+	GroupFeatures,
+	RectFeatures,
+	BODY_TEXT_SLOT_ID,
+	createObjectShapeStyleDefaultsRegistry,
+	createObjectTextStyleDefaultsRegistry,
+} from "@jiscribe/doc";
+import type {
+	ObjectFeatures,
+	RichText,
+	ObjectShapeStyleDefaultsRegistry,
+	ObjectTextStyleDefaultsRegistry,
+} from "@jiscribe/doc";
 
 import { TEXT_SLOT_PART_KIND } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectPartKindRegistry } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";

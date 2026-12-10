@@ -2,7 +2,7 @@ import {
 	CONNECTOR_LABEL_DEFAULTS,
 	type ConnectorLabel,
 	CONNECTOR_LABEL_TEXT_SLOT_ID,
-} from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
+} from "@jiscribe/doc";
 import type { Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 

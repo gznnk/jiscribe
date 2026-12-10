@@ -1,9 +1,11 @@
-import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import { hasLabelFill } from "@jiscribe/doc/model/objects/types/text/TextType";
-import type { ObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectShapeStyleDefaultsRegistry";
-import { readTextMeasurementGeneration } from "@jiscribe/doc/rules/text/measure/textMeasurementSlot";
-import { isEmptyRichText } from "@jiscribe/doc/rules/text/rich/richText";
-import { readTextSlotContent } from "@jiscribe/doc/rules/text/slot/textSlotContent";
+import {
+	BODY_TEXT_SLOT_ID,
+	hasLabelFill,
+	readTextMeasurementGeneration,
+	isEmptyRichText,
+	readTextSlotContent,
+} from "@jiscribe/doc";
+import type { ObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc";
 import {
 	calcAffineTransformedPoint,
 	calcInverseAffineTransformedPoint,

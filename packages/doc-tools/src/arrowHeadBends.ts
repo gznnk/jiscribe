@@ -4,14 +4,14 @@ import type {
 	EndpointRef,
 	ObjectDoc,
 } from "@jiscribe/doc";
-import { extractShapeStyleDefaults } from "@jiscribe/doc";
 import {
+	extractShapeStyleDefaults,
 	calcArrowHeadLength,
 	isConnectorDrawnCurved,
 	resolveArrowHeadPath,
 	resolveConnectorDocPath,
 	resolveShapeStyle,
-} from "@jiscribe/doc/unstable";
+} from "@jiscribe/doc";
 import { calcEuclideanDistance, type Point } from "@jiscribe/geometry";
 import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
 

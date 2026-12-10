@@ -1,4 +1,4 @@
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+import type { RichText } from "@jiscribe/doc";
 import type { BoundingBox } from "@jiscribe/geometry";
 import { type Dispatch, useCallback, useMemo } from "react";
 

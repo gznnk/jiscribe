@@ -1,9 +1,6 @@
 import styled from "@emotion/styled";
-import type {
-	FillPaintProps,
-	StrokePaintProps,
-} from "@jiscribe/canvas/unstable";
-import { fillPaint, strokePaint } from "@jiscribe/canvas/unstable";
+import type { FillPaintProps, StrokePaintProps } from "@jiscribe/canvas";
+import { fillPaint, strokePaint } from "@jiscribe/canvas";
 
 type ShapeBodyProps = StrokePaintProps & FillPaintProps;
 

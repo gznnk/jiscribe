@@ -1,4 +1,4 @@
-import { isPoly } from "@jiscribe/doc/model/objects/types/Poly";
+import { isPoly } from "@jiscribe/doc";
 import {
 	calcFrameCornerPoints,
 	degreesToRadians,

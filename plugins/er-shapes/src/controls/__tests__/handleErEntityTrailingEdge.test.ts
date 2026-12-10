@@ -1,7 +1,7 @@
 import type {
 	SelectionControlContext,
 	SelectionControlEvent,
-} from "@jiscribe/canvas";
+} from "@jiscribe/canvas-sdk";
 import { calcFrameKeyPoint } from "@jiscribe/geometry";
 import type { Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";

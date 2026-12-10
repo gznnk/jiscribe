@@ -1,4 +1,4 @@
-import type { ResolvedViewPadding } from "@jiscribe/doc/model/canvas/ViewDoc";
+import type { ResolvedViewPadding } from "@jiscribe/doc";
 import type { BoundingBox } from "@jiscribe/geometry";
 
 import { calcContentBounds } from "./calcContentBounds";

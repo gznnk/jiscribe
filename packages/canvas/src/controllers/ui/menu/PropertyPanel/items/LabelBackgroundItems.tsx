@@ -1,4 +1,4 @@
-import { AUTO_COLOR } from "@jiscribe/doc/model/objects/utils/autoColor";
+import { AUTO_COLOR } from "@jiscribe/doc";
 import { memo } from "react";
 
 import type { BuiltinItemProps } from "./BuiltinItemProps";

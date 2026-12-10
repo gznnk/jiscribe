@@ -1,8 +1,5 @@
-import type {
-	ResolvedViewPadding,
-	ViewPaddingDoc,
-} from "@jiscribe/doc/model/canvas/ViewDoc";
-import { resolveViewPadding } from "@jiscribe/doc/rules/view/resolveViewPadding";
+import type { ResolvedViewPadding, ViewPaddingDoc } from "@jiscribe/doc";
+import { resolveViewPadding } from "@jiscribe/doc";
 import { convertRectToBoundingBox } from "@jiscribe/geometry";
 import type { BoundingBox, Rect } from "@jiscribe/geometry";
 

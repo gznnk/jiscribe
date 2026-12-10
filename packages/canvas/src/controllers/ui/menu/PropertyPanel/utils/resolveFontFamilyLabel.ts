@@ -1,4 +1,4 @@
-import { CANVAS_FONT_FAMILIES } from "@jiscribe/doc/model/objects/types/text/CanvasFontFamily";
+import { CANVAS_FONT_FAMILIES } from "@jiscribe/doc";
 
 import type { CanvasMessages } from "../../../../../foundation/i18n/CanvasMessagesTypes";
 

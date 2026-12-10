@@ -18,13 +18,11 @@ import {
 import {
 	createEstimateTextMeasurement,
 	offerTextMeasurement,
-} from "@jiscribe/canvas-sdk/doc";
-import {
 	createDocOps,
 	isRichText,
 	richTextToPlain,
 	type CanvasDoc,
-} from "@jiscribe/doc";
+} from "@jiscribe/canvas-sdk/doc";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 

@@ -1,5 +1,5 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import { CONNECTOR_LABEL_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
+import type { CanvasDoc } from "@jiscribe/doc";
+import { CONNECTOR_LABEL_TEXT_SLOT_ID } from "@jiscribe/doc";
 import type { Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 

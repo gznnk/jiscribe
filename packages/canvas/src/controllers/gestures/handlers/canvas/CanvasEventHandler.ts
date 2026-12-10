@@ -1,4 +1,4 @@
-﻿import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
+﻿import { PRECISION } from "@jiscribe/doc";
 import { roundToDecimal } from "@jiscribe/geometry";
 
 import { calcPannedViewport } from "./utils/calcPannedViewport";

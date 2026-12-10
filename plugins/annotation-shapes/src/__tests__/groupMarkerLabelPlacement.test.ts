@@ -1,5 +1,8 @@
-import { BODY_TEXT_SLOT_ID, createCanvasRegistries } from "@jiscribe/canvas";
-import type { ObjectState } from "@jiscribe/canvas";
+import {
+	BODY_TEXT_SLOT_ID,
+	createCanvasRegistries,
+} from "@jiscribe/canvas-sdk";
+import type { ObjectState } from "@jiscribe/canvas-sdk";
 import { describe, expect, it } from "vitest";
 
 import {

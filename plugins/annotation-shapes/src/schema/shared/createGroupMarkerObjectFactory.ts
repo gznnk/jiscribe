@@ -1,5 +1,5 @@
 import { createFrameObjectFactory } from "@jiscribe/canvas-sdk/doc";
-import type { ObjectDoc } from "@jiscribe/doc";
+import type { ObjectDoc } from "@jiscribe/canvas-sdk/doc";
 
 import type { GroupMarkerDirection } from "./GroupMarkerFields";
 

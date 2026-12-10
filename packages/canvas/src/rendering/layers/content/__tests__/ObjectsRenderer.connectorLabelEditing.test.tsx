@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { richTextToPlain } from "@jiscribe/doc/rules/text/rich/richText";
+import { richTextToPlain } from "@jiscribe/doc";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";

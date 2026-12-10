@@ -5,6 +5,8 @@ import type {
 	ObjectDocDefinition,
 	RichText,
 	TextSlotStyle,
+	TextMeasureFont,
+	VisualLine,
 } from "@jiscribe/doc";
 import {
 	isEmptyRichText,
@@ -16,9 +18,6 @@ import {
 	isCaptionText,
 	richTextToPlain,
 	supportsAutoHeight,
-} from "@jiscribe/doc";
-import type { TextMeasureFont, VisualLine } from "@jiscribe/doc/unstable";
-import {
 	BODY_TEXT_SLOT_ID,
 	calcAutoShapeHeight,
 	DEFAULT_FONT_FAMILY,
@@ -26,7 +25,7 @@ import {
 	resolveAutoHeightPaddingEm,
 	TEXT_LINE_HEIGHT,
 	TEXT_STYLE_FALLBACK,
-} from "@jiscribe/doc/unstable";
+} from "@jiscribe/doc";
 import type { Dimensions, Rect } from "@jiscribe/geometry";
 import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
 

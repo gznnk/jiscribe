@@ -1,4 +1,4 @@
-import type { Poly } from "@jiscribe/doc/model/objects/types/Poly";
+import type { Poly } from "@jiscribe/doc";
 
 import type { ObjectPartKindDefinition } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
 import { VERTEX_PART_KIND } from "../../../rendering/objects/registry/ObjectPartKindRegistry";

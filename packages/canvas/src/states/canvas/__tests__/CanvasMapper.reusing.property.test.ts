@@ -1,12 +1,11 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import { createCanvasParser } from "@jiscribe/doc/parse";
-import type { TextMeasurement } from "@jiscribe/doc/rules/text/measure/TextMeasurement";
+import type { CanvasDoc, TextMeasurement } from "@jiscribe/doc";
 import {
+	createCanvasParser,
 	advanceTextMeasurementGeneration,
 	offerTextMeasurement,
 	readTextMeasurementGeneration,
 	resetTextMeasurementForTests,
-} from "@jiscribe/doc/rules/text/measure/textMeasurementSlot";
+} from "@jiscribe/doc";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { deepFreezeState } from "../../../controllers/__tests__/support/deepFreezeState";

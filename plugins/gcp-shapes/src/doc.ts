@@ -3,7 +3,10 @@
 // ./schema/** and @jiscribe/doc / @jiscribe/canvas-sdk/doc may be imported
 // here, and none of the drawings: the catalog of names is all it loads.
 import { createFrameObjectDoc } from "@jiscribe/canvas-sdk/doc";
-import type { CanvasDocPlugin, ObjectDocDefinition } from "@jiscribe/doc";
+import type {
+	CanvasDocPlugin,
+	ObjectDocDefinition,
+} from "@jiscribe/canvas-sdk/doc";
 
 import {
 	GCP_ICON_DOC_DEFAULTS,

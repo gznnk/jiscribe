@@ -1,4 +1,4 @@
-import type { PolylineFeatures } from "@jiscribe/doc/model/objects/primitives/PolylineDoc";
+import type { PolylineFeatures } from "@jiscribe/doc";
 
 import type { CreateObjectState } from "../../types/CreateObjectState";
 

@@ -1,5 +1,5 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import { createCanvasParser } from "@jiscribe/doc/parse";
+import type { CanvasDoc } from "@jiscribe/doc";
+import { createCanvasParser } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { createTestState } from "./support/createTestState";

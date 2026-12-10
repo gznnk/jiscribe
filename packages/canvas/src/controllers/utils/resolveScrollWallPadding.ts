@@ -1,8 +1,5 @@
-import type {
-	ResolvedViewPadding,
-	ViewDoc,
-} from "@jiscribe/doc/model/canvas/ViewDoc";
-import { resolveViewPadding } from "@jiscribe/doc/rules/view/resolveViewPadding";
+import type { ResolvedViewPadding, ViewDoc } from "@jiscribe/doc";
+import { resolveViewPadding } from "@jiscribe/doc";
 
 import type { ScrollBoundsConfig } from "../CanvasTypes";
 

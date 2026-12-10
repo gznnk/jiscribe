@@ -1,5 +1,5 @@
-import { BODY_TEXT_SLOT_ID } from "@jiscribe/canvas";
 import {
+	BODY_TEXT_SLOT_ID,
 	createFrameObject,
 	IconSetArt,
 	IconSetArtGroup,

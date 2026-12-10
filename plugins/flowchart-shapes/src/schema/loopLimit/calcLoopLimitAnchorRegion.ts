@@ -1,4 +1,4 @@
-import type { ObjectDocAnchorRegionCalculator } from "@jiscribe/doc";
+import type { ObjectDocAnchorRegionCalculator } from "@jiscribe/canvas-sdk/doc";
 import type { Dimensions } from "@jiscribe/geometry";
 import { calcInsetRect } from "@jiscribe/geometry";
 

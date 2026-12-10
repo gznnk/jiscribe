@@ -1,4 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import type { CanvasDoc } from "@jiscribe/doc";
 import { bench, describe } from "vitest";
 
 import type { CanvasControllerState } from "../../../CanvasTypes";

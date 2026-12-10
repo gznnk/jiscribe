@@ -1,11 +1,15 @@
-import type { TextSlotStyle } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import type { ObjectDocTextRegionCalculator } from "@jiscribe/doc/plugin/ObjectDocTextRegion";
-import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
-import { calcAutoShapeHeight } from "@jiscribe/doc/rules/text/block/calcAutoShapeHeight";
-import { calcFullBoxTextRegion } from "@jiscribe/doc/rules/text/block/calcFullBoxTextRegion";
-import { TEXT_LINE_HEIGHT } from "@jiscribe/doc/rules/text/layout/textLineHeight";
-import { resolveTextSlotStyle } from "@jiscribe/doc/rules/text/style/resolveTextSlotStyle";
+import type {
+	TextSlotStyle,
+	ObjectDocTextRegionCalculator,
+} from "@jiscribe/doc";
+import {
+	BODY_TEXT_SLOT_ID,
+	PRECISION,
+	calcAutoShapeHeight,
+	calcFullBoxTextRegion,
+	TEXT_LINE_HEIGHT,
+	resolveTextSlotStyle,
+} from "@jiscribe/doc";
 import { isTransformedFrame, roundToDecimal } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../base/ObjectState";

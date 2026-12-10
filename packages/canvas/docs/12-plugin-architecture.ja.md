@@ -138,33 +138,31 @@ const result = parser.parse(text);
 - プラグインが増えても検証境界は動かない。パーサーがドキュメントを検査する唯一の
   場所であり、その先は正当性を前提にする（[設計思想](./01-design-philosophy.ja.md)）
 
-## 公開面とその階層
+## 公開面
 
 主な入口を並べる。テスト用の `./testing*` などを含む全体は、各パッケージの
 `package.json` の `exports` が正本。
 
 ```
-@jiscribe/canvas              安定: 型の語彙・登録口・Canvas の props
-@jiscribe/doc                 安定・headless: ドキュメントモデル・パーサー・doc ops
-@jiscribe/canvas/unstable     tier 2: ベース実装・presentation 部材
-@jiscribe/doc/unstable        tier 2・headless
-@jiscribe/canvas-sdk          プラグイン向けの面（unstable の再エクスポート + 量産キット）
-@jiscribe/canvas-sdk/doc      その headless 版
+@jiscribe/canvas              Canvas と props・型の語彙・登録口・ベース実装・presentation 部材
+@jiscribe/doc                 headless: ドキュメントモデル・パーサー・doc ops・図形を組み立てる doc 側の部材
+@jiscribe/canvas-sdk          プラグイン向けの面（@jiscribe/canvas から名指しした再エクスポート + 量産キット）
+@jiscribe/canvas-sdk/doc      その headless 版（@jiscribe/doc から名指しした再エクスポート + 量産キット）
 @jiscribe/canvas-sdk/tools    headless: プラグインが AI ツールを出す契約
                               （@jiscribe/ai-tools-sdk の再エクスポート）
 ```
 
 headless な 2 つのエントリは独立したパッケージである。`@jiscribe/canvas` 側に
-headless なサブパスは無い。ドキュメント層が要るプラグインや Node ツールは
-`@jiscribe/doc`（または `@jiscribe/canvas-sdk/doc`）を名指しする。ESLint もそこを指す。
+headless なサブパスは無い。ドキュメント層が要る Node ツールは `@jiscribe/doc` を、
+プラグインは `@jiscribe/canvas-sdk/doc` を名指しする。ESLint もそこを指す。
 
-`unstable` サブパスには frame 系のベース実装と、図形を組み立てる presentation
-部材が入っている。semver の保証外であり、そのことが import 文そのものに出る。
-
-**プラグインはこれを直接 import しない。**`@jiscribe/canvas-sdk` が `unstable` の
-全面を再エクスポートし、プラグインしか使わない部材を足しているので、図形作成の
+**プラグインは `@jiscribe/canvas` と `@jiscribe/doc` を直接 import しない。**
+`@jiscribe/canvas-sdk` がそのうちプラグインの使ってよい部分を 1 つずつ名指しで
+再エクスポートし、プラグインしか使わない部材を足しているので、図形作成の
 サポート面はここ 1 つになる。プラグインが何に依存してよいかを調べる場所も
-ここになる。`plugins/*/src/**` からの `@jiscribe/canvas/unstable` は ESLint が弾く。
+ここになる。2 パッケージがプラグイン向けに export していても SDK がまだ渡して
+いない名前は、プラグインで初めて要るときに SDK の一覧（`src/index.ts` /
+`src/doc.ts`）へ足す。`plugins/*/src/**` と `plugins/*/e2e/**` からの 2 パッケージの import は ESLint が弾く。
 
 ## 状態の所有権: uncontrolled + ハンドル
 
@@ -267,11 +265,11 @@ CodeMirror の `EditorView`）。
 `onTransformUpdate` が入っている（どちらの型も
 `packages/canvas/src/controllers/ui/menu/PropertyPanel/PropertyPanelTypes.ts` が正本）。
 組み込みの行が読むコントローラ state は渡らない。使ってよいのは
-`@jiscribe/canvas/unstable`（したがって `@jiscribe/canvas-sdk`）が公開する
+`@jiscribe/canvas` が公開する（プラグインには `@jiscribe/canvas-sdk` が渡す）
 プロパティサイドバーの UI キットで、全行が共有するラベル列の `PropertyRow`、
 その隣に置く入力部品（`PropertyNumberField` / `PropertyColorField` など）、
 単体で 1 行になる `PropertyCheckbox`（セクションの左端から、ボックスと右側の
-ラベル）がある。キットに何があるかは `packages/canvas/src/unstable.ts` の export
+ラベル）がある。キットに何があるかは `packages/canvas/src/index.ts` の export
 が正本。行が**述べる**値はキット唯一の読み取り API `useSelectionStyle(name)` から
 取る。そのプロパティについて選択全体が何を言っているかを、同名の書き込みが届くのと
 まったく同じ object について返すので、プラグインの行も組み込みの行と同じように
@@ -340,7 +338,7 @@ const TABLE_STYLE_ENTRIES = {
 
 **コマンド。**プラグインが足したコマンドの `execute` は遷移のすべてを担い、
 Doc を編集したと述べることもそこに含む。返す状態を `commitEdit(state)`
-（`@jiscribe/canvas/unstable`、したがって `@jiscribe/canvas-sdk` から取れる）に通す。
+（`@jiscribe/canvas`、したがって `@jiscribe/canvas-sdk` から取れる）に通す。
 reducer は、これが進める `commitVersion` を見て履歴を積み、保存を起こす。`execute` の
 後の確定（[状態更新フロー](./06-state-update-flow.ja.md#確定settling)）が祖先グループの枠・
 内容から決まる箱・部分選択を整えるが、commit はしない。`commitEdit` を通さずに Doc を変えたコマンドは、undo できず保存もされない。
@@ -384,7 +382,7 @@ COW 書き戻し・エッジスクロール解除は内部 adapter が肩代わ�
 **`settleSteps`。**型がほかの図形から導く値のために、キャンバスが編集のたびに通す段
 （組み込みのコネクターは、つないだ図形に頂点を揃える段を、組み込みの group は、編集で
 空になった group を消し、子 1 個になった group を解く段と、外枠を子に合わせる段を登録している）。各段は
-`SettleStep`（`kind` と `settle(state, context)`。型は `@jiscribe/canvas/unstable`）で、
+`SettleStep`（`kind` と `settle(state, context)`。型は `@jiscribe/canvas`）で、
 reducer は遷移のたびに、登録された段を `SETTLE_KINDS` の種別の順に走らせる。ドラッグの
 毎フレームでも走る（[状態更新フロー](./06-state-update-flow.ja.md#確定settling) 参照）。
 段が見るのは state 全体で、自分の型の図形だけではない。何も変わらなければ受け取った
@@ -421,7 +419,7 @@ state をそのまま返し、自分の結果をもう一度通しても同じ�
 書くだけでよい（`rendering/objects/utils/partAddress.ts`。テキストスロットの
 組み立て関数は `@jiscribe/canvas` の `textSlotPart`）。`data-part` が運ぶのはこの住所
 だけで、押すと何かが始まる要素——メニューの行や選択コントロールのハンドル——は
-代わりに `data-action` を持つ。メニュー用の文字列は `@jiscribe/canvas/unstable` の
+代わりに `data-action` を持つ。メニュー用の文字列は `@jiscribe/canvas` の
 `commandAction` / `toggleAction` / `setAction` / `sliderAction` で組む（文法は
 `04-gesture-system.ja.md`）。
 
@@ -510,5 +508,4 @@ pick へのスタイルに関わる宣言がさらに 2 つある。
 型固有の選択コントロール・共有 SVG defs・自前のコマンド・
 自前の i18n を持つ図形型を、外部パッケージから追加できる。コマンドは
 `@jiscribe/canvas-sdk` の `Command` に対して書く。コントローラの状態と
-レジストリ束を受け取る型なので、これらは unstable 面に置いてある——コマンドは
-確定した契約ではなくキャンバスの作業状態そのものを読んで返すため。
+レジストリ束を受け取る型である。

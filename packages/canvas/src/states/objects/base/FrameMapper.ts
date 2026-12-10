@@ -1,11 +1,5 @@
-import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
-import type { TransformDoc } from "@jiscribe/doc/model/objects/base/TransformDoc";
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
-import {
-	roundDocEllipse,
-	roundDocRect,
-} from "@jiscribe/doc/rules/rounding/roundDocNumbers";
-import { collectStyleKeys } from "@jiscribe/doc/rules/style/collectStyleKeys";
+import type { ObjectDoc, TransformDoc, ObjectFeatures } from "@jiscribe/doc";
+import { roundDocEllipse, roundDocRect, collectStyleKeys } from "@jiscribe/doc";
 import type { Ellipse, Frame, Rect } from "@jiscribe/geometry";
 import {
 	convertEllipseToFrame,

@@ -1,5 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { ResolvedViewPadding } from "@jiscribe/doc/model/canvas/ViewDoc";
+import type { CanvasDoc, ResolvedViewPadding } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import type { Viewport } from "../../../rendering/Viewport";

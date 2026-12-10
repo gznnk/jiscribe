@@ -1,9 +1,9 @@
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
+import type { ObjectFeatures } from "@jiscribe/doc";
 import {
 	acceptsTextEmphasisStyle,
 	hasLabelFill,
 	textStyleKeysOf,
-} from "@jiscribe/doc/model/objects/types/text/TextType";
+} from "@jiscribe/doc";
 
 import { hasSelectedLabelText } from "../../../../utils/hasSelectedLabelText";
 import { PROPERTY_PANEL_SECTIONS } from "../propertyPanelSections";

@@ -1,4 +1,4 @@
-import type { ConnectorLabel } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
+import type { ConnectorLabel } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { applySlotFieldsAlongsideText } from "../applySlotFieldsAlongsideText";

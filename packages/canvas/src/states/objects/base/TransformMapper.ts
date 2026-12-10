@@ -1,5 +1,5 @@
-import type { TransformDoc } from "@jiscribe/doc/model/objects/base/TransformDoc";
-import { roundDocRotation } from "@jiscribe/doc/rules/rounding/roundDocNumbers";
+import type { TransformDoc } from "@jiscribe/doc";
+import { roundDocRotation } from "@jiscribe/doc";
 
 import type { TransformState } from "./TransformState";
 

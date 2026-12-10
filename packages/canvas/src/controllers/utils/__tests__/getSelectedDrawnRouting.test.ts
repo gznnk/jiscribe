@@ -1,4 +1,4 @@
-import type { ConnectorRouting } from "@jiscribe/doc/model/objects/types/ConnectorRouting";
+import type { ConnectorRouting } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";

@@ -1,4 +1,4 @@
-import { ArrowTypes } from "@jiscribe/doc/model/objects/types/ArrowType";
+import { ArrowTypes } from "@jiscribe/doc";
 import type { BoundingBox, Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 

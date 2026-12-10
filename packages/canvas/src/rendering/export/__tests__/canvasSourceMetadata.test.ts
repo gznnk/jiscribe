@@ -4,8 +4,8 @@ import {
 	extractCanvasSourceFromSvgText,
 	SVG_SOURCE_LOCAL_NAME,
 	SVG_SOURCE_NS,
-} from "@jiscribe/doc/file/svgSourceText";
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+} from "@jiscribe/doc";
+import type { CanvasDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import {

@@ -1,6 +1,6 @@
 import { roundDocSize } from "@jiscribe/canvas-sdk/doc";
+import type { TextSlot } from "@jiscribe/canvas-sdk/doc";
 import { defineObjectAiTool } from "@jiscribe/canvas-sdk/tools";
-import type { TextSlot } from "@jiscribe/doc";
 import { z } from "zod";
 
 import { calcRecordDocFrameAtHeight } from "./calcRecordDocFrameAtHeight";

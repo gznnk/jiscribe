@@ -1,4 +1,4 @@
-import { DEFAULT_ARROW } from "@jiscribe/doc/model/objects/base/ArrowStyleDoc";
+import { DEFAULT_ARROW } from "@jiscribe/doc";
 
 import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
 import type { PolylineState } from "../../../states/objects/primitives/polyline/PolylineState";

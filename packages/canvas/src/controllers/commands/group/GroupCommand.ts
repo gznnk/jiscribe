@@ -1,4 +1,4 @@
-import { GroupFeatures } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
+import { GroupFeatures } from "@jiscribe/doc";
 
 import type { ParentState } from "../../../states/objects/base/ParentState";
 import { isConnectorState } from "../../../states/objects/connector/ConnectorState";

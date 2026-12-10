@@ -1,5 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
+import type { CanvasDoc, ObjectDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import {

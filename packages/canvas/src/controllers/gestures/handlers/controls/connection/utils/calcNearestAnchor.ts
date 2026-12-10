@@ -1,16 +1,16 @@
-import type { ExtraConnectPoint } from "@jiscribe/doc/model/objects/connector/ExtraConnectPoint";
+import type {
+	ExtraConnectPoint,
+	CenterAnchorSpec,
+	ConnectPointAnchorSpec,
+	EdgeAnchorSpec,
+} from "@jiscribe/doc";
 import {
 	ConnectPointIds,
-	type CenterAnchorSpec,
-	type ConnectPointAnchorSpec,
-	type EdgeAnchorSpec,
-} from "@jiscribe/doc/model/objects/types/EndpointRef";
-import {
 	calcConnectPoint,
 	calcEdgeAnchorPoint,
 	calcExtraConnectPoint,
-} from "@jiscribe/doc/rules/connector/calcConnectPoint";
-import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
+	PRECISION,
+} from "@jiscribe/doc";
 import {
 	calcEuclideanDistance,
 	calcInverseAffineTransformedPoint,

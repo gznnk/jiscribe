@@ -1,5 +1,4 @@
-import { CONNECTOR_LABEL_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import { isPoly } from "@jiscribe/doc/model/objects/types/Poly";
+import { CONNECTOR_LABEL_TEXT_SLOT_ID, isPoly } from "@jiscribe/doc";
 import type { Point } from "@jiscribe/geometry";
 
 import { isConnectorLabelPart } from "../../../../../rendering/objects/connector/ConnectorLabel/isConnectorLabelPart";

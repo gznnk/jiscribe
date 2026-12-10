@@ -1,4 +1,4 @@
-import { readTextMeasurementGeneration } from "@jiscribe/doc/rules/text/measure/textMeasurementSlot";
+import { readTextMeasurementGeneration } from "@jiscribe/doc";
 
 import { calcViewportToRevealHistoryChange } from "./calcViewportToRevealHistoryChange";
 import { reconcileObjectContentSizes } from "./reconcileObjectContentSizes";

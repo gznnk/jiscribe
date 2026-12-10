@@ -1,5 +1,5 @@
-import { darkCanvasTheme } from "@jiscribe/canvas";
 import {
+	darkCanvasTheme,
 	canvasThemeCssVars as theme,
 	SELECTION_OUTLINE_WIDTH,
 } from "@jiscribe/canvas-sdk";

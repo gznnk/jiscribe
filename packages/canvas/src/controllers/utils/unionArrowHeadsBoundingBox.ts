@@ -1,4 +1,4 @@
-import { calcArrowReach } from "@jiscribe/doc/rules/arrow/arrowExtents";
+import { calcArrowReach } from "@jiscribe/doc";
 import { unionBoundingBoxes } from "@jiscribe/geometry";
 import type { BoundingBox, Point } from "@jiscribe/geometry";
 

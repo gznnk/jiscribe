@@ -1,4 +1,4 @@
-import { CONNECTOR_LABEL_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
+import { CONNECTOR_LABEL_TEXT_SLOT_ID } from "@jiscribe/doc";
 
 import {
 	omitConnectorLabelPlacement,

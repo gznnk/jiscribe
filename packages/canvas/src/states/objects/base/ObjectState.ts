@@ -1,5 +1,4 @@
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
+import type { ObjectFeatures, ObjectType } from "@jiscribe/doc";
 
 import type { MetaState } from "./MetaState";
 

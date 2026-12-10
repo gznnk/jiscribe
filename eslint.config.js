@@ -16,20 +16,14 @@ import tseslint from "typescript-eslint";
 // (both configs need to do so).
 const tsconfigRootDir = fileURLToPath(new URL(".", import.meta.url));
 
-// @jiscribe/doc opens a "./*" wildcard subpath in its package.json for the canvas view
-// layers alone: they map every built-in Doc type one by one and so reach ~60 internal
-// modules no curated entry names. This pattern is what holds everyone else to the five
-// curated entries; packages/canvas/src/** drops it again below.
+// @jiscribe/doc has two entries in its package.json: the root and the one that
+// carries what the root must not (the testing kit). The package map already
+// refuses any other subpath; this pattern says so at lint time, with the way out
+// in the message.
 const docCuratedEntriesOnly = {
-	group: [
-		"@jiscribe/doc/**",
-		"!@jiscribe/doc/unstable",
-		"!@jiscribe/doc/png-source",
-		"!@jiscribe/doc/svg-source",
-		"!@jiscribe/doc/testing",
-	],
+	group: ["@jiscribe/doc/**", "!@jiscribe/doc/testing"],
 	message:
-		"@jiscribe/doc has no deep import surface. Take it from @jiscribe/doc, ./unstable, ./png-source, ./svg-source or ./testing.",
+		"@jiscribe/doc has no deep import surface. Take it from @jiscribe/doc, or the testing kit from @jiscribe/doc/testing.",
 };
 
 /**
@@ -84,7 +78,7 @@ const controllerLayerFences = CONTROLLER_LAYERS.slice(0, -1).map(
 				{
 					patterns: [
 						{
-							// A layer name can recur inside a package path (`@jiscribe/doc/rules/text/style/…`);
+							// A layer name can recur inside a package subpath;
 							// the fences are about this package's own layers only.
 							group: [
 								...CONTROLLER_LAYERS.slice(i + 1).map((up) => `**/${up}/**`),
@@ -386,26 +380,6 @@ export default tseslint.config(
 			],
 		},
 	},
-	{
-		// The canvas view layers are the one place the @jiscribe/doc deep import fence is
-		// lifted: rendering / controllers / states name every built-in Doc type module
-		// individually, which is who that package's "./*" wildcard exists for.
-		files: ["packages/canvas/src/**"],
-		rules: {
-			"no-restricted-imports": [
-				"error",
-				{
-					patterns: [
-						{
-							group: ["@jiscribe/*/src/*"],
-							message:
-								"Import through the package root (for example @jiscribe/geometry). Reaching into src/ is not allowed.",
-						},
-					],
-				},
-			],
-		},
-	},
 	...controllerLayerFences,
 	...docLayerFences,
 	...layoutFolderFences,
@@ -487,7 +461,6 @@ export default tseslint.config(
 								"**/bootstrap/**",
 								"**/plugin/**",
 								"**/index",
-								"**/unstable",
 								"!@jiscribe/**",
 							],
 							message:
@@ -634,7 +607,6 @@ export default tseslint.config(
 						{
 							group: [
 								"@jiscribe/canvas/**",
-								"!@jiscribe/canvas/unstable",
 								// The ./testing/* entries are re-exported as @jiscribe/canvas-sdk/testing/*,
 								// which is the surface a plugin author writes an e2e suite against.
 								"!@jiscribe/canvas/testing",
@@ -644,7 +616,7 @@ export default tseslint.config(
 								"**/canvas/src/**",
 							],
 							message:
-								"The internals of canvas are out of reach. Only @jiscribe/canvas and ./unstable, ./testing/* are available; the headless half is @jiscribe/doc.",
+								"The internals of canvas are out of reach. Only @jiscribe/canvas and ./testing/* are available; the headless half is @jiscribe/doc.",
 						},
 						{
 							group: ["@jiscribe/*/src/*"],
@@ -658,9 +630,8 @@ export default tseslint.config(
 		},
 	},
 	{
-		// The canvas-sdk headless (doc / tools) layer: ban the canvas UI entry points
-		// (root / unstable), react / @emotion, and reach into this package's own
-		// presentation layer.
+		// The canvas-sdk headless (doc / tools) layer: ban the canvas UI entry point,
+		// react / @emotion, and reach into this package's own presentation layer.
 		files: [
 			"packages/canvas-sdk/src/doc.ts",
 			"packages/canvas-sdk/src/tools.ts",
@@ -675,11 +646,6 @@ export default tseslint.config(
 							name: "@jiscribe/canvas",
 							message:
 								"This would break the headless (doc) layer. Take types and values from @jiscribe/doc.",
-						},
-						{
-							name: "@jiscribe/canvas/unstable",
-							message:
-								"This would break the headless (doc) layer. Use @jiscribe/doc/unstable.",
 						},
 					],
 					patterns: [
@@ -712,9 +678,8 @@ export default tseslint.config(
 	{
 		// doc-tools and the CLI on top of it run in Node: they must not pull in react
 		// / @emotion or the canvas UI entry points, or the CLI stops being something
-		// that can run without a browser. @jiscribe/doc and its ./unstable entry are
-		// their whole contact with the document layer, and the plugins' /doc entries
-		// with the shape set.
+		// that can run without a browser. @jiscribe/doc is their whole contact with the
+		// document layer, and the plugins' /doc entries with the shape set.
 		files: ["packages/doc-tools/src/**", "apps/cli/src/**"],
 		rules: {
 			"no-restricted-imports": [
@@ -725,10 +690,6 @@ export default tseslint.config(
 							name: "@jiscribe/canvas",
 							message:
 								"This would pull the React canvas into a Node tool. Take types and values from @jiscribe/doc.",
-						},
-						{
-							name: "@jiscribe/canvas/unstable",
-							message: "Use @jiscribe/doc/unstable instead.",
 						},
 					],
 					patterns: [
@@ -763,23 +724,23 @@ export default tseslint.config(
 		},
 	},
 	{
-		// Plugins do not look at the canvas unstable entry points or the AI tool
-		// contract directly: the shape-authoring kit (@jiscribe/canvas-sdk) is their
-		// only contact with the public canvas surface, and its ./tools with
-		// @jiscribe/ai-tools-sdk.
-		files: ["plugins/*/src/**"],
+		// Plugins do not look at the canvas, the document layer or the AI tool contract
+		// directly: the shape-authoring kit (@jiscribe/canvas-sdk) is their only contact
+		// with them, its /doc with @jiscribe/doc and its ./tools with
+		// @jiscribe/ai-tools-sdk. The subpaths of the two packages are shut with them,
+		// and a plugin's e2e suite is held to the same line as its source.
+		files: ["plugins/*/src/**", "plugins/*/e2e/**"],
 		rules: {
 			"no-restricted-imports": [
 				"error",
 				{
 					paths: [
 						{
-							name: "@jiscribe/canvas/unstable",
-							message:
-								"Use @jiscribe/canvas-sdk instead (@jiscribe/canvas-sdk/doc for headless).",
+							name: "@jiscribe/canvas",
+							message: "Use @jiscribe/canvas-sdk instead.",
 						},
 						{
-							name: "@jiscribe/doc/unstable",
+							name: "@jiscribe/doc",
 							message: "Use @jiscribe/canvas-sdk/doc instead.",
 						},
 						{
@@ -793,7 +754,14 @@ export default tseslint.config(
 							message:
 								"Import through the package root. Reaching into src/ is not allowed.",
 						},
-						docCuratedEntriesOnly,
+						{
+							group: ["@jiscribe/canvas/**"],
+							message: "Use @jiscribe/canvas-sdk instead.",
+						},
+						{
+							group: ["@jiscribe/doc/**"],
+							message: "Use @jiscribe/canvas-sdk/doc instead.",
+						},
 					],
 				},
 			],
@@ -802,7 +770,9 @@ export default tseslint.config(
 	{
 		// The plugin headless (schema / doc / tools) layer: ban the canvas / canvas-sdk UI
 		// entry points, react / @emotion, and relative reach into this package's own UI
-		// layer; only @jiscribe/doc and @jiscribe/canvas-sdk/doc (/tools) are allowed.
+		// layer; only @jiscribe/canvas-sdk/doc (/tools) is allowed. This block's paths
+		// replace the ones above rather than adding to them, so it states the canvas and
+		// doc bans again.
 		files: [
 			"plugins/*/src/schema/**",
 			"plugins/*/src/doc.ts",
@@ -817,15 +787,10 @@ export default tseslint.config(
 						{
 							name: "@jiscribe/canvas",
 							message:
-								"This would break the headless (doc) layer. Take types and values from @jiscribe/doc.",
-						},
-						{
-							name: "@jiscribe/canvas/unstable",
-							message:
 								"This would break the headless (doc) layer. Use @jiscribe/canvas-sdk/doc.",
 						},
 						{
-							name: "@jiscribe/doc/unstable",
+							name: "@jiscribe/doc",
 							message: "Use @jiscribe/canvas-sdk/doc instead.",
 						},
 						{
@@ -843,6 +808,15 @@ export default tseslint.config(
 							group: ["@jiscribe/*/src/*"],
 							message:
 								"Import through the package root. Reaching into src/ is not allowed.",
+						},
+						{
+							group: ["@jiscribe/canvas/**"],
+							message:
+								"This would break the headless (doc) layer. Use @jiscribe/canvas-sdk/doc.",
+						},
+						{
+							group: ["@jiscribe/doc/**"],
+							message: "Use @jiscribe/canvas-sdk/doc instead.",
 						},
 						{
 							group: ["react", "react/*", "react-dom", "react-dom/*"],

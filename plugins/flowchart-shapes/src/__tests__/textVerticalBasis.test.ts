@@ -1,4 +1,4 @@
-import type { ObjectDocDefinition } from "@jiscribe/doc";
+import type { ObjectDocDefinition } from "@jiscribe/canvas-sdk/doc";
 import { describe, expect, it } from "vitest";
 
 import { flowchartDocPlugin } from "../doc";

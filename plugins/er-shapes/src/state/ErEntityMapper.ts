@@ -1,4 +1,4 @@
-import type { ObjectMapperType } from "@jiscribe/canvas";
+import type { ObjectMapperType } from "@jiscribe/canvas-sdk";
 import {
 	mapTransformDocToState,
 	mapTransformStateToDoc,
@@ -8,9 +8,10 @@ import {
 	collectStyleKeys,
 	roundDocCoordinate,
 	roundDocSize,
+	isEmptyRichText,
+	TEXT_SLOT_STYLE_KEYS,
 } from "@jiscribe/canvas-sdk/doc";
-import { isEmptyRichText, TEXT_SLOT_STYLE_KEYS } from "@jiscribe/doc";
-import type { RichText, TextSlot } from "@jiscribe/doc";
+import type { RichText, TextSlot } from "@jiscribe/canvas-sdk/doc";
 import {
 	calcFrameCenterFromTopLeft,
 	calcFrameKeyPoint,

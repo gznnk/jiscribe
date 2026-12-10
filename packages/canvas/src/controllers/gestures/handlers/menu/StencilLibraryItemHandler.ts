@@ -1,4 +1,4 @@
-import type { ObjectFactoryRegistry } from "@jiscribe/doc/registries/ObjectFactoryRegistry";
+import type { ObjectFactoryRegistry } from "@jiscribe/doc";
 import type { BoundingBox } from "@jiscribe/geometry";
 
 import type { CanvasControllerState } from "../../../CanvasTypes";

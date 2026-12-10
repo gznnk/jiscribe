@@ -3,8 +3,7 @@
 Checking, measuring and diagnosing `.jis` documents from Node, reading and
 writing them (`./file`), the editing tool set over the shipped shapes
 (`./canvas-tools`) and the drawing guides (`./guides`). React- and DOM-free:
-the document layer is reached through `@jiscribe/doc` and
-`@jiscribe/doc/unstable`, and the tool set through `@jiscribe/ai-tools`, so this
+the document layer is reached through `@jiscribe/doc`, and the tool set through `@jiscribe/ai-tools`, so this
 runs in a CI job, an MCP server or a CLI without a browser anywhere.
 
 `@jiscribe/cli` is the command-line mouth on it (`jiscribe validate` /

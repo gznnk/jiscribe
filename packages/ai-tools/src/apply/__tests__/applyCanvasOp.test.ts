@@ -4,11 +4,9 @@ import {
 	type CanvasDoc,
 	type CanvasDocPlugin,
 	type ObjectDoc,
-} from "@jiscribe/doc";
-import {
 	createEstimateTextMeasurement,
 	offerTextMeasurement,
-} from "@jiscribe/doc/unstable";
+} from "@jiscribe/doc";
 import { containerDocPlugin } from "@jiscribe/plugin-container-shapes/doc";
 import { flowchartDocPlugin } from "@jiscribe/plugin-flowchart-shapes/doc";
 import { markdownDocPlugin } from "@jiscribe/plugin-markdown-shape/doc";

@@ -1,7 +1,7 @@
 import type {
 	ObjectGeometryKeyCalculator,
 	ObjectState,
-} from "@jiscribe/canvas";
+} from "@jiscribe/canvas-sdk";
 
 import type { GroupMarkerTipFields } from "../../schema/shared/GroupMarkerFields";
 import {

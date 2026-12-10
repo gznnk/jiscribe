@@ -1,4 +1,4 @@
-import type { OpaqueObjectDoc } from "@jiscribe/doc/model/objects/base/OpaqueObjectDoc";
+import type { OpaqueObjectDoc } from "@jiscribe/doc";
 
 /**
  * Where an opaque object sat in the document's root when the document was

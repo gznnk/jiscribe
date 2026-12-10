@@ -1,8 +1,5 @@
-import type { SvgDoc } from "@jiscribe/doc/model/objects/primitives/SvgDoc";
-import {
-	SVG_EXTRA_KEYS,
-	SvgFeatures,
-} from "@jiscribe/doc/model/objects/primitives/SvgDoc";
+import type { SvgDoc } from "@jiscribe/doc";
+import { SVG_EXTRA_KEYS, SvgFeatures } from "@jiscribe/doc";
 
 import type { SvgState } from "./SvgState";
 import { createFrameMapper } from "../../base/FrameMapper";

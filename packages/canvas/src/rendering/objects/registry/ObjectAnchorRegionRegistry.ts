@@ -1,5 +1,7 @@
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
-import type { ObjectDocAnchorRegionCalculator } from "@jiscribe/doc/plugin/ObjectDocAnchorRegion";
+import type {
+	ObjectType,
+	ObjectDocAnchorRegionCalculator,
+} from "@jiscribe/doc";
 import type { Dimensions } from "@jiscribe/geometry";
 
 /**

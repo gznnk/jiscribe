@@ -1,5 +1,4 @@
-import { darkCanvasTheme } from "@jiscribe/canvas";
-import { SELECTION_OUTLINE_WIDTH } from "@jiscribe/canvas-sdk";
+import { darkCanvasTheme, SELECTION_OUTLINE_WIDTH } from "@jiscribe/canvas-sdk";
 
 /**
  * How thick a grip is drawn, in world units, so it grows and shrinks with the

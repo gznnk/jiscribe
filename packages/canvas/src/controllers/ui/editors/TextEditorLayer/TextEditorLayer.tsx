@@ -1,5 +1,4 @@
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
-import type { ObjectTextStyleDefaultsRegistry } from "@jiscribe/doc/registries/ObjectTextStyleDefaultsRegistry";
+import type { RichText, ObjectTextStyleDefaultsRegistry } from "@jiscribe/doc";
 import { isTransformedFrame } from "@jiscribe/geometry";
 import type { BoundingBox, Rect } from "@jiscribe/geometry";
 import { memo } from "react";

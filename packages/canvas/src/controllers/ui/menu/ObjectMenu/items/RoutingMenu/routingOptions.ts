@@ -1,5 +1,5 @@
-import { isOrthogonalRouting } from "@jiscribe/doc/model/objects/types/ConnectorRouting";
-import type { ConnectorRouting } from "@jiscribe/doc/model/objects/types/ConnectorRouting";
+import { isOrthogonalRouting } from "@jiscribe/doc";
+import type { ConnectorRouting } from "@jiscribe/doc";
 
 import type { CanvasMessageStrings } from "../../../../../../foundation/i18n/CanvasMessagesTypes";
 import type { CanvasControllerState } from "../../../../../CanvasTypes";

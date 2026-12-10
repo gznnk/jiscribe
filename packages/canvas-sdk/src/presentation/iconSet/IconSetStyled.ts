@@ -1,5 +1,5 @@
 import styled from "@emotion/styled";
-import { canvasThemeCssVars as theme } from "@jiscribe/canvas/unstable";
+import { canvasThemeCssVars as theme } from "@jiscribe/canvas";
 
 /**
  * The group an icon's drawing sits in. It takes no clicks: the lines are thin

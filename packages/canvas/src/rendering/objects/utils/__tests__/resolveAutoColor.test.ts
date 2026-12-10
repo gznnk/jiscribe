@@ -1,4 +1,4 @@
-import { DEFAULT_FILL } from "@jiscribe/doc/model/objects/base/FillStyleDoc";
+import { DEFAULT_FILL } from "@jiscribe/doc";
 import { describe, it, expect } from "vitest";
 
 import { theme } from "../../../../foundation/theme/themeTokens";

@@ -1,6 +1,5 @@
-import { BODY_TEXT_SLOT_ID } from "@jiscribe/canvas";
-import type { TextEditable } from "@jiscribe/canvas-sdk";
 import {
+	BODY_TEXT_SLOT_ID,
 	TextOverlay,
 	calcFullTextRegion,
 	createSvgTransform,
@@ -9,6 +8,7 @@ import {
 	useObjectShapeStyleDefaultsRegistry,
 	useObjectTextStyleDefaultsRegistry,
 } from "@jiscribe/canvas-sdk";
+import type { TextEditable } from "@jiscribe/canvas-sdk";
 import type React from "react";
 import { memo } from "react";
 

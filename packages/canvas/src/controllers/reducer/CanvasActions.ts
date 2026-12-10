@@ -1,10 +1,10 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
 import type {
+	CanvasDoc,
 	ViewOpenMode,
 	ViewPaddingDoc,
 	ViewScrollMode,
-} from "@jiscribe/doc/model/canvas/ViewDoc";
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+	RichText,
+} from "@jiscribe/doc";
 import type { Dimensions } from "@jiscribe/geometry";
 
 import type { Viewport } from "../../rendering/Viewport";

@@ -1,4 +1,4 @@
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
+import type { ObjectFeatures } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { hasSelectedLabelText } from "../../../../../utils/hasSelectedLabelText";

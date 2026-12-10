@@ -1,4 +1,4 @@
-import { isPoly } from "@jiscribe/doc/model/objects/types/Poly";
+import { isPoly } from "@jiscribe/doc";
 import type { Point } from "@jiscribe/geometry";
 
 import { VERTEX_PART_KIND } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";

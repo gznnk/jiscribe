@@ -1,4 +1,4 @@
-import type { ArrowLineEndWedge } from "@jiscribe/doc/rules/arrow/arrowOutlineThinning";
+import type { ArrowLineEndWedge } from "@jiscribe/doc";
 
 /**
  * Common props for arrow shape components

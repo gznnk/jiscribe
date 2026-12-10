@@ -1,4 +1,4 @@
-import { AUTO_COLOR } from "@jiscribe/doc/model/objects/utils/autoColor";
+import { AUTO_COLOR } from "@jiscribe/doc";
 
 import { resolveAutoColor } from "../../../../rendering/objects/utils/resolveAutoColor";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";

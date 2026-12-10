@@ -2,15 +2,15 @@ import {
 	AUTO_COLOR,
 	TEXT_BOX_PADDING_Y,
 	TEXT_LINE_HEIGHT,
+	DEFAULT_STROKE_WIDTH,
 } from "@jiscribe/canvas-sdk/doc";
-import { DEFAULT_STROKE_WIDTH } from "@jiscribe/doc";
 import type {
 	CreateObjectType,
 	ObjectFeatures,
 	RichText,
 	TextSlot,
 	TextSlotStyle,
-} from "@jiscribe/doc";
+} from "@jiscribe/canvas-sdk/doc";
 
 /**
  * An entity of an ER diagram (IE notation): a title band over the columns'

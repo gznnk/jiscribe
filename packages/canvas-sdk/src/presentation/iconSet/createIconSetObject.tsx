@@ -1,5 +1,5 @@
-import { createFrameObject } from "@jiscribe/canvas/unstable";
-import type { TextEditable } from "@jiscribe/canvas/unstable";
+import { createFrameObject } from "@jiscribe/canvas";
+import type { TextEditable } from "@jiscribe/canvas";
 import type { TextSlot } from "@jiscribe/doc";
 
 import {

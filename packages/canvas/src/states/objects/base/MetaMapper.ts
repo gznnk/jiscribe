@@ -1,4 +1,4 @@
-import type { MetaDoc } from "@jiscribe/doc/model/objects/base/MetaDoc";
+import type { MetaDoc } from "@jiscribe/doc";
 
 import type { MetaState } from "./MetaState";
 import { rebrand } from "../utils/rebrand";

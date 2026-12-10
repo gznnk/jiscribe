@@ -2,7 +2,7 @@ import {
 	insertPngTextChunk,
 	PNG_SOURCE_KEYWORD,
 	readPngTextChunk,
-} from "@jiscribe/doc/png-source";
+} from "@jiscribe/doc";
 import { describe, expect, it, vi } from "vitest";
 
 import { EMPTY_CANVAS_DOC_JSON } from "../../canvasDocSource";

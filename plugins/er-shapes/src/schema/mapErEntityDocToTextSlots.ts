@@ -1,5 +1,5 @@
-import { isRichText, normalizeRichText } from "@jiscribe/doc";
-import type { RichText, TextSlot } from "@jiscribe/doc";
+import { isRichText, normalizeRichText } from "@jiscribe/canvas-sdk/doc";
+import type { RichText, TextSlot } from "@jiscribe/canvas-sdk/doc";
 
 import { erEntityColumnTextSlotId } from "./erEntityColumnIds";
 import { ER_ENTITY_NAME_TEXT_SLOT_ID } from "./ErEntityDoc";

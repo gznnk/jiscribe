@@ -1,13 +1,13 @@
 import {
+	clearInlineStyleFromRuns,
+	type InlineTextStyle,
+	TEXT_INLINE_STYLE_KEYS,
+} from "@jiscribe/canvas-sdk/doc";
+import {
 	canonicalizeFontWeight,
 	defineObjectAiTool,
 	textSlotStyleSchema,
 } from "@jiscribe/canvas-sdk/tools";
-import {
-	clearInlineStyleFromRuns,
-	type InlineTextStyle,
-	TEXT_INLINE_STYLE_KEYS,
-} from "@jiscribe/doc";
 import { z } from "zod";
 
 import {

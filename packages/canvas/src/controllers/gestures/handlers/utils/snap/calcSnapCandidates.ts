@@ -1,4 +1,4 @@
-import { isPoly } from "@jiscribe/doc/model/objects/types/Poly";
+import { isPoly } from "@jiscribe/doc";
 import { calcKeyPointsBoundingBox } from "@jiscribe/geometry";
 import type { FrameKeyPoints } from "@jiscribe/geometry";
 

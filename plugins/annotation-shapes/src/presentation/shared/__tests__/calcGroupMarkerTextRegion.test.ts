@@ -1,4 +1,4 @@
-import { BODY_TEXT_SLOT_ID } from "@jiscribe/canvas";
+import { BODY_TEXT_SLOT_ID } from "@jiscribe/canvas-sdk";
 import { describe, expect, it } from "vitest";
 
 import type { GroupMarkerDirection } from "../../../schema/shared/GroupMarkerFields";

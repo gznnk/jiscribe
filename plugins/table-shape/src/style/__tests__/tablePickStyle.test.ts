@@ -1,11 +1,14 @@
-import { createCanvasRegistries } from "@jiscribe/canvas";
-import type { ObjectPartSelection } from "@jiscribe/canvas";
 import {
+	createCanvasRegistries,
 	resolveTextSlotIds,
 	TEXT_SLOT_PART_KIND,
 	TEXT_STYLE_INTENT_KINDS,
 } from "@jiscribe/canvas-sdk";
-import type { ICanvasRegistries, StyleContext } from "@jiscribe/canvas-sdk";
+import type {
+	ObjectPartSelection,
+	ICanvasRegistries,
+	StyleContext,
+} from "@jiscribe/canvas-sdk";
 import { describe, expect, it } from "vitest";
 
 import { tablePlugin } from "../../plugin";

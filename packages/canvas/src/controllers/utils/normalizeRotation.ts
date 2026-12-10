@@ -1,4 +1,4 @@
-import { normalizeDocRotation } from "@jiscribe/doc/rules/rounding/roundDocNumbers";
+import { normalizeDocRotation } from "@jiscribe/doc";
 
 /**
  * Normalizes a rotation angle to the 0-360 degree range and rounds it to the

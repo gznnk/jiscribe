@@ -1,4 +1,4 @@
-import { isSameRichText } from "@jiscribe/doc/rules/text/rich/richText";
+import { isSameRichText } from "@jiscribe/doc";
 
 import { applySlotFieldsAlongsideText } from "./applySlotFieldsAlongsideText";
 import { readOpenTextEdit } from "./readOpenTextEdit";

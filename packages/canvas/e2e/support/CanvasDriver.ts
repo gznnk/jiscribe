@@ -1,3 +1,4 @@
+import type { CanvasDoc } from "@jiscribe/doc";
 import { expect, type Locator, type Page } from "@playwright/test";
 
 import {
@@ -565,6 +566,48 @@ export class CanvasDriver {
 			}
 			return handle.selection.getSelectedIds();
 		});
+	}
+
+	/**
+	 * The SVG the host's imperative handle exports (`export.toSvgString`): the
+	 * drawing, the `<title>` it opens with, and the `.jis` source it embeds.
+	 */
+	async exportedSvgText(): Promise<string> {
+		const svgText = await this.page.evaluate(() => {
+			const handle = (
+				window as unknown as {
+					__canvasHandle?: {
+						export: { toSvgString(): Promise<string | null> };
+					} | null;
+				}
+			).__canvasHandle;
+			if (!handle) {
+				throw new Error("__canvasHandle is not published by this page");
+			}
+			return handle.export.toSvgString();
+		});
+		if (svgText === null) {
+			throw new Error("the canvas is not mounted");
+		}
+		return svgText;
+	}
+
+	/**
+	 * The document as the canvas would save it, read back out of the `.jis` source
+	 * an SVG export embeds — the same state-to-document conversion a save goes
+	 * through.
+	 */
+	async savedDoc(): Promise<CanvasDoc> {
+		// Loaded here rather than at the top: every suite's workers read this file,
+		// and the package root would bring the parser and the ops along with it.
+		const { extractCanvasSourceFromSvgText } = await import("@jiscribe/doc");
+		const sourceText = extractCanvasSourceFromSvgText(
+			await this.exportedSvgText(),
+		);
+		if (sourceText === null) {
+			throw new Error("the export embeds no source");
+		}
+		return JSON.parse(sourceText) as CanvasDoc;
 	}
 
 	/** Whether a specific control is shown; the descriptor is "<data-id>/<data-action or data-part>". */

@@ -1,5 +1,4 @@
-import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import { hasLabelFill } from "@jiscribe/doc/model/objects/types/text/TextType";
+import { BODY_TEXT_SLOT_ID, hasLabelFill } from "@jiscribe/doc";
 
 import { collectDescendantIds } from "./collectDescendantIds";
 import type { ObjectState } from "../../states/objects/base/ObjectState";

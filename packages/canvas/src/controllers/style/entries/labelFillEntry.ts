@@ -1,4 +1,4 @@
-import { AUTO_COLOR } from "@jiscribe/doc/model/objects/utils/autoColor";
+import { AUTO_COLOR } from "@jiscribe/doc";
 
 import type { LabelTextStyleState } from "../../../states/objects/base/LabelTextStyleState";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";

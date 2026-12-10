@@ -1,9 +1,6 @@
 import { writeFileSync } from "node:fs";
 
-import {
-	insertPngTextChunk,
-	PNG_SOURCE_KEYWORD,
-} from "@jiscribe/doc/png-source";
+import { insertPngTextChunk, PNG_SOURCE_KEYWORD } from "@jiscribe/doc";
 
 /** A 1x1 transparent PNG (real encoder output) carrying no text chunk. */
 export const BLANK_PNG = Buffer.from(

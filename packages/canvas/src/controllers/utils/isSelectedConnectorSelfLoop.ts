@@ -1,4 +1,4 @@
-import { isSelfLoopConnector } from "@jiscribe/doc/rules/connector/isSelfLoopConnector";
+import { isSelfLoopConnector } from "@jiscribe/doc";
 
 import type { ConnectorState } from "../../states/objects/connector/ConnectorState";
 import type { CanvasControllerState } from "../CanvasTypes";

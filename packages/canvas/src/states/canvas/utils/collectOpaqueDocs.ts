@@ -1,6 +1,5 @@
-import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
-import { ConnectorFeatures } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
+import type { ObjectDoc, ObjectType } from "@jiscribe/doc";
+import { ConnectorFeatures } from "@jiscribe/doc";
 
 import { readChildDocs } from "./readChildDocs";
 import { readEndpointOwnerId } from "../../utils/readEndpointOwnerId";

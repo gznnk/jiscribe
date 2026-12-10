@@ -1,4 +1,4 @@
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
+import type { ObjectType } from "@jiscribe/doc";
 
 import type { AnyObjectTypeDefinition } from "./ObjectTypeDefinition";
 import type { Command } from "../controllers/commands/CommandTypes";
@@ -9,7 +9,7 @@ import type { Command } from "../controllers/commands/CommandTypes";
  * (packages/canvas/docs/12-plugin-architecture.md).
  *
  * Structurally assignable to
- * {@link import("@jiscribe/doc/plugin/CanvasDocPlugin").CanvasDocPlugin}: each
+ * {@link import("@jiscribe/doc").CanvasDocPlugin}: each
  * `objects` value is an `ObjectTypeDefinition`, which extends `ObjectDocDefinition`,
  * so the same `plugins` array feeds both `<Canvas>` and `createCanvasParser`.
  */

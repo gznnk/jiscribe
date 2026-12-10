@@ -182,7 +182,7 @@ including stroke / fill / arrow color.
   properties because emotion also writes any prop that is a valid SVG attribute onto the element —
   and are interpolated as CSS `fill-opacity` / `stroke-opacity`.
   One element's paint is therefore never split between CSS and attributes. Both halves are written in
-  one place (`rendering/objects/utils/shapePaint.ts`, re-exported to plugins through `unstable`).
+  one place (`rendering/objects/utils/shapePaint.ts`, exported to plugins through `@jiscribe/canvas`).
 - An arrowhead is not a `<marker>` but an element of its own, and takes the line's `strokeOpacity` as
   its element `opacity` (the styled prop is `alpha`, for the same reason) — one rule covering the
   filled heads (which paint the line color into `fill`) and the hollow ones (which paint it into

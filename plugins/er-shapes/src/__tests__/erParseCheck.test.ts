@@ -1,5 +1,5 @@
+import { createCanvasParser } from "@jiscribe/canvas-sdk/doc";
 import { createParseCheckSuite } from "@jiscribe/canvas-sdk/testing";
-import { createCanvasParser } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { erDocPlugin } from "../doc";
