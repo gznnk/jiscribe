@@ -26,15 +26,6 @@ export type HarnessRenderRequest = {
 	includeSource: boolean;
 };
 
-/**
- * How long the page waits for the document's images before taking the snapshot
- * anyway. A file the Node side cannot serve is refused at once, so only a slow
- * read gets this far, and past it the shape is drawn as a placeholder rather
- * than the render hanging. Both sides read it: the page to wait, the Node side
- * to name the deadline in the warning it prints.
- */
-export const IMAGE_SETTLE_DEADLINE_MS = 10_000;
-
 /** The image the page produced, in a shape `page.evaluate` can hand back. */
 export type HarnessRenderImage =
 	| {
@@ -54,7 +45,7 @@ export type HarnessRenderImage =
 export type HarnessRenderResult = HarnessRenderImage & {
 	/**
 	 * How many image shapes were still waiting for their file when
-	 * `IMAGE_SETTLE_DEADLINE_MS` ran out; those are drawn as placeholders, so a
+	 * `IMAGE_SETTLE_DEADLINE_MS` (`@jiscribe/doc-tools/render-settle`) ran out; those are drawn as placeholders, so a
 	 * non-zero count is a gap in the image that nothing else on the Node side
 	 * can see.
 	 */

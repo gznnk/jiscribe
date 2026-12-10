@@ -1,20 +1,9 @@
 import { readFileSync } from "node:fs";
-import { extname } from "node:path";
 
 import {
-	extractCanvasSourceFromSvgText,
-	PNG_SOURCE_KEYWORD,
-	readPngTextChunk,
-} from "@jiscribe/doc";
-
-/** Which image format a path names by its extension, or null for any other file. */
-const docImageKindOf = (file: string): "png" | "svg" | null => {
-	const extension = extname(file).toLowerCase();
-	if (extension === ".png") {
-		return "png";
-	}
-	return extension === ".svg" ? "svg" : null;
-};
+	imageFormatOfPath,
+	readCanvasImageSource,
+} from "@jiscribe/doc-tools/file";
 
 /**
  * Whether a path names an image a document may be embedded in, judged by the
@@ -23,7 +12,7 @@ const docImageKindOf = (file: string): "png" | "svg" | null => {
  * @param file - Path as given on the command line; only its extension is read (`.png` or `.svg`, case ignored), so `fig.png` counts as much as `fig.jis.png`, and the file need not exist
  */
 export const isDocImagePath = (file: string): boolean =>
-	docImageKindOf(file) !== null;
+	imageFormatOfPath(file) !== null;
 
 /**
  * Reads a document's text from the file a command was pointed at: the file
@@ -39,14 +28,11 @@ export const isDocImagePath = (file: string): boolean =>
  * @throws When the file cannot be read (the `node:fs` error), or an image carries no embedded document
  */
 export const readDocText = (file: string): string => {
-	const imageKind = docImageKindOf(file);
+	const imageKind = imageFormatOfPath(file);
 	if (imageKind === null) {
 		return readFileSync(file, "utf8");
 	}
-	const embeddedText =
-		imageKind === "png"
-			? readPngTextChunk(readFileSync(file), PNG_SOURCE_KEYWORD)
-			: extractCanvasSourceFromSvgText(readFileSync(file, "utf8"));
+	const embeddedText = readCanvasImageSource(readFileSync(file), imageKind);
 	if (embeddedText === null) {
 		throw new Error(
 			`no jiscribe document is embedded in this .${imageKind} ("jiscribe render" embeds one in an output named .jis.png / .jis.svg, as does an editor's export when asked to)`,

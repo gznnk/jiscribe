@@ -20,8 +20,29 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   embedded (one `render` or an editor's export wrote) wherever they take a
   document, so `jiscribe render fig.jis.png -o fig.jis.png` draws a diagram
   again in place. `jiscribe extract <image> -o <out.jis.json>` writes the
-  embedded document out as a canvas file for `op` to edit. An image carrying no
+  embedded document out as a canvas file. An image carrying no
   document is an error, where it used to be reported as a JSON syntax error.
+- **CLI: `op` edits a `.jis.png` / `.jis.svg` in place.** The tools run on the
+  document embedded in the image, and the image is written back as a fresh
+  drawing of the result, taking `render`'s `--scale`, `--region`, `--background`
+  and `--browser`. Drawing needs a Chromium: without one the run fails and the
+  image is left as it was, so the picture and the document it carries never
+  part. Where there is no browser, `extract` the document and edit that.
+- **`@jiscribe/doc-tools/file`: reading and writing an image that carries its
+  diagram** — `toCanvasImagePath`, `loadCanvasImageFile`, `saveCanvasImageFile`
+  (the caller supplies the drawing), and the embedding on bytes
+  (`imageFormatOfPath`, `readCanvasImageSource`, `embedCanvasImageSource`).
+  `readCanvasImageFileText` reads the embedded document as text, unparsed. How
+  an image is drawn when nothing else is asked for — `RENDER_DEFAULT_SCALE`,
+  `RENDER_CONTENT_MARGIN`, `resolveRenderContentMargin`,
+  `resolveRenderBackground` — is exported from here too, so `jiscribe render`
+  and jiscribe-mcp draw alike.
+  `embedCanvasImageSourceText` embeds a text as given,
+  `readCanvasImageDocText` reads the embedded text in the one form a PNG and
+  an SVG give alike (trimmed, one line break after it), and
+  `CANVAS_IMAGE_EXTENSIONS` names the two extensions. `writeCanvasImageFile`
+  draws and writes a document read from elsewhere into an image, replacing
+  what is there without the findings check `saveCanvasImageFile` applies.
 - **Canvas: a single polygon or polyline turns on a rotation knob.** Selecting
   one shows the knob beside its vertex handles, with no resize handles. The
   shape keeps no angle: turning it moves its vertices, and once released its

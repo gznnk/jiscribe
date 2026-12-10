@@ -17,9 +17,9 @@ const USAGE =
 	"usage: jiscribe extract <image.png|image.svg> -o <out.jis.json>\n";
 
 /**
- * Writes the document embedded in an image out as a canvas file, for the
- * editing tools (`op`) to work on; `render` turns the edited file back into the
- * image.
+ * Writes the document embedded in an image out as a canvas file: the way to
+ * edit one where no browser can redraw the image for `op`; `render` turns the
+ * edited file back into the image.
  *
  * The embedded document is validated like any other input and written the way
  * every canvas file is saved (`saveCanvasFile`), so what lands on disk is what

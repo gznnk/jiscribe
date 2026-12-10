@@ -21,6 +21,38 @@ covers that.
   polygon's or a polyline's `points` may carry `handleIn` / `handleOut`, offsets
   from the vertex that bend the segment beside it into a cubic Bézier. Handles
   on a connector's points are refused.
+- **The tools that work on the document alone take a `.jis.png` / `.jis.svg`.**
+  Give one as the `path` and the tool reads the diagram embedded in the image;
+  a change draws the image again and replaces it with the drawing and the
+  document together, so the picture and the diagram it carries never part. No
+  `open_canvas` is needed first: the server starts its local host itself, with
+  nothing on display, and draws in a window-less Chromium of its own beside any
+  viewer, which goes after five minutes without a draw. Where no browser can be
+  started the call fails and the image is left as it was. An `image` shape
+  that could not be drawn is drawn as a placeholder, and the reply says so.
+  A missing image is created by `open_canvas`, as a missing `.jis` is.
+- **`open_canvas` shows a `.jis.png` / `.jis.svg`, and a person's edits in the
+  viewer are saved into it.** The viewer shows the document the image carries;
+  a save draws the image again in the same window-less Chromium (put up as the
+  image is opened) and replaces it with the drawing and the document together,
+  or, when it cannot be drawn, writes nothing and says why in the viewer's
+  error bar without sending it again. A missing image is created carrying an
+  empty canvas, drawn in that Chromium; where it cannot be drawn nothing is
+  created and the call fails. One carrying no valid document is refused as a
+  broken `.jis` is.
+- **`export_image` writes a `.jis.png` / `.jis.svg`.** Named so, the output is
+  the file on display as last saved (edits still being saved in the viewer are
+  not in it), drawn in that window-less Chromium and written carrying its
+  diagram, so `open_canvas` and the document tools can edit it. It is drawn
+  whole, as the document tools redraw an image, beside the file on display, and replaces what is
+  at the output; `scale`, `ids` and `isolate`, the file on display itself and
+  any other directory are refused. It used to refuse every such name.
+
+### Changed
+
+- **A host started only to draw an image counts as no canvas open.** The tools
+  that need a viewer and `export_image` answer it as they answer no host at
+  all, asking for `open_canvas` first.
 
 ## [0.13.0] - 2026-12-08
 

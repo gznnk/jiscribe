@@ -20,6 +20,7 @@ import {
 	loadCanvasFile,
 	saveCanvasFile,
 	type LoadedCanvasFile,
+	type SaveCanvasFileOptions,
 } from "@jiscribe/doc-tools/file";
 import { z } from "zod";
 
@@ -85,6 +86,27 @@ export type OpReport = {
 	results: OpEntryResult[];
 	/** Present exactly when `ok` is false. */
 	error?: OpFailure;
+};
+
+/**
+ * How a run reads the document at a path and writes it back: the canvas file
+ * itself, or an image the document is embedded in.
+ */
+export type OpDocStore = {
+	/** Reads the document a file holds; throws with a message fit to show when it holds none. */
+	load: (filePath: string) => Promise<LoadedCanvasFile>;
+	/** Writes the document back in one go, or throws leaving the file as it was. */
+	save: (
+		filePath: string,
+		doc: CanvasDoc,
+		options: SaveCanvasFileOptions,
+	) => Promise<void>;
+};
+
+/** A canvas file (`.jis`, `.jis.json`), read and written as its own text. */
+export const canvasFileStore: OpDocStore = {
+	load: loadCanvasFile,
+	save: saveCanvasFile,
 };
 
 /** The errors whose message a reply shows as the user's (see toThrownText). */
@@ -167,18 +189,24 @@ const isMissingFile = async (filePath: string): Promise<boolean> => {
  * resolveBatchReferences), its arguments checked against the tool's strict schema and its op applied through
  * applyCanvasOp, as jiscribe-mcp applies a call. The first entry that fails ends
  * the run with nothing written. The file is written only when some op changed
- * the document, through saveCanvasFile, whose refusal (findings the edit would
- * add, a file changed or created meanwhile) is a failure like any other.
+ * the document, through the store's `save`, whose refusal (findings the edit
+ * would add, a file changed or created meanwhile, an image that could not be
+ * drawn) is a failure like any other.
  *
- * @param filePath - Absolute path, already through toCanvasFilePath
+ * @param filePath - Absolute path, already through toCanvasFilePath, or toCanvasImagePath for an image store
  * @param entries - The checked batch (parseBatchEntries); an empty one reads the file and writes nothing
- * @param options - `create`: start from an empty document when nothing is at `filePath`; it is written only if the path is still empty then, so a run that fails leaves no file behind and a file that appeared meanwhile is kept. Without it a missing file is a failure. `resolvesReferences`: read `$name` / `$$` in the arguments (a batch); false passes every string as given (a single tool)
+ * @param options - `create`: start from an empty document when nothing is at `filePath`; it is written only if the path is still empty then, so a run that fails leaves no file behind and a file that appeared meanwhile is kept. Without it a missing file is a failure. `resolvesReferences`: read `$name` / `$$` in the arguments (a batch); false passes every string as given (a single tool). `store`: what reads and writes `filePath`, by default {@link canvasFileStore}; its `save` is called at most once, and never for a run that changed nothing
  */
 export const applyOpBatch = async (
 	filePath: string,
 	entries: readonly BatchEntry[],
-	options: { create: boolean; resolvesReferences: boolean },
+	options: {
+		create: boolean;
+		resolvesReferences: boolean;
+		store?: OpDocStore;
+	},
 ): Promise<OpReport> => {
+	const store = options.store ?? canvasFileStore;
 	const results: OpEntryResult[] = [];
 	const fail = (error: OpFailure): OpReport => ({
 		ok: false,
@@ -199,7 +227,7 @@ export const applyOpBatch = async (
 		currentDoc = createEmptyCanvasDoc();
 	} else {
 		try {
-			loaded = await loadCanvasFile(filePath);
+			loaded = await store.load(filePath);
 		} catch (error) {
 			return fail({
 				message: error instanceof Error ? error.message : String(error),
@@ -298,7 +326,7 @@ export const applyOpBatch = async (
 		return { ok: true, written: false, file: filePath, results };
 	}
 	try {
-		await saveCanvasFile(
+		await store.save(
 			filePath,
 			currentDoc,
 			loaded === undefined

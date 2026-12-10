@@ -144,7 +144,7 @@ export type CanvasChangeLog = {
 	 * observed (every list of the diff empty) changes nothing; anything else is an
 	 * entry, and becomes the last document observed.
 	 *
-	 * @param filePath The file as toCanvasFilePath resolved it, the lock's key
+	 * @param filePath The file as toCanvasDocPath resolved it, the lock's key
 	 * @param doc The document as parsed from the file, or as the file would parse
 	 *   it: held on to as it is, so it is not to be changed afterwards
 	 * @param writer Who made the document what it is
@@ -158,7 +158,7 @@ export type CanvasChangeLog = {
 	 * Adds an entry for a person's edits the viewer's merge dropped. A file with
 	 * no record is left without one.
 	 *
-	 * @param filePath The file as toCanvasFilePath resolved it
+	 * @param filePath The file as toCanvasDocPath resolved it
 	 * @param dropped What the merge named, or `"all"`
 	 */
 	recordDroppedEdits: (filePath: string, dropped: DroppedCanvasEdits) => void;
@@ -166,7 +166,7 @@ export type CanvasChangeLog = {
 	 * Forgets a file's record, for when what it held before a write could not be
 	 * read: the next observe starts a new epoch from its document.
 	 *
-	 * @param filePath The file as toCanvasFilePath resolved it; one with no record
+	 * @param filePath The file as toCanvasDocPath resolved it; one with no record
 	 *   is left as it is
 	 */
 	reset: (filePath: string) => void;
@@ -174,14 +174,14 @@ export type CanvasChangeLog = {
 	 * The position after the newest entry, `"<epoch>-<seq>"` (seq 0 before the
 	 * first), for readSince to start from later.
 	 *
-	 * @param filePath The file as toCanvasFilePath resolved it
+	 * @param filePath The file as toCanvasDocPath resolved it
 	 * @returns null for a file with no record
 	 */
 	getPosition: (filePath: string) => string | null;
 	/**
 	 * The entries made after a position, oldest first.
 	 *
-	 * @param filePath The file as toCanvasFilePath resolved it; one with no record
+	 * @param filePath The file as toCanvasDocPath resolved it; one with no record
 	 *   answers unknown
 	 * @param position What getPosition or toChangePosition gave. One of another
 	 *   epoch, past the newest entry, from before entries the cap has dropped, or
@@ -196,7 +196,7 @@ export type CanvasChangeLog = {
 	 * follow a shape (its followedIds) is not counted as touched, unless the
 	 * write to undo changed its `points`.
 	 *
-	 * @param filePath The file as toCanvasFilePath resolved it; one with no
+	 * @param filePath The file as toCanvasDocPath resolved it; one with no
 	 *   record answers none
 	 * @param sessionId The MCP session undoing. Its own later writes (undone
 	 *   ones and undo writes) are not counted as touching anything
@@ -205,7 +205,7 @@ export type CanvasChangeLog = {
 	/**
 	 * Marks a write as taken back, so planUndo goes past it.
 	 *
-	 * @param filePath The file as toCanvasFilePath resolved it
+	 * @param filePath The file as toCanvasDocPath resolved it
 	 * @param seq The entry's, as planUndo gave it; one the record no longer holds
 	 *   (another epoch, dropped by the cap) is left alone
 	 */

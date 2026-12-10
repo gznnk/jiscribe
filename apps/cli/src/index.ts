@@ -4,9 +4,9 @@
 // --json for the same content as one object.
 //
 // `render` is the exception to "headless": it drives a real browser over the real
-// Canvas, which is what makes the image faithful. It is also the only command
-// that loads playwright, and it does so on demand — every other command runs with
-// no browser on the machine. It embeds the document in an image it writes as
+// Canvas, which is what makes the image faithful. Playwright is loaded only to
+// draw an image, on demand — by `render`, and by `op` writing back an image it
+// edited — so every other command runs with no browser on the machine. `render` embeds the document in an image it writes as
 // `.jis.png` / `.jis.svg`, and `extract` and every reading command take the
 // document back out of one, so an image can be the only file a diagram is kept
 // in. `preview` reaches the same canvas the other way round: it writes it into
@@ -51,6 +51,9 @@ const USAGE = `usage: jiscribe <command> [options]
   op       <file> --batch <@path | ->
                         run a JSON array of { tool, args?, as? } in order; all or nothing
                         [--create] [--text]
+                        <file> may be a .jis.png / .jis.svg: the embedded document is edited
+                        and the image drawn again (needs a browser; takes render's
+                        --scale, --region, --background, --browser)
   guide    <drawing | json-format>
                         print the guide to drawing with the tools, or to the file format
 

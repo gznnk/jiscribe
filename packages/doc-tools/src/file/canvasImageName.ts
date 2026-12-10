@@ -1,8 +1,8 @@
 /**
- * The names an image with its diagram embedded takes — the ones the VSCode
- * extension opens as a diagram.
+ * The extensions an image with its diagram embedded is named with — the ones the
+ * VSCode extension opens as a diagram. Matched with case ignored.
  */
-const CANVAS_IMAGE_NAME_PATTERN = /\.jis\.(?:png|svg)$/i;
+export const CANVAS_IMAGE_EXTENSIONS = [".jis.png", ".jis.svg"] as const;
 
 /**
  * Whether a path is named as an image that carries its diagram: `.jis.png` or
@@ -14,5 +14,9 @@ const CANVAS_IMAGE_NAME_PATTERN = /\.jis\.(?:png|svg)$/i;
  *
  * @param path - Path or bare file name; only how the string ends is read (case ignored), so the file is never opened and need not exist, and a directory named `.jis.png` does not make the files inside it match
  */
-export const isCanvasImageName = (path: string): boolean =>
-	CANVAS_IMAGE_NAME_PATTERN.test(path);
+export const isCanvasImageName = (path: string): boolean => {
+	const lowerCasePath = path.toLowerCase();
+	return CANVAS_IMAGE_EXTENSIONS.some((extension) =>
+		lowerCasePath.endsWith(extension),
+	);
+};

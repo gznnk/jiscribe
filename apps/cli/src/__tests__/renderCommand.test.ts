@@ -4,10 +4,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { validateDoc } from "@jiscribe/doc-tools";
+import { RENDER_CONTENT_MARGIN } from "@jiscribe/doc-tools/file";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { readDocText } from "../readDocText";
-import { RENDER_CONTENT_MARGIN } from "../render/renderOptions";
 import { runRenderCommand } from "../renderCommand";
 
 const fixture = (name: string): string =>

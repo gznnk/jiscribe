@@ -11,6 +11,12 @@
 // watch a moment later, is recognised as already known and says nothing — reloading
 // the canvas under the person who just saved it is what that would otherwise do.
 //
+// A .jis.png / .jis.svg on display is mirrored as the document it carries, in the
+// form readCanvasImageDocText gives (trimmed, one line break after it): that is
+// the file's "text" everywhere below, revisions included. A person's save of one
+// is drawn afresh and written as the drawing with the text sent embedded, or not
+// written at all.
+//
 // A write refused because the file has moved on promises the window the newer file,
 // which it merges its edits onto. The watch cannot keep that promise alone — a
 // change undone before it polls is never seen — so the refusal hands out what it
@@ -21,15 +27,25 @@ import { unwatchFile, watchFile } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
+import type { CanvasDoc } from "@jiscribe/doc";
 import {
+	embedCanvasImageSourceText,
 	formatParseResult,
+	imageFormatOfPath,
+	isCanvasImageName,
 	isErrnoWithCode,
 	prepareAtomicWrite,
+	readCanvasImageDocText,
 	readFileSnapshot,
+	type CanvasImageFormat,
 	type FileSnapshot,
 } from "@jiscribe/doc-tools/file";
 
-import type { ViewerWrite, WriteOpenFileOutcome } from "./canvasHostTypes";
+import type {
+	DrawDocImageOutcome,
+	ViewerWrite,
+	WriteOpenFileOutcome,
+} from "./canvasHostTypes";
 import { calcDocRevision } from "./docRevision";
 import { resolveWorkspacePathReal } from "./workspacePaths";
 import { canvasParser } from "../canvasDefinitions";
@@ -91,9 +107,32 @@ const waitMs = async (delayMs: number): Promise<void> => {
 /** When a read starting now stops looking again at a file that will not hold still */
 const calcSettleDeadline = (): number => Date.now() + SETTLE_TIMEOUT_MS;
 
-/** One read of the file on display */
+/**
+ * The format of the file on display when it is an image carrying its diagram,
+ * whose text is the document it carries; null for a canvas file, whose text is
+ * its contents
+ *
+ * @param relPath The file, relative to the workspace root
+ */
+const imageFormatOnDisplay = (relPath: string): CanvasImageFormat | null =>
+	isCanvasImageName(relPath) ? imageFormatOfPath(relPath) : null;
+
+/** One read of the file on display, once the looks at it have settled */
 type OpenFileRead =
 	{ kind: "read"; text: string } | { kind: "unreadable"; reason: string };
+
+/**
+ * One look at the file on display. `no-document` is an image that was read but
+ * gave no document: one caught part of the way through a write looks the same,
+ * so it is looked at again before the windows are told
+ */
+type OpenFileLook = OpenFileRead | { kind: "no-document"; reason: string };
+
+/** What a person's save of an image comes to before it is written */
+type ViewerImageDrawing =
+	/** The image to write, and its text as a read of it gives it back */
+	| { kind: "drawn"; image: Uint8Array; docText: string }
+	| { kind: "failed"; message: string };
 
 /** What the windows hold once syncOpenFile has passed the file on display on */
 export type OpenFileSyncOutcome =
@@ -134,6 +173,17 @@ export type FileMirrorOptions = {
 	 * waiting for ever. A throw is written to stderr and the save stands
 	 */
 	onViewerWrite?: (write: ViewerWrite) => void;
+	/**
+	 * Draws a person's save of the image on display (see CanvasHost's
+	 * drawDocImage, whose request and outcome it takes), putting the drawer up
+	 * first when none is. Called under the file's lock; without it such a save
+	 * fails, writing nothing
+	 */
+	drawImage?: (request: {
+		doc: CanvasDoc;
+		docDirPath: string;
+		format: CanvasImageFormat;
+	}) => Promise<DrawDocImageOutcome>;
 };
 
 export type FileMirror = {
@@ -153,9 +203,12 @@ export type FileMirror = {
 	 * window that wrote it was last given.
 	 *
 	 * @param relPath The file to write, relative to workspaceRoot
-	 * @param body The bytes to write; they are read as UTF-8 to be parsed and to
-	 *   compute the revision
-	 * @param ifMatch The revision this write replaces
+	 * @param body The document text, read as UTF-8 to be parsed. A canvas file is
+	 *   written these bytes; an image is written a fresh drawing of the document
+	 *   with the text embedded, trimmed (drawImage), or nothing when it cannot be
+	 *   drawn
+	 * @param ifMatch The revision this write replaces: of the file's text, or of
+	 *   the document an image carries
 	 * @returns What became of it. A path leading out of the workspace, or a write
 	 *   that fails, is thrown rather than returned
 	 */
@@ -301,21 +354,61 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 	};
 
 	/**
-	 * Reads the file on display. When it cannot be read, the viewer is told why and
-	 * the reason is returned rather than thrown: the AI side hears of it through
-	 * the tool that asked, if any.
+	 * Takes one look at the file on display. When it cannot be read, the viewer is
+	 * told why and the reason is returned rather than thrown: the AI side hears of
+	 * it through the tool that asked, if any. An image that gives no document is
+	 * not told of here (see settleNoDocument).
 	 */
-	const readOpenFileText = async (relPath: string): Promise<OpenFileRead> => {
+	const lookAtOpenFile = async (relPath: string): Promise<OpenFileLook> => {
+		const absolutePath = path.resolve(workspaceRoot, relPath);
+		const imageFormat = imageFormatOnDisplay(relPath);
 		try {
-			return {
-				kind: "read",
-				text: await readFile(path.resolve(workspaceRoot, relPath), "utf8"),
-			};
+			if (imageFormat === null) {
+				return { kind: "read", text: await readFile(absolutePath, "utf8") };
+			}
+			const docText = readCanvasImageDocText(
+				await readFile(absolutePath),
+				imageFormat,
+			);
+			return docText === null
+				? {
+						kind: "no-document",
+						reason: `no jiscribe document can be taken out of ${relPath}`,
+					}
+				: { kind: "read", text: docText };
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : String(error);
 			broadcast({ type: "docError", relPath, message: reason });
 			return { kind: "unreadable", reason };
 		}
+	};
+
+	/**
+	 * Whether a look is worth looking past: an image that gave no document, or a
+	 * text the caller takes for one caught half way through a write
+	 *
+	 * @param isHalfWrittenText Whether a text read is such a one
+	 */
+	const isUnsettledLook = (
+		look: OpenFileLook,
+		isHalfWrittenText: (text: string) => boolean,
+	): boolean =>
+		look.kind === "no-document" ||
+		(look.kind === "read" && isHalfWrittenText(look.text));
+
+	/**
+	 * Takes the last look as the read it comes to: an image still giving no
+	 * document is unreadable, and the windows are told why now, once
+	 */
+	const settleNoDocument = (
+		relPath: string,
+		look: OpenFileLook,
+	): OpenFileRead => {
+		if (look.kind !== "no-document") {
+			return look;
+		}
+		broadcast({ type: "docError", relPath, message: look.reason });
+		return { kind: "unreadable", reason: look.reason };
 	};
 
 	/**
@@ -331,14 +424,13 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 	const refreshOpenFile = async (relPath: string): Promise<OpenFileRead> => {
 		// Held back until the file parses or the time runs out, so that a writer
 		// caught half way through does not flash the broken-file error for a poll
-		const { readNumber, result: read } = await readUntilSettled(
-			async () => await readOpenFileText(relPath),
-			(result) =>
-				openPath === relPath &&
-				result.kind === "read" &&
-				isPossiblyHalfWritten(result.text),
+		const { readNumber, result: lastLook } = await readUntilSettled(
+			async () => await lookAtOpenFile(relPath),
+			(look) =>
+				openPath === relPath && isUnsettledLook(look, isPossiblyHalfWritten),
 			calcSettleDeadline(),
 		);
+		const read = settleNoDocument(relPath, lastLook);
 		if (read.kind === "read") {
 			passOnReadText(relPath, readNumber, read.text);
 			return read;
@@ -350,6 +442,46 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 			clearKnownText();
 		}
 		return read;
+	};
+
+	/**
+	 * Draws a person's save of the image on display and embeds the text they sent
+	 * in the drawing, trimmed, so that a read of the image gives back the text the
+	 * window holds (see readCanvasImageDocText).
+	 *
+	 * @param doc The document the text parsed to, which is what is drawn
+	 * @param sentText The text the window sent
+	 * @param docDirPath The image's own directory, which image `src`s are read from
+	 */
+	const drawViewerImage = async (
+		doc: CanvasDoc,
+		sentText: string,
+		format: CanvasImageFormat,
+		docDirPath: string,
+	): Promise<ViewerImageDrawing> => {
+		if (options.drawImage === undefined) {
+			return { kind: "failed", message: "nothing here can draw the image" };
+		}
+		const drawn = await options.drawImage({ doc, docDirPath, format });
+		if (!drawn.ok) {
+			return { kind: "failed", message: drawn.reason };
+		}
+		let image: Uint8Array;
+		try {
+			image = embedCanvasImageSourceText(drawn.image, format, sentText.trim());
+		} catch (error) {
+			const reason = error instanceof Error ? error.message : String(error);
+			return { kind: "failed", message: reason };
+		}
+		const docText = readCanvasImageDocText(image, format);
+		if (docText === null) {
+			return {
+				kind: "failed",
+				message:
+					"the drawn image does not carry the document it was drawn from",
+			};
+		}
+		return { kind: "drawn", image, docText };
 	};
 
 	const stopWatching = (): void => {
@@ -404,10 +536,17 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 						return;
 					}
 				}
-				const read = await readOpenFileText(relPath);
+				// A canvas file is shown as it is read, broken or not; only an image
+				// giving no document is looked at again, as one caught being written
+				const { result: lastLook } = await readUntilSettled(
+					async () => await lookAtOpenFile(relPath),
+					(look) => isNewestCall() && isUnsettledLook(look, () => false),
+					calcSettleDeadline(),
+				);
 				if (!isNewestCall()) {
 					return;
 				}
+				const read = settleNoDocument(relPath, lastLook);
 				// Only now is this the file on display: until here a write for the file
 				// still showing is taken, and one for this file is not
 				openPath = relPath;
@@ -453,13 +592,44 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 						workspaceRoot,
 						relPath,
 					);
+					const imageFormat = imageFormatOnDisplay(relPath);
+					// What goes on disk, and the text a read of it gives back: an image
+					// is the drawing with the text sent embedded, drawn once and kept
+					// for every look below
+					let contents: Uint8Array = body;
+					let recordedText = writtenText;
+					if (imageFormat !== null) {
+						const drawing = await drawViewerImage(
+							parsed.doc,
+							writtenText,
+							imageFormat,
+							path.dirname(resolvedFile),
+						);
+						// The file on display may have been switched while it was drawn
+						if (relPath !== openPath) {
+							return { kind: "not-open" };
+						}
+						if (drawing.kind === "failed") {
+							return { kind: "draw-failed", message: drawing.message };
+						}
+						contents = drawing.image;
+						recordedText = drawing.docText;
+					}
+					/**
+					 * The text of what a look found: the file's contents, or the
+					 * document an image carries (null when it carries none)
+					 */
+					const readSnapshotText = (snapshot: FileSnapshot): string | null =>
+						imageFormat === null
+							? snapshot.contents.toString("utf8")
+							: readCanvasImageDocText(snapshot.contents, imageFormat);
 					// The parent directory has already resolved inside the workspace, so it
 					// is safe to create
 					await mkdir(path.dirname(resolvedFile), { recursive: true });
 					const settleDeadline = calcSettleDeadline();
 					// Written out in full before the revision is looked at, so that only a
 					// stat stands between the check and the rename
-					let prepared = await prepareAtomicWrite(resolvedFile, body);
+					let prepared = await prepareAtomicWrite(resolvedFile, contents);
 					// What the file held before the write, from the look that let it land
 					let beforeText: string | null = null;
 					try {
@@ -478,10 +648,11 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 									if (result === null) {
 										return false;
 									}
-									const text = result.contents.toString("utf8");
+									const text = readSnapshotText(result);
 									return (
-										ifMatch !== calcDocRevision(text) &&
-										isPossiblyHalfWritten(text)
+										text === null ||
+										(ifMatch !== calcDocRevision(text) &&
+											isPossiblyHalfWritten(text))
 									);
 								},
 								settleDeadline,
@@ -489,8 +660,14 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 							// A file that is gone holds nothing this write could overwrite, so
 							// it is let through rather than refused over a revision there is
 							// none of
+							const currentText =
+								snapshot === null ? null : readSnapshotText(snapshot);
 							if (snapshot !== null) {
-								const currentText = snapshot.contents.toString("utf8");
+								// An image that held no document all the while is not one to
+								// write over, and asking again would only wait the same way
+								if (currentText === null) {
+									return { kind: "image-without-doc" };
+								}
 								const currentRevision = calcDocRevision(currentText);
 								if (ifMatch !== currentRevision) {
 									passOnReadText(relPath, readNumber, currentText);
@@ -508,24 +685,24 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 							if (
 								await prepared.commitIfUnchanged(snapshot?.identity ?? null)
 							) {
-								beforeText = snapshot?.contents.toString("utf8") ?? null;
+								beforeText = currentText;
 								break;
 							}
 							if (isLastLook) {
 								return { kind: "file-unsettled" };
 							}
 							await waitMs(SETTLE_RETRY_MS);
-							prepared = await prepareAtomicWrite(resolvedFile, body);
+							prepared = await prepareAtomicWrite(resolvedFile, contents);
 						}
 					} finally {
 						await prepared.abort();
 					}
-					// Recorded from the bytes that were written, so the watch reads its own
-					// write back as something already known and says nothing. Numbered after
-					// the rename, so a read that saw the file before it and finishes later
-					// is not taken over this
+					// Recorded from what was written, read the way the watch reads it, so
+					// the watch reads its own write back as something already known and
+					// says nothing. Numbered after the rename, so a read that saw the file
+					// before it and finishes later is not taken over this
 					takeRead(beginRead());
-					const revision = recordKnownText(writtenText);
+					const revision = recordKnownText(recordedText);
 					try {
 						options.onViewerWrite?.({
 							filePath: path.resolve(workspaceRoot, relPath),
@@ -537,11 +714,13 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 						console.error("failed to record a person's save:", error);
 					}
 					// Every window is told, the one that wrote included: it drops the echo
-					// against the text it sent and takes the revision with it
+					// against the text it sent and takes the revision with it. The text
+					// and the revision are the pair recorded, which for an image the
+					// window's next write names
 					broadcast({
 						type: "docChanged",
 						relPath,
-						docText: writtenText,
+						docText: recordedText,
 						revision,
 					});
 					return { kind: "written", revision };

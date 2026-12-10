@@ -36,7 +36,35 @@ export { realpathDeepestExisting } from "./realpathDeepestExisting";
 
 export { isInsideRoot } from "./isInsideRoot";
 
-export { isCanvasImageName } from "./canvasImageName";
+export { CANVAS_IMAGE_EXTENSIONS, isCanvasImageName } from "./canvasImageName";
+
+// The same gate, load and write-back for an image that carries its diagram
+// (.jis.png / .jis.svg), where a write-back draws the image again
+export {
+	embedCanvasImageSource,
+	embedCanvasImageSourceText,
+	loadCanvasImageFile,
+	imageFormatOfPath,
+	readCanvasImageDocText,
+	readCanvasImageFileText,
+	readCanvasImageSource,
+	saveCanvasImageFile,
+	toCanvasImagePath,
+	writeCanvasImageFile,
+} from "./canvasImageStore";
+export type {
+	CanvasImageFormat,
+	SaveCanvasImageFileOptions,
+} from "./canvasImageStore";
+
+// What a drawn image is framed with and laid on, so every host that draws a
+// document to an image draws the same picture of it
+export {
+	RENDER_CONTENT_MARGIN,
+	RENDER_DEFAULT_SCALE,
+	resolveRenderBackground,
+	resolveRenderContentMargin,
+} from "./imageRenderDefaults";
 
 export { diagnoseImageSources } from "./diagnoseImageSources";
 export { collectImageSources } from "./collectImageSources";

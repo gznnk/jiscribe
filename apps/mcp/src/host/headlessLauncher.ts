@@ -1,17 +1,18 @@
-// The window-less browser the AI looks through, when nobody has a canvas open.
+// A window-less browser launched on the viewer page and waited for until its page
+// has connected back. The host keeps two: the AI's headless viewer, when nobody
+// has a canvas open, and the drawer that draws an image for a document tool.
 //
-// It is a viewer like any other as far as the rest of the host is concerned: the
-// page connects over the same WebSocket, carrying the query that marks it as one
-// nobody can see. What is kept here is the launch itself — the process, so that a
-// browser handed over after the host folded up can still be killed, and the open
-// still running, so that two calls arriving together do not put up a Chromium each.
+// What a window is once it has connected is the caller's to say, through the
+// query it puts on the URL and the connection test and wait it hands in; nothing
+// here reads the set of windows itself. What is kept here is the launch — the
+// process, so that a browser handed over after the host folded up can still be
+// killed, and the open still running, so that two calls arriving together do not
+// put up a Chromium each.
 
 import type { ChildProcess } from "node:child_process";
 
 import type { HeadlessViewerOutcome } from "./canvasHostTypes";
 import type { BrowserOpenOptions } from "./openBrowser";
-import type { ViewerRegistry } from "./viewerRegistry";
-import { HEADLESS_VIEWER_QUERY } from "../shared/canvasHostProtocol";
 
 /**
  * How long to wait for a headless window to connect back after it was spawned. A
@@ -21,12 +22,31 @@ import { HEADLESS_VIEWER_QUERY } from "../shared/canvasHostProtocol";
 const HEADLESS_CONNECT_TIMEOUT_MS = 20_000;
 
 export type HeadlessLauncherOptions = {
-	/** The viewer's URL. The query marking the window as unseen is added here */
-	url: string;
+	/**
+	 * The URL to launch, query included: the one marking the window as unseen,
+	 * and whatever else tells the host what kind of window it is
+	 */
+	launchUrl: string;
 	/** What launches the browser (openBrowser, or a test's stand-in) */
 	launchBrowser: (url: string, browserOptions: BrowserOpenOptions) => void;
-	/** The windows already connected, and the wait for one to arrive */
-	viewerRegistry: ViewerRegistry;
+	/**
+	 * Whether a window that serves the purpose is connected already, in which
+	 * case nothing is launched
+	 */
+	isConnected: () => boolean;
+	/**
+	 * Waits for such a window to connect (see ViewerRegistry's waitForViewer and
+	 * waitForDrawer)
+	 *
+	 * @param timeoutMs How long to wait (milliseconds)
+	 * @returns Whether one connected
+	 */
+	waitForConnection: (timeoutMs: number) => Promise<boolean>;
+	/**
+	 * Ends the waits `waitForConnection` started with false, for a launch that
+	 * failed and will never connect
+	 */
+	settleWaitsOnFailure: () => void;
 	/**
 	 * Whether the host has been torn down. A window opened onto a host that is
 	 * gone has nothing to connect to
@@ -46,33 +66,32 @@ export type HeadlessLauncher = {
 	 * second call while one is still opening joins it rather than spawning a
 	 * browser of its own.
 	 *
-	 * @returns Whether there is now an eye on the canvas. With a viewer already
-	 *   connected, nothing is opened and it reports didOpenWindow: false
+	 * @returns Whether such a window is now connected. With one connected
+	 *   already, nothing is opened and it reports didOpenWindow: false
 	 */
 	open: () => Promise<HeadlessViewerOutcome>;
 	/**
-	 * Kills the browser this host spawned, if it still holds one. It is a last
-	 * resort: the way a window is actually closed is the closeViewer frame, which
-	 * is all that reaches a Windows-side browser launched from WSL.
+	 * Kills the browser this launcher spawned, if it still holds one. It is a
+	 * last resort: the way a window is actually closed is the closeViewer frame,
+	 * which is all that reaches a Windows-side browser launched from WSL, and all
+	 * there is for a launch that hands over no process (the desktop app's
+	 * hidden windows).
 	 *
-	 * @returns Whether there was a browser to kill, which is also whether any
-	 *   window of ours is worth asking to close
+	 * @returns Whether there was a browser to kill
 	 */
 	killBrowser: () => boolean;
 };
 
 /**
- * Creates the launcher for the AI's own window.
+ * Creates the launcher for one kind of window-less window.
  *
- * @param options What to open, who is already watching, and whether the host is
- *   still there to be connected to
+ * @param options What to open, how to tell it has connected, and whether the
+ *   host is still there to be connected to
  */
 export const createHeadlessLauncher = (
 	options: HeadlessLauncherOptions,
 ): HeadlessLauncher => {
-	const { viewerRegistry } = options;
-
-	/** The headless browser this host spawned, while it is still ours to kill */
+	/** The headless browser this launcher spawned, while it is still ours to kill */
 	let browserProcess: ChildProcess | null = null;
 
 	/**
@@ -86,11 +105,11 @@ export const createHeadlessLauncher = (
 		if (options.isHostClosed()) {
 			return { ok: false, reason: "the canvas host is already shut down" };
 		}
-		if (viewerRegistry.countOpenSockets() > 0) {
+		if (options.isConnected()) {
 			return { ok: true, didOpenWindow: false };
 		}
 		let launchFailure: string | null = null;
-		options.launchBrowser(`${options.url}?${HEADLESS_VIEWER_QUERY}`, {
+		options.launchBrowser(options.launchUrl, {
 			mode: "headless",
 			onSpawn: (child) => {
 				// The host can be folded up while the browser is still coming up.
@@ -105,10 +124,11 @@ export const createHeadlessLauncher = (
 			onFailure: (reason) => {
 				launchFailure = reason;
 				// Nothing is coming, so the wait below is not left to run its
-				// full course. open_canvas waits on the same waiters after a
-				// workspace switch, but the tool layer runs opens one at a time, so
-				// no wait of its own is in the air alongside this one
-				viewerRegistry.settleViewerWaiters(false);
+				// full course. For the headless viewer, open_canvas waits on the
+				// same waiters after a workspace switch, but the tool layer runs
+				// opens one at a time, so no wait of its own is in the air
+				// alongside this one; the drawer's waiters are its own
+				options.settleWaitsOnFailure();
 			},
 		});
 		// Having no candidate at all is known before any of them is spawned, so
@@ -116,7 +136,7 @@ export const createHeadlessLauncher = (
 		if (launchFailure !== null) {
 			return { ok: false, reason: launchFailure };
 		}
-		const isConnected = await viewerRegistry.waitForViewer(
+		const isConnected = await options.waitForConnection(
 			options.connectTimeoutMs ?? HEADLESS_CONNECT_TIMEOUT_MS,
 		);
 		if (isConnected) {
