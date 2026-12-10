@@ -133,13 +133,17 @@ export const embedCanvasImageSource = (
 	doc: CanvasDoc,
 ): Uint8Array => embedCanvasImageSourceText(image, format, JSON.stringify(doc));
 
+/** The refusal of a path whose name is not a canvas image's. */
+const notCanvasImageNameError = (path: string): CanvasFileError =>
+	new CanvasFileError(
+		`path must name a canvas image (.jis.png, .jis.svg), but got: ${path}`,
+	);
+
 /** The format a path that has passed {@link toCanvasImagePath} names. */
 const formatOfCanvasImagePath = (imagePath: string): CanvasImageFormat => {
 	const format = imageFormatOfPath(imagePath);
 	if (format === null) {
-		throw new CanvasFileError(
-			`path must name a canvas image (.jis.png, .jis.svg), but got: ${imagePath}`,
-		);
+		throw notCanvasImageNameError(imagePath);
 	}
 	return format;
 };
@@ -165,9 +169,7 @@ export async function toCanvasImagePath(path: string): Promise<string> {
 		);
 	}
 	if (!isCanvasImageName(path)) {
-		throw new CanvasFileError(
-			`path must name a canvas image (.jis.png, .jis.svg), but got: ${path}`,
-		);
+		throw notCanvasImageNameError(path);
 	}
 
 	let canonicalPath: string;
@@ -336,9 +338,12 @@ export async function saveCanvasImageFile(
  * The drawing and the document land in one atomic write, and a document that
  * cannot be drawn is not written, as with saveCanvasImageFile.
  *
- * @param path Absolute path to write to, named as a canvas image
- *   ({@link toCanvasImagePath}). The parent directory is created when missing;
- *   a file there, an image carrying another diagram included, is replaced
+ * @param path Absolute path to write to, named as a canvas image and already
+ *   resolved ({@link toCanvasImagePath}): it is written as given and not
+ *   resolved again, so the path a caller checked is the path written, and a
+ *   link put there since is replaced rather than followed. The parent
+ *   directory is created when missing; a file there, an image carrying
+ *   another diagram included, is replaced
  * @param doc The document to draw and embed, written as it is
  * @param drawImage What draws `doc`, as {@link SaveCanvasImageFileOptions}'s
  *   `drawImage`: the image it returns has to carry `doc` already
@@ -350,13 +355,11 @@ export async function writeCanvasImageFile(
 	doc: CanvasDoc,
 	drawImage: SaveCanvasImageFileOptions["drawImage"],
 ): Promise<void> {
-	await drawAndWriteCanvasImage(
-		await toCanvasImagePath(path),
-		path,
-		doc,
-		drawImage,
-		undefined,
-	);
+	if (!isCanvasImageName(path)) {
+		// Resolving would say the same, but the path is taken as resolved already
+		throw notCanvasImageNameError(path);
+	}
+	await drawAndWriteCanvasImage(path, path, doc, drawImage, undefined);
 }
 
 /**

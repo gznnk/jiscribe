@@ -40,7 +40,7 @@ covers that.
   the file on display as last saved (edits still being saved in the viewer are
   not in it), drawn in that window-less Chromium and written carrying its
   diagram, so `open_canvas` and the document tools can edit it. It is drawn
-  whole at the default scale beside the file on display, and replaces what is
+  whole, as the document tools redraw an image, beside the file on display, and replaces what is
   at the output; `scale`, `ids` and `isolate`, the file on display itself and
   any other directory are refused. It used to refuse every such name.
 

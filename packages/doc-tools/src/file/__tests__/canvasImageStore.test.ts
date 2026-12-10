@@ -1,4 +1,5 @@
 import {
+	lstat,
 	mkdtemp,
 	readFile,
 	rm,
@@ -464,6 +465,19 @@ describe("writeCanvasImageFile", () => {
 		expect(new Uint8Array(await readFile(imagePath))).toEqual(
 			await drawBlankImage(editedDoc, "png"),
 		);
+	});
+
+	it("replaces a link at the path rather than writing through it", async () => {
+		const linkedPath = await writeImage("elsewhere.jis.png", "png", firstDoc);
+		const linkedBefore = await readFile(linkedPath);
+		const imagePath = join(dirPath, "out.jis.png");
+		await symlink(linkedPath, imagePath);
+
+		await writeCanvasImageFile(imagePath, editedDoc, drawBlankImage);
+
+		expect((await lstat(imagePath)).isSymbolicLink()).toBe(false);
+		expect(await readFile(linkedPath)).toEqual(linkedBefore);
+		expect((await loadCanvasImageFile(imagePath)).doc).toEqual(editedDoc);
 	});
 
 	it("writes a document carrying a finding, which saveCanvasImageFile refuses", async () => {

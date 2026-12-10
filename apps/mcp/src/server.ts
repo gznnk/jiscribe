@@ -508,7 +508,7 @@ export function createJiscribeMcpServer(
 				"Write the canvas on display in the viewer to an image file for a person: a PNG at the scale asked for, or an SVG.",
 				"Only its path and size come back; capture_canvas is for looking yourself.",
 				"No ids is the whole drawing fitted to its content; ids take those objects' extent with the document's margin. A plain .png / .svg carries no source, so it does not reopen as a diagram.",
-				"Named .jis.png / .jis.svg, it is instead the saved file on display (unsaved edits in the viewer not included) written as an image carrying its diagram, which open_canvas and the document tools can edit: whole, at the default scale, beside that file; scale, ids and isolate are refused.",
+				"Named .jis.png / .jis.svg, it is instead the saved file on display (unsaved edits in the viewer not included) written as an image carrying its diagram, which open_canvas and the document tools can edit: whole, drawn as the document tools redraw an image, beside that file; scale, ids and isolate are refused.",
 				"It acts on the canvas in the viewer, not on a path: call open_canvas first (headless: true opens no window).",
 			].join(" "),
 			inputSchema: z
@@ -952,7 +952,7 @@ async function exportImageToFile(
 		];
 		if (givenOptions.length > 0) {
 			const pronoun = givenOptions.length === 1 ? "it" : "them";
-			return `error: ${givenOptions.join(", ")} cannot be used with a .jis.${format}: it is drawn whole at the default scale, so that its picture is the diagram it carries and an edit redraws it the same way; drop ${pronoun}, or name a plain .${format} to use ${pronoun}`;
+			return `error: ${givenOptions.join(", ")} cannot be used with a .jis.${format}: it is drawn whole, as the document tools redraw an image, so that its picture is the diagram it carries and an edit redraws it the same way; drop ${pronoun}, or name a plain .${format} to use ${pronoun}`;
 		}
 	}
 	if (format === "svg" && scale !== undefined) {

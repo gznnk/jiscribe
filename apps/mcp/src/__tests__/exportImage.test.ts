@@ -344,7 +344,7 @@ describe("export_image", () => {
 			});
 
 			expect(result.text).toBe(
-				`error: ${named} cannot be used with a .jis.${format}: it is drawn whole at the default scale, so that its picture is the diagram it carries and an edit redraws it the same way; drop ${pronoun}, or name a plain .${format} to use ${pronoun}`,
+				`error: ${named} cannot be used with a .jis.${format}: it is drawn whole, as the document tools redraw an image, so that its picture is the diagram it carries and an edit redraws it the same way; drop ${pronoun}, or name a plain .${format} to use ${pronoun}`,
 			);
 			expect(await readdir(workspace.dirPath)).toEqual([]);
 		},

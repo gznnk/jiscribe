@@ -102,7 +102,7 @@ Four families of tools, 78 in all:
   back to the AI; the file has to be under the directory of the file on
   display. An output named `.jis.png` / `.jis.svg` is instead the file on
   display as last saved, drawn in the window-less Chromium the document tools
-  draw in and written carrying its diagram, whole and at the default scale,
+  draw in and written carrying its diagram, whole, as the document tools redraw an image,
   beside the file on display and never over it. `get_changes` tells
   the AI what changed in a file since the session last asked — a person's
   edits in the viewer, another session's tools, another editor — write by

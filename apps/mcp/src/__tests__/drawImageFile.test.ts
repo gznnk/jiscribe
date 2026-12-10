@@ -1717,7 +1717,7 @@ describe("the drawer's open and close", () => {
 });
 
 describe("export_image to a .jis.png / .jis.svg", () => {
-	/** A document with the one box and an image shape, so a drawing can name a placeholder */
+	/** The document on display in these tests: two boxes */
 	const shownDoc = (): CanvasDoc =>
 		toCanvasDoc([
 			{ id: "box", type: "rect", x: 40, y: 40, width: 160, height: 80 },
