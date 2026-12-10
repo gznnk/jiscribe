@@ -22,6 +22,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   again in place. `jiscribe extract <image> -o <out.jis.json>` writes the
   embedded document out as a canvas file for `op` to edit. An image carrying no
   document is an error, where it used to be reported as a JSON syntax error.
+- **Canvas: a single polygon or polyline turns on a rotation knob.** Selecting
+  one shows the knob beside its vertex handles, with no resize handles. The
+  shape keeps no angle: turning it moves its vertices, and once released its
+  frame is upright around them again.
 
 ### Changed
 

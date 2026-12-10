@@ -138,7 +138,10 @@ only the props it reads: `isTextEditing` from `mode`, and `selectionDragKind` fr
 connection anchors and a type's own selection controls hide while a text edit is open; the transform
 frame also hides while a selection is moved, and the connection anchors, the vertex handles and a type's
 own selection controls while it is moved or transformed; a drag of one of those controls is of another
-kind and keeps them. The ObjectMenu
+kind and keeps them. The transform layer takes two more props of its own, as narrow: the frame a single
+polygon or polyline is drawn on while it is rotated (`drag.pointsFrame`; the shape stores no angle, its
+vertices turning instead), and whether a vertex is dragged, which hides that shape's rotation knob since
+its frame is the vertices' bounding box. The ObjectMenu
 hides for any kind of drag, except while one of its dropdowns is open (`objectMenuOpenId !== null`), so
 its sliders stay usable mid-drag (`controllers/ui/menu/ObjectMenu/hooks/useObjectMenuPosition.ts`).
 

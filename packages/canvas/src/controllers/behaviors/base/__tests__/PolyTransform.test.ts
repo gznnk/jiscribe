@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
 import type { PolylineState } from "../../../../states/objects/primitives/polyline/PolylineState";
-import { rotatePolyByGroup, transformPolyByGroup } from "../PolyTransform";
+import {
+	rotatePolyAboutCenter,
+	rotatePolyByGroup,
+	transformPolyByGroup,
+} from "../PolyTransform";
 
 const makeGroup = (overrides: Partial<GroupState>): GroupState =>
 	({
@@ -134,5 +138,32 @@ describe("rotatePolyByGroup", () => {
 
 		expect(result.points[0].x).toBeCloseTo(3);
 		expect(result.points[0].y).toBeCloseTo(7);
+	});
+});
+
+describe("rotatePolyAboutCenter", () => {
+	it("turns each vertex clockwise on screen about the given center", () => {
+		const poly = makePoly([
+			{ x: 60, y: 20 },
+			{ x: 50, y: 30 },
+		]);
+
+		// +90deg about (50, 20): (60,20) -> (50,30), (50,30) -> (40,20)
+		const result = rotatePolyAboutCenter(poly, { x: 50, y: 20 }, 90);
+
+		expect(result.points[0].x).toBeCloseTo(50);
+		expect(result.points[0].y).toBeCloseTo(30);
+		expect(result.points[1].x).toBeCloseTo(40);
+		expect(result.points[1].y).toBeCloseTo(20);
+	});
+
+	it("keeps every other field and leaves the input untouched", () => {
+		const poly = makePoly([{ x: 60, y: 20 }]);
+
+		const result = rotatePolyAboutCenter(poly, { x: 50, y: 20 }, 180);
+
+		expect(result).toMatchObject({ id: "poly-1", type: "polyline" });
+		expect(result.points[0].x).toBeCloseTo(40);
+		expect(poly.points[0]).toEqual({ x: 60, y: 20 });
 	});
 });
