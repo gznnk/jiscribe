@@ -43,7 +43,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   roots: import from `@jiscribe/canvas` and `@jiscribe/doc` instead. That
   includes `@jiscribe/doc/parse`, `@jiscribe/doc/ops`, `@jiscribe/doc/png-source`,
   `@jiscribe/doc/svg-source` and the module paths the canvas reached into
-  (`@jiscribe/doc/rules/…` and the like); only `./testing` stays. A plugin's `src/` now takes the canvas and
+  (`@jiscribe/doc/rules/…` and the like); only `./testing` stays. A plugin's `src/` and `e2e/` now take the canvas and
   the document layer only through `@jiscribe/canvas-sdk` and
   `@jiscribe/canvas-sdk/doc`, which name the parts they pass on one by one
   instead of re-exporting everything; ESLint rejects `@jiscribe/canvas` and

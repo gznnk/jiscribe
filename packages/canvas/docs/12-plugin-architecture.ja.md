@@ -162,7 +162,7 @@ headless なサブパスは無い。ドキュメント層が要る Node ツー�
 サポート面はここ 1 つになる。プラグインが何に依存してよいかを調べる場所も
 ここになる。2 パッケージがプラグイン向けに export していても SDK がまだ渡して
 いない名前は、プラグインで初めて要るときに SDK の一覧（`src/index.ts` /
-`src/doc.ts`）へ足す。`plugins/*/src/**` からの 2 パッケージの import は ESLint が弾く。
+`src/doc.ts`）へ足す。`plugins/*/src/**` と `plugins/*/e2e/**` からの 2 パッケージの import は ESLint が弾く。
 
 ## 状態の所有権: uncontrolled + ハンドル
 

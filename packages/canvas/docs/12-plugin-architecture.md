@@ -180,7 +180,7 @@ adds the parts only plugins use, so it is the single supported surface for shape
 authoring — and the one place to look when deciding what a plugin is allowed to
 depend on. A name the two packages export for plugins but the SDK does not pass on
 yet is added to its list (`src/index.ts` / `src/doc.ts`) when a plugin first needs
-it. ESLint rejects both packages from `plugins/*/src/**`.
+it. ESLint rejects both packages from `plugins/*/src/**` and `plugins/*/e2e/**`.
 
 ## State ownership: uncontrolled, with handles
 

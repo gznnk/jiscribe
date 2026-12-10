@@ -6,6 +6,7 @@
 
 export type {
 	CanvasControllerState,
+	CanvasHandle,
 	CanvasPlugin,
 	CanvasSelection,
 	Command,
@@ -62,9 +63,11 @@ export type {
 	StyleContext,
 	TextEditable,
 	TextOverlayFrameProps,
+	TextSlotMeasurement,
 	TextSlots,
 } from "@jiscribe/canvas";
 export {
+	basicStencilCategory,
 	BODY_TEXT_SLOT_ID,
 	calcFullTextRegion,
 	canvasThemeCssVars,

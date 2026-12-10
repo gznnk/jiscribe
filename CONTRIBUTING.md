@@ -106,7 +106,7 @@ The full e2e suite is heavy; CI runs it on pull requests targeting `main`.
 
 These are not style preferences — ESLint fails the build on them.
 
-- **Plugins are external.** Code under `plugins/*/src` may import
+- **Plugins are external.** Code under `plugins/*/src` and `plugins/*/e2e` may import
   `@jiscribe/canvas-sdk` and its `/doc` and `/tools` entry points, which name
   what they pass on one by one. Importing `@jiscribe/canvas`, `@jiscribe/doc`
   or any `src/` path directly is rejected. `@jiscribe/canvas-sdk` is the single

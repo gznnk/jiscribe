@@ -403,7 +403,7 @@ import type { CanvasDriver } from "@jiscribe/canvas-sdk/testing/e2e";
 
 `eslint.config.js` が以下をすべてビルドエラーにする。
 
-- プラグインの `src/` 配下からは `@jiscribe/canvas`・`@jiscribe/doc` を import
+- プラグインの `src/`・`e2e/` 配下からは `@jiscribe/canvas`・`@jiscribe/doc` を import
   できない。`@jiscribe/canvas-sdk`（headless は `@jiscribe/canvas-sdk/doc`）を使う
 - プラグインの `src/schema/`・`src/doc.ts`・`src/tools.ts`（または `src/tools/`）は
   headless。canvas / doc 系の入口で使えるのは

@@ -1,9 +1,9 @@
-import type * as CanvasModule from "@jiscribe/canvas";
+import type { CanvasHandle } from "@jiscribe/canvas-sdk";
 import type { JSHandle, Page } from "@playwright/test";
 
 /** The globals mountPluginHarness publishes the default page's canvas on. */
 type HarnessWindow = {
-	__canvasHandle?: CanvasModule.CanvasHandle | null;
+	__canvasHandle?: CanvasHandle | null;
 	__setHarnessDoc?: (docText: string) => void;
 };
 
@@ -33,9 +33,7 @@ export const loadHarnessDoc = async (
  *
  * @param page - A page showing the plugin harness
  */
-export const readCanvasHandle = (
-	page: Page,
-): Promise<JSHandle<CanvasModule.CanvasHandle>> =>
+export const readCanvasHandle = (page: Page): Promise<JSHandle<CanvasHandle>> =>
 	page.evaluateHandle(() => {
 		const handle = (window as unknown as HarnessWindow).__canvasHandle;
 		if (!handle) {

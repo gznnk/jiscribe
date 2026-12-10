@@ -99,7 +99,7 @@ e2e スイート全体は重い。`main` を対象とした Pull Request では 
 
 これらはスタイルの好みではなく、違反すると ESLint がビルドを落とす。
 
-- **プラグインは外部である。** `plugins/*/src` 配下のコードが import してよいのは
+- **プラグインは外部である。** `plugins/*/src` と `plugins/*/e2e` 配下のコードが import してよいのは
   `@jiscribe/canvas-sdk` と、その `/doc`・`/tools` エントリポイントだけで、これらは
   渡す名前を 1 つずつ名指しする。`@jiscribe/canvas`・`@jiscribe/doc` の直接の import や
   `src/` パスへの参照は拒否される。図形オーサリングでサポートされる唯一の窓口が

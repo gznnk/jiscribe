@@ -103,7 +103,7 @@ Then, by impact:
 
 ESLint fails on all of these — see `eslint.config.js` for the exact patterns.
 
-- Code under `plugins/*/src` reaches the engine only through `@jiscribe/canvas-sdk`
+- Code under `plugins/*/src` and `plugins/*/e2e` reaches the engine only through `@jiscribe/canvas-sdk`
   and its `/doc` and `/tools` entry points, which name what they pass on one by one.
   `@jiscribe/canvas`, `@jiscribe/doc`, `@jiscribe/ai-tools-sdk` and any `src/`
   path are rejected.

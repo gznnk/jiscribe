@@ -426,7 +426,7 @@ harness alone with `dev:harness` to look at it by eye. `vitest.config.ts` includ
 
 `eslint.config.js` fails the build on all of these.
 
-- Nothing under a plugin's `src/` may import `@jiscribe/canvas` or
+- Nothing under a plugin's `src/` or `e2e/` may import `@jiscribe/canvas` or
   `@jiscribe/doc`. Use `@jiscribe/canvas-sdk`, or `@jiscribe/canvas-sdk/doc` for
   the headless side.
 - A plugin's `src/schema/`, `src/doc.ts` and `src/tools.ts` (or `src/tools/`) are

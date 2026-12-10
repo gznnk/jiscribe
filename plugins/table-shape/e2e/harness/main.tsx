@@ -1,4 +1,4 @@
-import { basicStencilCategory } from "@jiscribe/canvas";
+import { basicStencilCategory } from "@jiscribe/canvas-sdk";
 import { mountPluginHarness } from "@jiscribe/canvas-sdk/testing/harness";
 import { tablePlugin } from "@jiscribe/plugin-table-shape";
 

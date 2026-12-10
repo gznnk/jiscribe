@@ -714,8 +714,9 @@ export default tseslint.config(
 		// Plugins do not look at the canvas, the document layer or the AI tool contract
 		// directly: the shape-authoring kit (@jiscribe/canvas-sdk) is their only contact
 		// with them, its /doc with @jiscribe/doc and its ./tools with
-		// @jiscribe/ai-tools-sdk. The subpaths of the two packages are shut with them.
-		files: ["plugins/*/src/**"],
+		// @jiscribe/ai-tools-sdk. The subpaths of the two packages are shut with them,
+		// and a plugin's e2e suite is held to the same line as its source.
+		files: ["plugins/*/src/**", "plugins/*/e2e/**"],
 		rules: {
 			"no-restricted-imports": [
 				"error",
