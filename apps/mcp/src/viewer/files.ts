@@ -127,9 +127,9 @@ export type SaveFileResult =
  * (408, 429) are. Every other refusal is about the write itself and would be
  * answered the same way again: a stale session token after the host restarted
  * (401), a file no longer on display (409), a file that may not be written to
- * (403), a body the host will not take (413, 422), a missing revision (428). A
- * revision that no longer matches (412) is a conflict, which is never to be sent
- * again.
+ * (403), a body the host will not take (413, 422), a missing revision (428), an
+ * image on display that could not be drawn (424). A revision that no longer
+ * matches (412) is a conflict, which is never to be sent again.
  *
  * @param status The HTTP status of an answer that was not a success
  */

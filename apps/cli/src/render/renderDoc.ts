@@ -1,11 +1,14 @@
 import type { CanvasDoc } from "@jiscribe/doc";
+import {
+	embedCanvasImageSource,
+	resolveRenderBackground,
+	resolveRenderContentMargin,
+} from "@jiscribe/doc-tools/file";
 
 import { createDocImageHandler } from "./docImageRoute";
-import { embedDocSource } from "./embedDocSource";
 import { createHarnessAssetHandler, HARNESS_ORIGIN } from "./harnessAssets";
 import { launchBrowser } from "./launchBrowser";
 import type { RenderOptions } from "./renderOptions";
-import { RENDER_CONTENT_MARGIN } from "./renderOptions";
 import { HARNESS_GLOBAL } from "../../harness/harnessBridge";
 import type {
 	HarnessRenderRequest,
@@ -25,31 +28,6 @@ export type RenderedImage = {
 	 * placeholders; 0 on a run where every image landed.
 	 */
 	unsettledImageCount: number;
-};
-
-/**
- * The background the drawing is laid on, resolved into the document itself.
- *
- * `background` is a field of the document and the canvas already honours it for
- * both display and export, so writing it there is the whole mechanism — there is
- * no separate export knob to reach for. The white default is deliberate: a
- * document that names no background follows the viewer's theme on screen, which
- * a file being handed to someone else cannot do.
- */
-const applyBackground = (
-	doc: CanvasDoc,
-	background: string | null,
-): { doc: CanvasDoc; transparent: boolean } => {
-	if (background === "transparent") {
-		return { doc, transparent: true };
-	}
-	if (background !== null) {
-		return { doc: { ...doc, background }, transparent: false };
-	}
-	return {
-		doc: doc.background === undefined ? { ...doc, background: "#ffffff" } : doc,
-		transparent: false,
-	};
 };
 
 /**
@@ -122,7 +100,7 @@ export const renderDoc = async (
 			timeout: 30_000,
 		});
 
-		const { doc: docToDraw, transparent } = applyBackground(
+		const { doc: docToDraw, transparent } = resolveRenderBackground(
 			doc,
 			options.background,
 		);
@@ -130,13 +108,7 @@ export const renderDoc = async (
 			doc: docToDraw,
 			format: options.format,
 			region: options.region === "content" ? "content" : "viewport",
-			// The CLI's own margin is only a fallback: a document that declares
-			// view.padding has already said how it wants to be framed, and naming a
-			// margin here would silently overrule it.
-			margin:
-				docToDraw.view?.padding === undefined
-					? RENDER_CONTENT_MARGIN
-					: undefined,
+			margin: resolveRenderContentMargin(docToDraw),
 			scale: options.scale,
 			transparentBackground: transparent,
 			includeSource: options.includeSource,
@@ -165,9 +137,10 @@ export const renderDoc = async (
 				? Buffer.from(result.svg, "utf8")
 				: Buffer.from(result.base64, "base64");
 		return {
-			// (see embedDocSource)
+			// The page embedded the document it drew, which carries the background
+			// the render painted; the image has to reopen as the one it was made from
 			body: options.includeSource
-				? embedDocSource(drawnBody, result.format, doc)
+				? Buffer.from(embedCanvasImageSource(drawnBody, result.format, doc))
 				: drawnBody,
 			pixelSize:
 				result.format === "svg"

@@ -10,8 +10,9 @@
 export const FILE_API_PATHNAME = "/api/file";
 
 /**
- * The query parameter naming the file, always workspace-relative and
- * `/`-separated. A path leading outside the workspace is rejected by the host
+ * The query parameter naming the file, `/`-separated and workspace-relative
+ * (relative to a drawn image's directory under FILE_API_DRAW_GRANT_PARAM). A
+ * path leading outside that directory is rejected by the host
  */
 export const FILE_API_PATH_PARAM = "path";
 
@@ -46,14 +47,26 @@ export const REVISION_HEADER = "If-Match";
 export const SESSION_TOKEN_QUERY_PARAM = "token";
 
 /**
- * Builds the URL the viewer fetches one workspace file through.
+ * The query parameter a read for a document being drawn into an image carries:
+ * the grant the host handed out with that draw (DrawDocOp's `imageGrant`). The
+ * path is then relative to the drawn image's own directory rather than to the
+ * workspace, and an unknown or expired grant is answered 404. Only the read
+ * takes it
+ */
+export const FILE_API_DRAW_GRANT_PARAM = "draw";
+
+/**
+ * Builds the URL the viewer fetches one image file through.
  *
- * @param relPath Path relative to the workspace root, `/`-separated and unencoded
+ * @param relPath Path relative to the workspace root, or to the drawn image's
+ *   directory when `drawGrant` is given; `/`-separated and unencoded
  *   (percent-encoding is applied here)
+ * @param drawGrant The grant of the draw the file is read for; omitted for a
+ *   read from the workspace
  * @returns An origin-relative URL, since the host serves the viewer itself
  */
-export const buildFileApiUrl = (relPath: string): string =>
-	`${FILE_API_PATHNAME}?${FILE_API_PATH_PARAM}=${encodeURIComponent(relPath)}`;
+export const buildFileApiUrl = (relPath: string, drawGrant?: string): string =>
+	`${FILE_API_PATHNAME}?${FILE_API_PATH_PARAM}=${encodeURIComponent(relPath)}${drawGrant === undefined ? "" : `&${FILE_API_DRAW_GRANT_PARAM}=${encodeURIComponent(drawGrant)}`}`;
 
 /**
  * The status a write gets when the file no longer holds the revision it names.
@@ -73,6 +86,16 @@ export const INVALID_SESSION_STATUS = 401;
  * host has moved on from the document it was made on
  */
 export const NOT_ON_DISPLAY_STATUS = 409;
+
+/**
+ * The status a write gets when the file on display is a .jis.png / .jis.svg and
+ * the write could not be made into one: the image could not be drawn, or the
+ * image on disk carries no document to hold the revision against. Not a 5xx, so
+ * the viewer does not send the same write again on its own and shows the reason
+ * in its error bar (isTransientWriteStatus in ../viewer/files); its next edit
+ * is sent as a new write
+ */
+export const IMAGE_NOT_WRITTEN_STATUS = 424;
 
 /**
  * The most a write may carry, and the most one WebSocket frame may weigh. A canvas

@@ -9,7 +9,9 @@
 // actions the host's owner offers, and one those actions are asked through.
 //
 // Reading is for images alone: the doc reaches the viewer over the WebSocket, while
-// the files an image shape's `src` names are on disk only.
+// the files an image shape's `src` names are on disk only. A read carrying a draw
+// grant is relative to the directory of the image being drawn for a document tool
+// instead of the workspace, with the same checks, for as long as that draw lasts.
 //
 // It listens on the loopback interface, which keeps other machines out but not the
 // pages a browser on this one is showing. Three checks stand between such a page
@@ -45,8 +47,10 @@ import {
 	WorkspacePathError,
 } from "./workspacePaths";
 import {
+	FILE_API_DRAW_GRANT_PARAM,
 	FILE_API_PATH_PARAM,
 	FILE_API_PATHNAME,
+	IMAGE_NOT_WRITTEN_STATUS,
 	INVALID_SESSION_STATUS,
 	MAX_WRITE_BODY_BYTES,
 	NOT_ON_DISPLAY_STATUS,
@@ -311,6 +315,19 @@ const handleWriteFile = async (
 		});
 		return;
 	}
+	if (outcome.kind === "draw-failed") {
+		sendJson(response, IMAGE_NOT_WRITTEN_STATUS, {
+			error: `the image could not be drawn, so nothing was written: ${outcome.message}`,
+		});
+		return;
+	}
+	if (outcome.kind === "image-without-doc") {
+		sendJson(response, IMAGE_NOT_WRITTEN_STATUS, {
+			error:
+				"the image on disk carries no jiscribe document to check this write against, so nothing was written",
+		});
+		return;
+	}
 	sendJson(response, 200, { ok: true, revision: outcome.revision });
 };
 
@@ -367,8 +384,14 @@ const handleHostAction = async (
 	response.end();
 };
 
+/**
+ * Serves one image file a page asked for.
+ *
+ * @param readRoot The directory the path is relative to and cannot leave,
+ *   through links included: the workspace, or the directory a draw grant names
+ */
 const handleReadImageFile = async (
-	workspaceRoot: string,
+	readRoot: string,
 	requestUrl: URL,
 	response: http.ServerResponse,
 ): Promise<void> => {
@@ -381,7 +404,7 @@ const handleReadImageFile = async (
 		sendJson(response, 404, { error: "not found" });
 		return;
 	}
-	const resolvedFile = await resolveWorkspacePathReal(workspaceRoot, relPath);
+	const resolvedFile = await resolveWorkspacePathReal(readRoot, relPath);
 	// A missing file lands in the caller's catch as ENOENT, which becomes a 404
 	const fileStat = await stat(resolvedFile);
 	if (!fileStat.isFile()) {
@@ -523,6 +546,15 @@ export type ViewerHttpServerOptions = {
 		ifMatch: string,
 	) => Promise<WriteOpenFileOutcome>;
 	/**
+	 * The directory a draw grant (FILE_API_DRAW_GRANT_PARAM) lets an image read
+	 * reach, while the draw that holds it is in the air.
+	 *
+	 * @param drawGrant The grant as the request carried it
+	 * @returns The directory (absolute path), or null for a grant unknown or
+	 *   expired, which is answered 404
+	 */
+	findDrawGrantDirectory: (drawGrant: string) => string | null;
+	/**
 	 * The actions the owner of this host offers the viewer, one callback per name
 	 * (see HostActions). Their names go out with the session token, and a POST to
 	 * HOST_ACTION_API_PATHNAME naming one runs it; omitted, the session announces
@@ -596,7 +628,18 @@ export function createViewerHttpServer(
 					}
 					await handleWriteFile(options, request, requestUrl, response);
 				} else if (requestUrl.pathname === FILE_API_PATHNAME && isReadMethod) {
-					await handleReadImageFile(workspaceRoot, requestUrl, response);
+					const drawGrant = requestUrl.searchParams.get(
+						FILE_API_DRAW_GRANT_PARAM,
+					);
+					const readRoot =
+						drawGrant === null
+							? workspaceRoot
+							: options.findDrawGrantDirectory(drawGrant);
+					if (readRoot === null) {
+						sendJson(response, 404, { error: "not found" });
+						return;
+					}
+					await handleReadImageFile(readRoot, requestUrl, response);
 				} else if (
 					requestUrl.pathname === SESSION_API_PATHNAME &&
 					isReadMethod

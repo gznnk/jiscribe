@@ -80,6 +80,11 @@ let writeOutcome: WriteOpenFileOutcome;
 let writeFailure: unknown;
 /** The writes that made it past the guards, in the order they arrived */
 let recordedWrites: RecordedWrite[];
+/**
+ * The draw grants the fake host holds, by grant. The host adds one per draw and
+ * takes it away once the draw is over (covered in drawImageFile.test.ts)
+ */
+let drawGrantDirectories: Map<string, string>;
 let server: http.Server;
 let baseUrl: string;
 let port: number;
@@ -166,6 +171,8 @@ const startServer = async (hostActions?: HostActions): Promise<void> => {
 			}
 			return Promise.resolve(writeOutcome);
 		},
+		findDrawGrantDirectory: (drawGrant) =>
+			drawGrantDirectories.get(drawGrant) ?? null,
 		hostActions,
 	});
 	port = await listenOnEphemeralPort(server);
@@ -223,6 +230,7 @@ beforeEach(async () => {
 	writeOutcome = { kind: "written", revision: WRITTEN_REVISION };
 	writeFailure = null;
 	recordedWrites = [];
+	drawGrantDirectories = new Map();
 	await startServer();
 });
 
@@ -748,6 +756,99 @@ describe("GET /api/file", () => {
 			expect(following.status).toBe(200);
 		},
 	);
+});
+
+describe("GET /api/file with a draw grant", () => {
+	/** The directory of the image being drawn, a sibling of the workspace */
+	let drawnImageDir: string;
+	const DRAW_GRANT = "draw-grant-1";
+
+	beforeEach(async () => {
+		drawnImageDir = await mkdtemp(join(tmpdir(), "jiscribe-http-drawn-"));
+		drawGrantDirectories.set(DRAW_GRANT, drawnImageDir);
+	});
+
+	afterEach(async () => {
+		await rm(drawnImageDir, { recursive: true, force: true });
+	});
+
+	const fetchGranted = async (
+		relPath: string,
+		drawGrant = DRAW_GRANT,
+	): Promise<Response> =>
+		await fetch(
+			`${baseUrl}/api/file?path=${encodeURIComponent(relPath)}&draw=${drawGrant}`,
+		);
+
+	it("serves an image out of the grant's directory rather than the workspace", async () => {
+		await writeFile(join(drawnImageDir, "logo.png"), "drawn-dir", "utf8");
+		await writeFile(join(workspaceRoot, "logo.png"), "workspace", "utf8");
+
+		const response = await fetchGranted("logo.png");
+
+		expect(response.status).toBe(200);
+		expect(response.headers.get("content-type")).toBe("image/png");
+		expect(response.headers.get("content-security-policy")).toBe(
+			"sandbox; default-src 'none'",
+		);
+		expect(await response.text()).toBe("drawn-dir");
+	});
+
+	it("answers 404 for a grant the host does not hold", async () => {
+		await writeFile(join(drawnImageDir, "logo.png"), "drawn-dir", "utf8");
+
+		const response = await fetchGranted("logo.png", "unknown-grant");
+
+		expect(response.status).toBe(404);
+	});
+
+	it("refuses an extension that is not an image, even when the file is there", async () => {
+		await writeFile(join(drawnImageDir, "notes.txt"), "secret", "utf8");
+
+		const response = await fetchGranted("notes.txt");
+
+		expect(response.status).toBe(404);
+	});
+
+	it("refuses a path leading outside the grant's directory", async () => {
+		await writeFile(join(workspaceRoot, "logo.png"), "workspace", "utf8");
+
+		const response = await fetchGranted("../logo.png");
+
+		expect(response.status).toBe(400);
+	});
+
+	it.skipIf(process.platform === "win32")(
+		"refuses an image that reaches out of the grant's directory through a symlink",
+		async () => {
+			const outsidePath = join(workspaceRoot, "secret.png");
+			await writeFile(outsidePath, "png-bytes", "utf8");
+			await symlink(outsidePath, join(drawnImageDir, "linked.png"));
+
+			const response = await fetchGranted("linked.png");
+
+			expect(response.status).toBe(400);
+		},
+	);
+
+	it("lets no write through on the grant: a PUT stays held to the workspace and the file on display", async () => {
+		const response = await fetch(
+			`${baseUrl}/api/file?path=${encodeURIComponent(OPEN_REL_PATH)}&draw=${DRAW_GRANT}`,
+			{
+				method: "PUT",
+				headers: {
+					[SESSION_TOKEN_HEADER]: SESSION_TOKEN,
+					[REVISION_HEADER]: CURRENT_REVISION,
+				},
+				body: "{}",
+			},
+		);
+
+		expect(response.status).toBe(200);
+		expect(recordedWrites).toEqual([
+			{ relPath: OPEN_REL_PATH, body: "{}", ifMatch: CURRENT_REVISION },
+		]);
+	});
 });
 
 describe("GET /assets/", () => {

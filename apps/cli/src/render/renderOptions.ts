@@ -1,6 +1,9 @@
 import { extname } from "node:path";
 
-import { isCanvasImageName } from "@jiscribe/doc-tools/file";
+import {
+	isCanvasImageName,
+	RENDER_DEFAULT_SCALE,
+} from "@jiscribe/doc-tools/file";
 
 /** Region a render covers, in the two forms the command line offers. */
 export type RenderRegion = "content" | "viewbox";
@@ -30,17 +33,6 @@ export type RenderOptions = {
 	/** Channel name or executable path to launch, or null to search for one. */
 	browser: string | null;
 };
-
-/**
- * Margin in world px kept around the drawing by `--region content`, for
- * documents that declare no `view.padding` of their own.
- *
- * Wider than the canvas's own export default (16), because a rendered file is
- * looked at on its own rather than inside an editor: the drawing needs room to
- * sit in, and the margin is also what keeps a stroke or an arrowhead reaching
- * past its shape's bounds from being cropped.
- */
-export const RENDER_CONTENT_MARGIN = 40;
 
 /** The values `--region` takes, for the error message to list. */
 const REGIONS: readonly RenderRegion[] = ["content", "viewbox"];
@@ -103,7 +95,7 @@ export const resolveRenderOptions = (
 		};
 	}
 
-	let scale = 1;
+	let scale = RENDER_DEFAULT_SCALE;
 	if (args.scale !== undefined) {
 		scale = Number(args.scale);
 		if (!Number.isFinite(scale) || scale <= 0) {

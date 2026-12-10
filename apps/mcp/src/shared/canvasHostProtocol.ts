@@ -10,7 +10,8 @@
 // 2. Operations that need a mounted canvas (capture, camera, selection,
 //    measurement, and export_image's file export). The file holds no answer, so
 //    there is nothing for it but to ask the viewer, which makes it a round trip
-//    under a requestId.
+//    under a requestId. A document tool's drawing of an image carrying its
+//    diagram rides the same round trip, asked of the drawer window alone.
 
 import type { AiHandleOp } from "@jiscribe/ai-tools";
 import type { TextSlotMeasurement } from "@jiscribe/canvas";
@@ -30,13 +31,36 @@ import {
 export const HEADLESS_VIEWER_QUERY = "headless=1";
 
 /**
+ * The query naming the window that draws an image carrying its diagram for a
+ * document tool, which is not a viewer: it is asked to draw and nothing else,
+ * and is sent no file (see the host's viewerRegistry). It is launched headless,
+ * so its URL carries {@link HEADLESS_VIEWER_QUERY} as well, and the page puts
+ * both back on the WebSocket URL. The host reads this one first, or the window
+ * would register as a headless viewer. Written without the leading "?"
+ */
+export const DRAWER_VIEWER_QUERY = "drawer=1";
+
+/** Whether a query string holds one `name=value` pair, with or without its `?` */
+const hasSearchPair = (search: string, pair: string): boolean =>
+	search.replace(/^\?/, "").split("&").includes(pair);
+
+/**
  * Whether a URL's query marks a headless viewer. Read the same way on the page
  * and on the upgrade request, so the two cannot disagree over a window.
  *
  * @param search The query string, with or without its leading `?`
  */
 export const isHeadlessViewerSearch = (search: string): boolean =>
-	search.replace(/^\?/, "").split("&").includes(HEADLESS_VIEWER_QUERY);
+	hasSearchPair(search, HEADLESS_VIEWER_QUERY);
+
+/**
+ * Whether a URL's query marks the drawer window ({@link DRAWER_VIEWER_QUERY}).
+ * Read the same way on the page and on the upgrade request.
+ *
+ * @param search The query string, with or without its leading `?`
+ */
+export const isDrawerViewerSearch = (search: string): boolean =>
+	hasSearchPair(search, DRAWER_VIEWER_QUERY);
 
 /**
  * How long the viewer holds a handleOpRequest for the revision it names to be
@@ -85,8 +109,41 @@ export type ExportImageOp = {
 	| { format: "svg" }
 );
 
+/**
+ * A document tool's request to have a document drawn as the image it is written
+ * into, asked of the drawer window only. It is this server's own, like
+ * ExportImageOp, and the drawing is answered in `exportedImageBase64` with the
+ * document embedded. It has nothing to do with the file on display: no
+ * `expectedRevision` goes with it, and the canvas on screen is not touched
+ */
+export type DrawDocOp = {
+	kind: "drawDoc";
+	/** The document to draw, as JSON text; the page parses it itself */
+	docText: string;
+	/**
+	 * Margin in world px around the content; omitted, the document's own
+	 * `view.padding` frames it
+	 */
+	margin?: number;
+	/** Whether the background is left unpainted */
+	transparentBackground: boolean;
+	/**
+	 * What the page's image reads carry for the host to read them out of the
+	 * drawn image's own directory (FILE_API_DRAW_GRANT_PARAM in
+	 * ./fileApiRoute); valid only while this draw is in the air
+	 */
+	imageGrant: string;
+} & (
+	| {
+			format: "png";
+			/** Pixels per world unit */
+			scale: number;
+	  }
+	| { format: "svg" }
+);
+
 /** What a handleOpRequest can ask the viewer to run */
-export type ViewerOp = AiHandleOp | ExportImageOp;
+export type ViewerOp = AiHandleOp | ExportImageOp | DrawDocOp;
 
 /** Server to viewer */
 export type CanvasHostServerMessage =
@@ -148,7 +205,7 @@ export type CanvasHostClientMessage =
 			imagePngBase64?: string;
 			/**
 			 * The exported file's bytes (base64), present only for a successful
-			 * exportImage; the format is the one the request named
+			 * exportImage or drawDoc; the format is the one the request named
 			 */
 			exportedImageBase64?: string;
 			/**

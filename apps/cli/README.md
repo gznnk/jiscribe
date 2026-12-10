@@ -78,12 +78,20 @@ diagram is kept in, beside the Markdown that shows it:
 jiscribe render fig.jis.png -o fig.jis.png          # draw it again, in place
 jiscribe diagnose fig.jis.png
 
-jiscribe extract fig.jis.png -o fig.jis.json        # to edit: take the document out,
-jiscribe op fig.jis.json set_texts --args '...'     # edit that,
-jiscribe render fig.jis.json -o fig.jis.png         # and draw it back into the image
+jiscribe op fig.jis.png set_texts --args '...'      # edit it, picture and document together
 ```
 
-`op` does not take an image: every edit would have to redraw it in a browser.
+`op` takes an image named `.jis.png` / `.jis.svg` too (see [op](#op)): it edits
+the embedded document and draws the image again, which takes a browser. Where
+there is none, take the document out, edit that, and draw it back on a machine
+that has one:
+
+```bash
+jiscribe extract fig.jis.png -o fig.jis.json
+jiscribe op fig.jis.json set_texts --args '...'
+jiscribe render fig.jis.json -o fig.jis.png
+```
+
 `extract` validates the embedded document and writes it in the form every canvas
 file is saved in; `-o` must name a canvas file (`.jis`, `.jis.json`, `.jiscribe`,
 `.jiscribe.json`), so it cannot be pointed back at the image.
@@ -105,8 +113,9 @@ in order: the browser `--browser` names (a channel such as `chrome` / `msedge`,
 or a path to an executable), then the `chrome` channel, then `msedge`, then
 playwright's own downloaded Chromium. Finding none, it says what to install.
 
-`playwright-core` is imported only when `render` runs, so every other command
-works on a machine with no browser at all.
+`playwright-core` is imported only when an image is drawn — by `render`, or by
+`op` writing back a `.jis.png` / `.jis.svg` — so every other command works on a
+machine with no browser at all.
 
 ### The output is repeatable
 
@@ -221,9 +230,34 @@ jiscribe op <file> --batch <@path | -> [--create] [--text]
 ```
 
 `<file>` is relative to the working directory or absolute, and must carry a
-canvas extension (`.jis`, `.jis.json`, `.jiscribe`, `.jiscribe.json`). `--args`
+canvas extension (`.jis`, `.jis.json`, `.jiscribe`, `.jiscribe.json`) or be an
+image named `.jis.png` / `.jis.svg` (below). `--args`
 is the tool's arguments as one JSON object, `{}` when left out; `@path` reads it
 from a file and `-` from stdin.
+
+#### An image as the file
+
+```
+jiscribe op fig.jis.png <tool> ...   [--scale <n>] [--region content|viewbox]
+                                     [--background <css color>] [--browser <channel|path>]
+```
+
+For a `.jis.png` / `.jis.svg`, the tools run on the document embedded in the
+image, and a run that changes it writes the image back as a fresh drawing of the
+result with that document embedded — one write, so the picture and the document
+it carries never part. `--create` starts a missing image from an empty document.
+
+- Drawing takes a Chromium, as `render` does. When none can be launched, or the
+  drawing fails, the run fails and the image is left as it was; the document is
+  never written into the old picture. A run that only reads launches no browser.
+- The four options mean what they do for [render](#render)
+  and are refused for a canvas file. The image does not record how it was drawn,
+  so each write draws with the options of that run: an image first rendered with
+  `--scale 2` comes back at scale 1 unless `--scale 2` is given again.
+- An image `src` in the document is resolved against the directory the image is
+  in, as `render` resolves it against its input's.
+- Only the name `.jis.png` / `.jis.svg` is taken. Another `.png` / `.svg` is
+  refused even when it carries a document: rename it, or `extract` the document.
 
 A batch is a JSON array of entries, run in order:
 

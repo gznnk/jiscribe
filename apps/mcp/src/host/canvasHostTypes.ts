@@ -8,6 +8,7 @@
 
 import type { TextSlotMeasurement } from "@jiscribe/canvas";
 import type { CanvasDoc } from "@jiscribe/doc";
+import type { CanvasImageFormat } from "@jiscribe/doc-tools/file";
 
 import type { BrowserOpenOptions } from "./openBrowser";
 import type { ViewerOp } from "../shared/canvasHostProtocol";
@@ -54,6 +55,25 @@ export type HeadlessViewerOutcome =
 			reason: string;
 	  };
 
+/** The result of drawDocImage */
+export type DrawDocImageOutcome =
+	| {
+			ok: true;
+			/** The drawn image, carrying the document it was drawn from as drawn */
+			image: Uint8Array;
+			/**
+			 * A sentence saying how many image shapes were drawn as placeholders,
+			 * their files missing, unreadable or too slow to load; null when every
+			 * one was drawn
+			 */
+			placeholderNote: string | null;
+	  }
+	| {
+			ok: false;
+			/** Why there is no image, worded for the AI */
+			reason: string;
+	  };
+
 /** The result of closeViewers. A window that could not be closed keeps running */
 export type ViewerCloseOutcome = {
 	/** How many windows closed */
@@ -78,10 +98,12 @@ export type CanvasHost = {
 	openFile: (relPath: string) => Promise<void>;
 	/**
 	 * The file currently on display (relative to workspaceRoot), or null when none
-	 * is set. diagnose_canvas reads it to ask the viewer to measure only the file
-	 * it diagnoses; the desktop app joins it to workspaceRoot to record the canvas
-	 * on display (when it quits and after an Open…), and the tests read it to tell
-	 * which file a switch settled on
+	 * is set: a host started only to draw an image for a document tool shows
+	 * nothing until open_canvas. diagnose_canvas reads it to ask the viewer to
+	 * measure only the file it diagnoses, and the screen tools to tell such a host
+	 * from one with a canvas open; the desktop app joins it to workspaceRoot to
+	 * record the canvas on display (when it quits and after an Open…), and the
+	 * tests read it to tell which file a switch settled on
 	 */
 	getOpenPath: () => string | null;
 	/**
@@ -144,6 +166,50 @@ export type CanvasHost = {
 	 */
 	openHeadlessViewer: () => Promise<HeadlessViewerOutcome>;
 	/**
+	 * Opens the drawer, the window-less browser that draws images for the document
+	 * tools and for a person's save of an image on display, and waits until its
+	 * page has connected. It is no viewer: it is asked nothing but drawDocImage, is
+	 * sent no file, and holds no part of the host's lifetime. A closeDrawer under
+	 * way is waited out first, so a drawer on its way out is never taken for a
+	 * connected one. With a drawer already connected nothing is opened, and a
+	 * second call while one is opening joins it.
+	 *
+	 * @returns Whether a drawer is now connected; a failure carries the launch's
+	 *   reason
+	 */
+	openDrawer: () => Promise<HeadlessViewerOutcome>;
+	/**
+	 * Closes the drawer: sends the open drawer windows closeViewer, which is all
+	 * that closes a window whose launch handed over no process, kills the browser
+	 * the drawer launch spawned if it did, and waits for the windows to go (up to
+	 * VIEWER_CLOSE_TIMEOUT_MS). With no drawer it returns at once. An open under
+	 * way is not waited for, so a drawer it launches can connect after this has
+	 * returned: the caller is the one to know no open is in the air
+	 */
+	closeDrawer: () => Promise<void>;
+	/**
+	 * Has the drawer draw a document as an image, the document embedded in it,
+	 * with the defaults every image carrying its diagram is drawn with (scale 1,
+	 * fitted to the content, the document's own background or white). The file on
+	 * display has nothing to do with it: it is not synced and no revision is
+	 * named. While the draw is in the air, the page may read the image files the
+	 * document names out of `docDirPath`, and nothing else, through a grant
+	 * that ends with it.
+	 *
+	 * @param request.doc The document to draw, already validated
+	 * @param request.docDirPath The directory every image `src` is relative to
+	 *   and cannot leave, through links included (absolute path)
+	 * @param request.format Which image to draw
+	 * @returns The image, or why there is none: no drawer connected, its answer
+	 *   not coming in time (DRAW_DOC_TIMEOUT_MS), the drawer or the host closing
+	 *   first, or the page failing to draw. Never throws
+	 */
+	drawDocImage: (request: {
+		doc: CanvasDoc;
+		docDirPath: string;
+		format: CanvasImageFormat;
+	}) => Promise<DrawDocImageOutcome>;
+	/**
 	 * Waits for a viewer to be connected. open_canvas uses it to give a window from
 	 * a host it has just replaced the chance to find its way back before a second
 	 * one is put up.
@@ -161,8 +227,9 @@ export type CanvasHost = {
 	 */
 	hasHeadlessViewer: () => boolean;
 	/**
-	 * Tears down the watch, the WebSocket and the HTTP server. Calling it twice is
-	 * harmless
+	 * Tears down the watch, the WebSocket and the HTTP server, and closes the
+	 * headless windows and the drawer (see closeDrawer). A draw still in the air
+	 * is answered as failed. Calling it twice is harmless
 	 */
 	close: () => Promise<void>;
 };
@@ -260,6 +327,15 @@ export type CanvasHostOptions = {
 	/** Told of every person's save that landed (see FileMirrorOptions' onViewerWrite) */
 	onViewerWrite?: (write: ViewerWrite) => void;
 	/**
+	 * Told that a person's save of the image on display is about to be drawn: called
+	 * synchronously before the drawer is opened for it, and the function it returns
+	 * is called once that draw has settled, whether it drew or not. It is how the
+	 * drawer's owner learns of draws it did not start; the host takes no lock of
+	 * its owner's for them. A throw from either is written to stderr and the save
+	 * goes on
+	 */
+	onViewerSaveDraw?: () => () => void;
+	/**
 	 * Told of a person's edits the viewer's merge dropped on the file on display,
 	 * as the viewer reports it on an editsDropped frame; a frame naming another
 	 * file is dropped without a call. Called outside any lock, from the socket's
@@ -285,6 +361,7 @@ export type ViewerWrite = {
 	filePath: string;
 	/**
 	 * What the file held right before the write replaced it, read under the lock;
+	 * for an image, the document it carried as readCanvasImageDocText gives it.
 	 * null when there was no file
 	 */
 	beforeText: string | null;
@@ -311,4 +388,15 @@ export type WriteOpenFileOutcome =
 	 */
 	| { kind: "file-unsettled" }
 	/** The body is not a document the tools could load, so nothing was written */
-	| { kind: "invalid-doc"; message: string };
+	| { kind: "invalid-doc"; message: string }
+	/**
+	 * The file on display is an image, and no drawing of the body could be had,
+	 * so nothing was written. Sent again unchanged, it would most likely fail the
+	 * same way
+	 */
+	| { kind: "draw-failed"; message: string }
+	/**
+	 * The file on display is an image that, for as long as the write waited, held
+	 * no document to check the revision against, so nothing was written
+	 */
+	| { kind: "image-without-doc" };

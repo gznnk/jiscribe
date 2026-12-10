@@ -20,6 +20,10 @@
 // the AI looks through (?headless=1). The headless one has nobody to close it, so
 // it is the one page that closes itself when the host stays unreachable, or when
 // the canvas it exists to draw has thrown.
+//
+// It is also the drawer (?headless=1&drawer=1): a headless window the host sends
+// no file and asks only to draw a document into an image, which it does off the
+// screen (./drawDocOffScreen).
 
 import {
 	applyHandleOp,
@@ -39,6 +43,7 @@ import type { CSSProperties } from "react";
 import { CanvasErrorBoundary } from "./CanvasErrorBoundary";
 import { CanvasSurface } from "./CanvasSurface";
 import { DRAG_RELEASE_WAIT_MS } from "./dragReleaseWait";
+import { drawDocOffScreen } from "./drawDocOffScreen";
 import { exportCanvasImage } from "./exportCanvasImage";
 import { requestHostAction } from "./files";
 import { isDocEditingDrag } from "./isDocEditingDrag";
@@ -55,6 +60,7 @@ import { useDocSync, type WorkInHand } from "./useDocSync";
 import { viewerTheme } from "./viewerTheme";
 import {
 	DRAWN_REVISION_WAIT_MS,
+	isDrawerViewerSearch,
 	isHeadlessViewerSearch,
 	type ViewerOp,
 } from "../shared/canvasHostProtocol";
@@ -115,8 +121,14 @@ const HOST_ACTION_FAILED_NOTICES: Record<HostActionName, string> = {
 	quit: "終了できませんでした",
 };
 
-/** Whether this window is the AI's eye rather than one a person is looking at */
+/**
+ * Whether this window is one nobody looks at: the AI's eye, or the drawer, whose
+ * URL carries the headless query too
+ */
 const isHeadlessWindow = isHeadlessViewerSearch(window.location.search);
+
+/** Whether this window is the drawer rather than a viewer */
+const isDrawerWindow = isDrawerViewerSearch(window.location.search);
 
 const EXTERNAL_URL_PATTERN = /^https?:\/\//i;
 
@@ -300,7 +312,8 @@ export function App() {
 
 	/**
 	 * Answers the queries about the drawn result. Capture and export carry an
-	 * image rather than text, so each has a path of its own
+	 * image rather than text, so each has a path of its own. A drawDoc has nothing
+	 * to do with the canvas on screen, so it is answered before any wait for it
 	 */
 	const runHandleOp = useCallback(
 		async (
@@ -308,6 +321,9 @@ export function App() {
 			expectedRevision: string | undefined,
 		): Promise<ViewerOpOutcome> => {
 			try {
+				if (op.kind === "drawDoc") {
+					return await drawDocOffScreen(op);
+				}
 				if (expectedRevision !== undefined) {
 					const notDrawnReason = await waitForDrawnRevision(expectedRevision);
 					if (notDrawnReason !== null) {
@@ -391,6 +407,7 @@ export function App() {
 
 	const { isConnected, hostSession, sendEditsDropped } = useCanvasHostSocket({
 		isHeadlessWindow,
+		isDrawerWindow,
 		onDocFrame: applyIncomingDoc,
 		onDocError: applyDocError,
 		onCloseViewer: closeWindow,

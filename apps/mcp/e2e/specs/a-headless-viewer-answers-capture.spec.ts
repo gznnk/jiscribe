@@ -1,26 +1,13 @@
-import { chromium } from "@playwright/test";
-
 import { singleRectDoc } from "../support/canvasDocs";
 import { expect, test } from "../support/fixtures";
+import {
+	canStartHeadlessChromium,
+	headlessChromiumPath,
+	NO_HEADLESS_CHROMIUM_REASON,
+} from "../support/headlessChromium";
 
 /** The first bytes of every PNG, which is how the answer is checked to be one */
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
-
-/**
- * The Chromium the host is told to launch window-less. The same override the
- * Playwright config takes, so a machine whose browsers are not the build Playwright
- * would fetch for itself names them once
- */
-const headlessChromiumPath =
-	process.env.JISCRIBE_E2E_CHROMIUM_PATH ?? chromium.executablePath();
-
-/**
- * Whether this run is root. Chromium refuses to start as root without
- * `--no-sandbox`, and the launcher passes none on purpose — a user's machine is not
- * root — so inside a root container there is no headless window to be had
- */
-const isRootProcess =
-	typeof process.getuid === "function" && process.getuid() === 0;
 
 test.use({ mcpEnv: { JISCRIBE_MCP_BROWSER: headlessChromiumPath } });
 
@@ -32,10 +19,7 @@ test("opens a window nobody can see and answers from it", async ({
 	mcp,
 	workspace,
 }) => {
-	test.skip(
-		isRootProcess,
-		"Chromium will not start as root, and the launcher passes no --no-sandbox",
-	);
+	test.skip(!canStartHeadlessChromium, NO_HEADLESS_CHROMIUM_REASON);
 	const filePath = await workspace.writeDoc(
 		"drawing.jis.json",
 		singleRectDoc(),
