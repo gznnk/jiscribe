@@ -11,7 +11,7 @@ import {
 	collectCowChangedKeys,
 	copyObjectsRecord,
 } from "../../utils/cowObjects";
-import type { ConnectorRouteRegistries } from "../../utils/VisualExtentRegistries";
+import type { ConnectorRouteRegistries } from "../../utils/extent/VisualExtentRegistries";
 
 /**
  * The groups whose members changed in the transition (a `childIds` other than

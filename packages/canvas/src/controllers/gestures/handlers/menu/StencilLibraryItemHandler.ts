@@ -5,9 +5,9 @@ import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { commitTextEditIfNeeded } from "../../../textEdit/commitTextEditIfNeeded";
 import type { Stencil } from "../../../ui/objects/Stencil";
-import { closeStencilPopups } from "../../../utils/closeStencilPopups";
-import { EMPTY_SELECTION } from "../../../utils/emptySelection";
-import { NORMAL_MODE } from "../../../utils/normalMode";
+import { closeStencilPopups } from "../../../utils/uiState/closeStencilPopups";
+import { EMPTY_SELECTION } from "../../../utils/uiState/emptySelection";
+import { NORMAL_MODE } from "../../../utils/uiState/normalMode";
 import type {
 	CanvasEvent,
 	GestureHandler,

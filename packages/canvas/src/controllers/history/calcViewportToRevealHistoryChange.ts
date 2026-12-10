@@ -4,12 +4,12 @@ import type { BoundingBox } from "@jiscribe/geometry";
 
 import type { Viewport } from "../../rendering/Viewport";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
-import { calcObjectBoundingBox } from "../utils/calcObjectBoundingBox";
 import { calcCameraToRevealBox } from "../utils/camera/calcCameraToRevealBox";
 import { calcScrollBounds } from "../utils/camera/calcScrollBounds";
 import { clampScrolledCamera } from "../utils/camera/clampScrolledCamera";
 import { isSameCamera } from "../utils/camera/isSameCamera";
-import type { VisualExtentRegistries } from "../utils/VisualExtentRegistries";
+import { calcObjectBoundingBox } from "../utils/extent/calcObjectBoundingBox";
+import type { VisualExtentRegistries } from "../utils/extent/VisualExtentRegistries";
 
 /**
  * Empty margin kept between the revealed change and the viewport edge, in

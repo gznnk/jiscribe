@@ -12,7 +12,7 @@ import type { CanvasRegistries } from "../../registries/CanvasRegistries";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { createCowObjects, isCowObjects } from "../../utils/cowObjects";
-import { createInertDrag } from "../../utils/createInertDrag";
+import { createInertDrag } from "../../utils/uiState/createInertDrag";
 import { SETTLE_KINDS } from "../settleKinds";
 import type { SettleKind } from "../settleKinds";
 import { SettleStepRegistry } from "../SettleStepRegistry";

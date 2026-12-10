@@ -13,8 +13,8 @@ import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { readRichTextSlot } from "../../../states/objects/types/TextSlots";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { createCowObjects } from "../../utils/cowObjects";
-import { readTextEditDraft } from "../../utils/readTextEditDraft";
 import { textSlotsOf } from "../../utils/textSlotsOf";
+import { readTextEditDraft } from "../../utils/uiState/readTextEditDraft";
 import { styleEntryOf } from "../tables/styleEntryOf";
 
 /**

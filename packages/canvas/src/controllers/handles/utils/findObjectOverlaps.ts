@@ -3,7 +3,7 @@ import type { BoundingBox, Rect } from "@jiscribe/geometry";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { isConnectorState } from "../../../states/objects/connector/ConnectorState";
 import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
-import { calcObjectBoundingBox } from "../../utils/calcObjectBoundingBox";
+import { calcObjectBoundingBox } from "../../utils/extent/calcObjectBoundingBox";
 
 /** Two shapes whose boxes share area, and how much. */
 export type ObjectOverlap = {

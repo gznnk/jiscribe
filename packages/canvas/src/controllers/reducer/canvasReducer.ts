@@ -46,11 +46,11 @@ import {
 	canApplyDocumentProperty,
 } from "../utils/applyDocumentProperty";
 import { isSameCamera } from "../utils/camera/isSameCamera";
-import { closeStencilPopups } from "../utils/closeStencilPopups";
-import { createInertDrag } from "../utils/createInertDrag";
-import { NORMAL_MODE } from "../utils/normalMode";
-import { readTextEditDraft } from "../utils/readTextEditDraft";
-import { resetUiState } from "../utils/resetUiState";
+import { closeStencilPopups } from "../utils/uiState/closeStencilPopups";
+import { createInertDrag } from "../utils/uiState/createInertDrag";
+import { NORMAL_MODE } from "../utils/uiState/normalMode";
+import { readTextEditDraft } from "../utils/uiState/readTextEditDraft";
+import { resetUiState } from "../utils/uiState/resetUiState";
 
 /**
  * Builds the root reducer for the canvas controller, closing over the canvas's

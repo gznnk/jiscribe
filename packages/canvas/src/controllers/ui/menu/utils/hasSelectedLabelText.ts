@@ -4,7 +4,7 @@ import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { TextStyleState } from "../../../../states/objects/base/TextStyleState";
 import { readTextSlot } from "../../../../states/objects/types/TextSlots";
 import type { CanvasControllerState } from "../../../CanvasTypes";
-import { collectDescendantIds } from "../../../utils/collectDescendantIds";
+import { collectDescendantIds } from "../../../utils/tree/collectDescendantIds";
 
 /**
  * Whether the object is of a type whose caption carries `labelFill`

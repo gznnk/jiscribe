@@ -28,10 +28,10 @@ import type {
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
 import { selectTextSlot } from "../../../selection/writers/selectTextSlot";
-import { buildSelectedIdsWithDescendants } from "../../../utils/buildSelectedIdsWithDescendants";
-import { closeStencilPopups } from "../../../utils/closeStencilPopups";
 import { commitEditIfChanged } from "../../../utils/commitEdit";
-import { moveSelection } from "../../../utils/moveSelection";
+import { moveSelection } from "../../../utils/move/moveSelection";
+import { buildSelectedIdsWithDescendants } from "../../../utils/tree/buildSelectedIdsWithDescendants";
+import { closeStencilPopups } from "../../../utils/uiState/closeStencilPopups";
 import type {
 	CanvasEvent,
 	GestureHandler,

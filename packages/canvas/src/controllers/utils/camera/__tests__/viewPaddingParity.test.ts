@@ -11,8 +11,8 @@ import {
 	resolveExportOptions,
 } from "../../../hooks/utils/resolveExportOptions";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
-import { calcContentBounds } from "../../calcContentBounds";
-import type { VisualExtentRegistries } from "../../VisualExtentRegistries";
+import { calcContentBounds } from "../../extent/calcContentBounds";
+import type { VisualExtentRegistries } from "../../extent/VisualExtentRegistries";
 import { calcInitialCameraFromView } from "../calcInitialCameraFromView";
 import { calcScrollBounds } from "../calcScrollBounds";
 import { calcVisibleWorldRect } from "../calcVisibleWorldRect";

@@ -15,13 +15,13 @@ import type {
 } from "../../CanvasTypes";
 import { limitViewScroll } from "./utils/limitViewScroll";
 import type { CanvasRegistries } from "../../registries/CanvasRegistries";
-import { buildObjectBBoxes } from "../../utils/buildObjectBBoxes";
-import { buildSelectedIdsWithDescendants } from "../../utils/buildSelectedIdsWithDescendants";
-import { createInertDrag } from "../../utils/createInertDrag";
+import { buildObjectBBoxes } from "../../utils/extent/buildObjectBBoxes";
 import type { Gesture } from "../recognizer/GestureRecognizerTypes";
-import type { CanvasEvent, EventType } from "../registry/GestureHandlerTypes";
 import { calcSnapCandidates } from "./utils/snap/calcSnapCandidates";
 import { ZOOM } from "../../utils/camera/zoom";
+import { buildSelectedIdsWithDescendants } from "../../utils/tree/buildSelectedIdsWithDescendants";
+import { createInertDrag } from "../../utils/uiState/createInertDrag";
+import type { CanvasEvent, EventType } from "../registry/GestureHandlerTypes";
 
 /**
  * Event types that should open a drag and freeze its start snapshot.

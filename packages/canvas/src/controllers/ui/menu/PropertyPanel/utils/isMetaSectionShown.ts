@@ -1,7 +1,7 @@
 import type { ObjectPartKindRegistry } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
 import { readPickedPartStyleIntentKinds } from "../../../../selection/readers/readPickedPartStyleIntentKinds";
-import { resolveMetaTargetId } from "../../../../utils/resolveMetaTargetId";
+import { resolveMetaTargetId } from "../../../../utils/uiState/resolveMetaTargetId";
 
 /**
  * Whether the sidebar shows its Meta section — the note the selected object

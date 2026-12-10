@@ -25,7 +25,7 @@
 `controllers/` の下のほかの場所（以下のパスはそこから）:
 
 - `CanvasTypes.ts` — モデル。`TextEditDraft` と、`CanvasMode` の `"textEdit"` の場合
-- `utils/readTextEditDraft.ts` — 持ち主を伴わない下書き
+- `utils/uiState/readTextEditDraft.ts` — 持ち主を伴わない下書き
 
 ## 使う側に残すもの
 
@@ -45,4 +45,4 @@
 見つけるので、逆向きにも値を import すると 2 つのフォルダが互いに依存することになる。
 それでも `controllers/selection/writers/reconcileSelection.ts` は下書きが開いているかを
 知る必要があり、そのために `readTextEditDraft` を使う。この読み取りは `mode` だけを読み、
-選択から何も import しないので、制御層の一番下の `controllers/utils/` にある。
+選択から何も import しないので、制御層の一番下の `controllers/utils/` の中の `uiState/` にある。

@@ -34,9 +34,9 @@ import type {
 	SnapFeedback,
 } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
-import { closeStencilPopups } from "../../../utils/closeStencilPopups";
 import { commitEditIfChanged } from "../../../utils/commitEdit";
 import { createCowObjects } from "../../../utils/cowObjects";
+import { closeStencilPopups } from "../../../utils/uiState/closeStencilPopups";
 import type {
 	CanvasEvent,
 	GestureHandler,

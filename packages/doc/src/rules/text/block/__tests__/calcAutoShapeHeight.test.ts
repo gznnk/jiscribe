@@ -14,6 +14,7 @@ import { AUTO_HEIGHT_COMFORT_PADDING_EM } from "../autoHeightComfortPadding";
 import { calcAutoShapeHeight } from "../calcAutoShapeHeight";
 import { calcFullBoxTextRegion } from "../calcFullBoxTextRegion";
 import { calcTextContentBox } from "../calcTextContentBox";
+import { REGION_FAMILIES } from "./support/regionFamilies";
 
 /** Padding the text box adds around the text, left+right and top+bottom. */
 const HORIZONTAL_PADDING = 6 * 2;
@@ -211,12 +212,11 @@ describe("calcAutoShapeHeight", () => {
 		);
 	});
 
-	it("finds a band of fitting heights lying wholly between two of the climb's probes", () => {
+	it("finds a band lying wholly between two of the climb's probes under the probe its region closed at", () => {
 		// A delay-like cap that keeps eating width as the box grows: the text fits
 		// over a band of heights, and the fixture places that band strictly inside
-		// the (256, 512) probe gap. The cap leaves a box tall enough holding the
-		// text a character per line, so the climb does bracket a ceiling far above
-		// the band, and the walk below that ceiling is what answers.
+		// the (256, 512) probe gap. The cap has taken the whole width by the 1024
+		// probe, so no probe fits, and the walk below that one is what answers.
 		const width = 400;
 		const text = "a".repeat(740);
 		const shrinkingBox: ObjectDocTextRegionCalculator = (doc) => ({
@@ -248,10 +248,10 @@ describe("calcAutoShapeHeight", () => {
 		expect(fitsMirror(height! - 1)).toBe(false);
 	});
 
-	it("rescues such a band where no probe of the climb fits, for a text of differing runs", () => {
-		// The same cap, on a region that closes once the cap has taken the whole
-		// width: without that a box tall enough holds the text a character per
-		// line, the climb brackets it and the walk finds the band on its own.
+	it("finds such a band under the probe its region closed at, for a text of differing runs", () => {
+		// The same cap, on a region losing its height with its width, so every
+		// probe of the climb fails: the walk below the first probe the region
+		// closed at answers, as above.
 		const width = 400;
 		// The second family is what makes the runs differ under the estimate:
 		// every line it reaches is a pixel taller.
@@ -281,7 +281,7 @@ describe("calcAutoShapeHeight", () => {
 			return textHeight + COMFORT_PADDING <= box.height;
 		};
 		// Every probe of the climb fails, the last one at the search's cap
-		// (MAX_AUTO_SHAPE_HEIGHT) included, so only the rescue can answer.
+		// (MAX_AUTO_SHAPE_HEIGHT) included, so the climb brackets nothing.
 		for (let probe = 1; probe < 1_000_000; probe *= 2) {
 			expect(fitsMirror(probe), `probe ${probe}`).toBe(false);
 		}
@@ -299,6 +299,147 @@ describe("calcAutoShapeHeight", () => {
 		expect(height).not.toBeNull();
 		expect(fitsMirror(height!)).toBe(true);
 		expect(fitsMirror(height! - 1)).toBe(false);
+	});
+
+	it("rescues a band between two probes on a region that never closes on its width", () => {
+		// Full width at every height, but no height at all once the box passes
+		// 400px: the text fits over a band inside the (256, 512) probe gap, which
+		// the band's top edge (400) falls in too, so no probe fits and no probe
+		// closes the region either. Only the rescue answers that.
+		const width = 400;
+		const text = "a".repeat(1300);
+		const flatteningBox: ObjectDocTextRegionCalculator = (doc) => ({
+			x: -doc.width / 2,
+			y: -doc.height / 2,
+			width: doc.width,
+			height: doc.height > 400 ? 0 : doc.height,
+		});
+		const contentBoxAt = (shapeHeight: number): Rect =>
+			calcTextContentBox(flatteningBox({ width, height: shapeHeight }, "body"));
+		const fitsMirror = (shapeHeight: number): boolean => {
+			const box = contentBoxAt(shapeHeight);
+			return (
+				heightOfTextAt(shapeHeight, text, flatteningBox, width) +
+					COMFORT_PADDING <=
+				box.height
+			);
+		};
+		for (let probe = 1; probe < 1_000_000; probe *= 2) {
+			expect(fitsMirror(probe), `probe ${probe}`).toBe(false);
+			expect(contentBoxAt(probe).width, `probe ${probe}`).toBeGreaterThan(0);
+		}
+		expect(fitsMirror(1_000_000)).toBe(false);
+		let shortestFitting: number | null = null;
+		for (let shapeHeight = 1; shapeHeight <= 512; shapeHeight += 1) {
+			if (fitsMirror(shapeHeight)) {
+				shortestFitting = shapeHeight;
+				break;
+			}
+		}
+		expect(shortestFitting).not.toBeNull();
+
+		expect(
+			calcAutoShapeHeight(
+				{ width, height: 0 },
+				text,
+				FALLBACK_FONT,
+				flatteningBox,
+				undefined,
+				AUTO_HEIGHT_COMFORT_PADDING_EM,
+			),
+		).toBe(shortestFitting);
+	});
+
+	it("walks under the probe its region closed at after opening, not one it was closed at from the start", () => {
+		// No width below 100px, then the delay-like cap from 100px up: the probes
+		// up to 64 find the region closed before it ever opened, and the one at
+		// 1024 finds it closed again. The band of fitting heights lies between.
+		const width = 400;
+		const text = "a".repeat(740);
+		const opensThenCloses: ObjectDocTextRegionCalculator = (doc) =>
+			doc.height < 100
+				? { x: 0, y: 0, width: 0, height: 0 }
+				: {
+						x: -doc.width / 2,
+						y: -doc.height / 2,
+						width: Math.max(0, doc.width - doc.height / 2),
+						height: doc.height,
+					};
+		const fitsMirror = (shapeHeight: number): boolean =>
+			shapeHeight >= 100 &&
+			heightOfTextAt(shapeHeight, text, opensThenCloses, width) +
+				COMFORT_PADDING <=
+				shapeHeight - VERTICAL_PADDING;
+
+		const height = calcAutoShapeHeight(
+			{ width, height: 0 },
+			text,
+			FALLBACK_FONT,
+			opensThenCloses,
+			undefined,
+			AUTO_HEIGHT_COMFORT_PADDING_EM,
+		);
+
+		expect(height).not.toBeNull();
+		expect(fitsMirror(height!)).toBe(true);
+		expect(fitsMirror(height! - 1)).toBe(false);
+	});
+
+	it("answers null where a delay-like cap closes the region before the text fits, and the fitting height where it does not", () => {
+		const delayRegion = REGION_FAMILIES.find(({ name }) =>
+			name.includes("(delay)"),
+		)!.textRegion;
+		const heightFor = (text: string): number | null =>
+			calcAutoShapeHeight(
+				{ width: 120, height: 0 },
+				text,
+				FALLBACK_FONT,
+				delayRegion,
+				undefined,
+				AUTO_HEIGHT_COMFORT_PADDING_EM,
+			);
+		// Six words fit, a word a line, before the cap has taken the whole width
+		// (at 216px here); seven fit at no height short of that.
+		expect(heightFor("approval ".repeat(6))).toBe(109);
+		expect(heightFor("approval ".repeat(7))).toBeNull();
+	});
+
+	it.each([
+		{ name: "a word", text: "abc" },
+		{ name: "a space", text: " " },
+		{ name: "a newline", text: "\n" },
+		{ name: "runs of a space", text: [{ text: " " }, { text: "" }] },
+	])(
+		"answers null for a text with characters in a region left no width: $name",
+		({ text }) => {
+			// The text box's own padding takes the whole width.
+			for (const width of [widthFor(0), widthFor(0) - 4]) {
+				expect(
+					calcAutoShapeHeight(
+						{ width, height: 0 },
+						text,
+						FALLBACK_FONT,
+						calcFullBoxTextRegion,
+						undefined,
+						AUTO_HEIGHT_COMFORT_PADDING_EM,
+					),
+					`${width}px`,
+				).toBeNull();
+			}
+		},
+	);
+
+	it("still sizes an empty text to its one line in a region left no width", () => {
+		expect(
+			calcAutoShapeHeight(
+				{ width: widthFor(0), height: 0 },
+				[{ text: "" }],
+				FALLBACK_FONT,
+				calcFullBoxTextRegion,
+				undefined,
+				AUTO_HEIGHT_COMFORT_PADDING_EM,
+			),
+		).toBe(LINE_HEIGHT + VERTICAL_PADDING + COMFORT_PADDING);
 	});
 
 	it("searches through a region that only opens above a minimum height", () => {

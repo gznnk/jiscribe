@@ -1,8 +1,8 @@
-import { calcSelectionBounds } from "../calcSelectionBounds";
 import { calcViewportForBounds } from "./calcViewportForBounds";
 import type { Viewport } from "../../../rendering/Viewport";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import type { VisualExtentRegistries } from "../VisualExtentRegistries";
+import { calcSelectionBounds } from "../extent/calcSelectionBounds";
+import type { VisualExtentRegistries } from "../extent/VisualExtentRegistries";
 
 type FitOptions = {
 	/** Viewport width in screen px. */

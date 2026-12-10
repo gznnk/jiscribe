@@ -81,7 +81,10 @@ const PADDING_EMS = [0, 0.5, 0.75, 1.25];
 /**
  * How far the exhaustive walk climbs, which bounds what one trial can cost.
  * Above it a trial is still checked for holding its text. What lands there is a
- * region the box has closed, or one a few characters wide.
+ * narrow box whose region keeps its width, a few characters wide. A region the
+ * box closes on its width does not: the delay family closes by twice the widest
+ * box drawn here, and the null a text it has not fitted by then answers is
+ * walked up to here like any other.
  */
 const EXHAUSTIVE_WALK_CEILING = 3000;
 

@@ -5,10 +5,10 @@ import { type Dispatch, type RefObject, useLayoutEffect, useRef } from "react";
 
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import type { CanvasAction } from "../reducer/CanvasActions";
-import { calcContentBounds } from "../utils/calcContentBounds";
 import { calcInitialCameraFromView } from "../utils/camera/calcInitialCameraFromView";
 import { ZOOM } from "../utils/camera/zoom";
-import type { VisualExtentRegistries } from "../utils/VisualExtentRegistries";
+import { calcContentBounds } from "../utils/extent/calcContentBounds";
+import type { VisualExtentRegistries } from "../utils/extent/VisualExtentRegistries";
 
 type InitialViewOpenOptions = {
 	/**

@@ -17,9 +17,9 @@ import { isGroupState } from "../../../states/objects/primitives/group/GroupStat
 import {
 	calcConnectorDrawnBoundingBox,
 	calcConnectorExtentBound,
-} from "../../utils/calcConnectorBoundingBox";
-import { calcObjectBoundingBox } from "../../utils/calcObjectBoundingBox";
-import type { VisualExtentRegistries } from "../../utils/VisualExtentRegistries";
+} from "../../utils/extent/calcConnectorBoundingBox";
+import { calcObjectBoundingBox } from "../../utils/extent/calcObjectBoundingBox";
+import type { VisualExtentRegistries } from "../../utils/extent/VisualExtentRegistries";
 
 /**
  * Margin (world px) added around the visible rect. Absorbs extents the bbox

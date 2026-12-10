@@ -143,6 +143,35 @@ describe("bounds of a shape that states no height", () => {
 		).toBe(16 * (2 - AUTO_HEIGHT_COMFORT_PADDING_EM) * 2);
 	});
 
+	it("reads a text no height fits as the one-line box the canvas draws it at", () => {
+		// The text box's own padding takes the whole of a 12px width.
+		const { doc, id } = autoHeightDoc({ width: TEXT_BOX_PADDING_X * 2 });
+
+		// A 16px line box and the default comfort padding above and below:
+		// 16 × 1.5 + 16 × 0.75 × 2.
+		expect(docOps.getObjectBounds(doc, id)!.height).toBe(48);
+	});
+
+	it("still reads 0 for a type that does not derive its height", () => {
+		const fixedDocOps = createDocOps({
+			plugins: [
+				{
+					id: "fixed-plugin",
+					objects: {
+						fixed: {
+							...cappedDefinition,
+							features: { ...cappedDefinition.features, type: "fixed" },
+							autoHeight: false,
+						},
+					},
+				},
+			],
+		});
+		const { doc, id } = autoHeightDoc({ type: "fixed" });
+
+		expect(fixedDocOps.getObjectBounds(doc, id)!.height).toBe(0);
+	});
+
 	it("aligns against the derived box, not against a flat one", () => {
 		const { doc, id } = autoHeightDoc();
 		docOps.addObject(doc, "rect", { x: 0, y: 0, width: 60, height: 40 });
@@ -163,6 +192,15 @@ describe("resizing a shape that states no height", () => {
 
 		expect(readObject(doc, id).height).toBeUndefined();
 		expect(docOps.getObjectBounds(doc, id)!.height).toBeLessThan(tallAt200);
+	});
+
+	it("widens one whose text no height fits, the box it is drawn at not being flat", () => {
+		const { doc, id } = autoHeightDoc({ width: TEXT_BOX_PADDING_X * 2 });
+
+		docOps.resizeObject(doc, id, { width: 200 });
+
+		expect(readObject(doc, id)).toMatchObject({ width: 200 });
+		expect(readObject(doc, id).height).toBeUndefined();
 	});
 
 	it("writes the height it was drawn at once the height is scaled", () => {

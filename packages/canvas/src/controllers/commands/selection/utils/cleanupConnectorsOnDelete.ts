@@ -7,7 +7,7 @@ import {
 import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
-import { getRootConnectorIds } from "../../../utils/getRootConnectorIds";
+import { getRootConnectorIds } from "../../../utils/tree/getRootConnectorIds";
 
 /**
  * Clean up connectors that are affected by shape deletion.

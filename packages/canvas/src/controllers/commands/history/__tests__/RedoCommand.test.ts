@@ -6,7 +6,7 @@ import type { CanvasControllerState, DocSnapshot } from "../../../CanvasTypes";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
-import { EMPTY_SELECTION } from "../../../utils/emptySelection";
+import { EMPTY_SELECTION } from "../../../utils/uiState/emptySelection";
 import { RedoCommand } from "../RedoCommand";
 
 const registries = createTestRegistries();

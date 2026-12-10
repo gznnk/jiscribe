@@ -10,8 +10,8 @@ import type {
 } from "../CanvasTypes";
 import { createDocSnapshotFromState } from "../history/resolveDocSnapshot";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
-import { resetUiState } from "../utils/resetUiState";
-import { seedChromeSidebars } from "../utils/sidebarsState";
+import { resetUiState } from "../utils/uiState/resetUiState";
+import { seedChromeSidebars } from "../utils/uiState/sidebarsState";
 
 /**
  * Viewport a canvas starts at, before anything has been measured or the host's

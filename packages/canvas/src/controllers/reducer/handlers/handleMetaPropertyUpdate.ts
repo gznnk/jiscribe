@@ -2,7 +2,7 @@ import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { applyMetaField } from "../../utils/applyMetaField";
 import { copyObjectsRecord } from "../../utils/cowObjects";
-import { resolveMetaTargetId } from "../../utils/resolveMetaTargetId";
+import { resolveMetaTargetId } from "../../utils/uiState/resolveMetaTargetId";
 import type { MetaProperty } from "../CanvasActions";
 
 /**

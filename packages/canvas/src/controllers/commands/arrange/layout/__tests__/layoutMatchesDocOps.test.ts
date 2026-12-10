@@ -24,7 +24,7 @@ import { createCanvasReducer } from "../../../../reducer/canvasReducer";
 import { createInitialControllerState } from "../../../../reducer/createInitialControllerState";
 import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
 import { reconcileConnectorVertices } from "../../../../utils/reconcileConnectorVertices";
-import { sortObjectIdsByZOrder } from "../../../../utils/sortObjectIdsByZOrder";
+import { sortObjectIdsByZOrder } from "../../../../utils/tree/sortObjectIdsByZOrder";
 import {
 	LayoutLeftToRightCommand,
 	LayoutTopToBottomCommand,

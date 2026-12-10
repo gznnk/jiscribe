@@ -7,7 +7,7 @@ import { createMultiSelectGroup } from "../selection/readers/createMultiSelectGr
 import { selectRequestedIds } from "../selection/writers/selectRequestedIds";
 import { resolveScrollWallPadding } from "../utils/camera/resolveScrollWallPadding";
 import { reconcileObjectContentSizes } from "../utils/reconcileObjectContentSizes";
-import { resetUiState } from "../utils/resetUiState";
+import { resetUiState } from "../utils/uiState/resetUiState";
 
 /**
  * Whether undo, redo and revert should be offered right now — the enabled look

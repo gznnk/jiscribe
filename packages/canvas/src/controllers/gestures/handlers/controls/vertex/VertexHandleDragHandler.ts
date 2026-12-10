@@ -13,9 +13,9 @@ import {
 	type VertexHandleTarget,
 } from "./vertexHandleAction";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
-import { closeStencilPopups } from "../../../../utils/closeStencilPopups";
 import { commitEdit, commitEditIfChanged } from "../../../../utils/commitEdit";
 import { createCowObjects } from "../../../../utils/cowObjects";
+import { closeStencilPopups } from "../../../../utils/uiState/closeStencilPopups";
 import { ControlStrategy } from "../../../registry/ControlStrategy";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
 import { claimDrag } from "../../../utils/claimDrag";

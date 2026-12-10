@@ -1,5 +1,5 @@
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
-import { walkParentChain } from "../../../utils/walkParentChain";
+import { walkParentChain } from "../../../utils/tree/walkParentChain";
 
 /**
  * Returns the deepest group that is an ancestor of every object in `ids`,

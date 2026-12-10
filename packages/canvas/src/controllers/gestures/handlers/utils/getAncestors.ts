@@ -1,5 +1,5 @@
 import type { CanvasControllerState } from "../../../CanvasTypes";
-import { walkParentChain } from "../../../utils/walkParentChain";
+import { walkParentChain } from "../../../utils/tree/walkParentChain";
 
 /**
  * Gets all ancestor IDs of an object, ordered from root to leaf (outermost to innermost).

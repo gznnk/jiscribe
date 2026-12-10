@@ -45,7 +45,7 @@ import {
 } from "../../../../states/objects/connector/ConnectorState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
-import { moveObjectTree } from "../../../utils/moveObjectTree";
+import { moveObjectTree } from "../../../utils/move/moveObjectTree";
 
 const toEdgeEndpoint = (
 	ownerId: string,

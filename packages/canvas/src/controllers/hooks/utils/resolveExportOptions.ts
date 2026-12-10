@@ -16,12 +16,12 @@ import {
 	collectSelectionSubset,
 	type SelectionSubset,
 } from "../../selection/readers/collectSelectionSubset";
-import { calcContentBounds } from "../../utils/calcContentBounds";
-import { calcObjectsBoundingBox } from "../../utils/calcObjectBoundingBox";
 import { calcVisibleWorldRect } from "../../utils/camera/calcVisibleWorldRect";
-import { getTopLevelSelectedIds } from "../../utils/getTopLevelSelectedIds";
+import { calcContentBounds } from "../../utils/extent/calcContentBounds";
+import { calcObjectsBoundingBox } from "../../utils/extent/calcObjectBoundingBox";
+import type { VisualExtentRegistries } from "../../utils/extent/VisualExtentRegistries";
 import type { SnapshotRenderScope } from "../../utils/SnapshotRenderScope";
-import type { VisualExtentRegistries } from "../../utils/VisualExtentRegistries";
+import { getTopLevelSelectedIds } from "../../utils/tree/getTopLevelSelectedIds";
 
 /**
  * Fallback margin (world px) kept around the content in exported images, used

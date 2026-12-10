@@ -8,7 +8,7 @@ import {
 import { isTextSlotPart } from "../../selection/readers/isTextSlotPart";
 import { readActivePartFocusId } from "../../selection/readers/readActivePartFocusId";
 import { selectTextSlot } from "../../selection/writers/selectTextSlot";
-import { closeStencilPopups } from "../../utils/closeStencilPopups";
+import { closeStencilPopups } from "../../utils/uiState/closeStencilPopups";
 import type { ExecutableCommand } from "../CommandTypes";
 
 /**

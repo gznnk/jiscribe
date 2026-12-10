@@ -99,6 +99,17 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   900-character paragraph with styled runs took 8 to 18 seconds to derive one
   height, and now takes about 0.1. Plain text in those four types derives two to
   three times faster as well. The heights derived are unchanged.
+- **A `delay` sized from its text no longer shoots thousands of pixels tall.**
+  Its rounded side takes width as the box grows, and once the side took all of
+  it before the text fit, the height was derived from the text set a character
+  per line in no width at all: 604px for 26 characters 120px wide, 1,564px for
+  71 characters 160px wide, with the text drawn outside the shape. A text with
+  any character in it, a space or a newline included, now fits no height that
+  leaves it no width, so such a shape has no derived height. The canvas draws it
+  as a one-line box, or at the height it was last drawn at; the document ops now
+  read it as that same one-line box (`calcOneLineAutoHeight`, exported from
+  `@jiscribe/doc`) where they read a height of 0; and `diagnose` reports it as
+  an error naming the type, the width and the font size.
 
 ## [0.13.0] - 2026-12-08
 

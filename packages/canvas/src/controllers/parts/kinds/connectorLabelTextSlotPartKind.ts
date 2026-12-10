@@ -24,7 +24,7 @@ import {
 import { TEXT_STYLE_INTENT_KINDS } from "../../style/StyleIntent";
 import { CONNECTOR_STYLE_TABLE } from "../../style/tables/connectorStyleTable";
 import { clearConnectorLabel } from "../../utils/clearConnectorLabel";
-import type { ConnectorRouteRegistries } from "../../utils/VisualExtentRegistries";
+import type { ConnectorRouteRegistries } from "../../utils/extent/VisualExtentRegistries";
 
 /**
  * The style intent kinds a picked label receives: every `label.*` row of the
