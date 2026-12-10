@@ -134,9 +134,9 @@ export type {
 	ViewOpenMode,
 	ViewScrollMode,
 	ViewPaddingDoc,
-	// Headless parse/build API. `createCanvasParser` and the doc-ops live on the
-	// `./doc` entry (UI-free); the root carries only the result types, so a UI consumer
-	// can type a parse result without importing the parser factory itself.
+	// Headless parse/build API. `createCanvasParser` and the doc-ops live on
+	// `@jiscribe/doc` (UI-free); this entry carries only the result types, so a UI
+	// consumer can type a parse result without importing the parser factory itself.
 	SemanticDiagnostic,
 	CanvasParseResult,
 	CanvasParser,

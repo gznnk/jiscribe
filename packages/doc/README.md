@@ -11,9 +11,10 @@ model without the UI coming with it.
 
 ## Entry points
 
-| Entry           | Description                                                                                                                                                                                                                                            |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@jiscribe/doc` | Doc types, `createCanvasParser`, `createDocOps`, `builtinObjectDocDefinitions`, the parts a type is built from (doc factories, doc validators, text metrics), and `.jis.png` / `.jis.svg` source embedding and extraction. There are no deeper entries |
+| Entry                   | Description                                                                                                                                                                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@jiscribe/doc`         | Doc types, `createCanvasParser`, `createDocOps`, `builtinObjectDocDefinitions`, the parts a type is built from (doc factories, doc validators, text metrics), and `.jis.png` / `.jis.svg` source embedding and extraction. There are no deeper entries |
+| `@jiscribe/doc/testing` | Test-only helpers, not part of the runtime API. A shape plugin's parse-check suite reaches them through `@jiscribe/canvas-sdk/testing`                                                                                                                 |
 
 ## Directory structure
 

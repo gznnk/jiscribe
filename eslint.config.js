@@ -714,7 +714,7 @@ export default tseslint.config(
 		// Plugins do not look at the canvas, the document layer or the AI tool contract
 		// directly: the shape-authoring kit (@jiscribe/canvas-sdk) is their only contact
 		// with them, its /doc with @jiscribe/doc and its ./tools with
-		// @jiscribe/ai-tools-sdk.
+		// @jiscribe/ai-tools-sdk. The subpaths of the two packages are shut with them.
 		files: ["plugins/*/src/**"],
 		rules: {
 			"no-restricted-imports": [
@@ -740,7 +740,14 @@ export default tseslint.config(
 							message:
 								"Import through the package root. Reaching into src/ is not allowed.",
 						},
-						docCuratedEntriesOnly,
+						{
+							group: ["@jiscribe/canvas/**"],
+							message: "Use @jiscribe/canvas-sdk instead.",
+						},
+						{
+							group: ["@jiscribe/doc/**"],
+							message: "Use @jiscribe/canvas-sdk/doc instead.",
+						},
 					],
 				},
 			],
@@ -787,6 +794,14 @@ export default tseslint.config(
 							group: ["@jiscribe/*/src/*"],
 							message:
 								"Import through the package root. Reaching into src/ is not allowed.",
+						},
+						{
+							group: ["@jiscribe/canvas/**"],
+							message: "Use @jiscribe/canvas-sdk instead.",
+						},
+						{
+							group: ["@jiscribe/doc/**"],
+							message: "Use @jiscribe/canvas-sdk/doc instead.",
 						},
 						{
 							group: ["react", "react/*", "react-dom", "react-dom/*"],

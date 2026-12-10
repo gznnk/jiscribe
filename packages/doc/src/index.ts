@@ -386,8 +386,7 @@ export { validateDocKeys } from "./parse/validateDocKeys";
 // families measure faithfully (CANVAS_FONT_FAMILIES).
 export { DEFAULT_FONT_FAMILY } from "./model/objects/types/text/CanvasFontFamily";
 // The closed set a document may name, for a doc-side validator or a shape
-// choosing its own default. Carries no UI dependency, so it belongs on this
-// entry as well as the root — a plugin's `schema/**` cannot reach the root.
+// choosing its own default.
 export { CANVAS_FONT_FAMILIES } from "./model/objects/types/text/CanvasFontFamily";
 export type {
 	CanvasFontFamily,
