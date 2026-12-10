@@ -19,18 +19,10 @@ import {
 	headlessChromiumPath,
 	NO_HEADLESS_CHROMIUM_REASON,
 } from "../support/headlessChromium";
-
-/** A 1x1 PNG: the image the file starts as, before anything draws it */
-const ONE_PIXEL_PNG = Buffer.from(
-	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
-	"base64",
-);
+import { ONE_PIXEL_PNG, readPngWidth } from "../support/pngFixtures";
 
 /** One large nudge, which the canvas moves the selection by */
 const NUDGE_STEP = 10;
-
-/** The width a PNG's IHDR chunk gives, in pixels */
-const readPngWidth = (png: Buffer): number => png.readUInt32BE(16);
 
 /** The x of the first shape in the document a .jis.png carries, or null */
 const readEmbeddedFirstX = (png: Buffer): number | null => {

@@ -15,15 +15,7 @@ import {
 	headlessChromiumPath,
 	NO_HEADLESS_CHROMIUM_REASON,
 } from "../support/headlessChromium";
-
-/** A 1x1 PNG: the image file the diagram shows, and the image it starts as */
-const ONE_PIXEL_PNG = Buffer.from(
-	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
-	"base64",
-);
-
-/** The width a PNG's IHDR chunk gives, in pixels */
-const readPngWidth = (png: Buffer): number => png.readUInt32BE(16);
+import { ONE_PIXEL_PNG, readPngWidth } from "../support/pngFixtures";
 
 /**
  * Writes a .jis.png into `dirPath` carrying one image shape that names `src`,

@@ -1290,7 +1290,7 @@ describe("a person's save of an image on display", () => {
 		).toEqual([]);
 	});
 
-	it("is drawn, when the window writes out its edits on close_canvas, before the drawer goes", async () => {
+	it("is drawn, when the window writes out its edits on shutdown (runtime.close), before the drawer goes", async () => {
 		const { imagePath, viewer, origin } = await openImageInViewer();
 		await expect.poll(() => windowsOf("drawer").length).toBe(1);
 		const savedText = serializeAsViewer(movedDoc());
