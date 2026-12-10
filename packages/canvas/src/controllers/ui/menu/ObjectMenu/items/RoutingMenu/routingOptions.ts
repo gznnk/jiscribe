@@ -3,7 +3,7 @@ import type { ConnectorRouting } from "@jiscribe/doc";
 
 import type { CanvasMessageStrings } from "../../../../../../foundation/i18n/CanvasMessagesTypes";
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
-import { isSelectedConnectorSelfLoop } from "../../../../../utils/isSelectedConnectorSelfLoop";
+import { isSelectedConnectorSelfLoop } from "../../../../../selection/readers/isSelectedConnectorSelfLoop";
 import { CurvedConnectorIcon } from "../../../../icons/CurvedConnectorIcon";
 import { OrthogonalConnectorIcon } from "../../../../icons/OrthogonalConnectorIcon";
 import { OrthogonalRoundedConnectorIcon } from "../../../../icons/OrthogonalRoundedConnectorIcon";

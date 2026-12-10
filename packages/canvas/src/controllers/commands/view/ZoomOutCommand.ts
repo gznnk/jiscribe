@@ -1,7 +1,7 @@
 import { PRECISION } from "@jiscribe/doc";
 import { roundToDecimal } from "@jiscribe/geometry";
 
-import { ZOOM, stepZoomOut } from "../../utils/zoom";
+import { ZOOM, stepZoomOut } from "../../utils/camera/zoom";
 import type { ExecutableCommand } from "../CommandTypes";
 
 export const ZoomOutCommand: ExecutableCommand = {

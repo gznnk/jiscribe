@@ -7,7 +7,7 @@ import { readActivePartFocusId } from "../../selection/readers/readActivePartFoc
 import {
 	calcCameraToRevealBox,
 	FOCUS_REVEAL_PADDING,
-} from "../../utils/calcCameraToRevealBox";
+} from "../../utils/camera/calcCameraToRevealBox";
 
 /** Whether the two selections name the same active part of the same object. */
 const isSameActivePart = (

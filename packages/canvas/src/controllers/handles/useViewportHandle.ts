@@ -13,12 +13,12 @@ import type { Camera, CanvasControllerState } from "../CanvasTypes";
 import { getSvgPoint } from "../gestures/recognizer/utils/getSvgPoint";
 import type { CanvasAction } from "../reducer/CanvasActions";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
-import { calcFitViewport } from "../utils/calcFitViewport";
-import { calcSelectionFitViewport } from "../utils/calcSelectionFitViewport";
-import { calcViewportForBounds } from "../utils/calcViewportForBounds";
-import { calcVisibleWorldRect } from "../utils/calcVisibleWorldRect";
-import { getClientPoint } from "../utils/getClientPoint";
-import { ZOOM } from "../utils/zoom";
+import { getClientPoint } from "./utils/getClientPoint";
+import { calcFitViewport } from "../utils/camera/calcFitViewport";
+import { calcSelectionFitViewport } from "../utils/camera/calcSelectionFitViewport";
+import { calcViewportForBounds } from "../utils/camera/calcViewportForBounds";
+import { calcVisibleWorldRect } from "../utils/camera/calcVisibleWorldRect";
+import { ZOOM } from "../utils/camera/zoom";
 
 /** Per-call options shared by the fit methods of {@link CanvasViewportHandle} */
 export type CanvasFitOptions = {

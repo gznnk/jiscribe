@@ -20,7 +20,7 @@ test.describe("toolbar zoom buttons", () => {
 	test("zooms one step per click and returns to 100% on reset", async ({
 		canvas,
 	}) => {
-		// The zoom stops are 1 -> 1.25 (ZOOM_STOPS in constants/zoom.ts).
+		// The zoom stops are 1 -> 1.25 (ZOOM_STOPS in controllers/utils/camera/zoom.ts).
 		await canvas.page.click(zoomInButton);
 		await expect(canvas.page.locator(readout)).toHaveText("125%");
 

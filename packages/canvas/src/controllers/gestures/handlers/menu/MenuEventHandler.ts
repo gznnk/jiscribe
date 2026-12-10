@@ -8,11 +8,11 @@ import { StencilLibraryPanelHandler } from "./StencilLibraryPanelHandler";
 import { ToolbarHandler } from "./ToolbarHandler";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
-import { claimDrag } from "../../../utils/claimDrag";
 import type {
 	CanvasEvent,
 	GestureHandler,
 } from "../../registry/GestureHandlerTypes";
+import { claimDrag } from "../../utils/claimDrag";
 import { isPerTargetInteraction } from "../utils/isPerTargetInteraction";
 
 /**

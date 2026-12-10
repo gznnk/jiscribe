@@ -43,6 +43,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `CANVAS_IMAGE_EXTENSIONS` names the two extensions. `writeCanvasImageFile`
   draws and writes a document read from elsewhere into an image, replacing
   what is there without the findings check `saveCanvasImageFile` applies.
+- **Canvas: a single polygon or polyline turns on a rotation knob.** Selecting
+  one shows the knob beside its vertex handles, with no resize handles. The
+  shape keeps no angle: turning it moves its vertices, and once released its
+  frame is upright around them again.
 
 ### Changed
 

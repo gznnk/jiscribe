@@ -4,6 +4,7 @@ import type {
 	FrameKeyPoints,
 	Point,
 	Transform,
+	TransformedFrame,
 } from "@jiscribe/geometry";
 
 import type { MovePreview } from "../rendering/layers/content/MovePreview";
@@ -43,7 +44,7 @@ export type SaveRequest = {
 
 /**
  * Coalescing state for merging consecutive operations into a single undo entry.
- * The history layer owns `recorded`; each event handler owns `pending`.
+ * recordHistoryIfNeeded owns `recorded`; each event handler owns `pending`.
  */
 export type HistoryCoalesce = {
 	/**
@@ -337,6 +338,13 @@ export type CanvasDragDetail =
 			 * says a handle is resizing.
 			 */
 			resize?: TransformDragResize;
+			/**
+			 * The frame the knob is drawn on, present only while a
+			 * single polygon or polyline is being rotated: its start bounding box
+			 * turned by the current angle. The shape stores no angle, so the
+			 * frame is carried here until release.
+			 */
+			pointsFrame?: TransformedFrame;
 	  }
 	| {
 			kind: "marquee";

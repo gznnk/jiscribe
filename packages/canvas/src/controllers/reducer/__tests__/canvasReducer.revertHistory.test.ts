@@ -11,8 +11,8 @@ import {
 import { rectDoc } from "./support/fixtures";
 import { createTestSnapshot } from "../../__tests__/support/createTestSnapshot";
 import type { CanvasControllerState, DocSnapshot } from "../../CanvasTypes";
+import { resolveDocSnapshot } from "../../history/resolveDocSnapshot";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
-import { resolveDocSnapshot } from "../../utils/resolveDocSnapshot";
 
 /**
  * REVERT_HISTORY stands in for however many undos it takes to reach an entry, so

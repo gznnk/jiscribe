@@ -6,7 +6,7 @@ import { useCanvasMessages } from "../../../../../foundation/i18n/CanvasMessages
 import { resolveCommandLabel } from "../../../../commands/CommandUtils";
 import { commandAction } from "../../../../gestures/handlers/menu/utils/menuActions";
 import { useCommandState } from "../../../../hooks/useCommandState";
-import { resolveGroupingCommandId } from "../../../../utils/resolveGroupingCommandId";
+import { resolveGroupingCommandId } from "../../utils/resolveGroupingCommandId";
 import { PropertyCommandButton } from "../common/PropertyControlsStyled";
 
 /**

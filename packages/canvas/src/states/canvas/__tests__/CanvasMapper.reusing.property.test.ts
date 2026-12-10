@@ -10,14 +10,14 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { deepFreezeState } from "../../../controllers/__tests__/support/deepFreezeState";
 import type { CanvasControllerState } from "../../../controllers/CanvasTypes";
+import {
+	createDocSnapshotFromState,
+	resolveDocSnapshot,
+} from "../../../controllers/history/resolveDocSnapshot";
 import type { CanvasAction } from "../../../controllers/reducer/CanvasActions";
 import { createCanvasReducer } from "../../../controllers/reducer/canvasReducer";
 import { createInitialControllerState } from "../../../controllers/reducer/createInitialControllerState";
 import { createTestRegistries } from "../../../controllers/registries/createCanvasRegistries";
-import {
-	createDocSnapshotFromState,
-	resolveDocSnapshot,
-} from "../../../controllers/utils/resolveDocSnapshot";
 import type { ObjectState } from "../../objects/base/ObjectState";
 import {
 	canvasToDoc,

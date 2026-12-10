@@ -9,7 +9,6 @@ import type {
 	TransformedFrame,
 } from "@jiscribe/geometry";
 
-import { getAncestors } from "./utils/getAncestors";
 import type { ObjectPartKindRegistry } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import {
 	parsePartAddress,
@@ -28,11 +27,8 @@ import type {
 } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
-import { determineClickSelection } from "../../../selection/writers/determineClickSelection";
-import { selectObjectByClick } from "../../../selection/writers/selectObjectByClick";
 import { selectTextSlot } from "../../../selection/writers/selectTextSlot";
 import { buildSelectedIdsWithDescendants } from "../../../utils/buildSelectedIdsWithDescendants";
-import { claimDrag } from "../../../utils/claimDrag";
 import { closeStencilPopups } from "../../../utils/closeStencilPopups";
 import { commitEditIfChanged } from "../../../utils/commitEdit";
 import { moveSelection } from "../../../utils/moveSelection";
@@ -40,9 +36,13 @@ import type {
 	CanvasEvent,
 	GestureHandler,
 } from "../../registry/GestureHandlerTypes";
+import { claimDrag } from "../../utils/claimDrag";
 import { calcLockedAxis, ORIGIN_SNAP_PX } from "../utils/axisLock";
 import { commitTextEditUnlessTouchPress } from "../utils/commitTextEditUnlessTouchPress";
+import { determineClickSelection } from "../utils/determineClickSelection";
+import { getAncestors } from "../utils/getAncestors";
 import { isPerTargetInteraction } from "../utils/isPerTargetInteraction";
+import { selectObjectByClick } from "../utils/selectObjectByClick";
 import { selectPartByClick } from "../utils/selectPartByClick";
 import {
 	buildSnapFeedback,

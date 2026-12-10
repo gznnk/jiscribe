@@ -1,0 +1,168 @@
+// @vitest-environment jsdom
+
+import type { TransformedFrame } from "@jiscribe/geometry";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { VERTEX_PART_KIND } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
+import type { CanvasSelection } from "../../../../selection/CanvasSelection";
+import { TransformControls } from "../../TransformControls";
+import { TransformControlsLayer } from "../TransformControlsLayer";
+
+// Without this React treats every `act` below as unsupported and warns, the
+// flushes being correct all the same.
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+let root: Root | null = null;
+
+afterEach(() => {
+	act(() => root?.unmount());
+	root = null;
+});
+
+const render = (element: React.ReactElement): HTMLElement => {
+	const container = document.createElement("div");
+	root?.unmount();
+	root = createRoot(container);
+	act(() => root?.render(<svg>{element}</svg>));
+	return container;
+};
+
+/** A triangle whose vertices' bounding box is 100x50 centered at (50, 25) */
+const polygon = {
+	id: "poly",
+	type: "polygon",
+	points: [
+		{ x: 0, y: 0 },
+		{ x: 100, y: 0 },
+		{ x: 50, y: 50 },
+	],
+} as unknown as ObjectState;
+
+const polyline = {
+	id: "poly",
+	type: "polyline",
+	points: [
+		{ x: 0, y: 0 },
+		{ x: 100, y: 50 },
+	],
+} as unknown as ObjectState;
+
+const connector = {
+	id: "poly",
+	type: "connector",
+	points: [{ x: 50, y: 50 }],
+	source: { anchor: { kind: "free", point: { x: 0, y: 0 } } },
+	target: { anchor: { kind: "free", point: { x: 100, y: 0 } } },
+} as unknown as ObjectState;
+
+const renderLayer = (
+	object: ObjectState,
+	{
+		rotatingPointsFrame = null,
+		isVertexDragging = false,
+		selection = { objectIds: ["poly"], part: null },
+	}: {
+		rotatingPointsFrame?: TransformedFrame | null;
+		isVertexDragging?: boolean;
+		selection?: CanvasSelection;
+	} = {},
+): HTMLElement =>
+	render(
+		<TransformControlsLayer
+			selection={selection}
+			objects={{ poly: object }}
+			isTextEditing={false}
+			selectionDragKind={rotatingPointsFrame ? "transform" : null}
+			rotatingPointsFrame={rotatingPointsFrame}
+			isVertexDragging={isVertexDragging}
+		/>,
+	);
+
+const rotationKnobOf = (container: HTMLElement) =>
+	container.querySelector('[data-action="rotation"]');
+
+const knobPosition = (container: HTMLElement) => {
+	const knob = rotationKnobOf(container);
+	return {
+		x: Number(knob?.getAttribute("cx")),
+		y: Number(knob?.getAttribute("cy")),
+	};
+};
+
+/** Where TransformControls itself puts the knob for `frame` */
+const knobPositionFor = (frame: TransformedFrame) =>
+	knobPosition(
+		render(<TransformControls frame={frame} handles={{ resize: false }} />),
+	);
+
+const BOUNDING_FRAME: TransformedFrame = {
+	cx: 50,
+	cy: 25,
+	width: 100,
+	height: 50,
+	rotation: 0,
+	scaleX: 1,
+	scaleY: 1,
+};
+
+describe("TransformControlsLayer: a single polygon or polyline", () => {
+	it.each([
+		["polygon", polygon],
+		["polyline", polyline],
+	])(
+		"draws the rotation knob and no resize handle on a %s",
+		(_type, object) => {
+			const container = renderLayer(object);
+
+			expect(rotationKnobOf(container)).not.toBeNull();
+			expect(
+				container.querySelectorAll('[data-action^="resize:"]'),
+			).toHaveLength(0);
+		},
+	);
+
+	it("puts the knob on the vertices' bounding box", () => {
+		const layerKnob = knobPosition(renderLayer(polygon));
+
+		expect(layerKnob).toEqual(knobPositionFor(BOUNDING_FRAME));
+	});
+
+	it("puts the knob on the turned frame while the shape is being rotated", () => {
+		const rotatingFrame = { ...BOUNDING_FRAME, rotation: 90 };
+		const layerKnob = knobPosition(
+			renderLayer(polygon, { rotatingPointsFrame: rotatingFrame }),
+		);
+
+		expect(layerKnob).toEqual(knobPositionFor(rotatingFrame));
+		expect(layerKnob).not.toEqual(knobPositionFor(BOUNDING_FRAME));
+	});
+
+	it("keeps the knob while a vertex is picked", () => {
+		const container = renderLayer(polygon, {
+			selection: {
+				objectIds: ["poly"],
+				part: {
+					kind: VERTEX_PART_KIND,
+					ranges: [{ anchorId: "1", focusId: "1" }],
+				},
+			},
+		});
+
+		expect(rotationKnobOf(container)).not.toBeNull();
+	});
+
+	it("draws nothing while a vertex or a midpoint is dragged", () => {
+		const container = renderLayer(polygon, { isVertexDragging: true });
+
+		expect(container.querySelector('[data-kind="control"]')).toBeNull();
+	});
+
+	it("draws nothing on a single connector", () => {
+		const container = renderLayer(connector);
+
+		expect(container.querySelector('[data-kind="control"]')).toBeNull();
+	});
+});

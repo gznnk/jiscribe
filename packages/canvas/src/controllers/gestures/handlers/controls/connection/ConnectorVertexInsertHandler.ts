@@ -8,12 +8,11 @@ import type {
 	SnapFeedback,
 } from "../../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../../registries/ICanvasRegistries";
-import { claimDrag } from "../../../../utils/claimDrag";
 import { commitEditIfChanged } from "../../../../utils/commitEdit";
 import { createCowObjects } from "../../../../utils/cowObjects";
-import { writeDragFeedback } from "../../../../utils/writeDragFeedback";
 import { ControlStrategy } from "../../../registry/ControlStrategy";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
+import { claimDrag } from "../../../utils/claimDrag";
 import { selectPartByClick } from "../../utils/selectPartByClick";
 import {
 	buildSnapFeedback,
@@ -22,6 +21,7 @@ import {
 } from "../../utils/snap/findSnap";
 import { isSnapSuppressed } from "../../utils/snap/isSnapSuppressed";
 import { startConnectorLabelEdit } from "../../utils/startConnectorLabelEdit";
+import { writeDragFeedback } from "../../utils/writeDragFeedback";
 
 /**
  * Handles inserting an intermediate waypoint into a connector segment.

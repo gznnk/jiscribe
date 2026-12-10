@@ -5,12 +5,11 @@ import type {
 	CanvasControllerState,
 	SnapFeedback,
 } from "../../../../CanvasTypes";
-import { claimDrag } from "../../../../utils/claimDrag";
 import { commitEditIfChanged } from "../../../../utils/commitEdit";
 import { createCowObjects } from "../../../../utils/cowObjects";
-import { writeDragFeedback } from "../../../../utils/writeDragFeedback";
 import { ControlStrategy } from "../../../registry/ControlStrategy";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
+import { claimDrag } from "../../../utils/claimDrag";
 import { excludeCenterCandidates } from "../../utils/snap/excludeCenterCandidates";
 import {
 	buildSnapFeedback,
@@ -18,6 +17,7 @@ import {
 	SNAP_THRESHOLD_PX,
 } from "../../utils/snap/findSnap";
 import { isSnapSuppressed } from "../../utils/snap/isSnapSuppressed";
+import { writeDragFeedback } from "../../utils/writeDragFeedback";
 
 /**
  * Handles vertex-insert control operations (adding a vertex to a segment).
