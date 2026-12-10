@@ -10,7 +10,7 @@ import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { connectorLabelPartSelection } from "../../selection/__tests__/support/connectorLabelPartSelection";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { textSlotPartSelection } from "../../selection/__tests__/support/textSlotPartSelection";
-import { readTextEditDraft } from "../../utils/readTextEditDraft";
+import { readTextEditDraft } from "../../utils/uiState/readTextEditDraft";
 import { createCanvasReducer } from "../canvasReducer";
 
 const canvasReducer = createCanvasReducer(createTestRegistries());

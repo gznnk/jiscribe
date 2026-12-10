@@ -12,7 +12,7 @@ import {
 import type { CanvasControllerState } from "../CanvasTypes";
 import { commitPartDeletion } from "../parts/utils/commitPartDeletion";
 import type { ICanvasRegistries } from "../registries/ICanvasRegistries";
-import { NORMAL_MODE } from "../utils/normalMode";
+import { NORMAL_MODE } from "../utils/uiState/normalMode";
 
 /** The registry slice a commit reads: the text slot kind, which says whether the slot outlives its text. */
 type CommitTextEditRegistries = Pick<ICanvasRegistries, "objectPartKind">;

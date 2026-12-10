@@ -1,4 +1,4 @@
-import type { CanvasMode } from "../CanvasTypes";
+import type { CanvasMode } from "../../CanvasTypes";
 
 /**
  * Neither editing text nor armed to draw. One frozen instance every writer that

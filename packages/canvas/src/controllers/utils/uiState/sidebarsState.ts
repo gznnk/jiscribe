@@ -2,7 +2,7 @@ import type {
 	CanvasControllerState,
 	CanvasInitialSidebars,
 	CanvasSidebarsState,
-} from "../CanvasTypes";
+} from "../../CanvasTypes";
 
 /** The reducer's share of the chrome: its form and the two panels. */
 export type ChromeSidebarsState = Pick<

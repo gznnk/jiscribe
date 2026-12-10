@@ -1,4 +1,4 @@
-import { closeStencilPopups } from "../../../utils/closeStencilPopups";
+import { closeStencilPopups } from "../../../utils/uiState/closeStencilPopups";
 import type {
 	CanvasEvent,
 	GestureHandler,

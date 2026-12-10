@@ -1,8 +1,8 @@
 import type { Point } from "@jiscribe/geometry";
 
-import type { ObjectState } from "../../states/objects/base/ObjectState";
-import { isGroupState } from "../../states/objects/primitives/group/GroupState";
-import type { ObjectBehaviorRegistry } from "../gestures/registry/ObjectBehaviorRegistry";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
+import type { ObjectBehaviorRegistry } from "../../gestures/registry/ObjectBehaviorRegistry";
 
 /**
  * Moves an object and, when it is a group, all of its descendants (including nested groups) by delta.

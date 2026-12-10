@@ -12,7 +12,7 @@ import {
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import { createTextSlotPartRegistry } from "../../../parts/kinds/__tests__/support/textSlotPartRegistry";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
-import { EMPTY_SELECTION } from "../../../utils/emptySelection";
+import { EMPTY_SELECTION } from "../../../utils/uiState/emptySelection";
 import { collectOutlinedPartRegions } from "../collectOutlinedPartRegions";
 
 /** Slot order is the key order of `text`: name → attributes → operations. */

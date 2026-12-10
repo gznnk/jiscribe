@@ -28,7 +28,7 @@ Elsewhere under `controllers/` (paths below are relative to it):
 
 - `CanvasTypes.ts` — the model: `TextEditDraft`, and the `"textEdit"` case of
   `CanvasMode`
-- `utils/readTextEditDraft.ts` — the draft without its owner
+- `utils/uiState/readTextEditDraft.ts` — the draft without its owner
 
 ## What stays with its users
 
@@ -49,4 +49,4 @@ two more examples, not the whole list.
 two folders depending on each other. `controllers/selection/writers/reconcileSelection.ts`
 needs to know whether a draft is open all the same, and takes `readTextEditDraft` for
 it. That reader reads `mode` alone and imports nothing from the selection, so it sits
-in `controllers/utils/`, the lowest controller layer.
+in `controllers/utils/uiState/`, under the lowest controller layer.

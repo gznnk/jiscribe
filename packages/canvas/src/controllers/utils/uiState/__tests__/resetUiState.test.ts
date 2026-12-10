@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import type { KeyPointsCacheEntry } from "../../CanvasTypes";
+import type { KeyPointsCacheEntry } from "../../../CanvasTypes";
 import { EMPTY_SELECTION } from "../emptySelection";
 import { resetUiState } from "../resetUiState";
 

@@ -2,8 +2,8 @@ import type { ObjectPartKindRegistry } from "../../../rendering/objects/registry
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { isTextStyleState } from "../../../states/objects/base/TextStyleState";
 import type { CanvasControllerState, TextEditDraft } from "../../CanvasTypes";
-import { NORMAL_MODE } from "../../utils/normalMode";
-import { readTextEditDraft } from "../../utils/readTextEditDraft";
+import { NORMAL_MODE } from "../../utils/uiState/normalMode";
+import { readTextEditDraft } from "../../utils/uiState/readTextEditDraft";
 import type { ObjectPartSelection } from "../CanvasSelection";
 import { isTextSlotPart } from "../readers/isTextSlotPart";
 

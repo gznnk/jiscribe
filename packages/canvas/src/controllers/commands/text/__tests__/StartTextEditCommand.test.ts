@@ -17,7 +17,7 @@ import { textSlotPartSelection } from "../../../selection/__tests__/support/text
 import { vertexPartSelection } from "../../../selection/__tests__/support/vertexPartSelection";
 import type { ObjectPartSelection } from "../../../selection/CanvasSelection";
 import { commitTextEditIfNeeded } from "../../../textEdit/commitTextEditIfNeeded";
-import { readTextEditDraft } from "../../../utils/readTextEditDraft";
+import { readTextEditDraft } from "../../../utils/uiState/readTextEditDraft";
 import { StartTextEditCommand } from "../StartTextEditCommand";
 
 const registries = createTestRegistries();

@@ -2,8 +2,8 @@ import { determineClickSelection } from "./determineClickSelection";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
-import { closeStencilPopups } from "../../../utils/closeStencilPopups";
 import type { ConnectorRouteRegistries } from "../../../utils/extent/VisualExtentRegistries";
+import { closeStencilPopups } from "../../../utils/uiState/closeStencilPopups";
 import type { Mods } from "../../registry/ObjectBehaviorTypes";
 
 /**

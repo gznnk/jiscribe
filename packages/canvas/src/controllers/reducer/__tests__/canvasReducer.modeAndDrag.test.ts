@@ -13,7 +13,7 @@ import type { CanvasControllerState } from "../../CanvasTypes";
 import { resolveInteractionStatus } from "../../handles/useInteractionHandle";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { textSlotPartSelection } from "../../selection/__tests__/support/textSlotPartSelection";
-import { readTextEditDraft } from "../../utils/readTextEditDraft";
+import { readTextEditDraft } from "../../utils/uiState/readTextEditDraft";
 import type { CanvasAction } from "../CanvasActions";
 import { createCanvasReducer } from "../canvasReducer";
 

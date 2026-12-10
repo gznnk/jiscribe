@@ -5,8 +5,8 @@ import type { ParentState } from "../../../states/objects/base/ParentState";
 import { isConnectorState } from "../../../states/objects/connector/ConnectorState";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import { calculateOrientedBoundsFromChildIds } from "../../../states/utils/calculateGroupOrientedBounds";
-import { closeStencilPopups } from "../../utils/closeStencilPopups";
 import { sortObjectIdsByZOrder } from "../../utils/tree/sortObjectIdsByZOrder";
+import { closeStencilPopups } from "../../utils/uiState/closeStencilPopups";
 import type { ExecutableCommand } from "../CommandTypes";
 
 export const GroupCommand: ExecutableCommand = {

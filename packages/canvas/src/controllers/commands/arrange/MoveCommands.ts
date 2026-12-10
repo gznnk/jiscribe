@@ -3,7 +3,7 @@ import type { Point } from "@jiscribe/geometry";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { getSelectedConnectorId } from "../../selection/readers/getSelectedConnectorId";
-import { moveSelection } from "../../utils/moveSelection";
+import { moveSelection } from "../../utils/move/moveSelection";
 import type { ExecutableCommand } from "../CommandTypes";
 
 /** Normal move distance (canvas coordinates, px) */

@@ -16,7 +16,7 @@ import {
 	textRectOf,
 } from "../../../style/__tests__/support/styleFixtures";
 import { materializeObjects } from "../../../utils/cowObjects";
-import { readTextEditDraft } from "../../../utils/readTextEditDraft";
+import { readTextEditDraft } from "../../../utils/uiState/readTextEditDraft";
 import { createCommandState } from "../../__tests__/support/createCommandState";
 import { runCommand } from "../../__tests__/support/dispatch";
 import {

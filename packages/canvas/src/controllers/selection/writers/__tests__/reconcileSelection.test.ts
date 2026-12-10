@@ -17,7 +17,7 @@ import { createConnectorLabelTextSlotPartKind } from "../../../parts/kinds/conne
 import { createTextSlotPartKindDefinition } from "../../../parts/kinds/textSlotPartKind";
 import { createVertexPartKindDefinition } from "../../../parts/kinds/vertexPartKind";
 import { createCanvasRegistries } from "../../../registries/createCanvasRegistries";
-import { readTextEditDraft } from "../../../utils/readTextEditDraft";
+import { readTextEditDraft } from "../../../utils/uiState/readTextEditDraft";
 import { connectorLabelPartSelection } from "../../__tests__/support/connectorLabelPartSelection";
 import { selectionOf } from "../../__tests__/support/selectionOf";
 import { vertexPartSelection } from "../../__tests__/support/vertexPartSelection";

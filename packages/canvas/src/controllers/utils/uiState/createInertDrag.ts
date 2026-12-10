@@ -1,4 +1,4 @@
-import type { CanvasDrag, DragStartSnapshot } from "../CanvasTypes";
+import type { CanvasDrag, DragStartSnapshot } from "../../CanvasTypes";
 
 /**
  * The drag every drag starts as (handleGesture's dragStart) and a cancelled one

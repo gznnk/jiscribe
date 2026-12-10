@@ -16,7 +16,7 @@ import { calcPartRegionWorldBounds } from "../../../../parts/utils/calcPartRegio
 import { useCanvasRegistries } from "../../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../../selection/CanvasSelection";
 import { calcObjectsBoundingBox } from "../../../../utils/extent/calcObjectBoundingBox";
-import { readTextEditDraft } from "../../../../utils/readTextEditDraft";
+import { readTextEditDraft } from "../../../../utils/uiState/readTextEditDraft";
 import { collectOutlinedPartRegions } from "../../../utils/collectOutlinedPartRegions";
 
 /** Distance between the ObjectMenu and the object (px) */

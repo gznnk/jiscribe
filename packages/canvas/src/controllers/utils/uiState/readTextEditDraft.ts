@@ -1,4 +1,4 @@
-import type { CanvasControllerState, TextEditDraft } from "../CanvasTypes";
+import type { CanvasControllerState, TextEditDraft } from "../../CanvasTypes";
 
 /**
  * The open text-editing session's draft, without its owner. A reader that needs

@@ -7,7 +7,7 @@ import { createTestRegistries } from "../../../../registries/createCanvasRegistr
 import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
 import { textSlotPartSelection } from "../../../../selection/__tests__/support/textSlotPartSelection";
 import { SelectionControlRegistry } from "../../../../ui/controls/SelectionControlRegistry";
-import { readTextEditDraft } from "../../../../utils/readTextEditDraft";
+import { readTextEditDraft } from "../../../../utils/uiState/readTextEditDraft";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
 import { ControlEventHandler } from "../ControlEventHandler";
 

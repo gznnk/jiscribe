@@ -9,8 +9,8 @@ import type { DeletableParts } from "../../parts/utils/readDeletableParts";
 import { readDeletableParts } from "../../parts/utils/readDeletableParts";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { collectObjectPartIds } from "../../selection/readers/collectObjectPartIds";
-import { closeStencilPopups } from "../../utils/closeStencilPopups";
-import { EMPTY_SELECTION } from "../../utils/emptySelection";
+import { closeStencilPopups } from "../../utils/uiState/closeStencilPopups";
+import { EMPTY_SELECTION } from "../../utils/uiState/emptySelection";
 import type { ExecutableCommand } from "../CommandTypes";
 
 /**

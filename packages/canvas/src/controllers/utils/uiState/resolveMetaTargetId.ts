@@ -1,4 +1,4 @@
-import type { CanvasControllerState } from "../CanvasTypes";
+import type { CanvasControllerState } from "../../CanvasTypes";
 
 /**
  * The one object the sidebar's Meta section names: the single selected object,

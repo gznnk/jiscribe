@@ -1,7 +1,7 @@
 import { isFreeEndpointRef, type EndpointRef } from "@jiscribe/doc";
 import type { Point } from "@jiscribe/geometry";
 
-import { moveObjectTree } from "./moveObjectTree";
+import { moveObjectTree } from "./move/moveObjectTree";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import {
 	isParentState,

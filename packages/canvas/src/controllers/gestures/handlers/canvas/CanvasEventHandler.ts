@@ -9,13 +9,13 @@ import { createMultiSelectGroup } from "../../../selection/readers/createMultiSe
 import { getSelectedConnectorId } from "../../../selection/readers/getSelectedConnectorId";
 import { commitTextEditIfNeeded } from "../../../textEdit/commitTextEditIfNeeded";
 import { ZOOM } from "../../../utils/camera/zoom";
+import { commitEdit } from "../../../utils/commitEdit";
 import {
 	closeStencilPopups,
 	isAnyStencilPopupOpen,
-} from "../../../utils/closeStencilPopups";
-import { commitEdit } from "../../../utils/commitEdit";
-import { EMPTY_SELECTION } from "../../../utils/emptySelection";
-import { NORMAL_MODE } from "../../../utils/normalMode";
+} from "../../../utils/uiState/closeStencilPopups";
+import { EMPTY_SELECTION } from "../../../utils/uiState/emptySelection";
+import { NORMAL_MODE } from "../../../utils/uiState/normalMode";
 import type { GestureHandler } from "../../registry/GestureHandlerTypes";
 import { claimDrag } from "../../utils/claimDrag";
 import { autoSelectParentGroups } from "../utils/autoSelectParentGroups";

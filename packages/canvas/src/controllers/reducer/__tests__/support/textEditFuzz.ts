@@ -31,7 +31,7 @@ import {
 } from "../../../style/TextFormat";
 import { readSelectionStyle } from "../../../style/walk/readSelectionStyle";
 import { graftTextEditDraft } from "../../../textEdit/graftTextEditDraft";
-import { readTextEditDraft } from "../../../utils/readTextEditDraft";
+import { readTextEditDraft } from "../../../utils/uiState/readTextEditDraft";
 import type { CanvasAction } from "../../CanvasActions";
 import { createCanvasReducer } from "../../canvasReducer";
 

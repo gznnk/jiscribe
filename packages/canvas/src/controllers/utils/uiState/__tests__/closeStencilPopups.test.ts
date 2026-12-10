@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { CanvasControllerState } from "../../CanvasTypes";
+import type { CanvasControllerState } from "../../../CanvasTypes";
 import {
 	closeStencilPopups,
 	isAnyStencilPopupOpen,

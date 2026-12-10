@@ -1,4 +1,4 @@
-import type { CanvasSelection } from "../selection/CanvasSelection";
+import type { CanvasSelection } from "../../selection/CanvasSelection";
 
 /**
  * Nothing selected. One frozen instance every clearing writer hands over

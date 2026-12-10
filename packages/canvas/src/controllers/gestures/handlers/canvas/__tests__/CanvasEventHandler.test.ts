@@ -13,7 +13,7 @@ import { selectionOf } from "../../../../selection/__tests__/support/selectionOf
 import { textSlotPartSelection } from "../../../../selection/__tests__/support/textSlotPartSelection";
 import { vertexPartSelection } from "../../../../selection/__tests__/support/vertexPartSelection";
 import type { ObjectPartSelection } from "../../../../selection/CanvasSelection";
-import { readTextEditDraft } from "../../../../utils/readTextEditDraft";
+import { readTextEditDraft } from "../../../../utils/uiState/readTextEditDraft";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
 import { CanvasEventHandler } from "../CanvasEventHandler";
 

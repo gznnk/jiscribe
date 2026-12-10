@@ -1,5 +1,5 @@
 import type { CanvasControllerState } from "../../CanvasTypes";
-import { closeStencilPopups } from "../../utils/closeStencilPopups";
+import { closeStencilPopups } from "../../utils/uiState/closeStencilPopups";
 
 /**
  * Selects a connector, dropping whatever else was selected: a connector is the

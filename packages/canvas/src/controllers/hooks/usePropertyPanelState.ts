@@ -1,8 +1,8 @@
 import { useRef } from "react";
 
 import type { CanvasControllerState } from "../CanvasTypes";
-import { isPropertyPanelShown } from "../utils/sidebarsState";
 import { collectDescendantIds } from "../utils/tree/collectDescendantIds";
+import { isPropertyPanelShown } from "../utils/uiState/sidebarsState";
 
 /**
  * Everything the properties sidebar reads, as one flat list to compare entry by

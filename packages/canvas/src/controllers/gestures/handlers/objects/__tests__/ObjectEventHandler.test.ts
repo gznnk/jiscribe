@@ -10,7 +10,7 @@ import { createTestRegistries } from "../../../../registries/createCanvasRegistr
 import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
 import { textSlotPartSelection } from "../../../../selection/__tests__/support/textSlotPartSelection";
 import type { ObjectPartSelection } from "../../../../selection/CanvasSelection";
-import { readTextEditDraft } from "../../../../utils/readTextEditDraft";
+import { readTextEditDraft } from "../../../../utils/uiState/readTextEditDraft";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
 import type { Mods } from "../../../registry/ObjectBehaviorTypes";
 import { ObjectEventHandler } from "../ObjectEventHandler";

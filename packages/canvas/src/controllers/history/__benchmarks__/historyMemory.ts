@@ -33,7 +33,7 @@ import type { ObjectBehaviorRegistry } from "../../gestures/registry/ObjectBehav
 import type { CanvasRegistries } from "../../registries/CanvasRegistries";
 import { createCanvasRegistries } from "../../registries/createCanvasRegistries";
 import { materializeObjects } from "../../utils/cowObjects";
-import { moveSelection } from "../../utils/moveSelection";
+import { moveSelection } from "../../utils/move/moveSelection";
 import {
 	createDocSnapshotFromState,
 	dropDocCache,

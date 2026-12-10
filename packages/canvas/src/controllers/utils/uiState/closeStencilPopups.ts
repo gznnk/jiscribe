@@ -1,4 +1,4 @@
-import type { CanvasControllerState } from "../CanvasTypes";
+import type { CanvasControllerState } from "../../CanvasTypes";
 
 /** The two shape pickers that float over the canvas: the category flyout and the Other shapes popover. */
 export type StencilPopupsClosed = Pick<

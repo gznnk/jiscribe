@@ -14,9 +14,9 @@ import type {
 	SelectionControlLayer,
 	SelectionControlProps,
 } from "../../ui/controls/SelectionControlTypes";
-import { closeStencilPopups } from "../../utils/closeStencilPopups";
 import { commitEdit } from "../../utils/commitEdit";
 import { createCowObjects } from "../../utils/cowObjects";
+import { closeStencilPopups } from "../../utils/uiState/closeStencilPopups";
 import { claimDrag } from "../utils/claimDrag";
 
 /**

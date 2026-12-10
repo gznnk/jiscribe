@@ -1,10 +1,10 @@
 import type { Point } from "@jiscribe/geometry";
 
-import { collectCowChangedKeys, createCowObjects } from "./cowObjects";
+import { collectCowChangedKeys, createCowObjects } from "../cowObjects";
 import { moveObjectTree } from "./moveObjectTree";
-import type { ObjectState } from "../../states/objects/base/ObjectState";
-import type { GroupState } from "../../states/objects/primitives/group/GroupState";
-import type { ObjectBehaviorRegistry } from "../gestures/registry/ObjectBehaviorRegistry";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
+import type { ObjectBehaviorRegistry } from "../../gestures/registry/ObjectBehaviorRegistry";
 
 export type MoveSelectionParams = {
 	/**

@@ -1,6 +1,6 @@
 import { isConnectorState } from "../../../../states/objects/connector/ConnectorState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
-import { closeStencilPopups } from "../../../utils/closeStencilPopups";
+import { closeStencilPopups } from "../../../utils/uiState/closeStencilPopups";
 import { claimDrag } from "../../utils/claimDrag";
 
 /**

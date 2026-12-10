@@ -2,9 +2,9 @@ import type { CanvasControllerState } from "../../CanvasTypes";
 import {
 	closeStencilPopups,
 	isAnyStencilPopupOpen,
-} from "../../utils/closeStencilPopups";
-import { EMPTY_SELECTION } from "../../utils/emptySelection";
-import { NORMAL_MODE } from "../../utils/normalMode";
+} from "../../utils/uiState/closeStencilPopups";
+import { EMPTY_SELECTION } from "../../utils/uiState/emptySelection";
+import { NORMAL_MODE } from "../../utils/uiState/normalMode";
 
 /**
  * Whether a full clear would change anything. Shared by the two commands that

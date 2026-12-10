@@ -101,7 +101,7 @@ import { resolveRenderedObjectIds } from "./utils/resolveRenderedObjectIds";
 import {
 	isPropertyPanelShown,
 	isStencilLibraryPanelShown,
-} from "./utils/sidebarsState";
+} from "./utils/uiState/sidebarsState";
 import { resolveDocumentSurface } from "../rendering/objects/utils/resolveDocumentSurface";
 
 type CanvasProps = {
