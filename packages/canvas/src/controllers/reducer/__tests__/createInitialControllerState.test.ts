@@ -1,8 +1,8 @@
 import type { CanvasDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
+import { resolveDocSnapshot } from "../../history/resolveDocSnapshot";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
-import { resolveDocSnapshot } from "../../utils/resolveDocSnapshot";
 import {
 	createInitialControllerState,
 	INITIAL_VIEWPORT,

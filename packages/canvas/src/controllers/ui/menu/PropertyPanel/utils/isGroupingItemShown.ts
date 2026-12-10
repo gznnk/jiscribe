@@ -1,7 +1,7 @@
 import type { ObjectPartKindRegistry } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
 import { readPickedPartStyleIntentKinds } from "../../../../selection/readers/readPickedPartStyleIntentKinds";
-import { isGroupingOffered } from "../../../../utils/isGroupingOffered";
+import { isGroupingOffered } from "../../utils/isGroupingOffered";
 
 /**
  * Whether the sidebar's Arrange section holds the group / ungroup button.

@@ -1,5 +1,5 @@
-import { fitGroupFrames } from "../../utils/fitGroupFrames";
 import type { SettleStep } from "../SettleStepTypes";
+import { fitGroupFrames } from "../utils/fitGroupFrames";
 
 /**
  * The group type's `"frame"` settle step (its `settleSteps`): fits the frames

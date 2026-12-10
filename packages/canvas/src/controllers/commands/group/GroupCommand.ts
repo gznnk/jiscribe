@@ -1,11 +1,11 @@
 import { GroupFeatures } from "@jiscribe/doc";
 
+import { findLowestCommonAncestor } from "./utils/findLowestCommonAncestor";
 import type { ParentState } from "../../../states/objects/base/ParentState";
 import { isConnectorState } from "../../../states/objects/connector/ConnectorState";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import { calculateOrientedBoundsFromChildIds } from "../../../states/utils/calculateGroupOrientedBounds";
 import { closeStencilPopups } from "../../utils/closeStencilPopups";
-import { findLowestCommonAncestor } from "../../utils/findLowestCommonAncestor";
 import { sortObjectIdsByZOrder } from "../../utils/sortObjectIdsByZOrder";
 import type { ExecutableCommand } from "../CommandTypes";
 

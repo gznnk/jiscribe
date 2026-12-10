@@ -28,14 +28,14 @@ import type {
 	SnapFeedback,
 } from "../../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../../registries/ICanvasRegistries";
-import { claimDrag } from "../../../../utils/claimDrag";
 import { closeStencilPopups } from "../../../../utils/closeStencilPopups";
 import { commitEditIfChanged } from "../../../../utils/commitEdit";
 import { createCowObjects } from "../../../../utils/cowObjects";
-import { writeDragFeedback } from "../../../../utils/writeDragFeedback";
 import { ControlStrategy } from "../../../registry/ControlStrategy";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
+import { claimDrag } from "../../../utils/claimDrag";
 import { isSnapSuppressed } from "../../utils/snap/isSnapSuppressed";
+import { writeDragFeedback } from "../../utils/writeDragFeedback";
 
 /**
  * Handles transform-control operations (resize and rotation).

@@ -7,11 +7,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { canvasToState } from "../../../../../states/canvas/CanvasMapper";
 import { toExportOptions } from "../../../../hooks/useExportDialog";
-import { createTestRegistries } from "../../../../registries/createCanvasRegistries";
 import {
 	EXPORT_FIT_PADDING,
 	resolveExportOptions,
-} from "../../../../utils/resolveExportOptions";
+} from "../../../../hooks/utils/resolveExportOptions";
+import { createTestRegistries } from "../../../../registries/createCanvasRegistries";
 import { ExportDialog } from "../ExportDialog";
 import type { ExportSubmitValues } from "../ExportDialog";
 

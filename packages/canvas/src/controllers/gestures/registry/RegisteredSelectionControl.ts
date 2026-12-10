@@ -14,10 +14,10 @@ import type {
 	SelectionControlLayer,
 	SelectionControlProps,
 } from "../../ui/controls/SelectionControlTypes";
-import { claimDrag } from "../../utils/claimDrag";
 import { closeStencilPopups } from "../../utils/closeStencilPopups";
 import { commitEdit } from "../../utils/commitEdit";
 import { createCowObjects } from "../../utils/cowObjects";
+import { claimDrag } from "../utils/claimDrag";
 
 /**
  * data-action namespace for selection controls. Keeps them out of the built-in

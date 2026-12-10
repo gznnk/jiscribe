@@ -66,7 +66,7 @@ foreignObject に `display="none"` を付ける。テキストオーバーレイ
   持ち主が動いても動かない）と片端だけが動いたものは毎回経路を引き直す。直交ルーティングは折れ目を
   整数に丸めるので、ずらした直交経路はドロップで引き直すまで実際の経路から最大 0.5（ワールド単位）
   ずれることがある。
-- ビューポートカリング（`controllers/utils/calcVisibleObjectIds.ts`）は、ずらすコネクターを描くとおりに
+- ビューポートカリング（`controllers/hooks/utils/calcVisibleObjectIds.ts`）は、ずらすコネクターを描くとおりに
   判定する。開始時の経路の箱を差分だけ動かしたもの（`isConnectorShiftedWithOwners` を `ObjectsRenderer`
   と共有）。開始時の持ち主は参照が変わらないので、その箱の経路はドラッグ 1 回につき 1 度しか引かない。
   それ以外のコネクターは、まず経路を引かずに求まる外接範囲（`calcConnectorExtentBound`。端点・保存
@@ -147,7 +147,7 @@ foreignObject に `display="none"` を付ける。テキストオーバーレイ
 
 枠の上にある auto のラベルは、その枠の塗りの上にも描き、ページ色で浮かずに枠に馴染ませる。枠に数えるのは
 `labelBackdrop` を宣言した型（container・awsGroup）だけ。`resolveLabelBackdrops`
-（`controllers/utils/resolveLabelBackdrops.ts`）が描画順に図形を舐め、各ラベルの箱の中心点が、それより前に
+（`controllers/hooks/utils/resolveLabelBackdrops.ts`）が描画順に図形を舐め、各ラベルの箱の中心点が、それより前に
 描かれた枠の塗る領域に入っているかを見る（領域の辺の上は内側に数える）。`<Canvas>` は描くものが変わるたびに、ドラッグの各フレームも含めてこれを求め直す（`useLabelBackdropStore`）。結果は
 ストアに入れ、各ラベルは持ち主の id で自分の分だけを購読する（`rendering/objects/LabelBackdropStoreContext.ts`・
 `useLabelBackdropLayers`）。ラベルはページ色を塗り、その上に、中心点が入っている領域ごとに箱全体の矩形を

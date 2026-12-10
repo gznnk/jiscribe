@@ -1,9 +1,9 @@
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { CanvasRegistries } from "../../../registries/CanvasRegistries";
-import { calcScrollBounds } from "../../../utils/calcScrollBounds";
-import { clampScrolledCamera } from "../../../utils/clampScrolledCamera";
-import { isSameCamera } from "../../../utils/isSameCamera";
-import { resolveScrollWallPadding } from "../../../utils/resolveScrollWallPadding";
+import { calcScrollBounds } from "../../../utils/camera/calcScrollBounds";
+import { clampScrolledCamera } from "../../../utils/camera/clampScrolledCamera";
+import { isSameCamera } from "../../../utils/camera/isSameCamera";
+import { resolveScrollWallPadding } from "../../../utils/camera/resolveScrollWallPadding";
 import type { Gesture } from "../../recognizer/GestureRecognizerTypes";
 
 /**

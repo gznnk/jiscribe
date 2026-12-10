@@ -1,7 +1,7 @@
 import { isConnectorState } from "../../../../states/objects/connector/ConnectorState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
-import { claimDrag } from "../../../utils/claimDrag";
 import { closeStencilPopups } from "../../../utils/closeStencilPopups";
+import { claimDrag } from "../../utils/claimDrag";
 
 /**
  * Opens a drag that reshapes a connector's route, shared by ConnectorSegmentSlideHandler and

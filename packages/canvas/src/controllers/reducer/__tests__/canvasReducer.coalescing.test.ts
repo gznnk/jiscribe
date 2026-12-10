@@ -4,9 +4,9 @@ import type { CanvasControllerState } from "../../CanvasTypes";
 import { createTestState } from "./support/createTestState";
 import { runCommands, testReducerRegistries } from "./support/dispatch";
 import { twoRectsDoc } from "./support/fixtures";
+import { resolveDocSnapshot } from "../../history/resolveDocSnapshot";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { isCowObjects } from "../../utils/cowObjects";
-import { resolveDocSnapshot } from "../../utils/resolveDocSnapshot";
 
 // Start with rect-1 selected (cx=5, cy=5)
 const createState = (): CanvasControllerState =>

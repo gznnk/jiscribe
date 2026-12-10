@@ -3,8 +3,8 @@ import {
 	closeStencilPopups,
 	isAnyStencilPopupOpen,
 } from "../../utils/closeStencilPopups";
+import { EMPTY_SELECTION } from "../../utils/emptySelection";
 import { NORMAL_MODE } from "../../utils/normalMode";
-import { EMPTY_SELECTION } from "../CanvasSelection";
 
 /**
  * Whether a full clear would change anything. Shared by the two commands that

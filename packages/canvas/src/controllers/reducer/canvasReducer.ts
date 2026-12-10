@@ -14,8 +14,6 @@ import {
 } from "./handlers/handleTransformPropertyUpdate";
 import { calcViewportToRevealActivePart } from "./utils/calcViewportToRevealActivePart";
 import { extendPastLastTextSlot } from "./utils/extendPastLastTextSlot";
-import type { CanvasRegistries } from "../registries/CanvasRegistries";
-import { isSameCamera } from "../utils/isSameCamera";
 import { pruneMovePreview } from "./utils/pruneMovePreview";
 import type { CanvasState } from "../../states/canvas/CanvasState";
 import {
@@ -24,6 +22,15 @@ import {
 } from "../commands/handlers/handleCommand";
 import { StartTextEditCommand } from "../commands/text/StartTextEditCommand";
 import { handleGesture } from "../gestures/handlers/handleGesture";
+import {
+	createDocSnapshotFromState,
+	dropDocCache,
+} from "../history/resolveDocSnapshot";
+import {
+	canNavigateHistory,
+	restoreHistorySnapshot,
+} from "../history/restoreHistorySnapshot";
+import type { CanvasRegistries } from "../registries/CanvasRegistries";
 import { createMultiSelectGroup } from "../selection/readers/createMultiSelectGroup";
 import { reconcileSelection } from "../selection/writers/reconcileSelection";
 import {
@@ -38,19 +45,12 @@ import {
 	applyDocumentProperty,
 	canApplyDocumentProperty,
 } from "../utils/applyDocumentProperty";
+import { isSameCamera } from "../utils/camera/isSameCamera";
 import { closeStencilPopups } from "../utils/closeStencilPopups";
 import { createInertDrag } from "../utils/createInertDrag";
 import { NORMAL_MODE } from "../utils/normalMode";
 import { readTextEditDraft } from "../utils/readTextEditDraft";
 import { resetUiState } from "../utils/resetUiState";
-import {
-	createDocSnapshotFromState,
-	dropDocCache,
-} from "../utils/resolveDocSnapshot";
-import {
-	canNavigateHistory,
-	restoreHistorySnapshot,
-} from "../utils/restoreHistorySnapshot";
 
 /**
  * Builds the root reducer for the canvas controller, closing over the canvas's

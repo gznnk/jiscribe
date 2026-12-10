@@ -82,7 +82,7 @@ see [Data Model and Persistence](./03-data-model-and-persistence.md) and [Design
 ## Save Notification: useNotifySaveRequest
 
 When a commit records history (`recordHistoryIfNeeded`), and when undo / redo and the like restore history
-(`controllers/utils/restoreHistorySnapshot.ts`), the state's `saveRequest` advances (its `version` goes up by one and
+(`controllers/history/restoreHistorySnapshot.ts`), the state's `saveRequest` advances (its `version` goes up by one and
 a fresh `nonce` is issued). `useNotifySaveRequest` (`controllers/hooks/useNotifySaveRequest.ts`) responds by notifying
 the parent via `onCommit(doc, saveNonce)`.
 

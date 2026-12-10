@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import {
+	collectStateImageSources,
+	holdsSameImageSources,
+} from "./utils/collectStateImageSources";
 import { useLatestRef } from "../../foundation/hooks/useLatestRef";
 import type { ResolveImageBlob } from "../../rendering/export";
 import type {
@@ -8,10 +12,6 @@ import type {
 } from "../../rendering/objects/ResolvedImagesContext";
 import { UNRESOLVED_IMAGE } from "../../rendering/objects/ResolvedImagesContext";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
-import {
-	collectStateImageSources,
-	holdsSameImageSources,
-} from "../utils/collectStateImageSources";
 
 /**
  * Host implementation that turns an image object's `src` into its bytes.

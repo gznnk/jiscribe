@@ -18,16 +18,16 @@ import { registerFrameLabelBackdrop } from "../../__tests__/support/registerFram
 import type { CanvasDragDetail } from "../../CanvasTypes";
 import { createTextSlotPartKindDefinition } from "../../parts/kinds/textSlotPartKind";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
-import { buildIdsWithAncestors } from "../../utils/buildIdsWithAncestors";
 import { createCowObjects } from "../../utils/cowObjects";
-import type * as ResolveLabelBackdropsModule from "../../utils/resolveLabelBackdrops";
 import type { SnapshotRenderScope } from "../../utils/SnapshotRenderScope";
 import { useLabelBackdropStore } from "../useLabelBackdropStore";
+import { buildIdsWithAncestors } from "../utils/buildIdsWithAncestors";
+import type * as ResolveLabelBackdropsModule from "../utils/resolveLabelBackdrops";
 
 /** How often the pass ran, every call passed through. */
 const passCalls = vi.hoisted(() => ({ count: 0 }));
 
-vi.mock("../../utils/resolveLabelBackdrops", async (importOriginal) => {
+vi.mock("../utils/resolveLabelBackdrops", async (importOriginal) => {
 	const actual = await importOriginal<typeof ResolveLabelBackdropsModule>();
 	return {
 		...actual,

@@ -66,6 +66,7 @@ import type { CanvasTheme } from "../foundation/theme/CanvasTheme";
 import { buildThemeCssVars } from "../foundation/theme/themeCssVars";
 import { darkCanvasTheme } from "../foundation/theme/themePresets";
 import { CanvasView } from "../rendering/CanvasView";
+import { EXPORT_FIT_PADDING } from "./hooks/utils/resolveExportOptions";
 import { CanvasControlLayers } from "./ui/controls/CanvasControlLayers";
 import { TextEditorLayer } from "./ui/editors/TextEditorLayer";
 import { BusyIndicator } from "./ui/feedback/BusyIndicator";
@@ -96,7 +97,6 @@ import { ExportDialog } from "./ui/modal/ExportDialog";
 import { ShortcutHelpModal } from "./ui/modal/ShortcutHelp/ShortcutHelpModal";
 import type { StencilCategory } from "./ui/objects/StencilCategory";
 import { collectDocFontRequests } from "./utils/collectDocFontRequests";
-import { EXPORT_FIT_PADDING } from "./utils/resolveExportOptions";
 import { resolveRenderedObjectIds } from "./utils/resolveRenderedObjectIds";
 import {
 	isPropertyPanelShown,

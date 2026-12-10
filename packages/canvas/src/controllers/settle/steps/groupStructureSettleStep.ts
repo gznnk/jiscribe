@@ -1,5 +1,5 @@
-import { dropEmptyOrSingleGroups } from "../../utils/dropEmptyOrSingleGroups";
 import type { SettleStep } from "../SettleStepTypes";
+import { dropEmptyOrSingleGroups } from "../utils/dropEmptyOrSingleGroups";
 
 /**
  * The group type's `"structure"` settle step (its `settleSteps`): removes the

@@ -8,7 +8,7 @@ import { getPlatformShortcuts } from "../../commands/CommandUtils";
 import { createInitialControllerState } from "../../reducer/createInitialControllerState";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { vertexPartSelection } from "../../selection/__tests__/support/vertexPartSelection";
-import { ZOOM } from "../../utils/zoom";
+import { ZOOM } from "../../utils/camera/zoom";
 import { createTestRegistries } from "../createCanvasRegistries";
 
 /**

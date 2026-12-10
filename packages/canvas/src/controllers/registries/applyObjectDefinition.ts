@@ -108,6 +108,7 @@ import {
 	placeTextSlotRegions,
 } from "../parts/kinds/textSlotPartKind";
 import { createVertexPartKindDefinition } from "../parts/kinds/vertexPartKind";
+import { hasSelectedConnectorLabelToStyle } from "../selection/readers/hasSelectedConnectorLabelToStyle";
 import { connectorVerticesSettleStep } from "../settle/steps/connectorVerticesSettleStep";
 import { groupFrameSettleStep } from "../settle/steps/groupFrameSettleStep";
 import { groupStructureSettleStep } from "../settle/steps/groupStructureSettleStep";
@@ -138,7 +139,6 @@ import { PolygonStencils } from "../ui/objects/primitives/PolygonStencils";
 import { PolylineStencils } from "../ui/objects/primitives/PolylineStencils";
 import { RectStencils } from "../ui/objects/primitives/RectStencils";
 import { TextStencils } from "../ui/objects/primitives/TextStencils";
-import { hasSelectedConnectorLabelToStyle } from "../utils/hasSelectedConnectorLabelToStyle";
 
 /**
  * The handles a label text puts on its transform frame: none that resize it. Its

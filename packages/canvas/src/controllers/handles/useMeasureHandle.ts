@@ -13,12 +13,12 @@ import { calcObjectsBoundingBox } from "../utils/calcObjectBoundingBox";
 import {
 	findObjectOverlaps,
 	type ObjectOverlap,
-} from "../utils/findObjectOverlaps";
+} from "./utils/findObjectOverlaps";
 import { hitTestObjects } from "../utils/hitTestObjects";
 import {
 	measureTextSlot,
 	type TextSlotMeasurement,
-} from "../utils/measureTextSlot";
+} from "./utils/measureTextSlot";
 
 /** Per-call options of {@link CanvasMeasureHandle.hitTest}. */
 export type CanvasHitTestOptions = {
