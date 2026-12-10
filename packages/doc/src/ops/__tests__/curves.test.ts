@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { builtinObjectDocDefinitions } from "../../definitions/builtin/builtinObjectDocDefinitions";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
+import { createDocOps } from "../createDocOps";
 import { DocOperationError } from "../errors";
 import { requirePolyPoints } from "../utils/polyFields";
 import {
@@ -284,5 +285,106 @@ describe("bounds and replace: curve handles", () => {
 
 		expect(readObject(doc, "polygon-1").points).toEqual(bulgingVertices());
 		expectValid(doc);
+	});
+});
+
+describe("a type declaring no curve: handles left in its vertices", () => {
+	// Not a doc the parser hands back, which drops them (createCanvasParser): one a
+	// caller of the ops built itself, holding names a type without `curve` never reads.
+	/** Waypoints holding null handles and handles of no numbers, on both sides of their segment. */
+	const strayHandleVertices = (): unknown[] => [
+		{ x: 50, y: 80, handleIn: null, handleOut: null },
+		{ x: 60, y: 90, handleIn: { x: "a", y: 0 }, handleOut: { x: "a", y: 0 } },
+	];
+
+	/** A group of a rect and a connector between two rects, the connector's waypoints holding stray handles. */
+	const groupedConnectorDoc = (): CanvasDoc =>
+		({
+			version: 1,
+			root: [
+				{
+					id: "group-1",
+					type: "group",
+					children: [
+						{ id: "rect-1", type: "rect", x: 0, y: 0, width: 100, height: 50 },
+						{
+							id: "rect-2",
+							type: "rect",
+							x: 200,
+							y: 0,
+							width: 100,
+							height: 50,
+						},
+						{
+							id: "connector-1",
+							type: "connector",
+							source: { owner: { id: "rect-1" }, anchor: { kind: "center" } },
+							target: { owner: { id: "rect-2" }, anchor: { kind: "center" } },
+							points: strayHandleVertices(),
+						},
+					],
+				},
+			],
+		}) as unknown as CanvasDoc;
+
+	it("moves and scales a grouped connector's waypoints as x / y alone", () => {
+		const doc = groupedConnectorDoc();
+
+		docOps.translateObjects(doc, ["group-1"], 10, 20);
+		expect(readObject(doc, "connector-1").points).toEqual([
+			{ x: 60, y: 100 },
+			{ x: 70, y: 110 },
+		]);
+
+		const resizedDoc = groupedConnectorDoc();
+		docOps.resizeObject(resizedDoc, "group-1", { width: 600 });
+		expect(readObject(resizedDoc, "connector-1").points).toEqual([
+			{ x: 100, y: 80 },
+			{ x: 120, y: 90 },
+		]);
+	});
+
+	it("measures a plugin poly type by its vertices alone, and turns them as x / y alone", () => {
+		const traceOps = createDocOps({
+			plugins: [
+				{
+					id: "trace-plugin",
+					objects: {
+						trace: {
+							validateDoc: () => [],
+							features: { type: "trace", geometry: "poly" },
+						},
+					},
+				},
+			],
+		});
+		const doc = {
+			version: 1,
+			root: [
+				{
+					id: "group-1",
+					type: "group",
+					children: [
+						{ id: "rect-1", type: "rect", x: 0, y: 0, width: 100, height: 100 },
+						{ id: "trace-1", type: "trace", points: strayHandleVertices() },
+					],
+				},
+			],
+		} as unknown as CanvasDoc;
+
+		expect(traceOps.getObjectBounds(doc, "trace-1")).toEqual({
+			x: 50,
+			y: 80,
+			width: 10,
+			height: 10,
+		});
+
+		traceOps.setRotation(doc, ["group-1"], 180);
+
+		const points = readObject(doc, "trace-1").points as PolyVertex[];
+		expect(points).toHaveLength(2);
+		for (const point of points) {
+			expect(Object.keys(point)).toEqual(["x", "y"]);
+		}
 	});
 });

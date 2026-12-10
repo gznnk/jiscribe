@@ -33,16 +33,18 @@ describe("mapPolyVertex", () => {
 		).toEqual({ x: 100, y: 0, handleOut: { x: 0, y: 0 } });
 	});
 
-	it("leaves the vertex untouched and shares no object with it", () => {
+	it("returns a fresh vertex holding what the offset map returned", () => {
 		const handleIn = { x: 1, y: 1 };
 		const vertex = { x: 0, y: 0, handleIn };
+		const turnedHandle = { x: -1, y: 1 };
 		const mapped = mapPolyVertex(
 			vertex,
 			(point) => point,
-			(offset) => offset,
+			() => turnedHandle,
 		);
 		expect(vertex).toEqual({ x: 0, y: 0, handleIn: { x: 1, y: 1 } });
-		expect(mapped.handleIn).not.toBe(handleIn);
 		expect(mapped).not.toBe(vertex);
+		expect(mapped).toEqual({ x: 0, y: 0, handleIn: { x: -1, y: 1 } });
+		expect(mapped.handleIn).toBe(turnedHandle);
 	});
 });

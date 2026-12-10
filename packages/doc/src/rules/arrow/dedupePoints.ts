@@ -1,19 +1,9 @@
-import {
-	isCurvedPolySegment,
-	mapPolyVertex,
-	type PolyVertex,
-} from "@jiscribe/geometry";
+import { isCurvedPolySegment, type PolyVertex } from "@jiscribe/geometry";
+
+import { copyPolyVertex } from "../geometry/copyPolyVertex";
 
 /** Consecutive points closer than this distance (px) are treated as identical and collapsed. */
 const COINCIDENT_EPSILON = 0.5;
-
-/** `vertex` copied: its coordinates, and the handles it holds as fresh offsets. */
-const copyVertex = (vertex: PolyVertex): PolyVertex =>
-	mapPolyVertex(
-		vertex,
-		(point) => point,
-		(offset) => offset,
-	);
 
 /**
  * Returns a new point list with consecutive nearly-identical points collapsed.
@@ -47,7 +37,7 @@ export const dedupePoints = (points: readonly PolyVertex[]): PolyVertex[] => {
 			isCurvedPolySegment(last, p) ||
 			Math.hypot(p.x - last.x, p.y - last.y) > COINCIDENT_EPSILON
 		) {
-			result.push(copyVertex(p));
+			result.push(copyPolyVertex(p));
 		} else if (p.handleOut !== undefined) {
 			// The segment from `last` to `p` was straight, so `last` held no
 			// handleOut that bent anything.

@@ -1,10 +1,7 @@
 import { isPoint, type Point, type PolyVertex } from "@jiscribe/geometry";
 
-import { isPoly } from "../../model/objects/types/Poly";
+import { isPoly, VERTEX_HANDLE_KEYS } from "../../model/objects/types/Poly";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
-
-/** The handle fields a curved vertex may hold, checked in this order. */
-const VERTEX_HANDLE_KEYS = ["handleIn", "handleOut"] as const;
 
 /**
  * One error per handle of `points` that is present but not an offset of finite

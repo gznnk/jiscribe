@@ -6,6 +6,8 @@ import {
 	type PolyVertex,
 } from "@jiscribe/geometry";
 
+import { exhaustiveKeysOf } from "../utils/exhaustiveKeys";
+
 /**
  * Poly shape defined by an array of points.
  * Used for polyline and polygon.
@@ -21,6 +23,14 @@ export type Poly = {
 export type CurvedPoly = {
 	points: PolyVertex[];
 };
+
+/**
+ * The handle fields a vertex of {@link CurvedPoly} may hold, in the order they
+ * are checked and reported: every field of PolyVertex beyond its `x` / `y`.
+ */
+export const VERTEX_HANDLE_KEYS = exhaustiveKeysOf<
+	Omit<PolyVertex, keyof Point>
+>()(["handleIn", "handleOut"] as const);
 
 /**
  * Check if an object is a Poly.

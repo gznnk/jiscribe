@@ -1,8 +1,10 @@
-import { mapPolyVertex, type Point, type PolyVertex } from "@jiscribe/geometry";
+import type { Point, PolyVertex } from "@jiscribe/geometry";
 
 import type { ObjectFeatures } from "../../model/objects/types/ObjectFeatures";
+import { VERTEX_HANDLE_KEYS } from "../../model/objects/types/Poly";
 import { isSemanticError } from "../../model/types/SemanticDiagnostic";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
+import { copyPolyVertex } from "../../rules/geometry/copyPolyVertex";
 import {
 	roundDocPoints,
 	roundDocPolyVertices,
@@ -14,17 +16,6 @@ import { DocOperationError } from "../errors";
 
 /** Below this no poly type has a shape at all, whatever its own validator asks for. */
 const MINIMUM_POLY_POINTS = 2;
-
-/** A vertex copied with its coordinates and the handles it holds, nothing else. */
-const copyPolyVertex = (vertex: PolyVertex): PolyVertex =>
-	mapPolyVertex(
-		vertex,
-		(point) => point,
-		(offset) => offset,
-	);
-
-/** The handle fields a vertex may hold, checked in this order. */
-const VERTEX_HANDLE_KEYS = ["handleIn", "handleOut"] as const;
 
 /** Whether a coordinate pair, a vertex's or a handle's, is two finite numbers. */
 const isFinitePair = (point: Point): boolean =>

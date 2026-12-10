@@ -1,3 +1,4 @@
+import { isCurvedPolySegment } from "../geometry/isCurvedPolySegment";
 import type { Point } from "../types/Point";
 import type { PolyVertex } from "../types/PolyVertex";
 
@@ -7,11 +8,27 @@ const offsetFrom = (vertex: Point, offset: Point | undefined): Point => ({
 	y: vertex.y + (offset?.y ?? 0),
 });
 
-/** The first of `candidates` not lying on `end`, or the last one when all do. */
-const pickTangentPoint = (end: Point, candidates: readonly Point[]): Point =>
-	candidates.find(
-		(candidate) => candidate.x !== end.x || candidate.y !== end.y,
-	) ?? candidates[candidates.length - 1];
+/** Whether `point` lies on `end`, coordinate for coordinate. */
+const liesOn = (point: Point, end: Point): boolean =>
+	point.x === end.x && point.y === end.y;
+
+/**
+ * The tangent point of `end` on a curved end segment: its own control point,
+ * else the neighbour's, else the neighbour itself, the first not lying on `end`.
+ */
+const calcCurvedEndTangentPoint = (
+	end: Point,
+	endHandle: Point | undefined,
+	neighbour: Point,
+	neighbourHandle: Point | undefined,
+): Point => {
+	const endControl = offsetFrom(end, endHandle);
+	if (!liesOn(endControl, end)) {
+		return endControl;
+	}
+	const neighbourControl = offsetFrom(neighbour, neighbourHandle);
+	return liesOn(neighbourControl, end) ? neighbour : neighbourControl;
+};
 
 /**
  * The point each end of an open poly line heads toward as it leaves that end:
@@ -25,9 +42,10 @@ const pickTangentPoint = (end: Point, candidates: readonly Point[]): Point =>
  * @param vertices - The line's vertices in drawing order, in world coordinates;
  *   only the first two and the last two are read
  * @returns `start` for the first vertex (read off the first segment) and `end`
- *   for the last (read off the last segment), fresh points. When every candidate
- *   lies on the end vertex the segment has no direction, and the other vertex
- *   is returned all the same
+ *   for the last (read off the last segment). A control point is a fresh point;
+ *   the other vertex is returned as the element of `vertices` itself (handles and
+ *   all), to be read, not written. When every candidate lies on the end vertex
+ *   the segment has no direction, and the other vertex is returned all the same
  * @throws RangeError for fewer than two vertices, which hold no segment
  */
 export const calcPolyEndTangentPoints = (
@@ -43,16 +61,24 @@ export const calcPolyEndTangentPoints = (
 	const second = vertices[1];
 	const last = vertices[count - 1];
 	const secondToLast = vertices[count - 2];
+	// A straight end segment, the common case drawn on every render, answers its
+	// neighbour as it is, with nothing built.
 	return {
-		start: pickTangentPoint(first, [
-			offsetFrom(first, first.handleOut),
-			offsetFrom(second, second.handleIn),
-			{ x: second.x, y: second.y },
-		]),
-		end: pickTangentPoint(last, [
-			offsetFrom(last, last.handleIn),
-			offsetFrom(secondToLast, secondToLast.handleOut),
-			{ x: secondToLast.x, y: secondToLast.y },
-		]),
+		start: isCurvedPolySegment(first, second)
+			? calcCurvedEndTangentPoint(
+					first,
+					first.handleOut,
+					second,
+					second.handleIn,
+				)
+			: second,
+		end: isCurvedPolySegment(secondToLast, last)
+			? calcCurvedEndTangentPoint(
+					last,
+					last.handleIn,
+					secondToLast,
+					secondToLast.handleOut,
+				)
+			: secondToLast,
 	};
 };

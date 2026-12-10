@@ -8,6 +8,7 @@ import {
 	OWNED_ENDPOINT_REF_KEYS,
 	OWNER_REF_KEYS,
 } from "../model/objects/types/EndpointRef";
+import { VERTEX_HANDLE_KEYS } from "../model/objects/types/Poly";
 import { TEXT_RUN_KEYS } from "../model/objects/types/text/RichText";
 import {
 	TEXT_SLOT_KEYS,
@@ -35,9 +36,6 @@ const CURVED_VERTEX_KEYS = exhaustiveKeysOf<PolyVertex>()([
 	"handleIn",
 	"handleOut",
 ] as const);
-
-/** The handle fields of a curved vertex, walked into for their own names. */
-const VERTEX_HANDLE_KEYS = ["handleIn", "handleOut"] as const;
 
 /** `["text", 0, "zz"]` → `text[0].zz`: a numeric segment is an array position, a named one a field. */
 const formatKeyPath = (keyPath: KeyPath): string =>
@@ -189,25 +187,28 @@ const collectConnectorKeyPaths = (o: Record<string, unknown>): KeyPath[] => [
 const collectPolyPointKeyPaths = (
 	points: unknown,
 	curve: boolean,
-): KeyPath[] =>
-	Array.isArray(points)
-		? points.flatMap((point, index) => [
-				...collectUnknownKeyPaths(
-					point,
-					curve ? CURVED_VERTEX_KEYS : POINT_KEYS,
-					["points", index],
-				),
-				...(curve && isObject(point)
-					? VERTEX_HANDLE_KEYS.flatMap((handleKey) =>
-							collectUnknownKeyPaths(point[handleKey], POINT_KEYS, [
-								"points",
-								index,
-								handleKey,
-							]),
-						)
-					: []),
-			])
-		: [];
+): KeyPath[] => {
+	if (!Array.isArray(points)) {
+		return [];
+	}
+	if (!curve) {
+		return points.flatMap((point, index) =>
+			collectUnknownKeyPaths(point, POINT_KEYS, ["points", index]),
+		);
+	}
+	return points.flatMap((point, index) => [
+		...collectUnknownKeyPaths(point, CURVED_VERTEX_KEYS, ["points", index]),
+		...(isObject(point)
+			? VERTEX_HANDLE_KEYS.flatMap((handleKey) =>
+					collectUnknownKeyPaths(point[handleKey], POINT_KEYS, [
+						"points",
+						index,
+						handleKey,
+					]),
+				)
+			: []),
+	]);
+};
 
 /**
  * Builds the warning one unknown name is reported as. The object-level form names

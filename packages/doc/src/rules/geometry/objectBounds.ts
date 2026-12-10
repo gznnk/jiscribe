@@ -183,12 +183,14 @@ const calcDefaultObjectBounds = (
 		}
 		case "poly": {
 			// A curve bulging past its vertices is inside the box (collectPolyBoundsPoints).
+			// A type declaring no curve is measured by its vertices alone, whatever else
+			// they hold.
 			const features = definitions.get(object.type)?.features;
+			const points = readPoints(object.points);
 			const box = calcPolyBoundingBox(
-				collectPolyBoundsPoints(
-					readPoints(object.points),
-					features !== undefined && isClosedPoly(features),
-				),
+				features?.curve === true
+					? collectPolyBoundsPoints(points, isClosedPoly(features))
+					: points,
 			);
 			return box === null
 				? null

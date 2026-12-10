@@ -13,6 +13,17 @@ describe("calcPolyEndTangentPoints", () => {
 		).toEqual({ start: { x: 10, y: 0 }, end: { x: 10, y: 0 } });
 	});
 
+	it("answers a straight end's neighbouring vertex as the element itself", () => {
+		const vertices = [
+			{ x: 0, y: 0 },
+			{ x: 10, y: 0, handleOut: { x: 0, y: 0 } },
+			{ x: 10, y: 10, handleOut: { x: 5, y: 5 } },
+		];
+		const tangentPoints = calcPolyEndTangentPoints(vertices);
+		expect(tangentPoints.start).toBe(vertices[1]);
+		expect(tangentPoints.end).toBe(vertices[1]);
+	});
+
 	it("heads toward the control point on the end's side", () => {
 		expect(
 			calcPolyEndTangentPoints([
@@ -38,7 +49,7 @@ describe("calcPolyEndTangentPoints", () => {
 				{ x: 10, y: 0, handleOut: { x: 0, y: 7 } },
 				{ x: 20, y: 0, handleOut: { x: 5, y: 5 } },
 			]),
-		).toEqual({ start: { x: 10, y: 0 }, end: { x: 10, y: 7 } });
+		).toMatchObject({ start: { x: 10, y: 0 }, end: { x: 10, y: 7 } });
 	});
 
 	it("returns the other vertex when every candidate lies on the end", () => {
