@@ -18,12 +18,14 @@ const WIDTHS = [40, 88, 120, 200, 264, 400];
 const FONT_SIZES = [10, 16, 32];
 
 /**
- * How far the exhaustive walk is willing to climb. A region that takes its inset
- * off the height turns a narrow box into a very tall one — the delay family at
- * width 40 needs thousands of pixels for a wrapping text — and walking to that
- * one pixel at a time would cost more than the rest of the suite together. Cases
- * whose answer is above this are still checked for not overflowing; only the
- * "and nothing shorter would have done" half is left to the cases below it.
+ * How far the exhaustive walk is willing to climb. A narrow box whose region
+ * keeps its width leaves a few pixels to wrap in — a diamond 40px wide sets a
+ * wrapping text a character per line — and comes out thousands of pixels tall,
+ * which walked one pixel at a time would cost more than the rest of the suite
+ * together. Cases whose answer is above this are still checked for not
+ * overflowing; only the "and nothing shorter would have done" half is left to
+ * the cases below it. A null is walked up to it as well: the delay family
+ * answers one wherever its region closes on its width before the text fits.
  */
 const EXHAUSTIVE_WALK_CEILING = 700;
 
@@ -60,11 +62,19 @@ describe("the derived height is the smallest one the text fits in", () => {
 							AUTO_HEIGHT_COMFORT_PADDING_EM,
 						);
 						if (height === null) {
-							// A region whose height the box does not move: no height fits,
-							// so there is none to check.
-							expect(holdsTextAt(shape, EXHAUSTIVE_WALK_CEILING), where).toBe(
-								false,
-							);
+							// A region whose height the box does not move, or one closing on
+							// its width before the text fits: no height may fit either.
+							for (
+								let tried = 1;
+								tried <= EXHAUSTIVE_WALK_CEILING;
+								tried += 1
+							) {
+								if (holdsTextAt(shape, tried)) {
+									expect.fail(
+										`${where}: answered null but ${tried} holds the text`,
+									);
+								}
+							}
 							continue;
 						}
 						answered += 1;

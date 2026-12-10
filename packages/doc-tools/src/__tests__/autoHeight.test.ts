@@ -181,3 +181,50 @@ describe("the height a shape with none is drawn at", () => {
 		}
 	});
 });
+
+describe("a shape whose text no height fits", () => {
+	/** A delay 120px wide stating no height, holding `text` at the 16px body. */
+	const delayDoc = (text: string): CanvasDoc => {
+		const parsed = validateDoc(
+			docText({ id: "a", type: "delay", x: 0, y: 0, width: 120, text }),
+		);
+		expect(parsed.ok).toBe(true);
+		return parsed.doc as CanvasDoc;
+	};
+
+	it("is reported once, where a delay's cap closes its region before the text fits", () => {
+		// Twenty-seven characters: more than fit before the cap takes the width.
+		expect(diagnoseDoc(delayDoc("approval ".repeat(3)))).toEqual([
+			{
+				severity: "error",
+				objectId: "a",
+				message:
+					"text fits delay 120px wide at no height: however tall the shape is drawn, its text region cannot hold the text (font 16px), so widen the shape or shorten the text",
+			},
+		]);
+	});
+
+	it("is not reported short of that, the delay being drawn at its derived height", () => {
+		expect(diagnoseDoc(delayDoc("approval ".repeat(2)))).toEqual([]);
+	});
+
+	it.each([
+		{ name: "a space", text: " " },
+		{ name: "a newline", text: "\n" },
+	])(
+		"is reported for a text of $name, which has characters to place",
+		({ text }) => {
+			// The text box's own padding takes the whole of a 12px width.
+			const parsed = validateDoc(
+				docText({ id: "a", type: "rect", x: 0, y: 0, width: 12, text }),
+			);
+			expect(parsed.ok).toBe(true);
+			const diagnostics = diagnoseDoc(parsed.doc as CanvasDoc);
+			expect(diagnostics).toHaveLength(1);
+			expect(diagnostics[0]).toMatchObject({
+				severity: "error",
+				objectId: "a",
+			});
+		},
+	);
+});

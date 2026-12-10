@@ -7,7 +7,7 @@ import {
 	PRECISION,
 	calcAutoShapeHeight,
 	calcFullBoxTextRegion,
-	TEXT_LINE_HEIGHT,
+	calcOneLineAutoHeight,
 	resolveTextSlotStyle,
 } from "@jiscribe/doc";
 import { isTransformedFrame, roundToDecimal } from "@jiscribe/geometry";
@@ -72,12 +72,7 @@ export const resizeAutoHeightStateToContent = (
 		if (state.height > 0) {
 			return state;
 		}
-		return resizeKeepingTop(
-			state,
-			Math.ceil(
-				font.fontSize * TEXT_LINE_HEIGHT + font.fontSize * paddingEm * 2,
-			),
-		);
+		return resizeKeepingTop(state, calcOneLineAutoHeight(font, paddingEm));
 	}
 	if (height === state.height) {
 		return state;

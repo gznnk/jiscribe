@@ -9,6 +9,7 @@ import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
 import { isConnectorObject } from "../connector/isConnectorObject";
 import { resolveAutoHeightPaddingEm } from "../text/block/autoHeightComfortPadding";
 import { calcAutoShapeHeight } from "../text/block/calcAutoShapeHeight";
+import { calcOneLineAutoHeight } from "../text/block/calcOneLineAutoHeight";
 import { supportsAutoHeight } from "../text/block/supportsAutoHeight";
 import type { TextMeasureFont } from "../text/measure/TextMeasureFont";
 import type { TextMeasurement } from "../text/measure/TextMeasurement";
@@ -86,9 +87,11 @@ const derivedHeightCache = new WeakMap<
  * then ({@link derivedHeightCache}) — which is what stops a batch op from
  * measuring the same untouched object once per pass.
  *
- * A derivation that cannot answer — an unknown type, a type whose height is not
- * the text's to decide, or a text that fits at no height at all — reads as 0,
- * which is what a missing number read as before auto height existed.
+ * An unknown type, or one whose height is not the text's to decide, reads as 0,
+ * which is what a missing number read as before auto height existed. A text that
+ * fits at no height reads as the one-line box the canvas gives such a shape
+ * before its first measurement ({@link calcOneLineAutoHeight}), so the ops place
+ * and size a visible box rather than a 0-tall one.
  */
 export const readObjectHeight = (
 	object: ObjectRecord,
@@ -114,11 +117,13 @@ export const readObjectHeight = (
 	) {
 		return cached.height;
 	}
+	const font = resolveBodyFont(object, definition);
+	const paddingEm = resolveAutoHeightPaddingEm(definition);
 	const height =
 		calcAutoShapeHeight(
 			{ ...object, width: readNumber(object.width), height: 0 },
 			isRichText(object.text) ? object.text : "",
-			resolveBodyFont(object, definition),
+			font,
 			definition.textRegion,
 			// An unknown value reads as the default rather than as an error: the ops
 			// also run over objects the parser has not stripped, and the field is a
@@ -126,8 +131,8 @@ export const readObjectHeight = (
 			isTextVerticalBasis(object.textVerticalBasis)
 				? object.textVerticalBasis
 				: undefined,
-			resolveAutoHeightPaddingEm(definition),
-		) ?? 0;
+			paddingEm,
+		) ?? calcOneLineAutoHeight(font, paddingEm);
 	derivedHeightCache.set(object, {
 		definition,
 		measurement,

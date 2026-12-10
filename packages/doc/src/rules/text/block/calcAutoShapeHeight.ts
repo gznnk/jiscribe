@@ -9,6 +9,7 @@ import type { ObjectDocTextRegionCalculator } from "../../../plugin/ObjectDocTex
 import { layoutVisualLines } from "../layout/layoutVisualLines";
 import { TEXT_LINE_HEIGHT } from "../layout/textLineHeight";
 import type { TextMeasureFont } from "../measure/TextMeasureFont";
+import { isEmptyRichText } from "../rich/richText";
 
 /**
  * A shape as {@link calcAutoShapeHeight} needs to see it: the width its text
@@ -23,7 +24,8 @@ export type AutoHeightShape = Dimensions & Readonly<Record<string, unknown>>;
  * probed height fit however tall the shape is drawn — a region whose height
  * does not grow with the box (the container's header band) is the case in hand
  * — and the climb stops rather than doubling forever; what remains after it is
- * the band rescue, not more climbing.
+ * the walk under the probe the region closed at, or the band rescue, not more
+ * climbing.
  */
 const MAX_AUTO_SHAPE_HEIGHT = 1_000_000;
 
@@ -49,10 +51,17 @@ const MAX_AUTO_SHAPE_HEIGHT = 1_000_000;
  * of heights rather than from one height upwards, so the bisected height is
  * taken as a ceiling and every height below it is walked from the bottom. The
  * first that fits is the shortest whatever the region does, which is what makes
- * the answer the smallest one rather than merely one the text fits in. A band
- * lying wholly between two of the climb's probes never brackets a ceiling at
- * all, and is rescued instead by searching beside the probe that came closest
- * ({@link rescueBandBetweenProbes} inside).
+ * the answer the smallest one rather than merely one the text fits in.
+ *
+ * A text with any character in it, whitespace and newlines included, fits no
+ * height whose region leaves it no width; only an empty text does. So a region
+ * the growing box squeezes shut — a delay's cap eating its whole width — holds
+ * the text over a band below that point or not at all, and where the climb
+ * finds no fitting probe, the first probe at which the region, having opened,
+ * closed again is the ceiling walked under instead. A band lying wholly between
+ * two of the climb's probes on a region that never closes that way brackets no
+ * ceiling at all, and is rescued by searching beside the probe that came
+ * closest ({@link rescueBandBetweenProbes} inside).
  *
  * The heights are far more numerous than the layouts they cost. Wrapping depends
  * on the region's width alone, so every height leaving the same width shares one
@@ -77,7 +86,7 @@ const MAX_AUTO_SHAPE_HEIGHT = 1_000_000;
  * @param textRegion - The type's text-region calculator, called once per height the search tries
  * @param basis - The shape's `textVerticalBasis`; `undefined` — the field absent, which is every document written before it existed — derives against the declared region, and equals `"frame"`'s answer for a region that sits on the box's centre
  * @param paddingEm - Room above and below the text, in multiples of `font.fontSize`; 0 asks for none. Pass the type's value through `resolveAutoHeightPaddingEm` rather than raw: `NaN` or `Infinity` here fits no height and answers null.
- * @returns The height in whole pixels, or null when no height up to 1,000,000px fits the text
+ * @returns The height in whole pixels, or null when no height up to 1,000,000px fits the text: a region keeping too little height whatever the box does, say, or a text with characters in it on a region whose width closes before the text fits
  */
 export const calcAutoShapeHeight = (
 	shape: AutoHeightShape,
@@ -101,6 +110,9 @@ export const calcAutoShapeHeight = (
 			narrowerHeightFloor: number;
 		}
 	>();
+
+	/** Whether the text has a character to place, which no region left without width can hold (see {@link calcFitShortfall}). */
+	const textHasCharacters = !isEmptyRichText(text);
 
 	/**
 	 * The shortest line box this text can be drawn with, whatever its runs set:
@@ -200,9 +212,11 @@ export const calcAutoShapeHeight = (
 
 	/**
 	 * How far the text and its comfort padding overshoot the room at this height:
-	 * at or below zero the height fits. A region squeezed to no width still
-	 * answers: the layout runs there (a character per line, an empty text its one
-	 * line), and an empty text genuinely fits a width nothing else would.
+	 * at or below zero the height fits. `Infinity` where the room has no width and
+	 * the text has a character to put in it, whatever the height: the layout
+	 * would set such a text a character per line there and read it as fitting a
+	 * box tall enough, which is not a box it can be drawn in. An empty text still
+	 * fits its one empty line at no width.
 	 *
 	 * The sign is exact either way; `exact` decides the positive magnitudes.
 	 * Without it a positive answer may be the lower bound
@@ -214,6 +228,9 @@ export const calcAutoShapeHeight = (
 	 */
 	const calcFitShortfall = (height: number, exact = false): number => {
 		const room = calcTextRoom(height);
+		if (room.width <= 0 && textHasCharacters) {
+			return Infinity;
+		}
 		if (!exact) {
 			const floorShortfall =
 				calcTextHeightFloor(room.width) + comfortPadding * 2 - room.height;
@@ -227,8 +244,9 @@ export const calcAutoShapeHeight = (
 	/**
 	 * The rescue for a band of fitting heights the doubling stepped over whole:
 	 * every probe failed, yet a height between two of them may fit (a region that
-	 * loses width as the box grows — a delay's cap — holds its text over a band,
-	 * not from one height upwards). On the one-band reading of that shape — the
+	 * loses height past some size of box holds its text over a band, not from one
+	 * height upwards; one that closes on its width is walked under instead, see
+	 * {@link findClosingProbe}). On the one-band reading of that shape — the
 	 * shortfall falls, bottoms out and rises again — the band lies beside the
 	 * probe that came closest, so that neighbourhood is narrowed onto the dip
 	 * and, where the dip reaches zero, bisected back for the band's low edge. A
@@ -252,8 +270,9 @@ export const calcAutoShapeHeight = (
 				closestProbe = [height, shortfall];
 			}
 		}
-		// No probe answered a finite shortfall (a non-finite `paddingEm`); there is
-		// no dip to look beside.
+		// No probe answered a finite shortfall (a non-finite `paddingEm`, or a
+		// region leaving the text no width at every probe); there is no dip to
+		// look beside.
 		if (closestProbe === null) {
 			return null;
 		}
@@ -309,9 +328,46 @@ export const calcAutoShapeHeight = (
 		return fitting;
 	};
 
+	/**
+	 * The first of the climb's probes at which the region leaves a text with
+	 * characters no width after a lower probe left it some, or null where the
+	 * region never closes that way. Nothing fits from there up on the reading
+	 * that a box grown past the point its region closed keeps it closed, so it is
+	 * a ceiling to walk under as a bracketed one is. Closed probes below the first
+	 * open one are not it: a region may open only above a minimum height, and
+	 * taking the first of those would leave nothing to walk.
+	 *
+	 * @param climbHeights - Every height the climb tried, none of which fit, in climbing order
+	 */
+	const findClosingProbe = (climbHeights: readonly number[]): number | null => {
+		if (!textHasCharacters) {
+			return null;
+		}
+		let regionOpened = false;
+		for (const height of climbHeights) {
+			const regionOpen = calcTextRoom(height).width > 0;
+			if (regionOpened && !regionOpen) {
+				return height;
+			}
+			regionOpened ||= regionOpen;
+		}
+		return null;
+	};
+
+	/** The shortest height below `ceiling` that fits, walked from a single pixel up; null where none does. */
+	const walkUnder = (ceiling: number): number | null => {
+		for (let height = 1; height < ceiling; height += 1) {
+			if (calcFitShortfall(height) <= 0) {
+				return height;
+			}
+		}
+		return null;
+	};
+
 	// Climb by doubling from a single pixel, so a tall text is reached in a few
 	// tries, and bisect what that brackets. Only the sign is read on the way up;
-	// a missed bracket has the rescue measure the same heights exactly.
+	// a missed bracket is walked under the probe the region closed at, or, where
+	// it never closed, has the rescue measure the same heights exactly.
 	const climbHeights: number[] = [];
 	let tooShort = 0;
 	let fitting = 1;
@@ -329,7 +385,10 @@ export const calcAutoShapeHeight = (
 		fitting = Math.min(fitting * 2, MAX_AUTO_SHAPE_HEIGHT);
 	}
 	if (!bracketed) {
-		return rescueBandBetweenProbes(climbHeights);
+		const closingProbe = findClosingProbe(climbHeights);
+		return closingProbe === null
+			? rescueBandBetweenProbes(climbHeights)
+			: walkUnder(closingProbe);
 	}
 	while (fitting - tooShort > 1) {
 		const middle = Math.floor((tooShort + fitting) / 2);
@@ -345,10 +404,5 @@ export const calcAutoShapeHeight = (
 	// width the ceiling is already the answer and the walk simply arrives at it;
 	// where the region narrows as the box grows, the walk is what finds the band
 	// of fitting heights the doubling stepped over.
-	for (let height = 1; height < fitting; height += 1) {
-		if (calcFitShortfall(height) <= 0) {
-			return height;
-		}
-	}
-	return fitting;
+	return walkUnder(fitting) ?? fitting;
 };

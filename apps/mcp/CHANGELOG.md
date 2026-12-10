@@ -50,6 +50,18 @@ covers that.
   that need a viewer and `export_image` answer it as they answer no host at
   all, asking for `open_canvas` first.
 
+### Fixed
+
+- **`diagnose_canvas` reports a shape whose text no height holds.** A shape
+  stating no height — a `delay` too narrow for its text, say, which the engine
+  used to derive thousands of pixels tall — is now an error naming the type,
+  the width and the font size, so widen it or shorten the text.
+- **Such a shape reads as the one-line box the viewer first draws it at.**
+  `get_object_bounds`, `list_objects`, `get_combined_bounds` and the tools that
+  place shapes by their boxes read its height as 0, and `resize_objects`
+  refused to widen it ("both sides must be greater than 0"); they now read the
+  one-line box, and widening it works.
+
 ## [0.13.0] - 2026-12-08
 
 ### Security

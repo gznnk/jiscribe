@@ -450,6 +450,7 @@ export {
 } from "./rules/text/block/autoHeightComfortPadding";
 export { calcAutoShapeHeight } from "./rules/text/block/calcAutoShapeHeight";
 export type { AutoHeightShape } from "./rules/text/block/calcAutoShapeHeight";
+export { calcOneLineAutoHeight } from "./rules/text/block/calcOneLineAutoHeight";
 export { calcTextContentBox } from "./rules/text/block/calcTextContentBox";
 // The one place the two vertical bases are told apart, shared so that the
 // overlay, the editor, image export and the fit checks place a body alike.
