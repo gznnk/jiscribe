@@ -6,7 +6,7 @@ import type { CanvasAction } from "../reducer/CanvasActions";
 import {
 	calcCameraToRevealBox,
 	FOCUS_REVEAL_PADDING,
-} from "../utils/calcCameraToRevealBox";
+} from "../utils/camera/calcCameraToRevealBox";
 
 type RevealTextEditCaretParams = {
 	/** The current viewport; its camera is read at reveal time, not reacted to. */

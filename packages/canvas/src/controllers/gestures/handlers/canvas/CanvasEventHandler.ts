@@ -8,6 +8,7 @@ import type { SnapFeedback } from "../../../CanvasTypes";
 import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
 import { getSelectedConnectorId } from "../../../selection/readers/getSelectedConnectorId";
 import { commitTextEditIfNeeded } from "../../../textEdit/commitTextEditIfNeeded";
+import { ZOOM } from "../../../utils/camera/zoom";
 import { claimDrag } from "../../../utils/claimDrag";
 import {
 	closeStencilPopups,
@@ -17,7 +18,6 @@ import { commitEdit } from "../../../utils/commitEdit";
 import { EMPTY_SELECTION } from "../../../utils/emptySelection";
 import { NORMAL_MODE } from "../../../utils/normalMode";
 import { writeDragFeedback } from "../../../utils/writeDragFeedback";
-import { ZOOM } from "../../../utils/zoom";
 import type { GestureHandler } from "../../registry/GestureHandlerTypes";
 import { autoSelectParentGroups } from "../utils/autoSelectParentGroups";
 import { applyAxisLock } from "../utils/axisLock";

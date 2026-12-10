@@ -5,9 +5,9 @@ import type { CanvasControllerState, HistoryState } from "../CanvasTypes";
 import type { ICanvasRegistries } from "../registries/ICanvasRegistries";
 import { createMultiSelectGroup } from "../selection/readers/createMultiSelectGroup";
 import { selectRequestedIds } from "../selection/writers/selectRequestedIds";
+import { resolveScrollWallPadding } from "../utils/camera/resolveScrollWallPadding";
 import { reconcileObjectContentSizes } from "../utils/reconcileObjectContentSizes";
 import { resetUiState } from "../utils/resetUiState";
-import { resolveScrollWallPadding } from "../utils/resolveScrollWallPadding";
 
 /**
  * Whether undo, redo and revert should be offered right now — the enabled look

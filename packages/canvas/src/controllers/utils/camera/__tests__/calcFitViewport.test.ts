@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
-import { createTestRegistries } from "../../registries/createCanvasRegistries";
+import type { ObjectState } from "../../../../states/objects/base/ObjectState";
+import { connectorLabelToState } from "../../../../states/objects/connector/ConnectorMapper";
+import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { calcFitViewport } from "../calcFitViewport";
 import { ZOOM } from "../zoom";
 

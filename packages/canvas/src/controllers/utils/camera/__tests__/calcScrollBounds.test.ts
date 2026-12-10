@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import { createTestRegistries } from "../../registries/createCanvasRegistries";
+import type { ObjectState } from "../../../../states/objects/base/ObjectState";
+import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { calcScrollBounds } from "../calcScrollBounds";
 
 const registries = createTestRegistries();

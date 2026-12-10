@@ -2,8 +2,8 @@ import { PRECISION } from "@jiscribe/doc";
 import { roundToDecimal } from "@jiscribe/geometry";
 import type { BoundingBox } from "@jiscribe/geometry";
 
-import type { Viewport } from "../../rendering/Viewport";
-import type { Camera } from "../CanvasTypes";
+import type { Viewport } from "../../../rendering/Viewport";
+import type { Camera } from "../../CanvasTypes";
 
 /**
  * Margin kept around something small the view follows as the user moves it — a

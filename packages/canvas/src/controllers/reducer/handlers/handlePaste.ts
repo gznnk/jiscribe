@@ -11,7 +11,7 @@ import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { createMultiSelectGroup } from "../../selection/readers/createMultiSelectGroup";
 import { getSelectionCenter } from "../../selection/readers/getSelectionCenter";
 import { calcObjectsBoundingBox } from "../../utils/calcObjectBoundingBox";
-import { calcVisibleWorldRect } from "../../utils/calcVisibleWorldRect";
+import { calcVisibleWorldRect } from "../../utils/camera/calcVisibleWorldRect";
 import { cloneObjects } from "../../utils/cloneObjects";
 
 /**

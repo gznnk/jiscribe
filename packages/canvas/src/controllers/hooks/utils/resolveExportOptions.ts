@@ -18,7 +18,7 @@ import {
 import { buildIdsWithAncestors } from "../../utils/buildIdsWithAncestors";
 import { calcContentBounds } from "../../utils/calcContentBounds";
 import { calcObjectsBoundingBox } from "../../utils/calcObjectBoundingBox";
-import { calcVisibleWorldRect } from "../../utils/calcVisibleWorldRect";
+import { calcVisibleWorldRect } from "../../utils/camera/calcVisibleWorldRect";
 import { getTopLevelSelectedIds } from "../../utils/getTopLevelSelectedIds";
 import type { SnapshotRenderScope } from "../../utils/SnapshotRenderScope";
 import type { VisualExtentRegistries } from "../../utils/VisualExtentRegistries";

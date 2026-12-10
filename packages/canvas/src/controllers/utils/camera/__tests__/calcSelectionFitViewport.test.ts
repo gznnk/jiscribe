@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
 
-import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import { createVisualExtentRegistries } from "../../__tests__/support/visualExtentRegistries";
-import { createTestRegistries } from "../../registries/createCanvasRegistries";
-import { calcSelectionBounds } from "../calcSelectionBounds";
+import type { ObjectState } from "../../../../states/objects/base/ObjectState";
+import { createVisualExtentRegistries } from "../../../__tests__/support/visualExtentRegistries";
+import { createTestRegistries } from "../../../registries/createCanvasRegistries";
+import { calcSelectionBounds } from "../../calcSelectionBounds";
 import { calcSelectionFitViewport } from "../calcSelectionFitViewport";
 import { calcViewportForBounds } from "../calcViewportForBounds";
 import { ZOOM } from "../zoom";

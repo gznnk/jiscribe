@@ -1,4 +1,4 @@
-import type { Camera } from "../CanvasTypes";
+import type { Camera } from "../../CanvasTypes";
 
 /** True when two cameras describe the same pan/zoom. */
 export const isSameCamera = (a: Camera, b: Camera): boolean =>

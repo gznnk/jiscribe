@@ -20,7 +20,7 @@ import { createInertDrag } from "../../utils/createInertDrag";
 import type { Gesture } from "../recognizer/GestureRecognizerTypes";
 import type { CanvasEvent, EventType } from "../registry/GestureHandlerTypes";
 import { calcSnapCandidates } from "./utils/snap/calcSnapCandidates";
-import { ZOOM } from "../../utils/zoom";
+import { ZOOM } from "../../utils/camera/zoom";
 
 /**
  * Event types that should open a drag and freeze its start snapshot.

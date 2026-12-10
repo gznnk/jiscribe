@@ -1,7 +1,7 @@
 import type { ResolvedViewPadding, ViewDoc } from "@jiscribe/doc";
 import { resolveViewPadding } from "@jiscribe/doc";
 
-import type { ScrollBoundsConfig } from "../CanvasTypes";
+import type { ScrollBoundsConfig } from "../../CanvasTypes";
 
 /** Margin left outside the content when a host's `padding` is omitted (world units). */
 const DEFAULT_SCROLL_BOUNDS_PADDING = 100;

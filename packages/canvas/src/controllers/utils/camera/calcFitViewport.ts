@@ -1,8 +1,8 @@
-import { calcContentBounds } from "./calcContentBounds";
+import { calcContentBounds } from "../calcContentBounds";
 import { calcViewportForBounds } from "./calcViewportForBounds";
-import type { VisualExtentRegistries } from "./VisualExtentRegistries";
-import type { Viewport } from "../../rendering/Viewport";
-import type { ObjectState } from "../../states/objects/base/ObjectState";
+import type { Viewport } from "../../../rendering/Viewport";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import type { VisualExtentRegistries } from "../VisualExtentRegistries";
 
 type FitOptions = {
 	/** Viewport width in screen px. */

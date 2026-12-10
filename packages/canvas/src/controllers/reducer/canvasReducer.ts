@@ -14,8 +14,6 @@ import {
 } from "./handlers/handleTransformPropertyUpdate";
 import { calcViewportToRevealActivePart } from "./utils/calcViewportToRevealActivePart";
 import { extendPastLastTextSlot } from "./utils/extendPastLastTextSlot";
-import type { CanvasRegistries } from "../registries/CanvasRegistries";
-import { isSameCamera } from "../utils/isSameCamera";
 import { pruneMovePreview } from "./utils/pruneMovePreview";
 import type { CanvasState } from "../../states/canvas/CanvasState";
 import {
@@ -32,6 +30,7 @@ import {
 	canNavigateHistory,
 	restoreHistorySnapshot,
 } from "../history/restoreHistorySnapshot";
+import type { CanvasRegistries } from "../registries/CanvasRegistries";
 import { createMultiSelectGroup } from "../selection/readers/createMultiSelectGroup";
 import { reconcileSelection } from "../selection/writers/reconcileSelection";
 import {
@@ -46,6 +45,7 @@ import {
 	applyDocumentProperty,
 	canApplyDocumentProperty,
 } from "../utils/applyDocumentProperty";
+import { isSameCamera } from "../utils/camera/isSameCamera";
 import { closeStencilPopups } from "../utils/closeStencilPopups";
 import { createInertDrag } from "../utils/createInertDrag";
 import { NORMAL_MODE } from "../utils/normalMode";

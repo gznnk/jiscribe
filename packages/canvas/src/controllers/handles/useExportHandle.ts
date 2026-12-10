@@ -12,7 +12,7 @@ import {
 	type CanvasPngExportOptions,
 } from "../hooks/utils/resolveExportOptions";
 import type { CanvasRegistries } from "../registries";
-import { calcVisibleWorldRect } from "../utils/calcVisibleWorldRect";
+import { calcVisibleWorldRect } from "../utils/camera/calcVisibleWorldRect";
 import type { SnapshotRenderScope } from "../utils/SnapshotRenderScope";
 
 /**

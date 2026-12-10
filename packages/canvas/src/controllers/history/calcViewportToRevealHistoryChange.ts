@@ -4,11 +4,11 @@ import type { BoundingBox } from "@jiscribe/geometry";
 
 import type { Viewport } from "../../rendering/Viewport";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
-import { calcCameraToRevealBox } from "../utils/calcCameraToRevealBox";
 import { calcObjectBoundingBox } from "../utils/calcObjectBoundingBox";
-import { calcScrollBounds } from "../utils/calcScrollBounds";
-import { clampScrolledCamera } from "../utils/clampScrolledCamera";
-import { isSameCamera } from "../utils/isSameCamera";
+import { calcCameraToRevealBox } from "../utils/camera/calcCameraToRevealBox";
+import { calcScrollBounds } from "../utils/camera/calcScrollBounds";
+import { clampScrolledCamera } from "../utils/camera/clampScrolledCamera";
+import { isSameCamera } from "../utils/camera/isSameCamera";
 import type { VisualExtentRegistries } from "../utils/VisualExtentRegistries";
 
 /**

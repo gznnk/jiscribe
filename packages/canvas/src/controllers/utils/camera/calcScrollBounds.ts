@@ -1,9 +1,9 @@
 import type { ResolvedViewPadding } from "@jiscribe/doc";
 import type { BoundingBox } from "@jiscribe/geometry";
 
-import { calcContentBounds } from "./calcContentBounds";
-import type { VisualExtentRegistries } from "./VisualExtentRegistries";
-import type { ObjectState } from "../../states/objects/base/ObjectState";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { calcContentBounds } from "../calcContentBounds";
+import type { VisualExtentRegistries } from "../VisualExtentRegistries";
 
 /**
  * The rect panning is limited to, derived from the content extent.
