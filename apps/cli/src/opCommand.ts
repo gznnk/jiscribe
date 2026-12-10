@@ -2,20 +2,64 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-import { toCanvasFilePath } from "@jiscribe/doc-tools/file";
+import {
+	isCanvasImageName,
+	loadCanvasImageFile,
+	saveCanvasImageFile,
+	toCanvasFilePath,
+	toCanvasImagePath,
+} from "@jiscribe/doc-tools/file";
 
 import {
 	applyOpBatch,
+	canvasFileStore,
 	parseBatchEntries,
+	type OpDocStore,
 	type OpFailure,
 	type OpReport,
 } from "./applyOpBatch";
 import { parseCommandArgs } from "./parseCommandArgs";
 import { isDocImagePath } from "./readDocText";
+import { renderDocForFile } from "./render/renderDocForFile";
+import {
+	resolveRenderOptions,
+	type RenderOptions,
+} from "./render/renderOptions";
 
 const USAGE = `usage: jiscribe op <file> <tool> [--args <json | @path | ->] [--create] [--text]
        jiscribe op <file> --batch <@path | -> [--create] [--text]
+       <file> may be a .jis.png / .jis.svg, which is redrawn in a browser; for those only:
+         [--scale <n>] [--region content|viewbox] [--background <css color>] [--browser <channel|path>]
 `;
+
+/** The options that say how an image is redrawn, which a canvas file has no use for. */
+const REDRAW_OPTION_NAMES = [
+	"scale",
+	"region",
+	"background",
+	"browser",
+] as const;
+
+/**
+ * The store for a document embedded in an image: read from the embedding,
+ * written by drawing the edited document afresh, so the picture and the
+ * document it carries never part.
+ *
+ * @param givenPath - The image as named on the command line, absolute but not through its links: image `src`s resolve against its directory, as `render` resolves them against its input's
+ * @param renderOptions - How to draw it, from resolveRenderOptions with the image as the output
+ */
+const createImageStore = (
+	givenPath: string,
+	renderOptions: RenderOptions,
+): OpDocStore => ({
+	load: loadCanvasImageFile,
+	save: (imagePath, doc, options) =>
+		saveCanvasImageFile(imagePath, doc, {
+			...options,
+			drawImage: async (docToDraw) =>
+				(await renderDocForFile(docToDraw, givenPath, renderOptions)).body,
+		}),
+});
 
 /**
  * Reads the value of `--args` or `--batch`: `-` is stdin, `@path` a file
@@ -110,7 +154,12 @@ const formatTextReport = (report: OpReport): string => {
  * Runs one tool, or a batch of them, against a canvas file, with the names,
  * arguments and replies jiscribe-mcp gives the same tools.
  *
- * @param argv - Arguments after the sub-command name: the file (relative to cwd, or absolute), then either a tool name with optional `--args`, or `--batch`; `--create` starts a missing file from an empty document, `--text` prints lines instead of the JSON report
+ * A file named `.jis.png` / `.jis.svg` is edited through the document embedded
+ * in it and written back as a fresh drawing of the result, which takes a
+ * Chromium; without one a run that changes the document fails and the image
+ * stays as it was.
+ *
+ * @param argv - Arguments after the sub-command name: the file (relative to cwd, or absolute), then either a tool name with optional `--args`, or `--batch`; `--create` starts a missing file from an empty document, `--text` prints lines instead of the JSON report; `--scale`, `--region`, `--background` and `--browser` mean what they do for `render` and are taken for an image only
  * @returns The process exit code: 0 when every entry succeeded, 1 when one failed or nothing could be written, 2 for a malformed command line
  */
 export const runOpCommand = async (
@@ -124,6 +173,10 @@ export const runOpCommand = async (
 				batch: { type: "string" },
 				create: { type: "boolean", default: false },
 				text: { type: "boolean", default: false },
+				scale: { type: "string" },
+				region: { type: "string" },
+				background: { type: "string" },
+				browser: { type: "string" },
 			},
 			allowPositionals: true,
 		}),
@@ -177,15 +230,44 @@ export const runOpCommand = async (
 		print({ ok: false, written: false, file, results: [], error });
 
 	const givenPath = resolve(fileArg);
+	let store: OpDocStore = canvasFileStore;
+	if (isCanvasImageName(givenPath)) {
+		// Checked before the file is read, so a bad flag costs no run
+		const renderOptions = resolveRenderOptions({
+			positionals: [givenPath],
+			output: givenPath,
+			scale: values.scale,
+			region: values.region,
+			background: values.background,
+			browser: values.browser,
+		});
+		if (!renderOptions.ok) {
+			return usageError(renderOptions.message);
+		}
+		store = createImageStore(givenPath, renderOptions.options);
+	} else {
+		const redrawOptionName = REDRAW_OPTION_NAMES.find(
+			(optionName) => values[optionName] !== undefined,
+		);
+		if (redrawOptionName !== undefined) {
+			return usageError(
+				`--${redrawOptionName} says how a .jis.png / .jis.svg is redrawn; ${fileArg} is not one`,
+			);
+		}
+	}
+
 	let filePath: string;
 	try {
-		filePath = await toCanvasFilePath(givenPath);
+		filePath = await (store === canvasFileStore
+			? toCanvasFilePath(givenPath)
+			: toCanvasImagePath(givenPath));
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
 		return failWithoutRunning(givenPath, {
-			message: isDocImagePath(givenPath)
-				? `${message}. To edit the document embedded in an image, write it out with "jiscribe extract", edit that file, and "jiscribe render" it back into the image`
-				: message,
+			message:
+				store === canvasFileStore && isDocImagePath(givenPath)
+					? `${message}. An image is edited only under the name .jis.png / .jis.svg: rename it, or write its document out with "jiscribe extract"`
+					: message,
 		});
 	}
 
@@ -214,6 +296,7 @@ export const runOpCommand = async (
 			await applyOpBatch(filePath, [{ tool: request.toolName, args }], {
 				create: values.create,
 				resolvesReferences: false,
+				store,
 			}),
 		);
 	}
@@ -230,6 +313,7 @@ export const runOpCommand = async (
 		await applyOpBatch(filePath, batch.entries, {
 			create: values.create,
 			resolvesReferences: true,
+			store,
 		}),
 	);
 };

@@ -38,6 +38,21 @@ export { isInsideRoot } from "./isInsideRoot";
 
 export { isCanvasImageName } from "./canvasImageName";
 
+// The same gate, load and write-back for an image that carries its diagram
+// (.jis.png / .jis.svg), where a write-back draws the image again
+export {
+	embedCanvasImageSource,
+	loadCanvasImageFile,
+	imageFormatOfPath,
+	readCanvasImageSource,
+	saveCanvasImageFile,
+	toCanvasImagePath,
+} from "./canvasImageStore";
+export type {
+	CanvasImageFormat,
+	SaveCanvasImageFileOptions,
+} from "./canvasImageStore";
+
 export { diagnoseImageSources } from "./diagnoseImageSources";
 export { collectImageSources } from "./collectImageSources";
 

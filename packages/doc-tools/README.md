@@ -51,6 +51,17 @@ this entry is where it lives.
   the MCP viewer alone refusing it. `diagnoseDoc` reads no file, so this is the
   half of `jiscribe diagnose` and `diagnose_canvas` that does.
 
+- `toCanvasImagePath(path)` / `loadCanvasImageFile(path)` /
+  `saveCanvasImageFile(path, doc, { validatorName, loaded, isNewFile, drawImage })`
+  — the same three for an image carrying its diagram (`.jis.png` / `.jis.svg`):
+  the document is read out of the embedding, and written back by replacing the
+  whole image with what `drawImage(doc, format)` draws, refused unless that image
+  carries exactly the document. The layer draws nothing itself; the caller
+  brings the browser.
+- `imageFormatOfPath(path)` / `readCanvasImageSource(image, format)` /
+  `embedCanvasImageSource(image, format, doc)` — the embedding itself, on bytes:
+  which of the two formats a name says, the embedded text or null, and an image
+  with its document replaced.
 - `isCanvasImageName(path)` — whether a path is named as an image carrying its
   diagram (`.jis.png` / `.jis.svg`, case ignored). The name alone, the file never
   opened: `jiscribe render` embeds the document in an output named so, and

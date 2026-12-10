@@ -1,7 +1,7 @@
 import type { CanvasDoc } from "@jiscribe/doc";
+import { embedCanvasImageSource } from "@jiscribe/doc-tools/file";
 
 import { createDocImageHandler } from "./docImageRoute";
-import { embedDocSource } from "./embedDocSource";
 import { createHarnessAssetHandler, HARNESS_ORIGIN } from "./harnessAssets";
 import { launchBrowser } from "./launchBrowser";
 import type { RenderOptions } from "./renderOptions";
@@ -165,9 +165,10 @@ export const renderDoc = async (
 				? Buffer.from(result.svg, "utf8")
 				: Buffer.from(result.base64, "base64");
 		return {
-			// (see embedDocSource)
+			// The page embedded the document it drew, which carries the background
+			// the render painted; the image has to reopen as the one it was made from
 			body: options.includeSource
-				? embedDocSource(drawnBody, result.format, doc)
+				? Buffer.from(embedCanvasImageSource(drawnBody, result.format, doc))
 				: drawnBody,
 			pixelSize:
 				result.format === "svg"

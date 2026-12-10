@@ -1,0 +1,265 @@
+import { extname, isAbsolute, resolve } from "node:path";
+
+import type { CanvasDoc } from "@jiscribe/doc";
+import {
+	extractCanvasSourceFromSvgText,
+	insertPngTextChunk,
+	PNG_SOURCE_KEYWORD,
+	readPngTextChunk,
+	replaceCanvasSourceInSvgText,
+} from "@jiscribe/doc";
+
+import { getStandardCanvasParser } from "../standardCanvasParser";
+import { readFileSnapshot, type FileIdentity } from "./atomicWrite";
+import { CanvasFileError } from "./canvasFileError";
+import { isCanvasImageName } from "./canvasImageName";
+import {
+	checkCanvasWrite,
+	formatParseResult,
+	serializeCanvasFile,
+	type LoadedCanvasFile,
+	type SaveCanvasFileOptions,
+} from "./canvasStore";
+import { realpathDeepestExisting } from "./realpathDeepestExisting";
+import { writeCanvasContents } from "./writeCanvasContents";
+
+/** The two images a document can be embedded in. */
+export type CanvasImageFormat = "png" | "svg";
+
+/**
+ * Reads the image format off a path's extension.
+ *
+ * @param path Path or bare file name; only its last extension is read, case
+ *   ignored, so the name before it need not be a canvas image's
+ * @returns null for an extension that is neither `.png` nor `.svg`
+ */
+export const imageFormatOfPath = (path: string): CanvasImageFormat | null => {
+	const extension = extname(path).toLowerCase();
+	if (extension === ".png") {
+		return "png";
+	}
+	return extension === ".svg" ? "svg" : null;
+};
+
+/**
+ * Takes the document embedded in an image out as text.
+ *
+ * @param image The whole image file. A PNG is read for its `jiscribe` iTXt
+ *   chunk, an SVG (decoded as UTF-8) for its `jiscribe:source` element
+ * @param format Which of the two embeddings to look for; bytes of the other
+ *   format, or of neither, yield null
+ * @returns The embedded text, not parsed or validated; null when the image
+ *   carries none
+ */
+export const readCanvasImageSource = (
+	image: Uint8Array,
+	format: CanvasImageFormat,
+): string | null =>
+	format === "png"
+		? readPngTextChunk(image, PNG_SOURCE_KEYWORD)
+		: extractCanvasSourceFromSvgText(new TextDecoder().decode(image));
+
+/**
+ * Puts a document into an image as its embedded source, in place of whatever
+ * the image carried.
+ *
+ * @param image The image to embed into. A PNG gains the chunk or has its
+ *   existing one replaced; an SVG must already carry a `jiscribe:source`
+ *   element, which the canvas's export writes when asked to include the source
+ * @param format Which of the two embeddings `image` takes
+ * @param doc Embedded as `JSON.stringify` gives it, the form the canvas itself
+ *   embeds
+ * @returns A new image with `doc` embedded; its pixels and drawing are untouched
+ * @throws Error when `image` is not a PNG, or is an SVG with no source element
+ *   to rewrite
+ */
+export const embedCanvasImageSource = (
+	image: Uint8Array,
+	format: CanvasImageFormat,
+	doc: CanvasDoc,
+): Uint8Array => {
+	const sourceJson = JSON.stringify(doc);
+	if (format === "png") {
+		return insertPngTextChunk(image, PNG_SOURCE_KEYWORD, sourceJson);
+	}
+	const svgText = replaceCanvasSourceInSvgText(
+		new TextDecoder().decode(image),
+		sourceJson,
+	);
+	if (svgText === null) {
+		throw new Error(
+			"the SVG carries no jiscribe:source element to write the document into",
+		);
+	}
+	return new TextEncoder().encode(svgText);
+};
+
+/** The format a path that has passed {@link toCanvasImagePath} names. */
+const formatOfCanvasImagePath = (imagePath: string): CanvasImageFormat => {
+	const format = imageFormatOfPath(imagePath);
+	if (format === null) {
+		throw new CanvasFileError(
+			`path must name a canvas image (.jis.png, .jis.svg), but got: ${imagePath}`,
+		);
+	}
+	return format;
+};
+
+/**
+ * Check a path as naming an image that carries its diagram, and give back the
+ * form every caller works from. The image counterpart of toCanvasFilePath, with
+ * the same rules: absolute, named for what it is, resolved through its links.
+ *
+ * @param path The path as given; must be absolute and end in `.jis.png` or
+ *   `.jis.svg` (case is ignored). The file need not exist
+ * @returns The resolved path. When the file is itself a link, this is where the
+ *   link leads, so a write updates the target instead of replacing the link.
+ *   Its format is the one `path` names
+ * @throws CanvasFileError when the path is relative, names another kind of
+ *   file, leads through a link to anything but a canvas image of the same
+ *   format, or cannot be resolved (a link cycle, an unreadable directory)
+ */
+export async function toCanvasImagePath(path: string): Promise<string> {
+	if (!isAbsolute(path)) {
+		throw new CanvasFileError(
+			`path must be an absolute path, but got: ${path}`,
+		);
+	}
+	if (!isCanvasImageName(path)) {
+		throw new CanvasFileError(
+			`path must name a canvas image (.jis.png, .jis.svg), but got: ${path}`,
+		);
+	}
+
+	let canonicalPath: string;
+	try {
+		canonicalPath = await realpathDeepestExisting(resolve(path));
+	} catch (error) {
+		const reason = error instanceof Error ? error.message : String(error);
+		throw new CanvasFileError(`failed to resolve path: ${reason}`);
+	}
+	// A link named like a canvas image can lead anywhere, and to an image of the
+	// other format: read or written as the format its name gives, either would
+	// be taken for what it is not. The target is not named, so the refusal
+	// reveals nothing about it
+	if (
+		!isCanvasImageName(canonicalPath) ||
+		imageFormatOfPath(canonicalPath) !== imageFormatOfPath(path)
+	) {
+		throw new CanvasFileError(
+			`path must name a canvas image (.jis.png, .jis.svg), but ${path} is a link to another kind of file`,
+		);
+	}
+	return canonicalPath;
+}
+
+/**
+ * Read the image at an absolute path and return the document embedded in it,
+ * validated, together with the text it was parsed from. The image counterpart
+ * of loadCanvasFile.
+ *
+ * @param path Named as a canvas image ({@link toCanvasImagePath}); the file
+ *   must exist
+ * @returns `text` is the embedded text, not the file's bytes; `identity` is the
+ *   file's own, so a write-back refuses to land once the image has changed
+ * @throws CanvasFileError when the path is refused, the file cannot be read,
+ *   the image carries no document, or the document is not a valid CanvasDoc
+ */
+export async function loadCanvasImageFile(
+	path: string,
+): Promise<LoadedCanvasFile> {
+	const imagePath = await toCanvasImagePath(path);
+	const format = formatOfCanvasImagePath(imagePath);
+
+	let image: Uint8Array;
+	let identity: FileIdentity;
+	try {
+		const snapshot = await readFileSnapshot(imagePath);
+		image = snapshot.contents;
+		identity = snapshot.identity;
+	} catch (error) {
+		const reason = error instanceof Error ? error.message : String(error);
+		throw new CanvasFileError(`failed to read file: ${reason}`, {
+			cause: error,
+		});
+	}
+
+	const text = readCanvasImageSource(image, format);
+	if (text === null) {
+		throw new CanvasFileError(
+			`no jiscribe document is embedded in this .${format}, so there is nothing to edit: ${path}`,
+		);
+	}
+	const result = getStandardCanvasParser().parse(text);
+	if (result.kind !== "ok") {
+		throw new CanvasFileError(
+			`the document embedded in the image is not a valid CanvasDoc:\n${formatParseResult(result)}`,
+		);
+	}
+	return { doc: result.doc, text, identity };
+}
+
+/**
+ * How {@link saveCanvasImageFile} is to treat the image it writes over, and
+ * what draws the new one.
+ */
+export type SaveCanvasImageFileOptions = SaveCanvasFileOptions & {
+	/**
+	 * Draws the document as an image of the given format, with that document
+	 * embedded in it ({@link embedCanvasImageSource}). Drawing takes a browser,
+	 * which this package does not have, so the caller brings it. An image that
+	 * comes back carrying anything else as its source is refused, and a throw
+	 * refuses the write.
+	 */
+	drawImage: (doc: CanvasDoc, format: CanvasImageFormat) => Promise<Uint8Array>;
+};
+
+/**
+ * Validate a CanvasDoc, draw it, and replace the image with the drawing and the
+ * document together. The image counterpart of saveCanvasFile.
+ *
+ * The picture and the document an image carries are only ever written as one:
+ * there is no write of the document alone, so an image never shows a drawing
+ * older than the document inside it. A document that cannot be drawn is not
+ * written.
+ *
+ * The findings check, the atomic replacement and the refusal over a file
+ * changed since it was loaded are the ones saveCanvasFile applies
+ * (checkCanvasWrite, writeCanvasContents).
+ *
+ * @param path Absolute path to write to, named as a canvas image
+ *   ({@link toCanvasImagePath}). The parent directory is created when missing
+ * @param doc The document to draw and embed
+ * @param options The validator's name for the refusal message, the image as
+ *   `doc` was loaded from it, and what draws the new one
+ * @throws CanvasFileError when the document is refused (an
+ *   {@link IntroducedDiagnosticsError}), it cannot be drawn, the drawing does
+ *   not carry `doc`, the image changed after it was loaded, or the write fails;
+ *   the file is left as it was
+ */
+export async function saveCanvasImageFile(
+	path: string,
+	doc: CanvasDoc,
+	options: SaveCanvasImageFileOptions,
+): Promise<void> {
+	const imagePath = await toCanvasImagePath(path);
+	const format = formatOfCanvasImagePath(imagePath);
+	const expectedIdentity = checkCanvasWrite(serializeCanvasFile(doc), options);
+
+	let image: Uint8Array;
+	try {
+		image = await options.drawImage(doc, format);
+	} catch (error) {
+		const reason = error instanceof Error ? error.message : String(error);
+		throw new CanvasFileError(`failed to draw the image: ${reason}`, {
+			cause: error,
+		});
+	}
+	if (readCanvasImageSource(image, format) !== JSON.stringify(doc)) {
+		throw new CanvasFileError(
+			`refused to write: the image drawn for ${path} does not carry the document it was drawn from`,
+		);
+	}
+
+	await writeCanvasContents(imagePath, image, expectedIdentity);
+}
