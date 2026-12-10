@@ -1,11 +1,11 @@
 import type { ObjectType } from "@jiscribe/doc";
 
-import { createObjectPartKindRegistry } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
-import type { ObjectPartKindRegistry } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import { createObjectPartKindRegistry } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import type { ObjectPartKindRegistry } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import {
 	createTextSlotPartKindDefinition,
 	placeTextSlotRegions,
-} from "../../partKinds/textSlotPartKind";
+} from "../../textSlotPartKind";
 
 /**
  * Declares the slot part for more types on a registry that already exists — the

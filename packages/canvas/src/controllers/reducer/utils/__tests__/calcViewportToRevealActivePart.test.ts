@@ -4,11 +4,11 @@ import { describe, expect, it } from "vitest";
 import {
 	createObjectPartKindRegistry,
 	IDENTITY_PART_PLACEMENT_TRANSFORM,
-} from "../../../rendering/objects/registry/ObjectPartKindRegistry";
-import type { Viewport } from "../../../rendering/Viewport";
-import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import { selectionOf } from "../../selection/__tests__/support/selectionOf";
-import type { ObjectPartSelection } from "../../selection/CanvasSelection";
+} from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import type { Viewport } from "../../../../rendering/Viewport";
+import type { ObjectState } from "../../../../states/objects/base/ObjectState";
+import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
+import type { ObjectPartSelection } from "../../../selection/CanvasSelection";
 import { calcViewportToRevealActivePart } from "../calcViewportToRevealActivePart";
 
 /** Visible world rect (0, 0)-(800, 600) at zoom 1. */

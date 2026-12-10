@@ -8,13 +8,13 @@ import type { SnapFeedback } from "../../../CanvasTypes";
 import { EMPTY_SELECTION } from "../../../selection/CanvasSelection";
 import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
 import { getSelectedConnectorId } from "../../../selection/readers/getSelectedConnectorId";
+import { commitTextEditIfNeeded } from "../../../textEdit/commitTextEditIfNeeded";
 import { claimDrag } from "../../../utils/claimDrag";
 import {
 	closeStencilPopups,
 	isAnyStencilPopupOpen,
 } from "../../../utils/closeStencilPopups";
 import { commitEdit } from "../../../utils/commitEdit";
-import { commitTextEditIfNeeded } from "../../../utils/commitTextEditIfNeeded";
 import { NORMAL_MODE } from "../../../utils/normalMode";
 import { writeDragFeedback } from "../../../utils/writeDragFeedback";
 import { ZOOM } from "../../../utils/zoom";

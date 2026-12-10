@@ -6,7 +6,7 @@ import { defineObject } from "../../../plugin/ObjectTypeDefinition";
 import type { ObjectTypeDefinition } from "../../../plugin/ObjectTypeDefinition";
 import { TEXT_SLOT_PART_KIND } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import { createTextSlotPartKindDefinition } from "../../selection/partKinds/textSlotPartKind";
+import { createTextSlotPartKindDefinition } from "../../parts/kinds/textSlotPartKind";
 import { applyObjectDefinition } from "../applyObjectDefinition";
 import { createTestRegistries } from "../createCanvasRegistries";
 

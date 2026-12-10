@@ -5,7 +5,7 @@ import {
 } from "../../states/objects/base/TextStyleState";
 import type { TextSlots } from "../../states/objects/types/TextSlots";
 import type { CanvasControllerState, TextEditDraft } from "../CanvasTypes";
-import { isTextSlotPart } from "../selection/partKinds/textSlotPartKind";
+import { isTextSlotPart } from "../selection/readers/isTextSlotPart";
 import { readActivePartFocusId } from "../selection/readers/readActivePartFocusId";
 
 /**

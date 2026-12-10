@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { TEXT_SLOT_PART_KIND } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { CanvasControllerState } from "../../../CanvasTypes";
+import { registerTextSlotParts } from "../../../parts/kinds/__tests__/support/textSlotPartRegistry";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
-import { registerTextSlotParts } from "../../../selection/__tests__/support/textSlotPartRegistry";
 import { SelectPreviousTextSlotCommand } from "../SelectPreviousTextSlotCommand";
 
 const registries = createTestRegistries();

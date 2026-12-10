@@ -13,7 +13,7 @@ import type { TextStyleState } from "../../../../states/objects/base/TextStyleSt
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import type { TextFormat } from "../../../style/TextFormat";
-import { readOpenTextEdit } from "../../../utils/readOpenTextEdit";
+import { readOpenTextEdit } from "../../../textEdit/readOpenTextEdit";
 import { resolveTextEditLineBreaks } from "../ObjectTextEditLineBreaksRegistry";
 import type { ObjectTextEditLineBreaksResolver } from "../ObjectTextEditLineBreaksTypes";
 import { resolveTextEditOverflow } from "../ObjectTextEditOverflowRegistry";

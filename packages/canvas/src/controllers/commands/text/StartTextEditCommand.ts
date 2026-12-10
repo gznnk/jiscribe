@@ -5,7 +5,7 @@ import {
 	getFirstTextSlotId,
 	readRichTextSlot,
 } from "../../../states/objects/types/TextSlots";
-import { isTextSlotPart } from "../../selection/partKinds/textSlotPartKind";
+import { isTextSlotPart } from "../../selection/readers/isTextSlotPart";
 import { readActivePartFocusId } from "../../selection/readers/readActivePartFocusId";
 import { selectTextSlot } from "../../selection/writers/selectTextSlot";
 import { closeStencilPopups } from "../../utils/closeStencilPopups";

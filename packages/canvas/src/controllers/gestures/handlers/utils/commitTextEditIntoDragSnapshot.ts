@@ -1,7 +1,7 @@
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
-import { commitTextEditIfNeeded } from "../../../utils/commitTextEditIfNeeded";
-import { readOpenTextEdit } from "../../../utils/readOpenTextEdit";
+import { commitTextEditIfNeeded } from "../../../textEdit/commitTextEditIfNeeded";
+import { readOpenTextEdit } from "../../../textEdit/readOpenTextEdit";
 
 /**
  * commitTextEditIfNeeded for the handlers whose gestures can change canvas

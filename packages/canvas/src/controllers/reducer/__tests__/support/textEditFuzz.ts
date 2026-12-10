@@ -26,7 +26,7 @@ import {
 	toggleTextFormatIntent,
 } from "../../../style/TextFormat";
 import { readSelectionStyle } from "../../../style/walk/readSelectionStyle";
-import { graftTextEditDraft } from "../../../utils/graftTextEditDraft";
+import { graftTextEditDraft } from "../../../textEdit/graftTextEditDraft";
 import { readTextEditDraft } from "../../../utils/readTextEditDraft";
 import {
 	hasTextDecorationToken,

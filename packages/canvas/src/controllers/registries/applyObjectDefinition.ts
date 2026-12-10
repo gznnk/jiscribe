@@ -101,12 +101,12 @@ import {
 	rotateByGroup as textRotateByGroup,
 	transformByGroup as textTransformByGroup,
 } from "../behaviors/primitives/TextController";
-import { createConnectorLabelTextSlotPartKind } from "../selection/partKinds/connectorLabelTextSlotPartKind";
+import { createConnectorLabelTextSlotPartKind } from "../parts/kinds/connectorLabelTextSlotPartKind";
 import {
 	createTextSlotPartKindDefinition,
 	placeTextSlotRegions,
-} from "../selection/partKinds/textSlotPartKind";
-import { createVertexPartKindDefinition } from "../selection/partKinds/vertexPartKind";
+} from "../parts/kinds/textSlotPartKind";
+import { createVertexPartKindDefinition } from "../parts/kinds/vertexPartKind";
 import { connectorVerticesSettleStep } from "../settle/steps/connectorVerticesSettleStep";
 import { groupFrameSettleStep } from "../settle/steps/groupFrameSettleStep";
 import { groupStructureSettleStep } from "../settle/steps/groupStructureSettleStep";

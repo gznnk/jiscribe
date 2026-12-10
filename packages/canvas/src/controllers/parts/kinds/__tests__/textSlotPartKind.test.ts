@@ -4,31 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 import { TEXT_SLOT_PART_KIND } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import { TEXT_STYLE_INTENT_KINDS } from "../../../style/StyleIntent";
-import { vertexPartSelection } from "../../__tests__/support/vertexPartSelection";
 import {
 	createTextSlotPartKindDefinition,
-	isTextSlotPart,
 	placeTextSlotRegions,
 } from "../textSlotPartKind";
-
-describe("isTextSlotPart", () => {
-	it("holds for a pick of the slot kind", () => {
-		expect(
-			isTextSlotPart({
-				kind: TEXT_SLOT_PART_KIND,
-				ranges: [{ anchorId: "rows", focusId: "rows" }],
-			}),
-		).toBe(true);
-	});
-
-	it("does not hold while nothing is picked", () => {
-		expect(isTextSlotPart(null)).toBe(false);
-	});
-
-	it("does not hold for a pick of another kind", () => {
-		expect(isTextSlotPart(vertexPartSelection(0))).toBe(false);
-	});
-});
 
 /**
  * A record-like shape placed at the origin, 200x100, with two slots, its body

@@ -2,28 +2,28 @@ import type { CanvasDoc } from "@jiscribe/doc";
 import { normalizeRichText } from "@jiscribe/doc";
 
 import type { CanvasAction } from "./CanvasActions";
+import type { CanvasControllerState, DocSnapshot } from "../CanvasTypes";
 import {
 	canApplyMetaProperty,
 	handleMetaPropertyUpdate,
 } from "./handlers/handleMetaPropertyUpdate";
-import type { CanvasState } from "../../states/canvas/CanvasState";
-import type { CanvasControllerState, DocSnapshot } from "../CanvasTypes";
-import {
-	executeCommand,
-	handleCommand,
-} from "../commands/handlers/handleCommand";
-import { StartTextEditCommand } from "../commands/text/StartTextEditCommand";
-import { calcViewportToRevealActivePart } from "../utils/calcViewportToRevealActivePart";
-import { extendPastLastTextSlot } from "../utils/extendPastLastTextSlot";
-import { isSameCamera } from "../utils/isSameCamera";
-import { pruneMovePreview } from "../utils/pruneMovePreview";
 import { handlePaste } from "./handlers/handlePaste";
 import {
 	canApplyTransformProperty,
 	handleTransformPropertyUpdate,
 } from "./handlers/handleTransformPropertyUpdate";
-import { handleGesture } from "../gestures/handlers/handleGesture";
+import { calcViewportToRevealActivePart } from "./utils/calcViewportToRevealActivePart";
+import { extendPastLastTextSlot } from "./utils/extendPastLastTextSlot";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
+import { isSameCamera } from "../utils/isSameCamera";
+import { pruneMovePreview } from "./utils/pruneMovePreview";
+import type { CanvasState } from "../../states/canvas/CanvasState";
+import {
+	executeCommand,
+	handleCommand,
+} from "../commands/handlers/handleCommand";
+import { StartTextEditCommand } from "../commands/text/StartTextEditCommand";
+import { handleGesture } from "../gestures/handlers/handleGesture";
 import { createMultiSelectGroup } from "../selection/readers/createMultiSelectGroup";
 import { reconcileSelection } from "../selection/writers/reconcileSelection";
 import {
@@ -33,12 +33,12 @@ import {
 import { selectRequestedIds } from "../selection/writers/selectRequestedIds";
 import { settleTransition } from "../settle/settleTransition";
 import { applyStyleIntent } from "../style/walk/applyStyleIntent";
+import { commitTextEditIfNeeded } from "../textEdit/commitTextEditIfNeeded";
 import {
 	applyDocumentProperty,
 	canApplyDocumentProperty,
 } from "../utils/applyDocumentProperty";
 import { closeStencilPopups } from "../utils/closeStencilPopups";
-import { commitTextEditIfNeeded } from "../utils/commitTextEditIfNeeded";
 import { createInertDrag } from "../utils/createInertDrag";
 import { NORMAL_MODE } from "../utils/normalMode";
 import { readTextEditDraft } from "../utils/readTextEditDraft";

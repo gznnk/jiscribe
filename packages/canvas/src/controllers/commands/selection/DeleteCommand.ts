@@ -3,14 +3,14 @@
 	type ParentState,
 } from "../../../states/objects/base/ParentState";
 import type { CanvasControllerState } from "../../CanvasTypes";
+import { commitPartDeletion } from "../../parts/utils/commitPartDeletion";
+import type { DeletableParts } from "../../parts/utils/readDeletableParts";
+import { readDeletableParts } from "../../parts/utils/readDeletableParts";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { EMPTY_SELECTION } from "../../selection/CanvasSelection";
 import { collectObjectPartIds } from "../../selection/readers/collectObjectPartIds";
-import type { DeletableParts } from "../../selection/readers/readDeletableParts";
-import { readDeletableParts } from "../../selection/readers/readDeletableParts";
 import { cleanupConnectorsOnDelete } from "../../utils/cleanupConnectorsOnDelete";
 import { closeStencilPopups } from "../../utils/closeStencilPopups";
-import { commitPartDeletion } from "../../utils/commitPartDeletion";
 import type { ExecutableCommand } from "../CommandTypes";
 
 /**

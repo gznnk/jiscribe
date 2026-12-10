@@ -3,8 +3,8 @@ import {
 	type ConnectorState,
 } from "../../states/objects/connector/ConnectorState";
 import type { CanvasControllerState } from "../CanvasTypes";
-import { isTextSlotPart } from "../selection/partKinds/textSlotPartKind";
 import { getSelectedConnectorId } from "../selection/readers/getSelectedConnectorId";
+import { isTextSlotPart } from "../selection/readers/isTextSlotPart";
 
 /**
  * Whether the selected connector has a label to style: one carrying text, or one
