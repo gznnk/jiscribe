@@ -34,6 +34,22 @@ const checkTextVerticalBasisFeature = (
 };
 
 /**
+ * Refuses a type declaring `features.curve` whose geometry is not `"poly"`: the
+ * handles bend the segments between vertices, which no other geometry has.
+ */
+const checkCurveFeature = (
+	type: string,
+	definition: ObjectDocDefinition,
+): void => {
+	const { features } = definition;
+	if (features.curve === true && features.geometry !== "poly") {
+		throw new Error(
+			`ObjectDocDefinition "${type}": features.curve needs geometry "poly", the handles bending the segments between vertices (declares "${features.geometry}")`,
+		);
+	}
+};
+
+/**
  * Refuses a type whose single body is laid out inside its box (`features.text`
  * `"body"` / `"source"`) declaring no `textRegion`: the headless checks and the
  * auto-height measurement read the body's place from it, so a missing one would
@@ -146,7 +162,7 @@ const checkPathLabelTextFeature = (
  * @returns One definition per type, keyed by the `type` each was registered under
  * @throws When two sources claim one type, or when a definition's own declarations
  *   contradict each other or leave out one its text needs
- *   ({@link checkTextVerticalBasisFeature}, {@link checkBodyTextRegion},
+ *   ({@link checkTextVerticalBasisFeature}, {@link checkCurveFeature}, {@link checkBodyTextRegion},
  *   {@link checkLabelTextFeature}, {@link checkPathLabelTextFeature}), or when a
  *   plugin's declares what only a built-in type may ({@link checkPluginObjectDefinition})
  */
@@ -191,6 +207,7 @@ export const resolveDocDefinitions = (
 	const duplicateMessages: string[] = [];
 	sourcedDefinitions.forEach(({ type, definition, origin, fromPlugin }) => {
 		checkTextVerticalBasisFeature(type, definition);
+		checkCurveFeature(type, definition);
 		checkBodyTextRegion(type, definition);
 		checkLabelTextFeature(type, definition);
 		checkPathLabelTextFeature(type, definition);

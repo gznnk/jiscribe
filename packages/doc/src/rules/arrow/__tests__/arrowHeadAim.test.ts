@@ -31,6 +31,20 @@ describe("resolveArrowHeadPath", () => {
 		]);
 	});
 
+	it("keeps a curve's handles and the ends of a short curved segment", () => {
+		expect(
+			resolveArrowHeadPath([
+				{ x: 0, y: 0, handleOut: { x: 0, y: 30 } },
+				{ x: 0.2, y: 0, handleIn: { x: 0, y: 30 } },
+				{ x: 100, y: 0 },
+			]),
+		).toEqual([
+			{ x: 0, y: 0, handleOut: { x: 0, y: 30 } },
+			{ x: 0.2, y: 0, handleIn: { x: 0, y: 30 } },
+			{ x: 100, y: 0 },
+		]);
+	});
+
 	it("answers null when fewer than two points remain", () => {
 		expect(resolveArrowHeadPath([])).toBeNull();
 		expect(resolveArrowHeadPath([{ x: 10, y: 10 }])).toBeNull();
@@ -73,8 +87,27 @@ describe("calcArrowHeadRadians", () => {
 		expect(endRadians).toBe(Math.PI / 2);
 	});
 
+	it("aims a head on a curved end along the curve's tangent there", () => {
+		const { startRadians, endRadians } = calcArrowHeadRadians([
+			{ x: 0, y: 0, handleOut: { x: 0, y: 30 } },
+			{ x: 100, y: 0, handleIn: { x: 0, y: -30 } },
+		]);
+		// Leaving the start downward, so its head faces up; arriving at the end
+		// downward from above, so its head faces down.
+		expect(startRadians).toBe(-Math.PI / 2);
+		expect(endRadians).toBe(Math.PI / 2);
+	});
+
+	it("aims along the other control point where the end's own handle is zero", () => {
+		const { startRadians } = calcArrowHeadRadians([
+			{ x: 0, y: 0, handleOut: { x: 0, y: 0 } },
+			{ x: 100, y: 0, handleIn: { x: -100, y: 100 } },
+		]);
+		expect(startRadians).toBe(-Math.PI / 2);
+	});
+
 	it("throws on a path of fewer than two points", () => {
-		expect(() => calcArrowHeadRadians([{ x: 0, y: 0 }])).toThrow(TypeError);
-		expect(() => calcArrowHeadRadians([])).toThrow(TypeError);
+		expect(() => calcArrowHeadRadians([{ x: 0, y: 0 }])).toThrow(RangeError);
+		expect(() => calcArrowHeadRadians([])).toThrow(RangeError);
 	});
 });

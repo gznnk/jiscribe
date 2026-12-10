@@ -1,5 +1,5 @@
 import { isObject, isString } from "@jiscribe/basic-validators";
-import type { Point } from "@jiscribe/geometry";
+import type { Point, PolyVertex } from "@jiscribe/geometry";
 
 import { CONNECTOR_LABEL_KEYS } from "../model/objects/connector/ConnectorDoc";
 import {
@@ -24,6 +24,20 @@ type KeyPath = readonly (string | number)[];
 
 /** Field names one coordinate carries, shared by a poly vertex and a free anchor's point. */
 const POINT_KEYS = exhaustiveKeysOf<Point>()(["x", "y"] as const);
+
+/**
+ * Field names a vertex of a type declaring `features.curve` carries: its
+ * coordinates and the two handles, each of which holds {@link POINT_KEYS}.
+ */
+const CURVED_VERTEX_KEYS = exhaustiveKeysOf<PolyVertex>()([
+	"x",
+	"y",
+	"handleIn",
+	"handleOut",
+] as const);
+
+/** The handle fields of a curved vertex, walked into for their own names. */
+const VERTEX_HANDLE_KEYS = ["handleIn", "handleOut"] as const;
 
 /** `["text", 0, "zz"]` → `text[0].zz`: a numeric segment is an array position, a named one a field. */
 const formatKeyPath = (keyPath: KeyPath): string =>
@@ -167,12 +181,32 @@ const collectConnectorKeyPaths = (o: Record<string, unknown>): KeyPath[] => [
 		: []),
 ];
 
-/** Unknown names inside a poly geometry's vertices. */
-const collectPolyPointKeyPaths = (points: unknown): KeyPath[] =>
+/**
+ * Unknown names inside a poly geometry's vertices. A vertex of a type declaring
+ * `curve` also holds `handleIn` / `handleOut`, whose own names are walked into;
+ * any other type's vertex holds `x` / `y` alone.
+ */
+const collectPolyPointKeyPaths = (
+	points: unknown,
+	curve: boolean,
+): KeyPath[] =>
 	Array.isArray(points)
-		? points.flatMap((point, index) =>
-				collectUnknownKeyPaths(point, POINT_KEYS, ["points", index]),
-			)
+		? points.flatMap((point, index) => [
+				...collectUnknownKeyPaths(
+					point,
+					curve ? CURVED_VERTEX_KEYS : POINT_KEYS,
+					["points", index],
+				),
+				...(curve && isObject(point)
+					? VERTEX_HANDLE_KEYS.flatMap((handleKey) =>
+							collectUnknownKeyPaths(point[handleKey], POINT_KEYS, [
+								"points",
+								index,
+								handleKey,
+							]),
+						)
+					: []),
+			])
 		: [];
 
 /**
@@ -199,9 +233,9 @@ const toUnknownKeyWarning = (
 
 /**
  * Reports every name the document wrote that the type does not hold — on the object
- * itself and inside the containers doc owns (runs, slots, poly vertices, a
- * connector's endpoints, anchors and label) — plus the one slot id the key order
- * cannot survive.
+ * itself and inside the containers doc owns (runs, slots, poly vertices and
+ * their handles, a connector's endpoints, anchors and label) — plus the one
+ * slot id the key order cannot survive.
  *
  * The unknown names are warnings rather than errors: the canvas already drops such
  * a field on the way to the state, so the document still opens — it just loses the
@@ -232,7 +266,9 @@ export const validateDocKeys = (
 		...Object.keys(o)
 			.filter((key) => !declaration.knownKeys.has(key))
 			.map((key) => [key]),
-		...(features.geometry === "poly" ? collectPolyPointKeyPaths(o.points) : []),
+		...(features.geometry === "poly"
+			? collectPolyPointKeyPaths(o.points, features.curve === true)
+			: []),
 		...(features.text === "body" || isCaptionText(features.text)
 			? collectRunKeyPaths(o.text, ["text"])
 			: []),

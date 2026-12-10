@@ -1141,10 +1141,10 @@
 				"$ref": "#/$defs/MetaDoc"
 			},
 			"points": {
-				"description": "Ordered list of vertices.",
+				"description": "Ordered list of vertices. A vertex may carry handleIn / handleOut to bend its segments (see PolyVertex).",
 				"type": "array",
 				"items": {
-					"$ref": "#/$defs/Point"
+					"$ref": "#/$defs/PolyVertex"
 				},
 				"minItems": 2
 			},
@@ -1193,10 +1193,10 @@
 				"$ref": "#/$defs/MetaDoc"
 			},
 			"points": {
-				"description": "Ordered list of vertices (automatically closed).",
+				"description": "Ordered list of vertices (automatically closed). A vertex may carry handleIn / handleOut to bend its segments (see PolyVertex).",
 				"type": "array",
 				"items": {
-					"$ref": "#/$defs/Point"
+					"$ref": "#/$defs/PolyVertex"
 				},
 				"minItems": 3
 			},
@@ -1680,6 +1680,28 @@
 			},
 			"y": {
 				"type": "number"
+			}
+		}
+	},
+	"PolyVertex": {
+		"description": "A vertex of a polygon or polyline: a world coordinate, optionally carrying the handles that bend the segments meeting at it. The segment from vertex A to vertex B is a cubic Bézier from A through A + A.handleOut and B + B.handleIn to B; a handle left out (or of zero offset) leaves that side straight, and a segment with neither is a straight line. A polygon's closing segment, from the last vertex back to the first, uses the last handleOut and the first handleIn; a polyline's first handleIn and last handleOut bend nothing.",
+		"type": "object",
+		"required": ["x", "y"],
+		"additionalProperties": false,
+		"properties": {
+			"x": {
+				"type": "number"
+			},
+			"y": {
+				"type": "number"
+			},
+			"handleIn": {
+				"description": "Offset in px from this vertex to the control point of the segment arriving here (world axes, not a world point).",
+				"$ref": "#/$defs/Point"
+			},
+			"handleOut": {
+				"description": "Offset in px from this vertex to the control point of the segment leaving here (world axes, not a world point).",
+				"$ref": "#/$defs/Point"
 			}
 		}
 	},

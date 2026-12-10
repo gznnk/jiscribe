@@ -2,7 +2,7 @@ import type { Ellipse, Point, Rect } from "@jiscribe/geometry";
 import type { Brand, Prettify } from "@jiscribe/utility-types";
 
 import type { ObjectFeatures } from "./ObjectFeatures";
-import type { Poly } from "./Poly";
+import type { CurvedPoly, Poly } from "./Poly";
 import type { ArrowStyleDoc } from "../base/ArrowStyleDoc";
 import type { FillStyleDoc } from "../base/FillStyleDoc";
 import type { ObjectDoc } from "../base/ObjectDoc";
@@ -22,16 +22,18 @@ import type { TransformDoc } from "../base/TransformDoc";
  * GeometryType and not here makes the indexed access below fail to compile,
  * where a chain would have let it fall through to the no-geometry case.
  */
-type GeometryDocByType = {
+type GeometryDocByType<T extends ObjectFeatures> = {
 	none: object;
 	rect: Rect;
 	ellipse: Ellipse;
-	poly: Poly;
+	// Vertices carry handles only where the type declares `curve` (ObjectFeatures.curve).
+	poly: T["curve"] extends true ? CurvedPoly : Poly;
 	point: Point;
 };
 
 /** Geometry fields of a doc, picked by the type's declared geometry feature. */
-type GeometryDoc<T extends ObjectFeatures> = GeometryDocByType[T["geometry"]];
+type GeometryDoc<T extends ObjectFeatures> =
+	GeometryDocByType<T>[T["geometry"]];
 
 /**
  * The doc-side text fields each TextType contributes, `none` standing for a

@@ -224,6 +224,50 @@ describe("createCanvasToolDescriptors", () => {
 		expect(takesPolygon([{ x: 0, y: 0 }])).toBe(false);
 	});
 
+	it("takes curve handles on add_objects' and set_points_many's vertices, and on no connector point", () => {
+		const descriptors = createCanvasToolDescriptors(capabilities);
+		const parse = (name: string, args: unknown) =>
+			z.safeParse(z.object(findDescriptor(descriptors, name).inputSchema), args)
+				.success;
+		const curved = [
+			{ x: 0, y: 0, handleOut: { x: 30, y: 0 } },
+			{ x: 100, y: 0, handleIn: { x: -30, y: 0 }, handleOut: { x: 0, y: 0 } },
+		];
+
+		expect(
+			parse("add_objects", {
+				objects: [{ type: "rect", x: 0, y: 0, points: curved }],
+			}),
+		).toBe(true);
+		expect(
+			parse("set_points_many", { entries: [{ id: "p", points: curved }] }),
+		).toBe(true);
+		// The handle is an offset of exactly x and y.
+		expect(
+			parse("set_points_many", {
+				entries: [
+					{
+						id: "p",
+						points: [
+							{ x: 0, y: 0, handleOut: { x: 1, y: 1, z: 1 } },
+							curved[1],
+						],
+					},
+				],
+			}),
+		).toBe(false);
+		expect(
+			parse("connect_many", {
+				entries: [{ sourceId: "a", targetId: "b", points: [curved[1]] }],
+			}),
+		).toBe(false);
+		expect(
+			parse("update_connectors", {
+				entries: [{ id: "c", points: [curved[1]] }],
+			}),
+		).toBe(false);
+	});
+
 	it("lets one end of a connect_many entry be a bare coordinate (an id is not required)", () => {
 		const result = z
 			.object(

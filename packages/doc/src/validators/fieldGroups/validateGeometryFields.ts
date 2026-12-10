@@ -56,7 +56,9 @@ const geometryFieldValidators: Record<
 		rx: validateExtent,
 		ry: validateExtent,
 	},
-	poly: { points: (o, path) => validatePolyFields(o, path) },
+	// The built-in poly types check their own vertices; a poly type reaching here
+	// is a plugin's, which cannot declare `curve` (checkPluginObjectDefinition).
+	poly: { points: (o, path) => validatePolyFields(o, path, 2, false) },
 	point: {
 		x: validateCoordinate,
 		y: validateCoordinate,

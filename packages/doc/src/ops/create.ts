@@ -1,4 +1,4 @@
-import { calcPolyBoundingBox, type Point } from "@jiscribe/geometry";
+import { calcPolyBoundingBox, type PolyVertex } from "@jiscribe/geometry";
 
 import { DocOperationError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
@@ -73,9 +73,10 @@ export type AddObjectParams = StyleParams & {
 	 * pentagon for a polygon, a horizontal segment for a polyline). **`x`, `y`, `width` and
 	 * `height` are ignored when this is given** — the shape sits and spans where the vertices
 	 * put it. Accepted only by a type built from vertices, and at least 2 of them (3 for a
-	 * polygon).
+	 * polygon). A vertex may carry `handleIn` / `handleOut` (PolyVertex) where the type
+	 * declares `features.curve`.
 	 */
-	points?: readonly Point[];
+	points?: readonly PolyVertex[];
 	/**
 	 * Clockwise rotation in degrees about the shape's own centre, normalized to [0, 360).
 	 * Ignored by a type that has no rotation of its own.
@@ -285,7 +286,7 @@ const roundCreatedGeometry = (
 			created.ry = roundDocSize(readNumber(created.ry));
 			break;
 		case "poly":
-			writeDocPoints(created, readPoints(created.points));
+			writeDocPoints(created, readPoints(created.points), definition.features);
 			break;
 		case "point":
 			created.x = roundDocCoordinate(readNumber(created.x));
@@ -510,7 +511,8 @@ const buildObject = (
  *   (group / connector / svg and the like), when a height, or a width other than a block
  *   text's, is given for a point-geometry type, for `text` on a type holding no text,
  *   when the factory rejects the given size,
- *   when `points` are given to a type not built from vertices or are too few, for a
+ *   when `points` are given to a type not built from vertices, are too few, or carry
+ *   handles that are not finite or that the type does not take (requirePolyPoints), for a
  *   rotation that is not finite, for a `textLayout` on a type that declares none, for
  *   `autoHeight` on a type whose height cannot follow its text or alongside a `height`,
  *   for a styling property the type's features do not admit (a `rx` on an ellipse, a

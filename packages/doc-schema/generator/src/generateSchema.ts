@@ -983,6 +983,7 @@ export function generateSchema(
 	};
 
 	const sharedStructureDefNames = [
+		"PolyVertex",
 		"MetaDoc",
 		"StrokeStyle",
 		"FillStyle",

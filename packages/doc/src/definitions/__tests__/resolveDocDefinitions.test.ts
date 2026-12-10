@@ -249,3 +249,41 @@ describe("resolveDocDefinitions: what only a built-in type may declare", () => {
 		expect([...definitions.keys()]).toEqual(["column", "frame"]);
 	});
 });
+
+describe("resolveDocDefinitions: a curve type", () => {
+	/** A type holding no text, with `features` laid over it. */
+	const curveDefinition = (
+		features: Partial<ObjectFeatures>,
+	): ObjectDocDefinition => ({
+		validateDoc: () => [],
+		features: { type: "wave", geometry: "poly", curve: true, ...features },
+	});
+
+	it("accepts the built-in polygon and polyline, and leaves the connector without it", () => {
+		const definitions = resolveDocDefinitions(undefined);
+
+		expect(definitions.get("polygon")?.features.curve).toBe(true);
+		expect(definitions.get("polyline")?.features.curve).toBe(true);
+		expect(definitions.get("connector")?.features.curve).toBeUndefined();
+	});
+
+	it("refuses a geometry other than poly, even from presetDefinitions", () => {
+		expect(() =>
+			resolveDocDefinitions({
+				presetDefinitions: { wave: curveDefinition({ geometry: "rect" }) },
+			}),
+		).toThrow(
+			'ObjectDocDefinition "wave": features.curve needs geometry "poly", the handles bending the segments between vertices (declares "rect")',
+		);
+	});
+
+	it("refuses a plugin's poly type declaring it", () => {
+		expect(() =>
+			resolveDocDefinitions({
+				plugins: [{ id: "waves", objects: { wave: curveDefinition({}) } }],
+			}),
+		).toThrow(
+			'ObjectDocDefinition "wave": a plugin\'s type cannot declare features.curve, vertices with handles being open to built-in types only',
+		);
+	});
+});

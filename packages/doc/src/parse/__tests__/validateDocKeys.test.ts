@@ -439,6 +439,48 @@ describe("validateDocKeys inside a poly geometry", () => {
 	});
 });
 
+describe("validateDocKeys inside a curved poly geometry", () => {
+	it("holds a vertex's handles as known names on a type declaring curve", () => {
+		expect(
+			validateWith(PolygonFeatures, {
+				id: "p1",
+				type: "polygon",
+				points: [
+					{ x: 0, y: 0, handleOut: { x: 30, y: 0 } },
+					{ x: 100, y: 0, handleIn: { x: -30, y: 0 } },
+					{ x: 50, y: 80 },
+				],
+			}),
+		).toEqual([]);
+	});
+
+	it("reports a name inside a handle, located at its position", () => {
+		expect(
+			keyPathsOf(
+				validateWith(PolygonFeatures, {
+					id: "p1",
+					type: "polygon",
+					points: [
+						{ x: 0, y: 0, handleOut: { x: 30, y: 0, z: 1 } },
+						{ x: 100, y: 0 },
+						{ x: 50, y: 80 },
+					],
+				}),
+			),
+		).toEqual([["points", 0, "handleOut", "z"]]);
+	});
+
+	it("reports a connector vertex's handle as unknown, its vertices taking no curve", () => {
+		expect(
+			keyPathsOf(
+				connectorDiagnostics({
+					points: [{ x: 0, y: 0, handleIn: { x: 1, y: 1 } }],
+				}),
+			),
+		).toEqual([["points", 0, "handleIn"]]);
+	});
+});
+
 describe("validateDocKeys inside a connector", () => {
 	it("reports a name the endpoint does not hold", () => {
 		expect(

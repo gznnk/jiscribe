@@ -11,7 +11,9 @@ const CHILD_FIELD_NAMES: readonly string[] = ["children", "childIds"];
 /**
  * Refuses what a plugin's type may not declare, the built-in types alone being
  * what the canvas and the doc ops know how to handle it for: `features.children`
- * (ObjectFeatures.children); `geometry: "none"`, a type with no box of its own
+ * (ObjectFeatures.children); `features.curve` (ObjectFeatures.curve), a
+ * plugin's poly type being validated, mapped and rounded by helpers that know
+ * nothing of handles; `geometry: "none"`, a type with no box of its own
  * taking its box from the children it holds; and `children` or `childIds` among
  * its `extraKeys`, the names the core keeps child objects under. Run on every
  * plugin definition by both registration paths: resolveDocDefinitions and the
@@ -30,6 +32,11 @@ export const checkPluginObjectDefinition = (
 	if (holdsChildren(features)) {
 		throw new Error(
 			`ObjectDocDefinition "${type}": a plugin's type cannot declare features.children, holding child objects being open to built-in types only`,
+		);
+	}
+	if (features.curve === true) {
+		throw new Error(
+			`ObjectDocDefinition "${type}": a plugin's type cannot declare features.curve, vertices with handles being open to built-in types only`,
 		);
 	}
 	if (features.geometry === "none") {

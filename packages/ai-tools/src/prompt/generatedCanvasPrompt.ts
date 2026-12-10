@@ -1,7 +1,7 @@
 // 生成物。編集しないこと（pnpm generate:schema で再生成）。
 // 正本は engine/packages/doc-schema/parts/ にある。
 
-export const GENERATED_CANVAS_PROMPT = `<!-- jiscribe guide 0.13.0+de995429 -->
+export const GENERATED_CANVAS_PROMPT = `<!-- jiscribe guide 0.13.0+7fc464ed -->
 
 # Drawing on a Jiscribe canvas
 
@@ -30,6 +30,32 @@ What follows is what the canvas can hold, and how to draw on it well.
 - \`"ConcaveTriangle"\` is a filled triangle with a notch cut into the middle of its base (a swallowtail). It belongs to no notation — reach for it only when a plain arrow needs a silhouette of its own
 - ER cardinality (crow's foot notation) goes on the end nearest the entity it describes: \`"CrowFootMany"\` (many) / \`"CrowFootOneMany"\` (\`1..*\`) / \`"CrowFootZeroMany"\` (\`0..*\`) / \`"CrowFootOne"\` (\`1..1\`) / \`"CrowFootZeroOne"\` (\`0..1\`). A one-to-many relationship therefore sets **both** ends, e.g. \`"startArrow": "CrowFootOne"\` with \`"endArrow": "CrowFootZeroMany"\`
 - Arrowhead size: each head is drawn \`9 × strokeWidth × arrowScale\` px, so \`arrowScale\` (on polyline and connector, shared by both ends) is the multiplier on the size the line width alone gives — \`0.2\` to \`4\`, \`1\` when omitted. \`1.5\` makes the heads clearly larger, \`0.6\` keeps them modest on a thick line, and ER cardinality marks read well at \`1.3\` to \`1.5\`. The heads' outline stays at \`strokeWidth\` down to \`arrowScale\` \`0.5\` and thins with the head below it
+
+## Curves on \`polygon\` and \`polyline\`
+
+A \`polygon\` or \`polyline\` vertex may carry \`handleIn\` / \`handleOut\`, which bend
+the segments meeting at it into exact cubic Bézier curves. Each handle is an
+**offset from its vertex** in px (\`{ "x": 30, "y": 0 }\` puts the control point
+30px to the right of the vertex), not a world point.
+
+- The segment from vertex A to vertex B runs from A through A + \`A.handleOut\`
+  and B + \`B.handleIn\` to B. With only one of the two, the other side counts as
+  the vertex itself; with neither, the segment is straight, as it always was.
+- A \`polygon\` also bends its closing segment, from the last vertex back to the
+  first, with the last vertex's \`handleOut\` and the first one's \`handleIn\`. A
+  \`polyline\` has no such segment, so its first \`handleIn\` and last \`handleOut\`
+  bend nothing.
+- An arrowhead on a curved end of a \`polyline\` points along the curve there.
+
+An arch: a \`polyline\` from (0, 80) to (160, 80) that rises 75px above its ends
+on the way, both handles pulling straight up:
+
+\`\`\`json
+"points": [
+  { "x": 0,   "y": 80, "handleOut": { "x": 0, "y": -100 } },
+  { "x": 160, "y": 80, "handleIn":  { "x": 0, "y": -100 } }
+]
+\`\`\`
 
 ## Styling part of a text
 
@@ -414,7 +440,7 @@ Everything you draw stays editable:
 - **A free path** — a chart line, a bracket, a detour around a shape — is one connector: \`routing\` \`"straight"\` plus every corner in \`points\`, as many as it takes. Never put an invisible shape at each bend, and never stack narrow rectangles to fake a line or a filled area.
 - **A line that hangs on nothing** is a \`polyline\` instead: a connector keeps at least one end on an object, and the other may stand at a free coordinate.
 - **Something buried under a fill**: change the stacking order, since creation order is drawing order. Send the fill to the back or bring what it covers to the front, rather than redrawing in another order.
-- **A shape pointing the wrong way**: rotate it (clockwise degrees about its own center). Poly shapes do not turn — give them turned points instead.
+- **A shape pointing the wrong way**: rotate it (clockwise degrees about its own center). Poly shapes do not turn — give them turned points instead, and turn a curved vertex's handles with it.
 
 ## Check the drawing before you answer
 

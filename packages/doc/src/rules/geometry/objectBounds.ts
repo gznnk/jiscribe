@@ -1,5 +1,10 @@
-import { calcPolyBoundingBox, type Rect } from "@jiscribe/geometry";
+import {
+	calcPolyBoundingBox,
+	collectPolyBoundsPoints,
+	type Rect,
+} from "@jiscribe/geometry";
 
+import { isClosedPoly } from "./isClosedPoly";
 import { geometryOf, readNumber, readPoints } from "./readGeometryFields";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import { isRichText } from "../../model/objects/types/text/RichText";
@@ -177,7 +182,14 @@ const calcDefaultObjectBounds = (
 			};
 		}
 		case "poly": {
-			const box = calcPolyBoundingBox(readPoints(object.points));
+			// A curve bulging past its vertices is inside the box (collectPolyBoundsPoints).
+			const features = definitions.get(object.type)?.features;
+			const box = calcPolyBoundingBox(
+				collectPolyBoundsPoints(
+					readPoints(object.points),
+					features !== undefined && isClosedPoly(features),
+				),
+			);
 			return box === null
 				? null
 				: {
