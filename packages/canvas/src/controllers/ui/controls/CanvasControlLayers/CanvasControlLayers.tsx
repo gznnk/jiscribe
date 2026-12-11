@@ -107,7 +107,10 @@ export const CanvasControlLayers = ({
 				preset={mode.kind === "draw" ? mode.preset : null}
 				rect={drag?.kind === "draw" ? drag.rect : null}
 			/>
-			<MarqueeRect rect={drag?.kind === "marquee" ? drag.rect : null} />
+			<MarqueeRect
+				rect={drag?.kind === "marquee" ? drag.rect : null}
+				zoom={zoom}
+			/>
 			<SnapGuides snapFeedback={drag?.snapFeedback ?? null} zoom={zoom} />
 			<AxisLockGuide
 				axisLockFeedback={drag?.axisLockFeedback ?? null}
