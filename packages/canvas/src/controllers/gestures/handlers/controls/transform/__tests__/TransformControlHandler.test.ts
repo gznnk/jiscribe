@@ -133,12 +133,15 @@ const makeDragEvent = (x: number, y: number): CanvasEvent =>
 		last: { x, y },
 	}) as unknown as CanvasEvent;
 
-const makeDragEndEvent = (last: { x: number; y: number }): CanvasEvent =>
+const makeDragEndEvent = (
+	last: { x: number; y: number },
+	targetAction = "resize:bottomRight",
+): CanvasEvent =>
 	({
 		type: "dragEnd",
 		targetKind: "control",
 		targetId: "transform",
-		targetAction: "resize:bottomRight",
+		targetAction,
 		button: 0,
 		last,
 		mods: { shift: false, alt: false, ctrl: false, meta: false },
@@ -284,6 +287,306 @@ describe("TransformControlHandler", () => {
 				registries,
 			);
 
+			expect(next.commitVersion).toBe(4);
+		});
+
+		it("commits nothing when the rotation knob is released at the angle it started from", () => {
+			const handler = new TransformControlHandler();
+			const started = handler.handle(
+				{ ...makeDragState(), commitVersion: 3 },
+				makeDragStartEvent("rotation"),
+				registries,
+			);
+			// The knob's reference direction from the center (50, 50) is (+width, -height)
+			const turned = handler.handle(
+				started,
+				{ ...makeDragEvent(150, 150), targetAction: "rotation" },
+				registries,
+			);
+
+			const next = handler.handle(
+				turned,
+				makeDragEndEvent({ x: 150, y: -50 }, "rotation"),
+				registries,
+			);
+
+			expect(next.objects).toBe(started.drag?.startSnapshot.objects);
+			expect(next.commitVersion).toBe(3);
+		});
+
+		it("commits nothing when a lone polygon's rotation is released at the angle it started from", () => {
+			const handler = new TransformControlHandler();
+			// Bounding box 100x100 centered at (50, 50), like makeDragState's rect
+			const polygon = {
+				id: "rect-1",
+				type: "polygon",
+				points: [
+					{ x: 0, y: 0 },
+					{ x: 100, y: 0 },
+					{ x: 50, y: 100 },
+				],
+			} as unknown as ObjectState;
+			const base = makeDragState();
+			const objects = { "rect-1": polygon };
+			const state = {
+				...base,
+				objects,
+				drag: base.drag && {
+					...base.drag,
+					startSnapshot: { ...base.drag.startSnapshot, objects },
+				},
+				commitVersion: 3,
+			};
+			const started = handler.handle(
+				state,
+				makeDragStartEvent("rotation"),
+				registries,
+			);
+			const turned = handler.handle(
+				started,
+				{ ...makeDragEvent(150, 150), targetAction: "rotation" },
+				registries,
+			);
+
+			const back = handler.handle(
+				turned,
+				makeDragEndEvent({ x: 150, y: -50 }, "rotation"),
+				registries,
+			);
+			const awayStarted = handler.handle(
+				state,
+				makeDragStartEvent("rotation"),
+				registries,
+			);
+			const away = handler.handle(
+				awayStarted,
+				makeDragEndEvent({ x: 150, y: 150 }, "rotation"),
+				registries,
+			);
+
+			expect(back.objects).toBe(objects);
+			expect(back.commitVersion).toBe(3);
+			expect(away.commitVersion).toBe(4);
+		});
+
+		it("commits a rotation released away from the angle it started from", () => {
+			const handler = new TransformControlHandler();
+			const started = handler.handle(
+				{ ...makeDragState(), commitVersion: 3 },
+				makeDragStartEvent("rotation"),
+				registries,
+			);
+
+			const next = handler.handle(
+				started,
+				makeDragEndEvent({ x: 150, y: 150 }, "rotation"),
+				registries,
+			);
+
+			expect(next.commitVersion).toBe(4);
+		});
+
+		it("commits nothing when a resize is released within the stored precision of the size it started at", () => {
+			const handler = new TransformControlHandler();
+			const started = handler.handle(
+				{ ...makeDragState(), commitVersion: 3 },
+				makeDragStartEvent("resize:bottomRight"),
+				registries,
+			);
+
+			const next = handler.handle(
+				started,
+				makeDragEndEvent({ x: 100.00001, y: 99.99999 }),
+				registries,
+			);
+
+			expect(next.objects).toBe(started.drag?.startSnapshot.objects);
+			expect(next.commitVersion).toBe(3);
+		});
+
+		it("puts a multi-selection back to its snapshot and commits nothing when a resize is released at its start size", () => {
+			const handler = new TransformControlHandler();
+			const objects: Record<string, ObjectState> = {
+				a: makeRect("a", 25, 50, 50, 100),
+				b: makeRect("b", 75, 50, 50, 100),
+			};
+			const multiSelectGroup = makeGroup("multi", ["a", "b"], {
+				cx: 50,
+				cy: 50,
+				width: 100,
+				height: 100,
+			});
+			const base = makeDragState();
+			const state = {
+				...base,
+				objects,
+				rootIds: ["a", "b"],
+				selection: selectionOf(["a", "b"]),
+				multiSelectGroup,
+				drag: base.drag && {
+					...base.drag,
+					startSnapshot: {
+						...base.drag.startSnapshot,
+						objects,
+						selection: selectionOf(["a", "b"]),
+						selectedIdsWithDescendants: new Set(["a", "b"]),
+						multiSelectGroup,
+					},
+				},
+				commitVersion: 3,
+			} as unknown as CanvasControllerState;
+			const started = handler.handle(
+				state,
+				makeDragStartEvent("resize:bottomRight"),
+				registries,
+			);
+			const stretched = handler.handle(
+				started,
+				makeDragEvent(150, 130),
+				registries,
+			);
+
+			const next = handler.handle(
+				stretched,
+				makeDragEndEvent({ x: 100, y: 100 }),
+				registries,
+			);
+
+			expect(next.objects).toBe(objects);
+			expect(next.multiSelectGroup).toBe(multiSelectGroup);
+			expect(next.commitVersion).toBe(3);
+		});
+
+		it("puts a multi-selection back to its snapshot and commits nothing when the rotation knob is released at the angle it started from", () => {
+			const handler = new TransformControlHandler();
+			const objects: Record<string, ObjectState> = {
+				a: makeRect("a", 25, 50, 50, 100),
+				b: makeRect("b", 75, 50, 50, 100),
+			};
+			const multiSelectGroup = makeGroup("multi", ["a", "b"], {
+				cx: 50,
+				cy: 50,
+				width: 100,
+				height: 100,
+			});
+			const base = makeDragState();
+			const state = {
+				...base,
+				objects,
+				rootIds: ["a", "b"],
+				selection: selectionOf(["a", "b"]),
+				multiSelectGroup,
+				drag: base.drag && {
+					...base.drag,
+					startSnapshot: {
+						...base.drag.startSnapshot,
+						objects,
+						selection: selectionOf(["a", "b"]),
+						selectedIdsWithDescendants: new Set(["a", "b"]),
+						multiSelectGroup,
+					},
+				},
+				commitVersion: 3,
+			} as unknown as CanvasControllerState;
+			const started = handler.handle(
+				state,
+				makeDragStartEvent("rotation"),
+				registries,
+			);
+			const turned = handler.handle(
+				started,
+				{ ...makeDragEvent(150, 150), targetAction: "rotation" },
+				registries,
+			);
+
+			// The knob's reference direction from the group center (50, 50) is (+width, -height)
+			const next = handler.handle(
+				turned,
+				makeDragEndEvent({ x: 150, y: -50 }, "rotation"),
+				registries,
+			);
+
+			expect(next.objects).toBe(objects);
+			expect(next.multiSelectGroup).toBe(multiSelectGroup);
+			expect(next.commitVersion).toBe(3);
+		});
+
+		it("commits a multi-selection resize released away from its start size", () => {
+			const handler = new TransformControlHandler();
+			const objects: Record<string, ObjectState> = {
+				a: makeRect("a", 25, 50, 50, 100),
+				b: makeRect("b", 75, 50, 50, 100),
+			};
+			const multiSelectGroup = makeGroup("multi", ["a", "b"], {
+				cx: 50,
+				cy: 50,
+				width: 100,
+				height: 100,
+			});
+			const base = makeDragState();
+			const state = {
+				...base,
+				objects,
+				rootIds: ["a", "b"],
+				selection: selectionOf(["a", "b"]),
+				multiSelectGroup,
+				drag: base.drag && {
+					...base.drag,
+					startSnapshot: {
+						...base.drag.startSnapshot,
+						objects,
+						selection: selectionOf(["a", "b"]),
+						selectedIdsWithDescendants: new Set(["a", "b"]),
+						multiSelectGroup,
+					},
+				},
+				commitVersion: 3,
+			} as unknown as CanvasControllerState;
+			const started = handler.handle(
+				state,
+				makeDragStartEvent("resize:bottomRight"),
+				registries,
+			);
+
+			const next = handler.handle(
+				started,
+				makeDragEndEvent({ x: 150, y: 100 }),
+				registries,
+			);
+
+			expect(next.commitVersion).toBe(4);
+		});
+
+		it("commits a resize released back at its start size when its dragStart dropped autoHeight", () => {
+			const handler = new TransformControlHandler();
+			const base = makeDragState();
+			const rect = {
+				...base.objects["rect-1"],
+				autoHeight: true,
+			} as ObjectState;
+			const objects = { "rect-1": rect };
+			const state = {
+				...base,
+				objects,
+				drag: base.drag && {
+					...base.drag,
+					startSnapshot: { ...base.drag.startSnapshot, objects },
+				},
+				commitVersion: 3,
+			};
+			const started = handler.handle(
+				state,
+				makeDragStartEvent("resize:bottomRight"),
+				registries,
+			);
+
+			const next = handler.handle(
+				started,
+				makeDragEndEvent({ x: 100, y: 100 }),
+				registries,
+			);
+
+			expect(next.objects["rect-1"]).not.toHaveProperty("autoHeight");
 			expect(next.commitVersion).toBe(4);
 		});
 

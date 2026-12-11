@@ -345,6 +345,13 @@ export type CanvasDragDetail =
 			 * frame is carried here until release.
 			 */
 			pointsFrame?: TransformedFrame;
+			/**
+			 * Set when the resize's dragStart dropped `autoHeight` from a shape it
+			 * can change the height of (dropAutoHeightOnResize). That is an edit of
+			 * its own, so the release commits even when the frame ends where it
+			 * started. Absent on the rotation knob and on a resize that dropped nothing.
+			 */
+			heightSettled?: true;
 	  }
 	| {
 			kind: "marquee";
