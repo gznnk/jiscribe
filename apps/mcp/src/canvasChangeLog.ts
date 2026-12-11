@@ -94,11 +94,19 @@ export type CanvasChangeReadResult =
 			sinceSeq: number;
 			entries: CanvasChangeEntry[];
 	  }
-	/**
-	 * The record does not reach back to the position: another epoch, entries
-	 * dropped by the cap, a position past the newest, or not a position at all
-	 */
-	| { kind: "unknown" };
+	/** The record does not reach back to the position, for `reason` */
+	| { kind: "unknown"; reason: CanvasChangeUnknownReason };
+
+/**
+ * Why the record does not reach back to a position:
+ * - `notAPosition`: not written as `"<8 hex digits>-<seq>"`, or past the newest
+ *   entry, so no position this file's record gave
+ * - `elsewhere`: of an epoch the file's record is not (or the file has none):
+ *   another file's, or one a restart, `reset` or the file cap ended
+ * - `dropped`: from before the entries the per-file cap has thrown away
+ */
+export type CanvasChangeUnknownReason =
+	"notAPosition" | "elsewhere" | "dropped";
 
 /** Who made a write that stands in the way of an undo */
 export type CanvasUndoBlockerWriter = CanvasChangeWriter["kind"];
@@ -185,7 +193,8 @@ export type CanvasChangeLog = {
 	 *   answers unknown
 	 * @param position What getPosition or toChangePosition gave. One of another
 	 *   epoch, past the newest entry, from before entries the cap has dropped, or
-	 *   not written as `"<8 hex digits>-<seq>"` answers unknown
+	 *   not written as `"<8 hex digits>-<seq>"` answers unknown, with the reason
+	 *   ({@link CanvasChangeUnknownReason})
 	 */
 	readSince: (filePath: string, position: string) => CanvasChangeReadResult;
 	/**
@@ -557,18 +566,20 @@ export function createCanvasChangeLog(): CanvasChangeLog {
 		readSince: (filePath, position) => {
 			const record = touchRecord(filePath);
 			const matched = POSITION_PATTERN.exec(position);
-			if (record === undefined || matched === null) {
-				return { kind: "unknown" };
+			if (matched === null) {
+				return { kind: "unknown", reason: "notAPosition" };
 			}
 			const [, epoch, seqText] = matched;
+			if (record === undefined || epoch !== record.epoch) {
+				return { kind: "unknown", reason: "elsewhere" };
+			}
 			const seq = Number(seqText);
+			if (seq > record.lastSeq) {
+				return { kind: "unknown", reason: "notAPosition" };
+			}
 			const oldestSeq = record.entries[0]?.seq ?? record.lastSeq + 1;
-			if (
-				epoch !== record.epoch ||
-				seq > record.lastSeq ||
-				seq < oldestSeq - 1
-			) {
-				return { kind: "unknown" };
+			if (seq < oldestSeq - 1) {
+				return { kind: "unknown", reason: "dropped" };
 			}
 			return {
 				kind: "entries",

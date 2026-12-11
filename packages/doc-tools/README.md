@@ -29,6 +29,9 @@ this entry is where it lives.
 - `toCanvasFilePath(path)` — the gate every canvas file's path goes through
   (`toCanvasImagePath` below is the image's): absolute, a canvas extension
   (`CANVAS_FILE_EXTENSIONS`), resolved through its links.
+- `hasCanvasFileExtension(path)` — the name test that gate refuses a path by: a
+  canvas extension with something before it, case ignored. The image's is
+  `isCanvasImageName` below.
 - `loadCanvasFile(path)` / `readCanvasFileText(path)` — the file parsed with the
   same parser `validateDoc` runs, or its raw text for diagnosing a broken one.
 - `saveCanvasFile(path, doc, { validatorName, loaded, isNewFile })` — written back

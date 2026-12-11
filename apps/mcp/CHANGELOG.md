@@ -72,6 +72,19 @@ covers that.
   half a megabyte under the temporary directory each time, until a launch by
   a later server swept it. It is now tried again for a few seconds, and a server
   shutting down waits for it.
+- **A path of the wrong kind is refused naming every kind the tools take.** The
+  refusal listed only `.jis`, `.jis.json`, `.jiscribe` and `.jiscribe.json`; it
+  now names `.jis.png` and `.jis.svg` too, and for a plain `.png` / `.svg` says
+  that an image is read and edited only under those names.
+- **`get_changes` says why its record does not reach back.** Every such answer
+  blamed a restart or too many writes. A `since` that is no position it gave
+  (`"bogus"`, say) is now answered as that; one from before what it still keeps
+  says how many changes it keeps; and one of another epoch names the ways that
+  comes about, `export_image` writing over the file among them.
+- **A file that cannot be read is named in the error.** A directory where the
+  file should be was answered `failed to read file: EISDIR: illegal operation on
+a directory, read`, naming nothing; the path is now in the message whenever
+  Node's own message leaves it out.
 - **`diagnose_canvas` reports a shape whose text no height holds.** A shape
   stating no height — a `delay` too narrow for its text, say, which the engine
   used to derive thousands of pixels tall — is now an error naming the type,

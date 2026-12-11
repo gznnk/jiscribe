@@ -43,6 +43,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `CANVAS_IMAGE_EXTENSIONS` names the two extensions. `writeCanvasImageFile`
   draws and writes a document read from elsewhere into an image, replacing
   what is there without the findings check `saveCanvasImageFile` applies.
+  `hasCanvasFileExtension` tells a path named as a canvas file, the test
+  `toCanvasFilePath` refuses a path by.
 - **Canvas: a single polygon or polyline turns on a rotation knob.** Selecting
   one shows the knob beside its vertex handles, with no resize handles. The
   shape keeps no angle: turning it moves its vertices, and once released its
@@ -139,6 +141,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   read it as that same one-line box (`calcOneLineAutoHeight`, exported from
   `@jiscribe/doc`) where they read a height of 0; and `diagnose` reports it as
   an error naming the type, the width and the font size.
+- **CLI: `op` names a file it cannot read.** A directory where the file should
+  be was answered `failed to read file: EISDIR: illegal operation on a
+directory, read`, naming nothing; the path is now in the message whenever
+  Node's own message leaves it out.
 - **An image whose file is not a picture draws its placeholder, and is
   reported.** An `image` whose `src` named a file that was there but could not
   be decoded (text saved as `.png`, an SVG named `.png`, an empty file) drew

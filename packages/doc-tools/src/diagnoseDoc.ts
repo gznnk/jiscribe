@@ -555,7 +555,7 @@ const diagnoseObjectText = (object: ObjectDoc): Diagnostic[] => {
 			{
 				severity: "error",
 				objectId: object.id,
-				message: `text fits ${object.type} ${boxWidth}px wide at no height: however tall the shape is drawn, its text region cannot hold the text (font ${font.fontSize}px), so widen the shape or shorten the text`,
+				message: `no height of ${object.type} ${boxWidth}px wide holds its text: however tall the shape is drawn, its text region cannot hold the text (font ${font.fontSize}px), so widen the shape or shorten the text`,
 			},
 		];
 	}

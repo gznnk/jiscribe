@@ -358,7 +358,21 @@ describe("get_changes", () => {
 
 		expect(reply).toEqual({
 			position: start.position,
-			unknown: expect.stringContaining("read the file again"),
+			unknown: expect.stringContaining("since came from another file"),
+		});
+	});
+
+	it("answers a since that is no position as one get_changes did not give", async () => {
+		const client = await connect();
+		const path = await writeDoc([rect("r1")]);
+		const start = await getChanges(client, path);
+
+		const reply = await getChanges(client, path, "bogus");
+
+		expect(reply).toEqual({
+			position: start.position,
+			unknown:
+				"since is not a position get_changes gave for this file; call get_changes without since to get the current one.",
 		});
 	});
 

@@ -245,7 +245,10 @@ describe("diagnose_canvas", () => {
 			path: directoryPath,
 		});
 		expect(result.isError).toBe(false);
-		expect(result.text).toContain("error: failed to read file:");
+		// Reading what was opened fails with no path of Node's own in the message
+		expect(result.text).toBe(
+			`error: failed to read ${directoryPath}: EISDIR: illegal operation on a directory, read`,
+		);
 	});
 });
 
