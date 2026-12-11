@@ -13,7 +13,7 @@ import { calcMultiSelectGroupBounds } from "./utils/calcMultiSelectGroupBounds";
 import { calcTransformDragResize } from "./utils/calcTransformDragResize";
 import { dropAutoHeightOnResize } from "./utils/dropAutoHeightOnResize";
 import { handleRotationDrag } from "./utils/handleRotationDrag";
-import { isTransformAtStart } from "./utils/isTransformAtStart";
+import { isUnchangedSinceDragStart } from "./utils/isUnchangedSinceDragStart";
 import {
 	calcMultiSelectGroupBoundsFromCache,
 	createMultiSelectResizeBoundsCache,
@@ -413,7 +413,7 @@ export class TransformControlHandler extends ControlStrategy {
 
 	/**
 	 * Handles drag end on a transform-control anchor. A release that leaves the
-	 * document where the drag started (isTransformAtStart) puts the objects back
+	 * document where the drag started (isUnchangedSinceDragStart) puts the objects back
 	 * to the snapshot and commits nothing, unless the dragStart already edited the document
 	 * (`autoHeightDropped`).
 	 */
@@ -428,7 +428,7 @@ export class TransformControlHandler extends ControlStrategy {
 		if (
 			drag?.kind === "transform" &&
 			!drag.autoHeightDropped &&
-			isTransformAtStart(draggedState, drag.startSnapshot, anchorType)
+			isUnchangedSinceDragStart(draggedState, drag.startSnapshot, anchorType)
 		) {
 			return {
 				...draggedState,

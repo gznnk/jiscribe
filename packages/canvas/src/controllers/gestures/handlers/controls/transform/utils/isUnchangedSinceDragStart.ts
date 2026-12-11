@@ -73,7 +73,7 @@ const readRotationTurn = (
  * @returns false when there is nothing to compare: a resize whose selection
  *   holds an object without a frame, or a turn whose target has no angle
  */
-export const isTransformAtStart = (
+export const isUnchangedSinceDragStart = (
 	draggedState: CanvasControllerState,
 	startSnapshot: DragStartSnapshot,
 	anchorType: TransformAnchorType,
