@@ -102,9 +102,9 @@ export class TransformControlHandler extends ControlStrategy {
 		// height of whatever was following its text, before the snapshot below is
 		// read from for the rest of the gesture.
 		const resize = calcTransformDragResize(state, event, anchorType);
-		const heightSettledState = dropAutoHeightOnResize(state, resize);
-		const heightSettled = heightSettledState !== state;
-		state = heightSettledState;
+		const fixedHeightState = dropAutoHeightOnResize(state, resize);
+		const autoHeightDropped = fixedHeightState !== state;
+		state = fixedHeightState;
 
 		// For a multi-select resize, cache what the per-frame bounds derivation
 		// needs so it never re-collects every leaf vertex (#215)
@@ -133,7 +133,7 @@ export class TransformControlHandler extends ControlStrategy {
 			{
 				kind: "transform",
 				...(resize && { resize }),
-				...(heightSettled && { heightSettled: true }),
+				...(autoHeightDropped && { autoHeightDropped: true }),
 			},
 			{ edgeScroll: true, startSnapshot },
 		);
@@ -415,7 +415,7 @@ export class TransformControlHandler extends ControlStrategy {
 	 * Handles drag end on a transform-control anchor. A release that leaves the
 	 * document where the drag started (isTransformAtStart) puts the objects back
 	 * to the snapshot and commits nothing, unless the dragStart already edited the document
-	 * (`heightSettled`).
+	 * (`autoHeightDropped`).
 	 */
 	private handleDragEnd(
 		state: CanvasControllerState,
@@ -427,7 +427,7 @@ export class TransformControlHandler extends ControlStrategy {
 		const drag = state.drag;
 		if (
 			drag?.kind === "transform" &&
-			!drag.heightSettled &&
+			!drag.autoHeightDropped &&
 			isTransformAtStart(draggedState, drag.startSnapshot, anchorType)
 		) {
 			return {

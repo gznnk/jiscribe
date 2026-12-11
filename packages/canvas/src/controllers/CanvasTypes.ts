@@ -351,7 +351,7 @@ export type CanvasDragDetail =
 			 * its own, so the release commits even when the frame ends where it
 			 * started. Absent on the rotation knob and on a resize that dropped nothing.
 			 */
-			heightSettled?: true;
+			autoHeightDropped?: true;
 	  }
 	| {
 			kind: "marquee";
