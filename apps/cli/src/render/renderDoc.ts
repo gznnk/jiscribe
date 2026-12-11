@@ -28,6 +28,12 @@ export type RenderedImage = {
 	 * placeholders; 0 on a run where every image landed.
 	 */
 	unsettledImageCount: number;
+	/**
+	 * Each image `src` whose file was served but did not decode as an image, so
+	 * it was drawn as a placeholder; once per `src`. Not one of the files
+	 * reported through `reportImageUnavailable`, nor of the unsettled ones.
+	 */
+	undecodableImageSources: string[];
 };
 
 /**
@@ -46,7 +52,7 @@ export type RenderedImage = {
  * @param docDirPath - Directory the input file sits in; every image `src` is resolved against it and cannot leave it
  * @param options - Format, region, scale, background, whether to embed the document, and the browser to use
  * @param reportImageUnavailable - Told the reason for each image file the page asked for and could not get; the image is drawn as a placeholder, so the caller is what makes the gap visible
- * @returns The encoded image, its pixel size when it has one, and what drew it
+ * @returns The encoded image, its pixel size when it has one, what drew it, and the images it drew as placeholders for want of a file that loaded in time or decoded
  * @throws When no Chromium can be launched, or the page fails to produce an image
  */
 export const renderDoc = async (
@@ -148,6 +154,7 @@ export const renderDoc = async (
 					: { width: result.pixelWidth, height: result.pixelHeight },
 			browserDescription: description,
 			unsettledImageCount: result.unsettledImageCount,
+			undecodableImageSources: result.undecodableImageSources,
 		};
 	} finally {
 		await browser.close();

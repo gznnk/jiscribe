@@ -327,7 +327,7 @@ export function createJiscribeMcpServer(
 		registerName("diagnose_canvas"),
 		{
 			description: [
-				"Check an existing .jis file: validation with the canvas parser (JSON syntax included), then, once it validates, whether each shape's text fits and what a reader cannot see, such as an image whose file is missing.",
+				"Check an existing .jis file: validation with the canvas parser (JSON syntax included), then, once it validates, whether each shape's text fits and what a reader cannot see, such as an image whose file is missing or is not an image.",
 				"A markdown card is measured only while this file is open in the viewer drawing the same text as the file (unsaved edits there included); otherwise it is reported as not checked.",
 				"Returns one line per finding, or valid: true when there is nothing to report.",
 			].join(" "),

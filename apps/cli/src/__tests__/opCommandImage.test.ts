@@ -86,6 +86,7 @@ const stubDrawing = (
 			pixelSize: null,
 			browserDescription: "stub",
 			unsettledImageCount: 0,
+			undecodableImageSources: [],
 			...result,
 		});
 	};
@@ -255,6 +256,7 @@ describe("op on an image", () => {
 				pixelSize: null,
 				browserDescription: "stub",
 				unsettledImageCount: 0,
+				undecodableImageSources: [],
 			});
 		};
 		const { code, stderr } = await runOpReport([
@@ -290,6 +292,22 @@ describe("op on an image", () => {
 		expect(code).toBe(0);
 		expect(report.written).toBe(true);
 		expect(stderr).toMatch(/2 image\(s\) did not load within/);
+	});
+
+	it("writes the image all the same when an image file did not decode, naming it on stderr", async () => {
+		stubDrawing({ undecodableImageSources: ["broken.png", "photos/b.jpg"] });
+		const { code, report, stderr } = await runOpReport([
+			pngPath,
+			"set_texts",
+			"--args",
+			SET_TEXT_ARGS,
+		]);
+		expect(code).toBe(0);
+		expect(report.written).toBe(true);
+		expect(stderr.trimEnd().split("\n")).toEqual([
+			`warning ${pngPath} - "broken.png" is not an image the browser can decode and was drawn as a placeholder`,
+			`warning ${pngPath} - "photos/b.jpg" is not an image the browser can decode and was drawn as a placeholder`,
+		]);
 	});
 
 	it("creates a missing image under --create, and refuses without it", async () => {
@@ -435,5 +453,51 @@ describe.skipIf(!isHarnessBuilt)("op on an image, in a browser", () => {
 		vi.spyOn(process.stdout, "write").mockImplementation(() => true);
 		expect(await runRenderCommand([drawnPath, "-o", againPath])).toBe(0);
 		expect(readFileSync(againPath).equals(editedImage)).toBe(true);
+	}, 180_000);
+
+	it("names an image file that is no image once, apart from one that is missing", async (ctx) => {
+		writeFileSync(join(workDir, "ok.png"), BLANK_PNG);
+		writeFileSync(join(workDir, "broken.png"), "not a png");
+		const imageAt = (id: string, x: number, src: string) => ({
+			id,
+			type: "image",
+			x,
+			y: 0,
+			width: 80,
+			height: 60,
+			src,
+		});
+		writePngWithDoc(
+			pngPath,
+			JSON.stringify({
+				version: 1,
+				root: [
+					{ id: "box", type: "rect", x: 0, y: 100, width: 80, height: 60 },
+					imageAt("ok", 0, "ok.png"),
+					imageAt("broken-1", 100, "broken.png"),
+					imageAt("broken-2", 200, "broken.png"),
+					imageAt("missing", 300, "missing.png"),
+				],
+			}),
+		);
+		const edited = await runOpReport([
+			pngPath,
+			"set_texts",
+			"--args",
+			SET_TEXT_ARGS,
+		]);
+		if (
+			/needs a Chromium-based browser/.test(edited.report.error?.message ?? "")
+		) {
+			ctx.skip();
+			return;
+		}
+		expect(edited.report.error).toBeUndefined();
+		const warningLines = edited.stderr.trimEnd().split("\n");
+		expect(warningLines).toHaveLength(2);
+		expect(warningLines).toContain(
+			`warning ${pngPath} - "broken.png" is not an image the browser can decode and was drawn as a placeholder`,
+		);
+		expect(warningLines.join("\n")).toMatch(/missing\.png/);
 	}, 180_000);
 });

@@ -47,7 +47,8 @@ this entry is where it lives.
   layer uses.
 - `diagnoseImageSources(doc, canvasFilePath)` — whether every `image` names a file
   a host can draw: a `src` relative to the `.jis`'s own directory, an image
-  extension, a regular file there. Each failure is an error, the canvas drawing a
+  extension, a regular file there whose first bytes open as an image Chromium
+  draws under that extension. Each failure is an error, the canvas drawing a
   placeholder box in its place; a link leading out of the directory is a warning,
   the MCP viewer alone refusing it. `diagnoseDoc` reads no file, so this is the
   half of `jiscribe diagnose` and `diagnose_canvas` that does.

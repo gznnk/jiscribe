@@ -186,7 +186,8 @@ type CanvasProps = {
 	/**
 	 * Reads the bytes of the file an `image` object names, its `src` passed
 	 * through untouched. Omit it and every image draws as a placeholder; a
-	 * rejected promise draws the placeholder for that one file. Resolutions are
+	 * rejected promise, or bytes the browser cannot decode as an image, draws
+	 * the placeholder for that one file. Resolutions are
 	 * kept per `src` and the function is read through a ref, so a new function
 	 * each render costs nothing and discards nothing: to fetch a `src` again,
 	 * change the `src`.

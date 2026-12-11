@@ -32,9 +32,10 @@ as one object. Globs are the shell's: `jiscribe validate 'diagrams/**/*.jis'`.
 shape or opening a line on a closing mark, a connector label wider than its gap,
 an svg whose reference may resolve to another svg's id, a font measured only by estimate — and what
 `diagnoseImageSources` finds on disk: an `image` whose `src` names no file beside
-the document (an error, the canvas drawing a placeholder box), or one reached
-through a link out of the document's directory (a warning, the MCP viewer alone
-refusing it). It runs only on a file that validates.
+the document, or a file that is not an image (both errors, the canvas drawing a
+placeholder box), or one reached through a link out of the document's directory
+(a warning, the MCP viewer alone refusing it). It runs only on a file that
+validates.
 
 ## render
 

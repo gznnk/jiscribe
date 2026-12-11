@@ -139,6 +139,15 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   read it as that same one-line box (`calcOneLineAutoHeight`, exported from
   `@jiscribe/doc`) where they read a height of 0; and `diagnose` reports it as
   an error naming the type, the width and the font size.
+- **An image whose file is not a picture draws its placeholder, and is
+  reported.** An `image` whose `src` named a file that was there but could not
+  be decoded (text saved as `.png`, an SVG named `.png`, an empty file) drew
+  nothing at all, where a missing file draws the placeholder box. The canvas
+  now decodes the bytes `resolveImage` hands it before drawing them, and draws
+  the placeholder when they are no image. `diagnose` reports such a file as an
+  error, judging it by its first bytes as Chromium does (a raster image draws
+  whatever raster extension it carries, an SVG only as `.svg`); `render` and
+  `op`, redrawing a `.jis.png` / `.jis.svg`, warn of it by its `src`.
 
 ## [0.13.0] - 2026-12-08
 

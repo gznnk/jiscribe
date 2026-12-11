@@ -29,7 +29,8 @@ covers that.
   nothing on display, and draws in a window-less Chromium of its own beside any
   viewer, which goes after five minutes without a draw. Where no browser can be
   started the call fails and the image is left as it was. An `image` shape
-  that could not be drawn is drawn as a placeholder, and the reply says so.
+  that could not be drawn, its file missing or no picture, is drawn as a
+  placeholder, and the reply counts it.
   A missing image is created by `open_canvas`, as a missing `.jis` is.
 - **`open_canvas` shows a `.jis.png` / `.jis.svg`, and a person's edits in the
   viewer are saved into it.** The viewer shows the document the image carries;
@@ -59,6 +60,12 @@ covers that.
 
 ### Fixed
 
+- **An image whose file is not a picture draws its placeholder in the viewer.**
+  An `image` shape naming a file that was there but could not be decoded (text
+  saved as `.png`, an SVG named `.png`, an empty file) drew nothing at all,
+  where a missing file draws the placeholder box; it now draws the placeholder
+  too. `diagnose_canvas` reports such a file as an error, judging it by its
+  first bytes.
 - **`diagnose_canvas` reports a shape whose text no height holds.** A shape
   stating no height — a `delay` too narrow for its text, say, which the engine
   used to derive thousands of pixels tall — is now an error naming the type,

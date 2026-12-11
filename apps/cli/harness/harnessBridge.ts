@@ -50,6 +50,14 @@ export type HarnessRenderResult = HarnessRenderImage & {
 	 * can see.
 	 */
 	unsettledImageCount: number;
+	/**
+	 * Each image `src` whose file reached the page but could not be decoded as an
+	 * image, so its shapes were drawn as placeholders; once per `src`, in document
+	 * order. A file the Node side refused is not in it (it was reported as it was
+	 * refused), nor is one still decoding at the deadline (counted in
+	 * `unsettledImageCount`).
+	 */
+	undecodableImageSources: string[];
 };
 
 /** The one function the page exposes, reached through `window.jiscribeHarness`. */

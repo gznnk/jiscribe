@@ -20,9 +20,25 @@ import type { ObjectState } from "../../states/objects/base/ObjectState";
  * host's business, the way opening a `meta.reference` is (`onOpenReference`).
  *
  * @param src - The `src` exactly as the document stores it — a path relative to the directory the `.jis` lives in (`splitDocRelativePath` is the shared reading of it)
- * @returns The file's bytes; reject (with anything) for a file that is missing, unreadable or outside the document's directory, and the image draws as a placeholder — throwing synchronously is read the same way as rejecting
+ * @returns The file's bytes; reject (with anything) for a file that is missing, unreadable or outside the document's directory, and the image draws as a placeholder — throwing synchronously is read the same way as rejecting, and bytes the browser cannot decode as an image draw the placeholder too
  */
 export type ResolveImage = (src: string) => Promise<Blob>;
+
+/**
+ * Whether the browser can draw the bytes behind a blob URL. Bytes an `<image>`
+ * cannot decode would otherwise draw nothing at all, not even the placeholder.
+ * An `<img>` rather than `createImageBitmap`, which Chromium refuses an SVG Blob.
+ */
+const decodesAsImage = async (objectUrl: string): Promise<boolean> => {
+	try {
+		const probe = new Image();
+		probe.src = objectUrl;
+		await probe.decode();
+		return true;
+	} catch {
+		return false;
+	}
+};
 
 type DocImages = {
 	/** What the image shapes draw from, keyed by `src`. */
@@ -37,8 +53,9 @@ type DocImages = {
  *
  * An object component is a synchronous `FC`, so a shape cannot await its own
  * file. This is where the awaiting happens instead: every `src` the document
- * draws is asked of the host once, and a new lookup identity published on every
- * arrival is what pierces the memo of the shapes drawing it.
+ * draws is asked of the host once, its bytes are decoded before they count as
+ * `ready`, and a new lookup identity published on every arrival is what pierces
+ * the memo of the shapes drawing it.
  *
  * The resolver is read through a ref, so a host passing a new arrow each render
  * re-fetches nothing — the resolutions are keyed by `src` alone. Which means a
@@ -139,13 +156,14 @@ export const useDocImages = (
 			void Promise.resolve()
 				.then(async (): Promise<ResolvedImage> => {
 					const blob = await resolveImageNow(src);
+					const objectUrl = URL.createObjectURL(blob);
+					if (!(await decodesAsImage(objectUrl))) {
+						URL.revokeObjectURL(objectUrl);
+						return { status: "error" };
+					}
 					// The blob is kept beside its URL because an export carries the
 					// bytes themselves (inlineExportImages), not a URL of this tab's.
-					return {
-						status: "ready",
-						objectUrl: URL.createObjectURL(blob),
-						blob,
-					};
+					return { status: "ready", objectUrl, blob };
 				})
 				.then(settle, () => {
 					settle({ status: "error" });

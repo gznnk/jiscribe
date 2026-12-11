@@ -83,7 +83,7 @@ const mountDoc = (
 const describePlaceholders = (placeholderCount: number): string =>
 	placeholderCount === 0
 		? ""
-		: `${placeholderCount} image shape(s) were drawn into the image as placeholders: the file was missing, unreadable, outside the image's directory, or not loaded within ${IMAGE_SETTLE_DEADLINE_MS / 1000} s`;
+		: `${placeholderCount} image shape(s) were drawn into the image as placeholders: the file was missing, unreadable, not an image, outside the image's directory, or not loaded within ${IMAGE_SETTLE_DEADLINE_MS / 1000} s`;
 
 /**
  * Draws a document to a PNG or SVG with the document embedded, on a canvas off

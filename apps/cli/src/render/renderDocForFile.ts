@@ -26,6 +26,14 @@ export const renderDocForFile = async (
 	const image = await renderDoc(doc, dirname(filePath), options, (reason) => {
 		process.stderr.write(`${formatWarningLine(filePath, reason)}\n`);
 	});
+	for (const src of image.undecodableImageSources) {
+		process.stderr.write(
+			`${formatWarningLine(
+				filePath,
+				`"${src}" is not an image the browser can decode and was drawn as a placeholder`,
+			)}\n`,
+		);
+	}
 	if (image.unsettledImageCount > 0) {
 		process.stderr.write(
 			`${formatWarningLine(

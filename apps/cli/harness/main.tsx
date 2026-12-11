@@ -12,6 +12,7 @@ import { createRoot } from "react-dom/client";
 import "@jiscribe/canvas/fonts.css";
 import "katex/dist/katex.min.css";
 
+import { collectUndecodableImageSources } from "./collectUndecodableImageSources";
 import type {
 	HarnessRenderRequest,
 	HarnessRenderResult,
@@ -40,6 +41,12 @@ const root = createRoot(container);
 let generation = 0;
 
 /**
+ * Every `src` the latest mount's resolver handed bytes for. Made afresh per
+ * mount, so a late arrival for an earlier mount lands in that mount's own set.
+ */
+let resolvedSourcesOfLatestMount = new Set<string>();
+
+/**
  * Mounts the document and resolves once the canvas has handed back its handle.
  * The `key` forces a remount rather than an update: a render is a one-shot
  * snapshot, and a fresh canvas cannot carry over a camera or a selection from
@@ -47,6 +54,13 @@ let generation = 0;
  */
 const mountDoc = (doc: CanvasDoc): Promise<CanvasHandle> => {
 	generation += 1;
+	const resolvedSources = new Set<string>();
+	resolvedSourcesOfLatestMount = resolvedSources;
+	const resolveImage = async (src: string): Promise<Blob> => {
+		const blob = await resolveHarnessImage(src);
+		resolvedSources.add(src);
+		return blob;
+	};
 	return new Promise<CanvasHandle>((resolve) => {
 		root.render(
 			<Canvas
@@ -55,7 +69,7 @@ const mountDoc = (doc: CanvasDoc): Promise<CanvasHandle> => {
 				initialConfig={initialConfig}
 				theme={lightCanvasTheme}
 				stencilBar={stencilBar}
-				resolveImage={resolveHarnessImage}
+				resolveImage={resolveImage}
 				autoFocus={false}
 				ref={(handle: CanvasHandle | null) => {
 					if (handle) {
@@ -88,6 +102,17 @@ const render = async (
 		() => mountDoc(request.doc),
 		document,
 	);
+	// The hit rect beside a placeholder is what carries the shape's id; the
+	// group marking the failure carries none.
+	const failedImageObjectIds = Array.from(
+		document.querySelectorAll('g[data-image-status="error"] > [data-id]'),
+		(element) => element.getAttribute("data-id") ?? "",
+	);
+	const undecodableImageSources = collectUndecodableImageSources(
+		request.doc,
+		failedImageObjectIds,
+		resolvedSourcesOfLatestMount,
+	);
 
 	const exportOptions = {
 		region: request.region,
@@ -101,7 +126,12 @@ const render = async (
 		if (svg === null) {
 			throw new Error("canvas produced no SVG");
 		}
-		return { format: "svg", svg, unsettledImageCount };
+		return {
+			format: "svg",
+			svg,
+			unsettledImageCount,
+			undecodableImageSources,
+		};
 	}
 
 	const capture = await handle.export.capturePng({
@@ -118,6 +148,7 @@ const render = async (
 		pixelHeight: capture.pixelHeight,
 		region: capture.region,
 		unsettledImageCount,
+		undecodableImageSources,
 	};
 };
 
