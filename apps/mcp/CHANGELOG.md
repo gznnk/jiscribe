@@ -66,6 +66,12 @@ covers that.
   where a missing file draws the placeholder box; it now draws the placeholder
   too. `diagnose_canvas` reports such a file as an error, judging it by its
   first bytes.
+- **A window-less Chromium's throwaway profile is removed when it goes.** The
+  removal ran as the browser's own process exited, while the processes it had
+  started were still writing into the profile, so it failed and left about
+  half a megabyte under the temporary directory each time, until a launch by
+  a later server swept it. It is now tried again for a few seconds, and a server
+  shutting down waits for it.
 - **`diagnose_canvas` reports a shape whose text no height holds.** A shape
   stating no height — a `delay` too narrow for its text, say, which the engine
   used to derive thousands of pixels tall — is now an error naming the type,
