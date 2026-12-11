@@ -1,4 +1,4 @@
-import type { Transform } from "@jiscribe/geometry";
+import type { PolyVertex, Transform } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../objects/base/ObjectState";
@@ -54,7 +54,7 @@ const makeFrame = (
 		...frame,
 	}) as unknown as ObjectState;
 
-const makePoly = (id: string, points: { x: number; y: number }[]) =>
+const makePoly = (id: string, points: PolyVertex[]) =>
 	({
 		id,
 		type: "polyline",
@@ -131,6 +131,23 @@ describe("calculateGroupOrientedBounds", () => {
 		expect(result?.cy).toBeCloseTo(0);
 		expect(result?.width).toBeCloseTo(10);
 		expect(result?.height).toBeCloseTo(10);
+	});
+
+	it("takes in a curved Poly child's bulge past its vertices", () => {
+		const objects = {
+			g: makeGroup(["p1"]),
+			// Peaks at y = -60: 3/4 of the handles' common height.
+			p1: makePoly("p1", [
+				{ x: 0, y: 0, handleOut: { x: 0, y: -80 } },
+				{ x: 100, y: 0, handleIn: { x: 0, y: -80 } },
+			]),
+		};
+
+		const result = calculateGroupOrientedBounds(objects, "g");
+
+		expect(result?.width).toBeCloseTo(100);
+		expect(result?.height).toBeGreaterThan(59.9);
+		expect(result?.height).toBeLessThanOrEqual(60);
 	});
 
 	it("computes the OBB from the points array for Poly-style children", () => {

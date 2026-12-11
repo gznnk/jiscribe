@@ -12,7 +12,12 @@ import {
 	resolveConnectorDocPath,
 	resolveShapeStyle,
 } from "@jiscribe/doc";
-import { calcEuclideanDistance, type Point } from "@jiscribe/geometry";
+import {
+	calcEuclideanDistance,
+	hasPolyCurve,
+	type Point,
+	type PolyVertex,
+} from "@jiscribe/geometry";
 import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
 
 import { offerNodeTextMeasurement } from "./measureWrappedText";
@@ -26,7 +31,7 @@ const SAME_HEADING_SINE_TOLERANCE = 1e-9;
 
 /** The fields of a line carrying arrowheads that this check reads. */
 type ArrowLineDoc = ObjectDoc & {
-	points?: Point[];
+	points?: PolyVertex[];
 	startArrow?: ArrowType;
 	endArrow?: ArrowType;
 	strokeWidth?: number;
@@ -99,14 +104,18 @@ const calcBendDistance = (points: readonly Point[]): number | null => {
  *
  * A connector's starts from its drawn path (resolveConnectorDocPath), a
  * polyline's from its stored points; either is then collapsed as the renderer
- * collapses it before aiming a head (resolveArrowHeadPath).
+ * collapses it before aiming a head (resolveArrowHeadPath). A polyline with a
+ * curve (hasPolyCurve) answers null, as a curved connector does.
  */
 const resolveArrowPath = (
 	line: ArrowLineDoc,
 	objectsById: ReadonlyMap<string, ObjectDoc>,
 ): readonly Point[] | null => {
 	if (line.type === "polyline") {
-		return line.points === undefined ? null : resolveArrowHeadPath(line.points);
+		// A curve has no corner for a head to cover.
+		return line.points === undefined || hasPolyCurve(line.points, false)
+			? null
+			: resolveArrowHeadPath(line.points);
 	}
 	if (
 		line.source === undefined ||
@@ -156,7 +165,8 @@ const resolveArrowPath = (
  * over the canvas-wide last resort. Passed over: a connector with no stored
  * points (its route is chosen on the canvas), one drawn curved (a curve has no
  * corner for a head to cover; a self-loop carrying `"curved"` is drawn at right
- * angles and is looked at), and one whose path cannot be
+ * angles and is looked at), a polyline with a curved segment (hasPolyCurve) for
+ * the same reason, and one whose path cannot be
  * resolved from the document alone — an end on a connect point its owner's type
  * declares, an owner missing or outside the shipped set.
  *

@@ -1,6 +1,10 @@
 import type { ObjectDoc, ObjectFeatures } from "@jiscribe/doc";
-import { roundDocPoints, collectStyleKeys } from "@jiscribe/doc";
-import type { Point } from "@jiscribe/geometry";
+import {
+	roundDocPoints,
+	roundDocPolyVertices,
+	collectStyleKeys,
+} from "@jiscribe/doc";
+import type { PolyVertex } from "@jiscribe/geometry";
 
 import type { ObjectMapperType } from "./MapperTypes";
 import { ObjectMapper } from "./ObjectMapper";
@@ -11,8 +15,8 @@ import type { TextStyleState } from "./TextStyleState";
 import { pick } from "../utils/stylePassthrough";
 
 /**
- * Generates a Doc↔State mapper from `features` for Poly-family objects
- * (shapes with geometry: "poly" — connector / polyline / polygon).
+ * Generates a Doc↔State mapper from `features` for objects held as points
+ * (geometry: "poly" — polyline / polygon — or "route" — connector).
  *
  * The Poly counterpart to `createFrameMapper`. Unlike Frame shapes, the geometry here is a
  * plain `points` array that shares its name and type between Doc and State, so no geometry
@@ -39,7 +43,7 @@ import { pick } from "../utils/stylePassthrough";
  * The round-trip test over every registered type covers this from the runtime side instead.
  *
  * @param features - Feature descriptor of the type being mapped. Its `type` must match
- *   `TDoc["type"]`, and its `geometry` must be "poly" (see `createFrameMapper` for the
+ *   `TDoc["type"]`, and its `geometry` must be "poly" or "route" (see `createFrameMapper` for the
  *   shapes whose state is a box).
  * @param extraKeys - Shape-specific field names to pass through (non-style groups).
  */
@@ -47,10 +51,17 @@ export const createPolyMapper = <
 	TDoc extends ObjectDoc,
 	TState extends ObjectState & { type: TDoc["type"] },
 >(
-	features: ObjectFeatures & { type: TDoc["type"]; geometry: "poly" },
+	features: ObjectFeatures & {
+		type: TDoc["type"];
+		geometry: "poly" | "route";
+	},
 	extraKeys: readonly string[] = [],
 ): ObjectMapperType<TDoc, TState> => {
 	const passthroughKeys = [...collectStyleKeys(features), ...extraKeys];
+	// A poly keeps each vertex's handles, a zero offset included, so a doc that
+	// wrote one round-trips spelled the same.
+	const roundPoints =
+		features.geometry === "poly" ? roundDocPolyVertices : roundDocPoints;
 
 	return {
 		toState: (doc) =>
@@ -65,7 +76,7 @@ export const createPolyMapper = <
 			}) as unknown as TState,
 
 		toDoc: (state) => {
-			const points = (state as unknown as { points: Point[] }).points;
+			const points = (state as unknown as { points: PolyVertex[] }).points;
 			return {
 				...ObjectMapper.toDoc(state),
 				...pick(state as unknown as Record<string, unknown>, passthroughKeys),
@@ -78,7 +89,7 @@ export const createPolyMapper = <
 				// change (canvasToStateReusing) and trigger a needless external sync.
 				// Polygon / polyline are unaffected: their validators require ≥ 3 / ≥ 2
 				// points, so a valid state never reaches this with an empty array.
-				...(points.length > 0 ? { points: roundDocPoints(points) } : {}),
+				...(points.length > 0 ? { points: roundPoints(points) } : {}),
 			} as unknown as TDoc;
 		},
 	};

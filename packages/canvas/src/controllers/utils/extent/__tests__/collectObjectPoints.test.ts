@@ -1,3 +1,4 @@
+import { collectPolyBoundsPoints } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
@@ -91,6 +92,17 @@ describe("collectObjectPoints", () => {
 		];
 		const obj = poly("pl", points);
 		expect(collectObjectPoints(obj, { pl: obj }, registries)).toEqual(points);
+	});
+
+	it("gives a curved polyline's outline flattened, as its bounds are measured", () => {
+		const points = [
+			{ x: 0, y: 0, handleOut: { x: 0, y: -80 } },
+			{ x: 100, y: 0, handleIn: { x: 0, y: -80 } },
+		];
+		const obj = poly("pl", points);
+		expect(collectObjectPoints(obj, { pl: obj }, registries)).toEqual(
+			collectPolyBoundsPoints(points, false),
+		);
 	});
 
 	it("recursively collects points from group children", () => {

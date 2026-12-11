@@ -220,6 +220,42 @@ const pointSchema = z
 	})
 	.strict();
 
+/** One handle of a vertex: an offset from it, not a world point. */
+const vertexHandleSchema = z
+	.object({
+		x: z.number().describe("Offset in px from the vertex along +x."),
+		y: z.number().describe("Offset in px from the vertex along +y (down)."),
+	})
+	.strict();
+
+/**
+ * One vertex of a polygon or polyline, which may bend its two segments; only
+ * add_objects' `points` and set_points_many take it, a connector's points
+ * staying plain (pointSchema). The shape alone is declared here: whether the
+ * offsets are finite and whether the type takes handles is the ops' to check
+ * (requirePolyPoints).
+ */
+const polyVertexSchema = z
+	.object({
+		x: z.number().describe("World x in px."),
+		y: z.number().describe("World y in px."),
+		handleIn: vertexHandleSchema
+			.optional()
+			.describe(
+				"Bends the segment arriving here: its control point sits at this vertex plus this offset. Omitted, that side of the segment is straight.",
+			),
+		handleOut: vertexHandleSchema
+			.optional()
+			.describe(
+				"Bends the segment leaving here: its control point sits at this vertex plus this offset. Omitted, that side of the segment is straight.",
+			),
+	})
+	.strict();
+
+/** How a curved segment is written; add_objects' and set_points_many's `points` share it. */
+const POLY_CURVE_NOTE =
+	"A segment from A to B is a cubic Bézier through A + A.handleOut and B + B.handleIn (offsets from each vertex, unturned); with neither handle it is straight. A polygon's closing segment uses the last handleOut and the first handleIn; a polyline's first handleIn and last handleOut bend nothing.";
+
 /**
  * Which named text an argument picks; get_text, set_texts, measure_text and
  * set_text_styles share it.
@@ -652,11 +688,11 @@ export const createCanvasToolDescriptors = (
 				'Label text, for a type with one body of text. A type with named slots (list_types: text "slots", as record) refuses it: use set_texts. A type keeping texts in properties of its own takes them in extraProps, and a type with no text (list_types: text null) refuses it.',
 			),
 		points: z
-			.array(pointSchema)
+			.array(polyVertexSchema)
 			.min(2)
 			.optional()
 			.describe(
-				"Vertices in world coordinates, in drawing order; polygon (3 or more, never repeating the first) and polyline (2 or more) only. They place and size the shape, so x / y / width / height are ignored, yet x / y are required: pass the vertices' top-left. Omitted, the type's own outline.",
+				`Vertices in world coordinates, in drawing order; polygon (3 or more, never repeating the first) and polyline (2 or more) only. They place and size the shape, so x / y / width / height are ignored, yet x / y are required: pass the vertices' top-left. Omitted, the type's own outline. ${POLY_CURVE_NOTE}`,
 			),
 		rotation: z
 			.number()
@@ -862,9 +898,11 @@ export const createCanvasToolDescriptors = (
 						.object({
 							id: z.string().describe("id of the polygon or polyline."),
 							points: z
-								.array(pointSchema)
+								.array(polyVertexSchema)
 								.min(2)
-								.describe("The whole new outline, in drawing order."),
+								.describe(
+									`The whole new outline, in drawing order. ${POLY_CURVE_NOTE}`,
+								),
 						})
 						.strict(),
 				)

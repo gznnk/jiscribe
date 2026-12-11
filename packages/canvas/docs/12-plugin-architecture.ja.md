@@ -127,6 +127,12 @@ const result = parser.parse(text);
   `"none"` は、自分の箱を持たず子から箱を得ることを表す。子を持てるのは組み込みの
   型だけである。中核が子を持つのに使う項目名も同じで、プラグインの型が `extraKeys` に
   `children` か `childIds` を挙げると、同じく throw する
+- **プラグインの型が `geometry: "poly"` か `"route"` を宣言しても、構築時に throw する。**
+  どちらも型の座標を `points` 配列で持つ。`"poly"` は頂点が `handleIn` / `handleOut` を
+  持ち、区間を 3 次ベジェに曲げられる形（polygon と polyline）、`"route"` は線が通る
+  経由点で、素の点（connector）。こうした型を組むマッパーと State の検証は canvas 内部の
+  もので `@jiscribe/canvas-sdk` から export していないので、`points` で持つ型は組み込みの
+  型だけに開いている
 - **キーバインドの共有は `canExecute` で解き、プラグインのコマンドを先に問う。**
   同じキーストロークを複数のコマンドが名乗ってよく、実行されるのは最初に「今は
   使える」と答えたもの、どれも答えなければブラウザへ渡す。プラグインが足した

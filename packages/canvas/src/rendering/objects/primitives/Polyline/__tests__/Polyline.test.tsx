@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import { ARROW_SIZE } from "@jiscribe/doc";
+import { ARROW_SIZE, calcArrowHeadLength } from "@jiscribe/doc";
+import { calcPolyEndAimPoints } from "@jiscribe/geometry";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
@@ -172,5 +173,140 @@ describe("Polyline arrowheads", () => {
 			act(() => root?.unmount());
 			root = null;
 		}
+	});
+
+	it("aims a head on a curved end from its base to its tip along the curve, not along the tangent at the tip", () => {
+		// The last segment arrives at (100,0) heading straight down (+y), bulging above.
+		const points = [
+			{ x: 0, y: 0 },
+			{ x: 100, y: 0, handleIn: { x: 0, y: -50 } },
+		];
+		const container = renderPolyline({
+			points,
+			endArrow: "HollowTriangle",
+			arrowScale: 1,
+		});
+
+		const [a, b] = (
+			container
+				.querySelector('polygon[data-kind="object"]')
+				?.getAttribute("transform")
+				?.match(/-?[\d.e+-]+/g) ?? []
+		).map(Number);
+		const aimPoint = calcPolyEndAimPoints(
+			points,
+			0,
+			calcArrowHeadLength("HollowTriangle", 2, 1),
+		).end;
+		const headRadians = Math.atan2(b, a);
+		expect(headRadians).toBeCloseTo(
+			Math.atan2(0 - aimPoint.y, 100 - aimPoint.x),
+			9,
+		);
+		expect(headRadians).toBeLessThan(Math.PI / 2 - 0.05);
+	});
+
+	it("aims a head on a curved start by the start's own head length, apart from the end's", () => {
+		// Both end segments curve; the start's mark runs longer than the end's.
+		const points = [
+			{ x: 0, y: 0, handleOut: { x: 0, y: -50 } },
+			{ x: 100, y: 0 },
+			{ x: 200, y: 0, handleIn: { x: 0, y: -50 } },
+		];
+		const container = renderPolyline({
+			points,
+			startArrow: "CrowFootOneMany",
+			endArrow: "FilledTriangle",
+			strokeWidth: 4,
+			arrowScale: 1,
+		});
+
+		const headRadians = (selector: string): number => {
+			const [a, b] = (
+				container
+					.querySelector(selector)
+					?.getAttribute("transform")
+					?.match(/-?[\d.e+-]+/g) ?? []
+			).map(Number);
+			return Math.atan2(b, a);
+		};
+		const startLength = calcArrowHeadLength("CrowFootOneMany", 4, 1);
+		const endLength = calcArrowHeadLength("FilledTriangle", 4, 1);
+		expect(startLength).not.toBeCloseTo(endLength, 0);
+		const aimPoints = calcPolyEndAimPoints(points, startLength, endLength);
+		expect(headRadians('path[data-kind="object"][transform]')).toBeCloseTo(
+			Math.atan2(0 - aimPoints.start.y, 0 - aimPoints.start.x),
+			9,
+		);
+		expect(headRadians('polygon[data-kind="object"]')).toBeCloseTo(
+			Math.atan2(0 - aimPoints.end.y, 200 - aimPoints.end.x),
+			9,
+		);
+	});
+});
+
+describe("Polyline curves", () => {
+	it("draws a curved polyline and its hit area as paths, the hit area carrying the object's data", () => {
+		const container = renderPolyline({
+			points: [
+				{ x: 0, y: 0, handleOut: { x: 30, y: -40 } },
+				{ x: 100, y: 0 },
+				{ x: 100, y: 50 },
+			],
+		});
+
+		expect(container.querySelector("polyline")).toBeNull();
+		const paths = [...container.querySelectorAll("path")];
+		expect(paths).toHaveLength(2);
+		const hitArea = paths.find((path) => path.hasAttribute("data-kind"));
+		expect(hitArea?.getAttribute("data-kind")).toBe("object");
+		expect(hitArea?.getAttribute("data-id")).toBe("line");
+		for (const path of paths) {
+			expect(path.getAttribute("d")).toBe(
+				"M 0,0 C 30,-40 100,0 100,0 L 100,50",
+			);
+		}
+	});
+
+	it("keeps the polyline elements where every handle is a zero offset or bends nothing", () => {
+		const container = renderPolyline({
+			points: [
+				{ x: 0, y: 0, handleIn: { x: 40, y: 40 } },
+				{ x: 100, y: 0, handleIn: { x: 0, y: 0 }, handleOut: { x: 9, y: 9 } },
+			],
+		});
+
+		expect(container.querySelector("path")).toBeNull();
+		expect(
+			container
+				.querySelector('polyline[data-kind="object"]')
+				?.getAttribute("points"),
+		).toBe("0,0 100,0");
+	});
+
+	it("stops a curved line short of its head, cut along the curve", () => {
+		const container = renderPolyline({
+			points: [
+				{ x: 0, y: 0, handleOut: { x: 0, y: -50 } },
+				{ x: 100, y: 0 },
+			],
+			startArrow: "HollowTriangle",
+			arrowScale: 0.5,
+		});
+
+		const drawnLine = [...container.querySelectorAll("path")].find(
+			(path) => !path.hasAttribute("data-kind"),
+		);
+		const [startX, startY] = (
+			drawnLine
+				?.getAttribute("d")
+				?.match(/^M (\S+),(\S+) C/)
+				?.slice(1) ?? []
+		).map(Number);
+		// The curve leaves (0,0) heading up (-y), so the cut lies above it, about
+		// ARROW_SIZE along the curve.
+		expect(startY).toBeLessThan(0);
+		expect(Math.hypot(startX, startY)).toBeGreaterThan(ARROW_SIZE * 0.9);
+		expect(Math.hypot(startX, startY)).toBeLessThanOrEqual(ARROW_SIZE);
 	});
 });

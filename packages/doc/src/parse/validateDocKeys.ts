@@ -1,5 +1,5 @@
 import { isObject, isString } from "@jiscribe/basic-validators";
-import type { Point } from "@jiscribe/geometry";
+import type { Point, PolyVertex } from "@jiscribe/geometry";
 
 import { CONNECTOR_LABEL_KEYS } from "../model/objects/connector/ConnectorDoc";
 import {
@@ -8,6 +8,8 @@ import {
 	OWNED_ENDPOINT_REF_KEYS,
 	OWNER_REF_KEYS,
 } from "../model/objects/types/EndpointRef";
+import { isPointsGeometry } from "../model/objects/types/GeometryType";
+import { VERTEX_HANDLE_KEYS } from "../model/objects/types/Poly";
 import { TEXT_RUN_KEYS } from "../model/objects/types/text/RichText";
 import {
 	TEXT_SLOT_KEYS,
@@ -22,8 +24,19 @@ import type { DocKeyDeclaration } from "../registries/ObjectDocValidatorRegistry
 /** Segments from the validated object down to one key inside it. */
 type KeyPath = readonly (string | number)[];
 
-/** Field names one coordinate carries, shared by a poly vertex and a free anchor's point. */
+/** Field names one coordinate carries, shared by a route waypoint and a free anchor's point. */
 const POINT_KEYS = exhaustiveKeysOf<Point>()(["x", "y"] as const);
+
+/**
+ * Field names a vertex of the poly geometry carries: its
+ * coordinates and the two handles, each of which holds {@link POINT_KEYS}.
+ */
+const POLY_VERTEX_KEYS = exhaustiveKeysOf<PolyVertex>()([
+	"x",
+	"y",
+	"handleIn",
+	"handleOut",
+] as const);
 
 /** `["text", 0, "zz"]` → `text[0].zz`: a numeric segment is an array position, a named one a field. */
 const formatKeyPath = (keyPath: KeyPath): string =>
@@ -167,13 +180,36 @@ const collectConnectorKeyPaths = (o: Record<string, unknown>): KeyPath[] => [
 		: []),
 ];
 
-/** Unknown names inside a poly geometry's vertices. */
-const collectPolyPointKeyPaths = (points: unknown): KeyPath[] =>
-	Array.isArray(points)
-		? points.flatMap((point, index) =>
-				collectUnknownKeyPaths(point, POINT_KEYS, ["points", index]),
-			)
-		: [];
+/**
+ * Unknown names inside the vertices of a geometry held as `points`. A poly
+ * vertex also holds `handleIn` / `handleOut`, whose own names are walked into;
+ * a route's waypoint holds `x` / `y` alone.
+ */
+const collectPointsKeyPaths = (
+	points: unknown,
+	allowHandles: boolean,
+): KeyPath[] => {
+	if (!Array.isArray(points)) {
+		return [];
+	}
+	if (!allowHandles) {
+		return points.flatMap((point, index) =>
+			collectUnknownKeyPaths(point, POINT_KEYS, ["points", index]),
+		);
+	}
+	return points.flatMap((point, index) => [
+		...collectUnknownKeyPaths(point, POLY_VERTEX_KEYS, ["points", index]),
+		...(isObject(point)
+			? VERTEX_HANDLE_KEYS.flatMap((handleKey) =>
+					collectUnknownKeyPaths(point[handleKey], POINT_KEYS, [
+						"points",
+						index,
+						handleKey,
+					]),
+				)
+			: []),
+	]);
+};
 
 /**
  * Builds the warning one unknown name is reported as. The object-level form names
@@ -199,9 +235,9 @@ const toUnknownKeyWarning = (
 
 /**
  * Reports every name the document wrote that the type does not hold — on the object
- * itself and inside the containers doc owns (runs, slots, poly vertices, a
- * connector's endpoints, anchors and label) — plus the one slot id the key order
- * cannot survive.
+ * itself and inside the containers doc owns (runs, slots, poly vertices and
+ * their handles, a connector's endpoints, anchors and label) — plus the one
+ * slot id the key order cannot survive.
  *
  * The unknown names are warnings rather than errors: the canvas already drops such
  * a field on the way to the state, so the document still opens — it just loses the
@@ -232,7 +268,9 @@ export const validateDocKeys = (
 		...Object.keys(o)
 			.filter((key) => !declaration.knownKeys.has(key))
 			.map((key) => [key]),
-		...(features.geometry === "poly" ? collectPolyPointKeyPaths(o.points) : []),
+		...(isPointsGeometry(features.geometry)
+			? collectPointsKeyPaths(o.points, features.geometry === "poly")
+			: []),
 		...(features.text === "body" || isCaptionText(features.text)
 			? collectRunKeyPaths(o.text, ["text"])
 			: []),

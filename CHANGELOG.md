@@ -47,9 +47,54 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   one shows the knob beside its vertex handles, with no resize handles. The
   shape keeps no angle: turning it moves its vertices, and once released its
   frame is upright around them again.
+- **Canvas: a polygon's or a polyline's curve handles can be edited by hand.**
+  Picking a vertex shows a knob at the tip of each handle it holds; dragging
+  one reshapes the curve, the opposite handle turning along while the two are
+  in one line (hold Alt to move one alone), and a double click removes it.
+  An Alt-drag on a vertex pulls a symmetric pair of handles out of it, the
+  vertex staying put. A curved segment's insert handle sits on the curve and
+  splits it without changing its shape.
+- **`.jis`: a polygon or a polyline can curve.** A vertex in `points` may carry
+  `handleIn` / `handleOut`, offsets from the vertex that make the segment to
+  its neighbour a cubic Bézier; a polygon's closing segment takes the last
+  vertex's `handleOut` and the first vertex's `handleIn`. The canvas draws such
+  a shape as a path, measures its box and its hit area by the curve, aims an
+  arrowhead on a curved end from the point the head's length back along the
+  curve to the end, so the head runs along the stretch of curve it covers, and
+  keeps the handles through a move, a
+  rotation, a group resize, a vertex drag, copy and paste. `add_objects` and `set_points_many` (MCP, and `jiscribe op`) take
+  them. A connector's waypoints stay plain points.
+- **`@jiscribe/geometry`: lengths along a cubic Bézier, and where a poly line's
+  arrowheads are aimed from.** `calcCubicBezierArcLengths` measures a curve at
+  equal steps of t, and `calcCubicBezierTAtArcLength` reads from that one
+  measurement the t a distance along the curve is reached at;
+  `calcCubicBezierTAtArcLengthFromEnd` does the same for a distance back from
+  the curve's end. `POLY_CURVED_END_LENGTH_STEPS` is the step count a poly line's curved
+  end segment is measured over, both where the canvas stops the line under a
+  head and where the head is aimed from. `calcPolyEndAimPoints` gives the point
+  each end aims its head from: on a curved end segment the point a given
+  distance back along the curve, otherwise the tangent point
+  `calcPolyEndTangentPoints` gives. `@jiscribe/doc`'s `calcArrowHeadRadians`
+  takes an optional second argument, `headLengths` (`{ start, end }`, world
+  units), and aims a curved end from that point when it is given; left out, both
+  ends aim along the tangent as before. The connector does not pass it.
 
 ### Changed
 
+- **Breaking: the connector's geometry is `"route"`.** `GeometryType` gains
+  `"route"`, the waypoints a line passes through, and `ConnectorFeatures.geometry`
+  is `"route"` where it was `"poly"`; `"poly"` is now the polygon and the
+  polyline alone, whose vertices may carry handles. Code that picked out the
+  connector by `features.geometry === "poly"` no longer does. A plugin's type
+  cannot declare `"poly"` or `"route"`: the mapper and state validator such a
+  type is built from are not exported. The `.jis` format is unchanged.
+- **Breaking: `@jiscribe/doc`'s `Poly` holds `PolyVertex[]`, and `isPoly`
+  refuses a vertex whose handle is not an offset of finite numbers.** The
+  plain-point form is `Route` / `isRoute`, new exports beside
+  `isPointsGeometry` (whether a geometry holds `points`: `"poly"` or
+  `"route"`). `CurvedPoly`, `isCurvedPoly` and `checkCurveFeature` are gone, as
+  is `ObjectFeatures.curve`: whether a vertex may carry handles follows from
+  `geometry: "poly"`.
 - **CLI: `render` embeds the document only in an output named `.jis.png` /
   `.jis.svg`.** It used to embed it in every image it wrote, which nothing
   documented, so a picture handed to someone carried the whole diagram. Any

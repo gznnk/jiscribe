@@ -7,11 +7,13 @@ import type { ConnectorRouteRegistries } from "./VisualExtentRegistries";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { isConnectorState } from "../../../states/objects/connector/ConnectorState";
 import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
+import { readPolyBoundsPoints } from "../../../states/utils/readPolyBoundsPoints";
 
 /**
  * Collects every outline point of an object for oriented-bounds (OBB)
  * calculations: the line a connector is drawn along (a curve flattened into
- * points), transformed frame corners, poly vertices, and group children
+ * points), transformed frame corners, a poly shape's vertices (its outline
+ * flattened where it curves, readPolyBoundsPoints), and group children
  * recursively. A connector's label is not collected, so the multi-select frame
  * built from these points leaves it out.
  *
@@ -52,7 +54,7 @@ export function collectObjectPoints(
 	}
 
 	if (isPoly(obj)) {
-		return [...obj.points];
+		return [...readPolyBoundsPoints(obj)];
 	}
 
 	return [];

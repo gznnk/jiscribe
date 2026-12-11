@@ -58,6 +58,11 @@ describe("listTypes", () => {
 			text: null,
 			geometry: "poly",
 		});
+		expect(summaries.get("connector")).toMatchObject({
+			type: "connector",
+			creatable: false,
+			geometry: "route",
+		});
 	});
 
 	it("marks the types with no factory as not creatable", () => {

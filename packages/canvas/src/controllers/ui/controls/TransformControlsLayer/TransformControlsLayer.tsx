@@ -8,6 +8,7 @@ import { memo, useMemo } from "react";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
+import { readPolyBoundsPoints } from "../../../../states/utils/readPolyBoundsPoints";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
 import { collectOutlinedPartRegions } from "../../utils/collectOutlinedPartRegions";
@@ -34,7 +35,10 @@ type TransformControlsLayerProps = {
 	 * polyline being rotated), otherwise null
 	 */
 	rotatingPointsFrame: TransformedFrame | null;
-	/** Whether a vertex or a midpoint is being dragged (`drag.kind === "vertex"`) */
+	/**
+	 * Whether a vertex, a midpoint or a vertex's curve handle is being dragged,
+	 * or handles are being pulled out of a vertex (`drag.kind === "vertex"`)
+	 */
 	isVertexDragging: boolean;
 };
 
@@ -42,9 +46,9 @@ type TransformControlsLayerProps = {
  * Renders TransformControls for objects with transform properties (Frame-based objects).
  * For single selection: shows the handles the object's type declares for that very
  * object, provided it has transform properties or is a poly other than a
- * connector. The latter is framed by its vertices' bounding box, or by the
- * turned frame while it is being rotated, and shows nothing while one of its
- * vertices is dragged.
+ * connector. The latter is framed by its outline's bounding box
+ * (readPolyBoundsPoints), or by the turned frame while it is being rotated,
+ * and shows nothing while one of its vertices is dragged.
  * For multiple selections: shows controls for the multiSelectGroup.
  */
 const TransformControlsLayerComponent: React.FC<
@@ -70,11 +74,13 @@ const TransformControlsLayerComponent: React.FC<
 		!isTransformedFrame(singleSelectedObject) &&
 		isPoly(singleSelectedObject) &&
 		singleSelectedObject.type !== "connector"
-			? singleSelectedObject.points
+			? readPolyBoundsPoints(singleSelectedObject)
 			: null;
-	// Same reference while the points are, since TransformControls is memoized on it
+	// Same reference while the points are (readPolyBoundsPoints keeps a curved
+	// outline per points array), since TransformControls is memoized on it
 	const pointsFrame = useMemo(
-		() => (polyPoints ? convertPointsToTransformedFrame(polyPoints) : null),
+		() =>
+			polyPoints ? convertPointsToTransformedFrame([...polyPoints]) : null,
 		[polyPoints],
 	);
 
@@ -107,7 +113,7 @@ const TransformControlsLayerComponent: React.FC<
 		return null;
 	}
 
-	// Single selection: render TransformControls on the object's frame, or on its vertices' bounding box
+	// Single selection: render TransformControls on the object's frame, or on a poly's outline bounding box
 	if (selectedIds.length === 1) {
 		const selectedId = selectedIds[0];
 		const selectedObject = objects[selectedId];

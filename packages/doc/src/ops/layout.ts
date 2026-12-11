@@ -48,7 +48,10 @@ import {
 } from "./utils/routedConnectors";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
-import type { ConnectorDoc } from "../model/objects/connector/ConnectorDoc";
+import {
+	ConnectorFeatures,
+	type ConnectorDoc,
+} from "../model/objects/connector/ConnectorDoc";
 import { isOnDeclaredConnectPoint } from "../model/objects/types/EndpointRef";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
 import type { EdgeAnchorOutlineShape } from "../rules/connector/calcEdgeAnchorOutlineRange";
@@ -415,7 +418,7 @@ const redrawContainerConnectors = (
 					definitions,
 				);
 			}
-			writeDocPoints(connector, []);
+			writeDocPoints(connector, [], ConnectorFeatures);
 			writeRoutingAfterReroute(connector);
 			redrawnIds.push(connector.id);
 		},
@@ -535,7 +538,7 @@ export const layoutObjects = (
 	writePlacements(laidOut, nodes, containerShapes, origin, definitions);
 	// A self loop keeps its ends; its stored corners belong to where the owner was.
 	for (const connector of selfLoops) {
-		writeDocPoints(connector, []);
+		writeDocPoints(connector, [], ConnectorFeatures);
 		writeRoutingAfterReroute(connector);
 	}
 	const redrawnIds = redrawContainerConnectors(

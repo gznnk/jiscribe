@@ -3,7 +3,10 @@
  * - 'none': No geometry (e.g., group)
  * - 'rect': Uses top-left coordinate system (x, y, width, height)
  * - 'ellipse': Uses center coordinate system (cx, cy, rx, ry)
- * - 'poly': Shape defined by points array (polyline/polygon)
+ * - 'poly': Shape defined by a points array whose vertices may carry curve
+ *   handles (Poly; polyline / polygon)
+ * - 'route': Waypoints a line passes through, held as a points array of bare
+ *   points (Route; connector)
  * - 'point': Doc carries a position only (x, y); the size is derived from the
  *   content, through the measurement the type declares
  *   (ObjectDocDefinition.bounds), and is stored on the state alone. The doc
@@ -12,7 +15,8 @@
  *   growing content leaves the anchor, and the stored coordinate, where they
  *   were.
  */
-export type GeometryType = "none" | "rect" | "ellipse" | "poly" | "point";
+export type GeometryType =
+	"none" | "rect" | "ellipse" | "poly" | "route" | "point";
 
 /**
  * Smallest value a geometry's extent may take — the `minimum` the JSON schema
@@ -22,3 +26,15 @@ export type GeometryType = "none" | "rect" | "ellipse" | "poly" | "point";
  * doc side, `isValidFrameState` on the state side.
  */
 export const GEOMETRY_SIZE_MIN = 0;
+
+/**
+ * Whether the geometry holds its coordinates as a `points` array: poly and
+ * route alike.
+ *
+ * @param geometry - The type's `features.geometry`; only "poly" and "route"
+ *   answer true. Whether the vertices may carry handles is a separate question,
+ *   answered by `geometry === "poly"` alone
+ */
+export const isPointsGeometry = (
+	geometry: GeometryType,
+): geometry is "poly" | "route" => geometry === "poly" || geometry === "route";

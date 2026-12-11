@@ -17,6 +17,10 @@ covers that.
 
 ### Added
 
+- **`add_objects` and `set_points_many` take curve handles.** A vertex of a
+  polygon's or a polyline's `points` may carry `handleIn` / `handleOut`, offsets
+  from the vertex that bend the segment beside it into a cubic Bézier. Handles
+  on a connector's points are refused.
 - **The tools that work on the document alone take a `.jis.png` / `.jis.svg`.**
   Give one as the `path` and the tool reads the diagram embedded in the image;
   a change draws the image again and replaces it with the drawing and the
@@ -46,6 +50,9 @@ covers that.
 
 ### Changed
 
+- **`list_types` reports a connector's `geometry` as `"route"`.** It was
+  `"poly"`, which now names the polygon and the polyline alone, the types
+  whose `points` take curve handles.
 - **A host started only to draw an image counts as no canvas open.** The tools
   that need a viewer and `export_image` answer it as they answer no host at
   all, asking for `open_canvas` first.

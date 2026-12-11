@@ -26,8 +26,9 @@ const snapToEllipseOutline: OutlineSnapper = (frame, toward) =>
 /**
  * The outline each geometry's box implies, one entry per GeometryType so that a
  * geometry added to the union has to declare its own. `null` marks a geometry
- * whose box is no outline to snap to: `none` has no box at all, and `poly` is
- * only ever adjusted through the real polygon its type declares.
+ * whose box is no outline to snap to: `none` has no box at all, `poly` is
+ * only ever adjusted through the real polygon its type declares, and `route`
+ * (a connector) is never an endpoint's owner.
  * `point` shares the frame calculation — its box is derived from the content
  * rather than stored, but the drawn extent is the same rectangle. The
  * counterpart of `calcConnectPoint`'s table for an edge-anchored endpoint.
@@ -37,6 +38,7 @@ const outlineSnapperByGeometry: Record<GeometryType, OutlineSnapper | null> = {
 	rect: snapToFrameOutline,
 	ellipse: snapToEllipseOutline,
 	poly: null,
+	route: null,
 	point: snapToFrameOutline,
 };
 

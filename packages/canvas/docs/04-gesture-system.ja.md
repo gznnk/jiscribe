@@ -129,7 +129,7 @@ COW ビューは履歴と永続化に届く前に平坦化される。
 それらのコントロール自身のドラッグは別の kind なので隠れない。
 変形フレームの層はさらに同じく絞った prop を 2 つ受け取る。単体の polygon / polyline を回している間に
 フレームを描く枠（`drag.pointsFrame`。図形は角度を持たず、頂点が回る）と、頂点をドラッグ中かどうか
-（その図形のフレームは頂点の外接枠なので、頂点のドラッグ中は回転ノブを隠す）である。
+（その図形のフレームは頂点の外接枠（曲線を持つなら曲線の外接枠。`readPolyBoundsPoints`）なので、頂点のドラッグ中は回転ノブを隠す）である。
 ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のドロップダウンが開いている間
 （`objectMenuOpenId !== null`）はスライダーを使えるようにドラッグ中でも隠さない
 （`controllers/ui/menu/ObjectMenu/hooks/useObjectMenuPosition.ts`）。
@@ -141,6 +141,31 @@ ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のド�
 `isBusy` に反映する。別々の状態である以上、パン→滑走・滑走→次のパンの受け渡しにはどちらも false になる隙間が1フレーム
 以上できる。そこでメニューの条件は `useLingeringFlag` を通し、隠すのは即時、戻すのはビューが
 `REAPPEAR_DELAY_MS` 静止してからにしている。これが受け渡しでのちらつきを防いでいる。
+
+### polygon / polyline の頂点と曲線ハンドルの編集
+
+単体で選択した polygon・polyline・connector の頂点のコントロールは、`controls/vertex/` の 3 つの
+ストラテジが扱う。どれも `"vertex"` のドラッグである。
+
+- 頂点のノブ（`data-part="vertex:<index>"`、`VertexControlHandler`）: クリックで頂点を選ぶ
+  （`selection.part`）。ドラッグで頂点をハンドルごと動かし、頂点の選択は外れる。`geometry` が
+  `"poly"` の型（polygon と polyline。connector は `"route"`）では、Alt を押して始めたドラッグは頂点を
+  動かさず、対称な 2 本のハンドルを引き出す（ドラッグの `vertexMode: "pullHandles"`。`dragStart` で
+  決めて最後まで変えない）。開始時に頂点を選び、開いた線の端では描画に使われない側を書かず（持っていれば
+  落とし）、頂点が開始時と変わったときだけ commit する。
+- ハンドルのノブ（`data-action="vertex-handle:<index>:<in|out>"`、`VertexHandleDragHandler`。書式の
+  置き場所は `vertexHandleAction.ts` 1 か所）: 選択中の頂点のものだけを描き、ドラッグ中も頂点の選択は
+  残る。ドラッグでハンドルの先端を動かし、開始時に 2 本が一直線だったなら、反対側を長さを保ったまま
+  反対向きに追従させる（Alt を押しているフレームは追従させない）。ダブルクリックでそのハンドルを消す。
+- 挿入ハンドル（`data-action="vertex-insert:<segment>"`、`VertexInsertHandler`）: 区間の中ほど、
+  曲がった区間では曲線上に描く。ドラッグでその点で区間を分割し（`@jiscribe/geometry` の
+  `splitPolySegment`）、曲がった区間も形を変えずに頂点を足して、新しい頂点をハンドルごと動かす。
+  connector の挿入ハンドルは `waypoint-insert:` で、ハンドルの無い点を足す。
+
+引き出しもハンドルのドラッグも他の図形にはスナップしない（ハンドルはオフセットで、キャンバス上の位置では
+ない）。Shift で頂点を通る軸に固定する。`VertexControlsLayer` は下から順に、他の頂点・挿入ハンドル・
+選択中の頂点のハンドル・選択中の頂点を描く。ハンドルのノブは他のコントロールの上でも掴め、選択中の頂点は
+自分のハンドルの上でも掴める。
 
 ## 連携属性 `data-gesture` / `data-kind` / `data-id` / `data-part` / `data-action`
 

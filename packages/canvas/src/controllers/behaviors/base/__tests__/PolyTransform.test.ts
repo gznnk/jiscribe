@@ -1,3 +1,4 @@
+import type { PolyVertex } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
@@ -23,7 +24,7 @@ const makeGroup = (overrides: Partial<GroupState>): GroupState =>
 		...overrides,
 	}) as unknown as GroupState;
 
-const makePoly = (points: { x: number; y: number }[]): PolylineState =>
+const makePoly = (points: PolyVertex[]): PolylineState =>
 	({
 		id: "poly-1",
 		type: "polyline",
@@ -65,6 +66,36 @@ describe("transformPolyByGroup", () => {
 
 		expect(result.id).toBe("poly-1");
 		expect(result.type).toBe("polyline");
+	});
+
+	it("scales each handle offset with the group and does not translate it", () => {
+		const start = makeGroup({ cx: 0, cy: 0, width: 100, height: 100 });
+		const end = makeGroup({ cx: 40, cy: -10, width: 200, height: 50 });
+		const poly = makePoly([
+			{ x: 10, y: 10, handleIn: { x: 4, y: 6 }, handleOut: { x: 0, y: 0 } },
+			{ x: 20, y: 0 },
+		]);
+
+		const result = transformPolyByGroup(poly, start, end);
+
+		expect(result.points[0].handleIn?.x).toBeCloseTo(8);
+		expect(result.points[0].handleIn?.y).toBeCloseTo(3);
+		expect(result.points[0].handleOut).toEqual({ x: 0, y: 0 });
+		expect(result.points[1]).not.toHaveProperty("handleIn");
+		expect(result.points[1]).not.toHaveProperty("handleOut");
+	});
+
+	it("undoes the start rotation, scales and reapplies the end rotation on a handle", () => {
+		// Rotated 90deg: a world offset (0, 10) lies along the group's local x,
+		// which doubles; turned back by 90deg it is (0, 20).
+		const start = makeGroup({ width: 100, height: 100, rotation: 90 });
+		const end = makeGroup({ width: 200, height: 100, rotation: 90 });
+		const poly = makePoly([{ x: 0, y: 0, handleOut: { x: 0, y: 10 } }]);
+
+		const result = transformPolyByGroup(poly, start, end);
+
+		expect(result.points[0].handleOut?.x).toBeCloseTo(0);
+		expect(result.points[0].handleOut?.y).toBeCloseTo(20);
 	});
 
 	describe("division-by-zero guard (issue #44)", () => {
@@ -155,6 +186,24 @@ describe("rotatePolyAboutCenter", () => {
 		expect(result.points[0].y).toBeCloseTo(30);
 		expect(result.points[1].x).toBeCloseTo(40);
 		expect(result.points[1].y).toBeCloseTo(20);
+	});
+
+	it("turns each handle offset by the same angle, keeping the ones left out absent", () => {
+		const poly = makePoly([
+			{ x: 60, y: 20, handleOut: { x: 10, y: 0 } },
+			{ x: 50, y: 30, handleIn: { x: 0, y: -5 } },
+			{ x: 40, y: 40 },
+		]);
+
+		const result = rotatePolyAboutCenter(poly, { x: 50, y: 20 }, 90);
+
+		expect(result.points[0].handleOut?.x).toBeCloseTo(0);
+		expect(result.points[0].handleOut?.y).toBeCloseTo(10);
+		expect(result.points[0]).not.toHaveProperty("handleIn");
+		expect(result.points[1].handleIn?.x).toBeCloseTo(5);
+		expect(result.points[1].handleIn?.y).toBeCloseTo(0);
+		expect(result.points[2]).not.toHaveProperty("handleIn");
+		expect(result.points[2]).not.toHaveProperty("handleOut");
 	});
 
 	it("keeps every other field and leaves the input untouched", () => {

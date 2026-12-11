@@ -27,6 +27,7 @@ import {
 	isOwnedEndpointRef,
 	GEOMETRY_SIZE_MIN,
 	isPoly,
+	isRoute,
 	isStrokeDashType,
 	isTextAlign,
 	FONT_SIZE_MIN,
@@ -109,12 +110,32 @@ export const isValidAutoHeightState = (
 	o.autoHeight === undefined || (geometry === "rect" && o.autoHeight === true);
 
 /**
- * Validates Poly geometry (the points array). `minPoints` is the minimum point count,
+ * Validates the points array of a poly or route geometry. `minPoints` is the minimum point count,
  * which each poly type declares beside its features (POLYLINE_MIN_POINTS /
  * POLYGON_MIN_POINTS) and passes to the Doc-side `validatePolyFields` as well.
+ *
+ * `allowHandles` is true for the poly geometry, whose vertices' handles, where
+ * present, are offsets of finite numbers (isPoly); the route geometry (a
+ * connector) refuses a vertex holding a handle at all, since a paste reaches the
+ * state through this check alone and would otherwise put one there.
  */
-export const isValidPolyState = (o: StateRecord, minPoints: number): boolean =>
-	isPoly(o) && o.points.length >= minPoints;
+export const isValidPolyState = (
+	o: StateRecord,
+	minPoints: number,
+	allowHandles: boolean,
+): boolean => {
+	if (allowHandles) {
+		return isPoly(o) && o.points.length >= minPoints;
+	}
+	return (
+		isRoute(o) &&
+		o.points.length >= minPoints &&
+		o.points.every(
+			(point: Record<string, unknown>) =>
+				point.handleIn === undefined && point.handleOut === undefined,
+		)
+	);
+};
 
 /**
  * Connector invariant: at least one endpoint must be owned.

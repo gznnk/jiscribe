@@ -76,5 +76,42 @@ describe("BUILTIN_OBJECT_DEFINITIONS: Doc→State→Doc round trip", () => {
 
 			expect(roundTripped).toEqual(normalizeEmptyText(doc));
 		});
+
+		it("preserves curve handles across the round trip, zero offsets included", () => {
+			if (definition.features.geometry !== "poly") {
+				return;
+			}
+
+			const factoryDoc = factory.createDoc({ x: 120, y: 80 }) as ObjectDoc & {
+				points: { x: number; y: number }[];
+			};
+			const doc = {
+				...factoryDoc,
+				points: factoryDoc.points.map((point, index) =>
+					index === 0
+						? {
+								...point,
+								handleIn: { x: 0, y: 0 },
+								handleOut: { x: 12.5, y: -8 },
+							}
+						: { ...point, handleIn: { x: -3.25, y: 4 } },
+				),
+			};
+
+			const roundTripped = definition.mapper.toDoc(
+				definition.mapper.toState(doc),
+			);
+
+			expect(roundTripped).toEqual(normalizeEmptyText(doc));
+		});
+	});
+
+	it("runs the curve round trip on the polygon and the polyline", () => {
+		expect(
+			withFactory
+				.filter(({ definition }) => definition.features.geometry === "poly")
+				.map(({ type }) => type)
+				.sort(),
+		).toEqual(["polygon", "polyline"]);
 	});
 });

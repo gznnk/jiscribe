@@ -55,7 +55,7 @@ describe("CanvasMapper", () => {
 		objectMapperRegistry.register(
 			"connector",
 			{ toState: connectorToState, toDoc: connectorToDoc },
-			{ type: "connector", geometry: "poly", stroke: true },
+			{ type: "connector", geometry: "route", stroke: true },
 		);
 	});
 

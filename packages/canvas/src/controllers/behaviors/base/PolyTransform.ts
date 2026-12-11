@@ -1,5 +1,9 @@
 import type { Poly } from "@jiscribe/doc";
-import { calcRotatedPoint, degreesToRadians } from "@jiscribe/geometry";
+import {
+	calcRotatedPoint,
+	degreesToRadians,
+	mapPolyVertex,
+} from "@jiscribe/geometry";
 import type { Point } from "@jiscribe/geometry";
 
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
@@ -8,7 +12,8 @@ import type { PolylineState } from "../../../states/objects/primitives/polyline/
 
 /**
  * Group transform handling for Poly-family shapes (Polygon, Polyline).
- * Transforms each vertex according to the group's transform.
+ * Transforms each vertex according to the group's transform, and each handle
+ * offset by its linear part (the rotations and the scale, no translation).
  */
 export function transformPolyByGroup<T extends PolygonState | PolylineState>(
 	poly: T,
@@ -24,15 +29,27 @@ export function transformPolyByGroup<T extends PolygonState | PolylineState>(
 			? transformRootGroupEndState.height / transformRootGroupStartState.height
 			: 1;
 
-	// Transform each vertex
-	const transformedPoints = poly.points.map((point) => {
+	const scaleFactorX =
+		transformRootGroupStartState.scaleX *
+		transformRootGroupEndState.scaleX *
+		groupScaleX;
+	const scaleFactorY =
+		transformRootGroupStartState.scaleY *
+		transformRootGroupEndState.scaleY *
+		groupScaleY;
+	const startRotationRad = degreesToRadians(
+		-transformRootGroupStartState.rotation,
+	);
+	const endRotationRad = degreesToRadians(transformRootGroupEndState.rotation);
+
+	const transformPosition = (point: Point): Point => {
 		// 1. Undo the group's rotation (convert to the local coordinate system)
 		const inversedPoint = calcRotatedPoint(
 			point.x,
 			point.y,
 			transformRootGroupStartState.cx,
 			transformRootGroupStartState.cy,
-			degreesToRadians(-transformRootGroupStartState.rotation),
+			startRotationRad,
 		);
 
 		// 2. Compute the offset in the group's internal local coordinate system and apply scale
@@ -55,19 +72,33 @@ export function transformPolyByGroup<T extends PolygonState | PolylineState>(
 			transformRootGroupEndState.cy + dy,
 			transformRootGroupEndState.cx,
 			transformRootGroupEndState.cy,
-			degreesToRadians(transformRootGroupEndState.rotation),
+			endRotationRad,
 		);
-	});
+	};
+
+	const transformOffset = (offset: Point): Point => {
+		const local = calcRotatedPoint(offset.x, offset.y, 0, 0, startRotationRad);
+		return calcRotatedPoint(
+			local.x * scaleFactorX,
+			local.y * scaleFactorY,
+			0,
+			0,
+			endRotationRad,
+		);
+	};
 
 	return {
 		...poly,
-		points: transformedPoints,
+		points: poly.points.map((vertex) =>
+			mapPolyVertex(vertex, transformPosition, transformOffset),
+		),
 	};
 }
 
 /**
  * Rotates every vertex of a Poly-family shape (Polygon, Polyline) about `center`
- * (world coordinates) by `rotationDeltaDeg` degrees, clockwise on screen.
+ * (world coordinates) by `rotationDeltaDeg` degrees, clockwise on screen; each
+ * handle offset turns by the same angle.
  */
 export function rotatePolyAboutCenter<T extends Poly>(
 	poly: T,
@@ -75,8 +106,19 @@ export function rotatePolyAboutCenter<T extends Poly>(
 	rotationDeltaDeg: number,
 ): T {
 	const rotationDeltaRad = degreesToRadians(rotationDeltaDeg);
-	const rotatedPoints = poly.points.map((point) =>
-		calcRotatedPoint(point.x, point.y, center.x, center.y, rotationDeltaRad),
+	const rotatedPoints = poly.points.map((vertex) =>
+		mapPolyVertex(
+			vertex,
+			(point) =>
+				calcRotatedPoint(
+					point.x,
+					point.y,
+					center.x,
+					center.y,
+					rotationDeltaRad,
+				),
+			(offset) => calcRotatedPoint(offset.x, offset.y, 0, 0, rotationDeltaRad),
+		),
 	);
 
 	return {

@@ -272,6 +272,7 @@ export {
 	type ObjectSummary,
 	type ObjectTypeSummary,
 	type Point,
+	type PolyVertex,
 	type Rect,
 	type RemappedConnectorEnd,
 	type RemoveObjectsFromGroupResult,
@@ -581,10 +582,16 @@ export {
 	isSameEndpoint,
 } from "./model/objects/types/EndpointRef";
 export type { GeometryType } from "./model/objects/types/GeometryType";
-export { GEOMETRY_SIZE_MIN } from "./model/objects/types/GeometryType";
+export {
+	GEOMETRY_SIZE_MIN,
+	isPointsGeometry,
+} from "./model/objects/types/GeometryType";
 export { ObjectTypes } from "./model/objects/types/ObjectType";
 export type { Poly } from "./model/objects/types/Poly";
 export { isPoly } from "./model/objects/types/Poly";
+export type { Route } from "./model/objects/types/Route";
+export { isRoute } from "./model/objects/types/Route";
+export { isClosedPoly } from "./rules/geometry/isClosedPoly";
 export type { StrokeDashType } from "./model/objects/types/StrokeDashType";
 export { isStrokeDashType } from "./model/objects/types/StrokeDashType";
 export {
@@ -691,6 +698,7 @@ export {
 	normalizeDocRotation,
 	roundDocEllipse,
 	roundDocPoints,
+	roundDocPolyVertices,
 	roundDocRect,
 	roundDocRotation,
 } from "./rules/rounding/roundDocNumbers";

@@ -7,6 +7,7 @@ import type { CanvasControllerState } from "../../../CanvasTypes";
 import { createInitialControllerState } from "../../../reducer/createInitialControllerState";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { MULTI_SELECT_GROUP } from "../../../selection/readers/createMultiSelectGroup";
+import { calcObjectBoundingBox } from "../../../utils/extent/calcObjectBoundingBox";
 import type { Gesture } from "../../recognizer/GestureRecognizerTypes";
 import { handleGesture } from "../handleGesture";
 
@@ -140,5 +141,32 @@ describe("handleGesture - area selection (marquee)", () => {
 			registries,
 		);
 		expect(state.drag).toBeNull();
+	});
+
+	it("measures a curved poly by its bulge, the box calcObjectBoundingBox gives", () => {
+		const base = stateWithRects();
+		// Peaks at y = -60 between vertices lying on y = 0.
+		const arch = {
+			id: "arch",
+			type: "polyline",
+			points: [
+				{ x: 0, y: 0, handleOut: { x: 0, y: -80 } },
+				{ x: 100, y: 0, handleIn: { x: 0, y: -80 } },
+			],
+		} as unknown as ObjectState;
+		const state = handleGesture(
+			deepFreezeState({
+				...base,
+				objects: { ...base.objects, arch },
+				rootIds: [...base.rootIds, "arch"],
+			}),
+			dragGesture("dragStart", 0, 0, 0, 0),
+			registries,
+		);
+
+		const box = state.drag?.startSnapshot.bboxes.arch;
+		expect(box).toEqual(calcObjectBoundingBox(arch, { arch }));
+		expect(box?.top).toBeCloseTo(-60, 0);
+		expect(box?.bottom).toBe(0);
 	});
 });

@@ -24,3 +24,26 @@ export const PolylineHitArea = styled.polyline`
 	stroke-linecap: round;
 	stroke-linejoin: round;
 `;
+
+/** PolylineElement's paint on a `<path>`, for a polyline whose segments curve. */
+export const PolylinePathElement = styled.path<StrokePaintProps>`
+	${strokePaint}
+	pointer-events: none;
+	cursor: grab;
+	fill: none;
+
+	&:focus {
+		outline: none;
+	}
+`;
+
+/** PolylineHitArea on a `<path>`, for a polyline whose segments curve. */
+export const PolylinePathHitArea = styled.path`
+	pointer-events: stroke;
+	cursor: grab;
+	fill: none;
+	stroke: transparent;
+	stroke-width: ${LINE_HIT_STROKE_WIDTH};
+	stroke-linecap: round;
+	stroke-linejoin: round;
+`;

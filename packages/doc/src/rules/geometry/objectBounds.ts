@@ -1,5 +1,10 @@
-import { calcPolyBoundingBox, type Rect } from "@jiscribe/geometry";
+import {
+	calcPolyBoundingBox,
+	collectPolyBoundsPoints,
+	type Rect,
+} from "@jiscribe/geometry";
 
+import { isClosedPoly } from "./isClosedPoly";
 import { geometryOf, readNumber, readPoints } from "./readGeometryFields";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import { isRichText } from "../../model/objects/types/text/RichText";
@@ -181,8 +186,18 @@ const calcDefaultObjectBounds = (
 				height: radiusY * 2,
 			};
 		}
-		case "poly": {
-			const box = calcPolyBoundingBox(readPoints(object.points));
+		case "poly":
+		case "route": {
+			// A poly curve bulging past its vertices is inside the box
+			// (collectPolyBoundsPoints). A route is measured by its waypoints alone,
+			// whatever else they hold.
+			const features = definitions.get(object.type)?.features;
+			const points = readPoints(object.points);
+			const box = calcPolyBoundingBox(
+				features?.geometry === "poly"
+					? collectPolyBoundsPoints(points, isClosedPoly(features))
+					: points,
+			);
 			return box === null
 				? null
 				: {

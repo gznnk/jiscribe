@@ -6,6 +6,7 @@ import {
 } from "@jiscribe/geometry";
 import type { FrameKeyPoints, TransformedFrame } from "@jiscribe/geometry";
 
+import { readPolyBoundsPoints } from "../../../states/utils/readPolyBoundsPoints";
 import type { CanvasGestureHandling } from "../../CanvasGestureHandling";
 import type {
 	CanvasControllerState,
@@ -128,7 +129,7 @@ export const handleGesture = (
 				if (isTransformedFrame(obj)) {
 					computed = calcFrameKeyPoints(obj as TransformedFrame);
 				} else if (isPoly(obj) && obj.type !== "connector") {
-					const kp = calcPolyKeyPoints(obj.points);
+					const kp = calcPolyKeyPoints(readPolyBoundsPoints(obj));
 					if (kp) {
 						computed = kp;
 					}

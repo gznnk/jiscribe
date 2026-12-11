@@ -1,4 +1,4 @@
-import type { Point } from "@jiscribe/geometry";
+import type { PolyVertex } from "@jiscribe/geometry";
 
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import type { GeometryType } from "../../model/objects/types/GeometryType";
@@ -14,6 +14,9 @@ export const geometryOf = (
 export const readNumber = (value: unknown): number =>
 	typeof value === "number" && Number.isFinite(value) ? value : 0;
 
-/** A `points` doc field read leniently: anything but an array counts as no points; the elements are not checked. */
-export const readPoints = (value: unknown): Point[] =>
-	Array.isArray(value) ? (value as Point[]) : [];
+/**
+ * A `points` doc field read leniently: anything but an array counts as no points;
+ * the elements are not checked, a vertex's handles included (PolyVertex).
+ */
+export const readPoints = (value: unknown): PolyVertex[] =>
+	Array.isArray(value) ? (value as PolyVertex[]) : [];

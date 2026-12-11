@@ -130,6 +130,29 @@ describe("TransformControlsLayer: a single polygon or polyline", () => {
 		expect(layerKnob).toEqual(knobPositionFor(BOUNDING_FRAME));
 	});
 
+	it("puts the knob on a curve's bounding box where it bulges past the vertices", () => {
+		// The cubic from (0, 0) to (100, 0) with both handles 60 up reaches y = -45
+		const curvedPolyline = {
+			id: "poly",
+			type: "polyline",
+			points: [
+				{ x: 0, y: 0, handleOut: { x: 0, y: -60 } },
+				{ x: 100, y: 0, handleIn: { x: 0, y: -60 } },
+			],
+		} as unknown as ObjectState;
+		const curveFrame: TransformedFrame = {
+			...BOUNDING_FRAME,
+			cy: -22.5,
+			height: 45,
+		};
+
+		const layerKnob = knobPosition(renderLayer(curvedPolyline));
+		const expectedKnob = knobPositionFor(curveFrame);
+
+		expect(layerKnob.x).toBeCloseTo(expectedKnob.x, 1);
+		expect(layerKnob.y).toBeCloseTo(expectedKnob.y, 0);
+	});
+
 	it("puts the knob on the turned frame while the shape is being rotated", () => {
 		const rotatingFrame = { ...BOUNDING_FRAME, rotation: 90 };
 		const layerKnob = knobPosition(

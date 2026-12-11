@@ -1,4 +1,4 @@
-import type { Point, Rect } from "@jiscribe/geometry";
+import type { PolyVertex, Rect } from "@jiscribe/geometry";
 
 import {
 	type AlignEdge,
@@ -278,10 +278,11 @@ export type DocOps = {
 	): SetRotationResult;
 	/**
 	 * Replace the vertices of one polygon or polyline, which moves and resizes it with them.
-	 * Throws `DocOperationError` for a missing id, a type not built from vertices, or vertices
-	 * that are too few or not finite.
+	 * A vertex may carry `handleIn` / `handleOut` (PolyVertex).
+	 * Throws `DocOperationError` for a missing id, a type not built from vertices, vertices
+	 * that are too few or not finite, or handles that are not finite.
 	 */
-	setPoints(doc: CanvasDoc, id: string, points: readonly Point[]): void;
+	setPoints(doc: CanvasDoc, id: string, points: readonly PolyVertex[]): void;
 	/**
 	 * Replace the vertices of several poly shapes, each with its own outline.
 	 * Throws `DocOperationError` naming the entry at fault, having reshaped nothing.

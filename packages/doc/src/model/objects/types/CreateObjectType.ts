@@ -3,6 +3,7 @@ import type { Brand, Prettify } from "@jiscribe/utility-types";
 
 import type { ObjectFeatures } from "./ObjectFeatures";
 import type { Poly } from "./Poly";
+import type { Route } from "./Route";
 import type { ArrowStyleDoc } from "../base/ArrowStyleDoc";
 import type { FillStyleDoc } from "../base/FillStyleDoc";
 import type { ObjectDoc } from "../base/ObjectDoc";
@@ -27,6 +28,7 @@ type GeometryDocByType = {
 	rect: Rect;
 	ellipse: Ellipse;
 	poly: Poly;
+	route: Route;
 	point: Point;
 };
 

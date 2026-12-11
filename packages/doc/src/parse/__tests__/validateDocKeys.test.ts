@@ -234,6 +234,7 @@ describe("validateDocKeys on the object itself", () => {
 	it.each([
 		["rect", RectFeatures, { x: 0, y: 0, width: 1, height: 1 }],
 		["poly", PolygonFeatures, { points: [{ x: 0, y: 0 }] }],
+		["route", ConnectorFeatures, { points: [{ x: 0, y: 0 }] }],
 		["point", TextFeatures, { x: 0, y: 0 }],
 		["none", GroupFeatures, {}],
 	])(
@@ -436,6 +437,48 @@ describe("validateDocKeys inside a poly geometry", () => {
 				points: [{ x: 0, y: 0 }],
 			}),
 		).toEqual([]);
+	});
+});
+
+describe("validateDocKeys inside a poly geometry's handles", () => {
+	it("holds a vertex's handles as known names on a poly type", () => {
+		expect(
+			validateWith(PolygonFeatures, {
+				id: "p1",
+				type: "polygon",
+				points: [
+					{ x: 0, y: 0, handleOut: { x: 30, y: 0 } },
+					{ x: 100, y: 0, handleIn: { x: -30, y: 0 } },
+					{ x: 50, y: 80 },
+				],
+			}),
+		).toEqual([]);
+	});
+
+	it("reports a name inside a handle, located at its position", () => {
+		expect(
+			keyPathsOf(
+				validateWith(PolygonFeatures, {
+					id: "p1",
+					type: "polygon",
+					points: [
+						{ x: 0, y: 0, handleOut: { x: 30, y: 0, z: 1 } },
+						{ x: 100, y: 0 },
+						{ x: 50, y: 80 },
+					],
+				}),
+			),
+		).toEqual([["points", 0, "handleOut", "z"]]);
+	});
+
+	it("reports a connector vertex's handle as unknown, its vertices taking no curve", () => {
+		expect(
+			keyPathsOf(
+				connectorDiagnostics({
+					points: [{ x: 0, y: 0, handleIn: { x: 1, y: 1 } }],
+				}),
+			),
+		).toEqual([["points", 0, "handleIn"]]);
 	});
 });
 

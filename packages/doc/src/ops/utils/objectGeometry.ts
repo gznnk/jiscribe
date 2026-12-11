@@ -4,11 +4,14 @@ import {
 	calcFrameCornerPoints,
 	calcOrientedFrameFromPoints,
 	calcRotatedPoint,
+	collectPolyBoundsPoints,
 	convertBoundingBoxToRect,
 	degreesToRadians,
 	type Dimensions,
+	mapPolyVertex,
 	normalizeAngleDeg,
 	type Point,
+	type PolyVertex,
 	type Rect,
 	type TransformedFrame,
 } from "@jiscribe/geometry";
@@ -17,10 +20,15 @@ import { writeDocPoints } from "./polyFields";
 import { applyRotation } from "./transformFields";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import { GroupFeatures } from "../../model/objects/primitives/GroupDoc";
-import type { GeometryType } from "../../model/objects/types/GeometryType";
+import {
+	isPointsGeometry,
+	type GeometryType,
+} from "../../model/objects/types/GeometryType";
+import type { ObjectFeatures } from "../../model/objects/types/ObjectFeatures";
 import type { DocDefinitions } from "../../plugin/DocDefinitions";
 import { isConnectorObject } from "../../rules/connector/isConnectorObject";
 import { calcObjectTransformedFrame } from "../../rules/geometry/calcObjectTransformedFrame";
+import { isClosedPoly } from "../../rules/geometry/isClosedPoly";
 import {
 	getObjectBounds,
 	readObjectHeight,
@@ -35,10 +43,35 @@ import {
 import {
 	normalizeDocRotation,
 	roundDocCoordinate,
+	roundDocPoint,
 	roundDocSize,
 } from "../../rules/rounding/roundDocNumbers";
 import { readChildren } from "../../rules/tree/readChildren";
 import { DocOperationError } from "../errors";
+
+/**
+ * An object's `points` carried through a change of place. The poly geometry
+ * carries each vertex's handles along (mapPolyVertex); a route keeps `x` / `y`
+ * alone, whatever else a waypoint holds being nothing the type reads, and so
+ * nothing to read as a handle.
+ *
+ * @param points - The object's `points` field, read leniently (readPoints)
+ * @param features - The object's type's features; undefined for an unknown type,
+ *   read as a route
+ * @param mapPosition - Where a vertex goes; must return a fresh point
+ * @param mapOffset - What a handle becomes; must return a fresh point
+ */
+const mapDocVertices = (
+	points: unknown,
+	features: ObjectFeatures | undefined,
+	mapPosition: (point: Point) => Point,
+	mapOffset: (offset: Point) => Point,
+): PolyVertex[] =>
+	features?.geometry === "poly"
+		? readPoints(points).map((vertex) =>
+				mapPolyVertex(vertex, mapPosition, mapOffset),
+			)
+		: readPoints(points).map((vertex) => mapPosition(vertex));
 
 /**
  * The box a rect in a shape's local coordinates (its centre the origin) fills in the
@@ -186,10 +219,17 @@ export const translateObject = (
 			object.cy = roundDocCoordinate(readNumber(object.cy) + deltaY);
 			break;
 		case "poly":
-			object.points = readPoints(object.points).map((point) => ({
-				x: roundDocCoordinate(point.x + deltaX),
-				y: roundDocCoordinate(point.y + deltaY),
-			}));
+		case "route":
+			// A handle is an offset, which a move leaves as it is.
+			object.points = mapDocVertices(
+				object.points,
+				definitions.get(object.type)?.features,
+				(point) => ({
+					x: roundDocCoordinate(point.x + deltaX),
+					y: roundDocCoordinate(point.y + deltaY),
+				}),
+				roundDocPoint,
+			);
 			break;
 		case "none":
 			for (const child of readChildren(object, definitions)) {
@@ -270,7 +310,15 @@ export const scaleObject = (
 			break;
 		}
 		case "poly":
-			object.points = readPoints(object.points).map(scaleDocPoint);
+		case "route":
+			// A handle is an offset, so it takes the factors without the origin.
+			object.points = mapDocVertices(
+				object.points,
+				definitions.get(object.type)?.features,
+				scaleDocPoint,
+				(offset) =>
+					roundDocPoint({ x: offset.x * scaleX, y: offset.y * scaleY }),
+			);
 			break;
 		case "point": {
 			// Its box is its content's, so only where the box sits scales. The centre is
@@ -306,7 +354,7 @@ export const scaleObject = (
  */
 type GroupMemberTurn =
 	| { kind: "group"; member: ObjectRecord }
-	| { kind: "poly"; member: ObjectRecord }
+	| { kind: "poly"; member: ObjectRecord; features: ObjectFeatures }
 	| {
 			kind: "frame";
 			member: ObjectRecord;
@@ -334,8 +382,9 @@ const planGroupMemberTurns = (
 			return [];
 		}
 		const geometry = geometryOf(member, definitions);
-		if (geometry === "poly") {
-			return [{ kind: "poly", member }];
+		const features = definitions.get(member.type)?.features;
+		if (features !== undefined && isPointsGeometry(features.geometry)) {
+			return [{ kind: "poly", member, features }];
 		}
 		const frame = calcObjectTransformedFrame(member, definitions);
 		return frame === null ? [] : [{ kind: "frame", member, frame, geometry }];
@@ -344,13 +393,19 @@ const planGroupMemberTurns = (
 /**
  * Every corner and vertex a group's frame encloses, the way the canvas fits it
  * (calculateGroupOrientedBounds): a member's corners turned and flipped with it, and a
- * poly shape's vertices.
+ * poly shape's vertices, or the points along its curves where it has any
+ * (collectPolyBoundsPoints).
  */
 const collectGroupFramePoints = (turns: readonly GroupMemberTurn[]): Point[] =>
 	turns.flatMap((turn) => {
 		switch (turn.kind) {
 			case "poly":
-				return readPoints(turn.member.points);
+				return turn.features.geometry === "poly"
+					? collectPolyBoundsPoints(
+							readPoints(turn.member.points),
+							isClosedPoly(turn.features),
+						)
+					: readPoints(turn.member.points);
 			case "frame":
 				return calcFrameCornerPoints(turn.frame);
 			default:
@@ -362,7 +417,8 @@ const collectGroupFramePoints = (turns: readonly GroupMemberTurn[]): Point[] =>
  * Turn a group's members by `delta` degrees about `centre`, mutating them in place, as
  * the canvas does when the group is turned (rotateChildren): each member's centre
  * orbits `centre` and its own angle grows by `delta`, a poly shape's vertices orbit it
- * instead, and a nested group's angle grows too. Flips are left as they are.
+ * instead, the handles of the poly geometry turning by `delta` with them, and a
+ * nested group's angle grows too. Flips are left as they are.
  */
 const rotateGroupMembers = (
 	turns: readonly GroupMemberTurn[],
@@ -373,6 +429,8 @@ const rotateGroupMembers = (
 	const radians = degreesToRadians(delta);
 	const orbit = (point: Point): Point =>
 		calcRotatedPoint(point.x, point.y, centre.x, centre.y, radians);
+	const turnOffset = (offset: Point): Point =>
+		calcRotatedPoint(offset.x, offset.y, 0, 0, radians);
 	const turnOwnAngle = (member: ObjectRecord): void => {
 		applyRotation(
 			member,
@@ -388,7 +446,11 @@ const rotateGroupMembers = (
 			continue;
 		}
 		if (turn.kind === "poly") {
-			writeDocPoints(member, readPoints(member.points).map(orbit));
+			writeDocPoints(
+				member,
+				mapDocVertices(member.points, turn.features, orbit, turnOffset),
+				turn.features,
+			);
 			continue;
 		}
 		const { frame, geometry } = turn;

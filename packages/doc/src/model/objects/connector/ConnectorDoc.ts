@@ -15,10 +15,10 @@ import { TEXT_STYLE_KEYS_BY_TYPE } from "../types/text/TextType";
 import { AUTO_COLOR } from "../utils/autoColor";
 import { exhaustiveKeysOf } from "../utils/exhaustiveKeys";
 
-/** Feature descriptor for the connector object type (poly geometry, strokeable, arrow ends, its label a `"pathLabel"` text, not connectable). */
+/** Feature descriptor for the connector object type (route geometry, strokeable, arrow ends, its label a `"pathLabel"` text, not connectable). */
 export const ConnectorFeatures = {
 	type: "connector",
-	geometry: "poly",
+	geometry: "route",
 	stroke: true,
 	arrow: true,
 	text: "pathLabel",
@@ -173,7 +173,7 @@ declare const ConnectorDocBrand: unique symbol;
  * the path back to the engine.
  *
  * Unlike polyline/polygon — whose `points` *is* the shape and is required — a connector's waypoints
- * are optional here (unspecified means none). The shared `Poly` geometry types them as required, so
+ * are optional here (unspecified means none). The `Route` geometry types them as required, so
  * we override just this key back to optional; `ConnectorMapper` normalizes an absent value to `[]`,
  * keeping `ConnectorState.points` always present (Doc optional → State required).
  */
@@ -199,7 +199,7 @@ export type ConnectorDoc = Prettify<
 
 /**
  * Doc fields connector carries beyond the ones its features imply
- * (see ObjectDocDefinition.extraKeys). `points` is not among them: the poly geometry
+ * (see ObjectDocDefinition.extraKeys). `points` is not among them: the route geometry
  * already accounts for it.
  */
 export const CONNECTOR_EXTRA_KEYS = [

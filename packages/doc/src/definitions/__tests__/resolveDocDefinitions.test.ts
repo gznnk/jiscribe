@@ -249,3 +249,50 @@ describe("resolveDocDefinitions: what only a built-in type may declare", () => {
 		expect([...definitions.keys()]).toEqual(["column", "frame"]);
 	});
 });
+
+describe("resolveDocDefinitions: a type held as points", () => {
+	/** A type holding no text, with `features` laid over it. */
+	const pointsDefinition = (
+		features: Partial<ObjectFeatures>,
+	): ObjectDocDefinition => ({
+		validateDoc: () => [],
+		features: { type: "wave", geometry: "poly", ...features },
+	});
+
+	it("declares the polygon and the polyline poly, and the connector route", () => {
+		const definitions = resolveDocDefinitions(undefined);
+
+		expect(definitions.get("polygon")?.features.geometry).toBe("poly");
+		expect(definitions.get("polyline")?.features.geometry).toBe("poly");
+		expect(definitions.get("connector")?.features.geometry).toBe("route");
+	});
+
+	it.each(["poly", "route"] as const)(
+		"refuses a plugin's type of geometry %s",
+		(geometry) => {
+			expect(() =>
+				resolveDocDefinitions({
+					plugins: [
+						{
+							id: "waves",
+							objects: { wave: pointsDefinition({ geometry }) },
+						},
+					],
+				}),
+			).toThrow(
+				`ObjectDocDefinition "wave": a plugin's type cannot declare geometry "${geometry}", a type held as points being mapped and validated by helpers only a built-in type has`,
+			);
+		},
+	);
+
+	it("accepts either from presetDefinitions, which are not a plugin's", () => {
+		const definitions = resolveDocDefinitions({
+			presetDefinitions: {
+				wave: pointsDefinition({}),
+				path: pointsDefinition({ type: "path", geometry: "route" }),
+			},
+		});
+
+		expect([...definitions.keys()]).toEqual(["wave", "path"]);
+	});
+});

@@ -141,7 +141,7 @@ own selection controls while it is moved or transformed; a drag of one of those 
 kind and keeps them. The transform layer takes two more props of its own, as narrow: the frame a single
 polygon or polyline is drawn on while it is rotated (`drag.pointsFrame`; the shape stores no angle, its
 vertices turning instead), and whether a vertex is dragged, which hides that shape's rotation knob since
-its frame is the vertices' bounding box. The ObjectMenu
+its frame is the bounding box of its vertices (of its curves, where they bend; `readPolyBoundsPoints`). The ObjectMenu
 hides for any kind of drag, except while one of its dropdowns is open (`objectMenuOpenId !== null`), so
 its sliders stay usable mid-drag (`controllers/ui/menu/ObjectMenu/hooks/useObjectMenuPosition.ts`).
 
@@ -154,6 +154,33 @@ Being two states, they hand over with a gap of a frame or more where neither is
 set — as do a fling and the pan that interrupts it — so the menu's own condition is run through
 `useLingeringFlag`: it hides at once and only comes back once the view has been still for
 `REAPPEAR_DELAY_MS`, which is what keeps those handovers from flashing it.
+
+### Editing a polygon's or polyline's vertices and curve handles
+
+The vertex controls of a single selected polygon, polyline or connector are handled by three
+strategies under `controls/vertex/`, all of them `"vertex"` drags:
+
+- A vertex knob (`data-part="vertex:<index>"`, `VertexControlHandler`): a click picks the vertex
+  (`selection.part`); a drag moves it, its handles travelling with it, and drops the pick. On a type
+  of `geometry: "poly"` (the polygon and the polyline, not the connector's `"route"`), a drag that starts with
+  Alt held leaves the vertex in place and pulls a symmetric pair of handles out of it instead
+  (`vertexMode: "pullHandles"` on the drag, decided at `dragStart` and held to the end). It picks the
+  vertex at its start, writes no handle an open line's end does not use (dropping one it held), and
+  commits only when the vertex comes out different from its start.
+- A handle's knob (`data-action="vertex-handle:<index>:<in|out>"`, `VertexHandleDragHandler`; the
+  grammar's one home is `vertexHandleAction.ts`): drawn only for the picked vertex, the pick staying
+  through the drag. A drag moves the handle's tip, and when the two handles were in one line at the
+  drag's start, turns the other one to stay opposite at its own length, except on frames with Alt held.
+  A double click removes that handle.
+- An insert handle (`data-action="vertex-insert:<segment>"`, `VertexInsertHandler`): drawn at the
+  middle of the segment, on the curve where the segment bends. A drag splits the segment there
+  (`splitPolySegment` in `@jiscribe/geometry`), so a curved one keeps its shape, and moves the new
+  vertex with its handles. A connector's own insert handles are `waypoint-insert:` and take plain points.
+
+Neither the pull nor a handle snaps to other objects (a handle is an offset, not a place on the
+canvas); Shift locks either to an axis through the vertex. `VertexControlsLayer` draws, from the
+bottom, the other vertices, the insert handles, the picked vertex's handles and the picked vertex, so a
+handle's knob can be grabbed over another control and the picked vertex over its own handles.
 
 ## Linking attributes `data-gesture` / `data-kind` / `data-id` / `data-part` / `data-action`
 

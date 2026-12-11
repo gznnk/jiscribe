@@ -1,14 +1,15 @@
-import { isPoly } from "@jiscribe/doc";
-import type { Point } from "@jiscribe/geometry";
+import { isClosedPoly, isPoly } from "@jiscribe/doc";
+import { mapPolyVertex, type Point, type PolyVertex } from "@jiscribe/geometry";
 
 import { VERTEX_PART_KIND } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import { parsePartAddress } from "../../../../../rendering/objects/utils/partAddress";
+import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import type {
 	CanvasControllerState,
 	SnapFeedback,
 } from "../../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../../registries/ICanvasRegistries";
-import { commitEditIfChanged } from "../../../../utils/commitEdit";
+import { commitEdit, commitEditIfChanged } from "../../../../utils/commitEdit";
 import { createCowObjects } from "../../../../utils/cowObjects";
 import { closeStencilPopups } from "../../../../utils/uiState/closeStencilPopups";
 import { ControlStrategy } from "../../../registry/ControlStrategy";
@@ -26,7 +27,36 @@ import { isSnapSuppressed } from "../../utils/snap/isSnapSuppressed";
 import { writeDragFeedback } from "../../utils/writeDragFeedback";
 
 /**
- * Handles vertex control interactions (moving a vertex).
+ * The object a vertex handle names, when it is the sole selection. The handles
+ * are drawn for the sole selected object only, so a handle naming another one
+ * is stale DOM and addresses nothing.
+ */
+const readSoleSelectedObject = (
+	state: CanvasControllerState,
+	objectId: string,
+): ObjectState | undefined => {
+	const { objectIds } = state.selection;
+	return objectIds.length === 1 && objectIds[0] === objectId
+		? state.objects[objectId]
+		: undefined;
+};
+
+/** Whether two vertices hold the same position and the same handles, by value. */
+const isSameVertex = (a: PolyVertex, b: PolyVertex): boolean => {
+	const isSameOffset = (p: Point | undefined, q: Point | undefined) =>
+		p === undefined || q === undefined ? p === q : p.x === q.x && p.y === q.y;
+	return (
+		a.x === b.x &&
+		a.y === b.y &&
+		isSameOffset(a.handleIn, b.handleIn) &&
+		isSameOffset(a.handleOut, b.handleOut)
+	);
+};
+
+/**
+ * Handles vertex control interactions: moving a vertex, or, with Alt held at
+ * the drag's start on a type of the poly geometry, pulling a symmetric
+ * pair of curve handles out of it while it stays put.
  *
  * Target format: data-id=<objectId>, data-part=vertexPart(<vertexIndex>)
  * Example: data-part="vertex:0"
@@ -53,13 +83,7 @@ export class VertexControlHandler extends ControlStrategy {
 		// A click only addresses the vertex, so the whole of it — range check
 		// included — is the shared part-click path.
 		if (event.type === "click") {
-			// The handles are drawn for the sole selected object only, so a handle
-			// naming another one is stale DOM and addresses nothing.
-			const { objectIds } = state.selection;
-			const targetObject =
-				objectIds.length === 1 && objectIds[0] === objectId
-					? state.objects[objectId]
-					: undefined;
+			const targetObject = readSoleSelectedObject(state, objectId);
 			if (!targetObject) {
 				return state;
 			}
@@ -81,16 +105,162 @@ export class VertexControlHandler extends ControlStrategy {
 		}
 
 		if (event.type === "dragStart") {
-			return this.handleDragStart(state, objectId);
+			return event.mods.alt
+				? (this.handlePullStart(
+						state,
+						objectId,
+						targetPart,
+						vertexIndex,
+						registries,
+					) ?? this.handleDragStart(state, objectId))
+				: this.handleDragStart(state, objectId);
 		}
+		const isPulling =
+			state.drag?.kind === "vertex" && state.drag.vertexMode === "pullHandles";
 		if (event.type === "drag") {
-			return this.handleDrag(state, event, objectId, vertexIndex);
+			return isPulling
+				? this.handlePullDrag(state, event, objectId, vertexIndex)
+				: this.handleDrag(state, event, objectId, vertexIndex);
 		}
 		if (event.type === "dragEnd") {
-			return this.handleDragEnd(state, event, objectId, vertexIndex);
+			return isPulling
+				? this.handlePullDragEnd(state, event, objectId, vertexIndex)
+				: this.handleDragEnd(state, event, objectId, vertexIndex);
 		}
 
 		return state;
+	}
+
+	/**
+	 * Starts pulling handles out of the vertex, picking it the way a click does
+	 * so its handle knobs show once released. Null where the drag is not one
+	 * (the type is no poly, the object is not the sole selection, or the
+	 * vertex is not there), which leaves it an ordinary vertex move.
+	 */
+	private handlePullStart(
+		state: CanvasControllerState,
+		objectId: string,
+		targetPart: string,
+		vertexIndex: number,
+		registries: ICanvasRegistries,
+	): CanvasControllerState | null {
+		const targetObject = readSoleSelectedObject(state, objectId);
+		if (
+			targetObject?.features?.geometry !== "poly" ||
+			!isPoly(targetObject) ||
+			vertexIndex >= targetObject.points.length
+		) {
+			return null;
+		}
+		return claimDrag(
+			{
+				...selectPartByClick(
+					state,
+					targetObject,
+					targetPart,
+					registries.objectPartKind,
+				),
+				objectMenuOpenId: null,
+				...closeStencilPopups(),
+			},
+			{ kind: "vertex", vertexMode: "pullHandles" },
+			{ edgeScroll: true },
+		);
+	}
+
+	/**
+	 * A frame of pulling handles out of a vertex: the vertex keeps its place,
+	 * `handleOut` points from it to the cursor and `handleIn` the opposite way.
+	 * An open line's first `handleIn` and last `handleOut` bend nothing, so
+	 * those are dropped rather than written. A cursor back on the vertex puts
+	 * the vertex back as it was at the drag's start.
+	 */
+	private handlePullDrag(
+		state: CanvasControllerState,
+		event: CanvasEvent,
+		objectId: string,
+		vertexIndex: number,
+	): CanvasControllerState {
+		const startObject = state.drag?.startSnapshot.objects[objectId];
+		if (!isPoly(startObject) || vertexIndex >= startObject.points.length) {
+			return state;
+		}
+		const startVertex: PolyVertex = startObject.points[vertexIndex];
+
+		// Shift locks the handle to an axis through the vertex; it is an offset,
+		// not a place on the canvas, so nothing snaps
+		const axisLock = applyAxisLock(startVertex, event.last, {
+			shift: event.mods.shift,
+			zoom: state.viewport.zoom,
+			originSnap: false,
+		});
+		const offset: Point = {
+			x: axisLock.point.x - startVertex.x,
+			y: axisLock.point.y - startVertex.y,
+		};
+
+		let newVertex: PolyVertex = startVertex;
+		if (offset.x !== 0 || offset.y !== 0) {
+			const isClosed =
+				startObject.features !== undefined &&
+				isClosedPoly(startObject.features);
+			const lastIndex = startObject.points.length - 1;
+			newVertex = { x: startVertex.x, y: startVertex.y };
+			if (isClosed || vertexIndex !== 0) {
+				// `0 -` keeps a zero component +0
+				newVertex.handleIn = { x: 0 - offset.x, y: 0 - offset.y };
+			}
+			if (isClosed || vertexIndex !== lastIndex) {
+				newVertex.handleOut = offset;
+			}
+		}
+
+		const newPoints = [...startObject.points];
+		newPoints[vertexIndex] = newVertex;
+
+		// COW view over the previous frame's map (rebased internally, #213)
+		const updatedObject = { ...startObject, points: newPoints };
+		const updatedObjects = createCowObjects(state.objects);
+		updatedObjects[objectId] = updatedObject;
+
+		return writeDragFeedback(
+			{ ...state, objects: updatedObjects },
+			{ axisLockFeedback: axisLock.feedback },
+		);
+	}
+
+	/**
+	 * Ends pulling handles out of a vertex: commits only when the vertex came
+	 * out different from its start, compared by value since every frame writes
+	 * a fresh object.
+	 */
+	private handlePullDragEnd(
+		state: CanvasControllerState,
+		event: CanvasEvent,
+		objectId: string,
+		vertexIndex: number,
+	): CanvasControllerState {
+		const startObject = state.drag?.startSnapshot.objects[objectId];
+		const pulledState = this.handlePullDrag(
+			state,
+			event,
+			objectId,
+			vertexIndex,
+		);
+		const pulledObject = pulledState.objects[objectId];
+		if (
+			pulledState === state ||
+			!isPoly(startObject) ||
+			!isPoly(pulledObject)
+		) {
+			return pulledState;
+		}
+		return isSameVertex(
+			startObject.points[vertexIndex],
+			pulledObject.points[vertexIndex],
+		)
+			? pulledState
+			: commitEdit(pulledState);
 	}
 
 	/**
@@ -192,9 +362,13 @@ export class VertexControlHandler extends ControlStrategy {
 		// Compute the new vertex position
 		const newPosition: Point = { x: cursorX, y: cursorY };
 
-		// Update the vertex position
+		// Update the vertex position; its handles are offsets and travel with it
 		const newPoints = [...startObject.points];
-		newPoints[vertexIndex] = newPosition;
+		newPoints[vertexIndex] = mapPolyVertex(
+			startPoint,
+			() => newPosition,
+			(offset) => offset,
+		);
 
 		const updatedObject = {
 			...startObject,

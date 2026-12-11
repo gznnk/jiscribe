@@ -1,4 +1,7 @@
-import { validatePolyFields } from "./validatePolyFields";
+import {
+	validatePolyFields,
+	validateWaypointFields,
+} from "./validatePolyFields";
 import type { GeometryType } from "../../model/objects/types/GeometryType";
 import { GEOMETRY_SIZE_MIN } from "../../model/objects/types/GeometryType";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
@@ -56,7 +59,11 @@ const geometryFieldValidators: Record<
 		rx: validateExtent,
 		ry: validateExtent,
 	},
-	poly: { points: (o, path) => validatePolyFields(o, path) },
+	// The built-in poly and route types check their own vertices, and a plugin's
+	// type declares neither (checkPluginObjectDefinition); the entries still name
+	// the field each geometry occupies.
+	poly: { points: (o, path) => validatePolyFields(o, path, 2) },
+	route: { points: (o, path) => validateWaypointFields(o, path) },
 	point: {
 		x: validateCoordinate,
 		y: validateCoordinate,
