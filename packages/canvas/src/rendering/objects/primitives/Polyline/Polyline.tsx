@@ -1,4 +1,5 @@
 import {
+	calcArrowHeadLength,
 	calcArrowHeadRadians,
 	resolveArrowHeadPath,
 	calcArrowLineInset,
@@ -122,7 +123,20 @@ const PolylineComponent: React.FC<PolylineProps> = ({
 			: {
 					start: arrowPath[0],
 					end: arrowPath[arrowPath.length - 1],
-					...calcArrowHeadRadians(arrowPath),
+					// A head on a curved end faces from its base to its tip along the
+					// curve, not along the tangent at the tip alone.
+					...calcArrowHeadRadians(arrowPath, {
+						start: calcArrowHeadLength(
+							startArrow,
+							resolvedStrokeWidth,
+							shapeStyle.arrowScale,
+						),
+						end: calcArrowHeadLength(
+							endArrow,
+							resolvedStrokeWidth,
+							shapeStyle.arrowScale,
+						),
+					}),
 				};
 
 	return (

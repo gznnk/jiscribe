@@ -1,3 +1,4 @@
+import { calcPolyEndAimPoints } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
 import { calcArrowHeadRadians, resolveArrowHeadPath } from "../arrowHeadAim";
@@ -104,6 +105,44 @@ describe("calcArrowHeadRadians", () => {
 			{ x: 100, y: 0, handleIn: { x: -100, y: 100 } },
 		]);
 		expect(startRadians).toBe(-Math.PI / 2);
+	});
+
+	it("aims a curved end from the head's length back along the curve, given the heads' lengths", () => {
+		const path = [
+			{ x: 0, y: 0 },
+			{ x: 100, y: 0, handleIn: { x: 0, y: -50 } },
+		];
+		const headLengths = { start: 0, end: 20 };
+		const aimPoints = calcPolyEndAimPoints(path, 0, 20);
+
+		const { startRadians, endRadians } = calcArrowHeadRadians(
+			path,
+			headLengths,
+		);
+		expect(endRadians).toBe(
+			Math.atan2(0 - aimPoints.end.y, 100 - aimPoints.end.x),
+		);
+		// Not the tangent at the tip (straight down), but tilted toward the bulge.
+		expect(endRadians).toBeLessThan(Math.PI / 2 - 0.1);
+		expect(endRadians).toBeGreaterThan(0);
+		// A length of 0 keeps the tangent: the start leaves toward the end's control point.
+		expect(startRadians).toBe(calcArrowHeadRadians(path).startRadians);
+	});
+
+	it("aims as before where the heads' lengths are left out, and on straight ends whatever they are", () => {
+		const curvedEnd = [
+			{ x: 0, y: 0 },
+			{ x: 100, y: 0, handleIn: { x: 0, y: -50 } },
+		];
+		expect(calcArrowHeadRadians(curvedEnd).endRadians).toBe(Math.PI / 2);
+		const bent = [
+			{ x: 0, y: 0 },
+			{ x: 100, y: 0 },
+			{ x: 100, y: 50 },
+		];
+		expect(calcArrowHeadRadians(bent, { start: 200, end: 200 })).toEqual(
+			calcArrowHeadRadians(bent),
+		);
 	});
 
 	it("throws on a path of fewer than two points", () => {

@@ -1,15 +1,13 @@
 import {
 	calcPolySegmentBezier,
 	isCurvedPolySegment,
+	POLY_CURVED_END_LENGTH_STEPS,
 	type CubicBezier,
 	type PolyVertex,
 } from "@jiscribe/geometry";
 
 import { insetCubicBezierChainEnds } from "./insetCubicBezierChainEnds";
 import { insetPolylineEnds } from "./insetPolylineEnds";
-
-/** How many equal steps of `t` a curved end segment's length is measured over when it is shortened. */
-const CURVED_END_LENGTH_STEPS = 32;
 
 /**
  * One segment of a poly shape as it is drawn: the cubic it runs along
@@ -62,7 +60,7 @@ const insetSegment = (
 				[segment.curve],
 				startInset,
 				endInset,
-				CURVED_END_LENGTH_STEPS,
+				POLY_CURVED_END_LENGTH_STEPS,
 			)[0],
 			curved: true,
 		};

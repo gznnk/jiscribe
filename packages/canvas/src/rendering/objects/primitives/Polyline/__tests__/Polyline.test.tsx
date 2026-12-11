@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import { ARROW_SIZE } from "@jiscribe/doc";
+import { ARROW_SIZE, calcArrowHeadLength } from "@jiscribe/doc";
+import { calcPolyEndAimPoints } from "@jiscribe/geometry";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
@@ -174,14 +175,16 @@ describe("Polyline arrowheads", () => {
 		}
 	});
 
-	it("aims a head on a curved end along the tangent, not the chord", () => {
-		// The last segment arrives at (100,0) heading straight down (+y).
+	it("aims a head on a curved end from its base to its tip along the curve, not along the tangent at the tip", () => {
+		// The last segment arrives at (100,0) heading straight down (+y), bulging above.
+		const points = [
+			{ x: 0, y: 0 },
+			{ x: 100, y: 0, handleIn: { x: 0, y: -50 } },
+		];
 		const container = renderPolyline({
-			points: [
-				{ x: 0, y: 0 },
-				{ x: 100, y: 0, handleIn: { x: 0, y: -50 } },
-			],
+			points,
 			endArrow: "HollowTriangle",
+			arrowScale: 1,
 		});
 
 		const [a, b] = (
@@ -190,7 +193,55 @@ describe("Polyline arrowheads", () => {
 				?.getAttribute("transform")
 				?.match(/-?[\d.e+-]+/g) ?? []
 		).map(Number);
-		expect(Math.atan2(b, a)).toBeCloseTo(Math.PI / 2, 9);
+		const aimPoint = calcPolyEndAimPoints(
+			points,
+			0,
+			calcArrowHeadLength("HollowTriangle", 2, 1),
+		).end;
+		const headRadians = Math.atan2(b, a);
+		expect(headRadians).toBeCloseTo(
+			Math.atan2(0 - aimPoint.y, 100 - aimPoint.x),
+			9,
+		);
+		expect(headRadians).toBeLessThan(Math.PI / 2 - 0.05);
+	});
+
+	it("aims a head on a curved start by the start's own head length, apart from the end's", () => {
+		// Both end segments curve; the start's mark runs longer than the end's.
+		const points = [
+			{ x: 0, y: 0, handleOut: { x: 0, y: -50 } },
+			{ x: 100, y: 0 },
+			{ x: 200, y: 0, handleIn: { x: 0, y: -50 } },
+		];
+		const container = renderPolyline({
+			points,
+			startArrow: "CrowFootOneMany",
+			endArrow: "FilledTriangle",
+			strokeWidth: 4,
+			arrowScale: 1,
+		});
+
+		const headRadians = (selector: string): number => {
+			const [a, b] = (
+				container
+					.querySelector(selector)
+					?.getAttribute("transform")
+					?.match(/-?[\d.e+-]+/g) ?? []
+			).map(Number);
+			return Math.atan2(b, a);
+		};
+		const startLength = calcArrowHeadLength("CrowFootOneMany", 4, 1);
+		const endLength = calcArrowHeadLength("FilledTriangle", 4, 1);
+		expect(startLength).not.toBeCloseTo(endLength, 0);
+		const aimPoints = calcPolyEndAimPoints(points, startLength, endLength);
+		expect(headRadians('path[data-kind="object"][transform]')).toBeCloseTo(
+			Math.atan2(0 - aimPoints.start.y, 0 - aimPoints.start.x),
+			9,
+		);
+		expect(headRadians('polygon[data-kind="object"]')).toBeCloseTo(
+			Math.atan2(0 - aimPoints.end.y, 200 - aimPoints.end.x),
+			9,
+		);
 	});
 });
 

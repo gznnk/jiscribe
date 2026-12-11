@@ -32,8 +32,9 @@ const calcCurvedEndTangentPoint = (
 
 /**
  * The point each end of an open poly line heads toward as it leaves that end:
- * the direction from the end vertex to this point is the line's tangent there,
- * which is where an arrowhead at that end is aimed from. On the end segment that
+ * the direction from the end vertex to this point is the line's tangent there
+ * (calcPolyEndAimPoints, which aims an arrowhead along a curved end over the
+ * head's length, falls back on it). On the end segment that
  * is its control point on the end's side, or, where that one lies on the end
  * vertex (a zero or missing handle), the other control point, or, where that one
  * does too, the vertex at the segment's other end: the order the cubic's own

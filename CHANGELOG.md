@@ -59,9 +59,25 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   its neighbour a cubic Bézier; a polygon's closing segment takes the last
   vertex's `handleOut` and the first vertex's `handleIn`. The canvas draws such
   a shape as a path, measures its box and its hit area by the curve, aims an
-  arrowhead along the curve's tangent, and keeps the handles through a move, a
+  arrowhead on a curved end from the point the head's length back along the
+  curve to the end, so the head runs along the stretch of curve it covers, and
+  keeps the handles through a move, a
   rotation, a group resize, a vertex drag, copy and paste. `add_objects` and `set_points_many` (MCP, and `jiscribe op`) take
   them. A connector's waypoints stay plain points.
+- **`@jiscribe/geometry`: lengths along a cubic Bézier, and where a poly line's
+  arrowheads are aimed from.** `calcCubicBezierArcLengths` measures a curve at
+  equal steps of t, and `calcCubicBezierTAtArcLength` reads from that one
+  measurement the t a distance along the curve is reached at;
+  `calcCubicBezierTAtArcLengthFromEnd` does the same for a distance back from
+  the curve's end. `POLY_CURVED_END_LENGTH_STEPS` is the step count a poly line's curved
+  end segment is measured over, both where the canvas stops the line under a
+  head and where the head is aimed from. `calcPolyEndAimPoints` gives the point
+  each end aims its head from: on a curved end segment the point a given
+  distance back along the curve, otherwise the tangent point
+  `calcPolyEndTangentPoints` gives. `@jiscribe/doc`'s `calcArrowHeadRadians`
+  takes an optional second argument, `headLengths` (`{ start, end }`, world
+  units), and aims a curved end from that point when it is given; left out, both
+  ends aim along the tangent as before. The connector does not pass it.
 
 ### Changed
 
