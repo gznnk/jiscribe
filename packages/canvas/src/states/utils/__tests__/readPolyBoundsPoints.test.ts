@@ -7,7 +7,6 @@ const polygonFeatures = {
 	type: "polygon",
 	geometry: "poly",
 	fill: true,
-	curve: true,
 } as const satisfies ObjectFeatures;
 
 describe("readPolyBoundsPoints", () => {

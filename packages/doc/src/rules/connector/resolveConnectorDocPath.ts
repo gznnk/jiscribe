@@ -123,7 +123,7 @@ export const resolveConnectorDocPath = (
 	if (waypoints === null) {
 		return null;
 	}
-	// A connector's vertices carry no handles (features.curve), so x / y alone
+	// A connector's waypoints carry no handles (the route geometry), so x / y alone
 	// go on to the arrowhead aim, which would read a stray handle as a curve.
 	return [ends.source, ...waypoints.map(({ x, y }) => ({ x, y })), ends.target];
 };

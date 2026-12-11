@@ -278,11 +278,9 @@ export type DocOps = {
 	): SetRotationResult;
 	/**
 	 * Replace the vertices of one polygon or polyline, which moves and resizes it with them.
-	 * A vertex may carry `handleIn` / `handleOut` (PolyVertex) where the type declares
-	 * `features.curve`.
+	 * A vertex may carry `handleIn` / `handleOut` (PolyVertex).
 	 * Throws `DocOperationError` for a missing id, a type not built from vertices, vertices
-	 * that are too few or not finite, or handles that are not finite or that the type does
-	 * not take.
+	 * that are too few or not finite, or handles that are not finite.
 	 */
 	setPoints(doc: CanvasDoc, id: string, points: readonly PolyVertex[]): void;
 	/**

@@ -61,11 +61,24 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   a shape as a path, measures its box and its hit area by the curve, aims an
   arrowhead along the curve's tangent, and keeps the handles through a move, a
   rotation, a group resize, a vertex drag, copy and paste. `add_objects` and `set_points_many` (MCP, and `jiscribe op`) take
-  them. A connector's waypoints stay plain points, and a plugin's type cannot
-  declare the new `features.curve`.
+  them. A connector's waypoints stay plain points.
 
 ### Changed
 
+- **Breaking: the connector's geometry is `"route"`.** `GeometryType` gains
+  `"route"`, the waypoints a line passes through, and `ConnectorFeatures.geometry`
+  is `"route"` where it was `"poly"`; `"poly"` is now the polygon and the
+  polyline alone, whose vertices may carry handles. Code that picked out the
+  connector by `features.geometry === "poly"` no longer does. A plugin's type
+  cannot declare `"poly"` or `"route"`: the mapper and state validator such a
+  type is built from are not exported. The `.jis` format is unchanged.
+- **Breaking: `@jiscribe/doc`'s `Poly` holds `PolyVertex[]`, and `isPoly`
+  refuses a vertex whose handle is not an offset of finite numbers.** The
+  plain-point form is `Route` / `isRoute`, new exports beside
+  `isPointsGeometry` (whether a geometry holds `points`: `"poly"` or
+  `"route"`). `CurvedPoly`, `isCurvedPoly` and `checkCurveFeature` are gone, as
+  is `ObjectFeatures.curve`: whether a vertex may carry handles follows from
+  `geometry: "poly"`.
 - **CLI: `render` embeds the document only in an output named `.jis.png` /
   `.jis.svg`.** It used to embed it in every image it wrote, which nothing
   documented, so a picture handed to someone carried the whole diagram. Any

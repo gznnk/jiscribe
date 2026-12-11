@@ -14,9 +14,10 @@ import { createPolyStateValidator } from "../createPolyStateValidator";
  */
 const features = (
 	extra: Partial<Omit<ObjectFeatures, "geometry">> = {},
-): ObjectFeatures & { geometry: "poly" } => ({
+	geometry: "poly" | "route" = "poly",
+): ObjectFeatures & { geometry: "poly" | "route" } => ({
 	type: "polygon",
-	geometry: "poly",
+	geometry,
 	...extra,
 });
 
@@ -40,7 +41,7 @@ describe("createPolyStateValidator id / type / points", () => {
 
 	it("accepts an empty points array when minPoints is 0 (connector waypoints)", () => {
 		const isWaypointsValid = createPolyStateValidator(
-			features({ type: "connector" }),
+			features({ type: "connector" }, "route"),
 			0,
 		);
 		expect(isWaypointsValid({ id: "c-1", type: "connector", points: [] })).toBe(
@@ -56,14 +57,25 @@ describe("createPolyStateValidator curve handles", () => {
 		{ x: 25, y: 40 },
 	];
 
-	it("takes vertices with handles where features.curve is declared", () => {
-		const isValid = createPolyStateValidator(features({ curve: true }), 3);
+	it("takes vertices with handles on a poly type", () => {
+		const isValid = createPolyStateValidator(features(), 3);
 		expect(isValid({ ...validPoly, points: curvedPoints })).toBe(true);
 	});
 
-	it("refuses them where it is not", () => {
+	it("refuses a handle that is not an offset of finite numbers on a poly type", () => {
 		const isValid = createPolyStateValidator(features(), 3);
+		expect(
+			isValid({
+				...validPoly,
+				points: [{ x: 0, y: 0, handleIn: "x" }, ...curvedPoints.slice(1)],
+			}),
+		).toBe(false);
+	});
+
+	it("refuses any handle on a route type", () => {
+		const isValid = createPolyStateValidator(features({}, "route"), 3);
 		expect(isValid({ ...validPoly, points: curvedPoints })).toBe(false);
+		expect(isValid(validPoly)).toBe(true);
 	});
 });
 

@@ -54,13 +54,13 @@ const findHandle = (
  *   the type name when it is about to be created
  * @param points - Vertices in world coordinates, in drawing order; the closing edge of a
  *   polygon is implied, so the first vertex is not repeated at the end. A vertex may carry
- *   `handleIn` / `handleOut` (offsets from it) only for a type declaring `features.curve`
+ *   `handleIn` / `handleOut` (offsets from it)
  * @param definition - Definition of the type that is to hold them, whose `features.geometry`
- *   must be "poly"
+ *   must be "poly" (a connector's "route" is refused too)
  * @returns A fresh array of fresh vertices, so the caller's array is not aliased into the
  *   doc; each keeps the handles it was given, a zero offset included
  * @throws {@link DocOperationError} for a non-poly type, a coordinate or handle offset that is
- *   not finite, a handle given to a type not declaring `features.curve`, or too few vertices
+ *   not finite, or too few vertices
  */
 export const requirePolyPoints = (
 	subjectName: string,
@@ -78,14 +78,6 @@ export const requirePolyPoints = (
 		throw new DocOperationError(
 			`${subjectName}: points[${invalidIndex}] is not a finite coordinate pair`,
 		);
-	}
-	if (features.curve !== true) {
-		const handlePath = findHandle(points, () => true);
-		if (handlePath !== undefined) {
-			throw new DocOperationError(
-				`${subjectName}: ${handlePath} is a curve handle, which a "${features.type}" does not take: its vertices are plain { x, y } points`,
-			);
-		}
 	}
 	const invalidHandlePath = findHandle(
 		points,
@@ -125,9 +117,9 @@ export const requirePolyPoints = (
  * @param object - Mutated in place: a connector, polygon or polyline
  * @param points - Vertices or waypoints in world coordinates, copied rather than
  *   aliased; empty removes the key
- * @param features - The object's type's features: a type declaring `curve` keeps each
- *   vertex's handles, rounded like the coordinates (roundDocPolyVertices); any other
- *   keeps `x` / `y` alone (roundDocPoints)
+ * @param features - The object's type's features: the poly geometry keeps each
+ *   vertex's handles, rounded like the coordinates (roundDocPolyVertices); the route
+ *   geometry keeps `x` / `y` alone (roundDocPoints)
  */
 export const writeDocPoints = (
 	object: Record<string, unknown>,
@@ -141,7 +133,7 @@ export const writeDocPoints = (
 		return;
 	}
 	object.points =
-		features.curve === true
+		features.geometry === "poly"
 			? roundDocPolyVertices(points)
 			: roundDocPoints(points);
 };

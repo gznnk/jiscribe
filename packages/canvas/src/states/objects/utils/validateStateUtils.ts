@@ -26,8 +26,8 @@ import {
 	isArrowType,
 	isOwnedEndpointRef,
 	GEOMETRY_SIZE_MIN,
-	isCurvedPoly,
 	isPoly,
+	isRoute,
 	isStrokeDashType,
 	isTextAlign,
 	FONT_SIZE_MIN,
@@ -110,25 +110,25 @@ export const isValidAutoHeightState = (
 	o.autoHeight === undefined || (geometry === "rect" && o.autoHeight === true);
 
 /**
- * Validates Poly geometry (the points array). `minPoints` is the minimum point count,
+ * Validates the points array of a poly or route geometry. `minPoints` is the minimum point count,
  * which each poly type declares beside its features (POLYLINE_MIN_POINTS /
  * POLYGON_MIN_POINTS) and passes to the Doc-side `validatePolyFields` as well.
  *
- * `curve` is the type's `features.curve`. A type declaring it takes vertices whose
- * handles, where present, are offsets of finite numbers (isCurvedPoly); any other
- * poly type (a connector) refuses a vertex holding a handle at all, since a paste
- * reaches the state through this check alone and would otherwise put one there.
+ * `allowHandles` is true for the poly geometry, whose vertices' handles, where
+ * present, are offsets of finite numbers (isPoly); the route geometry (a
+ * connector) refuses a vertex holding a handle at all, since a paste reaches the
+ * state through this check alone and would otherwise put one there.
  */
 export const isValidPolyState = (
 	o: StateRecord,
 	minPoints: number,
-	curve: boolean,
+	allowHandles: boolean,
 ): boolean => {
-	if (curve) {
-		return isCurvedPoly(o) && o.points.length >= minPoints;
+	if (allowHandles) {
+		return isPoly(o) && o.points.length >= minPoints;
 	}
 	return (
-		isPoly(o) &&
+		isRoute(o) &&
 		o.points.length >= minPoints &&
 		o.points.every(
 			(point: Record<string, unknown>) =>

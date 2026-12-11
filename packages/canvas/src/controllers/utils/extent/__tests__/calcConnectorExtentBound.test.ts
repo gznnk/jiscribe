@@ -135,7 +135,7 @@ const createTarget = (
 
 /** Either end's head, its width and its scale: none at all, or any of them set. */
 const createArrowFields = (random: () => number) => ({
-	features: { type: "connector", geometry: "poly", arrow: true },
+	features: { type: "connector", geometry: "route", arrow: true },
 	...(random() < 0.7 ? { startArrow: pick(random, ArrowTypes) } : {}),
 	...(random() < 0.7 ? { endArrow: pick(random, ArrowTypes) } : {}),
 	...(random() < 0.6
@@ -233,7 +233,7 @@ describe("calcConnectorExtentBound", () => {
 			points: [],
 			source: { anchor: { kind: "free", point: { x: 0, y: 0 } } },
 			target: { anchor: { kind: "free", point: { x: 100, y: 0 } } },
-			features: { type: "connector", geometry: "poly", arrow: true },
+			features: { type: "connector", geometry: "route", arrow: true },
 			startArrow: "FilledTriangle",
 			endArrow: "CrowFootZeroMany",
 			strokeWidth: 2,

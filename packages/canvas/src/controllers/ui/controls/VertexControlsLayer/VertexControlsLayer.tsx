@@ -28,7 +28,7 @@ type VertexControlsLayerProps = {
 /**
  * Renders VertexControls for Polyline objects when exactly one is selected.
  * This layer is responsible for showing vertex editing controls for poly-based shapes.
- * The picked vertex of a type declaring `features.curve` also shows its curve
+ * The picked vertex of a type of the poly geometry also shows its curve
  * handles (VertexHandleControls). From the bottom: the other vertices, the
  * insert handles, the curve handles, the picked vertex — so a handle's knob can
  * be grabbed over another vertex and the picked vertex over its own handles.
@@ -88,7 +88,7 @@ const VertexControlsLayerComponent: React.FC<VertexControlsLayerProps> = ({
 					closed={isClosed}
 					zoom={zoom}
 				/>
-				{selectedObject.features?.curve === true &&
+				{selectedObject.features?.geometry === "poly" &&
 					selectedVertexIndex !== null &&
 					selectedVertex !== undefined && (
 						<VertexHandleControls

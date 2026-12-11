@@ -78,7 +78,7 @@ describe("BUILTIN_OBJECT_DEFINITIONS: Doc→State→Doc round trip", () => {
 		});
 
 		it("preserves curve handles across the round trip, zero offsets included", () => {
-			if (!definition.features.curve) {
+			if (definition.features.geometry !== "poly") {
 				return;
 			}
 
@@ -109,7 +109,7 @@ describe("BUILTIN_OBJECT_DEFINITIONS: Doc→State→Doc round trip", () => {
 	it("runs the curve round trip on the polygon and the polyline", () => {
 		expect(
 			withFactory
-				.filter(({ definition }) => definition.features.curve === true)
+				.filter(({ definition }) => definition.features.geometry === "poly")
 				.map(({ type }) => type)
 				.sort(),
 		).toEqual(["polygon", "polyline"]);

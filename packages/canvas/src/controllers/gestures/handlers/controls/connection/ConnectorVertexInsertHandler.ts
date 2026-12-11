@@ -1,4 +1,4 @@
-import { CONNECTOR_LABEL_TEXT_SLOT_ID, isPoly } from "@jiscribe/doc";
+import { CONNECTOR_LABEL_TEXT_SLOT_ID, isRoute } from "@jiscribe/doc";
 import type { Point } from "@jiscribe/geometry";
 
 import { isConnectorLabelPart } from "../../../../../rendering/objects/connector/ConnectorLabel/isConnectorLabelPart";
@@ -134,7 +134,7 @@ export class ConnectorVertexInsertHandler extends ControlStrategy {
 		segmentIndex: number,
 	): CanvasControllerState {
 		const connector = state.objects[connectorId];
-		if (!isPoly(connector) || connector.type !== "connector") {
+		if (!isRoute(connector) || connector.type !== "connector") {
 			return state;
 		}
 
@@ -191,7 +191,7 @@ export class ConnectorVertexInsertHandler extends ControlStrategy {
 
 		// Get the starting state from the snapshot that already includes the waypoint inserted at dragStart.
 		const startConnector = dragStartSnapshot.objects[connectorId];
-		if (!isPoly(startConnector) || startConnector.type !== "connector") {
+		if (!isRoute(startConnector) || startConnector.type !== "connector") {
 			return state;
 		}
 

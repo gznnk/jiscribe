@@ -177,7 +177,7 @@ describe("hitTestObjects", () => {
 					{ x: 100, y: 100 },
 					{ x: 0, y: 100, handleOut: { x: -80, y: 0 } },
 				],
-				{ type: "polygon", geometry: "poly", fill: true, curve: true },
+				{ type: "polygon", geometry: "poly", fill: true },
 			),
 		]);
 		expect(

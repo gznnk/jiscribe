@@ -234,6 +234,7 @@ describe("validateDocKeys on the object itself", () => {
 	it.each([
 		["rect", RectFeatures, { x: 0, y: 0, width: 1, height: 1 }],
 		["poly", PolygonFeatures, { points: [{ x: 0, y: 0 }] }],
+		["route", ConnectorFeatures, { points: [{ x: 0, y: 0 }] }],
 		["point", TextFeatures, { x: 0, y: 0 }],
 		["none", GroupFeatures, {}],
 	])(
@@ -439,8 +440,8 @@ describe("validateDocKeys inside a poly geometry", () => {
 	});
 });
 
-describe("validateDocKeys inside a curved poly geometry", () => {
-	it("holds a vertex's handles as known names on a type declaring curve", () => {
+describe("validateDocKeys inside a poly geometry's handles", () => {
+	it("holds a vertex's handles as known names on a poly type", () => {
 		expect(
 			validateWith(PolygonFeatures, {
 				id: "p1",

@@ -162,7 +162,7 @@ strategies under `controls/vertex/`, all of them `"vertex"` drags:
 
 - A vertex knob (`data-part="vertex:<index>"`, `VertexControlHandler`): a click picks the vertex
   (`selection.part`); a drag moves it, its handles travelling with it, and drops the pick. On a type
-  declaring `features.curve` (the polygon and the polyline, not the connector), a drag that starts with
+  of `geometry: "poly"` (the polygon and the polyline, not the connector's `"route"`), a drag that starts with
   Alt held leaves the vertex in place and pulls a symmetric pair of handles out of it instead
   (`vertexMode: "pullHandles"` on the drag, decided at `dragStart` and held to the end). It picks the
   vertex at its start, writes no handle an open line's end does not use (dropping one it held), and

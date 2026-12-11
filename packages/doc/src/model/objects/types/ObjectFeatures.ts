@@ -32,16 +32,6 @@ export type ObjectFeatures = {
 	 * needs `text` "body" or "source". Gates what is accepted at runtime, not the Doc type.
 	 */
 	textVerticalBasis?: boolean;
-	/**
-	 * Whether the vertices may carry `handleIn` / `handleOut`, bending the
-	 * segments between them into cubic Béziers (PolyVertex); omitted = false.
-	 * Declared only by a `geometry: "poly"` type (resolveDocDefinitions refuses it
-	 * on any other) and only by a built-in one (checkPluginObjectDefinition).
-	 * Decides the Doc / State type of `points`, the keys the parser keeps on a
-	 * vertex, the validators, how `points` are rounded on the way to the Doc,
-	 * and whether the doc ops take handles (requirePolyPoints).
-	 */
-	curve?: boolean;
 	/** Whether a connector may end on this object; omitted = false. Read by the parser, ops and canvas alike. */
 	connectable?: boolean;
 	/**

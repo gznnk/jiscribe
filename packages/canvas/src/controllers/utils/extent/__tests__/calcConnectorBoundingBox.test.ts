@@ -229,7 +229,7 @@ describe("calcConnectorBoundingBox arrowheads", () => {
 			routing: "straight",
 			source: { anchor: { kind: "free", point: { x: 0, y: 0 } } },
 			target: { anchor: { kind: "free", point: { x: 100, y: 0 } } },
-			features: { type: "connector", geometry: "poly", arrow: true },
+			features: { type: "connector", geometry: "route", arrow: true },
 			endArrow: "HollowTriangle",
 			strokeWidth: 2,
 			arrowScale: 2,
@@ -283,7 +283,7 @@ describe("calcConnectorBoundingBox arrowheads", () => {
 
 	it("leaves the heads out for a type not declaring features.arrow", () => {
 		const bbox = calcConnectorBoundingBox(
-			headedConnector({ features: { type: "connector", geometry: "poly" } }),
+			headedConnector({ features: { type: "connector", geometry: "route" } }),
 			{},
 			createCanvasRegistries(),
 		);

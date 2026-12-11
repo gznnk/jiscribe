@@ -10,7 +10,6 @@ import {
 	resolveAutoHeightPaddingEm,
 	calcLabelTextRegion,
 	calcLabelTextVisualBounds,
-	checkCurveFeature,
 } from "@jiscribe/doc";
 import type { ObjectType, TextSlotStyle, TextType } from "@jiscribe/doc";
 import type { Dimensions } from "@jiscribe/geometry";
@@ -665,7 +664,6 @@ export const applyObjectDefinition = (
 	checkDeclaredStyleFields(type, definition);
 	checkLabelTextDefinition(type, definition);
 	checkPathLabelTextDefinition(type, definition);
-	checkCurveFeature(type, definition);
 	// What the type's single body is drawn with where the slot sets nothing: read
 	// by the content resizer and a caption's placement, both measuring that body.
 	const bodyTextStyleDefaults = registries.objectTextStyleDefaults.get(

@@ -1,6 +1,7 @@
 import { isPoint, type Point, type PolyVertex } from "@jiscribe/geometry";
 
-import { isPoly, VERTEX_HANDLE_KEYS } from "../../model/objects/types/Poly";
+import { VERTEX_HANDLE_KEYS } from "../../model/objects/types/Poly";
+import { isRoute } from "../../model/objects/types/Route";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
 
 /**
@@ -30,25 +31,23 @@ const validateVertexHandles = (
 	);
 
 /**
- * Validate a `points` array: it must be a valid poly and have at least `minPoints` points.
- * Used for polyline/polygon shapes that require endpoint coordinates in their points array.
+ * Validate a `points` array: every vertex a point, at least `minPoints` of them,
+ * and each handle an offset of finite numbers. Used for polyline/polygon shapes
+ * that require endpoint coordinates in their points array.
  *
  * @param o - The object doc, read as a plain record
  * @param path - JSON path of `o` itself; each diagnostic appends `.points` (and a
  *   vertex's position and handle name for a handle) to it
  * @param minPoints - Fewest vertices the type holds (2 for an open line, 3 for a closed shape)
- * @param curve - The type's `features.curve`: whether each vertex's `handleIn` /
- *   `handleOut` is checked to be an offset of finite numbers. False leaves them
- *   unread, the parser's key check being what reports them there
  * @returns One error for a malformed or too short list; otherwise one per malformed handle
  */
 export function validatePolyFields(
 	o: Record<string, unknown>,
 	path: string,
 	minPoints: number,
-	curve: boolean,
 ): SemanticDiagnostic[] {
-	if (!isPoly(o)) {
+	// Points alone first: a malformed handle is reported at its own path below.
+	if (!isRoute(o)) {
 		return [
 			{
 				path: `${path}.points`,
@@ -66,7 +65,7 @@ export function validatePolyFields(
 			},
 		];
 	}
-	return curve ? validateVertexHandles(o.points, path) : [];
+	return validateVertexHandles(o.points, path);
 }
 
 /**
@@ -74,7 +73,7 @@ export function validatePolyFields(
  * Since endpoint coordinates are held by the source/target EndpointRef, an empty array
  * (= a straight connector) is allowed, unlike polyline/polygon. `points` is optional and
  * defaults to an empty array, so an absent key is also valid; only a present-but-malformed
- * value is an error.
+ * value is an error. Handles are not read: the parser's key check reports and drops them.
  */
 export function validateWaypointFields(
 	o: Record<string, unknown>,
@@ -83,7 +82,7 @@ export function validateWaypointFields(
 	if (!("points" in o) || o.points === undefined) {
 		return [];
 	}
-	if (!isPoly(o)) {
+	if (!isRoute(o)) {
 		return [
 			{
 				path: `${path}.points`,

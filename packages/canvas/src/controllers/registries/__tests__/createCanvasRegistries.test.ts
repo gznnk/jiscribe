@@ -344,6 +344,27 @@ describe("createCanvasRegistries", () => {
 			);
 		});
 
+		it.each(["poly", "route"] as const)(
+			'throws when a plugin\'s object type declares geometry "%s"',
+			(geometry) => {
+				const fakeDefinition = buildFakeDefinition("trace");
+				const tracePlugin: CanvasPlugin = {
+					id: "traces",
+					objects: {
+						trace: {
+							...fakeDefinition,
+							features: { ...fakeDefinition.features, geometry },
+						},
+					},
+				};
+				expect(() =>
+					createCanvasRegistries({ plugins: [tracePlugin] }),
+				).toThrow(
+					`ObjectDocDefinition "trace": a plugin's type cannot declare geometry "${geometry}"`,
+				);
+			},
+		);
+
 		it.each(["children", "childIds"])(
 			'throws when a plugin\'s object type declares "%s" in extraKeys',
 			(childFieldName) => {

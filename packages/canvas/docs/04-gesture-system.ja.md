@@ -148,8 +148,8 @@ ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のド�
 ストラテジが扱う。どれも `"vertex"` のドラッグである。
 
 - 頂点のノブ（`data-part="vertex:<index>"`、`VertexControlHandler`）: クリックで頂点を選ぶ
-  （`selection.part`）。ドラッグで頂点をハンドルごと動かし、頂点の選択は外れる。`features.curve` を
-  宣言する型（polygon と polyline。connector は宣言しない）では、Alt を押して始めたドラッグは頂点を
+  （`selection.part`）。ドラッグで頂点をハンドルごと動かし、頂点の選択は外れる。`geometry` が
+  `"poly"` の型（polygon と polyline。connector は `"route"`）では、Alt を押して始めたドラッグは頂点を
   動かさず、対称な 2 本のハンドルを引き出す（ドラッグの `vertexMode: "pullHandles"`。`dragStart` で
   決めて最後まで変えない）。開始時に頂点を選び、開いた線の端では描画に使われない側を書かず（持っていれば
   落とし）、頂点が開始時と変わったときだけ commit する。

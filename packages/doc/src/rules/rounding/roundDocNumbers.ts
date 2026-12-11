@@ -90,7 +90,7 @@ export const roundDocPoints = (points: readonly Point[]): Point[] =>
 	points.map(roundDocPoint);
 
 /**
- * Rounds a Doc vertex of a type declaring `features.curve`: its coordinates and
+ * Rounds a Doc vertex of the poly geometry: its coordinates and
  * the offsets of the handles it holds, all to {@link PRECISION.COORDINATE} and
  * by {@link roundDocCoordinate}'s rule (a whole number, `-0` included, is kept
  * as it is). A handle is kept wherever the vertex holds one, a zero offset
@@ -103,8 +103,8 @@ export const roundDocPolyVertex = (vertex: PolyVertex): PolyVertex =>
 	mapPolyVertex(vertex, roundDocPoint, roundDocPoint);
 
 /**
- * Rounds every vertex of the `points` of a type declaring `features.curve`
- * ({@link roundDocPolyVertex}); a type declaring none rounds with
+ * Rounds every vertex of the `points` of the poly geometry
+ * ({@link roundDocPolyVertex}); the route geometry rounds with
  * {@link roundDocPoints}, which keeps `x` / `y` alone.
  *
  * @param vertices - Vertices in world space; an empty array returns a new empty array

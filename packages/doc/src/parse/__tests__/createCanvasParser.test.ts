@@ -1338,4 +1338,32 @@ describe("parse: a poly shape's curve handles", () => {
 		expect(result.doc.root[2]).toMatchObject({ points: [{ x: 50, y: 50 }] });
 		expect(result.doc.root[2]).not.toHaveProperty(["points", 0, "handleIn"]);
 	});
+
+	it("warns about and drops a connector vertex's malformed handle rather than failing", () => {
+		const result = parse(
+			text(
+				validDoc([
+					rect("a"),
+					rect("b", { x: 100 }),
+					{
+						id: "c1",
+						type: "connector",
+						source: { owner: { id: "a" }, anchor: { kind: "center" } },
+						target: { owner: { id: "b" }, anchor: { kind: "center" } },
+						routing: "straight",
+						points: [{ x: 50, y: 50, handleIn: "x" }],
+					},
+				]),
+			),
+		);
+		expect(result.kind).toBe("ok");
+		if (result.kind !== "ok") {
+			return;
+		}
+		expect(result.warnings.map((warning) => warning.path)).toEqual([
+			"root[2].points[0].handleIn",
+		]);
+		expect(result.doc.root[2]).toMatchObject({ points: [{ x: 50, y: 50 }] });
+		expect(result.doc.root[2]).not.toHaveProperty(["points", 0, "handleIn"]);
+	});
 });

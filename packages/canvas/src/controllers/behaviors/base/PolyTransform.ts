@@ -1,4 +1,4 @@
-import type { CurvedPoly } from "@jiscribe/doc";
+import type { Poly } from "@jiscribe/doc";
 import {
 	calcRotatedPoint,
 	degreesToRadians,
@@ -100,7 +100,7 @@ export function transformPolyByGroup<T extends PolygonState | PolylineState>(
  * (world coordinates) by `rotationDeltaDeg` degrees, clockwise on screen; each
  * handle offset turns by the same angle.
  */
-export function rotatePolyAboutCenter<T extends CurvedPoly>(
+export function rotatePolyAboutCenter<T extends Poly>(
 	poly: T,
 	center: Point,
 	rotationDeltaDeg: number,

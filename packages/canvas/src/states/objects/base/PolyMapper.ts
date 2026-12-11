@@ -15,8 +15,8 @@ import type { TextStyleState } from "./TextStyleState";
 import { pick } from "../utils/stylePassthrough";
 
 /**
- * Generates a Doc↔State mapper from `features` for Poly-family objects
- * (shapes with geometry: "poly" — connector / polyline / polygon).
+ * Generates a Doc↔State mapper from `features` for objects held as points
+ * (geometry: "poly" — polyline / polygon — or "route" — connector).
  *
  * The Poly counterpart to `createFrameMapper`. Unlike Frame shapes, the geometry here is a
  * plain `points` array that shares its name and type between Doc and State, so no geometry
@@ -43,7 +43,7 @@ import { pick } from "../utils/stylePassthrough";
  * The round-trip test over every registered type covers this from the runtime side instead.
  *
  * @param features - Feature descriptor of the type being mapped. Its `type` must match
- *   `TDoc["type"]`, and its `geometry` must be "poly" (see `createFrameMapper` for the
+ *   `TDoc["type"]`, and its `geometry` must be "poly" or "route" (see `createFrameMapper` for the
  *   shapes whose state is a box).
  * @param extraKeys - Shape-specific field names to pass through (non-style groups).
  */
@@ -51,14 +51,17 @@ export const createPolyMapper = <
 	TDoc extends ObjectDoc,
 	TState extends ObjectState & { type: TDoc["type"] },
 >(
-	features: ObjectFeatures & { type: TDoc["type"]; geometry: "poly" },
+	features: ObjectFeatures & {
+		type: TDoc["type"];
+		geometry: "poly" | "route";
+	},
 	extraKeys: readonly string[] = [],
 ): ObjectMapperType<TDoc, TState> => {
 	const passthroughKeys = [...collectStyleKeys(features), ...extraKeys];
-	// A type declaring `curve` keeps each vertex's handles, a zero offset
-	// included, so a doc that wrote one round-trips spelled the same.
+	// A poly keeps each vertex's handles, a zero offset included, so a doc that
+	// wrote one round-trips spelled the same.
 	const roundPoints =
-		features.curve === true ? roundDocPolyVertices : roundDocPoints;
+		features.geometry === "poly" ? roundDocPolyVertices : roundDocPoints;
 
 	return {
 		toState: (doc) =>

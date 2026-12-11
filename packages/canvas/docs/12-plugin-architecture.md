@@ -138,13 +138,14 @@ with no config gives the default configuration: every built-in type and nothing 
   children. Holding children is open to the built-in types only. So are the
   field names the core keeps children under: a plugin's type naming `children`
   or `childIds` in its `extraKeys` throws the same way.
-- **A plugin's type declaring `features.curve` throws at construction** too. It
-  says the vertices of a `geometry: "poly"` type may carry `handleIn` /
-  `handleOut`, bending its segments into cubic Béziers (the polygon and the
-  polyline do); the poly mapper, state validator and rounding a plugin builds
-  its type from know nothing of handles, so vertices with handles are open to
-  the built-in types only. Any type declaring it with a geometry other than
-  `"poly"` throws the same way, built-in or not.
+- **A plugin's type declaring `geometry: "poly"` or `"route"` throws at
+  construction** too. Both hold the type's coordinates as a `points` array:
+  `"poly"` is a shape whose vertices may carry `handleIn` / `handleOut`, bending
+  its segments into cubic Béziers (the polygon and the polyline), and `"route"`
+  the waypoints a line passes through, bare points (the connector). The mapper
+  and state validator such a type is built from are the canvas's own and are not
+  exported through `@jiscribe/canvas-sdk`, so a type held as points is open to
+  the built-in types only.
 - **A shared key binding is resolved by `canExecute`, contributed commands
   first.** Several commands may claim the same keystroke; it goes to the first one
   that reports itself available, and to the browser when none does. Commands a

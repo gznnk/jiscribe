@@ -347,14 +347,14 @@ describe("validateStateUtils", () => {
 		it("no points is false", () => {
 			expect(isValidPolyState({}, 2, false)).toBe(false);
 		});
-		it("a curve type keeps vertices whose handles are finite offsets", () => {
+		it("a poly type keeps vertices whose handles are finite offsets", () => {
 			const points = [
 				{ x: 0, y: 0, handleOut: { x: 10, y: 0 } },
 				{ x: 50, y: 0, handleIn: { x: 0, y: 0 } },
 			];
 			expect(isValidPolyState({ points }, 2, true)).toBe(true);
 		});
-		it("a curve type refuses a handle that is not a finite offset", () => {
+		it("a poly type refuses a handle that is not a finite offset", () => {
 			const broken = (handleOut: unknown) => ({
 				points: [
 					{ x: 0, y: 0, handleOut },
@@ -367,7 +367,7 @@ describe("validateStateUtils", () => {
 			expect(isValidPolyState(broken({ x: 1 }), 2, true)).toBe(false);
 			expect(isValidPolyState(broken(null), 2, true)).toBe(false);
 		});
-		it("a type not declaring curve refuses a vertex holding a handle", () => {
+		it("a route type refuses a vertex holding a handle", () => {
 			const points = [{ x: 0, y: 0, handleIn: { x: 1, y: 1 } }];
 			expect(isValidPolyState({ points }, 0, false)).toBe(false);
 			expect(isValidPolyState({ points: [{ x: 0, y: 0 }] }, 0, false)).toBe(

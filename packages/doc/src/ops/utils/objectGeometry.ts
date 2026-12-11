@@ -20,7 +20,10 @@ import { writeDocPoints } from "./polyFields";
 import { applyRotation } from "./transformFields";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import { GroupFeatures } from "../../model/objects/primitives/GroupDoc";
-import type { GeometryType } from "../../model/objects/types/GeometryType";
+import {
+	isPointsGeometry,
+	type GeometryType,
+} from "../../model/objects/types/GeometryType";
 import type { ObjectFeatures } from "../../model/objects/types/ObjectFeatures";
 import type { DocDefinitions } from "../../plugin/DocDefinitions";
 import { isConnectorObject } from "../../rules/connector/isConnectorObject";
@@ -47,14 +50,14 @@ import { readChildren } from "../../rules/tree/readChildren";
 import { DocOperationError } from "../errors";
 
 /**
- * A poly object's `points` carried through a change of place. A type declaring
- * `features.curve` carries each vertex's handles along (mapPolyVertex); any other
- * keeps `x` / `y` alone, whatever else a vertex of it holds being nothing the type
- * reads, and so nothing to read as a handle.
+ * An object's `points` carried through a change of place. The poly geometry
+ * carries each vertex's handles along (mapPolyVertex); a route keeps `x` / `y`
+ * alone, whatever else a waypoint holds being nothing the type reads, and so
+ * nothing to read as a handle.
  *
  * @param points - The object's `points` field, read leniently (readPoints)
  * @param features - The object's type's features; undefined for an unknown type,
- *   read as declaring no `curve`
+ *   read as a route
  * @param mapPosition - Where a vertex goes; must return a fresh point
  * @param mapOffset - What a handle becomes; must return a fresh point
  */
@@ -64,7 +67,7 @@ const mapDocVertices = (
 	mapPosition: (point: Point) => Point,
 	mapOffset: (offset: Point) => Point,
 ): PolyVertex[] =>
-	features?.curve === true
+	features?.geometry === "poly"
 		? readPoints(points).map((vertex) =>
 				mapPolyVertex(vertex, mapPosition, mapOffset),
 			)
@@ -196,7 +199,7 @@ const placePointObjectCenter = (
  * @param object - Mutated in place
  * @param deltaX - Px to add to every x coordinate; positive moves right
  * @param deltaY - Px to add to every y coordinate; positive moves down
- * @param definitions - Type table `features.geometry` and `features.curve` are read from
+ * @param definitions - Type table `features.geometry` is read from
  */
 export const translateObject = (
 	object: ObjectRecord,
@@ -216,6 +219,7 @@ export const translateObject = (
 			object.cy = roundDocCoordinate(readNumber(object.cy) + deltaY);
 			break;
 		case "poly":
+		case "route":
 			// A handle is an offset, which a move leaves as it is.
 			object.points = mapDocVertices(
 				object.points,
@@ -257,7 +261,7 @@ export const translateObject = (
  *   for a plain resize
  * @param scaleX - Horizontal factor; 1 leaves the width untouched
  * @param scaleY - Vertical factor; 1 leaves the height untouched
- * @param definitions - Type table `features.geometry` and `features.curve` are read from
+ * @param definitions - Type table `features.geometry` is read from
  */
 export const scaleObject = (
 	object: ObjectRecord,
@@ -306,6 +310,7 @@ export const scaleObject = (
 			break;
 		}
 		case "poly":
+		case "route":
 			// A handle is an offset, so it takes the factors without the origin.
 			object.points = mapDocVertices(
 				object.points,
@@ -378,7 +383,7 @@ const planGroupMemberTurns = (
 		}
 		const geometry = geometryOf(member, definitions);
 		const features = definitions.get(member.type)?.features;
-		if (geometry === "poly" && features !== undefined) {
+		if (features !== undefined && isPointsGeometry(features.geometry)) {
 			return [{ kind: "poly", member, features }];
 		}
 		const frame = calcObjectTransformedFrame(member, definitions);
@@ -395,7 +400,7 @@ const collectGroupFramePoints = (turns: readonly GroupMemberTurn[]): Point[] =>
 	turns.flatMap((turn) => {
 		switch (turn.kind) {
 			case "poly":
-				return turn.features.curve === true
+				return turn.features.geometry === "poly"
 					? collectPolyBoundsPoints(
 							readPoints(turn.member.points),
 							isClosedPoly(turn.features),
@@ -412,7 +417,7 @@ const collectGroupFramePoints = (turns: readonly GroupMemberTurn[]): Point[] =>
  * Turn a group's members by `delta` degrees about `centre`, mutating them in place, as
  * the canvas does when the group is turned (rotateChildren): each member's centre
  * orbits `centre` and its own angle grows by `delta`, a poly shape's vertices orbit it
- * instead, the handles of a type declaring `curve` turning by `delta` with them, and a
+ * instead, the handles of the poly geometry turning by `delta` with them, and a
  * nested group's angle grows too. Flips are left as they are.
  */
 const rotateGroupMembers = (

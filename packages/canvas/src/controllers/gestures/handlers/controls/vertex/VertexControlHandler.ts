@@ -55,7 +55,7 @@ const isSameVertex = (a: PolyVertex, b: PolyVertex): boolean => {
 
 /**
  * Handles vertex control interactions: moving a vertex, or, with Alt held at
- * the drag's start on a type declaring `features.curve`, pulling a symmetric
+ * the drag's start on a type of the poly geometry, pulling a symmetric
  * pair of curve handles out of it while it stays put.
  *
  * Target format: data-id=<objectId>, data-part=vertexPart(<vertexIndex>)
@@ -134,7 +134,7 @@ export class VertexControlHandler extends ControlStrategy {
 	/**
 	 * Starts pulling handles out of the vertex, picking it the way a click does
 	 * so its handle knobs show once released. Null where the drag is not one
-	 * (the type declares no curve, the object is not the sole selection, or the
+	 * (the type is no poly, the object is not the sole selection, or the
 	 * vertex is not there), which leaves it an ordinary vertex move.
 	 */
 	private handlePullStart(
@@ -146,7 +146,7 @@ export class VertexControlHandler extends ControlStrategy {
 	): CanvasControllerState | null {
 		const targetObject = readSoleSelectedObject(state, objectId);
 		if (
-			targetObject?.features?.curve !== true ||
+			targetObject?.features?.geometry !== "poly" ||
 			!isPoly(targetObject) ||
 			vertexIndex >= targetObject.points.length
 		) {

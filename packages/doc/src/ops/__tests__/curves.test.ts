@@ -4,9 +4,10 @@ import { describe, expect, it } from "vitest";
 import { builtinObjectDocDefinitions } from "../../definitions/builtin/builtinObjectDocDefinitions";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
+import { ConnectorFeatures } from "../../model/objects/connector/ConnectorDoc";
 import { createDocOps } from "../createDocOps";
 import { DocOperationError } from "../errors";
-import { requirePolyPoints } from "../utils/polyFields";
+import { requirePolyPoints, writeDocPoints } from "../utils/polyFields";
 import {
 	docOps,
 	emptyDoc,
@@ -16,7 +17,7 @@ import {
 
 // A poly shape's curve handles through the ops: kept as written, carried by every
 // change of place (offsets taking only its linear part), and refused where malformed
-// or on a type that takes none.
+// or on a type that is no poly.
 
 /** A 100x80 polygon whose first segment bulges 45px above its vertices. */
 const bulgingVertices = (): PolyVertex[] => [
@@ -149,7 +150,7 @@ describe("addObject / setPoints: curve handles", () => {
 		).toThrow("polyline: points[0].handleOut is not a finite offset pair");
 	});
 
-	it("refuses a handle given to a poly type that does not declare curve", () => {
+	it("refuses a connector, whose route geometry is no poly", () => {
 		expect(() =>
 			requirePolyPoints(
 				"connector-1",
@@ -161,7 +162,7 @@ describe("addObject / setPoints: curve handles", () => {
 			),
 		).toThrow(
 			new DocOperationError(
-				'connector-1: points[1].handleIn is a curve handle, which a "connector" does not take: its vertices are plain { x, y } points',
+				'connector-1 ("connector") is not built from vertices, so points cannot be set on it',
 			),
 		);
 	});
@@ -288,9 +289,9 @@ describe("bounds and replace: curve handles", () => {
 	});
 });
 
-describe("a type declaring no curve: handles left in its vertices", () => {
+describe("a route type: handles left in its waypoints", () => {
 	// Not a doc the parser hands back, which drops them (createCanvasParser): one a
-	// caller of the ops built itself, holding names a type without `curve` never reads.
+	// caller of the ops built itself, holding names a route type never reads.
 	/** Waypoints holding null handles and handles of no numbers, on both sides of their segment. */
 	const strayHandleVertices = (): unknown[] => [
 		{ x: 50, y: 80, handleIn: null, handleOut: null },
@@ -344,47 +345,45 @@ describe("a type declaring no curve: handles left in its vertices", () => {
 		]);
 	});
 
-	it("measures a plugin poly type by its vertices alone, and turns them as x / y alone", () => {
-		const traceOps = createDocOps({
-			plugins: [
-				{
-					id: "trace-plugin",
-					objects: {
-						trace: {
-							validateDoc: () => [],
-							features: { type: "trace", geometry: "poly" },
-						},
-					},
+	it("measures a route type by its waypoints alone, a bulge its handles would make left out", () => {
+		const trailOps = createDocOps({
+			presetDefinitions: {
+				...builtinObjectDocDefinitions,
+				trail: {
+					validateDoc: () => [],
+					features: { type: "trail", geometry: "route" },
 				},
-			],
+			},
 		});
 		const doc = {
 			version: 1,
 			root: [
 				{
-					id: "group-1",
-					type: "group",
-					children: [
-						{ id: "rect-1", type: "rect", x: 0, y: 0, width: 100, height: 100 },
-						{ id: "trace-1", type: "trace", points: strayHandleVertices() },
+					id: "trail-1",
+					type: "trail",
+					points: [
+						{ x: 50, y: 80, handleOut: { x: 0, y: -80 } },
+						{ x: 60, y: 90, handleIn: { x: 0, y: -80 } },
 					],
 				},
 			],
 		} as unknown as CanvasDoc;
 
-		expect(traceOps.getObjectBounds(doc, "trace-1")).toEqual({
+		expect(trailOps.getObjectBounds(doc, "trail-1")).toEqual({
 			x: 50,
 			y: 80,
 			width: 10,
 			height: 10,
 		});
+	});
 
-		traceOps.setRotation(doc, ["group-1"], 180);
-
-		const points = readObject(doc, "trace-1").points as PolyVertex[];
-		expect(points).toHaveLength(2);
-		for (const point of points) {
-			expect(Object.keys(point)).toEqual(["x", "y"]);
-		}
+	it("stores a route's waypoints as x / y alone", () => {
+		const connector: Record<string, unknown> = { id: "connector-1" };
+		writeDocPoints(
+			connector,
+			[{ x: 1, y: 2, handleIn: { x: 1, y: 1 } }],
+			ConnectorFeatures,
+		);
+		expect(connector.points).toEqual([{ x: 1, y: 2 }]);
 	});
 });

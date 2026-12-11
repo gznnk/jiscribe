@@ -8,6 +8,7 @@ import {
 	OWNED_ENDPOINT_REF_KEYS,
 	OWNER_REF_KEYS,
 } from "../model/objects/types/EndpointRef";
+import { isPointsGeometry } from "../model/objects/types/GeometryType";
 import { VERTEX_HANDLE_KEYS } from "../model/objects/types/Poly";
 import { TEXT_RUN_KEYS } from "../model/objects/types/text/RichText";
 import {
@@ -23,11 +24,11 @@ import type { DocKeyDeclaration } from "../registries/ObjectDocValidatorRegistry
 /** Segments from the validated object down to one key inside it. */
 type KeyPath = readonly (string | number)[];
 
-/** Field names one coordinate carries, shared by a poly vertex and a free anchor's point. */
+/** Field names one coordinate carries, shared by a route waypoint and a free anchor's point. */
 const POINT_KEYS = exhaustiveKeysOf<Point>()(["x", "y"] as const);
 
 /**
- * Field names a vertex of a type declaring `features.curve` carries: its
+ * Field names a vertex of the poly geometry carries: its
  * coordinates and the two handles, each of which holds {@link POINT_KEYS}.
  */
 const CURVED_VERTEX_KEYS = exhaustiveKeysOf<PolyVertex>()([
@@ -180,18 +181,18 @@ const collectConnectorKeyPaths = (o: Record<string, unknown>): KeyPath[] => [
 ];
 
 /**
- * Unknown names inside a poly geometry's vertices. A vertex of a type declaring
- * `curve` also holds `handleIn` / `handleOut`, whose own names are walked into;
- * any other type's vertex holds `x` / `y` alone.
+ * Unknown names inside the vertices of a geometry held as `points`. A poly
+ * vertex also holds `handleIn` / `handleOut`, whose own names are walked into;
+ * a route's waypoint holds `x` / `y` alone.
  */
-const collectPolyPointKeyPaths = (
+const collectPointsKeyPaths = (
 	points: unknown,
-	curve: boolean,
+	allowHandles: boolean,
 ): KeyPath[] => {
 	if (!Array.isArray(points)) {
 		return [];
 	}
-	if (!curve) {
+	if (!allowHandles) {
 		return points.flatMap((point, index) =>
 			collectUnknownKeyPaths(point, POINT_KEYS, ["points", index]),
 		);
@@ -267,8 +268,8 @@ export const validateDocKeys = (
 		...Object.keys(o)
 			.filter((key) => !declaration.knownKeys.has(key))
 			.map((key) => [key]),
-		...(features.geometry === "poly"
-			? collectPolyPointKeyPaths(o.points, features.curve === true)
+		...(isPointsGeometry(features.geometry)
+			? collectPointsKeyPaths(o.points, features.geometry === "poly")
 			: []),
 		...(features.text === "body" || isCaptionText(features.text)
 			? collectRunKeyPaths(o.text, ["text"])

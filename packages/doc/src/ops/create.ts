@@ -73,8 +73,7 @@ export type AddObjectParams = StyleParams & {
 	 * pentagon for a polygon, a horizontal segment for a polyline). **`x`, `y`, `width` and
 	 * `height` are ignored when this is given** — the shape sits and spans where the vertices
 	 * put it. Accepted only by a type built from vertices, and at least 2 of them (3 for a
-	 * polygon). A vertex may carry `handleIn` / `handleOut` (PolyVertex) where the type
-	 * declares `features.curve`.
+	 * polygon). A vertex may carry `handleIn` / `handleOut` (PolyVertex).
 	 */
 	points?: readonly PolyVertex[];
 	/**
@@ -286,6 +285,7 @@ const roundCreatedGeometry = (
 			created.ry = roundDocSize(readNumber(created.ry));
 			break;
 		case "poly":
+		case "route":
 			writeDocPoints(created, readPoints(created.points), definition.features);
 			break;
 		case "point":

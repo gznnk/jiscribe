@@ -9,7 +9,6 @@ export const PolylineFeatures = {
 	stroke: true,
 	arrow: true,
 	connectable: false,
-	curve: true,
 } as const satisfies ObjectFeatures;
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars

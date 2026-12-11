@@ -509,10 +509,7 @@ export type { ArrowExtent } from "./rules/arrow/arrowHeadDimensions";
 // ---------------------------------------------------------------------------
 export { calcEllipseTextRegion } from "./definitions/builtin/ellipse/calcEllipseTextRegion";
 export { checkPluginObjectDefinition } from "./definitions/checkPluginObjectDefinition";
-export {
-	checkCurveFeature,
-	resolveDocDefinitions,
-} from "./definitions/resolveDocDefinitions";
+export { resolveDocDefinitions } from "./definitions/resolveDocDefinitions";
 export type { ArrowStyleDoc } from "./model/objects/base/ArrowStyleDoc";
 export { DEFAULT_ARROW } from "./model/objects/base/ArrowStyleDoc";
 export type { FillStyleDoc } from "./model/objects/base/FillStyleDoc";
@@ -585,10 +582,15 @@ export {
 	isSameEndpoint,
 } from "./model/objects/types/EndpointRef";
 export type { GeometryType } from "./model/objects/types/GeometryType";
-export { GEOMETRY_SIZE_MIN } from "./model/objects/types/GeometryType";
+export {
+	GEOMETRY_SIZE_MIN,
+	isPointsGeometry,
+} from "./model/objects/types/GeometryType";
 export { ObjectTypes } from "./model/objects/types/ObjectType";
-export type { CurvedPoly, Poly } from "./model/objects/types/Poly";
-export { isCurvedPoly, isPoly } from "./model/objects/types/Poly";
+export type { Poly } from "./model/objects/types/Poly";
+export { isPoly } from "./model/objects/types/Poly";
+export type { Route } from "./model/objects/types/Route";
+export { isRoute } from "./model/objects/types/Route";
 export { isClosedPoly } from "./rules/geometry/isClosedPoly";
 export type { StrokeDashType } from "./model/objects/types/StrokeDashType";
 export { isStrokeDashType } from "./model/objects/types/StrokeDashType";

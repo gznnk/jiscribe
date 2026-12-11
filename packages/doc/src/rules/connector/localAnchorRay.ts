@@ -137,7 +137,8 @@ const snapLocalRayToEllipseOutline: LocalRayOutlineSnapper = (
  * GeometryType so that a geometry added to the union has to declare its own.
  * `null` marks a geometry whose box is the outline (`rect`, `point`) or is no
  * outline at all (`none` has no box, `poly` only ever arrives as the real
- * polygon its type supplies): those take the bounding box. The counterpart
+ * polygon its type supplies, `route` is a connector, never an endpoint's
+ * owner): those take the bounding box. The counterpart
  * of the canvas's `adjustToOutline` table for a center-anchored endpoint.
  */
 export const localRayOutlineSnapperByGeometry: Readonly<
@@ -147,6 +148,7 @@ export const localRayOutlineSnapperByGeometry: Readonly<
 	rect: null,
 	ellipse: snapLocalRayToEllipseOutline,
 	poly: null,
+	route: null,
 	point: null,
 };
 

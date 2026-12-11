@@ -59,7 +59,7 @@ CanvasMapper は形状タイプごとの Mapper を、引数で受け取る `Obj
 - コネクター（`type: "connector"`）… 端点は `source` / `target` の `owner{type,id}` + `anchor` で対象図形を参照する。`root` 直下にのみ置かれ、group の子にはならない。少なくとも一方の端点が owned であること（両端 free は不正）
 - 色フィールド（`stroke` / `fontColor` / `fill`）… 具体的な CSS 色のほか、sentinel 値 `"auto"`（テーマ追従）を取りうる。`"auto"` は描画時にテーマ前景色へ解決される（[描画・テーマ](./08-rendering-and-theme.ja.md) 参照）。新規図形の `stroke` / `fontColor` の既定値は `"auto"`
 - 数値フィールド（座標・サイズ・回転）… 丸めは **State → Doc へ変換する地点**で `PRECISION` に揃える。ジェスチャーやコマンドの計算地点では丸めない。Doc の幾何は State から導出されるため（`x = cx - width / 2`）、手前で丸めても導出でずれる。境界 1 か所で決めることで、自前では丸めない経路（グループ変換・プラグインの制御点・`createDocOps`）も同じ精度に乗る。丸め関数は `@jiscribe/doc` の `rules/rounding/roundDocNumbers.ts` にまとまっている
-- polygon / polyline の頂点（`points`）… 頂点は `handleIn` / `handleOut` を持てる。値はその頂点からの相対のずれ（ワールドの単位と軸）で、2 頂点の間の区間を 3 次ベジェに曲げる（`@jiscribe/geometry` の `PolyVertex`）。省いた側はずれ 0 とみなし、polygon の閉じる区間は最後の `handleOut` と最初の `handleIn` を使う。持てるかは型の `features.curve` で決まり、polygon と polyline が宣言し、connector は宣言しない。connector の経由点は素の点のままで、制御点を書くと他の未知のキーと同じくパーサーが警告して削る。制御点のずれは座標と同じく丸め、書かれた制御点はずれ 0 でも保つので、文書は同じ綴りで往復する
+- polygon / polyline の頂点（`points`）… 頂点は `handleIn` / `handleOut` を持てる。値はその頂点からの相対のずれ（ワールドの単位と軸）で、2 頂点の間の区間を 3 次ベジェに曲げる（`@jiscribe/geometry` の `PolyVertex`）。省いた側はずれ 0 とみなし、polygon の閉じる区間は最後の `handleOut` と最初の `handleIn` を使う。制御点を持てるのは `geometry: "poly"` の型（polygon と polyline）で、connector は `geometry: "route"` の型として経由点を素の点で持つ。connector の経由点に制御点を書くと他の未知のキーと同じくパーサーが警告して削る。制御点のずれは座標と同じく丸め、書かれた制御点はずれ 0 でも保つので、文書は同じ綴りで往復する
 - 形式仕様の全文は `../../doc-schema/assets/jiscribe.schema.json` を参照（散文の導入は `../../doc-schema/assets/ai-guide.md`）
 
 ### `image` はファイルを指すだけで、キャンバスは読まない

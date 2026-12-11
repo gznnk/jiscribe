@@ -140,7 +140,7 @@ describe("createDefaultMenu", () => {
 		const sections = createDefaultMenu(
 			features({
 				type: "connector",
-				geometry: "poly",
+				geometry: "route",
 				stroke: true,
 				arrow: true,
 				text: "pathLabel",

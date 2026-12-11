@@ -1,31 +1,19 @@
 import { isArray, isObject } from "@jiscribe/basic-validators";
-import {
-	isPoint,
-	isPolyVertex,
-	type Point,
-	type PolyVertex,
-} from "@jiscribe/geometry";
+import { isPolyVertex, type Point, type PolyVertex } from "@jiscribe/geometry";
 
 import { exhaustiveKeysOf } from "../utils/exhaustiveKeys";
 
 /**
- * Poly shape defined by an array of points.
- * Used for polyline and polygon.
+ * The poly geometry, the shape itself held as `points` (polygon / polyline):
+ * its vertices may carry the handles that bend a segment into a cubic Bézier
+ * (PolyVertex). A connector's waypoints are the route geometry instead (Route).
  */
 export type Poly = {
-	points: Point[];
-};
-
-/**
- * The poly geometry of a type declaring `features.curve`: its vertices may carry
- * the handles that bend a segment into a cubic Bézier (PolyVertex).
- */
-export type CurvedPoly = {
 	points: PolyVertex[];
 };
 
 /**
- * The handle fields a vertex of {@link CurvedPoly} may hold, in the order they
+ * The handle fields a vertex of {@link Poly} may hold, in the order they
  * are checked and reported: every field of PolyVertex beyond its `x` / `y`.
  */
 export const VERTEX_HANDLE_KEYS = exhaustiveKeysOf<
@@ -33,37 +21,16 @@ export const VERTEX_HANDLE_KEYS = exhaustiveKeysOf<
 >()(["handleIn", "handleOut"] as const);
 
 /**
- * Check if an object is a Poly.
- * Validates that the object has a points array with valid Point objects.
- *
- * @param obj - The object to check
- * @returns True if the object is a Poly, false otherwise
- */
-export const isPoly = (obj: unknown): obj is Poly => {
-	if (!isObject(obj)) {
-		return false;
-	}
-
-	if (!("points" in obj)) {
-		return false;
-	}
-
-	if (!isArray(obj.points)) {
-		return false;
-	}
-
-	return obj.points.every((point) => isPoint(point));
-};
-
-/**
- * Type guard for {@link CurvedPoly}: a `points` array whose every element is a
+ * Type guard for {@link Poly}: a `points` array whose every element is a
  * vertex whose handles, where present, are points of finite numbers
- * (isPolyVertex).
+ * (isPolyVertex). A connector's state passes it too, its waypoints being
+ * vertices without handles.
  *
  * @param value - The object to check; extra properties, on it and on its
- *   vertices, are allowed, as {@link isPoly} allows them
+ *   vertices, are allowed. A vertex with a malformed handle
+ *   (`handleIn: "x"`) fails it
  */
-export const isCurvedPoly = (value: unknown): value is CurvedPoly =>
+export const isPoly = (value: unknown): value is Poly =>
 	isObject(value) &&
 	"points" in value &&
 	isArray(value.points) &&

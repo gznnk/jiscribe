@@ -119,9 +119,12 @@ describe("VertexControlsLayer - curve handles", () => {
 		expect(container.querySelector("line")).toBeNull();
 	});
 
-	it("draws no handle for a type declaring no curve", () => {
+	it("draws no handle for a route type", () => {
 		const container = renderLayer(
-			{ ...curvedPolyline, features: undefined } as ObjectState,
+			{
+				...curvedPolyline,
+				features: builtinObjectDocDefinitions.connector.features,
+			} as ObjectState,
 			1,
 		);
 

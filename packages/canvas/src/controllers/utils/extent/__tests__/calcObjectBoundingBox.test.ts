@@ -132,7 +132,6 @@ describe("calcObjectBoundingBox", () => {
 				type: "polygon",
 				geometry: "poly",
 				fill: true,
-				curve: true,
 			});
 			const polyline = poly("pl", points);
 			expect(

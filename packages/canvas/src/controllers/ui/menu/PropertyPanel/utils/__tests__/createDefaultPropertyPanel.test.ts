@@ -193,7 +193,7 @@ describe("createDefaultPropertyPanel", () => {
 		const sections = createDefaultPropertyPanel(
 			features({
 				type: "connector",
-				geometry: "poly",
+				geometry: "route",
 				stroke: true,
 				arrow: true,
 				text: "pathLabel",
