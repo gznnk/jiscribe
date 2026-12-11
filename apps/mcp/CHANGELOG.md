@@ -50,6 +50,9 @@ covers that.
 
 ### Changed
 
+- **`list_types` reports a connector's `geometry` as `"route"`.** It was
+  `"poly"`, which now names the polygon and the polyline alone, the types
+  whose `points` take curve handles.
 - **A host started only to draw an image counts as no canvas open.** The tools
   that need a viewer and `export_image` answer it as they answer no host at
   all, asking for `open_canvas` first.

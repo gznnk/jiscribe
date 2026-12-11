@@ -512,7 +512,7 @@ const buildObject = (
  *   text's, is given for a point-geometry type, for `text` on a type holding no text,
  *   when the factory rejects the given size,
  *   when `points` are given to a type not built from vertices, are too few, or carry
- *   handles that are not finite or that the type does not take (requirePolyPoints), for a
+ *   handles that are not finite (requirePolyPoints), for a
  *   rotation that is not finite, for a `textLayout` on a type that declares none, for
  *   `autoHeight` on a type whose height cannot follow its text or alongside a `height`,
  *   for a styling property the type's features do not admit (a `rx` on an ellipse, a

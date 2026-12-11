@@ -31,7 +31,7 @@ const POINT_KEYS = exhaustiveKeysOf<Point>()(["x", "y"] as const);
  * Field names a vertex of the poly geometry carries: its
  * coordinates and the two handles, each of which holds {@link POINT_KEYS}.
  */
-const CURVED_VERTEX_KEYS = exhaustiveKeysOf<PolyVertex>()([
+const POLY_VERTEX_KEYS = exhaustiveKeysOf<PolyVertex>()([
 	"x",
 	"y",
 	"handleIn",
@@ -198,7 +198,7 @@ const collectPointsKeyPaths = (
 		);
 	}
 	return points.flatMap((point, index) => [
-		...collectUnknownKeyPaths(point, CURVED_VERTEX_KEYS, ["points", index]),
+		...collectUnknownKeyPaths(point, POLY_VERTEX_KEYS, ["points", index]),
 		...(isObject(point)
 			? VERTEX_HANDLE_KEYS.flatMap((handleKey) =>
 					collectUnknownKeyPaths(point[handleKey], POINT_KEYS, [
