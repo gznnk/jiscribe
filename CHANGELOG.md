@@ -123,6 +123,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **Letting go of the rotation knob or a resize handle where the drag started
+  no longer adds an undo step.** A turn brought back to its starting angle, or
+  a resize brought back to its starting frame (at the precision the document
+  stores), used to leave a history entry that undid nothing; polygons and
+  polylines included. A resize that took a shape's height off its text at the start still records
+  one, since that changed the document.
 - **A shape sized from its text no longer stalls on a styled paragraph.** Where
   the text region narrows as the box grows (`stadium`, `delay`,
   `multiDocument`, `note`), a text with any run setting its own size, family,
