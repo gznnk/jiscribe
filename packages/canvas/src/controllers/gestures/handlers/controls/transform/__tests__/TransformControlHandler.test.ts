@@ -244,6 +244,38 @@ describe("TransformControlHandler", () => {
 			expect(next.drag?.kind).toBe("transform");
 			expect(next.drag).not.toHaveProperty("resize");
 		});
+
+		it("keeps the poly rotation the rotation knob starts from in the snapshot", () => {
+			const handler = new TransformControlHandler();
+			const selectionPolyRotation = { objectId: "rect-1", rotation: 30 };
+
+			const next = handler.handle(
+				{ ...makeDragState(), selectionPolyRotation },
+				makeDragStartEvent("rotation"),
+				registries,
+			);
+
+			expect(next.drag?.startSnapshot.selectionPolyRotation).toBe(
+				selectionPolyRotation,
+			);
+		});
+
+		it("keeps no poly rotation in the snapshot of a resize", () => {
+			const handler = new TransformControlHandler();
+
+			const next = handler.handle(
+				{
+					...makeDragState(),
+					selectionPolyRotation: { objectId: "rect-1", rotation: 30 },
+				},
+				makeDragStartEvent("resize:bottomCenter"),
+				registries,
+			);
+
+			expect(next.drag?.startSnapshot).not.toHaveProperty(
+				"selectionPolyRotation",
+			);
+		});
 	});
 
 	describe("handleDragEnd", () => {

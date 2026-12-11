@@ -4,7 +4,6 @@ import type {
 	FrameKeyPoints,
 	Point,
 	Transform,
-	TransformedFrame,
 } from "@jiscribe/geometry";
 
 import type { MovePreview } from "../rendering/layers/content/MovePreview";
@@ -296,6 +295,12 @@ export type DragStartSnapshot = {
 	viewport: Viewport;
 	/** Set by TransformControlHandler on dragStart of a resize anchor (#215) */
 	multiSelectResizeBoundsCache?: MultiSelectResizeBoundsCache | null;
+	/**
+	 * `selectionPolyRotation` as it stood at dragStart, set by
+	 * TransformControlHandler on dragStart of the rotation anchor; absent means
+	 * the frame started unturned
+	 */
+	selectionPolyRotation?: CanvasControllerState["selectionPolyRotation"];
 };
 
 /** Modal surfaces the canvas owns. Only one can be open at a time. */
@@ -338,13 +343,6 @@ export type CanvasDragDetail =
 			 * says a handle is resizing.
 			 */
 			resize?: TransformDragResize;
-			/**
-			 * The frame the knob is drawn on, present only while a
-			 * single polygon or polyline is being rotated: its start bounding box
-			 * turned by the current angle. The shape stores no angle, so the
-			 * frame is carried here until release.
-			 */
-			pointsFrame?: TransformedFrame;
 	  }
 	| {
 			kind: "marquee";
@@ -819,6 +817,22 @@ export type CanvasControllerState = CanvasState & {
 	 * treated as its child. null when the selection is not grouped.
 	 */
 	multiSelectGroup: GroupState | null;
+
+	/**
+	 * The angle the frame of a sole selected polygon or polyline is drawn at
+	 * (readPolyFrame), which the shape itself does not store: written by its
+	 * rotation knob, so the frame and the knob stay where the drag left them.
+	 * null for an unturned frame. Dropped once the selection is no longer that
+	 * shape alone (reconcileSelection) and with the rest of the UI state
+	 * (resetUiState); kept through edits of the shape's vertices, whose frame is
+	 * taken again at this angle. Never saved or recorded in history.
+	 */
+	selectionPolyRotation: {
+		/** The polygon or polyline the angle belongs to, the sole selected object */
+		objectId: string;
+		/** Degrees, in (0, 360): 0 is written as null instead */
+		rotation: number;
+	} | null;
 
 	/**
 	 * Set synchronously by CopyCommand regardless of whether the navigator.clipboard write

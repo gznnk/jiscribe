@@ -1,8 +1,10 @@
+import { calcRotatedPoint, degreesToRadians } from "@jiscribe/geometry";
 import type { PolyVertex } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../../../../states/objects/primitives/group/GroupState";
+import { readPolyFrame } from "../../../../../../../states/utils/readPolyFrame";
 import type { CanvasControllerState } from "../../../../../../CanvasTypes";
 import { createTestRegistries } from "../../../../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../../../../selection/__tests__/support/selectionOf";
@@ -224,10 +226,48 @@ describe("handleRotationDrag", () => {
 				}
 			).points;
 
-		const pointsFrameOf = (state: CanvasControllerState) =>
-			state.drag?.kind === "transform" ? state.drag.pointsFrame : undefined;
+		const rotationOf = (state: CanvasControllerState) =>
+			state.selectionPolyRotation?.rotation;
 
-		it("turns the vertices about the start bounding box's center and stores no angle", () => {
+		/** The triangle turned by `degrees` about its box's center (50, 25) */
+		const turnedTriangle = (degrees: number) =>
+			TRIANGLE.map((point) =>
+				calcRotatedPoint(point.x, point.y, 50, 25, degreesToRadians(degrees)),
+			);
+
+		/**
+		 * The state with its frame already turned by `rotation`, both live and as
+		 * dragStart took it
+		 */
+		const withPolyRotation = (
+			state: CanvasControllerState,
+			rotation: number,
+			objectId = "poly",
+		): CanvasControllerState => {
+			const selectionPolyRotation = { objectId, rotation };
+			const drag = state.drag;
+			return {
+				...state,
+				selectionPolyRotation,
+				drag: drag && {
+					...drag,
+					startSnapshot: { ...drag.startSnapshot, selectionPolyRotation },
+				},
+			};
+		};
+
+		const expectPointsCloseTo = (
+			actualPoints: readonly PolyVertex[],
+			expectedPoints: readonly { x: number; y: number }[],
+		) => {
+			expect(actualPoints).toHaveLength(expectedPoints.length);
+			expectedPoints.forEach((expectedPoint, index) => {
+				expect(actualPoints[index].x).toBeCloseTo(expectedPoint.x, 9);
+				expect(actualPoints[index].y).toBeCloseTo(expectedPoint.y, 9);
+			});
+		};
+
+		it("turns the vertices about the start bounding box's center and stores no angle on the shape", () => {
 			const state = makeState(
 				{ poly: makePoly("polygon", TRIANGLE) },
 				["poly"],
@@ -251,7 +291,7 @@ describe("handleRotationDrag", () => {
 			expect(next.objects["poly"]).not.toHaveProperty("rotation");
 		});
 
-		it("puts the start bounding box turned by the angle in drag.pointsFrame", () => {
+		it("writes the angle to selectionPolyRotation, framing the start box turned by it", () => {
 			const state = makeState(
 				{ poly: makePoly("polygon", TRIANGLE) },
 				["poly"],
@@ -264,15 +304,101 @@ describe("handleRotationDrag", () => {
 				registries,
 			);
 
-			expect(pointsFrameOf(next)).toEqual({
-				cx: 50,
-				cy: 25,
-				width: 100,
-				height: 50,
+			expect(next.selectionPolyRotation).toEqual({
+				objectId: "poly",
 				rotation: 37,
-				scaleX: 1,
-				scaleY: 1,
 			});
+			const frame = readPolyFrame({ points: pointsOf(next) }, 37);
+			expect(frame?.cx).toBeCloseTo(50, 9);
+			expect(frame?.cy).toBeCloseTo(25, 9);
+			expect(frame?.width).toBeCloseTo(100, 9);
+			expect(frame?.height).toBeCloseTo(50, 9);
+		});
+
+		it("turns the vertices from a turned frame by the change, writing the absolute angle", () => {
+			const state = withPolyRotation(
+				makeState(
+					{ poly: makePoly("polygon", turnedTriangle(30)) },
+					["poly"],
+					null,
+					"transform",
+				),
+				30,
+			);
+			const next = handleRotationDrag(
+				state,
+				makeDragEvent(cursorForRotation(90)),
+				registries,
+			);
+
+			expect(rotationOf(next)).toBe(90);
+			expectPointsCloseTo(pointsOf(next), turnedTriangle(90));
+		});
+
+		it("drops the angle to null when the frame is turned back to 0", () => {
+			const state = withPolyRotation(
+				makeState(
+					{ poly: makePoly("polygon", turnedTriangle(30)) },
+					["poly"],
+					null,
+					"transform",
+				),
+				30,
+			);
+			const next = handleRotationDrag(
+				state,
+				makeDragEvent(cursorForRotation(0)),
+				registries,
+			);
+
+			expect(next.selectionPolyRotation).toBeNull();
+			expectPointsCloseTo(pointsOf(next), TRIANGLE);
+		});
+
+		it("reads the start angle from the snapshot, so a second frame adds no turn", () => {
+			const state = withPolyRotation(
+				makeState(
+					{ poly: makePoly("polygon", turnedTriangle(30)) },
+					["poly"],
+					null,
+					"transform",
+				),
+				30,
+			);
+			const first = handleRotationDrag(
+				state,
+				makeDragEvent(cursorForRotation(90)),
+				registries,
+			);
+			const second = handleRotationDrag(
+				first,
+				makeDragEvent(cursorForRotation(90)),
+				registries,
+			);
+
+			expect(rotationOf(second)).toBe(90);
+			expectPointsCloseTo(pointsOf(second), turnedTriangle(90));
+		});
+
+		it("ignores a start angle naming another object", () => {
+			const state = withPolyRotation(
+				makeState(
+					{ poly: makePoly("polygon", TRIANGLE) },
+					["poly"],
+					null,
+					"transform",
+				),
+				30,
+				"other",
+			);
+			const next = handleRotationDrag(
+				state,
+				makeDragEvent(cursorForRotation(90)),
+				registries,
+			);
+
+			expect(rotationOf(next)).toBe(90);
+			expectPointsCloseTo(pointsOf(next), turnedTriangle(90));
 		});
 
 		it("turns a curved poly about its curve's box, turning its handles with it", () => {
@@ -295,11 +421,12 @@ describe("handleRotationDrag", () => {
 				registries,
 			);
 
-			const frame = pointsFrameOf(next);
+			const rotation = rotationOf(next) ?? 0;
+			const frame = readPolyFrame({ points: pointsOf(next) }, rotation);
 			expect(frame?.cy).toBeCloseTo(20, 0);
 			expect(frame?.height).toBeCloseTo(60, 0);
 			const [start] = pointsOf(next);
-			const turnedRadians = ((frame?.rotation ?? 0) * Math.PI) / 180;
+			const turnedRadians = (rotation * Math.PI) / 180;
 			expect(start.handleOut?.x).toBeCloseTo(80 * Math.sin(turnedRadians));
 			expect(start.handleOut?.y).toBeCloseTo(-80 * Math.cos(turnedRadians));
 		});
@@ -317,7 +444,7 @@ describe("handleRotationDrag", () => {
 				registries,
 			);
 
-			expect(pointsFrameOf(next)?.rotation).toBe(45);
+			expect(rotationOf(next)).toBe(45);
 			// (100,0) turned 45deg about (50,25)
 			const radians = Math.PI / 4;
 			expect(pointsOf(next)[1].x).toBeCloseTo(
@@ -346,7 +473,7 @@ describe("handleRotationDrag", () => {
 				registries,
 			);
 
-			expect(pointsFrameOf(second)?.rotation).toBe(90);
+			expect(rotationOf(second)).toBe(90);
 			expect(pointsOf(second)[0].x).toBeCloseTo(75);
 			expect(pointsOf(second)[0].y).toBeCloseTo(-25);
 		});
@@ -373,21 +500,7 @@ describe("handleRotationDrag", () => {
 			expect(pointsOf(next)[0].y).toBeCloseTo(50);
 			expect(pointsOf(next)[1].x).toBeCloseTo(0);
 			expect(pointsOf(next)[1].y).toBeCloseTo(0);
-			expect(pointsFrameOf(next)?.rotation).toBe(180);
-		});
-
-		it("turns the vertices but writes no frame when the drag is not a transform", () => {
-			const state = makeState({ poly: makePoly("polygon", TRIANGLE) }, [
-				"poly",
-			]);
-			const next = handleRotationDrag(
-				state,
-				makeDragEvent(cursorForRotation(90)),
-				registries,
-			);
-
-			expect(pointsOf(next)[0].x).toBeCloseTo(75);
-			expect(next.drag).toBe(state.drag);
+			expect(rotationOf(next)).toBe(180);
 		});
 
 		it("leaves a single connector alone", () => {

@@ -30,6 +30,7 @@ export type UiStateReset = Pick<
 	| "isOtherShapesPopoverOpen"
 	| "pendingBusyCommandId"
 	| "multiSelectGroup"
+	| "selectionPolyRotation"
 	| "lastDuplicate"
 >;
 
@@ -59,5 +60,7 @@ export const resetUiState = (): UiStateReset => ({
 	...closeStencilPopups(),
 	pendingBusyCommandId: null,
 	multiSelectGroup: null,
+	// The angle belongs to the selection, which goes here as well.
+	selectionPolyRotation: null,
 	lastDuplicate: null,
 });

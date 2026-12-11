@@ -17,6 +17,7 @@ describe("resetUiState", () => {
 			isOtherShapesPopoverOpen: false,
 			pendingBusyCommandId: null,
 			multiSelectGroup: null,
+			selectionPolyRotation: null,
 			mode: { kind: "normal" },
 			lastDuplicate: null,
 		});

@@ -121,6 +121,20 @@ export class TransformControlHandler extends ControlStrategy {
 			};
 		}
 
+		// The rotation writes the frame's angle every frame, so the angle it
+		// started from is kept here for each frame to turn the vertices from
+		// (handleRotationDrag)
+		if (
+			anchorType === "rotation" &&
+			startSnapshot &&
+			state.selectionPolyRotation != null
+		) {
+			startSnapshot = {
+				...startSnapshot,
+				selectionPolyRotation: state.selectionPolyRotation,
+			};
+		}
+
 		return claimDrag(
 			{
 				...state,

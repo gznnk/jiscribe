@@ -3,7 +3,6 @@ import { isPoly } from "@jiscribe/doc";
 import type { TransformedFrame } from "@jiscribe/geometry";
 import {
 	calcVectorAngleRad,
-	convertPointsToTransformedFrame,
 	isTransformedFrame,
 	normalizeAngleDeg,
 	radiansToDegrees,
@@ -13,7 +12,7 @@ import {
 import { updateSingleGroupBounds } from "./updateSingleGroupBounds";
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../../../states/objects/primitives/group/GroupState";
-import { readPolyBoundsPoints } from "../../../../../../states/utils/readPolyBoundsPoints";
+import { readPolyFrame } from "../../../../../../states/utils/readPolyFrame";
 import { rotateChildren } from "../../../../../behaviors/base/GroupChildrenTransform";
 import { rotatePolyAboutCenter } from "../../../../../behaviors/base/PolyTransform";
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
@@ -34,10 +33,11 @@ const snapAngleToStepDeg = (degrees: number): number =>
 /**
  * Handles dragging on the rotation anchor (rotation handle).
  *
- * A single polygon or polyline stores no angle: its vertices and their handles
- * turn about the center of its outline's start bounding box (curves included,
- * readPolyBoundsPoints), and the turned frame goes to
- * `drag.pointsFrame` for the knob to be drawn on.
+ * A single polygon or polyline stores no angle: its frame is drawn at
+ * `selectionPolyRotation` (readPolyFrame), which the drag writes as the frame's
+ * new angle, and its vertices and their handles turn by the change from the
+ * angle at dragStart (`startSnapshot.selectionPolyRotation`) about the center
+ * of the frame they started in.
  */
 export function handleRotationDrag(
 	state: CanvasControllerState,
@@ -53,6 +53,7 @@ export function handleRotationDrag(
 	let startFrame: TransformedFrame | null = null;
 	let selectedId: string | null = null;
 	let startPoly: (ObjectState & Poly) | null = null;
+	let startPolyRotation = 0;
 	const isMultiSelect = state.selection.objectIds.length > 1;
 
 	if (isMultiSelect) {
@@ -72,9 +73,12 @@ export function handleRotationDrag(
 			isPoly(startObject) &&
 			startObject.type !== "connector"
 		) {
-			startFrame = convertPointsToTransformedFrame([
-				...readPolyBoundsPoints(startObject),
-			]);
+			const startSelectionPolyRotation =
+				dragStartSnapshot.selectionPolyRotation;
+			if (startSelectionPolyRotation?.objectId === selectedId) {
+				startPolyRotation = startSelectionPolyRotation.rotation;
+			}
+			startFrame = readPolyFrame(startObject, startPolyRotation);
 			startPoly = startObject;
 		}
 	}
@@ -149,20 +153,18 @@ export function handleRotationDrag(
 		}
 
 		if (startPoly) {
-			// The start frame is axis-aligned, so the angle is the turn itself.
 			updatedObjects[selectedId] = rotatePolyAboutCenter(
 				startPoly,
 				{ x: startFrame.cx, y: startFrame.cy },
-				newRotation,
+				newRotation - startPolyRotation,
 			);
-			const drag = state.drag;
 			return {
 				...state,
 				objects: updatedObjects,
-				drag:
-					drag?.kind === "transform"
-						? { ...drag, pointsFrame: { ...startFrame, rotation: newRotation } }
-						: drag,
+				selectionPolyRotation:
+					newRotation === 0
+						? null
+						: { objectId: selectedId, rotation: newRotation },
 			};
 		}
 

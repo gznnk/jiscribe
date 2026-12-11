@@ -32,14 +32,18 @@ export const CanvasControlLayers = ({
 	canvasState,
 	draftObjects,
 }: CanvasControlLayersProps) => {
-	const { selection, objects, multiSelectGroup, mode, drag } = canvasState;
+	const {
+		selection,
+		objects,
+		multiSelectGroup,
+		selectionPolyRotation,
+		mode,
+		drag,
+	} = canvasState;
 	const zoom = canvasState.viewport.zoom;
 	const isTextEditing = mode.kind === "textEdit";
 	const selectionDragKind = readSelectionDragKind(drag);
 	const connectorDraft = drag?.kind === "connector" ? drag.draft : null;
-	// Narrowed like selectionDragKind, so an unrelated drag leaves the layer's memo
-	const rotatingPointsFrame =
-		drag?.kind === "transform" ? (drag.pointsFrame ?? null) : null;
 	const isVertexDragging = drag?.kind === "vertex";
 	const selectionControlsProps = {
 		selection,
@@ -81,7 +85,7 @@ export const CanvasControlLayers = ({
 				zoom={zoom}
 				isTextEditing={isTextEditing}
 				selectionDragKind={selectionDragKind}
-				rotatingPointsFrame={rotatingPointsFrame}
+				selectionPolyRotation={selectionPolyRotation}
 				isVertexDragging={isVertexDragging}
 			/>
 			<ConnectionAnchorsLayer

@@ -8,12 +8,17 @@ import { selectors } from "../../support/selectors";
  * A single polygon or polyline turns on the rotation knob: it stores no angle,
  * so the turn lands in its vertices (handleRotationDrag), and its frame offers
  * the knob alone, the vertex handles taking the place of the resize handles.
+ * The frame keeps the angle while the shape stays selected
+ * (`selectionPolyRotation`), so the knob stays where the drag left it; selecting
+ * the shape again, or undo, frames it upright.
  *
  * The knob sits off the frame's corner while the angle is measured from the
  * corner itself, so the turn is read back from the vertices rather than from
  * where the knob was grabbed. The cursor is aimed the way rotate-angle.spec
  * aims it: N degrees off the direction from the center to the top right corner
- * of the vertices' bounding box.
+ * of the vertices' bounding box. A turned frame is that box turned about its
+ * center, so a second turn is aimed, and measured, on the vertices from before
+ * the first with the total angle.
  */
 
 /** Angle tolerance in degrees, absorbing the whole-degree rounding and the cursor's sub-pixel quantization */
@@ -80,6 +85,31 @@ const visibleResizeHandles = async (canvas: CanvasDriver): Promise<string[]> =>
 
 const toRadians = (deg: number): number => (deg * Math.PI) / 180;
 
+/**
+ * Where the knob sits on the upright frame of `vertices`: as far off the top
+ * right corner of their bounding box as `knobOffset`
+ */
+const uprightKnobFor = (vertices: Vertex[], knobOffset: Vertex): Vertex => {
+	const { center, halfWidth, halfHeight } = boundingFrameOf(vertices);
+	return {
+		x: center.x + halfWidth + knobOffset.x,
+		y: center.y - halfHeight + knobOffset.y,
+	};
+};
+
+/** How far the knob sits off the top right corner of the vertices' bounding box, while upright */
+const knobOffsetOf = (vertices: Vertex[], knob: Vertex): Vertex => {
+	const { center, halfWidth, halfHeight } = boundingFrameOf(vertices);
+	return {
+		x: knob.x - (center.x + halfWidth),
+		y: knob.y - (center.y - halfHeight),
+	};
+};
+
+/** Distance between two points */
+const distance = (from: Vertex, to: Vertex): number =>
+	Math.hypot(from.x - to.x, from.y - to.y);
+
 /** Where to put the cursor for a turn of `degrees` on the vertices' bounding box */
 const cursorForTurn = (vertices: Vertex[], degrees: number): Vertex => {
 	const { center, halfWidth, halfHeight } = boundingFrameOf(vertices);
@@ -129,7 +159,7 @@ const measureTurnDeg = (before: Vertex[], after: Vertex[]): number => {
 };
 
 test.describe("rotating a single polygon or polyline", () => {
-	test("turns a polygon's vertices about their bounding box, shows no resize handle, and undo brings them back", async ({
+	test("turns a polygon's vertices about their bounding box, keeps the knob turned, and undo brings both back", async ({
 		canvas,
 	}) => {
 		const id = await canvas.drawShape(
@@ -148,14 +178,16 @@ test.describe("rotating a single polygon or polyline", () => {
 		// it rather than under the cursor or back at its start.
 		const knob = canvas.page.locator(selectors.transformControl("rotation"));
 		const knobStart = await knobCenter(canvas, knob);
+		const knobOffset = knobOffsetOf(before, knobStart);
+		const { center } = boundingFrameOf(before);
+		const knobTurnedBy = (degrees: number) =>
+			turned(knobStart, center, degrees);
 		await canvas.dragTransformHandle("rotation", cursorForTurn(before, 90), {
 			inspect: async () => {
-				const expected = turned(knobStart, boundingFrameOf(before).center, 90);
 				await expect
-					.poll(async () => {
-						const knobNow = await knobCenter(canvas, knob);
-						return Math.hypot(knobNow.x - expected.x, knobNow.y - expected.y);
-					})
+					.poll(async () =>
+						distance(await knobCenter(canvas, knob), knobTurnedBy(90)),
+					)
 					.toBeLessThanOrEqual(KNOB_TOLERANCE_PX);
 			},
 		});
@@ -170,11 +202,44 @@ test.describe("rotating a single polygon or polyline", () => {
 		expect(Math.abs(measureTurnDeg(before, after) - 90)).toBeLessThanOrEqual(
 			ANGLE_TOLERANCE_DEG,
 		);
-		// Still the knob alone once released, on the turned vertices' upright box.
+		// Still the knob alone once released, left where the turn took it.
 		await expect(
 			canvas.page.locator(selectors.transformControl("rotation")),
 		).toHaveCount(1);
 		expect(await visibleResizeHandles(canvas)).toEqual([]);
+		expect(
+			distance(await knobCenter(canvas, knob), knobTurnedBy(90)),
+		).toBeLessThanOrEqual(KNOB_TOLERANCE_PX);
+
+		// A second turn goes on from the turned frame, to the total angle.
+		await canvas.dragTransformHandle("rotation", cursorForTurn(before, 135));
+		await expect
+			.poll(async () => (await readVertices(canvas, id))[0], {
+				message: "the second knob drag moves the vertices",
+			})
+			.not.toEqual(after[0]);
+		expect(
+			Math.abs(measureTurnDeg(before, await readVertices(canvas, id)) - 135),
+		).toBeLessThanOrEqual(ANGLE_TOLERANCE_DEG);
+		expect(
+			distance(await knobCenter(canvas, knob), knobTurnedBy(135)),
+		).toBeLessThanOrEqual(KNOB_TOLERANCE_PX);
+
+		// Undo takes the second turn back and frames the shape upright.
+		await canvas.undo();
+		await expect
+			.poll(() => readVertices(canvas, id), {
+				message: "undo puts the vertices of the first turn back",
+			})
+			.toEqual(after);
+		await expect
+			.poll(async () =>
+				distance(
+					await knobCenter(canvas, knob),
+					uprightKnobFor(after, knobOffset),
+				),
+			)
+			.toBeLessThanOrEqual(POSITION_TOLERANCE_PX);
 
 		await canvas.undo();
 		await expect
@@ -182,6 +247,44 @@ test.describe("rotating a single polygon or polyline", () => {
 				message: "undo puts the vertices back",
 			})
 			.toEqual(before);
+	});
+
+	test("frames the turned polygon upright again once it is selected anew", async ({
+		canvas,
+	}) => {
+		const id = await canvas.drawShape(
+			"Polygon",
+			{ x: 400, y: 200 },
+			{ x: 600, y: 360 },
+		);
+		const before = await readVertices(canvas, id);
+		const knob = canvas.page.locator(selectors.transformControl("rotation"));
+		const knobOffset = knobOffsetOf(before, await knobCenter(canvas, knob));
+
+		await canvas.dragTransformHandle("rotation", cursorForTurn(before, 60));
+		await expect
+			.poll(async () => (await readVertices(canvas, id))[0], {
+				message: "the knob drag moves the vertices",
+			})
+			.not.toEqual(before[0]);
+		const after = await readVertices(canvas, id);
+		expect(
+			distance(
+				await knobCenter(canvas, knob),
+				uprightKnobFor(after, knobOffset),
+			),
+		).toBeGreaterThan(KNOB_TOLERANCE_PX);
+
+		await canvas.deselect();
+		await canvas.selectAt(boundingFrameOf(after).center);
+		await expect
+			.poll(async () =>
+				distance(
+					await knobCenter(canvas, knob),
+					uprightKnobFor(after, knobOffset),
+				),
+			)
+			.toBeLessThanOrEqual(POSITION_TOLERANCE_PX);
 	});
 
 	test("turns a polyline's vertices the same way", async ({ canvas }) => {

@@ -1,3 +1,6 @@
+import { isPoly } from "@jiscribe/doc";
+import { isTransformedFrame } from "@jiscribe/geometry";
+
 import type { ObjectPartKindRegistry } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { isTextStyleState } from "../../../states/objects/base/TextStyleState";
@@ -67,42 +70,29 @@ const isTextEditOwnerLive = (target: ObjectState | undefined): boolean =>
 	target !== undefined && isTextStyleState(target) && target.text !== undefined;
 
 /**
- * Brings the selection and what hangs off it — the parts picked below the object,
- * and the open text edit — back in line with the state the action just produced.
- * The safety net every reducer branch that rewrites `selection` or `objects` runs
- * (the way `reconcileObjectContentSizes` is), and so the reason the readers may
- * take those invariants for granted instead of each validating them again:
- * `state.selection.part` is live wherever it is read, and `readOpenTextEdit`
- * can throw on a session that does not pair with its selection rather than
- * quietly returning nothing.
- *
- * Two things are reconciled, both dropped whole rather than narrowed:
- * - the part selection, once its object is not the sole selection, is gone, does
- *   not declare the selection's `kind`, or no longer holds an end of one of its
- *   ranges (`has`). The one exception is the pick of the slot a text edit is
- *   open on, which lives as long as the session does while the owner holds the
- *   slot in its `text`, whatever `has` says (a connector's label, which is no
- *   part while empty)
- * - the open text edit, once no object can hold it: the selection is not one
- *   live object, its object holds no text slots, or `selection.part` is no
- *   longer the live textSlot pick naming the slot it was being written to,
- *   whether it was dropped here or some writer left a part of another kind (or
- *   none) behind. Discarded, not committed: there is nowhere left to write the
- *   draft
- *
- * Catches what is gone, not what was renumbered: an operation that renumbers a
- * kind's ids rewrites or clears the selection itself (see ObjectPartSelection).
- *
- * @param state - The state just produced by an action, whose selection or open
- *   edit may name something the same action removed
- * @param objectPartKind - Per-canvas registry of part kinds, asked for the
- *   selection's own `kind` under the selected object's type; a type that declares
- *   no such kind has no parts to select, so the selection is dropped
- * @returns `state` itself (same reference) when nothing has to change, which is
- *   what keeps memoized readers from re-rendering; otherwise a copy with the dead
- *   half nulled
+ * Whether the poly rotation still frames the sole selected object: a polygon
+ * or polyline (a poly other than a connector, framed by its outline) that is
+ * still there.
  */
-export const reconcileSelection = (
+const isSelectionPolyRotationLive = (
+	state: CanvasControllerState,
+	objectId: string,
+): boolean => {
+	const { objectIds } = state.selection;
+	if (objectIds.length !== 1 || objectIds[0] !== objectId) {
+		return false;
+	}
+	const target = state.objects[objectId];
+	return (
+		target !== undefined &&
+		!isTransformedFrame(target) &&
+		isPoly(target) &&
+		target.type !== "connector"
+	);
+};
+
+/** The part selection and the open text edit half of reconcileSelection. */
+const reconcilePartAndTextEdit = (
 	state: CanvasControllerState,
 	objectPartKind: ObjectPartKindRegistry,
 ): CanvasControllerState => {
@@ -134,4 +124,57 @@ export const reconcileSelection = (
 			: { ...state.selection, part: null },
 		mode: isTextEditLive ? state.mode : NORMAL_MODE,
 	};
+};
+
+/**
+ * Brings the selection and what hangs off it — the parts picked below the object,
+ * the open text edit and the angle of a polygon's or polyline's frame — back in line with the state the action just produced.
+ * The safety net every reducer branch that rewrites `selection` or `objects` runs
+ * (the way `reconcileObjectContentSizes` is), and so the reason the readers may
+ * take those invariants for granted instead of each validating them again:
+ * `state.selection.part` is live wherever it is read, and `readOpenTextEdit`
+ * can throw on a session that does not pair with its selection rather than
+ * quietly returning nothing.
+ *
+ * Three things are reconciled, each dropped whole rather than narrowed:
+ * - the part selection, once its object is not the sole selection, is gone, does
+ *   not declare the selection's `kind`, or no longer holds an end of one of its
+ *   ranges (`has`). The one exception is the pick of the slot a text edit is
+ *   open on, which lives as long as the session does while the owner holds the
+ *   slot in its `text`, whatever `has` says (a connector's label, which is no
+ *   part while empty)
+ * - the open text edit, once no object can hold it: the selection is not one
+ *   live object, its object holds no text slots, or `selection.part` is no
+ *   longer the live textSlot pick naming the slot it was being written to,
+ *   whether it was dropped here or some writer left a part of another kind (or
+ *   none) behind. Discarded, not committed: there is nowhere left to write the
+ *   draft
+ * - `selectionPolyRotation`, once its object is not the sole selection, is gone,
+ *   or is no longer a polygon or polyline
+ *
+ * Catches what is gone, not what was renumbered: an operation that renumbers a
+ * kind's ids rewrites or clears the selection itself (see ObjectPartSelection).
+ *
+ * @param state - The state just produced by an action, whose selection or open
+ *   edit may name something the same action removed
+ * @param objectPartKind - Per-canvas registry of part kinds, asked for the
+ *   selection's own `kind` under the selected object's type; a type that declares
+ *   no such kind has no parts to select, so the selection is dropped
+ * @returns `state` itself (same reference) when nothing has to change, which is
+ *   what keeps memoized readers from re-rendering; otherwise a copy with what died nulled
+ */
+export const reconcileSelection = (
+	state: CanvasControllerState,
+	objectPartKind: ObjectPartKindRegistry,
+): CanvasControllerState => {
+	const reconciledState = reconcilePartAndTextEdit(state, objectPartKind);
+	const { selectionPolyRotation } = reconciledState;
+	// Absent from a state built without it (a test fixture), read as null.
+	if (
+		selectionPolyRotation == null ||
+		isSelectionPolyRotationLive(reconciledState, selectionPolyRotation.objectId)
+	) {
+		return reconciledState;
+	}
+	return { ...reconciledState, selectionPolyRotation: null };
 };

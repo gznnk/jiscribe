@@ -45,8 +45,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   what is there without the findings check `saveCanvasImageFile` applies.
 - **Canvas: a single polygon or polyline turns on a rotation knob.** Selecting
   one shows the knob beside its vertex handles, with no resize handles. The
-  shape keeps no angle: turning it moves its vertices, and once released its
-  frame is upright around them again.
+  shape keeps no angle: turning it moves its vertices. Its frame and knob stay
+  turned while it stays selected, so the next turn starts from where the knob
+  was left; selecting it anew or undo frames it upright again. The canvas holds
+  that angle in `CanvasControllerState.selectionPolyRotation`, which is never
+  saved.
 - **Canvas: a polygon's or a polyline's curve handles can be edited by hand.**
   Picking a vertex shows a knob at the tip of each handle it holds; dragging
   one reshapes the curve, the opposite handle turning along while the two are
