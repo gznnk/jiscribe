@@ -1,6 +1,10 @@
 import styled from "@emotion/styled";
 
 import type { CanvasGestureHandling } from "./CanvasGestureHandling";
+import {
+	DRAG_CURSOR_ATTRIBUTE,
+	DRAG_CURSOR_PROPERTY,
+} from "./hooks/useDragCursorLock";
 import { theme } from "../foundation/theme/themeTokens";
 
 type CanvasRootProps = {
@@ -68,6 +72,13 @@ export const CanvasRoot = styled.div<CanvasRootProps>`
 	& select,
 	& textarea {
 		font-family: inherit;
+	}
+
+	/* The cursor a drag holds (useDragCursorLock), over every element the pointer
+	   crosses until release. Important, since nearly every element names its own. */
+	&[${DRAG_CURSOR_ATTRIBUTE}],
+	&[${DRAG_CURSOR_ATTRIBUTE}] * {
+		cursor: var(${DRAG_CURSOR_PROPERTY}) !important;
 	}
 
 	/* The per-element claim. Effective as-is for the HTML pieces (menus); for the

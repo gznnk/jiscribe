@@ -115,6 +115,15 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   be written into the embedded document, so an image reopened with a
   `background` its source never had.
 
+- **Canvas: resize cursors point both ways.** Every resize handle and
+  boundary (the transform handles, table and ER boundaries and trailing edges,
+  a container's header height) shows one of the four two-way cursors
+  (`ew-resize`, `ns-resize`, `nwse-resize`, `nesw-resize`), since each is
+  dragged both ways along its axis. `getResizeCursorForRotation` returns these
+  four in place of the eight one-way names.
+- **Canvas: a connector's label shows `grab`.** The label box is dragged like a
+  shape body, so it takes the shape's cursor instead of `move`.
+
 ### Removed
 
 - **Breaking: `@jiscribe/canvas/unstable`, `@jiscribe/doc/unstable` and every
@@ -130,6 +139,14 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **A drag keeps the cursor it started with.** The cursor followed whatever
+  passed under the pointer, so turning the rotation knob, pulling a resize
+  handle sideways or re-anchoring a connector end dropped to the arrow or to
+  another shape's cursor. The canvas now holds the pressed element's cursor
+  until release; a grabbed shape and a pan show `grabbing`.
+- **A connector's arrowheads show the line's cursor.** They showed `grab` though
+  the connector as a whole cannot be dragged; they now show `pointer` like the
+  line. A polyline's arrowheads keep `grab`.
 - **An arrowhead on a curved connector follows the curve into it.** The head
   faced along the tangent at its tip while the line stopped short along the
   curve, so where the curve turned tightly into an end (a vertex near the

@@ -83,3 +83,11 @@ export const ConnectorPathElement = styled.path<StrokePaintProps>`
 	${strokePaint}
 	${connectorLineStyle}
 `;
+
+/**
+ * The group both arrowheads draw into. The heads take the band's clicks, so they
+ * show its cursor too; the head elements name none of their own.
+ */
+export const ConnectorArrowHeads = styled.g`
+	cursor: pointer;
+`;

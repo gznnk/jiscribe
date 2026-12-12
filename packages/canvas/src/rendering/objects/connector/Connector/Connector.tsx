@@ -14,6 +14,7 @@ import type React from "react";
 import { memo } from "react";
 
 import {
+	ConnectorArrowHeads,
 	ConnectorElement,
 	ConnectorHitArea,
 	ConnectorPathElement,
@@ -175,6 +176,9 @@ const ConnectorComponent: React.FC<ConnectorProps> = ({
 		);
 	}
 
+	const hasStartArrow = startArrow !== undefined && startArrow !== "None";
+	const hasEndArrow = endArrow !== undefined && endArrow !== "None";
+
 	return (
 		<>
 			{/* Wide transparent hit area for easier clicking (same as Polyline pattern) */}
@@ -185,38 +189,45 @@ const ConnectorComponent: React.FC<ConnectorProps> = ({
 				disablePointerEvents={disablePointerEvents}
 			/>
 			{drawnLine}
-			{startArrow && startArrow !== "None" && (
-				<Arrow
-					type={startArrow}
-					x={start.x}
-					y={start.y}
-					color={strokeColor}
-					opacity={shapeStyle.strokeOpacity}
-					radians={startRadians}
-					scale={arrowHeadScale}
-					outlineWidth={arrowOutlineWidth}
-					lineEndWedge={calcArrowLineEndWedge(
-						startArrow,
-						shapeStyle.arrowScale,
+			{(hasStartArrow || hasEndArrow) && (
+				<ConnectorArrowHeads>
+					{hasStartArrow && (
+						<Arrow
+							type={startArrow}
+							x={start.x}
+							y={start.y}
+							color={strokeColor}
+							opacity={shapeStyle.strokeOpacity}
+							radians={startRadians}
+							scale={arrowHeadScale}
+							outlineWidth={arrowOutlineWidth}
+							lineEndWedge={calcArrowLineEndWedge(
+								startArrow,
+								shapeStyle.arrowScale,
+							)}
+							dataKind="connector"
+							dataId={id}
+						/>
 					)}
-					dataKind="connector"
-					dataId={id}
-				/>
-			)}
-			{endArrow && endArrow !== "None" && (
-				<Arrow
-					type={endArrow}
-					x={end.x}
-					y={end.y}
-					color={strokeColor}
-					opacity={shapeStyle.strokeOpacity}
-					radians={endRadians}
-					scale={arrowHeadScale}
-					outlineWidth={arrowOutlineWidth}
-					lineEndWedge={calcArrowLineEndWedge(endArrow, shapeStyle.arrowScale)}
-					dataKind="connector"
-					dataId={id}
-				/>
+					{hasEndArrow && (
+						<Arrow
+							type={endArrow}
+							x={end.x}
+							y={end.y}
+							color={strokeColor}
+							opacity={shapeStyle.strokeOpacity}
+							radians={endRadians}
+							scale={arrowHeadScale}
+							outlineWidth={arrowOutlineWidth}
+							lineEndWedge={calcArrowLineEndWedge(
+								endArrow,
+								shapeStyle.arrowScale,
+							)}
+							dataKind="connector"
+							dataId={id}
+						/>
+					)}
+				</ConnectorArrowHeads>
 			)}
 		</>
 	);
