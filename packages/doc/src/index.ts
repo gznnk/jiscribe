@@ -659,6 +659,7 @@ export {
 	calcExtraConnectPoint,
 	calcOutwardVector,
 } from "./rules/connector/calcConnectPoint";
+export { calcCurvedConnectorArrowHeadRadians } from "./rules/connector/calcCurvedConnectorArrowHeadRadians";
 export { CURVED_CONNECTOR_SPAN_SUBDIVISIONS } from "./rules/connector/calcCurvedConnectorSpans";
 export type { EdgeAnchorOutlineShape } from "./rules/connector/calcEdgeAnchorOutlineRange";
 export { calcEdgeAnchorOutlineRanges } from "./rules/connector/calcEdgeAnchorOutlineRange";

@@ -18,6 +18,8 @@ export * from "./sliceQuadraticBezier";
 export * from "./calcCubicBezierArcLengths";
 export * from "./calcCubicBezierTAtArcLength";
 export * from "./calcCubicBezierTAtArcLengthFromEnd";
+export * from "./calcCubicBezierPointAtArcLength";
+export * from "./calcCubicBezierPointAtArcLengthFromEnd";
 export * from "./copyPolyVertex";
 export * from "./mapPolyVertex";
 export * from "./calcPolyEndTangentPoints";
