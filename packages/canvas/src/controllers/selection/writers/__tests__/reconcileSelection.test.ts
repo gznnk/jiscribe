@@ -476,4 +476,91 @@ describe("reconcileSelection", () => {
 			expect(readTextEditDraft(after)).toBeNull();
 		});
 	});
+
+	describe("selectionPolyRotation", () => {
+		const polygon = (id: string, offset = 0): ObjectState =>
+			({
+				id,
+				type: "polygon",
+				points: [
+					{ x: offset, y: 0 },
+					{ x: offset + 100, y: 0 },
+					{ x: offset + 50, y: 50 },
+				],
+			}) as unknown as ObjectState;
+
+		const turned = (
+			state: CanvasControllerState,
+			objectId = "poly-1",
+		): CanvasControllerState => ({
+			...state,
+			selectionPolyRotation: { objectId, rotation: 30 },
+		});
+
+		it.each([
+			["polygon", polygon("poly-1")],
+			["polyline", { ...polygon("poly-1"), type: "polyline" } as ObjectState],
+		])(
+			"keeps the angle (same reference) while the %s is the sole selection",
+			(_type, object) => {
+				const state = turned(makeState({ "poly-1": object }, ["poly-1"], null));
+				expect(reconcileSelection(state, objectPartKind)).toBe(state);
+			},
+		);
+
+		it("keeps the angle over vertices that moved since it was written", () => {
+			const state = turned(
+				makeState({ "poly-1": polygon("poly-1", 40) }, ["poly-1"], null),
+			);
+			expect(
+				reconcileSelection(state, objectPartKind).selectionPolyRotation,
+			).toEqual({ objectId: "poly-1", rotation: 30 });
+		});
+
+		it.each([
+			["another object is selected", ["poly-2"]],
+			["the selection grew past it", ["poly-1", "poly-2"]],
+			["nothing is selected", []],
+		])("drops the angle once %s", (_case, selectedIds) => {
+			const state = turned(
+				makeState(
+					{ "poly-1": polygon("poly-1"), "poly-2": polygon("poly-2") },
+					selectedIds,
+					null,
+				),
+			);
+			expect(
+				reconcileSelection(state, objectPartKind).selectionPolyRotation,
+			).toBeNull();
+		});
+
+		it("drops the angle once its object is gone", () => {
+			const state = turned(makeState({}, ["poly-1"], null));
+			expect(
+				reconcileSelection(state, objectPartKind).selectionPolyRotation,
+			).toBeNull();
+		});
+
+		it("drops the angle once its object is no polygon or polyline", () => {
+			const state = turned(
+				makeState({ "poly-1": connector("poly-1") }, ["poly-1"], null),
+			);
+			expect(
+				reconcileSelection(state, objectPartKind).selectionPolyRotation,
+			).toBeNull();
+		});
+
+		it("drops the angle along with a dead part selection", () => {
+			const state = turned(
+				makeState(
+					{ "poly-1": polygon("poly-1"), "poly-2": polygon("poly-2") },
+					["poly-2"],
+					textSlot("rows"),
+				),
+			);
+			const after = reconcileSelection(state, objectPartKind);
+			expect(after.selection.part).toBeNull();
+			expect(after.selectionPolyRotation).toBeNull();
+		});
+	});
 });

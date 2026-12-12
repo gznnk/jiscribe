@@ -1,4 +1,5 @@
 import {
+	isPoly,
 	normalizeDocRotation,
 	roundDocCoordinate,
 	roundDocSize,
@@ -35,8 +36,9 @@ const isSameStoredFrame = (
 /**
  * The angle the rotation knob left the drag's target at, beside the one it
  * started from: the multi-select group's, the selected frame's, or, for a lone
- * polygon or polyline, which stores no angle, the turn in `drag.pointsFrame`
- * against none. null when the target has no angle to read.
+ * polygon or polyline, which stores no angle, its frame's angle in
+ * `selectionPolyRotation` against the one kept in the snapshot (0 where either
+ * holds none for it). null when the target has no angle to read.
  */
 const readRotationTurn = (
 	draggedState: CanvasControllerState,
@@ -55,10 +57,17 @@ const readRotationTurn = (
 	if (isTransformedFrame(frame) && isTransformedFrame(startFrame)) {
 		return { rotation: frame.rotation, startRotation: startFrame.rotation };
 	}
-	const drag = draggedState.drag;
-	return drag?.kind === "transform" && drag.pointsFrame
-		? { rotation: drag.pointsFrame.rotation, startRotation: 0 }
-		: null;
+	if (!isPoly(frame) || frame.type === "connector") {
+		return null;
+	}
+	const readPolyRotation = (
+		polyRotation: CanvasControllerState["selectionPolyRotation"] | undefined,
+	): number =>
+		polyRotation?.objectId === selectedIds[0] ? polyRotation.rotation : 0;
+	return {
+		rotation: readPolyRotation(draggedState.selectionPolyRotation),
+		startRotation: readPolyRotation(startSnapshot.selectionPolyRotation),
+	};
 };
 
 /**

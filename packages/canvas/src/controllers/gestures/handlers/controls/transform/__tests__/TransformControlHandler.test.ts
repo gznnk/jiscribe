@@ -247,6 +247,38 @@ describe("TransformControlHandler", () => {
 			expect(next.drag?.kind).toBe("transform");
 			expect(next.drag).not.toHaveProperty("resize");
 		});
+
+		it("keeps the poly rotation the rotation knob starts from in the snapshot", () => {
+			const handler = new TransformControlHandler();
+			const selectionPolyRotation = { objectId: "rect-1", rotation: 30 };
+
+			const next = handler.handle(
+				{ ...makeDragState(), selectionPolyRotation },
+				makeDragStartEvent("rotation"),
+				registries,
+			);
+
+			expect(next.drag?.startSnapshot.selectionPolyRotation).toBe(
+				selectionPolyRotation,
+			);
+		});
+
+		it("keeps no poly rotation in the snapshot of a resize", () => {
+			const handler = new TransformControlHandler();
+
+			const next = handler.handle(
+				{
+					...makeDragState(),
+					selectionPolyRotation: { objectId: "rect-1", rotation: 30 },
+				},
+				makeDragStartEvent("resize:bottomCenter"),
+				registries,
+			);
+
+			expect(next.drag?.startSnapshot).not.toHaveProperty(
+				"selectionPolyRotation",
+			);
+		});
 	});
 
 	describe("handleDragEnd", () => {
@@ -367,6 +399,48 @@ describe("TransformControlHandler", () => {
 			expect(back.objects).toBe(objects);
 			expect(back.commitVersion).toBe(3);
 			expect(away.commitVersion).toBe(4);
+		});
+
+		it("judges a lone polygon's rotation against the frame angle it started from, not against none", () => {
+			const handler = new TransformControlHandler();
+			// Its frame turned by 90 keeps the center (50, 50) and the 100x100 size,
+			// so the cursor at (150, 150) reads 90 and (150, -50) reads 0.
+			const polygon = {
+				id: "rect-1",
+				type: "polygon",
+				points: [
+					{ x: 0, y: 0 },
+					{ x: 100, y: 0 },
+					{ x: 50, y: 100 },
+				],
+			} as unknown as ObjectState;
+			const base = makeDragState();
+			const objects = { "rect-1": polygon };
+			const state = {
+				...base,
+				objects,
+				selectionPolyRotation: { objectId: "rect-1", rotation: 90 },
+				drag: base.drag && {
+					...base.drag,
+					startSnapshot: { ...base.drag.startSnapshot, objects },
+				},
+				commitVersion: 3,
+			};
+
+			const stayed = handler.handle(
+				handler.handle(state, makeDragStartEvent("rotation"), registries),
+				makeDragEndEvent({ x: 150, y: 150 }, "rotation"),
+				registries,
+			);
+			const turned = handler.handle(
+				handler.handle(state, makeDragStartEvent("rotation"), registries),
+				makeDragEndEvent({ x: 150, y: -50 }, "rotation"),
+				registries,
+			);
+
+			expect(stayed.objects).toBe(objects);
+			expect(stayed.commitVersion).toBe(3);
+			expect(turned.commitVersion).toBe(4);
 		});
 
 		it("commits a rotation released away from the angle it started from", () => {

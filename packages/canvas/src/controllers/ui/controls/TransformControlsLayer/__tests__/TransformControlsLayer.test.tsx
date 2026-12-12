@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { VERTEX_PART_KIND } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
+import type { CanvasControllerState } from "../../../../CanvasTypes";
 import type { CanvasSelection } from "../../../../selection/CanvasSelection";
 import { TransformControls } from "../../TransformControls";
 import { TransformControlsLayer } from "../TransformControlsLayer";
@@ -61,11 +62,11 @@ const connector = {
 const renderLayer = (
 	object: ObjectState,
 	{
-		rotatingPointsFrame = null,
+		selectionPolyRotation = null,
 		isVertexDragging = false,
 		selection = { objectIds: ["poly"], part: null },
 	}: {
-		rotatingPointsFrame?: TransformedFrame | null;
+		selectionPolyRotation?: CanvasControllerState["selectionPolyRotation"];
 		isVertexDragging?: boolean;
 		selection?: CanvasSelection;
 	} = {},
@@ -75,8 +76,8 @@ const renderLayer = (
 			selection={selection}
 			objects={{ poly: object }}
 			isTextEditing={false}
-			selectionDragKind={rotatingPointsFrame ? "transform" : null}
-			rotatingPointsFrame={rotatingPointsFrame}
+			selectionDragKind={null}
+			selectionPolyRotation={selectionPolyRotation}
 			isVertexDragging={isVertexDragging}
 		/>,
 	);
@@ -153,14 +154,34 @@ describe("TransformControlsLayer: a single polygon or polyline", () => {
 		expect(layerKnob.y).toBeCloseTo(expectedKnob.y, 0);
 	});
 
-	it("puts the knob on the turned frame while the shape is being rotated", () => {
-		const rotatingFrame = { ...BOUNDING_FRAME, rotation: 90 };
+	it("puts the knob on the frame turned by the selection's poly rotation", () => {
+		// Turned a quarter, the triangle's 100x50 box is 50 wide and 100 high
+		const turnedFrame: TransformedFrame = {
+			...BOUNDING_FRAME,
+			width: 50,
+			height: 100,
+			rotation: 90,
+		};
 		const layerKnob = knobPosition(
-			renderLayer(polygon, { rotatingPointsFrame: rotatingFrame }),
+			renderLayer(polygon, {
+				selectionPolyRotation: { objectId: "poly", rotation: 90 },
+			}),
+		);
+		const expectedKnob = knobPositionFor(turnedFrame);
+
+		expect(layerKnob.x).toBeCloseTo(expectedKnob.x, 9);
+		expect(layerKnob.y).toBeCloseTo(expectedKnob.y, 9);
+		expect(layerKnob).not.toEqual(knobPositionFor(BOUNDING_FRAME));
+	});
+
+	it("ignores a poly rotation naming another object", () => {
+		const layerKnob = knobPosition(
+			renderLayer(polygon, {
+				selectionPolyRotation: { objectId: "other", rotation: 90 },
+			}),
 		);
 
-		expect(layerKnob).toEqual(knobPositionFor(rotatingFrame));
-		expect(layerKnob).not.toEqual(knobPositionFor(BOUNDING_FRAME));
+		expect(layerKnob).toEqual(knobPositionFor(BOUNDING_FRAME));
 	});
 
 	it("keeps the knob while a vertex is picked", () => {
