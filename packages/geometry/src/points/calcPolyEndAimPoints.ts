@@ -1,38 +1,11 @@
-import { calcCubicBezierArcLengths } from "./calcCubicBezierArcLengths";
-import { calcCubicBezierTAtArcLength } from "./calcCubicBezierTAtArcLength";
-import { calcCubicBezierTAtArcLengthFromEnd } from "./calcCubicBezierTAtArcLengthFromEnd";
+import { calcCubicBezierPointAtArcLength } from "./calcCubicBezierPointAtArcLength";
+import { calcCubicBezierPointAtArcLengthFromEnd } from "./calcCubicBezierPointAtArcLengthFromEnd";
 import { calcPolyEndTangentPoints } from "./calcPolyEndTangentPoints";
-import { sliceCubicBezier, type CubicBezier } from "./sliceCubicBezier";
 import { POLY_CURVED_END_LENGTH_STEPS } from "../constants/POLY_CURVED_END_LENGTH_STEPS";
 import { calcPolySegmentBezier } from "../geometry/calcPolySegmentBezier";
 import { isCurvedPolySegment } from "../geometry/isCurvedPolySegment";
 import type { Point } from "../types/Point";
 import type { PolyVertex } from "../types/PolyVertex";
-
-/**
- * The point `distance` along `curve` from one of its ends: from `p0` where
- * `fromEnd` is false, from `p3` where it is true, the other end where the curve
- * is no longer than that. The end side's t is read from the start
- * (calcCubicBezierTAtArcLengthFromEnd), as a cut made this far from the end is.
- */
-const calcPointAlongCurveFromEnd = (
-	curve: CubicBezier,
-	distance: number,
-	fromEnd: boolean,
-): Point => {
-	const { lengths, total } = calcCubicBezierArcLengths(
-		curve,
-		POLY_CURVED_END_LENGTH_STEPS,
-	);
-	if (distance >= total) {
-		const otherEnd = fromEnd ? curve.p0 : curve.p3;
-		return { x: otherEnd.x, y: otherEnd.y };
-	}
-	const t = fromEnd
-		? calcCubicBezierTAtArcLengthFromEnd(lengths, distance)
-		: calcCubicBezierTAtArcLength(lengths, distance);
-	return sliceCubicBezier(curve, t, t).p0;
-};
 
 /** Whether `point` lies on `end`, coordinate for coordinate. */
 const liesOn = (point: Point, end: Point): boolean =>
@@ -51,7 +24,7 @@ const liesOn = (point: Point, end: Point): boolean =>
  * (calcPolyEndTangentPoints) instead.
  *
  * The length is measured over POLY_CURVED_END_LENGTH_STEPS equal steps of t
- * (calcCubicBezierArcLengths), the found t evaluated on the curve itself.
+ * (calcCubicBezierPointAtArcLength and its FromEnd counterpart).
  *
  * @param vertices - The line's vertices in drawing order, in world coordinates;
  *   only the first two and the last two are read
@@ -83,10 +56,10 @@ export const calcPolyEndAimPoints = (
 	const secondToLast = vertices[count - 2];
 	let start = tangentPoints.start;
 	if (startDistance > 0 && isCurvedPolySegment(first, second)) {
-		const aimPoint = calcPointAlongCurveFromEnd(
+		const aimPoint = calcCubicBezierPointAtArcLength(
 			calcPolySegmentBezier(first, second),
 			startDistance,
-			false,
+			POLY_CURVED_END_LENGTH_STEPS,
 		);
 		if (!liesOn(aimPoint, first)) {
 			start = aimPoint;
@@ -94,10 +67,10 @@ export const calcPolyEndAimPoints = (
 	}
 	let end = tangentPoints.end;
 	if (endDistance > 0 && isCurvedPolySegment(secondToLast, last)) {
-		const aimPoint = calcPointAlongCurveFromEnd(
+		const aimPoint = calcCubicBezierPointAtArcLengthFromEnd(
 			calcPolySegmentBezier(secondToLast, last),
 			endDistance,
-			true,
+			POLY_CURVED_END_LENGTH_STEPS,
 		);
 		if (!liesOn(aimPoint, last)) {
 			end = aimPoint;

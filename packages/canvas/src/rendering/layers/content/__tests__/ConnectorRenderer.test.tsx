@@ -296,6 +296,20 @@ describe("ConnectorRenderer curved", () => {
 				return { x, y };
 			});
 
+	/** Where the drawn curve stops: the last coordinate pair of its path. */
+	const lineEndOf = (container: HTMLElement): Point => {
+		const coordinates = (
+			container.querySelector("path:not([data-kind])")?.getAttribute("d") ?? ""
+		)
+			.split(/[ ,]/)
+			.filter((token) => token !== "" && !/[A-Z]/.test(token))
+			.map(Number);
+		return {
+			x: coordinates[coordinates.length - 2],
+			y: coordinates[coordinates.length - 1],
+		};
+	};
+
 	it("draws the line as cubic Béziers through the vertex, the hit area following the curve", () => {
 		const container = renderConnector(
 			connectorWith({ ...arched, endArrow: "None" }),
@@ -314,21 +328,44 @@ describe("ConnectorRenderer curved", () => {
 		const container = renderConnector(
 			connectorWith({ ...arched, endArrow: "HollowTriangle" }),
 		);
-		const coordinates = (
-			container.querySelector("path:not([data-kind])")?.getAttribute("d") ?? ""
-		)
-			.split(/[ ,]/)
-			.filter((token) => token !== "" && !/[A-Z]/.test(token))
-			.map(Number);
-		const end = {
-			x: coordinates[coordinates.length - 2],
-			y: coordinates[coordinates.length - 1],
-		};
+		const end = lineEndOf(container);
 		const gap = Math.hypot(end.x - 100, end.y);
 		// The cut lies ARROW_SIZE × 2 along the curve, so no further in a straight line; the
 		// length is measured on the curve flattened, which runs a little short of it.
 		expect(gap).toBeGreaterThan(ARROW_SIZE);
 		expect(gap).toBeLessThanOrEqual(ARROW_SIZE * 2 * 1.01);
+	});
+
+	it("aims a head from the point its length back along the curve, not along the tangent at its tip", () => {
+		// The curve drops to (90,40) and turns tightly up into the free end at (100,0).
+		const hooked = {
+			points: [{ x: 90, y: 40 }],
+			routing: "curved" as const,
+			strokeWidth: 4,
+		};
+		const container = renderConnector(
+			connectorWith({ ...hooked, endArrow: "FilledTriangle" }),
+		);
+		const head = container.querySelector('polygon[data-kind="connector"]');
+		const [a, b] = (
+			/matrix\(([^)]+)\)/.exec(head?.getAttribute("transform") ?? "")?.[1] ?? ""
+		)
+			.split(",")
+			.map(Number);
+		const headRadians = Math.atan2(b, a);
+		const hitAreaPoints = hitAreaPointsOf(container);
+		const tip = hitAreaPoints[hitAreaPoints.length - 1];
+		const beforeTip = hitAreaPoints[hitAreaPoints.length - 2];
+		const tangentRadians = Math.atan2(tip.y - beforeTip.y, tip.x - beforeTip.x);
+		const lineEnd = lineEndOf(container);
+		const towardLineEndRadians = Math.atan2(
+			tip.y - lineEnd.y,
+			tip.x - lineEnd.x,
+		);
+		// The line stops at the head's base (FilledTriangle: inset = head length),
+		// which is where the head is aimed from.
+		expect(headRadians).toBeCloseTo(towardLineEndRadians, 6);
+		expect(Math.abs(headRadians - tangentRadians)).toBeGreaterThan(0.05);
 	});
 
 	it("places the label along the curve rather than along its vertices", () => {

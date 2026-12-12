@@ -4,8 +4,7 @@ import {
 	type PolyVertex,
 } from "@jiscribe/geometry";
 
-/** Consecutive points closer than this distance (px) are treated as identical and collapsed. */
-const COINCIDENT_EPSILON = 0.5;
+import { COINCIDENT_EPSILON } from "./coincidentEpsilon";
 
 /**
  * Returns a new point list with consecutive nearly-identical points collapsed.

@@ -82,7 +82,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `calcPolyEndTangentPoints` gives. `@jiscribe/doc`'s `calcArrowHeadRadians`
   takes an optional second argument, `headLengths` (`{ start, end }`, world
   units), and aims a curved end from that point when it is given; left out, both
-  ends aim along the tangent as before. The connector does not pass it.
+  ends aim along the tangent as before. `calcCubicBezierPointAtArcLength` and
+  `calcCubicBezierPointAtArcLengthFromEnd` give the point a distance along a
+  curve from its start and back from its end. `@jiscribe/doc`'s
+  `calcCurvedConnectorArrowHeadRadians` aims the heads of a curved connector
+  the same way, from its spans.
 
 ### Changed
 
@@ -143,6 +147,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 - **A connector's arrowheads show the line's cursor.** They showed `grab` though
   the connector as a whole cannot be dragged; they now show `pointer` like the
   line. A polyline's arrowheads keep `grab`.
+- **An arrowhead on a curved connector follows the curve into it.** The head
+  faced along the tangent at its tip while the line stopped short along the
+  curve, so where the curve turned tightly into an end (a vertex near the
+  target) the line met the head at its shoulder. The head now faces from the
+  point its own length back along the curve to its tip, as a head on a curved
+  polyline does.
 - **Letting go of the rotation knob or a resize handle where the drag started
   no longer adds an undo step.** A turn brought back to its starting angle, or
   a resize brought back to its starting frame (at the precision the document

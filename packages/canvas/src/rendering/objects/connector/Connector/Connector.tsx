@@ -1,6 +1,8 @@
 import type { ArrowType, StrokeDashType } from "@jiscribe/doc";
 import {
+	calcArrowHeadLength,
 	calcArrowHeadRadians,
+	calcCurvedConnectorArrowHeadRadians,
 	resolveArrowHeadPath,
 	calcArrowLineInset,
 	calcArrowLineEndWedge,
@@ -34,7 +36,8 @@ type ConnectorProps = {
 	id: string;
 	/**
 	 * The line drawn as a polyline, source first: the vertices, or a curve flattened when
-	 * `curveSpans` is given. At least 2 points. The hit area and the arrowheads' aim read it.
+	 * `curveSpans` is given. At least 2 points. The hit area reads it, and its ends are where the
+	 * arrowheads are drawn; their aim reads it too, after `curveSpans` where that is given.
 	 */
 	points: readonly Point[];
 	stroke?: string;
@@ -53,9 +56,10 @@ type ConnectorProps = {
 	/**
 	 * Draws the visible line as these cubic Béziers joined (a `<path>` of `C` commands), each
 	 * starting where the one before ends, cut back at the ends along the curve where an arrowhead
-	 * needs it. `points` must then be the same curve flattened, since everything but the visible
-	 * line still reads `points`. Omitted draws the line through `points`; given, it wins over
-	 * `roundedCorners`.
+	 * needs it, and aims each arrowhead along the stretch of curve it covers
+	 * (calcCurvedConnectorArrowHeadRadians). `points` must then be the same curve flattened, since
+	 * everything else still reads `points`. Omitted draws the line through `points`; given, it wins
+	 * over `roundedCorners`.
 	 */
 	curveSpans?: readonly CubicBezier[];
 	disablePointerEvents?: boolean;
@@ -110,7 +114,22 @@ const ConnectorComponent: React.FC<ConnectorProps> = ({
 		shapeStyle.arrowScale,
 	);
 
-	const { startRadians, endRadians } = calcArrowHeadRadians(polyPoints);
+	// A head on a curve faces from its base to its tip along the curve, not
+	// along the tangent at the tip alone.
+	const { startRadians, endRadians } = curveSpans
+		? calcCurvedConnectorArrowHeadRadians(polyPoints, curveSpans, {
+				start: calcArrowHeadLength(
+					startArrow,
+					resolvedStrokeWidth,
+					shapeStyle.arrowScale,
+				),
+				end: calcArrowHeadLength(
+					endArrow,
+					resolvedStrokeWidth,
+					shapeStyle.arrowScale,
+				),
+			})
+		: calcArrowHeadRadians(polyPoints);
 	const linePaint = {
 		strokeColor,
 		strokeAlpha: shapeStyle.strokeOpacity,
