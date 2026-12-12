@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+	isFullWidthToolbarShown,
 	isPropertyPanelShown,
+	isStencilBarShown,
 	isStencilLibraryPanelShown,
 	resolveSidebarsState,
 	seedChromeSidebars,
@@ -66,8 +68,13 @@ describe("sidebarsState", () => {
 });
 
 describe("isStencilLibraryPanelShown / isPropertyPanelShown", () => {
-	const chrome = (isChromeExpanded: boolean, isOpen: boolean) => ({
+	const chrome = (
+		isChromeExpanded: boolean,
+		isOpen: boolean,
+		previewOwner: "host" | "toggle" | null = null,
+	) => ({
 		isChromeExpanded,
+		previewOwner,
 		stencilLibraryPanel: { isOpen, collapsedSectionIds: [] },
 		propertyPanel: { isOpen, collapsedSectionIds: [] },
 	});
@@ -86,6 +93,36 @@ describe("isStencilLibraryPanelShown / isPropertyPanelShown", () => {
 			expect(isPropertyPanelShown(chrome(isChromeExpanded, isOpen))).toBe(
 				expected,
 			);
+		},
+	);
+
+	it.each(["host", "toggle"] as const)(
+		"hides an open sidebar of the expanded chrome in %s preview",
+		(previewOwner) => {
+			expect(isStencilLibraryPanelShown(chrome(true, true, previewOwner))).toBe(
+				false,
+			);
+			expect(isPropertyPanelShown(chrome(true, true, previewOwner))).toBe(
+				false,
+			);
+		},
+	);
+});
+
+describe("isFullWidthToolbarShown / isStencilBarShown", () => {
+	it.each([
+		[true, null, true, false],
+		[false, null, false, true],
+		[true, "toggle", false, false],
+		[false, "toggle", false, false],
+		[true, "host", false, false],
+		[false, "host", false, false],
+	] as const)(
+		"expanded %s, preview owner %s → full-width bar %s, stencil bar %s",
+		(isChromeExpanded, previewOwner, isFullWidth, isStencilBar) => {
+			const chromeState = { isChromeExpanded, previewOwner };
+			expect(isFullWidthToolbarShown(chromeState)).toBe(isFullWidth);
+			expect(isStencilBarShown(chromeState)).toBe(isStencilBar);
 		},
 	);
 });

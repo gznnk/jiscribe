@@ -36,6 +36,7 @@ const makeState = (
 		viewport: { minX: 0, minY: 0, width: 800, height: 600, zoom: 1 },
 		commitVersion: 0,
 		drag: null,
+		previewOwner: null,
 		...overrides,
 	}) as unknown as CanvasControllerState;
 
@@ -898,5 +899,92 @@ describe("CanvasEventHandler", () => {
 			registries,
 		);
 		expect(nextState.isOtherShapesPopoverOpen).toBe(false);
+	});
+
+	describe("in preview", () => {
+		/** Previewing with nothing selected or open, as enterPreview leaves it. */
+		const makePreviewState = (
+			overrides: Partial<CanvasControllerState> = {},
+		): CanvasControllerState =>
+			makeState({
+				previewOwner: "toggle",
+				mode: { kind: "normal" },
+				selection: selectionOf([]),
+				...overrides,
+			} as Partial<CanvasControllerState>);
+
+		/** The inert drag handleGesture opens on every dragStart. */
+		const inertDrag = (state: CanvasControllerState) =>
+			({
+				kind: "inert",
+				startSnapshot: { viewport: state.viewport },
+				snapFeedback: null,
+				axisLockFeedback: null,
+				edgeScrollEnabled: false,
+			}) as unknown as CanvasControllerState["drag"];
+
+		it("still scrolls and zooms", () => {
+			const state = makePreviewState();
+			const scrolled = CanvasEventHandler.handle(
+				state,
+				makeEvent({ type: "scroll", scrollDelta: { deltaX: 10, deltaY: 0 } }),
+				registries,
+			);
+			const zoomed = CanvasEventHandler.handle(
+				state,
+				makeEvent({ type: "zoom", zoomScale: 2, last: { x: 0, y: 0 } }),
+				registries,
+			);
+			expect(scrolled.viewport.minX).toBe(10);
+			expect(zoomed.viewport.zoom).toBe(2);
+		});
+
+		it("pans a left drag instead of opening a marquee", () => {
+			const state = makePreviewState();
+			const started = CanvasEventHandler.handle(
+				{ ...state, drag: inertDrag(state) },
+				makeEvent({ type: "dragStart", clientDelta: { x: 20, y: 0 } }),
+				registries,
+			);
+			expect(started.drag?.kind).toBe("pan");
+			expect(started.viewport.minX).toBe(-20);
+
+			const dragged = CanvasEventHandler.handle(
+				started,
+				makeEvent({ type: "drag", clientDelta: { x: 50, y: 10 } }),
+				registries,
+			);
+			expect(dragged.viewport.minX).toBe(-50);
+			expect(dragged.viewport.minY).toBe(-10);
+		});
+
+		it("does not pan the frames of a drag it did not claim", () => {
+			const state = makePreviewState();
+			const nextState = CanvasEventHandler.handle(
+				state,
+				makeEvent({ type: "drag", clientDelta: { x: 50, y: 10 } }),
+				registries,
+			);
+			expect(nextState).toBe(state);
+		});
+
+		it.each([
+			["a left press", { type: "pressed", button: 0 }],
+			["a left click", { type: "click", button: 0 }],
+			["a double click", { type: "doubleClick", button: 0 }],
+			["a right click", { type: "click", button: 2 }],
+			["a long press", { type: "longPress", button: 0, pointerType: "touch" }],
+		])("changes nothing on %s", (_label, eventOverrides) => {
+			const state = makePreviewState({ stencilLibraryOpenCategory: null });
+			const nextState = CanvasEventHandler.handle(
+				state,
+				makeEvent({
+					...eventOverrides,
+					clientLast: { x: 5, y: 5 },
+				}),
+				registries,
+			);
+			expect(nextState).toBe(state);
+		});
 	});
 });

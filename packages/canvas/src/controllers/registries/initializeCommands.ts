@@ -44,6 +44,7 @@ import { StartTextEditCommand } from "../commands/text/StartTextEditCommand";
 import { toggleTextFormatCommands } from "../commands/text/ToggleTextFormatCommands";
 import { ResetZoomCommand } from "../commands/view/ResetZoomCommand";
 import { ShortcutHelpCommand } from "../commands/view/ShortcutHelpCommand";
+import { TogglePreviewCommand } from "../commands/view/TogglePreviewCommand";
 import { TogglePropertyPanelCommand } from "../commands/view/TogglePropertyPanelCommand";
 import { ToggleSidebarsCommand } from "../commands/view/ToggleSidebarsCommand";
 import { ToggleStencilLibraryCommand } from "../commands/view/ToggleStencilLibraryCommand";
@@ -115,6 +116,7 @@ export const ALL_COMMANDS: Command[] = [
 	ToggleStencilLibraryCommand,
 	TogglePropertyPanelCommand,
 	ToggleSidebarsCommand,
+	TogglePreviewCommand,
 	// Export command (opens the dialog; the export itself runs via callback)
 	ExportCommand,
 ];

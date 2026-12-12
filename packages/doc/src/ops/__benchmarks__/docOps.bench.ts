@@ -1,13 +1,13 @@
 import { bench, describe } from "vitest";
 
+import type { EndpointRef } from "../../model/objects/types/EndpointRef";
+import type { UpdateConnectorEntry } from "../connectors";
+import type { AddObjectEntry } from "../create";
 import { createDocOps } from "../createDocOps";
 import {
 	buildConnectedDoc,
 	buildConnectManyEntries,
 } from "./support/buildConnectedDoc";
-import type { EndpointRef } from "../../model/objects/types/EndpointRef";
-import type { UpdateConnectorEntry } from "../connectors";
-import type { AddObjectEntry } from "../create";
 
 const docOps = createDocOps();
 

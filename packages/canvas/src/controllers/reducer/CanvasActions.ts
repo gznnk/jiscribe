@@ -108,7 +108,8 @@ export type SetViewportAction = {
 /**
  * Set selection action - replaces the selection with the given ids (an empty
  * list clears it). Dispatched by the imperative `ref.current.selection.select`
- * (useSelectionHandle) so a host can select programmatically.
+ * (useSelectionHandle) so a host can select programmatically. Ignored in
+ * preview.
  */
 export type SetSelectionAction = {
 	type: "SET_SELECTION";
@@ -142,7 +143,8 @@ export type RunPendingCommandAction = {
  * lands on, so repeating it would do that work once per entry when only the
  * last one is ever seen. This lands on the target directly and moves the
  * entries it passed over to the redo stack in one go, leaving exactly the
- * stacks the repeated undos would have.
+ * stacks the repeated undos would have. Ignored in preview, like the undo
+ * command.
  */
 export type RevertHistoryAction = {
 	type: "REVERT_HISTORY";

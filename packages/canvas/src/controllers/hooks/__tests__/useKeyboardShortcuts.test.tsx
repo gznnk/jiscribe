@@ -380,4 +380,96 @@ describe("useKeyboardShortcuts", () => {
 		expect(pressCtrl("KeyQ")).toBe(false);
 		expect(processPendingGestures).not.toHaveBeenCalled();
 	});
+
+	describe("in preview", () => {
+		const previewCanvasState: CanvasControllerState = {
+			...initialCanvasState,
+			previewOwner: "toggle",
+		};
+
+		it("swallows a key a non-view command would take, without running it", () => {
+			const { dispatch, pressCtrl } = mountShortcuts(
+				createTestRegistries(),
+				{},
+				undefined,
+				previewCanvasState,
+			);
+
+			expect(pressCtrl("KeyA")).toBe(true);
+			expect(dispatch).not.toHaveBeenCalled();
+		});
+
+		it("swallows a callback-executed command's key without calling it", () => {
+			const undo = vi.fn();
+			const paste = vi.fn();
+			const { dispatch, pressCtrl } = mountShortcuts(
+				createTestRegistries(),
+				{ undo, paste },
+				undefined,
+				previewCanvasState,
+			);
+
+			expect(pressCtrl("KeyZ")).toBe(true);
+			expect(pressCtrl("KeyV")).toBe(true);
+			expect(undo).not.toHaveBeenCalled();
+			expect(paste).not.toHaveBeenCalled();
+			expect(dispatch).not.toHaveBeenCalled();
+		});
+
+		it("still runs a view command", () => {
+			const { dispatch, pressCtrl } = mountShortcuts(
+				createTestRegistries(),
+				{},
+				undefined,
+				previewCanvasState,
+			);
+
+			expect(pressCtrl("Equal")).toBe(true);
+			expect(dispatch).toHaveBeenCalledWith({
+				type: "COMMAND",
+				commandId: "zoomIn",
+			});
+		});
+
+		it("runs a view command sharing the key of a non-view one offered ahead of it", () => {
+			const registries = createTestRegistries();
+			registries.command.register(
+				{
+					id: "plugin.zoomKeyEdit",
+					label: "Edit on the zoom key",
+					category: "edit",
+					shortcuts: { default: [{ code: "Equal", ctrl: true }] },
+					canExecute: () => true,
+					execute: (state) => state,
+				},
+				"contributed",
+			);
+			const { dispatch, pressCtrl } = mountShortcuts(
+				registries,
+				{},
+				undefined,
+				previewCanvasState,
+			);
+
+			expect(pressCtrl("Equal")).toBe(true);
+			expect(dispatch).toHaveBeenCalledWith({
+				type: "COMMAND",
+				commandId: "zoomIn",
+			});
+			expect(dispatch).toHaveBeenCalledTimes(1);
+		});
+
+		it("leaves a key no command would take while editing to the browser", () => {
+			// Nothing to undo: the same key is left to the browser while editing.
+			const { dispatch, pressCtrl } = mountShortcuts(
+				createTestRegistries(),
+				{},
+				undefined,
+				previewCanvasState,
+			);
+
+			expect(pressCtrl("KeyZ")).toBe(false);
+			expect(dispatch).not.toHaveBeenCalled();
+		});
+	});
 });

@@ -16,6 +16,7 @@ const makeState = (
 ): CanvasControllerState =>
 	({
 		isChromeExpanded: true,
+		previewOwner: null,
 		mode: { kind: "normal" },
 		propertyPanel: { isOpen: true, collapsedSectionIds: [] },
 		stencilLibraryOpenCategory: "flowchart",

@@ -108,9 +108,10 @@ export const restoreHistorySnapshot = (
 		historyCoalesce: { recorded: null, pending: null }, // History navigation is a coalescing boundary
 		internalClipboard: state.internalClipboard,
 		activeModal: state.activeModal, // History navigation must not close an open modal
-		// The chrome is not part of the document being swapped: its form and both
-		// sidebars stay as the user left them.
+		// The chrome is not part of the document being swapped: its form, both
+		// sidebars and preview stay as the user left them.
 		isChromeExpanded: state.isChromeExpanded,
+		previewOwner: state.previewOwner,
 		stencilLibraryPanel: state.stencilLibraryPanel,
 		propertyPanel: state.propertyPanel,
 		history,

@@ -64,8 +64,8 @@ export type Command = {
 	busyLabel?: string | LocaleMessages<string>;
 	/**
 	 * Category of the command. Only a `"view"` command runs while a drag is under
-	 * way; any other, or one without a category, is refused until the drag ends
-	 * (see handleCommand).
+	 * way or the canvas is in preview; any other, or one without a category, is
+	 * refused until the drag or the preview ends (see handleCommand).
 	 */
 	category?: "edit" | "view" | "arrange" | "selection";
 

@@ -802,6 +802,17 @@ export type CanvasControllerState = CanvasState & {
 	isChromeExpanded: boolean;
 
 	/**
+	 * Who put the canvas into preview, the view-only state where a press pans and
+	 * nothing else is edited or selected (see `isPreviewing`): `"host"` for the
+	 * `viewOnly` prop, which no control on the canvas can leave; `"toggle"` for
+	 * the `togglePreview` command; null while editing. Neither entering nor
+	 * leaving touches `isChromeExpanded` or the panels, so the chrome comes back
+	 * in the form it was left in. Not persisted and not part of resetUiState: a
+	 * doc swap leaves it as it is.
+	 */
+	previewOwner: "host" | "toggle" | null;
+
+	/**
 	 * The shape library sidebar (StencilLibraryPanel). Editor chrome rather than
 	 * part of the document: canvas presses, Escape, selection changes and a doc
 	 * swap (resetUiState / restoreHistorySnapshot) all leave it as it is. Written

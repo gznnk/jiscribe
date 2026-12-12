@@ -21,6 +21,7 @@ import { calcSnapCandidates } from "./utils/snap/calcSnapCandidates";
 import { ZOOM } from "../../utils/camera/zoom";
 import { buildSelectedIdsWithDescendants } from "../../utils/tree/buildSelectedIdsWithDescendants";
 import { createInertDrag } from "../../utils/uiState/createInertDrag";
+import { isPreviewPanTarget } from "../../utils/uiState/previewState";
 import type { CanvasEvent, EventType } from "../registry/GestureHandlerTypes";
 
 /**
@@ -56,6 +57,7 @@ const EVENT_CLOSE_OUT_TYPES: readonly EventType[] = [
  *
  * Routing uses the canvas's own gesture handler registry, passed in via
  * `registries` (populated when its bundle is built by `createCanvasRegistries`).
+ * In preview every event not on a menu is routed to the canvas background.
  */
 export const handleGesture = (
 	state: CanvasControllerState,
@@ -108,6 +110,18 @@ export const handleGesture = (
 		canvasEvent = gesture as CanvasEvent;
 	}
 	canvasEvent = { ...canvasEvent, gestureHandling };
+	// In preview a press anywhere but on a menu pans, so it is routed as one on
+	// the background whatever it landed on. A menu keeps its own handler: the one
+	// mounted in preview is the pill holding the exit.
+	if (isPreviewPanTarget(state, canvasEvent.targetKind)) {
+		canvasEvent = {
+			...canvasEvent,
+			targetKind: "canvas",
+			targetId: "canvas",
+			targetPart: undefined,
+			targetAction: undefined,
+		};
+	}
 
 	// Open the drag on event start
 	if (EVENT_START_TYPES.includes(canvasEvent.type)) {

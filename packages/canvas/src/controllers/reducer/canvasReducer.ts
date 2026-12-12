@@ -49,6 +49,7 @@ import { isSameCamera } from "../utils/camera/isSameCamera";
 import { closeStencilPopups } from "../utils/uiState/closeStencilPopups";
 import { createInertDrag } from "../utils/uiState/createInertDrag";
 import { NORMAL_MODE } from "../utils/uiState/normalMode";
+import { isPreviewing } from "../utils/uiState/previewState";
 import { readTextEditDraft } from "../utils/uiState/readTextEditDraft";
 import { resetUiState } from "../utils/uiState/resetUiState";
 
@@ -126,6 +127,10 @@ export const createCanvasReducer =
 			}
 
 			case "REVERT_HISTORY": {
+				// Preview edits nothing, the host's handle included.
+				if (isPreviewing(state)) {
+					return state;
+				}
 				const { past, present, future } = state.history;
 				// By source: an entry leaving present is replaced by a copy without its
 				// Doc cache, so the source is what stays the same (see DocSnapshot).
@@ -215,6 +220,10 @@ export const createCanvasReducer =
 			}
 
 			case "SET_SELECTION": {
+				// Preview selects nothing, the host's handle included.
+				if (isPreviewing(state)) {
+					return state;
+				}
 				// Resolved against the state as it stands: a commit rewrites one
 				// object's text, never which ids the canvas holds, so what the request
 				// resolves to is the same before and after one.

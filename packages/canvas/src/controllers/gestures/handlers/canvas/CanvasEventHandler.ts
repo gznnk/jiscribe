@@ -3,6 +3,7 @@ import { roundToDecimal } from "@jiscribe/geometry";
 
 import { calcPannedViewport } from "./utils/calcPannedViewport";
 import { collectIdsInArea } from "./utils/collectIdsInArea";
+import { handlePreviewGesture } from "./utils/handlePreviewGesture";
 import { selectContextMenuTarget } from "./utils/selectContextMenuTarget";
 import type { SnapFeedback } from "../../../CanvasTypes";
 import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
@@ -16,6 +17,7 @@ import {
 } from "../../../utils/uiState/closeStencilPopups";
 import { EMPTY_SELECTION } from "../../../utils/uiState/emptySelection";
 import { NORMAL_MODE } from "../../../utils/uiState/normalMode";
+import { isPreviewing } from "../../../utils/uiState/previewState";
 import type { GestureHandler } from "../../registry/GestureHandlerTypes";
 import { claimDrag } from "../../utils/claimDrag";
 import { autoSelectParentGroups } from "../utils/autoSelectParentGroups";
@@ -37,7 +39,9 @@ import { writeDragFeedback } from "../utils/writeDragFeedback";
  * and controls. Middle button pans only; right button pans and opens the
  * context menu — selecting the shape it landed on first, so the menu acts on
  * what was pointed at (selectContextMenuTarget). On touch, a one-finger
- * background drag pans as well (area selection stays mouse-only for now).
+ * background drag pans as well (area selection stays mouse-only for now). In
+ * preview a drag with any button pans and nothing else is done
+ * (handlePreviewGesture).
  */
 export const CanvasEventHandler: GestureHandler = {
 	supports(event): boolean {
@@ -101,6 +105,11 @@ export const CanvasEventHandler: GestureHandler = {
 					),
 				},
 			};
+		}
+
+		// Preview takes every other event: only a pan or a zoom happens there.
+		if (isPreviewing(state)) {
+			return handlePreviewGesture(state, event);
 		}
 
 		// Commit text editing if active (into the drag's snapshot on a dragStart,

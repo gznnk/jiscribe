@@ -1,12 +1,6 @@
 import type { Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
-import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
-import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
-import { roundDocCoordinate } from "../../rules/rounding/roundDocNumbers";
-import { presetDefinitionsWithColumn } from "../../rules/tree/__tests__/support/columnDefinition";
-import { createDocOps } from "../createDocOps";
-import { DocOperationError } from "../errors";
 import {
 	docOps,
 	emptyDoc,
@@ -15,6 +9,12 @@ import {
 	twoConnectedRects,
 	unknownObjectFields,
 } from "./support/docFixtures";
+import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
+import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
+import { roundDocCoordinate } from "../../rules/rounding/roundDocNumbers";
+import { presetDefinitionsWithColumn } from "../../rules/tree/__tests__/support/columnDefinition";
+import { createDocOps } from "../createDocOps";
+import { DocOperationError } from "../errors";
 
 describe("setRotation", () => {
 	it("turns the types that have a rotation and skips the ones that do not", () => {

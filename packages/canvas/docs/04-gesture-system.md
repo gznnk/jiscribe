@@ -57,12 +57,14 @@ Key points:
   the same `determineClickSelection` the left click uses, so the menu acts on what was
   pointed at; a target already in the selection keeps the whole selection, and the
   background changes nothing (`selectContextMenuTarget`).
-- **Inertial scrolling**: A middle-/right-button pan released while still moving leaves a fling behind. The
+- **Inertial scrolling**: A middle-/right-button pan (and in preview a mouse or pen primary-button pan) released while still moving leaves a fling behind. The
   recognizer records raw pointer samples in `enqueue` (`feed` sees at most one move per frame, too coarse
   to measure a flick), estimates the release velocity over `FLING_VELOCITY_WINDOW_MS` (`calcFlingVelocity`),
   and then emits one `inertialScroll` per frame from its own RAF until the exponentially decayed speed
   falls below `FLING_STOP_SPEED`. Which drags fling is the consumer's knowledge, injected as
-  `shouldFlingFromDrag` (middle/right buttons) the way `shouldPinchFromDrag` is. A pointer coming to rest
+  `shouldFlingFromDrag` (middle/right buttons, and in preview a mouse or pen primary-button drag not
+  started on a menu; `isFlingablePanDrag`) the way `shouldPinchFromDrag` is; both are given only facts the
+  press fixed (the button, the pointer type, the `targetKind`). A pointer coming to rest
   before it lifts (`FLING_RELEASE_IDLE_MS`) means "stop here", and any new pointerdown or wheel stops a
   fling in progress at once.
   However it ends, the fling closes with a single `inertialScrollEnd` (every exit routes through
@@ -87,6 +89,16 @@ and passes it to the target handler via `gestureHandlerRegistry`. Each handler u
 determine whether it should process the event. The registry holds exactly one handler per
 `targetKind` (`controllers/registries/initializeGestureHandlerRegistry.ts`); where a kind needs finer splitting (by `targetId`, `data-action` / `data-part`, or event type), that
 handler is a router delegating to sub-handlers inside its own folder.
+
+In preview (`previewOwner !== null`: view-only, where only panning and zooming happen), `handleGesture`
+rewrites every event whose `targetKind` is not `"menu"` into one on the background (`targetKind: "canvas"`,
+no `targetPart` / `targetAction`) before routing it. A press on a shape or a control arrives as a press on the
+background, so the per-target handlers never need to know about preview. Menus still reach their own handler
+(the one on screen in preview is the pill holding the exit). `CanvasEventHandler` branches into preview right
+after its `zoom` / `scroll` handling (`handlePreviewGesture`): a drag with any button pans, and nothing else
+(press, click, doubleClick, longPress) does anything — no selection, no context menu, no text-edit commit.
+Which drags count as a pan that a second touch may turn into a pinch (`isViewportPanDrag`), and which view
+scrolls the wall limits (`limitViewScroll`), follow the same rule: in preview every drag not on a menu is a pan.
 
 | Handler group | Target                                                                                                              | Main files                                                                                                                                                                                       |
 | ------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

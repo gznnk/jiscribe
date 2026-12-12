@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 
 import type { CanvasGestureHandling } from "../CanvasGestureHandling";
 import type { CanvasControllerState } from "../CanvasTypes";
+import { isFlingablePanDrag } from "../gestures/handlers/canvas/utils/isFlingablePanDrag";
 import { isViewportPanDrag } from "../gestures/handlers/canvas/utils/isViewportPanDrag";
 import { GestureRecognizer } from "../gestures/recognizer/GestureRecognizer";
 import type {
@@ -100,10 +101,15 @@ export const useGestureRecognizer = ({
 			// recognizer passes only the target kind.
 			shouldPinchFromDrag: (targetKind) =>
 				isViewportPanDrag(targetKind, canvasStateRef.current),
-			// A released middle-/right-button pan leaves a fling behind instead of
-			// stopping dead: those are exactly the drags CanvasEventHandler pans with, wherever
-			// they land. The same test excludes touch pans, which arrive as button 0.
-			shouldFlingFromDrag: (button) => button === 1 || button === 2,
+			// A released pan leaves a fling behind instead of stopping dead, read
+			// through the same ref as the pinch policy.
+			shouldFlingFromDrag: (button, pointerType, targetKind) =>
+				isFlingablePanDrag(
+					button,
+					pointerType,
+					targetKind,
+					canvasStateRef.current,
+				),
 			// Commit each frame's gestures before that frame paints; on React 19's
 			// default lane the commit would land after the paint, one frame late.
 			// Heavy documents fall back to the default lane to keep the frame rate.

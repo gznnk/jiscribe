@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import type { CanvasControllerState } from "../CanvasTypes";
 import type { CanvasAction } from "../reducer/CanvasActions";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
+import { isPreviewing } from "../utils/uiState/previewState";
 
 export type UseKeyboardShortcutsParams = {
 	/**
@@ -20,6 +21,7 @@ export type UseKeyboardShortcutsParams = {
 	 * A matched command with an entry here is delegated without checking
 	 * canExecute (availability is decided by the callback owner — e.g. undo/redo
 	 * by an external host such as VSCode, paste by the async clipboard read).
+	 * In preview a non-view one is not called; its key is swallowed instead.
 	 */
 	callbacks?: Partial<Record<string, () => void>>;
 	/**
@@ -123,21 +125,39 @@ export const useKeyboardShortcuts = ({
 			// canExecute (see callbacks JSDoc), any other only when it can execute.
 			// Checked in that one order so a contributed command sharing paste's key
 			// still claims it while its canExecute is true.
+			//
+			// In preview only a view command runs. Any other still claims the key
+			// it would take while editing and swallows it without running, so
+			// Ctrl+A does not select the page's text nor Ctrl+Z reach the browser;
+			// a view command sharing the key runs ahead of it.
 			const callbacks = callbacksRef.current;
+			const isPreviewingNow = isPreviewing(canvasStateRef.current);
+			let isSwallowed = false;
 			for (const command of matched) {
 				const callback = callbacks?.[command.id];
+				const isClaimed =
+					callback !== undefined ||
+					command.canExecute(canvasStateRef.current, registries);
+				if (!isClaimed) {
+					continue;
+				}
+				if (isPreviewingNow && command.category !== "view") {
+					isSwallowed = true;
+					continue;
+				}
+				event.preventDefault();
+				event.stopPropagation();
 				if (callback) {
-					event.preventDefault();
-					event.stopPropagation();
 					callback();
-					return;
-				}
-				if (command.canExecute(canvasStateRef.current, registries)) {
-					event.preventDefault();
-					event.stopPropagation();
+				} else {
 					dispatch({ type: "COMMAND", commandId: command.id });
-					return;
 				}
+				return;
+			}
+			if (isSwallowed) {
+				event.preventDefault();
+				event.stopPropagation();
+				return;
 			}
 			// A binding no matching command can execute right now is left to the
 			// browser, so Tab keeps moving focus (and arrows keep scrolling) while

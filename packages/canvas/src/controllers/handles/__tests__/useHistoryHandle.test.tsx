@@ -106,6 +106,19 @@ describe("useHistoryHandle", () => {
 		expect(dispatch).not.toHaveBeenCalled();
 	});
 
+	it("offers neither undo, redo nor revert in preview, as the commands refuse there", () => {
+		const { dispatch, handle } = mountHandle(
+			{ ...stateWithHistory(), previewOwner: "toggle" },
+			createTestRegistries(),
+		);
+		expect(handle.canUndo()).toBe(false);
+		expect(handle.canRedo()).toBe(false);
+		expect(handle.undo()).toBe(false);
+		expect(handle.redo()).toBe(false);
+		expect(handle.revertTo({ entry: olderEntry.source })).toBe(false);
+		expect(dispatch).not.toHaveBeenCalled();
+	});
+
 	it("refuses a redoable entry as a revert target, since only the past is reachable by undo", () => {
 		const { dispatch, handle } = mountHandle(
 			stateWithHistory(),

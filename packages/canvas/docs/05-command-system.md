@@ -41,8 +41,8 @@ a press from any entry then paints an indicator with that text before running it
 ### Key components
 
 - `CommandRegistry` (`commands/CommandRegistry.ts`) — one per canvas, reached as the registry bundle's `registries.command`; `get` looks a command up by ID and `findAllByShortcut` returns every command a key event matches, among others
-- `handleCommand` (`commands/handlers/handleCommand.ts`) — records a command declaring a `busyLabel` as pending, for `RUN_PENDING_COMMAND` to run once its indicator is painted, and hands any other to `executeCommand` (same file), which returns the state unchanged when the command it got has no `execute` or its `canExecute` is false, and calls `execute` otherwise
-- `useKeyboardShortcuts` (`hooks/`) — resolves keydown events via `findAllByShortcut` and dispatches the first match whose `canExecute` passes (plugin-contributed commands are offered the key before the built-ins), leaving the keystroke to the browser when none does (disabled while an input field is focused); a command whose execution is passed in `callbacks` is run through that instead
+- `handleCommand` (`commands/handlers/handleCommand.ts`) — records a command declaring a `busyLabel` as pending, for `RUN_PENDING_COMMAND` to run once its indicator is painted, and hands any other to `executeCommand` (same file), which returns the state unchanged when the command it got has no `execute` or `isCommandRunnable` refuses it (the category gate below, then `canExecute`), and calls `execute` otherwise
+- `useKeyboardShortcuts` (`hooks/`) — resolves keydown events via `findAllByShortcut` and dispatches the first match whose `canExecute` passes (plugin-contributed commands are offered the key before the built-ins), leaving the keystroke to the browser when none does (disabled while an input field is focused); a command whose execution is passed in `callbacks` is run through that instead. In preview a key a non-view command would take is swallowed without running it
 - `CommandUtils` — platform detection, `getPlatformShortcuts` / `formatShortcut` (`⌘A` ↔ `Ctrl+A`)
 - Registration is done all at once in `registries/` (`initializeCommands`)
 
@@ -54,6 +54,7 @@ A canvas registers those first and then each plugin's own (`CanvasPlugin.command
 `createCanvasRegistries` registers all of them by default, or only a subset when the configuration restricts the enabled commands — one list narrows both.
 
 `Command.category` is a classification used for grouping in the UI; the values it can take are in `CommandTypes.ts`.
+It also gates running: while a drag is under way and in preview, only a `"view"` command runs (`commands/utils/isCommandRunnable.ts`; a plugin's command with no category is stopped too).
 The directory structure is more fine-grained because it is the organizational unit at the implementation level.
 
 ## Undo / Redo (history)

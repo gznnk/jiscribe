@@ -2,6 +2,7 @@ import { type Dispatch, useMemo } from "react";
 
 import type { CanvasControllerState } from "../CanvasTypes";
 import { useCanvasStateMirror } from "./useCanvasStateMirror";
+import { isCommandRunnable } from "../commands/utils/isCommandRunnable";
 import type { CanvasAction } from "../reducer/CanvasActions";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
 
@@ -31,7 +32,7 @@ export type CanvasHistoryMark = {
  * coalesce, and a no-op edit records nothing).
  */
 export type CanvasHistoryHandle = {
-	/** Whether there is an entry to undo, and the canvas is in a state to accept it (no drag, no open text editor). */
+	/** Whether there is an entry to undo, and the canvas is in a state to accept it (no drag, no open text editor, not in preview). */
 	canUndo(): boolean;
 	/** Whether there is an entry to redo, under the same conditions as {@link canUndo}. */
 	canRedo(): boolean;
@@ -39,7 +40,7 @@ export type CanvasHistoryHandle = {
 	 * Undoes one entry.
 	 *
 	 * @returns Whether it was applied — false leaves the canvas untouched
-	 *   (nothing to undo, or a gesture / text edit in progress)
+	 *   (nothing to undo, a gesture / text edit in progress, or preview)
 	 */
 	undo(): boolean;
 	/** Redoes one entry, under the same conditions as {@link undo}. */
@@ -59,8 +60,9 @@ export type CanvasHistoryHandle = {
 	 *
 	 * @param mark - A mark from {@link mark} on this canvas
 	 * @returns Whether the document is now at the mark. False changes nothing at
-	 *   all — the mark was already undone past or has fallen off the stack, or a
-	 *   gesture / text edit is in progress. True with no movement means the
+	 *   all — the mark was already undone past or has fallen off the stack, a
+	 *   gesture / text edit is in progress, or the canvas is in preview. True
+	 *   with no movement means the
 	 *   document was already there
 	 */
 	revertTo(mark: CanvasHistoryMark): boolean;
@@ -87,12 +89,12 @@ export const useHistoryHandle = (
 
 	return useMemo(() => {
 		// The reducer resolves the same way, so this is exactly what a dispatch
-		// would do (handleCommand).
+		// would do (handleCommand), preview's refusal included.
 		const canRun = (commandId: string): boolean => {
 			const command = registries.command.get(commandId);
 			return (
 				command?.execute !== undefined &&
-				command.canExecute(canvasStateRef.current, registries)
+				isCommandRunnable(canvasStateRef.current, command, registries)
 			);
 		};
 		const run = (commandId: string): boolean => {

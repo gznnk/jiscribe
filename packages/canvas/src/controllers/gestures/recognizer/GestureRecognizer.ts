@@ -1022,7 +1022,13 @@ export class GestureRecognizer {
 	 * lifecycle has already closed and the fling is purely additional movement.
 	 */
 	private startFlingIfNeeded(pressed: Pressed, releaseTime: number): void {
-		if (!(this.shouldFlingFromDrag?.(pressed.button) ?? false)) {
+		if (!(
+			this.shouldFlingFromDrag?.(
+				pressed.button,
+				pressed.pointerType,
+				pressed.targetKind,
+			) ?? false
+		)) {
 			return;
 		}
 

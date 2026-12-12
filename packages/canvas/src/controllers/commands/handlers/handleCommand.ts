@@ -1,28 +1,6 @@
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
-
-type RegisteredCommand = NonNullable<
-	ReturnType<ICanvasRegistries["command"]["get"]>
->;
-
-/**
- * Whether a command with an `execute` may run now: no drag refuses it, and its
- * `canExecute` passes. Only a `"view"` command runs while a drag is under way.
- * Every drag frame is rebuilt from the drag's start snapshot, so anything else
- * a command changes mid-drag — the objects, or the selection the drag reads —
- * is discarded or misapplied on the next frame while its commit stays in the
- * history; a command without a category (a plugin's commonly has none) is
- * refused with the rest. The drag is judged here rather than in `canExecute`,
- * so a shortcut the canvas claims is still swallowed rather than falling
- * through to the browser (same split as canNavigateHistory).
- */
-const isCommandRunnable = (
-	state: CanvasControllerState,
-	command: RegisteredCommand,
-	registries: ICanvasRegistries,
-): boolean =>
-	(state.drag === null || command.category === "view") &&
-	command.canExecute(state, registries);
+import { isCommandRunnable } from "../utils/isCommandRunnable";
 
 /**
  * Handles a press of a command from any entry: the COMMAND action (a shortcut,
@@ -57,8 +35,8 @@ export const handleCommand = (
  * new CanvasControllerState. History recording is delegated to canvasReducer.
  * Command lookup and execution both flow through the passed-in `registries` (#165).
  *
- * Whether the command runs is isCommandRunnable's answer, the drag rule
- * included. Escape mid-marquee does not come here: it is taken as CANCEL_DRAG
+ * Whether the command runs is isCommandRunnable's answer, the drag and
+ * preview rules included. Escape mid-marquee does not come here: it is taken as CANCEL_DRAG
  * instead (useKeyboardShortcuts).
  */
 export const executeCommand = (

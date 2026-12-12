@@ -40,8 +40,8 @@ Command パターンで一元管理するしくみ。
 ### 主要コンポーネント
 
 - `CommandRegistry`（`commands/CommandRegistry.ts`）… キャンバスごとに 1 つあり、レジストリ束の `registries.command` として引く。ID で引く `get`、キーイベントに一致するコマンドを全て返す `findAllByShortcut` など
-- `handleCommand`（`commands/handlers/handleCommand.ts`）… `busyLabel` を宣言したコマンドは保留として記録し、インジケーターを描いた後に `RUN_PENDING_COMMAND` が走らせる。それ以外は同じファイルの `executeCommand` に渡し、`get` で引いたコマンドが `execute` を持たないとき、または `canExecute` が偽のときは state をそのまま返し、それ以外は `execute` を呼ぶ
-- `useKeyboardShortcuts`（`hooks/`）… keydown を `findAllByShortcut` で解決し、`canExecute` が通った最初の 1 つを dispatch（プラグインが足したコマンドは組み込みより先に問う）（どれも通らなければキーはブラウザへ渡す。入力フィールド上では無効化）。`callbacks` に実行を渡されたコマンドはそちらを呼ぶ
+- `handleCommand`（`commands/handlers/handleCommand.ts`）… `busyLabel` を宣言したコマンドは保留として記録し、インジケーターを描いた後に `RUN_PENDING_COMMAND` が走らせる。それ以外は同じファイルの `executeCommand` に渡し、`get` で引いたコマンドが `execute` を持たないとき、または `isCommandRunnable` が拒んだとき（下記のカテゴリの関門、続いて `canExecute`）は state をそのまま返し、それ以外は `execute` を呼ぶ
+- `useKeyboardShortcuts`（`hooks/`）… keydown を `findAllByShortcut` で解決し、`canExecute` が通った最初の 1 つを dispatch（プラグインが足したコマンドは組み込みより先に問う）（どれも通らなければキーはブラウザへ渡す。入力フィールド上では無効化）。`callbacks` に実行を渡されたコマンドはそちらを呼ぶ。プレビュー中は view 以外のコマンドが取るキーを、実行せずに握りつぶす
 - `CommandUtils`… プラットフォーム判定・`getPlatformShortcuts` / `formatShortcut`（`⌘A` ↔ `Ctrl+A`）
 - 登録は `registries/`（`initializeCommands`）でまとめて行う
 
@@ -53,6 +53,7 @@ Command パターンで一元管理するしくみ。
 `createCanvasRegistries` は既定でそのすべてを登録し、設定で有効なコマンドを絞った場合はその部分集合だけを登録する。
 
 `Command.category` は UI 上のグルーピングに使う分類で、取りうる値は `CommandTypes.ts` にある。
+実行の関門も兼ね、ドラッグ中とプレビュー中は `"view"` のコマンドしか実行されない（`commands/utils/isCommandRunnable.ts`。カテゴリの無いプラグインのコマンドも止まる）。
 ディレクトリ構成の方が細かいのは、実装上の整理単位だからである。
 
 ## Undo / Redo（history）

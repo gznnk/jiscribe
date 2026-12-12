@@ -169,6 +169,30 @@ describe("handleGesture - scroll limit", () => {
 		expect(next.viewport.minX).toBe(10);
 	});
 
+	it("stops the pan of a left drag on a shape in preview", () => {
+		const state = deepFreezeState({
+			...createState(5, 5, 10),
+			previewOwner: "toggle",
+		});
+		const leftPanOnRect = (type: "dragStart" | "drag"): Gesture =>
+			({
+				...grabPan(-500),
+				type,
+				button: 0,
+				targetKind: "object",
+				targetId: "rect-2",
+			}) as unknown as Gesture;
+
+		const next = apply(
+			state,
+			leftPanOnRect("dragStart"),
+			leftPanOnRect("drag"),
+		);
+
+		expect(next.drag?.kind).toBe("pan");
+		expect(next.viewport.minX).toBe(10);
+	});
+
 	it("does not limit a Ctrl+wheel zoom, wherever it leaves the view", () => {
 		// A camera the host jumped far outside the range; only a scroll pulls it back.
 		const outside = createState(900, 900, 5);

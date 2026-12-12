@@ -13,6 +13,8 @@ import type { CanvasControllerState } from "../../CanvasTypes";
  *
  * The two sidebars (`stencilLibraryPanel` / `propertyPanel`) are deliberately absent:
  * they are persistent chrome that outlives the document shown between them.
+ * `previewOwner` is absent on the same terms: a document swapped in while
+ * previewing is previewed too.
  *
  * Kept as a `Pick` so the field list stays type-locked to CanvasControllerState:
  * renaming a field there fails to compile here.

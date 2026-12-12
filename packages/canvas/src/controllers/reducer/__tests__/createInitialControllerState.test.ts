@@ -81,6 +81,22 @@ describe("createInitialControllerState", () => {
 		expect(state.viewport.height).toBe(base.viewport.height);
 	});
 
+	it("starts editing when isViewOnly is left out, and in the host's preview when it is true", () => {
+		expect(
+			createInitialControllerState(docWithRect, registries).previewOwner,
+		).toBeNull();
+		expect(
+			createInitialControllerState(
+				docWithRect,
+				registries,
+				undefined,
+				undefined,
+				undefined,
+				true,
+			).previewOwner,
+		).toBe("host");
+	});
+
 	it("starts collapsed, both sidebars closed and fully expanded, when no initialSidebars is given", () => {
 		const state = createInitialControllerState(docWithRect, registries);
 

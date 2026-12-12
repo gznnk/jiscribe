@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
-import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
-import { presetDefinitionsWithColumn } from "../../rules/tree/__tests__/support/columnDefinition";
-import { createDocOps } from "../createDocOps";
-import { DocOperationError } from "../errors";
 import {
 	docOps,
 	emptyDoc,
 	expectValid,
 	readObject,
 } from "./support/docFixtures";
+import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
+import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
+import { presetDefinitionsWithColumn } from "../../rules/tree/__tests__/support/columnDefinition";
+import { createDocOps } from "../createDocOps";
+import { DocOperationError } from "../errors";
 
 type LooseObjectDoc = ObjectDoc & Record<string, unknown>;
 

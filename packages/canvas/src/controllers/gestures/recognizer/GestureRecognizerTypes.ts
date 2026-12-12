@@ -138,20 +138,29 @@ export type GestureRecognizerConfig = {
 	 * recognizer (the canvas injects handlers/canvas/utils/isViewportPanDrag).
 	 * Any state the decision needs is closed over by the injecting side.
 	 *
-	 * @param targetKind - The drag's target kind fixed at pointerdown.
+	 * @param targetKind - The drag's data-kind target fixed at pointerdown;
+	 *   undefined for a press with no [data-kind] ancestor.
 	 */
 	shouldPinchFromDrag?: (targetKind: string | undefined) => boolean;
 	/**
 	 * Policy consulted when a confirmed drag is released: return true when it was
 	 * a viewport pan that should fling on (inertialScroll gestures until the speed
 	 * decays away), false to stop where it was released. Omitted = never fling. Keeps "which drags are pans" with the consumer's routing, like
-	 * shouldPinchFromDrag (the canvas injects its middle-/right-button test in
-	 * useGestureRecognizer).
+	 * shouldPinchFromDrag (the canvas injects
+	 * handlers/canvas/utils/isFlingablePanDrag).
 	 *
 	 * @param button - DOM button number fixed at pointerdown (0 left / 1 middle /
 	 *   2 right).
+	 * @param pointerType - The press's pointer type fixed at pointerdown
+	 *   (`"mouse"` / `"pen"` / `"touch"`); undefined when the event carried none.
+	 * @param targetKind - The drag's data-kind target fixed at pointerdown;
+	 *   undefined for a press with no [data-kind] ancestor.
 	 */
-	shouldFlingFromDrag?: (button: number) => boolean;
+	shouldFlingFromDrag?: (
+		button: number,
+		pointerType: string | undefined,
+		targetKind: string | undefined,
+	) => boolean;
 	/**
 	 * Wraps everything the recognizer dispatches from one animation frame (an event
 	 * batch, or one fling frame), so the consumer can commit it synchronously before

@@ -1,4 +1,5 @@
 import { closeStencilPopups } from "../../utils/uiState/closeStencilPopups";
+import { isPreviewing } from "../../utils/uiState/previewState";
 import type { ExecutableCommand } from "../CommandTypes";
 
 /**
@@ -19,7 +20,8 @@ export const ToggleSidebarsCommand: ExecutableCommand = {
 	label: { en: "Sidebars", ja: "サイドバー" },
 	category: "view",
 
-	canExecute: () => true,
+	// Preview hides the chrome this would move, so it waits until preview ends.
+	canExecute: (state) => !isPreviewing(state),
 
 	execute: (state) => {
 		// A toolbar press dismisses the category flyout, like every other one.

@@ -1,3 +1,4 @@
+import { isPreviewing } from "./previewState";
 import type {
 	CanvasControllerState,
 	CanvasInitialSidebars,
@@ -65,31 +66,63 @@ export const seedChromeSidebars = (
 });
 
 /**
- * Whether the shape library sidebar is drawn: open, in the expanded chrome.
- * What its toolbar toggle shows as pressed.
+ * Whether the shape library sidebar is drawn: open, in the expanded chrome,
+ * outside preview. What its toolbar toggle shows as pressed.
  *
- * @param chromeSidebars - Only `isChromeExpanded` and the library's `isOpen`
- *   are read
+ * @param chromeSidebars - Only `isChromeExpanded`, `previewOwner` and the
+ *   library's `isOpen` are read
  */
 export const isStencilLibraryPanelShown = (
 	chromeSidebars: Pick<
 		CanvasControllerState,
-		"isChromeExpanded" | "stencilLibraryPanel"
+		"isChromeExpanded" | "previewOwner" | "stencilLibraryPanel"
 	>,
 ): boolean =>
-	chromeSidebars.isChromeExpanded && chromeSidebars.stencilLibraryPanel.isOpen;
+	chromeSidebars.isChromeExpanded &&
+	chromeSidebars.stencilLibraryPanel.isOpen &&
+	!isPreviewing(chromeSidebars);
 
 /**
- * Whether the properties sidebar is drawn: open, in the expanded chrome.
- * What its toolbar toggle shows as pressed.
+ * Whether the properties sidebar is drawn: open, in the expanded chrome,
+ * outside preview. What its toolbar toggle shows as pressed.
  *
- * @param chromeSidebars - Only `isChromeExpanded` and the panel's `isOpen` are
- *   read
+ * @param chromeSidebars - Only `isChromeExpanded`, `previewOwner` and the
+ *   panel's `isOpen` are read
  */
 export const isPropertyPanelShown = (
 	chromeSidebars: Pick<
 		CanvasControllerState,
-		"isChromeExpanded" | "propertyPanel"
+		"isChromeExpanded" | "previewOwner" | "propertyPanel"
 	>,
 ): boolean =>
-	chromeSidebars.isChromeExpanded && chromeSidebars.propertyPanel.isOpen;
+	chromeSidebars.isChromeExpanded &&
+	chromeSidebars.propertyPanel.isOpen &&
+	!isPreviewing(chromeSidebars);
+
+/**
+ * Whether the toolbar is drawn as the full-width bar above the viewport: the
+ * expanded chrome, outside preview. False draws it inside the viewport, as the
+ * corner pills or, in preview, the one pill holding the exit.
+ *
+ * @param chromeSidebars - Only `isChromeExpanded` and `previewOwner` are read
+ */
+export const isFullWidthToolbarShown = (
+	chromeSidebars: Pick<
+		CanvasControllerState,
+		"isChromeExpanded" | "previewOwner"
+	>,
+): boolean => chromeSidebars.isChromeExpanded && !isPreviewing(chromeSidebars);
+
+/**
+ * Whether the stencil bar is drawn: the collapsed chrome, outside preview. Not
+ * the negation of {@link isFullWidthToolbarShown}, which is also false in
+ * preview, where no chrome but the exit is drawn.
+ *
+ * @param chromeSidebars - Only `isChromeExpanded` and `previewOwner` are read
+ */
+export const isStencilBarShown = (
+	chromeSidebars: Pick<
+		CanvasControllerState,
+		"isChromeExpanded" | "previewOwner"
+	>,
+): boolean => !chromeSidebars.isChromeExpanded && !isPreviewing(chromeSidebars);
