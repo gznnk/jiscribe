@@ -4,7 +4,7 @@ import { resolveDragCursor } from "../resolveDragCursor";
 
 describe("resolveDragCursor", () => {
 	it("locks nothing while no drag is open", () => {
-		expect(resolveDragCursor(null, "e-resize")).toBeNull();
+		expect(resolveDragCursor(null, "ew-resize")).toBeNull();
 	});
 
 	it("locks nothing for an inert drag or a menu control", () => {
@@ -13,9 +13,11 @@ describe("resolveDragCursor", () => {
 	});
 
 	it("keeps the pressed cursor for a drag on content", () => {
-		expect(resolveDragCursor("transform", "e-resize")).toBe("e-resize");
+		expect(resolveDragCursor("transform", "ew-resize")).toBe("ew-resize");
 		expect(resolveDragCursor("connector", "crosshair")).toBe("crosshair");
-		expect(resolveDragCursor("selectionControl", "s-resize")).toBe("s-resize");
+		expect(resolveDragCursor("selectionControl", "ns-resize")).toBe(
+			"ns-resize",
+		);
 	});
 
 	it("turns a pressed grab into grabbing", () => {

@@ -64,9 +64,9 @@ test.describe("cursor held through a drag", () => {
 		const away = { x: handle.x + 60, y: handle.y + 250 };
 
 		await holdDrag(page, handle, away, async () => {
-			await expect.poll(() => cursorAt(page, away)).toBe("e-resize");
+			await expect.poll(() => cursorAt(page, away)).toBe("ew-resize");
 		});
-		await expect.poll(() => cursorAt(page, away)).not.toBe("e-resize");
+		await expect.poll(() => cursorAt(page, away)).not.toBe("ew-resize");
 	});
 
 	test("the rotation knob shows grabbing while it turns", async ({
