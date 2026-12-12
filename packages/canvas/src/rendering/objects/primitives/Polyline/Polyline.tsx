@@ -11,6 +11,7 @@ import type React from "react";
 import { memo } from "react";
 
 import {
+	PolylineArrowHeads,
 	PolylineElement,
 	PolylineHitArea,
 	PolylinePathElement,
@@ -139,41 +140,51 @@ const PolylineComponent: React.FC<PolylineProps> = ({
 					}),
 				};
 
+	const hasStartArrow = startArrow !== undefined && startArrow !== "None";
+	const hasEndArrow = endArrow !== undefined && endArrow !== "None";
+
 	return (
 		<>
 			{line}
-			{startArrow && startArrow !== "None" && arrowHeads && (
-				<Arrow
-					type={startArrow}
-					x={arrowHeads.start.x}
-					y={arrowHeads.start.y}
-					color={strokeColor}
-					opacity={shapeStyle.strokeOpacity}
-					radians={arrowHeads.startRadians}
-					scale={arrowHeadScale}
-					outlineWidth={arrowOutlineWidth}
-					lineEndWedge={calcArrowLineEndWedge(
-						startArrow,
-						shapeStyle.arrowScale,
+			{arrowHeads && (hasStartArrow || hasEndArrow) && (
+				<PolylineArrowHeads>
+					{hasStartArrow && (
+						<Arrow
+							type={startArrow}
+							x={arrowHeads.start.x}
+							y={arrowHeads.start.y}
+							color={strokeColor}
+							opacity={shapeStyle.strokeOpacity}
+							radians={arrowHeads.startRadians}
+							scale={arrowHeadScale}
+							outlineWidth={arrowOutlineWidth}
+							lineEndWedge={calcArrowLineEndWedge(
+								startArrow,
+								shapeStyle.arrowScale,
+							)}
+							dataKind="object"
+							dataId={id}
+						/>
 					)}
-					dataKind="object"
-					dataId={id}
-				/>
-			)}
-			{endArrow && endArrow !== "None" && arrowHeads && (
-				<Arrow
-					type={endArrow}
-					x={arrowHeads.end.x}
-					y={arrowHeads.end.y}
-					color={strokeColor}
-					opacity={shapeStyle.strokeOpacity}
-					radians={arrowHeads.endRadians}
-					scale={arrowHeadScale}
-					outlineWidth={arrowOutlineWidth}
-					lineEndWedge={calcArrowLineEndWedge(endArrow, shapeStyle.arrowScale)}
-					dataKind="object"
-					dataId={id}
-				/>
+					{hasEndArrow && (
+						<Arrow
+							type={endArrow}
+							x={arrowHeads.end.x}
+							y={arrowHeads.end.y}
+							color={strokeColor}
+							opacity={shapeStyle.strokeOpacity}
+							radians={arrowHeads.endRadians}
+							scale={arrowHeadScale}
+							outlineWidth={arrowOutlineWidth}
+							lineEndWedge={calcArrowLineEndWedge(
+								endArrow,
+								shapeStyle.arrowScale,
+							)}
+							dataKind="object"
+							dataId={id}
+						/>
+					)}
+				</PolylineArrowHeads>
 			)}
 		</>
 	);

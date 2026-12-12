@@ -47,3 +47,11 @@ export const PolylinePathHitArea = styled.path`
 	stroke-linecap: round;
 	stroke-linejoin: round;
 `;
+
+/**
+ * The group both arrowheads draw into. A head drags the polyline like its line
+ * does, so it shows the same cursor; the head elements name none of their own.
+ */
+export const PolylineArrowHeads = styled.g`
+	cursor: grab;
+`;

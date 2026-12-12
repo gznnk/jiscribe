@@ -38,6 +38,7 @@ import { useDevicePixelSnappedViewport } from "./hooks/useDevicePixelSnappedView
 import { useDocFonts } from "./hooks/useDocFonts";
 import type { ResolveImage } from "./hooks/useDocImages";
 import { useDocImages } from "./hooks/useDocImages";
+import { useDragCursorLock } from "./hooks/useDragCursorLock";
 import { useErrorNotification } from "./hooks/useErrorNotification";
 import type { CanvasExportImagePayload } from "./hooks/useExportDialog";
 import { useExportDialog } from "./hooks/useExportDialog";
@@ -502,6 +503,8 @@ const CanvasComponent = ({
 		state.isOtherShapesPopoverOpen,
 		dispatch,
 	);
+
+	useDragCursorLock(rootRef, state.drag?.kind ?? null);
 
 	// Cooperative: a touch starting on a shape stays a shape drag instead of
 	// becoming a page scroll (browsers ignore touch-action on inner SVG elements).
