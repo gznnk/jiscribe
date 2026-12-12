@@ -9,7 +9,7 @@ import {
 
 import { CURVED_CONNECTOR_SPAN_SUBDIVISIONS } from "./calcCurvedConnectorSpans";
 import { calcArrowHeadRadians } from "../arrow/arrowHeadAim";
-import { COINCIDENT_EPSILON } from "../arrow/dedupePoints";
+import { COINCIDENT_EPSILON } from "../arrow/coincidentEpsilon";
 
 /**
  * The span a head at one end of the curve lies along: the first from that end

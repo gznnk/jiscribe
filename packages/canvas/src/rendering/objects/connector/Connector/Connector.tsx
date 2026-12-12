@@ -36,7 +36,7 @@ type ConnectorProps = {
 	/**
 	 * The line drawn as a polyline, source first: the vertices, or a curve flattened when
 	 * `curveSpans` is given. At least 2 points. The hit area reads it, and its ends are where the
-	 * arrowheads are drawn; their aim reads it too unless `curveSpans` is given.
+	 * arrowheads are drawn; their aim reads it too, after `curveSpans` where that is given.
 	 */
 	points: readonly Point[];
 	stroke?: string;
