@@ -1,5 +1,6 @@
 import { findFirstEndSectionId } from "./findFirstEndSectionId";
 import type { CommandRegistry } from "../../../../commands/CommandRegistry";
+import { TogglePreviewCommand } from "../../../../commands/view/TogglePreviewCommand";
 import { ToggleSidebarsCommand } from "../../../../commands/view/ToggleSidebarsCommand";
 import type { Stencil } from "../../../objects/Stencil";
 import type { StencilRegistry } from "../../../objects/StencilRegistry";
@@ -21,6 +22,7 @@ export type ResolvedToolbarItem =
 	| { type: "stencilLibraryToggle" }
 	| { type: "propertyPanelToggle" }
 	| { type: "sidebarsToggle" }
+	| { type: "previewToggle" }
 	| { type: "divider" }
 	| { type: "slot"; id: string; node: React.ReactNode };
 
@@ -40,7 +42,8 @@ export type ToolbarResolutionContext = {
 	stencil: StencilRegistry;
 	/**
 	 * Registry the `command` items are looked up in; an unknown id is dropped,
-	 * and so is a `sidebarsToggle` while `toggleSidebars` is missing. Only the
+	 * and so is a `sidebarsToggle` while `toggleSidebars` is missing, or a
+	 * `previewToggle` while `togglePreview` is. Only the
 	 * existence of the command is read here — the button resolves the command
 	 * itself, so the two never disagree.
 	 */
@@ -165,6 +168,8 @@ const resolveToolbarItem = (
 				: [];
 		case "sidebarsToggle":
 			return context.command.get(ToggleSidebarsCommand.id) ? [item] : [];
+		case "previewToggle":
+			return context.command.get(TogglePreviewCommand.id) ? [item] : [];
 		default:
 			return [item];
 	}

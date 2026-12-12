@@ -90,7 +90,8 @@ export const selectors = {
 	 * The toolbar itself: the full-width bar while the chrome is expanded, the
 	 * only element of it carrying data-kind / data-id. While collapsed it is two
 	 * pills instead, each carrying the same pair, so this matches both of them;
-	 * scope to one with `toolbarPill`.
+	 * scope to one with `toolbarPill`. In preview it matches the one pill left
+	 * (`previewPill`).
 	 */
 	toolbar: TOOLBAR,
 
@@ -101,6 +102,13 @@ export const selectors = {
 	 */
 	toolbarPill: (edge: "start" | "end") =>
 		`${TOOLBAR}[data-testid="toolbar-pill:${edge}"]`,
+
+	/**
+	 * The one pill the toolbar is drawn as while the toolbar's toggle holds the
+	 * canvas in preview, holding only that toggle. It carries the bar's
+	 * data-kind / data-id too, so `toolbar` matches it as well.
+	 */
+	previewPill: `${TOOLBAR}[data-testid="toolbar-pill:preview"]`,
 
 	/**
 	 * The stencil bar itself. Its own element carries data-kind / data-id, as
@@ -227,6 +235,13 @@ export const selectors = {
 	 * same reason as toolbarCommand.
 	 */
 	sidebarsToggle: `${TOOLBAR} [data-action="command:toggleSidebars"]`,
+
+	/**
+	 * Toolbar toggle entering and leaving preview, carrying the state on
+	 * aria-pressed. The same selector finds it on the bar, in a pill and, in
+	 * preview, in the preview pill.
+	 */
+	previewToggle: `${TOOLBAR} [data-action="command:togglePreview"]`,
 
 	/**
 	 * Toolbar toggle that opens and closes the properties sidebar, carrying the

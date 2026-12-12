@@ -61,7 +61,7 @@ describe("arrangeToolbarPills", () => {
 		]);
 		expect(pillItemNames(pills)).toEqual({
 			start: ["undo", "redo"],
-			end: ["zoom", "zoomToFit", "divider", "sidebarsToggle"],
+			end: ["zoom", "zoomToFit", "previewToggle", "divider", "sidebarsToggle"],
 		});
 	});
 

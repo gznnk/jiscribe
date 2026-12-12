@@ -87,6 +87,7 @@ export function useObjectMenuPosition(
 		inertialScrolling,
 		objectMenuOpenId,
 		isChromeExpanded,
+		previewOwner,
 	} = state;
 	const isMarqueeDragging = drag?.kind === "marquee";
 	// Whether a session is open, which the menu measurement below keys on: what
@@ -158,6 +159,11 @@ export function useObjectMenuPosition(
 		if (isChromeExpanded) {
 			return false;
 		}
+		// Preview edits nothing. Entering it already empties the selection; this
+		// keeps the menu away should one arrive anyway.
+		if (previewOwner !== null) {
+			return false;
+		}
 		return true;
 	}, [
 		selectedIds,
@@ -165,6 +171,7 @@ export function useObjectMenuPosition(
 		isViewUnsettled,
 		isMarqueeDragging,
 		isChromeExpanded,
+		previewOwner,
 	]);
 
 	useLayoutEffect(() => {

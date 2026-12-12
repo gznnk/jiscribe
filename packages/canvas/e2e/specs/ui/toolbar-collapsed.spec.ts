@@ -63,6 +63,7 @@ const END_PILL_ACTIONS = [
 	"command:resetZoom",
 	"command:zoomIn",
 	"command:zoomToFit",
+	"command:togglePreview",
 	"command:togglePropertyPanel",
 	"command:toggleSidebars",
 ];
@@ -126,6 +127,7 @@ test.describe("collapsed toolbar", () => {
 			"command:resetZoom",
 			"command:zoomIn",
 			"command:zoomToFit",
+			"command:togglePreview",
 			"command:shortcutHelp",
 			"command:togglePropertyPanel",
 			"command:toggleSidebars",

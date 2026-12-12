@@ -52,7 +52,7 @@ describe("resolveToolbarSections", () => {
 		]);
 		expect(itemTypes(resolved)).toEqual([
 			["command", "command"],
-			["zoom", "command"],
+			["zoom", "command", "previewToggle"],
 			["divider", "command"],
 			["divider", "stencilLibraryToggle", "propertyPanelToggle"],
 			["divider", "sidebarsToggle"],
@@ -84,7 +84,7 @@ describe("resolveToolbarSections", () => {
 				"stencilPreset",
 			],
 			["divider", "command", "command"],
-			["zoom", "command"],
+			["zoom", "command", "previewToggle"],
 			["divider", "command"],
 			["divider", "propertyPanelToggle"],
 		]);
@@ -125,6 +125,25 @@ describe("resolveToolbarSections", () => {
 			"view",
 			"per-sidebar-toggles",
 		]);
+	});
+
+	it("keeps the preview toggle while togglePreview is registered and drops it when switched off", () => {
+		expect(
+			itemTypes(
+				resolveToolbarSections(
+					[DEFAULT_TOOLBAR_VIEW_SECTION],
+					createContext(["zoomToFit", "togglePreview"]),
+				),
+			),
+		).toEqual([["zoom", "command", "previewToggle"]]);
+		expect(
+			itemTypes(
+				resolveToolbarSections(
+					[DEFAULT_TOOLBAR_VIEW_SECTION],
+					createContext(["zoomToFit"]),
+				),
+			),
+		).toEqual([["zoom", "command"]]);
 	});
 
 	/** The library always has something to show (see the `stencilLibrary` prop). */
@@ -270,7 +289,7 @@ describe("resolveToolbarSections", () => {
 		expect(itemTypes(resolved)).toEqual([
 			["slot", "divider"],
 			["command", "command"],
-			["zoom", "command"],
+			["zoom", "command", "previewToggle"],
 			["divider", "command"],
 			["divider", "stencilLibraryToggle", "propertyPanelToggle"],
 			["divider", "sidebarsToggle"],

@@ -8,6 +8,7 @@ export const jaCanvasMessages: CanvasMessages = {
 	toolbarStencilLibrary: "図形ライブラリ",
 	toolbarPropertyPanel: "プロパティ",
 	toolbarSidebars: "サイドバー",
+	toolbarPreview: "プレビュー",
 
 	stencilBarOtherShapes: "その他の図形",
 

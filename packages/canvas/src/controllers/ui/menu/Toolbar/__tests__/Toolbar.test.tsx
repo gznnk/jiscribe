@@ -4,9 +4,13 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
+import type { CanvasControllerState } from "../../../../CanvasTypes";
 import { Toolbar } from "../Toolbar";
 import { ToolbarCommandStateContext } from "../ToolbarCommandStateContext";
-import type { ToolbarSection } from "../toolbarSections";
+import {
+	DEFAULT_TOOLBAR_SECTIONS,
+	type ToolbarSection,
+} from "../toolbarSections";
 
 // Without this React treats every `act` below as unsupported and warns.
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -22,10 +26,14 @@ afterEach(() => {
 });
 
 /**
- * Mounts the collapsed bar over `sections` and returns its
- * container. Slots only, so nothing reaches for a command's state.
+ * Mounts the collapsed bar over `sections` and returns its container. The
+ * command state context answers null for every command, which the buttons
+ * read as runnable.
  */
-const renderCollapsed = (sections: ToolbarSection[]): HTMLElement => {
+const renderCollapsed = (
+	sections: ToolbarSection[],
+	previewOwner: CanvasControllerState["previewOwner"] = null,
+): HTMLElement => {
 	const container = document.createElement("div");
 	const root = createRoot(container);
 	roots.push(root);
@@ -40,6 +48,7 @@ const renderCollapsed = (sections: ToolbarSection[]): HTMLElement => {
 					isStencilLibraryPanelShown={false}
 					isPropertyPanelShown={false}
 					isChromeExpanded={false}
+					previewOwner={previewOwner}
 				/>
 			</ToolbarCommandStateContext>,
 		);
@@ -75,5 +84,52 @@ describe("Toolbar while the chrome is collapsed", () => {
 		]);
 		expect(countPills(container, "start")).toBe(0);
 		expect(countPills(container, "end")).toBe(1);
+	});
+});
+
+const readActions = (element: Element): (string | null)[] =>
+	Array.from(element.querySelectorAll("[data-action]")).map((button) =>
+		button.getAttribute("data-action"),
+	);
+
+describe("Toolbar in preview", () => {
+	it("draws the toggle's preview as one pill holding only the pressed exit", () => {
+		const container = renderCollapsed(DEFAULT_TOOLBAR_SECTIONS, "toggle");
+		const previewPills = container.querySelectorAll(
+			'[data-testid="toolbar-pill:preview"]',
+		);
+		expect(previewPills).toHaveLength(1);
+		expect(countPills(container, "start")).toBe(0);
+		expect(countPills(container, "end")).toBe(0);
+		// The only [data-kind] element drawn, still routed as the toolbar.
+		expect(container.querySelectorAll("[data-kind]")).toHaveLength(1);
+		expect(previewPills[0].getAttribute("data-id")).toBe("toolbar");
+		expect(readActions(container)).toEqual(["command:togglePreview"]);
+		const toggle = container.querySelector(
+			'[data-action="command:togglePreview"]',
+		);
+		expect(toggle?.getAttribute("aria-pressed")).toBe("true");
+		expect(toggle?.getAttribute("title")).toBe("Preview");
+	});
+
+	it("draws nothing in the toggle's preview when no section holds the toggle", () => {
+		const container = renderCollapsed(
+			[{ id: "file", items: [{ type: "slot", id: "file", node: null }] }],
+			"toggle",
+		);
+		expect(container.childElementCount).toBe(0);
+	});
+
+	it("draws nothing in the host's preview, which offers no exit", () => {
+		const container = renderCollapsed(DEFAULT_TOOLBAR_SECTIONS, "host");
+		expect(container.childElementCount).toBe(0);
+	});
+
+	it("shows the toggle unpressed in the top-right pill outside preview", () => {
+		const container = renderCollapsed(DEFAULT_TOOLBAR_SECTIONS);
+		const toggle = container.querySelector(
+			'[data-testid="toolbar-pill:end"] [data-action="command:togglePreview"]',
+		);
+		expect(toggle?.getAttribute("aria-pressed")).toBe("false");
 	});
 });

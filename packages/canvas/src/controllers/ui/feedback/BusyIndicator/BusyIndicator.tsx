@@ -12,8 +12,13 @@ const INDICATOR_TOP_GAP = 8;
 type BusyIndicatorProps = {
 	/** `busyLabel` of the pending command, unresolved: nothing is rendered for null */
 	busyLabel: string | LocaleMessages<string> | null;
-	/** Which form the toolbar is in: collapsed, its pills float over the viewport's top corners */
-	isChromeExpanded: boolean;
+	/**
+	 * Whether the full-width toolbar is drawn above the viewport
+	 * (`isFullWidthToolbarShown`). False whenever a pill floats over the
+	 * viewport's top edge instead: the collapsed chrome's corner pills, or the
+	 * preview's one pill
+	 */
+	isFullWidthToolbarShown: boolean;
 };
 
 /**
@@ -23,7 +28,7 @@ type BusyIndicatorProps = {
  */
 export const BusyIndicator = ({
 	busyLabel,
-	isChromeExpanded,
+	isFullWidthToolbarShown,
 }: BusyIndicatorProps) => {
 	const locale = useCanvasLocale();
 	if (busyLabel === null) {
@@ -33,7 +38,7 @@ export const BusyIndicator = ({
 		<IndicatorPill
 			role="status"
 			style={{
-				top: isChromeExpanded
+				top: isFullWidthToolbarShown
 					? INDICATOR_TOP_GAP
 					: TOOLBAR_PILL_BOTTOM + INDICATOR_TOP_GAP,
 			}}

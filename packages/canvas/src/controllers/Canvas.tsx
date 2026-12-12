@@ -40,6 +40,7 @@ import type { ResolveImage } from "./hooks/useDocImages";
 import { useDocImages } from "./hooks/useDocImages";
 import { useDragCursorLock } from "./hooks/useDragCursorLock";
 import { useErrorNotification } from "./hooks/useErrorNotification";
+import { useExitPreviewOnEscape } from "./hooks/useExitPreviewOnEscape";
 import type { CanvasExportImagePayload } from "./hooks/useExportDialog";
 import { useExportDialog } from "./hooks/useExportDialog";
 import { useGestureRecognizer } from "./hooks/useGestureRecognizer";
@@ -100,7 +101,13 @@ import type { StencilCategory } from "./ui/objects/StencilCategory";
 import { collectDocFontRequests } from "./utils/collectDocFontRequests";
 import { resolveRenderedObjectIds } from "./utils/resolveRenderedObjectIds";
 import {
+	isPreviewExitOffered,
+	isPreviewing as isPreviewingState,
+} from "./utils/uiState/previewState";
+import {
+	isFullWidthToolbarShown as isFullWidthToolbarShownState,
 	isPropertyPanelShown,
+	isStencilBarShown,
 	isStencilLibraryPanelShown,
 } from "./utils/uiState/sidebarsState";
 import { resolveDocumentSurface } from "../rendering/objects/utils/resolveDocumentSurface";
@@ -246,8 +253,9 @@ type CanvasProps = {
 	toolbar?: {
 		/**
 		 * Whether to render the toolbar (default `true`). `false` removes the whole
-		 * bar — zoom controls, the help button, the sidebar controls and any host
-		 * `slot` items — and the canvas area takes the full height. Keyboard
+		 * bar — zoom controls, the help button, the sidebar controls, the preview
+		 * toggle and any host `slot` items — and the canvas area takes the full
+		 * height. Keyboard
 		 * shortcuts still work (`?` opens the shortcut help, rendered outside the
 		 * bar). The stencil bar is separate (`stencilBar.show`); with both
 		 * hidden nothing is left to start drawing a new shape from, which suits
@@ -274,7 +282,8 @@ type CanvasProps = {
 		 * sidebar is open; while it is collapsed, two pills floating over its top
 		 * corners, which the canvas then fills to the top. Each section goes on
 		 * the same side as on the full bar unless its `collapsedAlign` says
-		 * otherwise, `"hidden"` hiding it.
+		 * otherwise, `"hidden"` hiding it. In the preview the `previewToggle`
+		 * item enters, the bar is only that item, as one pill at the top right.
 		 */
 		sections?: ToolbarSection[];
 	};
@@ -288,7 +297,7 @@ type CanvasProps = {
 	 * sidebar's search and sections. It covers the canvas rather than shrinking
 	 * it. It shows while the chrome is collapsed and is hidden while it is
 	 * expanded (see `CanvasSidebarsState.isExpanded`), open sidebars or not, the
-	 * shape library then holding the shapes. Omit for the default, shown with
+	 * shape library then holding the shapes, and in preview. Omit for the default, shown with
 	 * `DEFAULT_STENCIL_BAR_PRESET_IDS`; see {@link StencilBarOptions}. An
 	 * inline object literal defeats `<Canvas>`'s memo; `useMemo` it.
 	 */
@@ -504,6 +513,14 @@ const CanvasComponent = ({
 		dispatch,
 	);
 
+	useExitPreviewOnEscape(
+		rootRef,
+		isPreviewExitOffered(state) &&
+			state.activeModal === null &&
+			state.drag === null,
+		dispatch,
+	);
+
 	useDragCursorLock(rootRef, state.drag?.kind ?? null);
 
 	// Cooperative: a touch starting on a shape stays a shape drag instead of
@@ -518,18 +535,22 @@ const CanvasComponent = ({
 	);
 
 	// The chrome's form decides the toolbar's form, the stencil bar and the
-	// ObjectMenu; a sidebar is drawn only within the expanded form. The form and
-	// both panels are reducer state from the first render on (seeded from
+	// ObjectMenu; a sidebar is drawn only within the expanded form. Preview
+	// hides all of it but the exit pill, without touching the form or the
+	// panels, so leaving it brings back what was there. The form and both
+	// panels are reducer state from the first render on (seeded from
 	// `initialConfig.sidebars`), so the first measurement already sees the bar
 	// and the panels a restored state mounts with.
 	const { isChromeExpanded } = state;
+	const isPreviewing = isPreviewingState(state);
+	const isFullWidthToolbarShown = isFullWidthToolbarShownState(state);
 	// Both sidebars take their width out of the viewport, and the full-width
-	// toolbar its height while expanded, so any of them coming or going has to
+	// toolbar its height while shown, so any of them coming or going has to
 	// be re-measured before the next paint.
 	useContainerResize(
 		canvasRef,
 		dispatch,
-		`${isStencilLibraryPanelShown(state)}:${isPropertyPanelShown(state)}:${isChromeExpanded}`,
+		`${isStencilLibraryPanelShown(state)}:${isPropertyPanelShown(state)}:${isFullWidthToolbarShown}`,
 	);
 
 	// The document's own framing intent, applied only where the host expressed
@@ -689,13 +710,21 @@ const CanvasComponent = ({
 
 	const toolbarSections = toolbar?.sections ?? DEFAULT_TOOLBAR_SECTIONS;
 
+	// The press-and-hold grabbing of a pan comes from useDragCursorLock.
+	let viewportCursor: string | undefined;
+	if (isPreviewing) {
+		viewportCursor = "grab";
+	} else if (drawingPresetId !== null) {
+		viewportCursor = "crosshair";
+	}
+
 	// What the bar's command buttons read to draw themselves disabled. A plain
 	// closure, not memoized: `state` changes on nearly every dispatch (see
 	// useCommandState).
 	const resolveToolbarCommandState = (commandId: string) =>
 		resolveCommandState(state, registries, commandId);
 
-	// One element for both forms of the bar; where it is mounted depends on the
+	// One element for every form of the bar; where it is mounted depends on the
 	// form (see the two places below).
 	const toolbarElement =
 		toolbar?.show !== false ? (
@@ -708,6 +737,7 @@ const CanvasComponent = ({
 					isStencilLibraryPanelShown={isStencilLibraryPanelShown(state)}
 					isPropertyPanelShown={isPropertyPanelShown(state)}
 					isChromeExpanded={isChromeExpanded}
+					previewOwner={state.previewOwner}
 				/>
 			</ToolbarCommandStateContext>
 		) : null;
@@ -741,7 +771,7 @@ const CanvasComponent = ({
 				{...pointerHandlers}
 			>
 				{/* Expanded, the full-width bar takes its row above the body */}
-				{isChromeExpanded && toolbarElement}
+				{isFullWidthToolbarShown && toolbarElement}
 				<CanvasBody>
 					{isStencilLibraryPanelShown(state) && (
 						<StencilLibraryPanel
@@ -757,7 +787,7 @@ const CanvasComponent = ({
 						data-id="canvas"
 						data-kind="canvas"
 						ref={canvasRef}
-						cursor={drawingPresetId !== null ? "crosshair" : undefined}
+						cursor={viewportCursor}
 					>
 						<Container>
 							<CanvasView
@@ -768,7 +798,7 @@ const CanvasComponent = ({
 								isContentHidden={isContentHidden}
 								textEditObjectId={textEditObjectId}
 								editingTextSlotId={editingTextSlotId}
-								isDrawMode={drawingPresetId !== null}
+								isContentPointerInert={drawingPresetId !== null || isPreviewing}
 								renderedObjectIds={renderedObjectIds}
 								movePreview={movePreview}
 								showGrid={grid?.show}
@@ -776,10 +806,12 @@ const CanvasComponent = ({
 								background={state.background}
 								surfaceColor={theme.tokens.canvasBg}
 							>
-								<CanvasControlLayers
-									canvasState={state}
-									draftObjects={draftObjects}
-								/>
+								{!isPreviewing && (
+									<CanvasControlLayers
+										canvasState={state}
+										draftObjects={draftObjects}
+									/>
+								)}
 							</CanvasView>
 							{/* HTML that follows scroll and scales with zoom */}
 							<ZoomScaledOverlay
@@ -812,7 +844,7 @@ const CanvasComponent = ({
 						    before the overlay, so the context menu and the toast draw over
 						    it. The popover is the bar's sibling, not its child, and
 						    follows it */}
-						{stencilBarPresets !== null && !isChromeExpanded && (
+						{stencilBarPresets !== null && isStencilBarShown(state) && (
 							<StencilBarDock>
 								<StencilBar
 									presets={stencilBarPresets}
@@ -832,8 +864,9 @@ const CanvasComponent = ({
 							</StencilBarDock>
 						)}
 						{/* Collapsed, the bar's two pills float over the top corners,
-						    placed here for the same reasons as the stencil bar */}
-						{!isChromeExpanded && toolbarElement}
+						    and in preview the one pill holding the exit; placed here
+						    for the same reasons as the stencil bar */}
+						{!isFullWidthToolbarShown && toolbarElement}
 						<ViewportOverlay>
 							<BusyIndicator
 								busyLabel={
@@ -842,7 +875,7 @@ const CanvasComponent = ({
 										: (registries.command.get(state.pendingBusyCommandId)
 												?.busyLabel ?? null)
 								}
-								isChromeExpanded={isChromeExpanded}
+								isFullWidthToolbarShown={isFullWidthToolbarShown}
 							/>
 							<ErrorToast notification={errorNotification} />
 							<ContextMenu

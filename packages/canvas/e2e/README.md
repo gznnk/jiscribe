@@ -144,6 +144,14 @@ re-measures the canvas origin, which moves with the shape library sidebar and
 the full-width bar; `CanvasDriver.collapseSidebars()` presses it only while
 expanded. A panel's own close button leaves the chrome expanded.
 
+The preview toggle is `selectors.previewToggle` (`command:togglePreview`, the
+state on `aria-pressed`). In preview the toolbar is one pill,
+`selectors.previewPill`, which `selectors.toolbar` matches too.
+`CanvasDriver.enterPreview()` / `exitPreview()` press the toggle, wait for
+`aria-pressed` and re-measure the origin; entering takes the full-width bar
+and the shape library out of the layout, so both return a map from a content
+point before to the same spot on the drawing after.
+
 ### data-id / data-part / data-action of control
 
 | data-id / data-part / data-action                                              | Role                                                                                                                                                                                                                                                         |

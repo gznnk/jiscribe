@@ -220,6 +220,11 @@ describe("useObjectMenuPosition visibility", () => {
 				propertyPanel: { isOpen: false, collapsedSectionIds: [] },
 			},
 		],
+		[
+			"the toolbar's toggle holds the canvas in preview",
+			{ previewOwner: "toggle" },
+		],
+		["the host holds the canvas in preview", { previewOwner: "host" }],
 	])("hides while %s", (_condition, overrides) => {
 		const { first } = mountPosition(selectedRectState(box, overrides));
 		expect(first.shouldRender).toBe(false);

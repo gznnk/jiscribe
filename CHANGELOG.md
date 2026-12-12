@@ -15,6 +15,18 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Added
 
+- **Canvas: a preview where only panning and zooming happen.** A toggle at the
+  end of `DEFAULT_TOOLBAR_VIEW_SECTION`, after zoom to fit (the
+  `previewToggle` toolbar item and the `togglePreview` command), enters it:
+  the chrome is hidden — the toolbar, the stencil bar, both sidebars, the
+  ObjectMenu and the context menu — and one pill at the top right holds the
+  same toggle, pressed, to leave by; Escape leaves too. A drag with any
+  button pans, a mouse or pen drag coasting on after release, and the wheel,
+  pinch and zoom commands zoom; nothing is selected, edited, drawn or pasted,
+  and the shortcuts outside the view category do nothing. Leaving brings back
+  the chrome in the form and with the panels it had. It is not persisted with
+  the sidebars. A host showing the default view section gets the toggle with
+  no change; one passing its own sections adds the item to offer it.
 - **CLI: an image can be the only file a diagram is kept in.** `validate`,
   `diagnose`, `render` and `preview` take a `.png` or `.svg` with a document
   embedded (one `render` or an editor's export wrote) wherever they take a

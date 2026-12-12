@@ -21,13 +21,15 @@ export const Svg = styled.svg`
 `;
 
 type ContentGroupProps = {
-	isDrawMode: boolean;
+	isContentPointerInert: boolean;
 	isContentHidden: boolean;
 };
 
 /**
- * SVG group element. During draw mode it forcibly disables pointer-events on descendants.
- * !important is required because each shape explicitly sets pointer-events: auto/all.
+ * SVG group element. While the content is pointer-inert (draw mode, preview) it
+ * forcibly disables pointer-events on descendants, so every press lands on the
+ * viewport. !important is required because each shape explicitly sets
+ * pointer-events: auto/all.
  *
  * auto (theme-following) colors are resolved to role-specific theme tokens by
  * `resolveAutoColor` and applied via CSS, so there is no need here to pin `currentColor`
@@ -39,8 +41,8 @@ type ContentGroupProps = {
  */
 export const ContentGroup = styled.g<ContentGroupProps>`
 	${({ isContentHidden }) => isContentHidden && `visibility: hidden;`}
-	${({ isDrawMode }) =>
-		isDrawMode &&
+	${({ isContentPointerInert }) =>
+		isContentPointerInert &&
 		`
 		* {
 			pointer-events: none !important;

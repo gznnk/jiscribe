@@ -71,7 +71,8 @@ export class CanvasDriver {
 	 * chrome by clicking the DOM itself and then converts reads the old origin.
 	 * Open and close the sidebars through openStencilLibrary(),
 	 * closeStencilLibrary(), openPropertyPanel(), closePropertyPanel(),
-	 * toggleSidebars() or collapseSidebars(), which re-measure.
+	 * toggleSidebars() or collapseSidebars(), and enter and leave preview
+	 * through enterPreview() or exitPreview(), which re-measure.
 	 *
 	 * Coordinates from boundingBox() are screen coordinates — pass them through toContent()
 	 * before handing them to the driver.
@@ -869,6 +870,53 @@ export class CanvasDriver {
 		await this.measureOrigin();
 		const originBefore = { x: this.originX, y: this.originY };
 		await this.openPropertyPanel();
+		const shift = {
+			x: originBefore.x - this.originX,
+			y: originBefore.y - this.originY,
+		};
+		return (point) => ({ x: point.x + shift.x, y: point.y + shift.y });
+	}
+
+	/**
+	 * Press the toolbar's preview toggle and wait for it to show pressed, in the
+	 * preview pill. Entering hides the full-width toolbar and both sidebars, so
+	 * the origin moves while the drawing stays put on screen.
+	 *
+	 * @returns A map from a content point taken before entering to the content
+	 *   point of the same spot on the drawing after, as
+	 *   openPropertyPanelWithContentShift returns
+	 */
+	async enterPreview(): Promise<
+		(point: { x: number; y: number }) => { x: number; y: number }
+	> {
+		return this.togglePreviewWithContentShift(true);
+	}
+
+	/**
+	 * Press the preview pill's toggle and wait for the toggle to show unpressed
+	 * on the bar again; the counterpart of enterPreview(). Escape leaves too
+	 * (pressEscape), without re-measuring.
+	 *
+	 * @returns The same kind of map as enterPreview(), for the chrome coming back
+	 */
+	async exitPreview(): Promise<
+		(point: { x: number; y: number }) => { x: number; y: number }
+	> {
+		return this.togglePreviewWithContentShift(false);
+	}
+
+	private async togglePreviewWithContentShift(
+		isEntering: boolean,
+	): Promise<(point: { x: number; y: number }) => { x: number; y: number }> {
+		await this.measureOrigin();
+		const originBefore = { x: this.originX, y: this.originY };
+		const previewToggle = this.page.locator(selectors.previewToggle);
+		await previewToggle.click();
+		await expect(previewToggle).toHaveAttribute(
+			"aria-pressed",
+			String(isEntering),
+		);
+		await this.measureOrigin();
 		const shift = {
 			x: originBefore.x - this.originX,
 			y: originBefore.y - this.originY,

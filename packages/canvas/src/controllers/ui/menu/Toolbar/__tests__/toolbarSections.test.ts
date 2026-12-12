@@ -82,6 +82,17 @@ describe("DEFAULT_TOOLBAR_SECTIONS", () => {
 		).toEqual([]);
 	});
 
+	/** The preview toggle names its command only in resolveToolbarSections. */
+	it("has the command its preview toggle drives registered", () => {
+		const registries = createCanvasRegistries();
+		expect(
+			allItems(DEFAULT_TOOLBAR_SECTIONS).some(
+				(item) => item.type === "previewToggle",
+			),
+		).toBe(true);
+		expect(registries.command.get("togglePreview")).toBeDefined();
+	});
+
 	/**
 	 * The zoom item names no command in the declaration — ToolbarZoomGroup draws
 	 * the three buttons and looks these ids up itself — so nothing else would
@@ -206,6 +217,7 @@ describe("the sections of the default bar", () => {
 		expect(itemNames(DEFAULT_TOOLBAR_VIEW_SECTION)).toEqual([
 			"zoom",
 			"zoomToFit",
+			"previewToggle",
 		]);
 		expect(DEFAULT_TOOLBAR_HELP_SECTION.align).toBe("end");
 		expect(itemNames(DEFAULT_TOOLBAR_HELP_SECTION)).toEqual([
