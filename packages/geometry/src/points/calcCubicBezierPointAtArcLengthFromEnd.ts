@@ -15,7 +15,8 @@ import type { Point } from "../types/Point";
  *   `NaN`) gives `p3`
  * @param lengthSteps - How many equal steps of t the length is measured over;
  *   a caller cutting the same curve by length passes the count it cuts with,
- *   so the point and the cut land on the same t
+ *   so the point and the cut land on the same t. 0 measures no length, so
+ *   every distance above 0 gives `p0`
  * @returns A fresh point, never one of the curve's own
  */
 export const calcCubicBezierPointAtArcLengthFromEnd = (
@@ -23,6 +24,9 @@ export const calcCubicBezierPointAtArcLengthFromEnd = (
 	distance: number,
 	lengthSteps: number,
 ): Point => {
+	if (!(distance > 0)) {
+		return { x: curve.p3.x, y: curve.p3.y };
+	}
 	const { lengths, total } = calcCubicBezierArcLengths(curve, lengthSteps);
 	if (distance >= total) {
 		return { x: curve.p0.x, y: curve.p0.y };
