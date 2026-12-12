@@ -4,7 +4,8 @@ import { test, expect } from "../../fixtures";
 import type { CanvasDriver } from "../../support/CanvasDriver";
 
 /**
- * The cursor while a drag is held, and the cursor of a line's arrowheads.
+ * The cursor while a drag is held, and the cursors of a line's arrowheads and
+ * of a connector's label.
  *
  * A drag shows the cursor of what it was pressed on wherever the pointer goes
  * (useDragCursorLock), including after the handle has left the pointer: a
@@ -120,6 +121,31 @@ test.describe("cursor held through a drag", () => {
 	});
 });
 
+test.describe("connector label cursor", () => {
+	test("a connector's label shows grab, and grabbing while it is dragged", async ({
+		canvas,
+		page,
+	}) => {
+		await canvas.page.evaluate((text) => {
+			const hook = (
+				window as unknown as { __setHarnessDoc?: (docText: string) => void }
+			).__setHarnessDoc;
+			if (!hook) {
+				throw new Error("__setHarnessDoc is undefined");
+			}
+			hook(text);
+		}, LABELED_CONNECTOR_DOC);
+
+		const label = await centerOf(page, '[data-kind="connector"] div');
+		expect(await cursorAt(page, label)).toBe("grab");
+
+		const dragged = { x: label.x + 30, y: label.y + 40 };
+		await holdDrag(page, label, dragged, async () => {
+			await expect.poll(() => cursorAt(page, dragged)).toBe("grabbing");
+		});
+	});
+});
+
 test.describe("arrowhead cursor", () => {
 	test("a connector's arrowhead shows the line's pointer and a polyline's the shape's grab", async ({
 		canvas,
@@ -180,6 +206,28 @@ const ARROWHEAD_DOC = JSON.stringify({
 				{ x: 100, y: 400 },
 				{ x: 500, y: 400 },
 			],
+		},
+	],
+});
+
+/** Two boxes joined by a connector carrying a label. */
+const LABELED_CONNECTOR_DOC = JSON.stringify({
+	version: 1,
+	root: [
+		{ id: "a", type: "rect", x: 100, y: 100, width: 120, height: 80 },
+		{ id: "b", type: "rect", x: 500, y: 100, width: 120, height: 80 },
+		{
+			id: "c",
+			type: "connector",
+			label: { text: "label" },
+			source: {
+				owner: { id: "a" },
+				anchor: { kind: "connectPoint", id: "rightCenter" },
+			},
+			target: {
+				owner: { id: "b" },
+				anchor: { kind: "connectPoint", id: "leftCenter" },
+			},
 		},
 	],
 });
