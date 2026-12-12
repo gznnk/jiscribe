@@ -1,5 +1,4 @@
 import {
-	calcCubicBezierArcLengths,
 	calcCubicBezierPointAtArcLength,
 	calcCubicBezierPointAtArcLengthFromEnd,
 	calcVectorAngleRad,
@@ -12,9 +11,22 @@ import { calcArrowHeadRadians } from "../arrow/arrowHeadAim";
 import { COINCIDENT_EPSILON } from "../arrow/coincidentEpsilon";
 
 /**
+ * The length of a span's control polygon (p0 → control1 → control2 → p3),
+ * which its curve is never longer than.
+ */
+const calcControlPolygonLength = (span: CubicBezier): number =>
+	Math.hypot(span.control1.x - span.p0.x, span.control1.y - span.p0.y) +
+	Math.hypot(
+		span.control2.x - span.control1.x,
+		span.control2.y - span.control1.y,
+	) +
+	Math.hypot(span.p3.x - span.control2.x, span.p3.y - span.control2.y);
+
+/**
  * The span a head at one end of the curve lies along: the first from that end
- * running longer than the drawing tells apart, the shorter ones before it
- * being the ones `resolveArrowHeadPath` collapsed onto the end.
+ * whose control polygon runs longer than the drawing tells apart. The spans
+ * passed over are no longer than that themselves, and are the ones
+ * `resolveArrowHeadPath` collapsed onto the end.
  */
 const findEndSpan = (
 	spans: readonly CubicBezier[],
@@ -22,11 +34,7 @@ const findEndSpan = (
 ): CubicBezier | null => {
 	for (let offset = 0; offset < spans.length; offset++) {
 		const span = spans[fromEnd ? spans.length - 1 - offset : offset];
-		const { total } = calcCubicBezierArcLengths(
-			span,
-			CURVED_CONNECTOR_SPAN_SUBDIVISIONS,
-		);
-		if (total > COINCIDENT_EPSILON) {
+		if (calcControlPolygonLength(span) > COINCIDENT_EPSILON) {
 			return span;
 		}
 	}
@@ -74,13 +82,14 @@ const calcHeadRadiansAlongSpan = (
  * calcArrowHeadRadians with `headLengths` for a line drawn through
  * calcCurvedConnectorSpans.
  *
- * The length is taken on one span only, the first from that end longer than
- * 0.5px, and measured over CURVED_CONNECTOR_SPAN_SUBDIVISIONS steps, as the
- * line's cut is; a head longer than that span aims from the span's other
- * vertex. An end falls back to calcArrowHeadRadians(path), the direction of
- * the flattened curve's end segment, where its head length is 0 or less (or
- * `NaN`), where no span is longer than 0.5px (`spans` empty included), or
- * where the point found lies within 0.5px of the tip.
+ * The length is taken on one span only, the first from that end whose control
+ * polygon is longer than 0.5px, and measured over
+ * CURVED_CONNECTOR_SPAN_SUBDIVISIONS steps, as the line's cut is; a head longer
+ * than that span aims from the span's other vertex. An end falls back to
+ * calcArrowHeadRadians(path), the direction of the flattened curve's end
+ * segment, where its head length is 0 or less (or `NaN`), where no span's
+ * control polygon is longer than 0.5px (`spans` empty included), or where the
+ * point found lies within 0.5px of the tip.
  *
  * @param path - A non-null return of resolveArrowHeadPath for the curve flattened (flattenCurvedConnectorSpans), in world coordinates; its first and last points are the tips the heads are drawn at. Fewer than two points throws
  * @param spans - What calcCurvedConnectorSpans returned for the same line, source end first

@@ -137,6 +137,30 @@ describe("calcCurvedConnectorArrowHeadRadians", () => {
 		);
 	});
 
+	it("keeps the tangent's direction at an end span under 0.5px long whose control polygon is longer", () => {
+		// The end span runs under 0.3px, its control points reaching out past both ends.
+		const spans: CubicBezier[] = [
+			{
+				p0: { x: 0, y: 0 },
+				control1: { x: 40, y: 0 },
+				control2: { x: 99.8, y: 40 },
+				p3: { x: 99.8, y: 0 },
+			},
+			{
+				p0: { x: 99.8, y: 0 },
+				control1: { x: 100.1, y: 0 },
+				control2: { x: 99.7, y: 0 },
+				p3: { x: 100, y: 0 },
+			},
+		];
+		const path = headPathOf(spans);
+		expect(path[path.length - 1]).toEqual({ x: 99.8, y: 0 });
+		expect(
+			calcCurvedConnectorArrowHeadRadians(path, spans, { start: 0, end: 20 })
+				.endRadians,
+		).toBe(calcArrowHeadRadians(path).endRadians);
+	});
+
 	it("keeps the tangent's direction where the point found lies on the tip", () => {
 		// A closed loop: its one span leaves and comes back to (0,0).
 		const loop: CubicBezier = {
