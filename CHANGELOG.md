@@ -43,6 +43,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `CANVAS_IMAGE_EXTENSIONS` names the two extensions. `writeCanvasImageFile`
   draws and writes a document read from elsewhere into an image, replacing
   what is there without the findings check `saveCanvasImageFile` applies.
+  `hasCanvasFileExtension` tells a path named as a canvas file, the test
+  `toCanvasFilePath` refuses a path by.
 - **Canvas: a single polygon or polyline turns on a rotation knob.** Selecting
   one shows the knob beside its vertex handles, with no resize handles. The
   shape keeps no angle: turning it moves its vertices. Its frame and knob stay
@@ -124,6 +126,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **Letting go of the rotation knob or a resize handle where the drag started
+  no longer adds an undo step.** A turn brought back to its starting angle, or
+  a resize brought back to its starting frame (at the precision the document
+  stores), used to leave a history entry that undid nothing; polygons and
+  polylines included. A resize that took a shape's height off its text at the start still records
+  one, since that changed the document.
 - **A shape sized from its text no longer stalls on a styled paragraph.** Where
   the text region narrows as the box grows (`stadium`, `delay`,
   `multiDocument`, `note`), a text with any run setting its own size, family,
@@ -142,6 +150,19 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   read it as that same one-line box (`calcOneLineAutoHeight`, exported from
   `@jiscribe/doc`) where they read a height of 0; and `diagnose` reports it as
   an error naming the type, the width and the font size.
+- **CLI: `op` names a file it cannot read.** A directory where the file should
+  be was answered `failed to read file: EISDIR: illegal operation on a
+directory, read`, naming nothing; the path is now in the message whenever
+  Node's own message leaves it out.
+- **An image whose file is not a picture draws its placeholder, and is
+  reported.** An `image` whose `src` named a file that was there but could not
+  be decoded (text saved as `.png`, an SVG named `.png`, an empty file) drew
+  nothing at all, where a missing file draws the placeholder box. The canvas
+  now decodes the bytes `resolveImage` hands it before drawing them, and draws
+  the placeholder when they are no image. `diagnose` reports such a file as an
+  error, judging it by its first bytes as Chromium does (a raster image draws
+  whatever raster extension it carries, an SVG only as `.svg`); `render` and
+  `op`, redrawing a `.jis.png` / `.jis.svg`, warn of it by its `src`.
 
 ## [0.13.0] - 2026-12-08
 

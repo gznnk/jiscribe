@@ -26,7 +26,8 @@ const nextFrame = (): Promise<void> =>
  * {@link IMAGE_SETTLE_DEADLINE_MS}.
  *
  * The canvas marks each image's group with `data-image-status`, `loading` until
- * the host's `resolveImage` has settled either way. That attribute is all there
+ * the host's `resolveImage` has settled either way and the bytes it handed over
+ * have been decoded (or found not to be an image). That attribute is all there
  * is to count with: `data-image-src` is written only on the image element a
  * settled group draws, so a group still loading cannot say which file it waits
  * for.

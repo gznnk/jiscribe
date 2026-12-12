@@ -5,6 +5,16 @@ All notable changes to the Jiscribe extension are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **An image whose file is not a picture draws its placeholder.** An image
+  naming a file that was there but could not be decoded (text saved as `.png`,
+  an SVG named `.png`, an empty file) drew nothing at all, where a missing file
+  draws the placeholder box; it now draws the placeholder too, in the editor and
+  in an exported image.
+
 ## [0.13.0] - 2026-12-08
 
 ### Security

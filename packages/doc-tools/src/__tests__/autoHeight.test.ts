@@ -199,7 +199,7 @@ describe("a shape whose text no height fits", () => {
 				severity: "error",
 				objectId: "a",
 				message:
-					"text fits delay 120px wide at no height: however tall the shape is drawn, its text region cannot hold the text (font 16px), so widen the shape or shorten the text",
+					"no height of delay 120px wide holds its text: however tall the shape is drawn, its text region cannot hold the text (font 16px), so widen the shape or shorten the text",
 			},
 		]);
 	});

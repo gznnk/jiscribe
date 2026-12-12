@@ -29,6 +29,9 @@ this entry is where it lives.
 - `toCanvasFilePath(path)` — the gate every canvas file's path goes through
   (`toCanvasImagePath` below is the image's): absolute, a canvas extension
   (`CANVAS_FILE_EXTENSIONS`), resolved through its links.
+- `hasCanvasFileExtension(path)` — the name test that gate refuses a path by: a
+  canvas extension with something before it, case ignored. The image's is
+  `isCanvasImageName` below.
 - `loadCanvasFile(path)` / `readCanvasFileText(path)` — the file parsed with the
   same parser `validateDoc` runs, or its raw text for diagnosing a broken one.
 - `saveCanvasFile(path, doc, { validatorName, loaded, isNewFile })` — written back
@@ -47,7 +50,8 @@ this entry is where it lives.
   layer uses.
 - `diagnoseImageSources(doc, canvasFilePath)` — whether every `image` names a file
   a host can draw: a `src` relative to the `.jis`'s own directory, an image
-  extension, a regular file there. Each failure is an error, the canvas drawing a
+  extension, a regular file there whose first bytes open as an image Chromium
+  draws under that extension. Each failure is an error, the canvas drawing a
   placeholder box in its place; a link leading out of the directory is a warning,
   the MCP viewer alone refusing it. `diagnoseDoc` reads no file, so this is the
   half of `jiscribe diagnose` and `diagnose_canvas` that does.

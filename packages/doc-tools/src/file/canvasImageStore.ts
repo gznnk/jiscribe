@@ -20,6 +20,7 @@ import {
 	type LoadedCanvasFile,
 	type SaveCanvasFileOptions,
 } from "./canvasStore";
+import { describeReadFailure } from "./readFailure";
 import { realpathDeepestExisting } from "./realpathDeepestExisting";
 import { writeCanvasContents } from "./writeCanvasContents";
 
@@ -215,8 +216,7 @@ const readCanvasImageSnapshot = async (
 		image = snapshot.contents;
 		identity = snapshot.identity;
 	} catch (error) {
-		const reason = error instanceof Error ? error.message : String(error);
-		throw new CanvasFileError(`failed to read file: ${reason}`, {
+		throw new CanvasFileError(describeReadFailure(path, error), {
 			cause: error,
 		});
 	}

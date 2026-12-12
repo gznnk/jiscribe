@@ -8,6 +8,7 @@ import { getStandardCanvasParser } from "../standardCanvasParser";
 import { readFileSnapshot, type FileIdentity } from "./atomicWrite";
 import { CanvasFileError, IntroducedDiagnosticsError } from "./canvasFileError";
 import { findIntroducedDiagnostics } from "./introducedDiagnostics";
+import { describeReadFailure } from "./readFailure";
 import { realpathDeepestExisting } from "./realpathDeepestExisting";
 import { writeCanvasContents } from "./writeCanvasContents";
 
@@ -24,8 +25,16 @@ export const CANVAS_FILE_EXTENSIONS = [
 	".jiscribe.json",
 ] as const;
 
-/** Whether a path's file name carries a canvas extension and something before it */
-const hasCanvasExtension = (path: string): boolean => {
+/**
+ * Whether a path is named as a canvas file: its file name ends in one of
+ * {@link CANVAS_FILE_EXTENSIONS} with something before it.
+ *
+ * The name is the whole test, the one {@link toCanvasFilePath} refuses a path by;
+ * `isCanvasImageName` is the test for an image carrying a diagram.
+ *
+ * @param path - Path or bare file name; only its last segment is read, with case ignored (`Notes.JIS` matches), and the file need not exist. A name that is the extension alone (`.jis`) does not match, where `isCanvasImageName` takes a bare `.jis.png`
+ */
+export const hasCanvasFileExtension = (path: string): boolean => {
 	const fileName = basename(path).toLowerCase();
 	return CANVAS_FILE_EXTENSIONS.some(
 		(extension) =>
@@ -61,7 +70,7 @@ export async function toCanvasFilePath(path: string): Promise<string> {
 			`path must be an absolute path, but got: ${path}`,
 		);
 	}
-	if (!hasCanvasExtension(path)) {
+	if (!hasCanvasFileExtension(path)) {
 		throw new CanvasFileError(
 			`path must name a canvas file (${CANVAS_FILE_EXTENSIONS.join(", ")}), but got: ${path}`,
 		);
@@ -77,7 +86,7 @@ export async function toCanvasFilePath(path: string): Promise<string> {
 	// A link named like a canvas can lead anywhere; reading through it would put
 	// the target's first line into the parse error, and writing would overwrite it.
 	// The target is not named, so the refusal reveals nothing about it either
-	if (!hasCanvasExtension(canonicalPath)) {
+	if (!hasCanvasFileExtension(canonicalPath)) {
 		throw new CanvasFileError(
 			`path must name a canvas file (${CANVAS_FILE_EXTENSIONS.join(", ")}), but ${path} is a link to another kind of file`,
 		);
@@ -102,8 +111,7 @@ export async function readCanvasFileText(path: string): Promise<string> {
 	try {
 		return await readFile(filePath, "utf8");
 	} catch (error) {
-		const reason = error instanceof Error ? error.message : String(error);
-		throw new CanvasFileError(`failed to read file: ${reason}`, {
+		throw new CanvasFileError(describeReadFailure(path, error), {
 			cause: error,
 		});
 	}
@@ -150,8 +158,7 @@ export async function loadCanvasFile(path: string): Promise<LoadedCanvasFile> {
 		text = snapshot.contents.toString("utf8");
 		identity = snapshot.identity;
 	} catch (error) {
-		const reason = error instanceof Error ? error.message : String(error);
-		throw new CanvasFileError(`failed to read file: ${reason}`, {
+		throw new CanvasFileError(describeReadFailure(path, error), {
 			cause: error,
 		});
 	}

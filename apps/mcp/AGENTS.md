@@ -89,9 +89,11 @@ they hold.
 ## Files and concurrency
 
 - **Every `path` goes through `toCanvasDocPath`** (`canvasStore.ts`): an image
-  name (`.jis.png` / `.jis.svg`) through doc-tools' `toCanvasImagePath`,
-  anything else through `toCanvasFilePath`; absolute, a known extension,
-  resolved through symlinks. Its result keeps its kind, and is the lock key,
+  name (`.jis.png` / `.jis.svg`) through doc-tools' `toCanvasImagePath`, a
+  canvas file's name or a relative path through `toCanvasFilePath`, and an
+  absolute path of neither kind refused by `toCanvasDocPath` itself, naming
+  both kinds' extensions; absolute, a known extension, resolved through
+  symlinks. Its result keeps its kind, and is the lock key,
   the change-log key and the path read and written. `add_ellipses` goes
   through `applyDocOpToFile` as `addObjects`, so it shares the lock and undo.
   `open_canvas` takes an image too, under its file lock: a missing one is

@@ -7,9 +7,15 @@
 // kind of the path it resolved: a resolved path keeps its kind, toCanvasImagePath
 // refusing a link to another kind or format.
 
+import { isAbsolute } from "node:path";
+
 import type { CanvasDoc } from "@jiscribe/doc";
 import {
+	CANVAS_FILE_EXTENSIONS,
+	CANVAS_IMAGE_EXTENSIONS,
 	CanvasFileError,
+	hasCanvasFileExtension,
+	imageFormatOfPath,
 	isCanvasImageName,
 	isErrnoWithCode,
 	loadCanvasFile as loadCanvasFileFromDisk,
@@ -47,19 +53,39 @@ export type {
 /** The name the refusal of a write that would add a finding gives the validation */
 const VALIDATOR_NAME = "diagnose_canvas";
 
+/** The refusal of an absolute path named as neither a canvas file nor an image carrying one */
+const describeNotCanvasPath = (path: string): string => {
+	const refusal = `path must name a canvas file (${CANVAS_FILE_EXTENSIONS.join(", ")}) or an image carrying one (${CANVAS_IMAGE_EXTENSIONS.join(", ")}), but got: ${path}`;
+	return imageFormatOfPath(path) !== null
+		? `${refusal}. An image is read and edited only under the name ${CANVAS_IMAGE_EXTENSIONS.join(" / ")}: rename it`
+		: refusal;
+};
+
 /**
  * Check a tool's path as naming a canvas file or an image carrying its diagram,
  * and give back the form every caller works from: the lock key, the change-log
  * key and the path read and written.
  *
  * @param path The path as the AI gave it; must be absolute. One named
- *   `.jis.png` / `.jis.svg` goes through toCanvasImagePath, anything else
- *   through toCanvasFilePath
+ *   `.jis.png` / `.jis.svg` goes through toCanvasImagePath; an absolute one
+ *   named as neither kind is refused here, naming both kinds' extensions; a
+ *   canvas file's name, or a relative path, goes through toCanvasFilePath
  * @returns The path resolved through its links, of the same kind as `path`
- * @throws CanvasFileError when the gate of that kind refuses the path
+ * @throws CanvasFileError when the gate of that kind refuses the path, or when
+ *   an absolute path is named as neither kind (the refusal then names both
+ *   kinds' extensions, which toCanvasFilePath's alone would not)
  */
-export const toCanvasDocPath = (path: string): Promise<string> =>
-	isCanvasImageName(path) ? toCanvasImagePath(path) : toCanvasFilePath(path);
+export const toCanvasDocPath = async (path: string): Promise<string> => {
+	if (isCanvasImageName(path)) {
+		return toCanvasImagePath(path);
+	}
+	// A relative path goes on to toCanvasFilePath, whose refusal of it is the one
+	// that wording lives in
+	if (isAbsolute(path) && !hasCanvasFileExtension(path)) {
+		throw new CanvasFileError(describeNotCanvasPath(path));
+	}
+	return toCanvasFilePath(path);
+};
 
 /**
  * Re-throw a read failure on a path with no file behind it as one saying what

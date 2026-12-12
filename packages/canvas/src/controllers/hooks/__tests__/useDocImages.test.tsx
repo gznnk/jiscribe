@@ -10,19 +10,19 @@ import type { ResolveImage } from "../useDocImages";
 import { useDocImages } from "../useDocImages";
 
 /**
- * The resolving side of the image shape. jsdom implements FileReader but no
- * object URLs, so those are stubbed and recorded: what is under test is which
- * `src` is asked for, what a rejection becomes, and that a URL is handed back
- * when the document stops naming the file.
+ * The resolving side of the image shape. jsdom has no object URLs and decodes no
+ * image, so both are stubbed and recorded: what is under test is which `src` is
+ * asked for, what a rejection or an undecodable file becomes, and that a URL is
+ * handed back when the document stops naming the file.
  */
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 /**
  * Lets every pending turn run inside act. A resolution goes through the host's
- * promise, then a jsdom FileReader load event, then the state update — more
- * tasks than one flush covers, and a reader firing after a test has ended would
- * land in the next one's stubs.
+ * promise, then the decode, then the state update — more turns than one flush
+ * covers, and a resolution settling after a test has ended would land in the
+ * next one's stubs.
  */
 const settleResolutions = async (): Promise<void> => {
 	for (let flush = 0; flush < 10; flush++) {
@@ -42,20 +42,39 @@ const objectsOf = (...sources: string[]): Record<string, ObjectState> =>
 
 let createdObjectUrls: string[] = [];
 let revokedObjectUrls: string[] = [];
+/** The blob each stub URL was made from, which the stubbed decode judges by. */
+let blobByObjectUrl = new Map<string, Blob>();
+/** Bytes the stubbed decode refuses, as a browser refuses a file that is no image. */
+let undecodableBlobs = new Set<Blob>();
+/** Set by a test to hold decodes back; each one waits for the promise it returns. */
+let holdDecode: (() => Promise<void>) | null = null;
 
 beforeEach(() => {
 	createdObjectUrls = [];
 	revokedObjectUrls = [];
+	blobByObjectUrl = new Map();
+	undecodableBlobs = new Set();
+	holdDecode = null;
 	let nextUrlIndex = 0;
-	// jsdom has neither, so they are installed rather than spied on.
-	URL.createObjectURL = vi.fn(() => {
+	// jsdom has none of the three, so they are installed rather than spied on.
+	URL.createObjectURL = vi.fn((blob: Blob) => {
 		const objectUrl = `blob:stub/${nextUrlIndex++}`;
 		createdObjectUrls.push(objectUrl);
+		blobByObjectUrl.set(objectUrl, blob);
 		return objectUrl;
 	});
 	URL.revokeObjectURL = vi.fn((objectUrl: string) => {
 		revokedObjectUrls.push(objectUrl);
 	});
+	HTMLImageElement.prototype.decode = async function (
+		this: HTMLImageElement,
+	): Promise<void> {
+		const blob = blobByObjectUrl.get(this.src);
+		await holdDecode?.();
+		if (blob === undefined || undecodableBlobs.has(blob)) {
+			throw new DOMException("The source image cannot be decoded.");
+		}
+	};
 });
 
 afterEach(() => {
@@ -120,6 +139,66 @@ describe("useDocImages", () => {
 		expect(probe.lookup("gone.png")).toEqual({ status: "error" });
 		expect(createdObjectUrls).toEqual([]);
 		probe.unmount();
+	});
+
+	it("reports bytes that do not decode as an error, revoking the URL made to try them", async () => {
+		const notAnImage = new Blob(["not a png"], { type: "image/png" });
+		undecodableBlobs.add(notAnImage);
+		const resolveImage = vi.fn(async () => notAnImage);
+		const probe = renderHook(objectsOf("broken.png"), resolveImage);
+
+		await settleResolutions();
+
+		expect(probe.lookup("broken.png")).toEqual({ status: "error" });
+		expect(createdObjectUrls).toHaveLength(1);
+		expect(revokedObjectUrls).toEqual(createdObjectUrls);
+		probe.unmount();
+	});
+
+	it("stays loading while the bytes decode, then discards a decode whose src was dropped", async () => {
+		let releaseDecode: () => void = () => {};
+		holdDecode = () =>
+			new Promise<void>((resolve) => {
+				releaseDecode = resolve;
+			});
+		const resolveImage = vi.fn(async () => new Blob(["px"]));
+		const probe = renderHook(objectsOf("slow.png"), resolveImage);
+		await settleResolutions();
+
+		expect(createdObjectUrls).toHaveLength(1);
+		expect(probe.lookup("slow.png")).toEqual({ status: "loading" });
+
+		holdDecode = null;
+		probe.setObjects(objectsOf("other.png"));
+		await settleResolutions();
+		releaseDecode();
+		await settleResolutions();
+
+		const [slowObjectUrl, otherObjectUrl] = createdObjectUrls;
+		expect(probe.lookup("slow.png")).toEqual({ status: "loading" });
+		expect(revokedObjectUrls).toEqual([slowObjectUrl]);
+		expect(probe.lookup("other.png")).toEqual(
+			expect.objectContaining({ status: "ready", objectUrl: otherObjectUrl }),
+		);
+		probe.unmount();
+	});
+
+	it("revokes the URL of a decode that finishes after the canvas went away", async () => {
+		let releaseDecode: () => void = () => {};
+		holdDecode = () =>
+			new Promise<void>((resolve) => {
+				releaseDecode = resolve;
+			});
+		const resolveImage = vi.fn(async () => new Blob(["px"]));
+		const probe = renderHook(objectsOf("slow.png"), resolveImage);
+		await settleResolutions();
+		expect(createdObjectUrls).toHaveLength(1);
+
+		probe.unmount();
+		releaseDecode();
+		await settleResolutions();
+
+		expect(revokedObjectUrls).toEqual(createdObjectUrls);
 	});
 
 	it("leaves every src loading when there is no resolver", async () => {

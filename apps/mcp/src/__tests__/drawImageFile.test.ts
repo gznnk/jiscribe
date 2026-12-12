@@ -1979,7 +1979,7 @@ describe("export_image to a .jis.png / .jis.svg", () => {
 		});
 
 		expect(JSON.parse(readByToucher.text)).toMatchObject({
-			unknown: expect.any(String),
+			unknown: expect.stringContaining("export_image wrote over it"),
 		});
 		const otherReport = JSON.parse(readByOther.text) as {
 			changes: unknown[];

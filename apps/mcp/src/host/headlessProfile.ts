@@ -28,6 +28,7 @@ import {
 	statSync,
 	writeFileSync,
 } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -52,7 +53,10 @@ export type WindowsProfileOutcome =
 export type HeadlessProfile = {
 	/** The paths to name on the command line, one per kind of candidate */
 	paths: HeadlessProfilePaths;
-	/** Removes what the browser left behind. Idempotent, and never throws */
+	/**
+	 * Removes what the browser left behind, in the background (see
+	 * removeAfterBrowser). Idempotent, and never throws
+	 */
 	remove: () => void;
 };
 
@@ -86,6 +90,20 @@ const OWNER_FILE_NAME = "owner.json";
  * so nothing is taken away until no browser could still be starting into it
  */
 const ORPHAN_SWEEP_AGE_MS = 24 * 60 * 60 * 1_000;
+
+/**
+ * How often removing a profile is tried again while it keeps failing. The
+ * browser's own process exiting is not the last write into it: the processes
+ * it started are still writing for a moment, and a removal under them fails
+ * with ENOTEMPTY
+ */
+const PROFILE_REMOVE_MAX_RETRIES = 10;
+
+/**
+ * The wait before the first retry, in milliseconds; each retry waits this much
+ * longer than the one before (`rm`'s linear backoff)
+ */
+const PROFILE_REMOVE_RETRY_DELAY_MS = 50;
 
 /**
  * Picks the Windows path out of what `cmd.exe /c echo %TEMP%` printed.
@@ -198,6 +216,25 @@ const removeQuietly = (target: string): void => {
 		// A profile a browser still holds open, or a directory this process is not
 		// allowed to write to. Leaving it behind beats failing the launch over it
 	}
+};
+
+/**
+ * Removes a profile whose browser has just gone, trying again while the
+ * processes it started finish writing into it. Pending, it keeps a process
+ * that is shutting down alive until it is done (within the forced exit's
+ * delay). One still failing is left to the sweep of a launch made after this
+ * process has gone, or after a day if its owner file went with the failed
+ * removal.
+ */
+const removeAfterBrowser = (target: string): void => {
+	void rm(target, {
+		recursive: true,
+		force: true,
+		maxRetries: PROFILE_REMOVE_MAX_RETRIES,
+		retryDelay: PROFILE_REMOVE_RETRY_DELAY_MS,
+	}).catch(() => {
+		// Left to the sweep, as above
+	});
 };
 
 /**
@@ -377,7 +414,7 @@ export const createHeadlessProfile = (
 		paths: { nativePath, windows },
 		remove: () => {
 			for (const target of targets) {
-				removeQuietly(target);
+				removeAfterBrowser(target);
 			}
 		},
 	};

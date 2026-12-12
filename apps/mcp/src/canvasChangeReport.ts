@@ -4,9 +4,11 @@
 import { MAX_DESCRIBE_CHARS } from "@jiscribe/ai-tools";
 
 import {
+	MAX_CHANGE_ENTRIES_PER_FILE,
 	toChangePosition,
 	type CanvasChangeEntry,
 	type CanvasChangeReadResult,
+	type CanvasChangeUnknownReason,
 	type CanvasWriteEntry,
 } from "./canvasChangeLog";
 
@@ -16,9 +18,15 @@ import {
  */
 export const MAX_CHANGE_VALUE_CHARS = 200;
 
-/** What a reply says when the record does not reach back to where it starts */
-const UNKNOWN_RANGE_NOTE =
-	"The change record does not reach back that far (the server restarted, or the file was written too many times since); read the file again.";
+/** What a reply says when the record does not reach back to where it starts, by why */
+const UNKNOWN_RANGE_NOTES: Record<CanvasChangeUnknownReason, string> = {
+	notAPosition:
+		"since is not a position get_changes gave for this file; call get_changes without since to get the current one.",
+	// Neither a restart, a reset nor the file cap leaves anything to tell them apart by
+	elsewhere:
+		"The change record does not reach back that far: since came from another file, the server restarted, the file was replaced whole (export_image wrote over it, or what it held before a write could not be read), or too many other files were read or edited since; read the file again.",
+	dropped: `The file changed more than ${MAX_CHANGE_ENTRIES_PER_FILE} times since, and the oldest of those changes are no longer recorded; read the file again.`,
+};
 
 /** The values on either side of one key; a side without the key is left out */
 type ReportedValueChange = { before?: unknown; after?: unknown };
@@ -171,7 +179,7 @@ export const buildCanvasChangeReport = (
 		return {
 			text: JSON.stringify({
 				position: options.currentPosition,
-				unknown: UNKNOWN_RANGE_NOTE,
+				unknown: UNKNOWN_RANGE_NOTES[read.reason],
 			}),
 			position: options.currentPosition,
 		};

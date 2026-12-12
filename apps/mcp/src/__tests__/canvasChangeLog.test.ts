@@ -152,24 +152,32 @@ describe("createCanvasChangeLog", () => {
 		[
 			"another epoch",
 			(position: string) => `00000000-${position.split("-")[1]}`,
+			"elsewhere",
 		],
 		[
 			"a seq past the newest entry",
 			(position: string) => `${readEpoch(position)}-2`,
+			"notAPosition",
 		],
-		["no hyphen", (position: string) => readEpoch(position)],
-		["a negative seq", (position: string) => `${readEpoch(position)}--1`],
+		["no hyphen", (position: string) => readEpoch(position), "notAPosition"],
+		[
+			"a negative seq",
+			(position: string) => `${readEpoch(position)}--1`,
+			"notAPosition",
+		],
 		[
 			"a seq with leading zeros",
 			(position: string) => `${readEpoch(position)}-01`,
+			"notAPosition",
 		],
 		[
 			"upper-case hex",
 			(position: string) => `ABCDEF01-${position.split("-")[1]}`,
+			"notAPosition",
 		],
-		["a short epoch", (position: string) => position.slice(1)],
-		["an empty string", () => ""],
-	])("answers unknown for %s", (_label, makePosition) => {
+		["a short epoch", (position: string) => position.slice(1), "notAPosition"],
+		["an empty string", () => "", "notAPosition"],
+	] as const)("answers unknown for %s", (_label, makePosition, reason) => {
 		const changeLog = createCanvasChangeLog();
 		changeLog.observe(FILE_PATH, docOf(rect("r1")), outside);
 		changeLog.observe(FILE_PATH, docOf(rect("r1", 1)), outside);
@@ -182,6 +190,7 @@ describe("createCanvasChangeLog", () => {
 
 		expect(changeLog.readSince(FILE_PATH, badPosition)).toEqual({
 			kind: "unknown",
+			reason,
 		});
 	});
 
@@ -190,6 +199,7 @@ describe("createCanvasChangeLog", () => {
 
 		expect(changeLog.readSince(FILE_PATH, "0123abcd-0")).toEqual({
 			kind: "unknown",
+			reason: "elsewhere",
 		});
 	});
 
@@ -203,9 +213,13 @@ describe("createCanvasChangeLog", () => {
 		}
 
 		// Entries 1 and 2 are gone: from 1 on, entry 2 is missing; from 2 on, none is
-		expect(changeLog.readSince(FILE_PATH, start)).toEqual({ kind: "unknown" });
+		expect(changeLog.readSince(FILE_PATH, start)).toEqual({
+			kind: "unknown",
+			reason: "dropped",
+		});
 		expect(changeLog.readSince(FILE_PATH, toChangePosition(epoch, 1))).toEqual({
 			kind: "unknown",
+			reason: "dropped",
 		});
 		const fromSecond = readEntries(changeLog, toChangePosition(epoch, 2));
 		expect(fromSecond).toHaveLength(MAX_CHANGE_ENTRIES_PER_FILE);
@@ -284,6 +298,7 @@ describe("createCanvasChangeLog", () => {
 		if (readEpoch(after) !== readEpoch(before)) {
 			expect(changeLog.readSince(FILE_PATH, before)).toEqual({
 				kind: "unknown",
+				reason: "elsewhere",
 			});
 		}
 	});

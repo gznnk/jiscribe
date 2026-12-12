@@ -76,15 +76,16 @@ Reading the file is the host's, through the `resolveImage` prop on `<Canvas>`:
 it is handed the `src` untouched and answers with a `Blob`,
 the way `onOpenReference` is handed a `meta.reference`. The canvas neither
 resolves nor validates the path — the one reading of it every host shares is
-`splitDocRelativePath` (`@jiscribe/doc`). Omit the prop, reject the promise, or
-have no `<Canvas>` around the tree at all, and the shape draws a placeholder
-rather than nothing; an image never silently disappears from the drawing.
+`splitDocRelativePath` (`@jiscribe/doc`). Omit the prop, reject the promise,
+answer with bytes the browser cannot decode as an image, or have no `<Canvas>`
+around the tree at all, and the shape draws a placeholder rather than nothing;
+an image never silently disappears from the drawing.
 
 What arrives is kept per `src` (`useDocImages`) as a blob URL the live `<image>`
 draws from, plus the same bytes as a `data:` URI, which is what an export writes:
 `.jis.svg` and PNG both inline the bytes, since a blob URL names nothing outside
-the tab it was made in. An image whose file never arrived is dropped from the
-exported file — it is the placeholder's own drawing that a viewer of a diagram
+the tab it was made in. An image whose file never arrived, or arrived and did
+not decode, is dropped from the exported file — it is the placeholder's own drawing that a viewer of a diagram
 gets, never a dead reference.
 
 ### Text Model Asymmetry (a shape's `text` vs. a connector's `label`)
