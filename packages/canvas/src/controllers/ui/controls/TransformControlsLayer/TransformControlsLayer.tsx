@@ -5,10 +5,10 @@ import { memo } from "react";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
-import { readPolyFrame } from "../../../../states/utils/readPolyFrame";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
+import { readPolyFrame } from "../../../utils/extent/readPolyFrame";
 import { collectOutlinedPartRegions } from "../../utils/collectOutlinedPartRegions";
 import type { SelectionDragKind } from "../../utils/readSelectionDragKind";
 import { resolveTransformHandles } from "../ObjectTransformHandlesRegistry";

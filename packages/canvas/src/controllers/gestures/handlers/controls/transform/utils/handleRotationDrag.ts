@@ -12,12 +12,12 @@ import {
 import { updateSingleGroupBounds } from "./updateSingleGroupBounds";
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../../../states/objects/primitives/group/GroupState";
-import { readPolyFrame } from "../../../../../../states/utils/readPolyFrame";
 import { rotateChildren } from "../../../../../behaviors/base/GroupChildrenTransform";
 import { rotatePolyAboutCenter } from "../../../../../behaviors/base/PolyTransform";
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../../../registries/ICanvasRegistries";
 import { createCowObjects } from "../../../../../utils/cowObjects";
+import { readPolyFrame } from "../../../../../utils/extent/readPolyFrame";
 import type { CanvasEvent } from "../../../../registry/GestureHandlerTypes";
 
 /** Angle step the rotation snaps to while Shift is held, in degrees */

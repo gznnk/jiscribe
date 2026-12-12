@@ -5,7 +5,7 @@ import {
 } from "@jiscribe/geometry";
 import type { Point, PolyVertex, TransformedFrame } from "@jiscribe/geometry";
 
-import { readPolyBoundsPoints } from "./readPolyBoundsPoints";
+import { readPolyBoundsPoints } from "../../../states/utils/readPolyBoundsPoints";
 
 /** The last frame taken from each outline, and the angle it was taken at. */
 const framesByOutline = new WeakMap<
