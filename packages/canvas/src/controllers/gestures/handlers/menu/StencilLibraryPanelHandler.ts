@@ -1,10 +1,10 @@
+import { OTHER_SHAPES_POPOVER_TARGET_ID } from "./utils/otherShapesTargetIds";
 import { closeStencilPopups } from "../../../utils/uiState/closeStencilPopups";
 import type {
 	CanvasEvent,
 	GestureHandler,
 } from "../../registry/GestureHandlerTypes";
 import { isPerTargetInteraction } from "../utils/isPerTargetInteraction";
-import { OTHER_SHAPES_POPOVER_TARGET_ID } from "./utils/otherShapesTargetIds";
 
 /**
  * GestureHandler for the shape library's own chrome, in the sidebar and in the

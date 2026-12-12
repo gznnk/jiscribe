@@ -1,5 +1,6 @@
 import { isTransform } from "@jiscribe/geometry";
 
+import { RESIZE_ANCHOR_GEOMETRIES } from "./calcAnchorResize";
 import { DEFAULT_LOCK_ASPECT_RATIO } from "../../../../../../states/objects/base/TransformState";
 import type {
 	ResizedAxes,
@@ -11,7 +12,6 @@ import type {
 } from "../../../../../CanvasTypes";
 import type { CanvasEvent } from "../../../../registry/GestureHandlerTypes";
 import type { TransformAnchorType } from "../TransformAnchorType";
-import { RESIZE_ANCHOR_GEOMETRIES } from "./calcAnchorResize";
 
 /**
  * What a resize has to say about itself before it starts: only the modifier that

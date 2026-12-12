@@ -1,3 +1,4 @@
+import { findFirstEndSectionId } from "./findFirstEndSectionId";
 import type { CommandRegistry } from "../../../../commands/CommandRegistry";
 import { ToggleSidebarsCommand } from "../../../../commands/view/ToggleSidebarsCommand";
 import type { Stencil } from "../../../objects/Stencil";
@@ -7,7 +8,6 @@ import {
 	type ResolvedStencilCategory,
 } from "../../StencilLibrary/utils/resolveStencilCategory";
 import type { ToolbarItem, ToolbarSection } from "../toolbarSections";
-import { findFirstEndSectionId } from "./findFirstEndSectionId";
 
 /** A toolbar item with its registry lookups done, ready to draw. */
 export type ResolvedToolbarItem =

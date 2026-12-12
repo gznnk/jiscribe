@@ -8,10 +8,10 @@ import {
 	canvasToStateReusing,
 } from "../../states/canvas/CanvasMapper";
 import type { CanvasControllerState } from "../CanvasTypes";
+import { resolveDocSnapshot } from "../history/resolveDocSnapshot";
 import type { CanvasAction } from "../reducer/CanvasActions";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
 import type { createSelfSaveNonceTracker } from "./utils/createSelfSaveNonceTracker";
-import { resolveDocSnapshot } from "../history/resolveDocSnapshot";
 
 export type UseSyncExternalDocParams = {
 	/** The latest CanvasDoc passed from the parent */

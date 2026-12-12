@@ -1,10 +1,10 @@
+import { OTHER_SHAPES_BUTTON_TARGET_ID } from "./utils/otherShapesTargetIds";
 import { commitTextEditIfNeeded } from "../../../textEdit/commitTextEditIfNeeded";
 import type {
 	CanvasEvent,
 	GestureHandler,
 } from "../../registry/GestureHandlerTypes";
 import { isPerTargetInteraction } from "../utils/isPerTargetInteraction";
-import { OTHER_SHAPES_BUTTON_TARGET_ID } from "./utils/otherShapesTargetIds";
 
 /**
  * GestureHandler for the stencil bar's "Other shapes" button.
