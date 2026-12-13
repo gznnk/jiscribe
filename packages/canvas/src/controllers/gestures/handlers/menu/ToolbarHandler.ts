@@ -8,15 +8,17 @@ import type {
 import { isPerTargetInteraction } from "../utils/isPerTargetInteraction";
 
 /**
- * GestureHandler that processes interactions on the top toolbar and the stencil
- * bar. Handles events with targetKind "menu" and targetId "toolbar" or
- * "stencil-bar". Only the bar element carries those attributes (each of the
- * two pills, while the top bar is collapsed); its buttons carry just
- * data-action and resolve their kind/id through closest(), so a press on the
- * bar's empty area arrives here with no targetAction and only dismisses the
- * open menus, the Other shapes popover among them. The stencil bar's presets
- * carry their own `stencil-library` target and its "Other shapes" button its
- * own `other-shapes-button` (OtherShapesToggleHandler), so neither reaches here.
+ * GestureHandler that processes interactions on the top toolbar, the stencil
+ * bar and the preview's exit. Handles events with targetKind "menu" and
+ * targetId "toolbar", "stencil-bar" or "preview-exit". Only the bar element
+ * carries those attributes (each of the two pills, while the top bar is
+ * collapsed); its buttons carry just data-action and resolve their kind/id
+ * through closest(), so a press on the bar's empty area arrives here with no
+ * targetAction and only dismisses the open menus, the Other shapes popover
+ * among them. The exit (PreviewExitButton) is one button carrying all three
+ * itself. The stencil bar's presets carry their own `stencil-library` target
+ * and its "Other shapes" button its own `other-shapes-button`
+ * (OtherShapesToggleHandler), so neither reaches here.
  *
  * targetAction format:
  * - `command:{commandId}` → execute the command (canExecute is judged inside handleCommand)
@@ -34,7 +36,9 @@ export const ToolbarHandler: GestureHandler = {
 	supports(event: CanvasEvent) {
 		return (
 			event.targetKind === "menu" &&
-			(event.targetId === "toolbar" || event.targetId === "stencil-bar") &&
+			(event.targetId === "toolbar" ||
+				event.targetId === "stencil-bar" ||
+				event.targetId === "preview-exit") &&
 			isPerTargetInteraction(event)
 		);
 	},
@@ -43,7 +47,7 @@ export const ToolbarHandler: GestureHandler = {
 		let nextState = state;
 
 		// Close the context menu and any open category flyout on a press over
-		// either bar — its buttons and its empty area alike.
+		// either bar — its buttons and its empty area alike — or the exit.
 		if (event.type === "pressed") {
 			nextState = {
 				...nextState,

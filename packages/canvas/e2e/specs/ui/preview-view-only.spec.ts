@@ -6,8 +6,8 @@ import { selectors } from "../../support/selectors";
 /**
  * The preview a host forces through the `viewOnly` prop (`?viewOnly` on the
  * harness, and `__setHarnessViewOnly` to flip it live): no chrome at all, not
- * even the exit pill the toolbar's toggle offers, a press only pans, the wheel
- * zooms, and nothing on the canvas leaves it.
+ * even the exit shown in the preview the toolbar's toggle enters, a press only
+ * pans, the wheel zooms, and nothing on the canvas leaves it.
  *
  * The rect comes in through the harness's doc hook, since there is no tool to
  * draw it with; a doc arriving while the host holds the preview keeps it.
@@ -71,11 +71,10 @@ const setViewOnly = async (
 
 const expectNoChrome = async (canvas: CanvasDriver): Promise<void> => {
 	const page = canvas.page;
-	// Unlike the toggle's preview, not even the pill carrying the bar's
-	// data-kind / data-id is drawn.
+	// Unlike the toggle's preview, not even the exit is drawn.
 	await expect(page.locator(selectors.toolbar)).toHaveCount(0);
 	await expect(page.locator(selectors.previewToggle)).toHaveCount(0);
-	await expect(page.locator(selectors.previewPill)).toHaveCount(0);
+	await expect(page.locator(selectors.previewExit)).toHaveCount(0);
 	await expect(page.locator(selectors.toolbarPill("start"))).toHaveCount(0);
 	await expect(page.locator(selectors.toolbarPill("end"))).toHaveCount(0);
 	await expect(page.locator(selectors.stencilBar)).toHaveCount(0);
@@ -85,9 +84,10 @@ const expectNoChrome = async (canvas: CanvasDriver): Promise<void> => {
 };
 
 /**
- * Records, from before the page's own scripts run, whether the toolbar or the
- * stencil bar was ever attached. Both added and removed nodes are matched, so
- * a bar that lived for a single commit is caught even once it is gone again.
+ * Records, from before the page's own scripts run, whether the toolbar, the
+ * stencil bar or the preview's exit was ever attached. Both added and removed
+ * nodes are matched, so one that lived for a single commit is caught even
+ * once it is gone again.
  */
 const watchForChromeFromLoad = async (canvas: CanvasDriver): Promise<void> => {
 	await canvas.page.addInitScript(
@@ -115,7 +115,7 @@ const watchForChromeFromLoad = async (canvas: CanvasDriver): Promise<void> => {
 				}
 			}).observe(document, { childList: true, subtree: true });
 		},
-		[selectors.toolbar, selectors.stencilBar],
+		[selectors.toolbar, selectors.stencilBar, selectors.previewExit],
 	);
 };
 
@@ -264,13 +264,13 @@ test.describe("viewOnly flipped live", () => {
 	}) => {
 		const page = canvas.page;
 		await canvas.enterPreview();
-		await expect(page.locator(selectors.previewPill)).toBeVisible();
+		await expect(page.locator(selectors.previewExit)).toBeVisible();
 
 		await setViewOnly(canvas, true);
 		await expectNoChrome(canvas);
 
 		await setViewOnly(canvas, false);
-		await expect(page.locator(selectors.previewPill)).toHaveCount(0);
+		await expect(page.locator(selectors.previewExit)).toHaveCount(0);
 		await expect(page.locator(selectors.stencilBar)).toBeVisible();
 		await expect(page.locator(selectors.previewToggle)).toHaveAttribute(
 			"aria-pressed",

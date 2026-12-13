@@ -22,7 +22,6 @@ import {
 	type ResolvedToolbarSection,
 } from "./utils/resolveToolbarSections";
 import { useCanvasMessages } from "../../../../foundation/i18n/CanvasMessagesContext";
-import type { CanvasControllerState } from "../../../CanvasTypes";
 import { TogglePreviewCommand } from "../../../commands/view/TogglePreviewCommand";
 import { ToggleSidebarsCommand } from "../../../commands/view/ToggleSidebarsCommand";
 import { commandAction } from "../../../gestures/handlers/menu/utils/menuActions";
@@ -55,20 +54,11 @@ type ToolbarProps = {
 	 * The chrome's form (`CanvasControllerState.isChromeExpanded`): the pressed
 	 * look of the `sidebarsToggle` item, and the form of the bar — the
 	 * full-width bar while true, the two corner pills (each section on its
-	 * `collapsedAlign` side) while false. Ignored in preview, where
-	 * `previewOwner` decides the bar alone. Canvas places the bar from
+	 * `collapsedAlign` side) while false. Canvas places the bar from
 	 * `isFullWidthToolbarShown`: above the viewport for the full-width bar,
-	 * inside it for every pill.
+	 * inside it for the pills.
 	 */
 	isChromeExpanded: boolean;
-	/**
-	 * Who holds the canvas in preview (`CanvasControllerState.previewOwner`).
-	 * `"toggle"` draws one pill at the top right holding only the
-	 * `previewToggle` items, pressed, and nothing at all when the sections have
-	 * none; `"host"` draws nothing, since the host's preview offers no exit;
-	 * null draws the bar in the form `isChromeExpanded` gives.
-	 */
-	previewOwner: CanvasControllerState["previewOwner"];
 };
 
 /** Stable within a resolved bar; the index only serves the anonymous items. */
@@ -93,8 +83,9 @@ const toolbarItemKey = (item: ResolvedToolbarItem, index: number): string => {
  * sidebar toggles, the zoom readout and any command buttons and host slots the
  * host declared. While the chrome is expanded it is one full-width bar; while
  * collapsed, two pills floating over the top corners (see
- * arrangeToolbarPills); in the toggle's preview, one pill holding only the
- * exit.
+ * arrangeToolbarPills). Canvas does not mount it in preview, where the only
+ * control is PreviewExitButton, so its `previewToggle` item is always drawn
+ * unpressed, as the way in.
  *
  * - Shape tools operate through the gesture system (data-kind="menu").
  * - Zoom +/-, the readout and every `command` item go through the command
@@ -118,7 +109,6 @@ const ToolbarComponent: React.FC<ToolbarProps> = ({
 	isStencilLibraryPanelShown,
 	isPropertyPanelShown,
 	isChromeExpanded,
-	previewOwner,
 }) => {
 	const messages = useCanvasMessages();
 	const { stencil, command } = useCanvasRegistries();
@@ -213,9 +203,9 @@ const ToolbarComponent: React.FC<ToolbarProps> = ({
 						type="button"
 						aria-label={messages.toolbarPreview}
 						title={messages.toolbarPreview}
-						aria-pressed={previewOwner === "toggle"}
+						aria-pressed={false}
 						data-action={commandAction(TogglePreviewCommand.id)}
-						isOpen={previewOwner === "toggle"}
+						isOpen={false}
 					>
 						<PreviewIcon />
 					</ToolbarToggleButton>
@@ -251,35 +241,7 @@ const ToolbarComponent: React.FC<ToolbarProps> = ({
 	// buttons carry only data-action and resolve their kind/id here through
 	// closest(), and a press on the empty area arrives with no action (dismissing
 	// the open menus). Nested targets with a different id (stencil-category /
-	// stencil-library) keep their own [data-kind] and still win. The preview
-	// pill keeps data-id="toolbar" too, since ToolbarHandler routes on it.
-	if (previewOwner === "host") {
-		return null;
-	}
-	if (previewOwner === "toggle") {
-		const previewToggleItems = resolvedSections.flatMap((section) =>
-			section.items.filter((item) => item.type === "previewToggle"),
-		);
-		if (previewToggleItems.length === 0) {
-			return null;
-		}
-		return (
-			<ToolbarPill
-				edge="end"
-				data-kind="menu"
-				data-id="toolbar"
-				data-testid="toolbar-pill:preview"
-			>
-				<ToolbarGroup startsEndGroup={false}>
-					{previewToggleItems.map((item, index) => (
-						<Fragment key={toolbarItemKey(item, index)}>
-							{renderItem(item)}
-						</Fragment>
-					))}
-				</ToolbarGroup>
-			</ToolbarPill>
-		);
-	}
+	// stencil-library) keep their own [data-kind] and still win.
 	if (!isChromeExpanded) {
 		return (
 			<>

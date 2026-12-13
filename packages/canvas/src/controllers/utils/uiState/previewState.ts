@@ -24,7 +24,7 @@ export const isPreviewExitOffered = (
 /**
  * Whether a press on this target pans in preview: every one not on a menu,
  * since handleGesture routes those to the background and a menu keeps its own
- * handler (the exit pill's). The one place the rule is written; the router,
+ * handler (the exit's, PreviewExitButton). The one place the rule is written; the router,
  * the pinch and fling policies and the scroll wall all read it.
  *
  * @param state - Only `previewOwner` is read; false whenever not previewing

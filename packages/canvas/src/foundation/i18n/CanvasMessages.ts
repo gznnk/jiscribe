@@ -14,6 +14,7 @@ export const defaultCanvasMessages: CanvasMessages = {
 	toolbarPropertyPanel: "Properties",
 	toolbarSidebars: "Sidebars",
 	toolbarPreview: "Preview",
+	previewExit: "Exit preview",
 
 	stencilBarOtherShapes: "Other shapes",
 

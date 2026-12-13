@@ -87,7 +87,7 @@
 プレビュー中（`previewOwner !== null`。閲覧専用でパンとズームしかしない）は、`handleGesture` が
 `targetKind` が `"menu"` 以外のイベントを背景（`targetKind: "canvas"`、`targetPart` / `targetAction` なし）への
 ものに書き換えてから振り分ける。図形やコントロールの上の押下も背景のものとして届くので、図形ごとのハンドラは
-プレビューを知らない。メニューだけは元のハンドラへ通す（プレビュー中に出ているのは出口のピルだけ）。
+プレビューを知らない。メニューだけは元のハンドラへ通す（プレビュー中に出ているのは出口 `preview-exit` だけ）。
 `CanvasEventHandler` は冒頭の `zoom` / `scroll` の処理の直後でプレビューを分け（`handlePreviewGesture`）、
 どのボタンのドラッグもパンにし、それ以外（押下・click・doubleClick・longPress）では何もしない
 （選択・コンテキストメニュー・テキスト編集の確定も起きない）。タッチの 2 本目でピンチへ移るパンの判定

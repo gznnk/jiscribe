@@ -128,7 +128,7 @@ export const CanvasBody = styled.div`
  * useContainerResize) and the screen position of the contained SVG
  * (getScreenCTM). Constraining it below the full-width toolbar makes the top
  * edge band align with the "visible top of the canvas"; the collapsed toolbar's
- * pills (the preview's one pill too) and the stencil bar are positioned inside
+ * pills (the preview's exit too) and the stencil bar are positioned inside
  * it instead, over the canvas.
  */
 export const Viewport = styled.div<ViewportProps>`

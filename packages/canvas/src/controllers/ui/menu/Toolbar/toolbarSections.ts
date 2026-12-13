@@ -34,10 +34,10 @@ import { DEFAULT_STENCIL_BAR_PRESET_IDS } from "../StencilBar/stencilBarPresets"
  * - `sidebarsToggle`: the switch between the chrome's two forms (the
  *   `toggleSidebars` command), pressed while expanded. Dropped when the host
  *   switched the command off via `CanvasConfig.commands`.
- * - `previewToggle`: enters and leaves the preview (the `togglePreview`
- *   command), pressed while in it. In preview it is the only control drawn, as
- *   one pill at the top right. Dropped when the host switched the command off
- *   via `CanvasConfig.commands`. A host that hides the toolbar
+ * - `previewToggle`: enters the preview (the `togglePreview` command). In
+ *   preview the bar is not drawn; while the sections hold this item, an exit
+ *   is drawn in its place (see PreviewExitButton). Dropped when the host
+ *   switched the command off via `CanvasConfig.commands`. A host that hides the toolbar
  *   (`toolbar.show === false`) or whose own sections lack this item offers no
  *   way in from the UI, and holds the canvas in preview through the `viewOnly`
  *   prop instead.

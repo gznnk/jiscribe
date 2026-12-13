@@ -94,7 +94,7 @@ In preview (`previewOwner !== null`: view-only, where only panning and zooming h
 rewrites every event whose `targetKind` is not `"menu"` into one on the background (`targetKind: "canvas"`,
 no `targetPart` / `targetAction`) before routing it. A press on a shape or a control arrives as a press on the
 background, so the per-target handlers never need to know about preview. Menus still reach their own handler
-(the one on screen in preview is the pill holding the exit). `CanvasEventHandler` branches into preview right
+(the one on screen in preview is the exit, `preview-exit`). `CanvasEventHandler` branches into preview right
 after its `zoom` / `scroll` handling (`handlePreviewGesture`): a drag with any button pans, and nothing else
 (press, click, doubleClick, longPress) does anything — no selection, no context menu, no text-edit commit.
 Which drags count as a pan that a second touch may turn into a pinch (`isViewportPanDrag`), and which view

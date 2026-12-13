@@ -102,7 +102,7 @@ export const isPropertyPanelShown = (
 /**
  * Whether the toolbar is drawn as the full-width bar above the viewport: the
  * expanded chrome, outside preview. False draws it inside the viewport, as the
- * corner pills or, in preview, the one pill holding the exit.
+ * corner pills, or not at all in preview, where only the exit is drawn.
  *
  * @param chromeSidebars - Only `isChromeExpanded` and `previewOwner` are read
  */

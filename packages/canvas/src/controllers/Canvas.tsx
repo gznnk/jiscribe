@@ -80,6 +80,7 @@ import type {
 	OpenReferenceHandler,
 	OpenReferencePayload,
 } from "./ui/menu/ObjectMenu/ObjectMenuTypes";
+import { PreviewExitButton } from "./ui/menu/PreviewExitButton";
 import { PropertyPanel } from "./ui/menu/PropertyPanel/PropertyPanel";
 import {
 	StencilBar,
@@ -96,6 +97,7 @@ import {
 	ToolbarCommandStateContext,
 	type ToolbarSection,
 } from "./ui/menu/Toolbar";
+import { isPreviewToggleInBar } from "./ui/menu/Toolbar/utils/isPreviewToggleInBar";
 import { ExportDialog } from "./ui/modal/ExportDialog";
 import { ShortcutHelpModal } from "./ui/modal/ShortcutHelp/ShortcutHelpModal";
 import type { StencilCategory } from "./ui/objects/StencilCategory";
@@ -284,7 +286,8 @@ type CanvasProps = {
 		 * corners, which the canvas then fills to the top. Each section goes on
 		 * the same side as on the full bar unless its `collapsedAlign` says
 		 * otherwise, `"hidden"` hiding it. In the preview the `previewToggle`
-		 * item enters, the bar is only that item, as one pill at the top right.
+		 * item enters, the bar is not drawn; while the sections hold that item,
+		 * an exit is drawn in its place (see PreviewExitButton).
 		 */
 		sections?: ToolbarSection[];
 	};
@@ -342,11 +345,11 @@ type CanvasProps = {
 	/**
 	 * Forces the view-only preview (default `false`): a drag pans, the wheel,
 	 * pinch and zoom commands zoom, and nothing is edited, selected or opened.
-	 * No chrome is drawn, not even the exit pill the toolbar's toggle offers,
-	 * and `togglePreview` is refused while it is set, so only the host can end
-	 * it. Live: turning it on mid-drag cancels the drag and commits an open
-	 * text edit; turning it off returns to editing, without restoring a
-	 * preview the user had toggled before. Not persisted (`onSidebarsChange`
+	 * No chrome is drawn, not even the exit the preview entered from the
+	 * toolbar's toggle shows, and `togglePreview` is refused while it is set,
+	 * so only the host can end it. Live: turning it on mid-drag cancels the
+	 * drag and commits an open text edit; turning it off returns to editing,
+	 * without restoring a preview the user had toggled before. Not persisted (`onSidebarsChange`
 	 * does not report it).
 	 */
 	viewOnly?: boolean;
@@ -562,7 +565,7 @@ const CanvasComponent = ({
 
 	// The chrome's form decides the toolbar's form, the stencil bar and the
 	// ObjectMenu; a sidebar is drawn only within the expanded form. Preview
-	// hides all of it but the exit pill, without touching the form or the
+	// hides all of it, drawing only its exit, without touching the form or the
 	// panels, so leaving it brings back what was there. The form and both
 	// panels are reducer state from the first render on (seeded from
 	// `initialConfig.sidebars`), so the first measurement already sees the bar
@@ -735,6 +738,14 @@ const CanvasComponent = ({
 	const { minX, minY, zoom } = drawnViewport;
 
 	const toolbarSections = toolbar?.sections ?? DEFAULT_TOOLBAR_SECTIONS;
+	const hasPreviewToggleInBar = useMemo(
+		() => isPreviewToggleInBar(toolbarSections, registries.command),
+		[toolbarSections, registries],
+	);
+	const isPreviewExitShown =
+		isPreviewExitOffered(state) &&
+		toolbar?.show !== false &&
+		hasPreviewToggleInBar;
 
 	// The press-and-hold grabbing of a pan comes from useDragCursorLock.
 	let viewportCursor: string | undefined;
@@ -750,10 +761,11 @@ const CanvasComponent = ({
 	const resolveToolbarCommandState = (commandId: string) =>
 		resolveCommandState(state, registries, commandId);
 
-	// One element for every form of the bar; where it is mounted depends on the
-	// form (see the two places below).
+	// One element for either form of the bar; where it is mounted depends on the
+	// form (see the two places below). Not in preview, where the only control
+	// is the exit (PreviewExitButton).
 	const toolbarElement =
-		toolbar?.show !== false ? (
+		toolbar?.show !== false && !isPreviewing ? (
 			<ToolbarCommandStateContext value={resolveToolbarCommandState}>
 				<Toolbar
 					activePresetId={drawingPresetId}
@@ -763,7 +775,6 @@ const CanvasComponent = ({
 					isStencilLibraryPanelShown={isStencilLibraryPanelShown(state)}
 					isPropertyPanelShown={isPropertyPanelShown(state)}
 					isChromeExpanded={isChromeExpanded}
-					previewOwner={state.previewOwner}
 				/>
 			</ToolbarCommandStateContext>
 		) : null;
@@ -890,9 +901,10 @@ const CanvasComponent = ({
 							</StencilBarDock>
 						)}
 						{/* Collapsed, the bar's two pills float over the top corners,
-						    and in preview the one pill holding the exit; placed here
-						    for the same reasons as the stencil bar */}
+						    and in preview the exit over the top-right one's place;
+						    placed here for the same reasons as the stencil bar */}
 						{!isFullWidthToolbarShown && toolbarElement}
+						{isPreviewExitShown && <PreviewExitButton />}
 						<ViewportOverlay>
 							<BusyIndicator
 								busyLabel={

@@ -19,9 +19,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   end of `DEFAULT_TOOLBAR_VIEW_SECTION`, after zoom to fit (the
   `previewToggle` toolbar item and the `togglePreview` command), enters it:
   the chrome is hidden — the toolbar, the stencil bar, both sidebars, the
-  ObjectMenu and the context menu — and one pill at the top right holds the
-  same toggle, pressed, to leave by; Escape leaves too. A drag with any
-  button pans, a mouse or pen drag coasting on after release, and the wheel,
+  ObjectMenu and the context menu — and the only control left is an exit at
+  the top right, a faint icon that shows as a pressed toggle in a pill while
+  hovered or keyboard-focused; Escape leaves too. A drag with any button pans, a mouse or pen drag coasting on after release, and the wheel,
   pinch and zoom commands zoom; nothing is selected, edited, drawn or pasted,
   and the shortcuts outside the view category do nothing. Leaving brings back
   the chrome in the form and with the panels it had. It is not persisted with
@@ -34,6 +34,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   off returns to editing, not to a preview the toggle had entered before. In
   preview the selection handle selects nothing, and an AI's `select_objects`
   names preview among the reasons an id was not selected.
+  `interaction.getStatus()` reports it as `isPreviewing`, whoever entered it,
+  and leaves it out of `isBusy`. `CanvasMessages` gains `toolbarPreview` (the
+  toggle) and `previewExit` (the exit).
 - **CLI: an image can be the only file a diagram is kept in.** `validate`,
   `diagnose`, `render` and `preview` take a `.png` or `.svg` with a document
   embedded (one `render` or an editor's export wrote) wherever they take a

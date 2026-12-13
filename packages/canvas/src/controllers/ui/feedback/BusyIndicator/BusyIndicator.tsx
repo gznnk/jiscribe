@@ -14,9 +14,9 @@ type BusyIndicatorProps = {
 	busyLabel: string | LocaleMessages<string> | null;
 	/**
 	 * Whether the full-width toolbar is drawn above the viewport
-	 * (`isFullWidthToolbarShown`). False whenever a pill floats over the
-	 * viewport's top edge instead: the collapsed chrome's corner pills, or the
-	 * preview's one pill
+	 * (`isFullWidthToolbarShown`). False whenever the viewport reaches the top
+	 * instead: under the collapsed chrome's corner pills, or in preview, where
+	 * at most the exit floats there
 	 */
 	isFullWidthToolbarShown: boolean;
 };

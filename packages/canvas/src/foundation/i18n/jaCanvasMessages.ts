@@ -9,6 +9,7 @@ export const jaCanvasMessages: CanvasMessages = {
 	toolbarPropertyPanel: "プロパティ",
 	toolbarSidebars: "サイドバー",
 	toolbarPreview: "プレビュー",
+	previewExit: "プレビューを終了",
 
 	stencilBarOtherShapes: "その他の図形",
 

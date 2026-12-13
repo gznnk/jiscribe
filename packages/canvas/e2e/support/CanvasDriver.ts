@@ -895,9 +895,9 @@ export class CanvasDriver {
 	}
 
 	/**
-	 * Press the toolbar's preview toggle and wait for it to show pressed, in the
-	 * preview pill. Entering hides the full-width toolbar and both sidebars, so
-	 * the origin moves while the drawing stays put on screen.
+	 * Press the toolbar's preview toggle and wait for the preview's exit to show.
+	 * Entering hides the full-width toolbar and both sidebars, so the origin
+	 * moves while the drawing stays put on screen.
 	 *
 	 * @returns A map from a content point taken before entering to the content
 	 *   point of the same spot on the drawing after, as
@@ -910,8 +910,8 @@ export class CanvasDriver {
 	}
 
 	/**
-	 * Press the preview pill's toggle and wait for the toggle to show unpressed
-	 * on the bar again; the counterpart of enterPreview(). Escape leaves too
+	 * Press the preview's exit and wait for it to go and the toolbar's toggle to
+	 * show unpressed again; the counterpart of enterPreview(). Escape leaves too
 	 * (pressEscape), without re-measuring.
 	 *
 	 * @returns The same kind of map as enterPreview(), for the chrome coming back
@@ -928,11 +928,15 @@ export class CanvasDriver {
 		await this.measureOrigin();
 		const originBefore = { x: this.originX, y: this.originY };
 		const previewToggle = this.page.locator(selectors.previewToggle);
-		await previewToggle.click();
-		await expect(previewToggle).toHaveAttribute(
-			"aria-pressed",
-			String(isEntering),
-		);
+		const previewExit = this.page.locator(selectors.previewExit);
+		if (isEntering) {
+			await previewToggle.click();
+			await expect(previewExit).toBeVisible();
+		} else {
+			await previewExit.click();
+			await expect(previewExit).toHaveCount(0);
+			await expect(previewToggle).toHaveAttribute("aria-pressed", "false");
+		}
 		await this.measureOrigin();
 		const shift = {
 			x: originBefore.x - this.originX,

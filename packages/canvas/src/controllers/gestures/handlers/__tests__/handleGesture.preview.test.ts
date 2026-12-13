@@ -175,13 +175,13 @@ describe("handleGesture - preview", () => {
 		expect(zoomed.viewport.zoom).toBeGreaterThan(start.viewport.zoom);
 	});
 
-	it("routes a menu press to its own handler, so the pill's toggle leaves preview", () => {
+	it("routes a menu press to its own handler, so the exit leaves preview", () => {
 		const next = apply(
 			previewState(),
 			onRect({
 				type: "click",
 				targetKind: "menu",
-				targetId: "toolbar",
+				targetId: "preview-exit",
 				targetAction: commandAction("togglePreview"),
 			}),
 		);

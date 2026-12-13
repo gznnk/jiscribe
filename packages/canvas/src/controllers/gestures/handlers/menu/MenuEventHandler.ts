@@ -33,9 +33,10 @@ export const MENU_HANDLERS: readonly GestureHandler[] = [
  * Main handler for all menu-level events.
  * Routes each event to the first sub-handler whose supports() accepts it. The
  * sub-handlers split on targetId (stencil-library / stencil-library-panel and
- * other-shapes-popover / property-panel / stencil-category / toolbar and
- * stencil-bar / other-shapes-button / context-menu / object-menu) and are
- * mutually exclusive, so the array order never decides routing.
+ * other-shapes-popover / property-panel / stencil-category / toolbar,
+ * stencil-bar and preview-exit / other-shapes-button / context-menu /
+ * object-menu) and are mutually exclusive, so the array order never decides
+ * routing.
  *
  * A drag on a menu is a `"menu"` one unless the sub-handler names it otherwise
  * (a preset dragged off the StencilLibrary is a `"stencil"` drag).

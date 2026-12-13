@@ -27,6 +27,11 @@ describe("resolveCanvasMessages", () => {
 		);
 	});
 
+	it("names the preview's exit after leaving, not after the toggle that enters", () => {
+		expect(resolveCanvasMessages("ja").previewExit).toBe("プレビューを終了");
+		expect(resolveCanvasMessages("en").previewExit).toBe("Exit preview");
+	});
+
 	it("language subtag fallback -> ja-JP resolves to the ja dictionary", () => {
 		expect(resolveCanvasMessages("ja-JP").toolbarZoomIn).toBe(
 			jaCanvasMessages.toolbarZoomIn,

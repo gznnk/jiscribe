@@ -1,6 +1,6 @@
 import { findFirstEndSectionId } from "./findFirstEndSectionId";
+import { isPreviewToggleRegistered } from "./isPreviewToggleRegistered";
 import type { CommandRegistry } from "../../../../commands/CommandRegistry";
-import { TogglePreviewCommand } from "../../../../commands/view/TogglePreviewCommand";
 import { ToggleSidebarsCommand } from "../../../../commands/view/ToggleSidebarsCommand";
 import type { Stencil } from "../../../objects/Stencil";
 import type { StencilRegistry } from "../../../objects/StencilRegistry";
@@ -169,7 +169,7 @@ const resolveToolbarItem = (
 		case "sidebarsToggle":
 			return context.command.get(ToggleSidebarsCommand.id) ? [item] : [];
 		case "previewToggle":
-			return context.command.get(TogglePreviewCommand.id) ? [item] : [];
+			return isPreviewToggleRegistered(context.command) ? [item] : [];
 		default:
 			return [item];
 	}

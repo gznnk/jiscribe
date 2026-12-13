@@ -92,6 +92,7 @@ const TARGETS: Target[] = [
 		targetId: "other-shapes-popover",
 		targetAction: "section:flowchart",
 	},
+	{ targetKind: "menu", targetId: "preview-exit" },
 ];
 
 const LABEL_BOX = TARGETS[9];

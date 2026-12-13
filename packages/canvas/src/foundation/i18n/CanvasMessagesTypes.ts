@@ -14,8 +14,10 @@ export type CanvasMessageStrings = {
 	toolbarPropertyPanel: string;
 	/** title / aria-label of the switch collapsing and expanding the chrome (both sidebars) */
 	toolbarSidebars: string;
-	/** title / aria-label of the toggle entering and leaving the preview (pan and zoom only) */
+	/** title / aria-label of the toolbar toggle entering the preview (pan and zoom only) */
 	toolbarPreview: string;
+	/** title / aria-label of the exit drawn in place of the chrome while the preview that toggle entered lasts */
+	previewExit: string;
 
 	// Stencil bar
 	/** title / aria-label of the bar's button for the shapes it does not pin */
