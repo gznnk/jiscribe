@@ -154,6 +154,12 @@ export type CanvasHostServerMessage =
 			docText: string;
 			/** The revision of docText, to be sent back on the write that replaces it */
 			revision: string;
+			/**
+			 * Whether the file on display is shown view-only, as the last open_canvas
+			 * asked. Always sent by this host; a host from before it leaves it out,
+			 * which the viewer reads as false
+			 */
+			viewOnly?: boolean;
 	  }
 	// The open file was rewritten from outside (an AI tool, another editor)
 	| {
@@ -162,9 +168,25 @@ export type CanvasHostServerMessage =
 			docText: string;
 			/** The revision of docText, to be sent back on the write that replaces it */
 			revision: string;
+			/**
+			 * Whether the file on display is shown view-only, as the last open_canvas
+			 * asked. Always sent by this host; a host from before it leaves it out,
+			 * which the viewer reads as false
+			 */
+			viewOnly?: boolean;
 	  }
 	// The file cannot be read, or is broken. The viewer only shows the message
-	| { type: "docError"; relPath: string; message: string }
+	| {
+			type: "docError";
+			relPath: string;
+			message: string;
+			/**
+			 * Whether the file on display is shown view-only, as the last open_canvas
+			 * asked. Always sent by this host; a host from before it leaves it out,
+			 * which the viewer reads as false
+			 */
+			viewOnly?: boolean;
+	  }
 	// A query about the drawn result, to be answered with the requestId attached
 	| {
 			type: "handleOpRequest";
@@ -226,6 +248,9 @@ export type CanvasHostClientMessage =
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null;
+
+const isOptionalBoolean = (value: unknown): value is boolean | undefined =>
+	value === undefined || typeof value === "boolean";
 
 const isFiniteNumber = (value: unknown): value is number =>
 	typeof value === "number" && Number.isFinite(value);
@@ -322,7 +347,9 @@ export function isCanvasHostClientMessage(
  * @param value A frame that has already been through JSON.parse; anything that
  *   failed to parse is the caller's to throw away. A doc frame without the
  *   revision the next write has to quote is rejected along with the malformed
- *   ones, since writing back without it is refused by the host anyway
+ *   ones, since writing back without it is refused by the host anyway. A doc
+ *   frame without `viewOnly` is let through (a host from before it sends none),
+ *   and one whose `viewOnly` is not a boolean is rejected
  */
 export function isCanvasHostServerMessage(
 	value: unknown,
@@ -336,11 +363,14 @@ export function isCanvasHostServerMessage(
 			return (
 				typeof value.relPath === "string" &&
 				typeof value.docText === "string" &&
-				typeof value.revision === "string"
+				typeof value.revision === "string" &&
+				isOptionalBoolean(value.viewOnly)
 			);
 		case "docError":
 			return (
-				typeof value.relPath === "string" && typeof value.message === "string"
+				typeof value.relPath === "string" &&
+				typeof value.message === "string" &&
+				isOptionalBoolean(value.viewOnly)
 			);
 		case "handleOpRequest":
 			return (

@@ -96,7 +96,9 @@ Four families of tools, 78 in all:
   `diagnose_canvas` / `get_changes` / `measure_text` / `add_ellipses` /
   `export_image`.
   `open_canvas` takes `headless`, which gives the AI a canvas to look at without
-  putting a window on screen. `export_image` has the viewer draw the canvas on
+  putting a window on screen, and `viewOnly`, which leaves the user's window
+  only to look at (pan and zoom, no editing) until the next `open_canvas`
+  without it. `export_image` has the viewer draw the canvas on
   display to a PNG (at a `scale`, default 2, the long edge capped at 8192 px) or
   an SVG and writes it to a file for a person, without handing the picture
   back to the AI; the file has to be under the directory of the file on

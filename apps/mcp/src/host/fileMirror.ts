@@ -43,6 +43,7 @@ import {
 
 import type {
 	DrawDocImageOutcome,
+	OpenFileOptions,
 	ViewerWrite,
 	WriteOpenFileOutcome,
 } from "./canvasHostTypes";
@@ -196,8 +197,10 @@ export type FileMirror = {
 	 *
 	 * @param relPath The file to show, relative to workspaceRoot. One that cannot
 	 *   be read is still the file on display, with the reason sent to the windows
+	 * @param options How to show it; omitted, editable (see OpenFileOptions). A
+	 *   call overtaken by a newer one leaves the newer call's choice standing
 	 */
-	openFile: (relPath: string) => Promise<void>;
+	openFile: (relPath: string, options?: OpenFileOptions) => Promise<void>;
 	/**
 	 * Takes in one write from the viewer: the file on display, at the revision the
 	 * window that wrote it was last given.
@@ -248,6 +251,9 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 
 	// The file on display, and the text last handed out as its content
 	let openPath: string | null = null;
+	// Whether the file on display is shown view-only, as its openFile asked. Set
+	// with openPath, and sent on every doc frame for it
+	let isViewOnly = false;
 	let lastKnownText: string | null = null;
 	// The revision of lastKnownText, so that the two are never out of step. Set
 	// through recordKnownText / clearKnownText alone
@@ -350,6 +356,7 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 			relPath,
 			docText: text,
 			revision: recordKnownText(text),
+			viewOnly: isViewOnly,
 		});
 	};
 
@@ -358,8 +365,14 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 	 * told why and the reason is returned rather than thrown: the AI side hears of
 	 * it through the tool that asked, if any. An image that gives no document is
 	 * not told of here (see settleNoDocument).
+	 *
+	 * @param viewOnly What the docError carries: an openFile's own choice, which
+	 *   is not yet isViewOnly while it reads
 	 */
-	const lookAtOpenFile = async (relPath: string): Promise<OpenFileLook> => {
+	const lookAtOpenFile = async (
+		relPath: string,
+		viewOnly: boolean,
+	): Promise<OpenFileLook> => {
 		const absolutePath = path.resolve(workspaceRoot, relPath);
 		const imageFormat = imageFormatOnDisplay(relPath);
 		try {
@@ -378,7 +391,7 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 				: { kind: "read", text: docText };
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : String(error);
-			broadcast({ type: "docError", relPath, message: reason });
+			broadcast({ type: "docError", relPath, message: reason, viewOnly });
 			return { kind: "unreadable", reason };
 		}
 	};
@@ -399,15 +412,23 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 	/**
 	 * Takes the last look as the read it comes to: an image still giving no
 	 * document is unreadable, and the windows are told why now, once
+	 *
+	 * @param viewOnly What the docError carries, as for lookAtOpenFile
 	 */
 	const settleNoDocument = (
 		relPath: string,
 		look: OpenFileLook,
+		viewOnly: boolean,
 	): OpenFileRead => {
 		if (look.kind !== "no-document") {
 			return look;
 		}
-		broadcast({ type: "docError", relPath, message: look.reason });
+		broadcast({
+			type: "docError",
+			relPath,
+			message: look.reason,
+			viewOnly,
+		});
 		return { kind: "unreadable", reason: look.reason };
 	};
 
@@ -425,12 +446,12 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 		// Held back until the file parses or the time runs out, so that a writer
 		// caught half way through does not flash the broken-file error for a poll
 		const { readNumber, result: lastLook } = await readUntilSettled(
-			async () => await lookAtOpenFile(relPath),
+			async () => await lookAtOpenFile(relPath, isViewOnly),
 			(look) =>
 				openPath === relPath && isUnsettledLook(look, isPossiblyHalfWritten),
 			calcSettleDeadline(),
 		);
-		const read = settleNoDocument(relPath, lastLook);
+		const read = settleNoDocument(relPath, lastLook, isViewOnly);
 		if (read.kind === "read") {
 			passOnReadText(relPath, readNumber, read.text);
 			return read;
@@ -516,7 +537,8 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 
 	return {
 		getOpenPath: () => openPath,
-		openFile: (relPath) => {
+		openFile: (relPath, openOptions) => {
+			const viewOnly = openOptions?.viewOnly ?? false;
 			openFileCallCount += 1;
 			const callNumber = openFileCallCount;
 			// A call overtaken while it waited has nothing left to say: the file the
@@ -539,17 +561,18 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 				// A canvas file is shown as it is read, broken or not; only an image
 				// giving no document is looked at again, as one caught being written
 				const { result: lastLook } = await readUntilSettled(
-					async () => await lookAtOpenFile(relPath),
+					async () => await lookAtOpenFile(relPath, viewOnly),
 					(look) => isNewestCall() && isUnsettledLook(look, () => false),
 					calcSettleDeadline(),
 				);
 				if (!isNewestCall()) {
 					return;
 				}
-				const read = settleNoDocument(relPath, lastLook);
+				const read = settleNoDocument(relPath, lastLook, viewOnly);
 				// Only now is this the file on display: until here a write for the file
 				// still showing is taken, and one for this file is not
 				openPath = relPath;
+				isViewOnly = viewOnly;
 				startWatching(relPath);
 				// A read still in the air is of the file displayed until now, and is not
 				// to be taken for this one
@@ -563,6 +586,7 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 					relPath,
 					docText: read.text,
 					revision: recordKnownText(read.text),
+					viewOnly,
 				});
 			};
 			const queued = openFileChain.then(run, run);
@@ -722,6 +746,7 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 						relPath,
 						docText: recordedText,
 						revision,
+						viewOnly: isViewOnly,
 					});
 					return { kind: "written", revision };
 				},
@@ -756,6 +781,7 @@ export const createFileMirror = (options: FileMirrorOptions): FileMirror => {
 				relPath: openPath,
 				docText: lastKnownText,
 				revision: lastKnownRevision,
+				viewOnly: isViewOnly,
 			};
 		},
 		stopWatching,

@@ -79,6 +79,12 @@ export type CanvasHostSocketOptions = {
 	 * it, and the reason the host gave
 	 */
 	onDocError: (identity: DocIdentity, message: string) => void;
+	/**
+	 * Whether the host shows the file view-only, from every openCanvas, docChanged
+	 * and docError (false when the frame carries none). Apart from onDocFrame, so
+	 * that a frame dropped there as this window's own echo still carries it
+	 */
+	onViewOnly: (isViewOnly: boolean) => void;
 	/** A request to close this window. Nothing is sent back */
 	onCloseViewer: () => void;
 	/**
@@ -267,6 +273,7 @@ export function useCanvasHostSocket(
 				switch (frame.type) {
 					case "openCanvas":
 					case "docChanged":
+						handlers.onViewOnly(frame.viewOnly ?? false);
 						handlers.onDocFrame(
 							{ sessionToken, relPath: frame.relPath },
 							frame.docText,
@@ -274,6 +281,7 @@ export function useCanvasHostSocket(
 						);
 						break;
 					case "docError":
+						handlers.onViewOnly(frame.viewOnly ?? false);
 						handlers.onDocError(
 							{ sessionToken, relPath: frame.relPath },
 							frame.message,

@@ -58,6 +58,7 @@ import {
 } from "./useCanvasHostSocket";
 import { useDocSync, type WorkInHand } from "./useDocSync";
 import { viewerTheme } from "./viewerTheme";
+import { createViewOnlySwitch } from "./viewOnlySwitch";
 import {
 	DRAWN_REVISION_WAIT_MS,
 	isDrawerViewerSearch,
@@ -115,6 +116,10 @@ const DRAWN_REVISION_POLL_MS = 50;
 /** What Ctrl+S is answered with, in place of the browser's save dialog */
 const AUTO_SAVE_NOTICE = "変更は自動で保存されます";
 
+/** What the notice says when view-only was put on over a drag held past the wait */
+const VIEW_ONLY_DRAG_DROPPED_NOTICE =
+	"閲覧専用に切り替わったため、ドラッグ中の操作は取り消されました";
+
 /** What the notice says when the host did not carry an action out, per action */
 const HOST_ACTION_FAILED_NOTICES: Record<HostActionName, string> = {
 	openFile: "ファイルを開くダイアログを出せませんでした",
@@ -142,6 +147,10 @@ export function App() {
 	// Stacked, so that a warning is not pushed out by the next Ctrl+S before it has
 	// been read
 	const [notices, setNotices] = useState<Notice[]>([]);
+	// What the host last asked for once it is on the canvas; see ./viewOnlySwitch
+	// for when that is
+	const [isViewOnly, setIsViewOnly] = useState(false);
+	const [viewOnlySwitch] = useState(createViewOnlySwitch);
 
 	// Each notice's own timer, by its id
 	const noticeTimersRef = useRef(new Map<number, number>());
@@ -405,11 +414,48 @@ export function App() {
 		[showNotice],
 	);
 
+	/**
+	 * Takes the view-only state a doc frame carried. Turning it on cancels a drag
+	 * under way, so it waits as a flush does for the drag to be let go and
+	 * committed; one held past the wait is cancelled, and said so in a notice
+	 */
+	const handleViewOnly = useCallback(
+		(isViewOnlyAsked: boolean): void => {
+			const step = viewOnlySwitch.receive(isViewOnlyAsked);
+			if (step.kind === "turn-off") {
+				setIsViewOnly(false);
+				return;
+			}
+			if (step.kind === "none") {
+				return;
+			}
+			void (async () => {
+				await waitForDragRelease();
+				await waitForCanvasCommit();
+				if (!viewOnlySwitch.isTurnOnStillWanted(step.waitId)) {
+					return;
+				}
+				if (readWorkInHand() === "drag") {
+					showNotice(VIEW_ONLY_DRAG_DROPPED_NOTICE, "warning");
+				}
+				setIsViewOnly(true);
+			})();
+		},
+		[
+			readWorkInHand,
+			showNotice,
+			viewOnlySwitch,
+			waitForCanvasCommit,
+			waitForDragRelease,
+		],
+	);
+
 	const { isConnected, hostSession, sendEditsDropped } = useCanvasHostSocket({
 		isHeadlessWindow,
 		isDrawerWindow,
 		onDocFrame: applyIncomingDoc,
 		onDocError: applyDocError,
+		onViewOnly: handleViewOnly,
 		onCloseViewer: closeWindow,
 		onFlushEdits: flushEditsForHost,
 		onHandleOp: runHandleOp,
@@ -437,10 +483,15 @@ export function App() {
 		[showNotice],
 	);
 
+	// The AI's eye has to keep selecting for select_objects / capture_canvas, so a
+	// headless window never shows view-only
+	const isCanvasViewOnly = isViewOnly && !isHeadlessWindow;
+
 	// Ctrl+S is a person asking to save what is already saving itself. Left to the
 	// browser it opens the save dialog, which would write a copy of the page rather
 	// than the canvas, so it is taken over: the buffered edits go out now, and the
-	// notice says the edits did not need the keystroke
+	// notice says the edits did not need the keystroke (not said while view-only,
+	// where there is nothing to edit)
 	useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent): void => {
 			if (
@@ -456,7 +507,7 @@ export function App() {
 				// there is nothing to say, and edits waiting for a gesture to end are
 				// saved once it has; saying it is saved on top of any of them would be
 				// the opposite of the truth
-				if (isSaved) {
+				if (isSaved && !isCanvasViewOnly) {
 					showNotice(AUTO_SAVE_NOTICE, "info");
 				}
 			});
@@ -465,7 +516,7 @@ export function App() {
 		return () => {
 			window.removeEventListener("keydown", handleKeyDown);
 		};
-	}, [flushPendingSave, showNotice]);
+	}, [flushPendingSave, isCanvasViewOnly, showNotice]);
 
 	useEffect(() => {
 		const noticeTimers = noticeTimersRef.current;
@@ -506,6 +557,7 @@ export function App() {
 					relPath={openPath}
 					docLoadId={calcDocLoadId(openDoc)}
 					isConnected={isConnected}
+					isViewOnly={isCanvasViewOnly}
 					hostSession={hostSession}
 					onHostAction={handleHostAction}
 					onCommit={handleCommit}

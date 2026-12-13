@@ -196,6 +196,23 @@ they hold.
   finds an image carrying no document for the whole settle wait, writes
   nothing and is answered `IMAGE_NOT_WRITTEN_STATUS` (424), which the viewer
   does not send again; a missing image is written.
+- **View-only is a state of the file on display, said again by every open**
+  (`fileMirror.ts`'s `isViewOnly`, set with `openPath`): `openFile`'s
+  `viewOnly`, omitted as false, never carried over from the open before, so
+  the next `open_canvas` without it (or the desktop app's Open…) is what turns
+  it off; nothing in the window does. All three doc frames carry it
+  (`openCanvas` / `docChanged` / `docError`; a `docError` sent from inside
+  `openFile` carries that call's value). The guard lets a frame without it
+  through and the viewer reads it as false, so a new tab still opens a file on
+  an older host. The viewer takes it apart from `onDocFrame` (`onViewOnly`), so
+  an echo dropped there still carries it; a headless window ignores it, or
+  `select_objects` would select nothing. Turning it on waits as a flush does
+  for a drag to be let go and committed (`viewOnlySwitch.ts` decides which
+  wait still applies), since the canvas cancels a drag under way. While it is
+  on, the canvas draws no toolbar, and `CanvasSurface` puts the host menu and
+  the file name in `.viewer-view-only-bar` above the canvas instead (never in
+  both), which neither clips nor stacks, so the menu's dropdown floats over
+  the canvas.
 - **Questions go to every open window; the first answer wins**
   (`viewerRequestBroker`). Viewers reconnect on their own, so forgotten tabs
   from earlier sessions join a new host; asking only one would time out

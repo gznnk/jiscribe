@@ -900,6 +900,7 @@ describe("open_canvas on an image", () => {
 					relPath: `fig.jis.${format}`,
 					docText: mirroredText(startDoc()),
 					revision: expect.stringMatching(/^[0-9a-f]{64}$/),
+					viewOnly: false,
 				},
 			]);
 			expect(
@@ -1181,6 +1182,7 @@ describe("a person's save of an image on display", () => {
 					relPath: `fig.jis.${format}`,
 					docText: savedText,
 					revision: saved.body.revision,
+					viewOnly: false,
 				},
 			]);
 			await new Promise((resolve) => setTimeout(resolve, WATCH_SETTLE_MS));
@@ -1229,6 +1231,7 @@ describe("a person's save of an image on display", () => {
 			relPath: "fig.jis.png",
 			docText: mirroredText(movedDoc()),
 			revision: saved.body.revision,
+			viewOnly: false,
 		});
 		await new Promise((resolve) => setTimeout(resolve, WATCH_SETTLE_MS));
 		expect(framesOf(viewer, "docChanged")).toHaveLength(1);
@@ -1423,6 +1426,7 @@ describe("an image on display mirrored to the windows", () => {
 				type: "docError",
 				relPath: "fig.jis.png",
 				message: "no jiscribe document can be taken out of fig.jis.png",
+				viewOnly: false,
 			},
 		]);
 	});
@@ -1460,6 +1464,7 @@ describe("an image on display mirrored to the windows", () => {
 					type: "docError",
 					relPath: "blank.jis.png",
 					message: "no jiscribe document can be taken out of blank.jis.png",
+					viewOnly: false,
 				},
 			]);
 		} finally {

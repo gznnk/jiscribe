@@ -82,6 +82,16 @@ export type ViewerCloseOutcome = {
 	remainingCount: number;
 };
 
+/** How openFile shows the file. Each call says it again: nothing is carried over */
+export type OpenFileOptions = {
+	/**
+	 * Whether the windows a person looks at show the file view-only, pan and
+	 * zoom alone (default false). Sent on every doc frame for the file until the
+	 * next openFile. A headless window ignores it
+	 */
+	viewOnly?: boolean;
+};
+
 export type CanvasHost = {
 	/** The viewer's URL, returned to the AI for a person to open */
 	readonly url: string;
@@ -94,8 +104,10 @@ export type CanvasHost = {
 	 * the newer call's file on display rather than its own
 	 *
 	 * @param relPath Path relative to workspaceRoot
+	 * @param options See {@link OpenFileOptions}; omitted, the file is shown
+	 *   editable
 	 */
-	openFile: (relPath: string) => Promise<void>;
+	openFile: (relPath: string, options?: OpenFileOptions) => Promise<void>;
 	/**
 	 * The file currently on display (relative to workspaceRoot), or null when none
 	 * is set: a host started only to draw an image for a document tool shows

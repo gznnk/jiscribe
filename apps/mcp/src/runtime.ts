@@ -81,6 +81,16 @@ const OPEN_ORDER_LOCK_KEY = "\0canvas-open-order";
 const RECONNECT_GRACE_MS = 4_000;
 
 /**
+ * What open_canvas's reply ends with when a person's window shows the file
+ * view-only. Led by a space, so the URL before it still reads as one word
+ * (`/viewer: (\S+)/`). The selection caveat holds because a screen tool's
+ * question goes to every window and the first answer wins: a view-only window
+ * selects nothing, a headless one does
+ */
+const VIEW_ONLY_REPLY_NOTE =
+	" (view-only: the user's window only pans and zooms, and cannot return to editing itself; open_canvas without viewOnly makes it editable again. While it is view-only, select_objects and capture_canvas's selection region are unreliable)";
+
+/**
  * How long the drawer is kept after its last draw. Launching one costs a
  * Chromium's cold start, so a run of edits on an image is drawn by one, and a
  * drawer nobody uses gives its browser back. The host it was started on goes
@@ -183,11 +193,18 @@ export type JiscribeMcpRuntime = {
 	 *   thrown, as it is for a file that exists but does not load and for an
 	 *   image that cannot be drawn to create it
 	 * @param options `headless: true` puts up a window nobody sees, unless a
-	 *   viewer of either kind is already connected
+	 *   viewer of either kind is already connected. `viewOnly: true` (default
+	 *   false) has the windows a person looks at show the file view-only, until
+	 *   the next open of any file, which says it again
 	 * @returns The tool's reply. A canvas that opened but got no headless window
-	 *   comes back as text starting with `error:` rather than as a throw
+	 *   comes back as text starting with `error:` rather than as a throw. A
+	 *   view-only open that a person's window shows ends with a note saying so,
+	 *   after the URL
 	 */
-	openCanvas: (path: string, options: { headless: boolean }) => Promise<string>;
+	openCanvas: (
+		path: string,
+		options: { headless: boolean; viewOnly?: boolean },
+	) => Promise<string>;
 	/**
 	 * Does what the close_canvas tool does: asks the windows to close and stops
 	 * the host, unless a window refused to close. Taken in the order it arrived
@@ -263,11 +280,14 @@ export type JiscribeMcpSession = {
 	 *
 	 * @param path The file as the AI gave it, as JiscribeMcpRuntime's openCanvas
 	 *   takes it
-	 * @param options `headless: true` puts up a window nobody sees, unless a
-	 *   viewer of either kind is already connected
+	 * @param options As JiscribeMcpRuntime's openCanvas takes them: `headless`,
+	 *   and `viewOnly` (default false)
 	 * @returns The tool's reply, as JiscribeMcpRuntime's openCanvas gives it
 	 */
-	openCanvas: (path: string, options: { headless: boolean }) => Promise<string>;
+	openCanvas: (
+		path: string,
+		options: { headless: boolean; viewOnly?: boolean },
+	) => Promise<string>;
 	/**
 	 * Applies one document operation to one file under its lock, writing it back
 	 * only when the operation changed the document, recorded in the change log as
@@ -908,7 +928,7 @@ export function createJiscribeMcpRuntime(
 	 */
 	const openCanvas = (
 		path: string,
-		{ headless }: { headless: boolean },
+		{ headless, viewOnly = false }: { headless: boolean; viewOnly?: boolean },
 		onFileLocked?: (filePath: string) => Promise<void>,
 	): Promise<string> =>
 		withOpenOrder(async () => {
@@ -923,7 +943,7 @@ export function createJiscribeMcpRuntime(
 				},
 			);
 			return await withHostLockUntracked(() =>
-				showCanvas(filePath, isCreated, headless),
+				showCanvas(filePath, isCreated, headless, viewOnly),
 			);
 		});
 
@@ -938,6 +958,7 @@ export function createJiscribeMcpRuntime(
 		filePath: string,
 		isCreated: boolean,
 		headless: boolean,
+		viewOnly: boolean,
 	): Promise<string> => {
 		// filePath is resolved through its links, so the key a person's save
 		// locks on (this root joined with the file name) is the tools' key
@@ -965,7 +986,7 @@ export function createJiscribeMcpRuntime(
 			workspaceRoot,
 			headless || hadVisibleViewer ? false : undefined,
 		);
-		await host.openFile(basename(filePath));
+		await host.openFile(basename(filePath), { viewOnly });
 		if (isCanvasImageName(filePath)) {
 			warmDrawer(host);
 		}
@@ -991,7 +1012,9 @@ export function createJiscribeMcpRuntime(
 					host.openVisibleViewer();
 				}
 			}
-			return `${state} ${basename(filePath)} — viewer: ${host.url}`;
+			// Decided without hasVisibleViewer: the window just put up may not
+			// have connected yet, and it is the one that shows the file view-only
+			return `${state} ${basename(filePath)} — viewer: ${host.url}${viewOnly ? VIEW_ONLY_REPLY_NOTE : ""}`;
 		}
 		const outcome = await host.openHeadlessViewer();
 		if (!outcome.ok) {
@@ -1000,7 +1023,11 @@ export function createJiscribeMcpRuntime(
 		const openedIn = outcome.didOpenWindow
 			? "a headless viewer (nothing is on the user's screen)"
 			: "the viewer window already open";
-		return `${state} ${basename(filePath)} in ${openedIn} — viewer: ${host.url}`;
+		// A headless open is view-only for a person only through a window of
+		// theirs already connected, which is the one it was shown in
+		const viewOnlyNote =
+			viewOnly && host.hasVisibleViewer() ? VIEW_ONLY_REPLY_NOTE : "";
+		return `${state} ${basename(filePath)} in ${openedIn} — viewer: ${host.url}${viewOnlyNote}`;
 	};
 
 	/** Does what export_image does for an image output (see JiscribeMcpRuntime's) */

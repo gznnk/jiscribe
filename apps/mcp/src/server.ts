@@ -85,7 +85,8 @@ export type { BrowserOpenOptions } from "./host/openBrowser";
  *      a person's edit redraws it; a missing one is created as a missing .jis
  *      is, drawn by the host's drawer. With `headless` it opens a window-less
  *      browser instead, so the AI gets its eye without anything appearing on
- *      screen
+ *      screen. With `viewOnly` a person's window only pans and zooms the file,
+ *      until the next open_canvas
  *    - `close_canvas`: closes that window and folds the server up too. A person
  *      closing the window ends up in the same place (the host is folded up once
  *      the last window is gone and none has come back within the grace period)
@@ -304,11 +305,17 @@ export function createJiscribeMcpServer(
 						.describe(
 							"Open a window-less viewer, for the screen tools to check your own work; leave false when the user is meant to watch or edit. A viewer already open is used as it is, headless or not.",
 						),
+					viewOnly: z
+						.boolean()
+						.default(false)
+						.describe(
+							"Show the file to the user view-only: their window only pans and zooms, with no editing UI, and cannot return to editing from inside it. Opening the same file again with a different viewOnly switches the connected windows. While the user's window is view-only, the selection-based screen tools (select_objects, capture_canvas's selection region) are unreliable: their question goes to every window and the first answer is taken, which selects nothing from the view-only window and does select from a headless one.",
+						),
 				})
 				.strict(),
 		},
-		async ({ path, headless }) =>
-			runTool(() => session.openCanvas(path, { headless })),
+		async ({ path, headless, viewOnly }) =>
+			runTool(() => session.openCanvas(path, { headless, viewOnly })),
 	);
 
 	server.registerTool(

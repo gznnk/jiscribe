@@ -48,6 +48,16 @@ covers that.
   whole, as the document tools redraw an image, beside the file on display, and replaces what is
   at the output; `scale`, `ids` and `isolate`, the file on display itself and
   any other directory are refused. It used to refuse every such name.
+- **`open_canvas` takes `viewOnly`.** With `viewOnly: true` the user's window
+  shows the file to look at only: it pans and zooms, draws no toolbar, and
+  puts the file name, the "閲覧専用" mark and the host menu in a bar of its own
+  above the canvas. Nothing in the window turns it back; the next
+  `open_canvas` without it does (as does the desktop app's Open…). A drag under
+  way is let go first, within a short wait. A window-less viewer ignores
+  it, so the screen tools still select through one, but while the user's
+  window is view-only `select_objects` and `capture_canvas`'s selection region
+  are unreliable, and the reply says so. A viewer tab from an older build stays
+  editable.
 
 ### Changed
 
