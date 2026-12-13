@@ -1,5 +1,6 @@
 import { test, expect } from "../../fixtures";
 import type { CanvasDriver } from "../../support/CanvasDriver";
+import { flushFrames } from "../../support/cdpTouch";
 import { selectors } from "../../support/selectors";
 
 /**
@@ -11,19 +12,6 @@ import { selectors } from "../../support/selectors";
  * The rect comes in through the harness's doc hook, since there is no tool to
  * draw it with; a doc arriving while the host holds the preview keeps it.
  */
-
-type ViewBox = { minX: number; minY: number; width: number; height: number };
-
-function parseViewBox(raw: string | null): ViewBox {
-	if (!raw) {
-		throw new Error("cannot read the viewBox");
-	}
-	const [minX, minY, width, height] = raw.trim().split(/\s+/).map(Number);
-	return { minX, minY, width, height };
-}
-
-const readViewBox = async (canvas: CanvasDriver): Promise<ViewBox> =>
-	parseViewBox(await canvas.getViewBox());
 
 const RECT_ID = "view-only-rect";
 
@@ -79,21 +67,6 @@ const setViewOnly = async (
 		}
 		hook(value);
 	}, isViewOnly);
-};
-
-/** Waits for a fling to come to rest: a left drag in preview slides on. */
-const waitForViewToSettle = async (canvas: CanvasDriver): Promise<ViewBox> => {
-	await expect
-		.poll(
-			async () => {
-				const first = await canvas.getViewBox();
-				await canvas.page.waitForTimeout(150);
-				return (await canvas.getViewBox()) === first;
-			},
-			{ timeout: 10000, message: "the view comes to rest" },
-		)
-		.toBe(true);
-	return readViewBox(canvas);
 };
 
 const expectNoChrome = async (canvas: CanvasDriver): Promise<void> => {
@@ -181,12 +154,12 @@ test.describe("preview forced by viewOnly", () => {
 		const worldTransform = await canvas
 			.objectById(RECT_ID)
 			.getAttribute("transform");
-		const baseline = await readViewBox(canvas);
+		const baseline = await canvas.readViewBox();
 		await canvas.drag(rectCenter, {
 			x: rectCenter.x - 100,
 			y: rectCenter.y - 60,
 		});
-		const afterDrag = await waitForViewToSettle(canvas);
+		const afterDrag = await canvas.waitForViewToSettle();
 		expect(afterDrag.minX).not.toBe(baseline.minX);
 		expect(afterDrag.minY).not.toBe(baseline.minY);
 		expect(afterDrag.width).toBeCloseTo(baseline.width, 3);
@@ -200,10 +173,10 @@ test.describe("preview forced by viewOnly", () => {
 	test("zooms on a ctrl wheel", async ({ canvas }) => {
 		await loadRect(canvas);
 
-		const baseline = await readViewBox(canvas);
+		const baseline = await canvas.readViewBox();
 		await canvas.wheel({ x: 400, y: 300 }, { deltaY: -200, ctrl: true });
 		await expect
-			.poll(async () => (await readViewBox(canvas)).width)
+			.poll(async () => (await canvas.readViewBox()).width)
 			.not.toBeCloseTo(baseline.width, 3);
 	});
 
@@ -267,7 +240,7 @@ test.describe("viewOnly flipped live", () => {
 				message: "entering puts the rect back where the drag started",
 			})
 			.toBeCloseTo(startBox.x, 0);
-		const viewBoxAfterFlip = await canvas.getViewBox();
+		const viewBoxAfterFlip = await canvas.readViewBox();
 
 		// Released while still moving: a press the recognizer still held would
 		// be a left pan in preview by now, and fling the view on release.
@@ -276,9 +249,11 @@ test.describe("viewOnly flipped live", () => {
 			await page.waitForTimeout(16);
 		}
 		await page.mouse.up();
-		await page.waitForTimeout(600);
+		// The recognizer takes the release on the next frame: let it run, so a
+		// fling it starts is moving before the settle wait's first read.
+		await flushFrames(page);
 
-		expect(await canvas.getViewBox()).toBe(viewBoxAfterFlip);
+		expect(await canvas.waitForViewToSettle()).toEqual(viewBoxAfterFlip);
 		const endBox = await rect.boundingBox();
 		expect(endBox?.x).toBeCloseTo(startBox.x, 0);
 		expect(endBox?.y).toBeCloseTo(startBox.y, 0);

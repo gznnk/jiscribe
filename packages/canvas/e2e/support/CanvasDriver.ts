@@ -1,6 +1,7 @@
 import type { CanvasDoc } from "@jiscribe/doc";
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import { parseViewBox } from "./cdpTouch";
 import {
 	selectors,
 	type AnchorId,
@@ -25,6 +26,22 @@ export type ObjectSnapshot = {
 	fill: string | null;
 	stroke: string | null;
 };
+
+/** The canvas viewBox as numbers, in world units. */
+export type ViewBox = {
+	minX: number;
+	minY: number;
+	/** Visible world width; shrinks as the view zooms in. */
+	width: number;
+	/** Visible world height; shrinks as the view zooms in. */
+	height: number;
+};
+
+/** Gap between the two viewBox reads that count the view as at rest (milliseconds). */
+const VIEW_SETTLE_INTERVAL_MS = 150;
+
+/** How long a fling may take to come to rest before the wait fails (milliseconds). */
+const VIEW_SETTLE_TIMEOUT_MS = 10_000;
 
 /**
  * Dragging within 20px of a viewport edge triggers canvas auto-scroll
@@ -1931,5 +1948,41 @@ export class CanvasDriver {
 			}
 			return canvas?.getAttribute("viewBox") ?? null;
 		});
+	}
+
+	/**
+	 * {@link getViewBox}, parsed.
+	 *
+	 * @throws When no canvas svg is on the page
+	 */
+	async readViewBox(): Promise<ViewBox> {
+		const [minX, minY, width, height] = parseViewBox(await this.getViewBox());
+		return { minX, minY, width, height };
+	}
+
+	/**
+	 * Waits until two viewBox reads {@link VIEW_SETTLE_INTERVAL_MS} apart agree,
+	 * i.e. a fling has come to rest, failing after
+	 * {@link VIEW_SETTLE_TIMEOUT_MS}. When nothing is moving yet it passes on
+	 * the first pair of reads, so a caller expecting a fling to start lets its
+	 * first frame run before calling (see `flushFrames`).
+	 *
+	 * @returns The viewBox the view came to rest on
+	 */
+	async waitForViewToSettle(): Promise<ViewBox> {
+		await expect
+			.poll(
+				async () => {
+					const first = await this.getViewBox();
+					await this.page.waitForTimeout(VIEW_SETTLE_INTERVAL_MS);
+					return (await this.getViewBox()) === first;
+				},
+				{
+					timeout: VIEW_SETTLE_TIMEOUT_MS,
+					message: "the view comes to rest",
+				},
+			)
+			.toBe(true);
+		return this.readViewBox();
 	}
 }

@@ -2,8 +2,8 @@
 import {
 	memo,
 	useCallback,
-	useEffect,
 	useImperativeHandle,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -515,9 +515,10 @@ const CanvasComponent = ({
 	});
 
 	// The prop can flip mid-drag, so the recognizer lets go of the pointer
-	// first, as for a doc sync. The mount value is already in the state.
+	// first, as for a doc sync. The mount value is already in the state. A
+	// layout effect, so the chrome the flip hides is never painted for a frame.
 	const isHostPreview = state.previewOwner === "host";
-	useEffect(() => {
+	useLayoutEffect(() => {
 		if (viewOnly === isHostPreview) {
 			return;
 		}

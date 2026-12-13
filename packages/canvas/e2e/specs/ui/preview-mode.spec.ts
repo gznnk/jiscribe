@@ -1,5 +1,5 @@
 import { test, expect } from "../../fixtures";
-import type { CanvasDriver } from "../../support/CanvasDriver";
+import type { CanvasDriver, ViewBox } from "../../support/CanvasDriver";
 import { selectors } from "../../support/selectors";
 
 /**
@@ -12,37 +12,6 @@ import { selectors } from "../../support/selectors";
  * points on the rect are worked out from the viewBox (world minus its min, at
  * zoom 1) after every change rather than reused from before it.
  */
-
-type ViewBox = { minX: number; minY: number; width: number; height: number };
-
-function parseViewBox(raw: string | null): ViewBox {
-	if (!raw) {
-		throw new Error("cannot read the viewBox");
-	}
-	const [minX, minY, width, height] = raw.trim().split(/\s+/).map(Number);
-	return { minX, minY, width, height };
-}
-
-const readViewBox = async (canvas: CanvasDriver): Promise<ViewBox> =>
-	parseViewBox(await canvas.getViewBox());
-
-/**
- * Waits for a fling to come to rest: a left drag in preview is released with
- * speed, and the view keeps moving for a while after it.
- */
-const waitForViewToSettle = async (canvas: CanvasDriver): Promise<ViewBox> => {
-	await expect
-		.poll(
-			async () => {
-				const first = await canvas.getViewBox();
-				await canvas.page.waitForTimeout(150);
-				return (await canvas.getViewBox()) === first;
-			},
-			{ timeout: 10000, message: "the view comes to rest" },
-		)
-		.toBe(true);
-	return readViewBox(canvas);
-};
 
 /** Content point of a world point, under the current viewBox at zoom 1. */
 const toContentPoint = (
@@ -69,7 +38,7 @@ const cursorAt = (canvas: CanvasDriver, point: { x: number; y: number }) => {
 const drawRectAndExpand = async (
 	canvas: CanvasDriver,
 ): Promise<{ id: string; worldCenter: { x: number; y: number } }> => {
-	const viewBox = await readViewBox(canvas);
+	const viewBox = await canvas.readViewBox();
 	const id = await canvas.drawShape(
 		"Rectangle",
 		{ x: 420, y: 250 },
@@ -141,7 +110,7 @@ test.describe("preview mode", () => {
 		canvas,
 	}) => {
 		const { id, worldCenter } = await drawRectAndExpand(canvas);
-		const viewBoxBeforeEntering = await readViewBox(canvas);
+		const viewBoxBeforeEntering = await canvas.readViewBox();
 		const shiftContent = await canvas.enterPreview();
 
 		// Entering clears the selection the drawing left.
@@ -151,7 +120,7 @@ test.describe("preview mode", () => {
 		);
 		// The shift map and the compensated camera agree on where the rect is.
 		expect(rectCenter).toEqual(
-			toContentPoint(worldCenter, await readViewBox(canvas)),
+			toContentPoint(worldCenter, await canvas.readViewBox()),
 		);
 
 		await canvas.clickAt(rectCenter);
@@ -163,9 +132,9 @@ test.describe("preview mode", () => {
 			.getAttribute("transform");
 
 		// Over the background.
-		const baseline = await readViewBox(canvas);
+		const baseline = await canvas.readViewBox();
 		await canvas.drag({ x: 200, y: 450 }, { x: 320, y: 520 });
-		const afterBackgroundDrag = await waitForViewToSettle(canvas);
+		const afterBackgroundDrag = await canvas.waitForViewToSettle();
 		expect(afterBackgroundDrag.minX).not.toBe(baseline.minX);
 		expect(afterBackgroundDrag.minY).not.toBe(baseline.minY);
 		expect(afterBackgroundDrag.width).toBeCloseTo(baseline.width, 3);
@@ -176,7 +145,7 @@ test.describe("preview mode", () => {
 			x: rectCenterAfterPan.x - 100,
 			y: rectCenterAfterPan.y - 60,
 		});
-		const afterRectDrag = await waitForViewToSettle(canvas);
+		const afterRectDrag = await canvas.waitForViewToSettle();
 		expect(afterRectDrag.minX).not.toBe(afterBackgroundDrag.minX);
 		expect(afterRectDrag.minY).not.toBe(afterBackgroundDrag.minY);
 
@@ -190,10 +159,10 @@ test.describe("preview mode", () => {
 		await drawRectAndExpand(canvas);
 		await canvas.enterPreview();
 
-		const baseline = await readViewBox(canvas);
+		const baseline = await canvas.readViewBox();
 		await canvas.wheel({ x: 400, y: 300 }, { deltaY: -200, ctrl: true });
 		await expect
-			.poll(async () => (await readViewBox(canvas)).width)
+			.poll(async () => (await canvas.readViewBox()).width)
 			.not.toBeCloseTo(baseline.width, 3);
 	});
 
@@ -203,7 +172,7 @@ test.describe("preview mode", () => {
 		const { id, worldCenter } = await drawRectAndExpand(canvas);
 		await canvas.enterPreview();
 
-		const rectCenter = toContentPoint(worldCenter, await readViewBox(canvas));
+		const rectCenter = toContentPoint(worldCenter, await canvas.readViewBox());
 		// The content is pointer-inert, so what lies under the rect is the
 		// viewport's, not the shape's.
 		const rectScreen = canvas.toScreen(rectCenter);
