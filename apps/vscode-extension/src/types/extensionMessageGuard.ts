@@ -31,7 +31,9 @@ export function isExtensionToWebviewMessage(
 		case "update":
 			return (
 				typeof message.data === "string" &&
-				(message.version === undefined || typeof message.version === "number")
+				(message.version === undefined ||
+					typeof message.version === "number") &&
+				typeof message.isReadOnlyDocument === "boolean"
 			);
 		case "requestImageExport":
 			return (

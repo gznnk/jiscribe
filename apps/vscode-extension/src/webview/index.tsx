@@ -88,6 +88,8 @@ const {
  *   - docView: last document that parsed clean plus the current text's error
  *     (see {@link DocViewState}; the canvas stays mounted while an error stands)
  *   - missingEmbeddedSource: image (.jis.svg / .jis.png) has no embedded source
+ *   - isReadOnlyDocument: the document is a read-only stand-in (a git diff side),
+ *     shown view-only, so the canvas commits nothing
  *
  * Error details are surfaced in the Problems panel by the Extension
  * (DiagnosticProvider), so the Webview only holds what it needs to name the
@@ -97,6 +99,7 @@ function App() {
 	const colorScheme = useVscodeColorScheme();
 	const [docView, setDocView] = useState<DocViewState>(initialDocViewState);
 	const [missingEmbeddedSource, setMissingEmbeddedSource] = useState(false);
+	const [isReadOnlyDocument, setIsReadOnlyDocument] = useState(false);
 
 	// Canvas's imperative handle (its `export` namespace renders the image when
 	// saving .jis.svg / .jis.png).
@@ -219,6 +222,7 @@ function App() {
 
 			switch (message.type) {
 				case "update": {
+					setIsReadOnlyDocument(message.isReadOnlyDocument);
 					const docType = message.docType ?? "json";
 
 					// For image docs (svg / png), the Extension has already extracted
@@ -327,6 +331,7 @@ function App() {
 					ref={canvasRef}
 					onExportImage={handleExportImage}
 					resolveImage={imageResolver.resolveImage}
+					viewOnly={isReadOnlyDocument}
 				/>
 				{docView.error && <DocEditingPausedOverlay error={docView.error} />}
 			</div>

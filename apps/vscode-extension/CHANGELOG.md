@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A diagram in a git diff opens view-only.** The sides of a diff (and the
+  other read-only views of source control and GitLens) are snapshots, not the
+  file, yet opened in the full editor; they now open as a preview you can pan
+  and zoom, with no toolbar or menus. Files in your workspace, including
+  virtual workspaces, open for editing as before.
+
 ### Fixed
 
 - **An image whose file is not a picture draws its placeholder.** An image

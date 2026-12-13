@@ -13,6 +13,7 @@ import { standardDocPlugins } from "@jiscribe/standard-shapes/doc";
 import * as vscode from "vscode";
 
 import { isCanvasFileName } from "../canvasFileExtensions";
+import { isReadOnlyDocumentScheme } from "../readOnlyDocumentSchemes";
 import {
 	createDebouncedValidator,
 	type DebouncedValidator,
@@ -26,15 +27,6 @@ const canvasParser = createCanvasParser({ plugins: standardDocPlugins });
 // typing and an AI agent rewriting the file both produce a burst of change
 // events, and only the text the burst ends on is worth parsing.
 const VALIDATION_DEBOUNCE_MS = 300;
-
-// Schemes whose documents are read-only stand-ins for a file, not the file
-// itself: both sides of a git diff carry the working copy's name, so a `.jis`
-// under review would otherwise be validated — and reported — a second time.
-// Named individually rather than as an allow-list of editable schemes because
-// this extension supports virtual workspaces (package.json's
-// `capabilities.virtualWorkspaces`), where the scheme belongs to whichever
-// filesystem provider is mounted and cannot be enumerated here.
-const NON_EDITING_DOCUMENT_SCHEMES = new Set(["git", "gitlens", "vscode-scm"]);
 
 // Where a diagnostic points when the text it refers to cannot be located:
 // the start of the first line, widened enough to be visible (VSCode clamps it
@@ -135,7 +127,7 @@ export class DiagnosticProvider {
 	private isValidationTarget(document: vscode.TextDocument): boolean {
 		return (
 			isCanvasFileName(document.fileName) &&
-			!NON_EDITING_DOCUMENT_SCHEMES.has(document.uri.scheme)
+			!isReadOnlyDocumentScheme(document.uri.scheme)
 		);
 	}
 
