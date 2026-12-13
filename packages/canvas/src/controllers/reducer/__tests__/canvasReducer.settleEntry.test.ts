@@ -118,6 +118,7 @@ const SETTLING_BY_ACTION_TYPE = {
 	REVERT_HISTORY: "settled",
 	REMEASURE_TEXT: "settled",
 	SET_SELECTION: "settled",
+	SET_HOST_VIEW_ONLY: "settled",
 	STYLE_INTENT: "settled",
 	TRANSFORM_PROPERTY_UPDATE: "settled",
 	DOCUMENT_PROPERTY_UPDATE: "settled",
@@ -176,6 +177,10 @@ const SCENARIO_BY_ACTION_TYPE = {
 	SET_SELECTION: () => ({
 		state: baseState,
 		action: { type: "SET_SELECTION", ids: ["rect-2"] },
+	}),
+	SET_HOST_VIEW_ONLY: () => ({
+		state: baseState,
+		action: { type: "SET_HOST_VIEW_ONLY", isViewOnly: true },
 	}),
 	STYLE_INTENT: () => ({
 		state: baseState,

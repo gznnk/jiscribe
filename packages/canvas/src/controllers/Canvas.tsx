@@ -2,6 +2,7 @@
 import {
 	memo,
 	useCallback,
+	useEffect,
 	useImperativeHandle,
 	useMemo,
 	useRef,
@@ -338,6 +339,17 @@ type CanvasProps = {
 	 * gestures on an explicit opt-in (a click, an "interact" button).
 	 */
 	gestureHandling?: CanvasGestureHandling;
+	/**
+	 * Forces the view-only preview (default `false`): a drag pans, the wheel,
+	 * pinch and zoom commands zoom, and nothing is edited, selected or opened.
+	 * No chrome is drawn, not even the exit pill the toolbar's toggle offers,
+	 * and `togglePreview` is refused while it is set, so only the host can end
+	 * it. Live: turning it on mid-drag cancels the drag and commits an open
+	 * text edit; turning it off returns to editing, without restoring a
+	 * preview the user had toggled before. Not persisted (`onSidebarsChange`
+	 * does not report it).
+	 */
+	viewOnly?: boolean;
 
 	// ── Mount-time setup ──
 	/**
@@ -389,6 +401,7 @@ const CanvasComponent = ({
 	stencilLibrary,
 	autoFocus = true,
 	gestureHandling = "greedy",
+	viewOnly = false,
 	initialConfig,
 	ref,
 }: CanvasProps) => {
@@ -426,6 +439,7 @@ const CanvasComponent = ({
 		initialConfig?.viewport,
 		initialConfig?.scrollBounds,
 		initialConfig?.sidebars,
+		viewOnly,
 	);
 
 	const documentSurface = useMemo(
@@ -499,6 +513,17 @@ const CanvasComponent = ({
 		selfSaveNonceTracker,
 		registries,
 	});
+
+	// The prop can flip mid-drag, so the recognizer lets go of the pointer
+	// first, as for a doc sync. The mount value is already in the state.
+	const isHostPreview = state.previewOwner === "host";
+	useEffect(() => {
+		if (viewOnly === isHostPreview) {
+			return;
+		}
+		resetGestureState();
+		dispatch({ type: "SET_HOST_VIEW_ONLY", isViewOnly: viewOnly });
+	}, [viewOnly, isHostPreview, resetGestureState, dispatch]);
 
 	// Scoped to canvasRef so wheel events outside the canvas are not captured.
 	useCanvasWheel(canvasRef, wheelHandler, gestureHandling);

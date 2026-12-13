@@ -117,6 +117,19 @@ export type SetSelectionAction = {
 };
 
 /**
+ * Set host view-only action - follows the host's `viewOnly` prop, dispatched by
+ * Canvas whenever the prop and `previewOwner === "host"` disagree, after the
+ * gesture recognizer has been reset. true enters the host's preview, taking
+ * over one the toggle entered; false leaves only the host's preview, so a
+ * toggled one is never left by it, nor remembered under the host's.
+ */
+export type SetHostViewOnlyAction = {
+	type: "SET_HOST_VIEW_ONLY";
+	/** The prop's new value; a value that changes nothing returns the state as it is. */
+	isViewOnly: boolean;
+};
+
+/**
  * Command action - handles keyboard shortcuts and context menu commands
  */
 export type CommandAction = {
@@ -430,6 +443,7 @@ export type CanvasAction =
 	| SetCameraAction
 	| SetViewportAction
 	| SetSelectionAction
+	| SetHostViewOnlyAction
 	| CommandAction
 	| RunPendingCommandAction
 	| RevertHistoryAction

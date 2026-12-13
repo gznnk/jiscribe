@@ -18,7 +18,7 @@ packages/canvas/
 │   ├── kit/               # the shared implementation behind the testing entries
 │   │   ├── createCanvasPlaywrightConfig.ts  # ephemeral-port webServer, viewport, headed ergonomics
 │   │   ├── createPluginHarnessViteConfig.ts # dev-server-only vite config
-│   │   ├── mountPluginHarness.tsx  # a single Canvas with an empty document (dark theme fixed). ?multi and ?pageScroll switch pages; ?noStencilLibrary drops the page's library for the canvas default, ?emptyStencilLibrary declares an empty one, ?libraryOpen mounts expanded with it open and ?defaultToolbar swaps the page's top bar for the canvas default. The default page publishes its CanvasHandle as window.__canvasHandle and logs every onOpenReference payload to window.__openedReferences
+│   │   ├── mountPluginHarness.tsx  # a single Canvas with an empty document (dark theme fixed). ?multi and ?pageScroll switch pages; ?noStencilLibrary drops the page's library for the canvas default, ?emptyStencilLibrary declares an empty one, ?libraryOpen mounts expanded with it open, ?defaultToolbar swaps the page's top bar for the canvas default and ?viewOnly mounts with the viewOnly prop set. The default page publishes its CanvasHandle as window.__canvasHandle, logs every onOpenReference payload to window.__openedReferences and flips viewOnly through window.__setHarnessViewOnly
 │   │   ├── MultiCanvasApp.tsx      # a 2-canvas page for verifying keyboard scope
 │   │   ├── PageScrollApp.tsx       # a canvas embedded in a scrolling document, for verifying gestureHandling="cooperative"
 │   │   └── harness.css
@@ -146,7 +146,8 @@ expanded. A panel's own close button leaves the chrome expanded.
 
 The preview toggle is `selectors.previewToggle` (`command:togglePreview`, the
 state on `aria-pressed`). In preview the toolbar is one pill,
-`selectors.previewPill`, which `selectors.toolbar` matches too.
+`selectors.previewPill`, which `selectors.toolbar` matches too; in the
+preview the host's `viewOnly` holds (`?viewOnly`) there is no toolbar at all.
 `CanvasDriver.enterPreview()` / `exitPreview()` press the toggle, wait for
 `aria-pressed` and re-measure the origin; entering takes the full-width bar
 and the shape library out of the layout, so both return a map from a content

@@ -11,9 +11,11 @@ import { commitTextEditIfNeeded } from "../../../textEdit/commitTextEditIfNeeded
  *
  * @param state - The state to enter from. A drag under way is cancelled: the
  *   objects go back to its start snapshot, since a move, resize or slider drag
- *   writes its frames straight into the objects and no dragEnd will commit them
- *   (the caller has reset the recognizer). The multi-select group is not
- *   restored, as the selection it wraps is dropped
+ *   writes its frames straight into the objects and no dragEnd will commit them.
+ *   Only the host's `viewOnly` can arrive mid-drag (the toggle waits for the
+ *   drag to end), and Canvas resets the recognizer before it dispatches
+ *   SET_HOST_VIEW_ONLY. The multi-select group is not restored, as the
+ *   selection it wraps is dropped
  * @param registries - What committing an open text edit reads
  * @param owner - Who entered; the toggle's preview offers an exit, the host's
  *   does not. Entering again overwrites the owner
@@ -48,7 +50,8 @@ export const enterPreview = (
  * touched it.
  *
  * @param state - The state in preview. A pan under way is dropped with it: no
- *   dragEnd will close it (the caller has reset the recognizer), and an open
+ *   dragEnd will close it (Canvas resets the recognizer before the host's
+ *   SET_HOST_VIEW_ONLY, the one way out a drag cannot block), and an open
  *   drag would go on refusing every command but the view ones
  */
 export const leavePreview = (

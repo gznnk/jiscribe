@@ -52,6 +52,18 @@ describe("applyHandleOp", () => {
 		expect(result.text).toContain('"gone"');
 	});
 
+	it("names preview among the reasons, since a canvas in preview selects nothing", async () => {
+		const result = await applyHandleOp(
+			{ kind: "selectObjects", ids: ["rect-1"] },
+			createFakeHandleControl({
+				selectObjects: () => ({ selectedIds: [], ignoredIds: ["rect-1"] }),
+			}),
+		);
+
+		expect(result.ok).toBe(false);
+		expect(result.text).toContain("preview");
+	});
+
 	it("takes an empty array as clearing the selection, and succeeds", async () => {
 		const result = await applyHandleOp(
 			{ kind: "selectObjects", ids: [] },

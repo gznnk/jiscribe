@@ -26,7 +26,14 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   and the shortcuts outside the view category do nothing. Leaving brings back
   the chrome in the form and with the panels it had. It is not persisted with
   the sidebars. A host showing the default view section gets the toggle with
-  no change; one passing its own sections adds the item to offer it.
+  no change; one passing its own sections adds the item to offer it. A host
+  can also hold the canvas in preview itself with the new `viewOnly` prop on
+  `Canvas`: from the first paint, with no chrome at all and no way out on the
+  canvas (`togglePreview` is refused while it is set). It is live; turning it
+  on mid-drag cancels the drag and commits an open text edit, and turning it
+  off returns to editing, not to a preview the toggle had entered before. In
+  preview the selection handle selects nothing, and an AI's `select_objects`
+  names preview among the reasons an id was not selected.
 - **CLI: an image can be the only file a diagram is kept in.** `validate`,
   `diagnose`, `render` and `preview` take a `.png` or `.svg` with a document
   embedded (one `render` or an editor's export wrote) wherever they take a

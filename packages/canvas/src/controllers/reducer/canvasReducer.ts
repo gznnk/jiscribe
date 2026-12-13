@@ -21,6 +21,10 @@ import {
 	handleCommand,
 } from "../commands/handlers/handleCommand";
 import { StartTextEditCommand } from "../commands/text/StartTextEditCommand";
+import {
+	enterPreview,
+	leavePreview,
+} from "../commands/view/utils/previewTransitions";
 import { handleGesture } from "../gestures/handlers/handleGesture";
 import {
 	createDocSnapshotFromState,
@@ -266,6 +270,26 @@ export const createCanvasReducer =
 				// (END_TEXT_EDIT), so a committed body is undoable here too.
 				const settledState = settleTransition(
 					selectedResult,
+					state,
+					registries,
+				);
+				return recordHistoryIfNeeded(settledState, state);
+			}
+
+			case "SET_HOST_VIEW_ONLY": {
+				if (action.isViewOnly === (state.previewOwner === "host")) {
+					return state;
+				}
+				if (!action.isViewOnly) {
+					// Only the host's own preview gets here: a toggled one is not the
+					// prop's to end and returns above.
+					return leavePreview(state);
+				}
+				// Entering commits an open text edit and drops the selection, so it
+				// settles and records as SET_SELECTION does.
+				const previewedResult = enterPreview(state, registries, "host");
+				const settledState = settleTransition(
+					previewedResult,
 					state,
 					registries,
 				);
