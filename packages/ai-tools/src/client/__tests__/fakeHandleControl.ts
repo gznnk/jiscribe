@@ -30,6 +30,7 @@ export const createFakeHandleControl = (
 		editingTextId: null,
 		drawingShapeType: null,
 		modal: null,
+		isPreviewing: false,
 		isBusy: false,
 	}),
 	toWorld: () => null,

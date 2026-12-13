@@ -171,7 +171,8 @@ export type AiHandleControl = {
 	hitTest: (target: Point | Rect, tolerance?: number) => readonly string[];
 	/**
 	 * Reads what the user is doing to the canvas at this moment: whether a drag is
-	 * under way, which text is open for editing, whether a modal is open.
+	 * under way, which text is open for editing, whether a modal is open, and
+	 * whether the canvas is in preview.
 	 *
 	 * @returns A snapshot of that instant; null when there is no canvas
 	 */

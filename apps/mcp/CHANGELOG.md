@@ -58,6 +58,9 @@ covers that.
   window is view-only `select_objects` and `capture_canvas`'s selection region
   are unreliable, and the reply says so. A viewer tab from an older build stays
   editable.
+- **`get_interaction_status` says when the canvas that answered is in
+  preview**, whoever put it there: it only pans and zooms, and its selection
+  stays empty.
 
 ### Changed
 

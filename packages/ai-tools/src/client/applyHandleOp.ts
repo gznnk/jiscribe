@@ -99,6 +99,7 @@ const describeInteractionStatus = ({
 	editingTextId,
 	drawingShapeType,
 	modal,
+	isPreviewing,
 }: CanvasInteractionStatus): string => {
 	const parts = [
 		editingTextId === null
@@ -114,6 +115,9 @@ const describeInteractionStatus = ({
 			? null
 			: `the ${drawingShapeType} drawing tool is armed`,
 		modal === null ? null : `the "${modal}" dialog is open`,
+		isPreviewing
+			? "the canvas is in preview: it pans and zooms only, and the selection stays empty"
+			: null,
 	].filter((part) => part !== null);
 	const holdNote =
 		editingTextId === null && drag === null

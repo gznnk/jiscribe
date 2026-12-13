@@ -688,6 +688,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 					editingTextId: "rect-1",
 					drawingShapeType: null,
 					modal: null,
+					isPreviewing: false,
 					isBusy: true,
 				}),
 			}),
@@ -709,6 +710,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 					editingTextId: "rect-1",
 					drawingShapeType: null,
 					modal: null,
+					isPreviewing: false,
 					isBusy: true,
 				}),
 			}),
@@ -727,6 +729,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 					editingTextId: null,
 					drawingShapeType: null,
 					modal: null,
+					isPreviewing: false,
 					isBusy: true,
 				}),
 			}),
@@ -746,6 +749,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 					editingTextId: null,
 					drawingShapeType: null,
 					modal: null,
+					isPreviewing: false,
 					isBusy: true,
 				}),
 			}),
@@ -753,6 +757,28 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 
 		expect(result.text).toContain("the view is still coasting");
 		expect(result.text).not.toContain("Hold off");
+	});
+
+	it("says the canvas is in preview and keeps the selection empty", async () => {
+		const result = await applyHandleOp(
+			{ kind: "getInteractionStatus" },
+			createFakeHandleControl({
+				getInteractionStatus: () => ({
+					drag: null,
+					isInertialScrolling: false,
+					editingTextId: null,
+					drawingShapeType: null,
+					modal: null,
+					isPreviewing: true,
+					isBusy: false,
+				}),
+			}),
+		);
+
+		expect(result).toEqual({
+			ok: true,
+			text: "no text is open in the editor; no drag is in progress; the canvas is in preview: it pans and zooms only, and the selection stays empty.",
+		});
 	});
 
 	it("reports nothing going on without calling it safe to write", async () => {

@@ -1445,7 +1445,7 @@ export const createCanvasToolDescriptors = (
 	const getInteractionStatusTool = defineCanvasTool(
 		"get_interaction_status",
 		[
-			"Read what the user is doing on the canvas right now: the kind of drag under way, the object whose text is open in the editor, whether the view is coasting from a pan, the armed drawing tool, and an open dialog.",
+			"Read what the user is doing on the canvas right now: the kind of drag under way, the object whose text is open in the editor, whether the view is coasting from a pan, the armed drawing tool, an open dialog, and whether the canvas is in preview, where the selection stays empty and cannot be set.",
 			"While a text is open, or a drag other than inert, pan or marquee is under way, hold off on every edit until it ends: an edit written meanwhile can cut off what the user is doing.",
 			"A snapshot of the moment: read it again rather than trusting an old answer.",
 		].join(" "),

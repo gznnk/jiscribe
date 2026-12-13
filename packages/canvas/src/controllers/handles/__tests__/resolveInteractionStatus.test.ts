@@ -7,7 +7,7 @@ import { resolveInteractionStatus } from "../useInteractionHandle";
 /**
  * Locks down which interactions count as busy. The rule is a contract hosts
  * wait on, and its whole point is that waiting terminates — so what is left out
- * (an armed drawing tool, an open modal) matters as much as what is in.
+ * (an armed drawing tool, an open modal, preview) matters as much as what is in.
  */
 
 type StatusInput = Parameters<typeof resolveInteractionStatus>[0];
@@ -26,6 +26,7 @@ const idleState: StatusInput = {
 	selection: { objectIds: [], part: null },
 	objects: { r1: slottedRect },
 	activeModal: null,
+	previewOwner: null,
 };
 
 const resolve = (overrides: Partial<StatusInput> = {}) =>
@@ -54,6 +55,7 @@ describe("resolveInteractionStatus", () => {
 			editingTextId: null,
 			drawingShapeType: null,
 			modal: null,
+			isPreviewing: false,
 			isBusy: false,
 		});
 	});
@@ -97,6 +99,16 @@ describe("resolveInteractionStatus", () => {
 		expect(status.isBusy).toBe(false);
 	});
 
+	it("reports preview whoever entered it", () => {
+		expect(resolve({ previewOwner: "host" }).isPreviewing).toBe(true);
+		expect(resolve({ previewOwner: "toggle" }).isPreviewing).toBe(true);
+	});
+
+	it("is not busy in preview, which ends on nobody's schedule and survives a write", () => {
+		expect(resolve({ previewOwner: "host" }).isBusy).toBe(false);
+		expect(resolve({ previewOwner: "toggle" }).isBusy).toBe(false);
+	});
+
 	it("derives isBusy from the fields it reports, so a true is always explainable", () => {
 		for (const overrides of [
 			{},
@@ -105,6 +117,8 @@ describe("resolveInteractionStatus", () => {
 			textEdit,
 			{ mode: armedTool },
 			{ activeModal: "export" as const },
+			{ previewOwner: "host" as const },
+			{ previewOwner: "toggle" as const },
 		]) {
 			const status = resolve(overrides);
 			expect(status.isBusy).toBe(

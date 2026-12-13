@@ -8,6 +8,7 @@ import type {
 } from "../CanvasTypes";
 import { useCanvasStateMirror } from "./useCanvasStateMirror";
 import { readOpenTextEdit } from "../textEdit/readOpenTextEdit";
+import { isPreviewing } from "../utils/uiState/previewState";
 
 /** What the user is doing to the canvas at this instant. */
 export type CanvasInteractionStatus = {
@@ -45,6 +46,17 @@ export type CanvasInteractionStatus = {
 	 */
 	modal: CanvasModalKind | null;
 	/**
+	 * Whether the canvas is in preview, whether the host's `viewOnly` or the
+	 * user's toolbar toggle entered it. Entering drops the selection, and a
+	 * selection set while previewing is refused, the handle's included, so the
+	 * selection stays empty until preview ends.
+	 *
+	 * Also left out of {@link isBusy}: preview ends on nobody's schedule, and
+	 * adopting a new document keeps it (the swapped-in document is previewed
+	 * too), so there is nothing for a write to destroy here either.
+	 */
+	isPreviewing: boolean;
+	/**
 	 * Whether an interaction is under way that an external document write would
 	 * destroy: a drag of any kind, a coasting pan, or an open text editor holding
 	 * uncommitted text. Adopting a new document discards all of it (SYNC_EXTERNAL
@@ -56,7 +68,8 @@ export type CanvasInteractionStatus = {
 	 * explained: it is exactly `drag !== null || isInertialScrolling ||
 	 * editingTextId !== null`. What is excluded is excluded because it resolves
 	 * on nobody's schedule (see {@link drawingShapeType}) or because a write
-	 * cannot harm it (see {@link modal}) — so waiting on this always terminates.
+	 * cannot harm it (see {@link modal} and `isPreviewing`) — so waiting
+	 * on this always terminates.
 	 */
 	isBusy: boolean;
 };
@@ -108,6 +121,7 @@ export const resolveInteractionStatus = (
 		| "selection"
 		| "objects"
 		| "activeModal"
+		| "previewOwner"
 	>,
 ): CanvasInteractionStatus => ({
 	drag: state.drag?.kind ?? null,
@@ -116,6 +130,7 @@ export const resolveInteractionStatus = (
 	drawingShapeType:
 		state.mode.kind === "draw" ? state.mode.preset.objectType : null,
 	modal: state.activeModal,
+	isPreviewing: isPreviewing(state),
 	// handleGesture opens `drag` on every dragStart and drops it on every
 	// dragEnd, so a drag of any kind is already this.
 	isBusy:
