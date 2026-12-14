@@ -3,9 +3,10 @@ import { roundToDecimal } from "@jiscribe/geometry";
 
 import { calcPannedViewport } from "./utils/calcPannedViewport";
 import { collectIdsInArea } from "./utils/collectIdsInArea";
+import { handlePathDrawGesture } from "./utils/handlePathDrawGesture";
 import { handlePreviewGesture } from "./utils/handlePreviewGesture";
+import { lockAndSnapDrawPoint } from "./utils/lockAndSnapDrawPoint";
 import { selectContextMenuTarget } from "./utils/selectContextMenuTarget";
-import type { SnapFeedback } from "../../../CanvasTypes";
 import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
 import { getSelectedConnectorId } from "../../../selection/readers/getSelectedConnectorId";
 import { commitTextEditIfNeeded } from "../../../textEdit/commitTextEditIfNeeded";
@@ -18,18 +19,12 @@ import {
 import { EMPTY_SELECTION } from "../../../utils/uiState/emptySelection";
 import { NORMAL_MODE } from "../../../utils/uiState/normalMode";
 import { isPreviewing } from "../../../utils/uiState/previewState";
+import { readDrawPath } from "../../../utils/uiState/readDrawPath";
 import type { GestureHandler } from "../../registry/GestureHandlerTypes";
 import { claimDrag } from "../../utils/claimDrag";
 import { autoSelectParentGroups } from "../utils/autoSelectParentGroups";
-import { applyAxisLock } from "../utils/axisLock";
 import { commitTextEditIntoDragSnapshot } from "../utils/commitTextEditIntoDragSnapshot";
 import { isAdditiveSelectionMod } from "../utils/isAdditiveSelectionMod";
-import {
-	SNAP_THRESHOLD_PX,
-	buildSnapFeedback,
-	findSnap,
-} from "../utils/snap/findSnap";
-import { isSnapSuppressed } from "../utils/snap/isSnapSuppressed";
 import { writeDragFeedback } from "../utils/writeDragFeedback";
 
 /**
@@ -41,7 +36,8 @@ import { writeDragFeedback } from "../utils/writeDragFeedback";
  * what was pointed at (selectContextMenuTarget). On touch, a one-finger
  * background drag pans as well (area selection stays mouse-only for now). In
  * preview a drag with any button pans and nothing else is done
- * (handlePreviewGesture).
+ * (handlePreviewGesture). Placing a polyline's or polygon's vertices one click
+ * at a time, hovers included, is handlePathDrawGesture's.
  */
 export const CanvasEventHandler: GestureHandler = {
 	supports(event): boolean {
@@ -49,13 +45,21 @@ export const CanvasEventHandler: GestureHandler = {
 			event.targetKind === "canvas" ||
 			event.button === 1 ||
 			event.button === 2 ||
-			// Like right-button events, a long press is canvas-level wherever it
-			// lands (per-target handlers reject it via isPerTargetInteraction)
-			event.type === "longPress"
+			// Like right-button events, a long press and a hover are canvas-level
+			// wherever they land (per-target handlers reject both via
+			// isPerTargetInteraction)
+			event.type === "longPress" ||
+			event.type === "hover"
 		);
 	},
 
 	handle(state, event, registries) {
+		// Moves the rubber band of a path being drawn, and nothing else. Taken
+		// before the text edit commit below, like zoom and scroll.
+		if (event.type === "hover") {
+			return handlePathDrawGesture(state, event, registries);
+		}
+
 		// Zoom handling
 		// Handled before the text edit commit below, so zooming does not interrupt an active edit.
 		if (event.type === "zoom" && event.zoomScale != null) {
@@ -75,6 +79,9 @@ export const CanvasEventHandler: GestureHandler = {
 
 			return {
 				...state,
+				// The rubber band's end would no longer sit under the pointer; the
+				// next pointer move brings it back.
+				pathPreview: null,
 				viewport: {
 					...state.viewport,
 					zoom: roundToDecimal(newZoom, ZOOM.PRECISION),
@@ -93,6 +100,8 @@ export const CanvasEventHandler: GestureHandler = {
 
 			return {
 				...state,
+				// As for zoom.
+				pathPreview: null,
 				viewport: {
 					...state.viewport,
 					minX: roundToDecimal(
@@ -176,6 +185,8 @@ export const CanvasEventHandler: GestureHandler = {
 			if (event.type === "drag") {
 				nextState = {
 					...nextState,
+					// As for zoom.
+					pathPreview: null,
 					viewport: calcPannedViewport(
 						state.drag?.startSnapshot.viewport ?? state.viewport,
 						event.clientDelta,
@@ -185,7 +196,7 @@ export const CanvasEventHandler: GestureHandler = {
 			return nextState;
 		}
 
-		// Left-button drag in draw mode: only shapes that support bounds drawing.
+		// Left button in draw mode: only shapes that support bounds drawing.
 		// No text edit to commit: an armed tool and a session are one `mode`.
 		const drawingPreset =
 			nextState.mode.kind === "draw" ? nextState.mode.preset : null;
@@ -210,6 +221,12 @@ export const CanvasEventHandler: GestureHandler = {
 					objectMenuOpenId: null,
 					...closeStencilPopups(),
 				};
+			}
+
+			// An open path takes every left-button event, and a click opens one
+			// (or, for a type not drawn vertex by vertex, disarms the tool).
+			if (readDrawPath(nextState) !== null || event.type === "click") {
+				return handlePathDrawGesture(nextState, event, registries);
 			}
 
 			if (event.type === "dragStart") {
@@ -237,54 +254,33 @@ export const CanvasEventHandler: GestureHandler = {
 				}
 				const currentPreview = drawDrag.rect;
 
-				// Shift constrains a polyline to horizontal / vertical. No origin snap:
-				// landing back on the start point would leave a zero-length line that
-				// is not placed.
-				const axisLock = applyAxisLock(
+				// Shift constrains a polyline to horizontal / vertical.
+				const resolved = lockAndSnapDrawPoint(
 					{ x: currentPreview.startX, y: currentPreview.startY },
-					event.last,
+					event,
 					{
-						shift: event.mods.shift && drawingObjectType === "polyline",
+						lockAxis: event.mods.shift && drawingObjectType === "polyline",
 						zoom: nextState.viewport.zoom,
-						originSnap: false,
+						snapCandidates: drawDrag.startSnapshot.snapCandidates,
 					},
 				);
-				const { lockedAxis } = axisLock;
-				let endX = axisLock.point.x;
-				let endY = axisLock.point.y;
-				let snapFeedback: SnapFeedback = { x: [], y: [] };
-
-				const snapCandidates = drawDrag.startSnapshot.snapCandidates;
-				if (snapCandidates && !isSnapSuppressed(event)) {
-					const result = findSnap(
-						snapCandidates,
-						SNAP_THRESHOLD_PX / nextState.viewport.zoom,
-						lockedAxis === "x" ? [] : [endX],
-						lockedAxis === "y" ? [] : [endY],
-					);
-					endX += result.delta.x;
-					endY += result.delta.y;
-
-					const pointBBox = {
-						left: endX,
-						right: endX,
-						top: endY,
-						bottom: endY,
-					};
-					snapFeedback = buildSnapFeedback(
-						pointBBox,
-						result.xResult,
-						result.yResult,
-						snapCandidates,
-					);
-				}
 
 				return writeDragFeedback(
 					{
 						...nextState,
-						drag: { ...drawDrag, rect: { ...currentPreview, endX, endY } },
+						drag: {
+							...drawDrag,
+							rect: {
+								...currentPreview,
+								endX: resolved.point.x,
+								endY: resolved.point.y,
+							},
+						},
 					},
-					{ snapFeedback, axisLockFeedback: axisLock.feedback },
+					{
+						snapFeedback: resolved.snapFeedback,
+						axisLockFeedback: resolved.axisLockFeedback,
+					},
 				);
 			}
 
@@ -311,10 +307,6 @@ export const CanvasEventHandler: GestureHandler = {
 					});
 				}
 
-				return { ...nextState, mode: NORMAL_MODE, pathPreview: null };
-			}
-
-			if (event.type === "click") {
 				return { ...nextState, mode: NORMAL_MODE, pathPreview: null };
 			}
 

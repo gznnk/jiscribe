@@ -50,7 +50,10 @@ Key points:
   button), `start` and `last` are both the pointer position with a zero `delta`, and the target fields
   (`target` / `targetId` / `targetKind` / `targetPart` / `targetAction`) come from that move's own
   element, resolved as a pointerdown resolves its target. A hover takes no part in the release rule
-  above, nor in double-click pairing, long press or fling.
+  above, nor in double-click pairing, long press or fling. `Canvas` asks for hovers only while a path is
+  being drawn (`mode.path`, below), and CanvasEventHandler takes every one wherever it lands (per-target
+  handlers reject it via `isPerTargetInteraction`), before anything else it does: a hover moves the
+  rubber band of that path and nothing else.
 - **Two-finger pinch (touch)**: A second touch pointerdown arriving before the first touch confirms a drag
   discards the pending press and enters pinch mode; `pinch` gestures carry `zoomScale` (finger-distance
   ratio) and `scrollDelta` (midpoint movement), coalesced to one per frame (`settleBatch`).
@@ -103,7 +106,7 @@ rewrites every event whose `targetKind` is not `"menu"` into one on the backgrou
 no `targetPart` / `targetAction`) before routing it. A press on a shape or a control arrives as a press on the
 background, so the per-target handlers never need to know about preview. Menus still reach their own handler
 (the one on screen in preview is the exit, `preview-exit`). `CanvasEventHandler` branches into preview right
-after its `zoom` / `scroll` handling (`handlePreviewGesture`): a drag with any button pans, and nothing else
+after its `hover` / `zoom` / `scroll` handling (`handlePreviewGesture`): a drag with any button pans, and nothing else
 (press, click, doubleClick, longPress) does anything — no selection, no context menu, no text-edit commit.
 Which drags count as a pan that a second touch may turn into a pinch (`isViewportPanDrag`), and which view
 scrolls the wall limits (`limitViewScroll`), follow the same rule: in preview every drag not on a menu is a pan.
@@ -182,15 +185,27 @@ snaps without opening one can take its candidates from it too, writing the cache
 `dragStartCaches` the same way.
 
 `mode.path` (`DrawPath`) and `pathPreview` (`PathPreview`) are the state for placing a polyline's or
-polygon's vertices one click at a time. No handler sets them yet: today `path` is never present and
-`pathPreview` is always `null`, and what follows is the rule they are laid out by. The vertices placed,
-and the snap candidates taken once when the first one was placed, go on `mode`, and change only when a
-vertex is added or removed. The end of the rubber band, its snap and axis-lock guides, and whether a press
-there would close the path change on every pointer move, so they go in a transient field of their own:
-on `mode`, they would make whatever keys on the reference of `state.mode` — the property panel's latch
-(`usePropertyPanelState`), the text-edit session (`useTextEditSession`), `TextEditorLayer` — recompute
-every frame. `pathPreview` is read only while `mode.path` is present, and every writer that replaces
-`mode` sets it back to `null` together with it.
+polygon's vertices one click at a time. The vertices placed, and the snap candidates taken once when the
+first one was placed, go on `mode`, and change only when a vertex is added or removed. The end of the
+rubber band, its snap and axis-lock guides, and whether a press there would close the path change on
+every pointer move, so they go in a transient field of their own: on `mode`, they would make whatever keys
+on the reference of `state.mode` — the property panel's latch (`usePropertyPanelState`), the text-edit
+session (`useTextEditSession`), `TextEditorLayer` — recompute every frame. `pathPreview` is read only while
+`mode.path` is present, and every writer that replaces `mode` sets it back to `null` together with it.
+
+With a tool armed, a left click on the background opens a path when the type draws vertex by vertex
+(`supportsPathDrawing`), and disarms the tool otherwise; a drag with no path open still draws the shape
+from its bounds. Once a path is open, `CanvasEventHandler` hands every left-button event on the background
+and every hover to `handlePathDrawGesture` (`canvas/utils/`, whose JSDoc lists what each event does): a
+click or a drag's release places a vertex, a double click or a press on the first vertex finishes the path,
+and a hover or a mouse drag moves the rubber band. Where a vertex lands — on the first vertex, or locked by
+Shift to an axis through the last one and snapped — is resolved by one function for the rubber band and
+the press alike. A pan, a wheel scroll, a zoom and a pinch leave the path as it is and set `pathPreview`
+back to `null`, which the next pointer move fills again. Finishing is `finishPathDraw`
+(`controllers/utils/`): it places the shape the vertices make, selects it and disarms the tool in one
+commit, or places nothing when there are fewer vertices than the type needs. It asks nothing of a gesture,
+so whatever else ends a path calls it too: a StencilLibrary item used while a path is open finishes it
+before it arms, disarms, places or starts dragging (`StencilLibraryItemHandler`).
 
 ### Editing a polygon's or polyline's vertices and curve handles
 

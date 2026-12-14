@@ -257,7 +257,7 @@ describe("StencilLibraryItemHandler", () => {
 		});
 	});
 
-	describe("drops the rubber band along with the path of the tool it disarms", () => {
+	describe("finishes the path being drawn before it does anything else", () => {
 		const drawingPathState = (): CanvasControllerState =>
 			({
 				...makeState(),
@@ -265,14 +265,31 @@ describe("StencilLibraryItemHandler", () => {
 				pathPreview: createTestPathPreview(),
 			}) as CanvasControllerState;
 
-		it("on a click on the armed tool", () => {
+		/** The polyline the path of createTestPathDrawMode places. */
+		const expectPathPlaced = (next: CanvasControllerState) => {
+			const placed = Object.values(next.objects).find(
+				(object) => object.type === "polyline",
+			) as (ObjectState & { points: unknown }) | undefined;
+			expect(placed?.points).toEqual([
+				{ x: 0, y: 0 },
+				{ x: 100, y: 0 },
+			]);
+			expect(next.rootIds).toContain(placed?.id);
+			expect(next.pathPreview).toBeNull();
+			return placed;
+		};
+
+		it("on a click on the armed tool, which it leaves disarmed", () => {
+			const state = drawingPathState();
 			const next = StencilLibraryItemHandler.handle(
-				drawingPathState(),
+				state,
 				makeEvent("click", "item:polyline"),
 				registries,
 			);
+			const placed = expectPathPlaced(next);
 			expect(next.mode.kind).toBe("normal");
-			expect(next.pathPreview).toBeNull();
+			expect(next.selection.objectIds).toEqual([placed?.id]);
+			expect(next.commitVersion).toBe(state.commitVersion + 1);
 		});
 
 		it("on a click arming another drawing tool", () => {
@@ -281,11 +298,12 @@ describe("StencilLibraryItemHandler", () => {
 				makeEvent("click", "item:polygon"),
 				registries,
 			);
+			expectPathPlaced(next);
 			expect(next.mode).toEqual({
 				kind: "draw",
 				preset: expect.objectContaining({ id: "polygon" }),
 			});
-			expect(next.pathPreview).toBeNull();
+			expect(next.selection.objectIds).toEqual([]);
 		});
 
 		it("on a click placing a non-drawable shape", () => {
@@ -294,21 +312,34 @@ describe("StencilLibraryItemHandler", () => {
 				makeEvent("click", "item:pin"),
 				registries,
 			);
+			expectPathPlaced(next);
+			expect(next.rootIds).toHaveLength(2);
 			expect(next.mode.kind).toBe("normal");
-			expect(next.pathPreview).toBeNull();
 		});
 
-		it("on drag start", () => {
+		it("on drag start, into the drag's snapshot as well", () => {
+			const state = {
+				...drawingPathState(),
+				drag: {
+					kind: "inert",
+					startSnapshot: { objects: {}, snapCandidates: null },
+					snapFeedback: null,
+					axisLockFeedback: null,
+					edgeScrollEnabled: false,
+				},
+			} as unknown as CanvasControllerState;
 			const next = StencilLibraryItemHandler.handle(
-				drawingPathState(),
+				state,
 				{
 					...makeEvent("click", "item:rect"),
 					type: "dragStart",
 				} as CanvasEvent,
 				registries,
 			);
+			const placed = expectPathPlaced(next);
 			expect(next.mode.kind).toBe("normal");
-			expect(next.pathPreview).toBeNull();
+			expect(next.drag?.kind).toBe("stencil");
+			expect(next.drag?.startSnapshot.objects[placed!.id]).toBe(placed);
 		});
 	});
 });

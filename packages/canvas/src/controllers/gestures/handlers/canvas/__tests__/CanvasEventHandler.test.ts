@@ -578,19 +578,150 @@ describe("CanvasEventHandler", () => {
 	});
 
 	describe("draw mode: click", () => {
-		it("disarms the tool, dropping the rubber band along with its path", () => {
+		it("disarms a tool not drawn vertex by vertex", () => {
 			const state = makeState({
 				selection: selectionOf([]),
-				mode: createTestPathDrawMode(),
-				pathPreview: createTestPathPreview(),
-			});
+				mode: { kind: "draw", preset: { id: "rect", objectType: "rect" } },
+			} as unknown as Partial<CanvasControllerState>);
 			const nextState = CanvasEventHandler.handle(
 				state,
 				makeEvent({ type: "click", last: { x: 0, y: 0 } }),
 				registries,
 			);
 			expect(nextState.mode.kind).toBe("normal");
-			expect(nextState.pathPreview).toBeNull();
+		});
+
+		it("opens a path with a polyline tool", () => {
+			const state = makeState({
+				selection: selectionOf([]),
+				mode: {
+					kind: "draw",
+					preset: { id: "polyline", objectType: "polyline" },
+				},
+				dragStartCaches: { keyPoints: {}, snapCandidates: null },
+			} as unknown as Partial<CanvasControllerState>);
+			const nextState = CanvasEventHandler.handle(
+				state,
+				makeEvent({ type: "click", last: { x: 30, y: 40 } }),
+				registries,
+			);
+			expect(nextState.mode).toMatchObject({
+				kind: "draw",
+				path: { points: [{ x: 30, y: 40 }] },
+			});
+		});
+	});
+
+	describe("draw mode: a path open", () => {
+		const pathState = (): CanvasControllerState =>
+			makeState({
+				selection: selectionOf([]),
+				mode: createTestPathDrawMode(),
+				pathPreview: createTestPathPreview(),
+			});
+
+		it("adds a vertex on a click", () => {
+			const nextState = CanvasEventHandler.handle(
+				pathState(),
+				makeEvent({ type: "click", last: { x: 100, y: 100 } }),
+				registries,
+			);
+			expect(nextState.mode).toMatchObject({
+				kind: "draw",
+				path: {
+					points: [
+						{ x: 0, y: 0 },
+						{ x: 100, y: 0 },
+						{ x: 100, y: 100 },
+					],
+				},
+			});
+		});
+
+		it("leaves a dragStart inert instead of opening a draw drag", () => {
+			const state = {
+				...pathState(),
+				drag: {
+					kind: "inert",
+					startSnapshot: { snapCandidates: null },
+					snapFeedback: null,
+					axisLockFeedback: null,
+					edgeScrollEnabled: false,
+				},
+			} as unknown as CanvasControllerState;
+			const nextState = CanvasEventHandler.handle(
+				state,
+				makeEvent({
+					type: "dragStart",
+					start: { x: 10, y: 10 },
+					last: { x: 20, y: 20 },
+				}),
+				registries,
+			);
+			expect(nextState.drag?.kind).toBe("inert");
+		});
+
+		it("takes a hover, wherever it lands, without committing an open edit", () => {
+			const state = pathState();
+			const nextState = CanvasEventHandler.handle(
+				state,
+				makeEvent({ type: "hover", button: -1, last: { x: 70, y: 80 } }),
+				registries,
+			);
+			expect(nextState.pathPreview?.point).toEqual({ x: 70, y: 80 });
+			expect(nextState.mode).toBe(state.mode);
+		});
+
+		describe("drops the rubber band when the view moves under it", () => {
+			it("on a scroll", () => {
+				const nextState = CanvasEventHandler.handle(
+					pathState(),
+					makeEvent({
+						type: "scroll",
+						scrollDelta: { deltaX: 10, deltaY: 0 },
+					}),
+					registries,
+				);
+				expect(nextState.pathPreview).toBeNull();
+				expect(nextState.mode.kind).toBe("draw");
+			});
+
+			it("on a zoom (a pinch arrives as one too)", () => {
+				const nextState = CanvasEventHandler.handle(
+					pathState(),
+					makeEvent({ type: "zoom", zoomScale: 1.1, last: { x: 0, y: 0 } }),
+					registries,
+				);
+				expect(nextState.pathPreview).toBeNull();
+				expect(nextState.mode.kind).toBe("draw");
+			});
+
+			it("on a middle-button pan", () => {
+				const nextState = CanvasEventHandler.handle(
+					pathState(),
+					makeEvent({
+						type: "drag",
+						button: 1,
+						clientDelta: { x: 30, y: 0 },
+					}),
+					registries,
+				);
+				expect(nextState.pathPreview).toBeNull();
+				expect(nextState.mode.kind).toBe("draw");
+			});
+		});
+	});
+
+	describe("hover with no path open", () => {
+		it("returns the state itself, leaving an open text edit open", () => {
+			const state = makeState();
+			expect(
+				CanvasEventHandler.handle(
+					state,
+					makeEvent({ type: "hover", button: -1, last: { x: 70, y: 80 } }),
+					registries,
+				),
+			).toBe(state);
 		});
 	});
 

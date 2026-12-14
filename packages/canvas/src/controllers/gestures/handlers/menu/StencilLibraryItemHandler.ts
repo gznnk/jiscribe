@@ -5,6 +5,7 @@ import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { commitTextEditIfNeeded } from "../../../textEdit/commitTextEditIfNeeded";
 import type { Stencil } from "../../../ui/objects/Stencil";
+import { finishPathDraw } from "../../../utils/finishPathDraw";
 import { closeStencilPopups } from "../../../utils/uiState/closeStencilPopups";
 import { EMPTY_SELECTION } from "../../../utils/uiState/emptySelection";
 import { NORMAL_MODE } from "../../../utils/uiState/normalMode";
@@ -15,6 +16,7 @@ import type {
 import { claimDrag } from "../../utils/claimDrag";
 import { commitTextEditIntoDragSnapshot } from "../utils/commitTextEditIntoDragSnapshot";
 import { isPerTargetInteraction } from "../utils/isPerTargetInteraction";
+import { patchDragSnapshotObjects } from "../utils/patchDragSnapshotObjects";
 import {
 	SNAP_THRESHOLD_PX,
 	buildSnapFeedback,
@@ -114,6 +116,10 @@ export const StencilLibraryItemHandler: GestureHandler = {
 
 		switch (event.type) {
 			case "click": {
+				// A path being drawn is finished before anything else the item does,
+				// which drops it from `mode` (finishPathDraw); a no-op otherwise.
+				const finished = finishPathDraw(state, registries);
+
 				// Shapes that don't support bounds drawing are placed at the viewport center;
 				// shapes that do (rect / ellipse / polyline) toggle drawing mode
 				if (
@@ -125,7 +131,9 @@ export const StencilLibraryItemHandler: GestureHandler = {
 					// Placing selects the new shape, and the open session is owned by the
 					// selection (see CanvasMode), so the draft has to be written back
 					// first or it rides over onto the shape just placed.
-					const committed = commitTextEditIfNeeded(state, registries);
+					const committed = commitTextEditIfNeeded(finished, registries);
+					// After a finished path this is a second commit in the same
+					// transition; history records the two as one entry.
 					const placed = addObjectToState(
 						committed,
 						preset,
@@ -140,7 +148,6 @@ export const StencilLibraryItemHandler: GestureHandler = {
 					return {
 						...placed,
 						mode: NORMAL_MODE,
-						pathPreview: null,
 						...closeStencilPopups(),
 					};
 				}
@@ -148,22 +155,21 @@ export const StencilLibraryItemHandler: GestureHandler = {
 				const isActive =
 					state.mode.kind === "draw" && state.mode.preset.id === presetId;
 
+				// The armed tool's item disarms it; with a path open, finishing
+				// has done so already.
 				if (isActive) {
 					return {
-						...state,
+						...finished,
 						mode: NORMAL_MODE,
-						pathPreview: null,
 						...closeStencilPopups(),
 					};
 				}
 
 				// Drawing mode ON: commit any text edit and clear the selection
-				const committed = commitTextEditIfNeeded(state, registries);
+				const committed = commitTextEditIfNeeded(finished, registries);
 				return {
 					...committed,
 					mode: { kind: "draw", preset },
-					// The tool armed before this one goes with its path.
-					pathPreview: null,
 					selection: EMPTY_SELECTION,
 					multiSelectGroup: null,
 					objectMenuOpenId: null,
@@ -172,14 +178,20 @@ export const StencilLibraryItemHandler: GestureHandler = {
 			}
 
 			case "dragStart": {
-				// Commit any text edit and clear the selection before starting
-				// drag-and-drop, and drawing mode, regardless of shape type
-				const committed = commitTextEditIntoDragSnapshot(state, registries);
+				// Commit any text edit, or finish a path being drawn, and clear the
+				// selection before starting drag-and-drop, and drawing mode,
+				// regardless of shape type. A finished path's shape goes into the
+				// drag's snapshot as a committed edit does; the snap candidates
+				// frozen there do not take it in.
+				const textCommitted = commitTextEditIntoDragSnapshot(state, registries);
+				const committed = patchDragSnapshotObjects(
+					finishPathDraw(textCommitted, registries),
+					textCommitted.objects,
+				);
 				return claimDrag(
 					{
 						...committed,
 						mode: committed.mode.kind === "draw" ? NORMAL_MODE : committed.mode,
-						pathPreview: null,
 						selection: EMPTY_SELECTION,
 						multiSelectGroup: null,
 						objectMenuOpenId: null,

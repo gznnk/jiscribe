@@ -66,12 +66,6 @@ export const handleGesture = (
 			: state;
 	}
 
-	// No handler takes a hover yet. Stopped here so that one on the background
-	// does not reach CanvasEventHandler's press path (the text-edit commit).
-	if (gesture.type === "hover") {
-		return state;
-	}
-
 	let nextState = state;
 
 	// Convert Gesture to CanvasEvent

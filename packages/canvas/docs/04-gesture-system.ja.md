@@ -46,7 +46,10 @@
   タッチの移動からは出ない。`button` は `-1`（ボタン無し）、`start` と `last` はどちらもポインタの位置で
   `delta` は 0。ターゲット（`target` / `targetId` / `targetKind` / `targetPart` / `targetAction`）は
   その移動の要素から、pointerdown と同じ解決で求める。上の「離すごとに 1 つ」の規則にも、ダブルクリックの
-  組み合わせ・長押し・慣性スクロールにも関わらない。
+  組み合わせ・長押し・慣性スクロールにも関わらない。`Canvas` が hover を求めるのは頂点を置いている描画
+  （下の `mode.path`）の間だけで、CanvasEventHandler が着地点を問わず全ての hover を受け
+  （per-target ハンドラは `isPerTargetInteraction` で拒否）、他の何よりも先に処理する。hover が動かすのは
+  その描画のラバーバンドだけである。
 - **2本指ピンチ（タッチ）**: 1本目のタッチがドラッグ確定する前に2本目の pointerdown が来ると、
   保留中の press を破棄してピンチモードに入る。`pinch` は `zoomScale`（指間距離比）と
   `scrollDelta`（中点移動）を載せ、1フレーム1発火に集約される（`settleBatch`）。
@@ -95,7 +98,7 @@
 `targetKind` が `"menu"` 以外のイベントを背景（`targetKind: "canvas"`、`targetPart` / `targetAction` なし）への
 ものに書き換えてから振り分ける。図形やコントロールの上の押下も背景のものとして届くので、図形ごとのハンドラは
 プレビューを知らない。メニューだけは元のハンドラへ通す（プレビュー中に出ているのは出口 `preview-exit` だけ）。
-`CanvasEventHandler` は冒頭の `zoom` / `scroll` の処理の直後でプレビューを分け（`handlePreviewGesture`）、
+`CanvasEventHandler` は冒頭の `hover` / `zoom` / `scroll` の処理の直後でプレビューを分け（`handlePreviewGesture`）、
 どのボタンのドラッグもパンにし、それ以外（押下・click・doubleClick・longPress）では何もしない
 （選択・コンテキストメニュー・テキスト編集の確定も起きない）。タッチの 2 本目でピンチへ移るパンの判定
 （`isViewportPanDrag`）と、スクロールの壁（`limitViewScroll`）もこれに揃え、プレビュー中はメニュー以外の
@@ -166,13 +169,25 @@ ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のド�
 そのときも返ったキャッシュを `dragStartCaches` に書き戻す。
 
 `mode.path`（`DrawPath`）と `pathPreview`（`PathPreview`）は、polyline / polygon の頂点をクリックで 1 つずつ
-置いていく描画の状態である。これを書くハンドラはまだ無い。今は `path` が立つことはなく、`pathPreview` は
-常に `null` で、以下は状態の置き方の規則である。置いた頂点と、1 点目を置いたときに 1 回だけ取ったスナップ候補は
+置いていく描画の状態である。置いた頂点と、1 点目を置いたときに 1 回だけ取ったスナップ候補は
 `mode` に載せ、頂点が増減するときだけ変わる。ラバーバンドの先・そのスナップと軸ロックのガイド・そこで押すと
 始点で閉じるかどうかはポインタが動くたびに変わるので、別の一時フィールドに置く。`mode` に載せると、
 `state.mode` の参照をキーにするもの（プロパティパネルのラッチ `usePropertyPanelState`、テキスト編集の
 `useTextEditSession`、`TextEditorLayer`）が毎フレーム再計算される。`pathPreview` は `mode.path` があるときだけ
 読み、`mode` を置き換える書き手はどれも一緒に `null` へ戻す。
+
+ツールを構えた状態で背景を左クリックすると、頂点を 1 つずつ置ける型（`supportsPathDrawing`）なら path を
+開き、そうでなければツールを解除する。path を開いていないときのドラッグは今までどおり範囲から図形を描く。
+path を開いた後は、`CanvasEventHandler` が背景での左ボタンのイベントと全ての hover を
+`handlePathDrawGesture`（`canvas/utils/`。イベントごとの動きはその JSDoc）に渡す。click とドラッグを離した
+位置で頂点を置き、ダブルクリックか始点の押下で確定し、hover とマウスのドラッグでラバーバンドを動かす。
+頂点がどこに落ちるか（始点の上か、Shift で直前の頂点を通る軸に拘束してスナップした位置か）は、ラバーバンドと
+押下で同じ 1 つの関数が決める。パン・ホイールのスクロール・ズーム・ピンチは path を保ったまま
+`pathPreview` を `null` に戻し、次のポインタ移動で戻る。確定は `finishPathDraw`（`controllers/utils/`）で、
+頂点から図形を置いて選択し、ツールを解除するまでを 1 回のコミットで行う。頂点が型の下限に満たなければ
+何も置かない。ジェスチャーを前提にしないので、path を終わらせる他の経路もこれを呼ぶ。path を開いたまま
+StencilLibrary の項目を使うと、構える・解除する・置く・ドラッグを始める前に確定する
+（`StencilLibraryItemHandler`）。
 
 ### polygon / polyline の頂点と曲線ハンドルの編集
 

@@ -503,10 +503,12 @@ export type TextEditDraft = {
  * `"draw"` is the drawing tool armed from the StencilLibrary; the drag that
  * draws with it is the `"draw"` drag, the same activity's second phase. It outlasts
  * pans, wheel, pinch, context menus and menu drags, and is left on, e.g., a
- * draw's dragEnd, a canvas click, Escape, or a text edit opening, which
- * replaces it. `path`, when present, holds the vertices of a polyline or
- * polygon placed one at a time ({@link DrawPath}); whatever replaces the mode
- * drops it, and with it `CanvasControllerState.pathPreview`.
+ * draw's dragEnd, a canvas click with a tool that does not draw vertex by
+ * vertex, a path finishing (finishPathDraw), Escape, or a text edit opening,
+ * which replaces it. `path`, when present, holds the vertices of a polyline or
+ * polygon placed one at a time ({@link DrawPath}), opened by a canvas click
+ * with a tool that does; whatever replaces the mode drops it, and with it
+ * `CanvasControllerState.pathPreview`.
  */
 export type CanvasMode =
 	| { kind: "normal" }

@@ -20,7 +20,11 @@ import {
 	ViewportOverlay,
 	ZoomScaledOverlay,
 } from "./CanvasStyled";
-import type { Camera, CanvasSidebarsState } from "./CanvasTypes";
+import type {
+	Camera,
+	CanvasControllerState,
+	CanvasSidebarsState,
+} from "./CanvasTypes";
 import { isGestureOptedOut } from "./gestures/recognizer/targeting/isGestureOptedOut";
 import type { CanvasHandle } from "./handles/CanvasHandle";
 import { useCanvasHandle } from "./handles/useCanvasHandle";
@@ -107,6 +111,7 @@ import {
 	isPreviewExitOffered,
 	isPreviewing as isPreviewingState,
 } from "./utils/uiState/previewState";
+import { readDrawPath } from "./utils/uiState/readDrawPath";
 import {
 	isFullWidthToolbarShown as isFullWidthToolbarShownState,
 	isPropertyPanelShown,
@@ -382,6 +387,14 @@ type CanvasProps = {
 	ref?: React.Ref<CanvasHandle>;
 };
 
+/**
+ * Whether a pointer move with no button held reaches the reducer as a hover:
+ * only while a path is being drawn, whose rubber band is the one thing a hover
+ * moves (handlePathDrawGesture).
+ */
+const shouldEmitHover = (state: CanvasControllerState): boolean =>
+	readDrawPath(state) !== null;
+
 const CanvasComponent = ({
 	doc,
 	docLoadId,
@@ -487,6 +500,7 @@ const CanvasComponent = ({
 		svgRef,
 		canvasState: state,
 		gestureHandling,
+		shouldEmitHover,
 	});
 
 	// Shared between the save-delivery and external-sync hooks so overlapping saves that

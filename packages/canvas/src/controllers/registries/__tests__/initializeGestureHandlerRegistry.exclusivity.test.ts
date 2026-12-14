@@ -199,6 +199,14 @@ describe("gesture handler routing exclusivity (#110)", () => {
 		}
 	});
 
+	it("routes a hover to the canvas handler wherever it lands", () => {
+		for (const target of TARGETS) {
+			expect(supportingNames(makeEvent("hover", -1, target))).toEqual([
+				"canvas-handler",
+			]);
+		}
+	});
+
 	it("routes right-button events to canvas-handler regardless of target", () => {
 		for (const target of TARGETS) {
 			expect(supportingNames(makeEvent("click", 2, target))).toEqual([

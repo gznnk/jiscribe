@@ -1,4 +1,41 @@
+import type { Point } from "@jiscribe/geometry";
+
 import { test, expect } from "../../fixtures";
+import type { CanvasDriver } from "../../support/CanvasDriver";
+import { selectors, type ToolTitle } from "../../support/selectors";
+
+/** Arms a drawing tool and waits until the canvas takes it (crosshair). */
+const armTool = async (canvas: CanvasDriver, tool: ToolTitle) => {
+	await canvas.page.click(selectors.toolButton(tool));
+	await expect.poll(() => canvas.isDrawingMode()).toBe(true);
+};
+
+/** Double-clicks a content coordinate. */
+const doubleClickAt = async (canvas: CanvasDriver, point: Point) => {
+	// Against the origin last measured, which arming a tool does not move
+	const screen = canvas.toScreen(point);
+	await canvas.page.mouse.dblclick(screen.x, screen.y);
+};
+
+/** The one shape added since `beforeIds`, with its vertices as saved. */
+const addedShapeOf = async (
+	canvas: CanvasDriver,
+	beforeIds: Set<string | null>,
+) => {
+	await expect
+		.poll(async () => (await canvas.captureObjects()).length)
+		.toBe(beforeIds.size + 1);
+	const created = (await canvas.captureObjects()).find(
+		(obj) => !beforeIds.has(obj.id),
+	);
+	const saved = (await canvas.savedDoc()).root.find(
+		(object) => object.id === created?.id,
+	) as { id: string; type: string; points: Point[] } | undefined;
+	return { tag: created?.tag, saved };
+};
+
+const objectIdsOf = async (canvas: CanvasDriver) =>
+	new Set((await canvas.captureObjects()).map((obj) => obj.id));
 
 test.describe("shape drawing", () => {
 	test("creates a rect element for Rectangle", async ({ canvas }) => {
@@ -79,5 +116,91 @@ test.describe("shape drawing", () => {
 		await canvas.drawShape("Rectangle", { x: 200, y: 200 }, { x: 500, y: 400 });
 		await canvas.deselect();
 		expect(await canvas.getViewBox()).toBe(initialViewBox);
+	});
+
+	test.describe("placing vertices one click at a time", () => {
+		test("two clicks and a double click place a polyline on the three points", async ({
+			canvas,
+		}) => {
+			const beforeIds = await objectIdsOf(canvas);
+			await armTool(canvas, "Polyline");
+
+			await canvas.clickAt({ x: 300, y: 300 });
+			await canvas.clickAt({ x: 500, y: 320 });
+			await doubleClickAt(canvas, { x: 450, y: 500 });
+
+			const { tag, saved } = await addedShapeOf(canvas, beforeIds);
+			expect(tag).toBe("polyline");
+			expect(saved?.points).toEqual([
+				{ x: 300, y: 300 },
+				{ x: 500, y: 320 },
+				{ x: 450, y: 500 },
+			]);
+			expect(await canvas.selectedObjectIds()).toEqual([saved?.id]);
+			await expect.poll(() => canvas.isDrawingMode()).toBe(false);
+		});
+
+		test("a click on the first vertex closes and places a polygon", async ({
+			canvas,
+		}) => {
+			const beforeIds = await objectIdsOf(canvas);
+			await armTool(canvas, "Polygon");
+
+			await canvas.clickAt({ x: 300, y: 300 });
+			await canvas.clickAt({ x: 500, y: 300 });
+			await canvas.clickAt({ x: 400, y: 480 });
+			await canvas.clickAt({ x: 303, y: 302 });
+
+			const { tag, saved } = await addedShapeOf(canvas, beforeIds);
+			expect(tag).toBe("polygon");
+			expect(saved?.points).toEqual([
+				{ x: 300, y: 300 },
+				{ x: 500, y: 300 },
+				{ x: 400, y: 480 },
+			]);
+			await expect.poll(() => canvas.isDrawingMode()).toBe(false);
+		});
+
+		test("places vertices over a shape already there", async ({ canvas }) => {
+			const rectId = await canvas.drawShape(
+				"Rectangle",
+				{ x: 300, y: 300 },
+				{ x: 500, y: 420 },
+			);
+			await canvas.deselect();
+			const beforeIds = await objectIdsOf(canvas);
+			await armTool(canvas, "Polyline");
+
+			// Both vertices inside the rect
+			await canvas.clickAt({ x: 340, y: 330 });
+			await doubleClickAt(canvas, { x: 460, y: 390 });
+
+			const { saved } = await addedShapeOf(canvas, beforeIds);
+			expect(saved?.points).toEqual([
+				{ x: 340, y: 330 },
+				{ x: 460, y: 390 },
+			]);
+			expect(await canvas.selectedObjectIds()).toEqual([saved?.id]);
+			const rect = (await canvas.captureObjects()).find(
+				(obj) => obj.id === rectId,
+			);
+			expect(rect?.transform).toBe("matrix(1, 0, 0, 1, 400, 360)");
+		});
+
+		test("a double click short of the minimum places nothing and disarms the tool", async ({
+			canvas,
+		}) => {
+			const before = await canvas.captureObjects();
+			await armTool(canvas, "Polyline");
+
+			await canvas.clickAt({ x: 300, y: 300 });
+			// The click placed a vertex rather than disarming the tool
+			expect(await canvas.isDrawingMode()).toBe(true);
+			// Finishes on the one vertex: the same point adds none
+			await doubleClickAt(canvas, { x: 300, y: 300 });
+
+			await expect.poll(() => canvas.isDrawingMode()).toBe(false);
+			expect(await canvas.captureObjects()).toHaveLength(before.length);
+		});
 	});
 });
