@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { createTestPathDrawMode } from "../../__tests__/support/createTestPathDraw";
 import { createTestSnapshot } from "../../__tests__/support/createTestSnapshot";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { twoRectsWithConnectorDoc } from "../../commands/__tests__/support/fixtures";
@@ -109,6 +110,19 @@ describe("useHistoryHandle", () => {
 	it("offers neither undo, redo nor revert in preview, as the commands refuse there", () => {
 		const { dispatch, handle } = mountHandle(
 			{ ...stateWithHistory(), previewOwner: "toggle" },
+			createTestRegistries(),
+		);
+		expect(handle.canUndo()).toBe(false);
+		expect(handle.canRedo()).toBe(false);
+		expect(handle.undo()).toBe(false);
+		expect(handle.redo()).toBe(false);
+		expect(handle.revertTo({ entry: olderEntry.source })).toBe(false);
+		expect(dispatch).not.toHaveBeenCalled();
+	});
+
+	it("offers neither undo, redo nor revert while a path is being placed", () => {
+		const { dispatch, handle } = mountHandle(
+			{ ...stateWithHistory(), mode: createTestPathDrawMode() },
 			createTestRegistries(),
 		);
 		expect(handle.canUndo()).toBe(false);

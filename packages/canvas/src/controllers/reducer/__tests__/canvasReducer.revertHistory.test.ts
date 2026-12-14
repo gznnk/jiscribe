@@ -9,6 +9,7 @@ import {
 	testReducerRegistries,
 } from "./support/dispatch";
 import { rectDoc } from "./support/fixtures";
+import { createTestPathDrawMode } from "../../__tests__/support/createTestPathDraw";
 import { createTestSnapshot } from "../../__tests__/support/createTestSnapshot";
 import type { CanvasControllerState, DocSnapshot } from "../../CanvasTypes";
 import { resolveDocSnapshot } from "../../history/resolveDocSnapshot";
@@ -133,6 +134,12 @@ describe("canvasReducer (integration)", () => {
 			const state = createState({
 				mode: { kind: "textEdit", draft: { text: "" } },
 			} as Partial<CanvasControllerState>);
+
+			expect(applyActions(state, [revertTo(entries.oldest)])).toBe(state);
+		});
+
+		it("is a no-op while a path is being placed, like undo itself", () => {
+			const state = createState({ mode: createTestPathDrawMode() });
 
 			expect(applyActions(state, [revertTo(entries.oldest)])).toBe(state);
 		});

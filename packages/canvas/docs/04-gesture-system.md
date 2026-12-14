@@ -206,6 +206,8 @@ back to `null`, which the next pointer move fills again. Finishing is `finishPat
 commit, or places nothing when there are fewer vertices than the type needs. It asks nothing of a gesture,
 so whatever else ends a path calls it too: a StencilLibrary item used while a path is open finishes it
 before it arms, disarms, places or starts dragging (`StencilLibraryItemHandler`).
+The keys that finish a path or take back its last vertex are commands ("Keys while a path is open" in
+[Command System](./05-command-system.md)).
 
 ### Editing a polygon's or polyline's vertices and curve handles
 

@@ -187,7 +187,8 @@ path を開いた後は、`CanvasEventHandler` が背景での左ボタンのイ
 頂点から図形を置いて選択し、ツールを解除するまでを 1 回のコミットで行う。頂点が型の下限に満たなければ
 何も置かない。ジェスチャーを前提にしないので、path を終わらせる他の経路もこれを呼ぶ。path を開いたまま
 StencilLibrary の項目を使うと、構える・解除する・置く・ドラッグを始める前に確定する
-（`StencilLibraryItemHandler`）。
+（`StencilLibraryItemHandler`）。path を確定するキーと、直前の頂点を取り消すキーはコマンドである
+（[コマンドシステム](./05-command-system.ja.md)の「path を開いている間のキー」）。
 
 ### polygon / polyline の頂点と曲線ハンドルの編集
 

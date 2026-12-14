@@ -7,10 +7,7 @@ import {
 	connectorLabelToState,
 } from "../../../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
-import {
-	createTestPathDrawMode,
-	createTestPathPreview,
-} from "../../../__tests__/support/createTestPathDraw";
+import { createTestPathDrawMode } from "../../../__tests__/support/createTestPathDraw";
 import { deepFreezeState } from "../../../__tests__/support/deepFreezeState";
 import { createTextSlotPartKindDefinition } from "../../../parts/kinds/textSlotPartKind";
 import { createInitialControllerState } from "../../../reducer/createInitialControllerState";
@@ -21,6 +18,7 @@ import { textSlotPartSelection } from "../../../selection/__tests__/support/text
 import { vertexPartSelection } from "../../../selection/__tests__/support/vertexPartSelection";
 import type { ObjectPartSelection } from "../../../selection/CanvasSelection";
 import { commitTextEditIfNeeded } from "../../../textEdit/commitTextEditIfNeeded";
+import type { Stencil } from "../../../ui/objects/Stencil";
 import { readTextEditDraft } from "../../../utils/uiState/readTextEditDraft";
 import { StartTextEditCommand } from "../StartTextEditCommand";
 
@@ -107,14 +105,25 @@ describe("StartTextEditCommand", () => {
 		},
 	);
 
-	it("replaces an armed tool, dropping the rubber band of its path", () => {
+	it("leaves Enter to finishPathDraw while a path is open, over a selection that could edit", () => {
 		const state = deepFreezeState({
 			...stateWithSelection("rect-1"),
 			mode: createTestPathDrawMode(),
-			pathPreview: createTestPathPreview(),
 		});
+		expect(StartTextEditCommand.canExecute(state, registries)).toBe(false);
+	});
+
+	it("replaces an armed tool with no path open", () => {
+		const state = deepFreezeState({
+			...stateWithSelection("rect-1"),
+			mode: {
+				kind: "draw",
+				preset: { id: "polyline", objectType: "polyline" } as Stencil,
+			},
+		});
+		expect(StartTextEditCommand.canExecute(state, registries)).toBe(true);
 		const after = StartTextEditCommand.execute(state, registries);
-		expect(readTextEditDraft(after)).not.toBeNull();
+		expect(after.mode.kind).toBe("textEdit");
 		expect(after.pathPreview).toBeNull();
 	});
 

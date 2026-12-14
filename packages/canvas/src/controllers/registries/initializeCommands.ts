@@ -20,6 +20,8 @@ import {
 	SetRoutingStraightCommand,
 	SetRoutingStraightRoundedCommand,
 } from "../commands/connector/SetConnectorRoutingCommand";
+import { FinishPathDrawCommand } from "../commands/draw/FinishPathDrawCommand";
+import { RemoveLastPathPointCommand } from "../commands/draw/RemoveLastPathPointCommand";
 import { ExportCommand } from "../commands/export/ExportCommand";
 import { GroupCommand } from "../commands/group/GroupCommand";
 import { UngroupCommand } from "../commands/group/UngroupCommand";
@@ -59,6 +61,13 @@ import { ZoomToSelectionCommand } from "../commands/view/ZoomToSelectionCommand"
  * subset when `config.commands` restricts the enabled command ids.
  */
 export const ALL_COMMANDS: Command[] = [
+	// Path drawing commands. canExecute keeps them apart from every built-in
+	// sharing their keys, except where a host takes undo / redo through a
+	// callback (Canvas's onUndo), which useKeyboardShortcuts runs without asking
+	// canExecute: ahead of UndoCommand, Ctrl+Z reaches the path's last vertex
+	// before that callback.
+	FinishPathDrawCommand,
+	RemoveLastPathPointCommand,
 	// Edit commands
 	UndoCommand,
 	RedoCommand,

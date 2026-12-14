@@ -173,5 +173,16 @@ describe("EscapeSelectionCommand", () => {
 				false,
 			);
 		});
+
+		it("leaves Escape to finishPathDraw while a path is open, selection or not", () => {
+			for (const selection of [selectionOf([]), selectionOf(["a"])]) {
+				expect(
+					EscapeSelectionCommand.canExecute(
+						baseState({ mode: createTestPathDrawMode(), selection }),
+						registries,
+					),
+				).toBe(false);
+			}
+		});
 	});
 });

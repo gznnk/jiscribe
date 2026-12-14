@@ -9,6 +9,7 @@ import { isTextSlotPart } from "../../selection/readers/isTextSlotPart";
 import { readActivePartFocusId } from "../../selection/readers/readActivePartFocusId";
 import { selectTextSlot } from "../../selection/writers/selectTextSlot";
 import { closeStencilPopups } from "../../utils/uiState/closeStencilPopups";
+import { readDrawPath } from "../../utils/uiState/readDrawPath";
 import type { ExecutableCommand } from "../CommandTypes";
 
 /**
@@ -38,7 +39,9 @@ export const StartTextEditCommand: ExecutableCommand = {
 	canExecute(state) {
 		// Cannot execute while text editing is already in progress. An armed
 		// drawing tool does not block it: the session replaces it (CanvasMode).
-		if (state.mode.kind === "textEdit") {
+		// A path it is placing does, whatever is selected: Enter finishes the path
+		// (FinishPathDrawCommand).
+		if (state.mode.kind === "textEdit" || readDrawPath(state) !== null) {
 			return false;
 		}
 
@@ -86,7 +89,7 @@ export const StartTextEditCommand: ExecutableCommand = {
 					text: readRichTextSlot(targetObject.text, slotId),
 				},
 			},
-			// The session replaces an armed tool, and its path with it.
+			// The session replaces an armed tool.
 			pathPreview: null,
 		};
 	},

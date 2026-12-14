@@ -69,6 +69,18 @@ recording and collapsing.
 (`handleCommand`), and their `execute` restores `present` from `past` / `future` (there is no dedicated
 `UNDO` / `REDO` action).
 
+### Keys while a path is open
+
+While a polyline or polygon is being placed one vertex at a time (`mode.path`, see
+[Gesture System](./04-gesture-system.md)), Enter and Escape finish it (`finishPathDraw`), and Backspace,
+Delete and Ctrl/Cmd+Z take back its last vertex (`removeLastPathPoint`; taking back the only one leaves the
+tool armed). The commands that hold these keys otherwise — `escapeSelection`,
+`start-text-edit`, `delete` and `undo` — stand down for as long as the path is open, whatever is selected, and so do
+`deselectAll` and `redo`: the toolbar's undo and redo look disabled, and the host's history handle refuses undo,
+redo and revert. Which command takes a key is decided by `canExecute` alone, except for a host's `onUndo`, which is
+called without asking `canExecute`; Ctrl/Cmd+Z stays off it while a path is open through the order of
+`ALL_COMMANDS` (see the comment at its head). A host's `onRedo` keeps Ctrl/Cmd+Shift+Z and Ctrl/Cmd+Y.
+
 ## Clipboard: copy / cut / paste / duplicate
 
 `copy` / `cut` write the selection to the internal clipboard (the state's `internalClipboard`), and `useClipboardWrite`

@@ -202,5 +202,105 @@ test.describe("shape drawing", () => {
 			await expect.poll(() => canvas.isDrawingMode()).toBe(false);
 			expect(await canvas.captureObjects()).toHaveLength(before.length);
 		});
+
+		for (const key of ["Escape", "Enter"]) {
+			test(`${key} finishes the path on the vertices placed`, async ({
+				canvas,
+			}) => {
+				const beforeIds = await objectIdsOf(canvas);
+				await armTool(canvas, "Polyline");
+
+				await canvas.clickAt({ x: 300, y: 300 });
+				await canvas.clickAt({ x: 500, y: 320 });
+				await canvas.clickAt({ x: 450, y: 500 });
+				await canvas.page.keyboard.press(key);
+
+				const { tag, saved } = await addedShapeOf(canvas, beforeIds);
+				expect(tag).toBe("polyline");
+				expect(saved?.points).toEqual([
+					{ x: 300, y: 300 },
+					{ x: 500, y: 320 },
+					{ x: 450, y: 500 },
+				]);
+				expect(await canvas.selectedObjectIds()).toEqual([saved?.id]);
+				await expect.poll(() => canvas.isDrawingMode()).toBe(false);
+			});
+		}
+
+		test("Backspace takes back the last vertex, and the path goes on from the one before", async ({
+			canvas,
+		}) => {
+			const beforeIds = await objectIdsOf(canvas);
+			await armTool(canvas, "Polyline");
+
+			await canvas.clickAt({ x: 300, y: 300 });
+			await canvas.clickAt({ x: 500, y: 320 });
+			await canvas.clickAt({ x: 450, y: 500 });
+			await canvas.page.keyboard.press("Backspace");
+			await canvas.clickAt({ x: 600, y: 450 });
+			await canvas.page.keyboard.press("Enter");
+
+			const { saved } = await addedShapeOf(canvas, beforeIds);
+			expect(saved?.points).toEqual([
+				{ x: 300, y: 300 },
+				{ x: 500, y: 320 },
+				{ x: 600, y: 450 },
+			]);
+		});
+
+		test("taking back the only vertex keeps the tool armed for a new path", async ({
+			canvas,
+		}) => {
+			const beforeIds = await objectIdsOf(canvas);
+			await armTool(canvas, "Polyline");
+
+			await canvas.clickAt({ x: 300, y: 300 });
+			await canvas.page.keyboard.press("Backspace");
+			expect(await canvas.isDrawingMode()).toBe(true);
+			expect(await canvas.captureObjects()).toHaveLength(beforeIds.size);
+
+			// The next click opens a new path rather than adding to the old one.
+			await canvas.clickAt({ x: 500, y: 320 });
+			await doubleClickAt(canvas, { x: 450, y: 500 });
+
+			const { saved } = await addedShapeOf(canvas, beforeIds);
+			expect(saved?.points).toEqual([
+				{ x: 500, y: 320 },
+				{ x: 450, y: 500 },
+			]);
+		});
+
+		test("Ctrl+Z takes back a vertex, not the last edit, while a path is open", async ({
+			canvas,
+		}) => {
+			const rectId = await canvas.drawShape(
+				"Rectangle",
+				{ x: 600, y: 200 },
+				{ x: 700, y: 280 },
+			);
+			await canvas.deselect();
+			const undoButton = canvas.page.locator(selectors.toolbarCommand("undo"));
+			await expect(undoButton).toBeEnabled();
+			const beforeIds = await objectIdsOf(canvas);
+			await armTool(canvas, "Polyline");
+
+			await canvas.clickAt({ x: 300, y: 300 });
+			await canvas.clickAt({ x: 500, y: 320 });
+			await canvas.clickAt({ x: 450, y: 500 });
+			// History is out of reach for as long as the path is open.
+			await expect(undoButton).toBeDisabled();
+			await canvas.undo();
+			await canvas.page.keyboard.press("Enter");
+
+			const { saved } = await addedShapeOf(canvas, beforeIds);
+			expect(saved?.points).toEqual([
+				{ x: 300, y: 300 },
+				{ x: 500, y: 320 },
+			]);
+			expect((await canvas.captureObjects()).map((obj) => obj.id)).toContain(
+				rectId,
+			);
+			await expect(undoButton).toBeEnabled();
+		});
 	});
 });

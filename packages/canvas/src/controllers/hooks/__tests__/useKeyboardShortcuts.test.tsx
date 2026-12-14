@@ -4,6 +4,7 @@ import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { createTestPathDrawMode } from "../../__tests__/support/createTestPathDraw";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { createCommandState } from "../../commands/__tests__/support/createCommandState";
 import { twoRectsWithConnectorDoc } from "../../commands/__tests__/support/fixtures";
@@ -197,6 +198,23 @@ describe("useKeyboardShortcuts", () => {
 		expect(pressCtrl("KeyZ")).toBe(true);
 		expect(undo).toHaveBeenCalledTimes(1);
 		expect(dispatch).not.toHaveBeenCalled();
+	});
+
+	it("takes back a path's last vertex on Ctrl+Z ahead of an undo callback", () => {
+		const undo = vi.fn();
+		const { dispatch, pressCtrl } = mountShortcuts(
+			createTestRegistries(),
+			{ undo },
+			undefined,
+			{ ...initialCanvasState, mode: createTestPathDrawMode() },
+		);
+
+		expect(pressCtrl("KeyZ")).toBe(true);
+		expect(dispatch).toHaveBeenCalledWith({
+			type: "COMMAND",
+			commandId: "removeLastPathPoint",
+		});
+		expect(undo).not.toHaveBeenCalled();
 	});
 
 	it("leaves the key to the browser when no matching command can execute", () => {

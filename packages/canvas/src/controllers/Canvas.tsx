@@ -181,7 +181,10 @@ type CanvasProps = {
 	// ── Delegated to the host ──
 	/**
 	 * When provided, Ctrl+Z goes here instead of the internal undo stack (a
-	 * VSCode host forwards it to the editor).
+	 * VSCode host forwards it to the editor), except while a polyline or polygon
+	 * is being placed vertex by vertex, when it takes back the last vertex
+	 * instead (the `removeLastPathPoint` command; a canvas whose
+	 * `initialConfig.commands` leaves that out sends it here throughout).
 	 */
 	onUndo?: () => void;
 	/** When provided, Ctrl+Shift+Z / Ctrl+Y goes here instead of the internal redo stack. */

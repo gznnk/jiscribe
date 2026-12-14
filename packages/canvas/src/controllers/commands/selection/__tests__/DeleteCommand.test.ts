@@ -9,6 +9,7 @@ import {
 import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
 import type { PolylineState } from "../../../../states/objects/primitives/polyline/PolylineState";
+import { createTestPathDrawMode } from "../../../__tests__/support/createTestPathDraw";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { connectorLabelPartSelection } from "../../../selection/__tests__/support/connectorLabelPartSelection";
@@ -60,11 +61,13 @@ const makeState = (params: {
 	objects: Record<string, ObjectState>;
 	rootIds: string[];
 	lastDuplicate?: CanvasControllerState["lastDuplicate"];
+	mode?: CanvasControllerState["mode"];
 }): CanvasControllerState =>
 	({
 		objectMenuOpenId: null,
 		lastDuplicate: null,
 		commitVersion: 0,
+		mode: { kind: "normal" },
 		...params,
 	}) as unknown as CanvasControllerState;
 
@@ -285,6 +288,16 @@ describe("DeleteCommand", () => {
 	});
 
 	describe("canExecute", () => {
+		it("is not executable while a path is open, even over a selection", () => {
+			const state = makeState({
+				selection: selectionOf(["a"]),
+				objects: { a: makeRect("a") },
+				rootIds: ["a"],
+				mode: createTestPathDrawMode(),
+			});
+			expect(DeleteCommand.canExecute(state, registries)).toBe(false);
+		});
+
 		it("is executable when there is an object selection", () => {
 			const state = makeState({
 				selection: selectionOf(["a"]),

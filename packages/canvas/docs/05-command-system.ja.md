@@ -67,6 +67,18 @@ Command パターンで一元管理するしくみ。
 経由で実行され、その `execute` が `past` / `future` から `present` を復元する（専用の
 `UNDO` / `REDO` アクションは存在しない）。
 
+### path を開いている間のキー
+
+polyline / polygon の頂点を 1 つずつ置いている間（`mode.path`。[ジェスチャーシステム](./04-gesture-system.ja.md)参照）は、
+Enter と Escape で確定し（`finishPathDraw`）、Backspace・Delete・Ctrl/Cmd+Z で直前の頂点を取り消す
+（`removeLastPathPoint`。最後の 1 点を取り消すとツールは構えたまま残る）。普段これらのキーを取るコマンド
+（`escapeSelection`・`start-text-edit`・`delete`・`undo`）は、選択の有無を問わず path を開いている間は
+実行できず、`deselectAll` と `redo` も同じ。ツールバーの undo / redo は無効に見え、ホストの履歴ハンドルは
+undo・redo・revert を断る。キーの行き先は `canExecute` だけで決まる。例外はホストの `onUndo` で、
+`canExecute` を見ずに呼ばれるため、path を開いている間に Ctrl/Cmd+Z がそちらへ行かないことは
+`ALL_COMMANDS` の並びで守っている（冒頭のコメント参照）。ホストの `onRedo` には Ctrl/Cmd+Shift+Z と
+Ctrl/Cmd+Y が今までどおり届く。
+
 ## クリップボード：copy / cut / paste / duplicate
 
 `copy` / `cut` は選択を内部クリップボード（state の `internalClipboard`）へ書き、`useClipboardWrite` が

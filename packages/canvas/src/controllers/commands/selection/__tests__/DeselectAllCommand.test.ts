@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { TEXT_SLOT_PART_KIND } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
+import { createTestPathDrawMode } from "../../../__tests__/support/createTestPathDraw";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
@@ -79,6 +80,17 @@ describe("DeselectAllCommand", () => {
 	});
 
 	describe("canExecute", () => {
+		it("is not executable while a path is open, selection or not", () => {
+			for (const selection of [selectionOf([]), selectionOf(["a"])]) {
+				expect(
+					DeselectAllCommand.canExecute(
+						baseState({ mode: createTestPathDrawMode(), selection }),
+						registries,
+					),
+				).toBe(false);
+			}
+		});
+
 		it("is executable when there is an object selection", () => {
 			expect(
 				DeselectAllCommand.canExecute(

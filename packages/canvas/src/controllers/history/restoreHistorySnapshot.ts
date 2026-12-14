@@ -7,24 +7,29 @@ import { createMultiSelectGroup } from "../selection/readers/createMultiSelectGr
 import { selectRequestedIds } from "../selection/writers/selectRequestedIds";
 import { resolveScrollWallPadding } from "../utils/camera/resolveScrollWallPadding";
 import { reconcileObjectContentSizes } from "../utils/reconcileObjectContentSizes";
+import { readDrawPath } from "../utils/uiState/readDrawPath";
 import { resetUiState } from "../utils/uiState/resetUiState";
 
 /**
  * Whether undo, redo and revert should be offered right now — the enabled look
  * of a toolbar button or menu item. An open text editor holds work the swap
  * would throw away, and its own Ctrl+Z belongs to the textarea, so the offer is
- * withdrawn until the edit is finished or abandoned. A drag in progress is not
+ * withdrawn until the edit is finished or abandoned. A path being placed one
+ * vertex at a time (`mode.path`) withdraws it on the same terms: the swap would
+ * drop its vertices, and Ctrl+Z takes back its last vertex instead
+ * (RemoveLastPathPointCommand). A drag in progress is not
  * part of this: no button can be pressed while the pointer is captured, so
  * dimming one only makes the bar flicker for the length of the drag. The drag is
  * guarded where it matters instead, on execution ({@link canNavigateHistory}).
  *
  * @param state - The controller state to judge
- * @returns True when no text edit is open; says nothing about whether there is
- *   an entry to move to, which each caller checks for its own direction
+ * @returns True when neither a text edit nor a path is open; says nothing
+ *   about whether there is an entry to move to, which each caller checks for
+ *   its own direction
  */
 export const canOfferHistoryNavigation = (
 	state: CanvasControllerState,
-): boolean => state.mode.kind !== "textEdit";
+): boolean => state.mode.kind !== "textEdit" && readDrawPath(state) === null;
 
 /**
  * Whether the history may actually be navigated right now — the guard on the

@@ -32,7 +32,7 @@ export type CanvasHistoryMark = {
  * coalesce, and a no-op edit records nothing).
  */
 export type CanvasHistoryHandle = {
-	/** Whether there is an entry to undo, and the canvas is in a state to accept it (no drag, no open text editor, not in preview). */
+	/** Whether there is an entry to undo, and the canvas is in a state to accept it (no drag, no open text editor, no path being placed vertex by vertex, not in preview). */
 	canUndo(): boolean;
 	/** Whether there is an entry to redo, under the same conditions as {@link canUndo}. */
 	canRedo(): boolean;
@@ -40,7 +40,8 @@ export type CanvasHistoryHandle = {
 	 * Undoes one entry.
 	 *
 	 * @returns Whether it was applied — false leaves the canvas untouched
-	 *   (nothing to undo, a gesture / text edit in progress, or preview)
+	 *   (nothing to undo, a gesture / text edit / path being placed in
+	 *   progress, or preview)
 	 */
 	undo(): boolean;
 	/** Redoes one entry, under the same conditions as {@link undo}. */
@@ -61,7 +62,8 @@ export type CanvasHistoryHandle = {
 	 * @param mark - A mark from {@link mark} on this canvas
 	 * @returns Whether the document is now at the mark. False changes nothing at
 	 *   all — the mark was already undone past or has fallen off the stack, a
-	 *   gesture / text edit is in progress, or the canvas is in preview. True
+	 *   gesture / text edit / path being placed is in progress, or the canvas
+	 *   is in preview. True
 	 *   with no movement means the
 	 *   document was already there
 	 */
