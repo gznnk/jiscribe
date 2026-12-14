@@ -164,7 +164,8 @@ export const DEFAULT_TOOLBAR_HISTORY_SECTION: ToolbarSection = {
  * controls that leave the document alone. Zoom to fit rides beside the zoom
  * group as the one view command the bar shows; zoom to selection stays a
  * shortcut, since a button that needs a selection would sit disabled most of
- * the time.
+ * the time. A divider sets the preview toggle apart, as it switches the
+ * screen's mode where the others only move the viewport.
  */
 export const DEFAULT_TOOLBAR_VIEW_SECTION: ToolbarSection = {
 	id: "view",
@@ -172,6 +173,7 @@ export const DEFAULT_TOOLBAR_VIEW_SECTION: ToolbarSection = {
 	items: [
 		{ type: "zoom" },
 		{ type: "command", commandId: "zoomToFit", icon: ZoomToFitIcon },
+		{ type: "divider" },
 		{ type: "previewToggle" },
 	],
 };

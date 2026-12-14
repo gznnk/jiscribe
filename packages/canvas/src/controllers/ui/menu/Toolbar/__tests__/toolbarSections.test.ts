@@ -217,6 +217,7 @@ describe("the sections of the default bar", () => {
 		expect(itemNames(DEFAULT_TOOLBAR_VIEW_SECTION)).toEqual([
 			"zoom",
 			"zoomToFit",
+			"divider",
 			"previewToggle",
 		]);
 		expect(DEFAULT_TOOLBAR_HELP_SECTION.align).toBe("end");

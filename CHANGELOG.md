@@ -15,9 +15,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Added
 
-- **Canvas: a preview where only panning and zooming happen.** A toggle at the
-  end of `DEFAULT_TOOLBAR_VIEW_SECTION`, after zoom to fit (the
-  `previewToggle` toolbar item and the `togglePreview` command), enters it:
+- **Canvas: a preview where only panning and zooming happen.** A toggle (the
+  `previewToggle` toolbar item and the `togglePreview` command) at the end of
+  `DEFAULT_TOOLBAR_VIEW_SECTION`, set off from zoom to fit by a divider, enters it:
   the chrome is hidden — the toolbar, the stencil bar, both sidebars, the
   ObjectMenu and the context menu — and the only control left is an exit at
   the top right, a faint icon that shows as a pressed toggle in a pill while
