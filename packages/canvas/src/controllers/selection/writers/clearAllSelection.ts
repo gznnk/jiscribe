@@ -26,7 +26,7 @@ export const isSelectionClearable = (state: CanvasControllerState): boolean =>
 
 /**
  * Drops the selection, along with the transient UI that hangs off one, an armed
- * drawing tool included.
+ * drawing tool and the rubber band of its path (`pathPreview`) included.
  *
  * @param state - The current canvas controller state
  * @returns A new state with the selection fields cleared; every other field is
@@ -42,4 +42,6 @@ export const clearAllSelection = (
 	objectMenuOpenId: null,
 	...closeStencilPopups(),
 	mode: state.mode.kind === "draw" ? NORMAL_MODE : state.mode,
+	// Goes with the path a disarmed tool held.
+	pathPreview: null,
 });

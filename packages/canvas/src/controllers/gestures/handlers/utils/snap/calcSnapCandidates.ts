@@ -10,7 +10,7 @@ import type { SnapCandidate, SnapCandidates } from "../../../../CanvasTypes";
  * Frames contribute their bbox edges and center; polylines and polygons contribute
  * each vertex (edge "vertex") and their bbox center, since their bbox edges are not
  * lines anything can be drawn against.
- * Call it at dragStart with the keyPoints already computed for that frame.
+ * Called through resolveSnapCandidates, which reuses the result while no keyPoints change.
  * Exclusions (selected / descendants) must be applied by the caller as filteredCandidates.
  *
  * @param objects - Object map

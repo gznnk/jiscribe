@@ -140,6 +140,7 @@ export const StencilLibraryItemHandler: GestureHandler = {
 					return {
 						...placed,
 						mode: NORMAL_MODE,
+						pathPreview: null,
 						...closeStencilPopups(),
 					};
 				}
@@ -151,6 +152,7 @@ export const StencilLibraryItemHandler: GestureHandler = {
 					return {
 						...state,
 						mode: NORMAL_MODE,
+						pathPreview: null,
 						...closeStencilPopups(),
 					};
 				}
@@ -160,6 +162,8 @@ export const StencilLibraryItemHandler: GestureHandler = {
 				return {
 					...committed,
 					mode: { kind: "draw", preset },
+					// The tool armed before this one goes with its path.
+					pathPreview: null,
 					selection: EMPTY_SELECTION,
 					multiSelectGroup: null,
 					objectMenuOpenId: null,
@@ -175,6 +179,7 @@ export const StencilLibraryItemHandler: GestureHandler = {
 					{
 						...committed,
 						mode: committed.mode.kind === "draw" ? NORMAL_MODE : committed.mode,
+						pathPreview: null,
 						selection: EMPTY_SELECTION,
 						multiSelectGroup: null,
 						objectMenuOpenId: null,

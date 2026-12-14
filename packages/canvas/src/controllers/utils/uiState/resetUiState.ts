@@ -23,6 +23,7 @@ export type UiStateReset = Pick<
 	CanvasControllerState,
 	| "selection"
 	| "mode"
+	| "pathPreview"
 	| "drag"
 	| "inertialScrolling"
 	| "dragStartCaches"
@@ -50,6 +51,8 @@ export const resetUiState = (): UiStateReset => ({
 	selection: EMPTY_SELECTION,
 	// Both an open text edit and an armed drawing tool go with the document.
 	mode: NORMAL_MODE,
+	// Goes with the path `mode` held.
+	pathPreview: null,
 	// cancelPendingGesture() drops an in-flight drag without firing dragEnd, so this
 	// reset is what keeps the drag from outliving the gesture on an external swap.
 	drag: null,

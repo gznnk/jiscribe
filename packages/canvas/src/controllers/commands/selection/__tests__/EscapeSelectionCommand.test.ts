@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { TEXT_SLOT_PART_KIND } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import { connectorLabelToState } from "../../../../states/objects/connector/ConnectorMapper";
+import {
+	createTestPathDrawMode,
+	createTestPathPreview,
+} from "../../../__tests__/support/createTestPathDraw";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { connectorLabelPartSelection } from "../../../selection/__tests__/support/connectorLabelPartSelection";
@@ -57,6 +61,16 @@ describe("EscapeSelectionCommand", () => {
 		expect(next.multiSelectGroup).toBeNull();
 		expect(next.mode.kind).toBe("normal");
 		expect(next.objectMenuOpenId).toBeNull();
+	});
+
+	it("drops the rubber band along with the path of the tool it disarms", () => {
+		const state = baseState({
+			mode: createTestPathDrawMode(),
+			pathPreview: createTestPathPreview(),
+		});
+		const next = EscapeSelectionCommand.execute(state, registries);
+		expect(next.mode.kind).toBe("normal");
+		expect(next.pathPreview).toBeNull();
 	});
 
 	it("leaves an open text edit's mode for reconcileSelection to settle", () => {

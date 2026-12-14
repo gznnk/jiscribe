@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import { connectorLabelToState } from "../../../../../states/objects/connector/ConnectorMapper";
+import {
+	createTestPathDrawMode,
+	createTestPathPreview,
+} from "../../../../__tests__/support/createTestPathDraw";
 import type {
 	CanvasControllerState,
 	SnapCandidates,
@@ -560,6 +564,33 @@ describe("CanvasEventHandler", () => {
 			expect(nextState.rootIds).toBe(state.rootIds);
 			expect(nextState.mode.kind).toBe("normal");
 			expect(nextState.commitVersion).toBe(state.commitVersion);
+		});
+
+		it("drops the rubber band along with the tool it disarms", () => {
+			const state = {
+				...makeDrawEndState({ startX: 100, startY: 100, endX: 180, endY: 160 }),
+				pathPreview: createTestPathPreview(),
+			};
+			const nextState = CanvasEventHandler.handle(state, drawEnd, registries);
+			expect(nextState.mode.kind).toBe("normal");
+			expect(nextState.pathPreview).toBeNull();
+		});
+	});
+
+	describe("draw mode: click", () => {
+		it("disarms the tool, dropping the rubber band along with its path", () => {
+			const state = makeState({
+				selection: selectionOf([]),
+				mode: createTestPathDrawMode(),
+				pathPreview: createTestPathPreview(),
+			});
+			const nextState = CanvasEventHandler.handle(
+				state,
+				makeEvent({ type: "click", last: { x: 0, y: 0 } }),
+				registries,
+			);
+			expect(nextState.mode.kind).toBe("normal");
+			expect(nextState.pathPreview).toBeNull();
 		});
 	});
 

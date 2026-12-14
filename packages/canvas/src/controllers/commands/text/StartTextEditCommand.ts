@@ -86,6 +86,8 @@ export const StartTextEditCommand: ExecutableCommand = {
 					text: readRichTextSlot(targetObject.text, slotId),
 				},
 			},
+			// The session replaces an armed tool, and its path with it.
+			pathPreview: null,
 		};
 	},
 };

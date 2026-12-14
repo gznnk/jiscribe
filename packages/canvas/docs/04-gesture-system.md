@@ -175,6 +175,23 @@ set — as do a fling and the pan that interrupts it — so the menu's own condi
 `useLingeringFlag`: it hides at once and only comes back once the view has been still for
 `REAPPEAR_DELAY_MS`, which is what keeps those handovers from flashing it.
 
+The keyPoints and snap candidates a `dragStart` freezes into `drag.startSnapshot` come from
+`resolveSnapCandidates` (`gestures/handlers/utils/snap/`), which carries them over from one call to the
+next in `dragStartCaches` (what it reuses is on its JSDoc). It asks nothing of a drag, so a gesture that
+snaps without opening one can take its candidates from it too, writing the caches it hands back to
+`dragStartCaches` the same way.
+
+`mode.path` (`DrawPath`) and `pathPreview` (`PathPreview`) are the state for placing a polyline's or
+polygon's vertices one click at a time. No handler sets them yet: today `path` is never present and
+`pathPreview` is always `null`, and what follows is the rule they are laid out by. The vertices placed,
+and the snap candidates taken once when the first one was placed, go on `mode`, and change only when a
+vertex is added or removed. The end of the rubber band, its snap and axis-lock guides, and whether a press
+there would close the path change on every pointer move, so they go in a transient field of their own:
+on `mode`, they would make whatever keys on the reference of `state.mode` — the property panel's latch
+(`usePropertyPanelState`), the text-edit session (`useTextEditSession`), `TextEditorLayer` — recompute
+every frame. `pathPreview` is read only while `mode.path` is present, and every writer that replaces
+`mode` sets it back to `null` together with it.
+
 ### Editing a polygon's or polyline's vertices and curve handles
 
 The vertex controls of a single selected polygon, polyline or connector are handled by three

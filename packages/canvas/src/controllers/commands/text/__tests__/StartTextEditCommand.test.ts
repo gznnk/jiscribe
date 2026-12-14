@@ -7,6 +7,10 @@ import {
 	connectorLabelToState,
 } from "../../../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
+import {
+	createTestPathDrawMode,
+	createTestPathPreview,
+} from "../../../__tests__/support/createTestPathDraw";
 import { deepFreezeState } from "../../../__tests__/support/deepFreezeState";
 import { createTextSlotPartKindDefinition } from "../../../parts/kinds/textSlotPartKind";
 import { createInitialControllerState } from "../../../reducer/createInitialControllerState";
@@ -102,6 +106,17 @@ describe("StartTextEditCommand", () => {
 			expect(after.stencilLibraryOpenCategory).toBeNull();
 		},
 	);
+
+	it("replaces an armed tool, dropping the rubber band of its path", () => {
+		const state = deepFreezeState({
+			...stateWithSelection("rect-1"),
+			mode: createTestPathDrawMode(),
+			pathPreview: createTestPathPreview(),
+		});
+		const after = StartTextEditCommand.execute(state, registries);
+		expect(readTextEditDraft(after)).not.toBeNull();
+		expect(after.pathPreview).toBeNull();
+	});
 
 	it("keeps the selection reference when the rect's body is already picked", () => {
 		const state = deepFreezeState({

@@ -68,7 +68,7 @@ export type KeyPointsCacheEntry = {
 	keyPoints: FrameKeyPoints;
 };
 
-/** Object ID → keyPoints. Held in CanvasControllerState and updated in handleGesture. */
+/** Object ID → keyPoints. Held in CanvasControllerState and updated by resolveSnapCandidates. */
 export type KeyPointsCache = Record<string, KeyPointsCacheEntry>;
 
 // ---------------------------------------------------------------------------
@@ -260,13 +260,14 @@ export type MultiSelectResizeBoundsCache = {
  */
 export type DragStartCaches = {
 	/**
-	 * Persistent across gestures; each dragStart recomputes only the objects that
-	 * changed, found by reference comparison against `stateRef`.
+	 * Persistent across gestures; resolveSnapCandidates (run on every
+	 * dragStart) recomputes only the objects that changed, found by reference
+	 * comparison against `stateRef`.
 	 */
 	keyPoints: KeyPointsCache;
 	/**
-	 * Recomputed only on a dragStart where `keyPoints` changed. null means not yet
-	 * computed, so the next dragStart always computes it.
+	 * Recomputed only by a resolveSnapCandidates call where `keyPoints` changed.
+	 * null means not yet computed, so the next call always computes it.
 	 */
 	snapCandidates: SnapCandidates | null;
 };
@@ -503,12 +504,46 @@ export type TextEditDraft = {
  * draws with it is the `"draw"` drag, the same activity's second phase. It outlasts
  * pans, wheel, pinch, context menus and menu drags, and is left on, e.g., a
  * draw's dragEnd, a canvas click, Escape, or a text edit opening, which
- * replaces it.
+ * replaces it. `path`, when present, holds the vertices of a polyline or
+ * polygon placed one at a time ({@link DrawPath}); whatever replaces the mode
+ * drops it, and with it `CanvasControllerState.pathPreview`.
  */
 export type CanvasMode =
 	| { kind: "normal" }
 	| { kind: "textEdit"; draft: TextEditDraft }
-	| { kind: "draw"; preset: Stencil };
+	| { kind: "draw"; preset: Stencil; path?: DrawPath };
+
+/**
+ * The vertices of a polyline or polygon being placed one at a time, held on the
+ * `"draw"` {@link CanvasMode}. A new object only when a vertex is added or
+ * removed, so what keys on the reference of `state.mode` is not recomputed
+ * while the pointer moves; what moves with the pointer is {@link PathPreview}.
+ */
+export type DrawPath = {
+	/** The vertices placed, in placement order, in SVG coordinates; never empty */
+	points: Point[];
+	/**
+	 * Candidates over every object, computed once when the first vertex was
+	 * placed and used for every vertex after it (resolveSnapCandidates)
+	 */
+	snapCandidates: SnapCandidates;
+};
+
+/**
+ * Where the rubber band from the last vertex of {@link DrawPath} ends, as the
+ * pointer last left it, with the guides that point was resolved against.
+ * Transient like {@link CanvasDrag}: no part of the document or of history.
+ */
+export type PathPreview = {
+	/** SVG coordinates, after the axis lock, the snap and the pull onto the first vertex */
+	point: Point;
+	/** Non-null only while `point` is snapped; the same shape as `CanvasDrag.snapFeedback` */
+	snapFeedback: SnapFeedback | null;
+	/** Non-null only while `point` is axis-locked; the same shape as `CanvasDrag.axisLockFeedback` */
+	axisLockFeedback: AxisLockFeedback | null;
+	/** Whether a press at `point` would close the path on its first vertex */
+	isClosing: boolean;
+};
 
 /**
  * A transform-handle resize, stated in the frame whose handle is dragged; each
@@ -681,6 +716,16 @@ export type CanvasControllerState = CanvasState & {
 
 	/** The drag in progress, null when no pointer drag is under way (see {@link CanvasDrag}) */
 	drag: CanvasDrag | null;
+
+	/**
+	 * The rubber band of the path `mode` holds, kept out of `mode` because it
+	 * changes every frame (see {@link DrawPath}). Meaningful only while
+	 * `mode.path` is present, and set back to null by every writer that
+	 * replaces `mode` (resetUiState and clearAllSelection among them); null
+	 * whenever there is no rubber band to draw. Not part of CanvasDoc, carries
+	 * no history.
+	 */
+	pathPreview: PathPreview | null;
 
 	/**
 	 * Whether the view is still coasting from a released pan (inertial scrolling).

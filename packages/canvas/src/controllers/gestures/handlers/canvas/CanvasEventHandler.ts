@@ -311,11 +311,11 @@ export const CanvasEventHandler: GestureHandler = {
 					});
 				}
 
-				return { ...nextState, mode: NORMAL_MODE };
+				return { ...nextState, mode: NORMAL_MODE, pathPreview: null };
 			}
 
 			if (event.type === "click") {
-				return { ...nextState, mode: NORMAL_MODE };
+				return { ...nextState, mode: NORMAL_MODE, pathPreview: null };
 			}
 
 			return nextState;

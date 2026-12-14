@@ -1,23 +1,16 @@
-import { isPoly } from "@jiscribe/doc";
-import {
-	calcFrameKeyPoints,
-	calcPolyKeyPoints,
-	isTransformedFrame,
-} from "@jiscribe/geometry";
-import type { FrameKeyPoints, TransformedFrame } from "@jiscribe/geometry";
+import { calcFrameKeyPoints, isTransformedFrame } from "@jiscribe/geometry";
+import type { TransformedFrame } from "@jiscribe/geometry";
 
-import { readPolyBoundsPoints } from "../../../states/utils/readPolyBoundsPoints";
 import type { CanvasGestureHandling } from "../../CanvasGestureHandling";
 import type {
 	CanvasControllerState,
 	DragStartSnapshot,
-	KeyPointsCache,
 } from "../../CanvasTypes";
 import { limitViewScroll } from "./utils/limitViewScroll";
 import type { CanvasRegistries } from "../../registries/CanvasRegistries";
 import { buildObjectBBoxes } from "../../utils/extent/buildObjectBBoxes";
 import type { Gesture } from "../recognizer/GestureRecognizerTypes";
-import { calcSnapCandidates } from "./utils/snap/calcSnapCandidates";
+import { resolveSnapCandidates } from "./utils/snap/resolveSnapCandidates";
 import { ZOOM } from "../../utils/camera/zoom";
 import { buildSelectedIdsWithDescendants } from "../../utils/tree/buildSelectedIdsWithDescendants";
 import { createInertDrag } from "../../utils/uiState/createInertDrag";
@@ -131,42 +124,8 @@ export const handleGesture = (
 
 	// Open the drag on event start
 	if (EVENT_START_TYPES.includes(canvasEvent.type)) {
-		// Read the carried-over keyPoints and recompute only the objects that changed by reference comparison
-		const oldCache = state.dragStartCaches.keyPoints;
-		const newCache: KeyPointsCache = {};
-		let cacheChanged = false;
-		const keyPoints: Record<string, FrameKeyPoints> = {};
-
-		for (const [id, obj] of Object.entries(state.objects)) {
-			const cached = oldCache[id];
-			if (cached && cached.stateRef === obj) {
-				// Cache hit: same reference, so keyPoints are unchanged
-				newCache[id] = cached;
-				keyPoints[id] = cached.keyPoints;
-			} else {
-				// Cache miss: recompute
-				let computed: FrameKeyPoints | undefined;
-				if (isTransformedFrame(obj)) {
-					computed = calcFrameKeyPoints(obj as TransformedFrame);
-				} else if (isPoly(obj) && obj.type !== "connector") {
-					const kp = calcPolyKeyPoints(readPolyBoundsPoints(obj));
-					if (kp) {
-						computed = kp;
-					}
-				}
-				if (computed) {
-					newCache[id] = { stateRef: obj, keyPoints: computed };
-					keyPoints[id] = computed;
-					cacheChanged = true;
-				}
-				// Objects without a frame (e.g. connectors) are not included in newCache
-			}
-		}
-
-		// Detect deleted-object entries (newCache is built from state.objects, so they are excluded automatically)
-		if (Object.keys(newCache).length !== Object.keys(oldCache).length) {
-			cacheChanged = true;
-		}
+		const { keyPoints, snapCandidates, dragStartCaches } =
+			resolveSnapCandidates(state);
 
 		// keyPoints for multiSelectGroup (recomputed every time since it depends on selection state)
 		if (state.multiSelectGroup && isTransformedFrame(state.multiSelectGroup)) {
@@ -174,12 +133,6 @@ export const handleGesture = (
 				state.multiSelectGroup as TransformedFrame,
 			);
 		}
-
-		// Recompute snapCandidates only when the keyPoints cache changed
-		const snapCandidates =
-			cacheChanged || !state.dragStartCaches.snapCandidates
-				? calcSnapCandidates(state.objects, keyPoints)
-				: state.dragStartCaches.snapCandidates;
 
 		// Precompute the ID set of selected objects plus all descendants (to avoid recomputing on every drag event)
 		// If a handler changes the selection after dragStart, ObjectEventHandler overwrites it
@@ -205,7 +158,7 @@ export const handleGesture = (
 
 		nextState = {
 			...state,
-			dragStartCaches: { keyPoints: newCache, snapCandidates },
+			dragStartCaches,
 			// One no handler takes up stays inert (see createInertDrag).
 			drag: createInertDrag(startSnapshot),
 		};

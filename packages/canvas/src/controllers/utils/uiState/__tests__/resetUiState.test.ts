@@ -19,6 +19,7 @@ describe("resetUiState", () => {
 			multiSelectGroup: null,
 			selectionPolyRotation: null,
 			mode: { kind: "normal" },
+			pathPreview: null,
 			lastDuplicate: null,
 		});
 	});

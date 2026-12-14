@@ -160,6 +160,20 @@ ObjectMenu はドラッグの種類を問わず隠れるが、ObjectMenu のド�
 以上できる。そこでメニューの条件は `useLingeringFlag` を通し、隠すのは即時、戻すのはビューが
 `REAPPEAR_DELAY_MS` 静止してからにしている。これが受け渡しでのちらつきを防いでいる。
 
+`dragStart` が `drag.startSnapshot` に凍結する keyPoints とスナップ候補は、`resolveSnapCandidates`
+（`gestures/handlers/utils/snap/`）から取る。この関数は `dragStartCaches` で呼び出しをまたいで両者を持ち越す
+（何を使い回すかはその JSDoc）。ドラッグを前提にしないので、ドラッグを開かずにスナップするジェスチャーも同じ関数から候補を取れる。
+そのときも返ったキャッシュを `dragStartCaches` に書き戻す。
+
+`mode.path`（`DrawPath`）と `pathPreview`（`PathPreview`）は、polyline / polygon の頂点をクリックで 1 つずつ
+置いていく描画の状態である。これを書くハンドラはまだ無い。今は `path` が立つことはなく、`pathPreview` は
+常に `null` で、以下は状態の置き方の規則である。置いた頂点と、1 点目を置いたときに 1 回だけ取ったスナップ候補は
+`mode` に載せ、頂点が増減するときだけ変わる。ラバーバンドの先・そのスナップと軸ロックのガイド・そこで押すと
+始点で閉じるかどうかはポインタが動くたびに変わるので、別の一時フィールドに置く。`mode` に載せると、
+`state.mode` の参照をキーにするもの（プロパティパネルのラッチ `usePropertyPanelState`、テキスト編集の
+`useTextEditSession`、`TextEditorLayer`）が毎フレーム再計算される。`pathPreview` は `mode.path` があるときだけ
+読み、`mode` を置き換える書き手はどれも一緒に `null` へ戻す。
+
 ### polygon / polyline の頂点と曲線ハンドルの編集
 
 単体で選択した polygon・polyline・connector の頂点のコントロールは、`controls/vertex/` の 3 つの

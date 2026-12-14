@@ -33,6 +33,7 @@ describe("createInitialControllerState", () => {
 		expect(state.drag).toBeNull();
 		expect(state.multiSelectGroup).toBeNull();
 		expect(state.mode).toEqual({ kind: "normal" });
+		expect(state.pathPreview).toBeNull();
 		expect(state.commitVersion).toBe(0);
 		expect(state.saveRequest.version).toBe(0);
 	});

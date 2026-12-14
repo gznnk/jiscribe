@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import { clickPlacedPlugin } from "../../../../__tests__/support/clickPlacedPlugin";
+import {
+	createTestPathDrawMode,
+	createTestPathPreview,
+} from "../../../../__tests__/support/createTestPathDraw";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
 import { createCanvasRegistries } from "../../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
@@ -250,6 +254,61 @@ describe("StencilLibraryItemHandler", () => {
 			);
 			expect(next.stencilLibraryOpenCategory).toBeNull();
 			expect(next.isOtherShapesPopoverOpen).toBe(false);
+		});
+	});
+
+	describe("drops the rubber band along with the path of the tool it disarms", () => {
+		const drawingPathState = (): CanvasControllerState =>
+			({
+				...makeState(),
+				mode: createTestPathDrawMode(),
+				pathPreview: createTestPathPreview(),
+			}) as CanvasControllerState;
+
+		it("on a click on the armed tool", () => {
+			const next = StencilLibraryItemHandler.handle(
+				drawingPathState(),
+				makeEvent("click", "item:polyline"),
+				registries,
+			);
+			expect(next.mode.kind).toBe("normal");
+			expect(next.pathPreview).toBeNull();
+		});
+
+		it("on a click arming another drawing tool", () => {
+			const next = StencilLibraryItemHandler.handle(
+				drawingPathState(),
+				makeEvent("click", "item:polygon"),
+				registries,
+			);
+			expect(next.mode).toEqual({
+				kind: "draw",
+				preset: expect.objectContaining({ id: "polygon" }),
+			});
+			expect(next.pathPreview).toBeNull();
+		});
+
+		it("on a click placing a non-drawable shape", () => {
+			const next = StencilLibraryItemHandler.handle(
+				drawingPathState(),
+				makeEvent("click", "item:pin"),
+				registries,
+			);
+			expect(next.mode.kind).toBe("normal");
+			expect(next.pathPreview).toBeNull();
+		});
+
+		it("on drag start", () => {
+			const next = StencilLibraryItemHandler.handle(
+				drawingPathState(),
+				{
+					...makeEvent("click", "item:rect"),
+					type: "dragStart",
+				} as CanvasEvent,
+				registries,
+			);
+			expect(next.mode.kind).toBe("normal");
+			expect(next.pathPreview).toBeNull();
 		});
 	});
 });
