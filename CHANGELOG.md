@@ -145,6 +145,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   four in place of the eight one-way names.
 - **Canvas: a connector's label shows `grab`.** The label box is dragged like a
   shape body, so it takes the shape's cursor instead of `move`.
+- **Canvas: Duplicate and a repeated Paste pan to copies that land off
+  screen.** The view moves just far enough to show them with a margin, keeps
+  its zoom, and stops at the scroll wall. A repeated Paste no longer jumps its
+  copy to the middle of the view when the next step would leave it: the copy
+  keeps its spacing from the one before, and the view follows it.
 
 ### Removed
 
@@ -161,6 +166,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **Repeated Duplicate and Paste keep the spacing you set.** After moving a
+  copy and duplicating or pasting again, the next copy was spaced by only how
+  far the copy had been moved, leaving out the step it had already been placed
+  at, so each correction became the next spacing and the copies drifted. The
+  next copy is now spaced by the whole gap between the moved copy and the shape
+  it was copied from.
 - **A drag keeps the cursor it started with.** The cursor followed whatever
   passed under the pointer, so turning the rotation knob, pulling a resize
   handle sideways or re-anchoring a connector end dropped to the arrow or to

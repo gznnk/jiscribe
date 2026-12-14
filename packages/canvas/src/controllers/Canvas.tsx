@@ -154,8 +154,10 @@ type CanvasProps = {
 	 */
 	onSelectionChange?: (selectedIds: string[]) => void;
 	/**
-	 * Called when the camera changes — on gestures and on
-	 * `ref.current.viewport.setViewport`, not on container resize. Read-only:
+	 * Called when the camera changes — on gestures, on
+	 * `ref.current.viewport.setViewport`, and when the canvas pans to show what
+	 * an edit put off screen (an undo or redo, a picked part, the copies of a
+	 * Duplicate or a repeated Paste); not on container resize. Read-only:
 	 * persist or mirror it, but do not feed it back into `initialConfig.viewport`
 	 * or drive the view from it; the canvas owns the live camera and programmatic
 	 * moves go through `ref.current.viewport`.

@@ -7,8 +7,8 @@ import { test, expect } from "../../fixtures";
  * cannot catch a regression that drops the duplicate or paste right on top of
  * the original, where the user cannot tell anything was added. This guards the
  * default offset (+20,+20) and duplicate's move-aware offset (Figma style:
- * moving the previous duplicate makes that displacement the offset for the next
- * one).
+ * moving the previous duplicate makes the gap between it and its original the
+ * offset for the next one).
  *
  * Position is read from transform="matrix(1, 0, 0, 1, e, f)", where e,f is the
  * center.
@@ -54,7 +54,7 @@ test.describe("duplicate / paste placement", () => {
 		expect(list).toContain("matrix(1, 0, 0, 1, 520, 280)");
 	});
 
-	test("move-aware duplicate offset: moving a duplicate makes the next one follow by the same displacement", async ({
+	test("move-aware duplicate offset: moving a duplicate makes the next one repeat its gap from the original", async ({
 		canvas,
 	}) => {
 		// A rect centered at (500,260).
@@ -72,8 +72,8 @@ test.describe("duplicate / paste placement", () => {
 			.poll(() => transforms(canvas))
 			.toContain("matrix(1, 0, 0, 1, 620, 280)");
 
-		// The second duplicate takes the previous displacement (+100,0) as its
-		// offset and lands at (720,280).
+		// The second duplicate repeats the gap between the moved duplicate and the
+		// original, (+120,+20), and lands at (740,300).
 		await canvas.duplicate();
 
 		await expect
@@ -82,6 +82,6 @@ test.describe("duplicate / paste placement", () => {
 		const list = await transforms(canvas);
 		expect(list).toContain("matrix(1, 0, 0, 1, 500, 260)"); // original
 		expect(list).toContain("matrix(1, 0, 0, 1, 620, 280)"); // moved first duplicate
-		expect(list).toContain("matrix(1, 0, 0, 1, 720, 280)"); // move-aware second duplicate
+		expect(list).toContain("matrix(1, 0, 0, 1, 740, 300)"); // move-aware second duplicate
 	});
 });
