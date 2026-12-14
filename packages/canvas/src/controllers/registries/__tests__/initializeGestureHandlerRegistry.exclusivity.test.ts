@@ -109,9 +109,11 @@ const TYPES: EventType[] = [
 	"scroll",
 	"zoom",
 	"longPress",
+	"hover",
 ];
 
-const BUTTONS = [0, 1, 2];
+// -1 is the button a hover reports (no button changed).
+const BUTTONS = [-1, 0, 1, 2];
 
 const makeEvent = (
 	type: EventType,

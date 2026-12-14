@@ -29,6 +29,13 @@ export type UseGestureRecognizerParams = {
 	 * under (the recognizer itself stays unaware of it).
 	 */
 	gestureHandling: CanvasGestureHandling;
+	/**
+	 * Whether a mouse / pen move with no button held fires a hover gesture
+	 * (the recognizer's shouldEmitHover). Given the latest canvas state at the
+	 * moment the move is processed; the latest function passed is the one called.
+	 * Omitted = no hover gestures.
+	 */
+	shouldEmitHover?: (canvasState: CanvasControllerState) => boolean;
 };
 
 export type UseGestureRecognizerReturn = {
@@ -62,6 +69,7 @@ export const useGestureRecognizer = ({
 	svgRef,
 	canvasState,
 	gestureHandling,
+	shouldEmitHover,
 }: UseGestureRecognizerParams): UseGestureRecognizerReturn => {
 	// Hold the GestureRecognizer instance in a ref
 	const recognizerRef = useRef<GestureRecognizer | null>(null);
@@ -73,6 +81,10 @@ export const useGestureRecognizer = ({
 	// Same pattern for the reactive gestureHandling prop, read at dispatch time
 	const gestureHandlingRef = useRef<CanvasGestureHandling>(gestureHandling);
 	gestureHandlingRef.current = gestureHandling;
+
+	// Same pattern again: the instance is built once, the predicate may change
+	const shouldEmitHoverRef = useRef(shouldEmitHover);
+	shouldEmitHoverRef.current = shouldEmitHover;
 
 	// Lazily initialize the instance into the ref to guarantee "created only once".
 	// (useMemo may discard its memoized value and recompute, creating a second
@@ -110,6 +122,8 @@ export const useGestureRecognizer = ({
 					targetKind,
 					canvasStateRef.current,
 				),
+			shouldEmitHover: () =>
+				shouldEmitHoverRef.current?.(canvasStateRef.current) ?? false,
 			// Commit each frame's gestures before that frame paints; on React 19's
 			// default lane the commit would land after the paint, one frame late.
 			// Heavy documents fall back to the default lane to keep the frame rate.

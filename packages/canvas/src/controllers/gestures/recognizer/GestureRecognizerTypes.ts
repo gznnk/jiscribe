@@ -30,7 +30,13 @@ export type GestureType =
 	// Fired once when the fling ends, however it ends (decayed away, interrupted by
 	// fresh input, aborted). Moves nothing — it exists so consumers can tell the
 	// fling is over, which no single frame reveals. Never becomes a CanvasEvent.
-	| "inertialScrollEnd";
+	| "inertialScrollEnd"
+	// Mouse / pen only: a pointermove with no button held and no press or pinch
+	// under way, thinned to one per frame as drag is, and only while
+	// shouldEmitHover returns true. button is
+	// -1; start and last are both the pointer position; the target is the element
+	// under it, resolved as at pointerdown.
+	| "hover";
 
 export type HoveredElement = {
 	id: string;
@@ -65,7 +71,8 @@ export type ClickSnapshot = {
 
 export type Gesture = {
 	type: GestureType;
-	// "mouse" | "pen" | "touch"; fixed at pointerdown. Absent on wheel gestures.
+	// "mouse" | "pen" | "touch"; fixed at pointerdown, or on a hover taken from the
+	// move itself. Absent on wheel gestures.
 	// Consumers branch on it where an operation's meaning differs by input device
 	// (e.g. a touch canvas drag pans instead of area-selecting).
 	pointerType?: string;
@@ -161,6 +168,16 @@ export type GestureRecognizerConfig = {
 		pointerType: string | undefined,
 		targetKind: string | undefined,
 	) => boolean;
+	/**
+	 * Policy consulted on each mouse / pen pointermove that arrives with no
+	 * button held (DOM `buttons` 0) and no press or pinch under way: return true
+	 * to fire it as a hover gesture. Omitted =
+	 * never hover, and such moves are dropped. Called when the move is
+	 * processed (in the frame's batch), after the cheaper checks have passed.
+	 * Any state the decision needs is closed over by the injecting side, like
+	 * shouldFlingFromDrag.
+	 */
+	shouldEmitHover?: () => boolean;
 	/**
 	 * Wraps everything the recognizer dispatches from one animation frame (an event
 	 * batch, or one fling frame), so the consumer can commit it synchronously before

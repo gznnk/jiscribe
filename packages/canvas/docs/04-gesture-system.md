@@ -17,7 +17,7 @@ whole page, and a trackpad pinch arrives as the same event.
 
 The kinds of gesture are defined by `GestureType` (`controllers/gestures/recognizer/GestureRecognizerTypes.ts`).
 Besides press, drag start / move / end and click / doubleClick, there are wheel, pinch, longPress,
-inertial scrolling, and more.
+inertial scrolling, hover, and more.
 
 A `Gesture` carries both SVG and client coordinates (`start` / `last` / `delta`), modifier keys
 (`mods`), the hovered elements (`getHovered()`, a lazy + memoized hit test), `targetId` / `targetKind`,
@@ -43,6 +43,14 @@ Key points:
   When consecutive frames run over budget (heavy documents), the commit goes back to React's scheduler,
   trading a frame of latency for the frame rate; a synchronous commit is probed once per probe interval and
   after an idle gap with no frame (`createAdaptiveFrameCommit`, which holds the thresholds).
+- **Hover (mouse / pen)**: A pointermove that arrives with no button held (DOM `buttons` is 0) and no
+  press or pinch under way is dropped, unless the consumer's injected `shouldEmitHover` returns true at
+  the moment it is processed; then it fires `hover`. It rides the same thinning as `drag`, so a frame's consecutive
+  moves become one `hover` at the last position. A touch move never hovers. `button` is `-1` (no
+  button), `start` and `last` are both the pointer position with a zero `delta`, and the target fields
+  (`target` / `targetId` / `targetKind` / `targetPart` / `targetAction`) come from that move's own
+  element, resolved as a pointerdown resolves its target. A hover takes no part in the release rule
+  above, nor in double-click pairing, long press or fling.
 - **Two-finger pinch (touch)**: A second touch pointerdown arriving before the first touch confirms a drag
   discards the pending press and enters pinch mode; `pinch` gestures carry `zoomScale` (finger-distance
   ratio) and `scrollDelta` (midpoint movement), coalesced to one per frame (`settleBatch`).

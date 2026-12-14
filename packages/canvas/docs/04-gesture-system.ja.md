@@ -16,7 +16,7 @@
 ブラウザがページ全体をズームしてしまうため。トラックパッドのピンチも同じイベントで届く。
 
 ジェスチャーの種類の正本は `GestureType`（`controllers/gestures/recognizer/GestureRecognizerTypes.ts`）。
-押下・ドラッグの開始／途中／終了・click / doubleClick のほか、wheel・pinch・longPress・慣性スクロールなどがある。
+押下・ドラッグの開始／途中／終了・click / doubleClick のほか、wheel・pinch・longPress・慣性スクロール・hover などがある。
 
 `Gesture` は SVG 座標とクライアント座標の両方（`start` / `last` / `delta`）、修飾キー
 （`mods`）、ホバー要素（`getHovered()`：遅延評価＋メモ化のヒットテスト）、`targetId` / `targetKind`、
@@ -40,6 +40,13 @@
   ただし予算を超えるフレームが続いたら（重い文書）コミットを React のスケジューラへ戻し、1 フレームの遅れと
   引き換えにフレームレートを保つ。その間も一定フレームごとに同期コミットを試して収まれば戻り、フレームが閾値より
   長く途切れたときも同期コミットへ戻る（閾値は `createAdaptiveFrameCommit` の定数）。
+- **ホバー（マウス／ペン）**: ボタンが 1 つも押されておらず（DOM の `buttons` が 0）、押下もピンチも
+  無いときの pointermove は捨てる。ただし利用側が注入する `shouldEmitHover` が、そのイベントを
+  処理する時点で真を返したときだけ `hover` を出す。`drag` と同じ間引きに乗るので、1 フレームに続いた移動は最後の位置の `hover` 1 つになる。
+  タッチの移動からは出ない。`button` は `-1`（ボタン無し）、`start` と `last` はどちらもポインタの位置で
+  `delta` は 0。ターゲット（`target` / `targetId` / `targetKind` / `targetPart` / `targetAction`）は
+  その移動の要素から、pointerdown と同じ解決で求める。上の「離すごとに 1 つ」の規則にも、ダブルクリックの
+  組み合わせ・長押し・慣性スクロールにも関わらない。
 - **2本指ピンチ（タッチ）**: 1本目のタッチがドラッグ確定する前に2本目の pointerdown が来ると、
   保留中の press を破棄してピンチモードに入る。`pinch` は `zoomScale`（指間距離比）と
   `scrollDelta`（中点移動）を載せ、1フレーム1発火に集約される（`settleBatch`）。
