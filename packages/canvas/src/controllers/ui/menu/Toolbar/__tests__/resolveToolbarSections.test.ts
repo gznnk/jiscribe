@@ -52,7 +52,7 @@ describe("resolveToolbarSections", () => {
 		]);
 		expect(itemTypes(resolved)).toEqual([
 			["command", "command"],
-			["zoom", "command", "previewToggle"],
+			["zoom", "command", "divider", "previewToggle"],
 			["divider", "command"],
 			["divider", "stencilLibraryToggle", "propertyPanelToggle"],
 			["divider", "sidebarsToggle"],
@@ -84,7 +84,7 @@ describe("resolveToolbarSections", () => {
 				"stencilPreset",
 			],
 			["divider", "command", "command"],
-			["zoom", "command", "previewToggle"],
+			["zoom", "command", "divider", "previewToggle"],
 			["divider", "command"],
 			["divider", "propertyPanelToggle"],
 		]);
@@ -127,7 +127,7 @@ describe("resolveToolbarSections", () => {
 		]);
 	});
 
-	it("keeps the preview toggle while togglePreview is registered and drops it when switched off", () => {
+	it("keeps the preview toggle, set off by its divider, while togglePreview is registered and drops both when switched off", () => {
 		expect(
 			itemTypes(
 				resolveToolbarSections(
@@ -135,7 +135,7 @@ describe("resolveToolbarSections", () => {
 					createContext(["zoomToFit", "togglePreview"]),
 				),
 			),
-		).toEqual([["zoom", "command", "previewToggle"]]);
+		).toEqual([["zoom", "command", "divider", "previewToggle"]]);
 		expect(
 			itemTypes(
 				resolveToolbarSections(
@@ -144,6 +144,18 @@ describe("resolveToolbarSections", () => {
 				),
 			),
 		).toEqual([["zoom", "command"]]);
+	});
+
+	/** The divider still parts the zoom group, a viewport control, from the toggle. */
+	it("keeps the divider before the preview toggle when only zoomToFit is switched off", () => {
+		expect(
+			itemTypes(
+				resolveToolbarSections(
+					[DEFAULT_TOOLBAR_VIEW_SECTION],
+					createContext(["togglePreview"]),
+				),
+			),
+		).toEqual([["zoom", "divider", "previewToggle"]]);
 	});
 
 	/** The library always has something to show (see the `stencilLibrary` prop). */
@@ -289,7 +301,7 @@ describe("resolveToolbarSections", () => {
 		expect(itemTypes(resolved)).toEqual([
 			["slot", "divider"],
 			["command", "command"],
-			["zoom", "command", "previewToggle"],
+			["zoom", "command", "divider", "previewToggle"],
 			["divider", "command"],
 			["divider", "stencilLibraryToggle", "propertyPanelToggle"],
 			["divider", "sidebarsToggle"],
