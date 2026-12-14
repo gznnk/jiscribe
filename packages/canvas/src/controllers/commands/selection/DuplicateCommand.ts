@@ -6,6 +6,8 @@ import { collectConnectorsAttachedToSelection } from "../../selection/readers/co
 import { createMultiSelectGroup } from "../../selection/readers/createMultiSelectGroup";
 import { getSelectedConnectorId } from "../../selection/readers/getSelectedConnectorId";
 import { getSelectionCenter } from "../../selection/readers/getSelectionCenter";
+import { calcViewportToRevealObjects } from "../../utils/camera/calcViewportToRevealObjects";
+import { resolveScrollWallPadding } from "../../utils/camera/resolveScrollWallPadding";
 import { cloneObjects } from "../../utils/cloneObjects";
 import { buildSelectedIdsWithDescendants } from "../../utils/tree/buildSelectedIdsWithDescendants";
 import { getRootConnectorIds } from "../../utils/tree/getRootConnectorIds";
@@ -149,8 +151,22 @@ export const DuplicateCommand: ExecutableCommand = {
 		// ── 7. Update lastDuplicate (for the next move-aware offset calculation) ──────
 		const newCenter = getSelectionCenter(nextState, newObjectIds);
 
+		// ── 8. Pan to the copies when they land off screen ────────────────────────
+		// Here rather than in the reducer: the context menu, toolbar and object
+		// menu run Duplicate through handleCommand inside a GESTURE, which never
+		// reaches a reducer-level reveal. The clones carry the content inputs of
+		// their settled originals, so they measure the same before the settling.
+		const viewport = calcViewportToRevealObjects(
+			state.viewport,
+			newObjectIds,
+			mergedObjects,
+			registries,
+			resolveScrollWallPadding(state.scrollLimit.hostConfig, state.view),
+		);
+
 		return {
 			...nextState,
+			viewport,
 			lastDuplicate: newCenter
 				? { newIds: newObjectIds, cx: newCenter.cx, cy: newCenter.cy, offset }
 				: null,

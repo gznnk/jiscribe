@@ -12,6 +12,13 @@ import type { Camera } from "../../CanvasTypes";
 export const FOCUS_REVEAL_PADDING = 24;
 
 /**
+ * Margin kept around what an edit put off screen — the change an undo or redo
+ * made, the copies a Duplicate or a repeated Paste made — in screen px; the
+ * same margin zoom-to-fit leaves around the drawing.
+ */
+export const CHANGE_REVEAL_PADDING = 48;
+
+/**
  * What to show of a box longer than the visible span on an axis: the edge the
  * pan reaches first, or — unless some of the box is already in view — its
  * middle with both ends cut off evenly.

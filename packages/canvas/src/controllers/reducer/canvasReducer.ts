@@ -20,6 +20,7 @@ import {
 	executeCommand,
 	handleCommand,
 } from "../commands/handlers/handleCommand";
+import { isLastDuplicateStillSelected } from "../commands/selection/utils/computeDuplicateOffset";
 import { StartTextEditCommand } from "../commands/text/StartTextEditCommand";
 import {
 	enterPreview,
@@ -49,7 +50,9 @@ import {
 	applyDocumentProperty,
 	canApplyDocumentProperty,
 } from "../utils/applyDocumentProperty";
+import { calcViewportToRevealObjects } from "../utils/camera/calcViewportToRevealObjects";
 import { isSameCamera } from "../utils/camera/isSameCamera";
+import { resolveScrollWallPadding } from "../utils/camera/resolveScrollWallPadding";
 import { closeStencilPopups } from "../utils/uiState/closeStencilPopups";
 import { createInertDrag } from "../utils/uiState/createInertDrag";
 import { NORMAL_MODE } from "../utils/uiState/normalMode";
@@ -573,9 +576,31 @@ export const createCanvasReducer =
 				if (state.drag !== null) {
 					return state;
 				}
+				const isChainedPaste = isLastDuplicateStillSelected(state);
 				const pastedResult = handlePaste(state, action.data, registries);
 				const settledState = settleTransition(pastedResult, state, registries);
-				return recordHistoryIfNeeded(settledState, state);
+				if (!isChainedPaste) {
+					return recordHistoryIfNeeded(settledState, state);
+				}
+				// A repeated paste lands a step on from the last copy even off screen
+				// (handlePaste). Revealed after the settling, which re-measures the
+				// untrusted copies' content and may resize them.
+				const revealedViewport = calcViewportToRevealObjects(
+					settledState.viewport,
+					settledState.selection.objectIds,
+					settledState.objects,
+					registries,
+					resolveScrollWallPadding(
+						settledState.scrollLimit.hostConfig,
+						settledState.view,
+					),
+				);
+				return recordHistoryIfNeeded(
+					revealedViewport === settledState.viewport
+						? settledState
+						: { ...settledState, viewport: revealedViewport },
+					state,
+				);
 			}
 
 			case "CANCEL_DRAG": {

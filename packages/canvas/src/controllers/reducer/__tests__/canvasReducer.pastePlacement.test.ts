@@ -151,6 +151,7 @@ describe("stacks repeated pastes", () => {
 
 		const twice = paste(once, clipboard);
 		expect(pastedCenter(twice)).toEqual({ cx: 5520, cy: 4420 });
+		expect(twice.viewport).toBe(once.viewport);
 	});
 });
 

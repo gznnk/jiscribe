@@ -1,21 +1,11 @@
 import type { ResolvedViewPadding } from "@jiscribe/doc";
 import { unionBoundingBoxes } from "@jiscribe/geometry";
-import type { BoundingBox } from "@jiscribe/geometry";
 
 import type { Viewport } from "../../rendering/Viewport";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
-import { calcCameraToRevealBox } from "../utils/camera/calcCameraToRevealBox";
-import { calcScrollBounds } from "../utils/camera/calcScrollBounds";
-import { clampScrolledCamera } from "../utils/camera/clampScrolledCamera";
-import { isSameCamera } from "../utils/camera/isSameCamera";
-import { calcObjectBoundingBox } from "../utils/extent/calcObjectBoundingBox";
+import { calcViewportToRevealBox } from "../utils/camera/calcViewportToRevealBox";
+import { calcObjectsBoundingBox } from "../utils/extent/calcObjectBoundingBox";
 import type { VisualExtentRegistries } from "../utils/extent/VisualExtentRegistries";
-
-/**
- * Empty margin kept between the revealed change and the viewport edge, in
- * screen px; the same margin zoom-to-fit leaves around the drawing.
- */
-const HISTORY_REVEAL_PADDING = 48;
 
 /** Ids an entry swap touched, split by which side still holds the object. */
 type HistoryChange = {
@@ -56,36 +46,15 @@ const diffEntryObjects = (
 	return change;
 };
 
-/** Union of `union` and the ids' boxes; null when neither yields a box. */
-const unionObjectBoxes = (
-	union: BoundingBox | null,
-	ids: readonly string[],
-	objects: Record<string, ObjectState>,
-	visualExtentRegistries: VisualExtentRegistries,
-): BoundingBox | null => {
-	const boxes: (BoundingBox | null)[] = [union];
-	for (const id of ids) {
-		const obj = objects[id];
-		if (obj) {
-			boxes.push(calcObjectBoundingBox(obj, objects, visualExtentRegistries));
-		}
-	}
-	return unionBoundingBoxes(boxes);
-};
-
 /**
  * The viewport after an undo, redo or revert, panned just far enough to show
  * what the swap changed: the objects it added or modified where they now are,
- * and the ones it removed where they were. Zoom is never changed; a change too
- * large for the view at that zoom is left where it is on each axis it overflows
- * while part of it is on screen, and centred on that axis otherwise. The diff
- * is per object, so one cell of a large table reads as the whole table changed:
- * centring it would jump away from the cell being worked on.
+ * and the ones it removed where they were (calcViewportToRevealBox: zoom kept,
+ * the margin, an oversized change, the scroll wall). An oversized change is
+ * left alone while part of it is on screen because the diff is per object:
+ * one cell of a large table reads as the whole table changed, and centring it
+ * would jump away from the cell being worked on.
  * Changes to `meta`, `background`, `view` or stacking order alone move nothing.
- *
- * The pan stops at the scroll wall the way a view scroll does
- * (clampScrolledCamera): the reveal margin gives way to the wall, while a view
- * already outside it is not pulled back.
  *
  * @param viewport - The viewport before the swap; returned as is (same
  *   reference) when nothing needs to move, including while it is unmeasured
@@ -127,44 +96,23 @@ export const calcViewportToRevealHistoryChange = (
 		leftEntryObjects,
 		restoredEntryObjects,
 	);
-	const changedBox = unionObjectBoxes(
-		unionObjectBoxes(
-			null,
+	const changedBox = unionBoundingBoxes([
+		calcObjectsBoundingBox(
 			restoredIds,
 			restoredObjects,
 			visualExtentRegistries,
 		),
-		removedIds,
-		leftObjects,
-		visualExtentRegistries,
-	);
+		calcObjectsBoundingBox(removedIds, leftObjects, visualExtentRegistries),
+	]);
 	if (!changedBox) {
 		return viewport;
 	}
 
-	const revealCamera = calcCameraToRevealBox(
+	return calcViewportToRevealBox(
 		viewport,
 		changedBox,
-		HISTORY_REVEAL_PADDING,
-		"centerUnlessVisible",
+		restoredObjects,
+		visualExtentRegistries,
+		scrollWallPadding,
 	);
-	if (!revealCamera) {
-		return viewport;
-	}
-	const camera =
-		scrollWallPadding === null
-			? revealCamera
-			: clampScrolledCamera(
-					{ ...viewport, ...revealCamera },
-					viewport,
-					calcScrollBounds(
-						scrollWallPadding,
-						restoredObjects,
-						visualExtentRegistries,
-					),
-				);
-	if (isSameCamera(viewport, camera)) {
-		return viewport;
-	}
-	return { ...viewport, minX: camera.minX, minY: camera.minY };
 };

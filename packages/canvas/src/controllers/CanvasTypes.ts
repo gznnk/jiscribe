@@ -862,7 +862,8 @@ export type CanvasControllerState = CanvasState & {
 	 * Previous Duplicate or Paste (both write it), for move-aware offset calculation: on the
 	 * next Duplicate or Paste, if the selection still equals newIds, an unmoved selection reuses
 	 * `offset` and a moved one adds the move to it, so the step becomes the gap between the
-	 * copies and the center they were placed from.
+	 * copies and the center they were placed from (after a paste re-centered on the view, the
+	 * gap from where `offset` back from the copy would have been).
 	 */
 	lastDuplicate: {
 		newIds: string[];

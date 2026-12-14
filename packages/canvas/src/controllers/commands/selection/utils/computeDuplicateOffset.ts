@@ -57,6 +57,8 @@ export function computeDuplicateOffset(state: CanvasControllerState): {
 	}
 
 	// lastDuplicate's center is where the copies landed, `offset` past the center
-	// they were placed from, so adding the move gives the gap to that source.
+	// they were placed from, so adding the move gives the gap to that source. After
+	// a paste re-centered on the view, `offset` is the restarted step rather than
+	// the jump, so the walk goes on from the re-centered copy.
 	return { x: lastDuplicate.offset.x + dx, y: lastDuplicate.offset.y + dy };
 }
