@@ -27,8 +27,9 @@ export function isLastDuplicateStillSelected(
  * Computes the move-aware offset.
  *
  * - When the objects created by the previous duplicate are currently selected:
- *     use the distance the user moved as the next offset (the Figma approach);
- *     if barely moved, keep the previous offset
+ *     repeat the gap the user has set up between them and their source, which is
+ *     the previous offset plus however far they were moved since (the Figma
+ *     approach); if barely moved, keep the previous offset
  * - Otherwise: use DUPLICATE_OFFSET
  */
 export function computeDuplicateOffset(state: CanvasControllerState): {
@@ -55,6 +56,7 @@ export function computeDuplicateOffset(state: CanvasControllerState): {
 		return lastDuplicate.offset;
 	}
 
-	// Adopt the distance moved as the new offset
-	return { x: dx, y: dy };
+	// lastDuplicate's center is where the copies landed, `offset` past the center
+	// they were placed from, so adding the move gives the gap to that source.
+	return { x: lastDuplicate.offset.x + dx, y: lastDuplicate.offset.y + dy };
 }

@@ -54,6 +54,11 @@ const paste = (
 	data: ClipboardData,
 ): CanvasControllerState => applyActions(state, [{ type: "PASTE", data }]);
 
+/** Ten Shift+Right nudges: moves the selection 100 to the right. */
+const nudgeRightBy100 = Array.from({ length: 10 }, () =>
+	command("move-right-large"),
+);
+
 /** Center of the only object the paste selected. */
 const pastedCenter = (
 	state: CanvasControllerState,
@@ -116,6 +121,23 @@ describe("stacks repeated pastes", () => {
 
 		const thrice = paste(twice, clipboard);
 		expect(pastedCenter(thrice)).toEqual({ cx: 65, cy: 65 });
+	});
+
+	it("repeats the whole gap from the original once the copy is moved, not only the move", () => {
+		const { copied, clipboard } = copyRect(viewportAtOrigin);
+
+		const once = paste(copied, clipboard);
+		expect(pastedCenter(once)).toEqual({ cx: 25, cy: 25 });
+
+		// The copy now sits (120, 20) from the original at (5, 5).
+		const moved = applyActions(once, nudgeRightBy100);
+		expect(pastedCenter(moved)).toEqual({ cx: 125, cy: 25 });
+
+		const twice = paste(moved, clipboard);
+		expect(pastedCenter(twice)).toEqual({ cx: 245, cy: 45 });
+
+		const thrice = paste(twice, clipboard);
+		expect(pastedCenter(thrice)).toEqual({ cx: 365, cy: 65 });
 	});
 
 	it("restarts the walk from the re-centered copy after a view fallback", () => {
