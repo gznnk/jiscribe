@@ -11,7 +11,8 @@ type SnapGuidesProps = {
 
 /**
  * Returns a dash offset that pins the dash pattern to canvas coordinates, so the pattern
- * stays stationary even when the line's start point moves during a drag.
+ * stays stationary even when the line's start point moves during a drag or with
+ * the rubber band of a path being placed.
  * Normalized to [0, dashPeriod) because a negative stroke-dashoffset is an error in SVG 1.1.
  */
 const calcDashOffset = (

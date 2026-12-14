@@ -687,6 +687,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 					isInertialScrolling: false,
 					editingTextId: "rect-1",
 					drawingShapeType: null,
+					isDrawingPath: false,
 					modal: null,
 					isPreviewing: false,
 					isBusy: true,
@@ -709,6 +710,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 					isInertialScrolling: false,
 					editingTextId: "rect-1",
 					drawingShapeType: null,
+					isDrawingPath: false,
 					modal: null,
 					isPreviewing: false,
 					isBusy: true,
@@ -728,6 +730,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 					isInertialScrolling: false,
 					editingTextId: null,
 					drawingShapeType: null,
+					isDrawingPath: false,
 					modal: null,
 					isPreviewing: false,
 					isBusy: true,
@@ -739,6 +742,51 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 		expect(result.text).toContain("Hold off on edits");
 	});
 
+	it("asks to hold off on edits while the user places a polygon's vertices", async () => {
+		const result = await applyHandleOp(
+			{ kind: "getInteractionStatus" },
+			createFakeHandleControl({
+				getInteractionStatus: () => ({
+					drag: null,
+					isInertialScrolling: false,
+					editingTextId: null,
+					drawingShapeType: "polygon",
+					isDrawingPath: true,
+					modal: null,
+					isPreviewing: false,
+					isBusy: true,
+				}),
+			}),
+		);
+
+		expect(result.text).toContain(
+			"the user is placing the vertices of a polygon",
+		);
+		expect(result.text).not.toContain("drawing tool is armed");
+		expect(result.text).toContain("Hold off on edits");
+	});
+
+	it("asks for no hold while a drawing tool is only armed", async () => {
+		const result = await applyHandleOp(
+			{ kind: "getInteractionStatus" },
+			createFakeHandleControl({
+				getInteractionStatus: () => ({
+					drag: null,
+					isInertialScrolling: false,
+					editingTextId: null,
+					drawingShapeType: "polygon",
+					isDrawingPath: false,
+					modal: null,
+					isPreviewing: false,
+					isBusy: false,
+				}),
+			}),
+		);
+
+		expect(result.text).toContain("the polygon drawing tool is armed");
+		expect(result.text).not.toContain("Hold off");
+	});
+
 	it("asks for no hold while the view only coasts from a pan", async () => {
 		const result = await applyHandleOp(
 			{ kind: "getInteractionStatus" },
@@ -748,6 +796,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 					isInertialScrolling: true,
 					editingTextId: null,
 					drawingShapeType: null,
+					isDrawingPath: false,
 					modal: null,
 					isPreviewing: false,
 					isBusy: true,
@@ -768,6 +817,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 					isInertialScrolling: false,
 					editingTextId: null,
 					drawingShapeType: null,
+					isDrawingPath: false,
 					modal: null,
 					isPreviewing: true,
 					isBusy: false,

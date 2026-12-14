@@ -9,7 +9,7 @@ import { isTextSlotPart } from "../../selection/readers/isTextSlotPart";
 import { readActivePartFocusId } from "../../selection/readers/readActivePartFocusId";
 import { selectTextSlot } from "../../selection/writers/selectTextSlot";
 import { closeStencilPopups } from "../../utils/uiState/closeStencilPopups";
-import { readDrawPath } from "../../utils/uiState/readDrawPath";
+import { isDrawingPath } from "../../utils/uiState/isDrawingPath";
 import type { ExecutableCommand } from "../CommandTypes";
 
 /**
@@ -41,7 +41,7 @@ export const StartTextEditCommand: ExecutableCommand = {
 		// drawing tool does not block it: the session replaces it (CanvasMode).
 		// A path it is placing does, whatever is selected: Enter finishes the path
 		// (FinishPathDrawCommand).
-		if (state.mode.kind === "textEdit" || readDrawPath(state) !== null) {
+		if (state.mode.kind === "textEdit" || isDrawingPath(state)) {
 			return false;
 		}
 

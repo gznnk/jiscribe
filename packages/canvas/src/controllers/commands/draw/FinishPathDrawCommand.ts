@@ -1,5 +1,5 @@
 import { finishPathDraw } from "../../utils/finishPathDraw";
-import { readDrawPath } from "../../utils/uiState/readDrawPath";
+import { isDrawingPath } from "../../utils/uiState/isDrawingPath";
 import type { ExecutableCommand } from "../CommandTypes";
 
 /**
@@ -16,7 +16,7 @@ export const FinishPathDrawCommand: ExecutableCommand = {
 		default: [{ code: "Enter" }, { code: "Escape" }],
 	},
 
-	canExecute: (state) => readDrawPath(state) !== null,
+	canExecute: isDrawingPath,
 
 	execute: finishPathDraw,
 };

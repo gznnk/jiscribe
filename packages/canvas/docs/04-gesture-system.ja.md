@@ -190,6 +190,13 @@ StencilLibrary の項目を使うと、構える・解除する・置く・ド�
 （`StencilLibraryItemHandler`）。path を確定するキーと、直前の頂点を取り消すキーはコマンドである
 （[コマンドシステム](./05-command-system.ja.md)の「path を開いている間のキー」）。
 
+path の見た目は `mode.path` と `pathPreview` だけから描く。`DrawingPreviewOverlay` は置いた頂点からラバーバンドの
+先までを、その点列で図形が作れるようになったら図形自身のゴーストで（`createDocFromPoints`。描画ドラッグと同じゴースト）、
+2 点では型に足りない間（polygon の最初の辺）はゴーストと同じ線で描き、始点にマーカーを置く（`isClosing` の間は塗る）。
+SnapGuides と AxisLockGuide はドラッグのフィードバックを描き、それが無いときは `pathPreview` のものを描く。頂点を置く
+ドラッグは inert のままで、自分のフィードバックを書かないためである。どちらも `pathPreview` を読むのは `mode.path` が
+あるときだけである。hover が変えるのは `pathPreview` だけなので、図形の memo は hover の間も保たれる。
+
 ### polygon / polyline の頂点と曲線ハンドルの編集
 
 単体で選択した polygon・polyline・connector の頂点のコントロールは、`controls/vertex/` の 3 つの

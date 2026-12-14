@@ -3,8 +3,9 @@ const DASH_LENGTH_PX = 4;
 const DASH_GAP_PX = 3;
 
 /**
- * Stroke of the dashed guide lines drawn during a drag (SnapGuides, AxisLockGuide),
- * in world units at `zoom`, so the lines look the same on screen at any zoom.
+ * Stroke of the dashed guide lines (SnapGuides, AxisLockGuide), drawn during a
+ * drag or for the rubber band of a path being placed, in world units at `zoom`,
+ * so the lines look the same on screen at any zoom.
  * `dashPeriod` is the world length of one dash plus its gap.
  */
 export const calcGuideStroke = (

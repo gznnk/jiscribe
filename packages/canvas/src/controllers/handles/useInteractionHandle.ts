@@ -8,6 +8,7 @@ import type {
 } from "../CanvasTypes";
 import { useCanvasStateMirror } from "./useCanvasStateMirror";
 import { readOpenTextEdit } from "../textEdit/readOpenTextEdit";
+import { isDrawingPath } from "../utils/uiState/isDrawingPath";
 import { isPreviewing } from "../utils/uiState/previewState";
 
 /** What the user is doing to the canvas at this instant. */
@@ -34,9 +35,19 @@ export type CanvasInteractionStatus = {
 	 * Left out of {@link isBusy} on purpose: an armed tool waits for the user
 	 * indefinitely, so a host that blocked on it would never write. An external
 	 * write does disarm it (resetUiState), and so does undo/redo — which costs
-	 * the user a click and nothing else.
+	 * the user a click and nothing else. Once the tool has placed a vertex of a
+	 * polyline or polygon, {@link CanvasInteractionStatus.isDrawingPath} says so, and that is busy.
 	 */
 	drawingShapeType: ObjectType | null;
+	/**
+	 * Whether a polyline or polygon is being placed one vertex at a time: true
+	 * from the first vertex placed until the path is finished, or until its last
+	 * vertex is taken back, which leaves the tool armed ({@link drawingShapeType})
+	 * and this false. The vertices live only in the canvas until the path is
+	 * finished, and an external write discards them (resetUiState), so it counts
+	 * toward {@link isBusy}.
+	 */
+	isDrawingPath: boolean;
 	/**
 	 * The modal the canvas has open, or null when none is (see {@link CanvasModalKind}).
 	 *
@@ -59,14 +70,15 @@ export type CanvasInteractionStatus = {
 	/**
 	 * Whether an interaction is under way that an external document write would
 	 * destroy: a drag of any kind, a coasting pan, or an open text editor holding
-	 * uncommitted text. Adopting a new document discards all of it (SYNC_EXTERNAL
-	 * resets the gesture and UI state), so a host applying edits of its own — a
+	 * uncommitted text, or a polyline or polygon whose vertices are being placed.
+	 * Adopting a new document discards all of it (SYNC_EXTERNAL resets the
+	 * gesture and UI state), so a host applying edits of its own — a
 	 * collaborator's, an agent's — should wait this out rather than pull the
 	 * canvas out from under the user's hands.
 	 *
 	 * Every input is a field of its own above, so a `true` here can always be
 	 * explained: it is exactly `drag !== null || isInertialScrolling ||
-	 * editingTextId !== null`. What is excluded is excluded because it resolves
+	 * editingTextId !== null || isDrawingPath`. What is excluded is excluded because it resolves
 	 * on nobody's schedule (see {@link drawingShapeType}) or because a write
 	 * cannot harm it (see {@link modal} and `isPreviewing`) — so waiting
 	 * on this always terminates.
@@ -129,6 +141,7 @@ export const resolveInteractionStatus = (
 	editingTextId: resolveEditedObjectId(state),
 	drawingShapeType:
 		state.mode.kind === "draw" ? state.mode.preset.objectType : null,
+	isDrawingPath: isDrawingPath(state),
 	modal: state.activeModal,
 	isPreviewing: isPreviewing(state),
 	// handleGesture opens `drag` on every dragStart and drops it on every
@@ -136,7 +149,8 @@ export const resolveInteractionStatus = (
 	isBusy:
 		state.drag !== null ||
 		state.inertialScrolling ||
-		state.mode.kind === "textEdit",
+		state.mode.kind === "textEdit" ||
+		isDrawingPath(state),
 });
 
 /**

@@ -11,7 +11,7 @@ import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { collectObjectPartIds } from "../../selection/readers/collectObjectPartIds";
 import { closeStencilPopups } from "../../utils/uiState/closeStencilPopups";
 import { EMPTY_SELECTION } from "../../utils/uiState/emptySelection";
-import { readDrawPath } from "../../utils/uiState/readDrawPath";
+import { isDrawingPath } from "../../utils/uiState/isDrawingPath";
 import type { ExecutableCommand } from "../CommandTypes";
 
 /**
@@ -73,7 +73,7 @@ export const DeleteCommand: ExecutableCommand = {
 	canExecute: (state, registries) => {
 		// A path being placed takes the key back from the selection, which Ctrl+A
 		// or a host can still fill meanwhile (RemoveLastPathPointCommand).
-		if (readDrawPath(state) !== null) {
+		if (isDrawingPath(state)) {
 			return false;
 		}
 		// A picked part claims the key where its type registers a deletion for its

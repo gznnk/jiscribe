@@ -15,6 +15,36 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Added
 
+- **Canvas: a polyline or polygon can be drawn one vertex at a time.** With
+  either tool armed, a click on the canvas places the first vertex, and each
+  click after it places the next, over shapes already there as well; once one
+  is placed, a drag places a vertex where it is let go. With a mouse or pen, a
+  rubber band runs from the last vertex to the pointer, under the same Shift
+  axis lock and snap guides as drawing by dragging, and the first vertex
+  carries a marker that fills in where a press would close the path on it. A
+  double click, Enter, Escape or a click on the first vertex finishes the
+  path: a polygon closes, and a polyline closed on its first vertex ends on a
+  copy of it. The shape is placed and selected and the tool disarmed in one
+  history entry; too few vertices for the type place nothing and disarm the
+  tool. Backspace, Delete and Ctrl/Cmd+Z take back the last vertex, and taking
+  back the only one leaves the tool armed. On touch, a tap places a vertex and
+  a double tap finishes, with no rubber band. While a path is open, undo and
+  redo are out of reach, the toolbar's buttons and the history handle's `undo`
+  / `redo` / `revertTo` included. Dragging with no vertex placed still draws a
+  line or a regular pentagon as before, but a click with these tools no longer
+  disarms them. The keys are two new commands, `finishPathDraw` and
+  `removeLastPathPoint`: a host whose `initialConfig.commands` lists the
+  commands it enables has to add both, or Escape, Enter, Backspace and Delete
+  do nothing while a path is open (a double click and a click on the first
+  vertex still finish it), and Ctrl/Cmd+Z goes to its `onUndo`, if it has one.
+  A shape type takes part through `ObjectFactory.createDocFromPoints`, an
+  optional method building a doc from vertices: a type whose factory has it
+  beside `createDocFromBounds` is drawn this way
+  (`ObjectFactoryRegistry.supportsPathDrawing` / `createDocFromPoints`). The
+  state gains `CanvasControllerState.pathPreview`, a required field, and the
+  `"draw"` `CanvasMode` an optional `path`. `interaction.getStatus()` reports
+  an open path as `isDrawingPath` and counts it toward `isBusy`, beside a
+  drag, a coasting pan and an open text editor.
 - **Canvas: a preview where only panning and zooming happen.** A toggle at the
   end of `DEFAULT_TOOLBAR_VIEW_SECTION`, after zoom to fit (the
   `previewToggle` toolbar item and the `togglePreview` command), enters it:

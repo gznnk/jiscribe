@@ -4,8 +4,8 @@ import {
 	isAnyStencilPopupOpen,
 } from "../../utils/uiState/closeStencilPopups";
 import { EMPTY_SELECTION } from "../../utils/uiState/emptySelection";
+import { isDrawingPath } from "../../utils/uiState/isDrawingPath";
 import { NORMAL_MODE } from "../../utils/uiState/normalMode";
-import { readDrawPath } from "../../utils/uiState/readDrawPath";
 
 /**
  * Whether the two commands that clear (DeselectAll and EscapeSelection) may
@@ -23,7 +23,7 @@ import { readDrawPath } from "../../utils/uiState/readDrawPath";
  *   length, and Escape mid-marquee is taken as CANCEL_DRAG (useKeyboardShortcuts)
  */
 export const isSelectionClearable = (state: CanvasControllerState): boolean =>
-	readDrawPath(state) === null &&
+	!isDrawingPath(state) &&
 	(state.selection.objectIds.length > 0 ||
 		state.mode.kind === "draw" ||
 		isAnyStencilPopupOpen(state));

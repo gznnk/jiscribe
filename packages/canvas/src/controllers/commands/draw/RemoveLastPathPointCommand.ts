@@ -1,4 +1,4 @@
-import { readDrawPath } from "../../utils/uiState/readDrawPath";
+import { isDrawingPath } from "../../utils/uiState/isDrawingPath";
 import type { ExecutableCommand } from "../CommandTypes";
 
 /**
@@ -29,7 +29,7 @@ export const RemoveLastPathPointCommand: ExecutableCommand = {
 		],
 	},
 
-	canExecute: (state) => readDrawPath(state) !== null,
+	canExecute: isDrawingPath,
 
 	execute: (state) => {
 		const { mode } = state;

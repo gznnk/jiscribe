@@ -209,6 +209,14 @@ before it arms, disarms, places or starts dragging (`StencilLibraryItemHandler`)
 The keys that finish a path or take back its last vertex are commands ("Keys while a path is open" in
 [Command System](./05-command-system.md)).
 
+What a path shows is drawn from `mode.path` and `pathPreview` alone. `DrawingPreviewOverlay` draws the
+vertices placed through the end of the rubber band: the shape's own ghost once those points make one
+(`createDocFromPoints`, the same ghost as a draw drag's), a line in the ghost's stroke while two points are too few for
+the type (a polygon's first edge), and a marker on the first vertex, filled in while `isClosing`.
+SnapGuides and AxisLockGuide draw a drag's feedback, or with none, `pathPreview`'s: the drag that places
+a vertex stays inert and writes no feedback of its own. Both read `pathPreview` only while `mode.path` is
+present. A hover changes `pathPreview` and nothing else, so the objects' memo holds through it.
+
 ### Editing a polygon's or polyline's vertices and curve handles
 
 The vertex controls of a single selected polygon, polyline or connector are handled by three

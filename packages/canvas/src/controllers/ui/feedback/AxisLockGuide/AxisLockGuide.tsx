@@ -11,7 +11,8 @@ type AxisLockGuideProps = {
 };
 
 /**
- * Axis-lock guide lines for Shift drag.
+ * Axis-lock guide lines for a Shift drag, or for the rubber band of a path being
+ * placed with Shift held.
  * Draws lines across the whole viewport indicating the axis along which
  * movement is allowed.
  * - x (vertical line): shown when locked to X (vertical movement)

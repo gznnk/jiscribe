@@ -61,6 +61,12 @@ covers that.
 - **`get_interaction_status` says when the canvas that answered is in
   preview**, whoever put it there: it only pans and zooms, and its selection
   stays empty.
+- **`get_interaction_status` says when the user is placing a polyline's or
+  polygon's vertices** one click at a time in the viewer, which the canvas now
+  lets them do. Those vertices exist only in the viewer until the shape is
+  finished, so the viewer holds a file arriving meanwhile, as it does during a
+  drag, and takes it in once the shape is placed, which joins it as a new
+  object. The AI may go on editing in the meantime.
 
 ### Changed
 

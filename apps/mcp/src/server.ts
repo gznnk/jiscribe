@@ -676,6 +676,7 @@ const HANDLE_TOOL_DESCRIPTION_NOTES: Readonly<Record<string, string>> = {
 	get_interaction_status: [
 		"On this server file edits do not wait for the user: a file arriving mid-edit is held by the viewer and merged object by object once they let go, the file winning where both changed the same object (even different properties of it) and the user's change to it dropped with a notice.",
 		"So while a text is open you may edit objects other than the one being typed in; still wait out a drag that changes the document, as which objects it holds is not reported.",
+		"While the user is placing a polyline's or polygon's vertices you may edit too: the file is held until they finish the shape, which then joins it as a new object.",
 		"The answer comes from one open viewer window, not all of them.",
 	].join(" "),
 };

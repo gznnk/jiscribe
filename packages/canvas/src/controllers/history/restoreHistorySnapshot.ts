@@ -7,7 +7,7 @@ import { createMultiSelectGroup } from "../selection/readers/createMultiSelectGr
 import { selectRequestedIds } from "../selection/writers/selectRequestedIds";
 import { resolveScrollWallPadding } from "../utils/camera/resolveScrollWallPadding";
 import { reconcileObjectContentSizes } from "../utils/reconcileObjectContentSizes";
-import { readDrawPath } from "../utils/uiState/readDrawPath";
+import { isDrawingPath } from "../utils/uiState/isDrawingPath";
 import { resetUiState } from "../utils/uiState/resetUiState";
 
 /**
@@ -29,7 +29,7 @@ import { resetUiState } from "../utils/uiState/resetUiState";
  */
 export const canOfferHistoryNavigation = (
 	state: CanvasControllerState,
-): boolean => state.mode.kind !== "textEdit" && readDrawPath(state) === null;
+): boolean => state.mode.kind !== "textEdit" && !isDrawingPath(state);
 
 /**
  * Whether the history may actually be navigated right now — the guard on the

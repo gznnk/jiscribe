@@ -29,6 +29,7 @@ export const createFakeHandleControl = (
 		isInertialScrolling: false,
 		editingTextId: null,
 		drawingShapeType: null,
+		isDrawingPath: false,
 		modal: null,
 		isPreviewing: false,
 		isBusy: false,

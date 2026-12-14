@@ -107,11 +107,11 @@ import { ShortcutHelpModal } from "./ui/modal/ShortcutHelp/ShortcutHelpModal";
 import type { StencilCategory } from "./ui/objects/StencilCategory";
 import { collectDocFontRequests } from "./utils/collectDocFontRequests";
 import { resolveRenderedObjectIds } from "./utils/resolveRenderedObjectIds";
+import { isDrawingPath } from "./utils/uiState/isDrawingPath";
 import {
 	isPreviewExitOffered,
 	isPreviewing as isPreviewingState,
 } from "./utils/uiState/previewState";
-import { readDrawPath } from "./utils/uiState/readDrawPath";
 import {
 	isFullWidthToolbarShown as isFullWidthToolbarShownState,
 	isPropertyPanelShown,
@@ -396,7 +396,7 @@ type CanvasProps = {
  * moves (handlePathDrawGesture).
  */
 const shouldEmitHover = (state: CanvasControllerState): boolean =>
-	readDrawPath(state) !== null;
+	isDrawingPath(state);
 
 const CanvasComponent = ({
 	doc,

@@ -1,0 +1,122 @@
+// @vitest-environment jsdom
+
+import type { CanvasDoc } from "@jiscribe/doc";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, describe, expect, it } from "vitest";
+
+import {
+	createTestPathDrawMode,
+	createTestPathPreview,
+} from "../../../../__tests__/support/createTestPathDraw";
+import type {
+	CanvasControllerState,
+	CanvasDrag,
+	PathPreview,
+} from "../../../../CanvasTypes";
+import { createInitialControllerState } from "../../../../reducer/createInitialControllerState";
+import { createTestRegistries } from "../../../../registries/createCanvasRegistries";
+import type { Stencil } from "../../../objects/Stencil";
+import { CanvasControlLayers } from "../CanvasControlLayers";
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+const registries = createTestRegistries();
+
+const emptyDoc = { version: 1, root: [] } as unknown as CanvasDoc;
+
+/** A rubber band snapped onto x = 40 and locked to the horizontal through y = 50. */
+const guidedPreview: PathPreview = {
+	...createTestPathPreview(),
+	snapFeedback: {
+		x: [{ coordinate: 40, lineStart: 0, lineEnd: 50, sourceObjectIds: ["a"] }],
+		y: [],
+	},
+	axisLockFeedback: { y: 50 },
+};
+
+/** An inert drag carrying guides of its own at x = 70 and y = 80. */
+const guidedDrag = {
+	kind: "inert",
+	snapFeedback: {
+		x: [{ coordinate: 70, lineStart: 0, lineEnd: 50, sourceObjectIds: ["b"] }],
+		y: [],
+	},
+	axisLockFeedback: { y: 80 },
+} as unknown as CanvasDrag;
+
+let container: HTMLDivElement | null = null;
+let root: ReturnType<typeof createRoot> | null = null;
+
+afterEach(() => {
+	act(() => root?.unmount());
+	container?.remove();
+	root = null;
+	container = null;
+});
+
+/** Renders the layers and reads back where the guides were drawn. */
+const renderGuides = (overrides: Partial<CanvasControllerState>) => {
+	const canvasState: CanvasControllerState = {
+		...createInitialControllerState(emptyDoc, registries),
+		...overrides,
+	};
+	container = document.createElement("div");
+	document.body.appendChild(container);
+	root = createRoot(container);
+	const mounted = root;
+	act(() =>
+		mounted.render(
+			<svg>
+				<CanvasControlLayers
+					canvasState={canvasState}
+					draftObjects={canvasState.objects}
+				/>
+			</svg>,
+		),
+	);
+	const readAll = (testId: string, attribute: string) =>
+		[...(container?.querySelectorAll(`[data-testid="${testId}"]`) ?? [])].map(
+			(el) => el.getAttribute(attribute),
+		);
+	return {
+		snapX: readAll("snap-guide:x", "x1"),
+		axisLockY: readAll("axis-lock-guide:y", "y1"),
+		previewCount: readAll("drawing-preview", "data-testid").length,
+	};
+};
+
+describe("CanvasControlLayers guides while a path is open", () => {
+	it("draws the rubber band's guides when no drag has any", () => {
+		const drawn = renderGuides({
+			mode: createTestPathDrawMode(),
+			pathPreview: guidedPreview,
+		});
+		expect(drawn.snapX).toEqual(["40"]);
+		expect(drawn.axisLockY).toEqual(["50"]);
+		expect(drawn.previewCount).toBe(1);
+	});
+
+	it("draws a drag's guides over the rubber band's", () => {
+		const drawn = renderGuides({
+			mode: createTestPathDrawMode(),
+			pathPreview: guidedPreview,
+			drag: guidedDrag,
+		});
+		expect(drawn.snapX).toEqual(["70"]);
+		expect(drawn.axisLockY).toEqual(["80"]);
+	});
+
+	it("ignores a rubber band left without a path", () => {
+		const drawn = renderGuides({
+			mode: {
+				kind: "draw",
+				preset: { id: "polyline", objectType: "polyline" } as Stencil,
+			},
+			pathPreview: guidedPreview,
+		});
+		expect(drawn.snapX).toEqual([]);
+		expect(drawn.axisLockY).toEqual([]);
+		expect(drawn.previewCount).toBe(0);
+	});
+});

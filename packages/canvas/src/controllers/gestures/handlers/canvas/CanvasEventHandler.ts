@@ -17,9 +17,9 @@ import {
 	isAnyStencilPopupOpen,
 } from "../../../utils/uiState/closeStencilPopups";
 import { EMPTY_SELECTION } from "../../../utils/uiState/emptySelection";
+import { isDrawingPath } from "../../../utils/uiState/isDrawingPath";
 import { NORMAL_MODE } from "../../../utils/uiState/normalMode";
 import { isPreviewing } from "../../../utils/uiState/previewState";
-import { readDrawPath } from "../../../utils/uiState/readDrawPath";
 import type { GestureHandler } from "../../registry/GestureHandlerTypes";
 import { claimDrag } from "../../utils/claimDrag";
 import { autoSelectParentGroups } from "../utils/autoSelectParentGroups";
@@ -225,7 +225,7 @@ export const CanvasEventHandler: GestureHandler = {
 
 			// An open path takes every left-button event, and a click opens one
 			// (or, for a type not drawn vertex by vertex, disarms the tool).
-			if (readDrawPath(nextState) !== null || event.type === "click") {
+			if (isDrawingPath(nextState) || event.type === "click") {
 				return handlePathDrawGesture(nextState, event, registries);
 			}
 
