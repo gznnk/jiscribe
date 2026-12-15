@@ -1,4 +1,3 @@
-import { isAltDragCopiesDiscarded } from "../../utils/uiState/isAltDragCopiesDiscarded";
 import type { SettleStep } from "../SettleStepTypes";
 import { dropEmptyOrSingleGroups } from "../utils/dropEmptyOrSingleGroups";
 
@@ -13,16 +12,19 @@ import { dropEmptyOrSingleGroups } from "../utils/dropEmptyOrSingleGroups";
  * `history.present` having moved, which only adoption does before the reducer
  * records the transition, after the settling (recordHistoryIfNeeded).
  *
- * Nor on the release of an Alt drag that took its copies back
- * (isAltDragCopiesDiscarded): the document is put back as it was before the
- * copy, uncommitted, so a group holding one member there was holding it before
- * the drag too, and dissolving it would change the document with no commit.
+ * Nor on a transition whose document is the one `history.present` records
+ * (`source.objects` itself): a group holding one member there is part of that
+ * record too, and dissolving it would change the document with no commit. The
+ * release of an Alt drag that took its copies back (discardUnmovedAltDragCopies)
+ * is one as long as the drag started on the recorded document; after a rewrite
+ * that is no commit (REMEASURE_TEXT, a property preview) it is not, and a
+ * group of one member the copies were taken out of is dissolved.
  */
 export const groupStructureSettleStep: SettleStep = {
 	kind: "structure",
 	settle: (state, { previousState, registries }) =>
 		state.history.present !== previousState.history.present ||
-		isAltDragCopiesDiscarded(state, previousState)
+		state.objects === state.history.present.source.objects
 			? state
 			: dropEmptyOrSingleGroups(state, previousState, registries),
 };

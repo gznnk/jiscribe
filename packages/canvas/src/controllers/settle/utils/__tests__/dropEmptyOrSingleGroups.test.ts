@@ -348,4 +348,23 @@ describe("groupStructureSettleStep", () => {
 
 		expect(groupStructureSettleStep.settle(adopted, context)).toBe(adopted);
 	});
+
+	it("does nothing on a transition back to the document history records", () => {
+		const recorded = createTestState(
+			docOf([groupDoc("g1", [rectDoc("r1", 0, 0)])]),
+		);
+		expect(recorded.objects).toBe(recorded.history.present.source.objects);
+		// The frame before: the same history, the group holding a second member.
+		const previousState: CanvasControllerState = {
+			...recorded,
+			objects: {
+				...recorded.objects,
+				g1: { ...recorded.objects.g1, childIds: ["r1", "r2"] } as GroupState,
+			},
+		};
+
+		expect(
+			groupStructureSettleStep.settle(recorded, { ...context, previousState }),
+		).toBe(recorded);
+	});
 });

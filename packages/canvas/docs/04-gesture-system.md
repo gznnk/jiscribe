@@ -231,8 +231,9 @@ the `dragEnd`, which records the copy and the move as one history entry, unless 
 started: a release whose delta, after snapping and the axis lock, is zero within `EPSILON` (float error,
 as a snap back onto the original leaves) takes them back instead (`discardUnmovedAltDragCopies`). The
 document, the selection and the multi-select group return to what they were before the copy, kept on
-the drag as `stateBeforeCopies`; nothing is committed, and the group structure settle step leaves that
-transition alone (`isAltDragCopiesDiscarded`), so a group of one member it put back is not dissolved.
+the drag as `stateBeforeCopies`; nothing is committed, and the group structure settle step does nothing to a
+document that is the one history records, so a group of one member it put back is not dissolved (as long as
+the drag started on the recorded document; see `groupStructureSettleStep`).
 Only the release counts: a drag that went far and came back copies nothing, one released a pixel off copies. A connector's own drags, a
 connector label's and those of the controls (resize, rotate, vertex) never copy.
 
