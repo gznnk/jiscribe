@@ -162,7 +162,7 @@ describe("settleTransition", () => {
 	it("leaves a view a view mid-drag", () => {
 		const draggingState = viewState({
 			// Only that a drag is open matters here.
-			drag: createInertDrag({} as DragStartSnapshot),
+			drag: createInertDrag({} as DragStartSnapshot, {}),
 		});
 		const registries = registriesWithSteps([]);
 
@@ -173,7 +173,7 @@ describe("settleTransition", () => {
 
 	it("flattens a view mid-drag before the dependents kind on a transition that committed", () => {
 		const committedState = viewState({
-			drag: createInertDrag({} as DragStartSnapshot),
+			drag: createInertDrag({} as DragStartSnapshot, {}),
 			commitVersion: state.commitVersion + 1,
 		});
 		const viewSeenBy: Partial<Record<SettleKind, boolean>> = {};

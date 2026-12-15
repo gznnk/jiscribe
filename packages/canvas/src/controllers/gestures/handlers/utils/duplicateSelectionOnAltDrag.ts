@@ -28,7 +28,8 @@ import type { CanvasEvent } from "../../registry/GestureHandlerTypes";
  * group frames against it (groupFrameSettleStep). Nothing is committed here:
  * the dragEnd commits the copy and the move as one edit, or, when the copies
  * end where they started, takes them back (discardUnmovedAltDragCopies), for which
- * what the copy replaced is kept on the drag (`stateBeforeCopies`).
+ * the root order and selection the copy replaced are kept on the drag
+ * (`stateBeforeCopies`), beside the objects every drag keeps (`objectsBeforeDrag`).
  *
  * Snap candidates are left as they were frozen: the originals stay in them, and
  * the copies, absent from them, are what the drag excludes. The copies' keyPoints
@@ -98,7 +99,6 @@ export const duplicateSelectionOnAltDrag = (
 		drag: {
 			...drag,
 			stateBeforeCopies: {
-				objects: startSnapshot.objects,
 				rootIds: state.rootIds,
 				selection: state.selection,
 				multiSelectGroup: state.multiSelectGroup,
@@ -122,8 +122,11 @@ export const duplicateSelectionOnAltDrag = (
 /**
  * At the release of a move drag that copied the selection
  * (duplicateSelectionOnAltDrag), takes the copies back when the release leaves
- * them where they started: the document, the selection and the multi-select
- * group go back to `stateBeforeCopies`, and nothing is committed. Only the
+ * them where they started: the objects go back to `objectsBeforeDrag`, the root
+ * order, the selection and the multi-select group to `stateBeforeCopies`, and
+ * nothing is committed. That drops a text edit the dragStart itself committed
+ * (commitTextEditIntoDragSnapshot), which takes one opened between the press and
+ * the dragStart; a mouse or pen press commits the edit open before it. Only the
  * release's own delta counts, after snapping and the axis lock, so a drag that
  * went far and came back copies nothing, and one off by any distance beyond
  * float error copies. Float error is `EPSILON`: a snap back onto the original
@@ -150,5 +153,9 @@ export const discardUnmovedAltDragCopies = (
 	) {
 		return null;
 	}
-	return { ...state, ...drag.stateBeforeCopies };
+	return {
+		...state,
+		...drag.stateBeforeCopies,
+		objects: drag.objectsBeforeDrag,
+	};
 };

@@ -154,7 +154,7 @@ export const handleGesture = (
 			...state,
 			dragStartCaches,
 			// One no handler takes up stays inert (see createInertDrag).
-			drag: createInertDrag(startSnapshot),
+			drag: createInertDrag(startSnapshot, state.objects),
 		};
 	}
 

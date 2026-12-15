@@ -3,13 +3,17 @@ import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
-import type { CanvasControllerState } from "../../../CanvasTypes";
+import type {
+	CanvasControllerState,
+	DragStartSnapshot,
+} from "../../../CanvasTypes";
 import { createTestState } from "../../../reducer/__tests__/support/createTestState";
 import { rectDoc } from "../../../reducer/__tests__/support/fixtures";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
 import { vertexPartSelection } from "../../../selection/__tests__/support/vertexPartSelection";
 import { createCowObjects } from "../../../utils/cowObjects";
+import { createInertDrag } from "../../../utils/uiState/createInertDrag";
 import { groupStructureSettleStep } from "../../steps/groupStructureSettleStep";
 import { dropEmptyOrSingleGroups } from "../dropEmptyOrSingleGroups";
 
@@ -349,22 +353,26 @@ describe("groupStructureSettleStep", () => {
 		expect(groupStructureSettleStep.settle(adopted, context)).toBe(adopted);
 	});
 
-	it("does nothing on a transition back to the document history records", () => {
-		const recorded = createTestState(
+	it("does nothing on a transition back to the objects a drag opened on", () => {
+		const beforeDrag = createTestState(
 			docOf([groupDoc("g1", [rectDoc("r1", 0, 0)])]),
 		);
-		expect(recorded.objects).toBe(recorded.history.present.source.objects);
-		// The frame before: the same history, the group holding a second member.
+		// The frame before: the drag open, the group holding a second member.
 		const previousState: CanvasControllerState = {
-			...recorded,
+			...beforeDrag,
 			objects: {
-				...recorded.objects,
-				g1: { ...recorded.objects.g1, childIds: ["r1", "r2"] } as GroupState,
+				...beforeDrag.objects,
+				g1: { ...beforeDrag.objects.g1, childIds: ["r1", "r2"] } as GroupState,
 			},
+			drag: createInertDrag({} as DragStartSnapshot, beforeDrag.objects),
 		};
 
 		expect(
-			groupStructureSettleStep.settle(recorded, { ...context, previousState }),
-		).toBe(recorded);
+			groupStructureSettleStep.settle(beforeDrag, {
+				...context,
+				previousState,
+				transitionResult: beforeDrag,
+			}),
+		).toBe(beforeDrag);
 	});
 });

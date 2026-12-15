@@ -230,10 +230,11 @@ frozen before the copy are kept, so the originals are what a copy snaps to. Noth
 the `dragEnd`, which records the copy and the move as one history entry, unless the copies end where they
 started: a release whose delta, after snapping and the axis lock, is zero within `EPSILON` (float error,
 as a snap back onto the original leaves) takes them back instead (`discardUnmovedAltDragCopies`). The
-document, the selection and the multi-select group return to what they were before the copy, kept on
-the drag as `stateBeforeCopies`; nothing is committed, and the group structure settle step does nothing to a
-document that is the one history records, so a group of one member it put back is not dissolved (as long as
-the drag started on the recorded document; see `groupStructureSettleStep`).
+objects return to the record the drag opened on (`drag.objectsBeforeDrag`, which every drag keeps and nothing
+rewrites), and the root order, the selection and the multi-select group to what they were before the copy, kept
+on the drag as `stateBeforeCopies`; nothing is committed, and the group structure settle step does nothing on a
+transition that leaves a drag's objects the ones it opened on, so a group of one member it put back is not
+dissolved.
 Only the release counts: a drag that went far and came back copies nothing, one released a pixel off copies. A connector's own drags, a
 connector label's and those of the controls (resize, rotate, vertex) never copy.
 

@@ -197,5 +197,24 @@ describe("canvasReducer: Alt drag duplicate", () => {
 			expectUntouched(released, state);
 			expect(released.objects.g1).toBe(state.objects.g1);
 		});
+
+		it("keeps a group holding the shape alone when the objects are no longer the ones history records", () => {
+			const loaded = createTestState(
+				{
+					version: 1,
+					root: [
+						{ id: "g1", type: "group", children: [rectDoc("r1", 0, 0, 40)] },
+					],
+				} as unknown as CanvasDoc,
+				{ selection: selectionOf(["r1"]) },
+			);
+			// As a rewrite that is no commit leaves it (REMEASURE_TEXT, a preview).
+			const state = { ...loaded, objects: { ...loaded.objects } };
+			expect(state.objects).not.toBe(state.history.present.source.objects);
+			const released = releaseUnmoved(state, "r1");
+
+			expectUntouched(released, state);
+			expect(released.objects.g1).toBe(state.objects.g1);
+		});
 	});
 });

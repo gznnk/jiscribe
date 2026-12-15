@@ -365,6 +365,9 @@ describe("handleGesture - Alt drag duplicates the selection", () => {
 		const snapshot = started.drag!.startSnapshot;
 		const copyIds = started.selection.objectIds;
 		expect(copyIds).toHaveLength(2);
+		// What the drag opened on is kept apart from the snapshot, copies left out.
+		expect(started.drag?.objectsBeforeDrag).toBe(state.objects);
+		expect(snapshot.objects).not.toBe(state.objects);
 		expect(snapshot.objects).toBe(
 			started.drag?.kind === "move"
 				? started.drag.movePreview?.startObjects

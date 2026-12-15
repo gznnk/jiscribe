@@ -636,7 +636,7 @@ export const createCanvasReducer =
 								drag.baseIds.length > 0
 									? drag.startSnapshot.multiSelectGroup
 									: null,
-							drag: createInertDrag(drag.startSnapshot),
+							drag: createInertDrag(drag.startSnapshot, drag.objectsBeforeDrag),
 						};
 						return settleTransition(restoredState, state, registries);
 					}
