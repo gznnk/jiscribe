@@ -121,6 +121,9 @@ const SECTIONS: ReadonlyArray<{
 
 const ALL_ENTRIES = SECTIONS.flatMap((section) => section.entries);
 
+// PROTOTYPE: `?bare` drops the sidebar, so an example fills the window.
+const IS_BARE = new URLSearchParams(window.location.search).has("bare");
+
 const readEntryIdFromHash = () => window.location.hash.replace(/^#/, "");
 
 /** Shell that picks a gallery diagram or an example from the sidebar. The selection is kept in the URL hash (no extra dependency). */
@@ -146,7 +149,10 @@ export function ExamplesShell() {
 
 	return (
 		<div className="examples">
-			<nav className="examples-sidebar">
+			<nav
+				className="examples-sidebar"
+				style={IS_BARE ? { display: "none" } : undefined}
+			>
 				<div className="examples-brand">
 					<JiscribeMark />
 					<h1 className="examples-heading">Canvas Examples</h1>
