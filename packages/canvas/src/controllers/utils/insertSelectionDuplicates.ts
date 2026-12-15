@@ -1,13 +1,13 @@
 import type { Point } from "@jiscribe/geometry";
 
-import type { ObjectState } from "../../../../states/objects/base/ObjectState";
-import type { ParentState } from "../../../../states/objects/base/ParentState";
-import type { ObjectBehaviorRegistry } from "../../../gestures/registry/ObjectBehaviorRegistry";
-import { collectConnectorsAttachedToSelection } from "../../../selection/readers/collectConnectorsAttachedToSelection";
-import { cloneObjects } from "../../../utils/cloneObjects";
-import { buildSelectedIdsWithDescendants } from "../../../utils/tree/buildSelectedIdsWithDescendants";
-import { getRootConnectorIds } from "../../../utils/tree/getRootConnectorIds";
-import { sortObjectIdsByZOrder } from "../../../utils/tree/sortObjectIdsByZOrder";
+import { cloneObjects } from "./cloneObjects";
+import { collectConnectorsAttachedToSelection } from "./collectConnectorsAttachedToSelection";
+import { buildSelectedIdsWithDescendants } from "./tree/buildSelectedIdsWithDescendants";
+import { getRootConnectorIds } from "./tree/getRootConnectorIds";
+import { sortObjectIdsByZOrder } from "./tree/sortObjectIdsByZOrder";
+import type { ObjectState } from "../../states/objects/base/ObjectState";
+import type { ParentState } from "../../states/objects/base/ParentState";
+import type { ObjectBehaviorRegistry } from "../gestures/registry/ObjectBehaviorRegistry";
 
 /** What {@link insertSelectionDuplicates} hands back. */
 export type InsertedSelectionDuplicates = {

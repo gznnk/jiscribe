@@ -1,11 +1,11 @@
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { computeDuplicateOffset } from "./utils/computeDuplicateOffset";
-import { insertSelectionDuplicates } from "./utils/insertSelectionDuplicates";
 import { createMultiSelectGroup } from "../../selection/readers/createMultiSelectGroup";
 import { getSelectedConnectorId } from "../../selection/readers/getSelectedConnectorId";
 import { getSelectionCenter } from "../../selection/readers/getSelectionCenter";
 import { calcViewportToRevealObjects } from "../../utils/camera/calcViewportToRevealObjects";
 import { resolveScrollWallPadding } from "../../utils/camera/resolveScrollWallPadding";
+import { insertSelectionDuplicates } from "../../utils/insertSelectionDuplicates";
 import type { ExecutableCommand } from "../CommandTypes";
 
 export const DuplicateCommand: ExecutableCommand = {

@@ -6,9 +6,9 @@ import {
 import type { TransformedFrame } from "@jiscribe/geometry";
 
 import type { CanvasControllerState } from "../../../CanvasTypes";
-import { insertSelectionDuplicates } from "../../../commands/selection/utils/insertSelectionDuplicates";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
+import { insertSelectionDuplicates } from "../../../utils/insertSelectionDuplicates";
 import { buildSelectedIdsWithDescendants } from "../../../utils/tree/buildSelectedIdsWithDescendants";
 import type { CanvasEvent } from "../../registry/GestureHandlerTypes";
 
