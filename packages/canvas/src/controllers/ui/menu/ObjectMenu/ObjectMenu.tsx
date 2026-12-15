@@ -1,5 +1,6 @@
 import React, { memo, useCallback, useRef, useState } from "react";
 
+import { isWordWritingSelection } from "../../../word/wordMode";
 import { SelectionStyleReaderContext } from "../SelectionStyleReaderContext";
 import { useMenuSections } from "./hooks/useMenuSections";
 import { useObjectMenuPosition } from "./hooks/useObjectMenuPosition";
@@ -214,7 +215,11 @@ const ObjectMenuComponent: React.FC<ObjectMenuProps> = ({
 		: [];
 	const allSections = [...objectSections, ...systemSections];
 
-	if (!shouldRender || allSections.length === 0) {
+	if (
+		!shouldRender ||
+		allSections.length === 0 ||
+		isWordWritingSelection(canvasState.selection.objectIds, canvasState.objects)
+	) {
 		return null;
 	}
 

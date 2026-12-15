@@ -21,6 +21,11 @@ import { verticalAlignToAlignItems } from "../../../../rendering/objects/utils/v
 import { isCommitTextEditShortcut } from "../../../commands/text/CommitTextEditCommand";
 import { findTextFormatByShortcut } from "../../../commands/text/ToggleTextFormatCommands";
 import type { TextFormat } from "../../../style/TextFormat";
+import { clearWordCaret } from "../../../word/wordMode";
+import {
+	applyWordCaretRequest,
+	handleWordKeyDown,
+} from "../../../word/wordEditorKeys";
 import { useCaretReporter } from "../hooks/useCaretReporter";
 import type { TextEditLineBreaks } from "../ObjectTextEditLineBreaksTypes";
 import type { TextEditOverflow } from "../ObjectTextEditOverflowTypes";
@@ -104,6 +109,7 @@ type TextEditorProps = {
 };
 
 const TextEditorComponent: React.FC<TextEditorProps> = ({
+	objectId,
 	richText,
 	cx,
 	cy,
@@ -198,6 +204,15 @@ const TextEditorComponent: React.FC<TextEditorProps> = ({
 		readCaretTarget,
 	});
 
+	// PROTOTYPE (word mode): the caret the opening op asked for.
+	useEffect(() => {
+		const surface = surfaceRef.current;
+		if (surface) {
+			applyWordCaretRequest(surface, objectId);
+		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, []);
+
 	const reportSelection = useCallback(() => {
 		const surface = surfaceRef.current;
 		if (
@@ -282,6 +297,14 @@ const TextEditorComponent: React.FC<TextEditorProps> = ({
 		}
 		drawOnSurface(surface, richText, reportedSelection.current);
 	}, [richText, drawOnSurface, surfaceRef]);
+
+	// PROTOTYPE (word mode): an op that reopened this same editor moves its caret.
+	useLayoutEffect(() => {
+		const surface = surfaceRef.current;
+		if (surface && surface === surface.ownerDocument.activeElement) {
+			applyWordCaretRequest(surface, objectId);
+		}
+	});
 
 	// After the content above, so the caret is measured against the laid-out box.
 	useLayoutEffect(reportCaret);
@@ -557,6 +580,14 @@ const TextEditorComponent: React.FC<TextEditorProps> = ({
 	}, [surfaceRef, reportSelection, reportCaret]);
 
 	const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+		clearWordCaret();
+		const wordSurface = surfaceRef.current;
+		if (
+			wordSurface &&
+			handleWordKeyDown(e.nativeEvent, wordSurface, objectId, isComposing.current)
+		) {
+			return;
+		}
 		if (e.key === "Escape" && onEscape) {
 			e.preventDefault();
 			e.stopPropagation();
@@ -670,6 +701,7 @@ const TextEditorComponent: React.FC<TextEditorProps> = ({
 					textDecoration,
 				}}
 				onKeyDown={handleKeyDown}
+				onPointerDown={clearWordCaret}
 				onFocus={() => {
 					reportCaret();
 					reportSelection();

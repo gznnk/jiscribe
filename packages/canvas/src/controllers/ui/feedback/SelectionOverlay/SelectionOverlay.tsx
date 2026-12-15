@@ -1,4 +1,5 @@
 import { readTransformedFrame } from "@jiscribe/doc/rules/geometry/readTransformedFrame";
+import { isWordWritingSelection } from "../../../word/wordMode";
 import { memo, useMemo } from "react";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
@@ -71,7 +72,10 @@ const SelectionOverlayComponent: React.FC<SelectionOverlayProps> = ({
 				: undefined,
 		[partOwnerObject],
 	);
-	if (selectedIds.length === 0) {
+	if (
+		selectedIds.length === 0 ||
+		isWordWritingSelection(selectedIds, objects)
+	) {
 		return null;
 	}
 

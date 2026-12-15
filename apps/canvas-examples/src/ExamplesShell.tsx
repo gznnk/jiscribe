@@ -8,6 +8,7 @@ import { MultiCanvasExample } from "./examples/multi-canvas";
 import { PluginsExample } from "./examples/plugins";
 import { ThemingExample } from "./examples/theming";
 import { ViewportExample } from "./examples/viewport";
+import { WordExample } from "./examples/word";
 import { GALLERY_DIAGRAMS } from "./gallery/diagrams";
 import { DiagramView } from "./gallery/DiagramView";
 import { JiscribeMark } from "./JiscribeMark";
@@ -72,6 +73,14 @@ const EXAMPLE_ENTRIES: ReadonlyArray<ShellEntry> = [
 			"A column that stacks what it holds: written at y 0, laid out on opening and after every edit",
 		source: "src/examples/flow.tsx",
 		Component: FlowExample,
+	},
+	{
+		id: "word",
+		title: "Word mode (prototype)",
+		description:
+			"PROTOTYPE: a page you write in — a root flow as a continuous document, with diagrams between paragraphs",
+		source: "src/examples/word.tsx",
+		Component: WordExample,
 	},
 	{
 		id: "multi-canvas",

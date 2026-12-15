@@ -66,6 +66,7 @@ import type { CanvasMessages } from "../foundation/i18n/CanvasMessagesTypes";
 import type { CanvasTheme } from "../foundation/theme/CanvasTheme";
 import { buildThemeCssVars } from "../foundation/theme/themeCssVars";
 import { darkCanvasTheme } from "../foundation/theme/themePresets";
+import { isWordMode, setWordBridge } from "./word/wordMode";
 import { CanvasView } from "../rendering/CanvasView";
 import { CanvasControlLayers } from "./ui/controls/CanvasControlLayers";
 import { TextEditorLayer } from "./ui/editors/TextEditorLayer";
@@ -416,6 +417,12 @@ const CanvasComponent = ({
 		initialConfig?.scrollBounds,
 		initialConfig?.sidebars,
 	);
+	// PROTOTYPE (word mode): expose dispatch and the live state to the page.
+	const wordStateRef = useRef(state);
+	wordStateRef.current = state;
+	if (isWordMode()) {
+		setWordBridge({ dispatch, getState: () => wordStateRef.current });
+	}
 
 	const documentSurface = useMemo(
 		() => resolveDocumentSurface(state.background),

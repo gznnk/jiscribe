@@ -1,4 +1,5 @@
 import { calcFlowInsertSlots } from "@jiscribe/doc/rules/flow/calcFlowInsertSlots";
+import { isWordMode } from "../../../word/wordMode";
 import { memo } from "react";
 
 import { pickDrawnFlowInsertSlots } from "./pickDrawnFlowInsertSlots";
@@ -83,6 +84,7 @@ const FlowInsertControlsLayerComponent: React.FC<
 	const { handleDimensions } = useCanvasTheme();
 
 	if (
+		isWordMode() ||
 		isTextEditing ||
 		isDragging ||
 		selection.objectIds.length !== 1 ||

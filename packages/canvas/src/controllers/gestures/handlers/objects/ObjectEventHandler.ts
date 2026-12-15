@@ -13,6 +13,7 @@ import {
 } from "../../../../rendering/objects/utils/partAddress";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import { isTextStyleState } from "../../../../states/objects/base/TextStyleState";
+import { applyWordOp, isWordMode, type WordOp } from "../../../word/wordMode";
 import { isFlowState } from "../../../../states/objects/primitives/flow/FlowState";
 import {
 	readRichTextSlot,
@@ -512,6 +513,65 @@ export const ObjectEventHandler: GestureHandler = {
 		const targetObject = nextState.objects[targetObjectId];
 		if (!targetObject) {
 			return nextState;
+		}
+
+		// PROTOTYPE (word mode): the sheet and its paragraphs are written in, not
+		// moved; one click puts the caret where it landed.
+		if (isWordMode() && !event.mods.ctrl && !event.mods.meta && !event.mods.shift) {
+			const isSheet = isFlowState(targetObject);
+			const isParagraph =
+				targetObject.type === "text" &&
+				targetObject.parentId !== undefined &&
+				isFlowState(nextState.objects[targetObject.parentId]);
+			if (isSheet || isParagraph) {
+				if (event.type === "click" || event.type === "doubleClick") {
+					const op: WordOp = isSheet
+						? {
+								kind: "clickFlow",
+								flowId: targetObject.id,
+								clientX: event.clientLast.x,
+								clientY: event.clientLast.y,
+								worldY: event.last.y,
+							}
+						: {
+								kind: "openAt",
+								objectId: targetObject.id,
+								clientX: event.clientLast.x,
+								clientY: event.clientLast.y,
+							};
+					return applyWordOp(nextState, op, registries) ?? nextState;
+				}
+				if (event.type !== "pressed") {
+					return nextState;
+				}
+			}
+			// A shape in a figure is picked directly, not through the sheet that
+			// (transitively) holds it.
+			let ancestorId = targetObject.parentId;
+			let isInFigure = false;
+			while (ancestorId !== undefined) {
+				const ancestor: { type: string; parentId?: string } | undefined =
+					nextState.objects[ancestorId];
+				if (ancestor?.type === "figure") {
+					isInFigure = true;
+					break;
+				}
+				ancestorId = ancestor?.parentId;
+			}
+			if (
+				isInFigure &&
+				(event.type === "pressed" || event.type === "click") &&
+				!nextState.selection.objectIds.includes(targetObject.id)
+			) {
+				nextState = {
+					...nextState,
+					selection: { objectIds: [targetObject.id], part: null },
+					multiSelectGroup: null,
+				};
+				if (event.type === "click") {
+					return nextState;
+				}
+			}
 		}
 
 		// Handle Pointer Down

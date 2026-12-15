@@ -444,4 +444,5 @@ export type CanvasAction =
 	| CloseContextMenuAction
 	| CloseModalAction
 	| CloseOtherShapesPopoverAction
-	| CancelDragAction;
+	| CancelDragAction
+	| { type: "WORD"; op: import("../word/wordMode").WordOp };

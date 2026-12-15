@@ -32,6 +32,7 @@ import {
 } from "../selection/writers/selectAdjacentTextSlot";
 import { selectRequestedIds } from "../selection/writers/selectRequestedIds";
 import { settleTransition } from "../settle/settleTransition";
+import { applyWordOp, clampWordViewport, isWordMode } from "../word/wordMode";
 import { applyStyleIntent } from "../style/walk/applyStyleIntent";
 import {
 	applyDocumentProperty,
@@ -123,11 +124,14 @@ export const createCanvasReducer =
 		action: CanvasAction,
 	): CanvasControllerState => {
 		const transition = reduceCanvasAction(state, action, registries);
+		// PROTOTYPE (word mode): the page stays centred on the root flow.
+		const clamp = (next: CanvasControllerState) =>
+			isWordMode() ? clampWordViewport(next) : next;
 		switch (transition.kind) {
 			case "unchanged":
-				return state;
+				return clamp(state);
 			case "unsettled":
-				return transition.state;
+				return clamp(transition.state);
 			case "settled": {
 				const settledState = settle(
 					transition.result,
@@ -135,9 +139,11 @@ export const createCanvasReducer =
 					registries,
 					{ forceRemeasure: transition.forceRemeasure },
 				);
-				return transition.afterSettling
-					? transition.afterSettling(settledState)
-					: settledState;
+				return clamp(
+					transition.afterSettling
+						? transition.afterSettling(settledState)
+						: settledState,
+				);
 			}
 		}
 	};
@@ -149,6 +155,20 @@ const reduceCanvasAction = (
 	registries: CanvasRegistries,
 ): CanvasTransition => {
 	switch (action.type) {
+		case "WORD": {
+			// PROTOTYPE (word mode)
+			if (state.drag !== null) {
+				return UNCHANGED;
+			}
+			const wordResult = applyWordOp(state, action.op, registries);
+			if (wordResult === null) {
+				return UNCHANGED;
+			}
+			return settled(wordResult, {
+				afterSettling: (settledState) =>
+					recordHistoryIfNeeded(settledState, state),
+			});
+		}
 		case "GESTURE": {
 			const gestureResult = handleGesture(
 				state,
