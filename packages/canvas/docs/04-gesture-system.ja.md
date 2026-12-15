@@ -206,6 +206,25 @@ SnapGuides と AxisLockGuide はドラッグのフィードバックを描き、
 ドラッグは inert のままで、自分のフィードバックを書かないためである。どちらも `pathPreview` を読むのは `mode.path` が
 あるときだけである。hover が変えるのは `pathPreview` だけなので、図形の memo は hover の間も保たれる。
 
+### Alt ドラッグで選択を複製する
+
+図形の上で Alt を押して始めた移動ドラッグは、選択の複製を動かし、元はその場に残す
+（`duplicateSelectionOnAltDrag`。`ObjectEventHandler` が `dragStart` で選択を確定した後に呼ぶ）。
+見るのは `dragStart` の Alt だけで、ドラッグの途中で押しても離しても変わらない。タッチのドラッグは
+複製しない。何を複製し、複製をどこへ入れ、参照をどう張り替えるかは複製コマンドと同じ
+（`insertSelectionDuplicates`）だが、複製は元とぴったり重なった位置から始まり、選択になる。複製は
+`objects` と一緒に `startSnapshot.objects` にも書き、スナップショットの選択まわりの項目は複製に合わせて
+作り直す。スナップ候補は複製の前に固めたものをそのまま使うので、複製が吸着する相手は元の図形である。
+コミットは `dragEnd` まで行わず、複製と移動が 1 つの履歴になる。ただし複製が始めた位置のまま離したとき
+（スナップと軸固定を掛けた後の移動量が `EPSILON` の範囲で 0。元へスナップで戻したときに残る浮動小数の誤差を
+吸収する）は、複製を取り消す（`discardUnmovedAltDragCopies`）。objects は、ドラッグが開いた
+時点のもの（`drag.objectsBeforeDrag`。どのドラッグも持ち、誰も書き換えない）に戻り、ルートの並び・選択・
+複数選択グループは `stateBeforeCopies` に持っている複製前のものに戻る。コミットはしない。group の structure の
+settle ステップは、ドラッグの objects が開いた時点のものに戻った遷移では何もしないので、戻した子 1 つの
+グループは解体されない。見るのは
+離した時点だけで、大きく動かしてから元へ戻して離せば複製せず、1px でもずれていれば複製する。コネクター自身・コネクターのラベル・
+コントロール（リサイズ・回転・頂点）のドラッグは複製しない。
+
 ### polygon / polyline の頂点と曲線ハンドルの編集
 
 単体で選択した polygon・polyline・connector の頂点のコントロールは、`controls/vertex/` の 3 つの

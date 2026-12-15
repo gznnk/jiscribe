@@ -336,6 +336,19 @@ export type CanvasDragDetail =
 			 * from the state alone.
 			 */
 			movePreview?: MovePreview;
+			/**
+			 * The root order and selection as they stood before an Alt drag
+			 * copied the selection (duplicateSelectionOnAltDrag), held by
+			 * reference. A release that has not moved the copies puts these
+			 * back, with the objects of `objectsBeforeDrag`, and commits nothing
+			 * (discardUnmovedAltDragCopies). Absent on a move drag that copied
+			 * nothing. Written and read by the drag handler alone, not for a host
+			 * to read.
+			 */
+			stateBeforeCopies?: Pick<
+				CanvasControllerState,
+				"rootIds" | "selection" | "multiSelectGroup"
+			>;
 	  }
 	| {
 			kind: "transform";
@@ -432,6 +445,15 @@ export type DragKind = CanvasDragDetail["kind"];
 export type CanvasDrag = CanvasDragDetail & {
 	/** Data frozen at dragStart, and the reference the whole drag is measured from */
 	startSnapshot: DragStartSnapshot;
+	/**
+	 * `objects` as the state held it when handleGesture opened the drag, by
+	 * reference, and never rewritten while the drag lasts; `startSnapshot.objects`
+	 * starts as the same record but takes what the dragStart handlers write (an
+	 * open text edit's commit, an Alt drag's copies). A transition that leaves
+	 * the state on this record has put back whatever the drag wrote
+	 * (groupStructureSettleStep).
+	 */
+	objectsBeforeDrag: Record<string, ObjectState>;
 	/** Non-null only while snapping. Drawn by SnapGuides */
 	snapFeedback: SnapFeedback | null;
 	/** Non-null only while axis-locked. Drawn by AxisLockGuide */

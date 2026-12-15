@@ -226,6 +226,27 @@ SnapGuides and AxisLockGuide draw a drag's feedback, or with none, `pathPreview`
 a vertex stays inert and writes no feedback of its own. Both read `pathPreview` only while `mode.path` is
 present. A hover changes `pathPreview` and nothing else, so the objects' memo holds through it.
 
+### Alt-dragging a selection copies it
+
+A move drag on a shape that starts with Alt held drags copies of the selection and leaves the
+originals in place (`duplicateSelectionOnAltDrag`, called by `ObjectEventHandler` at `dragStart` once
+the selection is settled). Only the Alt of the `dragStart` counts, so pressing or releasing it later in
+the drag changes nothing; a touch drag never copies. What is copied, where the copies go and how
+references are pointed at them are Duplicate's (`insertSelectionDuplicates`), but the copies start
+exactly over their sources and become the selection. They are written into `startSnapshot.objects`
+along with `objects`, the snapshot's selection fields are rebuilt over them, and the snap candidates
+frozen before the copy are kept, so the originals are what a copy snaps to. Nothing is committed until
+the `dragEnd`, which records the copy and the move as one history entry, unless the copies end where they
+started: a release whose delta, after snapping and the axis lock, is zero within `EPSILON` (float error,
+as a snap back onto the original leaves) takes them back instead (`discardUnmovedAltDragCopies`). The
+objects return to the record the drag opened on (`drag.objectsBeforeDrag`, which every drag keeps and nothing
+rewrites), and the root order, the selection and the multi-select group to what they were before the copy, kept
+on the drag as `stateBeforeCopies`; nothing is committed, and the group structure settle step does nothing on a
+transition that leaves a drag's objects the ones it opened on, so a group of one member it put back is not
+dissolved.
+Only the release counts: a drag that went far and came back copies nothing, one released a pixel off copies. A connector's own drags, a
+connector label's and those of the controls (resize, rotate, vertex) never copy.
+
 ### Editing a polygon's or polyline's vertices and curve handles
 
 The vertex controls of a single selected polygon, polyline or connector are handled by three

@@ -78,7 +78,7 @@ describe("canvasReducer property commits and the settling", () => {
 			...baseState,
 			objects: createCowObjects(baseState.objects),
 			// Only that a drag is open matters here.
-			drag: createInertDrag({} as DragStartSnapshot),
+			drag: createInertDrag({} as DragStartSnapshot, {}),
 		};
 
 		// Not through applyActions: freezing a view's proxy throws.
