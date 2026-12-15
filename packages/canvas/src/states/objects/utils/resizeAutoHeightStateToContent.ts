@@ -10,7 +10,7 @@ import {
 	calcOneLineAutoHeight,
 	resolveTextSlotStyle,
 } from "@jiscribe/doc";
-import { isTransformedFrame, roundToDecimal } from "@jiscribe/geometry";
+import { isFrame, roundToDecimal } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../base/ObjectState";
 import { isTextStyleState } from "../base/TextStyleState";
@@ -46,7 +46,7 @@ export const resizeAutoHeightStateToContent = (
 ): ObjectState => {
 	if (
 		state.autoHeight !== true ||
-		!isTransformedFrame(state) ||
+		!isFrame(state) ||
 		!isTextStyleState(state)
 	) {
 		return state;

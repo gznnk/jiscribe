@@ -96,7 +96,9 @@ const knobPosition = (container: HTMLElement) => {
 /** Where TransformControls itself puts the knob for `frame` */
 const knobPositionFor = (frame: TransformedFrame) =>
 	knobPosition(
-		render(<TransformControls frame={frame} handles={{ resize: false }} />),
+		render(
+			<TransformControls frame={frame} handles={{ resize: false }} rotatable />,
+		),
 	);
 
 const BOUNDING_FRAME: TransformedFrame = {

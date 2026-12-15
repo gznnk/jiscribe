@@ -117,6 +117,55 @@ describe("derivePropertyPanel", () => {
 		).toEqual(["position", "size", "rotation", "lockAspectRatio"]);
 	});
 
+	it("leaves the rotation out of a type declaring a resize and the aspect lock", () => {
+		expect(
+			itemsOf(
+				derivePropertyPanel(
+					rectLikeDefinition({
+						features: {
+							type: "rect",
+							geometry: "rect",
+							transform: { resize: true, aspectLock: true },
+						},
+					}),
+				),
+				"layout",
+			),
+		).toEqual(["position", "size", "lockAspectRatio"]);
+	});
+
+	it("leaves the auto-height switch off a type whose height may follow its text but that declares no resize", () => {
+		expect(
+			itemsOf(
+				derivePropertyPanel(
+					rectLikeDefinition({
+						...insetTextRegionOverrides,
+						features: {
+							type: "rect",
+							geometry: "rect",
+							transform: { turnAndFlip: true },
+							text: "body",
+						},
+					}),
+				),
+				"layout",
+			),
+		).toEqual(["position", "rotation"]);
+	});
+
+	it("keeps only the position row of a frame type declaring no transform", () => {
+		expect(
+			itemsOf(
+				derivePropertyPanel(
+					rectLikeDefinition({
+						features: { type: "rect", geometry: "rect" },
+					}),
+				),
+				"layout",
+			),
+		).toEqual(["position"]);
+	});
+
 	it("adds the vertical-basis switch to the text section of a type whose outline insets its text", () => {
 		const text = derivePropertyPanel(BUILTIN_OBJECT_DEFINITIONS.ellipse).find(
 			(section) => section.id === "text",

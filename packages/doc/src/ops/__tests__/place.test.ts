@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { builtinObjectDocDefinitions } from "../../definitions/builtin/builtinObjectDocDefinitions";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
+import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
+import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
 import { presetDefinitionsWithColumn } from "../../rules/tree/__tests__/support/columnDefinition";
 import { createDocOps } from "../createDocOps";
 import { DocOperationError } from "../errors";
@@ -12,6 +15,10 @@ import {
 	twoConnectedRects,
 	twoRects,
 } from "./support/docFixtures";
+import {
+	fixedOvalDefinition,
+	fixedTileDefinition,
+} from "./support/pluginFixtures";
 
 describe("setPosition / translateObjects", () => {
 	it("moves a rect to an absolute top-left, one axis at a time", () => {
@@ -411,6 +418,77 @@ describe("setHeightMode", () => {
 		docOps.setHeightMode(doc, [], { mode: "auto" });
 
 		expect(JSON.stringify(doc)).toBe(before);
+	});
+});
+
+describe("setHeightMode: a type declaring no resize", () => {
+	const rectDefinition =
+		builtinObjectDocDefinitions.rect as ObjectDocDefinition;
+	const unresizableRectOps = createDocOps({
+		presetDefinitions: {
+			...builtinObjectDocDefinitions,
+			rect: {
+				...rectDefinition,
+				features: {
+					...rectDefinition.features,
+					transform: { turnAndFlip: true },
+				},
+			},
+		},
+	});
+
+	it("is refused a fixed height, the doc left as it was", () => {
+		const doc = emptyDoc();
+		const id = unresizableRectOps.addObject(doc, "rect", {
+			x: 0,
+			y: 0,
+			text: "label",
+			autoHeight: true,
+		});
+		const before = JSON.stringify(doc);
+
+		expect(() =>
+			unresizableRectOps.setHeightMode(doc, [id], {
+				mode: "fixed",
+				height: 64,
+			}),
+		).toThrow(
+			`ids[0] (${id}): ${id} ("rect") cannot be resized: its type is moved but never resized (list_types: transform.resize is false), so move it instead — the document was left unchanged`,
+		);
+		expect(JSON.stringify(doc)).toBe(before);
+	});
+
+	it("is refused 'auto' while it holds a height, which dropping would change", () => {
+		const doc = emptyDoc();
+		const id = unresizableRectOps.addObject(doc, "rect", {
+			x: 0,
+			y: 0,
+			width: 100,
+			height: 50,
+			text: "label",
+		});
+		const before = JSON.stringify(doc);
+
+		expect(() =>
+			unresizableRectOps.setHeightMode(doc, [id], { mode: "auto" }),
+		).toThrow(`${id} ("rect") cannot be resized`);
+		expect(JSON.stringify(doc)).toBe(before);
+	});
+
+	it("passes 'auto' on a shape already following its text, writing nothing", () => {
+		const doc = emptyDoc();
+		const id = unresizableRectOps.addObject(doc, "rect", {
+			x: 0,
+			y: 0,
+			text: "label",
+			autoHeight: true,
+		});
+		const before = JSON.stringify(doc);
+
+		unresizableRectOps.setHeightMode(doc, [id], { mode: "auto" });
+
+		expect(JSON.stringify(doc)).toBe(before);
+		expect(readObject(doc, id)).not.toHaveProperty("height");
 	});
 });
 
@@ -873,5 +951,157 @@ describe("place: numbers rounded as the canvas saves them", () => {
 		expect(
 			["rect-1", "rect-2", "rect-3"].map((id) => readObject(doc, id).x),
 		).toEqual([0, 20.3333, 40.6667]);
+	});
+});
+
+describe("place: a frame type declaring no resize", () => {
+	const fixedOps = createDocOps({
+		plugins: [
+			{
+				id: "fixed",
+				objects: {
+					"fixed-tile": fixedTileDefinition,
+					"fixed-oval": fixedOvalDefinition,
+				},
+			},
+		],
+	});
+
+	it("is refused a size, the doc left as it was", () => {
+		const doc = emptyDoc();
+		const id = fixedOps.addObject(doc, "fixed-tile", { x: 10, y: 20 });
+		const before = structuredClone(doc);
+
+		expect(() => fixedOps.resizeObject(doc, id, { width: 300 })).toThrow(
+			`${id} ("fixed-tile") cannot be resized: its type is moved but never resized (list_types: transform.resize is false), so move it instead`,
+		);
+		expect(() => fixedOps.resizeObjects(doc, [{ id, height: 10 }])).toThrow(
+			DocOperationError,
+		);
+		expect(doc).toEqual(before);
+	});
+
+	it("has its centre scaled and its size kept in a group resize", () => {
+		const doc = emptyDoc();
+		fixedOps.addObject(doc, "rect", { x: 0, y: 0, width: 100, height: 100 });
+		const tileId = fixedOps.addObject(doc, "fixed-tile", { x: 200, y: 20 });
+		doc.root.push({
+			id: "oval-1",
+			type: "fixed-oval",
+			cx: 150,
+			cy: 200,
+			rx: 50,
+			ry: 20,
+		} as ObjectDoc);
+		const { groupId } = fixedOps.groupObjects(doc, [
+			"rect-1",
+			tileId,
+			"oval-1",
+		]);
+
+		// The group spans x 0..300 and y 0..220; doubling it about (0, 0) doubles
+		// every centre: the tile's (250, 50) and the oval's (150, 200).
+		fixedOps.resizeObject(doc, groupId, { width: 600, height: 440 });
+
+		expect(readObject(doc, "rect-1")).toMatchObject({
+			x: 0,
+			y: 0,
+			width: 200,
+			height: 200,
+		});
+		expect(readObject(doc, tileId)).toMatchObject({
+			x: 450,
+			y: 70,
+			width: 100,
+			height: 60,
+		});
+		expect(readObject(doc, "oval-1")).toMatchObject({
+			cx: 300,
+			cy: 400,
+			rx: 50,
+			ry: 20,
+		});
+	});
+});
+
+describe("place: a frame type declaring no resize, rounded", () => {
+	const fixedOps = createDocOps({
+		plugins: [
+			{
+				id: "fixed",
+				objects: {
+					"fixed-tile": fixedTileDefinition,
+					"fixed-oval": fixedOvalDefinition,
+				},
+			},
+		],
+	});
+
+	it("writes the centre a group resize moves it to rounded as the canvas saves it", () => {
+		const doc = emptyDoc();
+		fixedOps.addObject(doc, "rect", { x: 0, y: 0, width: 100, height: 100 });
+		const tileId = fixedOps.addObject(doc, "fixed-tile", { x: 200, y: 20 });
+		doc.root.push({
+			id: "oval-1",
+			type: "fixed-oval",
+			cx: 150,
+			cy: 200,
+			rx: 50,
+			ry: 20,
+		} as ObjectDoc);
+		const { groupId } = fixedOps.groupObjects(doc, [
+			"rect-1",
+			tileId,
+			"oval-1",
+		]);
+
+		// A third of the group's 300 x 220: every centre lands on a repeating decimal.
+		fixedOps.resizeObject(doc, groupId, { width: 100, height: 220 / 3 });
+
+		expect(readObject(doc, tileId)).toMatchObject({
+			x: 33.3333,
+			y: -13.3333,
+			width: 100,
+			height: 60,
+		});
+		expect(readObject(doc, "oval-1")).toMatchObject({
+			cx: 50,
+			cy: 66.6667,
+			rx: 50,
+			ry: 20,
+		});
+	});
+});
+
+describe("place: a block text of a type declaring no resize", () => {
+	const textDefinition =
+		builtinObjectDocDefinitions.text as ObjectDocDefinition;
+	const unresizableTextOps = createDocOps({
+		presetDefinitions: {
+			...builtinObjectDocDefinitions,
+			text: {
+				...textDefinition,
+				features: {
+					...textDefinition.features,
+					transform: { turnAndFlip: true },
+				},
+			},
+		},
+	});
+
+	it("is refused its wrap width", () => {
+		const doc = emptyDoc();
+		const id = unresizableTextOps.addObject(doc, "text", {
+			x: 10,
+			y: 20,
+			text: "body copy",
+			textLayout: "block",
+			width: 200,
+		});
+
+		expect(() =>
+			unresizableTextOps.resizeObject(doc, id, { width: 300 }),
+		).toThrow(`${id} ("text") has no size of its own to set`);
+		expect(readObject(doc, id).width).toBe(200);
 	});
 });

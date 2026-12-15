@@ -4,8 +4,10 @@ import type { BuiltinItemProps } from "./BuiltinItemProps";
 import { useCanvasMessages } from "../../../../../foundation/i18n/CanvasMessagesContext";
 import { isSelectionAutoHeight } from "../../../../commands/shape/ToggleAutoHeightCommand";
 import { commandAction } from "../../../../gestures/handlers/menu/utils/menuActions";
+import { useMemoAcrossMoveDrag } from "../../../../hooks/useMemoAcrossMoveDrag";
 import { useCanvasRegistries } from "../../../../registries/CanvasRegistriesContext";
 import { resolveSelectedLockAspectRatio } from "../../../../style/walk/getSelectedLockAspectRatio";
+import { readAllowedSelectionTransforms } from "../../../../utils/readAllowedSelectionTransforms";
 import { useSelectionStyle } from "../../SelectionStyleReaderContext";
 import { PropertyCheckbox } from "../common/PropertyCheckbox";
 import { PropertyNumberField } from "../common/PropertyNumberField";
@@ -99,14 +101,26 @@ const SizeItemComponent: React.FC<BuiltinItemProps> = ({
 
 export const SizeItem = memo(SizeItemComponent);
 
-/** The frame's rotation about its own center, in degrees. */
+/**
+ * The frame's rotation about its own center, in degrees. Absent for a selection
+ * that may not be turned (readAllowedSelectionTransforms): a group or a mixed selection
+ * holding an object never turned keeps the row through the panel's merge, which
+ * only drops a row some selected type lacks.
+ */
 const RotationItemComponent: React.FC<BuiltinItemProps> = ({
 	canvasState,
 	onTransformUpdate,
 }) => {
 	const messages = useCanvasMessages();
+	const { objectIds } = canvasState.selection;
+	// Held across a move drag, which changes nothing the answer reads (useMemoAcrossMoveDrag).
+	const { turnAndFlip: rotatable } = useMemoAcrossMoveDrag(
+		canvasState,
+		() => readAllowedSelectionTransforms(canvasState.objects, objectIds),
+		[objectIds],
+	);
 	const frame = getSelectedFrameValues(canvasState);
-	if (frame === null) {
+	if (frame === null || !rotatable) {
 		return null;
 	}
 

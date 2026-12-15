@@ -1,11 +1,10 @@
-import { isPoly } from "@jiscribe/doc";
+import { isPoly, readTransformedFrame } from "@jiscribe/doc";
 import {
 	calcBoundingBox,
 	calcPolyBoundingBox,
-	isTransformedFrame,
 	unionBoundingBoxes,
 } from "@jiscribe/geometry";
-import type { BoundingBox, TransformedFrame } from "@jiscribe/geometry";
+import type { BoundingBox, Frame, TransformedFrame } from "@jiscribe/geometry";
 
 import { calcConnectorBoundingBox } from "./calcConnectorBoundingBox";
 import { calcTransformedRectBounds } from "./calcTransformedRectBounds";
@@ -25,7 +24,8 @@ import { readPolyBoundsPoints } from "../../../states/utils/readPolyBoundsPoints
  * cannot shrink the extent.
  */
 const unionVisualBounds = (
-	obj: ObjectState & TransformedFrame,
+	obj: ObjectState & Frame,
+	frame: TransformedFrame,
 	geometryBox: BoundingBox,
 	visualBounds: Pick<ObjectVisualBoundsRegistry, "get">,
 ): BoundingBox => {
@@ -34,7 +34,7 @@ const unionVisualBounds = (
 		return geometryBox;
 	}
 
-	const decoration = calcTransformedRectBounds(calculator(obj), obj);
+	const decoration = calcTransformedRectBounds(calculator(obj), frame);
 	return {
 		left: Math.min(geometryBox.left, decoration.left),
 		top: Math.min(geometryBox.top, decoration.top),
@@ -51,7 +51,7 @@ const unionVisualBounds = (
  * Dispatch order is load-bearing:
  * - Connectors pass isPoly (points = intermediate waypoints only), so they
  *   must be resolved via calcConnectorBoundingBox before the isPoly branch.
- * - Groups pass isTransformedFrame (GroupState includes Frame), so recursion
+ * - Groups pass readTransformedFrame (GroupState includes Frame), so recursion
  *   over children must come before the frame branch.
  *
  * @param obj - The object whose bounding box is computed
@@ -88,11 +88,13 @@ export function calcObjectBoundingBox(
 		);
 	}
 
-	if (isTransformedFrame(obj)) {
-		const geometryBox = calcBoundingBox(obj);
+	const frame = readTransformedFrame(obj);
+	if (frame) {
+		const geometryBox = calcBoundingBox(frame);
 		return visualExtentRegistries
 			? unionVisualBounds(
-					obj,
+					obj as ObjectState & Frame,
+					frame,
 					geometryBox,
 					visualExtentRegistries.objectVisualBounds,
 				)

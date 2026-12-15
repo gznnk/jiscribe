@@ -1,9 +1,13 @@
-import { isClosedPoly, isPoly } from "@jiscribe/doc";
+import {
+	isClosedPoly,
+	isPoly,
+	isUnresizableFrame,
+	readTransformedFrame,
+} from "@jiscribe/doc";
 import {
 	calcFrameCornerPoints,
 	degreesToRadians,
 	hasPolyCurve,
-	isTransformedFrame,
 } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
@@ -22,14 +26,15 @@ import type { ConnectorRouteRegistries } from "../../../../../utils/extent/Visua
  * Leaves whose group transform is an exact affine map (straight polys and
  * axis-aligned frames — see classifyChildRelativeRotation) are folded once into
  * extents in the start group's rotation-aligned local space; the remaining
- * leaves (connectors, oblique frames and curved polys) are listed for per-frame
+ * leaves (connectors, oblique frames, frames of a type never resized, whose
+ * size the scale leaves as it was, and curved polys) are listed for per-frame
  * re-collection. A curved poly's extent is measured from its outline flattened
  * afresh as it is scaled (readPolyBoundsPoints), whose points are not the
  * start outline's mapped, so folding it once would leave the frame off the one
  * calcMultiSelectGroupBounds draws.
  *
  * Dispatch order mirrors collectObjectPoints (connector before isPoly,
- * group before isTransformedFrame).
+ * group before readTransformedFrame).
  */
 export function createMultiSelectResizeBoundsCache(
 	selectedIds: readonly string[],
@@ -84,14 +89,16 @@ export function createMultiSelectResizeBoundsCache(
 			return;
 		}
 
-		if (isTransformedFrame(obj)) {
+		const frame = readTransformedFrame(obj);
+		if (frame) {
 			if (
-				classifyChildRelativeRotation(obj.rotation, startGroup.rotation) ===
-				"oblique"
+				(obj.features !== undefined && isUnresizableFrame(obj.features)) ||
+				classifyChildRelativeRotation(frame.rotation, startGroup.rotation) ===
+					"oblique"
 			) {
 				nonAffineLeafIds.push(obj.id);
 			} else {
-				for (const corner of calcFrameCornerPoints(obj)) {
+				for (const corner of calcFrameCornerPoints(frame)) {
 					foldPointIntoExtents(corner.x, corner.y);
 				}
 			}

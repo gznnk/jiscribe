@@ -15,6 +15,7 @@ import type { ObjectType, TextSlotStyle, TextType } from "@jiscribe/doc";
 import type { Dimensions } from "@jiscribe/geometry";
 
 import type { CanvasRegistries } from "./CanvasRegistries";
+import { offersAutoHeightSwitch } from "./offersAutoHeightSwitch";
 import { defineObject } from "../../plugin/ObjectTypeDefinition";
 import type {
 	AnyObjectTypeDefinition,
@@ -159,9 +160,10 @@ const TEXT_BLOCK_TRANSFORM_HANDLES: ObjectTransformHandles = {
 };
 
 /**
- * The handles a polygon or polyline puts on its frame: the rotation knob alone.
- * Its vertex handles reshape it, and the knob turns the vertices, so a resize
- * handle would only sit on top of them.
+ * The handles a polygon or polyline puts on its frame: no resize handle, leaving
+ * the rotation knob (drawn as readAllowedSelectionTransforms allows) alone. Its
+ * vertex handles reshape it, and the knob turns the vertices, so a resize handle
+ * would only sit on top of them.
  */
 const POLY_TRANSFORM_HANDLES: ObjectTransformHandles = {
 	resize: false,
@@ -678,7 +680,7 @@ export const applyObjectDefinition = (
 		...definition.styleEntries,
 	});
 	const mayLeaveHeightOut = supportsAutoHeight(definition);
-	if (mayLeaveHeightOut) {
+	if (offersAutoHeightSwitch(definition)) {
 		registries.objectAutoHeight.register(type);
 	}
 	if (definition.layoutContainer) {

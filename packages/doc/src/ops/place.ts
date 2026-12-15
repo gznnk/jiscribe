@@ -19,6 +19,7 @@ import {
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import { GroupFeatures } from "../model/objects/primitives/GroupDoc";
+import { isUnresizableFrame } from "../model/objects/types/TransformFeatures";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
 import { roundDocSize } from "../rules/rounding/roundDocNumbers";
 import { supportsAutoHeight } from "../rules/text/block/supportsAutoHeight";
@@ -199,8 +200,10 @@ const planResize = (
 	definitions: DocDefinitions,
 ): ResizePlan => {
 	const definition = definitions.get(object.type);
+	// A type declaring no resize falls through to be refused, block text or not.
 	if (
 		definition?.features.geometry === "point" &&
+		!isUnresizableFrame(definition.features) &&
 		isBlockLayoutText(definition, object.textLayout)
 	) {
 		return planBlockTextResize(object, params);
@@ -256,16 +259,17 @@ const applyResize = (plan: ResizePlan, definitions: DocDefinitions): void => {
  * Geometry alone is scaled: stroke width and font size are styling and are left as they
  * are. A group scales its children, so their gaps scale with the box. A block text
  * (isBlockLayoutText) has the width it wraps in rewritten and nothing else, its height
- * following its content.
+ * following its content. A frame type declaring no `resize` inside a group keeps its
+ * size and has its centre moved (scaleObject).
  *
  * @param doc - Mutated in place
  * @param id - Id of the object to resize; must exist in the root tree
  * @param params - Target size; an omitted axis keeps its current extent. Both must be
  *   greater than 0
- * @param definitions - Type table `features.geometry` is read from
+ * @param definitions - Type table `features.geometry` and `features.transform` are read from
  * @throws {@link DocOperationError} when the id is missing, names a connector or another
- *   object with no size of its own to set — a `geometry: "point"` shape measured from its
- *   content — has a zero extent on an axis being resized, or when a requested extent is
+ *   object with no size of its own to set — a frame type declaring no `resize`, a
+ *   `geometry: "point"` shape measured from its content — has a zero extent on an axis being resized, or when a requested extent is
  *   not greater than 0; for a block text, when a height is given
  */
 export const resizeObject = (
@@ -335,7 +339,8 @@ export type ResizeObjectEntry = { id: string } & ResizeObjectParams;
  * @throws {@link DocOperationError} before touching the doc: naming every repeated id; for
  *   a missing id, naming every missing one at once; naming every object given together with
  *   a group holding it, and that group; for a size failure — a connector or
- *   other object with no size of its own to set, a zero extent on an axis being resized, a
+ *   other object with no size of its own to set (a frame type declaring no `resize`, a
+ *   point shape), a zero extent on an axis being resized, a
  *   requested extent not greater than 0, a height for a block text — identified as
  *   `entries[i] (id)`. One such entry rejects the whole batch
  */
@@ -417,6 +422,10 @@ const requireAutoHeightType = (
  * a shape labelled outside its outline, one whose bands size themselves, and one
  * storing no height have nothing to derive from — and naming another is an error
  * rather than a skip, since the caller asked for a mode the shape cannot be in.
+ * A type declaring no `resize` keeps the size it has, so a change to its height
+ * is refused the way a stated size is (requireResizableObject): `"fixed"` always,
+ * `"auto"` when the shape holds a height to drop. `"auto"` on one already
+ * following its text writes nothing and passes.
  *
  * @param doc - Mutated in place
  * @param ids - Ids to switch; all must exist in the root tree, and repeats are harmless (the second pass writes what the first did)
@@ -424,7 +433,8 @@ const requireAutoHeightType = (
  * @param definitions - Type table `features` and `textRegion` are read from
  * @throws {@link DocOperationError} before touching the doc: for a missing id, naming every
  *   missing one at once; for a `"fixed"` height not greater than 0; and for a type that
- *   cannot size itself from its text, identified as `ids[i] (id)`
+ *   cannot size itself from its text or, as above, declares no `resize`, identified as
+ *   `ids[i] (id)`
  */
 export const setHeightMode = (
 	doc: CanvasDoc,
@@ -442,6 +452,11 @@ export const setHeightMode = (
 	locations.forEach(({ object }, index) => {
 		try {
 			requireAutoHeightType(object, definitions);
+			// "auto" on a shape holding no height writes nothing, so only a change to
+			// the height a type never resized keeps is refused.
+			if (params.mode === "fixed" || object.height !== undefined) {
+				requireResizableObject(object, definitions);
+			}
 		} catch (error) {
 			throw batchItemError("ids", index, object.id, error);
 		}

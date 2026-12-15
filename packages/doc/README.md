@@ -135,7 +135,7 @@ classDiagram
     class ObjectFeatures {
         +type: ObjectType
         +geometry: GeometryType
-        +transform: boolean
+        +transform: boolean | object
         +stroke: boolean
         +fill: boolean
     }
@@ -267,7 +267,7 @@ so there is no hook.
 
 To add a new object type:
 
-1. Define `ObjectFeatures`, enabling the required features (including the `type` field).
+1. Define `ObjectFeatures`, enabling the required features (including the `type` field). `transform` is declared per flag: `{ resize: true }` lets the frame's size be changed, `{ turnAndFlip: true }` gives the type `rotation` / `flipX` / `flipY`, `{ aspectLock: true }` gives it `lockAspectRatio` (and needs `resize`), and `true` gives all three. Leave a flag out for a frame that is never resized, never turns or keeps no aspect lock (the table declares `{ resize: true }` alone; omitting `transform` makes a frame that is only moved).
 2. Declare a brand with a `unique symbol`.
 3. Generate the type using `CreateObjectType`.
 

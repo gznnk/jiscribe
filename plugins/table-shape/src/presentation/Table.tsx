@@ -18,9 +18,9 @@ import type { TableState } from "../state/TableState";
  * `width` / `height`, so the grid is drawn whole even on the render before the
  * content resizer has written the derived size back (see calcTableFrameSize).
  *
- * The transform is the only thing a move or a rotation changes here: the grid
- * receives the cached layout and the cells, both of which such a drag keeps,
- * and so is not drawn again for it.
+ * The transform is the only thing a move changes here: the grid receives the
+ * cached layout and the cells, both of which a move drag keeps, and so is not
+ * drawn again for it.
  */
 export const Table = createFrameObject<TableState>((state, shape) => {
 	const {

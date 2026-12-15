@@ -1,10 +1,6 @@
-import { isPoly } from "@jiscribe/doc";
-import {
-	calcFrameKeyPoints,
-	calcPolyKeyPoints,
-	isTransformedFrame,
-} from "@jiscribe/geometry";
-import type { FrameKeyPoints, TransformedFrame } from "@jiscribe/geometry";
+import { isPoly, readTransformedFrame } from "@jiscribe/doc";
+import { calcFrameKeyPoints, calcPolyKeyPoints } from "@jiscribe/geometry";
+import type { FrameKeyPoints } from "@jiscribe/geometry";
 
 import { calcSnapCandidates } from "./calcSnapCandidates";
 import { readPolyBoundsPoints } from "../../../../../states/utils/readPolyBoundsPoints";
@@ -53,8 +49,9 @@ export const resolveSnapCandidates = (
 		} else {
 			// Cache miss: recompute
 			let computed: FrameKeyPoints | undefined;
-			if (isTransformedFrame(obj)) {
-				computed = calcFrameKeyPoints(obj as TransformedFrame);
+			const frame = readTransformedFrame(obj);
+			if (frame) {
+				computed = calcFrameKeyPoints(frame);
 			} else if (isPoly(obj) && obj.type !== "connector") {
 				const kp = calcPolyKeyPoints(readPolyBoundsPoints(obj));
 				if (kp) {

@@ -6,8 +6,9 @@ import type { StyleEntry } from "../StyleEntry";
 
 /**
  * The flag as the objects that may carry one hold it. Absent from the shared
- * `ObjectState`, every type declaring `features.transform` carrying it instead
- * (TransformState), so it is read off the object rather than through its type.
+ * `ObjectState`, every type declaring `aspectLock` (ObjectFeatures.transform)
+ * carrying it instead (AspectLockState), so it is read off the object rather
+ * than through its type.
  */
 const lockOf = (object: ObjectState): unknown =>
 	(object as unknown as { lockAspectRatio?: unknown }).lockAspectRatio;

@@ -1,5 +1,5 @@
-import { calcFrameKeyPoints, isTransformedFrame } from "@jiscribe/geometry";
-import type { TransformedFrame } from "@jiscribe/geometry";
+import { readTransformedFrame } from "@jiscribe/doc";
+import { calcFrameKeyPoints } from "@jiscribe/geometry";
 
 import type { CanvasGestureHandling } from "../../CanvasGestureHandling";
 import type {
@@ -12,6 +12,7 @@ import { buildObjectBBoxes } from "../../utils/extent/buildObjectBBoxes";
 import type { Gesture } from "../recognizer/GestureRecognizerTypes";
 import { resolveSnapCandidates } from "./utils/snap/resolveSnapCandidates";
 import { ZOOM } from "../../utils/camera/zoom";
+import { readAllowedSelectionTransforms } from "../../utils/readAllowedSelectionTransforms";
 import { buildSelectedIdsWithDescendants } from "../../utils/tree/buildSelectedIdsWithDescendants";
 import { createInertDrag } from "../../utils/uiState/createInertDrag";
 import { isPanKeyPan } from "../../utils/uiState/panKeyState";
@@ -128,10 +129,12 @@ export const handleGesture = (
 			resolveSnapCandidates(state);
 
 		// keyPoints for multiSelectGroup (recomputed every time since it depends on selection state)
-		if (state.multiSelectGroup && isTransformedFrame(state.multiSelectGroup)) {
-			keyPoints[state.multiSelectGroup.id] = calcFrameKeyPoints(
-				state.multiSelectGroup as TransformedFrame,
-			);
+		const multiSelectFrame = state.multiSelectGroup
+			? readTransformedFrame(state.multiSelectGroup)
+			: null;
+		if (state.multiSelectGroup && multiSelectFrame) {
+			keyPoints[state.multiSelectGroup.id] =
+				calcFrameKeyPoints(multiSelectFrame);
 		}
 
 		// Precompute the ID set of selected objects plus all descendants (to avoid recomputing on every drag event)
@@ -139,6 +142,11 @@ export const handleGesture = (
 		const selectedIdsWithDescendants = buildSelectedIdsWithDescendants(
 			state.selection.objectIds,
 			state.objects,
+		);
+
+		const allowedSelectionTransforms = readAllowedSelectionTransforms(
+			state.objects,
+			state.selection.objectIds,
 		);
 
 		// Flatten keyPoints into per-object root-level bboxes (groups = union of children),
@@ -152,6 +160,7 @@ export const handleGesture = (
 			snapCandidates,
 			selectedIds: state.selection.objectIds,
 			selectedIdsWithDescendants,
+			allowedSelectionTransforms,
 			multiSelectGroup: state.multiSelectGroup,
 			viewport: state.viewport,
 		};

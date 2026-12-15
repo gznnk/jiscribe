@@ -46,6 +46,20 @@ export type { MetaDoc } from "./model/objects/base/MetaDoc";
 export type { OpaqueObjectDoc } from "./model/objects/base/OpaqueObjectDoc";
 export type { ObjectType } from "./model/objects/types/ObjectType";
 export type { ObjectFeatures } from "./model/objects/types/ObjectFeatures";
+// The one reading of ObjectFeatures.transform (three flags: resize, turnAndFlip,
+// aspectLock), the TransformDoc field names they carry, and the per-type checks of a
+// frame never resized (kept its size in a group resize) and never turned (a
+// selection and a group holding one are refused a turn).
+export type { TransformFeatures } from "./model/objects/types/TransformFeatures";
+// A value that may be a frame (a canvas state, a connector end's owner), read as the
+// TransformedFrame geometry is computed with: unturned for a type without turnAndFlip.
+export { readTransformedFrame } from "./rules/geometry/readTransformedFrame";
+export {
+	collectTransformKeys,
+	isUnresizableFrame,
+	isUnturnableFrame,
+	readTransformFeatures,
+} from "./model/objects/types/TransformFeatures";
 // What a walk over a document's object tree descends into: the children of an object
 // whose type declares them (ObjectFeatures.children), never an opaque object's.
 export { readChildren } from "./rules/tree/readChildren";
@@ -509,6 +523,7 @@ export type { ArrowExtent } from "./rules/arrow/arrowHeadDimensions";
 // ---------------------------------------------------------------------------
 export { calcEllipseTextRegion } from "./definitions/builtin/ellipse/calcEllipseTextRegion";
 export { checkPluginObjectDefinition } from "./definitions/checkPluginObjectDefinition";
+export { checkTransformFeature } from "./definitions/checkTransformFeature";
 export { resolveDocDefinitions } from "./definitions/resolveDocDefinitions";
 export type { ArrowStyleDoc } from "./model/objects/base/ArrowStyleDoc";
 export { DEFAULT_ARROW } from "./model/objects/base/ArrowStyleDoc";
@@ -584,6 +599,7 @@ export {
 export type { GeometryType } from "./model/objects/types/GeometryType";
 export {
 	GEOMETRY_SIZE_MIN,
+	isFrameGeometry,
 	isPointsGeometry,
 } from "./model/objects/types/GeometryType";
 export { ObjectTypes } from "./model/objects/types/ObjectType";

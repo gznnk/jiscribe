@@ -1,9 +1,8 @@
 import type { Poly } from "@jiscribe/doc";
-import { isPoly } from "@jiscribe/doc";
+import { isPoly, readTransformedFrame } from "@jiscribe/doc";
 import type { TransformedFrame } from "@jiscribe/geometry";
 import {
 	calcVectorAngleRad,
-	isTransformedFrame,
 	normalizeAngleDeg,
 	radiansToDegrees,
 	roundToDecimal,
@@ -31,7 +30,9 @@ const snapAngleToStepDeg = (degrees: number): number =>
 	Math.round(degrees / ROTATION_SNAP_STEP_DEG) * ROTATION_SNAP_STEP_DEG;
 
 /**
- * Handles dragging on the rotation anchor (rotation handle).
+ * Handles dragging on the rotation anchor (rotation handle). A selection that may
+ * not be turned (the snapshot's `allowedSelectionTransforms`) is left as it is, the knob being absent
+ * for it and a drag reaching here anyway changing nothing.
  *
  * A single polygon or polyline stores no angle: its frame is drawn at
  * `selectionPolyRotation` (readPolyFrame), which the drag writes as the frame's
@@ -45,7 +46,10 @@ export function handleRotationDrag(
 	registries: ICanvasRegistries,
 ): CanvasControllerState {
 	const dragStartSnapshot = state.drag?.startSnapshot;
-	if (!dragStartSnapshot) {
+	if (
+		!dragStartSnapshot ||
+		!dragStartSnapshot.allowedSelectionTransforms.turnAndFlip
+	) {
 		return state;
 	}
 
@@ -59,15 +63,18 @@ export function handleRotationDrag(
 	if (isMultiSelect) {
 		// For multi-selection, use multiSelectGroup
 		const multiSelectGroup = dragStartSnapshot.multiSelectGroup;
-		if (multiSelectGroup && isTransformedFrame(multiSelectGroup)) {
-			startFrame = multiSelectGroup;
-		}
+		startFrame = multiSelectGroup
+			? readTransformedFrame(multiSelectGroup)
+			: null;
 	} else if (state.selection.objectIds.length === 1) {
 		// For single selection
 		selectedId = state.selection.objectIds[0];
 		const startObject = dragStartSnapshot.objects[selectedId];
-		if (startObject && isTransformedFrame(startObject)) {
-			startFrame = startObject;
+		const startObjectFrame = startObject
+			? readTransformedFrame(startObject)
+			: null;
+		if (startObjectFrame) {
+			startFrame = startObjectFrame;
 		} else if (
 			startObject &&
 			isPoly(startObject) &&

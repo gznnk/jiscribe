@@ -1,11 +1,11 @@
 import {
 	isPoly,
 	normalizeDocRotation,
+	readTransformedFrame,
 	roundDocCoordinate,
 	roundDocSize,
 } from "@jiscribe/doc";
 import type { TransformedFrame } from "@jiscribe/geometry";
-import { isTransformedFrame } from "@jiscribe/geometry";
 
 import type {
 	CanvasControllerState,
@@ -52,12 +52,14 @@ const readRotationTurn = (
 			? { rotation: group.rotation, startRotation: startGroup.rotation }
 			: null;
 	}
-	const frame = draggedState.objects[selectedIds[0]];
-	const startFrame = startSnapshot.objects[selectedIds[0]];
-	if (isTransformedFrame(frame) && isTransformedFrame(startFrame)) {
+	const object = draggedState.objects[selectedIds[0]];
+	const startObject = startSnapshot.objects[selectedIds[0]];
+	const frame = object ? readTransformedFrame(object) : null;
+	const startFrame = startObject ? readTransformedFrame(startObject) : null;
+	if (frame && startFrame) {
 		return { rotation: frame.rotation, startRotation: startFrame.rotation };
 	}
-	if (!isPoly(frame) || frame.type === "connector") {
+	if (!isPoly(object) || object.type === "connector") {
 		return null;
 	}
 	const readPolyRotation = (
@@ -94,11 +96,13 @@ export const isUnchangedSinceDragStart = (
 		);
 	}
 	return draggedState.selection.objectIds.every((id) => {
-		const frame = draggedState.objects[id];
-		const startFrame = startSnapshot.objects[id];
+		const object = draggedState.objects[id];
+		const startObject = startSnapshot.objects[id];
+		const frame = object ? readTransformedFrame(object) : null;
+		const startFrame = startObject ? readTransformedFrame(startObject) : null;
 		return (
-			isTransformedFrame(frame) &&
-			isTransformedFrame(startFrame) &&
+			frame !== null &&
+			startFrame !== null &&
 			isSameStoredFrame(frame, startFrame)
 		);
 	});

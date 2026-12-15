@@ -4013,11 +4013,11 @@
 					"$ref": "#/$defs/MetaDoc"
 				},
 				"x": {
-					"description": "Left-edge X coordinate of the grid, as it is drawn (rotation and flips applied).",
+					"description": "Left-edge X coordinate of the grid. A table is never turned or flipped, so this is the grid's own top-left.",
 					"type": "number"
 				},
 				"y": {
-					"description": "Top-edge Y coordinate of the grid, as it is drawn (rotation and flips applied).",
+					"description": "Top-edge Y coordinate of the grid. A table is never turned or flipped, so this is the grid's own top-left.",
 					"type": "number"
 				},
 				"columns": {
@@ -4163,18 +4163,6 @@
 				},
 				"fillOpacity": {
 					"$ref": "#/$defs/FillStyle/properties/fillOpacity"
-				},
-				"rotation": {
-					"$ref": "#/$defs/TransformStyle/properties/rotation"
-				},
-				"flipX": {
-					"$ref": "#/$defs/TransformStyle/properties/flipX"
-				},
-				"flipY": {
-					"$ref": "#/$defs/TransformStyle/properties/flipY"
-				},
-				"lockAspectRatio": {
-					"$ref": "#/$defs/TransformStyle/properties/lockAspectRatio"
 				}
 			}
 		},

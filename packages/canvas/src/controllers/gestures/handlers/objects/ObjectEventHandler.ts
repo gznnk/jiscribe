@@ -1,13 +1,9 @@
+import { readTransformedFrame } from "@jiscribe/doc";
 import {
 	calcFrameKeyPoints,
 	calcKeyPointsBoundingBox,
-	isTransformedFrame,
 } from "@jiscribe/geometry";
-import type {
-	FrameKeyPoints,
-	Point,
-	TransformedFrame,
-} from "@jiscribe/geometry";
+import type { FrameKeyPoints, Point } from "@jiscribe/geometry";
 
 import type { ObjectPartKindRegistry } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import {
@@ -30,6 +26,7 @@ import { createMultiSelectGroup } from "../../../selection/readers/createMultiSe
 import { selectTextSlot } from "../../../selection/writers/selectTextSlot";
 import { commitEditIfChanged } from "../../../utils/commitEdit";
 import { moveSelection } from "../../../utils/move/moveSelection";
+import { readAllowedSelectionTransforms } from "../../../utils/readAllowedSelectionTransforms";
 import { buildSelectedIdsWithDescendants } from "../../../utils/tree/buildSelectedIdsWithDescendants";
 import { closeStencilPopups } from "../../../utils/uiState/closeStencilPopups";
 import type {
@@ -351,12 +348,13 @@ function handleObjectDragStart(
 		eventStartMultiSelectGroup = newMultiSelectGroup;
 
 		// Also add the keyPoints of the new multiSelectGroup
-		if (newMultiSelectGroup && isTransformedFrame(newMultiSelectGroup)) {
+		const newMultiSelectFrame = newMultiSelectGroup
+			? readTransformedFrame(newMultiSelectGroup)
+			: null;
+		if (newMultiSelectGroup && newMultiSelectFrame) {
 			keyPoints = {
 				...keyPoints,
-				[newMultiSelectGroup.id]: calcFrameKeyPoints(
-					newMultiSelectGroup as TransformedFrame,
-				),
+				[newMultiSelectGroup.id]: calcFrameKeyPoints(newMultiSelectFrame),
 			};
 		}
 	}
@@ -386,6 +384,10 @@ function handleObjectDragStart(
 				selectedIdsWithDescendants: buildSelectedIdsWithDescendants(
 					selectedIds,
 					startSnapshot.objects,
+				),
+				allowedSelectionTransforms: readAllowedSelectionTransforms(
+					startSnapshot.objects,
+					selectedIds,
 				),
 			},
 		},

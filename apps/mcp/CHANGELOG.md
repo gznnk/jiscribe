@@ -76,6 +76,16 @@ covers that.
 - **A host started only to draw an image counts as no canvas open.** The tools
   that need a viewer and `export_image` answer it as they answer no host at
   all, asking for `open_canvas` first.
+- **A table is never turned or flipped, nor aspect-locked.** `set_rotation`
+  skips a table and names it among the objects left as they were, refuses a
+  group holding one, and `add_objects` ignores a `rotation` given for one; the
+  viewer draws no rotation knob for a selection holding a table. A table's
+  `lockAspectRatio` is dropped on load with a warning, as its `rotation` and
+  flips are.
+- **`list_types` tells what each shape's box allows.** A type stored as a rect,
+  an ellipse or a point carries `transform: { resize, turnAndFlip, aspectLock }`;
+  `resize_objects` refuses a type whose `resize` is false, and a group resized
+  around one moves it and keeps its size.
 
 ### Fixed
 

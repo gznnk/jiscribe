@@ -1,5 +1,7 @@
 import type { ObjectFeatures } from "@jiscribe/doc";
 import {
+	isFrameGeometry,
+	readTransformFeatures,
 	acceptsTextEmphasisStyle,
 	hasLabelFill,
 	textStyleKeysOf,
@@ -18,13 +20,18 @@ import type {
  * ObjectTypeDefinition).
  *
  * The two switches the features cannot answer for are not here: auto height is
- * offered per type by `supportsAutoHeight` and inserted at registration
+ * offered per type by `offersAutoHeightSwitch` and inserted at registration
  * (applyObjectDefinition), and the text-layout switch belongs to the `text` type
  * alone, which declares it. Neither has a counterpart in the ObjectMenu.
  *
  * @param features - The type's declaration; `transform`, `geometry`, `fill`, `stroke`, `radius`, `arrow` and `text` are read
  * @returns The sections in display order, each labelled with the English wording
- *   its message key carries; the text section leaves the format row out for a
+ *   its message key carries; the layout section, offered for every frame type
+ *   (geometry `"rect"`, `"ellipse"`, `"point"`) and for any type declaring `resize`
+ *   or `turnAndFlip`, holds the position row, the size row for a type declaring
+ *   `resize` that is not a point, the rotation row for one declaring `turnAndFlip`
+ *   and the aspect-lock row for one declaring `aspectLock` that is not a point; the
+ *   text section leaves the format row out for a
  *   type accepting no emphasis field ({@link acceptsTextEmphasisStyle}) and an
  *   alignment row out for a type whose text takes no such field
  *   ({@link textStyleKeysOf}), and a `text: "label"` type (hasLabelFill) gets its
@@ -35,19 +42,20 @@ export const createDefaultPropertyPanel = (
 ): PropertyPanelSection[] => {
 	const sections: PropertyPanelSection[] = [];
 
-	if (features.transform) {
-		// A point's box is measured from its content and offers no resize, so
-		// neither a stated size nor the aspect-ratio lock would govern anything;
-		// it still sits and turns somewhere.
-		const items: PropertyPanelItem[] =
-			features.geometry === "point"
-				? [{ type: "position" }, { type: "rotation" }]
-				: [
-						{ type: "position" },
-						{ type: "size" },
-						{ type: "rotation" },
-						{ type: "lockAspectRatio" },
-					];
+	const { resize, turnAndFlip, aspectLock } = readTransformFeatures(features);
+	if (resize || turnAndFlip || isFrameGeometry(features.geometry)) {
+		// A point's box is measured from its content, so neither a stated size nor
+		// the aspect-ratio lock would govern anything, whatever it declares; it
+		// still sits and turns somewhere.
+		const isResizable = resize && features.geometry !== "point";
+		const items: PropertyPanelItem[] = [
+			{ type: "position" },
+			...(isResizable ? [{ type: "size" } as const] : []),
+			...(turnAndFlip ? [{ type: "rotation" } as const] : []),
+			...(isResizable && aspectLock
+				? [{ type: "lockAspectRatio" } as const]
+				: []),
+		];
 		sections.push({ ...PROPERTY_PANEL_SECTIONS.layout, items });
 	}
 	if (features.fill) {

@@ -4,6 +4,7 @@ import {
 	ARROW_SCALE_MAX,
 	ARROW_SCALE_MIN,
 	AUTO_COLOR,
+	collectTransformKeys,
 	DEFAULT_ARROW_SCALE,
 	DEFAULT_FILL,
 	DEFAULT_FILL_OPACITY,
@@ -21,7 +22,7 @@ import {
 	TEXT_EMPHASIS_STYLE_KEYS,
 	TEXT_SLOT_STYLE_KEYS,
 	textStyleKeysOf,
-	TRANSFORM_STYLE_KEYS,
+	readTransformFeatures,
 	type ObjectDocDefinition,
 } from "@jiscribe/doc";
 import { AWS_GROUP_KINDS } from "@jiscribe/plugin-aws-shapes/doc";
@@ -239,19 +240,23 @@ const STYLE_PROP_SOURCES: ReadonlyArray<{
 		props: (features) => ["text", ...textStyleKeysOf(features.text)],
 	},
 	{
+		// Per flag the type declares: the rotation and the flips for `turnAndFlip`,
+		// the aspect lock for `aspectLock`.
 		feature: "transform",
 		styleDef: "TransformStyle",
-		props: () => TRANSFORM_STYLE_KEYS,
+		props: (features) => collectTransformKeys(features),
 	},
 ];
 
 /**
  * What the BoxShapeDoc variants are assembled for: a `"body"` text, whose styling
- * is the whole slot set (TEXT_SLOT_STYLE_KEYS).
+ * is the whole slot set (TEXT_SLOT_STYLE_KEYS), and a frame resized, turned and flipped,
+ * which carries the whole transform group.
  */
 const BOX_SHAPE_FEATURES: ObjectDocDefinition["features"] = {
 	type: "box",
 	geometry: "rect",
+	transform: true,
 	text: "body",
 };
 
@@ -581,10 +586,16 @@ function isBoxShapeCompatible(
 ): boolean {
 	// An `"innerLabel"` caption has no shared $def to extend: BoxShapeDoc gives it a
 	// `verticalAlign` and LabelBoxShapeDoc a `labelFill`, neither of which it takes.
+	// Nor has a type declaring fewer than all three transform flags: BoxShapeDoc
+	// carries the rotation, the flips and the aspect lock alike, and is resized.
+	const { resize, turnAndFlip, aspectLock } = readTransformFeatures(features);
 	if (
 		features.geometry !== "rect" ||
 		features.radius ||
-		features.text === "innerLabel"
+		features.text === "innerLabel" ||
+		!resize ||
+		!turnAndFlip ||
+		!aspectLock
 	) {
 		return false;
 	}

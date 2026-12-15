@@ -10,7 +10,6 @@ import {
 	readTableBoundaryDragMode,
 } from "./tableBoundaryAction";
 import type { TableState } from "../../state/TableState";
-import { calcTableLocalDragDelta } from "../shared/calcTableLocalDragDelta";
 
 /**
  * Handles a drag on the boundary between two columns: the column on its left
@@ -47,7 +46,7 @@ export const handleTableColumnBoundary = (
 	const columns = calcTableColumnBoundaryDrag(
 		startTable.columns,
 		boundaryIndex,
-		calcTableLocalDragDelta(startTable, event).x,
+		event.delta.x,
 		readTableBoundaryDragMode(event.mods),
 	);
 	return columns === null ? null : { object: { ...startTable, columns } };

@@ -10,7 +10,6 @@ import {
 	readTableBoundaryDragMode,
 } from "./tableBoundaryAction";
 import type { TableState } from "../../state/TableState";
-import { calcTableLocalDragDelta } from "../shared/calcTableLocalDragDelta";
 
 /**
  * Handles a drag on the boundary between two rows: the row above resizes alone
@@ -45,7 +44,7 @@ export const handleTableRowBoundary = (
 	const rows = calcTableRowBoundaryDrag(
 		startTable,
 		boundaryIndex,
-		calcTableLocalDragDelta(startTable, event).y,
+		event.delta.y,
 		readTableBoundaryDragMode(event.mods),
 	);
 	return rows === null ? null : { object: { ...startTable, rows } };

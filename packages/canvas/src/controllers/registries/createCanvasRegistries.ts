@@ -1,5 +1,6 @@
 import {
 	checkPluginObjectDefinition,
+	checkTransformFeature,
 	createObjectFactoryRegistry,
 	createObjectShapeStyleDefaultsRegistry,
 	createObjectTextStyleDefaultsRegistry,
@@ -53,7 +54,8 @@ import { createStencilRegistry } from "../ui/objects/StencilRegistry";
  *   5. apply `config.plugins` in declared order. A plugin object type or command
  *      id that collides with a built-in or an earlier plugin throws (see
  *      `CanvasPlugin`), and so does a plugin object type declaring what only a
- *      built-in may (`checkPluginObjectDefinition`).
+ *      built-in may (`checkPluginObjectDefinition`) or declaring an aspect lock
+ *      without a resize (`checkTransformFeature`).
  *
  * Passing no `config` reproduces the full set.
  */
@@ -125,6 +127,7 @@ export const createCanvasRegistries = (
 				);
 			}
 			checkPluginObjectDefinition(type, definition);
+			checkTransformFeature(type, definition);
 			applyObjectDefinition(registries, type, definition);
 			typeOrigins.set(type, `plugin "${plugin.id}"`);
 		}
