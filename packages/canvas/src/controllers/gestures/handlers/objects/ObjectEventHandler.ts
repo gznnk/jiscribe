@@ -40,6 +40,7 @@ import { claimDrag } from "../../utils/claimDrag";
 import { calcLockedAxis, ORIGIN_SNAP_PX } from "../utils/axisLock";
 import { commitTextEditUnlessTouchPress } from "../utils/commitTextEditUnlessTouchPress";
 import { determineClickSelection } from "../utils/determineClickSelection";
+import { duplicateSelectionOnAltDrag } from "../utils/duplicateSelectionOnAltDrag";
 import { getAncestors } from "../utils/getAncestors";
 import { isPerTargetInteraction } from "../utils/isPerTargetInteraction";
 import { selectObjectByClick } from "../utils/selectObjectByClick";
@@ -299,7 +300,8 @@ function handleObjectDrag(
 }
 
 /**
- * Handles selection at the start of a drag.
+ * Handles selection at the start of a drag, and with Alt held, swaps the
+ * selection for copies of it (duplicateSelectionOnAltDrag).
  */
 function handleObjectDragStart(
 	canvasState: CanvasControllerState,
@@ -391,8 +393,13 @@ function handleObjectDragStart(
 		},
 	);
 
-	// Run the drag handling
-	return handleObjectDrag(nextState, event, registries);
+	// Run the drag handling, on copies of the selection when Alt is held. After
+	// claimDrag, whose snapshot fields would otherwise overwrite the copies'.
+	return handleObjectDrag(
+		duplicateSelectionOnAltDrag(nextState, event, registries),
+		event,
+		registries,
+	);
 }
 
 /**
@@ -414,7 +421,8 @@ function handleObjectDragEnd(
  * Shape-agnostic, since each shape's handling is resolved dynamically via the registry.
  *
  * Note: the drag's start snapshot is frozen by handleGesture(); this handler only
- * patches it at dragStart (the committed text edit, the finalized selection).
+ * patches it at dragStart (the committed text edit, the finalized selection, the
+ * copies an Alt drag moves).
  */
 export const ObjectEventHandler: GestureHandler = {
 	supports(event: CanvasEvent): boolean {
