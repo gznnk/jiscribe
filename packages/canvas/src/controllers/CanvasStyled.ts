@@ -13,6 +13,12 @@ type CanvasRootProps = {
 
 type ViewportProps = {
 	cursor?: string;
+	/**
+	 * Whether everything in the viewport a press would pan from shows `grab`
+	 * over its own cursor: all but a menu and an element carrying any
+	 * `data-gesture` token (a text edit surface included), which keep theirs.
+	 */
+	isGrabCursorForced: boolean;
 };
 
 /**
@@ -140,6 +146,20 @@ export const Viewport = styled.div<ViewportProps>`
 	min-width: 0;
 	overflow: hidden;
 	${(props) => props.cursor && `cursor: ${props.cursor};`}
+
+	/* Important, as for the drag cursor in CanvasRoot. The outermost menu or
+	   data-gesture element would pass the grab around it on to whatever inside it
+	   names no cursor, so it is put back to auto, below any cursor it names
+	   itself (:where adds no specificity). */
+	${(props) =>
+		props.isGrabCursorForced
+			? `& *:not([data-kind="menu"], [data-kind="menu"] *, [data-gesture], [data-gesture] *) {
+		cursor: grab !important;
+	}
+	:where(&) :where([data-kind="menu"], [data-gesture]):not(:where([data-kind="menu"], [data-gesture]) *) {
+		cursor: auto;
+	}`
+			: ""}
 `;
 
 /**

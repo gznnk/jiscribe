@@ -299,6 +299,25 @@ export const createCanvasReducer =
 				return recordHistoryIfNeeded(settledState, state);
 			}
 
+			case "SET_PAN_KEY_HELD": {
+				if (action.isHeld === state.isPanKeyHeld) {
+					return state;
+				}
+				// Raised mid-drag it would turn the rest of that drag into a pan
+				// (isPanKeyPan); under a modal nothing on the canvas is pressed.
+				if (
+					action.isHeld &&
+					(state.drag !== null || state.activeModal !== null)
+				) {
+					return state;
+				}
+				// The rubber band of an open path promises a vertex on the next click,
+				// which a Space pan takes; a hover brings it back once Space is let go.
+				return action.isHeld
+					? { ...state, isPanKeyHeld: true, pathPreview: null }
+					: { ...state, isPanKeyHeld: false };
+			}
+
 			case "STYLE_INTENT": {
 				// Style writes take two paths.
 				// (1) This case: dispatched from usePropertyUpdaters' handleStyleIntent via React

@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import type { CanvasControllerState } from "../CanvasTypes";
 import type { CanvasAction } from "../reducer/CanvasActions";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
+import { isEditableFieldTarget } from "./utils/isEditableFieldTarget";
 import { isPreviewing } from "../utils/uiState/previewState";
 
 export type UseKeyboardShortcutsParams = {
@@ -68,16 +69,8 @@ export const useKeyboardShortcuts = ({
 		}
 
 		const handleKeyDown = (event: KeyboardEvent) => {
-			// Disabled while focus is in a field the keystroke belongs to: the form
-			// elements, and the editable surface a shape's text is edited on — which
-			// is a div, so it is recognized by being editable rather than by its tag
-			// (isContentEditable is true inside the editable host as well).
-			if (
-				event.target instanceof HTMLInputElement ||
-				event.target instanceof HTMLTextAreaElement ||
-				event.target instanceof HTMLSelectElement ||
-				(event.target instanceof HTMLElement && event.target.isContentEditable)
-			) {
+			// Disabled while focus is in a field the keystroke belongs to.
+			if (isEditableFieldTarget(event.target)) {
 				return;
 			}
 

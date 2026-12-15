@@ -82,7 +82,7 @@ test.describe("cursor held through a drag", () => {
 		});
 	});
 
-	test("a shape body shows grabbing while it moves and grab again once dropped", async ({
+	test("a shape body shows the plain arrow, held while it moves", async ({
 		canvas,
 		page,
 	}) => {
@@ -91,10 +91,12 @@ test.describe("cursor held through a drag", () => {
 		const body = await centerOf(page, `[data-kind="object"][data-id="${id}"]`);
 		const moved = { x: body.x + 50, y: body.y + 30 };
 
+		// Named by nothing, so `auto`; held as `default` (resolveDragCursor).
+		expect(await cursorAt(page, body)).toBe("auto");
 		await holdDrag(page, body, moved, async () => {
-			await expect.poll(() => cursorAt(page, moved)).toBe("grabbing");
+			await expect.poll(() => cursorAt(page, moved)).toBe("default");
 		});
-		await expect.poll(() => cursorAt(page, moved)).toBe("grab");
+		await expect.poll(() => cursorAt(page, moved)).toBe("auto");
 	});
 
 	test("a middle-button pan shows grabbing, over shapes too", async ({
@@ -122,7 +124,7 @@ test.describe("cursor held through a drag", () => {
 });
 
 test.describe("connector label cursor", () => {
-	test("a connector's label shows grab, and grabbing while it is dragged", async ({
+	test("a connector's label shows the plain arrow, held while it is dragged", async ({
 		canvas,
 		page,
 	}) => {
@@ -137,17 +139,17 @@ test.describe("connector label cursor", () => {
 		}, LABELED_CONNECTOR_DOC);
 
 		const label = await centerOf(page, '[data-kind="connector"] div');
-		expect(await cursorAt(page, label)).toBe("grab");
+		expect(await cursorAt(page, label)).toBe("auto");
 
 		const dragged = { x: label.x + 30, y: label.y + 40 };
 		await holdDrag(page, label, dragged, async () => {
-			await expect.poll(() => cursorAt(page, dragged)).toBe("grabbing");
+			await expect.poll(() => cursorAt(page, dragged)).toBe("default");
 		});
 	});
 });
 
 test.describe("arrowhead cursor", () => {
-	test("a connector's arrowhead shows the line's pointer and a polyline's the shape's grab", async ({
+	test("a connector's arrowhead shows the line's pointer and a polyline's the shape's plain arrow", async ({
 		canvas,
 		page,
 	}) => {
@@ -172,7 +174,7 @@ test.describe("arrowhead cursor", () => {
 			"pointer",
 		);
 		expect(await ownCursor('polygon[data-kind="object"][data-id="p"]')).toBe(
-			"grab",
+			"auto",
 		);
 	});
 });

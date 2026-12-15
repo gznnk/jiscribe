@@ -6,7 +6,6 @@ export const StadiumElement = styled.rect<StrokePaintProps & FillPaintProps>`
 	${strokePaint}
 	${fillPaint}
 	pointer-events: auto;
-	cursor: grab;
 
 	&:focus {
 		outline: none;

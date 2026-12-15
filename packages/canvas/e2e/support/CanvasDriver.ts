@@ -957,9 +957,10 @@ export class CanvasDriver {
 	}
 
 	/**
-	 * Whether a shape is armed to be drawn, read off the canvas cursor (crosshair while armed,
-	 * grab otherwise). It is the canvas that is watched rather than the button that armed it,
-	 * because a stencil item can unmount on the pointerup that picks it.
+	 * Whether a shape is armed to be drawn, read off the canvas cursor (crosshair while armed).
+	 * False while Space is held, whose grab outranks the crosshair. It is the canvas that is
+	 * watched rather than the button that armed it, because a stencil item can unmount on the
+	 * pointerup that picks it.
 	 */
 	async isDrawingMode(): Promise<boolean> {
 		const cursor = await this.page

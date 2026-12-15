@@ -3,8 +3,8 @@ import { roundToDecimal } from "@jiscribe/geometry";
 
 import { calcPannedViewport } from "./utils/calcPannedViewport";
 import { collectIdsInArea } from "./utils/collectIdsInArea";
+import { handlePanOnlyGesture } from "./utils/handlePanOnlyGesture";
 import { handlePathDrawGesture } from "./utils/handlePathDrawGesture";
-import { handlePreviewGesture } from "./utils/handlePreviewGesture";
 import { lockAndSnapDrawPoint } from "./utils/lockAndSnapDrawPoint";
 import { selectContextMenuTarget } from "./utils/selectContextMenuTarget";
 import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
@@ -19,6 +19,7 @@ import {
 import { EMPTY_SELECTION } from "../../../utils/uiState/emptySelection";
 import { isDrawingPath } from "../../../utils/uiState/isDrawingPath";
 import { NORMAL_MODE } from "../../../utils/uiState/normalMode";
+import { isPanKeyPan } from "../../../utils/uiState/panKeyState";
 import { isPreviewing } from "../../../utils/uiState/previewState";
 import type { GestureHandler } from "../../registry/GestureHandlerTypes";
 import { claimDrag } from "../../utils/claimDrag";
@@ -35,9 +36,10 @@ import { writeDragFeedback } from "../utils/writeDragFeedback";
  * context menu — selecting the shape it landed on first, so the menu acts on
  * what was pointed at (selectContextMenuTarget). On touch, a one-finger
  * background drag pans as well (area selection stays mouse-only for now). In
- * preview a drag with any button pans and nothing else is done
- * (handlePreviewGesture). Placing a polyline's or polygon's vertices one click
- * at a time, hovers included, is handlePathDrawGesture's.
+ * preview a drag with any button pans and nothing else is done, and so does a
+ * primary-button press while Space is held (handlePanOnlyGesture). Placing a
+ * polyline's or polygon's vertices one click at a time, hovers included, is
+ * handlePathDrawGesture's.
  */
 export const CanvasEventHandler: GestureHandler = {
 	supports(event): boolean {
@@ -116,9 +118,11 @@ export const CanvasEventHandler: GestureHandler = {
 			};
 		}
 
-		// Preview takes every other event: only a pan or a zoom happens there.
-		if (isPreviewing(state)) {
-			return handlePreviewGesture(state, event);
+		// Preview takes every other event: only a pan or a zoom happens there. A
+		// Space pan's events are taken the same way, an armed drawing tool
+		// included.
+		if (isPreviewing(state) || isPanKeyPan(state, event)) {
+			return handlePanOnlyGesture(state, event);
 		}
 
 		// Commit text editing if active (into the drag's snapshot on a dragStart,

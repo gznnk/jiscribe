@@ -130,6 +130,17 @@ export type SetHostViewOnlyAction = {
 };
 
 /**
+ * Set pan key held action - follows Space being held for a pan
+ * (`isPanKeyHeld`), dispatched by usePanKeyHold. true is ignored while a drag
+ * is open or a modal is up; false always goes through.
+ */
+export type SetPanKeyHeldAction = {
+	type: "SET_PAN_KEY_HELD";
+	/** Whether Space is now held; a value that changes nothing returns the state as it is. */
+	isHeld: boolean;
+};
+
+/**
  * Command action - handles keyboard shortcuts and context menu commands
  */
 export type CommandAction = {
@@ -444,6 +455,7 @@ export type CanvasAction =
 	| SetViewportAction
 	| SetSelectionAction
 	| SetHostViewOnlyAction
+	| SetPanKeyHeldAction
 	| CommandAction
 	| RunPendingCommandAction
 	| RevertHistoryAction

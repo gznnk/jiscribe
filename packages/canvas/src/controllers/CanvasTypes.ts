@@ -860,6 +860,16 @@ export type CanvasControllerState = CanvasState & {
 	previewOwner: "host" | "toggle" | null;
 
 	/**
+	 * Whether Space is held for a pan while the canvas has focus (usePanKeyHold):
+	 * a mouse or pen primary-button drag then pans wherever it starts, and the
+	 * press does nothing else (see `isPanKeyPan`). An open path shows no rubber
+	 * band (`pathPreview`) meanwhile. Raised only while no drag is
+	 * open and no modal is up (SET_PAN_KEY_HELD). Not persisted and not part of
+	 * resetUiState, on the same terms as `previewOwner`.
+	 */
+	isPanKeyHeld: boolean;
+
+	/**
 	 * The shape library sidebar (StencilLibraryPanel). Editor chrome rather than
 	 * part of the document: canvas presses, Escape, selection changes and a doc
 	 * swap (resetUiState / restoreHistorySnapshot) all leave it as it is. Written

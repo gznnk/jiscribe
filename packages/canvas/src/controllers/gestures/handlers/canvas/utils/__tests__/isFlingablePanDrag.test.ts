@@ -52,4 +52,36 @@ describe("isFlingablePanDrag", () => {
 	it("in preview a touch pan does not fling", () => {
 		expect(isFlingablePanDrag(0, "touch", "canvas", PREVIEWING)).toBe(false);
 	});
+
+	describe("a Space pan", () => {
+		const held = {
+			...EDITING,
+			isPanKeyHeld: true,
+			drag: null,
+		} as CanvasControllerState;
+		const releasedMidPan = {
+			...EDITING,
+			isPanKeyHeld: false,
+			drag: { kind: "pan" },
+		} as unknown as CanvasControllerState;
+
+		it.each(["mouse", "pen", undefined])(
+			"flings a %s primary-button drag on shapes and the background",
+			(pointerType) => {
+				expect(isFlingablePanDrag(0, pointerType, "object", held)).toBe(true);
+				expect(isFlingablePanDrag(0, pointerType, "canvas", held)).toBe(true);
+			},
+		);
+
+		it("flings once Space is let go mid-drag", () => {
+			expect(isFlingablePanDrag(0, "mouse", "object", releasedMidPan)).toBe(
+				true,
+			);
+		});
+
+		it("does not fling on a menu or a touch", () => {
+			expect(isFlingablePanDrag(0, "mouse", "menu", held)).toBe(false);
+			expect(isFlingablePanDrag(0, "touch", "canvas", held)).toBe(false);
+		});
+	});
 });

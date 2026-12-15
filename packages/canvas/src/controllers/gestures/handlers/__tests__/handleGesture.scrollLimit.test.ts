@@ -193,6 +193,42 @@ describe("handleGesture - scroll limit", () => {
 		expect(next.viewport.minX).toBe(10);
 	});
 
+	describe("a Space pan of a left drag on a shape", () => {
+		const leftPanOnRect = (type: "dragStart" | "drag"): Gesture =>
+			({
+				...grabPan(-500),
+				type,
+				button: 0,
+				pointerType: "mouse",
+				targetKind: "object",
+				targetId: "rect-2",
+			}) as unknown as Gesture;
+		const heldState = (): CanvasControllerState =>
+			deepFreezeState({ ...createState(5, 5, 10), isPanKeyHeld: true });
+
+		it("is stopped at the wall", () => {
+			const next = apply(
+				heldState(),
+				leftPanOnRect("dragStart"),
+				leftPanOnRect("drag"),
+			);
+
+			expect(next.drag?.kind).toBe("pan");
+			expect(next.viewport.minX).toBe(10);
+		});
+
+		it("is stopped at the wall after Space is let go mid-drag", () => {
+			const started = apply(heldState(), leftPanOnRect("dragStart"));
+			const next = apply(
+				{ ...started, isPanKeyHeld: false },
+				leftPanOnRect("drag"),
+			);
+
+			expect(next.drag?.kind).toBe("pan");
+			expect(next.viewport.minX).toBe(10);
+		});
+	});
+
 	it("does not limit a Ctrl+wheel zoom, wherever it leaves the view", () => {
 		// A camera the host jumped far outside the range; only a scroll pulls it back.
 		const outside = createState(900, 900, 5);

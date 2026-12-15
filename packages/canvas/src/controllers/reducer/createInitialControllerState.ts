@@ -93,6 +93,7 @@ export const createInitialControllerState = (
 		// collapse it or close a sidebar (see CanvasControllerState).
 		...seededChromeSidebars,
 		previewOwner: isViewOnly ? "host" : null,
+		isPanKeyHeld: false,
 		activeModal: null,
 		commitVersion: 0,
 		saveRequest: { version: 0, nonce: "" },

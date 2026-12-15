@@ -13,7 +13,6 @@ export const ShapeBodyPolygon = styled.polygon<ShapeBodyProps>`
 	${strokePaint}
 	${fillPaint}
 	pointer-events: auto;
-	cursor: grab;
 
 	&:focus {
 		outline: none;
@@ -25,7 +24,6 @@ export const ShapeBodyPath = styled.path<ShapeBodyProps>`
 	${strokePaint}
 	${fillPaint}
 	pointer-events: auto;
-	cursor: grab;
 
 	&:focus {
 		outline: none;

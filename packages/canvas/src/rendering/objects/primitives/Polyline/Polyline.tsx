@@ -11,7 +11,6 @@ import type React from "react";
 import { memo } from "react";
 
 import {
-	PolylineArrowHeads,
 	PolylineElement,
 	PolylineHitArea,
 	PolylinePathElement,
@@ -147,7 +146,7 @@ const PolylineComponent: React.FC<PolylineProps> = ({
 		<>
 			{line}
 			{arrowHeads && (hasStartArrow || hasEndArrow) && (
-				<PolylineArrowHeads>
+				<>
 					{hasStartArrow && (
 						<Arrow
 							type={startArrow}
@@ -184,7 +183,7 @@ const PolylineComponent: React.FC<PolylineProps> = ({
 							dataId={id}
 						/>
 					)}
-				</PolylineArrowHeads>
+				</>
 			)}
 		</>
 	);

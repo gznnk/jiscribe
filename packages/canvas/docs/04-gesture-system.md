@@ -68,13 +68,13 @@ Key points:
   the same `determineClickSelection` the left click uses, so the menu acts on what was
   pointed at; a target already in the selection keeps the whole selection, and the
   background changes nothing (`selectContextMenuTarget`).
-- **Inertial scrolling**: A middle-/right-button pan (and in preview a mouse or pen primary-button pan) released while still moving leaves a fling behind. The
+- **Inertial scrolling**: A middle-/right-button pan (and in preview or with Space held a mouse or pen primary-button pan) released while still moving leaves a fling behind. The
   recognizer records raw pointer samples in `enqueue` (`feed` sees at most one move per frame, too coarse
   to measure a flick), estimates the release velocity over `FLING_VELOCITY_WINDOW_MS` (`calcFlingVelocity`),
   and then emits one `inertialScroll` per frame from its own RAF until the exponentially decayed speed
   falls below `FLING_STOP_SPEED`. Which drags fling is the consumer's knowledge, injected as
-  `shouldFlingFromDrag` (middle/right buttons, and in preview a mouse or pen primary-button drag not
-  started on a menu; `isFlingablePanDrag`) the way `shouldPinchFromDrag` is; both are given only facts the
+  `shouldFlingFromDrag` (middle/right buttons, and in preview or as a Space pan a mouse or pen
+  primary-button drag not started on a menu; `isFlingablePanDrag`) the way `shouldPinchFromDrag` is; both are given only facts the
   press fixed (the button, the pointer type, the `targetKind`). A pointer coming to rest
   before it lifts (`FLING_RELEASE_IDLE_MS`) means "stop here", and any new pointerdown or wheel stops a
   fling in progress at once.
@@ -106,10 +106,19 @@ rewrites every event whose `targetKind` is not `"menu"` into one on the backgrou
 no `targetPart` / `targetAction`) before routing it. A press on a shape or a control arrives as a press on the
 background, so the per-target handlers never need to know about preview. Menus still reach their own handler
 (the one on screen in preview is the exit, `preview-exit`). `CanvasEventHandler` branches into preview right
-after its `hover` / `zoom` / `scroll` handling (`handlePreviewGesture`): a drag with any button pans, and nothing else
+after its `hover` / `zoom` / `scroll` handling (`handlePanOnlyGesture`): a drag with any button pans, and nothing else
 (press, click, doubleClick, longPress) does anything — no selection, no context menu, no text-edit commit.
 Which drags count as a pan that a second touch may turn into a pinch (`isViewportPanDrag`), and which view
 scrolls the wall limits (`limitViewScroll`), follow the same rule: in preview every drag not on a menu is a pan.
+
+Space held while the canvas has focus (`isPanKeyHeld`, kept by `usePanKeyHold`) gives a mouse or pen
+primary-button press the same treatment outside preview: `handleGesture` routes it to the background and
+`CanvasEventHandler` hands it to `handlePanOnlyGesture` at the same point, ahead of an armed drawing tool and
+an open path, whose vertices stay as they are; its rubber band is hidden from the moment Space goes down
+(`SET_PAN_KEY_HELD` clears `pathPreview`, and a hover leaves it clear) until the pointer moves after Space is let go. A pan that has started stays one to its release once Space is
+let go. `isPanKeyPan` is the one place that rule is written; the router, the canvas handler, the fling
+policy (`isFlingablePanDrag`) and the wall (`limitViewScroll`) read it, and the pinch policy is untouched,
+since a touch press is never a Space pan. Space is raised only while no drag is open and no modal is up.
 
 | Handler group | Target                                                                                                              | Main files                                                                                                                                                                                       |
 | ------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -200,7 +209,7 @@ and every hover to `handlePathDrawGesture` (`canvas/utils/`, whose JSDoc lists w
 click or a drag's release places a vertex, a double click or a press on the first vertex finishes the path,
 and a hover or a mouse drag moves the rubber band. Where a vertex lands — on the first vertex, or locked by
 Shift to an axis through the last one and snapped — is resolved by one function for the rubber band and
-the press alike. A pan, a wheel scroll, a zoom and a pinch leave the path as it is and set `pathPreview`
+the press alike. A pan (a Space pan included), a wheel scroll, a zoom and a pinch leave the path as it is and set `pathPreview`
 back to `null`, which the next pointer move fills again. Finishing is `finishPathDraw`
 (`controllers/utils/`): it places the shape the vertices make, selects it and disarms the tool in one
 commit, or places nothing when there are fewer vertices than the type needs. It asks nothing of a gesture,

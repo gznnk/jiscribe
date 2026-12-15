@@ -1,6 +1,6 @@
 import { BelowLabelHitArea, createFrameObject } from "@jiscribe/canvas-sdk";
 
-import { ActorHead, ActorLimbs, ActorRootGroup } from "./ActorStyled";
+import { ActorHead, ActorLimbs } from "./ActorStyled";
 import { buildActorFigure } from "./buildActorFigure";
 import type { ActorState } from "../../state/actor/ActorState";
 import { PictogramHitArea } from "../shared/PictogramStyled";
@@ -19,11 +19,7 @@ export const Actor = createFrameObject<ActorState>((state, shape) => {
 		state.height,
 	);
 	return (
-		<ActorRootGroup
-			data-kind="object"
-			data-id={state.id}
-			transform={shape.transform}
-		>
+		<g data-kind="object" data-id={state.id} transform={shape.transform}>
 			<PictogramHitArea
 				x={-state.width / 2}
 				y={-state.height / 2}
@@ -50,6 +46,6 @@ export const Actor = createFrameObject<ActorState>((state, shape) => {
 				strokeWidth={shape.strokeWidth}
 				strokeDasharray={shape.strokeDasharray}
 			/>
-		</ActorRootGroup>
+		</g>
 	);
 });

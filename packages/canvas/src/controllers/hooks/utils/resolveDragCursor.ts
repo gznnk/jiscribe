@@ -5,9 +5,10 @@ import type { DragKind } from "../../CanvasTypes";
  * every element its own. A drag keeps the cursor of what was pressed: the handle
  * being dragged need not stay under the pointer (a rotation knob, a resize handle
  * pulled sideways, a connector end over another shape), and without the lock the
- * cursor would follow whatever passes beneath it. `grab` turns into `grabbing`,
- * a pan is `grabbing` whatever was pressed, and an unset cursor (the background)
- * holds as `default`.
+ * cursor would follow whatever passes beneath it. `grab` (the rotation knob, a
+ * shape library item) turns into `grabbing`, a pan is `grabbing` whatever was
+ * pressed, and an unset cursor (the background, a shape's body) holds as
+ * `default`.
  *
  * @param dragKind - `drag.kind` of the open drag, null when none is open.
  *   `"inert"` and `"menu"` lock nothing: an inert drag changes nothing, and a
