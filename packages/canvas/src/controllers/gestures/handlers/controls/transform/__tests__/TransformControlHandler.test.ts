@@ -1,3 +1,4 @@
+import { PolygonFeatures } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
@@ -360,6 +361,7 @@ describe("TransformControlHandler", () => {
 			const polygon = {
 				id: "rect-1",
 				type: "polygon",
+				features: PolygonFeatures,
 				points: [
 					{ x: 0, y: 0 },
 					{ x: 100, y: 0 },
@@ -416,6 +418,7 @@ describe("TransformControlHandler", () => {
 			const polygon = {
 				id: "rect-1",
 				type: "polygon",
+				features: PolygonFeatures,
 				points: [
 					{ x: 0, y: 0 },
 					{ x: 100, y: 0 },

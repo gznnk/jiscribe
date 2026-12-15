@@ -1,5 +1,4 @@
 import {
-	isPoly,
 	normalizeDocRotation,
 	readTransformedFrame,
 	roundDocCoordinate,
@@ -7,6 +6,7 @@ import {
 } from "@jiscribe/doc";
 import type { TransformedFrame } from "@jiscribe/geometry";
 
+import { isPolyGeometryState } from "../../../../../../states/objects/utils/isPolyGeometryState";
 import type {
 	CanvasControllerState,
 	DragStartSnapshot,
@@ -59,7 +59,7 @@ const readRotationTurn = (
 	if (frame && startFrame) {
 		return { rotation: frame.rotation, startRotation: startFrame.rotation };
 	}
-	if (!isPoly(object) || object.type === "connector") {
+	if (!isPolyGeometryState(object)) {
 		return null;
 	}
 	const readPolyRotation = (

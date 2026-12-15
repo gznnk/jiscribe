@@ -16,6 +16,7 @@ const makePoly = (id: string, points: Point[]) =>
 	({
 		id,
 		type: "polyline",
+		features: builtinObjectDocDefinitions.polyline.features,
 		points,
 	}) as unknown;
 

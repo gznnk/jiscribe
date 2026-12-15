@@ -1,9 +1,10 @@
-import { isPoly, readTransformedFrame } from "@jiscribe/doc";
+import { readTransformedFrame } from "@jiscribe/doc";
 import type { TransformedFrame } from "@jiscribe/geometry";
 import { memo, useMemo, useRef } from "react";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
+import { isPolyGeometryState } from "../../../../states/objects/utils/isPolyGeometryState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
@@ -58,9 +59,9 @@ type HeldRotatable = {
  * For single selection: shows the resize handles the object's type declares for that
  * very object (none for a frame type declaring no `resize`,
  * ObjectTransformHandlesRegistry.resolve), provided it has transform properties or
- * is a poly other than a connector. The latter is framed by its outline, at the
- * angle its rotation knob left (readPolyFrame), and shows nothing while one of its
- * vertices is dragged.
+ * is a shape of the poly geometry (isPolyGeometryState). The latter is framed by
+ * its outline, at the angle its rotation knob left (readPolyFrame), and shows
+ * nothing while one of its vertices is dragged.
  * For multiple selections: shows controls for the multiSelectGroup.
  * In both, the rotation knob is drawn only for a selection that may be turned
  * (readAllowedSelectionTransforms), read only once the frame is to be drawn: taken
@@ -149,7 +150,7 @@ const TransformControlsLayerComponent: React.FC<
 		let frame: TransformedFrame;
 		if (selectedFrame) {
 			frame = selectedFrame;
-		} else if (isPoly(selectedObject) && selectedObject.type !== "connector") {
+		} else if (isPolyGeometryState(selectedObject)) {
 			// Its frame changes on every frame of a vertex drag, so the knob
 			// would jump around.
 			if (isVertexDragging) {

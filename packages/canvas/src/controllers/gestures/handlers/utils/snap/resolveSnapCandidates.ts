@@ -1,8 +1,9 @@
-import { isPoly, readTransformedFrame } from "@jiscribe/doc";
+import { readTransformedFrame } from "@jiscribe/doc";
 import { calcFrameKeyPoints, calcPolyKeyPoints } from "@jiscribe/geometry";
 import type { FrameKeyPoints } from "@jiscribe/geometry";
 
 import { calcSnapCandidates } from "./calcSnapCandidates";
+import { isPolyGeometryState } from "../../../../../states/objects/utils/isPolyGeometryState";
 import { readPolyBoundsPoints } from "../../../../../states/utils/readPolyBoundsPoints";
 import type {
 	CanvasControllerState,
@@ -52,7 +53,7 @@ export const resolveSnapCandidates = (
 			const frame = readTransformedFrame(obj);
 			if (frame) {
 				computed = calcFrameKeyPoints(frame);
-			} else if (isPoly(obj) && obj.type !== "connector") {
+			} else if (isPolyGeometryState(obj)) {
 				const kp = calcPolyKeyPoints(readPolyBoundsPoints(obj));
 				if (kp) {
 					computed = kp;

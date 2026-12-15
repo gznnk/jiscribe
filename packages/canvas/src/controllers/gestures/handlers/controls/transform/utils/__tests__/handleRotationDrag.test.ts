@@ -1,3 +1,4 @@
+import { PolygonFeatures, PolylineFeatures } from "@jiscribe/doc";
 import { calcRotatedPoint, degreesToRadians } from "@jiscribe/geometry";
 import type { PolyVertex } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
@@ -215,7 +216,13 @@ describe("handleRotationDrag", () => {
 		const makePoly = (
 			type: "polygon" | "polyline",
 			points: PolyVertex[],
-		): ObjectState => ({ id: "poly", type, points }) as unknown as ObjectState;
+		): ObjectState =>
+			({
+				id: "poly",
+				type,
+				features: type === "polygon" ? PolygonFeatures : PolylineFeatures,
+				points,
+			}) as unknown as ObjectState;
 
 		// Bounding box 100x50 centered at (50, 25), so cursorForRotation applies
 		const TRIANGLE = [
