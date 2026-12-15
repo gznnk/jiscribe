@@ -22,7 +22,8 @@ export type UseKeyboardShortcutsParams = {
 	 * A matched command with an entry here is delegated without checking
 	 * canExecute (availability is decided by the callback owner — e.g. undo/redo
 	 * by an external host such as VSCode, paste by the async clipboard read).
-	 * In preview a non-view one is not called; its key is swallowed instead.
+	 * In preview or while a press is held a non-view one is not called; its key is
+	 * swallowed instead.
 	 */
 	callbacks?: Partial<Record<string, () => void>>;
 	/**
@@ -34,6 +35,16 @@ export type UseKeyboardShortcutsParams = {
 	 * (CANCEL_DRAG) depends on a dragStart that may still be pending.
 	 */
 	processPendingGestures: () => void;
+	/**
+	 * Whether a pointer press is held on the canvas (useGestureRecognizer's
+	 * isPressHeld), read after processPendingGestures. While true a claimed
+	 * non-view command is swallowed as in preview, callback-executed ones included,
+	 * so a shortcut cannot change what the press is about to drag before the drag
+	 * threshold opens a drag (which refuses them in its own right). Only the keys
+	 * this hook takes are gated: the text editor's own keys (useTextEditSession),
+	 * the history handle, commands a host runs and toolbar or menu clicks are not.
+	 */
+	isPressHeld: () => boolean;
 	/**
 	 * Passed in explicitly (not read via context) because Canvas is the provider
 	 * of the registries context and so cannot consume it via a hook.
@@ -50,6 +61,7 @@ export const useKeyboardShortcuts = ({
 	dispatch,
 	callbacks,
 	processPendingGestures,
+	isPressHeld,
 	registries,
 }: UseKeyboardShortcutsParams): void => {
 	const commandRegistry = registries.command;
@@ -122,9 +134,11 @@ export const useKeyboardShortcuts = ({
 			// In preview only a view command runs. Any other still claims the key
 			// it would take while editing and swallows it without running, so
 			// Ctrl+A does not select the page's text nor Ctrl+Z reach the browser;
-			// a view command sharing the key runs ahead of it.
+			// a view command sharing the key runs ahead of it. A held press refuses
+			// the same commands (see isPressHeld).
 			const callbacks = callbacksRef.current;
 			const isPreviewingNow = isPreviewing(canvasStateRef.current);
+			const isPressHeldNow = isPressHeld();
 			let isSwallowed = false;
 			for (const command of matched) {
 				const callback = callbacks?.[command.id];
@@ -134,7 +148,10 @@ export const useKeyboardShortcuts = ({
 				if (!isClaimed) {
 					continue;
 				}
-				if (isPreviewingNow && command.category !== "view") {
+				if (
+					(isPreviewingNow || isPressHeldNow) &&
+					command.category !== "view"
+				) {
 					isSwallowed = true;
 					continue;
 				}
@@ -167,6 +184,7 @@ export const useKeyboardShortcuts = ({
 		containerRef,
 		dispatch,
 		processPendingGestures,
+		isPressHeld,
 		commandRegistry,
 		registries,
 	]);

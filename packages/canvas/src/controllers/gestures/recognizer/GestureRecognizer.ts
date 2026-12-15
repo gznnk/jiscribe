@@ -395,6 +395,23 @@ export class GestureRecognizer {
 	}
 
 	/**
+	 * Whether a press is held: one the recognizer took and has not yet ended (lift,
+	 * cancel, long press, pinch entry, cancelPendingGesture) and whose pointer the
+	 * container still captures. Requiring the capture leaves out a press on a
+	 * native-pointer element, which is never captured, and one whose release can no
+	 * longer reach the container, so a lost pointerup cannot leave this true. Reflects
+	 * the events processed so far, not those still queued (see processPendingBatch).
+	 */
+	public isPressHeld(): boolean {
+		const container = this.containerRef.current;
+		return (
+			this.pressed !== null &&
+			container !== null &&
+			container.hasPointerCapture(this.pressed.pointerId)
+		);
+	}
+
+	/**
 	 * Batch-end settlement: per-frame aggregates fire here, once per RAF batch.
 	 * Currently that is the pending pinch — both fingers may have moved this batch,
 	 * and their combined effect must fire exactly once per frame (see pinchPending).
