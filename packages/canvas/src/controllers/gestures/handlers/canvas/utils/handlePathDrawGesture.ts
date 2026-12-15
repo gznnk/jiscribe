@@ -164,7 +164,8 @@ const startPath = (
  *   (`supportsPathDrawing`) opens one on its first vertex and clears the
  *   selection; a click on any other type disarms the tool
  * - `hover`: the rubber band (`pathPreview`) follows the pointer on the
- *   background and is dropped over anything else, such as the toolbar
+ *   background and is dropped over anything else, such as the toolbar, and
+ *   while Space is held for a pan (`isPanKeyHeld`)
  * - `dragStart`: nothing; the drag stays inert
  * - `drag`: the rubber band follows the pointer, except on touch, which has none
  * - `click` / `dragEnd`: a vertex is placed where the release resolves to, or
@@ -178,7 +179,8 @@ const startPath = (
  * @param registries - `objectFactory` tells which types draw vertex by vertex
  *   and builds the finished shape, `objectMapper` turns it into state
  * @returns `state` itself when nothing changes, among them every event while
- *   no tool is armed, and a hover off the background with no rubber band shown
+ *   no tool is armed, and a hover off the background or with Space held while
+ *   no rubber band is shown
  */
 export const handlePathDrawGesture = (
 	state: CanvasControllerState,
@@ -200,7 +202,8 @@ export const handlePathDrawGesture = (
 
 	switch (event.type) {
 		case "hover":
-			if (event.targetKind !== "canvas") {
+			// With Space held the next press pans instead of placing a vertex.
+			if (event.targetKind !== "canvas" || state.isPanKeyHeld) {
 				return state.pathPreview === null
 					? state
 					: { ...state, pathPreview: null };

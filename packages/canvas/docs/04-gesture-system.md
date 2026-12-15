@@ -114,7 +114,8 @@ scrolls the wall limits (`limitViewScroll`), follow the same rule: in preview ev
 Space held while the canvas has focus (`isPanKeyHeld`, kept by `usePanKeyHold`) gives a mouse or pen
 primary-button press the same treatment outside preview: `handleGesture` routes it to the background and
 `CanvasEventHandler` hands it to `handlePanOnlyGesture` at the same point, ahead of an armed drawing tool and
-an open path, whose vertices stay as they are. A pan that has started stays one to its release once Space is
+an open path, whose vertices stay as they are; its rubber band is hidden from the moment Space goes down
+(`SET_PAN_KEY_HELD` clears `pathPreview`, and a hover leaves it clear) until the pointer moves after Space is let go. A pan that has started stays one to its release once Space is
 let go. `isPanKeyPan` is the one place that rule is written; the router, the canvas handler, the fling
 policy (`isFlingablePanDrag`) and the wall (`limitViewScroll`) read it, and the pinch policy is untouched,
 since a touch press is never a Space pan. Space is raised only while no drag is open and no modal is up.

@@ -357,6 +357,26 @@ test.describe("shape drawing", () => {
 			await expect(startMarkerOf(canvas)).toHaveCount(1);
 		});
 
+		test("the rubber band hides while Space is held for a pan, and comes back on the next move", async ({
+			canvas,
+		}) => {
+			await armTool(canvas, "Polyline");
+			await canvas.clickAt({ x: 300, y: 300 });
+			await moveTo(canvas, { x: 500, y: 400 });
+			await expect(ghostOf(canvas)).toHaveCount(1);
+
+			await canvas.page.keyboard.down("Space");
+			await expect(ghostOf(canvas)).toHaveCount(0);
+			await moveTo(canvas, { x: 520, y: 420 });
+			await expect(ghostOf(canvas)).toHaveCount(0);
+			// The path itself is still open
+			await expect(startMarkerOf(canvas)).toHaveCount(1);
+
+			await canvas.page.keyboard.up("Space");
+			await moveTo(canvas, { x: 540, y: 440 });
+			await expect(ghostOf(canvas)).toHaveCount(1);
+		});
+
 		test("the marker fills in where a press would close the polygon", async ({
 			canvas,
 		}) => {

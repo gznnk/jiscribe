@@ -209,6 +209,34 @@ describe("handlePathDrawGesture", () => {
 			).toBe(state);
 		});
 
+		it("drops the rubber band on the background while Space is held for a pan", () => {
+			const state = makeState(drawMode("polyline", [A, B]), {
+				isPanKeyHeld: true,
+				pathPreview: {
+					point: C,
+					snapFeedback: null,
+					axisLockFeedback: null,
+					isClosing: false,
+				},
+			});
+			const next = handlePathDrawGesture(
+				state,
+				makeEvent("hover", C),
+				registries,
+			);
+			expect(next.pathPreview).toBeNull();
+			expect(next.mode).toBe(state.mode);
+		});
+
+		it("returns the state itself on the background with Space held and no rubber band shown", () => {
+			const state = makeState(drawMode("polyline", [A, B]), {
+				isPanKeyHeld: true,
+			});
+			expect(
+				handlePathDrawGesture(state, makeEvent("hover", C), registries),
+			).toBe(state);
+		});
+
 		it("locks Shift to an axis through the last vertex on a polygon too", () => {
 			const next = handlePathDrawGesture(
 				makeState(drawMode("polygon", [A, B])),

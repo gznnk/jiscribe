@@ -862,7 +862,8 @@ export type CanvasControllerState = CanvasState & {
 	/**
 	 * Whether Space is held for a pan while the canvas has focus (usePanKeyHold):
 	 * a mouse or pen primary-button drag then pans wherever it starts, and the
-	 * press does nothing else (see `isPanKeyPan`). Raised only while no drag is
+	 * press does nothing else (see `isPanKeyPan`). An open path shows no rubber
+	 * band (`pathPreview`) meanwhile. Raised only while no drag is
 	 * open and no modal is up (SET_PAN_KEY_HELD). Not persisted and not part of
 	 * resetUiState, on the same terms as `previewOwner`.
 	 */

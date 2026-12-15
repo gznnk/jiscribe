@@ -107,7 +107,8 @@
 キャンバスにフォーカスがある状態で Space を押している間（`isPanKeyHeld`。`usePanKeyHold` が保つ）は、
 プレビュー外でもマウス／ペンの主ボタンの押下を同じに扱う。`handleGesture` が背景へ振り分け、
 `CanvasEventHandler` が同じ位置で `handlePanOnlyGesture` へ渡す。描画ツールや描きかけの path より先に
-取るので、置いた頂点はそのまま残る。始まったパンは、途中で Space を離しても離すまでパンのまま。
+取るので、置いた頂点はそのまま残る。ラバーバンドは Space を押した時点で消え（`SET_PAN_KEY_HELD` が
+`pathPreview` を消し、ホバーも出さない）、離した後にポインターが動くと戻る。始まったパンは、途中で Space を離しても離すまでパンのまま。
 この規則を書くのは `isPanKeyPan` の 1 か所で、ルーター・キャンバスのハンドラ・慣性の方針
 （`isFlingablePanDrag`）・壁（`limitViewScroll`）がこれを読む。タッチの押下は Space パンにならないので、
 ピンチの方針は変えない。Space はドラッグが開いておらずモーダルも出ていない間だけ立つ。

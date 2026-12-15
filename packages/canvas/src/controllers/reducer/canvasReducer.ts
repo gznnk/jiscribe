@@ -311,7 +311,11 @@ export const createCanvasReducer =
 				) {
 					return state;
 				}
-				return { ...state, isPanKeyHeld: action.isHeld };
+				// The rubber band of an open path promises a vertex on the next click,
+				// which a Space pan takes; a hover brings it back once Space is let go.
+				return action.isHeld
+					? { ...state, isPanKeyHeld: true, pathPreview: null }
+					: { ...state, isPanKeyHeld: false };
 			}
 
 			case "STYLE_INTENT": {

@@ -72,7 +72,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   shape, a handle or with a drawing tool armed included, and coasts on after
   release like a middle-button pan; it changes nothing else, and a click does
   nothing. Everything in the canvas area shows `grab` meanwhile, and the drag
-  `grabbing`. Letting go of Space mid-drag keeps the pan to the release. Space
+  `grabbing`. Letting go of Space mid-drag keeps the pan to the release. A
+  polyline or polygon being placed keeps its vertices and hides its rubber
+  band while Space is held. Space
   stays a typed space in a text field or a text edit, is left alone with a
   modifier held or under `gestureHandling: "cooperative"`, and yields to a
   command bound to it. The state gains `CanvasControllerState.isPanKeyHeld`, a

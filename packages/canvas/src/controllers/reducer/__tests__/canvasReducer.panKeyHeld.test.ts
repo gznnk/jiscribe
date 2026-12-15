@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 import { createTestState } from "./support/createTestState";
 import { applyActions } from "./support/dispatch";
 import { twoRectsDoc } from "./support/fixtures";
-import type { CanvasControllerState, CanvasDrag } from "../../CanvasTypes";
+import type {
+	CanvasControllerState,
+	CanvasDrag,
+	PathPreview,
+} from "../../CanvasTypes";
 import type { CanvasAction } from "../CanvasActions";
 
 const setHeld = (isHeld: boolean): CanvasAction => ({
@@ -62,5 +66,25 @@ describe("canvasReducer - SET_PAN_KEY_HELD", () => {
 
 		expect(applyActions(dragging, [setHeld(false)]).isPanKeyHeld).toBe(false);
 		expect(applyActions(withModal, [setHeld(false)]).isPanKeyHeld).toBe(false);
+	});
+
+	it("hides an open path's rubber band when raised, and leaves it alone when lowered", () => {
+		const pathPreview: PathPreview = {
+			point: { x: 10, y: 20 },
+			snapFeedback: null,
+			axisLockFeedback: null,
+			isClosing: false,
+		};
+
+		const raised = applyActions(createTestState(twoRectsDoc, { pathPreview }), [
+			setHeld(true),
+		]);
+		expect(raised.pathPreview).toBeNull();
+
+		const lowered = applyActions(
+			createTestState(twoRectsDoc, { isPanKeyHeld: true, pathPreview }),
+			[setHeld(false)],
+		);
+		expect(lowered.pathPreview).toBe(pathPreview);
 	});
 });
