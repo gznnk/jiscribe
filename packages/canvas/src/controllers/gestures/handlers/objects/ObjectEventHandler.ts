@@ -396,13 +396,15 @@ function handleObjectDragStart(
 		},
 	);
 
-	// Run the drag handling, on copies of the selection when Alt is held. After
-	// claimDrag, whose snapshot fields would otherwise overwrite the copies'.
-	return handleObjectDrag(
-		duplicateSelectionOnAltDrag(nextState, event, registries),
+	// With Alt held the drag runs on copies of the selection. After claimDrag,
+	// whose snapshot fields would otherwise overwrite the copies'.
+	const dragStartState = duplicateSelectionOnAltDrag(
+		nextState,
 		event,
 		registries,
 	);
+
+	return handleObjectDrag(dragStartState, event, registries);
 }
 
 /**
@@ -414,11 +416,14 @@ function handleObjectDragEnd(
 	registries: ICanvasRegistries,
 ): CanvasControllerState {
 	const draggedState = handleObjectDrag(canvasState, event, registries);
+
 	// Taking back copies that never moved writes nothing to commit.
-	return (
-		discardUnmovedAltDragCopies(draggedState) ??
-		commitEditIfChanged(canvasState, draggedState)
-	);
+	const discardedState = discardUnmovedAltDragCopies(draggedState);
+	if (discardedState !== null) {
+		return discardedState;
+	}
+
+	return commitEditIfChanged(canvasState, draggedState);
 }
 
 /**
