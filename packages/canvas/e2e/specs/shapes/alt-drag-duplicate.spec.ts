@@ -44,4 +44,30 @@ test.describe("Alt drag duplicates", () => {
 			"matrix(1, 0, 0, 1, 500, 260)",
 		);
 	});
+
+	test("copies nothing when a short drag snaps the copy back onto the original", async ({
+		canvas,
+	}) => {
+		// 200 x 120 rect centered at (500,260), alone on the canvas.
+		const srcId = await canvas.drawShape(
+			"Rectangle",
+			{ x: 400, y: 200 },
+			{ x: 600, y: 320 },
+		);
+
+		// 5px: past the 3px drag threshold, within the 8px snap to the original.
+		await canvas.page.keyboard.down("Alt");
+		try {
+			await canvas.drag({ x: 500, y: 260 }, { x: 505, y: 260 });
+		} finally {
+			await canvas.page.keyboard.up("Alt");
+		}
+
+		await expect
+			.poll(async () => (await canvas.captureObjects()).map(({ id }) => id))
+			.toEqual([srcId]);
+		expect(await canvas.objectById(srcId).getAttribute("transform")).toBe(
+			"matrix(1, 0, 0, 1, 500, 260)",
+		);
+	});
 });

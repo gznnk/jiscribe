@@ -1,3 +1,4 @@
+import { isAltDragCopiesDiscarded } from "../../utils/uiState/isAltDragCopiesDiscarded";
 import type { SettleStep } from "../SettleStepTypes";
 import { dropEmptyOrSingleGroups } from "../utils/dropEmptyOrSingleGroups";
 
@@ -11,11 +12,17 @@ import { dropEmptyOrSingleGroups } from "../utils/dropEmptyOrSingleGroups";
  * it would put the canvas apart from the entry it saves. Told apart by
  * `history.present` having moved, which only adoption does before the reducer
  * records the transition, after the settling (recordHistoryIfNeeded).
+ *
+ * Nor on the release of an Alt drag that took its copies back
+ * (isAltDragCopiesDiscarded): the document is put back as it was before the
+ * copy, uncommitted, so a group holding one member there was holding it before
+ * the drag too, and dissolving it would change the document with no commit.
  */
 export const groupStructureSettleStep: SettleStep = {
 	kind: "structure",
 	settle: (state, { previousState, registries }) =>
-		state.history.present !== previousState.history.present
+		state.history.present !== previousState.history.present ||
+		isAltDragCopiesDiscarded(state, previousState)
 			? state
 			: dropEmptyOrSingleGroups(state, previousState, registries),
 };

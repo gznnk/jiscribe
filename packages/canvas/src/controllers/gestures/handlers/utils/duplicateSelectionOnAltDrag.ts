@@ -1,4 +1,8 @@
-import { calcFrameKeyPoints, isTransformedFrame } from "@jiscribe/geometry";
+import {
+	calcFrameKeyPoints,
+	EPSILON,
+	isTransformedFrame,
+} from "@jiscribe/geometry";
 import type { TransformedFrame } from "@jiscribe/geometry";
 
 import type { CanvasControllerState } from "../../../CanvasTypes";
@@ -22,7 +26,9 @@ import type { CanvasEvent } from "../../registry/GestureHandlerTypes";
  * The copies are written into `startSnapshot.objects` and `objects` as one
  * Record, since every frame is rebuilt from the former and the release settles
  * group frames against it (groupFrameSettleStep). Nothing is committed here:
- * the dragEnd commits the copy and the move as one edit.
+ * the dragEnd commits the copy and the move as one edit, or, when the copies
+ * end where they started, takes them back (discardUnmovedAltDragCopies), for which
+ * what the copy replaced is kept on the drag (`stateBeforeCopies`).
  *
  * Snap candidates are left as they were frozen: the originals stay in them, and
  * the copies, absent from them, are what the drag excludes. The copies' keyPoints
@@ -30,7 +36,7 @@ import type { CanvasEvent } from "../../registry/GestureHandlerTypes";
  *
  * @param state - The state after the drag has been claimed as a move and its
  *   selection settled (claimDrag), before its first frame; returned as is when
- *   no drag is open
+ *   no move drag is open
  * @param event - The dragStart event; only `mods.alt` and `pointerType` are read
  * @param registries - The canvas's registries, through which the copies are
  *   translated and the multi-select group is measured
@@ -41,7 +47,11 @@ export const duplicateSelectionOnAltDrag = (
 	registries: ICanvasRegistries,
 ): CanvasControllerState => {
 	const { drag } = state;
-	if (drag === null || !event.mods.alt || event.pointerType === "touch") {
+	if (
+		drag?.kind !== "move" ||
+		!event.mods.alt ||
+		event.pointerType === "touch"
+	) {
 		return state;
 	}
 	const { startSnapshot } = drag;
@@ -87,6 +97,12 @@ export const duplicateSelectionOnAltDrag = (
 		multiSelectGroup,
 		drag: {
 			...drag,
+			stateBeforeCopies: {
+				objects: startSnapshot.objects,
+				rootIds: state.rootIds,
+				selection: state.selection,
+				multiSelectGroup: state.multiSelectGroup,
+			},
 			startSnapshot: {
 				...startSnapshot,
 				objects,
@@ -101,4 +117,38 @@ export const duplicateSelectionOnAltDrag = (
 			},
 		},
 	};
+};
+
+/**
+ * At the release of a move drag that copied the selection
+ * (duplicateSelectionOnAltDrag), takes the copies back when the release leaves
+ * them where they started: the document, the selection and the multi-select
+ * group go back to `stateBeforeCopies`, and nothing is committed. Only the
+ * release's own delta counts, after snapping and the axis lock, so a drag that
+ * went far and came back copies nothing, and one off by any distance beyond
+ * float error copies. Float error is `EPSILON`: a snap back onto the original
+ * leaves a residue of that order.
+ *
+ * @param state - The state the release's frame left (handleObjectDrag), its
+ *   `drag.movePreview.delta` being the release's delta
+ * @returns The state with the copies taken back, its drag left open for the
+ *   close-out; or null when the drag copied nothing or the copies moved, which
+ *   leaves the release to commit as usual
+ */
+export const discardUnmovedAltDragCopies = (
+	state: CanvasControllerState,
+): CanvasControllerState | null => {
+	const { drag } = state;
+	if (drag?.kind !== "move" || drag.stateBeforeCopies === undefined) {
+		return null;
+	}
+	const delta = drag.movePreview?.delta;
+	if (
+		delta === undefined ||
+		Math.abs(delta.x) > EPSILON ||
+		Math.abs(delta.y) > EPSILON
+	) {
+		return null;
+	}
+	return { ...state, ...drag.stateBeforeCopies };
 };

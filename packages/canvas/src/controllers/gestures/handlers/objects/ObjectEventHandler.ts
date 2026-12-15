@@ -40,7 +40,10 @@ import { claimDrag } from "../../utils/claimDrag";
 import { calcLockedAxis, ORIGIN_SNAP_PX } from "../utils/axisLock";
 import { commitTextEditUnlessTouchPress } from "../utils/commitTextEditUnlessTouchPress";
 import { determineClickSelection } from "../utils/determineClickSelection";
-import { duplicateSelectionOnAltDrag } from "../utils/duplicateSelectionOnAltDrag";
+import {
+	discardUnmovedAltDragCopies,
+	duplicateSelectionOnAltDrag,
+} from "../utils/duplicateSelectionOnAltDrag";
 import { getAncestors } from "../utils/getAncestors";
 import { isPerTargetInteraction } from "../utils/isPerTargetInteraction";
 import { selectObjectByClick } from "../utils/selectObjectByClick";
@@ -411,7 +414,11 @@ function handleObjectDragEnd(
 	registries: ICanvasRegistries,
 ): CanvasControllerState {
 	const draggedState = handleObjectDrag(canvasState, event, registries);
-	return commitEditIfChanged(canvasState, draggedState);
+	// Taking back copies that never moved writes nothing to commit.
+	return (
+		discardUnmovedAltDragCopies(draggedState) ??
+		commitEditIfChanged(canvasState, draggedState)
+	);
 }
 
 /**

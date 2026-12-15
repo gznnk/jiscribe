@@ -395,7 +395,7 @@ describe("handleGesture - Alt drag duplicates the selection", () => {
 		});
 	});
 
-	it("snaps the copy back onto the original it starts over", () => {
+	it("takes the copy back, uncommitted, when it snaps back onto the original it starts over", () => {
 		const state = stateOf([rect("r1", 100, 100)], ["r1"], ["r1"]);
 		const released = run(
 			state,
@@ -403,8 +403,75 @@ describe("handleGesture - Alt drag duplicates the selection", () => {
 			dragGesture("dragEnd", "r1", { x: 4, y: 3 }, ALT),
 		);
 
+		expect(released.objects).toBe(state.objects);
+		expect(released.rootIds).toBe(state.rootIds);
+		expect(released.selection.objectIds).toEqual(["r1"]);
+		expect(released.commitVersion).toBe(state.commitVersion);
+		expect(released.drag).toBeNull();
+	});
+
+	it("takes the copy back when snapped back with float residue, off whole coordinates", () => {
+		// Left edge at 100: 3.2 right snaps back by 100 - 103.2, which leaves
+		// a delta a few 1e-15 off zero.
+		const state = stateOf([rect("r1", 120, 100)], ["r1"], ["r1"]);
+		const released = run(
+			state,
+			dragGesture("dragStart", "r1", { x: 3.2, y: 0 }, ALT),
+			dragGesture("dragEnd", "r1", { x: 3.2, y: 0 }, ALT),
+		);
+
+		expect(released.objects).toBe(state.objects);
+		expect(released.commitVersion).toBe(state.commitVersion);
+	});
+
+	it("takes the copy back when released where it started after going far", () => {
+		const state = stateOf([rect("r1", 100, 100)], ["r1"], ["r1"]);
+		const released = run(
+			state,
+			dragGesture("dragStart", "r1", { x: 10, y: 10 }, ALT),
+			dragGesture("drag", "r1", FAR, ALT),
+			dragGesture("dragEnd", "r1", { x: 0, y: 0 }, { alt: true, ctrl: true }),
+		);
+
+		expect(released.objects).toBe(state.objects);
+		expect(released.selection.objectIds).toEqual(["r1"]);
+		expect(released.commitVersion).toBe(state.commitVersion);
+	});
+
+	it("keeps a copy released 1px off its original, snapping off", () => {
+		const state = stateOf([rect("r1", 100, 100)], ["r1"], ["r1"]);
+		const released = run(
+			state,
+			dragGesture("dragStart", "r1", { x: 10, y: 10 }, ALT),
+			dragGesture("dragEnd", "r1", { x: 1, y: 0 }, { alt: true, ctrl: true }),
+		);
+
 		const [copyId] = addedIds(state, released);
-		expect(centerOf(released, copyId)).toEqual({ cx: 100, cy: 100 });
+		expect(centerOf(released, copyId)).toEqual({ cx: 101, cy: 100 });
+		expect(released.objects.r1).toBe(state.objects.r1);
+		expect(released.commitVersion).toBe(state.commitVersion + 1);
+	});
+
+	it("puts the multi-selection and its group back when the copies end where they started", () => {
+		const multiSelectGroup = {
+			...(group(MULTI_SELECT_GROUP.ID, [], 200, 100) as GroupState),
+			lockAspectRatio: false,
+		};
+		const state = stateOf(
+			[rect("r1", 100, 100), rect("r2", 300, 100)],
+			["r1", "r2"],
+			["r1", "r2"],
+			{ multiSelectGroup },
+		);
+		const released = run(
+			state,
+			dragGesture("dragStart", "r1", { x: 10, y: 10 }, ALT),
+			dragGesture("dragEnd", "r1", { x: 0, y: 0 }, { alt: true, ctrl: true }),
+		);
+
+		expect(released.objects).toBe(state.objects);
+		expect(released.selection.objectIds).toEqual(["r1", "r2"]);
+		expect(released.multiSelectGroup).toBe(state.multiSelectGroup);
 	});
 
 	it("commits once, at the release", () => {

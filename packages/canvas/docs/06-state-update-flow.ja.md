@@ -59,8 +59,10 @@
 表示・`LOAD_DOCUMENT`・`SYNC_EXTERNAL`）は確定を通さない。そこで導く値は mapper が導き、
 履歴のエントリは host が渡した doc そのものになる。undo・redo・履歴の巻き戻しは確定を
 通るが、group の `structure` の段だけは何もしない。履歴の 1 件を丸ごと採り入れた遷移で、
-そこにある子 1 個の group も記録された文書の一部だからである。段の見分け方は
-`groupStructureSettleStep` にある。
+そこにある子 1 個の group も記録された文書の一部だからである。Alt ドラッグが複製を取り消して
+離した遷移でも何もしない。文書をコミットせずにドラッグ前へ戻す遷移だからである
+（[ジェスチャーシステム](./04-gesture-system.ja.md)の「Alt ドラッグで選択を複製する」参照）。
+段の見分け方は `groupStructureSettleStep` にある。
 
 ## 履歴記録（commitVersion）
 

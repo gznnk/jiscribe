@@ -141,4 +141,61 @@ describe("canvasReducer: Alt drag duplicate", () => {
 		expect(edgesOf(released, "r1")).toEqual(edgesOf(state, "r1"));
 		expect(edgesOf(released, "g1")).toEqual({ ...loadedEdges, bottom: 140 });
 	});
+
+	describe("a release that leaves the copies where they started", () => {
+		/** Alt drag of `targetId` going far, then released back where it started. */
+		const releaseUnmoved = (state: CanvasControllerState, targetId: string) =>
+			applyActions(state, [
+				altDrag("dragStart", targetId, { x: 10, y: 10 }),
+				altDrag("drag", targetId, { x: 60, y: 60 }),
+				altDrag("dragEnd", targetId, { x: 0, y: 0 }),
+			]);
+
+		/** What the release must leave as the drag found it, once every settle step has run. */
+		const expectUntouched = (
+			released: CanvasControllerState,
+			state: CanvasControllerState,
+		) => {
+			expect(released.objects).toBe(state.objects);
+			expect(released.rootIds).toEqual(state.rootIds);
+			expect(released.history.present).toBe(state.history.present);
+			expect(released.saveRequest.version).toBe(state.saveRequest.version);
+			expect(released.commitVersion).toBe(state.commitVersion);
+		};
+
+		it("puts the document back and records nothing", () => {
+			const state = createTestState(
+				{ version: 1, root: [rectDoc("r1", 0, 0, 40)] } as unknown as CanvasDoc,
+				{ selection: selectionOf(["r1"]) },
+			);
+			expectUntouched(releaseUnmoved(state, "r1"), state);
+		});
+
+		it("leaves the group around a grouped shape as it was", () => {
+			const state = createTestState(groupDoc, {
+				selection: selectionOf(["r1"]),
+			});
+			const released = releaseUnmoved(state, "r1");
+
+			expectUntouched(released, state);
+			expect(released.objects.g1).toBe(state.objects.g1);
+		});
+
+		it("keeps a group holding the shape alone", () => {
+			const state = createTestState(
+				{
+					version: 1,
+					root: [
+						{ id: "g1", type: "group", children: [rectDoc("r1", 0, 0, 40)] },
+					],
+				} as unknown as CanvasDoc,
+				{ selection: selectionOf(["r1"]) },
+			);
+			expect((state.objects.g1 as GroupState).childIds).toEqual(["r1"]);
+			const released = releaseUnmoved(state, "r1");
+
+			expectUntouched(released, state);
+			expect(released.objects.g1).toBe(state.objects.g1);
+		});
+	});
 });

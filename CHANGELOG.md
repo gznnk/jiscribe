@@ -17,10 +17,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 - **Canvas: Alt-dragging a shape duplicates it.** A move drag that starts with
   Alt held drags a copy of the selection and leaves the original in place; the
-  copy is selected, and one undo takes it away. What is copied and where the
-  copy goes match Duplicate (Ctrl/Cmd+D): the selection with its descendants,
-  and the connectors attached only to copied shapes. Only the Alt at the start
-  of the drag counts, and touch drags never copy.
+  copy is selected, and one undo takes it away. Released where it started (a
+  short drag snapping back onto the original included), the drag copies
+  nothing and leaves no history entry. What is copied and where the copy goes
+  match Duplicate (Ctrl/Cmd+D): the selection with its descendants, and the
+  connectors attached only to copied shapes. Only the Alt at the start of the
+  drag counts, and touch drags never copy.
 - **Canvas: a polyline or polygon can be drawn one vertex at a time.** With
   either tool armed, a click on the canvas places the first vertex, and each
   click after it places the next, over shapes already there as well; once one

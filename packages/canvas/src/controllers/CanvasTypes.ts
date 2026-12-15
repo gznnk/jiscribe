@@ -336,6 +336,20 @@ export type CanvasDragDetail =
 			 * from the state alone.
 			 */
 			movePreview?: MovePreview;
+			/**
+			 * The document and selection as they stood before an Alt drag copied
+			 * the selection (duplicateSelectionOnAltDrag), held by reference:
+			 * `objects` is `startSnapshot.objects` as it was before the copies
+			 * were written into it, the rest the state's own. A release that
+			 * has not moved the copies puts these back and commits nothing
+			 * (discardUnmovedAltDragCopies). Absent on a move drag that copied
+			 * nothing. Written and read by the drag handler alone, not for a host
+			 * to read.
+			 */
+			stateBeforeCopies?: Pick<
+				CanvasControllerState,
+				"objects" | "rootIds" | "selection" | "multiSelectGroup"
+			>;
 	  }
 	| {
 			kind: "transform";
