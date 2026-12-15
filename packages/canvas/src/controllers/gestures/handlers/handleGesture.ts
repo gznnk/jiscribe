@@ -9,7 +9,10 @@ import type {
 import { limitViewScroll } from "./utils/limitViewScroll";
 import type { CanvasRegistries } from "../../registries/CanvasRegistries";
 import { buildObjectBBoxes } from "../../utils/extent/buildObjectBBoxes";
-import type { Gesture } from "../recognizer/GestureRecognizerTypes";
+import type {
+	Gesture,
+	GestureType,
+} from "../recognizer/GestureRecognizerTypes";
 import { resolveSnapCandidates } from "./utils/snap/resolveSnapCandidates";
 import { ZOOM } from "../../utils/camera/zoom";
 import { buildSelectedIdsWithDescendants } from "../../utils/tree/buildSelectedIdsWithDescendants";
@@ -43,9 +46,23 @@ const EVENT_CLOSE_OUT_TYPES: readonly EventType[] = [
 ] as const;
 
 /**
+ * Gestures that end a press the recognizer took, lowering `isPressHeld`. The
+ * recognizer closes every press with exactly one of them; pressCancel is handled
+ * before routing, as it reaches no handler.
+ */
+const PRESS_END_TYPES: readonly GestureType[] = [
+	"click",
+	"doubleClick",
+	"dragEnd",
+	"longPress",
+] as const;
+
+/**
  * Main gesture router.
  * Converts low-level gestures to high-level canvas events and routes them to appropriate handlers.
- * Also manages the drag lifecycle (opened on dragStart, dropped on dragEnd).
+ * Also manages the drag lifecycle (opened on dragStart, dropped on dragEnd) and
+ * the press's (`isPressHeld`, raised on pressed, lowered on the gesture that ends
+ * the press).
  * Never advances commitVersion itself: the handlers that edit do (see
  * commitEdit), an open text edit's commit included (see CanvasDrag).
  *
@@ -66,6 +83,10 @@ export const handleGesture = (
 		return state.inertialScrolling
 			? { ...state, inertialScrolling: false }
 			: state;
+	}
+	// Likewise for a press that ends short of a drag without a release.
+	if (gesture.type === "pressCancel") {
+		return state.isPressHeld ? { ...state, isPressHeld: false } : state;
 	}
 
 	let nextState = state;
@@ -207,6 +228,15 @@ export const handleGesture = (
 		if (nextState.drag !== null) {
 			nextState = { ...nextState, drag: null };
 		}
+	}
+
+	// After the handlers, since a command a handler runs (entering or leaving
+	// preview, a restore) may write the flag itself, and the gesture's own word
+	// is final.
+	if (gesture.type === "pressed" && !nextState.isPressHeld) {
+		nextState = { ...nextState, isPressHeld: true };
+	} else if (PRESS_END_TYPES.includes(gesture.type) && nextState.isPressHeld) {
+		nextState = { ...nextState, isPressHeld: false };
 	}
 
 	// Last, so it sees the camera every handler of this gesture has settled on

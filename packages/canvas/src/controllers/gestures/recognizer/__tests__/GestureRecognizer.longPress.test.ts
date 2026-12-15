@@ -224,7 +224,7 @@ describe("GestureRecognizer long press", () => {
 		flushRaf();
 		elapseLongPress();
 
-		expect(types()).toEqual(["pressed"]);
+		expect(types()).toEqual(["pressed", "pressCancel"]);
 	});
 
 	it("pointercancel disarms the long press", () => {
@@ -236,7 +236,7 @@ describe("GestureRecognizer long press", () => {
 		flushRaf();
 		elapseLongPress();
 
-		expect(types()).toEqual(["pressed"]);
+		expect(types()).toEqual(["pressed", "pressCancel"]);
 	});
 
 	it("cancelPendingGesture disarms the long press", () => {

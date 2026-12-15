@@ -18,22 +18,17 @@ import type { CanvasAction } from "../reducer/CanvasActions";
  * @param rootRef - The focusable canvas root useKeyboardShortcuts listens on;
  *   nothing is attached while it is null (before mount)
  * @param isActive - True only while `previewOwner === "toggle"`, no modal is
- *   open (the modal's own Escape closes it first) and no drag is under way
- *   (`togglePreview` refuses mid-drag, so the key is left to go on to
+ *   open (the modal's own Escape closes it first) and no drag is under way nor
+ *   press held (`togglePreview` refuses mid-drag, and a press would go on to
+ *   open its drag in edit mode, so the key is left to go on to
  *   useKeyboardShortcuts untouched); the listener exists only while true. The host's `viewOnly` preview never sets
  *   it, since only the host can end that one.
  * @param dispatch - Receives the `togglePreview` COMMAND
- * @param isPressHeld - useGestureRecognizer's isPressHeld. While true the
- *   Escape is still taken and stopped but preview is not left, so the press does
- *   not go on to open its drag in edit mode. Read as is, without draining queued
- *   pointer events, so a key within a frame of a pointerdown / pointerup may be
- *   judged against the previous press state
  */
 export function useExitPreviewOnEscape(
 	rootRef: RefObject<HTMLElement | null>,
 	isActive: boolean,
 	dispatch: Dispatch<CanvasAction>,
-	isPressHeld: () => boolean,
 ): void {
 	useEffect(() => {
 		const root = rootRef.current;
@@ -49,9 +44,6 @@ export function useExitPreviewOnEscape(
 			// Immediate: with focus on the root itself both listeners sit on the
 			// target, where a plain stopPropagation would not keep the other one off.
 			event.stopImmediatePropagation();
-			if (isPressHeld()) {
-				return;
-			}
 			dispatch({ type: "COMMAND", commandId: TogglePreviewCommand.id });
 		};
 
@@ -59,5 +51,5 @@ export function useExitPreviewOnEscape(
 		return () => {
 			root.removeEventListener("keydown", onRootKeyDown, true);
 		};
-	}, [rootRef, isActive, dispatch, isPressHeld]);
+	}, [rootRef, isActive, dispatch]);
 }

@@ -195,7 +195,8 @@ export type Pressed = {
  * Held state for an in-progress two-finger pinch (pan + zoom). Entered when a second
  * touch pointerdown arrives before the first touch has confirmed a drag, or during a
  * confirmed drag that shouldPinchFromDrag allows converting (closed with dragEnd first);
- * the pending press is discarded (no click fires — two fingers mean pan/zoom, not a tap).
+ * a press that had not confirmed a drag is closed with pressCancel instead (no click
+ * fires — two fingers mean pan/zoom, not a tap).
  * Both pointers' events are consumed here until either lifts; the survivor stays inert
  * until it is lifted and pressed anew.
  */
@@ -241,12 +242,14 @@ const NO_BUTTON = -1;
 
 /**
  * Converts raw DOM pointer / wheel events into gestures (pressed / dragStart / drag /
- * dragEnd / click / doubleClick / wheel / pinch / longPress), delivered one at a time
- * via gestureCallback. Two of them outlive their input: after a flingable pan drag is
- * released, inertialScroll fires frame by frame until the fling decays away, closed by
- * a single inertialScrollEnd (see startFlingIfNeeded / stopFling). A mouse / pen move
- * with no button held and no press or pinch under way is dropped unless
- * shouldEmitHover asks for it as a hover.
+ * dragEnd / click / doubleClick / wheel / pinch / longPress / pressCancel), delivered
+ * one at a time via gestureCallback. A press opened by pressed is closed by exactly
+ * one of click / doubleClick / dragEnd / longPress / pressCancel, or by none when
+ * cancelPendingGesture drops it. Two gestures outlive their input: after a flingable
+ * pan drag is released, inertialScroll fires frame by frame until the fling decays
+ * away, closed by a single inertialScrollEnd (see startFlingIfNeeded / stopFling).
+ * A mouse / pen move with no button held and no press or pinch under way is dropped
+ * unless shouldEmitHover asks for it as a hover.
  *
  * Events are queued by `enqueue` and handled once per frame by `processBatch` (a RAF
  * scheduled in `schedule`): every event is fed in chronological order, then per-frame
@@ -395,23 +398,6 @@ export class GestureRecognizer {
 	}
 
 	/**
-	 * Whether a press is held: one the recognizer took and has not yet ended (lift,
-	 * cancel, long press, pinch entry, cancelPendingGesture) and whose pointer the
-	 * container still captures. Requiring the capture leaves out a press on a
-	 * native-pointer element, which is never captured, and one whose release can no
-	 * longer reach the container, so a lost pointerup cannot leave this true. Reflects
-	 * the events processed so far, not those still queued (see processPendingBatch).
-	 */
-	public isPressHeld(): boolean {
-		const container = this.containerRef.current;
-		return (
-			this.pressed !== null &&
-			container !== null &&
-			container.hasPointerCapture(this.pressed.pointerId)
-		);
-	}
-
-	/**
 	 * Batch-end settlement: per-frame aggregates fire here, once per RAF batch.
 	 * Currently that is the pending pinch — both fingers may have moved this batch,
 	 * and their combined effect must fire exactly once per frame (see pinchPending).
@@ -552,26 +538,25 @@ export class GestureRecognizer {
 					!this.pressed.isNativePointerTarget &&
 					canConvertDrag
 				) {
-					// Close the pan drag first so the drag lifecycle
-					// completes (dragStart saved it; only dragEnd clears it). A pan
-					// changes no doc, so this dragEnd commits nothing.
-					if (this.pressed.dragging) {
-						this.fireGestureFromPressed(this.pressed, {
-							type: "dragEnd",
-							last: this.pressed.last,
-							clientLast: this.pressed.clientLast,
-							delta: {
-								x: this.pressed.last.x - this.pressed.start.x,
-								y: this.pressed.last.y - this.pressed.start.y,
-							},
-							clientDelta: {
-								x: this.pressed.clientLast.x - this.pressed.clientStart.x,
-								y: this.pressed.clientLast.y - this.pressed.clientStart.y,
-							},
-							mods,
-							time,
-						});
-					}
+					// Close the press first: a pan drag with dragEnd so the drag
+					// lifecycle completes (dragStart saved it; only dragEnd clears it;
+					// a pan changes no doc, so this dragEnd commits nothing), a press
+					// short of a drag with pressCancel.
+					this.fireGestureFromPressed(this.pressed, {
+						type: this.pressed.dragging ? "dragEnd" : "pressCancel",
+						last: this.pressed.last,
+						clientLast: this.pressed.clientLast,
+						delta: {
+							x: this.pressed.last.x - this.pressed.start.x,
+							y: this.pressed.last.y - this.pressed.start.y,
+						},
+						clientDelta: {
+							x: this.pressed.clientLast.x - this.pressed.clientStart.x,
+							y: this.pressed.clientLast.y - this.pressed.clientStart.y,
+						},
+						mods,
+						time,
+					});
 					this.startPinch(this.pressed, e, currentClientPos);
 				}
 				return;
@@ -833,27 +818,25 @@ export class GestureRecognizer {
 			this.clearLongPress();
 			this.releasePointer(e.pointerId);
 
-			if (this.pressed.dragging) {
-				// A cancel carries no usable position — Chromium fires it with client
-				// (0,0) — so the drag ends where the last move left it. Using the
-				// cancel's own coordinates teleported the dragged shape to whatever
-				// world point the screen origin mapped to.
-				this.fireGestureFromPressed(this.pressed, {
-					type: "dragEnd",
-					last: this.pressed.last,
-					clientLast: this.pressed.clientLast,
-					delta: {
-						x: this.pressed.last.x - this.pressed.start.x,
-						y: this.pressed.last.y - this.pressed.start.y,
-					},
-					clientDelta: {
-						x: this.pressed.clientLast.x - this.pressed.clientStart.x,
-						y: this.pressed.clientLast.y - this.pressed.clientStart.y,
-					},
-					mods,
-					time,
-				});
-			}
+			// A cancel carries no usable position — Chromium fires it with client
+			// (0,0) — so the press ends where the last move left it. Using the
+			// cancel's own coordinates teleported the dragged shape to whatever
+			// world point the screen origin mapped to.
+			this.fireGestureFromPressed(this.pressed, {
+				type: this.pressed.dragging ? "dragEnd" : "pressCancel",
+				last: this.pressed.last,
+				clientLast: this.pressed.clientLast,
+				delta: {
+					x: this.pressed.last.x - this.pressed.start.x,
+					y: this.pressed.last.y - this.pressed.start.y,
+				},
+				clientDelta: {
+					x: this.pressed.clientLast.x - this.pressed.clientStart.x,
+					y: this.pressed.clientLast.y - this.pressed.clientStart.y,
+				},
+				mods,
+				time,
+			});
 			this.pressed = null;
 		}
 	}
@@ -927,10 +910,10 @@ export class GestureRecognizer {
 
 	/**
 	 * Enter pinch mode from a press plus a second touch: capture the second pointer
-	 * (the first was captured at its pointerdown) and discard the press without
-	 * firing. For a not-yet-dragging press the tap-or-drag it was waiting to become
-	 * never happens; a converting canvas pan drag was already closed with dragEnd by
-	 * the caller.
+	 * (the first was captured at its pointerdown) and drop the press. The caller has
+	 * already closed it — a not-yet-dragging press with pressCancel (the tap-or-drag
+	 * it was waiting to become never happens), a converting canvas pan drag with
+	 * dragEnd.
 	 */
 	private startPinch(
 		pressed: Pressed,
@@ -1221,9 +1204,10 @@ export class GestureRecognizer {
 
 	/**
 	 * Build and fire a Gesture whose identity fields (target / start / button) come from
-	 * the pressed state. Shared by every branch after pointerdown, which differ only in
-	 * type, coordinate snapshot and scrollDelta; the wheel and hover branches have no
-	 * pressed state.
+	 * the pressed state. Shared by pointerdown and every branch that continues or ends
+	 * the press (pressCancel at a cancel or pinch entry included), which differ only in
+	 * type, coordinate snapshot and scrollDelta; the wheel, hover, pinch and fling
+	 * gestures have no pressed state.
 	 *
 	 * `inputValue` only reads `.value` because the native-pointer qualification was fixed
 	 * at pointerdown, keeping closest() off the per-frame drag path (#123).

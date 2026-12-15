@@ -79,8 +79,6 @@ const mountShortcuts = (
 	) => void = () => {},
 	/** The state the Probe starts from. */
 	startCanvasState: CanvasControllerState = initialCanvasState,
-	/** Stands in for the recognizer's isPressHeld. */
-	isPressHeld: () => boolean = () => false,
 ) => {
 	const containerElement = document.createElement("div");
 	document.body.appendChild(containerElement);
@@ -98,7 +96,6 @@ const mountShortcuts = (
 				processPendingGestures();
 				onProcessPendingGestures(setCanvasState);
 			},
-			isPressHeld,
 			registries,
 		});
 		return null;
@@ -496,15 +493,17 @@ describe("useKeyboardShortcuts", () => {
 	});
 
 	describe("while a press is held", () => {
-		const isHeld = () => true;
+		const pressHeldState: CanvasControllerState = {
+			...initialCanvasState,
+			isPressHeld: true,
+		};
 
 		it("swallows a key a non-view command would take, without running it", () => {
 			const { dispatch, pressCtrl } = mountShortcuts(
 				createTestRegistries(),
 				{},
 				undefined,
-				initialCanvasState,
-				isHeld,
+				pressHeldState,
 			);
 
 			expect(pressCtrl("KeyA")).toBe(true);
@@ -518,8 +517,7 @@ describe("useKeyboardShortcuts", () => {
 				createTestRegistries(),
 				{ undo, paste },
 				undefined,
-				initialCanvasState,
-				isHeld,
+				pressHeldState,
 			);
 
 			expect(pressCtrl("KeyZ")).toBe(true);
@@ -534,8 +532,7 @@ describe("useKeyboardShortcuts", () => {
 				createTestRegistries(),
 				{},
 				undefined,
-				initialCanvasState,
-				isHeld,
+				pressHeldState,
 			);
 
 			expect(pressCtrl("Equal")).toBe(true);
@@ -550,8 +547,7 @@ describe("useKeyboardShortcuts", () => {
 				createTestRegistries(),
 				{},
 				undefined,
-				initialCanvasState,
-				isHeld,
+				pressHeldState,
 			);
 
 			expect(pressCtrl("KeyZ")).toBe(false);
@@ -559,15 +555,13 @@ describe("useKeyboardShortcuts", () => {
 		});
 
 		it("runs the command once the pending gestures release the press", () => {
-			let isHeldNow = true;
 			const { dispatch, pressCtrl } = mountShortcuts(
 				createTestRegistries(),
 				{},
-				() => {
-					isHeldNow = false;
+				(setCanvasState) => {
+					setCanvasState(initialCanvasState);
 				},
-				initialCanvasState,
-				() => isHeldNow,
+				pressHeldState,
 			);
 
 			expect(pressCtrl("KeyA")).toBe(true);

@@ -309,4 +309,25 @@ test.describe("preview mode", () => {
 		await canvas.exitPreview();
 		await expectExpandedChrome();
 	});
+
+	test("stays in preview on Escape while the button is held, and leaves on Escape once it is let go", async ({
+		canvas,
+	}) => {
+		await drawRectAndExpand(canvas);
+		await canvas.enterPreview();
+		const page = canvas.page;
+
+		const background = canvas.toScreen({ x: 200, y: 450 });
+		await page.mouse.move(background.x, background.y);
+		await page.mouse.down();
+		try {
+			await canvas.pressEscape();
+			await expect(page.locator(selectors.previewExit)).toBeVisible();
+		} finally {
+			await page.mouse.up();
+		}
+
+		await canvas.pressEscape();
+		await expect(page.locator(selectors.previewExit)).toHaveCount(0);
+	});
 });

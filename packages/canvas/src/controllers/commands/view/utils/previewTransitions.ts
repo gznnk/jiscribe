@@ -14,8 +14,9 @@ import { commitTextEditIfNeeded } from "../../../textEdit/commitTextEditIfNeeded
  *   writes its frames straight into the objects and no dragEnd will commit them.
  *   Only the host's `viewOnly` can arrive mid-drag (the toggle waits for the
  *   drag to end), and Canvas resets the recognizer before it dispatches
- *   SET_HOST_VIEW_ONLY. The multi-select group is not restored, as the
- *   selection it wraps is dropped
+ *   SET_HOST_VIEW_ONLY. A press held short of a drag is dropped by that reset
+ *   in the same way, so `isPressHeld` is lowered here too. The multi-select
+ *   group is not restored, as the selection it wraps is dropped
  * @param registries - What committing an open text edit reads
  * @param owner - Who entered; the toggle's preview offers an exit, the host's
  *   does not. Entering again overwrites the owner
@@ -40,6 +41,7 @@ export const enterPreview = (
 		selectionPolyRotation: null,
 		contextMenuPosition: null,
 		drag: null,
+		isPressHeld: false,
 		previewOwner: owner,
 	};
 };
@@ -52,8 +54,14 @@ export const enterPreview = (
  * @param state - The state in preview. A pan under way is dropped with it: no
  *   dragEnd will close it (Canvas resets the recognizer before the host's
  *   SET_HOST_VIEW_ONLY, the one way out a drag cannot block), and an open
- *   drag would go on refusing every command but the view ones
+ *   drag would go on refusing every command but the view ones. A held press
+ *   (`isPressHeld`) is dropped on the same terms
  */
 export const leavePreview = (
 	state: CanvasControllerState,
-): CanvasControllerState => ({ ...state, previewOwner: null, drag: null });
+): CanvasControllerState => ({
+	...state,
+	previewOwner: null,
+	drag: null,
+	isPressHeld: false,
+});

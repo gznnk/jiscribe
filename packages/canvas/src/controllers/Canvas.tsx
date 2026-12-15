@@ -500,7 +500,6 @@ const CanvasComponent = ({
 		wheelHandler,
 		resetGestureState,
 		processPendingGestures,
-		isPressHeld,
 	} = useGestureRecognizer({
 		dispatch,
 		containerRef: rootRef,
@@ -567,9 +566,9 @@ const CanvasComponent = ({
 		rootRef,
 		isPreviewExitOffered(state) &&
 			state.activeModal === null &&
-			state.drag === null,
+			state.drag === null &&
+			!state.isPressHeld,
 		dispatch,
-		isPressHeld,
 	);
 
 	useDragCursorLock(rootRef, state.drag?.kind ?? null);
@@ -638,7 +637,6 @@ const CanvasComponent = ({
 		dispatch,
 		callbacks: { undo: onUndo, redo: onRedo, paste: handlePaste },
 		processPendingGestures,
-		isPressHeld,
 		registries,
 	});
 

@@ -160,6 +160,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   curve from its start and back from its end. `@jiscribe/doc`'s
   `calcCurvedConnectorArrowHeadRadians` aims the heads of a curved connector
   the same way, from its spans.
+- **Canvas: the state says whether a pointer press is held.**
+  `CanvasControllerState.isPressHeld`, a required field, is true from a press
+  on the canvas until it is let go, cancelled, held into a long press or turned
+  into a pinch, whether or not it has started a drag.
 
 ### Changed
 

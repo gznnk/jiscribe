@@ -17,7 +17,10 @@ whole page, and a trackpad pinch arrives as the same event.
 
 The kinds of gesture are defined by `GestureType` (`controllers/gestures/recognizer/GestureRecognizerTypes.ts`).
 Besides press, drag start / move / end and click / doubleClick, there are wheel, pinch, longPress,
-inertial scrolling, hover, and more.
+pressCancel, inertial scrolling, hover, and more. A press the recognizer took (`pressed`) is ended by
+exactly one of `click` / `doubleClick` / `dragEnd` / `longPress` / `pressCancel`; `pressCancel` ends,
+without a release, one that had not confirmed a drag (its pointer was cancelled, or a second touch turned
+it into a pinch). The one exception is a press `cancelPendingGesture` drops, which fires nothing.
 
 A `Gesture` carries both SVG and client coordinates (`start` / `last` / `delta`), modifier keys
 (`mods`), the hovered elements (`getHovered()`, a lazy + memoized hit test), `targetId` / `targetKind`,
@@ -55,8 +58,8 @@ Key points:
   handlers reject it via `isPerTargetInteraction`), before anything else it does: a hover moves the
   rubber band of that path and nothing else.
 - **Two-finger pinch (touch)**: A second touch pointerdown arriving before the first touch confirms a drag
-  discards the pending press and enters pinch mode; `pinch` gestures carry `zoomScale` (finger-distance
-  ratio) and `scrollDelta` (midpoint movement), coalesced to one per frame (`settleBatch`).
+  closes the pending press with `pressCancel` and enters pinch mode; `pinch` gestures carry `zoomScale`
+  (finger-distance ratio) and `scrollDelta` (midpoint movement), coalesced to one per frame (`settleBatch`).
   During a canvas pan drag the second touch closes the pan with `dragEnd` and enters the pinch; during an
   object drag or shape drawing — and for mouse/pen — an extra pointerdown is simply ignored (palm
   rejection, issue #25).
@@ -95,7 +98,7 @@ Key points:
 `handleGesture` (`controllers/gestures/handlers/handleGesture.ts`) is the router.
 It converts a `Gesture` into a `CanvasEvent` (`wheel` branches into `zoom` / `scroll` depending on whether `ctrl` is held;
 `inertialScroll` always becomes `scroll`; `pinch` decomposes into `zoom` followed by `scroll`;
-`inertialScrollEnd` is consumed there as a state transition and routed nowhere)
+`inertialScrollEnd` and `pressCancel` are consumed there as state transitions and routed nowhere)
 and passes it to the target handler via `gestureHandlerRegistry`. Each handler uses `targetKind` to
 determine whether it should process the event. The registry holds exactly one handler per
 `targetKind` (`controllers/registries/initializeGestureHandlerRegistry.ts`); where a kind needs finer splitting (by `targetId`, `data-action` / `data-part`, or event type), that
@@ -136,6 +139,9 @@ objects / keyPoints / snapCandidates, etc. at the start of the operation, and th
 measured from it; everything else that belongs to one drag rides on it too — the snap and axis-lock
 guides, whether the edge scrolls, a marquee's rectangle, a connector being pulled out, a preset dragged
 off the StencilLibrary, the bounds being drawn — so the close-out that drops `drag` ends all of it.
+`isPressHeld` spans the press around the drag: `handleGesture` raises it on `pressed` and lowers it on
+the gesture that ends the press, after the handlers have run, so a command a handler runs cannot leave
+it otherwise. The keyboard shortcuts read it ([Command System](./05-command-system.md)).
 
 One rule holds across the two axes and is kept by the handlers rather than the types: a drag on
 canvas content never runs beside an open text edit. The handlers whose gestures can change canvas

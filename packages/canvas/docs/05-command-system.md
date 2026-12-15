@@ -55,7 +55,7 @@ A canvas registers those first and then each plugin's own (`CanvasPlugin.command
 
 `Command.category` is a classification used for grouping in the UI; the values it can take are in `CommandTypes.ts`.
 It also gates running: while a drag is under way and in preview, only a `"view"` command runs (`commands/utils/isCommandRunnable.ts`; a plugin's command with no category is stopped too).
-The keyboard shortcuts refuse the same commands while a pointer press is held short of the drag threshold, so the press cannot go on to drag a state they changed; this gate is in the keyboard entries only, not in the reducer (what it leaves alone is listed at `isPressHeld` in `useKeyboardShortcuts`).
+The keyboard shortcuts refuse the same commands while a pointer press is held short of the drag threshold (`CanvasControllerState.isPressHeld`), so the press cannot go on to drag a state they changed; this gate is in the keyboard entries only, not in the reducer (what it leaves alone is listed where `useKeyboardShortcuts` reads `isPressHeld`).
 The directory structure is more fine-grained because it is the organizational unit at the implementation level.
 
 ## Undo / Redo (history)

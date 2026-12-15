@@ -17,10 +17,7 @@ afterEach(() => {
 });
 
 /** Mounts the hook on a root holding a focusable child, the way the canvas root holds the viewport. */
-const mountOnRoot = (
-	isActive: boolean,
-	isPressHeld: () => boolean = () => false,
-) => {
+const mountOnRoot = (isActive: boolean) => {
 	const rootElement = document.createElement("div");
 	const childElement = document.createElement("button");
 	rootElement.appendChild(childElement);
@@ -30,12 +27,7 @@ const mountOnRoot = (
 	rootElement.addEventListener("keydown", rootListener);
 
 	const Probe = () => {
-		useExitPreviewOnEscape(
-			{ current: rootElement },
-			isActive,
-			dispatch,
-			isPressHeld,
-		);
+		useExitPreviewOnEscape({ current: rootElement }, isActive, dispatch);
 		return null;
 	};
 	const root = createRoot(document.createElement("div"));
@@ -79,23 +71,6 @@ describe("useExitPreviewOnEscape", () => {
 		pressInChild({ key: "a" });
 		expect(dispatch).not.toHaveBeenCalled();
 		expect(rootListener).toHaveBeenCalled();
-	});
-
-	it("keeps Escape from the shortcuts without leaving preview while a press is held", () => {
-		const { dispatch, rootListener, pressInChild } = mountOnRoot(
-			true,
-			() => true,
-		);
-		const stopImmediatePropagation = vi.spyOn(
-			KeyboardEvent.prototype,
-			"stopImmediatePropagation",
-		);
-		const event = pressInChild({ key: "Escape" });
-		expect(dispatch).not.toHaveBeenCalled();
-		expect(event.defaultPrevented).toBe(true);
-		expect(stopImmediatePropagation).toHaveBeenCalledTimes(1);
-		expect(rootListener).not.toHaveBeenCalled();
-		stopImmediatePropagation.mockRestore();
 	});
 
 	/** Inactive covers the host's preview, an open modal and a drag under way alike. */

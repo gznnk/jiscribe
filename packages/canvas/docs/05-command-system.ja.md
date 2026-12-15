@@ -54,7 +54,7 @@ Command パターンで一元管理するしくみ。
 
 `Command.category` は UI 上のグルーピングに使う分類で、取りうる値は `CommandTypes.ts` にある。
 実行の関門も兼ね、ドラッグ中とプレビュー中は `"view"` のコマンドしか実行されない（`commands/utils/isCommandRunnable.ts`。カテゴリの無いプラグインのコマンドも止まる）。
-キーボードショートカットは、ポインターを押したままドラッグの閾値に届く前でも同じコマンドを拒む。押下がそのまま、コマンドの変えた state をドラッグし始めないためで、この関門はキーボードの入口にだけあり reducer には無い（効かない入口は `useKeyboardShortcuts` の `isPressHeld` に挙げてある）。
+キーボードショートカットは、ポインターを押したままドラッグの閾値に届く前でも（`CanvasControllerState.isPressHeld`）同じコマンドを拒む。押下がそのまま、コマンドの変えた state をドラッグし始めないためで、この関門はキーボードの入口にだけあり reducer には無い（効かない入口は `useKeyboardShortcuts` が `isPressHeld` を読む箇所に挙げてある）。
 ディレクトリ構成の方が細かいのは、実装上の整理単位だからである。
 
 ## Undo / Redo（history）

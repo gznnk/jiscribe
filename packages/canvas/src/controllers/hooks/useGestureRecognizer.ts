@@ -50,13 +50,6 @@ export type UseGestureRecognizerReturn = {
 	 * code reads state those gestures change.
 	 */
 	processPendingGestures: () => void;
-	/**
-	 * Whether a pointer press is held on the canvas (see
-	 * GestureRecognizer.isPressHeld); judged by the events processed so far, so call
-	 * processPendingGestures first when a pointer event of this frame may still be
-	 * queued.
-	 */
-	isPressHeld: () => boolean;
 };
 
 /**
@@ -160,7 +153,6 @@ export const useGestureRecognizer = ({
 			resetGestureState: () => recognizerRef.current?.cancelPendingGesture(),
 			processPendingGestures: () =>
 				recognizerRef.current?.processPendingBatch(),
-			isPressHeld: () => recognizerRef.current?.isPressHeld() ?? false,
 		}),
 		[],
 	);
