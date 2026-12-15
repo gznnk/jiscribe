@@ -85,7 +85,8 @@ Ctrl/Cmd+Y が今までどおり届く。
 `copy` / `cut` は選択を内部クリップボード（state の `internalClipboard`）へ書き、`useClipboardWrite` が
 それをシステムクリップボードへ書き出す。`paste` はシステムクリップボードを読み出し（読めないか不正なら
 内部クリップボードを使う）、`PASTE` アクションで適用する（`useClipboardPaste` → `handlePaste`）。
-`duplicate` はクリップボードを介さずに選択を複製する。
+`duplicate` はクリップボードを介さずに選択を複製する。Alt を押して始めた移動ドラッグも同じ手順で複製する
+（`insertSelectionDuplicates`。[ジェスチャーシステム](./04-gesture-system.ja.md)の「Alt ドラッグで選択を複製する」参照）。
 
 > **untrusted 入力の検証**: クリップボード経由で外部から入る JSON は信頼できないため、貼り付けの
 > 境界で検証する（[設計思想](./01-design-philosophy.ja.md) の「境界での防御」）。`useClipboardPaste` は

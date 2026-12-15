@@ -87,7 +87,8 @@ called without asking `canExecute`; Ctrl/Cmd+Z stays off it while a path is open
 `copy` / `cut` write the selection to the internal clipboard (the state's `internalClipboard`), and `useClipboardWrite`
 writes that out to the system clipboard. `paste` reads the system clipboard (falling back to the internal clipboard when
 it cannot be read or is invalid) and applies the content via the `PASTE` action (`useClipboardPaste` → `handlePaste`).
-`duplicate` clones the selection without going through the clipboard.
+`duplicate` clones the selection without going through the clipboard. A move drag started with Alt copies it
+the same way (`insertSelectionDuplicates`; see "Alt-dragging a selection copies it" in [Gesture System](./04-gesture-system.md)).
 
 > **Validating untrusted input**: JSON coming from outside via the clipboard cannot be trusted, so it is validated
 > at the paste boundary (see "Defense at the boundary" in [Design Philosophy](./01-design-philosophy.md)).
