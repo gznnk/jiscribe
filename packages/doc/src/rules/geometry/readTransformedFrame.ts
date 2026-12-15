@@ -18,10 +18,50 @@ export const IDENTITY_TRANSFORM: Readonly<Transform> = Object.freeze({
 });
 
 /**
+ * The rotation and flips a frame is turned and flipped by, read without building
+ * the frame — what a renderer drawing the frame by its own fields takes.
+ * readTransformedFrame reads its transform through this.
+ *
+ * @param value - A canvas state, a doc-layer endpoint owner or a bare frame;
+ *   only its `features` and its `rotation` / `scaleX` / `scaleY` are read, so it
+ *   need not be a frame. Its `features`, when it carries them, decide: with
+ *   `turnAndFlip` the three fields are read, without it they are ignored, stray
+ *   ones included. Without `features` the fields are read where present
+ * @returns {@link IDENTITY_TRANSFORM} itself, shared and frozen, for a type
+ *   without `turnAndFlip` and for a value carrying none of the three fields. The
+ *   value itself when the three form a Transform (isTransform). Else a fresh
+ *   `{ rotation, scaleX, scaleY }`, each field present taken as it stands and
+ *   rotation 0 / scale 1 for each one missing — the only case that allocates
+ */
+export const readFrameTransform = (value: object): Readonly<Transform> => {
+	const { features } = value as { features?: unknown };
+	if (
+		isObject(features) &&
+		!readTransformFeatures(features as Pick<ObjectFeatures, "transform">)
+			.turnAndFlip
+	) {
+		return IDENTITY_TRANSFORM;
+	}
+	if (isTransform(value)) {
+		return value;
+	}
+	const { rotation, scaleX, scaleY } = value as Partial<Transform>;
+	if (rotation === undefined && scaleX === undefined && scaleY === undefined) {
+		return IDENTITY_TRANSFORM;
+	}
+	return {
+		rotation: rotation ?? IDENTITY_TRANSFORM.rotation,
+		scaleX: scaleX ?? IDENTITY_TRANSFORM.scaleX,
+		scaleY: scaleY ?? IDENTITY_TRANSFORM.scaleY,
+	};
+};
+
+/**
  * A value that may be a frame, read as the frame it is turned and flipped by —
  * what a geometry calculation taking a TransformedFrame is handed. A frame of a
  * type without `turnAndFlip` reads as unturned, so it is resized, snapped,
- * anchored and outlined like an unturned one of a type that turns.
+ * anchored and outlined like an unturned one of a type that turns. The
+ * transform is read by readFrameTransform.
  *
  * Use the result for geometry only: where the value goes on being used as the
  * object (a registry callback, an identity-keyed cache, the base of a state
@@ -47,35 +87,21 @@ export const readTransformedFrame = <T extends object>(
 	if (!isFrame(value)) {
 		return null;
 	}
-	const { features } = value as { features?: unknown };
+	const fields = value as Frame & Partial<Transform>;
+	const transform = readFrameTransform(value);
 	if (
-		isObject(features) &&
-		!readTransformFeatures(features as Pick<ObjectFeatures, "transform">)
-			.turnAndFlip
-	) {
-		return readUnturned(value);
-	}
-	if (isTransform(value)) {
-		return value;
-	}
-	const { rotation, scaleX, scaleY } = value as Frame & Partial<Transform>;
-	return {
-		...value,
-		rotation: rotation ?? IDENTITY_TRANSFORM.rotation,
-		scaleX: scaleX ?? IDENTITY_TRANSFORM.scaleX,
-		scaleY: scaleY ?? IDENTITY_TRANSFORM.scaleY,
-	};
-};
-
-/** A frame of a type without `turnAndFlip`, read unturned: itself when it already holds the identity. */
-const readUnturned = <T extends Frame>(value: T): T & TransformedFrame => {
-	const { rotation, scaleX, scaleY } = value as Frame & Partial<Transform>;
-	if (
-		rotation === IDENTITY_TRANSFORM.rotation &&
-		scaleX === IDENTITY_TRANSFORM.scaleX &&
-		scaleY === IDENTITY_TRANSFORM.scaleY
+		transform === fields ||
+		(transform === IDENTITY_TRANSFORM &&
+			fields.rotation === IDENTITY_TRANSFORM.rotation &&
+			fields.scaleX === IDENTITY_TRANSFORM.scaleX &&
+			fields.scaleY === IDENTITY_TRANSFORM.scaleY)
 	) {
 		return value as T & TransformedFrame;
 	}
-	return { ...value, ...IDENTITY_TRANSFORM };
+	return {
+		...value,
+		rotation: transform.rotation,
+		scaleX: transform.scaleX,
+		scaleY: transform.scaleY,
+	};
 };

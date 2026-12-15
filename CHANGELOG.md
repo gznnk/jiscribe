@@ -45,7 +45,9 @@ aspectLock?: boolean }`, each read for a frame type (geometry `"rect"`,
   carry, `isUnresizableFrame` and `isUnturnableFrame` tell a frame type without
   `resize` or without `turnAndFlip`, and `readTransformedFrame` reads a value as
   the turned frame a geometry calculation takes — unturned for a type without
-  `turnAndFlip`, whatever stray fields it holds. `docOps.listTypes` gives each
+  `turnAndFlip`, whatever stray fields it holds. `readFrameTransform` reads only
+  the rotation and flips, by the same rule, without building the frame.
+  `docOps.listTypes` gives each
   frame type's `transform` flags.
 - **Canvas: a polyline or polygon can be drawn one vertex at a time.** With
   either tool armed, a click on the canvas places the first vertex, and each

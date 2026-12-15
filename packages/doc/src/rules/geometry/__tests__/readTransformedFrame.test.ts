@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import type { ObjectFeatures } from "../../../model/objects/types/ObjectFeatures";
-import { readTransformedFrame } from "../readTransformedFrame";
+import {
+	IDENTITY_TRANSFORM,
+	readFrameTransform,
+	readTransformedFrame,
+} from "../readTransformedFrame";
 
 const frame = { cx: 50, cy: 30, width: 100, height: 60 };
 
@@ -91,5 +95,50 @@ describe("readTransformedFrame", () => {
 			scaleX: 1,
 			scaleY: 1,
 		});
+	});
+});
+
+describe("readFrameTransform", () => {
+	it("hands back a turned type's value itself when it carries all three fields", () => {
+		const state = {
+			...frame,
+			rotation: 30,
+			scaleX: -1,
+			scaleY: 1,
+			features: features(true),
+		};
+
+		expect(readFrameTransform(state)).toBe(state);
+	});
+
+	it("reads a type without turnAndFlip as the shared identity, stray fields ignored", () => {
+		const state = {
+			...frame,
+			rotation: 30,
+			scaleX: -1,
+			scaleY: -1,
+			features: features({ resize: true }),
+		};
+
+		expect(readFrameTransform(state)).toBe(IDENTITY_TRANSFORM);
+	});
+
+	it("reads a value without features by the fields it carries", () => {
+		const bare = { ...frame, rotation: 45, scaleX: -1, scaleY: 1 };
+
+		expect(readFrameTransform(bare)).toBe(bare);
+	});
+
+	it("reads a value carrying none of the three fields as the shared identity", () => {
+		expect(readFrameTransform({ ...frame })).toBe(IDENTITY_TRANSFORM);
+		expect(readFrameTransform({ ...frame, features: features(true) })).toBe(
+			IDENTITY_TRANSFORM,
+		);
+	});
+
+	it("fills in what a value leaves out of the three, at rotation 0 / scale 1", () => {
+		expect(
+			readFrameTransform({ ...frame, scaleX: -1, features: features(true) }),
+		).toEqual({ rotation: 0, scaleX: -1, scaleY: 1 });
 	});
 });

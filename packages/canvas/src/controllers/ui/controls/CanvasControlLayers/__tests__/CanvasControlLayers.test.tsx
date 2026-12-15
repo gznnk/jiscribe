@@ -5,6 +5,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
+import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import {
 	createTestPathDrawMode,
 	createTestPathPreview,
@@ -16,6 +17,7 @@ import type {
 } from "../../../../CanvasTypes";
 import { createInitialControllerState } from "../../../../reducer/createInitialControllerState";
 import { createTestRegistries } from "../../../../registries/createCanvasRegistries";
+import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
 import type { Stencil } from "../../../objects/Stencil";
 import { CanvasControlLayers } from "../CanvasControlLayers";
 
@@ -118,5 +120,64 @@ describe("CanvasControlLayers guides while a path is open", () => {
 		expect(drawn.snapX).toEqual([]);
 		expect(drawn.axisLockY).toEqual([]);
 		expect(drawn.previewCount).toBe(0);
+	});
+});
+
+describe("CanvasControlLayers rotation knob", () => {
+	/** A rect, which its type lets turn, selected alone. */
+	const selectedRect = {
+		objects: {
+			"rect-1": {
+				id: "rect-1",
+				type: "rect",
+				features: { type: "rect", geometry: "rect", transform: true },
+				cx: 50,
+				cy: 25,
+				width: 100,
+				height: 50,
+				rotation: 0,
+				scaleX: 1,
+				scaleY: 1,
+			} as unknown as ObjectState,
+		},
+		selection: selectionOf(["rect-1"]),
+	};
+
+	const hasKnob = (overrides: Partial<CanvasControllerState>): boolean => {
+		const canvasState: CanvasControllerState = {
+			...createInitialControllerState(emptyDoc, registries),
+			...selectedRect,
+			...overrides,
+		};
+		container = document.createElement("div");
+		document.body.appendChild(container);
+		root = createRoot(container);
+		const mounted = root;
+		act(() =>
+			mounted.render(
+				<svg>
+					<CanvasControlLayers
+						canvasState={canvasState}
+						draftObjects={canvasState.objects}
+					/>
+				</svg>,
+			),
+		);
+		return container.querySelector('[data-action="rotation"]') !== null;
+	};
+
+	it("is drawn for a selection its types let turn", () => {
+		expect(hasKnob({})).toBe(true);
+	});
+
+	it("follows the answer a transform drag read at its start", () => {
+		const transformDrag = {
+			kind: "transform",
+			startSnapshot: { allowedSelectionTransforms: { turnAndFlip: false } },
+			snapFeedback: null,
+			axisLockFeedback: null,
+		} as unknown as CanvasDrag;
+
+		expect(hasKnob({ drag: transformDrag })).toBe(false);
 	});
 });

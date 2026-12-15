@@ -79,6 +79,7 @@ const renderLayer = (
 			selectionDragKind={null}
 			selectionPolyRotation={selectionPolyRotation}
 			isVertexDragging={isVertexDragging}
+			transformDragAllowedSelectionTransforms={null}
 		/>,
 	);
 

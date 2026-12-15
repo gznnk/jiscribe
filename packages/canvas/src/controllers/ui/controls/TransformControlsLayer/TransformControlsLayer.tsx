@@ -1,6 +1,6 @@
 import { isPoly, readTransformedFrame } from "@jiscribe/doc";
 import type { TransformedFrame } from "@jiscribe/geometry";
-import { memo, useMemo } from "react";
+import { memo, useMemo, useRef } from "react";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
@@ -8,7 +8,10 @@ import type { CanvasControllerState } from "../../../CanvasTypes";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
 import { readPolyFrame } from "../../../utils/extent/readPolyFrame";
-import { readAllowedSelectionTransforms } from "../../../utils/readAllowedSelectionTransforms";
+import {
+	readAllowedSelectionTransforms,
+	type AllowedSelectionTransforms,
+} from "../../../utils/readAllowedSelectionTransforms";
 import { collectOutlinedPartRegions } from "../../utils/collectOutlinedPartRegions";
 import type { SelectionDragKind } from "../../utils/readSelectionDragKind";
 import { resolveTransformHandles } from "../ObjectTransformHandlesRegistry";
@@ -35,6 +38,19 @@ type TransformControlsLayerProps = {
 	 * or handles are being pulled out of a vertex (`drag.kind === "vertex"`)
 	 */
 	isVertexDragging: boolean;
+	/**
+	 * During a transform drag, the answer read at its start
+	 * (`drag.startSnapshot.allowedSelectionTransforms`), which the drag cannot
+	 * change; null outside one, the layer then reading the selection itself
+	 */
+	transformDragAllowedSelectionTransforms: AllowedSelectionTransforms | null;
+};
+
+/** What readAllowedSelectionTransforms last answered for the selection, and the objects it read. */
+type HeldRotatable = {
+	objects: Record<string, ObjectState>;
+	selectedIds: readonly string[];
+	rotatable: boolean;
 };
 
 /**
@@ -47,7 +63,9 @@ type TransformControlsLayerProps = {
  * vertices is dragged.
  * For multiple selections: shows controls for the multiSelectGroup.
  * In both, the rotation knob is drawn only for a selection that may be turned
- * (readAllowedSelectionTransforms).
+ * (readAllowedSelectionTransforms), read only once the frame is to be drawn: taken
+ * from the transform drag's start while one is open, else read once per objects
+ * and selection, so a re-render for a zoom alone reads nothing.
  */
 const TransformControlsLayerComponent: React.FC<
 	TransformControlsLayerProps
@@ -60,9 +78,30 @@ const TransformControlsLayerComponent: React.FC<
 	selectionDragKind,
 	selectionPolyRotation,
 	isVertexDragging,
+	transformDragAllowedSelectionTransforms,
 }) => {
 	const registries = useCanvasRegistries();
 	const selectedIds = selection.objectIds;
+	const heldRotatableRef = useRef<HeldRotatable | null>(null);
+	const readRotatable = (): boolean => {
+		if (transformDragAllowedSelectionTransforms !== null) {
+			return transformDragAllowedSelectionTransforms.turnAndFlip;
+		}
+		const held = heldRotatableRef.current;
+		if (
+			held !== null &&
+			held.objects === objects &&
+			held.selectedIds === selectedIds
+		) {
+			return held.rotatable;
+		}
+		const rotatable = readAllowedSelectionTransforms(
+			objects,
+			selectedIds,
+		).turnAndFlip;
+		heldRotatableRef.current = { objects, selectedIds, rotatable };
+		return rotatable;
+	};
 	const selectedObject =
 		selectedIds.length === 1 ? objects[selectedIds[0]] : undefined;
 	// Kept per object reference, so TransformControls' memo holds across renders
@@ -136,10 +175,7 @@ const TransformControlsLayerComponent: React.FC<
 		const { resize } = resolveTransformHandles(handles);
 		// Read only once the frame is to be drawn, past every early return above
 		// (a text edit or a move drag, say).
-		const { turnAndFlip: rotatable } = readAllowedSelectionTransforms(
-			objects,
-			selectedIds,
-		);
+		const rotatable = readRotatable();
 		if (!resize && !rotatable) {
 			return null;
 		}
@@ -161,9 +197,7 @@ const TransformControlsLayerComponent: React.FC<
 			<TransformControls
 				frame={multiSelectGroup}
 				zoom={zoom}
-				rotatable={
-					readAllowedSelectionTransforms(objects, selectedIds).turnAndFlip
-				}
+				rotatable={readRotatable()}
 			/>
 		);
 	}

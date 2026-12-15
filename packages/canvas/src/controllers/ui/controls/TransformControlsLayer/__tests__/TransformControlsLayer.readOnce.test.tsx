@@ -8,7 +8,10 @@ import type { ObjectState } from "../../../../../states/objects/base/ObjectState
 import { CanvasRegistriesContext } from "../../../../registries/CanvasRegistriesContext";
 import { createTestRegistries } from "../../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
-import { readAllowedSelectionTransforms } from "../../../../utils/readAllowedSelectionTransforms";
+import {
+	readAllowedSelectionTransforms,
+	type AllowedSelectionTransforms,
+} from "../../../../utils/readAllowedSelectionTransforms";
 import type { SelectionDragKind } from "../../../utils/readSelectionDragKind";
 import { TransformControls } from "../../TransformControls";
 import { TransformControlsLayer } from "../TransformControlsLayer";
@@ -49,6 +52,9 @@ const objects: Record<string, ObjectState> = {
 	} as unknown as ObjectState,
 };
 
+// One reference across renders, as the canvas state keeps it until the selection changes.
+const selection = selectionOf(["rect-1"]);
+
 let container: HTMLDivElement | null = null;
 let root: ReturnType<typeof createRoot> | null = null;
 
@@ -56,11 +62,15 @@ const render = ({
 	isTextEditing = false,
 	selectionDragKind = null,
 	drawn = objects,
+	zoom = 1,
+	transformDragAllowedSelectionTransforms = null,
 }: {
 	isTextEditing?: boolean;
 	selectionDragKind?: SelectionDragKind | null;
 	/** The objects to draw; a new record re-renders the layer, and a mount is reused */
 	drawn?: Record<string, ObjectState>;
+	zoom?: number;
+	transformDragAllowedSelectionTransforms?: AllowedSelectionTransforms | null;
 } = {}): HTMLDivElement => {
 	if (container === null || root === null) {
 		container = document.createElement("div");
@@ -73,12 +83,16 @@ const render = ({
 			<CanvasRegistriesContext.Provider value={registries}>
 				<svg>
 					<TransformControlsLayer
-						selection={selectionOf(["rect-1"])}
+						selection={selection}
 						objects={drawn}
+						zoom={zoom}
 						isTextEditing={isTextEditing}
 						selectionDragKind={selectionDragKind}
 						selectionPolyRotation={null}
 						isVertexDragging={false}
+						transformDragAllowedSelectionTransforms={
+							transformDragAllowedSelectionTransforms
+						}
 					/>
 				</svg>
 			</CanvasRegistriesContext.Provider>,
@@ -104,6 +118,40 @@ describe("TransformControlsLayer", () => {
 		render();
 
 		expect(readAllowedSelectionTransforms).toHaveBeenCalledTimes(1);
+	});
+
+	it("asks once for the same objects and selection, however often it re-renders", () => {
+		render({ zoom: 1 });
+		render({ zoom: 2 });
+		render({ zoom: 3 });
+
+		expect(readAllowedSelectionTransforms).toHaveBeenCalledTimes(1);
+	});
+
+	it("asks again once the objects change outside a transform drag", () => {
+		render();
+		render({ drawn: { ...objects } });
+
+		expect(readAllowedSelectionTransforms).toHaveBeenCalledTimes(2);
+	});
+
+	it("asks nothing on a transform drag's frames, drawing the answer read at its start", () => {
+		const startAnswer: AllowedSelectionTransforms = { turnAndFlip: false };
+		for (const width of [110, 120, 130]) {
+			render({
+				selectionDragKind: "transform",
+				drawn: {
+					"rect-1": { ...objects["rect-1"], width } as ObjectState,
+				},
+				transformDragAllowedSelectionTransforms: startAnswer,
+			});
+		}
+
+		expect(readAllowedSelectionTransforms).not.toHaveBeenCalled();
+		const rotatables = vi
+			.mocked(TransformControls)
+			.mock.calls.map(([props]) => props.rotatable);
+		expect(rotatables).toEqual([false, false, false]);
 	});
 
 	it("asks nothing while the selection is moved, the frame being hidden", () => {
