@@ -7,7 +7,6 @@ export const PolygonElement = styled.polygon<StrokePaintProps & FillPaintProps>`
 	${strokePaint}
 	${fillPaint}
 	pointer-events: all;
-	cursor: grab;
 
 	&:focus {
 		outline: none;
@@ -21,7 +20,6 @@ export const PolygonPathElement = styled.path<
 	${strokePaint}
 	${fillPaint}
 	pointer-events: all;
-	cursor: grab;
 
 	&:focus {
 		outline: none;

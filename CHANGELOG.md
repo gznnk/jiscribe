@@ -67,6 +67,16 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `interaction.getStatus()` reports it as `isPreviewing`, whoever entered it,
   and leaves it out of `isBusy`. `CanvasMessages` gains `toolbarPreview` (the
   toggle) and `previewExit` (the exit).
+- **Canvas: Space and a left drag pan.** While the canvas has focus and Space
+  is held, a mouse or pen left drag pans the view wherever it starts, over a
+  shape, a handle or with a drawing tool armed included, and coasts on after
+  release like a middle-button pan; it changes nothing else, and a click does
+  nothing. Everything in the canvas area shows `grab` meanwhile, and the drag
+  `grabbing`. Letting go of Space mid-drag keeps the pan to the release. Space
+  stays a typed space in a text field or a text edit, is left alone with a
+  modifier held or under `gestureHandling: "cooperative"`, and yields to a
+  command bound to it. The state gains `CanvasControllerState.isPanKeyHeld`, a
+  required field.
 - **CLI: an image can be the only file a diagram is kept in.** `validate`,
   `diagnose`, `render` and `preview` take a `.png` or `.svg` with a document
   embedded (one `render` or an editor's export wrote) wherever they take a
@@ -173,8 +183,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   (`ew-resize`, `ns-resize`, `nwse-resize`, `nesw-resize`), since each is
   dragged both ways along its axis. `getResizeCursorForRotation` returns these
   four in place of the eight one-way names.
-- **Canvas: a connector's label shows `grab`.** The label box is dragged like a
-  shape body, so it takes the shape's cursor instead of `move`.
+- **Canvas: shapes show the plain arrow.** A shape's body, a plugin shape's
+  included, and a connector's label (which showed `move`) no longer show
+  `grab`, which now means panning (Space and a left drag). Handles keep their
+  own cursors, the rotation knob its `grab`.
 - **Canvas: Duplicate and a repeated Paste pan to copies that land off
   screen.** The view moves just far enough to show them with a margin, keeps
   its zoom, and stops at the scroll wall. A repeated Paste no longer jumps its
@@ -206,10 +218,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   passed under the pointer, so turning the rotation knob, pulling a resize
   handle sideways or re-anchoring a connector end dropped to the arrow or to
   another shape's cursor. The canvas now holds the pressed element's cursor
-  until release; a grabbed shape and a pan show `grabbing`.
+  until release; the rotation knob and a pan show `grabbing`.
 - **A connector's arrowheads show the line's cursor.** They showed `grab` though
   the connector as a whole cannot be dragged; they now show `pointer` like the
-  line. A polyline's arrowheads keep `grab`.
+  line. A polyline's arrowheads show what its line shows.
 - **An arrowhead on a curved connector follows the curve into it.** The head
   faced along the tangent at its tip while the line stopped short along the
   curve, so where the curve turned tightly into an end (a vertex near the

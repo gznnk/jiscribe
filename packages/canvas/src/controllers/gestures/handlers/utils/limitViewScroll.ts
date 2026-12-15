@@ -4,6 +4,7 @@ import { calcScrollBounds } from "../../../utils/camera/calcScrollBounds";
 import { clampScrolledCamera } from "../../../utils/camera/clampScrolledCamera";
 import { isSameCamera } from "../../../utils/camera/isSameCamera";
 import { resolveScrollWallPadding } from "../../../utils/camera/resolveScrollWallPadding";
+import { isPanKeyPan } from "../../../utils/uiState/panKeyState";
 import { isPreviewPanTarget } from "../../../utils/uiState/previewState";
 import type { Gesture } from "../../recognizer/GestureRecognizerTypes";
 
@@ -11,7 +12,8 @@ import type { Gesture } from "../../recognizer/GestureRecognizerTypes";
  * Whether this gesture is one of the deliberate view scrolls the limit applies
  * to: the wheel (Ctrl held makes it a zoom, which is never limited), the grab
  * pan of a middle-/right-button drag, the one-finger touch pan, the pan of any
- * drag not on a menu in preview, and the fling a released pan leaves behind.
+ * drag not on a menu in preview, the Space pan, and the fling a released pan
+ * leaves behind.
  *
  * Every other way the view moves is left alone — the scroll a drag carries with
  * it (the wheel turned mid-drag, a drag held at the container edge), a zoom, a
@@ -32,12 +34,14 @@ const isViewScroll = (
 		case "drag":
 			// Middle/right button is the grab pan; a one-finger touch drag on the
 			// background pans too (both routed by CanvasEventHandler), and in
-			// preview so does every drag not on a menu (handleGesture's routing).
+			// preview so does every drag not on a menu, and a Space pan
+			// (handleGesture's routing).
 			return (
 				gesture.button === 1 ||
 				gesture.button === 2 ||
 				(gesture.pointerType === "touch" && gesture.targetKind === "canvas") ||
-				isPreviewPanTarget(previousState, gesture.targetKind)
+				isPreviewPanTarget(previousState, gesture.targetKind) ||
+				isPanKeyPan(previousState, gesture)
 			);
 		default:
 			return false;

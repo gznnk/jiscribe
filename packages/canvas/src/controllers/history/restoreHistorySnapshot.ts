@@ -117,6 +117,8 @@ export const restoreHistorySnapshot = (
 		// sidebars and preview stay as the user left them.
 		isChromeExpanded: state.isChromeExpanded,
 		previewOwner: state.previewOwner,
+		// Nor is the key the user is holding.
+		isPanKeyHeld: state.isPanKeyHeld,
 		stencilLibraryPanel: state.stencilLibraryPanel,
 		propertyPanel: state.propertyPanel,
 		history,

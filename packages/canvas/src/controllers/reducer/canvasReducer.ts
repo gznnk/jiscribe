@@ -299,6 +299,21 @@ export const createCanvasReducer =
 				return recordHistoryIfNeeded(settledState, state);
 			}
 
+			case "SET_PAN_KEY_HELD": {
+				if (action.isHeld === state.isPanKeyHeld) {
+					return state;
+				}
+				// Raised mid-drag it would turn the rest of that drag into a pan
+				// (isPanKeyPan); under a modal nothing on the canvas is pressed.
+				if (
+					action.isHeld &&
+					(state.drag !== null || state.activeModal !== null)
+				) {
+					return state;
+				}
+				return { ...state, isPanKeyHeld: action.isHeld };
+			}
+
 			case "STYLE_INTENT": {
 				// Style writes take two paths.
 				// (1) This case: dispatched from usePropertyUpdaters' handleStyleIntent via React

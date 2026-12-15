@@ -141,6 +141,7 @@ const SETTLING_BY_ACTION_TYPE = {
 	CLOSE_CONTEXT_MENU: { bypassed: "touches a menu only" },
 	CLOSE_MODAL: { bypassed: "touches a modal only" },
 	CLOSE_OTHER_SHAPES_POPOVER: { bypassed: "touches a popover only" },
+	SET_PAN_KEY_HELD: { bypassed: "touches the pan key flag only" },
 } satisfies Record<CanvasAction["type"], "settled" | { bypassed: string }>;
 
 /** A state and an action of each type that reaches the branch that rewrites. */
@@ -295,6 +296,10 @@ const SCENARIO_BY_ACTION_TYPE = {
 	CLOSE_OTHER_SHAPES_POPOVER: () => ({
 		state: { ...baseState, isOtherShapesPopoverOpen: true },
 		action: { type: "CLOSE_OTHER_SHAPES_POPOVER" },
+	}),
+	SET_PAN_KEY_HELD: () => ({
+		state: baseState,
+		action: { type: "SET_PAN_KEY_HELD", isHeld: true },
 	}),
 } satisfies Record<CanvasAction["type"], () => Scenario>;
 

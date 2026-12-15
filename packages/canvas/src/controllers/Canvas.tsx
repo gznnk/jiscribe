@@ -56,6 +56,7 @@ import { useNotifySaveRequest } from "./hooks/useNotifySaveRequest";
 import { useNotifySelectionChange } from "./hooks/useNotifySelectionChange";
 import { useNotifySidebarsChange } from "./hooks/useNotifySidebarsChange";
 import { useNotifyViewportChange } from "./hooks/useNotifyViewportChange";
+import { usePanKeyHold } from "./hooks/usePanKeyHold";
 import { usePropertyPanelState } from "./hooks/usePropertyPanelState";
 import { usePropertyUpdaters } from "./hooks/usePropertyUpdaters";
 import { useRunPendingCommand } from "./hooks/useRunPendingCommand";
@@ -638,6 +639,10 @@ const CanvasComponent = ({
 		registries,
 	});
 
+	// After useKeyboardShortcuts, so a command bound to Space outranks the pan
+	// (see usePanKeyHold).
+	usePanKeyHold(rootRef, gestureHandling, dispatch, processPendingGestures);
+
 	// Initial focus plus reclaiming it when it silently falls to body because the focused
 	// element unmounted.
 	useCanvasFocusScope(rootRef, autoFocus);
@@ -766,9 +771,12 @@ const CanvasComponent = ({
 		toolbar?.show !== false &&
 		hasPreviewToggleInBar;
 
-	// The press-and-hold grabbing of a pan comes from useDragCursorLock.
+	// The press-and-hold grabbing of a pan comes from useDragCursorLock. Space
+	// held puts grab over what the viewport holds too, each element's own
+	// cursor included.
+	const isPanKeyGrabShown = state.isPanKeyHeld && state.drag === null;
 	let viewportCursor: string | undefined;
-	if (isPreviewing) {
+	if (isPreviewing || isPanKeyGrabShown) {
 		viewportCursor = "grab";
 	} else if (drawingPresetId !== null) {
 		viewportCursor = "crosshair";
@@ -844,6 +852,7 @@ const CanvasComponent = ({
 						data-kind="canvas"
 						ref={canvasRef}
 						cursor={viewportCursor}
+						isGrabCursorForced={isPanKeyGrabShown}
 					>
 						<Container>
 							<CanvasView

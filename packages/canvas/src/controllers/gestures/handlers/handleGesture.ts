@@ -14,6 +14,7 @@ import { resolveSnapCandidates } from "./utils/snap/resolveSnapCandidates";
 import { ZOOM } from "../../utils/camera/zoom";
 import { buildSelectedIdsWithDescendants } from "../../utils/tree/buildSelectedIdsWithDescendants";
 import { createInertDrag } from "../../utils/uiState/createInertDrag";
+import { isPanKeyPan } from "../../utils/uiState/panKeyState";
 import { isPreviewPanTarget } from "../../utils/uiState/previewState";
 import type { CanvasEvent, EventType } from "../registry/GestureHandlerTypes";
 
@@ -50,7 +51,8 @@ const EVENT_CLOSE_OUT_TYPES: readonly EventType[] = [
  *
  * Routing uses the canvas's own gesture handler registry, passed in via
  * `registries` (populated when its bundle is built by `createCanvasRegistries`).
- * In preview every event not on a menu is routed to the canvas background.
+ * In preview every event not on a menu is routed to the canvas background, and
+ * so is a Space pan's (isPanKeyPan).
  */
 export const handleGesture = (
 	state: CanvasControllerState,
@@ -105,8 +107,12 @@ export const handleGesture = (
 	canvasEvent = { ...canvasEvent, gestureHandling };
 	// In preview a press anywhere but on a menu pans, so it is routed as one on
 	// the background whatever it landed on. A menu keeps its own handler: the one
-	// mounted in preview is the exit (PreviewExitButton).
-	if (isPreviewPanTarget(state, canvasEvent.targetKind)) {
+	// mounted in preview is the exit (PreviewExitButton). A Space pan is routed
+	// the same way.
+	if (
+		isPreviewPanTarget(state, canvasEvent.targetKind) ||
+		isPanKeyPan(state, canvasEvent)
+	) {
 		canvasEvent = {
 			...canvasEvent,
 			targetKind: "canvas",

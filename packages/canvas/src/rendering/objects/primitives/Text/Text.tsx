@@ -3,7 +3,7 @@ import type React from "react";
 import { memo, useMemo } from "react";
 
 import { calcTextLineHitRects } from "./calcTextLineHitRects";
-import { TextHitGroup, TextHitRect } from "./TextStyled";
+import { TextHitRect } from "./TextStyled";
 import { resolveTextObjectFont } from "../../../../states/objects/primitives/text/resolveTextObjectFont";
 import type { TextState } from "../../../../states/objects/primitives/text/TextState";
 import { readRichTextSlot } from "../../../../states/objects/types/TextSlots";
@@ -60,7 +60,9 @@ const TextComponent: React.FC<TextState & TextEditable> = ({
 
 	return (
 		<>
-			<TextHitGroup
+			{/* The object's single `[data-kind]` element (the DOM contract), opted out of
+			    image export: nothing under it is meant to be seen. */}
+			<g
 				data-kind="object"
 				data-id={id}
 				data-canvas-export="exclude"
@@ -77,7 +79,7 @@ const TextComponent: React.FC<TextState & TextEditable> = ({
 						height={hitRect.height}
 					/>
 				))}
-			</TextHitGroup>
+			</g>
 			{bodySlot !== undefined && (
 				<TextOverlay
 					x={-width / 2}
