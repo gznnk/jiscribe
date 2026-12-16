@@ -220,6 +220,14 @@ export type { AutoHeightDeclaration } from "./rules/text/block/supportsAutoHeigh
 // diagnostics.
 export { isMissingBounds } from "./rules/geometry/isMissingBounds";
 export type { BoundsDeclaration } from "./rules/geometry/isMissingBounds";
+// How far each box moves to align or distribute: the one calculation behind the
+// doc ops alignObjects / distributeObjects and the canvas's align commands.
+export {
+	calcAlignDeltas,
+	calcDistributeDeltas,
+	isHorizontalAlignEdge,
+} from "./rules/geometry/arrangeDeltas";
+export type { AlignEdge, DistributeAxis } from "./rules/geometry/arrangeDeltas";
 // Which connect point ids a connector end may name on an object: what the doc-ops
 // hold a write to, and what the headless diagnostics hold a stored end to.
 export { listConnectPointIds } from "./rules/connector/listConnectPointIds";
@@ -250,13 +258,11 @@ export {
 	type AddObjectEntry,
 	type AddObjectParams,
 	type AddObjectsToGroupResult,
-	type AlignEdge,
 	type AnchorHandleId,
 	ConnectorRouteKeptReasons,
 	type ConnectorRouteKeptReason,
 	type ConnectParams,
 	type DeleteObjectsResult,
-	type DistributeAxis,
 	type DocOps,
 	type GetZOrderResult,
 	type GroupObjectsResult,

@@ -282,7 +282,7 @@ export const selectors = {
 	propertyPanelDocumentSet: (property: string, value: string) =>
 		`${PROPERTY_PANEL} [data-action="doc:${property}:${value}"]`,
 
-	/** A command button inside the sidebar (the Arrange section's stacking-order and grouping buttons; the Tidy up section's auto layout and redraw buttons). */
+	/** A command button inside the sidebar (the Arrange section's stacking-order, align, distribute and grouping buttons; the Tidy up section's auto layout and redraw buttons). */
 	propertyPanelCommand: (commandId: string) =>
 		`${PROPERTY_PANEL} [data-action="command:${commandId}"]`,
 

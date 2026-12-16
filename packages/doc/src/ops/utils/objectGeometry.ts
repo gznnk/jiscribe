@@ -33,6 +33,7 @@ import {
 	getObjectBounds,
 	readObjectHeight,
 } from "../../rules/geometry/objectBounds";
+import { getObjectOccupiedBounds } from "../../rules/geometry/objectOccupiedBounds";
 import { calcPointDocDrawnTopLeft } from "../../rules/geometry/pointDocDrawnTopLeft";
 import { readDocTransform } from "../../rules/geometry/readDocTransform";
 import {
@@ -108,7 +109,7 @@ export const calcWorldBoundsOfLocalRect = (
 	);
 };
 
-/** Why {@link getObjectBounds} found no box for `object`, as requireObjectBounds reports it. */
+/** Why `object` has no box, as requireObjectBounds and requireObjectOccupiedBounds report it. */
 const describeMissingBounds = (
 	object: ObjectRecord,
 	definitions: DocDefinitions,
@@ -135,6 +136,26 @@ export const requireObjectBounds = (
 	definitions: DocDefinitions,
 ): Rect => {
 	const bounds = getObjectBounds(object, definitions);
+	if (bounds === null) {
+		throw new DocOperationError(describeMissingBounds(object, definitions));
+	}
+	return bounds;
+};
+
+/**
+ * {@link getObjectOccupiedBounds} that fails instead of returning null, for the ops
+ * that line objects up by the box they are drawn in (align, distribute).
+ *
+ * @param object - Object to measure
+ * @param definitions - Type table `features.geometry` and `features.transform` are read from
+ * @returns The box it occupies, turned and flipped as drawn
+ * @throws {@link DocOperationError} for a connector, an empty group, or an unknown type
+ */
+export const requireObjectOccupiedBounds = (
+	object: ObjectRecord,
+	definitions: DocDefinitions,
+): Rect => {
+	const bounds = getObjectOccupiedBounds(object, definitions);
 	if (bounds === null) {
 		throw new DocOperationError(describeMissingBounds(object, definitions));
 	}

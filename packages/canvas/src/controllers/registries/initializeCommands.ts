@@ -1,5 +1,7 @@
 import type { CanvasRegistries } from "./CanvasRegistries";
 import type { CanvasPlugin } from "../../plugin/CanvasPlugin";
+import { alignCommands } from "../commands/arrange/align/AlignCommands";
+import { distributeCommands } from "../commands/arrange/align/DistributeCommands";
 import { BringForwardCommand } from "../commands/arrange/BringForwardCommand";
 import { BringToFrontCommand } from "../commands/arrange/BringToFrontCommand";
 import {
@@ -88,6 +90,9 @@ export const ALL_COMMANDS: Command[] = [
 	BringForwardCommand,
 	SendBackwardCommand,
 	SendToBackCommand,
+	// Align (6) and distribute (2) commands
+	...alignCommands,
+	...distributeCommands,
 	// Automatic layout commands
 	LayoutTopToBottomCommand,
 	LayoutLeftToRightCommand,
