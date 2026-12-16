@@ -16,7 +16,10 @@
 ブラウザがページ全体をズームしてしまうため。トラックパッドのピンチも同じイベントで届く。
 
 ジェスチャーの種類の正本は `GestureType`（`controllers/gestures/recognizer/GestureRecognizerTypes.ts`）。
-押下・ドラッグの開始／途中／終了・click / doubleClick のほか、wheel・pinch・longPress・慣性スクロール・hover などがある。
+押下・ドラッグの開始／途中／終了・click / doubleClick のほか、wheel・pinch・longPress・pressCancel・慣性スクロール・hover などがある。
+recognizer が取った押下（`pressed`）は、`click` / `doubleClick` / `dragEnd` / `longPress` / `pressCancel` の
+ちょうど 1 つで終わる。`pressCancel` は、ドラッグを確定していない押下が離されずに終わったとき（ポインターが
+キャンセルされた、または 2 本目のタッチでピンチになった）に出る。例外は `cancelPendingGesture` が捨てた押下で、何も出ない。
 
 `Gesture` は SVG 座標とクライアント座標の両方（`start` / `last` / `delta`）、修飾キー
 （`mods`）、ホバー要素（`getHovered()`：遅延評価＋メモ化のヒットテスト）、`targetId` / `targetKind`、
@@ -51,7 +54,7 @@
   （per-target ハンドラは `isPerTargetInteraction` で拒否）、他の何よりも先に処理する。hover が動かすのは
   その描画のラバーバンドだけである。
 - **2本指ピンチ（タッチ）**: 1本目のタッチがドラッグ確定する前に2本目の pointerdown が来ると、
-  保留中の press を破棄してピンチモードに入る。`pinch` は `zoomScale`（指間距離比）と
+  保留中の press を `pressCancel` で閉じてピンチモードに入る。`pinch` は `zoomScale`（指間距離比）と
   `scrollDelta`（中点移動）を載せ、1フレーム1発火に集約される（`settleBatch`）。
   キャンバスのパンドラッグ中は2本目で `dragEnd` を発火してパンを閉じ、ピンチへ移行する。
   図形ドラッグ中・シェイプ描画中およびマウス／ペンでは追加の pointerdown を単に無視する
@@ -88,7 +91,7 @@
 `handleGesture`（`controllers/gestures/handlers/handleGesture.ts`）がルーター。
 `Gesture` を `CanvasEvent` に変換し（`wheel` は `ctrl` の有無で `zoom` / `scroll` に分岐、
 `inertialScroll` は常に `scroll`、`pinch` は `zoom` → `scroll` の順に分解、
-`inertialScrollEnd` は状態遷移として消費しどこにも渡さない）、
+`inertialScrollEnd` と `pressCancel` は状態遷移として消費しどこにも渡さない）、
 `gestureHandlerRegistry` 経由で対象ハンドラへ渡す。各ハンドラは `targetKind` で
 自分が処理すべきイベントかを判定する。registry には `targetKind` ごとに 1 ハンドラだけを
 登録する（`controllers/registries/initializeGestureHandlerRegistry.ts`）。さらに細かい分岐（`targetId` / `data-action` / `data-part` / イベント種）が要る kind では、
@@ -127,6 +130,9 @@
 `drag.startSnapshot` は操作開始時の objects / keyPoints / snapCandidates 等で、ドラッグ中の計算はこれを基準にする。
 ドラッグ単位のもの（スナップと軸ロックのガイド、端スクロールの可否、範囲選択の矩形、引き出し中のコネクター、
 StencilLibrary から運ぶプリセット、描画中の範囲）もすべて `drag` に載るので、締めで `drag` を落とせば全部終わる。
+`isPressHeld` はドラッグを挟む押下 1 回分で、`handleGesture` が `pressed` で立て、押下を終えるジェスチャーで倒す。
+立て倒しはハンドラの後に行うので、ハンドラが走らせたコマンドが別の値を残すことはない。キーボードショートカットが
+これを読む（[コマンドシステム](./05-command-system.ja.md)）。
 
 2 軸をまたぐ規則が 1 つあり、型ではなく各ハンドラが守る: 図形に触れるドラッグは、開いているテキスト編集と
 並走しない。キャンバスの内容を変えうるジェスチャーを扱うハンドラが、先に `commitTextEditIntoDragSnapshot` で編集を確定する。

@@ -160,6 +160,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   curve from its start and back from its end. `@jiscribe/doc`'s
   `calcCurvedConnectorArrowHeadRadians` aims the heads of a curved connector
   the same way, from its spans.
+- **Canvas: the state says whether a pointer press is held.**
+  `CanvasControllerState.isPressHeld`, a required field, is true from a press
+  on the canvas until it is let go, cancelled, held into a long press or turned
+  into a pinch, whether or not it has started a drag.
 
 ### Changed
 
@@ -219,6 +223,13 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **A shortcut pressed with the button held, before the pointer moves far
+  enough to drag, no longer acts on what the press is about to drag.** Delete,
+  Ctrl/Cmd+D, an arrow nudge, Enter opening a text edit, undo and the rest
+  went through and the press then dragged the state they left. The keyboard
+  now refuses the same commands it refuses mid-drag until the button is let
+  go; the view commands still run, and in preview Escape no longer leaves it
+  while the button is held. A key pressed with the release itself applies.
 - **Repeated Duplicate and Paste keep the spacing you set.** After moving a
   copy and duplicating or pasting again, the next copy was spaced by only how
   far the copy had been moved, leaving out the step it had already been placed

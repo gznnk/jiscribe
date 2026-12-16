@@ -18,8 +18,9 @@ import type { CanvasAction } from "../reducer/CanvasActions";
  * @param rootRef - The focusable canvas root useKeyboardShortcuts listens on;
  *   nothing is attached while it is null (before mount)
  * @param isActive - True only while `previewOwner === "toggle"`, no modal is
- *   open (the modal's own Escape closes it first) and no drag is under way
- *   (`togglePreview` refuses mid-drag, so the key is left to go on to
+ *   open (the modal's own Escape closes it first) and no drag is under way nor
+ *   press held (`togglePreview` refuses mid-drag, and a press would go on to
+ *   open its drag in edit mode, so the key is left to go on to
  *   useKeyboardShortcuts untouched); the listener exists only while true. The host's `viewOnly` preview never sets
  *   it, since only the host can end that one.
  * @param dispatch - Receives the `togglePreview` COMMAND

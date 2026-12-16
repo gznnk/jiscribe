@@ -12,8 +12,8 @@ import type * as RecognizerUtils from "../utils";
  * Behavior coverage for the two-finger touch pinch (pan + zoom).
  *
  * State machine under test:
- *   - a second touch pointerdown before dragStart discards the press (no click)
- *     and enters pinch mode; during a confirmed drag it converts (dragEnd, then
+ *   - a second touch pointerdown before dragStart closes the press with
+ *     pressCancel (no click) and enters pinch mode; during a confirmed drag it converts (dragEnd, then
  *     pinch) only when the injected shouldPinchFromDrag policy allows, and is
  *     ignored otherwise (#25 palm rejection; which drags convert is the
  *     consumer's knowledge — see isViewportPanDrag's own test)
@@ -188,7 +188,7 @@ const makeContainer = () => {
 };
 
 describe("GestureRecognizer pinch entry", () => {
-	it("a second touch before dragStart discards the press: no click on release", () => {
+	it("a second touch before dragStart closes the press with pressCancel: no click on release", () => {
 		const { dispatch, types } = setup();
 
 		dispatch(makeEvent("pointerdown", 100, 100, 1000, { pointerId: 1 }));
@@ -200,7 +200,23 @@ describe("GestureRecognizer pinch entry", () => {
 		dispatch(makeEvent("pointerup", 200, 100, 1030, { pointerId: 2 }));
 		flushRaf();
 
-		expect(types()).toEqual(["pressed"]);
+		expect(types()).toEqual(["pressed", "pressCancel"]);
+	});
+
+	it("a second touch before dragStart fires pressCancel at the press's last position, ahead of the first pinch", () => {
+		const { dispatch, types, events } = setup();
+
+		dispatch(makeEvent("pointerdown", 100, 100, 1000, { pointerId: 1 }));
+		flushRaf();
+		// Within the touch slop, so the press has not confirmed a drag
+		dispatch(makeEvent("pointermove", 103, 100, 1005, { pointerId: 1 }));
+		dispatch(makeEvent("pointerdown", 200, 100, 1010, { pointerId: 2 }));
+		flushRaf();
+		dispatch(makeEvent("pointermove", 300, 100, 1020, { pointerId: 2 }));
+		flushRaf();
+
+		expect(types()).toEqual(["pressed", "pressCancel", "pinch"]);
+		expect(events[1]?.clientLast).toEqual({ x: 103, y: 100 });
 	});
 
 	it("a second touch during a drag the policy allows closes it with dragEnd and enters the pinch", () => {
@@ -401,13 +417,13 @@ describe("GestureRecognizer pinch exit", () => {
 		dispatch(makeEvent("pointerup", 150, 150, 1040, { pointerId: 1 }));
 		flushRaf();
 
-		expect(types()).toEqual(["pressed"]);
+		expect(types()).toEqual(["pressed", "pressCancel"]);
 
 		// A fresh press starts a normal gesture again
 		dispatch(makeEvent("pointerdown", 100, 100, 2000, { pointerId: 3 }));
 		dispatch(makeEvent("pointerup", 100, 100, 2010, { pointerId: 3 }));
 		flushRaf();
-		expect(types()).toEqual(["pressed", "pressed", "click"]);
+		expect(types()).toEqual(["pressed", "pressCancel", "pressed", "click"]);
 	});
 
 	it("pointercancel of a pinch finger also ends the pinch silently", () => {
@@ -422,7 +438,7 @@ describe("GestureRecognizer pinch exit", () => {
 		dispatch(makeEvent("pointermove", 300, 100, 1030, { pointerId: 1 }));
 		flushRaf();
 
-		expect(types()).toEqual(["pressed"]);
+		expect(types()).toEqual(["pressed", "pressCancel"]);
 	});
 
 	it("a third finger neither joins the pinch nor starts a new gesture", () => {
@@ -435,7 +451,7 @@ describe("GestureRecognizer pinch exit", () => {
 		dispatch(makeEvent("pointerdown", 150, 200, 1020, { pointerId: 3 }));
 		flushRaf();
 
-		expect(types()).toEqual(["pressed"]);
+		expect(types()).toEqual(["pressed", "pressCancel"]);
 
 		// The pinch still works after the third finger's interruption
 		dispatch(makeEvent("pointermove", 300, 100, 1030, { pointerId: 2 }));
@@ -482,6 +498,6 @@ describe("GestureRecognizer pinch pointer capture", () => {
 		// Moves after the abort fire nothing
 		dispatch(makeEvent("pointermove", 300, 100, 1020, { pointerId: 2 }));
 		flushRaf();
-		expect(events.map((e) => e.type)).toEqual(["pressed"]);
+		expect(events.map((e) => e.type)).toEqual(["pressed", "pressCancel"]);
 	});
 });

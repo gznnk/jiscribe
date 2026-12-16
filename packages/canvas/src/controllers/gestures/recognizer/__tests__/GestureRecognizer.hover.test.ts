@@ -298,7 +298,7 @@ describe("GestureRecognizer hover", () => {
 		dispatch(makeEvent("pointermove", 50, 50, 1010, { pointerId: 3 }));
 		flushRaf();
 
-		expect(types()).toEqual(["pressed"]);
+		expect(types()).toEqual(["pressed", "pressCancel"]);
 	});
 
 	it("fires one hover per frame, carrying the last position of the frame", () => {

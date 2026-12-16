@@ -161,6 +161,26 @@ describe("canvasReducer - SET_HOST_VIEW_ONLY", () => {
 		expect(next.history).toBe(midMove.history);
 	});
 
+	it("lowers isPressHeld when turned on with a press held", () => {
+		const state = createTestState(twoRectsDoc, { isPressHeld: true });
+
+		const next = applyActions(state, [setHostViewOnly(true)]);
+
+		expect(next.isPressHeld).toBe(false);
+	});
+
+	it("lowers isPressHeld when turned off with a press held", () => {
+		const hosted = applyActions(createTestState(twoRectsDoc), [
+			setHostViewOnly(true),
+		]);
+
+		const next = applyActions({ ...hosted, isPressHeld: true }, [
+			setHostViewOnly(false),
+		]);
+
+		expect(next.isPressHeld).toBe(false);
+	});
+
 	it("takes over a preview the toggle entered", () => {
 		const { previewed } = movedThenPreviewed();
 

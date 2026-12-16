@@ -22,6 +22,11 @@ export type GestureType =
 	// Touch only: a press held for LONG_PRESS_DURATION_MS within the drag slop.
 	// Ends the gesture — the pointerup that follows fires nothing (no click).
 	| "longPress"
+	// Ends a press that had not confirmed a drag without a release: its pointer
+	// was cancelled, or a second touch turned it into a pinch (fired before the
+	// first pinch). Never fired for a press that got a dragEnd. Never becomes a
+	// CanvasEvent: handleGesture only lowers isPressHeld on it.
+	| "pressCancel"
 	// One per frame while the fling left by a released pan drag decays
 	// (shouldFlingFromDrag).
 	// No pointer is down: it carries scrollDelta only, and handleGesture converts

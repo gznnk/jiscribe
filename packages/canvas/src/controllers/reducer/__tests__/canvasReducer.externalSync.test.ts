@@ -83,6 +83,13 @@ describe("canvasReducer (integration)", () => {
 			expect(after.historyCoalesce.recorded).toBeNull();
 			expect(after.historyCoalesce.pending).toBeNull();
 		});
+
+		it("lowers isPressHeld, as the press it dropped fires no end gesture", () => {
+			const state = { ...createState(), isPressHeld: true };
+			const after = canvasReducer(state, syncExternal());
+
+			expect(after.isPressHeld).toBe(false);
+		});
 	});
 
 	describe("the host's doc on the entry", () => {
@@ -151,6 +158,13 @@ describe("canvasReducer (integration)", () => {
 			expect(after.historyCoalesce.recorded).toBeNull();
 			expect(after.historyCoalesce.pending).toBeNull();
 			expect(after.viewport).toBe(state.viewport);
+		});
+
+		it("lowers isPressHeld, as the press it dropped fires no end gesture", () => {
+			const state = { ...createState(), isPressHeld: true };
+			const after = canvasReducer(state, loadDocument(otherDoc));
+
+			expect(after.isPressHeld).toBe(false);
 		});
 	});
 });

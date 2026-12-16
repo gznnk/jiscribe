@@ -892,6 +892,21 @@ export type CanvasControllerState = CanvasState & {
 	isPanKeyHeld: boolean;
 
 	/**
+	 * Whether a pointer press the gesture recognizer took is held on the canvas,
+	 * before and after it opens a drag, one on a native-pointer element (a menu
+	 * slider) included. handleGesture raises it on the press's
+	 * `pressed` gesture and lowers it on the gesture that ends the press (see
+	 * PRESS_END_TYPES there). Also lowered, on the terms `drag` is, by resetUiState (a doc swap,
+	 * which drops the press without firing) and by entering or leaving preview;
+	 * so an undo or redo restored mid-press reads false before the button is let
+	 * go. Like `drag` it is refreshed by a render: on a heavy document a key
+	 * handled within the frame of the pointerdown can still read false. The
+	 * keyboard shortcuts refuse the commands a drag refuses while it is true. Not
+	 * part of CanvasDoc, carries no history.
+	 */
+	isPressHeld: boolean;
+
+	/**
 	 * The shape library sidebar (StencilLibraryPanel). Editor chrome rather than
 	 * part of the document: canvas presses, Escape, selection changes and a doc
 	 * swap (resetUiState / restoreHistorySnapshot) all leave it as it is. Written
