@@ -171,7 +171,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   context menu follows what is selected.** A right click (or a touch long
   press) on empty canvas now clears the selection as a left click there does,
   except while a drawing tool is armed. The menu then lists the canvas's own
-  commands (Paste, Select All, Export); over a selection it lists the
+  commands (Undo, Redo, Paste, Select All, Export); over a selection it lists the
   selection's commands as before, the ones that cannot run drawn disabled. A
   press on the menu between its items, or on a disabled item, stays with the
   menu: it no longer closes it or reaches the canvas underneath.

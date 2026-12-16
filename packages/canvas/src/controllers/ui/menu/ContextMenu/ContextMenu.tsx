@@ -32,6 +32,9 @@ type CommandMenuItem =
 
 /** The menu over the canvas background, where nothing is selected (see selectContextMenuTarget). */
 const CANVAS_MENU_ITEMS: readonly CommandMenuItem[] = [
+	{ type: "command", commandId: "undo" },
+	{ type: "command", commandId: "redo" },
+	{ type: "separator" },
 	{ type: "callback", commandId: "paste" },
 	{ type: "command", commandId: "selectAll" },
 	{ type: "separator" },

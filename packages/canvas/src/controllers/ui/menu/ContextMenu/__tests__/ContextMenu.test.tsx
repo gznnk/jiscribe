@@ -61,6 +61,8 @@ const readCommandIds = (container: HTMLElement): string[] =>
 describe("ContextMenu", () => {
 	it("lists the canvas's own commands while nothing is selected", () => {
 		expect(readCommandIds(renderMenu([]))).toEqual([
+			"undo",
+			"redo",
 			"paste",
 			"selectAll",
 			"export",
