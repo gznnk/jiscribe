@@ -5,8 +5,9 @@ type AlignObjectsBottomIconProps = {
 	height?: number;
 };
 
-// Whole-pixel rectangles on a 16 px grid, snapped by crispEdges: the sidebar
-// draws these at 16 px, where anything scaled or rounded blurs.
+// Whole-pixel rectangles, snapped by crispEdges, on a grid of one unit per
+// pixel at the size the sidebar draws them (ALIGN_ICON_SIZE in AlignItem):
+// anything scaled or rounded blurs there.
 const AlignObjectsBottomIconComponent: React.FC<
 	AlignObjectsBottomIconProps
 > = ({ width = 16, height = 16 }) => {

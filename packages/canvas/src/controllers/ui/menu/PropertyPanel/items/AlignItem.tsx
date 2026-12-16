@@ -23,7 +23,10 @@ import {
 } from "../common/PropertyControlsStyled";
 import { PropertyRow } from "../common/PropertyRow";
 
-/** Edge in px of each button's icon. */
+/**
+ * Edge in px of each button's icon. The icons are drawn on a grid of this many
+ * units, so any other size scales them off the pixels.
+ */
 const ALIGN_ICON_SIZE = 16;
 
 type IconCommandButton = {
