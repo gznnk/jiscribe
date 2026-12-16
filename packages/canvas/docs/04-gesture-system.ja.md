@@ -65,7 +65,8 @@ recognizer が取った押下（`pressed`）は、`click` / `doubleClick` / `dra
   右クリック相当としてコンテキストメニューを開く。どちらも開く前に着地した図形
   （またはコネクター）を選択する。判定は左クリックと同じ `determineClickSelection` なので、
   メニューは指した対象に効く。既に選択に含まれる対象なら選択はそのまま保たれ、
-  背景では何も変わらない（`selectContextMenuTarget`）。
+  背景では選択が外れる（描画ツールを構えている間は外れない。`selectContextMenuTarget`）。
+  メニューの項目は、選択が空ならキャンバス向け、そうでなければ選択向けになる（`ContextMenu`）。
 - **慣性スクロール**: 中／右ボタンのパン（プレビュー中と Space を押している間はマウス／ペンの主ボタンのパンも）を動かしたまま離すと、view が滑り続ける。recognizer は
   生のポインタ座標を `enqueue` で記録し（`feed` は1フレーム1移動しか見ないのでフリックの計測には粗い）、
   `FLING_VELOCITY_WINDOW_MS` 分の区間から離した瞬間の速度を求め（`calcFlingVelocity`）、

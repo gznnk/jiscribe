@@ -51,7 +51,7 @@ const readPosition = (
 	const menuRef = { current: elementWithRect(menuSize) };
 	let returned: ReturnType<typeof useContextMenuPosition> | null = null;
 	const Probe = () => {
-		returned = useContextMenuPosition(click, menuRef);
+		returned = useContextMenuPosition(click, menuRef, 1);
 		return null;
 	};
 	const root = createRoot(document.createElement("div"));
@@ -97,5 +97,40 @@ describe("useContextMenuPosition", () => {
 				null,
 			),
 		).toEqual({ left: window.innerWidth - 110, top: 20 });
+	});
+
+	it("measures the menu again when the number of items changes", () => {
+		const click = { clientX: 300, clientY: 500 };
+		const menuSize = { width: 150, height: 100 };
+		const menuRef = {
+			current: elementWithRect({}),
+		};
+		menuRef.current.getBoundingClientRect = () => menuSize as DOMRect;
+		let returned: ReturnType<typeof useContextMenuPosition> | null = null;
+		const Probe = ({ itemCount }: { itemCount: number }) => {
+			returned = useContextMenuPosition(click, menuRef, itemCount);
+			return null;
+		};
+		const root = createRoot(document.createElement("div"));
+		roots.push(root);
+		const renderWith = (itemCount: number) => {
+			act(() => {
+				root.render(
+					<CanvasViewportElementRefContext.Provider
+						value={{ current: canvasArea }}
+					>
+						<Probe itemCount={itemCount} />
+					</CanvasViewportElementRefContext.Provider>,
+				);
+			});
+		};
+
+		renderWith(4);
+		expect(returned).toEqual({ left: 300, top: 500 });
+
+		// The longer list no longer fits below the click, so it flips above.
+		menuSize.height = 400;
+		renderWith(18);
+		expect(returned).toEqual({ left: 300, top: 100 });
 	});
 });
