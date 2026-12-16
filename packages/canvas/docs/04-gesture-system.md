@@ -70,7 +70,9 @@ Key points:
   select the shape (or connector) they landed on before opening the menu, through
   the same `determineClickSelection` the left click uses, so the menu acts on what was
   pointed at; a target already in the selection keeps the whole selection, and the
-  background changes nothing (`selectContextMenuTarget`).
+  background drops it, unless a drawing tool is armed (`selectContextMenuTarget`). The
+  menu lists the canvas's own commands over an empty selection and the selection's
+  otherwise (`ContextMenu`).
 - **Inertial scrolling**: A middle-/right-button pan (and in preview or with Space held a mouse or pen primary-button pan) released while still moving leaves a fling behind. The
   recognizer records raw pointer samples in `enqueue` (`feed` sees at most one move per frame, too coarse
   to measure a flick), estimates the release velocity over `FLING_VELOCITY_WINDOW_MS` (`calcFlingVelocity`),
