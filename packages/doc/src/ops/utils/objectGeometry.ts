@@ -144,7 +144,8 @@ export const requireObjectBounds = (
 
 /**
  * {@link getObjectOccupiedBounds} that fails instead of returning null, for the ops
- * that line objects up by the box they are drawn in (align, distribute).
+ * that move or line objects up by the box they are drawn in (setPosition(s), align,
+ * distribute).
  *
  * @param object - Object to measure
  * @param definitions - Type table `features.geometry` and `features.transform` are read from

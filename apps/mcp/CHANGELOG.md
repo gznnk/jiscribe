@@ -73,6 +73,13 @@ covers that.
 - **`list_types` reports a connector's `geometry` as `"route"`.** It was
   `"poly"`, which now names the polygon and the polyline alone, the types
   whose `points` take curve handles.
+- **`get_object_bounds`, `get_combined_bounds`, `list_objects`,
+  `find_objects` and `set_positions` work on the box a rotated object occupies
+  as drawn**, as `align_objects` / `distribute_objects` already did. A rotated
+  shape used to be reported, found and placed by its box before the rotation;
+  a box read back from `get_object_bounds` now leaves it where it is when handed
+  to `set_positions`. Unrotated objects are measured as before, the box
+  reported now rounded as stored coordinates are.
 - **A host started only to draw an image counts as no canvas open.** The tools
   that need a viewer and `export_image` answer it as they answer no host at
   all, asking for `open_canvas` first.

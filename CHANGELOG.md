@@ -194,8 +194,20 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `align_objects` / `distribute_objects` measure each object by the box it
   occupies as drawn**, rotation and flips applied, a group by the union of what
   its shapes occupy, as the canvas measures them. A rotated shape used to be
-  aligned by its untransformed box; every other tool still reports that one.
-  Both ops also refuse an id given more than once.
+  aligned by its untransformed box. Both ops also refuse an id given more than
+  once.
+- **The doc ops `getObjectBounds` / `getCombinedBounds` / `listObjects` /
+  `findObjects` / `setPosition(s)` and the AI tools `get_object_bounds`,
+  `get_combined_bounds`, `list_objects`, `find_objects` and `set_positions` work
+  on the box an object occupies as drawn**, as align and distribute do: the
+  axis-aligned box around its frame turned by its own rotation. A 160x60 rect
+  turned 90° now reports 60 x 160 where it is drawn, `find_objects` `within`
+  tests that box, and `set_positions` puts that box's top-left where it is told,
+  so a box read back from `get_object_bounds` and handed to it leaves the shape
+  where it is. An unrotated object (a flipped one or one turned 180° included)
+  is measured as before, the reported box now rounded to 4 decimals;
+  `resize_objects`, `layout_objects` and `add_objects` still take the box before
+  the rotation.
 - **Breaking: the connector's geometry is `"route"`.** `GeometryType` gains
   `"route"`, the waypoints a line passes through, and `ConnectorFeatures.geometry`
   is `"route"` where it was `"poly"`; `"poly"` is now the polygon and the

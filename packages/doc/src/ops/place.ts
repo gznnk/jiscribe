@@ -12,6 +12,7 @@ import {
 } from "./utils/objectAccess";
 import {
 	requireObjectBounds,
+	requireObjectOccupiedBounds,
 	requireResizableObject,
 	scaleObject,
 	translateObject,
@@ -24,7 +25,10 @@ import { roundDocSize } from "../rules/rounding/roundDocNumbers";
 import { supportsAutoHeight } from "../rules/text/block/supportsAutoHeight";
 import { readChildren } from "../rules/tree/readChildren";
 
-/** Position an object is moved to, as the top-left of its bounding box. */
+/**
+ * Position an object is moved to, as the top-left of the box it occupies as drawn — the box
+ * `getObjectBounds` reports, around its turned frame for a turned object.
+ */
 export type SetPositionParams = {
 	/** New left edge in px; omitted keeps the current one. */
 	x?: number;
@@ -33,7 +37,10 @@ export type SetPositionParams = {
 };
 
 /**
- * Move one object so its bounding box starts at the given position, mutating `doc` in place.
+ * Move one object so the box it occupies as drawn starts at the given position, mutating
+ * `doc` in place. The box is the one `getObjectBounds` reports — for a turned object the
+ * box around its turned frame, which its stored `x` / `y` differ from — so a position read
+ * from there leaves the object where it is. The object is translated, never turned.
  *
  * A group moves with its children, and connectors attached to the object follow it because
  * their endpoints are resolved from the objects they own, not stored as coordinates.
@@ -41,7 +48,7 @@ export type SetPositionParams = {
  * @param doc - Mutated in place
  * @param id - Id of the object to move; must exist in the root tree
  * @param params - Target top-left; an omitted axis is left where it is
- * @param definitions - Type table `features.geometry` is read from
+ * @param definitions - Type table `features.geometry` and `features.transform` are read from
  * @throws {@link DocOperationError} when the id is missing, or names a connector or another
  *   object with no position of its own
  */
@@ -58,7 +65,7 @@ export const setPosition = (
 		requireFiniteNumber(params.y, "y");
 	}
 	const { object } = requireObject(doc, id, definitions);
-	const bounds = requireObjectBounds(object, definitions);
+	const bounds = requireObjectOccupiedBounds(object, definitions);
 	translateObject(
 		object,
 		(params.x ?? bounds.x) - bounds.x,
@@ -73,14 +80,15 @@ export type SetPositionEntry = { id: string } & SetPositionParams;
 /**
  * Move several objects to positions of their own, mutating `doc` in place.
  *
- * Each entry carries an absolute top-left, so this is the op for laying objects out at
+ * Each entry carries an absolute top-left of the box the object occupies as drawn, read as
+ * {@link setPosition} reads it, so this is the op for laying objects out at
  * computed coordinates; to shift a cluster while keeping its internal layout, give one delta
  * to {@link translateObjects} instead.
  *
  * @param doc - Mutated in place
  * @param entries - Target top-left per object, applied in the order given; an omitted axis
  *   leaves that object where it is, and a repeated id ends up where its last entry says
- * @param definitions - Type table `features.geometry` is read from
+ * @param definitions - Type table `features.geometry` and `features.transform` are read from
  * @throws {@link DocOperationError} before touching the doc: for a missing id, naming every
  *   missing one at once; for an id with no position of its own, identified as `entries[i] (id)`
  */
@@ -97,7 +105,7 @@ export const setPositions = (
 	// Measure every object first: a mid-way failure would leave half the batch moved.
 	locations.forEach(({ object }, index) => {
 		try {
-			requireObjectBounds(object, definitions);
+			requireObjectOccupiedBounds(object, definitions);
 		} catch (error) {
 			throw batchItemError("entries", index, object.id, error);
 		}
@@ -105,7 +113,7 @@ export const setPositions = (
 	locations.forEach(({ object }, index) => {
 		// Measured again per entry, so a second entry for the same object reads where the
 		// first one put it rather than a stale box.
-		const bounds = requireObjectBounds(object, definitions);
+		const bounds = requireObjectOccupiedBounds(object, definitions);
 		translateObject(
 			object,
 			(entries[index].x ?? bounds.x) - bounds.x,

@@ -166,13 +166,15 @@ export type DocOps = {
 	 */
 	deleteObjects(doc: CanvasDoc, ids: readonly string[]): DeleteObjectsResult;
 	/**
-	 * Move one object so its bounding box starts at the given top-left.
+	 * Move one object so the box it occupies as drawn — the one `getObjectBounds` reports,
+	 * rotation included — starts at the given top-left.
 	 * Throws `DocOperationError` for a missing id or an object with no position of its own.
 	 */
 	setPosition(doc: CanvasDoc, id: string, params: SetPositionParams): void;
 	/**
-	 * Put each object at its own top-left, which is how a computed layout is applied; use
-	 * `translateObjects` to shift a cluster without disturbing it.
+	 * Put each object's box, as `setPosition` reads it, at a top-left of its own, which is how
+	 * a computed layout is applied; use `translateObjects` to shift a cluster without
+	 * disturbing it.
 	 * Throws `DocOperationError` naming the entry at fault, having moved nothing.
 	 */
 	setPositions(doc: CanvasDoc, entries: readonly SetPositionEntry[]): void;
@@ -471,8 +473,9 @@ export type DocOps = {
 	 */
 	getGroupMembers(doc: CanvasDoc, groupId: string): string[];
 	/**
-	 * Read the combined bounding box of the given objects, or of the whole doc when `ids` is
-	 * omitted; null when nothing measurable was found. Throws `DocOperationError` naming every
+	 * Read the box the given objects occupy together as drawn, each measured as
+	 * `getObjectBounds` measures it, or of the whole doc when `ids` is omitted; null when
+	 * nothing measurable was found. Throws `DocOperationError` naming every
 	 * id that was not found.
 	 */
 	getCombinedBounds(doc: CanvasDoc, ids?: readonly string[]): Rect | null;
@@ -482,7 +485,9 @@ export type DocOps = {
 	 */
 	getObject(doc: CanvasDoc, id: string): Readonly<ObjectDoc>;
 	/**
-	 * Read one object's bounding box; null for a type that cannot be measured.
+	 * Read the axis-aligned box one object occupies as drawn: around its frame turned by its
+	 * rotation (larger than the outline for a turned ellipse), in the top-left form
+	 * `setPosition` takes, rounded as the doc stores coordinates (roundDocRect); null for a type that cannot be measured.
 	 * Throws `DocOperationError` when the id is not in the doc.
 	 */
 	getObjectBounds(doc: CanvasDoc, id: string): Rect | null;

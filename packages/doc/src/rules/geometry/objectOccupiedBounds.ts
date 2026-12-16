@@ -6,6 +6,7 @@ import {
 
 import { calcObjectTransformedFrame } from "./calcObjectTransformedFrame";
 import { getObjectBounds, unionBounds } from "./objectBounds";
+import { readDocTransform } from "./readDocTransform";
 import { geometryOf } from "./readGeometryFields";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import type { DocDefinitions } from "../../plugin/DocDefinitions";
@@ -13,9 +14,14 @@ import { readChildren } from "../tree/readChildren";
 
 /**
  * Axis-aligned box an object occupies as drawn, in world coordinates and the
- * top-left form of {@link getObjectBounds}: its box turned and flipped by its own
- * transform, which is what the canvas measures it by when it aligns or distributes.
- * For an unturned object it is the box {@link getObjectBounds} gives.
+ * top-left form of {@link getObjectBounds}: the box around its frame turned and
+ * flipped by its own transform, which is what the canvas measures it by when it
+ * aligns or distributes. It is the frame's box and not the outline's, so a turned
+ * ellipse or diamond reads larger than its outline. It is the box the ops report
+ * an object's place by, and the one setPositions, align and distribute place it
+ * by; resizing, layout, routing and the transformed frame start from
+ * {@link getObjectBounds}. An object whose `rotation` is absent or a multiple of 180°, flipped or not,
+ * gets the box {@link getObjectBounds} gives, exactly.
  *
  * A group is the union of its children's occupied boxes, its own `rotation` and
  * flips left out as the canvas leaves them out; a connector among them adds
@@ -42,6 +48,11 @@ export const getObjectOccupiedBounds = (
 				return childBounds === null ? [] : [childBounds];
 			}),
 		);
+	}
+	// Returned as read rather than round-tripped through a centred frame, which
+	// would put a float tail on stored values ((x + w / 2) - w / 2).
+	if (readDocTransform(object).rotation % 180 === 0) {
+		return getObjectBounds(object, definitions);
 	}
 	const frame = calcObjectTransformedFrame(object, definitions);
 	return frame === null

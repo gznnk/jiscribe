@@ -1,6 +1,8 @@
+import type { Rect } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
+import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
 import { presetDefinitionsWithColumn } from "../../rules/tree/__tests__/support/columnDefinition";
 import { createDocOps } from "../createDocOps";
 import { DocOperationError } from "../errors";
@@ -139,6 +141,84 @@ describe("setPositions", () => {
 		docOps.setPositions(batchDoc, [{ id: "rect-2", x: 40, y: 80 }]);
 
 		expect(JSON.stringify(batchDoc)).toBe(JSON.stringify(singleDoc));
+	});
+});
+
+describe("setPosition / setPositions on a turned object", () => {
+	/** A 160x60 rect at (100, 150) turned a quarter, and a text turned an eighth. */
+	const turnedDoc = (): CanvasDoc => {
+		const doc = emptyDoc();
+		doc.root.push(
+			{
+				id: "turned",
+				type: "rect",
+				x: 100,
+				y: 150,
+				width: 160,
+				height: 60,
+				rotation: 90,
+			} as unknown as ObjectDoc,
+			{
+				id: "label",
+				type: "text",
+				x: 300,
+				y: 40,
+				text: "hello",
+				rotation: 45,
+			} as unknown as ObjectDoc,
+		);
+		return doc;
+	};
+
+	const expectBoxAt = (box: Rect | null, x: number, y: number): void => {
+		expect(box?.x).toBeCloseTo(x, 3);
+		expect(box?.y).toBeCloseTo(y, 3);
+	};
+
+	it("moves the box it occupies as drawn to the top-left given", () => {
+		const doc = turnedDoc();
+
+		docOps.setPosition(doc, "turned", { x: 0, y: 0 });
+		docOps.setPositions(doc, [{ id: "label", x: 0, y: 0 }]);
+
+		expectBoxAt(docOps.getObjectBounds(doc, "turned"), 0, 0);
+		expectBoxAt(docOps.getObjectBounds(doc, "label"), 0, 0);
+		// The stored corner is the unturned box's, which a quarter turn sets apart.
+		expect(readObject(doc, "turned")).toMatchObject({ x: -50, y: 50 });
+	});
+
+	it("leaves an object where it is when handed back the box reported for it", () => {
+		const doc = turnedDoc();
+		const before = ["turned", "label"].map((id) => {
+			const box = docOps.getObjectBounds(doc, id);
+			return { id, x: box!.x, y: box!.y };
+		});
+
+		docOps.setPosition(doc, "turned", { x: before[0].x, y: before[0].y });
+		docOps.setPositions(doc, [before[1]]);
+
+		expect(readObject(doc, "turned")).toMatchObject({ x: 100, y: 150 });
+		expect(readObject(doc, "label").x).toBeCloseTo(300, 3);
+		expect(readObject(doc, "label").y).toBeCloseTo(40, 3);
+	});
+
+	it("moves only the axis given", () => {
+		const doc = turnedDoc();
+
+		docOps.setPosition(doc, "turned", { x: 0 });
+
+		expectBoxAt(docOps.getObjectBounds(doc, "turned"), 0, 100);
+	});
+
+	it("measures a repeated id's second entry where the first put it", () => {
+		const doc = turnedDoc();
+
+		docOps.setPositions(doc, [
+			{ id: "turned", x: 0, y: 0 },
+			{ id: "turned", x: 10 },
+		]);
+
+		expectBoxAt(docOps.getObjectBounds(doc, "turned"), 10, 0);
 	});
 });
 

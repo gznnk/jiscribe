@@ -1281,6 +1281,20 @@ describe("operations that read the drawing", () => {
 		expect(connector.text).toContain("no box of its own");
 	});
 
+	it("reports a turned object by the box it occupies as drawn", () => {
+		const { apply } = createFakeDocBridge();
+		apply({
+			kind: "addObjects",
+			objects: [
+				{ type: "rect", x: 100, y: 150, width: 160, height: 60, rotation: 90 },
+			],
+		});
+
+		expect(apply({ kind: "getObjectBounds", id: "rect-1" }).text).toBe(
+			'"rect-1" occupies (150, 100) 60 x 160 px, so the right edge is x 210 and the bottom edge y 260',
+		);
+	});
+
 	it("measures the whole drawing when getCombinedBounds is given no ids", () => {
 		const { apply } = readableDoc();
 

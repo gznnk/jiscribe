@@ -466,7 +466,7 @@ export const createCanvasToolDescriptors = (
 	const listObjectsTool = defineCanvasTool(
 		"list_objects",
 		[
-			"Map the whole canvas: one summary per object (id, type, bounding box, holding group, text), back to front, each group followed by what it holds.",
+			"Map the whole canvas: one summary per object (id, type, bounds, holding group, text), back to front, each group followed by what it holds. bounds is the box get_object_bounds reports, rotation included.",
 			"A connector has a null box. A very large drawing is cut off, and the result says so; narrow it with find_objects.",
 		].join(" "),
 		{},
@@ -496,7 +496,7 @@ export const createCanvasToolDescriptors = (
 			within: rectSchema
 				.optional()
 				.describe(
-					"Keep objects whose bounding box lies entirely inside this rect, edges included; one straddling the edge, or with no box, never matches.",
+					"Keep objects whose bounds, as list_objects reports them (rotation included), lie entirely inside this rect, edges included; one straddling the edge, or with no box, never matches.",
 				),
 			inGroup: z
 				.string()
@@ -525,7 +525,7 @@ export const createCanvasToolDescriptors = (
 	const getObjectBoundsTool = defineCanvasTool(
 		"get_object_bounds",
 		[
-			"Measure the box one object occupies in world coordinates, in the top-left form add_objects and set_positions take; rotation is ignored.",
+			"Measure the axis-aligned box one object occupies as drawn, rotation included, in world coordinates: the top-left set_positions takes, so handing it back leaves the object where it is. For a turned shape it is the box around its turned frame (larger than the outline of a turned ellipse or diamond), and its stored x / y differ from it.",
 			"A group is measured from what it holds; a connector says it has no box rather than failing. For what is drawn, decoration included, use measure_visual_bounds.",
 		].join(" "),
 		{
@@ -538,7 +538,7 @@ export const createCanvasToolDescriptors = (
 	const getCombinedBoundsTool = defineCanvasTool(
 		"get_combined_bounds",
 		[
-			"Measure the box several objects occupy together, or the whole drawing when ids are omitted; rotation is ignored.",
+			"Measure the box several objects occupy together as drawn, each measured as get_object_bounds measures it, or the whole drawing when ids are omitted.",
 			"Ids with no box (a connector) are skipped, and a set with none says so rather than failing; an id not on the canvas is an error.",
 		].join(" "),
 		{
@@ -713,7 +713,7 @@ export const createCanvasToolDescriptors = (
 		"add_objects",
 		[
 			"Add objects to the canvas, one or many per call.",
-			"x / y are the top-left of each bounding box in px, +x right and +y down. An omitted width / height is the shape's own default, written into the document like any other.",
+			"x / y are the top-left of each bounding box in px, +x right and +y down, before any rotation turns it: for a rotated object get_object_bounds then reports the box it occupies turned, not these. An omitted width / height is the shape's own default, written into the document like any other.",
 			"Style an entry only with what its type has: anything else is refused, and the error names what it takes.",
 			"Created in the order given. All or nothing: the error names the failing index. Returns the new ids in order.",
 		].join(" "),
@@ -777,7 +777,7 @@ export const createCanvasToolDescriptors = (
 	const setPositionsTool = defineCanvasTool(
 		"set_positions",
 		[
-			"Move objects so each bounding box starts at a top-left of its own, many per call.",
+			"Move objects so the box each occupies as drawn, as get_object_bounds reports it, starts at a top-left of its own, many per call. For a rotated shape that box is the one around its turned frame, and its stored x / y differ from it.",
 			"An omitted axis stays as it is, and attached connectors follow. To shift a set by one delta, use translate_objects. All or nothing: the error names the failing entry.",
 		].join(" "),
 		{
@@ -813,7 +813,7 @@ export const createCanvasToolDescriptors = (
 	const resizeObjectsTool = defineCanvasTool(
 		"resize_objects",
 		[
-			"Resize objects, each to a size of its own and keeping its top-left corner, many per call. An omitted axis keeps its extent.",
+			"Resize objects, each to a size of its own and keeping its top-left corner, many per call. An omitted axis keeps its extent. For a rotated shape width / height and that corner are its own before the rotation, not what get_object_bounds reports.",
 			"A group scales its children, so a group and an object inside it cannot share a call.",
 			'A connector is refused, and so is a type stored as a point (set_extra_props changes what sizes it), except a text in textLayout "block", which takes a width (the one it wraps in) and never a height.',
 			"Each id once. All or nothing: the error names the failing entry.",
@@ -1152,7 +1152,7 @@ export const createCanvasToolDescriptors = (
 
 	const alignObjectsTool = defineCanvasTool(
 		"align_objects",
-		"Line objects up on one edge or midline of the box they occupy together. Only that axis moves, and the box stays where it is. Each object is measured by the box it occupies as drawn, rotation included, which can differ from the untransformed box other tools report.",
+		"Line objects up on one edge or midline of the box they occupy together. Only that axis moves, and the box stays where it is. Each object is measured by the box it occupies as drawn, rotation included.",
 		{
 			ids: z.array(z.string()).min(2).describe("ids to align."),
 			edge: z
@@ -1167,7 +1167,7 @@ export const createCanvasToolDescriptors = (
 
 	const distributeObjectsTool = defineCanvasTool(
 		"distribute_objects",
-		"Spread objects along one axis, taken in the order of their left (or top) edges. Without spacing the first and the last in that order stay and the gaps between are evened out (3+ objects); with spacing the first stays and every gap is that many px. Each object is measured by the box it occupies as drawn, rotation included, which can differ from the untransformed box other tools report.",
+		"Spread objects along one axis, taken in the order of their left (or top) edges. Without spacing the first and the last in that order stay and the gaps between are evened out (3+ objects); with spacing the first stays and every gap is that many px. Each object is measured by the box it occupies as drawn, rotation included.",
 		{
 			ids: z.array(z.string()).min(2).describe("ids to spread."),
 			axis: z
@@ -1189,7 +1189,7 @@ export const createCanvasToolDescriptors = (
 		[
 			"Arrange objects automatically as a layered graph: connectors decide the layers (a source before its targets), each layer is ordered to cut crossings, and every connector between placed objects is re-attached to the sides that now face each other with a right-angled route around what lies between, a label given room on its line. A shape's caption below its box gets room too, and a connector running through it is moved just beneath the shape.",
 			"Omit ids for the whole canvas; connectors among ids are skipped. A group or a container shape (a titled region shapes sit inside, such as a VPC boundary) keeps its members and is resized around them, and a container holds what lies inside it at the call, so name the contents with it.",
-			"The top-left corner the objects occupied together is kept. An object with no connector goes in the first layer.",
+			"The top-left corner of the objects' boxes together, each before its rotation, is kept. An object with no connector goes in the first layer.",
 		].join(" "),
 		{
 			ids: z
