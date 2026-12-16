@@ -60,6 +60,8 @@ export const defaultCanvasMessages: CanvasMessages = {
 	propertyPanelViewOpenFitAll: "All",
 	propertyPanelViewOpenFitAllTitle: "Fit all",
 	propertyPanelViewScrollContent: "Limit scrolling to the content",
+	propertyPanelAlign: "Align",
+	propertyPanelDistribute: "Distribute",
 	propertyPanelAutoLayout: "Shapes and lines",
 	propertyPanelAutoLayoutTitle: "Rearranges the shapes and redraws the lines",
 	propertyPanelAutoLayoutTopToBottom: "Downward",

@@ -56,6 +56,8 @@ export const jaCanvasMessages: CanvasMessages = {
 	propertyPanelViewOpenFitAll: "全体",
 	propertyPanelViewOpenFitAllTitle: "全体を表示",
 	propertyPanelViewScrollContent: "スクロールを内容の範囲に制限",
+	propertyPanelAlign: "整列",
+	propertyPanelDistribute: "等間隔",
 	propertyPanelAutoLayout: "図形と線",
 	propertyPanelAutoLayoutTitle: "図形を並べ直し、線も引き直します",
 	propertyPanelAutoLayoutTopToBottom: "上から下",

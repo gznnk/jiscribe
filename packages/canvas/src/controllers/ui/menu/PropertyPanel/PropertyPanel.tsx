@@ -2,6 +2,7 @@ import { memo, useState } from "react";
 
 import { SelectionStyleReaderContext } from "../SelectionStyleReaderContext";
 import { usePropertyPanelSections } from "./hooks/usePropertyPanelSections";
+import { AlignItem } from "./items/AlignItem";
 import { ArrowHeadsItem } from "./items/ArrowHeadsItem";
 import { AutoLayoutItem } from "./items/AutoLayoutItem";
 import type { BuiltinItemProps } from "./items/BuiltinItemProps";
@@ -117,9 +118,9 @@ const CANVAS_SECTION_ID = "canvas";
 const CANVAS_SECTION_LABEL = "Canvas";
 
 /**
- * Identity and English wording of the Arrange section: the stacking-order and
- * grouping commands, which belong to the selection rather than to any type, so
- * the panel adds the section itself after the per-type ones.
+ * Identity and English wording of the Arrange section: the stacking-order, align
+ * and distribute, and grouping commands, which belong to the selection rather
+ * than to any type, so the panel adds the section itself after the per-type ones.
  */
 const ARRANGE_SECTION_ID = "arrange";
 const ARRANGE_SECTION_LABEL = "Arrange";
@@ -365,6 +366,7 @@ const PropertyPanelComponent: React.FC<PropertyPanelProps> = ({
 								isExpanded={!collapsedSectionIds.includes(ARRANGE_SECTION_ID)}
 							>
 								<StackOrderItem canvasState={canvasState} />
+								<AlignItem canvasState={canvasState} />
 								{showsGroupingItem && (
 									<GroupingItem canvasState={canvasState} />
 								)}

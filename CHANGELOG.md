@@ -164,6 +164,20 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `CanvasControllerState.isPressHeld`, a required field, is true from a press
   on the canvas until it is let go, cancelled, held into a long press or turned
   into a pinch, whether or not it has started a drag.
+- **Canvas: align and distribute the selection from the sidebar.** Eight new
+  commands, `alignLeft`, `alignHorizontalCenter`, `alignRight`, `alignTop`,
+  `alignVerticalCenter`, `alignBottom`, `distributeHorizontally` and
+  `distributeVertically`, sit as icon buttons in two new rows of the properties
+  sidebar's Arrange section, labelled by the new messages `propertyPanelAlign`
+  and `propertyPanelDistribute`. Each selected object moves as one block along
+  one axis only: a group with its children, measured by the box around them; a
+  rotated shape by the axis-aligned box it occupies; a container shape without
+  what lies inside it. Align brings every object's edge or centre onto that of
+  the box around them all (two objects or more); distribute keeps the outermost
+  two and spaces the ones between with equal gaps (three or more). One press is
+  one undo step, and a press that moves nothing records nothing. They have no
+  shortcut and no menu entry; a command a host's `commands` leave out gets no
+  button, and a row left with none is not drawn.
 
 ### Changed
 
