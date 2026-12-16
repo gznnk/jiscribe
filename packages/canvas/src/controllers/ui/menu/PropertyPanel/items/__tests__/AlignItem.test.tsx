@@ -129,7 +129,7 @@ describe("AlignItem", () => {
 	it("reads the row labels and tooltips in Japanese", () => {
 		const element = render({ locale: "ja", messages: jaCanvasMessages });
 
-		expect(rowLabelsOf(element)).toEqual(["整列", "等間隔"]);
+		expect(rowLabelsOf(element)).toEqual(["揃える", "等間隔"]);
 		expect(buttonsOf(element).map(({ title }) => title)).toEqual([
 			"左揃え",
 			"左右中央揃え",

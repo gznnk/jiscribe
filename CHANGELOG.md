@@ -177,7 +177,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   two and spaces the ones between with equal gaps (three or more). One press is
   one undo step, and a press that moves nothing records nothing. They have no
   shortcut and no menu entry; a command a host's `commands` leave out gets no
-  button, and a row left with none is not drawn.
+  button, and a row left with none is not drawn. The Japanese label of the
+  Arrange section is 「重なり・整列・グループ」 instead of 「重なりとグループ」.
 
 ### Changed
 
