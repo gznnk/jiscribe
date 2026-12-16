@@ -164,9 +164,38 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `CanvasControllerState.isPressHeld`, a required field, is true from a press
   on the canvas until it is let go, cancelled, held into a long press or turned
   into a pinch, whether or not it has started a drag.
+- **Canvas: align and distribute the selection from the sidebar.** Eight new
+  commands, `alignLeft`, `alignHorizontalCenter`, `alignRight`, `alignTop`,
+  `alignVerticalCenter`, `alignBottom`, `distributeHorizontally` and
+  `distributeVertically`, sit as icon buttons in two new rows of the properties
+  sidebar's Arrange section, labelled by the new messages `propertyPanelAlign`
+  and `propertyPanelDistribute`. Each selected object moves as one block along
+  one axis only: a group with its children, measured by the box around the
+  shapes in it (a connector among them left out); a rotated shape by the
+  axis-aligned box it occupies; a container shape without what lies inside it.
+  Align brings every object's edge or centre onto that of the box around them
+  all (two objects or more); distribute takes the objects in the order of their
+  leading (left or top) edge, keeps the first and the last in that order and
+  spaces the ones between with equal gaps (three or more). One press is
+  one undo step, and a press that moves nothing records nothing. They have no
+  shortcut and no menu entry; a command a host's `commands` leave out gets no
+  button, and a row left with none is not drawn. The Japanese label of the
+  Arrange section is 「重なり・整列・グループ」 instead of 「重なりとグループ」.
+- **`@jiscribe/doc`: `calcAlignDeltas` and `calcDistributeDeltas`.** How far
+  each of a list of boxes moves to align it on an edge or to spread the list
+  along an axis, the calculation behind both the doc ops `alignObjects` /
+  `distributeObjects` and the canvas's align and distribute commands.
+  `isHorizontalAlignEdge` tells which axis an edge's deltas are along.
+  `AlignEdge` and `DistributeAxis` are exported from the root as before.
 
 ### Changed
 
+- **The doc ops `alignObjects` / `distributeObjects` and the AI tools
+  `align_objects` / `distribute_objects` measure each object by the box it
+  occupies as drawn**, rotation and flips applied, a group by the union of what
+  its shapes occupy, as the canvas measures them. A rotated shape used to be
+  aligned by its untransformed box; every other tool still reports that one.
+  Both ops also refuse an id given more than once.
 - **Breaking: the connector's geometry is `"route"`.** `GeometryType` gains
   `"route"`, the waypoints a line passes through, and `ConnectorFeatures.geometry`
   is `"route"` where it was `"poly"`; `"poly"` is now the polygon and the
@@ -223,6 +252,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **The doc ops `alignObjects` / `distributeObjects` and the AI tools
+  `align_objects` / `distribute_objects` no longer move an object twice when
+  its group is listed with it.** An id inside another listed id now moves only
+  with that one, as on the canvas; when too few ids are left to move on their
+  own, the error names the ones set aside.
 - **A shortcut pressed with the button held, before the pointer moves far
   enough to drag, no longer acts on what the press is about to drag.** Delete,
   Ctrl/Cmd+D, an arrow nudge, Enter opening a text edit, undo and the rest

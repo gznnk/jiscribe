@@ -340,6 +340,30 @@ export const PropertyCommandButton = styled.button`
 	}
 `;
 
+/**
+ * Equal columns of icon-only command buttons. Narrower than a square control each
+ * where the row is full, so six fit the control column; rows sharing a
+ * `columnCount` line their buttons up.
+ */
+export const PropertyIconCommandGrid = styled.div<{ columnCount: number }>`
+	flex: 1;
+	min-width: 0;
+	display: grid;
+	grid-template-columns: repeat(
+		${({ columnCount }) => columnCount},
+		minmax(0, 1fr)
+	);
+	gap: 4px;
+`;
+
+/** A {@link PropertyCommandButton} stating its command by an icon alone, filling its grid cell. */
+export const PropertyIconCommandButton = styled(PropertyCommandButton)`
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+`;
+
 /** The inside of a {@link PropertyCommandButton} that pairs an icon with its text. */
 export const PropertyCommandButtonContent = styled.span`
 	display: inline-flex;
