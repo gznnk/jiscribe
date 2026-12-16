@@ -591,6 +591,25 @@ describe("CanvasEventHandler", () => {
 			expect(nextState.mode.kind).toBe("normal");
 		});
 
+		it("closes an open context menu when a drag draws a shape", () => {
+			const state = makeState({
+				selection: selectionOf([]),
+				mode: { kind: "draw", preset: { id: "rect", objectType: "rect" } },
+				contextMenuPosition: { clientX: 10, clientY: 10 },
+			} as unknown as Partial<CanvasControllerState>);
+			const nextState = CanvasEventHandler.handle(
+				state,
+				makeEvent({
+					type: "dragStart",
+					start: { x: 10, y: 10 },
+					last: { x: 20, y: 20 },
+				}),
+				registries,
+			);
+			expect(nextState.contextMenuPosition).toBeNull();
+			expect(nextState.mode.kind).toBe("draw");
+		});
+
 		it("opens a path with a polyline tool", () => {
 			const state = makeState({
 				selection: selectionOf([]),
@@ -619,6 +638,22 @@ describe("CanvasEventHandler", () => {
 				mode: createTestPathDrawMode(),
 				pathPreview: createTestPathPreview(),
 			});
+
+		it("closes an open context menu on a click, adding the vertex", () => {
+			const nextState = CanvasEventHandler.handle(
+				{
+					...pathState(),
+					contextMenuPosition: { clientX: 10, clientY: 10 },
+				},
+				makeEvent({ type: "click", last: { x: 100, y: 100 } }),
+				registries,
+			);
+			expect(nextState.contextMenuPosition).toBeNull();
+			expect(nextState.mode).toMatchObject({
+				kind: "draw",
+				path: { points: { length: 3 } },
+			});
+		});
 
 		it("adds a vertex on a click", () => {
 			const nextState = CanvasEventHandler.handle(

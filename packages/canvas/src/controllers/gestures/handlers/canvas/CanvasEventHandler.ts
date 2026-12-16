@@ -214,14 +214,16 @@ export const CanvasEventHandler: GestureHandler = {
 			drawingPreset !== null &&
 			drawingObjectType !== null
 		) {
-			// Starting to draw dismisses an open ObjectMenu / category flyout /
-			// Other shapes popover.
+			// Starting to draw dismisses an open context menu / ObjectMenu /
+			// category flyout / Other shapes popover, as a press elsewhere does.
 			if (
+				nextState.contextMenuPosition !== null ||
 				nextState.objectMenuOpenId !== null ||
 				isAnyStencilPopupOpen(nextState)
 			) {
 				nextState = {
 					...nextState,
+					contextMenuPosition: null,
 					objectMenuOpenId: null,
 					...closeStencilPopups(),
 				};
