@@ -1,30 +1,24 @@
 import {
-	createDocOps,
-	type CanvasDoc,
-	createEstimateTextMeasurement,
-	offerTextMeasurement,
-} from "@jiscribe/doc";
-import { erDocPlugin } from "@jiscribe/plugin-er-shapes/doc";
-import { erAiToolPlugin } from "@jiscribe/plugin-er-shapes/tools";
-import { beforeAll, describe, expect, it } from "vitest";
+	createCanvasToolSet,
+	toCanvasCapabilities,
+	type AiDocOp,
+	type CanvasToolSet,
+} from "@jiscribe/ai-tools";
+import {
+	applyCanvasOp,
+	createCanvasOpHistory,
+	type AiDocBridge,
+} from "@jiscribe/ai-tools/apply";
+import { createDocOps, type CanvasDoc } from "@jiscribe/canvas-sdk/doc";
+import { describe, expect, it } from "vitest";
 
-import type { AiDocOp } from "../../canvasOps";
-import { createCanvasToolSet, type CanvasToolSet } from "../../canvasToolSet";
-import { toCanvasCapabilities } from "../../capabilities";
-import { applyCanvasOp } from "../applyCanvasOp";
-import { createCanvasOpHistory } from "../canvasOpHistory";
-import type { AiDocBridge } from "../docBridge";
+import { erDocPlugin } from "../../doc";
+import { erAiToolPlugin } from "../../tools";
 
 const docOps = createDocOps({ plugins: [erDocPlugin] });
 
 /** The built-in tools alone; an entity is written through add_objects and extraProps, never a plugin tool */
 const builtinToolSet = createCanvasToolSet(null, []);
-
-// An entity's height is laid out from its texts; a proportional answer is enough
-// for ops that only read the width.
-beforeAll(() => {
-	offerTextMeasurement(createEstimateTextMeasurement());
-});
 
 /** The built-ins plus the entity's own tools, the way the shipped hosts offer them */
 const erToolSet = createCanvasToolSet(toCanvasCapabilities([erDocPlugin]), [
