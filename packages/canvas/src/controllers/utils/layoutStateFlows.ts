@@ -30,6 +30,13 @@ import {
 	readFlowStateFrame,
 } from "../../states/objects/primitives/flow/FlowState";
 import type { ICanvasRegistries } from "../registries/ICanvasRegistries";
+import {
+	calcWordDecorations,
+	calcWordMarginTop,
+	isSameWordDecoration,
+	isWordMode,
+	type WordDecoration,
+} from "../word/wordLayout";
 
 /** The registries laying a flow out reads: the moves and the text measurement. */
 export type FlowLayoutRegistries = Pick<
@@ -46,7 +53,30 @@ const fitTextChild = (
 	text: ObjectState,
 	innerWidth: number,
 	registries: FlowLayoutRegistries,
+	decoration: WordDecoration | null = null,
 ): ObjectState => {
+	// PROTOTYPE (word mode): an indented paragraph wraps in what the indent leaves.
+	if (decoration !== null) {
+		innerWidth -= decoration.wordIndent;
+		if (!isSameWordDecoration(text, decoration)) {
+			text = {
+				...text,
+				wordLabel: decoration.wordLabel,
+				wordLabelX: decoration.wordLabelX,
+				wordIndent: decoration.wordIndent,
+				wordKind: decoration.wordKind,
+			} as ObjectState;
+			if (
+				isTransformedFrame(text) &&
+				"textLayout" in text &&
+				text.textLayout === "block" &&
+				text.width === innerWidth &&
+				text.rotation === 0
+			) {
+				return text;
+			}
+		}
+	}
 	if (
 		!isTransformedFrame(text) ||
 		("textLayout" in text &&
@@ -92,6 +122,38 @@ const fitFigureChild = (
 			};
 
 /**
+ * PROTOTYPE (word mode): the flow's stack with each child's own room above it
+ * (calcWordMarginTop) and each paragraph pushed right by its indent.
+ */
+const calcWordFlowLayout = (
+	frame: ReturnType<typeof readFlowStateFrame>,
+	boxes: readonly ReturnType<typeof readFlowChildBox>[],
+	children: readonly (ObjectState | undefined)[],
+	decorations: readonly (WordDecoration | null)[],
+): ReturnType<typeof calcFlowLayout> => {
+	const innerLeft = frame.x + frame.padding;
+	let stacked = 0;
+	let previous: ObjectState | undefined;
+	const childPositions = boxes.map((box, index) => {
+		if (box === null) {
+			return null;
+		}
+		stacked += calcWordMarginTop(children[index], previous);
+		previous = children[index];
+		const position = {
+			x: innerLeft + (decorations[index]?.wordIndent ?? 0),
+			y: frame.y + frame.padding + stacked,
+		};
+		stacked += box.height;
+		return position;
+	});
+	return {
+		childPositions,
+		height: 2 * frame.padding + Math.max(stacked, 24),
+	};
+};
+
+/**
  * Lays out one flow (see {@link layoutStateFlows}), putting into `writes` every
  * object that moves and the flow itself when its height does.
  */
@@ -104,11 +166,22 @@ const layoutFlow = (
 	const frame = readFlowStateFrame(flow);
 	const innerWidth = frame.width - 2 * frame.padding;
 
-	const children = flow.childIds.map((childId) => {
+	const wordMode = isWordMode();
+	const decorations = wordMode
+		? calcWordDecorations(
+				flow.childIds.map((childId) => childSourceObjects[childId]),
+			)
+		: null;
+	const children = flow.childIds.map((childId, childIndex) => {
 		const source = childSourceObjects[childId];
 		let child = source;
 		if (source !== undefined && isFittedToFlowWidth(source)) {
-			child = fitTextChild(source, innerWidth, registries);
+			child = fitTextChild(
+				source,
+				innerWidth,
+				registries,
+				decorations?.[childIndex] ?? null,
+			);
 		} else if (isFigureState(source)) {
 			child = fitFigureChild(source, innerWidth);
 		}
@@ -118,7 +191,9 @@ const layoutFlow = (
 		return child;
 	});
 	const boxes = children.map(readFlowChildBox);
-	const layout = calcFlowLayout(frame, boxes);
+	const layout = wordMode
+		? calcWordFlowLayout(frame, boxes, children, decorations ?? [])
+		: calcFlowLayout(frame, boxes);
 
 	children.forEach((child, index) => {
 		const box = boxes[index];

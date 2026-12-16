@@ -108,6 +108,16 @@ const INTENT_BY_PROPERTY = {
 	fontWeight: (value) => ({ kind: "fontWeight", weight: value }),
 	fontStyle: (value) => ({ kind: "fontStyle", style: value }),
 	textDecoration: (value) => ({ kind: "textDecoration", decoration: value }),
+	// PROTOTYPE (word mode): no intent of their own; the word ops write them.
+	highlight: () => {
+		throw new Error("highlight has no style intent");
+	},
+	link: () => {
+		throw new Error("link has no style intent");
+	},
+	code: () => {
+		throw new Error("code has no style intent");
+	},
 	textAlign: (value) => ({ kind: "textAlign", align: value as TextAlign }),
 	verticalAlign: (value) => ({
 		kind: "verticalAlign",

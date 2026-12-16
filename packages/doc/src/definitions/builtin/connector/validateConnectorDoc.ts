@@ -41,6 +41,10 @@ const connectorLabelValidators = {
 	fontWeight: cssValueValidator("font-weight"),
 	fontStyle: cssValueValidator("font-style"),
 	textDecoration: cssValueValidator("text-decoration"),
+	// PROTOTYPE (word mode)
+	highlight: colorValidator,
+	link: cssValueValidator("text-decoration"),
+	code: cssValueValidator("text-decoration"),
 	textAlign: enumValidator(isTextAlign, "must be one of: left, center, right"),
 	// Background (fill) and border (stroke color + strokeWidth). Same vocabulary as shapes.
 	fill: colorValidator,

@@ -23,14 +23,24 @@ const TextRunSpan: React.FC<{ run: TextRun; hasTrailingBreak: boolean }> = ({
 			// here too (issue #38).
 			color:
 				run.fontColor === undefined
-					? undefined
+					? run.link !== undefined
+						? "#1f6fd1"
+						: undefined
 					: resolveAutoColor(run.fontColor, "ink"),
+			// PROTOTYPE (word mode): highlight, inline code and links.
+			backgroundColor:
+				run.highlight ?? (run.code !== undefined ? "#eceff3" : undefined),
+			borderRadius: run.code !== undefined ? 3 : undefined,
 			fontSize: run.fontSize,
 			fontFamily: run.fontFamily,
 			fontWeight: run.fontWeight,
 			fontStyle: run.fontStyle,
-			textDecoration: run.textDecoration,
+			textDecoration:
+				run.link !== undefined
+					? `underline ${run.textDecoration ?? ""}`.trim()
+					: run.textDecoration,
 		}}
+		title={run.link}
 	>
 		{run.text}
 		{hasTrailingBreak && <br />}

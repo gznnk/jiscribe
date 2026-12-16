@@ -77,6 +77,20 @@ const applyRunStyle = (span: HTMLElement, run: TextRun): void => {
 	if (run.textDecoration !== undefined) {
 		span.style.textDecoration = run.textDecoration;
 	}
+	// PROTOTYPE (word mode): kept in step with RichTextContent.
+	if (run.link !== undefined) {
+		if (run.fontColor === undefined) {
+			span.style.color = "#1f6fd1";
+		}
+		span.style.textDecoration = `underline ${run.textDecoration ?? ""}`.trim();
+		span.title = run.link;
+	}
+	if (run.highlight !== undefined) {
+		span.style.backgroundColor = run.highlight;
+	} else if (run.code !== undefined) {
+		span.style.backgroundColor = "#eceff3";
+		span.style.borderRadius = "3px";
+	}
 };
 
 /**

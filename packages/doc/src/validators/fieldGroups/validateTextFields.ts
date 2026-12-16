@@ -15,6 +15,7 @@ import {
 	cssValueValidator,
 	enumValidator,
 	numberValidator,
+	stringValidator,
 	validateFields,
 } from "../fields/fieldValidators";
 import type { DocFieldValidator } from "../fields/fieldValidators";
@@ -31,6 +32,10 @@ const textEmphasisStyleValidators = {
 	fontWeight: cssValueValidator("font-weight"),
 	fontStyle: cssValueValidator("font-style"),
 	textDecoration: cssValueValidator("text-decoration"),
+	// PROTOTYPE (word mode)
+	highlight: colorValidator,
+	link: stringValidator,
+	code: stringValidator,
 } as const satisfies Record<keyof TextEmphasisStyle, DocFieldValidator>;
 
 /**

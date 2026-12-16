@@ -91,4 +91,8 @@ export const textSlotStyleSchema = {
 		.enum(["top", "middle", "bottom"])
 		.optional()
 		.describe("Vertical text alignment inside the shape."),
-} satisfies Record<keyof TextSlotStyle, z.ZodType>;
+	// PROTOTYPE (word mode): the word-mode run marks are not offered to the AI.
+} satisfies Record<
+	Exclude<keyof TextSlotStyle, "highlight" | "link" | "code">,
+	z.ZodType
+>;

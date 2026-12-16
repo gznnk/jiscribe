@@ -54,7 +54,11 @@ export const isFittedToFlowWidth = (child: PlacedObject): boolean =>
  * @param child - The object asked about; only its `type` is read
  */
 export const isFlowChildType = (child: PlacedObject): boolean =>
-	isFittedToFlowWidth(child) || isFigureDoc(child);
+	isFittedToFlowWidth(child) ||
+	isFigureDoc(child) ||
+	// PROTOTYPE (word mode): a table sits in the flow directly, at its own size.
+	child.type === "table" ||
+	child.type === "image";
 
 /**
  * Whether a figure may hold an object of this type, directly or in a group: anything
@@ -110,6 +114,15 @@ const ALL_BUT_HEIGHT_DECIDED: ParentDecidedPlacement = Object.freeze({
 	turn: true,
 });
 
+/** PROTOTYPE (word mode): a child placed by its parent at its own size. */
+const PLACE_DECIDED: ParentDecidedPlacement = Object.freeze({
+	x: true,
+	y: true,
+	width: false,
+	height: false,
+	turn: true,
+});
+
 /**
  * What `parent` decides of `child`, the one reading the document layer's refusals and
  * the canvas's selection freedom both derive from: nothing when the parent does not
@@ -134,6 +147,10 @@ export const readParentDecidedPlacement = (
 	}
 	if (isFigureDoc(child)) {
 		return ALL_BUT_HEIGHT_DECIDED;
+	}
+	// PROTOTYPE (word mode)
+	if (child.type === "table" || child.type === "image") {
+		return PLACE_DECIDED;
 	}
 	return NOTHING_DECIDED;
 };

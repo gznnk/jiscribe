@@ -77,6 +77,10 @@ describe("TEXT_SLOT_STYLE_KEYS", () => {
 			"fontWeight",
 			"fontStyle",
 			"textDecoration",
+			// PROTOTYPE: word mode's run marks, added to TextEmphasisStyle.
+			"highlight",
+			"link",
+			"code",
 		]);
 	});
 });

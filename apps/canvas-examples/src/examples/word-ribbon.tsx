@@ -1,23 +1,38 @@
-// PROTOTYPE: a Word-like header (title row, ribbon tabs, the ホーム ribbon) for
-// the word-mode example. Host-side only: it talks to the canvas through the
-// prototype's window bridge (window.__jiscribeWord).
+// PROTOTYPE: the one-row toolbar of the word-mode example ("between Word and
+// Markdown"): paragraph kinds, a few inline marks, and blocks to insert. Host-side
+// only: it talks to the canvas through the prototype's window bridge
+// (window.__jiscribeWord).
 import { useEffect, useRef, useState } from "react";
 
 type Run = {
 	text: string;
-	fontSize?: number;
 	fontWeight?: string;
 	fontStyle?: string;
 	textDecoration?: string;
 	fontColor?: string;
-	fontFamily?: string;
+	highlight?: string;
+	link?: string;
+	code?: string;
 };
-type Slot = Omit<Run, "text"> & { text: string | Run[]; textAlign?: string };
+type Slot = { text: string | Run[]; fontWeight?: string };
 type BridgeState = {
 	selection: { objectIds: string[] };
-	mode: { kind: string; draft?: { text: string | Run[]; selection?: { start: number; end: number } } };
-	history: { past: unknown[]; future: unknown[] };
-	objects: Record<string, { type: string; parentId?: string; text?: Record<string, Slot> }>;
+	mode: {
+		kind: string;
+		draft?: {
+			text: string | Run[];
+			selection?: { start: number; end: number };
+		};
+	};
+	objects: Record<
+		string,
+		{
+			type: string;
+			parentId?: string;
+			text?: Record<string, Slot>;
+			meta?: { wordKind?: string };
+		}
+	>;
 };
 type Bridge = {
 	dispatch: (action: unknown) => void;
@@ -29,36 +44,54 @@ const bridge = (): Bridge | undefined =>
 
 const dispatch = (action: unknown) => bridge()?.dispatch(action);
 const word = (op: Record<string, unknown>) => dispatch({ type: "WORD", op });
-const styleIntent = (intent: Record<string, unknown>) =>
-	dispatch({ type: "STYLE_INTENT", intent, commit: true });
 
-const FONT_FAMILIES = [
-	{ label: "Source Sans（ゴシック）", stack: '"Source Sans 3", "Noto Sans JP", sans-serif' },
-	{ label: "Source Serif（明朝）", stack: '"Source Serif 4", "Noto Serif JP", serif' },
-	{ label: "Source Code Pro（等幅）", stack: '"Source Code Pro", "Noto Sans JP", monospace' },
-	{ label: "Caveat（手書き）", stack: 'Caveat, "Klee One", cursive' },
+export const WORD_KIND_LABELS: { kind: string; label: string }[] = [
+	{ kind: "title", label: "表題" },
+	{ kind: "h1", label: "見出し 1" },
+	{ kind: "h2", label: "見出し 2" },
+	{ kind: "h3", label: "見出し 3" },
+	{ kind: "body", label: "本文" },
+	{ kind: "bullet", label: "箇条書き" },
+	{ kind: "numbered", label: "番号付きリスト" },
+	{ kind: "quote", label: "引用" },
+	{ kind: "code", label: "コードブロック" },
+	{ kind: "figCaption", label: "図の説明文" },
+	{ kind: "tableCaption", label: "表の説明文" },
 ];
-const FONT_SIZES = [10, 12, 14, 16, 18, 19, 20, 24, 28, 32, 40, 48];
-const COLORS = ["#1f2933", "#c0392b", "#d35400", "#1e8449", "#1f6fd1", "#7d3c98", "#7f8c8d"];
 
-type StyleName = "body" | "title" | "h1" | "h2";
+const RED = "#c0392b";
+const BLUE = "#1f6fd1";
+const YELLOW = "#fff3a3";
 
-/** What the ribbon reflects: the paragraph being edited, at the caret. */
-type RibbonState = {
+/** What the toolbar reflects: the paragraph being edited, at the caret. */
+type ToolbarState = {
 	paragraph: boolean;
 	editing: boolean;
-	style: StyleName | null;
-	bullet: boolean;
+	ranged: boolean;
+	kind: string | null;
 	bold: boolean;
 	italic: boolean;
-	underline: boolean;
-	fontSize: number | null;
-	fontFamily: string | null;
-	fontColor: string | null;
-	align: string;
-	canUndo: boolean;
-	canRedo: boolean;
+	strike: boolean;
+	code: boolean;
+	link: boolean;
+	color: string | null;
+	highlight: boolean;
 	figure: boolean;
+};
+
+const EMPTY: ToolbarState = {
+	paragraph: false,
+	editing: false,
+	ranged: false,
+	kind: null,
+	bold: false,
+	italic: false,
+	strike: false,
+	code: false,
+	link: false,
+	color: null,
+	highlight: false,
+	figure: false,
 };
 
 const runAt = (text: string | Run[], offset: number): Run | null => {
@@ -75,30 +108,12 @@ const runAt = (text: string | Run[], offset: number): Run | null => {
 	return null;
 };
 
-const readRibbonState = (): RibbonState => {
+const readToolbarState = (): ToolbarState => {
 	const state = bridge()?.getState();
-	const empty: RibbonState = {
-		paragraph: false,
-		editing: false,
-		style: null,
-		bullet: false,
-		bold: false,
-		italic: false,
-		underline: false,
-		fontSize: null,
-		fontFamily: null,
-		fontColor: null,
-		align: "left",
-		canUndo: false,
-		canRedo: false,
-		figure: false,
-	};
 	if (!state) {
-		return empty;
+		return EMPTY;
 	}
-	empty.canUndo = state.history.past.length > 0 || state.mode.kind === "textEdit";
-	empty.canRedo = state.history.future.length > 0;
-	empty.figure = state.selection.objectIds.some((id) => {
+	const figure = state.selection.objectIds.some((id) => {
 		let object: (typeof state.objects)[string] | undefined = state.objects[id];
 		while (object) {
 			if (object.type === "figure") {
@@ -111,38 +126,46 @@ const readRibbonState = (): RibbonState => {
 	const id = state.selection.objectIds[0];
 	const object = id === undefined ? undefined : state.objects[id];
 	const parent = object?.parentId ? state.objects[object.parentId] : undefined;
-	if (state.selection.objectIds.length !== 1 || object?.type !== "text" || parent?.type !== "flow") {
-		return empty;
+	if (
+		state.selection.objectIds.length !== 1 ||
+		object?.type !== "text" ||
+		parent?.type !== "flow"
+	) {
+		return { ...EMPTY, figure };
 	}
 	const slot = object.text?.body as Slot;
 	const editing = state.mode.kind === "textEdit";
 	const text = editing && state.mode.draft ? state.mode.draft.text : slot.text;
-	const plain = typeof text === "string" ? text : text.map((run) => run.text).join("");
 	const selection = editing ? state.mode.draft?.selection : undefined;
-	const caret = selection ? Math.max(0, selection.start === selection.end ? selection.start - 1 : selection.start) : 0;
-	const run = runAt(text, caret) ?? {};
-	const size = slot.fontSize ?? 16;
-	const fontSize = (run as Run).fontSize ?? size;
-	const weight = (run as Run).fontWeight ?? slot.fontWeight ?? "normal";
+	const caret = selection
+		? Math.max(
+				0,
+				selection.start === selection.end
+					? selection.start - 1
+					: selection.start,
+			)
+		: 0;
+	const run = runAt(text, caret) ?? ({} as Run);
+	const weight = run.fontWeight ?? slot.fontWeight ?? "normal";
 	return {
-		...empty,
+		...EMPTY,
+		figure,
 		paragraph: true,
 		editing,
-		style: size >= 30 ? "title" : size >= 22 ? "h1" : size >= 18 ? "h2" : "body",
-		bullet: plain.startsWith("•"),
+		ranged: selection !== undefined && selection.start !== selection.end,
+		kind: object.meta?.wordKind ?? "body",
 		bold: weight === "bold" || Number(weight) >= 600,
-		italic: ((run as Run).fontStyle ?? slot.fontStyle) === "italic",
-		underline: ((run as Run).textDecoration ?? slot.textDecoration ?? "").includes("underline"),
-		fontSize,
-		fontFamily: (run as Run).fontFamily ?? slot.fontFamily ?? FONT_FAMILIES[0].stack,
-		fontColor: (run as Run).fontColor ?? slot.fontColor ?? null,
-		align: slot.textAlign ?? "left",
+		italic: run.fontStyle === "italic",
+		strike: (run.textDecoration ?? "").includes("line-through"),
+		code: run.code !== undefined,
+		link: run.link !== undefined,
+		color: run.fontColor ?? null,
+		highlight: run.highlight !== undefined,
 	};
 };
 
 // ── visual pieces ──────────────────────────────────────────────────────────
 
-const ACCENT = "#185abd";
 const INK = "#242424";
 
 /** Keeps the caret in the editor: a press here never takes the focus. */
@@ -153,29 +176,35 @@ const keepCaret = (event: React.MouseEvent | React.PointerEvent) => {
 	}
 };
 
-type IconButtonProps = {
+type ButtonProps = {
 	title: string;
 	pressed?: boolean;
 	disabled?: boolean;
 	onClick?: () => void;
 	children: React.ReactNode;
-	wide?: boolean;
 	testId?: string;
 };
 
-const IconButton = ({ title, pressed, disabled, onClick, children, wide, testId }: IconButtonProps) => (
+const Button = ({
+	title,
+	pressed,
+	disabled,
+	onClick,
+	children,
+	testId,
+}: ButtonProps) => (
 	<button
 		type="button"
-		title={disabled ? `${title}（試作では未対応）` : title}
+		title={title}
 		aria-pressed={pressed}
 		disabled={disabled}
 		data-testid={testId}
 		onMouseDown={keepCaret}
 		onClick={onClick}
 		style={{
-			minWidth: wide ? undefined : 28,
+			minWidth: 28,
 			height: 28,
-			padding: wide ? "0 8px" : 0,
+			padding: "0 6px",
 			display: "inline-flex",
 			alignItems: "center",
 			justifyContent: "center",
@@ -185,53 +214,35 @@ const IconButton = ({ title, pressed, disabled, onClick, children, wide, testId 
 			background: pressed ? "#dce7f7" : "transparent",
 			color: disabled ? "#b3b3b3" : INK,
 			cursor: disabled ? "default" : "pointer",
-			font: "13px 'Segoe UI', system-ui, sans-serif",
-		}}
-		onMouseEnter={(event) => {
-			if (!disabled && !pressed) event.currentTarget.style.background = "#f0f0f0";
-		}}
-		onMouseLeave={(event) => {
-			if (!pressed) event.currentTarget.style.background = "transparent";
+			font: "13px system-ui, sans-serif",
+			whiteSpace: "nowrap",
 		}}
 	>
 		{children}
 	</button>
 );
 
-const Group = ({ caption, children }: { caption: string; children: React.ReactNode }) => (
+const Divider = () => (
 	<div
-		style={{
-			display: "flex",
-			flexDirection: "column",
-			alignItems: "stretch",
-			padding: "4px 10px 2px",
-			borderRight: "1px solid #e1e1e1",
-		}}
-	>
-		<div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", gap: 4 }}>
-			{children}
-		</div>
-		<div style={{ textAlign: "center", fontSize: 11, color: "#616161", paddingTop: 3 }}>{caption}</div>
-	</div>
-);
-
-const Row = ({ children }: { children: React.ReactNode }) => (
-	<div style={{ display: "flex", alignItems: "center", gap: 2 }}>{children}</div>
+		style={{ width: 1, height: 20, background: "#e1e1e1", margin: "0 6px" }}
+	/>
 );
 
 const svg = (path: React.ReactNode) => (
-	<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round">
+	<svg
+		width="16"
+		height="16"
+		viewBox="0 0 16 16"
+		fill="none"
+		stroke="currentColor"
+		strokeWidth="1.3"
+		strokeLinecap="round"
+	>
 		{path}
 	</svg>
 );
 
 const ICONS = {
-	undo: svg(<path d="M5 4 2 7l3 3M2.5 7H10a3.5 3.5 0 0 1 0 7H7" />),
-	redo: svg(<path d="m11 4 3 3-3 3M13.5 7H6a3.5 3.5 0 0 0 0 7h3" />),
-	alignLeft: svg(<path d="M2 3h12M2 6.3h8M2 9.6h12M2 13h8" />),
-	alignCenter: svg(<path d="M2 3h12M4 6.3h8M2 9.6h12M4 13h8" />),
-	alignRight: svg(<path d="M2 3h12M6 6.3h8M2 9.6h12M6 13h8" />),
-	justify: svg(<path d="M2 3h12M2 6.3h12M2 9.6h12M2 13h12" />),
 	bullets: svg(
 		<>
 			<circle cx="2.5" cy="4" r="0.9" fill="currentColor" stroke="none" />
@@ -240,34 +251,23 @@ const ICONS = {
 			<path d="M5.5 4H14M5.5 8H14M5.5 12H14" />
 		</>,
 	),
-	numbers: svg(<path d="M2 3.5h1v3M6 4h8M6 8h8M6 12h8M1.8 10.5h1.6l-1.6 2.5h1.7" />),
-	indentLess: svg(<path d="M2 3h12M7 6.3h7M7 9.6h7M2 13h12M4.5 6 2.5 8l2 2" />),
-	indentMore: svg(<path d="M2 3h12M7 6.3h7M7 9.6h7M2 13h12M2.5 6l2 2-2 2" />),
-	lineSpacing: svg(<path d="M7 3h7M7 8h7M7 13h7M3.5 2v12M2 4l1.5-2L5 4M2 12l1.5 2L5 12" />),
+	numbers: svg(
+		<path d="M2 3.5h1v3M6 4h8M6 8h8M6 12h8M1.8 10.5h1.6l-1.6 2.5h1.7" />,
+	),
+	strike: svg(
+		<path d="M2 8h12M11 4.5C10.5 3.5 9.4 3 8 3 6.3 3 5 3.8 5 5.2c0 1 .6 1.6 2 2M5 11c.5 1.2 1.7 2 3.2 2 1.8 0 3-.9 3-2.3" />,
+	),
+	code: svg(<path d="M5.5 4 2 8l3.5 4M10.5 4 14 8l-3.5 4" />),
+	link: svg(
+		<path d="M6.5 9.5l3-3M7 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M9 11.5l-1 1A2.5 2.5 0 0 1 4.5 9l1-1" />,
+	),
 	highlight: svg(<path d="m4 11 6-6 2 2-6 6H4v-2ZM3 15h10" />),
-	strike: svg(<path d="M2 8h12M11 4.5C10.5 3.5 9.4 3 8 3 6.3 3 5 3.8 5 5.2c0 1 .6 1.6 2 2M5 11c.5 1.2 1.7 2 3.2 2 1.8 0 3-.9 3-2.3" />),
-	diagram: svg(<path d="M1.5 5h4v4h-4zM10.5 2.5h4v4h-4zM10.5 9.5h4v4h-4zM5.5 7h2.5v-2.5h2.5M8 7v4.5h2.5" />),
+	diagram: svg(
+		<path d="M1.5 5h4v4h-4zM10.5 2.5h4v4h-4zM10.5 9.5h4v4h-4zM5.5 7h2.5v-2.5h2.5M8 7v4.5h2.5" />,
+	),
 	table: svg(<path d="M2 3h12v10H2zM2 6.5h12M2 10h12M6.5 3v10M10.5 3v10" />),
 	image: svg(<path d="M2 3h12v10H2zM2 11l3.5-3.5 3 3 2-2L14 12" />),
-	clear: svg(<path d="M3 3h8M7 3l-2 10M10 9l4 4M14 9l-4 4" />),
 };
-
-const selectStyle: React.CSSProperties = {
-	height: 26,
-	border: "1px solid #c7c7c7",
-	borderRadius: 3,
-	background: "#fff",
-	color: INK,
-	font: "12.5px 'Segoe UI', system-ui, sans-serif",
-	padding: "0 4px",
-};
-
-const STYLE_TILES: { style: StyleName; label: string; preview: React.CSSProperties }[] = [
-	{ style: "body", label: "標準", preview: { fontSize: 13 } },
-	{ style: "title", label: "表題", preview: { fontSize: 17, fontWeight: 700, whiteSpace: "nowrap" } },
-	{ style: "h1", label: "見出し 1", preview: { fontSize: 15, fontWeight: 700, color: "#1f3864" } },
-	{ style: "h2", label: "見出し 2", preview: { fontSize: 13.5, fontWeight: 700, color: "#2f5496" } },
-];
 
 // ── the header ─────────────────────────────────────────────────────────────
 
@@ -278,11 +278,10 @@ type WordHeaderProps = {
 	onNew: () => void;
 	onReset: () => void;
 	onDownload: () => void;
+	onInsertImage: () => void;
 	/** Reports whether a figure is being edited, for the stencil bar. */
 	onFigureActiveChange: (active: boolean) => void;
 };
-
-type Tab = "file" | "home" | "insert";
 
 export function WordHeader({
 	docName,
@@ -291,19 +290,17 @@ export function WordHeader({
 	onNew,
 	onReset,
 	onDownload,
+	onInsertImage,
 	onFigureActiveChange,
 }: WordHeaderProps) {
-	const [tab, setTab] = useState<Tab>("home");
-	const [ribbon, setRibbon] = useState<RibbonState>(readRibbonState);
-	const [colorOpen, setColorOpen] = useState(false);
-	const [lastColor, setLastColor] = useState("#c0392b");
+	const [toolbar, setToolbar] = useState<ToolbarState>(readToolbarState);
 	const figureRef = useRef(false);
 
-	// Cheap: poll the canvas for what the ribbon reflects.
+	// Cheap: poll the canvas for what the toolbar reflects.
 	useEffect(() => {
 		const timer = window.setInterval(() => {
-			const next = readRibbonState();
-			setRibbon((previous) =>
+			const next = readToolbarState();
+			setToolbar((previous) =>
 				JSON.stringify(previous) === JSON.stringify(next) ? previous : next,
 			);
 			if (next.figure !== figureRef.current) {
@@ -314,385 +311,243 @@ export function WordHeader({
 		return () => window.clearInterval(timer);
 	}, [onFigureActiveChange]);
 
-	const history = (commandId: "undo" | "redo") => {
-		if (bridge()?.getState().mode.kind === "textEdit") {
-			dispatch({ type: "END_TEXT_EDIT", commit: true });
-		}
-		dispatch({ type: "COMMAND", commandId });
-	};
-
-	const text = !ribbon.paragraph;
-
-	const tabButton = (id: Tab, label: string) => (
-		<button
-			type="button"
-			onMouseDown={keepCaret}
-			onClick={() => setTab(id)}
-			data-testid={`word-tab-${id}`}
-			style={{
-				border: "none",
-				background: "transparent",
-				padding: "6px 12px 5px",
-				font: "13px 'Segoe UI', system-ui, sans-serif",
-				color: tab === id ? ACCENT : INK,
-				fontWeight: tab === id ? 600 : 400,
-				borderBottom: `3px solid ${tab === id ? ACCENT : "transparent"}`,
-				cursor: "pointer",
-			}}
-		>
-			{label}
-		</button>
-	);
+	const noParagraph = !toolbar.paragraph;
+	const noRange = !toolbar.editing || !toolbar.ranged;
+	const setKind = (kind: string) => word({ kind: "setKind", wordKind: kind });
+	const toggleKind = (kind: string) =>
+		word({ kind: "setKind", wordKind: kind, toggle: true });
 
 	return (
-		<header
-			data-text-editor-focus-scope=""
-			data-testid="word-header"
-			style={{ flex: "none", background: "#fff", color: INK, userSelect: "none" }}
+		<div
+			style={{
+				display: "flex",
+				alignItems: "center",
+				gap: 2,
+				height: 44,
+				padding: "0 12px",
+				background: "#ffffff",
+				borderBottom: "1px solid #dfe3e8",
+				font: "13px system-ui, sans-serif",
+				color: INK,
+				flexShrink: 0,
+			}}
+			data-testid="word-toolbar"
 		>
-			{/* Title row */}
-			<div
+			<input
+				value={docName}
+				onChange={(event) => onDocNameChange(event.target.value)}
 				style={{
-					height: 40,
-					display: "flex",
-					alignItems: "center",
-					gap: 10,
-					padding: "0 14px",
-					background: "#f3f3f3",
-					borderBottom: "1px solid #e5e5e5",
+					width: 200,
+					height: 28,
+					border: "1px solid transparent",
+					borderRadius: 4,
+					padding: "0 6px",
+					font: "600 14px system-ui, sans-serif",
+					color: INK,
+					background: "transparent",
+				}}
+				onFocus={(event) => (event.currentTarget.style.borderColor = "#c7c7c7")}
+				onBlur={(event) =>
+					(event.currentTarget.style.borderColor = "transparent")
+				}
+				title="文書名"
+			/>
+			<span style={{ color: "#8a8a8a", fontSize: 12, minWidth: 56 }}>
+				{saveState === "saving" ? "保存中…" : "保存済み"}
+			</span>
+			<Divider />
+			<select
+				value={toolbar.kind ?? ""}
+				disabled={noParagraph}
+				onChange={(event) => setKind(event.target.value)}
+				data-testid="word-kind"
+				title="段落の種類"
+				style={{
+					height: 28,
+					width: 132,
+					border: "1px solid #c7c7c7",
+					borderRadius: 4,
+					background: "#fff",
+					color: INK,
+					font: "13px system-ui, sans-serif",
 				}}
 			>
-				<div
+				{toolbar.kind === null && <option value="">段落の種類</option>}
+				{WORD_KIND_LABELS.map(({ kind, label }) => (
+					<option key={kind} value={kind}>
+						{label}
+					</option>
+				))}
+			</select>
+			<Button
+				title="箇条書き"
+				pressed={toolbar.kind === "bullet"}
+				disabled={noParagraph}
+				onClick={() => toggleKind("bullet")}
+				testId="word-bullets"
+			>
+				{ICONS.bullets}
+			</Button>
+			<Button
+				title="番号付きリスト"
+				pressed={toolbar.kind === "numbered"}
+				disabled={noParagraph}
+				onClick={() => toggleKind("numbered")}
+				testId="word-numbered"
+			>
+				{ICONS.numbers}
+			</Button>
+			<Divider />
+			<Button
+				title="太字 (Ctrl+B)"
+				pressed={toolbar.bold}
+				disabled={noParagraph}
+				onClick={() => dispatch({ type: "COMMAND", commandId: "toggleBold" })}
+				testId="word-bold"
+			>
+				<b>B</b>
+			</Button>
+			<Button
+				title="斜体 (Ctrl+I)"
+				pressed={toolbar.italic}
+				disabled={noParagraph}
+				onClick={() => dispatch({ type: "COMMAND", commandId: "toggleItalic" })}
+				testId="word-italic"
+			>
+				<i style={{ fontFamily: "serif", fontSize: 15 }}>I</i>
+			</Button>
+			<Button
+				title="取り消し線"
+				pressed={toolbar.strike}
+				disabled={noParagraph}
+				onClick={() =>
+					dispatch({ type: "COMMAND", commandId: "toggleStrikethrough" })
+				}
+				testId="word-strike"
+			>
+				{ICONS.strike}
+			</Button>
+			<Button
+				title="インラインコード"
+				pressed={toolbar.code}
+				disabled={noRange}
+				onClick={() => word({ kind: "inline", mark: { mark: "code" } })}
+				testId="word-code"
+			>
+				{ICONS.code}
+			</Button>
+			<Button
+				title="リンク"
+				pressed={toolbar.link}
+				disabled={noRange}
+				onClick={() => {
+					const url = toolbar.link
+						? ""
+						: window.prompt("リンク先の URL", "https://");
+					if (url !== null) {
+						word({ kind: "inline", mark: { mark: "link", url } });
+					}
+				}}
+				testId="word-link"
+			>
+				{ICONS.link}
+			</Button>
+			<Divider />
+			<Button
+				title="文字色: 赤"
+				pressed={toolbar.color === RED}
+				disabled={noRange}
+				onClick={() =>
+					word({ kind: "inline", mark: { mark: "color", color: RED } })
+				}
+				testId="word-red"
+			>
+				<span
 					style={{
-						width: 22,
-						height: 22,
-						borderRadius: 4,
-						background: ACCENT,
-						color: "#fff",
-						display: "grid",
-						placeItems: "center",
-						font: "700 13px 'Segoe UI', system-ui, sans-serif",
+						fontWeight: 700,
+						color: RED,
+						borderBottom: `3px solid ${RED}`,
+						lineHeight: "14px",
 					}}
 				>
-					J
-				</div>
-				<span style={{ fontSize: 13, color: "#616161" }}>Jiscribe 文書</span>
-				<span style={{ color: "#c7c7c7" }}>/</span>
-				<input
-					value={docName}
-					onChange={(event) => onDocNameChange(event.target.value)}
-					onKeyDown={(event) => {
-						if (event.key === "Enter") event.currentTarget.blur();
-					}}
-					aria-label="文書名"
-					data-testid="word-doc-name"
-					style={{
-						border: "1px solid transparent",
-						borderRadius: 3,
-						background: "transparent",
-						font: "600 13.5px 'Segoe UI', system-ui, sans-serif",
-						color: INK,
-						padding: "3px 6px",
-						width: Math.max(80, docName.length * 9 + 24),
-					}}
-					onFocus={(event) => (event.currentTarget.style.borderColor = "#9bb8e6")}
-					onBlur={(event) => (event.currentTarget.style.borderColor = "transparent")}
-				/>
-				<span style={{ flex: 1 }} />
-				<span style={{ fontSize: 12, color: "#616161" }} data-testid="word-save-state">
-					{saveState === "saving" ? "保存中…" : "✓ このブラウザに保存済み"}
+					A
 				</span>
-				<IconButton title="ダウンロード (.jis)" wide onClick={onDownload}>
-					⤓ ダウンロード .jis
-				</IconButton>
-			</div>
-
-			{/* Tab row */}
-			<div style={{ display: "flex", alignItems: "flex-end", padding: "0 10px", borderBottom: "1px solid #e1e1e1" }}>
-				{tabButton("file", "ファイル")}
-				{tabButton("home", "ホーム")}
-				{tabButton("insert", "挿入")}
-				{(["デザイン", "レイアウト", "校閲", "表示"] as const).map((label) => (
-					<span key={label} style={{ padding: "6px 12px 8px", fontSize: 13, color: "#b3b3b3" }} title="試作では未対応">
-						{label}
-					</span>
-				))}
-			</div>
-
-			{/* Ribbon */}
-			<div
-				onMouseDown={keepCaret}
-				style={{
-					height: 84,
-					display: "flex",
-					alignItems: "stretch",
-					padding: "2px 6px",
-					borderBottom: "1px solid #d6d6d6",
-					boxShadow: "0 1px 2px rgba(0,0,0,0.04)",
-					overflowX: "auto",
-				}}
+			</Button>
+			<Button
+				title="文字色: 青"
+				pressed={toolbar.color === BLUE}
+				disabled={noRange}
+				onClick={() =>
+					word({ kind: "inline", mark: { mark: "color", color: BLUE } })
+				}
+				testId="word-blue"
 			>
-				{tab === "file" && (
-					<Group caption="文書">
-						<Row>
-							<IconButton title="新規の白紙の文書" wide onClick={onNew} testId="word-new">
-								新規（白紙）
-							</IconButton>
-							<IconButton title="見本の文書に戻す" wide onClick={onReset} testId="word-reset">
-								見本に戻す
-							</IconButton>
-							<IconButton title="ダウンロード (.jis)" wide onClick={onDownload}>
-								ダウンロード .jis
-							</IconButton>
-						</Row>
-						<Row>
-							<IconButton title="開く" wide disabled>
-								開く…
-							</IconButton>
-							<IconButton title="印刷" wide disabled>
-								印刷
-							</IconButton>
-							<IconButton title="PDF として書き出す" wide disabled>
-								PDF
-							</IconButton>
-						</Row>
-					</Group>
-				)}
-
-				{tab === "insert" && (
-					<>
-						<Group caption="図">
-							<Row>
-								<IconButton title="図を挿入" wide onClick={() => word({ kind: "insertFigure" })} testId="word-insert-diagram-2">
-									{ICONS.diagram} 図（ダイアグラム）
-								</IconButton>
-							</Row>
-							<Row>
-								<IconButton title="画像" wide disabled>
-									{ICONS.image} 画像
-								</IconButton>
-							</Row>
-						</Group>
-						<Group caption="表">
-							<Row>
-								<IconButton title="表" wide disabled>
-									{ICONS.table} 表
-								</IconButton>
-							</Row>
-						</Group>
-					</>
-				)}
-
-				{tab === "home" && (
-					<>
-						<Group caption="元に戻す">
-							<Row>
-								<IconButton title="元に戻す (Ctrl+Z)" disabled={!ribbon.canUndo} onClick={() => history("undo")} testId="word-undo">
-									{ICONS.undo}
-								</IconButton>
-							</Row>
-							<Row>
-								<IconButton title="やり直し (Ctrl+Y)" disabled={!ribbon.canRedo} onClick={() => history("redo")} testId="word-redo">
-									{ICONS.redo}
-								</IconButton>
-							</Row>
-						</Group>
-
-						<Group caption="フォント">
-							<Row>
-								<select
-									aria-label="フォント"
-									disabled={text}
-									value={FONT_FAMILIES.find((family) => family.stack === ribbon.fontFamily)?.stack ?? FONT_FAMILIES[0].stack}
-									onChange={(event) => styleIntent({ kind: "fontFamily", family: event.target.value })}
-									style={{ ...selectStyle, width: 170 }}
-								>
-									{FONT_FAMILIES.map((family) => (
-										<option key={family.stack} value={family.stack}>
-											{family.label}
-										</option>
-									))}
-								</select>
-								<select
-									aria-label="フォント サイズ"
-									data-testid="word-font-size"
-									disabled={text}
-									value={ribbon.fontSize ?? 16}
-									onChange={(event) => styleIntent({ kind: "fontSize", size: Number(event.target.value) })}
-									style={{ ...selectStyle, width: 54 }}
-								>
-									{[...new Set([...FONT_SIZES, ribbon.fontSize ?? 16])]
-										.sort((a, b) => a - b)
-										.map((size) => (
-											<option key={size} value={size}>
-												{size}
-											</option>
-										))}
-								</select>
-							</Row>
-							<Row>
-								<IconButton title="太字 (Ctrl+B)" pressed={ribbon.bold} disabled={text} onClick={() => dispatch({ type: "COMMAND", commandId: "toggleBold" })} testId="word-bold">
-									<b style={{ fontFamily: "Georgia, serif" }}>B</b>
-								</IconButton>
-								<IconButton title="斜体 (Ctrl+I)" pressed={ribbon.italic} disabled={text} onClick={() => dispatch({ type: "COMMAND", commandId: "toggleItalic" })}>
-									<i style={{ fontFamily: "Georgia, serif" }}>I</i>
-								</IconButton>
-								<IconButton title="下線 (Ctrl+U)" pressed={ribbon.underline} disabled={text} onClick={() => dispatch({ type: "COMMAND", commandId: "toggleUnderline" })}>
-									<u style={{ fontFamily: "Georgia, serif" }}>U</u>
-								</IconButton>
-								<IconButton title="取り消し線" disabled={text} onClick={() => dispatch({ type: "COMMAND", commandId: "toggleStrikethrough" })}>
-									{ICONS.strike}
-								</IconButton>
-								<span style={{ width: 1, height: 18, background: "#e1e1e1", margin: "0 3px" }} />
-								<IconButton title="蛍光ペン" disabled>
-									{ICONS.highlight}
-								</IconButton>
-								<div style={{ position: "relative", display: "inline-flex" }}>
-									<IconButton title="フォントの色" disabled={text} onClick={() => styleIntent({ kind: "fontColor", color: lastColor })}>
-										<span style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", lineHeight: 1 }}>
-											<span style={{ fontFamily: "Georgia, serif", fontSize: 14 }}>A</span>
-											<span style={{ width: 14, height: 3, background: lastColor, marginTop: 1 }} />
-										</span>
-									</IconButton>
-									<IconButton title="フォントの色を選ぶ" disabled={text} onClick={() => setColorOpen((open) => !open)}>
-										<span style={{ fontSize: 9 }}>▾</span>
-									</IconButton>
-									{colorOpen && (
-										<div
-											style={{
-												position: "absolute",
-												top: 30,
-												left: 0,
-												zIndex: 10,
-												background: "#fff",
-												border: "1px solid #d6d6d6",
-												boxShadow: "0 4px 12px rgba(0,0,0,0.12)",
-												padding: 6,
-												display: "grid",
-												gridTemplateColumns: "repeat(7, 18px)",
-												gap: 4,
-											}}
-										>
-											{COLORS.map((color) => (
-												<button
-													key={color}
-													type="button"
-													title={color}
-													onMouseDown={keepCaret}
-													onClick={() => {
-														setLastColor(color);
-														setColorOpen(false);
-														styleIntent({ kind: "fontColor", color });
-													}}
-													style={{ width: 18, height: 18, border: "1px solid #ccc", background: color, cursor: "pointer", padding: 0 }}
-												/>
-											))}
-										</div>
-									)}
-								</div>
-								<IconButton title="書式のクリア" disabled>
-									{ICONS.clear}
-								</IconButton>
-							</Row>
-						</Group>
-
-						<Group caption="段落">
-							<Row>
-								<IconButton title="箇条書き" pressed={ribbon.bullet} disabled={text} onClick={() => word({ kind: "toggleBullet" })} testId="word-bullets">
-									{ICONS.bullets}
-								</IconButton>
-								<IconButton title="段落番号" disabled>
-									{ICONS.numbers}
-								</IconButton>
-								<IconButton title="インデントを減らす" disabled>
-									{ICONS.indentLess}
-								</IconButton>
-								<IconButton title="インデントを増やす" disabled>
-									{ICONS.indentMore}
-								</IconButton>
-							</Row>
-							<Row>
-								{(
-									[
-										["left", "左揃え", ICONS.alignLeft],
-										["center", "中央揃え", ICONS.alignCenter],
-										["right", "右揃え", ICONS.alignRight],
-									] as const
-								).map(([align, label, icon]) => (
-									<IconButton
-										key={align}
-										title={label}
-										pressed={ribbon.paragraph && ribbon.align === align}
-										disabled={text}
-										onClick={() => styleIntent({ kind: "textAlign", align })}
-										testId={`word-align-${align}`}
-									>
-										{icon}
-									</IconButton>
-								))}
-								<IconButton title="両端揃え" disabled>
-									{ICONS.justify}
-								</IconButton>
-								<IconButton title="行と段落の間隔" disabled>
-									{ICONS.lineSpacing}
-								</IconButton>
-							</Row>
-						</Group>
-
-						<Group caption="スタイル">
-							<div style={{ display: "flex", gap: 4, alignItems: "stretch" }}>
-								{STYLE_TILES.map(({ style, label, preview }) => {
-									const active = ribbon.paragraph && ribbon.style === style && !ribbon.bullet;
-									return (
-										<button
-											key={style}
-											type="button"
-											disabled={text}
-											data-testid={`word-style-${style}`}
-											aria-pressed={active}
-											onMouseDown={keepCaret}
-											onClick={() => word({ kind: "setStyle", style })}
-											style={{
-												width: 74,
-												height: 52,
-												border: `1px solid ${active ? ACCENT : "#e1e1e1"}`,
-												outline: active ? `1px solid ${ACCENT}` : "none",
-												borderRadius: 2,
-												background: active ? "#f3f7fd" : "#fff",
-												display: "flex",
-												flexDirection: "column",
-												alignItems: "flex-start",
-												justifyContent: "space-between",
-												padding: "4px 6px",
-												cursor: text ? "default" : "pointer",
-												opacity: text ? 0.55 : 1,
-											}}
-										>
-											<span style={{ fontFamily: "'Source Sans 3', 'Noto Sans JP', sans-serif", color: INK, lineHeight: 1.1, ...preview }}>
-												あア Aa
-											</span>
-											<span style={{ fontSize: 10.5, color: "#616161" }}>{label}</span>
-										</button>
-									);
-								})}
-							</div>
-						</Group>
-
-						<Group caption="挿入">
-							<Row>
-								<IconButton title="現在の段落の下に図を挿入" wide onClick={() => word({ kind: "insertFigure" })} testId="word-insert-diagram">
-									{ICONS.diagram} 図を挿入
-								</IconButton>
-							</Row>
-							<Row>
-								<IconButton title="表" wide disabled>
-									{ICONS.table} 表
-								</IconButton>
-							</Row>
-						</Group>
-					</>
-				)}
-			</div>
-		</header>
+				<span
+					style={{
+						fontWeight: 700,
+						color: BLUE,
+						borderBottom: `3px solid ${BLUE}`,
+						lineHeight: "14px",
+					}}
+				>
+					A
+				</span>
+			</Button>
+			<Button
+				title="蛍光ペン"
+				pressed={toolbar.highlight}
+				disabled={noRange}
+				onClick={() =>
+					word({ kind: "inline", mark: { mark: "highlight", color: YELLOW } })
+				}
+				testId="word-highlight"
+			>
+				<span
+					style={{
+						background: YELLOW,
+						padding: "0 2px",
+						display: "inline-flex",
+					}}
+				>
+					{ICONS.highlight}
+				</span>
+			</Button>
+			<Divider />
+			<Button
+				title="図を挿入"
+				onClick={() => word({ kind: "insertFigure" })}
+				testId="word-insert-diagram"
+			>
+				{ICONS.diagram} 図
+			</Button>
+			<Button
+				title="表を挿入（3×3）"
+				onClick={() => word({ kind: "insertTable" })}
+				testId="word-insert-table"
+			>
+				{ICONS.table} 表
+			</Button>
+			<Button
+				title="画像を挿入"
+				onClick={onInsertImage}
+				testId="word-insert-image"
+			>
+				{ICONS.image} 画像
+			</Button>
+			<div style={{ flex: 1 }} />
+			<Button title="新しい文書" onClick={onNew} testId="word-new">
+				新規
+			</Button>
+			<Button title="見本の文書に戻す" onClick={onReset} testId="word-reset">
+				見本に戻す
+			</Button>
+			<Button
+				title=".jis としてダウンロード"
+				onClick={onDownload}
+				testId="word-download"
+			>
+				.jis ダウンロード
+			</Button>
+		</div>
 	);
 }

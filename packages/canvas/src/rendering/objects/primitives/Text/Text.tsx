@@ -27,7 +27,15 @@ const TextComponent: React.FC<TextState & TextEditable> = ({
 	text,
 	textLayout,
 	isEditing = false,
+	...rest
 }) => {
+	// PROTOTYPE (word mode): what the flow layout decided to draw around it.
+	const word = rest as {
+		wordLabel?: string;
+		wordLabelX?: number;
+		wordIndent?: number;
+		wordKind?: string;
+	};
 	const transformAttr = createSvgTransform(scaleX, scaleY, rotation, cx, cy);
 	const bodySlot = text?.[BODY_TEXT_SLOT_ID];
 	const body = readRichTextSlot(text, BODY_TEXT_SLOT_ID);
@@ -59,8 +67,51 @@ const TextComponent: React.FC<TextState & TextEditable> = ({
 		[body, style, width, height, textLayout, fontsLoadedNonce],
 	);
 
+	const indent = word.wordIndent ?? 0;
+	const boxLeft = -width / 2;
 	return (
 		<>
+			{word.wordKind === "code" && (
+				<rect
+					x={boxLeft - indent}
+					y={-height / 2 - 4}
+					width={width + indent}
+					height={height + 8}
+					rx={4}
+					fill="#f3f5f8"
+					stroke="#e2e6ec"
+					transform={transformAttr}
+					pointerEvents="none"
+				/>
+			)}
+			{word.wordKind === "quote" && (
+				<rect
+					x={boxLeft - indent + 2}
+					y={-height / 2}
+					width={3}
+					height={height}
+					fill="#c7cdd6"
+					transform={transformAttr}
+					pointerEvents="none"
+				/>
+			)}
+			{word.wordLabel !== undefined && bodySlot !== undefined && (
+				<TextOverlay
+					x={boxLeft - indent + (word.wordLabelX ?? 0)}
+					y={-height / 2}
+					width={indent - (word.wordLabelX ?? 0) + TEXT_BOX_PADDING_X * 2}
+					height={height}
+					transform={transformAttr}
+					text={word.wordLabel}
+					textAlign="left"
+					verticalAlign="top"
+					fontColor={style.fontColor}
+					fontSize={style.fontSize}
+					fontFamily={style.fontFamily}
+					fontWeight={style.fontWeight}
+					fontStyle={style.fontStyle}
+				/>
+			)}
 			<TextHitGroup
 				data-kind="object"
 				data-id={id}

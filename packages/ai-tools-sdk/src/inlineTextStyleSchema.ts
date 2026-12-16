@@ -43,7 +43,11 @@ export const inlineTextStyleSchema = {
 		.enum(["none", "underline", "line-through", "underline line-through"])
 		.optional()
 		.describe("Line drawn on the matched characters."),
-} satisfies Record<keyof InlineTextStyle, z.ZodType>;
+	// PROTOTYPE (word mode): the word-mode run marks are not offered to the AI.
+} satisfies Record<
+	Exclude<keyof InlineTextStyle, "highlight" | "link" | "code">,
+	z.ZodType
+>;
 
 /**
  * Which characters to decorate, named by the text itself rather than by an offset,

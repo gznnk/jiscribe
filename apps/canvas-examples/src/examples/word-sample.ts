@@ -1,0 +1,481 @@
+// PROTOTYPE: the sample document of the word-mode example — a system design
+// document written with paragraph kinds, automatic numbering, tables placed in
+// the flow directly, and captions. Numbers and list markers are drawn by the
+// canvas, so the text holds none of them.
+import type { CanvasDoc } from "@jiscribe/canvas";
+
+export const SAMPLE_DOC_NAME = "受注管理システム 基本設計書";
+
+type Kind =
+	| "title"
+	| "h1"
+	| "h2"
+	| "h3"
+	| "body"
+	| "bullet"
+	| "numbered"
+	| "quote"
+	| "code"
+	| "figCaption"
+	| "tableCaption";
+
+type Run = { text: string } & Record<string, string>;
+
+const p = (
+	id: string,
+	text: string | Run[],
+	kind: Kind = "body",
+	level = 0,
+) => ({
+	id,
+	type: "text",
+	x: 0,
+	y: 0,
+	textLayout: "block",
+	width: 720,
+	text,
+	...(kind !== "body" || level > 0
+		? { meta: { wordKind: kind, ...(level > 0 ? { wordLevel: level } : {}) } }
+		: {}),
+});
+
+const box = (
+	id: string,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	text: string,
+	extra: Record<string, unknown> = {},
+) => ({ id, type: "rect", x, y, width: w, height: h, text, ...extra });
+
+const link = (
+	id: string,
+	from: string,
+	fromSide: string,
+	to: string,
+	toSide: string,
+	extra: Record<string, unknown> = {},
+) => ({
+	id,
+	type: "connector",
+	endArrow: "FilledTriangle",
+	source: {
+		owner: { id: from },
+		anchor: { kind: "edge", side: fromSide, t: 0.5 },
+	},
+	target: { owner: { id: to }, anchor: { kind: "edge", side: toSide, t: 0.5 } },
+	...extra,
+});
+
+const HEAD = (text: string) => ({ text, fill: "#e8edf4", fontWeight: "bold" });
+const ROW_H = 36;
+
+/** A table placed in the flow directly, the first row its header. */
+const table = (id: string, widths: number[], rows: string[][]) => ({
+	id: `tbl-${id}`,
+	type: "table",
+	x: 0,
+	y: 0,
+	strokeWidth: 1,
+	fill: "#ffffff",
+	stroke: "#8a94a3",
+	columns: widths.map((width) => ({ width })),
+	rows: rows.map(() => ({ height: ROW_H })),
+	cells: rows.map((row, i) => (i === 0 ? row.map(HEAD) : row)),
+});
+
+const bold = (text: string): Run => ({ text, fontWeight: "bold" });
+const plain = (text: string): Run => ({ text });
+
+export const createSampleDoc = (): CanvasDoc => {
+	const children = [
+		p("title", "受注管理システム 基本設計書", "title"),
+		p("meta1", "文書番号 OMS-BD-001　／　版 1.2　／　2026年12月16日"),
+		p(
+			"meta2",
+			"作成：開発チーム　／　レビュー：アーキテクチャ会議　／　承認：情報システム部",
+		),
+
+		p("rev-cap", [bold("改訂履歴")]),
+		table(
+			"rev",
+			[70, 130, 380, 140],
+			[
+				["版", "日付", "改訂内容", "作成者"],
+				["1.0", "2026/10/01", "初版", "開発チーム"],
+				[
+					"1.1",
+					"2026/11/12",
+					"与信保留の業務フローを追加（3 章）",
+					"開発チーム",
+				],
+				[
+					"1.2",
+					"2026/12/16",
+					"外部インターフェースの再試行条件を変更（5 章）",
+					"開発チーム",
+				],
+			],
+		),
+
+		p("h1", "目的と適用範囲", "h1"),
+		p("p1", [
+			plain(
+				"本書は、現行の表計算ベースの受注業務を置き換える受注管理システム（以下「",
+			),
+			bold("本システム"),
+			plain(
+				"」）の基本設計を定める。対象は、営業部門による受注登録から、与信確認・在庫引当を経て、物流部門へ出荷を指示するまでの業務とする。",
+			),
+		]),
+		p("p1b", [
+			plain("請求・入金消込は既存の会計システムが担うため"),
+			{ text: "本書の対象外", fontColor: "#c0392b" },
+			plain("とし、連携インターフェースのみを 5 章で定める。"),
+		]),
+
+		p("h2", "システム構成", "h1"),
+		p(
+			"p2",
+			"本システムは Web アプリケーションとして構築し、利用者はブラウザから社内ネットワーク経由で利用する。アプリケーションサーバは 2 台構成とし、ロードバランサで振り分ける。データベースは主系・待機系の 2 台で構成する。",
+		),
+		{
+			id: "fig-arch",
+			type: "figure",
+			x: 0,
+			y: 0,
+			width: 720,
+			height: 300,
+			children: [
+				box("a-user", 20, 120, 110, 54, "利用者\n（ブラウザ）"),
+				box("a-lb", 170, 120, 110, 54, "ロード\nバランサ"),
+				box("a-ap1", 330, 60, 120, 54, "AP サーバ #1"),
+				box("a-ap2", 330, 180, 120, 54, "AP サーバ #2"),
+				{
+					id: "a-db",
+					type: "ellipse",
+					cx: 565,
+					cy: 147,
+					rx: 55,
+					ry: 37,
+					text: "DB\n（主系）",
+				},
+				{
+					id: "a-db2",
+					type: "ellipse",
+					cx: 565,
+					cy: 248,
+					rx: 60,
+					ry: 34,
+					text: "DB\n（待機系）",
+				},
+				box("a-stock", 500, 14, 130, 50, "在庫システム", {
+					strokeDashType: "dashed",
+				}),
+				box("a-acct", 636, 120, 80, 54, "会計\nシステム", {
+					strokeDashType: "dashed",
+				}),
+			],
+		},
+		p("cap-arch", "システム構成（破線は既存システム）", "figCaption"),
+
+		p("h3", "業務フロー", "h1"),
+		p(
+			"p3",
+			"受注は営業担当者が登録し、与信と在庫の確認を通過したものだけが出荷指示に進む。与信限度額を超える受注は保留とし、営業部長の承認を得てから再判定する。",
+		),
+		{
+			id: "fig-flow",
+			type: "figure",
+			x: 0,
+			y: 0,
+			width: 720,
+			height: 250,
+			children: [
+				box("f-order", 10, 40, 110, 50, "受注登録"),
+				box("f-credit", 160, 40, 120, 50, "与信チェック"),
+				box("f-stock", 320, 40, 110, 50, "在庫引当"),
+				box("f-ship", 470, 40, 110, 50, "出荷指示"),
+				box("f-done", 610, 40, 100, 50, "出荷完了"),
+				box("f-hold", 140, 160, 160, 60, "保留\n（部長承認待ち）"),
+			],
+		},
+		p("cap-flow", "受注から出荷までの業務フロー", "figCaption"),
+		p(
+			"q3",
+			"与信保留の扱いは 2026 年 11 月の業務部会で合意した（議事録 BR-2026-11-04）。",
+			"quote",
+		),
+
+		p("h4", "機能一覧", "h1"),
+		p(
+			"p4",
+			"本システムが提供する機能を表に示す。各機能の画面・帳票は詳細設計書で定める。",
+		),
+		p("cap-func", "機能一覧", "tableCaption"),
+		table(
+			"func",
+			[80, 130, 420, 90],
+			[
+				["機能 ID", "機能名", "概要", "利用者"],
+				[
+					"F-01",
+					"受注登録",
+					"顧客・品目・数量・納期を入力し、受注番号を採番する",
+					"営業",
+				],
+				[
+					"F-02",
+					"与信判定",
+					"与信限度額と未入金残高から受注の可否を判定する",
+					"（自動）",
+				],
+				[
+					"F-03",
+					"在庫引当",
+					"倉庫別に在庫を引当てる。不足時は分納を提案する",
+					"（自動）",
+				],
+				["F-04", "出荷指示", "引当済みの受注をまとめ、物流部門へ送る", "営業"],
+				["F-05", "受注照会", "受注の状態を検索・一覧表示する", "全員"],
+				["F-06", "マスタ管理", "顧客・品目・与信限度額を管理する", "管理者"],
+			],
+		),
+		p("h4-1", "受注の状態", "h2"),
+		p(
+			"p4-1",
+			"受注は下図の状態を取る。引当待ちと引当済の受注は、出荷指示の前であれば営業担当者が取り消せる。出荷済の受注は取り消せず、返品として別に扱う。",
+		),
+		{
+			id: "fig-state",
+			type: "figure",
+			x: 0,
+			y: 0,
+			width: 720,
+			height: 230,
+			children: [
+				{
+					id: "s-reg",
+					type: "ellipse",
+					cx: 75,
+					cy: 60,
+					rx: 60,
+					ry: 28,
+					text: "登録",
+				},
+				{
+					id: "s-wait",
+					type: "ellipse",
+					cx: 265,
+					cy: 60,
+					rx: 60,
+					ry: 28,
+					text: "引当待ち",
+				},
+				{
+					id: "s-alloc",
+					type: "ellipse",
+					cx: 455,
+					cy: 60,
+					rx: 60,
+					ry: 28,
+					text: "引当済",
+				},
+				{
+					id: "s-ship",
+					type: "ellipse",
+					cx: 645,
+					cy: 60,
+					rx: 60,
+					ry: 28,
+					text: "出荷済",
+				},
+				{
+					id: "s-hold",
+					type: "ellipse",
+					cx: 75,
+					cy: 180,
+					rx: 60,
+					ry: 28,
+					text: "保留",
+				},
+				{
+					id: "s-cancel",
+					type: "ellipse",
+					cx: 455,
+					cy: 180,
+					rx: 60,
+					ry: 28,
+					text: "取消",
+				},
+			],
+		},
+		p("cap-state", "受注の状態遷移", "figCaption"),
+
+		p("h5", "外部インターフェース", "h1"),
+		p("p5", "本システムが連携する外部システムを表に示す。"),
+		p("cap-if", "外部インターフェース一覧", "tableCaption"),
+		table(
+			"if",
+			[90, 130, 120, 110, 270],
+			[
+				["IF ID", "連携先", "方式", "タイミング", "データ"],
+				[
+					"IF-01",
+					"在庫システム",
+					"REST API",
+					"随時（同期）",
+					"在庫照会・引当・引当取消",
+				],
+				[
+					"IF-02",
+					"会計システム",
+					"CSV ファイル",
+					"日次 22:00",
+					"出荷完了した受注明細",
+				],
+				[
+					"IF-03",
+					"社内 ID 基盤",
+					"OpenID Connect",
+					"ログイン時",
+					"利用者 ID・所属・権限",
+				],
+			],
+		),
+		p("h5-1", "在庫システム", "h2"),
+		p("p5-1", [
+			plain("在庫照会と引当は REST API（同期）で行う。応答が "),
+			{ text: "5 秒", highlight: "#fff3a3" },
+			plain(" 以内に返らない場合は次の手順で扱う。"),
+		]),
+		p("r1", "受注を「引当待ち」にする", "numbered"),
+		p("r2", "10 分後に再試行する", "numbered"),
+		p("r2a", "3 回まで繰り返す", "bullet", 1),
+		p("r2b", "3 回とも失敗したら運用担当者へ通知する", "bullet", 1),
+		p(
+			"r3",
+			"在庫システムの復旧後、引当待ちの受注をまとめて再判定する",
+			"numbered",
+		),
+		p("h5-2", "会計システム", "h2"),
+		p("p5-2", [
+			plain(
+				"出荷完了した受注を、日次バッチ（毎日 22:00）で CSV ファイルとして連携する。ファイル名は ",
+			),
+			{
+				text: "oms_shipped_YYYYMMDD.csv",
+				code: "true",
+				fontFamily: '"Source Code Pro", "Noto Sans JP", monospace',
+			},
+			plain(" とし、1 行目に見出しを置く。"),
+		]),
+		p(
+			"code1",
+			"受注番号,出荷日,顧客コード,品目コード,数量,金額\nSO-2026-001234,2026-12-16,C0042,P-1180,12,86400",
+			"code",
+		),
+		p(
+			"p5-3",
+			"ファイルが取り込めなかった場合は翌朝の運用担当者へメールで通知する。",
+		),
+
+		p("h6", "非機能要件", "h1"),
+		p(
+			"n1",
+			"可用性：平日 8:00〜22:00 の稼働率 99.9% 以上。計画停止は月 1 回、休日に限る",
+			"bullet",
+		),
+		p(
+			"n2",
+			"性能：画面応答は 90 パーセンタイルで 3 秒以内。同時利用者数 200 名を想定する",
+			"bullet",
+		),
+		p(
+			"n3",
+			"セキュリティ：社内 ID 基盤によるシングルサインオン。操作ログを 1 年間保存する",
+			"bullet",
+		),
+		p(
+			"n4",
+			"バックアップ：日次で全量、1 時間ごとにトランザクションログを取得する",
+			"bullet",
+		),
+
+		p("h7", "未決事項", "h1"),
+		p(
+			"q1",
+			"分納時の出荷指示を 1 件にまとめるか、分納ごとに分けるか（物流部門と調整中）",
+			"bullet",
+		),
+		p(
+			"q2",
+			"与信保留の承認者を営業部長に限定するか、代理承認を認めるか",
+			"bullet",
+		),
+		p(
+			"q3b",
+			[
+				plain("在庫システムの API 改修時期（"),
+				{
+					text: "先方の次期リリース計画",
+					link: "https://example.com/stock-roadmap",
+				},
+				plain("では 2027 年 3 月予定）"),
+			],
+			"bullet",
+		),
+	];
+
+	return {
+		version: 1,
+		background: "#eef0f3",
+		root: [
+			{
+				id: "page",
+				type: "flow",
+				x: 0,
+				y: 0,
+				width: 840,
+				padding: 60,
+				gap: 14,
+				fill: "#ffffff",
+				children,
+			},
+			link("c-a1", "a-user", "right", "a-lb", "left"),
+			link("c-a2", "a-lb", "right", "a-ap1", "left"),
+			link("c-a3", "a-lb", "right", "a-ap2", "left"),
+			link("c-a4", "a-ap1", "right", "a-db", "left"),
+			link("c-a5", "a-ap2", "right", "a-db", "left"),
+			link("c-a6", "a-db", "bottom", "a-db2", "top"),
+			link("c-a7", "a-ap1", "top", "a-stock", "left"),
+			link("c-a8", "a-db", "right", "a-acct", "left"),
+			link("c-f1", "f-order", "right", "f-credit", "left"),
+			link("c-f2", "f-credit", "right", "f-stock", "left"),
+			link("c-f3", "f-stock", "right", "f-ship", "left"),
+			link("c-f4", "f-ship", "right", "f-done", "left"),
+			link("c-f5", "f-credit", "bottom", "f-hold", "top"),
+			link("c-f6", "f-hold", "left", "f-order", "bottom"),
+			link("c-s1", "s-reg", "right", "s-wait", "left"),
+			link("c-s2", "s-wait", "right", "s-alloc", "left"),
+			link("c-s3", "s-alloc", "right", "s-ship", "left"),
+			link("c-s4", "s-reg", "bottom", "s-hold", "top"),
+			{
+				...link("c-s5", "s-hold", "right", "s-wait", "bottom"),
+				target: {
+					owner: { id: "s-wait" },
+					anchor: { kind: "edge", side: "bottom", t: 0.25 },
+				},
+			},
+			{
+				...link("c-s6", "s-wait", "right", "s-cancel", "left"),
+				source: {
+					owner: { id: "s-wait" },
+					anchor: { kind: "edge", side: "bottom", t: 0.75 },
+				},
+			},
+			link("c-s7", "s-alloc", "bottom", "s-cancel", "top"),
+		],
+	} as unknown as CanvasDoc;
+};

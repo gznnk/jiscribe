@@ -32,7 +32,6 @@ import {
 } from "../selection/writers/selectAdjacentTextSlot";
 import { selectRequestedIds } from "../selection/writers/selectRequestedIds";
 import { settleTransition } from "../settle/settleTransition";
-import { applyWordOp, clampWordViewport, isWordMode } from "../word/wordMode";
 import { applyStyleIntent } from "../style/walk/applyStyleIntent";
 import {
 	applyDocumentProperty,
@@ -54,6 +53,7 @@ import {
 	canNavigateHistory,
 	restoreHistorySnapshot,
 } from "../utils/restoreHistorySnapshot";
+import { applyWordOp, clampWordViewport, isWordMode } from "../word/wordMode";
 
 /**
  * What a case of the reducer hands back (see reduceCanvasAction): whether its
@@ -166,7 +166,25 @@ const reduceCanvasAction = (
 			}
 			return settled(wordResult, {
 				afterSettling: (settledState) =>
-					recordHistoryIfNeeded(settledState, state),
+					action.op.kind === "relayout"
+						? // The layout a loaded document is drawn with is where undo
+							// goes back to, not the bare file.
+							{
+								...settledState,
+								history: {
+									...settledState.history,
+									present: {
+										...settledState.history.present,
+										source: {
+											...settledState.history.present.source,
+											objects: settledState.objects,
+										},
+										openedDoc: null,
+										doc: null,
+									},
+								},
+							}
+						: recordHistoryIfNeeded(settledState, state),
 			});
 		}
 		case "GESTURE": {

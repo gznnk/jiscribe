@@ -273,6 +273,10 @@ const inlineTextStyleValidators = {
 	fontWeight: isCssSafeValue,
 	fontStyle: isCssSafeValue,
 	textDecoration: isCssSafeValue,
+	// PROTOTYPE (word mode)
+	highlight: isCssSafeValue,
+	link: isCssSafeValue,
+	code: isCssSafeValue,
 } as const satisfies Record<keyof InlineTextStyle, StateFieldValidator>;
 
 /** A slot's whole styling: the alignment that places the block, plus the inline half. */

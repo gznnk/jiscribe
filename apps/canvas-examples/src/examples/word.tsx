@@ -1,14 +1,18 @@
 // PROTOTYPE: "word mode" — writing a document whose root is a single flow, as on
-// a page. Throwaway code to judge whether the mode is worth building properly.
+// a page: between Word and Markdown. Paragraphs have kinds instead of free
+// formatting; figures and tables are real canvas objects. Throwaway code to judge
+// which features are worth building properly.
 import { Canvas, lightCanvasTheme } from "@jiscribe/canvas";
 import type { CanvasDoc } from "@jiscribe/canvas";
-import { useEffect, useMemo, useRef, useState } from "react";
-
 import { tablePlugin } from "@jiscribe/plugin-table-shape";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
 
 import { WordHeader } from "./word-ribbon";
+import { createSampleDoc, SAMPLE_DOC_NAME } from "./word-sample";
 
-const STORAGE_KEY = "jiscribe-word-prototype-doc";
+const STORAGE_KEY = "jiscribe-word-hybrid-doc";
+const NAME_KEY = "jiscribe-word-hybrid-name";
 
 (globalThis as { __JISCRIBE_WORD_MODE__?: boolean }).__JISCRIBE_WORD_MODE__ =
 	false;
@@ -24,23 +28,7 @@ const PAGE = {
 	fill: "#ffffff",
 };
 
-const para = (id: string, text: string, style: Record<string, unknown> = {}) => ({
-	id,
-	type: "text",
-	x: 0,
-	y: 0,
-	textLayout: "block",
-	width: 720,
-	text,
-	fontSize: 16,
-	...style,
-});
-
-const TITLE = { fontSize: 32, fontWeight: "bold" };
-const H1 = { fontSize: 24, fontWeight: "bold" };
-const H2 = { fontSize: 19, fontWeight: "bold" };
-
-const createSampleDoc = (): CanvasDoc =>
+const createBlankDoc = (): CanvasDoc =>
 	({
 		version: 1,
 		background: "#eef0f3",
@@ -48,63 +36,18 @@ const createSampleDoc = (): CanvasDoc =>
 			{
 				...PAGE,
 				children: [
-					para("title", "Release process", TITLE),
-					para(
-						"intro",
-						"This page describes how a change travels from a pull request to the people using it. It is written in the word-mode prototype: the text is a column of paragraphs, and the diagram below is an ordinary canvas figure that sits between them.",
-					),
-					para("h-flow", "How a change ships", H1),
-					para(
-						"p-flow",
-						"Every change starts as a branch. Once the checks pass and someone has reviewed it, it is merged into develop and goes out with the next release.",
-					),
 					{
-						id: "fig",
-						type: "figure",
+						id: "first",
+						type: "text",
 						x: 0,
 						y: 0,
+						textLayout: "block",
 						width: 720,
-						height: 170,
-						children: [
-							{ id: "s-branch", type: "rect", x: 40, y: 56, width: 150, height: 56, text: "Branch" },
-							{ id: "s-review", type: "rect", x: 285, y: 56, width: 150, height: 56, text: "Review" },
-							{ id: "s-release", type: "rect", x: 530, y: 56, width: 150, height: 56, text: "Release" },
-						],
+						text: "",
 					},
-					para("h-review", "Review", H2),
-					para(
-						"p-review",
-						"A reviewer reads the diff, runs it locally when the change touches behaviour, and either approves or asks for changes. Small follow-ups can land in a second pull request.",
-					),
-					para("h-release", "Release", H2),
-					para(
-						"p-release",
-						"Releases are cut from develop. The changelog is written as changes land, so cutting a release only needs a version number and a short lead paragraph.",
-					),
 				],
 			},
-			{
-				id: "c1",
-				type: "connector",
-				endArrow: "FilledTriangle",
-				source: { owner: { id: "s-branch" }, anchor: { kind: "edge", side: "right", t: 0.5 } },
-				target: { owner: { id: "s-review" }, anchor: { kind: "edge", side: "left", t: 0.5 } },
-			},
-			{
-				id: "c2",
-				type: "connector",
-				endArrow: "FilledTriangle",
-				source: { owner: { id: "s-review" }, anchor: { kind: "edge", side: "right", t: 0.5 } },
-				target: { owner: { id: "s-release" }, anchor: { kind: "edge", side: "left", t: 0.5 } },
-			},
 		],
-	}) as unknown as CanvasDoc;
-
-const createBlankDoc = (): CanvasDoc =>
-	({
-		version: 1,
-		background: "#eef0f3",
-		root: [{ ...PAGE, children: [para("first", "")] }],
 	}) as unknown as CanvasDoc;
 
 const loadDoc = (): CanvasDoc => {
@@ -119,25 +62,231 @@ const loadDoc = (): CanvasDoc => {
 	return createSampleDoc();
 };
 
-const NAME_KEY = "jiscribe-word-prototype-name";
+// ── the bridge, as the host sees it ────────────────────────────────────────
 
-/** The word-mode prototype: a page you write in, with diagrams between the paragraphs. */
+type Obj = {
+	id: string;
+	type: string;
+	parentId?: string;
+	childIds?: string[];
+	cx?: number;
+	cy?: number;
+	width?: number;
+	height?: number;
+	text?: Record<string, { text: unknown }> & { body?: { text: unknown } };
+	source?: { owner?: { id?: string } };
+	target?: { owner?: { id?: string } };
+	[key: string]: unknown;
+};
+type HostState = {
+	objects: Record<string, Obj>;
+	rootIds: string[];
+	selection: { objectIds: string[] };
+	viewport: { minX: number; minY: number; zoom: number };
+	mode: { kind: string; draft?: { text: unknown } };
+};
+type HostBridge = {
+	dispatch: (action: unknown) => void;
+	getState: () => HostState;
+};
+
+const bridge = (): HostBridge | undefined =>
+	(globalThis as { __jiscribeWord?: HostBridge }).__jiscribeWord;
+const word = (op: Record<string, unknown>) =>
+	bridge()?.dispatch({ type: "WORD", op });
+
+const findFlow = (state: HostState): Obj | undefined =>
+	state.rootIds.map((id) => state.objects[id]).find((o) => o?.type === "flow");
+
+const rectOf = (object: Obj) => ({
+	x: (object.cx ?? 0) - (object.width ?? 0) / 2,
+	y: (object.cy ?? 0) - (object.height ?? 0) / 2,
+	width: object.width ?? 0,
+	height: object.height ?? 0,
+});
+
+const plainOf = (text: unknown): string =>
+	typeof text === "string"
+		? text
+		: Array.isArray(text)
+			? text.map((run: { text: string }) => run.text).join("")
+			: "";
+
+/** The flow child under a client point, by its band (nearest when between). */
+const childAtClient = (clientY: number): string | null => {
+	const state = bridge()?.getState();
+	const host = document.querySelector(".word-page");
+	if (!state || !host) {
+		return null;
+	}
+	const flow = findFlow(state);
+	if (!flow) {
+		return null;
+	}
+	const worldY =
+		state.viewport.minY +
+		(clientY - host.getBoundingClientRect().top) / state.viewport.zoom;
+	let best: { id: string; distance: number } | null = null;
+	for (const id of flow.childIds ?? []) {
+		const child = state.objects[id];
+		if (!child) {
+			continue;
+		}
+		const rect = rectOf(child);
+		const distance =
+			worldY < rect.y
+				? rect.y - worldY
+				: worldY > rect.y + rect.height
+					? worldY - rect.y - rect.height
+					: 0;
+		if (best === null || distance < best.distance) {
+			best = { id, distance };
+		}
+	}
+	return best?.id ?? null;
+};
+
+const rangeBetween = (fromId: string, toId: string): string[] => {
+	const state = bridge()?.getState();
+	const flow = state && findFlow(state);
+	const ids = flow?.childIds ?? [];
+	const a = ids.indexOf(fromId);
+	const b = ids.indexOf(toId);
+	if (a < 0 || b < 0) {
+		return [];
+	}
+	return ids.slice(Math.min(a, b), Math.max(a, b) + 1);
+};
+
+// ── block clipboard ────────────────────────────────────────────────────────
+
+type Block = {
+	topId: string;
+	objects: Record<string, Obj>;
+	connectors: Record<string, Obj>;
+};
+
+let copyCounter = 0;
+
+/** The blocks with every id made fresh, ready to be inserted again. */
+const cloneBlocks = (blocks: Block[]): Block[] => {
+	const suffix = `-c${Date.now().toString(36)}${(copyCounter++).toString(36)}`;
+	const remap = (id: string) => `${id}${suffix}`;
+	return blocks.map((block) => {
+		const objects: Record<string, Obj> = {};
+		for (const object of Object.values(block.objects)) {
+			const copy = structuredClone(object);
+			copy.id = remap(object.id);
+			if (object.parentId && block.objects[object.parentId]) {
+				copy.parentId = remap(object.parentId);
+			}
+			if (object.childIds) {
+				copy.childIds = object.childIds.map(remap);
+			}
+			objects[copy.id] = copy;
+		}
+		const connectors: Record<string, Obj> = {};
+		for (const connector of Object.values(block.connectors)) {
+			const copy = structuredClone(connector);
+			copy.id = remap(connector.id);
+			if (copy.source?.owner?.id) {
+				copy.source.owner.id = remap(copy.source.owner.id);
+			}
+			if (copy.target?.owner?.id) {
+				copy.target.owner.id = remap(copy.target.owner.id);
+			}
+			connectors[copy.id] = copy;
+		}
+		return { topId: remap(block.topId), objects, connectors };
+	});
+};
+
+const collectBlocks = (ids: string[]): Block[] => {
+	const state = bridge()?.getState();
+	if (!state) {
+		return [];
+	}
+	return ids.map((topId) => {
+		const objects: Record<string, Obj> = {};
+		const visit = (id: string) => {
+			const object = state.objects[id];
+			if (!object) {
+				return;
+			}
+			objects[id] = object;
+			(object.childIds ?? []).forEach(visit);
+		};
+		visit(topId);
+		const connectors: Record<string, Obj> = {};
+		for (const id of state.rootIds) {
+			const object = state.objects[id];
+			if (
+				object?.type === "connector" &&
+				object.source?.owner?.id &&
+				object.target?.owner?.id &&
+				objects[object.source.owner.id] &&
+				objects[object.target.owner.id]
+			) {
+				connectors[id] = object;
+			}
+		}
+		return { topId, objects, connectors };
+	});
+};
+
+const blocksToPlain = (blocks: Block[]): string =>
+	blocks
+		.map((block) => {
+			const top = block.objects[block.topId];
+			if (top.type === "text") {
+				return plainOf(top.text?.body?.text);
+			}
+			if (top.type === "table") {
+				const cells = (top.cells ?? []) as unknown[][];
+				return cells
+					.map((row) =>
+						row
+							.map((cell) =>
+								typeof cell === "string"
+									? cell
+									: plainOf((cell as { text?: unknown }).text),
+							)
+							.join("\t"),
+					)
+					.join("\n");
+			}
+			return top.type === "image" ? "[画像]" : "[図]";
+		})
+		.join("\n");
+
+/** What the last block copy put on the clipboard; null once text was copied instead. */
+let blockClipboard: Block[] | null = null;
+
+/** Images are stored in the document as data URLs (the prototype has no file store). */
+const resolveDataUrlImage = async (src: string): Promise<Blob> =>
+	(await fetch(src)).blob();
+
+// ── the page ───────────────────────────────────────────────────────────────
+
+/** The word-mode prototype: a page you write in, with diagrams and tables between the paragraphs. */
 export function WordExample() {
 	(globalThis as { __JISCRIBE_WORD_MODE__?: boolean }).__JISCRIBE_WORD_MODE__ =
 		true;
 	useEffect(() => {
-		(globalThis as { __JISCRIBE_WORD_MODE__?: boolean }).__JISCRIBE_WORD_MODE__ =
-			true;
+		(
+			globalThis as { __JISCRIBE_WORD_MODE__?: boolean }
+		).__JISCRIBE_WORD_MODE__ = true;
 		return () => {
-			(globalThis as { __JISCRIBE_WORD_MODE__?: boolean }).__JISCRIBE_WORD_MODE__ =
-				false;
+			(
+				globalThis as { __JISCRIBE_WORD_MODE__?: boolean }
+			).__JISCRIBE_WORD_MODE__ = false;
 		};
 	}, []);
 
 	const [doc, setDoc] = useState<CanvasDoc>(loadDoc);
 	const [docKey, setDocKey] = useState(0);
 	const [docName, setDocName] = useState(
-		() => localStorage.getItem(NAME_KEY) ?? "リリース手順",
+		() => localStorage.getItem(NAME_KEY) ?? SAMPLE_DOC_NAME,
 	);
 	const [saveState, setSaveState] = useState<"saved" | "saving">("saved");
 	const [figureActive, setFigureActive] = useState(false);
@@ -152,16 +301,16 @@ export function WordExample() {
 		saveTimer.current = window.setTimeout(() => setSaveState("saved"), 500);
 	};
 
+	const renameDoc = (name: string) => {
+		setDocName(name);
+		localStorage.setItem(NAME_KEY, name);
+	};
+
 	const replaceDoc = (next: CanvasDoc, name: string) => {
 		save(next);
 		setDoc(next);
 		setDocKey((key) => key + 1);
 		renameDoc(name);
-	};
-
-	const renameDoc = (name: string) => {
-		setDocName(name);
-		localStorage.setItem(NAME_KEY, name);
 	};
 
 	const download = () => {
@@ -175,29 +324,235 @@ export function WordExample() {
 		URL.revokeObjectURL(link.href);
 	};
 
-	// The page is centred by the reducer, which runs on the next action only.
+	// The kinds are drawn (numbers, markers, indents) by a layout the canvas runs
+	// on an edit; a loaded document asks for it once, and again once the fonts
+	// the labels are measured in have arrived.
 	useEffect(() => {
-		const timer = window.setTimeout(() => {
-			(
-				globalThis as { __jiscribeWord?: { dispatch: (action: unknown) => void } }
-			).__jiscribeWord?.dispatch({ type: "CLOSE_CONTEXT_MENU" });
-		}, 60);
-		return () => window.clearTimeout(timer);
+		const timers = [60, 600, 1500].map((delay) =>
+			window.setTimeout(() => word({ kind: "relayout" }), delay),
+		);
+		void document.fonts?.ready.then(() => word({ kind: "relayout" }));
+		return () => timers.forEach((timer) => window.clearTimeout(timer));
 	}, [docKey]);
 
+	// ── image insert ──
+	const fileInput = useRef<HTMLInputElement>(null);
+	const onImageFile = (file: File) => {
+		const reader = new FileReader();
+		reader.onload = () => {
+			const src = String(reader.result);
+			const image = new Image();
+			image.onload = () =>
+				word({
+					kind: "insertImage",
+					src,
+					width: image.naturalWidth,
+					height: image.naturalHeight,
+				});
+			image.src = src;
+		};
+		reader.readAsDataURL(file);
+	};
+
+	// ── block selection ──
+	const [blockIds, setBlockIds] = useState<string[]>([]);
+	const blockIdsRef = useRef<string[]>([]);
+	blockIdsRef.current = blockIds;
+	const anchorRef = useRef<string | null>(null);
+	const dragRef = useRef<{ startId: string; active: boolean } | null>(null);
+	const [, setTick] = useState(0);
+
+	const selectBlocks = useCallback((ids: string[]) => {
+		const b = bridge();
+		if (ids.length > 0 && b) {
+			if (b.getState().mode.kind === "textEdit") {
+				b.dispatch({ type: "END_TEXT_EDIT", commit: true });
+			}
+			b.dispatch({ type: "SET_SELECTION", ids: [] });
+			window.getSelection()?.removeAllRanges();
+		}
+		setBlockIds((previous) =>
+			previous.join() === ids.join() ? previous : ids,
+		);
+	}, []);
+
+	useEffect(() => {
+		const host = document.querySelector(".word-page");
+		if (!host) {
+			return;
+		}
+		const currentParagraph = (): string | null => {
+			const state = bridge()?.getState();
+			const id = state?.selection.objectIds[0];
+			const object = id ? state?.objects[id] : undefined;
+			return object &&
+				object.parentId &&
+				state?.objects[object.parentId]?.type === "flow"
+				? object.id
+				: null;
+		};
+		const onPointerDown = (event: Event) => {
+			const pointer = event as PointerEvent;
+			if (pointer.button !== 0) {
+				return;
+			}
+			const hit = childAtClient(pointer.clientY);
+			if (pointer.shiftKey && hit) {
+				const anchor = anchorRef.current ?? currentParagraph();
+				if (anchor && anchor !== hit) {
+					event.preventDefault();
+					event.stopPropagation();
+					selectBlocks(rangeBetween(anchor, hit));
+					return;
+				}
+			}
+			setBlockIds((previous) => (previous.length === 0 ? previous : []));
+			const state = bridge()?.getState();
+			const isParagraph = hit ? state?.objects[hit]?.type === "text" : false;
+			anchorRef.current = hit;
+			dragRef.current =
+				hit && isParagraph ? { startId: hit, active: false } : null;
+		};
+		const onPointerMove = (event: Event) => {
+			const pointer = event as PointerEvent;
+			const drag = dragRef.current;
+			if (!drag || (pointer.buttons & 1) === 0) {
+				return;
+			}
+			const hit = childAtClient(pointer.clientY);
+			if (hit && (drag.active || hit !== drag.startId)) {
+				drag.active = true;
+				selectBlocks(rangeBetween(drag.startId, hit));
+			}
+		};
+		const onPointerUp = () => {
+			dragRef.current = null;
+		};
+		host.addEventListener("pointerdown", onPointerDown, true);
+		window.addEventListener("pointermove", onPointerMove, true);
+		window.addEventListener("pointerup", onPointerUp, true);
+		return () => {
+			host.removeEventListener("pointerdown", onPointerDown, true);
+			window.removeEventListener("pointermove", onPointerMove, true);
+			window.removeEventListener("pointerup", onPointerUp, true);
+		};
+	}, [selectBlocks, docKey]);
+
+	useEffect(() => {
+		const onKeyDown = (event: KeyboardEvent) => {
+			const mod = event.ctrlKey || event.metaKey;
+			const ids = blockIdsRef.current;
+			const key = event.key.toLowerCase();
+			if (ids.length > 0) {
+				const take = () => {
+					event.preventDefault();
+					event.stopPropagation();
+				};
+				if (mod && (key === "c" || key === "x")) {
+					take();
+					const blocks = collectBlocks(ids);
+					blockClipboard = blocks;
+					void navigator.clipboard
+						?.writeText(blocksToPlain(blocks))
+						.catch(() => {});
+					if (key === "x") {
+						word({ kind: "removeBlocks", ids });
+						setBlockIds([]);
+					}
+					return;
+				}
+				if (event.key === "Delete" || event.key === "Backspace") {
+					take();
+					word({ kind: "removeBlocks", ids });
+					setBlockIds([]);
+					return;
+				}
+				if (event.key === "Escape") {
+					take();
+					setBlockIds([]);
+					return;
+				}
+				if (mod && key === "v" && blockClipboard) {
+					take();
+					word({
+						kind: "insertBlocks",
+						blocks: cloneBlocks(blockClipboard),
+						afterId: ids[ids.length - 1],
+					});
+					setBlockIds([]);
+					return;
+				}
+				if (!mod && event.key.length === 1) {
+					// Typing over a block range is not supported in the prototype.
+					take();
+				}
+				return;
+			}
+			// Text copied inside a paragraph replaces the block clipboard.
+			if (mod && (key === "c" || key === "x")) {
+				blockClipboard = null;
+				return;
+			}
+			if (mod && key === "v" && blockClipboard) {
+				event.preventDefault();
+				event.stopPropagation();
+				word({ kind: "insertBlocks", blocks: cloneBlocks(blockClipboard) });
+			}
+		};
+		window.addEventListener("keydown", onKeyDown, true);
+		return () => window.removeEventListener("keydown", onKeyDown, true);
+	}, []);
+
+	// Redraw the block highlight while the page scrolls.
+	useEffect(() => {
+		if (blockIds.length === 0) {
+			return;
+		}
+		const timer = window.setInterval(() => setTick((tick) => tick + 1), 60);
+		return () => window.clearInterval(timer);
+	}, [blockIds]);
+
+	const blockRects = (() => {
+		const state = bridge()?.getState();
+		const host = document.querySelector(".word-page");
+		if (!state || !host || blockIds.length === 0) {
+			return [];
+		}
+		const flow = findFlow(state);
+		const pageLeft = flow ? rectOf(flow).x + 60 : 0;
+		const { minX, minY, zoom } = state.viewport;
+		return blockIds
+			.map((id) => state.objects[id])
+			.filter((object): object is Obj => object !== undefined)
+			.map((object) => {
+				const rect = rectOf(object);
+				return {
+					id: object.id,
+					left: (pageLeft - 8 - minX) * zoom,
+					top: (rect.y - 3 - minY) * zoom,
+					width: (720 + 16) * zoom,
+					height: (rect.height + 6) * zoom,
+				};
+			});
+	})();
+
 	// Placeholder for an empty document: one empty paragraph, drawn over it.
-	const [placeholder, setPlaceholder] = useState<{ left: number; top: number } | null>(null);
+	const [placeholder, setPlaceholder] = useState<{
+		left: number;
+		top: number;
+	} | null>(null);
 	useEffect(() => {
 		const timer = window.setInterval(() => {
-			type Obj = { type: string; childIds?: string[]; text?: { body: { text: unknown } } };
-			const state = (
-				globalThis as {
-					__jiscribeWord?: { getState: () => { objects: Record<string, Obj>; viewport: { zoom: number }; mode: { kind: string; draft?: { text: unknown } } } };
-				}
-			).__jiscribeWord?.getState();
-			const flow = state && Object.values(state.objects).find((o) => o.type === "flow");
-			const only = flow?.childIds?.length === 1 ? state?.objects[flow.childIds[0]] : undefined;
-			const text = state?.mode.kind === "textEdit" ? state.mode.draft?.text : only?.text?.body.text;
+			const state = bridge()?.getState();
+			const flow = state && findFlow(state);
+			const only =
+				flow?.childIds?.length === 1
+					? state?.objects[flow.childIds[0]]
+					: undefined;
+			const text =
+				state?.mode.kind === "textEdit"
+					? state.mode.draft?.text
+					: only?.text?.body?.text;
 			const isEmpty = text === "" || (Array.isArray(text) && text.length === 0);
 			if (!state || !only || only.type !== "text" || !isEmpty) {
 				setPlaceholder((previous) => (previous === null ? previous : null));
@@ -211,10 +566,13 @@ export function WordExample() {
 			const sheetRect = sheet.getBoundingClientRect();
 			const hostRect = host.getBoundingClientRect();
 			const padding = 60 * state.viewport.zoom;
-			const left = sheetRect.left - hostRect.left + padding + 6 * state.viewport.zoom;
+			const left =
+				sheetRect.left - hostRect.left + padding + 6 * state.viewport.zoom;
 			const top = sheetRect.top - hostRect.top + padding;
 			setPlaceholder((previous) =>
-				previous?.left === left && previous.top === top ? previous : { left, top },
+				previous?.left === left && previous.top === top
+					? previous
+					: { left, top },
 			);
 		}, 150);
 		return () => window.clearInterval(timer);
@@ -240,11 +598,29 @@ export function WordExample() {
 				onDocNameChange={renameDoc}
 				saveState={saveState}
 				onNew={() => replaceDoc(createBlankDoc(), "無題の文書")}
-				onReset={() => replaceDoc(createSampleDoc(), "リリース手順")}
+				onReset={() => replaceDoc(createSampleDoc(), SAMPLE_DOC_NAME)}
 				onDownload={download}
+				onInsertImage={() => fileInput.current?.click()}
 				onFigureActiveChange={setFigureActive}
 			/>
-			<div className="word-page" style={{ flex: 1, minHeight: 0, position: "relative" }}>
+			<input
+				ref={fileInput}
+				type="file"
+				accept="image/*"
+				style={{ display: "none" }}
+				data-testid="word-image-input"
+				onChange={(event) => {
+					const file = event.target.files?.[0];
+					if (file) {
+						onImageFile(file);
+					}
+					event.target.value = "";
+				}}
+			/>
+			<div
+				className="word-page"
+				style={{ flex: 1, minHeight: 0, position: "relative" }}
+			>
 				<Canvas
 					key={docKey}
 					doc={doc}
@@ -254,11 +630,28 @@ export function WordExample() {
 					stencilBar={stencilBar}
 					initialConfig={{
 						viewport: { minX: -200, minY: -48, zoom: 1 },
-						// PROTOTYPE: tables live in figures until the flow takes them itself.
 						plugins: [tablePlugin],
 					}}
 					onCommit={save}
+					resolveImage={resolveDataUrlImage}
 				/>
+				{blockRects.map((rect) => (
+					<div
+						key={rect.id}
+						data-testid="word-block-selected"
+						style={{
+							position: "absolute",
+							left: rect.left,
+							top: rect.top,
+							width: rect.width,
+							height: rect.height,
+							background: "rgba(31, 111, 209, 0.12)",
+							border: "1px solid rgba(31, 111, 209, 0.35)",
+							borderRadius: 3,
+							pointerEvents: "none",
+						}}
+					/>
+				))}
 				{placeholder && (
 					<div
 						style={{
@@ -269,10 +662,9 @@ export function WordExample() {
 							color: "#9aa3ad",
 							font: '16px "Source Sans 3", "Noto Sans JP", sans-serif',
 							lineHeight: 1.5,
-
 						}}
 					>
-						ここに入力を開始してください…
+						ここに入力を開始してください… 「# 」で見出し、「- 」で箇条書き
 					</div>
 				)}
 			</div>

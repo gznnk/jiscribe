@@ -45,6 +45,10 @@ const connectorLabelFieldValidators = {
 	fontWeight: isCssSafeValue,
 	fontStyle: isCssSafeValue,
 	textDecoration: isCssSafeValue,
+	// PROTOTYPE (word mode)
+	highlight: isCssSafeValue,
+	link: isCssSafeValue,
+	code: isCssSafeValue,
 	textAlign: isTextAlign,
 	fill: isValidColorValue,
 	stroke: isValidColorValue,

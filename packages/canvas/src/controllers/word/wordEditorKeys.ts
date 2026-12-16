@@ -1,10 +1,15 @@
 // PROTOTYPE (word mode): the editor's keys that cross paragraph boundaries.
-import { richTextLength, richTextToPlain } from "@jiscribe/doc/rules/text/rich/richText";
+import {
+	richTextLength,
+	richTextToPlain,
+} from "@jiscribe/doc/rules/text/rich/richText";
 
 import {
 	getWordBridge,
 	isWordParagraph,
+	readWordParagraphKind,
 	takeWordCaret,
+	type WordKind,
 	type WordOp,
 } from "./wordMode";
 import {
@@ -25,8 +30,13 @@ const caretRect = (surface: HTMLElement): DOMRect | null => {
 		return null;
 	}
 	const range = selection.getRangeAt(0).cloneRange();
-	range.collapse(selection.focusNode === range.startContainer && selection.focusOffset === range.startOffset);
-	const rects = Array.from(range.getClientRects()).filter((rect) => rect.height > 0);
+	range.collapse(
+		selection.focusNode === range.startContainer &&
+			selection.focusOffset === range.startOffset,
+	);
+	const rects = Array.from(range.getClientRects()).filter(
+		(rect) => rect.height > 0,
+	);
 	return rects[0] ?? null;
 };
 
@@ -96,9 +106,47 @@ export const handleWordKeyDown = (
 	const collapsed = selection.start === selection.end;
 	const plain = richTextToPlain(text);
 
+	const kind = readWordParagraphKind(objectId, bridge.getState().objects);
+	if (event.key === "Tab" && !mod && !event.altKey) {
+		take();
+		dispatchWord({ kind: "indent", dir: event.shiftKey ? -1 : 1 });
+		return true;
+	}
+	if (
+		event.key === "Enter" &&
+		!event.shiftKey &&
+		!mod &&
+		!event.altKey &&
+		collapsed &&
+		plain === "```"
+	) {
+		take();
+		dispatchWord({ kind: "setKind", wordKind: "code", stripPrefix: 3 });
+		return true;
+	}
+	// A code block takes Enter as a newline of its own; Enter on its empty last
+	// line leaves the block.
+	if (event.key === "Enter" && kind === "code" && !mod && !event.altKey) {
+		if (collapsed && selection.start === length && plain.endsWith("\n")) {
+			take();
+			dispatchWord({
+				kind: "split",
+				text,
+				start: selection.start - 1,
+				end: selection.end,
+			});
+			return true;
+		}
+		return false;
+	}
 	if (event.key === "Enter" && !event.shiftKey && !mod && !event.altKey) {
 		take();
-		dispatchWord({ kind: "split", text, start: selection.start, end: selection.end });
+		dispatchWord({
+			kind: "split",
+			text,
+			start: selection.start,
+			end: selection.end,
+		});
 		return true;
 	}
 	if (event.key === "Backspace" && collapsed && selection.start === 0 && !mod) {
@@ -106,7 +154,12 @@ export const handleWordKeyDown = (
 		dispatchWord({ kind: "mergeBackward", text });
 		return true;
 	}
-	if (event.key === "Delete" && collapsed && selection.start === length && !mod) {
+	if (
+		event.key === "Delete" &&
+		collapsed &&
+		selection.start === length &&
+		!mod
+	) {
 		take();
 		dispatchWord({ kind: "mergeForward", text });
 		return true;
@@ -137,16 +190,20 @@ export const handleWordKeyDown = (
 	// Markdown-ish shortcuts at the very start of a paragraph.
 	if (event.key === " " && collapsed) {
 		const before = plain.slice(0, selection.start);
-		const style =
-			before === "#" ? "h1" : before === "##" ? "h2" : before === "###" ? "h2" : null;
-		if (style !== null) {
+		const shortcut: Record<string, WordKind> = {
+			"#": "h1",
+			"##": "h2",
+			"###": "h3",
+			"-": "bullet",
+			"*": "bullet",
+			"1.": "numbered",
+			">": "quote",
+			"```": "code",
+		};
+		const wordKind = shortcut[before];
+		if (wordKind !== undefined) {
 			take();
-			dispatchWord({ kind: "setStyle", style, stripPrefix: before.length, caret: 0 });
-			return true;
-		}
-		if (before === "-" || before === "*") {
-			take();
-			dispatchWord({ kind: "toggleBullet", stripPrefix: 1, caret: 0 });
+			dispatchWord({ kind: "setKind", wordKind, stripPrefix: before.length });
 			return true;
 		}
 	}
@@ -163,7 +220,11 @@ export const applyWordCaretRequest = (
 		return;
 	}
 	if (request.offset !== undefined) {
-		setEditableSelection(surface, request.offset, request.offset);
+		setEditableSelection(
+			surface,
+			request.offset,
+			request.end ?? request.offset,
+		);
 		return;
 	}
 	if (request.clientX === undefined) {
@@ -171,9 +232,12 @@ export const applyWordCaretRequest = (
 	}
 	const rects = lineRects(surface);
 	const box = surface.getBoundingClientRect();
-	const top = rects.length > 0 ? Math.min(...rects.map((rect) => rect.top)) : box.top;
+	const top =
+		rects.length > 0 ? Math.min(...rects.map((rect) => rect.top)) : box.top;
 	const bottom =
-		rects.length > 0 ? Math.max(...rects.map((rect) => rect.bottom)) : box.bottom;
+		rects.length > 0
+			? Math.max(...rects.map((rect) => rect.bottom))
+			: box.bottom;
 	const left = box.left + 1;
 	const right = box.right - 1;
 	const x = Math.min(Math.max(request.clientX, left), right);
@@ -196,7 +260,10 @@ export const applyWordCaretRequest = (
 		return;
 	}
 	// Outside the text (to its right): the end of the nearest line is good enough.
-	if (request.line === "first" || (request.clientY !== undefined && request.clientY < top)) {
+	if (
+		request.line === "first" ||
+		(request.clientY !== undefined && request.clientY < top)
+	) {
 		setEditableSelection(surface, 0, 0);
 	}
 };

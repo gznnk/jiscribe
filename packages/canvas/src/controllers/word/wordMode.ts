@@ -2,18 +2,30 @@
 // production code — module-level state, a window flag, and shortcuts throughout.
 import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
 import { TextFeatures } from "@jiscribe/doc/model/objects/primitives/TextDoc";
+import type { InlineTextStyle } from "@jiscribe/doc/model/objects/types/text/InlineTextStyle";
 import type {
 	RichText,
 	TextRun,
 } from "@jiscribe/doc/model/objects/types/text/RichText";
 import {
+	mapRichTextRangeStyle,
 	normalizeRichText,
+	readRichTextRangeStyle,
 	richTextLength,
-	richTextToPlain,
 	sliceRichText,
 } from "@jiscribe/doc/rules/text/rich/richText";
 import { convertFrameToRect, isFrame } from "@jiscribe/geometry";
 
+import {
+	isListKind,
+	isWordMode,
+	readWordKind,
+	readWordLevel,
+	WORD_KIND_STYLES,
+	writeWordMeta,
+	type WordKind,
+} from "./wordLayout";
+import { canvasToState } from "../../states/canvas/CanvasMapper";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isFlowState } from "../../states/objects/primitives/flow/FlowState";
 import type { FlowState } from "../../states/objects/primitives/flow/FlowState";
@@ -21,27 +33,24 @@ import {
 	readRichTextSlot,
 	writeRichTextSlot,
 } from "../../states/objects/types/TextSlots";
-import { canvasToState } from "../../states/canvas/CanvasMapper";
 import type { CanvasControllerState } from "../CanvasTypes";
 import { StartTextEditCommand } from "../commands/text/StartTextEditCommand";
 import type { ICanvasRegistries } from "../registries/ICanvasRegistries";
 import { commitTextEditIfNeeded } from "../utils/commitTextEditIfNeeded";
+import { layoutStateFlows } from "../utils/layoutStateFlows";
 import { NORMAL_MODE } from "../utils/normalMode";
 import { readOpenTextEdit } from "../utils/readOpenTextEdit";
 
-type WordGlobal = {
-	__JISCRIBE_WORD_MODE__?: boolean;
-};
-
-/** Whether the page turned word mode on (window.__JISCRIBE_WORD_MODE__). */
-export const isWordMode = (): boolean =>
-	(globalThis as WordGlobal).__JISCRIBE_WORD_MODE__ === true;
+export { isWordMode } from "./wordLayout";
+export type { WordKind } from "./wordLayout";
 
 /** Where the next editor opened on `objectId` puts its caret. */
 export type WordCaretRequest = {
 	objectId: string;
 	/** Character offset; wins over the point. */
 	offset?: number;
+	/** With offset: the end of a selection starting at offset. */
+	end?: number;
 	/** A client point to put the caret nearest to (clamped into the editor). */
 	clientX?: number;
 	clientY?: number;
@@ -70,34 +79,19 @@ export const takeWordCaret = (objectId: string): WordCaretRequest | null => {
 	return request;
 };
 
-export type WordParagraphStyle = "title" | "h1" | "h2" | "body";
+/** An inline mark the toolbar toggles over the editor's selection. */
+export type WordInlineMark =
+	| { mark: "code" }
+	| { mark: "highlight"; color: string }
+	| { mark: "color"; color: string }
+	| { mark: "link"; url: string };
 
-export const WORD_STYLES: Record<
-	WordParagraphStyle,
-	{ fontSize: number; fontWeight: string }
-> = {
-	title: { fontSize: 32, fontWeight: "bold" },
-	h1: { fontSize: 24, fontWeight: "bold" },
-	h2: { fontSize: 19, fontWeight: "bold" },
-	body: { fontSize: 16, fontWeight: "normal" },
-};
-
-export const BULLET_PREFIX = "•  ";
-
-export const readWordStyle = (object: ObjectState): WordParagraphStyle => {
-	const slot = (object as { text?: Record<string, { fontSize?: number }> })
-		.text?.body;
-	const size = slot?.fontSize ?? 16;
-	if (size >= 30) {
-		return "title";
-	}
-	if (size >= 22) {
-		return "h1";
-	}
-	if (size >= 18) {
-		return "h2";
-	}
-	return "body";
+/** A block copied out of the flow: its object and everything it holds. */
+export type WordClipboardBlock = {
+	topId: string;
+	objects: Record<string, ObjectState>;
+	/** Connectors between what the block holds; they sit at the root. */
+	connectors?: Record<string, ObjectState>;
 };
 
 export type WordOp =
@@ -111,11 +105,33 @@ export type WordOp =
 			/** Keep this x on the new line; absent = end (up) / start (down). */
 			clientX?: number;
 	  }
-	| { kind: "setStyle"; style: WordParagraphStyle; stripPrefix?: number; caret?: number }
-	| { kind: "toggleBullet"; stripPrefix?: number; caret?: number }
+	| {
+			kind: "setKind";
+			wordKind: WordKind;
+			stripPrefix?: number;
+			toggle?: boolean;
+	  }
+	| { kind: "indent"; dir: -1 | 1 }
+	| { kind: "inline"; mark: WordInlineMark }
 	| { kind: "insertFigure" }
+	| { kind: "insertTable" }
+	| { kind: "insertImage"; src: string; width: number; height: number }
+	| { kind: "relayout" }
+	| { kind: "removeBlocks"; ids: string[] }
+	| {
+			kind: "insertBlocks";
+			blocks: WordClipboardBlock[];
+			/** Insert after this child; absent = after the open / selected paragraph. */
+			afterId?: string;
+	  }
 	| { kind: "openAt"; objectId: string; clientX: number; clientY: number }
-	| { kind: "clickFlow"; flowId: string; clientX: number; clientY: number; worldY: number };
+	| {
+			kind: "clickFlow";
+			flowId: string;
+			clientX: number;
+			clientY: number;
+			worldY: number;
+	  };
 
 type Slots = Record<string, { text: RichText } & Record<string, unknown>>;
 
@@ -134,6 +150,12 @@ const isFlowParagraph = (
 	object.parentId !== undefined &&
 	isFlowState(objects[object.parentId]);
 
+const readBodyText = (object: ObjectState): RichText =>
+	readRichTextSlot(
+		(object as unknown as { text: Slots }).text as never,
+		"body",
+	);
+
 /** The flow paragraph the open edit is on, with where it sits. */
 const readParagraph = (state: CanvasControllerState) => {
 	const edit = readOpenTextEdit(state);
@@ -149,11 +171,24 @@ const readParagraph = (state: CanvasControllerState) => {
 	};
 };
 
-/** The paragraph the selection names (editing or merely selected). */
-const readTargetParagraph = (state: CanvasControllerState) => {
+/** The flow child the selection names (editing or merely selected). */
+const readTargetChild = (state: CanvasControllerState) => {
 	const id = state.selection.objectIds[0];
 	const object = id === undefined ? undefined : state.objects[id];
-	if (state.selection.objectIds.length !== 1 || !isFlowParagraph(object, state.objects)) {
+	if (
+		state.selection.objectIds.length !== 1 ||
+		object?.parentId === undefined ||
+		!isFlowState(state.objects[object.parentId])
+	) {
+		return null;
+	}
+	return object;
+};
+
+/** The paragraph the selection names (editing or merely selected). */
+const readTargetParagraph = (state: CanvasControllerState) => {
+	const object = readTargetChild(state);
+	if (object === null || !isFlowParagraph(object, state.objects)) {
 		return null;
 	}
 	return object as ObjectState & { text: Slots };
@@ -178,10 +213,36 @@ export const openWordEdit = (
 	return opened;
 };
 
+/** A paragraph's object restyled and re-tagged as `kind`. */
+const withKind = (
+	object: ObjectState,
+	kind: WordKind,
+	level: number,
+	text?: RichText,
+): ObjectState => {
+	const slots = (object as unknown as { text: Slots }).text;
+	const body = slots.body;
+	const meta = writeWordMeta(object, kind, level);
+	const next: Record<string, unknown> = {
+		...object,
+		text: {
+			...slots,
+			body: { ...body, ...WORD_KIND_STYLES[kind], text: text ?? body.text },
+		},
+	};
+	if (meta === undefined) {
+		delete next.meta;
+	} else {
+		next.meta = meta;
+	}
+	return next as ObjectState;
+};
+
 const createParagraph = (
-	_state: CanvasControllerState,
 	flow: FlowState,
-	slots: Slots,
+	text: RichText,
+	kind: WordKind,
+	level: number,
 	registries: ICanvasRegistries,
 ): ObjectState => {
 	const width = (flow as unknown as { width: number }).width;
@@ -192,7 +253,12 @@ const createParagraph = (
 		{ textLayout: "block", width: width - 2 * padding },
 	);
 	const created = registries.objectMapper.toState(doc);
-	return { ...created, text: slots, parentId: flow.id } as ObjectState;
+	const base = {
+		...created,
+		text: { body: { text: "" } },
+		parentId: flow.id,
+	} as ObjectState;
+	return withKind(base, kind, level, text);
 };
 
 const withChildIds = (flow: FlowState, childIds: string[]): FlowState => ({
@@ -204,9 +270,6 @@ const bump = (state: CanvasControllerState): CanvasControllerState => ({
 	...state,
 	commitVersion: state.commitVersion + 1,
 });
-
-const prefixLength = (text: RichText): number =>
-	richTextToPlain(text).startsWith(BULLET_PREFIX) ? BULLET_PREFIX.length : 0;
 
 const adjacentParagraphId = (
 	state: CanvasControllerState,
@@ -223,25 +286,73 @@ const adjacentParagraphId = (
 	return null;
 };
 
+/** Removes an object and everything it holds, and connectors left hanging. */
+const deleteSubtree = (
+	objects: Record<string, ObjectState>,
+	objectId: string,
+): string[] => {
+	const removed: string[] = [];
+	const visit = (id: string) => {
+		const object = objects[id];
+		if (object === undefined) {
+			return;
+		}
+		removed.push(id);
+		const childIds = (object as { childIds?: string[] }).childIds ?? [];
+		childIds.forEach(visit);
+		delete objects[id];
+	};
+	visit(objectId);
+	return removed;
+};
+
+const dropHangingConnectors = (
+	state: CanvasControllerState,
+	objects: Record<string, ObjectState>,
+): string[] => {
+	const rootIds = state.rootIds.filter((id) => {
+		const object = objects[id];
+		if (object === undefined) {
+			return false;
+		}
+		if (object.type !== "connector") {
+			return true;
+		}
+		const connector = object as unknown as {
+			source?: { owner?: { id?: string } };
+			target?: { owner?: { id?: string } };
+		};
+		const ends = [connector.source?.owner?.id, connector.target?.owner?.id];
+		if (ends.some((end) => end !== undefined && objects[end] === undefined)) {
+			delete objects[id];
+			return false;
+		}
+		return true;
+	});
+	return rootIds;
+};
+
 const removeChild = (
 	state: CanvasControllerState,
 	flow: FlowState,
 	objectId: string,
 ): CanvasControllerState => {
 	const objects = { ...state.objects };
-	delete objects[objectId];
+	deleteSubtree(objects, objectId);
 	objects[flow.id] = withChildIds(
 		flow,
 		flow.childIds.filter((id) => id !== objectId),
 	);
-	return { ...state, objects };
+	return { ...state, objects, rootIds: dropHangingConnectors(state, objects) };
 };
 
-let figureCounter = 0;
+let idCounter = 0;
+const freshSuffix = (): string =>
+	`${Date.now().toString(36)}-${(idCounter++).toString(36)}`;
 
 /** A small three-step diagram, written against the figure's own 0. */
 const buildFigureDoc = (): CanvasDoc => {
-	const suffix = `${Date.now().toString(36)}-${(figureCounter++).toString(36)}`;
+	const suffix = freshSuffix();
 	const id = (name: string) => `${name}-${suffix}`;
 	const box = (name: string, x: number, label: string) => ({
 		id: id(name),
@@ -287,6 +398,172 @@ const buildFigureDoc = (): CanvasDoc => {
 	} as unknown as CanvasDoc;
 };
 
+/** The default look of a table written into the document. */
+export const WORD_TABLE_STYLE = {
+	strokeWidth: 1,
+	stroke: "#8a94a3",
+	fill: "#ffffff",
+};
+export const WORD_TABLE_HEADER_CELL = { fill: "#e8edf4", fontWeight: "bold" };
+
+const buildTableDoc = (innerWidth: number): CanvasDoc => {
+	const columnWidth = Math.floor(innerWidth / 3);
+	const header = () => ({ text: "", ...WORD_TABLE_HEADER_CELL });
+	return {
+		version: 1,
+		root: [
+			{
+				id: `table-${freshSuffix()}`,
+				type: "table",
+				x: 0,
+				y: 0,
+				...WORD_TABLE_STYLE,
+				columns: [0, 1, 2].map(() => ({ width: columnWidth })),
+				rows: [0, 1, 2].map(() => ({ height: 36 })),
+				cells: [
+					[header(), header(), header()],
+					["", "", ""],
+					["", "", ""],
+				],
+			},
+		],
+	} as unknown as CanvasDoc;
+};
+
+const buildImageDoc = (src: string, width: number, height: number): CanvasDoc =>
+	({
+		version: 1,
+		root: [
+			{
+				id: `image-${freshSuffix()}`,
+				type: "image",
+				x: 0,
+				y: 0,
+				width,
+				height,
+				src,
+			},
+		],
+	}) as unknown as CanvasDoc;
+
+const innerWidthOf = (flow: FlowState): number =>
+	(flow as unknown as { width: number }).width - 2 * (flow.padding ?? 24);
+
+/** Where a block goes: the flow, and the index after the target child. */
+const readInsertPoint = (
+	state: CanvasControllerState,
+	committed: CanvasControllerState,
+	afterId?: string,
+) => {
+	const target =
+		afterId !== undefined ? committed.objects[afterId] : readTargetChild(state);
+	const flowId =
+		target?.parentId ??
+		committed.rootIds.find((id) => isFlowState(committed.objects[id]));
+	const flow = flowId === undefined ? undefined : committed.objects[flowId];
+	if (!isFlowState(flow)) {
+		return null;
+	}
+	const at =
+		target != null && committed.objects[target.id] !== undefined
+			? flow.childIds.indexOf(target.id) + 1
+			: flow.childIds.length;
+	return { flow, at };
+};
+
+/**
+ * Puts a mapped mini document (its first root object) into the flow at the
+ * insert point, with a paragraph after it when none follows.
+ */
+const insertMiniDoc = (
+	state: CanvasControllerState,
+	mini: CanvasDoc,
+	registries: ICanvasRegistries,
+): CanvasControllerState | null => {
+	const committed = commitTextEditIfNeeded(state, registries);
+	const point = readInsertPoint(state, committed);
+	if (point === null) {
+		return null;
+	}
+	const { flow, at } = point;
+	const mapped = canvasToState(
+		mini,
+		registries.objectMapper as never,
+		registries.objectContentResizer as never,
+	);
+	const blockId = mapped.rootIds[0];
+	const objects: Record<string, ObjectState> = {
+		...committed.objects,
+		...mapped.objects,
+		[blockId]: { ...mapped.objects[blockId], parentId: flow.id },
+	};
+	const childIds = [...flow.childIds];
+	const needsParagraphAfter = !isFlowParagraph(
+		committed.objects[childIds[at]],
+		committed.objects,
+	);
+	const after = createParagraph(flow, "", "body", 0, registries);
+	childIds.splice(at, 0, blockId, ...(needsParagraphAfter ? [after.id] : []));
+	if (needsParagraphAfter) {
+		objects[after.id] = after;
+	}
+	objects[flow.id] = withChildIds(flow, childIds);
+	return bump({
+		...committed,
+		objects,
+		rootIds: [...committed.rootIds, ...mapped.rootIds.slice(1)],
+		mode: NORMAL_MODE,
+		selection: { objectIds: [], part: null },
+		multiSelectGroup: null,
+	});
+};
+
+/** Whether every character of a range carries a mark. */
+const hasMark = (
+	text: RichText,
+	start: number,
+	end: number,
+	key: keyof InlineTextStyle,
+	value?: string,
+): boolean => {
+	const shared = readRichTextRangeStyle(text, start, end, {});
+	return value === undefined
+		? shared[key] !== undefined
+		: shared[key] === value;
+};
+
+/**
+ * Writes `objects` and puts the caret on `targetId`: in the editor already open
+ * on it when there is one (so keystrokes typed meanwhile are not lost to a
+ * reopening editor), otherwise in a newly opened one.
+ */
+const updateInPlaceOrOpen = (
+	state: CanvasControllerState,
+	objects: Record<string, ObjectState>,
+	targetId: string,
+	text: RichText,
+	caret: { offset: number; end?: number },
+	registries: ICanvasRegistries,
+): CanvasControllerState => {
+	const edit = readOpenTextEdit(state);
+	if (edit !== null && edit.object.id === targetId) {
+		requestWordCaret({ objectId: targetId, ...caret });
+		return bump({
+			...state,
+			objects,
+			mode: {
+				kind: "textEdit",
+				draft: {
+					...edit.draft,
+					text,
+					selection: { start: caret.offset, end: caret.end ?? caret.offset },
+				},
+			},
+		} as CanvasControllerState);
+	}
+	return openWordEdit(bump({ ...state, objects }), targetId, caret, registries);
+};
+
 /**
  * Applies one word-mode operation. Returns null when it does not apply, which
  * leaves the state untouched.
@@ -303,43 +580,31 @@ export const applyWordOp = (
 				return null;
 			}
 			const { object, flow, index, edit } = paragraph;
+			const kind = readWordKind(object);
+			const level = readWordLevel(object);
 			const length = richTextLength(op.text);
-			const prefix = prefixLength(op.text);
-			// Enter on an empty bullet ends the list.
-			if (prefix > 0 && length === prefix) {
-				const slots = writeRichTextSlot(object.text, edit.textSlotId, "");
+			// Enter on an empty list item or quote ends it.
+			if (length === 0 && (isListKind(kind) || kind === "quote")) {
 				const objects = {
 					...state.objects,
-					[object.id]: { ...object, text: slots } as ObjectState,
+					[object.id]: withKind(object, "body", 0, ""),
 				};
-				return openWordEdit(
-					bump({ ...state, objects }),
+				return updateInPlaceOrOpen(
+					state,
+					objects,
 					object.id,
+					"",
 					{ offset: 0 },
 					registries,
 				);
 			}
 			const start = Math.max(op.start, 0);
 			const left = sliceRichText(op.text, 0, start);
-			let right = sliceRichText(op.text, op.end, length);
-			if (prefix > 0) {
-				right = concatRichText(BULLET_PREFIX, right);
-			}
-			const slots = object.text as unknown as Slots;
-			const slot = slots[edit.textSlotId];
-			const isHeading = readWordStyle(object) !== "body";
-			const newSlot: Slots[string] = {
-				...slot,
-				text: right,
-				// Enter at the end of a heading continues with body text.
-				...(isHeading && richTextLength(right) === 0 ? WORD_STYLES.body : {}),
-			};
-			const created = createParagraph(
-				state,
-				flow,
-				{ ...slots, [edit.textSlotId]: newSlot },
-				registries,
-			);
+			const right = sliceRichText(op.text, op.end, length);
+			// A list or quote continues; anything else continues as body text.
+			const nextKind: WordKind =
+				isListKind(kind) || kind === "quote" ? kind : "body";
+			const created = createParagraph(flow, right, nextKind, level, registries);
 			const childIds = [...flow.childIds];
 			childIds.splice(index + 1, 0, created.id);
 			const objects = {
@@ -354,7 +619,7 @@ export const applyWordOp = (
 			return openWordEdit(
 				bump({ ...state, objects }),
 				created.id,
-				{ offset: prefix },
+				{ offset: 0 },
 				registries,
 			);
 		}
@@ -364,23 +629,37 @@ export const applyWordOp = (
 			if (paragraph === null) {
 				return null;
 			}
-			const { object, flow, index, edit } = paragraph;
-			// Backspace at the start of a bullet drops the bullet first.
-			const prefix = prefixLength(op.text);
-			if (prefix > 0) {
-				const stripped = sliceRichText(op.text, prefix, richTextLength(op.text));
+			const { object, flow, index } = paragraph;
+			const kind = readWordKind(object);
+			// Backspace at the start of a nested item outdents it, of any other
+			// kind turns it into body text, before it merges anything.
+			if (isListKind(kind) && readWordLevel(object) > 0) {
 				const objects = {
 					...state.objects,
-					[object.id]: {
-						...object,
-						text: writeRichTextSlot(object.text, edit.textSlotId, stripped),
-					} as ObjectState,
+					[object.id]: withKind(object, kind, 0, op.text),
 				};
-				return openWordEdit(bump({ ...state, objects }), object.id, { offset: 0 }, registries);
+				return updateInPlaceOrOpen(
+					state,
+					objects,
+					object.id,
+					op.text,
+					{ offset: 0 },
+					registries,
+				);
 			}
-			// Backspace at the start of a heading turns it into body text first.
-			if (readWordStyle(object) !== "body" && index > 0) {
-				// fall through to merge, as editors do — keeps it simple
+			if (kind !== "body") {
+				const objects = {
+					...state.objects,
+					[object.id]: withKind(object, "body", 0, op.text),
+				};
+				return updateInPlaceOrOpen(
+					state,
+					objects,
+					object.id,
+					op.text,
+					{ offset: 0 },
+					registries,
+				);
 			}
 			const previousId = index > 0 ? flow.childIds[index - 1] : undefined;
 			const previous =
@@ -389,7 +668,7 @@ export const applyWordOp = (
 				return null;
 			}
 			if (!isFlowParagraph(previous, state.objects)) {
-				// A figure above: an empty paragraph goes, a full one stays.
+				// A block above: an empty paragraph goes, a full one stays.
 				if (richTextLength(op.text) !== 0) {
 					return null;
 				}
@@ -402,19 +681,15 @@ export const applyWordOp = (
 						selection: { objectIds: [previous.id], part: null },
 					});
 				}
-				const aboveText = readRichTextSlot(
-					(state.objects[above] as unknown as { text: Slots }).text as never,
-					"body",
-				);
 				return openWordEdit(
 					bump(removed),
 					above,
-					{ offset: richTextLength(aboveText) },
+					{ offset: richTextLength(readBodyText(state.objects[above])) },
 					registries,
 				);
 			}
 			const previousSlots = (previous as unknown as { text: Slots }).text;
-			const previousText = readRichTextSlot(previousSlots as never, "body");
+			const previousText = readBodyText(previous);
 			const joinAt = richTextLength(previousText);
 			const merged = concatRichText(previousText, op.text);
 			const removed = removeChild(state, flow, object.id);
@@ -444,8 +719,7 @@ export const applyWordOp = (
 			if (next === undefined || !isFlowParagraph(next, state.objects)) {
 				return null;
 			}
-			const nextSlots = (next as unknown as { text: Slots }).text;
-			const nextText = readRichTextSlot(nextSlots as never, "body");
+			const nextText = readBodyText(next);
 			const joinAt = richTextLength(op.text);
 			const merged = concatRichText(op.text, nextText);
 			const removed = removeChild(state, flow, next.id);
@@ -478,11 +752,7 @@ export const applyWordOp = (
 			if (committed.objects[targetId] === undefined) {
 				return null;
 			}
-			const targetText = readRichTextSlot(
-				(committed.objects[targetId] as unknown as { text: Slots })
-					.text as never,
-				"body",
-			);
+			const targetText = readBodyText(committed.objects[targetId]);
 			const caret: Omit<WordCaretRequest, "objectId"> =
 				op.clientX === undefined
 					? { offset: op.dir === -1 ? richTextLength(targetText) : 0 }
@@ -490,102 +760,278 @@ export const applyWordOp = (
 			return openWordEdit(committed, targetId, caret, registries);
 		}
 
-		case "setStyle":
-		case "toggleBullet": {
+		case "setKind": {
 			const target = readTargetParagraph(state);
 			if (target === null) {
 				return null;
 			}
 			const edit = readOpenTextEdit(state);
-			const slots = target.text;
 			let text: RichText =
-				edit !== null ? edit.draft.text : readRichTextSlot(slots as never, "body");
+				edit !== null ? edit.draft.text : readBodyText(target);
 			const strip = op.stripPrefix ?? 0;
 			if (strip > 0) {
 				text = sliceRichText(text, strip, richTextLength(text));
 			}
-			let caretShift = -strip;
-			let slot: Slots[string] = { ...slots.body, text };
-			if (op.kind === "setStyle") {
-				slot = { ...slot, ...WORD_STYLES[op.style] };
-			} else {
-				const prefix = prefixLength(text);
-				if (prefix > 0) {
-					slot.text = sliceRichText(text, prefix, richTextLength(text));
-					caretShift -= prefix;
-				} else {
-					slot.text = concatRichText(BULLET_PREFIX, text);
-					caretShift += BULLET_PREFIX.length;
-				}
-				slot = { ...slot, ...WORD_STYLES.body };
-			}
+			const current = readWordKind(target);
+			const kind: WordKind =
+				op.toggle === true && current === op.wordKind ? "body" : op.wordKind;
 			const objects = {
 				...state.objects,
-				[target.id]: {
-					...target,
-					text: { ...slots, body: slot },
-				} as ObjectState,
+				[target.id]: withKind(
+					target,
+					kind,
+					isListKind(kind) ? readWordLevel(target) : 0,
+					text,
+				),
 			};
-			const selectionEnd = edit?.draft.selection?.end ?? richTextLength(text);
-			return openWordEdit(
-				bump({ ...state, objects }),
+			const selection = edit?.draft.selection;
+			return updateInPlaceOrOpen(
+				state,
+				objects,
 				target.id,
-				{
-					offset:
-						op.caret !== undefined
-							? Math.max(0, op.caret + (op.kind === "toggleBullet" ? caretShift + strip : 0))
-							: Math.max(0, selectionEnd + caretShift),
-				},
+				text,
+				strip > 0
+					? { offset: 0 }
+					: {
+							offset: selection?.start ?? richTextLength(text),
+							end: selection?.end,
+						},
 				registries,
 			);
 		}
 
-		case "insertFigure": {
+		case "indent": {
 			const target = readTargetParagraph(state);
-			const committed = commitTextEditIfNeeded(state, registries);
-			const flowId =
-				target?.parentId ??
-				committed.rootIds.find((id) => isFlowState(committed.objects[id]));
-			const flow = flowId === undefined ? undefined : committed.objects[flowId];
+			if (target === null) {
+				return null;
+			}
+			const kind = readWordKind(target);
+			if (!isListKind(kind)) {
+				return null;
+			}
+			const level = Math.min(1, Math.max(0, readWordLevel(target) + op.dir));
+			if (level === readWordLevel(target)) {
+				return null;
+			}
+			const edit = readOpenTextEdit(state);
+			const text: RichText =
+				edit !== null ? edit.draft.text : readBodyText(target);
+			const objects = {
+				...state.objects,
+				[target.id]: withKind(target, kind, level, text),
+			};
+			const selection = edit?.draft.selection;
+			return updateInPlaceOrOpen(
+				state,
+				objects,
+				target.id,
+				text,
+				{ offset: selection?.start ?? 0, end: selection?.end },
+				registries,
+			);
+		}
+
+		case "inline": {
+			const paragraph = readParagraph(state);
+			if (paragraph === null) {
+				return null;
+			}
+			const { object, edit } = paragraph;
+			const selection = edit.draft.selection;
+			if (selection === undefined || selection.start === selection.end) {
+				return null;
+			}
+			const { start, end } = selection;
+			const text = edit.draft.text;
+			const { mark } = op;
+			let styled: RichText;
+			if (mark.mark === "code") {
+				const on = !hasMark(text, start, end, "code");
+				styled = mapRichTextRangeStyle(text, start, end, (run) => {
+					const next = { ...run };
+					if (on) {
+						next.code = "true";
+						next.fontFamily = WORD_KIND_STYLES.code.fontFamily;
+					} else {
+						delete next.code;
+						delete next.fontFamily;
+					}
+					return next;
+				});
+			} else {
+				const key: keyof InlineTextStyle =
+					mark.mark === "color" ? "fontColor" : mark.mark;
+				const value = mark.mark === "link" ? mark.url : mark.color;
+				const on = !hasMark(text, start, end, key, value);
+				styled = mapRichTextRangeStyle(text, start, end, (run) => {
+					const next: Record<string, unknown> = { ...run };
+					if (on && value !== "") {
+						next[key] = value;
+					} else {
+						delete next[key];
+					}
+					return next as InlineTextStyle;
+				});
+			}
+			// The editor stays open: only the draft (and the slot) take the marks,
+			// so the selection the editor reported is kept.
+			const objects = {
+				...state.objects,
+				[object.id]: {
+					...object,
+					text: writeRichTextSlot(object.text, edit.textSlotId, styled),
+				} as ObjectState,
+			};
+			const draft = edit.draft;
+			return bump({
+				...state,
+				objects,
+				mode: { kind: "textEdit", draft: { ...draft, text: styled } },
+			} as CanvasControllerState);
+		}
+
+		case "insertFigure":
+			return insertMiniDoc(state, buildFigureDoc(), registries);
+
+		case "insertTable": {
+			const flowId = state.rootIds.find((id) => isFlowState(state.objects[id]));
+			const flow = flowId === undefined ? undefined : state.objects[flowId];
 			if (!isFlowState(flow)) {
 				return null;
 			}
-			const at =
-				target !== null && committed.objects[target.id] !== undefined
-					? flow.childIds.indexOf(target.id) + 1
-					: flow.childIds.length;
-			const mini = canvasToState(
-				buildFigureDoc(),
-				registries.objectMapper as never,
-				registries.objectContentResizer as never,
-			);
-			const figureId = mini.rootIds[0];
-			const objects: Record<string, ObjectState> = {
-				...committed.objects,
-				...mini.objects,
-				[figureId]: { ...mini.objects[figureId], parentId: flow.id },
-			};
-			// A paragraph after the figure, so there is always somewhere to type.
-			const after = createParagraph(
-				committed,
-				flow,
-				{ body: { text: "", ...WORD_STYLES.body } } as Slots,
+			return insertMiniDoc(
+				state,
+				buildTableDoc(innerWidthOf(flow)),
 				registries,
 			);
-			const childIds = [...flow.childIds];
-			const needsParagraphAfter = !isFlowParagraph(
-				committed.objects[childIds[at]],
-				committed.objects,
-			);
-			childIds.splice(at, 0, figureId, ...(needsParagraphAfter ? [after.id] : []));
-			if (needsParagraphAfter) {
-				objects[after.id] = after;
+		}
+
+		case "insertImage": {
+			const flowId = state.rootIds.find((id) => isFlowState(state.objects[id]));
+			const flow = flowId === undefined ? undefined : state.objects[flowId];
+			if (!isFlowState(flow)) {
+				return null;
 			}
+			const maxWidth = innerWidthOf(flow);
+			const scale = Math.min(1, maxWidth / Math.max(1, op.width));
+			return insertMiniDoc(
+				state,
+				buildImageDoc(
+					op.src,
+					Math.round(op.width * scale),
+					Math.round(op.height * scale),
+				),
+				registries,
+			);
+		}
+
+		case "relayout": {
+			const flowIds = state.rootIds.filter((id) =>
+				isFlowState(state.objects[id]),
+			);
+			// Every paragraph is drawn the way its kind says, whatever the file holds.
+			let restyled: Record<string, ObjectState> | null = null;
+			for (const flowId of flowIds) {
+				for (const childId of (state.objects[flowId] as FlowState).childIds) {
+					const child = state.objects[childId];
+					if (!isFlowParagraph(child, state.objects)) {
+						continue;
+					}
+					const kind = readWordKind(child);
+					const body = (child as unknown as { text: Slots }).text.body;
+					const style = WORD_KIND_STYLES[kind];
+					if (
+						(Object.keys(style) as (keyof typeof style)[]).some(
+							(key) => body[key] !== style[key],
+						)
+					) {
+						restyled ??= { ...state.objects };
+						restyled[childId] = withKind(child, kind, readWordLevel(child));
+					}
+				}
+			}
+			const base = restyled ?? state.objects;
+			const objects = layoutStateFlows(base, flowIds, base, registries);
+			return objects === state.objects ? null : { ...state, objects };
+		}
+
+		case "removeBlocks": {
+			const committed = commitTextEditIfNeeded(state, registries);
+			const objects = { ...committed.objects };
+			const flowIds = new Set<string>();
+			for (const id of op.ids) {
+				const object = objects[id];
+				if (
+					object?.parentId !== undefined &&
+					isFlowState(objects[object.parentId])
+				) {
+					flowIds.add(object.parentId);
+					deleteSubtree(objects, id);
+				}
+			}
+			if (flowIds.size === 0) {
+				return null;
+			}
+			let firstFlow: FlowState | undefined;
+			for (const flowId of flowIds) {
+				const flow = objects[flowId] as FlowState;
+				const childIds = flow.childIds.filter(
+					(id) => objects[id] !== undefined,
+				);
+				const kept = withChildIds(flow, childIds);
+				objects[flowId] = kept;
+				firstFlow ??= kept;
+			}
+			let next: CanvasControllerState = {
+				...committed,
+				objects,
+				rootIds: dropHangingConnectors(committed, objects),
+				mode: NORMAL_MODE,
+				selection: { objectIds: [], part: null },
+				multiSelectGroup: null,
+			};
+			// An empty sheet keeps one paragraph to type in.
+			if (firstFlow !== undefined && firstFlow.childIds.length === 0) {
+				const created = createParagraph(firstFlow, "", "body", 0, registries);
+				next = {
+					...next,
+					objects: {
+						...next.objects,
+						[created.id]: created,
+						[firstFlow.id]: withChildIds(firstFlow, [created.id]),
+					},
+				};
+			}
+			return bump(next);
+		}
+
+		case "insertBlocks": {
+			const committed = commitTextEditIfNeeded(state, registries);
+			const point = readInsertPoint(state, committed, op.afterId);
+			if (point === null || op.blocks.length === 0) {
+				return null;
+			}
+			const { flow, at } = point;
+			const objects: Record<string, ObjectState> = { ...committed.objects };
+			const topIds: string[] = [];
+			const connectorIds: string[] = [];
+			for (const block of op.blocks) {
+				Object.assign(objects, block.objects);
+				Object.assign(objects, block.connectors ?? {});
+				connectorIds.push(...Object.keys(block.connectors ?? {}));
+				objects[block.topId] = {
+					...block.objects[block.topId],
+					parentId: flow.id,
+				} as ObjectState;
+				topIds.push(block.topId);
+			}
+			const childIds = [...flow.childIds];
+			childIds.splice(at, 0, ...topIds);
 			objects[flow.id] = withChildIds(flow, childIds);
 			return bump({
 				...committed,
 				objects,
-				rootIds: [...committed.rootIds, ...mini.rootIds.slice(1)],
+				rootIds: [...committed.rootIds, ...connectorIds],
 				mode: NORMAL_MODE,
 				selection: { objectIds: [], part: null },
 				multiSelectGroup: null,
@@ -634,21 +1080,11 @@ export const applyWordOp = (
 				if (
 					last !== undefined &&
 					isFlowParagraph(last, state.objects) &&
-					richTextLength(
-						readRichTextSlot(
-							(last as unknown as { text: Slots }).text as never,
-							"body",
-						),
-					) === 0
+					richTextLength(readBodyText(last)) === 0
 				) {
 					return openWordEdit(state, last.id, { offset: 0 }, registries);
 				}
-				const created = createParagraph(
-					state,
-					flow,
-					{ body: { text: "", ...WORD_STYLES.body } } as Slots,
-					registries,
-				);
+				const created = createParagraph(flow, "", "body", 0, registries);
 				const objects = {
 					...state.objects,
 					[created.id]: created,
@@ -661,7 +1097,10 @@ export const applyWordOp = (
 					registries,
 				);
 			}
-			if (best !== null && isFlowParagraph(state.objects[best.id], state.objects)) {
+			if (
+				best !== null &&
+				isFlowParagraph(state.objects[best.id], state.objects)
+			) {
 				return openWordEdit(
 					state,
 					best.id,
@@ -685,6 +1124,12 @@ export const isWordParagraph = (
 	objects: Record<string, ObjectState>,
 ): boolean => isWordMode() && isFlowParagraph(objects[objectId], objects);
 
+/** The kind of a paragraph, for the editor's keys. */
+export const readWordParagraphKind = (
+	objectId: string,
+	objects: Record<string, ObjectState>,
+): WordKind => readWordKind(objects[objectId]);
+
 /**
  * Keeps the page horizontally centred on the root flow and the vertical scroll
  * within the sheet.
@@ -703,7 +1148,11 @@ export const clampWordViewport = (
 		state.drag === null
 	) {
 		// The sheet itself is never the selection in word mode.
-		state = { ...state, selection: { objectIds: [], part: null }, multiSelectGroup: null };
+		state = {
+			...state,
+			selection: { objectIds: [], part: null },
+			multiSelectGroup: null,
+		};
 	}
 	const rect = convertFrameToRect(flow);
 	const { viewport } = state;
@@ -714,7 +1163,10 @@ export const clampWordViewport = (
 	const viewHeight = viewport.height / viewport.zoom;
 	const minX = rect.x + rect.width / 2 - viewWidth / 2;
 	const top = rect.y - 48 / viewport.zoom;
-	const bottom = Math.max(top, rect.y + rect.height + 240 / viewport.zoom - viewHeight);
+	const bottom = Math.max(
+		top,
+		rect.y + rect.height + 240 / viewport.zoom - viewHeight,
+	);
 	const minY = Math.min(Math.max(viewport.minY, top), bottom);
 	if (minX === viewport.minX && minY === viewport.minY) {
 		return state;

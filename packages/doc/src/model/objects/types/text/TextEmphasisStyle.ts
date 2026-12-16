@@ -16,6 +16,12 @@ export type TextEmphasisStyle = {
 	 * decoration.
 	 */
 	textDecoration?: string;
+	/** PROTOTYPE (word mode): a marker-pen background color behind the characters. */
+	highlight?: string;
+	/** PROTOTYPE (word mode): the URL the characters link to. */
+	link?: string;
+	/** PROTOTYPE (word mode): "true" when the characters are inline code. */
+	code?: string;
 };
 
 /** Field names of the emphasis typography, in the order a slot declares them. */
@@ -23,4 +29,7 @@ export const TEXT_EMPHASIS_STYLE_KEYS = exhaustiveKeysOf<TextEmphasisStyle>()([
 	"fontWeight",
 	"fontStyle",
 	"textDecoration",
+	"highlight",
+	"link",
+	"code",
 ] as const);

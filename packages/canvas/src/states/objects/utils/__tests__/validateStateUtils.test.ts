@@ -434,6 +434,10 @@ describe("validateStateUtils", () => {
 			fontWeight: "bold; } body {",
 			fontStyle: "italic } html {",
 			textDecoration: "underline } html {",
+			// PROTOTYPE (word mode)
+			highlight: "yellow } html {",
+			link: "x } html {",
+			code: "true } html {",
 		};
 
 		const slotOf = (style: Record<string, unknown>) => ({
