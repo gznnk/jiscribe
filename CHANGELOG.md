@@ -260,6 +260,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **Canvas: a context menu opened while a drawing tool is armed closes on the
+  next press.** A right click mid-path, or before dragging out a shape, used to
+  leave the menu open over the canvas while the vertices or the shape went on
+  being placed.
 - **The doc ops `alignObjects` / `distributeObjects` and the AI tools
   `align_objects` / `distribute_objects` no longer move an object twice when
   its group is listed with it.** An id inside another listed id now moves only

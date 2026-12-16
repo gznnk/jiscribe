@@ -161,6 +161,27 @@ test.describe("shape drawing", () => {
 			await expect.poll(() => canvas.isDrawingMode()).toBe(false);
 		});
 
+		test("a right click mid-path opens the menu, and the next click closes it and places a vertex", async ({
+			canvas,
+		}) => {
+			const beforeIds = await objectIdsOf(canvas);
+			await armTool(canvas, "Polyline");
+			await canvas.clickAt({ x: 300, y: 300 });
+
+			// Opened clear of the next vertex, so the click lands on the canvas.
+			await canvas.openContextMenu({ x: 650, y: 200 });
+			await canvas.clickAt({ x: 500, y: 320 });
+			await expect.poll(() => canvas.contextMenuVisible()).toBe(false);
+
+			await doubleClickAt(canvas, { x: 450, y: 500 });
+			const { saved } = await addedShapeOf(canvas, beforeIds);
+			expect(saved?.points).toEqual([
+				{ x: 300, y: 300 },
+				{ x: 500, y: 320 },
+				{ x: 450, y: 500 },
+			]);
+		});
+
 		test("places vertices over a shape already there", async ({ canvas }) => {
 			const rectId = await canvas.drawShape(
 				"Rectangle",
