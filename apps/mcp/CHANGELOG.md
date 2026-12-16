@@ -94,6 +94,9 @@ covers that.
 
 ### Fixed
 
+- **`set_height_mode` keeps a rotated shape where it is drawn.** A rect turned
+  90° and made taller used to slide sideways; the top-left of the box
+  `get_object_bounds` reports now stays where it was, as with `resize_objects`.
 - **`resize_objects` on a group scales its rotated shapes along their own
   axes.** A shape turned 90° in a group made twice as wide grew taller instead
   of wider, and moved off its place in the layout.

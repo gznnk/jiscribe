@@ -309,6 +309,21 @@ const planResize = (
  * Carry out a plan {@link planResize} has already cleared, then move the object back onto
  * the top-left it reported before, where the plan pinned one.
  */
+/** Move `object` so the box it reports starts at `pinnedTopLeft` again, after a change of its size. */
+const restoreReportedTopLeft = (
+	object: ObjectRecord,
+	pinnedTopLeft: Point,
+	definitions: DocDefinitions,
+): void => {
+	const after = requireObjectOccupiedBounds(object, definitions);
+	translateObject(
+		object,
+		pinnedTopLeft.x - after.x,
+		pinnedTopLeft.y - after.y,
+		definitions,
+	);
+};
+
 const applyResize = (plan: ResizePlan, definitions: DocDefinitions): void => {
 	const { object, pinnedTopLeft } = plan;
 	if (plan.kind === "blockWidth") {
@@ -326,13 +341,7 @@ const applyResize = (plan: ResizePlan, definitions: DocDefinitions): void => {
 		);
 	}
 	if (pinnedTopLeft !== null) {
-		const after = requireObjectOccupiedBounds(object, definitions);
-		translateObject(
-			object,
-			pinnedTopLeft.x - after.x,
-			pinnedTopLeft.y - after.y,
-			definitions,
-		);
+		restoreReportedTopLeft(object, pinnedTopLeft, definitions);
 	}
 };
 
@@ -513,6 +522,9 @@ const requireAutoHeightType = (
  * storing no height have nothing to derive from — and naming another is an error
  * rather than a skip, since the caller asked for a mode the shape cannot be in.
  *
+ * The top-left of the box a shape reports (getObjectOccupiedBounds) stays where it
+ * was, as in {@link resizeObject}: a shape that is not turned keeps its stored corner.
+ *
  * @param doc - Mutated in place
  * @param ids - Ids to switch; all must exist in the root tree, and repeats are harmless (the second pass writes what the first did)
  * @param params - The mode shared by every id, with the height to write when it is `"fixed"`
@@ -542,10 +554,22 @@ export const setHeightMode = (
 		}
 	});
 	for (const { object } of locations) {
+		// A height change grows a shape from its stored corner, which on one turned off
+		// the axes is not a corner of the box it reports.
+		const reportedBounds = isTurnedOffAxis(object, definitions)
+			? requireObjectOccupiedBounds(object, definitions)
+			: null;
 		if (params.mode === "auto") {
 			delete object.height;
 		} else {
 			object.height = roundDocSize(params.height);
+		}
+		if (reportedBounds !== null) {
+			restoreReportedTopLeft(
+				object,
+				{ x: reportedBounds.x, y: reportedBounds.y },
+				definitions,
+			);
 		}
 	}
 };

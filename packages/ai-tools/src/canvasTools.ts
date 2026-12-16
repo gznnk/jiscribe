@@ -853,6 +853,7 @@ export const createCanvasToolDescriptors = (
 		[
 			'Switch objects between a stated height ("fixed") and one following their text ("auto": as tall as the wrapped text, now and as it is edited).',
 			`${AUTO_HEIGHT_TYPES_NOTE} take this; any other is refused. All or nothing.`,
+			"The top-left of the box get_object_bounds reports stays where it was, as with resize_objects.",
 		].join(" "),
 		{
 			ids: z.array(z.string()).min(1).describe("ids to switch."),

@@ -752,6 +752,44 @@ describe("setHeightMode", () => {
 		expectValid(doc);
 	});
 
+	it.each([
+		["a fixed height", { mode: "fixed", height: 120 } as const],
+		["the height its text needs", { mode: "auto" } as const],
+	])(
+		"keeps the reported top-left of a turned rect given %s",
+		(_label, params) => {
+			const doc = emptyDoc();
+			doc.root.push({
+				id: "turned",
+				type: "rect",
+				x: 100,
+				y: 150,
+				width: 160,
+				height: 60,
+				rotation: 90,
+				text: "turned",
+			} as unknown as ObjectDoc);
+			const before = docOps.getObjectBounds(doc, "turned");
+
+			docOps.setHeightMode(doc, ["turned"], params);
+
+			const after = docOps.getObjectBounds(doc, "turned");
+			expect(after!.x).toBeCloseTo(before!.x, 3);
+			expect(after!.y).toBeCloseTo(before!.y, 3);
+			expect(after!.width).not.toBeCloseTo(before!.width, 3);
+			expectValid(doc);
+		},
+	);
+
+	it("leaves the stored corner of a rect that is not turned where it was", () => {
+		const doc = twoRects();
+		const { x, y } = readObject(doc, "rect-1") as { x: number; y: number };
+
+		docOps.setHeightMode(doc, ["rect-1"], { mode: "fixed", height: 64 });
+
+		expect(readObject(doc, "rect-1")).toMatchObject({ x, y });
+	});
+
 	it("switches every id given, leaving the rest alone", () => {
 		const doc = twoRects();
 

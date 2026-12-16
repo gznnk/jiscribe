@@ -281,6 +281,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **The doc op `setHeightMode` and the AI tool `set_height_mode` keep a rotated
+  shape where it is drawn.** Its height was changed about its untransformed
+  corner, so a rect turned 90° and made taller slid sideways; the top-left of
+  the box it reports now stays where it was, as with `resizeObject(s)`.
 - **A group's rotated shapes are scaled along their own axes when the group is
   resized by `resizeObject(s)` / `resize_objects`.** Every member took the
   world-axis factors on its own width and height and was scaled about its
