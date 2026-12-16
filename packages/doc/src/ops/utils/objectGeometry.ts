@@ -3,6 +3,7 @@ import {
 	calcBoundingBox,
 	calcFrameCornerPoints,
 	calcOrientedFrameFromPoints,
+	calcRotatedFrameScaleFactors,
 	calcRotatedPoint,
 	collectPolyBoundsPoints,
 	convertBoundingBoxToRect,
@@ -33,7 +34,10 @@ import {
 	getObjectBounds,
 	readObjectHeight,
 } from "../../rules/geometry/objectBounds";
-import { getObjectOccupiedBounds } from "../../rules/geometry/objectOccupiedBounds";
+import {
+	getObjectOccupiedBounds,
+	isTurnedOffAxis,
+} from "../../rules/geometry/objectOccupiedBounds";
 import { calcPointDocDrawnTopLeft } from "../../rules/geometry/pointDocDrawnTopLeft";
 import { readDocTransform } from "../../rules/geometry/readDocTransform";
 import {
@@ -193,6 +197,24 @@ export const requireResizableObject = (
 	);
 };
 
+/**
+ * Whether anything a group's scale reaches, at any depth, is turned off the world axes
+ * ({@link isTurnedOffAxis}); false for an object that is not a group.
+ *
+ * @param object - Any doc object
+ * @param definitions - Type table `features.geometry`, `features.transform` and the children are read from
+ */
+export const holdsTurnedDescendant = (
+	object: ObjectRecord,
+	definitions: DocDefinitions,
+): boolean =>
+	geometryOf(object, definitions) === "none" &&
+	readChildren(object, definitions).some(
+		(child) =>
+			isTurnedOffAxis(child, definitions) ||
+			holdsTurnedDescendant(child, definitions),
+	);
+
 const calcRectCenter = (rect: Rect): Point => ({
 	x: rect.x + rect.width / 2,
 	y: rect.y + rect.height / 2,
@@ -278,12 +300,18 @@ export const translateObject = (
  * ({@link requireResizableObject}); one inside a group does, a group scale being a
  * change to the layout rather than to any one shape's size.
  *
+ * A shape is scaled along its own axes whatever its turn, so a turned one's drawn
+ * corners and centre move. A group's members turned off the world axes are scaled
+ * along those axes instead, about their centres ({@link scaleGroupMember}).
+ *
  * @param object - Mutated in place
- * @param origin - World point that keeps its coordinates; the bounding box's top-left
- *   for a plain resize
+ * @param origin - World point that keeps its coordinates; resizeObject passes the
+ *   untransformed box's top-left for a shape, and for a group the top-left of the box
+ *   it reports
  * @param scaleX - Horizontal factor; 1 leaves the width untouched
  * @param scaleY - Vertical factor; 1 leaves the height untouched
- * @param definitions - Type table `features.geometry` is read from
+ * @param definitions - Type table `features.geometry`, and for a group's members
+ *   `features.transform`, are read from
  */
 export const scaleObject = (
 	object: ObjectRecord,
@@ -292,14 +320,10 @@ export const scaleObject = (
 	scaleY: number,
 	definitions: DocDefinitions,
 ): void => {
-	const scalePoint = (point: Point): Point => ({
-		x: origin.x + (point.x - origin.x) * scaleX,
-		y: origin.y + (point.y - origin.y) * scaleY,
-	});
-	const scaleDocPoint = (point: Point): Point => ({
-		x: roundDocCoordinate(origin.x + (point.x - origin.x) * scaleX),
-		y: roundDocCoordinate(origin.y + (point.y - origin.y) * scaleY),
-	});
+	const scalePoint = (point: Point): Point =>
+		scalePointAbout(point, origin, scaleX, scaleY);
+	const scaleDocPoint = (point: Point): Point =>
+		roundDocPoint(scalePoint(point));
 	switch (geometryOf(object, definitions)) {
 		case "rect": {
 			const topLeft = scaleDocPoint({
@@ -361,12 +385,88 @@ export const scaleObject = (
 		}
 		case "none":
 			for (const child of readChildren(object, definitions)) {
-				scaleObject(child, origin, scaleX, scaleY, definitions);
+				scaleGroupMember(child, origin, scaleX, scaleY, definitions);
 			}
 			break;
 		default:
 			break;
 	}
+};
+
+/** `point` scaled about `origin` by the two factors, unrounded. */
+const scalePointAbout = (
+	point: Point,
+	origin: Point,
+	scaleX: number,
+	scaleY: number,
+): Point => ({
+	x: origin.x + (point.x - origin.x) * scaleX,
+	y: origin.y + (point.y - origin.y) * scaleY,
+});
+
+/**
+ * One member of a group being scaled by world-axis factors, mutating it in place. A
+ * member turned off the world axes ({@link isTurnedOffAxis}) has its centre scaled about
+ * `origin` and its own extents by the factors its turn gives them
+ * (calcRotatedFrameScaleFactors), its angle and flips left as they are; every other
+ * member is scaled as {@link scaleObject} scales a shape named directly. The member's
+ * angle is read on its own, the group's left out, as the box the group reports leaves
+ * it out.
+ */
+const scaleGroupMember = (
+	member: ObjectRecord,
+	origin: Point,
+	scaleX: number,
+	scaleY: number,
+	definitions: DocDefinitions,
+): void => {
+	const geometry = geometryOf(member, definitions);
+	if (
+		(geometry !== "rect" && geometry !== "ellipse") ||
+		!isTurnedOffAxis(member, definitions)
+	) {
+		scaleObject(member, origin, scaleX, scaleY, definitions);
+		return;
+	}
+	const { widthFactor, heightFactor } = calcRotatedFrameScaleFactors(
+		degreesToRadians(readDocTransform(member).rotation),
+		scaleX,
+		scaleY,
+	);
+	if (geometry === "ellipse") {
+		const center = roundDocPoint(
+			scalePointAbout(
+				{ x: readNumber(member.cx), y: readNumber(member.cy) },
+				origin,
+				scaleX,
+				scaleY,
+			),
+		);
+		member.cx = center.x;
+		member.cy = center.y;
+		member.rx = roundDocSize(readNumber(member.rx) * widthFactor);
+		member.ry = roundDocSize(readNumber(member.ry) * heightFactor);
+		return;
+	}
+	const width = readNumber(member.width);
+	const height = readObjectHeight(member, definitions);
+	const center = scalePointAbout(
+		{
+			x: readNumber(member.x) + width / 2,
+			y: readNumber(member.y) + height / 2,
+		},
+		origin,
+		scaleX,
+		scaleY,
+	);
+	const newWidth = roundDocSize(width * widthFactor);
+	// Written even for a shape stating no height: `y` is placed from it, so a height
+	// re-derived at the new width would move the centre the turn pivots on.
+	const newHeight = roundDocSize(height * heightFactor);
+	member.x = roundDocCoordinate(center.x - newWidth / 2);
+	member.y = roundDocCoordinate(center.y - newHeight / 2);
+	member.width = newWidth;
+	member.height = newHeight;
 };
 
 /**

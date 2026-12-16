@@ -15,6 +15,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Added
 
+- **`@jiscribe/geometry` exports `calcRotatedFrameScaleFactors`** (and its
+  result type `RotatedFrameScaleFactors`): what a rotated frame's own width and
+  height are multiplied by when the space it sits in is stretched along the
+  axes, the rule the canvas resizes a group's rotated children by and the doc
+  ops `resizeObject(s)` now do too.
 - **Canvas: Alt-dragging a shape duplicates it.** A move drag that starts with
   Alt held drags a copy of the selection and leaves the original in place; the
   copy is selected, and one undo takes it away. Released where it started (a
@@ -206,8 +211,20 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   so a box read back from `get_object_bounds` and handed to it leaves the shape
   where it is. An unrotated object (a flipped one or one turned 180° included)
   is measured as before, the reported box now rounded to 4 decimals;
-  `resize_objects`, `layout_objects` and `add_objects` still take the box before
-  the rotation.
+  `layout_objects` and `add_objects` still take the box before the rotation, and
+  `resize_objects` a shape's size before it (see below).
+- **The doc ops `resizeObject(s)` and the AI tool `resize_objects` keep the
+  top-left of the box `getObjectBounds` / `get_object_bounds` reports.** A
+  rotated shape still takes the size as its own extents before the rotation,
+  but used to be scaled about its untransformed corner, moving all four drawn
+  corners and its centre; it is now put back so the box it occupies as drawn
+  starts where it did. A group takes the size as that of the box it reports and
+  is scaled about that box's top-left, which for a group holding a rotated
+  shape used to be its untransformed union. A block text in `textLayout:
+"block"` that is rotated or flipped keeps that top-left too: its stored corner
+  is the one drawn top-left, so a wider wrap used to shift the box it reports.
+  An object neither rotated (off a multiple of 180°, or for a block text at all)
+  nor holding one is resized exactly as before.
 - **Breaking: the connector's geometry is `"route"`.** `GeometryType` gains
   `"route"`, the waypoints a line passes through, and `ConnectorFeatures.geometry`
   is `"route"` where it was `"poly"`; `"poly"` is now the polygon and the
@@ -264,6 +281,20 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **A group's rotated shapes are scaled along their own axes when the group is
+  resized by `resizeObject(s)` / `resize_objects`.** Every member took the
+  world-axis factors on its own width and height and was scaled about its
+  stored corner, so a member turned 90° in a group widened grew taller on
+  screen and drifted. A member rotated off a multiple of 180° now has its
+  centre scaled and its own width and height multiplied by the factors its
+  rotation gives them, as the canvas scales one (exact at a quarter turn, the
+  canvas's approximation in between), its height written even where it stated
+  none. The group's own stored rotation is left out, as the reported box leaves
+  it out, so a rotated group's members are scaled along the world axes rather
+  than the group's, unlike on the canvas. The box a group ends at can miss the
+  size asked for when it holds a member rotated other than by a quarter turn or
+  one sized by its content (a text, table or ER entity, whose centre alone
+  moves).
 - **The doc ops `alignObjects` / `distributeObjects` and the AI tools
   `align_objects` / `distribute_objects` no longer move an object twice when
   its group is listed with it.** An id inside another listed id now moves only

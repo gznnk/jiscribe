@@ -80,12 +80,23 @@ covers that.
   a box read back from `get_object_bounds` now leaves it where it is when handed
   to `set_positions`. Unrotated objects are measured as before, the box
   reported now rounded as stored coordinates are.
+- **`resize_objects` keeps the top-left of the box `get_object_bounds`
+  reports.** A rotated shape still takes `width` / `height` as its own before
+  the rotation, but now stays where `get_object_bounds` put it instead of
+  drifting; a group takes them as the size of the box it reports; a rotated or
+  flipped text in `textLayout: "block"` no longer shifts when widened. The box
+  a group ends at can miss the size asked for when it holds a shape rotated
+  other than by a quarter turn, or a text, table or ER entity, which only
+  move; read it back with `get_object_bounds`.
 - **A host started only to draw an image counts as no canvas open.** The tools
   that need a viewer and `export_image` answer it as they answer no host at
   all, asking for `open_canvas` first.
 
 ### Fixed
 
+- **`resize_objects` on a group scales its rotated shapes along their own
+  axes.** A shape turned 90° in a group made twice as wide grew taller instead
+  of wider, and moved off its place in the layout.
 - **An image whose file is not a picture draws its placeholder in the viewer.**
   An `image` shape naming a file that was there but could not be decoded (text
   saved as `.png`, an SVG named `.png`, an empty file) drew nothing at all,

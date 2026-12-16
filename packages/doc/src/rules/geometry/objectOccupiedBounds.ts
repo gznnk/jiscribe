@@ -13,13 +13,31 @@ import type { DocDefinitions } from "../../plugin/DocDefinitions";
 import { readChildren } from "../tree/readChildren";
 
 /**
+ * Whether `object` is drawn turned off the world axes, so {@link getObjectOccupiedBounds}
+ * measures it by its turned frame rather than by {@link getObjectBounds}: a type with
+ * `features.transform` whose `rotation` is not a multiple of 180°. A group never is,
+ * its own turn being left out of the box it occupies.
+ *
+ * @param object - Any doc object
+ * @param definitions - Type table `features.geometry` and `features.transform` are read from
+ */
+export const isTurnedOffAxis = (
+	object: ObjectRecord,
+	definitions: DocDefinitions,
+): boolean =>
+	geometryOf(object, definitions) !== "none" &&
+	definitions.get(object.type)?.features.transform === true &&
+	readDocTransform(object).rotation % 180 !== 0;
+
+/**
  * Axis-aligned box an object occupies as drawn, in world coordinates and the
  * top-left form of {@link getObjectBounds}: the box around its frame turned and
  * flipped by its own transform, which is what the canvas measures it by when it
  * aligns or distributes. It is the frame's box and not the outline's, so a turned
  * ellipse or diamond reads larger than its outline. It is the box the ops report
- * an object's place by, and the one setPositions, align and distribute place it
- * by; resizing, layout, routing and the transformed frame start from
+ * an object's place by, the one setPositions, align and distribute place it
+ * by, and the one whose top-left a resize keeps (a group's also being the size it
+ * takes); a shape's resize, layout, routing and the transformed frame start from
  * {@link getObjectBounds}. An object whose `rotation` is absent or a multiple of 180°, flipped or not,
  * gets the box {@link getObjectBounds} gives, exactly.
  *
@@ -51,9 +69,10 @@ export const getObjectOccupiedBounds = (
 	}
 	// Returned as read rather than round-tripped through a centred frame, which
 	// would put a float tail on stored values ((x + w / 2) - w / 2).
-	if (readDocTransform(object).rotation % 180 === 0) {
+	if (!isTurnedOffAxis(object, definitions)) {
 		return getObjectBounds(object, definitions);
 	}
+	// Null only where getObjectBounds finds no box either.
 	const frame = calcObjectTransformedFrame(object, definitions);
 	return frame === null
 		? getObjectBounds(object, definitions)

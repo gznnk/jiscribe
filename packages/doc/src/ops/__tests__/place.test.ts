@@ -420,6 +420,317 @@ describe("resizeObjects", () => {
 	});
 });
 
+describe("resizeObjects on a turned object", () => {
+	/** The top-left of the box getObjectBounds reports for `id`. */
+	const readReportedTopLeft = (
+		doc: CanvasDoc,
+		id: string,
+	): { x: number; y: number } => {
+		const box = docOps.getObjectBounds(doc, id);
+		return { x: box!.x, y: box!.y };
+	};
+
+	const expectSameTopLeft = (
+		after: { x: number; y: number },
+		before: { x: number; y: number },
+	): void => {
+		expect(after.x).toBeCloseTo(before.x, 3);
+		expect(after.y).toBeCloseTo(before.y, 3);
+	};
+
+	it.each([30, 90])(
+		"keeps the reported top-left of a rect turned %d° and takes the size as its own",
+		(rotation) => {
+			const doc = emptyDoc();
+			doc.root.push({
+				id: "turned",
+				type: "rect",
+				x: 100,
+				y: 150,
+				width: 160,
+				height: 60,
+				rotation,
+			} as unknown as ObjectDoc);
+			const before = readReportedTopLeft(doc, "turned");
+
+			docOps.resizeObjects(doc, [{ id: "turned", width: 260, height: 100 }]);
+
+			expectSameTopLeft(readReportedTopLeft(doc, "turned"), before);
+			expect(readObject(doc, "turned")).toMatchObject({
+				width: 260,
+				height: 100,
+				rotation,
+			});
+			expectValid(doc);
+		},
+	);
+
+	// A block text stores the corner drawn top-left under its transform, which a
+	// wider wrap leaves where it is; turned or flipped, that corner is not the
+	// reported box's top-left, which moved by the width added before.
+	it.each([
+		["half-turned", { rotation: 180 }],
+		["turned three quarters", { rotation: 270 }],
+		["flipped", { flipX: true }],
+	])(
+		"keeps the reported top-left of a block text %s while widening it",
+		(_label, transform) => {
+			const doc = emptyDoc();
+			const id = docOps.addObject(doc, "text", {
+				x: 10,
+				y: 20,
+				text: "body copy",
+				textLayout: "block",
+				width: 200,
+			});
+			Object.assign(readObject(doc, id), transform);
+			const before = readReportedTopLeft(doc, id);
+
+			docOps.resizeObject(doc, id, { width: 320 });
+
+			expectSameTopLeft(readReportedTopLeft(doc, id), before);
+			expect(readObject(doc, id).width).toBe(320);
+			expectValid(doc);
+		},
+	);
+
+	/**
+	 * Group `g` holding `turned`, a 160x60 rect at (100, 150) turned a quarter (drawn over
+	 * x 150..210, y 100..260), and `plain`, a 100x100 rect at (300, 100): the group reports
+	 * the box (150, 100) 250x160.
+	 */
+	const groupWithQuarterTurn = (turned: Record<string, unknown> = {}) => {
+		const doc = emptyDoc();
+		doc.root.push({
+			id: "g",
+			type: "group",
+			children: [
+				{
+					id: "turned",
+					type: "rect",
+					x: 100,
+					y: 150,
+					width: 160,
+					height: 60,
+					rotation: 90,
+					...turned,
+				},
+				{ id: "plain", type: "rect", x: 300, y: 100, width: 100, height: 100 },
+			],
+		} as unknown as ObjectDoc);
+		return doc;
+	};
+
+	it("sizes a group by the box it reports and keeps that box's top-left", () => {
+		const doc = groupWithQuarterTurn();
+		expect(docOps.getObjectBounds(doc, "g")).toEqual({
+			x: 150,
+			y: 100,
+			width: 250,
+			height: 160,
+		});
+
+		docOps.resizeObject(doc, "g", { width: 500 });
+
+		expect(docOps.getObjectBounds(doc, "g")).toEqual({
+			x: 150,
+			y: 100,
+			width: 500,
+			height: 160,
+		});
+		expectValid(doc);
+	});
+
+	it("scales a member turned a quarter along its own axes, about its centre", () => {
+		const doc = groupWithQuarterTurn();
+
+		docOps.resizeObject(doc, "g", { width: 500 });
+
+		// Its centre (180, 180) scaled x2 about the group's left edge at 150 lands on
+		// (210, 180); the world's widening is its own height.
+		expect(readObject(doc, "turned")).toMatchObject({
+			x: 130,
+			y: 120,
+			width: 160,
+			height: 120,
+			rotation: 90,
+		});
+		expect(readObject(doc, "plain")).toMatchObject({ x: 450, width: 200 });
+	});
+
+	it("takes the flips of a turned member as they are, its factors unchanged", () => {
+		const doc = groupWithQuarterTurn({ flipX: true });
+
+		docOps.resizeObject(doc, "g", { width: 500 });
+
+		expect(readObject(doc, "turned")).toMatchObject({
+			x: 130,
+			y: 120,
+			width: 160,
+			height: 120,
+			rotation: 90,
+			flipX: true,
+		});
+	});
+
+	// Its own height takes a factor of exactly 1 here, which on the corner path would
+	// leave it stating none and re-derive it at the doubled width.
+	it("writes the height of a turned member stating none, its y placed from it", () => {
+		const doc = groupWithQuarterTurn({ text: "hi" });
+		delete readObject(doc, "turned").height;
+		// Turned a quarter, its own height is the width of the box it reports.
+		const derivedHeight = docOps.getObjectBounds(doc, "turned")!.width;
+		const groupHeight = docOps.getObjectBounds(doc, "g")!.height;
+
+		docOps.resizeObject(doc, "g", { height: groupHeight * 2 });
+
+		expect(readObject(doc, "turned").height).toBeCloseTo(derivedHeight, 3);
+		expect(readObject(doc, "turned").width).toBe(320);
+	});
+
+	it("scales a member ellipse turned a quarter along its own axes", () => {
+		const doc = emptyDoc();
+		doc.root.push({
+			id: "g",
+			type: "group",
+			children: [
+				{
+					id: "turned",
+					type: "ellipse",
+					cx: 180,
+					cy: 180,
+					rx: 80,
+					ry: 30,
+					rotation: 90,
+				},
+				{ id: "plain", type: "rect", x: 300, y: 100, width: 100, height: 100 },
+			],
+		} as unknown as ObjectDoc);
+
+		docOps.resizeObject(doc, "g", { width: 500 });
+
+		expect(readObject(doc, "turned")).toMatchObject({
+			cx: 210,
+			cy: 180,
+			rx: 80,
+			ry: 60,
+		});
+	});
+
+	it("reaches a turned member through a nested group with the same factors", () => {
+		const doc = groupWithQuarterTurn();
+		doc.root.push({
+			id: "outer",
+			type: "group",
+			children: [
+				doc.root.pop()!,
+				{ id: "below", type: "rect", x: 150, y: 300, width: 50, height: 50 },
+			],
+		} as unknown as ObjectDoc);
+
+		docOps.resizeObject(doc, "outer", { width: 500 });
+
+		expect(readObject(doc, "turned")).toMatchObject({
+			x: 130,
+			y: 120,
+			width: 160,
+			height: 120,
+		});
+		expect(readObject(doc, "below")).toMatchObject({ x: 150, width: 100 });
+	});
+
+	/**
+	 * Group `g` holding `plain`, a 100x100 rect at the origin that keeps the group's
+	 * top-left where it is, and `oblique`, a 40x20 rect centred on (220, 50) turned
+	 * `rotation` degrees; the group itself stored turned `groupRotation` degrees.
+	 */
+	const groupWithOblique = (rotation: number, groupRotation = 0) => {
+		const doc = emptyDoc();
+		doc.root.push({
+			id: "g",
+			type: "group",
+			...(groupRotation === 0 ? {} : { rotation: groupRotation }),
+			children: [
+				{ id: "plain", type: "rect", x: 0, y: 0, width: 100, height: 100 },
+				{
+					id: "oblique",
+					type: "rect",
+					x: 200,
+					y: 40,
+					width: 40,
+					height: 20,
+					rotation,
+				},
+			],
+		} as unknown as ObjectDoc);
+		return doc;
+	};
+
+	/** What `oblique` of {@link groupWithOblique} becomes when the group is widened x2. */
+	const expectObliqueWidenedTwice = (
+		doc: CanvasDoc,
+		rotation: number,
+	): void => {
+		const radians = (rotation * Math.PI) / 180;
+		const width = 40 * Math.hypot(2 * Math.cos(radians), Math.sin(radians));
+		const height = 20 * Math.hypot(2 * Math.sin(radians), Math.cos(radians));
+		const oblique = readObject(doc, "oblique");
+		expect(oblique.width).toBeCloseTo(width, 3);
+		expect(oblique.height).toBeCloseTo(height, 3);
+		// The centre (220, 50) scaled about the group's left edge at 0.
+		expect((oblique.x as number) + width / 2).toBeCloseTo(440, 3);
+		expect((oblique.y as number) + height / 2).toBeCloseTo(50, 3);
+		expect(oblique.rotation).toBe(rotation);
+	};
+
+	it("scales a member turned 45° by the length its own axes are stretched to", () => {
+		const doc = groupWithOblique(45);
+
+		docOps.resizeObject(doc, "g", {
+			width: docOps.getObjectBounds(doc, "g")!.width * 2,
+		});
+
+		expectObliqueWidenedTwice(doc, 45);
+		expect(readObject(doc, "plain")).toMatchObject({ x: 0, y: 0, width: 200 });
+	});
+
+	// The canvas scales along a turned group's own axes, where this member would be
+	// parallel; the op reads the member's turn alone, as the reported box does.
+	it("reads a member's turn on its own, a turned group's left out", () => {
+		const doc = groupWithOblique(30, 30);
+
+		docOps.resizeObject(doc, "g", {
+			width: docOps.getObjectBounds(doc, "g")!.width * 2,
+		});
+
+		expectObliqueWidenedTwice(doc, 30);
+		expect(readObject(doc, "g").rotation).toBe(30);
+	});
+
+	// Pins: a half-turned member takes the corner path an unturned one does, which
+	// leaves a member stating no height stating none on a width-only scale.
+	it("scales a member turned 180° by its stored corner, as an unturned one", () => {
+		const doc = groupWithOblique(180);
+		const oblique = readObject(doc, "oblique");
+		delete oblique.height;
+		oblique.text = "hi";
+
+		docOps.resizeObject(doc, "g", {
+			width: docOps.getObjectBounds(doc, "g")!.width * 2,
+		});
+
+		expect(readObject(doc, "oblique")).toEqual({
+			id: "oblique",
+			type: "rect",
+			x: 400,
+			y: 40,
+			width: 80,
+			rotation: 180,
+			text: "hi",
+		});
+	});
+});
+
 describe("setHeightMode", () => {
 	it("drops the height, which is how the document says 'size this from the text'", () => {
 		const doc = twoRects();

@@ -189,13 +189,15 @@ export type DocOps = {
 		deltaY: number,
 	): void;
 	/**
-	 * Resize one object around its bounding box's top-left corner.
+	 * Resize one object, keeping the top-left of the box `getObjectBounds` reports for it.
+	 * A shape's size is its own before its rotation, a group's that of the box it reports.
 	 * Throws `DocOperationError` for a missing id, an unsizable object, or a size ≤ 0.
 	 */
 	resizeObject(doc: CanvasDoc, id: string, params: ResizeObjectParams): void;
 	/**
-	 * Give each object a size of its own, around its own top-left corner. An omitted axis
-	 * keeps that object's current one, and an entry naming neither leaves it as it is.
+	 * Give each object a size of its own, read and kept in place as `resizeObject` does. An
+	 * omitted axis keeps that object's current one, and an entry naming neither leaves it
+	 * as it is.
 	 * Throws `DocOperationError` for a repeated or missing id, an unsizable object, or a
 	 * size ≤ 0, naming the entry at fault, having resized nothing.
 	 */

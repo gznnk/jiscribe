@@ -813,8 +813,8 @@ export const createCanvasToolDescriptors = (
 	const resizeObjectsTool = defineCanvasTool(
 		"resize_objects",
 		[
-			"Resize objects, each to a size of its own and keeping its top-left corner, many per call. An omitted axis keeps its extent. For a rotated shape width / height and that corner are its own before the rotation, not what get_object_bounds reports.",
-			"A group scales its children, so a group and an object inside it cannot share a call.",
+			"Resize objects, each to a size of its own, many per call; the top-left of the box get_object_bounds reports for each stays where it is. An omitted axis keeps its extent. For a rotated shape width / height are its own before the rotation, not the box get_object_bounds reports.",
+			"For a group width / height are those of the box get_object_bounds reports, and its children scale with it, a rotated child along its own axes (a rotated group's own rotation is left out). The box a group ends at can miss the size asked for when it holds a child rotated other than a quarter turn or one sized by its content (a text, table or ER entity, which only moves); get_object_bounds reads it. A group and an object inside it cannot share a call.",
 			'A connector is refused, and so is a type stored as a point (set_extra_props changes what sizes it), except a text in textLayout "block", which takes a width (the one it wraps in) and never a height.',
 			"Each id once. All or nothing: the error names the failing entry.",
 		].join(" "),
@@ -828,12 +828,16 @@ export const createCanvasToolDescriptors = (
 								.number()
 								.min(1)
 								.optional()
-								.describe("New width in px; omit to keep it."),
+								.describe(
+									"New width in px: a shape's own before its rotation, a group's that of its reported box; omit to keep it.",
+								),
 							height: z
 								.number()
 								.min(1)
 								.optional()
-								.describe("New height in px; omit to keep it."),
+								.describe(
+									"New height in px: a shape's own before its rotation, a group's that of its reported box; omit to keep it.",
+								),
 						})
 						.strict(),
 				)

@@ -22,6 +22,7 @@ export * from "./calcPolyKeyPoints";
 export * from "./calcProjectedPointOnLine";
 export * from "./calcDistanceToSegment";
 export * from "./calcDimensionsWithMinSize";
+export * from "./calcRotatedFrameScaleFactors";
 export * from "./calcInsetRect";
 export * from "./isLineIntersectingBox";
 export * from "./isPointInPolygon";
