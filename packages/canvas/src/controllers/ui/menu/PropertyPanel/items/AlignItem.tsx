@@ -47,13 +47,13 @@ const ALIGN_ROWS: readonly IconCommandRow[] = [
 		buttons: [
 			{ commandId: ALIGN_COMMAND_IDS.left, Icon: AlignObjectsLeftIcon },
 			{
-				commandId: ALIGN_COMMAND_IDS.horizontalCenter,
+				commandId: ALIGN_COMMAND_IDS.centerX,
 				Icon: AlignObjectsHorizontalCenterIcon,
 			},
 			{ commandId: ALIGN_COMMAND_IDS.right, Icon: AlignObjectsRightIcon },
 			{ commandId: ALIGN_COMMAND_IDS.top, Icon: AlignObjectsTopIcon },
 			{
-				commandId: ALIGN_COMMAND_IDS.verticalCenter,
+				commandId: ALIGN_COMMAND_IDS.centerY,
 				Icon: AlignObjectsVerticalCenterIcon,
 			},
 			{ commandId: ALIGN_COMMAND_IDS.bottom, Icon: AlignObjectsBottomIcon },

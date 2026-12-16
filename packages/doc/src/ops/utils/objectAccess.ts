@@ -183,6 +183,41 @@ export const collectObjectIds = (object: ObjectDoc): string[] => {
 	return ids;
 };
 
+/**
+ * The ids among `ids` that sit inside another of `ids`, by the tree readChildren
+ * describes, so an op moving each id can leave them to the ancestor that carries them.
+ *
+ * @param doc - Searched but not modified
+ * @param ids - Ids to look at; one the doc does not hold is never nested
+ * @param definitions - Decides which objects hold children to descend into (readChildren)
+ * @returns Each nested id with the outermost of `ids` it sits inside, in tree order
+ */
+export const findNestedIds = (
+	doc: CanvasDoc,
+	ids: readonly string[],
+	definitions: DocDefinitions,
+): Map<string, string> => {
+	const listedIds = new Set(ids);
+	const listedAncestorByNestedId = new Map<string, string>();
+	const visit = (
+		siblings: readonly ObjectDoc[],
+		listedAncestorId: string | undefined,
+	): void => {
+		for (const object of siblings) {
+			const isListed = listedIds.has(object.id);
+			if (isListed && listedAncestorId !== undefined) {
+				listedAncestorByNestedId.set(object.id, listedAncestorId);
+			}
+			visit(
+				readChildren(object, definitions),
+				listedAncestorId ?? (isListed ? object.id : undefined),
+			);
+		}
+	};
+	visit(doc.root, undefined);
+	return listedAncestorByNestedId;
+};
+
 /** Ids listed more than once, each named once, in the order they were first repeated. */
 export const findRepeatedIds = (ids: readonly string[]): string[] => {
 	const seenIds = new Set<string>();

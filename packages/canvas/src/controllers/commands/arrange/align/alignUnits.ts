@@ -1,6 +1,12 @@
-import type { BoundingBox, Point } from "@jiscribe/geometry";
+import {
+	convertBoundingBoxToRect,
+	unionBoundingBoxes,
+} from "@jiscribe/geometry";
+import type { BoundingBox, Point, Rect } from "@jiscribe/geometry";
 
+import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import { isConnectorState } from "../../../../states/objects/connector/ConnectorState";
+import { isGroupState } from "../../../../states/objects/primitives/group/GroupState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
@@ -22,8 +28,8 @@ const ALIGN_DELTA_TOLERANCE = 1e-6;
 /** One block the align and distribute commands measure and move as a whole. */
 export type AlignUnit = {
 	id: string;
-	/** Axis-aligned box it occupies, a group's being the one around its children. */
-	box: BoundingBox;
+	/** Axis-aligned box it occupies (calcUnitBox), in canvas coordinates. */
+	box: Rect;
 };
 
 /**
@@ -41,9 +47,32 @@ export const canAlignSelection = (
 	getSelectedConnectorId(state) === null;
 
 /**
+ * The box a unit is aligned by: what the object occupies as drawn, a group's being
+ * the one around the shapes in it. A connector in a group adds nothing, since it
+ * follows the shapes it joins; that is where this differs from calcObjectBoundingBox.
+ */
+const calcUnitBox = (
+	object: ObjectState,
+	objects: Record<string, ObjectState>,
+): BoundingBox | null => {
+	if (!isGroupState(object)) {
+		return calcObjectBoundingBox(object, objects);
+	}
+	return unionBoundingBoxes(
+		object.childIds.map((childId) => {
+			const child = objects[childId];
+			return child === undefined || isConnectorState(child)
+				? null
+				: calcUnitBox(child, objects);
+		}),
+	);
+};
+
+/**
  * The selected objects that move as one block each, in selection order. An object
  * whose ancestor is also selected moves with that ancestor only; a connector
- * follows its endpoints and an object with no extent has no box, so neither is one.
+ * follows its endpoints and an object with no extent has no box (a group holding
+ * no shape included), so neither is one.
  */
 export const collectAlignUnits = (state: CanvasControllerState): AlignUnit[] =>
 	getTopLevelSelectedIds(state.selection.objectIds, state.objects).flatMap(
@@ -52,8 +81,8 @@ export const collectAlignUnits = (state: CanvasControllerState): AlignUnit[] =>
 			if (!object || isConnectorState(object)) {
 				return [];
 			}
-			const box = calcObjectBoundingBox(object, state.objects);
-			return box === null ? [] : [{ id, box }];
+			const box = calcUnitBox(object, state.objects);
+			return box === null ? [] : [{ id, box: convertBoundingBoxToRect(box) }];
 		},
 	);
 

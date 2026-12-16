@@ -118,8 +118,8 @@ describe("align and distribute commands", () => {
 		);
 
 		it.each([
-			[ALIGN_COMMAND_IDS.horizontalCenter, "left", "right", 50],
-			[ALIGN_COMMAND_IDS.verticalCenter, "top", "bottom", 60],
+			[ALIGN_COMMAND_IDS.centerX, "left", "right", 50],
+			[ALIGN_COMMAND_IDS.centerY, "top", "bottom", 60],
 		] as const)(
 			"%s puts every centre on the centre of the box around them",
 			(id, minEdge, maxEdge, at) => {
@@ -236,6 +236,38 @@ describe("align and distribute commands", () => {
 			expect(boxOf(result, "r1").left).toBe(80);
 		});
 
+		it("measures a group by its shapes, leaving out a connector bending past them", () => {
+			// The connector between r1 and r2 runs up to y -100; the shapes span y 0..40.
+			const doc = docOf(
+				{
+					id: "g1",
+					type: "group",
+					children: [
+						rectDoc("r1", 0, 0, 40),
+						rectDoc("r2", 100, 0, 40),
+						{
+							id: "conn-1",
+							type: "connector",
+							points: [
+								{ x: 20, y: -100 },
+								{ x: 120, y: -100 },
+							],
+							source: { owner: { id: "r1" }, anchor: { kind: "center" } },
+							target: { owner: { id: "r2" }, anchor: { kind: "center" } },
+						},
+					],
+				},
+				rectDoc("r3", 200, 100, 20),
+			);
+			const state = stateOf(doc, ["g1", "r3"]);
+			expect(boxOf(state, "g1").top).toBe(-100);
+
+			const result = runCommand(state, ALIGN_COMMAND_IDS.top);
+
+			expect(result.objects["r1"]).toBe(state.objects["r1"]);
+			expect(boxOf(result, "r3").top).toBe(0);
+		});
+
 		it("leaves what lies inside a container shape where it is", () => {
 			// region-1 spans x 0..600 holding rect-1 and rect-2; rect-3 ends at 920.
 			const state = stateOf(
@@ -285,7 +317,7 @@ describe("align and distribute commands", () => {
 		);
 		const ROW_IDS = ["left", "middle", "right"];
 
-		it("spaces the objects between the outermost two evenly", () => {
+		it("spaces the objects between the first and the last evenly", () => {
 			const state = stateOf(rowDoc, ROW_IDS);
 
 			const result = runCommand(state, DISTRIBUTE_COMMAND_IDS.horizontal);
@@ -296,6 +328,25 @@ describe("align and distribute commands", () => {
 			expect(result.objects["left"]).toBe(state.objects["left"]);
 			expect(result.objects["right"]).toBe(state.objects["right"]);
 			expect(result.commitVersion).toBe(state.commitVersion + 1);
+		});
+
+		it("orders the objects by their leading edge, not their centre", () => {
+			// "narrow" starts inside "wide" (x 0..100) but centres before it, on 15.
+			const state = stateOf(
+				docOf(
+					rectDoc("wide", 0, 0, 100),
+					rectDoc("narrow", 10, 120, 10),
+					rectDoc("end", 200, 0, 10),
+				),
+				["wide", "narrow", "end"],
+			);
+
+			const result = runCommand(state, DISTRIBUTE_COMMAND_IDS.horizontal);
+
+			// wide, narrow, end: gap (210 - 120) / 2 = 45, so narrow goes to 145.
+			expect(result.objects["wide"]).toBe(state.objects["wide"]);
+			expect(boxOf(result, "narrow").left).toBe(145);
+			expect(result.objects["end"]).toBe(state.objects["end"]);
 		});
 
 		it("spaces vertically along y", () => {
@@ -367,7 +418,7 @@ describe("align and distribute commands", () => {
 
 			const result = reducer(state, {
 				type: "COMMAND",
-				commandId: ALIGN_COMMAND_IDS.horizontalCenter,
+				commandId: ALIGN_COMMAND_IDS.centerX,
 			});
 
 			const frameOf = (id: string) => {

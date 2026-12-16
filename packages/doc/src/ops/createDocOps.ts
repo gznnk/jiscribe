@@ -1,11 +1,6 @@
 import type { PolyVertex, Rect } from "@jiscribe/geometry";
 
-import {
-	type AlignEdge,
-	alignObjects,
-	type DistributeAxis,
-	distributeObjects,
-} from "./arrange";
+import { alignObjects, distributeObjects } from "./arrange";
 import { getCombinedBounds, getObjectBounds } from "./bounds";
 import {
 	connect,
@@ -108,6 +103,10 @@ import type { MetaDoc } from "../model/objects/base/MetaDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import type { OwnedEndpointRef } from "../model/objects/types/EndpointRef";
 import { createDocValidatorRegistry } from "../registries/ObjectDocValidatorRegistry";
+import type {
+	AlignEdge,
+	DistributeAxis,
+} from "../rules/geometry/arrangeDeltas";
 
 /**
  * The whole set of programmatic edits to a CanvasDoc: building it up (`addObject` /
@@ -380,13 +379,17 @@ export type DocOps = {
 	 */
 	getConnectedObjects(doc: CanvasDoc, id: string): string[];
 	/**
-	 * Line objects up on one edge of their combined bounding box.
-	 * Throws `DocOperationError` for fewer than 2 ids or an object with no position.
+	 * Line objects up on one edge of their combined bounding box, each measured by the box it
+	 * occupies as drawn; an id inside another listed id moves only with that one.
+	 * Throws `DocOperationError` for a repeated id, fewer than 2 ids (also once the nested
+	 * ones are set aside) or an object with no position.
 	 */
 	alignObjects(doc: CanvasDoc, ids: readonly string[], edge: AlignEdge): void;
 	/**
-	 * Spread objects along one axis with equal gaps, keeping the first one in place.
-	 * Throws `DocOperationError` for too few ids (2 with `spacing`, 3 without).
+	 * Spread objects along one axis with equal gaps, ordered by their leading edge and keeping
+	 * the first one in place; an id inside another listed id moves only with that one.
+	 * Throws `DocOperationError` for a repeated id or too few ids (2 with `spacing`, 3
+	 * without; also once the nested ones are set aside).
 	 */
 	distributeObjects(
 		doc: CanvasDoc,

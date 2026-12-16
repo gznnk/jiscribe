@@ -1,10 +1,11 @@
+import { calcDistributeDeltas } from "@jiscribe/doc";
+import type { DistributeAxis } from "@jiscribe/doc";
+
 import {
 	canAlignSelection,
 	collectAlignUnits,
 	moveAlignUnits,
 } from "./alignUnits";
-import { calcDistributeDeltas } from "./calcDistributeDeltas";
-import type { DistributeAxis } from "./calcDistributeDeltas";
 import type { ExecutableCommand } from "../../CommandTypes";
 
 /** Fewest units spacing means anything for: two ends and one between. */
@@ -25,7 +26,8 @@ const DISTRIBUTE_COMMAND_LABELS: Record<
 
 /**
  * Factory for a command spacing the selected objects evenly along one axis,
- * the outermost two staying where they are.
+ * in the order of their leading edge, the first and the last in that order
+ * staying where they are (calcDistributeDeltas).
  */
 const createDistributeCommand = (axis: DistributeAxis): ExecutableCommand => ({
 	id: DISTRIBUTE_COMMAND_IDS[axis],
@@ -40,6 +42,8 @@ const createDistributeCommand = (axis: DistributeAxis): ExecutableCommand => ({
 		const deltas = calcDistributeDeltas(
 			units.map(({ box }) => box),
 			axis,
+		).map((delta) =>
+			axis === "horizontal" ? { x: delta, y: 0 } : { x: 0, y: delta },
 		);
 		return moveAlignUnits(state, registries, units, deltas);
 	},

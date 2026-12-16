@@ -1,10 +1,11 @@
+import { calcAlignDeltas, isHorizontalAlignEdge } from "@jiscribe/doc";
+import type { AlignEdge } from "@jiscribe/doc";
+
 import {
 	canAlignSelection,
 	collectAlignUnits,
 	moveAlignUnits,
 } from "./alignUnits";
-import { calcAlignDeltas } from "./calcAlignDeltas";
-import type { AlignEdge } from "./calcAlignDeltas";
 import type { ExecutableCommand } from "../../CommandTypes";
 
 /** Fewest units aligning means anything for. */
@@ -12,19 +13,19 @@ const MIN_ALIGN_UNITS = 2;
 
 export const ALIGN_COMMAND_IDS = {
 	left: "alignLeft",
-	horizontalCenter: "alignHorizontalCenter",
+	centerX: "alignHorizontalCenter",
 	right: "alignRight",
 	top: "alignTop",
-	verticalCenter: "alignVerticalCenter",
+	centerY: "alignVerticalCenter",
 	bottom: "alignBottom",
 } as const satisfies Record<AlignEdge, string>;
 
 const ALIGN_COMMAND_LABELS: Record<AlignEdge, { en: string; ja: string }> = {
 	left: { en: "Align Left", ja: "左揃え" },
-	horizontalCenter: { en: "Align Horizontal Center", ja: "左右中央揃え" },
+	centerX: { en: "Align Horizontal Center", ja: "左右中央揃え" },
 	right: { en: "Align Right", ja: "右揃え" },
 	top: { en: "Align Top", ja: "上揃え" },
-	verticalCenter: { en: "Align Vertical Center", ja: "上下中央揃え" },
+	centerY: { en: "Align Vertical Center", ja: "上下中央揃え" },
 	bottom: { en: "Align Bottom", ja: "下揃え" },
 };
 
@@ -42,20 +43,21 @@ const createAlignCommand = (edge: AlignEdge): ExecutableCommand => ({
 		if (units.length < MIN_ALIGN_UNITS) {
 			return state;
 		}
+		const isHorizontal = isHorizontalAlignEdge(edge);
 		const deltas = calcAlignDeltas(
 			units.map(({ box }) => box),
 			edge,
-		);
+		).map((delta) => (isHorizontal ? { x: delta, y: 0 } : { x: 0, y: delta }));
 		return moveAlignUnits(state, registries, units, deltas);
 	},
 });
 
 const ALIGN_EDGES: AlignEdge[] = [
 	"left",
-	"horizontalCenter",
+	"centerX",
 	"right",
 	"top",
-	"verticalCenter",
+	"centerY",
 	"bottom",
 ];
 

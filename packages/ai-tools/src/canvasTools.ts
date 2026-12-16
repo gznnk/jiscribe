@@ -1152,7 +1152,7 @@ export const createCanvasToolDescriptors = (
 
 	const alignObjectsTool = defineCanvasTool(
 		"align_objects",
-		"Line objects up on one edge or midline of the box they occupy together. Only that axis moves, and the box stays where it is.",
+		"Line objects up on one edge or midline of the box they occupy together. Only that axis moves, and the box stays where it is. Each object is measured by the box it occupies as drawn, rotation included, which can differ from the untransformed box other tools report.",
 		{
 			ids: z.array(z.string()).min(2).describe("ids to align."),
 			edge: z
@@ -1167,7 +1167,7 @@ export const createCanvasToolDescriptors = (
 
 	const distributeObjectsTool = defineCanvasTool(
 		"distribute_objects",
-		"Spread objects along one axis. Without spacing the outermost two stay and the gaps between are evened out (3+ objects); with spacing the first stays and every gap is that many px.",
+		"Spread objects along one axis, taken in the order of their left (or top) edges. Without spacing the first and the last in that order stay and the gaps between are evened out (3+ objects); with spacing the first stays and every gap is that many px. Each object is measured by the box it occupies as drawn, rotation included, which can differ from the untransformed box other tools report.",
 		{
 			ids: z.array(z.string()).min(2).describe("ids to spread."),
 			axis: z
