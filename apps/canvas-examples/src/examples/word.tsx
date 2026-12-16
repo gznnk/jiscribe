@@ -4,6 +4,8 @@ import { Canvas, lightCanvasTheme } from "@jiscribe/canvas";
 import type { CanvasDoc } from "@jiscribe/canvas";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { tablePlugin } from "@jiscribe/plugin-table-shape";
+
 import { WordHeader } from "./word-ribbon";
 
 const STORAGE_KEY = "jiscribe-word-prototype-doc";
@@ -250,7 +252,11 @@ export function WordExample() {
 					theme={lightCanvasTheme}
 					toolbar={toolbar}
 					stencilBar={stencilBar}
-					initialConfig={{ viewport: { minX: -200, minY: -48, zoom: 1 } }}
+					initialConfig={{
+						viewport: { minX: -200, minY: -48, zoom: 1 },
+						// PROTOTYPE: tables live in figures until the flow takes them itself.
+						plugins: [tablePlugin],
+					}}
 					onCommit={save}
 				/>
 				{placeholder && (
