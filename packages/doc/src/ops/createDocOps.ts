@@ -204,7 +204,8 @@ export type DocOps = {
 	resizeObjects(doc: CanvasDoc, entries: readonly ResizeObjectEntry[]): void;
 	/**
 	 * Switch objects between a stated height and one that follows their text, the latter
-	 * being spelled as no `height` field at all.
+	 * being spelled as no `height` field at all. The top-left of the box `getObjectBounds`
+	 * reports stays where it was, as with `resizeObject`.
 	 * Throws `DocOperationError` for a missing id, a fixed height ≤ 0, or a type that does
 	 * not lay its text out inside its box.
 	 */

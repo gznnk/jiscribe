@@ -305,10 +305,6 @@ const planResize = (
 	return { kind: "scale", object, bounds, width, height, pinnedTopLeft };
 };
 
-/**
- * Carry out a plan {@link planResize} has already cleared, then move the object back onto
- * the top-left it reported before, where the plan pinned one.
- */
 /** Move `object` so the box it reports starts at `pinnedTopLeft` again, after a change of its size. */
 const restoreReportedTopLeft = (
 	object: ObjectRecord,
@@ -324,6 +320,10 @@ const restoreReportedTopLeft = (
 	);
 };
 
+/**
+ * Carry out a plan {@link planResize} has already cleared, then move the object back onto
+ * the top-left it reported before, where the plan pinned one.
+ */
 const applyResize = (plan: ResizePlan, definitions: DocDefinitions): void => {
 	const { object, pinnedTopLeft } = plan;
 	if (plan.kind === "blockWidth") {
@@ -523,7 +523,7 @@ const requireAutoHeightType = (
  * rather than a skip, since the caller asked for a mode the shape cannot be in.
  *
  * The top-left of the box a shape reports (getObjectOccupiedBounds) stays where it
- * was, as in {@link resizeObject}: a shape that is not turned keeps its stored corner.
+ * was, as in {@link resizeObject}: a shape not turned off the axes keeps its stored corner.
  *
  * @param doc - Mutated in place
  * @param ids - Ids to switch; all must exist in the root tree, and repeats are harmless (the second pass writes what the first did)
@@ -556,7 +556,7 @@ export const setHeightMode = (
 	for (const { object } of locations) {
 		// A height change grows a shape from its stored corner, which on one turned off
 		// the axes is not a corner of the box it reports.
-		const reportedBounds = isTurnedOffAxis(object, definitions)
+		const reportedBounds = pinsReportedTopLeft(object, false, definitions)
 			? requireObjectOccupiedBounds(object, definitions)
 			: null;
 		if (params.mode === "auto") {
