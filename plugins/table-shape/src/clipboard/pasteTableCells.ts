@@ -1,9 +1,9 @@
-import type {
-	ObjectPartPasteContent,
-	ObjectPartPick,
-	ObjectPartRange,
+import {
+	type ObjectPartPasteContent,
+	type ObjectPartPick,
+	type ObjectPartRange,
+	TEXT_SLOT_PART_KIND,
 } from "@jiscribe/canvas-sdk";
-import { TEXT_SLOT_PART_KIND } from "@jiscribe/canvas-sdk";
 
 import { matchTableHtmlStyles } from "./matchTableHtmlStyles";
 import { parseTableTsv } from "./parseTableTsv";

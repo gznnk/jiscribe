@@ -598,7 +598,13 @@ export const createCanvasReducer =
 				const isChainedPaste = isLastDuplicateStillSelected(state);
 				const pastedResult = handleClipboardPaste(state, action, registries);
 				const settledState = settleTransition(pastedResult, state, registries);
-				if (!isChainedPaste) {
+				// Objects were pasted exactly when handlePaste wrote a new
+				// lastDuplicate: a part write clears it, and a paste of nothing
+				// leaves it as it was.
+				const pastedObjects =
+					pastedResult.lastDuplicate !== null &&
+					pastedResult.lastDuplicate !== state.lastDuplicate;
+				if (!isChainedPaste || !pastedObjects) {
 					return recordHistoryIfNeeded(settledState, state);
 				}
 				// A repeated paste lands a step on from the last copy even off screen

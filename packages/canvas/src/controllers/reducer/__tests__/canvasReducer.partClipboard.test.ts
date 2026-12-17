@@ -288,6 +288,26 @@ describe("canvasReducer / clipboard over picked parts", () => {
 			paste: NonNullable<ObjectPartKindDefinition<CellRect>["paste"]>,
 		) => createReducer(createCellKind({ paste }));
 
+		it("leaves the view alone when it writes into an object a paste left selected", () => {
+			const reducer = pasteKind(writeTextIntoCells);
+			// rect-1 is the last paste, still selected, and off screen: a further
+			// object paste would pan to it, a write into its parts must not.
+			const state = createState(cellPick(range("c")), {
+				lastDuplicate: {
+					newIds: ["rect-1"],
+					cx: 0,
+					cy: 0,
+					offset: { x: 20, y: 20 },
+				},
+				viewport: { minX: 5000, minY: 5000, width: 1000, height: 800, zoom: 1 },
+			});
+
+			const after = reducer(state, pasteText("9"));
+
+			expect(cellsOf(after).c).toBe("9");
+			expect(after.viewport).toBe(state.viewport);
+		});
+
 		it("pastes the canvas objects the OS clipboard holds, whatever is picked", () => {
 			const paste = vi.fn(writeTextIntoCells);
 			const reducer = pasteKind(paste);

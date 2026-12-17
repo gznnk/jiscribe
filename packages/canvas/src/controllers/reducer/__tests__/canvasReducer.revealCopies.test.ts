@@ -179,6 +179,29 @@ describe("canvasReducer (integration)", () => {
 			expect(thrice.viewport).toBe(twice.viewport);
 		});
 
+		it("leaves the view where it is when the paste pastes nothing", () => {
+			const { once } = pastedOnce();
+			// The copy is still selected and off screen, but nothing is left to paste:
+			// the system clipboard holds other text and the internal clipboard nothing.
+			const pannedAway = {
+				...once,
+				viewport: viewAt(2000, 2000),
+				internalClipboard: null,
+			};
+
+			const after = applyActions(pannedAway, [
+				{
+					type: "PASTE_CLIPBOARD",
+					text: "plain text",
+					objects: null,
+					partsJson: null,
+					html: null,
+				},
+			]);
+			expect(after.rootIds).toEqual(pannedAway.rootIds);
+			expect(after.viewport).toBe(pannedAway.viewport);
+		});
+
 		it("keeps the step the user set when it carries the copy off screen", () => {
 			const { once, clipboard } = pastedOnce();
 			// Nudged to (1025, 125): the next copy steps a further (920, 20).
