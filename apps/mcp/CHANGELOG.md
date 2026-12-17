@@ -70,6 +70,13 @@ covers that.
 
 ### Changed
 
+- **A shape with no `height`, turned or flipped vertically, stores `x` / `y`
+  on its own top edge** (the side its first line is on), so a growing text
+  moves its own bottom edge alone. `add_objects` still takes `x` / `y` as the
+  top-left of the box before the turn and converts them; `set_rotation`,
+  `resize_objects` and `set_height_mode` rewrite them so the shape stays where
+  it is drawn. An existing file holding such a shape draws it somewhere else
+  (see the engine's changelog).
 - **`list_types` reports a connector's `geometry` as `"route"`.** It was
   `"poly"`, which now names the polygon and the polyline alone, the types
   whose `points` take curve handles.
@@ -95,8 +102,8 @@ covers that.
 ### Fixed
 
 - **`set_height_mode` keeps a rotated shape where it is drawn.** A rect turned
-  90° and made taller used to slide sideways; the top-left of the box
-  `get_object_bounds` reports now stays where it was, as with `resize_objects`.
+  90° and made taller used to slide sideways; the shape's own top edge, turned
+  and flipped with it, now stays where it was.
 - **`resize_objects` on a group scales its rotated shapes along their own
   axes.** A shape turned 90° in a group made twice as wide grew taller instead
   of wider, and moved off its place in the layout.

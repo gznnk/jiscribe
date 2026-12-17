@@ -16,11 +16,11 @@
 				"$ref": "#/$defs/MetaDoc"
 			},
 			"x": {
-				"description": "Left-edge X coordinate of the bounding box.",
+				"description": "Left-edge X coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there (x + width / 2, y) is the middle of its own top edge.",
 				"type": "number"
 			},
 			"y": {
-				"description": "Top-edge Y coordinate of the bounding box.",
+				"description": "Top-edge Y coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there it is the y of the middle of its own top edge.",
 				"type": "number"
 			},
 			"width": {

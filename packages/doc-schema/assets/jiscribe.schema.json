@@ -484,11 +484,11 @@
 					"$ref": "#/$defs/MetaDoc"
 				},
 				"x": {
-					"description": "Left-edge X coordinate of the bounding box.",
+					"description": "Left-edge X coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there (x + width / 2, y) is the middle of its own top edge.",
 					"type": "number"
 				},
 				"y": {
-					"description": "Top-edge Y coordinate of the bounding box.",
+					"description": "Top-edge Y coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there it is the y of the middle of its own top edge.",
 					"type": "number"
 				},
 				"width": {
@@ -497,7 +497,7 @@
 					"minimum": 0
 				},
 				"height": {
-					"description": "Bounding-box height in pixels. Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes. Size written when a creation omits it: 100",
+					"description": "Bounding-box height in pixels. Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes. x / y then anchor the shape's own top edge (the side its first line is on), so the height grows from it however the shape is turned or flipped. Size written when a creation omits it: 100",
 					"type": "number",
 					"minimum": 0
 				},
@@ -1059,11 +1059,11 @@
 					"$ref": "#/$defs/MetaDoc"
 				},
 				"x": {
-					"description": "Left-edge X coordinate of the bounding box.",
+					"description": "Left-edge X coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there (x + width / 2, y) is the middle of its own top edge.",
 					"type": "number"
 				},
 				"y": {
-					"description": "Top-edge Y coordinate of the bounding box.",
+					"description": "Top-edge Y coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there it is the y of the middle of its own top edge.",
 					"type": "number"
 				},
 				"width": {
@@ -1072,7 +1072,7 @@
 					"minimum": 0
 				},
 				"height": {
-					"description": "Bounding-box height in pixels. Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes. Size written when a creation omits it: 120",
+					"description": "Bounding-box height in pixels. Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes. x / y then anchor the shape's own top edge (the side its first line is on), so the height grows from it however the shape is turned or flipped. Size written when a creation omits it: 120",
 					"type": "number",
 					"minimum": 0
 				},
@@ -1160,11 +1160,11 @@
 					"$ref": "#/$defs/MetaDoc"
 				},
 				"x": {
-					"description": "Left-edge X coordinate of the bounding box.",
+					"description": "Left-edge X coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there (x + width / 2, y) is the middle of its own top edge.",
 					"type": "number"
 				},
 				"y": {
-					"description": "Top-edge Y coordinate of the bounding box.",
+					"description": "Top-edge Y coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there it is the y of the middle of its own top edge.",
 					"type": "number"
 				},
 				"width": {
@@ -1173,7 +1173,7 @@
 					"minimum": 0
 				},
 				"height": {
-					"description": "Bounding-box height in pixels. Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes. Size written when a creation omits it: 100",
+					"description": "Bounding-box height in pixels. Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes. x / y then anchor the shape's own top edge (the side its first line is on), so the height grows from it however the shape is turned or flipped. Size written when a creation omits it: 100",
 					"type": "number",
 					"minimum": 0
 				},
@@ -1421,11 +1421,11 @@
 					"$ref": "#/$defs/MetaDoc"
 				},
 				"x": {
-					"description": "Left-edge X coordinate of the bounding box.",
+					"description": "Left-edge X coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there (x + width / 2, y) is the middle of its own top edge.",
 					"type": "number"
 				},
 				"y": {
-					"description": "Top-edge Y coordinate of the bounding box.",
+					"description": "Top-edge Y coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there it is the y of the middle of its own top edge.",
 					"type": "number"
 				},
 				"width": {
@@ -1434,7 +1434,7 @@
 					"minimum": 0
 				},
 				"height": {
-					"description": "Bounding-box height in pixels. Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes. Size written when a creation omits it: 120",
+					"description": "Bounding-box height in pixels. Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes. x / y then anchor the shape's own top edge (the side its first line is on), so the height grows from it however the shape is turned or flipped. Size written when a creation omits it: 120",
 					"type": "number",
 					"minimum": 0
 				},
@@ -1527,11 +1527,11 @@
 					"default": "star"
 				},
 				"x": {
-					"description": "Left-edge X coordinate of the bounding box.",
+					"description": "Left-edge X coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there (x + width / 2, y) is the middle of its own top edge.",
 					"type": "number"
 				},
 				"y": {
-					"description": "Top-edge Y coordinate of the bounding box.",
+					"description": "Top-edge Y coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there it is the y of the middle of its own top edge.",
 					"type": "number"
 				},
 				"width": {
@@ -1610,11 +1610,11 @@
 					}
 				},
 				"x": {
-					"description": "Left-edge X coordinate of the bounding box.",
+					"description": "Left-edge X coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there (x + width / 2, y) is the middle of its own top edge.",
 					"type": "number"
 				},
 				"y": {
-					"description": "Top-edge Y coordinate of the bounding box.",
+					"description": "Top-edge Y coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there it is the y of the middle of its own top edge.",
 					"type": "number"
 				},
 				"width": {
@@ -1623,7 +1623,7 @@
 					"minimum": 0
 				},
 				"height": {
-					"description": "Bounding-box height in pixels. Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes. Size written when a creation omits it: 110",
+					"description": "Bounding-box height in pixels. Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes. x / y then anchor the shape's own top edge (the side its first line is on), so the height grows from it however the shape is turned or flipped. Size written when a creation omits it: 110",
 					"type": "number",
 					"minimum": 0
 				},
@@ -1708,11 +1708,11 @@
 					"$ref": "#/$defs/MetaDoc"
 				},
 				"x": {
-					"description": "Left-edge X coordinate of the bounding box.",
+					"description": "Left-edge X coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there (x + width / 2, y) is the middle of its own top edge.",
 					"type": "number"
 				},
 				"y": {
-					"description": "Top-edge Y coordinate of the bounding box.",
+					"description": "Top-edge Y coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there it is the y of the middle of its own top edge.",
 					"type": "number"
 				},
 				"width": {
@@ -1721,7 +1721,7 @@
 					"minimum": 0
 				},
 				"height": {
-					"description": "Bounding-box height in pixels. Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes. Size written when a creation omits it: 110",
+					"description": "Bounding-box height in pixels. Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes. x / y then anchor the shape's own top edge (the side its first line is on), so the height grows from it however the shape is turned or flipped. Size written when a creation omits it: 110",
 					"type": "number",
 					"minimum": 0
 				},
@@ -1826,11 +1826,11 @@
 					"maximum": 1
 				},
 				"x": {
-					"description": "Left-edge X coordinate of the bounding box.",
+					"description": "Left-edge X coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there (x + width / 2, y) is the middle of its own top edge.",
 					"type": "number"
 				},
 				"y": {
-					"description": "Top-edge Y coordinate of the bounding box.",
+					"description": "Top-edge Y coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there it is the y of the middle of its own top edge.",
 					"type": "number"
 				},
 				"width": {
@@ -1928,11 +1928,11 @@
 					"maximum": 1
 				},
 				"x": {
-					"description": "Left-edge X coordinate of the bounding box.",
+					"description": "Left-edge X coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there (x + width / 2, y) is the middle of its own top edge.",
 					"type": "number"
 				},
 				"y": {
-					"description": "Top-edge Y coordinate of the bounding box.",
+					"description": "Top-edge Y coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there it is the y of the middle of its own top edge.",
 					"type": "number"
 				},
 				"width": {
@@ -2024,11 +2024,11 @@
 					"enum": ["left", "right", "up", "down"]
 				},
 				"x": {
-					"description": "Left-edge X coordinate of the bounding box.",
+					"description": "Left-edge X coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there (x + width / 2, y) is the middle of its own top edge.",
 					"type": "number"
 				},
 				"y": {
-					"description": "Top-edge Y coordinate of the bounding box.",
+					"description": "Top-edge Y coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there it is the y of the middle of its own top edge.",
 					"type": "number"
 				},
 				"width": {
@@ -2644,11 +2644,11 @@
 					"$ref": "#/$defs/MetaDoc"
 				},
 				"x": {
-					"description": "Left-edge X coordinate of the bounding box.",
+					"description": "Left-edge X coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there (x + width / 2, y) is the middle of its own top edge.",
 					"type": "number"
 				},
 				"y": {
-					"description": "Top-edge Y coordinate of the bounding box.",
+					"description": "Top-edge Y coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there it is the y of the middle of its own top edge.",
 					"type": "number"
 				},
 				"width": {
@@ -2657,7 +2657,7 @@
 					"minimum": 0
 				},
 				"height": {
-					"description": "Bounding-box height in pixels. Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes. Size written when a creation omits it: 108",
+					"description": "Bounding-box height in pixels. Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes. x / y then anchor the shape's own top edge (the side its first line is on), so the height grows from it however the shape is turned or flipped. Size written when a creation omits it: 108",
 					"type": "number",
 					"minimum": 0
 				},
@@ -2749,11 +2749,11 @@
 					"$ref": "#/$defs/MetaDoc"
 				},
 				"x": {
-					"description": "Left-edge X coordinate of the bounding box.",
+					"description": "Left-edge X coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there (x + width / 2, y) is the middle of its own top edge.",
 					"type": "number"
 				},
 				"y": {
-					"description": "Top-edge Y coordinate of the bounding box.",
+					"description": "Top-edge Y coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there it is the y of the middle of its own top edge.",
 					"type": "number"
 				},
 				"width": {
@@ -2762,7 +2762,7 @@
 					"minimum": 0
 				},
 				"height": {
-					"description": "Bounding-box height in pixels. Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes. Size written when a creation omits it: 90",
+					"description": "Bounding-box height in pixels. Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes. x / y then anchor the shape's own top edge (the side its first line is on), so the height grows from it however the shape is turned or flipped. Size written when a creation omits it: 90",
 					"type": "number",
 					"minimum": 0
 				},
@@ -3260,11 +3260,11 @@
 					]
 				},
 				"x": {
-					"description": "Left-edge X coordinate of the bounding box.",
+					"description": "Left-edge X coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there (x + width / 2, y) is the middle of its own top edge.",
 					"type": "number"
 				},
 				"y": {
-					"description": "Top-edge Y coordinate of the bounding box.",
+					"description": "Top-edge Y coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there it is the y of the middle of its own top edge.",
 					"type": "number"
 				},
 				"width": {
@@ -3365,11 +3365,11 @@
 					"default": "generic"
 				},
 				"x": {
-					"description": "Left-edge X coordinate of the bounding box.",
+					"description": "Left-edge X coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there (x + width / 2, y) is the middle of its own top edge.",
 					"type": "number"
 				},
 				"y": {
-					"description": "Top-edge Y coordinate of the bounding box.",
+					"description": "Top-edge Y coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there it is the y of the middle of its own top edge.",
 					"type": "number"
 				},
 				"width": {
@@ -3480,11 +3480,11 @@
 					]
 				},
 				"x": {
-					"description": "Left-edge X coordinate of the bounding box.",
+					"description": "Left-edge X coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there (x + width / 2, y) is the middle of its own top edge.",
 					"type": "number"
 				},
 				"y": {
-					"description": "Top-edge Y coordinate of the bounding box.",
+					"description": "Top-edge Y coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there it is the y of the middle of its own top edge.",
 					"type": "number"
 				},
 				"width": {
@@ -3571,11 +3571,11 @@
 					]
 				},
 				"x": {
-					"description": "Left-edge X coordinate of the bounding box.",
+					"description": "Left-edge X coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there (x + width / 2, y) is the middle of its own top edge.",
 					"type": "number"
 				},
 				"y": {
-					"description": "Top-edge Y coordinate of the bounding box.",
+					"description": "Top-edge Y coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there it is the y of the middle of its own top edge.",
 					"type": "number"
 				},
 				"width": {
@@ -3802,11 +3802,11 @@
 					"minimum": 1
 				},
 				"x": {
-					"description": "Left-edge X coordinate of the bounding box.",
+					"description": "Left-edge X coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there (x + width / 2, y) is the middle of its own top edge.",
 					"type": "number"
 				},
 				"y": {
-					"description": "Top-edge Y coordinate of the bounding box.",
+					"description": "Top-edge Y coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there it is the y of the middle of its own top edge.",
 					"type": "number"
 				},
 				"width": {
@@ -3911,11 +3911,11 @@
 					"$ref": "#/$defs/MetaDoc"
 				},
 				"x": {
-					"description": "Left-edge X coordinate of the bounding box.",
+					"description": "Left-edge X coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there (x + width / 2, y) is the middle of its own top edge.",
 					"type": "number"
 				},
 				"y": {
-					"description": "Top-edge Y coordinate of the bounding box.",
+					"description": "Top-edge Y coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there it is the y of the middle of its own top edge.",
 					"type": "number"
 				},
 				"width": {
@@ -3924,7 +3924,7 @@
 					"minimum": 0
 				},
 				"height": {
-					"description": "Bounding-box height in pixels. Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes. Size written when a creation omits it: 150",
+					"description": "Bounding-box height in pixels. Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes. x / y then anchor the shape's own top edge (the side its first line is on), so the height grows from it however the shape is turned or flipped. Size written when a creation omits it: 150",
 					"type": "number",
 					"minimum": 0
 				},
@@ -4848,11 +4848,11 @@
 					"$ref": "#/$defs/MetaDoc"
 				},
 				"x": {
-					"description": "Left-edge X coordinate of the bounding box.",
+					"description": "Left-edge X coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there (x + width / 2, y) is the middle of its own top edge.",
 					"type": "number"
 				},
 				"y": {
-					"description": "Top-edge Y coordinate of the bounding box.",
+					"description": "Top-edge Y coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there it is the y of the middle of its own top edge.",
 					"type": "number"
 				},
 				"width": {
@@ -4861,7 +4861,7 @@
 					"minimum": 0
 				},
 				"height": {
-					"description": "Bounding-box height in pixels. Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes.",
+					"description": "Bounding-box height in pixels. Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes. x / y then anchor the shape's own top edge (the side its first line is on), so the height grows from it however the shape is turned or flipped.",
 					"type": "number",
 					"minimum": 0
 				},
@@ -4941,11 +4941,11 @@
 					"$ref": "#/$defs/MetaDoc"
 				},
 				"x": {
-					"description": "Left-edge X coordinate of the bounding box.",
+					"description": "Left-edge X coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there (x + width / 2, y) is the middle of its own top edge.",
 					"type": "number"
 				},
 				"y": {
-					"description": "Top-edge Y coordinate of the bounding box.",
+					"description": "Top-edge Y coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there it is the y of the middle of its own top edge.",
 					"type": "number"
 				},
 				"width": {
@@ -4954,7 +4954,7 @@
 					"minimum": 0
 				},
 				"height": {
-					"description": "Bounding-box height in pixels. Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes.",
+					"description": "Bounding-box height in pixels. Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes. x / y then anchor the shape's own top edge (the side its first line is on), so the height grows from it however the shape is turned or flipped.",
 					"type": "number",
 					"minimum": 0
 				},
@@ -5037,11 +5037,11 @@
 					"$ref": "#/$defs/MetaDoc"
 				},
 				"x": {
-					"description": "Left-edge X coordinate of the bounding box.",
+					"description": "Left-edge X coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there (x + width / 2, y) is the middle of its own top edge.",
 					"type": "number"
 				},
 				"y": {
-					"description": "Top-edge Y coordinate of the bounding box.",
+					"description": "Top-edge Y coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there it is the y of the middle of its own top edge.",
 					"type": "number"
 				},
 				"width": {

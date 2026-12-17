@@ -1,7 +1,14 @@
 import type { ObjectDoc, TransformDoc, ObjectFeatures } from "@jiscribe/doc";
-import { roundDocEllipse, roundDocRect, collectStyleKeys } from "@jiscribe/doc";
+import {
+	isOwnTopEdgeMovedOffBoxTop,
+	roundDocCoordinate,
+	roundDocEllipse,
+	roundDocRect,
+	collectStyleKeys,
+} from "@jiscribe/doc";
 import type { Ellipse, Frame, Rect } from "@jiscribe/geometry";
 import {
+	calcFrameKeyPoint,
 	convertEllipseToFrame,
 	convertFrameToEllipse,
 	convertFrameToRect,
@@ -85,8 +92,9 @@ export const createFrameMapper = <
 			// (validateGeometryFields), so an absent height cannot reach this line
 			// unless the type genuinely derives one.
 			//
-			// The frame is built at height 0 so the box's top edge lands exactly where
-			// the doc's `y` put it, and the derivation pass grows it from there
+			// The frame is built at height 0, centred on the shape's own top edge
+			// where the doc's `x` / `y` anchor it (see getObjectBounds in
+			// @jiscribe/doc), and the derivation pass grows it from there
 			// (resizeAutoHeightStateToContent).
 			const rect = doc as unknown as Rect;
 			const autoHeight =
@@ -113,18 +121,36 @@ export const createFrameMapper = <
 			// re-introduce a float tail even when the operands are already round
 			// (roundDocNumbers).
 			const frame = state as unknown as Frame;
-			const geometry: Rect | Ellipse = isEllipse
+			let geometry: Rect | Ellipse = isEllipse
 				? roundDocEllipse(convertFrameToEllipse(frame))
 				: roundDocRect(convertFrameToRect(frame));
+			const transformState = features.transform
+				? (state as unknown as TransformState)
+				: null;
 			// The derived height is the text's answer, not the document's, so it goes
-			// back out the way it came in: absent. `y` is unaffected — it was read off
-			// the same frame the height was.
+			// back out the way it came in: absent, with `x` / `y` anchoring the shape's
+			// own top edge (see getObjectBounds in @jiscribe/doc). Unturned and not
+			// flipped vertically, that is the box's top-left already written.
 			if (features.geometry === "rect" && state.autoHeight === true) {
 				delete (geometry as Partial<Rect>).height;
+				if (
+					transformState !== null &&
+					isOwnTopEdgeMovedOffBoxTop(transformState)
+				) {
+					const { rotation, scaleX, scaleY } = transformState;
+					const topCenter = calcFrameKeyPoint(
+						{ ...frame, rotation, scaleX, scaleY },
+						"topCenter",
+					);
+					geometry = {
+						...geometry,
+						x: roundDocCoordinate(topCenter.x - frame.width / 2),
+						y: roundDocCoordinate(topCenter.y),
+					};
+				}
 			}
-			const transform: Partial<TransformDoc> = features.transform
-				? mapTransformStateToDoc(state as unknown as TransformState)
-				: {};
+			const transform: Partial<TransformDoc> =
+				transformState !== null ? mapTransformStateToDoc(transformState) : {};
 			return {
 				...ObjectMapper.toDoc(state),
 				...pick(state as unknown as Record<string, unknown>, passthroughKeys),

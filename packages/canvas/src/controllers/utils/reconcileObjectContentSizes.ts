@@ -143,8 +143,9 @@ const holdsSameContentInputs = (
  * Re-measures the box of every object whose box is derived from its content
  * (those with a registered resizer) and whose text, width or box mode changed,
  * so an edit, a font-size change, a widening drag or a paste lands with a box
- * that matches what is drawn. Each box keeps its top-left corner, which is why
- * growing text never shifts what is already on screen.
+ * that matches what is drawn. Each box keeps the corner or edge its document
+ * stores (a text its drawn top-left, a shape stating no height its own top
+ * edge), which is why growing text never shifts what is already on screen.
  *
  * Deliberately ungated: a stale box clips the text it holds, so there is no
  * transition during which one is acceptable — including the uncommitted frames

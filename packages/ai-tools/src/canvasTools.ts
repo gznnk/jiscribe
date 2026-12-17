@@ -673,7 +673,7 @@ export const createCanvasToolDescriptors = (
 			.boolean()
 			.optional()
 			.describe(
-				`Leave the height out of the document, so the shape is as tall as its text, now and as it is edited. ${AUTO_HEIGHT_TYPES_NOTE}; refused together with height. set_height_mode switches it later.`,
+				`Leave the height out of the document, so the shape is as tall as its text, now and as it is edited. ${AUTO_HEIGHT_TYPES_NOTE}; refused together with height. set_height_mode switches it later. Turned or flipped vertically, the document then stores x / y on the shape's own top edge (the side its first line is on), so a growing text moves its own bottom edge alone.`,
 			),
 		textLayout: z
 			.enum(TextLayouts)
@@ -853,7 +853,7 @@ export const createCanvasToolDescriptors = (
 		[
 			'Switch objects between a stated height ("fixed") and one following their text ("auto": as tall as the wrapped text, now and as it is edited).',
 			`${AUTO_HEIGHT_TYPES_NOTE} take this; any other is refused. All or nothing.`,
-			"The top-left of the box get_object_bounds reports stays where it was, as with resize_objects.",
+			"Each shape's own top edge (the side its first line is on, turned and flipped with it) stays where it was, the height growing or shrinking from there.",
 		].join(" "),
 		{
 			ids: z.array(z.string()).min(1).describe("ids to switch."),
@@ -878,6 +878,7 @@ export const createCanvasToolDescriptors = (
 			"Turn objects to an absolute angle, clockwise degrees about each one's own centre; 0 stands it upright.",
 			"A group turns what it holds about the group's centre, so the objects inside change angle too; a group holding an object of a type this build does not know fails the call.",
 			"Polygons, polylines and connectors do not turn: they are skipped, and the result names them.",
+			"A shape with no height in the document stores x / y on its own top edge, so they change as it turns while its centre stays.",
 		].join(" "),
 		{
 			ids: z.array(z.string()).min(1).describe("ids to turn."),

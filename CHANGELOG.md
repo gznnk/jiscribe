@@ -195,6 +195,23 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Changed
 
+- **A shape that states no `height` and is turned or flipped vertically is
+  anchored by its own top edge.** Its stored `x` / `y` now put the middle of
+  the side its first line of text is on at `(x + width / 2, y)`, rotation and
+  flips applied, so a growing text moves its own bottom edge alone: typing
+  into a rect turned 90° no longer widens it on both sides and slides it down,
+  and one turned 180° or flipped vertically no longer pushes its first line
+  away. A shape that states its height, and one neither turned nor flipped
+  vertically, keeps reading `x` / `y` as its box's top-left before the turn, so
+  its numbers do not change. The canvas (its mapper and the height derivation)
+  and the doc layer (`getObjectBounds`, the frame it is turned in, connector
+  paths, and the ops that turn, scale, resize, create or switch the height mode
+  of such a shape) follow the same rule. `resizeObject(s)` keeps the top-left
+  of the box such a shape, or a group holding one, reports. **An existing
+  document holding a turned or vertically flipped shape with no `height` draws
+  it somewhere else**: where its stored pair now puts its top edge.
+  `@jiscribe/geometry` exports `calcFrameCenterFromTopCenter`, the inverse of
+  the `topCenter` key point.
 - **The doc ops `alignObjects` / `distributeObjects` and the AI tools
   `align_objects` / `distribute_objects` measure each object by the box it
   occupies as drawn**, rotation and flips applied, a group by the union of what
@@ -283,8 +300,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 - **The doc op `setHeightMode` and the AI tool `set_height_mode` keep a rotated
   shape where it is drawn.** Its height was changed about its untransformed
-  corner, so a rect turned 90° and made taller slid sideways; the top-left of
-  the box it reports now stays where it was, as with `resizeObject(s)`.
+  corner, so a rect turned 90° and made taller slid sideways; the shape's own
+  top edge, turned and flipped with it, now stays where it was, as the canvas's
+  Auto Height switch keeps it.
 - **A group's rotated shapes are scaled along their own axes when the group is
   resized by `resizeObject(s)` / `resize_objects`.** Every member took the
   world-axis factors on its own width and height and was scaled about its

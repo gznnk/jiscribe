@@ -1,4 +1,10 @@
-import type { Point, Rect } from "@jiscribe/geometry";
+import {
+	calcFrameCenterFromTopCenter,
+	calcFrameKeyPoint,
+	type Point,
+	type Rect,
+	type TransformedFrame,
+} from "@jiscribe/geometry";
 
 import { DocOperationError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
@@ -11,7 +17,8 @@ import {
 	requireObjects,
 } from "./utils/objectAccess";
 import {
-	holdsTurnedDescendant,
+	holdsDescendantWhere,
+	placeRectObjectCenter,
 	requireObjectBounds,
 	requireObjectOccupiedBounds,
 	requireResizableObject,
@@ -22,6 +29,12 @@ import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import { GroupFeatures } from "../model/objects/primitives/GroupDoc";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
+import { calcObjectTransformedFrame } from "../rules/geometry/calcObjectTransformedFrame";
+import { isOwnTopEdgeMovedOffBoxTop } from "../rules/geometry/isOwnTopEdgeMovedOffBoxTop";
+import {
+	isAnchoredByTopEdge,
+	readObjectHeight,
+} from "../rules/geometry/objectBounds";
 import { isTurnedOffAxis } from "../rules/geometry/objectOccupiedBounds";
 import { readDocTransform } from "../rules/geometry/readDocTransform";
 import { geometryOf } from "../rules/geometry/readGeometryFields";
@@ -197,13 +210,24 @@ type ResizePlan =
 	  };
 
 /**
+ * Whether a shape's resize can move the top-left of the box it reports: when it is
+ * turned off the world axes, or when its stored pair anchors its own top edge
+ * (isAnchoredByTopEdge), the height its text then takes growing the box from there.
+ */
+const shapeMovesReportedTopLeft = (
+	object: ObjectRecord,
+	definitions: DocDefinitions,
+): boolean =>
+	isTurnedOffAxis(object, definitions) ||
+	isAnchoredByTopEdge(object, definitions);
+
+/**
  * Whether a resize can move the top-left of the box `object` reports, which then has to
  * be measured and put back; decided from the object's shape, never from a measured
  * difference, whose float tails and rounding would turn into real moves. A shape can
- * only when turned off the world axes, a group only when something in it is
- * (holdsTurnedDescendant), and a block text, whose stored corner is the one drawn
- * top-left under its transform (calcPointDocDrawnTopLeft), whenever it is turned or
- * flipped at all.
+ * as {@link shapeMovesReportedTopLeft} says, a group when something in it at any depth
+ * can, and a block text, whose stored corner is the one drawn top-left under its
+ * transform (calcPointDocDrawnTopLeft), whenever it is turned or flipped at all.
  */
 const pinsReportedTopLeft = (
 	object: ObjectRecord,
@@ -215,8 +239,12 @@ const pinsReportedTopLeft = (
 		return rotation % 360 !== 0 || scaleX !== 1 || scaleY !== 1;
 	}
 	return geometryOf(object, definitions) === "none"
-		? holdsTurnedDescendant(object, definitions)
-		: isTurnedOffAxis(object, definitions);
+		? holdsDescendantWhere(
+				object,
+				(descendant) => shapeMovesReportedTopLeft(descendant, definitions),
+				definitions,
+			)
+		: shapeMovesReportedTopLeft(object, definitions);
 };
 
 /**
@@ -522,8 +550,9 @@ const requireAutoHeightType = (
  * storing no height have nothing to derive from — and naming another is an error
  * rather than a skip, since the caller asked for a mode the shape cannot be in.
  *
- * The top-left of the box a shape reports (getObjectOccupiedBounds) stays where it
- * was, as in {@link resizeObject}: a shape not turned off the axes keeps its stored corner.
+ * The shape's own top edge stays where it was — the frame's `topCenter` key point,
+ * rotation and flips applied — so the height grows or shrinks from it, as the canvas's
+ * switch does. A shape neither turned nor flipped vertically keeps its stored corner.
  *
  * @param doc - Mutated in place
  * @param ids - Ids to switch; all must exist in the root tree, and repeats are harmless (the second pass writes what the first did)
@@ -554,22 +583,51 @@ export const setHeightMode = (
 		}
 	});
 	for (const { object } of locations) {
-		// A height change grows a shape from its stored corner, which on one turned off
-		// the axes is not a corner of the box it reports.
-		const reportedBounds = pinsReportedTopLeft(object, false, definitions)
-			? requireObjectOccupiedBounds(object, definitions)
+		// Null where the stored corner is the top edge's left end under both readings of
+		// it (getObjectBounds), the switch then having nothing to move.
+		const frame = isTurnedOrFlippedVertically(object, definitions)
+			? calcObjectTransformedFrame(object, definitions)
 			: null;
 		if (params.mode === "auto") {
 			delete object.height;
 		} else {
 			object.height = roundDocSize(params.height);
 		}
-		if (reportedBounds !== null) {
-			restoreReportedTopLeft(
-				object,
-				{ x: reportedBounds.x, y: reportedBounds.y },
-				definitions,
-			);
+		if (frame !== null) {
+			keepTopCenter(object, frame, definitions);
 		}
 	}
+};
+
+/** Whether the doc's own transform moves `object`'s top edge off its box's top (isOwnTopEdgeMovedOffBoxTop). */
+const isTurnedOrFlippedVertically = (
+	object: ObjectRecord,
+	definitions: DocDefinitions,
+): boolean =>
+	definitions.get(object.type)?.features.transform === true &&
+	isOwnTopEdgeMovedOffBoxTop(readDocTransform(object));
+
+/**
+ * Re-place a rect whose height has just changed so its `topCenter` key point is where it
+ * was in `frameBefore`, the box growing along its own downward axis.
+ */
+const keepTopCenter = (
+	object: ObjectRecord,
+	frameBefore: TransformedFrame,
+	definitions: DocDefinitions,
+): void => {
+	const size = {
+		width: frameBefore.width,
+		height: readObjectHeight(object, definitions),
+	};
+	placeRectObjectCenter(
+		object,
+		calcFrameCenterFromTopCenter(
+			calcFrameKeyPoint(frameBefore, "topCenter"),
+			size,
+			frameBefore,
+		),
+		size,
+		definitions,
+	);
 };

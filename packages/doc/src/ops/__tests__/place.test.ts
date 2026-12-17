@@ -1,8 +1,11 @@
-import type { Rect } from "@jiscribe/geometry";
+import type { Point, Rect } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
+import { resolveDocDefinitions } from "../../definitions/resolveDocDefinitions";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
+import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
+import { calcObjectTransformedFrame } from "../../rules/geometry/calcObjectTransformedFrame";
 import { presetDefinitionsWithColumn } from "../../rules/tree/__tests__/support/columnDefinition";
 import { createDocOps } from "../createDocOps";
 import { DocOperationError } from "../errors";
@@ -494,6 +497,15 @@ describe("resizeObjects on a turned object", () => {
 		},
 	);
 
+	/** The centre of the frame `id` is drawn in. */
+	const readFrameCentre = (doc: CanvasDoc, id: string): Point => {
+		const frame = calcObjectTransformedFrame(
+			readObject(doc, id) as ObjectRecord,
+			resolveDocDefinitions(undefined),
+		)!;
+		return { x: frame.cx, y: frame.cy };
+	};
+
 	/**
 	 * Group `g` holding `turned`, a 160x60 rect at (100, 150) turned a quarter (drawn over
 	 * x 150..210, y 100..260), and `plain`, a 100x100 rect at (300, 100): the group reports
@@ -573,19 +585,62 @@ describe("resizeObjects on a turned object", () => {
 		});
 	});
 
-	// Its own height takes a factor of exactly 1 here, which on the corner path would
-	// leave it stating none and re-derive it at the doubled width.
-	it("writes the height of a turned member stating none, its y placed from it", () => {
+	/**
+	 * Adds a small rect at the origin to group `g`, so the top-left the group's resize
+	 * keeps is that rect's rather than the turned member's, and where the member lands
+	 * is the scale's doing alone.
+	 */
+	const pinGroupTopLeftAtOrigin = (doc: CanvasDoc): void => {
+		(doc.root[0] as unknown as { children: unknown[] }).children.push({
+			id: "corner",
+			type: "rect",
+			x: 0,
+			y: 0,
+			width: 10,
+			height: 10,
+		});
+	};
+
+	// Its own height takes a factor of exactly 1 here: the group's height is its own width.
+	it("keeps a turned member stating none when its own height is not scaled, its centre scaled", () => {
 		const doc = groupWithQuarterTurn({ text: "hi" });
 		delete readObject(doc, "turned").height;
+		pinGroupTopLeftAtOrigin(doc);
+		const centreBefore = readFrameCentre(doc, "turned");
+		const groupBefore = docOps.getObjectBounds(doc, "g")!;
+
+		docOps.resizeObject(doc, "g", { height: groupBefore.height * 2 });
+
+		expect(readObject(doc, "turned").height).toBeUndefined();
+		expect(readObject(doc, "turned").width).toBe(320);
+		const centreAfter = readFrameCentre(doc, "turned");
+		expect(centreAfter.x).toBeCloseTo(centreBefore.x, 2);
+		expect(centreAfter.y).toBeCloseTo(
+			groupBefore.y + (centreBefore.y - groupBefore.y) * 2,
+			2,
+		);
+		expectValid(doc);
+	});
+
+	it("writes the height of a turned member stating none once its own height is scaled", () => {
+		const doc = groupWithQuarterTurn({ text: "hi" });
+		delete readObject(doc, "turned").height;
+		pinGroupTopLeftAtOrigin(doc);
 		// Turned a quarter, its own height is the width of the box it reports.
 		const derivedHeight = docOps.getObjectBounds(doc, "turned")!.width;
-		const groupHeight = docOps.getObjectBounds(doc, "g")!.height;
+		const centreBefore = readFrameCentre(doc, "turned");
+		const groupBefore = docOps.getObjectBounds(doc, "g")!;
 
-		docOps.resizeObject(doc, "g", { height: groupHeight * 2 });
+		docOps.resizeObject(doc, "g", { width: groupBefore.width * 2 });
 
-		expect(readObject(doc, "turned").height).toBeCloseTo(derivedHeight, 3);
-		expect(readObject(doc, "turned").width).toBe(320);
+		expect(readObject(doc, "turned").height).toBeCloseTo(derivedHeight * 2, 2);
+		expect(readObject(doc, "turned").width).toBe(160);
+		const centreAfter = readFrameCentre(doc, "turned");
+		expect(centreAfter.x).toBeCloseTo(
+			groupBefore.x + (centreBefore.x - groupBefore.x) * 2,
+			2,
+		);
+		expect(centreAfter.y).toBeCloseTo(centreBefore.y, 2);
 	});
 
 	it("scales a member ellipse turned a quarter along its own axes", () => {
@@ -755,31 +810,29 @@ describe("setHeightMode", () => {
 	it.each([
 		["a fixed height", { mode: "fixed", height: 120 } as const],
 		["the height its text needs", { mode: "auto" } as const],
-	])(
-		"keeps the reported top-left of a turned rect given %s",
-		(_label, params) => {
-			const doc = emptyDoc();
-			doc.root.push({
-				id: "turned",
-				type: "rect",
-				x: 100,
-				y: 150,
-				width: 160,
-				height: 60,
-				rotation: 90,
-				text: "turned",
-			} as unknown as ObjectDoc);
-			const before = docOps.getObjectBounds(doc, "turned");
+	])("keeps the own top edge of a turned rect given %s", (_label, params) => {
+		const doc = emptyDoc();
+		doc.root.push({
+			id: "turned",
+			type: "rect",
+			x: 100,
+			y: 150,
+			width: 160,
+			height: 60,
+			rotation: 90,
+			text: "turned",
+		} as unknown as ObjectDoc);
+		// Turned a quarter, its own top edge is the drawn right side.
+		const before = docOps.getObjectBounds(doc, "turned")!;
 
-			docOps.setHeightMode(doc, ["turned"], params);
+		docOps.setHeightMode(doc, ["turned"], params);
 
-			const after = docOps.getObjectBounds(doc, "turned");
-			expect(after!.x).toBeCloseTo(before!.x, 3);
-			expect(after!.y).toBeCloseTo(before!.y, 3);
-			expect(after!.width).not.toBeCloseTo(before!.width, 3);
-			expectValid(doc);
-		},
-	);
+		const after = docOps.getObjectBounds(doc, "turned")!;
+		expect(after.x + after.width).toBeCloseTo(before.x + before.width, 2);
+		expect(after.y).toBeCloseTo(before.y, 2);
+		expect(after.width).not.toBeCloseTo(before.width, 3);
+		expectValid(doc);
+	});
 
 	it("leaves the stored corner of a rect that is not turned where it was", () => {
 		const doc = twoRects();

@@ -2,6 +2,7 @@ import {
 	calcAffineTransformedPoint,
 	calcBoundingBox,
 	calcFrameCornerPoints,
+	calcFrameKeyPoint,
 	calcOrientedFrameFromPoints,
 	calcRotatedFrameScaleFactors,
 	calcRotatedPoint,
@@ -32,6 +33,7 @@ import { calcObjectTransformedFrame } from "../../rules/geometry/calcObjectTrans
 import { isClosedPoly } from "../../rules/geometry/isClosedPoly";
 import {
 	getObjectBounds,
+	isAnchoredByTopEdge,
 	readObjectHeight,
 } from "../../rules/geometry/objectBounds";
 import {
@@ -198,21 +200,22 @@ export const requireResizableObject = (
 };
 
 /**
- * Whether anything a group's scale reaches, at any depth, is turned off the world axes
- * ({@link isTurnedOffAxis}); false for an object that is not a group.
+ * Whether anything a group's scale reaches, at any depth, answers `isMatch`; false for
+ * an object that is not a group.
  *
  * @param object - Any doc object
- * @param definitions - Type table `features.geometry`, `features.transform` and the children are read from
+ * @param isMatch - Asked of each descendant on its own, nested groups included
+ * @param definitions - Type table `features.geometry` and the children are read from
  */
-export const holdsTurnedDescendant = (
+export const holdsDescendantWhere = (
 	object: ObjectRecord,
+	isMatch: (descendant: ObjectRecord) => boolean,
 	definitions: DocDefinitions,
 ): boolean =>
 	geometryOf(object, definitions) === "none" &&
 	readChildren(object, definitions).some(
 		(child) =>
-			isTurnedOffAxis(child, definitions) ||
-			holdsTurnedDescendant(child, definitions),
+			isMatch(child) || holdsDescendantWhere(child, isMatch, definitions),
 	);
 
 const calcRectCenter = (rect: Rect): Point => ({
@@ -233,6 +236,37 @@ const placePointObjectCenter = (
 	// Rounded as the type's mapper rounds it on save (roundDocNumbers).
 	object.x = roundDocCoordinate(drawnTopLeft.x);
 	object.y = roundDocCoordinate(drawnTopLeft.y);
+};
+
+/**
+ * Rewrite a rect geometry's stored pair so its box of `size` is centred on `center`,
+ * under whichever reading of the pair applies to the object as it now stands (see
+ * getObjectBounds): call it once the fields deciding that — `height`, `rotation`,
+ * `flipY` — are written. Anchored by its top edge, the object keeps the box's
+ * `topCenter` key point, so a derived height differing from `size.height` grows the
+ * box away from that edge.
+ */
+export const placeRectObjectCenter = (
+	object: ObjectRecord,
+	center: Point,
+	size: Dimensions,
+	definitions: DocDefinitions,
+): void => {
+	const storedPair = isAnchoredByTopEdge(object, definitions)
+		? calcFrameKeyPoint(
+				{
+					cx: center.x,
+					cy: center.y,
+					width: size.width,
+					height: size.height,
+					...readDocTransform(object),
+				},
+				"topCenter",
+			)
+		: { x: center.x, y: center.y - size.height / 2 };
+	// Rounded as the type's mapper rounds it on save (roundDocNumbers).
+	object.x = roundDocCoordinate(storedPair.x - size.width / 2);
+	object.y = roundDocCoordinate(storedPair.y);
 };
 
 /**
@@ -326,6 +360,16 @@ export const scaleObject = (
 		roundDocPoint(scalePoint(point));
 	switch (geometryOf(object, definitions)) {
 		case "rect": {
+			if (isAnchoredByTopEdge(object, definitions)) {
+				scaleTopEdgeAnchoredRect(
+					object,
+					scalePoint,
+					scaleX,
+					scaleY,
+					definitions,
+				);
+				break;
+			}
 			const topLeft = scaleDocPoint({
 				x: readNumber(object.x),
 				y: readNumber(object.y),
@@ -393,6 +437,36 @@ export const scaleObject = (
 	}
 };
 
+/**
+ * The rect case of {@link scaleObject} for a shape whose stored pair anchors its own top
+ * edge ({@link isAnchoredByTopEdge}), which is not its box's corner: the box is scaled
+ * as any other, then the pair is written back under the rule the shape is left under.
+ * One that keeps stating no height keeps the top edge of the box scaled at the height
+ * it was drawn at, the height re-derived at the new width moving its bottom edge alone.
+ */
+const scaleTopEdgeAnchoredRect = (
+	object: ObjectRecord,
+	scalePoint: (point: Point) => Point,
+	scaleX: number,
+	scaleY: number,
+	definitions: DocDefinitions,
+): void => {
+	const bounds = requireObjectBounds(object, definitions);
+	const width = roundDocSize(bounds.width * scaleX);
+	const height =
+		scaleY === 1 ? bounds.height : roundDocSize(bounds.height * scaleY);
+	object.width = width;
+	if (scaleY !== 1) {
+		object.height = height;
+	}
+	placeRectObjectCenter(
+		object,
+		scalePoint(calcRectCenter(bounds)),
+		{ width, height },
+		definitions,
+	);
+};
+
 /** `point` scaled about `origin` by the two factors, unrounded. */
 const scalePointAbout = (
 	point: Point,
@@ -450,18 +524,32 @@ const scaleGroupMember = (
 	}
 	const width = readNumber(member.width);
 	const height = readObjectHeight(member, definitions);
+	const isAnchored = isAnchoredByTopEdge(member, definitions);
 	const center = scalePointAbout(
-		{
-			x: readNumber(member.x) + width / 2,
-			y: readNumber(member.y) + height / 2,
-		},
+		isAnchored
+			? calcRectCenter(requireObjectBounds(member, definitions))
+			: {
+					x: readNumber(member.x) + width / 2,
+					y: readNumber(member.y) + height / 2,
+				},
 		origin,
 		scaleX,
 		scaleY,
 	);
 	const newWidth = roundDocSize(width * widthFactor);
-	// Written even for a shape stating no height: `y` is placed from it, so a height
-	// re-derived at the new width would move the centre the turn pivots on.
+	// A shape stating no height keeps stating none unless its own height is scaled, as
+	// the canvas drops auto height only on the axis a resize writes
+	// (dropAutoHeightOnResize).
+	if (isAnchored && heightFactor === 1) {
+		member.width = newWidth;
+		placeRectObjectCenter(
+			member,
+			center,
+			{ width: newWidth, height },
+			definitions,
+		);
+		return;
+	}
 	const newHeight = roundDocSize(height * heightFactor);
 	member.x = roundDocCoordinate(center.x - newWidth / 2);
 	member.y = roundDocCoordinate(center.y - newHeight / 2);
@@ -577,10 +665,17 @@ const rotateGroupMembers = (
 		}
 		const { frame, geometry } = turn;
 		const newCentre = orbit({ x: frame.cx, y: frame.cy });
+		const wasAnchored = isAnchoredByTopEdge(member, definitions);
 		turnOwnAngle(member);
 		if (geometry === "point") {
 			// Placed after the angle changes: the stored corner is the one drawn under it.
 			placePointObjectCenter(member, newCentre, frame);
+			continue;
+		}
+		if (wasAnchored || isAnchoredByTopEdge(member, definitions)) {
+			// Likewise: the stored pair of a shape anchored by its top edge is read under
+			// its angle.
+			placeRectObjectCenter(member, newCentre, frame, definitions);
 			continue;
 		}
 		translateObject(
@@ -628,9 +723,10 @@ const rotateGroup = (
 /**
  * Turn an object to an angle about its own centre, mutating it in place. A
  * `geometry: "point"` doc stores the corner its transform draws on top-left (see
- * GeometryType), so its `x`/`y` are rewritten for the centre to stay; every other
- * geometry stores its box before the transform, which the angle does not move. A group
- * turns its members with it ({@link rotateGroup}).
+ * GeometryType), and a rect storing no height its own top edge (see getObjectBounds),
+ * so their `x`/`y` are rewritten for the centre to stay; every other geometry stores
+ * its box before the transform, which the angle does not move. A group turns its
+ * members with it ({@link rotateGroup}).
  *
  * @param object - Mutated in place, and so are a group's members
  * @param rotation - Degrees within [0, 360), as requireRotationDegrees returns; 0 removes the property
@@ -646,10 +742,14 @@ export const rotateObject = (
 		rotateGroup(object, rotation, definitions);
 		return true;
 	}
-	// Measured before the angle changes: the stored corner is only read back to the
+	// Measured before the angle changes: the stored pair is only read back to the
 	// centre under the transform it was written with.
+	const geometry = geometryOf(object, definitions);
 	const pointBounds =
-		geometryOf(object, definitions) === "point"
+		geometry === "point" ? getObjectBounds(object, definitions) : null;
+	const wasAnchored = isAnchoredByTopEdge(object, definitions);
+	const rectBounds =
+		geometry === "rect" && object.height === undefined
 			? getObjectBounds(object, definitions)
 			: null;
 	if (!applyRotation(object, rotation, definitions.get(object.type))) {
@@ -657,6 +757,17 @@ export const rotateObject = (
 	}
 	if (pointBounds !== null) {
 		placePointObjectCenter(object, calcRectCenter(pointBounds), pointBounds);
+	}
+	if (
+		rectBounds !== null &&
+		(wasAnchored || isAnchoredByTopEdge(object, definitions))
+	) {
+		placeRectObjectCenter(
+			object,
+			calcRectCenter(rectBounds),
+			rectBounds,
+			definitions,
+		);
 	}
 	return true;
 };
