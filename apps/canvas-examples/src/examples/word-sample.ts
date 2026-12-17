@@ -68,6 +68,40 @@ const link = (
 	...extra,
 });
 
+/** An AWS Architecture Icon, its label hanging under it. */
+const aws = (id: string, x: number, y: number, icon: string, text: string) => ({
+	id,
+	type: "awsIcon",
+	x,
+	y,
+	width: 64,
+	height: 64,
+	icon,
+	text,
+});
+
+/** An AWS boundary frame (VPC, subnet, …); it surrounds by geometry alone. */
+const awsGroup = (
+	id: string,
+	kind: string,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	text: string,
+) => ({ id, type: "awsGroup", kind, x, y, width: w, height: h, text });
+
+/** A connector leaving / reaching an edge at a point other than its middle. */
+const at = (id: string, side: string, t: number) => ({
+	owner: { id },
+	anchor: { kind: "edge", side, t },
+});
+
+/** A connector's label, lifted off its line. */
+const caption = (text: string, position?: number) => ({
+	label: { text, fontSize: 12, offset: -10, ...(position ? { position } : {}) },
+});
+
 const HEAD = (text: string) => ({ text, fill: "#e8edf4", fontWeight: "bold" });
 const ROW_H = 36;
 
@@ -179,6 +213,157 @@ export const createSampleDoc = (): CanvasDoc => {
 			],
 		},
 		p("cap-arch", "システム構成（破線は既存システム）", "figCaption"),
+		p(
+			"p2-aws",
+			"本番環境は AWS の東京リージョン上に構築する。アプリケーションは 2 つのアベイラビリティゾーンに分けた ECS（Fargate）で動かし、データベースは Aurora の主系・待機系とする。会計システムへの連携はキューを介して非同期に行う。",
+		),
+		{
+			id: "fig-aws",
+			type: "figure",
+			x: 0,
+			y: 0,
+			width: 720,
+			height: 400,
+			children: [
+				// Frames first, so the icons are drawn over them.
+				awsGroup(
+					"w-cloud",
+					"aws-cloud",
+					140,
+					10,
+					1450,
+					860,
+					"AWS クラウド（東京リージョン）",
+				),
+				awsGroup("w-vpc", "vpc", 390, 50, 800, 800, "VPC（10.0.0.0/16）"),
+				awsGroup(
+					"w-az-a",
+					"availability-zone",
+					420,
+					110,
+					750,
+					340,
+					"アベイラビリティゾーン a",
+				),
+				awsGroup(
+					"w-az-c",
+					"availability-zone",
+					420,
+					480,
+					750,
+					350,
+					"アベイラビリティゾーン c",
+				),
+				awsGroup("w-pub-a", "public-subnet", 440, 155, 170, 280, "パブリック"),
+				awsGroup(
+					"w-pri-a",
+					"private-subnet",
+					650,
+					155,
+					240,
+					280,
+					"AP サブネット",
+				),
+				awsGroup(
+					"w-db-a",
+					"private-subnet",
+					910,
+					155,
+					240,
+					280,
+					"DB サブネット",
+				),
+				awsGroup("w-pub-c", "public-subnet", 440, 525, 170, 290, "パブリック"),
+				awsGroup(
+					"w-pri-c",
+					"private-subnet",
+					650,
+					525,
+					240,
+					290,
+					"AP サブネット",
+				),
+				awsGroup(
+					"w-db-c",
+					"private-subnet",
+					910,
+					525,
+					240,
+					290,
+					"DB サブネット",
+				),
+				awsGroup("w-ops", "generic", 1230, 470, 340, 380, "運用・監視"),
+				awsGroup(
+					"w-dc",
+					"corporate-data-center",
+					1620,
+					20,
+					200,
+					320,
+					"社内データセンター",
+				),
+
+				aws("w-user", 40, 200, "general/users", "利用者"),
+				aws("w-r53", 240, 70, "service/amazon-route-53", "Route 53"),
+				aws("w-cf", 240, 200, "service/amazon-cloudfront", "CloudFront"),
+				aws("w-waf", 240, 330, "service/aws-waf", "WAF"),
+				aws(
+					"w-s3web",
+					300,
+					480,
+					"service/amazon-simple-storage-service",
+					"S3（静的）",
+				),
+				aws("w-igw", 358, 200, "resource/amazon-vpc/internet-gateway", "IGW"),
+				aws(
+					"w-alb",
+					508,
+					200,
+					"resource/elastic-load-balancing/application-load-balancer",
+					"ALB",
+				),
+				aws(
+					"w-nat-a",
+					508,
+					330,
+					"resource/amazon-vpc/nat-gateway",
+					"NAT Gateway",
+				),
+				aws(
+					"w-nat-c",
+					508,
+					620,
+					"resource/amazon-vpc/nat-gateway",
+					"NAT Gateway",
+				),
+				aws("w-ap1", 790, 200, "service/aws-fargate", "AP #1（ECS）"),
+				aws("w-cache", 810, 690, "service/amazon-elasticache", "ElastiCache"),
+				aws("w-ap2", 760, 560, "service/aws-fargate", "AP #2（ECS）"),
+				aws("w-db1", 1000, 330, "service/amazon-aurora", "Aurora（主系）"),
+				aws("w-db2", 1060, 560, "service/amazon-aurora", "Aurora（待機系）"),
+				aws("w-sqs", 1250, 184, "service/amazon-simple-queue-service", "SQS"),
+				aws("w-lambda", 1420, 184, "service/aws-lambda", "Lambda"),
+				aws("w-acct", 1690, 184, "general/server", "会計システム"),
+				aws("w-stock", 1690, 70, "general/server", "在庫システム"),
+				aws("w-cw", 1270, 710, "service/amazon-cloudwatch", "CloudWatch"),
+				aws(
+					"w-sm",
+					1440,
+					710,
+					"service/aws-secrets-manager",
+					"Secrets Manager",
+				),
+				aws(
+					"w-s3bk",
+					1270,
+					560,
+					"service/amazon-simple-storage-service",
+					"S3（バックアップ）",
+				),
+				aws("w-backup", 1440, 560, "service/aws-backup", "AWS Backup"),
+			],
+		},
+		p("cap-aws", "AWS 上の本番環境の構成", "figCaption"),
 
 		p("h3", "業務フロー", "h1"),
 		p(
@@ -451,6 +636,69 @@ export const createSampleDoc = (): CanvasDoc => {
 			link("c-a6", "a-db", "bottom", "a-db2", "top"),
 			link("c-a7", "a-ap1", "top", "a-stock", "left"),
 			link("c-a8", "a-db", "right", "a-acct", "left"),
+			{
+				...link("c-w1", "w-user", "right", "w-cf", "left"),
+				...caption("HTTPS", 0.8),
+			},
+			{
+				...link("c-w2", "w-user", "right", "w-r53", "left"),
+				source: at("w-user", "right", 0.25),
+				strokeDashType: "dashed",
+				...caption("名前解決", 0.75),
+			},
+			link("c-w3", "w-cf", "right", "w-igw", "left"),
+			link("c-w4", "w-igw", "right", "w-alb", "left"),
+			link("c-w5", "w-alb", "right", "w-ap1", "left"),
+			{
+				...link("c-w6", "w-alb", "right", "w-ap2", "left"),
+				source: at("w-alb", "right", 0.8),
+			},
+			{
+				...link("c-w7", "w-ap1", "right", "w-db1", "left"),
+				source: at("w-ap1", "right", 0.8),
+				...caption("SQL", 0.85),
+			},
+			{
+				...link("c-w8", "w-ap2", "right", "w-cache", "top"),
+				source: at("w-ap2", "right", 0.8),
+			},
+			{
+				...link("c-w9", "w-ap2", "right", "w-db2", "left"),
+				...caption("SQL（参照）"),
+			},
+			{
+				...link("c-w10", "w-db1", "right", "w-db2", "top"),
+				strokeDashType: "dashed",
+				label: {
+					text: "レプリケーション",
+					fontSize: 12,
+					offset: 58,
+					position: 0.6,
+				},
+			},
+			{
+				...link("c-w11", "w-ap1", "right", "w-sqs", "left"),
+				source: at("w-ap1", "right", 0.25),
+				...caption("出荷完了"),
+			},
+			link("c-w12", "w-sqs", "right", "w-lambda", "left"),
+			{
+				...link("c-w13", "w-lambda", "right", "w-acct", "left"),
+				...caption("CSV（日次 22:00）", 0.3),
+			},
+			{
+				...link("c-w14", "w-ap1", "top", "w-stock", "left"),
+				...caption("REST（在庫照会・引当）", 0.6),
+			},
+			{
+				...link("c-w15", "w-db2", "right", "w-s3bk", "left"),
+				strokeDashType: "dashed",
+				...caption("スナップショット"),
+			},
+			{
+				...link("c-w16", "w-cf", "right", "w-s3web", "top"),
+				source: at("w-cf", "right", 0.85),
+			},
 			link("c-f1", "f-order", "right", "f-credit", "left"),
 			link("c-f2", "f-credit", "right", "f-stock", "left"),
 			link("c-f3", "f-stock", "right", "f-ship", "left"),

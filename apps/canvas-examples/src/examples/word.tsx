@@ -11,6 +11,7 @@ import {
 	WordToolbarContent,
 } from "@jiscribe/canvas";
 import type { CanvasDoc, CanvasHandle } from "@jiscribe/canvas";
+import { awsShapesPlugin } from "@jiscribe/plugin-aws-shapes";
 import { tablePlugin } from "@jiscribe/plugin-table-shape";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -1223,7 +1224,7 @@ export function WordExample() {
 						stencilBar={stencilBar}
 						initialConfig={{
 							viewport: { minX: -200, minY: -48, zoom: 1 },
-							plugins: [tablePlugin],
+							plugins: [tablePlugin, awsShapesPlugin],
 						}}
 						onCommit={(next) => {
 							save(next);
@@ -1285,7 +1286,7 @@ export function WordExample() {
 									minY: 0,
 									zoom: 1,
 								},
-								plugins: [tablePlugin],
+								plugins: [tablePlugin, awsShapesPlugin],
 							}}
 							onCommit={saveInline}
 							resolveImage={resolveDataUrlImage}
@@ -1371,7 +1372,7 @@ export function WordExample() {
 							toolbar={figureToolbar}
 							initialConfig={{
 								viewport: initialFigureCamera(figure),
-								plugins: [tablePlugin],
+								plugins: [tablePlugin, awsShapesPlugin],
 							}}
 							onCommit={saveFigure}
 							resolveImage={resolveDataUrlImage}
