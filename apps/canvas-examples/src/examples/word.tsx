@@ -1373,12 +1373,6 @@ export function WordExample() {
 							toolbar={figureToolbar}
 							initialConfig={{
 								viewport: initialFigureCamera(figure),
-								// The full canvas opens with its tools out: shape library and properties.
-								sidebars: {
-									isExpanded: true,
-									left: { isOpen: true },
-									right: { isOpen: true },
-								},
 								plugins: [tablePlugin, awsShapesPlugin, flowchartPlugin],
 							}}
 							onCommit={saveFigure}
