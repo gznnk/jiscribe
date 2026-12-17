@@ -886,6 +886,8 @@ export const applyWordOp = (
 			return bump({
 				...state,
 				objects,
+				// A pick from a dropdown of the text menu (WordTextMenu) closes it.
+				objectMenuOpenId: null,
 				mode: { kind: "textEdit", draft: { ...draft, text: styled } },
 			} as CanvasControllerState);
 		}

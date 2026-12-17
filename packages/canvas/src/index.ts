@@ -320,3 +320,6 @@ export type {
 	Stencil,
 	StencilIconProps,
 } from "./controllers/ui/objects/Stencil";
+
+// PROTOTYPE (word mode): the page's tools for a `slot` item of the toolbar.
+export { WordToolbarContent } from "./controllers/word/ui/WordToolbarContent";

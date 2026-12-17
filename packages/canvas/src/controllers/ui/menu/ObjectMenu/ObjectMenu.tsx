@@ -1,5 +1,6 @@
 import React, { memo, useCallback, useRef, useState } from "react";
 
+import { WordTextMenu } from "../../../word/ui/WordTextMenu";
 import { isWordWritingSelection } from "../../../word/wordMode";
 import { SelectionStyleReaderContext } from "../SelectionStyleReaderContext";
 import { useMenuSections } from "./hooks/useMenuSections";
@@ -215,11 +216,19 @@ const ObjectMenuComponent: React.FC<ObjectMenuProps> = ({
 		: [];
 	const allSections = [...objectSections, ...systemSections];
 
+	// PROTOTYPE (word mode): a paragraph of the page gets the document's own
+	// text menu instead, anchored to the selected range rather than the box.
 	if (
-		!shouldRender ||
-		allSections.length === 0 ||
 		isWordWritingSelection(canvasState.selection.objectIds, canvasState.objects)
 	) {
+		return (
+			<SelectionStyleReaderContext.Provider value={readStyle}>
+				<WordTextMenu canvasState={canvasState} />
+			</SelectionStyleReaderContext.Provider>
+		);
+	}
+
+	if (!shouldRender || allSections.length === 0) {
 		return null;
 	}
 

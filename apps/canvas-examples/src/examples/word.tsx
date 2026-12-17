@@ -2,13 +2,12 @@
 // a page: between Word and Markdown. Paragraphs have kinds instead of free
 // formatting; figures and tables are real canvas objects. Throwaway code to judge
 // which features are worth building properly.
-import { Canvas, lightCanvasTheme } from "@jiscribe/canvas";
+import { Canvas, lightCanvasTheme, WordToolbarContent } from "@jiscribe/canvas";
 import type { CanvasDoc } from "@jiscribe/canvas";
 import { tablePlugin } from "@jiscribe/plugin-table-shape";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-
-import { WordHeader } from "./word-ribbon";
+import { WordHeader } from "./word-header";
 import { createSampleDoc, SAMPLE_DOC_NAME } from "./word-sample";
 
 const STORAGE_KEY = "jiscribe-word-hybrid-doc";
@@ -579,7 +578,29 @@ export function WordExample() {
 	}, []);
 
 	const stencilBar = useMemo(() => ({ show: figureActive }), [figureActive]);
-	const toolbar = useMemo(() => ({ show: false }), []);
+	// The canvas's own toolbar, holding only the page's tools: it floats as the
+	// canvas's start pill, where the shape tools sit on an ordinary canvas.
+	const toolbar = useMemo(
+		() => ({
+			sections: [
+				{
+					id: "word",
+					items: [
+						{
+							type: "slot" as const,
+							id: "word",
+							node: (
+								<WordToolbarContent
+									onInsertImage={() => fileInput.current?.click()}
+								/>
+							),
+						},
+					],
+				},
+			],
+		}),
+		[],
+	);
 
 	return (
 		<div
@@ -600,7 +621,6 @@ export function WordExample() {
 				onNew={() => replaceDoc(createBlankDoc(), "無題の文書")}
 				onReset={() => replaceDoc(createSampleDoc(), SAMPLE_DOC_NAME)}
 				onDownload={download}
-				onInsertImage={() => fileInput.current?.click()}
 				onFigureActiveChange={setFigureActive}
 			/>
 			<input
