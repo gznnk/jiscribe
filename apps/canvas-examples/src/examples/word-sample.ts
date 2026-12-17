@@ -102,6 +102,96 @@ const caption = (text: string, position?: number) => ({
 	label: { text, fontSize: 12, offset: -10, ...(position ? { position } : {}) },
 });
 
+/** Shape and line colours of the drawn figures, by role, the same role the same colour in every figure. */
+const INK = "#3d4754";
+const LINE = "#5f6b7a";
+const ROLE = {
+	/** People, and where a flow starts and ends. */
+	actor: { fill: "#f1f3f5", stroke: "#6b7684" },
+	/** This system: its servers, its processing steps, its states. */
+	system: { fill: "#e8f1fb", stroke: "#4a7fb5" },
+	/** Stored data. */
+	data: { fill: "#e9f5ec", stroke: "#4f8a5b" },
+	/** Existing systems, and the exceptions a flow takes (hold, cancel). */
+	external: { fill: "#fdf4e4", stroke: "#b8862f" },
+} as const;
+
+/** One shape of a figure in its role's colours; rect geometry (x/y/width/height). */
+const node = (
+	id: string,
+	type: string,
+	role: keyof typeof ROLE,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	text: string,
+	extra: Record<string, unknown> = {},
+) => ({
+	id,
+	type,
+	x,
+	y,
+	width: w,
+	height: h,
+	text,
+	...ROLE[role],
+	strokeWidth: 1.5,
+	fontColor: INK,
+	fontSize: 14,
+	...(type === "rect" ? { rx: 6 } : {}),
+	...extra,
+});
+
+/** A state diagram's start / end mark: a dot, or a dot in a ring. */
+const mark = (id: string, cx: number, cy: number, r: number, ring = false) => ({
+	id,
+	type: "ellipse",
+	cx,
+	cy,
+	rx: r,
+	ry: r,
+	text: "",
+	fill: ring ? "#ffffff" : INK,
+	stroke: INK,
+	strokeWidth: 1.5,
+});
+
+/** A connector of the drawn figures: thin, grey, right-angled; its label lifted off the line. */
+const flowLink = (
+	id: string,
+	from: string,
+	fromSide: string,
+	to: string,
+	toSide: string,
+	options: {
+		label?: string;
+		position?: number;
+		offset?: number;
+		fromT?: number;
+		toT?: number;
+		dashed?: boolean;
+	} = {},
+) => ({
+	...link(id, from, fromSide, to, toSide),
+	source: at(from, fromSide, options.fromT ?? 0.5),
+	target: at(to, toSide, options.toT ?? 0.5),
+	stroke: LINE,
+	strokeWidth: 1.25,
+	...(options.dashed ? { strokeDashType: "dashed" } : {}),
+	...(options.label
+		? {
+				label: {
+					text: options.label,
+					fontSize: 12,
+					fontColor: INK,
+					offset: options.offset ?? -10,
+					...(options.position ? { position: options.position } : {}),
+				},
+			}
+		: {}),
+});
+
 const HEAD = (text: string) => ({ text, fill: "#e8edf4", fontWeight: "bold" });
 const ROW_H = 36;
 
@@ -182,32 +272,16 @@ export const createSampleDoc = (): CanvasDoc => {
 			width: 720,
 			height: 300,
 			children: [
-				box("a-user", 20, 120, 110, 54, "利用者\n（ブラウザ）"),
-				box("a-lb", 170, 120, 110, 54, "ロード\nバランサ"),
-				box("a-ap1", 330, 60, 120, 54, "AP サーバ #1"),
-				box("a-ap2", 330, 180, 120, 54, "AP サーバ #2"),
-				{
-					id: "a-db",
-					type: "ellipse",
-					cx: 565,
-					cy: 147,
-					rx: 55,
-					ry: 37,
-					text: "DB\n（主系）",
-				},
-				{
-					id: "a-db2",
-					type: "ellipse",
-					cx: 565,
-					cy: 248,
-					rx: 60,
-					ry: 34,
-					text: "DB\n（待機系）",
-				},
-				box("a-stock", 500, 14, 130, 50, "在庫システム", {
+				node("a-user", "rect", "actor", 0, 120, 100, 54, "利用者\n（ブラウザ）"),
+				node("a-lb", "rect", "system", 150, 120, 100, 54, "ロード\nバランサ"),
+				node("a-ap1", "rect", "system", 300, 60, 120, 54, "AP サーバ #1"),
+				node("a-ap2", "rect", "system", 300, 180, 120, 54, "AP サーバ #2"),
+				node("a-db", "db", "data", 480, 52, 100, 70, "DB\n（主系）"),
+				node("a-db2", "db", "data", 480, 180, 100, 70, "DB\n（待機系）"),
+				node("a-stock", "rect", "external", 620, 0, 100, 54, "在庫\nシステム", {
 					strokeDashType: "dashed",
 				}),
-				box("a-acct", 636, 120, 80, 54, "会計\nシステム", {
+				node("a-acct", "rect", "external", 620, 60, 100, 54, "会計\nシステム", {
 					strokeDashType: "dashed",
 				}),
 			],
@@ -378,12 +452,12 @@ export const createSampleDoc = (): CanvasDoc => {
 			width: 720,
 			height: 250,
 			children: [
-				box("f-order", 10, 40, 110, 50, "受注登録"),
-				box("f-credit", 160, 40, 120, 50, "与信チェック"),
-				box("f-stock", 320, 40, 110, 50, "在庫引当"),
-				box("f-ship", 470, 40, 110, 50, "出荷指示"),
-				box("f-done", 610, 40, 100, 50, "出荷完了"),
-				box("f-hold", 140, 160, 160, 60, "保留\n（部長承認待ち）"),
+				node("f-order", "rect", "system", 20, 30, 100, 52, "受注登録"),
+				node("f-credit", "diamond", "system", 156, 18, 124, 76, "与信 OK？"),
+				node("f-stock", "rect", "system", 316, 30, 100, 52, "在庫引当"),
+				node("f-ship", "rect", "system", 452, 30, 100, 52, "出荷指示"),
+				node("f-done", "stadium", "actor", 588, 30, 100, 52, "出荷完了"),
+				node("f-hold", "rect", "external", 143, 150, 150, 56, "保留\n（部長承認待ち）"),
 			],
 		},
 		p("cap-flow", "受注から出荷までの業務フロー", "figCaption"),
@@ -440,60 +514,17 @@ export const createSampleDoc = (): CanvasDoc => {
 			width: 720,
 			height: 230,
 			children: [
-				{
-					id: "s-reg",
-					type: "ellipse",
-					cx: 75,
-					cy: 60,
-					rx: 60,
-					ry: 28,
-					text: "登録",
-				},
-				{
-					id: "s-wait",
-					type: "ellipse",
-					cx: 265,
-					cy: 60,
-					rx: 60,
-					ry: 28,
-					text: "引当待ち",
-				},
-				{
-					id: "s-alloc",
-					type: "ellipse",
-					cx: 455,
-					cy: 60,
-					rx: 60,
-					ry: 28,
-					text: "引当済",
-				},
-				{
-					id: "s-ship",
-					type: "ellipse",
-					cx: 645,
-					cy: 60,
-					rx: 60,
-					ry: 28,
-					text: "出荷済",
-				},
-				{
-					id: "s-hold",
-					type: "ellipse",
-					cx: 75,
-					cy: 180,
-					rx: 60,
-					ry: 28,
-					text: "保留",
-				},
-				{
-					id: "s-cancel",
-					type: "ellipse",
-					cx: 455,
-					cy: 180,
-					rx: 60,
-					ry: 28,
-					text: "取消",
-				},
+				mark("s-start", 10, 42, 10),
+				node("s-reg", "rect", "system", 60, 20, 96, 44, "登録", { rx: 14 }),
+				node("s-wait", "rect", "system", 216, 20, 96, 44, "引当待ち", { rx: 14 }),
+				node("s-alloc", "rect", "system", 372, 20, 96, 44, "引当済", { rx: 14 }),
+				node("s-ship", "rect", "system", 528, 20, 96, 44, "出荷済", { rx: 14 }),
+				mark("s-end", 676, 42, 12, true),
+				mark("s-end-dot", 676, 42, 6),
+				node("s-hold", "rect", "external", 60, 130, 96, 44, "保留", { rx: 14 }),
+				node("s-cancel", "rect", "external", 372, 130, 96, 44, "取消", { rx: 14 }),
+				mark("s-end2", 532, 152, 12, true),
+				mark("s-end2-dot", 532, 152, 6),
 			],
 		},
 		p("cap-state", "受注の状態遷移", "figCaption"),
@@ -628,102 +659,65 @@ export const createSampleDoc = (): CanvasDoc => {
 				fill: "#ffffff",
 				children,
 			},
-			link("c-a1", "a-user", "right", "a-lb", "left"),
-			link("c-a2", "a-lb", "right", "a-ap1", "left"),
-			link("c-a3", "a-lb", "right", "a-ap2", "left"),
-			link("c-a4", "a-ap1", "right", "a-db", "left"),
-			link("c-a5", "a-ap2", "right", "a-db", "left"),
-			link("c-a6", "a-db", "bottom", "a-db2", "top"),
-			link("c-a7", "a-ap1", "top", "a-stock", "left"),
-			link("c-a8", "a-db", "right", "a-acct", "left"),
-			{
-				...link("c-w1", "w-user", "right", "w-cf", "left"),
-				...caption("HTTPS", 0.8),
-			},
-			{
-				...link("c-w2", "w-user", "right", "w-r53", "left"),
-				source: at("w-user", "right", 0.25),
-				strokeDashType: "dashed",
-				...caption("名前解決", 0.75),
-			},
-			link("c-w3", "w-cf", "right", "w-igw", "left"),
-			link("c-w4", "w-igw", "right", "w-alb", "left"),
-			link("c-w5", "w-alb", "right", "w-ap1", "left"),
-			{
-				...link("c-w6", "w-alb", "right", "w-ap2", "left"),
-				source: at("w-alb", "right", 0.8),
-			},
-			{
-				...link("c-w7", "w-ap1", "right", "w-db1", "left"),
-				source: at("w-ap1", "right", 0.8),
-				...caption("SQL", 0.85),
-			},
-			{
-				...link("c-w8", "w-ap2", "right", "w-cache", "top"),
-				source: at("w-ap2", "right", 0.8),
-			},
-			{
-				...link("c-w9", "w-ap2", "right", "w-db2", "left"),
-				...caption("SQL（参照）"),
-			},
-			{
-				...link("c-w10", "w-db1", "right", "w-db2", "top"),
-				strokeDashType: "dashed",
-				label: {
-					text: "レプリケーション",
-					fontSize: 12,
-					offset: 58,
-					position: 0.6,
-				},
-			},
-			{
-				...link("c-w11", "w-ap1", "right", "w-sqs", "left"),
-				source: at("w-ap1", "right", 0.25),
-				...caption("出荷完了"),
-			},
-			link("c-w12", "w-sqs", "right", "w-lambda", "left"),
-			{
-				...link("c-w13", "w-lambda", "right", "w-acct", "left"),
-				...caption("CSV（日次 22:00）", 0.3),
-			},
-			{
-				...link("c-w14", "w-ap1", "top", "w-stock", "left"),
-				...caption("REST（在庫照会・引当）", 0.6),
-			},
-			{
-				...link("c-w15", "w-db2", "right", "w-s3bk", "left"),
-				strokeDashType: "dashed",
-				...caption("スナップショット"),
-			},
-			{
-				...link("c-w16", "w-cf", "right", "w-s3web", "top"),
-				source: at("w-cf", "right", 0.85),
-			},
-			link("c-f1", "f-order", "right", "f-credit", "left"),
-			link("c-f2", "f-credit", "right", "f-stock", "left"),
-			link("c-f3", "f-stock", "right", "f-ship", "left"),
-			link("c-f4", "f-ship", "right", "f-done", "left"),
-			link("c-f5", "f-credit", "bottom", "f-hold", "top"),
-			link("c-f6", "f-hold", "left", "f-order", "bottom"),
-			link("c-s1", "s-reg", "right", "s-wait", "left"),
-			link("c-s2", "s-wait", "right", "s-alloc", "left"),
-			link("c-s3", "s-alloc", "right", "s-ship", "left"),
-			link("c-s4", "s-reg", "bottom", "s-hold", "top"),
-			{
-				...link("c-s5", "s-hold", "right", "s-wait", "bottom"),
-				target: {
-					owner: { id: "s-wait" },
-					anchor: { kind: "edge", side: "bottom", t: 0.25 },
-				},
-			},
-			{
-				...link("c-s6", "s-wait", "right", "s-cancel", "left"),
-				source: {
-					owner: { id: "s-wait" },
-					anchor: { kind: "edge", side: "bottom", t: 0.75 },
-				},
-			},
-			link("c-s7", "s-alloc", "bottom", "s-cancel", "top"),
+			flowLink("c-a1", "a-user", "right", "a-lb", "left"),
+			flowLink("c-a2", "a-lb", "right", "a-ap1", "left"),
+			flowLink("c-a3", "a-lb", "right", "a-ap2", "left"),
+			flowLink("c-a4", "a-ap1", "right", "a-db", "left", { label: "SQL" }),
+			flowLink("c-a5", "a-ap2", "right", "a-db", "left", { toT: 0.8 }),
+			flowLink("c-a6", "a-db", "bottom", "a-db2", "top", {
+				label: "レプリケーション",
+				dashed: true,
+				offset: 52,
+			}),
+			flowLink("c-a7", "a-ap1", "top", "a-stock", "left", {
+				label: "REST",
+				position: 0.7,
+			}),
+			flowLink("c-a8", "a-db", "right", "a-acct", "left", { label: "CSV" }),
+			flowLink("c-f1", "f-order", "right", "f-credit", "left"),
+			flowLink("c-f2", "f-credit", "right", "f-stock", "left", {
+				label: "はい",
+			}),
+			flowLink("c-f3", "f-stock", "right", "f-ship", "left"),
+			flowLink("c-f4", "f-ship", "right", "f-done", "left"),
+			flowLink("c-f5", "f-credit", "bottom", "f-hold", "top", {
+				label: "いいえ",
+				offset: 26,
+			}),
+			flowLink("c-f6", "f-hold", "left", "f-credit", "top", {
+				label: "承認後に再判定",
+				position: 0.5,
+			}),
+			flowLink("c-s0", "s-start", "right", "s-reg", "left"),
+			flowLink("c-s1", "s-reg", "right", "s-wait", "left", {
+				label: "与信 OK",
+			}),
+			flowLink("c-s2", "s-wait", "right", "s-alloc", "left", {
+				label: "引当",
+			}),
+			flowLink("c-s3", "s-alloc", "right", "s-ship", "left", {
+				label: "出荷指示",
+			}),
+			flowLink("c-s3e", "s-ship", "right", "s-end", "left"),
+			flowLink("c-s4", "s-reg", "bottom", "s-hold", "top", {
+				label: "与信超過",
+				offset: 34,
+			}),
+			flowLink("c-s5", "s-hold", "right", "s-wait", "bottom", {
+				label: "部長承認",
+				toT: 0.25,
+				position: 0.3,
+			}),
+			flowLink("c-s6", "s-wait", "bottom", "s-cancel", "left", {
+				label: "取消",
+				fromT: 0.75,
+				position: 0.75,
+			}),
+			flowLink("c-s7", "s-alloc", "bottom", "s-cancel", "top", {
+				label: "取消",
+				offset: 22,
+			}),
+			flowLink("c-s7e", "s-cancel", "right", "s-end2", "left"),
 		],
 	} as unknown as CanvasDoc;
 };
