@@ -49,7 +49,7 @@ const docText = JSON.stringify({
 	],
 });
 
-async function loadDoc(canvas: CanvasDriver) {
+async function loadDoc(canvas: CanvasDriver, text = docText) {
 	await canvas.page.evaluate((text) => {
 		const hook = (
 			window as unknown as { __setHarnessDoc?: (docText: string) => void }
@@ -60,7 +60,7 @@ async function loadDoc(canvas: CanvasDriver) {
 			);
 		}
 		hook(text);
-	}, docText);
+	}, text);
 	await expect(canvas.objectById("auto")).toHaveCount(1);
 }
 
@@ -182,5 +182,57 @@ test.describe("a height that follows the text", () => {
 		await toggle.click();
 		await expect(toggle).toHaveAttribute("aria-checked", "true");
 		expect((await boxOf(canvas)).height).toBeLessThan(fixed.height);
+	});
+
+	test("grows a shape turned a quarter away from its own top edge as lines are typed", async ({
+		canvas,
+	}) => {
+		// Turned 90° clockwise, the shape's own top edge — the side its first line
+		// is on — is drawn on the right, anchored at (SHAPE_X + SHAPE_WIDTH / 2, SHAPE_Y).
+		await loadDoc(
+			canvas,
+			JSON.stringify({
+				version: 1,
+				root: [
+					{
+						id: "auto",
+						type: "rect",
+						x: SHAPE_X,
+						y: SHAPE_Y,
+						width: SHAPE_WIDTH,
+						rotation: 90,
+						fontSize: FONT_SIZE,
+						text: "one line",
+					},
+				],
+			}),
+		);
+		const extentOf = async () => {
+			const corners = await canvas.drawnCorners("auto");
+			const xs = corners.map((corner) => corner.x);
+			const ys = corners.map((corner) => corner.y);
+			return {
+				left: Math.min(...xs),
+				right: Math.max(...xs),
+				top: Math.min(...ys),
+				bottom: Math.max(...ys),
+			};
+		};
+		const before = await extentOf();
+		expect(before.right).toBeCloseTo(SHAPE_X + SHAPE_WIDTH / 2, 0);
+		expect(before.top).toBeCloseTo(SHAPE_Y - SHAPE_WIDTH / 2, 0);
+		expect(before.bottom).toBeCloseTo(SHAPE_Y + SHAPE_WIDTH / 2, 0);
+
+		await canvas.typeTextAt(
+			{ x: (before.left + before.right) / 2, y: SHAPE_Y },
+			" and then a good many more words, enough to wrap onto several further lines at this width",
+		);
+		await canvas.commitText();
+
+		const after = await extentOf();
+		expect(after.left).toBeLessThan(before.left - FONT_SIZE);
+		expect(after.right).toBeCloseTo(before.right, 0);
+		expect(after.top).toBeCloseTo(before.top, 0);
+		expect(after.bottom).toBeCloseTo(before.bottom, 0);
 	});
 });

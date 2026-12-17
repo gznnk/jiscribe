@@ -492,6 +492,7 @@ export type { TextWidthMeasurer } from "./rules/text/measure/textWidthMeasurer";
 // owner is drawn in, the path resolved through the same steps the canvas draws
 // it by, and whether that path is a curve's vertices rather than its line.
 export { calcObjectTransformedFrame } from "./rules/geometry/calcObjectTransformedFrame";
+export { isOwnTopEdgeMovedOffBoxTop } from "./rules/geometry/isOwnTopEdgeMovedOffBoxTop";
 export { isConnectorDrawnCurved } from "./rules/connector/isConnectorDrawnCurved";
 export { resolveConnectorDocPath } from "./rules/connector/resolveConnectorDocPath";
 

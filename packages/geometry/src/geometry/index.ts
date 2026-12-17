@@ -4,6 +4,7 @@ export * from "./calcKeyPointsBoundingBox";
 export * from "./calcFrameKeyPoint";
 export * from "./calcFrameKeyPoints";
 export * from "./calcFrameCenterFromTopLeft";
+export * from "./calcFrameCenterFromTopCenter";
 export * from "./calcOrientedFrameFromPoints";
 export * from "./calcFrameBoxFeatures";
 export * from "./calcPolyBoundingBox";
