@@ -83,9 +83,8 @@ type WordHeaderProps = {
 	onDownload: () => void;
 	/** Reports whether a figure is being edited, for the stencil bar. */
 	onFigureActiveChange: (active: boolean) => void;
-	/** Set while one figure is open on its own canvas: the header then leads back. */
-	figureLabel?: string;
-	onBack: () => void;
+	/** While one figure is open on its own canvas the header is not drawn. */
+	figureOpen: boolean;
 };
 
 export function WordHeader({
@@ -96,8 +95,7 @@ export function WordHeader({
 	onReset,
 	onDownload,
 	onFigureActiveChange,
-	figureLabel,
-	onBack,
+	figureOpen,
 }: WordHeaderProps) {
 	const figureRef = useRef(false);
 
@@ -113,37 +111,9 @@ export function WordHeader({
 		return () => window.clearInterval(timer);
 	}, [onFigureActiveChange]);
 
-	if (figureLabel !== undefined) {
-		return (
-			<div
-				style={{
-					display: "flex",
-					alignItems: "center",
-					gap: 8,
-					height: 40,
-					padding: "0 12px",
-					boxSizing: "border-box",
-					background: tokens.surface,
-					borderBottom: `1px solid ${tokens.border}`,
-					font: "13px system-ui, sans-serif",
-					color: tokens.foreground,
-					flexShrink: 0,
-				}}
-				data-testid="word-header"
-			>
-				<HeaderButton title="文書に戻る" onClick={onBack} testId="word-back">
-					← 文書に戻る
-				</HeaderButton>
-				<span style={{ color: tokens.foregroundMuted }}>{docName}</span>
-				<span style={{ color: tokens.foregroundMuted }}>/</span>
-				<span style={{ fontWeight: 600 }} data-testid="word-figure-label">
-					{figureLabel}
-				</span>
-				<span style={{ color: tokens.foregroundMuted, fontSize: 12 }}>
-					{saveState === "saving" ? "保存中…" : "保存済み"}
-				</span>
-			</div>
-		);
+	// The figure's canvas carries its own way back, in its toolbar.
+	if (figureOpen) {
+		return null;
 	}
 
 	return (

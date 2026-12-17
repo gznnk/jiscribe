@@ -2,7 +2,12 @@
 // a page: between Word and Markdown. Paragraphs have kinds instead of free
 // formatting; figures and tables are real canvas objects. Throwaway code to judge
 // which features are worth building properly.
-import { Canvas, lightCanvasTheme, WordToolbarContent } from "@jiscribe/canvas";
+import {
+	Canvas,
+	DEFAULT_TOOLBAR_SECTIONS,
+	lightCanvasTheme,
+	WordToolbarContent,
+} from "@jiscribe/canvas";
 import type { CanvasDoc } from "@jiscribe/canvas";
 import { tablePlugin } from "@jiscribe/plugin-table-shape";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -759,6 +764,48 @@ export function WordExample() {
 		[],
 	);
 
+	// The figure's canvas: the way back sits left of undo / redo.
+	const closeFigureRef = useRef(closeFigure);
+	closeFigureRef.current = closeFigure;
+	const figureToolbar = useMemo(
+		() => ({
+			sections: [
+				{
+					id: "word-back",
+					items: [
+						{
+							type: "slot" as const,
+							id: "word-back",
+							node: (
+								<button
+									type="button"
+									title="文書に戻る"
+									data-testid="word-back"
+									onClick={() => closeFigureRef.current()}
+									style={{
+										height: 28,
+										padding: "0 10px",
+										border: "none",
+										borderRadius: lightCanvasTheme.tokens.radius,
+										background: "transparent",
+										color: lightCanvasTheme.tokens.foreground,
+										font: "13px system-ui, sans-serif",
+										cursor: "pointer",
+										whiteSpace: "nowrap",
+									}}
+								>
+									← 文書に戻る
+								</button>
+							),
+						},
+					],
+				},
+				...DEFAULT_TOOLBAR_SECTIONS,
+			],
+		}),
+		[],
+	);
+
 	return (
 		<div
 			style={{
@@ -779,8 +826,7 @@ export function WordExample() {
 				onReset={() => replaceDoc(createSampleDoc(), SAMPLE_DOC_NAME)}
 				onDownload={download}
 				onFigureActiveChange={setFigureActive}
-				figureLabel={figure?.label}
-				onBack={closeFigure}
+				figureOpen={figure !== null}
 			/>
 			<input
 				ref={fileInput}
@@ -864,6 +910,7 @@ export function WordExample() {
 							doc={figure.doc}
 							docLoadId={`figure-${figure.figureId}`}
 							theme={lightCanvasTheme}
+							toolbar={figureToolbar}
 							initialConfig={{
 								viewport: initialFigureCamera(figure),
 								plugins: [tablePlugin],
