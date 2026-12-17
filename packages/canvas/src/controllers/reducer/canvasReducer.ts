@@ -3,11 +3,11 @@ import { normalizeRichText } from "@jiscribe/doc";
 
 import type { CanvasAction } from "./CanvasActions";
 import type { CanvasControllerState, DocSnapshot } from "../CanvasTypes";
+import { handleClipboardPaste } from "./handlers/handleClipboardPaste";
 import {
 	canApplyMetaProperty,
 	handleMetaPropertyUpdate,
 } from "./handlers/handleMetaPropertyUpdate";
-import { handlePaste } from "./handlers/handlePaste";
 import {
 	canApplyTransformProperty,
 	handleTransformPropertyUpdate,
@@ -589,16 +589,22 @@ export const createCanvasReducer =
 				return recordHistoryIfNeeded(revealedState, state);
 			}
 
-			case "PASTE": {
+			case "PASTE_CLIPBOARD": {
 				// Paste is a command executed by callback, so it misses the mid-drag
 				// refusal in handleCommand and takes the same one here.
 				if (state.drag !== null) {
 					return state;
 				}
 				const isChainedPaste = isLastDuplicateStillSelected(state);
-				const pastedResult = handlePaste(state, action.data, registries);
+				const pastedResult = handleClipboardPaste(state, action, registries);
 				const settledState = settleTransition(pastedResult, state, registries);
-				if (!isChainedPaste) {
+				// Objects were pasted exactly when handlePaste wrote a new
+				// lastDuplicate: a part write clears it, and a paste of nothing
+				// leaves it as it was.
+				const pastedObjects =
+					pastedResult.lastDuplicate !== null &&
+					pastedResult.lastDuplicate !== state.lastDuplicate;
+				if (!isChainedPaste || !pastedObjects) {
 					return recordHistoryIfNeeded(settledState, state);
 				}
 				// A repeated paste lands a step on from the last copy even off screen
@@ -666,13 +672,6 @@ export const createCanvasReducer =
 						// cancellable gets a case of its own above.
 						return state;
 				}
-			}
-
-			case "CLOSE_CONTEXT_MENU": {
-				if (state.contextMenuPosition === null) {
-					return state;
-				}
-				return { ...state, contextMenuPosition: null };
 			}
 
 			case "CLOSE_MODAL": {

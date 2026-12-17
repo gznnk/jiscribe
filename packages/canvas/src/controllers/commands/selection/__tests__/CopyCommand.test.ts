@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
+import { readCopiedObjects } from "../../../__tests__/support/readCopiedObjects";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
@@ -88,7 +89,7 @@ describe("CopyCommand — connector inclusion decision", () => {
 			connectorIds: ["conn1"],
 		});
 		const next = CopyCommand.execute(state, registries);
-		expect(next.internalClipboard?.rootIds).toContain("conn1");
+		expect(readCopiedObjects(next).rootIds).toContain("conn1");
 	});
 
 	it("one end owned + in selection, other end free → includes the connector", () => {
@@ -101,7 +102,7 @@ describe("CopyCommand — connector inclusion decision", () => {
 			connectorIds: ["conn1"],
 		});
 		const next = CopyCommand.execute(state, registries);
-		expect(next.internalClipboard?.rootIds).toContain("conn1");
+		expect(readCopiedObjects(next).rootIds).toContain("conn1");
 	});
 
 	it("one end free, other end owned + in selection → includes the connector", () => {
@@ -114,7 +115,7 @@ describe("CopyCommand — connector inclusion decision", () => {
 			connectorIds: ["conn1"],
 		});
 		const next = CopyCommand.execute(state, registries);
-		expect(next.internalClipboard?.rootIds).toContain("conn1");
+		expect(readCopiedObjects(next).rootIds).toContain("conn1");
 	});
 
 	it("both ends free → excludes the connector (floating connector)", () => {
@@ -127,7 +128,7 @@ describe("CopyCommand — connector inclusion decision", () => {
 			connectorIds: ["conn1"],
 		});
 		const next = CopyCommand.execute(state, registries);
-		expect(next.internalClipboard?.rootIds).not.toContain("conn1");
+		expect(readCopiedObjects(next).rootIds).not.toContain("conn1");
 	});
 
 	it("one end owned + in selection, other end owned + out of selection → excludes the connector", () => {
@@ -141,7 +142,7 @@ describe("CopyCommand — connector inclusion decision", () => {
 			connectorIds: ["conn1"],
 		});
 		const next = CopyCommand.execute(state, registries);
-		expect(next.internalClipboard?.rootIds).not.toContain("conn1");
+		expect(readCopiedObjects(next).rootIds).not.toContain("conn1");
 	});
 
 	it("one end owned + out of selection, other end free → excludes the connector", () => {
@@ -155,7 +156,7 @@ describe("CopyCommand — connector inclusion decision", () => {
 			connectorIds: ["conn1"],
 		});
 		const next = CopyCommand.execute(state, registries);
-		expect(next.internalClipboard?.rootIds).not.toContain("conn1");
+		expect(readCopiedObjects(next).rootIds).not.toContain("conn1");
 	});
 
 	it("both ends owned + out of selection → excludes the connector", () => {
@@ -170,7 +171,7 @@ describe("CopyCommand — connector inclusion decision", () => {
 			connectorIds: ["conn1"],
 		});
 		const next = CopyCommand.execute(state, registries);
-		expect(next.internalClipboard?.rootIds).not.toContain("conn1");
+		expect(readCopiedObjects(next).rootIds).not.toContain("conn1");
 	});
 });
 
@@ -184,8 +185,8 @@ describe("CopyCommand — basic clipboard behavior", () => {
 			connectorIds: [],
 		});
 		const next = CopyCommand.execute(state, registries);
-		expect(next.internalClipboard?.rootIds).toEqual(["r1"]);
-		expect(next.internalClipboard?.objects["r1"]).toBeDefined();
+		expect(readCopiedObjects(next).rootIds).toEqual(["r1"]);
+		expect(readCopiedObjects(next).objects["r1"]).toBeDefined();
 	});
 
 	it("canExecute is false when selectedIds is empty", () => {

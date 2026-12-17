@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { createTestState } from "./support/createTestState";
 import { applyActions, command } from "./support/dispatch";
 import { rectDoc } from "./support/fixtures";
+import { readCopiedObjects } from "../../__tests__/support/readCopiedObjects";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { ClipboardData } from "../../commands/selection/ClipboardData";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
@@ -45,14 +46,22 @@ const copyRect = (
 		}),
 		[command("copy")],
 	);
-	expect(copied.internalClipboard).not.toBeNull();
-	return { copied, clipboard: copied.internalClipboard! };
+	return { copied, clipboard: readCopiedObjects(copied) };
 };
 
 const paste = (
 	state: CanvasControllerState,
 	data: ClipboardData,
-): CanvasControllerState => applyActions(state, [{ type: "PASTE", data }]);
+): CanvasControllerState =>
+	applyActions(state, [
+		{
+			type: "PASTE_CLIPBOARD",
+			text: null,
+			objects: data,
+			partsJson: null,
+			html: null,
+		},
+	]);
 
 /** Ten Shift+Right nudges: moves the selection 100 to the right. */
 const nudgeRightBy100 = Array.from({ length: 10 }, () =>

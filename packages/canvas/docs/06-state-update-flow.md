@@ -17,7 +17,7 @@ what each action means is documented on its type in that file. The main actions 
 | --------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GESTURE`                   | Gestures originating from pointer/wheel input                                   | `handleGesture` → [Gesture System](./04-gesture-system.md)                                                                                                                                     |
 | `COMMAND`                   | Commands from shortcuts/menus/toolbar (incl. undo/redo)                         | `handleCommand` → [Command System](./05-command-system.md)                                                                                                                                     |
-| `PASTE`                     | Applying clipboard data                                                         | `handlePaste`                                                                                                                                                                                  |
+| `PASTE_CLIPBOARD`           | Pasting what the OS clipboard held                                              | `handleClipboardPaste` — the canvas objects (`handlePaste`), the picked part kind's `paste`, or the internal clipboard; see [Command System](./05-command-system.md)                           |
 | `STYLE_INTENT`              | One style edit stated by the ObjectMenu / properties sidebar (preview / commit) | `applyStyleIntent` → [Style System](./10-style-properties.md)                                                                                                                                  |
 | `TRANSFORM_PROPERTY_UPDATE` | Properties sidebar frame-number input (preview / commit)                        | `handleTransformPropertyUpdate` → the same resize / rotate utilities the transform drag uses                                                                                                   |
 | `DOCUMENT_PROPERTY_UPDATE`  | Properties sidebar Canvas section (preview / commit)                            | `applyDocumentProperty` — writes one field of `state.meta`, `state.background` or one part of `state.view` (normalized by `mergeViewDoc`); `null` drops the setting and the host decides again |
@@ -32,7 +32,7 @@ from any entry left pending through `executeCommand` rather than `handleCommand`
 the doc happens when `END_TEXT_EDIT` commits, or when the editor's Ctrl/Cmd+Enter runs the `commitTextEdit`
 command, which ends in the same state and the same undo entry.
 
-Each handler (`handleGesture` / `handleCommand` / `handlePaste`, …) is implemented as a
+Each handler (`handleGesture` / `handleCommand` / `handleClipboardPaste`, …) is implemented as a
 **pure function** that returns the new state from the state and its input (plus the canvas's registry bundle),
 with no side effects.
 This is the foundation that lets unit and integration tests run entirely in a node

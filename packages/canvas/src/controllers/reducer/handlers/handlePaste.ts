@@ -100,7 +100,7 @@ const computePastePlacement = (
  * Placement: the clipboard's own position plus DUPLICATE_OFFSET, or the middle of the
  * view when that would put the set's center off screen. A paste whose result is still
  * selected chains off it instead, so repeated pastes walk rather than stack, and is
- * left where the walk puts it even off screen (the reducer's PASTE case pans to it
+ * left where the walk puts it even off screen (the reducer's PASTE_CLIPBOARD case pans to it
  * once the copies are settled).
  */
 export const handlePaste = (

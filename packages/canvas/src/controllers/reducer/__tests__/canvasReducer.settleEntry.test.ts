@@ -125,7 +125,7 @@ const SETTLING_BY_ACTION_TYPE = {
 	META_PROPERTY_UPDATE: "settled",
 	END_TEXT_EDIT: "settled",
 	STEP_TEXT_EDIT: "settled",
-	PASTE: "settled",
+	PASTE_CLIPBOARD: "settled",
 	CANCEL_DRAG: "settled",
 	SYNC_EXTERNAL: {
 		bypassed: "adopts a document: the mapper derived its values",
@@ -138,7 +138,6 @@ const SETTLING_BY_ACTION_TYPE = {
 	SET_CAMERA: { bypassed: "touches the viewport only" },
 	UPDATE_TEXT_EDIT: { bypassed: "touches the open draft only" },
 	UPDATE_TEXT_EDIT_SELECTION: { bypassed: "touches the open draft only" },
-	CLOSE_CONTEXT_MENU: { bypassed: "touches a menu only" },
 	CLOSE_MODAL: { bypassed: "touches a modal only" },
 	CLOSE_OTHER_SHAPES_POPOVER: { bypassed: "touches a popover only" },
 	SET_PAN_KEY_HELD: { bypassed: "touches the pan key flag only" },
@@ -226,14 +225,21 @@ const SCENARIO_BY_ACTION_TYPE = {
 		state: editingState(),
 		action: { type: "STEP_TEXT_EDIT", step: 1 },
 	}),
-	PASTE: () => {
+	PASTE_CLIPBOARD: () => {
 		const copiedState = reducer(baseState, {
 			type: "COMMAND",
 			commandId: "copy",
 		});
 		return {
 			state: copiedState,
-			action: { type: "PASTE", data: copiedState.internalClipboard! },
+			// A null text stands for an unreadable OS clipboard: the internal copy is pasted.
+			action: {
+				type: "PASTE_CLIPBOARD",
+				text: null,
+				objects: null,
+				partsJson: null,
+				html: null,
+			},
 		};
 	},
 	CANCEL_DRAG: () => ({
@@ -284,10 +290,6 @@ const SCENARIO_BY_ACTION_TYPE = {
 			type: "UPDATE_TEXT_EDIT_SELECTION",
 			selection: { start: 0, end: 1 },
 		},
-	}),
-	CLOSE_CONTEXT_MENU: () => ({
-		state: { ...baseState, contextMenuPosition: { clientX: 1, clientY: 2 } },
-		action: { type: "CLOSE_CONTEXT_MENU" },
 	}),
 	CLOSE_MODAL: () => ({
 		state: { ...baseState, activeModal: "export" },

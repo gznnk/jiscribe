@@ -2,9 +2,11 @@ import { isTransformedFrame } from "@jiscribe/geometry";
 import type { Point } from "@jiscribe/geometry";
 
 import type { ClipboardData } from "./ClipboardData";
+import { copyPickedParts } from "./utils/copyPickedParts";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { collectSelectionSubset } from "../../selection/readers/collectSelectionSubset";
 import { getSelectedConnectorId } from "../../selection/readers/getSelectedConnectorId";
+import { readPickedParts } from "../../selection/readers/readPickedParts";
 import type { ExecutableCommand } from "../CommandTypes";
 
 /** The selection's center for ClipboardData's `center`: the multiSelectGroup's, else the first object's frame's, else the origin. */
@@ -21,7 +23,9 @@ const resolveClipboardCenter = (state: CanvasControllerState): Point => {
 
 /**
  * Command that copies the current selection (including descendants and fully
- * enclosed connectors) into the internal clipboard, preserving z-order.
+ * enclosed connectors) into the internal clipboard, preserving z-order. Parts
+ * picked inside the object are copied instead where their kind declares a
+ * `copy` (ObjectPartKindDefinition), and nothing is when it refuses.
  */
 export const CopyCommand: ExecutableCommand = {
 	id: "copy",
@@ -40,7 +44,15 @@ export const CopyCommand: ExecutableCommand = {
 		state.selection.objectIds.length > 0 &&
 		getSelectedConnectorId(state) === null,
 
-	execute: (state) => {
+	execute: (state, registries) => {
+		const picked = readPickedParts(state, registries);
+		if (picked?.partKind.copy !== undefined) {
+			const clipboard = copyPickedParts(picked, picked.partKind.copy);
+			return clipboard === null
+				? state
+				: { ...state, internalClipboard: clipboard };
+		}
+
 		// Connectors come along only when attached to the selection (same test as DuplicateCommand)
 		const subset = collectSelectionSubset(
 			state.selection.objectIds,
@@ -66,6 +78,6 @@ export const CopyCommand: ExecutableCommand = {
 			center: resolveClipboardCenter(state),
 		};
 
-		return { ...state, internalClipboard: data };
+		return { ...state, internalClipboard: { kind: "objects", data } };
 	},
 };
