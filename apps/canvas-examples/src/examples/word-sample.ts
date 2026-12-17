@@ -39,16 +39,6 @@ const p = (
 		: {}),
 });
 
-const box = (
-	id: string,
-	x: number,
-	y: number,
-	w: number,
-	h: number,
-	text: string,
-	extra: Record<string, unknown> = {},
-) => ({ id, type: "rect", x, y, width: w, height: h, text, ...extra });
-
 const link = (
 	id: string,
 	from: string,
@@ -185,7 +175,9 @@ const flowLink = (
 					text: options.label,
 					fontSize: 12,
 					fontColor: INK,
-					offset: options.offset ?? -10,
+					// The page is white, but an unfilled label takes the canvas colour.
+					fill: "#ffffff",
+					offset: options.offset ?? -13,
 					...(options.position ? { position: options.position } : {}),
 				},
 			}
@@ -272,16 +264,25 @@ export const createSampleDoc = (): CanvasDoc => {
 			width: 720,
 			height: 300,
 			children: [
-				node("a-user", "rect", "actor", 0, 120, 100, 54, "利用者\n（ブラウザ）"),
-				node("a-lb", "rect", "system", 150, 120, 100, 54, "ロード\nバランサ"),
-				node("a-ap1", "rect", "system", 300, 60, 120, 54, "AP サーバ #1"),
-				node("a-ap2", "rect", "system", 300, 180, 120, 54, "AP サーバ #2"),
-				node("a-db", "db", "data", 480, 52, 100, 70, "DB\n（主系）"),
-				node("a-db2", "db", "data", 480, 180, 100, 70, "DB\n（待機系）"),
+				node(
+					"a-user",
+					"rect",
+					"actor",
+					0,
+					145,
+					100,
+					54,
+					"利用者\n（ブラウザ）",
+				),
+				node("a-lb", "rect", "system", 150, 145, 100, 54, "ロード\nバランサ"),
+				node("a-ap1", "rect", "system", 300, 80, 110, 54, "AP サーバ #1"),
+				node("a-ap2", "rect", "system", 300, 210, 110, 54, "AP サーバ #2"),
+				node("a-db", "db", "data", 460, 72, 100, 70, "DB\n（主系）"),
+				node("a-db2", "db", "data", 460, 202, 100, 70, "DB\n（待機系）"),
 				node("a-stock", "rect", "external", 620, 0, 100, 54, "在庫\nシステム", {
 					strokeDashType: "dashed",
 				}),
-				node("a-acct", "rect", "external", 620, 60, 100, 54, "会計\nシステム", {
+				node("a-acct", "rect", "external", 620, 80, 100, 54, "会計\nシステム", {
 					strokeDashType: "dashed",
 				}),
 			],
@@ -452,15 +453,28 @@ export const createSampleDoc = (): CanvasDoc => {
 			width: 720,
 			height: 250,
 			children: [
-				node("f-order", "rect", "system", 20, 30, 100, 52, "受注登録"),
-				node("f-credit", "diamond", "system", 156, 18, 124, 76, "与信 OK？"),
-				node("f-stock", "rect", "system", 316, 30, 100, 52, "在庫引当"),
-				node("f-ship", "rect", "system", 452, 30, 100, 52, "出荷指示"),
-				node("f-done", "stadium", "actor", 588, 30, 100, 52, "出荷完了"),
-				node("f-hold", "rect", "external", 143, 150, 150, 56, "保留\n（部長承認待ち）"),
+				node("f-order", "rect", "system", 0, 34, 92, 52, "受注登録"),
+				node("f-credit", "diamond", "system", 128, 20, 160, 80, "与信 OK？"),
+				node("f-stock", "rect", "system", 336, 34, 92, 52, "在庫引当"),
+				node("f-ship", "rect", "system", 464, 34, 92, 52, "出荷指示"),
+				node("f-done", "stadium", "actor", 592, 38, 124, 44, "出荷完了"),
+				node(
+					"f-hold",
+					"rect",
+					"external",
+					133,
+					150,
+					150,
+					56,
+					"保留\n（部長承認待ち）",
+				),
 			],
 		},
-		p("cap-flow", "受注から出荷までの業務フロー", "figCaption"),
+		p(
+			"cap-flow",
+			"受注から出荷までの業務フロー（橙は例外の経路）",
+			"figCaption",
+		),
 		p(
 			"q3",
 			"与信保留の扱いは 2026 年 11 月の業務部会で合意した（議事録 BR-2026-11-04）。",
@@ -515,19 +529,25 @@ export const createSampleDoc = (): CanvasDoc => {
 			height: 230,
 			children: [
 				mark("s-start", 10, 42, 10),
-				node("s-reg", "rect", "system", 60, 20, 96, 44, "登録", { rx: 14 }),
-				node("s-wait", "rect", "system", 216, 20, 96, 44, "引当待ち", { rx: 14 }),
-				node("s-alloc", "rect", "system", 372, 20, 96, 44, "引当済", { rx: 14 }),
-				node("s-ship", "rect", "system", 528, 20, 96, 44, "出荷済", { rx: 14 }),
-				mark("s-end", 676, 42, 12, true),
-				mark("s-end-dot", 676, 42, 6),
-				node("s-hold", "rect", "external", 60, 130, 96, 44, "保留", { rx: 14 }),
-				node("s-cancel", "rect", "external", 372, 130, 96, 44, "取消", { rx: 14 }),
-				mark("s-end2", 532, 152, 12, true),
-				mark("s-end2-dot", 532, 152, 6),
+				node("s-reg", "rect", "system", 50, 20, 90, 44, "登録", { rx: 14 }),
+				node("s-wait", "rect", "system", 220, 20, 90, 44, "引当待ち", {
+					rx: 14,
+				}),
+				node("s-alloc", "rect", "system", 390, 20, 90, 44, "引当済", {
+					rx: 14,
+				}),
+				node("s-ship", "rect", "system", 560, 20, 90, 44, "出荷済", { rx: 14 }),
+				mark("s-end", 696, 42, 12, true),
+				mark("s-end-dot", 696, 42, 6),
+				node("s-hold", "rect", "external", 50, 140, 90, 44, "保留", { rx: 14 }),
+				node("s-cancel", "rect", "external", 390, 140, 90, 44, "取消", {
+					rx: 14,
+				}),
+				mark("s-end2", 572, 162, 12, true),
+				mark("s-end2-dot", 572, 162, 6),
 			],
 		},
-		p("cap-state", "受注の状態遷移", "figCaption"),
+		p("cap-state", "受注の状態遷移（橙は例外の状態）", "figCaption"),
 
 		p("h5", "外部インターフェース", "h1"),
 		p("p5", "本システムが連携する外部システムを表に示す。"),
@@ -663,17 +683,80 @@ export const createSampleDoc = (): CanvasDoc => {
 			flowLink("c-a2", "a-lb", "right", "a-ap1", "left"),
 			flowLink("c-a3", "a-lb", "right", "a-ap2", "left"),
 			flowLink("c-a4", "a-ap1", "right", "a-db", "left", { label: "SQL" }),
-			flowLink("c-a5", "a-ap2", "right", "a-db", "left", { toT: 0.8 }),
+			flowLink("c-a5", "a-ap2", "right", "a-db", "left", { toT: 0.75 }),
 			flowLink("c-a6", "a-db", "bottom", "a-db2", "top", {
 				label: "レプリケーション",
 				dashed: true,
-				offset: 52,
+				offset: -60,
 			}),
 			flowLink("c-a7", "a-ap1", "top", "a-stock", "left", {
 				label: "REST",
 				position: 0.7,
 			}),
 			flowLink("c-a8", "a-db", "right", "a-acct", "left", { label: "CSV" }),
+			{
+				...link("c-w1", "w-user", "right", "w-cf", "left"),
+				...caption("HTTPS", 0.8),
+			},
+			{
+				...link("c-w2", "w-user", "right", "w-r53", "left"),
+				source: at("w-user", "right", 0.25),
+				strokeDashType: "dashed",
+				...caption("名前解決", 0.75),
+			},
+			link("c-w3", "w-cf", "right", "w-igw", "left"),
+			link("c-w4", "w-igw", "right", "w-alb", "left"),
+			link("c-w5", "w-alb", "right", "w-ap1", "left"),
+			{
+				...link("c-w6", "w-alb", "right", "w-ap2", "left"),
+				source: at("w-alb", "right", 0.8),
+			},
+			{
+				...link("c-w7", "w-ap1", "right", "w-db1", "left"),
+				source: at("w-ap1", "right", 0.8),
+				...caption("SQL", 0.85),
+			},
+			{
+				...link("c-w8", "w-ap2", "right", "w-cache", "top"),
+				source: at("w-ap2", "right", 0.8),
+			},
+			{
+				...link("c-w9", "w-ap2", "right", "w-db2", "left"),
+				...caption("SQL（参照）"),
+			},
+			{
+				...link("c-w10", "w-db1", "right", "w-db2", "top"),
+				strokeDashType: "dashed",
+				label: {
+					text: "レプリケーション",
+					fontSize: 12,
+					offset: 58,
+					position: 0.6,
+				},
+			},
+			{
+				...link("c-w11", "w-ap1", "right", "w-sqs", "left"),
+				source: at("w-ap1", "right", 0.25),
+				...caption("出荷完了"),
+			},
+			link("c-w12", "w-sqs", "right", "w-lambda", "left"),
+			{
+				...link("c-w13", "w-lambda", "right", "w-acct", "left"),
+				...caption("CSV（日次 22:00）", 0.3),
+			},
+			{
+				...link("c-w14", "w-ap1", "top", "w-stock", "left"),
+				...caption("REST（在庫照会・引当）", 0.6),
+			},
+			{
+				...link("c-w15", "w-db2", "right", "w-s3bk", "left"),
+				strokeDashType: "dashed",
+				...caption("スナップショット"),
+			},
+			{
+				...link("c-w16", "w-cf", "right", "w-s3web", "top"),
+				source: at("w-cf", "right", 0.85),
+			},
 			flowLink("c-f1", "f-order", "right", "f-credit", "left"),
 			flowLink("c-f2", "f-credit", "right", "f-stock", "left", {
 				label: "はい",
@@ -682,11 +765,11 @@ export const createSampleDoc = (): CanvasDoc => {
 			flowLink("c-f4", "f-ship", "right", "f-done", "left"),
 			flowLink("c-f5", "f-credit", "bottom", "f-hold", "top", {
 				label: "いいえ",
-				offset: 26,
+				offset: -24,
 			}),
-			flowLink("c-f6", "f-hold", "left", "f-credit", "top", {
+			flowLink("c-f6", "f-hold", "left", "f-credit", "left", {
 				label: "承認後に再判定",
-				position: 0.5,
+				offset: -52,
 			}),
 			flowLink("c-s0", "s-start", "right", "s-reg", "left"),
 			flowLink("c-s1", "s-reg", "right", "s-wait", "left", {
@@ -706,7 +789,7 @@ export const createSampleDoc = (): CanvasDoc => {
 			flowLink("c-s5", "s-hold", "right", "s-wait", "bottom", {
 				label: "部長承認",
 				toT: 0.25,
-				position: 0.3,
+				position: 0.25,
 			}),
 			flowLink("c-s6", "s-wait", "bottom", "s-cancel", "left", {
 				label: "取消",
