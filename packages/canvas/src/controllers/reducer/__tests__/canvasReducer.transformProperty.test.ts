@@ -7,6 +7,7 @@ import { createTestState } from "./support/createTestState";
 import { rectDoc, twoRectsDoc } from "./support/fixtures";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../CanvasTypes";
+import { MIN_RESIZE_DIMENSION } from "../../gestures/handlers/controls/transform/utils/enforceResizeDimensions";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { collectCowChangedKeys, isCowObjects } from "../../utils/cowObjects";
@@ -198,6 +199,26 @@ describe("canvasReducer / TRANSFORM_PROPERTY_UPDATE", () => {
 			const next = update(constrained, "height", 4);
 
 			expect(frameOf(next, "rect-1").height).toBe(25);
+		});
+
+		it("floors a stated width below 1 at MIN_RESIZE_DIMENSION for a shape with no minWidth", () => {
+			const next = update(singleRectState(), "width", 0.25);
+
+			expect(frameOf(next, "rect-1").width).toBe(MIN_RESIZE_DIMENSION);
+			// Top-left held at (0, 0).
+			expect(frameOf(next, "rect-1").cx).toBe(MIN_RESIZE_DIMENSION / 2);
+		});
+
+		it("floors a stated height below 1 the same way", () => {
+			const next = update(singleRectState(), "height", 0.25);
+
+			expect(frameOf(next, "rect-1").height).toBe(MIN_RESIZE_DIMENSION);
+		});
+
+		it("does not write the floor back to the object as its minWidth", () => {
+			const next = update(singleRectState(), "width", 0.25);
+
+			expect(next.objects["rect-1"]).not.toHaveProperty("minWidth");
 		});
 
 		it("stops a stated height from following the text any longer", () => {

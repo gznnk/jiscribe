@@ -657,17 +657,17 @@ export const createCanvasToolDescriptors = (
 		y: z.number().describe("Top-left y of the bounding box in px; +y is down."),
 		width: z
 			.number()
-			.min(0)
+			.min(1)
 			.optional()
 			.describe(
-				"Bounding-box width in px (an ellipse's whole width); the shape's default when omitted. Refused for a type stored as a point (list_types), which its content sizes through extraProps, except a text in textLayout \"block\", where it is the width the text wraps in.",
+				"Bounding-box width in px, at least 1 (an ellipse's whole width); the shape's default when omitted. Refused for a type stored as a point (list_types), which its content sizes through extraProps, except a text in textLayout \"block\", where it is the width the text wraps in.",
 			),
 		height: z
 			.number()
-			.min(0)
+			.min(1)
 			.optional()
 			.describe(
-				"Bounding-box height in px (an ellipse's whole height); the shape's default when omitted, written into the document all the same (autoHeight leaves it out). Refused for a type stored as a point.",
+				"Bounding-box height in px, at least 1 (an ellipse's whole height); the shape's default when omitted, written into the document all the same (autoHeight leaves it out). Refused for a type stored as a point.",
 			),
 		autoHeight: z
 			.boolean()

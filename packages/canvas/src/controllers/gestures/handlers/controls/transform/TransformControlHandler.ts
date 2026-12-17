@@ -12,6 +12,7 @@ import { calcAnchorResize } from "./utils/calcAnchorResize";
 import { calcMultiSelectGroupBounds } from "./utils/calcMultiSelectGroupBounds";
 import { calcTransformDragResize } from "./utils/calcTransformDragResize";
 import { dropAutoHeightOnResize } from "./utils/dropAutoHeightOnResize";
+import { floorResizeMinimums } from "./utils/enforceResizeDimensions";
 import { handleRotationDrag } from "./utils/handleRotationDrag";
 import { isUnchangedSinceDragStart } from "./utils/isUnchangedSinceDragStart";
 import {
@@ -22,7 +23,6 @@ import { updateSingleGroupBounds } from "./utils/updateSingleGroupBounds";
 import type { TransformState } from "../../../../../states/objects/base/TransformState";
 import { isTransformState } from "../../../../../states/objects/base/TransformState";
 import type { GroupState } from "../../../../../states/objects/primitives/group/GroupState";
-import { MIN_GROUP_DIMENSION } from "../../../../../states/utils/groupDimensions";
 import { transformChildren } from "../../../../behaviors/base/GroupChildrenTransform";
 import type {
 	CanvasControllerState,
@@ -224,16 +224,8 @@ export class TransformControlHandler extends ControlStrategy {
 			}
 		}
 
-		// GroupState invariant: a group's width/height are divisors when scaling
-		// its children (transformFrameByGroup), so a resize must never drive them
-		// to 0 — floor the minimum dimensions before enforceResizeDimensions runs.
-		if (isGroupTarget) {
-			startFrame = {
-				...startFrame,
-				minWidth: Math.max(startFrame.minWidth ?? 0, MIN_GROUP_DIMENSION),
-				minHeight: Math.max(startFrame.minHeight ?? 0, MIN_GROUP_DIMENSION),
-			};
-		}
+		// The floors only bound the resize; they are not written back to the object.
+		const flooredStartFrame = floorResizeMinimums(startFrame, isGroupTarget);
 
 		// Compute the inverse affine-transformed cursor position (in the object's local space)
 		const radians = degreesToRadians(startFrame.rotation);
@@ -258,7 +250,7 @@ export class TransformControlHandler extends ControlStrategy {
 		// Anchor-specific resize calculation
 		let resizeResult = calcAnchorResize(
 			anchorType,
-			startFrame,
+			flooredStartFrame,
 			event.last.x,
 			event.last.y,
 			startFrameKeyPoints,
@@ -279,7 +271,7 @@ export class TransformControlHandler extends ControlStrategy {
 			// exclusions (selection + all descendants) are passed to findSnap as a Set and filtered internally.
 			const snapped = applyResizeSnap({
 				anchorType,
-				startFrame,
+				startFrame: flooredStartFrame,
 				cursorX: event.last.x,
 				cursorY: event.last.y,
 				startFrameKeyPoints,

@@ -453,6 +453,98 @@ describe("diagnoseDoc", () => {
 		});
 	});
 
+	describe("a shape stored with a zero extent", () => {
+		const diagnoseRoot = (root: object[]) =>
+			diagnoseDoc(parseDoc({ version: 1, root }, "the zero-size doc"));
+
+		it("warns about a rect stored with width 0, naming the fix", () => {
+			const diagnostics = diagnoseRoot([
+				{ id: "box", type: "rect", x: 0, y: 0, width: 0, height: 40 },
+			]);
+
+			expect(diagnostics).toEqual([
+				{
+					severity: "warning",
+					objectId: "box",
+					message:
+						"box (rect) is stored with width 0 (width 0, height 40), so it is drawn as a line or not at all and is hard to select: give it a size with resize_objects",
+				},
+			]);
+		});
+
+		it("names both axes in one warning when both are 0", () => {
+			const diagnostics = diagnoseRoot([
+				{ id: "box", type: "rect", x: 0, y: 0, width: 0, height: 0 },
+			]);
+
+			expect(diagnostics).toHaveLength(1);
+			expect(diagnostics[0].message).toMatch(/stored with width and height 0/);
+		});
+
+		it("reads an ellipse's radii", () => {
+			const diagnostics = diagnoseRoot([
+				{ id: "oval", type: "ellipse", cx: 0, cy: 0, rx: 50, ry: 0 },
+			]);
+
+			expect(diagnostics).toHaveLength(1);
+			expect(diagnostics[0]).toMatchObject({
+				severity: "warning",
+				objectId: "oval",
+			});
+			expect(diagnostics[0].message).toMatch(
+				/stored with ry 0 \(rx 50, ry 0\)/,
+			);
+		});
+
+		it("checks a shape inside a group", () => {
+			const diagnostics = diagnoseRoot([
+				{
+					id: "g",
+					type: "group",
+					children: [
+						{ id: "a", type: "rect", x: 0, y: 0, width: 40, height: 40 },
+						{ id: "flat", type: "rect", x: 60, y: 0, width: 40, height: 0 },
+					],
+				},
+			]);
+
+			expect(diagnostics.map((diagnostic) => diagnostic.objectId)).toEqual([
+				"flat",
+			]);
+		});
+
+		it("passes over a rect's corner radius of 0, which is not its size", () => {
+			expect(
+				diagnoseRoot([
+					{ id: "box", type: "rect", x: 0, y: 0, width: 80, height: 40, rx: 0 },
+				]),
+			).toEqual([]);
+		});
+
+		it("passes over a rect storing no height (sized from its text)", () => {
+			expect(
+				diagnoseRoot([
+					{ id: "box", type: "rect", x: 0, y: 0, width: 80, text: "hi" },
+				]),
+			).toEqual([]);
+		});
+
+		it("passes over a horizontal polyline, whose box is 0 tall by nature", () => {
+			expect(
+				diagnoseRoot([
+					{
+						id: "line",
+						type: "polyline",
+						points: [
+							{ x: 0, y: 10 },
+							{ x: 100, y: 10 },
+						],
+					},
+				]),
+			).toEqual([]);
+		});
+	});
+
 	it("reports what any type's declared overflow check returns, as errors on the object", () => {
 		// No shipped type but the record declares one, so the check is staged on a
 		// type that otherwise has nothing to report.

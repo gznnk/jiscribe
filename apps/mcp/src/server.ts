@@ -144,6 +144,9 @@ export type { BrowserOpenOptions } from "./host/openBrowser";
 const DEFAULT_ELLIPSE_RX = 80;
 const DEFAULT_ELLIPSE_RY = 50;
 
+/** add_ellipses' smallest radius: half the 1px width and height add_objects holds a box to. */
+const MIN_ELLIPSE_RADIUS = 0.5;
+
 /**
  * The font stack a document with no font specified is drawn in (the same sans as
  * the canvas). measure_text holds no document, so there is nothing to do but
@@ -449,17 +452,17 @@ export function createJiscribeMcpServer(
 									cy: z.number().describe("Center y in px."),
 									rx: z
 										.number()
-										.min(0)
+										.min(MIN_ELLIPSE_RADIUS)
 										.optional()
 										.describe(
-											`X radius in px (default ${DEFAULT_ELLIPSE_RX}).`,
+											`X radius in px, at least ${MIN_ELLIPSE_RADIUS} (default ${DEFAULT_ELLIPSE_RX}).`,
 										),
 									ry: z
 										.number()
-										.min(0)
+										.min(MIN_ELLIPSE_RADIUS)
 										.optional()
 										.describe(
-											`Y radius in px (default ${DEFAULT_ELLIPSE_RY}).`,
+											`Y radius in px, at least ${MIN_ELLIPSE_RADIUS} (default ${DEFAULT_ELLIPSE_RY}).`,
 										),
 									text: z
 										.string()

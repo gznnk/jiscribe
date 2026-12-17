@@ -593,6 +593,7 @@ export {
 	GEOMETRY_SIZE_MIN,
 	isPointsGeometry,
 } from "./model/objects/types/GeometryType";
+export { collectGeometryExtentKeys } from "./validators/fieldGroups/validateGeometryFields";
 export { ObjectTypes } from "./model/objects/types/ObjectType";
 export type { Poly } from "./model/objects/types/Poly";
 export { isPoly } from "./model/objects/types/Poly";
