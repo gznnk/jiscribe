@@ -677,7 +677,7 @@ export const applyObjectDefinition = (
 		...coreStyleTable(definition.features),
 		...definition.styleEntries,
 	});
-	const mayLeaveHeightOut = supportsAutoHeight(definition);
+	const mayLeaveHeightOut = supportsAutoHeight(definition.features);
 	if (mayLeaveHeightOut) {
 		registries.objectAutoHeight.register(type);
 	}

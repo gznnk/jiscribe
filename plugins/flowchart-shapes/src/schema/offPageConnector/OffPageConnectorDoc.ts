@@ -7,6 +7,7 @@ import {
 import type {
 	CreateObjectType,
 	ObjectFeatures,
+	WithRequiredHeight,
 } from "@jiscribe/canvas-sdk/doc";
 
 /**
@@ -43,21 +44,22 @@ export type OffPageConnectorDoc = CreateObjectType<
 	typeof OffPageConnectorDocBrand
 >;
 
-export const OFF_PAGE_CONNECTOR_DOC_DEFAULTS: Omit<OffPageConnectorDoc, "id"> =
-	{
-		type: "offPageConnector",
-		x: 0,
-		y: 0,
-		width: 120,
-		height: 90,
-		fill: DEFAULT_FILL,
-		stroke: AUTO_COLOR,
-		strokeWidth: DEFAULT_STROKE_WIDTH,
-		text: "",
-		textAlign: "center",
-		verticalAlign: "middle",
-		fontColor: AUTO_COLOR,
-		fontSize: 16,
-		fontFamily: DEFAULT_FONT_FAMILY,
-		fontWeight: "normal",
-	} as const as OffPageConnectorDoc;
+export const OFF_PAGE_CONNECTOR_DOC_DEFAULTS: WithRequiredHeight<
+	Omit<OffPageConnectorDoc, "id">
+> = {
+	type: "offPageConnector",
+	x: 0,
+	y: 0,
+	width: 120,
+	height: 90,
+	fill: DEFAULT_FILL,
+	stroke: AUTO_COLOR,
+	strokeWidth: DEFAULT_STROKE_WIDTH,
+	text: "",
+	textAlign: "center",
+	verticalAlign: "middle",
+	fontColor: AUTO_COLOR,
+	fontSize: 16,
+	fontFamily: DEFAULT_FONT_FAMILY,
+	fontWeight: "normal",
+} as const as WithRequiredHeight<OffPageConnectorDoc>;

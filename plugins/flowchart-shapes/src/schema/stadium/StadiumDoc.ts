@@ -7,6 +7,7 @@ import {
 import type {
 	CreateObjectType,
 	ObjectFeatures,
+	WithRequiredHeight,
 } from "@jiscribe/canvas-sdk/doc";
 
 /**
@@ -35,20 +36,21 @@ export type StadiumDoc = CreateObjectType<
 	typeof StadiumDocBrand
 >;
 
-export const STADIUM_DOC_DEFAULTS: Omit<StadiumDoc, "id"> = {
-	type: "stadium",
-	x: 0,
-	y: 0,
-	width: 140,
-	height: 60,
-	fill: DEFAULT_FILL,
-	stroke: AUTO_COLOR,
-	strokeWidth: DEFAULT_STROKE_WIDTH,
-	text: "",
-	textAlign: "center",
-	verticalAlign: "middle",
-	fontColor: AUTO_COLOR,
-	fontSize: 16,
-	fontFamily: DEFAULT_FONT_FAMILY,
-	fontWeight: "normal",
-} as const as StadiumDoc;
+export const STADIUM_DOC_DEFAULTS: WithRequiredHeight<Omit<StadiumDoc, "id">> =
+	{
+		type: "stadium",
+		x: 0,
+		y: 0,
+		width: 140,
+		height: 60,
+		fill: DEFAULT_FILL,
+		stroke: AUTO_COLOR,
+		strokeWidth: DEFAULT_STROKE_WIDTH,
+		text: "",
+		textAlign: "center",
+		verticalAlign: "middle",
+		fontColor: AUTO_COLOR,
+		fontSize: 16,
+		fontFamily: DEFAULT_FONT_FAMILY,
+		fontWeight: "normal",
+	} as const as WithRequiredHeight<StadiumDoc>;

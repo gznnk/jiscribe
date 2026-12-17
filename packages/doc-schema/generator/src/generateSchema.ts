@@ -689,7 +689,7 @@ function buildShapeDef(
 		);
 	}
 
-	const autoHeight = supportsAutoHeight(definition);
+	const autoHeight = supportsAutoHeight(definition.features);
 
 	if (isBoxShapeCompatible(type, features, defaults)) {
 		return hasLabelFill(features.text)
@@ -827,7 +827,7 @@ function assertTemplateHeightRequirement(
 		return;
 	}
 	const requiresHeight = required.includes("height");
-	if (requiresHeight === supportsAutoHeight(definition)) {
+	if (requiresHeight === supportsAutoHeight(definition.features)) {
 		throw new Error(
 			`The handwritten $def "${defName}" ${requiresHeight ? "requires" : "does not require"} height, but type "${type}" ${requiresHeight ? "sizes itself from its text" : "has no text region to size itself from"} (templates/handwrittenDefs.json)`,
 		);

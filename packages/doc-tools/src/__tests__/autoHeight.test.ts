@@ -79,7 +79,7 @@ describe("a document that states no height", () => {
 	it("is refused for a type that denies what its own region implies", () => {
 		// `container` is as tall as what it frames and `markdown` renders its body,
 		// so neither takes its height from the text laid out in its region
-		// (ObjectDocDefinition.autoHeight).
+		// (the container's `autoHeight: false`, markdown's `text: "source"`).
 		for (const type of ["container", "markdown"]) {
 			const result = validateDoc(
 				docText({ id: "a", type, x: 0, y: 0, width: 200, text: "Label" }),
@@ -174,7 +174,7 @@ describe("the height a shape with none is drawn at", () => {
 
 	it("is answered for every shipped type that may leave the field out", () => {
 		for (const [type, definition] of standardObjectDocDefinitions) {
-			if (!supportsAutoHeight(definition)) {
+			if (!supportsAutoHeight(definition.features)) {
 				continue;
 			}
 			expect(deriveHeight(type, 240, "Label", 16), type).toBeGreaterThan(0);

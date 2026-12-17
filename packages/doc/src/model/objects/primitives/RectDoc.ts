@@ -3,6 +3,7 @@ import { DEFAULT_STROKE_WIDTH } from "../base/StrokeStyleDoc";
 import type { CreateObjectType } from "../types/CreateObjectType";
 import type { ObjectFeatures } from "../types/ObjectFeatures";
 import { DEFAULT_FONT_FAMILY } from "../types/text/CanvasFontFamily";
+import type { WithRequiredHeight } from "../types/WithRequiredHeight";
 import { AUTO_COLOR } from "../utils/autoColor";
 
 export const RectFeatures = {
@@ -24,7 +25,7 @@ export type RectDoc = CreateObjectType<
 	typeof RectDocBrand
 >;
 
-export const RECT_DOC_DEFAULTS: Omit<RectDoc, "id"> = {
+export const RECT_DOC_DEFAULTS: WithRequiredHeight<Omit<RectDoc, "id">> = {
 	type: "rect",
 	x: 0,
 	y: 0,
@@ -41,4 +42,4 @@ export const RECT_DOC_DEFAULTS: Omit<RectDoc, "id"> = {
 	fontSize: 16,
 	fontFamily: DEFAULT_FONT_FAMILY,
 	fontWeight: "normal",
-} as const as RectDoc;
+} as const as WithRequiredHeight<RectDoc>;

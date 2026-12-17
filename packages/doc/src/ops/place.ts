@@ -527,7 +527,7 @@ const requireAutoHeightType = (
 			`${object.id} has unknown object type "${object.type}", so its height mode cannot be changed`,
 		);
 	}
-	if (!supportsAutoHeight(definition)) {
+	if (!supportsAutoHeight(definition.features)) {
 		throw new DocOperationError(
 			`${object.id} ("${object.type}") does not support a text-derived height; only box shapes holding one body of text inside their box, and not opted out of it, do`,
 		);

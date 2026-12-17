@@ -208,7 +208,7 @@ const requireLayoutSupport = (
 			`object type "${type}" cannot take autoHeight together with a height: a height that follows the text is one the document does not state`,
 		);
 	}
-	if (!supportsAutoHeight(definition)) {
+	if (!supportsAutoHeight(definition.features)) {
 		throw new DocOperationError(
 			`object type "${type}" does not support a text-derived height; only box shapes holding one body of text inside their box, and not opted out of it, do`,
 		);

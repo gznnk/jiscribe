@@ -6,6 +6,7 @@ import {
 import type {
 	CreateObjectType,
 	ObjectFeatures,
+	WithRequiredHeight,
 } from "@jiscribe/canvas-sdk/doc";
 
 /** Type size the name is drawn at, shared with the record so the two read alike. */
@@ -79,7 +80,9 @@ export type UmlComponentDoc = CreateObjectType<
  * centered, as UML draws a type name — and the default box is wide enough that a
  * centered name clears the icon in the top-right corner.
  */
-export const UML_COMPONENT_DOC_DEFAULTS: Omit<UmlComponentDoc, "id"> = {
+export const UML_COMPONENT_DOC_DEFAULTS: WithRequiredHeight<
+	Omit<UmlComponentDoc, "id">
+> = {
 	type: "umlComponent",
 	x: 0,
 	y: 0,
@@ -95,4 +98,4 @@ export const UML_COMPONENT_DOC_DEFAULTS: Omit<UmlComponentDoc, "id"> = {
 	fontSize: UML_COMPONENT_FONT_SIZE,
 	fontFamily: DEFAULT_FONT_FAMILY,
 	fontWeight: "bold",
-} as const as UmlComponentDoc;
+} as const as WithRequiredHeight<UmlComponentDoc>;

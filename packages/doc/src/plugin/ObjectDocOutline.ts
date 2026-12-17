@@ -14,7 +14,8 @@ import type { Dimensions, Point } from "@jiscribe/geometry";
  *
  * Implementations declare what they read through `TDoc` and stay assignable to
  * this type as long as every field beyond the box is optional (the callout's
- * `Pick<CalloutDoc, "width" | "height" | "tail">`).
+ * `WithRequiredHeight<Pick<CalloutDoc, "width" | "height" | "tail">>`: a height
+ * is always handed in, the drawn one for a doc that states none).
  */
 export type ObjectDocOutlineCalculator<TDoc extends Dimensions = Dimensions> = (
 	doc: TDoc,

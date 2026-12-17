@@ -64,6 +64,11 @@ export type {
 	CanvasDocDiffContainerId,
 } from "./rules/diff/diffCanvasDocs";
 export type { CreateObjectType } from "./model/objects/types/CreateObjectType";
+// The rect a type that may leave its height out stores, and a calculator's view of
+// such a doc once a height is in place: a plugin author types its own docs and
+// calculators with them.
+export type { AutoHeightRect } from "./model/objects/types/AutoHeightRect";
+export type { WithRequiredHeight } from "./model/objects/types/WithRequiredHeight";
 // The field names each style group owns, tied to its Doc type so a field added to the
 // group cannot be left out. Consumers that enumerate style properties of their own —
 // the AI schema generator's property table is the one outside this package — build
@@ -214,7 +219,6 @@ export type { ObjectDocOverflowDiagnoser } from "./plugin/ObjectDocOverflow";
 // relaxes the field for exactly these types, and the doc-ops refuse to switch any
 // other.
 export { supportsAutoHeight } from "./rules/text/block/supportsAutoHeight";
-export type { AutoHeightDeclaration } from "./rules/text/block/supportsAutoHeight";
 // The rule a point-geometry type is held to: it has to declare as `bounds` the
 // box its doc does not store. Read by the plugin testing kit and by the headless
 // diagnostics.

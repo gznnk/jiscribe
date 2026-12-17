@@ -119,16 +119,18 @@ describe("createFrameObjectDefinition", () => {
 	it("carries an explicit denial across untouched", () => {
 		const denied = createFrameObjectDefinition<DemoDoc, DemoState>({
 			doc: createFrameObjectDoc({
-				features: DemoFeatures,
+				features: { ...DemoFeatures, autoHeight: false },
 				defaults: DEMO_DOC_DEFAULTS,
 				textRegion: calcFullBoxTextRegion,
-				autoHeight: false,
 			}),
 			component: DemoComponent,
 			textRegion: calcFullBoxTextRegion,
 		});
 
-		expect(denied.autoHeight).toBe(false);
+		expect(denied.features.autoHeight).toBe(false);
+		expect(denied.validateDoc({ x: 0, y: 0, width: 10 }, "root")).toEqual([
+			expect.objectContaining({ path: "root.height" }),
+		]);
 	});
 
 	it("carries the auto-height padding from the doc to the canvas definition", () => {

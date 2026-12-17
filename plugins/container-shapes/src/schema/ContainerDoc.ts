@@ -34,6 +34,9 @@ export const ContainerFeatures = {
 	text: "body",
 	textVerticalBasis: true,
 	connectable: true,
+	// The text region is the title band, so sizing the box from the text would
+	// give the height of the title and swallow whatever the container frames.
+	autoHeight: false,
 } as const satisfies ObjectFeatures;
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars

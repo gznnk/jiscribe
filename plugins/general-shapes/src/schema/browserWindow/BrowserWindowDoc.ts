@@ -7,6 +7,7 @@ import {
 import type {
 	CreateObjectType,
 	ObjectFeatures,
+	WithRequiredHeight,
 } from "@jiscribe/canvas-sdk/doc";
 
 /**
@@ -42,7 +43,9 @@ export type BrowserWindowDoc = CreateObjectType<
 	typeof BrowserWindowDocBrand
 >;
 
-export const BROWSER_WINDOW_DOC_DEFAULTS: Omit<BrowserWindowDoc, "id"> = {
+export const BROWSER_WINDOW_DOC_DEFAULTS: WithRequiredHeight<
+	Omit<BrowserWindowDoc, "id">
+> = {
 	type: "browserWindow",
 	x: 0,
 	y: 0,
@@ -58,4 +61,4 @@ export const BROWSER_WINDOW_DOC_DEFAULTS: Omit<BrowserWindowDoc, "id"> = {
 	fontSize: 16,
 	fontFamily: DEFAULT_FONT_FAMILY,
 	fontWeight: "normal",
-} as const as BrowserWindowDoc;
+} as const as WithRequiredHeight<BrowserWindowDoc>;

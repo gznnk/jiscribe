@@ -85,12 +85,11 @@ export const createFrameMapper = <
 		toState: (doc) => {
 			// A rect doc stating no height is one whose height follows its text.
 			//
-			// `supportsAutoHeight` is the actual verdict, and it reads the type's
-			// `autoHeight: false` denial, which a mapper cannot see. So
-			// `geometry === "rect"` stands in for the whole test. It holds because the parser has already applied the real
-			// verdict: `height` is required for every type it refuses
-			// (validateGeometryFields), so an absent height cannot reach this line
-			// unless the type genuinely derives one.
+			// The absence alone decides, not `supportsAutoHeight(features)`: a parsed
+			// doc lacks a height only where that verdict allowed it
+			// (validateGeometryFields), and a doc built without the parser (a
+			// factory's, a stencil's, a drag preview's) that states none is read the
+			// same way whatever its type.
 			//
 			// The frame is built at height 0, centred on the shape's own top edge
 			// where the doc's `x` / `y` anchor it (see getObjectBounds in

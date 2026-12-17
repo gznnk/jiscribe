@@ -190,9 +190,9 @@ describe("createFrameDocValidator auto height", () => {
 	});
 
 	it("keeps the height required where the type denies what its features imply", () => {
-		const validate = createFrameDocValidator(textBox, undefined, {
-			autoHeight: false,
-		});
+		const validate = createFrameDocValidator(
+			features({ text: "body", autoHeight: false }),
+		);
 		expect(paths(validate({ x: 0, y: 0, width: 10 }, "root"))).toEqual([
 			"root.height",
 		]);

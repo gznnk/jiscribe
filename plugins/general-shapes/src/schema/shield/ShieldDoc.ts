@@ -7,6 +7,7 @@ import {
 import type {
 	CreateObjectType,
 	ObjectFeatures,
+	WithRequiredHeight,
 } from "@jiscribe/canvas-sdk/doc";
 
 /**
@@ -45,7 +46,7 @@ export type ShieldDoc = CreateObjectType<
 	typeof ShieldDocBrand
 >;
 
-export const SHIELD_DOC_DEFAULTS: Omit<ShieldDoc, "id"> = {
+export const SHIELD_DOC_DEFAULTS: WithRequiredHeight<Omit<ShieldDoc, "id">> = {
 	type: "shield",
 	x: 0,
 	y: 0,
@@ -61,4 +62,4 @@ export const SHIELD_DOC_DEFAULTS: Omit<ShieldDoc, "id"> = {
 	fontSize: 14,
 	fontFamily: DEFAULT_FONT_FAMILY,
 	fontWeight: "normal",
-} as const as ShieldDoc;
+} as const as WithRequiredHeight<ShieldDoc>;

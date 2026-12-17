@@ -45,11 +45,14 @@ export type ObjectFeatures = {
 	 * names `children` among its `extraKeys` for a doc to be accepted with one.
 	 */
 	children?: boolean;
+	/**
+	 * Set to `false` by a `geometry: "rect"`, `text: "body"` type whose height is
+	 * settled by something other than its text (`container` is as tall as the
+	 * children it frames), so its `height` stays required (supportsAutoHeight). The
+	 * one denial the other features cannot imply, so there is no `true`. On a type
+	 * whose other features already keep `height` required (another geometry, any
+	 * other text) it changes nothing. Gates both the Doc type and what is accepted
+	 * at runtime.
+	 */
+	autoHeight?: false;
 };
-
-/** Boolean flag keys of ObjectFeatures (excludes the structural `type` / `geometry`). */
-export type ObjectFeatureFlag = {
-	[K in keyof ObjectFeatures]-?: ObjectFeatures[K] extends boolean | undefined
-		? K
-		: never;
-}[keyof ObjectFeatures];

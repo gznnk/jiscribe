@@ -97,14 +97,6 @@ type FrameObjectDocCommonParams = {
 	textSlotStyleDefaults?: ObjectTextSlotStyleDefaults;
 
 	/**
-	 * Pass `false` for a `"body"` shape whose box must not be sized from its
-	 * text, its height being settled by something else (the children it frames;
-	 * see `ObjectDocDefinition.autoHeight`). Omit it in every other case. It also
-	 * reaches the derived validator, which is what keeps `height` required.
-	 */
-	autoHeight?: false;
-
-	/**
 	 * Room a height derived from the text leaves above and below it (see
 	 * `ObjectDocDefinition.autoHeightPaddingEm`). Carried into the definition
 	 * as-is.
@@ -179,7 +171,6 @@ export const createFrameObjectDoc = ({
 	anchorRegion,
 	layoutContainer,
 	diagnoseOverflow,
-	autoHeight,
 	autoHeightPaddingEm,
 	description,
 	summary,
@@ -189,9 +180,7 @@ export const createFrameObjectDoc = ({
 	textSlotStyleDefaults,
 }: FrameObjectDocParams): ObjectDocDefinition => ({
 	features,
-	validateDoc: createFrameDocValidator(features, validateExtra, {
-		autoHeight,
-	}),
+	validateDoc: createFrameDocValidator(features, validateExtra),
 	extraKeys,
 	factory: factory ?? createFrameObjectFactory(defaults, { supportsBounds }),
 	defaults,
@@ -200,7 +189,6 @@ export const createFrameObjectDoc = ({
 	layoutContainer,
 	textRegion,
 	textSlotStyleDefaults,
-	autoHeight,
 	autoHeightPaddingEm,
 	diagnoseOverflow,
 	description,

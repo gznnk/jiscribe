@@ -264,6 +264,22 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `"route"`). `CurvedPoly`, `isCurvedPoly` and `checkCurveFeature` are gone, as
   is `ObjectFeatures.curve`: whether a vertex may carry handles follows from
   `geometry: "poly"`.
+- **Breaking for plugin authors: the auto-height denial is a feature, and the
+  doc types know which shapes may leave `height` out.** `autoHeight: false` moves
+  from `ObjectDocDefinition` and `createFrameObjectDoc`'s options into
+  `ObjectFeatures`; `supportsAutoHeight` takes the features alone
+  (`supportsAutoHeight(definition.features)`), and `createFrameDocValidator`
+  loses its third parameter, the features now carrying the denial. The type
+  `AutoHeightDeclaration` is gone. A doc type built by `CreateObjectType` from
+  `geometry: "rect"` and `text: "body"` features without the denial stores an
+  `AutoHeightRect`, so its `height` is `number | undefined`; the new
+  `WithRequiredHeight<T>` is what an outline or text-region calculator over such
+  a doc takes, and what its `*_DOC_DEFAULTS` are typed as. Both types are
+  exported from `@jiscribe/doc`, `@jiscribe/canvas-sdk/doc` and
+  `@jiscribe/canvas`. To migrate, move `autoHeight: false` from the definition
+  into the features, and type calculators and defaults reading `height` with
+  `WithRequiredHeight`. Documents, the parser and the generated schema are
+  unchanged.
 - **CLI: `render` embeds the document only in an output named `.jis.png` /
   `.jis.svg`.** It used to embed it in every image it wrote, which nothing
   documented, so a picture handed to someone carried the whole diagram. Any

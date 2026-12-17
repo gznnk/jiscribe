@@ -193,7 +193,7 @@ describe("awsGroupDocDefinition", () => {
 	});
 
 	it("does not size the frame from its title", () => {
-		expect(supportsAutoHeight(awsGroupDocDefinition)).toBe(false);
+		expect(supportsAutoHeight(awsGroupDocDefinition.features)).toBe(false);
 	});
 
 	it("is drawn by dragging a box, unlike the icon", () => {

@@ -110,7 +110,9 @@ model の値に対する検査。組み込み型とプラグインの型のバ�
 
 すべてのプロパティを手で定義する代わりに、各オブジェクト（Rect・Ellipse など）は必要な
 feature（Geometry・Transform・Fill・Stroke）を `CreateObjectType` ユーティリティで合成して
-生成する。
+生成する。本文テキストを 1 つ持つ `geometry: "rect"` の型は、features で `autoHeight: false` を
+宣言しない限り `height` を省略できる `AutoHeightRect` を持つ（`supportsAutoHeight`）。そうした doc を
+読む計算関数は `WithRequiredHeight` で受け取る。
 
 ```mermaid
 classDiagram
@@ -153,7 +155,7 @@ classDiagram
     class StrokeStyleDoc
     class FillStyleDoc
     class GeometryTypes {
-        Rect / Ellipse / Poly
+        Rect / AutoHeightRect / Ellipse / Poly
     }
 
     %% Relationships

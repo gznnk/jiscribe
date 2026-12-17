@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import type { Ellipse } from "@jiscribe/geometry";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
+import type { EllipseDoc } from "../../primitives/EllipseDoc";
+import type { RectDoc } from "../../primitives/RectDoc";
+import { RECT_DOC_DEFAULTS } from "../../primitives/RectDoc";
 import type { CreateObjectType } from "../CreateObjectType";
+import type { WithRequiredHeight } from "../WithRequiredHeight";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 declare const SourceCardDocBrand: unique symbol;
@@ -136,5 +141,59 @@ describe("CreateObjectType with text: innerLabel", () => {
 			labelFill: "#fff",
 		};
 		expect([aligned, filled]).toHaveLength(2);
+	});
+});
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+declare const DeniedBoxDocBrand: unique symbol;
+
+type DeniedBoxDoc = CreateObjectType<
+	{ type: "denied"; geometry: "rect"; text: "body"; autoHeight: false },
+	typeof DeniedBoxDocBrand
+>;
+
+/**
+ * Pins down where `height` may be left out of the doc (SupportsAutoHeight): an
+ * optional `height` on exactly the types the parser lets leave it out, a
+ * required one everywhere else.
+ */
+describe("CreateObjectType height", () => {
+	it("is optional on a rect type holding one body of text", () => {
+		expectTypeOf<RectDoc["height"]>().toEqualTypeOf<number | undefined>();
+		const autoHeight: RectDoc = { ...RECT_DOC_DEFAULTS, id: "rect-1" };
+		delete autoHeight.height;
+		expect(autoHeight.height).toBeUndefined();
+	});
+
+	it("stays required on a body type that denies it", () => {
+		expectTypeOf<DeniedBoxDoc["height"]>().toEqualTypeOf<number>();
+		// @ts-expect-error the type's height is not the text's to decide
+		const heightless: Omit<DeniedBoxDoc, typeof DeniedBoxDocBrand> = {
+			id: "denied-1",
+			type: "denied",
+			x: 0,
+			y: 0,
+			width: 10,
+		};
+		expect(heightless.id).toBe("denied-1");
+	});
+
+	it("stays required on a caption type", () => {
+		expectTypeOf<LabelIconDoc["height"]>().toEqualTypeOf<number>();
+	});
+
+	it("leaves an ellipse's geometry as it was", () => {
+		expectTypeOf<
+			Pick<EllipseDoc, "cx" | "cy" | "rx" | "ry">
+		>().toEqualTypeOf<Ellipse>();
+	});
+
+	it("is a number once WithRequiredHeight puts one in place", () => {
+		expectTypeOf<
+			WithRequiredHeight<Pick<RectDoc, "width" | "height">>
+		>().toEqualTypeOf<{ width: number; height: number }>();
+		expectTypeOf<
+			(typeof RECT_DOC_DEFAULTS)["height"]
+		>().toEqualTypeOf<number>();
 	});
 });

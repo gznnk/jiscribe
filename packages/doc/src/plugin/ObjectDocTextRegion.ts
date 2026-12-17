@@ -12,7 +12,10 @@ import type { Dimensions, Rect } from "@jiscribe/geometry";
  *
  * Implementations declare what they read through `TDoc` and take only the
  * parameters they use: a single-body shape's calculator is a one-argument
- * function of its box, and stays assignable to this type. The canvas calls the
+ * function of its box, and stays assignable to this type. A height is always
+ * handed in, a trial one while auto height is being derived
+ * (calcAutoShapeHeight), so a type whose doc may leave it out declares `TDoc`
+ * with `WithRequiredHeight`. The canvas calls the
  * same declaration with an object's state only to measure an auto-height body
  * (resizeAutoHeightStateToContent), so read only the width/height and the type's
  * own fields (`extraKeys`), which a state carries too. Where the canvas draws

@@ -6,6 +6,7 @@
 // The three group markers are absent: their label hangs beyond the tip, sized
 // from its own text, so they are `"label"` types whose UI definitions place the
 // caption (../presentation/shared/calcGroupMarkerTextRegion).
+import type { WithRequiredHeight } from "@jiscribe/canvas-sdk/doc";
 import type { Rect } from "@jiscribe/geometry";
 import { calcInsetRect } from "@jiscribe/geometry";
 
@@ -22,7 +23,7 @@ import type { NoteDoc } from "./note/NoteDoc";
  * @returns The region in local coordinates (shape center as origin)
  */
 export const calcCalloutTextRegion = (
-	shape: Pick<CalloutDoc, "width" | "height" | "tail">,
+	shape: WithRequiredHeight<Pick<CalloutDoc, "width" | "height" | "tail">>,
 ): Rect => {
 	const { width, height } = shape;
 	const { side } = resolveCalloutTail(shape);
@@ -49,7 +50,7 @@ export const calcCalloutTextRegion = (
 export const calcNoteTextRegion = ({
 	width,
 	height,
-}: Pick<NoteDoc, "width" | "height">): Rect =>
+}: WithRequiredHeight<Pick<NoteDoc, "width" | "height">>): Rect =>
 	calcInsetRect(
 		{ cx: 0, cy: 0, width, height },
 		{ right: width === 0 ? 0 : calcNoteFoldSize(width, height) / width },

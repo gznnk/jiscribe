@@ -31,7 +31,7 @@ import { CONTAINER_STYLE_ENTRIES } from "./style/containerStyleEntries";
  * layout section and the `header-fill` one to the fill section. Declaring it does not
  * drop the auto-height and vertical-basis switches: registration appends each where its
  * predicate admits the type (derivePropertyPanel), and container opts out of auto-height
- * in its doc definition.
+ * in its features (`ContainerFeatures.autoHeight`).
  */
 export const containerDefinition: ObjectTypeDefinition<
 	ContainerDoc,

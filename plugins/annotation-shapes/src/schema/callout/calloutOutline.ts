@@ -1,4 +1,7 @@
-import type { ObjectDocOutlineCalculator } from "@jiscribe/canvas-sdk/doc";
+import type {
+	ObjectDocOutlineCalculator,
+	WithRequiredHeight,
+} from "@jiscribe/canvas-sdk/doc";
 
 import type { CalloutDoc } from "./CalloutDoc";
 import { resolveCalloutTail } from "./CalloutDoc";
@@ -22,7 +25,7 @@ import { calcCalloutPolygon } from "./calloutTailGeometry";
  * plugins/general-shapes.
  */
 export const calloutOutline: ObjectDocOutlineCalculator<
-	Pick<CalloutDoc, "width" | "height" | "tail">
+	WithRequiredHeight<Pick<CalloutDoc, "width" | "height" | "tail">>
 > = (shape) => {
 	const { width, height } = shape;
 	return calcCalloutPolygon(

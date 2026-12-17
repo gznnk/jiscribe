@@ -1,6 +1,7 @@
 import type { Ellipse, Point, Rect } from "@jiscribe/geometry";
 import type { Brand, Prettify } from "@jiscribe/utility-types";
 
+import type { AutoHeightRect } from "./AutoHeightRect";
 import type { ObjectFeatures } from "./ObjectFeatures";
 import type { Poly } from "./Poly";
 import type { Route } from "./Route";
@@ -32,8 +33,32 @@ type GeometryDocByType = {
 	point: Point;
 };
 
-/** Geometry fields of a doc, picked by the type's declared geometry feature. */
-type GeometryDoc<T extends ObjectFeatures> = GeometryDocByType[T["geometry"]];
+/**
+ * Whether a doc of these features may leave `height` out: the compile-time mirror
+ * of supportsAutoHeight, true for `geometry: "rect"` with `text: "body"` unless
+ * `autoHeight: false` denies it. False for the widened `ObjectFeatures`, whose
+ * geometry is not known to be `"rect"`.
+ *
+ * @template T - The type's features, as the literal `as const` declares them
+ */
+export type SupportsAutoHeight<T extends ObjectFeatures> =
+	T["geometry"] extends "rect"
+		? T["text"] extends "body"
+			? T["autoHeight"] extends false
+				? false
+				: true
+			: false
+		: false;
+
+/**
+ * Geometry fields of a doc, picked by the type's declared geometry feature; a type
+ * that may leave its height out (SupportsAutoHeight) stores an AutoHeightRect
+ * instead of the plain `Rect`.
+ */
+type GeometryDoc<T extends ObjectFeatures> =
+	SupportsAutoHeight<T> extends true
+		? AutoHeightRect
+		: GeometryDocByType[T["geometry"]];
 
 /**
  * The doc-side text fields each TextType contributes, `none` standing for a
@@ -64,7 +89,8 @@ type TextDoc<T extends ObjectFeatures> =
  * Conditionally includes feature interfaces based on provided features.
  * Automatically applies branding to prevent structural type compatibility.
  *
- * The text fields follow the declared TextType (see {@link TextDocByType}).
+ * The text fields follow the declared TextType (see {@link TextDocByType}), and
+ * `height` is optional exactly where {@link SupportsAutoHeight} says so.
  *
  * @template T - ObjectFeatures configuration
  * @template S - Unique symbol for branding (prevents direct assignment between types)

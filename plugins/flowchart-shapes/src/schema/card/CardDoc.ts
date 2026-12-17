@@ -7,6 +7,7 @@ import {
 import type {
 	CreateObjectType,
 	ObjectFeatures,
+	WithRequiredHeight,
 } from "@jiscribe/canvas-sdk/doc";
 
 /** Length of the cut corner as a fraction of the shorter side. */
@@ -38,7 +39,7 @@ export type CardDoc = CreateObjectType<
 	typeof CardDocBrand
 >;
 
-export const CARD_DOC_DEFAULTS: Omit<CardDoc, "id"> = {
+export const CARD_DOC_DEFAULTS: WithRequiredHeight<Omit<CardDoc, "id">> = {
 	type: "card",
 	x: 0,
 	y: 0,
@@ -54,4 +55,4 @@ export const CARD_DOC_DEFAULTS: Omit<CardDoc, "id"> = {
 	fontSize: 16,
 	fontFamily: DEFAULT_FONT_FAMILY,
 	fontWeight: "normal",
-} as const as CardDoc;
+} as const as WithRequiredHeight<CardDoc>;

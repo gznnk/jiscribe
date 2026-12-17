@@ -2,6 +2,7 @@ import { DEFAULT_FONT_FAMILY } from "@jiscribe/canvas-sdk/doc";
 import type {
 	CreateObjectType,
 	ObjectFeatures,
+	WithRequiredHeight,
 } from "@jiscribe/canvas-sdk/doc";
 
 /**
@@ -28,7 +29,7 @@ export type StickyDoc = CreateObjectType<
 	typeof StickyDocBrand
 >;
 
-export const STICKY_DOC_DEFAULTS: Omit<StickyDoc, "id"> = {
+export const STICKY_DOC_DEFAULTS: WithRequiredHeight<Omit<StickyDoc, "id">> = {
 	type: "sticky",
 	x: 0,
 	y: 0,
@@ -42,4 +43,4 @@ export const STICKY_DOC_DEFAULTS: Omit<StickyDoc, "id"> = {
 	fontSize: 14,
 	fontFamily: DEFAULT_FONT_FAMILY,
 	fontWeight: "normal",
-} as const as StickyDoc;
+} as const as WithRequiredHeight<StickyDoc>;

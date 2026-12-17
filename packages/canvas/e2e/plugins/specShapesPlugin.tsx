@@ -41,6 +41,7 @@ import type {
 	StencilIconProps,
 	FrameShapeProps,
 	TextEditable,
+	WithRequiredHeight,
 } from "../../src";
 import {
 	BODY_TEXT_SLOT_ID,
@@ -351,7 +352,7 @@ type CardDoc = CreateObjectType<typeof CardFeatures, typeof CardDocBrand>;
 declare const CardStateBrand: unique symbol;
 type CardState = CreateObjectState<typeof CardFeatures, typeof CardStateBrand>;
 
-const CARD_DOC_DEFAULTS: Omit<CardDoc, "id"> = {
+const CARD_DOC_DEFAULTS: WithRequiredHeight<Omit<CardDoc, "id">> = {
 	type: "card",
 	x: 0,
 	y: 0,
@@ -367,7 +368,7 @@ const CARD_DOC_DEFAULTS: Omit<CardDoc, "id"> = {
 	fontSize: 14,
 	fontFamily: DEFAULT_FONT_FAMILY,
 	fontWeight: "normal",
-} as const as CardDoc;
+} as const as WithRequiredHeight<CardDoc>;
 
 /**
  * Hand-written rather than built with `createFrameObject`: that helper returns a

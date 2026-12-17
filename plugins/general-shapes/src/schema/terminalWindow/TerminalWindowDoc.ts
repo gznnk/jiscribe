@@ -7,6 +7,7 @@ import {
 import type {
 	CreateObjectType,
 	ObjectFeatures,
+	WithRequiredHeight,
 } from "@jiscribe/canvas-sdk/doc";
 
 /**
@@ -35,7 +36,9 @@ export type TerminalWindowDoc = CreateObjectType<
 	typeof TerminalWindowDocBrand
 >;
 
-export const TERMINAL_WINDOW_DOC_DEFAULTS: Omit<TerminalWindowDoc, "id"> = {
+export const TERMINAL_WINDOW_DOC_DEFAULTS: WithRequiredHeight<
+	Omit<TerminalWindowDoc, "id">
+> = {
 	type: "terminalWindow",
 	x: 0,
 	y: 0,
@@ -51,4 +54,4 @@ export const TERMINAL_WINDOW_DOC_DEFAULTS: Omit<TerminalWindowDoc, "id"> = {
 	fontSize: 16,
 	fontFamily: DEFAULT_FONT_FAMILY,
 	fontWeight: "normal",
-} as const as TerminalWindowDoc;
+} as const as WithRequiredHeight<TerminalWindowDoc>;

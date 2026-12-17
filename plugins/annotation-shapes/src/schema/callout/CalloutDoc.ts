@@ -8,6 +8,7 @@ import {
 import type {
 	CreateObjectType,
 	ObjectFeatures,
+	WithRequiredHeight,
 } from "@jiscribe/canvas-sdk/doc";
 
 /**
@@ -105,23 +106,24 @@ export type CalloutDoc = CreateObjectType<
 	}
 >;
 
-export const CALLOUT_DOC_DEFAULTS: Omit<CalloutDoc, "id"> = {
-	type: "callout",
-	x: 0,
-	y: 0,
-	width: 160,
-	height: 110,
-	fill: DEFAULT_FILL,
-	stroke: AUTO_COLOR,
-	strokeWidth: DEFAULT_STROKE_WIDTH,
-	text: "",
-	textAlign: "center",
-	verticalAlign: "middle",
-	fontColor: AUTO_COLOR,
-	fontSize: 16,
-	fontFamily: DEFAULT_FONT_FAMILY,
-	fontWeight: "normal",
-} as const as CalloutDoc;
+export const CALLOUT_DOC_DEFAULTS: WithRequiredHeight<Omit<CalloutDoc, "id">> =
+	{
+		type: "callout",
+		x: 0,
+		y: 0,
+		width: 160,
+		height: 110,
+		fill: DEFAULT_FILL,
+		stroke: AUTO_COLOR,
+		strokeWidth: DEFAULT_STROKE_WIDTH,
+		text: "",
+		textAlign: "center",
+		verticalAlign: "middle",
+		fontColor: AUTO_COLOR,
+		fontSize: 16,
+		fontFamily: DEFAULT_FONT_FAMILY,
+		fontWeight: "normal",
+	} as const as WithRequiredHeight<CalloutDoc>;
 
 /**
  * Effective tail of a callout: what the field says, or the default where it is

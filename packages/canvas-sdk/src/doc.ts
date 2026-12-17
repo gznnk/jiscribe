@@ -4,6 +4,7 @@
  */
 
 export type {
+	AutoHeightRect,
 	CanvasDoc,
 	CanvasDocPlugin,
 	CreateObjectType,
@@ -27,6 +28,7 @@ export type {
 	TextSlotContent,
 	TextSlotStyle,
 	VisualLine,
+	WithRequiredHeight,
 } from "@jiscribe/doc";
 export {
 	advanceTextMeasurementGeneration,

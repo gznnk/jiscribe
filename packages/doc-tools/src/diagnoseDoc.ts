@@ -199,7 +199,10 @@ const resolveDrawnHeight = (
 	}
 	// The first test narrows the type only: a "body" type always declares a
 	// region (resolveDocDefinitions refuses it otherwise).
-	if (definition.textRegion === undefined || !supportsAutoHeight(definition)) {
+	if (
+		definition.textRegion === undefined ||
+		!supportsAutoHeight(definition.features)
+	) {
 		return { height: 0, heightIsDrawn: false };
 	}
 	// The search lays text out through the doc layer rather than through this

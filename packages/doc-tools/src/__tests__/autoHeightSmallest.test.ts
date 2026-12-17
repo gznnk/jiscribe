@@ -64,7 +64,8 @@ const MATRIX_TEXTS: readonly { name: string; text: RichText }[] = [
 const autoHeightTypes = [...standardObjectDocDefinitions]
 	.filter(
 		([, definition]) =>
-			supportsAutoHeight(definition) && definition.textRegion !== undefined,
+			supportsAutoHeight(definition.features) &&
+			definition.textRegion !== undefined,
 	)
 	.map(([type, definition]) => ({ type, definition }));
 

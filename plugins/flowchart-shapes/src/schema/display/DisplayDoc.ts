@@ -7,6 +7,7 @@ import {
 import type {
 	CreateObjectType,
 	ObjectFeatures,
+	WithRequiredHeight,
 } from "@jiscribe/canvas-sdk/doc";
 
 /** Depth of the pointed left edge as a fraction of the width. */
@@ -39,20 +40,21 @@ export type DisplayDoc = CreateObjectType<
 	typeof DisplayDocBrand
 >;
 
-export const DISPLAY_DOC_DEFAULTS: Omit<DisplayDoc, "id"> = {
-	type: "display",
-	x: 0,
-	y: 0,
-	width: 140,
-	height: 80,
-	fill: DEFAULT_FILL,
-	stroke: AUTO_COLOR,
-	strokeWidth: DEFAULT_STROKE_WIDTH,
-	text: "",
-	textAlign: "center",
-	verticalAlign: "middle",
-	fontColor: AUTO_COLOR,
-	fontSize: 16,
-	fontFamily: DEFAULT_FONT_FAMILY,
-	fontWeight: "normal",
-} as const as DisplayDoc;
+export const DISPLAY_DOC_DEFAULTS: WithRequiredHeight<Omit<DisplayDoc, "id">> =
+	{
+		type: "display",
+		x: 0,
+		y: 0,
+		width: 140,
+		height: 80,
+		fill: DEFAULT_FILL,
+		stroke: AUTO_COLOR,
+		strokeWidth: DEFAULT_STROKE_WIDTH,
+		text: "",
+		textAlign: "center",
+		verticalAlign: "middle",
+		fontColor: AUTO_COLOR,
+		fontSize: 16,
+		fontFamily: DEFAULT_FONT_FAMILY,
+		fontWeight: "normal",
+	} as const as WithRequiredHeight<DisplayDoc>;

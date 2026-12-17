@@ -7,6 +7,7 @@ import {
 import type {
 	CreateObjectType,
 	ObjectFeatures,
+	WithRequiredHeight,
 } from "@jiscribe/canvas-sdk/doc";
 
 /**
@@ -43,7 +44,7 @@ export type FileDoc = CreateObjectType<
 	typeof FileDocBrand
 >;
 
-export const FILE_DOC_DEFAULTS: Omit<FileDoc, "id"> = {
+export const FILE_DOC_DEFAULTS: WithRequiredHeight<Omit<FileDoc, "id">> = {
 	type: "file",
 	x: 0,
 	y: 0,
@@ -59,4 +60,4 @@ export const FILE_DOC_DEFAULTS: Omit<FileDoc, "id"> = {
 	fontSize: 16,
 	fontFamily: DEFAULT_FONT_FAMILY,
 	fontWeight: "normal",
-} as const as FileDoc;
+} as const as WithRequiredHeight<FileDoc>;

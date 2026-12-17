@@ -7,6 +7,7 @@ import {
 import type {
 	CreateObjectType,
 	ObjectFeatures,
+	WithRequiredHeight,
 } from "@jiscribe/canvas-sdk/doc";
 
 /** How far each bottom corner is inset from the top corner, as a fraction of the width. */
@@ -37,7 +38,9 @@ export type TrapezoidDoc = CreateObjectType<
 	typeof TrapezoidDocBrand
 >;
 
-export const TRAPEZOID_DOC_DEFAULTS: Omit<TrapezoidDoc, "id"> = {
+export const TRAPEZOID_DOC_DEFAULTS: WithRequiredHeight<
+	Omit<TrapezoidDoc, "id">
+> = {
 	type: "trapezoid",
 	x: 0,
 	y: 0,
@@ -53,4 +56,4 @@ export const TRAPEZOID_DOC_DEFAULTS: Omit<TrapezoidDoc, "id"> = {
 	fontSize: 16,
 	fontFamily: DEFAULT_FONT_FAMILY,
 	fontWeight: "normal",
-} as const as TrapezoidDoc;
+} as const as WithRequiredHeight<TrapezoidDoc>;

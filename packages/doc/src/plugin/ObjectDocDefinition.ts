@@ -130,16 +130,6 @@ export type ObjectDocDefinition = {
 	textSlotStyleDefaults?: ObjectTextSlotStyleDefaults;
 
 	/**
-	 * Set to `false` by a `geometry: "rect"`, `"body"` type whose height is settled by
-	 * something other than its text (`container` is as tall as the children it
-	 * frames) — the one denial
-	 * {@link import("../rules/text/block/supportsAutoHeight").supportsAutoHeight} cannot derive from the
-	 * features. A type may only deny what its features imply, so there is no `true`;
-	 * a `"source"` type needs none, the features already ruling it out.
-	 */
-	autoHeight?: false;
-
-	/**
 	 * Room a derived height leaves above the text and again below it, in multiples
 	 * of the body slot's font size, outside the text box's own `TEXT_BOX_PADDING_Y`.
 	 * A finite number at or above 0; omitted, or any other value, means

@@ -7,6 +7,7 @@ import {
 import type {
 	CreateObjectType,
 	ObjectFeatures,
+	WithRequiredHeight,
 } from "@jiscribe/canvas-sdk/doc";
 
 /** Length of the cut top corners as a fraction of the shorter side. */
@@ -39,7 +40,9 @@ export type LoopLimitDoc = CreateObjectType<
 	typeof LoopLimitDocBrand
 >;
 
-export const LOOP_LIMIT_DOC_DEFAULTS: Omit<LoopLimitDoc, "id"> = {
+export const LOOP_LIMIT_DOC_DEFAULTS: WithRequiredHeight<
+	Omit<LoopLimitDoc, "id">
+> = {
 	type: "loopLimit",
 	x: 0,
 	y: 0,
@@ -55,4 +58,4 @@ export const LOOP_LIMIT_DOC_DEFAULTS: Omit<LoopLimitDoc, "id"> = {
 	fontSize: 16,
 	fontFamily: DEFAULT_FONT_FAMILY,
 	fontWeight: "normal",
-} as const as LoopLimitDoc;
+} as const as WithRequiredHeight<LoopLimitDoc>;

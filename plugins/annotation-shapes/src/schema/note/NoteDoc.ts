@@ -7,6 +7,7 @@ import {
 import type {
 	CreateObjectType,
 	ObjectFeatures,
+	WithRequiredHeight,
 } from "@jiscribe/canvas-sdk/doc";
 
 /**
@@ -44,7 +45,7 @@ export type NoteDoc = CreateObjectType<
 	typeof NoteDocBrand
 >;
 
-export const NOTE_DOC_DEFAULTS: Omit<NoteDoc, "id"> = {
+export const NOTE_DOC_DEFAULTS: WithRequiredHeight<Omit<NoteDoc, "id">> = {
 	type: "note",
 	x: 0,
 	y: 0,
@@ -62,4 +63,4 @@ export const NOTE_DOC_DEFAULTS: Omit<NoteDoc, "id"> = {
 	fontSize: 16,
 	fontFamily: DEFAULT_FONT_FAMILY,
 	fontWeight: "normal",
-} as const as NoteDoc;
+} as const as WithRequiredHeight<NoteDoc>;

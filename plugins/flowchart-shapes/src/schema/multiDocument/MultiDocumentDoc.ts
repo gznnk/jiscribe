@@ -7,6 +7,7 @@ import {
 import type {
 	CreateObjectType,
 	ObjectFeatures,
+	WithRequiredHeight,
 } from "@jiscribe/canvas-sdk/doc";
 
 /**
@@ -43,7 +44,9 @@ export type MultiDocumentDoc = CreateObjectType<
 	typeof MultiDocumentDocBrand
 >;
 
-export const MULTI_DOCUMENT_DOC_DEFAULTS: Omit<MultiDocumentDoc, "id"> = {
+export const MULTI_DOCUMENT_DOC_DEFAULTS: WithRequiredHeight<
+	Omit<MultiDocumentDoc, "id">
+> = {
 	type: "multiDocument",
 	x: 0,
 	y: 0,
@@ -59,4 +62,4 @@ export const MULTI_DOCUMENT_DOC_DEFAULTS: Omit<MultiDocumentDoc, "id"> = {
 	fontSize: 16,
 	fontFamily: DEFAULT_FONT_FAMILY,
 	fontWeight: "normal",
-} as const as MultiDocumentDoc;
+} as const as WithRequiredHeight<MultiDocumentDoc>;

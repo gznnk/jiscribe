@@ -7,6 +7,7 @@ import {
 import type {
 	CreateObjectType,
 	ObjectFeatures,
+	WithRequiredHeight,
 } from "@jiscribe/canvas-sdk/doc";
 
 /** Width of each inner vertical bar as a fraction of the width (shared by renderer and text region). */
@@ -37,7 +38,9 @@ export type SubroutineDoc = CreateObjectType<
 	typeof SubroutineDocBrand
 >;
 
-export const SUBROUTINE_DOC_DEFAULTS: Omit<SubroutineDoc, "id"> = {
+export const SUBROUTINE_DOC_DEFAULTS: WithRequiredHeight<
+	Omit<SubroutineDoc, "id">
+> = {
 	type: "subroutine",
 	x: 0,
 	y: 0,
@@ -53,4 +56,4 @@ export const SUBROUTINE_DOC_DEFAULTS: Omit<SubroutineDoc, "id"> = {
 	fontSize: 16,
 	fontFamily: DEFAULT_FONT_FAMILY,
 	fontWeight: "normal",
-} as const as SubroutineDoc;
+} as const as WithRequiredHeight<SubroutineDoc>;

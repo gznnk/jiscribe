@@ -4,7 +4,6 @@ import {
 	isCaptionText,
 } from "../model/objects/types/text/TextType";
 import type { ObjectDocValidator } from "../plugin/ObjectDocValidator";
-import type { AutoHeightDeclaration } from "../rules/text/block/supportsAutoHeight";
 import { supportsAutoHeight } from "../rules/text/block/supportsAutoHeight";
 import { validateGeometryFields } from "../validators/fieldGroups/validateGeometryFields";
 import {
@@ -35,19 +34,15 @@ import { validateTransformFields } from "../validators/fieldGroups/validateTrans
  * (`ObjectDocValidatorRegistry.register`), so a validator never carries an
  * allow-list of its own.
  *
- * @param features - Geometry kind and capability flags; decides which builders run
+ * @param features - Geometry kind and capability flags; decides which builders run,
+ *   and whether a `geometry: "rect"` doc may leave `height` out (supportsAutoHeight)
  * @param extra - Shape-specific checks, run after the ones features imply
- * @param declaration - The type's `autoHeight`, which with `features` decides
- *   whether its `height` may be left out (see `supportsAutoHeight`). Pass the
- *   very value the definition carries; omitting it lets a `geometry: "rect"`,
- *   `text: "body"` type leave `height` out
  */
 export const createFrameDocValidator = (
 	features: ObjectFeatures,
 	extra?: ObjectDocValidator,
-	declaration?: Omit<AutoHeightDeclaration, "features">,
 ): ObjectDocValidator => {
-	const autoHeight = supportsAutoHeight({ features, ...declaration });
+	const autoHeight = supportsAutoHeight(features);
 	return (o, path) => [
 		...validateGeometryFields(o, path, features.geometry, autoHeight),
 		...(features.transform ? validateTransformFields(o, path) : []),

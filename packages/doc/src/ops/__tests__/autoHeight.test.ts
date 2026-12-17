@@ -174,8 +174,11 @@ describe("bounds of a shape that states no height", () => {
 					objects: {
 						fixed: {
 							...cappedDefinition,
-							features: { ...cappedDefinition.features, type: "fixed" },
-							autoHeight: false,
+							features: {
+								...cappedDefinition.features,
+								type: "fixed",
+								autoHeight: false,
+							},
 						},
 					},
 				},

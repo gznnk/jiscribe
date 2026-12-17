@@ -7,6 +7,7 @@ import {
 import type {
 	CreateObjectType,
 	ObjectFeatures,
+	WithRequiredHeight,
 } from "@jiscribe/canvas-sdk/doc";
 
 /**
@@ -44,7 +45,7 @@ export type CloudDoc = CreateObjectType<
 	typeof CloudDocBrand
 >;
 
-export const CLOUD_DOC_DEFAULTS: Omit<CloudDoc, "id"> = {
+export const CLOUD_DOC_DEFAULTS: WithRequiredHeight<Omit<CloudDoc, "id">> = {
 	type: "cloud",
 	x: 0,
 	y: 0,
@@ -60,4 +61,4 @@ export const CLOUD_DOC_DEFAULTS: Omit<CloudDoc, "id"> = {
 	fontSize: 16,
 	fontFamily: DEFAULT_FONT_FAMILY,
 	fontWeight: "normal",
-} as const as CloudDoc;
+} as const as WithRequiredHeight<CloudDoc>;

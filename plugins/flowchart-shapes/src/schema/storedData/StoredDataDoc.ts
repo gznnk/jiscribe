@@ -7,6 +7,7 @@ import {
 import type {
 	CreateObjectType,
 	ObjectFeatures,
+	WithRequiredHeight,
 } from "@jiscribe/canvas-sdk/doc";
 
 /**
@@ -44,7 +45,9 @@ export type StoredDataDoc = CreateObjectType<
 	typeof StoredDataDocBrand
 >;
 
-export const STORED_DATA_DOC_DEFAULTS: Omit<StoredDataDoc, "id"> = {
+export const STORED_DATA_DOC_DEFAULTS: WithRequiredHeight<
+	Omit<StoredDataDoc, "id">
+> = {
 	type: "storedData",
 	x: 0,
 	y: 0,
@@ -60,4 +63,4 @@ export const STORED_DATA_DOC_DEFAULTS: Omit<StoredDataDoc, "id"> = {
 	fontSize: 16,
 	fontFamily: DEFAULT_FONT_FAMILY,
 	fontWeight: "normal",
-} as const as StoredDataDoc;
+} as const as WithRequiredHeight<StoredDataDoc>;

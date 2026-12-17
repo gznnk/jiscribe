@@ -6,6 +6,7 @@ import {
 import type {
 	CreateObjectType,
 	ObjectFeatures,
+	WithRequiredHeight,
 } from "@jiscribe/canvas-sdk/doc";
 
 /** Type size the name is drawn at, shared with the record so the two read alike. */
@@ -75,7 +76,9 @@ export type UmlPackageDoc = CreateObjectType<
  * below the 16px tab roughly as tall as a record's title band over one
  * compartment, so the two shapes balance side by side.
  */
-export const UML_PACKAGE_DOC_DEFAULTS: Omit<UmlPackageDoc, "id"> = {
+export const UML_PACKAGE_DOC_DEFAULTS: WithRequiredHeight<
+	Omit<UmlPackageDoc, "id">
+> = {
 	type: "umlPackage",
 	x: 0,
 	y: 0,
@@ -91,4 +94,4 @@ export const UML_PACKAGE_DOC_DEFAULTS: Omit<UmlPackageDoc, "id"> = {
 	fontSize: UML_PACKAGE_FONT_SIZE,
 	fontFamily: DEFAULT_FONT_FAMILY,
 	fontWeight: "bold",
-} as const as UmlPackageDoc;
+} as const as WithRequiredHeight<UmlPackageDoc>;

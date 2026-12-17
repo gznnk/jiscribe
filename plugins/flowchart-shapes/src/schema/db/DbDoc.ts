@@ -7,6 +7,7 @@ import {
 import type {
 	CreateObjectType,
 	ObjectFeatures,
+	WithRequiredHeight,
 } from "@jiscribe/canvas-sdk/doc";
 
 /**
@@ -39,7 +40,7 @@ declare const DbDocBrand: unique symbol;
 
 export type DbDoc = CreateObjectType<typeof DbFeatures, typeof DbDocBrand>;
 
-export const DB_DOC_DEFAULTS: Omit<DbDoc, "id"> = {
+export const DB_DOC_DEFAULTS: WithRequiredHeight<Omit<DbDoc, "id">> = {
 	type: "db",
 	x: 0,
 	y: 0,
@@ -55,4 +56,4 @@ export const DB_DOC_DEFAULTS: Omit<DbDoc, "id"> = {
 	fontSize: 16,
 	fontFamily: DEFAULT_FONT_FAMILY,
 	fontWeight: "normal",
-} as const as DbDoc;
+} as const as WithRequiredHeight<DbDoc>;

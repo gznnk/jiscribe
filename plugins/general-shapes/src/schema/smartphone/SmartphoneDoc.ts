@@ -7,6 +7,7 @@ import {
 import type {
 	CreateObjectType,
 	ObjectFeatures,
+	WithRequiredHeight,
 } from "@jiscribe/canvas-sdk/doc";
 
 /**
@@ -50,7 +51,9 @@ export type SmartphoneDoc = CreateObjectType<
 	typeof SmartphoneDocBrand
 >;
 
-export const SMARTPHONE_DOC_DEFAULTS: Omit<SmartphoneDoc, "id"> = {
+export const SMARTPHONE_DOC_DEFAULTS: WithRequiredHeight<
+	Omit<SmartphoneDoc, "id">
+> = {
 	type: "smartphone",
 	x: 0,
 	y: 0,
@@ -66,4 +69,4 @@ export const SMARTPHONE_DOC_DEFAULTS: Omit<SmartphoneDoc, "id"> = {
 	fontSize: 14,
 	fontFamily: DEFAULT_FONT_FAMILY,
 	fontWeight: "normal",
-} as const as SmartphoneDoc;
+} as const as WithRequiredHeight<SmartphoneDoc>;

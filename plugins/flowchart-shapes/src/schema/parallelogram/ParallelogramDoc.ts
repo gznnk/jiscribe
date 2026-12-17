@@ -7,6 +7,7 @@ import {
 import type {
 	CreateObjectType,
 	ObjectFeatures,
+	WithRequiredHeight,
 } from "@jiscribe/canvas-sdk/doc";
 
 /**
@@ -41,7 +42,9 @@ export type ParallelogramDoc = CreateObjectType<
 	typeof ParallelogramDocBrand
 >;
 
-export const PARALLELOGRAM_DOC_DEFAULTS: Omit<ParallelogramDoc, "id"> = {
+export const PARALLELOGRAM_DOC_DEFAULTS: WithRequiredHeight<
+	Omit<ParallelogramDoc, "id">
+> = {
 	type: "parallelogram",
 	x: 0,
 	y: 0,
@@ -57,4 +60,4 @@ export const PARALLELOGRAM_DOC_DEFAULTS: Omit<ParallelogramDoc, "id"> = {
 	fontSize: 16,
 	fontFamily: DEFAULT_FONT_FAMILY,
 	fontWeight: "normal",
-} as const as ParallelogramDoc;
+} as const as WithRequiredHeight<ParallelogramDoc>;

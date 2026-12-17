@@ -7,6 +7,7 @@ import {
 import type {
 	CreateObjectType,
 	ObjectFeatures,
+	WithRequiredHeight,
 } from "@jiscribe/canvas-sdk/doc";
 
 /** Height of the sloping top edge as a fraction of the height (shared by renderer and text region). */
@@ -38,7 +39,9 @@ export type ManualInputDoc = CreateObjectType<
 	typeof ManualInputDocBrand
 >;
 
-export const MANUAL_INPUT_DOC_DEFAULTS: Omit<ManualInputDoc, "id"> = {
+export const MANUAL_INPUT_DOC_DEFAULTS: WithRequiredHeight<
+	Omit<ManualInputDoc, "id">
+> = {
 	type: "manualInput",
 	x: 0,
 	y: 0,
@@ -54,4 +57,4 @@ export const MANUAL_INPUT_DOC_DEFAULTS: Omit<ManualInputDoc, "id"> = {
 	fontSize: 16,
 	fontFamily: DEFAULT_FONT_FAMILY,
 	fontWeight: "normal",
-} as const as ManualInputDoc;
+} as const as WithRequiredHeight<ManualInputDoc>;

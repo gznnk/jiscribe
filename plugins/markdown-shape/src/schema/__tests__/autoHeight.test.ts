@@ -8,7 +8,7 @@ describe("markdown auto height", () => {
 		// The shared text layout would measure the source, not the headings, lists
 		// and code blocks the shape actually draws. The denial follows from the
 		// source body rather than from a declaration of its own.
-		expect(markdownDocDefinition.autoHeight).toBeUndefined();
-		expect(supportsAutoHeight(markdownDocDefinition)).toBe(false);
+		expect(markdownDocDefinition.features.autoHeight).toBeUndefined();
+		expect(supportsAutoHeight(markdownDocDefinition.features)).toBe(false);
 	});
 });

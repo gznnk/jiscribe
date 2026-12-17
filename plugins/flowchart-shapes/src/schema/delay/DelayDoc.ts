@@ -7,6 +7,7 @@ import {
 import type {
 	CreateObjectType,
 	ObjectFeatures,
+	WithRequiredHeight,
 } from "@jiscribe/canvas-sdk/doc";
 
 /**
@@ -34,7 +35,7 @@ export type DelayDoc = CreateObjectType<
 	typeof DelayDocBrand
 >;
 
-export const DELAY_DOC_DEFAULTS: Omit<DelayDoc, "id"> = {
+export const DELAY_DOC_DEFAULTS: WithRequiredHeight<Omit<DelayDoc, "id">> = {
 	type: "delay",
 	x: 0,
 	y: 0,
@@ -50,4 +51,4 @@ export const DELAY_DOC_DEFAULTS: Omit<DelayDoc, "id"> = {
 	fontSize: 16,
 	fontFamily: DEFAULT_FONT_FAMILY,
 	fontWeight: "normal",
-} as const as DelayDoc;
+} as const as WithRequiredHeight<DelayDoc>;

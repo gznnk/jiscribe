@@ -145,6 +145,8 @@ export type {
 	MetaDoc,
 	CreateObjectType,
 	ObjectFeatures,
+	AutoHeightRect,
+	WithRequiredHeight,
 	GeometryType,
 	ObjectFactory,
 	ObjectDimensions,
