@@ -8,9 +8,17 @@ import {
 	calcAutoShapeHeight,
 	calcFullBoxTextRegion,
 	calcOneLineAutoHeight,
+	isOwnTopEdgeMovedOffBoxTop,
+	readFrameTransform,
 	resolveTextSlotStyle,
 } from "@jiscribe/doc";
-import { isFrame, roundToDecimal } from "@jiscribe/geometry";
+import type { Frame } from "@jiscribe/geometry";
+import {
+	calcFrameCenterFromTopCenter,
+	calcFrameKeyPoint,
+	isFrame,
+	roundToDecimal,
+} from "@jiscribe/geometry";
 
 import type { ObjectState } from "../base/ObjectState";
 import { isTextStyleState } from "../base/TextStyleState";
@@ -20,9 +28,11 @@ import { readRichTextSlot } from "../types/TextSlots";
 /**
  * Re-derives the height of a shape whose document states none
  * (`ObjectState.autoHeight`): the shortest height its text region holds the
- * wrapped body at ({@link calcAutoShapeHeight}). The box's top edge — the
- * `y` the document stores — stays where it is, so a growing text pushes the
- * bottom edge down and leaves everything above it alone.
+ * wrapped body at ({@link calcAutoShapeHeight}). The shape's own top edge —
+ * what the `x` / `y` the document stores anchor (see `getObjectBounds` in
+ * `@jiscribe/doc`) — stays where it is, so a growing text pushes its own bottom
+ * edge away and leaves everything on the other side of that edge alone, turned
+ * or flipped as the shape is.
  *
  * Measured against the very region the shape draws its text in and the style
  * that region draws it with, which is what keeps the derived height the height
@@ -81,17 +91,50 @@ export const resizeAutoHeightStateToContent = (
 };
 
 /**
- * The state at `height` with its top edge kept: the `y` the document stores is
- * the box's top, so a re-derived height moves the bottom edge alone. The top is
- * rounded the way the doc mapper rounds it, so repeated measurements land on
- * the same centre instead of drifting a float epsilon each time the text
- * changes.
+ * The state at `height` with its own top edge kept — the frame's `topCenter`
+ * key point — so a re-derived height moves its own bottom edge alone. The edge
+ * is rounded the way the doc mapper writes it (FrameMapper), and rebuilt from
+ * the rounded pair the way its `toState` seeds it, so repeated measurements land
+ * on the same centre instead of drifting a float epsilon each time the text
+ * changes, and a save and reload lands on this very frame. A type without
+ * `turnAndFlip` is read unturned (readFrameTransform).
  */
 const resizeKeepingTop = (
-	state: ObjectState & { cy: number; height: number },
+	state: ObjectState & Frame,
 	height: number,
 ): ObjectState => {
-	const top = roundToDecimal(state.cy - state.height / 2, PRECISION.COORDINATE);
-	const resized = { ...state, cy: top + height / 2, height };
+	const transform = readFrameTransform(state);
+	// Unturned and not flipped vertically the key point is the box's top, which
+	// is kept without trigonometry so such a shape's numbers stay exact.
+	if (!isOwnTopEdgeMovedOffBoxTop(transform)) {
+		const top = roundToDecimal(
+			state.cy - state.height / 2,
+			PRECISION.COORDINATE,
+		);
+		const resized = { ...state, cy: top + height / 2, height };
+		return resized;
+	}
+	const topCenter = calcFrameKeyPoint(
+		{
+			cx: state.cx,
+			cy: state.cy,
+			width: state.width,
+			height: state.height,
+			...transform,
+		},
+		"topCenter",
+	);
+	const halfWidth = state.width / 2;
+	const center = calcFrameCenterFromTopCenter(
+		{
+			x:
+				roundToDecimal(topCenter.x - halfWidth, PRECISION.COORDINATE) +
+				halfWidth,
+			y: roundToDecimal(topCenter.y, PRECISION.COORDINATE),
+		},
+		{ width: state.width, height },
+		transform,
+	);
+	const resized = { ...state, cx: center.x, cy: center.y, height };
 	return resized;
 };

@@ -41,7 +41,7 @@ Command パターンで一元管理するしくみ。
 
 - `CommandRegistry`（`commands/CommandRegistry.ts`）… キャンバスごとに 1 つあり、レジストリ束の `registries.command` として引く。ID で引く `get`、キーイベントに一致するコマンドを全て返す `findAllByShortcut` など
 - `handleCommand`（`commands/handlers/handleCommand.ts`）… `busyLabel` を宣言したコマンドは保留として記録し、インジケーターを描いた後に `RUN_PENDING_COMMAND` が走らせる。それ以外は同じファイルの `executeCommand` に渡し、`get` で引いたコマンドが `execute` を持たないとき、または `isCommandRunnable` が拒んだとき（下記のカテゴリの関門、続いて `canExecute`）は state をそのまま返し、それ以外は `execute` を呼ぶ
-- `useKeyboardShortcuts`（`hooks/`）… keydown を `findAllByShortcut` で解決し、`canExecute` が通った最初の 1 つを dispatch（プラグインが足したコマンドは組み込みより先に問う）（どれも通らなければキーはブラウザへ渡す。入力フィールド上では無効化）。`callbacks` に実行を渡されたコマンドはそちらを呼ぶ。プレビュー中は view 以外のコマンドが取るキーを、実行せずに握りつぶす
+- `useKeyboardShortcuts`（`hooks/`）… keydown を `findAllByShortcut` で解決し、`canExecute` が通った最初の 1 つを dispatch（プラグインが足したコマンドは組み込みより先に問う）（どれも通らなければキーはブラウザへ渡す。入力フィールド上では無効化）。`callbacks` に実行を渡されたコマンドはそちらを呼ぶ。プレビュー中とポインターを押している間（下記）は、view 以外のコマンドが取るキーを実行せずに握りつぶす
 - `CommandUtils`… プラットフォーム判定・`getPlatformShortcuts` / `formatShortcut`（`⌘A` ↔ `Ctrl+A`）
 - 登録は `registries/`（`initializeCommands`）でまとめて行う
 
@@ -54,6 +54,7 @@ Command パターンで一元管理するしくみ。
 
 `Command.category` は UI 上のグルーピングに使う分類で、取りうる値は `CommandTypes.ts` にある。
 実行の関門も兼ね、ドラッグ中とプレビュー中は `"view"` のコマンドしか実行されない（`commands/utils/isCommandRunnable.ts`。カテゴリの無いプラグインのコマンドも止まる）。
+キーボードショートカットは、ポインターを押したままドラッグの閾値に届く前でも（`CanvasControllerState.isPressHeld`）同じコマンドを拒む。押下がそのまま、コマンドの変えた state をドラッグし始めないためで、この関門はキーボードの入口にだけあり reducer には無い（効かない入口は `useKeyboardShortcuts` が `isPressHeld` を読む箇所に挙げてある）。
 ディレクトリ構成の方が細かいのは、実装上の整理単位だからである。
 
 ## Undo / Redo（history）
@@ -84,7 +85,8 @@ Ctrl/Cmd+Y が今までどおり届く。
 `copy` / `cut` は選択を内部クリップボード（state の `internalClipboard`）へ書き、`useClipboardWrite` が
 それをシステムクリップボードへ書き出す。`paste` はシステムクリップボードを読み出し（読めないか不正なら
 内部クリップボードを使う）、`PASTE` アクションで適用する（`useClipboardPaste` → `handlePaste`）。
-`duplicate` はクリップボードを介さずに選択を複製する。
+`duplicate` はクリップボードを介さずに選択を複製する。Alt を押して始めた移動ドラッグも同じ手順で複製する
+（`insertSelectionDuplicates`。[ジェスチャーシステム](./04-gesture-system.ja.md)の「Alt ドラッグで選択を複製する」参照）。
 
 > **untrusted 入力の検証**: クリップボード経由で外部から入る JSON は信頼できないため、貼り付けの
 > 境界で検証する（[設計思想](./01-design-philosophy.ja.md) の「境界での防御」）。`useClipboardPaste` は

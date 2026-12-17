@@ -18,7 +18,8 @@ import { useKeyboardShortcuts } from "../useKeyboardShortcuts";
  * are walked in registry order (contributed ahead of built-ins), and the first
  * that has a callback or can execute takes the key. Also that the recognizer's
  * pending gestures are dispatched and committed before the key is decided, and
- * that Escape mid-marquee cancels the drag rather than reaching the commands.
+ * that Escape mid-marquee cancels the drag rather than reaching the commands,
+ * and that preview and a held press take only view commands.
  */
 
 // Without this React treats every `act` below as unsupported and warns.
@@ -488,6 +489,86 @@ describe("useKeyboardShortcuts", () => {
 
 			expect(pressCtrl("KeyZ")).toBe(false);
 			expect(dispatch).not.toHaveBeenCalled();
+		});
+	});
+
+	describe("while a press is held", () => {
+		const pressHeldState: CanvasControllerState = {
+			...initialCanvasState,
+			isPressHeld: true,
+		};
+
+		it("swallows a key a non-view command would take, without running it", () => {
+			const { dispatch, pressCtrl } = mountShortcuts(
+				createTestRegistries(),
+				{},
+				undefined,
+				pressHeldState,
+			);
+
+			expect(pressCtrl("KeyA")).toBe(true);
+			expect(dispatch).not.toHaveBeenCalled();
+		});
+
+		it("swallows a callback-executed command's key without calling it", () => {
+			const undo = vi.fn();
+			const paste = vi.fn();
+			const { dispatch, pressCtrl } = mountShortcuts(
+				createTestRegistries(),
+				{ undo, paste },
+				undefined,
+				pressHeldState,
+			);
+
+			expect(pressCtrl("KeyZ")).toBe(true);
+			expect(pressCtrl("KeyV")).toBe(true);
+			expect(undo).not.toHaveBeenCalled();
+			expect(paste).not.toHaveBeenCalled();
+			expect(dispatch).not.toHaveBeenCalled();
+		});
+
+		it("still runs a view command", () => {
+			const { dispatch, pressCtrl } = mountShortcuts(
+				createTestRegistries(),
+				{},
+				undefined,
+				pressHeldState,
+			);
+
+			expect(pressCtrl("Equal")).toBe(true);
+			expect(dispatch).toHaveBeenCalledWith({
+				type: "COMMAND",
+				commandId: "zoomIn",
+			});
+		});
+
+		it("leaves a key no command claims to the browser", () => {
+			const { dispatch, pressCtrl } = mountShortcuts(
+				createTestRegistries(),
+				{},
+				undefined,
+				pressHeldState,
+			);
+
+			expect(pressCtrl("KeyZ")).toBe(false);
+			expect(dispatch).not.toHaveBeenCalled();
+		});
+
+		it("runs the command once the pending gestures release the press", () => {
+			const { dispatch, pressCtrl } = mountShortcuts(
+				createTestRegistries(),
+				{},
+				(setCanvasState) => {
+					setCanvasState(initialCanvasState);
+				},
+				pressHeldState,
+			);
+
+			expect(pressCtrl("KeyA")).toBe(true);
+			expect(dispatch).toHaveBeenCalledWith({
+				type: "COMMAND",
+				commandId: "selectAll",
+			});
 		});
 	});
 });

@@ -10,6 +10,7 @@ describe("resetUiState", () => {
 			selection: EMPTY_SELECTION,
 			drag: null,
 			inertialScrolling: false,
+			isPressHeld: false,
 			dragStartCaches: { keyPoints: {}, snapCandidates: null },
 			contextMenuPosition: null,
 			objectMenuOpenId: null,

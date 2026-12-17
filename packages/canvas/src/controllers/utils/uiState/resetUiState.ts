@@ -26,6 +26,7 @@ export type UiStateReset = Pick<
 	| "pathPreview"
 	| "drag"
 	| "inertialScrolling"
+	| "isPressHeld"
 	| "dragStartCaches"
 	| "contextMenuPosition"
 	| "objectMenuOpenId"
@@ -59,6 +60,9 @@ export const resetUiState = (): UiStateReset => ({
 	// Same reason as drag: cancelPendingGesture() may kill a fling during
 	// the swap, and the flag must not outlive it.
 	inertialScrolling: false,
+	// Same reason as drag: a press cancelPendingGesture() drops fires no gesture
+	// to lower it.
+	isPressHeld: false,
 	dragStartCaches: { keyPoints: {}, snapCandidates: null },
 	contextMenuPosition: null,
 	objectMenuOpenId: null,

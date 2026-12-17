@@ -17,7 +17,10 @@ whole page, and a trackpad pinch arrives as the same event.
 
 The kinds of gesture are defined by `GestureType` (`controllers/gestures/recognizer/GestureRecognizerTypes.ts`).
 Besides press, drag start / move / end and click / doubleClick, there are wheel, pinch, longPress,
-inertial scrolling, hover, and more.
+pressCancel, inertial scrolling, hover, and more. A press the recognizer took (`pressed`) is ended by
+exactly one of `click` / `doubleClick` / `dragEnd` / `longPress` / `pressCancel`; `pressCancel` ends,
+without a release, one that had not confirmed a drag (its pointer was cancelled, or a second touch turned
+it into a pinch). The one exception is a press `cancelPendingGesture` drops, which fires nothing.
 
 A `Gesture` carries both SVG and client coordinates (`start` / `last` / `delta`), modifier keys
 (`mods`), the hovered elements (`getHovered()`, a lazy + memoized hit test), `targetId` / `targetKind`,
@@ -55,8 +58,8 @@ Key points:
   handlers reject it via `isPerTargetInteraction`), before anything else it does: a hover moves the
   rubber band of that path and nothing else.
 - **Two-finger pinch (touch)**: A second touch pointerdown arriving before the first touch confirms a drag
-  discards the pending press and enters pinch mode; `pinch` gestures carry `zoomScale` (finger-distance
-  ratio) and `scrollDelta` (midpoint movement), coalesced to one per frame (`settleBatch`).
+  closes the pending press with `pressCancel` and enters pinch mode; `pinch` gestures carry `zoomScale`
+  (finger-distance ratio) and `scrollDelta` (midpoint movement), coalesced to one per frame (`settleBatch`).
   During a canvas pan drag the second touch closes the pan with `dragEnd` and enters the pinch; during an
   object drag or shape drawing — and for mouse/pen — an extra pointerdown is simply ignored (palm
   rejection, issue #25).
@@ -67,7 +70,9 @@ Key points:
   select the shape (or connector) they landed on before opening the menu, through
   the same `determineClickSelection` the left click uses, so the menu acts on what was
   pointed at; a target already in the selection keeps the whole selection, and the
-  background changes nothing (`selectContextMenuTarget`).
+  background drops it, unless a drawing tool is armed (`selectContextMenuTarget`). The
+  menu lists the canvas's own commands over an empty selection and the selection's
+  otherwise (`ContextMenu`).
 - **Inertial scrolling**: A middle-/right-button pan (and in preview or with Space held a mouse or pen primary-button pan) released while still moving leaves a fling behind. The
   recognizer records raw pointer samples in `enqueue` (`feed` sees at most one move per frame, too coarse
   to measure a flick), estimates the release velocity over `FLING_VELOCITY_WINDOW_MS` (`calcFlingVelocity`),
@@ -95,7 +100,7 @@ Key points:
 `handleGesture` (`controllers/gestures/handlers/handleGesture.ts`) is the router.
 It converts a `Gesture` into a `CanvasEvent` (`wheel` branches into `zoom` / `scroll` depending on whether `ctrl` is held;
 `inertialScroll` always becomes `scroll`; `pinch` decomposes into `zoom` followed by `scroll`;
-`inertialScrollEnd` is consumed there as a state transition and routed nowhere)
+`inertialScrollEnd` and `pressCancel` are consumed there as state transitions and routed nowhere)
 and passes it to the target handler via `gestureHandlerRegistry`. Each handler uses `targetKind` to
 determine whether it should process the event. The registry holds exactly one handler per
 `targetKind` (`controllers/registries/initializeGestureHandlerRegistry.ts`); where a kind needs finer splitting (by `targetId`, `data-action` / `data-part`, or event type), that
@@ -136,6 +141,9 @@ objects / keyPoints / snapCandidates, etc. at the start of the operation, and th
 measured from it; everything else that belongs to one drag rides on it too — the snap and axis-lock
 guides, whether the edge scrolls, a marquee's rectangle, a connector being pulled out, a preset dragged
 off the StencilLibrary, the bounds being drawn — so the close-out that drops `drag` ends all of it.
+`isPressHeld` spans the press around the drag: `handleGesture` raises it on `pressed` and lowers it on
+the gesture that ends the press, after the handlers have run, so a command a handler runs cannot leave
+it otherwise. The keyboard shortcuts read it ([Command System](./05-command-system.md)).
 
 One rule holds across the two axes and is kept by the handlers rather than the types: a drag on
 canvas content never runs beside an open text edit. The handlers whose gestures can change canvas
@@ -225,6 +233,27 @@ the type (a polygon's first edge), and a marker on the first vertex, filled in w
 SnapGuides and AxisLockGuide draw a drag's feedback, or with none, `pathPreview`'s: the drag that places
 a vertex stays inert and writes no feedback of its own. Both read `pathPreview` only while `mode.path` is
 present. A hover changes `pathPreview` and nothing else, so the objects' memo holds through it.
+
+### Alt-dragging a selection copies it
+
+A move drag on a shape that starts with Alt held drags copies of the selection and leaves the
+originals in place (`duplicateSelectionOnAltDrag`, called by `ObjectEventHandler` at `dragStart` once
+the selection is settled). Only the Alt of the `dragStart` counts, so pressing or releasing it later in
+the drag changes nothing; a touch drag never copies. What is copied, where the copies go and how
+references are pointed at them are Duplicate's (`insertSelectionDuplicates`), but the copies start
+exactly over their sources and become the selection. They are written into `startSnapshot.objects`
+along with `objects`, the snapshot's selection fields are rebuilt over them, and the snap candidates
+frozen before the copy are kept, so the originals are what a copy snaps to. Nothing is committed until
+the `dragEnd`, which records the copy and the move as one history entry, unless the copies end where they
+started: a release whose delta, after snapping and the axis lock, is zero within `EPSILON` (float error,
+as a snap back onto the original leaves) takes them back instead (`discardUnmovedAltDragCopies`). The
+objects return to the record the drag opened on (`drag.objectsBeforeDrag`, which every drag keeps and nothing
+rewrites), and the root order, the selection and the multi-select group to what they were before the copy, kept
+on the drag as `stateBeforeCopies`; nothing is committed, and the group structure settle step does nothing on a
+transition that leaves a drag's objects the ones it opened on, so a group of one member it put back is not
+dissolved.
+Only the release counts: a drag that went far and came back copies nothing, one released a pixel off copies. A connector's own drags, a
+connector label's and those of the controls (resize, rotate, vertex) never copy.
 
 ### Editing a polygon's or polyline's vertices and curve handles
 

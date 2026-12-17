@@ -487,9 +487,6 @@ importers:
       '@jiscribe/plugin-container-shapes':
         specifier: workspace:*
         version: link:../../plugins/container-shapes
-      '@jiscribe/plugin-er-shapes':
-        specifier: workspace:*
-        version: link:../../plugins/er-shapes
       '@jiscribe/plugin-flowchart-shapes':
         specifier: workspace:*
         version: link:../../plugins/flowchart-shapes

@@ -49,6 +49,20 @@ aspectLock?: boolean }`, each read for a frame type (geometry `"rect"`,
   the rotation and flips, by the same rule, without building the frame.
   `docOps.listTypes` gives each
   frame type's `transform` flags.
+- **`@jiscribe/geometry` exports `calcRotatedFrameScaleFactors`** (and its
+  result type `RotatedFrameScaleFactors`): what a rotated frame's own width and
+  height are multiplied by when the space it sits in is stretched along the
+  axes, the rule the canvas resizes a group's rotated children by and the doc
+  ops `resizeObject(s)` now do too.
+- **Canvas: Alt-dragging a shape duplicates it.** A move drag that starts with
+  Alt held drags a copy of the selection and leaves the original in place; the
+  copy is selected, and one undo takes it away. Released where it started (a
+  short drag snapping back onto the original included), the drag copies
+  nothing and leaves no history entry. What is copied and where the copy goes
+  match Duplicate (Ctrl/Cmd+D): the selection with its descendants, and the
+  connectors attached only to copied shapes. Only the Alt at the start of the
+  drag counts, and touch drags never copy. `CanvasDrag` gains
+  `objectsBeforeDrag`, a required field: the objects the drag opened on.
 - **Canvas: a polyline or polygon can be drawn one vertex at a time.** With
   either tool armed, a click on the canvas places the first vertex, and each
   click after it places the next, over shapes already there as well; once one
@@ -185,6 +199,33 @@ aspectLock?: boolean }`, each read for a frame type (geometry `"rect"`,
   curve from its start and back from its end. `@jiscribe/doc`'s
   `calcCurvedConnectorArrowHeadRadians` aims the heads of a curved connector
   the same way, from its spans.
+- **Canvas: the state says whether a pointer press is held.**
+  `CanvasControllerState.isPressHeld`, a required field, is true from a press
+  on the canvas until it is let go, cancelled, held into a long press or turned
+  into a pinch, whether or not it has started a drag.
+- **Canvas: align and distribute the selection from the sidebar.** Eight new
+  commands, `alignLeft`, `alignHorizontalCenter`, `alignRight`, `alignTop`,
+  `alignVerticalCenter`, `alignBottom`, `distributeHorizontally` and
+  `distributeVertically`, sit as icon buttons in two new rows of the properties
+  sidebar's Arrange section, labelled by the new messages `propertyPanelAlign`
+  and `propertyPanelDistribute`. Each selected object moves as one block along
+  one axis only: a group with its children, measured by the box around the
+  shapes in it (a connector among them left out); a rotated shape by the
+  axis-aligned box it occupies; a container shape without what lies inside it.
+  Align brings every object's edge or centre onto that of the box around them
+  all (two objects or more); distribute takes the objects in the order of their
+  leading (left or top) edge, keeps the first and the last in that order and
+  spaces the ones between with equal gaps (three or more). One press is
+  one undo step, and a press that moves nothing records nothing. They have no
+  shortcut and no menu entry; a command a host's `commands` leave out gets no
+  button, and a row left with none is not drawn. The Japanese label of the
+  Arrange section is 「重なり・整列・グループ」 instead of 「重なりとグループ」.
+- **`@jiscribe/doc`: `calcAlignDeltas` and `calcDistributeDeltas`.** How far
+  each of a list of boxes moves to align it on an edge or to spread the list
+  along an axis, the calculation behind both the doc ops `alignObjects` /
+  `distributeObjects` and the canvas's align and distribute commands.
+  `isHorizontalAlignEdge` tells which axis an edge's deltas are along.
+  `AlignEdge` and `DistributeAxis` are exported from the root as before.
 
 ### Changed
 
@@ -231,6 +272,61 @@ aspectLock?: boolean }`, each read for a frame type (geometry `"rect"`,
   required to be a `TransformedFrame` and now is an `ObjectState & Frame`. The
   turn drawn and computed with is read through `readTransformedFrame`, and a
   state of a type without `turnAndFlip` is written back with its frame alone.
+- **A shape that states no `height` and is turned or flipped vertically is
+  anchored by its own top edge.** Its stored `x` / `y` now put the middle of
+  the side its first line of text is on at `(x + width / 2, y)`, rotation and
+  flips applied, so a growing text moves its own bottom edge alone: typing
+  into a rect turned 90° no longer widens it on both sides and slides it down,
+  and one turned 180° or flipped vertically no longer pushes its first line
+  away. A shape that states its height, and one neither turned nor flipped
+  vertically, keeps reading `x` / `y` as its box's top-left before the turn, so
+  its numbers do not change. The canvas (its mapper and the height derivation)
+  and the doc layer (`getObjectBounds`, the frame it is turned in, connector
+  paths, and the ops that turn, scale, resize, create or switch the height mode
+  of such a shape) follow the same rule. `resizeObject(s)` keeps the top-left
+  of the box such a shape, or a group holding one, reports. **An existing
+  document holding a turned or vertically flipped shape with no `height` draws
+  it somewhere else**: where its stored pair now puts its top edge.
+  `@jiscribe/geometry` exports `calcFrameCenterFromTopCenter`, the inverse of
+  the `topCenter` key point.
+- **Canvas: a right click on the background drops the selection, and the
+  context menu follows what is selected.** A right click (or a touch long
+  press) on empty canvas now clears the selection as a left click there does,
+  except while a drawing tool is armed. The menu then lists the canvas's own
+  commands (Undo, Redo, Paste, Select All, Export); over a selection it lists
+  the selection's commands as before, the ones that cannot run drawn disabled.
+  A press on the menu between its items, or on a disabled item, stays with the
+  menu: it no longer closes it or reaches the canvas underneath.
+- **The doc ops `alignObjects` / `distributeObjects` and the AI tools
+  `align_objects` / `distribute_objects` measure each object by the box it
+  occupies as drawn**, rotation and flips applied, a group by the union of what
+  its shapes occupy, as the canvas measures them. A rotated shape used to be
+  aligned by its untransformed box. Both ops also refuse an id given more than
+  once.
+- **The doc ops `getObjectBounds` / `getCombinedBounds` / `listObjects` /
+  `findObjects` / `setPosition(s)` and the AI tools `get_object_bounds`,
+  `get_combined_bounds`, `list_objects`, `find_objects` and `set_positions` work
+  on the box an object occupies as drawn**, as align and distribute do: the
+  axis-aligned box around its frame turned by its own rotation. A 160x60 rect
+  turned 90° now reports 60 x 160 where it is drawn, `find_objects` `within`
+  tests that box, and `set_positions` puts that box's top-left where it is told,
+  so a box read back from `get_object_bounds` and handed to it leaves the shape
+  where it is. An unrotated object (a flipped one or one turned 180° included)
+  is measured as before, the reported box now rounded to 4 decimals;
+  `layout_objects` and `add_objects` still take the box before the rotation, and
+  `resize_objects` a shape's size before it (see below).
+- **The doc ops `resizeObject(s)` and the AI tool `resize_objects` keep the
+  top-left of the box `getObjectBounds` / `get_object_bounds` reports.** A
+  rotated shape still takes the size as its own extents before the rotation,
+  but used to be scaled about its untransformed corner, moving all four drawn
+  corners and its centre; it is now put back so the box it occupies as drawn
+  starts where it did. A group takes the size as that of the box it reports and
+  is scaled about that box's top-left, which for a group holding a rotated
+  shape used to be its untransformed union. A block text in `textLayout:
+"block"` that is rotated or flipped keeps that top-left too: its stored corner
+  is the one drawn top-left, so a wider wrap used to shift the box it reports.
+  An object neither rotated (off a multiple of 180°, or for a block text at all)
+  nor holding one is resized exactly as before.
 - **Breaking: the connector's geometry is `"route"`.** `GeometryType` gains
   `"route"`, the waypoints a line passes through, and `ConnectorFeatures.geometry`
   is `"route"` where it was `"poly"`; `"poly"` is now the polygon and the
@@ -291,6 +387,41 @@ aspectLock?: boolean }`, each read for a frame type (geometry `"rect"`,
 
 ### Fixed
 
+- **The doc op `setHeightMode` and the AI tool `set_height_mode` keep a rotated
+  shape where it is drawn.** Its height was changed about its untransformed
+  corner, so a rect turned 90° and made taller slid sideways; the shape's own
+  top edge, turned and flipped with it, now stays where it was, as the canvas's
+  Auto Height switch keeps it.
+- **A group's rotated shapes are scaled along their own axes when the group is
+  resized by `resizeObject(s)` / `resize_objects`.** Every member took the
+  world-axis factors on its own width and height and was scaled about its
+  stored corner, so a member turned 90° in a group widened grew taller on
+  screen and drifted. A member rotated off a multiple of 180° now has its
+  centre scaled and its own width and height multiplied by the factors its
+  rotation gives them, as the canvas scales one (exact at a quarter turn, the
+  canvas's approximation in between), its height written even where it stated
+  none. The group's own stored rotation is left out, as the reported box leaves
+  it out, so a rotated group's members are scaled along the world axes rather
+  than the group's, unlike on the canvas. The box a group ends at can miss the
+  size asked for when it holds a member rotated other than by a quarter turn or
+  one sized by its content (a text, table or ER entity, whose centre alone
+  moves).
+- **Canvas: a context menu opened while a drawing tool is armed closes on the
+  next press.** A right click mid-path, or before dragging out a shape, used to
+  leave the menu open over the canvas while the vertices or the shape went on
+  being placed.
+- **The doc ops `alignObjects` / `distributeObjects` and the AI tools
+  `align_objects` / `distribute_objects` no longer move an object twice when
+  its group is listed with it.** An id inside another listed id now moves only
+  with that one, as on the canvas; when too few ids are left to move on their
+  own, the error names the ones set aside.
+- **A shortcut pressed with the button held, before the pointer moves far
+  enough to drag, no longer acts on what the press is about to drag.** Delete,
+  Ctrl/Cmd+D, an arrow nudge, Enter opening a text edit, undo and the rest
+  went through and the press then dragged the state they left. The keyboard
+  now refuses the same commands it refuses mid-drag until the button is let
+  go; the view commands still run, and in preview Escape no longer leaves it
+  while the button is held. A key pressed with the release itself applies.
 - **Repeated Duplicate and Paste keep the spacing you set.** After moving a
   copy and duplicating or pasting again, the next copy was spaced by only how
   far the copy had been moved, leaving out the step it had already been placed

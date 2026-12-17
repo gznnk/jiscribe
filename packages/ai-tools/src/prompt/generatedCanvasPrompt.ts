@@ -1,7 +1,7 @@
 // 生成物。編集しないこと（pnpm generate:schema で再生成）。
 // 正本は engine/packages/doc-schema/parts/ にある。
 
-export const GENERATED_CANVAS_PROMPT = `<!-- jiscribe guide 0.13.0+5d465ca5 -->
+export const GENERATED_CANVAS_PROMPT = `<!-- jiscribe guide 0.13.0+b7cae79b -->
 
 # Drawing on a Jiscribe canvas
 

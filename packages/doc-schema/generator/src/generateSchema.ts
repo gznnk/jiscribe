@@ -321,8 +321,8 @@ function buildDefaultOverrideNode(
 }
 
 const RECT_GEOMETRY_DESCRIPTIONS = {
-	x: "Left-edge X coordinate of the bounding box.",
-	y: "Top-edge Y coordinate of the bounding box.",
+	x: "Left-edge X coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there (x + width / 2, y) is the middle of its own top edge.",
+	y: "Top-edge Y coordinate of the bounding box before any rotation, except on a shape that leaves `height` out and is turned or flipped vertically: there it is the y of the middle of its own top edge.",
 	width: "Bounding-box width in pixels.",
 	height: "Bounding-box height in pixels.",
 } as const;
@@ -333,7 +333,7 @@ const RECT_GEOMETRY_DESCRIPTIONS = {
  * text" (see supportsAutoHeight).
  */
 const AUTO_HEIGHT_NOTE =
-	"Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes.";
+	"Optional: omit it and the height follows the text — the box is sized to the smallest one the wrapped text fits in, and re-sized whenever the text or the width changes. x / y then anchor the shape's own top edge (the side its first line is on), so the height grows from it however the shape is turned or flipped.";
 
 /**
  * Properties of the rect geometry (x/y/width/height).

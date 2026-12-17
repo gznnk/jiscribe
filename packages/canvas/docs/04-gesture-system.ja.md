@@ -16,7 +16,10 @@
 ブラウザがページ全体をズームしてしまうため。トラックパッドのピンチも同じイベントで届く。
 
 ジェスチャーの種類の正本は `GestureType`（`controllers/gestures/recognizer/GestureRecognizerTypes.ts`）。
-押下・ドラッグの開始／途中／終了・click / doubleClick のほか、wheel・pinch・longPress・慣性スクロール・hover などがある。
+押下・ドラッグの開始／途中／終了・click / doubleClick のほか、wheel・pinch・longPress・pressCancel・慣性スクロール・hover などがある。
+recognizer が取った押下（`pressed`）は、`click` / `doubleClick` / `dragEnd` / `longPress` / `pressCancel` の
+ちょうど 1 つで終わる。`pressCancel` は、ドラッグを確定していない押下が離されずに終わったとき（ポインターが
+キャンセルされた、または 2 本目のタッチでピンチになった）に出る。例外は `cancelPendingGesture` が捨てた押下で、何も出ない。
 
 `Gesture` は SVG 座標とクライアント座標の両方（`start` / `last` / `delta`）、修飾キー
 （`mods`）、ホバー要素（`getHovered()`：遅延評価＋メモ化のヒットテスト）、`targetId` / `targetKind`、
@@ -51,7 +54,7 @@
   （per-target ハンドラは `isPerTargetInteraction` で拒否）、他の何よりも先に処理する。hover が動かすのは
   その描画のラバーバンドだけである。
 - **2本指ピンチ（タッチ）**: 1本目のタッチがドラッグ確定する前に2本目の pointerdown が来ると、
-  保留中の press を破棄してピンチモードに入る。`pinch` は `zoomScale`（指間距離比）と
+  保留中の press を `pressCancel` で閉じてピンチモードに入る。`pinch` は `zoomScale`（指間距離比）と
   `scrollDelta`（中点移動）を載せ、1フレーム1発火に集約される（`settleBatch`）。
   キャンバスのパンドラッグ中は2本目で `dragEnd` を発火してパンを閉じ、ピンチへ移行する。
   図形ドラッグ中・シェイプ描画中およびマウス／ペンでは追加の pointerdown を単に無視する
@@ -62,7 +65,8 @@
   右クリック相当としてコンテキストメニューを開く。どちらも開く前に着地した図形
   （またはコネクター）を選択する。判定は左クリックと同じ `determineClickSelection` なので、
   メニューは指した対象に効く。既に選択に含まれる対象なら選択はそのまま保たれ、
-  背景では何も変わらない（`selectContextMenuTarget`）。
+  背景では選択が外れる（描画ツールを構えている間は外れない。`selectContextMenuTarget`）。
+  メニューの項目は、選択が空ならキャンバス向け、そうでなければ選択向けになる（`ContextMenu`）。
 - **慣性スクロール**: 中／右ボタンのパン（プレビュー中と Space を押している間はマウス／ペンの主ボタンのパンも）を動かしたまま離すと、view が滑り続ける。recognizer は
   生のポインタ座標を `enqueue` で記録し（`feed` は1フレーム1移動しか見ないのでフリックの計測には粗い）、
   `FLING_VELOCITY_WINDOW_MS` 分の区間から離した瞬間の速度を求め（`calcFlingVelocity`）、
@@ -88,7 +92,7 @@
 `handleGesture`（`controllers/gestures/handlers/handleGesture.ts`）がルーター。
 `Gesture` を `CanvasEvent` に変換し（`wheel` は `ctrl` の有無で `zoom` / `scroll` に分岐、
 `inertialScroll` は常に `scroll`、`pinch` は `zoom` → `scroll` の順に分解、
-`inertialScrollEnd` は状態遷移として消費しどこにも渡さない）、
+`inertialScrollEnd` と `pressCancel` は状態遷移として消費しどこにも渡さない）、
 `gestureHandlerRegistry` 経由で対象ハンドラへ渡す。各ハンドラは `targetKind` で
 自分が処理すべきイベントかを判定する。registry には `targetKind` ごとに 1 ハンドラだけを
 登録する（`controllers/registries/initializeGestureHandlerRegistry.ts`）。さらに細かい分岐（`targetId` / `data-action` / `data-part` / イベント種）が要る kind では、
@@ -127,6 +131,9 @@
 `drag.startSnapshot` は操作開始時の objects / keyPoints / snapCandidates 等で、ドラッグ中の計算はこれを基準にする。
 ドラッグ単位のもの（スナップと軸ロックのガイド、端スクロールの可否、範囲選択の矩形、引き出し中のコネクター、
 StencilLibrary から運ぶプリセット、描画中の範囲）もすべて `drag` に載るので、締めで `drag` を落とせば全部終わる。
+`isPressHeld` はドラッグを挟む押下 1 回分で、`handleGesture` が `pressed` で立て、押下を終えるジェスチャーで倒す。
+立て倒しはハンドラの後に行うので、ハンドラが走らせたコマンドが別の値を残すことはない。キーボードショートカットが
+これを読む（[コマンドシステム](./05-command-system.ja.md)）。
 
 2 軸をまたぐ規則が 1 つあり、型ではなく各ハンドラが守る: 図形に触れるドラッグは、開いているテキスト編集と
 並走しない。キャンバスの内容を変えうるジェスチャーを扱うハンドラが、先に `commitTextEditIntoDragSnapshot` で編集を確定する。
@@ -205,6 +212,25 @@ path の見た目は `mode.path` と `pathPreview` だけから描く。`Drawing
 SnapGuides と AxisLockGuide はドラッグのフィードバックを描き、それが無いときは `pathPreview` のものを描く。頂点を置く
 ドラッグは inert のままで、自分のフィードバックを書かないためである。どちらも `pathPreview` を読むのは `mode.path` が
 あるときだけである。hover が変えるのは `pathPreview` だけなので、図形の memo は hover の間も保たれる。
+
+### Alt ドラッグで選択を複製する
+
+図形の上で Alt を押して始めた移動ドラッグは、選択の複製を動かし、元はその場に残す
+（`duplicateSelectionOnAltDrag`。`ObjectEventHandler` が `dragStart` で選択を確定した後に呼ぶ）。
+見るのは `dragStart` の Alt だけで、ドラッグの途中で押しても離しても変わらない。タッチのドラッグは
+複製しない。何を複製し、複製をどこへ入れ、参照をどう張り替えるかは複製コマンドと同じ
+（`insertSelectionDuplicates`）だが、複製は元とぴったり重なった位置から始まり、選択になる。複製は
+`objects` と一緒に `startSnapshot.objects` にも書き、スナップショットの選択まわりの項目は複製に合わせて
+作り直す。スナップ候補は複製の前に固めたものをそのまま使うので、複製が吸着する相手は元の図形である。
+コミットは `dragEnd` まで行わず、複製と移動が 1 つの履歴になる。ただし複製が始めた位置のまま離したとき
+（スナップと軸固定を掛けた後の移動量が `EPSILON` の範囲で 0。元へスナップで戻したときに残る浮動小数の誤差を
+吸収する）は、複製を取り消す（`discardUnmovedAltDragCopies`）。objects は、ドラッグが開いた
+時点のもの（`drag.objectsBeforeDrag`。どのドラッグも持ち、誰も書き換えない）に戻り、ルートの並び・選択・
+複数選択グループは `stateBeforeCopies` に持っている複製前のものに戻る。コミットはしない。group の structure の
+settle ステップは、ドラッグの objects が開いた時点のものに戻った遷移では何もしないので、戻した子 1 つの
+グループは解体されない。見るのは
+離した時点だけで、大きく動かしてから元へ戻して離せば複製せず、1px でもずれていれば複製する。コネクター自身・コネクターのラベル・
+コントロール（リサイズ・回転・頂点）のドラッグは複製しない。
 
 ### polygon / polyline の頂点と曲線ハンドルの編集
 

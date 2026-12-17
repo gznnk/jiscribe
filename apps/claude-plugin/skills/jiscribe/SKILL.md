@@ -3,7 +3,7 @@ name: jiscribe
 description: Use when creating or editing a Jiscribe canvas diagram — a .jis / .jiscribe file, or a flowchart, architecture diagram, sticky-note board or chart the user wants drawn on a Jiscribe canvas.
 ---
 
-<!-- jiscribe guide 0.13.0+5d465ca5 -->
+<!-- jiscribe guide 0.13.0+b7cae79b -->
 
 # Drawing on a Jiscribe canvas
 

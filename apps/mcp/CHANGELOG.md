@@ -70,9 +70,31 @@ covers that.
 
 ### Changed
 
+- **A shape with no `height`, turned or flipped vertically, stores `x` / `y`
+  on its own top edge** (the side its first line is on), so a growing text
+  moves its own bottom edge alone. `add_objects` still takes `x` / `y` as the
+  top-left of the box before the turn and converts them; `set_rotation`,
+  `resize_objects` and `set_height_mode` rewrite them so the shape stays where
+  it is drawn. An existing file holding such a shape draws it somewhere else
+  (see the engine's changelog).
 - **`list_types` reports a connector's `geometry` as `"route"`.** It was
   `"poly"`, which now names the polygon and the polyline alone, the types
   whose `points` take curve handles.
+- **`get_object_bounds`, `get_combined_bounds`, `list_objects`,
+  `find_objects` and `set_positions` work on the box a rotated object occupies
+  as drawn**, as `align_objects` / `distribute_objects` already did. A rotated
+  shape used to be reported, found and placed by its box before the rotation;
+  a box read back from `get_object_bounds` now leaves it where it is when handed
+  to `set_positions`. Unrotated objects are measured as before, the box
+  reported now rounded as stored coordinates are.
+- **`resize_objects` keeps the top-left of the box `get_object_bounds`
+  reports.** A rotated shape still takes `width` / `height` as its own before
+  the rotation, but now stays where `get_object_bounds` put it instead of
+  drifting; a group takes them as the size of the box it reports; a rotated or
+  flipped text in `textLayout: "block"` no longer shifts when widened. The box
+  a group ends at can miss the size asked for when it holds a shape rotated
+  other than by a quarter turn, or a text, table or ER entity, which only
+  move; read it back with `get_object_bounds`.
 - **A host started only to draw an image counts as no canvas open.** The tools
   that need a viewer and `export_image` answer it as they answer no host at
   all, asking for `open_canvas` first.
@@ -89,6 +111,12 @@ covers that.
 
 ### Fixed
 
+- **`set_height_mode` keeps a rotated shape where it is drawn.** A rect turned
+  90° and made taller used to slide sideways; the shape's own top edge, turned
+  and flipped with it, now stays where it was.
+- **`resize_objects` on a group scales its rotated shapes along their own
+  axes.** A shape turned 90° in a group made twice as wide grew taller instead
+  of wider, and moved off its place in the layout.
 - **An image whose file is not a picture draws its placeholder in the viewer.**
   An `image` shape naming a file that was there but could not be decoded (text
   saved as `.png`, an SVG named `.png`, an empty file) drew nothing at all,

@@ -342,6 +342,19 @@ export type CanvasDragDetail =
 			 * from the state alone.
 			 */
 			movePreview?: MovePreview;
+			/**
+			 * The root order and selection as they stood before an Alt drag
+			 * copied the selection (duplicateSelectionOnAltDrag), held by
+			 * reference. A release that has not moved the copies puts these
+			 * back, with the objects of `objectsBeforeDrag`, and commits nothing
+			 * (discardUnmovedAltDragCopies). Absent on a move drag that copied
+			 * nothing. Written and read by the drag handler alone, not for a host
+			 * to read.
+			 */
+			stateBeforeCopies?: Pick<
+				CanvasControllerState,
+				"rootIds" | "selection" | "multiSelectGroup"
+			>;
 	  }
 	| {
 			kind: "transform";
@@ -438,6 +451,15 @@ export type DragKind = CanvasDragDetail["kind"];
 export type CanvasDrag = CanvasDragDetail & {
 	/** Data frozen at dragStart, and the reference the whole drag is measured from */
 	startSnapshot: DragStartSnapshot;
+	/**
+	 * `objects` as the state held it when handleGesture opened the drag, by
+	 * reference, and never rewritten while the drag lasts; `startSnapshot.objects`
+	 * starts as the same record but takes what the dragStart handlers write (an
+	 * open text edit's commit, an Alt drag's copies). A transition that leaves
+	 * the state on this record has put back whatever the drag wrote
+	 * (groupStructureSettleStep).
+	 */
+	objectsBeforeDrag: Record<string, ObjectState>;
 	/** Non-null only while snapping. Drawn by SnapGuides */
 	snapFeedback: SnapFeedback | null;
 	/** Non-null only while axis-locked. Drawn by AxisLockGuide */
@@ -874,6 +896,21 @@ export type CanvasControllerState = CanvasState & {
 	 * resetUiState, on the same terms as `previewOwner`.
 	 */
 	isPanKeyHeld: boolean;
+
+	/**
+	 * Whether a pointer press the gesture recognizer took is held on the canvas,
+	 * before and after it opens a drag, one on a native-pointer element (a menu
+	 * slider) included. handleGesture raises it on the press's
+	 * `pressed` gesture and lowers it on the gesture that ends the press (see
+	 * PRESS_END_TYPES there). Also lowered, on the terms `drag` is, by resetUiState (a doc swap,
+	 * which drops the press without firing) and by entering or leaving preview;
+	 * so an undo or redo restored mid-press reads false before the button is let
+	 * go. Like `drag` it is refreshed by a render: on a heavy document a key
+	 * handled within the frame of the pointerdown can still read false. The
+	 * keyboard shortcuts refuse the commands a drag refuses while it is true. Not
+	 * part of CanvasDoc, carries no history.
+	 */
+	isPressHeld: boolean;
 
 	/**
 	 * The shape library sidebar (StencilLibraryPanel). Editor chrome rather than

@@ -669,6 +669,31 @@ describe("operations that change where things sit", () => {
 		});
 	});
 
+	it("resizes a turned rect keeping the top-left getObjectBounds reports, echoing the size asked for", () => {
+		const { apply, currentDoc } = threeRects();
+		apply({ kind: "setRotation", ids: ["rect-1"], rotation: 90 });
+		const before = apply({ kind: "getObjectBounds", id: "rect-1" }).text;
+
+		const result = apply({
+			kind: "resizeObjects",
+			entries: [{ id: "rect-1", width: 200, height: 60 }],
+		});
+
+		expect(result.text).toBe('resized 1 object(s): "rect-1" to 200 x 60');
+		expect(before).toBe(
+			'"rect-1" occupies (0, 0) 100 x 100 px, so the right edge is x 100 and the bottom edge y 100',
+		);
+		// Turned a quarter, its own 200 x 60 reads 60 wide and 200 tall from the same corner.
+		expect(apply({ kind: "getObjectBounds", id: "rect-1" }).text).toBe(
+			'"rect-1" occupies (0, 0) 60 x 200 px, so the right edge is x 60 and the bottom edge y 200',
+		);
+		expect(rootObject(currentDoc(), "rect-1")).toMatchObject({
+			width: 200,
+			height: 60,
+			rotation: 90,
+		});
+	});
+
 	it("drops height from the document on setHeightMode auto", () => {
 		const { apply, currentDoc } = threeRects();
 
@@ -1279,6 +1304,20 @@ describe("operations that read the drawing", () => {
 
 		expect(connector.ok).toBe(true);
 		expect(connector.text).toContain("no box of its own");
+	});
+
+	it("reports a turned object by the box it occupies as drawn", () => {
+		const { apply } = createFakeDocBridge();
+		apply({
+			kind: "addObjects",
+			objects: [
+				{ type: "rect", x: 100, y: 150, width: 160, height: 60, rotation: 90 },
+			],
+		});
+
+		expect(apply({ kind: "getObjectBounds", id: "rect-1" }).text).toBe(
+			'"rect-1" occupies (150, 100) 60 x 160 px, so the right edge is x 210 and the bottom edge y 260',
+		);
 	});
 
 	it("measures the whole drawing when getCombinedBounds is given no ids", () => {

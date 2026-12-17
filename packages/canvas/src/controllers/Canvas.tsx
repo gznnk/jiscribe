@@ -566,7 +566,8 @@ const CanvasComponent = ({
 		rootRef,
 		isPreviewExitOffered(state) &&
 			state.activeModal === null &&
-			state.drag === null,
+			state.drag === null &&
+			!state.isPressHeld,
 		dispatch,
 	);
 

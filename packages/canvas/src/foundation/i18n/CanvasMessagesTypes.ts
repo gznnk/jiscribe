@@ -77,7 +77,7 @@ export type CanvasMessageStrings = {
 	propertyPanelSectionLabel: string;
 	/** Heading of the section stating a connector label's border, shown only once the label has text */
 	propertyPanelSectionLabelBorder: string;
-	/** Heading of the section holding the stacking-order and grouping commands, shown for any selection they apply to */
+	/** Heading of the section holding the stacking-order, align and distribute, and grouping commands, shown for any selection they apply to */
 	propertyPanelSectionArrange: string;
 	/** Heading of the section holding the automatic layout and line-redrawing commands */
 	propertyPanelSectionTidyUp: string;
@@ -111,6 +111,10 @@ export type CanvasMessageStrings = {
 	propertyPanelViewOpenFitAllTitle: string;
 	/** Checkbox walling panning in at the padded content rather than leaving the board endless */
 	propertyPanelViewScrollContent: string;
+	/** Label of the row holding the six align buttons (left, horizontal centre, right, top, vertical centre, bottom), drawn as icons alone */
+	propertyPanelAlign: string;
+	/** Label of the row holding the two buttons spacing the selection evenly (horizontally, vertically), drawn as icons alone */
+	propertyPanelDistribute: string;
 	/** Label of the row holding the two automatic layout buttons */
 	propertyPanelAutoLayout: string;
 	/** Second line of both automatic layout buttons' tooltip, after the command's label: says the shapes move as well as the lines */

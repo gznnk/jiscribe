@@ -1,7 +1,9 @@
 /**
  * Defines the geometry type of an object.
  * - 'none': No geometry (e.g., group)
- * - 'rect': Uses top-left coordinate system (x, y, width, height)
+ * - 'rect': Uses top-left coordinate system (x, y, width, height); a doc
+ *   leaving `height` out and turned or flipped vertically stores its own top
+ *   edge instead (the rule is stated on getObjectBounds)
  * - 'ellipse': Uses center coordinate system (cx, cy, rx, ry)
  * - 'poly': Shape defined by a points array whose vertices may carry curve
  *   handles (Poly; polyline / polygon)

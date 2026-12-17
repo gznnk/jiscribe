@@ -21,9 +21,9 @@ describe("resolveCanvasMessages", () => {
 		);
 	});
 
-	it("names the Arrange section 重なりとグループ in Japanese, after the two things it holds", () => {
+	it("names the Arrange section 重なり・整列・グループ in Japanese, after the three things it holds", () => {
 		expect(jaCanvasMessages.propertyPanelSectionArrange).toBe(
-			"重なりとグループ",
+			"重なり・整列・グループ",
 		);
 	});
 

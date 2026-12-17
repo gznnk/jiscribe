@@ -211,13 +211,15 @@ const findUnturnableGroupMembers = (
 /**
  * Turn several objects to the same angle, mutating `doc` in place.
  *
- * The shape turns about its own centre and keeps that centre, so a rotated object still
- * measures the same untransformed bounding box to `getCombinedBounds` and still moves by the
- * placement ops. A `geometry: "point"` type (text, say) stores the corner its rotation draws
- * on top-left, so its `x`/`y` are rewritten for that centre to stay. A type that cannot be
+ * The shape turns about its own centre and keeps that centre. The box `getObjectBounds`
+ * reports and `setPositions` places by is the one around the turned frame, so it changes
+ * with the angle about that same centre. A `geometry: "point"` type (text, say) stores the corner its rotation draws
+ * on top-left, and a rect storing no `height` its own top edge (see getObjectBounds), so
+ * their `x`/`y` are rewritten for that centre to stay. A type that cannot be
  * turned — one without `turnAndFlip` (ObjectFeatures.transform): a polygon, a polyline,
- * a frame never turned such as the table — is skipped rather than written, the way {@link import("./style").setStyle} skips
- * a property a type has no place for, and every such id is reported.
+ * a frame never turned such as the table — is skipped rather than written, the way
+ * {@link import("./style").setStyle} skips a property a type has no place for, and every
+ * such id is reported.
  *
  * A group turns as the canvas turns a group selected on its own: its members turn by the
  * difference between its new angle and its old one, about the centre of the frame the

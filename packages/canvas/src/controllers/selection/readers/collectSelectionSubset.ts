@@ -1,5 +1,5 @@
-import { collectConnectorsAttachedToSelection } from "./collectConnectorsAttachedToSelection";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { collectConnectorsAttachedToSelection } from "../../utils/collectConnectorsAttachedToSelection";
 import { buildSelectedIdsWithDescendants } from "../../utils/tree/buildSelectedIdsWithDescendants";
 import { getRootConnectorIds } from "../../utils/tree/getRootConnectorIds";
 import { sortObjectIdsByZOrder } from "../../utils/tree/sortObjectIdsByZOrder";

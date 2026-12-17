@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { ObjectState } from "../../../../states/objects/base/ObjectState";
-import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import type { ConnectorState } from "../../../states/objects/connector/ConnectorState";
 import { collectConnectorsAttachedToSelection } from "../collectConnectorsAttachedToSelection";
 
 // ---------------------------------------------------------------------------

@@ -9,6 +9,7 @@ import {
 	isBlockLayoutText,
 } from "./utils/extraFields";
 import { type AllocateId, createIdAllocator } from "./utils/ids";
+import { placeRectObjectCenter } from "./utils/objectGeometry";
 import type { ObjectRecord } from "../model/objects/base/ObjectRecord";
 import type { DocDefinitions } from "../plugin/DocDefinitions";
 import { requireValidObjectDoc } from "./utils/objectValidation";
@@ -31,6 +32,10 @@ import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import type { TextLayout } from "../model/objects/types/text/TextLayout";
 import { isSingleBodyText } from "../model/objects/types/text/TextType";
 import type { ObjectDocDefinition } from "../plugin/ObjectDocDefinition";
+import {
+	isAnchoredByTopEdge,
+	readObjectHeight,
+} from "../rules/geometry/objectBounds";
 import { calcPointDocCenter } from "../rules/geometry/pointDocDrawnTopLeft";
 import { readNumber, readPoints } from "../rules/geometry/readGeometryFields";
 import {
@@ -322,6 +327,35 @@ const spellAsCanvasSaves = (
 };
 
 /**
+ * Turn the box top-left a created rect was placed by into the pair it stores where that
+ * pair anchors its own top edge instead (isAnchoredByTopEdge: no height, turned or
+ * flipped vertically), so the box getObjectBounds reports for it starts at the `x` / `y`
+ * the call named. Measured on the finished object: its derived height reads the styling
+ * and the type's own properties, which are on it only now.
+ */
+const placeTopEdgeAnchoredCreation = (
+	created: ObjectRecord,
+	definitions: DocDefinitions,
+): void => {
+	if (!isAnchoredByTopEdge(created, definitions)) {
+		return;
+	}
+	const size = {
+		width: readNumber(created.width),
+		height: readObjectHeight(created, definitions),
+	};
+	placeRectObjectCenter(
+		created,
+		{
+			x: readNumber(created.x) + size.width / 2,
+			y: readNumber(created.y) + size.height / 2,
+		},
+		size,
+		definitions,
+	);
+};
+
+/**
  * Build the object `addObject` would push, id included, without touching the document.
  *
  * @param allocateId - Shared by every object of one op, so a staged one's id is never
@@ -390,8 +424,9 @@ const buildObject = (
 		// stores the corner as it is drawn — the local (-w/2, -h/2) corner already
 		// turned by the object's own rotation — so going from the top-left this call
 		// names to the center `createDoc` takes needs the measured box and that angle. A
-		// rect doc stores its untransformed corner, which no angle enters, hence the
-		// plain half-width below.
+		// rect is built from its untransformed corner, which no angle enters, hence the
+		// plain half-width below; one storing no height is re-placed once finished
+		// (placeTopEdgeAnchoredCreation).
 		created = factory.createDoc(
 			calcPointDocCenter(
 				{ x: params.x, y: params.y },
@@ -474,6 +509,7 @@ const buildObject = (
 		);
 	}
 	created = spellAsCanvasSaves(created as ObjectRecord, definition);
+	placeTopEdgeAnchoredCreation(created as ObjectRecord, definitions);
 
 	// Last, so it sees the finished object. The parameters above are each checked as
 	// they are applied, but `extraProps` is an open door: only the type knows which names it

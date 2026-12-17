@@ -282,7 +282,7 @@ export const selectors = {
 	propertyPanelDocumentSet: (property: string, value: string) =>
 		`${PROPERTY_PANEL} [data-action="doc:${property}:${value}"]`,
 
-	/** A command button inside the sidebar (the Arrange section's stacking-order and grouping buttons; the Tidy up section's auto layout and redraw buttons). */
+	/** A command button inside the sidebar (the Arrange section's stacking-order, align, distribute and grouping buttons; the Tidy up section's auto layout and redraw buttons). */
 	propertyPanelCommand: (commandId: string) =>
 		`${PROPERTY_PANEL} [data-action="command:${commandId}"]`,
 
@@ -420,7 +420,7 @@ export const selectors = {
 	/** The editor shown while editing text; the surface typed into is the contenteditable div inside it. */
 	textEditor: '[data-testid="text-editor"]',
 
-	/** Every context-menu item, command and callback alike; used to test for appearance. */
+	/** The context menu and every item in it, command and callback alike; used to test for appearance. */
 	contextMenuAny:
 		'[data-id="context-menu"], [data-testid^="context-menu-callback:"]',
 

@@ -1,11 +1,6 @@
 import type { PolyVertex, Rect } from "@jiscribe/geometry";
 
-import {
-	type AlignEdge,
-	alignObjects,
-	type DistributeAxis,
-	distributeObjects,
-} from "./arrange";
+import { alignObjects, distributeObjects } from "./arrange";
 import { getCombinedBounds, getObjectBounds } from "./bounds";
 import {
 	connect,
@@ -108,6 +103,10 @@ import type { MetaDoc } from "../model/objects/base/MetaDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
 import type { OwnedEndpointRef } from "../model/objects/types/EndpointRef";
 import { createDocValidatorRegistry } from "../registries/ObjectDocValidatorRegistry";
+import type {
+	AlignEdge,
+	DistributeAxis,
+} from "../rules/geometry/arrangeDeltas";
 
 /**
  * The whole set of programmatic edits to a CanvasDoc: building it up (`addObject` /
@@ -167,13 +166,15 @@ export type DocOps = {
 	 */
 	deleteObjects(doc: CanvasDoc, ids: readonly string[]): DeleteObjectsResult;
 	/**
-	 * Move one object so its bounding box starts at the given top-left.
+	 * Move one object so the box it occupies as drawn — the one `getObjectBounds` reports,
+	 * rotation included — starts at the given top-left.
 	 * Throws `DocOperationError` for a missing id or an object with no position of its own.
 	 */
 	setPosition(doc: CanvasDoc, id: string, params: SetPositionParams): void;
 	/**
-	 * Put each object at its own top-left, which is how a computed layout is applied; use
-	 * `translateObjects` to shift a cluster without disturbing it.
+	 * Put each object's box, as `setPosition` reads it, at a top-left of its own, which is how
+	 * a computed layout is applied; use `translateObjects` to shift a cluster without
+	 * disturbing it.
 	 * Throws `DocOperationError` naming the entry at fault, having moved nothing.
 	 */
 	setPositions(doc: CanvasDoc, entries: readonly SetPositionEntry[]): void;
@@ -188,20 +189,23 @@ export type DocOps = {
 		deltaY: number,
 	): void;
 	/**
-	 * Resize one object around its bounding box's top-left corner.
+	 * Resize one object, keeping the top-left of the box `getObjectBounds` reports for it.
+	 * A shape's size is its own before its rotation, a group's that of the box it reports.
 	 * Throws `DocOperationError` for a missing id, an unsizable object, or a size ≤ 0.
 	 */
 	resizeObject(doc: CanvasDoc, id: string, params: ResizeObjectParams): void;
 	/**
-	 * Give each object a size of its own, around its own top-left corner. An omitted axis
-	 * keeps that object's current one, and an entry naming neither leaves it as it is.
+	 * Give each object a size of its own, read and kept in place as `resizeObject` does. An
+	 * omitted axis keeps that object's current one, and an entry naming neither leaves it
+	 * as it is.
 	 * Throws `DocOperationError` for a repeated or missing id, an unsizable object, or a
 	 * size ≤ 0, naming the entry at fault, having resized nothing.
 	 */
 	resizeObjects(doc: CanvasDoc, entries: readonly ResizeObjectEntry[]): void;
 	/**
 	 * Switch objects between a stated height and one that follows their text, the latter
-	 * being spelled as no `height` field at all.
+	 * being spelled as no `height` field at all. Each shape's own top edge stays where it
+	 * was, turned and flipped with it, the height growing or shrinking from there.
 	 * Throws `DocOperationError` for a missing id, a fixed height ≤ 0, or a type that does
 	 * not lay its text out inside its box.
 	 */
@@ -383,13 +387,17 @@ export type DocOps = {
 	 */
 	getConnectedObjects(doc: CanvasDoc, id: string): string[];
 	/**
-	 * Line objects up on one edge of their combined bounding box.
-	 * Throws `DocOperationError` for fewer than 2 ids or an object with no position.
+	 * Line objects up on one edge of their combined bounding box, each measured by the box it
+	 * occupies as drawn; an id inside another listed id moves only with that one.
+	 * Throws `DocOperationError` for a repeated id, fewer than 2 ids (also once the nested
+	 * ones are set aside) or an object with no position.
 	 */
 	alignObjects(doc: CanvasDoc, ids: readonly string[], edge: AlignEdge): void;
 	/**
-	 * Spread objects along one axis with equal gaps, keeping the first one in place.
-	 * Throws `DocOperationError` for too few ids (2 with `spacing`, 3 without).
+	 * Spread objects along one axis with equal gaps, ordered by their leading edge and keeping
+	 * the first one in place; an id inside another listed id moves only with that one.
+	 * Throws `DocOperationError` for a repeated id or too few ids (2 with `spacing`, 3
+	 * without; also once the nested ones are set aside).
 	 */
 	distributeObjects(
 		doc: CanvasDoc,
@@ -471,8 +479,9 @@ export type DocOps = {
 	 */
 	getGroupMembers(doc: CanvasDoc, groupId: string): string[];
 	/**
-	 * Read the combined bounding box of the given objects, or of the whole doc when `ids` is
-	 * omitted; null when nothing measurable was found. Throws `DocOperationError` naming every
+	 * Read the box the given objects occupy together as drawn, each measured as
+	 * `getObjectBounds` measures it, or of the whole doc when `ids` is omitted; null when
+	 * nothing measurable was found. Throws `DocOperationError` naming every
 	 * id that was not found.
 	 */
 	getCombinedBounds(doc: CanvasDoc, ids?: readonly string[]): Rect | null;
@@ -482,7 +491,9 @@ export type DocOps = {
 	 */
 	getObject(doc: CanvasDoc, id: string): Readonly<ObjectDoc>;
 	/**
-	 * Read one object's bounding box; null for a type that cannot be measured.
+	 * Read the axis-aligned box one object occupies as drawn: around its frame turned by its
+	 * rotation (larger than the outline for a turned ellipse), in the top-left form
+	 * `setPosition` takes, rounded as the doc stores coordinates (roundDocRect); null for a type that cannot be measured.
 	 * Throws `DocOperationError` when the id is not in the doc.
 	 */
 	getObjectBounds(doc: CanvasDoc, id: string): Rect | null;

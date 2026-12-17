@@ -7,9 +7,6 @@ import { selectors } from "../../support/selectors";
  * one place a person reaches them: the context menu leaves them out.
  */
 
-/** Empty canvas, clear of the three shapes. */
-const BACKGROUND = { x: 300, y: 600 };
-
 /** Three rectangles in a row, joined left → middle → right; returns their ids. */
 async function drawJoinedRow(canvas: CanvasDriver): Promise<string[]> {
 	const ids: string[] = [];
@@ -157,9 +154,10 @@ test.describe("automatic layout", () => {
 	}) => {
 		await drawJoinedRow(canvas);
 
-		await canvas.openContextMenu(BACKGROUND);
+		// On a shape: the menu over a selection is the longer of the two.
+		await canvas.openContextMenu({ x: 260, y: 215 });
 		await expect(
-			canvas.page.locator(selectors.contextMenuCommand("selectAll")),
+			canvas.page.locator(selectors.contextMenuCommand("bringToFront")),
 		).toBeVisible();
 		for (const commandId of [
 			"layoutTopToBottom",

@@ -1,7 +1,6 @@
 // docOps aggregation; the public entry is src/index.ts.
 // Layout, naming and the argument-order rule are in ./README.md.
 export { createDocOps, type DocOps } from "./createDocOps";
-export { type AlignEdge, type DistributeAxis } from "./arrange";
 export {
 	type ConnectParams,
 	type RemappedConnectorEnd,

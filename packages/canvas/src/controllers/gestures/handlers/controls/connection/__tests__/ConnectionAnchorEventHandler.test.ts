@@ -147,6 +147,7 @@ const stateWithConnectors = (
 			snapFeedback: null,
 			axisLockFeedback: null,
 			edgeScrollEnabled: false,
+			objectsBeforeDrag: objects,
 			startSnapshot: {
 				objects,
 				keyPoints: {},

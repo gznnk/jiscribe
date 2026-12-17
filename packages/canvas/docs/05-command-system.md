@@ -42,7 +42,7 @@ a press from any entry then paints an indicator with that text before running it
 
 - `CommandRegistry` (`commands/CommandRegistry.ts`) — one per canvas, reached as the registry bundle's `registries.command`; `get` looks a command up by ID and `findAllByShortcut` returns every command a key event matches, among others
 - `handleCommand` (`commands/handlers/handleCommand.ts`) — records a command declaring a `busyLabel` as pending, for `RUN_PENDING_COMMAND` to run once its indicator is painted, and hands any other to `executeCommand` (same file), which returns the state unchanged when the command it got has no `execute` or `isCommandRunnable` refuses it (the category gate below, then `canExecute`), and calls `execute` otherwise
-- `useKeyboardShortcuts` (`hooks/`) — resolves keydown events via `findAllByShortcut` and dispatches the first match whose `canExecute` passes (plugin-contributed commands are offered the key before the built-ins), leaving the keystroke to the browser when none does (disabled while an input field is focused); a command whose execution is passed in `callbacks` is run through that instead. In preview a key a non-view command would take is swallowed without running it
+- `useKeyboardShortcuts` (`hooks/`) — resolves keydown events via `findAllByShortcut` and dispatches the first match whose `canExecute` passes (plugin-contributed commands are offered the key before the built-ins), leaving the keystroke to the browser when none does (disabled while an input field is focused); a command whose execution is passed in `callbacks` is run through that instead. In preview, and while a pointer press is held (see below), a key a non-view command would take is swallowed without running it
 - `CommandUtils` — platform detection, `getPlatformShortcuts` / `formatShortcut` (`⌘A` ↔ `Ctrl+A`)
 - Registration is done all at once in `registries/` (`initializeCommands`)
 
@@ -55,6 +55,7 @@ A canvas registers those first and then each plugin's own (`CanvasPlugin.command
 
 `Command.category` is a classification used for grouping in the UI; the values it can take are in `CommandTypes.ts`.
 It also gates running: while a drag is under way and in preview, only a `"view"` command runs (`commands/utils/isCommandRunnable.ts`; a plugin's command with no category is stopped too).
+The keyboard shortcuts refuse the same commands while a pointer press is held short of the drag threshold (`CanvasControllerState.isPressHeld`), so the press cannot go on to drag a state they changed; this gate is in the keyboard entries only, not in the reducer (what it leaves alone is listed where `useKeyboardShortcuts` reads `isPressHeld`).
 The directory structure is more fine-grained because it is the organizational unit at the implementation level.
 
 ## Undo / Redo (history)
@@ -86,7 +87,8 @@ called without asking `canExecute`; Ctrl/Cmd+Z stays off it while a path is open
 `copy` / `cut` write the selection to the internal clipboard (the state's `internalClipboard`), and `useClipboardWrite`
 writes that out to the system clipboard. `paste` reads the system clipboard (falling back to the internal clipboard when
 it cannot be read or is invalid) and applies the content via the `PASTE` action (`useClipboardPaste` → `handlePaste`).
-`duplicate` clones the selection without going through the clipboard.
+`duplicate` clones the selection without going through the clipboard. A move drag started with Alt copies it
+the same way (`insertSelectionDuplicates`; see "Alt-dragging a selection copies it" in [Gesture System](./04-gesture-system.md)).
 
 > **Validating untrusted input**: JSON coming from outside via the clipboard cannot be trusted, so it is validated
 > at the paste boundary (see "Defense at the boundary" in [Design Philosophy](./01-design-philosophy.md)).
