@@ -323,3 +323,5 @@ export type {
 
 // PROTOTYPE (word mode): the page's tools for a `slot` item of the toolbar.
 export { WordToolbarContent } from "./controllers/word/ui/WordToolbarContent";
+export { WordBackButton } from "./controllers/word/ui/WordBackButton";
+export { OpenReferenceIcon as WordOpenFigureIcon } from "./controllers/ui/icons/OpenReferenceIcon";

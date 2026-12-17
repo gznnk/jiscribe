@@ -138,7 +138,7 @@ export const extractFigureDoc = (
 };
 
 /** A drawing's bounds in its own coordinates; null when it holds nothing. */
-const calcDocBounds = (
+export const calcDocBounds = (
 	doc: CanvasDoc,
 	registries: ICanvasRegistries,
 ): Rect | null => {
@@ -173,6 +173,7 @@ export const replaceFigureContents = (
 	figureId: string,
 	doc: CanvasDoc,
 	registries: ICanvasRegistries,
+	select = true,
 ): CanvasControllerState | null => {
 	const packed = packFigure(state, figureId, doc, registries);
 	if (packed === null) {
@@ -180,7 +181,7 @@ export const replaceFigureContents = (
 	}
 	return {
 		...packed,
-		selection: { objectIds: [figureId], part: null },
+		selection: { objectIds: select ? [figureId] : [], part: null },
 		multiSelectGroup: null,
 		commitVersion: state.commitVersion + 1,
 	};
@@ -315,3 +316,21 @@ export const openWordFigure = (figureId: string): void =>
 	(
 		globalThis as { __jiscribeWordOpenFigure?: (figureId: string) => void }
 	).__jiscribeWordOpenFigure?.(figureId);
+
+/**
+ * Makes a figure's drawing editable in place, the click that did it landing
+ * again at `client` (screen px). The page does it: it puts
+ * `__jiscribeWordInlineFigure` on the window.
+ */
+export const enterWordInlineFigure = (
+	figureId: string,
+	client: { x: number; y: number },
+): void =>
+	(
+		globalThis as {
+			__jiscribeWordInlineFigure?: (
+				figureId: string,
+				client: { x: number; y: number },
+			) => void;
+		}
+	).__jiscribeWordInlineFigure?.(figureId, client);

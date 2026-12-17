@@ -15,6 +15,7 @@ import {
 	sliceRichText,
 } from "@jiscribe/doc/rules/text/rich/richText";
 import { convertFrameToRect, isFrame } from "@jiscribe/geometry";
+import type { Rect } from "@jiscribe/geometry";
 
 import {
 	packWordFigures,
@@ -32,7 +33,10 @@ import {
 } from "./wordLayout";
 import { canvasToState } from "../../states/canvas/CanvasMapper";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
-import { readWordFigureCanvas } from "../../states/objects/primitives/figure/wordFigurePack";
+import {
+	readWordFigureCanvas,
+	type WordFigureView,
+} from "../../states/objects/primitives/figure/wordFigurePack";
 import { isFlowState } from "../../states/objects/primitives/flow/FlowState";
 import type { FlowState } from "../../states/objects/primitives/flow/FlowState";
 import {
@@ -124,7 +128,13 @@ export type WordOp =
 	| { kind: "insertImage"; src: string; width: number; height: number }
 	| { kind: "relayout" }
 	/** Puts a figure's contents back after it was edited on its own canvas. */
-	| { kind: "replaceFigure"; figureId: string; doc: CanvasDoc }
+	| {
+			kind: "replaceFigure";
+			figureId: string;
+			doc: CanvasDoc;
+			/** Whether the figure is selected after (default true); false while it is edited in place. */
+			select?: boolean;
+	  }
 	| { kind: "removeBlocks"; ids: string[] }
 	| {
 			kind: "insertBlocks";
@@ -970,6 +980,7 @@ export const applyWordOp = (
 				op.figureId,
 				op.doc,
 				registries,
+				op.select ?? true,
 			);
 			if (replaced === null) {
 				return null;
@@ -1248,6 +1259,12 @@ export type WordBridge = {
 	getState: () => CanvasControllerState;
 	/** A figure's contents as a document of their own (wordFigureEdit). */
 	extractFigure?: (figureId: string) => WordFigureExtract | null;
+	/** Where a figure's drawing sits on the page (calcWordFigureView); null when the id is not a figure. */
+	/** A drawing's bounds in its own coordinates, measured as the page measures it; null when empty. */
+	measureFigureDoc?: (doc: CanvasDoc) => Rect | null;
+	figureView?: (
+		figureId: string,
+	) => (WordFigureView & { x: number; y: number; width: number }) | null;
 };
 
 export const setWordBridge = (bridge: WordBridge): void => {

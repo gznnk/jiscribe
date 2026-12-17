@@ -3,7 +3,7 @@
 // through to the figure's own box. Canvas hands it to CanvasView, which draws it
 // over the objects.
 import styled from "@emotion/styled";
-import { memo, useMemo } from "react";
+import { memo, useMemo, useSyncExternalStore } from "react";
 
 import { ObjectsRenderer } from "../../../rendering/layers/content/ObjectsRenderer";
 import { canvasToState } from "../../../states/canvas/CanvasMapper";
@@ -50,9 +50,26 @@ const FigureDrawingComponent = ({ packed, transform }: FigureDrawingProps) => {
 
 const FigureDrawing = memo(FigureDrawingComponent);
 
+/** The window event the page fires when the figure edited in place changes. */
+const INLINE_FIGURE_EVENT = "jiscribe-word-inline-figure";
+
+const subscribeInlineFigure = (onChange: () => void) => {
+	window.addEventListener(INLINE_FIGURE_EVENT, onChange);
+	return () => window.removeEventListener(INLINE_FIGURE_EVENT, onChange);
+};
+
+/** The figure the page edits in place over its drawing (`__jiscribeWordInlineFigureId`), drawn by that canvas instead. */
+const readInlineFigureId = (): string | null =>
+	(globalThis as { __jiscribeWordInlineFigureId?: string | null })
+		.__jiscribeWordInlineFigureId ?? null;
+
 const WordFigureDrawingsComponent: React.FC<
 	Pick<CanvasState, "objects" | "rootIds">
 > = ({ objects, rootIds }) => {
+	const inlineFigureId = useSyncExternalStore(
+		subscribeInlineFigure,
+		readInlineFigureId,
+	);
 	const drawings: React.ReactNode[] = [];
 	for (const rootId of rootIds) {
 		const flow = objects[rootId];
@@ -61,7 +78,7 @@ const WordFigureDrawingsComponent: React.FC<
 		}
 		for (const childId of flow.childIds) {
 			const figure = objects[childId];
-			if (!isFigureState(figure)) {
+			if (!isFigureState(figure) || childId === inlineFigureId) {
 				continue;
 			}
 			const packed = readWordFigureCanvas(figure);

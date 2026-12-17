@@ -6,55 +6,35 @@ import {
 	Canvas,
 	DEFAULT_TOOLBAR_SECTIONS,
 	lightCanvasTheme,
+	WordBackButton,
+	WordOpenFigureIcon,
 	WordToolbarContent,
 } from "@jiscribe/canvas";
-import type { CanvasDoc } from "@jiscribe/canvas";
+import type { CanvasDoc, CanvasHandle } from "@jiscribe/canvas";
 import { tablePlugin } from "@jiscribe/plugin-table-shape";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
-import { WordHeader } from "./word-header";
 import { createSampleDoc, SAMPLE_DOC_NAME } from "./word-sample";
 
 const STORAGE_KEY = "jiscribe-word-hybrid-doc";
-const NAME_KEY = "jiscribe-word-hybrid-name";
 
 (globalThis as { __JISCRIBE_WORD_MODE__?: boolean }).__JISCRIBE_WORD_MODE__ =
 	false;
 
-const PAGE = {
-	id: "page",
-	type: "flow",
-	x: 0,
-	y: 0,
-	width: 840,
-	padding: 60,
-	gap: 14,
-	fill: "#ffffff",
+/**
+ * `?reset` in the address (`/?bare&reset#word`) starts from the sample again: the
+ * prototype has no menu for it any more.
+ */
+const resetIfAsked = (): void => {
+	if (new URLSearchParams(window.location.search).has("reset")) {
+		localStorage.removeItem(STORAGE_KEY);
+		localStorage.removeItem(FIGURE_KEY);
+	}
 };
 
-const createBlankDoc = (): CanvasDoc =>
-	({
-		version: 1,
-		background: "#eef0f3",
-		root: [
-			{
-				...PAGE,
-				children: [
-					{
-						id: "first",
-						type: "text",
-						x: 0,
-						y: 0,
-						textLayout: "block",
-						width: 720,
-						text: "",
-					},
-				],
-			},
-		],
-	}) as unknown as CanvasDoc;
-
 const loadDoc = (): CanvasDoc => {
+	resetIfAsked();
 	try {
 		const saved = localStorage.getItem(STORAGE_KEY);
 		if (saved) {
@@ -281,15 +261,98 @@ type FigureSession = {
 	doc: CanvasDoc;
 	/** What of the drawing the page shows when it was opened, in the same coordinates. */
 	frame: { x: number; y: number; width: number; height: number };
-	/** "図 2-1 システム構成…", for the header. */
-	label: string;
+	/** The width of the page's column the figure sits in (page px); missing in sessions saved before it. */
+	columnWidth?: number;
 };
 
 type FigureBridge = {
+	measureFigureDoc?: (doc: CanvasDoc) => {
+		x: number;
+		y: number;
+		width: number;
+		height: number;
+	} | null;
 	extractFigure?: (figureId: string) => {
 		doc: CanvasDoc;
 		frame: FigureSession["frame"];
 	} | null;
+	figureView?: (figureId: string) => {
+		x: number;
+		y: number;
+		width: number;
+		height: number;
+		scale: number;
+		contentLeft: number;
+		contentTop: number;
+		origin: { x: number; y: number };
+	} | null;
+};
+
+/** A figure of the page edited in place (see WordExample). */
+type InlineFigure = {
+	figureId: string;
+	/** Its drawing when it was entered; the figure's canvas holds the edits since. */
+	doc: CanvasDoc;
+	/** The click that entered it, landed again on the figure's canvas (screen px). */
+	client: { x: number; y: number } | null;
+	/** Counts the entries, so each mounts a fresh canvas. */
+	nonce: number;
+};
+
+/** Tells the page's canvas which figure it leaves to the canvas laid over it (WordFigureDrawings). */
+const setInlineFigureId = (figureId: string | null) => {
+	(
+		globalThis as { __jiscribeWordInlineFigureId?: string | null }
+	).__jiscribeWordInlineFigureId = figureId;
+	window.dispatchEvent(new Event("jiscribe-word-inline-figure"));
+};
+
+/** A box in screen px. */
+type ScreenRect = { left: number; top: number; width: number; height: number };
+
+/** The page's theme with a see-through ground, for the canvas laid over a figure. */
+const inlineTheme = {
+	...lightCanvasTheme,
+	tokens: { ...lightCanvasTheme.tokens, canvasBg: "transparent" },
+};
+
+/** Matches the page's figure margin above and below (WORD_FIGURE_MARGIN) and its least height (FIGURE_MIN_HEIGHT). */
+const FIGURE_MARGIN = 16;
+const FIGURE_MIN_HEIGHT = 40;
+/** A column width for sessions saved before it was kept: the sample's page column. */
+const FALLBACK_COLUMN_WIDTH = 720;
+
+/** The figure canvas's theme: its ground left to the region and the gray around it (FigureRegion). */
+const figureTheme = {
+	...lightCanvasTheme,
+	tokens: { ...lightCanvasTheme.tokens, canvasBg: "transparent" },
+};
+
+/**
+ * What of a drawing the page shows (calcWordFigureView), in the drawing's own
+ * coordinates: the column's width or the drawing's, whichever is wider, centered
+ * on it, with the page's margin above and below scaled back up.
+ */
+const calcFigureRegion = (
+	bounds: FigureSession["frame"] | null,
+	columnWidth: number,
+	emptyAt: { x: number; y: number },
+): FigureSession["frame"] => {
+	if (bounds === null) {
+		return { ...emptyAt, width: columnWidth, height: FIGURE_MIN_HEIGHT };
+	}
+	const scale = Math.min(1, columnWidth / Math.max(1, bounds.width));
+	const width = Math.max(bounds.width, columnWidth);
+	const pageHeight = Math.max(
+		FIGURE_MIN_HEIGHT,
+		Math.ceil(bounds.height * scale + 2 * FIGURE_MARGIN),
+	);
+	return {
+		x: bounds.x + bounds.width / 2 - width / 2,
+		y: bounds.y - FIGURE_MARGIN / scale,
+		width,
+		height: pageHeight / scale,
+	};
 };
 
 /** Where the figure's canvas opens: its drawing near the top left, at 100%. */
@@ -301,30 +364,13 @@ const initialFigureCamera = (session: FigureSession) => ({
 
 /** The figure left open by the last visit, so a reload lands back in it. */
 const loadFigureSession = (): FigureSession | null => {
+	resetIfAsked();
 	try {
 		const saved = localStorage.getItem(FIGURE_KEY);
 		return saved ? (JSON.parse(saved) as FigureSession) : null;
 	} catch {
 		return null;
 	}
-};
-
-/** The figure's caption ("図 2-1 …") when it has one, else "図 N" by its place. */
-const readFigureLabel = (figureId: string): string => {
-	const state = bridge()?.getState();
-	const flow = state && findFlow(state);
-	if (!state || !flow) {
-		return "図";
-	}
-	const ids = flow.childIds ?? [];
-	const next = state.objects[ids[ids.indexOf(figureId) + 1]];
-	const meta = next?.meta as { wordKind?: string } | undefined;
-	if (next && meta?.wordKind === "figCaption") {
-		const label = typeof next.wordLabel === "string" ? next.wordLabel : "図";
-		return `${label}  ${plainOf(next.text?.body?.text)}`;
-	}
-	const figures = ids.filter((id) => state.objects[id]?.type === "figure");
-	return `図 ${figures.indexOf(figureId) + 1}`;
 };
 
 // ── the page ───────────────────────────────────────────────────────────────
@@ -356,60 +402,368 @@ export function WordExample() {
 		[],
 	);
 
-	const [doc, setDoc] = useState<CanvasDoc>(loadDoc);
-	const [docKey, setDocKey] = useState(0);
-	const [docName, setDocName] = useState(
-		() => localStorage.getItem(NAME_KEY) ?? SAMPLE_DOC_NAME,
-	);
-	const [saveState, setSaveState] = useState<"saved" | "saving">("saved");
-	const [figureActive, setFigureActive] = useState(false);
-	const latestDoc = useRef(doc);
-	const saveTimer = useRef<number | undefined>(undefined);
+	const [doc] = useState<CanvasDoc>(loadDoc);
+	// Paragraphs selected as blocks (see "block selection" below).
+	const [blockIds, setBlockIds] = useState<string[]>([]);
+	// The document's name has no place on screen in the prototype.
+	useEffect(() => {
+		document.title = SAMPLE_DOC_NAME;
+	}, []);
 
 	const save = (next: CanvasDoc) => {
-		latestDoc.current = next;
 		localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-		setSaveState("saving");
-		window.clearTimeout(saveTimer.current);
-		saveTimer.current = window.setTimeout(() => setSaveState("saved"), 500);
-	};
-
-	const renameDoc = (name: string) => {
-		setDocName(name);
-		localStorage.setItem(NAME_KEY, name);
-	};
-
-	const replaceDoc = (next: CanvasDoc, name: string) => {
-		save(next);
-		setDoc(next);
-		setDocKey((key) => key + 1);
-		renameDoc(name);
 	};
 
 	const pendingReplace = useRef<FigureSession | null>(null);
 
-	const openFigure = useCallback((figureId: string) => {
+	// ── a figure edited in place ──
+	// PROTOTYPE: a canvas of the figure's own, as big as the page's and see-through,
+	// laid over it with its camera put where the figure's drawing is drawn, so the
+	// pointer lands on the shapes as drawn. What is pressed on its bare ground
+	// outside the figure, and the wheel, go on to the page's canvas.
+	const [inline, setInline] = useState<InlineFigure | null>(null);
+	const inlineRef = useRef(inline);
+	inlineRef.current = inline;
+	const nestedRef = useRef<CanvasHandle>(null);
+	const overlayRef = useRef<HTMLDivElement>(null);
+	const [inlineRect, setInlineRect] = useState<ScreenRect | null>(null);
+
+	/** Where the page draws the figure now, and the camera that puts the figure's canvas on it. */
+	const readInlinePlacement = (figureId: string) => {
 		const b = bridge() as (HostBridge & FigureBridge) | undefined;
-		if (!b?.extractFigure) {
-			return;
+		const view = b?.figureView?.(figureId);
+		const mainSvg = document.querySelector<SVGSVGElement>(
+			'.word-page [data-id="canvas"] svg',
+		);
+		if (!b || !view || !mainSvg) {
+			return null;
 		}
-		if (b.getState().mode.kind === "textEdit") {
-			b.dispatch({ type: "END_TEXT_EDIT", commit: true });
-		}
-		const extract = b.extractFigure(figureId);
-		if (extract === null) {
-			return;
-		}
-		const session: FigureSession = {
-			figureId,
-			doc: extract.doc,
-			frame: extract.frame,
-			label: readFigureLabel(figureId),
+		const nestedSvg = overlayRef.current?.querySelector<SVGSVGElement>(
+			'[data-id="canvas"] svg',
+		);
+		const main = b.getState().viewport;
+		const mainBox = mainSvg.getBoundingClientRect();
+		const nestedBox = nestedSvg?.getBoundingClientRect() ?? mainBox;
+		const zoom = view.scale * main.zoom;
+		const camera = {
+			minX:
+				view.origin.x +
+				(nestedBox.left - mainBox.left) / zoom -
+				(view.contentLeft - main.minX) / view.scale,
+			minY:
+				view.origin.y +
+				(nestedBox.top - mainBox.top) / zoom -
+				(view.contentTop - main.minY) / view.scale,
+			zoom,
 		};
-		localStorage.setItem(FIGURE_KEY, JSON.stringify(session));
-		figureDocRef.current = session.doc;
-		setFigure(session);
+		const rect: ScreenRect = {
+			left: mainBox.left + (view.x - main.minX) * main.zoom,
+			top: mainBox.top + (view.y - main.minY) * main.zoom,
+			width: view.width * main.zoom,
+			height: view.height * main.zoom,
+		};
+		return { camera, rect };
+	};
+
+	/** Keeps the figure's canvas on the figure as the page scrolls, zooms or relays it out. */
+	const syncInline = () => {
+		const current = inlineRef.current;
+		if (current === null) {
+			return;
+		}
+		const placement = readInlinePlacement(current.figureId);
+		if (placement === null) {
+			return;
+		}
+		nestedRef.current?.viewport.setViewport(placement.camera);
+		setInlineRect((previous) =>
+			previous !== null &&
+			previous.left === placement.rect.left &&
+			previous.top === placement.rect.top &&
+			previous.width === placement.rect.width &&
+			previous.height === placement.rect.height
+				? previous
+				: placement.rect,
+		);
+	};
+	const syncInlineRef = useRef(syncInline);
+	syncInlineRef.current = syncInline;
+
+	const exitInline = useCallback(() => {
+		if (inlineRef.current === null) {
+			return;
+		}
+		inlineRef.current = null;
+		setInlineFigureId(null);
+		setInline(null);
+		setInlineRect(null);
 	}, []);
+
+	const enterInline = useCallback(
+		(figureId: string, client: { x: number; y: number }) => {
+			if (figureRef.current !== null) {
+				return;
+			}
+			const b = bridge() as (HostBridge & FigureBridge) | undefined;
+			const extract = b?.extractFigure?.(figureId);
+			if (!extract) {
+				return;
+			}
+			setBlockIds([]);
+			setInlineFigureId(figureId);
+			setInline((previous) => ({
+				figureId,
+				doc: extract.doc,
+				client,
+				nonce: (previous?.nonce ?? 0) + 1,
+			}));
+		},
+		[],
+	);
+
+	useEffect(() => {
+		(
+			globalThis as {
+				__jiscribeWordInlineFigure?: typeof enterInline;
+			}
+		).__jiscribeWordInlineFigure = enterInline;
+	}, [enterInline]);
+
+	// Once the figure's canvas is up: put its camera on the figure, then let the
+	// click that opened it land again, on the shape under it.
+	useEffect(() => {
+		if (inline === null) {
+			return;
+		}
+		let frame = 0;
+		let tries = 0;
+		// Waits for the shapes to be drawn (the faces load first), at most ~1 s.
+		const land = () => {
+			syncInlineRef.current();
+			const client = inline.client;
+			const target = client
+				? document.elementFromPoint(client.x, client.y)
+				: null;
+			const ready =
+				target !== null &&
+				overlayRef.current?.contains(target) === true &&
+				target.closest("[data-kind]")?.getAttribute("data-kind") !== "canvas";
+			if (!ready && tries++ < 60) {
+				frame = requestAnimationFrame(land);
+				return;
+			}
+			overlayRef.current
+				?.querySelector<HTMLElement>('[data-id="canvas"]')
+				?.focus({ preventScroll: true });
+			if (client && target && overlayRef.current?.contains(target)) {
+				const init = {
+					clientX: client.x,
+					clientY: client.y,
+					button: 0,
+					pointerId: 1,
+					pointerType: "mouse",
+					isPrimary: true,
+					bubbles: true,
+					cancelable: true,
+					composed: true,
+				};
+				target.dispatchEvent(
+					new PointerEvent("pointerdown", { ...init, buttons: 1 }),
+				);
+				target.dispatchEvent(
+					new PointerEvent("pointerup", { ...init, buttons: 0 }),
+				);
+			}
+		};
+		frame = requestAnimationFrame(land);
+		return () => cancelAnimationFrame(frame);
+		// Only when a figure is entered, not on each of its edits.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [inline?.nonce]);
+
+	// What the figure's canvas does not keep for itself.
+	useEffect(() => {
+		const overlay = overlayRef.current;
+		if (inline === null || overlay === null) {
+			return;
+		}
+		const isBareGround = (target: EventTarget | null): boolean =>
+			target instanceof Element &&
+			target.closest("[data-kind]")?.getAttribute("data-kind") === "canvas";
+		const isInFigure = (x: number, y: number): boolean => {
+			const rect = readInlinePlacement(inline.figureId)?.rect;
+			return (
+				rect !== undefined &&
+				x >= rect.left &&
+				x <= rect.left + rect.width &&
+				y >= rect.top &&
+				y <= rect.top + rect.height
+			);
+		};
+		// A press outside the figure ends editing in place and goes on to the page,
+		// after a moment: the figure's canvas commits an open text edit first.
+		const onPointerDown = (event: PointerEvent) => {
+			if (
+				event.button !== 0 ||
+				!isBareGround(event.target) ||
+				isInFigure(event.clientX, event.clientY)
+			) {
+				return;
+			}
+			// Left to the figure's canvas as well, which ends an open text edit on it.
+			const init: PointerEventInit = {
+				clientX: event.clientX,
+				clientY: event.clientY,
+				button: 0,
+				pointerId: event.pointerId,
+				pointerType: event.pointerType,
+				isPrimary: event.isPrimary,
+				shiftKey: event.shiftKey,
+				ctrlKey: event.ctrlKey,
+				metaKey: event.metaKey,
+				altKey: event.altKey,
+				bubbles: true,
+				cancelable: true,
+				composed: true,
+			};
+			let released = false;
+			let forwardedTo: Element | null = null;
+			const finish = (target: Element) => {
+				target.dispatchEvent(
+					new PointerEvent("pointerup", { ...init, buttons: 0 }),
+				);
+				target.dispatchEvent(new MouseEvent("click", init));
+			};
+			const onRelease = (up: PointerEvent) => {
+				window.removeEventListener("pointerup", onRelease, true);
+				up.stopPropagation();
+				released = true;
+				if (forwardedTo !== null) {
+					finish(forwardedTo);
+				}
+			};
+			window.addEventListener("pointerup", onRelease, true);
+			window.setTimeout(() => {
+				flushSync(() => exitInline());
+				const target = document.elementFromPoint(init.clientX!, init.clientY!);
+				if (target === null) {
+					window.removeEventListener("pointerup", onRelease, true);
+					return;
+				}
+				forwardedTo = target;
+				target.dispatchEvent(
+					new PointerEvent("pointerdown", { ...init, buttons: 1 }),
+				);
+				if (released) {
+					finish(target);
+				}
+			}, 60);
+		};
+		// The wheel scrolls and zooms the page; the figure's canvas follows.
+		const onWheel = (event: WheelEvent) => {
+			event.preventDefault();
+			event.stopPropagation();
+			document.querySelector('.word-page [data-id="canvas"]')?.dispatchEvent(
+				new WheelEvent("wheel", {
+					deltaX: event.deltaX,
+					deltaY: event.deltaY,
+					deltaMode: event.deltaMode,
+					clientX: event.clientX,
+					clientY: event.clientY,
+					ctrlKey: event.ctrlKey,
+					metaKey: event.metaKey,
+					shiftKey: event.shiftKey,
+					bubbles: true,
+					cancelable: true,
+				}),
+			);
+		};
+		// A double click on the figure's bare ground opens it on a canvas of its own.
+		const onDoubleClick = (event: MouseEvent) => {
+			if (
+				!isBareGround(event.target) ||
+				!isInFigure(event.clientX, event.clientY)
+			) {
+				return;
+			}
+			const figureId = inline.figureId;
+			window.setTimeout(() => {
+				exitInline();
+				(
+					globalThis as { __jiscribeWordOpenFigure?: (id: string) => void }
+				).__jiscribeWordOpenFigure?.(figureId);
+			}, 60);
+		};
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key !== "Escape") {
+				return;
+			}
+			const tag = (event.target as HTMLElement | null)?.getAttribute?.(
+				"contenteditable",
+			);
+			if (tag === null || tag === undefined) {
+				exitInline();
+			}
+		};
+		overlay.addEventListener("pointerdown", onPointerDown, true);
+		overlay.addEventListener("wheel", onWheel, {
+			capture: true,
+			passive: false,
+		});
+		overlay.addEventListener("dblclick", onDoubleClick, true);
+		overlay.addEventListener("keydown", onKeyDown);
+		return () => {
+			overlay.removeEventListener("pointerdown", onPointerDown, true);
+			overlay.removeEventListener("wheel", onWheel, true);
+			overlay.removeEventListener("dblclick", onDoubleClick, true);
+			overlay.removeEventListener("keydown", onKeyDown);
+		};
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [inline?.nonce, exitInline]);
+
+	/** Each committed edit of the figure's canvas, as one step of the page's history. */
+	const saveInline = (next: CanvasDoc) => {
+		const current = inlineRef.current;
+		if (current === null) {
+			return;
+		}
+		bridge()?.dispatch({
+			type: "WORD",
+			op: {
+				kind: "replaceFigure",
+				figureId: current.figureId,
+				doc: next,
+				select: false,
+			},
+		});
+	};
+
+	const openFigure = useCallback(
+		(figureId: string) => {
+			exitInline();
+			const b = bridge() as (HostBridge & FigureBridge) | undefined;
+			if (!b?.extractFigure) {
+				return;
+			}
+			if (b.getState().mode.kind === "textEdit") {
+				b.dispatch({ type: "END_TEXT_EDIT", commit: true });
+			}
+			const extract = b.extractFigure(figureId);
+			if (extract === null) {
+				return;
+			}
+			const session: FigureSession = {
+				figureId,
+				doc: extract.doc,
+				frame: extract.frame,
+				columnWidth: b.figureView?.(figureId)?.width,
+			};
+			localStorage.setItem(FIGURE_KEY, JSON.stringify(session));
+			figureDocRef.current = session.doc;
+			setFigure(session);
+		},
+		[exitInline],
+	);
 
 	useEffect(() => {
 		(
@@ -417,19 +771,71 @@ export function WordExample() {
 		).__jiscribeWordOpenFigure = openFigure;
 	}, [openFigure]);
 
+	// The region the page shows, white on the gray around it; measured on each
+	// commit, not while a shape is dragged.
+	const figureBoxRef = useRef<HTMLDivElement>(null);
+	const lastRegionRef = useRef<FigureSession["frame"] | null>(null);
+	/** PROTOTYPE: after a reload with the figure open the page's canvas offers no bridge, so the region stays the one it opened with. */
+	const readFigureRegion = (session: FigureSession, doc: CanvasDoc) => {
+		const b = bridge() as (HostBridge & FigureBridge) | undefined;
+		const columnWidth = session.columnWidth ?? FALLBACK_COLUMN_WIDTH;
+		const previous = lastRegionRef.current;
+		// Without the bridge: the frame it opened with, its margin taken off again.
+		const openedBounds =
+			session.frame.height <= FIGURE_MIN_HEIGHT
+				? null
+				: {
+						x: session.frame.x + FIGURE_MARGIN,
+						y: session.frame.y + FIGURE_MARGIN,
+						width: session.frame.width - 2 * FIGURE_MARGIN,
+						height: session.frame.height - 2 * FIGURE_MARGIN,
+					};
+		const region = b?.measureFigureDoc
+			? calcFigureRegion(
+					b.measureFigureDoc(doc),
+					columnWidth,
+					previous ?? { x: session.frame.x, y: session.frame.y },
+				)
+			: (previous ??
+				calcFigureRegion(openedBounds, columnWidth, session.frame));
+		lastRegionRef.current = region;
+		return region;
+	};
+	const [figureRegion, setFigureRegion] = useState<
+		FigureSession["frame"] | null
+	>(null);
+	const [figureCamera, setFigureCamera] = useState<{
+		minX: number;
+		minY: number;
+		zoom: number;
+	} | null>(null);
+	// Each opening measures afresh.
+	const openedFigureId = figure?.figureId ?? null;
+	useEffect(() => {
+		const session = figureRef.current;
+		lastRegionRef.current = null;
+		if (session === null) {
+			setFigureRegion(null);
+			setFigureCamera(null);
+			return;
+		}
+		setFigureCamera(initialFigureCamera(session));
+		setFigureRegion(
+			readFigureRegion(session, figureDocRef.current ?? session.doc),
+		);
+	}, [openedFigureId]);
+
 	const saveFigure = (next: CanvasDoc) => {
 		const session = figureRef.current;
 		if (session === null) {
 			return;
 		}
 		figureDocRef.current = next;
+		setFigureRegion(readFigureRegion(session, next));
 		localStorage.setItem(
 			FIGURE_KEY,
 			JSON.stringify({ ...session, doc: next } satisfies FigureSession),
 		);
-		setSaveState("saving");
-		window.clearTimeout(saveTimer.current);
-		saveTimer.current = window.setTimeout(() => setSaveState("saved"), 500);
 	};
 
 	const closeFigure = () => {
@@ -465,17 +871,6 @@ export function WordExample() {
 		});
 	}, [figure]);
 
-	const download = () => {
-		const blob = new Blob([JSON.stringify(latestDoc.current, null, "\t")], {
-			type: "application/json",
-		});
-		const link = document.createElement("a");
-		link.href = URL.createObjectURL(blob);
-		link.download = `${docName || "document"}.jis`;
-		link.click();
-		URL.revokeObjectURL(link.href);
-	};
-
 	// The kinds are drawn (numbers, markers, indents) by a layout the canvas runs
 	// on an edit; a loaded document asks for it once, and again once the fonts
 	// the labels are measured in have arrived.
@@ -485,7 +880,7 @@ export function WordExample() {
 		);
 		void document.fonts?.ready.then(() => word({ kind: "relayout" }));
 		return () => timers.forEach((timer) => window.clearTimeout(timer));
-	}, [docKey]);
+	}, []);
 
 	// ── image insert ──
 	const fileInput = useRef<HTMLInputElement>(null);
@@ -507,7 +902,6 @@ export function WordExample() {
 	};
 
 	// ── block selection ──
-	const [blockIds, setBlockIds] = useState<string[]>([]);
 	const blockIdsRef = useRef<string[]>([]);
 	blockIdsRef.current = blockIds;
 	const anchorRef = useRef<string | null>(null);
@@ -588,11 +982,11 @@ export function WordExample() {
 			window.removeEventListener("pointermove", onPointerMove, true);
 			window.removeEventListener("pointerup", onPointerUp, true);
 		};
-	}, [selectBlocks, docKey]);
+	}, [selectBlocks]);
 
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
-			if (figureRef.current !== null) {
+			if (figureRef.current !== null || inlineRef.current !== null) {
 				return;
 			}
 			const mod = event.ctrlKey || event.metaKey;
@@ -733,7 +1127,9 @@ export function WordExample() {
 		return () => window.clearInterval(timer);
 	}, []);
 
-	const stencilBar = useMemo(() => ({ show: figureActive }), [figureActive]);
+	// Shapes are added from the stencil bar of a figure's own canvas (in place or
+	// opened), not the page's.
+	const stencilBar = useMemo(() => ({ show: false }), []);
 	// The canvas's own toolbar, holding only the page's tools: it floats as the
 	// canvas's start pill, where the shape tools sit on an ordinary canvas.
 	const toolbar = useMemo(
@@ -758,6 +1154,9 @@ export function WordExample() {
 		[],
 	);
 
+	// The canvas laid over a figure shows no bars of its own but the stencil bar.
+	const inlineToolbar = useMemo(() => ({ show: false }), []);
+
 	// The figure's canvas: the way back sits left of undo / redo.
 	const closeFigureRef = useRef(closeFigure);
 	closeFigureRef.current = closeFigure;
@@ -770,27 +1169,7 @@ export function WordExample() {
 						{
 							type: "slot" as const,
 							id: "word-back",
-							node: (
-								<button
-									type="button"
-									title="文書に戻る"
-									data-testid="word-back"
-									onClick={() => closeFigureRef.current()}
-									style={{
-										height: 28,
-										padding: "0 10px",
-										border: "none",
-										borderRadius: lightCanvasTheme.tokens.radius,
-										background: "transparent",
-										color: lightCanvasTheme.tokens.foreground,
-										font: "13px system-ui, sans-serif",
-										cursor: "pointer",
-										whiteSpace: "nowrap",
-									}}
-								>
-									← 文書に戻る
-								</button>
-							),
+							node: <WordBackButton onBack={() => closeFigureRef.current()} />,
 						},
 					],
 				},
@@ -812,16 +1191,6 @@ export function WordExample() {
 			<style>{`
 				.word-page [data-id="page"] { filter: drop-shadow(0 1px 3px rgba(15, 23, 42, 0.12)) drop-shadow(0 8px 24px rgba(15, 23, 42, 0.06)); }
 			`}</style>
-			<WordHeader
-				docName={docName}
-				onDocNameChange={renameDoc}
-				saveState={saveState}
-				onNew={() => replaceDoc(createBlankDoc(), "無題の文書")}
-				onReset={() => replaceDoc(createSampleDoc(), SAMPLE_DOC_NAME)}
-				onDownload={download}
-				onFigureActiveChange={setFigureActive}
-				figureOpen={figure !== null}
-			/>
 			<input
 				ref={fileInput}
 				type="file"
@@ -847,9 +1216,8 @@ export function WordExample() {
 					}}
 				>
 					<Canvas
-						key={docKey}
 						doc={doc}
-						docLoadId={String(docKey)}
+						docLoadId="page"
 						theme={lightCanvasTheme}
 						toolbar={toolbar}
 						stencilBar={stencilBar}
@@ -857,7 +1225,11 @@ export function WordExample() {
 							viewport: { minX: -200, minY: -48, zoom: 1 },
 							plugins: [tablePlugin],
 						}}
-						onCommit={save}
+						onCommit={(next) => {
+							save(next);
+							syncInlineRef.current();
+						}}
+						onViewportChange={() => syncInlineRef.current()}
 						resolveImage={resolveDataUrlImage}
 					/>
 					{blockRects.map((rect) => (
@@ -893,17 +1265,109 @@ export function WordExample() {
 						</div>
 					)}
 				</div>
+				{inline !== null && figure === null && (
+					<div
+						ref={overlayRef}
+						className="word-inline"
+						style={{ position: "absolute", inset: 0 }}
+						data-testid="word-inline-figure"
+					>
+						<Canvas
+							key={`inline-${inline.nonce}`}
+							ref={nestedRef}
+							doc={inline.doc}
+							docLoadId={`inline-${inline.nonce}`}
+							theme={inlineTheme}
+							toolbar={inlineToolbar}
+							initialConfig={{
+								viewport: readInlinePlacement(inline.figureId)?.camera ?? {
+									minX: 0,
+									minY: 0,
+									zoom: 1,
+								},
+								plugins: [tablePlugin],
+							}}
+							onCommit={saveInline}
+							resolveImage={resolveDataUrlImage}
+						/>
+						{inlineRect && overlayRef.current && (
+							<button
+								type="button"
+								data-testid="word-inline-open"
+								title="canvas で開く"
+								aria-label="canvas で開く"
+								onClick={() => openFigure(inline.figureId)}
+								style={{
+									position: "absolute",
+									left:
+										inlineRect.left +
+										inlineRect.width -
+										overlayRef.current.getBoundingClientRect().left -
+										36,
+									top:
+										inlineRect.top -
+										overlayRef.current.getBoundingClientRect().top -
+										36,
+									width: 30,
+									height: 30,
+									padding: 0,
+									display: "flex",
+									alignItems: "center",
+									justifyContent: "center",
+									border: `1px solid ${lightCanvasTheme.tokens.border}`,
+									borderRadius: lightCanvasTheme.tokens.radius,
+									background: lightCanvasTheme.tokens.surface,
+									color: lightCanvasTheme.tokens.foreground,
+									cursor: "pointer",
+								}}
+							>
+								<WordOpenFigureIcon
+									width={20}
+									height={20}
+									title="canvas で開く"
+								/>
+							</button>
+						)}
+						{inlineRect && overlayRef.current && (
+							<div
+								data-testid="word-inline-frame"
+								style={{
+									position: "absolute",
+									left:
+										inlineRect.left -
+										overlayRef.current.getBoundingClientRect().left,
+									top:
+										inlineRect.top -
+										overlayRef.current.getBoundingClientRect().top,
+									width: inlineRect.width,
+									height: inlineRect.height,
+									outline: "1px dashed rgba(0, 95, 184, 0.45)",
+									pointerEvents: "none",
+								}}
+							/>
+						)}
+					</div>
+				)}
 				{figure !== null && (
 					<div
+						ref={figureBoxRef}
 						className="word-figure"
-						style={{ position: "absolute", inset: 0 }}
+						style={{ position: "absolute", inset: 0, background: "#eef0f3" }}
 						data-testid="word-figure-canvas"
 					>
+						{figureRegion && figureCamera && (
+							<FigureRegion
+								region={figureRegion}
+								camera={figureCamera}
+								box={figureBoxRef.current}
+							/>
+						)}
 						<Canvas
 							key={figure.figureId}
 							doc={figure.doc}
 							docLoadId={`figure-${figure.figureId}`}
-							theme={lightCanvasTheme}
+							theme={figureTheme}
+							onViewportChange={setFigureCamera}
 							toolbar={figureToolbar}
 							initialConfig={{
 								viewport: initialFigureCamera(figure),
@@ -916,5 +1380,41 @@ export function WordExample() {
 				)}
 			</div>
 		</div>
+	);
+}
+
+/**
+ * What of the figure the page shows, as white ground under the figure's canvas
+ * (see-through, over the gray around it). Only a color: it takes no pointer and
+ * holds nothing in.
+ */
+function FigureRegion({
+	region,
+	camera,
+	box,
+}: {
+	region: FigureSession["frame"];
+	camera: { minX: number; minY: number; zoom: number };
+	box: HTMLDivElement | null;
+}) {
+	// The canvas's svg may sit below its own bars; place against it, not the box.
+	const svg = box?.querySelector<SVGSVGElement>('[data-id="canvas"] svg');
+	const boxRect = box?.getBoundingClientRect();
+	const svgRect = svg?.getBoundingClientRect();
+	const offsetX = svgRect && boxRect ? svgRect.left - boxRect.left : 0;
+	const offsetY = svgRect && boxRect ? svgRect.top - boxRect.top : 0;
+	return (
+		<div
+			data-testid="word-figure-region"
+			style={{
+				position: "absolute",
+				left: offsetX + (region.x - camera.minX) * camera.zoom,
+				top: offsetY + (region.y - camera.minY) * camera.zoom,
+				width: region.width * camera.zoom,
+				height: region.height * camera.zoom,
+				background: "#ffffff",
+				pointerEvents: "none",
+			}}
+		/>
 	);
 }

@@ -39,6 +39,11 @@ export type WordFigureView = {
 	scale: number;
 	/** SVG transform from the drawing's coordinates to the page's; null when it draws nothing. */
 	transform: string | null;
+	/** Where the drawing's point `origin` lands on the page. */
+	contentLeft: number;
+	contentTop: number;
+	/** The drawing's point drawn at (`contentLeft`, `contentTop`): its bounds' top left, or the figure's own when empty. */
+	origin: { x: number; y: number };
 };
 
 /**
@@ -54,7 +59,14 @@ export const calcWordFigureView = (
 ): WordFigureView => {
 	const bounds = packed?.bounds ?? null;
 	if (bounds === null) {
-		return { height: FIGURE_MIN_HEIGHT, scale: 1, transform: null };
+		return {
+			height: FIGURE_MIN_HEIGHT,
+			scale: 1,
+			transform: null,
+			contentLeft: x,
+			contentTop: y,
+			origin: { x, y },
+		};
 	}
 	const scale = Math.min(1, width / Math.max(1, bounds.width));
 	const left = x + (width - bounds.width * scale) / 2;
@@ -66,5 +78,8 @@ export const calcWordFigureView = (
 		),
 		scale,
 		transform: `translate(${left} ${top}) scale(${scale}) translate(${-bounds.x} ${-bounds.y})`,
+		contentLeft: left,
+		contentTop: top,
+		origin: { x: bounds.x, y: bounds.y },
 	};
 };

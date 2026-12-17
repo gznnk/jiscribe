@@ -43,6 +43,7 @@ import { readAllowedSelectionTransforms } from "../../../utils/readAllowedSelect
 import { readSelectionFreedom } from "../../../utils/readSelectionFreedom";
 import { reparentIntoFigure } from "../../../utils/reparentIntoFigure";
 import {
+	enterWordInlineFigure,
 	findFigureAtPoint,
 	openWordFigure,
 } from "../../../word/wordFigureEdit";
@@ -551,16 +552,23 @@ export const ObjectEventHandler: GestureHandler = {
 					return nextState;
 				}
 			}
-			// A figure is picked whole: its drawing is only seen (wordFigurePack).
-			if (
-				targetObject.type === "figure" &&
-				(event.type === "pressed" || event.type === "click")
-			) {
-				return {
-					...nextState,
-					selection: { objectIds: [targetObject.id], part: null },
-					multiSelectGroup: null,
-				};
+			// A click on a figure makes its drawing editable in place: the page puts
+			// a canvas of the figure's own over it (after this event), which takes
+			// the click again. The press alone neither selects nor drags it.
+			if (targetObject.type === "figure") {
+				if (event.type === "click") {
+					const figureId = targetObject.id;
+					const client = { x: event.clientLast.x, y: event.clientLast.y };
+					setTimeout(() => enterWordInlineFigure(figureId, client), 0);
+					return {
+						...nextState,
+						selection: { objectIds: [], part: null },
+						multiSelectGroup: null,
+					};
+				}
+				if (event.type === "pressed") {
+					return nextState;
+				}
 			}
 			if (isSheet || isParagraph) {
 				if (event.type === "click" || event.type === "doubleClick") {

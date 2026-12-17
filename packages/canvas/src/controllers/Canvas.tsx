@@ -86,6 +86,7 @@ import {
 	resolveStencilBarPresets,
 	type StencilBarOptions,
 } from "./ui/menu/StencilBar";
+import { isFigureState } from "../states/objects/primitives/figure/FigureState";
 import { useResolvedStencilLibrary } from "./ui/menu/StencilLibrary/hooks/useResolvedStencilLibrary";
 import { StencilLibraryPanel } from "./ui/menu/StencilLibrary/StencilLibraryPanel";
 import {
@@ -103,9 +104,13 @@ import {
 	isPropertyPanelShown,
 	isStencilLibraryPanelShown,
 } from "./utils/sidebarsState";
-import { extractFigureDoc } from "./word/wordFigureEdit";
+import { calcDocBounds, extractFigureDoc } from "./word/wordFigureEdit";
 import { darkCanvasTheme } from "../foundation/theme/themePresets";
 import { resolveDocumentSurface } from "../rendering/objects/utils/resolveDocumentSurface";
+import {
+	calcWordFigureView,
+	readWordFigureCanvas,
+} from "../states/objects/primitives/figure/wordFigurePack";
 
 type CanvasProps = {
 	// ── Document ──
@@ -422,12 +427,36 @@ const CanvasComponent = ({
 	// PROTOTYPE (word mode): expose dispatch and the live state to the page.
 	const wordStateRef = useRef(state);
 	wordStateRef.current = state;
-	if (isWordMode()) {
+	// The page's canvas only: a figure's canvas edited in place over it holds no flow.
+	if (
+		isWordMode() &&
+		state.rootIds.some((id) => state.objects[id]?.type === "flow")
+	) {
 		setWordBridge({
 			dispatch,
 			getState: () => wordStateRef.current,
 			extractFigure: (figureId) =>
 				extractFigureDoc(wordStateRef.current, figureId, registries),
+			measureFigureDoc: (figureDoc) => calcDocBounds(figureDoc, registries),
+			figureView: (figureId) => {
+				const figure = wordStateRef.current.objects[figureId];
+				if (!isFigureState(figure)) {
+					return null;
+				}
+				const x = figure.cx - figure.width / 2;
+				const y = figure.cy - figure.height / 2;
+				return {
+					...calcWordFigureView(
+						x,
+						y,
+						figure.width,
+						readWordFigureCanvas(figure),
+					),
+					x,
+					y,
+					width: figure.width,
+				};
+			},
 		});
 	}
 
