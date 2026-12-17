@@ -1,6 +1,9 @@
-import type { ObjectPartPasteContent, ObjectPartRange } from "@jiscribe/canvas";
-import { createCanvasRegistries } from "@jiscribe/canvas";
-import { TEXT_SLOT_PART_KIND } from "@jiscribe/canvas-sdk";
+import {
+	createCanvasRegistries,
+	type ObjectPartPasteContent,
+	type ObjectPartRange,
+	TEXT_SLOT_PART_KIND,
+} from "@jiscribe/canvas-sdk";
 import {
 	createEstimateTextMeasurement,
 	offerTextMeasurement,

@@ -1,4 +1,4 @@
-import { isRichText, normalizeRichText } from "@jiscribe/doc";
+import { isRichText, normalizeRichText } from "@jiscribe/canvas-sdk/doc";
 
 import { tableCellTextSlotId } from "./TableDoc";
 import type { TableCell, TableCellDoc } from "./TableDoc";

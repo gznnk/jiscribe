@@ -1,12 +1,23 @@
-import type { TextSlotStyle } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import type { ObjectDocTextRegionCalculator } from "@jiscribe/doc/plugin/ObjectDocTextRegion";
-import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
-import { calcAutoShapeHeight } from "@jiscribe/doc/rules/text/block/calcAutoShapeHeight";
-import { calcFullBoxTextRegion } from "@jiscribe/doc/rules/text/block/calcFullBoxTextRegion";
-import { TEXT_LINE_HEIGHT } from "@jiscribe/doc/rules/text/layout/textLineHeight";
-import { resolveTextSlotStyle } from "@jiscribe/doc/rules/text/style/resolveTextSlotStyle";
-import { isTransformedFrame, roundToDecimal } from "@jiscribe/geometry";
+import type {
+	TextSlotStyle,
+	ObjectDocTextRegionCalculator,
+} from "@jiscribe/doc";
+import {
+	BODY_TEXT_SLOT_ID,
+	PRECISION,
+	calcAutoShapeHeight,
+	calcFullBoxTextRegion,
+	calcOneLineAutoHeight,
+	isOwnTopEdgeMovedOffBoxTop,
+	resolveTextSlotStyle,
+} from "@jiscribe/doc";
+import type { TransformedFrame } from "@jiscribe/geometry";
+import {
+	calcFrameCenterFromTopCenter,
+	calcFrameKeyPoint,
+	isTransformedFrame,
+	roundToDecimal,
+} from "@jiscribe/geometry";
 
 import type { ObjectState } from "../base/ObjectState";
 import { isTextStyleState } from "../base/TextStyleState";
@@ -16,9 +27,11 @@ import { readRichTextSlot } from "../types/TextSlots";
 /**
  * Re-derives the height of a shape whose document states none
  * (`ObjectState.autoHeight`): the shortest height its text region holds the
- * wrapped body at ({@link calcAutoShapeHeight}). The box's top edge — the
- * `y` the document stores — stays where it is, so a growing text pushes the
- * bottom edge down and leaves everything above it alone.
+ * wrapped body at ({@link calcAutoShapeHeight}). The shape's own top edge —
+ * what the `x` / `y` the document stores anchor (see `getObjectBounds` in
+ * `@jiscribe/doc`) — stays where it is, so a growing text pushes its own bottom
+ * edge away and leaves everything on the other side of that edge alone, turned
+ * or flipped as the shape is.
  *
  * Measured against the very region the shape draws its text in and the style
  * that region draws it with, which is what keeps the derived height the height
@@ -68,12 +81,7 @@ export const resizeAutoHeightStateToContent = (
 		if (state.height > 0) {
 			return state;
 		}
-		return resizeKeepingTop(
-			state,
-			Math.ceil(
-				font.fontSize * TEXT_LINE_HEIGHT + font.fontSize * paddingEm * 2,
-			),
-		);
+		return resizeKeepingTop(state, calcOneLineAutoHeight(font, paddingEm));
 	}
 	if (height === state.height) {
 		return state;
@@ -82,17 +90,39 @@ export const resizeAutoHeightStateToContent = (
 };
 
 /**
- * The state at `height` with its top edge kept: the `y` the document stores is
- * the box's top, so a re-derived height moves the bottom edge alone. The top is
- * rounded the way the doc mapper rounds it, so repeated measurements land on
- * the same centre instead of drifting a float epsilon each time the text
- * changes.
+ * The state at `height` with its own top edge kept — the frame's `topCenter`
+ * key point — so a re-derived height moves its own bottom edge alone. The edge
+ * is rounded the way the doc mapper writes it (FrameMapper), and rebuilt from
+ * the rounded pair the way its `toState` seeds it, so repeated measurements land
+ * on the same centre instead of drifting a float epsilon each time the text
+ * changes, and a save and reload lands on this very frame.
  */
 const resizeKeepingTop = (
-	state: ObjectState & { cy: number; height: number },
+	state: ObjectState & TransformedFrame,
 	height: number,
 ): ObjectState => {
-	const top = roundToDecimal(state.cy - state.height / 2, PRECISION.COORDINATE);
-	const resized = { ...state, cy: top + height / 2, height };
+	// Unturned and not flipped vertically the key point is the box's top, which
+	// is kept without trigonometry so such a shape's numbers stay exact.
+	if (!isOwnTopEdgeMovedOffBoxTop(state)) {
+		const top = roundToDecimal(
+			state.cy - state.height / 2,
+			PRECISION.COORDINATE,
+		);
+		const resized = { ...state, cy: top + height / 2, height };
+		return resized;
+	}
+	const topCenter = calcFrameKeyPoint(state, "topCenter");
+	const halfWidth = state.width / 2;
+	const center = calcFrameCenterFromTopCenter(
+		{
+			x:
+				roundToDecimal(topCenter.x - halfWidth, PRECISION.COORDINATE) +
+				halfWidth,
+			y: roundToDecimal(topCenter.y, PRECISION.COORDINATE),
+		},
+		{ width: state.width, height },
+		state,
+	);
+	const resized = { ...state, cx: center.x, cy: center.y, height };
 	return resized;
 };

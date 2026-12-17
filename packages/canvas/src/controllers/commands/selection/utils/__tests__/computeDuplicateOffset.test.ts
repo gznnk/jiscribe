@@ -78,7 +78,7 @@ describe("computeDuplicateOffset", () => {
 		expect(computeDuplicateOffset(state)).toEqual(DUPLICATE_OFFSET);
 	});
 
-	it("selection matches + moved 1px or more → adopts the movement as the new offset", () => {
+	it("selection matches + moved 1px or more → adds the movement to the previous offset", () => {
 		const r1 = makeRect("r1", 30, 50);
 		const state = makeState({
 			selection: selectionOf(["r1"]),
@@ -90,7 +90,7 @@ describe("computeDuplicateOffset", () => {
 				offset: { x: 5, y: 5 },
 			},
 		});
-		expect(computeDuplicateOffset(state)).toEqual({ x: 20, y: 40 });
+		expect(computeDuplicateOffset(state)).toEqual({ x: 25, y: 45 });
 	});
 
 	it("selection matches + barely moved (less than 1px) → keeps the previous offset", () => {

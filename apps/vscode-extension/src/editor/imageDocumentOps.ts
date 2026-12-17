@@ -1,12 +1,10 @@
 import {
+	extractCanvasSourceFromSvgText,
 	insertPngTextChunk,
 	PNG_SOURCE_KEYWORD,
 	readPngTextChunk,
-} from "@jiscribe/doc/png-source";
-import {
-	extractCanvasSourceFromSvgText,
 	replaceCanvasSourceInSvgText,
-} from "@jiscribe/doc/svg-source";
+} from "@jiscribe/doc";
 
 import { EMPTY_CANVAS_DOC_JSON } from "../canvasDocSource";
 

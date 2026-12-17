@@ -5,7 +5,7 @@ import {
 	DEFAULT_FONT_FAMILY,
 	offerTextMeasurement,
 	TEXT_STYLE_FALLBACK,
-} from "@jiscribe/doc/unstable";
+} from "@jiscribe/doc";
 import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
 import { describe, expect, it } from "vitest";
 

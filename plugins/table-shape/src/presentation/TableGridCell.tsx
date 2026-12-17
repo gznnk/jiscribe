@@ -1,4 +1,4 @@
-import { textSlotPart } from "@jiscribe/canvas";
+import { textSlotPart } from "@jiscribe/canvas-sdk";
 import { memo } from "react";
 import type React from "react";
 

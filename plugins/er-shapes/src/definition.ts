@@ -7,7 +7,7 @@ import type {
 	ObjectTypeDefinition,
 	PropertyPanelSection,
 	SelectionControlDefinition,
-} from "@jiscribe/canvas";
+} from "@jiscribe/canvas-sdk";
 import {
 	createDefaultPropertyPanel,
 	createFrameBehavior,

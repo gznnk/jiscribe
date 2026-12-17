@@ -1,5 +1,5 @@
-import { dropEmptyOrSingleGroups } from "../../utils/dropEmptyOrSingleGroups";
 import type { SettleStep } from "../SettleStepTypes";
+import { dropEmptyOrSingleGroups } from "../utils/dropEmptyOrSingleGroups";
 
 /**
  * The group type's `"structure"` settle step (its `settleSteps`): removes the
@@ -11,11 +11,19 @@ import type { SettleStep } from "../SettleStepTypes";
  * it would put the canvas apart from the entry it saves. Told apart by
  * `history.present` having moved, which only adoption does before the reducer
  * records the transition, after the settling (recordHistoryIfNeeded).
+ *
+ * Nor on a transition that leaves a drag's document the record it opened on
+ * (`CanvasDrag.objectsBeforeDrag` itself): the drag has changed nothing, so a
+ * group holding one member there was holding it before the drag, and dissolving
+ * it would change the document with no commit. The release of an Alt drag that
+ * took its copies back is one (discardUnmovedAltDragCopies). Read from the
+ * transition's own result, not from what an earlier step of the kind left.
  */
 export const groupStructureSettleStep: SettleStep = {
 	kind: "structure",
-	settle: (state, { previousState, registries }) =>
-		state.history.present !== previousState.history.present
+	settle: (state, { previousState, transitionResult, registries }) =>
+		state.history.present !== previousState.history.present ||
+		transitionResult.objects === previousState.drag?.objectsBeforeDrag
 			? state
 			: dropEmptyOrSingleGroups(state, previousState, registries),
 };

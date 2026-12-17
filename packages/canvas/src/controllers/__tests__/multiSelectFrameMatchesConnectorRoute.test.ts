@@ -15,7 +15,7 @@ import {
 } from "../gestures/handlers/controls/transform/utils/multiSelectResizeBoundsCache";
 import { createCanvasRegistries } from "../registries/createCanvasRegistries";
 import { createMultiSelectGroup } from "../selection/readers/createMultiSelectGroup";
-import type { ConnectorRouteRegistries } from "../utils/VisualExtentRegistries";
+import type { ConnectorRouteRegistries } from "../utils/extent/VisualExtentRegistries";
 
 /**
  * The multi-select frame against the drawn connector route (#334): built when the

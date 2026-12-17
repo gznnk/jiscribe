@@ -1,5 +1,5 @@
 import { isCssSafeValue, isObject } from "@jiscribe/basic-validators";
-import { isRichText, isTextRows, isTextSlot } from "@jiscribe/doc";
+import { isRichText, isTextRows, isTextSlot } from "@jiscribe/canvas-sdk/doc";
 
 import type { TableCell } from "../schema/TableDoc";
 

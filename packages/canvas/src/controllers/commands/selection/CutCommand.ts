@@ -2,10 +2,10 @@ import { CopyCommand } from "./CopyCommand";
 import { DeleteCommand } from "./DeleteCommand";
 import { copyPickedParts } from "./utils/copyPickedParts";
 import type { CanvasControllerState } from "../../CanvasTypes";
+import { commitPartWrite } from "../../parts/utils/commitPartWrite";
 import { getSelectedConnectorId } from "../../selection/readers/getSelectedConnectorId";
 import type { PickedParts } from "../../selection/readers/readPickedParts";
 import { readPickedParts } from "../../selection/readers/readPickedParts";
-import { commitPartWrite } from "../../utils/commitPartWrite";
 import type { ExecutableCommand } from "../CommandTypes";
 
 /** Whether two `list` answers name the same parts in the same order; two kinds declaring no `list` count as equal. */

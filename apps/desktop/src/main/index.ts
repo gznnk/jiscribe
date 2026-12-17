@@ -5,6 +5,7 @@
 import { app, dialog, Menu } from "electron";
 import {
 	CANVAS_FILE_EXTENSIONS,
+	CANVAS_IMAGE_EXTENSIONS,
 	createJiscribeMcpRuntime,
 	FLUSH_EDITS_TIMEOUT_MS,
 	VIEWER_CLOSE_TIMEOUT_MS,
@@ -12,6 +13,7 @@ import {
 
 import { buildMenuTemplate } from "./applicationMenu";
 import {
+	decideMainWindowRestore,
 	getDisplayedCanvasPath,
 	listStartupCanvasCandidates,
 	tryOpenCanvasCandidates,
@@ -37,9 +39,10 @@ const FORCED_EXIT_DELAY_MS =
 	FLUSH_EDITS_TIMEOUT_MS + VIEWER_CLOSE_TIMEOUT_MS + FORCED_EXIT_MARGIN_MS;
 
 /** What open_canvas accepts, in the dot-less form the file dialog's filter takes */
-const CANVAS_DIALOG_EXTENSIONS = CANVAS_FILE_EXTENSIONS.map((extension) =>
-	extension.slice(1),
-);
+const CANVAS_DIALOG_EXTENSIONS = [
+	...CANVAS_FILE_EXTENSIONS,
+	...CANVAS_IMAGE_EXTENSIONS,
+].map((extension) => extension.slice(1));
 
 /** The title of the error box an Open… that failed is reported in */
 const OPEN_CANVAS_ERROR_TITLE = "Could not open the canvas";
@@ -209,23 +212,17 @@ const main = async (): Promise<void> => {
 		return startupCanvasOpening;
 	};
 
-	/**
-	 * Bring the window back. Hiding it dropped the viewer page, so a host still
-	 * showing a file is asked to put its viewer up again rather than the
-	 * placeholder; with no host (close_canvas folded it), the last or scratch
-	 * canvas is opened, there being no other way for a person to get one.
-	 */
+	/** Bring the window back, as decideMainWindowRestore says */
 	const restoreMainWindow = (): void => {
 		const host = runtime.getHost();
-		if (host === null) {
+		const restore = decideMainWindowRestore(host);
+		if (restore === "openStartupCanvas") {
 			void openStartupCanvas();
-			return;
+		} else if (restore === "openVisibleViewer") {
+			host?.openVisibleViewer();
+		} else {
+			windows.showMainWindow();
 		}
-		if (!host.hasVisibleViewer()) {
-			host.openVisibleViewer();
-			return;
-		}
-		windows.showMainWindow();
 	};
 
 	app.on("second-instance", restoreMainWindow);

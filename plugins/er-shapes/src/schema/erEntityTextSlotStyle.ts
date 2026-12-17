@@ -1,11 +1,14 @@
-import { DEFAULT_FONT_FAMILY } from "@jiscribe/canvas-sdk/doc";
-import type { TextMeasureFont } from "@jiscribe/canvas-sdk/doc";
-import { readTextSlotStyleDefaults, resolveTextSlotStyle } from "@jiscribe/doc";
+import {
+	DEFAULT_FONT_FAMILY,
+	readTextSlotStyleDefaults,
+	resolveTextSlotStyle,
+} from "@jiscribe/canvas-sdk/doc";
 import type {
+	TextMeasureFont,
 	ObjectTextSlotStyleDefaults,
 	TextSlot,
 	TextSlotStyle,
-} from "@jiscribe/doc";
+} from "@jiscribe/canvas-sdk/doc";
 
 import { parseErEntityColumnTextSlotId } from "./erEntityColumnIds";
 import {

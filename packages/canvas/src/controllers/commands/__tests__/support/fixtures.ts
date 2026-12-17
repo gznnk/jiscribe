@@ -1,4 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import type { CanvasDoc } from "@jiscribe/doc";
 
 const rectDoc = (id: string, x: number, y: number, size = 10): unknown => ({
 	id,

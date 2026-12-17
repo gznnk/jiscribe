@@ -66,7 +66,7 @@ inside a `<g transform="translate(dx dy)">`. The start state keeps its identity 
   stay put while the owners move) or with one owner moved is routed live. Orthogonal routing rounds its
   crossover to whole units, so a shifted orthogonal path may sit up to 0.5 world units off the live
   route until the drop routes it.
-- Viewport culling (`controllers/utils/calcVisibleObjectIds.ts`) judges a shifted connector the way it is
+- Viewport culling (`controllers/hooks/utils/calcVisibleObjectIds.ts`) judges a shifted connector the way it is
   drawn: the box of its start path, moved by the delta (`isConnectorShiftedWithOwners`, shared with
   `ObjectsRenderer`). The start owners keep their identities, so that box is routed once per drag. For
   every other connector culling first takes a bound that needs no routing (`calcConnectorExtentBound`:
@@ -149,7 +149,7 @@ resolved per element (`var()`, `currentColor`), one the browser keeps in another
 
 An auto label lying on a frame is painted on that frame's fill too, so it blends into the frame rather
 than standing out in the page's color. Only a type declaring `labelBackdrop` (container, awsGroup)
-counts as a frame. `resolveLabelBackdrops` (`controllers/utils/resolveLabelBackdrops.ts`) walks the
+counts as a frame. `resolveLabelBackdrops` (`controllers/hooks/utils/resolveLabelBackdrops.ts`) walks the
 objects in drawing order and tests the center of each label's box against the regions the frames drawn
 before it paint, a point on a region's edge counting as inside.
 `<Canvas>` works this out again whenever what it draws changes, a drag's frames included
@@ -182,7 +182,7 @@ including stroke / fill / arrow color.
   properties because emotion also writes any prop that is a valid SVG attribute onto the element —
   and are interpolated as CSS `fill-opacity` / `stroke-opacity`.
   One element's paint is therefore never split between CSS and attributes. Both halves are written in
-  one place (`rendering/objects/utils/shapePaint.ts`, re-exported to plugins through `unstable`).
+  one place (`rendering/objects/utils/shapePaint.ts`, exported to plugins through `@jiscribe/canvas`).
 - An arrowhead is not a `<marker>` but an element of its own, and takes the line's `strokeOpacity` as
   its element `opacity` (the styled prop is `alpha`, for the same reason) — one rule covering the
   filled heads (which paint the line color into `fill`) and the hollow ones (which paint it into

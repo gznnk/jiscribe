@@ -1,6 +1,6 @@
 import type { ParentState } from "../../../states/objects/base/ParentState";
 import { isArrangeableSelection } from "../../utils/isArrangeableSelection";
-import { sortObjectIdsByZOrder } from "../../utils/sortObjectIdsByZOrder";
+import { sortObjectIdsByZOrder } from "../../utils/tree/sortObjectIdsByZOrder";
 import type { ExecutableCommand } from "../CommandTypes";
 
 export const BringToFrontCommand: ExecutableCommand = {

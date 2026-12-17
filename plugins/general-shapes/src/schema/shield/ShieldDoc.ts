@@ -1,6 +1,13 @@
-import { AUTO_COLOR, DEFAULT_FONT_FAMILY } from "@jiscribe/canvas-sdk/doc";
-import { DEFAULT_FILL, DEFAULT_STROKE_WIDTH } from "@jiscribe/doc";
-import type { CreateObjectType, ObjectFeatures } from "@jiscribe/doc";
+import {
+	AUTO_COLOR,
+	DEFAULT_FONT_FAMILY,
+	DEFAULT_FILL,
+	DEFAULT_STROKE_WIDTH,
+} from "@jiscribe/canvas-sdk/doc";
+import type {
+	CreateObjectType,
+	ObjectFeatures,
+} from "@jiscribe/canvas-sdk/doc";
 
 /**
  * A shield, used for security boundaries and trust zones.

@@ -1,6 +1,8 @@
-import { type EndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
-import { toEquivalentEdgeAnchor } from "@jiscribe/doc/rules/connector/toEquivalentEdgeAnchor";
-import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
+import {
+	type EndpointRef,
+	toEquivalentEdgeAnchor,
+	PRECISION,
+} from "@jiscribe/doc";
 import { roundToDecimal, type Point } from "@jiscribe/geometry";
 
 import {

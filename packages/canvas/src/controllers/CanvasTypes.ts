@@ -1,6 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { ViewDoc } from "@jiscribe/doc/model/canvas/ViewDoc";
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+import type { CanvasDoc, ViewDoc, RichText } from "@jiscribe/doc";
 import type {
 	BoundingBox,
 	FrameKeyPoints,
@@ -45,7 +43,7 @@ export type SaveRequest = {
 
 /**
  * Coalescing state for merging consecutive operations into a single undo entry.
- * The history layer owns `recorded`; each event handler owns `pending`.
+ * recordHistoryIfNeeded owns `recorded`; each event handler owns `pending`.
  */
 export type HistoryCoalesce = {
 	/**
@@ -70,7 +68,7 @@ export type KeyPointsCacheEntry = {
 	keyPoints: FrameKeyPoints;
 };
 
-/** Object ID → keyPoints. Held in CanvasControllerState and updated in handleGesture. */
+/** Object ID → keyPoints. Held in CanvasControllerState and updated by resolveSnapCandidates. */
 export type KeyPointsCache = Record<string, KeyPointsCacheEntry>;
 
 // ---------------------------------------------------------------------------
@@ -262,13 +260,14 @@ export type MultiSelectResizeBoundsCache = {
  */
 export type DragStartCaches = {
 	/**
-	 * Persistent across gestures; each dragStart recomputes only the objects that
-	 * changed, found by reference comparison against `stateRef`.
+	 * Persistent across gestures; resolveSnapCandidates (run on every
+	 * dragStart) recomputes only the objects that changed, found by reference
+	 * comparison against `stateRef`.
 	 */
 	keyPoints: KeyPointsCache;
 	/**
-	 * Recomputed only on a dragStart where `keyPoints` changed. null means not yet
-	 * computed, so the next dragStart always computes it.
+	 * Recomputed only by a resolveSnapCandidates call where `keyPoints` changed.
+	 * null means not yet computed, so the next call always computes it.
 	 */
 	snapCandidates: SnapCandidates | null;
 };
@@ -297,6 +296,12 @@ export type DragStartSnapshot = {
 	viewport: Viewport;
 	/** Set by TransformControlHandler on dragStart of a resize anchor (#215) */
 	multiSelectResizeBoundsCache?: MultiSelectResizeBoundsCache | null;
+	/**
+	 * `selectionPolyRotation` as it stood at dragStart, set by
+	 * TransformControlHandler on dragStart of the rotation anchor; absent means
+	 * the frame started unturned
+	 */
+	selectionPolyRotation?: CanvasControllerState["selectionPolyRotation"];
 };
 
 /** Modal surfaces the canvas owns. Only one can be open at a time. */
@@ -331,6 +336,19 @@ export type CanvasDragDetail =
 			 * from the state alone.
 			 */
 			movePreview?: MovePreview;
+			/**
+			 * The root order and selection as they stood before an Alt drag
+			 * copied the selection (duplicateSelectionOnAltDrag), held by
+			 * reference. A release that has not moved the copies puts these
+			 * back, with the objects of `objectsBeforeDrag`, and commits nothing
+			 * (discardUnmovedAltDragCopies). Absent on a move drag that copied
+			 * nothing. Written and read by the drag handler alone, not for a host
+			 * to read.
+			 */
+			stateBeforeCopies?: Pick<
+				CanvasControllerState,
+				"rootIds" | "selection" | "multiSelectGroup"
+			>;
 	  }
 	| {
 			kind: "transform";
@@ -339,6 +357,13 @@ export type CanvasDragDetail =
 			 * says a handle is resizing.
 			 */
 			resize?: TransformDragResize;
+			/**
+			 * Set when the resize's dragStart dropped `autoHeight` from a shape it
+			 * can change the height of (dropAutoHeightOnResize). That is an edit of
+			 * its own, so the release commits even when the frame ends where it
+			 * started. Absent on the rotation knob and on a resize that dropped nothing.
+			 */
+			autoHeightDropped?: true;
 	  }
 	| {
 			kind: "marquee";
@@ -369,7 +394,15 @@ export type CanvasDragDetail =
 			/** Cached at dragStart */
 			objectDimensions: { halfWidth: number; halfHeight: number };
 	  }
-	| { kind: "vertex" }
+	| {
+			kind: "vertex";
+			/**
+			 * `"pullHandles"` while an Alt-drag on a vertex pulls a pair of curve
+			 * handles out of it (decided at dragStart, held to the end); absent
+			 * while a vertex is moved or inserted, or a handle's knob is dragged
+			 */
+			vertexMode?: "pullHandles";
+	  }
 	| {
 			kind: "label";
 			/** The dragged label's box size, measured at dragStart (resolveConnectorLabelBox) */
@@ -390,7 +423,7 @@ export type CanvasDragDetail =
  * - `"draw"`: drawing the shape `mode` is armed with; `mode` stays `"draw"` until dragEnd
  * - `"connector"`: pulling a connector out of a connection anchor, or re-anchoring one end
  * - `"stencil"`: dragging a preset off the StencilLibrary; the shape is added on dragEnd
- * - `"vertex"`: moving or inserting a vertex of a polyline, polygon or connector
+ * - `"vertex"`: moving or inserting a vertex of a polyline, polygon or connector, or pulling out or dragging a polygon's or polyline's curve handle
  * - `"label"`: moving a connector's label along its line
  * - `"segment"`: moving or sliding a connector segment
  * - `"selectionControl"`: working a control a type contributes for its own selection (selectionControls)
@@ -412,6 +445,15 @@ export type DragKind = CanvasDragDetail["kind"];
 export type CanvasDrag = CanvasDragDetail & {
 	/** Data frozen at dragStart, and the reference the whole drag is measured from */
 	startSnapshot: DragStartSnapshot;
+	/**
+	 * `objects` as the state held it when handleGesture opened the drag, by
+	 * reference, and never rewritten while the drag lasts; `startSnapshot.objects`
+	 * starts as the same record but takes what the dragStart handlers write (an
+	 * open text edit's commit, an Alt drag's copies). A transition that leaves
+	 * the state on this record has put back whatever the drag wrote
+	 * (groupStructureSettleStep).
+	 */
+	objectsBeforeDrag: Record<string, ObjectState>;
 	/** Non-null only while snapping. Drawn by SnapGuides */
 	snapFeedback: SnapFeedback | null;
 	/** Non-null only while axis-locked. Drawn by AxisLockGuide */
@@ -483,13 +525,49 @@ export type TextEditDraft = {
  * `"draw"` is the drawing tool armed from the StencilLibrary; the drag that
  * draws with it is the `"draw"` drag, the same activity's second phase. It outlasts
  * pans, wheel, pinch, context menus and menu drags, and is left on, e.g., a
- * draw's dragEnd, a canvas click, Escape, or a text edit opening, which
- * replaces it.
+ * draw's dragEnd, a canvas click with a tool that does not draw vertex by
+ * vertex, a path finishing (finishPathDraw), Escape, or a text edit opening,
+ * which replaces it. `path`, when present, holds the vertices of a polyline or
+ * polygon placed one at a time ({@link DrawPath}), opened by a canvas click
+ * with a tool that does; whatever replaces the mode drops it, and with it
+ * `CanvasControllerState.pathPreview`.
  */
 export type CanvasMode =
 	| { kind: "normal" }
 	| { kind: "textEdit"; draft: TextEditDraft }
-	| { kind: "draw"; preset: Stencil };
+	| { kind: "draw"; preset: Stencil; path?: DrawPath };
+
+/**
+ * The vertices of a polyline or polygon being placed one at a time, held on the
+ * `"draw"` {@link CanvasMode}. A new object only when a vertex is added or
+ * removed, so what keys on the reference of `state.mode` is not recomputed
+ * while the pointer moves; what moves with the pointer is {@link PathPreview}.
+ */
+export type DrawPath = {
+	/** The vertices placed, in placement order, in SVG coordinates; never empty */
+	points: Point[];
+	/**
+	 * Candidates over every object, computed once when the first vertex was
+	 * placed and used for every vertex after it (resolveSnapCandidates)
+	 */
+	snapCandidates: SnapCandidates;
+};
+
+/**
+ * Where the rubber band from the last vertex of {@link DrawPath} ends, as the
+ * pointer last left it, with the guides that point was resolved against.
+ * Transient like {@link CanvasDrag}: no part of the document or of history.
+ */
+export type PathPreview = {
+	/** SVG coordinates, after the axis lock, the snap and the pull onto the first vertex */
+	point: Point;
+	/** Non-null only while `point` is snapped; the same shape as `CanvasDrag.snapFeedback` */
+	snapFeedback: SnapFeedback | null;
+	/** Non-null only while `point` is axis-locked; the same shape as `CanvasDrag.axisLockFeedback` */
+	axisLockFeedback: AxisLockFeedback | null;
+	/** Whether a press at `point` would close the path on its first vertex */
+	isClosing: boolean;
+};
 
 /**
  * A transform-handle resize, stated in the frame whose handle is dragged; each
@@ -664,6 +742,16 @@ export type CanvasControllerState = CanvasState & {
 	drag: CanvasDrag | null;
 
 	/**
+	 * The rubber band of the path `mode` holds, kept out of `mode` because it
+	 * changes every frame (see {@link DrawPath}). Meaningful only while
+	 * `mode.path` is present, and set back to null by every writer that
+	 * replaces `mode` (resetUiState and clearAllSelection among them); null
+	 * whenever there is no rubber band to draw. Not part of CanvasDoc, carries
+	 * no history.
+	 */
+	pathPreview: PathPreview | null;
+
+	/**
 	 * Whether the view is still coasting from a released pan (inertial scrolling).
 	 * Deliberately not folded into `drag`: no pointer is down and no drag is
 	 * open, so the two would stop being set as a pair. handleGesture owns the
@@ -783,6 +871,42 @@ export type CanvasControllerState = CanvasState & {
 	isChromeExpanded: boolean;
 
 	/**
+	 * Who put the canvas into preview, the view-only state where a press pans and
+	 * nothing else is edited or selected (see `isPreviewing`): `"host"` for the
+	 * `viewOnly` prop, which no control on the canvas can leave; `"toggle"` for
+	 * the `togglePreview` command; null while editing. Neither entering nor
+	 * leaving touches `isChromeExpanded` or the panels, so the chrome comes back
+	 * in the form it was left in. Not persisted and not part of resetUiState: a
+	 * doc swap leaves it as it is.
+	 */
+	previewOwner: "host" | "toggle" | null;
+
+	/**
+	 * Whether Space is held for a pan while the canvas has focus (usePanKeyHold):
+	 * a mouse or pen primary-button drag then pans wherever it starts, and the
+	 * press does nothing else (see `isPanKeyPan`). An open path shows no rubber
+	 * band (`pathPreview`) meanwhile. Raised only while no drag is
+	 * open and no modal is up (SET_PAN_KEY_HELD). Not persisted and not part of
+	 * resetUiState, on the same terms as `previewOwner`.
+	 */
+	isPanKeyHeld: boolean;
+
+	/**
+	 * Whether a pointer press the gesture recognizer took is held on the canvas,
+	 * before and after it opens a drag, one on a native-pointer element (a menu
+	 * slider) included. handleGesture raises it on the press's
+	 * `pressed` gesture and lowers it on the gesture that ends the press (see
+	 * PRESS_END_TYPES there). Also lowered, on the terms `drag` is, by resetUiState (a doc swap,
+	 * which drops the press without firing) and by entering or leaving preview;
+	 * so an undo or redo restored mid-press reads false before the button is let
+	 * go. Like `drag` it is refreshed by a render: on a heavy document a key
+	 * handled within the frame of the pointerdown can still read false. The
+	 * keyboard shortcuts refuse the commands a drag refuses while it is true. Not
+	 * part of CanvasDoc, carries no history.
+	 */
+	isPressHeld: boolean;
+
+	/**
 	 * The shape library sidebar (StencilLibraryPanel). Editor chrome rather than
 	 * part of the document: canvas presses, Escape, selection changes and a doc
 	 * swap (resetUiState / restoreHistorySnapshot) all leave it as it is. Written
@@ -807,6 +931,22 @@ export type CanvasControllerState = CanvasState & {
 	multiSelectGroup: GroupState | null;
 
 	/**
+	 * The angle the frame of a sole selected polygon or polyline is drawn at
+	 * (readPolyFrame), which the shape itself does not store: written by its
+	 * rotation knob, so the frame and the knob stay where the drag left them.
+	 * null for an unturned frame. Dropped once the selection is no longer that
+	 * shape alone (reconcileSelection) and with the rest of the UI state
+	 * (resetUiState); kept through edits of the shape's vertices, whose frame is
+	 * taken again at this angle. Never saved or recorded in history.
+	 */
+	selectionPolyRotation: {
+		/** The polygon or polyline the angle belongs to, the sole selected object */
+		objectId: string;
+		/** Degrees, in (0, 360): 0 is written as null instead */
+		rotation: number;
+	} | null;
+
+	/**
 	 * Set synchronously by Copy and Cut regardless of whether the navigator.clipboard write
 	 * succeeds, so paste still works when navigator.clipboard is unavailable after a Cut.
 	 * Objects, or the content a part kind's `copy` gave back (InternalClipboard).
@@ -816,7 +956,9 @@ export type CanvasControllerState = CanvasState & {
 	/**
 	 * Previous Duplicate or Paste (both write it), for move-aware offset calculation: on the
 	 * next Duplicate or Paste, if the selection still equals newIds, an unmoved selection reuses
-	 * `offset` and a moved one adopts the delta as the new offset.
+	 * `offset` and a moved one adds the move to it, so the step becomes the gap between the
+	 * copies and the center they were placed from (after a paste re-centered on the view, the
+	 * gap from where `offset` back from the copy would have been).
 	 */
 	lastDuplicate: {
 		newIds: string[];

@@ -84,6 +84,70 @@ describe("PolylineObjectFactory", () => {
 			).toBeNull();
 		});
 	});
+
+	describe("createDocFromPoints", () => {
+		const drawnPoints = [
+			{ x: 10, y: 20 },
+			{ x: 40, y: 60 },
+			{ x: 5, y: 90 },
+			{ x: -20, y: 50 },
+		];
+
+		it("uses the points as the vertices, in the given order", () => {
+			const doc = PolylineObjectFactory.createDocFromPoints?.(
+				drawnPoints,
+			) as Record<string, unknown>;
+
+			expect(doc.type).toBe("polyline");
+			expect(doc.id).toEqual(expect.any(String));
+			expect(doc.points).toEqual(drawnPoints);
+		});
+
+		it("carries every field of the registered creation defaults", () => {
+			const doc = PolylineObjectFactory.createDocFromPoints?.(drawnPoints);
+
+			expect(doc).toMatchObject(
+				POLYLINE_DOC_DEFAULTS as Record<string, unknown>,
+			);
+		});
+
+		it("returns null below the minimum of 2 points", () => {
+			expect(
+				PolylineObjectFactory.createDocFromPoints?.([{ x: 0, y: 0 }]),
+			).toBeNull();
+		});
+
+		it("creates a doc at exactly 2 points", () => {
+			const doc = PolylineObjectFactory.createDocFromPoints?.(
+				drawnPoints.slice(0, 2),
+			) as Record<string, unknown>;
+
+			expect(doc.points).toEqual(drawnPoints.slice(0, 2));
+		});
+
+		it("cannot override id and points via overrides (factory-managed)", () => {
+			const doc = PolylineObjectFactory.createDocFromPoints?.(drawnPoints, {
+				id: "forced-id",
+				points: [],
+				stroke: "#00ff00",
+			}) as Record<string, unknown>;
+
+			expect(doc.id).not.toBe("forced-id");
+			expect(doc.points).toEqual(drawnPoints);
+			expect(doc.stroke).toBe("#00ff00");
+		});
+
+		it("copies the points instead of sharing the caller's array", () => {
+			const callerPoints = drawnPoints.map((point) => ({ ...point }));
+			const doc = PolylineObjectFactory.createDocFromPoints?.(
+				callerPoints,
+			) as Record<string, unknown>;
+
+			callerPoints[0].x = 999;
+
+			expect((doc.points as Pt[])[0].x).toBe(10);
+		});
+	});
 });
 
 describe("PolylineObjectFactory nested override aliasing", () => {

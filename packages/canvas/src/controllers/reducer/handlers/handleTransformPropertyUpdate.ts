@@ -26,7 +26,7 @@ import {
 } from "../../gestures/handlers/controls/transform/utils/enforceResizeDimensions";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { createCowObjects } from "../../utils/cowObjects";
-import { moveSelection } from "../../utils/moveSelection";
+import { moveSelection } from "../../utils/move/moveSelection";
 import { normalizeRotation } from "../../utils/normalizeRotation";
 import type { TransformProperty } from "../CanvasActions";
 

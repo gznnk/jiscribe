@@ -1,9 +1,7 @@
-// The undo history must not move ahead of the file.
-//
-// applyCanvasOp pushes its entry before the write-back happens, so a write that
-// fails used to leave an entry describing a document that was never written.
-// Every later undo was then refused as "someone else's work", the file no longer
-// matching what the newest entry recorded.
+// A write-back that fails is no step of undo, and an undo whose write-back fails
+// leaves its write to be taken back by the next one. The change log records a
+// tool's write only once it is on disk, and marks a write undone only once the
+// undo is; the failure itself comes back as `error: failed to write file:`.
 
 import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";

@@ -1,4 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import type { CanvasDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import type { CanvasAction } from "../CanvasActions";
@@ -9,10 +9,11 @@ import {
 	testReducerRegistries,
 } from "./support/dispatch";
 import { rectDoc } from "./support/fixtures";
+import { createTestPathDrawMode } from "../../__tests__/support/createTestPathDraw";
 import { createTestSnapshot } from "../../__tests__/support/createTestSnapshot";
 import type { CanvasControllerState, DocSnapshot } from "../../CanvasTypes";
+import { resolveDocSnapshot } from "../../history/resolveDocSnapshot";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
-import { resolveDocSnapshot } from "../../utils/resolveDocSnapshot";
 
 /**
  * REVERT_HISTORY stands in for however many undos it takes to reach an entry, so
@@ -133,6 +134,12 @@ describe("canvasReducer (integration)", () => {
 			const state = createState({
 				mode: { kind: "textEdit", draft: { text: "" } },
 			} as Partial<CanvasControllerState>);
+
+			expect(applyActions(state, [revertTo(entries.oldest)])).toBe(state);
+		});
+
+		it("is a no-op while a path is being placed, like undo itself", () => {
+			const state = createState({ mode: createTestPathDrawMode() });
 
 			expect(applyActions(state, [revertTo(entries.oldest)])).toBe(state);
 		});

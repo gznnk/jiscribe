@@ -33,8 +33,8 @@ import type { CanvasControllerState } from "../../../CanvasTypes";
 import { useSelectionStyleReader } from "../../../hooks/useSelectionStyleReader";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import { readPickedPartStyleIntentKinds } from "../../../selection/readers/readPickedPartStyleIntentKinds";
-import { isGroupingOffered } from "../../../utils/isGroupingOffered";
 import { TEXT_EDITOR_FOCUS_SCOPE_PROPS } from "../../editors/TextEditor/TextEditorFocusScope";
+import { isGroupingOffered } from "../utils/isGroupingOffered";
 
 type ObjectMenuProps = {
 	canvasState: CanvasControllerState;

@@ -1,4 +1,4 @@
-import type { AnchorSpec } from "@jiscribe/doc/model/objects/types/EndpointRef";
+import type { AnchorSpec } from "@jiscribe/doc";
 import type { Point } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 

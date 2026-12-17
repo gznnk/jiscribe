@@ -38,10 +38,15 @@ const makeEvent = (
 
 describe("ToolbarHandler", () => {
 	describe("supports", () => {
-		it("accepts only (kind=menu, id=toolbar or stencil-bar)", () => {
+		it("accepts only (kind=menu, id=toolbar, stencil-bar or preview-exit)", () => {
 			expect(ToolbarHandler.supports(makeEvent("click", "stencil-bar"))).toBe(
 				true,
 			);
+			expect(
+				ToolbarHandler.supports(
+					makeEvent("click", "preview-exit", "command:togglePreview"),
+				),
+			).toBe(true);
 			expect(
 				ToolbarHandler.supports(
 					makeEvent("click", "toolbar", "command:zoomIn"),
@@ -100,6 +105,18 @@ describe("ToolbarHandler", () => {
 		expect(next.stencilLibraryOpenCategory).toBeNull();
 		expect(next.viewport.zoom).toBe(1);
 	});
+
+	it.each(["click", "doubleClick"] as const)(
+		"a %s on the preview's exit leaves the preview",
+		(type) => {
+			const next = ToolbarHandler.handle(
+				{ ...makeState(), previewOwner: "toggle", drag: null },
+				makeEvent(type, "preview-exit", "command:togglePreview"),
+				registries,
+			);
+			expect(next.previewOwner).toBeNull();
+		},
+	);
 
 	describe("on the stencil bar", () => {
 		it("a pressed on its empty area closes the context menu, the category flyout and the Other shapes popover", () => {

@@ -1,4 +1,4 @@
-import { isStrokeDashType } from "@jiscribe/doc/model/objects/types/StrokeDashType";
+import { isStrokeDashType } from "@jiscribe/doc";
 
 import { getStrokeDasharray } from "../objects/utils/getStrokeDasharray";
 

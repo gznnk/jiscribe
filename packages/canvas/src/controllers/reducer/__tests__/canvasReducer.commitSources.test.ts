@@ -9,7 +9,7 @@ import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { textSlotPartSelection } from "../../selection/__tests__/support/textSlotPartSelection";
 import { readSelectionStyle } from "../../style/walk/readSelectionStyle";
-import { readTextEditDraft } from "../../utils/readTextEditDraft";
+import { readTextEditDraft } from "../../utils/uiState/readTextEditDraft";
 import type { CanvasAction } from "../CanvasActions";
 import { createCanvasReducer } from "../canvasReducer";
 

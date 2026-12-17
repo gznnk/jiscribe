@@ -1,13 +1,10 @@
 import {
 	CONNECTOR_LABEL_DEFAULTS,
 	CONNECTOR_LABEL_TEXT_SLOT_ID,
-} from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
-import type { TextAlign } from "@jiscribe/doc/model/objects/types/text/TextAlign";
-import {
 	isEmptyRichText,
 	richTextMaxFontSize,
-} from "@jiscribe/doc/rules/text/rich/richText";
+} from "@jiscribe/doc";
+import type { RichText, TextAlign } from "@jiscribe/doc";
 import type { Point } from "@jiscribe/geometry";
 import type React from "react";
 import { memo, useMemo } from "react";

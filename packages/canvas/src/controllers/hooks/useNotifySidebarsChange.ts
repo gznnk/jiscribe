@@ -7,7 +7,7 @@ import type {
 	SidebarPanelId,
 	StencilLibraryPanelState,
 } from "../CanvasTypes";
-import { resolveSidebarsState } from "../utils/sidebarsState";
+import { resolveSidebarsState } from "../utils/uiState/sidebarsState";
 
 /**
  * Notifies the host when the chrome expands or collapses, or either sidebar

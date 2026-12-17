@@ -5,6 +5,7 @@ import { ConnectorVertexInsertHandler } from "../gestures/handlers/controls/conn
 import { ControlEventHandler } from "../gestures/handlers/controls/ControlEventHandler";
 import { TransformControlHandler } from "../gestures/handlers/controls/transform/TransformControlHandler";
 import { VertexControlHandler } from "../gestures/handlers/controls/vertex/VertexControlHandler";
+import { VertexHandleDragHandler } from "../gestures/handlers/controls/vertex/VertexHandleDragHandler";
 import { VertexInsertHandler } from "../gestures/handlers/controls/vertex/VertexInsertHandler";
 import { MenuEventHandler } from "../gestures/handlers/menu/MenuEventHandler";
 import { ConnectorEventHandler } from "../gestures/handlers/objects/ConnectorEventHandler";
@@ -38,6 +39,7 @@ export const initializeGestureHandlerRegistry = (
 	// Create control strategies
 	const transformControlHandler = new TransformControlHandler();
 	const vertexControlHandler = new VertexControlHandler();
+	const vertexHandleDragHandler = new VertexHandleDragHandler();
 	const vertexInsertHandler = new VertexInsertHandler();
 	const connectionAnchorEventHandler = new ConnectionAnchorEventHandler();
 	const connectorVertexInsertHandler = new ConnectorVertexInsertHandler();
@@ -51,6 +53,7 @@ export const initializeGestureHandlerRegistry = (
 		[
 			transformControlHandler,
 			vertexControlHandler,
+			vertexHandleDragHandler,
 			vertexInsertHandler,
 			connectionAnchorEventHandler,
 			connectorVertexInsertHandler,

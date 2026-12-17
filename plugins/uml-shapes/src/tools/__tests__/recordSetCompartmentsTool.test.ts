@@ -14,7 +14,7 @@ import {
 	type CanvasDoc,
 	type RichText,
 	type TextSlot,
-} from "@jiscribe/doc";
+} from "@jiscribe/canvas-sdk/doc";
 import {
 	calcAffineTransformedPoint,
 	degreesToRadians,
@@ -183,6 +183,28 @@ describe("record_set_compartments", () => {
 			RECORD_BAND_HEIGHT + calcRecordListHeight(2, 20),
 		);
 		expect(text).toContain("replaced attributes");
+	});
+
+	// The canvas saves a height rounded (FrameMapper), so a person's save that leaves
+	// the record alone writes back the height the tool wrote.
+	it("writes the fitted height rounded as the canvas saves it", () => {
+		const { record } = callTool(
+			makeRecordDoc({
+				text: {
+					...makeRecordDoc().text,
+					name: { text: "User" },
+					attributes: {
+						text: ["- id: string"],
+						...RECORD_TEXT_SLOT_STYLE_DEFAULTS_BY_ID.attributes,
+						fontSize: 13.3,
+					},
+				},
+			}),
+			{ attributes: ["- a: string", "- b: string", "- c: string"] },
+		);
+
+		// Three rows of 13.3 × 1.5 sum to 59.85000000000001 before rounding
+		expect(record.height).toBe(91.85);
 	});
 
 	it("leaves an omitted compartment as it is", () => {

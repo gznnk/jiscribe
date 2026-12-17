@@ -1,4 +1,4 @@
-import { ARROW_SIZE } from "@jiscribe/doc/rules/arrow/arrowHeadDimensions";
+import { ARROW_SIZE } from "@jiscribe/doc";
 import { radiansToDegrees } from "@jiscribe/geometry";
 import type React from "react";
 import { memo } from "react";

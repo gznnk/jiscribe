@@ -1,5 +1,6 @@
-import { CONNECTOR_LABEL_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
+import { CONNECTOR_LABEL_TEXT_SLOT_ID } from "@jiscribe/doc";
 
+import { createLabelPlacementSlotFields } from "./applyLabelPlacement";
 import { SNAP_THRESHOLD_PX } from "./snap/findSnap";
 import { snapLabelOffsetToLine } from "./snapLabelOffsetToLine";
 import {
@@ -15,9 +16,8 @@ import {
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { selectTextSlot } from "../../../selection/writers/selectTextSlot";
-import { createLabelPlacementSlotFields } from "../../../utils/applyLabelPlacement";
-import { collectConnectorPoints } from "../../../utils/calcConnectorBoundingBox";
-import { closeStencilPopups } from "../../../utils/closeStencilPopups";
+import { collectConnectorDrawnLinePoints } from "../../../utils/extent/calcConnectorBoundingBox";
+import { closeStencilPopups } from "../../../utils/uiState/closeStencilPopups";
 import type { CanvasEvent } from "../../registry/GestureHandlerTypes";
 
 /**
@@ -45,7 +45,7 @@ const calcPendingLabelPlacement = (
 	event: CanvasEvent,
 	registries: ICanvasRegistries,
 ): ConnectorLabelPlacement | null => {
-	const points = collectConnectorPoints(
+	const points = collectConnectorDrawnLinePoints(
 		connector,
 		state.objects,
 		registries.objectOutline,

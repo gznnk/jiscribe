@@ -1,4 +1,4 @@
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
+import type { ObjectFeatures } from "@jiscribe/doc";
 import { describe, it, expect } from "vitest";
 
 import { createFrameStateValidator } from "../createFrameStateValidator";

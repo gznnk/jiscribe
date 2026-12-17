@@ -1,11 +1,14 @@
-import { BODY_TEXT_SLOT_ID } from "@jiscribe/canvas";
+import {
+	BODY_TEXT_SLOT_ID,
+	calcLabelBoxSize,
+	readTextSlot,
+} from "@jiscribe/canvas-sdk";
 import type {
 	ObjectTextRegionCalculator,
 	ObjectVisualBoundsCalculator,
-} from "@jiscribe/canvas";
-import { calcLabelBoxSize, readTextSlot } from "@jiscribe/canvas-sdk";
-import type { TextSlot, TextSlotStyle } from "@jiscribe/doc";
-import { textStyleKeysOf } from "@jiscribe/doc";
+} from "@jiscribe/canvas-sdk";
+import type { TextSlot, TextSlotStyle } from "@jiscribe/canvas-sdk/doc";
+import { textStyleKeysOf } from "@jiscribe/canvas-sdk/doc";
 import type { Dimensions, Rect } from "@jiscribe/geometry";
 
 import {

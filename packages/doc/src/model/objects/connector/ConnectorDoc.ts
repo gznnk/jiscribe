@@ -9,16 +9,16 @@ import type { CreateObjectType } from "../types/CreateObjectType";
 import type { EndpointRef } from "../types/EndpointRef";
 import type { ObjectFeatures } from "../types/ObjectFeatures";
 import { DEFAULT_FONT_FAMILY } from "../types/text/CanvasFontFamily";
-import { TEXT_INLINE_STYLE_KEYS } from "../types/text/InlineTextStyle";
 import type { RichText } from "../types/text/RichText";
 import type { TextSlotStyle } from "../types/text/TextSlot";
+import { TEXT_STYLE_KEYS_BY_TYPE } from "../types/text/TextType";
 import { AUTO_COLOR } from "../utils/autoColor";
 import { exhaustiveKeysOf } from "../utils/exhaustiveKeys";
 
-/** Feature descriptor for the connector object type (poly geometry, strokeable, arrow ends, its label a `"pathLabel"` text, not connectable). */
+/** Feature descriptor for the connector object type (route geometry, strokeable, arrow ends, its label a `"pathLabel"` text, not connectable). */
 export const ConnectorFeatures = {
 	type: "connector",
-	geometry: "poly",
+	geometry: "route",
 	stroke: true,
 	arrow: true,
 	text: "pathLabel",
@@ -54,15 +54,13 @@ export const CONNECTOR_DOC_DEFAULTS: Required<
 };
 
 /**
- * The style fields of a connector's label text ({@link ConnectorLabel}): a slot's
- * whole typography less `verticalAlign`, the box being sized from its text so
- * there is no slack to place the block in. The same set
- * `textStyleKeysOf("pathLabel")` answers, as a literal tuple so that
- * {@link ConnectorLabel} can be typed by it.
+ * The style fields of a connector's label text ({@link ConnectorLabel}): the
+ * `"pathLabel"` row of `TEXT_STYLE_KEYS_BY_TYPE` (a slot's whole typography less
+ * `verticalAlign`), as a literal tuple so that {@link ConnectorLabel} can be
+ * typed by it.
  */
-export const CONNECTOR_LABEL_TEXT_STYLE_KEYS = exhaustiveKeysOf<
-	Omit<TextSlotStyle, "verticalAlign">
->()(["textAlign", ...TEXT_INLINE_STYLE_KEYS] as const);
+export const CONNECTOR_LABEL_TEXT_STYLE_KEYS =
+	TEXT_STYLE_KEYS_BY_TYPE.pathLabel;
 
 /**
  * Annotation (label) attached to a connector.
@@ -175,7 +173,7 @@ declare const ConnectorDocBrand: unique symbol;
  * the path back to the engine.
  *
  * Unlike polyline/polygon — whose `points` *is* the shape and is required — a connector's waypoints
- * are optional here (unspecified means none). The shared `Poly` geometry types them as required, so
+ * are optional here (unspecified means none). The `Route` geometry types them as required, so
  * we override just this key back to optional; `ConnectorMapper` normalizes an absent value to `[]`,
  * keeping `ConnectorState.points` always present (Doc optional → State required).
  */
@@ -201,7 +199,7 @@ export type ConnectorDoc = Prettify<
 
 /**
  * Doc fields connector carries beyond the ones its features imply
- * (see ObjectDocDefinition.extraKeys). `points` is not among them: the poly geometry
+ * (see ObjectDocDefinition.extraKeys). `points` is not among them: the route geometry
  * already accounts for it.
  */
 export const CONNECTOR_EXTRA_KEYS = [

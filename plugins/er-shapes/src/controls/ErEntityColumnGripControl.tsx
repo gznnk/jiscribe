@@ -1,4 +1,4 @@
-import type { SelectionControlProps } from "@jiscribe/canvas";
+import type { SelectionControlProps } from "@jiscribe/canvas-sdk";
 import { collectObjectPartIds } from "@jiscribe/canvas-sdk";
 import { memo } from "react";
 

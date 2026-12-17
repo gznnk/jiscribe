@@ -1,5 +1,5 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import { readTextMeasurementGeneration } from "@jiscribe/doc/rules/text/measure/textMeasurementSlot";
+import type { CanvasDoc } from "@jiscribe/doc";
+import { readTextMeasurementGeneration } from "@jiscribe/doc";
 import { type Dispatch, useEffect, useRef } from "react";
 
 import { useLatestRef } from "../../foundation/hooks/useLatestRef";
@@ -8,10 +8,10 @@ import {
 	canvasToStateReusing,
 } from "../../states/canvas/CanvasMapper";
 import type { CanvasControllerState } from "../CanvasTypes";
+import { resolveDocSnapshot } from "../history/resolveDocSnapshot";
 import type { CanvasAction } from "../reducer/CanvasActions";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
 import type { createSelfSaveNonceTracker } from "./utils/createSelfSaveNonceTracker";
-import { resolveDocSnapshot } from "../utils/resolveDocSnapshot";
 
 export type UseSyncExternalDocParams = {
 	/** The latest CanvasDoc passed from the parent */

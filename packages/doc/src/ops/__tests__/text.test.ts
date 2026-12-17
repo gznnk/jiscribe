@@ -31,6 +31,26 @@ describe("setText", () => {
 		expectValid(doc);
 	});
 
+	// An empty body is spelled as no `text` at all, as the canvas saves it
+	// (mapTextStateToDoc); a styled body emptied leaves runs holding no character.
+	it.each([
+		["plain", "kept"],
+		["styled", [{ text: "kept", bold: true }]],
+	])(
+		"drops the text field of a %s body set to empty, keeping the body's typography",
+		(_label, body) => {
+			const doc = emptyDoc();
+			docOps.addObject(doc, "rect", { x: 0, y: 0, fontSize: 20 });
+			readObject(doc, "rect-1").text = body;
+
+			docOps.setTexts(doc, [{ id: "rect-1", text: "" }]);
+
+			expect("text" in readObject(doc, "rect-1")).toBe(false);
+			expect(readObject(doc, "rect-1").fontSize).toBe(20);
+			expectValid(doc);
+		},
+	);
+
 	it("labels a connector, and drops the label when set to empty", () => {
 		const doc = twoConnectedRects();
 

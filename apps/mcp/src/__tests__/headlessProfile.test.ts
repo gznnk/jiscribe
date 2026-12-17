@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import {
 	existsSync,
 	mkdirSync,
@@ -11,7 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
 	calcWindowsTempFromEcho,
@@ -254,7 +255,7 @@ describe("createHeadlessProfile", () => {
 		expect(profile.paths.windows.ok).toBe(false);
 	});
 
-	it("takes both directories away once the browser is done with them", () => {
+	it("takes both directories away once the browser is done with them", async () => {
 		// The Windows-side one is removed through the name that answer came with,
 		// not through a /mnt/c the probe never mentioned
 		const windowsTemp = fakeWindowsTemp();
@@ -269,8 +270,46 @@ describe("createHeadlessProfile", () => {
 
 		profile.remove();
 
-		expect(existsSync(profile.paths.nativePath)).toBe(false);
-		expect(existsSync(windowsSideDir)).toBe(false);
+		await vi.waitFor(() => {
+			expect(existsSync(profile.paths.nativePath)).toBe(false);
+			expect(existsSync(windowsSideDir)).toBe(false);
+		});
+	});
+
+	it("takes the profile away though the browser's processes still write into it for a moment", async () => {
+		// What a Chromium leaves when its main process has exited: the processes it
+		// started go on writing for a moment, and a removal under them fails with
+		// ENOTEMPTY. Another process stands in for them, since this one cannot
+		// write while a removal of its own runs
+		const profile = createHeadlessProfile("linux", () => NO_WINDOWS);
+		madeDirs.push(profile.paths.nativePath);
+		const writtenDir = join(profile.paths.nativePath, "Default");
+		const writer = spawn(process.execPath, [
+			"-e",
+			`const fs = require("node:fs");
+const end = Date.now() + 400;
+for (let index = 0; Date.now() < end; index += 1) {
+	try {
+		if (!fs.existsSync(process.argv[1])) fs.mkdirSync(process.argv[1]);
+		fs.writeFileSync(process.argv[1] + "/f" + index, "");
+	} catch {}
+}`,
+			writtenDir,
+		]);
+		const writerExited = new Promise((resolve) => writer.once("exit", resolve));
+		await vi.waitFor(() => {
+			expect(existsSync(writtenDir)).toBe(true);
+		});
+
+		profile.remove();
+		await writerExited;
+
+		await vi.waitFor(
+			() => {
+				expect(existsSync(profile.paths.nativePath)).toBe(false);
+			},
+			{ timeout: 4_000 },
+		);
 	});
 
 	it("removes what a process killed before it could clean up left behind", () => {

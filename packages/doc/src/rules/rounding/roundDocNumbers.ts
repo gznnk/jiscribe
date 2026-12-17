@@ -1,5 +1,9 @@
-import type { Ellipse, Point, Rect } from "@jiscribe/geometry";
-import { normalizeAngleDeg, roundToDecimal } from "@jiscribe/geometry";
+import type { Ellipse, Point, PolyVertex, Rect } from "@jiscribe/geometry";
+import {
+	mapPolyVertex,
+	normalizeAngleDeg,
+	roundToDecimal,
+} from "@jiscribe/geometry";
 
 import { PRECISION } from "./precision";
 
@@ -10,11 +14,13 @@ import { PRECISION } from "./precision";
  * gesture handler or a command — does not survive, because the Doc's geometry is
  * *derived* from the State's: `x = cx - width / 2` re-introduces a float tail from
  * two already-rounded operands (`100.1 - 33.3333 / 2 -> 83.43334999999999`), and a
- * State written by a path that rounds nothing (group transforms, plugin controls,
- * docOps) reaches the Doc unrounded either way.
+ * State written by a path that rounds nothing (group transforms, plugin controls)
+ * reaches the Doc unrounded either way.
  *
  * Rounding runs in this direction only. The Doc → State mappers leave values alone,
- * so a doc round trip rounds each number once (see TextMapper).
+ * so a doc round trip rounds each number once (see TextMapper). The doc-ops, which
+ * write a Doc without a State, round what they write with these same functions where
+ * they write it, so a canvas save of an object they wrote writes it back unchanged.
  *
  * Not everything numeric belongs here. A value the State compares by exact equality
  * has to be put on the grid where it is written, or the comparison never settles:
@@ -23,13 +29,17 @@ import { PRECISION } from "./precision";
  * Those keep rounding at their own call site.
  */
 
+// A whole number is already on the grid and is handed back as it is: skipping the
+// multiply and divide keeps a doc-op that moves every shape by whole pixels as fast as
+// one that rounds nothing (docOps.bench).
+
 /**
  * Rounds a Doc coordinate (x / y / cx / cy) to {@link PRECISION.COORDINATE}.
  *
  * @param value - World-space coordinate; ±Infinity and NaN pass through unchanged
  */
 export const roundDocCoordinate = (value: number): number =>
-	roundToDecimal(value, PRECISION.COORDINATE);
+	Number.isInteger(value) ? value : roundToDecimal(value, PRECISION.COORDINATE);
 
 /**
  * Rounds a Doc size (width / height / rx / ry) to {@link PRECISION.SIZE}.
@@ -38,7 +48,7 @@ export const roundDocCoordinate = (value: number): number =>
  *   it does not normalize a flipped box)
  */
 export const roundDocSize = (value: number): number =>
-	roundToDecimal(value, PRECISION.SIZE);
+	Number.isInteger(value) ? value : roundToDecimal(value, PRECISION.SIZE);
 
 /**
  * Rounds a Doc rotation to {@link PRECISION.ROTATION}.
@@ -78,6 +88,30 @@ export const roundDocPoint = (point: Point): Point => ({
  */
 export const roundDocPoints = (points: readonly Point[]): Point[] =>
 	points.map(roundDocPoint);
+
+/**
+ * Rounds a Doc vertex of the poly geometry: its coordinates and
+ * the offsets of the handles it holds, all to {@link PRECISION.COORDINATE} and
+ * by {@link roundDocCoordinate}'s rule (a whole number, `-0` included, is kept
+ * as it is). A handle is kept wherever the vertex holds one, a zero offset
+ * included, so a doc that wrote one reads back spelled the same.
+ *
+ * @param vertex - Vertex in world space, handles as offsets from it; returns a
+ *   new object, leaving the argument untouched
+ */
+export const roundDocPolyVertex = (vertex: PolyVertex): PolyVertex =>
+	mapPolyVertex(vertex, roundDocPoint, roundDocPoint);
+
+/**
+ * Rounds every vertex of the `points` of the poly geometry
+ * ({@link roundDocPolyVertex}); the route geometry rounds with
+ * {@link roundDocPoints}, which keeps `x` / `y` alone.
+ *
+ * @param vertices - Vertices in world space; an empty array returns a new empty array
+ */
+export const roundDocPolyVertices = (
+	vertices: readonly PolyVertex[],
+): PolyVertex[] => vertices.map(roundDocPolyVertex);
 
 /**
  * Rounds a Doc rect, coordinates and extents by their own precision.

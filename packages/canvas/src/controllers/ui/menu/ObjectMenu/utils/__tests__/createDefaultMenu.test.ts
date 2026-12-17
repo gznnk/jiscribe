@@ -1,4 +1,4 @@
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
+import type { ObjectFeatures } from "@jiscribe/doc";
 import { describe, it, expect } from "vitest";
 
 import { createDefaultMenu } from "../createDefaultMenu";
@@ -140,7 +140,7 @@ describe("createDefaultMenu", () => {
 		const sections = createDefaultMenu(
 			features({
 				type: "connector",
-				geometry: "poly",
+				geometry: "route",
 				stroke: true,
 				arrow: true,
 				text: "pathLabel",

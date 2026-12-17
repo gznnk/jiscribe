@@ -1,7 +1,8 @@
 // The MCP endpoint AI clients connect to by URL. Every client session gets an
 // McpServer of its own over the one runtime, so they all act on the same canvas
-// host, file locks and undo history. Nothing in here imports electron, which is
-// what lets vitest load it.
+// host, file locks and change record. Each session's undo takes back only that
+// session's own writes. Nothing in here imports electron, which is what lets
+// vitest load it.
 
 import { randomUUID } from "node:crypto";
 import http from "node:http";

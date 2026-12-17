@@ -3,14 +3,10 @@ import type { CanvasDriver } from "../../support/CanvasDriver";
 import { selectors } from "../../support/selectors";
 
 /**
- * The command redrawing the lines without moving a shape, from the three places a
- * person reaches it: the sidebar's Tidy up section with nothing selected and for a
- * selection, and the context menu, opened on the background since a right click on
- * a shape selects it.
+ * The command redrawing the lines without moving a shape, from the sidebar's Tidy
+ * up section with nothing selected and for a selection (the context menu leaves it
+ * out; see auto-layout.spec.ts).
  */
-
-/** Empty canvas, clear of the three shapes. */
-const BACKGROUND = { x: 300, y: 600 };
 
 /** The middle shape, in content coordinates: the line from left to right runs through it. */
 const OBSTACLE = { left: 450, top: 200, right: 570, bottom: 260 };
@@ -252,34 +248,6 @@ test.describe("redrawing the lines only", () => {
 
 		await expectRedrawnAroundObstacle(canvas, shapeIds, connectorId, () =>
 			canvas.page.click(REDRAW_BUTTON),
-		);
-	});
-
-	test("takes a line out of the shape it crosses from the context menu, right after the layout entries", async ({
-		canvas,
-	}) => {
-		const { shapeIds, connectorId } = await drawLineThroughShape(canvas);
-
-		await expectRedrawnAroundObstacle(
-			canvas,
-			shapeIds,
-			connectorId,
-			async () => {
-				await canvas.openContextMenu(BACKGROUND);
-				const entry = canvas.page.locator(
-					selectors.contextMenuCommand("routeConnectors"),
-				);
-				await expect(entry).toHaveText("Redraw lines only (shapes stay put)");
-				expect(
-					await entry.evaluate(
-						(element) =>
-							element.previousElementSibling?.getAttribute("data-action") ??
-							null,
-					),
-				).toBe("command:layoutLeftToRight");
-				await canvas.clickContextMenuCommand("routeConnectors");
-				await expect.poll(() => canvas.contextMenuVisible()).toBe(false);
-			},
 		);
 	});
 

@@ -1,11 +1,11 @@
 import { useMemo, useRef } from "react";
 
+import { calcVisibleObjectIds } from "./utils/calcVisibleObjectIds";
+import type { VisibilityBBoxCache } from "./utils/calcVisibleObjectIds";
 import type { MovePreview } from "../../rendering/layers/content/MovePreview";
 import type { Viewport } from "../../rendering/Viewport";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
-import { calcVisibleObjectIds } from "../utils/calcVisibleObjectIds";
-import type { VisibilityBBoxCache } from "../utils/calcVisibleObjectIds";
-import type { VisualExtentRegistries } from "../utils/VisualExtentRegistries";
+import type { VisualExtentRegistries } from "../utils/extent/VisualExtentRegistries";
 
 /**
  * Derives the set of object IDs to render under the current viewport

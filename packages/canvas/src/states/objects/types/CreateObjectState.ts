@@ -1,5 +1,4 @@
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
-import type { Poly } from "@jiscribe/doc/model/objects/types/Poly";
+import type { ObjectFeatures, Poly, Route } from "@jiscribe/doc";
 import type { Frame } from "@jiscribe/geometry";
 import type { Brand, Prettify } from "@jiscribe/utility-types";
 
@@ -17,7 +16,8 @@ import type { TransformState } from "../base/TransformState";
  *
  * - `none`: No geometry properties
  * - `rect`/`ellipse`: Frame (keyPoints are stored in DragStartSnapshot.keyPoints)
- * - `poly`: Poly (points array)
+ * - `poly`: Poly (points array whose vertices may carry handles)
+ * - `route`: Route (points array of bare waypoints)
  * - `point`: Frame, its size derived from the content the doc does not store
  *
  * Written as a lookup keyed by GeometryType rather than a conditional chain: a
@@ -29,6 +29,7 @@ type GeometryStateByType = {
 	rect: Frame;
 	ellipse: Frame;
 	poly: Poly;
+	route: Route;
 	point: Frame;
 };
 

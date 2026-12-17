@@ -2,14 +2,14 @@ import {
 	AUTO_COLOR,
 	DEFAULT_FONT_FAMILY,
 	TEXT_LINE_HEIGHT,
+	DEFAULT_STROKE_WIDTH,
 } from "@jiscribe/canvas-sdk/doc";
-import { DEFAULT_STROKE_WIDTH } from "@jiscribe/doc";
 import type {
 	CreateObjectType,
 	ObjectFeatures,
 	RichText,
 	TextSlot,
-} from "@jiscribe/doc";
+} from "@jiscribe/canvas-sdk/doc";
 
 /** Slot holding the box stereotype (<<interface>> / <<abstract>>). */
 export const RECORD_STEREOTYPE_TEXT_SLOT_ID = "stereotype";

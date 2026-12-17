@@ -1,5 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+import type { CanvasDoc, RichText } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { createTestState } from "./support/createTestState";
@@ -14,7 +13,7 @@ import type { CanvasControllerState } from "../../CanvasTypes";
 import { resolveInteractionStatus } from "../../handles/useInteractionHandle";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { textSlotPartSelection } from "../../selection/__tests__/support/textSlotPartSelection";
-import { readTextEditDraft } from "../../utils/readTextEditDraft";
+import { readTextEditDraft } from "../../utils/uiState/readTextEditDraft";
 import type { CanvasAction } from "../CanvasActions";
 import { createCanvasReducer } from "../canvasReducer";
 

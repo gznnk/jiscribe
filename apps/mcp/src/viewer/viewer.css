@@ -23,9 +23,10 @@ body {
 	height: 100%;
 }
 
-/* The host menu sits in the toolbar's host slot ahead of the file name, so its
-   colors come from the canvas theme (HostMenu puts them on as --app-*). The
-   button is the size of the bar's own icon buttons */
+/* The host menu sits in the toolbar's host slot ahead of the file name (in the
+   view-only bar while view-only), so its colors come from the canvas theme
+   (HostMenu puts them on as --app-*). The button is the size of the bar's own
+   icon buttons */
 .viewer-host-menu {
 	position: relative;
 	display: flex;
@@ -92,7 +93,8 @@ body {
 	background-color: var(--app-surface-active, rgba(128, 128, 128, 0.3));
 }
 
-/* Sits in the toolbar's host slot, so its colors come from the canvas theme */
+/* Sits in the toolbar's host slot (the view-only bar while view-only), so its
+   colors come from the canvas theme */
 .viewer-file-label {
 	display: flex;
 	align-items: center;
@@ -119,6 +121,28 @@ body {
 	border-bottom: 1px solid;
 	font-size: 13px;
 	white-space: pre-wrap;
+}
+
+/* Holds the host menu and the file name while the canvas is view-only and draws
+   no toolbar; colors from the canvas theme (CanvasSurface). Tall enough for the
+   menu's 32px button. No overflow clipping and no stacking context, or the
+   menu's dropdown would be cut off or drawn under the canvas */
+.viewer-view-only-bar {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 8px;
+	min-height: 40px;
+	padding: 0 8px;
+	border-bottom: 1px solid;
+	box-sizing: border-box;
+}
+
+.viewer-view-only-badge {
+	padding: 1px 6px;
+	border: 1px solid;
+	font-size: 11px;
+	white-space: nowrap;
 }
 
 /* The canvas spreads to fill its parent, so give it an explicit height */

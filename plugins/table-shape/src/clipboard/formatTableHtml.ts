@@ -1,5 +1,5 @@
 import { AUTO_COLOR } from "@jiscribe/canvas-sdk/doc";
-import type { InlineTextStyle, RichText } from "@jiscribe/doc";
+import type { InlineTextStyle, RichText } from "@jiscribe/canvas-sdk/doc";
 
 import { normalizeTextDecoration } from "./normalizeTextDecoration";
 import type { TableCell } from "../schema/TableDoc";

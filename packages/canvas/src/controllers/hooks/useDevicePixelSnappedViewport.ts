@@ -2,7 +2,7 @@ import { useMemo } from "react";
 
 import { useDevicePixelRatio } from "../../foundation/hooks/useDevicePixelRatio";
 import type { Viewport } from "../../rendering/Viewport";
-import { snapViewportToDevicePixels } from "../utils/snapViewportToDevicePixels";
+import { snapViewportToDevicePixels } from "../utils/camera/snapViewportToDevicePixels";
 
 /**
  * The committed camera moved onto the device pixel grid (see

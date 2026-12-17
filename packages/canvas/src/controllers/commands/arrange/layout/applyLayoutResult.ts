@@ -1,24 +1,20 @@
-import { CONNECTOR_LABEL_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
 import {
+	CONNECTOR_LABEL_TEXT_SLOT_ID,
 	type OwnedEndpointRef,
 	isOnDeclaredConnectPoint,
-} from "@jiscribe/doc/model/objects/types/EndpointRef";
-import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import {
+	BODY_TEXT_SLOT_ID,
 	type EdgeAnchorOutlineShape,
 	calcEdgeAnchorOutlineRanges,
-} from "@jiscribe/doc/rules/connector/calcEdgeAnchorOutlineRange";
-import {
 	calcAnchorRegionBodyRanges,
 	toAnchorRegionSidePosition,
 	toBoxSidePosition,
-} from "@jiscribe/doc/rules/connector/convertEdgeAnchorRatio";
-import { listEdgeAnchoredEnds } from "@jiscribe/doc/rules/connector/listEdgeAnchoredEnds";
-import {
+	listEdgeAnchoredEnds,
+	isLayoutRouteWritten,
+	routingAfterReroute,
 	type ConnectorUnderLabelText,
 	calcLabelTextLayoutMargin,
 	listConnectorsUnderLabelText,
-} from "@jiscribe/doc/rules/text/label/calcLabelTextLayoutMargin";
+} from "@jiscribe/doc";
 import { isFrame, isTransformedFrame } from "@jiscribe/geometry";
 import type { Frame, Point, Rect, TransformedFrame } from "@jiscribe/geometry";
 import {
@@ -49,7 +45,7 @@ import {
 } from "../../../../states/objects/connector/ConnectorState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
-import { moveObjectTree } from "../../../utils/moveObjectTree";
+import { moveObjectTree } from "../../../utils/move/moveObjectTree";
 
 const toEdgeEndpoint = (
 	ownerId: string,
@@ -149,10 +145,18 @@ const toStoredAnchor = (
 ): LayoutEdgeAnchor =>
 	shape === undefined ? anchor : toAnchorRegionSidePosition(anchor, shape);
 
-/** The connector with its route left to the engine: no corners, no routing of its own. */
+/**
+ * The connector with its route left to the engine: no corners, and no routing of its own
+ * unless its corners were rounded or it is curved (see routingAfterReroute).
+ */
 const clearRoute = (connector: ConnectorState): ConnectorState => {
-	const { routing: _routing, ...rest } = connector;
-	return { ...rest, points: [] } as ConnectorState;
+	const { routing: srcRouting, ...rest } = connector;
+	const routing = routingAfterReroute(srcRouting);
+	return (
+		routing === undefined
+			? { ...rest, points: [] }
+			: { ...rest, routing, points: [] }
+	) as ConnectorState;
 };
 
 /**
@@ -249,7 +253,7 @@ const layOutGraph = (
 		}
 		const sourceKept = isOnDeclaredConnectPoint(connector.source);
 		const targetKept = isOnDeclaredConnectPoint(connector.target);
-		const keepsRoute = !(sourceKept || targetKept);
+		const keepsRoute = isLayoutRouteWritten(connector);
 		const label = readConnectorLabel(connector);
 		const sourceId = connector.source.owner?.id as string;
 		const targetId = connector.target.owner?.id as string;
@@ -447,7 +451,8 @@ const redrawContainerConnectors = (
  * Arrange each graph on its own and write the result: nodes moved to their new
  * places, container shapes moved (and resized when their geometry is a rect's) around
  * their members, every connector between arranged objects re-anchored on the facing
- * sides with a right-angled route, and self loops left to the engine. Each graph
+ * sides with a right-angled route (a curved one with no vertices, drawn as a curve
+ * between its new ends), and self loops left to the engine. Each graph
  * keeps the top-left its nodes and container shapes occupied together. A connector
  * routed through the caption of an end's owner is moved to just beneath that owner in
  * the stacking order (restackUnderLabelTexts). Group frames are not touched;

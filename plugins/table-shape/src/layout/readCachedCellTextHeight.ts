@@ -5,9 +5,10 @@ import {
 	TEXT_BOX_PADDING_X,
 	TEXT_BOX_PADDING_Y,
 	TEXT_STYLE_FALLBACK,
+	isRichText,
+	resolveTextSlotStyle,
 } from "@jiscribe/canvas-sdk/doc";
 import type { TextMeasureFont, VisualLine } from "@jiscribe/canvas-sdk/doc";
-import { isRichText, resolveTextSlotStyle } from "@jiscribe/doc";
 
 import { TABLE_CELL_STYLE_DEFAULTS } from "../schema/TableDoc";
 import type { TableCell } from "../schema/TableDoc";

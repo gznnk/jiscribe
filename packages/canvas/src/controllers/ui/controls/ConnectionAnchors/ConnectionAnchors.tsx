@@ -1,11 +1,13 @@
-import type { ExtraConnectPoint } from "@jiscribe/doc/model/objects/connector/ExtraConnectPoint";
-import type { ConnectPointId } from "@jiscribe/doc/model/objects/types/EndpointRef";
+import type {
+	ExtraConnectPoint,
+	ConnectPointId,
+	AnchorFrame,
+} from "@jiscribe/doc";
 import {
 	calcConnectPoint,
 	calcExtraConnectPoint,
 	calcOutwardVector,
-	type AnchorFrame,
-} from "@jiscribe/doc/rules/connector/calcConnectPoint";
+} from "@jiscribe/doc";
 import { calcNonZeroSign, degreesToRadians } from "@jiscribe/geometry";
 import type { Point, Rect } from "@jiscribe/geometry";
 import { memo } from "react";

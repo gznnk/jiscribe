@@ -188,3 +188,30 @@ export const getDisplayedCanvasPath = (
 	const openPath = host.getOpenPath();
 	return openPath === null ? null : path.join(host.workspaceRoot, openPath);
 };
+
+/** What bringing the main window back does, by the host it finds */
+export type MainWindowRestore =
+	"openStartupCanvas" | "openVisibleViewer" | "showMainWindow";
+
+/**
+ * What bringing the hidden main window back does. Hiding it dropped the viewer
+ * page, so a host still showing a file has its viewer put up again; with no
+ * host (close_canvas folded it), or one showing nothing (started only to draw
+ * a .jis.png / .jis.svg for a document tool), the startup canvas is opened,
+ * there being no other way for a person to get one.
+ *
+ * @param host `runtime.getHost()`: null when no host is running
+ */
+export const decideMainWindowRestore = (
+	host:
+		| (Pick<DisplayedCanvasHost, "getOpenPath"> & {
+				/** Whether a window a person can see is connected to the host */
+				hasVisibleViewer: () => boolean;
+		  })
+		| null,
+): MainWindowRestore => {
+	if (host === null || host.getOpenPath() === null) {
+		return "openStartupCanvas";
+	}
+	return host.hasVisibleViewer() ? "showMainWindow" : "openVisibleViewer";
+};

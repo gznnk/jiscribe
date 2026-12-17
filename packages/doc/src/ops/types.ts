@@ -22,8 +22,9 @@ export type ObjectTypeSummary = {
 	text: "single" | "slots" | null;
 	/**
 	 * How the shape is stored: "rect" (x/y/width/height), "ellipse" (cx/cy/rx/ry), "poly"
-	 * (a `points` array, the only kind `setPoints` takes), "point" (a coordinate, the size
-	 * coming from the content), or "none" for a type measured from its children.
+	 * (a `points` array, the only kind `setPoints` takes), "route" (a connector's waypoints),
+	 * "point" (a coordinate, the size coming from the content), or "none" for a type measured
+	 * from its children.
 	 */
 	geometry: string;
 	/**

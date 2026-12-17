@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
-import type { ArrowType } from "@jiscribe/doc/model/objects/types/ArrowType";
-import { ARROW_SIZE } from "@jiscribe/doc/rules/arrow/arrowHeadDimensions";
+import type { ArrowType } from "@jiscribe/doc";
+import { ARROW_SIZE } from "@jiscribe/doc";
+import type { Point } from "@jiscribe/geometry";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +11,7 @@ import { connectorLabelToState } from "../../../../states/objects/connector/Conn
 import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
 import { isConnectorLabelForeignObject } from "../../../export/foreignObjectToSvgText";
 import type * as CalcConnectorLabelAnchorModule from "../../../objects/connector/geometry/label/calcConnectorLabelAnchor";
+import { calcConnectorLabelAnchor } from "../../../objects/connector/geometry/label/calcConnectorLabelAnchor";
 import { resolveConnectorLabelBox } from "../../../objects/connector/geometry/label/connectorLabelLayout";
 import { ConnectorRenderer } from "../ConnectorRenderer";
 
@@ -217,6 +219,178 @@ describe("ConnectorRenderer arrowheads", () => {
 		const head = container.querySelector('polygon[data-kind="connector"]');
 		expect(headScaleOf(head as Element)).toBe(2);
 		expect(head?.getAttribute("stroke-width")).toBe("1");
+	});
+});
+
+describe("ConnectorRenderer rounded corners", () => {
+	// A bend at (100,100) on the way from (0,0) to (100,0), drawn as stored under straight.
+	const bent = { points: [{ x: 100, y: 100 }] };
+
+	it("draws the line of a straightRounded connector as a path rounding its corner", () => {
+		const container = renderConnector(
+			connectorWith({
+				...bent,
+				routing: "straightRounded",
+				endArrow: "None",
+				strokeDashType: "dashed",
+				strokeOpacity: 0.5,
+			}),
+		);
+		const line = container.querySelector("path:not([data-kind])");
+		expect(line?.getAttribute("d")).toContain("Q 100,100");
+		expect(drawnLineOf(container)).toBeUndefined();
+		// The paint the polyline takes carries over: dash, width and opacity.
+		expect(line?.getAttribute("stroke-dasharray")).toBeTruthy();
+		expect(line?.getAttribute("stroke-width")).toBe("2");
+		expect(getComputedStyle(line as Element).strokeOpacity).toBe("0.5");
+		// The hit area keeps the sharp polyline.
+		expect(
+			container
+				.querySelector('polyline[data-kind="connector"]')
+				?.getAttribute("points"),
+		).toBe("0,0 100,100 100,0");
+	});
+
+	it("draws the line of an orthogonalRounded connector as a path rounding its corners", () => {
+		const container = renderConnector(
+			connectorWith({
+				points: [
+					{ x: 0, y: 100 },
+					{ x: 100, y: 100 },
+				],
+				routing: "orthogonalRounded",
+				endArrow: "None",
+			}),
+		);
+		const line = container.querySelector("path:not([data-kind])");
+		expect(line?.getAttribute("d")).toMatch(/Q .* Q /);
+		expect(drawnLineOf(container)).toBeUndefined();
+	});
+
+	it.each(["straight", "orthogonal", undefined] as const)(
+		"keeps the polyline for routing %s",
+		(routing) => {
+			const container = renderConnector(
+				connectorWith({ ...bent, routing, endArrow: "None" }),
+			);
+			expect(drawnLineOf(container)).toBeDefined();
+			expect(container.querySelector("path:not([data-kind])")).toBeNull();
+		},
+	);
+});
+
+describe("ConnectorRenderer curved", () => {
+	// One vertex at (50,100) between free ends at (0,0) and (100,0).
+	const arched = { points: [{ x: 50, y: 100 }], routing: "curved" as const };
+
+	/** The hit area's points, which follow the drawn line. */
+	const hitAreaPointsOf = (container: HTMLElement): Point[] =>
+		(
+			container
+				.querySelector('polyline[data-kind="connector"]')
+				?.getAttribute("points") ?? ""
+		)
+			.split(" ")
+			.map((pair) => {
+				const [x, y] = pair.split(",").map(Number);
+				return { x, y };
+			});
+
+	/** Where the drawn curve stops: the last coordinate pair of its path. */
+	const lineEndOf = (container: HTMLElement): Point => {
+		const coordinates = (
+			container.querySelector("path:not([data-kind])")?.getAttribute("d") ?? ""
+		)
+			.split(/[ ,]/)
+			.filter((token) => token !== "" && !/[A-Z]/.test(token))
+			.map(Number);
+		return {
+			x: coordinates[coordinates.length - 2],
+			y: coordinates[coordinates.length - 1],
+		};
+	};
+
+	it("draws the line as cubic Béziers through the vertex, the hit area following the curve", () => {
+		const container = renderConnector(
+			connectorWith({ ...arched, endArrow: "None" }),
+		);
+		const line = container.querySelector("path:not([data-kind])");
+		expect(line?.getAttribute("d")).toMatch(/^M 0,0 C .* C .*100,0$/);
+		expect(line?.getAttribute("d")).toContain("50,100");
+		expect(drawnLineOf(container)).toBeUndefined();
+		const hitAreaPoints = hitAreaPointsOf(container);
+		// Both spans flattened, the shared vertex once: more than the 3 vertices.
+		expect(hitAreaPoints.length).toBeGreaterThan(3);
+		expect(hitAreaPoints).toContainEqual({ x: 50, y: 100 });
+	});
+
+	it("stops the curve at an arrowhead's base, measured along it", () => {
+		const container = renderConnector(
+			connectorWith({ ...arched, endArrow: "HollowTriangle" }),
+		);
+		const end = lineEndOf(container);
+		const gap = Math.hypot(end.x - 100, end.y);
+		// The cut lies ARROW_SIZE × 2 along the curve, so no further in a straight line; the
+		// length is measured on the curve flattened, which runs a little short of it.
+		expect(gap).toBeGreaterThan(ARROW_SIZE);
+		expect(gap).toBeLessThanOrEqual(ARROW_SIZE * 2 * 1.01);
+	});
+
+	it("aims a head from the point its length back along the curve, not along the tangent at its tip", () => {
+		// The curve drops to (90,40) and turns tightly up into the free end at (100,0).
+		const hooked = {
+			points: [{ x: 90, y: 40 }],
+			routing: "curved" as const,
+			strokeWidth: 4,
+		};
+		const container = renderConnector(
+			connectorWith({ ...hooked, endArrow: "FilledTriangle" }),
+		);
+		const head = container.querySelector('polygon[data-kind="connector"]');
+		const [a, b] = (
+			/matrix\(([^)]+)\)/.exec(head?.getAttribute("transform") ?? "")?.[1] ?? ""
+		)
+			.split(",")
+			.map(Number);
+		const headRadians = Math.atan2(b, a);
+		const hitAreaPoints = hitAreaPointsOf(container);
+		const tip = hitAreaPoints[hitAreaPoints.length - 1];
+		const beforeTip = hitAreaPoints[hitAreaPoints.length - 2];
+		const tangentRadians = Math.atan2(tip.y - beforeTip.y, tip.x - beforeTip.x);
+		const lineEnd = lineEndOf(container);
+		const towardLineEndRadians = Math.atan2(
+			tip.y - lineEnd.y,
+			tip.x - lineEnd.x,
+		);
+		// The line stops at the head's base (FilledTriangle: inset = head length),
+		// which is where the head is aimed from.
+		expect(headRadians).toBeCloseTo(towardLineEndRadians, 6);
+		expect(Math.abs(headRadians - tangentRadians)).toBeGreaterThan(0.05);
+	});
+
+	it("places the label along the curve rather than along its vertices", () => {
+		const container = renderConnector(
+			connectorWith({
+				...arched,
+				endArrow: "None",
+				...connectorLabelToState({ text: "Yes", position: 0.25 }),
+			}),
+		);
+		const foreignObject = container.querySelector("foreignObject") as Element;
+		const { width, height } = resolveConnectorLabelBox({ text: "Yes" });
+		const center = {
+			x: Number(foreignObject.getAttribute("x")) + width / 2,
+			y: Number(foreignObject.getAttribute("y")) + height / 2,
+		};
+		const onCurve = calcConnectorLabelAnchor(
+			hitAreaPointsOf(container),
+			0.25,
+			0,
+		) as Point;
+		expect(center.x).toBeCloseTo(onCurve.x, 6);
+		expect(center.y).toBeCloseTo(onCurve.y, 6);
+		// A quarter of the way along the vertices is (25,50); the curve is elsewhere there.
+		expect(Math.hypot(center.x - 25, center.y - 50)).toBeGreaterThan(1);
 	});
 });
 

@@ -1,4 +1,4 @@
-import type { ObjectMapperType } from "@jiscribe/canvas";
+import type { ObjectMapperType } from "@jiscribe/canvas-sdk";
 import {
 	mapTransformDocToState,
 	mapTransformStateToDoc,

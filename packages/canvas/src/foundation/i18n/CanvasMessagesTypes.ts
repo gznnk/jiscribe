@@ -14,6 +14,10 @@ export type CanvasMessageStrings = {
 	toolbarPropertyPanel: string;
 	/** title / aria-label of the switch collapsing and expanding the chrome (both sidebars) */
 	toolbarSidebars: string;
+	/** title / aria-label of the toolbar toggle entering the preview (pan and zoom only) */
+	toolbarPreview: string;
+	/** title / aria-label of the exit drawn in place of the chrome while the preview that toggle entered lasts */
+	previewExit: string;
 
 	// Stencil bar
 	/** title / aria-label of the bar's button for the shapes it does not pin */
@@ -73,7 +77,7 @@ export type CanvasMessageStrings = {
 	propertyPanelSectionLabel: string;
 	/** Heading of the section stating a connector label's border, shown only once the label has text */
 	propertyPanelSectionLabelBorder: string;
-	/** Heading of the section holding the stacking-order and grouping commands, shown for any selection they apply to */
+	/** Heading of the section holding the stacking-order, align and distribute, and grouping commands, shown for any selection they apply to */
 	propertyPanelSectionArrange: string;
 	/** Heading of the section holding the automatic layout and line-redrawing commands */
 	propertyPanelSectionTidyUp: string;
@@ -107,6 +111,10 @@ export type CanvasMessageStrings = {
 	propertyPanelViewOpenFitAllTitle: string;
 	/** Checkbox walling panning in at the padded content rather than leaving the board endless */
 	propertyPanelViewScrollContent: string;
+	/** Label of the row holding the six align buttons (left, horizontal centre, right, top, vertical centre, bottom), drawn as icons alone */
+	propertyPanelAlign: string;
+	/** Label of the row holding the two buttons spacing the selection evenly (horizontally, vertically), drawn as icons alone */
+	propertyPanelDistribute: string;
 	/** Label of the row holding the two automatic layout buttons */
 	propertyPanelAutoLayout: string;
 	/** Second line of both automatic layout buttons' tooltip, after the command's label: says the shapes move as well as the lines */
@@ -147,7 +155,7 @@ export type CanvasMessageStrings = {
 	propertyPanelRowVertical: string;
 	/** Label of the row choosing which box a body's vertical alignment is measured against */
 	propertyPanelRowTextBasis: string;
-	/** Label of the row choosing a connector's line shape (orthogonal / straight) */
+	/** Label of the row choosing a connector's line shape (the RoutingMenu options) */
 	propertyPanelRowRouting: string;
 	/** Label of the row stating the selected object's name in the document */
 	propertyPanelRowName: string;
@@ -247,7 +255,10 @@ export type CanvasMessageStrings = {
 	menuFitWidthToText: string;
 	menuConnectorRouting: string;
 	menuRoutingOrthogonal: string;
+	menuRoutingOrthogonalRounded: string;
 	menuRoutingStraight: string;
+	menuRoutingStraightRounded: string;
+	menuRoutingCurved: string;
 	menuStartArrow: string;
 	menuEndArrow: string;
 	menuSwapArrows: string;

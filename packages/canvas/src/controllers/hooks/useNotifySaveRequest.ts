@@ -1,11 +1,11 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import type { CanvasDoc } from "@jiscribe/doc";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { useConstant } from "../../foundation/hooks/useConstant";
 import { useLatestRef } from "../../foundation/hooks/useLatestRef";
 import type { CanvasControllerState } from "../CanvasTypes";
+import { resolveDocSnapshot } from "../history/resolveDocSnapshot";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
-import { resolveDocSnapshot } from "../utils/resolveDocSnapshot";
 import { createNonceDeliveryGuard } from "./utils/createNonceDeliveryGuard";
 import { createSaveRequestScheduler } from "./utils/createSaveRequestScheduler";
 import type { createSelfSaveNonceTracker } from "./utils/createSelfSaveNonceTracker";

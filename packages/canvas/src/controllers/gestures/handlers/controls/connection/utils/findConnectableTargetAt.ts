@@ -2,13 +2,13 @@ import type { BoundingBox, Point } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
 import type { ObjectMapperRegistry } from "../../../../../../states/registry/ObjectMapperRegistry";
+import type { ConnectorRouteRegistries } from "../../../../../utils/extent/VisualExtentRegistries";
 import {
 	DEFAULT_HIT_TOLERANCE,
 	isPointOnObject,
 } from "../../../../../utils/hitTestObjects";
 import { isConnectableObject } from "../../../../../utils/isConnectableObject";
-import { sortObjectIdsByZOrder } from "../../../../../utils/sortObjectIdsByZOrder";
-import type { ConnectorRouteRegistries } from "../../../../../utils/VisualExtentRegistries";
+import { sortObjectIdsByZOrder } from "../../../../../utils/tree/sortObjectIdsByZOrder";
 
 /** The lookups the search reads: silhouettes and routes, plus the connectable feature. */
 export type ConnectableTargetRegistries = ConnectorRouteRegistries & {

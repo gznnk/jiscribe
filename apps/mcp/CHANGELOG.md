@@ -17,6 +17,143 @@ covers that.
 
 ### Added
 
+- **`add_objects` and `set_points_many` take curve handles.** A vertex of a
+  polygon's or a polyline's `points` may carry `handleIn` / `handleOut`, offsets
+  from the vertex that bend the segment beside it into a cubic Bézier. Handles
+  on a connector's points are refused.
+- **The tools that work on the document alone take a `.jis.png` / `.jis.svg`.**
+  Give one as the `path` and the tool reads the diagram embedded in the image;
+  a change draws the image again and replaces it with the drawing and the
+  document together, so the picture and the diagram it carries never part. No
+  `open_canvas` is needed first: the server starts its local host itself, with
+  nothing on display, and draws in a window-less Chromium of its own beside any
+  viewer, which goes after five minutes without a draw. Where no browser can be
+  started the call fails and the image is left as it was. An `image` shape
+  that could not be drawn, its file missing or no picture, is drawn as a
+  placeholder, and the reply counts it.
+  A missing image is created by `open_canvas`, as a missing `.jis` is.
+- **`open_canvas` shows a `.jis.png` / `.jis.svg`, and a person's edits in the
+  viewer are saved into it.** The viewer shows the document the image carries;
+  a save draws the image again in the same window-less Chromium (put up as the
+  image is opened) and replaces it with the drawing and the document together,
+  or, when it cannot be drawn, writes nothing and says why in the viewer's
+  error bar without sending it again. A missing image is created carrying an
+  empty canvas, drawn in that Chromium; where it cannot be drawn nothing is
+  created and the call fails. One carrying no valid document is refused as a
+  broken `.jis` is.
+- **`export_image` writes a `.jis.png` / `.jis.svg`.** Named so, the output is
+  the file on display as last saved (edits still being saved in the viewer are
+  not in it), drawn in that window-less Chromium and written carrying its
+  diagram, so `open_canvas` and the document tools can edit it. It is drawn
+  whole, as the document tools redraw an image, beside the file on display, and replaces what is
+  at the output; `scale`, `ids` and `isolate`, the file on display itself and
+  any other directory are refused. It used to refuse every such name.
+- **`open_canvas` takes `viewOnly`.** With `viewOnly: true` the user's window
+  shows the file to look at only: it pans and zooms, draws no toolbar, and
+  puts the file name, the "閲覧専用" mark and the host menu in a bar of its own
+  above the canvas. Nothing in the window turns it back; the next
+  `open_canvas` without it does (as does the desktop app's Open…). A drag under
+  way is let go first, within a short wait. A window-less viewer ignores
+  it, so the screen tools still select through one, but while the user's
+  window is view-only `select_objects` and `capture_canvas`'s selection region
+  are unreliable, and the reply says so. A viewer tab from an older build stays
+  editable.
+- **`get_interaction_status` says when the canvas that answered is in
+  preview**, whoever put it there: it only pans and zooms, and its selection
+  stays empty.
+- **`get_interaction_status` says when the user is placing a polyline's or
+  polygon's vertices** one click at a time in the viewer, which the canvas now
+  lets them do. Those vertices exist only in the viewer until the shape is
+  finished, so the viewer holds a file arriving meanwhile, as it does during a
+  drag, and takes it in once the shape is placed, which joins it as a new
+  object. The AI may go on editing in the meantime.
+
+### Changed
+
+- **A shape with no `height`, turned or flipped vertically, stores `x` / `y`
+  on its own top edge** (the side its first line is on), so a growing text
+  moves its own bottom edge alone. `add_objects` still takes `x` / `y` as the
+  top-left of the box before the turn and converts them; `set_rotation`,
+  `resize_objects` and `set_height_mode` rewrite them so the shape stays where
+  it is drawn. An existing file holding such a shape draws it somewhere else
+  (see the engine's changelog).
+- **`list_types` reports a connector's `geometry` as `"route"`.** It was
+  `"poly"`, which now names the polygon and the polyline alone, the types
+  whose `points` take curve handles.
+- **`get_object_bounds`, `get_combined_bounds`, `list_objects`,
+  `find_objects` and `set_positions` work on the box a rotated object occupies
+  as drawn**, as `align_objects` / `distribute_objects` already did. A rotated
+  shape used to be reported, found and placed by its box before the rotation;
+  a box read back from `get_object_bounds` now leaves it where it is when handed
+  to `set_positions`. Unrotated objects are measured as before, the box
+  reported now rounded as stored coordinates are.
+- **`resize_objects` keeps the top-left of the box `get_object_bounds`
+  reports.** A rotated shape still takes `width` / `height` as its own before
+  the rotation, but now stays where `get_object_bounds` put it instead of
+  drifting; a group takes them as the size of the box it reports; a rotated or
+  flipped text in `textLayout: "block"` no longer shifts when widened. The box
+  a group ends at can miss the size asked for when it holds a shape rotated
+  other than by a quarter turn, or a text, table or ER entity, which only
+  move; read it back with `get_object_bounds`.
+- **A host started only to draw an image counts as no canvas open.** The tools
+  that need a viewer and `export_image` answer it as they answer no host at
+  all, asking for `open_canvas` first.
+
+### Fixed
+
+- **`set_height_mode` keeps a rotated shape where it is drawn.** A rect turned
+  90° and made taller used to slide sideways; the shape's own top edge, turned
+  and flipped with it, now stays where it was.
+- **`resize_objects` on a group scales its rotated shapes along their own
+  axes.** A shape turned 90° in a group made twice as wide grew taller instead
+  of wider, and moved off its place in the layout.
+- **An image whose file is not a picture draws its placeholder in the viewer.**
+  An `image` shape naming a file that was there but could not be decoded (text
+  saved as `.png`, an SVG named `.png`, an empty file) drew nothing at all,
+  where a missing file draws the placeholder box; it now draws the placeholder
+  too. `diagnose_canvas` reports such a file as an error, judging it by its
+  first bytes.
+- **A window-less Chromium's throwaway profile is removed when it goes.** The
+  removal ran as the browser's own process exited, while the processes it had
+  started were still writing into the profile, so it failed and left about
+  half a megabyte under the temporary directory each time, until a launch by
+  a later server swept it. It is now tried again for a few seconds, and a server
+  shutting down waits for it.
+- **A path of the wrong kind is refused naming every kind the tools take.** The
+  refusal listed only `.jis`, `.jis.json`, `.jiscribe` and `.jiscribe.json`; it
+  now names `.jis.png` and `.jis.svg` too, and for a plain `.png` / `.svg` says
+  that an image is read and edited only under those names.
+- **`get_changes` says why its record does not reach back.** Every such answer
+  blamed a restart or too many writes. A `since` that is no position it gave
+  (`"bogus"`, say) is now answered as that; one from before what it still keeps
+  says how many changes it keeps; and one of another epoch names the ways that
+  comes about, `export_image` writing over the file among them.
+- **A file that cannot be read is named in the error.** A directory where the
+  file should be was answered `failed to read file: EISDIR: illegal operation on
+a directory, read`, naming nothing; the path is now in the message whenever
+  Node's own message leaves it out.
+- **`diagnose_canvas` reports a shape whose text no height holds.** A shape
+  stating no height — a `delay` too narrow for its text, say, which the engine
+  used to derive thousands of pixels tall — is now an error naming the type,
+  the width and the font size, so widen it or shorten the text.
+- **Such a shape reads as the one-line box the viewer first draws it at.**
+  `get_object_bounds`, `list_objects`, `get_combined_bounds` and the tools that
+  place shapes by their boxes read its height as 0, and `resize_objects`
+  refused to widen it ("both sides must be greater than 0"); they now read the
+  one-line box, and widening it works.
+
+## [0.13.0] - 2026-12-08
+
+### Security
+
+- **The bundled ws is now 8.23.1** (GHSA-37g9-w4hg-h9qr). A WebSocket peer
+  sending pings faster than it read the pongs could grow the viewer host's
+  memory without bound; the host lets a WebSocket in only from a client holding
+  the session token, and never from a page on another origin, so no page from
+  another site could have tried it.
+
+### Added
+
 - **`route_connectors` redraws the lines without moving a shape.** A quick
   draft, for after moving shapes or when speed matters: lines routed by hand
   read better. Each line gets the sides and the
@@ -36,14 +173,28 @@ covers that.
   no way through),
   and the ones it moved beneath a shape whose label they leave through.
 
-- **`layout_objects` makes room for the label below an icon or a pictogram.**
-  The AWS / Azure / Google Cloud icons, the pictograms and the flowchart markers
-  that draw their text below the box are laid out with that label as part of
-  them, so a label no longer crosses its container's border, touches its
-  neighbour's or has a line run across it. A line leaving or entering through
+- **`layout_objects` arranges objects automatically as a layered graph.** The
+  lines between them decide the layers (a source before its targets), each layer
+  is ordered to cut crossings, and every line between two placed objects is
+  re-attached to the sides that now face each other, with a right-angled route
+  around what lies between and room for its label. The direction (`TB`, `LR`,
+  `BT` or `RL`) and the gaps are arguments; omit `ids` for the whole canvas. A
+  group or a container shape is resized around what lies inside it, and the
+  top-left corner the objects occupied together is kept. The AWS / Azure /
+  Google Cloud icons, the pictograms and the flowchart markers that draw their
+  text below the box are laid out with that label as part of them, so a label
+  stays inside its container's border, clear of its neighbour's and of the
+  lines. A line leaving or entering through
   its own shape's label is moved to just beneath that shape in the stacking
   order, so the label reads over it, and the reply names the lines it moved
   ("sent … back to just beneath the shape whose caption each runs under").
+
+- **The viewer arranges the drawing and redraws its lines.** The new **Tidy
+  up** section of the properties sidebar runs the same
+  layout as `layout_objects` (top to bottom or left to right) on the selection,
+  or with nothing selected on each part of the drawing joined by lines, and
+  redraws the lines alone without moving a shape, as `route_connectors` does.
+  Each run is one undo step.
 
 - **`set_style` and `add_objects` take `labelFill`**, the background painted
   behind the label of a shape that draws its text below its box (actor, server,
@@ -83,6 +234,33 @@ covers that.
   far from the end (`update_connectors`) or the shapes apart.
   `route_connectors` can leave such a bend in a narrow gap, so it is no fix by
   itself.
+
+- **`get_changes` tells the AI what changed in a file since it last asked.**
+  One entry per write, oldest first, saying who made it (a person in the
+  viewer, another session's tools, or another editor or program) and what it
+  changed: the objects added, removed and moved, and for each changed key its
+  value before and after (a long value cut short). A connector that only
+  followed a shape it is attached to is listed apart, and a person's edit the
+  viewer dropped because a tool changed the same object is named as dropped.
+  The session's own tool writes are only counted. Without `since` it reads on
+  from where this session last read; a `position` from a reply reads a range
+  again. It works with no viewer open. The record is kept in the server
+  process alone, so after a restart, or past what it keeps, the answer is that
+  it does not reach back, and the file has to be read again.
+  A person's save that leaves an object a tool wrote alone is not counted as
+  their change to it.
+
+- **Rounded connector corners.** `routing` in `connect_many` and
+  `update_connectors` takes `"straightRounded"` and `"orthogonalRounded"`: the
+  same path as `"straight"` and `"orthogonal"`, its corners drawn rounded. The
+  viewer offers them in the routing menu, a self-loop the right-angled two.
+
+- **Curved connectors.** `routing` in `connect_many` and `update_connectors`
+  takes `"curved"`: a smooth curve through the connector's `points`, leaving
+  each attached side square to it. `measure_connector_path` returns points along
+  the curve for one, and every result now notes that a curved line's points
+  are not its vertices, which are read from `points` (`get_object`). The viewer
+  offers it in the routing menu.
 
 ### Changed
 
@@ -188,6 +366,18 @@ covers that.
   answer comes from one open viewer window.
 - **`instructions` sends the AI to `get_interaction_status`** before it edits
   while a person may be at the viewer.
+- **`undo` goes through after a person edited something else.** It takes back
+  the session's own last change by reverting what that change did, object by
+  object, on the file as it is now, so a person's edits to other objects stay.
+  It is refused, changing nothing, only when someone has since changed what
+  that change touched (the same object, the order of a container it reordered,
+  a group it made or took something out of, a document setting it changed); the
+  refusal names each of them and who changed it. A connector that only
+  followed a shape a person moved does not stand in the way. It is also refused
+  when taking the change back would add to what `diagnose_canvas` reports, as
+  when a person has connected something to a shape the change added. Each
+  session takes back its own changes only, and as many of them as the change
+  record still holds.
 
 ### Removed
 

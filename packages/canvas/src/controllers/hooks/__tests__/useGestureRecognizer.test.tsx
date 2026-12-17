@@ -5,6 +5,7 @@ import type * as ReactDom from "react-dom";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { CanvasControllerState } from "../../CanvasTypes";
 import { createCommandState } from "../../commands/__tests__/support/createCommandState";
 import { twoRectsWithConnectorDoc } from "../../commands/__tests__/support/fixtures";
 import type * as RecognizerTargeting from "../../gestures/recognizer/targeting";
@@ -12,6 +13,7 @@ import type * as RecognizerUtils from "../../gestures/recognizer/utils";
 import type { CanvasAction } from "../../reducer/CanvasActions";
 import {
 	useGestureRecognizer,
+	type UseGestureRecognizerParams,
 	type UseGestureRecognizerReturn,
 } from "../useGestureRecognizer";
 import {
@@ -109,7 +111,11 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-const mountRecognizer = () => {
+const mountRecognizer = (
+	options: {
+		shouldEmitHover?: UseGestureRecognizerParams["shouldEmitHover"];
+	} = {},
+) => {
 	// Whether each dispatched action ran inside flushSync, in dispatch order.
 	const dispatchedInsideFlushSync: boolean[] = [];
 	const dispatchedActions: CanvasAction[] = [];
@@ -118,14 +124,22 @@ const mountRecognizer = () => {
 		dispatchedInsideFlushSync.push(isInsideFlushSync);
 	};
 	let returned: UseGestureRecognizerReturn | null = null;
+	const canvasState = createCommandState(twoRectsWithConnectorDoc);
 
-	const Probe = () => {
+	const Probe = ({
+		shouldEmitHover,
+		renderedCanvasState,
+	}: {
+		shouldEmitHover?: UseGestureRecognizerParams["shouldEmitHover"];
+		renderedCanvasState: CanvasControllerState;
+	}) => {
 		returned = useGestureRecognizer({
 			dispatch,
 			containerRef: { current: null },
 			svgRef: { current: null },
-			canvasState: createCommandState(twoRectsWithConnectorDoc),
+			canvasState: renderedCanvasState,
 			gestureHandling: "greedy",
+			shouldEmitHover,
 		});
 		return null;
 	};
@@ -133,13 +147,32 @@ const mountRecognizer = () => {
 	const root = createRoot(document.createElement("div"));
 	roots.push(root);
 	act(() => {
-		root.render(<Probe />);
+		root.render(
+			<Probe
+				shouldEmitHover={options.shouldEmitHover}
+				renderedCanvasState={canvasState}
+			/>,
+		);
 	});
 
 	return {
+		canvasState,
 		dispatchedActions,
 		dispatchedInsideFlushSync,
 		recognizer: returned as unknown as UseGestureRecognizerReturn,
+		rerenderWith: (
+			shouldEmitHover: UseGestureRecognizerParams["shouldEmitHover"],
+			renderedCanvasState: CanvasControllerState,
+		): void => {
+			act(() => {
+				root.render(
+					<Probe
+						shouldEmitHover={shouldEmitHover}
+						renderedCanvasState={renderedCanvasState}
+					/>,
+				);
+			});
+		},
 	};
 };
 
@@ -161,7 +194,14 @@ const createMousePointerEvent = (
 		target: document.createElement("div"),
 		timeStamp,
 		button: 0,
+		buttons: type === "pointerdown" ? 1 : 0,
 	}) as never;
+
+/** The gesture types of the GESTURE actions dispatched so far. */
+const gestureTypesOf = (actions: CanvasAction[]): string[] =>
+	actions.flatMap((action) =>
+		action.type === "GESTURE" ? [action.gesture.type] : [],
+	);
 
 describe("useGestureRecognizer", () => {
 	it("dispatches a frame's gestures inside flushSync", async () => {
@@ -248,5 +288,41 @@ describe("useGestureRecognizer", () => {
 		expect(
 			dispatchedInsideFlushSync.slice(actionCountBeforeIdleResetFrame),
 		).toEqual(idleResetFrameActions.map(() => true));
+	});
+
+	it("dispatches no hover when no shouldEmitHover is given", () => {
+		const { dispatchedActions, recognizer } = mountRecognizer();
+
+		recognizer.pointerHandlers.onPointerMove(
+			createMousePointerEvent("pointermove", 10, 0),
+		);
+		flushRaf();
+
+		expect(dispatchedActions).toEqual([]);
+	});
+
+	it("asks shouldEmitHover with the latest canvas state, and calls the latest one given", () => {
+		const firstPredicate = vi.fn((_state: CanvasControllerState) => false);
+		const { canvasState, dispatchedActions, recognizer, rerenderWith } =
+			mountRecognizer({ shouldEmitHover: firstPredicate });
+
+		recognizer.pointerHandlers.onPointerMove(
+			createMousePointerEvent("pointermove", 10, 0),
+		);
+		flushRaf();
+		expect(firstPredicate.mock.calls[0][0]).toBe(canvasState);
+		expect(dispatchedActions).toEqual([]);
+
+		const nextPredicate = vi.fn((_state: CanvasControllerState) => true);
+		const nextCanvasState = createCommandState(twoRectsWithConnectorDoc);
+		rerenderWith(nextPredicate, nextCanvasState);
+		recognizer.pointerHandlers.onPointerMove(
+			createMousePointerEvent("pointermove", 20, 16),
+		);
+		flushRaf();
+
+		// By identity: the two states are deep-equal
+		expect(nextPredicate.mock.calls[0][0]).toBe(nextCanvasState);
+		expect(gestureTypesOf(dispatchedActions)).toEqual(["hover"]);
 	});
 });

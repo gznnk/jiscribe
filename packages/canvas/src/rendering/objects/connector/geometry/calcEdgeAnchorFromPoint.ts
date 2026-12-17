@@ -1,12 +1,9 @@
-import type {
-	EdgeAnchorSide,
-	EdgeAnchorSpec,
-} from "@jiscribe/doc/model/objects/types/EndpointRef";
+import type { EdgeAnchorSide, EdgeAnchorSpec } from "@jiscribe/doc";
 import {
 	calcLocalAnchorRegion,
 	clampAnchorRatio,
-} from "@jiscribe/doc/rules/connector/localAnchorRay";
-import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
+	PRECISION,
+} from "@jiscribe/doc";
 import {
 	calcEuclideanDistance,
 	calcInverseAffineTransformedPoint,

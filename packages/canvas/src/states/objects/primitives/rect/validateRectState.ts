@@ -1,4 +1,4 @@
-import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
+import { RectFeatures } from "@jiscribe/doc";
 
 import type { ObjectStateValidator } from "../../../registry/ObjectStateValidatorRegistry";
 import { createFrameStateValidator } from "../../utils/createFrameStateValidator";

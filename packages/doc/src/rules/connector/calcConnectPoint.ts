@@ -146,12 +146,24 @@ export const calcConnectPointDirection = (
 	frame: TransformedFrame,
 	connectPointId: ConnectPointId,
 ): OrthogonalDirection => {
-	const vector = calcOutwardVector(
-		frame,
-		CONNECT_POINT_LOCAL_DIRECTIONS[connectPointId],
-	);
+	const vector = calcConnectPointOutwardVector(frame, connectPointId);
 	return snapToDirection(vector.x, vector.y);
 };
+
+/**
+ * The outward normal of an edge connect point in world space, unsnapped: what
+ * {@link calcConnectPointDirection} snaps to an axis.
+ *
+ * @param frame - The shape the anchor belongs to; only its rotation and the
+ *   signs of its scales matter
+ * @param connectPointId - Which of the four edge anchors to take the normal of
+ * @returns A vector of length 1, square to the rotated side
+ */
+export const calcConnectPointOutwardVector = (
+	frame: TransformedFrame,
+	connectPointId: ConnectPointId,
+): Point =>
+	calcOutwardVector(frame, CONNECT_POINT_LOCAL_DIRECTIONS[connectPointId]);
 
 /**
  * World position of an edge anchor — a point free to sit anywhere along one of
@@ -204,9 +216,23 @@ export const calcEdgeAnchorDirection = (
 	frame: TransformedFrame,
 	side: EdgeAnchorSide,
 ): OrthogonalDirection => {
-	const vector = calcOutwardVector(frame, EDGE_LOCAL_DIRECTIONS[side]);
+	const vector = calcEdgeAnchorOutwardVector(frame, side);
 	return snapToDirection(vector.x, vector.y);
 };
+
+/**
+ * The outward normal of an edge anchor's side in world space, unsnapped: what
+ * {@link calcEdgeAnchorDirection} snaps to an axis. The same for every ratio along the side.
+ *
+ * @param frame - The shape the anchor belongs to; only its rotation and the
+ *   signs of its scales matter
+ * @param side - Which local edge to take the normal of
+ * @returns A vector of length 1, square to the rotated side
+ */
+export const calcEdgeAnchorOutwardVector = (
+	frame: TransformedFrame,
+	side: EdgeAnchorSide,
+): Point => calcOutwardVector(frame, EDGE_LOCAL_DIRECTIONS[side]);
 
 /**
  * World position of one extra connect point — a named anchor the shape's type
@@ -247,6 +273,20 @@ export const calcExtraConnectPointDirection = (
 	frame: TransformedFrame,
 	extraConnectPoint: ExtraConnectPoint,
 ): OrthogonalDirection => {
-	const vector = calcOutwardVector(frame, extraConnectPoint.direction);
+	const vector = calcExtraConnectPointOutwardVector(frame, extraConnectPoint);
 	return snapToDirection(vector.x, vector.y);
 };
+
+/**
+ * The declared outward vector of an extra connect point in world space,
+ * unsnapped: what {@link calcExtraConnectPointDirection} snaps to an axis.
+ *
+ * @param frame - The shape the anchor belongs to; only its rotation and the
+ *   signs of its scales matter
+ * @param extraConnectPoint - The declared anchor; only its `direction` is read here
+ * @returns The vector at the declared vector's length (not normalized)
+ */
+export const calcExtraConnectPointOutwardVector = (
+	frame: TransformedFrame,
+	extraConnectPoint: ExtraConnectPoint,
+): Point => calcOutwardVector(frame, extraConnectPoint.direction);

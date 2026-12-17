@@ -1,7 +1,5 @@
-import { ConnectorFeatures } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
+import { ConnectorFeatures, RectFeatures } from "@jiscribe/doc";
+import type { ObjectFeatures, ObjectType } from "@jiscribe/doc";
 import type { BoundingBox } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 

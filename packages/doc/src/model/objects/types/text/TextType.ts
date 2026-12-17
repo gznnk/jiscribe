@@ -1,6 +1,8 @@
+import { TEXT_INLINE_STYLE_KEYS } from "./InlineTextStyle";
+import { TEXT_BASE_STYLE_KEYS } from "./TextBaseStyle";
 import { TEXT_EMPHASIS_STYLE_KEYS } from "./TextEmphasisStyle";
 import type { TextSlotStyle } from "./TextSlot";
-import { TEXT_SLOT_STYLE_KEYS } from "./TextSlot";
+import { TEXT_BLOCK_STYLE_KEYS } from "./TextSlot";
 
 /**
  * How a type holds its text — the value of `ObjectFeatures.text`, which a type
@@ -34,8 +36,10 @@ export type TextType =
 
 /**
  * Whether the type holds its text as a caption sized from its own text — `"label"`
- * and `"innerLabel"` alike: a single body taking no `verticalAlign`, on a `"rect"`
- * geometry, whose doc declares no region.
+ * and `"innerLabel"` alike: a single body on the object, on a `"rect"` geometry,
+ * whose doc declares no region and which the canvas places. Which style fields
+ * the caption takes is not asked through this but through {@link textStyleKeysOf},
+ * a `"pathLabel"` text sharing the caption's set without being one.
  *
  * @param textType - The type's `ObjectFeatures.text`; `undefined`, which is a
  *   type holding no text at all, is false
@@ -70,18 +74,49 @@ export const isSingleBodyText = (textType: TextType | undefined): boolean =>
 	textType === "body" || textType === "source" || isCaptionText(textType);
 
 /**
- * The style fields a text of this type accepts, in the order
- * `TEXT_SLOT_STYLE_KEYS` declares them. The single answer every side that admits,
- * writes or reads a text style goes through, so what `setStyle` lets through
- * cannot drift from what a doc of the type may hold.
+ * The block alignment of a text whose box is sized from the text itself: no
+ * `verticalAlign`, there being no slack above or below for the block to be placed in.
+ */
+const SELF_SIZED_TEXT_BLOCK_STYLE_KEYS = ["textAlign"] as const;
+
+/**
+ * The style fields each text type accepts, in the order `TEXT_SLOT_STYLE_KEYS`
+ * declares them: the one place a type's style set is written, which
+ * {@link textStyleKeysOf} answers from and the doc types, validators and
+ * defaults of a type that holds less than the whole set derive theirs from
+ * ({@link TextStyleKeyOf}).
  *
- * A `"source"` text takes the whole set less the emphasis half
- * (`TEXT_EMPHASIS_STYLE_KEYS`): its body is written in a language whose own
- * syntax sets those, and a value set on both sides would leave the document
- * saying one thing and the drawing showing another. A caption (`"label"` /
- * `"innerLabel"`, isCaptionText) and a `"pathLabel"` text take the whole set
- * less `verticalAlign`: their box is sized from the text, so there is no slack
- * for the block to be placed in.
+ * - `"source"`: the whole set less the emphasis half (`TEXT_EMPHASIS_STYLE_KEYS`),
+ *   its body being written in a language whose own syntax sets those; a value
+ *   set on both sides would leave the document saying one thing and the drawing
+ *   showing another.
+ * - `"label"` / `"innerLabel"` / `"pathLabel"`: the whole set less
+ *   `verticalAlign`, the box being sized from the text.
+ */
+export const TEXT_STYLE_KEYS_BY_TYPE = {
+	body: [...TEXT_BLOCK_STYLE_KEYS, ...TEXT_INLINE_STYLE_KEYS],
+	source: [...TEXT_BLOCK_STYLE_KEYS, ...TEXT_BASE_STYLE_KEYS],
+	label: [...SELF_SIZED_TEXT_BLOCK_STYLE_KEYS, ...TEXT_INLINE_STYLE_KEYS],
+	innerLabel: [...SELF_SIZED_TEXT_BLOCK_STYLE_KEYS, ...TEXT_INLINE_STYLE_KEYS],
+	slots: [...TEXT_BLOCK_STYLE_KEYS, ...TEXT_INLINE_STYLE_KEYS],
+	pathLabel: [...SELF_SIZED_TEXT_BLOCK_STYLE_KEYS, ...TEXT_INLINE_STYLE_KEYS],
+} as const satisfies Record<TextType, readonly (keyof TextSlotStyle)[]>;
+
+/**
+ * The style field names a text of type `TType` accepts
+ * ({@link TEXT_STYLE_KEYS_BY_TYPE}), for typing a doc, a validator table or a
+ * defaults object by them.
+ *
+ * @template TType - The text type whose row is read
+ */
+export type TextStyleKeyOf<TType extends TextType> =
+	(typeof TEXT_STYLE_KEYS_BY_TYPE)[TType][number];
+
+/**
+ * The style fields a text of this type accepts ({@link TEXT_STYLE_KEYS_BY_TYPE}),
+ * in the order `TEXT_SLOT_STYLE_KEYS` declares them. The single answer every side
+ * that admits, writes or reads a text style goes through, so what `setStyle` lets
+ * through cannot drift from what a doc of the type may hold.
  *
  * @param textType - The type's `ObjectFeatures.text`; `undefined`, which is a
  *   type holding no text at all, yields an empty array
@@ -89,20 +124,8 @@ export const isSingleBodyText = (textType: TextType | undefined): boolean =>
  */
 export const textStyleKeysOf = (
 	textType: TextType | undefined,
-): (keyof TextSlotStyle)[] => {
-	if (textType === undefined) {
-		return [];
-	}
-	if (isCaptionText(textType) || textType === "pathLabel") {
-		return TEXT_SLOT_STYLE_KEYS.filter((key) => key !== "verticalAlign");
-	}
-	if (textType !== "source") {
-		return [...TEXT_SLOT_STYLE_KEYS];
-	}
-	return TEXT_SLOT_STYLE_KEYS.filter(
-		(key) => !(TEXT_EMPHASIS_STYLE_KEYS as readonly string[]).includes(key),
-	);
-};
+): (keyof TextSlotStyle)[] =>
+	textType === undefined ? [] : [...TEXT_STYLE_KEYS_BY_TYPE[textType]];
 
 /**
  * Whether a text of this type takes any of the emphasis fields — bold, italic and

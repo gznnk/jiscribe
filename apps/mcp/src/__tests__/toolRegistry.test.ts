@@ -22,11 +22,12 @@ describe("createJiscribeMcpServer", () => {
 		// ai-tools ones move as that side grows or shrinks, so the two tests below
 		// only look at their count and at duplicates
 		const names = await client.listToolNames();
-		expect(names.slice(0, 7)).toEqual([
+		expect(names.slice(0, 8)).toEqual([
 			"read_drawing_guide",
 			"open_canvas",
 			"close_canvas",
 			"diagnose_canvas",
+			"get_changes",
 			"measure_text",
 			"add_ellipses",
 			"export_image",
@@ -100,6 +101,25 @@ describe("createJiscribeMcpServer", () => {
 		);
 		expect(description).toContain("objects other than the one being typed in");
 		expect(declaration?.description).not.toContain("objects other than");
+	});
+
+	it("loosens get_interaction_status's wait for a path being placed, on this server only", async () => {
+		// The viewer holds a file arriving while vertices are being placed until
+		// the shape is finished (isBusy), so the vertices are not dropped; a host
+		// writing straight into the canvas drops them
+		const description = await client.getToolDescription(
+			"get_interaction_status",
+		);
+		const declaration = canvasToolSet.descriptors.find(
+			(descriptor) => descriptor.name === "get_interaction_status",
+		);
+		expect(description).toContain(
+			"While the user is placing a polyline's or polygon's vertices you may edit too",
+		);
+		expect(declaration?.description).toContain(
+			"a polyline's or polygon's vertices are being placed",
+		);
+		expect(declaration?.description).not.toContain("you may edit too");
 	});
 
 	it("exposes the one-shot creation arguments (autoHeight / textLayout) on an add_objects entry", async () => {

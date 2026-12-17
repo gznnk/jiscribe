@@ -1,4 +1,4 @@
-import type { Point } from "@jiscribe/geometry";
+import type { PolyVertex } from "@jiscribe/geometry";
 
 import { DocOperationError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
@@ -9,23 +9,28 @@ import {
 	requireObjects,
 } from "./utils/objectAccess";
 import { rotateObject } from "./utils/objectGeometry";
+import { requirePolyPoints, writeDocPoints } from "./utils/polyFields";
 import { requireRotationDegrees } from "./utils/transformFields";
+import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import { GroupFeatures } from "../model/objects/primitives/GroupDoc";
+import type { ObjectFeatures } from "../model/objects/types/ObjectFeatures";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
-import { requirePolyPoints } from "./utils/polyFields";
-import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
 import { readChildren } from "../rules/tree/readChildren";
 
-/** A poly shape cleared for reshaping, with the vertex list the doc is to own. */
-type PointsPlan = { object: ObjectRecord; points: Point[] };
+/** A poly shape cleared for reshaping, with the vertex list the doc is to own and its type's features. */
+type PointsPlan = {
+	object: ObjectRecord;
+	points: PolyVertex[];
+	features: ObjectFeatures;
+};
 
 /** Resolve one shape and check the vertices meant for it, writing nothing. */
 const planPoints = (
 	doc: CanvasDoc,
 	id: string,
-	points: readonly Point[],
+	points: readonly PolyVertex[],
 	definitions: DocDefinitions,
 ): PointsPlan => {
 	const { object } = requireObject(doc, id, definitions);
@@ -40,7 +45,11 @@ const planPoints = (
 			`${id} has unknown object type "${object.type}", so its vertices cannot be checked`,
 		);
 	}
-	return { object, points: requirePolyPoints(id, points, definition) };
+	return {
+		object,
+		points: requirePolyPoints(id, points, definition),
+		features: definition.features,
+	};
 };
 
 /**
@@ -53,24 +62,26 @@ const planPoints = (
  * @param doc - Mutated in place
  * @param id - Id of the shape to reshape; must exist and be a polygon or a polyline
  * @param points - Vertices in world coordinates (the same space `addObject`'s `x`/`y` are in),
- *   in drawing order; at least 2, and at least 3 for a polygon
+ *   in drawing order; at least 2, and at least 3 for a polygon. A vertex may carry
+ *   `handleIn` / `handleOut` (PolyVertex)
  * @param definitions - Type table `features.geometry` is read from
  * @throws {@link DocOperationError} when the id is missing, when it names a connector — whose
  *   `points` are route waypoints, so `updateConnector` owns them — when the type is not built
- *   from vertices, or when the vertices are too few or not finite
+ *   from vertices, or when the vertices are too few, not finite, or carry handles that are not
+ *   finite
  */
 export const setPoints = (
 	doc: CanvasDoc,
 	id: string,
-	points: readonly Point[],
+	points: readonly PolyVertex[],
 	definitions: DocDefinitions,
 ): void => {
 	const plan = planPoints(doc, id, points, definitions);
-	plan.object.points = plan.points;
+	writeDocPoints(plan.object, plan.points, plan.features);
 };
 
 /** One shape's new vertices in a {@link setPointsMany} call. */
-export type SetPointsEntry = { id: string; points: readonly Point[] };
+export type SetPointsEntry = { id: string; points: readonly PolyVertex[] };
 
 /**
  * Replace the vertices of several poly shapes, mutating `doc` in place.
@@ -86,7 +97,7 @@ export type SetPointsEntry = { id: string; points: readonly Point[] };
  * @throws {@link DocOperationError} before touching the doc, identified as `entries[i] (id)`:
  *   when an id is missing, names a connector — whose `points` are route waypoints, so
  *   `updateConnector` owns them — names a type not built from vertices, or comes with too
- *   few or non-finite vertices
+ *   few or non-finite vertices, or with handles that are not finite (see {@link setPoints})
  */
 export const setPointsMany = (
 	doc: CanvasDoc,
@@ -101,8 +112,8 @@ export const setPointsMany = (
 			throw batchItemError("entries", index, id, error);
 		}
 	});
-	for (const { object, points } of plans) {
-		object.points = points;
+	for (const { object, points, features } of plans) {
+		writeDocPoints(object, points, features);
 	}
 };
 
@@ -171,10 +182,11 @@ const findUnknownGroupMembers = (
 /**
  * Turn several objects to the same angle, mutating `doc` in place.
  *
- * The shape turns about its own centre and keeps that centre, so a rotated object still
- * measures the same untransformed bounding box to `getCombinedBounds` and still moves by the
- * placement ops. A `geometry: "point"` type (text, say) stores the corner its rotation draws
- * on top-left, so its `x`/`y` are rewritten for that centre to stay. A type that cannot be
+ * The shape turns about its own centre and keeps that centre. The box `getObjectBounds`
+ * reports and `setPositions` places by is the one around the turned frame, so it changes
+ * with the angle about that same centre. A `geometry: "point"` type (text, say) stores the corner its rotation draws
+ * on top-left, and a rect storing no `height` its own top edge (see getObjectBounds), so
+ * their `x`/`y` are rewritten for that centre to stay. A type that cannot be
  * turned is skipped rather than written, the way {@link import("./style").setStyle} skips a
  * property a type has no place for, and every such id is reported.
  *

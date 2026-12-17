@@ -1,14 +1,20 @@
-import type { ConnectorDoc } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import { ConnectorFeatures } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import { EllipseFeatures } from "@jiscribe/doc/model/objects/primitives/EllipseDoc";
-import type { PolylineDoc } from "@jiscribe/doc/model/objects/primitives/PolylineDoc";
-import { PolylineFeatures } from "@jiscribe/doc/model/objects/primitives/PolylineDoc";
-import type { RectDoc } from "@jiscribe/doc/model/objects/primitives/RectDoc";
-import { RectFeatures } from "@jiscribe/doc/model/objects/primitives/RectDoc";
-import type { TextDoc } from "@jiscribe/doc/model/objects/primitives/TextDoc";
-import { TextFeatures } from "@jiscribe/doc/model/objects/primitives/TextDoc";
-import type { CreateObjectType } from "@jiscribe/doc/model/objects/types/CreateObjectType";
-import type { ObjectFeatures } from "@jiscribe/doc/model/objects/types/ObjectFeatures";
+import type {
+	ConnectorDoc,
+	PolylineDoc,
+	RectDoc,
+	TextDoc,
+	CreateObjectType,
+	ObjectFeatures,
+} from "@jiscribe/doc";
+import {
+	AUTO_HEIGHT_COMFORT_PADDING_EM,
+	calcFullBoxTextRegion,
+	ConnectorFeatures,
+	EllipseFeatures,
+	PolylineFeatures,
+	RectFeatures,
+	TextFeatures,
+} from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import type { ConnectorState } from "../../connector/ConnectorState";
@@ -18,6 +24,7 @@ import { rectToDoc, rectToState } from "../../primitives/rect/RectMapper";
 import type { RectState } from "../../primitives/rect/RectState";
 import type { TextState } from "../../primitives/text/TextState";
 import type { CreateObjectState } from "../../types/CreateObjectState";
+import { resizeAutoHeightStateToContent } from "../../utils/resizeAutoHeightStateToContent";
 import { createFrameMapper } from "../FrameMapper";
 import { createPolyMapper } from "../PolyMapper";
 
@@ -151,6 +158,56 @@ describe("FrameMapper pass-through: does not leak runtime-only fields into the D
  * through". This pins down that unknown fields and style groups disabled by features are
  * not carried into the state even if they exist on the doc.
  */
+describe("FrameMapper: a rect stating no height, turned or flipped vertically", () => {
+	/** What the canvas does with a doc: map it, then derive the height. */
+	const load = (doc: Parameters<typeof rectToState>[0]) =>
+		resizeAutoHeightStateToContent(
+			rectToState(doc),
+			calcFullBoxTextRegion,
+			AUTO_HEIGHT_COMFORT_PADDING_EM,
+		) as unknown as Record<string, unknown>;
+
+	const autoHeightRect = (transform: Record<string, unknown>) =>
+		({
+			id: "rect-1",
+			type: "rect",
+			x: 40.25,
+			y: 20.5,
+			width: 200,
+			text: "a label long enough to take several lines at this width",
+			...transform,
+		}) as unknown as Parameters<typeof rectToState>[0];
+
+	it.each([
+		["turned a quarter", { rotation: 90 }],
+		["turned 30°", { rotation: 30 }],
+		["flipped vertically", { flipY: true }],
+		[
+			"flipped both ways and turned",
+			{ flipX: true, flipY: true, rotation: 200 },
+		],
+	])(
+		"writes the x / y it was read from, and reloads onto the same frame, %s",
+		(_label, transform) => {
+			const state = load(autoHeightRect(transform));
+
+			const doc = rectToDoc(state as never) as unknown as Record<
+				string,
+				unknown
+			>;
+			expect(doc.height).toBeUndefined();
+			expect(doc).toMatchObject({ x: 40.25, y: 20.5 });
+
+			const reloaded = load(doc as never);
+			expect(reloaded).toMatchObject({
+				cx: state.cx,
+				cy: state.cy,
+				height: state.height,
+			});
+		},
+	);
+});
+
 describe("FrameMapper allow-list: does not carry keys other than the ones to pick up into the State", () => {
 	it("does not surface unknown fields sneaked into the doc in the state", () => {
 		const doc = {

@@ -467,6 +467,112 @@ describe("addObject with text", () => {
 	});
 });
 
+// The canvas saves an object the way these tests expect it (TextSlotsMapper,
+// FrameMapper, PolyMapper, TextMapper, TransformMapper), so a person's save that
+// leaves a created object alone writes it back unchanged.
+describe("addObject in the spelling the canvas saves", () => {
+	it.each([
+		["omitted", {}],
+		["empty", { text: "" }],
+	])(
+		"writes no text for a body left %s, keeping the body's typography",
+		(_label, textParams) => {
+			const doc = emptyDoc();
+			docOps.addObject(doc, "rect", {
+				x: 0,
+				y: 0,
+				fontSize: 20,
+				...textParams,
+			});
+			docOps.addObject(doc, "text", { x: 0, y: 200, ...textParams });
+
+			expect("text" in readObject(doc, "rect-1")).toBe(false);
+			expect(readObject(doc, "rect-1").fontSize).toBe(20);
+			expect("text" in readObject(doc, "text-1")).toBe(false);
+			expectValid(doc);
+		},
+	);
+
+	it("rounds a box's corner and extent, an ellipse's centre and radii, and a poly shape's vertices", () => {
+		const doc = emptyDoc();
+		docOps.addObject(doc, "rect", {
+			x: 10.123456,
+			y: 20.000049,
+			width: 100.333333,
+			height: 50.666666,
+		});
+		docOps.addObject(doc, "ellipse", {
+			x: 0.123456,
+			y: 0,
+			width: 33.333333,
+			height: 20.000001,
+		});
+		docOps.addObject(doc, "polygon", {
+			x: 0,
+			y: 0,
+			points: [
+				{ x: 0.123456, y: 0 },
+				{ x: 100, y: 0.000049 },
+				{ x: 50.55556, y: 80 },
+			],
+		});
+
+		expect(readObject(doc, "rect-1")).toMatchObject({
+			x: 10.1235,
+			y: 20,
+			width: 100.3333,
+			height: 50.6667,
+		});
+		expect(readObject(doc, "ellipse-1")).toMatchObject({
+			cx: 16.7901,
+			cy: 10,
+			rx: 16.6667,
+			ry: 10,
+		});
+		expect(readObject(doc, "polygon-1").points).toEqual([
+			{ x: 0.1235, y: 0 },
+			{ x: 100, y: 0 },
+			{ x: 50.5556, y: 80 },
+		]);
+		expectValid(doc);
+	});
+
+	it("rounds a point shape's corner and the width a block text wraps in", () => {
+		const doc = emptyDoc();
+		docOps.addObject(doc, "text", {
+			x: 10.123456,
+			y: 20.000049,
+			text: "wrapped",
+			textLayout: "block",
+			width: 120.333333,
+		});
+
+		expect(readObject(doc, "text-1")).toMatchObject({
+			x: 10.1235,
+			y: 20,
+			width: 120.3333,
+		});
+		expectValid(doc);
+	});
+
+	it.each([
+		[12.34567, 12.346],
+		[359.9999, undefined],
+		[-0.0001, undefined],
+	])(
+		"stores rotation %s as %s, an angle rounding to a whole turn as none",
+		(rotation, stored) => {
+			const doc = emptyDoc();
+			docOps.addObject(doc, "rect", { x: 0, y: 0, rotation });
+
+			expect(readObject(doc, "rect-1").rotation).toBe(stored);
+			expect("rotation" in readObject(doc, "rect-1")).toBe(
+				stored !== undefined,
+			);
+		},
+	);
+});
+
 describe("addObject with arrowheads", () => {
 	it("gives a polyline its arrowheads on the spot", () => {
 		const doc = emptyDoc();

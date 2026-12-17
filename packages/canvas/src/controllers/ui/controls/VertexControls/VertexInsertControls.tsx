@@ -1,6 +1,7 @@
-import type { Point } from "@jiscribe/geometry";
+import type { Point, PolyVertex } from "@jiscribe/geometry";
 import { memo } from "react";
 
+import { calcVertexInsertHandles } from "./calcVertexInsertHandles";
 import { useCanvasTheme } from "../../../../foundation/theme/CanvasThemeContext";
 import { theme } from "../../../../foundation/theme/themeTokens";
 
@@ -18,9 +19,16 @@ type VertexInsertControlsProps = {
 	 */
 	objectId: string;
 	/**
-	 * The array of vertex points to calculate segment midpoints.
+	 * The array of vertex points to calculate segment midpoints. A segment their
+	 * handles curve gets its handle on the curve (calcVertexInsertHandles).
 	 */
-	points: Point[];
+	points: readonly PolyVertex[];
+	/**
+	 * Where each segment's handle goes, one per segment of `points` in order (the closing segment
+	 * not included), for a line whose segments are not straight between their vertices (a curved
+	 * connector's spans). Omitted = the midpoint of each straight segment.
+	 */
+	insertHandlePoints?: readonly Point[];
 	/**
 	 * Whether the shape is closed (e.g. polygon).
 	 * When true, also renders a midpoint handle on the segment from the last point back to the first.
@@ -57,6 +65,7 @@ type VertexInsertControlsProps = {
 const VertexInsertControlsComponent: React.FC<VertexInsertControlsProps> = ({
 	objectId,
 	points,
+	insertHandlePoints,
 	closed = false,
 	zoom = 1,
 	insertActionSubtype = "vertex-insert",
@@ -67,28 +76,11 @@ const VertexInsertControlsComponent: React.FC<VertexInsertControlsProps> = ({
 	const adjustedRadius = handleDimensions.anchorRadius / zoom;
 	const adjustedStrokeWidth = handleDimensions.anchorStrokeWidth / zoom;
 
-	// Calculate midpoints for each segment
-	const segmentMidpoints: { point: Point; segmentIndex: number }[] = [];
-	for (let i = 0; i < points.length - 1; i++) {
-		const start = points[i];
-		const end = points[i + 1];
-		const midpoint: Point = {
-			x: (start.x + end.x) / 2,
-			y: (start.y + end.y) / 2,
-		};
-		segmentMidpoints.push({ point: midpoint, segmentIndex: i });
-	}
-
-	// For closed shapes (polygon), also add midpoint for the closing segment (last → first)
-	if (closed && points.length >= 2) {
-		const last = points[points.length - 1];
-		const first = points[0];
-		const midpoint: Point = {
-			x: (last.x + first.x) / 2,
-			y: (last.y + first.y) / 2,
-		};
-		segmentMidpoints.push({ point: midpoint, segmentIndex: points.length - 1 });
-	}
+	const segmentMidpoints = calcVertexInsertHandles(
+		points,
+		closed,
+		insertHandlePoints,
+	);
 
 	return (
 		<>

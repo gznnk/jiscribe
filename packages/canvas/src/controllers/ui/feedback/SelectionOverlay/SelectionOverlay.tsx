@@ -5,7 +5,7 @@ import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
-import { collectDescendantIds } from "../../../utils/collectDescendantIds";
+import { collectDescendantIds } from "../../../utils/tree/collectDescendantIds";
 import { collectOutlinedPartRegions } from "../../utils/collectOutlinedPartRegions";
 import { ObjectPartOutline } from "../ObjectPartOutline";
 import { Outline } from "../Outline";

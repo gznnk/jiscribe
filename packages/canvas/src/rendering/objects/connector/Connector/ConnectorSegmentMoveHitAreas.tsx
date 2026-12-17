@@ -1,8 +1,16 @@
-import { calcEuclideanDistance, type Point } from "@jiscribe/geometry";
+import {
+	calcEuclideanDistance,
+	calcPolylineLength,
+	type Point,
+} from "@jiscribe/geometry";
 import { memo } from "react";
 
-import { ConnectorSegmentMoveHitArea } from "./ConnectorStyled";
+import {
+	ConnectorSegmentMoveHitArea,
+	ConnectorSpanMoveHitArea,
+} from "./ConnectorStyled";
 import { isConnectorSegmentFreelyMovable } from "../../../../states/objects/connector/isConnectorSegmentFreelyMovable";
+import { formatPolygonPoints } from "../../utils/formatPolygonPoints";
 import { LINE_HIT_STROKE_WIDTH } from "../../utils/hitStrokeWidth";
 
 // Bands of two segments overlap around the vertex they share, so a segment shorter than the band
@@ -13,8 +21,14 @@ const MIN_SEGMENT_LENGTH = LINE_HIT_STROKE_WIDTH;
 type ConnectorSegmentMoveHitAreasProps = {
 	/** The connector's object ID, used to address the gesture at this connector. */
 	id: string;
-	/** The drawn path, endpoints included (`[source, ...points, target]`). */
+	/** The vertices, endpoints included (`[source, ...points, target]`); the band numbers index its segments. */
 	points: readonly Point[];
+	/**
+	 * For a curved connector, each segment's curve flattened (list `i` from `points[i]` to
+	 * `points[i + 1]`): the band of a segment is then laid along its curve and measured along it.
+	 * Omitted = the straight segments of `points`.
+	 */
+	spanPoints?: readonly (readonly Point[])[];
 	/** Whether the source endpoint has no owner shape, so it moves with the segment. */
 	sourceIsFree: boolean;
 	/** Whether the target endpoint has no owner shape, so it moves with the segment. */
@@ -44,19 +58,23 @@ type ConnectorSegmentMoveHitAreasProps = {
  * a segment adds a vertex (crosshair) and the rest of it moves the segment (move); the two are
  * distinguished by the cursor.
  *
+ * A curved connector's segment is its span of the curve, and its band follows that curve
+ * (`spanPoints`).
+ *
  * Each band carries data-kind="connector", data-id=<id> and data-action="segment-move:<segmentIndex>",
- * indexing the drawn path.
+ * indexing the vertices.
  */
 const ConnectorSegmentMoveHitAreasComponent: React.FC<
 	ConnectorSegmentMoveHitAreasProps
 > = ({
 	id,
 	points,
+	spanPoints,
 	sourceIsFree,
 	targetIsFree,
 	disablePointerEvents = false,
 }) => {
-	const bands: { segmentIndex: number; start: Point; end: Point }[] = [];
+	const segmentIndices: number[] = [];
 	for (let i = 0; i <= points.length - 2; i++) {
 		if (
 			!isConnectorSegmentFreelyMovable(
@@ -70,29 +88,46 @@ const ConnectorSegmentMoveHitAreasComponent: React.FC<
 		}
 		const start = points[i];
 		const end = points[i + 1];
-		if (
-			calcEuclideanDistance(start.x, start.y, end.x, end.y) < MIN_SEGMENT_LENGTH
-		) {
+		const segmentLength = spanPoints
+			? calcPolylineLength(spanPoints[i])
+			: calcEuclideanDistance(start.x, start.y, end.x, end.y);
+		if (segmentLength < MIN_SEGMENT_LENGTH) {
 			continue;
 		}
-		bands.push({ segmentIndex: i, start, end });
+		segmentIndices.push(i);
 	}
 
 	return (
 		<>
-			{bands.map(({ segmentIndex, start, end }) => (
-				<ConnectorSegmentMoveHitArea
-					key={segmentIndex}
-					x1={start.x}
-					y1={start.y}
-					x2={end.x}
-					y2={end.y}
-					data-kind="connector"
-					data-id={id}
-					data-action={`segment-move:${segmentIndex}`}
-					disablePointerEvents={disablePointerEvents}
-				/>
-			))}
+			{segmentIndices.map((segmentIndex) => {
+				const gestureAttributes = {
+					"data-kind": "connector",
+					"data-id": id,
+					"data-action": `segment-move:${segmentIndex}`,
+					disablePointerEvents,
+				};
+				if (spanPoints) {
+					return (
+						<ConnectorSpanMoveHitArea
+							key={segmentIndex}
+							points={formatPolygonPoints(spanPoints[segmentIndex])}
+							{...gestureAttributes}
+						/>
+					);
+				}
+				const start = points[segmentIndex];
+				const end = points[segmentIndex + 1];
+				return (
+					<ConnectorSegmentMoveHitArea
+						key={segmentIndex}
+						x1={start.x}
+						y1={start.y}
+						x2={end.x}
+						y2={end.y}
+						{...gestureAttributes}
+					/>
+				);
+			})}
 		</>
 	);
 };

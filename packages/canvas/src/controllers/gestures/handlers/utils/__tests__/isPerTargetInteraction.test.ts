@@ -19,6 +19,11 @@ describe("isPerTargetInteraction", () => {
 		expect(isPerTargetInteraction(makeEvent(2))).toBe(false);
 	});
 
+	it("hover -> false, whatever button it carries", () => {
+		expect(isPerTargetInteraction(makeEvent(-1, "hover"))).toBe(false);
+		expect(isPerTargetInteraction(makeEvent(0, "hover"))).toBe(false);
+	});
+
 	it("longPress -> false even on the left button (falls through to canvas context menu)", () => {
 		expect(isPerTargetInteraction(makeEvent(0, "longPress"))).toBe(false);
 	});

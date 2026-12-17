@@ -11,8 +11,8 @@ import type { CanvasDriver } from "../../support/CanvasDriver";
  *
  * A self-loop is created on a single rectangle, guarding that (1) both ends sit on separate edges
  * of the same shape, (2) every segment is at a right angle, (3) the route goes around the outside
- * without penetrating the shape, and (4) the RoutingMenu (routing switch) does not appear, because
- * a self-loop is orthogonal only.
+ * without penetrating the shape, and (4) the RoutingMenu (routing switch) offers only the
+ * right-angled shapes, because a self-loop is orthogonal only, and rounding its corners draws them so.
  * Every assertion is built from the rendered AABB of the shape, so it does not depend on coordinate
  * offsets.
  */
@@ -138,7 +138,7 @@ async function controlContentCenter(
 
 /**
  * Selects the connector by clicking the midpoint of its longest segment. Waits on the line color
- * toggle rather than the routing one, which a self-loop deliberately hides.
+ * toggle, which every connector's ObjectMenu carries.
  */
 async function selectConnector(canvas: CanvasDriver, connectorId: string) {
 	const points = await readPoints(canvas, connectorId);
@@ -253,7 +253,7 @@ test.describe("self-loop connector (connecting a shape to itself)", () => {
 		).toBeUndefined();
 	});
 
-	test("shows no routing switch menu, since a self-loop is orthogonal only", async ({
+	test("offers only the right-angled shapes, and rounds the loop's corners on request", async ({
 		canvas,
 	}) => {
 		await canvas.drawShape("Rectangle", { x: 450, y: 300 }, { x: 650, y: 460 });
@@ -263,31 +263,48 @@ test.describe("self-loop connector (connecting a shape to itself)", () => {
 		});
 		await canvas.deselect();
 
-		// Select the self-loop by clicking the midpoint of its longest segment.
-		const points = parsePoints(
-			await canvas.objectById(connectorId).getAttribute("points"),
-		);
-		let best = { mid: points[0], length: -1 };
-		for (let i = 1; i < points.length; i++) {
-			const a = points[i - 1];
-			const b = points[i];
-			const length = Math.hypot(b.x - a.x, b.y - a.y);
-			if (length > best.length) {
-				best = { mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, length };
-			}
-		}
-		await canvas.clickAt(best.mid);
+		await selectConnector(canvas, connectorId);
+		await canvas.openObjectMenu("connector-routing");
+		const options = canvas.page.locator('[data-action^="command:setRouting"]');
+		await expect(
+			options,
+			"only the two right-angled shapes are offered to a self-loop",
+		).toHaveCount(2);
+		expect(
+			await options.evaluateAll((buttons) =>
+				buttons.map((button) => button.getAttribute("data-action")),
+			),
+		).toEqual([
+			"command:setRoutingOrthogonal",
+			"command:setRoutingOrthogonalRounded",
+		]);
 
-		// The connector ObjectMenu appears (checked through the line color toggle), but the routing
-		// switch is hidden.
-		await expect(
-			canvas.page.locator('[data-action="toggle:line-color"]'),
-			"the connector ObjectMenu is shown",
-		).toBeVisible();
-		await expect(
-			canvas.page.locator('[data-action="toggle:connector-routing"]'),
-			"no routing switch menu appears for a self-loop",
-		).toHaveCount(0);
+		const sharpPoints = await readPoints(canvas, connectorId);
+		await canvas.page.click(
+			'[data-action="command:setRoutingOrthogonalRounded"]',
+		);
+		// The drawn line sits beside the hit area and carries no data-kind.
+		const readDrawnLine = () =>
+			canvas.page.evaluate((cid) => {
+				const hitEl = document.querySelector(
+					`polyline[data-kind="connector"][data-id="${cid}"]`,
+				);
+				const drawnEl = [...(hitEl?.parentElement?.children ?? [])].find(
+					(el) => el !== hitEl && !el.hasAttribute("data-kind"),
+				);
+				return {
+					tagName: drawnEl?.tagName ?? null,
+					d: drawnEl?.getAttribute("d") ?? null,
+				};
+			}, connectorId);
+		await expect
+			.poll(async () => (await readDrawnLine()).tagName, {
+				message: "the loop is drawn as a path once its corners are rounded",
+			})
+			.toBe("path");
+		expect((await readDrawnLine()).d).toContain("Q");
+		// Still the same rectangular loop underneath.
+		expect(await readPoints(canvas, connectorId)).toEqual(sharpPoints);
 	});
 	test("keeps a straight routing set before the loop was formed drawn and edited as right angles", async ({
 		canvas,

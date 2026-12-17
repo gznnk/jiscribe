@@ -1,4 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import type { CanvasDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { createTestState } from "./support/createTestState";
@@ -62,6 +62,11 @@ const paste = (
 			html: null,
 		},
 	]);
+
+/** Ten Shift+Right nudges: moves the selection 100 to the right. */
+const nudgeRightBy100 = Array.from({ length: 10 }, () =>
+	command("move-right-large"),
+);
 
 /** Center of the only object the paste selected. */
 const pastedCenter = (
@@ -127,6 +132,23 @@ describe("stacks repeated pastes", () => {
 		expect(pastedCenter(thrice)).toEqual({ cx: 65, cy: 65 });
 	});
 
+	it("repeats the whole gap from the original once the copy is moved, not only the move", () => {
+		const { copied, clipboard } = copyRect(viewportAtOrigin);
+
+		const once = paste(copied, clipboard);
+		expect(pastedCenter(once)).toEqual({ cx: 25, cy: 25 });
+
+		// The copy now sits (120, 20) from the original at (5, 5).
+		const moved = applyActions(once, nudgeRightBy100);
+		expect(pastedCenter(moved)).toEqual({ cx: 125, cy: 25 });
+
+		const twice = paste(moved, clipboard);
+		expect(pastedCenter(twice)).toEqual({ cx: 245, cy: 45 });
+
+		const thrice = paste(twice, clipboard);
+		expect(pastedCenter(thrice)).toEqual({ cx: 365, cy: 65 });
+	});
+
 	it("restarts the walk from the re-centered copy after a view fallback", () => {
 		const { clipboard } = copyRect(viewportAtOrigin);
 		const panned = createTestState(oneRectDoc, {
@@ -138,6 +160,7 @@ describe("stacks repeated pastes", () => {
 
 		const twice = paste(once, clipboard);
 		expect(pastedCenter(twice)).toEqual({ cx: 5520, cy: 4420 });
+		expect(twice.viewport).toBe(once.viewport);
 	});
 });
 

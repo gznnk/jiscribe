@@ -1,26 +1,25 @@
-import { isPoly } from "@jiscribe/doc/model/objects/types/Poly";
-import {
-	calcFrameKeyPoints,
-	calcPolyKeyPoints,
-	isTransformedFrame,
-} from "@jiscribe/geometry";
-import type { FrameKeyPoints, TransformedFrame } from "@jiscribe/geometry";
+import { calcFrameKeyPoints, isTransformedFrame } from "@jiscribe/geometry";
+import type { TransformedFrame } from "@jiscribe/geometry";
 
 import type { CanvasGestureHandling } from "../../CanvasGestureHandling";
 import type {
 	CanvasControllerState,
 	DragStartSnapshot,
-	KeyPointsCache,
 } from "../../CanvasTypes";
 import { limitViewScroll } from "./utils/limitViewScroll";
 import type { CanvasRegistries } from "../../registries/CanvasRegistries";
-import { buildObjectBBoxes } from "../../utils/buildObjectBBoxes";
-import { buildSelectedIdsWithDescendants } from "../../utils/buildSelectedIdsWithDescendants";
-import { createInertDrag } from "../../utils/createInertDrag";
-import type { Gesture } from "../recognizer/GestureRecognizerTypes";
+import { buildObjectBBoxes } from "../../utils/extent/buildObjectBBoxes";
+import type {
+	Gesture,
+	GestureType,
+} from "../recognizer/GestureRecognizerTypes";
+import { resolveSnapCandidates } from "./utils/snap/resolveSnapCandidates";
+import { ZOOM } from "../../utils/camera/zoom";
+import { buildSelectedIdsWithDescendants } from "../../utils/tree/buildSelectedIdsWithDescendants";
+import { createInertDrag } from "../../utils/uiState/createInertDrag";
+import { isPanKeyPan } from "../../utils/uiState/panKeyState";
+import { isPreviewPanTarget } from "../../utils/uiState/previewState";
 import type { CanvasEvent, EventType } from "../registry/GestureHandlerTypes";
-import { calcSnapCandidates } from "./utils/snap/calcSnapCandidates";
-import { ZOOM } from "../../utils/zoom";
 
 /**
  * Event types that should open a drag and freeze its start snapshot.
@@ -47,14 +46,30 @@ const EVENT_CLOSE_OUT_TYPES: readonly EventType[] = [
 ] as const;
 
 /**
+ * Gestures that end a press the recognizer took, lowering `isPressHeld`. The
+ * recognizer closes every press with exactly one of them; pressCancel is handled
+ * before routing, as it reaches no handler.
+ */
+const PRESS_END_TYPES: readonly GestureType[] = [
+	"click",
+	"doubleClick",
+	"dragEnd",
+	"longPress",
+] as const;
+
+/**
  * Main gesture router.
  * Converts low-level gestures to high-level canvas events and routes them to appropriate handlers.
- * Also manages the drag lifecycle (opened on dragStart, dropped on dragEnd).
+ * Also manages the drag lifecycle (opened on dragStart, dropped on dragEnd) and
+ * the press's (`isPressHeld`, raised on pressed, lowered on the gesture that ends
+ * the press).
  * Never advances commitVersion itself: the handlers that edit do (see
  * commitEdit), an open text edit's commit included (see CanvasDrag).
  *
  * Routing uses the canvas's own gesture handler registry, passed in via
  * `registries` (populated when its bundle is built by `createCanvasRegistries`).
+ * In preview every event not on a menu is routed to the canvas background, and
+ * so is a Space pan's (isPanKeyPan).
  */
 export const handleGesture = (
 	state: CanvasControllerState,
@@ -68,6 +83,10 @@ export const handleGesture = (
 		return state.inertialScrolling
 			? { ...state, inertialScrolling: false }
 			: state;
+	}
+	// Likewise for a press that ends short of a drag without a release.
+	if (gesture.type === "pressCancel") {
+		return state.isPressHeld ? { ...state, isPressHeld: false } : state;
 	}
 
 	let nextState = state;
@@ -107,45 +126,27 @@ export const handleGesture = (
 		canvasEvent = gesture as CanvasEvent;
 	}
 	canvasEvent = { ...canvasEvent, gestureHandling };
+	// In preview a press anywhere but on a menu pans, so it is routed as one on
+	// the background whatever it landed on. A menu keeps its own handler: the one
+	// mounted in preview is the exit (PreviewExitButton). A Space pan is routed
+	// the same way.
+	if (
+		isPreviewPanTarget(state, canvasEvent.targetKind) ||
+		isPanKeyPan(state, canvasEvent)
+	) {
+		canvasEvent = {
+			...canvasEvent,
+			targetKind: "canvas",
+			targetId: "canvas",
+			targetPart: undefined,
+			targetAction: undefined,
+		};
+	}
 
 	// Open the drag on event start
 	if (EVENT_START_TYPES.includes(canvasEvent.type)) {
-		// Read the carried-over keyPoints and recompute only the objects that changed by reference comparison
-		const oldCache = state.dragStartCaches.keyPoints;
-		const newCache: KeyPointsCache = {};
-		let cacheChanged = false;
-		const keyPoints: Record<string, FrameKeyPoints> = {};
-
-		for (const [id, obj] of Object.entries(state.objects)) {
-			const cached = oldCache[id];
-			if (cached && cached.stateRef === obj) {
-				// Cache hit: same reference, so keyPoints are unchanged
-				newCache[id] = cached;
-				keyPoints[id] = cached.keyPoints;
-			} else {
-				// Cache miss: recompute
-				let computed: FrameKeyPoints | undefined;
-				if (isTransformedFrame(obj)) {
-					computed = calcFrameKeyPoints(obj as TransformedFrame);
-				} else if (isPoly(obj) && obj.type !== "connector") {
-					const kp = calcPolyKeyPoints(obj.points);
-					if (kp) {
-						computed = kp;
-					}
-				}
-				if (computed) {
-					newCache[id] = { stateRef: obj, keyPoints: computed };
-					keyPoints[id] = computed;
-					cacheChanged = true;
-				}
-				// Objects without a frame (e.g. connectors) are not included in newCache
-			}
-		}
-
-		// Detect deleted-object entries (newCache is built from state.objects, so they are excluded automatically)
-		if (Object.keys(newCache).length !== Object.keys(oldCache).length) {
-			cacheChanged = true;
-		}
+		const { keyPoints, snapCandidates, dragStartCaches } =
+			resolveSnapCandidates(state);
 
 		// keyPoints for multiSelectGroup (recomputed every time since it depends on selection state)
 		if (state.multiSelectGroup && isTransformedFrame(state.multiSelectGroup)) {
@@ -153,12 +154,6 @@ export const handleGesture = (
 				state.multiSelectGroup as TransformedFrame,
 			);
 		}
-
-		// Recompute snapCandidates only when the keyPoints cache changed
-		const snapCandidates =
-			cacheChanged || !state.dragStartCaches.snapCandidates
-				? calcSnapCandidates(state.objects, keyPoints)
-				: state.dragStartCaches.snapCandidates;
 
 		// Precompute the ID set of selected objects plus all descendants (to avoid recomputing on every drag event)
 		// If a handler changes the selection after dragStart, ObjectEventHandler overwrites it
@@ -184,9 +179,9 @@ export const handleGesture = (
 
 		nextState = {
 			...state,
-			dragStartCaches: { keyPoints: newCache, snapCandidates },
+			dragStartCaches,
 			// One no handler takes up stays inert (see createInertDrag).
-			drag: createInertDrag(startSnapshot),
+			drag: createInertDrag(startSnapshot, state.objects),
 		};
 	}
 
@@ -233,6 +228,15 @@ export const handleGesture = (
 		if (nextState.drag !== null) {
 			nextState = { ...nextState, drag: null };
 		}
+	}
+
+	// After the handlers, since a command a handler runs (entering or leaving
+	// preview, a restore) may write the flag itself, and the gesture's own word
+	// is final.
+	if (gesture.type === "pressed" && !nextState.isPressHeld) {
+		nextState = { ...nextState, isPressHeld: true };
+	} else if (PRESS_END_TYPES.includes(gesture.type) && nextState.isPressHeld) {
+		nextState = { ...nextState, isPressHeld: false };
 	}
 
 	// Last, so it sees the camera every handler of this gesture has settled on

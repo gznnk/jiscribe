@@ -1,10 +1,13 @@
-import { AUTO_COLOR } from "@jiscribe/canvas-sdk/doc";
 import {
+	AUTO_COLOR,
 	DEFAULT_FILL,
 	DEFAULT_STROKE_WIDTH,
 	LABEL_TEXT_STYLE_DEFAULTS,
-} from "@jiscribe/doc";
-import type { CreateObjectType, ObjectFeatures } from "@jiscribe/doc";
+} from "@jiscribe/canvas-sdk/doc";
+import type {
+	CreateObjectType,
+	ObjectFeatures,
+} from "@jiscribe/canvas-sdk/doc";
 
 /**
  * A cross (plus) marker, used to mark junctions and for emphasis. The arms fill

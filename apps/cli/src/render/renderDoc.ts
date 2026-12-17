@@ -1,10 +1,14 @@
 import type { CanvasDoc } from "@jiscribe/doc";
+import {
+	embedCanvasImageSource,
+	resolveRenderBackground,
+	resolveRenderContentMargin,
+} from "@jiscribe/doc-tools/file";
 
 import { createDocImageHandler } from "./docImageRoute";
 import { createHarnessAssetHandler, HARNESS_ORIGIN } from "./harnessAssets";
 import { launchBrowser } from "./launchBrowser";
 import type { RenderOptions } from "./renderOptions";
-import { RENDER_CONTENT_MARGIN } from "./renderOptions";
 import { HARNESS_GLOBAL } from "../../harness/harnessBridge";
 import type {
 	HarnessRenderRequest,
@@ -24,31 +28,12 @@ export type RenderedImage = {
 	 * placeholders; 0 on a run where every image landed.
 	 */
 	unsettledImageCount: number;
-};
-
-/**
- * The background the drawing is laid on, resolved into the document itself.
- *
- * `background` is a field of the document and the canvas already honours it for
- * both display and export, so writing it there is the whole mechanism — there is
- * no separate export knob to reach for. The white default is deliberate: a
- * document that names no background follows the viewer's theme on screen, which
- * a file being handed to someone else cannot do.
- */
-const applyBackground = (
-	doc: CanvasDoc,
-	background: string | null,
-): { doc: CanvasDoc; transparent: boolean } => {
-	if (background === "transparent") {
-		return { doc, transparent: true };
-	}
-	if (background !== null) {
-		return { doc: { ...doc, background }, transparent: false };
-	}
-	return {
-		doc: doc.background === undefined ? { ...doc, background: "#ffffff" } : doc,
-		transparent: false,
-	};
+	/**
+	 * Each image `src` whose file was served but did not decode as an image, so
+	 * it was drawn as a placeholder; once per `src`. Not one of the files
+	 * reported through `reportImageUnavailable`, nor of the unsettled ones.
+	 */
+	undecodableImageSources: string[];
 };
 
 /**
@@ -63,11 +48,11 @@ const applyBackground = (
  * `validate`, `diagnose` and `measure` never load a browser driver they have no
  * use for.
  *
- * @param doc - The document to draw, already parsed and validated
- * @param docDirPath - Directory the input `.jis` sits in; every image `src` is resolved against it and cannot leave it
- * @param options - Format, region, scale, background and the browser to use
+ * @param doc - The document to draw, already parsed and validated; it is also what the image carries as its embedded source when `options.includeSource` is on, without the background the render paints
+ * @param docDirPath - Directory the input file sits in; every image `src` is resolved against it and cannot leave it
+ * @param options - Format, region, scale, background, whether to embed the document, and the browser to use
  * @param reportImageUnavailable - Told the reason for each image file the page asked for and could not get; the image is drawn as a placeholder, so the caller is what makes the gap visible
- * @returns The encoded image, its pixel size when it has one, and what drew it
+ * @returns The encoded image, its pixel size when it has one, what drew it, and the images it drew as placeholders for want of a file that loaded in time or decoded
  * @throws When no Chromium can be launched, or the page fails to produce an image
  */
 export const renderDoc = async (
@@ -121,7 +106,7 @@ export const renderDoc = async (
 			timeout: 30_000,
 		});
 
-		const { doc: docToDraw, transparent } = applyBackground(
+		const { doc: docToDraw, transparent } = resolveRenderBackground(
 			doc,
 			options.background,
 		);
@@ -129,16 +114,10 @@ export const renderDoc = async (
 			doc: docToDraw,
 			format: options.format,
 			region: options.region === "content" ? "content" : "viewport",
-			// The CLI's own margin is only a fallback: a document that declares
-			// view.padding has already said how it wants to be framed, and naming a
-			// margin here would silently overrule it.
-			margin:
-				docToDraw.view?.padding === undefined
-					? RENDER_CONTENT_MARGIN
-					: undefined,
+			margin: resolveRenderContentMargin(docToDraw),
 			scale: options.scale,
 			transparentBackground: transparent,
-			includeSource: true,
+			includeSource: options.includeSource,
 		};
 
 		const result = await page.evaluate<
@@ -159,19 +138,24 @@ export const renderDoc = async (
 			throw new Error(`the harness page failed: ${pageErrors.join("; ")}`);
 		}
 
-		return result.format === "svg"
-			? {
-					body: Buffer.from(result.svg, "utf8"),
-					pixelSize: null,
-					browserDescription: description,
-					unsettledImageCount: result.unsettledImageCount,
-				}
-			: {
-					body: Buffer.from(result.base64, "base64"),
-					pixelSize: { width: result.pixelWidth, height: result.pixelHeight },
-					browserDescription: description,
-					unsettledImageCount: result.unsettledImageCount,
-				};
+		const drawnBody =
+			result.format === "svg"
+				? Buffer.from(result.svg, "utf8")
+				: Buffer.from(result.base64, "base64");
+		return {
+			// The page embedded the document it drew, which carries the background
+			// the render painted; the image has to reopen as the one it was made from
+			body: options.includeSource
+				? Buffer.from(embedCanvasImageSource(drawnBody, result.format, doc))
+				: drawnBody,
+			pixelSize:
+				result.format === "svg"
+					? null
+					: { width: result.pixelWidth, height: result.pixelHeight },
+			browserDescription: description,
+			unsettledImageCount: result.unsettledImageCount,
+			undecodableImageSources: result.undecodableImageSources,
+		};
 	} finally {
 		await browser.close();
 	}

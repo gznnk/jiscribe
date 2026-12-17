@@ -5,7 +5,10 @@
 // @jiscribe/doc / @jiscribe/canvas-sdk/doc, and never pulls in
 // presentation / state / stencil.
 import { createFrameObjectDoc } from "@jiscribe/canvas-sdk/doc";
-import type { CanvasDocPlugin, ObjectDocDefinition } from "@jiscribe/doc";
+import type {
+	CanvasDocPlugin,
+	ObjectDocDefinition,
+} from "@jiscribe/canvas-sdk/doc";
 
 import { COMMON_ICON_GROUPS } from "./schema/icon/commonIconNames";
 import type { IconDoc } from "./schema/IconDoc";

@@ -6,7 +6,7 @@
 import type { CanvasDoc } from "@jiscribe/canvas";
 import { isRichText, isTextRows, richTextToPlain } from "@jiscribe/doc";
 
-import type { CanvasMergeConflict } from "./mergeCanvasDocs";
+import type { CanvasMergeConflict } from "../shared/canvasMergeConflict";
 
 /** What the message opens with, the dropped changes following it */
 export const MERGE_CONFLICT_MESSAGE_PREFIX =

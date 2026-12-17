@@ -1,5 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
+import type { CanvasDoc, ObjectDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -25,7 +24,7 @@ import { createCanvasReducer } from "../../../../reducer/canvasReducer";
 import { createInitialControllerState } from "../../../../reducer/createInitialControllerState";
 import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
 import { reconcileConnectorVertices } from "../../../../utils/reconcileConnectorVertices";
-import { sortObjectIdsByZOrder } from "../../../../utils/sortObjectIdsByZOrder";
+import { sortObjectIdsByZOrder } from "../../../../utils/tree/sortObjectIdsByZOrder";
 import {
 	LayoutLeftToRightCommand,
 	LayoutTopToBottomCommand,

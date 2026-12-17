@@ -1,5 +1,5 @@
 import { isArray, isObject, isString } from "@jiscribe/basic-validators";
-import { holdsChildren } from "@jiscribe/doc/rules/tree/holdsChildren";
+import { holdsChildren } from "@jiscribe/doc";
 import type { Point } from "@jiscribe/geometry";
 import { isPoint } from "@jiscribe/geometry";
 

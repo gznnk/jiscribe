@@ -1,3 +1,4 @@
+import type { PolyVertex } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
@@ -35,7 +36,7 @@ const frame = (
 
 const poly = (
 	id: string,
-	points: Array<{ x: number; y: number }>,
+	points: Array<PolyVertex>,
 	features?: Record<string, unknown>,
 ): ObjectState =>
 	({ id, type: "polyline", points, features }) as unknown as ObjectState;
@@ -149,6 +150,44 @@ describe("hitTestObjects", () => {
 		);
 	});
 
+	it("hits a curved polyline on its bulge and misses its chord", () => {
+		// Peaks at (50, -60): 3/4 of the handles' common height.
+		const objects = toMap([
+			poly("p1", [
+				{ x: 0, y: 0, handleOut: { x: 0, y: -80 } },
+				{ x: 100, y: 0, handleIn: { x: 0, y: -80 } },
+			]),
+		]);
+		expect(
+			hitTestObjects({ x: 50, y: -60 }, objects, ["p1"], registries),
+		).toEqual(["p1"]);
+		expect(
+			hitTestObjects({ x: 50, y: 0 }, objects, ["p1"], registries),
+		).toEqual([]);
+	});
+
+	it("hits the inside of a curved polygon's bulge past its vertices", () => {
+		// The closing segment bulges left of x = 0, to x = -60 at its middle.
+		const objects = toMap([
+			poly(
+				"p1",
+				[
+					{ x: 0, y: 0, handleIn: { x: -80, y: 0 } },
+					{ x: 100, y: 0 },
+					{ x: 100, y: 100 },
+					{ x: 0, y: 100, handleOut: { x: -80, y: 0 } },
+				],
+				{ type: "polygon", geometry: "poly", fill: true },
+			),
+		]);
+		expect(
+			hitTestObjects({ x: -40, y: 50 }, objects, ["p1"], registries),
+		).toEqual(["p1"]);
+		expect(
+			hitTestObjects({ x: -70, y: 50 }, objects, ["p1"], registries),
+		).toEqual([]);
+	});
+
 	it("hits a connector along the line it is drawn on", () => {
 		const objects = toMap([straightConnector("c1")]);
 		expect(
@@ -157,6 +196,47 @@ describe("hitTestObjects", () => {
 		expect(
 			hitTestObjects({ x: 50, y: 30 }, objects, ["c1"], registries),
 		).toEqual([]);
+	});
+
+	describe("a curved connector", () => {
+		// Both ends leave the bottom (y 10) of a 40x20 shape, 400 apart: the curve dips
+		// 0.75 × 150 below them at its middle, away from the chord between its ends.
+		const objects = toMap([
+			frame("left", "rect", { cx: 0, cy: 0 }),
+			frame("right", "rect", { cx: 400, cy: 0 }),
+			{
+				...straightConnector("c1"),
+				routing: "curved",
+				source: {
+					owner: { id: "left" },
+					anchor: { kind: "connectPoint", id: "bottomCenter" },
+				},
+				target: {
+					owner: { id: "right" },
+					anchor: { kind: "connectPoint", id: "bottomCenter" },
+				},
+			} as ConnectorState,
+		]);
+
+		it("is hit on its curve, not along the chord between its ends", () => {
+			expect(
+				hitTestObjects({ x: 200, y: 122.5 }, objects, ["c1"], registries),
+			).toEqual(["c1"]);
+			expect(
+				hitTestObjects({ x: 200, y: 10 }, objects, ["c1"], registries),
+			).toEqual([]);
+		});
+
+		it("is collected into a rect reaching its bulge alone", () => {
+			expect(
+				hitTestObjects(
+					{ x: 150, y: 100, width: 100, height: 40 },
+					objects,
+					["c1"],
+					registries,
+				),
+			).toEqual(["c1"]);
+		});
 	});
 
 	it("reports a group's members, never the group itself", () => {

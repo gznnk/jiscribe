@@ -4,6 +4,8 @@ import { flushSync } from "react-dom";
 import type { CanvasControllerState } from "../CanvasTypes";
 import type { CanvasAction } from "../reducer/CanvasActions";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
+import { isEditableFieldTarget } from "./utils/isEditableFieldTarget";
+import { isPreviewing } from "../utils/uiState/previewState";
 
 export type UseKeyboardShortcutsParams = {
 	/**
@@ -20,6 +22,8 @@ export type UseKeyboardShortcutsParams = {
 	 * A matched command with an entry here is delegated without checking
 	 * canExecute (availability is decided by the callback owner — e.g. undo/redo
 	 * by an external host such as VSCode, paste by the async clipboard read).
+	 * In preview or while a press is held (`isPressHeld`) a non-view one is not
+	 * called; its key is swallowed instead.
 	 */
 	callbacks?: Partial<Record<string, () => void>>;
 	/**
@@ -66,16 +70,8 @@ export const useKeyboardShortcuts = ({
 		}
 
 		const handleKeyDown = (event: KeyboardEvent) => {
-			// Disabled while focus is in a field the keystroke belongs to: the form
-			// elements, and the editable surface a shape's text is edited on — which
-			// is a div, so it is recognized by being editable rather than by its tag
-			// (isContentEditable is true inside the editable host as well).
-			if (
-				event.target instanceof HTMLInputElement ||
-				event.target instanceof HTMLTextAreaElement ||
-				event.target instanceof HTMLSelectElement ||
-				(event.target instanceof HTMLElement && event.target.isContentEditable)
-			) {
+			// Disabled while focus is in a field the keystroke belongs to.
+			if (isEditableFieldTarget(event.target)) {
 				return;
 			}
 
@@ -123,21 +119,50 @@ export const useKeyboardShortcuts = ({
 			// canExecute (see callbacks JSDoc), any other only when it can execute.
 			// Checked in that one order so a contributed command sharing paste's key
 			// still claims it while its canExecute is true.
+			//
+			// In preview only a view command runs. Any other still claims the key
+			// it would take while editing and swallows it without running, so
+			// Ctrl+A does not select the page's text nor Ctrl+Z reach the browser;
+			// a view command sharing the key runs ahead of it.
+			//
+			// A held press refuses the same commands (`isPressHeld`, read after the
+			// drain above), so a shortcut cannot change what the press is about to
+			// drag before the drag threshold opens a drag, which refuses them in its
+			// own right. Only the keys this hook takes are gated: the text editor's
+			// own keys (useTextEditSession), the history handle, commands a host runs
+			// and toolbar or menu clicks are not.
 			const callbacks = callbacksRef.current;
+			const isPreviewingNow = isPreviewing(canvasStateRef.current);
+			const isPressHeldNow = canvasStateRef.current.isPressHeld;
+			let isSwallowed = false;
 			for (const command of matched) {
 				const callback = callbacks?.[command.id];
+				const isClaimed =
+					callback !== undefined ||
+					command.canExecute(canvasStateRef.current, registries);
+				if (!isClaimed) {
+					continue;
+				}
+				if (
+					(isPreviewingNow || isPressHeldNow) &&
+					command.category !== "view"
+				) {
+					isSwallowed = true;
+					continue;
+				}
+				event.preventDefault();
+				event.stopPropagation();
 				if (callback) {
-					event.preventDefault();
-					event.stopPropagation();
 					callback();
-					return;
-				}
-				if (command.canExecute(canvasStateRef.current, registries)) {
-					event.preventDefault();
-					event.stopPropagation();
+				} else {
 					dispatch({ type: "COMMAND", commandId: command.id });
-					return;
 				}
+				return;
+			}
+			if (isSwallowed) {
+				event.preventDefault();
+				event.stopPropagation();
+				return;
 			}
 			// A binding no matching command can execute right now is left to the
 			// browser, so Tab keeps moving focus (and arrows keep scrolling) while

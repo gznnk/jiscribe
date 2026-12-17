@@ -1,5 +1,4 @@
-import type { OwnedEndpointRef } from "@jiscribe/doc/model/objects/types/EndpointRef";
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
+import type { OwnedEndpointRef, ObjectType } from "@jiscribe/doc";
 import type { Rect, TransformedFrame } from "@jiscribe/geometry";
 import { isTransformedFrame } from "@jiscribe/geometry";
 

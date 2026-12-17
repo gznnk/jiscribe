@@ -1,4 +1,4 @@
-import type { GroupDoc } from "@jiscribe/doc/model/objects/primitives/GroupDoc";
+import type { GroupDoc } from "@jiscribe/doc";
 
 import type { GroupState } from "./GroupState";
 import type {

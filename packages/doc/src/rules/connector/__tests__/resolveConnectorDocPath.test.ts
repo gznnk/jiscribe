@@ -5,6 +5,7 @@ import type { ObjectRecord } from "../../../model/objects/base/ObjectRecord";
 import type { ConnectorDoc } from "../../../model/objects/connector/ConnectorDoc";
 import type { EndpointRef } from "../../../model/objects/types/EndpointRef";
 import type { ObjectDocDefinition } from "../../../plugin/ObjectDocDefinition";
+import { resolveArrowHeadPath } from "../../arrow/arrowHeadAim";
 import { calcObjectTransformedFrame } from "../../geometry/calcObjectTransformedFrame";
 import { getObjectBounds } from "../../geometry/objectBounds";
 import { resolveConnectorDocPath } from "../resolveConnectorDocPath";
@@ -278,5 +279,22 @@ describe("resolveConnectorDocPath", () => {
 			{ x: 250, y: -40 },
 			{ x: 250, y: 200 },
 		]);
+	});
+
+	it("passes on a stored vertex's x / y alone, dropping a handle left in it", () => {
+		const strayVertex = { x: 250, y: -40, handleIn: null, handleOut: { x: 9 } };
+		const path = resolveConnectorDocPath(
+			{
+				source: { anchor: { kind: "free", point: { x: -40, y: -40 } } },
+				target: owned("b", { kind: "connectPoint", id: "topCenter" }),
+				points: [strayVertex as unknown as { x: number; y: number }],
+				routing: "straight",
+			},
+			undefined,
+			target,
+			definitions,
+		);
+		expect(path?.[1]).toStrictEqual({ x: 250, y: -40 });
+		expect(() => resolveArrowHeadPath(path ?? [])).not.toThrow();
 	});
 });

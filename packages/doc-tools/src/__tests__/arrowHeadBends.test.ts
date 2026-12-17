@@ -134,6 +134,42 @@ describe("diagnoseDoc on arrowheads drawn over a bend", () => {
 		]);
 	});
 
+	it("passes over a curved line, whose stored points are vertices its curve runs through", () => {
+		expect(
+			diagnoseArrowHeads([
+				a,
+				b,
+				straight([{ x: 295, y: 40 }], {
+					routing: "curved",
+					endArrow: "FilledTriangle",
+				}),
+			]),
+		).toEqual([]);
+	});
+
+	it("looks at a self-loop carrying curved, which is drawn at right angles", () => {
+		expect(
+			diagnoseArrowHeads([
+				a,
+				{
+					id: "line",
+					type: "connector",
+					source: end("a", "rightCenter"),
+					target: end("a", "bottomCenter"),
+					routing: "curved",
+					points: [
+						{ x: 130, y: 30 },
+						{ x: 130, y: 70 },
+						{ x: 50, y: 70 },
+					],
+					endArrow: "FilledTriangle",
+				},
+			]).map((diagnostic) => diagnostic.message.split(", but")[0]),
+		).toEqual([
+			"endArrow (FilledTriangle) is drawn 18.0px back along the line",
+		]);
+	});
+
 	it("measures past vertices lying on the end's own run", () => {
 		expect(
 			diagnoseArrowHeads([
@@ -271,5 +307,27 @@ describe("diagnoseDoc on arrowheads drawn over a bend", () => {
 		).toEqual([
 			"endArrow (FilledTriangle) is drawn 18.0px back along the line, but the line bends 10.0px from its last point",
 		]);
+	});
+
+	it("passes over a polyline with a curved segment, and looks at one whose handles bend nothing", () => {
+		expect(
+			diagnoseArrowHeads([
+				polyline([
+					{ x: 0, y: 0 },
+					{ x: 100, y: 0, handleOut: { x: 0, y: 5 } },
+					{ x: 100, y: 10 },
+				]),
+			]),
+		).toEqual([]);
+		// The first handleIn and the last handleOut of an open line bend no segment.
+		expect(
+			diagnoseArrowHeads([
+				polyline([
+					{ x: 0, y: 0, handleIn: { x: 5, y: 5 } },
+					{ x: 100, y: 0, handleOut: { x: 0, y: 0 } },
+					{ x: 100, y: 10, handleOut: { x: 5, y: 5 } },
+				]),
+			]),
+		).toHaveLength(1);
 	});
 });

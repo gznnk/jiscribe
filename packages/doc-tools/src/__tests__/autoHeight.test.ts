@@ -1,14 +1,13 @@
-import type { CanvasDoc } from "@jiscribe/doc";
-import { supportsAutoHeight } from "@jiscribe/doc";
+import type { CanvasDoc, TextMeasureFont } from "@jiscribe/doc";
 import {
+	supportsAutoHeight,
 	AUTO_HEIGHT_COMFORT_PADDING_EM,
 	calcAutoShapeHeight,
 	DEFAULT_FONT_FAMILY,
 	offerTextMeasurement,
 	resolveAutoHeightPaddingEm,
 	TEXT_STYLE_FALLBACK,
-	type TextMeasureFont,
-} from "@jiscribe/doc/unstable";
+} from "@jiscribe/doc";
 import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
 import { describe, expect, it } from "vitest";
 
@@ -181,4 +180,51 @@ describe("the height a shape with none is drawn at", () => {
 			expect(deriveHeight(type, 240, "Label", 16), type).toBeGreaterThan(0);
 		}
 	});
+});
+
+describe("a shape whose text no height fits", () => {
+	/** A delay 120px wide stating no height, holding `text` at the 16px body. */
+	const delayDoc = (text: string): CanvasDoc => {
+		const parsed = validateDoc(
+			docText({ id: "a", type: "delay", x: 0, y: 0, width: 120, text }),
+		);
+		expect(parsed.ok).toBe(true);
+		return parsed.doc as CanvasDoc;
+	};
+
+	it("is reported once, where a delay's cap closes its region before the text fits", () => {
+		// Twenty-seven characters: more than fit before the cap takes the width.
+		expect(diagnoseDoc(delayDoc("approval ".repeat(3)))).toEqual([
+			{
+				severity: "error",
+				objectId: "a",
+				message:
+					"no height of delay 120px wide holds its text: however tall the shape is drawn, its text region cannot hold the text (font 16px), so widen the shape or shorten the text",
+			},
+		]);
+	});
+
+	it("is not reported short of that, the delay being drawn at its derived height", () => {
+		expect(diagnoseDoc(delayDoc("approval ".repeat(2)))).toEqual([]);
+	});
+
+	it.each([
+		{ name: "a space", text: " " },
+		{ name: "a newline", text: "\n" },
+	])(
+		"is reported for a text of $name, which has characters to place",
+		({ text }) => {
+			// The text box's own padding takes the whole of a 12px width.
+			const parsed = validateDoc(
+				docText({ id: "a", type: "rect", x: 0, y: 0, width: 12, text }),
+			);
+			expect(parsed.ok).toBe(true);
+			const diagnostics = diagnoseDoc(parsed.doc as CanvasDoc);
+			expect(diagnostics).toHaveLength(1);
+			expect(diagnostics[0]).toMatchObject({
+				severity: "error",
+				objectId: "a",
+			});
+		},
+	);
 });

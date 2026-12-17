@@ -1,11 +1,9 @@
 import {
 	ConnectPointIds,
 	type ConnectPointId,
-} from "@jiscribe/doc/model/objects/types/EndpointRef";
-import {
 	calcConnectPoint,
 	type AnchorFrame,
-} from "@jiscribe/doc/rules/connector/calcConnectPoint";
+} from "@jiscribe/doc";
 import type { Point } from "@jiscribe/geometry";
 import { bench, describe } from "vitest";
 

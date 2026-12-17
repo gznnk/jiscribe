@@ -9,6 +9,12 @@
 // period after which onViewersGone is called, and a window arriving cancels it —
 // which is why a browser that was merely put to sleep in the background does not
 // cost the AI its canvas.
+//
+// The drawer window (DRAWER_VIEWER_QUERY) is kept apart from the viewers: it is
+// in none of the walks below but its own, holds no part of the host's lifetime,
+// and settles no wait for a viewer. A hidden window counted as a viewer would
+// answer a question meant for the person's window (the first answer wins), and
+// would be sent the file on display to draw.
 
 import type { WebSocket } from "ws";
 
@@ -36,6 +42,46 @@ const IDLE_SHUTDOWN_DELAY_MS = 60 * 60 * 1_000;
 /** Whether this connection is up. A socket is registered until its close arrives */
 const isSocketOpen = (socket: WebSocket): boolean =>
 	socket.readyState === socket.OPEN;
+
+/**
+ * The callers waiting for one kind of window to connect, each settling its own
+ * wait. One per kind, so a window of one kind never ends a wait for the other
+ */
+type ConnectionWaiters = {
+	/**
+	 * Waits for a window of this kind to connect.
+	 *
+	 * @param timeoutMs How long to wait (milliseconds)
+	 * @returns Whether one connected; false on running out of time and on being
+	 *   settled with false
+	 */
+	wait: (timeoutMs: number) => Promise<boolean>;
+	/** Ends every wait at once with the answer given */
+	settle: (isConnected: boolean) => void;
+};
+
+const createConnectionWaiters = (): ConnectionWaiters => {
+	const waiters = new Set<(isConnected: boolean) => void>();
+	return {
+		wait: (timeoutMs) =>
+			new Promise<boolean>((resolve) => {
+				const settle = (isConnected: boolean): void => {
+					clearTimeout(timer);
+					waiters.delete(settle);
+					resolve(isConnected);
+				};
+				const timer = setTimeout(() => {
+					settle(false);
+				}, timeoutMs);
+				waiters.add(settle);
+			}),
+		settle: (isConnected) => {
+			for (const settle of [...waiters]) {
+				settle(isConnected);
+			}
+		},
+	};
+};
 
 /**
  * Waits until every connection passed in has closed.
@@ -103,17 +149,26 @@ export type ViewerRegistry = {
 	 */
 	register: (socket: WebSocket, isHeadless: boolean) => void;
 	/**
+	 * Takes in the drawer window's connection, which ends the waits for a drawer
+	 * and nothing else: no viewer wait, no part of the host's lifetime.
+	 *
+	 * @param socket The connection, taken as open
+	 */
+	registerDrawer: (socket: WebSocket) => void;
+	/**
 	 * Forgets a connection that has closed, and starts the grace period when it was
-	 * the last one.
+	 * the last viewer. A drawer's leaving starts nothing.
 	 *
 	 * @param socket The connection that went away
 	 */
 	unregister: (socket: WebSocket) => void;
-	/** The connections that are up, in the order they connected */
+	/** The viewer connections that are up, in the order they connected */
 	openSockets: () => WebSocket[];
+	/** The drawer connections that are up, in the order they connected */
+	openDrawerSockets: () => WebSocket[];
 	/** The open connections belonging to a window nobody can see */
 	openHeadlessSockets: () => WebSocket[];
-	/** How many windows are connected, visible or not */
+	/** How many viewer windows are connected, visible or not */
 	countOpenSockets: () => number;
 	/** Whether a window a person can see is connected */
 	hasVisibleViewer: () => boolean;
@@ -128,6 +183,21 @@ export type ViewerRegistry = {
 	 */
 	waitForViewer: (timeoutMs: number) => Promise<boolean>;
 	/**
+	 * Waits for a drawer to be connected. A viewer connecting does not end it.
+	 *
+	 * @param timeoutMs How long to wait (milliseconds). It returns straight away
+	 *   when one is connected already, and when the host is already closed
+	 * @returns Whether a drawer is connected
+	 */
+	waitForDrawer: (timeoutMs: number) => Promise<boolean>;
+	/**
+	 * Ends every wait for a drawer at once.
+	 *
+	 * @param isConnected What the waits are told: false from the host closing or
+	 *   a launch that will never arrive
+	 */
+	settleDrawerWaiters: (isConnected: boolean) => void;
+	/**
 	 * Ends every wait for a viewer at once, whatever it was waiting for.
 	 *
 	 * @param isConnected What the waits are told: true from a connection arriving,
@@ -137,7 +207,7 @@ export type ViewerRegistry = {
 	/** Calls off the grace period, leaving onViewersGone unsaid */
 	cancelIdleShutdown: () => void;
 	/**
-	 * Sends one frame to every open window.
+	 * Sends one frame to every open viewer; a drawer is sent none.
 	 *
 	 * @param message The frame, serialised once for all of them
 	 */
@@ -151,8 +221,8 @@ export type ViewerRegistry = {
 	 */
 	closeSockets: (targets: readonly WebSocket[]) => Promise<ViewerCloseOutcome>;
 	/**
-	 * Cuts every connection without waiting for the closing handshake, and forgets
-	 * them all. For a teardown that is already decided on
+	 * Cuts every connection, drawers included, without waiting for the closing
+	 * handshake, and forgets them all. For a teardown that is already decided on
 	 */
 	terminateAll: () => void;
 };
@@ -167,6 +237,8 @@ export const createViewerRegistry = (
 	options: ViewerRegistryOptions,
 ): ViewerRegistry => {
 	const sockets = new Set<WebSocket>();
+	/** The drawer windows' connections, which are never in `sockets` */
+	const drawerSockets = new Set<WebSocket>();
 
 	/**
 	 * The sockets belonging to a headless window. A window a person can see is the
@@ -180,19 +252,16 @@ export const createViewerRegistry = (
 	let hasEverConnected = false;
 	let idleTimer: ReturnType<typeof setTimeout> | null = null;
 
-	/** Callers of waitForViewer, each settling its own wait */
-	const viewerWaiters = new Set<(isConnected: boolean) => void>();
+	const viewerWaiters = createConnectionWaiters();
+	const drawerWaiters = createConnectionWaiters();
 
 	const openSockets = (): WebSocket[] => [...sockets].filter(isSocketOpen);
 
+	const openDrawerSockets = (): WebSocket[] =>
+		[...drawerSockets].filter(isSocketOpen);
+
 	const openHeadlessSockets = (): WebSocket[] =>
 		openSockets().filter((socket) => headlessSockets.has(socket));
-
-	const settleViewerWaiters = (isConnected: boolean): void => {
-		for (const settle of [...viewerWaiters]) {
-			settle(isConnected);
-		}
-	};
 
 	const cancelIdleShutdown = (): void => {
 		if (idleTimer !== null) {
@@ -226,15 +295,23 @@ export const createViewerRegistry = (
 			}
 			hasEverConnected = true;
 			cancelIdleShutdown();
-			settleViewerWaiters(true);
+			viewerWaiters.settle(true);
+		},
+		registerDrawer: (socket) => {
+			drawerSockets.add(socket);
+			drawerWaiters.settle(true);
 		},
 		unregister: (socket) => {
+			if (drawerSockets.delete(socket)) {
+				return;
+			}
 			sockets.delete(socket);
 			if (sockets.size === 0) {
 				scheduleIdleShutdown();
 			}
 		},
 		openSockets,
+		openDrawerSockets,
 		openHeadlessSockets,
 		countOpenSockets: () => openSockets().length,
 		hasVisibleViewer: () =>
@@ -247,19 +324,19 @@ export const createViewerRegistry = (
 			if (options.isHostClosed()) {
 				return false;
 			}
-			return await new Promise<boolean>((resolve) => {
-				const settle = (isConnected: boolean): void => {
-					clearTimeout(timer);
-					viewerWaiters.delete(settle);
-					resolve(isConnected);
-				};
-				const timer = setTimeout(() => {
-					settle(false);
-				}, timeoutMs);
-				viewerWaiters.add(settle);
-			});
+			return await viewerWaiters.wait(timeoutMs);
 		},
-		settleViewerWaiters,
+		settleViewerWaiters: viewerWaiters.settle,
+		waitForDrawer: async (timeoutMs) => {
+			if (openDrawerSockets().length > 0) {
+				return true;
+			}
+			if (options.isHostClosed()) {
+				return false;
+			}
+			return await drawerWaiters.wait(timeoutMs);
+		},
+		settleDrawerWaiters: drawerWaiters.settle,
 		cancelIdleShutdown,
 		broadcast: (message) => {
 			const frame = JSON.stringify(message);
@@ -287,10 +364,11 @@ export const createViewerRegistry = (
 			};
 		},
 		terminateAll: () => {
-			for (const socket of sockets) {
+			for (const socket of [...sockets, ...drawerSockets]) {
 				socket.terminate();
 			}
 			sockets.clear();
+			drawerSockets.clear();
 		},
 	};
 };

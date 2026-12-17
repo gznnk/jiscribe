@@ -1,7 +1,7 @@
 import type { CanvasDoc } from "@jiscribe/canvas";
 import { describe, expect, it } from "vitest";
 
-import type { CanvasMergeConflict } from "../viewer/mergeCanvasDocs";
+import type { CanvasMergeConflict } from "../shared/canvasMergeConflict";
 import {
 	formatMergeConflictMessage,
 	MERGE_CONFLICT_MESSAGE_PREFIX,

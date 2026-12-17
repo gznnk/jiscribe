@@ -1,4 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import type { CanvasDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import type { Viewport } from "../../../rendering/Viewport";
@@ -7,9 +7,9 @@ import { createTestState } from "./support/createTestState";
 import { applyActions, runCommands } from "./support/dispatch";
 import { rectDoc, twoRectsDoc } from "./support/fixtures";
 import { createTestSnapshot } from "../../__tests__/support/createTestSnapshot";
+import { createDocSnapshotFromState } from "../../history/resolveDocSnapshot";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
-import { calcObjectBoundingBox } from "../../utils/calcObjectBoundingBox";
-import { createDocSnapshotFromState } from "../../utils/resolveDocSnapshot";
+import { calcObjectBoundingBox } from "../../utils/extent/calcObjectBoundingBox";
 
 /**
  * Undo, redo and revert pan the camera to what they changed when it is off

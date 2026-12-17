@@ -60,6 +60,32 @@ describe("connect", () => {
 		expectValid(doc);
 	});
 
+	// The canvas saves no waypoints as no key and rounds the rest (PolyMapper), so a
+	// person's save that leaves the connector alone writes it back unchanged.
+	it("writes no points key for an engine-routed connector, and rounds the waypoints given", () => {
+		const doc = twoRects();
+
+		docOps.connect(doc, { sourceId: "rect-1", targetId: "rect-2" });
+		docOps.connect(doc, {
+			sourceId: "rect-1",
+			targetId: "rect-2",
+			points: [],
+		});
+		docOps.connect(doc, {
+			sourceId: "rect-1",
+			targetId: "rect-2",
+			routing: "orthogonal",
+			points: [{ x: 150.123456, y: 50.000049 }],
+		});
+
+		expect("points" in readObject(doc, "connector-1")).toBe(false);
+		expect("points" in readObject(doc, "connector-2")).toBe(false);
+		expect(readObject(doc, "connector-3").points).toEqual([
+			{ x: 150.1235, y: 50 },
+		]);
+		expectValid(doc);
+	});
+
 	it("refuses an arrowScale outside 0.2..4 before writing anything", () => {
 		const doc = twoRects();
 		const before = JSON.stringify(doc);
@@ -704,8 +730,16 @@ describe("updateConnector", () => {
 		});
 		expectValid(doc);
 
+		docOps.updateConnector(doc, "connector-1", {
+			points: [{ x: 150.123456, y: 200.000049 }],
+		});
+		expect(readObject(doc, "connector-1").points).toEqual([
+			{ x: 150.1235, y: 200 },
+		]);
+
+		// No waypoints is spelled as no key, as the canvas saves it (PolyMapper).
 		docOps.updateConnector(doc, "connector-1", { points: [] });
-		expect(readObject(doc, "connector-1").points).toEqual([]);
+		expect("points" in readObject(doc, "connector-1")).toBe(false);
 	});
 
 	it("re-derives the routing only for a connector that never stored one", () => {

@@ -1,6 +1,5 @@
-import type { ExtraConnectPoint } from "@jiscribe/doc/model/objects/connector/ExtraConnectPoint";
-import type { AnchorSpec } from "@jiscribe/doc/model/objects/types/EndpointRef";
-import { calcEndpointDirection } from "@jiscribe/doc/rules/connector/calcEndpointDirection";
+import type { ExtraConnectPoint, AnchorSpec } from "@jiscribe/doc";
+import { calcEndpointDirection } from "@jiscribe/doc";
 import {
 	calcFrameBoxFeatures,
 	isTransformedFrame,

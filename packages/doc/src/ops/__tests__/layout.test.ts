@@ -1,10 +1,6 @@
 import type { Rect } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
-import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
-import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
-import { createDocOps } from "../createDocOps";
-import { DocOperationError } from "../errors";
 import {
 	docOps,
 	emptyDoc,
@@ -21,7 +17,11 @@ import {
 	slantedDefinition,
 	tippedDefinition,
 } from "./support/pluginFixtures";
+import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
+import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
 import { calcLabelTextRegion } from "../../rules/text/label/calcLabelTextRegion";
+import { createDocOps } from "../createDocOps";
+import { DocOperationError } from "../errors";
 
 describe("layoutObjects", () => {
 	/** Three boxes scattered out of order, joined a → b → c with ends on arbitrary points. */
@@ -72,9 +72,42 @@ describe("layoutObjects", () => {
 				owner: { id: "rect-2" },
 				anchor: { kind: "edge", side: "top", t: 0.5 },
 			},
-			points: [],
 		});
+		expect("points" in readObject(doc, "rect-1")).toBe(false);
 		expect(readObject(doc, "connector-1").routing).toBeUndefined();
+	});
+
+	it("keeps a rounded connector's corners rounded on the right-angled route", () => {
+		const doc = scatteredChain();
+		docOps.updateConnectors(doc, [
+			{ id: "connector-1", routing: "straightRounded" },
+		]);
+
+		docOps.layoutObjects(doc, undefined);
+
+		expect(readObject(doc, "connector-1").routing).toBe("orthogonalRounded");
+	});
+
+	it("keeps a curved connector curved, emptying its vertices and leaving its label", () => {
+		const doc = scatteredChain();
+		docOps.updateConnectors(doc, [
+			{ id: "connector-1", routing: "curved", points: [{ x: 999, y: 999 }] },
+		]);
+		readObject(doc, "connector-1").label = {
+			text: "go",
+			position: 0.2,
+			offset: 12,
+		};
+
+		docOps.layoutObjects(doc, undefined);
+
+		expect(readObject(doc, "connector-1")).toMatchObject({
+			source: { anchor: { kind: "edge", side: "bottom", t: 0.5 } },
+			target: { anchor: { kind: "edge", side: "top", t: 0.5 } },
+			routing: "curved",
+			label: { text: "go", position: 0.2, offset: 12 },
+		});
+		expect("points" in readObject(doc, "connector-1")).toBe(false);
 	});
 
 	it("lays out left to right when asked", () => {
@@ -471,8 +504,28 @@ describe("layoutObjects with container shapes and declared connect points", () =
 			side: "bottom",
 		});
 		expect(redrawn.target.anchor.t).not.toBe(0.5);
-		expect(redrawn.points).toEqual([]);
+		expect("points" in redrawn).toBe(false);
 	});
+
+	it.each([
+		["straight", undefined],
+		["straightRounded", "orthogonalRounded"],
+		["curved", "curved"],
+	] as const)(
+		"redraws a %s connector on a container shape with routing %s",
+		(srcRouting, expected) => {
+			const doc = regionDoc();
+			regionDocOps.connect(doc, {
+				sourceId: "region-1",
+				targetId: "rect-3",
+				routing: srcRouting,
+			});
+
+			regionDocOps.layoutObjects(doc, undefined, { rankSpacing: 60 });
+
+			expect(readObject(doc, "connector-3").routing).toBe(expected);
+		},
+	);
 
 	it("keeps a declared connect point on a connector into a container shape", () => {
 		const doc = emptyDoc();
@@ -507,8 +560,8 @@ describe("layoutObjects with container shapes and declared connect points", () =
 		expect(readObject(doc, "connector-2")).toMatchObject({
 			source: { anchor: { kind: "connectPoint", id: "col:2:left" } },
 			target: { anchor: { kind: "edge" } },
-			points: [],
 		});
+		expect("points" in readObject(doc, "connector-2")).toBe(false);
 	});
 
 	it("moves a container whose geometry is not a rect's without resizing it", () => {
@@ -616,8 +669,8 @@ describe("layoutObjects with container shapes and declared connect points", () =
 		expect(readObject(doc, "connector-1")).toMatchObject({
 			source: { anchor: { kind: "connectPoint", id: "col:1:right" } },
 			target: { anchor: { kind: "edge", side: "left" } },
-			points: [],
 		});
+		expect("points" in readObject(doc, "connector-1")).toBe(false);
 	});
 
 	it("reroutes a self loop without touching its ends", () => {
@@ -644,8 +697,59 @@ describe("layoutObjects with container shapes and declared connect points", () =
 		expect(readObject(doc, "connector-2")).toMatchObject({
 			source: { anchor: { kind: "connectPoint", id: "rightCenter" } },
 			target: { anchor: { kind: "connectPoint", id: "bottomCenter" } },
-			points: [],
 		});
+		expect("points" in readObject(doc, "connector-2")).toBe(false);
+		expect(readObject(doc, "connector-2").routing).toBeUndefined();
+	});
+
+	it("keeps a curved self loop curved when it is rerouted", () => {
+		const doc = emptyDoc();
+		regionDocOps.addObject(doc, "rect", { x: 0, y: 0, width: 100, height: 50 });
+		regionDocOps.addObject(doc, "rect", {
+			x: 300,
+			y: 300,
+			width: 100,
+			height: 50,
+		});
+		regionDocOps.connect(doc, { sourceId: "rect-1", targetId: "rect-2" });
+		regionDocOps.connect(doc, {
+			sourceId: "rect-2",
+			targetId: "rect-2",
+			sourceAnchor: "rightCenter",
+			targetAnchor: "bottomCenter",
+			points: [{ x: 500, y: 500 }],
+			routing: "curved",
+		});
+
+		regionDocOps.layoutObjects(doc, undefined);
+
+		expect("points" in readObject(doc, "connector-2")).toBe(false);
+		expect(readObject(doc, "connector-2").routing).toBe("curved");
+	});
+
+	it("keeps a rounded self loop rounded when it is rerouted", () => {
+		const doc = emptyDoc();
+		regionDocOps.addObject(doc, "rect", { x: 0, y: 0, width: 100, height: 50 });
+		regionDocOps.addObject(doc, "rect", {
+			x: 300,
+			y: 300,
+			width: 100,
+			height: 50,
+		});
+		regionDocOps.connect(doc, { sourceId: "rect-1", targetId: "rect-2" });
+		regionDocOps.connect(doc, {
+			sourceId: "rect-2",
+			targetId: "rect-2",
+			sourceAnchor: "rightCenter",
+			targetAnchor: "bottomCenter",
+			points: [{ x: 500, y: 500 }],
+			routing: "orthogonalRounded",
+		});
+
+		regionDocOps.layoutObjects(doc, undefined);
+
+		expect("points" in readObject(doc, "connector-2")).toBe(false);
+		expect(readObject(doc, "connector-2").routing).toBe("orthogonalRounded");
 	});
 
 	it("counts an object named together with its group once", () => {
@@ -823,7 +927,7 @@ describe("layoutObjects on shapes whose outline is not their box", () => {
 			drawnY(doc, target, { y: -30, height: 80 }),
 			6,
 		);
-		expect(readObject(doc, "connector-1").points).toEqual([]);
+		expect("points" in readObject(doc, "connector-1")).toBe(false);
 	});
 
 	it("centres a side's only end on a rotated cut-top shape's body, as on an unturned one", () => {
@@ -865,7 +969,7 @@ describe("layoutObjects on shapes whose outline is not their box", () => {
 			drawnY(doc, target, { y: -50, height: 100 }),
 			6,
 		);
-		expect(readObject(doc, "connector-1").points).toEqual([]);
+		expect("points" in readObject(doc, "connector-1")).toBe(false);
 	});
 
 	it("finds a free spot for a line from a container shape on the box, clear of a stored end", () => {
@@ -1004,6 +1108,24 @@ describe("layoutObjects on shapes hanging a caption below their box", () => {
 		const again = captionDocOps.layoutObjects(doc, undefined);
 		expect(again.restackedConnectorIds).toEqual([]);
 		expect(doc).toEqual(laidOut);
+	});
+
+	it("does not restack a curved connector, whose route through the caption is not drawn", () => {
+		const doc = emptyDoc();
+		addCaptioned(doc, "Load balancer");
+		addCaptioned(doc, "Server");
+		captionDocOps.connect(doc, {
+			sourceId: "captioned-1",
+			targetId: "captioned-2",
+			routing: "curved",
+		});
+
+		const result = captionDocOps.layoutObjects(doc, undefined);
+
+		expect(result.restackedConnectorIds).toEqual([]);
+		expect(rootIds(doc)).toEqual(["captioned-1", "captioned-2", "connector-1"]);
+		expect("points" in readObject(doc, "connector-1")).toBe(false);
+		expect(readObject(doc, "connector-1").routing).toBe("curved");
 	});
 
 	it("reads the edges in the shapes' order, so restacking leaves a second run nothing to change", () => {

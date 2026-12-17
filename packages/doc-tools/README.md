@@ -3,8 +3,7 @@
 Checking, measuring and diagnosing `.jis` documents from Node, reading and
 writing them (`./file`), the editing tool set over the shipped shapes
 (`./canvas-tools`) and the drawing guides (`./guides`). React- and DOM-free:
-the document layer is reached through `@jiscribe/doc` and
-`@jiscribe/doc/unstable`, and the tool set through `@jiscribe/ai-tools`, so this
+the document layer is reached through `@jiscribe/doc`, and the tool set through `@jiscribe/ai-tools`, so this
 runs in a CI job, an MCP server or a CLI without a browser anywhere.
 
 `@jiscribe/cli` is the command-line mouth on it (`jiscribe validate` /
@@ -27,8 +26,12 @@ the answers an AI gets and the answers CI gets cannot drift.
 Reading and writing `.jis` files. The root has no file reading or writing layer;
 this entry is where it lives.
 
-- `toCanvasFilePath(path)` — the one gate every path goes through: absolute, a
-  canvas extension (`CANVAS_FILE_EXTENSIONS`), resolved through its links.
+- `toCanvasFilePath(path)` — the gate every canvas file's path goes through
+  (`toCanvasImagePath` below is the image's): absolute, a canvas extension
+  (`CANVAS_FILE_EXTENSIONS`), resolved through its links.
+- `hasCanvasFileExtension(path)` — the name test that gate refuses a path by: a
+  canvas extension with something before it, case ignored. The image's is
+  `isCanvasImageName` below.
 - `loadCanvasFile(path)` / `readCanvasFileText(path)` — the file parsed with the
   same parser `validateDoc` runs, or its raw text for diagnosing a broken one.
 - `saveCanvasFile(path, doc, { validatorName, loaded, isNewFile })` — written back
@@ -47,10 +50,46 @@ this entry is where it lives.
   layer uses.
 - `diagnoseImageSources(doc, canvasFilePath)` — whether every `image` names a file
   a host can draw: a `src` relative to the `.jis`'s own directory, an image
-  extension, a regular file there. Each failure is an error, the canvas drawing a
+  extension, a regular file there whose first bytes open as an image Chromium
+  draws under that extension. Each failure is an error, the canvas drawing a
   placeholder box in its place; a link leading out of the directory is a warning,
   the MCP viewer alone refusing it. `diagnoseDoc` reads no file, so this is the
   half of `jiscribe diagnose` and `diagnose_canvas` that does.
+
+- `toCanvasImagePath(path)` / `loadCanvasImageFile(path)` /
+  `readCanvasImageFileText(path)` /
+  `saveCanvasImageFile(path, doc, { validatorName, loaded, isNewFile, drawImage })`
+  — the same four for an image carrying its diagram (`.jis.png` / `.jis.svg`):
+  the document is read out of the embedding (as text, unparsed, for diagnosing
+  a broken one), and written back by replacing the whole image with what
+  `drawImage(doc, format)` draws, refused unless that image carries exactly the
+  document. The layer draws nothing itself; the caller brings the browser.
+- `writeCanvasImageFile(path, doc, drawImage)` — the same drawing and one write,
+  for a document read from another file: no findings check, and whatever is at
+  the path is replaced. jiscribe-mcp's `export_image` writes a `.jis.png` /
+  `.jis.svg` through it.
+- `RENDER_DEFAULT_SCALE` / `RENDER_CONTENT_MARGIN` /
+  `resolveRenderContentMargin(doc)` / `resolveRenderBackground(doc, background)`
+  — how a document is drawn as an image when nothing else is asked for, shared
+  by `jiscribe render` and jiscribe-mcp's redraw of an image so the two draw
+  alike: the scale, the margin around the content (none from here when the
+  document sets `view.padding`), and the background painted (the colour asked
+  for, else the document's own, else white; `"transparent"` paints none).
+- `imageFormatOfPath(path)` / `readCanvasImageSource(image, format)` /
+  `embedCanvasImageSource(image, format, doc)` /
+  `embedCanvasImageSourceText(image, format, text)` — the embedding itself, on
+  bytes: which of the two formats a name says, the embedded text or null, and an
+  image with its document (or a text as given) replaced.
+- `readCanvasImageDocText(image, format)` — the embedded text trimmed with one
+  line break after it, or null: the form a host compares an image's document
+  in, which a PNG and an SVG give alike (the SVG's embedding reads back trimmed).
+  jiscribe-mcp's viewer mirrors an image on display as this text.
+- `isCanvasImageName(path)` / `CANVAS_IMAGE_EXTENSIONS` — whether a path is named
+  as an image carrying its diagram (`.jis.png` / `.jis.svg`, case ignored), and
+  those two extensions. The name alone, the file never
+  opened: `jiscribe render` and jiscribe-mcp's `export_image` embed the
+  document in an output named so, and `export_image` refuses to write a plain
+  picture over one.
 
 Every refusal is a `CanvasFileError` whose message can be shown as it is.
 
@@ -62,6 +101,16 @@ through, built once from `standardDocPlugins` / `standardAiToolPlugins`.
 jiscribe-mcp and the CLI's `jiscribe op` take theirs from here, so a tool is
 declared and applied the same way in both. Importing it offers the Node text
 measurement, which the doc-ops need for a shape that leaves its height out.
+
+### Drawing a document to photograph: `@jiscribe/doc-tools/render-settle`
+
+The one browser-side entry, imported by the two pages that draw a document into
+an image: the CLI's render harness and jiscribe-mcp's drawer. It imports
+nothing, so a browser bundle and the CLI's Node side can both take it.
+`mountSettledDoc(mountDoc, scope)` mounts the document twice, waiting each
+mount out for its fonts and for the images under `scope`, and hands back the
+second mount with how many images were still loading when
+`IMAGE_SETTLE_DEADLINE_MS` ran out; those are drawn as placeholders.
 
 ### Drawing guides: `@jiscribe/doc-tools/guides`
 

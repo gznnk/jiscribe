@@ -1,20 +1,17 @@
-import { supportsAutoHeight } from "@jiscribe/doc";
-import { builtinObjectDocDefinitions } from "@jiscribe/doc/definitions/builtin/builtinObjectDocDefinitions";
-import { calcEllipseTextRegion } from "@jiscribe/doc/definitions/builtin/ellipse/calcEllipseTextRegion";
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
-import type { TextSlotStyle } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import { BODY_TEXT_SLOT_ID } from "@jiscribe/doc/model/objects/types/text/TextSlot";
-import type { TextType } from "@jiscribe/doc/model/objects/types/text/TextType";
 import {
+	supportsAutoHeight,
+	builtinObjectDocDefinitions,
+	calcEllipseTextRegion,
+	BODY_TEXT_SLOT_ID,
 	hasRootTextField,
 	isCaptionText,
-} from "@jiscribe/doc/model/objects/types/text/TextType";
-import { collectStyleKeys } from "@jiscribe/doc/rules/style/collectStyleKeys";
-import { resolveAutoHeightPaddingEm } from "@jiscribe/doc/rules/text/block/autoHeightComfortPadding";
-import {
+	textStyleKeysOf,
+	collectStyleKeys,
+	resolveAutoHeightPaddingEm,
 	calcLabelTextRegion,
 	calcLabelTextVisualBounds,
-} from "@jiscribe/doc/rules/text/label/calcLabelTextRegion";
+} from "@jiscribe/doc";
+import type { ObjectType, TextSlotStyle, TextType } from "@jiscribe/doc";
 import type { Dimensions } from "@jiscribe/geometry";
 
 import type { CanvasRegistries } from "./CanvasRegistries";
@@ -104,12 +101,13 @@ import {
 	rotateByGroup as textRotateByGroup,
 	transformByGroup as textTransformByGroup,
 } from "../behaviors/primitives/TextController";
-import { createConnectorLabelTextSlotPartKind } from "../selection/partKinds/connectorLabelTextSlotPartKind";
+import { createConnectorLabelTextSlotPartKind } from "../parts/kinds/connectorLabelTextSlotPartKind";
 import {
 	createTextSlotPartKindDefinition,
 	placeTextSlotRegions,
-} from "../selection/partKinds/textSlotPartKind";
-import { createVertexPartKindDefinition } from "../selection/partKinds/vertexPartKind";
+} from "../parts/kinds/textSlotPartKind";
+import { createVertexPartKindDefinition } from "../parts/kinds/vertexPartKind";
+import { hasSelectedConnectorLabelToStyle } from "../selection/readers/hasSelectedConnectorLabelToStyle";
 import { connectorVerticesSettleStep } from "../settle/steps/connectorVerticesSettleStep";
 import { groupFrameSettleStep } from "../settle/steps/groupFrameSettleStep";
 import { groupStructureSettleStep } from "../settle/steps/groupStructureSettleStep";
@@ -140,7 +138,6 @@ import { PolygonStencils } from "../ui/objects/primitives/PolygonStencils";
 import { PolylineStencils } from "../ui/objects/primitives/PolylineStencils";
 import { RectStencils } from "../ui/objects/primitives/RectStencils";
 import { TextStencils } from "../ui/objects/primitives/TextStencils";
-import { hasSelectedConnectorLabelToStyle } from "../utils/hasSelectedConnectorLabelToStyle";
 
 /**
  * The handles a label text puts on its transform frame: none that resize it. Its
@@ -159,6 +156,15 @@ const TEXT_LABEL_TRANSFORM_HANDLES: ObjectTransformHandles = { resize: false };
  */
 const TEXT_BLOCK_TRANSFORM_HANDLES: ObjectTransformHandles = {
 	resize: "width",
+};
+
+/**
+ * The handles a polygon or polyline puts on its frame: the rotation knob alone.
+ * Its vertex handles reshape it, and the knob turns the vertices, so a resize
+ * handle would only sit on top of them.
+ */
+const POLY_TRANSFORM_HANDLES: ObjectTransformHandles = {
+	resize: false,
 };
 
 /**
@@ -245,6 +251,7 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		// A closed outline needs three corners; the third-to-last vertex is where
 		// deletion stops.
 		partKinds: [createVertexPartKindDefinition<PolygonState>(3)],
+		transformHandles: POLY_TRANSFORM_HANDLES,
 		stencils: PolygonStencils,
 	}),
 
@@ -256,6 +263,7 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		behavior: createPolyBehavior<PolylineState>(),
 		// An open line needs the two ends it runs between.
 		partKinds: [createVertexPartKindDefinition<PolylineState>(2)],
+		transformHandles: POLY_TRANSFORM_HANDLES,
 		stencils: PolylineStencils,
 	}),
 
@@ -283,8 +291,6 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 				id: "arrowHead",
 				items: [{ type: "arrowHead" }],
 			},
-			// Self-loops are orthogonal-only, so RoutingMenu renders null.
-			// The resulting empty section is collapsed via ObjectMenuSection's `:empty`.
 			{
 				id: "routing",
 				items: [
@@ -324,16 +330,22 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 					},
 				],
 			},
-			// The label's text: the horizontal alignment alone, a `"pathLabel"`
-			// text taking no `verticalAlign` (textStyleKeysOf). Offered only while
-			// there is a label to style: one holding text, or one open for editing.
+			// The label's text, its alignment rows following the fields its
+			// `features.text` accepts as a shape's default menu does
+			// (createDefaultMenu). Offered only while there is a label to style:
+			// one holding text, or one open for editing.
 			{
 				id: "text",
 				isShown: hasSelectedConnectorLabelToStyle,
 				items: [
 					{ type: "font" },
 					{ type: "textFormat" },
-					{ type: "textAlignment", vertical: false },
+					{
+						type: "textAlignment",
+						vertical: textStyleKeysOf(
+							builtinObjectDocDefinitions.connector.features.text,
+						).includes("verticalAlign"),
+					},
 				],
 			},
 		],

@@ -3,13 +3,13 @@ import type {
 	ObjectPartKindDefinition,
 	ObjectTypeDefinition,
 	SelectionControlDefinition,
-} from "@jiscribe/canvas";
+	DeclaredStyleTable,
+} from "@jiscribe/canvas-sdk";
 import {
 	createDefaultPropertyPanel,
 	createFrameBehavior,
 	createTextSlotPartKindDefinition,
 } from "@jiscribe/canvas-sdk";
-import type { DeclaredStyleTable } from "@jiscribe/canvas-sdk";
 
 import { copyTableCells } from "./clipboard/copyTableCells";
 import { pasteTableCells } from "./clipboard/pasteTableCells";

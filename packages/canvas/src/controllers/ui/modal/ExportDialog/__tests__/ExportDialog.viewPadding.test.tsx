@@ -1,17 +1,17 @@
 // @vitest-environment jsdom
 
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import type { CanvasDoc } from "@jiscribe/doc";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { canvasToState } from "../../../../../states/canvas/CanvasMapper";
 import { toExportOptions } from "../../../../hooks/useExportDialog";
-import { createTestRegistries } from "../../../../registries/createCanvasRegistries";
 import {
 	EXPORT_FIT_PADDING,
 	resolveExportOptions,
-} from "../../../../utils/resolveExportOptions";
+} from "../../../../hooks/utils/resolveExportOptions";
+import { createTestRegistries } from "../../../../registries/createCanvasRegistries";
 import { ExportDialog } from "../ExportDialog";
 import type { ExportSubmitValues } from "../ExportDialog";
 

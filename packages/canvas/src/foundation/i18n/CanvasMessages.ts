@@ -13,6 +13,8 @@ export const defaultCanvasMessages: CanvasMessages = {
 	toolbarStencilLibrary: "Shape library",
 	toolbarPropertyPanel: "Properties",
 	toolbarSidebars: "Sidebars",
+	toolbarPreview: "Preview",
+	previewExit: "Exit preview",
 
 	stencilBarOtherShapes: "Other shapes",
 
@@ -58,6 +60,8 @@ export const defaultCanvasMessages: CanvasMessages = {
 	propertyPanelViewOpenFitAll: "All",
 	propertyPanelViewOpenFitAllTitle: "Fit all",
 	propertyPanelViewScrollContent: "Limit scrolling to the content",
+	propertyPanelAlign: "Align",
+	propertyPanelDistribute: "Distribute",
 	propertyPanelAutoLayout: "Shapes and lines",
 	propertyPanelAutoLayoutTitle: "Rearranges the shapes and redraws the lines",
 	propertyPanelAutoLayoutTopToBottom: "Downward",
@@ -160,7 +164,10 @@ export const defaultCanvasMessages: CanvasMessages = {
 	menuFitWidthToText: "Fit Width to Text",
 	menuConnectorRouting: "Connector Routing",
 	menuRoutingOrthogonal: "Orthogonal",
+	menuRoutingOrthogonalRounded: "Orthogonal, rounded",
 	menuRoutingStraight: "Straight",
+	menuRoutingStraightRounded: "Straight, rounded",
+	menuRoutingCurved: "Curved",
 	menuStartArrow: "Start Arrow",
 	menuEndArrow: "End Arrow",
 	menuSwapArrows: "Swap arrows",

@@ -1,16 +1,15 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { TextMeasurement } from "@jiscribe/doc/rules/text/measure/TextMeasurement";
+import type { CanvasDoc, TextMeasurement } from "@jiscribe/doc";
 import {
 	advanceTextMeasurementGeneration,
 	offerTextMeasurement,
 	resetTextMeasurementForTests,
-} from "@jiscribe/doc/rules/text/measure/textMeasurementSlot";
+} from "@jiscribe/doc";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { CanvasControllerState } from "../../../controllers/CanvasTypes";
+import { resolveDocSnapshot } from "../../../controllers/history/resolveDocSnapshot";
 import { createInitialControllerState } from "../../../controllers/reducer/createInitialControllerState";
 import { createTestRegistries } from "../../../controllers/registries/createCanvasRegistries";
-import { resolveDocSnapshot } from "../../../controllers/utils/resolveDocSnapshot";
 import type { ObjectState } from "../../objects/base/ObjectState";
 import type { GroupState } from "../../objects/primitives/group/GroupState";
 import { canvasToStateReusing } from "../CanvasMapper";

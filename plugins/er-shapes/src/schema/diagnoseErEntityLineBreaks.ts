@@ -1,5 +1,8 @@
-import { richTextToPlain } from "@jiscribe/doc";
-import type { ObjectDocOverflowDiagnoser, TextSlotStyle } from "@jiscribe/doc";
+import { richTextToPlain } from "@jiscribe/canvas-sdk/doc";
+import type {
+	ObjectDocOverflowDiagnoser,
+	TextSlotStyle,
+} from "@jiscribe/canvas-sdk/doc";
 
 import { erEntityColumnTextSlotId } from "./erEntityColumnIds";
 import {

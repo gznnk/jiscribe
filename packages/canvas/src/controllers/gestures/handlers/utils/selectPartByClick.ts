@@ -2,7 +2,7 @@ import type { ObjectPartKindRegistry } from "../../../../rendering/objects/regis
 import { parsePartAddress } from "../../../../rendering/objects/utils/partAddress";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
-import { closeStencilPopups } from "../../../utils/closeStencilPopups";
+import { closeStencilPopups } from "../../../utils/uiState/closeStencilPopups";
 
 /**
  * Moves the part selection to where a click landed inside one object: the single

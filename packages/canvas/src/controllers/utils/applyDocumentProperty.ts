@@ -1,12 +1,5 @@
-import type {
-	ViewDoc,
-	ViewPaddingDoc,
-} from "@jiscribe/doc/model/canvas/ViewDoc";
-import {
-	mergeViewDoc,
-	type ViewParams,
-} from "@jiscribe/doc/rules/view/mergeViewDoc";
-import { resolveViewPadding } from "@jiscribe/doc/rules/view/resolveViewPadding";
+import type { ViewDoc, ViewPaddingDoc, ViewParams } from "@jiscribe/doc";
+import { mergeViewDoc, resolveViewPadding } from "@jiscribe/doc";
 
 import { applyMetaField } from "./applyMetaField";
 import type { CanvasControllerState } from "../CanvasTypes";

@@ -1,6 +1,5 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
-import { calcTextObjectFrameSize } from "@jiscribe/doc/rules/text/object/calcTextObjectFrameSize";
+import type { CanvasDoc } from "@jiscribe/doc";
+import { PRECISION, calcTextObjectFrameSize } from "@jiscribe/doc";
 import { roundToDecimal } from "@jiscribe/geometry";
 import { describe, expect, it, vi } from "vitest";
 

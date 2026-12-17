@@ -1,4 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import type { CanvasDoc } from "@jiscribe/doc";
 import type { Point, TransformedFrame } from "@jiscribe/geometry";
 import { calcFrameKeyPoints } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";

@@ -1,8 +1,9 @@
-import { builtinObjectDocDefinitions } from "@jiscribe/doc/definitions/builtin/builtinObjectDocDefinitions";
-import { createFrameObjectFactory } from "@jiscribe/doc/definitions/factories/createFrameObjectFactory";
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
-import { createDocOps } from "@jiscribe/doc/ops";
+import {
+	builtinObjectDocDefinitions,
+	createFrameObjectFactory,
+	createDocOps,
+} from "@jiscribe/doc";
+import type { CanvasDoc, ObjectDoc } from "@jiscribe/doc";
 import type { TransformedFrame } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 

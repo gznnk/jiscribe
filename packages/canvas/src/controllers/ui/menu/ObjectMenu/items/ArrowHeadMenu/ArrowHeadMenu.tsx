@@ -1,5 +1,4 @@
-﻿import { ArrowTypes } from "@jiscribe/doc/model/objects/types/ArrowType";
-import { SHAPE_STYLE_FALLBACK } from "@jiscribe/doc/rules/style/shapeStyleFallback";
+﻿import { ArrowTypes, SHAPE_STYLE_FALLBACK } from "@jiscribe/doc";
 import { memo, useRef } from "react";
 
 import { ArrowHeadIconPreview } from "./ArrowHeadIconPreview";

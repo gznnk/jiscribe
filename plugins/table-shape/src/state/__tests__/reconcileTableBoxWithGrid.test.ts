@@ -1,4 +1,4 @@
-import type { ResizedAxes } from "@jiscribe/canvas";
+import type { ResizedAxes } from "@jiscribe/canvas-sdk";
 import {
 	advanceTextMeasurementGeneration,
 	createEstimateTextMeasurement,

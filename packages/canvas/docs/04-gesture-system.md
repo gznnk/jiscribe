@@ -17,7 +17,10 @@ whole page, and a trackpad pinch arrives as the same event.
 
 The kinds of gesture are defined by `GestureType` (`controllers/gestures/recognizer/GestureRecognizerTypes.ts`).
 Besides press, drag start / move / end and click / doubleClick, there are wheel, pinch, longPress,
-inertial scrolling, and more.
+pressCancel, inertial scrolling, hover, and more. A press the recognizer took (`pressed`) is ended by
+exactly one of `click` / `doubleClick` / `dragEnd` / `longPress` / `pressCancel`; `pressCancel` ends,
+without a release, one that had not confirmed a drag (its pointer was cancelled, or a second touch turned
+it into a pinch). The one exception is a press `cancelPendingGesture` drops, which fires nothing.
 
 A `Gesture` carries both SVG and client coordinates (`start` / `last` / `delta`), modifier keys
 (`mods`), the hovered elements (`getHovered()`, a lazy + memoized hit test), `targetId` / `targetKind`,
@@ -43,9 +46,20 @@ Key points:
   When consecutive frames run over budget (heavy documents), the commit goes back to React's scheduler,
   trading a frame of latency for the frame rate; a synchronous commit is probed once per probe interval and
   after an idle gap with no frame (`createAdaptiveFrameCommit`, which holds the thresholds).
+- **Hover (mouse / pen)**: A pointermove that arrives with no button held (DOM `buttons` is 0) and no
+  press or pinch under way is dropped, unless the consumer's injected `shouldEmitHover` returns true at
+  the moment it is processed; then it fires `hover`. It rides the same thinning as `drag`, so a frame's consecutive
+  moves become one `hover` at the last position. A touch move never hovers. `button` is `-1` (no
+  button), `start` and `last` are both the pointer position with a zero `delta`, and the target fields
+  (`target` / `targetId` / `targetKind` / `targetPart` / `targetAction`) come from that move's own
+  element, resolved as a pointerdown resolves its target. A hover takes no part in the release rule
+  above, nor in double-click pairing, long press or fling. `Canvas` asks for hovers only while a path is
+  being drawn (`mode.path`, below), and CanvasEventHandler takes every one wherever it lands (per-target
+  handlers reject it via `isPerTargetInteraction`), before anything else it does: a hover moves the
+  rubber band of that path and nothing else.
 - **Two-finger pinch (touch)**: A second touch pointerdown arriving before the first touch confirms a drag
-  discards the pending press and enters pinch mode; `pinch` gestures carry `zoomScale` (finger-distance
-  ratio) and `scrollDelta` (midpoint movement), coalesced to one per frame (`settleBatch`).
+  closes the pending press with `pressCancel` and enters pinch mode; `pinch` gestures carry `zoomScale`
+  (finger-distance ratio) and `scrollDelta` (midpoint movement), coalesced to one per frame (`settleBatch`).
   During a canvas pan drag the second touch closes the pan with `dragEnd` and enters the pinch; during an
   object drag or shape drawing — and for mouse/pen — an extra pointerdown is simply ignored (palm
   rejection, issue #25).
@@ -56,13 +70,17 @@ Key points:
   select the shape (or connector) they landed on before opening the menu, through
   the same `determineClickSelection` the left click uses, so the menu acts on what was
   pointed at; a target already in the selection keeps the whole selection, and the
-  background changes nothing (`selectContextMenuTarget`).
-- **Inertial scrolling**: A middle-/right-button pan released while still moving leaves a fling behind. The
+  background drops it, unless a drawing tool is armed (`selectContextMenuTarget`). The
+  menu lists the canvas's own commands over an empty selection and the selection's
+  otherwise (`ContextMenu`).
+- **Inertial scrolling**: A middle-/right-button pan (and in preview or with Space held a mouse or pen primary-button pan) released while still moving leaves a fling behind. The
   recognizer records raw pointer samples in `enqueue` (`feed` sees at most one move per frame, too coarse
   to measure a flick), estimates the release velocity over `FLING_VELOCITY_WINDOW_MS` (`calcFlingVelocity`),
   and then emits one `inertialScroll` per frame from its own RAF until the exponentially decayed speed
   falls below `FLING_STOP_SPEED`. Which drags fling is the consumer's knowledge, injected as
-  `shouldFlingFromDrag` (middle/right buttons) the way `shouldPinchFromDrag` is. A pointer coming to rest
+  `shouldFlingFromDrag` (middle/right buttons, and in preview or as a Space pan a mouse or pen
+  primary-button drag not started on a menu; `isFlingablePanDrag`) the way `shouldPinchFromDrag` is; both are given only facts the
+  press fixed (the button, the pointer type, the `targetKind`). A pointer coming to rest
   before it lifts (`FLING_RELEASE_IDLE_MS`) means "stop here", and any new pointerdown or wheel stops a
   fling in progress at once.
   However it ends, the fling closes with a single `inertialScrollEnd` (every exit routes through
@@ -82,11 +100,30 @@ Key points:
 `handleGesture` (`controllers/gestures/handlers/handleGesture.ts`) is the router.
 It converts a `Gesture` into a `CanvasEvent` (`wheel` branches into `zoom` / `scroll` depending on whether `ctrl` is held;
 `inertialScroll` always becomes `scroll`; `pinch` decomposes into `zoom` followed by `scroll`;
-`inertialScrollEnd` is consumed there as a state transition and routed nowhere)
+`inertialScrollEnd` and `pressCancel` are consumed there as state transitions and routed nowhere)
 and passes it to the target handler via `gestureHandlerRegistry`. Each handler uses `targetKind` to
 determine whether it should process the event. The registry holds exactly one handler per
 `targetKind` (`controllers/registries/initializeGestureHandlerRegistry.ts`); where a kind needs finer splitting (by `targetId`, `data-action` / `data-part`, or event type), that
 handler is a router delegating to sub-handlers inside its own folder.
+
+In preview (`previewOwner !== null`: view-only, where only panning and zooming happen), `handleGesture`
+rewrites every event whose `targetKind` is not `"menu"` into one on the background (`targetKind: "canvas"`,
+no `targetPart` / `targetAction`) before routing it. A press on a shape or a control arrives as a press on the
+background, so the per-target handlers never need to know about preview. Menus still reach their own handler
+(the one on screen in preview is the exit, `preview-exit`). `CanvasEventHandler` branches into preview right
+after its `hover` / `zoom` / `scroll` handling (`handlePanOnlyGesture`): a drag with any button pans, and nothing else
+(press, click, doubleClick, longPress) does anything — no selection, no context menu, no text-edit commit.
+Which drags count as a pan that a second touch may turn into a pinch (`isViewportPanDrag`), and which view
+scrolls the wall limits (`limitViewScroll`), follow the same rule: in preview every drag not on a menu is a pan.
+
+Space held while the canvas has focus (`isPanKeyHeld`, kept by `usePanKeyHold`) gives a mouse or pen
+primary-button press the same treatment outside preview: `handleGesture` routes it to the background and
+`CanvasEventHandler` hands it to `handlePanOnlyGesture` at the same point, ahead of an armed drawing tool and
+an open path, whose vertices stay as they are; its rubber band is hidden from the moment Space goes down
+(`SET_PAN_KEY_HELD` clears `pathPreview`, and a hover leaves it clear) until the pointer moves after Space is let go. A pan that has started stays one to its release once Space is
+let go. `isPanKeyPan` is the one place that rule is written; the router, the canvas handler, the fling
+policy (`isFlingablePanDrag`) and the wall (`limitViewScroll`) read it, and the pinch policy is untouched,
+since a touch press is never a Space pan. Space is raised only while no drag is open and no modal is up.
 
 | Handler group | Target                                                                                                              | Main files                                                                                                                                                                                       |
 | ------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -104,6 +141,9 @@ objects / keyPoints / snapCandidates, etc. at the start of the operation, and th
 measured from it; everything else that belongs to one drag rides on it too — the snap and axis-lock
 guides, whether the edge scrolls, a marquee's rectangle, a connector being pulled out, a preset dragged
 off the StencilLibrary, the bounds being drawn — so the close-out that drops `drag` ends all of it.
+`isPressHeld` spans the press around the drag: `handleGesture` raises it on `pressed` and lowers it on
+the gesture that ends the press, after the handlers have run, so a command a handler runs cannot leave
+it otherwise. The keyboard shortcuts read it ([Command System](./05-command-system.md)).
 
 One rule holds across the two axes and is kept by the handlers rather than the types: a drag on
 canvas content never runs beside an open text edit. The handlers whose gestures can change canvas
@@ -138,7 +178,10 @@ only the props it reads: `isTextEditing` from `mode`, and `selectionDragKind` fr
 connection anchors and a type's own selection controls hide while a text edit is open; the transform
 frame also hides while a selection is moved, and the connection anchors, the vertex handles and a type's
 own selection controls while it is moved or transformed; a drag of one of those controls is of another
-kind and keeps them. The ObjectMenu
+kind and keeps them. The transform layer takes two more props of its own: the angle a single polygon or polyline is framed
+at (`selectionPolyRotation`, kept in the state while it stays selected; the shape stores no angle, its
+vertices turning instead), and whether a vertex is dragged, which hides that shape's rotation knob since
+its frame encloses its vertices (its curves, where they bend; `readPolyFrame`) and moves with them. The ObjectMenu
 hides for any kind of drag, except while one of its dropdowns is open (`objectMenuOpenId !== null`), so
 its sliders stay usable mid-drag (`controllers/ui/menu/ObjectMenu/hooks/useObjectMenuPosition.ts`).
 
@@ -151,6 +194,93 @@ Being two states, they hand over with a gap of a frame or more where neither is
 set — as do a fling and the pan that interrupts it — so the menu's own condition is run through
 `useLingeringFlag`: it hides at once and only comes back once the view has been still for
 `REAPPEAR_DELAY_MS`, which is what keeps those handovers from flashing it.
+
+The keyPoints and snap candidates a `dragStart` freezes into `drag.startSnapshot` come from
+`resolveSnapCandidates` (`gestures/handlers/utils/snap/`), which carries them over from one call to the
+next in `dragStartCaches` (what it reuses is on its JSDoc). It asks nothing of a drag, so a gesture that
+snaps without opening one can take its candidates from it too, writing the caches it hands back to
+`dragStartCaches` the same way.
+
+`mode.path` (`DrawPath`) and `pathPreview` (`PathPreview`) are the state for placing a polyline's or
+polygon's vertices one click at a time. The vertices placed, and the snap candidates taken once when the
+first one was placed, go on `mode`, and change only when a vertex is added or removed. The end of the
+rubber band, its snap and axis-lock guides, and whether a press there would close the path change on
+every pointer move, so they go in a transient field of their own: on `mode`, they would make whatever keys
+on the reference of `state.mode` — the property panel's latch (`usePropertyPanelState`), the text-edit
+session (`useTextEditSession`), `TextEditorLayer` — recompute every frame. `pathPreview` is read only while
+`mode.path` is present, and every writer that replaces `mode` sets it back to `null` together with it.
+
+With a tool armed, a left click on the background opens a path when the type draws vertex by vertex
+(`supportsPathDrawing`), and disarms the tool otherwise; a drag with no path open still draws the shape
+from its bounds. Once a path is open, `CanvasEventHandler` hands every left-button event on the background
+and every hover to `handlePathDrawGesture` (`canvas/utils/`, whose JSDoc lists what each event does): a
+click or a drag's release places a vertex, a double click or a press on the first vertex finishes the path,
+and a hover or a mouse drag moves the rubber band. Where a vertex lands — on the first vertex, or locked by
+Shift to an axis through the last one and snapped — is resolved by one function for the rubber band and
+the press alike. A pan (a Space pan included), a wheel scroll, a zoom and a pinch leave the path as it is and set `pathPreview`
+back to `null`, which the next pointer move fills again. Finishing is `finishPathDraw`
+(`controllers/utils/`): it places the shape the vertices make, selects it and disarms the tool in one
+commit, or places nothing when there are fewer vertices than the type needs. It asks nothing of a gesture,
+so whatever else ends a path calls it too: a StencilLibrary item used while a path is open finishes it
+before it arms, disarms, places or starts dragging (`StencilLibraryItemHandler`).
+The keys that finish a path or take back its last vertex are commands ("Keys while a path is open" in
+[Command System](./05-command-system.md)).
+
+What a path shows is drawn from `mode.path` and `pathPreview` alone. `DrawingPreviewOverlay` draws the
+vertices placed through the end of the rubber band: the shape's own ghost once those points make one
+(`createDocFromPoints`, the same ghost as a draw drag's), a line in the ghost's stroke while two points are too few for
+the type (a polygon's first edge), and a marker on the first vertex, filled in while `isClosing`.
+SnapGuides and AxisLockGuide draw a drag's feedback, or with none, `pathPreview`'s: the drag that places
+a vertex stays inert and writes no feedback of its own. Both read `pathPreview` only while `mode.path` is
+present. A hover changes `pathPreview` and nothing else, so the objects' memo holds through it.
+
+### Alt-dragging a selection copies it
+
+A move drag on a shape that starts with Alt held drags copies of the selection and leaves the
+originals in place (`duplicateSelectionOnAltDrag`, called by `ObjectEventHandler` at `dragStart` once
+the selection is settled). Only the Alt of the `dragStart` counts, so pressing or releasing it later in
+the drag changes nothing; a touch drag never copies. What is copied, where the copies go and how
+references are pointed at them are Duplicate's (`insertSelectionDuplicates`), but the copies start
+exactly over their sources and become the selection. They are written into `startSnapshot.objects`
+along with `objects`, the snapshot's selection fields are rebuilt over them, and the snap candidates
+frozen before the copy are kept, so the originals are what a copy snaps to. Nothing is committed until
+the `dragEnd`, which records the copy and the move as one history entry, unless the copies end where they
+started: a release whose delta, after snapping and the axis lock, is zero within `EPSILON` (float error,
+as a snap back onto the original leaves) takes them back instead (`discardUnmovedAltDragCopies`). The
+objects return to the record the drag opened on (`drag.objectsBeforeDrag`, which every drag keeps and nothing
+rewrites), and the root order, the selection and the multi-select group to what they were before the copy, kept
+on the drag as `stateBeforeCopies`; nothing is committed, and the group structure settle step does nothing on a
+transition that leaves a drag's objects the ones it opened on, so a group of one member it put back is not
+dissolved.
+Only the release counts: a drag that went far and came back copies nothing, one released a pixel off copies. A connector's own drags, a
+connector label's and those of the controls (resize, rotate, vertex) never copy.
+
+### Editing a polygon's or polyline's vertices and curve handles
+
+The vertex controls of a single selected polygon, polyline or connector are handled by three
+strategies under `controls/vertex/`, all of them `"vertex"` drags:
+
+- A vertex knob (`data-part="vertex:<index>"`, `VertexControlHandler`): a click picks the vertex
+  (`selection.part`); a drag moves it, its handles travelling with it, and drops the pick. On a type
+  of `geometry: "poly"` (the polygon and the polyline, not the connector's `"route"`), a drag that starts with
+  Alt held leaves the vertex in place and pulls a symmetric pair of handles out of it instead
+  (`vertexMode: "pullHandles"` on the drag, decided at `dragStart` and held to the end). It picks the
+  vertex at its start, writes no handle an open line's end does not use (dropping one it held), and
+  commits only when the vertex comes out different from its start.
+- A handle's knob (`data-action="vertex-handle:<index>:<in|out>"`, `VertexHandleDragHandler`; the
+  grammar's one home is `vertexHandleAction.ts`): drawn only for the picked vertex, the pick staying
+  through the drag. A drag moves the handle's tip, and when the two handles were in one line at the
+  drag's start, turns the other one to stay opposite at its own length, except on frames with Alt held.
+  A double click removes that handle.
+- An insert handle (`data-action="vertex-insert:<segment>"`, `VertexInsertHandler`): drawn at the
+  middle of the segment, on the curve where the segment bends. A drag splits the segment there
+  (`splitPolySegment` in `@jiscribe/geometry`), so a curved one keeps its shape, and moves the new
+  vertex with its handles. A connector's own insert handles are `waypoint-insert:` and take plain points.
+
+Neither the pull nor a handle snaps to other objects (a handle is an offset, not a place on the
+canvas); Shift locks either to an axis through the vertex. `VertexControlsLayer` draws, from the
+bottom, the other vertices, the insert handles, the picked vertex's handles and the picked vertex, so a
+handle's knob can be grabbed over another control and the picked vertex over its own handles.
 
 ## Linking attributes `data-gesture` / `data-kind` / `data-id` / `data-part` / `data-action`
 
@@ -212,7 +342,7 @@ Rules:
   target" is expressed with `data-gesture="none"`, not with a handler-less kind.
 - The `menu` kind's action grammar (the prefixes such as `command:` and what each means) has one home,
   `controllers/gestures/handlers/menu/utils/menuActions.ts`: writers build the strings with its builder
-  functions (`commandAction` and the like, also exported through `@jiscribe/canvas/unstable` for plugins)
+  functions (`commandAction` and the like, also exported through `@jiscribe/canvas` for plugins)
   and the menu handlers take them apart with `parseMenuAction`, so no prefix is spelled twice.
 
 Example: a connector's label box is `data-kind="connector" data-id={connectorId}

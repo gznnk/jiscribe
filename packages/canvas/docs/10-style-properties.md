@@ -362,7 +362,7 @@ declares `CONTAINER_STYLE_ENTRIES` in `src/style/containerStyleEntries.ts` and h
 `createFrameObjectDefinition` from `@jiscribe/canvas-sdk`.
 
 A row states the value back through `useSelectionStyle`
-(`@jiscribe/canvas/unstable`), which answers what the whole selection says —
+(`@jiscribe/canvas`), which answers what the whole selection says —
 `single` / `mixed` / `none`, folded into something drawable by the
 `selectionValue*` helpers — over exactly the objects a write of the same kind
 would reach. Passing the table ahead of the kind

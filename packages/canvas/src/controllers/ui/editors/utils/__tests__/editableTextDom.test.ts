@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+import type { RichText } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { theme } from "../../../../../foundation/theme/themeTokens";

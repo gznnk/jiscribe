@@ -1,4 +1,4 @@
-<!-- jiscribe guide 0.12.2+7412f81b -->
+<!-- jiscribe guide 0.13.0+3be192eb -->
 
 # Jiscribe AI Authoring Guide
 
@@ -27,6 +27,32 @@ It focuses on the essentials. The field-level specification lives in the JSON Sc
 - `"ConcaveTriangle"` is a filled triangle with a notch cut into the middle of its base (a swallowtail). It belongs to no notation — reach for it only when a plain arrow needs a silhouette of its own
 - ER cardinality (crow's foot notation) goes on the end nearest the entity it describes: `"CrowFootMany"` (many) / `"CrowFootOneMany"` (`1..*`) / `"CrowFootZeroMany"` (`0..*`) / `"CrowFootOne"` (`1..1`) / `"CrowFootZeroOne"` (`0..1`). A one-to-many relationship therefore sets **both** ends, e.g. `"startArrow": "CrowFootOne"` with `"endArrow": "CrowFootZeroMany"`
 - Arrowhead size: each head is drawn `9 × strokeWidth × arrowScale` px, so `arrowScale` (on polyline and connector, shared by both ends) is the multiplier on the size the line width alone gives — `0.2` to `4`, `1` when omitted. `1.5` makes the heads clearly larger, `0.6` keeps them modest on a thick line, and ER cardinality marks read well at `1.3` to `1.5`. The heads' outline stays at `strokeWidth` down to `arrowScale` `0.5` and thins with the head below it
+
+## Curves on `polygon` and `polyline`
+
+A `polygon` or `polyline` vertex may carry `handleIn` / `handleOut`, which bend
+the segments meeting at it into exact cubic Bézier curves. Each handle is an
+**offset from its vertex** in px (`{ "x": 30, "y": 0 }` puts the control point
+30px to the right of the vertex), not a world point.
+
+- The segment from vertex A to vertex B runs from A through A + `A.handleOut`
+  and B + `B.handleIn` to B. With only one of the two, the other side counts as
+  the vertex itself; with neither, the segment is straight, as it always was.
+- A `polygon` also bends its closing segment, from the last vertex back to the
+  first, with the last vertex's `handleOut` and the first one's `handleIn`. A
+  `polyline` has no such segment, so its first `handleIn` and last `handleOut`
+  bend nothing.
+- An arrowhead on a curved end of a `polyline` points along the curve there.
+
+An arch: a `polyline` from (0, 80) to (160, 80) that rises 75px above its ends
+on the way, both handles pulling straight up:
+
+```json
+"points": [
+  { "x": 0,   "y": 80, "handleOut": { "x": 0, "y": -100 } },
+  { "x": 160, "y": 80, "handleIn":  { "x": 0, "y": -100 } }
+]
+```
 
 ## Styling part of a text
 
@@ -411,7 +437,7 @@ Everything you draw stays editable:
 - **A free path** — a chart line, a bracket, a detour around a shape — is one connector: `routing` `"straight"` plus every corner in `points`, as many as it takes. Never put an invisible shape at each bend, and never stack narrow rectangles to fake a line or a filled area.
 - **A line that hangs on nothing** is a `polyline` instead: a connector keeps at least one end on an object, and the other may stand at a free coordinate.
 - **Something buried under a fill**: change the stacking order, since creation order is drawing order. Send the fill to the back or bring what it covers to the front, rather than redrawing in another order.
-- **A shape pointing the wrong way**: rotate it (clockwise degrees about its own center). Poly shapes do not turn — give them turned points instead.
+- **A shape pointing the wrong way**: rotate it (clockwise degrees about its own center). Poly shapes do not turn — give them turned points instead, and turn a curved vertex's handles with it.
 
 ## Check the drawing before you answer
 
@@ -457,17 +483,17 @@ The top level must always have `version` / `root` (the array may be empty).
 
 - Include **`version: 1`** at the top level (required, fixed value).
 - Give every object a **unique `id`** and a **`type`**.
-- `rect` and every other box shape use `x`,`y` (top-left) + `width`,`height`. Two types differ: `ellipse` takes `cx`,`cy` (center) + `rx`,`ry` (radii), and `text` takes `x`,`y` alone.
+- `rect` and every other box shape use `x`,`y` (top-left, before any rotation) + `width`,`height`; one that leaves `height` out and is turned or flipped vertically stores the middle of its own top edge at `(x + width / 2, y)` instead. Two types differ: `ellipse` takes `cx`,`cy` (center) + `rx`,`ry` (radii), and `text` takes `x`,`y` alone.
 - Put `connector` in `root` (top level, mixed with the objects), and express its endpoints with `source` / `target` (EndpointRef).
 - A connector must have **at least one owned endpoint** (`source` or `target` referencing an object). Both endpoints `free` is invalid.
-- Leave `points` as an **empty array** `[]` unless a specific route matters. Empty lets the engine route the whole path, which is almost always what you want.
-- Optional `routing`: the **shape of the segments**. Omitted ⇒ `"orthogonal"` (default) — right angles only. `"straight"` draws the segments at any angle. For flowchart-style wiring, just omit `routing`.
-- Non-empty `points` are the route's **vertices** — the corners the line bends at, in order. They become the whole path, so under `"orthogonal"` **consecutive points must share x or y** (and so must the first/last point with its endpoint's axis); the engine no longer avoids anything.
-- A connector may **loop back to the same object** (`source` and `target` referencing the same `owner.id`) — useful for self-transitions in state machines. Point the two endpoints at different anchors (e.g. `topCenter` and `rightCenter`); with `points` `[]` it is drawn as a rectangular loop whatever `routing` says, so leave `routing` omitted.
+- Leave `points` **out** unless a specific route matters. Without it the engine routes the whole path, which is almost always what you want.
+- Optional `routing`: the **shape of the segments**. Omitted ⇒ `"orthogonal"` (default) — right angles only. `"straight"` draws the segments at any angle. `"orthogonalRounded"` / `"straightRounded"` take the same path as `"orthogonal"` / `"straight"` with the corners drawn rounded. `"curved"` draws a smooth curve: an end on a side or a connect point leaves square to it, and the curve passes through every point in `points`. For flowchart-style wiring, just omit `routing`.
+- Non-empty `points` are the route's **vertices** — the corners the line bends at, in order. They become the whole path, so under `"orthogonal"` and `"orthogonalRounded"` **consecutive points must share x or y** (and so must the first/last point with its endpoint's axis); the engine no longer avoids anything.
+- A connector may **loop back to the same object** (`source` and `target` referencing the same `owner.id`) — useful for self-transitions in state machines. Point the two endpoints at different anchors (e.g. `topCenter` and `rightCenter`); with no `points` it is drawn as a rectangular loop whatever `routing` says, its corners rounded when `routing` is a rounded value or `"curved"`, so leave `routing` omitted unless you want `"orthogonalRounded"`.
 
 **MUST NOT**
 
-- Do not put endpoint (start/end) coordinates in a connector's `points`. `points` holds only the intermediate vertices (usually empty).
+- Do not put endpoint (start/end) coordinates in a connector's `points`. `points` holds only the intermediate vertices (usually left out).
 - Do not attach a connector endpoint (`owner`) to a `polyline`, `polygon`, `group`, `svg`, or `connector`. Every box shape is connectable, and so is `text`; for those five non-connectable types, use a `free` endpoint to point near them.
 - Do not give a `group` `x`,`y`,`width`,`height`. Its position comes from its `children`.
 - Do not write a `group` with fewer than two `children`. Opening the file dissolves a group of one, its child taking its place, and drops an empty one, each with a warning.
@@ -551,7 +577,7 @@ shape" here and below means every object type except `text` / `polyline` /
 | `table`                 | `x`,`y` + `columns`,`rows`,`cells` (no `width`/`height`)       |
 | `svg`                   | `x`,`y`,`width`,`height` + `svgText`                           |
 | `image`                 | `x`,`y`,`width`,`height` + `src`                               |
-| `connector` (in `root`) | `source`,`target`,`points:[]`                                  |
+| `connector` (in `root`) | `source`,`target` (`points` optional)                          |
 
 <!-- AUTOGEN:END object-geometry -->
 
@@ -791,7 +817,6 @@ missing are in "`image` — a picture file beside the `.jis`".
 		{
 			"id": "c1",
 			"type": "connector",
-			"points": [],
 			"source": {
 				"owner": { "id": "start" },
 				"anchor": { "kind": "connectPoint", "id": "rightCenter" }
@@ -807,7 +832,6 @@ missing are in "`image` — a picture file beside the `.jis`".
 		{
 			"id": "c2",
 			"type": "connector",
-			"points": [],
 			"source": {
 				"owner": { "id": "process" },
 				"anchor": { "kind": "connectPoint", "id": "rightCenter" }
@@ -880,7 +904,6 @@ missing are in "`image` — a picture file beside the `.jis`".
 		{
 			"id": "c1",
 			"type": "connector",
-			"points": [],
 			"source": {
 				"owner": { "id": "client" },
 				"anchor": { "kind": "connectPoint", "id": "bottomCenter" }
@@ -896,7 +919,6 @@ missing are in "`image` — a picture file beside the `.jis`".
 		{
 			"id": "c2",
 			"type": "connector",
-			"points": [],
 			"source": {
 				"owner": { "id": "api" },
 				"anchor": { "kind": "connectPoint", "id": "bottomCenter" }
@@ -918,7 +940,7 @@ missing are in "`image` — a picture file beside the `.jis`".
 - ❌ Putting a connector inside a group's `children` → ✅ keep connectors at the top level of `root`.
 - ❌ A connector with both endpoints `free` (no owner) → ✅ at least one endpoint must reference an object.
 - ❌ Attaching a connector endpoint (`owner`) to a `polyline`/`polygon`/`group`/`svg` → ✅ every box shape and `text` are connectable; use a `free` endpoint placed near the target instead.
-- ❌ Putting endpoint coordinates in a connector's `points` → ✅ `points: []`; endpoints go in `source`/`target`.
+- ❌ Putting endpoint coordinates in a connector's `points` → ✅ leave `points` out; endpoints go in `source`/`target`.
 - ❌ Putting a connector's edge label in a top-level `text` field → ✅ use a nested `label`: `"label": { "text": "Yes" }`.
 - ❌ Giving a `group` `x`/`y`/`width`/`height` → ✅ position it via the `children` coordinates.
 - ❌ Using `x`/`y`/`width`/`height` on an `ellipse` → ✅ use `cx`/`cy`/`rx`/`ry`.

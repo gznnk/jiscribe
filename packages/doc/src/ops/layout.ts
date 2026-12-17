@@ -39,14 +39,19 @@ import {
 	visitObjects,
 } from "./utils/objectAccess";
 import { requireObjectBounds, translateObject } from "./utils/objectGeometry";
+import { writeDocPoints } from "./utils/polyFields";
 import {
 	buildConnectorGraphEdge,
 	buildRoutedEndpoint,
 	writeRoutedConnector,
+	writeRoutingAfterReroute,
 } from "./utils/routedConnectors";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
-import type { ConnectorDoc } from "../model/objects/connector/ConnectorDoc";
+import {
+	ConnectorFeatures,
+	type ConnectorDoc,
+} from "../model/objects/connector/ConnectorDoc";
 import { isOnDeclaredConnectPoint } from "../model/objects/types/EndpointRef";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
 import type { EdgeAnchorOutlineShape } from "../rules/connector/calcEdgeAnchorOutlineRange";
@@ -56,7 +61,7 @@ import {
 } from "../rules/connector/convertEdgeAnchorRatio";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
 import { listEdgeAnchoredEnds } from "../rules/connector/listEdgeAnchoredEnds";
-import { roundDocCoordinate } from "../rules/rounding/roundDocNumbers";
+import { isLayoutRouteWritten } from "../rules/connector/routingAfterReroute";
 import { sortEdgesByEndOrder } from "../rules/stacking/sortEdgesByEndOrder";
 
 export type { LayoutDirection } from "@jiscribe/layout";
@@ -205,12 +210,6 @@ const writePlacements = (
 			Math.round(origin.y + bounds.y) - before.y,
 			definitions,
 		);
-		// A point shape's measured box differs from its stored corner by a float's tail;
-		// rounded as its mapper rounds it (see roundDocCoordinate).
-		if (definitions.get(object.type)?.features.geometry === "point") {
-			object.x = roundDocCoordinate(object.x as number);
-			object.y = roundDocCoordinate(object.y as number);
-		}
 	}
 	for (const { id, bounds } of laidOut.containers) {
 		const placed = placedById.get(id);
@@ -233,17 +232,6 @@ const writePlacements = (
 		}
 	}
 };
-
-/**
- * Whether the layout writes the connector's route: not when an end stays on a declared
- * connect point, since the corners the layout made were for the end it chose, so the
- * route is then left to the engine.
- */
-const isLayoutRouteWritten = (connector: ConnectorDoc): boolean =>
-	!(
-		isOnDeclaredConnectPoint(connector.source) ||
-		isOnDeclaredConnectPoint(connector.target)
-	);
 
 /** A connector's new ends, resolved before anything is written, and whether its route is the layout's to write. */
 type ConnectorWrite = {
@@ -430,8 +418,8 @@ const redrawContainerConnectors = (
 					definitions,
 				);
 			}
-			connector.points = [];
-			delete connector.routing;
+			writeDocPoints(connector, [], ConnectorFeatures);
+			writeRoutingAfterReroute(connector);
 			redrawnIds.push(connector.id);
 		},
 		definitions,
@@ -550,8 +538,8 @@ export const layoutObjects = (
 	writePlacements(laidOut, nodes, containerShapes, origin, definitions);
 	// A self loop keeps its ends; its stored corners belong to where the owner was.
 	for (const connector of selfLoops) {
-		connector.points = [];
-		delete connector.routing;
+		writeDocPoints(connector, [], ConnectorFeatures);
+		writeRoutingAfterReroute(connector);
 	}
 	const redrawnIds = redrawContainerConnectors(
 		doc,

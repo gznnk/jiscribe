@@ -1,5 +1,7 @@
 import type { CanvasRegistries } from "./CanvasRegistries";
 import type { CanvasPlugin } from "../../plugin/CanvasPlugin";
+import { alignCommands } from "../commands/arrange/align/AlignCommands";
+import { distributeCommands } from "../commands/arrange/align/DistributeCommands";
 import { BringForwardCommand } from "../commands/arrange/BringForwardCommand";
 import { BringToFrontCommand } from "../commands/arrange/BringToFrontCommand";
 import {
@@ -14,9 +16,14 @@ import { SwapArrowsCommand } from "../commands/arrow/SwapArrowsCommand";
 import type { Command } from "../commands/CommandTypes";
 import { ResetConnectorRouteCommand } from "../commands/connector/ResetConnectorRouteCommand";
 import {
+	SetRoutingCurvedCommand,
 	SetRoutingOrthogonalCommand,
+	SetRoutingOrthogonalRoundedCommand,
 	SetRoutingStraightCommand,
+	SetRoutingStraightRoundedCommand,
 } from "../commands/connector/SetConnectorRoutingCommand";
+import { FinishPathDrawCommand } from "../commands/draw/FinishPathDrawCommand";
+import { RemoveLastPathPointCommand } from "../commands/draw/RemoveLastPathPointCommand";
 import { ExportCommand } from "../commands/export/ExportCommand";
 import { GroupCommand } from "../commands/group/GroupCommand";
 import { UngroupCommand } from "../commands/group/UngroupCommand";
@@ -41,6 +48,7 @@ import { StartTextEditCommand } from "../commands/text/StartTextEditCommand";
 import { toggleTextFormatCommands } from "../commands/text/ToggleTextFormatCommands";
 import { ResetZoomCommand } from "../commands/view/ResetZoomCommand";
 import { ShortcutHelpCommand } from "../commands/view/ShortcutHelpCommand";
+import { TogglePreviewCommand } from "../commands/view/TogglePreviewCommand";
 import { TogglePropertyPanelCommand } from "../commands/view/TogglePropertyPanelCommand";
 import { ToggleSidebarsCommand } from "../commands/view/ToggleSidebarsCommand";
 import { ToggleStencilLibraryCommand } from "../commands/view/ToggleStencilLibraryCommand";
@@ -55,6 +63,13 @@ import { ZoomToSelectionCommand } from "../commands/view/ZoomToSelectionCommand"
  * subset when `config.commands` restricts the enabled command ids.
  */
 export const ALL_COMMANDS: Command[] = [
+	// Path drawing commands. canExecute keeps them apart from every built-in
+	// sharing their keys, except where a host takes undo / redo through a
+	// callback (Canvas's onUndo), which useKeyboardShortcuts runs without asking
+	// canExecute: ahead of UndoCommand, Ctrl+Z reaches the path's last vertex
+	// before that callback.
+	FinishPathDrawCommand,
+	RemoveLastPathPointCommand,
 	// Edit commands
 	UndoCommand,
 	RedoCommand,
@@ -75,6 +90,9 @@ export const ALL_COMMANDS: Command[] = [
 	BringForwardCommand,
 	SendBackwardCommand,
 	SendToBackCommand,
+	// Align (6) and distribute (2) commands
+	...alignCommands,
+	...distributeCommands,
 	// Automatic layout commands
 	LayoutTopToBottomCommand,
 	LayoutLeftToRightCommand,
@@ -84,7 +102,10 @@ export const ALL_COMMANDS: Command[] = [
 	SwapArrowsCommand,
 	// Connector routing commands
 	SetRoutingStraightCommand,
+	SetRoutingStraightRoundedCommand,
 	SetRoutingOrthogonalCommand,
+	SetRoutingOrthogonalRoundedCommand,
+	SetRoutingCurvedCommand,
 	ResetConnectorRouteCommand,
 	// Group commands
 	GroupCommand,
@@ -109,6 +130,7 @@ export const ALL_COMMANDS: Command[] = [
 	ToggleStencilLibraryCommand,
 	TogglePropertyPanelCommand,
 	ToggleSidebarsCommand,
+	TogglePreviewCommand,
 	// Export command (opens the dialog; the export itself runs via callback)
 	ExportCommand,
 ];

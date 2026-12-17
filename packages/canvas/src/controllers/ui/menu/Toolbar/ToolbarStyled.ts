@@ -1,8 +1,16 @@
+import { css } from "@emotion/react";
 import styled from "@emotion/styled";
 
 import { theme } from "../../../../foundation/theme/themeTokens";
 import { FLOATING_BAR_INSET, TOOLBAR_BUTTON_SIZE } from "../floatingBarLayout";
 import { floatingBarStyles } from "../floatingBarStyles";
+
+/**
+ * Duration and easing of a toolbar button's look changing (hover, pressed),
+ * written after the property in a `transition`.
+ */
+export const TOOLBAR_BUTTON_TRANSITION =
+	"0.2s cubic-bezier(0.645, 0.045, 0.355, 1)";
 
 /**
  * Container for the full-width integrated toolbar pinned to the top, the form
@@ -108,7 +116,7 @@ export const ToolbarIconButton = styled.button`
 	color: ${theme.iconForeground};
 	line-height: 1;
 	cursor: pointer;
-	transition: background-color 0.2s cubic-bezier(0.645, 0.045, 0.355, 1);
+	transition: background-color ${TOOLBAR_BUTTON_TRANSITION};
 
 	&:hover {
 		background-color: ${theme.surfaceHover};
@@ -141,6 +149,15 @@ export const ToolbarIconButton = styled.button`
 `;
 
 /**
+ * The pressed look of a toolbar toggle, laid over an element whose border is
+ * already 1px wide.
+ */
+export const toolbarPressedStyles = css`
+	border-color: ${theme.accent};
+	background-color: ${theme.surfaceActive};
+`;
+
+/**
  * Toolbar toggle button for chrome that stays on screen (either sidebar, or the
  * expanded form through the one switch).
  *
@@ -154,14 +171,14 @@ export const ToolbarToggleButton = styled.button<{ isOpen: boolean }>`
 	width: ${TOOLBAR_BUTTON_SIZE}px;
 	height: ${TOOLBAR_BUTTON_SIZE}px;
 	padding: 0;
-	border: 1px solid ${(props) => (props.isOpen ? theme.accent : "transparent")};
+	border: 1px solid transparent;
 	border-radius: ${theme.radius};
-	background: ${(props) =>
-		props.isOpen ? theme.surfaceActive : "transparent"};
+	background: transparent;
+	${(props) => (props.isOpen ? toolbarPressedStyles : "")}
 	color: ${theme.iconForeground};
 	line-height: 1;
 	cursor: pointer;
-	transition: all 0.2s cubic-bezier(0.645, 0.045, 0.355, 1);
+	transition: all ${TOOLBAR_BUTTON_TRANSITION};
 
 	&:hover {
 		background-color: ${theme.surfaceHover};
@@ -192,7 +209,7 @@ export const ZoomReadout = styled.button`
 	color: ${theme.foregroundMuted};
 	cursor: pointer;
 	user-select: none;
-	transition: background-color 0.2s cubic-bezier(0.645, 0.045, 0.355, 1);
+	transition: background-color ${TOOLBAR_BUTTON_TRANSITION};
 
 	&:hover {
 		background-color: ${theme.surfaceHover};

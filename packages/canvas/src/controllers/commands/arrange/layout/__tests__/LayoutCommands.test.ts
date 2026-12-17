@@ -1,4 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import type { CanvasDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -342,6 +342,19 @@ describe("layout commands", () => {
 		expect(selfLoop.target).toEqual(before.target);
 	});
 
+	it("keeps a rounded self loop rounded when its route goes back to the engine", () => {
+		const doc = buildKeptEndsDoc();
+		layoutDocOps.updateConnectors(doc, [
+			{ id: "connector-3", routing: "orthogonalRounded" },
+		]);
+
+		const result = runLayout(createState(doc));
+
+		const selfLoop = result.objects["connector-3"] as ConnectorState;
+		expect(selfLoop.points).toEqual([]);
+		expect(selfLoop.routing).toBe("orthogonalRounded");
+	});
+
 	it("moves a container whose geometry is not a rect's whole, keeping its size", () => {
 		const state = createState(buildOvalRegionDoc(), ["oval-1", "rect-3"]);
 
@@ -362,7 +375,7 @@ describe("layout commands", () => {
 		);
 	});
 
-	it("re-anchors a line between arranged objects on the facing sides and drops its routing", () => {
+	it("re-anchors a line between arranged objects on the facing sides and drops a routing that is not rounded", () => {
 		const result = runLayout(createState(buildChainDoc()));
 
 		const connector = result.objects["connector-1"] as ConnectorState;
@@ -375,6 +388,59 @@ describe("layout commands", () => {
 			anchor: { kind: "edge", side: "top", t: 0.5 },
 		});
 		expect(connector.routing).toBeUndefined();
+	});
+
+	it("keeps a rounded line's corners rounded on the right-angled route", () => {
+		const doc = buildChainDoc();
+		layoutDocOps.updateConnectors(doc, [
+			{ id: "connector-1", routing: "straightRounded" },
+		]);
+
+		const result = runLayout(createState(doc));
+
+		const connector = result.objects["connector-1"] as ConnectorState;
+		expect(connector.routing).toBe("orthogonalRounded");
+	});
+
+	it("keeps a curved line curved, with no vertices and its label where it was", () => {
+		const doc = buildChainDoc();
+		layoutDocOps.updateConnectors(doc, [
+			{ id: "connector-1", routing: "curved", points: [{ x: 999, y: 999 }] },
+		]);
+		const stored = doc.root.find(({ id }) => id === "connector-1") as {
+			label?: unknown;
+		};
+		stored.label = { text: "go", position: 0.2, offset: 12 };
+		const state = createState(doc);
+
+		const result = runLayout(state);
+
+		const connector = result.objects["connector-1"] as ConnectorState;
+		expect(connector.routing).toBe("curved");
+		expect(connector.points).toEqual([]);
+		expect(connector.source).toEqual({
+			owner: { id: "rect-1" },
+			anchor: { kind: "edge", side: "bottom", t: 0.5 },
+		});
+		expect(connector.text).toEqual(
+			(state.objects["connector-1"] as ConnectorState).text,
+		);
+	});
+
+	it("keeps a rounded line on a container shape rounded when it is redrawn", () => {
+		const doc = buildRegionDoc();
+		layoutDocOps.updateConnectors(doc, [
+			{ id: "connector-2", routing: "straightRounded" },
+		]);
+
+		// rect-3 joins the arranged graph through a box inside the region.
+		layoutDocOps.connect(doc, { sourceId: "rect-3", targetId: "rect-1" });
+
+		const result = runLayout(createState(doc));
+
+		const connector = result.objects["connector-2"] as ConnectorState;
+		expect(connector.points).toEqual([]);
+		expect(connector.routing).toBe("orthogonalRounded");
 	});
 
 	describe("on shapes hanging a caption below their box", () => {
@@ -398,6 +464,23 @@ describe("layout commands", () => {
 			expect(topLeftOf(undone, "captioned-2")).toEqual(
 				topLeftOf(state, "captioned-2"),
 			);
+		});
+
+		it("does not restack a curved line, whose route through the caption is not drawn", () => {
+			const doc = buildCaptionedDoc();
+			layoutDocOps.updateConnectors(doc, [
+				{ id: "connector-1", routing: "curved" },
+			]);
+			const state = createState(doc);
+
+			const result = runLayout(state);
+
+			// Left on top of the shapes, where connector-2 is taken beneath captioned-1.
+			const rootIndexOf = (id: string) => result.rootIds.indexOf(id);
+			expect(rootIndexOf("connector-1")).toBeGreaterThan(
+				rootIndexOf("captioned-1"),
+			);
+			expect(rootIndexOf("connector-2")).toBe(rootIndexOf("captioned-1") - 1);
 		});
 
 		it("restacks a drawing arranged before, its lines still on top, in a commit of its own", () => {

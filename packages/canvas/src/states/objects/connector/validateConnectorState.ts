@@ -1,16 +1,16 @@
 import { isCssSafeValue, isNumber, isObject } from "@jiscribe/basic-validators";
-import { STROKE_WIDTH_MIN } from "@jiscribe/doc/model/objects/base/StrokeStyleDoc";
 import {
+	STROKE_WIDTH_MIN,
 	ConnectorFeatures,
 	type ConnectorLabel,
 	CONNECTOR_LABEL_TEXT_SLOT_ID,
-} from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import { isConnectorRouting } from "@jiscribe/doc/model/objects/types/ConnectorRouting";
-import { isStrokeDashType } from "@jiscribe/doc/model/objects/types/StrokeDashType";
-import { isRichText } from "@jiscribe/doc/model/objects/types/text/RichText";
-import { isTextAlign } from "@jiscribe/doc/model/objects/types/text/TextAlign";
-import { FONT_SIZE_MIN } from "@jiscribe/doc/model/objects/types/text/TextBaseStyle";
-import { isEmptyRichText } from "@jiscribe/doc/rules/text/rich/richText";
+	isConnectorRouting,
+	isStrokeDashType,
+	isRichText,
+	isTextAlign,
+	FONT_SIZE_MIN,
+	isEmptyRichText,
+} from "@jiscribe/doc";
 
 import type { ObjectStateValidator } from "../../registry/ObjectStateValidatorRegistry";
 import { createPolyStateValidator } from "../utils/createPolyStateValidator";
@@ -103,7 +103,7 @@ export const isValidConnectorTextState = (text: unknown): boolean => {
  * its slot, so the fields of one there would be dropped without a word.
  */
 const isValidConnectorExtras = (o: StateRecord): boolean =>
-	// routing is optional. When specified, only known values (straight | orthogonal) are allowed.
+	// routing is optional. When specified, only known values (ConnectorRoutings) are allowed.
 	(o.routing === undefined || isConnectorRouting(o.routing)) &&
 	isValidConnectorTextState(o.text) &&
 	!Object.prototype.hasOwnProperty.call(o, "label") &&

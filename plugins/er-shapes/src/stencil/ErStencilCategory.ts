@@ -1,4 +1,4 @@
-import type { StencilCategory } from "@jiscribe/canvas";
+import type { StencilCategory } from "@jiscribe/canvas-sdk";
 
 import { ErEntityIcon } from "./ErEntityIcon";
 

@@ -11,7 +11,7 @@ import type {
 } from "../../CanvasTypes";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { createCowObjects, isCowObjects } from "../../utils/cowObjects";
-import { createInertDrag } from "../../utils/createInertDrag";
+import { createInertDrag } from "../../utils/uiState/createInertDrag";
 import type { CanvasAction } from "../CanvasActions";
 import { createCanvasReducer } from "../canvasReducer";
 
@@ -78,7 +78,7 @@ describe("canvasReducer property commits and the settling", () => {
 			...baseState,
 			objects: createCowObjects(baseState.objects),
 			// Only that a drag is open matters here.
-			drag: createInertDrag({} as DragStartSnapshot),
+			drag: createInertDrag({} as DragStartSnapshot, {}),
 		};
 
 		// Not through applyActions: freezing a view's proxy throws.

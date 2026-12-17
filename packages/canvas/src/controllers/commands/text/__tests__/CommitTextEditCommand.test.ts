@@ -1,4 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
+import type { CanvasDoc } from "@jiscribe/doc";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CanvasControllerState } from "../../../CanvasTypes";
@@ -9,7 +9,7 @@ import { createTestRegistries } from "../../../registries/createCanvasRegistries
 import { connectorLabelPartSelection } from "../../../selection/__tests__/support/connectorLabelPartSelection";
 import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
 import { textSlotPartSelection } from "../../../selection/__tests__/support/textSlotPartSelection";
-import { readTextEditDraft } from "../../../utils/readTextEditDraft";
+import { readTextEditDraft } from "../../../utils/uiState/readTextEditDraft";
 import {
 	CommitTextEditCommand,
 	isCommitTextEditShortcut,

@@ -1,11 +1,11 @@
 import { requireObjects } from "./utils/objectAccess";
-import type { DocDefinitions } from "../plugin/DocDefinitions";
 import {
 	applyStyle,
 	requestedStyleKeys,
 	type StyleParams,
 } from "./utils/styleFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
+import type { DocDefinitions } from "../plugin/DocDefinitions";
 
 export type SetStyleResult = {
 	/** Ids whose object took at least one of the requested properties. */

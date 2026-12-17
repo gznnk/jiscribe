@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { REVISION_MISMATCH_STATUS } from "../shared/fileApiRoute";
+import {
+	IMAGE_NOT_WRITTEN_STATUS,
+	REVISION_MISMATCH_STATUS,
+} from "../shared/fileApiRoute";
 import { isTransientWriteStatus } from "../viewer/files";
 
 describe("isTransientWriteStatus", () => {
@@ -28,5 +31,11 @@ describe("isTransientWriteStatus", () => {
 		for (const status of [400, 401, 403, 404, 409, 413, 422, 428]) {
 			expect(isTransientWriteStatus(status)).toBe(false);
 		}
+	});
+
+	it("does not send a write of an image again that could not be drawn", () => {
+		// A draw that failed would most likely fail the same way, and every try
+		// costs a browser's draw; the next edit goes out as a write of its own
+		expect(isTransientWriteStatus(IMAGE_NOT_WRITTEN_STATUS)).toBe(false);
 	});
 });

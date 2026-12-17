@@ -1,4 +1,4 @@
-import { SHAPE_STYLE_FALLBACK } from "@jiscribe/doc/rules/style/shapeStyleFallback";
+import { SHAPE_STYLE_FALLBACK } from "@jiscribe/doc";
 import { memo } from "react";
 
 import type { BuiltinItemProps } from "./BuiltinItemProps";

@@ -108,6 +108,11 @@ test("lets a tool's write win over a drag of the same object, and says so", asyn
 }) => {
 	const filePath = await workspace.writeDoc("drawing.jis.json", twoRectDoc());
 	await openInViewer(filePath);
+	// Where the session's reading starts, named so that polling below reads the
+	// same range every time
+	const { position: start } = JSON.parse(
+		(await mcp.callTool("get_changes", { path: filePath })).text,
+	) as { position: string };
 	const releaseWrites = await holdWrites(page);
 
 	const from = await objectCenter(canvas, SINGLE_RECT.id);
@@ -127,6 +132,29 @@ test("lets a tool's write win over a drag of the same object, and says so", asyn
 		`${MERGE_CONFLICT_PREFIX}「hello」`,
 	);
 	await expect(page.locator(".viewer-error")).toHaveCount(0);
+	// And the AI is told of it: the tool's own write is only counted, and the
+	// drag it won over is named as dropped
+	await expect
+		.poll(
+			async () =>
+				JSON.parse(
+					(await mcp.callTool("get_changes", { path: filePath, since: start }))
+						.text,
+				) as { changes: unknown[]; ownWrites?: number },
+			{ message: "get_changes names the drag the tool's write won over" },
+		)
+		.toEqual({
+			position: expect.any(String),
+			changes: [
+				{
+					by: "viewer",
+					dropped: [
+						{ kind: "object", id: SINGLE_RECT.id, reason: "changed-on-both" },
+					],
+				},
+			],
+			ownWrites: 1,
+		});
 	// The file is the tool's, and the page draws it rather than the drag: the tool
 	// put the first rectangle right of the second
 	const doc = await workspace.readDoc(filePath);

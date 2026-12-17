@@ -3,17 +3,9 @@ import type { CanvasDriver } from "../../support/CanvasDriver";
 import { selectors } from "../../support/selectors";
 
 /**
- * The automatic layout commands from the two places a person reaches them: the
- * context menu and the properties sidebar.
- *
- * A right click on a shape selects that shape alone, which leaves one object to
- * place and the command disabled (selectContextMenuTarget), so the menu is opened
- * on the background with nothing selected: every part of the drawing joined by a
- * line is then arranged.
+ * The automatic layout commands from the properties sidebar's Tidy up section, the
+ * one place a person reaches them: the context menu leaves them out.
  */
-
-/** Empty canvas, clear of the three shapes. */
-const BACKGROUND = { x: 300, y: 600 };
 
 /** Three rectangles in a row, joined left → middle → right; returns their ids. */
 async function drawJoinedRow(canvas: CanvasDriver): Promise<string[]> {
@@ -55,14 +47,15 @@ async function topOf(canvas: CanvasDriver, id: string): Promise<number> {
 }
 
 test.describe("automatic layout", () => {
-	test("stacks a joined row in flow order from the context menu", async ({
+	test("stacks a joined row in flow order from the Tidy up section with nothing selected", async ({
 		canvas,
 	}) => {
 		const [left, middle, right] = await drawJoinedRow(canvas);
 
-		await canvas.openContextMenu(BACKGROUND);
-		await canvas.clickContextMenuCommand("layoutTopToBottom");
-		await expect.poll(() => canvas.contextMenuVisible()).toBe(false);
+		await canvas.openPropertyPanel();
+		await canvas.page.click(
+			selectors.propertyPanelCommand("layoutTopToBottom"),
+		);
 
 		await expect
 			.poll(
@@ -154,5 +147,26 @@ test.describe("automatic layout", () => {
 		await expect
 			.poll(async () => (await readSectionIds()).slice(-2))
 			.toEqual(["arrange", "tidy-up"]);
+	});
+
+	test("leaves auto layout and redrawing the lines out of the context menu", async ({
+		canvas,
+	}) => {
+		await drawJoinedRow(canvas);
+
+		// On a shape: the menu over a selection is the longer of the two.
+		await canvas.openContextMenu({ x: 260, y: 215 });
+		await expect(
+			canvas.page.locator(selectors.contextMenuCommand("bringToFront")),
+		).toBeVisible();
+		for (const commandId of [
+			"layoutTopToBottom",
+			"layoutLeftToRight",
+			"routeConnectors",
+		]) {
+			await expect(
+				canvas.page.locator(selectors.contextMenuCommand(commandId)),
+			).toHaveCount(0);
+		}
 	});
 });

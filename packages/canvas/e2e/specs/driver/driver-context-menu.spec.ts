@@ -163,9 +163,8 @@ test.describe("driver: context menu", () => {
 		).toBeEnabled();
 	});
 
-	// The menu's own visibility says nothing here: a press a disabled button
-	// swallows is retargeted to its ancestors, reaches the viewport under the menu
-	// and closes it from there, exactly as a press beside the menu would.
+	// A press a disabled button swallows is retargeted to its ancestors and
+	// lands on the menu itself, which runs nothing and stays open.
 	test("runs nothing when a disabled command item is pressed", async ({
 		canvas,
 	}) => {
@@ -183,5 +182,6 @@ test.describe("driver: context menu", () => {
 			await canvas.captureObjects(),
 			"nothing was grouped, and nothing was moved by the press falling through",
 		).toEqual(before);
+		expect(await canvas.contextMenuVisible(), "the menu stays open").toBe(true);
 	});
 });

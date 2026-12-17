@@ -5,6 +5,8 @@ import type {
 	ObjectDocDefinition,
 	RichText,
 	TextSlotStyle,
+	TextMeasureFont,
+	VisualLine,
 } from "@jiscribe/doc";
 import {
 	isEmptyRichText,
@@ -16,9 +18,6 @@ import {
 	isCaptionText,
 	richTextToPlain,
 	supportsAutoHeight,
-} from "@jiscribe/doc";
-import type { TextMeasureFont, VisualLine } from "@jiscribe/doc/unstable";
-import {
 	BODY_TEXT_SLOT_ID,
 	calcAutoShapeHeight,
 	DEFAULT_FONT_FAMILY,
@@ -26,7 +25,7 @@ import {
 	resolveAutoHeightPaddingEm,
 	TEXT_LINE_HEIGHT,
 	TEXT_STYLE_FALLBACK,
-} from "@jiscribe/doc/unstable";
+} from "@jiscribe/doc";
 import type { Dimensions, Rect } from "@jiscribe/geometry";
 import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
 
@@ -183,7 +182,8 @@ type DrawnHeight = {
  * its body on, so a derived height is the one the canvas itself would draw. A
  * type storing no height at all gets the 0 stand-in, marked `heightIsDrawn:
  * false` (see {@link DrawnHeight}). Null when a derivation ran and found no
- * fitting height, there being no drawn shape to check then.
+ * fitting height, which is the finding itself: no drawn height is left to check
+ * the text against.
  *
  * @param boxWidth - The width its text wraps in, as {@link resolveWrapBoxWidth} resolved it rather than the shape's own
  */
@@ -551,7 +551,13 @@ const diagnoseObjectText = (object: ObjectDoc): Diagnostic[] => {
 		font,
 	);
 	if (drawnHeight === null) {
-		return [];
+		return [
+			{
+				severity: "error",
+				objectId: object.id,
+				message: `no height of ${object.type} ${boxWidth}px wide holds its text: however tall the shape is drawn, its text region cannot hold the text (font ${font.fontSize}px), so widen the shape or shorten the text`,
+			},
+		];
 	}
 	const resolution = resolveContentBox({
 		...body,

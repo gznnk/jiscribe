@@ -1,5 +1,8 @@
-import { BODY_TEXT_SLOT_ID } from "@jiscribe/canvas";
-import { createFrameObject, readTextSlot } from "@jiscribe/canvas-sdk";
+import {
+	BODY_TEXT_SLOT_ID,
+	createFrameObject,
+	readTextSlot,
+} from "@jiscribe/canvas-sdk";
 
 import { calcGroupMarkerTextRegion } from "./calcGroupMarkerTextRegion";
 import { GroupMarkerHitArea, GroupMarkerPath } from "./GroupMarkerStyled";

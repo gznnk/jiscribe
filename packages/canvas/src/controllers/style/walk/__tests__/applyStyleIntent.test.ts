@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 
 import type { TextSlots } from "../../../../states/objects/types/TextSlots";
-import { readTextEditDraft } from "../../../utils/readTextEditDraft";
+import { readTextEditDraft } from "../../../utils/uiState/readTextEditDraft";
 import {
 	connectorOf,
 	editingStateOf,

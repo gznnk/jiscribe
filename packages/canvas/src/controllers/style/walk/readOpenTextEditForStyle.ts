@@ -1,6 +1,5 @@
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
-import { isPlainText } from "@jiscribe/doc/model/objects/types/text/TextType";
-import { isSameRichText } from "@jiscribe/doc/rules/text/rich/richText";
+import type { RichText } from "@jiscribe/doc";
+import { isPlainText, isSameRichText } from "@jiscribe/doc";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import {
@@ -8,7 +7,7 @@ import {
 	writeRichTextSlot,
 } from "../../../states/objects/types/TextSlots";
 import type { CanvasControllerState } from "../../CanvasTypes";
-import { readOpenTextEdit } from "../../utils/readOpenTextEdit";
+import { readOpenTextEdit } from "../../textEdit/readOpenTextEdit";
 import { textSlotsOf } from "../../utils/textSlotsOf";
 import type { TextEditRange } from "../StyleEntry";
 

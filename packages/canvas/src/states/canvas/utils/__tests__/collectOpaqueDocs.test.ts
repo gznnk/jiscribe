@@ -1,5 +1,4 @@
-import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
+import type { ObjectDoc, ObjectType } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { collectOpaqueDocs } from "../collectOpaqueDocs";

@@ -1,5 +1,9 @@
 import type { TransformedFrame } from "@jiscribe/geometry";
-import { calcRotatedPoint, degreesToRadians } from "@jiscribe/geometry";
+import {
+	calcRotatedFrameScaleFactors,
+	calcRotatedPoint,
+	degreesToRadians,
+} from "@jiscribe/geometry";
 
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import { classifyChildRelativeRotation } from "../../utils/classifyChildRelativeRotation";
@@ -72,28 +76,14 @@ export function transformFrameByGroup<T extends TransformedFrame>(
 		newHeight = frame.height * groupScaleX;
 	} else {
 		// General angle: exact computation via trigonometric functions
-		const childRelativeRotation = degreesToRadians(
-			frame.rotation - transformRootGroupStartState.rotation,
-		);
-		const cosTheta = Math.cos(childRelativeRotation);
-		const sinTheta = Math.sin(childRelativeRotation);
-
-		// Decompose the group's scaling into width/height, accounting for the child's rotation.
-		// Unit vector along the child's width axis: (cos(θ), sin(θ))
-		// This vector is transformed by the group's scale: (scaleX * cos(θ), scaleY * sin(θ))
-		// The length of the transformed vector is the new width's scale factor
-		const widthScaleX = groupScaleX * cosTheta;
-		const widthScaleY = groupScaleY * sinTheta;
-		const widthScale = Math.sqrt(
-			widthScaleX * widthScaleX + widthScaleY * widthScaleY,
-		);
-
-		// Likewise for the height axis (rotated 90 degrees from the width axis): (-sin(θ), cos(θ))
-		const heightScaleX = groupScaleX * -sinTheta;
-		const heightScaleY = groupScaleY * cosTheta;
-		const heightScale = Math.sqrt(
-			heightScaleX * heightScaleX + heightScaleY * heightScaleY,
-		);
+		const { widthFactor: widthScale, heightFactor: heightScale } =
+			calcRotatedFrameScaleFactors(
+				degreesToRadians(
+					frame.rotation - transformRootGroupStartState.rotation,
+				),
+				groupScaleX,
+				groupScaleY,
+			);
 
 		newWidth = frame.width * widthScale;
 		newHeight = frame.height * heightScale;

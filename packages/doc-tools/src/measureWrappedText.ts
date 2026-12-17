@@ -1,9 +1,5 @@
-import type { RichText } from "@jiscribe/doc";
-import type { TextMeasureFont, VisualLine } from "@jiscribe/doc/unstable";
-import {
-	layoutVisualLines,
-	offerTextMeasurement,
-} from "@jiscribe/doc/unstable";
+import type { RichText, TextMeasureFont, VisualLine } from "@jiscribe/doc";
+import { layoutVisualLines, offerTextMeasurement } from "@jiscribe/doc";
 
 import { nodeTextMeasurement } from "./measure/nodeTextMeasurer";
 

@@ -1,7 +1,7 @@
 import type {
 	ObjectTextEditOverflowResolver,
 	ObjectTypeDefinition,
-} from "@jiscribe/canvas";
+} from "@jiscribe/canvas-sdk";
 import {
 	createFrameBehavior,
 	createFrameObjectDefinition,

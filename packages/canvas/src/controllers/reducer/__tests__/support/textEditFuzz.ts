@@ -1,14 +1,12 @@
 import { isString } from "@jiscribe/basic-validators";
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { InlineTextStyle } from "@jiscribe/doc/model/objects/types/text/InlineTextStyle";
-import { isSameInlineTextStyle } from "@jiscribe/doc/model/objects/types/text/InlineTextStyle";
-import type { RichText } from "@jiscribe/doc/model/objects/types/text/RichText";
+import type { CanvasDoc, InlineTextStyle, RichText } from "@jiscribe/doc";
 import {
+	isSameInlineTextStyle,
 	normalizeRichText,
 	remapRichText,
 	richTextToPlain,
-} from "@jiscribe/doc/rules/text/rich/richText";
-import { pickDefinedInlineTextStyle } from "@jiscribe/doc/rules/text/style/pickDefinedInlineTextStyle";
+	pickDefinedInlineTextStyle,
+} from "@jiscribe/doc";
 
 import { createTestState } from "./createTestState";
 import type { TextSlots } from "../../../../states/objects/types/TextSlots";
@@ -18,6 +16,10 @@ import { toggleTextFormatCommandId } from "../../../commands/text/ToggleTextForm
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
 import { textSlotPartSelection } from "../../../selection/__tests__/support/textSlotPartSelection";
+import {
+	hasTextDecorationToken,
+	setTextDecorationToken,
+} from "../../../style/entries/utils/textDecorationToken";
 import { toStyleIntent } from "../../../style/intent/toStyleIntent";
 import type { CoreStyleIntent } from "../../../style/StyleIntent";
 import { styleIntentValue } from "../../../style/StyleIntent";
@@ -28,12 +30,8 @@ import {
 	toggleTextFormatIntent,
 } from "../../../style/TextFormat";
 import { readSelectionStyle } from "../../../style/walk/readSelectionStyle";
-import { graftTextEditDraft } from "../../../utils/graftTextEditDraft";
-import { readTextEditDraft } from "../../../utils/readTextEditDraft";
-import {
-	hasTextDecorationToken,
-	setTextDecorationToken,
-} from "../../../utils/textDecorationToken";
+import { graftTextEditDraft } from "../../../textEdit/graftTextEditDraft";
+import { readTextEditDraft } from "../../../utils/uiState/readTextEditDraft";
 import type { CanvasAction } from "../../CanvasActions";
 import { createCanvasReducer } from "../../canvasReducer";
 

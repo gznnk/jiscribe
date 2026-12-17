@@ -25,7 +25,6 @@ export const PictogramHitPath = styled.path`
 	fill: transparent;
 	stroke: none;
 	pointer-events: auto;
-	cursor: grab;
 
 	&:focus {
 		outline: none;
@@ -41,7 +40,6 @@ export const PictogramHitArea = styled.rect`
 	fill: transparent;
 	stroke: none;
 	pointer-events: auto;
-	cursor: grab;
 
 	&:focus {
 		outline: none;

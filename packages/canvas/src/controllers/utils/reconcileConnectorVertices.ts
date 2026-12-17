@@ -1,8 +1,8 @@
-import { PRECISION } from "@jiscribe/doc/rules/rounding/precision";
+import { PRECISION } from "@jiscribe/doc";
 import { roundToDecimal } from "@jiscribe/geometry";
 import type { Point } from "@jiscribe/geometry";
 
-import { collectConnectorPoints } from "./calcConnectorBoundingBox";
+import { collectConnectorVertexPoints } from "./extent/calcConnectorBoundingBox";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import {
 	isConnectorState,
@@ -44,7 +44,7 @@ export const reconcileConnectorVertices = (
 		if (!isConnectorState(object) || object.points.length === 0) {
 			continue;
 		}
-		const drawnPath = collectConnectorPoints(
+		const drawnPath = collectConnectorVertexPoints(
 			object,
 			state.objects,
 			registries.objectOutline,

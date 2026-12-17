@@ -1230,3 +1230,140 @@ describe("parse: the staged pipeline", () => {
 		});
 	});
 });
+
+describe("parse: a poly shape's curve handles", () => {
+	const curvedPolygon = {
+		id: "p1",
+		type: "polygon",
+		points: [
+			{ x: 0, y: 0, handleOut: { x: 30, y: 0 } },
+			{ x: 100, y: 0, handleIn: { x: -30, y: 0 }, handleOut: { x: 0, y: 0 } },
+			{ x: 50, y: 80 },
+		],
+	};
+
+	it("keeps a polygon's and a polyline's handles, with no warning", () => {
+		const curvedPolyline = {
+			id: "l1",
+			type: "polyline",
+			points: [
+				{ x: 0, y: 0, handleIn: { x: 5, y: 5 } },
+				{ x: 100, y: 0, handleIn: { x: 0, y: -40 }, handleOut: { x: 9, y: 9 } },
+			],
+		};
+		const result = parse(text(validDoc([curvedPolygon, curvedPolyline])));
+		expect(result.kind).toBe("ok");
+		if (result.kind !== "ok") {
+			return;
+		}
+		expect(result.warnings).toEqual([]);
+		expect(result.doc.root).toEqual([curvedPolygon, curvedPolyline]);
+	});
+
+	it("drops an unknown name inside a handle and keeps the handle", () => {
+		const result = parse(
+			text(
+				validDoc([
+					{
+						...curvedPolygon,
+						points: [
+							{ x: 0, y: 0, handleOut: { x: 30, y: 0, z: 1 } },
+							...curvedPolygon.points.slice(1),
+						],
+					},
+				]),
+			),
+		);
+		expect(result.kind).toBe("ok");
+		if (result.kind !== "ok") {
+			return;
+		}
+		expect(result.warnings.map((warning) => warning.path)).toEqual([
+			"root[0].points[0].handleOut.z",
+		]);
+		expect(result.doc.root[0]).toEqual(curvedPolygon);
+	});
+
+	it("rejects a handle that is not an offset of numbers, at its own path", () => {
+		const result = parse(
+			text(
+				validDoc([
+					{
+						...curvedPolygon,
+						points: [
+							curvedPolygon.points[0],
+							{ x: 100, y: 0, handleIn: { x: "a", y: 0 } },
+							curvedPolygon.points[2],
+						],
+					},
+				]),
+			),
+		);
+		expect(result.kind).toBe("structure-error");
+		if (result.kind !== "structure-error") {
+			return;
+		}
+		expect(result.diagnostics).toContainEqual(
+			expect.objectContaining({
+				path: "root[0].points[1].handleIn",
+				severity: "error",
+			}),
+		);
+	});
+
+	it("still warns about and drops a connector vertex's handle", () => {
+		const result = parse(
+			text(
+				validDoc([
+					rect("a"),
+					rect("b", { x: 100 }),
+					{
+						id: "c1",
+						type: "connector",
+						source: { owner: { id: "a" }, anchor: { kind: "center" } },
+						target: { owner: { id: "b" }, anchor: { kind: "center" } },
+						routing: "straight",
+						points: [{ x: 50, y: 50, handleIn: { x: 1, y: 1 } }],
+					},
+				]),
+			),
+		);
+		expect(result.kind).toBe("ok");
+		if (result.kind !== "ok") {
+			return;
+		}
+		expect(result.warnings.map((warning) => warning.path)).toEqual([
+			"root[2].points[0].handleIn",
+		]);
+		expect(result.doc.root[2]).toMatchObject({ points: [{ x: 50, y: 50 }] });
+		expect(result.doc.root[2]).not.toHaveProperty(["points", 0, "handleIn"]);
+	});
+
+	it("warns about and drops a connector vertex's malformed handle rather than failing", () => {
+		const result = parse(
+			text(
+				validDoc([
+					rect("a"),
+					rect("b", { x: 100 }),
+					{
+						id: "c1",
+						type: "connector",
+						source: { owner: { id: "a" }, anchor: { kind: "center" } },
+						target: { owner: { id: "b" }, anchor: { kind: "center" } },
+						routing: "straight",
+						points: [{ x: 50, y: 50, handleIn: "x" }],
+					},
+				]),
+			),
+		);
+		expect(result.kind).toBe("ok");
+		if (result.kind !== "ok") {
+			return;
+		}
+		expect(result.warnings.map((warning) => warning.path)).toEqual([
+			"root[2].points[0].handleIn",
+		]);
+		expect(result.doc.root[2]).toMatchObject({ points: [{ x: 50, y: 50 }] });
+		expect(result.doc.root[2]).not.toHaveProperty(["points", 0, "handleIn"]);
+	});
+});

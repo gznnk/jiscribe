@@ -6,15 +6,15 @@ import type {
 	ObjectState,
 	ObjectTextRegionCalculator,
 	ObjectTypeDefinition,
+	StateRecord,
 } from "@jiscribe/canvas";
-import type { StateRecord } from "@jiscribe/canvas/unstable";
 import {
 	createFrameBehavior,
 	createFrameMapper,
 	createFrameStateValidator,
 	createTextSlotPartKindDefinition,
 	TEXT_SLOT_PART_KIND,
-} from "@jiscribe/canvas/unstable";
+} from "@jiscribe/canvas";
 import { isCaptionText } from "@jiscribe/doc";
 import type { TransformedFrame } from "@jiscribe/geometry";
 

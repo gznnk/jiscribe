@@ -1,13 +1,11 @@
 import {
 	CONNECTOR_DOC_DEFAULTS,
 	ConnectorFeatures,
-} from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import type { ExtraConnectPoint } from "@jiscribe/doc/model/objects/connector/ExtraConnectPoint";
-import {
 	isFreeEndpointRef,
 	isSameEndpoint,
-} from "@jiscribe/doc/model/objects/types/EndpointRef";
-import { defaultRoutingForAnchors } from "@jiscribe/doc/rules/connector/defaultRoutingForAnchors";
+	defaultRoutingForAnchors,
+} from "@jiscribe/doc";
+import type { ExtraConnectPoint } from "@jiscribe/doc";
 import { isTransformedFrame, type Point } from "@jiscribe/geometry";
 
 import { isAnchorHandleId } from "./ConnectionAnchorTypes";
@@ -27,14 +25,14 @@ import type {
 	DragStartSnapshot,
 } from "../../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../../registries/ICanvasRegistries";
-import { EMPTY_SELECTION } from "../../../../selection/CanvasSelection";
-import { claimDrag } from "../../../../utils/claimDrag";
-import { closeStencilPopups } from "../../../../utils/closeStencilPopups";
 import { commitEdit, commitEditIfChanged } from "../../../../utils/commitEdit";
 import { createCowObjects } from "../../../../utils/cowObjects";
 import { isConnectableObject } from "../../../../utils/isConnectableObject";
+import { closeStencilPopups } from "../../../../utils/uiState/closeStencilPopups";
+import { EMPTY_SELECTION } from "../../../../utils/uiState/emptySelection";
 import { ControlStrategy } from "../../../registry/ControlStrategy";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
+import { claimDrag } from "../../../utils/claimDrag";
 import { SNAP_THRESHOLD_PX } from "../../utils/snap/findSnap";
 
 /**
@@ -348,7 +346,7 @@ export class ConnectionAnchorEventHandler extends ControlStrategy {
 			// the edited endpoint's anchor actually changed, derive routing from the new anchors
 			// (onto a center → straight, onto an edge → orthogonal). Gating on an actual anchor
 			// change keeps a no-op grab (or a wiggle back to the start) from silently rewriting
-			// routing; an explicit straight/orthogonal choice is always left intact.
+			// routing; an explicit routing choice is always left intact.
 			const baseEndpoint =
 				endpointToUpdate === "source" ? base.source : base.target;
 			const updatedEndpoint =
@@ -398,7 +396,7 @@ export class ConnectionAnchorEventHandler extends ControlStrategy {
 	 * Derives the routing default from the endpoints' anchors (center endpoint →
 	 * straight, both connectPoint → orthogonal). Applied while creating a connector,
 	 * and on re-anchor only when routing was never explicitly set (the caller gates
-	 * on `routing === undefined`), so an explicit straight/orthogonal choice is kept.
+	 * on `routing === undefined`), so an explicit routing choice is kept.
 	 * Rebuilt each drag frame so a "straight" set on a prior frame is dropped once
 	 * the endpoint moves off a center anchor (orthogonal is the field's absence).
 	 */

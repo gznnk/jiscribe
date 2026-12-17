@@ -6,8 +6,8 @@ import {
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../../../states/objects/primitives/group/GroupState";
 import { MIN_GROUP_DIMENSION } from "../../../../../../states/utils/groupDimensions";
-import { collectObjectsPoints } from "../../../../../utils/collectObjectPoints";
-import type { ConnectorRouteRegistries } from "../../../../../utils/VisualExtentRegistries";
+import { collectObjectsPoints } from "../../../../../utils/extent/collectObjectPoints";
+import type { ConnectorRouteRegistries } from "../../../../../utils/extent/VisualExtentRegistries";
 
 /**
  * Computes the bounding box of the multiSelectGroup (accounting for rotation).

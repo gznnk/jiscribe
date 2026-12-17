@@ -1,4 +1,4 @@
-import { TEXT_BOX_PADDING_X, TEXT_BOX_PADDING_Y } from "@jiscribe/doc/unstable";
+import { TEXT_BOX_PADDING_X, TEXT_BOX_PADDING_Y } from "@jiscribe/doc";
 import type { Rect } from "@jiscribe/geometry";
 import { describe, it, expect } from "vitest";
 

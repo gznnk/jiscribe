@@ -1,4 +1,4 @@
-import type { CanvasPlugin } from "@jiscribe/canvas";
+import type { CanvasPlugin } from "@jiscribe/canvas-sdk";
 
 import { TABLE_CELL_SELECTION_COMMANDS } from "./commands/tableCellSelectionCommands";
 import { TABLE_INSERT_COMMANDS } from "./commands/tableInsertCommands";

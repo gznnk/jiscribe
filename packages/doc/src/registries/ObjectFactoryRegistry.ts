@@ -13,7 +13,7 @@ import { DEFAULT_MIN_DRAW_SIZE } from "../rules/geometry/calcDrawBounds";
  * To add a new object type, create an `ObjectFactory` in that type's folder and
  * declare it as the `factory` of that type's definition (`builtinObjectDocDefinitions`
  * for a built-in, the shape definition for a plugin). Callers create through
- * `createDoc` / `createDocFromBounds` and support the new type without any edits.
+ * `createDoc` / `createDocFromBounds` / `createDocFromPoints` and support the new type without any edits.
  */
 export class ObjectFactoryRegistry {
 	private readonly entries = new Map<ObjectType, ObjectFactory>();
@@ -32,6 +32,20 @@ export class ObjectFactoryRegistry {
 	 */
 	supportsBoundsDrawing(type: ObjectType): boolean {
 		return this.entries.get(type)?.createDocFromBounds !== undefined;
+	}
+
+	/**
+	 * Whether the shape can be drawn vertex by vertex (creation from a list of
+	 * vertices). Determined by the presence of both `createDocFromPoints` and
+	 * `createDocFromBounds`: the drawing tool is armed only for a shape with the
+	 * latter (see `supportsBoundsDrawing`).
+	 */
+	supportsPathDrawing(type: ObjectType): boolean {
+		const factory = this.entries.get(type);
+		return (
+			factory?.createDocFromPoints !== undefined &&
+			factory.createDocFromBounds !== undefined
+		);
 	}
 
 	/**
@@ -80,6 +94,27 @@ export class ObjectFactoryRegistry {
 			return null;
 		}
 		return factory.createDocFromBounds(x1, y1, x2, y2, overrides, minSize);
+	}
+
+	/**
+	 * Creates a doc of the type from a list of vertices
+	 * (`ObjectFactory.createDocFromPoints`).
+	 *
+	 * @param type - The object type to create
+	 * @param points - The vertices in drawing order, in the document's coordinate space; the factory copies them (see `ObjectFactory.createDocFromPoints`)
+	 * @param overrides - Field values replacing the type's defaults
+	 * @returns null when the type has no registered factory, has no `createDocFromPoints`, or `points` is shorter than the type's minimum
+	 */
+	createDocFromPoints(
+		type: ObjectType,
+		points: readonly Point[],
+		overrides?: Record<string, unknown>,
+	): ObjectDoc | null {
+		const factory = this.entries.get(type);
+		if (!factory?.createDocFromPoints) {
+			return null;
+		}
+		return factory.createDocFromPoints(points, overrides);
 	}
 
 	clear(): void {

@@ -1,14 +1,12 @@
 import type {
 	ObjectPartKindDefinition,
 	ObjectPartSelection,
-} from "@jiscribe/canvas";
+	CanvasControllerState,
+	ICanvasRegistries,
+} from "@jiscribe/canvas-sdk";
 import {
 	collectObjectPartIds,
 	TEXT_SLOT_PART_KIND,
-} from "@jiscribe/canvas-sdk";
-import type {
-	CanvasControllerState,
-	ICanvasRegistries,
 } from "@jiscribe/canvas-sdk";
 
 import { countTableTracks, parseTableTrackPartId } from "../grid/tableTrack";

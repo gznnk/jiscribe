@@ -104,4 +104,32 @@ describe("snapLabelPositionToMidpoints", () => {
 		).toBe(placement);
 		expect(snapLabelPositionToMidpoints(placement, [], 8)).toBe(placement);
 	});
+
+	it("takes the legs it is given instead of the segments", () => {
+		// Four 10-long segments on one line, read as two 20-long legs: the
+		// midpoints are 0.25, 0.5 and 0.75, not those of the segments (0.125, …).
+		const path = [
+			{ x: 0, y: 0 },
+			{ x: 10, y: 0 },
+			{ x: 20, y: 0 },
+			{ x: 30, y: 0 },
+			{ x: 40, y: 0 },
+		];
+		const nearSegmentMiddle = { position: 0.13, offset: 0 };
+		expect(
+			snapLabelPositionToMidpoints(nearSegmentMiddle, path, 2, [20, 20]),
+		).toBe(nearSegmentMiddle);
+		expect(snapLabelPositionToMidpoints(nearSegmentMiddle, path, 2)).toEqual({
+			position: 0.125,
+			offset: 0,
+		});
+		expect(
+			snapLabelPositionToMidpoints(
+				{ position: 0.27, offset: 0 },
+				path,
+				2,
+				[20, 20],
+			),
+		).toEqual({ position: 0.25, offset: 0 });
+	});
 });

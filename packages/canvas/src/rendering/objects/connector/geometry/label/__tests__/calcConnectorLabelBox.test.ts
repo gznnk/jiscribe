@@ -1,11 +1,11 @@
-import { CONNECTOR_LABEL_DEFAULTS } from "@jiscribe/doc/model/objects/connector/ConnectorDoc";
-import { TEXT_BLOCK_MIN_WIDTH } from "@jiscribe/doc/rules/text/block/calcTextBlockSize";
-import type { TextMeasureFont } from "@jiscribe/doc/rules/text/measure/TextMeasureFont";
-import { createEstimateTextMeasurement } from "@jiscribe/doc/rules/text/measure/TextMeasurement";
 import {
+	CONNECTOR_LABEL_DEFAULTS,
+	TEXT_BLOCK_MIN_WIDTH,
+	createEstimateTextMeasurement,
 	offerTextMeasurement,
 	resetTextMeasurementForTests,
-} from "@jiscribe/doc/rules/text/measure/textMeasurementSlot";
+} from "@jiscribe/doc";
+import type { TextMeasureFont } from "@jiscribe/doc";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { calcConnectorLabelAnchor } from "../calcConnectorLabelAnchor";

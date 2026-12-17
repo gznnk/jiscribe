@@ -226,16 +226,20 @@ describe("validateConnectorDoc", () => {
 		);
 	});
 
-	it("yields no error when routing is straight / orthogonal", () => {
-		const straight = {
+	it.each([
+		"straight",
+		"straightRounded",
+		"orthogonal",
+		"orthogonalRounded",
+		"curved",
+	])("yields no error when routing is %s", (routing) => {
+		const o = {
 			points: validPoints,
 			source: ownedRef,
 			target: freeRef,
-			routing: "straight",
+			routing,
 		};
-		const orthogonal = { ...straight, routing: "orthogonal" };
-		expect(validateConnectorDoc(straight, "root")).toEqual([]);
-		expect(validateConnectorDoc(orthogonal, "root")).toEqual([]);
+		expect(validateConnectorDoc(o, "root")).toEqual([]);
 	});
 
 	it("is an error when routing has an unknown value", () => {
@@ -246,7 +250,9 @@ describe("validateConnectorDoc", () => {
 			routing: "diagonal",
 		};
 		const errors = validateConnectorDoc(o, "root");
-		expect(errors.some((e) => e.path === "root.routing")).toBe(true);
+		expect(errors.find((e) => e.path === "root.routing")?.message).toBe(
+			'connector.routing must be one of "straight" | "straightRounded" | "orthogonal" | "orthogonalRounded" | "curved".',
+		);
 	});
 
 	// ─── label (connector label) ───

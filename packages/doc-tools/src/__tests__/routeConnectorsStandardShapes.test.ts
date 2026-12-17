@@ -63,8 +63,8 @@ describe("routeConnectors on the shipped container shapes", () => {
 					anchor: { kind: "edge", side: "right", t: 0.5 },
 				},
 				target: { anchor: { kind: "edge", side: "left", t: 0.5 } },
-				points: [],
 			});
+			expect(findObject(parsed, connectorId)).not.toHaveProperty("points");
 		},
 	);
 });

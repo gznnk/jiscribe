@@ -30,6 +30,42 @@ type CommandMenuItem =
 	| { type: "callback"; commandId: string }
 	| { type: "separator" };
 
+/** The menu over the canvas background, where nothing is selected (see selectContextMenuTarget). */
+const CANVAS_MENU_ITEMS: readonly CommandMenuItem[] = [
+	{ type: "command", commandId: "undo" },
+	{ type: "command", commandId: "redo" },
+	{ type: "separator" },
+	{ type: "callback", commandId: "paste" },
+	{ type: "command", commandId: "selectAll" },
+	{ type: "separator" },
+	{ type: "command", commandId: "export" },
+];
+
+/**
+ * The menu over a selection. Every item is listed whatever is selected, and
+ * one that cannot run is drawn disabled, so the rows keep their places.
+ */
+const SELECTION_MENU_ITEMS: readonly CommandMenuItem[] = [
+	{ type: "command", commandId: "cut" },
+	{ type: "command", commandId: "copy" },
+	{ type: "command", commandId: "duplicate" },
+	{ type: "callback", commandId: "paste" },
+	{ type: "command", commandId: "delete" },
+	{ type: "separator" },
+	{ type: "command", commandId: "selectAll" },
+	{ type: "command", commandId: "deselectAll" },
+	{ type: "separator" },
+	{ type: "command", commandId: "bringToFront" },
+	{ type: "command", commandId: "bringForward" },
+	{ type: "command", commandId: "sendBackward" },
+	{ type: "command", commandId: "sendToBack" },
+	{ type: "separator" },
+	{ type: "command", commandId: "group" },
+	{ type: "command", commandId: "ungroup" },
+	{ type: "separator" },
+	{ type: "command", commandId: "export" },
+];
+
 type ContextMenuProps = {
 	position: { clientX: number; clientY: number } | null;
 	canvasState: CanvasControllerState;
@@ -51,35 +87,26 @@ const ContextMenuBody: React.FC<ContextMenuBodyProps> = ({
 	const messages = useCanvasMessages();
 	const locale = useCanvasLocale();
 	const resolveCommand = useCommandState(canvasState);
-	const { left, top } = useContextMenuPosition(position, menuRef);
-
-	const menuItems: CommandMenuItem[] = [
-		{ type: "command", commandId: "cut" },
-		{ type: "command", commandId: "copy" },
-		{ type: "command", commandId: "duplicate" },
-		{ type: "callback", commandId: "paste" },
-		{ type: "command", commandId: "delete" },
-		{ type: "separator" },
-		{ type: "command", commandId: "selectAll" },
-		{ type: "command", commandId: "deselectAll" },
-		{ type: "separator" },
-		{ type: "command", commandId: "bringToFront" },
-		{ type: "command", commandId: "bringForward" },
-		{ type: "command", commandId: "sendBackward" },
-		{ type: "command", commandId: "sendToBack" },
-		{ type: "separator" },
-		{ type: "command", commandId: "group" },
-		{ type: "command", commandId: "ungroup" },
-		{ type: "separator" },
-		{ type: "command", commandId: "layoutTopToBottom" },
-		{ type: "command", commandId: "layoutLeftToRight" },
-		{ type: "command", commandId: "routeConnectors" },
-		{ type: "separator" },
-		{ type: "command", commandId: "export" },
-	];
+	const menuItems =
+		canvasState.selection.objectIds.length > 0
+			? SELECTION_MENU_ITEMS
+			: CANVAS_MENU_ITEMS;
+	const { left, top } = useContextMenuPosition(
+		position,
+		menuRef,
+		menuItems.length,
+	);
 
 	return (
-		<Menu ref={menuRef} style={{ left, top }}>
+		// A target of its own, so a press on a separator or a disabled item stays
+		// with the menu instead of reaching the canvas under it, where a right
+		// click would drop the selection the menu is about.
+		<Menu
+			ref={menuRef}
+			style={{ left, top }}
+			data-kind="menu"
+			data-id="context-menu"
+		>
 			{menuItems.map((item, index) => {
 				if (item.type === "separator") {
 					return <MenuSeparator key={`sep-${index}`} />;

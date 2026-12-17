@@ -1,4 +1,4 @@
-import type { StencilIconProps } from "@jiscribe/canvas";
+import type { StencilIconProps } from "@jiscribe/canvas-sdk";
 import { createStencilIcon } from "@jiscribe/canvas-sdk";
 import type { NamedExoticComponent } from "react";
 import { createElement } from "react";

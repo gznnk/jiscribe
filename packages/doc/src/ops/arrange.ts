@@ -1,101 +1,103 @@
 import type { Rect } from "@jiscribe/geometry";
 
 import { DocOperationError } from "./errors";
-import { requireObjects } from "./utils/objectAccess";
-import { requireObjectBounds, translateObject } from "./utils/objectGeometry";
+import {
+	findNestedIds,
+	findRepeatedIds,
+	rejectIds,
+	requireObjects,
+} from "./utils/objectAccess";
+import {
+	requireObjectOccupiedBounds,
+	translateObject,
+} from "./utils/objectGeometry";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
-
-/** Which edge (or midline) of the selection every object is brought to. */
-export type AlignEdge =
-	"left" | "centerX" | "right" | "top" | "centerY" | "bottom";
-
-/** Axis objects are spread along; the other axis is left alone. */
-export type DistributeAxis = "horizontal" | "vertical";
+import {
+	type AlignEdge,
+	calcAlignDeltas,
+	calcDistributeDeltas,
+	type DistributeAxis,
+	isHorizontalAlignEdge,
+} from "../rules/geometry/arrangeDeltas";
 
 type MeasuredObject = { object: ObjectRecord; bounds: Rect };
 
-/** Measure every id up front, so a call that cannot be carried out changes nothing. */
-const measureAll = (
+/**
+ * The objects that move as one block each, measured up front so a call that cannot
+ * be carried out changes nothing. An id inside another listed id moves only with
+ * that ancestor, so it is neither measured nor moved on its own.
+ */
+const measureUnits = (
 	doc: CanvasDoc,
 	ids: readonly string[],
 	definitions: DocDefinitions,
 	minimumCount: number,
 	operation: string,
 ): MeasuredObject[] => {
+	// A repeated id would be moved twice, the second time off a box it no longer has.
+	rejectIds(findRepeatedIds(ids), "given more than once");
 	if (ids.length < minimumCount) {
 		throw new DocOperationError(
 			`${operation} needs at least ${minimumCount} objects, got ${ids.length}`,
 		);
 	}
-	return requireObjects(doc, ids, definitions).map(({ object }) => ({
+	const locations = requireObjects(doc, ids, definitions);
+	const listedAncestorByNestedId = findNestedIds(doc, ids, definitions);
+	const units = locations.filter(
+		({ object }) => !listedAncestorByNestedId.has(object.id),
+	);
+	if (units.length < minimumCount) {
+		const nestings = ids
+			.filter((id) => listedAncestorByNestedId.has(id))
+			.map(
+				(id) =>
+					`${id} is inside ${listedAncestorByNestedId.get(id)}, which is listed too`,
+			);
+		throw new DocOperationError(
+			`${operation} needs at least ${minimumCount} objects that move on their own, got ${units.length}: ${nestings.join("; ")}`,
+		);
+	}
+	return units.map(({ object }) => ({
 		object,
-		bounds: requireObjectBounds(object, definitions),
+		bounds: requireObjectOccupiedBounds(object, definitions),
 	}));
 };
 
-/** The coordinate on `edge` shared by the whole selection. */
-const calcAlignTarget = (
-	measured: readonly MeasuredObject[],
-	edge: AlignEdge,
-): number => {
-	const boxes = measured.map(({ bounds }) => bounds);
-	switch (edge) {
-		case "left":
-			return Math.min(...boxes.map((box) => box.x));
-		case "right":
-			return Math.max(...boxes.map((box) => box.x + box.width));
-		case "centerX": {
-			const left = Math.min(...boxes.map((box) => box.x));
-			const right = Math.max(...boxes.map((box) => box.x + box.width));
-			return (left + right) / 2;
-		}
-		case "top":
-			return Math.min(...boxes.map((box) => box.y));
-		case "bottom":
-			return Math.max(...boxes.map((box) => box.y + box.height));
-		case "centerY": {
-			const top = Math.min(...boxes.map((box) => box.y));
-			const bottom = Math.max(...boxes.map((box) => box.y + box.height));
-			return (top + bottom) / 2;
-		}
-	}
+/** Move each unit along one axis by its own delta. */
+const translateUnits = (
+	units: readonly MeasuredObject[],
+	deltas: readonly number[],
+	isHorizontal: boolean,
+	definitions: DocDefinitions,
+): void => {
+	units.forEach(({ object }, index) => {
+		translateObject(
+			object,
+			isHorizontal ? deltas[index] : 0,
+			isHorizontal ? 0 : deltas[index],
+			definitions,
+		);
+	});
 };
-
-/** Where `edge` currently sits on one object. */
-const readEdge = (bounds: Rect, edge: AlignEdge): number => {
-	switch (edge) {
-		case "left":
-			return bounds.x;
-		case "right":
-			return bounds.x + bounds.width;
-		case "centerX":
-			return bounds.x + bounds.width / 2;
-		case "top":
-			return bounds.y;
-		case "bottom":
-			return bounds.y + bounds.height;
-		case "centerY":
-			return bounds.y + bounds.height / 2;
-	}
-};
-
-const isHorizontalEdge = (edge: AlignEdge): boolean =>
-	edge === "left" || edge === "right" || edge === "centerX";
 
 /**
  * Line objects up on one edge of their combined bounding box, mutating `doc` in place.
  *
  * Only the axis the edge belongs to moves: aligning to "left" changes x and leaves y alone.
  * The selection as a whole stays where it is, because the target is taken from its own
- * extent rather than from any one object.
+ * extent rather than from any one object. Each object is measured by the box it occupies
+ * as drawn, rotation included (getObjectOccupiedBounds), and one inside another listed
+ * object moves only with that one.
  *
  * @param doc - Mutated in place
- * @param ids - Ids to align; at least 2, all existing and all positionable
+ * @param ids - Ids to align; at least 2, each once, all existing and all positionable, and
+ *   at least 2 of them not inside another listed id
  * @param edge - Edge or midline to line up on
  * @param definitions - Type table `features.geometry` is read from
- * @throws {@link DocOperationError} for fewer than 2 ids, an id that is missing, or one
+ * @throws {@link DocOperationError} for a repeated id, fewer than 2 ids, an id that is
+ *   missing, fewer than 2 left once the ids inside another listed id are set aside, or one
  *   that has no position of its own (a connector) — before anything is moved
  */
 export const alignObjects = (
@@ -104,37 +106,39 @@ export const alignObjects = (
 	edge: AlignEdge,
 	definitions: DocDefinitions,
 ): void => {
-	const measured = measureAll(doc, ids, definitions, 2, "align");
-	const target = calcAlignTarget(measured, edge);
-	const horizontal = isHorizontalEdge(edge);
-	for (const { object, bounds } of measured) {
-		const delta = target - readEdge(bounds, edge);
-		translateObject(
-			object,
-			horizontal ? delta : 0,
-			horizontal ? 0 : delta,
-			definitions,
-		);
-	}
+	const units = measureUnits(doc, ids, definitions, 2, "align");
+	translateUnits(
+		units,
+		calcAlignDeltas(
+			units.map(({ bounds }) => bounds),
+			edge,
+		),
+		isHorizontalAlignEdge(edge),
+		definitions,
+	);
 };
 
 /**
  * Spread objects along one axis with equal gaps, mutating `doc` in place.
  *
- * The objects keep the order they are already in along that axis, and the first one never
- * moves. With `spacing` omitted the outermost two stay put and everything between them is
- * spaced evenly — the usual "distribute" — which needs at least 3 objects; with `spacing`
- * given the gaps are set to it and the row grows or shrinks to the right (or downwards).
+ * The objects are taken in the order of their leading edge (left, or top) along that axis,
+ * a tie keeping the order of `ids`, and the first one never moves. With `spacing` omitted
+ * the first and the last in that order stay put and everything between them is spaced
+ * evenly — the usual "distribute" — which needs at least 3 objects; with `spacing` given
+ * the gaps are set to it and the row grows or shrinks to the right (or downwards). Each
+ * object is measured by the box it occupies as drawn, rotation included
+ * (getObjectOccupiedBounds), and one inside another listed object moves only with that one.
  *
  * @param doc - Mutated in place
- * @param ids - Ids to spread; all existing and all positionable
+ * @param ids - Ids to spread; each once, all existing and all positionable
  * @param axis - "horizontal" spreads along x and leaves y alone; "vertical" the reverse
  * @param spacing - Gap in px between one object's trailing edge and the next one's leading
  *   edge. Omitted divides the space the selection already occupies; 0 butts them together,
  *   and a negative value overlaps them
  * @param definitions - Type table `features.geometry` is read from
- * @throws {@link DocOperationError} for too few ids (2 with `spacing`, 3 without), an id
- *   that is missing, or one that has no position of its own — before anything is moved
+ * @throws {@link DocOperationError} for a repeated id, too few ids (2 with `spacing`, 3
+ *   without) before or after the ids inside another listed id are set aside, an id that is
+ *   missing, or one that has no position of its own — before anything is moved
  */
 export const distributeObjects = (
 	doc: CanvasDoc,
@@ -143,36 +147,21 @@ export const distributeObjects = (
 	spacing: number | undefined,
 	definitions: DocDefinitions,
 ): void => {
-	const measured = measureAll(
+	const units = measureUnits(
 		doc,
 		ids,
 		definitions,
 		spacing === undefined ? 3 : 2,
 		"distribute",
 	);
-	const horizontal = axis === "horizontal";
-	const startOf = ({ bounds }: MeasuredObject): number =>
-		horizontal ? bounds.x : bounds.y;
-	const sizeOf = ({ bounds }: MeasuredObject): number =>
-		horizontal ? bounds.width : bounds.height;
-
-	const ordered = [...measured].sort(
-		(left, right) => startOf(left) - startOf(right),
+	translateUnits(
+		units,
+		calcDistributeDeltas(
+			units.map(({ bounds }) => bounds),
+			axis,
+			spacing,
+		),
+		axis === "horizontal",
+		definitions,
 	);
-	const totalSize = ordered.reduce((sum, entry) => sum + sizeOf(entry), 0);
-	const last = ordered[ordered.length - 1];
-	const span = startOf(last) + sizeOf(last) - startOf(ordered[0]);
-	const gap = spacing ?? (span - totalSize) / (ordered.length - 1);
-
-	let cursor = startOf(ordered[0]);
-	for (const entry of ordered) {
-		const delta = cursor - startOf(entry);
-		translateObject(
-			entry.object,
-			horizontal ? delta : 0,
-			horizontal ? 0 : delta,
-			definitions,
-		);
-		cursor += sizeOf(entry) + gap;
-	}
 };

@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 
 import { createBuiltinObjectFactoryRegistry } from "./support/builtinObjectFactoryRegistry";
+import type { ObjectFactory } from "../../plugin/ObjectFactory";
+import { createObjectFactoryRegistry } from "../ObjectFactoryRegistry";
 
 const objectFactory = createBuiltinObjectFactoryRegistry();
 const pos = { x: 100, y: 200 };
@@ -228,5 +230,55 @@ describe("createDocFromBounds", () => {
 			expect(e.rx).toBe(20);
 			expect(e.ry).toBe(10);
 		});
+	});
+});
+
+describe("supportsPathDrawing", () => {
+	it("is true for the types created from a list of vertices", () => {
+		expect(objectFactory.supportsPathDrawing("polyline")).toBe(true);
+		expect(objectFactory.supportsPathDrawing("polygon")).toBe(true);
+	});
+
+	it("is false for a type without createDocFromPoints", () => {
+		expect(objectFactory.supportsPathDrawing("rect")).toBe(false);
+	});
+
+	// The drawing tool is armed through createDocFromBounds, so a factory with
+	// createDocFromPoints alone would never be reached.
+	it("is false for a factory with createDocFromPoints but no createDocFromBounds", () => {
+		const registry = createObjectFactoryRegistry();
+		const { createDocFromBounds: _omitted, ...pointsOnlyFactory } =
+			objectFactory.get("polyline") as ObjectFactory;
+		registry.register("polyline", pointsOnlyFactory);
+
+		expect(registry.supportsPathDrawing("polyline")).toBe(false);
+	});
+});
+
+describe("createDocFromPoints", () => {
+	const drawnPoints = [
+		{ x: 0, y: 0 },
+		{ x: 30, y: 0 },
+		{ x: 30, y: 40 },
+	];
+
+	it("creates through the type's factory", () => {
+		const doc = objectFactory.createDocFromPoints("polygon", drawnPoints, {
+			stroke: "#00ff00",
+		}) as unknown as Record<string, unknown>;
+
+		expect(doc.type).toBe("polygon");
+		expect(doc.points).toEqual(drawnPoints);
+		expect(doc.stroke).toBe("#00ff00");
+	});
+
+	it("returns null for a type that cannot be created from vertices", () => {
+		expect(objectFactory.createDocFromPoints("rect", drawnPoints)).toBeNull();
+	});
+
+	it("returns null below the type's minimum number of points", () => {
+		expect(
+			objectFactory.createDocFromPoints("polygon", drawnPoints.slice(0, 2)),
+		).toBeNull();
 	});
 });

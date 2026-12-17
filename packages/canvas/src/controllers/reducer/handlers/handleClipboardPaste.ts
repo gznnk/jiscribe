@@ -2,6 +2,7 @@ import { handlePaste } from "./handlePaste";
 import type { ObjectPartPasteContent } from "../../../rendering/objects/registry/ObjectPartClipboardTypes";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { parseClipboardParts } from "../../commands/selection/PartClipboardFormat";
+import { commitPartWrite } from "../../parts/utils/commitPartWrite";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import type {
 	ObjectPartRange,
@@ -9,7 +10,6 @@ import type {
 } from "../../selection/CanvasSelection";
 import type { PickedParts } from "../../selection/readers/readPickedParts";
 import { readPickedParts } from "../../selection/readers/readPickedParts";
-import { commitPartWrite } from "../../utils/commitPartWrite";
 import { normalizeLineEndings } from "../../utils/normalizeLineEndings";
 import type { PasteClipboardAction } from "../CanvasActions";
 

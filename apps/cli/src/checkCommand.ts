@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
@@ -7,6 +6,7 @@ import { diagnoseDoc, validateDoc } from "@jiscribe/doc-tools";
 import { diagnoseImageSources } from "@jiscribe/doc-tools/file";
 
 import { parseCommandArgs } from "./parseCommandArgs";
+import { readDocText } from "./readDocText";
 import { formatDiagnosticLine, hasError } from "./reportLines";
 
 const usageFor = (diagnose: boolean): string =>
@@ -25,7 +25,7 @@ const checkFile = async (
 ): Promise<FileReport> => {
 	let text: string;
 	try {
-		text = readFileSync(file, "utf8");
+		text = readDocText(file);
 	} catch (error) {
 		return {
 			file,
@@ -57,7 +57,7 @@ const checkFile = async (
  * Runs `validate` or `diagnose` over the files named on the command line and
  * prints what they came to.
  *
- * @param argv - Arguments after the sub-command name; every positional is a file path (globs are the shell's job), and `--json` swaps the one-line-per-finding output for a single JSON object
+ * @param argv - Arguments after the sub-command name; every positional is a file path (globs are the shell's job) naming a document or an image with one embedded, and `--json` swaps the one-line-per-finding output for a single JSON object
  * @param diagnose - Whether to add the diagnosis on top of validation — what does not fit or cannot be seen, and image files missing beside the document — which is the whole difference between the two sub-commands
  * @returns The process exit code: 0 when every file passed, 1 when any produced an error
  */

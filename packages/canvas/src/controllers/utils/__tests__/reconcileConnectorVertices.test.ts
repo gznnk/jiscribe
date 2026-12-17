@@ -15,7 +15,7 @@ const registries = createTestRegistries();
 /** Free-endpoint connector: the drawn path depends only on the endpoint coordinates. */
 const makeConnector = (
 	id: string,
-	routing: "straight" | "orthogonal" | undefined,
+	routing: "straight" | "orthogonal" | "curved" | undefined,
 	points: Point[],
 	source: Point,
 	target: Point,
@@ -117,6 +117,20 @@ describe("reconcileConnectorVertices", () => {
 			c1: makeConnector(
 				"c1",
 				"straight",
+				[{ x: 30, y: 77 }],
+				{ x: 0, y: 0 },
+				{ x: 100, y: 120 },
+			),
+		});
+
+		expect(reconcileConnectorVertices(state, registries)).toBe(state);
+	});
+
+	it("leaves a curved connector's vertices alone, not writing the flattened curve over them", () => {
+		const state = makeState({
+			c1: makeConnector(
+				"c1",
+				"curved",
 				[{ x: 30, y: 77 }],
 				{ x: 0, y: 0 },
 				{ x: 100, y: 120 },

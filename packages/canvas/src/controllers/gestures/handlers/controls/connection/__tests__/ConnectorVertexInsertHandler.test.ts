@@ -7,7 +7,7 @@ import { createTestRegistries } from "../../../../../registries/createCanvasRegi
 import { connectorLabelPartSelection } from "../../../../../selection/__tests__/support/connectorLabelPartSelection";
 import { selectionOf } from "../../../../../selection/__tests__/support/selectionOf";
 import { vertexPartSelection } from "../../../../../selection/__tests__/support/vertexPartSelection";
-import { readTextEditDraft } from "../../../../../utils/readTextEditDraft";
+import { readTextEditDraft } from "../../../../../utils/uiState/readTextEditDraft";
 import type { HoveredElement } from "../../../../recognizer/GestureRecognizerTypes";
 import type { CanvasEvent } from "../../../../registry/GestureHandlerTypes";
 import { VertexControlHandler } from "../../vertex/VertexControlHandler";

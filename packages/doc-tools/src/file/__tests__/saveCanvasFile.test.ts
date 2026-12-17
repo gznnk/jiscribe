@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	CanvasFileError,
 	createEmptyCanvasDoc,
+	IntroducedDiagnosticsError,
 	loadCanvasFile,
 	saveCanvasFile,
 	type LoadedCanvasFile,
@@ -105,6 +106,41 @@ describe("saveCanvasFile", () => {
 
 		expect(await readFile(targetPath, "utf8")).toBe(outsideText);
 		expect(await readdir(dirname(targetPath))).toEqual(["target.jis.json"]);
+	});
+
+	it("throws IntroducedDiagnosticsError for a finding the edit adds, and a plain CanvasFileError for a file changed meanwhile", async () => {
+		const loaded = await loadCanvasFile(targetPath);
+		const rect = {
+			type: "rect",
+			id: "dup-1",
+			x: 0,
+			y: 0,
+			width: 10,
+			height: 10,
+		};
+		const invalidDoc = {
+			...loaded.doc,
+			root: [rect, { ...rect, x: 20 }],
+		} as unknown as CanvasDoc;
+
+		const introducedRefusal = await saveCanvasFile(targetPath, invalidDoc, {
+			validatorName,
+			loaded,
+		}).catch((error: unknown) => error);
+		expect(introducedRefusal).toBeInstanceOf(IntroducedDiagnosticsError);
+		expect(introducedRefusal).toBeInstanceOf(CanvasFileError);
+
+		await writeFile(
+			targetPath,
+			'{"version":1,"root":[{"type":"rect","id":"outside-1","x":0,"y":0,"width":10,"height":10}]}\n',
+			"utf8",
+		);
+		const changedRefusal = await saveCanvasFile(targetPath, loaded.doc, {
+			validatorName,
+			loaded,
+		}).catch((error: unknown) => error);
+		expect(changedRefusal).toBeInstanceOf(CanvasFileError);
+		expect(changedRefusal).not.toBeInstanceOf(IntroducedDiagnosticsError);
 	});
 
 	it("creates a file it was told is new, when nothing appeared there meanwhile", async () => {

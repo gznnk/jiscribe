@@ -1,4 +1,10 @@
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,6 +15,11 @@ import { runCheckCommand } from "../checkCommand";
 import { runMeasureCommand } from "../measureCommand";
 import { runRenderCommand } from "../renderCommand";
 import { formatDiagnosticLine, formatWarningLine } from "../reportLines";
+import {
+	BLANK_PNG,
+	EMBEDDED_DOC_TEXT,
+	writePngWithDoc,
+} from "./docImageFixtures";
 
 const fixture = (name: string): string =>
 	fileURLToPath(
@@ -148,6 +159,58 @@ describe("validate", () => {
 		);
 		expect(code).toBe(2);
 		expect(stderr).toMatch(/usage: jiscribe validate/);
+	});
+});
+
+describe("a document embedded in an image", () => {
+	it("is what validate reads from a .png", async () => {
+		const dirPath = mkdtempSync(join(tmpdir(), "jiscribe-cli-embedded-"));
+		try {
+			const file = join(dirPath, "fig.jis.png");
+			writePngWithDoc(file, EMBEDDED_DOC_TEXT);
+			const { code, stdout } = await captureAsync(() =>
+				runCheckCommand([file], false),
+			);
+			expect(stdout).toBe(`ok ${file}\n`);
+			expect(code).toBe(0);
+		} finally {
+			rmSync(dirPath, { recursive: true, force: true });
+		}
+	});
+
+	it("is what diagnose measures, reporting an overflow inside it", async () => {
+		const dirPath = mkdtempSync(join(tmpdir(), "jiscribe-cli-embedded-"));
+		try {
+			const file = join(dirPath, "cramped.jis.png");
+			writePngWithDoc(
+				file,
+				readFileSync(fixture("overflowing.jis.json"), "utf8"),
+			);
+			const { code, stdout } = await captureAsync(() =>
+				runCheckCommand([file], true),
+			);
+			expect(code).toBe(1);
+			expect(stdout).toMatch(/^error .* cramped text overflows rect 60x40/m);
+		} finally {
+			rmSync(dirPath, { recursive: true, force: true });
+		}
+	});
+
+	it("is an error when the image carries none, not a JSON syntax error", async () => {
+		const dirPath = mkdtempSync(join(tmpdir(), "jiscribe-cli-embedded-"));
+		try {
+			const file = join(dirPath, "plain.png");
+			writeFileSync(file, BLANK_PNG);
+			const { code, stdout } = await captureAsync(() =>
+				runCheckCommand([file], false),
+			);
+			expect(code).toBe(1);
+			expect(stdout).toMatch(
+				/^error .*plain\.png - cannot read: no jiscribe document is embedded/,
+			);
+		} finally {
+			rmSync(dirPath, { recursive: true, force: true });
+		}
 	});
 });
 

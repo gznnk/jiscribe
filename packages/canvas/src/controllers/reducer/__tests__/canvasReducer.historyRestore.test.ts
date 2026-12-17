@@ -1,5 +1,5 @@
-import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import { advanceTextMeasurementGeneration } from "@jiscribe/doc/rules/text/measure/textMeasurementSlot";
+import type { CanvasDoc } from "@jiscribe/doc";
+import { advanceTextMeasurementGeneration } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { createTestState } from "./support/createTestState";
@@ -12,11 +12,11 @@ import { rectDoc, twoRectsDoc } from "./support/fixtures";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { UndoCommand } from "../../commands/history/UndoCommand";
-import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import {
 	createDocSnapshotFromState,
 	resolveDocSnapshot,
-} from "../../utils/resolveDocSnapshot";
+} from "../../history/resolveDocSnapshot";
+import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 
 /**
  * Undo, redo and revert restore the state an entry holds as is, so whatever

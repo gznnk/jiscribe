@@ -1,10 +1,12 @@
-import type { SelectionControlProps } from "@jiscribe/canvas";
+import type {
+	SelectionControlProps,
+	LocaleMessages,
+} from "@jiscribe/canvas-sdk";
 import {
 	collectObjectPartIds,
 	resolveLocaleMessages,
 	useCanvasLocale,
 } from "@jiscribe/canvas-sdk";
-import type { LocaleMessages } from "@jiscribe/canvas-sdk";
 import { memo } from "react";
 
 import { ErEntityGripStrip } from "./ErEntityGripStrip";

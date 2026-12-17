@@ -9,6 +9,7 @@ import {
 	readTextSlots,
 	readTextField,
 	requireTextSlotId,
+	writeBodyText,
 } from "./utils/textFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
@@ -163,9 +164,12 @@ const applyTextWrite = (write: TextWrite): void => {
 		return;
 	}
 	if (write.kind === "body") {
-		write.object.text = write.keepsRunStyle
-			? rewriteBody(write.object.text, write.text)
-			: write.text;
+		writeBodyText(
+			write.object,
+			write.keepsRunStyle
+				? rewriteBody(write.object.text, write.text)
+				: write.text,
+		);
 		return;
 	}
 	const { slot } = write;
@@ -184,8 +188,9 @@ const applyTextWrite = (write: TextWrite): void => {
  * Rewrite one object's text, mutating `doc` in place.
  *
  * What "text" means follows the type: a single-body shape takes the string as it is, a
- * slotted shape rewrites one named slot, and a connector's text is its label — where an
- * empty string removes the label rather than leaving a blank one.
+ * slotted shape rewrites one named slot, and a connector's text is its label. An empty
+ * string leaves a single body with no `text` field, and removes a connector's label
+ * rather than leaving a blank one.
  *
  * @param doc - Mutated in place
  * @param id - Id of the object to retext; must exist in the root tree

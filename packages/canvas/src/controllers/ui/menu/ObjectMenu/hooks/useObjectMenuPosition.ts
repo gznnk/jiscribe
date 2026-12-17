@@ -12,11 +12,11 @@ import { useLingeringFlag } from "./useLingeringFlag";
 import type { ObjectPartKindRegistry } from "../../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
+import { calcPartRegionWorldBounds } from "../../../../parts/utils/calcPartRegionWorldBounds";
 import { useCanvasRegistries } from "../../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../../selection/CanvasSelection";
-import { calcObjectsBoundingBox } from "../../../../utils/calcObjectBoundingBox";
-import { calcPartRegionWorldBounds } from "../../../../utils/calcPartRegionWorldBounds";
-import { readTextEditDraft } from "../../../../utils/readTextEditDraft";
+import { calcObjectsBoundingBox } from "../../../../utils/extent/calcObjectBoundingBox";
+import { readTextEditDraft } from "../../../../utils/uiState/readTextEditDraft";
 import { collectOutlinedPartRegions } from "../../../utils/collectOutlinedPartRegions";
 
 /** Distance between the ObjectMenu and the object (px) */
@@ -87,6 +87,7 @@ export function useObjectMenuPosition(
 		inertialScrolling,
 		objectMenuOpenId,
 		isChromeExpanded,
+		previewOwner,
 	} = state;
 	const isMarqueeDragging = drag?.kind === "marquee";
 	// Whether a session is open, which the menu measurement below keys on: what
@@ -158,6 +159,11 @@ export function useObjectMenuPosition(
 		if (isChromeExpanded) {
 			return false;
 		}
+		// Preview edits nothing. Entering it already empties the selection; this
+		// keeps the menu away should one arrive anyway.
+		if (previewOwner !== null) {
+			return false;
+		}
 		return true;
 	}, [
 		selectedIds,
@@ -165,6 +171,7 @@ export function useObjectMenuPosition(
 		isViewUnsettled,
 		isMarqueeDragging,
 		isChromeExpanded,
+		previewOwner,
 	]);
 
 	useLayoutEffect(() => {

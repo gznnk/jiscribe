@@ -220,6 +220,42 @@ const pointSchema = z
 	})
 	.strict();
 
+/** One handle of a vertex: an offset from it, not a world point. */
+const vertexHandleSchema = z
+	.object({
+		x: z.number().describe("Offset in px from the vertex along +x."),
+		y: z.number().describe("Offset in px from the vertex along +y (down)."),
+	})
+	.strict();
+
+/**
+ * One vertex of a polygon or polyline, which may bend its two segments; only
+ * add_objects' `points` and set_points_many take it, a connector's points
+ * staying plain (pointSchema). The shape alone is declared here: whether the
+ * offsets are finite and whether the type takes handles is the ops' to check
+ * (requirePolyPoints).
+ */
+const polyVertexSchema = z
+	.object({
+		x: z.number().describe("World x in px."),
+		y: z.number().describe("World y in px."),
+		handleIn: vertexHandleSchema
+			.optional()
+			.describe(
+				"Bends the segment arriving here: its control point sits at this vertex plus this offset. Omitted, that side of the segment is straight.",
+			),
+		handleOut: vertexHandleSchema
+			.optional()
+			.describe(
+				"Bends the segment leaving here: its control point sits at this vertex plus this offset. Omitted, that side of the segment is straight.",
+			),
+	})
+	.strict();
+
+/** How a curved segment is written; add_objects' and set_points_many's `points` share it. */
+const POLY_CURVE_NOTE =
+	"A segment from A to B is a cubic Bézier through A + A.handleOut and B + B.handleIn (offsets from each vertex, unturned); with neither handle it is straight. A polygon's closing segment uses the last handleOut and the first handleIn; a polyline's first handleIn and last handleOut bend nothing.";
+
 /**
  * Which named text an argument picks; get_text, set_texts, measure_text and
  * set_text_styles share it.
@@ -265,9 +301,13 @@ const labelPlacementSchema = {
 		),
 };
 
+/** What the rounded and curved routings are; drawing and changing a connector share it. */
+const ROUTING_VARIANTS_NOTE =
+	'"straightRounded" and "orthogonalRounded" take the same path as "straight" and "orthogonal" with the corners rounded; "curved" draws a smooth curve that leaves each attached end square to its side.';
+
 /** What a connector's points are; drawing and changing a connector share it. */
 const CONNECTOR_POINTS_NOTE =
-	'Corners between the endpoints, source → target, any number; with routing "straight" the line runs exactly through them.';
+	'Corners between the endpoints, source → target, any number; with routing "straight" the line runs exactly through them, "straightRounded" rounds each corner off just inside it, and "curved" bends smoothly through each of them.';
 
 /** The endpoints and options one connector is drawn with: one connect_many entry. */
 const connectorDrawSchema = {
@@ -310,7 +350,9 @@ const connectorDrawSchema = {
 	routing: z
 		.enum(ConnectorRoutings)
 		.optional()
-		.describe("Line shape; omit to derive it from the anchors."),
+		.describe(
+			`Line shape; omit to derive it from the anchors. ${ROUTING_VARIANTS_NOTE}`,
+		),
 	points: z
 		.array(pointSchema)
 		.optional()
@@ -348,7 +390,10 @@ const connectorChangeSchema = {
 		.optional()
 		.describe('Arrowhead at the target end; "None" removes it.'),
 	arrowScale: arrowScaleSchema,
-	routing: z.enum(ConnectorRoutings).optional().describe("Line shape."),
+	routing: z
+		.enum(ConnectorRoutings)
+		.optional()
+		.describe(`Line shape. ${ROUTING_VARIANTS_NOTE}`),
 	points: z
 		.array(pointSchema)
 		.optional()
@@ -421,7 +466,7 @@ export const createCanvasToolDescriptors = (
 	const listObjectsTool = defineCanvasTool(
 		"list_objects",
 		[
-			"Map the whole canvas: one summary per object (id, type, bounding box, holding group, text), back to front, each group followed by what it holds.",
+			"Map the whole canvas: one summary per object (id, type, bounds, holding group, text), back to front, each group followed by what it holds. bounds is the box get_object_bounds reports, rotation included.",
 			"A connector has a null box. A very large drawing is cut off, and the result says so; narrow it with find_objects.",
 		].join(" "),
 		{},
@@ -451,7 +496,7 @@ export const createCanvasToolDescriptors = (
 			within: rectSchema
 				.optional()
 				.describe(
-					"Keep objects whose bounding box lies entirely inside this rect, edges included; one straddling the edge, or with no box, never matches.",
+					"Keep objects whose bounds, as list_objects reports them (rotation included), lie entirely inside this rect, edges included; one straddling the edge, or with no box, never matches.",
 				),
 			inGroup: z
 				.string()
@@ -480,7 +525,7 @@ export const createCanvasToolDescriptors = (
 	const getObjectBoundsTool = defineCanvasTool(
 		"get_object_bounds",
 		[
-			"Measure the box one object occupies in world coordinates, in the top-left form add_objects and set_positions take; rotation is ignored.",
+			"Measure the axis-aligned box one object occupies as drawn, rotation included, in world coordinates: the top-left set_positions takes, so handing it back leaves the object where it is. For a turned shape it is the box around its turned frame (larger than the outline of a turned ellipse or diamond), and its stored x / y differ from it.",
 			"A group is measured from what it holds; a connector says it has no box rather than failing. For what is drawn, decoration included, use measure_visual_bounds.",
 		].join(" "),
 		{
@@ -493,7 +538,7 @@ export const createCanvasToolDescriptors = (
 	const getCombinedBoundsTool = defineCanvasTool(
 		"get_combined_bounds",
 		[
-			"Measure the box several objects occupy together, or the whole drawing when ids are omitted; rotation is ignored.",
+			"Measure the box several objects occupy together as drawn, each measured as get_object_bounds measures it, or the whole drawing when ids are omitted.",
 			"Ids with no box (a connector) are skipped, and a set with none says so rather than failing; an id not on the canvas is an error.",
 		].join(" "),
 		{
@@ -628,7 +673,7 @@ export const createCanvasToolDescriptors = (
 			.boolean()
 			.optional()
 			.describe(
-				`Leave the height out of the document, so the shape is as tall as its text, now and as it is edited. ${AUTO_HEIGHT_TYPES_NOTE}; refused together with height. set_height_mode switches it later.`,
+				`Leave the height out of the document, so the shape is as tall as its text, now and as it is edited. ${AUTO_HEIGHT_TYPES_NOTE}; refused together with height. set_height_mode switches it later. Turned or flipped vertically, the document then stores x / y on the shape's own top edge (the side its first line is on), so a growing text moves its own bottom edge alone.`,
 			),
 		textLayout: z
 			.enum(TextLayouts)
@@ -643,11 +688,11 @@ export const createCanvasToolDescriptors = (
 				'Label text, for a type with one body of text. A type with named slots (list_types: text "slots", as record) refuses it: use set_texts. A type keeping texts in properties of its own takes them in extraProps, and a type with no text (list_types: text null) refuses it.',
 			),
 		points: z
-			.array(pointSchema)
+			.array(polyVertexSchema)
 			.min(2)
 			.optional()
 			.describe(
-				"Vertices in world coordinates, in drawing order; polygon (3 or more, never repeating the first) and polyline (2 or more) only. They place and size the shape, so x / y / width / height are ignored, yet x / y are required: pass the vertices' top-left. Omitted, the type's own outline.",
+				`Vertices in world coordinates, in drawing order; polygon (3 or more, never repeating the first) and polyline (2 or more) only. They place and size the shape, so x / y / width / height are ignored, yet x / y are required: pass the vertices' top-left. Omitted, the type's own outline. ${POLY_CURVE_NOTE}`,
 			),
 		rotation: z
 			.number()
@@ -668,7 +713,7 @@ export const createCanvasToolDescriptors = (
 		"add_objects",
 		[
 			"Add objects to the canvas, one or many per call.",
-			"x / y are the top-left of each bounding box in px, +x right and +y down. An omitted width / height is the shape's own default, written into the document like any other.",
+			"x / y are the top-left of each bounding box in px, +x right and +y down, before any rotation turns it: for a rotated object get_object_bounds then reports the box it occupies turned, not these. An omitted width / height is the shape's own default, written into the document like any other.",
 			"Style an entry only with what its type has: anything else is refused, and the error names what it takes.",
 			"Created in the order given. All or nothing: the error names the failing index. Returns the new ids in order.",
 		].join(" "),
@@ -706,7 +751,7 @@ export const createCanvasToolDescriptors = (
 		"connect_many",
 		[
 			'Join objects with connectors, many per call. Both anchors "center" give a straight line; edge anchors give an orthogonal route that keeps off shapes.',
-			'routing "straight" with points draws a free path through those corners. One end may be a bare point (sourcePoint / targetPoint), never both — that is a polyline.',
+			'routing "straight" with points draws a free path through those corners ("straightRounded" rounds them off, "curved" bends smoothly through them). One end may be a bare point (sourcePoint / targetPoint), never both — that is a polyline.',
 			"Ends must already exist, so add objects in an earlier call; list_types says which types take an end. All or nothing: the error names the failing entry. Returns the connector ids in order; re-route with update_connectors.",
 		].join(" "),
 		{
@@ -732,7 +777,7 @@ export const createCanvasToolDescriptors = (
 	const setPositionsTool = defineCanvasTool(
 		"set_positions",
 		[
-			"Move objects so each bounding box starts at a top-left of its own, many per call.",
+			"Move objects so the box each occupies as drawn, as get_object_bounds reports it, starts at a top-left of its own, many per call. For a rotated shape that box is the one around its turned frame, and its stored x / y differ from it.",
 			"An omitted axis stays as it is, and attached connectors follow. To shift a set by one delta, use translate_objects. All or nothing: the error names the failing entry.",
 		].join(" "),
 		{
@@ -768,8 +813,8 @@ export const createCanvasToolDescriptors = (
 	const resizeObjectsTool = defineCanvasTool(
 		"resize_objects",
 		[
-			"Resize objects, each to a size of its own and keeping its top-left corner, many per call. An omitted axis keeps its extent.",
-			"A group scales its children, so a group and an object inside it cannot share a call.",
+			"Resize objects, each to a size of its own, many per call; the top-left of the box get_object_bounds reports for each stays where it is. An omitted axis keeps its extent. For a rotated shape width / height are its own before the rotation, not the box get_object_bounds reports.",
+			"For a group width / height are those of the box get_object_bounds reports, and its children scale with it, a rotated child along its own axes (a rotated group's own rotation is left out). The box a group ends at can miss the size asked for when it holds a child rotated other than a quarter turn or one sized by its content (a text, table or ER entity, which only moves); get_object_bounds reads it. A group and an object inside it cannot share a call.",
 			'A connector is refused, and so is a type stored as a point (set_extra_props changes what sizes it), except a text in textLayout "block", which takes a width (the one it wraps in) and never a height.',
 			"Each id once. All or nothing: the error names the failing entry.",
 		].join(" "),
@@ -783,12 +828,16 @@ export const createCanvasToolDescriptors = (
 								.number()
 								.min(1)
 								.optional()
-								.describe("New width in px; omit to keep it."),
+								.describe(
+									"New width in px: a shape's own before its rotation, a group's that of its reported box; omit to keep it.",
+								),
 							height: z
 								.number()
 								.min(1)
 								.optional()
-								.describe("New height in px; omit to keep it."),
+								.describe(
+									"New height in px: a shape's own before its rotation, a group's that of its reported box; omit to keep it.",
+								),
 						})
 						.strict(),
 				)
@@ -804,6 +853,7 @@ export const createCanvasToolDescriptors = (
 		[
 			'Switch objects between a stated height ("fixed") and one following their text ("auto": as tall as the wrapped text, now and as it is edited).',
 			`${AUTO_HEIGHT_TYPES_NOTE} take this; any other is refused. All or nothing.`,
+			"Each shape's own top edge (the side its first line is on, turned and flipped with it) stays where it was, the height growing or shrinking from there.",
 		].join(" "),
 		{
 			ids: z.array(z.string()).min(1).describe("ids to switch."),
@@ -828,6 +878,7 @@ export const createCanvasToolDescriptors = (
 			"Turn objects to an absolute angle, clockwise degrees about each one's own centre; 0 stands it upright.",
 			"A group turns what it holds about the group's centre, so the objects inside change angle too; a group holding an object of a type this build does not know fails the call.",
 			"Polygons, polylines and connectors do not turn: they are skipped, and the result names them.",
+			"A shape with no height in the document stores x / y on its own top edge, so they change as it turns while its centre stays.",
 		].join(" "),
 		{
 			ids: z.array(z.string()).min(1).describe("ids to turn."),
@@ -853,9 +904,11 @@ export const createCanvasToolDescriptors = (
 						.object({
 							id: z.string().describe("id of the polygon or polyline."),
 							points: z
-								.array(pointSchema)
+								.array(polyVertexSchema)
 								.min(2)
-								.describe("The whole new outline, in drawing order."),
+								.describe(
+									`The whole new outline, in drawing order. ${POLY_CURVE_NOTE}`,
+								),
 						})
 						.strict(),
 				)
@@ -1105,7 +1158,7 @@ export const createCanvasToolDescriptors = (
 
 	const alignObjectsTool = defineCanvasTool(
 		"align_objects",
-		"Line objects up on one edge or midline of the box they occupy together. Only that axis moves, and the box stays where it is.",
+		"Line objects up on one edge or midline of the box they occupy together. Only that axis moves, and the box stays where it is. Each object is measured by the box it occupies as drawn, rotation included.",
 		{
 			ids: z.array(z.string()).min(2).describe("ids to align."),
 			edge: z
@@ -1120,7 +1173,7 @@ export const createCanvasToolDescriptors = (
 
 	const distributeObjectsTool = defineCanvasTool(
 		"distribute_objects",
-		"Spread objects along one axis. Without spacing the outermost two stay and the gaps between are evened out (3+ objects); with spacing the first stays and every gap is that many px.",
+		"Spread objects along one axis, taken in the order of their left (or top) edges. Without spacing the first and the last in that order stay and the gaps between are evened out (3+ objects); with spacing the first stays and every gap is that many px. Each object is measured by the box it occupies as drawn, rotation included.",
 		{
 			ids: z.array(z.string()).min(2).describe("ids to spread."),
 			axis: z
@@ -1142,7 +1195,7 @@ export const createCanvasToolDescriptors = (
 		[
 			"Arrange objects automatically as a layered graph: connectors decide the layers (a source before its targets), each layer is ordered to cut crossings, and every connector between placed objects is re-attached to the sides that now face each other with a right-angled route around what lies between, a label given room on its line. A shape's caption below its box gets room too, and a connector running through it is moved just beneath the shape.",
 			"Omit ids for the whole canvas; connectors among ids are skipped. A group or a container shape (a titled region shapes sit inside, such as a VPC boundary) keeps its members and is resized around them, and a container holds what lies inside it at the call, so name the contents with it.",
-			"The top-left corner the objects occupied together is kept. An object with no connector goes in the first layer.",
+			"The top-left corner of the objects' boxes together, each before its rotation, is kept. An object with no connector goes in the first layer.",
 		].join(" "),
 		{
 			ids: z
@@ -1315,7 +1368,7 @@ export const createCanvasToolDescriptors = (
 
 	const measureConnectorPathTool = defineCanvasTool(
 		"measure_connector_path",
-		"Trace where a connector is really drawn: both endpoints as they landed on the outlines and every corner the router put in, none of which the document stores.",
+		"Trace where a connector is really drawn: both endpoints as they landed on the outlines and every corner in between, the router's included, none of which the document stores. For a curved connector the points approximate the curve; its vertices are its points (get_object).",
 		{
 			id: z.string().describe("id of the connector to trace."),
 		},
@@ -1398,8 +1451,8 @@ export const createCanvasToolDescriptors = (
 	const getInteractionStatusTool = defineCanvasTool(
 		"get_interaction_status",
 		[
-			"Read what the user is doing on the canvas right now: the kind of drag under way, the object whose text is open in the editor, whether the view is coasting from a pan, the armed drawing tool, and an open dialog.",
-			"While a text is open, or a drag other than inert, pan or marquee is under way, hold off on every edit until it ends: an edit written meanwhile can cut off what the user is doing.",
+			"Read what the user is doing on the canvas right now: the kind of drag under way, the object whose text is open in the editor, whether the view is coasting from a pan, the armed drawing tool and whether the user is placing a polyline's or polygon's vertices with it, an open dialog, and whether the canvas is in preview, where the selection stays empty and cannot be set.",
+			"While a text is open, a polyline's or polygon's vertices are being placed, or a drag other than inert, pan or marquee is under way, hold off on every edit until it ends: an edit written meanwhile can cut off what the user is doing.",
 			"A snapshot of the moment: read it again rather than trusting an old answer.",
 		].join(" "),
 		{},
@@ -1513,11 +1566,11 @@ export const createCanvasToolDescriptors = (
 
 	const undoTool = defineCanvasTool(
 		"undo",
-		"Take back your own last canvas change. Refused once the user has edited the canvas themselves; fix things forward then.",
+		"Take back your own last canvas change. Refused when someone else's edit since stands in the way; fix things forward then.",
 		{},
 		() => ({ kind: "undo" }),
-		// The AI's own snapshot history, kept by the host apart from the canvas undo
-		// stack so it can never reach a change the user made
+		// A history of the AI's own changes the host keeps, apart from the canvas
+		// undo stack, so it can never take back a change the user made
 		{ drives: ["agent"] },
 	);
 

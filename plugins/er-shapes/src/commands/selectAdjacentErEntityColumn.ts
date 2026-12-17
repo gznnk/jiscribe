@@ -1,6 +1,8 @@
-import type { ObjectPartRange } from "@jiscribe/canvas";
+import type {
+	ObjectPartRange,
+	CanvasControllerState,
+} from "@jiscribe/canvas-sdk";
 import { readActivePartFocusId } from "@jiscribe/canvas-sdk";
-import type { CanvasControllerState } from "@jiscribe/canvas-sdk";
 
 import { readErEntityCommandTarget } from "./readErEntityCommandTarget";
 import { ER_ENTITY_COLUMN_PART_KIND } from "../parts/erEntityColumnPartKind";

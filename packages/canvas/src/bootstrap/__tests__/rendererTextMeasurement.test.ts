@@ -1,4 +1,4 @@
-import type { TextMeasureFont } from "@jiscribe/doc/rules/text/measure/TextMeasureFont";
+import type { TextMeasureFont } from "@jiscribe/doc";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createRendererTextMeasurement } from "../rendererTextMeasurement";

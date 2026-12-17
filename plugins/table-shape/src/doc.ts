@@ -7,13 +7,13 @@ import {
 	createFrameDocValidator,
 	createPointObjectFactory,
 	numberOverride,
-	type PointObjectSizeCalculator,
 } from "@jiscribe/canvas-sdk/doc";
 import type {
 	CanvasDocPlugin,
 	ObjectDocBoundsCalculator,
 	ObjectDocDefinition,
-} from "@jiscribe/doc";
+	PointObjectSizeCalculator,
+} from "@jiscribe/canvas-sdk/doc";
 import { convertFrameToRect } from "@jiscribe/geometry";
 
 import { calcTableDocFrameSize } from "./layout/calcTableDocFrameSize";

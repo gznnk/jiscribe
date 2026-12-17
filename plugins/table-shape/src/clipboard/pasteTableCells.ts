@@ -2,7 +2,7 @@ import type {
 	ObjectPartPasteContent,
 	ObjectPartPick,
 	ObjectPartRange,
-} from "@jiscribe/canvas";
+} from "@jiscribe/canvas-sdk";
 import { TEXT_SLOT_PART_KIND } from "@jiscribe/canvas-sdk";
 
 import { matchTableHtmlStyles } from "./matchTableHtmlStyles";

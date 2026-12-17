@@ -4,14 +4,20 @@ import type {
 	EndpointRef,
 	ObjectDoc,
 } from "@jiscribe/doc";
-import { extractShapeStyleDefaults } from "@jiscribe/doc";
 import {
+	extractShapeStyleDefaults,
 	calcArrowHeadLength,
+	isConnectorDrawnCurved,
 	resolveArrowHeadPath,
 	resolveConnectorDocPath,
 	resolveShapeStyle,
-} from "@jiscribe/doc/unstable";
-import { calcEuclideanDistance, type Point } from "@jiscribe/geometry";
+} from "@jiscribe/doc";
+import {
+	calcEuclideanDistance,
+	hasPolyCurve,
+	type Point,
+	type PolyVertex,
+} from "@jiscribe/geometry";
 import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
 
 import { offerNodeTextMeasurement } from "./measureWrappedText";
@@ -25,7 +31,7 @@ const SAME_HEADING_SINE_TOLERANCE = 1e-9;
 
 /** The fields of a line carrying arrowheads that this check reads. */
 type ArrowLineDoc = ObjectDoc & {
-	points?: Point[];
+	points?: PolyVertex[];
 	startArrow?: ArrowType;
 	endArrow?: ArrowType;
 	strokeWidth?: number;
@@ -98,19 +104,33 @@ const calcBendDistance = (points: readonly Point[]): number | null => {
  *
  * A connector's starts from its drawn path (resolveConnectorDocPath), a
  * polyline's from its stored points; either is then collapsed as the renderer
- * collapses it before aiming a head (resolveArrowHeadPath).
+ * collapses it before aiming a head (resolveArrowHeadPath). A polyline with a
+ * curve (hasPolyCurve) answers null, as a curved connector does.
  */
 const resolveArrowPath = (
 	line: ArrowLineDoc,
 	objectsById: ReadonlyMap<string, ObjectDoc>,
 ): readonly Point[] | null => {
 	if (line.type === "polyline") {
-		return line.points === undefined ? null : resolveArrowHeadPath(line.points);
+		// A curve has no corner for a head to cover.
+		return line.points === undefined || hasPolyCurve(line.points, false)
+			? null
+			: resolveArrowHeadPath(line.points);
 	}
 	if (
 		line.source === undefined ||
 		line.target === undefined ||
 		line.points === undefined
+	) {
+		return null;
+	}
+	// The resolved path is the curve's vertices, not the line the heads are aimed along.
+	if (
+		isConnectorDrawnCurved({
+			source: line.source,
+			target: line.target,
+			routing: line.routing,
+		})
 	) {
 		return null;
 	}
@@ -143,7 +163,10 @@ const resolveArrowPath = (
  * declares no default arrowhead, the same reading the renderer makes. The head's
  * size is the line's `strokeWidth` and `arrowScale`, over its type's defaults,
  * over the canvas-wide last resort. Passed over: a connector with no stored
- * points (its route is chosen on the canvas), and one whose path cannot be
+ * points (its route is chosen on the canvas), one drawn curved (a curve has no
+ * corner for a head to cover; a self-loop carrying `"curved"` is drawn at right
+ * angles and is looked at), a polyline with a curved segment (hasPolyCurve) for
+ * the same reason, and one whose path cannot be
  * resolved from the document alone — an end on a connect point its owner's type
  * declares, an owner missing or outside the shipped set.
  *

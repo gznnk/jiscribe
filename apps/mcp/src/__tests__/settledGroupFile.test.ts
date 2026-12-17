@@ -1,7 +1,7 @@
 // A file holding a group of one member opens with that group dissolved and a
 // warning. The warning is the file's own, so a write-back adding nothing to it is
-// not refused, and the undo history, recorded on the dissolved document the next
-// call loads again, still matches the file.
+// not refused, and undo, taking the write back off the dissolved document the
+// next call loads again, still goes through.
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 

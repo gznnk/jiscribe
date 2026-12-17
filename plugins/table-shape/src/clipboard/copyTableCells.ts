@@ -1,8 +1,8 @@
 import type {
 	ObjectPartClipboardContent,
 	ObjectPartPick,
-} from "@jiscribe/canvas";
-import { richTextToPlain } from "@jiscribe/doc";
+} from "@jiscribe/canvas-sdk";
+import { richTextToPlain } from "@jiscribe/canvas-sdk/doc";
 
 import { formatTableHtml } from "./formatTableHtml";
 import { formatTableTsv } from "./formatTableTsv";

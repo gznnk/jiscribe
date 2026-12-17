@@ -1,5 +1,5 @@
-import { isEmptyRichText } from "@jiscribe/doc";
-import type { RichText, TextSlot } from "@jiscribe/doc";
+import { isEmptyRichText } from "@jiscribe/canvas-sdk/doc";
+import type { RichText, TextSlot } from "@jiscribe/canvas-sdk/doc";
 
 import type { ErEntityState } from "./ErEntityState";
 import { reconcileErEntityBox } from "./reconcileErEntityBox";

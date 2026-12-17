@@ -1,7 +1,8 @@
+import { patchDragSnapshotObjects } from "./patchDragSnapshotObjects";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
-import { commitTextEditIfNeeded } from "../../../utils/commitTextEditIfNeeded";
-import { readOpenTextEdit } from "../../../utils/readOpenTextEdit";
+import { commitTextEditIfNeeded } from "../../../textEdit/commitTextEditIfNeeded";
+import { readOpenTextEdit } from "../../../textEdit/readOpenTextEdit";
 
 /**
  * commitTextEditIfNeeded for the handlers whose gestures can change canvas
@@ -23,13 +24,13 @@ import { readOpenTextEdit } from "../../../utils/readOpenTextEdit";
  * At a dragStart the commit lands ahead of the drag's first frame: handleGesture
  * froze the drag's start snapshot before routing, and a frame that moves is
  * rebuilt from it, so every object the commit changed is written into
- * `startSnapshot.objects` as well; left out, the next frame would put the old
- * text back. That is the owner, and whatever a commit taking its slot away
- * changed beside it through the kind's `delete` (connector ends moved by its
- * `connectPointRemap`).
+ * `startSnapshot.objects` as well (patchDragSnapshotObjects); left out, the
+ * next frame would put the old text back. That is the owner, and whatever a
+ * commit taking its slot away changed beside it through the kind's `delete`
+ * (connector ends moved by its `connectPointRemap`).
  *
- * Only `objects` is patched; the keyPoints, bboxes and snap candidates frozen
- * beside it are not rebuilt. A commit that writes text changes none of the
+ * The keyPoints, bboxes and snap candidates frozen beside `objects` are not
+ * rebuilt. A commit that writes text changes none of the
  * geometry they were frozen from (an auto-height resize lands later, in the
  * reducer). One that takes the slot away runs the kind's `delete`, which may;
  * the only kind doing so is the connector label, and those three hold no
@@ -49,23 +50,8 @@ export const commitTextEditIntoDragSnapshot = (
 	if (openEdit === null) {
 		return state;
 	}
-	const committed = commitTextEditIfNeeded(state, registries);
-	const { drag } = committed;
-	// Unchanged objects: the edit closed with nothing to write.
-	if (drag === null || committed.objects === state.objects) {
-		return committed;
-	}
-	const snapshotObjects = { ...drag.startSnapshot.objects };
-	for (const [objectId, committedObject] of Object.entries(committed.objects)) {
-		if (committedObject !== state.objects[objectId]) {
-			snapshotObjects[objectId] = committedObject;
-		}
-	}
-	return {
-		...committed,
-		drag: {
-			...drag,
-			startSnapshot: { ...drag.startSnapshot, objects: snapshotObjects },
-		},
-	};
+	return patchDragSnapshotObjects(
+		commitTextEditIfNeeded(state, registries),
+		state.objects,
+	);
 };

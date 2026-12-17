@@ -17,11 +17,15 @@ export const TOOLBAR_BUTTON_SIZE = 32;
 export const FLOATING_BAR_INSET = 12;
 
 /**
- * Distance in px from the viewport's top to the bottom edge of a top-bar pill,
- * whose content is one toolbar button tall (`TOOLBAR_BUTTON_SIZE`). A host
- * slot taller than that grows the pill past it, which this does not follow.
+ * Height in px of a top-bar pill, whose content is one toolbar button tall
+ * (`TOOLBAR_BUTTON_SIZE`). A host slot taller than that grows the pill past
+ * it, which this does not follow.
  */
-export const TOOLBAR_PILL_BOTTOM =
-	FLOATING_BAR_INSET +
-	TOOLBAR_BUTTON_SIZE +
-	2 * (FLOATING_BAR_PADDING + FLOATING_BAR_BORDER_WIDTH);
+export const TOOLBAR_PILL_HEIGHT =
+	TOOLBAR_BUTTON_SIZE + 2 * (FLOATING_BAR_PADDING + FLOATING_BAR_BORDER_WIDTH);
+
+/**
+ * Distance in px from the viewport's top to the bottom edge of a top-bar pill
+ * (`TOOLBAR_PILL_HEIGHT` tall).
+ */
+export const TOOLBAR_PILL_BOTTOM = FLOATING_BAR_INSET + TOOLBAR_PILL_HEIGHT;

@@ -283,6 +283,18 @@ describe("op with one tool, more", () => {
 		expect(report).toMatchObject({ ok: false, written: false, file: textPath });
 		expect(report.error?.index).toBeUndefined();
 		expect(report.error?.message).toMatch(/must name a canvas file/);
+		expect(report.error?.message).not.toMatch(/jiscribe extract/);
+	});
+
+	it("says how an image is edited when the file is a .png / .svg not named as a canvas image, never reading it", async () => {
+		const imagePath = join(workDir, "fig.png");
+		await writeFile(imagePath, "not read");
+		const { code, report } = await runOpReport([imagePath, "list_objects"]);
+		expect(code).toBe(1);
+		expect(report.error?.message).toMatch(/must name a canvas file/);
+		expect(report.error?.message).toMatch(
+			/\.jis\.png \/ \.jis\.svg: rename it, .*jiscribe extract/,
+		);
 	});
 
 	it("loads an existing file under --create rather than starting it over", async () => {

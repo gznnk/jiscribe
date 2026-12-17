@@ -1,4 +1,4 @@
-import { createFrameObjectFactory } from "@jiscribe/doc/definitions/factories/createFrameObjectFactory";
+import { createFrameObjectFactory } from "@jiscribe/doc";
 import type { Dimensions, Point } from "@jiscribe/geometry";
 
 import type { CanvasPlugin } from "../../../plugin/CanvasPlugin";

@@ -1,4 +1,4 @@
-import type { SemanticDiagnostic } from "@jiscribe/doc";
+import type { SemanticDiagnostic } from "@jiscribe/canvas-sdk/doc";
 import { describe, it, expect } from "vitest";
 
 import { calloutDocDefinition } from "../../../doc";

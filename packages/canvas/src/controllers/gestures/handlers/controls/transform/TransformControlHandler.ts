@@ -13,6 +13,7 @@ import { calcMultiSelectGroupBounds } from "./utils/calcMultiSelectGroupBounds";
 import { calcTransformDragResize } from "./utils/calcTransformDragResize";
 import { dropAutoHeightOnResize } from "./utils/dropAutoHeightOnResize";
 import { handleRotationDrag } from "./utils/handleRotationDrag";
+import { isUnchangedSinceDragStart } from "./utils/isUnchangedSinceDragStart";
 import {
 	calcMultiSelectGroupBoundsFromCache,
 	createMultiSelectResizeBoundsCache,
@@ -28,14 +29,14 @@ import type {
 	SnapFeedback,
 } from "../../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../../registries/ICanvasRegistries";
-import { claimDrag } from "../../../../utils/claimDrag";
-import { closeStencilPopups } from "../../../../utils/closeStencilPopups";
 import { commitEditIfChanged } from "../../../../utils/commitEdit";
 import { createCowObjects } from "../../../../utils/cowObjects";
-import { writeDragFeedback } from "../../../../utils/writeDragFeedback";
+import { closeStencilPopups } from "../../../../utils/uiState/closeStencilPopups";
 import { ControlStrategy } from "../../../registry/ControlStrategy";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
+import { claimDrag } from "../../../utils/claimDrag";
 import { isSnapSuppressed } from "../../utils/snap/isSnapSuppressed";
+import { writeDragFeedback } from "../../utils/writeDragFeedback";
 
 /**
  * Handles transform-control operations (resize and rotation).
@@ -101,7 +102,9 @@ export class TransformControlHandler extends ControlStrategy {
 		// height of whatever was following its text, before the snapshot below is
 		// read from for the rest of the gesture.
 		const resize = calcTransformDragResize(state, event, anchorType);
-		state = dropAutoHeightOnResize(state, resize);
+		const fixedHeightState = dropAutoHeightOnResize(state, resize);
+		const autoHeightDropped = fixedHeightState !== state;
+		state = fixedHeightState;
 
 		// For a multi-select resize, cache what the per-frame bounds derivation
 		// needs so it never re-collects every leaf vertex (#215)
@@ -121,13 +124,31 @@ export class TransformControlHandler extends ControlStrategy {
 			};
 		}
 
+		// The rotation writes the frame's angle every frame, so the angle it
+		// started from is kept here for each frame to turn the vertices from
+		// (handleRotationDrag)
+		if (
+			anchorType === "rotation" &&
+			startSnapshot &&
+			state.selectionPolyRotation != null
+		) {
+			startSnapshot = {
+				...startSnapshot,
+				selectionPolyRotation: state.selectionPolyRotation,
+			};
+		}
+
 		return claimDrag(
 			{
 				...state,
 				objectMenuOpenId: null,
 				...closeStencilPopups(),
 			},
-			{ kind: "transform", ...(resize && { resize }) },
+			{
+				kind: "transform",
+				...(resize && { resize }),
+				...(autoHeightDropped && { autoHeightDropped: true }),
+			},
 			{ edgeScroll: true, startSnapshot },
 		);
 	}
@@ -405,7 +426,10 @@ export class TransformControlHandler extends ControlStrategy {
 	}
 
 	/**
-	 * Handles drag end on a transform-control anchor.
+	 * Handles drag end on a transform-control anchor. A release that leaves the
+	 * document where the drag started (isUnchangedSinceDragStart) puts the objects back
+	 * to the snapshot and commits nothing, unless the dragStart already edited the document
+	 * (`autoHeightDropped`).
 	 */
 	private handleDragEnd(
 		state: CanvasControllerState,
@@ -414,6 +438,18 @@ export class TransformControlHandler extends ControlStrategy {
 		registries: ICanvasRegistries,
 	): CanvasControllerState {
 		const draggedState = this.handleDrag(state, event, anchorType, registries);
+		const drag = state.drag;
+		if (
+			drag?.kind === "transform" &&
+			!drag.autoHeightDropped &&
+			isUnchangedSinceDragStart(draggedState, drag.startSnapshot, anchorType)
+		) {
+			return {
+				...draggedState,
+				objects: drag.startSnapshot.objects,
+				multiSelectGroup: drag.startSnapshot.multiSelectGroup,
+			};
+		}
 		return commitEditIfChanged(state, draggedState);
 	}
 }

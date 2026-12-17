@@ -1,8 +1,10 @@
-﻿import type { CanvasDoc } from "@jiscribe/doc/model/canvas/CanvasDoc";
-import type { ObjectDoc } from "@jiscribe/doc/model/objects/base/ObjectDoc";
-import type { OpaqueObjectDoc } from "@jiscribe/doc/model/objects/base/OpaqueObjectDoc";
-import type { ObjectType } from "@jiscribe/doc/model/objects/types/ObjectType";
-import { holdsChildren } from "@jiscribe/doc/rules/tree/holdsChildren";
+﻿import type {
+	CanvasDoc,
+	ObjectDoc,
+	OpaqueObjectDoc,
+	ObjectType,
+} from "@jiscribe/doc";
+import { holdsChildren } from "@jiscribe/doc";
 import type { Point } from "@jiscribe/geometry";
 
 import type { CanvasState } from "./CanvasState";

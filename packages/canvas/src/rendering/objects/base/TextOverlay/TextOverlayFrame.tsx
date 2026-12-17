@@ -1,7 +1,5 @@
-import { DEFAULT_FONT_FAMILY } from "@jiscribe/doc/model/objects/types/text/CanvasFontFamily";
-import type { TextAlign } from "@jiscribe/doc/model/objects/types/text/TextAlign";
-import type { VerticalAlign } from "@jiscribe/doc/model/objects/types/text/VerticalAlign";
-import { TEXT_STYLE_FALLBACK } from "@jiscribe/doc/rules/text/style/textStyleFallback";
+import { DEFAULT_FONT_FAMILY, TEXT_STYLE_FALLBACK } from "@jiscribe/doc";
+import type { TextAlign, VerticalAlign } from "@jiscribe/doc";
 import { negativeToZero } from "@jiscribe/geometry";
 import type React from "react";
 import type { ReactNode } from "react";

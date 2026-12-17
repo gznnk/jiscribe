@@ -9,7 +9,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Auto layout makes room for the label below an icon or a pictogram.** The
+- **A diagram in a git diff opens view-only.** The sides of a diff (and the
+  other read-only views of source control and GitLens) are snapshots, not the
+  file, yet opened in the full editor; they now open as a preview you can pan
+  and zoom, with no toolbar or menus. Files in your workspace, including
+  virtual workspaces, open for editing as before.
+
+### Fixed
+
+- **An image whose file is not a picture draws its placeholder.** An image
+  naming a file that was there but could not be decoded (text saved as `.png`,
+  an SVG named `.png`, an empty file) drew nothing at all, where a missing file
+  draws the placeholder box; it now draws the placeholder too, in the editor and
+  in an exported image.
+
+## [0.13.0] - 2026-12-08
+
+### Security
+
+- **The bundled DOMPurify is now 3.5.1.** The advisories fixed there concern
+  an option the editor does not use, so no drawing was exposed; the bump keeps
+  the shipped version off the advisory list.
+
+### Added
+
+- **Auto layout, and redrawing the lines alone.** The new **Tidy up** section of
+  the properties sidebar (**Downward** / **Rightward**) arranges the shapes as
+  a layered graph: the lines decide the layers, crossings
+  are cut, and each line is re-attached to the sides that face each other with
+  a right-angled route around what lies between. With a selection, the selected
+  shapes are arranged as one graph; with nothing selected, each part of the
+  drawing joined by lines is arranged in place. **Lines only › Redraw** in the
+  sidebar reroutes the lines
+  without moving any shape. Each run is one undo step. The
   shapes that draw their text below the box (actor, server, package, envelope,
   queue, gear, lock, extract, cross, and the AWS, Azure and Google Cloud icons)
   are arranged with that label as part of them, so it stays inside the boundary
@@ -45,6 +77,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (events, triggers, webhooks) and a robot head (AI agents and bots). Like the
   gear and the lock, each draws its label below it.
 
+- **Rounded connector corners.** The routing menu and the properties sidebar's
+  routing row offer **Orthogonal, rounded** and **Straight, rounded**: the same
+  line with its corners rounded. A self-loop now shows the menu too, offering the
+  two right-angled shapes.
+
+- **Curved connectors.** The routing menu and the properties sidebar's routing
+  row offer **Curved**: a smooth curve through the line's vertices.
+
 ### Changed
 
 - **A file holding an empty group or a group of one member opens.** The canvas
@@ -63,10 +103,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   section per AWS category, Compute first, and the Lucide icons in one section
   per Lucide category, Accounts & access first (an icon in several categories
   shows in each), with a search over that set alone and a back button to the
-  library.
-- **The Icon and AWS sections of the shape library fill whole rows of six.**
-  The icon flyout and section add `bot`, `smartphone`, `send` and `x` (24
-  icons), and the AWS palette adds EBS `Volume` and `IAM Role` (102 icons).
+  library. Both sections now fill whole rows of six: the icon flyout and section
+  add `bot`, `smartphone`, `send` and `x` (24 icons), and the AWS palette adds
+  EBS `Volume` and `IAM Role` (102 icons).
 - **The editor's shape presets moved to a bar down the canvas's left edge.**
   The canvas starts collapsed: the top bar splits into two pills at the
   canvas's top corners along the same sides — top-left, undo / redo;

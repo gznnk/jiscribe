@@ -5,10 +5,11 @@ import { useCanvasTheme } from "../../../../foundation/theme/CanvasThemeContext"
 import { theme } from "../../../../foundation/theme/themeTokens";
 import { vertexPart } from "../../../../rendering/objects/utils/partAddress";
 import { SELECTED_HANDLE_STROKE_SCALE } from "../../utils/selectedHandleStrokeScale";
-
-const VERTEX_RING_RADIUS = 7;
-const VERTEX_RING_STROKE_WIDTH = 1.5;
-const VERTEX_RING_OPACITY = 0.6;
+import {
+	VERTEX_RING_OPACITY,
+	VERTEX_RING_RADIUS,
+	VERTEX_RING_STROKE_WIDTH,
+} from "../../utils/vertexRing";
 
 type VertexControlsProps = {
 	/**
@@ -29,6 +30,14 @@ type VertexControlsProps = {
 	 * @default null
 	 */
 	selectedVertexIndex?: number | null;
+	/**
+	 * Which vertices to draw: all of them, all but the selected one, or only the
+	 * selected one (nothing while none is selected). A layer splits them so that
+	 * what it draws in between (insert handles, curve handles) sits above the
+	 * other vertices and beneath the selected one.
+	 * @default "all"
+	 */
+	vertexFilter?: "all" | "unselected" | "selected";
 };
 
 /**
@@ -46,6 +55,7 @@ const VertexControlsComponent: React.FC<VertexControlsProps> = ({
 	points,
 	zoom = 1,
 	selectedVertexIndex = null,
+	vertexFilter = "all",
 }) => {
 	const { handleDimensions } = useCanvasTheme();
 	const adjustedVertexRadius = handleDimensions.anchorRadius / zoom;
@@ -56,6 +66,12 @@ const VertexControlsComponent: React.FC<VertexControlsProps> = ({
 		<g>
 			{points.map((point, index) => {
 				const isSelected = selectedVertexIndex === index;
+				if (
+					(vertexFilter === "unselected" && isSelected) ||
+					(vertexFilter === "selected" && !isSelected)
+				) {
+					return null;
+				}
 				return (
 					<Fragment key={index}>
 						{isSelected && (

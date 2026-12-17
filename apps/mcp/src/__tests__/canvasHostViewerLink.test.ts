@@ -30,7 +30,12 @@ import WebSocket from "ws";
 
 import { readSessionToken } from "./hostSession";
 import { VIEWER_STUB_HTML } from "./viewerStubHtml";
-import { startCanvasHost, type CanvasHost } from "../host/canvasHost";
+import {
+	startCanvasHost,
+	type CanvasHost,
+	type CanvasHostOptions,
+} from "../host/canvasHost";
+import type { ViewerWrite } from "../host/canvasHostTypes";
 import { createPathLock } from "../pathLock";
 import type {
 	CanvasHostClientMessage,
@@ -229,10 +234,15 @@ afterEach(async () => {
  *   flush timeout
  */
 const startTestHost = async (
-	options: {
-		flushEditsTimeoutMs?: number;
-		withFileLock?: <T>(filePath: string, task: () => Promise<T>) => Promise<T>;
-	} = {},
+	options: Partial<
+		Pick<
+			CanvasHostOptions,
+			| "flushEditsTimeoutMs"
+			| "withFileLock"
+			| "onViewerWrite"
+			| "onViewerEditsDropped"
+		>
+	> = {},
 ): Promise<CanvasHost> => {
 	const host = await startCanvasHost({
 		workspaceRoot,
@@ -409,6 +419,7 @@ describe("the file watch", () => {
 			// The lowercase hex SHA-256 of the text, which the viewer names again
 			// when it writes that text back
 			revision: expect.stringMatching(/^[0-9a-f]{64}$/),
+			viewOnly: false,
 		});
 	});
 
@@ -1055,6 +1066,87 @@ describe("openFile", () => {
 	});
 });
 
+describe("view-only", () => {
+	/** The viewOnly of every frame of one type a window was sent, in order */
+	const viewOnlyOf = (
+		viewer: FakeViewer,
+		type: "openCanvas" | "docChanged" | "docError",
+	): (boolean | undefined)[] =>
+		viewer.receivedFrames.flatMap((frame) =>
+			frame.type === type ? [frame.viewOnly] : [],
+		);
+
+	it("is carried on the openCanvas, and on the one a window connecting later is sent", async () => {
+		await writeOpenFile(emptyDocText);
+		const host = await startTestHost();
+		const viewer = await connectFakeViewer(host);
+
+		await host.openFile(OPEN_REL_PATH, { viewOnly: true });
+
+		await waitFor(() => viewOnlyOf(viewer, "openCanvas").length > 0);
+		expect(viewOnlyOf(viewer, "openCanvas")).toEqual([true]);
+		const laterViewer = await connectFakeViewer(host);
+		await waitFor(() => viewOnlyOf(laterViewer, "openCanvas").length > 0);
+		expect(viewOnlyOf(laterViewer, "openCanvas")).toEqual([true]);
+	});
+
+	it("is carried on the docChanged of an outside change and of a person's save", async () => {
+		await writeOpenFile(emptyDocText);
+		const host = await startTestHost();
+		const viewer = await connectFakeViewer(host);
+		await host.openFile(OPEN_REL_PATH, { viewOnly: true });
+		await waitFor(() => viewOnlyOf(viewer, "openCanvas").length > 0);
+
+		await writeOpenFile('{"version":1,"root":[{"type":"rect"}]}\n');
+		await waitFor(() => calcChangedTexts(viewer).length > 0);
+		const saved = await putOpenFile(
+			host,
+			OPEN_REL_PATH,
+			savedDocText,
+			readLatestRevision(viewer),
+		);
+
+		expect(saved.status).toBe(200);
+		await waitFor(() => calcChangedTexts(viewer).length > 1);
+		expect(viewOnlyOf(viewer, "docChanged")).toEqual([true, true]);
+	});
+
+	it("is said again by every open, one leaving it out showing the file editable", async () => {
+		await writeOpenFile(emptyDocText);
+		const host = await startTestHost();
+		const viewer = await connectFakeViewer(host);
+		await host.openFile(OPEN_REL_PATH, { viewOnly: true });
+		await waitFor(() => viewOnlyOf(viewer, "openCanvas").length > 0);
+
+		await host.openFile(OPEN_REL_PATH);
+
+		await waitFor(() => viewOnlyOf(viewer, "openCanvas").length > 1);
+		expect(viewOnlyOf(viewer, "openCanvas")).toEqual([true, false]);
+		await writeOpenFile('{"version":1,"root":[{"type":"rect"}]}\n');
+		await waitFor(() => calcChangedTexts(viewer).length > 0);
+		expect(viewOnlyOf(viewer, "docChanged")).toEqual([false]);
+		const laterViewer = await connectFakeViewer(host);
+		await waitFor(() => viewOnlyOf(laterViewer, "openCanvas").length > 0);
+		expect(viewOnlyOf(laterViewer, "openCanvas")).toEqual([false]);
+	});
+
+	it.each([true, false])(
+		"is carried on the docError of a file that cannot be read as that open asked (%s), not as the open before it did",
+		async (viewOnly) => {
+			await writeOpenFile(emptyDocText);
+			const host = await startTestHost();
+			const viewer = await connectFakeViewer(host);
+			await host.openFile(OPEN_REL_PATH, { viewOnly: !viewOnly });
+
+			await host.openFile("missing.jis.json", { viewOnly });
+
+			// The first is the open's own; the watch may send more after it
+			await waitFor(() => viewOnlyOf(viewer, "docError").length > 0);
+			expect(viewOnlyOf(viewer, "docError")[0]).toBe(viewOnly);
+		},
+	);
+});
+
 describe("flushViewers", () => {
 	it("lets the buffered edits land before the file on display changes", async () => {
 		// The file API takes a write only for the file on display, so edits still
@@ -1439,6 +1531,166 @@ describe("runHandleOp", () => {
 			{
 				ok: false,
 				text: "the canvas host was shut down before the viewer answered",
+			},
+		]);
+	});
+});
+
+describe("what the host tells its owner of a person's edits", () => {
+	it("tells of a save that landed, under the file's lock, with what the file held before", async () => {
+		await writeOpenFile(emptyDocText);
+		const pathLock = createPathLock();
+		let isInLock = false;
+		const writes: { write: ViewerWrite; isInLock: boolean }[] = [];
+		const host = await startTestHost({
+			withFileLock: async (filePath, task) =>
+				await pathLock(filePath, async () => {
+					isInLock = true;
+					try {
+						return await task();
+					} finally {
+						isInLock = false;
+					}
+				}),
+			onViewerWrite: (write) => {
+				writes.push({ write, isInLock });
+			},
+		});
+		const viewer = await connectFakeViewer(host);
+		await host.openFile(OPEN_REL_PATH);
+		await waitFor(() =>
+			viewer.receivedFrames.some((frame) => frame.type === "openCanvas"),
+		);
+
+		const outcome = await putOpenFile(
+			host,
+			OPEN_REL_PATH,
+			savedDocText,
+			readLatestRevision(viewer),
+		);
+
+		expect(outcome.status).toBe(200);
+		expect(writes).toEqual([
+			{
+				write: {
+					filePath: join(workspaceRoot, OPEN_REL_PATH),
+					beforeText: emptyDocText,
+					writtenDoc: {
+						version: 1,
+						root: [
+							{
+								type: "rect",
+								id: "saved-1",
+								x: 0,
+								y: 0,
+								width: 10,
+								height: 10,
+							},
+						],
+					},
+				},
+				isInLock: true,
+			},
+		]);
+	});
+
+	it("tells of a save over no file with nothing before it", async () => {
+		const writes: ViewerWrite[] = [];
+		const host = await startTestHost({
+			onViewerWrite: (write) => {
+				writes.push(write);
+			},
+		});
+		await host.openFile(OPEN_REL_PATH);
+
+		const outcome = await putOpenFile(
+			host,
+			OPEN_REL_PATH,
+			savedDocText,
+			"no-file-to-match",
+		);
+
+		expect(outcome.status).toBe(200);
+		expect(writes.map(({ beforeText }) => beforeText)).toEqual([null]);
+	});
+
+	it("tells nothing of a save that was refused", async () => {
+		await writeOpenFile(emptyDocText);
+		const onViewerWrite = vi.fn();
+		const host = await startTestHost({ onViewerWrite });
+		await host.openFile(OPEN_REL_PATH);
+
+		const outcome = await putOpenFile(
+			host,
+			OPEN_REL_PATH,
+			savedDocText,
+			"not-the-revision-it-holds",
+		);
+
+		expect(outcome.status).toBe(412);
+		expect(onViewerWrite).not.toHaveBeenCalled();
+	});
+
+	it("keeps the save when the owner's callback throws", async () => {
+		await writeOpenFile(emptyDocText);
+		const consoleError = vi
+			.spyOn(console, "error")
+			.mockImplementation(() => undefined);
+		const host = await startTestHost({
+			onViewerWrite: () => {
+				throw new Error("owner failed");
+			},
+		});
+		const viewer = await connectFakeViewer(host);
+		await host.openFile(OPEN_REL_PATH);
+		await waitFor(() =>
+			viewer.receivedFrames.some((frame) => frame.type === "openCanvas"),
+		);
+
+		const outcome = await putOpenFile(
+			host,
+			OPEN_REL_PATH,
+			savedDocText,
+			readLatestRevision(viewer),
+		);
+
+		expect(outcome.status).toBe(200);
+		expect(await readFile(join(workspaceRoot, OPEN_REL_PATH), "utf8")).toBe(
+			savedDocText,
+		);
+		expect(consoleError).toHaveBeenCalled();
+		consoleError.mockRestore();
+	});
+
+	it("passes on the edits a merge dropped on the file on display, and drops a frame naming another", async () => {
+		await writeOpenFile(emptyDocText);
+		const drops: Parameters<
+			NonNullable<CanvasHostOptions["onViewerEditsDropped"]>
+		>[0][] = [];
+		const host = await startTestHost({
+			onViewerEditsDropped: (drop) => {
+				drops.push(drop);
+			},
+		});
+		const viewer = await connectFakeViewer(host);
+		await host.openFile(OPEN_REL_PATH);
+
+		viewer.send({
+			type: "editsDropped",
+			relPath: "another.jis.json",
+			dropped: "all",
+		});
+		viewer.send({
+			type: "editsDropped",
+			relPath: OPEN_REL_PATH,
+			dropped: [{ kind: "field", key: "background" }],
+		});
+
+		await waitFor(() => drops.length > 0);
+		expect(drops).toEqual([
+			{
+				filePath: join(workspaceRoot, OPEN_REL_PATH),
+				dropped: [{ kind: "field", key: "background" }],
 			},
 		]);
 	});

@@ -1,3 +1,4 @@
+import type { PolyVertex } from "@jiscribe/geometry";
 import { describe, it, expect } from "vitest";
 
 import type { ObjectState } from "../../../../../../../states/objects/base/ObjectState";
@@ -35,10 +36,7 @@ const rect = (
 		scaleY: 1,
 	}) as unknown as ObjectState;
 
-const polyline = (
-	id: string,
-	points: { x: number; y: number }[],
-): ObjectState =>
+const polyline = (id: string, points: PolyVertex[]): ObjectState =>
 	({
 		id,
 		type: "polyline",
@@ -184,6 +182,37 @@ describe("createMultiSelectResizeBoundsCache", () => {
 
 		expect(cache.nonAffineLeafIds.sort()).toEqual(["c1", "r3"]);
 		expect(cache.affineLocalExtents).not.toBeNull();
+	});
+
+	it("re-collects a curved poly each frame, matching the full recollection", () => {
+		const objects = {
+			r1: rect("r1", 50, 50, 40, 40),
+			arch: polyline("arch", [
+				{ x: 100, y: 100, handleOut: { x: 0, y: -80 } },
+				{ x: 200, y: 100, handleIn: { x: 0, y: -80 } },
+			]),
+		};
+		const selectedIds = Object.keys(objects);
+		const startGroup = group("multi-select", selectedIds, {
+			cx: 115,
+			cy: 60,
+			width: 170,
+			height: 80,
+			rotation: 30,
+		});
+
+		const cache = createMultiSelectResizeBoundsCache(
+			selectedIds,
+			objects,
+			startGroup,
+		);
+		expect(cache.nonAffineLeafIds).toContain("arch");
+
+		expectBoundsMatchFullRecollection(selectedIds, objects, startGroup, {
+			...startGroup,
+			width: 340,
+			height: 50,
+		});
 	});
 
 	it("expands nested groups down to their leaves", () => {
