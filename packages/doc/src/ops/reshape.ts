@@ -182,9 +182,9 @@ const findUnknownGroupMembers = (
 /**
  * Turn several objects to the same angle, mutating `doc` in place.
  *
- * The shape turns about its own centre and keeps that centre, so a rotated object still
- * measures the same untransformed bounding box to `getCombinedBounds` and still moves by the
- * placement ops. A `geometry: "point"` type (text, say) stores the corner its rotation draws
+ * The shape turns about its own centre and keeps that centre. The box `getObjectBounds`
+ * reports and `setPositions` places by is the one around the turned frame, so it changes
+ * with the angle about that same centre. A `geometry: "point"` type (text, say) stores the corner its rotation draws
  * on top-left, so its `x`/`y` are rewritten for that centre to stay. A type that cannot be
  * turned is skipped rather than written, the way {@link import("./style").setStyle} skips a
  * property a type has no place for, and every such id is reported.

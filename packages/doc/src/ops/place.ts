@@ -1,4 +1,4 @@
-import type { Rect } from "@jiscribe/geometry";
+import type { Point, Rect } from "@jiscribe/geometry";
 
 import { DocOperationError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
@@ -11,7 +11,9 @@ import {
 	requireObjects,
 } from "./utils/objectAccess";
 import {
+	holdsTurnedDescendant,
 	requireObjectBounds,
+	requireObjectOccupiedBounds,
 	requireResizableObject,
 	scaleObject,
 	translateObject,
@@ -20,11 +22,17 @@ import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import { GroupFeatures } from "../model/objects/primitives/GroupDoc";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
+import { isTurnedOffAxis } from "../rules/geometry/objectOccupiedBounds";
+import { readDocTransform } from "../rules/geometry/readDocTransform";
+import { geometryOf } from "../rules/geometry/readGeometryFields";
 import { roundDocSize } from "../rules/rounding/roundDocNumbers";
 import { supportsAutoHeight } from "../rules/text/block/supportsAutoHeight";
 import { readChildren } from "../rules/tree/readChildren";
 
-/** Position an object is moved to, as the top-left of its bounding box. */
+/**
+ * Position an object is moved to, as the top-left of the box it occupies as drawn — the box
+ * `getObjectBounds` reports, around its turned frame for a turned object.
+ */
 export type SetPositionParams = {
 	/** New left edge in px; omitted keeps the current one. */
 	x?: number;
@@ -33,7 +41,10 @@ export type SetPositionParams = {
 };
 
 /**
- * Move one object so its bounding box starts at the given position, mutating `doc` in place.
+ * Move one object so the box it occupies as drawn starts at the given position, mutating
+ * `doc` in place. The box is the one `getObjectBounds` reports — for a turned object the
+ * box around its turned frame, which its stored `x` / `y` differ from — so a position read
+ * from there leaves the object where it is. The object is translated, never turned.
  *
  * A group moves with its children, and connectors attached to the object follow it because
  * their endpoints are resolved from the objects they own, not stored as coordinates.
@@ -41,7 +52,7 @@ export type SetPositionParams = {
  * @param doc - Mutated in place
  * @param id - Id of the object to move; must exist in the root tree
  * @param params - Target top-left; an omitted axis is left where it is
- * @param definitions - Type table `features.geometry` is read from
+ * @param definitions - Type table `features.geometry` and `features.transform` are read from
  * @throws {@link DocOperationError} when the id is missing, or names a connector or another
  *   object with no position of its own
  */
@@ -58,7 +69,7 @@ export const setPosition = (
 		requireFiniteNumber(params.y, "y");
 	}
 	const { object } = requireObject(doc, id, definitions);
-	const bounds = requireObjectBounds(object, definitions);
+	const bounds = requireObjectOccupiedBounds(object, definitions);
 	translateObject(
 		object,
 		(params.x ?? bounds.x) - bounds.x,
@@ -73,14 +84,15 @@ export type SetPositionEntry = { id: string } & SetPositionParams;
 /**
  * Move several objects to positions of their own, mutating `doc` in place.
  *
- * Each entry carries an absolute top-left, so this is the op for laying objects out at
+ * Each entry carries an absolute top-left of the box the object occupies as drawn, read as
+ * {@link setPosition} reads it, so this is the op for laying objects out at
  * computed coordinates; to shift a cluster while keeping its internal layout, give one delta
  * to {@link translateObjects} instead.
  *
  * @param doc - Mutated in place
  * @param entries - Target top-left per object, applied in the order given; an omitted axis
  *   leaves that object where it is, and a repeated id ends up where its last entry says
- * @param definitions - Type table `features.geometry` is read from
+ * @param definitions - Type table `features.geometry` and `features.transform` are read from
  * @throws {@link DocOperationError} before touching the doc: for a missing id, naming every
  *   missing one at once; for an id with no position of its own, identified as `entries[i] (id)`
  */
@@ -97,7 +109,7 @@ export const setPositions = (
 	// Measure every object first: a mid-way failure would leave half the batch moved.
 	locations.forEach(({ object }, index) => {
 		try {
-			requireObjectBounds(object, definitions);
+			requireObjectOccupiedBounds(object, definitions);
 		} catch (error) {
 			throw batchItemError("entries", index, object.id, error);
 		}
@@ -105,7 +117,7 @@ export const setPositions = (
 	locations.forEach(({ object }, index) => {
 		// Measured again per entry, so a second entry for the same object reads where the
 		// first one put it rather than a stale box.
-		const bounds = requireObjectBounds(object, definitions);
+		const bounds = requireObjectOccupiedBounds(object, definitions);
 		translateObject(
 			object,
 			(entries[index].x ?? bounds.x) - bounds.x,
@@ -144,17 +156,29 @@ export const translateObjects = (
 	}
 };
 
-/** New size for an object, keeping its bounding box's top-left corner. */
+/**
+ * New size for an object. The top-left of the box `getObjectBounds` reports for it stays
+ * where it is, whatever the object's turn.
+ */
 export type ResizeObjectParams = {
-	/** New bounding-box width in px; omitted keeps the current width. */
+	/**
+	 * New width in px; omitted keeps the current one. A shape's own, before its rotation;
+	 * a group's is the width of the box `getObjectBounds` reports for it.
+	 */
 	width?: number;
-	/** New bounding-box height in px; omitted keeps the current height. */
+	/**
+	 * New height in px; omitted keeps the current one. A shape's own, before its rotation;
+	 * a group's is the height of the box `getObjectBounds` reports for it.
+	 */
 	height?: number;
 };
 
 /**
- * An object cleared for resizing: one scaled from its box to the target extents, or a
+ * An object cleared for resizing: one scaled from `bounds` to the target extents, or a
  * block text (isBlockLayoutText), which has only the width it wraps in rewritten.
+ * `pinnedTopLeft` is the top-left of the box the object reports (getObjectOccupiedBounds)
+ * before the resize, which it is moved back onto afterwards; null where the resize cannot
+ * move that corner ({@link pinsReportedTopLeft}).
  */
 type ResizePlan =
 	| {
@@ -163,8 +187,37 @@ type ResizePlan =
 			bounds: Rect;
 			width: number;
 			height: number;
+			pinnedTopLeft: Point | null;
 	  }
-	| { kind: "blockWidth"; object: ObjectRecord; width: number | undefined };
+	| {
+			kind: "blockWidth";
+			object: ObjectRecord;
+			width: number | undefined;
+			pinnedTopLeft: Point | null;
+	  };
+
+/**
+ * Whether a resize can move the top-left of the box `object` reports, which then has to
+ * be measured and put back; decided from the object's shape, never from a measured
+ * difference, whose float tails and rounding would turn into real moves. A shape can
+ * only when turned off the world axes, a group only when something in it is
+ * (holdsTurnedDescendant), and a block text, whose stored corner is the one drawn
+ * top-left under its transform (calcPointDocDrawnTopLeft), whenever it is turned or
+ * flipped at all.
+ */
+const pinsReportedTopLeft = (
+	object: ObjectRecord,
+	isBlockText: boolean,
+	definitions: DocDefinitions,
+): boolean => {
+	if (isBlockText) {
+		const { rotation, scaleX, scaleY } = readDocTransform(object);
+		return rotation % 360 !== 0 || scaleX !== 1 || scaleY !== 1;
+	}
+	return geometryOf(object, definitions) === "none"
+		? holdsTurnedDescendant(object, definitions)
+		: isTurnedOffAxis(object, definitions);
+};
 
 /**
  * Settle the new wrap width of a block text (isBlockLayoutText), writing nothing. Its
@@ -174,6 +227,7 @@ type ResizePlan =
 const planBlockTextResize = (
 	object: ObjectRecord,
 	params: ResizeObjectParams,
+	definitions: DocDefinitions,
 ): ResizePlan => {
 	if (params.height !== undefined) {
 		throw new DocOperationError(
@@ -181,7 +235,12 @@ const planBlockTextResize = (
 		);
 	}
 	if (params.width === undefined) {
-		return { kind: "blockWidth", object, width: undefined };
+		return {
+			kind: "blockWidth",
+			object,
+			width: undefined,
+			pinnedTopLeft: null,
+		};
 	}
 	const width = requireFiniteNumber(params.width, "width");
 	if (width <= 0) {
@@ -189,7 +248,11 @@ const planBlockTextResize = (
 			`${object.id} cannot be resized to width ${width}: it must be greater than 0`,
 		);
 	}
-	return { kind: "blockWidth", object, width };
+	if (!pinsReportedTopLeft(object, true, definitions)) {
+		return { kind: "blockWidth", object, width, pinnedTopLeft: null };
+	}
+	const { x, y } = requireObjectOccupiedBounds(object, definitions);
+	return { kind: "blockWidth", object, width, pinnedTopLeft: { x, y } };
 };
 
 /** Settle one object's target size and reject what cannot be scaled, writing nothing. */
@@ -203,10 +266,23 @@ const planResize = (
 		definition?.features.geometry === "point" &&
 		isBlockLayoutText(definition, object.textLayout)
 	) {
-		return planBlockTextResize(object, params);
+		return planBlockTextResize(object, params, definitions);
 	}
 	requireResizableObject(object, definitions);
-	const bounds = requireObjectBounds(object, definitions);
+	const ownBounds = requireObjectBounds(object, definitions);
+	const reportedBounds = pinsReportedTopLeft(object, false, definitions)
+		? requireObjectOccupiedBounds(object, definitions)
+		: null;
+	// A group is sized by the box it reports, a shape by its own before its turn. The two
+	// are the same box for a group nothing in which is turned off the axes.
+	const bounds =
+		reportedBounds !== null && geometryOf(object, definitions) === "none"
+			? reportedBounds
+			: ownBounds;
+	const pinnedTopLeft =
+		reportedBounds === null
+			? null
+			: { x: reportedBounds.x, y: reportedBounds.y };
 	const width = params.width ?? bounds.width;
 	const height = params.height ?? bounds.height;
 	// Before the comparison below: NaN fails every comparison, so it would read as a
@@ -226,43 +302,71 @@ const planResize = (
 			`${object.id} has a zero-width or zero-height bounding box, so it cannot be scaled to a size`,
 		);
 	}
-	return { kind: "scale", object, bounds, width, height };
+	return { kind: "scale", object, bounds, width, height, pinnedTopLeft };
 };
 
-/**
- * Carry out a plan {@link planResize} has already cleared. A block text's plan keeps the
- * stored corner, which for a point-geometry doc is the drawn top-left.
- */
-const applyResize = (plan: ResizePlan, definitions: DocDefinitions): void => {
-	if (plan.kind === "blockWidth") {
-		if (plan.width !== undefined) {
-			plan.object.width = roundDocSize(plan.width);
-		}
-		return;
-	}
-	const { object, bounds, width, height } = plan;
-	scaleObject(
+/** Move `object` so the box it reports starts at `pinnedTopLeft` again, after a change of its size. */
+const restoreReportedTopLeft = (
+	object: ObjectRecord,
+	pinnedTopLeft: Point,
+	definitions: DocDefinitions,
+): void => {
+	const after = requireObjectOccupiedBounds(object, definitions);
+	translateObject(
 		object,
-		{ x: bounds.x, y: bounds.y },
-		width / bounds.width,
-		height / bounds.height,
+		pinnedTopLeft.x - after.x,
+		pinnedTopLeft.y - after.y,
 		definitions,
 	);
 };
 
 /**
- * Resize one object around its top-left corner, mutating `doc` in place.
+ * Carry out a plan {@link planResize} has already cleared, then move the object back onto
+ * the top-left it reported before, where the plan pinned one.
+ */
+const applyResize = (plan: ResizePlan, definitions: DocDefinitions): void => {
+	const { object, pinnedTopLeft } = plan;
+	if (plan.kind === "blockWidth") {
+		if (plan.width !== undefined) {
+			object.width = roundDocSize(plan.width);
+		}
+	} else {
+		const { bounds, width, height } = plan;
+		scaleObject(
+			object,
+			{ x: bounds.x, y: bounds.y },
+			width / bounds.width,
+			height / bounds.height,
+			definitions,
+		);
+	}
+	if (pinnedTopLeft !== null) {
+		restoreReportedTopLeft(object, pinnedTopLeft, definitions);
+	}
+};
+
+/**
+ * Resize one object, keeping the top-left of the box `getObjectBounds` reports for it,
+ * mutating `doc` in place.
  *
  * Geometry alone is scaled: stroke width and font size are styling and are left as they
- * are. A group scales its children, so their gaps scale with the box. A block text
- * (isBlockLayoutText) has the width it wraps in rewritten and nothing else, its height
- * following its content.
+ * are. A shape takes the size as its own extents before its rotation, scaled about its
+ * untransformed box's top-left; a turned one is then moved so the box it reports starts
+ * where it did. A group takes the size as the extents of the box it reports and scales
+ * its children about that box's top-left, so their gaps scale with it; a child turned off
+ * the world axes has its centre scaled and its own extents scaled along its own axes
+ * (calcRotatedFrameScaleFactors). The group's own rotation is left
+ * out, so for a turned group this departs from the canvas, which scales along the
+ * group's axes. The box the group reports afterwards misses the size asked for when it
+ * holds a child turned off the axes by other than a quarter turn, or one sized by its
+ * content (a text, a table), whose centre alone moves. A block text (isBlockLayoutText)
+ * has the width it wraps in rewritten and nothing else, its height following its content.
  *
  * @param doc - Mutated in place
  * @param id - Id of the object to resize; must exist in the root tree
  * @param params - Target size; an omitted axis keeps its current extent. Both must be
  *   greater than 0
- * @param definitions - Type table `features.geometry` is read from
+ * @param definitions - Type table `features.geometry` and `features.transform` are read from
  * @throws {@link DocOperationError} when the id is missing, names a connector or another
  *   object with no size of its own to set — a `geometry: "point"` shape measured from its
  *   content — has a zero extent on an axis being resized, or when a requested extent is
@@ -320,8 +424,8 @@ const rejectNestedResizeTargets = (
 export type ResizeObjectEntry = { id: string } & ResizeObjectParams;
 
 /**
- * Resize several objects to sizes of their own, each around its own top-left corner,
- * mutating `doc` in place.
+ * Resize several objects to sizes of their own, each read and kept in place as
+ * {@link resizeObject} reads and keeps it, mutating `doc` in place.
  *
  * Every entry is planned against the document as it stood before the call, then all are
  * applied. A group and an object inside it (at any depth) cannot be named in the same call,
@@ -418,6 +522,9 @@ const requireAutoHeightType = (
  * storing no height have nothing to derive from — and naming another is an error
  * rather than a skip, since the caller asked for a mode the shape cannot be in.
  *
+ * The top-left of the box a shape reports (getObjectOccupiedBounds) stays where it
+ * was, as in {@link resizeObject}: a shape not turned off the axes keeps its stored corner.
+ *
  * @param doc - Mutated in place
  * @param ids - Ids to switch; all must exist in the root tree, and repeats are harmless (the second pass writes what the first did)
  * @param params - The mode shared by every id, with the height to write when it is `"fixed"`
@@ -447,10 +554,22 @@ export const setHeightMode = (
 		}
 	});
 	for (const { object } of locations) {
+		// A height change grows a shape from its stored corner, which on one turned off
+		// the axes is not a corner of the box it reports.
+		const reportedBounds = pinsReportedTopLeft(object, false, definitions)
+			? requireObjectOccupiedBounds(object, definitions)
+			: null;
 		if (params.mode === "auto") {
 			delete object.height;
 		} else {
 			object.height = roundDocSize(params.height);
+		}
+		if (reportedBounds !== null) {
+			restoreReportedTopLeft(
+				object,
+				{ x: reportedBounds.x, y: reportedBounds.y },
+				definitions,
+			);
 		}
 	}
 };

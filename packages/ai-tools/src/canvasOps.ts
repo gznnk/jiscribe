@@ -292,10 +292,10 @@ export type AiNewObject = { type: string } & AiAddObjectParams;
 /** One element of connect_many: the endpoint pair, anchors, arrowheads, label and route */
 export type AiConnectEntry = ConnectParams;
 
-/** One element of set_positions: an id and the absolute top-left it moves to */
+/** One element of set_positions: an id and the absolute top-left the box it occupies as drawn (rotation included) moves to */
 export type AiSetPositionEntry = SetPositionEntry;
 
-/** One element of resize_objects: an id and the size it takes, either axis optional */
+/** One element of resize_objects: an id and the size it takes, either axis optional — a shape's own before its rotation, a group's that of the box get_object_bounds reports */
 export type AiResizeObjectEntry = ResizeObjectEntry;
 
 /** One element of set_points_many: an id and the whole new outline, in world coordinates */

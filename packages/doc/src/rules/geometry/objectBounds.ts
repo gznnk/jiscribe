@@ -224,9 +224,8 @@ const calcDefaultObjectBounds = (
 /**
  * Axis-aligned bounding box of an object in world coordinates, in the same top-left
  * form `addObject` takes. Rotation is ignored: the doc's `rotation` turns the shape
- * around its own centre, and the placement ops work on the untransformed box —
- * all but align and distribute, which take the box it occupies as drawn
- * (`getObjectOccupiedBounds`).
+ * around its own centre, and this is the box before it turns. The box it occupies
+ * as drawn is `getObjectOccupiedBounds`, which names the ops working on each.
  *
  * A type declaring a box of its own (`ObjectDocDefinition.bounds`) is measured by
  * that declaration; every other type is measured from the fields its geometry
