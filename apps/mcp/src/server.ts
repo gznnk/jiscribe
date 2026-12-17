@@ -4,6 +4,7 @@ import path from "node:path";
 import {
 	isAiDocOp,
 	isCanvasHandleTool,
+	MIN_OBJECT_BOX_SIZE,
 	toDrivesMismatchText,
 	toOutcomeText,
 	toThrownText,
@@ -144,8 +145,8 @@ export type { BrowserOpenOptions } from "./host/openBrowser";
 const DEFAULT_ELLIPSE_RX = 80;
 const DEFAULT_ELLIPSE_RY = 50;
 
-/** add_ellipses' smallest radius: half the 1px width and height add_objects holds a box to. */
-const MIN_ELLIPSE_RADIUS = 0.5;
+/** add_ellipses' smallest radius: half the width and height add_objects holds a box to. */
+const MIN_ELLIPSE_RADIUS = MIN_OBJECT_BOX_SIZE / 2;
 
 /**
  * The font stack a document with no font specified is drawn in (the same sans as

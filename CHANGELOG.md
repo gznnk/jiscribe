@@ -24,6 +24,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 - **`@jiscribe/doc` exports `collectGeometryExtentKeys`**: the doc fields that
   hold a geometry's size (a rect's `width` / `height`, an ellipse's `rx` /
   `ry`), read off the same declaration the parser validates them by.
+- **`@jiscribe/ai-tools` exports `MIN_OBJECT_BOX_SIZE`**: the smallest width
+  and height `add_objects` and `resize_objects` give a shape's box, for a host
+  whose own tools size a box another way to derive its floor from.
 - **`@jiscribe/geometry` exports `calcRotatedFrameScaleFactors`** (and its
   result type `RotatedFrameScaleFactors`): what a rotated frame's own width and
   height are multiplied by when the space it sits in is stretched along the

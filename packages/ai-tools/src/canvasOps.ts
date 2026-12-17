@@ -363,6 +363,14 @@ export type AiCanvasOpOutcome = {
 };
 
 /**
+ * The smallest width and height in px the tools give a shape's box, creating it
+ * (`add_objects`) or resizing it (`resize_objects`). Below it a shape is drawn as a
+ * line or not at all and can hardly be selected; a host offering a tool of its own
+ * that sizes a box another way (by radii, say) derives its floor from this one.
+ */
+export const MIN_OBJECT_BOX_SIZE = 1;
+
+/**
  * How many characters of document JSON `describe_canvas` hands back before it is
  * cut off. Declared here rather than where the truncation happens because the
  * tool's own description states the figure: one source keeps the two in step.
