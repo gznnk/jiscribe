@@ -23,6 +23,10 @@ import {
 	type FigureState,
 	isFigureState,
 } from "../../states/objects/primitives/figure/FigureState";
+import {
+	calcWordFigureView,
+	readWordFigureCanvas,
+} from "../../states/objects/primitives/figure/wordFigurePack";
 import type { FlowState } from "../../states/objects/primitives/flow/FlowState";
 import {
 	isFlowState,
@@ -122,6 +126,27 @@ const fitFigureChild = (
 			};
 
 /**
+ * PROTOTYPE (word mode): a figure as tall as its drawing comes to on the page
+ * (calcWordFigureView), its top kept; one still holding its shapes as children
+ * keeps its own height until it is packed (packWordFigures).
+ */
+const fitWordFigureHeight = (figure: FigureState): FigureState => {
+	if (figure.childIds.length > 0) {
+		return figure;
+	}
+	const top = figure.cy - figure.height / 2;
+	const { height } = calcWordFigureView(
+		figure.cx - figure.width / 2,
+		top,
+		figure.width,
+		readWordFigureCanvas(figure),
+	);
+	return figure.height === height
+		? figure
+		: { ...figure, height, cy: top + height / 2 };
+};
+
+/**
  * PROTOTYPE (word mode): the flow's stack with each child's own room above it
  * (calcWordMarginTop) and each paragraph pushed right by its indent.
  */
@@ -184,6 +209,9 @@ const layoutFlow = (
 			);
 		} else if (isFigureState(source)) {
 			child = fitFigureChild(source, innerWidth);
+			if (wordMode) {
+				child = fitWordFigureHeight(child as FigureState);
+			}
 		}
 		if (child !== source) {
 			writes[childId] = child;

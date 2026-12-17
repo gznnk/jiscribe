@@ -60,7 +60,7 @@ import { useTextEditSession } from "./hooks/useTextEditSession";
 import { useVisibleObjectIds } from "./hooks/useVisibleObjectIds";
 import { createCanvasRegistries, defaultCanvasRegistries } from "./registries";
 import type { CanvasConfig } from "./registries";
-import { extractFigureDoc } from "./word/wordFigureEdit";
+import { WordFigureDrawings } from "./word/ui/WordFigureDrawings";
 import { isWordMode, setWordBridge } from "./word/wordMode";
 import { useLatestRef } from "../foundation/hooks/useLatestRef";
 import { resolveCanvasMessages } from "../foundation/i18n/CanvasMessages";
@@ -103,6 +103,7 @@ import {
 	isPropertyPanelShown,
 	isStencilLibraryPanelShown,
 } from "./utils/sidebarsState";
+import { extractFigureDoc } from "./word/wordFigureEdit";
 import { darkCanvasTheme } from "../foundation/theme/themePresets";
 import { resolveDocumentSurface } from "../rendering/objects/utils/resolveDocumentSurface";
 
@@ -781,6 +782,12 @@ const CanvasComponent = ({
 								gridSize={grid?.size}
 								background={state.background}
 								surfaceColor={theme.tokens.canvasBg}
+								contentAbove={
+									<WordFigureDrawings
+										objects={draftObjects}
+										rootIds={state.rootIds}
+									/>
+								}
 							>
 								<CanvasControlLayers
 									canvasState={state}

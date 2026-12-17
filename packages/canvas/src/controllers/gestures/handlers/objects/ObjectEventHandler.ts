@@ -551,6 +551,17 @@ export const ObjectEventHandler: GestureHandler = {
 					return nextState;
 				}
 			}
+			// A figure is picked whole: its drawing is only seen (wordFigurePack).
+			if (
+				targetObject.type === "figure" &&
+				(event.type === "pressed" || event.type === "click")
+			) {
+				return {
+					...nextState,
+					selection: { objectIds: [targetObject.id], part: null },
+					multiSelectGroup: null,
+				};
+			}
 			if (isSheet || isParagraph) {
 				if (event.type === "click" || event.type === "doubleClick") {
 					const op: WordOp = isSheet

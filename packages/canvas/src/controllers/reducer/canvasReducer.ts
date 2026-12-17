@@ -178,6 +178,7 @@ const reduceCanvasAction = (
 										source: {
 											...settledState.history.present.source,
 											objects: settledState.objects,
+											rootIds: settledState.rootIds,
 										},
 										openedDoc: null,
 										doc: null,

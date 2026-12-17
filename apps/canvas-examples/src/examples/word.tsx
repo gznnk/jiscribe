@@ -277,9 +277,9 @@ const FIGURE_KEY = "jiscribe-word-hybrid-figure";
 /** A figure taken out of the page to be edited on a plain canvas. */
 type FigureSession = {
 	figureId: string;
-	/** Its shapes and inner connectors, in the page's world coordinates; the latest edit. */
+	/** Its drawing, in the drawing's own coordinates; the latest edit. */
 	doc: CanvasDoc;
-	/** Where the figure sits on the page, in the same coordinates. */
+	/** What of the drawing the page shows when it was opened, in the same coordinates. */
 	frame: { x: number; y: number; width: number; height: number };
 	/** "図 2-1 システム構成…", for the header. */
 	label: string;
@@ -292,7 +292,7 @@ type FigureBridge = {
 	} | null;
 };
 
-/** Where the figure's canvas opens: its box near the top left, at 100%. */
+/** Where the figure's canvas opens: its drawing near the top left, at 100%. */
 const initialFigureCamera = (session: FigureSession) => ({
 	minX: session.frame.x - 120,
 	minY: session.frame.y - 120,
@@ -386,11 +386,6 @@ export function WordExample() {
 		renameDoc(name);
 	};
 
-	const [figureCamera, setFigureCamera] = useState<{
-		minX: number;
-		minY: number;
-		zoom: number;
-	} | null>(() => (figure === null ? null : initialFigureCamera(figure)));
 	const pendingReplace = useRef<FigureSession | null>(null);
 
 	const openFigure = useCallback((figureId: string) => {
@@ -413,7 +408,6 @@ export function WordExample() {
 		};
 		localStorage.setItem(FIGURE_KEY, JSON.stringify(session));
 		figureDocRef.current = session.doc;
-		setFigureCamera(initialFigureCamera(session));
 		setFigure(session);
 	}, []);
 
@@ -916,39 +910,8 @@ export function WordExample() {
 								plugins: [tablePlugin],
 							}}
 							onCommit={saveFigure}
-							onViewportChange={setFigureCamera}
 							resolveImage={resolveDataUrlImage}
 						/>
-						{figureCamera && (
-							<div
-								data-testid="word-figure-frame"
-								style={{
-									position: "absolute",
-									left:
-										(figure.frame.x - figureCamera.minX) * figureCamera.zoom,
-									top: (figure.frame.y - figureCamera.minY) * figureCamera.zoom,
-									width: figure.frame.width * figureCamera.zoom,
-									height: figure.frame.height * figureCamera.zoom,
-									border: "1px dashed rgba(0, 95, 184, 0.45)",
-									borderRadius: 2,
-									pointerEvents: "none",
-								}}
-							>
-								<span
-									style={{
-										position: "absolute",
-										left: 0,
-										top: -20,
-										font: "11px system-ui, sans-serif",
-										color: "rgba(0, 95, 184, 0.8)",
-										whiteSpace: "nowrap",
-									}}
-								>
-									文書での範囲（幅 {figure.frame.width}
-									、戻ると高さは中身に合わせる）
-								</span>
-							</div>
-						)}
 					</div>
 				)}
 			</div>

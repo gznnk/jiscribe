@@ -2,6 +2,7 @@ import { readParentDecidedPlacement } from "@jiscribe/doc/rules/flow/flowPlaceme
 
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isPlacedByParentState } from "../../states/objects/primitives/flow/FlowState";
+import { isWordMode } from "../word/wordLayout";
 
 /**
  * What the selection may be moved, resized and turned by: each true when the
@@ -73,6 +74,13 @@ export const readSelectionFreedom = (
 	selectedIds: readonly string[],
 	objects: Readonly<Record<string, ObjectState>>,
 ): SelectionFreedom => {
+	// PROTOTYPE (word mode): a figure is as tall as its drawing (wordFigurePack).
+	if (
+		isWordMode() &&
+		selectedIds.some((id) => objects[id]?.type === "figure")
+	) {
+		return FIXED;
+	}
 	const placedId = selectedIds.find((id) =>
 		isPlacedByParentState(objects[id], objects),
 	);

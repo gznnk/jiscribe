@@ -2,6 +2,7 @@ import { memo } from "react";
 import type React from "react";
 
 import type { FigureState } from "../../../../states/objects/primitives/figure/FigureState";
+import { readWordFigureCanvas } from "../../../../states/objects/primitives/figure/wordFigurePack";
 import { FlowBox } from "../Flow/FlowBox";
 
 const FigureComponent: React.FC<FigureState> = (state) => {
@@ -11,7 +12,11 @@ const FigureComponent: React.FC<FigureState> = (state) => {
 		<FlowBox
 			{...state}
 			box={box}
-			placeholder={childIds.length === 0 ? box : null}
+			placeholder={
+				childIds.length === 0 && readWordFigureCanvas(state)?.bounds == null
+					? box
+					: null
+			}
 		/>
 	);
 };

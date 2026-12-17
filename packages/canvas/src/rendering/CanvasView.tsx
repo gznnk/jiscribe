@@ -16,6 +16,11 @@ type CanvasViewProps = {
 	viewport: Viewport;
 	svgRef: React.RefObject<SVGSVGElement | null>;
 	children?: React.ReactNode;
+	/**
+	 * PROTOTYPE (word mode): drawn right over the objects and, unlike `children`,
+	 * kept in an image export.
+	 */
+	contentAbove?: React.ReactNode;
 	textEditObjectId?: string | null;
 	/** Slot the open editor targets, so only that slot's text is hidden (see ObjectsRenderer). */
 	editingTextSlotId?: string | null;
@@ -55,6 +60,7 @@ type CanvasViewProps = {
  * ObjectsRenderer, keeps its own memo.
  */
 export const CanvasView: React.FC<CanvasViewProps> = ({
+	contentAbove,
 	objects,
 	rootIds,
 	viewport,
@@ -125,6 +131,7 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
 					renderScope={renderScope}
 					movePreview={movePreview}
 				/>
+				{contentAbove}
 				{/* Overlay layers injected from parent. These are control UI
 				    (selection handles, control frames, snap guides, ...), so they
 				    are marked data-canvas-export="exclude" and left out of image export. */}

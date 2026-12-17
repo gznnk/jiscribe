@@ -17,6 +17,11 @@ import {
 import { convertFrameToRect, isFrame } from "@jiscribe/geometry";
 
 import {
+	packWordFigures,
+	replaceFigureContents,
+	type WordFigureExtract,
+} from "./wordFigureEdit";
+import {
 	isListKind,
 	isWordMode,
 	readWordKind,
@@ -27,6 +32,7 @@ import {
 } from "./wordLayout";
 import { canvasToState } from "../../states/canvas/CanvasMapper";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
+import { readWordFigureCanvas } from "../../states/objects/primitives/figure/wordFigurePack";
 import { isFlowState } from "../../states/objects/primitives/flow/FlowState";
 import type { FlowState } from "../../states/objects/primitives/flow/FlowState";
 import {
@@ -38,10 +44,6 @@ import { StartTextEditCommand } from "../commands/text/StartTextEditCommand";
 import type { ICanvasRegistries } from "../registries/ICanvasRegistries";
 import { commitTextEditIfNeeded } from "../utils/commitTextEditIfNeeded";
 import { layoutStateFlows } from "../utils/layoutStateFlows";
-import {
-	replaceFigureContents,
-	type WordFigureExtract,
-} from "./wordFigureEdit";
 import { NORMAL_MODE } from "../utils/normalMode";
 import { readOpenTextEdit } from "../utils/readOpenTextEdit";
 
@@ -898,8 +900,26 @@ export const applyWordOp = (
 			} as CanvasControllerState);
 		}
 
-		case "insertFigure":
-			return insertMiniDoc(state, buildFigureDoc(), registries);
+		case "insertFigure": {
+			const inserted = insertMiniDoc(state, buildFigureDoc(), registries);
+			if (inserted === null) {
+				return null;
+			}
+			// The starter drawing is held as the figure's drawing (wordFigurePack).
+			const packed = packWordFigures(inserted, registries);
+			const flowIds = packed.rootIds.filter((id) =>
+				isFlowState(packed.objects[id]),
+			);
+			return {
+				...packed,
+				objects: layoutStateFlows(
+					packed.objects,
+					flowIds,
+					packed.objects,
+					registries,
+				),
+			};
+		}
 
 		case "insertTable": {
 			const flowId = state.rootIds.find((id) => isFlowState(state.objects[id]));
@@ -934,6 +954,16 @@ export const applyWordOp = (
 		}
 
 		case "replaceFigure": {
+			// Back from the figure's canvas with nothing changed: no step to undo.
+			const current = state.objects[op.figureId];
+			if (
+				current !== undefined &&
+				(current as { childIds?: string[] }).childIds?.length === 0 &&
+				JSON.stringify(readWordFigureCanvas(current)?.doc ?? null) ===
+					JSON.stringify(op.doc)
+			) {
+				return null;
+			}
 			const committed = commitTextEditIfNeeded(state, registries);
 			const replaced = replaceFigureContents(
 				{ ...committed, mode: NORMAL_MODE },
@@ -959,6 +989,9 @@ export const applyWordOp = (
 		}
 
 		case "relayout": {
+			// A figure still holding its shapes as children holds them as its drawing.
+			const original = state;
+			state = packWordFigures(state, registries);
 			const flowIds = state.rootIds.filter((id) =>
 				isFlowState(state.objects[id]),
 			);
@@ -985,7 +1018,9 @@ export const applyWordOp = (
 			}
 			const base = restyled ?? state.objects;
 			const objects = layoutStateFlows(base, flowIds, base, registries);
-			return objects === state.objects ? null : { ...state, objects };
+			return objects === original.objects && state === original
+				? null
+				: { ...state, objects };
 		}
 
 		case "removeBlocks": {
@@ -1141,7 +1176,7 @@ export const applyWordOp = (
 					registries,
 				);
 			}
-			// A click in a figure's empty room selects the figure (its height handle).
+			// A click beside a figure selects the figure, the way into opening it.
 			return {
 				...state,
 				selection: { objectIds: best === null ? [] : [best.id], part: null },
