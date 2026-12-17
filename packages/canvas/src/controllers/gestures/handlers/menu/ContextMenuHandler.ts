@@ -12,6 +12,7 @@ import { isPerTargetInteraction } from "../utils/isPerTargetInteraction";
  *
  * targetAction format:
  * - `command:{commandId}` → execute the command and close the menu
+ * - none (the menu body between its items) → taken, and nothing changes
  */
 export const ContextMenuHandler: GestureHandler = {
 	supports(event: CanvasEvent) {

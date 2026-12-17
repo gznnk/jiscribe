@@ -8,7 +8,8 @@ import { selectors } from "../../support/selectors";
  * A right click on a shape selects it, so the menu acts on the shape that was
  * pointed at; a right click inside the current selection keeps it, so a
  * multi-selection survives, and so does a selected group whose member is
- * pointed at; a right click on the background changes nothing. Which shape
+ * pointed at; a right click on the background drops the selection, and the menu
+ * it opens lists the canvas's own commands. Which shape
  * ended up selected is read through the menu's own delete command, the command
  * the user would reach for next anyway; where a delete cannot tell the
  * candidates apart, the transform frame's extent says what it surrounds.
@@ -128,16 +129,45 @@ test.describe("context menu selection", () => {
 			.toBe(0);
 	});
 
-	test("keeps the selection when the background is right-clicked", async ({
+	test("drops the selection when the background is right-clicked", async ({
 		canvas,
 	}) => {
 		await canvas.drawShape("Rectangle", { x: 340, y: 180 }, { x: 470, y: 300 });
 
 		await canvas.openContextMenu(BACKGROUND);
 
-		expect(
-			await canvas.visibleControlIds(),
-			"the shape drawn (and auto-selected) keeps its handles",
-		).toContain("transform/resize:bottomRight");
+		await expect(
+			canvas.page.locator(selectors.transformControl("bottomRight")),
+			"the shape drawn (and auto-selected) loses its handles",
+		).toHaveCount(0);
+		await expect(
+			canvas.page.locator(selectors.contextMenuCommand("selectAll")),
+		).toBeVisible();
+		await expect(
+			canvas.page.locator(selectors.contextMenuCommand("cut")),
+			"the menu over the background leaves the selection's commands out",
+		).toHaveCount(0);
+	});
+
+	test("keeps the selection when a disabled item of the menu is right-clicked", async ({
+		canvas,
+	}) => {
+		await canvas.drawShape("Rectangle", { x: 340, y: 180 }, { x: 470, y: 300 });
+		await canvas.openContextMenu(LEFT_CENTER);
+		const groupItem = canvas.page.locator(
+			selectors.contextMenuCommand("group"),
+		);
+		await expect(groupItem).toBeDisabled();
+
+		// force: a disabled button is exactly what is being pressed here.
+		await groupItem.click({ button: "right", force: true });
+
+		await expect(
+			canvas.page.locator(selectors.contextMenuCommand("cut")),
+			"still the selection's menu, not the background's",
+		).toBeVisible();
+		await expect(
+			canvas.page.locator(selectors.transformControl("bottomRight")),
+		).toHaveCount(1);
 	});
 });

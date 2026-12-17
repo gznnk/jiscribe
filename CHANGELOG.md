@@ -195,6 +195,14 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Changed
 
+- **Canvas: a right click on the background drops the selection, and the
+  context menu follows what is selected.** A right click (or a touch long
+  press) on empty canvas now clears the selection as a left click there does,
+  except while a drawing tool is armed. The menu then lists the canvas's own
+  commands (Undo, Redo, Paste, Select All, Export); over a selection it lists
+  the selection's commands as before, the ones that cannot run drawn disabled.
+  A press on the menu between its items, or on a disabled item, stays with the
+  menu: it no longer closes it or reaches the canvas underneath.
 - **The doc ops `alignObjects` / `distributeObjects` and the AI tools
   `align_objects` / `distribute_objects` measure each object by the box it
   occupies as drawn**, rotation and flips applied, a group by the union of what
@@ -299,6 +307,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   size asked for when it holds a member rotated other than by a quarter turn or
   one sized by its content (a text, table or ER entity, whose centre alone
   moves).
+- **Canvas: a context menu opened while a drawing tool is armed closes on the
+  next press.** A right click mid-path, or before dragging out a shape, used to
+  leave the menu open over the canvas while the vertices or the shape went on
+  being placed.
 - **The doc ops `alignObjects` / `distributeObjects` and the AI tools
   `align_objects` / `distribute_objects` no longer move an object twice when
   its group is listed with it.** An id inside another listed id now moves only
