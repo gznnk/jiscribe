@@ -265,22 +265,91 @@ let blockClipboard: Block[] | null = null;
 const resolveDataUrlImage = async (src: string): Promise<Blob> =>
 	(await fetch(src)).blob();
 
+// ── a figure on a canvas of its own ────────────────────────────────────────
+
+const FIGURE_KEY = "jiscribe-word-hybrid-figure";
+
+/** A figure taken out of the page to be edited on a plain canvas. */
+type FigureSession = {
+	figureId: string;
+	/** Its shapes and inner connectors, in the page's world coordinates; the latest edit. */
+	doc: CanvasDoc;
+	/** Where the figure sits on the page, in the same coordinates. */
+	frame: { x: number; y: number; width: number; height: number };
+	/** "図 2-1 システム構成…", for the header. */
+	label: string;
+};
+
+type FigureBridge = {
+	extractFigure?: (figureId: string) => {
+		doc: CanvasDoc;
+		frame: FigureSession["frame"];
+	} | null;
+};
+
+/** Where the figure's canvas opens: its box near the top left, at 100%. */
+const initialFigureCamera = (session: FigureSession) => ({
+	minX: session.frame.x - 120,
+	minY: session.frame.y - 120,
+	zoom: 1,
+});
+
+/** The figure left open by the last visit, so a reload lands back in it. */
+const loadFigureSession = (): FigureSession | null => {
+	try {
+		const saved = localStorage.getItem(FIGURE_KEY);
+		return saved ? (JSON.parse(saved) as FigureSession) : null;
+	} catch {
+		return null;
+	}
+};
+
+/** The figure's caption ("図 2-1 …") when it has one, else "図 N" by its place. */
+const readFigureLabel = (figureId: string): string => {
+	const state = bridge()?.getState();
+	const flow = state && findFlow(state);
+	if (!state || !flow) {
+		return "図";
+	}
+	const ids = flow.childIds ?? [];
+	const next = state.objects[ids[ids.indexOf(figureId) + 1]];
+	const meta = next?.meta as { wordKind?: string } | undefined;
+	if (next && meta?.wordKind === "figCaption") {
+		const label = typeof next.wordLabel === "string" ? next.wordLabel : "図";
+		return `${label}  ${plainOf(next.text?.body?.text)}`;
+	}
+	const figures = ids.filter((id) => state.objects[id]?.type === "figure");
+	return `図 ${figures.indexOf(figureId) + 1}`;
+};
+
 // ── the page ───────────────────────────────────────────────────────────────
 
 /** The word-mode prototype: a page you write in, with diagrams and tables between the paragraphs. */
 export function WordExample() {
+	// ── a figure opened on a canvas of its own ──
+	// PROTOTYPE: the word-mode flag is global, so it is off while the figure's
+	// plain canvas is up; the page's canvas stays mounted (hidden) meanwhile, to
+	// keep its undo history.
+	const [figure, setFigure] = useState<FigureSession | null>(loadFigureSession);
+	const figureRef = useRef(figure);
+	figureRef.current = figure;
+	/** The figure canvas's latest edit; the doc prop stays what it was opened with. */
+	const figureDocRef = useRef<CanvasDoc | null>(figure?.doc ?? null);
 	(globalThis as { __JISCRIBE_WORD_MODE__?: boolean }).__JISCRIBE_WORD_MODE__ =
-		true;
+		figure === null;
 	useEffect(() => {
 		(
 			globalThis as { __JISCRIBE_WORD_MODE__?: boolean }
-		).__JISCRIBE_WORD_MODE__ = true;
-		return () => {
+		).__JISCRIBE_WORD_MODE__ = figure === null;
+	}, [figure]);
+	useEffect(
+		() => () => {
 			(
 				globalThis as { __JISCRIBE_WORD_MODE__?: boolean }
 			).__JISCRIBE_WORD_MODE__ = false;
-		};
-	}, []);
+		},
+		[],
+	);
 
 	const [doc, setDoc] = useState<CanvasDoc>(loadDoc);
 	const [docKey, setDocKey] = useState(0);
@@ -311,6 +380,91 @@ export function WordExample() {
 		setDocKey((key) => key + 1);
 		renameDoc(name);
 	};
+
+	const [figureCamera, setFigureCamera] = useState<{
+		minX: number;
+		minY: number;
+		zoom: number;
+	} | null>(() => (figure === null ? null : initialFigureCamera(figure)));
+	const pendingReplace = useRef<FigureSession | null>(null);
+
+	const openFigure = useCallback((figureId: string) => {
+		const b = bridge() as (HostBridge & FigureBridge) | undefined;
+		if (!b?.extractFigure) {
+			return;
+		}
+		if (b.getState().mode.kind === "textEdit") {
+			b.dispatch({ type: "END_TEXT_EDIT", commit: true });
+		}
+		const extract = b.extractFigure(figureId);
+		if (extract === null) {
+			return;
+		}
+		const session: FigureSession = {
+			figureId,
+			doc: extract.doc,
+			frame: extract.frame,
+			label: readFigureLabel(figureId),
+		};
+		localStorage.setItem(FIGURE_KEY, JSON.stringify(session));
+		figureDocRef.current = session.doc;
+		setFigureCamera(initialFigureCamera(session));
+		setFigure(session);
+	}, []);
+
+	useEffect(() => {
+		(
+			globalThis as { __jiscribeWordOpenFigure?: (id: string) => void }
+		).__jiscribeWordOpenFigure = openFigure;
+	}, [openFigure]);
+
+	const saveFigure = (next: CanvasDoc) => {
+		const session = figureRef.current;
+		if (session === null) {
+			return;
+		}
+		figureDocRef.current = next;
+		localStorage.setItem(
+			FIGURE_KEY,
+			JSON.stringify({ ...session, doc: next } satisfies FigureSession),
+		);
+		setSaveState("saving");
+		window.clearTimeout(saveTimer.current);
+		saveTimer.current = window.setTimeout(() => setSaveState("saved"), 500);
+	};
+
+	const closeFigure = () => {
+		const session = figureRef.current;
+		if (session === null) {
+			return;
+		}
+		pendingReplace.current = {
+			...session,
+			doc: figureDocRef.current ?? session.doc,
+		};
+		localStorage.removeItem(FIGURE_KEY);
+		setFigure(null);
+	};
+
+	// Back on the page (the flag is on again): put the edit in, as one step of
+	// the page's history.
+	useEffect(() => {
+		const session = pendingReplace.current;
+		if (figure !== null || session === null) {
+			return;
+		}
+		pendingReplace.current = null;
+		// A reload with the figure open laid the page out without the flag.
+		word({ kind: "relayout" });
+		bridge()?.dispatch({
+			type: "WORD",
+			op: {
+				kind: "replaceFigure",
+				figureId: session.figureId,
+				doc: session.doc,
+			},
+		});
+	}, [figure]);
 
 	const download = () => {
 		const blob = new Blob([JSON.stringify(latestDoc.current, null, "\t")], {
@@ -439,6 +593,9 @@ export function WordExample() {
 
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
+			if (figureRef.current !== null) {
+				return;
+			}
 			const mod = event.ctrlKey || event.metaKey;
 			const ids = blockIdsRef.current;
 			const key = event.key.toLowerCase();
@@ -622,6 +779,8 @@ export function WordExample() {
 				onReset={() => replaceDoc(createSampleDoc(), SAMPLE_DOC_NAME)}
 				onDownload={download}
 				onFigureActiveChange={setFigureActive}
+				figureLabel={figure?.label}
+				onBack={closeFigure}
 			/>
 			<input
 				ref={fileInput}
@@ -637,54 +796,112 @@ export function WordExample() {
 					event.target.value = "";
 				}}
 			/>
-			<div
-				className="word-page"
-				style={{ flex: 1, minHeight: 0, position: "relative" }}
-			>
-				<Canvas
-					key={docKey}
-					doc={doc}
-					docLoadId={String(docKey)}
-					theme={lightCanvasTheme}
-					toolbar={toolbar}
-					stencilBar={stencilBar}
-					initialConfig={{
-						viewport: { minX: -200, minY: -48, zoom: 1 },
-						plugins: [tablePlugin],
+			<div style={{ flex: 1, minHeight: 0, position: "relative" }}>
+				<div
+					className="word-page"
+					style={{
+						position: "absolute",
+						inset: 0,
+						// PROTOTYPE: kept mounted under the figure's canvas, for its history.
+						visibility: figure === null ? undefined : "hidden",
 					}}
-					onCommit={save}
-					resolveImage={resolveDataUrlImage}
-				/>
-				{blockRects.map((rect) => (
-					<div
-						key={rect.id}
-						data-testid="word-block-selected"
-						style={{
-							position: "absolute",
-							left: rect.left,
-							top: rect.top,
-							width: rect.width,
-							height: rect.height,
-							background: "rgba(31, 111, 209, 0.12)",
-							border: "1px solid rgba(31, 111, 209, 0.35)",
-							borderRadius: 3,
-							pointerEvents: "none",
+				>
+					<Canvas
+						key={docKey}
+						doc={doc}
+						docLoadId={String(docKey)}
+						theme={lightCanvasTheme}
+						toolbar={toolbar}
+						stencilBar={stencilBar}
+						initialConfig={{
+							viewport: { minX: -200, minY: -48, zoom: 1 },
+							plugins: [tablePlugin],
 						}}
+						onCommit={save}
+						resolveImage={resolveDataUrlImage}
 					/>
-				))}
-				{placeholder && (
+					{blockRects.map((rect) => (
+						<div
+							key={rect.id}
+							data-testid="word-block-selected"
+							style={{
+								position: "absolute",
+								left: rect.left,
+								top: rect.top,
+								width: rect.width,
+								height: rect.height,
+								background: "rgba(31, 111, 209, 0.12)",
+								border: "1px solid rgba(31, 111, 209, 0.35)",
+								borderRadius: 3,
+								pointerEvents: "none",
+							}}
+						/>
+					))}
+					{placeholder && (
+						<div
+							style={{
+								position: "absolute",
+								left: placeholder.left,
+								top: placeholder.top,
+								pointerEvents: "none",
+								color: "#9aa3ad",
+								font: '16px "Source Sans 3", "Noto Sans JP", sans-serif',
+								lineHeight: 1.5,
+							}}
+						>
+							ここに入力を開始してください… 「# 」で見出し、「- 」で箇条書き
+						</div>
+					)}
+				</div>
+				{figure !== null && (
 					<div
-						style={{
-							position: "absolute",
-							left: placeholder.left,
-							top: placeholder.top,
-							pointerEvents: "none",
-							color: "#9aa3ad",
-							font: '16px "Source Sans 3", "Noto Sans JP", sans-serif',
-							lineHeight: 1.5,
-						}}
+						className="word-figure"
+						style={{ position: "absolute", inset: 0 }}
+						data-testid="word-figure-canvas"
 					>
-						ここに入力を開始してください… 「# 」で見出し、「- 」で箇条書き
+						<Canvas
+							key={figure.figureId}
+							doc={figure.doc}
+							docLoadId={`figure-${figure.figureId}`}
+							theme={lightCanvasTheme}
+							initialConfig={{
+								viewport: initialFigureCamera(figure),
+								plugins: [tablePlugin],
+							}}
+							onCommit={saveFigure}
+							onViewportChange={setFigureCamera}
+							resolveImage={resolveDataUrlImage}
+						/>
+						{figureCamera && (
+							<div
+								data-testid="word-figure-frame"
+								style={{
+									position: "absolute",
+									left:
+										(figure.frame.x - figureCamera.minX) * figureCamera.zoom,
+									top: (figure.frame.y - figureCamera.minY) * figureCamera.zoom,
+									width: figure.frame.width * figureCamera.zoom,
+									height: figure.frame.height * figureCamera.zoom,
+									border: "1px dashed rgba(0, 95, 184, 0.45)",
+									borderRadius: 2,
+									pointerEvents: "none",
+								}}
+							>
+								<span
+									style={{
+										position: "absolute",
+										left: 0,
+										top: -20,
+										font: "11px system-ui, sans-serif",
+										color: "rgba(0, 95, 184, 0.8)",
+										whiteSpace: "nowrap",
+									}}
+								>
+									文書での範囲（幅 {figure.frame.width}
+									、戻ると高さは中身に合わせる）
+								</span>
+							</div>
+						)}
 					</div>
 				)}
 			</div>

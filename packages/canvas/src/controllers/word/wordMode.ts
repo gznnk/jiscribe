@@ -38,6 +38,10 @@ import { StartTextEditCommand } from "../commands/text/StartTextEditCommand";
 import type { ICanvasRegistries } from "../registries/ICanvasRegistries";
 import { commitTextEditIfNeeded } from "../utils/commitTextEditIfNeeded";
 import { layoutStateFlows } from "../utils/layoutStateFlows";
+import {
+	replaceFigureContents,
+	type WordFigureExtract,
+} from "./wordFigureEdit";
 import { NORMAL_MODE } from "../utils/normalMode";
 import { readOpenTextEdit } from "../utils/readOpenTextEdit";
 
@@ -117,6 +121,8 @@ export type WordOp =
 	| { kind: "insertTable" }
 	| { kind: "insertImage"; src: string; width: number; height: number }
 	| { kind: "relayout" }
+	/** Puts a figure's contents back after it was edited on its own canvas. */
+	| { kind: "replaceFigure"; figureId: string; doc: CanvasDoc }
 	| { kind: "removeBlocks"; ids: string[] }
 	| {
 			kind: "insertBlocks";
@@ -927,6 +933,31 @@ export const applyWordOp = (
 			);
 		}
 
+		case "replaceFigure": {
+			const committed = commitTextEditIfNeeded(state, registries);
+			const replaced = replaceFigureContents(
+				{ ...committed, mode: NORMAL_MODE },
+				op.figureId,
+				op.doc,
+				registries,
+			);
+			if (replaced === null) {
+				return null;
+			}
+			const flowIds = replaced.rootIds.filter((id) =>
+				isFlowState(replaced.objects[id]),
+			);
+			return {
+				...replaced,
+				objects: layoutStateFlows(
+					replaced.objects,
+					flowIds,
+					replaced.objects,
+					registries,
+				),
+			};
+		}
+
 		case "relayout": {
 			const flowIds = state.rootIds.filter((id) =>
 				isFlowState(state.objects[id]),
@@ -1180,6 +1211,8 @@ export const clampWordViewport = (
 export type WordBridge = {
 	dispatch: (action: import("../reducer/CanvasActions").CanvasAction) => void;
 	getState: () => CanvasControllerState;
+	/** A figure's contents as a document of their own (wordFigureEdit). */
+	extractFigure?: (figureId: string) => WordFigureExtract | null;
 };
 
 export const setWordBridge = (bridge: WordBridge): void => {

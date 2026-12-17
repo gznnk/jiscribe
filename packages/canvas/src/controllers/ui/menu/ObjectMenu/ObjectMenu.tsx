@@ -1,7 +1,8 @@
 import React, { memo, useCallback, useRef, useState } from "react";
 
-import { WordTextMenu } from "../../../word/ui/WordTextMenu";
-import { isWordWritingSelection } from "../../../word/wordMode";
+import { WordOpenFigureButton } from "../../../word/ui/WordOpenFigureButton";
+import { findEnclosingFigureId } from "../../../word/wordFigureEdit";
+import { isWordMode, isWordWritingSelection } from "../../../word/wordMode";
 import { SelectionStyleReaderContext } from "../SelectionStyleReaderContext";
 import { useMenuSections } from "./hooks/useMenuSections";
 import { useObjectMenuPosition } from "./hooks/useObjectMenuPosition";
@@ -36,6 +37,7 @@ import { useSelectionStyleReader } from "../../../hooks/useSelectionStyleReader"
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import { readPickedPartStyleIntentKinds } from "../../../selection/readers/readPickedPartStyleIntentKinds";
 import { isGroupingOffered } from "../../../utils/isGroupingOffered";
+import { WordTextMenu } from "../../../word/ui/WordTextMenu";
 import { TEXT_EDITOR_FOCUS_SCOPE_PROPS } from "../../editors/TextEditor/TextEditorFocusScope";
 
 type ObjectMenuProps = {
@@ -164,6 +166,28 @@ const buildSystemSections = (
 		systemSections.push({
 			id: "system-group",
 			items: [{ type: "group" }],
+		});
+	}
+
+	// PROTOTYPE (word mode): a figure of the page — selected, or a shape in it
+	// selected — opens on a canvas of its own.
+	if (
+		isWordMode() &&
+		canvasState.selection.objectIds.length === 1 &&
+		findEnclosingFigureId(
+			canvasState.objects,
+			canvasState.selection.objectIds[0],
+		) !== null
+	) {
+		systemSections.push({
+			id: "system-word-figure",
+			items: [
+				{
+					type: "custom",
+					id: "wordOpenFigure",
+					component: WordOpenFigureButton,
+				},
+			],
 		});
 	}
 

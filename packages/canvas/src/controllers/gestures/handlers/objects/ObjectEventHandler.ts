@@ -13,7 +13,6 @@ import {
 } from "../../../../rendering/objects/utils/partAddress";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import { isTextStyleState } from "../../../../states/objects/base/TextStyleState";
-import { applyWordOp, isWordMode, type WordOp } from "../../../word/wordMode";
 import { isFlowState } from "../../../../states/objects/primitives/flow/FlowState";
 import {
 	readRichTextSlot,
@@ -43,6 +42,11 @@ import { moveSelection } from "../../../utils/moveSelection";
 import { readAllowedSelectionTransforms } from "../../../utils/readAllowedSelectionTransforms";
 import { readSelectionFreedom } from "../../../utils/readSelectionFreedom";
 import { reparentIntoFigure } from "../../../utils/reparentIntoFigure";
+import {
+	findFigureAtPoint,
+	openWordFigure,
+} from "../../../word/wordFigureEdit";
+import { applyWordOp, isWordMode, type WordOp } from "../../../word/wordMode";
 import type {
 	CanvasEvent,
 	GestureHandler,
@@ -517,12 +521,36 @@ export const ObjectEventHandler: GestureHandler = {
 
 		// PROTOTYPE (word mode): the sheet and its paragraphs are written in, not
 		// moved; one click puts the caret where it landed.
-		if (isWordMode() && !event.mods.ctrl && !event.mods.meta && !event.mods.shift) {
+		if (
+			isWordMode() &&
+			!event.mods.ctrl &&
+			!event.mods.meta &&
+			!event.mods.shift
+		) {
 			const isSheet = isFlowState(targetObject);
 			const isParagraph =
 				targetObject.type === "text" &&
 				targetObject.parentId !== undefined &&
 				isFlowState(nextState.objects[targetObject.parentId]);
+			// A double click on a figure's empty ground opens it on a canvas of its
+			// own (the page does the opening, after this event). The ground is hit
+			// as the figure, or as the sheet under it.
+			if (event.type === "doubleClick") {
+				let figureId: string | null = null;
+				if (isSheet) {
+					figureId = findFigureAtPoint(
+						nextState.objects,
+						targetObject.id,
+						event.last,
+					);
+				} else if (targetObject.type === "figure") {
+					figureId = targetObject.id;
+				}
+				if (figureId !== null) {
+					setTimeout(() => openWordFigure(figureId), 0);
+					return nextState;
+				}
+			}
 			if (isSheet || isParagraph) {
 				if (event.type === "click" || event.type === "doubleClick") {
 					const op: WordOp = isSheet
