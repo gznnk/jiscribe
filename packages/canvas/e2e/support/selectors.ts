@@ -420,7 +420,7 @@ export const selectors = {
 	/** The editor shown while editing text; the surface typed into is the contenteditable div inside it. */
 	textEditor: '[data-testid="text-editor"]',
 
-	/** Every context-menu item, command and callback alike; used to test for appearance. */
+	/** The context menu and every item in it, command and callback alike; used to test for appearance. */
 	contextMenuAny:
 		'[data-id="context-menu"], [data-testid^="context-menu-callback:"]',
 

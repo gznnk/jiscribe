@@ -211,9 +211,9 @@ describe("CanvasEventHandler", () => {
 				clientY: 240,
 			});
 			expect(readTextEditDraft(nextState)).toBeNull();
-			// Pressed on the background, so the selection stays — as it does for a
+			// Pressed on the background, so the selection goes — as it does for a
 			// right click there (see "context menu selection" below).
-			expect(nextState.selection.objectIds).toEqual(["a"]);
+			expect(nextState.selection.objectIds).toEqual([]);
 		});
 	});
 
@@ -591,6 +591,25 @@ describe("CanvasEventHandler", () => {
 			expect(nextState.mode.kind).toBe("normal");
 		});
 
+		it("closes an open context menu when a drag draws a shape", () => {
+			const state = makeState({
+				selection: selectionOf([]),
+				mode: { kind: "draw", preset: { id: "rect", objectType: "rect" } },
+				contextMenuPosition: { clientX: 10, clientY: 10 },
+			} as unknown as Partial<CanvasControllerState>);
+			const nextState = CanvasEventHandler.handle(
+				state,
+				makeEvent({
+					type: "dragStart",
+					start: { x: 10, y: 10 },
+					last: { x: 20, y: 20 },
+				}),
+				registries,
+			);
+			expect(nextState.contextMenuPosition).toBeNull();
+			expect(nextState.mode.kind).toBe("draw");
+		});
+
 		it("opens a path with a polyline tool", () => {
 			const state = makeState({
 				selection: selectionOf([]),
@@ -619,6 +638,22 @@ describe("CanvasEventHandler", () => {
 				mode: createTestPathDrawMode(),
 				pathPreview: createTestPathPreview(),
 			});
+
+		it("closes an open context menu on a click, adding the vertex", () => {
+			const nextState = CanvasEventHandler.handle(
+				{
+					...pathState(),
+					contextMenuPosition: { clientX: 10, clientY: 10 },
+				},
+				makeEvent({ type: "click", last: { x: 100, y: 100 } }),
+				registries,
+			);
+			expect(nextState.contextMenuPosition).toBeNull();
+			expect(nextState.mode).toMatchObject({
+				kind: "draw",
+				path: { points: { length: 3 } },
+			});
+		});
 
 		it("adds a vertex on a click", () => {
 			const nextState = CanvasEventHandler.handle(
@@ -811,12 +846,54 @@ describe("CanvasEventHandler", () => {
 			expect(nextState.contextMenuPosition).not.toBeNull();
 		});
 
-		it("keeps the selection when the background is right-clicked", () => {
+		const BACKGROUND_TARGET = { targetKind: "canvas", targetId: "canvas" };
+
+		it("clears the selection when the background is right-clicked", () => {
+			const nextState = CanvasEventHandler.handle(
+				makeTwoRectState(),
+				makeRightClickEvent(BACKGROUND_TARGET),
+				registries,
+			);
+
+			expect(nextState.selection.objectIds).toEqual([]);
+			expect(nextState.contextMenuPosition).not.toBeNull();
+		});
+
+		it("leaves an empty selection as it is when the background is right-clicked", () => {
+			const state = makeTwoRectState({ selection: selectionOf([]) });
+
+			const nextState = CanvasEventHandler.handle(
+				state,
+				makeRightClickEvent(BACKGROUND_TARGET),
+				registries,
+			);
+
+			expect(nextState.selection).toBe(state.selection);
+		});
+
+		it("keeps the selection and the armed tool when the background is right-clicked while drawing", () => {
+			// Every shape is inert while a tool is armed, so this is also what a
+			// right click over the selected shape itself arrives as.
+			const state = makeTwoRectState({
+				mode: { kind: "draw", preset: { objectType: "rect" } },
+			} as Partial<CanvasControllerState>);
+
+			const nextState = CanvasEventHandler.handle(
+				state,
+				makeRightClickEvent(BACKGROUND_TARGET),
+				registries,
+			);
+
+			expect(nextState.selection.objectIds).toEqual(["b"]);
+			expect(nextState.mode).toBe(state.mode);
+		});
+
+		it("keeps the selection when a menu is right-clicked", () => {
 			const state = makeTwoRectState();
 
 			const nextState = CanvasEventHandler.handle(
 				state,
-				makeRightClickEvent({ targetKind: "canvas", targetId: "canvas" }),
+				makeRightClickEvent({ targetKind: "menu", targetId: "context-menu" }),
 				registries,
 			);
 
