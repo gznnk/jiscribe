@@ -12,7 +12,7 @@ import {
 	type CanvasToolArgs,
 	type CanvasToolDescriptor,
 } from "@jiscribe/ai-tools";
-import { DocOperationError } from "@jiscribe/doc";
+import { DocOperationError, GEOMETRY_MAGNITUDE_MAX } from "@jiscribe/doc";
 import type { Diagnostic, MeasuredSourceText } from "@jiscribe/doc-tools";
 import {
 	resolveContentBox,
@@ -449,11 +449,20 @@ export function createJiscribeMcpServer(
 						.array(
 							z
 								.object({
-									cx: z.number().describe("Center x in px."),
-									cy: z.number().describe("Center y in px."),
+									cx: z
+										.number()
+										.min(-GEOMETRY_MAGNITUDE_MAX)
+										.max(GEOMETRY_MAGNITUDE_MAX)
+										.describe("Center x in px."),
+									cy: z
+										.number()
+										.min(-GEOMETRY_MAGNITUDE_MAX)
+										.max(GEOMETRY_MAGNITUDE_MAX)
+										.describe("Center y in px."),
 									rx: z
 										.number()
 										.min(MIN_ELLIPSE_RADIUS)
+										.max(GEOMETRY_MAGNITUDE_MAX)
 										.optional()
 										.describe(
 											`X radius in px, at least ${MIN_ELLIPSE_RADIUS} (default ${DEFAULT_ELLIPSE_RX}).`,
@@ -461,6 +470,7 @@ export function createJiscribeMcpServer(
 									ry: z
 										.number()
 										.min(MIN_ELLIPSE_RADIUS)
+										.max(GEOMETRY_MAGNITUDE_MAX)
 										.optional()
 										.describe(
 											`Y radius in px, at least ${MIN_ELLIPSE_RADIUS} (default ${DEFAULT_ELLIPSE_RY}).`,

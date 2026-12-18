@@ -141,6 +141,12 @@ export type CanvasFileWriteOrigin =
 	| {
 			/** The file as the document was loaded from it */
 			loaded: LoadedCanvasFile;
+			/**
+			 * Whether the write is an undo, putting back only what the file held
+			 * before, so the bound on coordinates is not checked (see
+			 * SaveCanvasFileOptions.skipsGeometryMaxCheck). Omitted as false
+			 */
+			skipsGeometryMaxCheck?: boolean;
 	  }
 	| {
 			/**

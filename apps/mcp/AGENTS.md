@@ -129,7 +129,9 @@ they hold.
   later write by anyone else touched what that write touched (a person's edit
   elsewhere does not stand in the way), and when the result would add a
   finding (`IntroducedDiagnosticsError`); either way the write stays to be
-  tried again. Its depth is what the record still holds of the session's
+  tried again. The coordinate bound is not checked on an undo
+  (`skipsGeometryMaxCheck`): it puts back only what the file held, and a
+  refused undo of a fix to a far-off shape would block every undo before it. Its depth is what the record still holds of the session's
   writes, so `reset` and the caps end it. `applyCanvasOp`'s own history is a
   throwaway per call.
 - **The change log (`canvasChangeLog.ts`) behind `get_changes` is observed

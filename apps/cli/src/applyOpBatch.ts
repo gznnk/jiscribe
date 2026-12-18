@@ -190,8 +190,8 @@ const isMissingFile = async (filePath: string): Promise<boolean> => {
  * applyCanvasOp, as jiscribe-mcp applies a call. The first entry that fails ends
  * the run with nothing written. The file is written only when some op changed
  * the document, through the store's `save`, whose refusal (findings the edit
- * would add, a file changed or created meanwhile, an image that could not be
- * drawn) is a failure like any other.
+ * would add, a shape it would take past the coordinate bound, a file changed or
+ * created meanwhile, an image that could not be drawn) is a failure like any other.
  *
  * @param filePath - Absolute path, already through toCanvasFilePath, or toCanvasImagePath for an image store
  * @param entries - The checked batch (parseBatchEntries); an empty one reads the file and writes nothing

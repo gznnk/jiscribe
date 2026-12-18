@@ -30,7 +30,7 @@ as one object. Globs are the shell's: `jiscribe validate 'diagrams/**/*.jis'`.
 
 `diagnose` adds to validation what `diagnoseDoc` finds — text overflowing its
 shape or opening a line on a closing mark, a connector label wider than its gap,
-an svg whose reference may resolve to another svg's id, a shape stored with a width or height of 0, a font measured only by estimate — and what
+an svg whose reference may resolve to another svg's id, a shape stored with a width or height of 0 or holding a coordinate or size past 1,000,000 px, a font measured only by estimate — and what
 `diagnoseImageSources` finds on disk: an `image` whose `src` names no file beside
 the document, or a file that is not an image (both errors, the canvas drawing a
 placeholder box), or one reached through a link out of the document's directory
@@ -95,7 +95,8 @@ jiscribe render fig.jis.json -o fig.jis.png
 
 `extract` validates the embedded document and writes it in the form every canvas
 file is saved in; `-o` must name a canvas file (`.jis`, `.jis.json`, `.jiscribe`,
-`.jiscribe.json`), so it cannot be pointed back at the image.
+`.jiscribe.json`), so it cannot be pointed back at the image. A shape past the
+1,000,000 px bound `op` holds edits to is written out as the image carries it.
 
 ### It draws with the real canvas
 
@@ -311,8 +312,9 @@ written back once — only if some entry changed the document, so a read-only
 tool never touches the file. **The first entry that fails ends the run and
 nothing is written**, whatever ran before it. The write-back goes through the
 same check as jiscribe-mcp's: it is refused when the edit would add a finding
-`jiscribe validate` does not already report for the file, or when the file was
-changed by something else meanwhile. Text overflowing its shape is not part of
+`jiscribe validate` does not already report for the file, when it would take a
+shape that held no coordinate or size past 1,000,000 px either way past it, or
+when the file was changed by something else meanwhile. Text overflowing its shape is not part of
 that check; run `jiscribe diagnose` for it.
 
 Without `--create` a missing file is a failure. With it, a missing file starts

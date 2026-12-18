@@ -17,6 +17,13 @@ covers that.
 
 ### Added
 
+- **`diagnose_canvas` warns about a shape holding a coordinate or size past
+  1,000,000 px either way** (a position, a size, a vertex or its handle, a
+  connector's corner or free end, a label's offset), naming the tool that
+  brings it back: `set_positions` / `resize_objects`, `set_points_many` for a
+  polygon or polyline, `update_connectors` for a connector, or deleting and
+  adding it again for an ellipse whose box is not even finite. The file still
+  opens as before.
 - **`diagnose_canvas` warns about a shape stored with a width or height of 0**
   (an ellipse's `rx` / `ry`). Since `resize_objects` cannot scale a shape up
   from 0, the warning says to delete it and add it again at a size,
@@ -76,6 +83,13 @@ covers that.
 
 ### Changed
 
+- **A document tool refuses to take a shape past 1,000,000 px either way**,
+  the write refused as a `diagnose_canvas` finding is, naming each value. It
+  is judged by shape, so in a file already holding one, the other shapes and
+  that shape itself (put back step by step, or moved further out) are still
+  edited; `undo` is not checked, so a fix to one can be undone. The arguments
+  that write a coordinate, size, offset or spacing say the same up front, and
+  `add_ellipses` holds `cx` / `cy` / `rx` / `ry` to it.
 - **`add_objects` refuses a `width` or `height` below 1, and `add_ellipses` an
   `rx` or `ry` below 0.5**, so neither makes a zero-size shape any more;
   `resize_objects` already held sizes to 1.

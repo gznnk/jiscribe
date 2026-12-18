@@ -25,7 +25,7 @@ Listed from the bottom up: a folder's code imports only from the ones above it i
 | `model/`       | The persisted data structures: types, vocabulary, defaults. Depends on nothing else here — see below                                                                                                                                                                                                                    |
 | `plugin/`      | The doc-side plugin contract, types only: `ObjectDocDefinition` (one type's validator + features + factory) and the types its parts take (`ObjectDocValidator`, `ObjectFactory`, `ObjectDocBounds`, …), `CanvasDocPlugin`                                                                                               |
 | `rules/`       | The calculations the canvas and the headless side both run and have to get the same answer from: text measurement and layout, connector ends and paths, arrowheads, stacking order, rounding, style fallbacks — see below                                                                                               |
-| `validators/`  | The checks anyone runs on a value of the model: one value (`fields/`), one field group (`fieldGroups/`), the view declaration (`canvas/`) — see below                                                                                                                                                                   |
+| `validators/`  | The checks anyone runs on a value of the model: one value (`fields/`), one field group (`fieldGroups/`), the document as a whole (`canvas/`) — see below                                                                                                                                                                |
 | `definitions/` | What a type is defined with: the built-in types' factories and validators and the table that lists them (`builtin/`), the builders a built-in or plugin type is assembled from, and `resolveDocDefinitions`, which merges a preset set with the plugins' into the one map the parser and the ops build from — see below |
 | `registries/`  | The tables those definitions are collected into and looked up by type: the doc validators, the factories, the style defaults                                                                                                                                                                                            |
 | `parse/`       | `createCanvasParser` and the staged validation it runs (`migrate/migrateDoc` → `stripUnknownContent` → `checkStructure` → the registry's per-type validation and `validateDocKeys` → `checkSemantics` → removal of the unknown keys reported → `settleGroupTree`)                                                       |
@@ -88,11 +88,11 @@ types of the plugin contract.
 The checks on a value of the model, usable by anyone: the built-in and plugin types'
 validators, the parser, the ops, the canvas. They read `model/` only.
 
-| Directory      | Description                                                                                                                          |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `fields/`      | The generic checks of one value: number, color, enum, CSS value.                                                                     |
-| `fieldGroups/` | The checks of the field groups a doc carries — geometry, transform, style, text, poly, an endpoint ref, meta — built from `fields/`. |
-| `canvas/`      | The check of the document's own view declaration (`validateViewDoc`).                                                                |
+| Directory      | Description                                                                                                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fields/`      | The generic checks of one value: number, color, enum, CSS value.                                                                                                                |
+| `fieldGroups/` | The checks of the field groups a doc carries — geometry, transform, style, text, poly, an endpoint ref, meta — built from `fields/`.                                            |
+| `canvas/`      | The checks of the document as a whole: its own view declaration (`validateViewDoc`), and the coordinates and sizes past `GEOMETRY_MAGNITUDE_MAX` (`findGeometryValuesOverMax`). |
 
 Which field _names_ a type may carry is decided by the registry, not here.
 

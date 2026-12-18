@@ -590,10 +590,16 @@ export {
 } from "./model/objects/types/EndpointRef";
 export type { GeometryType } from "./model/objects/types/GeometryType";
 export {
+	GEOMETRY_MAGNITUDE_MAX,
 	GEOMETRY_SIZE_MIN,
 	isPointsGeometry,
 } from "./model/objects/types/GeometryType";
 export { collectGeometryExtentKeys } from "./validators/fieldGroups/validateGeometryFields";
+export { findGeometryValuesOverMax } from "./validators/canvas/findGeometryValuesOverMax";
+export type {
+	GeometryValueOverMax,
+	GeometryValueOverMaxKind,
+} from "./validators/canvas/findGeometryValuesOverMax";
 export { ObjectTypes } from "./model/objects/types/ObjectType";
 export type { Poly } from "./model/objects/types/Poly";
 export { isPoly } from "./model/objects/types/Poly";

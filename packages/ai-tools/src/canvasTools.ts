@@ -20,6 +20,7 @@ import {
 	ArrowTypes,
 	ConnectorRoutings,
 	ConnectPointIds,
+	GEOMETRY_MAGNITUDE_MAX,
 	OPACITY_MAX,
 	OPACITY_MIN,
 	TextLayouts,
@@ -217,18 +218,29 @@ const styleSchema = {
 	...textSlotStyleSchema,
 };
 
+/**
+ * A number a tool writes into the document as a coordinate, an offset or a
+ * distance, held to GEOMETRY_MAGNITUDE_MAX either way. The write-back refuses a
+ * shape taken past the bound however it got there; this only says so earlier,
+ * naming the argument.
+ */
+const docMagnitudeSchema = () =>
+	z.number().min(-GEOMETRY_MAGNITUDE_MAX).max(GEOMETRY_MAGNITUDE_MAX);
+
 const pointSchema = z
 	.object({
-		x: z.number().describe("World x in px."),
-		y: z.number().describe("World y in px."),
+		x: docMagnitudeSchema().describe("World x in px."),
+		y: docMagnitudeSchema().describe("World y in px."),
 	})
 	.strict();
 
 /** One handle of a vertex: an offset from it, not a world point. */
 const vertexHandleSchema = z
 	.object({
-		x: z.number().describe("Offset in px from the vertex along +x."),
-		y: z.number().describe("Offset in px from the vertex along +y (down)."),
+		x: docMagnitudeSchema().describe("Offset in px from the vertex along +x."),
+		y: docMagnitudeSchema().describe(
+			"Offset in px from the vertex along +y (down).",
+		),
 	})
 	.strict();
 
@@ -241,8 +253,8 @@ const vertexHandleSchema = z
  */
 const polyVertexSchema = z
 	.object({
-		x: z.number().describe("World x in px."),
-		y: z.number().describe("World y in px."),
+		x: docMagnitudeSchema().describe("World x in px."),
+		y: docMagnitudeSchema().describe("World y in px."),
 		handleIn: vertexHandleSchema
 			.optional()
 			.describe(
@@ -297,8 +309,7 @@ const labelPlacementSchema = {
 		.describe(
 			`Where the label sits along the line, 0 at the source to 1 at the target. ${LABEL_REQUIRED_NOTE}`,
 		),
-	labelOffset: z
-		.number()
+	labelOffset: docMagnitudeSchema()
 		.optional()
 		.describe(
 			`The label's distance off the line in px; the sign picks the side. ${LABEL_REQUIRED_NOTE}`,
@@ -653,15 +664,16 @@ export const createCanvasToolDescriptors = (
 			: z.enum([firstType, ...restTypes]).describe("Object type to add.");
 
 	const newObjectSchema = {
-		x: z
-			.number()
-			.describe(
-				"Top-left x of the bounding box in px; every type, ellipse included, is placed by its box (no cx / cy / rx / ry here).",
-			),
-		y: z.number().describe("Top-left y of the bounding box in px; +y is down."),
+		x: docMagnitudeSchema().describe(
+			"Top-left x of the bounding box in px; every type, ellipse included, is placed by its box (no cx / cy / rx / ry here).",
+		),
+		y: docMagnitudeSchema().describe(
+			"Top-left y of the bounding box in px; +y is down.",
+		),
 		width: z
 			.number()
 			.min(MIN_OBJECT_BOX_SIZE)
+			.max(GEOMETRY_MAGNITUDE_MAX)
 			.optional()
 			.describe(
 				`Bounding-box width in px, at least ${MIN_OBJECT_BOX_SIZE} (an ellipse's whole width); the shape's default when omitted. Refused for a type stored as a point (list_types), which its content sizes through extraProps, except a text in textLayout "block", where it is the width the text wraps in.`,
@@ -669,6 +681,7 @@ export const createCanvasToolDescriptors = (
 		height: z
 			.number()
 			.min(MIN_OBJECT_BOX_SIZE)
+			.max(GEOMETRY_MAGNITUDE_MAX)
 			.optional()
 			.describe(
 				`Bounding-box height in px, at least ${MIN_OBJECT_BOX_SIZE} (an ellipse's whole height); the shape's default when omitted, written into the document all the same (autoHeight leaves it out). Refused for a type stored as a point.`,
@@ -790,8 +803,12 @@ export const createCanvasToolDescriptors = (
 					z
 						.object({
 							id: z.string().describe("id of the object to move."),
-							x: z.number().optional().describe("New top-left x in px."),
-							y: z.number().optional().describe("New top-left y in px."),
+							x: docMagnitudeSchema()
+								.optional()
+								.describe("New top-left x in px."),
+							y: docMagnitudeSchema()
+								.optional()
+								.describe("New top-left y in px."),
 						})
 						.strict(),
 				)
@@ -807,8 +824,12 @@ export const createCanvasToolDescriptors = (
 		"Shift objects by the same delta, keeping the layout between them.",
 		{
 			ids: z.array(z.string()).min(1).describe("ids to shift."),
-			deltaX: z.number().describe("Px to move right; negative moves left."),
-			deltaY: z.number().describe("Px to move down; negative moves up."),
+			deltaX: docMagnitudeSchema().describe(
+				"Px to move right; negative moves left.",
+			),
+			deltaY: docMagnitudeSchema().describe(
+				"Px to move down; negative moves up.",
+			),
 		},
 		(args) => ({ kind: "translateObjects", ...args }),
 		{ drives: ["docOps.translateObjects"] },
@@ -831,6 +852,7 @@ export const createCanvasToolDescriptors = (
 							width: z
 								.number()
 								.min(MIN_OBJECT_BOX_SIZE)
+								.max(GEOMETRY_MAGNITUDE_MAX)
 								.optional()
 								.describe(
 									"New width in px: a shape's own before its rotation, a group's that of its reported box; omit to keep it.",
@@ -838,6 +860,7 @@ export const createCanvasToolDescriptors = (
 							height: z
 								.number()
 								.min(MIN_OBJECT_BOX_SIZE)
+								.max(GEOMETRY_MAGNITUDE_MAX)
 								.optional()
 								.describe(
 									"New height in px: a shape's own before its rotation, a group's that of its reported box; omit to keep it.",
@@ -867,6 +890,7 @@ export const createCanvasToolDescriptors = (
 			height: z
 				.number()
 				.positive()
+				.max(GEOMETRY_MAGNITUDE_MAX)
 				.optional()
 				.describe(
 					'New height in px; required by "fixed" (refused without), unread by "auto".',
@@ -1183,8 +1207,7 @@ export const createCanvasToolDescriptors = (
 			axis: z
 				.enum(DISTRIBUTE_AXES)
 				.describe("Axis to spread along; the other is left alone."),
-			spacing: z
-				.number()
+			spacing: docMagnitudeSchema()
 				.optional()
 				.describe(
 					"Gap between neighbours in px; omit to even out the space they occupy.",
@@ -1216,6 +1239,7 @@ export const createCanvasToolDescriptors = (
 			nodeSpacing: z
 				.number()
 				.min(0)
+				.max(GEOMETRY_MAGNITUDE_MAX)
 				.optional()
 				.describe(
 					`Gap in px between neighbours of one layer; default ${LAYERED_LAYOUT_DEFAULTS.nodeSpacing}.`,
@@ -1223,6 +1247,7 @@ export const createCanvasToolDescriptors = (
 			rankSpacing: z
 				.number()
 				.min(0)
+				.max(GEOMETRY_MAGNITUDE_MAX)
 				.optional()
 				.describe(
 					`Gap in px between one layer and the next; default ${LAYERED_LAYOUT_DEFAULTS.rankSpacing}.`,

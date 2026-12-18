@@ -568,6 +568,143 @@ describe("diagnoseDoc", () => {
 		});
 	});
 
+	describe("a shape holding a coordinate or size past the bound", () => {
+		const diagnoseRoot = (root: object[]) =>
+			diagnoseDoc(parseDoc({ version: 1, root }, "the far-off doc"));
+		const PAST =
+			"past the 1000000 px either way a stored coordinate or size may be, so a capture or an export of the whole canvas, which has to take it in, draws the rest too small to read or not at all";
+
+		it("tells a rect off by its position to be moved back", () => {
+			expect(
+				diagnoseRoot([
+					{ id: "far", type: "rect", x: 2000000, y: 0, width: 40, height: 40 },
+				]),
+			).toEqual([
+				{
+					severity: "warning",
+					objectId: "far",
+					message: `far (rect) holds x 2000000, ${PAST}: move it with set_positions`,
+				},
+			]);
+		});
+
+		it("passes over a value of exactly the bound", () => {
+			expect(
+				diagnoseRoot([
+					{
+						id: "edge",
+						type: "rect",
+						x: -1000000,
+						y: 0,
+						width: 1000000,
+						height: 40,
+					},
+				]),
+			).toEqual([]);
+		});
+
+		it("tells an ellipse too large to be resized first, then moved", () => {
+			const [diagnostic] = diagnoseRoot([
+				{ id: "oval", type: "ellipse", cx: 0, cy: 0, rx: 2000000, ry: 50 },
+			]);
+
+			expect(diagnostic.message).toBe(
+				`oval (ellipse) holds rx 2000000, ${PAST}: resize it with resize_objects, then move it with set_positions (a resize keeps the top-left of its box where it was)`,
+			);
+		});
+
+		it("tells a block text too wide to be resized", () => {
+			const [diagnostic] = diagnoseRoot([
+				{
+					id: "note",
+					type: "text",
+					x: 0,
+					y: 0,
+					width: 2000000,
+					textLayout: "block",
+					text: "hi",
+				},
+			]);
+
+			expect(diagnostic.message).toMatch(
+				/^note \(text\) holds width 2000000, .*: resize it with resize_objects, then move it/,
+			);
+		});
+
+		it("tells an ellipse whose box is not finite to be added again, as resize_objects refuses to scale it", () => {
+			const [diagnostic] = diagnoseRoot([
+				{ id: "oval", type: "ellipse", cx: 0, cy: 0, rx: 1e308, ry: 50 },
+			]);
+
+			expect(diagnostic.message).toBe(
+				`oval (ellipse) holds rx 1e+308, ${PAST}: resize_objects cannot scale a box that is not finite: delete it with delete_objects and add it again with add_objects at a size and position (parentGroupId keeps it in its group), then reconnect the connectors attached to it, which are deleted with it`,
+			);
+		});
+
+		it("tells a polyline with one vertex off to be given its points again", () => {
+			const [diagnostic] = diagnoseRoot([
+				{
+					id: "line",
+					type: "polyline",
+					points: [
+						{ x: 0, y: 0 },
+						{ x: 2000000, y: 0, handleIn: { x: 0, y: -3000000 } },
+					],
+				},
+			]);
+
+			expect(diagnostic.message).toBe(
+				`line (polyline) holds points[1].x 2000000, points[1].handleIn.y -3000000, ${PAST}: give it points within the bound with set_points_many (set_positions moves every vertex alike, so it cannot bring one back on its own)`,
+			);
+		});
+
+		it("names update_connectors' argument for each kind of connector value", () => {
+			const [diagnostic] = diagnoseRoot([
+				{ id: "a", type: "rect", x: 0, y: 0, width: 40, height: 40 },
+				{
+					id: "link",
+					type: "connector",
+					source: { owner: { id: "a" }, anchor: { kind: "center" } },
+					target: { anchor: { kind: "free", point: { x: 2000000, y: 0 } } },
+					points: [{ x: 0, y: 2000000 }],
+					label: { text: "go", offset: 2000000 },
+				},
+			]);
+
+			expect(diagnostic).toMatchObject({
+				severity: "warning",
+				objectId: "link",
+			});
+			expect(diagnostic.message).toMatch(
+				/: give it values within the bound with update_connectors: points \(its corners\), targetPoint \(its free end\), labelOffset$/,
+			);
+		});
+
+		it("checks a shape inside a group, reporting it once", () => {
+			const diagnostics = diagnoseRoot([
+				{
+					id: "g",
+					type: "group",
+					children: [
+						{ id: "a", type: "rect", x: 0, y: 0, width: 40, height: 40 },
+						{
+							id: "far",
+							type: "rect",
+							x: 0,
+							y: -2000000,
+							width: 40,
+							height: 40,
+						},
+					],
+				},
+			]);
+
+			expect(diagnostics.map((diagnostic) => diagnostic.objectId)).toEqual([
+				"far",
+			]);
+		});
+	});
+
 	it("reports what any type's declared overflow check returns, as errors on the object", () => {
 		// No shipped type but the record declares one, so the check is staged on a
 		// type that otherwise has nothing to report.
