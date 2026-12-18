@@ -18,7 +18,10 @@ covers that.
 ### Added
 
 - **`diagnose_canvas` warns about a shape stored with a width or height of 0**
-  (an ellipse's `rx` / `ry`), naming `resize_objects` as the fix. The file
+  (an ellipse's `rx` / `ry`). Since `resize_objects` cannot scale a shape up
+  from 0, the warning says to delete it and add it again at a size,
+  reconnecting its connectors, or, for a type `add_objects` cannot make (an
+  `svg`, an `image`), to keep it and size it by editing the file. The file
   still opens and writes as before.
 - **`add_objects` and `set_points_many` take curve handles.** A vertex of a
   polygon's or a polyline's `points` may carry `handleIn` / `handleOut`, offsets

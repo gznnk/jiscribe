@@ -655,12 +655,11 @@ const diagnoseObjectBounds = (object: ObjectDoc): Diagnostic[] => {
  * made this way still has to open.
  */
 const diagnoseZeroSize = (object: ObjectDoc): Diagnostic[] => {
-	const geometry = standardObjectDocDefinitions.get(object.type)?.features
-		.geometry;
-	if (geometry === undefined) {
+	const definition = standardObjectDocDefinitions.get(object.type);
+	if (definition === undefined) {
 		return [];
 	}
-	const extentFields = collectGeometryExtentKeys(geometry);
+	const extentFields = collectGeometryExtentKeys(definition.features.geometry);
 	const storedFields = object as Record<string, unknown>;
 	const zeroFields = extentFields.filter((field) => storedFields[field] === 0);
 	if (zeroFields.length === 0) {
@@ -669,11 +668,17 @@ const diagnoseZeroSize = (object: ObjectDoc): Diagnostic[] => {
 	const extentText = extentFields
 		.map((field) => `${field} ${String(storedFields[field] ?? "unset")}`)
 		.join(", ");
+	// add_objects cannot make a type with no factory (an svg, an image), so deleting
+	// one to re-add it would lose it for good.
+	const fix =
+		definition.factory === undefined
+			? `add_objects cannot make a "${object.type}", so do not delete it: give it a size by editing the file (read_drawing_guide "json-format")`
+			: "delete it with delete_objects and add it again with add_objects at a size (parentGroupId keeps it in its group), then reconnect the connectors attached to it, which are deleted with it";
 	return [
 		{
 			severity: "warning",
 			objectId: object.id,
-			message: `${object.id} (${object.type}) is stored with ${zeroFields.join(" and ")} 0 (${extentText}), so it is drawn as a line or not at all and is hard to select: give it a size with resize_objects`,
+			message: `${object.id} (${object.type}) is stored with ${zeroFields.join(" and ")} 0 (${extentText}), so it is drawn as a line or not at all and is hard to select. resize_objects cannot scale it up from 0: ${fix}`,
 		},
 	];
 };

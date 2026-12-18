@@ -467,7 +467,30 @@ describe("diagnoseDoc", () => {
 					severity: "warning",
 					objectId: "box",
 					message:
-						"box (rect) is stored with width 0 (width 0, height 40), so it is drawn as a line or not at all and is hard to select: give it a size with resize_objects",
+						"box (rect) is stored with width 0 (width 0, height 40), so it is drawn as a line or not at all and is hard to select. resize_objects cannot scale it up from 0: delete it with delete_objects and add it again with add_objects at a size (parentGroupId keeps it in its group), then reconnect the connectors attached to it, which are deleted with it",
+				},
+			]);
+		});
+
+		it("tells a type add_objects cannot make to be kept and edited, not deleted", () => {
+			const diagnostics = diagnoseRoot([
+				{
+					id: "art",
+					type: "svg",
+					x: 0,
+					y: 0,
+					width: 0,
+					height: 40,
+					svgText: '<svg viewBox="0 0 10 10"></svg>',
+				},
+			]);
+
+			expect(diagnostics).toEqual([
+				{
+					severity: "warning",
+					objectId: "art",
+					message:
+						'art (svg) is stored with width 0 (width 0, height 40), so it is drawn as a line or not at all and is hard to select. resize_objects cannot scale it up from 0: add_objects cannot make a "svg", so do not delete it: give it a size by editing the file (read_drawing_guide "json-format")',
 				},
 			]);
 		});
