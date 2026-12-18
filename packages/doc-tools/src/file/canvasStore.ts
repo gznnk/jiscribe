@@ -8,6 +8,10 @@ import { getStandardCanvasParser } from "../standardCanvasParser";
 import { readFileSnapshot, type FileIdentity } from "./atomicWrite";
 import { CanvasFileError, IntroducedDiagnosticsError } from "./canvasFileError";
 import { findIntroducedDiagnostics } from "./introducedDiagnostics";
+import {
+	findIntroducedGeometryValuesOverMax,
+	formatGeometryValuesOverMax,
+} from "./introducedGeometryValuesOverMax";
 import { describeReadFailure } from "./readFailure";
 import { realpathDeepestExisting } from "./realpathDeepestExisting";
 import { writeCanvasContents } from "./writeCanvasContents";
@@ -181,6 +185,14 @@ export type SaveCanvasFileOptions = {
 	 * would add this to what <validatorName> reports for the file)`.
 	 */
 	validatorName: string;
+	/**
+	 * Whether the document holds only values the file, or the image it came
+	 * from, already held — an undo putting back what the file held before, an
+	 * extract copying out what an image carries — so a coordinate or size past
+	 * `GEOMETRY_MAGNITUDE_MAX` is not held against it. The findings check runs
+	 * all the same. Omitted as false.
+	 */
+	skipsGeometryMaxCheck?: boolean;
 } & (
 	| {
 			/**
@@ -208,29 +220,44 @@ export type SaveCanvasFileOptions = {
 
 /**
  * The checks every write-back starts with, for a canvas file and for an image
- * carrying one alike: refuses a document that adds a finding, and says what the
- * file must still be for the write to land.
+ * carrying one alike: refuses a document that adds a finding or takes a shape
+ * that held no coordinate or size past `GEOMETRY_MAGNITUDE_MAX` past it
+ * (findIntroducedGeometryValuesOverMax), and says what the file must still be
+ * for the write to land.
  *
  * @param serialized The document as a canvas file's text
  *   ({@link serializeCanvasFile}), which is what the findings are read from
- * @param options The validator's name for the refusal message, and the file as
- *   the document was loaded from it
+ * @param options The validator's name for the refusal message, the file as
+ *   the document was loaded from it, and whether the bound on coordinates is
+ *   checked
  * @returns What writeCanvasContents takes as `expectedIdentity`: the loaded
  *   file's identity, null for a file that must still be missing, undefined to
  *   replace whatever is there
  * @throws IntroducedDiagnosticsError when the document carries a finding the
- *   loaded text did not
+ *   loaded text did not, or a shape past the bound that held none in it (with
+ *   no `loaded`, any shape past it)
  */
 export const checkCanvasWrite = (
 	serialized: string,
 	options: SaveCanvasFileOptions,
 ): FileIdentity | null | undefined => {
-	const { loaded, validatorName, isNewFile } = options;
+	const { loaded, validatorName, isNewFile, skipsGeometryMaxCheck } = options;
 	const introduced = findIntroducedDiagnostics(loaded?.text, serialized);
 	if (introduced.length > 0) {
 		throw new IntroducedDiagnosticsError(
 			`refused to write (the edit would add this to what ${validatorName} reports for the file):\n${formatDiagnostics(introduced)}`,
 		);
+	}
+	if (skipsGeometryMaxCheck !== true) {
+		const overMax = findIntroducedGeometryValuesOverMax(
+			loaded?.text,
+			serialized,
+		);
+		if (overMax.length > 0) {
+			throw new IntroducedDiagnosticsError(
+				formatGeometryValuesOverMax(overMax),
+			);
+		}
 	}
 	if (loaded !== undefined) {
 		return loaded.identity;
@@ -249,7 +276,9 @@ export const checkCanvasWrite = (
  * warning is refused too: a field the parser only warns about is one it drops on
  * the next save, so a write carrying one would otherwise succeed and leave the
  * value to vanish. A finding counts as the one already there when it names the
- * same object id, property and complaint, wherever the object moved.
+ * same object id, property and complaint, wherever the object moved. A shape
+ * taken past `GEOMETRY_MAGNITUDE_MAX` is refused as well, unless it was past it
+ * already (see checkCanvasWrite).
  *
  * The replacement is atomic (prepareAtomicWrite), so a watcher and
  * outside editors never see it half written. A file written since it was loaded,
@@ -262,8 +291,8 @@ export const checkCanvasWrite = (
  *   ({@link toCanvasFilePath}). The parent directory is created when missing
  * @param doc Serialised with {@link serializeCanvasFile}; it is that text that is
  *   validated and written
- * @param options The validator's name for the refusal message, and the file as
- *   `doc` was loaded from it
+ * @param options The validator's name for the refusal message, the file as
+ *   `doc` was loaded from it, and whether the bound on coordinates is checked
  * @throws CanvasFileError when the document is refused (an
  *   {@link IntroducedDiagnosticsError}), the file changed after it was loaded,
  *   or the write fails; the file is left as it was

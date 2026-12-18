@@ -10,6 +10,7 @@ import { selectionOf } from "../../../../../selection/__tests__/support/selectio
 import { readAllowedSelectionTransforms } from "../../../../../utils/readAllowedSelectionTransforms";
 import type { CanvasEvent } from "../../../../registry/GestureHandlerTypes";
 import { TransformControlHandler } from "../TransformControlHandler";
+import { MIN_RESIZE_DIMENSION } from "../utils/enforceResizeDimensions";
 
 const registries = createTestRegistries();
 
@@ -130,6 +131,46 @@ const makeDragState = (): CanvasControllerState => {
 	} as unknown as CanvasControllerState;
 };
 
+/**
+ * A resize drag on a single selected rect (100x100 at center 50,50) carrying
+ * the given frame overrides, the snapshot holding the same rect.
+ */
+const makeSingleRectDragState = (
+	overrides: Record<string, unknown>,
+): CanvasControllerState => {
+	const base = makeDragState();
+	const rect = {
+		...base.objects["rect-1"],
+		...overrides,
+	} as unknown as ObjectState;
+	const objects = { "rect-1": rect };
+	return {
+		...base,
+		objects,
+		drag: base.drag && {
+			...base.drag,
+			startSnapshot: { ...base.drag.startSnapshot, objects },
+		},
+	} as CanvasControllerState;
+};
+
+/** A drag on the given anchor with the cursor at (x, y). Ctrl skips snapping. */
+const makeAnchorDragEvent = (
+	anchor: string,
+	x: number,
+	y: number,
+	shift = false,
+): CanvasEvent =>
+	({
+		type: "drag",
+		targetKind: "control",
+		targetId: "transform",
+		targetAction: `resize:${anchor}`,
+		button: 0,
+		mods: { ctrl: true, shift, alt: false, meta: false },
+		last: { x, y },
+	}) as unknown as CanvasEvent;
+
 /** A drag on the bottomRight anchor with the cursor at (x, y). Ctrl skips snapping. */
 const makeDragEvent = (x: number, y: number): CanvasEvent =>
 	({
@@ -225,6 +266,101 @@ describe("TransformControlHandler", () => {
 			const group = next.objects["g"] as GroupState;
 			expect(group.width).toBeCloseTo(200);
 			expect(group.height).toBeCloseTo(150);
+		});
+	});
+
+	describe("single shape resize minimum", () => {
+		const resizedRect = (
+			overrides: Record<string, unknown>,
+			event: CanvasEvent,
+		) =>
+			new TransformControlHandler().handle(
+				makeSingleRectDragState(overrides),
+				event,
+				registries,
+			).objects["rect-1"] as unknown as {
+				cx: number;
+				cy: number;
+				width: number;
+				height: number;
+				scaleX: number;
+				scaleY: number;
+				minWidth?: number;
+			};
+
+		it("stops the right edge dragged onto the left one at MIN_RESIZE_DIMENSION", () => {
+			const rect = resizedRect({}, makeAnchorDragEvent("rightCenter", 0, 50));
+
+			expect(rect).toMatchObject({
+				width: MIN_RESIZE_DIMENSION,
+				height: 100,
+				cx: MIN_RESIZE_DIMENSION / 2,
+				cy: 50,
+				scaleX: 1,
+			});
+		});
+
+		it("stops the bottom edge dragged onto the top one at MIN_RESIZE_DIMENSION", () => {
+			const rect = resizedRect({}, makeAnchorDragEvent("bottomCenter", 50, 0));
+
+			expect(rect).toMatchObject({
+				width: 100,
+				height: MIN_RESIZE_DIMENSION,
+				cy: MIN_RESIZE_DIMENSION / 2,
+				scaleY: 1,
+			});
+		});
+
+		it("stops a proportional (Shift) corner drag at the floor on both axes, unflipped", () => {
+			const rect = resizedRect(
+				{},
+				makeAnchorDragEvent("bottomRight", 0, 0, true),
+			);
+
+			expect(rect).toMatchObject({
+				width: MIN_RESIZE_DIMENSION,
+				height: MIN_RESIZE_DIMENSION,
+				cx: MIN_RESIZE_DIMENSION / 2,
+				cy: MIN_RESIZE_DIMENSION / 2,
+				scaleX: 1,
+				scaleY: 1,
+			});
+		});
+
+		it("keeps the fixed edge of a rotated shape where it was", () => {
+			// Turned 90 degrees about (50, 50): the local right edge's middle is
+			// at (50, 100) and the left edge's, which stays, at (50, 0).
+			const rect = resizedRect(
+				{ rotation: 90 },
+				makeAnchorDragEvent("rightCenter", 50, 0),
+			);
+
+			expect(rect.width).toBeCloseTo(MIN_RESIZE_DIMENSION);
+			expect(rect.height).toBeCloseTo(100);
+			expect(rect.cx).toBeCloseTo(50);
+			expect(rect.cy).toBeCloseTo(MIN_RESIZE_DIMENSION / 2);
+		});
+
+		it("still flips a shape whose edge is dragged past the opposite one", () => {
+			const rect = resizedRect({}, makeAnchorDragEvent("rightCenter", -30, 50));
+
+			expect(rect).toMatchObject({ width: 30, cx: -15, scaleX: -1 });
+		});
+
+		it("lifts an axis already at 0 to the floor when the other axis is resized", () => {
+			const rect = resizedRect(
+				{ height: 0 },
+				makeAnchorDragEvent("rightCenter", 150, 50),
+			);
+
+			expect(rect.width).toBe(150);
+			expect(rect.height).toBe(MIN_RESIZE_DIMENSION);
+		});
+
+		it("does not write the floor back to the shape as its minWidth", () => {
+			const rect = resizedRect({}, makeAnchorDragEvent("rightCenter", 0, 50));
+
+			expect(rect.minWidth).toBeUndefined();
 		});
 	});
 

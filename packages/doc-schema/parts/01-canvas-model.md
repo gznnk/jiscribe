@@ -1,7 +1,7 @@
 ## The canvas
 
-- The canvas is an **infinite plane**. Coordinates follow the SVG convention: **x increases to the right, y increases downward** (the opposite of math; screen coordinates). Unit is **px**.
-- Coordinate values are arbitrary (**negatives are allowed**). The origin `(0, 0)` is **not** pinned to the top-left of the screen (the view pans and zooms).
+- The canvas is an **open plane**, with no edges or pages. Coordinates follow the SVG convention: **x increases to the right, y increases downward** (the opposite of math; screen coordinates). Unit is **px**.
+- Coordinate values are arbitrary (**negatives are allowed**) within **±1,000,000 px**, a bound sizes share. The tools refuse an edit that takes a position, a size, a vertex, a connector's corner or free end, or a label's offset past it; a file holding one still opens, and `diagnose_canvas` names the fix. The origin `(0, 0)` is **not** pinned to the top-left of the screen (the view pans and zooms).
 - Objects have a **stacking order** (z-order): one is drawn on top of another, and overlapping is allowed.
 - Nothing is laid out by itself. A diagram whose structure the connectors give (a flow, an architecture, dependencies, states, classes, entities) is arranged by `layout_objects` once its nodes and connectors are in; everything else you place yourself (see "Layout").
 

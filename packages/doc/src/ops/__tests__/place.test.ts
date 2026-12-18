@@ -1024,6 +1024,29 @@ describe("objects measured from their points", () => {
 	});
 });
 
+describe("resizeObject: a box too large to be finite", () => {
+	it("refuses an ellipse whose radius doubles past the largest number, rather than scale it to 0", () => {
+		const doc: CanvasDoc = {
+			version: 1,
+			root: [
+				{
+					id: "oval",
+					type: "ellipse",
+					cx: 0,
+					cy: 0,
+					rx: Number.MAX_VALUE,
+					ry: 50,
+				} as ObjectDoc,
+			],
+		};
+
+		expect(() =>
+			docOps.resizeObject(doc, "oval", { width: 100, height: 100 }),
+		).toThrow(/oval has a bounding box too large to be finite/);
+		expect(readObject(doc, "oval")).toMatchObject({ rx: Number.MAX_VALUE });
+	});
+});
+
 describe("place: numbers that are not numbers", () => {
 	// NaN and the infinities pass `typeof value === "number"` and fail every comparison,
 	// so without an explicit guard they are written as a position or an extent and the

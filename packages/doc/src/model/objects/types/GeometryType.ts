@@ -48,6 +48,20 @@ export const isFrameGeometry = (geometry: string): boolean =>
 export const GEOMETRY_SIZE_MIN = 0;
 
 /**
+ * Largest absolute value in px a stored coordinate or extent is held to by the
+ * AI tools — a position, a size, a vertex or its handle, a connector's free end
+ * or its label's offset. A capture or an export of the whole canvas has to
+ * take in a shape past it, and draws the rest too small to read or not at all.
+ *
+ * Not checked by the parser, so a file holding a larger value still opens:
+ * the tools refuse a write that brings a shape past it (`checkCanvasWrite` in
+ * doc-tools) and `diagnoseDoc` warns about one already there. Not stated in
+ * the JSON schema either. Both ends are inside: a value of exactly this, or its
+ * negative, is held.
+ */
+export const GEOMETRY_MAGNITUDE_MAX = 1_000_000;
+
+/**
  * Whether the geometry holds its coordinates as a `points` array: poly and
  * route alike.
  *

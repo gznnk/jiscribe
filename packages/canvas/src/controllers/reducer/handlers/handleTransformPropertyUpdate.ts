@@ -12,7 +12,6 @@ import {
 	readResizeFrame,
 	type ResizeFrame,
 } from "../../../states/objects/utils/readResizeFrame";
-import { MIN_GROUP_DIMENSION } from "../../../states/utils/groupDimensions";
 import {
 	rotateChildren,
 	transformChildren,
@@ -25,6 +24,7 @@ import { dropAutoHeightOnResize } from "../../gestures/handlers/controls/transfo
 import {
 	calcHeightWithAspectRatio,
 	calcWidthWithAspectRatio,
+	floorResizeMinimums,
 } from "../../gestures/handlers/controls/transform/utils/enforceResizeDimensions";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
 import { createCowObjects } from "../../utils/cowObjects";
@@ -244,21 +244,7 @@ const applyStatedSize = (
 		return state;
 	}
 
-	// GroupState invariant: a group's size divides when its children scale, so it
-	// may never be driven to 0 — the same floor the transform drag applies.
-	const startFrame: ResizeFrame = settledTarget.isGroupTarget
-		? {
-				...settledTarget.frame,
-				minWidth: Math.max(
-					settledTarget.frame.minWidth ?? 0,
-					MIN_GROUP_DIMENSION,
-				),
-				minHeight: Math.max(
-					settledTarget.frame.minHeight ?? 0,
-					MIN_GROUP_DIMENSION,
-				),
-			}
-		: settledTarget.frame;
+	const startFrame = settledTarget.frame;
 
 	const aspectRatio =
 		startFrame.width !== 0 && startFrame.height !== 0
@@ -309,9 +295,10 @@ const applyStatedSize = (
 		startFrame.cy,
 	);
 
+	// The floors only bound the resize; they are not written back to the object.
 	const resizeResult = calcAnchorResize(
 		"bottomRight",
-		startFrame,
+		floorResizeMinimums(startFrame, settledTarget.isGroupTarget),
 		statedCorner.x,
 		statedCorner.y,
 		startFrameKeyPoints,

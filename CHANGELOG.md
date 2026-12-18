@@ -49,6 +49,35 @@ aspectLock?: boolean }`, each read for a frame type (geometry `"rect"`,
   the rotation and flips, by the same rule, without building the frame.
   `docOps.listTypes` gives each
   frame type's `transform` flags.
+- **A coordinate or size past 1,000,000 px either way is held off.**
+  `@jiscribe/doc` exports the bound as `GEOMETRY_MAGNITUDE_MAX`, and
+  `findGeometryValuesOverMax` (with its result types `GeometryValueOverMax` /
+  `GeometryValueOverMaxKind`) lists every stored value past it: a geometry's
+  position and size, each vertex and handle of `points`, a connector's free
+  end and its label's offset, a block text's width, group children included.
+  `diagnoseDoc` warns about each shape holding one, naming the tool that
+  brings it back (`jiscribe diagnose` reports it), and doc-tools'
+  `saveCanvasFile` / `saveCanvasImageFile` refuse, with
+  `IntroducedDiagnosticsError`, a write that takes a shape past it — judged by
+  shape (id and type), so a file already holding one stays editable, the shape
+  itself included. The option `skipsGeometryMaxCheck` lets a write that puts
+  back only what a file held (an undo) through; `jiscribe extract` writes with
+  it, the image already carrying the values. The parser does not check the
+  bound, so such a file opens as before, and the JSON schema does not state
+  it. A capture or an export of the whole canvas has to take such a shape in,
+  and draws the rest too small to read or not at all.
+- **`diagnoseDoc` warns about a shape stored with a width or height of 0**
+  (an `ellipse`'s `rx` / `ry`), which is drawn as a line or not at all and
+  leaves next to no box to select; `jiscribe diagnose` reports it. The parser
+  still takes 0, so such a file opens as before. Which fields count is decided
+  by the type's `features.geometry` (`rect` and `ellipse` only), so a rect's
+  corner radius of 0 or a horizontal polyline is not reported.
+- **`@jiscribe/doc` exports `collectGeometryExtentKeys`**: the doc fields that
+  hold a geometry's size (a rect's `width` / `height`, an ellipse's `rx` /
+  `ry`), read off the same declaration the parser validates them by.
+- **`@jiscribe/ai-tools` exports `MIN_OBJECT_BOX_SIZE`**: the smallest width
+  and height `add_objects` and `resize_objects` give a shape's box, for a host
+  whose own tools size a box another way to derive its floor from.
 - **`@jiscribe/geometry` exports `calcRotatedFrameScaleFactors`** (and its
   result type `RotatedFrameScaleFactors`): what a rotated frame's own width and
   height are multiplied by when the space it sits in is stretched along the
@@ -262,6 +291,19 @@ aspectLock?: boolean }`, each read for a frame type (geometry `"rect"`,
   required to be a `TransformedFrame` and now is an `ObjectState & Frame`. The
   turn drawn and computed with is read through `readTransformedFrame`, and a
   state of a type without `turnAndFlip` is written back with its frame alone.
+- **The AI tools refuse a coordinate, size, offset or spacing past
+  `GEOMETRY_MAGNITUDE_MAX` in their arguments**: `add_objects`,
+  `set_positions`, `resize_objects`, `set_height_mode`, `translate_objects`,
+  `distribute_objects`' `spacing`, `layout_objects`' `nodeSpacing` /
+  `rankSpacing`, `set_points_many`, and `connect_many` / `update_connectors`'
+  points and `labelOffset` (`hit_test`'s point shares the schema). An edit
+  whose arguments are inside the bound but whose result is not is refused by
+  the write-back instead.
+- **The doc op `resizeObject(s)` refuses a shape whose box is too large to be
+  finite** (an ellipse whose radius doubles past the largest number), which it
+  used to scale by 0 into a shape 0 wide.
+- **The AI tool `add_objects` refuses a `width` or `height` below 1**, as
+  `resize_objects` already did; it used to take 0 and leave a zero-size shape.
 - **A shape that states no `height` and is turned or flipped vertically is
   anchored by its own top edge.** Its stored `x` / `y` now put the middle of
   the side its first line of text is on at `(x + width / 2, y)`, rotation and
@@ -377,6 +419,11 @@ aspectLock?: boolean }`, each read for a frame type (geometry `"rect"`,
 
 ### Fixed
 
+- **Canvas: a resize no longer leaves a shape 0 wide or 0 tall.** Dragging a
+  handle onto the opposite edge stops the shape at 1px, the floor a group
+  already had; the size the property panel states is floored at the same
+  1px. A type's own larger minimum (a table, an ER entity) still wins, and
+  dragging past the opposite edge still flips the shape as before.
 - **The doc op `setHeightMode` and the AI tool `set_height_mode` keep a rotated
   shape where it is drawn.** Its height was changed about its untransformed
   corner, so a rect turned 90° and made taller slid sideways; the shape's own

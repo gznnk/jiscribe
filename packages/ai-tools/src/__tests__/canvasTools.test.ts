@@ -1,3 +1,4 @@
+import { GEOMETRY_MAGNITUDE_MAX } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -719,6 +720,194 @@ describe("CanvasToolDescriptor.inputSchema", () => {
 				entries: [
 					{ id: "a", match: "hello", occurrence: 1, fontWeight: "bold" },
 				],
+			}).success,
+		).toBe(true);
+	});
+
+	describe("the coordinate bound (GEOMETRY_MAGNITUDE_MAX) on arguments written into the document", () => {
+		const MAX = GEOMETRY_MAGNITUDE_MAX;
+		const PAST = GEOMETRY_MAGNITUDE_MAX + 1;
+		const rectAt = (fields: Record<string, number>) => ({
+			objects: [{ type: "rect", x: 0, y: 0, width: 40, height: 40, ...fields }],
+		});
+		// The schema checks the vertices of any type; which takes points is the ops'.
+		const withVertex = (vertex: Record<string, unknown>) => ({
+			objects: [
+				{
+					type: "rect",
+					x: 0,
+					y: 0,
+					points: [{ x: 0, y: 0 }, vertex],
+				},
+			],
+		});
+
+		/** Each case: the tool, arguments past the bound, the path refused, the same arguments at the bound. */
+		const cases: [string, unknown, (string | number)[], unknown][] = [
+			[
+				"add_objects",
+				rectAt({ x: -PAST }),
+				["objects", 0, "x"],
+				rectAt({ x: -MAX }),
+			],
+			[
+				"add_objects",
+				rectAt({ y: PAST }),
+				["objects", 0, "y"],
+				rectAt({ y: MAX }),
+			],
+			[
+				"add_objects",
+				rectAt({ width: PAST }),
+				["objects", 0, "width"],
+				rectAt({ width: MAX }),
+			],
+			[
+				"add_objects",
+				rectAt({ height: PAST }),
+				["objects", 0, "height"],
+				rectAt({ height: MAX }),
+			],
+			[
+				"add_objects",
+				withVertex({ x: PAST, y: 0 }),
+				["objects", 0, "points", 1, "x"],
+				withVertex({ x: MAX, y: 0 }),
+			],
+			[
+				"add_objects",
+				withVertex({ x: 0, y: 0, handleIn: { x: 0, y: -PAST } }),
+				["objects", 0, "points", 1, "handleIn", "y"],
+				withVertex({ x: 0, y: 0, handleIn: { x: 0, y: -MAX } }),
+			],
+			[
+				"set_positions",
+				{ entries: [{ id: "a", x: PAST }] },
+				["entries", 0, "x"],
+				{ entries: [{ id: "a", x: MAX }] },
+			],
+			[
+				"resize_objects",
+				{ entries: [{ id: "a", width: PAST }] },
+				["entries", 0, "width"],
+				{ entries: [{ id: "a", width: MAX }] },
+			],
+			[
+				"set_height_mode",
+				{ ids: ["a"], mode: "fixed", height: PAST },
+				["height"],
+				{ ids: ["a"], mode: "fixed", height: MAX },
+			],
+			[
+				"translate_objects",
+				{ ids: ["a"], deltaX: -PAST, deltaY: 0 },
+				["deltaX"],
+				{ ids: ["a"], deltaX: -MAX, deltaY: 0 },
+			],
+			[
+				"distribute_objects",
+				{ ids: ["a", "b"], axis: "horizontal", spacing: PAST },
+				["spacing"],
+				{ ids: ["a", "b"], axis: "horizontal", spacing: MAX },
+			],
+			[
+				"layout_objects",
+				{ nodeSpacing: PAST },
+				["nodeSpacing"],
+				{ nodeSpacing: MAX },
+			],
+			[
+				"layout_objects",
+				{ rankSpacing: PAST },
+				["rankSpacing"],
+				{ rankSpacing: MAX },
+			],
+			[
+				"connect_many",
+				{
+					entries: [
+						{ sourceId: "a", targetId: "b", label: "go", labelOffset: PAST },
+					],
+				},
+				["entries", 0, "labelOffset"],
+				{
+					entries: [
+						{ sourceId: "a", targetId: "b", label: "go", labelOffset: MAX },
+					],
+				},
+			],
+			[
+				"update_connectors",
+				{ entries: [{ id: "c", points: [{ x: 0, y: -PAST }] }] },
+				["entries", 0, "points", 0, "y"],
+				{ entries: [{ id: "c", points: [{ x: 0, y: -MAX }] }] },
+			],
+			[
+				"update_connectors",
+				{ entries: [{ id: "c", targetPoint: { x: PAST, y: 0 } }] },
+				["entries", 0, "targetPoint", "x"],
+				{ entries: [{ id: "c", targetPoint: { x: MAX, y: 0 } }] },
+			],
+			[
+				"set_points_many",
+				{
+					entries: [
+						{
+							id: "p",
+							points: [
+								{ x: 0, y: 0 },
+								{ x: PAST, y: 0 },
+							],
+						},
+					],
+				},
+				["entries", 0, "points", 1, "x"],
+				{
+					entries: [
+						{
+							id: "p",
+							points: [
+								{ x: 0, y: 0 },
+								{ x: MAX, y: 0 },
+							],
+						},
+					],
+				},
+			],
+		];
+
+		it.each(cases)(
+			"%s refuses %j at the path named, and takes the bound itself",
+			(name, pastArgs, path, atBoundArgs) => {
+				const pastResult = parseArgs(name, pastArgs);
+				const atBoundResult = parseArgs(name, atBoundArgs);
+
+				expect(pastResult.success).toBe(false);
+				expect(pastResult.error?.issues[0]).toMatchObject({ path });
+				expect(atBoundResult.error?.issues).toBeUndefined();
+			},
+		);
+	});
+
+	it("refuses an add_objects width or height below 1, which would leave a zero-size shape", () => {
+		const widthResult = parseArgs("add_objects", {
+			objects: [{ type: "rect", x: 0, y: 0, width: 0, height: 40 }],
+		});
+		const heightResult = parseArgs("add_objects", {
+			objects: [{ type: "rect", x: 0, y: 0, width: 40, height: 0.5 }],
+		});
+
+		expect(widthResult.success).toBe(false);
+		expect(widthResult.error?.issues[0]).toMatchObject({
+			path: ["objects", 0, "width"],
+		});
+		expect(heightResult.success).toBe(false);
+		expect(heightResult.error?.issues[0]).toMatchObject({
+			path: ["objects", 0, "height"],
+		});
+		expect(
+			parseArgs("add_objects", {
+				objects: [{ type: "rect", x: 0, y: 0, width: 1, height: 1 }],
 			}).success,
 		).toBe(true);
 	});
