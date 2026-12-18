@@ -170,7 +170,7 @@ describe("TransformMapper", () => {
 		});
 
 		it("takes a doc and state whose type has no transform field, for a resize-only type", () => {
-			// The table's case: its doc and state types declare none of the fields.
+			// The doc and state types of a resize-only type declare none of the fields.
 			const RESIZE_ONLY = { transform: { resize: true } } as const;
 			const resizeOnlyDoc: { id: string; width: number } = {
 				id: "a",

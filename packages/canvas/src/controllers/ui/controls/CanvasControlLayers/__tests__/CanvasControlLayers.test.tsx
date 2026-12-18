@@ -170,6 +170,45 @@ describe("CanvasControlLayers rotation knob", () => {
 		expect(hasKnob({})).toBe(true);
 	});
 
+	/** A frame of a type declaring `resize` alone: never turned, never flipped. */
+	const unturnableFrame = {
+		...selectedRect.objects["rect-1"],
+		id: "tile-1",
+		type: "tile",
+		features: { type: "tile", geometry: "rect", transform: { resize: true } },
+		cx: 200,
+	} as unknown as ObjectState;
+
+	it("is not drawn for a frame type without turnAndFlip selected alone", () => {
+		expect(
+			hasKnob({
+				objects: { ...selectedRect.objects, "tile-1": unturnableFrame },
+				selection: selectionOf(["tile-1"]),
+			}),
+		).toBe(false);
+	});
+
+	it("is not drawn for a group holding a frame type without turnAndFlip", () => {
+		const group = {
+			...selectedRect.objects["rect-1"],
+			id: "group-1",
+			type: "group",
+			features: { type: "group", geometry: "rect", transform: true },
+			childIds: ["rect-1", "tile-1"],
+		} as unknown as ObjectState;
+
+		expect(
+			hasKnob({
+				objects: {
+					...selectedRect.objects,
+					"tile-1": unturnableFrame,
+					"group-1": group,
+				},
+				selection: selectionOf(["group-1"]),
+			}),
+		).toBe(false);
+	});
+
 	it("follows the answer a transform drag read at its start", () => {
 		const transformDrag = {
 			kind: "transform",

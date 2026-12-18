@@ -21,14 +21,14 @@ import { calcTableColumnResize } from "../shared/calcTableColumnResize";
  *
  * @param startColumns - The columns as of gesture start, left to right; read only, and the returned array is a fresh one
  * @param boundaryIndex - Which inner boundary is dragged: `i` sits between `startColumns[i]` and `startColumns[i + 1]`, so 0 .. length - 2. The table's own left and right edges are not boundaries here — the trailing one is handleTableTrailingEdge's
- * @param deltaX - How far the boundary moved along x, in px; positive widens the column on its left
+ * @param localDeltaX - How far the boundary moved along the table's local x axis, in px; positive widens the column on its left. Measured in local axes (calcTableLocalDragDelta), so rotation and flips are already accounted for
  * @param mode - Whether the left column alone resizes or the pair trades (readTableBoundaryDragMode)
  * @returns Fresh columns with the touched ones rewritten, none below `TABLE_MIN_COLUMN_WIDTH`, or null when the index names no inner boundary or, in `"pair"`, the pair is already too narrow to hold two minimums
  */
 export const calcTableColumnBoundaryDrag = (
 	startColumns: readonly TableColumnDoc[],
 	boundaryIndex: number,
-	deltaX: number,
+	localDeltaX: number,
 	mode: TableBoundaryDragMode,
 ): TableColumnDoc[] | null => {
 	const leading = startColumns[boundaryIndex];
@@ -37,7 +37,11 @@ export const calcTableColumnBoundaryDrag = (
 		return null;
 	}
 
-	const widened = calcTableColumnResize(startColumns, boundaryIndex, deltaX);
+	const widened = calcTableColumnResize(
+		startColumns,
+		boundaryIndex,
+		localDeltaX,
+	);
 	if (mode === "leading" || widened === null) {
 		return widened;
 	}

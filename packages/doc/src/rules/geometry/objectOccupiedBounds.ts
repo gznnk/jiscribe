@@ -50,7 +50,7 @@ export const isTurnedOffAxis = (
  * A group is the union of its children's occupied boxes, its own `rotation` and
  * flips left out as the canvas leaves them out; a connector among them adds
  * nothing, since it follows the shapes it joins. A type without `turnAndFlip`
- * (every poly and route type, and a frame type such as the table) carries no turn
+ * (every poly and route type, and a frame type declaring none) carries no turn
  * and is measured by {@link getObjectBounds}.
  *
  * @param object - Any doc object

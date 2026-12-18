@@ -374,7 +374,7 @@ describe("createFrameObject", () => {
 				drawTransformOf({
 					...turnedState,
 					features: {
-						type: "table",
+						type: "tile",
 						geometry: "point",
 						transform: { resize: true },
 					},
@@ -388,7 +388,7 @@ describe("createFrameObject", () => {
 			drawTransformOf({
 				...turnedState,
 				features: {
-					type: "table",
+					type: "tile",
 					geometry: "point",
 					transform: { resize: true },
 				},

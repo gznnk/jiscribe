@@ -814,7 +814,7 @@ describe("TransformControlHandler", () => {
 	});
 
 	describe("a resize of a type without turnAndFlip released at its start size", () => {
-		/** A frame of a type declaring a resize alone, as the table does: it carries no turn fields. */
+		/** A frame of a type declaring a resize alone: it carries no turn fields. */
 		const resizedOnly = (
 			id: string,
 			cx: number,

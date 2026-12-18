@@ -28,7 +28,7 @@ export const requireRotationDegrees = (rotation: number): number => {
 /**
  * Whether a rotation applies to a type at all, `false` naming the ones with no angle
  * to write: a type without `turnAndFlip` (ObjectFeatures.transform) — polygon,
- * polyline, connector, and a frame never turned (the table). {@link applyRotation}
+ * polyline, connector, and a frame never turned. {@link applyRotation}
  * asks this before it writes, and `addObject` before it hands the angle to a factory
  * whose placement depends on it (a point geometry's stored corner is a rotated one).
  *
@@ -44,7 +44,7 @@ export const acceptsRotation = (
  * Turn an object to a given angle, mutating it in place. Shared by `setRotation` and by
  * `addObject`, which turns what the factory just built.
  *
- * A type {@link acceptsRotation} refuses — polygon, polyline, connector, table — has no
+ * A type {@link acceptsRotation} refuses — polygon, polyline, connector, a frame never turned — has no
  * rotation to write, and is left alone rather than given a property its schema does not allow.
  *
  * @param object - Mutated in place

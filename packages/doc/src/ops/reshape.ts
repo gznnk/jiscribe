@@ -217,7 +217,7 @@ const findUnturnableGroupMembers = (
  * on top-left, and a rect storing no `height` its own top edge (see getObjectBounds), so
  * their `x`/`y` are rewritten for that centre to stay. A type that cannot be
  * turned — one without `turnAndFlip` (ObjectFeatures.transform): a polygon, a polyline,
- * a frame never turned such as the table — is skipped rather than written, the way
+ * a frame never turned — is skipped rather than written, the way
  * {@link import("./style").setStyle} skips a property a type has no place for, and every
  * such id is reported.
  *

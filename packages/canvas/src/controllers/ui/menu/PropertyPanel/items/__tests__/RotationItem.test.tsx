@@ -65,7 +65,7 @@ const groupedState = (): CanvasControllerState =>
 		{ type: "COMMAND", commandId: "group" },
 	);
 
-/** rect-1 declared without turnAndFlip, the way a table is. */
+/** rect-1 declared without turnAndFlip. */
 const withUnturnedRect = (
 	state: CanvasControllerState,
 ): CanvasControllerState => {

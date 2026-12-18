@@ -229,16 +229,6 @@ aspectLock?: boolean }`, each read for a frame type (geometry `"rect"`,
 
 ### Changed
 
-- **Breaking: a table is no longer turned or flipped, nor aspect-locked.** The
-  table declares `transform: { resize: true }`: it has no rotation knob or
-  field, a selection holding one (a group holding one included) is neither
-  turned nor flipped, and an edge dragged past the opposite one stops at the
-  narrowest grid. A file's `rotation` / `flipX` / `flipY` / `lockAspectRatio` on
-  a table are dropped on load with a warning; the table's `x` / `y` are read as
-  its unturned top-left, so a table that was turned or flipped lands shifted. A
-  turned group holding a table loads turned, and nothing sets it back (no knob,
-  no field, `setRotation` refuses the group); ungrouping is the way out. The
-  schema's `TableDoc` loses the four fields.
 - **Breaking: a frame type that omits `features.transform` is no longer
   resized.** A plugin type of geometry `"rect"`, `"ellipse"` or `"point"`
   declaring no `transform` (or `false`, or an object without `resize`) was

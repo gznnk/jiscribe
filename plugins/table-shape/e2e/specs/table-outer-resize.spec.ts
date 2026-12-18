@@ -263,23 +263,22 @@ test.describe("table outer resize", () => {
 		expect(stopped.x + stopped.width).toBeCloseTo(rightEdge, 0);
 	});
 
-	test("stops a left-edge drag carried past the right edge at the minimum", async ({
+	test("flips a left-edge drag carried past the right edge onto its far side", async ({
 		canvas,
 	}) => {
 		const id = await canvas.placeShape("Table");
 		const before = await tableOutlineRect(canvas, id);
 		const rightEdge = before.x + before.width;
 
-		await dragWidthHandleTo(canvas, "leftCenter", before, rightEdge + 40);
+		await dragWidthHandleTo(canvas, "leftCenter", before, rightEdge + 10);
 
-		// A table is never flipped, so the edge carried across stops at the narrowest
-		// grid, the right edge held where it was.
+		// Narrower than the floor past the right edge: the table is the narrowest
+		// grid, starting from the edge it was flipped over.
 		await expect
-			.poll(async () => Math.round((await tableOutlineRect(canvas, id)).width))
-			.toBeLessThan(MIN_COLUMN_WIDTH * 2 + 3);
-		const stopped = await tableOutlineRect(canvas, id);
-		expect(stopped.x + stopped.width).toBeCloseTo(rightEdge, 0);
-		expect(stopped.x).toBeLessThan(rightEdge);
+			.poll(async () => Math.round((await tableOutlineRect(canvas, id)).x))
+			.toBe(Math.round(rightEdge));
+		const flipped = await tableOutlineRect(canvas, id);
+		expect(flipped.width).toBeLessThan(MIN_COLUMN_WIDTH * 2 + 3);
 	});
 
 	test("spreads a bottom-edge drag over the rows in the proportions they are drawn at", async ({

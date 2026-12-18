@@ -7,6 +7,7 @@ import type {
 import { parseTableTrailingEdgeAxis } from "./parseTableTrailingEdgeAxis";
 import type { TableState } from "../../state/TableState";
 import { calcTableColumnResize } from "../shared/calcTableColumnResize";
+import { calcTableLocalDragDelta } from "../shared/calcTableLocalDragDelta";
 import { calcTableRowResize } from "../shared/calcTableRowResize";
 
 /**
@@ -37,18 +38,19 @@ export const handleTableTrailingEdge = (
 		return null;
 	}
 	const startTable = context.startObject;
+	const localDelta = calcTableLocalDragDelta(startTable, event);
 	if (axis === "column") {
 		const columns = calcTableColumnResize(
 			startTable.columns,
 			startTable.columns.length - 1,
-			event.delta.x,
+			localDelta.x,
 		);
 		return columns === null ? null : { object: { ...startTable, columns } };
 	}
 	const rows = calcTableRowResize(
 		startTable,
 		startTable.rows.length - 1,
-		event.delta.y,
+		localDelta.y,
 	);
 	return rows === null ? null : { object: { ...startTable, rows } };
 };
