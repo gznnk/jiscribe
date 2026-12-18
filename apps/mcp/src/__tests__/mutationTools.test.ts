@@ -345,6 +345,91 @@ describe("add_ellipses", () => {
 	});
 });
 
+describe("the coordinate bound", () => {
+	beforeEach(async () => {
+		targetPath = await workspace.writeDoc(
+			`bound-${testIndex++}.jis.json`,
+			emptyDoc,
+		);
+	});
+
+	it("refuses an add_objects whose shape would end up past the bound, leaving the file as it was", async () => {
+		const result = await client.callTool("add_objects", {
+			path: targetPath,
+			objects: [
+				{ type: "ellipse", x: 1000000, y: 0, width: 1000000, height: 40 },
+			],
+		});
+
+		expect(result.text).toBe(
+			"error: refused to write (the edit would take these past 1000000 px either way, the most a stored coordinate or size may be):\n- ellipse-1 (ellipse) root[0].cx: 1500000",
+		);
+		expect(await workspace.readDoc(targetPath)).toEqual(emptyDoc);
+	});
+
+	it("refuses an add_ellipses centre or radius past the bound, and takes the bound itself", async () => {
+		const pastCentre = await client.callTool("add_ellipses", {
+			path: targetPath,
+			entries: [{ cx: 1000001, cy: 0 }],
+		});
+		const pastRadius = await client.callTool("add_ellipses", {
+			path: targetPath,
+			entries: [{ cx: 0, cy: 0, ry: 1000001 }],
+		});
+		expect(pastCentre.isError).toBe(true);
+		expect(pastCentre.text).toContain("cx");
+		expect(pastRadius.isError).toBe(true);
+		expect(pastRadius.text).toContain("ry");
+		expect(await workspace.readDoc(targetPath)).toEqual(emptyDoc);
+
+		// Stored as given, though the box add_objects is handed spans 2000000.
+		const atBound = await client.callTool("add_ellipses", {
+			path: targetPath,
+			entries: [{ cx: -1000000, cy: 1000000, rx: 1000000, ry: 1000000 }],
+		});
+
+		expect(atBound.isError).toBe(false);
+		const [object] = (await workspace.readDoc(targetPath)).root;
+		expect(object).toMatchObject({
+			cx: -1000000,
+			cy: 1000000,
+			rx: 1000000,
+			ry: 1000000,
+		});
+	});
+
+	it("undoes a fix to a shape past the bound, and the undo before it", async () => {
+		const farBox = {
+			id: "far",
+			type: "rect",
+			x: 2000000,
+			y: 0,
+			width: 40,
+			height: 40,
+		};
+		targetPath = await workspace.writeDoc(`bound-${testIndex++}.jis.json`, {
+			version: 1,
+			root: [farBox],
+		});
+		await client.callTool("add_objects", {
+			path: targetPath,
+			objects: [{ type: "rect", x: 0, y: 0, width: 40, height: 40 }],
+		});
+		await client.callTool("set_positions", {
+			path: targetPath,
+			entries: [{ id: "far", x: 100 }],
+		});
+
+		const undoneFix = await client.callTool("undo", { path: targetPath });
+		expect(undoneFix.text).toBe("undid your last change");
+		expect((await workspace.readDoc(targetPath)).root[0]).toEqual(farBox);
+
+		const undoneAdd = await client.callTool("undo", { path: targetPath });
+		expect(undoneAdd.text).toBe("undid your last change");
+		expect((await workspace.readDoc(targetPath)).root).toEqual([farBox]);
+	});
+});
+
 describe("undo after the tools of this server's own", () => {
 	beforeEach(async () => {
 		targetPath = await workspace.writeDoc(

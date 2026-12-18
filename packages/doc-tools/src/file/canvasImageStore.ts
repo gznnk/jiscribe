@@ -298,15 +298,16 @@ export type SaveCanvasImageFileOptions = SaveCanvasFileOptions & {
  * older than the document inside it. A document that cannot be drawn is not
  * written.
  *
- * The findings check, the atomic replacement and the refusal over a file
- * changed since it was loaded are the ones saveCanvasFile applies
+ * The findings check, the bound on coordinates, the atomic replacement and the
+ * refusal over a file changed since it was loaded are the ones saveCanvasFile applies
  * (checkCanvasWrite, writeCanvasContents).
  *
  * @param path Absolute path to write to, named as a canvas image
  *   ({@link toCanvasImagePath}). The parent directory is created when missing
  * @param doc The document to draw and embed
  * @param options The validator's name for the refusal message, the image as
- *   `doc` was loaded from it, and what draws the new one
+ *   `doc` was loaded from it, whether the bound on coordinates is checked, and
+ *   what draws the new one
  * @throws CanvasFileError when the document is refused (an
  *   {@link IntroducedDiagnosticsError}), it cannot be drawn, the drawing does
  *   not carry `doc`, the image changed after it was loaded, or the write fails;

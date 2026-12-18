@@ -572,6 +572,23 @@ describe("a document tool on a .jis.png / .jis.svg", () => {
 		expect(drawRequests(windowsOf("drawer")[0])).toHaveLength(2);
 	});
 
+	it("undoes a fix to a shape past the coordinate bound, putting it back past it", async () => {
+		const farDoc = toCanvasDoc([
+			{ id: "far", type: "rect", x: 2000000, y: 40, width: 160, height: 80 },
+		]);
+		const imagePath = await writeImage("fig.jis.png", "png", farDoc);
+		const fixed = await client.callTool("set_positions", {
+			path: imagePath,
+			entries: [{ id: "far", x: 40 }],
+		});
+
+		const undone = await client.callTool("undo", { path: imagePath });
+
+		expect(fixed.text).not.toContain("error:");
+		expect(undone.text).toBe("undid your last change");
+		expect((await readEmbeddedDoc(imagePath, "png")).root).toEqual(farDoc.root);
+	});
+
 	it("diagnoses the document an image carries, reading image files beside the image", async () => {
 		const imagePath = await writeImage(
 			"fig.jis.png",

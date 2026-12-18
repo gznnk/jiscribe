@@ -15,6 +15,23 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Added
 
+- **A coordinate or size past 1,000,000 px either way is held off.**
+  `@jiscribe/doc` exports the bound as `GEOMETRY_MAGNITUDE_MAX`, and
+  `findGeometryValuesOverMax` (with its result types `GeometryValueOverMax` /
+  `GeometryValueOverMaxKind`) lists every stored value past it: a geometry's
+  position and size, each vertex and handle of `points`, a connector's free
+  end and its label's offset, a block text's width, group children included.
+  `diagnoseDoc` warns about each shape holding one, naming the tool that
+  brings it back (`jiscribe diagnose` reports it), and doc-tools'
+  `saveCanvasFile` / `saveCanvasImageFile` refuse, with
+  `IntroducedDiagnosticsError`, a write that takes a shape past it — judged by
+  shape (id and type), so a file already holding one stays editable, the shape
+  itself included. The option `skipsGeometryMaxCheck` lets a write that puts
+  back only what a file held (an undo) through; `jiscribe extract` writes with
+  it, the image already carrying the values. The parser does not check the
+  bound, so such a file opens as before, and the JSON schema does not state
+  it. A capture or an export of the whole canvas has to take such a shape in,
+  and draws the rest too small to read or not at all.
 - **`diagnoseDoc` warns about a shape stored with a width or height of 0**
   (an `ellipse`'s `rx` / `ry`), which is drawn as a line or not at all and
   leaves next to no box to select; `jiscribe diagnose` reports it. The parser
@@ -207,6 +224,17 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Changed
 
+- **The AI tools refuse a coordinate, size, offset or spacing past
+  `GEOMETRY_MAGNITUDE_MAX` in their arguments**: `add_objects`,
+  `set_positions`, `resize_objects`, `set_height_mode`, `translate_objects`,
+  `distribute_objects`' `spacing`, `layout_objects`' `nodeSpacing` /
+  `rankSpacing`, `set_points_many`, and `connect_many` / `update_connectors`'
+  points and `labelOffset` (`hit_test`'s point shares the schema). An edit
+  whose arguments are inside the bound but whose result is not is refused by
+  the write-back instead.
+- **The doc op `resizeObject(s)` refuses a shape whose box is too large to be
+  finite** (an ellipse whose radius doubles past the largest number), which it
+  used to scale by 0 into a shape 0 wide.
 - **The AI tool `add_objects` refuses a `width` or `height` below 1**, as
   `resize_objects` already did; it used to take 0 and leave a zero-size shape.
 - **A shape that states no `height` and is turned or flipped vertically is
