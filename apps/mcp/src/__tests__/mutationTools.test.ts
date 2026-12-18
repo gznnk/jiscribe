@@ -315,6 +315,34 @@ describe("add_ellipses", () => {
 		expect(result.text).toContain("entries");
 		expect(await workspace.readDoc(targetPath)).toEqual(emptyDoc);
 	});
+
+	it("refuses a radius below 0.5, which would leave a zero-size ellipse, before the file is touched", async () => {
+		const zeroRx = await client.callTool("add_ellipses", {
+			path: targetPath,
+			entries: [{ cx: 200, cy: 100, rx: 0 }],
+		});
+		const smallRy = await client.callTool("add_ellipses", {
+			path: targetPath,
+			entries: [{ cx: 200, cy: 100, ry: 0.25 }],
+		});
+
+		expect(zeroRx.isError).toBe(true);
+		expect(zeroRx.text).toContain("rx");
+		expect(smallRy.isError).toBe(true);
+		expect(smallRy.text).toContain("ry");
+		expect(await workspace.readDoc(targetPath)).toEqual(emptyDoc);
+	});
+
+	it("takes a radius of 0.5, a 1px-wide ellipse", async () => {
+		const result = await client.callTool("add_ellipses", {
+			path: targetPath,
+			entries: [{ cx: 200, cy: 100, rx: 0.5, ry: 0.5 }],
+		});
+
+		expect(result.isError).toBe(false);
+		const [object] = (await workspace.readDoc(targetPath)).root;
+		expect(object).toMatchObject({ rx: 0.5, ry: 0.5 });
+	});
 });
 
 describe("undo after the tools of this server's own", () => {

@@ -723,6 +723,29 @@ describe("CanvasToolDescriptor.inputSchema", () => {
 		).toBe(true);
 	});
 
+	it("refuses an add_objects width or height below 1, which would leave a zero-size shape", () => {
+		const widthResult = parseArgs("add_objects", {
+			objects: [{ type: "rect", x: 0, y: 0, width: 0, height: 40 }],
+		});
+		const heightResult = parseArgs("add_objects", {
+			objects: [{ type: "rect", x: 0, y: 0, width: 40, height: 0.5 }],
+		});
+
+		expect(widthResult.success).toBe(false);
+		expect(widthResult.error?.issues[0]).toMatchObject({
+			path: ["objects", 0, "width"],
+		});
+		expect(heightResult.success).toBe(false);
+		expect(heightResult.error?.issues[0]).toMatchObject({
+			path: ["objects", 0, "height"],
+		});
+		expect(
+			parseArgs("add_objects", {
+				objects: [{ type: "rect", x: 0, y: 0, width: 1, height: 1 }],
+			}).success,
+		).toBe(true);
+	});
+
 	it("holds the connect_many labelPosition to 0..1", () => {
 		const result = parseArgs("connect_many", {
 			entries: [

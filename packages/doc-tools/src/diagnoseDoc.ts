@@ -9,6 +9,7 @@ import type {
 	VisualLine,
 } from "@jiscribe/doc";
 import {
+	collectGeometryExtentKeys,
 	isEmptyRichText,
 	isMissingBounds,
 	isOwnedEndpointRef,
@@ -645,6 +646,44 @@ const diagnoseObjectBounds = (object: ObjectDoc): Diagnostic[] => {
 };
 
 /**
+ * The finding about a shape stored with an extent of 0 on either axis, empty for
+ * every other object. The parser takes 0 as a size, yet such a shape is drawn
+ * as a line or as nothing, and leaves next to no box to select it by. An
+ * absent field (a height autoHeight leaves out) is not a 0.
+ *
+ * A warning rather than an error: the document is sound, and a file someone
+ * made this way still has to open.
+ */
+const diagnoseZeroSize = (object: ObjectDoc): Diagnostic[] => {
+	const definition = standardObjectDocDefinitions.get(object.type);
+	if (definition === undefined) {
+		return [];
+	}
+	const extentFields = collectGeometryExtentKeys(definition.features.geometry);
+	const storedFields = object as Record<string, unknown>;
+	const zeroFields = extentFields.filter((field) => storedFields[field] === 0);
+	if (zeroFields.length === 0) {
+		return [];
+	}
+	const extentText = extentFields
+		.map((field) => `${field} ${String(storedFields[field] ?? "unset")}`)
+		.join(", ");
+	// add_objects cannot make a type with no factory (an svg, an image), so deleting
+	// one to re-add it would lose it for good.
+	const fix =
+		definition.factory === undefined
+			? `add_objects cannot make a "${object.type}", so do not delete it: give it a size by editing the file (read_drawing_guide "json-format")`
+			: "delete it with delete_objects and add it again with add_objects at a size (parentGroupId keeps it in its group), then reconnect the connectors attached to it, which are deleted with it";
+	return [
+		{
+			severity: "warning",
+			objectId: object.id,
+			message: `${object.id} (${object.type}) is stored with ${zeroFields.join(" and ")} 0 (${extentText}), so it is drawn as a line or not at all and is hard to select. resize_objects cannot scale it up from 0: ${fix}`,
+		},
+	];
+};
+
+/**
  * The finding about one connector's label, empty when it has room to be drawn in.
  *
  * A warning rather than an error: what the label runs over is the shapes' fill,
@@ -852,6 +891,9 @@ const readFinding = (
  * type declares, and an end that cannot be resolved from the document alone (an
  * owner missing or outside the shipped set).
  *
+ * A shape stored with a width or height of 0 — an ellipse's rx or ry — is
+ * drawn as a line or not at all, and is a warning ({@link diagnoseZeroSize}).
+ *
  * What a reader cannot see as drawn is a warning too: an svg whose markup
  * refers to an id an svg drawn before it also defines, the two sharing one page
  * ({@link import("./svgIdCollisions").diagnoseSvgIdCollisions}). Whether an
@@ -888,7 +930,7 @@ const readFinding = (
  *
  * @param doc - A parsed document, as `validateDoc` returns; group children are checked along with the objects at the root
  * @param options - Omitted, every `"source"` body is left unchecked; see {@link DiagnoseDocOptions}
- * @returns One error per overflowing object (a measured `"source"` body included) and per message a type's declared overflow check returns, in document order, plus a warning per text whose lines start where typesetting forbids, per frame-placed body reaching outside its type's declared region, per connector whose label does not fit between its shapes, per connector end naming a connect point its owner does not offer, per arrowhead drawn over its line's first bend, per point-geometry object whose type declares no size, and per svg referring to an id an earlier svg defines — all of these on their object, in document order — then per `"source"` type with text left unmeasured and per font stack measured by estimate (none of these with an `objectId`; the objects are listed in the message); empty when everything fits
+ * @returns One error per overflowing object (a measured `"source"` body included) and per message a type's declared overflow check returns, in document order, plus a warning per text whose lines start where typesetting forbids, per frame-placed body reaching outside its type's declared region, per connector whose label does not fit between its shapes, per connector end naming a connect point its owner does not offer, per arrowhead drawn over its line's first bend, per point-geometry object whose type declares no size, per shape stored with a zero extent, and per svg referring to an id an earlier svg defines — all of these on their object, in document order — then per `"source"` type with text left unmeasured and per font stack measured by estimate (none of these with an `objectId`; the objects are listed in the message); empty when everything fits
  */
 export const diagnoseDoc = (
 	doc: CanvasDoc,
@@ -904,6 +946,7 @@ export const diagnoseDoc = (
 			...diagnoseMeasuredSourceText(object, measuredSourceText),
 			...diagnoseDeclaredOverflow(object),
 			...diagnoseObjectBounds(object),
+			...diagnoseZeroSize(object),
 			...diagnoseConnectorLabel(object, objectsById),
 			...diagnoseConnectorLabelLineStarts(object),
 			...diagnoseConnectorConnectPoints(object, objectsById),

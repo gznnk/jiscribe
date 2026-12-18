@@ -3,6 +3,7 @@ import { memo } from "react";
 import type { BuiltinItemProps } from "./BuiltinItemProps";
 import { useCanvasMessages } from "../../../../../foundation/i18n/CanvasMessagesContext";
 import { isSelectionAutoHeight } from "../../../../commands/shape/ToggleAutoHeightCommand";
+import { MIN_RESIZE_DIMENSION } from "../../../../gestures/handlers/controls/transform/utils/enforceResizeDimensions";
 import { commandAction } from "../../../../gestures/handlers/menu/utils/menuActions";
 import { useCanvasRegistries } from "../../../../registries/CanvasRegistriesContext";
 import { resolveSelectedLockAspectRatio } from "../../../../style/walk/getSelectedLockAspectRatio";
@@ -12,9 +13,6 @@ import { PropertyNumberField } from "../common/PropertyNumberField";
 import { PropertyRow } from "../common/PropertyRow";
 import { PropertyPanelFieldGrid } from "../PropertyPanelStyled";
 import { getSelectedFrameValues } from "../utils/getSelectedFrameValues";
-
-/** A box may not be driven to zero, the floor the transform drag applies too. */
-const MIN_DIMENSION = 1;
 
 /**
  * The frame's top-left corner in world coordinates, as two fields.
@@ -75,7 +73,7 @@ const SizeItemComponent: React.FC<BuiltinItemProps> = ({
 				<PropertyNumberField
 					value={frame.width}
 					prefix="W"
-					min={MIN_DIMENSION}
+					min={MIN_RESIZE_DIMENSION}
 					ariaLabel={messages.propertyPanelFieldWidth}
 					testId="property-field:width"
 					onUpdate={(value, commit, coalesceHistory) =>
@@ -85,7 +83,7 @@ const SizeItemComponent: React.FC<BuiltinItemProps> = ({
 				<PropertyNumberField
 					value={frame.height}
 					prefix="H"
-					min={MIN_DIMENSION}
+					min={MIN_RESIZE_DIMENSION}
 					ariaLabel={messages.propertyPanelFieldHeight}
 					testId="property-field:height"
 					onUpdate={(value, commit, coalesceHistory) =>

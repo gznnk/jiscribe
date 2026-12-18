@@ -17,6 +17,12 @@ covers that.
 
 ### Added
 
+- **`diagnose_canvas` warns about a shape stored with a width or height of 0**
+  (an ellipse's `rx` / `ry`). Since `resize_objects` cannot scale a shape up
+  from 0, the warning says to delete it and add it again at a size,
+  reconnecting its connectors, or, for a type `add_objects` cannot make (an
+  `svg`, an `image`), to keep it and size it by editing the file. The file
+  still opens and writes as before.
 - **`add_objects` and `set_points_many` take curve handles.** A vertex of a
   polygon's or a polyline's `points` may carry `handleIn` / `handleOut`, offsets
   from the vertex that bend the segment beside it into a cubic Bézier. Handles
@@ -70,6 +76,9 @@ covers that.
 
 ### Changed
 
+- **`add_objects` refuses a `width` or `height` below 1, and `add_ellipses` an
+  `rx` or `ry` below 0.5**, so neither makes a zero-size shape any more;
+  `resize_objects` already held sizes to 1.
 - **A shape with no `height`, turned or flipped vertically, stores `x` / `y`
   on its own top edge** (the side its first line is on), so a growing text
   moves its own bottom edge alone. `add_objects` still takes `x` / `y` as the
@@ -101,6 +110,8 @@ covers that.
 
 ### Fixed
 
+- **A resize in the viewer no longer leaves a shape 0 wide or 0 tall.** A
+  handle dragged onto the opposite edge stops the shape at 1px.
 - **`set_height_mode` keeps a rotated shape where it is drawn.** A rect turned
   90° and made taller used to slide sideways; the shape's own top edge, turned
   and flipped with it, now stays where it was.

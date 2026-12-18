@@ -29,7 +29,11 @@ import {
 import { z } from "zod";
 
 import type { CanvasApiRef } from "./canvasApiRef";
-import { MAX_CAPTURE_PIXEL_SIZE, MAX_DESCRIBE_CHARS } from "./canvasOps";
+import {
+	MAX_CAPTURE_PIXEL_SIZE,
+	MAX_DESCRIBE_CHARS,
+	MIN_OBJECT_BOX_SIZE,
+} from "./canvasOps";
 import type {
 	AiAlignEdge,
 	AiCanvasOp,
@@ -657,17 +661,17 @@ export const createCanvasToolDescriptors = (
 		y: z.number().describe("Top-left y of the bounding box in px; +y is down."),
 		width: z
 			.number()
-			.min(0)
+			.min(MIN_OBJECT_BOX_SIZE)
 			.optional()
 			.describe(
-				"Bounding-box width in px (an ellipse's whole width); the shape's default when omitted. Refused for a type stored as a point (list_types), which its content sizes through extraProps, except a text in textLayout \"block\", where it is the width the text wraps in.",
+				`Bounding-box width in px, at least ${MIN_OBJECT_BOX_SIZE} (an ellipse's whole width); the shape's default when omitted. Refused for a type stored as a point (list_types), which its content sizes through extraProps, except a text in textLayout "block", where it is the width the text wraps in.`,
 			),
 		height: z
 			.number()
-			.min(0)
+			.min(MIN_OBJECT_BOX_SIZE)
 			.optional()
 			.describe(
-				"Bounding-box height in px (an ellipse's whole height); the shape's default when omitted, written into the document all the same (autoHeight leaves it out). Refused for a type stored as a point.",
+				`Bounding-box height in px, at least ${MIN_OBJECT_BOX_SIZE} (an ellipse's whole height); the shape's default when omitted, written into the document all the same (autoHeight leaves it out). Refused for a type stored as a point.`,
 			),
 		autoHeight: z
 			.boolean()
@@ -826,14 +830,14 @@ export const createCanvasToolDescriptors = (
 							id: z.string().describe("id of the object to resize."),
 							width: z
 								.number()
-								.min(1)
+								.min(MIN_OBJECT_BOX_SIZE)
 								.optional()
 								.describe(
 									"New width in px: a shape's own before its rotation, a group's that of its reported box; omit to keep it.",
 								),
 							height: z
 								.number()
-								.min(1)
+								.min(MIN_OBJECT_BOX_SIZE)
 								.optional()
 								.describe(
 									"New height in px: a shape's own before its rotation, a group's that of its reported box; omit to keep it.",
