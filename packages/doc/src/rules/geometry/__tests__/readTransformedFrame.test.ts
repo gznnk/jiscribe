@@ -68,7 +68,7 @@ describe("readTransformedFrame", () => {
 	});
 
 	it("hands back a type without turnAndFlip itself when it already reads unturned", () => {
-		const declared = features({ resize: true });
+		const declared = features({ aspectLock: true });
 		const unturned = {
 			...frame,
 			rotation: 0,
@@ -117,7 +117,7 @@ describe("readFrameTransform", () => {
 			rotation: 30,
 			scaleX: -1,
 			scaleY: -1,
-			features: features({ resize: true }),
+			features: features({ aspectLock: true }),
 		};
 
 		expect(readFrameTransform(state)).toBe(IDENTITY_TRANSFORM);

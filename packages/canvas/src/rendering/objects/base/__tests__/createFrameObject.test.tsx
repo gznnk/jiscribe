@@ -376,7 +376,7 @@ describe("createFrameObject", () => {
 					features: {
 						type: "tile",
 						geometry: "point",
-						transform: { resize: true },
+						transform: {},
 					},
 				}),
 			).toBe(createSvgTransform(1, 1, 0, 10, 20));
@@ -390,7 +390,7 @@ describe("createFrameObject", () => {
 				features: {
 					type: "tile",
 					geometry: "point",
-					transform: { resize: true },
+					transform: {},
 				},
 			});
 

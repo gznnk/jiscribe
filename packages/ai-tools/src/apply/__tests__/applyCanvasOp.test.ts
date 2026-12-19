@@ -1418,7 +1418,7 @@ describe("operations that read the drawing", () => {
 			connectable: true,
 			text: "single",
 			geometry: "rect",
-			transform: { resize: true, turnAndFlip: true, aspectLock: true },
+			transform: { turnAndFlip: true, aspectLock: true },
 			summary: "general-purpose node / label box",
 		});
 	});

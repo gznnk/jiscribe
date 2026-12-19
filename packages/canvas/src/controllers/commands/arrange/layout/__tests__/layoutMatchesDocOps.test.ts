@@ -182,7 +182,7 @@ describe("the layout commands write what the doc op writes", () => {
 		);
 	});
 
-	it("for a rect container of a type never resized, moved whole", () => {
+	it("for a rect container of a type never turned, resized around its members", () => {
 		const arranged = expectSameAsDocOps(
 			buildFixedRegionDoc(),
 			["fixed-1", "rect-3"],
@@ -190,7 +190,7 @@ describe("the layout commands write what the doc op writes", () => {
 			"LR",
 		);
 
-		expect(arranged.objects["fixed-1"]).toMatchObject({
+		expect(arranged.objects["fixed-1"]).not.toMatchObject({
 			width: 600,
 			height: 500,
 		});

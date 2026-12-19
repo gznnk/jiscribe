@@ -107,7 +107,7 @@ describe("listTypes", () => {
 			connectable: true,
 			text: null,
 			geometry: "rect",
-			transform: { resize: true, turnAndFlip: true, aspectLock: true },
+			transform: { turnAndFlip: true, aspectLock: true },
 		});
 		expect(summaries.find(({ type }) => type === "slot-card")).toEqual({
 			type: "slot-card",
@@ -115,11 +115,11 @@ describe("listTypes", () => {
 			connectable: true,
 			text: "slots",
 			geometry: "rect",
-			transform: { resize: false, turnAndFlip: false, aspectLock: false },
+			transform: { turnAndFlip: false, aspectLock: false },
 		});
 	});
 
-	it("gives a frame type's transform flags, and none for a poly or group type", () => {
+	it("gives every type's transform flags, whatever its geometry", () => {
 		const summaries = new Map(
 			createDocOps({
 				plugins: [
@@ -134,17 +134,25 @@ describe("listTypes", () => {
 		);
 
 		expect(summaries.get("unturned-grid")?.transform).toEqual({
-			resize: true,
 			turnAndFlip: false,
 			aspectLock: true,
 		});
 		expect(summaries.get("text")?.transform).toEqual({
-			resize: true,
 			turnAndFlip: true,
 			aspectLock: true,
 		});
-		expect(summaries.get("polyline")).not.toHaveProperty("transform");
-		expect(summaries.get("group")).not.toHaveProperty("transform");
+		expect(summaries.get("group")?.transform).toEqual({
+			turnAndFlip: true,
+			aspectLock: true,
+		});
+		expect(summaries.get("polyline")?.transform).toEqual({
+			turnAndFlip: false,
+			aspectLock: false,
+		});
+		expect(summaries.get("connector")?.transform).toEqual({
+			turnAndFlip: false,
+			aspectLock: false,
+		});
 	});
 
 	it("is empty for a table holding nothing", () => {

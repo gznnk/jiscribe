@@ -14,31 +14,20 @@ export type ObjectFeatures = {
 	/** Which coordinate fields the doc carries (see GeometryType). */
 	geometry: GeometryType;
 	/**
-	 * What may be done to the type's frame, and which transform fields it carries;
-	 * read it through readTransformFeatures, never on its own. Each flag is read
-	 * for a frame type (geometry `"rect"`, `"ellipse"`, `"point"`) alone: a
-	 * `"poly"` or `"route"` type is resized and turned by its points and a `"none"` type (the
-	 * group) by what it holds, whatever it declares.
+	 * Which transform fields the type carries, and so whether it is turned and
+	 * flipped; read it through readTransformFeatures, never on its own.
 	 *
-	 * - `resize`: the frame's size may be changed — by the resize handles, a
-	 *   stated width or height, `resize_objects` — and a group or selection resized
-	 *   around it scales it. A frame type without it is moved, never resized: a
-	 *   group resize scales where its centre sits and keeps its size
-	 *   (isUnresizableFrame).
 	 * - `turnAndFlip`: the doc carries `rotation` / `flipX` / `flipY`, the state
-	 *   `rotation` / `scaleX` / `scaleY`, and the frame is turned and flipped by
-	 *   them. A frame type without it is never turned or flipped: its state carries
-	 *   none of the three, the canvas reads it as unturned, and a selection or a
-	 *   group holding it at any depth is neither turned nor flipped
-	 *   (isUnturnableFrame).
+	 *   `rotation` / `scaleX` / `scaleY`, and the object is turned and flipped by
+	 *   them. A type without it is never turned or flipped: its state carries
+	 *   none of the three, the canvas reads it as unturned, and for a geometry
+	 *   other than `"poly"`, `"route"` and `"none"` a selection or a group holding
+	 *   it at any depth is neither turned nor flipped (isUnturnableFrame).
 	 * - `aspectLock`: the doc and the state carry `lockAspectRatio`, which a resize
-	 *   honours; declared without `resize`, the definition is refused when it is
-	 *   resolved (checkTransformFeature).
-	 * - `true` declares all three; omitted, `false` or `{}` declares none: a frame
-	 *   that is moved but never resized, turned or flipped.
+	 *   honours.
+	 * - `true` declares both; omitted, `false` or `{}` declares neither.
 	 */
-	transform?:
-		boolean | { resize?: boolean; turnAndFlip?: boolean; aspectLock?: boolean };
+	transform?: boolean | { turnAndFlip?: boolean; aspectLock?: boolean };
 	/** Stroke/border styling (StrokeStyleDoc) */
 	stroke?: boolean;
 	/** Fill/background styling (FillStyleDoc) */

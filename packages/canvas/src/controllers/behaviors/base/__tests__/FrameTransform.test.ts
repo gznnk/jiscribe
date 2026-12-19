@@ -104,19 +104,19 @@ describe("transformFrameByGroup", () => {
 		});
 	});
 
-	describe("a state of a frame type without resize", () => {
+	describe("a state of a frame type whatever it declares", () => {
 		/** A frame of a type declaring `transform` as given, at (100, 100), 50 square. */
 		const makeTypedFrame = (transform: ObjectFeatures["transform"]) => ({
 			...makeFrame(),
 			features: { type: "tile", geometry: "rect", transform } as ObjectFeatures,
 		});
 
-		it("keeps its size and has its centre placed by the scale", () => {
+		it("is scaled with the group when it declares no transform", () => {
 			const startGroup = makeGroup({ cx: 0, cy: 0, width: 100, height: 100 });
 			const endGroup = makeGroup({ cx: 0, cy: 0, width: 200, height: 300 });
 
 			const result = transformFrameByGroup(
-				makeTypedFrame({ turnAndFlip: true }),
+				makeTypedFrame(undefined),
 				startGroup,
 				endGroup,
 			);
@@ -124,8 +124,8 @@ describe("transformFrameByGroup", () => {
 			expect(result).toMatchObject({
 				cx: 200,
 				cy: 300,
-				width: 50,
-				height: 50,
+				width: 100,
+				height: 150,
 			});
 		});
 
@@ -146,19 +146,6 @@ describe("transformFrameByGroup", () => {
 			);
 
 			expect(result).toMatchObject({ width: 50, height: 50, scaleX: -1 });
-		});
-
-		it("is scaled as before once its type declares resize", () => {
-			const startGroup = makeGroup({ cx: 0, cy: 0, width: 100, height: 100 });
-			const endGroup = makeGroup({ cx: 0, cy: 0, width: 200, height: 300 });
-
-			const result = transformFrameByGroup(
-				makeTypedFrame({ resize: true, turnAndFlip: true }),
-				startGroup,
-				endGroup,
-			);
-
-			expect(result).toMatchObject({ width: 100, height: 150 });
 		});
 	});
 });

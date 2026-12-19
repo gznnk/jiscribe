@@ -195,7 +195,7 @@ describe("calcEndpointOutwardVector", () => {
 				features: {
 					type: "grid",
 					geometry: "rect",
-					transform: { resize: true },
+					transform: { aspectLock: true },
 				},
 				cx: 200,
 				cy: 200,

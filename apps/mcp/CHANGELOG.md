@@ -121,10 +121,11 @@ covers that.
 - **A host started only to draw an image counts as no canvas open.** The tools
   that need a viewer and `export_image` answer it as they answer no host at
   all, asking for `open_canvas` first.
-- **`list_types` tells what each shape's box allows.** A type stored as a rect,
-  an ellipse or a point carries `transform: { resize, turnAndFlip, aspectLock }`;
-  `resize_objects` refuses a type whose `resize` is false, and a group resized
-  around one moves it and keeps its size.
+- **`list_types` tells which transform fields each type carries.** Every type
+  carries `transform: { turnAndFlip, aspectLock }`. `set_rotation` skips an
+  object whose type has `turnAndFlip` false, and refuses a group holding one,
+  unless it is a polygon or a polyline, which turns by its points, or a
+  connector, which follows what it joins.
 
 ### Fixed
 

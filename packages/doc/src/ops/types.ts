@@ -1,4 +1,3 @@
-import { isFrameGeometry } from "../model/objects/types/GeometryType";
 import { isSingleBodyText } from "../model/objects/types/text/TextType";
 import {
 	readTransformFeatures,
@@ -33,15 +32,16 @@ export type ObjectTypeSummary = {
 	 */
 	geometry: string;
 	/**
-	 * What may be done to the shape's frame (ObjectFeatures.transform): `resize`, which
-	 * `resizeObjects` refuses an object of a type without; `turnAndFlip`, which
-	 * `setRotation` and the flips need; `aspectLock`, whether a resize may be held to the
-	 * shape's proportions. Given for a "rect", "ellipse" or "point" geometry alone: a
-	 * "poly" or "route" type is resized and turned by its points and a "none" type by its children,
-	 * whatever it declares. A "point" type is refused a size whatever it declares, its
-	 * box being its content's
+	 * Which transform fields the type carries (ObjectFeatures.transform), given for every
+	 * type. `turnAndFlip`: the shape carries `rotation` / `flipX` / `flipY`; without it
+	 * `setRotation` skips an object of the type, reporting it in `ignoredIds`. A group
+	 * holding one is still turned when the type is a "poly" geometry (a polygon turns by
+	 * its points) or a "route" one (a connector follows what it joins); only a type of
+	 * another geometry without it makes `setRotation` refuse a group holding it.
+	 * `aspectLock`: the shape carries `lockAspectRatio`, which a resize on the canvas
+	 * honours and `resizeObjects` does not read
 	 */
-	transform?: TransformFeatures;
+	transform: TransformFeatures;
 	/**
 	 * What the type is for, in one line, as its definition states it; absent for a type
 	 * whose definition says nothing.
@@ -85,9 +85,7 @@ export const listTypes = (definitions: DocDefinitions): ObjectTypeSummary[] =>
 		connectable: definition.features.connectable === true,
 		text: textKindOf(definition),
 		geometry: definition.features.geometry,
-		...(isFrameGeometry(definition.features.geometry)
-			? { transform: readTransformFeatures(definition.features) }
-			: {}),
+		transform: readTransformFeatures(definition.features),
 		...(definition.summary === undefined
 			? {}
 			: { summary: definition.summary }),

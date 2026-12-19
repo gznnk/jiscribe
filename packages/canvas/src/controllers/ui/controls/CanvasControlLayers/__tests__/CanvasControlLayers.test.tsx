@@ -170,12 +170,12 @@ describe("CanvasControlLayers rotation knob", () => {
 		expect(hasKnob({})).toBe(true);
 	});
 
-	/** A frame of a type declaring `resize` alone: never turned, never flipped. */
+	/** A frame of a type declaring no turnAndFlip: never turned, never flipped. */
 	const unturnableFrame = {
 		...selectedRect.objects["rect-1"],
 		id: "tile-1",
 		type: "tile",
-		features: { type: "tile", geometry: "rect", transform: { resize: true } },
+		features: { type: "tile", geometry: "rect", transform: {} },
 		cx: 200,
 	} as unknown as ObjectState;
 

@@ -696,7 +696,7 @@ describe("a shape that states no height, of a type spelling turnAndFlip in the o
 			type: "split-note",
 			geometry: "rect",
 			text: "body",
-			transform: { resize: true, turnAndFlip: true },
+			transform: { turnAndFlip: true },
 			connectable: true,
 		},
 		validateDoc: () => [],

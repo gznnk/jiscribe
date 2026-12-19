@@ -50,7 +50,7 @@ const unturnedBox = (id: string, cx: number): ObjectState =>
 	({
 		id,
 		type: "box",
-		features: { type: "box", geometry: "rect", transform: { resize: true } },
+		features: { type: "box", geometry: "rect", transform: {} },
 		cx,
 		cy: 0,
 		width: 40,

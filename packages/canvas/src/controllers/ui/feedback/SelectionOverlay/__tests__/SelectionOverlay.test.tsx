@@ -24,7 +24,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const unturned = {
 	id: "box-1",
 	type: "box",
-	features: { type: "box", geometry: "rect", transform: { resize: true } },
+	features: { type: "box", geometry: "rect", transform: {} },
 	cx: 50,
 	cy: 25,
 	width: 100,

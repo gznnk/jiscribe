@@ -16,39 +16,28 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 ### Added
 
 - **`ObjectFeatures.transform` takes an object form, one flag per part
-  (`@jiscribe/doc`).** `{ resize?: boolean; turnAndFlip?: boolean;
-aspectLock?: boolean }`, each read for a frame type (geometry `"rect"`,
-  `"ellipse"`, `"point"`) alone: a polyline, a polygon or a connector is resized
-  and turned by its points and the group by what it holds, whatever it
-  declares. `resize` lets the frame's size be changed; `turnAndFlip` gives the
-  type's doc `rotation` / `flipX` / `flipY` and its state `rotation` / `scaleX`
-  / `scaleY`; `aspectLock` gives both `lockAspectRatio`, and declared without
-  `resize` the definition is refused when it is resolved
-  (`resolveDocDefinitions`, `<Canvas plugins>`). `true` still means all three;
-  omitted, `false` or `{}` means none: a frame that is moved but never resized,
-  turned or flipped. A frame type without `resize` draws no resize handle, has
-  no size row in the sidebar, is refused a stated width or height (no history
-  entry) and `docOps.resizeObject(s)`, and is moved whole by an auto layout;
-  inside a group or a selection being resized it has its centre placed by the
-  scale and keeps its size (and, with `turnAndFlip`, a flip through zero), while
-  the selection as a whole stays resizable. A frame type without `turnAndFlip`
-  is a frame on the canvas all the same: it is resized, snapped, hit, anchored
-  by connectors (edge anchors and outline snapping included) and exported as an
-  unturned one is, its state carries no turn fields and none is written back. A
-  selection holding such an object at any depth offers no rotation knob or
-  field, refuses a rotation gesture and a stated rotation, and stops a resize at
-  the opposite edge instead of flipping; `docOps.setRotation` skips such an
-  object into `ignoredIds` and refuses a group holding one, naming it (a group
-  holding a polyline or a polygon still turns). `readTransformFeatures` reads the
-  declaration as a `TransformFeatures` (`{ resize, turnAndFlip, aspectLock }`),
+  (`@jiscribe/doc`).** `{ turnAndFlip?: boolean; aspectLock?: boolean }`:
+  `turnAndFlip` gives the type's doc `rotation` / `flipX` / `flipY` and its
+  state `rotation` / `scaleX` / `scaleY`; `aspectLock` gives both
+  `lockAspectRatio`. `true` still means both; omitted, `false` or `{}` means
+  neither. A frame type without `turnAndFlip` is a frame on the canvas all the
+  same: it is resized, snapped, hit, anchored by connectors (edge anchors and
+  outline snapping included) and exported as an unturned one is, its state
+  carries no turn fields and none is written back. A selection holding such an
+  object at any depth offers no rotation knob or field, refuses a rotation
+  gesture and a stated rotation, and stops a resize at the opposite edge
+  instead of flipping; `docOps.setRotation` skips such an object into
+  `ignoredIds` and refuses a group holding one, naming it (a polyline, a
+  polygon or a connector, which declare no `transform`, are skipped too, but a
+  group holding one still turns). `readTransformFeatures` reads the
+  declaration as a `TransformFeatures` (`{ turnAndFlip, aspectLock }`),
   `collectTransformKeys` gives the transform fields a doc of the type may
-  carry, `isUnresizableFrame` and `isUnturnableFrame` tell a frame type without
-  `resize` or without `turnAndFlip`, and `readTransformedFrame` reads a value as
-  the turned frame a geometry calculation takes — unturned for a type without
-  `turnAndFlip`, whatever stray fields it holds. `readFrameTransform` reads only
-  the rotation and flips, by the same rule, without building the frame.
-  `docOps.listTypes` gives each
-  frame type's `transform` flags.
+  carry, `isUnturnableFrame` tells a type a selection or a group holding it may
+  not be turned for, and `readTransformedFrame` reads a value as the turned
+  frame a geometry calculation takes — unturned for a type without
+  `turnAndFlip`, whatever stray fields it holds. `readFrameTransform` reads
+  only the rotation and flips, by the same rule, without building the frame.
+  `docOps.listTypes` gives every type's `transform` flags.
 - **A coordinate or size past 1,000,000 px either way is held off.**
   `@jiscribe/doc` exports the bound as `GEOMETRY_MAGNITUDE_MAX`, and
   `findGeometryValuesOverMax` (with its result types `GeometryValueOverMax` /
@@ -258,25 +247,6 @@ aspectLock?: boolean }`, each read for a frame type (geometry `"rect"`,
 
 ### Changed
 
-- **Breaking: a frame type that omits `features.transform` is no longer
-  resized.** A plugin type of geometry `"rect"`, `"ellipse"` or `"point"`
-  declaring no `transform` (or `false`, or an object without `resize`) was
-  resized by its handles, the sidebar and `resizeObjects`; it is now moved but
-  never resized (see the object form of `transform` under Added). Declare
-  `transform: { resize: true }` (or `true`) to keep it resizable. Every shipped
-  type already declares `resize`.
-- **A type declaring no `resize` keeps its height mode too.** `setHeightMode`
-  (the AI tool `set_height_mode`) refuses `"fixed"` on such a type as a stated
-  size is refused, and `"auto"` while the shape states a height; `"auto"` on
-  one already following its text writes nothing and passes. The canvas offers
-  such a type no auto-height row in the sidebar and no `toggleAutoHeight`
-  (it is left out of `ObjectAutoHeightRegistry`). Its documents may still leave
-  `height` out, as `add_objects`' `autoHeight` does, and the shape then follows
-  its text. No shipped type is affected.
-- **`ObjectTransformHandles` narrows what the declaration allows.** A type's
-  `transformHandles` is asked only for a type declaring `resize`;
-  `ObjectTransformHandlesRegistry.resolve` hands back one shared
-  `{ resize: false }` for a frame type declaring none.
 - **Breaking: `mapTransformDocToState` and `mapTransformStateToDoc`
   (`@jiscribe/canvas`, `@jiscribe/canvas-sdk`) take the type's
   features as a second argument.** They map the fields of each flag its

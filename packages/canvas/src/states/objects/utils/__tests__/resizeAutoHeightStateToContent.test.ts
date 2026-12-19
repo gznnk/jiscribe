@@ -386,7 +386,7 @@ describe("resizeAutoHeightStateToContent", () => {
 		const unturnedFeatures = {
 			type: "rect",
 			geometry: "rect",
-			transform: { resize: true },
+			transform: {},
 		} as const;
 
 		it("grows from its box's top, carrying no turn fields", () => {

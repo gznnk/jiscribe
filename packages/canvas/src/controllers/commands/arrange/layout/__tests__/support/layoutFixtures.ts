@@ -72,9 +72,9 @@ const fixedRegionFeatures = {
 /**
  * Three more test types: `ported`, a rect declaring one connect point of its own
  * (`east`, the middle of its right edge, the way an ER entity declares its
- * columns), `oval-region`, a container whose geometry is an ellipse's, and
- * `fixed-region`, a rect container declaring no `resize`; the layout moves the
- * last two whole instead of resizing them.
+ * columns), `oval-region`, a container whose geometry is an ellipse's, which the
+ * layout moves whole instead of resizing, and `fixed-region`, a rect container
+ * declaring no `transform`, which it resizes as any rect container.
  */
 export const portedPlugin: CanvasPlugin = {
 	id: "ported-plugin",
@@ -558,7 +558,7 @@ export const buildOvalRegionDoc = (): CanvasDoc => {
 
 /**
  * {@link buildOvalRegionDoc} with a `fixed-region` (a rect 600 by 500 from the origin,
- * declaring no `resize`) in place of the oval.
+ * declaring no `transform`) in place of the oval.
  */
 export const buildFixedRegionDoc = (): CanvasDoc => {
 	const doc = buildOvalRegionDoc();

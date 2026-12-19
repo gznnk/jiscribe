@@ -27,7 +27,6 @@ import {
 	type GeometryType,
 } from "../../model/objects/types/GeometryType";
 import type { ObjectFeatures } from "../../model/objects/types/ObjectFeatures";
-import { isUnresizableFrame } from "../../model/objects/types/TransformFeatures";
 import type { DocDefinitions } from "../../plugin/DocDefinitions";
 import { isConnectorObject } from "../../rules/connector/isConnectorObject";
 import { calcObjectTransformedFrame } from "../../rules/geometry/calcObjectTransformedFrame";
@@ -173,12 +172,9 @@ export const requireObjectOccupiedBounds = (
 /**
  * Refuses an object whose size is not the document's to set: a `geometry: "point"`
  * shape, whose box is measured from its own content every time it is read, so there
- * is no extent for a resize to write, whatever its type declares; and one of a frame
- * type declaring no `resize` in `features.transform` (isUnresizableFrame), which is
- * moved but never resized. A block text (isBlockLayoutText) of a type declaring `resize` never
- * reaches here: the resize rewrites the width it wraps in instead. Every other
- * geometry keeps its box in fields a resize rewrites. An object of a type this
- * build does not know passes, left to {@link requireObjectBounds}.
+ * is no extent for a resize to write. A block text (isBlockLayoutText) never reaches
+ * here: the resize rewrites the width it wraps in instead. Every other geometry keeps
+ * its box in fields a resize rewrites.
  *
  * Separate from {@link requireObjectBounds} because such a shape does have a box:
  * it reports one, aligns and distributes by it, and is moved by it. Only stating a
@@ -188,29 +184,19 @@ export const requireObjectOccupiedBounds = (
  * ({@link scaleObject}).
  *
  * @param object - Object a resize is about to be planned for
- * @param definitions - Type table `features.geometry` and `features.transform` are read from
- * @throws {@link DocOperationError} for a point-geometry object, pointing at the fields
- *   its content is laid out in instead; for a frame type declaring no `resize`, saying it
- *   is moved instead
+ * @param definitions - Type table `features.geometry` is read from
+ * @throws {@link DocOperationError} for a point-geometry object, pointing at the fields its content is laid out in instead
  */
 export const requireResizableObject = (
 	object: ObjectRecord,
 	definitions: DocDefinitions,
 ): void => {
-	const features = definitions.get(object.type)?.features;
-	if (features === undefined) {
+	if (geometryOf(object, definitions) !== "point") {
 		return;
 	}
-	if (features.geometry === "point") {
-		throw new DocOperationError(
-			`${object.id} ("${object.type}") has no size of its own to set: its box is measured from its content, so change the fields that content is laid out in — a text's textLayout, say — rather than the box`,
-		);
-	}
-	if (isUnresizableFrame(features)) {
-		throw new DocOperationError(
-			`${object.id} ("${object.type}") cannot be resized: its type is moved but never resized (list_types: transform.resize is false), so move it instead`,
-		);
-	}
+	throw new DocOperationError(
+		`${object.id} ("${object.type}") has no size of its own to set: its box is measured from its content, so change the fields that content is laid out in — a text's textLayout, say — rather than the box`,
+	);
 };
 
 /**
@@ -334,44 +320,6 @@ export const translateObject = (
 };
 
 /**
- * Move a frame so its centre lands on `scalePoint` of where it is, keeping its size,
- * the coordinates it writes rounded as the canvas saves them (roundDocNumbers): a
- * rect's `x`/`y` and an ellipse's `cx`/`cy` are rewritten, a point shape's stored
- * corner is placed around the moved centre (placePointObjectCenter).
- */
-const moveObjectCenter = (
-	object: ObjectRecord,
-	scalePoint: (point: Point) => Point,
-	geometry: GeometryType,
-	definitions: DocDefinitions,
-): void => {
-	const bounds = getObjectBounds(object, definitions);
-	if (bounds === null) {
-		return;
-	}
-	const center = scalePoint(calcRectCenter(bounds));
-	switch (geometry) {
-		case "rect":
-			object.x = roundDocCoordinate(
-				readNumber(object.x) + center.x - (bounds.x + bounds.width / 2),
-			);
-			object.y = roundDocCoordinate(
-				readNumber(object.y) + center.y - (bounds.y + bounds.height / 2),
-			);
-			break;
-		case "ellipse":
-			object.cx = roundDocCoordinate(center.x);
-			object.cy = roundDocCoordinate(center.y);
-			break;
-		case "point":
-			placePointObjectCenter(object, center, bounds);
-			break;
-		default:
-			break;
-	}
-};
-
-/**
  * Scale an object about a fixed point, mutating it in place, the geometry it writes
  * rounded as the canvas saves it (roundDocNumbers). Only geometry is scaled — stroke
  * width and font size are styling and stay as they are.
@@ -381,11 +329,10 @@ const moveObjectCenter = (
  * a height, and only a width-only change leaves the height to the text.
  *
  * A `geometry: "point"` shape has only its position scaled: its box is its content's,
- * so there is no extent to write. So has a frame type declaring no `resize`
- * (isUnresizableFrame): its centre lands where the scale puts it and its size stays.
- * One named directly never reaches here, a resize being a caller stating a size it
- * has no field for ({@link requireResizableObject}); one inside a group does, a group
- * scale being a change to the layout rather than to any one shape's size.
+ * so there is no extent to write. One named directly never reaches here, a resize
+ * being a caller stating a size it has no field for
+ * ({@link requireResizableObject}); one inside a group does, a group scale being a
+ * change to the layout rather than to any one shape's size.
  *
  * A shape is scaled along its own axes whatever its turn, so a turned one's drawn
  * corners and centre move. A group's members turned off the world axes are scaled
@@ -410,11 +357,6 @@ export const scaleObject = (
 		scalePointAbout(point, origin, scaleX, scaleY);
 	const scaleDocPoint = (point: Point): Point =>
 		roundDocPoint(scalePoint(point));
-	const features = definitions.get(object.type)?.features;
-	if (features !== undefined && isUnresizableFrame(features)) {
-		moveObjectCenter(object, scalePoint, features.geometry, definitions);
-		return;
-	}
 	switch (geometryOf(object, definitions)) {
 		case "rect": {
 			if (isAnchoredByTopEdge(object, definitions)) {
@@ -540,8 +482,7 @@ const scalePointAbout = (
  * member turned off the world axes ({@link isTurnedOffAxis}) has its centre scaled about
  * `origin` and its own extents by the factors its turn gives them
  * (calcRotatedFrameScaleFactors), its angle and flips left as they are; every other
- * member, and one of a frame type declaring no `resize` (isUnresizableFrame), is scaled
- * as {@link scaleObject} scales a shape named directly. The member's
+ * member is scaled as {@link scaleObject} scales a shape named directly. The member's
  * angle is read on its own, the group's left out, as the box the group reports leaves
  * it out.
  */
@@ -553,11 +494,9 @@ const scaleGroupMember = (
 	definitions: DocDefinitions,
 ): void => {
 	const geometry = geometryOf(member, definitions);
-	const features = definitions.get(member.type)?.features;
 	if (
 		(geometry !== "rect" && geometry !== "ellipse") ||
-		!isTurnedOffAxis(member, definitions) ||
-		(features !== undefined && isUnresizableFrame(features))
+		!isTurnedOffAxis(member, definitions)
 	) {
 		scaleObject(member, origin, scaleX, scaleY, definitions);
 		return;

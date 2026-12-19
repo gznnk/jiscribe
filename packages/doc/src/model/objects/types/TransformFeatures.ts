@@ -1,4 +1,4 @@
-import { isFrameGeometry } from "./GeometryType";
+import { isPointsGeometry } from "./GeometryType";
 import type { ObjectFeatures } from "./ObjectFeatures";
 import {
 	ASPECT_LOCK_KEYS,
@@ -7,18 +7,13 @@ import {
 } from "../base/TransformDoc";
 
 /**
- * What `ObjectFeatures.transform` declares, read as three flags (readTransformFeatures).
+ * What `ObjectFeatures.transform` declares, read as two flags (readTransformFeatures).
  */
 export type TransformFeatures = {
 	/**
-	 * The frame's size may be changed, and a group resized around it scales it.
-	 * Without it a frame is moved, never resized (isUnresizableFrame).
-	 */
-	readonly resize: boolean;
-	/**
 	 * The doc carries `rotation` / `flipX` / `flipY` and the state `rotation` /
-	 * `scaleX` / `scaleY`; the frame is turned and flipped by them. Without it the
-	 * frame is never turned or flipped.
+	 * `scaleX` / `scaleY`; the frame is turned and flipped by them. Without it a
+	 * framed type is never turned or flipped (isUnturnableFrame).
 	 */
 	readonly turnAndFlip: boolean;
 	/** The doc and the state carry `lockAspectRatio`, which a resize honours. */
@@ -26,21 +21,20 @@ export type TransformFeatures = {
 };
 
 /**
- * One frozen reading per combination of the three flags, indexed by
- * `resize | turnAndFlip << 1 | aspectLock << 2`.
+ * One frozen reading per combination of the two flags, indexed by
+ * `turnAndFlip | aspectLock << 1`.
  */
 const READINGS: readonly TransformFeatures[] = Array.from(
-	{ length: 8 },
+	{ length: 4 },
 	(_, index) =>
 		Object.freeze({
-			resize: (index & 1) !== 0,
-			turnAndFlip: (index & 2) !== 0,
-			aspectLock: (index & 4) !== 0,
+			turnAndFlip: (index & 1) !== 0,
+			aspectLock: (index & 2) !== 0,
 		}),
 );
 
-/** The reading of `true`: every flag. */
-const ALL = READINGS[7];
+/** The reading of `true`: both flags. */
+const ALL = READINGS[3];
 
 /** The reading of an omitted field, `false`, `{}` and anything else: no flag. */
 const NONE = READINGS[0];
@@ -52,11 +46,9 @@ const NONE = READINGS[0];
  *
  * @param features - The type's declaration; only `transform` is read, so a
  *   wider features object (or a `Pick` of it) is accepted
- * @returns One of eight frozen shared objects, one per combination: every flag
+ * @returns One of four frozen shared objects, one per combination: both flags
  *   for `true`, each flag the object form sets to `true`, none for `false`, an
- *   omitted field, `{}` and anything else. An `aspectLock` without `resize` is
- *   read as declared; resolving a definition refuses it (checkTransformFeature).
- *   Never mutate it
+ *   omitted field, `{}` and anything else. Never mutate it
  */
 export const readTransformFeatures = (
 	features: Pick<ObjectFeatures, "transform">,
@@ -69,16 +61,14 @@ export const readTransformFeatures = (
 		return NONE;
 	}
 	return READINGS[
-		(transform.resize === true ? 1 : 0) |
-			(transform.turnAndFlip === true ? 2 : 0) |
-			(transform.aspectLock === true ? 4 : 0)
+		(transform.turnAndFlip === true ? 1 : 0) |
+			(transform.aspectLock === true ? 2 : 0)
 	];
 };
 
 /**
  * The TransformDoc field names a doc of the type may carry: `rotation` /
- * `flipX` / `flipY` for `turnAndFlip`, `lockAspectRatio` for `aspectLock`;
- * `resize` adds none, the size being the geometry's fields.
+ * `flipX` / `flipY` for `turnAndFlip`, `lockAspectRatio` for `aspectLock`.
  *
  * @param features - The type's declaration; only `transform` is read (readTransformFeatures)
  * @returns A shared constant, in TRANSFORM_STYLE_KEYS order, empty for a type
@@ -95,31 +85,18 @@ export const collectTransformKeys = (
 };
 
 /**
- * Whether a type is a frame that is never resized: a geometry storing a frame of
- * its own (`"rect"`, `"ellipse"`, `"point"`) without `resize`. It is moved but
- * keeps its size: no resize handle is drawn for it, a stated size is refused,
- * and a group or selection resized around it scales where its centre sits
- * alone. A `"poly"` or `"route"` type resizes by its points and a `"none"` type
- * (the group) by what it holds, so none of them is one, whatever it declares.
- *
- * @param features - The type's declaration; `geometry` and `transform` are read
- */
-export const isUnresizableFrame = (
-	features: Pick<ObjectFeatures, "geometry" | "transform">,
-): boolean =>
-	isFrameGeometry(features.geometry) && !readTransformFeatures(features).resize;
-
-/**
- * Whether a type is a frame that is never turned or flipped: a geometry storing
- * a frame of its own (`"rect"`, `"ellipse"`, `"point"`) without `turnAndFlip`.
- * A selection or a group holding one is neither turned nor flipped. A `"poly"`
- * or `"route"` type turns by its points and a `"none"` type (the group) by what
- * it holds, so none of them is one, whatever it declares.
+ * Whether a type is never turned or flipped: one declaring no `turnAndFlip`,
+ * so that a selection or a group holding it is neither turned nor flipped.
+ * Three geometries are left out whatever they declare: a `"poly"` type turns by
+ * moving its points, carrying no turn fields; a `"route"` type (the connector)
+ * follows what it joins; and a `"none"` type (the group) is turned through what
+ * it holds.
  *
  * @param features - The type's declaration; `geometry` and `transform` are read
  */
 export const isUnturnableFrame = (
 	features: Pick<ObjectFeatures, "geometry" | "transform">,
 ): boolean =>
-	isFrameGeometry(features.geometry) &&
+	!isPointsGeometry(features.geometry) &&
+	features.geometry !== "none" &&
 	!readTransformFeatures(features).turnAndFlip;

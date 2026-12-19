@@ -950,7 +950,7 @@ describe("TransformControlHandler", () => {
 	});
 
 	describe("a resize of a type without turnAndFlip released at its start size", () => {
-		/** A frame of a type declaring a resize alone: it carries no turn fields. */
+		/** A frame of a type declaring no turnAndFlip: it carries no turn fields. */
 		const resizedOnly = (
 			id: string,
 			cx: number,
@@ -973,7 +973,7 @@ describe("TransformControlHandler", () => {
 				features: {
 					type: "grid",
 					geometry: "rect",
-					transform: { resize: true },
+					transform: {},
 				},
 			} as unknown as ObjectState;
 		};

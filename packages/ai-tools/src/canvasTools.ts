@@ -648,8 +648,8 @@ export const createCanvasToolDescriptors = (
 	const listTypesTool = defineCanvasTool(
 		"list_types",
 		[
-			"List every object type the canvas knows and what each takes: whether add_objects creates it, whether connect_many can attach to it, its text (one body, named slots, or none), how its shape is stored, what its box allows (transform: resize, turnAndFlip, aspectLock; given for a type stored as a rect, an ellipse or a point), and the plugin tools for it.",
-			'Only a poly type takes set_points_many. A type with transform.resize false is placed at a size but never resized: resize_objects refuses it, and a group resized around it moves it and keeps its size. One with transform.turnAndFlip false takes no rotation or flip. A type stored as a point is sized by its content (extraProps), and add_objects and resize_objects refuse it a width or height, except a text in textLayout "block", which takes the width it wraps in.',
+			"List every object type the canvas knows and what each takes: whether add_objects creates it, whether connect_many can attach to it, its text (one body, named slots, or none), how its shape is stored, which transform fields it carries (transform: turnAndFlip for rotation and flips, aspectLock for lockAspectRatio), and the plugin tools for it.",
+			'Only a poly type takes set_points_many. A type with transform.turnAndFlip false takes no rotation or flip: set_rotation skips it and names it in the result. A group holding a polygon, a polyline or a connector still turns (a polygon turns by its points), while set_rotation refuses a group holding a type of any other storage with turnAndFlip false. A type stored as a point is sized by its content (extraProps), and add_objects and resize_objects refuse it a width or height, except a text in textLayout "block", which takes the width it wraps in.',
 			"Plugin tools reach what the generic ops do not on that type, such as texts kept in fields of its own. The answer is the same on an empty canvas.",
 		].join(" "),
 		{},
@@ -839,8 +839,8 @@ export const createCanvasToolDescriptors = (
 		"resize_objects",
 		[
 			"Resize objects, each to a size of its own, many per call; the top-left of the box get_object_bounds reports for each stays where it is. An omitted axis keeps its extent. For a rotated shape width / height are its own before the rotation, not the box get_object_bounds reports.",
-			"For a group width / height are those of the box get_object_bounds reports, and its children scale with it, a rotated child along its own axes (a rotated group's own rotation is left out). The box a group ends at can miss the size asked for when it holds a child rotated other than a quarter turn or one sized by its content (a text, table or ER entity, which only moves); get_object_bounds reads it. A group resized around a type that is never resized moves it and keeps its size. A group and an object inside it cannot share a call.",
-			'A connector is refused, and so is a type whose transform.resize is false (list_types), and a type stored as a point (set_extra_props changes what sizes it), except a text in textLayout "block", which takes a width (the one it wraps in) and never a height.',
+			"For a group width / height are those of the box get_object_bounds reports, and its children scale with it, a rotated child along its own axes (a rotated group's own rotation is left out). The box a group ends at can miss the size asked for when it holds a child rotated other than a quarter turn or one sized by its content (a text, table or ER entity, which only moves); get_object_bounds reads it. A group and an object inside it cannot share a call.",
+			'A connector is refused, and so is a type stored as a point (set_extra_props changes what sizes it), except a text in textLayout "block", which takes a width (the one it wraps in) and never a height.',
 			"Each id once. All or nothing: the error names the failing entry.",
 		].join(" "),
 		{
@@ -879,7 +879,7 @@ export const createCanvasToolDescriptors = (
 		"set_height_mode",
 		[
 			'Switch objects between a stated height ("fixed") and one following their text ("auto": as tall as the wrapped text, now and as it is edited).',
-			`${AUTO_HEIGHT_TYPES_NOTE} take this; any other is refused. A type whose transform.resize is false (list_types) keeps its height: "fixed" is refused, and so is "auto" while it states one. All or nothing.`,
+			`${AUTO_HEIGHT_TYPES_NOTE} take this; any other is refused. All or nothing.`,
 			"Each shape's own top edge (the side its first line is on, turned and flipped with it) stays where it was, the height growing or shrinking from there.",
 		].join(" "),
 		{
@@ -906,6 +906,7 @@ export const createCanvasToolDescriptors = (
 			"Turn objects to an absolute angle, clockwise degrees about each one's own centre; 0 stands it upright.",
 			"A group turns what it holds about the group's centre, so the objects inside change angle too; a group holding an object of a type this build does not know fails the call.",
 			"Polygons, polylines and connectors do not turn: they are skipped, and the result names them.",
+			"A type list_types reports with transform.turnAndFlip false is skipped the same way, and a group holding one fails the call.",
 			"A shape with no height in the document stores x / y on its own top edge, so they change as it turns while its centre stays.",
 		].join(" "),
 		{

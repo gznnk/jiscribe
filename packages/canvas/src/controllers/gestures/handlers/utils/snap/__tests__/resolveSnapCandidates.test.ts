@@ -63,7 +63,7 @@ describe("resolveSnapCandidates", () => {
 		const grid = {
 			id: "g1",
 			type: "grid",
-			features: { type: "grid", geometry: "rect", transform: { resize: true } },
+			features: { type: "grid", geometry: "rect", transform: {} },
 			cx: 20,
 			cy: 10,
 			width: 40,

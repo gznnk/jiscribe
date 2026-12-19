@@ -232,23 +232,21 @@ describe("toggleAutoHeight", () => {
 	});
 });
 
-describe("toggleAutoHeight on a type declaring no resize", () => {
+describe("toggleAutoHeight on a type never turned", () => {
 	const fixedRegistries = createCanvasRegistries();
 	const rectDefinition = BUILTIN_OBJECT_DEFINITIONS.rect;
+	const { transform: _transform, ...unturnedFeatures } =
+		rectDefinition.features;
 	applyObjectDefinition(fixedRegistries, "fixed-note", {
 		...rectDefinition,
-		features: {
-			...rectDefinition.features,
-			type: "fixed-note",
-			transform: { turnAndFlip: true },
-		},
+		features: { ...unturnedFeatures, type: "fixed-note" },
 	});
 
-	it("is not offered, the type keeping the size it has", () => {
-		expect(fixedRegistries.objectAutoHeight.supports("fixed-note")).toBe(false);
+	it("is offered, the switch not hanging on the transform declaration", () => {
+		expect(fixedRegistries.objectAutoHeight.supports("fixed-note")).toBe(true);
 	});
 
-	it("cannot run on a selection holding one", () => {
+	it("can run on a selection holding one", () => {
 		const note = {
 			...toState(autoHeightDoc({ height: 80 })),
 			type: "fixed-note",
@@ -259,7 +257,7 @@ describe("toggleAutoHeight on a type declaring no resize", () => {
 				controllerStateOf(note),
 				fixedRegistries,
 			),
-		).toBe(false);
+		).toBe(true);
 	});
 });
 

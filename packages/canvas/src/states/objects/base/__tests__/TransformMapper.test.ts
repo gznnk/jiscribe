@@ -169,17 +169,17 @@ describe("TransformMapper", () => {
 			expect(mapTransformDocToState(turned, { transform: {} })).toEqual({});
 		});
 
-		it("takes a doc and state whose type has no transform field, for a resize-only type", () => {
-			// The doc and state types of a resize-only type declare none of the fields.
-			const RESIZE_ONLY = { transform: { resize: true } } as const;
-			const resizeOnlyDoc: { id: string; width: number } = {
+		it("takes a doc and state whose type has no transform field, for a type setting no flag", () => {
+			// The doc and state types of a type setting no flag declare none of the fields.
+			const NO_FLAG = { transform: {} } as const;
+			const noFlagDoc: { id: string; width: number } = {
 				id: "a",
 				width: 10,
 			};
-			const state = mapTransformDocToState(resizeOnlyDoc, RESIZE_ONLY);
+			const state = mapTransformDocToState(noFlagDoc, NO_FLAG);
 			expectTypeOf(state).toEqualTypeOf<object>();
 			expect(state).toEqual({});
-			expect(mapTransformStateToDoc(resizeOnlyDoc, RESIZE_ONLY)).toEqual({});
+			expect(mapTransformStateToDoc(noFlagDoc, NO_FLAG)).toEqual({});
 		});
 
 		it("refuses a doc or state carrying a transform field under another type", () => {

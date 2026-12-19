@@ -3,7 +3,6 @@ import {
 	type OwnedEndpointRef,
 	isOnDeclaredConnectPoint,
 	BODY_TEXT_SLOT_ID,
-	isUnresizableFrame,
 	type EdgeAnchorOutlineShape,
 	calcEdgeAnchorOutlineRanges,
 	calcAnchorRegionBodyRanges,
@@ -318,12 +317,9 @@ const layOutGraph = (
 			continue;
 		}
 		const container = srcObjects[id];
-		const containerFeatures = registries.objectMapper.getFeatures(
-			container.type,
-		);
 		if (
-			containerFeatures?.geometry === "rect" &&
-			!isUnresizableFrame(containerFeatures) &&
+			registries.objectMapper.getFeatures(container.type)?.geometry ===
+				"rect" &&
 			isFrame(container)
 		) {
 			// Rounded edge by edge, as the doc layer writes x / y / width / height,
@@ -458,8 +454,7 @@ const redrawContainerConnectors = (
 
 /**
  * Arrange each graph on its own and write the result: nodes moved to their new
- * places, container shapes moved (and resized when their geometry is a rect's and
- * their type declares `resize`) around
+ * places, container shapes moved (and resized when their geometry is a rect's) around
  * their members, every connector between arranged objects re-anchored on the facing
  * sides with a right-angled route (a curved one with no vertices, drawn as a curve
  * between its new ends), and self loops left to the engine. Each graph

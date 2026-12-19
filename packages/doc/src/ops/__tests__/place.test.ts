@@ -902,73 +902,44 @@ describe("setHeightMode", () => {
 	});
 });
 
-describe("setHeightMode: a type declaring no resize", () => {
+describe("setHeightMode: a frame type never turned", () => {
 	const rectDefinition =
 		builtinObjectDocDefinitions.rect as ObjectDocDefinition;
-	const unresizableRectOps = createDocOps({
+	const { transform: _transform, ...unturnedRectFeatures } =
+		rectDefinition.features;
+	const unturnedRectOps = createDocOps({
 		presetDefinitions: {
 			...builtinObjectDocDefinitions,
-			rect: {
-				...rectDefinition,
-				features: {
-					...rectDefinition.features,
-					transform: { turnAndFlip: true },
-				},
-			},
+			rect: { ...rectDefinition, features: unturnedRectFeatures },
 		},
 	});
 
-	it("is refused a fixed height, the doc left as it was", () => {
+	it("takes a fixed height", () => {
 		const doc = emptyDoc();
-		const id = unresizableRectOps.addObject(doc, "rect", {
+		const id = unturnedRectOps.addObject(doc, "rect", {
 			x: 0,
 			y: 0,
 			text: "label",
 			autoHeight: true,
 		});
-		const before = JSON.stringify(doc);
 
-		expect(() =>
-			unresizableRectOps.setHeightMode(doc, [id], {
-				mode: "fixed",
-				height: 64,
-			}),
-		).toThrow(
-			`ids[0] (${id}): ${id} ("rect") cannot be resized: its type is moved but never resized (list_types: transform.resize is false), so move it instead — the document was left unchanged`,
-		);
-		expect(JSON.stringify(doc)).toBe(before);
+		unturnedRectOps.setHeightMode(doc, [id], { mode: "fixed", height: 64 });
+
+		expect(readObject(doc, id).height).toBe(64);
 	});
 
-	it("is refused 'auto' while it holds a height, which dropping would change", () => {
+	it("drops the height it holds for 'auto'", () => {
 		const doc = emptyDoc();
-		const id = unresizableRectOps.addObject(doc, "rect", {
+		const id = unturnedRectOps.addObject(doc, "rect", {
 			x: 0,
 			y: 0,
 			width: 100,
 			height: 50,
 			text: "label",
 		});
-		const before = JSON.stringify(doc);
 
-		expect(() =>
-			unresizableRectOps.setHeightMode(doc, [id], { mode: "auto" }),
-		).toThrow(`${id} ("rect") cannot be resized`);
-		expect(JSON.stringify(doc)).toBe(before);
-	});
+		unturnedRectOps.setHeightMode(doc, [id], { mode: "auto" });
 
-	it("passes 'auto' on a shape already following its text, writing nothing", () => {
-		const doc = emptyDoc();
-		const id = unresizableRectOps.addObject(doc, "rect", {
-			x: 0,
-			y: 0,
-			text: "label",
-			autoHeight: true,
-		});
-		const before = JSON.stringify(doc);
-
-		unresizableRectOps.setHeightMode(doc, [id], { mode: "auto" });
-
-		expect(JSON.stringify(doc)).toBe(before);
 		expect(readObject(doc, id)).not.toHaveProperty("height");
 	});
 });
@@ -1458,7 +1429,7 @@ describe("place: numbers rounded as the canvas saves them", () => {
 	});
 });
 
-describe("place: a frame type declaring no resize", () => {
+describe("place: a frame type never turned", () => {
 	const fixedOps = createDocOps({
 		plugins: [
 			{
@@ -1471,21 +1442,22 @@ describe("place: a frame type declaring no resize", () => {
 		],
 	});
 
-	it("is refused a size, the doc left as it was", () => {
+	it("takes a stated size", () => {
 		const doc = emptyDoc();
 		const id = fixedOps.addObject(doc, "fixed-tile", { x: 10, y: 20 });
-		const before = structuredClone(doc);
 
-		expect(() => fixedOps.resizeObject(doc, id, { width: 300 })).toThrow(
-			`${id} ("fixed-tile") cannot be resized: its type is moved but never resized (list_types: transform.resize is false), so move it instead`,
-		);
-		expect(() => fixedOps.resizeObjects(doc, [{ id, height: 10 }])).toThrow(
-			DocOperationError,
-		);
-		expect(doc).toEqual(before);
+		fixedOps.resizeObject(doc, id, { width: 300 });
+		fixedOps.resizeObjects(doc, [{ id, height: 10 }]);
+
+		expect(readObject(doc, id)).toMatchObject({
+			x: 10,
+			y: 20,
+			width: 300,
+			height: 10,
+		});
 	});
 
-	it("has its centre scaled and its size kept in a group resize", () => {
+	it("is scaled with a group resized around it", () => {
 		const doc = emptyDoc();
 		fixedOps.addObject(doc, "rect", { x: 0, y: 0, width: 100, height: 100 });
 		const tileId = fixedOps.addObject(doc, "fixed-tile", { x: 200, y: 20 });
@@ -1504,7 +1476,7 @@ describe("place: a frame type declaring no resize", () => {
 		]);
 
 		// The group spans x 0..300 and y 0..220; doubling it about (0, 0) doubles
-		// every centre: the tile's (250, 50) and the oval's (150, 200).
+		// every coordinate and extent.
 		fixedOps.resizeObject(doc, groupId, { width: 600, height: 440 });
 
 		expect(readObject(doc, "rect-1")).toMatchObject({
@@ -1514,132 +1486,35 @@ describe("place: a frame type declaring no resize", () => {
 			height: 200,
 		});
 		expect(readObject(doc, tileId)).toMatchObject({
-			x: 450,
-			y: 70,
-			width: 100,
-			height: 60,
+			x: 400,
+			y: 40,
+			width: 200,
+			height: 120,
 		});
 		expect(readObject(doc, "oval-1")).toMatchObject({
 			cx: 300,
 			cy: 400,
-			rx: 50,
-			ry: 20,
+			rx: 100,
+			ry: 40,
 		});
 	});
 });
 
-describe("place: a turned frame type declaring turnAndFlip but no resize", () => {
-	const turnedTileDefinition: ObjectDocDefinition = {
-		features: {
-			type: "turned-tile",
-			geometry: "rect",
-			transform: { turnAndFlip: true },
-		},
-		validateDoc: () => [],
-	};
-	const turnedOps = createDocOps({
-		plugins: [
-			{ id: "turned", objects: { "turned-tile": turnedTileDefinition } },
-		],
-	});
-
-	it("keeps its size and turn in a group resize, its centre scaled with the group", () => {
-		const doc = emptyDoc();
-		turnedOps.addObject(doc, "rect", { x: 0, y: 0, width: 100, height: 100 });
-		doc.root.push({
-			id: "tile-1",
-			type: "turned-tile",
-			x: 200,
-			y: 20,
-			width: 100,
-			height: 60,
-			rotation: 30,
-		} as ObjectDoc);
-		const { groupId } = turnedOps.groupObjects(doc, ["rect-1", "tile-1"]);
-		const groupBefore = turnedOps.getObjectBounds(doc, groupId)!;
-
-		turnedOps.resizeObject(doc, groupId, {
-			width: groupBefore.width * 2,
-			height: groupBefore.height * 2,
-		});
-
-		const tile = readObject(doc, "tile-1");
-		expect(tile).toMatchObject({ width: 100, height: 60, rotation: 30 });
-		// The rect holds the group's left edge at 0 before and after, so the tile's
-		// centre, at x 250, lands at twice that.
-		expect(readObject(doc, "rect-1")).toMatchObject({ x: 0, width: 200 });
-		expect((tile.x as number) + 50).toBeCloseTo(500, 3);
-	});
-});
-
-describe("place: a frame type declaring no resize, rounded", () => {
-	const fixedOps = createDocOps({
-		plugins: [
-			{
-				id: "fixed",
-				objects: {
-					"fixed-tile": fixedTileDefinition,
-					"fixed-oval": fixedOvalDefinition,
-				},
-			},
-		],
-	});
-
-	it("writes the centre a group resize moves it to rounded as the canvas saves it", () => {
-		const doc = emptyDoc();
-		fixedOps.addObject(doc, "rect", { x: 0, y: 0, width: 100, height: 100 });
-		const tileId = fixedOps.addObject(doc, "fixed-tile", { x: 200, y: 20 });
-		doc.root.push({
-			id: "oval-1",
-			type: "fixed-oval",
-			cx: 150,
-			cy: 200,
-			rx: 50,
-			ry: 20,
-		} as ObjectDoc);
-		const { groupId } = fixedOps.groupObjects(doc, [
-			"rect-1",
-			tileId,
-			"oval-1",
-		]);
-
-		// A third of the group's 300 x 220: every centre lands on a repeating decimal.
-		fixedOps.resizeObject(doc, groupId, { width: 100, height: 220 / 3 });
-
-		expect(readObject(doc, tileId)).toMatchObject({
-			x: 33.3333,
-			y: -13.3333,
-			width: 100,
-			height: 60,
-		});
-		expect(readObject(doc, "oval-1")).toMatchObject({
-			cx: 50,
-			cy: 66.6667,
-			rx: 50,
-			ry: 20,
-		});
-	});
-});
-
-describe("place: a block text of a type declaring no resize", () => {
+describe("place: a block text of a type never turned", () => {
 	const textDefinition =
 		builtinObjectDocDefinitions.text as ObjectDocDefinition;
-	const unresizableTextOps = createDocOps({
+	const { transform: _transform, ...unturnedTextFeatures } =
+		textDefinition.features;
+	const unturnedTextOps = createDocOps({
 		presetDefinitions: {
 			...builtinObjectDocDefinitions,
-			text: {
-				...textDefinition,
-				features: {
-					...textDefinition.features,
-					transform: { turnAndFlip: true },
-				},
-			},
+			text: { ...textDefinition, features: unturnedTextFeatures },
 		},
 	});
 
-	it("is refused its wrap width", () => {
+	it("has its wrap width rewritten", () => {
 		const doc = emptyDoc();
-		const id = unresizableTextOps.addObject(doc, "text", {
+		const id = unturnedTextOps.addObject(doc, "text", {
 			x: 10,
 			y: 20,
 			text: "body copy",
@@ -1647,9 +1522,8 @@ describe("place: a block text of a type declaring no resize", () => {
 			width: 200,
 		});
 
-		expect(() =>
-			unresizableTextOps.resizeObject(doc, id, { width: 300 }),
-		).toThrow(`${id} ("text") has no size of its own to set`);
-		expect(readObject(doc, id).width).toBe(200);
+		unturnedTextOps.resizeObject(doc, id, { width: 300 });
+
+		expect(readObject(doc, id).width).toBe(300);
 	});
 });

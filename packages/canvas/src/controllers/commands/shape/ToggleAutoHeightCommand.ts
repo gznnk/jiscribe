@@ -14,7 +14,7 @@ export type AutoHeightSelection = Pick<
 >;
 
 /**
- * The selected objects whose height mode the canvas may switch
+ * The selected objects whose height may follow their text
  * (`ObjectAutoHeightRegistry`). A selection mixing them with other shapes
  * switches the ones that can and leaves the rest alone, the way the style menu
  * writes a property only to the objects declaring it.

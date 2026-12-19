@@ -447,7 +447,7 @@ describe("canvasReducer / TRANSFORM_PROPERTY_UPDATE", () => {
 	});
 
 	describe("a selection holding a type without turnAndFlip", () => {
-		/** rect-1 declared resized and aspect-locked but never turned: no turn fields. */
+		/** rect-1 declared aspect-locked but never turned: no turn fields. */
 		const asUnturned = (
 			state: CanvasControllerState,
 		): CanvasControllerState => {
@@ -465,7 +465,7 @@ describe("canvasReducer / TRANSFORM_PROPERTY_UPDATE", () => {
 						...rect,
 						features: {
 							...rect.features,
-							transform: { resize: true, aspectLock: true },
+							transform: { aspectLock: true },
 						},
 					} as ObjectState,
 				},
@@ -501,70 +501,55 @@ describe("canvasReducer / TRANSFORM_PROPERTY_UPDATE", () => {
 		});
 	});
 
-	describe("a selection holding a type without resize", () => {
-		/** `id` declared turned and flipped but never resized. */
-		const asUnresizable = (
+	describe("a selection holding a type declaring no transform", () => {
+		/** `id` declaring no transform: never turned, so carrying no turn fields. */
+		const asUndeclared = (
 			state: CanvasControllerState,
 			id = "rect-1",
 		): CanvasControllerState => {
-			const object = state.objects[id];
+			const {
+				rotation: _rotation,
+				scaleX: _scaleX,
+				scaleY: _scaleY,
+				...object
+			} = state.objects[id] as ObjectState & Transform;
+			const { transform: _transform, ...features } = object.features ?? {};
 			return {
 				...state,
 				objects: {
 					...state.objects,
-					[id]: {
-						...object,
-						features: { ...object.features, transform: { turnAndFlip: true } },
-					} as ObjectState,
+					[id]: { ...object, features } as ObjectState,
 				},
 			};
 		};
 
 		it.each(["width", "height"] as const)(
-			"refuses a stated %s of the object, recording nothing",
+			"takes a stated %s of the object, recording it",
 			(property) => {
-				const unresizable = asUnresizable(singleRectState());
+				const undeclared = asUndeclared(singleRectState());
 
-				const next = update(unresizable, property, 30);
+				const next = update(undeclared, property, 30);
 
-				expect(next.objects["rect-1"]).toBe(unresizable.objects["rect-1"]);
-				expect(next.history.past).toHaveLength(unresizable.history.past.length);
+				expect(next.objects["rect-1"]).toMatchObject({ [property]: 30 });
+				expect(next.history.past).toHaveLength(
+					undeclared.history.past.length + 1,
+				);
 			},
 		);
 
-		it("still takes a stated position and rotation of the object", () => {
-			const unresizable = asUnresizable(singleRectState());
-
-			expect(frameOf(update(unresizable, "x", 40), "rect-1").cx).toBe(45);
-			expect(
-				frameOf(update(unresizable, "rotation", 30), "rect-1").rotation,
-			).toBe(30);
-		});
-
-		it("resizes a group holding it, the member keeping its size and moving its centre", () => {
+		it("resizes a group holding it, the member scaled with the rest", () => {
 			// The group spans 0..110 on x; doubling it about its top-left doubles
-			// every centre's x.
-			const next = update(asUnresizable(groupedState()), "width", 220);
+			// every centre's x and every width.
+			const next = update(asUndeclared(groupedState()), "width", 220);
 
-			expect(frameOf(next, "rect-1")).toMatchObject({
-				cx: 10,
-				cy: 5,
-				width: 10,
-				height: 10,
-			});
-			expect(frameOf(next, "rect-2")).toMatchObject({
-				cx: 210,
-				width: 20,
-			});
-			expect(next.history.past).toHaveLength(
-				groupedState().history.past.length + 1,
-			);
+			expect(frameOf(next, "rect-1")).toMatchObject({ cx: 10, width: 20 });
+			expect(frameOf(next, "rect-2")).toMatchObject({ cx: 210, width: 20 });
 		});
 
 		it("resizes a multi-selection holding it the same way", () => {
-			const next = update(asUnresizable(multiSelectState()), "width", 220);
+			const next = update(asUndeclared(multiSelectState()), "width", 220);
 
-			expect(frameOf(next, "rect-1")).toMatchObject({ cx: 10, width: 10 });
+			expect(frameOf(next, "rect-1")).toMatchObject({ cx: 10, width: 20 });
 			expect(frameOf(next, "rect-2")).toMatchObject({ cx: 210, width: 20 });
 		});
 	});

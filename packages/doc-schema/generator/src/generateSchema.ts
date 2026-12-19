@@ -250,8 +250,8 @@ const STYLE_PROP_SOURCES: ReadonlyArray<{
 
 /**
  * What the BoxShapeDoc variants are assembled for: a `"body"` text, whose styling
- * is the whole slot set (TEXT_SLOT_STYLE_KEYS), and a frame resized, turned and flipped,
- * which carries the whole transform group.
+ * is the whole slot set (TEXT_SLOT_STYLE_KEYS), and a frame turned and flipped with an
+ * aspect lock, which carries the whole transform group.
  */
 const BOX_SHAPE_FEATURES: ObjectDocDefinition["features"] = {
 	type: "box",
@@ -586,14 +586,13 @@ function isBoxShapeCompatible(
 ): boolean {
 	// An `"innerLabel"` caption has no shared $def to extend: BoxShapeDoc gives it a
 	// `verticalAlign` and LabelBoxShapeDoc a `labelFill`, neither of which it takes.
-	// Nor has a type declaring fewer than all three transform flags: BoxShapeDoc
-	// carries the rotation, the flips and the aspect lock alike, and is resized.
-	const { resize, turnAndFlip, aspectLock } = readTransformFeatures(features);
+	// Nor has a type declaring fewer than both transform flags: BoxShapeDoc
+	// carries the rotation, the flips and the aspect lock alike.
+	const { turnAndFlip, aspectLock } = readTransformFeatures(features);
 	if (
 		features.geometry !== "rect" ||
 		features.radius ||
 		features.text === "innerLabel" ||
-		!resize ||
 		!turnAndFlip ||
 		!aspectLock
 	) {

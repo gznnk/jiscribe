@@ -210,20 +210,11 @@ describe("createDefaultPropertyPanel", () => {
 		]);
 	});
 
-	it("derives only the position row from a frame type that declares no other feature", () => {
+	it("derives the position and size rows from a frame type that declares no other feature", () => {
 		const sections = createDefaultPropertyPanel(features({}));
 
 		expect(sectionIds(sections)).toEqual(["layout"]);
-		expect(itemsOf(sections, "layout")).toEqual(["position"]);
-	});
-
-	it("adds the size row for a frame type declaring only resize", () => {
-		expect(
-			itemsOf(
-				createDefaultPropertyPanel(features({ transform: { resize: true } })),
-				"layout",
-			),
-		).toEqual(["position", "size"]);
+		expect(itemsOf(sections, "layout")).toEqual(["position", "size"]);
 	});
 
 	it("derives nothing from a type with no frame that declares no feature at all", () => {
@@ -231,6 +222,15 @@ describe("createDefaultPropertyPanel", () => {
 			[],
 		);
 	});
+
+	it.each(["poly", "route"] as const)(
+		'derives no layout section from a geometry "%s" type declaring no transform',
+		(geometry) => {
+			expect(
+				itemsOf(createDefaultPropertyPanel(features({ geometry })), "layout"),
+			).toBeUndefined();
+		},
+	);
 
 	it("keeps the layout rows of a type with no frame that declares a transform, as the group does", () => {
 		expect(
@@ -243,18 +243,18 @@ describe("createDefaultPropertyPanel", () => {
 		).toEqual(["position", "size", "rotation", "lockAspectRatio"]);
 	});
 
-	it("adds the aspect lock row, without the rotation, for a type declaring resize and aspectLock", () => {
+	it("adds the aspect lock row, without the rotation, for a type declaring only aspectLock", () => {
 		expect(
 			itemsOf(
 				createDefaultPropertyPanel(
-					features({ transform: { resize: true, aspectLock: true } }),
+					features({ transform: { aspectLock: true } }),
 				),
 				"layout",
 			),
 		).toEqual(["position", "size", "lockAspectRatio"]);
 	});
 
-	it("adds the rotation row, without the size, for a type declaring only turnAndFlip", () => {
+	it("adds the rotation row, without the aspect lock, for a type declaring only turnAndFlip", () => {
 		expect(
 			itemsOf(
 				createDefaultPropertyPanel(
@@ -262,14 +262,14 @@ describe("createDefaultPropertyPanel", () => {
 				),
 				"layout",
 			),
-		).toEqual(["position", "rotation"]);
+		).toEqual(["position", "size", "rotation"]);
 	});
 
 	it("leaves the size and aspect lock rows out of a point type, whatever it declares", () => {
 		expect(
 			itemsOf(
 				createDefaultPropertyPanel(
-					features({ geometry: "point", transform: { resize: true } }),
+					features({ geometry: "point", transform: { aspectLock: true } }),
 				),
 				"layout",
 			),

@@ -20,24 +20,6 @@
 export type GeometryType =
 	"none" | "rect" | "ellipse" | "poly" | "route" | "point";
 
-/** The geometries that store a frame of their own. */
-const FRAME_GEOMETRIES: ReadonlySet<string> = new Set([
-	"rect",
-	"ellipse",
-	"point",
-]);
-
-/**
- * Whether a geometry stores a frame of its own (`"rect"`, `"ellipse"`, `"point"`):
- * the ones `features.transform` is read for. A `"poly"` or `"route"` type is
- * framed by its points and a `"none"` type by what it holds.
- *
- * @param geometry - A type's `features.geometry`; typed as a string so an
- *   unvalidated value may be asked, any string outside the three giving false
- */
-export const isFrameGeometry = (geometry: string): boolean =>
-	FRAME_GEOMETRIES.has(geometry);
-
 /**
  * Smallest value a geometry's extent may take — the `minimum` the JSON schema
  * states for a width, a height, and a radius. Read at both boundaries, which

@@ -48,8 +48,7 @@ const holdsUnturnableFrame = (
 
 /**
  * Whether a selection may be turned and flipped. One object of a frame type
- * without `turnAndFlip` (isUnturnableFrame: geometry `"rect"`, `"ellipse"` or
- * `"point"`) anywhere in it — selected, or held by a
+ * without `turnAndFlip` (isUnturnableFrame) anywhere in it — selected, or held by a
  * selected group at any depth — makes the whole selection neither turnable nor
  * flippable; it is not carried along unturned. A `"poly"` or `"route"` type
  * turns by its points whatever it declares, and a group by what it holds.

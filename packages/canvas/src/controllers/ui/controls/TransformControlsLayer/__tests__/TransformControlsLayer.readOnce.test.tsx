@@ -171,7 +171,7 @@ describe("TransformControlsLayer", () => {
 		const unturned = {
 			id: "rect-1",
 			type: "rect",
-			features: { type: "rect", geometry: "rect", transform: { resize: true } },
+			features: { type: "rect", geometry: "rect", transform: {} },
 			cx: 50,
 			cy: 25,
 			width: 100,

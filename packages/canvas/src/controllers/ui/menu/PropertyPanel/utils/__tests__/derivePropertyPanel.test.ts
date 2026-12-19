@@ -117,7 +117,7 @@ describe("derivePropertyPanel", () => {
 		).toEqual(["position", "size", "rotation", "lockAspectRatio"]);
 	});
 
-	it("leaves the rotation out of a type declaring a resize and the aspect lock", () => {
+	it("leaves the rotation out of a type declaring the aspect lock alone", () => {
 		expect(
 			itemsOf(
 				derivePropertyPanel(
@@ -125,7 +125,7 @@ describe("derivePropertyPanel", () => {
 						features: {
 							type: "rect",
 							geometry: "rect",
-							transform: { resize: true, aspectLock: true },
+							transform: { aspectLock: true },
 						},
 					}),
 				),
@@ -134,7 +134,7 @@ describe("derivePropertyPanel", () => {
 		).toEqual(["position", "size", "lockAspectRatio"]);
 	});
 
-	it("leaves the auto-height switch off a type whose height may follow its text but that declares no resize", () => {
+	it("adds the auto-height switch to a type whose height may follow its text, declaring no transform", () => {
 		expect(
 			itemsOf(
 				derivePropertyPanel(
@@ -143,17 +143,16 @@ describe("derivePropertyPanel", () => {
 						features: {
 							type: "rect",
 							geometry: "rect",
-							transform: { turnAndFlip: true },
 							text: "body",
 						},
 					}),
 				),
 				"layout",
 			),
-		).toEqual(["position", "rotation"]);
+		).toEqual(["position", "size", "autoHeight"]);
 	});
 
-	it("keeps only the position row of a frame type declaring no transform", () => {
+	it("keeps the position and size rows of a frame type declaring no transform", () => {
 		expect(
 			itemsOf(
 				derivePropertyPanel(
@@ -163,7 +162,7 @@ describe("derivePropertyPanel", () => {
 				),
 				"layout",
 			),
-		).toEqual(["position"]);
+		).toEqual(["position", "size"]);
 	});
 
 	it("adds the vertical-basis switch to the text section of a type whose outline insets its text", () => {

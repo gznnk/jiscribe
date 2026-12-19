@@ -57,9 +57,8 @@ type HeldRotatable = {
 /**
  * Renders TransformControls for objects with transform properties (Frame-based objects).
  * For single selection: shows the resize handles the object's type declares for that
- * very object (none for a frame type declaring no `resize`,
- * ObjectTransformHandlesRegistry.resolve), provided it has transform properties or
- * is a shape of the poly geometry (isPolyGeometryState). The latter is framed by
+ * very object (ObjectTransformHandlesRegistry.resolve), provided it has transform
+ * properties or is a shape of the poly geometry (isPolyGeometryState). The latter is framed by
  * its outline, at the angle its rotation knob left (readPolyFrame), and shows
  * nothing while one of its vertices is dragged.
  * For multiple selections: shows controls for the multiSelectGroup.

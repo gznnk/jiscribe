@@ -361,7 +361,7 @@ describe("calcMultiSelectGroupBoundsFromCache", () => {
 		);
 	});
 
-	it("frame of a type never resized keeps its size -> matches the full recollection", () => {
+	it("frame of a type never turned is folded once -> matches the full recollection", () => {
 		const fixed = {
 			...rect("r2", 150, 50, 60, 30),
 			features: { type: "fixed", geometry: "rect" },
@@ -386,7 +386,7 @@ describe("calcMultiSelectGroupBoundsFromCache", () => {
 				objects,
 				startGroup,
 			).nonAffineLeafIds,
-		).toEqual(["r2"]);
+		).toEqual([]);
 		expectBoundsMatchFullRecollection(
 			Object.keys(objects),
 			objects,

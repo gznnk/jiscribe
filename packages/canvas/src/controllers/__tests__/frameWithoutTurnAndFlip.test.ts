@@ -13,23 +13,25 @@ import { createCanvasReducer } from "../reducer/canvasReducer";
 import { createInitialControllerState } from "../reducer/createInitialControllerState";
 import { createCanvasRegistries } from "../registries/createCanvasRegistries";
 import { selectionOf } from "../selection/__tests__/support/selectionOf";
+import { resolveTransformHandles } from "../ui/controls/ObjectTransformHandlesRegistry";
 import { calcContentBounds } from "../utils/extent/calcContentBounds";
 import { calcObjectBoundingBox } from "../utils/extent/calcObjectBoundingBox";
 import { collectObjectPoints } from "../utils/extent/collectObjectPoints";
 
 /**
- * A frame type declaring a resize alone, built from the shared frame helpers the
- * way a plugin builds one: its state carries no rotation or flip, and every
- * geometry reader takes it as an unturned frame (readTransformedFrame).
+ * A frame type spelling `transform` in the object form with no flag set, built
+ * from the shared frame helpers the way a plugin builds one: its state carries
+ * no rotation or flip, and every geometry reader takes it as an unturned frame
+ * (readTransformedFrame).
  */
 const PLAIN_FEATURES = {
 	type: "plain",
 	geometry: "rect",
-	transform: { resize: true },
+	transform: {},
 	connectable: true,
 } as const satisfies ObjectFeatures;
 
-/** A frame type declaring no transform at all: moved, never resized or turned. */
+/** A frame type declaring no transform at all: resized and moved, never turned. */
 const FIXED_FEATURES = {
 	type: "fixed",
 	geometry: "rect",
@@ -93,7 +95,7 @@ const frameOf = (object: ObjectState | undefined) => {
 	return { cx, cy, width, height };
 };
 
-describe("a frame type declaring a resize alone", () => {
+describe("a frame type declaring the object form of transform with no flag", () => {
 	it("maps to a state carrying no turn fields", () => {
 		const plain = stateOf("plain").objects.shape;
 
@@ -147,20 +149,15 @@ describe("a frame type declaring a resize alone", () => {
 });
 
 describe("a frame type declaring no transform", () => {
-	it("is given no resize handle, one shared answer for every object", () => {
+	it("is given every resize handle", () => {
 		const fixed = stateOf("fixed").objects.shape;
-		const moved = { ...fixed, id: "moved" };
 
-		const handles = registries.objectTransformHandles.resolve(fixed);
-
-		expect(handles).toEqual({ resize: false });
-		expect(registries.objectTransformHandles.resolve(moved)).toBe(handles);
 		expect(
-			registries.objectTransformHandles.resolve(stateOf("plain").objects.shape),
-		).toBeUndefined();
+			resolveTransformHandles(registries.objectTransformHandles.resolve(fixed)),
+		).toEqual({ resize: true });
 	});
 
-	it("is refused a stated width through the reducer, recording nothing", () => {
+	it("takes a stated width through the reducer, recording it", () => {
 		const state = selected(stateOf("fixed"));
 
 		const next = canvasReducer(state, {
@@ -170,7 +167,13 @@ describe("a frame type declaring no transform", () => {
 			commit: true,
 		});
 
-		expect(next.objects.shape).toBe(state.objects.shape);
-		expect(next.history.past).toHaveLength(state.history.past.length);
+		// The left edge stays where it was, as the width handle on the right leaves it.
+		expect(frameOf(next.objects.shape)).toEqual({
+			cx: 20,
+			cy: 30,
+			width: 40,
+			height: 60,
+		});
+		expect(next.history.past).toHaveLength(state.history.past.length + 1);
 	});
 });

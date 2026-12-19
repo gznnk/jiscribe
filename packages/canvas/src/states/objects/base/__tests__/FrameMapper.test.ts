@@ -322,7 +322,7 @@ describe("createFrameMapper on a type declaring no turnAndFlip, its height follo
 		type: "rect",
 		geometry: "rect",
 		text: "body",
-		transform: { resize: true },
+		transform: {},
 	} as const;
 	const mapper = createFrameMapper(UnturnedNoteFeatures);
 

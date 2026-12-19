@@ -29,7 +29,7 @@ const unturnedRect = (id: string, cx: number): ObjectState =>
 	({
 		id,
 		type: "rect",
-		features: { type: "rect", geometry: "rect", transform: { resize: true } },
+		features: { type: "rect", geometry: "rect", transform: {} },
 		cx,
 		cy: 0,
 		width: 100,
