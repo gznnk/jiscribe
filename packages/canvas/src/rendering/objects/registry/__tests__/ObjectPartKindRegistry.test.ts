@@ -161,6 +161,26 @@ describe("ObjectPartKindRegistry.resolvePlacement", () => {
 		expect(placement?.transform).toBe(rect);
 	});
 
+	it("carries a kind's region by the transform handed in, read once by the caller", () => {
+		const ownerTransform = {
+			cx: 40,
+			cy: 30,
+			scaleX: -1,
+			scaleY: 1,
+			rotation: 30,
+		} as const;
+		const placement = registryOf(regionKind).resolvePlacement(
+			rect,
+			"cell",
+			"a",
+			objects,
+			ownerTransform,
+		);
+
+		expect(placement?.region).toEqual(CELL_REGION);
+		expect(placement?.transform).toBe(ownerTransform);
+	});
+
 	it("places nowhere a part whose region answers null", () => {
 		expect(
 			registryOf(regionKind).resolvePlacement(rect, "cell", "gone", objects),

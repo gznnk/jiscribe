@@ -1,4 +1,4 @@
-import type { GroupDoc } from "@jiscribe/doc";
+import { GroupFeatures, type GroupDoc } from "@jiscribe/doc";
 
 import type { GroupState } from "./GroupState";
 import type {
@@ -17,7 +17,7 @@ import { rebrand } from "../../utils/rebrand";
  */
 export const groupToState: DocToStateMapper<GroupDoc, GroupState> = (doc) => {
 	const base = ObjectMapper.toState(doc);
-	const transform = mapTransformDocToState(doc);
+	const transform = mapTransformDocToState(doc, GroupFeatures);
 
 	// Note: Children are handled by CanvasMapper during the normalization process.
 	// We initialize with an empty array here, which will be populated by the parent process.
@@ -39,7 +39,7 @@ export const groupToState: DocToStateMapper<GroupDoc, GroupState> = (doc) => {
  */
 export const groupToDoc: StateToDocMapper<GroupState, GroupDoc> = (state) => {
 	const base = ObjectMapper.toDoc(state);
-	const transform = mapTransformStateToDoc(state);
+	const transform = mapTransformStateToDoc(state, GroupFeatures);
 
 	// Note: Children are handled by CanvasMapper during the denormalization process.
 	// We initialize with an empty array here.

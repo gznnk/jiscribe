@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { docOps } from "./support/docFixtures";
-import { cardDefinition, starDefinition } from "./support/pluginFixtures";
+import {
+	cardDefinition,
+	starDefinition,
+	unturnedGridDefinition,
+} from "./support/pluginFixtures";
 import { builtinObjectDocDefinitions } from "../../definitions/builtin/builtinObjectDocDefinitions";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
 import { createDocOps } from "../createDocOps";
@@ -103,6 +107,7 @@ describe("listTypes", () => {
 			connectable: true,
 			text: null,
 			geometry: "rect",
+			transform: { turnAndFlip: true, aspectLock: true },
 		});
 		expect(summaries.find(({ type }) => type === "slot-card")).toEqual({
 			type: "slot-card",
@@ -110,6 +115,43 @@ describe("listTypes", () => {
 			connectable: true,
 			text: "slots",
 			geometry: "rect",
+			transform: { turnAndFlip: false, aspectLock: false },
+		});
+	});
+
+	it("gives every type's transform flags, whatever its geometry", () => {
+		const summaries = new Map(
+			createDocOps({
+				plugins: [
+					{
+						id: "grids",
+						objects: { "unturned-grid": unturnedGridDefinition },
+					},
+				],
+			})
+				.listTypes()
+				.map((summary) => [summary.type, summary]),
+		);
+
+		expect(summaries.get("unturned-grid")?.transform).toEqual({
+			turnAndFlip: false,
+			aspectLock: true,
+		});
+		expect(summaries.get("text")?.transform).toEqual({
+			turnAndFlip: true,
+			aspectLock: true,
+		});
+		expect(summaries.get("group")?.transform).toEqual({
+			turnAndFlip: true,
+			aspectLock: true,
+		});
+		expect(summaries.get("polyline")?.transform).toEqual({
+			turnAndFlip: false,
+			aspectLock: false,
+		});
+		expect(summaries.get("connector")?.transform).toEqual({
+			turnAndFlip: false,
+			aspectLock: false,
 		});
 	});
 

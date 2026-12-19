@@ -1,3 +1,4 @@
+import { PolygonFeatures, PolylineFeatures } from "@jiscribe/doc";
 import type { FrameKeyPoints } from "@jiscribe/geometry";
 import { describe, it, expect } from "vitest";
 
@@ -100,6 +101,7 @@ describe("calcSnapCandidates", () => {
 	describe("poly objects", () => {
 		const polyline = {
 			type: "polyline",
+			features: PolylineFeatures,
 			points: [
 				{ x: 0, y: 0 },
 				{ x: 30, y: 20 },
@@ -177,7 +179,11 @@ describe("calcSnapCandidates", () => {
 		});
 
 		it("treats a polygon the same way", () => {
-			const polygon = { ...polyline, type: "polygon" } as ObjectState;
+			const polygon = {
+				...polyline,
+				type: "polygon",
+				features: PolygonFeatures,
+			} as ObjectState;
 
 			const { x, y } = calcSnapCandidates({ p: polygon }, { p: polyKeyPoints });
 

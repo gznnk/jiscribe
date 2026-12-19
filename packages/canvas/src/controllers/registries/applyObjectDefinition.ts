@@ -159,9 +159,10 @@ const TEXT_BLOCK_TRANSFORM_HANDLES: ObjectTransformHandles = {
 };
 
 /**
- * The handles a polygon or polyline puts on its frame: the rotation knob alone.
- * Its vertex handles reshape it, and the knob turns the vertices, so a resize
- * handle would only sit on top of them.
+ * The handles a polygon or polyline puts on its frame: no resize handle, leaving
+ * the rotation knob (drawn as readAllowedSelectionTransforms allows) alone. Its
+ * vertex handles reshape it, and the knob turns the vertices, so a resize handle
+ * would only sit on top of them.
  */
 const POLY_TRANSFORM_HANDLES: ObjectTransformHandles = {
 	resize: false,

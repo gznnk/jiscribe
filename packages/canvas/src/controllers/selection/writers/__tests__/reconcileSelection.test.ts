@@ -1,4 +1,8 @@
-import type { ConnectorLabel } from "@jiscribe/doc";
+import {
+	PolygonFeatures,
+	PolylineFeatures,
+	type ConnectorLabel,
+} from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -80,7 +84,12 @@ const connector = (id: string, label?: ConnectorLabel): ObjectState =>
 
 /** An object holding no text and declaring no part. */
 const line = (id: string): ObjectState =>
-	({ id, type: "polyline", points: [] }) as unknown as ObjectState;
+	({
+		id,
+		type: "polyline",
+		features: PolylineFeatures,
+		points: [],
+	}) as unknown as ObjectState;
 
 /**
  * The registry every case here reconciles against: "record" and "rect" take part
@@ -482,6 +491,7 @@ describe("reconcileSelection", () => {
 			({
 				id,
 				type: "polygon",
+				features: PolygonFeatures,
 				points: [
 					{ x: offset, y: 0 },
 					{ x: offset + 100, y: 0 },
@@ -499,7 +509,14 @@ describe("reconcileSelection", () => {
 
 		it.each([
 			["polygon", polygon("poly-1")],
-			["polyline", { ...polygon("poly-1"), type: "polyline" } as ObjectState],
+			[
+				"polyline",
+				{
+					...polygon("poly-1"),
+					type: "polyline",
+					features: PolylineFeatures,
+				} as ObjectState,
+			],
 		])(
 			"keeps the angle (same reference) while the %s is the sole selection",
 			(_type, object) => {

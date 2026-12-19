@@ -12,6 +12,7 @@ import { geometryOf, readNumber, readPoints } from "./readGeometryFields";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import { isRichText } from "../../model/objects/types/text/RichText";
 import { isTextVerticalBasis } from "../../model/objects/types/text/TextVerticalBasis";
+import { readTransformFeatures } from "../../model/objects/types/TransformFeatures";
 import type { DocDefinitions } from "../../plugin/DocDefinitions";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
 import { isConnectorObject } from "../connector/isConnectorObject";
@@ -165,8 +166,8 @@ export const unionBounds = (boxes: readonly Rect[]): Rect | null => {
 /**
  * Whether the stored `x` / `y` of `object` anchor its own top edge rather than
  * the top-left of its box ({@link getObjectBounds} states the rule): a rect
- * storing no `height`, of a type measured by its geometry and carrying
- * `features.transform`, that is turned by other than whole turns or flipped
+ * storing no `height`, of a type measured by its geometry and declaring
+ * `turnAndFlip` (ObjectFeatures.transform), that is turned by other than whole turns or flipped
  * vertically. Every other doc, an unturned one storing no height included,
  * reads the pair as its box's top-left, which is where the rule puts it there.
  *
@@ -185,7 +186,7 @@ export const isAnchoredByTopEdge = (
 		definition === undefined ||
 		definition.bounds !== undefined ||
 		definition.features.geometry !== "rect" ||
-		definition.features.transform !== true
+		!readTransformFeatures(definition.features).turnAndFlip
 	) {
 		return false;
 	}

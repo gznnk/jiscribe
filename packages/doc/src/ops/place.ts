@@ -28,6 +28,7 @@ import {
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import { GroupFeatures } from "../model/objects/primitives/GroupDoc";
+import { readTransformFeatures } from "../model/objects/types/TransformFeatures";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
 import { calcObjectTransformedFrame } from "../rules/geometry/calcObjectTransformedFrame";
 import { isOwnTopEdgeMovedOffBoxTop } from "../rules/geometry/isOwnTopEdgeMovedOffBoxTop";
@@ -611,9 +612,14 @@ export const setHeightMode = (
 const isTurnedOrFlippedVertically = (
 	object: ObjectRecord,
 	definitions: DocDefinitions,
-): boolean =>
-	definitions.get(object.type)?.features.transform === true &&
-	isOwnTopEdgeMovedOffBoxTop(readDocTransform(object));
+): boolean => {
+	const features = definitions.get(object.type)?.features;
+	return (
+		features !== undefined &&
+		readTransformFeatures(features).turnAndFlip &&
+		isOwnTopEdgeMovedOffBoxTop(readDocTransform(object))
+	);
+};
 
 /**
  * Re-place a rect whose height has just changed so its `topCenter` key point is where it

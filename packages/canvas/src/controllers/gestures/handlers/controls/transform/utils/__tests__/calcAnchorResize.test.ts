@@ -29,6 +29,7 @@ const resizeAt = (
 	cursorY: number,
 	frameOverrides: Partial<TransformedFrame & TransformState> = {},
 	doKeepProportion = false,
+	canFlip = true,
 ) => {
 	const startFrame = createStartFrame(frameOverrides);
 	const aspectRatio =
@@ -44,6 +45,7 @@ const resizeAt = (
 		degreesToRadians(startFrame.rotation),
 		aspectRatio,
 		doKeepProportion,
+		canFlip,
 	);
 };
 
@@ -212,6 +214,59 @@ describe("calcAnchorResize", () => {
 				scaleX: 1,
 				scaleY: 1,
 			});
+		});
+	});
+
+	describe("a frame that may not flip (canFlip false)", () => {
+		const MIN = { minWidth: 30, minHeight: 20 };
+
+		it("stops a corner carried past the opposite one at the floor, unflipped", () => {
+			expect(resizeAt("bottomRight", -20, -30, MIN, false, false)).toEqual({
+				width: 30,
+				height: 20,
+				inversedCenterX: -35,
+				inversedCenterY: -15,
+				scaleX: 1,
+				scaleY: 1,
+			});
+		});
+
+		it("stops a left edge carried past the right one, the right edge held", () => {
+			expect(resizeAt("leftCenter", 180, 25, MIN, false, false)).toEqual({
+				width: 30,
+				height: 50,
+				inversedCenterX: 35,
+				inversedCenterY: 0,
+				scaleX: 1,
+				scaleY: 1,
+			});
+		});
+
+		it("follows the cursor as before while it stays on the start side", () => {
+			expect(resizeAt("bottomRight", 120, 80, MIN, false, false)).toEqual(
+				resizeAt("bottomRight", 120, 80, MIN, false, true),
+			);
+		});
+
+		it("keeps a frame already flipped flipped", () => {
+			// A frame with scaleX -1 carries its extents negative; a cursor that
+			// would turn them positive is the crossing.
+			const flipped = resizeAt(
+				"rightCenter",
+				150,
+				25,
+				{ ...MIN, scaleX: -1 },
+				false,
+				false,
+			);
+			expect(flipped).toMatchObject({ scaleX: -1 });
+			expect(Math.abs(flipped?.width ?? 0)).toBe(30);
+		});
+
+		it("keeps a kept proportion at its ratio when stopped", () => {
+			const stopped = resizeAt("bottomRight", -20, -30, MIN, true, false);
+			expect(stopped).toMatchObject({ scaleX: 1, scaleY: 1 });
+			expect((stopped?.width ?? 0) / (stopped?.height ?? 1)).toBeCloseTo(2);
 		});
 	});
 

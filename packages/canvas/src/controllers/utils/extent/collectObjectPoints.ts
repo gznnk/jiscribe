@@ -1,5 +1,5 @@
-import { isPoly } from "@jiscribe/doc";
-import { calcFrameCornerPoints, isTransformedFrame } from "@jiscribe/geometry";
+import { isPoly, readTransformedFrame } from "@jiscribe/doc";
+import { calcFrameCornerPoints } from "@jiscribe/geometry";
 import type { Point } from "@jiscribe/geometry";
 
 import { collectDrawnConnectorPoints } from "./calcConnectorBoundingBox";
@@ -18,7 +18,7 @@ import { readPolyBoundsPoints } from "../../../states/utils/readPolyBoundsPoints
  * built from these points leaves it out.
  *
  * Dispatch order mirrors calcObjectBoundingBox (connector before isPoly,
- * group before isTransformedFrame) — see its doc comment for why.
+ * group before readTransformedFrame) — see its doc comment for why.
  *
  * @param obj - The object whose points are collected
  * @param objects - The object map, used to resolve connector endpoints and group children
@@ -49,8 +49,9 @@ export function collectObjectPoints(
 		return childPoints;
 	}
 
-	if (isTransformedFrame(obj)) {
-		return calcFrameCornerPoints(obj);
+	const frame = readTransformedFrame(obj);
+	if (frame) {
+		return calcFrameCornerPoints(frame);
 	}
 
 	if (isPoly(obj)) {

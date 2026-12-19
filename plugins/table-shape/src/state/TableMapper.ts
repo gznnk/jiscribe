@@ -65,7 +65,7 @@ export const tableToState: ObjectMapperType<TableDoc, TableState>["toState"] = (
 	doc,
 ) => {
 	const { columns, rows, text } = readTableDocGrid(doc);
-	const transform = mapTransformDocToState(doc);
+	const transform = mapTransformDocToState(doc, TableFeatures);
 	// Computed outright, not through the layout cache: an entry under a state
 	// nobody renders yet would never be read (as calcTableFrameSize does).
 	const layout = calcTableLayout({
@@ -113,7 +113,7 @@ export const tableToDoc: ObjectMapperType<TableDoc, TableState>["toDoc"] = (
 	return {
 		...ObjectMapper.toDoc(state),
 		...pickPassthrough(state),
-		...mapTransformStateToDoc(state),
+		...mapTransformStateToDoc(state, TableFeatures),
 		type: "table",
 		// Rounded because the transform makes the round trip exact only to a float
 		// epsilon, and two callers read the doc as an exact value: the mapper
