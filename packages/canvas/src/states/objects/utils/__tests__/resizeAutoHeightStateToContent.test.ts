@@ -381,4 +381,54 @@ describe("resizeAutoHeightStateToContent", () => {
 			expect(flippedX).toMatchObject({ cx: frame.cx, cy: frame.cy });
 		});
 	});
+
+	describe("on a shape of a type declaring no turnAndFlip", () => {
+		const unturnedFeatures = {
+			type: "rect",
+			geometry: "rect",
+			transform: {},
+		} as const;
+
+		it("grows from its box's top, carrying no turn fields", () => {
+			const state = autoHeightState({
+				rotation: undefined,
+				scaleX: undefined,
+				scaleY: undefined,
+				features: unturnedFeatures,
+			});
+
+			const resized = resizeAutoHeightStateToContent(
+				state,
+				calcFullBoxTextRegion,
+				AUTO_HEIGHT_COMFORT_PADDING_EM,
+			);
+
+			expect(heightOf(resized)).toBeGreaterThan(0);
+			expect(topOf(resized)).toBe(topOf(state));
+			expect(resized).toMatchObject({ cx: 100 });
+			expect(resized).toMatchObject({
+				rotation: undefined,
+				scaleX: undefined,
+				scaleY: undefined,
+			});
+		});
+
+		it("reads stray turn fields as unturned, keeping its box's top", () => {
+			const state = autoHeightState({
+				rotation: 90,
+				scaleY: -1,
+				features: unturnedFeatures,
+			});
+
+			const resized = resizeAutoHeightStateToContent(
+				state,
+				calcFullBoxTextRegion,
+				AUTO_HEIGHT_COMFORT_PADDING_EM,
+			);
+
+			expect(heightOf(resized)).toBeGreaterThan(0);
+			expect(topOf(resized)).toBe(topOf(state));
+			expect(resized).toMatchObject({ cx: 100 });
+		});
+	});
 });

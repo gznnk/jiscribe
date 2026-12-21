@@ -9,13 +9,14 @@ import {
 	calcFullBoxTextRegion,
 	calcOneLineAutoHeight,
 	isOwnTopEdgeMovedOffBoxTop,
+	readTurnAndFlip,
 	resolveTextSlotStyle,
 } from "@jiscribe/doc";
-import type { TransformedFrame } from "@jiscribe/geometry";
+import type { Frame } from "@jiscribe/geometry";
 import {
 	calcFrameCenterFromTopCenter,
 	calcFrameKeyPoint,
-	isTransformedFrame,
+	isFrame,
 	roundToDecimal,
 } from "@jiscribe/geometry";
 
@@ -55,7 +56,7 @@ export const resizeAutoHeightStateToContent = (
 ): ObjectState => {
 	if (
 		state.autoHeight !== true ||
-		!isTransformedFrame(state) ||
+		!isFrame(state) ||
 		!isTextStyleState(state)
 	) {
 		return state;
@@ -95,15 +96,17 @@ export const resizeAutoHeightStateToContent = (
  * is rounded the way the doc mapper writes it (FrameMapper), and rebuilt from
  * the rounded pair the way its `toState` seeds it, so repeated measurements land
  * on the same centre instead of drifting a float epsilon each time the text
- * changes, and a save and reload lands on this very frame.
+ * changes, and a save and reload lands on this very frame. A type without
+ * `turnAndFlip` is read unturned (readTurnAndFlip).
  */
 const resizeKeepingTop = (
-	state: ObjectState & TransformedFrame,
+	state: ObjectState & Frame,
 	height: number,
 ): ObjectState => {
+	const transform = readTurnAndFlip(state);
 	// Unturned and not flipped vertically the key point is the box's top, which
 	// is kept without trigonometry so such a shape's numbers stay exact.
-	if (!isOwnTopEdgeMovedOffBoxTop(state)) {
+	if (!isOwnTopEdgeMovedOffBoxTop(transform)) {
 		const top = roundToDecimal(
 			state.cy - state.height / 2,
 			PRECISION.COORDINATE,
@@ -111,7 +114,16 @@ const resizeKeepingTop = (
 		const resized = { ...state, cy: top + height / 2, height };
 		return resized;
 	}
-	const topCenter = calcFrameKeyPoint(state, "topCenter");
+	const topCenter = calcFrameKeyPoint(
+		{
+			cx: state.cx,
+			cy: state.cy,
+			width: state.width,
+			height: state.height,
+			...transform,
+		},
+		"topCenter",
+	);
 	const halfWidth = state.width / 2;
 	const center = calcFrameCenterFromTopCenter(
 		{
@@ -121,7 +133,7 @@ const resizeKeepingTop = (
 			y: roundToDecimal(topCenter.y, PRECISION.COORDINATE),
 		},
 		{ width: state.width, height },
-		state,
+		transform,
 	);
 	const resized = { ...state, cx: center.x, cy: center.y, height };
 	return resized;

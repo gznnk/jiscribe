@@ -1,12 +1,13 @@
 import type { ObjectDoc, TransformDoc, ObjectFeatures } from "@jiscribe/doc";
 import {
 	isOwnTopEdgeMovedOffBoxTop,
+	readTransformFeatures,
 	roundDocCoordinate,
 	roundDocEllipse,
 	roundDocRect,
 	collectStyleKeys,
 } from "@jiscribe/doc";
-import type { Ellipse, Frame, Rect } from "@jiscribe/geometry";
+import type { Ellipse, Frame, Rect, Transform } from "@jiscribe/geometry";
 import {
 	calcFrameKeyPoint,
 	convertEllipseToFrame,
@@ -39,6 +40,10 @@ import { pick } from "../utils/stylePassthrough";
  * immediately; such a type measures its content in its own `toState` instead
  * (`TextMapper`), which is also what keeps a state that never reaches the
  * derivation pass from reading as a shape with no extent.
+ *
+ * The transform is mapped by TransformMapper per flag of `features.transform`,
+ * so a type without `turnAndFlip` gets no `rotation` / `scaleX` / `scaleY` in its
+ * state and writes none back.
  *
  * The differences between Doc and State are the geometry, the transform, and the text
  * group (whose styling sits flat on a root-form Doc but inside each slot in the State).
@@ -102,9 +107,10 @@ export const createFrameMapper = <
 			const frame: Frame = isEllipse
 				? convertEllipseToFrame(doc as unknown as Ellipse)
 				: convertRectToFrame(autoHeight ? { ...rect, height: 0 } : rect);
-			const transform: Partial<TransformState> = features.transform
-				? mapTransformDocToState(doc as unknown as TransformDoc)
-				: {};
+			const transform = mapTransformDocToState(
+				doc as unknown as TransformDoc,
+				features,
+			);
 			return {
 				...ObjectMapper.toState(doc),
 				...pick(doc as unknown as Record<string, unknown>, passthroughKeys),
@@ -124,8 +130,8 @@ export const createFrameMapper = <
 			let geometry: Rect | Ellipse = isEllipse
 				? roundDocEllipse(convertFrameToEllipse(frame))
 				: roundDocRect(convertFrameToRect(frame));
-			const transformState = features.transform
-				? (state as unknown as TransformState)
+			const turnState = readTransformFeatures(features).turnAndFlip
+				? (state as unknown as Transform)
 				: null;
 			// The derived height is the text's answer, not the document's, so it goes
 			// back out the way it came in: absent, with `x` / `y` anchoring the shape's
@@ -133,11 +139,8 @@ export const createFrameMapper = <
 			// flipped vertically, that is the box's top-left already written.
 			if (features.geometry === "rect" && state.autoHeight === true) {
 				delete (geometry as Partial<Rect>).height;
-				if (
-					transformState !== null &&
-					isOwnTopEdgeMovedOffBoxTop(transformState)
-				) {
-					const { rotation, scaleX, scaleY } = transformState;
+				if (turnState !== null && isOwnTopEdgeMovedOffBoxTop(turnState)) {
+					const { rotation, scaleX, scaleY } = turnState;
 					const topCenter = calcFrameKeyPoint(
 						{ ...frame, rotation, scaleX, scaleY },
 						"topCenter",
@@ -149,8 +152,10 @@ export const createFrameMapper = <
 					};
 				}
 			}
-			const transform: Partial<TransformDoc> =
-				transformState !== null ? mapTransformStateToDoc(transformState) : {};
+			const transform = mapTransformStateToDoc(
+				state as unknown as Partial<TransformState>,
+				features,
+			);
 			return {
 				...ObjectMapper.toDoc(state),
 				...pick(state as unknown as Record<string, unknown>, passthroughKeys),

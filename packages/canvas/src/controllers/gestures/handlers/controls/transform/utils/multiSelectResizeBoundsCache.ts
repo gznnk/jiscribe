@@ -1,9 +1,8 @@
-import { isClosedPoly, isPoly } from "@jiscribe/doc";
+import { isClosedPoly, isPoly, readTransformedFrame } from "@jiscribe/doc";
 import {
 	calcFrameCornerPoints,
 	degreesToRadians,
 	hasPolyCurve,
-	isTransformedFrame,
 } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
@@ -29,7 +28,7 @@ import type { ConnectorRouteRegistries } from "../../../../../utils/extent/Visua
  * calcMultiSelectGroupBounds draws.
  *
  * Dispatch order mirrors collectObjectPoints (connector before isPoly,
- * group before isTransformedFrame).
+ * group before readTransformedFrame).
  */
 export function createMultiSelectResizeBoundsCache(
 	selectedIds: readonly string[],
@@ -84,14 +83,15 @@ export function createMultiSelectResizeBoundsCache(
 			return;
 		}
 
-		if (isTransformedFrame(obj)) {
+		const frame = readTransformedFrame(obj);
+		if (frame) {
 			if (
-				classifyChildRelativeRotation(obj.rotation, startGroup.rotation) ===
+				classifyChildRelativeRotation(frame.rotation, startGroup.rotation) ===
 				"oblique"
 			) {
 				nonAffineLeafIds.push(obj.id);
 			} else {
-				for (const corner of calcFrameCornerPoints(obj)) {
+				for (const corner of calcFrameCornerPoints(frame)) {
 					foldPointIntoExtents(corner.x, corner.y);
 				}
 			}

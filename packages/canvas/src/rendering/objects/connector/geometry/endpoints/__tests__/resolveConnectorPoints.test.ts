@@ -39,7 +39,7 @@ const rectObj = (
 	({
 		id,
 		type: "rect",
-		features: { type: "rect", geometry: "rect" },
+		features: { type: "rect", geometry: "rect", transform: true },
 		cx,
 		cy,
 		width,

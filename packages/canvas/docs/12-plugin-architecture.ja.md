@@ -133,6 +133,13 @@ const result = parser.parse(text);
   経由点で、素の点（connector）。こうした型を組むマッパーと State の検証は canvas 内部の
   もので `@jiscribe/canvas-sdk` から export していないので、`points` で持つ型は組み込みの
   型だけに開いている
+- **枠を持つ型が回転するのは `turnAndFlip` を宣言したときだけ。**`features.transform`
+  はフラグごとに読む（`readTransformFeatures`）。`{ turnAndFlip: true }` か `true` で
+  `rotation` / `flipX` / `flipY` を持つ。省くと doc にも state にもそれらが無く、
+  回転していない枠として描画・リサイズ・スナップ・接続される。それを（どの深さでも）
+  含む選択には回転が無く、リサイズは反転せずに反対側の辺で止まる。`aspectLock` は
+  `lockAspectRatio` の切り替えを与え、`true` は 2 つのフラグ両方を意味する。ポリライン・
+  ポリゴンは点で、グループはメンバーで、宣言にかかわらず回転する
 - **キーバインドの共有は `canExecute` で解き、プラグインのコマンドを先に問う。**
   同じキーストロークを複数のコマンドが名乗ってよく、実行されるのは最初に「今は
   使える」と答えたもの、どれも答えなければブラウザへ渡す。プラグインが足した

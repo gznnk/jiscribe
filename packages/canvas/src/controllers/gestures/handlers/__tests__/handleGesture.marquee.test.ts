@@ -1,4 +1,4 @@
-import type { CanvasDoc } from "@jiscribe/doc";
+import { PolylineFeatures, type CanvasDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
@@ -149,6 +149,7 @@ describe("handleGesture - area selection (marquee)", () => {
 		const arch = {
 			id: "arch",
 			type: "polyline",
+			features: PolylineFeatures,
 			points: [
 				{ x: 0, y: 0, handleOut: { x: 0, y: -80 } },
 				{ x: 100, y: 0, handleIn: { x: 0, y: -80 } },

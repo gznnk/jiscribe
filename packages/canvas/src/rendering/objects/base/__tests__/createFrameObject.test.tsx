@@ -8,6 +8,7 @@ import {
 	BODY_TEXT_SLOT_ID,
 	AUTO_COLOR,
 	createObjectShapeStyleDefaultsRegistry,
+	readTransformedFrame,
 } from "@jiscribe/doc";
 import type { ObjectShapeStyleDefaultsRegistry } from "@jiscribe/doc";
 import type { TransformedFrame } from "@jiscribe/geometry";
@@ -33,6 +34,7 @@ import { createObjectPartKindRegistry } from "../../registry/ObjectPartKindRegis
 import type { ObjectPartKindRegistry } from "../../registry/ObjectPartKindRegistry";
 import { ObjectPartKindRegistryContext } from "../../registry/ObjectPartKindRegistryContext";
 import { ObjectShapeStyleDefaultsRegistryContext } from "../../registry/ObjectShapeStyleDefaultsRegistryContext";
+import { createSvgTransform } from "../../utils/createSvgTransform";
 import { createFrameObject } from "../createFrameObject";
 import type {
 	FrameShapeProps,
@@ -69,6 +71,19 @@ vi.mock("../TextOverlay", async (importOriginal) => {
 			overlayPropsBySlotId.set(props.textSlotId, props);
 			return null;
 		}),
+	};
+});
+
+// Spied on to see that a render reads the transform without building the frame,
+// which may copy the whole state (for a type without turnAndFlip holding stray
+// turn fields, say).
+vi.mock("@jiscribe/doc", async (importOriginal) => {
+	const actual = await importOriginal<
+		{ readTransformedFrame: typeof readTransformedFrame } & object
+	>();
+	return {
+		...actual,
+		readTransformedFrame: vi.fn(actual.readTransformedFrame),
 	};
 });
 
@@ -324,6 +339,63 @@ describe("createFrameObject", () => {
 		shape.render(1);
 		expect(regions).toHaveBeenCalledTimes(2);
 		shape.unmount();
+	});
+
+	describe("the transform it is drawn with", () => {
+		const turnedState: ProbeState = {
+			...probeState,
+			cx: 10,
+			cy: 20,
+			rotation: 30,
+			scaleX: -1,
+			scaleY: 1,
+		};
+
+		/** The `transform` the shape was handed for one render of `state`. */
+		const drawTransformOf = (state: ProbeState): string | undefined => {
+			const shape = renderFrameShape({ state });
+			shape.render(0);
+			const transform = shape.drawnShape.value?.transform;
+			shape.unmount();
+			return transform;
+		};
+
+		it("turns and flips a type with turnAndFlip by its own fields", () => {
+			expect(
+				drawTransformOf({
+					...turnedState,
+					features: { type: "rect", geometry: "rect", transform: true },
+				}),
+			).toBe(createSvgTransform(-1, 1, 30, 10, 20));
+		});
+
+		it("draws a type without turnAndFlip unturned, whatever stray turn fields it holds", () => {
+			expect(
+				drawTransformOf({
+					...turnedState,
+					features: {
+						type: "tile",
+						geometry: "point",
+						transform: {},
+					},
+				}),
+			).toBe(createSvgTransform(1, 1, 0, 10, 20));
+		});
+
+		it("reads it without building the frame, which may copy the state", () => {
+			vi.mocked(readTransformedFrame).mockClear();
+
+			drawTransformOf({
+				...turnedState,
+				features: {
+					type: "tile",
+					geometry: "point",
+					transform: {},
+				},
+			});
+
+			expect(readTransformedFrame).not.toHaveBeenCalled();
+		});
 	});
 
 	describe("a label text type", () => {

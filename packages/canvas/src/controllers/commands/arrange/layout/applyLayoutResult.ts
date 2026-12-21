@@ -11,12 +11,13 @@ import {
 	listEdgeAnchoredEnds,
 	isLayoutRouteWritten,
 	routingAfterReroute,
+	readTransformedFrame,
 	type ConnectorUnderLabelText,
 	calcLabelTextLayoutMargin,
 	listConnectorsUnderLabelText,
 } from "@jiscribe/doc";
-import { isFrame, isTransformedFrame } from "@jiscribe/geometry";
-import type { Frame, Point, Rect, TransformedFrame } from "@jiscribe/geometry";
+import { isFrame } from "@jiscribe/geometry";
+import type { Frame, Point, Rect } from "@jiscribe/geometry";
 import {
 	type LayoutDirection,
 	type LayoutEdgeAnchor,
@@ -64,7 +65,7 @@ const resolveAnchorShape = (
 	object: ObjectState,
 	registries: ICanvasRegistries,
 ): EdgeAnchorOutlineShape | undefined => {
-	if (!isTransformedFrame(object)) {
+	if (!isFrame(object)) {
 		return undefined;
 	}
 	return {
@@ -81,8 +82,13 @@ const resolveAnchorShape = (
  * the untransformed box, so where its outline falls along a side, or what it draws past
  * it, is no concern of it.
  */
-const isTransformed = (object: TransformedFrame): boolean =>
-	object.rotation % 360 !== 0 || object.scaleX < 0 || object.scaleY < 0;
+const isTransformed = (object: ObjectState): boolean => {
+	const frame = readTransformedFrame(object);
+	return (
+		frame !== null &&
+		(frame.rotation % 360 !== 0 || frame.scaleX < 0 || frame.scaleY < 0)
+	);
+};
 
 /**
  * The stretch of each side the layout may end an edge on (see
@@ -97,7 +103,6 @@ const readAnchorRanges = (
 	if (
 		shape === undefined ||
 		(shape.outline === undefined && shape.anchorRegion === undefined) ||
-		!isTransformedFrame(object) ||
 		isTransformed(object)
 	) {
 		return undefined;
@@ -122,7 +127,7 @@ const readVisualMargin = (
 		bounds,
 		isTextStyleState(object) ? object.text?.[BODY_TEXT_SLOT_ID] : undefined,
 		registries.objectTextStyleDefaults.get(object.type, BODY_TEXT_SLOT_ID),
-		isTransformedFrame(object) && isTransformed(object),
+		isTransformed(object),
 	);
 
 /**

@@ -5,6 +5,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
+import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import {
 	createTestPathDrawMode,
 	createTestPathPreview,
@@ -16,6 +17,7 @@ import type {
 } from "../../../../CanvasTypes";
 import { createInitialControllerState } from "../../../../reducer/createInitialControllerState";
 import { createTestRegistries } from "../../../../registries/createCanvasRegistries";
+import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
 import type { Stencil } from "../../../objects/Stencil";
 import { CanvasControlLayers } from "../CanvasControlLayers";
 
@@ -118,5 +120,103 @@ describe("CanvasControlLayers guides while a path is open", () => {
 		expect(drawn.snapX).toEqual([]);
 		expect(drawn.axisLockY).toEqual([]);
 		expect(drawn.previewCount).toBe(0);
+	});
+});
+
+describe("CanvasControlLayers rotation knob", () => {
+	/** A rect, which its type lets turn, selected alone. */
+	const selectedRect = {
+		objects: {
+			"rect-1": {
+				id: "rect-1",
+				type: "rect",
+				features: { type: "rect", geometry: "rect", transform: true },
+				cx: 50,
+				cy: 25,
+				width: 100,
+				height: 50,
+				rotation: 0,
+				scaleX: 1,
+				scaleY: 1,
+			} as unknown as ObjectState,
+		},
+		selection: selectionOf(["rect-1"]),
+	};
+
+	const hasKnob = (overrides: Partial<CanvasControllerState>): boolean => {
+		const canvasState: CanvasControllerState = {
+			...createInitialControllerState(emptyDoc, registries),
+			...selectedRect,
+			...overrides,
+		};
+		container = document.createElement("div");
+		document.body.appendChild(container);
+		root = createRoot(container);
+		const mounted = root;
+		act(() =>
+			mounted.render(
+				<svg>
+					<CanvasControlLayers
+						canvasState={canvasState}
+						draftObjects={canvasState.objects}
+					/>
+				</svg>,
+			),
+		);
+		return container.querySelector('[data-action="rotation"]') !== null;
+	};
+
+	it("is drawn for a selection its types let turn", () => {
+		expect(hasKnob({})).toBe(true);
+	});
+
+	/** A frame of a type declaring no turnAndFlip: never turned, never flipped. */
+	const unturnableFrame = {
+		...selectedRect.objects["rect-1"],
+		id: "tile-1",
+		type: "tile",
+		features: { type: "tile", geometry: "rect", transform: {} },
+		cx: 200,
+	} as unknown as ObjectState;
+
+	it("is not drawn for a frame type without turnAndFlip selected alone", () => {
+		expect(
+			hasKnob({
+				objects: { ...selectedRect.objects, "tile-1": unturnableFrame },
+				selection: selectionOf(["tile-1"]),
+			}),
+		).toBe(false);
+	});
+
+	it("is not drawn for a group holding a frame type without turnAndFlip", () => {
+		const group = {
+			...selectedRect.objects["rect-1"],
+			id: "group-1",
+			type: "group",
+			features: { type: "group", geometry: "rect", transform: true },
+			childIds: ["rect-1", "tile-1"],
+		} as unknown as ObjectState;
+
+		expect(
+			hasKnob({
+				objects: {
+					...selectedRect.objects,
+					"tile-1": unturnableFrame,
+					"group-1": group,
+				},
+				selection: selectionOf(["group-1"]),
+			}),
+		).toBe(false);
+	});
+
+	it("follows the answer a transform drag read at its start", () => {
+		const transformDrag = {
+			kind: "transform",
+			startSnapshot: { allowedSelectionTransforms: { turnAndFlip: false } },
+			snapFeedback: null,
+			axisLockFeedback: null,
+		} as unknown as CanvasDrag;
+
+		expect(hasKnob({ drag: transformDrag })).toBe(false);
 	});
 });

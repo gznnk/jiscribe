@@ -648,8 +648,8 @@ export const createCanvasToolDescriptors = (
 	const listTypesTool = defineCanvasTool(
 		"list_types",
 		[
-			"List every object type the canvas knows and what each takes: whether add_objects creates it, whether connect_many can attach to it, its text (one body, named slots, or none), how its shape is stored, and the plugin tools for it.",
-			'Only a poly type takes set_points_many. A type stored as a point is sized by its content (extraProps), and add_objects and resize_objects refuse it a width or height, except a text in textLayout "block", which takes the width it wraps in.',
+			"List every object type the canvas knows and what each takes: whether add_objects creates it, whether connect_many can attach to it, its text (one body, named slots, or none), how its shape is stored, which transform fields it carries (transform: turnAndFlip for rotation and flips, aspectLock for lockAspectRatio), and the plugin tools for it.",
+			'Only a poly type takes set_points_many. A type with transform.turnAndFlip false takes no rotation or flip: set_rotation skips it and names it in the result. A group holding a polygon, a polyline or a connector still turns (a polygon turns by its points), while set_rotation refuses a group holding a type of any other storage with turnAndFlip false. A type stored as a point is sized by its content (extraProps), and add_objects and resize_objects refuse it a width or height, except a text in textLayout "block", which takes the width it wraps in.',
 			"Plugin tools reach what the generic ops do not on that type, such as texts kept in fields of its own. The answer is the same on an empty canvas.",
 		].join(" "),
 		{},
@@ -906,6 +906,7 @@ export const createCanvasToolDescriptors = (
 			"Turn objects to an absolute angle, clockwise degrees about each one's own centre; 0 stands it upright.",
 			"A group turns what it holds about the group's centre, so the objects inside change angle too; a group holding an object of a type this build does not know fails the call.",
 			"Polygons, polylines and connectors do not turn: they are skipped, and the result names them.",
+			"A type list_types reports with transform.turnAndFlip false is skipped the same way, and a group holding one fails the call.",
 			"A shape with no height in the document stores x / y on its own top edge, so they change as it turns while its centre stays.",
 		].join(" "),
 		{

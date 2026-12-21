@@ -1,6 +1,6 @@
 import type { ExtraConnectPoint } from "@jiscribe/doc";
-import { calcEdgeAnchorPoint } from "@jiscribe/doc";
-import { isTransformedFrame } from "@jiscribe/geometry";
+import { calcEdgeAnchorPoint, readTransformedFrame } from "@jiscribe/doc";
+import { isFrame } from "@jiscribe/geometry";
 import type { Point, Rect } from "@jiscribe/geometry";
 import { memo, useMemo } from "react";
 
@@ -57,7 +57,7 @@ const resolveConnectionAnchors = (
 	zoom: number,
 	connectionAnchorsRegistry: ObjectConnectionAnchorsRegistry,
 ) =>
-	obj && isTransformedFrame(obj)
+	obj && isFrame(obj)
 		? (connectionAnchorsRegistry.resolve(obj, zoom) ?? null)
 		: null;
 
@@ -67,7 +67,7 @@ const resolveAnchorGeometry = (
 	anchorRegionRegistry: ObjectAnchorRegionRegistry,
 	extraConnectPointsRegistry: ObjectExtraConnectPointsRegistry,
 ): ResolvedAnchorGeometry => {
-	if (!obj || !isTransformedFrame(obj)) {
+	if (!obj || !isFrame(obj)) {
 		return EMPTY_ANCHOR_GEOMETRY;
 	}
 	return {
@@ -174,6 +174,17 @@ const ConnectionAnchorsLayerComponent: React.FC<
 		],
 	);
 
+	// The frames the dots are placed on, kept per object reference: the reader
+	// copies a type without turnAndFlip on every call.
+	const selectedFrame = useMemo(
+		() => (selectedObject ? readTransformedFrame(selectedObject) : null),
+		[selectedObject],
+	);
+	const targetFrame = useMemo(
+		() => (targetObject ? readTransformedFrame(targetObject) : null),
+		[targetObject],
+	);
+
 	// Apart from the geometry because they alone also follow the zoom: a type
 	// whose controls are sized in world units answers per zoom, and folding them
 	// in would re-ask every calculator above on each step of a wheel zoom.
@@ -200,12 +211,12 @@ const ConnectionAnchorsLayerComponent: React.FC<
 		selectionDragKind === null &&
 		selectedObject != null &&
 		isConnectableObject(selectedObject, registries.objectMapper) &&
-		isTransformedFrame(selectedObject);
+		selectedFrame !== null;
 
 	const showTargetAnchors =
 		targetObject != null &&
 		isConnectableObject(targetObject, registries.objectMapper) &&
-		isTransformedFrame(targetObject);
+		targetFrame !== null;
 
 	// Determine the active anchor on the hover target. An edge anchor has no dot of
 	// its own to highlight, so its landing point is resolved and drawn instead.
@@ -219,7 +230,7 @@ const ConnectionAnchorsLayerComponent: React.FC<
 			activeAnchorId = anchor.id;
 		} else if (anchor.kind === "edge" && showTargetAnchors) {
 			freeConnectPoint = calcEdgeAnchorPoint(
-				targetObject,
+				targetFrame,
 				anchor,
 				targetGeometry.outline,
 				targetGeometry.anchorRegion,
@@ -232,7 +243,7 @@ const ConnectionAnchorsLayerComponent: React.FC<
 			{showSourceAnchors && (
 				<ConnectionAnchors
 					objectId={selectedId!}
-					frame={selectedObject!}
+					frame={selectedFrame!}
 					outline={selectedGeometry.outline}
 					anchorRegion={selectedGeometry.anchorRegion}
 					extraConnectPoints={selectedGeometry.extraConnectPoints}
@@ -242,7 +253,7 @@ const ConnectionAnchorsLayerComponent: React.FC<
 			)}
 			{showTargetAnchors && (
 				<ConnectionTargetAnchors
-					frame={targetObject}
+					frame={targetFrame!}
 					outline={targetGeometry.outline}
 					anchorRegion={targetGeometry.anchorRegion}
 					extraConnectPoints={targetGeometry.extraConnectPoints}

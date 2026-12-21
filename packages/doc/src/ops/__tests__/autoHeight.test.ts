@@ -689,3 +689,76 @@ describe("a shape that states no height, turned or flipped vertically", () => {
 		},
 	);
 });
+
+describe("a shape that states no height, of a type spelling turnAndFlip in the object form", () => {
+	const splitNoteDefinition: ObjectDocDefinition = {
+		features: {
+			type: "split-note",
+			geometry: "rect",
+			text: "body",
+			transform: { turnAndFlip: true },
+			connectable: true,
+		},
+		validateDoc: () => [],
+		textRegion: calcFullBoxTextRegion,
+	};
+	const splitOps = createDocOps({
+		plugins: [
+			{ id: "split-plugin", objects: { "split-note": splitNoteDefinition } },
+		],
+	});
+	const definitions = resolveDocDefinitions({
+		plugins: [
+			{ id: "split-plugin", objects: { "split-note": splitNoteDefinition } },
+		],
+	});
+
+	const topCenterOf = (doc: CanvasDoc, id: string): Point => {
+		const frame = calcObjectTransformedFrame(
+			readObject(doc, id) as ObjectRecord,
+			definitions,
+		);
+		expect(frame).not.toBeNull();
+		return calcFrameKeyPoint(frame!, "topCenter");
+	};
+
+	it("puts its own top edge on the stored pair when turned a quarter, as `true` does", () => {
+		const { doc, id } = autoHeightDoc({ type: "split-note", rotation: 90 });
+
+		const topCenter = topCenterOf(doc, id);
+		expect(topCenter.x).toBeCloseTo(140, 2);
+		expect(topCenter.y).toBeCloseTo(20, 2);
+	});
+
+	it("keeps its own top edge when its height is fixed, turned a quarter", () => {
+		const { doc, id } = autoHeightDoc({ type: "split-note", rotation: 90 });
+		const before = topCenterOf(doc, id);
+
+		splitOps.setHeightMode(doc, [id], { mode: "fixed", height: 300 });
+
+		expect(readObject(doc, id).height).toBe(300);
+		const after = topCenterOf(doc, id);
+		expect(after.x).toBeCloseTo(before.x, 2);
+		expect(after.y).toBeCloseTo(before.y, 2);
+	});
+
+	it("is reported by the box it occupies as drawn, turned a quarter", () => {
+		const doc = emptyDoc();
+		doc.root.push({
+			id: "note",
+			type: "split-note",
+			x: 0,
+			y: 0,
+			width: 160,
+			height: 60,
+			rotation: 90,
+		} as unknown as ObjectDoc);
+
+		expect(splitOps.getObjectBounds(doc, "note")).toEqual({
+			x: 50,
+			y: -50,
+			width: 60,
+			height: 160,
+		});
+	});
+});
