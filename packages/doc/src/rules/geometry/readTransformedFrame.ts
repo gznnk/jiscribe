@@ -33,7 +33,7 @@ export const IDENTITY_TRANSFORM: Readonly<Transform> = Object.freeze({
  *   `{ rotation, scaleX, scaleY }`, each field present taken as it stands and
  *   rotation 0 / scale 1 for each one missing — the only case that allocates
  */
-export const readFrameTransform = (value: object): Readonly<Transform> => {
+export const readTurnAndFlip = (value: object): Readonly<Transform> => {
 	const { features } = value as { features?: unknown };
 	if (
 		isObject(features) &&
@@ -61,7 +61,7 @@ export const readFrameTransform = (value: object): Readonly<Transform> => {
  * what a geometry calculation taking a TransformedFrame is handed. A frame of a
  * type without `turnAndFlip` reads as unturned, so it is resized, snapped,
  * anchored and outlined like an unturned one of a type that turns. The
- * transform is read by readFrameTransform.
+ * transform is read by readTurnAndFlip.
  *
  * Use the result for geometry only: where the value goes on being used as the
  * object (a registry callback, an identity-keyed cache, the base of a state
@@ -88,7 +88,7 @@ export const readTransformedFrame = <T extends object>(
 		return null;
 	}
 	const fields = value as Frame & Partial<Transform>;
-	const transform = readFrameTransform(value);
+	const transform = readTurnAndFlip(value);
 	if (
 		transform === fields ||
 		(transform === IDENTITY_TRANSFORM &&

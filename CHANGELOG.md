@@ -35,7 +35,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   carry, `isUnturnableFrame` tells a type a selection or a group holding it may
   not be turned for, and `readTransformedFrame` reads a value as the turned
   frame a geometry calculation takes — unturned for a type without
-  `turnAndFlip`, whatever stray fields it holds. `readFrameTransform` reads
+  `turnAndFlip`, whatever stray fields it holds. `readTurnAndFlip` reads
   only the rotation and flips, by the same rule, without building the frame.
   `docOps.listTypes` gives every type's `transform` flags.
 - **A coordinate or size past 1,000,000 px either way is held off.**

@@ -53,7 +53,7 @@ export type { TransformFeatures } from "./model/objects/types/TransformFeatures"
 // A value that may be a frame (a canvas state, a connector end's owner), read as the
 // TransformedFrame geometry is computed with: unturned for a type without turnAndFlip.
 export {
-	readFrameTransform,
+	readTurnAndFlip,
 	readTransformedFrame,
 } from "./rules/geometry/readTransformedFrame";
 export {

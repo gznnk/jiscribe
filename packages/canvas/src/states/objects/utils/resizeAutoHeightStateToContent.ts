@@ -9,7 +9,7 @@ import {
 	calcFullBoxTextRegion,
 	calcOneLineAutoHeight,
 	isOwnTopEdgeMovedOffBoxTop,
-	readFrameTransform,
+	readTurnAndFlip,
 	resolveTextSlotStyle,
 } from "@jiscribe/doc";
 import type { Frame } from "@jiscribe/geometry";
@@ -97,13 +97,13 @@ export const resizeAutoHeightStateToContent = (
  * the rounded pair the way its `toState` seeds it, so repeated measurements land
  * on the same centre instead of drifting a float epsilon each time the text
  * changes, and a save and reload lands on this very frame. A type without
- * `turnAndFlip` is read unturned (readFrameTransform).
+ * `turnAndFlip` is read unturned (readTurnAndFlip).
  */
 const resizeKeepingTop = (
 	state: ObjectState & Frame,
 	height: number,
 ): ObjectState => {
-	const transform = readFrameTransform(state);
+	const transform = readTurnAndFlip(state);
 	// Unturned and not flipped vertically the key point is the box's top, which
 	// is kept without trigonometry so such a shape's numbers stay exact.
 	if (!isOwnTopEdgeMovedOffBoxTop(transform)) {

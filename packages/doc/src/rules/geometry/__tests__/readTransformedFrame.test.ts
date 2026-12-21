@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ObjectFeatures } from "../../../model/objects/types/ObjectFeatures";
 import {
 	IDENTITY_TRANSFORM,
-	readFrameTransform,
+	readTurnAndFlip,
 	readTransformedFrame,
 } from "../readTransformedFrame";
 
@@ -98,7 +98,7 @@ describe("readTransformedFrame", () => {
 	});
 });
 
-describe("readFrameTransform", () => {
+describe("readTurnAndFlip", () => {
 	it("hands back a turned type's value itself when it carries all three fields", () => {
 		const state = {
 			...frame,
@@ -108,7 +108,7 @@ describe("readFrameTransform", () => {
 			features: features(true),
 		};
 
-		expect(readFrameTransform(state)).toBe(state);
+		expect(readTurnAndFlip(state)).toBe(state);
 	});
 
 	it("reads a type without turnAndFlip as the shared identity, stray fields ignored", () => {
@@ -120,25 +120,25 @@ describe("readFrameTransform", () => {
 			features: features({ aspectLock: true }),
 		};
 
-		expect(readFrameTransform(state)).toBe(IDENTITY_TRANSFORM);
+		expect(readTurnAndFlip(state)).toBe(IDENTITY_TRANSFORM);
 	});
 
 	it("reads a value without features by the fields it carries", () => {
 		const bare = { ...frame, rotation: 45, scaleX: -1, scaleY: 1 };
 
-		expect(readFrameTransform(bare)).toBe(bare);
+		expect(readTurnAndFlip(bare)).toBe(bare);
 	});
 
 	it("reads a value carrying none of the three fields as the shared identity", () => {
-		expect(readFrameTransform({ ...frame })).toBe(IDENTITY_TRANSFORM);
-		expect(readFrameTransform({ ...frame, features: features(true) })).toBe(
+		expect(readTurnAndFlip({ ...frame })).toBe(IDENTITY_TRANSFORM);
+		expect(readTurnAndFlip({ ...frame, features: features(true) })).toBe(
 			IDENTITY_TRANSFORM,
 		);
 	});
 
 	it("fills in what a value leaves out of the three, at rotation 0 / scale 1", () => {
 		expect(
-			readFrameTransform({ ...frame, scaleX: -1, features: features(true) }),
+			readTurnAndFlip({ ...frame, scaleX: -1, features: features(true) }),
 		).toEqual({ rotation: 0, scaleX: -1, scaleY: 1 });
 	});
 });
