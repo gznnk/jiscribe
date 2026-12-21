@@ -5,7 +5,6 @@ import {
 	degreesToRadians,
 } from "@jiscribe/geometry";
 import type { Point } from "@jiscribe/geometry";
-import { memo } from "react";
 
 import { formatTableTrackLabel } from "./formatTableTrackLabel";
 import { GRIP_OFFSET } from "./tableGripMetrics";
@@ -41,7 +40,7 @@ type TableTrackGripsProps = {
  * The outward offset is taken in the table's local coordinates before the
  * transform, which puts the grips outside a rotated or flipped table too.
  */
-const TableTrackGripsComponent: React.FC<TableTrackGripsProps> = ({
+export const TableTrackGrips: React.FC<TableTrackGripsProps> = ({
 	object,
 	action,
 	selectedPart,
@@ -108,5 +107,3 @@ const TableTrackGripsComponent: React.FC<TableTrackGripsProps> = ({
 		</>
 	);
 };
-
-export const TableTrackGrips = memo(TableTrackGripsComponent);
