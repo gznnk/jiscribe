@@ -492,6 +492,88 @@ describe("CanvasToolDescriptor.toOp", () => {
 		).toEqual({ kind: "setMeta", id: "rect-1", description: null });
 	});
 
+	it("carries the canvas a document-wide tool names, so the call reaches that canvas's document", () => {
+		const descriptors = createCanvasToolDescriptors(capabilities);
+
+		expect(
+			findDescriptor(descriptors, "set_background").toOp({
+				color: "#eee",
+				canvasId: "canvas-1",
+			}),
+		).toEqual({ kind: "setBackground", color: "#eee", canvasId: "canvas-1" });
+		expect(
+			findDescriptor(descriptors, "set_document_view").toOp({
+				padding: 24,
+				canvasId: "canvas-1",
+			}),
+		).toEqual({ kind: "setDocumentView", padding: 24, canvasId: "canvas-1" });
+		expect(
+			findDescriptor(descriptors, "set_meta").toOp({
+				name: "Inner",
+				canvasId: "canvas-1",
+			}),
+		).toEqual({ kind: "setMeta", name: "Inner", canvasId: "canvas-1" });
+		expect(
+			findDescriptor(descriptors, "get_combined_bounds").toOp({
+				canvasId: "canvas-1",
+			}),
+		).toEqual({ kind: "getCombinedBounds", canvasId: "canvas-1" });
+		expect(
+			findDescriptor(descriptors, "layout_objects").toOp({
+				canvasId: "canvas-1",
+			}),
+		).toEqual({ kind: "layoutObjects", canvasId: "canvas-1" });
+		expect(
+			findDescriptor(descriptors, "route_connectors").toOp({
+				canvasId: "canvas-1",
+			}),
+		).toEqual({ kind: "routeConnectors", canvasId: "canvas-1" });
+		expect(
+			findDescriptor(descriptors, "connect_many").toOp({
+				entries: [{ sourceId: "rect-2", targetId: "rect-3" }],
+				canvasId: "canvas-1",
+			}),
+		).toEqual({
+			kind: "connectMany",
+			entries: [{ sourceId: "rect-2", targetId: "rect-3" }],
+			canvasId: "canvas-1",
+		});
+		expect(
+			findDescriptor(descriptors, "find_objects").toOp({
+				inCanvas: "canvas-1",
+			}),
+		).toEqual({ kind: "findObjects", inCanvas: "canvas-1" });
+	});
+
+	it("carries the canvas add_objects adds inside, and a canvas's own doc", () => {
+		const nestedDoc = { version: 1, root: [] };
+
+		expect(
+			findDescriptor(
+				createCanvasToolDescriptors(capabilities),
+				"add_objects",
+			).toOp({
+				objects: [
+					{
+						type: "canvas",
+						x: 0,
+						y: 0,
+						width: 320,
+						height: 200,
+						doc: nestedDoc,
+					},
+				],
+				parentCanvasId: "canvas-1",
+			}),
+		).toEqual({
+			kind: "addObjects",
+			objects: [
+				{ type: "canvas", x: 0, y: 0, width: 320, height: 200, doc: nestedDoc },
+			],
+			parentCanvasId: "canvas-1",
+		});
+	});
+
 	it("builds the argument-less operations from their kind alone", () => {
 		const descriptors = createCanvasToolDescriptors(capabilities);
 

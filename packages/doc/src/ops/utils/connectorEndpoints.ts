@@ -49,8 +49,8 @@ export type AnchorHandleId =
  * Check an endpoint candidate and return its id.
  *
  * @param locatedObjects - What locateObjects found for the doc, `id` among the ids it
- *   looked for; group children count as well, since ids are unique across the whole root
- *   tree (#115)
+ *   looked for; group children count as well, since ids are unique across the whole file
+ *   (#115)
  * @param id - Candidate endpoint's id
  * @param definitions - Type table whose `features.connectable` decides what is legal
  * @returns `id` unchanged, so the check reads as a step in building the endpoint

@@ -139,6 +139,31 @@ describe("diagnoseImageSources", () => {
 		]);
 	});
 
+	it("reports an image inside a canvas object, with the canvas holding it", async () => {
+		const doc = {
+			version: 1,
+			root: [
+				{
+					id: "canvas-1",
+					type: "canvas",
+					x: 0,
+					y: 0,
+					width: 400,
+					height: 300,
+					doc: docOfImages("images/missing.png"),
+				},
+			],
+		} as unknown as CanvasDoc;
+
+		expect(await diagnoseImageSources(doc, canvasFilePath)).toEqual([
+			expect.objectContaining({
+				severity: "error",
+				objectId: "image0",
+				canvasId: "canvas-1",
+			}),
+		]);
+	});
+
 	it.each([
 		["a JPEG", "images/photo.jpg"],
 		["a GIF87a", "images/old.gif"],

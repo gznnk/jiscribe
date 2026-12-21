@@ -16,7 +16,11 @@ import {
 	TextKeptInOwnFieldsError,
 } from "@jiscribe/doc";
 
-import { MAX_DESCRIBE_CHARS, MAX_SUMMARY_CHARS } from "../canvasOps";
+import {
+	MAX_DESCRIBE_CHARS,
+	MAX_SUMMARY_CHARS,
+	NESTED_CANVAS_COORDINATES_NOTE,
+} from "../canvasOps";
 import type {
 	AiCanvasOpOutcome,
 	AiDocOp,
@@ -166,6 +170,26 @@ const zOrderPlaceNote = (index: number, total: number): string => {
 };
 
 /**
+ * The note a summary list carries when some of it sits inside a canvas object;
+ * empty otherwise. Their bounds read as the outer canvas's would put them in the
+ * wrong place
+ */
+const nestedCanvasNote = (summaries: readonly ObjectSummary[]): string =>
+	summaries.some((summary) => summary.canvasId !== undefined)
+		? `, and each canvas object by the objects inside it (their canvasId; ${NESTED_CANVAS_COORDINATES_NOTE})`
+		: "";
+
+/** The document an op on a document's own properties wrote, as a result names it */
+const describeDocument = (canvasId: string | undefined): string =>
+	canvasId === undefined
+		? "the document"
+		: `the document of canvas "${canvasId}"`;
+
+/** The note a measurement of a nested canvas's whole drawing carries; empty for the outer canvas */
+const nestedCoordinatesNote = (canvasId: string | undefined): string =>
+	canvasId === undefined ? "" : `, in that canvas's own coordinates`;
+
+/**
  * Applies an operation that only reads the document, and builds the result text
  * to hand back to the AI. Zero results, no match and null are not failures, so
  * they come back as a sentence that says so (docOps throws only when an id is
@@ -185,14 +209,14 @@ const applyDocRead = (
 			const summaries = docOps.listObjects(doc);
 			return summaries.length === 0
 				? "the canvas is empty: it holds no objects at all"
-				: `${summaries.length} object(s), in drawing order (back to front), each group followed by what it holds${unknownTypeNote(summaries)}:\n${describeSummaries(summaries)}`;
+				: `${summaries.length} object(s), in drawing order (back to front), each group followed by what it holds${nestedCanvasNote(summaries)}${unknownTypeNote(summaries)}:\n${describeSummaries(summaries)}`;
 		}
 		case "findObjects": {
 			const { kind: _kind, ...filter } = op;
 			const summaries = docOps.findObjects(doc, filter);
 			return summaries.length === 0
 				? `no object matches: the canvas holds ${docOps.listObjects(doc).length} object(s), and every condition you gave has to hold at once, so drop one of them or widen it`
-				: `${summaries.length} match(es), in drawing order (back to front)${unknownTypeNote(summaries)}:\n${describeSummaries(summaries)}`;
+				: `${summaries.length} match(es), in drawing order (back to front)${nestedCanvasNote(summaries)}${unknownTypeNote(summaries)}:\n${describeSummaries(summaries)}`;
 		}
 		case "getObject":
 			return `"${op.id}" in full:\n${JSON.stringify(docOps.getObject(doc, op.id))}`;
@@ -203,14 +227,18 @@ const applyDocRead = (
 				: `"${op.id}" occupies ${describeRectEdges(bounds)}`;
 		}
 		case "getCombinedBounds": {
-			const bounds = docOps.getCombinedBounds(doc, op.ids);
+			const bounds = docOps.getCombinedBounds(doc, op.ids, op.canvasId);
+			const wholeDrawing =
+				op.canvasId === undefined
+					? "the whole drawing"
+					: `the whole drawing inside canvas "${op.canvasId}"`;
 			if (bounds === null) {
 				return op.ids === undefined
-					? "the canvas is empty, so there is nothing to measure"
+					? `${wholeDrawing} is empty, so there is nothing to measure`
 					: `nothing among ${quoteIds(op.ids)} has a box to measure: they are connectors or types this canvas cannot measure`;
 			}
 			return op.ids === undefined
-				? `the whole drawing occupies ${describeRectEdges(bounds)}`
+				? `${wholeDrawing} occupies ${describeRectEdges(bounds)}${nestedCoordinatesNote(op.canvasId)}`
 				: `${quoteIds(op.ids)} together occupy ${describeRectEdges(bounds)}`;
 		}
 		case "getText": {
@@ -261,6 +289,43 @@ const applyDocRead = (
 	}
 };
 
+/**
+ * The canvas object add_objects adds into: the one it names, or the one holding
+ * the group it names. Undefined adds to the outer canvas.
+ *
+ * @throws {@link DocOperationError} when it names a canvas and a group held
+ *   elsewhere
+ */
+const resolveAddCanvasId = (
+	op: Extract<AiDocOp, { kind: "addObjects" }>,
+	draftDoc: CanvasDoc,
+	docOps: DocOps,
+): string | undefined => {
+	if (op.parentGroupId === undefined) {
+		return op.parentCanvasId;
+	}
+	const groupSummary = docOps
+		.listObjects(draftDoc)
+		.find((summary) => summary.id === op.parentGroupId);
+	// A group no document holds is left for addObjectsToGroup to name
+	if (groupSummary === undefined) {
+		return op.parentCanvasId;
+	}
+	if (
+		op.parentCanvasId !== undefined &&
+		groupSummary.canvasId !== op.parentCanvasId
+	) {
+		const groupPlace =
+			groupSummary.canvasId === undefined
+				? "on the outer canvas"
+				: `inside canvas "${groupSummary.canvasId}"`;
+		throw new DocOperationError(
+			`parentGroupId "${op.parentGroupId}" sits ${groupPlace}, not inside canvas "${op.parentCanvasId}": give a group inside that canvas, or only one of the two`,
+		);
+	}
+	return groupSummary.canvasId;
+};
+
 /** The result of an operation that created objects */
 type DocCreateResult = { text: string; createdIds: string[] };
 
@@ -284,31 +349,36 @@ const applyDocCreate = (
 					"groupNewObjects and parentGroupId ask for two different homes; give only one",
 				);
 			}
-			const addedIds = docOps.addObjects(draftDoc, op.objects);
+			const canvasId = resolveAddCanvasId(op, draftDoc, docOps);
+			const addedIds = docOps.addObjects(draftDoc, op.objects, canvasId);
 			const added = op.objects
 				.map((newObject, index) => `${newObject.type} "${addedIds[index]}"`)
 				.join(", ");
+			const canvasNote =
+				canvasId === undefined
+					? ""
+					: ` in canvas "${canvasId}" (in its own coordinates)`;
 			if (op.parentGroupId !== undefined) {
 				docOps.addObjectsToGroup(draftDoc, op.parentGroupId, addedIds);
 				return {
-					text: `added ${addedIds.length} objects inside "${op.parentGroupId}": ${added}`,
+					text: `added ${addedIds.length} objects inside "${op.parentGroupId}"${canvasNote}: ${added}`,
 					createdIds: addedIds,
 				};
 			}
 			if (op.groupNewObjects === true) {
 				const { groupId } = docOps.groupObjects(draftDoc, addedIds);
 				return {
-					text: `added ${addedIds.length} objects as group "${groupId}": ${added}`,
+					text: `added ${addedIds.length} objects as group "${groupId}"${canvasNote}: ${added}`,
 					createdIds: [...addedIds, groupId],
 				};
 			}
 			return {
-				text: `added ${addedIds.length} objects: ${added}`,
+				text: `added ${addedIds.length} objects${canvasNote}: ${added}`,
 				createdIds: addedIds,
 			};
 		}
 		case "connectMany": {
-			const newIds = docOps.connectMany(draftDoc, op.entries);
+			const newIds = docOps.connectMany(draftDoc, op.entries, op.canvasId);
 			const drawn = op.entries
 				.map((entry, index) => {
 					const source = endpointLabel(entry.sourceId, entry.sourcePoint);
@@ -425,24 +495,35 @@ const applyDocChange = (
 			return `restacked ${quoteIds(op.ids)} ${PLACEMENT_PHRASES[op.placement]}`;
 		}
 		case "setBackground": {
-			docOps.setBackground(draftDoc, op.color);
+			docOps.setBackground(draftDoc, op.color, op.canvasId);
+			const surface =
+				op.canvasId === undefined
+					? "the canvas background"
+					: `the background of canvas "${op.canvasId}"`;
 			// "painted it white" and "handed it back to the theme" are different
 			// things, so the sentence returned tells them apart
 			return op.color === null
-				? "cleared the canvas background, so the surface follows the viewer's theme again"
-				: `painted the canvas background ${op.color}`;
+				? `cleared ${surface}, so the surface follows the viewer's theme again`
+				: `painted ${surface} ${op.color}`;
 		}
 		case "setDocumentView": {
-			const declaration = docOps.setView(draftDoc, {
-				...(op.padding === undefined ? {} : { padding: op.padding }),
-				...(op.open === undefined ? {} : { open: op.open }),
-				...(op.scroll === undefined ? {} : { scroll: op.scroll }),
-			});
+			const declaration = docOps.setView(
+				draftDoc,
+				{
+					...(op.padding === undefined ? {} : { padding: op.padding }),
+					...(op.open === undefined ? {} : { open: op.open }),
+					...(op.scroll === undefined ? {} : { scroll: op.scroll }),
+				},
+				op.canvasId,
+			);
+			const subject = describeDocument(op.canvasId);
 			// Reads back the declaration as written rather than what was asked for,
 			// because some requests do not become a declaration at all, such as
 			// padding that is 0 on every side
 			if (declaration === null) {
-				return "the document now declares nothing about how it is presented, so each host frames it its own way";
+				return op.canvasId === undefined
+					? "the document now declares nothing about how it is presented, so each host frames it its own way"
+					: `${subject} now declares no padding, so its frame shows its content edge to edge`;
 			}
 			const parts = [
 				declaration.padding === undefined
@@ -455,18 +536,24 @@ const applyDocChange = (
 					? null
 					: `scrolling "${declaration.scroll}"`,
 			].filter((part) => part !== null);
-			return `the document now declares ${parts.join(", ")}`;
+			return `${subject} now declares ${parts.join(", ")}`;
 		}
 		case "setMeta": {
-			const meta = docOps.setMeta(draftDoc, {
-				...(op.id === undefined ? {} : { id: op.id }),
-				...(op.name === undefined ? {} : { name: op.name }),
-				...(op.description === undefined
-					? {}
-					: { description: op.description }),
-			});
+			const meta = docOps.setMeta(
+				draftDoc,
+				{
+					...(op.id === undefined ? {} : { id: op.id }),
+					...(op.name === undefined ? {} : { name: op.name }),
+					...(op.description === undefined
+						? {}
+						: { description: op.description }),
+				},
+				op.canvasId,
+			);
 			const owner =
-				op.id === undefined ? "the document" : JSON.stringify(op.id);
+				op.id === undefined
+					? describeDocument(op.canvasId)
+					: JSON.stringify(op.id);
 			if (meta === null) {
 				return `${owner} now carries no name or description`;
 			}
@@ -534,9 +621,9 @@ const applyDocChange = (
 			return `distributed ${quoteIds(op.ids)} ${op.axis}ly`;
 		}
 		case "layoutObjects": {
-			const { kind: _kind, ids, ...params } = op;
+			const { kind: _kind, ids, canvasId, ...params } = op;
 			const { nodeIds, connectorIds, restackedConnectorIds } =
-				docOps.layoutObjects(draftDoc, ids, params);
+				docOps.layoutObjects(draftDoc, ids, params, canvasId);
 			const laidOut =
 				connectorIds.length === 0
 					? `laid out ${quoteIds(nodeIds)} (no connectors between them)`
@@ -547,7 +634,7 @@ const applyDocChange = (
 		}
 		case "routeConnectors": {
 			const { connectorIds, keptConnectorIdsByReason, restackedConnectorIds } =
-				docOps.routeConnectors(draftDoc, op.ids);
+				docOps.routeConnectors(draftDoc, op.ids, op.canvasId);
 			const routed =
 				connectorIds.length === 0
 					? "redrew no connector"

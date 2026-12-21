@@ -1,5 +1,6 @@
 import { isRect, type Rect } from "@jiscribe/geometry";
 
+import { resolveOpDocument } from "./utils/documentScope";
 import {
 	requireGroup,
 	requireObject,
@@ -14,6 +15,8 @@ import { type DocDefinitions } from "../plugin/DocDefinitions";
 import { getObjectOccupiedBounds } from "../rules/geometry/objectOccupiedBounds";
 import { roundDocRect } from "../rules/rounding/roundDocNumbers";
 import { readChildren } from "../rules/tree/readChildren";
+import { readFileDocuments } from "../rules/tree/readFileDocuments";
+import { readNestedDoc } from "../rules/tree/readNestedDoc";
 
 /**
  * Read one object as it sits in the document.
@@ -45,14 +48,21 @@ export type ObjectSummary = {
 	type: string;
 	/**
 	 * The box it occupies as drawn, as `getObjectBounds` reports it (rotation included,
-	 * rounded alike), or null for a type that cannot be measured.
+	 * rounded alike), or null for a type that cannot be measured. In the coordinates of
+	 * the document holding it: a nested canvas's own for an object with `canvasId`.
 	 */
 	bounds: Rect | null;
 	/**
 	 * The object holding it directly — a group, or another type holding children
-	 * (ObjectFeatures.children) — or null when it sits at the root.
+	 * (ObjectFeatures.children) — or null when it sits at the root of its document,
+	 * a nested canvas's included (`canvasId` says which).
 	 */
 	parentId: string | null;
+	/**
+	 * The canvas whose nested document holds it; absent for an object of the file's
+	 * own document, the canvas object itself included.
+	 */
+	canvasId?: string;
 	/** Its text as plain characters, or null for a type that holds none. */
 	text: string | null;
 	/**
@@ -83,60 +93,88 @@ const roundReportedBounds = (bounds: Rect | null): Rect | null =>
 const summarizeObject = (
 	object: ObjectRecord,
 	parentId: string | null,
+	canvasId: string | undefined,
 	definitions: DocDefinitions,
-): ObjectSummary =>
-	definitions.has(object.type)
+): ObjectSummary => {
+	const placement = {
+		parentId,
+		...(canvasId === undefined ? {} : { canvasId }),
+	};
+	return definitions.has(object.type)
 		? {
 				id: object.id,
 				type: object.type,
 				bounds: roundReportedBounds(
 					getObjectOccupiedBounds(object, definitions),
 				),
-				parentId,
+				...placement,
 				text: readObjectText(object, definitions),
 			}
 		: {
 				id: object.id,
 				type: object.type,
 				bounds: roundReportedBounds(readOpaqueObjectBounds(object)),
-				parentId,
+				...placement,
 				text: null,
 				unknownType: true,
 			};
+};
 
-/** One summary per object, each followed straight away by what it holds. */
+/**
+ * One summary per object, each followed straight away by what it holds: its
+ * children, then the objects of the nested document a canvas holds.
+ *
+ * @param canvasId - The canvas holding the document `siblings` belong to;
+ *   undefined for the file's own
+ */
 const summarizeObjects = (
 	siblings: readonly ObjectRecord[],
 	parentId: string | null,
+	canvasId: string | undefined,
 	definitions: DocDefinitions,
 ): ObjectSummary[] =>
-	siblings.flatMap((object) => [
-		summarizeObject(object, parentId, definitions),
-		...summarizeObjects(
-			readChildren(object, definitions),
-			object.id,
-			definitions,
-		),
-	]);
+	siblings.flatMap((object) => {
+		const nestedDoc = readNestedDoc(object, definitions);
+		return [
+			summarizeObject(object, parentId, canvasId, definitions),
+			...summarizeObjects(
+				readChildren(object, definitions),
+				object.id,
+				canvasId,
+				definitions,
+			),
+			...(nestedDoc === null
+				? []
+				: summarizeObjects(
+						nestedDoc.root as ObjectRecord[],
+						null,
+						object.id,
+						definitions,
+					)),
+		];
+	});
 
 /**
- * Summarize every object in the document — what a caller reads instead of the whole doc
+ * Summarize every object in the file — what a caller reads instead of the whole doc
  * to find out what is on the canvas and where.
  *
  * The list is flat: an object's children follow the object itself rather than nesting
- * inside it, and `parentId` is what the nesting is read back from. Nothing is truncated,
- * a summary being smaller than the doc it stands for by an order of magnitude.
+ * inside it, and `parentId` is what the nesting is read back from. The objects of a
+ * nested canvas's document follow the canvas the same way, each carrying its
+ * `canvasId`. Nothing is truncated, a summary being smaller than the doc it stands for
+ * by an order of magnitude.
  *
- * @param doc - Searched but not modified
+ * @param doc - The file's own document; searched but not modified, the nested
+ *   documents its canvases hold included
  * @param definitions - Type table `features.geometry`, `features.transform` and `features.text` are read from
  * @returns One summary per object, in drawing order: `doc.root` back to front, with each
- *   object's children between it and its next sibling
+ *   object's children, and a canvas's nested objects, between it and its next sibling
  */
 export const listObjects = (
 	doc: CanvasDoc,
 	definitions: DocDefinitions,
 ): ObjectSummary[] =>
-	summarizeObjects(doc.root as ObjectRecord[], null, definitions);
+	summarizeObjects(doc.root as ObjectRecord[], null, undefined, definitions);
 
 /** Which objects {@link findObjects} keeps. Conditions are ANDed; an empty filter keeps everything. */
 export type ObjectFilter = {
@@ -144,10 +182,16 @@ export type ObjectFilter = {
 	type?: string | readonly string[];
 	/** Keep objects whose text contains this, matched case-insensitively. */
 	text?: string;
-	/** Keep objects whose reported box (`ObjectSummary.bounds`) sits entirely inside this rect. */
+	/**
+	 * Keep objects whose reported box (`ObjectSummary.bounds`) sits entirely inside this
+	 * rect, taken in the coordinates of one document: the one `inCanvas` names, or the
+	 * file's own without it.
+	 */
 	within?: Rect;
 	/** Keep only the direct children of this group. */
 	inGroup?: string;
+	/** Keep only the objects of the nested document this canvas holds, at any depth. */
+	inCanvas?: string;
 };
 
 /** Whether `inner` lies wholly within `outer`, edges touching included. */
@@ -180,6 +224,14 @@ const matchesFilter = (
 	) {
 		return false;
 	}
+	// A rect is read in one document's coordinates, so `within` keeps to the file's
+	// own document unless `inCanvas` names another.
+	if (
+		(filter.inCanvas !== undefined || filter.within !== undefined) &&
+		summary.canvasId !== filter.inCanvas
+	) {
+		return false;
+	}
 	return filter.inGroup === undefined || summary.parentId === filter.inGroup;
 };
 
@@ -195,24 +247,35 @@ const matchesFilter = (
  * @param filter - The conditions to meet. `within` keeps only what sits **entirely** inside
  *   the rect, edges touching included — it is containment and not intersection, so a shape
  *   straddling the edge is left out. It tests the box the summary reports, which for a
- *   turned object is the one around its turned frame. `text` is matched as a substring, case-insensitively,
- *   against the same characters `getText` returns. `inGroup` keeps the group's direct
- *   children only, its grandchildren being children of the group between
+ *   turned object is the one around its turned frame, in the coordinates of the file's own
+ *   document, or of the nested one `inCanvas` names; it keeps to that document. `text` is
+ *   matched as a substring, case-insensitively, against the same characters `getText`
+ *   returns. `inGroup` keeps the group's direct children only, its grandchildren being
+ *   children of the group between. `inCanvas` keeps the objects of that canvas's nested
+ *   document, at any depth
  * @param definitions - Type table `features.geometry`, `features.transform` and `features.text` are read from
  * @returns The matching summaries, in the drawing order {@link listObjects} lists them in;
  *   empty when nothing matches
- * @throws {@link DocOperationError} when `inGroup` names an id the document does not hold,
- *   or one that is not a group
+ * @throws {@link DocOperationError} when `inGroup` names an id the file does not hold,
+ *   or one that is not a group, or `inCanvas` one that is not a canvas
  */
 export const findObjects = (
 	doc: CanvasDoc,
 	filter: ObjectFilter,
 	definitions: DocDefinitions,
 ): ObjectSummary[] => {
+	// Rejected here rather than yielding nothing: an id that names no group or canvas
+	// would read back as an empty one, which hides the caller's mistake instead of
+	// naming it.
+	if (filter.inCanvas !== undefined) {
+		resolveOpDocument(doc, [], filter.inCanvas, definitions);
+	}
 	if (filter.inGroup !== undefined) {
-		// Rejected here rather than yielding nothing: an id that names no group would read
-		// back as an empty group, which hides the caller's mistake instead of naming it.
-		requireGroup(doc, filter.inGroup, definitions);
+		requireGroup(
+			resolveOpDocument(doc, [filter.inGroup], undefined, definitions).doc,
+			filter.inGroup,
+			definitions,
+		);
 	}
 	const types =
 		filter.type === undefined
@@ -233,27 +296,31 @@ export const findObjects = (
  * untouched: whether one is a legal document-relative path is for whoever
  * resolves it to say (`splitDocRelativePath`).
  *
- * @param doc - Read but not modified; objects are visited in drawing order, descending into the children of the objects holding them
+ * @param doc - The file's own document; read but not modified. Each document of the file
+ *   (readFileDocuments) is visited in turn, its objects in drawing order, descending into
+ *   the children of the objects holding them
  * @param definitions - Type table deciding which objects' children the walk descends into:
  *   an image inside an object whose type it does not declare as holding them is not listed
- * @returns Each distinct `src` once, in first-seen order; `[]` for a document that draws no image
+ * @returns Each distinct `src` once, in first-seen order; `[]` for a file that draws no image
  */
 export const collectDocImageSources = (
 	doc: CanvasDoc,
 	definitions: DocDefinitions,
 ): string[] => {
 	const sources = new Set<string>();
-	visitObjects(
-		doc.root,
-		(object) => {
-			if (
-				object.type === ImageFeatures.type &&
-				typeof object.src === "string"
-			) {
-				sources.add(object.src);
-			}
-		},
-		definitions,
-	);
+	for (const fileDocument of readFileDocuments(doc, definitions)) {
+		visitObjects(
+			fileDocument.doc.root,
+			(object) => {
+				if (
+					object.type === ImageFeatures.type &&
+					typeof object.src === "string"
+				) {
+					sources.add(object.src);
+				}
+			},
+			definitions,
+		);
+	}
 	return [...sources];
 };

@@ -33,7 +33,42 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `checkNestedDoc` (`DocDataParseResult`), `holdsNestedDoc`, and the
   `NestedCanvasDoc` model with its defaults. The JSON schema describes the
   nested document as `NestedDocument`, whose `root` and groups admit no
-  `canvas`. The canvas draws the frame as an outline only for now.
+  `canvas`.
+- **The canvas draws a `canvas` object's document inside its frame
+  (`@jiscribe/canvas`).** The nested document is scaled down to fit the frame,
+  never up, centered and clipped to it, over its own `background` (the page's
+  color shows through where it has none). A text too small to read at the
+  fitted size is left undrawn as elsewhere, and a label knocks out the nested
+  surface. A thin outline marks the frame on screen and is left out of an
+  export. The frame is picked, moved, resized freely, deleted, ordered, grouped
+  and connected to like a shape, and offers no rotation knob, no flip and no
+  text; double-clicking it does nothing yet, and the property panel shows its
+  position and size only. Paste, Duplicate and an Alt-drag give the copied
+  document fresh ids throughout; a pasted nested document is checked in full
+  against the canvas's shape set and the paste refused if it fails. The fonts
+  and images the nested document draws are loaded with the page's own.
+- **The document ops and the AI tools reach inside a `canvas` object
+  (`@jiscribe/doc`, `@jiscribe/ai-tools`, `@jiscribe/doc-tools`).** An op
+  naming ids works on the document holding them, in that document's
+  coordinates; ids from two documents at once are refused, naming where each
+  sits. New ids are unique across the whole file. `DocOps` methods that add,
+  connect, route, lay out, measure the whole drawing or set a document's
+  background, view or meta take an optional trailing `canvasId` (a nested
+  document's view takes a padding only), and `addObject` takes a `doc` for a
+  `canvas`, checked as the parser checks one. `replaceObject` checks a
+  canvas's replacement `doc` the same way, and `setExtraProps` refuses `doc`.
+  `listObjects` and `findObjects` walk the whole file, a nested object's
+  summary carrying `canvasId` straight after its canvas, and
+  `ObjectFilter.inCanvas` keeps one document's objects.
+  The tools follow: `add_objects` takes `parentCanvasId`, `find_objects`
+  `inCanvas`, and `get_combined_bounds`, `connect_many`, `set_background`,
+  `set_document_view`, `set_meta`, `layout_objects` and `route_connectors`
+  `canvasId`. Screen tools given an object inside a canvas refuse it, as the
+  canvas on screen reaches only the outer canvas for now
+  (`findNestedCanvasRefusal`; `applyHandleOp` and `captureCanvasImage` take the
+  drawn document). `diagnoseDoc`, `diagnoseImageSources` and the write-back's
+  coordinate bound check every document of the file, a finding inside a canvas
+  carrying `canvasId` (`Diagnostic.canvasId`).
 - **`ObjectFeatures.transform` takes an object form, one flag per part
   (`@jiscribe/doc`).** `{ turnAndFlip?: boolean; aspectLock?: boolean }`:
   `turnAndFlip` gives the type's doc `rotation` / `flipX` / `flipY` and its

@@ -8,7 +8,7 @@ import { isInsideRoot } from "./isInsideRoot";
 import { isErrnoWithCode } from "./nodeErrors";
 import { realpathDeepestExisting } from "./realpathDeepestExisting";
 import type { Diagnostic } from "../Diagnostic";
-import { flattenObjects } from "../flattenObjects";
+import { flattenFileObjects } from "../flattenObjects";
 
 /** What a reader sees where an image cannot be drawn, and the two ways out of it. */
 const PLACEHOLDER_CONSEQUENCE =
@@ -192,6 +192,12 @@ const diagnoseImageSource = async (
 	}
 };
 
+/** The finding with the canvas object holding its image, when one does. */
+const placeFinding = (
+	finding: Diagnostic,
+	canvasId: string | undefined,
+): Diagnostic => (canvasId === undefined ? finding : { ...finding, canvasId });
+
 /**
  * Checks that every `image` in the document names a file a host can draw, the
  * way the hosts resolve it: `src` relative to the `.jis` file's own directory
@@ -208,18 +214,18 @@ const diagnoseImageSource = async (
  * Kept apart from `diagnoseDoc`, which reads no file; the CLI's `diagnose` and
  * the MCP `diagnose_canvas` run this after it on a document that validated.
  *
- * @param doc - A parsed document, as `validateDoc` returns; images inside groups are checked along with the ones at the root
+ * @param doc - A parsed document, as `validateDoc` returns; images inside groups and inside canvas objects' nested documents are checked along with the ones at the root
  * @param canvasFilePath - Absolute path of the `.jis` the document was read from (as `toCanvasFilePath` resolves it, say); only its directory is used, and no message quotes it or anything resolved from it
- * @returns At most one diagnostic per image, in document order, each on the image's id; empty when every image's file is in place and opens as an image
+ * @returns At most one diagnostic per image, in drawing order, each on the image's id (and the canvas object's, `canvasId`, for one inside a canvas object); empty when every image's file is in place and opens as an image
  */
 export const diagnoseImageSources = async (
 	doc: CanvasDoc,
 	canvasFilePath: string,
 ): Promise<Diagnostic[]> => {
-	const images = flattenObjects(doc.root).flatMap((object) => {
+	const images = flattenFileObjects(doc).flatMap(({ object, canvasId }) => {
 		const src = (object as { src?: unknown }).src;
 		return object.type === "image" && typeof src === "string"
-			? [{ object, src }]
+			? [{ object, src, canvasId }]
 			: [];
 	});
 	if (images.length === 0) {
@@ -230,17 +236,26 @@ export const diagnoseImageSources = async (
 	try {
 		realDocDirPath = await realpathDeepestExisting(docDirPath);
 	} catch {
-		return images.map(({ object, src }) =>
-			toError(
-				object,
-				`src "${src}" cannot be resolved to a file, ${PLACEHOLDER_CONSEQUENCE}`,
+		return images.map(({ object, src, canvasId }) =>
+			placeFinding(
+				toError(
+					object,
+					`src "${src}" cannot be resolved to a file, ${PLACEHOLDER_CONSEQUENCE}`,
+				),
+				canvasId,
 			),
 		);
 	}
 	const findings = await Promise.all(
-		images.map(({ object, src }) =>
-			diagnoseImageSource(object, src, docDirPath, realDocDirPath),
-		),
+		images.map(async ({ object, src, canvasId }) => {
+			const finding = await diagnoseImageSource(
+				object,
+				src,
+				docDirPath,
+				realDocDirPath,
+			);
+			return finding === null ? null : placeFinding(finding, canvasId);
+		}),
 	);
 	return findings.filter((finding): finding is Diagnostic => finding !== null);
 };

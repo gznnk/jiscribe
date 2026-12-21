@@ -23,6 +23,11 @@ export type IdAllocator = AllocateId & {
 	 *   passed over
 	 */
 	reserveIds: (ids: Iterable<string>) => void;
+	/**
+	 * Every id counted as used so far: the file's, the ones handed out and the ones
+	 * reserved. A live view, not a copy: it grows with each id handed out or reserved.
+	 */
+	usedIds: ReadonlySet<string>;
 };
 
 /**
@@ -54,6 +59,7 @@ export const createIdAllocator = (doc: CanvasDoc): IdAllocator => {
 		return allocatedId;
 	};
 	return Object.assign(allocateId, {
+		usedIds,
 		reserveIds: (ids: Iterable<string>): void => {
 			for (const id of ids) {
 				usedIds.add(id);

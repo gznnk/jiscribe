@@ -3,6 +3,7 @@
 // the scale asked for and comes back as bytes for the host to write.
 
 import {
+	findNestedCanvasRefusal,
 	formatNumber,
 	formatRect,
 	quoteIds,
@@ -13,6 +14,7 @@ import type {
 	CanvasExportRegion,
 	CanvasPngCapture,
 } from "@jiscribe/canvas";
+import type { CanvasDoc } from "@jiscribe/doc";
 
 import { toExportOutcome } from "./exportedImageOutcome";
 import type { ViewerOpOutcome } from "./useCanvasHostSocket";
@@ -31,18 +33,25 @@ type ExportPlan =
 const planExport = (
 	op: ExportImageOp,
 	handleControl: AiHandleControl,
-	drawnRootIds: readonly string[],
+	drawnDoc: CanvasDoc,
 ): ExportPlan => {
 	if (op.ids === undefined) {
 		// An empty "content" export falls back to the viewport, which is not a
 		// drawing anyone asked for
-		if (handleControl.measureVisualBounds(drawnRootIds) === null) {
+		if (
+			handleControl.measureVisualBounds(drawnDoc.root.map(({ id }) => id)) ===
+			null
+		) {
 			return {
 				ok: false,
 				text: "nothing is drawn yet, so there is nothing to export",
 			};
 		}
 		return { ok: true, region: "content", subject: "the whole drawing" };
+	}
+	const nestedRefusal = findNestedCanvasRefusal(op.ids, drawnDoc);
+	if (nestedRefusal !== null) {
+		return { ok: false, text: nestedRefusal.text };
 	}
 	// The canvas rejects ids that draw nothing; caught here first so the answer
 	// says so rather than passing on the canvas's own error
@@ -86,8 +95,9 @@ const describePngExport = (
  * @param exportHandle The canvas's export API; null while no canvas is mounted
  * @param handleControl The way in to the canvas on screen, read to check that
  *   there is something to draw before drawing it
- * @param drawnRootIds The top-level ids of the document on screen, which decide
- *   whether the whole drawing draws anything
+ * @param drawnDoc The document on screen: its top-level ids decide whether the
+ *   whole drawing draws anything, and an id it holds inside a nested canvas is
+ *   refused (findNestedCanvasRefusal)
  * @returns On success the bytes as base64 and, for a PNG, a text naming its
  *   pixel size and the world rect it covers; otherwise the reason
  */
@@ -95,7 +105,7 @@ export const exportCanvasImage = async (
 	op: ExportImageOp,
 	exportHandle: CanvasExportHandle | null,
 	handleControl: AiHandleControl,
-	drawnRootIds: readonly string[],
+	drawnDoc: CanvasDoc,
 ): Promise<ViewerOpOutcome> => {
 	if (exportHandle === null || !handleControl.isAvailable()) {
 		return {
@@ -103,7 +113,7 @@ export const exportCanvasImage = async (
 			text: "no canvas is on screen right now, so there is nothing to export",
 		};
 	}
-	const plan = planExport(op, handleControl, drawnRootIds);
+	const plan = planExport(op, handleControl, drawnDoc);
 	if (!plan.ok) {
 		return plan;
 	}

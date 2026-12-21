@@ -6,6 +6,7 @@ import {
 	routeEdgesAroundNodes,
 } from "@jiscribe/layout";
 
+import { resolveOpDocument } from "./utils/documentScope";
 import {
 	readLayoutNodeAnchorFields,
 	resolveLayoutAnchorShape,
@@ -382,24 +383,32 @@ const readKeptReason = (
  * that shape in the stacking order, as layoutObjects does. Nothing follows a shape
  * moved afterwards: run it again.
  *
- * @param doc - Mutated in place
- * @param ids - What to redraw; omitted, every connector in the document. A connector
+ * @param fileDoc - The file's own document, mutated in place. The op runs on one
+ *   document of the file (resolveOpDocument): the one holding `ids`, the one
+ *   `canvasId` names, or the file's own
+ * @param ids - What to redraw; omitted, every connector in that document. A connector
  *   named is redrawn; a shape named stands for itself, a group for every object in it,
  *   and a container shape for itself and the shapes at its own level lying inside it,
  *   and every connector joining two shapes so named is redrawn. Every id must exist
  * @param definitions - Type table the boxes, `layoutContainer` (the title band), the
  *   captions of `features.text: "label"` types and the `outline` / `anchorRegion` an
  *   end is kept on are read from
+ * @param canvasId - A canvas whose nested document to work on, so its connectors can
+ *   be redrawn with no ids named; omitted, the document holding `ids`, or the file's
+ *   own when `ids` is omitted too
  * @returns Which connectors were redrawn, which were left as they were and why, and
  *   which were moved in the stacking order
- * @throws {@link DocOperationError} for an id that is missing, before anything is
- *   written
+ * @throws {@link DocOperationError} for an id that is missing, ids sitting in more
+ *   than one document or outside the canvas `canvasId` names, or a `canvasId` that
+ *   names no canvas, before anything is written
  */
 export const routeConnectors = (
-	doc: CanvasDoc,
+	fileDoc: CanvasDoc,
 	ids: readonly string[] | undefined,
 	definitions: DocDefinitions,
+	canvasId?: string,
 ): RouteConnectorsResult => {
+	const { doc } = resolveOpDocument(fileDoc, ids ?? [], canvasId, definitions);
 	const connectors = selectConnectors(doc, ids, definitions);
 	const scene = collectRoutingScene(doc, definitions);
 	const treeOrderIds = listObjectIdsInTreeOrder(doc, definitions);

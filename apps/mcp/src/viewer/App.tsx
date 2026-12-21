@@ -344,12 +344,17 @@ export function App() {
 						op,
 						canvasHandleRef.current?.export ?? null,
 						handleControl,
-						drawnDocRef.current.root.map(({ id }) => id),
+						drawnDocRef.current,
 					);
 				}
 				return op.kind === "captureCanvas"
-					? await captureCanvasImage(op, capturePng, handleControl)
-					: await applyHandleOp(op, handleControl);
+					? await captureCanvasImage(
+							op,
+							capturePng,
+							handleControl,
+							drawnDocRef.current,
+						)
+					: await applyHandleOp(op, handleControl, drawnDocRef.current);
 			} catch (error) {
 				// Throwing without answering would leave the host with nothing to do but
 				// wait 15 seconds and time out, and the AI with no reason at all

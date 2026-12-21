@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { captureCanvasImage } from "../captureCanvasImage";
 import type { CapturePng } from "../types";
 import { createFakeHandleControl } from "./fakeHandleControl";
+import { createNestedDrawnDoc, EMPTY_DOC } from "./nestedDrawnDoc";
 
 /** PNG bytes standing in for a capture (they need not be real data) */
 const fakePngBytes = Uint8Array.from(
@@ -49,6 +50,7 @@ describe("captureCanvasImage", () => {
 			{ kind: "captureCanvas", target: "selection" },
 			capturePng,
 			createFakeHandleControl({ isAvailable: () => false }),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(false);
@@ -61,6 +63,7 @@ describe("captureCanvasImage", () => {
 			{ kind: "captureCanvas" },
 			async () => createFakeCapture(),
 			createFakeHandleControl(),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(true);
@@ -76,6 +79,7 @@ describe("captureCanvasImage", () => {
 			{ kind: "captureCanvas" },
 			capturePng,
 			createFakeHandleControl(),
+			EMPTY_DOC,
 		);
 
 		expect(passedOptions).toEqual([{ ...BASE_OPTIONS, region: "content" }]);
@@ -89,6 +93,7 @@ describe("captureCanvasImage", () => {
 			{ kind: "captureCanvas", target: "all" },
 			capturePng,
 			createFakeHandleControl(),
+			EMPTY_DOC,
 		);
 
 		expect(passedOptions).toEqual([{ ...BASE_OPTIONS, region: "content" }]);
@@ -99,6 +104,7 @@ describe("captureCanvasImage", () => {
 			{ kind: "captureCanvas" },
 			async () => createFakeCapture(),
 			createFakeHandleControl(),
+			EMPTY_DOC,
 		);
 
 		expect(result.text).toContain(
@@ -122,6 +128,7 @@ describe("captureCanvasImage", () => {
 					return { x: 0, y: 0, width: 100, height: 50 };
 				},
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(measuredIds).toEqual([["a", "b"]]);
@@ -139,10 +146,26 @@ describe("captureCanvasImage", () => {
 			{ kind: "captureCanvas", ids: ["missing"] },
 			capturePng,
 			createFakeHandleControl({ measureVisualBounds: () => null }),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(false);
 		expect(result.text).toContain('"missing"');
+		expect(result.imagePngBase64).toBeUndefined();
+		expect(passedOptions).toEqual([]);
+	});
+
+	it("refuses an id inside a nested canvas without capturing", async () => {
+		const { capturePng, passedOptions } = createRecordingCapturePng();
+		const result = await captureCanvasImage(
+			{ kind: "captureCanvas", ids: ["rect-1", "rect-2"] },
+			capturePng,
+			createFakeHandleControl(),
+			createNestedDrawnDoc(),
+		);
+
+		expect(result.ok).toBe(false);
+		expect(result.text).toContain('"rect-2" inside canvas "canvas-1"');
 		expect(result.imagePngBase64).toBeUndefined();
 		expect(passedOptions).toEqual([]);
 	});
@@ -156,6 +179,7 @@ describe("captureCanvasImage", () => {
 				getSelectedIds: () => ["s1", "s2"],
 				measureVisualBounds: () => ({ x: 0, y: 0, width: 100, height: 50 }),
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(passedOptions).toEqual([
@@ -173,6 +197,7 @@ describe("captureCanvasImage", () => {
 			createFakeHandleControl({
 				measureVisualBounds: () => ({ x: 0, y: 0, width: 100, height: 50 }),
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(passedOptions).toEqual([
@@ -192,6 +217,7 @@ describe("captureCanvasImage", () => {
 				getSelectedIds: () => ["s1"],
 				measureVisualBounds: () => ({ x: 0, y: 0, width: 100, height: 50 }),
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(passedOptions).toEqual([
@@ -207,6 +233,7 @@ describe("captureCanvasImage", () => {
 			createFakeHandleControl({
 				measureVisualBounds: () => ({ x: 0, y: 0, width: 100, height: 50 }),
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(passedOptions).toEqual([
@@ -227,6 +254,7 @@ describe("captureCanvasImage", () => {
 				{ kind: "captureCanvas", ...regionArgs, isolate: true },
 				capturePng,
 				createFakeHandleControl(),
+				EMPTY_DOC,
 			);
 
 			expect(result.ok).toBe(false);
@@ -246,6 +274,7 @@ describe("captureCanvasImage", () => {
 				getSelectedIds: () => ["empty-group"],
 				measureVisualBounds: () => null,
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(false);
@@ -261,6 +290,7 @@ describe("captureCanvasImage", () => {
 			{ kind: "captureCanvas", target: "selection" },
 			capturePng,
 			createFakeHandleControl({ getSelectedIds: () => [] }),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(false);
@@ -276,6 +306,7 @@ describe("captureCanvasImage", () => {
 			{ kind: "captureCanvas", rect },
 			capturePng,
 			createFakeHandleControl(),
+			EMPTY_DOC,
 		);
 
 		expect(passedOptions).toEqual([{ ...BASE_OPTIONS, region: rect }]);
@@ -289,6 +320,7 @@ describe("captureCanvasImage", () => {
 			{ kind: "captureCanvas", rect: { x: 0, y: 0, width: 300, height: 0 } },
 			capturePng,
 			createFakeHandleControl(),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(false);
@@ -306,6 +338,7 @@ describe("captureCanvasImage", () => {
 			},
 			capturePng,
 			createFakeHandleControl(),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(false);
@@ -318,6 +351,7 @@ describe("captureCanvasImage", () => {
 			{ kind: "captureCanvas" },
 			async () => null,
 			createFakeHandleControl(),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(false);
@@ -331,6 +365,7 @@ describe("captureCanvasImage", () => {
 				throw new Error("2D context unavailable");
 			},
 			createFakeHandleControl(),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(false);

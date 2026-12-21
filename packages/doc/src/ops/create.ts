@@ -8,10 +8,9 @@ import {
 	declaresExtraKey,
 	isBlockLayoutText,
 } from "./utils/extraFields";
-import { type AllocateId, createIdAllocator } from "./utils/ids";
+import { createIdAllocator, type IdAllocator } from "./utils/ids";
+import { requireStorableNestedDoc } from "./utils/nestedDocFields";
 import { placeRectObjectCenter } from "./utils/objectGeometry";
-import type { ObjectRecord } from "../model/objects/base/ObjectRecord";
-import type { DocDefinitions } from "../plugin/DocDefinitions";
 import { requireValidObjectDoc } from "./utils/objectValidation";
 import { requirePolyPoints, writeDocPoints } from "./utils/polyFields";
 import {
@@ -29,9 +28,12 @@ import {
 } from "./utils/transformFields";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
+import type { ObjectRecord } from "../model/objects/base/ObjectRecord";
 import type { TextLayout } from "../model/objects/types/text/TextLayout";
 import { isSingleBodyText } from "../model/objects/types/text/TextType";
+import type { DocDefinitions } from "../plugin/DocDefinitions";
 import type { ObjectDocDefinition } from "../plugin/ObjectDocDefinition";
+import type { ObjectDocValidatorRegistry } from "../registries/ObjectDocValidatorRegistry";
 import {
 	isAnchoredByTopEdge,
 	readObjectHeight,
@@ -43,6 +45,8 @@ import {
 	roundDocSize,
 } from "../rules/rounding/roundDocNumbers";
 import { supportsAutoHeight } from "../rules/text/block/supportsAutoHeight";
+import { holdsNestedDoc } from "../rules/tree/holdsNestedDoc";
+import type { FileDocument } from "../rules/tree/readFileDocuments";
 
 /**
  * Where and how big the new object is, plus any styling to give it on the spot and any
@@ -101,6 +105,14 @@ export type AddObjectParams = StyleParams & {
 	 * type that declares no layout of its own.
 	 */
 	textLayout?: TextLayout;
+	/**
+	 * The whole document a `canvas` holds, in place of the empty one it is created
+	 * with. Checked as the parser checks a nested document (checkNestedDoc): a
+	 * canvas anywhere in it, an id the file already uses, a connector end naming an
+	 * object outside it, and anything the next save would rewrite are refused.
+	 * Refused by a type holding no nested document.
+	 */
+	doc?: unknown;
 	/**
 	 * Properties belonging to the type itself, which no parameter above covers — the
 	 * lucide icon's `icon`, the callout's `tail`, the container's `headerHeight`. Only
@@ -356,16 +368,68 @@ const placeTopEdgeAnchoredCreation = (
 };
 
 /**
+ * Refuse a canvas going into a nested canvas's document: canvases nest one level
+ * deep, the parser refusing a canvas inside a nested document.
+ */
+const requireCreatableIn = (
+	type: string,
+	target: FileDocument,
+	definition: ObjectDocDefinition,
+): void => {
+	if (target.holderId !== null && holdsNestedDoc(definition.features)) {
+		throw new DocOperationError(
+			`cannot create "${type}" inside canvas ${target.holderId}: a canvas holds no canvas of its own, as canvases nest one level deep`,
+		);
+	}
+};
+
+/**
+ * The `doc` a creation call supplies, checked against every id the file and the
+ * call have taken so far (requireStorableNestedDoc), its ids then reserved so the
+ * frame's own id and every later one keep clear of them; undefined when none is
+ * supplied.
+ */
+const requireSuppliedNestedDoc = (
+	type: string,
+	params: AddObjectParams,
+	definition: ObjectDocDefinition,
+	validatorRegistry: ObjectDocValidatorRegistry,
+	allocateId: IdAllocator,
+): CanvasDoc | undefined => {
+	if (params.doc === undefined) {
+		return undefined;
+	}
+	if (!holdsNestedDoc(definition.features)) {
+		throw new DocOperationError(
+			`object type "${type}" holds no nested document and takes no doc`,
+		);
+	}
+	const nestedDoc = requireStorableNestedDoc(
+		params.doc,
+		validatorRegistry,
+		allocateId.usedIds,
+		`cannot create "${type}"`,
+	);
+	// An allocator reads every id of the document it is built from, which is the
+	// set to reserve.
+	allocateId.reserveIds(createIdAllocator(nestedDoc).usedIds);
+	return nestedDoc;
+};
+
+/**
  * Build the object `addObject` would push, id included, without touching the document.
  *
- * @param allocateId - Shared by every object of one op, so a staged one's id is never
- *   handed out again
+ * @param target - The document it goes into, which decides whether a canvas may
+ * @param allocateId - Built from the file's own document and shared by every object
+ *   of one op, so an id is never handed out twice, nor one any document of the file uses
  */
 const buildObject = (
 	type: string,
 	params: AddObjectParams,
+	target: FileDocument,
 	definitions: DocDefinitions,
-	allocateId: AllocateId,
+	validatorRegistry: ObjectDocValidatorRegistry,
+	allocateId: IdAllocator,
 ): ObjectDoc => {
 	const definition = definitions.get(type);
 	if (definition === undefined) {
@@ -392,10 +456,18 @@ const buildObject = (
 			? undefined
 			: requireRotationDegrees(params.rotation);
 
+	requireCreatableIn(type, target, definition);
 	requireStorableSize(type, params, definition);
 	requireTextSupport(type, params, definition);
 	requireLayoutSupport(type, params, definition);
 	requireApplicableStyle(type, params, definition);
+	const nestedDoc = requireSuppliedNestedDoc(
+		type,
+		params,
+		definition,
+		validatorRegistry,
+		allocateId,
+	);
 
 	const textOverride = {
 		...(params.text !== undefined ? { text: params.text } : {}),
@@ -491,6 +563,9 @@ const buildObject = (
 	if (points !== undefined) {
 		(created as ObjectRecord).points = points;
 	}
+	if (nestedDoc !== undefined) {
+		(created as ObjectRecord).doc = nestedDoc;
+	}
 	// After the factory, so an explicit colour wins over the type's own defaults.
 	requireAppliedStyle(
 		type,
@@ -534,7 +609,8 @@ const buildObject = (
  * a `${type}-N` sequence. The geometry and the angle are stored rounded to the precision
  * the canvas saves them at (roundDocNumbers).
  *
- * @param doc - Mutated in place: the created object is pushed onto `doc.root`
+ * @param target - The document the created object is pushed onto the `root` of,
+ *   mutated in place: the file's own or a nested canvas's (resolveOpDocument)
  * @param type - Object type name, which must be a key of `definitions` and carry a factory
  * @param params - Top-left position and optional size/text/styling/rotation, plus
  *   `extraProps` for the type's own properties; omitted width/height fall back to `calcDimensions`'
@@ -542,7 +618,10 @@ const buildObject = (
  *   that follows the text, and styling the type cannot hold is refused. `points` supersedes
  *   the position and size outright
  * @param definitions - Type table the factory is looked up in; its keys bound what `type` accepts
- * @returns The id assigned to the new object, `${type}-N` unique across the root tree
+ * @param validatorRegistry - Built from `definitions`; a supplied `doc` is checked against it
+ * @param allocateId - Built from the file's own document (createIdAllocator), so the id
+ *   is unique across the whole file, nested canvases' documents included
+ * @returns The id assigned to the new object, `${type}-N` unique across the file
  * @throws {@link DocOperationError} for an unknown type, for one without a factory
  *   (group / connector / svg and the like), when a height, or a width other than a block
  *   text's, is given for a point-geometry type, for `text` on a type holding no text,
@@ -555,21 +634,27 @@ const buildObject = (
  *   `fontSize` on a type holding no text, a typography property a new `"slots"` object has
  *   no slot for) or one whose value is malformed, when
  *   `extraProps` carries a name this call already takes as a parameter or one the type
- *   does not declare, or when the finished object fails the type's own `validateDoc`
+ *   does not declare, when the finished object fails the type's own `validateDoc`, for a
+ *   `canvas` going into a nested canvas's document, or for a `doc` on a type holding
+ *   none or one requireStorableNestedDoc refuses
  */
 export const addObject = (
-	doc: CanvasDoc,
+	target: FileDocument,
 	type: string,
 	params: AddObjectParams,
 	definitions: DocDefinitions,
+	validatorRegistry: ObjectDocValidatorRegistry,
+	allocateId: IdAllocator,
 ): string => {
 	const created = buildObject(
 		type,
 		params,
+		target,
 		definitions,
-		createIdAllocator(doc),
+		validatorRegistry,
+		allocateId,
 	);
-	doc.root.push(created);
+	target.doc.root.push(created);
 	return created.id;
 };
 
@@ -580,35 +665,46 @@ export const addObject = (
  * Each object is created exactly as {@link addObject} would create it. Every one is built
  * before any is pushed, so a call that throws leaves the document untouched — no half-added
  * batch to clean up. Ids are handed out across the whole batch, so two objects of the same
- * type never collide.
+ * type never collide, and a `doc` an entry supplies is checked against the ids of the
+ * file and of the entries before it.
  *
- * @param doc - Mutated in place: the created objects are pushed onto `doc.root`, in the
- *   order they appear in `entries`
+ * @param target - The document the created objects are pushed onto the `root` of, in
+ *   the order they appear in `entries`, mutated in place
  * @param entries - What to create, each an `addObject` parameter set carrying its own `type`;
  *   an empty array is a no-op returning an empty array. The same type may repeat freely
  * @param definitions - Type table the factories are looked up in; its keys bound what each
  *   `type` accepts
+ * @param validatorRegistry - Built from `definitions`; a supplied `doc` is checked against it
+ * @param allocateId - Built from the file's own document, as {@link addObject} takes it
  * @returns The assigned ids, positionally matching `entries`
  * @throws {@link DocOperationError} for anything {@link addObject} rejects, prefixed with
  *   `entries[i] (<type>)` so the offending element can be told apart
  */
 export const addObjects = (
-	doc: CanvasDoc,
+	target: FileDocument,
 	entries: readonly AddObjectEntry[],
 	definitions: DocDefinitions,
+	validatorRegistry: ObjectDocValidatorRegistry,
+	allocateId: IdAllocator,
 ): string[] => {
-	const allocateId = createIdAllocator(doc);
 	const staged: ObjectDoc[] = [];
 	entries.forEach(({ type, ...params }, index) => {
 		let created: ObjectDoc;
 		try {
-			created = buildObject(type, params, definitions, allocateId);
+			created = buildObject(
+				type,
+				params,
+				target,
+				definitions,
+				validatorRegistry,
+				allocateId,
+			);
 		} catch (error) {
 			throw batchItemError("entries", index, type, error);
 		}
 		staged.push(created);
 	});
 
-	doc.root.push(...staged);
+	target.doc.root.push(...staged);
 	return staged.map((created) => created.id);
 };

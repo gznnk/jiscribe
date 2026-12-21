@@ -11,6 +11,7 @@ import {
 import type { MetaDoc } from "../model/objects/base/MetaDoc";
 import type { DocDefinitions } from "../plugin/DocDefinitions";
 import { mergeMetaDoc, type MetaParams } from "../rules/meta/mergeMetaDoc";
+import type { FileDocument } from "../rules/tree/readFileDocuments";
 import { mergeViewDoc, type ViewParams } from "../rules/view/mergeViewDoc";
 
 /**
@@ -77,18 +78,25 @@ const assertValidPadding = (padding: ViewPaddingDoc): void => {
  * it and editing is not constrained by it — and `open` / `scroll` are intents a host
  * setting its own camera or scroll limit outranks.
  *
- * @param doc - Mutated in place
+ * A nested canvas's document takes the padding alone, which grows the region its
+ * frame shows; `open` and `scroll` mean nothing while it is drawn inside a frame, so
+ * a value for either is refused there (null, dropping one, is taken).
+ *
+ * @param target - The document whose declaration to write, mutated in place: the
+ *   file's own or a nested canvas's (resolveOpDocument)
  * @param params - The parts to write; every part optional, null to drop that part
  * @returns The declaration as it now stands, or null once nothing is declared. Read it
  *   rather than echoing `params`: a padding of all zeroes declares nothing, so what was
  *   asked for and what the document ends up saying are not always the same
  * @throws {@link DocOperationError} when no part is given at all, when a padding side
- *   is negative or not finite, or when a mode is not one the document can hold
+ *   is negative or not finite, when a mode is not one the document can hold, or for
+ *   an `open` / `scroll` value on a nested canvas's document
  */
 export const setView = (
-	doc: CanvasDoc,
+	target: FileDocument,
 	params: SetViewParams,
 ): ViewDoc | null => {
+	const { doc } = target;
 	if (
 		params.padding === undefined &&
 		params.open === undefined &&
@@ -96,6 +104,14 @@ export const setView = (
 	) {
 		throw new DocOperationError(
 			"nothing to declare: give at least one of padding / open / scroll, or null to drop one",
+		);
+	}
+	if (
+		target.holderId !== null &&
+		(params.open != null || params.scroll != null)
+	) {
+		throw new DocOperationError(
+			`canvas ${target.holderId} takes a view padding only: open and scroll mean nothing while its document is drawn inside the frame`,
 		);
 	}
 	if (params.open != null && !isViewOpenMode(params.open)) {

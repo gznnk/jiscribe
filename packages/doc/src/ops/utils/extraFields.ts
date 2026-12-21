@@ -4,6 +4,7 @@ import { TEXT_BODY_KEYS } from "../../model/objects/base/TextStyleDoc";
 import { GROUP_EXTRA_KEYS } from "../../model/objects/primitives/GroupDoc";
 import { NESTED_CANVAS_EXTRA_KEYS } from "../../model/objects/primitives/NestedCanvasDoc";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
+import { holdsNestedDoc } from "../../rules/tree/holdsNestedDoc";
 import { DocOperationError } from "../errors";
 
 /** Whether a type stores a field of this name beyond the ones its features imply. */
@@ -115,6 +116,15 @@ export const applyExtraProps = (
 		if (inertBodyKeys.length > 0) {
 			throw new DocOperationError(
 				`extraProps on "${subjectName}" must not carry ${quoteNames(inertBodyKeys)}: this type does not declare textVerticalBasis, so there is nothing for a body placement to move`,
+			);
+		}
+		// A canvas's own document gets a pointer to where it is edited instead.
+		const nestedDocKeys = unknown.filter((key) =>
+			(NESTED_CANVAS_EXTRA_KEYS as readonly string[]).includes(key),
+		);
+		if (holdsNestedDoc(definition.features) && nestedDocKeys.length > 0) {
+			throw new DocOperationError(
+				`extraProps on "${subjectName}" must not carry ${quoteNames(nestedDocKeys)}: it is the canvas's whole document, so edit the objects inside it by their ids, and add to it by naming the canvas as the place to add`,
 			);
 		}
 		throw new DocOperationError(

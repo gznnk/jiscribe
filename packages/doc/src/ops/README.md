@@ -20,17 +20,17 @@ and ESLint both enforce it (see `eslint.config.js`). It reads and writes the pla
 
 ## Directory structure
 
-| Path              | Description                                                                                                                                                                                                                                                        |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `createDocOps.ts` | The `DocOps` type and its factory. Every op is bound to the resolved definitions here, and this is where a new op is wired                                                                                                                                         |
-| `index.ts`        | What the directory exports, re-exported in turn by `src/index.ts`                                                                                                                                                                                                  |
-| `errors.ts`       | `DocOperationError` — the only exception these ops throw — and its subclasses                                                                                                                                                                                      |
-| `<group>.ts`      | The ops, one file per group (`text.ts`, `connectors.ts`, …). Named for the group they belong to, not for one op, so adding an op does not make a file name a lie                                                                                                   |
-| `query.ts`        | The reads that answer about the doc as a whole rather than about one group of ops                                                                                                                                                                                  |
-| `types.ts`        | `listTypes`, the one op that answers from the definitions instead of from a doc                                                                                                                                                                                    |
-| `surface.ts`      | The ops writing the document's own properties rather than the drawing in `root` (background, view declaration, meta; `setMeta` given an id writes one object's note)                                                                                               |
-| `utils/`          | What the ops share: id allocation, object lookup, settling the groups, moving / resizing / turning an object, endpoint building, style/transform field writing, argument checks; also the steps of one op split out of its file when they are large (`layout*.ts`) |
-| `__tests__/`      | One suite per op file plus `createDocOps.test.ts`, with shared fixtures in `__tests__/support/`                                                                                                                                                                    |
+| Path              | Description                                                                                                                                                                                                                                                                                                                         |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createDocOps.ts` | The `DocOps` type and its factory. Every op is bound to the resolved definitions here, and this is where a new op is wired                                                                                                                                                                                                          |
+| `index.ts`        | What the directory exports, re-exported in turn by `src/index.ts`                                                                                                                                                                                                                                                                   |
+| `errors.ts`       | `DocOperationError` — the only exception these ops throw — and its subclasses                                                                                                                                                                                                                                                       |
+| `<group>.ts`      | The ops, one file per group (`text.ts`, `connectors.ts`, …). Named for the group they belong to, not for one op, so adding an op does not make a file name a lie                                                                                                                                                                    |
+| `query.ts`        | The reads that answer about the doc as a whole rather than about one group of ops                                                                                                                                                                                                                                                   |
+| `types.ts`        | `listTypes`, the one op that answers from the definitions instead of from a doc                                                                                                                                                                                                                                                     |
+| `surface.ts`      | The ops writing the document's own properties rather than the drawing in `root` (background, view declaration, meta; `setMeta` given an id writes one object's note)                                                                                                                                                                |
+| `utils/`          | What the ops share: id allocation, the document an op works on, a supplied nested document's check, object lookup, settling the groups, moving / resizing / turning an object, endpoint building, style/transform field writing, argument checks; also the steps of one op split out of its file when they are large (`layout*.ts`) |
+| `__tests__/`      | One suite per op file plus `createDocOps.test.ts`, with shared fixtures in `__tests__/support/`                                                                                                                                                                                                                                     |
 
 The ops export no building blocks: per-object logic a plugin's own tools need as well moves
 down to `model/` (or whichever layer it belongs to), is exported from the package root, and
@@ -62,6 +62,17 @@ write (`utils/settleGroupStructure.ts`): a group left with nothing is removed, a
 with a single member is dissolved, that member taking its place and the group's own fields
 going with it. The pass covers the whole document, so the groups an op reports as dissolved
 are every group the pass dissolved.
+
+## The documents of a file
+
+A file is a set of documents: its own, and one per `canvas` object (`readFileDocuments`).
+The op bodies and the walkers they use work on one `CanvasDoc` and never cross into a
+nested one, whose coordinates are another space. `createDocOps` scopes each op before
+calling the body: `utils/documentScope.ts`'s `resolveOpDocument` finds the document holding
+the ids named, or the one a trailing `canvasId` names, and refuses ids from two documents.
+An op exported on its own that other packages call directly (`routeConnectors`) scopes
+itself the same way. Ids are unique across the file, so an op that allocates takes an
+allocator built from the file's own document rather than the one it works on.
 
 ## Reading
 
@@ -175,14 +186,16 @@ offering that type's own tools can point at them.
 2. Follow the two-phase rule above if it is a batch op, reusing `requireObjects` from
    `utils/objectAccess.ts` to resolve every id before writing
 3. Wire it into `DocOps` and `createDocOps` in `createDocOps.ts`, placing it next to its
-   counterpart so the pairing reads down the type
+   counterpart so the pairing reads down the type, and scope it to one document there
+   (see "The documents of a file")
 4. Export any new parameter or entry type from `index.ts`, then from `src/index.ts`
 5. Cover it in the `__tests__/` file matching its op file, beside the counterpart it
    pairs with. For a batch op that means the happy path, atomicity on a mid-list failure,
    the empty list, a repeated id, and the error message
-6. Allocate ids with `createIdAllocator` from `utils/ids.ts`, one allocator per op. A batch
-   that stages objects before pushing them shares that one across its entries, since the
-   allocator reads `doc.root` only when it is created
+6. Take ids from an allocator `createDocOps` builds with `createIdAllocator` from
+   `utils/ids.ts` over the file's own document, one allocator per op. A batch that stages
+   objects before pushing them shares that one across its entries, since the allocator
+   reads the file only when it is created
 7. For a read, prefix it `get` / `list` / `find`, throw for an id the doc does not hold, and
    check first whether `getObject` already answers it — a getter per written property is
    what this layer does not do

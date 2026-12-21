@@ -76,6 +76,17 @@ describe("formatDiagnosticLine", () => {
 			}),
 		).toBe("error a.jis.json - went wrong");
 	});
+
+	it("names the canvas object holding the object at the end of the message, the columns kept", () => {
+		expect(
+			formatDiagnosticLine("a.jis.json", {
+				severity: "warning",
+				objectId: "r1",
+				canvasId: "canvas-1",
+				message: "went wrong",
+			}),
+		).toBe("warning a.jis.json r1 went wrong (inside canvas canvas-1)");
+	});
 });
 
 describe("formatWarningLine", () => {

@@ -1,4 +1,6 @@
 import { DocOperationError } from "./errors";
+import { createIdAllocator } from "./utils/ids";
+import { requireStorableNestedDoc } from "./utils/nestedDocFields";
 import { requireObject } from "./utils/objectAccess";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../model/objects/base/ObjectDoc";
@@ -7,15 +9,42 @@ import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
 import { validateDocKeys } from "../parse/validateDocKeys";
 import type { DocDefinitions } from "../plugin/DocDefinitions";
 import type { ObjectDocValidatorRegistry } from "../registries/ObjectDocValidatorRegistry";
+import { readNestedDoc } from "../rules/tree/readNestedDoc";
 import { validateMetaFields } from "../validators/fieldGroups/validateMetaFields";
+
+/**
+ * Every id the file uses outside the nested document a canvas holds now, the
+ * canvas's own included: what its replacement `doc` may not use.
+ *
+ * @param doc - The document holding the canvas, which is the file's own
+ */
+const collectIdsOutsideCanvas = (
+	doc: CanvasDoc,
+	canvas: ObjectDoc,
+	definitions: DocDefinitions,
+): Set<string> => {
+	const outsideIds = new Set(createIdAllocator(doc).usedIds);
+	const currentNestedDoc = readNestedDoc(canvas, definitions);
+	if (currentNestedDoc !== null) {
+		for (const id of createIdAllocator(currentNestedDoc).usedIds) {
+			outsideIds.delete(id);
+		}
+	}
+	outsideIds.add(canvas.id);
+	return outsideIds;
+};
 
 /**
  * Swap one object for a whole new doc of the same id and type, refusing anything the
  * parser would not keep as written: a value the type's `validateDoc` rejects, a malformed
  * `meta`, and a name the type does not hold (which the parser would only warn about and
- * then drop on the next save, so here it is an error instead).
+ * then drop on the next save, so here it is an error instead). A canvas's `doc` is checked
+ * as the parser checks a nested document (requireStorableNestedDoc), the ids it holds now
+ * being free for the replacement to use again.
  *
- * @param doc - Mutated in place, and only once every check has passed
+ * @param doc - The document holding the object, mutated in place, and only once every
+ *   check has passed; for a canvas the file's own, whose ids the replacement's `doc`
+ *   is checked against
  * @param id - The object to replace; group children are reached too
  * @param replacement - The new doc. Copied before it goes in, so the caller keeps no
  *   handle on the document's own object. References to other objects (a connector's
@@ -24,7 +53,8 @@ import { validateMetaFields } from "../validators/fieldGroups/validateMetaFields
  * @param definitions - Type table deciding which objects' children the lookup descends into
  * @throws {@link DocOperationError} for a missing id, a replacement whose id or type
  *   differs, an object holding children (ObjectFeatures.children; they carry ids of their
- *   own), a type the definitions do not know, or any diagnostic the checks above raise
+ *   own), a type the definitions do not know, or any diagnostic the checks above raise,
+ *   a canvas's `doc` included
  */
 export const replaceObject = (
 	doc: CanvasDoc,
@@ -74,6 +104,15 @@ export const replaceObject = (
 			`cannot replace "${id}": ${problems
 				.map((problem) => `${problem.path} ${problem.message}`)
 				.join("; ")}`,
+		);
+	}
+
+	if (validatorRegistry.holdsNestedDoc(object.type)) {
+		candidate.doc = requireStorableNestedDoc(
+			candidate.doc,
+			validatorRegistry,
+			collectIdsOutsideCanvas(doc, object, definitions),
+			`cannot replace "${id}"`,
 		);
 	}
 

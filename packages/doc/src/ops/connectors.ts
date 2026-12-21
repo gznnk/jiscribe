@@ -14,7 +14,7 @@ import {
 	requireOwnedEnd,
 	requireSingleEndpointTarget,
 } from "./utils/connectorEndpoints";
-import { type AllocateId, createIdAllocator } from "./utils/ids";
+import type { AllocateId } from "./utils/ids";
 import {
 	findRepeatedIds,
 	locateObjects,
@@ -251,7 +251,9 @@ const buildConnector = (
  *   and route; the anchor kinds decide the default routing, so a center endpoint yields a
  *   straight line
  * @param definitions - Type table whose `features.connectable` decides which endpoints are legal
- * @returns The id assigned to the new connector, `connector-N` unique across the root tree
+ * @param allocateId - Built from the file's own document (createIdAllocator), so the id is
+ *   unique across the whole file, nested canvases' documents included
+ * @returns The id assigned to the new connector, `connector-N` unique across the file
  * @throws {@link DocOperationError} with a user-facing message when an end names both an object
  *   and a point or neither, when an object is missing from the root tree, is not connectable,
  *   carries an unusable edge anchor (see {@link AnchorHandleId}) or is asked for a connect point
@@ -263,12 +265,13 @@ export const connect = (
 	doc: CanvasDoc,
 	params: ConnectParams,
 	definitions: DocDefinitions,
+	allocateId: AllocateId,
 ): string => {
 	const connector = buildConnector(
 		locateObjects(doc, collectRequestedOwnerIds([params]), definitions),
 		params,
 		definitions,
-		createIdAllocator(doc),
+		allocateId,
 	);
 	doc.root.push(connector);
 	return connector.id;
@@ -289,6 +292,7 @@ export const connect = (
  *   arrowheads, label, label placement and route `connect` takes; an empty array is a no-op
  *   returning an empty array. Several connectors may name the same object and anchor
  * @param definitions - Type table whose `features.connectable` decides which endpoints are legal
+ * @param allocateId - Built from the file's own document, as {@link connect} takes it
  * @returns The assigned ids, positionally matching `entries`
  * @throws {@link DocOperationError} for anything {@link connect} rejects, prefixed with
  *   `entries[i]` so the offending element can be told apart
@@ -297,6 +301,7 @@ export const connectMany = (
 	doc: CanvasDoc,
 	entries: readonly ConnectParams[],
 	definitions: DocDefinitions,
+	allocateId: AllocateId,
 ): string[] => {
 	// Nothing is pushed until every entry is built, so the owners located up front stay
 	// what each entry would find on its own.
@@ -305,7 +310,6 @@ export const connectMany = (
 		collectRequestedOwnerIds(entries),
 		definitions,
 	);
-	const allocateId = createIdAllocator(doc);
 	const staged: ObjectDoc[] = [];
 	entries.forEach((params, index) => {
 		let connector: ObjectDoc;

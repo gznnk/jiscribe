@@ -1,19 +1,22 @@
-import type { CanvasDoc, GeometryValueOverMax } from "@jiscribe/doc";
-import {
-	findGeometryValuesOverMax,
-	GEOMETRY_MAGNITUDE_MAX,
-} from "@jiscribe/doc";
+import type { CanvasDoc } from "@jiscribe/doc";
+import { GEOMETRY_MAGNITUDE_MAX } from "@jiscribe/doc";
 import { standardObjectDocDefinitions } from "@jiscribe/standard-shapes/doc";
+
+import {
+	findFileGeometryValuesOverMax,
+	type FileGeometryValueOverMax,
+} from "../fileGeometryValuesOverMax";
 
 /** The key an object is matched by across an edit: its id and type, never its place in the tree. */
 const toObjectKey = (objectId: string, objectType: string): string =>
 	`${objectType}\u0000${objectId}`;
 
-/** The values past the bound in a canvas file's text, which has parsed before. */
-const findInText = (text: string): GeometryValueOverMax[] => {
-	const doc = JSON.parse(text) as CanvasDoc;
-	return findGeometryValuesOverMax(doc.root, standardObjectDocDefinitions);
-};
+/**
+ * The values past the bound in a canvas file's text, which has parsed before,
+ * in every document of it.
+ */
+const findInText = (text: string): FileGeometryValueOverMax[] =>
+	findFileGeometryValuesOverMax(JSON.parse(text) as CanvasDoc);
 
 /**
  * The values past `GEOMETRY_MAGNITUDE_MAX` in `nextText` held by an object that
@@ -26,12 +29,14 @@ const findInText = (text: string): GeometryValueOverMax[] => {
  * @param baselineText The file's text as the edit read it; undefined for a file
  *   being created, every object of which is then new
  * @param nextText The text about to be written, as serializeCanvasFile wrote it
- * @returns The values in document order; empty when the edit brought no object past the bound
+ * @returns The values in document order, the file's own document first and
+ *   then each canvas object's nested one; empty when the edit brought no object
+ *   past the bound
  */
 export const findIntroducedGeometryValuesOverMax = (
 	baselineText: string | undefined,
 	nextText: string,
-): GeometryValueOverMax[] => {
+): FileGeometryValueOverMax[] => {
 	const nextValues = findInText(nextText);
 	if (nextValues.length === 0 || baselineText === undefined) {
 		return nextValues;
@@ -53,11 +58,11 @@ export const findIntroducedGeometryValuesOverMax = (
  * @param values Non-empty
  */
 export const formatGeometryValuesOverMax = (
-	values: readonly GeometryValueOverMax[],
+	values: readonly FileGeometryValueOverMax[],
 ): string => {
 	const lines = values.map(
 		(value) =>
-			`- ${value.objectId} (${value.objectType}) ${value.path}: ${String(value.value)}`,
+			`- ${value.objectId} (${value.objectType}${value.canvasId === undefined ? "" : `, inside canvas ${value.canvasId}`}) ${value.path}: ${String(value.value)}`,
 	);
 	// A connector's corners are routed around the shapes it joins, so a shape that
 	// far off takes them with it.

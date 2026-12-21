@@ -434,6 +434,56 @@ describe("undo through the change log", () => {
 		);
 	});
 
+	describe("inside a canvas object, which the change log reads as a change to the canvas object", () => {
+		const canvasHolding = (members: Json[]): Json => ({
+			type: "canvas",
+			id: "canvas-1",
+			x: 0,
+			y: 0,
+			width: 400,
+			height: 300,
+			doc: { version: 1, root: members },
+		});
+
+		it("puts the canvas object's whole document back as it was", async () => {
+			const client = await connect();
+			const path = await createFile([
+				canvasHolding([rect("r1"), rect("r2", 200)]),
+			]);
+			const before = await workspace.readDoc(path);
+			await callOk(client, "set_positions", {
+				path,
+				entries: [{ id: "r1", x: 50, y: 40 }],
+			});
+
+			await callOk(client, "undo", { path });
+
+			expect(await workspace.readDoc(path)).toEqual(before);
+		});
+
+		it("is refused when a person changed another object inside the same canvas object since", async () => {
+			const client = await connect();
+			const path = await createFile([
+				canvasHolding([rect("r1"), rect("r2", 200)]),
+			]);
+			await callOk(client, "set_positions", {
+				path,
+				entries: [{ id: "r1", x: 50, y: 40 }],
+			});
+			await editOutside(path, [
+				canvasHolding([
+					rect("r1", 50, { y: 40 }),
+					rect("r2", 200, { fill: "#ff0000" }),
+				]),
+			]);
+
+			const refused = await client.callTool("undo", { path });
+
+			expect(refused.text).toMatch(/^error: /);
+			expect(refused.text).toContain('"canvas-1"');
+		});
+	});
+
 	it("stays refused after the person puts their edit back, the later write still on record", async () => {
 		const client = await connect();
 		const path = await createFile([rect("r1")]);

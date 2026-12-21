@@ -195,6 +195,32 @@ describe("checkCanvasWrite: the bound on coordinates and sizes", () => {
 		);
 	});
 
+	it("refuses a shape taken past the bound inside a canvas object, naming the canvas", () => {
+		const doc = {
+			version: 1,
+			root: [
+				{
+					id: "canvas-1",
+					type: "canvas",
+					x: 0,
+					y: 0,
+					width: 400,
+					height: 300,
+					doc: { version: 1, root: [farBox] },
+				},
+			],
+		} as unknown as CanvasDoc;
+
+		expect(() =>
+			checkCanvasWrite(serializeCanvasFile(doc), {
+				validatorName,
+				isNewFile: true,
+			}),
+		).toThrow(
+			/^refused to write .*\n- far \(rect, inside canvas canvas-1\) root\[0\]\.x: 2000000$/s,
+		);
+	});
+
 	it("skips the bound, and only the bound, when told to", () => {
 		const doc = { version: 1, root: [farBox] } as unknown as CanvasDoc;
 		const duplicated = {

@@ -87,7 +87,7 @@ export const requireLocatedObject = (
  * Locate an object by id, recursing into the children of the objects holding them.
  *
  * @param doc - Searched but not modified
- * @param id - Id to look for; ids are unique across the whole root tree (ids.ts)
+ * @param id - Id to look for; ids are unique across the whole file (ids.ts)
  * @param definitions - Decides which objects hold children to descend into (readChildren)
  * @returns The object with its parent array and index
  * @throws {@link DocOperationError} when no object carries the id

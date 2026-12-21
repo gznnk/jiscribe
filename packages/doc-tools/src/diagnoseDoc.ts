@@ -11,7 +11,6 @@ import type {
 } from "@jiscribe/doc";
 import {
 	collectGeometryExtentKeys,
-	findGeometryValuesOverMax,
 	GEOMETRY_MAGNITUDE_MAX,
 	isEmptyRichText,
 	isMissingBounds,
@@ -40,7 +39,12 @@ import {
 	resolveConnectorLabel,
 } from "./connectorLabelFit";
 import type { Diagnostic } from "./Diagnostic";
-import { flattenObjects } from "./flattenObjects";
+import { findFileGeometryValuesOverMax } from "./fileGeometryValuesOverMax";
+import {
+	flattenFileObjects,
+	flattenObjects,
+	type PlacedObject,
+} from "./flattenObjects";
 import {
 	describeLineStartProhibitions,
 	findLineStartProhibitions,
@@ -405,7 +409,9 @@ const isSourceTextObject = (object: ObjectDoc): boolean => {
  * The objects whose body only a drawn canvas can measure: every object, group
  * children included, of a `features.text: "source"` type (Markdown) holding
  * text. What a host measures on screen to fill
- * {@link DiagnoseDocOptions.measuredSourceText}.
+ * {@link DiagnoseDocOptions.measuredSourceText}. Only the file's own document
+ * is read: an object inside a canvas object is not one a canvas on screen can
+ * measure, so it stays in diagnoseDoc's unchecked warning.
  *
  * @param doc - A parsed document, as `validateDoc` returns
  * @returns The objects in document order (a group before its children); empty when the document holds no such text
@@ -770,7 +776,7 @@ const describeOverMaxFix = (
  * made this way still has to open. The tools refuse to bring a shape there
  * (checkCanvasWrite in ./file).
  *
- * @param values - What findGeometryValuesOverMax found on this object; empty for none
+ * @param values - What findGeometryValuesOverMax found on this object, in whichever document holds it; empty for none
  */
 const diagnoseGeometryOverMax = (
 	object: ObjectDoc,
@@ -792,15 +798,12 @@ const diagnoseGeometryOverMax = (
 	];
 };
 
-/** What findGeometryValuesOverMax finds in a document, by the id of the object holding it. */
+/** What findGeometryValuesOverMax finds in every document of the file, by the id of the object holding it. */
 const groupGeometryValuesOverMax = (
 	doc: CanvasDoc,
 ): ReadonlyMap<string, GeometryValueOverMax[]> => {
 	const valuesById = new Map<string, GeometryValueOverMax[]>();
-	for (const value of findGeometryValuesOverMax(
-		doc.root,
-		standardObjectDocDefinitions,
-	)) {
+	for (const value of findFileGeometryValuesOverMax(doc)) {
 		const values = valuesById.get(value.objectId) ?? [];
 		values.push(value);
 		valuesById.set(value.objectId, values);
@@ -960,6 +963,28 @@ const diagnoseArrowHeadBends = (
 		},
 	);
 
+/**
+ * Each document's objects by id, keyed by the canvas object holding the document
+ * (undefined for the file's own): a connector's ends are looked up in its own
+ * document only, whose coordinates its route is in.
+ */
+const indexObjectsByDocument = (
+	placedObjects: readonly PlacedObject[],
+): ReadonlyMap<string | undefined, ReadonlyMap<string, ObjectDoc>> => {
+	const objectsByCanvasId = new Map<string | undefined, ObjectDoc[]>();
+	for (const { object, canvasId } of placedObjects) {
+		const objects = objectsByCanvasId.get(canvasId) ?? [];
+		objects.push(object);
+		objectsByCanvasId.set(canvasId, objects);
+	}
+	return new Map(
+		[...objectsByCanvasId].map(([canvasId, objects]) => [
+			canvasId,
+			indexObjectsById(objects),
+		]),
+	);
+};
+
 /** The finding a whole-document check keyed to this object, as a list to spread. */
 const readFinding = (
 	findings: ReadonlyMap<ObjectDoc, Diagnostic>,
@@ -1055,36 +1080,48 @@ const readFinding = (
  * of that type's objects holding text are named in one document-wide warning
  * per type, after the per-object findings and before the font warnings.
  *
- * @param doc - A parsed document, as `validateDoc` returns; group children are checked along with the objects at the root
+ * Every document of the file is checked: the objects inside a canvas object
+ * come straight after it, each finding on them carrying `canvasId`, and a
+ * connector's ends are looked up in its own document. The svgs of every
+ * document are drawn into one page, so their ids are compared across the file.
+ *
+ * @param doc - A parsed document, as `validateDoc` returns; group children and canvas objects' nested documents are checked along with the objects at the root
  * @param options - Omitted, every `"source"` body is left unchecked; see {@link DiagnoseDocOptions}
- * @returns One error per overflowing object (a measured `"source"` body included) and per message a type's declared overflow check returns, in document order, plus a warning per text whose lines start where typesetting forbids, per frame-placed body reaching outside its type's declared region, per connector whose label does not fit between its shapes, per connector end naming a connect point its owner does not offer, per arrowhead drawn over its line's first bend, per point-geometry object whose type declares no size, per shape stored with a zero extent, per shape holding a coordinate or size past the bound, and per svg referring to an id an earlier svg defines — all of these on their object, in document order — then per `"source"` type with text left unmeasured and per font stack measured by estimate (none of these with an `objectId`; the objects are listed in the message); empty when everything fits
+ * @returns One error per overflowing object (a measured `"source"` body included) and per message a type's declared overflow check returns, in document order, plus a warning per text whose lines start where typesetting forbids, per frame-placed body reaching outside its type's declared region, per connector whose label does not fit between its shapes, per connector end naming a connect point its owner does not offer, per arrowhead drawn over its line's first bend, per point-geometry object whose type declares no size, per shape stored with a zero extent, per shape holding a coordinate or size past the bound, and per svg referring to an id an earlier svg defines — all of these on their object, in drawing order (a canvas object's nested objects straight after it) — then per `"source"` type with text left unmeasured and per font stack measured by estimate (none of these with an `objectId`; the objects are listed in the message); empty when everything fits
  */
 export const diagnoseDoc = (
 	doc: CanvasDoc,
 	options: DiagnoseDocOptions = {},
 ): Diagnostic[] => {
 	const { measuredSourceText } = options;
-	const objects = flattenObjects(doc.root);
-	const objectsById = indexObjectsById(objects);
+	const placedObjects = flattenFileObjects(doc);
+	const objects = placedObjects.map(({ object }) => object);
+	const objectsByIdByCanvasId = indexObjectsByDocument(placedObjects);
 	const svgIdCollisions = diagnoseSvgIdCollisions(objects);
 	const geometryValuesOverMax = groupGeometryValuesOverMax(doc);
 	return [
-		...objects.flatMap((object) => [
-			...diagnoseObjectText(object),
-			...diagnoseMeasuredSourceText(object, measuredSourceText),
-			...diagnoseDeclaredOverflow(object),
-			...diagnoseObjectBounds(object),
-			...diagnoseZeroSize(object),
-			...diagnoseGeometryOverMax(
-				object,
-				geometryValuesOverMax.get(object.id) ?? [],
-			),
-			...diagnoseConnectorLabel(object, objectsById),
-			...diagnoseConnectorLabelLineStarts(object),
-			...diagnoseConnectorConnectPoints(object, objectsById),
-			...diagnoseArrowHeadBends(object, objectsById),
-			...readFinding(svgIdCollisions, object),
-		]),
+		...placedObjects.flatMap(({ object, canvasId }) => {
+			const objectsById = objectsByIdByCanvasId.get(canvasId) ?? new Map();
+			const findings = [
+				...diagnoseObjectText(object),
+				...diagnoseMeasuredSourceText(object, measuredSourceText),
+				...diagnoseDeclaredOverflow(object),
+				...diagnoseObjectBounds(object),
+				...diagnoseZeroSize(object),
+				...diagnoseGeometryOverMax(
+					object,
+					geometryValuesOverMax.get(object.id) ?? [],
+				),
+				...diagnoseConnectorLabel(object, objectsById),
+				...diagnoseConnectorLabelLineStarts(object),
+				...diagnoseConnectorConnectPoints(object, objectsById),
+				...diagnoseArrowHeadBends(object, objectsById),
+				...readFinding(svgIdCollisions, object),
+			];
+			return canvasId === undefined
+				? findings
+				: findings.map((finding) => ({ ...finding, canvasId }));
+		}),
 		...diagnoseUncheckedSourceText(objects, measuredSourceText),
 		...diagnoseUnmeasuredFonts(objects),
 	];

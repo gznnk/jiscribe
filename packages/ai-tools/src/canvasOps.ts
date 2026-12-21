@@ -161,8 +161,8 @@ export type AiDocOp =
 	| ({ kind: "findObjects" } & AiObjectFilter)
 	| { kind: "getObject"; id: string }
 	| { kind: "getObjectBounds"; id: string }
-	// Omitting ids measures the whole drawing
-	| { kind: "getCombinedBounds"; ids?: string[] }
+	// Omitting ids measures the whole drawing: the outer canvas's, or canvasId's
+	| { kind: "getCombinedBounds"; ids?: string[]; canvasId?: string }
 	| {
 			kind: "getText";
 			id: string;
@@ -182,10 +182,17 @@ export type AiDocOp =
 			groupNewObjects?: boolean;
 			/** Existing group to add into; omitted adds at the front (root) */
 			parentGroupId?: string;
+			/** Canvas object whose nested document to add into; omitted adds to the outer canvas, or to the canvas holding parentGroupId */
+			parentCanvasId?: string;
 	  }
 	// Endpoints are resolved against the doc as it already stands, so an object added
 	// in the same turn must be added before this runs
-	| { kind: "connectMany"; entries: readonly AiConnectEntry[] }
+	// canvasId places connectors with no owned end, and has to hold every owned one
+	| {
+			kind: "connectMany";
+			entries: readonly AiConnectEntry[];
+			canvasId?: string;
+	  }
 	| { kind: "deleteObjects"; ids: string[] }
 	| { kind: "setPositions"; entries: readonly AiSetPositionEntry[] }
 	| { kind: "translateObjects"; ids: string[]; deltaX: number; deltaY: number }
@@ -214,7 +221,7 @@ export type AiDocOp =
 	  }
 	| { kind: "setStyle"; ids: string[]; style: AiStyle }
 	/** The colour of the canvas surface itself; null drops it from the document, handing the surface back to the host's theme */
-	| { kind: "setBackground"; color: string | null }
+	| { kind: "setBackground"; color: string | null; canvasId?: string }
 	/**
 	 * What the document declares about presentation: the padding, how it is framed
 	 * when opened, and the wall panning stops at. Only the parts given are
@@ -225,6 +232,8 @@ export type AiDocOp =
 			padding?: AiViewPadding | null;
 			open?: AiViewOpen | null;
 			scroll?: AiViewScroll | null;
+			/** Canvas object whose nested document to declare for; it takes padding only */
+			canvasId?: string;
 	  }
 	/**
 	 * A name and description (the `meta`) on the object `id` names, or on the document
@@ -234,6 +243,8 @@ export type AiDocOp =
 	| {
 			kind: "setMeta";
 			id?: string;
+			/** Canvas object whose nested document's own meta to write when id is left out */
+			canvasId?: string;
 			name?: string | null;
 			description?: string | null;
 	  }
@@ -248,16 +259,18 @@ export type AiDocOp =
 	// An id may appear only once, each entry holding every change to that connector
 	| { kind: "updateConnectors"; entries: readonly AiUpdateConnectorEntry[] }
 	| { kind: "alignObjects"; ids: string[]; edge: AiAlignEdge }
-	// Omitted ids lays out every top-level object
+	// Omitted ids lays out every top-level object of the outer canvas, or of canvasId's
 	| {
 			kind: "layoutObjects";
 			ids?: string[];
 			direction?: AiLayoutDirection;
 			nodeSpacing?: number;
 			rankSpacing?: number;
+			/** Canvas object whose nested document to lay out with ids omitted */
+			canvasId?: string;
 	  }
-	// Omitted ids redraw every connector
-	| { kind: "routeConnectors"; ids?: string[] }
+	// Omitted ids redraw every connector of the outer canvas, or of canvasId's
+	| { kind: "routeConnectors"; ids?: string[]; canvasId?: string }
 	| {
 			kind: "distributeObjects";
 			ids: string[];
@@ -361,6 +374,15 @@ export type AiCanvasOpOutcome = {
 	 */
 	textMeasurement?: TextSlotMeasurement;
 };
+
+/**
+ * The one rule for where an object inside a nested canvas is (a `canvas` object
+ * holds a document of its own), worded once for every tool description and
+ * result that speaks coordinates or lists objects: a lower-case clause, so it
+ * reads both after a colon and inside parentheses.
+ */
+export const NESTED_CANVAS_COORDINATES_NOTE =
+	"an object inside a canvas object sits in that canvas's own document, its coordinates in that canvas's own space rather than the outer canvas's, and ids are unique across the whole file";
 
 /**
  * The smallest width and height in px the tools give a shape's box, creating it

@@ -5,7 +5,8 @@ import type { Diagnostic } from "@jiscribe/doc-tools";
  * fields separated by single spaces and never reordered, so `grep` and `cut`
  * read it as readily as a person does. An object the finding does not name is
  * written as `-` rather than left out, which keeps the message in the same
- * column on every line.
+ * column on every line. A finding inside a canvas object ends its message with
+ * `(inside canvas <id>)`, the columns staying as they are.
  *
  * @param file - Path of the file the finding is about, printed as the caller gave it
  * @param diagnostic - The finding; its message is printed verbatim and may contain spaces, being the last field
@@ -15,7 +16,7 @@ export const formatDiagnosticLine = (
 	file: string,
 	diagnostic: Diagnostic,
 ): string =>
-	`${diagnostic.severity} ${file} ${diagnostic.objectId ?? diagnostic.path ?? "-"} ${diagnostic.message}`;
+	`${diagnostic.severity} ${file} ${diagnostic.objectId ?? diagnostic.path ?? "-"} ${diagnostic.message}${diagnostic.canvasId === undefined ? "" : ` (inside canvas ${diagnostic.canvasId})`}`;
 
 /**
  * A warning about the file as a whole, in the same four columns as a finding

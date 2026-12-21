@@ -94,6 +94,8 @@ import {
 	type InlineTextStyleParams,
 } from "./text";
 import { listTypes, type ObjectTypeSummary } from "./types";
+import { resolveOpDocument } from "./utils/documentScope";
+import { createIdAllocator } from "./utils/ids";
 import type { StyleParams } from "./utils/styleFields";
 import type { DocDefinitionsConfig } from "../definitions/resolveDocDefinitions";
 import { resolveDocDefinitions } from "../definitions/resolveDocDefinitions";
@@ -131,34 +133,63 @@ import type {
  * every object is given once (`setStyle`, `setRotation`), while one that differs per object
  * is given as a list of `entries` (`addObjects`, `setPositions`, `resizeObjects`).
  *
+ * A file is a set of documents: its own, and the nested one each `canvas` object holds
+ * (readFileDocuments). Every `doc` handed to an op is the file's own, and an op works on
+ * one of its documents at a time: the one holding the ids it is given, or the one a
+ * trailing `canvasId` names where an op adds to a document, writes a document's own
+ * fields, or acts on a whole document when given no ids. Ids from two documents are
+ * refused, having written nothing; an object's coordinates are those of the document
+ * holding it, and ids are unique across the whole file. `listObjects` and `findObjects`
+ * read every document.
+ *
  * A `get` / `list` / `find` prefix marks an op that only reads, and each one sits beside the
  * op that writes what it reads, so a write always has its counterpart in view. The naming
  * rules that make the pairs guessable are in ops/README.md.
  */
 export type DocOps = {
 	/**
-	 * Add an object of `type`, mutating `doc` in place and returning the new id.
-	 * Throws `DocOperationError` for a type this instance's definitions cannot create.
+	 * Add an object of `type`, mutating `doc` in place and returning the new id: to the
+	 * file's own document, or to the nested one of the canvas `canvasId` names.
+	 * Throws `DocOperationError` for a type this instance's definitions cannot create, a
+	 * `canvasId` naming no canvas, or a canvas going into a canvas.
 	 */
-	addObject(doc: CanvasDoc, type: string, params: AddObjectParams): string;
+	addObject(
+		doc: CanvasDoc,
+		type: string,
+		params: AddObjectParams,
+		canvasId?: string,
+	): string;
 	/**
-	 * Add several objects at once, in the given order, and return their new ids positionally.
+	 * Add several objects at once, in the given order, and return their new ids
+	 * positionally: to the file's own document, or to the canvas `canvasId` names.
 	 * Throws `DocOperationError` naming the entry at fault, having added none of them.
 	 */
-	addObjects(doc: CanvasDoc, entries: readonly AddObjectEntry[]): string[];
+	addObjects(
+		doc: CanvasDoc,
+		entries: readonly AddObjectEntry[],
+		canvasId?: string,
+	): string[];
 	/**
 	 * Join two objects with a connector, mutating `doc` in place and returning the new id.
-	 * Throws `DocOperationError` when an endpoint is missing or not connectable, or when a
-	 * label placement is given without label text.
+	 * The connector goes into the document holding its ends' objects, which have to share
+	 * one; one with no object on either end goes into the file's own document, or the one
+	 * of the canvas `canvasId` names, which the ends' objects have to sit in when it is
+	 * given. Throws `DocOperationError` when an endpoint is missing or not connectable, the
+	 * ends sit in different documents, or a label placement is given without label text.
 	 */
-	connect(doc: CanvasDoc, params: ConnectParams): string;
+	connect(doc: CanvasDoc, params: ConnectParams, canvasId?: string): string;
 	/**
-	 * Add several connectors at once and return their new ids positionally. Endpoints are
-	 * resolved against the doc as it already is, so objects to be wired up must be added first.
+	 * Add several connectors at once and return their new ids positionally, all into one
+	 * document, chosen as `connect` chooses it. Endpoints are resolved against the doc as
+	 * it already is, so objects to be wired up must be added first.
 	 * Throws `DocOperationError` for anything `connect` rejects, a label placement without
 	 * label text included, naming the entry at fault, having added none of them.
 	 */
-	connectMany(doc: CanvasDoc, entries: readonly ConnectParams[]): string[];
+	connectMany(
+		doc: CanvasDoc,
+		entries: readonly ConnectParams[],
+		canvasId?: string,
+	): string[];
 	/**
 	 * Delete objects by id, cascading to a group's children and to connectors left dangling,
 	 * then dropping a group left with nothing and dissolving one left with a single member.
@@ -225,27 +256,40 @@ export type DocOps = {
 	): SetStyleResult;
 	/**
 	 * Set the canvas surface color, or clear it with null so the surface follows the host
-	 * theme again. A literal CSS color, never a `var(...)`, so the file stays portable.
-	 * Throws `DocOperationError` for a blank color.
+	 * theme again: the file's own, or that of the canvas `canvasId` names. A literal CSS
+	 * color, never a `var(...)`, so the file stays portable.
+	 * Throws `DocOperationError` for a blank color or a `canvasId` naming no canvas.
 	 */
-	setBackground(doc: CanvasDoc, color: string | null): void;
+	setBackground(doc: CanvasDoc, color: string | null, canvasId?: string): void;
 	/**
 	 * Write the document's display declaration — padding around the drawing, how the view
 	 * is framed on open, whether panning is walled in. Only the parts given are written,
 	 * and a part given as null is dropped; the field goes away once nothing is left.
 	 * Returns the declaration as it now stands (null once nothing is), which is not always
-	 * what was asked for — an all-zero padding declares nothing.
-	 * Throws `DocOperationError` when no part is given, or a value is out of range.
+	 * what was asked for — an all-zero padding declares nothing. Given `canvasId`, the
+	 * declaration of that canvas's nested document, which takes the padding alone.
+	 * Throws `DocOperationError` when no part is given, a value is out of range, or an
+	 * `open` / `scroll` value is given for a nested canvas.
 	 */
-	setView(doc: CanvasDoc, params: SetViewParams): ViewDoc | null;
+	setView(
+		doc: CanvasDoc,
+		params: SetViewParams,
+		canvasId?: string,
+	): ViewDoc | null;
 	/**
 	 * Write a name and description (the `meta`) on the document itself, or on the object
 	 * `params.id` names. Only the fields given are written, and one given as null or `""`
 	 * is dropped; other `meta` members are kept, and the field goes away once nothing is
-	 * left. Returns the note as it now stands, null once there is none.
-	 * Throws `DocOperationError` when neither field is given, or for a missing id.
+	 * left. Given `canvasId` and no id, the note of that canvas's nested document.
+	 * Returns the note as it now stands, null once there is none.
+	 * Throws `DocOperationError` when neither field is given, for a missing id, or for an
+	 * id outside the canvas `canvasId` names.
 	 */
-	setMeta(doc: CanvasDoc, params: SetMetaParams): MetaDoc | null;
+	setMeta(
+		doc: CanvasDoc,
+		params: SetMetaParams,
+		canvasId?: string,
+	): MetaDoc | null;
 	/**
 	 * Set the properties belonging to the type itself on one object (the callout's `tail`,
 	 * the container's `headerHeight`), and return the names written. One object at a time,
@@ -410,25 +454,29 @@ export type DocOps = {
 	 * the connectors between them to the facing sides and routing them around what lies between;
 	 * a group, or a shape whose type declares `layoutContainer`, is a container its members are kept
 	 * inside and that is sized around them. Omitted `ids` means
-	 * every top-level object. Throws `DocOperationError` for fewer than 2 placeable objects or
+	 * every top-level object of the file's own document, or of the canvas `canvasId` names.
+	 * Throws `DocOperationError` for fewer than 2 placeable objects or
 	 * an object with no position.
 	 */
 	layoutObjects(
 		doc: CanvasDoc,
 		ids: readonly string[] | undefined,
 		params?: LayoutObjectsParams,
+		canvasId?: string,
 	): LayoutObjectsResult;
 	/**
 	 * Redraw connectors without moving any shape: each one's ends and right-angled route
 	 * are chosen to go around the other shapes, the captions below them and the container
 	 * title bands, and to cross and run along one another as little as they can. Omitted
-	 * `ids` means every connector; a shape, group or container shape named stands for the
+	 * `ids` means every connector of the file's own document, or of the canvas `canvasId`
+	 * names; a shape, group or container shape named stands for the
 	 * connectors joining what it names. Nothing follows a shape moved afterwards. Throws
 	 * `DocOperationError` for a missing id.
 	 */
 	routeConnectors(
 		doc: CanvasDoc,
 		ids: readonly string[] | undefined,
+		canvasId?: string,
 	): RouteConnectorsResult;
 	/**
 	 * Wrap sibling objects in a new group and return its id, with the groups the grouping
@@ -480,11 +528,16 @@ export type DocOps = {
 	getGroupMembers(doc: CanvasDoc, groupId: string): string[];
 	/**
 	 * Read the box the given objects occupy together as drawn, each measured as
-	 * `getObjectBounds` measures it, or of the whole doc when `ids` is omitted; null when
+	 * `getObjectBounds` measures it, or of the whole of the file's own document when `ids`
+	 * is omitted (the canvas `canvasId` names, given one); null when
 	 * nothing measurable was found. Throws `DocOperationError` naming every
 	 * id that was not found.
 	 */
-	getCombinedBounds(doc: CanvasDoc, ids?: readonly string[]): Rect | null;
+	getCombinedBounds(
+		doc: CanvasDoc,
+		ids?: readonly string[],
+		canvasId?: string,
+	): Rect | null;
 	/**
 	 * Read one object as it sits in the doc — the doc's own object, not a copy, carrying every
 	 * field its type declares. Throws `DocOperationError` when the id is not in the doc.
@@ -498,14 +551,16 @@ export type DocOps = {
 	 */
 	getObjectBounds(doc: CanvasDoc, id: string): Rect | null;
 	/**
-	 * Summarize every object, group children included and flattened, in drawing order. What a
+	 * Summarize every object, group children included and flattened, in drawing order, a
+	 * canvas's nested objects following it with their `canvasId`. What a
 	 * caller reads instead of the whole doc when it only needs to know what is there. An object
 	 * of a type this instance does not know is listed too, flagged `unknownType`.
 	 */
 	listObjects(doc: CanvasDoc): ObjectSummary[];
 	/**
-	 * The same summaries, narrowed by type, text, enclosing rect or parent group. Every
-	 * condition given must hold. Throws `DocOperationError` when `inGroup` names no group.
+	 * The same summaries, narrowed by type, text, enclosing rect, parent group or holding
+	 * canvas. Every condition given must hold. Throws `DocOperationError` when `inGroup`
+	 * names no group or `inCanvas` no canvas.
 	 */
 	findObjects(doc: CanvasDoc, filter: ObjectFilter): ObjectSummary[];
 	/**
@@ -515,6 +570,18 @@ export type DocOps = {
 	 */
 	listTypes(): ObjectTypeSummary[];
 };
+
+/** The ids of entries naming one object each, for resolveOpDocument. */
+const collectEntryIds = (entries: readonly { id: string }[]): string[] =>
+	entries.map(({ id }) => id);
+
+/** The objects connector ends are asked to attach to, for resolveOpDocument. */
+const collectEndOwnerIds = (
+	entries: readonly { sourceId?: string; targetId?: string }[],
+): string[] =>
+	entries.flatMap(({ sourceId, targetId }) =>
+		[sourceId, targetId].filter((id) => id !== undefined),
+	);
 
 /**
  * Build a {@link DocOps}. `create` here is the factory prefix — it makes the instance, and
@@ -526,70 +593,158 @@ export type DocOps = {
 export const createDocOps = (config?: DocDefinitionsConfig): DocOps => {
 	const definitions = resolveDocDefinitions(config);
 	const validatorRegistry = createDocValidatorRegistry(config);
+	/** The document of the file an op naming these ids works on (resolveOpDocument). */
+	const scope = (
+		doc: CanvasDoc,
+		ids: Iterable<string>,
+		canvasId?: string,
+	): CanvasDoc => resolveOpDocument(doc, ids, canvasId, definitions).doc;
 	return {
-		addObject: (doc, type, params) => addObject(doc, type, params, definitions),
-		addObjects: (doc, entries) => addObjects(doc, entries, definitions),
-		connect: (doc, params) => connect(doc, params, definitions),
-		connectMany: (doc, entries) => connectMany(doc, entries, definitions),
-		deleteObjects: (doc, ids) => deleteObjects(doc, ids, definitions),
-		setPosition: (doc, id, params) => setPosition(doc, id, params, definitions),
-		setPositions: (doc, entries) => setPositions(doc, entries, definitions),
+		addObject: (doc, type, params, canvasId) =>
+			addObject(
+				resolveOpDocument(doc, [], canvasId, definitions),
+				type,
+				params,
+				definitions,
+				validatorRegistry,
+				createIdAllocator(doc),
+			),
+		addObjects: (doc, entries, canvasId) =>
+			addObjects(
+				resolveOpDocument(doc, [], canvasId, definitions),
+				entries,
+				definitions,
+				validatorRegistry,
+				createIdAllocator(doc),
+			),
+		connect: (doc, params, canvasId) =>
+			connect(
+				scope(doc, collectEndOwnerIds([params]), canvasId),
+				params,
+				definitions,
+				createIdAllocator(doc),
+			),
+		connectMany: (doc, entries, canvasId) =>
+			connectMany(
+				scope(doc, collectEndOwnerIds(entries), canvasId),
+				entries,
+				definitions,
+				createIdAllocator(doc),
+			),
+		deleteObjects: (doc, ids) =>
+			deleteObjects(scope(doc, ids), ids, definitions),
+		setPosition: (doc, id, params) =>
+			setPosition(scope(doc, [id]), id, params, definitions),
+		setPositions: (doc, entries) =>
+			setPositions(scope(doc, collectEntryIds(entries)), entries, definitions),
 		translateObjects: (doc, ids, deltaX, deltaY) =>
-			translateObjects(doc, ids, deltaX, deltaY, definitions),
+			translateObjects(scope(doc, ids), ids, deltaX, deltaY, definitions),
 		resizeObject: (doc, id, params) =>
-			resizeObject(doc, id, params, definitions),
-		resizeObjects: (doc, entries) => resizeObjects(doc, entries, definitions),
+			resizeObject(scope(doc, [id]), id, params, definitions),
+		resizeObjects: (doc, entries) =>
+			resizeObjects(scope(doc, collectEntryIds(entries)), entries, definitions),
 		setHeightMode: (doc, ids, params) =>
-			setHeightMode(doc, ids, params, definitions),
-		setStyle: (doc, ids, style) => setStyle(doc, ids, style, definitions),
-		setBackground,
-		setView,
-		setMeta: (doc, params) => setMeta(doc, params, definitions),
+			setHeightMode(scope(doc, ids), ids, params, definitions),
+		setStyle: (doc, ids, style) =>
+			setStyle(scope(doc, ids), ids, style, definitions),
+		setBackground: (doc, color, canvasId) =>
+			setBackground(scope(doc, [], canvasId), color),
+		setView: (doc, params, canvasId) =>
+			setView(resolveOpDocument(doc, [], canvasId, definitions), params),
+		setMeta: (doc, params, canvasId) =>
+			setMeta(
+				scope(doc, params.id === undefined ? [] : [params.id], canvasId),
+				params,
+				definitions,
+			),
 		setExtraProps: (doc, id, extraProps) =>
-			setExtraProps(doc, id, extraProps, definitions),
+			setExtraProps(scope(doc, [id]), id, extraProps, definitions),
 		replaceObject: (doc, id, replacement) =>
-			replaceObject(doc, id, replacement, validatorRegistry, definitions),
+			replaceObject(
+				scope(doc, [id]),
+				id,
+				replacement,
+				validatorRegistry,
+				definitions,
+			),
 		setInlineTextStyle: (doc, id, params) =>
-			setInlineTextStyle(doc, id, params, definitions),
+			setInlineTextStyle(scope(doc, [id]), id, params, definitions),
 		setInlineTextStyles: (doc, entries) =>
-			setInlineTextStyles(doc, entries, definitions),
+			setInlineTextStyles(
+				scope(doc, collectEntryIds(entries)),
+				entries,
+				definitions,
+			),
 		setRotation: (doc, ids, rotation) =>
-			setRotation(doc, ids, rotation, definitions),
-		setPoints: (doc, id, points) => setPoints(doc, id, points, definitions),
-		setPointsMany: (doc, entries) => setPointsMany(doc, entries, definitions),
+			setRotation(scope(doc, ids), ids, rotation, definitions),
+		setPoints: (doc, id, points) =>
+			setPoints(scope(doc, [id]), id, points, definitions),
+		setPointsMany: (doc, entries) =>
+			setPointsMany(scope(doc, collectEntryIds(entries)), entries, definitions),
 		reorderObjects: (doc, ids, placement) =>
-			reorderObjects(doc, ids, placement, definitions),
-		getZOrder: (doc, id) => getZOrder(doc, id, definitions),
-		setText: (doc, id, text, slot) => setText(doc, id, text, slot, definitions),
-		setTexts: (doc, entries) => setTexts(doc, entries, definitions),
-		getText: (doc, id, slot) => getText(doc, id, slot, definitions),
+			reorderObjects(scope(doc, ids), ids, placement, definitions),
+		getZOrder: (doc, id) => getZOrder(scope(doc, [id]), id, definitions),
+		setText: (doc, id, text, slot) =>
+			setText(scope(doc, [id]), id, text, slot, definitions),
+		setTexts: (doc, entries) =>
+			setTexts(scope(doc, collectEntryIds(entries)), entries, definitions),
+		getText: (doc, id, slot) =>
+			getText(scope(doc, [id]), id, slot, definitions),
 		updateConnector: (doc, id, params) =>
-			updateConnector(doc, id, params, definitions),
+			updateConnector(
+				scope(doc, [id, ...collectEndOwnerIds([params])]),
+				id,
+				params,
+				definitions,
+			),
 		updateConnectors: (doc, entries) =>
-			updateConnectors(doc, entries, definitions),
+			updateConnectors(
+				scope(doc, [
+					...collectEntryIds(entries),
+					...collectEndOwnerIds(entries),
+				]),
+				entries,
+				definitions,
+			),
 		remapConnectPoints: (doc, ownerId, remap) =>
-			remapConnectPoints(doc, ownerId, remap, definitions),
-		getConnectors: (doc, id) => getConnectors(doc, id, definitions),
-		getConnectedObjects: (doc, id) => getConnectedObjects(doc, id, definitions),
-		alignObjects: (doc, ids, edge) => alignObjects(doc, ids, edge, definitions),
+			remapConnectPoints(scope(doc, [ownerId]), ownerId, remap, definitions),
+		getConnectors: (doc, id) =>
+			getConnectors(scope(doc, [id]), id, definitions),
+		getConnectedObjects: (doc, id) =>
+			getConnectedObjects(scope(doc, [id]), id, definitions),
+		alignObjects: (doc, ids, edge) =>
+			alignObjects(scope(doc, ids), ids, edge, definitions),
 		distributeObjects: (doc, ids, axis, spacing) =>
-			distributeObjects(doc, ids, axis, spacing, definitions),
-		layoutObjects: (doc, ids, params = {}) =>
-			layoutObjects(doc, ids, params, definitions),
-		routeConnectors: (doc, ids) => routeConnectors(doc, ids, definitions),
-		groupObjects: (doc, ids) => groupObjects(doc, ids, definitions),
-		dissolveGroup: (doc, id) => dissolveGroup(doc, id, definitions),
-		dissolveGroups: (doc, ids) => dissolveGroups(doc, ids, definitions),
+			distributeObjects(scope(doc, ids), ids, axis, spacing, definitions),
+		layoutObjects: (doc, ids, params = {}, canvasId) =>
+			layoutObjects(scope(doc, ids ?? [], canvasId), ids, params, definitions),
+		// Scoped by routeConnectors itself, which is also exported on its own.
+		routeConnectors: (doc, ids, canvasId) =>
+			routeConnectors(doc, ids, definitions, canvasId),
+		groupObjects: (doc, ids) =>
+			groupObjects(scope(doc, ids), ids, definitions, createIdAllocator(doc)),
+		dissolveGroup: (doc, id) =>
+			dissolveGroup(scope(doc, [id]), id, definitions),
+		dissolveGroups: (doc, ids) =>
+			dissolveGroups(scope(doc, ids), ids, definitions),
 		addObjectsToGroup: (doc, groupId, ids) =>
-			addObjectsToGroup(doc, groupId, ids, definitions),
+			addObjectsToGroup(
+				scope(doc, [groupId, ...ids]),
+				groupId,
+				ids,
+				definitions,
+			),
 		removeObjectsFromGroup: (doc, ids) =>
-			removeObjectsFromGroup(doc, ids, definitions),
-		getParentGroup: (doc, id) => getParentGroup(doc, id, definitions),
+			removeObjectsFromGroup(scope(doc, ids), ids, definitions),
+		getParentGroup: (doc, id) =>
+			getParentGroup(scope(doc, [id]), id, definitions),
 		getGroupMembers: (doc, groupId) =>
-			getGroupMembers(doc, groupId, definitions),
-		getCombinedBounds: (doc, ids) => getCombinedBounds(doc, ids, definitions),
-		getObject: (doc, id) => getObject(doc, id, definitions),
-		getObjectBounds: (doc, id) => getObjectBounds(doc, id, definitions),
+			getGroupMembers(scope(doc, [groupId]), groupId, definitions),
+		getCombinedBounds: (doc, ids, canvasId) =>
+			getCombinedBounds(scope(doc, ids ?? [], canvasId), ids, definitions),
+		getObject: (doc, id) => getObject(scope(doc, [id]), id, definitions),
+		getObjectBounds: (doc, id) =>
+			getObjectBounds(scope(doc, [id]), id, definitions),
 		listObjects: (doc) => listObjects(doc, definitions),
 		findObjects: (doc, filter) => findObjects(doc, filter, definitions),
 		listTypes: () => listTypes(definitions),

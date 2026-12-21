@@ -3,12 +3,14 @@ import { describe, expect, it, vi } from "vitest";
 
 import { applyHandleOp } from "../applyHandleOp";
 import { createFakeHandleControl } from "./fakeHandleControl";
+import { createNestedDrawnDoc, EMPTY_DOC } from "./nestedDrawnDoc";
 
 describe("applyHandleOp", () => {
 	it("fails when no canvas is on screen", async () => {
 		const result = await applyHandleOp(
 			{ kind: "fitView", target: "all" },
 			createFakeHandleControl({ isAvailable: () => false }),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(false);
@@ -19,10 +21,40 @@ describe("applyHandleOp", () => {
 		const result = await applyHandleOp(
 			{ kind: "selectObjects", ids: ["rect-1", "rect-2"] },
 			createFakeHandleControl(),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(true);
 		expect(result.text).toBe('selected "rect-1", "rect-2"');
+	});
+
+	it("refuses an id inside a nested canvas without reaching the canvas on screen", async () => {
+		const selectObjects = vi.fn(() => ({
+			selectedIds: ["rect-2"],
+			ignoredIds: [],
+		}));
+		const result = await applyHandleOp(
+			{ kind: "selectObjects", ids: ["rect-1", "rect-2"] },
+			createFakeHandleControl({ selectObjects }),
+			createNestedDrawnDoc(),
+		);
+
+		expect(result.ok).toBe(false);
+		expect(result.text).toContain('"rect-2" inside canvas "canvas-1"');
+		expect(result.text).toContain("screen tools reach only the outer canvas");
+		expect(result.text).not.toContain('"rect-1"');
+		expect(selectObjects).not.toHaveBeenCalled();
+	});
+
+	it("refuses a single nested id given as id, as measureText takes it", async () => {
+		const result = await applyHandleOp(
+			{ kind: "measureText", id: "rect-2" },
+			createFakeHandleControl(),
+			createNestedDrawnDoc(),
+		);
+
+		expect(result.ok).toBe(false);
+		expect(result.text).toContain('"rect-2" inside canvas "canvas-1"');
 	});
 
 	it("adds the ids it could not select, with the reason", async () => {
@@ -34,6 +66,7 @@ describe("applyHandleOp", () => {
 					ignoredIds: ["gone"],
 				}),
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(true);
@@ -46,6 +79,7 @@ describe("applyHandleOp", () => {
 			createFakeHandleControl({
 				selectObjects: () => ({ selectedIds: [], ignoredIds: ["gone"] }),
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(false);
@@ -58,6 +92,7 @@ describe("applyHandleOp", () => {
 			createFakeHandleControl({
 				selectObjects: () => ({ selectedIds: [], ignoredIds: ["rect-1"] }),
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(false);
@@ -68,6 +103,7 @@ describe("applyHandleOp", () => {
 		const result = await applyHandleOp(
 			{ kind: "selectObjects", ids: [] },
 			createFakeHandleControl(),
+			EMPTY_DOC,
 		);
 
 		expect(result).toEqual({ ok: true, text: "cleared the selection" });
@@ -79,6 +115,7 @@ describe("applyHandleOp", () => {
 			createFakeHandleControl({
 				centerView: () => ({ minX: 50, minY: 100, zoom: 2 }),
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(true);
@@ -93,10 +130,12 @@ describe("applyHandleOp", () => {
 		const all = await applyHandleOp(
 			{ kind: "fitView", target: "all" },
 			handleControl,
+			EMPTY_DOC,
 		);
 		const selection = await applyHandleOp(
 			{ kind: "fitView", target: "selection" },
 			handleControl,
+			EMPTY_DOC,
 		);
 
 		expect(all.ok).toBe(false);
@@ -117,6 +156,7 @@ describe("applyHandleOp", () => {
 		const result = await applyHandleOp(
 			{ kind: "fitView", target: "selection" },
 			handleControl,
+			EMPTY_DOC,
 		);
 
 		expect(receivedTargets).toEqual(["selection"]);
@@ -139,6 +179,7 @@ describe("applyHandleOp (measuring)", () => {
 					isOverflowing: false,
 				}),
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(true);
@@ -163,6 +204,7 @@ describe("applyHandleOp (measuring)", () => {
 					isOverflowing: true,
 				}),
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(true);
@@ -185,6 +227,7 @@ describe("applyHandleOp (measuring)", () => {
 		const result = await applyHandleOp(
 			{ kind: "measureText", id: "md-1" },
 			createFakeHandleControl({ measureText: () => measurement }),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(true);
@@ -224,6 +267,7 @@ describe("applyHandleOp (measuring)", () => {
 			const pending = applyHandleOp(
 				{ kind: "measureText", id: "md-1" },
 				createFakeHandleControl({ measureText }),
+				EMPTY_DOC,
 			);
 			resolveFontsReady();
 			const result = await pending;
@@ -252,6 +296,7 @@ describe("applyHandleOp (measuring)", () => {
 			await applyHandleOp(
 				{ kind: "measureText", id: "rect-1" },
 				createFakeHandleControl({ measureText }),
+				EMPTY_DOC,
 			);
 
 			expect(measureText).toHaveBeenCalledTimes(1);
@@ -264,6 +309,7 @@ describe("applyHandleOp (measuring)", () => {
 		const result = await applyHandleOp(
 			{ kind: "measureText", id: "gone", slot: "title" },
 			createFakeHandleControl(),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(false);
@@ -314,6 +360,7 @@ describe("applyHandleOp (measuring)", () => {
 		const result = await applyHandleOp(
 			{ kind: "findOverlaps" },
 			createFakeHandleControl({ findOverlaps: () => mixedOverlaps }),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(true);
@@ -333,6 +380,7 @@ describe("applyHandleOp (measuring)", () => {
 		const result = await applyHandleOp(
 			{ kind: "findOverlaps", includeContained: true },
 			createFakeHandleControl({ findOverlaps: () => mixedOverlaps }),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(true);
@@ -364,6 +412,7 @@ describe("applyHandleOp (measuring)", () => {
 			const result = await applyHandleOp(
 				{ kind: "findOverlaps", includeContained },
 				createFakeHandleControl({ findOverlaps: () => containedOnly }),
+				EMPTY_DOC,
 			);
 
 			expect(result.ok).toBe(true);
@@ -378,10 +427,12 @@ describe("applyHandleOp (measuring)", () => {
 		const all = await applyHandleOp(
 			{ kind: "findOverlaps" },
 			createFakeHandleControl(),
+			EMPTY_DOC,
 		);
 		const named = await applyHandleOp(
 			{ kind: "findOverlaps", ids: ["box-a", "box-b"] },
 			createFakeHandleControl(),
+			EMPTY_DOC,
 		);
 
 		expect(all.ok).toBe(true);
@@ -404,6 +455,7 @@ describe("applyHandleOp (measuring)", () => {
 					{ x: 60, y: 90 },
 				],
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(true);
@@ -418,6 +470,7 @@ describe("applyHandleOp (measuring)", () => {
 		const result = await applyHandleOp(
 			{ kind: "measureConnectorPath", id: "rect-1" },
 			createFakeHandleControl(),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(false);
@@ -431,6 +484,7 @@ describe("applyHandleOp (measuring)", () => {
 			createFakeHandleControl({
 				measureVisualBounds: () => ({ x: 10, y: 20, width: 300, height: 140 }),
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(true);
@@ -445,6 +499,7 @@ describe("applyHandleOp (measuring)", () => {
 		const result = await applyHandleOp(
 			{ kind: "measureVisualBounds", ids: ["gone"] },
 			createFakeHandleControl(),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(false);
@@ -456,6 +511,7 @@ describe("applyHandleOp (measuring)", () => {
 		const result = await applyHandleOp(
 			{ kind: "findOverlaps" },
 			createFakeHandleControl({ isAvailable: () => false }),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(false);
@@ -473,6 +529,7 @@ describe("applyHandleOp (reading and writing the view)", () => {
 					visibleWorldRect: { x: -50, y: 20, width: 400, height: 300 },
 				}),
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(true);
@@ -494,6 +551,7 @@ describe("applyHandleOp (reading and writing the view)", () => {
 					return camera;
 				},
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(receivedCameras).toEqual([{ minX: 100, minY: 200, zoom: 0.5 }]);
@@ -512,6 +570,7 @@ describe("applyHandleOp (reading and writing the view)", () => {
 					return { minX: -20, minY: 0, zoom: 1 };
 				},
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(receivedRects).toEqual([{ x: 0, y: 0, width: 400, height: 300 }]);
@@ -524,6 +583,7 @@ describe("applyHandleOp (reading and writing the view)", () => {
 		const result = await applyHandleOp(
 			{ kind: "fitView", rect: { x: 10, y: 10, width: 0, height: 0 } },
 			createFakeHandleControl({ fitViewToRect: () => null }),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(false);
@@ -545,6 +605,7 @@ describe("applyHandleOp (reading and writing the view)", () => {
 					return { minX: 0, minY: -50, zoom: 2 };
 				},
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(measuredIds).toEqual([["a", "b"]]);
@@ -566,6 +627,7 @@ describe("applyHandleOp (reading and writing the view)", () => {
 					return { minX: 0, minY: 0, zoom: 1 };
 				},
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(false);
@@ -577,6 +639,7 @@ describe("applyHandleOp (reading and writing the view)", () => {
 		const result = await applyHandleOp(
 			{ kind: "fitView", target: "selection", ids: ["a"] },
 			createFakeHandleControl(),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(false);
@@ -593,8 +656,13 @@ describe("applyHandleOp (reading and writing the view)", () => {
 				rect: { x: 0, y: 0, width: 10, height: 10 },
 			},
 			handleControl,
+			EMPTY_DOC,
 		);
-		const neither = await applyHandleOp({ kind: "fitView" }, handleControl);
+		const neither = await applyHandleOp(
+			{ kind: "fitView" },
+			handleControl,
+			EMPTY_DOC,
+		);
 
 		expect(both.ok).toBe(false);
 		expect(both.text).toContain("at most one of target, ids and rect");
@@ -614,6 +682,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 					return ["rect-2", "rect-1"];
 				},
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(receivedTargets).toEqual([
@@ -630,6 +699,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 		const result = await applyHandleOp(
 			{ kind: "hitTest", rect: { x: 0, y: 0, width: 200, height: 100 } },
 			createFakeHandleControl({ hitTest: () => ["rect-1"] }),
+			EMPTY_DOC,
 		);
 
 		expect(result.text).toContain("(0, 0) 200 x 100 px");
@@ -639,6 +709,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 		const result = await applyHandleOp(
 			{ kind: "hitTest", point: { x: 900, y: 900 } },
 			createFakeHandleControl(),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(true);
@@ -650,6 +721,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 		const result = await applyHandleOp(
 			{ kind: "hitTest" },
 			createFakeHandleControl(),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(false);
@@ -660,6 +732,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 		const result = await applyHandleOp(
 			{ kind: "getSelection" },
 			createFakeHandleControl({ getSelectedIds: () => ["rect-1", "rect-2"] }),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(true);
@@ -671,6 +744,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 		const result = await applyHandleOp(
 			{ kind: "getSelection" },
 			createFakeHandleControl(),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(true);
@@ -693,6 +767,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 					isBusy: true,
 				}),
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(true);
@@ -716,6 +791,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 					isBusy: true,
 				}),
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(result.text).toContain("Hold off on edits");
@@ -736,6 +812,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 					isBusy: true,
 				}),
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(result.text).toContain('a "move" drag is in progress');
@@ -757,6 +834,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 					isBusy: true,
 				}),
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(result.text).toContain(
@@ -781,6 +859,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 					isBusy: false,
 				}),
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(result.text).toContain("the polygon drawing tool is armed");
@@ -802,6 +881,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 					isBusy: true,
 				}),
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(result.text).toContain("the view is still coasting");
@@ -823,6 +903,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 					isBusy: false,
 				}),
 			}),
+			EMPTY_DOC,
 		);
 
 		expect(result).toEqual({
@@ -835,6 +916,7 @@ describe("applyHandleOp (hit testing, selection, status)", () => {
 		const result = await applyHandleOp(
 			{ kind: "getInteractionStatus" },
 			createFakeHandleControl(),
+			EMPTY_DOC,
 		);
 
 		expect(result).toEqual({
@@ -849,6 +931,7 @@ describe("applyHandleOp (coordinate conversion)", () => {
 		const result = await applyHandleOp(
 			{ kind: "toWorld", x: 320, y: 240 },
 			createFakeHandleControl({ toWorld: () => ({ x: 100, y: 50 }) }),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(true);
@@ -859,6 +942,7 @@ describe("applyHandleOp (coordinate conversion)", () => {
 		const result = await applyHandleOp(
 			{ kind: "toWorld", x: 320, y: 240 },
 			createFakeHandleControl({ toWorld: () => null }),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(false);
@@ -870,6 +954,7 @@ describe("applyHandleOp (coordinate conversion)", () => {
 		const result = await applyHandleOp(
 			{ kind: "toClient", x: 100, y: 50 },
 			createFakeHandleControl({ toClient: () => ({ x: 320, y: 240 }) }),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(true);
@@ -881,6 +966,7 @@ describe("applyHandleOp (coordinate conversion)", () => {
 		const result = await applyHandleOp(
 			{ kind: "toClient", x: 100, y: 50 },
 			createFakeHandleControl(),
+			EMPTY_DOC,
 		);
 
 		expect(result.ok).toBe(false);

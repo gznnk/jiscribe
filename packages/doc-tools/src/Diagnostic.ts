@@ -11,6 +11,11 @@ export type Diagnostic = {
 	severity: DiagnosticSeverity;
 	/** Id of the object the finding is about; absent for a document-wide one. */
 	objectId?: string;
+	/**
+	 * Id of the canvas object whose nested document holds the object, whose
+	 * coordinates the finding's numbers are in; absent in the file's own document.
+	 */
+	canvasId?: string;
 	/** Path into the document as the parser spells it (`root[3].width`), where the finding has one. */
 	path?: string;
 	/** One line, in English, naming what is wrong and the numbers behind it. */

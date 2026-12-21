@@ -83,6 +83,15 @@ covers that.
 
 ### Changed
 
+- **A `canvas` object's document counts as one value of it in `get_changes`,
+  `undo` and the viewer's merge** (a known limit). An edit inside a canvas
+  object reads as that canvas object changing; `undo` puts its whole document
+  back, and is refused when anyone else has changed anything inside the same
+  canvas object since. The document tools themselves reach the objects inside
+  (`add_objects` with `parentCanvasId`, and the other changes listed in the
+  engine's changelog); the screen tools, `capture_canvas` and `export_image`
+  given `ids` refuse an object inside a canvas object, reaching only the outer
+  canvas for now.
 - **A document tool refuses to take a shape past 1,000,000 px either way**,
   the write refused as a `diagnose_canvas` finding is, naming each value. It
   is judged by shape, so in a file already holding one, the other shapes and
