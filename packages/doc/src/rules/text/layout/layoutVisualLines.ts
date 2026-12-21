@@ -1,3 +1,4 @@
+import { findFirstOverflow } from "./findFirstOverflow";
 import { isSpaceCharacter } from "./isSpaceCharacter";
 import type { OffsetMeasurer, TextRange } from "./textOffsets";
 import { createOffsetMeasurer, splitAuthoredLines } from "./textOffsets";
@@ -68,6 +69,9 @@ const unitBreakEnd = (plain: string, unit: TextRange): number => {
 	return end;
 };
 
+/** A stretch of the text with its rendered width, trailing spaces included. */
+type MeasuredRange = TextRange & { width: number };
+
 /**
  * Breaks one authored line into the visual lines it occupies: units are packed
  * greedily, and a unit too long for an empty line is split between characters
@@ -82,51 +86,108 @@ const unitBreakEnd = (plain: string, unit: TextRange): number => {
  * a text of its own gets is measured whole (calcTextBlockSize), so measuring the
  * fit the same way is what keeps a line that sized its own box from wrapping
  * inside it.
+ *
+ * The last piece that fits is searched for rather than scanned to, which takes
+ * O(log n) measurements per visual line instead of one per piece. The search
+ * finds the piece a scan would as long as a longer stretch from the same start
+ * never measures narrower. Shaping can break that — an emoji ZWJ sequence, whose
+ * code points {@link CJK_BREAKABLE_PATTERN} makes units of their own, or Arabic
+ * joining inside an over-long unit — and there the line still fits and the piece
+ * after it still does not, but a shorter stretch that overflowed can be stepped
+ * over, so the line may end later than a scan would end it.
  */
 const wrapLine = (
 	plain: string,
 	line: TextRange,
 	measurer: OffsetMeasurer,
 	availableWidth: number,
-): TextRange[] => {
-	const wrapped: TextRange[] = [];
+): MeasuredRange[] => {
+	const wrapped: MeasuredRange[] = [];
 	let lineStart = line.start;
+	// The last end measured to fit from lineStart, and its width, so a line closed
+	// there is not measured again. Every search probes past the last end that fit,
+	// and every change of lineStart resets the pair.
+	let fittingEnd = line.start;
+	let fittingWidth = 0;
+
+	const fitsFromLineStart = (end: number): boolean => {
+		const width = measurer.width(lineStart, end);
+		if (width > availableWidth) {
+			return false;
+		}
+		fittingEnd = end;
+		fittingWidth = width;
+		return true;
+	};
+
+	const measureFromLineStart = (end: number): number =>
+		end === fittingEnd ? fittingWidth : measurer.width(lineStart, end);
 
 	const breakAt = (offset: number): void => {
-		wrapped.push({ start: lineStart, end: offset });
+		wrapped.push({
+			start: lineStart,
+			end: offset,
+			width: measureFromLineStart(offset),
+		});
 		lineStart = offset;
+		fittingEnd = offset;
+		fittingWidth = 0;
 	};
 
 	const placeCharacters = (unit: TextRange): void => {
+		// Spaces never decide a break, so only the non-space characters are candidates.
+		const charStarts: number[] = [];
+		const charEnds: number[] = [];
 		let offset = unit.start;
 		for (const char of plain.slice(unit.start, unit.end)) {
 			const charEnd = offset + char.length;
-			if (
-				!isSpaceCharacter(char) &&
-				offset > lineStart &&
-				measurer.width(lineStart, charEnd) > availableWidth
-			) {
-				breakAt(offset);
+			if (!isSpaceCharacter(char)) {
+				charStarts.push(offset);
+				charEnds.push(charEnd);
 			}
 			offset = charEnd;
 		}
+		let charIndex = 0;
+		for (;;) {
+			// A character a line starts at stays on it however wide it is.
+			while (
+				charIndex < charStarts.length &&
+				charStarts[charIndex] <= lineStart
+			) {
+				charIndex += 1;
+			}
+			charIndex = findFirstOverflow(charEnds, charIndex, fitsFromLineStart);
+			if (charIndex === charStarts.length) {
+				return;
+			}
+			breakAt(charStarts[charIndex]);
+		}
 	};
 
-	for (const unit of splitIntoWrapUnits(plain, line)) {
-		// Trailing spaces hang past the edge under pre-wrap, so they never decide a break.
-		const breakEnd = unitBreakEnd(plain, unit);
-		if (measurer.width(lineStart, breakEnd) <= availableWidth) {
-			continue;
+	const units = splitIntoWrapUnits(plain, line);
+	// Trailing spaces hang past the edge under pre-wrap, so they never decide a break.
+	const unitBreakEnds = units.map((unit) => unitBreakEnd(plain, unit));
+	let unitIndex = 0;
+	for (;;) {
+		unitIndex = findFirstOverflow(unitBreakEnds, unitIndex, fitsFromLineStart);
+		if (unitIndex === units.length) {
+			break;
 		}
+		const unit = units[unitIndex];
+		unitIndex += 1;
 		if (lineStart < unit.start) {
 			breakAt(unit.start);
-			if (measurer.width(unit.start, breakEnd) <= availableWidth) {
+			if (fitsFromLineStart(unitBreakEnds[unitIndex - 1])) {
 				continue;
 			}
 		}
 		placeCharacters(unit);
 	}
-	wrapped.push({ start: lineStart, end: line.end });
+	wrapped.push({
+		start: lineStart,
+		end: line.end,
+		width: measureFromLineStart(line.end),
+	});
 
 	return wrapped;
 };
@@ -161,13 +222,13 @@ export const layoutVisualLines = (
 	return splitAuthoredLines(plain)
 		.flatMap((line) =>
 			wrapWidth === undefined
-				? [line]
+				? [{ ...line, width: measurer.width(line.start, line.end) }]
 				: wrapLine(plain, line, measurer, wrapWidth),
 		)
 		.map((line) => ({
 			start: line.start,
 			end: line.end,
-			width: measurer.width(line.start, line.end),
+			width: line.width,
 			height: measurer.lineHeight(line.start, line.end),
 		}));
 };
