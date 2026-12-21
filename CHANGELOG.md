@@ -15,6 +15,29 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Added
 
+- **`ObjectFeatures.transform` takes an object form, one flag per part
+  (`@jiscribe/doc`).** `{ turnAndFlip?: boolean; aspectLock?: boolean }`:
+  `turnAndFlip` gives the type's doc `rotation` / `flipX` / `flipY` and its
+  state `rotation` / `scaleX` / `scaleY`; `aspectLock` gives both
+  `lockAspectRatio`. `true` still means both; omitted, `false` or `{}` means
+  neither. A frame type without `turnAndFlip` is a frame on the canvas all the
+  same: it is resized, snapped, hit, anchored by connectors (edge anchors and
+  outline snapping included) and exported as an unturned one is, its state
+  carries no turn fields and none is written back. A selection holding such an
+  object at any depth offers no rotation knob or field, refuses a rotation
+  gesture and a stated rotation, and stops a resize at the opposite edge
+  instead of flipping; `docOps.setRotation` skips such an object into
+  `ignoredIds` and refuses a group holding one, naming it (a polyline, a
+  polygon or a connector, which declare no `transform`, are skipped too, but a
+  group holding one still turns). `readTransformFeatures` reads the
+  declaration as a `TransformFeatures` (`{ turnAndFlip, aspectLock }`),
+  `collectTransformKeys` gives the transform fields a doc of the type may
+  carry, `isUnturnableFrame` tells a type a selection or a group holding it may
+  not be turned for, and `readTransformedFrame` reads a value as the turned
+  frame a geometry calculation takes — unturned for a type without
+  `turnAndFlip`, whatever stray fields it holds. `readTurnAndFlip` reads
+  only the rotation and flips, by the same rule, without building the frame.
+  `docOps.listTypes` gives every type's `transform` flags.
 - **A coordinate or size past 1,000,000 px either way is held off.**
   `@jiscribe/doc` exports the bound as `GEOMETRY_MAGNITUDE_MAX`, and
   `findGeometryValuesOverMax` (with its result types `GeometryValueOverMax` /
@@ -231,6 +254,20 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   label. What is pressed is wider than the bar: from the entity's edge to past
   the bar, the full length of the row or lane. The connection points on the
   top and left edges move in with them, the grips reaching less far out.
+- **Breaking: `mapTransformDocToState` and `mapTransformStateToDoc`
+  (`@jiscribe/canvas`, `@jiscribe/canvas-sdk`) take the type's
+  features as a second argument.** They map the fields of each flag its
+  `transform` declares and no others, so a type without `turnAndFlip` gets no
+  `rotation` / `scaleX` / `scaleY` on its state and writes no `rotation` /
+  `flipX` / `flipY` back. Pass the type's own features constant. The doc or
+  state argument may be of a type that declares none of the transform fields.
+- **`createFrameObject` and `createFrameBehavior` (`@jiscribe/canvas`,
+  `@jiscribe/canvas-sdk`) take any frame state.** `createFrameObject`'s state
+  was required to carry `rotation` / `scaleX` / `scaleY` and now needs only the
+  frame (`cx` / `cy` / `width` / `height`); `createFrameBehavior`'s was
+  required to be a `TransformedFrame` and now is an `ObjectState & Frame`. The
+  turn drawn and computed with is read through `readTransformedFrame`, and a
+  state of a type without `turnAndFlip` is written back with its frame alone.
 - **The AI tools refuse a coordinate, size, offset or spacing past
   `GEOMETRY_MAGNITUDE_MAX` in their arguments**: `add_objects`,
   `set_positions`, `resize_objects`, `set_height_mode`, `translate_objects`,
@@ -342,6 +379,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Removed
 
+- **Breaking: `ObjectTransformHandles.rotate` (`@jiscribe/canvas`) is gone.**
+  Whether the rotation knob is drawn follows the selection: it is drawn unless
+  the selection holds, at any depth, an object of a frame type whose
+  `features.transform` gives no `turnAndFlip`.
 - **Breaking: `@jiscribe/canvas/unstable`, `@jiscribe/doc/unstable` and every
   deeper `@jiscribe/doc` path are gone.** What they exported is on the package
   roots: import from `@jiscribe/canvas` and `@jiscribe/doc` instead. That

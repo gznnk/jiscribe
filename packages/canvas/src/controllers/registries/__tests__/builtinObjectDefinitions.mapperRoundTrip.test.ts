@@ -1,4 +1,5 @@
 import type { ObjectDoc } from "@jiscribe/doc";
+import { readTransformFeatures } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import { BUILTIN_OBJECT_DEFINITIONS } from "../applyObjectDefinition";
@@ -60,7 +61,7 @@ describe("BUILTIN_OBJECT_DEFINITIONS: Doc→State→Doc round trip", () => {
 		});
 
 		it("preserves rotation and flip across the round trip", () => {
-			if (!definition.features.transform) {
+			if (!readTransformFeatures(definition.features).turnAndFlip) {
 				// Poly shapes carry no transform; rotation on their Doc is not a declared field.
 				return;
 			}

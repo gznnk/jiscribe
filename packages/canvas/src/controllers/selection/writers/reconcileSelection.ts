@@ -1,9 +1,9 @@
-import { isPoly } from "@jiscribe/doc";
 import { isTransformedFrame } from "@jiscribe/geometry";
 
 import type { ObjectPartKindRegistry } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { isTextStyleState } from "../../../states/objects/base/TextStyleState";
+import { isPolyGeometryState } from "../../../states/objects/utils/isPolyGeometryState";
 import type { CanvasControllerState, TextEditDraft } from "../../CanvasTypes";
 import { NORMAL_MODE } from "../../utils/uiState/normalMode";
 import { readTextEditDraft } from "../../utils/uiState/readTextEditDraft";
@@ -70,9 +70,9 @@ const isTextEditOwnerLive = (target: ObjectState | undefined): boolean =>
 	target !== undefined && isTextStyleState(target) && target.text !== undefined;
 
 /**
- * Whether the poly rotation still frames the sole selected object: a polygon
- * or polyline (a poly other than a connector, framed by its outline) that is
- * still there.
+ * Whether the poly rotation still frames the sole selected object: a shape of
+ * the poly geometry (a polygon, a polyline; isPolyGeometryState), framed by its
+ * outline, that is still there.
  */
 const isSelectionPolyRotationLive = (
 	state: CanvasControllerState,
@@ -86,8 +86,7 @@ const isSelectionPolyRotationLive = (
 	return (
 		target !== undefined &&
 		!isTransformedFrame(target) &&
-		isPoly(target) &&
-		target.type !== "connector"
+		isPolyGeometryState(target)
 	);
 };
 

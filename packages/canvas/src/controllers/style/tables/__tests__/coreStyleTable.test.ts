@@ -48,6 +48,13 @@ describe("coreStyleTable", () => {
 		expect(kindsOf({ transform: true })).toEqual(["lockAspectRatio"]);
 	});
 
+	it("brings the aspect-ratio lock for aspectLock, and not for turnAndFlip alone", () => {
+		expect(kindsOf({ transform: { aspectLock: true } })).toEqual([
+			"lockAspectRatio",
+		]);
+		expect(kindsOf({ transform: { turnAndFlip: true } })).toEqual([]);
+	});
+
 	// The body group alone does not bring it: a type whose region is its whole box
 	// names one place with both bases, so it declares no basis to switch.
 	it("the declared vertical basis brings its switch", () => {

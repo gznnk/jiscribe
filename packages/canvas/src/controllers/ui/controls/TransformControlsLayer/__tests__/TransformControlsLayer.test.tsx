@@ -1,5 +1,10 @@
 // @vitest-environment jsdom
 
+import {
+	ConnectorFeatures,
+	PolygonFeatures,
+	PolylineFeatures,
+} from "@jiscribe/doc";
 import type { TransformedFrame } from "@jiscribe/geometry";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -35,6 +40,7 @@ const render = (element: React.ReactElement): HTMLElement => {
 const polygon = {
 	id: "poly",
 	type: "polygon",
+	features: PolygonFeatures,
 	points: [
 		{ x: 0, y: 0 },
 		{ x: 100, y: 0 },
@@ -45,6 +51,7 @@ const polygon = {
 const polyline = {
 	id: "poly",
 	type: "polyline",
+	features: PolylineFeatures,
 	points: [
 		{ x: 0, y: 0 },
 		{ x: 100, y: 50 },
@@ -54,6 +61,7 @@ const polyline = {
 const connector = {
 	id: "poly",
 	type: "connector",
+	features: ConnectorFeatures,
 	points: [{ x: 50, y: 50 }],
 	source: { anchor: { kind: "free", point: { x: 0, y: 0 } } },
 	target: { anchor: { kind: "free", point: { x: 100, y: 0 } } },
@@ -79,6 +87,7 @@ const renderLayer = (
 			selectionDragKind={null}
 			selectionPolyRotation={selectionPolyRotation}
 			isVertexDragging={isVertexDragging}
+			transformDragAllowedSelectionTransforms={null}
 		/>,
 	);
 
@@ -96,7 +105,9 @@ const knobPosition = (container: HTMLElement) => {
 /** Where TransformControls itself puts the knob for `frame` */
 const knobPositionFor = (frame: TransformedFrame) =>
 	knobPosition(
-		render(<TransformControls frame={frame} handles={{ resize: false }} />),
+		render(
+			<TransformControls frame={frame} handles={{ resize: false }} rotatable />,
+		),
 	);
 
 const BOUNDING_FRAME: TransformedFrame = {
@@ -136,6 +147,7 @@ describe("TransformControlsLayer: a single polygon or polyline", () => {
 		const curvedPolyline = {
 			id: "poly",
 			type: "polyline",
+			features: PolylineFeatures,
 			points: [
 				{ x: 0, y: 0, handleOut: { x: 0, y: -60 } },
 				{ x: 100, y: 0, handleIn: { x: 0, y: -60 } },

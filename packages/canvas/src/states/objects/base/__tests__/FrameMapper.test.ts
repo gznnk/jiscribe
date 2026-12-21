@@ -278,3 +278,75 @@ describe("mapper factories reject a features / Doc / State mismatch", () => {
 		expect(true).toBe(true);
 	});
 });
+
+describe("createFrameMapper on a type declaring aspectLock alone", () => {
+	const PlateFeatures = {
+		type: "rect",
+		geometry: "rect",
+		transform: { aspectLock: true },
+	} as const;
+	const mapper = createFrameMapper(PlateFeatures);
+	const turnedPlate = {
+		id: "plate-1",
+		type: "rect",
+		x: 0,
+		y: 0,
+		width: 100,
+		height: 60,
+		rotation: 90,
+		flipX: true,
+		lockAspectRatio: true,
+	} as unknown as RectDoc;
+
+	it("maps to a state carrying the aspect lock and no turn", () => {
+		const state = mapper.toState(turnedPlate);
+
+		expect(state).toMatchObject({ lockAspectRatio: true });
+		expect(state).not.toHaveProperty("rotation");
+		expect(state).not.toHaveProperty("scaleX");
+		expect(state).not.toHaveProperty("scaleY");
+	});
+
+	it("writes the aspect lock back and nothing that turns", () => {
+		const doc = mapper.toDoc(mapper.toState(turnedPlate));
+
+		expect(doc).toMatchObject({ lockAspectRatio: true });
+		expect(doc).not.toHaveProperty("rotation");
+		expect(doc).not.toHaveProperty("flipX");
+		expect(doc).not.toHaveProperty("flipY");
+	});
+});
+
+describe("createFrameMapper on a type declaring no turnAndFlip, its height following its text", () => {
+	const UnturnedNoteFeatures = {
+		type: "rect",
+		geometry: "rect",
+		text: "body",
+		transform: {},
+	} as const;
+	const mapper = createFrameMapper(UnturnedNoteFeatures);
+
+	it("writes the x / y it was read from, as the box's top-left, a stray turn ignored", () => {
+		const loaded = resizeAutoHeightStateToContent(
+			mapper.toState({
+				id: "note-1",
+				type: "rect",
+				x: 40.25,
+				y: 20.5,
+				width: 200,
+				text: "a label long enough to take several lines at this width",
+				rotation: 90,
+			} as unknown as RectDoc),
+			calcFullBoxTextRegion,
+			AUTO_HEIGHT_COMFORT_PADDING_EM,
+		);
+
+		const doc = mapper.toDoc(loaded as never) as unknown as Record<
+			string,
+			unknown
+		>;
+		expect(doc.height).toBeUndefined();
+		expect(doc).toMatchObject({ x: 40.25, y: 20.5 });
+		expect(doc).not.toHaveProperty("rotation");
+	});
+});

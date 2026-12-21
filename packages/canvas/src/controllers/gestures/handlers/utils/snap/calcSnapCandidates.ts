@@ -1,8 +1,8 @@
-import { isPoly } from "@jiscribe/doc";
 import { calcKeyPointsBoundingBox } from "@jiscribe/geometry";
 import type { FrameKeyPoints } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
+import { isPolyGeometryState } from "../../../../../states/objects/utils/isPolyGeometryState";
 import type { SnapCandidate, SnapCandidates } from "../../../../CanvasTypes";
 
 /**
@@ -39,7 +39,7 @@ export const calcSnapCandidates = (
 		const centerX = (left + right) / 2;
 		const centerY = (top + bottom) / 2;
 
-		if (isPoly(obj) && obj.type !== "connector") {
+		if (isPolyGeometryState(obj)) {
 			for (const point of obj.points) {
 				xCandidates.push({
 					objectId: id,

@@ -186,4 +186,34 @@ describe("calcEndpointOutwardVector", () => {
 			),
 		).toBe(null);
 	});
+
+	it("reads an owner of a type without turnAndFlip as unturned, turn fields or none", () => {
+		const unturned = (fields: object): EndpointOwner =>
+			({
+				id: "grid",
+				type: "grid",
+				features: {
+					type: "grid",
+					geometry: "rect",
+					transform: { aspectLock: true },
+				},
+				cx: 200,
+				cy: 200,
+				width: 100,
+				height: 60,
+				...fields,
+			}) as unknown as EndpointOwner;
+		const rightEdge = { kind: "edge", side: "right", t: 0.5 } as const;
+
+		expect(calcEndpointOutwardVector(rightEdge, unturned({}))).toEqual({
+			x: 1,
+			y: 0,
+		});
+		expect(
+			calcEndpointOutwardVector(
+				rightEdge,
+				unturned({ rotation: 90, scaleX: -1, scaleY: 1 }),
+			),
+		).toEqual({ x: 1, y: 0 });
+	});
 });

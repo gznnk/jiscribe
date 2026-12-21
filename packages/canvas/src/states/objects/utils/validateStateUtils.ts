@@ -1,23 +1,10 @@
 import {
 	isArray,
+	isBoolean,
 	isCssSafeValue,
 	isNumber,
 	isString,
 } from "@jiscribe/basic-validators";
-import type {
-	ArrowStyleDoc,
-	FillStyleDoc,
-	RadiusStyleDoc,
-	StrokeStyleDoc,
-	LABEL_TEXT_KEYS,
-	GeometryType,
-	ObjectType,
-	InlineTextStyle,
-	RichText,
-	TextSlot,
-	TextSlotStyle,
-	TextType,
-} from "@jiscribe/doc";
 import {
 	ARROW_SCALE_MAX,
 	ARROW_SCALE_MIN,
@@ -41,6 +28,22 @@ import {
 	OPACITY_MIN,
 	validateEndpointRef,
 } from "@jiscribe/doc";
+import type {
+	ArrowStyleDoc,
+	FillStyleDoc,
+	RadiusStyleDoc,
+	StrokeStyleDoc,
+	LABEL_TEXT_KEYS,
+	GeometryType,
+	ObjectType,
+	InlineTextStyle,
+	RichText,
+	TextSlot,
+	TextSlotStyle,
+	TextType,
+	TransformFeatures,
+} from "@jiscribe/doc";
+import { isTransform } from "@jiscribe/geometry";
 
 import { isCssColor } from "../../../foundation/color/isCssColor";
 import { isTextStyleState } from "../base/TextStyleState";
@@ -164,6 +167,34 @@ export const isValidColorValue = (value: unknown): boolean =>
 /** Validates TransformState (rotation / scaleX / scaleY are numbers). */
 export const isValidTransformState = (o: StateRecord): boolean =>
 	isTransformState(o);
+
+/**
+ * Validates the transform fields per flag the type declares
+ * (readTransformFeatures): `rotation` / `scaleX` / `scaleY` (isTransform) for
+ * `turnAndFlip`, `lockAspectRatio` absent or boolean for `aspectLock`. A field of a
+ * flag left undeclared is not checked: the canvas reads past it
+ * (readTransformedFrame) and the mapper writes none back.
+ *
+ * @param o - The state, read as a plain record
+ * @param features - The type's readTransformFeatures
+ */
+export const isValidDeclaredTransformState = (
+	o: StateRecord,
+	features: TransformFeatures,
+): boolean =>
+	(!features.turnAndFlip || isTransform(o)) &&
+	(!features.aspectLock ||
+		o.lockAspectRatio === undefined ||
+		isBoolean(o.lockAspectRatio));
+
+/**
+ * Validates the resize floors (ResizeFloorState) any frame state may carry:
+ * `minWidth` / `minHeight` absent or numbers, whatever the type declares about
+ * its transform.
+ */
+export const isValidResizeFloorState = (o: StateRecord): boolean =>
+	(o.minWidth === undefined || isNumber(o.minWidth)) &&
+	(o.minHeight === undefined || isNumber(o.minHeight));
 
 /**
  * How one field's value is checked at the paste boundary: true when the value is

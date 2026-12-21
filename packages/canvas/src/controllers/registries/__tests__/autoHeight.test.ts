@@ -17,6 +17,10 @@ import type { CanvasControllerState } from "../../CanvasTypes";
 import { ToggleAutoHeightCommand } from "../../commands/shape/ToggleAutoHeightCommand";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { reconcileObjectContentSizes } from "../../utils/reconcileObjectContentSizes";
+import {
+	applyObjectDefinition,
+	BUILTIN_OBJECT_DEFINITIONS,
+} from "../applyObjectDefinition";
 import { createCanvasRegistries } from "../createCanvasRegistries";
 
 const registries = createCanvasRegistries();
@@ -225,6 +229,35 @@ describe("toggleAutoHeight", () => {
 				registries,
 			),
 		).toBe(false);
+	});
+});
+
+describe("toggleAutoHeight on a type never turned", () => {
+	const fixedRegistries = createCanvasRegistries();
+	const rectDefinition = BUILTIN_OBJECT_DEFINITIONS.rect;
+	const { transform: _transform, ...unturnedFeatures } =
+		rectDefinition.features;
+	applyObjectDefinition(fixedRegistries, "fixed-note", {
+		...rectDefinition,
+		features: { ...unturnedFeatures, type: "fixed-note" },
+	});
+
+	it("is offered, the switch not hanging on the transform declaration", () => {
+		expect(fixedRegistries.objectAutoHeight.supports("fixed-note")).toBe(true);
+	});
+
+	it("can run on a selection holding one", () => {
+		const note = {
+			...toState(autoHeightDoc({ height: 80 })),
+			type: "fixed-note",
+		} as ObjectState;
+
+		expect(
+			ToggleAutoHeightCommand.canExecute(
+				controllerStateOf(note),
+				fixedRegistries,
+			),
+		).toBe(true);
 	});
 });
 

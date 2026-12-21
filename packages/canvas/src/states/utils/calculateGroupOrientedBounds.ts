@@ -1,8 +1,8 @@
-import { isPoly } from "@jiscribe/doc";
+import { isPoly, readTransformedFrame } from "@jiscribe/doc";
 import {
 	calcFrameCornerPoints,
 	calcOrientedFrameFromPoints,
-	isTransformedFrame,
+	isFrame,
 } from "@jiscribe/geometry";
 import type { Point, Transform, TransformedFrame } from "@jiscribe/geometry";
 
@@ -146,9 +146,12 @@ function collectChildPoints(
 					...collectChildPoints(objects, nestedGroup.childIds, pointCache),
 				);
 			}
-		} else if (isTransformedFrame(child)) {
-			// For objects with a TransformedFrame, add their corner points
-			points.push(...calcFrameCornerPoints(child));
+		} else if (isFrame(child)) {
+			// For objects with a frame, add the corner points of the frame they are turned by
+			const frame = readTransformedFrame(child);
+			if (frame) {
+				points.push(...calcFrameCornerPoints(frame));
+			}
 		} else if (isPoly(child)) {
 			// The vertices, or the outline flattened where a segment curves
 			points.push(...readPolyBoundsPoints(child));

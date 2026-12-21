@@ -210,8 +210,70 @@ describe("createDefaultPropertyPanel", () => {
 		]);
 	});
 
-	it("derives nothing from a type that declares no feature at all", () => {
-		expect(createDefaultPropertyPanel(features({}))).toEqual([]);
+	it("derives the position and size rows from a frame type that declares no other feature", () => {
+		const sections = createDefaultPropertyPanel(features({}));
+
+		expect(sectionIds(sections)).toEqual(["layout"]);
+		expect(itemsOf(sections, "layout")).toEqual(["position", "size"]);
+	});
+
+	it("derives nothing from a type with no frame that declares no feature at all", () => {
+		expect(createDefaultPropertyPanel(features({ geometry: "none" }))).toEqual(
+			[],
+		);
+	});
+
+	it.each(["poly", "route"] as const)(
+		'derives no layout section from a geometry "%s" type declaring no transform',
+		(geometry) => {
+			expect(
+				itemsOf(createDefaultPropertyPanel(features({ geometry })), "layout"),
+			).toBeUndefined();
+		},
+	);
+
+	it("keeps the layout rows of a type with no frame that declares a transform, as the group does", () => {
+		expect(
+			itemsOf(
+				createDefaultPropertyPanel(
+					features({ geometry: "none", transform: true }),
+				),
+				"layout",
+			),
+		).toEqual(["position", "size", "rotation", "lockAspectRatio"]);
+	});
+
+	it("adds the aspect lock row, without the rotation, for a type declaring only aspectLock", () => {
+		expect(
+			itemsOf(
+				createDefaultPropertyPanel(
+					features({ transform: { aspectLock: true } }),
+				),
+				"layout",
+			),
+		).toEqual(["position", "size", "lockAspectRatio"]);
+	});
+
+	it("adds the rotation row, without the aspect lock, for a type declaring only turnAndFlip", () => {
+		expect(
+			itemsOf(
+				createDefaultPropertyPanel(
+					features({ transform: { turnAndFlip: true } }),
+				),
+				"layout",
+			),
+		).toEqual(["position", "size", "rotation"]);
+	});
+
+	it("leaves the size and aspect lock rows out of a point type, whatever it declares", () => {
+		expect(
+			itemsOf(
+				createDefaultPropertyPanel(
+					features({ geometry: "point", transform: { aspectLock: true } }),
+				),
+				"layout",
+			),
+		).toEqual(["position"]);
 	});
 
 	it("labels the core sections with their English wording", () => {

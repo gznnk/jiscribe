@@ -1,10 +1,12 @@
 import type { Point, Rect } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
+import { builtinObjectDocDefinitions } from "../../definitions/builtin/builtinObjectDocDefinitions";
 import { resolveDocDefinitions } from "../../definitions/resolveDocDefinitions";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
+import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
 import { calcObjectTransformedFrame } from "../../rules/geometry/calcObjectTransformedFrame";
 import { presetDefinitionsWithColumn } from "../../rules/tree/__tests__/support/columnDefinition";
 import { createDocOps } from "../createDocOps";
@@ -17,6 +19,10 @@ import {
 	twoConnectedRects,
 	twoRects,
 } from "./support/docFixtures";
+import {
+	fixedOvalDefinition,
+	fixedTileDefinition,
+} from "./support/pluginFixtures";
 
 describe("setPosition / translateObjects", () => {
 	it("moves a rect to an absolute top-left, one axis at a time", () => {
@@ -896,6 +902,48 @@ describe("setHeightMode", () => {
 	});
 });
 
+describe("setHeightMode: a frame type never turned", () => {
+	const rectDefinition =
+		builtinObjectDocDefinitions.rect as ObjectDocDefinition;
+	const { transform: _transform, ...unturnedRectFeatures } =
+		rectDefinition.features;
+	const unturnedRectOps = createDocOps({
+		presetDefinitions: {
+			...builtinObjectDocDefinitions,
+			rect: { ...rectDefinition, features: unturnedRectFeatures },
+		},
+	});
+
+	it("takes a fixed height", () => {
+		const doc = emptyDoc();
+		const id = unturnedRectOps.addObject(doc, "rect", {
+			x: 0,
+			y: 0,
+			text: "label",
+			autoHeight: true,
+		});
+
+		unturnedRectOps.setHeightMode(doc, [id], { mode: "fixed", height: 64 });
+
+		expect(readObject(doc, id).height).toBe(64);
+	});
+
+	it("drops the height it holds for 'auto'", () => {
+		const doc = emptyDoc();
+		const id = unturnedRectOps.addObject(doc, "rect", {
+			x: 0,
+			y: 0,
+			width: 100,
+			height: 50,
+			text: "label",
+		});
+
+		unturnedRectOps.setHeightMode(doc, [id], { mode: "auto" });
+
+		expect(readObject(doc, id)).not.toHaveProperty("height");
+	});
+});
+
 describe("objects measured from their points", () => {
 	/** A polygon whose factory vertices are replaced by a plain 100x60 triangle. */
 	const triangleDoc = (): CanvasDoc => {
@@ -1378,5 +1426,104 @@ describe("place: numbers rounded as the canvas saves them", () => {
 		expect(
 			["rect-1", "rect-2", "rect-3"].map((id) => readObject(doc, id).x),
 		).toEqual([0, 20.3333, 40.6667]);
+	});
+});
+
+describe("place: a frame type never turned", () => {
+	const fixedOps = createDocOps({
+		plugins: [
+			{
+				id: "fixed",
+				objects: {
+					"fixed-tile": fixedTileDefinition,
+					"fixed-oval": fixedOvalDefinition,
+				},
+			},
+		],
+	});
+
+	it("takes a stated size", () => {
+		const doc = emptyDoc();
+		const id = fixedOps.addObject(doc, "fixed-tile", { x: 10, y: 20 });
+
+		fixedOps.resizeObject(doc, id, { width: 300 });
+		fixedOps.resizeObjects(doc, [{ id, height: 10 }]);
+
+		expect(readObject(doc, id)).toMatchObject({
+			x: 10,
+			y: 20,
+			width: 300,
+			height: 10,
+		});
+	});
+
+	it("is scaled with a group resized around it", () => {
+		const doc = emptyDoc();
+		fixedOps.addObject(doc, "rect", { x: 0, y: 0, width: 100, height: 100 });
+		const tileId = fixedOps.addObject(doc, "fixed-tile", { x: 200, y: 20 });
+		doc.root.push({
+			id: "oval-1",
+			type: "fixed-oval",
+			cx: 150,
+			cy: 200,
+			rx: 50,
+			ry: 20,
+		} as ObjectDoc);
+		const { groupId } = fixedOps.groupObjects(doc, [
+			"rect-1",
+			tileId,
+			"oval-1",
+		]);
+
+		// The group spans x 0..300 and y 0..220; doubling it about (0, 0) doubles
+		// every coordinate and extent.
+		fixedOps.resizeObject(doc, groupId, { width: 600, height: 440 });
+
+		expect(readObject(doc, "rect-1")).toMatchObject({
+			x: 0,
+			y: 0,
+			width: 200,
+			height: 200,
+		});
+		expect(readObject(doc, tileId)).toMatchObject({
+			x: 400,
+			y: 40,
+			width: 200,
+			height: 120,
+		});
+		expect(readObject(doc, "oval-1")).toMatchObject({
+			cx: 300,
+			cy: 400,
+			rx: 100,
+			ry: 40,
+		});
+	});
+});
+
+describe("place: a block text of a type never turned", () => {
+	const textDefinition =
+		builtinObjectDocDefinitions.text as ObjectDocDefinition;
+	const { transform: _transform, ...unturnedTextFeatures } =
+		textDefinition.features;
+	const unturnedTextOps = createDocOps({
+		presetDefinitions: {
+			...builtinObjectDocDefinitions,
+			text: { ...textDefinition, features: unturnedTextFeatures },
+		},
+	});
+
+	it("has its wrap width rewritten", () => {
+		const doc = emptyDoc();
+		const id = unturnedTextOps.addObject(doc, "text", {
+			x: 10,
+			y: 20,
+			text: "body copy",
+			textLayout: "block",
+			width: 200,
+		});
+
+		unturnedTextOps.resizeObject(doc, id, { width: 300 });
+
+		expect(readObject(doc, id).width).toBe(300);
 	});
 });

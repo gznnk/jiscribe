@@ -5,8 +5,9 @@ import {
 	hasLabelFill,
 	isSingleBodyText,
 	joinRichTextLines,
+	readTurnAndFlip,
 } from "@jiscribe/doc";
-import type { TransformedFrame } from "@jiscribe/geometry";
+import type { Frame, Transform } from "@jiscribe/geometry";
 import { memo, useMemo, useRef } from "react";
 import type React from "react";
 import type { ReactNode } from "react";
@@ -50,9 +51,14 @@ export type FrameShapeProps = {
 	strokeDasharray?: string;
 };
 
-/** The minimal state shape that createFrameObject reads (geometry + transform + the various styles). */
+/**
+ * The minimal state shape that createFrameObject reads (geometry + transform + the
+ * various styles). The transform fields may be absent: the shape is drawn with the
+ * transform readTurnAndFlip reads, unturned for a type without `turnAndFlip`.
+ */
 type FrameRenderState = ObjectState &
-	TransformedFrame &
+	Frame &
+	Partial<Transform> &
 	StrokeStyleState &
 	FillStyleState &
 	Partial<TextStyleState> &
@@ -287,9 +293,6 @@ export const createFrameObject = <TState extends FrameRenderState>(
 			id,
 			cx,
 			cy,
-			scaleX,
-			scaleY,
-			rotation,
 			fill,
 			fillOpacity,
 			stroke,
@@ -307,6 +310,8 @@ export const createFrameObject = <TState extends FrameRenderState>(
 			TEXT_SLOT_PART_KIND,
 		);
 
+		// A type without turnAndFlip is drawn unturned, whatever stray field it holds.
+		const { scaleX, scaleY, rotation } = readTurnAndFlip(props);
 		const transformAttr = createSvgTransform(scaleX, scaleY, rotation, cx, cy);
 		// The features.text gate matches the one used by the text-edit gesture and
 		// property-update side: unset draws no overlay, a root form draws its one

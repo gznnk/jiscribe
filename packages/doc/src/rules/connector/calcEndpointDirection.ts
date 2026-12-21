@@ -1,5 +1,4 @@
 import {
-	isTransformedFrame,
 	snapToDirection,
 	type OrthogonalDirection,
 	type Point,
@@ -14,6 +13,7 @@ import type { EndpointOwner } from "../../model/objects/connector/EndpointOwner"
 import type { ExtraConnectPoint } from "../../model/objects/connector/ExtraConnectPoint";
 import type { AnchorSpec } from "../../model/objects/types/EndpointRef";
 import { isConnectPointId } from "../../model/objects/types/EndpointRef";
+import { readTransformedFrame } from "../geometry/readTransformedFrame";
 
 /**
  * The outward vector an endpoint's anchor gives on its owner, unsnapped: the anchor kind's own
@@ -40,20 +40,21 @@ export const calcEndpointOutwardVector = (
 	if (anchor.kind !== "edge" && anchor.kind !== "connectPoint") {
 		return null;
 	}
-	if (!obj || !isTransformedFrame(obj)) {
+	const frame = obj ? readTransformedFrame(obj) : null;
+	if (!frame) {
 		return null;
 	}
 	if (anchor.kind === "edge") {
-		return calcEdgeAnchorOutwardVector(obj, anchor.side);
+		return calcEdgeAnchorOutwardVector(frame, anchor.side);
 	}
 	if (isConnectPointId(anchor.id)) {
-		return calcConnectPointOutwardVector(obj, anchor.id);
+		return calcConnectPointOutwardVector(frame, anchor.id);
 	}
 	const declared = extraConnectPoints?.find(
 		(candidate) => candidate.id === anchor.id,
 	);
 	if (declared) {
-		return calcExtraConnectPointOutwardVector(obj, declared);
+		return calcExtraConnectPointOutwardVector(frame, declared);
 	}
 	return null;
 };
