@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { findFirstOverflow } from "../findFirstOverflow";
+import { scanFirstOverflow, searchFirstOverflow } from "../findFirstOverflow";
 
 /** Deterministic pseudo-random numbers in [0, 1) (mulberry32), so a failure replays. */
 const createRandom = (seed: number): (() => number) => {
@@ -14,22 +14,8 @@ const createRandom = (seed: number): (() => number) => {
 	};
 };
 
-/** The index a scan from `fromIndex` stops at: the first end `fits` rejects. */
-const findFirstOverflowByScan = (
-	ends: readonly number[],
-	fromIndex: number,
-	fits: (end: number) => boolean,
-): number => {
-	for (let index = fromIndex; index < ends.length; index += 1) {
-		if (!fits(ends[index])) {
-			return index;
-		}
-	}
-	return ends.length;
-};
-
-describe("findFirstOverflow", () => {
-	it("returns the index a scan stops at whenever the ends that fit are a prefix", () => {
+describe("searchFirstOverflow", () => {
+	it("returns the index scanFirstOverflow stops at whenever the ends that fit are a prefix", () => {
 		const random = createRandom(1);
 		for (let caseIndex = 0; caseIndex < 20000; caseIndex += 1) {
 			const length = Math.floor(random() * 70);
@@ -48,20 +34,36 @@ describe("findFirstOverflow", () => {
 				cutIndex >= length || candidate <= lastFittingEnd;
 
 			expect(
-				findFirstOverflow(ends, fromIndex, fits),
+				searchFirstOverflow(ends, fromIndex, fits),
 				JSON.stringify({ ends, fromIndex, cutIndex }),
-			).toBe(findFirstOverflowByScan(ends, fromIndex, fits));
+			).toBe(scanFirstOverflow(ends, fromIndex, fits));
 		}
 	});
 
 	it("returns ends.length for empty ends and for a start past the last one", () => {
 		const fits = (): boolean => true;
-		expect(findFirstOverflow([], 0, fits)).toBe(0);
-		expect(findFirstOverflow([1, 2, 3], 3, () => false)).toBe(3);
-		expect(findFirstOverflow([1, 2, 3], 0, fits)).toBe(3);
+		expect(searchFirstOverflow([], 0, fits)).toBe(0);
+		expect(searchFirstOverflow([1, 2, 3], 3, () => false)).toBe(3);
+		expect(searchFirstOverflow([1, 2, 3], 0, fits)).toBe(3);
 	});
 
 	it("returns fromIndex when nothing from there fits", () => {
-		expect(findFirstOverflow([1, 2, 3, 4], 1, () => false)).toBe(1);
+		expect(searchFirstOverflow([1, 2, 3, 4], 1, () => false)).toBe(1);
+	});
+});
+
+describe("scanFirstOverflow", () => {
+	it("stops at the first end rejected, even with a later one accepted", () => {
+		const fits = (end: number): boolean => end !== 2;
+		expect(scanFirstOverflow([1, 2, 3, 4], 0, fits)).toBe(1);
+	});
+
+	it("asks once per end it passes", () => {
+		const asked: number[] = [];
+		scanFirstOverflow([1, 2, 3, 4], 1, (end) => {
+			asked.push(end);
+			return end < 4;
+		});
+		expect(asked).toEqual([2, 3, 4]);
 	});
 });

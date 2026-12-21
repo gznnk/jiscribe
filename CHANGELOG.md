@@ -272,6 +272,19 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   required to be a `TransformedFrame` and now is an `ObjectState & Frame`. The
   turn drawn and computed with is read through `readTransformedFrame`, and a
   state of a type without `turnAndFlip` is written back with its frame alone.
+- **Wrapping a long line of text measures it far fewer times
+  (`@jiscribe/doc`).** A visual line was measured from its start once for
+  every word or CJK character added to it; where it ends is now searched for,
+  so a 600-character Japanese paragraph wraps in about a third of the time and
+  an English one in about two thirds, in the browser and in the Node tools
+  alike. Only a line made up entirely of characters whose width never shrinks
+  as the stretch grows (Latin, Greek, Cyrillic, kana, Han, Hangul syllables,
+  digits, punctuation and plain symbols) is searched; a line holding anything
+  else (emoji, Arabic, combining marks) is wrapped piece by piece as before.
+  Where lines break is unchanged, with one caveat in Chrome: `measureText` can
+  report a slightly different width for the same string depending on what was
+  measured before it, so a break that sits exactly on the edge can move (2 of
+  28,152 lines in a sweep over eight fonts).
 - **The AI tools refuse a coordinate, size, offset or spacing past
   `GEOMETRY_MAGNITUDE_MAX` in their arguments**: `add_objects`,
   `set_positions`, `resize_objects`, `set_height_mode`, `translate_objects`,
