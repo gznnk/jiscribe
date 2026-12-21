@@ -247,6 +247,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Changed
 
+- **Routing connectors around shapes is faster (`@jiscribe/layout`).** The
+  search worked out a state's estimate of the cost left again each time it
+  queued the state at a lower cost; it now works it out once per search. A
+  hundred connectors among a hundred shapes route in roughly 15 to 20% less
+  time. The routes are unchanged.
 - **An ER entity's row and lane grips are thin bars.** The numbered heading
   cells down the left edge and the named ones (Key / Name / Type) across the
   top are replaced by a rounded bar per row and per lane, standing a little
