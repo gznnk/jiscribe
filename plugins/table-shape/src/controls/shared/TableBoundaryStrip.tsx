@@ -1,5 +1,4 @@
 import type { Point } from "@jiscribe/geometry";
-import { memo } from "react";
 
 import { calcSegmentPlacement } from "./calcSegmentPlacement";
 
@@ -45,7 +44,7 @@ type TableBoundaryStripProps = {
  * Carries the control data attributes the gesture layer routes on
  * (`data-kind="control"` + the table's id + the action naming the rule).
  */
-const TableBoundaryStripComponent: React.FC<TableBoundaryStripProps> = ({
+export const TableBoundaryStrip: React.FC<TableBoundaryStripProps> = ({
 	from,
 	to,
 	zoom,
@@ -71,5 +70,3 @@ const TableBoundaryStripComponent: React.FC<TableBoundaryStripProps> = ({
 		</g>
 	);
 };
-
-export const TableBoundaryStrip = memo(TableBoundaryStripComponent);

@@ -3,7 +3,6 @@ import {
 	canvasThemeCssVars as theme,
 } from "@jiscribe/canvas-sdk";
 import type { Point } from "@jiscribe/geometry";
-import { memo } from "react";
 
 import { calcErEntityGripBarLength } from "./calcErEntityGripBarLength";
 import { calcSegmentPlacement } from "./calcSegmentPlacement";
@@ -84,7 +83,7 @@ type ErEntityGripProps = {
  * selection outline and under the core handles; so the left width handle takes
  * the press where it overlaps a row grip.
  */
-const ErEntityGripComponent: React.FC<ErEntityGripProps> = ({
+export const ErEntityGrip: React.FC<ErEntityGripProps> = ({
 	from,
 	to,
 	zoom,
@@ -123,5 +122,3 @@ const ErEntityGripComponent: React.FC<ErEntityGripProps> = ({
 		</g>
 	);
 };
-
-export const ErEntityGrip = memo(ErEntityGripComponent);

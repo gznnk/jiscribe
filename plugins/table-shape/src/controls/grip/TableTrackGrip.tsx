@@ -3,7 +3,6 @@ import {
 	SELECTION_OUTLINE_WIDTH,
 } from "@jiscribe/canvas-sdk";
 import type { Point } from "@jiscribe/geometry";
-import { memo } from "react";
 
 import { GRIP_THICKNESS } from "./tableGripMetrics";
 import {
@@ -62,7 +61,7 @@ type TableTrackGripProps = {
  * the resize handle at the middle of the left or top edge takes the press where
  * it overlaps the cell.
  */
-const TableTrackGripComponent: React.FC<TableTrackGripProps> = ({
+export const TableTrackGrip: React.FC<TableTrackGripProps> = ({
 	from,
 	to,
 	objectId,
@@ -115,5 +114,3 @@ const TableTrackGripComponent: React.FC<TableTrackGripProps> = ({
 		</>
 	);
 };
-
-export const TableTrackGrip = memo(TableTrackGripComponent);

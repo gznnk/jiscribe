@@ -3,7 +3,6 @@ import {
 	degreesToRadians,
 } from "@jiscribe/geometry";
 import type { Point } from "@jiscribe/geometry";
-import { memo } from "react";
 
 import { ErEntityGrip, GRIP_OFFSET } from "./ErEntityGrip";
 import type { ErEntityState } from "../state/ErEntityState";
@@ -41,7 +40,7 @@ type ErEntityGripStripProps = {
  * outward offset is taken in the entity's local coordinates before the
  * transform, which puts the grips outside a rotated or flipped entity too.
  */
-const ErEntityGripStripComponent: React.FC<ErEntityGripStripProps> = ({
+export const ErEntityGripStrip: React.FC<ErEntityGripStripProps> = ({
 	object,
 	zoom,
 	action,
@@ -89,5 +88,3 @@ const ErEntityGripStripComponent: React.FC<ErEntityGripStripProps> = ({
 		</>
 	);
 };
-
-export const ErEntityGripStrip = memo(ErEntityGripStripComponent);
