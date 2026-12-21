@@ -12,6 +12,7 @@ import {
 	normalizeRichText,
 	readRichTextRangeStyle,
 	richTextLength,
+	richTextToPlain,
 	sliceRichText,
 } from "@jiscribe/doc/rules/text/rich/richText";
 import { convertFrameToRect, isFrame } from "@jiscribe/geometry";
@@ -44,6 +45,8 @@ import {
 	writeRichTextSlot,
 } from "../../states/objects/types/TextSlots";
 import type { CanvasControllerState } from "../CanvasTypes";
+import { RedoCommand } from "../commands/history/RedoCommand";
+import { UndoCommand } from "../commands/history/UndoCommand";
 import { StartTextEditCommand } from "../commands/text/StartTextEditCommand";
 import type { ICanvasRegistries } from "../registries/ICanvasRegistries";
 import { commitTextEditIfNeeded } from "../utils/commitTextEditIfNeeded";
@@ -66,6 +69,9 @@ export type WordCaretRequest = {
 	clientY?: number;
 	/** With clientX only: which line of the editor the point is on. */
 	line?: "first" | "last";
+	/** With clientX / clientY: where a text selection starts (a drag's press point). */
+	anchorClientX?: number;
+	anchorClientY?: number;
 };
 
 let pendingCaret: WordCaretRequest | null = null;
@@ -142,7 +148,24 @@ export type WordOp =
 			/** Insert after this child; absent = after the open / selected paragraph. */
 			afterId?: string;
 	  }
-	| { kind: "openAt"; objectId: string; clientX: number; clientY: number }
+	| {
+			kind: "openAt";
+			objectId: string;
+			clientX: number;
+			clientY: number;
+			/** A drag's press point: selects the text from it to clientX / clientY. */
+			anchorClientX?: number;
+			anchorClientY?: number;
+	  }
+	/** Opens a paragraph with the caret at its start or end. */
+	| { kind: "openOffset"; objectId: string; at: "start" | "end" }
+	/** Replaces flow blocks with one body paragraph holding `text`, opened with the caret after it. */
+	| { kind: "replaceBlocks"; ids: string[]; text: string }
+	/**
+	 * Undo / redo that keeps writing: reopens an editor on the paragraph the step
+	 * touched. Any open edit has to be ended (committed) by an earlier action.
+	 */
+	| { kind: "historyStep"; redo: boolean }
 	| {
 			kind: "clickFlow";
 			flowId: string;
@@ -580,6 +603,92 @@ const updateInPlaceOrOpen = (
 		} as CanvasControllerState);
 	}
 	return openWordEdit(bump({ ...state, objects }), targetId, caret, registries);
+};
+
+/** Each flow paragraph's plain text, in document order. */
+const readParagraphTexts = (
+	state: CanvasControllerState,
+): Map<string, string> => {
+	const texts = new Map<string, string>();
+	for (const flowId of state.rootIds) {
+		const flow = state.objects[flowId];
+		if (!isFlowState(flow)) {
+			continue;
+		}
+		for (const id of flow.childIds) {
+			const child = state.objects[id];
+			if (isFlowParagraph(child, state.objects)) {
+				texts.set(id, richTextToPlain(readBodyText(child)));
+			}
+		}
+	}
+	return texts;
+};
+
+/**
+ * Where the caret goes after an undo / redo: the start of a paragraph the step
+ * brought back, else where a paragraph's text changed, else the paragraph that
+ * was being edited.
+ */
+const findHistoryCaret = (
+	before: CanvasControllerState,
+	after: CanvasControllerState,
+	editedId: string | undefined,
+): { id: string; offset: number } | null => {
+	const oldTexts = readParagraphTexts(before);
+	const newTexts = readParagraphTexts(after);
+	const wasRemoved = [...oldTexts.keys()].some((id) => !newTexts.has(id));
+	for (const id of newTexts.keys()) {
+		if (!oldTexts.has(id)) {
+			return { id, offset: 0 };
+		}
+	}
+	for (const [id, newText] of newTexts) {
+		const oldText = oldTexts.get(id) as string;
+		if (oldText === newText) {
+			continue;
+		}
+		// A paragraph joined back (an undone split): the caret at the seam.
+		if (wasRemoved && newText.startsWith(oldText)) {
+			return { id, offset: oldText.length };
+		}
+		let prefix = 0;
+		while (
+			prefix < oldText.length &&
+			prefix < newText.length &&
+			oldText[prefix] === newText[prefix]
+		) {
+			prefix++;
+		}
+		let suffix = 0;
+		while (
+			suffix < Math.min(oldText.length, newText.length) - prefix &&
+			oldText[oldText.length - 1 - suffix] ===
+				newText[newText.length - 1 - suffix]
+		) {
+			suffix++;
+		}
+		// After what the step put back, or where it took text out.
+		return { id, offset: newText.length - suffix };
+	}
+	// Only paragraphs taken out: the end of the one before the first of them.
+	const oldIds = [...oldTexts.keys()];
+	const firstRemoved = oldIds.findIndex((id) => !newTexts.has(id));
+	if (firstRemoved >= 0) {
+		const kept =
+			oldIds
+				.slice(0, firstRemoved)
+				.reverse()
+				.find((id) => newTexts.has(id)) ??
+			oldIds.slice(firstRemoved).find((id) => newTexts.has(id));
+		if (kept !== undefined) {
+			return { id: kept, offset: (newTexts.get(kept) as string).length };
+		}
+	}
+	if (editedId !== undefined && newTexts.has(editedId)) {
+		return { id: editedId, offset: (newTexts.get(editedId) as string).length };
+	}
+	return null;
 };
 
 /**
@@ -1121,7 +1230,96 @@ export const applyWordOp = (
 			return openWordEdit(
 				state,
 				op.objectId,
-				{ clientX: op.clientX, clientY: op.clientY },
+				{
+					clientX: op.clientX,
+					clientY: op.clientY,
+					anchorClientX: op.anchorClientX,
+					anchorClientY: op.anchorClientY,
+				},
+				registries,
+			);
+		}
+
+		case "openOffset": {
+			const committed = commitTextEditIfNeeded(state, registries);
+			const target = committed.objects[op.objectId];
+			if (!isFlowParagraph(target, committed.objects)) {
+				return null;
+			}
+			const length = richTextLength(readBodyText(target));
+			return openWordEdit(
+				committed,
+				op.objectId,
+				{ offset: op.at === "end" ? length : 0 },
+				registries,
+			);
+		}
+
+		case "replaceBlocks": {
+			const committed = commitTextEditIfNeeded(state, registries);
+			const first = committed.objects[op.ids[0]];
+			const flow =
+				first?.parentId === undefined
+					? undefined
+					: committed.objects[first.parentId];
+			if (!isFlowState(flow)) {
+				return null;
+			}
+			const firstIndex = flow.childIds.indexOf(first.id);
+			const objects = { ...committed.objects };
+			for (const id of op.ids) {
+				if (objects[id]?.parentId === flow.id) {
+					deleteSubtree(objects, id);
+				}
+			}
+			const kept = flow.childIds.filter((id) => objects[id] !== undefined);
+			const at = flow.childIds
+				.slice(0, firstIndex)
+				.filter((id) => objects[id] !== undefined).length;
+			const created = createParagraph(flow, op.text, "body", 0, registries);
+			kept.splice(at, 0, created.id);
+			objects[created.id] = created;
+			objects[flow.id] = withChildIds(flow, kept);
+			return openWordEdit(
+				bump({
+					...committed,
+					objects,
+					rootIds: dropHangingConnectors(committed, objects),
+				}),
+				created.id,
+				{ offset: op.text.length },
+				registries,
+			);
+		}
+
+		case "historyStep": {
+			if (state.mode.kind === "textEdit") {
+				return null;
+			}
+			const command = op.redo ? RedoCommand : UndoCommand;
+			const stack = op.redo ? state.history.future : state.history.past;
+			if (stack.length === 0) {
+				return null;
+			}
+			const editedId = state.selection.objectIds[0];
+			const after = command.execute(state, registries);
+			if (after === state) {
+				return null;
+			}
+			const target = findHistoryCaret(state, after, editedId);
+			const cleared: CanvasControllerState = {
+				...after,
+				mode: NORMAL_MODE,
+				selection: { objectIds: [], part: null },
+				multiSelectGroup: null,
+			};
+			if (target === null) {
+				return cleared;
+			}
+			return openWordEdit(
+				cleared,
+				target.id,
+				{ offset: target.offset },
 				registries,
 			);
 		}

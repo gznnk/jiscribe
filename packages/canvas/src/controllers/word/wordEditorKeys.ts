@@ -65,6 +65,17 @@ const dispatchWord = (op: WordOp): void => {
 	getWordBridge()?.dispatch({ type: "WORD", op });
 };
 
+/** What the host page does with block selection (word.tsx registers it). */
+type WordBlockHost = {
+	/** Selects `objectId` and the block next to it in `dir` as blocks, anchored on `objectId`. */
+	extendFrom: (objectId: string, dir: -1 | 1) => void;
+	/** Selects every block of the document. */
+	selectAll: () => void;
+};
+
+const getBlockHost = (): WordBlockHost | undefined =>
+	(globalThis as { __jiscribeWordBlocks?: WordBlockHost }).__jiscribeWordBlocks;
+
 /**
  * Handles a keydown in the in-place editor when it is open on a flow paragraph
  * in word mode. Returns true when the key was taken (default prevented).
@@ -94,7 +105,7 @@ export const handleWordKeyDown = (
 		take();
 		const redo = event.key === "y" || event.shiftKey;
 		bridge.dispatch({ type: "END_TEXT_EDIT", commit: true });
-		bridge.dispatch({ type: "COMMAND", commandId: redo ? "redo" : "undo" });
+		dispatchWord({ kind: "historyStep", redo });
 		return true;
 	}
 	const selection = readEditableSelection(surface);
@@ -105,6 +116,41 @@ export const handleWordKeyDown = (
 	const length = richTextLength(text);
 	const collapsed = selection.start === selection.end;
 	const plain = richTextToPlain(text);
+
+	// A second Ctrl+A, with the whole paragraph already selected, selects every block.
+	if (
+		mod &&
+		!event.shiftKey &&
+		!event.altKey &&
+		(event.key === "a" || event.key === "A") &&
+		selection.start === 0 &&
+		selection.end === length &&
+		getBlockHost() !== undefined
+	) {
+		take();
+		getBlockHost()?.selectAll();
+		return true;
+	}
+	// Shift+Up / Down with the selection's moving end already at the paragraph's
+	// edge goes on as a block selection.
+	if (
+		event.shiftKey &&
+		!mod &&
+		!event.altKey &&
+		(event.key === "ArrowUp" || event.key === "ArrowDown") &&
+		getBlockHost() !== undefined
+	) {
+		const down = event.key === "ArrowDown";
+		if (
+			(down && selection.caretIndex === length) ||
+			(!down && selection.caretIndex === 0)
+		) {
+			take();
+			getBlockHost()?.extendFrom(objectId, down ? 1 : -1);
+			return true;
+		}
+		return false;
+	}
 
 	const kind = readWordParagraphKind(objectId, bridge.getState().objects);
 	if (event.key === "Tab" && !mod && !event.altKey) {
@@ -230,6 +276,20 @@ export const applyWordCaretRequest = (
 	if (request.clientX === undefined) {
 		return;
 	}
+	if (
+		request.anchorClientX !== undefined &&
+		request.anchorClientY !== undefined &&
+		request.clientY !== undefined
+	) {
+		selectWordTextBetween(
+			surface,
+			request.anchorClientX,
+			request.anchorClientY,
+			request.clientX,
+			request.clientY,
+		);
+		return;
+	}
 	const rects = lineRects(surface);
 	const box = surface.getBoundingClientRect();
 	const top =
@@ -267,3 +327,57 @@ export const applyWordCaretRequest = (
 		setEditableSelection(surface, 0, 0);
 	}
 };
+
+/** The caret position nearest a client point, clamped into the surface's text. */
+const caretRangeNear = (
+	surface: HTMLElement,
+	clientX: number,
+	clientY: number,
+): { node: Node; offset: number } => {
+	const rects = lineRects(surface);
+	const box = surface.getBoundingClientRect();
+	const top =
+		rects.length > 0 ? Math.min(...rects.map((rect) => rect.top)) : box.top;
+	const bottom =
+		rects.length > 0
+			? Math.max(...rects.map((rect) => rect.bottom))
+			: box.bottom;
+	// Above or below the text: its start or end.
+	if (clientY < top) {
+		return { node: surface, offset: 0 };
+	}
+	if (clientY > bottom) {
+		return { node: surface, offset: surface.childNodes.length };
+	}
+	const x = Math.min(Math.max(clientX, box.left + 1), box.right - 1);
+	const y = Math.min(Math.max(clientY, top + 2), bottom - 2);
+	const range = (
+		surface.ownerDocument as Document & {
+			caretRangeFromPoint?: (x: number, y: number) => Range | null;
+		}
+	).caretRangeFromPoint?.(x, y);
+	if (range && surface.contains(range.startContainer)) {
+		return { node: range.startContainer, offset: range.startOffset };
+	}
+	return { node: surface, offset: surface.childNodes.length };
+};
+
+/** Selects the surface's text from one client point to another (a drag inside a paragraph). */
+export const selectWordTextBetween = (
+	surface: HTMLElement,
+	anchorX: number,
+	anchorY: number,
+	focusX: number,
+	focusY: number,
+): void => {
+	const anchor = caretRangeNear(surface, anchorX, anchorY);
+	const focus = caretRangeNear(surface, focusX, focusY);
+	surface.ownerDocument
+		.getSelection()
+		?.setBaseAndExtent(anchor.node, anchor.offset, focus.node, focus.offset);
+};
+
+// The host page reaches this while it drives a drag across the open editor.
+(
+	globalThis as { __jiscribeWordSelectBetween?: typeof selectWordTextBetween }
+).__jiscribeWordSelectBetween = selectWordTextBetween;

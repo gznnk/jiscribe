@@ -907,8 +907,28 @@ export function WordExample() {
 	const blockIdsRef = useRef<string[]>([]);
 	blockIdsRef.current = blockIds;
 	const anchorRef = useRef<string | null>(null);
-	const dragRef = useRef<{ startId: string; active: boolean } | null>(null);
+	/** The block the selection's moving end is on (Shift+Up / Down move it). */
+	const blockFocusRef = useRef<string | null>(null);
+	/**
+	 * A press on a paragraph, driven here rather than by the canvas: inside the
+	 * paragraph it selects text, across blocks it selects blocks.
+	 */
+	const dragRef = useRef<{
+		startId: string;
+		startX: number;
+		startY: number;
+		pointerId: number;
+		target: EventTarget | null;
+		/** Past the threshold: the canvas's own press was cancelled. */
+		active: boolean;
+		/** What the drag selects now. */
+		mode: "none" | "text" | "blocks";
+		/** Pressed inside the open editor: its own text selection until it leaves the paragraph. */
+		native: boolean;
+	} | null>(null);
 	const [, setTick] = useState(0);
+	const imeRef = useRef<HTMLTextAreaElement>(null);
+	const [imeComposing, setImeComposing] = useState(false);
 
 	const selectBlocks = useCallback((ids: string[]) => {
 		const b = bridge();
@@ -923,6 +943,43 @@ export function WordExample() {
 			previous.join() === ids.join() ? previous : ids,
 		);
 	}, []);
+
+	/** Selects the blocks from `anchorId` to `focusId`, both kept for Shift+Up / Down. */
+	const selectBlockRange = useCallback(
+		(anchorId: string, focusId: string) => {
+			anchorRef.current = anchorId;
+			blockFocusRef.current = focusId;
+			selectBlocks(rangeBetween(anchorId, focusId));
+		},
+		[selectBlocks],
+	);
+
+	// What the paragraph editor hands over (wordEditorKeys).
+	useEffect(() => {
+		(
+			globalThis as {
+				__jiscribeWordBlocks?: {
+					extendFrom: (objectId: string, dir: -1 | 1) => void;
+					selectAll: () => void;
+				};
+			}
+		).__jiscribeWordBlocks = {
+			extendFrom: (objectId, dir) => {
+				const state = bridge()?.getState();
+				const ids = (state && findFlow(state)?.childIds) ?? [];
+				const index = ids.indexOf(objectId);
+				const next = ids[index + dir] ?? objectId;
+				selectBlockRange(objectId, next);
+			},
+			selectAll: () => {
+				const state = bridge()?.getState();
+				const ids = (state && findFlow(state)?.childIds) ?? [];
+				if (ids.length > 0) {
+					selectBlockRange(ids[0], ids[ids.length - 1]);
+				}
+			},
+		};
+	}, [selectBlockRange]);
 
 	useEffect(() => {
 		const host = document.querySelector(".word-page");
@@ -939,6 +996,10 @@ export function WordExample() {
 				? object.id
 				: null;
 		};
+		const openEditor = (): HTMLElement | null =>
+			document.querySelector<HTMLElement>(
+				'.word-page [contenteditable="true"]',
+			);
 		const onPointerDown = (event: Event) => {
 			const pointer = event as PointerEvent;
 			if (pointer.button !== 0) {
@@ -950,7 +1011,7 @@ export function WordExample() {
 				if (anchor && anchor !== hit) {
 					event.preventDefault();
 					event.stopPropagation();
-					selectBlocks(rangeBetween(anchor, hit));
+					selectBlockRange(anchor, hit);
 					return;
 				}
 			}
@@ -958,8 +1019,26 @@ export function WordExample() {
 			const state = bridge()?.getState();
 			const isParagraph = hit ? state?.objects[hit]?.type === "text" : false;
 			anchorRef.current = hit;
+			blockFocusRef.current = hit;
+			// A press inside the open editor is the editor's own (native selection).
+			const editor = openEditor();
+			const inEditor =
+				editor !== null &&
+				event.target instanceof Node &&
+				editor.contains(event.target);
 			dragRef.current =
-				hit && isParagraph ? { startId: hit, active: false } : null;
+				hit && isParagraph
+					? {
+							startId: hit,
+							startX: pointer.clientX,
+							startY: pointer.clientY,
+							pointerId: pointer.pointerId,
+							target: event.target,
+							active: false,
+							mode: "none",
+							native: inEditor,
+						}
+					: null;
 		};
 		const onPointerMove = (event: Event) => {
 			const pointer = event as PointerEvent;
@@ -967,11 +1046,88 @@ export function WordExample() {
 			if (!drag || (pointer.buttons & 1) === 0) {
 				return;
 			}
-			const hit = childAtClient(pointer.clientY);
-			if (hit && (drag.active || hit !== drag.startId)) {
-				drag.active = true;
-				selectBlocks(rangeBetween(drag.startId, hit));
+			if (drag.native) {
+				const hit = childAtClient(pointer.clientY);
+				if (hit && (drag.mode === "blocks" || hit !== drag.startId)) {
+					drag.mode = "blocks";
+					selectBlockRange(drag.startId, hit);
+				}
+				return;
 			}
+			// The canvas does not see the drag: its own would move nothing here.
+			event.stopPropagation();
+			if (!drag.active) {
+				if (
+					Math.hypot(
+						pointer.clientX - drag.startX,
+						pointer.clientY - drag.startY,
+					) < 4
+				) {
+					return;
+				}
+				drag.active = true;
+				drag.target?.dispatchEvent(
+					new PointerEvent("pointercancel", {
+						pointerId: drag.pointerId,
+						pointerType: "mouse",
+						isPrimary: true,
+						bubbles: true,
+					}),
+				);
+			}
+			const hit = childAtClient(pointer.clientY);
+			if (!hit) {
+				return;
+			}
+			if (hit === drag.startId) {
+				// Inside the paragraph pressed: its text from the press to here.
+				const editor = openEditor();
+				const editedId = bridge()?.getState().selection.objectIds[0];
+				if (drag.mode === "text" && editor && editedId === drag.startId) {
+					(
+						globalThis as {
+							__jiscribeWordSelectBetween?: (
+								surface: HTMLElement,
+								ax: number,
+								ay: number,
+								fx: number,
+								fy: number,
+							) => void;
+						}
+					).__jiscribeWordSelectBetween?.(
+						editor,
+						drag.startX,
+						drag.startY,
+						pointer.clientX,
+						pointer.clientY,
+					);
+					return;
+				}
+				if (drag.mode !== "text") {
+					drag.mode = "text";
+					setBlockIds((previous) => (previous.length === 0 ? previous : []));
+					anchorRef.current = drag.startId;
+					blockFocusRef.current = drag.startId;
+					// After the canvas has taken the cancel (its drag guard refuses ops).
+					const x = pointer.clientX;
+					const y = pointer.clientY;
+					window.setTimeout(
+						() =>
+							word({
+								kind: "openAt",
+								objectId: drag.startId,
+								clientX: x,
+								clientY: y,
+								anchorClientX: drag.startX,
+								anchorClientY: drag.startY,
+							}),
+						0,
+					);
+				}
+				return;
+			}
+			drag.mode = "blocks";
+			selectBlockRange(drag.startId, hit);
 		};
 		const onPointerUp = () => {
 			dragRef.current = null;
@@ -984,21 +1140,66 @@ export function WordExample() {
 			window.removeEventListener("pointermove", onPointerMove, true);
 			window.removeEventListener("pointerup", onPointerUp, true);
 		};
-	}, [selectBlocks]);
+	}, [selectBlockRange]);
 
 	useEffect(() => {
+		const clearBlocks = () => {
+			setBlockIds([]);
+			anchorRef.current = null;
+			blockFocusRef.current = null;
+		};
+		const flowChildIds = (): string[] => {
+			const state = bridge()?.getState();
+			return (state && findFlow(state)?.childIds) ?? [];
+		};
+		const isTextBlock = (id: string | undefined): id is string =>
+			id !== undefined && bridge()?.getState().objects[id]?.type === "text";
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (figureRef.current !== null || inlineRef.current !== null) {
+				return;
+			}
+			// Left to the IME and the textarea that catches it.
+			if (
+				event.isComposing ||
+				event.key === "Process" ||
+				event.keyCode === 229
+			) {
 				return;
 			}
 			const mod = event.ctrlKey || event.metaKey;
 			const ids = blockIdsRef.current;
 			const key = event.key.toLowerCase();
+			const take = () => {
+				event.preventDefault();
+				event.stopPropagation();
+			};
+			const isEditing = bridge()?.getState().mode.kind === "textEdit";
+			const inOtherField =
+				(event.target instanceof HTMLInputElement ||
+					event.target instanceof HTMLTextAreaElement) &&
+				event.target !== imeRef.current;
+			// Undo / redo outside the editor (the editor does its own): back to writing.
+			if (
+				mod &&
+				!event.altKey &&
+				!isEditing &&
+				!inOtherField &&
+				(key === "z" || key === "y")
+			) {
+				take();
+				clearBlocks();
+				word({ kind: "historyStep", redo: key === "y" || event.shiftKey });
+				return;
+			}
 			if (ids.length > 0) {
-				const take = () => {
-					event.preventDefault();
-					event.stopPropagation();
-				};
+				const childIds = flowChildIds();
+				if (mod && key === "a") {
+					take();
+					if (childIds.length > 0) {
+						selectBlockRange(childIds[0], childIds[childIds.length - 1]);
+					}
+					return;
+				}
 				if (mod && (key === "c" || key === "x")) {
 					take();
 					const blocks = collectBlocks(ids);
@@ -1008,19 +1209,19 @@ export function WordExample() {
 						.catch(() => {});
 					if (key === "x") {
 						word({ kind: "removeBlocks", ids });
-						setBlockIds([]);
+						clearBlocks();
 					}
 					return;
 				}
 				if (event.key === "Delete" || event.key === "Backspace") {
 					take();
 					word({ kind: "removeBlocks", ids });
-					setBlockIds([]);
+					clearBlocks();
 					return;
 				}
 				if (event.key === "Escape") {
 					take();
-					setBlockIds([]);
+					clearBlocks();
 					return;
 				}
 				if (mod && key === "v" && blockClipboard) {
@@ -1030,12 +1231,64 @@ export function WordExample() {
 						blocks: cloneBlocks(blockClipboard),
 						afterId: ids[ids.length - 1],
 					});
-					setBlockIds([]);
+					clearBlocks();
 					return;
 				}
-				if (!mod && event.key.length === 1) {
-					// Typing over a block range is not supported in the prototype.
+				if (
+					(event.key === "ArrowUp" || event.key === "ArrowDown") &&
+					!mod &&
+					!event.altKey
+				) {
 					take();
+					const down = event.key === "ArrowDown";
+					if (event.shiftKey) {
+						const anchor = anchorRef.current ?? ids[0];
+						const focus =
+							blockFocusRef.current ?? (down ? ids[ids.length - 1] : ids[0]);
+						const index = childIds.indexOf(focus);
+						const next = childIds[index + (down ? 1 : -1)] ?? focus;
+						selectBlockRange(anchor, next);
+						return;
+					}
+					const first = childIds.indexOf(ids[0]);
+					const last = childIds.indexOf(ids[ids.length - 1]);
+					// The paragraph beyond the selection, else the selection's own edge paragraph.
+					let target: string | undefined;
+					let at: "start" | "end" = down ? "start" : "end";
+					for (
+						let i = down ? last + 1 : first - 1;
+						i >= 0 && i < childIds.length;
+						i += down ? 1 : -1
+					) {
+						if (isTextBlock(childIds[i])) {
+							target = childIds[i];
+							break;
+						}
+					}
+					if (target === undefined) {
+						const inside = down ? [...ids].reverse() : ids;
+						target = inside.find((id) => isTextBlock(id));
+						at = down ? "end" : "start";
+					}
+					clearBlocks();
+					if (target !== undefined) {
+						word({ kind: "openOffset", objectId: target, at });
+					}
+					return;
+				}
+				if (event.key === "Enter" && !mod && !event.altKey) {
+					take();
+					if (isTextBlock(ids[0])) {
+						clearBlocks();
+						word({ kind: "openOffset", objectId: ids[0], at: "end" });
+					}
+					return;
+				}
+				if (!mod && !event.altKey && event.key.length === 1) {
+					take();
+					clearBlocks();
+					word({ kind: "replaceBlocks", ids, text: event.key });
+					return;
 				}
 				return;
 			}
@@ -1052,7 +1305,23 @@ export function WordExample() {
 		};
 		window.addEventListener("keydown", onKeyDown, true);
 		return () => window.removeEventListener("keydown", onKeyDown, true);
-	}, []);
+	}, [selectBlockRange]);
+
+	// While blocks are selected, a textarea over the first one holds the focus so
+	// an IME composition has somewhere to start; what it commits replaces them.
+	useEffect(() => {
+		const ime = imeRef.current;
+		if (!ime) {
+			return;
+		}
+		if (blockIds.length > 0) {
+			ime.value = "";
+			ime.focus({ preventScroll: true });
+		} else if (document.activeElement === ime) {
+			ime.blur();
+			setImeComposing(false);
+		}
+	}, [blockIds]);
 
 	// Redraw the block highlight while the page scrolls.
 	useEffect(() => {
@@ -1251,6 +1520,50 @@ export function WordExample() {
 							}}
 						/>
 					))}
+					<textarea
+						ref={imeRef}
+						aria-hidden
+						tabIndex={-1}
+						data-testid="word-block-ime"
+						onCompositionStart={() => setImeComposing(true)}
+						onCompositionEnd={(event) => {
+							const text = event.data;
+							const ids = blockIdsRef.current;
+							setImeComposing(false);
+							event.currentTarget.value = "";
+							if (text !== "" && ids.length > 0) {
+								setBlockIds([]);
+								anchorRef.current = null;
+								blockFocusRef.current = null;
+								word({ kind: "replaceBlocks", ids, text });
+							}
+						}}
+						style={{
+							position: "absolute",
+							left: blockRects[0]?.left ?? -9999,
+							top: blockRects[0]?.top ?? 0,
+							width: blockRects[0]?.width ?? 10,
+							// Composing, it covers the blocks it is about to replace.
+							height: imeComposing
+								? (blockRects[blockRects.length - 1]?.top ?? 0) +
+									(blockRects[blockRects.length - 1]?.height ?? 0) -
+									(blockRects[0]?.top ?? 0)
+								: 28,
+							padding: "2px 8px",
+							margin: 0,
+							border: 0,
+							outline: "none",
+							resize: "none",
+							overflow: "hidden",
+							font: '16px "Source Sans 3", "Noto Sans JP", sans-serif',
+							lineHeight: 1.5,
+							color: imeComposing ? "#1f2328" : "transparent",
+							caretColor: "transparent",
+							background: imeComposing ? "#ffffff" : "transparent",
+							pointerEvents: "none",
+							zIndex: 2,
+						}}
+					/>
 					{placeholder && (
 						<div
 							style={{
