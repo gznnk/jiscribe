@@ -1,6 +1,6 @@
 import styled from "@emotion/styled";
 
-/** A grip's bar. Its paint is a theme var, so it goes on through `style`. */
+/** A grip's bar. Its paints are theme vars, so they go on through `style`. */
 export const ErEntityGripBar = styled.rect`
 	pointer-events: none;
 `;

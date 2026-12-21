@@ -14,8 +14,12 @@ import { ErEntityGripBar, ErEntityGripHitArea } from "./ErEntityGripStyled";
  */
 const GRIP_THICKNESS = 6;
 
+/** Width of the bar's outline, in world units like the bar; it straddles the bar's edge. */
+const GRIP_STROKE_WIDTH = 1;
+
 /**
- * Clear space between the entity's edge and the bar, in world units; the
+ * Clear space between the entity's edge and the bar's edge (its outline runs
+ * half its width into it), in world units; the
  * pressable band runs as far again past the bar's outer side, so the bar sits
  * in the middle of what is pressed.
  */
@@ -69,13 +73,15 @@ type ErEntityGripProps = {
 	objectId: string;
 	/** The whole `data-action`, part id included, which is what routes the click to a row or a lane. */
 	action: string;
-	/** Whether this row or lane is among the picked parts; fills the bar with the accent. */
+	/** Whether this row or lane is among the picked parts; swaps the bar's fill and outline. */
 	selected: boolean;
 };
 
 /**
  * One row's or one lane's grip: a thin rounded bar laid beside what it stands
- * for, clear of the entity's edge and a little shorter than the row or lane.
+ * for, clear of the entity's edge and a little shorter than the row or lane,
+ * in the paints of the canvas's handles (SelectionControlPill): the handle fill
+ * outlined in the accent, the two swapped while picked.
  * Clicking it picks that whole row or lane, and Shift or Ctrl / Meta grow or
  * trim a pick of several (createErEntityGripHandler).
  *
@@ -105,7 +111,11 @@ const ErEntityGripComponent: React.FC<ErEntityGripProps> = ({
 				width={barLength}
 				height={GRIP_THICKNESS}
 				rx={GRIP_THICKNESS / 2}
-				style={{ fill: selected ? theme.handleAccent : theme.borderSubtle }}
+				strokeWidth={GRIP_STROKE_WIDTH}
+				style={{
+					fill: selected ? theme.handleAccent : theme.handleFill,
+					stroke: selected ? theme.handleFill : theme.handleAccent,
+				}}
 			/>
 			<ErEntityGripHitArea
 				x={-length / 2}

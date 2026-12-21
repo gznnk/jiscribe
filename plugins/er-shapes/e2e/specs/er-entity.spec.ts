@@ -151,6 +151,16 @@ async function gripFill(locator: ReturnType<typeof grip>): Promise<string> {
 	return gripFace(locator).evaluate((face) => getComputedStyle(face).fill);
 }
 
+/** The outline paint of one column's grip's bar, which trades places with the fill while its column is picked. */
+async function columnGripStroke(
+	canvas: CanvasDriver,
+	columnIndex: number,
+): Promise<string> {
+	return gripFace(columnGrip(canvas, columnIndex)).evaluate(
+		(face) => getComputedStyle(face).stroke,
+	);
+}
+
 /** The fill of one column's grip, which is tinted while its column is picked. */
 async function columnGripFill(
 	canvas: CanvasDriver,
@@ -546,10 +556,15 @@ test.describe("erEntity columns", () => {
 	}) => {
 		const id = await canvas.placeShapeFromFlyout(CATEGORY, PRESET);
 		const unpickedFill = await columnGripFill(canvas, 1);
+		const unpickedStroke = await columnGripStroke(canvas, 1);
+		expect(unpickedStroke).not.toBe("none");
+		expect(unpickedStroke).not.toBe(unpickedFill);
 		const heightBefore = await boxHeight(canvas, id);
 
+		// A picked grip's bar swaps its fill and its outline.
 		await clickColumnGrip(canvas, 1);
-		await expect.poll(() => columnGripFill(canvas, 1)).not.toBe(unpickedFill);
+		await expect.poll(() => columnGripFill(canvas, 1)).toBe(unpickedStroke);
+		expect(await columnGripStroke(canvas, 1)).toBe(unpickedFill);
 		expect(await columnGripFill(canvas, 0)).toBe(unpickedFill);
 
 		await canvas.deleteSelection();
