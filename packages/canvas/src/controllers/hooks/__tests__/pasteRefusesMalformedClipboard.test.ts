@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CanvasAction } from "../../reducer/CanvasActions";
+import { createCanvasDocValidatorRegistry } from "../../registries/createCanvasDocValidatorRegistry";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { enqueueClipboardPaste } from "../useClipboardPaste";
 
 const registries = createTestRegistries();
+const docValidatorRegistry = createCanvasDocValidatorRegistry(undefined);
+const readDocValidatorRegistry = () => docValidatorRegistry;
 
 const rect = (id: string) => ({
 	id,
@@ -41,6 +44,26 @@ const clipboardText = (group: Record<string, unknown>): string =>
 		},
 	});
 
+/** A clipboard holding one nested canvas, whose `doc` is `nestedDoc`. */
+const nestedCanvasClipboardText = (nestedDoc: unknown): string =>
+	JSON.stringify({
+		__type: "jiscribe-canvas-clipboard",
+		version: 1,
+		center: { x: 0, y: 0 },
+		rootIds: ["c1"],
+		objects: {
+			c1: {
+				id: "c1",
+				type: "canvas",
+				cx: 0,
+				cy: 0,
+				width: 320,
+				height: 200,
+				doc: nestedDoc,
+			},
+		},
+	});
+
 /** Pastes `text` as what the OS clipboard holds, with no internal clipboard to fall back on. */
 const pasteFromOsClipboard = async (text: string): Promise<CanvasAction[]> => {
 	vi.stubGlobal("navigator", {
@@ -55,6 +78,7 @@ const pasteFromOsClipboard = async (text: string): Promise<CanvasAction[]> => {
 		},
 		registries.objectStateValidator,
 		registries.objectMapper,
+		readDocValidatorRegistry,
 	);
 	return dispatched;
 };
@@ -76,5 +100,35 @@ describe("pasting from the OS clipboard through enqueueClipboardPaste", () => {
 		);
 
 		expect(dispatched).toEqual([{ type: "CLOSE_CONTEXT_MENU" }]);
+	});
+
+	it("pastes nothing for a nested canvas whose document fails the full check", async () => {
+		const dispatched = await pasteFromOsClipboard(
+			nestedCanvasClipboardText({
+				version: 1,
+				root: [{ id: "inner", type: "rect" }],
+			}),
+		);
+
+		expect(dispatched).toEqual([{ type: "CLOSE_CONTEXT_MENU" }]);
+	});
+
+	it("pastes a nested canvas with its document normalized", async () => {
+		const dispatched = await pasteFromOsClipboard(
+			nestedCanvasClipboardText({
+				version: 1,
+				root: [
+					{ id: "inner", type: "rect", x: 0, y: 0, width: 10, height: 10 },
+				],
+				view: { open: "no-such-mode" },
+			}),
+		);
+
+		expect(dispatched).toHaveLength(1);
+		const [paste] = dispatched;
+		expect(paste.type).toBe("PASTE");
+		const { doc } = (paste as Extract<CanvasAction, { type: "PASTE" }>).data
+			.objects.c1 as unknown as { doc: { view: unknown } };
+		expect(doc.view).toEqual({});
 	});
 });

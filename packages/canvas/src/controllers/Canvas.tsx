@@ -65,6 +65,7 @@ import { useSnapshotRenderScope } from "./hooks/useSnapshotRenderScope";
 import { useSyncExternalDoc } from "./hooks/useSyncExternalDoc";
 import { useTextEditSession } from "./hooks/useTextEditSession";
 import { useVisibleObjectIds } from "./hooks/useVisibleObjectIds";
+import { createNestedCanvasContentReader } from "./hooks/utils/createNestedCanvasContentReader";
 import { createCanvasRegistries, defaultCanvasRegistries } from "./registries";
 import type { CanvasConfig } from "./registries";
 import { useLatestRef } from "../foundation/hooks/useLatestRef";
@@ -469,12 +470,22 @@ const CanvasComponent = ({
 		[state.background],
 	);
 
+	// The nested canvases' documents, mapped and measured with this canvas's
+	// registries; read by their drawing and by the font and image enumerators.
+	const [nestedCanvasContentReader] = useState(() =>
+		createNestedCanvasContentReader(registries),
+	);
+
 	// Boxes derived from their content are re-measured through the reducer, the
 	// one pass the slots cannot ask for; the counter covers the sites that measure
 	// while they render instead (see useDocFonts).
 	const { fontsNonce, isContentHidden } = useDocFonts({
 		collectRequests: () =>
-			collectDocFontRequests(state.objects, registries.objectTextStyleDefaults),
+			collectDocFontRequests(
+				state.objects,
+				registries.objectTextStyleDefaults,
+				nestedCanvasContentReader,
+			),
 		// The generation is already advanced (useDocFonts), so the re-measure is
 		// not answered from a measurement cached against the fallback face.
 		onFacesChanged: () => {
@@ -488,6 +499,7 @@ const CanvasComponent = ({
 	const { lookupResolvedImage, resolveImageBlob } = useDocImages(
 		state.objects,
 		resolveImage,
+		nestedCanvasContentReader,
 	);
 
 	// Single toast slot shared by every error source (clipboard, export).
@@ -621,6 +633,7 @@ const CanvasComponent = ({
 		state.internalClipboard,
 		dispatch,
 		registries,
+		initialConfig,
 	);
 
 	// Stable so ContextMenu's memo holds.
@@ -825,6 +838,7 @@ const CanvasComponent = ({
 			labelBackdropStore={labelBackdropStore}
 			lookupResolvedImage={lookupResolvedImage}
 			documentSurface={documentSurface}
+			nestedCanvasContentReader={nestedCanvasContentReader}
 			viewportElementRef={canvasRef}
 		>
 			<CanvasRoot

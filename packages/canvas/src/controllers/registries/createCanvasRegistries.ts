@@ -12,6 +12,7 @@ import {
 import type { CanvasCapabilities, CanvasRegistries } from "./CanvasRegistries";
 import { initializeCommands } from "./initializeCommands";
 import { initializeGestureHandlerRegistry } from "./initializeGestureHandlerRegistry";
+import { readEnabledBuiltinObjectTypes } from "./readEnabledBuiltinObjectTypes";
 import { createObjectAnchorRegionRegistry } from "../../rendering/objects/registry/ObjectAnchorRegionRegistry";
 import { createObjectComponentRegistry } from "../../rendering/objects/registry/ObjectComponentRegistry";
 import { createObjectConnectionAnchorsRegistry } from "../../rendering/objects/registry/ObjectConnectionAnchorsRegistry";
@@ -101,14 +102,9 @@ export const createCanvasRegistries = (
 	// silently overwriting the earlier registration.
 	const typeOrigins = new Map<string, string>();
 
-	const objectTypes =
-		config?.objectTypes ?? Object.keys(BUILTIN_OBJECT_DEFINITIONS);
-	for (const type of objectTypes) {
-		const definition = BUILTIN_OBJECT_DEFINITIONS[type];
-		if (definition) {
-			applyObjectDefinition(registries, type, definition);
-			typeOrigins.set(type, "a built-in object type");
-		}
+	for (const type of readEnabledBuiltinObjectTypes(config)) {
+		applyObjectDefinition(registries, type, BUILTIN_OBJECT_DEFINITIONS[type]);
+		typeOrigins.set(type, "a built-in object type");
 	}
 
 	initializeCommands(registries, config?.commands, config?.plugins);

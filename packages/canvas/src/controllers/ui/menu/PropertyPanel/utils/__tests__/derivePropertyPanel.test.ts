@@ -117,6 +117,16 @@ describe("derivePropertyPanel", () => {
 		).toEqual(["position", "size", "rotation", "lockAspectRatio"]);
 	});
 
+	it("gives a nested canvas, which is never turned, its position and size alone", () => {
+		expect(derivePropertyPanel(BUILTIN_OBJECT_DEFINITIONS.canvas)).toEqual([
+			{
+				id: "layout",
+				label: expect.anything(),
+				items: [{ type: "position" }, { type: "size" }],
+			},
+		]);
+	});
+
 	it("leaves the rotation out of a type declaring the aspect lock alone", () => {
 		expect(
 			itemsOf(

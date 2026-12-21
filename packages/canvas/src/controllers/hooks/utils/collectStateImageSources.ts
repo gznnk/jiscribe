@@ -1,4 +1,6 @@
+import type { NestedCanvasContentReader } from "../../../rendering/objects/NestedCanvasContentReaderContext";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { isNestedCanvasState } from "../../../states/objects/primitives/canvas/NestedCanvasState";
 import { isImageState } from "../../../states/objects/primitives/image/ImageState";
 import { collectCowChangedKeys } from "../../utils/cowObjects";
 
@@ -13,22 +15,34 @@ import { collectCowChangedKeys } from "../../utils/cowObjects";
  * resolves it to say.
  *
  * @param objects - The state's object map (`state.objects`); every entry is read, groups included, and children are entries of their own so nothing recurses
- * @returns Each distinct `src` once, in first-seen order; `[]` for a document that draws no image
+ * @param readNestedCanvasContent - Maps a nested canvas's document as the canvas
+ *   draws it, so the images its objects draw are listed with the rest
+ * @returns Each distinct `src` once, in first-seen order (a nested canvas's right
+ *   after the objects before it); `[]` for a document that draws no image
  */
 export const collectStateImageSources = (
 	objects: Record<string, ObjectState>,
+	readNestedCanvasContent: NestedCanvasContentReader,
 ): string[] => {
 	const sources = new Set<string>();
-	for (const object of Object.values(objects)) {
-		if (isImageState(object)) {
-			sources.add(object.src);
+	const addObjects = (drawnObjects: Record<string, ObjectState>): void => {
+		for (const object of Object.values(drawnObjects)) {
+			if (isImageState(object)) {
+				sources.add(object.src);
+			} else if (isNestedCanvasState(object)) {
+				addObjects(readNestedCanvasContent(object.doc).objects);
+			}
 		}
-	}
+	};
+	addObjects(objects);
 	return [...sources];
 };
 
 const imageSourceOf = (object: ObjectState | undefined): string | undefined =>
 	object !== undefined && isImageState(object) ? object.src : undefined;
+
+const nestedDocOf = (object: ObjectState | undefined): object | undefined =>
+	object !== undefined && isNestedCanvasState(object) ? object.doc : undefined;
 
 /**
  * Whether two object maps are known to name the same image files, decided from
@@ -37,7 +51,10 @@ const imageSourceOf = (object: ObjectState | undefined): string | undefined =>
  *
  * @param objects - The newer map
  * @param previousObjects - The map last scanned
- * @returns true only when every written ID keeps its `src` (or stays a non-image); false when an image src changed, appeared or disappeared, and also when the maps share no backing Record and only a full scan could tell
+ * @returns true only when every written ID keeps its `src` and its nested
+ *   document (the same object), or stays neither an image nor a nested canvas;
+ *   false when either changed, appeared or disappeared, and also when the maps
+ *   share no backing Record and only a full scan could tell
  */
 export const holdsSameImageSources = (
 	objects: Record<string, ObjectState>,
@@ -48,7 +65,10 @@ export const holdsSameImageSources = (
 		return false;
 	}
 	for (const id of changedIds) {
-		if (imageSourceOf(objects[id]) !== imageSourceOf(previousObjects[id])) {
+		if (
+			imageSourceOf(objects[id]) !== imageSourceOf(previousObjects[id]) ||
+			nestedDocOf(objects[id]) !== nestedDocOf(previousObjects[id])
+		) {
 			return false;
 		}
 	}

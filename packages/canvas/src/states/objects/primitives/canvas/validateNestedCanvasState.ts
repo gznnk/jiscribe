@@ -7,7 +7,9 @@ import { createFrameStateValidator } from "../../utils/createFrameStateValidator
 /**
  * Validates NestedCanvasState (Frame-family common checks, generated from
  * features, plus a `doc` with the shape of a document: version 1 and a `root`
- * array). What the nested document holds is not checked here.
+ * array). What the nested document holds is not checked here: that takes the
+ * canvas's doc validators, which a state validator has none of (a paste runs it
+ * through normalizeClipboardNestedDocs).
  */
 export const isValidNestedCanvasState: ObjectStateValidator =
 	createFrameStateValidator(

@@ -5,6 +5,7 @@ import {
 } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
+import type { NestedCanvasContentReader } from "../../../rendering/objects/NestedCanvasContentReaderContext";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { connectorLabelToState } from "../../../states/objects/connector/ConnectorMapper";
 import type { TextSlots } from "../../../states/objects/types/TextSlots";
@@ -12,6 +13,11 @@ import type { DocFontRequest } from "../collectDocFontRequests";
 import { collectDocFontRequests } from "../collectDocFontRequests";
 
 const textStyleDefaults = createObjectTextStyleDefaultsRegistry();
+
+/** The reader for a document holding no nested canvas, which nothing may call. */
+const readNoNestedCanvas: NestedCanvasContentReader = () => {
+	throw new Error("the document holds no nested canvas");
+};
 
 const shape = (id: string, text: TextSlots, type = "rect"): ObjectState =>
 	({ id, type, text }) as unknown as ObjectState;
@@ -34,7 +40,9 @@ const charactersOf = (request: DocFontRequest): string[] =>
 
 describe("collectDocFontRequests", () => {
 	it("yields nothing for a document with no objects", () => {
-		expect(collectDocFontRequests({}, textStyleDefaults)).toEqual([]);
+		expect(
+			collectDocFontRequests({}, textStyleDefaults, readNoNestedCanvas),
+		).toEqual([]);
 	});
 
 	it("merges objects that resolve to the same face into one request", () => {
@@ -43,7 +51,11 @@ describe("collectDocFontRequests", () => {
 			b: shape("b", { body: { text: "there" } }),
 		};
 
-		const requests = collectDocFontRequests(objects, textStyleDefaults);
+		const requests = collectDocFontRequests(
+			objects,
+			textStyleDefaults,
+			readNoNestedCanvas,
+		);
 
 		expect(requests).toHaveLength(1);
 		expect(requests[0]).toMatchObject({
@@ -63,7 +75,11 @@ describe("collectDocFontRequests", () => {
 			}),
 		};
 
-		const requests = collectDocFontRequests(objects, textStyleDefaults);
+		const requests = collectDocFontRequests(
+			objects,
+			textStyleDefaults,
+			readNoNestedCanvas,
+		);
 
 		expect(requests.map((request) => request.fontWeight)).toEqual([
 			"normal",
@@ -78,7 +94,11 @@ describe("collectDocFontRequests", () => {
 			a: shape("a", { rows: { text: ["one", "two"] } }, "record"),
 		};
 
-		const requests = collectDocFontRequests(objects, textStyleDefaults);
+		const requests = collectDocFontRequests(
+			objects,
+			textStyleDefaults,
+			readNoNestedCanvas,
+		);
 
 		expect(requests).toHaveLength(1);
 		expect(charactersOf(requests[0])).toEqual([..."onetw"].sort());
@@ -91,7 +111,11 @@ describe("collectDocFontRequests", () => {
 		});
 		const objects = { a: shape("a", { body: { text: "note" } }, "sticky") };
 
-		const requests = collectDocFontRequests(objects, registry);
+		const requests = collectDocFontRequests(
+			objects,
+			registry,
+			readNoNestedCanvas,
+		);
 
 		expect(requests[0].fontWeight).toBe("bold");
 	});
@@ -99,7 +123,11 @@ describe("collectDocFontRequests", () => {
 	it("puts a connector label on the label's own defaults", () => {
 		const objects = { a: connector("a", { text: "edge" }) };
 
-		const requests = collectDocFontRequests(objects, textStyleDefaults);
+		const requests = collectDocFontRequests(
+			objects,
+			textStyleDefaults,
+			readNoNestedCanvas,
+		);
 
 		expect(requests).toEqual([
 			{
@@ -118,6 +146,48 @@ describe("collectDocFontRequests", () => {
 			c: connector("c", undefined),
 		};
 
-		expect(collectDocFontRequests(objects, textStyleDefaults)).toEqual([]);
+		expect(
+			collectDocFontRequests(objects, textStyleDefaults, readNoNestedCanvas),
+		).toEqual([]);
+	});
+
+	it("requests the faces a nested canvas's objects draw in, as its reader maps them", () => {
+		const nestedDoc = { version: 1 as const, root: [] };
+		const objects = {
+			a: shape("a", { body: { text: "ab" } }),
+			c: {
+				id: "c",
+				type: "canvas",
+				cx: 0,
+				cy: 0,
+				width: 100,
+				height: 100,
+				doc: nestedDoc,
+			} as unknown as ObjectState,
+		};
+		const readNestedCanvasContent: NestedCanvasContentReader = (doc) => {
+			expect(doc).toBe(nestedDoc);
+			return {
+				objects: {
+					inner: shape("inner", {
+						body: { text: "xy", fontWeight: "bold" },
+					}),
+				},
+				rootIds: ["inner"],
+				paddedContentBox: null,
+			};
+		};
+
+		const requests = collectDocFontRequests(
+			objects,
+			textStyleDefaults,
+			readNestedCanvasContent,
+		);
+
+		expect(requests.map((request) => request.fontWeight)).toEqual([
+			"normal",
+			"bold",
+		]);
+		expect(charactersOf(requests[1])).toEqual(["x", "y"]);
 	});
 });

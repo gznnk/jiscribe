@@ -25,8 +25,24 @@ describe("NestedCanvasMapper", () => {
 
 		expect(state.cx).toBe(170);
 		expect(state.cy).toBe(120);
-		expect(state.doc).toEqual(nestedDoc);
 		expect(nestedCanvasToDoc(state)).toEqual(doc);
+	});
+
+	it("carries the nested document as the same object both ways, never a copy", () => {
+		const doc = {
+			id: "c1",
+			type: "canvas",
+			x: 10,
+			y: 20,
+			width: 320,
+			height: 200,
+			doc: nestedDoc,
+		} as unknown as NestedCanvasDoc;
+
+		const state = nestedCanvasToState(doc);
+
+		expect(state.doc).toBe(nestedDoc);
+		expect(nestedCanvasToDoc(state).doc).toBe(nestedDoc);
 	});
 
 	it("carries no turn fields, the frame being never turned", () => {

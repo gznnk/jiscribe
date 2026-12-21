@@ -6,8 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ResolvedImage } from "../../../rendering/objects/ResolvedImagesContext";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import type { ResolveImage } from "../useDocImages";
 import { useDocImages } from "../useDocImages";
+import { createNestedCanvasContentReader } from "../utils/createNestedCanvasContentReader";
 
 /**
  * The resolving side of the image shape. jsdom has no object URLs and decodes no
@@ -17,6 +19,10 @@ import { useDocImages } from "../useDocImages";
  */
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+const readNestedCanvasContent = createNestedCanvasContentReader(
+	createTestRegistries(),
+);
 
 /**
  * Lets every pending turn run inside act. A resolution goes through the host's
@@ -96,6 +102,7 @@ const renderHook = (
 		latestLookup = useDocImages(
 			currentObjects,
 			resolveImage,
+			readNestedCanvasContent,
 		).lookupResolvedImage;
 		return null;
 	};

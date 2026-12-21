@@ -135,15 +135,19 @@ foreignObject に `display="none"` を付ける。テキストオーバーレイ
 塗る `labelFill`）、`resolveAutoColor` を通さず
 `resolveLabelFill`（`rendering/objects/utils/resolveLabelFill.ts`）が auto と
 未指定を文書の面の色へ解決する（背後の線を抜くため）。これは文書の `background` が不透明ならその色、
-そうでなければテーマのキャンバス色 `theme.canvasBg` で、こちらは CSS 変数のままなのでテーマに追従する。
+そうでなければ透けて見える下の色になる。ページ自身の文書ならテーマのキャンバス色 `theme.canvasBg` で、
+こちらは CSS 変数のままなのでテーマに追従する。入れ子のキャンバスが持つ文書なら、その枠の周りの面の色。
 `<Canvas>` が `state.background` からこれを求め（`rendering/objects/utils/resolveDocumentSurface.ts`）、
 `DocumentSurfaceContext`（`rendering/objects/DocumentSurfaceContext.ts`）で配る。読むのは両方のラベルと
 ラベル背景のスウォッチで、画像エクスポートはラベルの computed style を
 焼き込むのでこれにも揃う。
-不透明とは、ブラウザが alpha 1 の `rgb()` 色へ解決できること。それ以外はテーマの値のままにする。
+不透明とは、ブラウザが alpha 1 の `rgb()` 色へ解決できること。それ以外は下の色
+（`resolveDocumentSurface` の `surfaceBelow`）のままにする。
 透けて見えるのはそちらだから。透ける `background`（`transparent`・どの書き方でも alpha 1 未満）、要素ごとに
 解決されるもの（`var()`・`currentColor`）、ブラウザが別の色空間のまま保つもの（`oklch()`・`color-mix()`）、
 ブラウザが色と解釈しない値が当たる（`foundation/color/isOpaqueCssColor.ts`）。
+入れ子のキャンバスのラベルには下の枠の層（次段落）を付けない。そのため `background` を持たない入れ子の文書から
+外側の枠の塗りが透けて見える所でも、内側の auto のラベルは外側の文書の面の色で抜く。
 
 枠の上にある auto のラベルは、その枠の塗りの上にも描き、ページ色で浮かずに枠に馴染ませる。枠に数えるのは
 `labelBackdrop` を宣言した型（container・awsGroup）だけ。`resolveLabelBackdrops`
@@ -233,8 +237,8 @@ style」という 2 方式混在を解消）。
   - **内容を字面の到着まで見せない理由**: nonce はレイアウトを直すが、直る過程が見えてしまう —
     最初のフレームはフォールバックで描かれ、少し後にガクッと収まる。そこで canvas は、何かを
     見せる前に、その doc が描く字面を要求する。`collectDocFontRequests` がマウント時の state を
-    走査してテキストスロットとコネクターのラベルを集め（スロットは描画側と同じ型の既定値を通して
-    解決し、ファミリ・ウェイト・スタイルを上書きする run はそれ自体を 1 つの字面として数える）、
+    走査し、テキストスロットとコネクターのラベルを入れ子のキャンバスが持つ doc の中まで降りて集め
+    （スロットは描画側と同じ型の既定値を通して解決し、ファミリ・ウェイト・スタイルを上書きする run はそれ自体を 1 つの字面として数える）、
     字面ごとに「その字面が描かねばならない文字」を添えた要求を 1 件ずつ返す。
     `useDocFontsPreload` はそれを `document.fonts.load` へ渡す。文字を添えることこそが肝で、
     unicode-range 分割ではテキストがレイアウトされるまで何も pending にならないため

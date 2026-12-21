@@ -448,8 +448,8 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		behavior: createFrameBehavior<ImageState>(),
 	}),
 
-	// A frame drawing only its outline for now: no stencils, so the canvas offers
-	// no tool for it, while the factory lets the doc ops create one.
+	// No stencils, so the canvas offers no tool for it, while the factory lets the
+	// doc ops create one.
 	canvas: defineObject({
 		...builtinObjectDocDefinitions.canvas,
 		mapper: { toDoc: nestedCanvasToDoc, toState: nestedCanvasToState },

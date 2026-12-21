@@ -10,8 +10,10 @@ import {
 	TEXT_STYLE_FALLBACK,
 } from "@jiscribe/doc";
 
+import type { NestedCanvasContentReader } from "../../rendering/objects/NestedCanvasContentReaderContext";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isTextStyleState } from "../../states/objects/base/TextStyleState";
+import { isNestedCanvasState } from "../../states/objects/primitives/canvas/NestedCanvasState";
 
 /** One face a document draws in, in the three fields the CSS font shorthand names it by. */
 type DocFontFace = {
@@ -50,7 +52,10 @@ const buildFaceKey = (face: DocFontFace): string =>
  *
  * @param objects - The state's object map (`state.objects`); every entry is read, groups included, and children are entries of their own so nothing recurses
  * @param textStyleDefaults - The per-type text-style defaults, resolved into each slot the same way the drawing and the measuring sides resolve it
- * @returns One request per distinct face, in first-seen order; `[]` for a document that draws no text
+ * @param readNestedCanvasContent - Maps a nested canvas's document as the canvas
+ *   draws it, so the faces its objects draw in are requested with the rest
+ * @returns One request per distinct face, in first-seen order (a nested canvas's
+ *   right after the objects before it); `[]` for a document that draws no text
  */
 export const collectDocFontRequests = (
 	objects: Record<string, ObjectState>,
@@ -58,6 +63,7 @@ export const collectDocFontRequests = (
 		ObjectTextStyleDefaultsRegistry,
 		"resolveTextSlotStyle"
 	>,
+	readNestedCanvasContent: NestedCanvasContentReader,
 ): DocFontRequest[] => {
 	const entryByFaceKey = new Map<
 		string,
@@ -115,14 +121,21 @@ export const collectDocFontRequests = (
 		addRichText(face, slot.text);
 	};
 
-	for (const object of Object.values(objects)) {
-		if (!isTextStyleState(object) || object.text === undefined) {
-			continue;
+	const addObjects = (drawnObjects: Record<string, ObjectState>): void => {
+		for (const object of Object.values(drawnObjects)) {
+			if (isNestedCanvasState(object)) {
+				addObjects(readNestedCanvasContent(object.doc).objects);
+				continue;
+			}
+			if (!isTextStyleState(object) || object.text === undefined) {
+				continue;
+			}
+			for (const [slotId, slot] of Object.entries(object.text)) {
+				addSlot(object.type, slotId, slot);
+			}
 		}
-		for (const [slotId, slot] of Object.entries(object.text)) {
-			addSlot(object.type, slotId, slot);
-		}
-	}
+	};
+	addObjects(objects);
 
 	return [...entryByFaceKey.values()].map(({ face, characters }) => ({
 		...face,

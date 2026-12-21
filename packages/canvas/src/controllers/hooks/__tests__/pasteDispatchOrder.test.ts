@@ -2,10 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ClipboardData } from "../../commands/selection/ClipboardData";
 import type { CanvasAction } from "../../reducer/CanvasActions";
+import { createCanvasDocValidatorRegistry } from "../../registries/createCanvasDocValidatorRegistry";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { enqueueClipboardPaste } from "../useClipboardPaste";
 
 const registries = createTestRegistries();
+const docValidatorRegistry = createCanvasDocValidatorRegistry(undefined);
+const readDocValidatorRegistry = () => docValidatorRegistry;
 
 /**
  * Regression test for issue #48.
@@ -82,6 +85,7 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 			dispatch,
 			registries.objectStateValidator,
 			registries.objectMapper,
+			readDocValidatorRegistry,
 		);
 		const secondPaste = enqueueClipboardPaste(
 			pasteChain,
@@ -89,6 +93,7 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 			dispatch,
 			registries.objectStateValidator,
 			registries.objectMapper,
+			readDocValidatorRegistry,
 		);
 
 		// the second paste does not read the clipboard until the first dispatch completes
@@ -128,6 +133,7 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 			dispatch,
 			registries.objectStateValidator,
 			registries.objectMapper,
+			readDocValidatorRegistry,
 		);
 		const secondPaste = enqueueClipboardPaste(
 			pasteChain,
@@ -135,6 +141,7 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 			dispatch,
 			registries.objectStateValidator,
 			registries.objectMapper,
+			readDocValidatorRegistry,
 		);
 
 		firstRead.reject(new Error("clipboard permission denied"));
@@ -166,6 +173,7 @@ describe("enqueueClipboardPaste serializes consecutive pastes in FIFO order", ()
 				dispatch,
 				registries.objectStateValidator,
 				registries.objectMapper,
+				readDocValidatorRegistry,
 			),
 		);
 
