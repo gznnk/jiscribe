@@ -80,7 +80,7 @@ type ErEntityGripProps = {
  * no pointer; an unpainted rect on top carries the control data attributes the
  * gesture layer routes on, and is larger than the bar: the full length of the
  * row or lane, so neighbours' regions abut with nothing dead between them, and
- * from the entity's edge out to GRIP_REACH on screen. The grips are drawn under the
+ * from the entity's edge out to GRIP_REACH on screen. The grips are drawn over the
  * selection outline and under the core handles; so the left width handle takes
  * the press where it overlaps a row grip.
  */

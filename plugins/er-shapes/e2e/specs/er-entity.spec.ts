@@ -907,25 +907,18 @@ test.describe("erEntity columns", () => {
 		);
 	});
 
-	test("draws the grips under the selection outline, the slot-boundary and trailing-edge strips over it", async ({
+	test("draws the grips and the slot-boundary and trailing-edge strips over the selection outline", async ({
 		canvas,
 	}) => {
 		await canvas.placeShapeFromFlyout(CATEGORY, PRESET);
 
-		expect(
-			await canvas.isDrawnUnderSelectionOutline(columnGrip(canvas, 0)),
-		).toBe(true);
-		expect(
-			await canvas.isDrawnUnderSelectionOutline(
-				grip(canvas, "laneGrip", "key"),
-			),
-		).toBe(true);
-		for (const action of ["slotBoundary:0", "trailingEdge"]) {
-			expect(
-				await canvas.isDrawnUnderSelectionOutline(
-					canvas.page.locator(`[data-action="selection:erEntity:${action}"]`),
-				),
-			).toBe(false);
+		for (const control of [
+			columnGrip(canvas, 0),
+			grip(canvas, "laneGrip", "key"),
+			canvas.page.locator('[data-action="selection:erEntity:slotBoundary:0"]'),
+			canvas.page.locator('[data-action="selection:erEntity:trailingEdge"]'),
+		]) {
+			expect(await canvas.isDrawnUnderSelectionOutline(control)).toBe(false);
 		}
 	});
 

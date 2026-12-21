@@ -79,9 +79,11 @@ const ER_ENTITY_TRANSFORM_HANDLES: ObjectTransformHandles = {
 };
 
 /**
- * The slot boundaries, the trailing edge, the column grips and the lane grips,
- * all drawn under the core handles; the grips under the selection outline too,
- * which their pressable bands start at.
+ * The column grips, the lane grips, the slot boundaries and the trailing edge,
+ * all drawn over the selection outline and under the core handles, declared in
+ * this order so the strips take the press over the grips. The outline
+ * is sized in world units and the grips on screen, so far enough zoomed in the
+ * outline reaches the grips' bars, which then stay drawn on top of it.
  *
  * The slot boundaries are two strips (key / name and name / type) under the
  * title band, each shown by a dashed guide; a drag resizes the slot left of the boundary and the box with it,
@@ -101,6 +103,20 @@ const ER_ENTITY_TRANSFORM_HANDLES: ObjectTransformHandles = {
 const ER_ENTITY_SELECTION_CONTROLS: SelectionControlDefinition<ErEntityState>[] =
 	[
 		{
+			name: "columnGrip",
+			layer: "belowHandles",
+			events: ["click"],
+			Component: ErEntityColumnGripControl,
+			handle: handleErEntityColumnGrip,
+		},
+		{
+			name: "laneGrip",
+			layer: "belowHandles",
+			events: ["click"],
+			Component: ErEntityLaneGripControl,
+			handle: handleErEntityLaneGrip,
+		},
+		{
 			name: "slotBoundary",
 			layer: "belowHandles",
 			Component: ErEntitySlotBoundaryControl,
@@ -111,20 +127,6 @@ const ER_ENTITY_SELECTION_CONTROLS: SelectionControlDefinition<ErEntityState>[] 
 			layer: "belowHandles",
 			Component: ErEntityTrailingEdgeControl,
 			handle: handleErEntityTrailingEdge,
-		},
-		{
-			name: "columnGrip",
-			layer: "belowOutline",
-			events: ["click"],
-			Component: ErEntityColumnGripControl,
-			handle: handleErEntityColumnGrip,
-		},
-		{
-			name: "laneGrip",
-			layer: "belowOutline",
-			events: ["click"],
-			Component: ErEntityLaneGripControl,
-			handle: handleErEntityLaneGrip,
 		},
 	];
 
