@@ -12,6 +12,8 @@ import {
 	DEFAULT_STROKE_WIDTH,
 	FILL_STYLE_KEYS,
 	hasLabelFill,
+	holdsChildren,
+	holdsNestedDoc,
 	OPACITY_MAX,
 	OPACITY_MIN,
 	STROKE_STYLE_KEYS,
@@ -927,6 +929,90 @@ function assertLabelBoxShapeDef(): void {
 const UNION_COMMENT =
 	'Branches are tagged by the "type" field; each branch pins it with a const, which is what selects the matching branch.';
 
+/** The $def of the document a `canvas` object holds under `doc`. */
+const NESTED_DOCUMENT_DEF_NAME = "NestedDocument";
+
+/** {@link NESTED_DOCUMENT_DEF_NAME}'s counterpart of AnyObjectDoc. */
+const NESTED_ANY_OBJECT_DEF_NAME = "NestedAnyObjectDoc";
+
+/** {@link NESTED_DOCUMENT_DEF_NAME}'s counterpart of GroupChildDoc. */
+const NESTED_GROUP_CHILD_DEF_NAME = "NestedGroupChildDoc";
+
+/**
+ * The $def a type is referred to by inside a nested document: a type holding
+ * children has a counterpart whose children are the nested document's (see
+ * {@link buildNestedParentDef}), so a `canvas` is refused at every depth there.
+ */
+function nestedDocDefName(
+	type: CanonicalType,
+	definition: ObjectDocDefinition,
+): string {
+	return holdsChildren(definition.features)
+		? `Nested${docDefName(type)}`
+		: docDefName(type);
+}
+
+/**
+ * A type holding children, as a nested document holds it: the same $def with its
+ * children taken from {@link NESTED_GROUP_CHILD_DEF_NAME} instead of GroupChildDoc.
+ *
+ * @param defName - The $def it is copied from, which must take its children from GroupChildDoc
+ * @param def - That $def
+ */
+function buildNestedParentDef(
+	defName: string,
+	def: JsonSchemaNode,
+): JsonSchemaNode {
+	const properties = def.properties as Record<string, JsonSchemaNode>;
+	const children = properties.children;
+	if (
+		(children?.items as JsonSchemaNode | undefined)?.$ref !==
+		"#/$defs/GroupChildDoc"
+	) {
+		throw new Error(
+			`The $def "${defName}" holds children but takes them from somewhere other than GroupChildDoc, so its nested-document counterpart cannot be derived`,
+		);
+	}
+	return {
+		...def,
+		properties: {
+			...properties,
+			children: {
+				...children,
+				items: { $ref: `#/$defs/${NESTED_GROUP_CHILD_DEF_NAME}` },
+			},
+		},
+	};
+}
+
+/**
+ * The document a `canvas` object holds: the root template's own structure, its
+ * `root` taking {@link NESTED_ANY_OBJECT_DEF_NAME} instead of AnyObjectDoc.
+ */
+function buildNestedDocumentDef(): JsonSchemaNode {
+	const properties = rootTemplate.properties as Record<string, JsonSchemaNode>;
+	const root = properties.root;
+	if ((root.items as JsonSchemaNode).$ref !== "#/$defs/AnyObjectDoc") {
+		throw new Error(
+			"The root template's `root` takes its items from somewhere other than AnyObjectDoc, so the nested document cannot be derived (templates/rootTemplate.json)",
+		);
+	}
+	return {
+		description:
+			"A whole document held by a `canvas` object: the same fields as the file's own document, in a coordinate space of its own. Its `root` holds no `canvas`, at any depth (one level only). `view.open` and `view.scroll` are accepted and ignored while it is shown in its frame.",
+		type: rootTemplate.type,
+		required: rootTemplate.required,
+		additionalProperties: rootTemplate.additionalProperties,
+		properties: {
+			...properties,
+			root: {
+				...root,
+				items: { $ref: `#/$defs/${NESTED_ANY_OBJECT_DEF_NAME}` },
+			},
+		},
+	};
+}
+
 /**
  * Assemble and return the whole jiscribe.schema.json: shape $defs are generated
  * from features, while the special types, shared styles, and connector cluster
@@ -964,6 +1050,41 @@ export function generateSchema(
 			continue;
 		}
 		defs[defName] = buildShapeDef(type, manifest.get(type)!);
+	}
+
+	// The document a `canvas` holds, with unions of their own that leave out every
+	// type holding a nested document, and a counterpart of each type holding
+	// children whose children are those of the nested document.
+	const nestedDocumentTypes = CANONICAL_TYPE_ORDER.filter(
+		(type) => !holdsNestedDoc(manifest.get(type)!.features),
+	);
+	defs[NESTED_DOCUMENT_DEF_NAME] = buildNestedDocumentDef();
+	defs[NESTED_ANY_OBJECT_DEF_NAME] = {
+		description:
+			"Any placeable object at the top level of a nested document's 'root': what AnyObjectDoc allows, less a `canvas`.",
+		oneOf: nestedDocumentTypes.map((type) => ({
+			$ref: `#/$defs/${nestedDocDefName(type, manifest.get(type)!)}`,
+		})),
+		$comment: UNION_COMMENT,
+	};
+	defs[NESTED_GROUP_CHILD_DEF_NAME] = {
+		description:
+			"Objects allowed inside a group's children in a nested document: what GroupChildDoc allows, less a `canvas`.",
+		oneOf: nestedDocumentTypes
+			.filter((type) => type !== "connector")
+			.map((type) => ({
+				$ref: `#/$defs/${nestedDocDefName(type, manifest.get(type)!)}`,
+			})),
+		$comment: UNION_COMMENT,
+	};
+	for (const type of nestedDocumentTypes) {
+		const definition = manifest.get(type)!;
+		if (holdsChildren(definition.features)) {
+			defs[nestedDocDefName(type, definition)] = buildNestedParentDef(
+				docDefName(type),
+				defs[docDefName(type)],
+			);
+		}
 	}
 
 	const connectables = CANONICAL_TYPE_ORDER.filter(

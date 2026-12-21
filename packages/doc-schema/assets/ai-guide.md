@@ -1,4 +1,4 @@
-<!-- jiscribe guide 0.13.0+9570129c -->
+<!-- jiscribe guide 0.13.0+bc6d982c -->
 
 # Jiscribe AI Authoring Guide
 
@@ -234,6 +234,26 @@ itself, and for the built-in shapes for anything you could draw.
 - Unlike `svg` it **is** a connector target, an image being a node of the diagram
   rather than decoration. It has no text / stroke / fill of its own.
 
+### `canvas` — a whole document inside a frame
+
+Use `canvas` to show a second diagram inside the first: a detail, a zoom-in, a
+sub-process drawn at its own scale.
+
+- `x`,`y`,`width`,`height` are the frame; `doc` is a **complete document** —
+  `version`, `root`, and optionally `background`, `view`, `meta` — exactly as the
+  file's own is written.
+- Everything inside `doc` is positioned in the nested document's **own**
+  coordinate space, not the outer one. The frame shows the nested content's
+  bounds grown by `doc.view.padding`, scaled down uniformly until it fits (never
+  up) and centred, so lay the inside out as if it were a document of its own.
+- `id`s are unique across the **whole file**, the nested documents included.
+- A connector may end on the frame itself, which is connectable. A connector in
+  `doc.root` joins only objects of that same nested document; no connector
+  crosses the frame in either direction.
+- **One level only**: a `doc` holds no `canvas`, at any depth.
+- The frame is never rotated or flipped, and has no text / stroke / fill of its
+  own.
+
 ## Three things the canvas genuinely does not have
 
 Take the substitute and say so plainly, rather than building an imitation out of
@@ -325,6 +345,7 @@ rather than a `rect` with a label on it.
 | `table`                 | grid of cells (table)                                              |
 | `svg`                   | raw SVG escape hatch (opaque box)                                  |
 | `image`                 | picture file (raster or SVG) under the .jis directory (opaque box) |
+| `canvas`                | frame holding a whole nested document, drawn scaled to fit         |
 | `connector` (in `root`) | edge / arrow between objects                                       |
 
 <!-- AUTOGEN:END object-quick-reference -->
@@ -482,7 +503,7 @@ The top level must always have `version` / `root` (the array may be empty).
 **MUST**
 
 - Include **`version: 1`** at the top level (required, fixed value).
-- Give every object a **unique `id`** and a **`type`**.
+- Give every object a **unique `id`** and a **`type`**. Ids are unique across the whole file, the documents inside `canvas` objects included.
 - `rect` and every other box shape use `x`,`y` (top-left, before any rotation) + `width`,`height`; one that leaves `height` out and is turned or flipped vertically stores the middle of its own top edge at `(x + width / 2, y)` instead. Two types differ: `ellipse` takes `cx`,`cy` (center) + `rx`,`ry` (radii), and `text` takes `x`,`y` alone.
 - Put `connector` in `root` (top level, mixed with the objects), and express its endpoints with `source` / `target` (EndpointRef).
 - A connector must have **at least one owned endpoint** (`source` or `target` referencing an object). Both endpoints `free` is invalid.
@@ -577,6 +598,7 @@ shape" here and below means every object type except `text` / `polyline` /
 | `table`                 | `x`,`y` + `columns`,`rows`,`cells` (no `width`/`height`)       |
 | `svg`                   | `x`,`y`,`width`,`height` + `svgText`                           |
 | `image`                 | `x`,`y`,`width`,`height` + `src`                               |
+| `canvas`                | `x`,`y`,`width`,`height` + `doc` (a whole document)            |
 | `connector` (in `root`) | `source`,`target` (`points` optional)                          |
 
 <!-- AUTOGEN:END object-geometry -->
@@ -760,6 +782,62 @@ missing are in "`image` — a picture file beside the `.jis`".
 	"width": 320,
 	"height": 200,
 	"src": "images/dashboard.png"
+}
+```
+
+### `canvas` — a document inside a frame
+
+`x`,`y` (top-left) + `width`,`height` are the frame, and `doc` is a whole
+document written the way the file's own is: `version` and `root` required,
+`background` / `view` / `meta` optional. The objects in `doc.root` use the
+nested document's own coordinates, and its connectors join only them. What the
+frame shows of it, and the rules on ids, connectors and nesting, are in
+"`canvas` — a whole document inside a frame".
+
+```json
+{
+	"id": "detail-1",
+	"type": "canvas",
+	"x": 520,
+	"y": 80,
+	"width": 400,
+	"height": 260,
+	"doc": {
+		"version": 1,
+		"view": { "padding": { "top": 20, "right": 20, "bottom": 20, "left": 20 } },
+		"root": [
+			{
+				"id": "detail-a",
+				"type": "rect",
+				"x": 0,
+				"y": 0,
+				"width": 160,
+				"height": 80,
+				"text": "Validate"
+			},
+			{
+				"id": "detail-b",
+				"type": "rect",
+				"x": 260,
+				"y": 0,
+				"width": 160,
+				"height": 80,
+				"text": "Store"
+			},
+			{
+				"id": "detail-link",
+				"type": "connector",
+				"source": {
+					"owner": { "id": "detail-a" },
+					"anchor": { "kind": "connectPoint", "id": "rightCenter" }
+				},
+				"target": {
+					"owner": { "id": "detail-b" },
+					"anchor": { "kind": "connectPoint", "id": "leftCenter" }
+				}
+			}
+		]
+	}
 }
 ```
 

@@ -4,6 +4,12 @@ import { stripObjectNode } from "./stripObjectNode";
 import { stripUnknownViewFields } from "./stripUnknownViewFields";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
 import type { ObjectDocValidatorRegistry } from "../../registries/ObjectDocValidatorRegistry";
+import type { DocumentPlace } from "../utils/documentPlace";
+import {
+	FILE_DOCUMENT_PLACE,
+	joinDocumentPath,
+	readNestedDocumentToWalk,
+} from "../utils/documentPlace";
 import type { ObjectTreeNode } from "../utils/mapObjectTree";
 import { createChildrenDescend, mapObjectTree } from "../utils/mapObjectTree";
 
@@ -42,8 +48,13 @@ const findRemovedOwnerId = (
  *     (flat, connector label, text slots, …; see `stripUnknownEnumValues`)
  *   - connectors with an endpoint anchored to an unknown kind (see
  *     `findUnknownAnchorKind`); the anchor is not droppable on its own
- *   - a document-root `view.open` / `view.scroll` naming a mode outside the known
+ *   - a document's `view.open` / `view.scroll` naming a mode outside the known
  *     set (see {@link stripUnknownViewFields})
+ *
+ * The nested document of a canvas in the file's own document is stripped the
+ * same way, as a document of its own (see DocumentPlace): its warnings name the
+ * objects inside it, and its connector cascade reaches its own connectors only.
+ * One inside a nested document is left as it is.
  *
  * "Unknown" always means a member outside a closed set, never a value of the wrong
  * type: one of those is left in place for its own validator to reject, so
@@ -65,6 +76,7 @@ const findRemovedOwnerId = (
  *   object shape and a `root` array is returned unchanged (no warnings).
  * @param registry - Decides which types are known via `hasType`, and which hold
  *   children to walk into.
+ * @param place - Where the document sits in the file; omit for the file's own
  * @returns The (possibly) stripped data and a warning per removed object or field
  *   and per opaque object kept.
  *   Warning paths use the input's indices, so they point into the text the user sees.
@@ -72,6 +84,7 @@ const findRemovedOwnerId = (
 export function stripUnknownContent(
 	data: unknown,
 	registry: ObjectDocValidatorRegistry,
+	place: DocumentPlace = FILE_DOCUMENT_PLACE,
 ): StripUnknownContentResult {
 	if (!isObject(data)) {
 		return { data, warnings: [] };
@@ -81,7 +94,10 @@ export function stripUnknownContent(
 	}
 
 	const warnings: SemanticDiagnostic[] = [];
-	const strippedView = stripUnknownViewFields(data.view);
+	const strippedView = stripUnknownViewFields(
+		data.view,
+		joinDocumentPath(place, "view"),
+	);
 	warnings.push(...strippedView.warnings);
 
 	// IDs of every removed object, descendants included, for the connector cascade.
@@ -93,18 +109,42 @@ export function stripUnknownContent(
 
 	// The hook is where every finding of the walk is gathered, and the only place
 	// this function accumulates: it calls a helper that returns what it found.
-	const strippedRoot = mapObjectTree(data.root, "root", {
-		enter: (node, path) => {
-			const stripped = stripObjectNode(node, path, registry);
-			warnings.push(...stripped.warnings);
-			stripped.removedIds.forEach((removedId) => removedIds.add(removedId));
-			if (stripped.node !== undefined && stripped.node.type === "connector") {
-				pathByKeptConnector.set(stripped.node, path);
-			}
-			return stripped.node;
+	const strippedRoot = mapObjectTree(
+		data.root,
+		joinDocumentPath(place, "root"),
+		{
+			enter: (node, path) => {
+				const stripped = stripObjectNode(node, path, registry);
+				warnings.push(...stripped.warnings);
+				stripped.removedIds.forEach((removedId) => removedIds.add(removedId));
+				if (stripped.node === undefined) {
+					return undefined;
+				}
+				if (stripped.node.type === "connector") {
+					pathByKeptConnector.set(stripped.node, path);
+				}
+				const nested = readNestedDocumentToWalk(
+					stripped.node,
+					path,
+					place,
+					registry,
+				);
+				if (nested === null) {
+					return stripped.node;
+				}
+				const strippedNested = stripUnknownContent(
+					nested.doc,
+					registry,
+					nested.place,
+				);
+				warnings.push(...strippedNested.warnings);
+				return strippedNested.data === nested.doc
+					? stripped.node
+					: { ...stripped.node, doc: strippedNested.data };
+			},
+			descend: createChildrenDescend(registry),
 		},
-		descend: createChildrenDescend(registry),
-	}) as unknown[];
+	) as unknown[];
 
 	if (warnings.length === 0) {
 		return { data, warnings };

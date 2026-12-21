@@ -1,0 +1,16 @@
+import { isArray, isObject } from "@jiscribe/basic-validators";
+import { NestedCanvasFeatures } from "@jiscribe/doc";
+
+import type { ObjectStateValidator } from "../../../registry/ObjectStateValidatorRegistry";
+import { createFrameStateValidator } from "../../utils/createFrameStateValidator";
+
+/**
+ * Validates NestedCanvasState (Frame-family common checks, generated from
+ * features, plus a `doc` with the shape of a document: version 1 and a `root`
+ * array). What the nested document holds is not checked here.
+ */
+export const isValidNestedCanvasState: ObjectStateValidator =
+	createFrameStateValidator(
+		NestedCanvasFeatures,
+		(o) => isObject(o.doc) && o.doc.version === 1 && isArray(o.doc.root),
+	);

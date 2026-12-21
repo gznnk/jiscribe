@@ -58,6 +58,16 @@ export type ObjectFeatures = {
 	 * names `children` among its `extraKeys` for a doc to be accepted with one.
 	 */
 	children?: boolean;
+	/**
+	 * Whether an object of the type holds a whole document under `doc`, in its own
+	 * coordinate space; omitted = false. The objects of that document are not the
+	 * object's children: the walks over the object tree treat it as a leaf, and
+	 * only what works across a whole file (the parser, id allocation) reads the
+	 * nested document as one more document of it (readNestedDoc). One level only: no
+	 * such object may sit inside a nested document. Open to built-in types only,
+	 * the way `children` is (checkPluginObjectDefinition).
+	 */
+	nestedDoc?: boolean;
 };
 
 /** Boolean flag keys of ObjectFeatures (excludes the structural `type` / `geometry`, and `transform`, which takes an object form as well). */

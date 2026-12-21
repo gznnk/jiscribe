@@ -8,15 +8,42 @@ import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
 import type { ObjectDocValidatorRegistry } from "../registries/ObjectDocValidatorRegistry";
 
 /**
+ * What one document of the file holds, as far as a connector end in it can see:
+ * its own objects and the ids inside its opaque ones.
+ */
+type DocumentIndex = {
+	/** Id of the canvas object holding the document; null for the file's own. */
+	holderId: string | null;
+	/** The document's `root`. */
+	root: readonly ObjectDoc[];
+	/** Diagnostic path of `root` (`root`, `root[3].doc.root`). */
+	rootPath: string;
+	/** id → type of every object in the document, to look a reference target's type up. */
+	idToType: Map<string, ObjectType>;
+	/**
+	 * Ids found inside opaque objects. Their structure is not ours to read, so they are
+	 * neither checked for uniqueness nor typed, but a connector may still be attached there.
+	 */
+	opaqueInnerIds: Set<string>;
+};
+
+/**
  * Checks consistency that can only be determined by traversing the whole document.
  * (Per-node types and required fields are handled by checkStructure / each validateXxxDoc.)
  *
- * - A. ID uniqueness: IDs must not be duplicated across the root tree (including connectors).
+ * The file is a set of documents: its own, and the one each nested canvas holds
+ * (ObjectFeatures.nestedDoc). Ids are unique across all of them; a connector end
+ * resolves only within the connector's own document.
+ *
+ * - A. ID uniqueness: IDs must not be duplicated across the root tree (including connectors)
+ *   and the nested documents, nor be among `usedElsewhereIds`.
  *   Because CanvasDoc is a nested tree, a parent/child cycle cannot occur structurally;
  *   any case that looks like a cycle is really "a different object with the same ID" = an ID duplicate.
  * - B. Connector referential integrity:
- *   - The owner.id of an owned endpoint must exist (an object of an unknown type, or one
- *     nested inside it, counts: it is kept as an opaque object, see OpaqueObjectDoc)
+ *   - The owner.id of an owned endpoint must exist in the connector's own document (an
+ *     object of an unknown type, or one nested inside it, counts: it is kept as an opaque
+ *     object, see OpaqueObjectDoc). One that exists in another document of the file is
+ *     reported as such
  *   - The referenced object must be a connectable type (group/polyline/polygon/connector are not allowed)
  *   - A self-loop must not use a `center` anchor on either end
  *
@@ -25,76 +52,131 @@ import type { ObjectDocValidatorRegistry } from "../registries/ObjectDocValidato
  * works when both ends are pinned to a connectPoint: a `center` anchor resolves to the outline point
  * toward the opposite end, which for a self-loop collapses to null (adjustToOutline fails), leaving
  * the connector silently undrawn. So a self-loop with a center anchor is rejected here.
+ *
+ * @param doc - A document that passed checkStructure, the file's own or a nested
+ *   canvas's checked on its own; a nested document is read off an object of a
+ *   type the registry says holds one, in `doc`'s own `root` and groups only
+ * @param registry - Decides which types are known, connectable, and hold
+ *   children or a nested document
+ * @param usedElsewhereIds - Ids already taken outside `doc` in the file it is to
+ *   join, each an error where `doc` uses it again; omit when `doc` is the whole file
+ * @returns The errors, in document order: the file's own document first, then each
+ *   nested one in the order its canvas is met
  */
 export function checkSemantics(
 	doc: CanvasDoc,
 	registry: ObjectDocValidatorRegistry,
+	usedElsewhereIds: ReadonlySet<string> = new Set(),
 ): SemanticDiagnostic[] {
 	const errors: SemanticDiagnostic[] = [];
 	const seenIds = new Set<string>();
-	// id → type map, used to look up the actual type of a reference target during referential-integrity checks.
-	const idToType = new Map<string, ObjectType>();
-	// Ids found inside opaque objects. Their structure is not ours to read, so they are
-	// neither checked for uniqueness nor typed, but a connector may still be attached there.
-	const opaqueInnerIds = new Set<string>();
+	const documents: DocumentIndex[] = [];
 
-	// --- A. ID uniqueness across the root tree + build the id→type map ---
-	const traverse = (objects: ObjectDoc[], currentPath: string) => {
-		objects.forEach((obj, index) => {
-			const objPath = `${currentPath}[${index}]`;
+	// --- A. ID uniqueness across every document + build each document's id→type map ---
+	const indexDocument = (
+		holderId: string | null,
+		root: readonly ObjectDoc[],
+		rootPath: string,
+		isNested: boolean,
+	): void => {
+		const index: DocumentIndex = {
+			holderId,
+			root,
+			rootPath,
+			idToType: new Map(),
+			opaqueInnerIds: new Set(),
+		};
+		documents.push(index);
+		// Walked once this document is done, so the documents are indexed in the
+		// order the file lists them: its own first.
+		const nestedDocuments: Array<{
+			holderId: string;
+			doc: CanvasDoc;
+			path: string;
+		}> = [];
 
-			if (seenIds.has(obj.id)) {
-				errors.push({
-					path: objPath,
-					message: `ID "${obj.id}" is duplicated.`,
-					severity: "error",
-					id: obj.id,
-				});
-			}
-			seenIds.add(obj.id);
-			idToType.set(obj.id, obj.type);
+		const traverse = (objects: readonly ObjectDoc[], currentPath: string) => {
+			objects.forEach((obj, objIndex) => {
+				const objPath = `${currentPath}[${objIndex}]`;
 
-			if (!registry.hasType(obj.type)) {
-				collectOpaqueInnerIds(obj, opaqueInnerIds);
-				return;
-			}
-
-			if (registry.holdsChildren(obj.type)) {
-				const { children } = obj as ObjectRecord;
-				if (children) {
-					traverse(children as ObjectDoc[], `${objPath}.children`);
+				if (seenIds.has(obj.id)) {
+					errors.push({
+						path: objPath,
+						message: `ID "${obj.id}" is duplicated.`,
+						severity: "error",
+						id: obj.id,
+					});
+				} else if (usedElsewhereIds.has(obj.id)) {
+					errors.push({
+						path: objPath,
+						message: `ID "${obj.id}" is already used elsewhere in the file.`,
+						severity: "error",
+						id: obj.id,
+					});
 				}
-			}
+				seenIds.add(obj.id);
+				index.idToType.set(obj.id, obj.type);
+
+				if (!registry.hasType(obj.type)) {
+					collectOpaqueInnerIds(obj, index.opaqueInnerIds);
+					return;
+				}
+
+				if (registry.holdsChildren(obj.type)) {
+					const { children } = obj as ObjectRecord;
+					if (children) {
+						traverse(children as ObjectDoc[], `${objPath}.children`);
+					}
+				}
+
+				if (!isNested && registry.holdsNestedDoc(obj.type)) {
+					nestedDocuments.push({
+						holderId: obj.id,
+						doc: (obj as ObjectRecord).doc as CanvasDoc,
+						path: `${objPath}.doc`,
+					});
+				}
+			});
+		};
+		traverse(root, rootPath);
+
+		nestedDocuments.forEach((nested) => {
+			indexDocument(
+				nested.holderId,
+				nested.doc.root,
+				`${nested.path}.root`,
+				true,
+			);
 		});
 	};
 
 	if (doc.root) {
-		traverse(doc.root, "root");
+		indexDocument(null, doc.root, "root", false);
 	}
 
 	// --- B. Connector referential integrity ---
-	// Connectors exist only directly under root (never as children of a group).
-	// ID uniqueness and the id→type map are already handled by traverse(root) above, connectors included.
-	if (doc.root) {
-		doc.root.forEach((obj, index) => {
+	// Connectors exist only directly under a document's root (never as children of a group).
+	// ID uniqueness and the id→type maps are already handled above, connectors included.
+	documents.forEach((document) => {
+		document.root.forEach((obj, objIndex) => {
 			if (obj.type !== "connector") {
 				return;
 			}
 			const connector = obj as ConnectorDoc;
-			const connPath = `root[${index}]`;
+			const connPath = `${document.rootPath}[${objIndex}]`;
 
 			const sourceErrors = validateEndpoint(
 				connector.source,
 				`${connPath}.source`,
-				idToType,
-				opaqueInnerIds,
+				document,
+				documents,
 				registry,
 			);
 			const targetErrors = validateEndpoint(
 				connector.target,
 				`${connPath}.target`,
-				idToType,
-				opaqueInnerIds,
+				document,
+				documents,
 				registry,
 			);
 			errors.push(...sourceErrors, ...targetErrors);
@@ -121,7 +203,7 @@ export function checkSemantics(
 				}
 			}
 		});
-	}
+	});
 
 	return errors;
 }
@@ -149,15 +231,25 @@ function collectOpaqueInnerIds(obj: ObjectDoc, ids: Set<string>): void {
 }
 
 /**
- * For an owned endpoint (has an owner), validates that the reference target exists and is connectable.
+ * Where an id that is not in a connector's own document sits instead, worded for
+ * the message: the canvas holding it, or the file's own document.
+ */
+const describeOtherDocument = (holderId: string | null): string =>
+	holderId === null
+		? "the file's own document, outside this canvas"
+		: `the canvas "${holderId}"`;
+
+/**
+ * For an owned endpoint (has an owner), validates that the reference target exists in
+ * the connector's own document and is connectable.
  * A free endpoint (no owner) has nothing to validate across the document, so it returns nothing.
  * A target inside or of an opaque object passes: its type is not one this registry can judge.
  */
 function validateEndpoint(
 	endpoint: EndpointRef | undefined,
 	path: string,
-	idToType: Map<string, ObjectType>,
-	opaqueInnerIds: ReadonlySet<string>,
+	document: DocumentIndex,
+	documents: readonly DocumentIndex[],
 	registry: ObjectDocValidatorRegistry,
 ): SemanticDiagnostic[] {
 	const ownerId = endpoint?.owner?.id;
@@ -165,15 +257,24 @@ function validateEndpoint(
 		return [];
 	}
 
-	const refType = idToType.get(ownerId);
+	const refType = document.idToType.get(ownerId);
 	if (refType == null) {
-		if (opaqueInnerIds.has(ownerId)) {
+		if (document.opaqueInnerIds.has(ownerId)) {
 			return [];
 		}
+		const otherDocument = documents.find(
+			(candidate) =>
+				candidate !== document &&
+				(candidate.idToType.has(ownerId) ||
+					candidate.opaqueInnerIds.has(ownerId)),
+		);
 		return [
 			{
 				path,
-				message: `Endpoint owner ID "${ownerId}" does not exist.`,
+				message:
+					otherDocument === undefined
+						? `Endpoint owner ID "${ownerId}" does not exist.`
+						: `Endpoint owner ID "${ownerId}" is in ${describeOtherDocument(otherDocument.holderId)}: a connector attaches only to objects in its own document.`,
 				severity: "error",
 				id: ownerId,
 			},

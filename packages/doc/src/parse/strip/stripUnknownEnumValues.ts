@@ -32,11 +32,17 @@ const pureEnumFields: ReadonlyMap<string, (value: unknown) => boolean> =
 	]);
 
 /**
- * Keys the strip never enters: `children` is walked by the tree walk, and `meta` is
- * the host's own record (see `MetaDoc`), whose values may share a
+ * Keys the strip never enters: `children` is walked by the tree walk, `doc` is a
+ * nested canvas's document, which the strip walks as a document of its own so a
+ * warning names the object inside it rather than the canvas (stripUnknownContent),
+ * and `meta` is the host's own record (see `MetaDoc`), whose values may share a
  * name with an enum field without being one.
  */
-const passthroughKeys: ReadonlySet<string> = new Set(["children", "meta"]);
+const passthroughKeys: ReadonlySet<string> = new Set([
+	"children",
+	"doc",
+	"meta",
+]);
 
 /** Shared so a node with nothing to strip is answered without an allocation. */
 const noWarnings: readonly SemanticDiagnostic[] = [];
@@ -50,7 +56,7 @@ export type StripUnknownEnumValuesResult = {
 
 /**
  * Allocation-free detection of an unknown pure-enum value anywhere in the subtree
- * (`children` and `meta` excluded, see {@link passthroughKeys}). Parsing runs per
+ * ({@link passthroughKeys} excluded). Parsing runs per
  * text edit in the VSCode host, so the common all-valid document must not pay the
  * copying walk below; this scan is what lets it exit with reads only.
  */
@@ -151,11 +157,11 @@ const stripRecordEnumFields = (
 
 /**
  * Removes unknown pure-enum values at any depth of one object node (flat fields, the
- * connector label, text slots, …). Structural recursion into group children is owned
- * by the tree walk, so `children` is passed through untouched, and so is the
- * host-owned `meta`.
+ * connector label, text slots, …). Structural recursion into group children and
+ * into a nested canvas's document is owned by the tree walk, so `children` and
+ * `doc` are passed through untouched, and so is the host-owned `meta`.
  *
- * @param node - The object node to strip; its `children` are not read
+ * @param node - The object node to strip; its `children` and `doc` are not read
  * @param path - Diagnostic path of the node, which each stripped field is appended to
  * @param ownerId - Id put on every warning so an editor can point at the object;
  *   undefined for a node without one

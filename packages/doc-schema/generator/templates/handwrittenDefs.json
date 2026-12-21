@@ -1370,6 +1370,47 @@
 			}
 		}
 	},
+	"CanvasDoc": {
+		"description": "A frame holding a whole nested document, drawn scaled to fit inside it: a second diagram shown within the first (a detail, a zoom-in, a sub-process). `x` / `y` / `width` / `height` are the frame on this canvas; `doc` is a complete document with its own coordinate space — the objects inside it are positioned in that space, not this one. The frame shows the nested content's bounds grown by `doc.view.padding`, scaled down uniformly until it fits (never up) and centred. Ids are unique across the whole file, nested documents included. A connector may end on the frame itself; a connector inside `doc` joins only objects of that same nested document, and none crosses the frame. One level only: `doc` may hold no `canvas`, at any depth. The frame is never rotated or flipped, and has no text, stroke or fill of its own.",
+		"type": "object",
+		"required": ["id", "type", "x", "y", "width", "height", "doc"],
+		"additionalProperties": false,
+		"properties": {
+			"id": {
+				"description": "Unique identifier.",
+				"type": "string"
+			},
+			"type": {
+				"description": "Must be \"canvas\".",
+				"type": "string",
+				"const": "canvas"
+			},
+			"meta": {
+				"$ref": "#/$defs/MetaDoc"
+			},
+			"x": {
+				"description": "Left-edge X coordinate of the frame.",
+				"type": "number"
+			},
+			"y": {
+				"description": "Top-edge Y coordinate of the frame.",
+				"type": "number"
+			},
+			"width": {
+				"description": "Frame width in pixels.",
+				"type": "number",
+				"minimum": 0
+			},
+			"height": {
+				"description": "Frame height in pixels. Stated rather than taken from the content, so an edit inside never moves the frame.",
+				"type": "number",
+				"minimum": 0
+			},
+			"doc": {
+				"$ref": "#/$defs/NestedDocument"
+			}
+		}
+	},
 	"ConnectorDoc": {
 		"description": "Connector (arrow) linking two endpoints.",
 		"type": "object",

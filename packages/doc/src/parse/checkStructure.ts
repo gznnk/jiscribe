@@ -5,6 +5,8 @@ import {
 	isString,
 } from "@jiscribe/basic-validators";
 
+import type { DocumentPlace } from "./utils/documentPlace";
+import { FILE_DOCUMENT_PLACE, joinDocumentPath } from "./utils/documentPlace";
 import { validateDocKeys } from "./validateDocKeys";
 import { CANVAS_DOC_KEYS } from "../model/canvas/CanvasDoc";
 import { VIEW_DOC_KEYS, VIEW_PADDING_KEYS } from "../model/canvas/ViewDoc";
@@ -38,7 +40,8 @@ const VIEW_PADDING_KEY_SET: ReadonlySet<string> = new Set<string>(
 export type UnknownKeyRemoval = {
 	/**
 	 * The object the key sits under, as it sits in the document being parsed: a
-	 * validated object, or the document itself for a root or `view` key.
+	 * validated object, or the document itself for a root or `view` key — the
+	 * nested one for a key of a nested canvas's document.
 	 */
 	target: Record<string, unknown>;
 	/** Segments from `target` down to the key, the `unknownKeyPath` of the warning that reported it. */
@@ -53,11 +56,16 @@ export type StructureValidationResult = {
 	unknownKeyRemovals: UnknownKeyRemoval[];
 };
 
+/** The error a nested document's own object holding a document gets (ObjectFeatures.nestedDoc: one level only). */
+const NESTED_DOC_IN_NESTED_DOC_MESSAGE =
+	"a canvas inside a canvas is not supported";
+
 function validateObjectNode(
 	obj: unknown,
 	path: string,
 	registry: ObjectDocValidatorRegistry,
 	unknownKeyRemovals: UnknownKeyRemoval[],
+	place: DocumentPlace,
 ): SemanticDiagnostic[] {
 	if (!isObject(obj)) {
 		return [{ path, message: "must be an object", severity: "error" }];
@@ -95,6 +103,17 @@ function validateObjectNode(
 	// so nothing past its id and type is ours to check, and its children — if it has
 	// any — are not walked either. The id was checked above.
 	if (!registry.hasType(o.type as string)) {
+		return errors;
+	}
+
+	// One level only. Reported without looking into it: what it holds is never
+	// walked, so a chain of nested documents costs one level whatever its depth.
+	if (place.isNested && registry.holdsNestedDoc(o.type as string)) {
+		errors.push({
+			path,
+			message: NESTED_DOC_IN_NESTED_DOC_MESSAGE,
+			severity: "error",
+		});
 		return errors;
 	}
 
@@ -150,9 +169,37 @@ function validateObjectNode(
 					});
 				}
 				errors.push(
-					...validateObjectNode(child, childPath, registry, unknownKeyRemovals),
+					...validateObjectNode(
+						child,
+						childPath,
+						registry,
+						unknownKeyRemovals,
+						place,
+					),
 				);
 			});
+		}
+	}
+
+	// The nested document is a structural rule as well: a type's validator gets no
+	// registry to check the objects it holds against.
+	if (registry.holdsNestedDoc(o.type as string)) {
+		if (!isObject(o.doc)) {
+			errors.push({
+				path: `${path}.doc`,
+				message:
+					"must be an object: the nested document, with version and root",
+				severity: "error",
+			});
+		} else {
+			errors.push(
+				...checkDocumentStructure(
+					o.doc,
+					{ path: `${path}.doc`, isNested: true },
+					registry,
+					unknownKeyRemovals,
+				),
+			);
 		}
 	}
 
@@ -160,41 +207,31 @@ function validateObjectNode(
 }
 
 /**
- * Checks the structural rules of a CanvasDoc: the version constant, the removal of
- * the legacy top-level `connectors` field, the `$schema` pointer, the canvas
- * surface color, the `view` declaration, the document's and each object's `meta`, and each entry in
- * `root` (delegating per-type checks to the registry and recursing into the
- * children of the types declaring them, ObjectFeatures.children). Every name the
- * frame does not hold — at the root, in `view` and in `view.padding` — is reported
- * as a warning and asked to be removed, the way the registry reports one an
- * object's type does not hold.
- *
- * @param doc - The candidate document, already stripped of unknown content; only read here
- * @param registry - Decides which types are known and holds each type's own validator
- * @returns The diagnostics, errors and warnings alike, and the fields the
- *   unknown-key warnings among them ask to be removed. Both are empty when the
- *   document is structurally valid and holds nothing the types do not know.
+ * The structural rules of one document, the file's own or a nested canvas's: what
+ * {@link checkStructure} describes, its diagnostics named from the document's
+ * place and its unknown frame keys removed from the document itself.
  */
-export function checkStructure(
+function checkDocumentStructure(
 	doc: unknown,
+	place: DocumentPlace,
 	registry: ObjectDocValidatorRegistry,
-): StructureValidationResult {
+	unknownKeyRemovals: UnknownKeyRemoval[],
+): SemanticDiagnostic[] {
 	if (!isObject(doc)) {
-		return {
-			diagnostics: [
-				{
-					path: "/",
-					message: "Document must be an object with a 'root' field",
-					severity: "error",
-				},
-			],
-			unknownKeyRemovals: [],
-		};
+		return [
+			{
+				path: place.path === "" ? "/" : place.path,
+				message: "Document must be an object with a 'root' field",
+				severity: "error",
+			},
+		];
 	}
 
 	const d = doc as Record<string, unknown>;
 	const errors: SemanticDiagnostic[] = [];
-	const unknownKeyRemovals: UnknownKeyRemoval[] = [];
+	const documentSubject = place.isNested
+		? "the nested document"
+		: "the document";
 
 	// Every frame key sits under the document itself, whatever its depth, so one
 	// closure covers the root, `view` and `view.padding`. Warnings rather than
@@ -211,7 +248,7 @@ export function checkStructure(
 			.forEach((key) => {
 				const unknownKeyPath = [...containerPath, key];
 				errors.push({
-					path: unknownKeyPath.join("."),
+					path: joinDocumentPath(place, unknownKeyPath.join(".")),
 					message: `Unknown property "${key}" on ${subject}: it was ignored and will be dropped on save.`,
 					severity: "warning",
 					unknownKeyPath,
@@ -224,7 +261,11 @@ export function checkStructure(
 	// no handling for v2+, so unknown versions are not silently accepted but rejected
 	// at the boundary.
 	if (d.version !== 1) {
-		errors.push({ path: "version", message: "must be 1", severity: "error" });
+		errors.push({
+			path: joinDocumentPath(place, "version"),
+			message: "must be 1",
+			severity: "error",
+		});
 	}
 
 	// The old format (connectors held in a separate array) would silently lose
@@ -232,20 +273,20 @@ export function checkStructure(
 	// (connectors are now integrated into root).
 	if (d.connectors !== undefined) {
 		errors.push({
-			path: "connectors",
+			path: joinDocumentPath(place, "connectors"),
 			message:
 				"'connectors' is no longer a top-level field; place connectors inside 'root' as \"type\": \"connector\" entries (z-order).",
 			severity: "error",
 		});
 	}
 
-	reportUnknownFrameKeys(d, CANVAS_DOC_KEY_SET, [], "the document");
+	reportUnknownFrameKeys(d, CANVAS_DOC_KEY_SET, [], documentSubject);
 
 	// A legacy pointer that is tolerated on input and dropped on save (see
 	// CanvasDocV1.$schema); tolerating it does not extend to another type of value.
 	if (d.$schema !== undefined && !isString(d.$schema)) {
 		errors.push({
-			path: "$schema",
+			path: joinDocumentPath(place, "$schema"),
 			message: "must be a string",
 			severity: "error",
 		});
@@ -257,7 +298,7 @@ export function checkStructure(
 	// as an object's fill/stroke (validateFillStyleFields).
 	if (d.background !== undefined && !isCssSafeValue(d.background)) {
 		errors.push({
-			path: "background",
+			path: joinDocumentPath(place, "background"),
 			message: "must be a safe CSS color value",
 			severity: "error",
 			beyondSchema: true,
@@ -267,7 +308,7 @@ export function checkStructure(
 	// Optional display declaration; omitted means "frame it however the host would"
 	// (see CanvasDoc.view).
 	if (d.view !== undefined) {
-		errors.push(...validateViewDoc(d.view, "view"));
+		errors.push(...validateViewDoc(d.view, joinDocumentPath(place, "view")));
 		// Only an object has keys to look at; a value of another type is already an
 		// error from validateViewDoc.
 		if (isObject(d.view)) {
@@ -275,14 +316,14 @@ export function checkStructure(
 				d.view,
 				VIEW_DOC_KEY_SET,
 				["view"],
-				'the document\'s "view"',
+				`${documentSubject}'s "view"`,
 			);
 			if (isObject(d.view.padding)) {
 				reportUnknownFrameKeys(
 					d.view.padding,
 					VIEW_PADDING_KEY_SET,
 					["view", "padding"],
-					'the document\'s "view.padding"',
+					`${documentSubject}'s "view.padding"`,
 				);
 			}
 		}
@@ -290,11 +331,12 @@ export function checkStructure(
 
 	// The document's own note: the same record an object carries (see MetaDoc),
 	// open past its named members, so nothing in it is reported as unknown.
-	errors.push(...validateMetaFields(d.meta, "meta"));
+	errors.push(...validateMetaFields(d.meta, joinDocumentPath(place, "meta")));
 
+	const rootPath = joinDocumentPath(place, "root");
 	if (!isArray(d.root)) {
 		errors.push({
-			path: "root",
+			path: rootPath,
 			message: "must be an array",
 			severity: "error",
 		});
@@ -304,10 +346,55 @@ export function checkStructure(
 		// validateConnectorDoc).
 		(d.root as unknown[]).forEach((obj, i) => {
 			errors.push(
-				...validateObjectNode(obj, `root[${i}]`, registry, unknownKeyRemovals),
+				...validateObjectNode(
+					obj,
+					`${rootPath}[${i}]`,
+					registry,
+					unknownKeyRemovals,
+					place,
+				),
 			);
 		});
 	}
 
-	return { diagnostics: errors, unknownKeyRemovals };
+	return errors;
+}
+
+/**
+ * Checks the structural rules of a CanvasDoc: the version constant, the removal of
+ * the legacy top-level `connectors` field, the `$schema` pointer, the canvas
+ * surface color, the `view` declaration, the document's and each object's `meta`, and each entry in
+ * `root` (delegating per-type checks to the registry and recursing into the
+ * children of the types declaring them, ObjectFeatures.children). Every name the
+ * frame does not hold — at the root, in `view` and in `view.padding` — is reported
+ * as a warning and asked to be removed, the way the registry reports one an
+ * object's type does not hold.
+ *
+ * The `doc` of a type declaring one (ObjectFeatures.nestedDoc) is required and
+ * checked as a document of its own by the same rules, connectors allowed in its
+ * `root` and refused inside its groups as at the top. Inside a nested document,
+ * an object of such a type is an error and is not looked into.
+ *
+ * @param doc - The candidate document, already stripped of unknown content; only read here
+ * @param registry - Decides which types are known and holds each type's own validator
+ * @param place - Where the document sits in the file; omit for the file's own.
+ *   A nested place checks `doc` as a nested document, refusing any object in it
+ *   that holds a document of its own
+ * @returns The diagnostics, errors and warnings alike, and the fields the
+ *   unknown-key warnings among them ask to be removed. Both are empty when the
+ *   document is structurally valid and holds nothing the types do not know.
+ */
+export function checkStructure(
+	doc: unknown,
+	registry: ObjectDocValidatorRegistry,
+	place: DocumentPlace = FILE_DOCUMENT_PLACE,
+): StructureValidationResult {
+	const unknownKeyRemovals: UnknownKeyRemoval[] = [];
+	const diagnostics = checkDocumentStructure(
+		doc,
+		place,
+		registry,
+		unknownKeyRemovals,
+	);
+	return { diagnostics, unknownKeyRemovals };
 }

@@ -1,5 +1,11 @@
 import { isString } from "@jiscribe/basic-validators";
 
+import type { DocumentPlace } from "./utils/documentPlace";
+import {
+	FILE_DOCUMENT_PLACE,
+	joinDocumentPath,
+	readNestedDocumentToWalk,
+} from "./utils/documentPlace";
 import type { ObjectTreeNode } from "./utils/mapObjectTree";
 import { mapObjectTree } from "./utils/mapObjectTree";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
@@ -22,23 +28,40 @@ export type SettleGroupTreeResult = {
  * group the settling of its members leaves with fewer than two is caught in the same
  * walk. An object of a type the registry does not know counts as a member like any
  * other. The doc ops keep the same rule on the documents they write
- * (ops/utils/settleGroupStructure.ts).
+ * (ops/utils/settleGroupStructure.ts). The nested document of a canvas in the
+ * file's own document is settled the same way, as a document of its own.
  *
  * @param doc - A document that passed checkStructure and checkSemantics, so every object
  *   whose type holds children has an id and a `children` array; not mutated
  * @param registry - Decides which objects' children the walk descends into: every type
  *   declaring them, so a group held by another such type is settled too. The rule itself
  *   is the group's alone
+ * @param place - Where the document sits in the file; omit for the file's own
  * @returns The settled document and a warning per group it dropped or dissolved. Warning
  *   paths use the input's indices.
  */
 export const settleGroupTree = (
 	doc: CanvasDoc,
 	registry: ObjectDocValidatorRegistry,
+	place: DocumentPlace = FILE_DOCUMENT_PLACE,
 ): SettleGroupTreeResult => {
 	const warnings: SemanticDiagnostic[] = [];
-	const root = mapObjectTree(doc.root, "root", {
-		enter: (node) => node,
+	const root = mapObjectTree(doc.root, joinDocumentPath(place, "root"), {
+		enter: (node, path) => {
+			const nested = readNestedDocumentToWalk(node, path, place, registry);
+			if (nested === null) {
+				return node;
+			}
+			const settledNested = settleGroupTree(
+				nested.doc as CanvasDoc,
+				registry,
+				nested.place,
+			);
+			warnings.push(...settledNested.warnings);
+			return settledNested.doc === nested.doc
+				? node
+				: { ...node, doc: settledNested.doc };
+		},
 		// Every parent is walked, an empty one included, so `leave` sees an empty group.
 		descend: (node) =>
 			isString(node.type) &&

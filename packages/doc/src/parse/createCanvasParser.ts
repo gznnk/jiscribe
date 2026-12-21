@@ -4,6 +4,8 @@ import { checkStructure } from "./checkStructure";
 import { migrateDoc } from "./migrate/migrateDoc";
 import { settleGroupTree } from "./settleGroupTree";
 import { stripUnknownContent } from "./strip";
+import type { DocumentPlace } from "./utils/documentPlace";
+import { FILE_DOCUMENT_PLACE } from "./utils/documentPlace";
 import type { DocDefinitionsConfig } from "../definitions/resolveDocDefinitions";
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import type { SemanticDiagnostic } from "../model/types/SemanticDiagnostic";
@@ -69,27 +71,35 @@ const removeUnknownKey = ({ target, keyPath }: UnknownKeyRemoval): void => {
 };
 
 /**
- * Parses a Canvas document string in stages — JSON syntax → migration of old forms →
- * unknown-content strip → structure → per-type checks → semantics → unknown-key
- * removal → group settling — against the given
- * registry (see the stage table in packages/canvas/docs/03-data-model-and-persistence.md).
- * The one body behind every parser's `parse`, so parsers composed from different type
- * sets share identical `CanvasParseResult` semantics.
+ * What {@link parseDocData} answers: every case a parse has but the JSON syntax
+ * error, the data being past `JSON.parse` already.
  */
-const parseDocText = (
-	text: string,
-	registry: ObjectDocValidatorRegistry,
-): CanvasParseResult => {
-	let data: unknown;
-	try {
-		data = JSON.parse(text);
-	} catch (e) {
-		return {
-			kind: "syntax-error",
-			message: e instanceof Error ? e.message : "JSON parse error",
-		};
-	}
+export type DocDataParseResult = Exclude<
+	CanvasParseResult,
+	{ kind: "syntax-error" }
+>;
 
+/**
+ * Runs the parser's stages — migration of old forms → unknown-content strip →
+ * structure → per-type checks → semantics → unknown-key removal → group settling
+ * — on one document's data against the given registry (see the stage table in
+ * packages/canvas/docs/03-data-model-and-persistence.md). The file's own document
+ * takes the nested documents its canvases hold along (DocumentPlace); a nested one
+ * checked on its own is refused any canvas it holds.
+ *
+ * @param data - The document as JSON data, the caller's own: the unknown-key
+ *   removal writes into it in place
+ * @param registry - The type set the document is checked against
+ * @param place - Where the document sits in the file
+ * @param usedElsewhereIds - Ids the rest of the file already uses, each an error
+ *   where the document uses it again (checkSemantics); empty for the whole file
+ */
+export const parseDocData = (
+	data: unknown,
+	registry: ObjectDocValidatorRegistry,
+	place: DocumentPlace,
+	usedElsewhereIds: ReadonlySet<string>,
+): DocDataParseResult => {
 	try {
 		// A field written in a form the format no longer uses is rewritten before it can
 		// be judged, so the validators below only ever see the current form and a document
@@ -98,6 +108,7 @@ const parseDocText = (
 		const { data: migratedData, warnings: migrationWarnings } = migrateDoc(
 			data,
 			registry,
+			place,
 		);
 
 		// Unknown object types and unknown pure-enum values are not errors: the objects are
@@ -107,13 +118,14 @@ const parseDocText = (
 		const { data: strippedData, warnings } = stripUnknownContent(
 			migratedData,
 			registry,
+			place,
 		);
 
 		// If structure validation rejects it (= it does not even hold up as a CanvasDoc), return only
 		// the structure errors without proceeding to semantic validation. Structure errors are the kind
 		// that a JSON schema can also express, so they are returned as a kind distinct from semantic
 		// errors, allowing callers to decide to "defer to the schema and avoid double display".
-		const structureResult = checkStructure(strippedData, registry);
+		const structureResult = checkStructure(strippedData, registry, place);
 		const structureErrors = structureResult.diagnostics.filter(isSemanticError);
 		if (structureErrors.length > 0) {
 			return { kind: "structure-error", diagnostics: structureErrors };
@@ -122,7 +134,11 @@ const parseDocText = (
 		// Consistency that can only be determined by traversing the whole document (duplicate IDs,
 		// broken references, etc.). These cannot be expressed by a JSON schema, so they are distinguished
 		// from structure errors.
-		const diagnostics = checkSemantics(strippedData as CanvasDoc, registry);
+		const diagnostics = checkSemantics(
+			strippedData as CanvasDoc,
+			registry,
+			usedElsewhereIds,
+		);
 		const semanticErrors = diagnostics.filter(isSemanticError);
 		if (semanticErrors.length > 0) {
 			return { kind: "semantic-error", diagnostics: semanticErrors };
@@ -138,6 +154,7 @@ const parseDocText = (
 		const { doc, warnings: groupWarnings } = settleGroupTree(
 			strippedData as CanvasDoc,
 			registry,
+			place,
 		);
 
 		return {
@@ -158,6 +175,28 @@ const parseDocText = (
 			message: e instanceof Error ? e.message : "Unexpected validation error",
 		};
 	}
+};
+
+/**
+ * Parses a Canvas document string: JSON syntax, then the stages of
+ * {@link parseDocData} on the file's own document. The one body behind every
+ * parser's `parse`, so parsers composed from different type sets share identical
+ * `CanvasParseResult` semantics.
+ */
+const parseDocText = (
+	text: string,
+	registry: ObjectDocValidatorRegistry,
+): CanvasParseResult => {
+	let data: unknown;
+	try {
+		data = JSON.parse(text);
+	} catch (e) {
+		return {
+			kind: "syntax-error",
+			message: e instanceof Error ? e.message : "JSON parse error",
+		};
+	}
+	return parseDocData(data, registry, FILE_DOCUMENT_PLACE, new Set());
 };
 
 export type CanvasParser = {

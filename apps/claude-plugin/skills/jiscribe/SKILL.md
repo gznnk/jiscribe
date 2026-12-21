@@ -3,7 +3,7 @@ name: jiscribe
 description: Use when creating or editing a Jiscribe canvas diagram — a .jis / .jiscribe file, or a flowchart, architecture diagram, sticky-note board or chart the user wants drawn on a Jiscribe canvas.
 ---
 
-<!-- jiscribe guide 0.13.0+9570129c -->
+<!-- jiscribe guide 0.13.0+bc6d982c -->
 
 # Drawing on a Jiscribe canvas
 
@@ -240,6 +240,26 @@ itself, and for the built-in shapes for anything you could draw.
 - Unlike `svg` it **is** a connector target, an image being a node of the diagram
   rather than decoration. It has no text / stroke / fill of its own.
 
+### `canvas` — a whole document inside a frame
+
+Use `canvas` to show a second diagram inside the first: a detail, a zoom-in, a
+sub-process drawn at its own scale.
+
+- `x`,`y`,`width`,`height` are the frame; `doc` is a **complete document** —
+  `version`, `root`, and optionally `background`, `view`, `meta` — exactly as the
+  file's own is written.
+- Everything inside `doc` is positioned in the nested document's **own**
+  coordinate space, not the outer one. The frame shows the nested content's
+  bounds grown by `doc.view.padding`, scaled down uniformly until it fits (never
+  up) and centred, so lay the inside out as if it were a document of its own.
+- `id`s are unique across the **whole file**, the nested documents included.
+- A connector may end on the frame itself, which is connectable. A connector in
+  `doc.root` joins only objects of that same nested document; no connector
+  crosses the frame in either direction.
+- **One level only**: a `doc` holds no `canvas`, at any depth.
+- The frame is never rotated or flipped, and has no text / stroke / fill of its
+  own.
+
 ## Three things the canvas genuinely does not have
 
 Take the substitute and say so plainly, rather than building an imitation out of
@@ -331,6 +351,7 @@ rather than a `rect` with a label on it.
 | `table`                 | grid of cells (table)                                              |
 | `svg`                   | raw SVG escape hatch (opaque box)                                  |
 | `image`                 | picture file (raster or SVG) under the .jis directory (opaque box) |
+| `canvas`                | frame holding a whole nested document, drawn scaled to fit         |
 | `connector` (in `root`) | edge / arrow between objects                                       |
 
 <!-- AUTOGEN:END object-quick-reference -->

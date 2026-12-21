@@ -2,7 +2,8 @@ import type { ObjectDocDefinition } from "@jiscribe/doc";
 
 /**
  * Table cells for the special types whose cells cannot be derived from features
- * (poly / route / none geometry, and the opaque boxes of svg / image). Every type not
+ * (poly / route / none geometry, the opaque boxes of svg / image, and the frame
+ * holding a nested document). Every type not
  * listed here is
  * derived from features + summary.
  */
@@ -31,6 +32,9 @@ export const SPECIAL_TABLE_CELLS: Readonly<
 	},
 	image: {
 		guideGeometry: "`x`,`y`,`width`,`height` + `src`",
+	},
+	canvas: {
+		guideGeometry: "`x`,`y`,`width`,`height` + `doc` (a whole document)",
 	},
 	connector: {
 		guideTypeCell: "`connector` (in `root`)",

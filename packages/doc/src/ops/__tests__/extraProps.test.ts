@@ -98,6 +98,27 @@ describe("setExtraProps", () => {
 		expect(readObject(doc, groupId).children).toHaveLength(2);
 	});
 
+	it("refuses a canvas's doc, a whole nested document only the parser's stages check", () => {
+		const doc = emptyDoc();
+		const canvasId = docOps.addObject(doc, "canvas", { x: 0, y: 0 });
+		const unchecked = {
+			version: 1,
+			root: [{ id: canvasId, type: "canvas", x: 0, y: 0, width: 1, height: 1 }],
+		};
+
+		expect(() =>
+			docOps.setExtraProps(doc, canvasId, { doc: unchecked }),
+		).toThrow(/must not carry "doc"/);
+		expect(() =>
+			docOps.addObject(doc, "canvas", {
+				x: 0,
+				y: 0,
+				extraProps: { doc: unchecked },
+			}),
+		).toThrow(/must not carry "doc"/);
+		expect(readObject(doc, canvasId).doc).toEqual({ version: 1, root: [] });
+	});
+
 	it("refuses an id that is not in the document", () => {
 		const { doc } = withBadged();
 

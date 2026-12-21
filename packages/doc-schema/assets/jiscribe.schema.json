@@ -2,7 +2,7 @@
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "https://schema.jiscribe.dev/v1/jiscribe.schema.json",
 	"title": "CanvasDoc",
-	"description": "Root document format for a .jis file used by canvas.\n\nCoordinate system: every position and size (x/y, cx/cy, width/height, rx/ry, points, waypoints) is expressed in CSS pixels (px) within a single shared world-coordinate space. The origin (0,0) is the top-left corner; X increases to the right and Y increases downward (screen convention, NOT math convention). Angles (rotation) are in degrees and turn clockwise. There is no fixed canvas boundary and coordinates may be negative, but for a new document keep the primary content near the origin — roughly x in [0, 1600] and y in [0, 1200] — so it lands inside the initial viewport.",
+	"description": "Root document format for a .jis file used by canvas.\n\nCoordinate system: every position and size (x/y, cx/cy, width/height, rx/ry, points, waypoints) is expressed in CSS pixels (px) within the coordinate space of the document that holds the object: the file's own, or the nested document of a `canvas` object, which has a space of its own. The origin (0,0) is the top-left corner; X increases to the right and Y increases downward (screen convention, NOT math convention). Angles (rotation) are in degrees and turn clockwise. There is no fixed canvas boundary and coordinates may be negative, but for a new document keep the primary content near the origin — roughly x in [0, 1600] and y in [0, 1200] — so it lands inside the initial viewport.",
 	"type": "object",
 	"required": ["version", "root"],
 	"additionalProperties": false,
@@ -268,6 +268,9 @@
 					"$ref": "#/$defs/ImageDoc"
 				},
 				{
+					"$ref": "#/$defs/CanvasDoc"
+				},
+				{
 					"$ref": "#/$defs/ConnectorDoc"
 				}
 			],
@@ -461,6 +464,9 @@
 				},
 				{
 					"$ref": "#/$defs/ImageDoc"
+				},
+				{
+					"$ref": "#/$defs/CanvasDoc"
 				}
 			],
 			"$comment": "Branches are tagged by the \"type\" field; each branch pins it with a const, which is what selects the matching branch."
@@ -4287,6 +4293,47 @@
 				}
 			}
 		},
+		"CanvasDoc": {
+			"description": "A frame holding a whole nested document, drawn scaled to fit inside it: a second diagram shown within the first (a detail, a zoom-in, a sub-process). `x` / `y` / `width` / `height` are the frame on this canvas; `doc` is a complete document with its own coordinate space — the objects inside it are positioned in that space, not this one. The frame shows the nested content's bounds grown by `doc.view.padding`, scaled down uniformly until it fits (never up) and centred. Ids are unique across the whole file, nested documents included. A connector may end on the frame itself; a connector inside `doc` joins only objects of that same nested document, and none crosses the frame. One level only: `doc` may hold no `canvas`, at any depth. The frame is never rotated or flipped, and has no text, stroke or fill of its own.",
+			"type": "object",
+			"required": ["id", "type", "x", "y", "width", "height", "doc"],
+			"additionalProperties": false,
+			"properties": {
+				"id": {
+					"description": "Unique identifier.",
+					"type": "string"
+				},
+				"type": {
+					"description": "Must be \"canvas\".",
+					"type": "string",
+					"const": "canvas"
+				},
+				"meta": {
+					"$ref": "#/$defs/MetaDoc"
+				},
+				"x": {
+					"description": "Left-edge X coordinate of the frame.",
+					"type": "number"
+				},
+				"y": {
+					"description": "Top-edge Y coordinate of the frame.",
+					"type": "number"
+				},
+				"width": {
+					"description": "Frame width in pixels.",
+					"type": "number",
+					"minimum": 0
+				},
+				"height": {
+					"description": "Frame height in pixels. Stated rather than taken from the content, so an edit inside never moves the frame.",
+					"type": "number",
+					"minimum": 0
+				},
+				"doc": {
+					"$ref": "#/$defs/NestedDocument"
+				}
+			}
+		},
 		"ConnectorDoc": {
 			"description": "Connector (arrow) linking two endpoints.",
 			"type": "object",
@@ -4447,6 +4494,510 @@
 				}
 			}
 		},
+		"NestedDocument": {
+			"description": "A whole document held by a `canvas` object: the same fields as the file's own document, in a coordinate space of its own. Its `root` holds no `canvas`, at any depth (one level only). `view.open` and `view.scroll` are accepted and ignored while it is shown in its frame.",
+			"type": "object",
+			"required": ["version", "root"],
+			"additionalProperties": false,
+			"properties": {
+				"$schema": {
+					"description": "JSON Schema URL for this document.",
+					"type": "string"
+				},
+				"version": {
+					"description": "Schema version. Must be 1 for this version of the format.",
+					"type": "integer",
+					"const": 1
+				},
+				"meta": {
+					"description": "The document's own name and description, in the same record an object carries. Nothing is drawn from it; an image export writes them as the SVG's <title> and <desc>. Omit it when the document states none.",
+					"$ref": "#/$defs/MetaDoc"
+				},
+				"background": {
+					"description": "Canvas surface color as a literal CSS color string (a concrete color, not a var(...), so the file stays portable). Omit to follow the theme background. When set it is the surface for both display and image export, and the grid line color is derived from it.",
+					"type": "string"
+				},
+				"view": {
+					"description": "Display declaration: how much empty space belongs around the drawing, how the view is framed when the document is opened, and whether it may be scrolled past its own edges. Presentation only — objects may sit outside the padding and editing is not constrained by it. Omit it entirely to leave all three to whatever opens the document.",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"padding": {
+							"description": "Empty space in world px kept outside the content on each side. Each side is optional and defaults to 0. This is the margin of rendered and exported images, and the box the initial view is fitted to — declare it here instead of baking the margin into object coordinates.",
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"top": {
+									"description": "Space above the content's top edge. Default: 0",
+									"type": "number",
+									"minimum": 0
+								},
+								"right": {
+									"description": "Space right of the content's right edge. Default: 0",
+									"type": "number",
+									"minimum": 0
+								},
+								"bottom": {
+									"description": "Space below the content's bottom edge. Default: 0",
+									"type": "number",
+									"minimum": 0
+								},
+								"left": {
+									"description": "Space left of the content's left edge. Default: 0",
+									"type": "number",
+									"minimum": 0
+								}
+							}
+						},
+						"open": {
+							"description": "How to frame the view when the document is opened. Both modes fit the content bounds grown by 'padding'; the axis that is not fitted starts at that axis's start edge. \"fit-width\" fits the width and starts at the top (a document read top to bottom); \"fit-all\" fits the whole drawing and centers it (a diagram taken in at a glance). Omit it to leave the framing alone. It is an intent, not a command: a host that sets its own camera wins, and the zoom is clamped to the canvas's own range.",
+							"type": "string",
+							"enum": ["fit-width", "fit-all"]
+						},
+						"scroll": {
+							"description": "Whether the document is a bounded page or an endless board. \"content\" walls panning in at the content bounds grown by 'padding' — the same box 'open' frames and an exported image gets, so there is no separate margin to set and a document opened \"fit-width\" cannot be panned sideways off its own page. \"infinite\" is the endless board, and is also what omitting the field means. Like 'open' it is an intent: a host that sets its own scroll limit wins. Only deliberate scrolling is walled in — zooming out still shows the area around the page.",
+							"type": "string",
+							"enum": ["content", "infinite"]
+						}
+					}
+				},
+				"root": {
+					"description": "All objects on the canvas (shapes, polylines, groups, connectors) in z-order (back to front). Connectors are mixed in among the objects; array order is the stacking order.",
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/NestedAnyObjectDoc"
+					}
+				}
+			}
+		},
+		"NestedAnyObjectDoc": {
+			"description": "Any placeable object at the top level of a nested document's 'root': what AnyObjectDoc allows, less a `canvas`.",
+			"oneOf": [
+				{
+					"$ref": "#/$defs/RectDoc"
+				},
+				{
+					"$ref": "#/$defs/MarkdownDoc"
+				},
+				{
+					"$ref": "#/$defs/EllipseDoc"
+				},
+				{
+					"$ref": "#/$defs/TextDoc"
+				},
+				{
+					"$ref": "#/$defs/DiamondDoc"
+				},
+				{
+					"$ref": "#/$defs/StadiumDoc"
+				},
+				{
+					"$ref": "#/$defs/ParallelogramDoc"
+				},
+				{
+					"$ref": "#/$defs/HexagonDoc"
+				},
+				{
+					"$ref": "#/$defs/CloudDoc"
+				},
+				{
+					"$ref": "#/$defs/DocumentDoc"
+				},
+				{
+					"$ref": "#/$defs/MultiDocumentDoc"
+				},
+				{
+					"$ref": "#/$defs/ActorDoc"
+				},
+				{
+					"$ref": "#/$defs/BotDoc"
+				},
+				{
+					"$ref": "#/$defs/BrowserWindowDoc"
+				},
+				{
+					"$ref": "#/$defs/TerminalWindowDoc"
+				},
+				{
+					"$ref": "#/$defs/SmartphoneDoc"
+				},
+				{
+					"$ref": "#/$defs/LaptopDoc"
+				},
+				{
+					"$ref": "#/$defs/ServerDoc"
+				},
+				{
+					"$ref": "#/$defs/GearDoc"
+				},
+				{
+					"$ref": "#/$defs/ClockDoc"
+				},
+				{
+					"$ref": "#/$defs/PackageDoc"
+				},
+				{
+					"$ref": "#/$defs/FolderDoc"
+				},
+				{
+					"$ref": "#/$defs/FileDoc"
+				},
+				{
+					"$ref": "#/$defs/EnvelopeDoc"
+				},
+				{
+					"$ref": "#/$defs/QueueDoc"
+				},
+				{
+					"$ref": "#/$defs/LightningDoc"
+				},
+				{
+					"$ref": "#/$defs/LockDoc"
+				},
+				{
+					"$ref": "#/$defs/ShieldDoc"
+				},
+				{
+					"$ref": "#/$defs/LucideIconDoc"
+				},
+				{
+					"$ref": "#/$defs/CalloutDoc"
+				},
+				{
+					"$ref": "#/$defs/NoteDoc"
+				},
+				{
+					"$ref": "#/$defs/BraceDoc"
+				},
+				{
+					"$ref": "#/$defs/BracketWithStemDoc"
+				},
+				{
+					"$ref": "#/$defs/BracketDoc"
+				},
+				{
+					"$ref": "#/$defs/DbDoc"
+				},
+				{
+					"$ref": "#/$defs/StoredDataDoc"
+				},
+				{
+					"$ref": "#/$defs/SubroutineDoc"
+				},
+				{
+					"$ref": "#/$defs/TrapezoidDoc"
+				},
+				{
+					"$ref": "#/$defs/ManualInputDoc"
+				},
+				{
+					"$ref": "#/$defs/CardDoc"
+				},
+				{
+					"$ref": "#/$defs/DelayDoc"
+				},
+				{
+					"$ref": "#/$defs/LoopLimitDoc"
+				},
+				{
+					"$ref": "#/$defs/DisplayDoc"
+				},
+				{
+					"$ref": "#/$defs/ExtractDoc"
+				},
+				{
+					"$ref": "#/$defs/CrossDoc"
+				},
+				{
+					"$ref": "#/$defs/OffPageConnectorDoc"
+				},
+				{
+					"$ref": "#/$defs/RecordDoc"
+				},
+				{
+					"$ref": "#/$defs/UmlPackageDoc"
+				},
+				{
+					"$ref": "#/$defs/UmlComponentDoc"
+				},
+				{
+					"$ref": "#/$defs/ErEntityDoc"
+				},
+				{
+					"$ref": "#/$defs/AwsIconDoc"
+				},
+				{
+					"$ref": "#/$defs/AwsGroupDoc"
+				},
+				{
+					"$ref": "#/$defs/AzureIconDoc"
+				},
+				{
+					"$ref": "#/$defs/GcpIconDoc"
+				},
+				{
+					"$ref": "#/$defs/PolylineDoc"
+				},
+				{
+					"$ref": "#/$defs/PolygonDoc"
+				},
+				{
+					"$ref": "#/$defs/NestedGroupDoc"
+				},
+				{
+					"$ref": "#/$defs/ContainerDoc"
+				},
+				{
+					"$ref": "#/$defs/StickyDoc"
+				},
+				{
+					"$ref": "#/$defs/TableDoc"
+				},
+				{
+					"$ref": "#/$defs/SvgDoc"
+				},
+				{
+					"$ref": "#/$defs/ImageDoc"
+				},
+				{
+					"$ref": "#/$defs/ConnectorDoc"
+				}
+			],
+			"$comment": "Branches are tagged by the \"type\" field; each branch pins it with a const, which is what selects the matching branch."
+		},
+		"NestedGroupChildDoc": {
+			"description": "Objects allowed inside a group's children in a nested document: what GroupChildDoc allows, less a `canvas`.",
+			"oneOf": [
+				{
+					"$ref": "#/$defs/RectDoc"
+				},
+				{
+					"$ref": "#/$defs/MarkdownDoc"
+				},
+				{
+					"$ref": "#/$defs/EllipseDoc"
+				},
+				{
+					"$ref": "#/$defs/TextDoc"
+				},
+				{
+					"$ref": "#/$defs/DiamondDoc"
+				},
+				{
+					"$ref": "#/$defs/StadiumDoc"
+				},
+				{
+					"$ref": "#/$defs/ParallelogramDoc"
+				},
+				{
+					"$ref": "#/$defs/HexagonDoc"
+				},
+				{
+					"$ref": "#/$defs/CloudDoc"
+				},
+				{
+					"$ref": "#/$defs/DocumentDoc"
+				},
+				{
+					"$ref": "#/$defs/MultiDocumentDoc"
+				},
+				{
+					"$ref": "#/$defs/ActorDoc"
+				},
+				{
+					"$ref": "#/$defs/BotDoc"
+				},
+				{
+					"$ref": "#/$defs/BrowserWindowDoc"
+				},
+				{
+					"$ref": "#/$defs/TerminalWindowDoc"
+				},
+				{
+					"$ref": "#/$defs/SmartphoneDoc"
+				},
+				{
+					"$ref": "#/$defs/LaptopDoc"
+				},
+				{
+					"$ref": "#/$defs/ServerDoc"
+				},
+				{
+					"$ref": "#/$defs/GearDoc"
+				},
+				{
+					"$ref": "#/$defs/ClockDoc"
+				},
+				{
+					"$ref": "#/$defs/PackageDoc"
+				},
+				{
+					"$ref": "#/$defs/FolderDoc"
+				},
+				{
+					"$ref": "#/$defs/FileDoc"
+				},
+				{
+					"$ref": "#/$defs/EnvelopeDoc"
+				},
+				{
+					"$ref": "#/$defs/QueueDoc"
+				},
+				{
+					"$ref": "#/$defs/LightningDoc"
+				},
+				{
+					"$ref": "#/$defs/LockDoc"
+				},
+				{
+					"$ref": "#/$defs/ShieldDoc"
+				},
+				{
+					"$ref": "#/$defs/LucideIconDoc"
+				},
+				{
+					"$ref": "#/$defs/CalloutDoc"
+				},
+				{
+					"$ref": "#/$defs/NoteDoc"
+				},
+				{
+					"$ref": "#/$defs/BraceDoc"
+				},
+				{
+					"$ref": "#/$defs/BracketWithStemDoc"
+				},
+				{
+					"$ref": "#/$defs/BracketDoc"
+				},
+				{
+					"$ref": "#/$defs/DbDoc"
+				},
+				{
+					"$ref": "#/$defs/StoredDataDoc"
+				},
+				{
+					"$ref": "#/$defs/SubroutineDoc"
+				},
+				{
+					"$ref": "#/$defs/TrapezoidDoc"
+				},
+				{
+					"$ref": "#/$defs/ManualInputDoc"
+				},
+				{
+					"$ref": "#/$defs/CardDoc"
+				},
+				{
+					"$ref": "#/$defs/DelayDoc"
+				},
+				{
+					"$ref": "#/$defs/LoopLimitDoc"
+				},
+				{
+					"$ref": "#/$defs/DisplayDoc"
+				},
+				{
+					"$ref": "#/$defs/ExtractDoc"
+				},
+				{
+					"$ref": "#/$defs/CrossDoc"
+				},
+				{
+					"$ref": "#/$defs/OffPageConnectorDoc"
+				},
+				{
+					"$ref": "#/$defs/RecordDoc"
+				},
+				{
+					"$ref": "#/$defs/UmlPackageDoc"
+				},
+				{
+					"$ref": "#/$defs/UmlComponentDoc"
+				},
+				{
+					"$ref": "#/$defs/ErEntityDoc"
+				},
+				{
+					"$ref": "#/$defs/AwsIconDoc"
+				},
+				{
+					"$ref": "#/$defs/AwsGroupDoc"
+				},
+				{
+					"$ref": "#/$defs/AzureIconDoc"
+				},
+				{
+					"$ref": "#/$defs/GcpIconDoc"
+				},
+				{
+					"$ref": "#/$defs/PolylineDoc"
+				},
+				{
+					"$ref": "#/$defs/PolygonDoc"
+				},
+				{
+					"$ref": "#/$defs/NestedGroupDoc"
+				},
+				{
+					"$ref": "#/$defs/ContainerDoc"
+				},
+				{
+					"$ref": "#/$defs/StickyDoc"
+				},
+				{
+					"$ref": "#/$defs/TableDoc"
+				},
+				{
+					"$ref": "#/$defs/SvgDoc"
+				},
+				{
+					"$ref": "#/$defs/ImageDoc"
+				}
+			],
+			"$comment": "Branches are tagged by the \"type\" field; each branch pins it with a const, which is what selects the matching branch."
+		},
+		"NestedGroupDoc": {
+			"description": "A group containing child objects. It has no position or size of its own: both follow from the children, so there are no x/y/width/height fields to write here.",
+			"type": "object",
+			"required": ["id", "type", "children"],
+			"additionalProperties": false,
+			"properties": {
+				"id": {
+					"description": "Unique identifier.",
+					"type": "string"
+				},
+				"type": {
+					"description": "Must be \"group\".",
+					"type": "string",
+					"const": "group"
+				},
+				"meta": {
+					"$ref": "#/$defs/MetaDoc"
+				},
+				"children": {
+					"description": "Child objects inside this group, at least two. Connectors are top-level only and not allowed here.",
+					"type": "array",
+					"minItems": 2,
+					"items": {
+						"$ref": "#/$defs/NestedGroupChildDoc"
+					}
+				},
+				"rotation": {
+					"$ref": "#/$defs/TransformStyle/properties/rotation",
+					"description": "Angle of the group's frame in degrees (clockwise). Default: 0. It records how the frame is turned and is not applied to the children: each child's own position and rotation are where it is drawn."
+				},
+				"flipX": {
+					"$ref": "#/$defs/TransformStyle/properties/flipX"
+				},
+				"flipY": {
+					"$ref": "#/$defs/TransformStyle/properties/flipY"
+				},
+				"lockAspectRatio": {
+					"$ref": "#/$defs/TransformStyle/properties/lockAspectRatio"
+				}
+			}
+		},
 		"EndpointRef": {
 			"description": "Connector endpoint — either attached to an object or floating.",
 			"oneOf": [
@@ -4494,7 +5045,7 @@
 			}
 		},
 		"OwnerRef": {
-			"description": "Reference to an object on the canvas by ID. The referenced object must be connectable: rect / markdown / ellipse / text / diamond / stadium / parallelogram / hexagon / cloud / document / multiDocument / actor / bot / browserWindow / terminalWindow / smartphone / laptop / server / gear / clock / package / folder / file / envelope / queue / lightning / lock / shield / lucideIcon / callout / note / brace / bracketWithStem / bracket / db / storedData / subroutine / trapezoid / manualInput / card / delay / loopLimit / display / extract / cross / offPageConnector / record / umlPackage / umlComponent / erEntity / awsIcon / awsGroup / azureIcon / gcpIcon / container / sticky / table / image (NOT polyline / polygon / group / svg / connector).",
+			"description": "Reference to an object on the canvas by ID. The referenced object must be connectable: rect / markdown / ellipse / text / diamond / stadium / parallelogram / hexagon / cloud / document / multiDocument / actor / bot / browserWindow / terminalWindow / smartphone / laptop / server / gear / clock / package / folder / file / envelope / queue / lightning / lock / shield / lucideIcon / callout / note / brace / bracketWithStem / bracket / db / storedData / subroutine / trapezoid / manualInput / card / delay / loopLimit / display / extract / cross / offPageConnector / record / umlPackage / umlComponent / erEntity / awsIcon / awsGroup / azureIcon / gcpIcon / container / sticky / table / image / canvas (NOT polyline / polygon / group / svg / connector).",
 			"type": "object",
 			"required": ["id"],
 			"additionalProperties": false,

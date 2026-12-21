@@ -126,7 +126,8 @@ const result = parser.parse(text);
   `children` 配列に持ち、オブジェクトの木をたどる処理がそこへ降りることを表す。
   `"none"` は、自分の箱を持たず子から箱を得ることを表す。子を持てるのは組み込みの
   型だけである。中核が子を持つのに使う項目名も同じで、プラグインの型が `extraKeys` に
-  `children` か `childIds` を挙げると、同じく throw する
+  `children` か `childIds` を挙げると、同じく throw する。`doc` の下に文書を丸ごと持つことを
+  表す `features.nestedDoc`（組み込みの `canvas`）と、`extraKeys` の `doc` も同じ
 - **プラグインの型が `geometry: "poly"` か `"route"` を宣言しても、構築時に throw する。**
   どちらも型の座標を `points` 配列で持つ。`"poly"` は頂点が `handleIn` / `handleOut` を
   持ち、区間を 3 次ベジェに曲げられる形（polygon と polyline）、`"route"` は線が通る

@@ -104,4 +104,57 @@ describe("createIdAllocator", () => {
 			allocateFromScratch(doc, prefixes),
 		);
 	});
+
+	it("sees the ids inside a nested canvas's document", () => {
+		const doc: CanvasDoc = {
+			version: 1,
+			root: [
+				leaf("rect-1"),
+				{
+					id: "canvas-1",
+					type: "canvas",
+					doc: {
+						version: 1,
+						root: [leaf("rect-2"), group("group-1", [leaf("rect-3")])],
+					},
+				} as unknown as ObjectDoc,
+			],
+		};
+
+		expect(allocateAll(doc, ["rect", "group", "canvas"])).toEqual([
+			"rect-4",
+			"group-2",
+			"canvas-2",
+		]);
+	});
+
+	it("reads a doc that is not a document's shape as holding nothing", () => {
+		const doc: CanvasDoc = {
+			version: 1,
+			root: [
+				{
+					id: "canvas-1",
+					type: "canvas",
+					doc: { root: { rect: leaf("rect-1") } },
+				} as unknown as ObjectDoc,
+			],
+		};
+
+		expect(allocateAll(doc, ["rect"])).toEqual(["rect-1"]);
+	});
+
+	it("never hands out an id it was told to reserve", () => {
+		const allocateId = createIdAllocator({
+			version: 1,
+			root: [leaf("rect-1")],
+		});
+
+		expect(allocateId("rect")).toBe("rect-2");
+		allocateId.reserveIds(["rect-3", "rect-4", "rect-1"]);
+
+		expect([allocateId("rect"), allocateId("ellipse")]).toEqual([
+			"rect-5",
+			"ellipse-1",
+		]);
+	});
 });

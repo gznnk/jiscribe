@@ -64,6 +64,22 @@ export {
 // What a walk over a document's object tree descends into: the children of an object
 // whose type declares them (ObjectFeatures.children), never an opaque object's.
 export { readChildren } from "./rules/tree/readChildren";
+// A file is a set of documents: its own, and the one each nested canvas holds
+// (ObjectFeatures.nestedDoc), which no walk over the object tree descends into.
+// What works on a document works on one of them at a time; what spans the file
+// (ids, queries, the host's enumerations) lists them all.
+export { readNestedDoc } from "./rules/tree/readNestedDoc";
+export { readFileDocuments } from "./rules/tree/readFileDocuments";
+export type { FileDocument } from "./rules/tree/readFileDocuments";
+// Copying a nested canvas: its document with fresh ids, connector ends following.
+export { reissueNestedDocIds } from "./rules/tree/reissueNestedDocIds";
+// Where a nested canvas's document is drawn in its frame.
+export { calcNestedCanvasFit } from "./rules/geometry/calcNestedCanvasFit";
+export type { NestedCanvasFit } from "./rules/geometry/calcNestedCanvasFit";
+// The parser's check of a value about to be stored as a nested canvas's `doc`
+// outside the parser (a paste, an op).
+export { checkNestedDoc } from "./parse/checkNestedDoc";
+export type { DocDataParseResult } from "./parse/createCanvasParser";
 // Comparing documents as JSON, key order aside: a document read from a file and
 // the same document written by the canvas spell an object's keys differently.
 export {
@@ -565,6 +581,15 @@ export {
 	IMAGE_EXTRA_KEYS,
 	ImageFeatures,
 } from "./model/objects/primitives/ImageDoc";
+export type {
+	NestedCanvasDoc,
+	NestedCanvasExtraDoc,
+} from "./model/objects/primitives/NestedCanvasDoc";
+export {
+	NESTED_CANVAS_DOC_DEFAULTS,
+	NESTED_CANVAS_EXTRA_KEYS,
+	NestedCanvasFeatures,
+} from "./model/objects/primitives/NestedCanvasDoc";
 export type { PolygonDoc } from "./model/objects/primitives/PolygonDoc";
 export {
 	POLYGON_MIN_POINTS,
@@ -761,6 +786,7 @@ export {
 } from "./rules/text/slot/textSlotContent";
 export { pickDefinedInlineTextStyle } from "./rules/text/style/pickDefinedInlineTextStyle";
 export { holdsChildren } from "./rules/tree/holdsChildren";
+export { holdsNestedDoc } from "./rules/tree/holdsNestedDoc";
 export type { ViewParams } from "./rules/view/mergeViewDoc";
 export { mergeViewDoc } from "./rules/view/mergeViewDoc";
 export { validateEndpointRef } from "./validators/fieldGroups/validateEndpointRef";

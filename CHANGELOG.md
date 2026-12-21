@@ -15,6 +15,25 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Added
 
+- **A `canvas` object type holds a whole document inside a frame (file
+  format, `@jiscribe/doc`).** `x` / `y` / `width` / `height` are the frame;
+  `doc` is a complete document (`version`, `root`, and optionally `meta`,
+  `background`, `view`) with a coordinate space of its own. A file is now a set
+  of documents: its own and one per `canvas`. Ids are unique across all of
+  them; a connector may end on the frame, but one inside `doc` joins only
+  objects of that same document. One level only: a `canvas` inside a `doc`, at
+  any depth, is refused as "a canvas inside a canvas is not supported". The
+  frame is never turned or flipped and has no text, stroke or fill; a new one
+  is 320×200 with an empty document. Every parse stage reads the nested
+  document as it reads the file's own, and reports its errors with full paths
+  (`root[0].doc.root[1].x`). `ObjectFeatures.nestedDoc` declares the type;
+  a plugin may not declare it or use `doc` as an extra key. `@jiscribe/doc`
+  exports `readNestedDoc`, `readFileDocuments` (`FileDocument`),
+  `reissueNestedDocIds`, `calcNestedCanvasFit` (`NestedCanvasFit`),
+  `checkNestedDoc` (`DocDataParseResult`), `holdsNestedDoc`, and the
+  `NestedCanvasDoc` model with its defaults. The JSON schema describes the
+  nested document as `NestedDocument`, whose `root` and groups admit no
+  `canvas`. The canvas draws the frame as an outline only for now.
 - **`ObjectFeatures.transform` takes an object form, one flag per part
   (`@jiscribe/doc`).** `{ turnAndFlip?: boolean; aspectLock?: boolean }`:
   `turnAndFlip` gives the type's doc `rotation` / `flipX` / `flipY` and its

@@ -33,6 +33,7 @@ describe("listTypes", () => {
 			"connector",
 			"svg",
 			"image",
+			"canvas",
 		]);
 	});
 
@@ -66,6 +67,14 @@ describe("listTypes", () => {
 			type: "connector",
 			creatable: false,
 			geometry: "route",
+		});
+		expect(summaries.get("canvas")).toMatchObject({
+			type: "canvas",
+			creatable: true,
+			connectable: true,
+			text: null,
+			geometry: "rect",
+			transform: { turnAndFlip: false, aspectLock: false },
 		});
 	});
 

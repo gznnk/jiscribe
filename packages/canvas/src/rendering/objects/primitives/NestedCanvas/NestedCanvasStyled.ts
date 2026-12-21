@@ -1,0 +1,22 @@
+import styled from "@emotion/styled";
+
+import { theme } from "../../../../foundation/theme/themeTokens";
+
+/** The frame's thin outline, drawn on screen only (excluded from image export). */
+export const NestedCanvasOutline = styled.rect`
+	fill: none;
+	stroke: ${theme.border};
+	stroke-width: 1;
+	vector-effect: non-scaling-stroke;
+	pointer-events: none;
+`;
+
+/** Transparent rectangle that receives pointer events. */
+export const NestedCanvasHitRect = styled.rect`
+	fill: transparent;
+	pointer-events: auto;
+
+	&:focus {
+		outline: none;
+	}
+`;

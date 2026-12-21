@@ -8,6 +8,7 @@ export const ObjectTypes = [
 	"connector",
 	"svg",
 	"image",
+	"canvas",
 ] as const;
 
 export type ObjectType = (typeof ObjectTypes)[number] | (string & {});

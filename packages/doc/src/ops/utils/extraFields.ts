@@ -2,6 +2,7 @@ import { quoteNames } from "./errorText";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import { TEXT_BODY_KEYS } from "../../model/objects/base/TextStyleDoc";
 import { GROUP_EXTRA_KEYS } from "../../model/objects/primitives/GroupDoc";
+import { NESTED_CANVAS_EXTRA_KEYS } from "../../model/objects/primitives/NestedCanvasDoc";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
 import { DocOperationError } from "../errors";
 
@@ -31,11 +32,15 @@ export const isBlockLayoutText = (
  * Names a type declares that are structure rather than properties: a group's
  * `children` is built by grouping and checked as a tree (checkStructure), so
  * handing one to `extraProps` would put an unchecked object list into the
- * document. Subtracted here because a definition has no declaration separating
- * "names the type holds" from "names that may be written" — move this to one
- * there if a second type ever needs it.
+ * document. A canvas's `doc` is the same: a whole nested document, checked only
+ * by the parser's stages (checkNestedDoc). Subtracted here because a definition
+ * has no declaration separating "names the type holds" from "names that may be
+ * written".
  */
-const STRUCTURAL_EXTRA_KEYS: readonly string[] = GROUP_EXTRA_KEYS;
+const STRUCTURAL_EXTRA_KEYS: readonly string[] = [
+	...GROUP_EXTRA_KEYS,
+	...NESTED_CANVAS_EXTRA_KEYS,
+];
 
 /**
  * Every name a props write may set on one type: what the type declares for

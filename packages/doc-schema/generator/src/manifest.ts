@@ -84,6 +84,9 @@ export const CANONICAL_TYPE_ORDER = [
 	"table",
 	"svg",
 	"image",
+	// The frame holding a nested document; its $def's `doc` is the nested-document
+	// $def, whose unions leave it out (one level only)
+	"canvas",
 	"connector",
 ] as const;
 
@@ -105,6 +108,7 @@ export const TEMPLATE_DEF_TYPES: ReadonlySet<string> = new Set([
 	"group",
 	"svg",
 	"image",
+	"canvas",
 	"connector",
 ]);
 

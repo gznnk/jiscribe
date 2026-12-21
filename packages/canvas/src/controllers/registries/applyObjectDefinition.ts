@@ -23,6 +23,7 @@ import type {
 import { Connector } from "../../rendering/objects/connector/Connector";
 import { Ellipse } from "../../rendering/objects/primitives/Ellipse";
 import { Image } from "../../rendering/objects/primitives/Image";
+import { NestedCanvas } from "../../rendering/objects/primitives/NestedCanvas";
 import { Polygon } from "../../rendering/objects/primitives/Polygon";
 import { Polyline } from "../../rendering/objects/primitives/Polyline";
 import { Rect } from "../../rendering/objects/primitives/Rect";
@@ -39,6 +40,12 @@ import {
 } from "../../states/objects/connector/ConnectorMapper";
 import type { ConnectorState } from "../../states/objects/connector/ConnectorState";
 import { isValidConnectorState } from "../../states/objects/connector/validateConnectorState";
+import {
+	nestedCanvasToDoc,
+	nestedCanvasToState,
+} from "../../states/objects/primitives/canvas/NestedCanvasMapper";
+import type { NestedCanvasState } from "../../states/objects/primitives/canvas/NestedCanvasState";
+import { isValidNestedCanvasState } from "../../states/objects/primitives/canvas/validateNestedCanvasState";
 import {
 	ellipseToDoc,
 	ellipseToState,
@@ -439,6 +446,16 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 		stateValidator: isValidImageState,
 		component: Image,
 		behavior: createFrameBehavior<ImageState>(),
+	}),
+
+	// A frame drawing only its outline for now: no stencils, so the canvas offers
+	// no tool for it, while the factory lets the doc ops create one.
+	canvas: defineObject({
+		...builtinObjectDocDefinitions.canvas,
+		mapper: { toDoc: nestedCanvasToDoc, toState: nestedCanvasToState },
+		stateValidator: isValidNestedCanvasState,
+		component: NestedCanvas,
+		behavior: createFrameBehavior<NestedCanvasState>(),
 	}),
 };
 

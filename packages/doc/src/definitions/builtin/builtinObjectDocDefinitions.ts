@@ -1,3 +1,5 @@
+import { NestedCanvasObjectFactory } from "./canvas/NestedCanvasObjectFactory";
+import { validateNestedCanvasDoc } from "./canvas/validateNestedCanvasDoc";
 import { validateConnectorDoc } from "./connector/validateConnectorDoc";
 import { calcEllipseTextRegion } from "./ellipse/calcEllipseTextRegion";
 import { EllipseObjectFactory } from "./ellipse/EllipseObjectFactory";
@@ -33,6 +35,11 @@ import {
 	IMAGE_EXTRA_KEYS,
 	ImageFeatures,
 } from "../../model/objects/primitives/ImageDoc";
+import {
+	NESTED_CANVAS_DOC_DEFAULTS,
+	NESTED_CANVAS_EXTRA_KEYS,
+	NestedCanvasFeatures,
+} from "../../model/objects/primitives/NestedCanvasDoc";
 import {
 	POLYGON_DOC_DEFAULTS,
 	PolygonFeatures,
@@ -72,7 +79,7 @@ import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextReg
  * `textRegion` is declared by every type that holds text: it is what a headless
  * overflow check measures against (`@jiscribe/doc-tools`), and the UI table
  * registers the same calculator, so the two cannot drift. The types carrying no
- * text at all (group / polygon / polyline / svg / image) leave it out, and so
+ * text at all (group / polygon / polyline / svg / image / canvas) leave it out, and so
  * does the connector, whose label lies along its routed path rather than in a box.
  *
  * `bounds` is declared by every `geometry: "point"` type — text alone among the
@@ -82,7 +89,8 @@ import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextReg
  *
  * `description` / `summary` / `defaults` feed the generated JSON schema and AI docs
  * (`pnpm generate:schema`); types whose schema `$def` is a handwritten template
- * (group / connector / svg / image / polyline / polygon) carry no `description`.
+ * (group / connector / svg / image / canvas / polyline / polygon) carry no
+ * `description`.
  * `defaults` is declared past that whenever the type has creation defaults to
  * state at all, the draw-time style registries reading the very same field
  * (ObjectShapeStyleDefaultsRegistry); only group, svg and image leave it out.
@@ -175,5 +183,13 @@ export const builtinObjectDocDefinitions = {
 		extraKeys: IMAGE_EXTRA_KEYS,
 		summary:
 			"picture file (raster or SVG) under the .jis directory (opaque box)",
+	},
+	canvas: {
+		features: NestedCanvasFeatures,
+		validateDoc: validateNestedCanvasDoc,
+		extraKeys: NESTED_CANVAS_EXTRA_KEYS,
+		factory: NestedCanvasObjectFactory,
+		defaults: NESTED_CANVAS_DOC_DEFAULTS,
+		summary: "frame holding a whole nested document, drawn scaled to fit",
 	},
 } satisfies Readonly<Record<string, ObjectDocDefinition>>;

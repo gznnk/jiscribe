@@ -6,6 +6,12 @@ import { migrateSourceRuns } from "./migrateSourceRuns";
 import type { ObjectMigration } from "./ObjectMigration";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
 import type { ObjectDocValidatorRegistry } from "../../registries/ObjectDocValidatorRegistry";
+import type { DocumentPlace } from "../utils/documentPlace";
+import {
+	FILE_DOCUMENT_PLACE,
+	joinDocumentPath,
+	readNestedDocumentToWalk,
+} from "../utils/documentPlace";
 import { createChildrenDescend, mapObjectTree } from "../utils/mapObjectTree";
 
 export type MigrateDocResult = {
@@ -45,11 +51,16 @@ const objectMigrations: readonly ObjectMigration[] = [
  * An object of a type the registry does not know is opaque and never touched: what
  * it holds is no one's here to read (OpaqueObjectDoc).
  *
+ * The nested document of a canvas in the file's own document is migrated the
+ * same way, as a document of its own (see DocumentPlace); one inside a nested
+ * document is left as it is.
+ *
  * @param data - The JSON.parse result of a candidate document. Anything without an
  *   object shape and a `root` array is returned unchanged (no warnings).
  * @param registry - Supplies each type's `features`, which is what the migrations
  *   read to know how the type holds its text, and the walk to know which types hold
  *   children.
+ * @param place - Where the document sits in the file; omit for the file's own
  * @returns The (possibly) rewritten data — the input itself when nothing was — and
  *   a warning per rewrite, carrying the object's `id` when it has a string one.
  *   Warning paths use the input's indices, so they point into the text the user sees.
@@ -57,33 +68,51 @@ const objectMigrations: readonly ObjectMigration[] = [
 export const migrateDoc = (
 	data: unknown,
 	registry: ObjectDocValidatorRegistry,
+	place: DocumentPlace = FILE_DOCUMENT_PLACE,
 ): MigrateDocResult => {
 	if (!isObject(data) || !isArray(data.root)) {
 		return { data, warnings: [] };
 	}
 
 	const warnings: SemanticDiagnostic[] = [];
-	const migratedRoot = mapObjectTree(data.root, "root", {
-		enter: (node, path) => {
-			const features = isString(node.type)
-				? registry.getFeatures(node.type)
-				: undefined;
-			if (features === undefined) {
-				return node;
-			}
-			const id = isString(node.id) ? node.id : undefined;
-			let migrated = node;
-			objectMigrations.forEach((migrate) => {
-				const result = migrate(migrated, path, features);
-				migrated = result.node;
-				result.warnings.forEach((warning) => {
-					warnings.push(id === undefined ? warning : { ...warning, id });
+	const migratedRoot = mapObjectTree(
+		data.root,
+		joinDocumentPath(place, "root"),
+		{
+			enter: (node, path) => {
+				const features = isString(node.type)
+					? registry.getFeatures(node.type)
+					: undefined;
+				if (features === undefined) {
+					return node;
+				}
+				const id = isString(node.id) ? node.id : undefined;
+				let migrated = node;
+				objectMigrations.forEach((migrate) => {
+					const result = migrate(migrated, path, features);
+					migrated = result.node;
+					result.warnings.forEach((warning) => {
+						warnings.push(id === undefined ? warning : { ...warning, id });
+					});
 				});
-			});
-			return migrated;
+				const nested = readNestedDocumentToWalk(
+					migrated,
+					path,
+					place,
+					registry,
+				);
+				if (nested === null) {
+					return migrated;
+				}
+				const migratedNested = migrateDoc(nested.doc, registry, nested.place);
+				warnings.push(...migratedNested.warnings);
+				return migratedNested.data === nested.doc
+					? migrated
+					: { ...migrated, doc: migratedNested.data };
+			},
+			descend: createChildrenDescend(registry),
 		},
-		descend: createChildrenDescend(registry),
-	});
+	);
 
 	return migratedRoot === data.root
 		? { data, warnings }

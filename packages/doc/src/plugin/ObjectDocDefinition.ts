@@ -32,7 +32,7 @@ export type ObjectDocDefinition = {
 	 *
 	 * Tie the array to the doc type with `satisfies readonly (keyof XxxDoc)[]`, so a
 	 * field added to one and not the other fails to compile. Omitted means the type has
-	 * no fields of its own. A plugin's type may not name `children` or `childIds`
+	 * no fields of its own. A plugin's type may not name `children`, `childIds` or `doc`
 	 * (checkPluginObjectDefinition).
 	 */
 	extraKeys?: readonly string[];
