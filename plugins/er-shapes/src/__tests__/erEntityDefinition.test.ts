@@ -47,19 +47,17 @@ describe("erEntityDefinition.connectionAnchors", () => {
 		expect(anchors["col:1:left"]?.offset).toBeGreaterThan(0);
 	});
 
-	it("pushes the left points and the top midpoint out past the grips, by the grips' reach on screen", () => {
+	it("pushes the left points and the top midpoint out past the grips' reach, the same at any zoom", () => {
 		const columns = [{ name: "id" }, { name: "email" }];
 		const atOne = anchorsOf(columns, 1);
 		const atTwo = anchorsOf(columns, 2);
 		expect(atOne["col:0:right"]).toBeUndefined();
 		expect(atOne["col:1:right"]).toBeUndefined();
 		expect(atOne.bottomCenter).toBeUndefined();
-		// The grips are sized in world units, so twice the zoom puts the left
-		// points and the top midpoint the grips' reach further out on screen.
+		// The grips are sized in screen px, as the offset is.
 		for (const anchorId of ["col:0:left", "col:1:left", "topCenter"]) {
-			expect(
-				(atTwo[anchorId]?.offset ?? 0) - (atOne[anchorId]?.offset ?? 0),
-			).toBe(GRIP_REACH);
+			expect(atOne[anchorId]?.offset).toBeGreaterThan(GRIP_REACH);
+			expect(atTwo[anchorId]?.offset).toBe(atOne[anchorId]?.offset);
 		}
 	});
 

@@ -140,24 +140,25 @@ function columnGrip(canvas: CanvasDriver, columnIndex: number) {
 	return grip(canvas, "columnGrip", `col:${columnIndex}`);
 }
 
-/** The drawn cell of a grip: the painted rect behind the pressable one, which carries the fill. */
+/** The drawn bar of a grip: the painted rect behind the pressable one, which carries the fill. */
 function gripFace(locator: ReturnType<typeof grip>) {
 	// SVG elements sit in their own namespace, which a bare XPath name never matches.
-	return locator.locator(
-		"xpath=../preceding-sibling::*[local-name()='g'][1]/*[local-name()='rect']",
-	);
+	return locator.locator("xpath=preceding-sibling::*[local-name()='rect'][1]");
 }
 
-/** The heading drawn on a grip: the row's number or the lane's name. */
-function gripLabel(locator: ReturnType<typeof grip>) {
-	return locator.locator(
-		"xpath=../preceding-sibling::*[local-name()='text'][1]",
-	);
-}
-
-/** The fill of a grip's cell, which is tinted while what it stands for is picked. */
+/** The fill of a grip's bar, which takes the accent while what it stands for is picked. */
 async function gripFill(locator: ReturnType<typeof grip>): Promise<string> {
 	return gripFace(locator).evaluate((face) => getComputedStyle(face).fill);
+}
+
+/** The outline paint of one column's grip's bar, which trades places with the fill while its column is picked. */
+async function columnGripStroke(
+	canvas: CanvasDriver,
+	columnIndex: number,
+): Promise<string> {
+	return gripFace(columnGrip(canvas, columnIndex)).evaluate(
+		(face) => getComputedStyle(face).stroke,
+	);
 }
 
 /** The fill of one column's grip, which is tinted while its column is picked. */
@@ -555,10 +556,15 @@ test.describe("erEntity columns", () => {
 	}) => {
 		const id = await canvas.placeShapeFromFlyout(CATEGORY, PRESET);
 		const unpickedFill = await columnGripFill(canvas, 1);
+		const unpickedStroke = await columnGripStroke(canvas, 1);
+		expect(unpickedStroke).not.toBe("none");
+		expect(unpickedStroke).not.toBe(unpickedFill);
 		const heightBefore = await boxHeight(canvas, id);
 
+		// A picked grip's bar swaps its fill and its outline.
 		await clickColumnGrip(canvas, 1);
-		await expect.poll(() => columnGripFill(canvas, 1)).not.toBe(unpickedFill);
+		await expect.poll(() => columnGripFill(canvas, 1)).toBe(unpickedStroke);
+		expect(await columnGripStroke(canvas, 1)).toBe(unpickedFill);
 		expect(await columnGripFill(canvas, 0)).toBe(unpickedFill);
 
 		await canvas.deleteSelection();
@@ -831,66 +837,88 @@ test.describe("erEntity columns", () => {
 		);
 	});
 
-	test("heads the rows with their numbers and the lanes with their names, outside the left and top edges", async ({
+	test("lines the rows and the lanes with unlabelled bars, clear of the left and top edges and inside what is pressed", async ({
 		canvas,
 	}) => {
 		const id = await canvas.placeShapeFromFlyout(CATEGORY, PRESET);
 
 		for (const columnIndex of [0, 1, 2]) {
-			await expect(gripLabel(columnGrip(canvas, columnIndex))).toHaveText(
-				String(columnIndex + 1),
-			);
+			await expect(columnGrip(canvas, columnIndex)).toHaveCount(1);
 		}
 		await expect(columnGrip(canvas, 3)).toHaveCount(0);
-		for (const [lane, label] of [
-			["key", "Key"],
-			["name", "Name"],
-			["type", "Type"],
-		] as const) {
-			await expect(gripLabel(grip(canvas, "laneGrip", lane))).toHaveText(label);
+		for (const lane of ["key", "name", "type"]) {
+			await expect(grip(canvas, "laneGrip", lane)).toHaveCount(1);
 		}
+		await expect(
+			// Beside the grips' groups, where a heading would be drawn upright.
+			columnGrip(canvas, 0).locator("xpath=../..//*[local-name()='text']"),
+		).toHaveCount(0);
 
-		// Abutting the entity, as a table's grips abut the table: the row's grip
-		// against its key slot, the key lane's over the title band, as wide as the
-		// key slot.
-		const rowFace = await gripFace(columnGrip(canvas, 0)).boundingBox();
-		const laneFace = await gripFace(
-			grip(canvas, "laneGrip", "key"),
-		).boundingBox();
+		const rowGrip = columnGrip(canvas, 0);
+		const laneGrip = grip(canvas, "laneGrip", "key");
+		const rowBar = (await gripFace(rowGrip).boundingBox())!;
+		const rowHit = (await rowGrip.boundingBox())!;
+		const laneBar = (await gripFace(laneGrip).boundingBox())!;
+		const laneHit = (await laneGrip.boundingBox())!;
 		const firstKey = await slotRect(canvas, id, "col:0:key");
 		const title = await slotRect(canvas, id, "name");
-		// The face's box takes in half its border's width on every side, so each
-		// side is allowed that much past the slot it abuts.
-		expect(
-			Math.abs(rowFace!.x + rowFace!.width - firstKey.x),
-		).toBeLessThanOrEqual(1);
-		expect(Math.abs(rowFace!.y - firstKey.y)).toBeLessThanOrEqual(1);
-		expect(
-			Math.abs(laneFace!.y + laneFace!.height - title.y),
-		).toBeLessThanOrEqual(1);
-		expect(Math.abs(laneFace!.x - firstKey.x)).toBeLessThanOrEqual(1);
-		expect(Math.abs(laneFace!.width - firstKey.width)).toBeLessThanOrEqual(2);
+
+		// The pressable band abuts the entity and runs the whole row or lane.
+		expect(Math.abs(rowHit.x + rowHit.width - firstKey.x)).toBeLessThanOrEqual(
+			1,
+		);
+		expect(Math.abs(rowHit.y - firstKey.y)).toBeLessThanOrEqual(1);
+		expect(Math.abs(rowHit.height - firstKey.height)).toBeLessThanOrEqual(1);
+		expect(Math.abs(laneHit.y + laneHit.height - title.y)).toBeLessThanOrEqual(
+			1,
+		);
+		expect(Math.abs(laneHit.x - firstKey.x)).toBeLessThanOrEqual(1);
+		expect(Math.abs(laneHit.width - firstKey.width)).toBeLessThanOrEqual(2);
+
+		// The bar is thinner and shorter than the band, with clear space on
+		// every side of it.
+		expect(rowBar.width).toBeLessThan(rowHit.width / 2);
+		expect(rowBar.x).toBeGreaterThan(rowHit.x + 1);
+		expect(rowBar.x + rowBar.width).toBeLessThan(firstKey.x - 1);
+		expect(rowBar.y).toBeGreaterThan(rowHit.y + 1);
+		expect(rowBar.y + rowBar.height).toBeLessThan(rowHit.y + rowHit.height - 1);
+		expect(laneBar.height).toBeLessThan(laneHit.height / 2);
+		expect(laneBar.y).toBeGreaterThan(laneHit.y + 1);
+		expect(laneBar.y + laneBar.height).toBeLessThan(title.y - 1);
+		expect(laneBar.x).toBeGreaterThan(laneHit.x + 1);
+		expect(laneBar.x + laneBar.width).toBeLessThan(
+			laneHit.x + laneHit.width - 1,
+		);
+
+		// Sized on screen: zoomed in, the row is taller and its bar with it, the
+		// bar no thicker and no further from the entity.
+		await canvas.zoomIn();
+		await expect
+			.poll(async () => (await rowGrip.boundingBox())!.height)
+			.toBeGreaterThan(rowHit.height + 1);
+		const zoomedBar = (await gripFace(rowGrip).boundingBox())!;
+		const zoomedHit = (await rowGrip.boundingBox())!;
+		const zoomedKey = await slotRect(canvas, id, "col:0:key");
+		expect(zoomedBar.width).toBeCloseTo(rowBar.width, 0);
+		expect(zoomedHit.width).toBeCloseTo(rowHit.width, 0);
+		expect(zoomedKey.x - (zoomedBar.x + zoomedBar.width)).toBeCloseTo(
+			firstKey.x - (rowBar.x + rowBar.width),
+			0,
+		);
 	});
 
-	test("draws the grips under the selection outline, the slot-boundary and trailing-edge strips over it", async ({
+	test("draws the grips and the slot-boundary and trailing-edge strips over the selection outline", async ({
 		canvas,
 	}) => {
 		await canvas.placeShapeFromFlyout(CATEGORY, PRESET);
 
-		expect(
-			await canvas.isDrawnUnderSelectionOutline(columnGrip(canvas, 0)),
-		).toBe(true);
-		expect(
-			await canvas.isDrawnUnderSelectionOutline(
-				grip(canvas, "laneGrip", "key"),
-			),
-		).toBe(true);
-		for (const action of ["slotBoundary:0", "trailingEdge"]) {
-			expect(
-				await canvas.isDrawnUnderSelectionOutline(
-					canvas.page.locator(`[data-action="selection:erEntity:${action}"]`),
-				),
-			).toBe(false);
+		for (const control of [
+			columnGrip(canvas, 0),
+			grip(canvas, "laneGrip", "key"),
+			canvas.page.locator('[data-action="selection:erEntity:slotBoundary:0"]'),
+			canvas.page.locator('[data-action="selection:erEntity:trailingEdge"]'),
+		]) {
+			expect(await canvas.isDrawnUnderSelectionOutline(control)).toBe(false);
 		}
 	});
 
