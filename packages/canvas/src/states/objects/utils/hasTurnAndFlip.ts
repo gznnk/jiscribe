@@ -10,13 +10,13 @@ import type { ObjectState } from "../base/ObjectState";
  * without `turnAndFlip` is read as unturned (readTransformedFrame) and is
  * written its frame alone.
  */
-export const hasTurnFields = (state: Pick<ObjectState, "features">): boolean =>
+export const hasTurnAndFlip = (state: Pick<ObjectState, "features">): boolean =>
 	state.features === undefined ||
 	readTransformFeatures(state.features).turnAndFlip;
 
 /**
  * `next` with `rotation` / `scaleX` / `scaleY` held as `base` held them, for a
- * state that does not carry a turn (hasTurnFields): `next` was built over a frame
+ * state that does not carry a turn (hasTurnAndFlip): `next` was built over a frame
  * read as unturned, which put those fields on it. Otherwise `next` itself.
  *
  * @param base - The state `next` was built from; only its `features` and the
@@ -25,11 +25,11 @@ export const hasTurnFields = (state: Pick<ObjectState, "features">): boolean =>
  * @returns `next` itself for a state carrying a turn; else a copy with each of
  *   the three fields `base` lacked removed and each it held restored
  */
-export const keepDeclaredTurn = <T extends object>(
+export const keepTurnAndFlip = <T extends object>(
 	base: Pick<ObjectState, "features"> & Partial<Transform>,
 	next: T,
 ): T => {
-	if (hasTurnFields(base)) {
+	if (hasTurnAndFlip(base)) {
 		return next;
 	}
 	const kept: Partial<Transform> = { ...next };

@@ -22,11 +22,11 @@ import { updateSingleGroupBounds } from "./utils/updateSingleGroupBounds";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import type { ResizeFloorState } from "../../../../../states/objects/base/TransformState";
 import type { GroupState } from "../../../../../states/objects/primitives/group/GroupState";
-import { keepDeclaredTurn } from "../../../../../states/objects/utils/hasTurnFields";
+import { keepTurnAndFlip } from "../../../../../states/objects/utils/hasTurnAndFlip";
 import {
-	readResizeFrame,
-	type ResizeFrame,
-} from "../../../../../states/objects/utils/readResizeFrame";
+	readFrameWithResizeLimits,
+	type FrameWithResizeLimits,
+} from "../../../../../states/objects/utils/readFrameWithResizeLimits";
 import { transformChildren } from "../../../../behaviors/base/GroupChildrenTransform";
 import type {
 	CanvasControllerState,
@@ -178,7 +178,7 @@ export class TransformControlHandler extends ControlStrategy {
 		}
 
 		// Determine the target frame (multiSelectGroup for multi-selection, the selected object for single selection)
-		let startFrame: ResizeFrame | null = null;
+		let startFrame: FrameWithResizeLimits | null = null;
 		let selectedId: string | null = null;
 		let isGroupTarget = false;
 		const isMultiSelect = state.selection.objectIds.length > 1;
@@ -186,13 +186,15 @@ export class TransformControlHandler extends ControlStrategy {
 		if (isMultiSelect) {
 			// For multi-selection, use multiSelectGroup
 			const multiSelectGroup = dragStartSnapshot.multiSelectGroup;
-			startFrame = multiSelectGroup ? readResizeFrame(multiSelectGroup) : null;
+			startFrame = multiSelectGroup
+				? readFrameWithResizeLimits(multiSelectGroup)
+				: null;
 			isGroupTarget = startFrame !== null;
 		} else if (state.selection.objectIds.length === 1) {
 			// For single selection
 			selectedId = state.selection.objectIds[0];
 			const startObject = dragStartSnapshot.objects[selectedId];
-			startFrame = startObject ? readResizeFrame(startObject) : null;
+			startFrame = startObject ? readFrameWithResizeLimits(startObject) : null;
 			isGroupTarget = startObject?.type === "group";
 		}
 
@@ -384,7 +386,7 @@ export class TransformControlHandler extends ControlStrategy {
 				return state;
 			}
 
-			const updatedObject = keepDeclaredTurn(startObject, {
+			const updatedObject = keepTurnAndFlip(startObject, {
 				...startObject,
 				...updatedFrame,
 			});

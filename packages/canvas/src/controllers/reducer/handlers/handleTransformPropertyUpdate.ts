@@ -6,11 +6,11 @@ import {
 } from "@jiscribe/geometry";
 
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
-import { keepDeclaredTurn } from "../../../states/objects/utils/hasTurnFields";
+import { keepTurnAndFlip } from "../../../states/objects/utils/hasTurnAndFlip";
 import {
-	readResizeFrame,
-	type ResizeFrame,
-} from "../../../states/objects/utils/readResizeFrame";
+	readFrameWithResizeLimits,
+	type FrameWithResizeLimits,
+} from "../../../states/objects/utils/readFrameWithResizeLimits";
 import {
 	rotateChildren,
 	transformChildren,
@@ -34,8 +34,8 @@ import type { TransformProperty } from "../CanvasActions";
 
 /** The frame the transform handles are drawn around, and how it is reached. */
 type TransformTarget = {
-	/** The selected object's own frame (readResizeFrame), or the multiSelectGroup's for a multi-selection. */
-	frame: ResizeFrame;
+	/** The selected object's own frame (readFrameWithResizeLimits), or the multiSelectGroup's for a multi-selection. */
+	frame: FrameWithResizeLimits;
 	/** The id in `state.objects` to write back to; null when the frame is the multiSelectGroup. */
 	selectedId: string | null;
 	/** Whether the children to carry along are the multi-selection rather than one object's. */
@@ -75,7 +75,7 @@ const resolveTransformTarget = (
 ): TransformTarget | null => {
 	if (state.selection.objectIds.length > 1) {
 		const frame = state.multiSelectGroup
-			? readResizeFrame(state.multiSelectGroup)
+			? readFrameWithResizeLimits(state.multiSelectGroup)
 			: null;
 		if (!frame) {
 			return null;
@@ -92,7 +92,9 @@ const resolveTransformTarget = (
 	}
 	const selectedId = state.selection.objectIds[0];
 	const selectedObject = state.objects[selectedId];
-	const frame = selectedObject ? readResizeFrame(selectedObject) : null;
+	const frame = selectedObject
+		? readFrameWithResizeLimits(selectedObject)
+		: null;
 	if (!frame) {
 		return null;
 	}
@@ -112,8 +114,8 @@ const resolveTransformTarget = (
 const applyResizedFrame = (
 	state: CanvasControllerState,
 	target: TransformTarget,
-	startFrame: ResizeFrame,
-	updatedFrame: ResizeFrame,
+	startFrame: FrameWithResizeLimits,
+	updatedFrame: FrameWithResizeLimits,
 	registries: ICanvasRegistries,
 ): CanvasControllerState => {
 	const srcObjects = state.objects;
@@ -163,7 +165,7 @@ const applyResizedFrame = (
 	if (!startObject) {
 		return state;
 	}
-	const updatedObject = keepDeclaredTurn(startObject, {
+	const updatedObject = keepTurnAndFlip(startObject, {
 		...startObject,
 		...updatedFrame,
 	});
@@ -322,7 +324,7 @@ const applyStatedSize = (
 		startFrame.cx,
 		startFrame.cy,
 	);
-	const updatedFrame: ResizeFrame = {
+	const updatedFrame: FrameWithResizeLimits = {
 		...startFrame,
 		width: Math.abs(resizeResult.width),
 		height: Math.abs(resizeResult.height),
