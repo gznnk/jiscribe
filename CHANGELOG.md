@@ -380,6 +380,16 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   its zoom, and stops at the scroll wall. A repeated Paste no longer jumps its
   copy to the middle of the view when the next step would leave it: the copy
   keeps its spacing from the one before, and the view follows it.
+- **A commit converts to a doc only the objects it changed and the groups and
+  containers holding them (`@jiscribe/canvas`).** Every commit used to rebuild
+  the whole document for `onCommit`; the conversion now reuses the object
+  nodes of the conversion before it for everything else. With 5,000 objects, a
+  commit that moves one of them converts in about 2 ms instead of 18 ms; a
+  commit that changes every object costs what it did. Two contracts are now
+  stated where they were assumed: the doc handed to `onCommit` is read-only,
+  because its nodes are shared with other docs the canvas builds (copy it
+  before editing), and a plugin mapper's `toDoc` depends on its state alone
+  and never writes to a node it has returned.
 
 ### Removed
 
