@@ -12,9 +12,8 @@ import { erEntityColumnPartId } from "../schema/erEntityColumnIds";
 import type { ErEntityState } from "../state/ErEntityState";
 
 /**
- * The column grips: one numbered heading per row (from `1`), down the outside of
- * the entity's left edge, as a table heads its rows. Each grip's action carries
- * its column's part id.
+ * The column grips: one bar per row, down the outside of the entity's left
+ * edge. Each grip's action carries its column's part id.
  *
  * The grips are placed from the layout rather than from the state's box, so they
  * stand beside the drawn rows even on the render before the content resizer has
@@ -48,7 +47,6 @@ const ErEntityColumnGripControlComponent: React.FC<
 					partId,
 					start: band.y,
 					end: band.y + band.height,
-					label: String(columnIndex + 1),
 					selected: selectedPartIds.has(partId),
 				};
 			})}

@@ -16,8 +16,6 @@ export type ErEntityGripStripItem = {
 	start: number;
 	/** Where it ends, in the same coordinate. */
 	end: number;
-	/** The heading drawn on it. */
-	label: string;
 	/** Whether its part is among the picked ones. */
 	selected: boolean;
 };
@@ -36,11 +34,10 @@ type ErEntityGripStripProps = {
 };
 
 /**
- * A strip of grips laid against one edge of the entity, as a table's track
- * grips are (TableTrackGrips): each runs the full length of what it stands for,
- * so neighbours abut and only their borders part them. The outward offset is
- * taken in the entity's local coordinates before the transform, which puts the
- * grips outside a rotated or flipped entity too.
+ * A strip of grips laid along one edge of the entity: each is handed the full
+ * length of what it stands for, so neighbours' pressable regions abut. The
+ * outward offset is taken in the entity's local coordinates before the
+ * transform, which puts the grips outside a rotated or flipped entity too.
  */
 const ErEntityGripStripComponent: React.FC<ErEntityGripStripProps> = ({
 	object,
@@ -75,14 +72,13 @@ const ErEntityGripStripComponent: React.FC<ErEntityGripStripProps> = ({
 
 	return (
 		<>
-			{items.map(({ partId, start, end, label, selected }) => (
+			{items.map(({ partId, start, end, selected }) => (
 				<ErEntityGrip
 					key={partId}
 					from={toWorld(lead, start)}
 					to={toWorld(lead, end)}
 					objectId={id}
 					action={`${action}:${partId}`}
-					label={label}
 					selected={selected}
 				/>
 			))}

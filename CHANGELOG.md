@@ -224,6 +224,13 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Changed
 
+- **An ER entity's row and lane grips are thin bars.** The numbered heading
+  cells down the left edge and the named ones (Key / Name / Type) across the
+  top are replaced by a rounded bar per row and per lane, standing a little
+  clear of the entity and filled with the accent while picked. They carry no
+  label. What is pressed is wider than the bar: from the entity's edge to past
+  the bar, the full length of the row or lane. The connection points on the
+  top and left edges move in with them, the grips reaching less far out.
 - **The AI tools refuse a coordinate, size, offset or spacing past
   `GEOMETRY_MAGNITUDE_MAX` in their arguments**: `add_objects`,
   `set_positions`, `resize_objects`, `set_height_mode`, `translate_objects`,

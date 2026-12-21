@@ -81,7 +81,7 @@ const ER_ENTITY_TRANSFORM_HANDLES: ObjectTransformHandles = {
 /**
  * The slot boundaries, the trailing edge, the column grips and the lane grips,
  * all drawn under the core handles; the grips under the selection outline too,
- * which then runs over their side against the entity.
+ * which their pressable bands start at.
  *
  * The slot boundaries are two strips (key / name and name / type) under the
  * title band, each shown by a dashed guide; a drag resizes the slot left of the boundary and the box with it,
@@ -92,9 +92,9 @@ const ER_ENTITY_TRANSFORM_HANDLES: ObjectTransformHandles = {
  * guide; a drag resizes the type column alone and the box with it
  * (handleErEntityTrailingEdge), the right width handle keeping its middle.
  *
- * The grips are headings abutting the entity, as a table's track grips are: the
- * column grips number the rows down the left edge, the lane grips name the key,
- * name and type lanes across the top edge above the title band. Both write the
+ * The grips are thin bars standing clear of the entity: the column grips line
+ * the rows down the left edge, the lane grips the key, name and type lanes
+ * across the top edge above the title band. Both write the
  * pick and nothing else, so a click on one is never a document change; the left
  * width handle keeps the press where it overlaps a column grip.
  */

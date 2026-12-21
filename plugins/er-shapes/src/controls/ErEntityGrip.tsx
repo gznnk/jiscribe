@@ -1,48 +1,40 @@
 import {
 	darkCanvasTheme,
 	canvasThemeCssVars as theme,
-	SELECTION_OUTLINE_WIDTH,
 } from "@jiscribe/canvas-sdk";
 import type { Point } from "@jiscribe/geometry";
 import { memo } from "react";
 
 import { calcSegmentPlacement } from "./calcSegmentPlacement";
-import {
-	ErEntityGripCell,
-	ErEntityGripHitArea,
-	ErEntityGripLabel,
-} from "./ErEntityGripStyled";
+import { ErEntityGripBar, ErEntityGripHitArea } from "./ErEntityGripStyled";
 
 /**
- * How thick a grip is drawn, in world units, so it grows and shrinks with the
- * entity it heads at any zoom: the width of a row's heading and the height of a
- * lane's. The table's grip thickness, so the two shapes' headings read as one
- * kind of chrome.
+ * How thick a grip's bar is drawn, in world units, so it grows and shrinks with
+ * the entity it lines at any zoom.
  */
-export const GRIP_THICKNESS = 24;
+const GRIP_THICKNESS = 6;
 
 /**
- * A selected grip's face: the accent faded into the surface. The full accent
- * filling a whole strip of headings is louder than the selection it stands for.
+ * Clear space between the entity's edge and the bar, in world units; the
+ * pressable band runs as far again past the bar's outer side, so the bar sits
+ * in the middle of what is pressed.
  */
-const SELECTED_GRIP_FILL = `color-mix(in srgb, ${theme.handleAccent} 18%, ${theme.surface})`;
-
-/** Size of the heading's text, in world units like the grip it sits on. */
-const GRIP_LABEL_FONT_SIZE = 10;
-
-/** The heading's face: the canvas's own UI sans, not the document's text font, a heading being chrome rather than content. */
-const GRIP_LABEL_FONT_FAMILY = "Arial, Helvetica, sans-serif";
+const GRIP_GAP = 5;
 
 /**
- * Distance from the entity's edge to the grip's centre line, in world units. The
- * grips abut the entity the way a spreadsheet's headings do: half the thickness,
- * plus half the border the cell is stroked with, so the border stops at the
- * entity's box rather than running into it.
+ * How far a bar stops short of each end of the row or lane it stands for, in
+ * world units, which is what parts it from its neighbours.
  */
-export const GRIP_OFFSET = GRIP_THICKNESS / 2 + SELECTION_OUTLINE_WIDTH / 2;
+const GRIP_END_INSET = 2;
 
-/** Distance from the entity's edge to the grips' outer side, in world units. */
-export const GRIP_REACH = GRIP_OFFSET + GRIP_THICKNESS / 2;
+/** Distance from the entity's edge to the grip's centre line, in world units. */
+export const GRIP_OFFSET = GRIP_GAP + GRIP_THICKNESS / 2;
+
+/**
+ * Distance from the entity's edge to the outer side of the grips' pressable
+ * band, in world units; the band starts at the edge, so this is its thickness.
+ */
+export const GRIP_REACH = GRIP_OFFSET * 2;
 
 /**
  * Radius of the canvas's connection-anchor dots, in screen px, read off the
@@ -52,7 +44,7 @@ export const GRIP_REACH = GRIP_OFFSET + GRIP_THICKNESS / 2;
  */
 const CONNECTION_ANCHOR_RADIUS = darkCanvasTheme.handleDimensions.anchorRadius;
 
-/** Clearance between a grip's outer side and a connection-anchor dot's edge, in screen px. */
+/** Clearance between a grip's pressable band's outer side and a connection-anchor dot's edge, in screen px. */
 const CONNECTION_ANCHOR_CONTROL_CLEARANCE = 10;
 
 /**
@@ -77,81 +69,54 @@ type ErEntityGripProps = {
 	objectId: string;
 	/** The whole `data-action`, part id included, which is what routes the click to a row or a lane. */
 	action: string;
-	/** The heading drawn on the grip: the row's number or the lane's name. */
-	label: string;
-	/** Whether this row or lane is among the picked parts; tints the cell with the accent and inks the label in it, the border staying as it is. */
+	/** Whether this row or lane is among the picked parts; fills the bar with the accent. */
 	selected: boolean;
 };
 
 /**
- * One row's or one lane's grip: a heading cell laid against what it stands for,
- * abutting the entity's edge, as a table's track grip is (the same thickness,
- * faces and border). Clicking it picks that whole row or lane, and Shift or
- * Ctrl / Meta grow or trim a pick of several (createErEntityGripHandler).
+ * One row's or one lane's grip: a thin rounded bar laid beside what it stands
+ * for, clear of the entity's edge and a little shorter than the row or lane.
+ * Clicking it picks that whole row or lane, and Shift or Ctrl / Meta grow or
+ * trim a pick of several (createErEntityGripHandler).
  *
- * The cell follows the entity's transform; the label is drawn upright whatever
- * the rotation: a heading is read as a heading rather than as part of the
- * drawing.
- *
- * The drawn cell and the pressable region are separate elements. The cell itself
- * takes no pointer; an unpainted rect on top, covering the whole cell, carries
- * the control data attributes the gesture layer routes on. The label takes no
- * pointer either, so no press resolves to it instead of the control. The grips
- * are drawn under the selection outline, which runs over the cell's side
- * against the entity, and under the core handles; so the left width handle
- * takes the press where it overlaps a row grip.
+ * The drawn bar and the pressable region are separate elements. The bar takes
+ * no pointer; an unpainted rect on top carries the control data attributes the
+ * gesture layer routes on, and is larger than the bar: the full length of the
+ * row or lane, so neighbours' regions abut with nothing dead between them, and
+ * from the entity's edge out to GRIP_REACH. The grips are drawn under the
+ * selection outline and under the core handles; so the left width handle takes
+ * the press where it overlaps a row grip.
  */
 const ErEntityGripComponent: React.FC<ErEntityGripProps> = ({
 	from,
 	to,
 	objectId,
 	action,
-	label,
 	selected,
 }) => {
 	const { transform, length } = calcSegmentPlacement(from, to);
-	const thickness = GRIP_THICKNESS;
-	const fill = selected ? SELECTED_GRIP_FILL : theme.surface;
-	const ink = selected ? theme.handleAccent : theme.foregroundMuted;
-	const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+	const barLength = Math.max(0, length - GRIP_END_INSET * 2);
 
 	return (
-		<>
-			<g transform={transform}>
-				<ErEntityGripCell
-					x={-length / 2}
-					y={-thickness / 2}
-					width={length}
-					height={thickness}
-					// World units, not divided by the zoom: the selection outline it
-					// abuts scales with the content, and the two read as one line weight.
-					strokeWidth={SELECTION_OUTLINE_WIDTH}
-					style={{ fill, stroke: theme.borderSubtle }}
-				/>
-			</g>
-			<ErEntityGripLabel
-				x={mid.x}
-				y={mid.y}
-				textAnchor="middle"
-				dominantBaseline="central"
-				fontSize={GRIP_LABEL_FONT_SIZE}
-				fontFamily={GRIP_LABEL_FONT_FAMILY}
-				style={{ fill: ink }}
-			>
-				{label}
-			</ErEntityGripLabel>
-			<g transform={transform}>
-				<ErEntityGripHitArea
-					x={-length / 2}
-					y={-thickness / 2}
-					width={length}
-					height={thickness}
-					data-kind="control"
-					data-id={objectId}
-					data-action={action}
-				/>
-			</g>
-		</>
+		<g transform={transform}>
+			<ErEntityGripBar
+				x={-barLength / 2}
+				y={-GRIP_THICKNESS / 2}
+				width={barLength}
+				height={GRIP_THICKNESS}
+				rx={GRIP_THICKNESS / 2}
+				style={{ fill: selected ? theme.handleAccent : theme.borderSubtle }}
+			/>
+			<ErEntityGripHitArea
+				x={-length / 2}
+				y={-GRIP_REACH / 2}
+				width={length}
+				height={GRIP_REACH}
+				data-kind="control"
+				data-id={objectId}
+				data-action={action}
+			/>
+		</g>
 	);
 };
 
