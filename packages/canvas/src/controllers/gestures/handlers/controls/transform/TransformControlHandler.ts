@@ -22,7 +22,7 @@ import { updateSingleGroupBounds } from "./utils/updateSingleGroupBounds";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import type { ResizeFloorState } from "../../../../../states/objects/base/TransformState";
 import type { GroupState } from "../../../../../states/objects/primitives/group/GroupState";
-import { keepDeclaredTurn } from "../../../../../states/objects/utils/carriesTurn";
+import { keepDeclaredTurn } from "../../../../../states/objects/utils/hasTurnFields";
 import {
 	readResizeFrame,
 	type ResizeFrame,

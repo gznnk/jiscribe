@@ -6,7 +6,7 @@ import {
 } from "@jiscribe/geometry";
 
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
-import { keepDeclaredTurn } from "../../../states/objects/utils/carriesTurn";
+import { keepDeclaredTurn } from "../../../states/objects/utils/hasTurnFields";
 import {
 	readResizeFrame,
 	type ResizeFrame,

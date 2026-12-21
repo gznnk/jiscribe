@@ -8,7 +8,7 @@ import {
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
-import { carriesTurn } from "../../../states/objects/utils/carriesTurn";
+import { hasTurnFields } from "../../../states/objects/utils/hasTurnFields";
 import { classifyChildRelativeRotation } from "../../utils/classifyChildRelativeRotation";
 import { normalizeRotation } from "../../utils/normalizeRotation";
 
@@ -17,7 +17,7 @@ import { normalizeRotation } from "../../utils/normalizeRotation";
  * Extracted from the current transformGroupChildren logic as the Frame-based path.
  *
  * The state is computed with as the frame it is turned by (readTransformedFrame);
- * a state of a type without `turnAndFlip` (carriesTurn) is written its `cx` /
+ * a state of a type without `turnAndFlip` (hasTurnFields) is written its `cx` /
  * `cy` / `width` / `height` alone.
  */
 export function transformFrameByGroup<T extends Frame & Partial<ObjectState>>(
@@ -122,14 +122,14 @@ export function transformFrameByGroup<T extends Frame & Partial<ObjectState>>(
 		width: newWidth,
 		height: newHeight,
 	};
-	return carriesTurn(state)
+	return hasTurnFields(state)
 		? { ...placed, rotation: newRotation, scaleX: newScaleX, scaleY: newScaleY }
 		: placed;
 }
 
 /**
  * Group rotation handling for Frame-based shapes (Rect, Ellipse, Group, etc.).
- * A state of a type without `turnAndFlip` (carriesTurn) is moved and not turned;
+ * A state of a type without `turnAndFlip` (hasTurnFields) is moved and not turned;
  * a selection holding one is not turned in the first place
  * (readAllowedSelectionTransforms).
  *
@@ -159,7 +159,7 @@ export function rotateFrameByGroup<T extends Frame & Partial<ObjectState>>(
 	);
 
 	const placed = { ...state, cx: rotatedCenter.x, cy: rotatedCenter.y };
-	return carriesTurn(state)
+	return hasTurnFields(state)
 		? {
 				...placed,
 				rotation: normalizeRotation(frame.rotation + rotationDelta),
