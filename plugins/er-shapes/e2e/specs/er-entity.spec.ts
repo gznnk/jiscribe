@@ -889,6 +889,22 @@ test.describe("erEntity columns", () => {
 		expect(laneBar.x + laneBar.width).toBeLessThan(
 			laneHit.x + laneHit.width - 1,
 		);
+
+		// Sized on screen: zoomed in, the row is taller and its bar with it, the
+		// bar no thicker and no further from the entity.
+		await canvas.zoomIn();
+		await expect
+			.poll(async () => (await rowGrip.boundingBox())!.height)
+			.toBeGreaterThan(rowHit.height + 1);
+		const zoomedBar = (await gripFace(rowGrip).boundingBox())!;
+		const zoomedHit = (await rowGrip.boundingBox())!;
+		const zoomedKey = await slotRect(canvas, id, "col:0:key");
+		expect(zoomedBar.width).toBeCloseTo(rowBar.width, 0);
+		expect(zoomedHit.width).toBeCloseTo(rowHit.width, 0);
+		expect(zoomedKey.x - (zoomedBar.x + zoomedBar.width)).toBeCloseTo(
+			firstKey.x - (rowBar.x + rowBar.width),
+			0,
+		);
 	});
 
 	test("draws the grips under the selection outline, the slot-boundary and trailing-edge strips over it", async ({

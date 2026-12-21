@@ -21,7 +21,7 @@ import type { ErEntityState } from "../state/ErEntityState";
  */
 const ErEntityColumnGripControlComponent: React.FC<
 	SelectionControlProps<ErEntityState>
-> = ({ object, action, selectedPart }) => {
+> = ({ object, zoom, action, selectedPart }) => {
 	const layout = readCachedErEntityLayout(object);
 	// The selection stores the ends of its ranges; the kind's own definition is
 	// what expands them, as it does for every other reader of the pick.
@@ -38,6 +38,7 @@ const ErEntityColumnGripControlComponent: React.FC<
 	return (
 		<ErEntityGripStrip
 			object={object}
+			zoom={zoom}
 			action={action}
 			side="left"
 			edge={-layout.width / 2}

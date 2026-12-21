@@ -23,7 +23,7 @@ import type { ErEntityState } from "../state/ErEntityState";
  */
 const ErEntityLaneGripControlComponent: React.FC<
 	SelectionControlProps<ErEntityState>
-> = ({ object, action, selectedPart }) => {
+> = ({ object, zoom, action, selectedPart }) => {
 	const layout = readCachedErEntityLayout(object);
 	if (layout.rows.length === 0) {
 		return null;
@@ -41,6 +41,7 @@ const ErEntityLaneGripControlComponent: React.FC<
 	return (
 		<ErEntityGripStrip
 			object={object}
+			zoom={zoom}
 			action={action}
 			side="top"
 			edge={layout.header.y}

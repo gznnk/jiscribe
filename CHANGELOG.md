@@ -252,9 +252,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   top are replaced by a rounded bar per row and per lane, standing a little
   clear of the entity and painted in the canvas's handle paints: the handle
   fill outlined in the accent, the two swapped while picked. They carry no
-  label. What is pressed is wider than the bar: from the entity's edge to past
-  the bar, the full length of the row or lane. The connection points on the
-  top and left edges move in with them, the grips reaching less far out.
+  label, and keep their thickness and their distance from the entity on screen
+  at any zoom, as the handles do. What is pressed is wider than the bar: from
+  the entity's edge to past the bar, the full length of the row or lane. The
+  connection points on the top and left edges move in with them, the grips
+  reaching less far out, and stand the same distance out at any zoom.
 - **Breaking: `mapTransformDocToState` and `mapTransformStateToDoc`
   (`@jiscribe/canvas`, `@jiscribe/canvas-sdk`) take the type's
   features as a second argument.** They map the fields of each flag its

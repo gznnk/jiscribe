@@ -16,7 +16,7 @@ import {
 
 import { appendErEntityColumnOnTab } from "./columns/appendErEntityColumnOnTab";
 import { ErEntityColumnGripControl } from "./controls/ErEntityColumnGripControl";
-import { calcConnectionAnchorOffsetPastGrips } from "./controls/ErEntityGrip";
+import { CONNECTION_ANCHOR_OFFSET_PAST_GRIPS } from "./controls/ErEntityGrip";
 import { ErEntityLaneGripControl } from "./controls/ErEntityLaneGripControl";
 import { ErEntitySlotBoundaryControl } from "./controls/ErEntitySlotBoundaryControl";
 import { ErEntityTrailingEdgeControl } from "./controls/ErEntityTrailingEdgeControl";
@@ -147,13 +147,12 @@ const ER_ENTITY_NO_COLUMN_ANCHORS: ConnectionAnchors = {};
  */
 const calcErEntityConnectionAnchors = (
 	state: ErEntityState,
-	zoom: number,
 ): ConnectionAnchors => {
 	const columnCount = countErEntityColumns(state.text);
 	if (columnCount === 0) {
 		return ER_ENTITY_NO_COLUMN_ANCHORS;
 	}
-	const pastGrips = { offset: calcConnectionAnchorOffsetPastGrips(zoom) };
+	const pastGrips = { offset: CONNECTION_ANCHOR_OFFSET_PAST_GRIPS };
 	const anchors: Record<string, ConnectionAnchorSpec> = {
 		leftCenter: ER_ENTITY_HIDDEN_ANCHOR,
 		rightCenter: ER_ENTITY_HIDDEN_ANCHOR,

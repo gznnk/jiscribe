@@ -23,6 +23,8 @@ export type ErEntityGripStripItem = {
 type ErEntityGripStripProps = {
 	/** The entity the grips stand beside; its transform is what they are placed through. */
 	object: ErEntityState;
+	/** Canvas zoom (1 = 100%); the grips stand off the edge and are sized by it so they keep their place and size on screen. */
+	zoom: number;
 	/** The control's `data-action`; each grip appends its own part id to it. */
 	action: string;
 	/** Which edge the grips line: the left one heads the rows, the top one the lanes. */
@@ -41,6 +43,7 @@ type ErEntityGripStripProps = {
  */
 const ErEntityGripStripComponent: React.FC<ErEntityGripStripProps> = ({
 	object,
+	zoom,
 	action,
 	side,
 	edge,
@@ -48,7 +51,7 @@ const ErEntityGripStripComponent: React.FC<ErEntityGripStripProps> = ({
 }) => {
 	const { id, cx, cy, rotation, scaleX, scaleY } = object;
 	const radians = degreesToRadians(rotation);
-	const lead = edge - GRIP_OFFSET;
+	const lead = edge - GRIP_OFFSET / zoom;
 	const toWorld = (across: number, along: number): Point =>
 		side === "left"
 			? calcAffineTransformedPoint(
@@ -77,6 +80,7 @@ const ErEntityGripStripComponent: React.FC<ErEntityGripStripProps> = ({
 					key={partId}
 					from={toWorld(lead, start)}
 					to={toWorld(lead, end)}
+					zoom={zoom}
 					objectId={id}
 					action={`${action}:${partId}`}
 					selected={selected}
