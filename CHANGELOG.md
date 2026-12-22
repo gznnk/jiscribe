@@ -247,6 +247,14 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Changed
 
+- **Breaking: the selection outline keeps its width on screen, and
+  `SELECTION_OUTLINE_WIDTH` is in screen px.** The outline around a selected
+  object, and around a part picked inside one, was stroked in world units and
+  grew with the zoom; it is now 1.5 px on screen at any zoom, what it was at
+  100%. The constant (`@jiscribe/canvas`, `@jiscribe/canvas-sdk`) keeps its
+  value, so a control stroked with it to match the outline divides it by its
+  `zoom` prop. A table's grips keep their border in world units, as the grips
+  themselves are.
 - **Routing connectors around shapes is faster (`@jiscribe/layout`).** The
   search worked out a state's estimate of the cost left again each time it
   queued the state at a lower cost; it now works it out once per search. A
@@ -258,8 +266,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   clear of the entity and painted in the canvas's handle paints: the handle
   fill outlined in the accent, the two swapped while picked. They carry no
   label, and keep their thickness and their distance from the entity on screen
-  at any zoom, as the handles do. They are drawn over the selection outline,
-  which reaches them when zoomed far in. What is pressed is wider than the
+  at any zoom, as the handles do. They are drawn over the selection outline.
+  What is pressed is wider than the
   bar: from the entity's edge to past the bar, the full length of the row or
   lane. The connection points on the top and left edges move in with them, the
   grips reaching less far out, and stand the same distance out at any zoom.

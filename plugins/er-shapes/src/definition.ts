@@ -81,9 +81,8 @@ const ER_ENTITY_TRANSFORM_HANDLES: ObjectTransformHandles = {
 /**
  * The column grips, the lane grips, the slot boundaries and the trailing edge,
  * all drawn over the selection outline and under the core handles, declared in
- * this order so the strips take the press over the grips. The outline
- * is sized in world units and the grips on screen, so far enough zoomed in the
- * outline reaches the grips' bars, which then stay drawn on top of it.
+ * this order so the strips take the press over the grips. The grips' bars
+ * stand clear of the outline at any zoom, both being sized on screen.
  *
  * The slot boundaries are two strips (key / name and name / type) under the
  * title band, each shown by a dashed guide; a drag resizes the slot left of the boundary and the box with it,

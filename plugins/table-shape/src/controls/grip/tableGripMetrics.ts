@@ -1,4 +1,4 @@
-import { darkCanvasTheme, SELECTION_OUTLINE_WIDTH } from "@jiscribe/canvas-sdk";
+import { darkCanvasTheme } from "@jiscribe/canvas-sdk";
 
 /**
  * How thick a grip is drawn, in world units, so it grows and shrinks with the
@@ -11,12 +11,18 @@ import { darkCanvasTheme, SELECTION_OUTLINE_WIDTH } from "@jiscribe/canvas-sdk";
 export const GRIP_THICKNESS = 24;
 
 /**
+ * Stroke width of a grip's border, in world units like the grip it outlines,
+ * so the two grow and shrink together.
+ */
+export const GRIP_BORDER_WIDTH = 1.5;
+
+/**
  * Distance from the table's edge to the grip's centre line, in world units. The
  * grips abut the table the way a spreadsheet's headings do: half the thickness,
- * plus half the border the cell is stroked with (TableTrackGrip), so the border
- * stops at the table's box rather than running into it.
+ * plus half the border the cell is stroked with (GRIP_BORDER_WIDTH), so the
+ * border stops at the table's box rather than running into it.
  */
-export const GRIP_OFFSET = GRIP_THICKNESS / 2 + SELECTION_OUTLINE_WIDTH / 2;
+export const GRIP_OFFSET = GRIP_THICKNESS / 2 + GRIP_BORDER_WIDTH / 2;
 
 /**
  * Distance from the table's edge to the grips' outer side, in world units: how
