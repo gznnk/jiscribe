@@ -273,6 +273,18 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   stored height is drawn shorter (200px wide with one 14px line: 122px before,
   74px now). A narrow shield wraps sooner, so a low one with a stated height
   may now report its text as overflowing.
+- **Breaking: connection anchors stand off a shape's border, not its edge.**
+  The dots around a selected shape were placed a fixed distance on screen from
+  its edge, so a thick border, or an ordinary one zoomed far in, ran under
+  them. The distance is now measured from the border's outer side on every
+  side of every shape: `ConnectionAnchorSpec.offset` and the theme's
+  `handleDimensions.connectionAnchorOffset` keep their values, and a dot moves
+  out by half the border's width. A type that added the border to its own
+  `offset` leaves it out. An ER entity's grips and a table's stand off the
+  border the same way, and so does the menu below a selected shape, which
+  would otherwise cover the dot under it. At the pointed corners of a shape
+  such as a diamond the border reaches further than half its width, so a thick
+  one still comes closer to the dots there.
 - **Breaking: the selection outline keeps its width on screen, and
   `SELECTION_OUTLINE_WIDTH` is in screen px.** The outline around a selected
   object, and around a part picked inside one, was stroked in world units and
@@ -281,11 +293,23 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   value, so a control stroked with it to match the outline divides it by its
   `zoom` prop. A table's grips keep their border in world units, as the grips
   themselves are.
+- **Batch text and vertex edits look their objects up once (`@jiscribe/doc`).**
+  `setTexts`, `setInlineTextStyles` and `setPointsMany` walked the tree from the
+  top for every entry; they now find every entry's object in one walk, as the
+  other batch ops do. Retexting all 5,000 shapes of a document in one call
+  takes about 4 ms instead of 520. What the ops write, and the errors they
+  give, are unchanged.
 - **Routing connectors around shapes is faster (`@jiscribe/layout`).** The
   search worked out a state's estimate of the cost left again each time it
   queued the state at a lower cost; it now works it out once per search. A
   hundred connectors among a hundred shapes route in roughly 15 to 20% less
   time. The routes are unchanged.
+- **An ER entity's column names and types are centered on their row by
+  default** (`verticalAlign: "middle"`, formerly `"top"`), as its keys were. In
+  a row whose texts differ in size, a smaller name or type that states no
+  `verticalAlign` moves to the row's middle, in saved documents too. One holding
+  a line break is cut at the row's top and bottom edges instead of keeping its
+  first line, and `jiscribe diagnose` words it so.
 - **An ER entity's row and lane grips are thin bars.** The numbered heading
   cells down the left edge and the named ones (Key / Name / Type) across the
   top are replaced by a rounded bar per row and per lane, standing a little
@@ -293,10 +317,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   fill outlined in the accent, the two swapped while picked. They carry no
   label, and keep their thickness and their distance from the entity on screen
   at any zoom, as the handles do. They are drawn over the selection outline.
-  What is pressed is wider than the
-  bar: from the entity's edge to past the bar, the full length of the row or
-  lane. The connection points on the top and left edges move in with them, the
-  grips reaching less far out, and stand the same distance out at any zoom.
+  What is pressed is wider than the bar: from the entity's border to past the
+  bar, the full length of the row or lane. The connection points on the top
+  and left edges move in with them, the grips reaching less far out, and stand
+  the same distance out at any zoom.
 - **Breaking: `mapTransformDocToState` and `mapTransformStateToDoc`
   (`@jiscribe/canvas`, `@jiscribe/canvas-sdk`) take the type's
   features as a second argument.** They map the fields of each flag its
@@ -522,6 +546,13 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   target) the line met the head at its shoulder. The head now faces from the
   point its own length back along the curve to its tip, as a head on a curved
   polyline does.
+- **Text a browser keeps joined no longer wraps between characters.** Where a
+  line breaks was computed as if private-use characters, scripts such as Lisu
+  and Vai, mathematical alphanumerics and emoji like 🔴 💯 🎵 could be parted
+  anywhere, where the browser moves a run of them to the next line whole, so the
+  line count, the auto height and the exported SVG could differ from the drawing.
+  CJK, kana, Hangul syllables and the emoji the browser breaks between wrap as
+  before.
 - **Letting go of the rotation knob or a resize handle where the drag started
   no longer adds an undo step.** A turn brought back to its starting angle, or
   a resize brought back to its starting frame (at the precision the document

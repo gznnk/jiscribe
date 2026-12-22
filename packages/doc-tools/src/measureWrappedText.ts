@@ -46,11 +46,11 @@ export type WrappedTextMetrics = {
 
 /**
  * The lines a text is drawn as and the box they take, wrapped as the canvas
- * wraps it: `white-space: pre-wrap; word-break: break-word`, with CJK breaking
- * between characters. The same code the browser runs
- * (`@jiscribe/canvas` layoutVisualLines), measured against the font files this
- * package ships — so for a family the canvas ships, the answer is the one the
- * drawing gives, not an estimate.
+ * wraps it: `white-space: pre-wrap; word-break: break-word`, with CJK, most
+ * emoji and a few other scripts breaking between characters. The same code the
+ * browser runs (`@jiscribe/canvas` layoutVisualLines), measured against the font
+ * files this package ships — so for a family the canvas ships, the answer is the
+ * one the drawing gives, not an estimate.
  *
  * Pass the width the text really wraps at, which for text inside a shape is
  * {@link import("./resolveContentBox").resolveContentBox}'s region rather than the shape's own.
