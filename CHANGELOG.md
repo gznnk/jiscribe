@@ -559,6 +559,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   handle sideways or re-anchoring a connector end dropped to the arrow or to
   another shape's cursor. The canvas now holds the pressed element's cursor
   until release; the rotation knob and a pan show `grabbing`.
+- **Operations on a very large document no longer fail with "Maximum call stack
+  size exceeded".** With well over a hundred thousand objects in the document,
+  in one group or in one call, operations such as adding objects, dissolving a
+  group, Bring to Front and Duplicate threw instead of doing their work, and a
+  file holding one shape with that many invalid entries, such as a polyline
+  whose vertices each carry an unknown value, failed to open with that error.
 - **A connector's arrowheads show the line's cursor.** They showed `grab` though
   the connector as a whole cannot be dragged; they now show `pointer` like the
   line. A polyline's arrowheads show what its line shows.

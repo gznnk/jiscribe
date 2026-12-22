@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { TextSlotMeasurement } from "@jiscribe/canvas";
+import type * as docToolsModule from "@jiscribe/doc-tools";
 import {
 	afterAll,
 	afterEach,
@@ -36,6 +37,10 @@ const mocked = vi.hoisted(() => ({
 	 * canvasStore). Empty leaves the read as it is
 	 */
 	diagnosedTextSuffix: "",
+	/** What diagnoseDoc returns in place of its own findings; undefined leaves them */
+	docFindings: undefined as docToolsModule.Diagnostic[] | undefined,
+	/** The same for diagnoseImageSources */
+	imageFindings: undefined as docToolsModule.Diagnostic[] | undefined,
 }));
 
 vi.mock("../canvasStore", async (importActual) => {
@@ -44,6 +49,18 @@ vi.mock("../canvasStore", async (importActual) => {
 		...actual,
 		readCanvasFileText: async (path: string) =>
 			(await actual.readCanvasFileText(path)) + mocked.diagnosedTextSuffix,
+		diagnoseImageSources: async (
+			...args: Parameters<typeof actual.diagnoseImageSources>
+		) => mocked.imageFindings ?? (await actual.diagnoseImageSources(...args)),
+	};
+});
+
+vi.mock("@jiscribe/doc-tools", async (importActual) => {
+	const actual = await importActual<typeof docToolsModule>();
+	return {
+		...actual,
+		diagnoseDoc: (...args: Parameters<typeof actual.diagnoseDoc>) =>
+			mocked.docFindings ?? actual.diagnoseDoc(...args),
 	};
 });
 
@@ -146,6 +163,35 @@ beforeAll(async () => {
 afterAll(async () => {
 	await client.close();
 	await workspace.remove();
+});
+
+describe("diagnose_canvas with more findings than a call can take as arguments", () => {
+	const findings: docToolsModule.Diagnostic[] = Array.from(
+		{ length: 200_000 },
+		() => ({
+			severity: "warning",
+			message: "made up",
+		}),
+	);
+
+	afterEach(() => {
+		mocked.docFindings = undefined;
+		mocked.imageFindings = undefined;
+	});
+
+	it.each(["docFindings", "imageFindings"] as const)(
+		"lists every one of the %s",
+		async (source) => {
+			mocked[source] = findings;
+			const path = await workspace.writeDoc(
+				"manyFindings.jis.json",
+				fittingDoc,
+			);
+			const result = await client.callTool("diagnose_canvas", { path });
+			expect(result.text).toMatch(/^valid: true\n200000 issue\(s\):\n/);
+			expect(result.text.split("\n")).toHaveLength(200_002);
+		},
+	);
 });
 
 describe("diagnose_canvas", () => {

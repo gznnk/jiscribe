@@ -16,8 +16,12 @@ import {
 	calcLabelTextLayoutMargin,
 	listConnectorsUnderLabelText,
 } from "@jiscribe/doc";
-import { isFrame } from "@jiscribe/geometry";
-import type { Frame, Point, Rect } from "@jiscribe/geometry";
+import {
+	convertRectToBoundingBox,
+	isFrame,
+	unionBoundingBoxes,
+} from "@jiscribe/geometry";
+import type { BoundingBox, Frame, Point, Rect } from "@jiscribe/geometry";
 import {
 	type LayoutDirection,
 	type LayoutEdgeAnchor,
@@ -164,6 +168,12 @@ const clearRoute = (connector: ConnectorState): ConnectorState => {
 	) as ConnectorState;
 };
 
+/** The box around every box given, which must be at least one. */
+const unionOf = (boxes: readonly { bounds: Rect }[]): BoundingBox =>
+	unionBoundingBoxes(
+		boxes.map(({ bounds }) => convertRectToBoundingBox(bounds)),
+	) as BoundingBox;
+
 /**
  * Arrange one graph and write the result into `objects`, in the same whole pixels
  * the doc layer's layout writes (packages/doc/src/ops/layout.ts), so a drawing
@@ -225,13 +235,12 @@ const layOutGraph = (
 		...laidOut.nodes,
 		...laidOut.containers.filter(({ id }) => containerShapeIds.has(id)),
 	];
+	// Neither list is empty: a graph to arrange has at least two nodes.
+	const srcBox = unionOf(boxes);
+	const laidOutBox = unionOf(laidOutBoxes);
 	const origin = {
-		x:
-			Math.min(...boxes.map(({ bounds }) => bounds.x)) -
-			Math.min(...laidOutBoxes.map(({ bounds }) => bounds.x)),
-		y:
-			Math.min(...boxes.map(({ bounds }) => bounds.y)) -
-			Math.min(...laidOutBoxes.map(({ bounds }) => bounds.y)),
+		x: srcBox.left - laidOutBox.left,
+		y: srcBox.top - laidOutBox.top,
 	};
 	const toCanvasPoint = ({ x, y }: Point): Point => ({
 		x: Math.round(origin.x + x),
@@ -489,10 +498,10 @@ export const applyLayoutResult = (
 			registries,
 		),
 	);
-	const writtenIds = laidOutGraphs.flatMap((laidOut) => laidOut.writtenIds);
-	writtenIds.push(
+	const writtenIds = [
+		...laidOutGraphs.flatMap((laidOut) => laidOut.writtenIds),
 		...redrawContainerConnectors(state, graphs, objects, takenEnds, registries),
-	);
+	];
 	const { rootIds, restackedParentIds } = restackUnderLabelTexts(
 		state.rootIds,
 		objects,
