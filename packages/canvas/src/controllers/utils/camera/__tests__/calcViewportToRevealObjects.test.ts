@@ -5,6 +5,7 @@ import type { Viewport } from "../../../../rendering/Viewport";
 import { canvasToState } from "../../../../states/canvas/CanvasMapper";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
+import { calcScrollBounds } from "../calcScrollBounds";
 import { calcViewportToRevealObjects } from "../calcViewportToRevealObjects";
 
 const registries = createTestRegistries();
@@ -48,7 +49,7 @@ describe("calcViewportToRevealObjects", () => {
 				["a", "b"],
 				objects,
 				registries,
-				null,
+				() => null,
 			),
 		).toBe(viewport);
 	});
@@ -60,7 +61,13 @@ describe("calcViewportToRevealObjects", () => {
 
 		// b's far corner (1010, 710) plus the margin lands on the visible far edges.
 		expect(
-			calcViewportToRevealObjects(zoomed, ["b"], objects, registries, null),
+			calcViewportToRevealObjects(
+				zoomed,
+				["b"],
+				objects,
+				registries,
+				() => null,
+			),
 		).toEqual({ ...zoomed, minX: 634, minY: 434 });
 	});
 
@@ -69,7 +76,13 @@ describe("calcViewportToRevealObjects", () => {
 		const unmeasured = { ...viewport, width: 0, height: 0 };
 
 		expect(
-			calcViewportToRevealObjects(unmeasured, ["a"], objects, registries, null),
+			calcViewportToRevealObjects(
+				unmeasured,
+				["a"],
+				objects,
+				registries,
+				() => null,
+			),
 		).toBe(unmeasured);
 	});
 
@@ -82,7 +95,7 @@ describe("calcViewportToRevealObjects", () => {
 				["missing"],
 				objects,
 				registries,
-				null,
+				() => null,
 			),
 		).toBe(viewport);
 	});
@@ -92,16 +105,17 @@ describe("calcViewportToRevealObjects", () => {
 		const objects = objectsOf(rect("a", 0, 0), rect("b", 2000, 0));
 
 		expect(
-			calcViewportToRevealObjects(viewport, ["b"], objects, registries, null)
-				.minX,
-		).toBe(1258);
-		expect(
 			calcViewportToRevealObjects(
 				viewport,
 				["b"],
 				objects,
 				registries,
-				flushWall,
+				() => null,
+			).minX,
+		).toBe(1258);
+		expect(
+			calcViewportToRevealObjects(viewport, ["b"], objects, registries, () =>
+				calcScrollBounds(flushWall, objects, registries),
 			).minX,
 		).toBe(1210);
 	});

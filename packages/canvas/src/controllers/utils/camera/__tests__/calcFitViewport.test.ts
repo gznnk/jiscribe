@@ -4,7 +4,7 @@ import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import { connectorLabelToState } from "../../../../states/objects/connector/ConnectorMapper";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { calcFitViewport } from "../calcFitViewport";
-import { ZOOM } from "../zoom";
+import { OUTSIDE_ZOOM_RANGE, ZOOM } from "../zoom";
 
 const registries = createTestRegistries();
 
@@ -45,7 +45,11 @@ const toRecord = (objects: ObjectState[]): Record<string, ObjectState> =>
 describe("calcFitViewport", () => {
 	it("returns null when there are no objects", () => {
 		expect(
-			calcFitViewport({}, { width: 800, height: 600 }, registries),
+			calcFitViewport(
+				{},
+				{ width: 800, height: 600, zoomRange: OUTSIDE_ZOOM_RANGE },
+				registries,
+			),
 		).toBeNull();
 	});
 
@@ -59,6 +63,7 @@ describe("calcFitViewport", () => {
 				width: 800,
 				height: 600,
 				padding: 50,
+				zoomRange: OUTSIDE_ZOOM_RANGE,
 			},
 			registries,
 		);
@@ -85,6 +90,7 @@ describe("calcFitViewport", () => {
 				width: 800,
 				height: 600,
 				padding: 0,
+				zoomRange: OUTSIDE_ZOOM_RANGE,
 			},
 			registries,
 		);
@@ -114,7 +120,7 @@ describe("calcFitViewport", () => {
 		expect(
 			calcFitViewport(
 				toRecord([group]),
-				{ width: 800, height: 600 },
+				{ width: 800, height: 600, zoomRange: OUTSIDE_ZOOM_RANGE },
 				registries,
 			),
 		).toBeNull();
@@ -141,6 +147,7 @@ describe("calcFitViewport", () => {
 				width: 800,
 				height: 600,
 				padding: 50,
+				zoomRange: OUTSIDE_ZOOM_RANGE,
 			},
 			registries,
 		);
@@ -150,6 +157,7 @@ describe("calcFitViewport", () => {
 				width: 800,
 				height: 600,
 				padding: 50,
+				zoomRange: OUTSIDE_ZOOM_RANGE,
 			},
 			registries,
 		);
@@ -172,6 +180,7 @@ describe("calcFitViewport", () => {
 				width: 800,
 				height: 600,
 				padding: 50,
+				zoomRange: OUTSIDE_ZOOM_RANGE,
 			},
 			registries,
 		);
@@ -200,6 +209,7 @@ describe("calcFitViewport", () => {
 				width: 800,
 				height: 600,
 				padding: 50,
+				zoomRange: OUTSIDE_ZOOM_RANGE,
 			},
 			registries,
 		);
@@ -217,6 +227,7 @@ describe("calcFitViewport", () => {
 				width: 800,
 				height: 600,
 				padding: 0,
+				zoomRange: OUTSIDE_ZOOM_RANGE,
 			},
 			registries,
 		);
@@ -235,6 +246,7 @@ describe("calcFitViewport", () => {
 				width: 800,
 				height: 600,
 				padding: 0,
+				zoomRange: OUTSIDE_ZOOM_RANGE,
 			},
 			registries,
 		);
@@ -247,7 +259,11 @@ describe("calcFitViewport", () => {
 		const objects = toRecord([polylineObj("p1", [{ x: 42, y: 42 }])]);
 
 		expect(
-			calcFitViewport(objects, { width: 800, height: 600 }, registries),
+			calcFitViewport(
+				objects,
+				{ width: 800, height: 600, zoomRange: OUTSIDE_ZOOM_RANGE },
+				registries,
+			),
 		).toBeNull();
 	});
 
@@ -266,6 +282,7 @@ describe("calcFitViewport", () => {
 				width: 800,
 				height: 600,
 				padding: 0,
+				zoomRange: OUTSIDE_ZOOM_RANGE,
 			},
 			registries,
 		);

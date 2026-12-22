@@ -2,7 +2,8 @@ import { PRECISION } from "@jiscribe/doc";
 import { roundToDecimal } from "@jiscribe/geometry";
 import type { BoundingBox } from "@jiscribe/geometry";
 
-import { ZOOM } from "./zoom";
+import type { ZoomRange } from "./zoom";
+import { clampZoom, roundZoom } from "./zoom";
 import type { Viewport } from "../../../rendering/Viewport";
 
 type FitOptions = {
@@ -12,6 +13,8 @@ type FitOptions = {
 	height: number;
 	/** Empty margin (screen px) kept around the content on every side. */
 	padding?: number;
+	/** What the fitted zoom is clamped to and rounded by; see readZoomRange. */
+	zoomRange: ZoomRange;
 };
 
 /**
@@ -27,7 +30,7 @@ type FitOptions = {
  */
 export const calcViewportForBounds = (
 	bounds: BoundingBox,
-	{ width, height, padding = 48 }: FitOptions,
+	{ width, height, padding = 48, zoomRange }: FitOptions,
 ): Viewport | null => {
 	const contentWidth = bounds.right - bounds.left;
 	const contentHeight = bounds.bottom - bounds.top;
@@ -46,15 +49,12 @@ export const calcViewportForBounds = (
 		return null;
 	}
 
-	const zoom = Math.max(
-		ZOOM.MIN,
-		Math.min(ZOOM.MAX, Math.min(...zoomCandidates)),
-	);
+	const zoom = clampZoom(Math.min(...zoomCandidates), zoomRange);
 
 	return {
 		width,
 		height,
-		zoom: roundToDecimal(zoom, ZOOM.PRECISION),
+		zoom: roundZoom(zoom, zoomRange),
 		minX: roundToDecimal(contentCx - width / (2 * zoom), PRECISION.COORDINATE),
 		minY: roundToDecimal(contentCy - height / (2 * zoom), PRECISION.COORDINATE),
 	};

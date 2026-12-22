@@ -885,8 +885,9 @@ export type CanvasControllerState = CanvasState & {
 		hostConfig: ScrollBoundsConfig | null;
 		/**
 		 * The rect the view is kept inside, measured from `measuredFrom` /
-		 * `measuredView`; null when nothing walls the view in — no wall was
-		 * declared, or the doc holds no content to bound it to.
+		 * `measuredView` / `measuredOuter`; null until a scroll has met a wall.
+		 * That there is none (none declared, or nothing in the doc to bound it to)
+		 * is not kept.
 		 */
 		rect: BoundingBox | null;
 		/**
@@ -898,12 +899,19 @@ export type CanvasControllerState = CanvasState & {
 		 */
 		measuredFrom: Record<string, ObjectState> | null;
 		/**
-		 * The `view` `rect` was measured under, the second half of the cache key:
+		 * The `view` `rect` was measured under, the second part of the cache key:
 		 * loading another document moves the wall even when its padding happens to
 		 * match, and `undefined` is a value here (a doc declaring no view) rather
 		 * than a "not measured" marker — `measuredFrom` carries that.
 		 */
 		measuredView: ViewDoc | undefined;
+		/**
+		 * The document around the canvas object the person was inside of when `rect`
+		 * was measured (`EnteredCanvas.outer`), the third part of the cache key: the
+		 * wall is that document's, and it can be replaced while the objects being
+		 * edited stay. Null when measured outside.
+		 */
+		measuredOuter: DocSnapshotSource | null;
 	};
 
 	/**

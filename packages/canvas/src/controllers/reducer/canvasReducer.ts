@@ -18,6 +18,7 @@ import { extendPastLastTextSlot } from "./utils/extendPastLastTextSlot";
 import { pruneMovePreview } from "./utils/pruneMovePreview";
 import { stayInsideAcrossSync } from "./utils/stayInsideAcrossSync";
 import type { CanvasState } from "../../states/canvas/CanvasState";
+import { isNestedCanvasState } from "../../states/objects/primitives/canvas/NestedCanvasState";
 import {
 	executeCommand,
 	handleCommand,
@@ -55,7 +56,7 @@ import {
 } from "../utils/applyDocumentProperty";
 import { calcViewportToRevealObjects } from "../utils/camera/calcViewportToRevealObjects";
 import { isSameCamera } from "../utils/camera/isSameCamera";
-import { resolveScrollWallPadding } from "../utils/camera/resolveScrollWallPadding";
+import { readScrollWall } from "../utils/camera/readScrollWall";
 import { replaceDocumentFields } from "../utils/documentFields";
 import { canEnterCanvas } from "../utils/enteredCanvas/canEnterCanvas";
 import { mapViewportOutOfFrame } from "../utils/enteredCanvas/mapViewportThroughFit";
@@ -654,6 +655,17 @@ const createDocumentActionReducer =
 				if (state.drag !== null) {
 					return state;
 				}
+				// A canvas holds no canvas. Refused here and not by the paste callback:
+				// that one waits for the OS clipboard, and the person may have gone
+				// inside in the meantime.
+				if (
+					state.enteredCanvas !== null &&
+					Object.values(action.data.objects).some(isNestedCanvasState)
+				) {
+					return state.contextMenuPosition === null
+						? state
+						: { ...state, contextMenuPosition: null };
+				}
 				const isChainedPaste = isLastDuplicateStillSelected(state);
 				const pastedResult = handlePaste(state, action.data, registries);
 				const settledState = settleTransition(pastedResult, state, registries);
@@ -668,10 +680,7 @@ const createDocumentActionReducer =
 					settledState.selection.objectIds,
 					settledState.objects,
 					registries,
-					resolveScrollWallPadding(
-						settledState.scrollLimit.hostConfig,
-						settledState.view,
-					),
+					() => readScrollWall(settledState, registries),
 				);
 				return recordHistoryIfNeeded(
 					revealedViewport === settledState.viewport

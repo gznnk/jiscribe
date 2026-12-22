@@ -1,4 +1,4 @@
-import type { ResolvedViewPadding } from "@jiscribe/doc";
+import type { BoundingBox } from "@jiscribe/geometry";
 
 import { calcViewportToRevealBox } from "./calcViewportToRevealBox";
 import type { Viewport } from "../../../rendering/Viewport";
@@ -15,12 +15,10 @@ import type { VisualExtentRegistries } from "../extent/VisualExtentRegistries";
  *   nothing needs to move, when no id has an extent, or while it is unmeasured
  *   (either side 0 or less)
  * @param ids - The objects to show; ids missing from `objects` are skipped
- * @param objects - The objects the ids are measured in, which are also those
- *   the scroll wall is measured over
+ * @param objects - The objects the ids are measured in
  * @param visualExtentRegistries - Measures each box as drawn (see
- *   calcObjectBoundingBox), the wall's content extent included
- * @param scrollWallPadding - The wall margin as resolveScrollWallPadding
- *   answers it, or null when panning is unrestricted
+ *   calcObjectBoundingBox)
+ * @param readWall - Answers the scroll wall (see calcViewportToRevealBox)
  * @returns The viewport to show; only `minX` / `minY` ever differ from
  *   `viewport`
  */
@@ -29,7 +27,7 @@ export const calcViewportToRevealObjects = (
 	ids: readonly string[],
 	objects: Record<string, ObjectState>,
 	visualExtentRegistries: VisualExtentRegistries,
-	scrollWallPadding: ResolvedViewPadding | null,
+	readWall: () => BoundingBox | null,
 ): Viewport => {
 	const objectsBox = calcObjectsBoundingBox(
 		ids,
@@ -39,11 +37,5 @@ export const calcViewportToRevealObjects = (
 	if (!objectsBox) {
 		return viewport;
 	}
-	return calcViewportToRevealBox(
-		viewport,
-		objectsBox,
-		objects,
-		visualExtentRegistries,
-		scrollWallPadding,
-	);
+	return calcViewportToRevealBox(viewport, objectsBox, readWall);
 };

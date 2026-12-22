@@ -1,4 +1,5 @@
 import { calcViewportForBounds } from "./calcViewportForBounds";
+import type { ZoomRange } from "./zoom";
 import type { Viewport } from "../../../rendering/Viewport";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { calcSelectionBounds } from "../extent/calcSelectionBounds";
@@ -11,6 +12,8 @@ type FitOptions = {
 	height: number;
 	/** Empty margin (screen px) kept around the selection on every side. */
 	padding?: number;
+	/** What the fitted zoom is held in; see calcViewportForBounds. */
+	zoomRange: ZoomRange;
 };
 
 /**
@@ -23,14 +26,14 @@ type FitOptions = {
  *
  * @param selectedIds - Ids to fit; a selected group contributes through its children
  * @param objects - Flat object map, used to resolve group children and geometry
- * @param options - Viewport size in screen px plus the margin kept around the selection
+ * @param options - Zoom range, viewport size in screen px and the margin kept around the selection
  * @param visualExtentRegistries - Per-canvas registries measuring what is drawn
  *   (see calcSelectionBounds), so nothing drawn outside the geometry is cropped
  */
 export const calcSelectionFitViewport = (
 	selectedIds: readonly string[],
 	objects: Record<string, ObjectState>,
-	{ width, height, padding = 48 }: FitOptions,
+	{ width, height, padding = 48, zoomRange }: FitOptions,
 	visualExtentRegistries: VisualExtentRegistries,
 ): Viewport | null => {
 	const bounds = calcSelectionBounds(
@@ -41,5 +44,5 @@ export const calcSelectionFitViewport = (
 	if (!bounds) {
 		return null;
 	}
-	return calcViewportForBounds(bounds, { width, height, padding });
+	return calcViewportForBounds(bounds, { width, height, padding, zoomRange });
 };

@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { createVisualExtentRegistries } from "../../__tests__/support/visualExtentRegistries";
+import type { EnteredCanvas } from "../../CanvasTypes";
 import type { CanvasAction } from "../../reducer/CanvasActions";
 import { useInitialViewOpen } from "../useInitialViewOpen";
 
@@ -69,13 +70,16 @@ const mountWithContainerSize = (
 		view,
 		reportedSize,
 		mappedObjects,
+		enteredCanvas,
 	}: {
 		view: ViewDoc | undefined;
 		reportedSize: Dimensions;
 		mappedObjects: Record<string, ObjectState>;
+		enteredCanvas: EnteredCanvas | null;
 	}) => {
 		useInitialViewOpen({
 			view,
+			enteredCanvas,
 			containerRef,
 			viewportSize: reportedSize,
 			objects: mappedObjects,
@@ -88,6 +92,7 @@ const mountWithContainerSize = (
 	let currentView = initialView;
 	let currentSize = size;
 	let currentObjects = objects;
+	let currentEnteredCanvas: EnteredCanvas | null = null;
 	const host = document.createElement("div");
 	const root = createRoot(host);
 	roots.push(root);
@@ -98,6 +103,7 @@ const mountWithContainerSize = (
 					view={currentView}
 					reportedSize={currentSize}
 					mappedObjects={currentObjects}
+					enteredCanvas={currentEnteredCanvas}
 				/>,
 			);
 		});
@@ -119,6 +125,20 @@ const mountWithContainerSize = (
 		loadDocument: (nextView: ViewDoc | undefined) => {
 			currentView = nextView;
 			currentObjects = { r1: rectAt(0, 0, 800, 400) };
+			rerender();
+		},
+		/** Re-renders inside a canvas object whose document declares `nestedView`. */
+		enter: (nestedView: ViewDoc | undefined) => {
+			currentEnteredCanvas = {} as EnteredCanvas;
+			currentView = nestedView;
+			currentObjects = { r1: rectAt(0, 0, 80, 40) };
+			rerender();
+		},
+		/** Re-renders back outside, on the document mounted with. */
+		leave: () => {
+			currentEnteredCanvas = null;
+			currentView = initialView;
+			currentObjects = { ...objects };
 			rerender();
 		},
 		/**
@@ -297,6 +317,34 @@ describe("useInitialViewOpen", () => {
 		expect(dispatch).toHaveBeenCalledTimes(1);
 	});
 
+	it("frames nothing inside a canvas object, nor on coming back out", () => {
+		const { dispatch, enter, leave, remeasure } = mountWithContainerSize(
+			{ open: "fit-all" },
+			{ width: 1000, height: 500 },
+		);
+		expect(dispatch).toHaveBeenCalledTimes(1);
+
+		enter({ open: "fit-width" });
+		remeasure({ width: 600, height: 300 });
+		leave();
+
+		expect(dispatch).toHaveBeenCalledTimes(1);
+	});
+
+	it("does not take a nested declaration for an outer one that reads the same", () => {
+		const { dispatch, enter, leave, loadDocument } = mountWithContainerSize(
+			undefined,
+			{ width: 1000, height: 500 },
+		);
+		enter({ open: "fit-all" });
+		leave();
+		expect(dispatch).not.toHaveBeenCalled();
+
+		loadDocument({ open: "fit-all" });
+
+		expect(dispatch).toHaveBeenCalledTimes(1);
+	});
+
 	it("leaves the camera alone when there is no content to fit", () => {
 		const dispatch = vi.fn<(action: CanvasAction) => void>();
 		const container = document.createElement("div");
@@ -307,6 +355,7 @@ describe("useInitialViewOpen", () => {
 		const Probe = () => {
 			useInitialViewOpen({
 				view: { open: "fit-all" },
+				enteredCanvas: null,
 				containerRef,
 				viewportSize: { width: 1000, height: 500 },
 				objects: {},

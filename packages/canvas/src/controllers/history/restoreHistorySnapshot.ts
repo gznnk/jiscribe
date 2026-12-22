@@ -4,7 +4,7 @@ import type { CanvasControllerState, HistoryState } from "../CanvasTypes";
 import type { ICanvasRegistries } from "../registries/ICanvasRegistries";
 import { createMultiSelectGroup } from "../selection/readers/createMultiSelectGroup";
 import { selectRequestedIds } from "../selection/writers/selectRequestedIds";
-import { resolveScrollWallPadding } from "../utils/camera/resolveScrollWallPadding";
+import { readScrollWall } from "../utils/camera/readScrollWall";
 import { pickDocumentFields } from "../utils/documentFields";
 import { mapViewportOutOfFrame } from "../utils/enteredCanvas/mapViewportThroughFit";
 import { replaceEnteredCanvasOuter } from "../utils/enteredCanvas/replaceEnteredCanvasOuter";
@@ -118,6 +118,13 @@ export const restoreHistorySnapshot = (
 	const leftViewport = isPutOutside
 		? mapViewportOutOfFrame(state.viewport, enteredCanvas.fit)
 		: state.viewport;
+	const restoredEnteredCanvas =
+		enteredCanvas === null || restoredEntry.outer === null
+			? null
+			: replaceEnteredCanvasOuter(
+					enteredCanvas,
+					remeasureDocSourceIfStale(restoredEntry.outer, registries),
+				);
 
 	return {
 		...pickDocumentFields(restoredSource),
@@ -130,13 +137,7 @@ export const restoreHistorySnapshot = (
 			registries,
 			state.multiSelectGroup,
 		),
-		enteredCanvas:
-			enteredCanvas === null || restoredEntry.outer === null
-				? null
-				: replaceEnteredCanvasOuter(
-						enteredCanvas,
-						remeasureDocSourceIfStale(restoredEntry.outer, registries),
-					),
+		enteredCanvas: restoredEnteredCanvas,
 		viewport: calcViewportToRevealHistoryChange(
 			leftViewport,
 			leftEntry.working.source.objects,
@@ -144,14 +145,20 @@ export const restoreHistorySnapshot = (
 			restoredEntry.working.source.objects,
 			restoredSource.objects,
 			registries,
-			resolveScrollWallPadding(
-				state.scrollLimit.hostConfig,
-				restoredSource.view,
-			),
+			() =>
+				readScrollWall(
+					{
+						scrollLimit: state.scrollLimit,
+						objects: restoredSource.objects,
+						view: restoredSource.view,
+						enteredCanvas: restoredEnteredCanvas,
+					},
+					registries,
+				),
 		),
 		// Only the host's half of the wall is carried over; the rest of the entry is
-		// the measurement cache, and limitViewScroll notices the swapped objects and
-		// `view` and re-measures on the next view scroll.
+		// the measurement cache, and limitViewScroll notices the swapped documents
+		// and re-measures on the next view scroll.
 		scrollLimit: state.scrollLimit,
 		// Not a new commit: this is a restoration, and nothing else on the way
 		// advances the version either (the gesture close-out never does), so a

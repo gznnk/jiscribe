@@ -7,6 +7,10 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CanvasControllerState } from "../../CanvasTypes";
+import {
+	dropDocCache,
+	resolveDocSnapshot,
+} from "../../history/resolveDocSnapshot";
 import { applyActions } from "../../reducer/__tests__/support/dispatch";
 import {
 	LEAVE,
@@ -20,6 +24,7 @@ import {
 	insideFrame,
 	nestedDocOf,
 	nudge,
+	outerDoc,
 	savedDoc,
 	toScreen,
 } from "../../reducer/__tests__/support/nestedCanvas";
@@ -340,6 +345,60 @@ describe("useSyncExternalDoc", () => {
 			const state = editedInside();
 			const echoed = JSON.parse(JSON.stringify(savedDoc(state))) as CanvasDoc;
 			expect(sync(state, echoed).actions).toEqual([]);
+		});
+
+		it.each([
+			["the committed doc itself", (file: CanvasDoc) => file],
+			[
+				"a copy of the committed doc",
+				(file: CanvasDoc) => JSON.parse(JSON.stringify(file)) as CanvasDoc,
+			],
+			[
+				"a change elsewhere in the file",
+				(file: CanvasDoc) => withObject(file, "outer-1", { x: 30 }),
+			],
+		])(
+			"leaves nothing behind on the entry committed inside when handed %s",
+			(_, answer) => {
+				const state = editedInside();
+				const { present } = state.history;
+				const file = savedDoc(state);
+				// Mounted on the file as it was before the edit: the host passes the
+				// committed one as a new `doc`.
+				const { dispatch, syncFromHost } = mountWithDoc(
+					outerDoc(),
+					"file-a",
+					state,
+				);
+
+				syncFromHost(answer(file), "file-a");
+				dispatch.mock.calls.map(([action]) => action).reduce(reducer, state);
+
+				// Built anew: a nested document kept anywhere would come back as it was.
+				const past = dropDocCache(present);
+				const nestedDoc = nestedDocOf(
+					resolveDocSnapshot(past, registries.objectMapper),
+				);
+				expect(nestedDoc).toEqual(nestedDocOf(file));
+				expect(nestedDoc).not.toBe(nestedDocOf(file));
+			},
+		);
+
+		it("compares nothing when handed the committed doc itself", () => {
+			const state = editedInside();
+			const file = savedDoc(state);
+			const { dispatch, syncFromHost } = mountWithDoc(
+				outerDoc(),
+				"file-a",
+				state,
+			);
+			const toDoc = vi.spyOn(registries.objectMapper, "toDoc");
+
+			syncFromHost(file, "file-a");
+
+			expect(dispatch).not.toHaveBeenCalled();
+			expect(toDoc).not.toHaveBeenCalled();
+			toDoc.mockRestore();
 		});
 
 		it("takes in a change to the nested document, keeping the objects it leaves alone", () => {

@@ -1,7 +1,8 @@
 import { PRECISION } from "@jiscribe/doc";
 import { roundToDecimal } from "@jiscribe/geometry";
 
-import { ZOOM, stepZoomIn } from "../../utils/camera/zoom";
+import { readZoomRange } from "../../utils/camera/readZoomRange";
+import { stepZoomIn } from "../../utils/camera/zoom";
 import type { ExecutableCommand } from "../CommandTypes";
 
 export const ZoomInCommand: ExecutableCommand = {
@@ -26,11 +27,11 @@ export const ZoomInCommand: ExecutableCommand = {
 		],
 	},
 
-	canExecute: (state) => state.viewport.zoom < ZOOM.MAX,
+	canExecute: (state) => state.viewport.zoom < readZoomRange(state).max,
 
 	execute: (state) => {
 		const { viewport } = state;
-		const newZoom = stepZoomIn(viewport.zoom);
+		const newZoom = stepZoomIn(viewport.zoom, readZoomRange(state));
 
 		const centerX = viewport.minX + viewport.width / (2 * viewport.zoom);
 		const centerY = viewport.minY + viewport.height / (2 * viewport.zoom);
@@ -41,7 +42,7 @@ export const ZoomInCommand: ExecutableCommand = {
 			...state,
 			viewport: {
 				...viewport,
-				zoom: roundToDecimal(newZoom, ZOOM.PRECISION),
+				zoom: newZoom,
 				minX: roundToDecimal(newMinX, PRECISION.COORDINATE),
 				minY: roundToDecimal(newMinY, PRECISION.COORDINATE),
 			},

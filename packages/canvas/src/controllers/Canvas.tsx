@@ -620,6 +620,7 @@ const CanvasComponent = ({
 	// it outranks whatever the document would have asked for.
 	useInitialViewOpen({
 		view: initialConfig?.viewport === undefined ? state.view : undefined,
+		enteredCanvas: state.enteredCanvas,
 		containerRef: canvasRef,
 		viewportSize: state.viewport,
 		objects: state.objects,

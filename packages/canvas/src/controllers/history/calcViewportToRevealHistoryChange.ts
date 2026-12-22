@@ -1,5 +1,5 @@
-import type { ResolvedViewPadding } from "@jiscribe/doc";
 import { unionBoundingBoxes } from "@jiscribe/geometry";
+import type { BoundingBox } from "@jiscribe/geometry";
 
 import type { Viewport } from "../../rendering/Viewport";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
@@ -71,11 +71,10 @@ const diffEntryObjects = (
  *   re-measured since
  * @param visualExtentRegistries - Measures each box as drawn: what a shape draws
  *   outside its geometry, a connector's route as rendered (see
- *   calcObjectBoundingBox), the wall's content extent included
- * @param scrollWallPadding - The restored document's wall margin as
- *   resolveScrollWallPadding answers it, or null when panning is unrestricted.
- *   The wall is measured from `restoredObjects`, not taken from the state's
- *   cached measurement, which still describes the entry being left
+ *   calcObjectBoundingBox)
+ * @param readWall - Answers the restored document's scroll wall (see
+ *   calcViewportToRevealBox): measured, not the state's cached rect, which still
+ *   describes the entry being left
  * @returns The viewport to show; only `minX` / `minY` ever differ from
  *   `viewport`
  */
@@ -86,7 +85,7 @@ export const calcViewportToRevealHistoryChange = (
 	restoredEntryObjects: Record<string, ObjectState>,
 	restoredObjects: Record<string, ObjectState>,
 	visualExtentRegistries: VisualExtentRegistries,
-	scrollWallPadding: ResolvedViewPadding | null,
+	readWall: () => BoundingBox | null,
 ): Viewport => {
 	if (leftEntryObjects === restoredEntryObjects) {
 		return viewport;
@@ -108,11 +107,5 @@ export const calcViewportToRevealHistoryChange = (
 		return viewport;
 	}
 
-	return calcViewportToRevealBox(
-		viewport,
-		changedBox,
-		restoredObjects,
-		visualExtentRegistries,
-		scrollWallPadding,
-	);
+	return calcViewportToRevealBox(viewport, changedBox, readWall);
 };

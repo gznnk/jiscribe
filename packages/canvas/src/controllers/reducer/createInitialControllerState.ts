@@ -87,6 +87,7 @@ export const createInitialControllerState = (
 			rect: null,
 			measuredFrom: null,
 			measuredView: undefined,
+			measuredOuter: null,
 		},
 		...resetUiState(),
 		enteredCanvas: null,

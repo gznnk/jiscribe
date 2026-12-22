@@ -6,7 +6,7 @@ import { createTestRegistries } from "../../../registries/createCanvasRegistries
 import { calcSelectionBounds } from "../../extent/calcSelectionBounds";
 import { calcSelectionFitViewport } from "../calcSelectionFitViewport";
 import { calcViewportForBounds } from "../calcViewportForBounds";
-import { ZOOM } from "../zoom";
+import { OUTSIDE_ZOOM_RANGE, ZOOM } from "../zoom";
 
 const registries = createTestRegistries();
 
@@ -48,14 +48,14 @@ const toRecord = (objects: ObjectState[]): Record<string, ObjectState> =>
 	Object.fromEntries(objects.map((obj) => [obj.id, obj]));
 
 /** Viewport of 296x296 with the default padding leaves 200x200 available. */
-const viewportSize = { width: 296, height: 296 };
+const fitOptions = { width: 296, height: 296, zoomRange: OUTSIDE_ZOOM_RANGE };
 
 describe("calcSelectionFitViewport", () => {
 	it("centers the selection at the zoom that fits it", () => {
 		// Selection 100x100 centered at (100, 100); 200x200 available -> zoom 2.
 		const objects = toRecord([rect("a", 100, 100, 100, 100)]);
 		expect(
-			calcSelectionFitViewport(["a"], objects, viewportSize, registries),
+			calcSelectionFitViewport(["a"], objects, fitOptions, registries),
 		).toEqual({
 			width: 296,
 			height: 296,
@@ -72,9 +72,9 @@ describe("calcSelectionFitViewport", () => {
 			group("g", ["a", "b"]),
 		]);
 		expect(
-			calcSelectionFitViewport(["g"], objects, viewportSize, registries),
+			calcSelectionFitViewport(["g"], objects, fitOptions, registries),
 		).toEqual(
-			calcSelectionFitViewport(["a", "b"], objects, viewportSize, registries),
+			calcSelectionFitViewport(["a", "b"], objects, fitOptions, registries),
 		);
 	});
 
@@ -86,13 +86,13 @@ describe("calcSelectionFitViewport", () => {
 		const selectionZoom = calcSelectionFitViewport(
 			["a"],
 			objects,
-			viewportSize,
+			fitOptions,
 			registries,
 		)?.zoom;
 		const wholeZoom = calcSelectionFitViewport(
 			["a", "far"],
 			objects,
-			viewportSize,
+			fitOptions,
 			registries,
 		)?.zoom;
 		expect(selectionZoom).toBeGreaterThan(wholeZoom!);
@@ -101,16 +101,16 @@ describe("calcSelectionFitViewport", () => {
 	it("returns null when there is no extent to fit", () => {
 		const objects = toRecord([rect("a", 0, 0, 20, 20)]);
 		expect(
-			calcSelectionFitViewport([], objects, viewportSize, registries),
+			calcSelectionFitViewport([], objects, fitOptions, registries),
 		).toBeNull();
 		expect(
-			calcSelectionFitViewport(["missing"], objects, viewportSize, registries),
+			calcSelectionFitViewport(["missing"], objects, fitOptions, registries),
 		).toBeNull();
 		expect(
 			calcSelectionFitViewport(
 				["a"],
 				toRecord([rect("a", 10, 10, 0, 0)]),
-				viewportSize,
+				fitOptions,
 				registries,
 			),
 		).toBeNull();
@@ -119,13 +119,13 @@ describe("calcSelectionFitViewport", () => {
 	it("defaults the padding to 48 screen px", () => {
 		const objects = toRecord([rect("a", 100, 100, 100, 100)]);
 		expect(
-			calcSelectionFitViewport(["a"], objects, viewportSize, registries),
+			calcSelectionFitViewport(["a"], objects, fitOptions, registries),
 		).toEqual(
 			calcSelectionFitViewport(
 				["a"],
 				objects,
 				{
-					...viewportSize,
+					...fitOptions,
 					padding: 48,
 				},
 				registries,
@@ -139,7 +139,7 @@ describe("calcSelectionFitViewport", () => {
 			["a"],
 			objects,
 			{
-				...viewportSize,
+				...fitOptions,
 				padding: 48,
 			},
 			registries,
@@ -148,7 +148,7 @@ describe("calcSelectionFitViewport", () => {
 			["a"],
 			objects,
 			{
-				...viewportSize,
+				...fitOptions,
 				padding: 0,
 			},
 			registries,
@@ -162,7 +162,7 @@ describe("calcSelectionFitViewport", () => {
 			calcSelectionFitViewport(
 				["a"],
 				objects,
-				{ width: 1000, height: 1000 },
+				{ width: 1000, height: 1000, zoomRange: OUTSIDE_ZOOM_RANGE },
 				registries,
 			)?.zoom,
 		).toBe(ZOOM.MAX);
@@ -176,8 +176,8 @@ describe("calcSelectionFitViewport", () => {
 		]);
 		const bounds = calcSelectionBounds(["a", "b"], objects, registries);
 		expect(
-			calcSelectionFitViewport(["a", "b"], objects, viewportSize, registries),
-		).toEqual(calcViewportForBounds(bounds!, { ...viewportSize, padding: 48 }));
+			calcSelectionFitViewport(["a", "b"], objects, fitOptions, registries),
+		).toEqual(calcViewportForBounds(bounds!, { ...fitOptions, padding: 48 }));
 	});
 
 	it("keeps what a type draws outside its box inside the fit", () => {
@@ -194,12 +194,12 @@ describe("calcSelectionFitViewport", () => {
 		const withStrip = calcSelectionFitViewport(
 			["a"],
 			objects,
-			viewportSize,
+			fitOptions,
 			stripBelowBox,
 		);
 		// The taller extent has to fit in the same viewport, so the zoom drops.
 		expect(withStrip!.zoom).toBeLessThan(
-			calcSelectionFitViewport(["a"], objects, viewportSize, registries)!.zoom,
+			calcSelectionFitViewport(["a"], objects, fitOptions, registries)!.zoom,
 		);
 	});
 });

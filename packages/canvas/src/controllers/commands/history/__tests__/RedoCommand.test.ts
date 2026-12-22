@@ -45,6 +45,7 @@ const makeState = (params: {
 			rect: null,
 			measuredFrom: null,
 			measuredView: undefined,
+			measuredOuter: null,
 		},
 		enteredCanvas: null,
 		drag: params.drag ?? null,

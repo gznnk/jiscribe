@@ -10,7 +10,8 @@ import { selectContextMenuTarget } from "./utils/selectContextMenuTarget";
 import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
 import { getSelectedConnectorId } from "../../../selection/readers/getSelectedConnectorId";
 import { commitTextEditIfNeeded } from "../../../textEdit/commitTextEditIfNeeded";
-import { ZOOM } from "../../../utils/camera/zoom";
+import { readZoomRange } from "../../../utils/camera/readZoomRange";
+import { clampZoom, roundZoom } from "../../../utils/camera/zoom";
 import { commitEdit } from "../../../utils/commitEdit";
 import {
 	closeStencilPopups,
@@ -65,9 +66,10 @@ export const CanvasEventHandler: GestureHandler = {
 		// Zoom handling
 		// Handled before the text edit commit below, so zooming does not interrupt an active edit.
 		if (event.type === "zoom" && event.zoomScale != null) {
-			const newZoom = Math.max(
-				ZOOM.MIN,
-				Math.min(ZOOM.MAX, state.viewport.zoom * event.zoomScale),
+			const zoomRange = readZoomRange(state);
+			const newZoom = clampZoom(
+				state.viewport.zoom * event.zoomScale,
+				zoomRange,
 			);
 			const { minX, minY, width, height, zoom } = state.viewport;
 			const currentViewBoxWidth = width / zoom;
@@ -86,7 +88,7 @@ export const CanvasEventHandler: GestureHandler = {
 				pathPreview: null,
 				viewport: {
 					...state.viewport,
-					zoom: roundToDecimal(newZoom, ZOOM.PRECISION),
+					zoom: roundZoom(newZoom, zoomRange),
 					minX: roundToDecimal(newMinX, PRECISION.COORDINATE),
 					minY: roundToDecimal(newMinY, PRECISION.COORDINATE),
 				},

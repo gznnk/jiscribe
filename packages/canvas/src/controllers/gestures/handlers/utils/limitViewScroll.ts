@@ -1,9 +1,8 @@
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { CanvasRegistries } from "../../../registries/CanvasRegistries";
-import { calcScrollBounds } from "../../../utils/camera/calcScrollBounds";
 import { clampScrolledCamera } from "../../../utils/camera/clampScrolledCamera";
 import { isSameCamera } from "../../../utils/camera/isSameCamera";
-import { resolveScrollWallPadding } from "../../../utils/camera/resolveScrollWallPadding";
+import { readScrollWall } from "../../../utils/camera/readScrollWall";
 import { isPanKeyPan } from "../../../utils/uiState/panKeyState";
 import { isPreviewPanTarget } from "../../../utils/uiState/previewState";
 import type { Gesture } from "../../recognizer/GestureRecognizerTypes";
@@ -53,14 +52,13 @@ const isViewScroll = (
  * the limit applies to and it actually moved the view.
  *
  * The last step of handleGesture, so every gesture that moves the camera passes
- * through one limit rather than each handler carrying its own. Both halves of the
- * wall are settled here rather than at mount: which wall applies is re-resolved
- * per scroll (the host's setting is fixed, but the document's declaration travels
- * with whatever document is loaded), and the rect is re-measured when the objects
- * or the `view` have changed since it was last measured — lazily, because a drag
- * rewrites `objects` every frame while no view scroll can be in progress, and
- * measuring walks every object. Resolving is reads only, so the unwalled canvas
- * leaves without measuring anything.
+ * through one limit rather than each handler carrying its own. The wall is read
+ * here rather than at mount (readScrollWall): the host's setting is fixed, but the
+ * document's declaration travels with whatever document is loaded. A wall found is
+ * kept, and read again when the objects, the `view` or the outer document around
+ * them have changed since — lazily, because a drag rewrites `objects` every frame
+ * while no view scroll can be in progress, and measuring walks every object. An
+ * unwalled canvas keeps nothing: reading that there is no wall measures nothing.
  *
  * @param nextState - State as the gesture's handlers left it
  * @param previousState - State before the gesture: tells whether the camera
@@ -84,24 +82,22 @@ export const limitViewScroll = (
 		return nextState;
 	}
 
-	const wallPadding = resolveScrollWallPadding(
-		scrollLimit.hostConfig,
-		nextState.view,
-	);
-	if (wallPadding === null) {
-		return nextState;
-	}
-
+	const outer = nextState.enteredCanvas?.outer ?? null;
 	const measured =
 		scrollLimit.measuredFrom === nextState.objects &&
-		scrollLimit.measuredView === nextState.view
+		scrollLimit.measuredView === nextState.view &&
+		scrollLimit.measuredOuter === outer
 			? scrollLimit
 			: {
 					hostConfig: scrollLimit.hostConfig,
-					rect: calcScrollBounds(wallPadding, nextState.objects, registries),
+					rect: readScrollWall(nextState, registries),
 					measuredFrom: nextState.objects,
 					measuredView: nextState.view,
+					measuredOuter: outer,
 				};
+	if (measured.rect === null) {
+		return nextState;
+	}
 
 	const camera = clampScrolledCamera(
 		nextState.viewport,

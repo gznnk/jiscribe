@@ -17,7 +17,7 @@ import type { ICanvasRegistries } from "../registries/ICanvasRegistries";
  * from outside twice gives one frame, so it does not read as changed. A frame
  * holds the entry's whole nested document for as long as the entry is on a
  * stack, so only projectSnapshotOutside, whose callers compare or install the
- * frame, stores one; a save does not (composeWholeFileSource).
+ * frame, stores one; a save and an external sync do not (composeWholeFileSource).
  */
 const projectedFrames = new WeakMap<DocSnapshotSource, NestedCanvasState>();
 
@@ -43,10 +43,11 @@ const replaceFrame = (
 
 /**
  * A history entry's whole file as state, for converting it to a Doc once
- * (resolveDocSnapshot, which memoizes the Doc itself). Holds on to nothing, so
- * the nested document goes with the Doc built from it. A caller that compares
- * the frame object by reference, or installs it, wants
- * {@link projectSnapshotOutside}.
+ * (resolveDocSnapshot, which memoizes the Doc itself) or comparing an incoming
+ * file with it (an external sync). Holds on to nothing: the frame object of a
+ * scoped entry is a new one on every read until the entry has been read through
+ * {@link projectSnapshotOutside}, which a caller installing that object, or
+ * needing the same one twice, wants instead.
  *
  * @param entry - Any entry, on any of the stacks
  * @param mapper - The canvas's object mapper registry, which converts the

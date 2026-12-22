@@ -4,9 +4,10 @@ import type { Dimensions } from "@jiscribe/geometry";
 import { type Dispatch, type RefObject, useLayoutEffect, useRef } from "react";
 
 import type { ObjectState } from "../../states/objects/base/ObjectState";
+import type { EnteredCanvas } from "../CanvasTypes";
 import type { CanvasAction } from "../reducer/CanvasActions";
 import { calcInitialCameraFromView } from "../utils/camera/calcInitialCameraFromView";
-import { ZOOM } from "../utils/camera/zoom";
+import { OUTSIDE_ZOOM_RANGE } from "../utils/camera/zoom";
 import { calcContentBounds } from "../utils/extent/calcContentBounds";
 import type { VisualExtentRegistries } from "../utils/extent/VisualExtentRegistries";
 
@@ -17,6 +18,11 @@ type InitialViewOpenOptions = {
 	 * caller withholds the declaration rather than this hook re-deciding.
 	 */
 	view: ViewDoc | undefined;
+	/**
+	 * The canvas object the person is inside of, null outside. While it is set,
+	 * `view` and `objects` are the nested document's and nothing is framed.
+	 */
+	enteredCanvas: EnteredCanvas | null;
 	/** The canvas area whose measured box the fit is computed against. */
 	containerRef: RefObject<HTMLDivElement | null>;
 	/**
@@ -80,11 +86,16 @@ const stringifyFramingIntent = (view: ViewDoc, open: ViewOpenMode): string => {
  * either the document's or the default — never a fit against a size that was not
  * real.
  *
+ * Nor is anything applied or marked done inside a canvas object: the camera there
+ * is the one the person came in with, and a declaration of the nested document
+ * must not count as answered for an outer one that reads the same.
+ *
  * @param options - The declaration to honor, what to measure, and what to fit;
  *   see {@link InitialViewOpenOptions}
  */
 export const useInitialViewOpen = ({
 	view,
+	enteredCanvas,
 	containerRef,
 	viewportSize,
 	objects,
@@ -97,6 +108,9 @@ export const useInitialViewOpen = ({
 	const answeredFramingsRef = useRef<Set<string>>(new Set());
 
 	useLayoutEffect(() => {
+		if (enteredCanvas !== null) {
+			return;
+		}
 		const open = view?.open;
 		if (view === undefined || open === undefined) {
 			return;
@@ -129,7 +143,7 @@ export const useInitialViewOpen = ({
 			view.padding,
 			open,
 			{ width, height },
-			{ min: ZOOM.MIN, max: ZOOM.MAX },
+			OUTSIDE_ZOOM_RANGE,
 		);
 		if (!camera) {
 			return;
@@ -141,6 +155,7 @@ export const useInitialViewOpen = ({
 		// viewportSize is a re-run trigger, not an input; see its option doc.
 	}, [
 		view,
+		enteredCanvas,
 		containerRef,
 		viewportSize,
 		objects,

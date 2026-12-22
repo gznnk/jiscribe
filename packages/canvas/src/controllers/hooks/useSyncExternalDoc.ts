@@ -8,7 +8,7 @@ import {
 	canvasToStateReusing,
 } from "../../states/canvas/CanvasMapper";
 import type { CanvasControllerState } from "../CanvasTypes";
-import { projectSnapshotOutside } from "../history/projectSnapshotToScope";
+import { composeWholeFileSource } from "../history/projectSnapshotToScope";
 import { resolveDocSnapshot } from "../history/resolveDocSnapshot";
 import type { CanvasAction } from "../reducer/CanvasActions";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
@@ -101,22 +101,30 @@ export const useSyncExternalDoc = ({
 		if (selfSaveNonceTracker.consumeIfSelfSave(syncNonce)) {
 			return;
 		}
+		const { history, enteredCanvas, objects } = stateRef.current;
+		const { present } = history;
+		// The committed doc handed straight back, which a host may do on every
+		// commit without returning the nonce.
+		const presentDoc = resolveDocSnapshot(present, objectMapper);
+		if (canvasDoc === presentDoc) {
+			return;
+		}
 		// One pass both compares the doc with the one on screen and builds its
 		// state, keeping every object the change leaves alone (canvasToStateReusing).
 		// Always the outer document: inside a canvas the reducer reads the nested
-		// one out of it.
-		const { history, enteredCanvas, objects } = stateRef.current;
-		const committed = projectSnapshotOutside(history.present, objectMapper);
+		// one out of it. The committed side is only compared with, so it is read
+		// without holding on to anything.
 		const { state: newState, isSameAsReference } = canvasToStateReusing(
 			canvasDoc,
 			objectMapper,
 			objectContentResizer,
 			{
-				referenceDoc: resolveDocSnapshot(history.present, objectMapper),
-				committedObjects: committed.source.objects,
+				referenceDoc: presentDoc,
+				committedObjects: composeWholeFileSource(present, objectMapper).objects,
 				liveObjects: enteredCanvas?.outer.objects ?? objects,
 				remeasure:
-					committed.textMeasurementGeneration !==
+					(present.scope?.outerTextMeasurementGeneration ??
+						present.textMeasurementGeneration) !==
 					readTextMeasurementGeneration(),
 			},
 		);

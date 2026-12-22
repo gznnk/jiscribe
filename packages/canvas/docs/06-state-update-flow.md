@@ -103,6 +103,14 @@ the request out and clears it, and nothing settles the result.
   (`mapViewportIntoFrame` / `mapViewportOutOfFrame`), captured on entering and kept whatever
   is edited inside. It is taken again only when the frame's rect changes in the outer
   document under the person (`replaceEnteredCanvasOuter`).
+- **Zoom factors are the nested document's.** Its own size is 100%, and the view goes out as
+  far as the outer document could be seen at its minimum (`readZoomRange`). Rounding is
+  relative to the fit's scale, so a step still changes something in a frame drawn very small.
+- **The outer document walls the view in.** Whether scrolling is limited, and how far out,
+  is read from its `view` and content, mapped inside, with the nested content added
+  (`readScrollWall`). The nested document's own `view` decides neither that nor the starting
+  camera: `view.open` is not applied inside (`useInitialViewOpen`).
+- **No canvas is pasted into a canvas.** `PASTE` refuses a payload holding one while inside.
 - **Some swaps discard instead.** Loading another document, and a sync or a history restore
   whose document lacks the canvas object, put the person outside without committing anything.
 - **An image export embeds the whole file** also while inside, read as a save reads it.
@@ -157,9 +165,9 @@ object maps by reference too, so boxes a re-measure renewed since do not read as
   read (the save, the external-sync comparison) and memoizes it on the entry. An entry leaving
   `present` is replaced by a copy without it (`dropDocCache`), never written to, so past and
   future hold state only. The one exception is an entry committed inside a canvas object and
-  read from outside since (leaving, a restore, an external sync): the frame object standing for
+  read from outside since (leaving, a restore): the frame object standing for
   it is kept with it, nested document included, so that it reads as the same object every time.
-  A save leaves nothing behind.
+  A save and an external sync leave nothing behind.
 - **An entry the host's doc created keeps that doc.** The initial entry and those
   `SYNC_EXTERNAL` / `LOAD_DOCUMENT` create hold the host's doc verbatim (`openedDoc`) for
   their whole life, so undoing back to one saves the host's own bytes, and an echo of them

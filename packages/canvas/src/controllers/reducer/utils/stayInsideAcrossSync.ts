@@ -6,7 +6,7 @@ import type { NestedCanvasState } from "../../../states/objects/primitives/canva
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { holdNestedDocState } from "../../history/nestedDocStateMemo";
 import {
-	projectSnapshotOutside,
+	composeWholeFileSource,
 	projectSnapshotToScope,
 } from "../../history/projectSnapshotToScope";
 import type { CanvasRegistries } from "../../registries/CanvasRegistries";
@@ -46,8 +46,9 @@ export const stayInsideAcrossSync = (
 	const { present } = previousState.history;
 	const { objectMapper, objectContentResizer } = registries;
 	const committed = projectSnapshotToScope(present, frameId, registries);
-	const committedFrame = projectSnapshotOutside(present, objectMapper).source
-		.objects[frameId] as NestedCanvasState;
+	const committedFrame = composeWholeFileSource(present, objectMapper).objects[
+		frameId
+	] as NestedCanvasState;
 	const textMeasurementGeneration = readTextMeasurementGeneration();
 	const { state: nestedState } = canvasToStateReusing(
 		frame.doc,

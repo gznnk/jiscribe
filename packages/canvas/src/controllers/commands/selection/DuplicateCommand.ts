@@ -4,7 +4,7 @@ import { createMultiSelectGroup } from "../../selection/readers/createMultiSelec
 import { getSelectedConnectorId } from "../../selection/readers/getSelectedConnectorId";
 import { getSelectionCenter } from "../../selection/readers/getSelectionCenter";
 import { calcViewportToRevealObjects } from "../../utils/camera/calcViewportToRevealObjects";
-import { resolveScrollWallPadding } from "../../utils/camera/resolveScrollWallPadding";
+import { readScrollWall } from "../../utils/camera/readScrollWall";
 import { insertSelectionDuplicates } from "../../utils/insertSelectionDuplicates";
 import type { ExecutableCommand } from "../CommandTypes";
 
@@ -74,7 +74,7 @@ export const DuplicateCommand: ExecutableCommand = {
 			newObjectIds,
 			mergedObjects,
 			registries,
-			resolveScrollWallPadding(state.scrollLimit.hostConfig, state.view),
+			() => readScrollWall(nextState, registries),
 		);
 
 		return {

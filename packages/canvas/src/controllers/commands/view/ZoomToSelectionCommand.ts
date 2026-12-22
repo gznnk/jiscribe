@@ -1,4 +1,5 @@
 import { calcSelectionFitViewport } from "../../utils/camera/calcSelectionFitViewport";
+import { readZoomRange } from "../../utils/camera/readZoomRange";
 import type { ExecutableCommand } from "../CommandTypes";
 
 const PADDING_PX = 48;
@@ -23,6 +24,7 @@ export const ZoomToSelectionCommand: ExecutableCommand = {
 				width: state.viewport.width,
 				height: state.viewport.height,
 				padding: PADDING_PX,
+				zoomRange: readZoomRange(state),
 			},
 			registries,
 		);

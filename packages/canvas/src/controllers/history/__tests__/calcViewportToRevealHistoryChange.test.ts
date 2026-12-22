@@ -5,6 +5,7 @@ import type { Viewport } from "../../../rendering/Viewport";
 import { canvasToState } from "../../../states/canvas/CanvasMapper";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
+import { calcScrollBounds } from "../../utils/camera/calcScrollBounds";
 import { calcViewportToRevealHistoryChange } from "../calcViewportToRevealHistoryChange";
 
 const registries = createTestRegistries();
@@ -76,7 +77,7 @@ const reveal = (
 		restoredObjects,
 		restoredObjects,
 		registries,
-		scrollWallPadding,
+		() => calcScrollBounds(scrollWallPadding, restoredObjects, registries),
 	);
 };
 
@@ -103,7 +104,7 @@ describe("calcViewportToRevealHistoryChange", () => {
 				recreatedObjects,
 				recreatedObjects,
 				registries,
-				null,
+				() => null,
 			),
 		).toEqual({ ...viewport, minX: 4258 });
 	});
@@ -131,7 +132,7 @@ describe("calcViewportToRevealHistoryChange", () => {
 				restoredEntryObjects,
 				renewed(restoredEntryObjects),
 				registries,
-				null,
+				() => null,
 			),
 		).toBe(viewport);
 	});

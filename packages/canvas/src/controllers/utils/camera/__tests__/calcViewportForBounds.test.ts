@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { calcViewportForBounds } from "../calcViewportForBounds";
-import { ZOOM } from "../zoom";
+import { OUTSIDE_ZOOM_RANGE, ZOOM } from "../zoom";
 
 describe("calcViewportForBounds", () => {
 	it("fits the content centered with the requested padding", () => {
@@ -9,7 +9,7 @@ describe("calcViewportForBounds", () => {
 		// leaves 200x200 available -> zoom 2.
 		const viewport = calcViewportForBounds(
 			{ left: 50, top: 50, right: 150, bottom: 150 },
-			{ width: 296, height: 296, padding: 48 },
+			{ width: 296, height: 296, padding: 48, zoomRange: OUTSIDE_ZOOM_RANGE },
 		);
 
 		expect(viewport).toEqual({
@@ -26,7 +26,7 @@ describe("calcViewportForBounds", () => {
 		// Width axis: 0.5, height axis: 2 -> zoom 0.5.
 		const viewport = calcViewportForBounds(
 			{ left: 0, top: 0, right: 400, bottom: 100 },
-			{ width: 296, height: 296, padding: 48 },
+			{ width: 296, height: 296, padding: 48, zoomRange: OUTSIDE_ZOOM_RANGE },
 		);
 
 		expect(viewport?.zoom).toBe(0.5);
@@ -35,7 +35,7 @@ describe("calcViewportForBounds", () => {
 	it("clamps the zoom to ZOOM.MAX for tiny content", () => {
 		const viewport = calcViewportForBounds(
 			{ left: 0, top: 0, right: 1, bottom: 1 },
-			{ width: 1000, height: 1000, padding: 48 },
+			{ width: 1000, height: 1000, padding: 48, zoomRange: OUTSIDE_ZOOM_RANGE },
 		);
 
 		expect(viewport?.zoom).toBe(ZOOM.MAX);
@@ -44,7 +44,7 @@ describe("calcViewportForBounds", () => {
 	it("clamps the zoom to ZOOM.MIN for huge content", () => {
 		const viewport = calcViewportForBounds(
 			{ left: 0, top: 0, right: 1_000_000, bottom: 1_000_000 },
-			{ width: 1000, height: 1000, padding: 48 },
+			{ width: 1000, height: 1000, padding: 48, zoomRange: OUTSIDE_ZOOM_RANGE },
 		);
 
 		expect(viewport?.zoom).toBe(ZOOM.MIN);
@@ -54,7 +54,7 @@ describe("calcViewportForBounds", () => {
 		// Height is degenerate; only the width axis drives the zoom.
 		const viewport = calcViewportForBounds(
 			{ left: 0, top: 100, right: 400, bottom: 100 },
-			{ width: 296, height: 296, padding: 48 },
+			{ width: 296, height: 296, padding: 48, zoomRange: OUTSIDE_ZOOM_RANGE },
 		);
 
 		expect(viewport?.zoom).toBe(0.5);
@@ -63,7 +63,7 @@ describe("calcViewportForBounds", () => {
 	it("returns null when both axes are degenerate", () => {
 		const viewport = calcViewportForBounds(
 			{ left: 100, top: 100, right: 100, bottom: 100 },
-			{ width: 296, height: 296, padding: 48 },
+			{ width: 296, height: 296, padding: 48, zoomRange: OUTSIDE_ZOOM_RANGE },
 		);
 
 		expect(viewport).toBeNull();

@@ -18,7 +18,8 @@ import { calcFitViewport } from "../utils/camera/calcFitViewport";
 import { calcSelectionFitViewport } from "../utils/camera/calcSelectionFitViewport";
 import { calcViewportForBounds } from "../utils/camera/calcViewportForBounds";
 import { calcVisibleWorldRect } from "../utils/camera/calcVisibleWorldRect";
-import { ZOOM } from "../utils/camera/zoom";
+import { readZoomRange } from "../utils/camera/readZoomRange";
+import { clampZoom, roundZoom } from "../utils/camera/zoom";
 
 /** Per-call options shared by the fit methods of {@link CanvasViewportHandle} */
 export type CanvasFitOptions = {
@@ -54,7 +55,8 @@ export type CanvasViewportHandle = {
 	 * Move the camera so a world point sits at the center of the view.
 	 *
 	 * @param point - The world coordinate to put at the center
-	 * @param options - `zoom` replaces the current zoom (clamped to 0.1–10);
+	 * @param options - `zoom` replaces the current zoom (clamped to 0.1–10,
+	 *   the lower end times the scale it is drawn at while inside a canvas object);
 	 *   omitting it keeps the view's current zoom
 	 * @returns The camera that was applied
 	 */
@@ -171,9 +173,10 @@ export const useViewportHandle = (
 					height,
 					zoom: currentZoom,
 				} = canvasStateRef.current.viewport;
-				const zoom = roundToDecimal(
-					Math.max(ZOOM.MIN, Math.min(ZOOM.MAX, options?.zoom ?? currentZoom)),
-					ZOOM.PRECISION,
+				const zoomRange = readZoomRange(canvasStateRef.current);
+				const zoom = roundZoom(
+					clampZoom(options?.zoom ?? currentZoom, zoomRange),
+					zoomRange,
 				);
 				return applyCamera({
 					zoom,
@@ -197,6 +200,7 @@ export const useViewportHandle = (
 							width: viewport.width,
 							height: viewport.height,
 							padding: options?.padding,
+							zoomRange: readZoomRange(canvasStateRef.current),
 						},
 						registries,
 					),
@@ -213,6 +217,7 @@ export const useViewportHandle = (
 							width: viewport.width,
 							height: viewport.height,
 							padding: options?.padding,
+							zoomRange: readZoomRange(canvasStateRef.current),
 						},
 						registries,
 					),
@@ -226,6 +231,7 @@ export const useViewportHandle = (
 						width: viewport.width,
 						height: viewport.height,
 						padding: options?.padding,
+						zoomRange: readZoomRange(canvasStateRef.current),
 					}),
 				);
 			},
