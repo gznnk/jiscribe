@@ -267,6 +267,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   value, so a control stroked with it to match the outline divides it by its
   `zoom` prop. A table's grips keep their border in world units, as the grips
   themselves are.
+- **Batch text and vertex edits look their objects up once (`@jiscribe/doc`).**
+  `setTexts`, `setInlineTextStyles` and `setPointsMany` walked the tree from the
+  top for every entry; they now find every entry's object in one walk, as the
+  other batch ops do. Retexting all 5,000 shapes of a document in one call
+  takes about 4 ms instead of 520. What the ops write, and the errors they
+  give, are unchanged.
 - **Routing connectors around shapes is faster (`@jiscribe/layout`).** The
   search worked out a state's estimate of the cost left again each time it
   queued the state at a lower cost; it now works it out once per search. A

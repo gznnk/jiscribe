@@ -4,8 +4,9 @@ import { DocOperationError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
 import {
 	type ObjectLocation,
+	locateObjects,
 	rejectIds,
-	requireObject,
+	requireLocatedObject,
 	requireObjects,
 } from "./utils/objectAccess";
 import { rotateObject } from "./utils/objectGeometry";
@@ -29,12 +30,12 @@ type PointsPlan = {
 
 /** Resolve one shape and check the vertices meant for it, writing nothing. */
 const planPoints = (
-	doc: CanvasDoc,
+	locatedObjects: ReadonlyMap<string, ObjectLocation>,
 	id: string,
 	points: readonly PolyVertex[],
 	definitions: DocDefinitions,
 ): PointsPlan => {
-	const { object } = requireObject(doc, id, definitions);
+	const { object } = requireLocatedObject(locatedObjects, id);
 	if (isConnectorObject(object)) {
 		throw new DocOperationError(
 			`${id} is a connector: its points are the route's waypoints, so change them with updateConnector`,
@@ -77,7 +78,12 @@ export const setPoints = (
 	points: readonly PolyVertex[],
 	definitions: DocDefinitions,
 ): void => {
-	const plan = planPoints(doc, id, points, definitions);
+	const plan = planPoints(
+		locateObjects(doc, new Set([id]), definitions),
+		id,
+		points,
+		definitions,
+	);
 	writeDocPoints(plan.object, plan.points, plan.features);
 };
 
@@ -105,10 +111,15 @@ export const setPointsMany = (
 	entries: readonly SetPointsEntry[],
 	definitions: DocDefinitions,
 ): void => {
+	const locatedObjects = locateObjects(
+		doc,
+		new Set(entries.map(({ id }) => id)),
+		definitions,
+	);
 	// Check every outline first: a mid-way failure would leave half the batch reshaped.
 	const plans = entries.map(({ id, points }, index) => {
 		try {
-			return planPoints(doc, id, points, definitions);
+			return planPoints(locatedObjects, id, points, definitions);
 		} catch (error) {
 			throw batchItemError("entries", index, id, error);
 		}
