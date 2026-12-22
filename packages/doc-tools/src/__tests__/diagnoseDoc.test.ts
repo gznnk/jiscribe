@@ -844,7 +844,7 @@ describe("diagnoseDoc on an erEntity", () => {
 				severity: "error",
 				objectId: "users",
 				message:
-					"line break in column 0 name: a column's key, name and type are one line tall, so the text after the line break is clipped and not drawn; rewrite it on one line with er_entity_set_texts",
+					"line break in column 0 name: a column's key, name and type are one line tall, so its lines are cut at the row's top and bottom edges; rewrite it on one line with er_entity_set_texts",
 			},
 		]);
 	});

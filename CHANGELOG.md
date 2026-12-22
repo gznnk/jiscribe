@@ -272,6 +272,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   queued the state at a lower cost; it now works it out once per search. A
   hundred connectors among a hundred shapes route in roughly 15 to 20% less
   time. The routes are unchanged.
+- **An ER entity's column names and types are centered on their row by
+  default** (`verticalAlign: "middle"`, formerly `"top"`), as its keys were. In
+  a row whose texts differ in size, a smaller name or type that states no
+  `verticalAlign` moves to the row's middle, in saved documents too. One holding
+  a line break is cut at the row's top and bottom edges instead of keeping its
+  first line, and `jiscribe diagnose` words it so.
 - **An ER entity's row and lane grips are thin bars.** The numbered heading
   cells down the left edge and the named ones (Key / Name / Type) across the
   top are replaced by a rounded bar per row and per lane, standing a little
