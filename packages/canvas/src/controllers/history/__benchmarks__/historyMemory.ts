@@ -1,6 +1,7 @@
 /**
- * Measures what one history entry actually costs in memory, for the three ways
- * the history layer can hold its snapshots:
+ * Measures what one history entry actually costs in memory, for the two ways
+ * the history layer can hold its snapshots, with one object or every rect
+ * moved per commit:
  *
  * - `lazy`      — no Doc is ever built: every entry holds only its `source`
  *                 (references into the committed state; unchanged ObjectStates
@@ -8,15 +9,14 @@
  * - `resolved`  — what really happens when the host saves: useNotifySaveRequest
  *                 resolves `history.present` on every commit, and the Doc cache
  *                 is dropped (dropDocCache) when the entry moves onto past, so
- *                 past entries hold `source` alone.
- * - `memoized`  — same, but `canvasToDoc` reuses the ObjectDoc it already built
- *                 for an unchanged ObjectState.
+ *                 past entries hold `source` alone; `canvasToDoc` keeps the
+ *                 nodes of its last conversion only.
  *
  * Run with:
  *   node --expose-gc --import tsx src/controllers/history/__benchmarks__/historyMemory.ts
  */
 
-import type { CanvasDoc, ObjectDoc, GroupDoc } from "@jiscribe/doc";
+import type { CanvasDoc } from "@jiscribe/doc";
 import {
 	RECT_DOC_DEFAULTS,
 	createEstimateTextMeasurement,
@@ -25,9 +25,6 @@ import {
 
 import { canvasToState } from "../../../states/canvas/CanvasMapper";
 import type { CanvasState } from "../../../states/canvas/CanvasState";
-import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
-import type { ObjectMapperRegistry } from "../../../states/registry/ObjectMapperRegistry";
 import type { DocSnapshot, DocSnapshotSource } from "../../CanvasTypes";
 import type { ObjectBehaviorRegistry } from "../../gestures/registry/ObjectBehaviorRegistry";
 import type { CanvasRegistries } from "../../registries/CanvasRegistries";
@@ -99,18 +96,25 @@ const buildDoc = (count: number): CanvasDoc => {
 	return { version: 1, root } as unknown as CanvasDoc;
 };
 
+/** How much one commit moves: a single object, or every rect as a layout or a select-all move does. */
+type MovedObjects = "one" | "all";
+
 /**
- * One commit's worth of change: one object nudged through the real move path,
+ * One commit's worth of change: objects nudged through the real move path,
  * materialized back to a plain record the way handleGesture does at the end of
  * a gesture. That is exactly what a committed state hands to the history layer.
  */
-const commitOneMove = (
+const commitMove = (
 	state: DocSnapshotSource,
 	index: number,
 	objectBehavior: ObjectBehaviorRegistry,
+	movedObjects: MovedObjects,
 ): DocSnapshotSource => {
 	const { objects } = moveSelection({
-		selectedIds: [`rect-${index % state.rootIds.length}`],
+		selectedIds:
+			movedObjects === "one"
+				? [`rect-${index % state.rootIds.length}`]
+				: state.rootIds.filter((id) => id.startsWith("rect-")),
 		srcObjects: state.objects,
 		srcMultiSelectGroup: null,
 		delta: { x: 1, y: 0 },
@@ -119,81 +123,20 @@ const commitOneMove = (
 	return { ...state, objects: materializeObjects(objects) };
 };
 
-/**
- * `canvasToDoc` with the ObjectDoc it built for an ObjectState remembered, so a
- * later conversion of a state that shares that object reuses the node instead of
- * building an equal one.
- *
- * Groups cannot be keyed on their own state alone: a child moving leaves the
- * parent's GroupState untouched, so the entry is reused only when every child
- * doc came back identical too.
- */
-const createMemoizedCanvasToDoc = (): ((
-	state: DocSnapshotSource,
-	mapper: ObjectMapperRegistry,
-) => CanvasDoc) => {
-	const leafDocs = new WeakMap<ObjectState, ObjectDoc>();
-	const groupDocs = new WeakMap<
-		ObjectState,
-		{ doc: GroupDoc; children: ObjectDoc[] }
-	>();
-
-	return (state, mapper) => {
-		const reconstruct = (id: string): ObjectDoc => {
-			const objState = state.objects[id];
-
-			if (objState.type === "group") {
-				const children = (objState as GroupState).childIds.map(reconstruct);
-				const memoized = groupDocs.get(objState);
-				if (
-					memoized &&
-					memoized.children.length === children.length &&
-					memoized.children.every((child, at) => child === children[at])
-				) {
-					return memoized.doc;
-				}
-				const groupDoc = mapper.toDoc(objState) as GroupDoc;
-				groupDoc.children = children;
-				groupDocs.set(objState, { doc: groupDoc, children });
-				return groupDoc;
-			}
-
-			const memoized = leafDocs.get(objState);
-			if (memoized) {
-				return memoized;
-			}
-			const objDoc = mapper.toDoc(objState);
-			leafDocs.set(objState, objDoc);
-			return objDoc;
-		};
-
-		return {
-			version: 1,
-			...(state.meta !== undefined ? { meta: state.meta } : {}),
-			...(state.background !== undefined
-				? { background: state.background }
-				: {}),
-			...(state.view !== undefined ? { view: state.view } : {}),
-			root: state.rootIds.map(reconstruct),
-		} as CanvasDoc;
-	};
-};
-
-type Mode = "lazy" | "resolved" | "memoized";
+type Mode = "lazy" | "resolved";
 
 /**
  * Builds `HISTORY_DEPTH` entries the way `recordHistoryIfNeeded` does, one
- * single-object move per commit, and returns everything the canvas would still
- * be holding afterwards.
+ * move per commit, and returns everything the canvas would still be holding
+ * afterwards.
  */
 const buildHistory = (
 	initial: CanvasState,
 	mode: Mode,
+	movedObjects: MovedObjects,
 	registries: CanvasRegistries,
 ): { past: DocSnapshot[]; present: DocSnapshot; live: DocSnapshotSource } => {
 	const mapper = registries.objectMapper;
-	const memoizedCanvasToDoc =
-		mode === "memoized" ? createMemoizedCanvasToDoc() : null;
 
 	let live: DocSnapshotSource = {
 		objects: initial.objects,
@@ -207,15 +150,12 @@ const buildHistory = (
 
 	for (let commit = 0; commit < HISTORY_DEPTH; commit++) {
 		past.push(dropDocCache(present));
-		live = commitOneMove(live, commit, registries.objectBehavior);
+		live = commitMove(live, commit, registries.objectBehavior, movedObjects);
 		present = createDocSnapshotFromState(live);
 
 		// What useNotifySaveRequest does on every commit when the host saves.
 		if (mode === "resolved") {
 			resolveDocSnapshot(present, mapper);
-		}
-		if (mode === "memoized" && memoizedCanvasToDoc) {
-			present.doc = memoizedCanvasToDoc(present.source, mapper);
 		}
 	}
 
@@ -225,11 +165,12 @@ const buildHistory = (
 const measure = (
 	initial: CanvasState,
 	mode: Mode,
+	movedObjects: MovedObjects,
 	registries: CanvasRegistries,
 ): number => {
 	gc();
 	const before = heapUsed();
-	const held = buildHistory(initial, mode, registries);
+	const held = buildHistory(initial, mode, movedObjects, registries);
 	gc();
 	const after = heapUsed();
 	// Keep the history reachable across the measurement.
@@ -244,34 +185,59 @@ const formatMb = (bytes: number): string =>
 
 const formatKb = (bytes: number): string => `${(bytes / 1024).toFixed(1)} KB`;
 
-const main = (): void => {
+/**
+ * A fresh registry bundle and the document mapped with it, so no run starts
+ * with nodes `canvasToDoc` kept for another run.
+ */
+const prepareRun = (
+	doc: CanvasDoc,
+): { initial: CanvasState; registries: CanvasRegistries } => {
 	const registries = createCanvasRegistries();
-	const { objectMapper, objectContentResizer } = registries;
+	const initial = canvasToState(
+		doc,
+		registries.objectMapper,
+		registries.objectContentResizer,
+	);
+	return { initial, registries };
+};
 
-	console.log(`history depth ${HISTORY_DEPTH}, one object moved per commit\n`);
-	console.log("objects | mode     | history heap | per entry | doc build");
-	console.log("--------|----------|--------------|-----------|----------");
+const main = (): void => {
+	console.log(`history depth ${HISTORY_DEPTH}, one move per commit\n`);
+	console.log(
+		"objects | moved | mode     | history heap | per entry | doc build",
+	);
+	console.log(
+		"--------|-------|----------|--------------|-----------|----------",
+	);
 
 	for (const count of OBJECT_COUNTS) {
 		const doc = buildDoc(count);
-		const initial = canvasToState(doc, objectMapper, objectContentResizer);
 
-		for (const mode of ["lazy", "resolved", "memoized"] as const) {
-			const bytes = measure(initial, mode, registries);
+		for (const movedObjects of ["one", "all"] as const) {
+			for (const mode of ["lazy", "resolved"] as const) {
+				const heapRun = prepareRun(doc);
+				const bytes = measure(
+					heapRun.initial,
+					mode,
+					movedObjects,
+					heapRun.registries,
+				);
 
-			// Wall clock of the conversions the mode performs, measured separately
-			// so the heap figure is not inflated by timing instrumentation.
-			const started = performance.now();
-			buildHistory(initial, mode, registries);
-			const elapsed = performance.now() - started;
+				// Wall clock of the conversions the mode performs, measured separately
+				// so the heap figure is not inflated by timing instrumentation.
+				const timeRun = prepareRun(doc);
+				const started = performance.now();
+				buildHistory(timeRun.initial, mode, movedObjects, timeRun.registries);
+				const elapsed = performance.now() - started;
 
-			console.log(
-				`${String(count).padStart(7)} | ${mode.padEnd(8)} | ${formatMb(
-					bytes,
-				).padStart(12)} | ${formatKb(bytes / HISTORY_DEPTH).padStart(
-					9,
-				)} | ${`${elapsed.toFixed(0)} ms`.padStart(9)}`,
-			);
+				console.log(
+					`${String(count).padStart(7)} | ${movedObjects.padEnd(5)} | ${mode.padEnd(
+						8,
+					)} | ${formatMb(bytes).padStart(12)} | ${formatKb(
+						bytes / HISTORY_DEPTH,
+					).padStart(9)} | ${`${elapsed.toFixed(0)} ms`.padStart(9)}`,
+				);
+			}
 		}
 	}
 };

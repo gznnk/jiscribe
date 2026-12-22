@@ -16,7 +16,7 @@ import {
 
 import { appendErEntityColumnOnTab } from "./columns/appendErEntityColumnOnTab";
 import { ErEntityColumnGripControl } from "./controls/ErEntityColumnGripControl";
-import { calcConnectionAnchorOffsetPastGrips } from "./controls/ErEntityGrip";
+import { CONNECTION_ANCHOR_OFFSET_PAST_GRIPS } from "./controls/ErEntityGrip";
 import { ErEntityLaneGripControl } from "./controls/ErEntityLaneGripControl";
 import { ErEntitySlotBoundaryControl } from "./controls/ErEntitySlotBoundaryControl";
 import { ErEntityTrailingEdgeControl } from "./controls/ErEntityTrailingEdgeControl";
@@ -79,9 +79,10 @@ const ER_ENTITY_TRANSFORM_HANDLES: ObjectTransformHandles = {
 };
 
 /**
- * The slot boundaries, the trailing edge, the column grips and the lane grips,
- * all drawn under the core handles; the grips under the selection outline too,
- * which then runs over their side against the entity.
+ * The column grips, the lane grips, the slot boundaries and the trailing edge,
+ * all drawn over the selection outline and under the core handles, declared in
+ * this order so the strips take the press over the grips. The grips' bars
+ * stand clear of the entity's border, and so of the outline, at any zoom.
  *
  * The slot boundaries are two strips (key / name and name / type) under the
  * title band, each shown by a dashed guide; a drag resizes the slot left of the boundary and the box with it,
@@ -92,14 +93,28 @@ const ER_ENTITY_TRANSFORM_HANDLES: ObjectTransformHandles = {
  * guide; a drag resizes the type column alone and the box with it
  * (handleErEntityTrailingEdge), the right width handle keeping its middle.
  *
- * The grips are headings abutting the entity, as a table's track grips are: the
- * column grips number the rows down the left edge, the lane grips name the key,
- * name and type lanes across the top edge above the title band. Both write the
+ * The grips are thin bars standing clear of the entity: the column grips line
+ * the rows down the left edge, the lane grips the key, name and type lanes
+ * across the top edge above the title band. Both write the
  * pick and nothing else, so a click on one is never a document change; the left
  * width handle keeps the press where it overlaps a column grip.
  */
 const ER_ENTITY_SELECTION_CONTROLS: SelectionControlDefinition<ErEntityState>[] =
 	[
+		{
+			name: "columnGrip",
+			layer: "belowHandles",
+			events: ["click"],
+			Component: ErEntityColumnGripControl,
+			handle: handleErEntityColumnGrip,
+		},
+		{
+			name: "laneGrip",
+			layer: "belowHandles",
+			events: ["click"],
+			Component: ErEntityLaneGripControl,
+			handle: handleErEntityLaneGrip,
+		},
 		{
 			name: "slotBoundary",
 			layer: "belowHandles",
@@ -111,20 +126,6 @@ const ER_ENTITY_SELECTION_CONTROLS: SelectionControlDefinition<ErEntityState>[] 
 			layer: "belowHandles",
 			Component: ErEntityTrailingEdgeControl,
 			handle: handleErEntityTrailingEdge,
-		},
-		{
-			name: "columnGrip",
-			layer: "belowOutline",
-			events: ["click"],
-			Component: ErEntityColumnGripControl,
-			handle: handleErEntityColumnGrip,
-		},
-		{
-			name: "laneGrip",
-			layer: "belowOutline",
-			events: ["click"],
-			Component: ErEntityLaneGripControl,
-			handle: handleErEntityLaneGrip,
 		},
 	];
 
@@ -147,13 +148,12 @@ const ER_ENTITY_NO_COLUMN_ANCHORS: ConnectionAnchors = {};
  */
 const calcErEntityConnectionAnchors = (
 	state: ErEntityState,
-	zoom: number,
 ): ConnectionAnchors => {
 	const columnCount = countErEntityColumns(state.text);
 	if (columnCount === 0) {
 		return ER_ENTITY_NO_COLUMN_ANCHORS;
 	}
-	const pastGrips = { offset: calcConnectionAnchorOffsetPastGrips(zoom) };
+	const pastGrips = { offset: CONNECTION_ANCHOR_OFFSET_PAST_GRIPS };
 	const anchors: Record<string, ConnectionAnchorSpec> = {
 		leftCenter: ER_ENTITY_HIDDEN_ANCHOR,
 		rightCenter: ER_ENTITY_HIDDEN_ANCHOR,

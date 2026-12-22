@@ -16,6 +16,7 @@ import type {
 	PathPreview,
 } from "../../../../CanvasTypes";
 import { createInitialControllerState } from "../../../../reducer/createInitialControllerState";
+import { CanvasRegistriesContext } from "../../../../registries/CanvasRegistriesContext";
 import { createTestRegistries } from "../../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
 import type { Stencil } from "../../../objects/Stencil";
@@ -218,5 +219,86 @@ describe("CanvasControlLayers rotation knob", () => {
 		} as unknown as CanvasDrag;
 
 		expect(hasKnob({ drag: transformDrag })).toBe(false);
+	});
+});
+
+describe("CanvasControlLayers selection outline", () => {
+	/** A frame of a type whose parts are boxes of their own, so one of them can be picked. */
+	const tile = {
+		id: "tile-1",
+		type: "tile",
+		features: { type: "tile", geometry: "rect", transform: {} },
+		cx: 50,
+		cy: 25,
+		width: 100,
+		height: 50,
+	} as unknown as ObjectState;
+
+	const partRegistries = createTestRegistries();
+	partRegistries.objectPartKind.register("tile", [
+		{
+			kind: "cell",
+			has: () => true,
+			list: () => ["a"],
+			region: () => ({ x: -10, y: -10, width: 20, height: 20 }),
+		},
+	]);
+
+	/** Renders the layers at 200% and reads the stroke widths the overlay and the rects in it state. */
+	const renderOutlineStrokes = (
+		selection: CanvasControllerState["selection"],
+	) => {
+		const initialState = createInitialControllerState(emptyDoc, partRegistries);
+		const canvasState: CanvasControllerState = {
+			...initialState,
+			objects: { "tile-1": tile },
+			selection,
+			viewport: { ...initialState.viewport, zoom: 2 },
+		};
+		container = document.createElement("div");
+		document.body.appendChild(container);
+		root = createRoot(container);
+		const mounted = root;
+		act(() =>
+			mounted.render(
+				<CanvasRegistriesContext.Provider value={partRegistries}>
+					<svg>
+						<CanvasControlLayers
+							canvasState={canvasState}
+							draftObjects={canvasState.objects}
+						/>
+					</svg>
+				</CanvasRegistriesContext.Provider>,
+			),
+		);
+		const overlay = container.querySelector('[data-layer="selection-overlay"]');
+		return {
+			overlay: overlay?.getAttribute("stroke-width"),
+			rects: [...(overlay?.querySelectorAll("rect") ?? [])].map((rect) => ({
+				isPart: rect.getAttribute("data-testid") === "part-outline",
+				strokeWidth: rect.getAttribute("stroke-width"),
+			})),
+		};
+	};
+
+	it("halves the stroke at 200% for an object's outline, which states no width of its own", () => {
+		expect(renderOutlineStrokes(selectionOf(["tile-1"]))).toEqual({
+			overlay: "0.75",
+			rects: [{ isPart: false, strokeWidth: null }],
+		});
+	});
+
+	it("halves the stroke at 200% for a picked part's outline, which states no width of its own", () => {
+		expect(
+			renderOutlineStrokes(
+				selectionOf(["tile-1"], {
+					kind: "cell",
+					ranges: [{ anchorId: "a", focusId: "a" }],
+				}),
+			),
+		).toEqual({
+			overlay: "0.75",
+			rects: [{ isPart: true, strokeWidth: null }],
+		});
 	});
 });

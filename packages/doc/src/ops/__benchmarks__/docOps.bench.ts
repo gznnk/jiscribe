@@ -118,3 +118,13 @@ describe("addObjects: every shape at once", () => {
 		});
 	}
 });
+
+// Every id is located in the tree before any text is written.
+describe("setTexts: every shape at once", () => {
+	for (const { shapeCount, doc, shapeIds } of docsBySize) {
+		const entries = shapeIds.map((id) => ({ id, text: "label" }));
+		bench(`${shapeCount} shapes, ${shapeCount} connectors`, () => {
+			docOps.setTexts(doc, entries);
+		});
+	}
+});
