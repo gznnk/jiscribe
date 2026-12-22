@@ -304,6 +304,13 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   queued the state at a lower cost; it now works it out once per search. A
   hundred connectors among a hundred shapes route in roughly 15 to 20% less
   time. The routes are unchanged.
+- **Resizing or rotating a group of nested groups is faster (`@jiscribe/canvas`).**
+  Each frame of the drag built the changed objects of every nested group as a
+  record of its own and copied it into its parent's, so an object was copied
+  once for every group above it. They are now written into one record. For
+  2,000 objects nested four deep, gathering them takes about 0.15 ms a frame
+  instead of 1.1, the shapes' own transforms aside; a group holding its objects
+  directly costs what it did.
 - **The properties sidebar offers the vertical alignment for a table and an ER
   entity**, as their floating menu already did. The sidebar and the menu
   derived from a type's features (`createDefaultPropertyPanel`, and the menu of
