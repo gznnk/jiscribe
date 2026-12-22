@@ -311,6 +311,16 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   only the roots they sit under. Among 5,000 roots, ordering two shapes takes
   about 0.05 ms instead of 0.45 at worst, and next to nothing when both are
   near the back. Ordering most of the document costs what it did.
+- **Dragging a connector end or a marquee is faster on a large document
+  (`@jiscribe/canvas`).** Every pointer event of either drag looked at the box
+  of every object by walking a record of them; the drag now also holds the
+  boxes as an array, listed once as it starts, and walks that. Among 5,000
+  shapes, finding the one under a connector end takes about 0.02 ms an event
+  instead of 0.6, and collecting what a marquee encloses about 0.01 ms instead
+  of 1.2; listing the boxes adds about 0.6 ms to the start of every drag. What
+  is found, and its order, are unchanged. The snapshot in
+  `CanvasDrag.startSnapshot` gains a required `bboxEntries`, which only code
+  building a snapshot itself has to set.
 - **Resizing or rotating a group of nested groups is faster (`@jiscribe/canvas`).**
   Each frame of the drag built the changed objects of every nested group as a
   record of its own and copied it into its parent's, so an object was copied

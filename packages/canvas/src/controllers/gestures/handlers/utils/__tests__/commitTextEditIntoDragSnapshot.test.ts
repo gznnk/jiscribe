@@ -52,6 +52,7 @@ const openedDrag = (
 				objects,
 				keyPoints: {},
 				bboxes: {},
+				bboxEntries: [],
 				snapCandidates: { x: [], y: [] },
 				selectedIds: session.selection.objectIds,
 				selectedIdsWithDescendants: new Set(session.selection.objectIds),
@@ -105,6 +106,7 @@ describe("commitTextEditIntoDragSnapshot", () => {
 		expect(snapshot?.objects["rect-2"]).toBe(startSnapshot?.objects["rect-2"]);
 		expect(snapshot?.keyPoints).toBe(startSnapshot?.keyPoints);
 		expect(snapshot?.bboxes).toBe(startSnapshot?.bboxes);
+		expect(snapshot?.bboxEntries).toBe(startSnapshot?.bboxEntries);
 		expect(snapshot?.snapCandidates).toBe(startSnapshot?.snapCandidates);
 		expect(next.drag?.kind).toBe("inert");
 	});

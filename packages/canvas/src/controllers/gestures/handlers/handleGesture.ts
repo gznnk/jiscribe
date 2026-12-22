@@ -9,6 +9,7 @@ import type {
 import { limitViewScroll } from "./utils/limitViewScroll";
 import type { CanvasRegistries } from "../../registries/CanvasRegistries";
 import { buildObjectBBoxes } from "../../utils/extent/buildObjectBBoxes";
+import { listObjectBBoxEntries } from "../../utils/extent/listObjectBBoxEntries";
 import type {
 	Gesture,
 	GestureType,
@@ -178,6 +179,7 @@ export const handleGesture = (
 			objects: state.objects,
 			keyPoints,
 			bboxes,
+			bboxEntries: listObjectBBoxEntries(bboxes),
 			snapCandidates,
 			selectedIds: state.selection.objectIds,
 			selectedIdsWithDescendants,
