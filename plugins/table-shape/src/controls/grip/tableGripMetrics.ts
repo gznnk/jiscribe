@@ -12,7 +12,7 @@ export const GRIP_THICKNESS = 24;
 
 /**
  * Stroke width of a grip's border, in world units like the grip it outlines,
- * so the two grow and shrink together. The selection outline's width at 100%.
+ * so the two grow and shrink together.
  */
 export const GRIP_BORDER_WIDTH = 1.5;
 
