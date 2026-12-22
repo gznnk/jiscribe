@@ -18,18 +18,19 @@ const GRIP_THICKNESS = 7;
 const GRIP_STROKE_WIDTH = 1;
 
 /**
- * Clear space between the entity's edge and the bar's edge (its outline runs
+ * Clear space between the outer side of the entity's border and the bar's edge (its outline runs
  * half its width into it), in screen px; the pressable band runs as far again
  * past the bar's outer side, so the bar sits in the middle of what is pressed.
  */
 const GRIP_GAP = 5;
 
-/** Distance from the entity's edge to the grip's centre line, in screen px. */
+/** Distance from the outer side of the entity's border to the grip's centre line, in screen px. */
 export const GRIP_OFFSET = GRIP_GAP + GRIP_THICKNESS / 2;
 
 /**
- * Distance from the entity's edge to the outer side of the grips' pressable
- * band, in screen px; the band starts at the edge, so this is its thickness.
+ * Distance from the outer side of the entity's border to the outer side of the
+ * grips' pressable band, in screen px; the band starts at the border, so this is
+ * its thickness.
  */
 export const GRIP_REACH = GRIP_OFFSET * 2;
 
@@ -45,7 +46,8 @@ const CONNECTION_ANCHOR_RADIUS = darkCanvasTheme.handleDimensions.anchorRadius;
 const CONNECTION_ANCHOR_CONTROL_CLEARANCE = 10;
 
 /**
- * Distance from the entity's edge to a connection-anchor dot on an edge the
+ * Distance from the outer side of the entity's border to a connection-anchor
+ * dot (ConnectionAnchorSpec.offset, which is measured from there) on an edge the
  * grips line (the top midpoint and every column's left point), in screen px;
  * the same at any zoom, the grips being sized on screen.
  */
@@ -53,7 +55,7 @@ export const CONNECTION_ANCHOR_OFFSET_PAST_GRIPS =
 	GRIP_REACH + CONNECTION_ANCHOR_RADIUS + CONNECTION_ANCHOR_CONTROL_CLEARANCE;
 
 type ErEntityGripProps = {
-	/** The grip's centre line's start, in world coordinates; already offset clear of the entity's edge. */
+	/** The grip's centre line's start, in world coordinates; already offset clear of the entity's border. */
 	from: Point;
 	/** Its end, in world coordinates; swapping the two only turns the grip end for end. */
 	to: Point;
@@ -69,7 +71,7 @@ type ErEntityGripProps = {
 
 /**
  * One row's or one lane's grip: a thin rounded bar laid beside what it stands
- * for, clear of the entity's edge and a little shorter than the row or lane,
+ * for, clear of the entity's border and a little shorter than the row or lane,
  * in the paints of the canvas's handles (SelectionControlPill): the handle fill
  * outlined in the accent, the two swapped while picked.
  * Clicking it picks that whole row or lane, and Shift or Ctrl / Meta grow or
@@ -79,7 +81,7 @@ type ErEntityGripProps = {
  * no pointer; an unpainted rect on top carries the control data attributes the
  * gesture layer routes on, and is larger than the bar: the full length of the
  * row or lane, so neighbours' regions abut with nothing dead between them, and
- * from the entity's edge out to GRIP_REACH on screen. The grips are drawn over the
+ * from the border's outer side out to GRIP_REACH on screen. The grips are drawn over the
  * selection outline and under the core handles; so the left width handle takes
  * the press where it overlaps a row grip.
  */

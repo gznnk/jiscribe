@@ -1,3 +1,4 @@
+import { useObjectShapeStyleDefaultsRegistry } from "@jiscribe/canvas-sdk";
 import {
 	calcAffineTransformedPoint,
 	degreesToRadians,
@@ -22,7 +23,7 @@ export type ErEntityGripStripItem = {
 type ErEntityGripStripProps = {
 	/** The entity the grips stand beside; its transform is what they are placed through. */
 	object: ErEntityState;
-	/** Canvas zoom (1 = 100%); the grips stand off the edge and are sized by it so they keep their place and size on screen. */
+	/** Canvas zoom (1 = 100%); the grips stand off the border and are sized by it so they keep their place and size on screen. */
 	zoom: number;
 	/** The control's `data-action`; each grip appends its own part id to it. */
 	action: string;
@@ -36,7 +37,9 @@ type ErEntityGripStripProps = {
 
 /**
  * A strip of grips laid along one edge of the entity: each is handed the full
- * length of what it stands for, so neighbours' pressable regions abut. The
+ * length of what it stands for, so neighbours' pressable regions abut. They
+ * stand off the outer side of the entity's border, which is centred on the edge
+ * and grows on screen with the zoom, so a thick one never runs under them. The
  * outward offset is taken in the entity's local coordinates before the
  * transform, which puts the grips outside a rotated or flipped entity too.
  */
@@ -50,7 +53,12 @@ export const ErEntityGripStrip: React.FC<ErEntityGripStripProps> = ({
 }) => {
 	const { id, cx, cy, rotation, scaleX, scaleY } = object;
 	const radians = degreesToRadians(rotation);
-	const lead = edge - GRIP_OFFSET / zoom;
+	const { strokeWidth } =
+		useObjectShapeStyleDefaultsRegistry().resolveShapeStyle(
+			object.type,
+			object,
+		);
+	const lead = edge - strokeWidth / 2 - GRIP_OFFSET / zoom;
 	const toWorld = (across: number, along: number): Point =>
 		side === "left"
 			? calcAffineTransformedPoint(
