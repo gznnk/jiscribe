@@ -53,6 +53,58 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `delete`. All three types are exported from `@jiscribe/canvas` and
   `@jiscribe/canvas-sdk`; a kind
   declaring neither keeps Copy, Cut and Paste acting on objects.
+- **`ObjectFeatures.transform` takes an object form, one flag per part
+  (`@jiscribe/doc`).** `{ turnAndFlip?: boolean; aspectLock?: boolean }`:
+  `turnAndFlip` gives the type's doc `rotation` / `flipX` / `flipY` and its
+  state `rotation` / `scaleX` / `scaleY`; `aspectLock` gives both
+  `lockAspectRatio`. `true` still means both; omitted, `false` or `{}` means
+  neither. A frame type without `turnAndFlip` is a frame on the canvas all the
+  same: it is resized, snapped, hit, anchored by connectors (edge anchors and
+  outline snapping included) and exported as an unturned one is, its state
+  carries no turn fields and none is written back. A selection holding such an
+  object at any depth offers no rotation knob or field, refuses a rotation
+  gesture and a stated rotation, and stops a resize at the opposite edge
+  instead of flipping; `docOps.setRotation` skips such an object into
+  `ignoredIds` and refuses a group holding one, naming it (a polyline, a
+  polygon or a connector, which declare no `transform`, are skipped too, but a
+  group holding one still turns). `readTransformFeatures` reads the
+  declaration as a `TransformFeatures` (`{ turnAndFlip, aspectLock }`),
+  `collectTransformKeys` gives the transform fields a doc of the type may
+  carry, `isUnturnableFrame` tells a type a selection or a group holding it may
+  not be turned for, and `readTransformedFrame` reads a value as the turned
+  frame a geometry calculation takes — unturned for a type without
+  `turnAndFlip`, whatever stray fields it holds. `readTurnAndFlip` reads
+  only the rotation and flips, by the same rule, without building the frame.
+  `docOps.listTypes` gives every type's `transform` flags.
+- **A coordinate or size past 1,000,000 px either way is held off.**
+  `@jiscribe/doc` exports the bound as `GEOMETRY_MAGNITUDE_MAX`, and
+  `findGeometryValuesOverMax` (with its result types `GeometryValueOverMax` /
+  `GeometryValueOverMaxKind`) lists every stored value past it: a geometry's
+  position and size, each vertex and handle of `points`, a connector's free
+  end and its label's offset, a block text's width, group children included.
+  `diagnoseDoc` warns about each shape holding one, naming the tool that
+  brings it back (`jiscribe diagnose` reports it), and doc-tools'
+  `saveCanvasFile` / `saveCanvasImageFile` refuse, with
+  `IntroducedDiagnosticsError`, a write that takes a shape past it — judged by
+  shape (id and type), so a file already holding one stays editable, the shape
+  itself included. The option `skipsGeometryMaxCheck` lets a write that puts
+  back only what a file held (an undo) through; `jiscribe extract` writes with
+  it, the image already carrying the values. The parser does not check the
+  bound, so such a file opens as before, and the JSON schema does not state
+  it. A capture or an export of the whole canvas has to take such a shape in,
+  and draws the rest too small to read or not at all.
+- **`diagnoseDoc` warns about a shape stored with a width or height of 0**
+  (an `ellipse`'s `rx` / `ry`), which is drawn as a line or not at all and
+  leaves next to no box to select; `jiscribe diagnose` reports it. The parser
+  still takes 0, so such a file opens as before. Which fields count is decided
+  by the type's `features.geometry` (`rect` and `ellipse` only), so a rect's
+  corner radius of 0 or a horizontal polyline is not reported.
+- **`@jiscribe/doc` exports `collectGeometryExtentKeys`**: the doc fields that
+  hold a geometry's size (a rect's `width` / `height`, an ellipse's `rx` /
+  `ry`), read off the same declaration the parser validates them by.
+- **`@jiscribe/ai-tools` exports `MIN_OBJECT_BOX_SIZE`**: the smallest width
+  and height `add_objects` and `resize_objects` give a shape's box, for a host
+  whose own tools size a box another way to derive its floor from.
 - **`@jiscribe/geometry` exports `calcRotatedFrameScaleFactors`** (and its
   result type `RotatedFrameScaleFactors`): what a rotated frame's own width and
   height are multiplied by when the space it sits in is stretched along the
@@ -233,6 +285,94 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Changed
 
+- **Breaking: connection anchors stand off a shape's border, not its edge.**
+  The dots around a selected shape were placed a fixed distance on screen from
+  its edge, so a thick border, or an ordinary one zoomed far in, ran under
+  them. The distance is now measured from the border's outer side on every
+  side of every shape: `ConnectionAnchorSpec.offset` and the theme's
+  `handleDimensions.connectionAnchorOffset` keep their values, and a dot moves
+  out by half the border's width. A type that added the border to its own
+  `offset` leaves it out. An ER entity's grips and a table's stand off the
+  border the same way, and so does the menu below a selected shape, which
+  would otherwise cover the dot under it. At the pointed corners of a shape
+  such as a diamond the border reaches further than half its width, so a thick
+  one still comes closer to the dots there.
+- **Breaking: the selection outline keeps its width on screen, and
+  `SELECTION_OUTLINE_WIDTH` is in screen px.** The outline around a selected
+  object, and around a part picked inside one, was stroked in world units and
+  grew with the zoom; it is now 1.5 px on screen at any zoom, what it was at
+  100%. The constant (`@jiscribe/canvas`, `@jiscribe/canvas-sdk`) keeps its
+  value, so a control stroked with it to match the outline divides it by its
+  `zoom` prop. A table's grips keep their border in world units, as the grips
+  themselves are.
+- **Batch text and vertex edits look their objects up once (`@jiscribe/doc`).**
+  `setTexts`, `setInlineTextStyles` and `setPointsMany` walked the tree from the
+  top for every entry; they now find every entry's object in one walk, as the
+  other batch ops do. Retexting all 5,000 shapes of a document in one call
+  takes about 4 ms instead of 520. What the ops write, and the errors they
+  give, are unchanged.
+- **Routing connectors around shapes is faster (`@jiscribe/layout`).** The
+  search worked out a state's estimate of the cost left again each time it
+  queued the state at a lower cost; it now works it out once per search. A
+  hundred connectors among a hundred shapes route in roughly 15 to 20% less
+  time. The routes are unchanged.
+- **An ER entity's column names and types are centered on their row by
+  default** (`verticalAlign: "middle"`, formerly `"top"`), as its keys were. In
+  a row whose texts differ in size, a smaller name or type that states no
+  `verticalAlign` moves to the row's middle, in saved documents too. One holding
+  a line break is cut at the row's top and bottom edges instead of keeping its
+  first line, and `jiscribe diagnose` words it so.
+- **An ER entity's row and lane grips are thin bars.** The numbered heading
+  cells down the left edge and the named ones (Key / Name / Type) across the
+  top are replaced by a rounded bar per row and per lane, standing a little
+  clear of the entity and painted in the canvas's handle paints: the handle
+  fill outlined in the accent, the two swapped while picked. They carry no
+  label, and keep their thickness and their distance from the entity on screen
+  at any zoom, as the handles do. They are drawn over the selection outline.
+  What is pressed is wider than the bar: from the entity's border to past the
+  bar, the full length of the row or lane. The connection points on the top
+  and left edges move in with them, the grips reaching less far out, and stand
+  the same distance out at any zoom.
+- **Breaking: `mapTransformDocToState` and `mapTransformStateToDoc`
+  (`@jiscribe/canvas`, `@jiscribe/canvas-sdk`) take the type's
+  features as a second argument.** They map the fields of each flag its
+  `transform` declares and no others, so a type without `turnAndFlip` gets no
+  `rotation` / `scaleX` / `scaleY` on its state and writes no `rotation` /
+  `flipX` / `flipY` back. Pass the type's own features constant. The doc or
+  state argument may be of a type that declares none of the transform fields.
+- **`createFrameObject` and `createFrameBehavior` (`@jiscribe/canvas`,
+  `@jiscribe/canvas-sdk`) take any frame state.** `createFrameObject`'s state
+  was required to carry `rotation` / `scaleX` / `scaleY` and now needs only the
+  frame (`cx` / `cy` / `width` / `height`); `createFrameBehavior`'s was
+  required to be a `TransformedFrame` and now is an `ObjectState & Frame`. The
+  turn drawn and computed with is read through `readTransformedFrame`, and a
+  state of a type without `turnAndFlip` is written back with its frame alone.
+- **Wrapping a long line of text measures it far fewer times
+  (`@jiscribe/doc`).** A visual line was measured from its start once for
+  every word or CJK character added to it; where it ends is now searched for,
+  so a 600-character Japanese paragraph wraps in about a third of the time and
+  an English one in about two thirds, in the browser and in the Node tools
+  alike. Only a line made up entirely of characters whose width never shrinks
+  as the stretch grows (Latin, Greek, Cyrillic, kana, Han, Hangul syllables,
+  digits, punctuation and plain symbols) is searched; a line holding anything
+  else (emoji, Arabic, combining marks) is wrapped piece by piece as before.
+  Where lines break is unchanged, with one caveat in Chrome: `measureText` can
+  report a slightly different width for the same string depending on what was
+  measured before it, so a break that sits exactly on the edge can move (2 of
+  28,152 lines in a sweep over eight fonts).
+- **The AI tools refuse a coordinate, size, offset or spacing past
+  `GEOMETRY_MAGNITUDE_MAX` in their arguments**: `add_objects`,
+  `set_positions`, `resize_objects`, `set_height_mode`, `translate_objects`,
+  `distribute_objects`' `spacing`, `layout_objects`' `nodeSpacing` /
+  `rankSpacing`, `set_points_many`, and `connect_many` / `update_connectors`'
+  points and `labelOffset` (`hit_test`'s point shares the schema). An edit
+  whose arguments are inside the bound but whose result is not is refused by
+  the write-back instead.
+- **The doc op `resizeObject(s)` refuses a shape whose box is too large to be
+  finite** (an ellipse whose radius doubles past the largest number), which it
+  used to scale by 0 into a shape 0 wide.
+- **The AI tool `add_objects` refuses a `width` or `height` below 1**, as
+  `resize_objects` already did; it used to take 0 and leave a zero-size shape.
 - **A shape that states no `height` and is turned or flipped vertically is
   anchored by its own top edge.** Its stored `x` / `y` now put the middle of
   the side its first line of text is on at `(x + width / 2, y)`, rotation and
@@ -328,9 +468,23 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   its zoom, and stops at the scroll wall. A repeated Paste no longer jumps its
   copy to the middle of the view when the next step would leave it: the copy
   keeps its spacing from the one before, and the view follows it.
+- **A commit converts to a doc only the objects it changed and the groups and
+  containers holding them (`@jiscribe/canvas`).** Every commit used to rebuild
+  the whole document for `onCommit`; the conversion now reuses the object
+  nodes of the conversion before it for everything else. With 5,000 objects, a
+  commit that moves one of them converts in about 2 ms instead of 18 ms; a
+  commit that changes every object costs what it did. Two contracts are now
+  stated where they were assumed: the doc handed to `onCommit` is read-only,
+  because its nodes are shared with other docs the canvas builds (copy it
+  before editing), and a plugin mapper's `toDoc` depends on its state alone
+  and never writes to a node it has returned.
 
 ### Removed
 
+- **Breaking: `ObjectTransformHandles.rotate` (`@jiscribe/canvas`) is gone.**
+  Whether the rotation knob is drawn follows the selection: it is drawn unless
+  the selection holds, at any depth, an object of a frame type whose
+  `features.transform` gives no `turnAndFlip`.
 - **Breaking: `@jiscribe/canvas/unstable`, `@jiscribe/doc/unstable` and every
   deeper `@jiscribe/doc` path are gone.** What they exported is on the package
   roots: import from `@jiscribe/canvas` and `@jiscribe/doc` instead. That
@@ -344,6 +498,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Fixed
 
+- **Canvas: a resize no longer leaves a shape 0 wide or 0 tall.** Dragging a
+  handle onto the opposite edge stops the shape at 1px, the floor a group
+  already had; the size the property panel states is floored at the same
+  1px. A type's own larger minimum (a table, an ER entity) still wins, and
+  dragging past the opposite edge still flips the shape as before.
 - **The doc op `setHeightMode` and the AI tool `set_height_mode` keep a rotated
   shape where it is drawn.** Its height was changed about its untransformed
   corner, so a rect turned 90° and made taller slid sideways; the shape's own
@@ -399,6 +558,13 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   target) the line met the head at its shoulder. The head now faces from the
   point its own length back along the curve to its tip, as a head on a curved
   polyline does.
+- **Text a browser keeps joined no longer wraps between characters.** Where a
+  line breaks was computed as if private-use characters, scripts such as Lisu
+  and Vai, mathematical alphanumerics and emoji like 🔴 💯 🎵 could be parted
+  anywhere, where the browser moves a run of them to the next line whole, so the
+  line count, the auto height and the exported SVG could differ from the drawing.
+  CJK, kana, Hangul syllables and the emoji the browser breaks between wrap as
+  before.
 - **Letting go of the rotation knob or a resize handle where the drag started
   no longer adds an undo step.** A turn brought back to its starting angle, or
   a resize brought back to its starting frame (at the precision the document

@@ -57,6 +57,13 @@ type ConnectionAnchorsProps = {
 	 */
 	connectionAnchors?: ResolvedConnectionAnchors | null;
 	/**
+	 * How far the shape's border reaches outside its edge, in world units
+	 * (resolveBorderOutset); added to every dot's distance, so the dots stand off
+	 * the border's outer side.
+	 * @default 0
+	 */
+	borderOutset?: number;
+	/**
 	 * Zoom level for adjusting handle sizes.
 	 * @default 1
 	 */
@@ -82,6 +89,7 @@ const ConnectionAnchorsComponent: React.FC<ConnectionAnchorsProps> = ({
 	anchorRegion,
 	extraConnectPoints,
 	connectionAnchors,
+	borderOutset = 0,
 	zoom = 1,
 }) => {
 	const { rotation, scaleX, scaleY } = frame;
@@ -92,7 +100,9 @@ const ConnectionAnchorsComponent: React.FC<ConnectionAnchorsProps> = ({
 	const adjustedStrokeWidth = handleDimensions.anchorStrokeWidth / zoom;
 	const resolveAdjustedOffset = (anchorId: string): number =>
 		(connectionAnchors?.[anchorId]?.offset ??
-			handleDimensions.connectionAnchorOffset) / zoom;
+			handleDimensions.connectionAnchorOffset) /
+			zoom +
+		borderOutset;
 	const topOffset = resolveAdjustedOffset("topCenter");
 	const rightOffset = resolveAdjustedOffset("rightCenter");
 	const bottomOffset = resolveAdjustedOffset("bottomCenter");

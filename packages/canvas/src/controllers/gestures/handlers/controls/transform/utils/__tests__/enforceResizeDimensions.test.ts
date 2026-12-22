@@ -2,10 +2,13 @@ import type { TransformedFrame } from "@jiscribe/geometry";
 import { describe, it, expect } from "vitest";
 
 import type { TransformState } from "../../../../../../../states/objects/base/TransformState";
+import { MIN_GROUP_DIMENSION } from "../../../../../../../states/utils/groupDimensions";
 import {
 	calcHeightWithAspectRatio,
 	calcWidthWithAspectRatio,
 	enforceResizeDimensions,
+	floorResizeMinimums,
+	MIN_RESIZE_DIMENSION,
 } from "../enforceResizeDimensions";
 
 const makeFrame = (
@@ -120,5 +123,36 @@ describe("enforceResizeDimensions", () => {
 				height: 20,
 			});
 		});
+	});
+});
+
+describe("floorResizeMinimums", () => {
+	it("raises an unset minimum to MIN_RESIZE_DIMENSION for a shape", () => {
+		const floored = floorResizeMinimums(makeFrame(), false);
+
+		expect(floored.minWidth).toBe(MIN_RESIZE_DIMENSION);
+		expect(floored.minHeight).toBe(MIN_RESIZE_DIMENSION);
+	});
+
+	it("keeps a type's own minimum above the floor", () => {
+		const floored = floorResizeMinimums(makeFrame(40, 0.5), false);
+
+		expect(floored.minWidth).toBe(40);
+		expect(floored.minHeight).toBe(MIN_RESIZE_DIMENSION);
+	});
+
+	it("gives a group at least MIN_GROUP_DIMENSION", () => {
+		const floored = floorResizeMinimums(makeFrame(), true);
+
+		expect(floored.minWidth).toBe(MIN_GROUP_DIMENSION);
+		expect(floored.minHeight).toBe(MIN_GROUP_DIMENSION);
+	});
+
+	it("leaves the frame it was given untouched", () => {
+		const frame = makeFrame();
+
+		floorResizeMinimums(frame, false);
+
+		expect(frame.minWidth).toBeUndefined();
 	});
 });

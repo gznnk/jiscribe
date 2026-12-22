@@ -116,6 +116,10 @@ describe("calcTransformDragResize", () => {
 		const state = stateOf(turned, {
 			selection: selectionOf(["r", "s"]),
 			multiSelectGroup: {
+				cx: 50,
+				cy: 50,
+				width: 100,
+				height: 100,
 				rotation: 0,
 				scaleX: 1,
 				scaleY: 1,
@@ -127,12 +131,31 @@ describe("calcTransformDragResize", () => {
 		).toEqual({ rotation: 0, scaleX: 1, scaleY: 1 });
 	});
 
-	it("answers null for the rotation knob and for a frame without a transform", () => {
+	it("answers null for the rotation knob and for a selection with no frame", () => {
 		expect(
 			calcTransformDragResize(stateOf(turned), dragStart(), "rotation"),
 		).toBeNull();
+		const vertices = {
+			id: "c",
+			type: "connector",
+		} as unknown as ObjectState;
 		expect(
-			calcTransformDragResize(stateOf(rect()), dragStart(), "bottomRight"),
+			calcTransformDragResize(stateOf(vertices), dragStart(), "bottomRight"),
 		).toBeNull();
+	});
+
+	it("states a frame of a type without turnAndFlip unturned, stray turn fields ignored", () => {
+		const unturned = rect({
+			features: { type: "grid", geometry: "rect" },
+			rotation: 30,
+			scaleX: -1,
+		});
+
+		expect(
+			calcTransformDragResize(stateOf(unturned), dragStart(), "bottomRight"),
+		).toEqual({
+			axes: { width: "start", height: "start" },
+			frame: { rotation: 0, scaleX: 1, scaleY: 1 },
+		});
 	});
 });

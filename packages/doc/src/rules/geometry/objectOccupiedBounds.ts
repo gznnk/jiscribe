@@ -9,13 +9,14 @@ import { getObjectBounds, unionBounds } from "./objectBounds";
 import { readDocTransform } from "./readDocTransform";
 import { geometryOf } from "./readGeometryFields";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
+import { readTransformFeatures } from "../../model/objects/types/TransformFeatures";
 import type { DocDefinitions } from "../../plugin/DocDefinitions";
 import { readChildren } from "../tree/readChildren";
 
 /**
  * Whether `object` is drawn turned off the world axes, so {@link getObjectOccupiedBounds}
- * measures it by its turned frame rather than by {@link getObjectBounds}: a type with
- * `features.transform` whose `rotation` is not a multiple of 180°. A group never is,
+ * measures it by its turned frame rather than by {@link getObjectBounds}: a type declaring
+ * `turnAndFlip` (ObjectFeatures.transform) whose `rotation` is not a multiple of 180°. A group never is,
  * its own turn being left out of the box it occupies.
  *
  * @param object - Any doc object
@@ -24,10 +25,15 @@ import { readChildren } from "../tree/readChildren";
 export const isTurnedOffAxis = (
 	object: ObjectRecord,
 	definitions: DocDefinitions,
-): boolean =>
-	geometryOf(object, definitions) !== "none" &&
-	definitions.get(object.type)?.features.transform === true &&
-	readDocTransform(object).rotation % 180 !== 0;
+): boolean => {
+	const features = definitions.get(object.type)?.features;
+	return (
+		geometryOf(object, definitions) !== "none" &&
+		features !== undefined &&
+		readTransformFeatures(features).turnAndFlip &&
+		readDocTransform(object).rotation % 180 !== 0
+	);
+};
 
 /**
  * Axis-aligned box an object occupies as drawn, in world coordinates and the
@@ -43,10 +49,9 @@ export const isTurnedOffAxis = (
  *
  * A group is the union of its children's occupied boxes, its own `rotation` and
  * flips left out as the canvas leaves them out; a connector among them adds
- * nothing, since it follows the shapes it joins. A type without
- * `features.transform` (every poly and route type) carries no turn and is measured
- * by {@link getObjectBounds}. That includes a rect or ellipse type declaring no
- * transform, which the canvas cannot measure at all; no shipped type is one.
+ * nothing, since it follows the shapes it joins. A type without `turnAndFlip`
+ * (every poly and route type, and a frame type declaring none) carries no turn
+ * and is measured by {@link getObjectBounds}.
  *
  * @param object - Any doc object
  * @param definitions - Type table the box declaration, `features.geometry`,

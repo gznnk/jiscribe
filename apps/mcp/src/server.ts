@@ -4,6 +4,7 @@ import path from "node:path";
 import {
 	isAiDocOp,
 	isCanvasHandleTool,
+	MIN_OBJECT_BOX_SIZE,
 	toDrivesMismatchText,
 	toOutcomeText,
 	toThrownText,
@@ -11,7 +12,7 @@ import {
 	type CanvasToolArgs,
 	type CanvasToolDescriptor,
 } from "@jiscribe/ai-tools";
-import { DocOperationError } from "@jiscribe/doc";
+import { DocOperationError, GEOMETRY_MAGNITUDE_MAX } from "@jiscribe/doc";
 import type { Diagnostic, MeasuredSourceText } from "@jiscribe/doc-tools";
 import {
 	resolveContentBox,
@@ -143,6 +144,9 @@ export type { BrowserOpenOptions } from "./host/openBrowser";
 // the ellipse factory's default box, so the argument descriptions can name them.
 const DEFAULT_ELLIPSE_RX = 80;
 const DEFAULT_ELLIPSE_RY = 50;
+
+/** add_ellipses' smallest radius: half the width and height add_objects holds a box to. */
+const MIN_ELLIPSE_RADIUS = MIN_OBJECT_BOX_SIZE / 2;
 
 /**
  * The font stack a document with no font specified is drawn in (the same sans as
@@ -445,21 +449,31 @@ export function createJiscribeMcpServer(
 						.array(
 							z
 								.object({
-									cx: z.number().describe("Center x in px."),
-									cy: z.number().describe("Center y in px."),
+									cx: z
+										.number()
+										.min(-GEOMETRY_MAGNITUDE_MAX)
+										.max(GEOMETRY_MAGNITUDE_MAX)
+										.describe("Center x in px."),
+									cy: z
+										.number()
+										.min(-GEOMETRY_MAGNITUDE_MAX)
+										.max(GEOMETRY_MAGNITUDE_MAX)
+										.describe("Center y in px."),
 									rx: z
 										.number()
-										.min(0)
+										.min(MIN_ELLIPSE_RADIUS)
+										.max(GEOMETRY_MAGNITUDE_MAX)
 										.optional()
 										.describe(
-											`X radius in px (default ${DEFAULT_ELLIPSE_RX}).`,
+											`X radius in px, at least ${MIN_ELLIPSE_RADIUS} (default ${DEFAULT_ELLIPSE_RX}).`,
 										),
 									ry: z
 										.number()
-										.min(0)
+										.min(MIN_ELLIPSE_RADIUS)
+										.max(GEOMETRY_MAGNITUDE_MAX)
 										.optional()
 										.describe(
-											`Y radius in px (default ${DEFAULT_ELLIPSE_RY}).`,
+											`Y radius in px, at least ${MIN_ELLIPSE_RADIUS} (default ${DEFAULT_ELLIPSE_RY}).`,
 										),
 									text: z
 										.string()

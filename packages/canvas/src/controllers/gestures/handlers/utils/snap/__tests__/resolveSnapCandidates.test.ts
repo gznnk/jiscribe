@@ -1,6 +1,7 @@
 import type { CanvasDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
+import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import { createInitialControllerState } from "../../../../../reducer/createInitialControllerState";
 import { createTestRegistries } from "../../../../../registries/createCanvasRegistries";
@@ -56,6 +57,29 @@ describe("resolveSnapCandidates", () => {
 		expect(resolved.snapCandidates.x.some((c) => c.objectId === "c1")).toBe(
 			false,
 		);
+	});
+
+	it("takes the candidates of a frame of a type without turnAndFlip, which carries no turn fields", () => {
+		const grid = {
+			id: "g1",
+			type: "grid",
+			features: { type: "grid", geometry: "rect", transform: {} },
+			cx: 20,
+			cy: 10,
+			width: 40,
+			height: 20,
+		} as unknown as ObjectState;
+		const state = {
+			objects: { g1: grid },
+			dragStartCaches: resetUiState().dragStartCaches,
+		};
+
+		const resolved = resolveSnapCandidates(state);
+
+		expect(Object.keys(resolved.keyPoints)).toEqual(["g1"]);
+		expect(resolved.snapCandidates.x.map((c) => c.coordinate)).toEqual([
+			0, 20, 40,
+		]);
 	});
 
 	it("hands back the caches it built, keyed by the object each was taken from", () => {

@@ -6,11 +6,9 @@ import {
 	TEXT_BOX_PADDING_X,
 	TEXT_BOX_PADDING_Y,
 	layoutVisualLines,
+	readTransformedFrame,
 } from "@jiscribe/doc";
-import {
-	convertBoundingBoxToRect,
-	isTransformedFrame,
-} from "@jiscribe/geometry";
+import { convertBoundingBoxToRect, isFrame } from "@jiscribe/geometry";
 import type { Dimensions, Rect } from "@jiscribe/geometry";
 
 import { TEXT_SLOT_PART_KIND } from "../../../rendering/objects/registry/ObjectPartKindRegistry";
@@ -131,7 +129,8 @@ export const measureTextSlot = (
 		objectTextMeasurer: Pick<ObjectTextMeasurerRegistry, "get">;
 	},
 ): TextSlotMeasurement | null => {
-	if (!isTransformedFrame(object) || !isTextStyleState(object)) {
+	const frame = readTransformedFrame(object);
+	if (frame === null || !isFrame(object) || !isTextStyleState(object)) {
 		return null;
 	}
 	const slot = object.text?.[slotId];
@@ -164,7 +163,7 @@ export const measureTextSlot = (
 
 	return {
 		textSlotId: slotId,
-		bounds: convertBoundingBoxToRect(calcTransformedRectBounds(region, object)),
+		bounds: convertBoundingBoxToRect(calcTransformedRectBounds(region, frame)),
 		textSize,
 		regionSize,
 		lineCount,

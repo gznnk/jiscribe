@@ -5,6 +5,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
+import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import {
 	createTestPathDrawMode,
 	createTestPathPreview,
@@ -15,7 +16,9 @@ import type {
 	PathPreview,
 } from "../../../../CanvasTypes";
 import { createInitialControllerState } from "../../../../reducer/createInitialControllerState";
+import { CanvasRegistriesContext } from "../../../../registries/CanvasRegistriesContext";
 import { createTestRegistries } from "../../../../registries/createCanvasRegistries";
+import { selectionOf } from "../../../../selection/__tests__/support/selectionOf";
 import type { Stencil } from "../../../objects/Stencil";
 import { CanvasControlLayers } from "../CanvasControlLayers";
 
@@ -118,5 +121,184 @@ describe("CanvasControlLayers guides while a path is open", () => {
 		expect(drawn.snapX).toEqual([]);
 		expect(drawn.axisLockY).toEqual([]);
 		expect(drawn.previewCount).toBe(0);
+	});
+});
+
+describe("CanvasControlLayers rotation knob", () => {
+	/** A rect, which its type lets turn, selected alone. */
+	const selectedRect = {
+		objects: {
+			"rect-1": {
+				id: "rect-1",
+				type: "rect",
+				features: { type: "rect", geometry: "rect", transform: true },
+				cx: 50,
+				cy: 25,
+				width: 100,
+				height: 50,
+				rotation: 0,
+				scaleX: 1,
+				scaleY: 1,
+			} as unknown as ObjectState,
+		},
+		selection: selectionOf(["rect-1"]),
+	};
+
+	const hasKnob = (overrides: Partial<CanvasControllerState>): boolean => {
+		const canvasState: CanvasControllerState = {
+			...createInitialControllerState(emptyDoc, registries),
+			...selectedRect,
+			...overrides,
+		};
+		container = document.createElement("div");
+		document.body.appendChild(container);
+		root = createRoot(container);
+		const mounted = root;
+		act(() =>
+			mounted.render(
+				<svg>
+					<CanvasControlLayers
+						canvasState={canvasState}
+						draftObjects={canvasState.objects}
+					/>
+				</svg>,
+			),
+		);
+		return container.querySelector('[data-action="rotation"]') !== null;
+	};
+
+	it("is drawn for a selection its types let turn", () => {
+		expect(hasKnob({})).toBe(true);
+	});
+
+	/** A frame of a type declaring no turnAndFlip: never turned, never flipped. */
+	const unturnableFrame = {
+		...selectedRect.objects["rect-1"],
+		id: "tile-1",
+		type: "tile",
+		features: { type: "tile", geometry: "rect", transform: {} },
+		cx: 200,
+	} as unknown as ObjectState;
+
+	it("is not drawn for a frame type without turnAndFlip selected alone", () => {
+		expect(
+			hasKnob({
+				objects: { ...selectedRect.objects, "tile-1": unturnableFrame },
+				selection: selectionOf(["tile-1"]),
+			}),
+		).toBe(false);
+	});
+
+	it("is not drawn for a group holding a frame type without turnAndFlip", () => {
+		const group = {
+			...selectedRect.objects["rect-1"],
+			id: "group-1",
+			type: "group",
+			features: { type: "group", geometry: "rect", transform: true },
+			childIds: ["rect-1", "tile-1"],
+		} as unknown as ObjectState;
+
+		expect(
+			hasKnob({
+				objects: {
+					...selectedRect.objects,
+					"tile-1": unturnableFrame,
+					"group-1": group,
+				},
+				selection: selectionOf(["group-1"]),
+			}),
+		).toBe(false);
+	});
+
+	it("follows the answer a transform drag read at its start", () => {
+		const transformDrag = {
+			kind: "transform",
+			startSnapshot: { allowedSelectionTransforms: { turnAndFlip: false } },
+			snapFeedback: null,
+			axisLockFeedback: null,
+		} as unknown as CanvasDrag;
+
+		expect(hasKnob({ drag: transformDrag })).toBe(false);
+	});
+});
+
+describe("CanvasControlLayers selection outline", () => {
+	/** A frame of a type whose parts are boxes of their own, so one of them can be picked. */
+	const tile = {
+		id: "tile-1",
+		type: "tile",
+		features: { type: "tile", geometry: "rect", transform: {} },
+		cx: 50,
+		cy: 25,
+		width: 100,
+		height: 50,
+	} as unknown as ObjectState;
+
+	const partRegistries = createTestRegistries();
+	partRegistries.objectPartKind.register("tile", [
+		{
+			kind: "cell",
+			has: () => true,
+			list: () => ["a"],
+			region: () => ({ x: -10, y: -10, width: 20, height: 20 }),
+		},
+	]);
+
+	/** Renders the layers at 200% and reads the stroke widths the overlay and the rects in it state. */
+	const renderOutlineStrokes = (
+		selection: CanvasControllerState["selection"],
+	) => {
+		const initialState = createInitialControllerState(emptyDoc, partRegistries);
+		const canvasState: CanvasControllerState = {
+			...initialState,
+			objects: { "tile-1": tile },
+			selection,
+			viewport: { ...initialState.viewport, zoom: 2 },
+		};
+		container = document.createElement("div");
+		document.body.appendChild(container);
+		root = createRoot(container);
+		const mounted = root;
+		act(() =>
+			mounted.render(
+				<CanvasRegistriesContext.Provider value={partRegistries}>
+					<svg>
+						<CanvasControlLayers
+							canvasState={canvasState}
+							draftObjects={canvasState.objects}
+						/>
+					</svg>
+				</CanvasRegistriesContext.Provider>,
+			),
+		);
+		const overlay = container.querySelector('[data-layer="selection-overlay"]');
+		return {
+			overlay: overlay?.getAttribute("stroke-width"),
+			rects: [...(overlay?.querySelectorAll("rect") ?? [])].map((rect) => ({
+				isPart: rect.getAttribute("data-testid") === "part-outline",
+				strokeWidth: rect.getAttribute("stroke-width"),
+			})),
+		};
+	};
+
+	it("halves the stroke at 200% for an object's outline, which states no width of its own", () => {
+		expect(renderOutlineStrokes(selectionOf(["tile-1"]))).toEqual({
+			overlay: "0.75",
+			rects: [{ isPart: false, strokeWidth: null }],
+		});
+	});
+
+	it("halves the stroke at 200% for a picked part's outline, which states no width of its own", () => {
+		expect(
+			renderOutlineStrokes(
+				selectionOf(["tile-1"], {
+					kind: "cell",
+					ranges: [{ anchorId: "a", focusId: "a" }],
+				}),
+			),
+		).toEqual({
+			overlay: "0.75",
+			rects: [{ isPart: true, strokeWidth: null }],
+		});
 	});
 });

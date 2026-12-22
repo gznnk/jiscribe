@@ -46,6 +46,21 @@ export type { MetaDoc } from "./model/objects/base/MetaDoc";
 export type { OpaqueObjectDoc } from "./model/objects/base/OpaqueObjectDoc";
 export type { ObjectType } from "./model/objects/types/ObjectType";
 export type { ObjectFeatures } from "./model/objects/types/ObjectFeatures";
+// The one reading of ObjectFeatures.transform (two flags: turnAndFlip, aspectLock),
+// the TransformDoc field names they carry, and the per-type check of a type never
+// turned (a selection and a group holding one are refused a turn).
+export type { TransformFeatures } from "./model/objects/types/TransformFeatures";
+// A value that may be a frame (a canvas state, a connector end's owner), read as the
+// TransformedFrame geometry is computed with: unturned for a type without turnAndFlip.
+export {
+	readTurnAndFlip,
+	readTransformedFrame,
+} from "./rules/geometry/readTransformedFrame";
+export {
+	collectTransformKeys,
+	isUnturnableFrame,
+	readTransformFeatures,
+} from "./model/objects/types/TransformFeatures";
 // What a walk over a document's object tree descends into: the children of an object
 // whose type declares them (ObjectFeatures.children), never an opaque object's.
 export { readChildren } from "./rules/tree/readChildren";
@@ -590,9 +605,16 @@ export {
 } from "./model/objects/types/EndpointRef";
 export type { GeometryType } from "./model/objects/types/GeometryType";
 export {
+	GEOMETRY_MAGNITUDE_MAX,
 	GEOMETRY_SIZE_MIN,
 	isPointsGeometry,
 } from "./model/objects/types/GeometryType";
+export { collectGeometryExtentKeys } from "./validators/fieldGroups/validateGeometryFields";
+export { findGeometryValuesOverMax } from "./validators/canvas/findGeometryValuesOverMax";
+export type {
+	GeometryValueOverMax,
+	GeometryValueOverMaxKind,
+} from "./validators/canvas/findGeometryValuesOverMax";
 export { ObjectTypes } from "./model/objects/types/ObjectType";
 export type { Poly } from "./model/objects/types/Poly";
 export { isPoly } from "./model/objects/types/Poly";

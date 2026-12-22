@@ -91,6 +91,25 @@ describe("extract", () => {
 		expect(readFileSync(output, "utf8")).toBe(savedForm(EMBEDDED_DOC_TEXT));
 	});
 
+	it("writes out a document holding a shape past the coordinate bound, which the image already carried", async () => {
+		const image = join(workDir, "far.jis.png");
+		const output = join(workDir, "far.jis.json");
+		const farDocText = JSON.stringify({
+			version: 1,
+			root: [
+				{ id: "far", type: "rect", x: 2000000, y: 0, width: 40, height: 40 },
+			],
+		});
+		writePngWithDoc(image, farDocText);
+
+		const { code, stderr } = await capture(() =>
+			runExtractCommand([image, "-o", output]),
+		);
+		expect(stderr).toBe("");
+		expect(code).toBe(0);
+		expect(readFileSync(output, "utf8")).toBe(savedForm(farDocText));
+	});
+
 	it("exits 1 and writes nothing for an image carrying no document", async () => {
 		const image = join(workDir, "plain.png");
 		const output = join(workDir, "from-plain.jis.json");

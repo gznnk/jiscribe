@@ -1,3 +1,4 @@
+import { PolygonFeatures } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
@@ -6,8 +7,10 @@ import { MIN_GROUP_DIMENSION } from "../../../../../../states/utils/groupDimensi
 import type { CanvasControllerState } from "../../../../../CanvasTypes";
 import { createTestRegistries } from "../../../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../../../selection/__tests__/support/selectionOf";
+import { readAllowedSelectionTransforms } from "../../../../../utils/readAllowedSelectionTransforms";
 import type { CanvasEvent } from "../../../../registry/GestureHandlerTypes";
 import { TransformControlHandler } from "../TransformControlHandler";
+import { MIN_RESIZE_DIMENSION } from "../utils/enforceResizeDimensions";
 
 const registries = createTestRegistries();
 
@@ -84,6 +87,9 @@ const makeGroupResizeState = (): CanvasControllerState => {
 				snapCandidates: { x: [], y: [] },
 				selection: selectionOf(["g"]),
 				selectedIdsWithDescendants: new Set(["g", "a"]),
+				allowedSelectionTransforms: readAllowedSelectionTransforms(objects, [
+					"g",
+				]),
 				multiSelectGroup: null,
 				viewport,
 			},
@@ -114,12 +120,56 @@ const makeDragState = (): CanvasControllerState => {
 				snapCandidates: null,
 				selection: selectionOf(["rect-1"]),
 				selectedIdsWithDescendants: new Set(["rect-1"]),
+				allowedSelectionTransforms: readAllowedSelectionTransforms(
+					{ "rect-1": rect },
+					["rect-1"],
+				),
 				multiSelectGroup: null,
 				viewport: { minX: 0, minY: 0, width: 800, height: 600, zoom: 1 },
 			},
 		},
 	} as unknown as CanvasControllerState;
 };
+
+/**
+ * A resize drag on a single selected rect (100x100 at center 50,50) carrying
+ * the given frame overrides, the snapshot holding the same rect.
+ */
+const makeSingleRectDragState = (
+	overrides: Record<string, unknown>,
+): CanvasControllerState => {
+	const base = makeDragState();
+	const rect = {
+		...base.objects["rect-1"],
+		...overrides,
+	} as unknown as ObjectState;
+	const objects = { "rect-1": rect };
+	return {
+		...base,
+		objects,
+		drag: base.drag && {
+			...base.drag,
+			startSnapshot: { ...base.drag.startSnapshot, objects },
+		},
+	} as CanvasControllerState;
+};
+
+/** A drag on the given anchor with the cursor at (x, y). Ctrl skips snapping. */
+const makeAnchorDragEvent = (
+	anchor: string,
+	x: number,
+	y: number,
+	shift = false,
+): CanvasEvent =>
+	({
+		type: "drag",
+		targetKind: "control",
+		targetId: "transform",
+		targetAction: `resize:${anchor}`,
+		button: 0,
+		mods: { ctrl: true, shift, alt: false, meta: false },
+		last: { x, y },
+	}) as unknown as CanvasEvent;
 
 /** A drag on the bottomRight anchor with the cursor at (x, y). Ctrl skips snapping. */
 const makeDragEvent = (x: number, y: number): CanvasEvent =>
@@ -216,6 +266,101 @@ describe("TransformControlHandler", () => {
 			const group = next.objects["g"] as GroupState;
 			expect(group.width).toBeCloseTo(200);
 			expect(group.height).toBeCloseTo(150);
+		});
+	});
+
+	describe("single shape resize minimum", () => {
+		const resizedRect = (
+			overrides: Record<string, unknown>,
+			event: CanvasEvent,
+		) =>
+			new TransformControlHandler().handle(
+				makeSingleRectDragState(overrides),
+				event,
+				registries,
+			).objects["rect-1"] as unknown as {
+				cx: number;
+				cy: number;
+				width: number;
+				height: number;
+				scaleX: number;
+				scaleY: number;
+				minWidth?: number;
+			};
+
+		it("stops the right edge dragged onto the left one at MIN_RESIZE_DIMENSION", () => {
+			const rect = resizedRect({}, makeAnchorDragEvent("rightCenter", 0, 50));
+
+			expect(rect).toMatchObject({
+				width: MIN_RESIZE_DIMENSION,
+				height: 100,
+				cx: MIN_RESIZE_DIMENSION / 2,
+				cy: 50,
+				scaleX: 1,
+			});
+		});
+
+		it("stops the bottom edge dragged onto the top one at MIN_RESIZE_DIMENSION", () => {
+			const rect = resizedRect({}, makeAnchorDragEvent("bottomCenter", 50, 0));
+
+			expect(rect).toMatchObject({
+				width: 100,
+				height: MIN_RESIZE_DIMENSION,
+				cy: MIN_RESIZE_DIMENSION / 2,
+				scaleY: 1,
+			});
+		});
+
+		it("stops a proportional (Shift) corner drag at the floor on both axes, unflipped", () => {
+			const rect = resizedRect(
+				{},
+				makeAnchorDragEvent("bottomRight", 0, 0, true),
+			);
+
+			expect(rect).toMatchObject({
+				width: MIN_RESIZE_DIMENSION,
+				height: MIN_RESIZE_DIMENSION,
+				cx: MIN_RESIZE_DIMENSION / 2,
+				cy: MIN_RESIZE_DIMENSION / 2,
+				scaleX: 1,
+				scaleY: 1,
+			});
+		});
+
+		it("keeps the fixed edge of a rotated shape where it was", () => {
+			// Turned 90 degrees about (50, 50): the local right edge's middle is
+			// at (50, 100) and the left edge's, which stays, at (50, 0).
+			const rect = resizedRect(
+				{ rotation: 90 },
+				makeAnchorDragEvent("rightCenter", 50, 0),
+			);
+
+			expect(rect.width).toBeCloseTo(MIN_RESIZE_DIMENSION);
+			expect(rect.height).toBeCloseTo(100);
+			expect(rect.cx).toBeCloseTo(50);
+			expect(rect.cy).toBeCloseTo(MIN_RESIZE_DIMENSION / 2);
+		});
+
+		it("still flips a shape whose edge is dragged past the opposite one", () => {
+			const rect = resizedRect({}, makeAnchorDragEvent("rightCenter", -30, 50));
+
+			expect(rect).toMatchObject({ width: 30, cx: -15, scaleX: -1 });
+		});
+
+		it("lifts an axis already at 0 to the floor when the other axis is resized", () => {
+			const rect = resizedRect(
+				{ height: 0 },
+				makeAnchorDragEvent("rightCenter", 150, 50),
+			);
+
+			expect(rect.width).toBe(150);
+			expect(rect.height).toBe(MIN_RESIZE_DIMENSION);
+		});
+
+		it("does not write the floor back to the shape as its minWidth", () => {
+			const rect = resizedRect({}, makeAnchorDragEvent("rightCenter", 0, 50));
+
+			expect(rect.minWidth).toBeUndefined();
 		});
 	});
 
@@ -352,6 +497,7 @@ describe("TransformControlHandler", () => {
 			const polygon = {
 				id: "rect-1",
 				type: "polygon",
+				features: PolygonFeatures,
 				points: [
 					{ x: 0, y: 0 },
 					{ x: 100, y: 0 },
@@ -408,6 +554,7 @@ describe("TransformControlHandler", () => {
 			const polygon = {
 				id: "rect-1",
 				type: "polygon",
+				features: PolygonFeatures,
 				points: [
 					{ x: 0, y: 0 },
 					{ x: 100, y: 0 },
@@ -677,5 +824,288 @@ describe("TransformControlHandler", () => {
 			expect(next.objects).toBe(state.objects);
 			expect(next.commitVersion).toBe(3);
 		});
+	});
+
+	describe("a selection holding a type without turnAndFlip", () => {
+		const UNTURNED_FEATURES = { type: "grid", geometry: "point" };
+		/** A frame of a type declaring no transform: it carries no turn fields. */
+		const unturned = (
+			id: string,
+			cx: number,
+			cy: number,
+			size: number,
+		): ObjectState => {
+			const {
+				rotation: _rotation,
+				scaleX: _scaleX,
+				scaleY: _scaleY,
+				...frame
+			} = makeRect(id, cx, cy, size, size) as unknown as Record<
+				string,
+				unknown
+			>;
+			return {
+				...frame,
+				type: "grid",
+				features: UNTURNED_FEATURES,
+				minWidth: 40,
+				minHeight: 30,
+			} as unknown as ObjectState;
+		};
+
+		/** A drag carrying the bottom-right corner well past the top-left one. */
+		const PAST_TOP_LEFT = makeDragEvent(-200, -200);
+
+		const scaleOf = (object: ObjectState | GroupState | null | undefined) =>
+			object as unknown as { scaleX: number; scaleY: number };
+
+		it("stops a single one at its floor, unflipped", () => {
+			const grid = unturned("rect-1", 50, 50, 100);
+			const state = {
+				...makeDragState(),
+				objects: { "rect-1": grid },
+			} as CanvasControllerState;
+			state.drag = {
+				...state.drag,
+				startSnapshot: {
+					...state.drag?.startSnapshot,
+					objects: { "rect-1": grid },
+					allowedSelectionTransforms: readAllowedSelectionTransforms(
+						{ "rect-1": grid },
+						["rect-1"],
+					),
+				},
+			} as CanvasControllerState["drag"];
+
+			const next = new TransformControlHandler().handle(
+				state,
+				PAST_TOP_LEFT,
+				registries,
+			);
+
+			expect(next.objects["rect-1"]).not.toHaveProperty("scaleX");
+			expect(next.objects["rect-1"]).not.toHaveProperty("scaleY");
+			expect(next.objects["rect-1"]).not.toHaveProperty("rotation");
+			expect(rectOf(next)).toMatchObject({ width: 40, height: 30 });
+		});
+
+		it("stops a multi-selection holding one, flipping none of its members", () => {
+			const objects: Record<string, ObjectState> = {
+				"rect-1": makeRect("rect-1", 25, 50, 50, 100),
+				"grid-1": unturned("grid-1", 75, 50, 50),
+			};
+			const multiSelectGroup = makeGroup("multi", ["rect-1", "grid-1"], {
+				cx: 50,
+				cy: 50,
+				width: 100,
+				height: 100,
+			});
+			const viewport = { minX: 0, minY: 0, width: 1000, height: 800, zoom: 1 };
+			const state = {
+				registries,
+				objects,
+				rootIds: ["rect-1", "grid-1"],
+				selection: selectionOf(["rect-1", "grid-1"]),
+				viewport,
+				multiSelectGroup,
+				drag: {
+					kind: "inert",
+					snapFeedback: null,
+					axisLockFeedback: null,
+					edgeScrollEnabled: false,
+					startSnapshot: {
+						objects,
+						keyPoints: {},
+						bboxes: {},
+						snapCandidates: null,
+						selection: selectionOf(["rect-1", "grid-1"]),
+						selectedIdsWithDescendants: new Set(["rect-1", "grid-1"]),
+						allowedSelectionTransforms: readAllowedSelectionTransforms(
+							objects,
+							["rect-1", "grid-1"],
+						),
+						multiSelectGroup,
+						viewport,
+					},
+				},
+			} as unknown as CanvasControllerState;
+
+			const next = new TransformControlHandler().handle(
+				state,
+				PAST_TOP_LEFT,
+				registries,
+			);
+
+			expect(scaleOf(next.multiSelectGroup)).toMatchObject({
+				scaleX: 1,
+				scaleY: 1,
+			});
+			expect(scaleOf(next.objects["rect-1"])).toMatchObject({
+				scaleX: 1,
+				scaleY: 1,
+			});
+			expect(next.objects["grid-1"]).not.toHaveProperty("scaleX");
+			expect(next.objects["grid-1"]).not.toHaveProperty("scaleY");
+		});
+	});
+
+	describe("a resize of a type without turnAndFlip released at its start size", () => {
+		/** A frame of a type declaring no turnAndFlip: it carries no turn fields. */
+		const resizedOnly = (
+			id: string,
+			cx: number,
+			cy: number,
+			width: number,
+			height: number,
+		): ObjectState => {
+			const {
+				rotation: _rotation,
+				scaleX: _scaleX,
+				scaleY: _scaleY,
+				...frame
+			} = makeRect(id, cx, cy, width, height) as unknown as Record<
+				string,
+				unknown
+			>;
+			return {
+				...frame,
+				type: "grid",
+				features: {
+					type: "grid",
+					geometry: "rect",
+					transform: {},
+				},
+			} as unknown as ObjectState;
+		};
+
+		it("commits nothing for one alone", () => {
+			const handler = new TransformControlHandler();
+			const grid = resizedOnly("rect-1", 50, 50, 100, 100);
+			const base = makeDragState();
+			const state = {
+				...base,
+				objects: { "rect-1": grid },
+				drag: base.drag && {
+					...base.drag,
+					startSnapshot: {
+						...base.drag.startSnapshot,
+						objects: { "rect-1": grid },
+						allowedSelectionTransforms: readAllowedSelectionTransforms(
+							{ "rect-1": grid },
+							["rect-1"],
+						),
+					},
+				},
+				commitVersion: 3,
+			} as unknown as CanvasControllerState;
+			const started = handler.handle(
+				state,
+				makeDragStartEvent("resize:bottomRight"),
+				registries,
+			);
+			const stretched = handler.handle(
+				started,
+				makeDragEvent(150, 130),
+				registries,
+			);
+
+			const next = handler.handle(
+				stretched,
+				makeDragEndEvent({ x: 100, y: 100 }),
+				registries,
+			);
+
+			expect(next.objects).toBe(started.drag?.startSnapshot.objects);
+			expect(next.commitVersion).toBe(3);
+		});
+
+		it("commits nothing for a multi-selection holding one", () => {
+			const handler = new TransformControlHandler();
+			const objects: Record<string, ObjectState> = {
+				a: makeRect("a", 25, 50, 50, 100),
+				b: resizedOnly("b", 75, 50, 50, 100),
+			};
+			const multiSelectGroup = makeGroup("multi", ["a", "b"], {
+				cx: 50,
+				cy: 50,
+				width: 100,
+				height: 100,
+			});
+			const base = makeDragState();
+			const state = {
+				...base,
+				objects,
+				rootIds: ["a", "b"],
+				selection: selectionOf(["a", "b"]),
+				multiSelectGroup,
+				drag: base.drag && {
+					...base.drag,
+					startSnapshot: {
+						...base.drag.startSnapshot,
+						objects,
+						selection: selectionOf(["a", "b"]),
+						selectedIdsWithDescendants: new Set(["a", "b"]),
+						allowedSelectionTransforms: readAllowedSelectionTransforms(
+							objects,
+							["a", "b"],
+						),
+						multiSelectGroup,
+					},
+				},
+				commitVersion: 3,
+			} as unknown as CanvasControllerState;
+			const started = handler.handle(
+				state,
+				makeDragStartEvent("resize:bottomRight"),
+				registries,
+			);
+			const stretched = handler.handle(
+				started,
+				makeDragEvent(150, 130),
+				registries,
+			);
+
+			const next = handler.handle(
+				stretched,
+				makeDragEndEvent({ x: 100, y: 100 }),
+				registries,
+			);
+
+			expect(next.objects).toBe(objects);
+			expect(next.commitVersion).toBe(3);
+		});
+	});
+
+	it("reads whether it may flip from the drag's start, not from the objects each move", () => {
+		// Free objects under a snapshot saying no: a handler deciding per move
+		// from the objects would flip.
+		const state = makeDragState();
+		const stopped = {
+			...state,
+			drag: {
+				...state.drag,
+				startSnapshot: {
+					...state.drag?.startSnapshot,
+					allowedSelectionTransforms: { turnAndFlip: false },
+				},
+			},
+		} as CanvasControllerState;
+
+		const next = new TransformControlHandler().handle(
+			stopped,
+			makeDragEvent(-200, -200),
+			registries,
+		);
+
+		expect(
+			next.objects["rect-1"] as unknown as { scaleX: number },
+		).toMatchObject({ scaleX: 1 });
+		expect(
+			new TransformControlHandler().handle(
+				state,
+				makeDragEvent(-200, -200),
+				registries,
+			).objects["rect-1"] as unknown as { scaleX: number },
+		).toMatchObject({ scaleX: -1 });
 	});
 });

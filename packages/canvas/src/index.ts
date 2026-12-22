@@ -626,8 +626,9 @@ export type { LocaleMessages } from "./foundation/i18n/resolveLocaleMessages";
 // (see foundation/theme/CanvasTheme.ts).
 export { theme as canvasThemeCssVars } from "./foundation/theme/themeTokens";
 
-// The selection outline's stroke width, for a plugin control drawn against that
-// outline and meant to read as the same weight of line.
+// The selection outline's stroke width in screen px, for a plugin control drawn
+// against that outline and meant to read as the same weight of line: divide it
+// by the control's `zoom`, as the outline does.
 export { SELECTION_OUTLINE_WIDTH } from "./controllers/ui/feedback/utils/selectionOutline";
 
 // How much thicker a handle's stroke is drawn while its part is selected, so a

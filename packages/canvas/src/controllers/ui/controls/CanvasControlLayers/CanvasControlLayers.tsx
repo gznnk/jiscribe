@@ -71,6 +71,7 @@ export const CanvasControlLayers = ({
 				objects={draftObjects}
 				multiSelectGroup={multiSelectGroup}
 				isTextEditing={isTextEditing}
+				zoom={zoom}
 			/>
 			<SelectionControlsLayer
 				layer="belowHandles"
@@ -90,6 +91,11 @@ export const CanvasControlLayers = ({
 				selectionDragKind={selectionDragKind}
 				selectionPolyRotation={selectionPolyRotation}
 				isVertexDragging={isVertexDragging}
+				transformDragAllowedSelectionTransforms={
+					drag?.kind === "transform"
+						? drag.startSnapshot.allowedSelectionTransforms
+						: null
+				}
 			/>
 			<ConnectionAnchorsLayer
 				selectedIds={selection.objectIds}

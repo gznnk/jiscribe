@@ -696,6 +696,10 @@ export function createJiscribeMcpRuntime(
 	 * Writes a tool's edit back (see saveCanvasFile in ./canvasStore), drawing an
 	 * image afresh when the file is one.
 	 *
+	 * @param isUndo Whether the edit is an undo, which puts back only values the
+	 *   file held before and so skips the bound on coordinates: checked, the undo
+	 *   of a fix to a shape past it would be refused, and stay to block every
+	 *   undo before it
 	 * @returns The placeholder sentence of the drawing, or null when nothing was
 	 *   drawn as a placeholder or the file is no image
 	 */
@@ -703,22 +707,19 @@ export function createJiscribeMcpRuntime(
 		filePath: string,
 		doc: CanvasDoc,
 		loaded: LoadedCanvasFile,
+		isUndo: boolean,
 	): Promise<string | null> => {
+		const origin = { loaded, skipsGeometryMaxCheck: isUndo };
 		if (!isCanvasImageName(filePath)) {
-			await saveCanvasFile(filePath, doc, { loaded });
+			await saveCanvasFile(filePath, doc, origin);
 			return null;
 		}
 		let placeholderNote: string | null = null;
-		await saveCanvasFile(
-			filePath,
-			doc,
-			{ loaded },
-			async (docToDraw, format) => {
-				const drawn = await drawCanvasImage(filePath, docToDraw, format);
-				placeholderNote = drawn.placeholderNote;
-				return drawn.image;
-			},
-		);
+		await saveCanvasFile(filePath, doc, origin, async (docToDraw, format) => {
+			const drawn = await drawCanvasImage(filePath, docToDraw, format);
+			placeholderNote = drawn.placeholderNote;
+			return drawn.image;
+		});
 		return placeholderNote;
 	};
 
@@ -808,7 +809,12 @@ export function createJiscribeMcpRuntime(
 			if (nextDoc === null) {
 				return outcome;
 			}
-			const placeholderNote = await saveToolWrite(filePath, nextDoc, loaded);
+			const placeholderNote = await saveToolWrite(
+				filePath,
+				nextDoc,
+				loaded,
+				false,
+			);
 			observeToolWrite(filePath, nextDoc, {
 				kind: "tool",
 				sessionId: session.sessionId,
@@ -849,7 +855,12 @@ export function createJiscribeMcpRuntime(
 		}
 		let placeholderNote: string | null;
 		try {
-			placeholderNote = await saveToolWrite(filePath, revertedDoc, loaded);
+			placeholderNote = await saveToolWrite(
+				filePath,
+				revertedDoc,
+				loaded,
+				true,
+			);
 		} catch (error) {
 			if (error instanceof IntroducedDiagnosticsError) {
 				return {

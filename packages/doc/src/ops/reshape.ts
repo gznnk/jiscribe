@@ -4,8 +4,9 @@ import { DocOperationError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
 import {
 	type ObjectLocation,
+	locateObjects,
 	rejectIds,
-	requireObject,
+	requireLocatedObject,
 	requireObjects,
 } from "./utils/objectAccess";
 import { rotateObject } from "./utils/objectGeometry";
@@ -15,6 +16,7 @@ import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import { GroupFeatures } from "../model/objects/primitives/GroupDoc";
 import type { ObjectFeatures } from "../model/objects/types/ObjectFeatures";
+import { isUnturnableFrame } from "../model/objects/types/TransformFeatures";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
 import { isConnectorObject } from "../rules/connector/isConnectorObject";
 import { readChildren } from "../rules/tree/readChildren";
@@ -28,12 +30,12 @@ type PointsPlan = {
 
 /** Resolve one shape and check the vertices meant for it, writing nothing. */
 const planPoints = (
-	doc: CanvasDoc,
+	locatedObjects: ReadonlyMap<string, ObjectLocation>,
 	id: string,
 	points: readonly PolyVertex[],
 	definitions: DocDefinitions,
 ): PointsPlan => {
-	const { object } = requireObject(doc, id, definitions);
+	const { object } = requireLocatedObject(locatedObjects, id);
 	if (isConnectorObject(object)) {
 		throw new DocOperationError(
 			`${id} is a connector: its points are the route's waypoints, so change them with updateConnector`,
@@ -76,7 +78,12 @@ export const setPoints = (
 	points: readonly PolyVertex[],
 	definitions: DocDefinitions,
 ): void => {
-	const plan = planPoints(doc, id, points, definitions);
+	const plan = planPoints(
+		locateObjects(doc, new Set([id]), definitions),
+		id,
+		points,
+		definitions,
+	);
 	writeDocPoints(plan.object, plan.points, plan.features);
 };
 
@@ -104,10 +111,15 @@ export const setPointsMany = (
 	entries: readonly SetPointsEntry[],
 	definitions: DocDefinitions,
 ): void => {
+	const locatedObjects = locateObjects(
+		doc,
+		new Set(entries.map(({ id }) => id)),
+		definitions,
+	);
 	// Check every outline first: a mid-way failure would leave half the batch reshaped.
 	const plans = entries.map(({ id, points }, index) => {
 		try {
-			return planPoints(doc, id, points, definitions);
+			return planPoints(locatedObjects, id, points, definitions);
 		} catch (error) {
 			throw batchItemError("entries", index, id, error);
 		}
@@ -120,7 +132,7 @@ export const setPointsMany = (
 export type SetRotationResult = {
 	/** Ids whose object took the angle. */
 	rotatedIds: string[];
-	/** Ids left as they were, their type having no rotation of its own. */
+	/** Ids left as they were, their type having no rotation of its own or never being turned. */
 	ignoredIds: string[];
 };
 
@@ -180,6 +192,34 @@ const findUnknownGroupMembers = (
 };
 
 /**
+ * Each group in `locations` whose turn reaches (readTurnedMembers) an object of a frame
+ * type never turned (isUnturnableFrame), paired with the first such object in drawing
+ * order. Turning the group would orbit that object's centre while its angle stays.
+ */
+const findUnturnableGroupMembers = (
+	locations: readonly ObjectLocation[],
+	definitions: DocDefinitions,
+): { groupId: string; member: ObjectRecord }[] => {
+	const findUnturnable = (object: ObjectRecord): ObjectRecord | undefined => {
+		for (const child of readTurnedMembers(object, definitions)) {
+			const definition = definitions.get(child.type);
+			const found =
+				definition !== undefined && isUnturnableFrame(definition.features)
+					? child
+					: findUnturnable(child);
+			if (found !== undefined) {
+				return found;
+			}
+		}
+		return undefined;
+	};
+	return locations.flatMap(({ object }) => {
+		const member = findUnturnable(object);
+		return member === undefined ? [] : [{ groupId: object.id, member }];
+	});
+};
+
+/**
  * Turn several objects to the same angle, mutating `doc` in place.
  *
  * The shape turns about its own centre and keeps that centre. The box `getObjectBounds`
@@ -187,8 +227,10 @@ const findUnknownGroupMembers = (
  * with the angle about that same centre. A `geometry: "point"` type (text, say) stores the corner its rotation draws
  * on top-left, and a rect storing no `height` its own top edge (see getObjectBounds), so
  * their `x`/`y` are rewritten for that centre to stay. A type that cannot be
- * turned is skipped rather than written, the way {@link import("./style").setStyle} skips a
- * property a type has no place for, and every such id is reported.
+ * turned — one without `turnAndFlip` (ObjectFeatures.transform): a polygon, a polyline,
+ * a frame never turned — is skipped rather than written, the way
+ * {@link import("./style").setStyle} skips a property a type has no place for, and every
+ * such id is reported.
  *
  * A group turns as the canvas turns a group selected on its own: its members turn by the
  * difference between its new angle and its old one, about the centre of the frame the
@@ -196,7 +238,9 @@ const findUnknownGroupMembers = (
  * the group's `rotation` takes the new angle rounded to the canvas's precision. A
  * connector joined to a member keeps its waypoints, as it does when the member is moved.
  * Several groups each turn about their own centre. A group holding, at any depth, an
- * object of a type this build does not know is refused rather than turned without it.
+ * object of a type this build does not know, or of a frame type never turned
+ * (isUnturnableFrame), is refused rather than turned without it. A polygon or a polyline
+ * it holds turns by its points.
  *
  * @param doc - Mutated in place
  * @param ids - Ids to turn; all must exist in the root tree, and a duplicate id is reported
@@ -209,8 +253,8 @@ const findUnknownGroupMembers = (
  *   members are not listed, only the group
  * @throws {@link DocOperationError} for an angle that is not finite, naming every id that
  *   was not found, naming every id inside a group also named, and naming each group
- *   holding an object of an unknown type together with that object — in each case before
- *   anything is written
+ *   holding an object of an unknown type, or of a type never turned, together with that
+ *   object — in each case before anything is written
  */
 export const setRotation = (
 	doc: CanvasDoc,
@@ -235,6 +279,19 @@ export const setRotation = (
 				.join(
 					", ",
 				)}: a type this build does not know cannot be turned, so neither can a group holding it`,
+		);
+	}
+	const unturnableMembers = findUnturnableGroupMembers(locations, definitions);
+	if (unturnableMembers.length > 0) {
+		throw new DocOperationError(
+			`${unturnableMembers
+				.map(
+					({ groupId, member }) =>
+						`${groupId} holds ${member.id} ("${member.type}")`,
+				)
+				.join(
+					", ",
+				)}: that type is never turned or flipped, so neither is a group holding it`,
 		);
 	}
 	const result: SetRotationResult = { rotatedIds: [], ignoredIds: [] };

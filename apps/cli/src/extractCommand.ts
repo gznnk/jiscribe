@@ -97,6 +97,8 @@ export const runExtractCommand = async (
 	try {
 		await saveCanvasFile(outputPath, validation.doc, {
 			validatorName: VALIDATOR_NAME,
+			// The image carries these values already; copying them out adds none.
+			skipsGeometryMaxCheck: true,
 		});
 	} catch (error) {
 		if (!(error instanceof CanvasFileError)) {

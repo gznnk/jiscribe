@@ -28,6 +28,7 @@ import {
 import type { CanvasDoc } from "../model/canvas/CanvasDoc";
 import { type ObjectRecord } from "../model/objects/base/ObjectRecord";
 import { GroupFeatures } from "../model/objects/primitives/GroupDoc";
+import { readTransformFeatures } from "../model/objects/types/TransformFeatures";
 import { type DocDefinitions } from "../plugin/DocDefinitions";
 import { calcObjectTransformedFrame } from "../rules/geometry/calcObjectTransformedFrame";
 import { isOwnTopEdgeMovedOffBoxTop } from "../rules/geometry/isOwnTopEdgeMovedOffBoxTop";
@@ -322,6 +323,12 @@ const planResize = (
 			`${object.id} cannot be resized to ${width}x${height}: both sides must be greater than 0`,
 		);
 	}
+	// Scaled by width / bounds.width, a box that is not finite would come out 0 wide
+	if (!Number.isFinite(bounds.width) || !Number.isFinite(bounds.height)) {
+		throw new DocOperationError(
+			`${object.id} has a bounding box too large to be finite, so it cannot be scaled to a size`,
+		);
+	}
 	if (
 		(bounds.width === 0 && width !== 0) ||
 		(bounds.height === 0 && height !== 0)
@@ -397,8 +404,9 @@ const applyResize = (plan: ResizePlan, definitions: DocDefinitions): void => {
  * @param definitions - Type table `features.geometry` and `features.transform` are read from
  * @throws {@link DocOperationError} when the id is missing, names a connector or another
  *   object with no size of its own to set — a `geometry: "point"` shape measured from its
- *   content — has a zero extent on an axis being resized, or when a requested extent is
- *   not greater than 0; for a block text, when a height is given
+ *   content — has a zero extent on an axis being resized or a box too large to be finite
+ *   (an ellipse whose radius is past half the largest number), or when a requested
+ *   extent is not greater than 0; for a block text, when a height is given
  */
 export const resizeObject = (
 	doc: CanvasDoc,
@@ -468,7 +476,8 @@ export type ResizeObjectEntry = { id: string } & ResizeObjectParams;
  *   a missing id, naming every missing one at once; naming every object given together with
  *   a group holding it, and that group; for a size failure — a connector or
  *   other object with no size of its own to set, a zero extent on an axis being resized, a
- *   requested extent not greater than 0, a height for a block text — identified as
+ *   box too large to be finite, a requested extent not greater than 0, a height for a
+ *   block text — identified as
  *   `entries[i] (id)`. One such entry rejects the whole batch
  */
 export const resizeObjects = (
@@ -603,9 +612,14 @@ export const setHeightMode = (
 const isTurnedOrFlippedVertically = (
 	object: ObjectRecord,
 	definitions: DocDefinitions,
-): boolean =>
-	definitions.get(object.type)?.features.transform === true &&
-	isOwnTopEdgeMovedOffBoxTop(readDocTransform(object));
+): boolean => {
+	const features = definitions.get(object.type)?.features;
+	return (
+		features !== undefined &&
+		readTransformFeatures(features).turnAndFlip &&
+		isOwnTopEdgeMovedOffBoxTop(readDocTransform(object))
+	);
+};
 
 /**
  * Re-place a rect whose height has just changed so its `topCenter` key point is where it

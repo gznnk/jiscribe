@@ -371,6 +371,27 @@ const buildCanvasState = (
 	};
 };
 
+/** A node {@link canvasToDoc} returned, with the child nodes it was built around for a parent. */
+type ConvertedNode = {
+	doc: ObjectDoc;
+	/** The parent's `children` as built; undefined for a leaf. */
+	children: readonly ObjectDoc[] | undefined;
+};
+
+/**
+ * The nodes of the last {@link canvasToDoc} call per mapper registry, by the
+ * state each was built from. Only that one conversion is kept, so a history
+ * entry's states pin no node once the next conversion ran; the slot itself
+ * holds those states and nodes for as long as the registry lives. A kept node
+ * is fresh while a state is never written once handed out (canvasToStateReusing,
+ * CanvasTypes' DocSnapshot), `toDoc` follows StateToDocMapper's contract, and a
+ * registry's mappers stay as `createCanvasRegistries` registered them.
+ */
+const previousNodesByMapper = new WeakMap<
+	ObjectMapperRegistry,
+	Map<ObjectState, ConvertedNode>
+>();
+
 /**
  * Converts CanvasState (flat structure) to CanvasDoc (tree structure).
  * This reconstructs the tree for serialization/storage.
@@ -378,6 +399,11 @@ const buildCanvasState = (
  * declaration and opaque objects are read, so any state carrying those fields (e.g. a DocSnapshot
  * source) can be converted. The opaque objects go back where they sat
  * ({@link restoreOpaqueObjects}).
+ *
+ * An object node is the one the previous call with the same mapper built from
+ * the same state, and for a parent around the same child nodes in order; so
+ * the documents of two successive states share every node their change left
+ * alone, and no node may be written to.
  */
 export const canvasToDoc = (
 	state: Pick<
@@ -386,6 +412,10 @@ export const canvasToDoc = (
 	>,
 	mapper: ObjectMapperRegistry,
 ): CanvasDoc => {
+	const previousNodes =
+		previousNodesByMapper.get(mapper) ?? new Map<ObjectState, ConvertedNode>();
+	const convertedNodes = new Map<ObjectState, ConvertedNode>();
+
 	// Helper to reconstruct an object tree from an ID.
 	// The flat state is always internally consistent (index matches objects,
 	// childIds are acyclic), so it carries no defense against missing IDs or
@@ -393,19 +423,42 @@ export const canvasToDoc = (
 	const reconstructObject = (id: string): ObjectDoc => {
 		const objState = state.objects[id];
 
-		// Each mapper converts only its own properties; child recursion is
-		// managed centrally here (docs/02-architecture.md).
-		const objDoc = mapper.toDoc(objState);
-
-		if (isParentState(objState)) {
-			(objDoc as ObjectDoc & { children: ObjectDoc[] }).children =
-				objState.childIds.map((childId) => reconstructObject(childId));
+		if (!isParentState(objState)) {
+			const objDoc = previousNodes.get(objState)?.doc ?? mapper.toDoc(objState);
+			convertedNodes.set(objState, { doc: objDoc, children: undefined });
+			return objDoc;
 		}
 
-		return objDoc;
+		// A member that changed leaves its parent's state as it was, so the
+		// parent's node is kept only while every child node is too.
+		const children = objState.childIds.map((childId) =>
+			reconstructObject(childId),
+		);
+		const previousNode = previousNodes.get(objState);
+		if (
+			previousNode?.children !== undefined &&
+			previousNode.children.length === children.length &&
+			previousNode.children.every(
+				(previousChild, index) => previousChild === children[index],
+			)
+		) {
+			convertedNodes.set(objState, previousNode);
+			return previousNode.doc;
+		}
+
+		// Each mapper converts only its own properties; child recursion is
+		// managed centrally here (docs/02-architecture.md).
+		const parentDoc = mapper.toDoc(objState) as ObjectDoc & {
+			children: ObjectDoc[];
+		};
+		parentDoc.children = children;
+		convertedNodes.set(objState, { doc: parentDoc, children });
+		return parentDoc;
 	};
 
+	// Never kept: restoreOpaqueObjects splices it in place.
 	const rootDocs = state.rootIds.map((id) => reconstructObject(id));
+	previousNodesByMapper.set(mapper, convertedNodes);
 
 	return {
 		version: 1,
