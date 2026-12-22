@@ -41,7 +41,7 @@ const BREAKABLE_CHARACTER_PATTERN = new RegExp(
 		"\\uA838\\u{11FDD}-\\u{11FE0}\\u{1E2FF}\\u{1ECAC}\\u{1ECB0}", // Indic currency and accounting signs
 		"\\uA980-\\uA9C6\\uA9CA-\\uA9DF", // Javanese and its marks
 		"\\uAA00-\\uAA5C", // Cham and its marks
-		"\\u{11000}-\\u{11046}\\u{11049}-\\u{11075}", // Brahmi and its marks
+		"\\u{11000}-\\u{11046}\\u{11049}-\\u{11075}\\u{1107F}", // Brahmi and its marks; the number joiner, so it stays with the number before it
 		"\\u{11300}-\\u{11374}", // Grantha and its marks
 		"\\u{11380}-\\u{113E2}", // Tulu-Tigalari and its marks
 		"\\u{11900}-\\u{1193E}\\u{11940}\\u{11942}-\\u{11943}\\u{11950}-\\u{11959}", // Dives Akuru and its marks

@@ -62,6 +62,7 @@ const BREAKABLE_ASTRAL_RANGES: Readonly<
 	1: [
 		[0x11000, 0x11046], // Brahmi, its punctuation from here to U+11048 left out
 		[0x11049, 0x11075], // Brahmi
+		[0x1107f, 0x1107f], // Brahmi number joiner
 		[0x11300, 0x11374], // Grantha
 		[0x11380, 0x113e2], // Tulu-Tigalari
 		[0x11900, 0x1193e], // Dives Akuru
