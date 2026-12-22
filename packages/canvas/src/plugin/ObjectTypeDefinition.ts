@@ -127,7 +127,7 @@ export type ObjectTypeDefinition<
 
 	/**
 	 * How each fixed connection anchor is shown (ConnectionAnchorSpec): how far its
-	 * source dot sits from the edge, for a type whose own controls occupy the band
+	 * source dot sits from the border's outer side, for a type whose own controls occupy the band
 	 * the dot would land in, and whether it is offered at all. Keyed by the edge
 	 * anchor ids and the ids `extraConnectPoints` declares. Neither changes where a
 	 * connector a doc already attaches lands. One object for the whole type, or a

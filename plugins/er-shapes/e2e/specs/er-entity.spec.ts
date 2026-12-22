@@ -863,15 +863,12 @@ test.describe("erEntity columns", () => {
 		const firstKey = await slotRect(canvas, id, "col:0:key");
 		const title = await slotRect(canvas, id, "name");
 
-		// The pressable band abuts the entity and runs the whole row or lane.
-		expect(Math.abs(rowHit.x + rowHit.width - firstKey.x)).toBeLessThanOrEqual(
-			1,
-		);
+		// The pressable band abuts the entity's border, the default 2 px one
+		// reaching 1 px outside the edge, and runs the whole row or lane.
+		expect(rowHit.x + rowHit.width).toBeCloseTo(firstKey.x - 1, 0);
 		expect(Math.abs(rowHit.y - firstKey.y)).toBeLessThanOrEqual(1);
 		expect(Math.abs(rowHit.height - firstKey.height)).toBeLessThanOrEqual(1);
-		expect(Math.abs(laneHit.y + laneHit.height - title.y)).toBeLessThanOrEqual(
-			1,
-		);
+		expect(laneHit.y + laneHit.height).toBeCloseTo(title.y - 1, 0);
 		expect(Math.abs(laneHit.x - firstKey.x)).toBeLessThanOrEqual(1);
 		expect(Math.abs(laneHit.width - firstKey.width)).toBeLessThanOrEqual(2);
 
@@ -891,20 +888,79 @@ test.describe("erEntity columns", () => {
 		);
 
 		// Sized on screen: zoomed in, the row is taller and its bar with it, the
-		// bar no thicker and no further from the entity.
+		// bar no thicker. Its distance is the next test's.
 		await canvas.zoomIn();
 		await expect
 			.poll(async () => (await rowGrip.boundingBox())!.height)
 			.toBeGreaterThan(rowHit.height + 1);
 		const zoomedBar = (await gripFace(rowGrip).boundingBox())!;
 		const zoomedHit = (await rowGrip.boundingBox())!;
-		const zoomedKey = await slotRect(canvas, id, "col:0:key");
 		expect(zoomedBar.width).toBeCloseTo(rowBar.width, 0);
 		expect(zoomedHit.width).toBeCloseTo(rowHit.width, 0);
-		expect(zoomedKey.x - (zoomedBar.x + zoomedBar.width)).toBeCloseTo(
-			firstKey.x - (rowBar.x + rowBar.width),
-			0,
-		);
+	});
+
+	test("stands the grips and the anchor dots off the border's outer side, however thick it is drawn", async ({
+		canvas,
+	}) => {
+		const id = await canvas.placeShapeFromFlyout(CATEGORY, PRESET);
+
+		/** The clear space on screen between the border's outer side and each thing standing off it. */
+		const measureGaps = async (borderReach: number) => {
+			const rowBar = (await gripFace(columnGrip(canvas, 0)).boundingBox())!;
+			const rowHit = (await columnGrip(canvas, 0).boundingBox())!;
+			const laneBar = (await gripFace(
+				grip(canvas, "laneGrip", "key"),
+			).boundingBox())!;
+			const anchorDot = async (position: string) =>
+				(await canvas.page
+					.locator(selectors.createAnchor(position))
+					.boundingBox())!;
+			const leftDot = await anchorDot("col:0:left");
+			const rightDot = await anchorDot("col:0:right");
+			const key = await slotRect(canvas, id, "col:0:key");
+			const type = await slotRect(canvas, id, "col:0:type");
+			const title = await slotRect(canvas, id, "name");
+			const left = key.x - borderReach;
+			const right = type.x + type.width + borderReach;
+			return {
+				rowBar: left - (rowBar.x + rowBar.width),
+				rowHit: left - (rowHit.x + rowHit.width),
+				laneBar: title.y - borderReach - (laneBar.y + laneBar.height),
+				leftDot: left - (leftDot.x + leftDot.width),
+				rightDot: rightDot.x - right,
+			};
+		};
+		const expectSameGaps = (
+			measured: Awaited<ReturnType<typeof measureGaps>>,
+			expected: Awaited<ReturnType<typeof measureGaps>>,
+		) => {
+			for (const name of Object.keys(expected) as (keyof typeof expected)[]) {
+				expect(measured[name], name).toBeCloseTo(expected[name], 0);
+			}
+		};
+
+		// The default border is 2 px wide, centred on the edge.
+		const defaultGaps = await measureGaps(1);
+		expect(defaultGaps.rowHit).toBeCloseTo(0, 0);
+		expect(defaultGaps.rowBar).toBeGreaterThan(2);
+		expect(defaultGaps.rightDot).toBeGreaterThan(2);
+
+		await canvas.openObjectMenu("border-style");
+		await canvas.setNumberInput("strokeWidth", 12);
+		expectSameGaps(await measureGaps(6), defaultGaps);
+
+		// Zoomed in the border is thicker on screen, and the gaps are not.
+		const rowHeight = (await slotRect(canvas, id, "col:0:key")).height;
+		const title = await slotRect(canvas, id, "name");
+		const zoomPoint = canvas.toContent({ x: title.x, y: title.y });
+		const readZoom = async () =>
+			(await slotRect(canvas, id, "col:0:key")).height / rowHeight;
+		for (let step = 0; step < 10; step++) {
+			await canvas.wheel(zoomPoint, { deltaY: -100, ctrl: true });
+		}
+		await expect.poll(readZoom).toBeGreaterThan(2);
+		await canvas.waitForViewToSettle();
+		expectSameGaps(await measureGaps(6 * (await readZoom())), defaultGaps);
 	});
 
 	test("draws the grips and the slot-boundary and trailing-edge strips over the selection outline", async ({

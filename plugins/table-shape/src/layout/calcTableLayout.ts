@@ -105,7 +105,7 @@ const calcRowFloor = (
  * resolves its stroke through (ObjectShapeStyleDefaultsRegistry), which is what
  * keeps the measured cell and the drawn one the same width.
  */
-const resolveTableStrokeWidth = (state: TableLayoutSource): number =>
+export const resolveTableStrokeWidth = (state: TableLayoutSource): number =>
 	state.strokeWidth ??
 	TABLE_DOC_DEFAULTS.strokeWidth ??
 	SHAPE_STYLE_FALLBACK.strokeWidth;

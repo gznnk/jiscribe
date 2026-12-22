@@ -13,6 +13,8 @@ import type { ObjectExtraConnectPointsRegistry } from "../../../../rendering/obj
 import { useObjectExtraConnectPointsRegistry } from "../../../../rendering/objects/registry/ObjectExtraConnectPointsRegistryContext";
 import type { ObjectOutlineRegistry } from "../../../../rendering/objects/registry/ObjectOutlineRegistry";
 import { useObjectOutlineRegistry } from "../../../../rendering/objects/registry/ObjectOutlineRegistryContext";
+import { useObjectShapeStyleDefaultsRegistry } from "../../../../rendering/objects/registry/ObjectShapeStyleDefaultsRegistryContext";
+import { resolveBorderOutset } from "../../../../rendering/objects/utils/resolveBorderOutset";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
 import type { ConnectorDraft } from "../../../CanvasTypes";
@@ -96,8 +98,8 @@ const resolveEditingConnector = (
 /**
  * Renders ConnectionAnchors for connectable frame-based objects when exactly one
  * is selected.
- * Shows the four edge connection anchors, placed on the shape's outline and
- * anchor region rather than the bounding box, plus whatever extra ones its type
+ * Shows the four edge connection anchors, placed off the shape's outline and
+ * anchor region rather than the bounding box and clear of its border, plus whatever extra ones its type
  * declares.
  *
  * Also renders ConnectionTargetAnchors on the hovered object while a connection
@@ -118,6 +120,7 @@ const ConnectionAnchorsLayerComponent: React.FC<
 	const anchorRegionRegistry = useObjectAnchorRegionRegistry();
 	const extraConnectPointsRegistry = useObjectExtraConnectPointsRegistry();
 	const connectionAnchorsRegistry = useObjectConnectionAnchorsRegistry();
+	const shapeStyleDefaultsRegistry = useObjectShapeStyleDefaultsRegistry();
 
 	// --- Source anchors (shown on a single-selected, connectable frame object) ---
 	const selectedId = selectedIds.length === 1 ? selectedIds[0] : null;
@@ -248,6 +251,10 @@ const ConnectionAnchorsLayerComponent: React.FC<
 					anchorRegion={selectedGeometry.anchorRegion}
 					extraConnectPoints={selectedGeometry.extraConnectPoints}
 					connectionAnchors={selectedConnectionAnchors}
+					borderOutset={resolveBorderOutset(
+						selectedObject,
+						shapeStyleDefaultsRegistry,
+					)}
 					zoom={zoom}
 				/>
 			)}

@@ -247,6 +247,17 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Changed
 
+- **Breaking: connection anchors stand off a shape's border, not its edge.**
+  The dots around a selected shape were placed a fixed distance on screen from
+  its edge, so a thick border, or an ordinary one zoomed far in, ran under
+  them. The distance is now measured from the border's outer side on every
+  side of every shape: `ConnectionAnchorSpec.offset` and the theme's
+  `handleDimensions.connectionAnchorOffset` keep their values, and a dot moves
+  out by half the border's width. A type that added the border to its own
+  `offset` leaves it out. An ER entity's grips and a table's stand off the
+  border the same way. At the pointed corners of a shape such as a diamond the
+  border reaches further than half its width, so a thick one still comes
+  closer to the dots there.
 - **Breaking: the selection outline keeps its width on screen, and
   `SELECTION_OUTLINE_WIDTH` is in screen px.** The outline around a selected
   object, and around a part picked inside one, was stroked in world units and
@@ -267,9 +278,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   fill outlined in the accent, the two swapped while picked. They carry no
   label, and keep their thickness and their distance from the entity on screen
   at any zoom, as the handles do. They are drawn over the selection outline.
-  What is pressed is wider than the
-  bar: from the entity's edge to past the bar, the full length of the row or
-  lane. The connection points on the top and left edges move in with them, the
+  What is pressed is wider than the bar: from the entity's border to past the
+  bar, the full length of the row or lane. The connection points on the top and left edges move in with them, the
   grips reaching less far out, and stand the same distance out at any zoom.
 - **Breaking: `mapTransformDocToState` and `mapTransformStateToDoc`
   (`@jiscribe/canvas`, `@jiscribe/canvas-sdk`) take the type's

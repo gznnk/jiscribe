@@ -89,7 +89,7 @@ const calcTableConnectionAnchors = (
  * edges the resize handles sit on, and one covered at a handle's spot is still
  * reachable along the rest of its length, where the handle can be pressed
  * nowhere else. The grips go lower still, under the selection outline, which
- * then runs over their side against the table.
+ * then runs over their side against a table with a thin border.
  */
 const TABLE_SELECTION_CONTROLS: SelectionControlDefinition<TableState>[] = [
 	{

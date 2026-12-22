@@ -9,10 +9,11 @@ import type { ObjectState } from "../../../states/objects/base/ObjectState";
  */
 export type ConnectionAnchorSpec = {
 	/**
-	 * Distance from the edge (or from an extra connect point's declared
-	 * position) to the center of the anchor's source dot, in screen px — the
-	 * same unit as the theme's `handleDimensions.connectionAnchorOffset`, which
-	 * an omitted value falls back to.
+	 * Distance from the outer side of the shape's border, at the edge (or at an
+	 * extra connect point's declared position), to the center of the anchor's
+	 * source dot, in screen px — the same unit as the theme's
+	 * `handleDimensions.connectionAnchorOffset`, which an omitted value falls
+	 * back to. The canvas adds the border's own half width, so leave it out.
 	 */
 	readonly offset?: number;
 	/**
