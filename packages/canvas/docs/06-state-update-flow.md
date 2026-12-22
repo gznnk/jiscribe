@@ -13,18 +13,19 @@ This "assemble the entire transition in one place" policy follows principle 3 of
 `CanvasAction` (`controllers/reducer/CanvasActions.ts`) is the union of every action the reducer accepts;
 what each action means is documented on its type in that file. The main actions and where they are delegated:
 
-| Action                      | Role                                                                            | Delegates to                                                                                                                                                                                   |
-| --------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GESTURE`                   | Gestures originating from pointer/wheel input                                   | `handleGesture` → [Gesture System](./04-gesture-system.md)                                                                                                                                     |
-| `COMMAND`                   | Commands from shortcuts/menus/toolbar (incl. undo/redo)                         | `handleCommand` → [Command System](./05-command-system.md)                                                                                                                                     |
-| `PASTE`                     | Applying clipboard data                                                         | `handlePaste`                                                                                                                                                                                  |
-| `STYLE_INTENT`              | One style edit stated by the ObjectMenu / properties sidebar (preview / commit) | `applyStyleIntent` → [Style System](./10-style-properties.md)                                                                                                                                  |
-| `TRANSFORM_PROPERTY_UPDATE` | Properties sidebar frame-number input (preview / commit)                        | `handleTransformPropertyUpdate` → the same resize / rotate utilities the transform drag uses                                                                                                   |
-| `DOCUMENT_PROPERTY_UPDATE`  | Properties sidebar Canvas section (preview / commit)                            | `applyDocumentProperty` — writes one field of `state.meta`, `state.background` or one part of `state.view` (normalized by `mergeViewDoc`); `null` drops the setting and the host decides again |
-| `META_PROPERTY_UPDATE`      | Properties sidebar input for an object's `meta` (preview / commit)              | `handleMetaPropertyUpdate`                                                                                                                                                                     |
-| `SYNC_EXTERNAL`             | Importing a doc from the external host                                          | → [External Sync](./07-external-sync.md)                                                                                                                                                       |
-| `LOAD_DOCUMENT`             | Loading another document (an import that drops history)                         | → [External Sync](./07-external-sync.md)                                                                                                                                                       |
-| `END_TEXT_EDIT`             | Committing / cancelling a text edit                                             | A commit goes to `commitTextEditIfNeeded`; a cancel just discards the edit state                                                                                                               |
+| Action                          | Role                                                                            | Delegates to                                                                                                                                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GESTURE`                       | Gestures originating from pointer/wheel input                                   | `handleGesture` → [Gesture System](./04-gesture-system.md)                                                                                                                                     |
+| `COMMAND`                       | Commands from shortcuts/menus/toolbar (incl. undo/redo)                         | `handleCommand` → [Command System](./05-command-system.md)                                                                                                                                     |
+| `PASTE`                         | Applying clipboard data                                                         | `handlePaste`                                                                                                                                                                                  |
+| `STYLE_INTENT`                  | One style edit stated by the ObjectMenu / properties sidebar (preview / commit) | `applyStyleIntent` → [Style System](./10-style-properties.md)                                                                                                                                  |
+| `TRANSFORM_PROPERTY_UPDATE`     | Properties sidebar frame-number input (preview / commit)                        | `handleTransformPropertyUpdate` → the same resize / rotate utilities the transform drag uses                                                                                                   |
+| `DOCUMENT_PROPERTY_UPDATE`      | Properties sidebar Canvas section (preview / commit)                            | `applyDocumentProperty` — writes one field of `state.meta`, `state.background` or one part of `state.view` (normalized by `mergeViewDoc`); `null` drops the setting and the host decides again |
+| `META_PROPERTY_UPDATE`          | Properties sidebar input for an object's `meta` (preview / commit)              | `handleMetaPropertyUpdate`                                                                                                                                                                     |
+| `SYNC_EXTERNAL`                 | Importing a doc from the external host                                          | → [External Sync](./07-external-sync.md)                                                                                                                                                       |
+| `LOAD_DOCUMENT`                 | Loading another document (an import that drops history)                         | → [External Sync](./07-external-sync.md)                                                                                                                                                       |
+| `ENTER_CANVAS` / `LEAVE_CANVAS` | Editing a canvas object's nested document in place, and coming back             | → [Editing Inside a Canvas Object](#editing-inside-a-canvas-object)                                                                                                                            |
+| `END_TEXT_EDIT`                 | Committing / cancelling a text edit                                             | A commit goes to `commitTextEditIfNeeded`; a cancel just discards the edit state                                                                                                               |
 
 Other actions only swap a piece of state inside the reducer, such as setting the camera or the selection, or
 updating the draft during a text edit; `RUN_PENDING_COMMAND` is the exception, running the command a press
@@ -63,13 +64,48 @@ transition raised `commitVersion`.
 A transition passes the settling the state to compare against (the state it started from,
 by default) and, for web fonts arriving (`REMEASURE_TEXT`), a forced re-measure. Adopting a
 document whole — the first paint, `LOAD_DOCUMENT`, `SYNC_EXTERNAL` — is not settled: the
-mapper derives those values, and the history entry is the host's own doc. Undo, redo and
-reverting the history are settled, but the group's `structure` step does nothing there: the
+mapper derives those values, and the history entry is the host's own doc. Nor is a transition
+that changes which document is being edited (see
+[Editing Inside a Canvas Object](#editing-inside-a-canvas-object)). Undo, redo and
+reverting the history are settled, unless they put the person outside the canvas object they
+were in, but the group's `structure` step does nothing there: the
 transition adopts a history entry whole, and a group of one member in it is part of the
 document recorded. Nor does it on a transition that leaves a drag's objects the ones it
 opened on (`drag.objectsBeforeDrag`), as the release of an Alt drag that takes its copies back does (see "Alt-dragging a
 selection copies it" in [Gesture System](./04-gesture-system.md)). How the step tells them apart
 is in `groupStructureSettleStep`.
+
+## Editing Inside a Canvas Object
+
+A `canvas` object holds a document of its own. Editing it in place swaps the document
+being edited: while `state.enteredCanvas` is set, the `CanvasState` fields (`objects`,
+`rootIds`, `background`, `view`, `meta`, `opaqueObjects`) are the nested document's, and
+the outer document is kept aside in `enteredCanvas.outer`. Every handler, command and
+settling step works on the nested document without knowing.
+
+**Nobody swaps the document but the reducer's last step.** The two documents share no
+objects, so comparing one with the other, as the settling does, would read everything as
+changed. Whoever wants the swap sets `state.pendingScopeChange` — the `ENTER_CANVAS` /
+`LEAVE_CANVAS` actions, or a command or gesture handler (`requestLeaveCanvas`, which first
+closes a drag, an open text edit or a path in progress). The transition is settled and
+recorded as usual, against the document it ran on; then `applyPendingScopeChange` carries
+the request out and clears it, and nothing settles the result.
+
+- **Entering** (`enterCanvas`) takes the outer document from the present history entry, so
+  a preview nobody committed is dropped. It is refused, leaving the state as it was, when
+  `canEnterCanvas` says no or the frame has a side of 0, whatever its document holds.
+- **Leaving** (`leaveCanvas`) writes back the nested document of the present entry, not the
+  live objects, for the same reason, and selects the frame. Entering preview, the host's
+  `viewOnly` included, leaves this way.
+- **Neither is an edit**: no history entry, no `commitVersion`, no save request. Both end a
+  run of coalesced edits.
+- **Nothing moves on screen.** The view is mapped through the fit the frame is drawn at
+  (`mapViewportIntoFrame` / `mapViewportOutOfFrame`), captured on entering and kept whatever
+  is edited inside. It is taken again only when the frame's rect changes in the outer
+  document under the person (`replaceEnteredCanvasOuter`).
+- **Some swaps discard instead.** Loading another document, and a sync or a history restore
+  whose document lacks the canvas object, put the person outside without committing anything.
+- **An image export embeds the whole file** also while inside, read as a save reads it.
 
 ## History Recording (commitVersion)
 
@@ -99,7 +135,7 @@ the most recent 50 entries.
 ### What an entry holds
 
 Each entry (`DocSnapshot`) holds the committed state itself (`source`: `objects`,
-`rootIds`, `background`, `view`, `opaqueObjects`), shared with the state that committed
+`rootIds`, `meta`, `background`, `view`, `opaqueObjects`), shared with the state that committed
 it rather than copied. Undo, redo and revert hand that `source` back as is
 (`restoreHistorySnapshot`), so an object the swap leaves alone keeps its identity: the
 per-object caches downstream (memoized renders, connector routes, text layout) still hit,
@@ -107,10 +143,23 @@ and the settling passes after the swap compare by reference and only touch what 
 The camera's reveal (`calcViewportToRevealHistoryChange`) diffs the two entries' committed
 object maps by reference too, so boxes a re-measure renewed since do not read as changed.
 
+- **Every entry stands for the whole file.** An entry committed inside a canvas object holds
+  the nested document as `source`, and in `scope` which object that was and the outer
+  document around it, shared by every entry of the same stay. `source` alone is therefore not
+  "the document": `resolveDocSnapshot` answers the whole file, and `projectSnapshotToScope` the
+  documents seen from outside or from inside a given canvas object. Undo, redo and revert
+  restore the entry as seen from where the person is, so they never move the person in or out,
+  except when the restored file lacks the canvas object they are in.
+- **Nested objects keep their identity too.** The state of a nested document is held by the
+  document's reference (`nestedDocStateMemo`), so entering again, or undoing into an earlier
+  stay, hands back the objects the entries hold.
 - **The Doc is a cache of the present entry only.** `resolveDocSnapshot` builds it on first
   read (the save, the external-sync comparison) and memoizes it on the entry. An entry leaving
   `present` is replaced by a copy without it (`dropDocCache`), never written to, so past and
-  future hold state only.
+  future hold state only. The one exception is an entry committed inside a canvas object and
+  read from outside since (leaving, a restore, an external sync): the frame object standing for
+  it is kept with it, nested document included, so that it reads as the same object every time.
+  A save leaves nothing behind.
 - **An entry the host's doc created keeps that doc.** The initial entry and those
   `SYNC_EXTERNAL` / `LOAD_DOCUMENT` create hold the host's doc verbatim (`openedDoc`) for
   their whole life, so undoing back to one saves the host's own bytes, and an echo of them
@@ -121,7 +170,8 @@ object maps by reference too, so boxes a re-measure renewed since do not read as
   under. An entry restored after the generation moved on (a web font face finished loading)
   has its content-sized boxes re-measured, as `REMEASURE_TEXT` does for the live state. A
   resizer hands back the very object whose box did not move, so only the boxes the new faces
-  change become new objects.
+  change become new objects. The outer document of an entry committed inside a canvas object
+  has a generation of its own.
 
 ## Coalescing Consecutive Operations
 
@@ -142,6 +192,8 @@ External changes are treated as history boundaries. Rather than going through
 setting the new doc as `present`), and `future` is cleared.
 UI state such as selection and in-progress operations is also explicitly reset (only the
 viewport is preserved).
+Inside a canvas object the person stays there, on the new nested document, as long as the new
+version still holds the object (`stayInsideAcrossSync`). The new entry is the host's whole file.
 Objects the change leaves alone enter the new `present` as the same references (see
 [External Sync / VSCode Integration](./07-external-sync.md)).
 Fold-backs of the canvas's own save are filtered out before reaching the reducer, so every

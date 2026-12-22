@@ -46,6 +46,7 @@ const makeState = (params: {
 			measuredFrom: null,
 			measuredView: undefined,
 		},
+		enteredCanvas: null,
 		drag: params.drag ?? null,
 		mode: params.mode ?? { kind: "normal" },
 		selection: params.selection ?? EMPTY_SELECTION,

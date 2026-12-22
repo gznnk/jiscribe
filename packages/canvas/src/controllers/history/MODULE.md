@@ -19,6 +19,10 @@ the canvas onto another, whoever asks:
 - `resolveDocSnapshot.ts` — an entry made from a committed state
   (`createDocSnapshotFromState`), the entry read as a Doc (`resolveDocSnapshot`),
   and the entry as it is held once it leaves the present (`dropDocCache`)
+- `projectSnapshotToScope.ts` — the entry read as the documents seen from outside, or
+  from inside a canvas object, wherever it was committed; and as the whole file, for a save
+- `nestedDocStateMemo.ts` — the state each nested document stands for, so those reads
+  hand back the same objects
 - `restoreHistorySnapshot.ts` — the one transition undo, redo and revert all make,
   and the two guards on it (`canOfferHistoryNavigation`, `canNavigateHistory`)
 - `calcViewportToRevealHistoryChange.ts` — how far the camera pans to show what that
@@ -26,8 +30,8 @@ the canvas onto another, whoever asks:
 
 Elsewhere under `controllers/` (paths below are relative to it):
 
-- `CanvasTypes.ts` — the model: `DocSnapshot`, `DocSnapshotSource`, `HistoryState`,
-  `HistoryCoalesce`
+- `CanvasTypes.ts` — the model: `DocSnapshot`, `DocSnapshotSource`, `DocSnapshotScope`,
+  `HistoryState`, `HistoryCoalesce`
 - `utils/commitEdit.ts` — how a writer says it edited the document, which is what
   gets an entry recorded
 

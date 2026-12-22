@@ -12,6 +12,8 @@ import type { Viewport } from "../../../rendering/Viewport";
 import { canvasToDoc } from "../../../states/canvas/CanvasMapper";
 import type { CanvasState } from "../../../states/canvas/CanvasState";
 import type { ObjectMapperRegistry } from "../../../states/registry/ObjectMapperRegistry";
+import type { CanvasControllerState } from "../../CanvasTypes";
+import { resolveDocSnapshot } from "../../history/resolveDocSnapshot";
 import {
 	collectSelectionSubset,
 	type SelectionSubset,
@@ -219,6 +221,10 @@ const resolveExportRegion = (
 	};
 };
 
+/** What an export reads: the document on the canvas, the camera, and the file around the document. */
+type ExportableCanvasState = CanvasState &
+	Pick<CanvasControllerState, "viewport" | "enteredCanvas" | "history">;
+
 /** What {@link resolveExportOptions} hands an export: how to build the image, and what to draw into it. */
 export type ResolvedCanvasExport = {
 	/** The source, background and viewBox the SVG is built with. */
@@ -254,9 +260,14 @@ const isolatedSubsetToDoc = (
 	);
 };
 
-/** The `.jis` source to embed: none, the subset an isolated region drew, or the whole document. */
+/**
+ * The `.jis` source to embed: none, the subset an isolated region drew, or the
+ * whole file. Inside a canvas object the live state is that object's document
+ * alone, so the file is read from the present history entry, as a save reads it:
+ * a host may write the image over the file it opened.
+ */
 const resolveEmbeddedSource = (
-	state: CanvasState,
+	state: ExportableCanvasState,
 	objectMapper: ObjectMapperRegistry,
 	includeSource: boolean,
 	isolatedSubset: SelectionSubset | undefined,
@@ -267,7 +278,9 @@ const resolveEmbeddedSource = (
 	if (isolatedSubset) {
 		return isolatedSubsetToDoc(state, objectMapper, isolatedSubset);
 	}
-	return canvasToDoc(state, objectMapper);
+	return state.enteredCanvas === null
+		? canvasToDoc(state, objectMapper)
+		: resolveDocSnapshot(state.history.present, objectMapper);
 };
 
 /**
@@ -290,7 +303,10 @@ const resolveEmbeddedSource = (
  * @param state - The whole canvas state, plus the camera a `"viewport"` region is
  *   read from. Whole rather than the fields each step names, because the embedded
  *   `.jis` source is written from every document field it holds — a narrower type
- *   would drop what it left out (the background, the objects held as opaque)
+ *   would drop what it left out (the background, the objects held as opaque).
+ *   Inside a canvas object the image and an isolated subset come from its
+ *   document, and the source otherwise embedded is the whole file, read from
+ *   `history`
  * @param objectMapper - Per-canvas ObjectMapperRegistry, used to serialize the
  *   embedded `.jis` source
  * @param visualExtentRegistries - Per-canvas registries measuring what is drawn
@@ -301,7 +317,7 @@ const resolveEmbeddedSource = (
  *   the live SVG under (see useSnapshotRenderScope)
  */
 export const resolveExportOptions = (
-	state: CanvasState & { viewport: Viewport },
+	state: ExportableCanvasState,
 	objectMapper: ObjectMapperRegistry,
 	visualExtentRegistries: VisualExtentRegistries,
 	{

@@ -60,7 +60,7 @@ const diffEntryObjects = (
  *   reference) when nothing needs to move, including while it is unmeasured
  *   (either side 0 or less)
  * @param leftEntryObjects - The objects of the entry being left as committed
- *   (its `source`), compared against `restoredEntryObjects` by reference to
+ *   (projectSnapshotToScope), compared against `restoredEntryObjects` by reference to
  *   find what the swap changed
  * @param leftObjects - The live objects before the swap, where removed objects
  *   are measured

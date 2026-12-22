@@ -12,9 +12,11 @@ import {
 	canApplyTransformProperty,
 	handleTransformPropertyUpdate,
 } from "./handlers/handleTransformPropertyUpdate";
+import { applyPendingScopeChange } from "./utils/applyPendingScopeChange";
 import { calcViewportToRevealActivePart } from "./utils/calcViewportToRevealActivePart";
 import { extendPastLastTextSlot } from "./utils/extendPastLastTextSlot";
 import { pruneMovePreview } from "./utils/pruneMovePreview";
+import { stayInsideAcrossSync } from "./utils/stayInsideAcrossSync";
 import type { CanvasState } from "../../states/canvas/CanvasState";
 import {
 	executeCommand,
@@ -26,6 +28,7 @@ import {
 	enterPreview,
 	leavePreview,
 } from "../commands/view/utils/previewTransitions";
+import { requestLeaveCanvas } from "../commands/view/utils/requestLeaveCanvas";
 import { handleGesture } from "../gestures/handlers/handleGesture";
 import {
 	createDocSnapshotFromState,
@@ -53,6 +56,9 @@ import {
 import { calcViewportToRevealObjects } from "../utils/camera/calcViewportToRevealObjects";
 import { isSameCamera } from "../utils/camera/isSameCamera";
 import { resolveScrollWallPadding } from "../utils/camera/resolveScrollWallPadding";
+import { replaceDocumentFields } from "../utils/documentFields";
+import { canEnterCanvas } from "../utils/enteredCanvas/canEnterCanvas";
+import { mapViewportOutOfFrame } from "../utils/enteredCanvas/mapViewportThroughFit";
 import { closeStencilPopups } from "../utils/uiState/closeStencilPopups";
 import { createInertDrag } from "../utils/uiState/createInertDrag";
 import { NORMAL_MODE } from "../utils/uiState/normalMode";
@@ -72,9 +78,29 @@ import { resetUiState } from "../utils/uiState/resetUiState";
  * move preview, the camera and the history. A case that adopts a document, or
  * changes neither, returns its result unsettled.
  *
+ * Entering and leaving a canvas object swap the document being edited, which no
+ * case does itself: whoever wants it sets `pendingScopeChange`, and the last
+ * step of every pass carries it out (applyPendingScopeChange), after the
+ * settling and the recording and settled by neither.
+ *
  * @param registries - The canvas's registry bundle
  */
-export const createCanvasReducer =
+export const createCanvasReducer = (
+	registries: CanvasRegistries,
+): ((
+	state: CanvasControllerState,
+	action: CanvasAction,
+) => CanvasControllerState) => {
+	const reduceDocumentAction = createDocumentActionReducer(registries);
+	return (state, action) =>
+		applyPendingScopeChange(reduceDocumentAction(state, action), registries);
+};
+
+/**
+ * The transition an action makes on the document being edited, before the
+ * scope change it may ask for (`pendingScopeChange`) is carried out.
+ */
+const createDocumentActionReducer =
 	(registries: CanvasRegistries) =>
 	(
 		state: CanvasControllerState,
@@ -88,7 +114,11 @@ export const createCanvasReducer =
 					registries,
 					action.gestureHandling,
 				);
-				const settledState = settleTransition(gestureResult, state, registries);
+				const settledState = settleTransitionInScope(
+					gestureResult,
+					state,
+					registries,
+				);
 				const prunedState = pruneMovePreview(
 					settledState,
 					gestureResult.objects,
@@ -102,7 +132,11 @@ export const createCanvasReducer =
 					action.commandId,
 					registries,
 				);
-				const settledState = settleTransition(commandResult, state, registries);
+				const settledState = settleTransitionInScope(
+					commandResult,
+					state,
+					registries,
+				);
 				const revealedState = revealActivePart(settledState, state, registries);
 				return recordHistoryIfNeeded(revealedState, state);
 			}
@@ -120,7 +154,7 @@ export const createCanvasReducer =
 					state.pendingBusyCommandId,
 					registries,
 				);
-				const settledState = settleTransition(
+				const settledState = settleTransitionInScope(
 					commandResult,
 					clearedState,
 					registries,
@@ -167,7 +201,7 @@ export const createCanvasReducer =
 				);
 				// Not recorded: restoring is not a commit, and recordHistoryIfNeeded
 				// would no-op on the unchanged commitVersion anyway.
-				return settleTransition(revertedResult, state, registries);
+				return settleTransitionInScope(revertedResult, state, registries);
 			}
 
 			case "REMEASURE_TEXT": {
@@ -463,7 +497,12 @@ export const createCanvasReducer =
 					action.doc,
 					keptPast,
 				);
-				return reconcileSelection(adoptedState, registries.objectPartKind);
+				const scopedState = stayInsideAcrossSync(
+					adoptedState,
+					state,
+					registries,
+				);
+				return reconcileSelection(scopedState, registries.objectPartKind);
 			}
 
 			case "LOAD_DOCUMENT": {
@@ -478,6 +517,26 @@ export const createCanvasReducer =
 					[],
 				);
 				return reconcileSelection(adoptedState, registries.objectPartKind);
+			}
+
+			case "ENTER_CANVAS": {
+				if (!canEnterCanvas(state, action.frameId)) {
+					return state;
+				}
+				return {
+					...state,
+					pendingScopeChange: { kind: "enter", frameId: action.frameId },
+				};
+			}
+
+			case "LEAVE_CANVAS": {
+				const leavingResult = requestLeaveCanvas(state, registries);
+				if (leavingResult === state) {
+					return state;
+				}
+				// The commit of an open text edit is settled and recorded inside.
+				const settledState = settleTransition(leavingResult, state, registries);
+				return recordHistoryIfNeeded(settledState, state);
 			}
 
 			case "UPDATE_TEXT_EDIT": {
@@ -699,7 +758,10 @@ export const createCanvasReducer =
  * the two actions that do so (SYNC_EXTERNAL / LOAD_DOCUMENT). Everything the doc
  * carries is replaced wholesale and every transient field that pointed into the
  * old objects is reset with them; the viewport alone survives, since it belongs
- * to the person looking rather than to the document.
+ * to the person looking rather than to the document. From inside a canvas object
+ * the person is put outside, the viewport mapped back out, and whatever was
+ * uncommitted in there is dropped (SYNC_EXTERNAL then keeps them inside where it
+ * can, stayInsideAcrossSync).
  *
  * @param payload - The state of `doc`
  * @param doc - The document as the host passed it, held as the new entry's
@@ -715,11 +777,13 @@ const adoptDocumentState = (
 	doc: CanvasDoc,
 	past: readonly DocSnapshot[],
 ): CanvasControllerState => ({
-	...state,
-	// Spread whole, so a field added to the document side of CanvasState is
-	// adopted here without this list having to be remembered
-	...payload,
+	...replaceDocumentFields(state, payload),
 	...resetUiState(),
+	viewport:
+		state.enteredCanvas === null
+			? state.viewport
+			: mapViewportOutOfFrame(state.viewport, state.enteredCanvas.fit),
+	enteredCanvas: null,
 	// Adopting a document is a history boundary. Since past is set directly without
 	// going through recordHistoryIfNeeded, explicitly reset the coalesce state here
 	// (do not carry over the recorded value from a preceding nudge).
@@ -732,6 +796,22 @@ const adoptDocumentState = (
 		future: [],
 	},
 });
+
+/**
+ * settleTransition for the cases that can restore a history entry, which puts
+ * the person outside when the entry's file lacks the canvas they are inside of
+ * (restoreHistorySnapshot). Such a result holds another document than
+ * `previousState`, so there is nothing to compare it against and it is returned
+ * as it is.
+ */
+const settleTransitionInScope = (
+	state: CanvasControllerState,
+	previousState: CanvasControllerState,
+	registries: CanvasRegistries,
+): CanvasControllerState =>
+	state.enteredCanvas?.frameId === previousState.enteredCanvas?.frameId
+		? settleTransition(state, previousState, registries)
+		: state;
 
 /** Prefix of the coalesce key for consecutive style-intent commits (ObjectMenu or sidebar) */
 const STYLE_INTENT_COALESCE_PREFIX = "style-intent";
@@ -821,6 +901,8 @@ const HISTORY_COALESCE_WINDOW_MS = 1000;
 
 /**
  * Records history if commitVersion has changed, and also raises a save request.
+ * An entry committed inside a canvas object records which one, with the outer
+ * document around it, so that every entry stands for the whole file.
  * Only canvasReducer may call this.
  *
  * On commit, if an event handler has set a coalesce key in state.historyCoalesce.pending, then as
@@ -839,6 +921,7 @@ const recordHistoryIfNeeded = (
 		return state;
 	}
 
+	const { enteredCanvas } = state;
 	const now = Date.now();
 
 	// Match the coalesce key set by the handler (intent) against the previous commit's coalesce id (recorded)
@@ -870,7 +953,18 @@ const recordHistoryIfNeeded = (
 			// Lazy snapshot: the Doc tree is not rebuilt here. During a coalesce
 			// merge past is untouched too, so a key-repeat commit does zero
 			// O(N) conversion work.
-			present: createDocSnapshotFromState(state),
+			present: createDocSnapshotFromState(
+				state,
+				null,
+				enteredCanvas === null
+					? null
+					: {
+							frameId: enteredCanvas.frameId,
+							outerSource: enteredCanvas.outer,
+							outerTextMeasurementGeneration:
+								enteredCanvas.outerTextMeasurementGeneration,
+						},
+			),
 			future: [],
 		},
 	};

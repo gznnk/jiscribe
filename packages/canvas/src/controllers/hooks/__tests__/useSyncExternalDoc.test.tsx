@@ -1,11 +1,28 @@
 // @vitest-environment jsdom
 
 import type { CanvasDoc } from "@jiscribe/doc";
+import { advanceTextMeasurementGeneration } from "@jiscribe/doc";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CanvasControllerState } from "../../CanvasTypes";
+import { applyActions } from "../../reducer/__tests__/support/dispatch";
+import {
+	LEAVE,
+	TEST_VIEWPORT,
+	cxOf,
+	docObject,
+	docOf,
+	frameContentOf,
+	frameDoc,
+	innerDoc,
+	insideFrame,
+	nestedDocOf,
+	nudge,
+	savedDoc,
+	toScreen,
+} from "../../reducer/__tests__/support/nestedCanvas";
 import type { CanvasAction } from "../../reducer/CanvasActions";
 import { createCanvasReducer } from "../../reducer/canvasReducer";
 import { createInitialControllerState } from "../../reducer/createInitialControllerState";
@@ -285,5 +302,195 @@ describe("useSyncExternalDoc", () => {
 		expect(action.payload.objects["rect-1"]).not.toBe(
 			canvasState.objects["rect-1"],
 		);
+	});
+
+	describe("while inside a canvas object", () => {
+		const reducer = createCanvasReducer(registries);
+
+		/** The object with its x, and its box or its nested document changed. */
+		const withObject = (
+			doc: CanvasDoc,
+			id: string,
+			change: Record<string, unknown>,
+		): CanvasDoc =>
+			({
+				...doc,
+				root: doc.root.map((object) =>
+					object.id === id ? { ...object, ...change } : object,
+				),
+			}) as unknown as CanvasDoc;
+
+		/** inner-1 edited inside frame-1, so the present entry is the nested document's. */
+		const editedInside = (): CanvasControllerState =>
+			applyActions(insideFrame(), nudge("inner-1"));
+
+		/** What the hook dispatches for `doc`, and the state it leaves. */
+		const sync = (state: CanvasControllerState, doc: CanvasDoc) => {
+			const { dispatch, syncFromHost } = mountWithDoc(
+				savedDoc(state),
+				"file-a",
+				state,
+			);
+			syncFromHost(doc, "file-a");
+			const actions = dispatch.mock.calls.map(([action]) => action);
+			return { actions, synced: actions.reduce(reducer, state) };
+		};
+
+		it("skips the whole file handed back as it was committed", () => {
+			const state = editedInside();
+			const echoed = JSON.parse(JSON.stringify(savedDoc(state))) as CanvasDoc;
+			expect(sync(state, echoed).actions).toEqual([]);
+		});
+
+		it("takes in a change to the nested document, keeping the objects it leaves alone", () => {
+			const state = editedInside();
+			const file = savedDoc(state);
+			const nestedDoc = withObject(nestedDocOf(file), "inner-1", { x: 40 });
+			const newFile = withObject(file, "frame-1", { doc: nestedDoc });
+
+			const { synced } = sync(state, newFile);
+
+			expect(synced.enteredCanvas?.frameId).toBe("frame-1");
+			expect(cxOf(synced, "inner-1")).toBe(45);
+			for (const id of ["inner-2", "inner-3", "inner-group"]) {
+				expect(synced.objects[id]).toBe(state.objects[id]);
+			}
+			expect(synced.viewport).toBe(state.viewport);
+			expect(synced.history.present.scope).toBeNull();
+			expect(savedDoc(synced)).toBe(newFile);
+			expect(synced.saveRequest).toBe(state.saveRequest);
+			expect(synced.selection.objectIds).toEqual([]);
+		});
+
+		it("takes in a change elsewhere in the file behind the person", () => {
+			const state = editedInside();
+			const newFile = withObject(savedDoc(state), "outer-1", { x: 30 });
+
+			const { actions, synced } = sync(state, newFile);
+
+			const [action] = actions;
+			if (action.type !== "SYNC_EXTERNAL") {
+				throw new Error(`expected SYNC_EXTERNAL, got ${action.type}`);
+			}
+			// The outer document, told apart from the nested one on the canvas.
+			expect(Object.keys(action.payload.objects).sort()).toEqual([
+				"frame-1",
+				"frame-2",
+				"outer-1",
+				"outer-2",
+				"outer-group",
+			]);
+			for (const id of ["outer-2", "outer-group", "frame-2"]) {
+				expect(action.payload.objects[id]).toBe(
+					state.enteredCanvas?.outer.objects[id],
+				);
+			}
+			for (const id of Object.keys(state.objects)) {
+				expect(synced.objects[id]).toBe(state.objects[id]);
+			}
+			const left = applyActions(synced, [LEAVE]);
+			expect(cxOf(left, "outer-1")).toBe(35);
+			expect(docObject(frameContentOf(left), "inner-1").x).toBe(1);
+		});
+
+		it("drops a preview still pending rather than adopting it", () => {
+			const state = applyActions(editedInside(), [
+				{
+					type: "STYLE_INTENT",
+					intent: { kind: "fill", color: "#ff0000" },
+					commit: false,
+				},
+			]);
+			const { synced } = sync(
+				state,
+				withObject(savedDoc(state), "outer-1", { x: 30 }),
+			);
+			expect(synced.objects["inner-1"]).toEqual(
+				state.history.present.source.objects["inner-1"],
+			);
+			expect(synced.objects["inner-1"]).not.toEqual(state.objects["inner-1"]);
+		});
+
+		it("puts the person outside when the new file lacks the canvas", () => {
+			const state = editedInside();
+			const file = savedDoc(state);
+			const newFile = {
+				...file,
+				root: file.root.filter(({ id }) => id !== "frame-1"),
+			} as CanvasDoc;
+
+			const { synced } = sync(state, newFile);
+
+			expect(synced.enteredCanvas).toBeNull();
+			expect(synced.objects["outer-1"]).toBeDefined();
+			expect(synced.objects["inner-1"]).toBeUndefined();
+			expect(synced.commitVersion).toBe(state.commitVersion);
+			expect(synced.saveRequest).toBe(state.saveRequest);
+			expect(synced.viewport.zoom).toBeCloseTo(TEST_VIEWPORT.zoom, 8);
+			expect(synced.viewport.minX).toBeCloseTo(TEST_VIEWPORT.minX, 8);
+			expect(synced.viewport.minY).toBeCloseTo(TEST_VIEWPORT.minY, 8);
+		});
+
+		it("takes the fit again when the canvas object moved, moving nothing being edited", () => {
+			const state = editedInside();
+			const rect = { x: 500, y: 300, width: 200, height: 100 };
+
+			const { synced } = sync(
+				state,
+				withObject(savedDoc(state), "frame-1", rect),
+			);
+
+			expect(synced.viewport).toBe(state.viewport);
+			// The rect against the box captured on entering, the edit inside since
+			// having left the frame's content where it was.
+			const box = state.enteredCanvas?.contentBox;
+			const fit = synced.enteredCanvas?.fit;
+			if (!box || !fit) {
+				throw new Error("expected to be inside a canvas with content");
+			}
+			expect(fit.scale).toBeCloseTo(
+				Math.min(1, rect.width / box.width, rect.height / box.height),
+				10,
+			);
+			const left = applyActions(synced, [LEAVE]);
+			const centre = {
+				x: box.x + box.width / 2,
+				y: box.y + box.height / 2,
+			};
+			const beforeOnScreen = toScreen(state.viewport, centre);
+			const afterOnScreen = toScreen(left.viewport, { x: 600, y: 350 });
+			expect(afterOnScreen.x).toBeCloseTo(beforeOnScreen.x, 6);
+			expect(afterOnScreen.y).toBeCloseTo(beforeOnScreen.y, 6);
+		});
+
+		it("measures the outer document again when a font landed during the stay", () => {
+			const outerText = {
+				id: "outer-text",
+				type: "text",
+				x: 0,
+				y: 0,
+				text: "Arrives late",
+			};
+			const rebuiltIds = (hasFontLanded: boolean): boolean => {
+				const inside = insideFrame(
+					docOf(outerText, frameDoc("frame-1", innerDoc())),
+				);
+				if (hasFontLanded) {
+					advanceTextMeasurementGeneration();
+				}
+				// Recorded after the font: the nested document is measured under the
+				// current generation, the outer one is not.
+				const state = applyActions(inside, nudge("inner-1"));
+				const resize = vi.spyOn(registries.objectContentResizer, "get");
+				sync(state, withObject(savedDoc(state), "frame-1", { x: 210 }));
+				const isTextMeasured = resize.mock.calls.some(
+					([type]) => type === "text",
+				);
+				resize.mockRestore();
+				return isTextMeasured;
+			};
+			expect(rebuiltIds(false)).toBe(false);
+			expect(rebuiltIds(true)).toBe(true);
+		});
 	});
 });

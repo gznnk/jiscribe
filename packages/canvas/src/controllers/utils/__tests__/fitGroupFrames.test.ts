@@ -1,16 +1,16 @@
 import { describe, it, expect } from "vitest";
 
-import type { ObjectState } from "../../../../states/objects/base/ObjectState";
-import { calculateGroupOrientedBounds } from "../../../../states/utils/calculateGroupOrientedBounds";
-import type { CanvasControllerState } from "../../../CanvasTypes";
-import { createTestRegistries } from "../../../registries/createCanvasRegistries";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { calculateGroupOrientedBounds } from "../../../states/utils/calculateGroupOrientedBounds";
+import type { CanvasControllerState } from "../../CanvasTypes";
+import { createTestRegistries } from "../../registries/createCanvasRegistries";
+import type { SettleContext } from "../../settle/SettleStepTypes";
+import { groupFrameSettleStep } from "../../settle/steps/groupFrameSettleStep";
 import {
 	collectCowChangedKeys,
 	createCowObjects,
 	isCowObjects,
-} from "../../../utils/cowObjects";
-import type { SettleContext } from "../../SettleStepTypes";
-import { groupFrameSettleStep } from "../../steps/groupFrameSettleStep";
+} from "../cowObjects";
 import { fitGroupFrames } from "../fitGroupFrames";
 
 const rect = (

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { canvasToState } from "../../../../states/canvas/CanvasMapper";
 import { createVisualExtentRegistries } from "../../../__tests__/support/visualExtentRegistries";
+import { createDocSnapshotFromState } from "../../../history/resolveDocSnapshot";
 import {
 	EXPORT_FIT_PADDING,
 	resolveExportOptions,
@@ -137,7 +138,16 @@ const measureThreeWays = (
 	}
 
 	const exportViewBox = resolveExportOptions(
-		{ ...state, viewport: { ...viewportSize, ...camera } },
+		{
+			...state,
+			viewport: { ...viewportSize, ...camera },
+			enteredCanvas: null,
+			history: {
+				past: [],
+				present: createDocSnapshotFromState(state),
+				future: [],
+			},
+		},
 		registries.objectMapper,
 		visualExtentRegistries,
 		{ includeSource: false },

@@ -58,7 +58,7 @@ export type ContainerResizeAction = {
  */
 export type SyncExternalAction = {
 	type: "SYNC_EXTERNAL";
-	/** The state of `doc`. */
+	/** The state of `doc`, the whole file, whether or not the person is inside a canvas object. */
 	payload: CanvasState;
 	/** The document as the host passed it, kept verbatim as the new entry's `openedDoc`. */
 	doc: CanvasDoc;
@@ -78,6 +78,32 @@ export type LoadDocumentAction = {
 	payload: CanvasState;
 	/** The document as the host passed it, kept verbatim as the new entry's `openedDoc`. */
 	doc: CanvasDoc;
+};
+
+/**
+ * Enter canvas action - makes a canvas object's nested document the one being
+ * edited, the view mapped so that nothing moves on screen. The person's own
+ * triggers go through a gesture or a command, which ask with
+ * `pendingScopeChange`; both ways end in the same step.
+ */
+export type EnterCanvasAction = {
+	type: "ENTER_CANVAS";
+	/**
+	 * Id of the canvas object. One that cannot be entered changes nothing: the
+	 * very state comes back when canEnterCanvas refuses it, an equal copy when
+	 * enterCanvas does (a side of 0).
+	 */
+	frameId: string;
+};
+
+/**
+ * Leave canvas action - puts the outer document back as the one being edited,
+ * with the frame selected. An open text edit is committed as one entry; a drag
+ * is cancelled, so the dispatcher resets the gesture recognizer first. Outside
+ * already, it returns the state as it is.
+ */
+export type LeaveCanvasAction = {
+	type: "LEAVE_CANVAS";
 };
 
 /**
@@ -451,6 +477,8 @@ export type CanvasAction =
 	| ContainerResizeAction
 	| SyncExternalAction
 	| LoadDocumentAction
+	| EnterCanvasAction
+	| LeaveCanvasAction
 	| SetCameraAction
 	| SetViewportAction
 	| SetSelectionAction

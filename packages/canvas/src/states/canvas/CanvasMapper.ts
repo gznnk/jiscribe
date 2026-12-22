@@ -73,7 +73,7 @@ export type CanvasStateReuseSource = {
 	 * id here.
 	 */
 	referenceDoc: CanvasDoc;
-	/** The objects `referenceDoc` stands for (the present history entry's `source.objects`). */
+	/** The objects `referenceDoc` stands for (the present history entry's; projectSnapshotToScope). */
 	committedObjects: Readonly<Record<string, ObjectState>>;
 	/**
 	 * The objects on screen. Only a state that is still the committed one is
@@ -360,8 +360,6 @@ const buildCanvasState = (
 		state: {
 			objects,
 			rootIds,
-			// Set even when absent, so adopting a document without one clears the
-			// previous document's (adoptDocumentState spreads this over the old state).
 			meta: doc.meta === undefined ? undefined : MetaMapper.toState(doc.meta),
 			background: doc.background,
 			view: doc.view,

@@ -1,7 +1,24 @@
 import type { CanvasDoc, RectDoc } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 
-import { canvasToState } from "../../../../states/canvas/CanvasMapper";
+import {
+	canvasToDoc,
+	canvasToState,
+} from "../../../../states/canvas/CanvasMapper";
+import type { CanvasState } from "../../../../states/canvas/CanvasState";
+import type { CanvasControllerState } from "../../../CanvasTypes";
+import { createDocSnapshotFromState } from "../../../history/resolveDocSnapshot";
+import { applyActions } from "../../../reducer/__tests__/support/dispatch";
+import {
+	docObject,
+	insideFrame,
+	nestedDocOf,
+	nudge,
+	openedOn,
+	outerDoc,
+	savedDoc,
+	select,
+} from "../../../reducer/__tests__/support/nestedCanvas";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import {
 	EXPORT_FIT_PADDING,
@@ -33,24 +50,43 @@ const createRectDoc = (id: string, x = 0, y = 0): RectDoc =>
 /** 800×600 of world at zoom 2, so a "viewport" region reads back as 400×300 of world. */
 const testViewport = { minX: 20, minY: 10, width: 800, height: 600, zoom: 2 };
 
+/** What the controller state adds to a document edited outside every canvas object. */
+const outsideFieldsOf = (
+	canvasState: CanvasState,
+): Pick<CanvasControllerState, "viewport" | "enteredCanvas" | "history"> => ({
+	viewport: testViewport,
+	enteredCanvas: null,
+	history: {
+		past: [],
+		present: createDocSnapshotFromState(canvasState),
+		future: [],
+	},
+});
+
+const openedOnDoc = (doc: CanvasDoc) => {
+	const canvasState = canvasToState(
+		doc,
+		registries.objectMapper,
+		registries.objectContentResizer,
+	);
+	return { ...canvasState, ...outsideFieldsOf(canvasState) };
+};
+
 const createStateWithRects = (...rects: RectDoc[]) => {
 	const doc: CanvasDoc = {
 		version: 1,
 		root: rects,
 	} as unknown as CanvasDoc;
-	return {
-		...canvasToState(
-			doc,
-			registries.objectMapper,
-			registries.objectContentResizer,
-		),
-		viewport: testViewport,
-	};
+	return openedOnDoc(doc);
 };
 
 const createStateWithRect = () => createStateWithRects(createRectDoc("rect-1"));
 
-const emptyState = { objects: {}, rootIds: [], viewport: testViewport };
+const emptyState = {
+	objects: {},
+	rootIds: [],
+	...outsideFieldsOf({ objects: {}, rootIds: [] }),
+};
 
 describe("resolveExportOptions", () => {
 	it("applies EXPORT_FIT_PADDING as the default margin around the content bounds", () => {
@@ -138,6 +174,54 @@ describe("resolveExportOptions", () => {
 		]);
 	});
 
+	it("embeds the whole file while inside a canvas object, as a save has it", () => {
+		const inside = applyActions(insideFrame(), [
+			...nudge("inner-1"),
+			{
+				type: "STYLE_INTENT",
+				intent: { kind: "fill", color: "#ff0000" },
+				commit: false,
+			},
+		]);
+
+		const { source } = resolveExportOptions(
+			inside,
+			registries.objectMapper,
+			registries,
+		).svgOptions;
+
+		expect(source).toEqual(savedDoc(inside));
+		expect(source?.root.map(({ id }) => id)).toEqual([
+			"outer-1",
+			"outer-group",
+			"frame-1",
+			"frame-2",
+		]);
+		const innerObject = docObject(nestedDocOf(source!), "inner-1");
+		expect(innerObject.x).toBe(1);
+		expect(innerObject.fill).not.toBe("#ff0000");
+	});
+
+	it("embeds the live document outside, a preview still pending included", () => {
+		const previewing = applyActions(openedOn(outerDoc()), [
+			select("outer-1"),
+			{
+				type: "STYLE_INTENT",
+				intent: { kind: "fill", color: "#ff0000" },
+				commit: false,
+			},
+		]);
+
+		const { source } = resolveExportOptions(
+			previewing,
+			registries.objectMapper,
+			registries,
+		).svgOptions;
+
+		expect(source).toEqual(canvasToDoc(previewing, registries.objectMapper));
+		expect(docObject(source!, "outer-1").fill).toBe("#ff0000");
+	});
+
 	it("omits the source when includeSource is false", () => {
 		const state = createStateWithRect();
 		const options = resolveExportOptions(
@@ -210,14 +294,7 @@ describe("resolveExportOptions", () => {
 				},
 			],
 		} as unknown as CanvasDoc;
-		const state = {
-			...canvasToState(
-				doc,
-				registries.objectMapper,
-				registries.objectContentResizer,
-			),
-			viewport: testViewport,
-		};
+		const state = openedOnDoc(doc);
 		expect(() =>
 			resolveExportOptions(state, registries.objectMapper, registries, {
 				region: { ids: ["rect-2"] },
@@ -381,14 +458,7 @@ describe("resolveExportOptions", () => {
 					createRectDoc("d", 500, 500),
 				],
 			} as unknown as CanvasDoc;
-			return {
-				...canvasToState(
-					doc,
-					registries.objectMapper,
-					registries.objectContentResizer,
-				),
-				viewport: testViewport,
-			};
+			return openedOnDoc(doc);
 		};
 
 		const renderedIdsOf = (

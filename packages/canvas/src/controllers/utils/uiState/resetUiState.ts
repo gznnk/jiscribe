@@ -14,7 +14,8 @@ import type { CanvasControllerState } from "../../CanvasTypes";
  * The two sidebars (`stencilLibraryPanel` / `propertyPanel`) are deliberately absent:
  * they are persistent chrome that outlives the document shown between them.
  * `previewOwner` is absent on the same terms: a document swapped in while
- * previewing is previewed too.
+ * previewing is previewed too. So is `enteredCanvas`: whoever swaps the document
+ * says which one the person ends up in.
  *
  * Kept as a `Pick` so the field list stays type-locked to CanvasControllerState:
  * renaming a field there fails to compile here.
@@ -33,6 +34,7 @@ export type UiStateReset = Pick<
 	| "stencilLibraryOpenCategory"
 	| "isOtherShapesPopoverOpen"
 	| "pendingBusyCommandId"
+	| "pendingScopeChange"
 	| "multiSelectGroup"
 	| "selectionPolyRotation"
 	| "lastDuplicate"
@@ -68,6 +70,7 @@ export const resetUiState = (): UiStateReset => ({
 	objectMenuOpenId: null,
 	...closeStencilPopups(),
 	pendingBusyCommandId: null,
+	pendingScopeChange: null,
 	multiSelectGroup: null,
 	// The angle belongs to the selection, which goes here as well.
 	selectionPolyRotation: null,

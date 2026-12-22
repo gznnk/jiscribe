@@ -1,22 +1,20 @@
+import { closeOpenEdits } from "./closeOpenEdits";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { clearAllSelection } from "../../../selection/writers/clearAllSelection";
-import { commitTextEditIfNeeded } from "../../../textEdit/commitTextEditIfNeeded";
 
 /**
  * Puts the canvas into preview, closing everything preview has no way to show
  * or leave: an open text edit is committed, an armed drawing tool disarmed, the
- * selection dropped and every menu and picker closed. The chrome's form and
- * panels and `activeModal` are left as they are.
+ * selection dropped and every menu and picker closed. From inside a canvas it
+ * asks to be put outside as well, so preview always shows the whole file. The
+ * chrome's form and panels and `activeModal` are left as they are.
  *
- * @param state - The state to enter from. A drag under way is cancelled: the
- *   objects go back to its start snapshot, since a move, resize or slider drag
- *   writes its frames straight into the objects and no dragEnd will commit them.
- *   Only the host's `viewOnly` can arrive mid-drag (the toggle waits for the
- *   drag to end), and Canvas resets the recognizer before it dispatches
- *   SET_HOST_VIEW_ONLY. A press held short of a drag is dropped by that reset
- *   in the same way, so `isPressHeld` is lowered here too. The multi-select
- *   group is not restored, as the selection it wraps is dropped
+ * @param state - The state to enter from. A drag under way is cancelled
+ *   (closeOpenEdits): only the host's `viewOnly` can arrive mid-drag (the toggle
+ *   waits for the drag to end), and Canvas resets the recognizer before it
+ *   dispatches SET_HOST_VIEW_ONLY. The multi-select group is not restored, as
+ *   the selection it wraps is dropped
  * @param registries - What committing an open text edit reads
  * @param owner - Who entered; the toggle's preview offers an exit, the host's
  *   does not. Entering again overwrites the owner
@@ -28,23 +26,13 @@ export const enterPreview = (
 	state: CanvasControllerState,
 	registries: Pick<ICanvasRegistries, "objectPartKind">,
 	owner: "host" | "toggle",
-): CanvasControllerState => {
-	const restoredState: CanvasControllerState =
-		state.drag === null
-			? state
-			: { ...state, objects: state.drag.startSnapshot.objects };
-	// The commit closes a text edit and clearAllSelection disarms a drawing
-	// tool, so `mode` is normal from here.
-	const committedState = commitTextEditIfNeeded(restoredState, registries);
-	return {
-		...clearAllSelection(committedState),
-		selectionPolyRotation: null,
-		contextMenuPosition: null,
-		drag: null,
-		isPressHeld: false,
-		previewOwner: owner,
-	};
-};
+): CanvasControllerState => ({
+	...clearAllSelection(closeOpenEdits(state, registries)),
+	selectionPolyRotation: null,
+	contextMenuPosition: null,
+	previewOwner: owner,
+	pendingScopeChange: state.enteredCanvas === null ? null : { kind: "leave" },
+});
 
 /**
  * Takes the canvas out of preview, back to editing with nothing selected. The

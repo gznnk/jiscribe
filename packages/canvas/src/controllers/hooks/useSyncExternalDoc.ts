@@ -8,6 +8,7 @@ import {
 	canvasToStateReusing,
 } from "../../states/canvas/CanvasMapper";
 import type { CanvasControllerState } from "../CanvasTypes";
+import { projectSnapshotOutside } from "../history/projectSnapshotToScope";
 import { resolveDocSnapshot } from "../history/resolveDocSnapshot";
 import type { CanvasAction } from "../reducer/CanvasActions";
 import type { CanvasRegistries } from "../registries/CanvasRegistries";
@@ -102,17 +103,20 @@ export const useSyncExternalDoc = ({
 		}
 		// One pass both compares the doc with the one on screen and builds its
 		// state, keeping every object the change leaves alone (canvasToStateReusing).
-		const { history, objects } = stateRef.current;
+		// Always the outer document: inside a canvas the reducer reads the nested
+		// one out of it.
+		const { history, enteredCanvas, objects } = stateRef.current;
+		const committed = projectSnapshotOutside(history.present, objectMapper);
 		const { state: newState, isSameAsReference } = canvasToStateReusing(
 			canvasDoc,
 			objectMapper,
 			objectContentResizer,
 			{
 				referenceDoc: resolveDocSnapshot(history.present, objectMapper),
-				committedObjects: history.present.source.objects,
-				liveObjects: objects,
+				committedObjects: committed.source.objects,
+				liveObjects: enteredCanvas?.outer.objects ?? objects,
 				remeasure:
-					history.present.textMeasurementGeneration !==
+					committed.textMeasurementGeneration !==
 					readTextMeasurementGeneration(),
 			},
 		);

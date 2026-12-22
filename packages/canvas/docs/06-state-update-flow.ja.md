@@ -11,18 +11,19 @@
 `CanvasAction`（`controllers/reducer/CanvasActions.ts`）は reducer が受け取るすべてのアクションのユニオンで、
 各アクションの意味は同ファイルの型定義に書いてある。主なアクションと委譲先:
 
-| アクション                  | 役割                                                                                  | 委譲先                                                                                                                                 |
-| --------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `GESTURE`                   | ポインタ/ホイール由来のジェスチャー                                                   | `handleGesture` → [ジェスチャシステム](./04-gesture-system.ja.md)                                                                      |
-| `COMMAND`                   | ショートカット/メニュー/ツールバーのコマンド（undo/redo 含む）                        | `handleCommand` → [コマンドシステム](./05-command-system.ja.md)                                                                        |
-| `PASTE`                     | クリップボードデータの適用                                                            | `handlePaste`                                                                                                                          |
-| `STYLE_INTENT`              | ObjectMenu / プロパティサイドバーが述べる 1 つのスタイル編集（プレビュー / コミット） | `applyStyleIntent` → [スタイルシステム](./10-style-properties.ja.md)                                                                   |
-| `TRANSFORM_PROPERTY_UPDATE` | プロパティサイドバーの枠の数値入力（プレビュー / コミット）                           | `handleTransformPropertyUpdate` → 変形ドラッグと同じリサイズ / 回転ユーティリティ                                                      |
-| `DOCUMENT_PROPERTY_UPDATE`  | プロパティサイドバーのキャンバス節（プレビュー / コミット）                           | `applyDocumentProperty` — `state.background` か `state.view` の 1 項目を書く（`mergeViewDoc` で正規化）。`null` で消してホストに任せる |
-| `META_PROPERTY_UPDATE`      | プロパティサイドバーのオブジェクトの `meta` 入力（プレビュー / コミット）             | `handleMetaPropertyUpdate`                                                                                                             |
-| `SYNC_EXTERNAL`             | 外部（ホスト）からの doc 取り込み                                                     | → [外部同期](./07-external-sync.ja.md)                                                                                                 |
-| `LOAD_DOCUMENT`             | 別ドキュメントの読み込み（履歴を捨てる取り込み）                                      | → [外部同期](./07-external-sync.ja.md)                                                                                                 |
-| `END_TEXT_EDIT`             | テキスト編集の確定 / キャンセル                                                       | 確定は `commitTextEditIfNeeded`。キャンセルは編集状態を捨てるだけ                                                                      |
+| アクション                      | 役割                                                                                  | 委譲先                                                                                                                                 |
+| ------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `GESTURE`                       | ポインタ/ホイール由来のジェスチャー                                                   | `handleGesture` → [ジェスチャシステム](./04-gesture-system.ja.md)                                                                      |
+| `COMMAND`                       | ショートカット/メニュー/ツールバーのコマンド（undo/redo 含む）                        | `handleCommand` → [コマンドシステム](./05-command-system.ja.md)                                                                        |
+| `PASTE`                         | クリップボードデータの適用                                                            | `handlePaste`                                                                                                                          |
+| `STYLE_INTENT`                  | ObjectMenu / プロパティサイドバーが述べる 1 つのスタイル編集（プレビュー / コミット） | `applyStyleIntent` → [スタイルシステム](./10-style-properties.ja.md)                                                                   |
+| `TRANSFORM_PROPERTY_UPDATE`     | プロパティサイドバーの枠の数値入力（プレビュー / コミット）                           | `handleTransformPropertyUpdate` → 変形ドラッグと同じリサイズ / 回転ユーティリティ                                                      |
+| `DOCUMENT_PROPERTY_UPDATE`      | プロパティサイドバーのキャンバス節（プレビュー / コミット）                           | `applyDocumentProperty` — `state.background` か `state.view` の 1 項目を書く（`mergeViewDoc` で正規化）。`null` で消してホストに任せる |
+| `META_PROPERTY_UPDATE`          | プロパティサイドバーのオブジェクトの `meta` 入力（プレビュー / コミット）             | `handleMetaPropertyUpdate`                                                                                                             |
+| `SYNC_EXTERNAL`                 | 外部（ホスト）からの doc 取り込み                                                     | → [外部同期](./07-external-sync.ja.md)                                                                                                 |
+| `LOAD_DOCUMENT`                 | 別ドキュメントの読み込み（履歴を捨てる取り込み）                                      | → [外部同期](./07-external-sync.ja.md)                                                                                                 |
+| `ENTER_CANVAS` / `LEAVE_CANVAS` | canvas 図形の中の文書をその場で編集する / 元に戻る                                    | → [canvas 図形の中の編集](#canvas-図形の中の編集)                                                                                      |
+| `END_TEXT_EDIT`                 | テキスト編集の確定 / キャンセル                                                       | 確定は `commitTextEditIfNeeded`。キャンセルは編集状態を捨てるだけ                                                                      |
 
 このほか、カメラや選択の設定・テキスト編集中の下書きの更新のように、reducer の中で state を差し替えるだけの
 アクションもある。たとえば `UPDATE_TEXT_EDIT` は下書きを差し替えるだけで、doc へのコミットは `END_TEXT_EDIT` の確定か、
@@ -57,12 +58,43 @@
 遷移が確定に渡すのは、比べる相手の state（既定は遷移の始まりの state）と、web フォントが
 届いたとき（`REMEASURE_TEXT`）の強制の測り直しだけ。文書を丸ごと採り入れる場面（最初の
 表示・`LOAD_DOCUMENT`・`SYNC_EXTERNAL`）は確定を通さない。そこで導く値は mapper が導き、
-履歴のエントリは host が渡した doc そのものになる。undo・redo・履歴の巻き戻しは確定を
-通るが、group の `structure` の段だけは何もしない。履歴の 1 件を丸ごと採り入れた遷移で、
+履歴のエントリは host が渡した doc そのものになる。編集対象の文書が変わる遷移も通さない
+（[canvas 図形の中の編集](#canvas-図形の中の編集) 参照）。undo・redo・履歴の巻き戻しは、中にいた
+canvas 図形の外へ出す場合を除いて確定を通るが、group の `structure` の段だけは何もしない。履歴の 1 件を丸ごと採り入れた遷移で、
 そこにある子 1 個の group も記録された文書の一部だからである。ドラッグの objects が開いた時点の
 もの（`drag.objectsBeforeDrag`）に戻った遷移でも何もしない。Alt ドラッグが複製を取り消して離した遷移がこれに当たる
 （[ジェスチャーシステム](./04-gesture-system.ja.md)の「Alt ドラッグで選択を複製する」参照）。
 段の見分け方は `groupStructureSettleStep` にある。
+
+## canvas 図形の中の編集
+
+`canvas` 図形は自分の文書を持つ。それをその場で編集するときは、編集対象の文書を入れ替える。
+`state.enteredCanvas` がある間、`CanvasState` の各フィールド（`objects` / `rootIds` /
+`background` / `view` / `meta` / `opaqueObjects`）は入れ子の文書のもので、外側の文書は
+`enteredCanvas.outer` に取り置く。ハンドラ・コマンド・確定の段は、どれもそれを知らずに
+入れ子の文書を扱う。
+
+**文書を入れ替えるのは、reducer の最後の段だけ。**2 つの文書は共通のオブジェクトを持たないので、
+確定のように片方をもう片方と比べると、全部が変わったと読まれる。入れ替えたい側は
+`state.pendingScopeChange` を立てる。立てるのは `ENTER_CANVAS` / `LEAVE_CANVAS` アクションか、
+コマンドとジェスチャーのハンドラである（出るときは `requestLeaveCanvas`。先にドラッグ・開いている
+テキスト編集・描きかけのパスを閉じる）。遷移はいつもどおり、それが走った文書に対して確定・記録
+される。その後 `applyPendingScopeChange` が頼まれた入れ替えを行って消し、その結果は確定を通さない。
+
+- **入る**（`enterCanvas`）: 外側の文書は present の履歴エントリから取るので、コミットされて
+  いないプレビューは捨てられる。`canEnterCanvas` が否と答えるか、枠に長さ 0 の辺があれば（文書の中身によらず）、state を
+  そのまま返して断る。
+- **出る**（`leaveCanvas`）: 同じ理由で、live の objects ではなく present のエントリの入れ子の文書を
+  書き戻し、枠を選択する。プレビューに入るとき（ホストの `viewOnly` を含む）もこの経路で出る。
+- **どちらも編集ではない**: 履歴エントリも `commitVersion` も保存要求も生まない。どちらも連続操作の
+  集約を区切る。
+- **画面の上では何も動かない。**枠が描かれている縮尺と位置（fit）で視点を写す
+  （`mapViewportIntoFrame` / `mapViewportOutOfFrame`）。fit は入ったときのもので、中で何を編集しても
+  保つ。取り直すのは、中にいる間に外側の文書で枠の矩形が変わったときだけ
+  （`replaceEnteredCanvasOuter`）。
+- **捨てて出る場合もある。**別のドキュメントの読み込みと、その canvas 図形が無い文書への同期・履歴の
+  復元は、何もコミットせずに外へ出す。
+- **画像の書き出しが埋め込むのはファイル全体。**中にいる間も、保存と同じ読み方で読む。
 
 ## 履歴記録（commitVersion）
 
@@ -89,7 +121,7 @@
 ### エントリが持つもの
 
 各エントリ（`DocSnapshot`）はコミットされた状態そのもの（`source`: `objects` / `rootIds` /
-`background` / `view` / `opaqueObjects`）を、コピーせずコミットした状態と共有して持つ。
+`meta` / `background` / `view` / `opaqueObjects`）を、コピーせずコミットした状態と共有して持つ。
 undo / redo / revert はその `source` をそのまま戻す（`restoreHistorySnapshot`）ので、
 入れ替えで変わらないオブジェクトは同一性を保つ。下流のオブジェクト単位のキャッシュ
 （メモ化した描画・コネクターの経路・テキストのレイアウト）はヒットし続け、入れ替え後の
@@ -97,10 +129,21 @@ undo / redo / revert はその `source` をそのまま戻す（`restoreHistoryS
 （`calcViewportToRevealHistoryChange`）も 2 つのエントリがコミットしたオブジェクトマップを参照で
 比べるので、その後の再計測で新しくなった箱は変更と読まれない。
 
+- **どのエントリもファイル全体を表す。**canvas 図形の中でコミットしたエントリは、入れ子の文書を
+  `source` に、それがどの図形かと外側の文書を `scope` に持つ。外側の文書は、一度の滞在の間のエントリが
+  共有する。だから `source` だけを「文書」と読んではいけない。ファイル全体は `resolveDocSnapshot`、
+  外側やある canvas 図形の中から見た文書は `projectSnapshotToScope` が答える。undo / redo / revert は
+  エントリを今いる場所から見た形で戻すので、人を中へ入れることも外へ出すこともない。例外は、戻した
+  ファイルに今いる canvas 図形が無いときだけ。
+- **入れ子のオブジェクトも同一性を保つ。**入れ子の文書の状態は文書の参照ごとに持つ
+  （`nestedDocStateMemo`）ので、入り直しても、前の滞在へ undo しても、エントリが持つオブジェクトが
+  そのまま戻る。
 - **Doc は present のエントリだけが持つキャッシュ。**`resolveDocSnapshot` が最初の読み出し
   （保存・外部同期の比較）で組み立ててエントリにメモ化する。`present` を離れるエントリは
   書き換えず、キャッシュを外した複製（`dropDocCache`）に置き換えるので、past と future は
-  状態だけを持つ。
+  状態だけを持つ。例外は、canvas 図形の中でコミットされ、その後に外側から読まれたエントリ
+  （出る・復元・外部同期）だけ。いつ読んでも同じオブジェクトになるように、それを表す枠の
+  オブジェクトを、入れ子の文書ごと残す。保存は何も残さない。
 - **ホストの文書から作ったエントリはその文書を持ち続ける。**初期エントリと、
   `SYNC_EXTERNAL` / `LOAD_DOCUMENT` が作るエントリは、ホストの文書をそのまま（`openedDoc`）
   生涯持つので、そこまで undo すればホストのバイト列そのものが保存され、そのエコーも同じ
@@ -112,6 +155,7 @@ undo / redo / revert はその `source` をそのまま戻す（`restoreHistoryS
   進んだ後（Web フォントのフェイスの読み込み完了後）に戻すエントリは、内容から決まる箱を
   `REMEASURE_TEXT` が live の状態にするのと同じく測り直す。箱が動かなかったオブジェクトは
   リサイザーが同じオブジェクトを返すので、新しいフェイスで変わる箱だけが新しいオブジェクトになる。
+  canvas 図形の中でコミットしたエントリの外側の文書は、別に自分の世代を持つ。
 
 ## 連続操作の集約（coalescing）
 
@@ -129,6 +173,8 @@ undo / redo / revert はその `source` をそのまま戻す（`restoreHistoryS
 外部からの変更は履歴の境界として扱う。`recordHistoryIfNeeded` を通さずに
 `past` を直接積み（`present` を `past` に移して新 doc を `present` に）、`future` をクリアする。
 あわせて選択・進行中の操作など UI state も明示的にリセットする（viewport のみ維持）。
+canvas 図形の中にいるときは、新しい版にその図形がある限り、新しい入れ子の文書の上に留まる
+（`stayInsideAcrossSync`）。新しいエントリはホストのファイル全体である。
 変更が触れないオブジェクトは同じ参照のまま新しい `present` に入る（[外部同期・VSCode 連携](./07-external-sync.ja.md) 参照）。
 自分の保存の折り返し（fold-back）は reducer に届く前に除外されるため、ここに来る `SYNC_EXTERNAL` は
 常に本物の外部変更である。折り返しの識別方法は [外部同期・VSCode 連携](./07-external-sync.ja.md) を参照。

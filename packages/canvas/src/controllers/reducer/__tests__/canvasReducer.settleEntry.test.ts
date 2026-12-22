@@ -102,6 +102,21 @@ const marqueeState = (): CanvasControllerState =>
 		canvasGesture("dragStart", { x: -20, y: -20 }, { x: 30, y: 30 }),
 	].reduce(reducer, baseState);
 
+const documentWithCanvas = {
+	version: 1,
+	root: [
+		{
+			id: "frame-1",
+			type: "canvas",
+			x: 0,
+			y: 0,
+			width: 100,
+			height: 100,
+			doc: twoRectsDoc,
+		},
+	],
+} as unknown as CanvasDoc;
+
 const payloadOf = (doc: CanvasDoc) =>
 	canvasToState(doc, registries.objectMapper, registries.objectContentResizer);
 
@@ -132,6 +147,10 @@ const SETTLING_BY_ACTION_TYPE = {
 	},
 	LOAD_DOCUMENT: {
 		bypassed: "adopts a document: the mapper derived its values",
+	},
+	LEAVE_CANVAS: "settled",
+	ENTER_CANVAS: {
+		bypassed: "swaps the document: the objects before it are another's",
 	},
 	CONTAINER_RESIZE: { bypassed: "touches the viewport only" },
 	SET_VIEWPORT: { bypassed: "touches the viewport only" },
@@ -256,6 +275,17 @@ const SCENARIO_BY_ACTION_TYPE = {
 			doc: otherDoc,
 		},
 	}),
+	ENTER_CANVAS: () => ({
+		state: createTestState(documentWithCanvas),
+		action: { type: "ENTER_CANVAS", frameId: "frame-1" },
+	}),
+	LEAVE_CANVAS: () => ({
+		state: reducer(createTestState(documentWithCanvas), {
+			type: "ENTER_CANVAS",
+			frameId: "frame-1",
+		}),
+		action: { type: "LEAVE_CANVAS" },
+	}),
 	CONTAINER_RESIZE: () => ({
 		state: baseState,
 		action: {
@@ -333,6 +363,70 @@ describe("canvasReducer settling entry", () => {
 		expect(settle.mock.calls[0][1]).toBe(baseState);
 		expect(settle.mock.calls[0][3]?.forceRemeasure ?? false).toBe(false);
 	});
+
+	it.each<{
+		route: string;
+		prepare?: Partial<CanvasControllerState>;
+		actionOf: (state: CanvasControllerState) => CanvasAction;
+	}>([
+		{
+			route: "COMMAND",
+			actionOf: () => ({ type: "COMMAND", commandId: "undo" }),
+		},
+		{
+			route: "GESTURE",
+			actionOf: () =>
+				({
+					type: "GESTURE",
+					gesture: {
+						...(
+							canvasGesture(
+								"pressed",
+								{ x: 0, y: 0 },
+								{ x: 0, y: 0 },
+							) as Extract<CanvasAction, { type: "GESTURE" }>
+						).gesture,
+						type: "click",
+						targetKind: "menu",
+						targetId: "toolbar",
+						targetAction: "command:undo",
+					},
+				}) as CanvasAction,
+		},
+		{
+			route: "RUN_PENDING_COMMAND",
+			prepare: { pendingBusyCommandId: "undo" },
+			actionOf: () => ({ type: "RUN_PENDING_COMMAND" }),
+		},
+		{
+			route: "REVERT_HISTORY",
+			actionOf: ({ history }) => ({
+				type: "REVERT_HISTORY",
+				entry: history.past[0].source,
+			}),
+		},
+	])(
+		"does not settle a $route that puts the person outside the canvas they were in",
+		({ prepare, actionOf }) => {
+			const synced = reducer(createTestState(otherDoc), {
+				type: "SYNC_EXTERNAL",
+				payload: payloadOf(documentWithCanvas),
+				doc: documentWithCanvas,
+			});
+			const inside: CanvasControllerState = {
+				...reducer(synced, { type: "ENTER_CANVAS", frameId: "frame-1" }),
+				...prepare,
+			};
+			expect(inside.enteredCanvas).not.toBeNull();
+			settle.mockClear();
+
+			const restored = reducer(inside, actionOf(inside));
+
+			expect(restored.enteredCanvas).toBeNull();
+			expect(restored.objects["rect-9"]).toBeDefined();
+			expect(settle).not.toHaveBeenCalled();
+		},
+	);
 
 	it("settles RUN_PENDING_COMMAND against the state with the pending id cleared", () => {
 		settle.mockClear();

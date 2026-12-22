@@ -16,7 +16,7 @@ import { connectorLabelPartSelection } from "../../../selection/__tests__/suppor
 import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
 import { vertexPartSelection } from "../../../selection/__tests__/support/vertexPartSelection";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";
-import { fitGroupFrames } from "../../../settle/utils/fitGroupFrames";
+import { fitGroupFrames } from "../../../utils/fitGroupFrames";
 import { DeleteCommand } from "../DeleteCommand";
 
 const registries = createTestRegistries();

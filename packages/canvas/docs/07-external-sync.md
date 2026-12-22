@@ -40,6 +40,10 @@ The same walk answers the identical-content skip above.
 - **Font generation**: when the entry was measured under an older text measurement
   generation, each kept state goes through its content resizer again.
 
+While a person is inside a canvas object, the hook does all of this with the outer document;
+the reducer then makes the same walk over the nested one (see
+[State Update Flow](./06-state-update-flow.md)).
+
 A kept state equals what a rebuild gives: exactly so when the entry's doc is the
 host's own (`openedDoc`, see below), and by the mapper round trip
 (`toState(toDoc(state))` equals `state`) after a local commit. One exception: an

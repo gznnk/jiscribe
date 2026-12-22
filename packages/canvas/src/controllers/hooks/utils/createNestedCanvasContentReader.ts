@@ -1,9 +1,5 @@
 import type { CanvasDoc } from "@jiscribe/doc";
-import {
-	readTextMeasurementGeneration,
-	resolveViewPadding,
-} from "@jiscribe/doc";
-import { convertBoundingBoxToRect } from "@jiscribe/geometry";
+import { readTextMeasurementGeneration } from "@jiscribe/doc";
 
 import type {
 	NestedCanvasContent,
@@ -11,7 +7,7 @@ import type {
 } from "../../../rendering/objects/NestedCanvasContentReaderContext";
 import { canvasToState } from "../../../states/canvas/CanvasMapper";
 import type { ICanvasRegistries } from "../../registries/ICanvasRegistries";
-import { calcScrollBounds } from "../../utils/camera/calcScrollBounds";
+import { calcPaddedContentBox } from "../../utils/enteredCanvas/calcPaddedContentBox";
 import type { VisualExtentRegistries } from "../../utils/extent/VisualExtentRegistries";
 
 /**
@@ -50,19 +46,10 @@ export const createNestedCanvasContentReader = (
 			registries.objectMapper,
 			registries.objectContentResizer,
 		);
-		// The padded content extent, which is what the scroll wall measures as well.
-		const paddedContentBounds = calcScrollBounds(
-			resolveViewPadding(doc.view?.padding),
-			objects,
-			registries,
-		);
 		const content: NestedCanvasContent = {
 			objects,
 			rootIds,
-			paddedContentBox:
-				paddedContentBounds === null
-					? null
-					: convertBoundingBoxToRect(paddedContentBounds),
+			paddedContentBox: calcPaddedContentBox(doc.view, objects, registries),
 		};
 		contentByDoc.set(doc, { measurementGeneration, content });
 		return content;

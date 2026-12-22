@@ -89,6 +89,7 @@ export const createInitialControllerState = (
 			measuredView: undefined,
 		},
 		...resetUiState(),
+		enteredCanvas: null,
 		// Outside resetUiState: the chrome is persistent, so a doc swap must not
 		// collapse it or close a sidebar (see CanvasControllerState).
 		...seededChromeSidebars,

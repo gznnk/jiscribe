@@ -18,6 +18,10 @@ undo の履歴は、キャンバスが行き来できる、コミット済みの
 - `resolveDocSnapshot.ts` — コミット済みの状態から作るエントリ
   （`createDocSnapshotFromState`）、Doc として読んだエントリ（`resolveDocSnapshot`）、
   present を離れた後に持たれる形のエントリ（`dropDocCache`）
+- `projectSnapshotToScope.ts` — どこでコミットされたエントリでも、外側から、または canvas
+  図形の中から見た文書として、また保存のためにファイル全体として読む
+- `nestedDocStateMemo.ts` — 入れ子の文書ごとの状態。その読み出しが同じオブジェクトを返す
+  ためのもの
 - `restoreHistorySnapshot.ts` — undo・redo・revert が共通で行う 1 つの遷移と、その
   2 つのガード（`canOfferHistoryNavigation`・`canNavigateHistory`）
 - `calcViewportToRevealHistoryChange.ts` — その遷移で変わったものを見せるために
@@ -25,8 +29,8 @@ undo の履歴は、キャンバスが行き来できる、コミット済みの
 
 `controllers/` の下のほかの場所（以下のパスはそこから）:
 
-- `CanvasTypes.ts` — モデル。`DocSnapshot`・`DocSnapshotSource`・`HistoryState`・
-  `HistoryCoalesce`
+- `CanvasTypes.ts` — モデル。`DocSnapshot`・`DocSnapshotSource`・`DocSnapshotScope`・
+  `HistoryState`・`HistoryCoalesce`
 - `utils/commitEdit.ts` — 書き手が「文書を編集した」と伝える方法。これがエントリを
   記録させる
 

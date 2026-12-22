@@ -1,8 +1,8 @@
 import { bench, describe } from "vitest";
 
-import type { ObjectState } from "../../../../states/objects/base/ObjectState";
-import type { CanvasControllerState } from "../../../CanvasTypes";
-import { createCowObjects } from "../../../utils/cowObjects";
+import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import type { CanvasControllerState } from "../../CanvasTypes";
+import { createCowObjects } from "../cowObjects";
 import { fitGroupFrames } from "../fitGroupFrames";
 
 const GROUP_COUNT = 100;

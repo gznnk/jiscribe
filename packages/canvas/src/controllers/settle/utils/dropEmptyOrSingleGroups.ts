@@ -1,4 +1,3 @@
-import { countGroupDepth } from "./countGroupDepth";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import {
 	isParentState,
@@ -12,6 +11,7 @@ import {
 	copyObjectsRecord,
 } from "../../utils/cowObjects";
 import type { ConnectorRouteRegistries } from "../../utils/extent/VisualExtentRegistries";
+import { countGroupDepth } from "../../utils/tree/countGroupDepth";
 
 /**
  * The groups whose members changed in the transition (a `childIds` other than

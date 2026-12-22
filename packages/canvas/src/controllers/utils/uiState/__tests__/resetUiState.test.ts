@@ -17,6 +17,7 @@ describe("resetUiState", () => {
 			stencilLibraryOpenCategory: null,
 			isOtherShapesPopoverOpen: false,
 			pendingBusyCommandId: null,
+			pendingScopeChange: null,
 			multiSelectGroup: null,
 			selectionPolyRotation: null,
 			mode: { kind: "normal" },

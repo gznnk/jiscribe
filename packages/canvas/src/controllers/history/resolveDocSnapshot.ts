@@ -3,7 +3,13 @@ import { readTextMeasurementGeneration } from "@jiscribe/doc";
 
 import { canvasToDoc } from "../../states/canvas/CanvasMapper";
 import type { ObjectMapperRegistry } from "../../states/registry/ObjectMapperRegistry";
-import type { DocSnapshot, DocSnapshotSource } from "../CanvasTypes";
+import type {
+	DocSnapshot,
+	DocSnapshotScope,
+	DocSnapshotSource,
+} from "../CanvasTypes";
+import { composeWholeFileSource } from "./projectSnapshotToScope";
+import { pickDocumentFields } from "../utils/documentFields";
 
 /**
  * Creates a history entry from a committed state, stamped with the text
@@ -13,21 +19,17 @@ import type { DocSnapshot, DocSnapshotSource } from "../CanvasTypes";
  *   kept, so the rest of the controller state is not retained by history
  * @param openedDoc - The document this state was built from, held verbatim
  *   for the entry's whole life and answered in place of a rebuild (an entry
- *   the host's doc created); omitted, the Doc is built from `source` on first
- *   resolve
+ *   the host's doc created); omitted, the Doc is built on first resolve
+ * @param scope - The canvas object `source` was committed in, with its outer
+ *   document; omitted, `source` is the whole document
  */
 export const createDocSnapshotFromState = (
 	source: DocSnapshotSource,
 	openedDoc: CanvasDoc | null = null,
+	scope: DocSnapshotScope | null = null,
 ): DocSnapshot => ({
-	source: {
-		objects: source.objects,
-		rootIds: source.rootIds,
-		meta: source.meta,
-		background: source.background,
-		view: source.view,
-		opaqueObjects: source.opaqueObjects,
-	},
+	source: pickDocumentFields(source),
+	scope,
 	textMeasurementGeneration: readTextMeasurementGeneration(),
 	openedDoc,
 	doc: null,
@@ -47,10 +49,12 @@ export const dropDocCache = (snapshot: DocSnapshot): DocSnapshot =>
 	snapshot.doc === null ? snapshot : { ...snapshot, doc: null };
 
 /**
- * Returns the snapshot's CanvasDoc: the document it was opened on when it has
- * one, otherwise converted from the stored state on first call. Memoizes by mutating the snapshot in place — a write-once, idempotent
- * cache fill (`canvasToDoc` is pure), so calling it from a reducer or a
- * double-invoked StrictMode render is harmless. The cache is only ever dropped
+ * Returns the snapshot's CanvasDoc, always the whole file: the document it was
+ * opened on when it has one, otherwise converted from the stored state on first
+ * call, an entry committed inside a canvas object with its nested document put
+ * in the frame. Memoizes by mutating the snapshot in place — a write-once,
+ * idempotent cache fill (`canvasToDoc` is pure), so calling it from a reducer or
+ * a double-invoked StrictMode render is harmless. The cache is only ever dropped
  * by replacing the entry (dropDocCache), never by writing to it.
  *
  * `mapper` is only consulted on the first (unresolved) call; once a snapshot is
@@ -67,7 +71,10 @@ export const resolveDocSnapshot = (
 	if (snapshot.doc !== null) {
 		return snapshot.doc;
 	}
-	const resolvedDoc = canvasToDoc(snapshot.source, mapper);
+	const resolvedDoc = canvasToDoc(
+		composeWholeFileSource(snapshot, mapper),
+		mapper,
+	);
 	snapshot.doc = resolvedDoc;
 	return resolvedDoc;
 };

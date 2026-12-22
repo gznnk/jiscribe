@@ -165,12 +165,14 @@ const holdsSameContentInputs = (
  * @param forceRemeasure - Re-measures every object even though its slots are untouched. For the one case the slots cannot express: the same family resolving to different faces than it did before (web fonts finishing after the first paint)
  * @returns The same state reference when no box moved; otherwise a state with the re-measured objects swapped in (the frames of the groups above them are the `"frame"` step's, groupFrameSettleStep). Its `objects` is a copy-on-write view when `state.objects` was one, so a caller handing over a view still flattens the result
  */
-export const reconcileObjectContentSizes = (
-	state: CanvasControllerState,
-	previousState: CanvasControllerState,
+export const reconcileObjectContentSizes = <
+	TState extends Pick<CanvasControllerState, "objects" | "drag">,
+>(
+	state: TState,
+	previousState: Pick<CanvasControllerState, "objects" | "drag">,
 	contentResizer: ObjectContentResizerRegistry,
 	forceRemeasure = false,
-): CanvasControllerState => {
+): TState => {
 	if (!forceRemeasure && state.objects === previousState.objects) {
 		return state;
 	}

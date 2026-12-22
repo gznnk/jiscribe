@@ -1,8 +1,14 @@
-import type { CanvasDoc, ViewDoc, RichText } from "@jiscribe/doc";
+import type {
+	CanvasDoc,
+	NestedCanvasFit,
+	RichText,
+	ViewDoc,
+} from "@jiscribe/doc";
 import type {
 	BoundingBox,
 	FrameKeyPoints,
 	Point,
+	Rect,
 	Transform,
 } from "@jiscribe/geometry";
 
@@ -48,8 +54,9 @@ export type SaveRequest = {
  */
 export type HistoryCoalesce = {
 	/**
-	 * Coalesce identifier of the previous commit. Written only by recordHistoryIfNeeded;
-	 * read-only from handlers. null is a coalesce boundary.
+	 * Coalesce identifier of the previous commit. Set only by recordHistoryIfNeeded,
+	 * reset by whatever swaps the document; read-only from handlers. null is a
+	 * coalesce boundary.
 	 */
 	recorded: { key: string; time: number } | null;
 	/**
@@ -168,27 +175,97 @@ export type AxisLockFeedback = {
 };
 
 /**
- * The slice of CanvasState a history entry holds: what undo / redo restore,
- * and what its CanvasDoc is built from. Holding these references is safe
- * because every state update path replaces objects immutably; the committed
- * map can never change under the snapshot.
+ * What a history entry holds: the document half of the controller state, whole.
+ * It is what undo / redo restore, and what the entry's CanvasDoc is built from.
+ * Holding these references is safe because every state update path replaces
+ * objects immutably; the committed map can never change under the snapshot.
  */
-export type DocSnapshotSource = Pick<
-	CanvasState,
-	"objects" | "rootIds" | "meta" | "background" | "view" | "opaqueObjects"
->;
+export type DocSnapshotSource = CanvasState;
+
+/** A document as state, with what its content-sized boxes were measured under. */
+export type MeasuredDocSource = {
+	readonly source: DocSnapshotSource;
+	/**
+	 * `readTextMeasurementGeneration()` when the boxes of `source` were measured;
+	 * one behind the current generation has them measured again before the
+	 * document goes on the canvas (remeasureDocSourceIfStale).
+	 */
+	readonly textMeasurementGeneration: number;
+};
+
+/**
+ * The canvas object being edited from inside: while it is set, the CanvasState
+ * fields of the controller state are its nested document's, and everything that
+ * edits `objects` works on that document unchanged. Nothing edits `outer` from
+ * inside; only an external sync or a history restore replaces it.
+ */
+export type EnteredCanvas = {
+	/** Id of the canvas object, an object of `outer` and never of `objects`. */
+	readonly frameId: string;
+	/**
+	 * The outer document as committed on entering (or as last synced or
+	 * restored). Its frame object carries the nested document of that moment, not
+	 * the edits made inside since: the whole file is the present history entry
+	 * (resolveDocSnapshot).
+	 */
+	readonly outer: DocSnapshotSource;
+	/** `readTextMeasurementGeneration()` when the boxes of `outer` were measured. */
+	readonly outerTextMeasurementGeneration: number;
+	/**
+	 * How the frame drew its document on entering; `scale` is above 0. Kept
+	 * whatever is edited inside, and taken again only when the frame's rect
+	 * changes in `outer` (replaceEnteredCanvasOuter).
+	 */
+	readonly fit: NestedCanvasFit;
+	/**
+	 * The box the frame showed on entering, in the nested document's space
+	 * (calcPaddedContentBox): what `fit` was taken from, together with the
+	 * frame's rect. Null for a document with nothing to measure.
+	 */
+	readonly contentBox: Rect | null;
+};
+
+/** A change of the document being edited, asked for by a transition (`CanvasControllerState.pendingScopeChange`). */
+export type CanvasScopeChange =
+	| {
+			kind: "enter";
+			/** Id of the canvas object to enter; one that cannot be entered leaves the person where they are (enterCanvas) */
+			frameId: string;
+	  }
+	| { kind: "leave" };
+
+/** Where a history entry was committed when that was inside a canvas object. */
+export type DocSnapshotScope = {
+	/** Id of the canvas object the entry was committed in, an object of `outerSource`. */
+	readonly frameId: string;
+	/**
+	 * The outer document of that moment, shared by reference with every entry of
+	 * the same stay. Its frame object lacks the entry's own nested document, so
+	 * the outer document the entry stands for is read with projectSnapshotOutside.
+	 */
+	readonly outerSource: DocSnapshotSource;
+	/** `readTextMeasurementGeneration()` when the boxes of `outerSource` were measured. */
+	readonly outerTextMeasurementGeneration: number;
+};
 
 /**
  * A history entry: the committed state it restores, plus its CanvasDoc as a
  * cache held by the present entry only.
  *
- * Undo / redo restore `source` as is, so every object the swap does not
- * change keeps its identity and the per-object caches downstream (memoized
- * renders, connector routes, text layout) still hold. Rebuilding the Doc tree
+ * Every entry stands for the whole file. One committed inside a canvas object
+ * holds that object's nested document as `source` and the outer document in
+ * `scope`, so `source` is not to be read as "the document": resolveDocSnapshot
+ * answers the whole file, and projectSnapshotToScope the documents a person
+ * outside or inside a canvas would see.
+ *
+ * Undo / redo restore the states held here as they are, so every object the
+ * swap does not change keeps its identity and the per-object caches downstream
+ * (memoized renders, connector routes, text layout) still hold. Rebuilding the Doc tree
  * (`canvasToDoc`) is O(N) over all objects, so `doc` is only built when
  * something reads the present entry as a Doc (`resolveDocSnapshot`: the save,
  * the external-sync comparison), and an entry leaving `present` is replaced by
- * one without it (`dropDocCache`) so past and future hold state only.
+ * one without it (`dropDocCache`) so past and future hold state only (an entry
+ * read from outside its scope aside: projectSnapshotOutside).
  *
  * Invariants: neither ObjectState contents nor a resolved Doc may ever be
  * mutated in place — mappers share inner arrays (e.g. Poly `points`) by
@@ -198,8 +275,13 @@ export type DocSnapshotSource = Pick<
  * entry (a history mark) pins its `source`.
  */
 export type DocSnapshot = {
-	/** The committed state the entry restores; shared with that state, never copied. */
+	/**
+	 * The committed state the entry restores, shared with that state, never
+	 * copied: the whole document when `scope` is null, the nested one otherwise.
+	 */
 	readonly source: DocSnapshotSource;
+	/** The canvas object the entry was committed in; null for the outer document. */
+	readonly scope: DocSnapshotScope | null;
 	/**
 	 * `readTextMeasurementGeneration()` when the entry was created. A restore
 	 * under a later generation re-measures the content-sized boxes of `source`,
@@ -213,7 +295,7 @@ export type DocSnapshot = {
 	 * initial one, SYNC_EXTERNAL, LOAD_DOCUMENT); null on every committed one.
 	 */
 	readonly openedDoc: CanvasDoc | null;
-	/** The Doc of `source`, memoized on first resolve; null until then, on every past or future entry, and while `openedDoc` answers instead. */
+	/** The Doc of the whole file, memoized on first resolve; null until then, on every past or future entry, and while `openedDoc` answers instead. */
 	doc: CanvasDoc | null;
 };
 
@@ -734,6 +816,23 @@ export type CanvasControllerState = CanvasState & {
 	viewport: Viewport;
 
 	history: HistoryState;
+
+	/**
+	 * The canvas object whose nested document is being edited (see
+	 * {@link EnteredCanvas}); null while the file's own document is. Not part of
+	 * resetUiState: a document swapped in decides for itself whether the person
+	 * stays inside. Not persisted and not part of any history entry, though an
+	 * entry records where it was committed ({@link DocSnapshotScope}).
+	 */
+	enteredCanvas: EnteredCanvas | null;
+
+	/**
+	 * What a command or a gesture handler asks for instead of swapping the
+	 * document itself. The reducer settles and records the transition against the
+	 * document it ran on, then carries the request out and clears it in the same
+	 * pass (applyPendingScopeChange), so no state it returns holds one.
+	 */
+	pendingScopeChange: CanvasScopeChange | null;
 
 	/**
 	 * What the canvas is pointed at: the objects picked, and the parts picked one

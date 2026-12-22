@@ -1,16 +1,16 @@
 import type { Point } from "@jiscribe/geometry";
 
-import { countGroupDepth } from "./countGroupDepth";
-import type { ObjectState } from "../../../states/objects/base/ObjectState";
-import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
-import type { CanvasControllerState } from "../../CanvasTypes";
+import type { ObjectState } from "../../states/objects/base/ObjectState";
+import { isGroupState } from "../../states/objects/primitives/group/GroupState";
+import type { CanvasControllerState } from "../CanvasTypes";
 import {
 	collectCowChangedKeys,
 	copyObjectsRecord,
 	createCowObjects,
 	isCowObjects,
-} from "../../utils/cowObjects";
-import { updateGroupBounds } from "../../utils/updateGroupBounds";
+} from "./cowObjects";
+import { countGroupDepth } from "./tree/countGroupDepth";
+import { updateGroupBounds } from "./updateGroupBounds";
 
 /**
  * The groups whose frame the change from `previousObjects` to `objects` can
@@ -87,17 +87,20 @@ const collectGroupIdsToFit = (
  * parent, and a group whose members changed (collectGroupIdsToFit). A group
  * whose frame already holds the fitted numbers is left as the same object.
  *
- * @param state - The state whose group frames are fitted
+ * @param state - The state whose group frames are fitted; only `objects` is
+ *   read, so the fields of a document alone serve as well
  * @param previousObjects - The objects to compare against; `state.objects`
  *   itself returns `state` unchanged
  * @returns `state` itself when no frame moved; otherwise a state whose
  *   `objects` is a copy-on-write view when `state.objects` was one, and a plain
  *   Record otherwise
  */
-export const fitGroupFrames = (
-	state: CanvasControllerState,
+export const fitGroupFrames = <
+	TState extends Pick<CanvasControllerState, "objects">,
+>(
+	state: TState,
 	previousObjects: Record<string, ObjectState>,
-): CanvasControllerState => {
+): TState => {
 	const { objects } = state;
 	if (objects === previousObjects) {
 		return state;

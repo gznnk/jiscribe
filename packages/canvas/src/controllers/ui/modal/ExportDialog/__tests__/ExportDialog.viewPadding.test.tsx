@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { canvasToState } from "../../../../../states/canvas/CanvasMapper";
+import { createDocSnapshotFromState } from "../../../../history/resolveDocSnapshot";
 import { toExportOptions } from "../../../../hooks/useExportDialog";
 import {
 	EXPORT_FIT_PADDING,
@@ -126,6 +127,12 @@ describe("the export dialog against a document that declared its own padding", (
 			{
 				...state,
 				viewport: { minX: 0, minY: 0, width: 800, height: 600, zoom: 1 },
+				enteredCanvas: null,
+				history: {
+					past: [],
+					present: createDocSnapshotFromState(state),
+					future: [],
+				},
 			},
 			registries.objectMapper,
 			registries,

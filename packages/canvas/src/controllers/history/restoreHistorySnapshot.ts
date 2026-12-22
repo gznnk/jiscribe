@@ -1,12 +1,14 @@
-import { readTextMeasurementGeneration } from "@jiscribe/doc";
-
 import { calcViewportToRevealHistoryChange } from "./calcViewportToRevealHistoryChange";
+import { projectSnapshotToScope } from "./projectSnapshotToScope";
 import type { CanvasControllerState, HistoryState } from "../CanvasTypes";
 import type { ICanvasRegistries } from "../registries/ICanvasRegistries";
 import { createMultiSelectGroup } from "../selection/readers/createMultiSelectGroup";
 import { selectRequestedIds } from "../selection/writers/selectRequestedIds";
 import { resolveScrollWallPadding } from "../utils/camera/resolveScrollWallPadding";
-import { reconcileObjectContentSizes } from "../utils/reconcileObjectContentSizes";
+import { pickDocumentFields } from "../utils/documentFields";
+import { mapViewportOutOfFrame } from "../utils/enteredCanvas/mapViewportThroughFit";
+import { replaceEnteredCanvasOuter } from "../utils/enteredCanvas/replaceEnteredCanvasOuter";
+import { remeasureDocSourceIfStale } from "../utils/remeasureDocSourceIfStale";
 import { isDrawingPath } from "../utils/uiState/isDrawingPath";
 import { resetUiState } from "../utils/uiState/resetUiState";
 
@@ -64,21 +66,27 @@ export const canNavigateHistory = (state: CanvasControllerState): boolean =>
  * `saveRequest` is raised (the file on disk no longer matches), a pairing that
  * is easy to get wrong in three places and impossible to get wrong in one.
  *
- * The objects are the entry's own (its `source`), not a rebuild of them: every
- * object the swap leaves alone is the very reference the canvas already holds,
- * so the passes after it and the renders below it redo only what changed. An
- * entry recorded under an older text measurement generation (a web font face
- * arrived since) has its content-sized boxes measured again, as REMEASURE_TEXT
- * does for the live state; the resizers hand back the very object whose box
- * did not move, so only the boxes the fonts changed are new objects.
+ * A restore never moves the person into or out of a canvas object: the entry
+ * is read as the documents seen from where they are (projectSnapshotToScope),
+ * wherever it was committed. The exception is an entry whose file lacks the
+ * canvas they are inside of: they are put outside, the view mapped back out and
+ * nothing selected, and the caller does not settle that swap.
+ *
+ * The objects are the entry's own, not a rebuild of them: every object the
+ * swap leaves alone is the very reference the canvas already holds, so the
+ * passes after it and the renders below it redo only what changed. A document
+ * measured under an older text measurement generation (a web font face arrived
+ * since) is measured again (remeasureDocSourceIfStale), so only the boxes the
+ * fonts changed are new objects.
  *
  * @param state - The state being navigated away from
  * @param history - The stacks to end up with; its `present` is the entry
  *   restored, and the caller is what decides where the other entries went
  *   (each entry leaving `present` without its Doc cache, see dropDocCache)
- * @param registries - The canvas's registries; the content resizer
- *   re-measures an entry recorded under an older generation, and the visual
- *   bounds measure what the camera reveals and the wall it stops at
+ * @param registries - The canvas's registries; the mapper converts a nested
+ *   document, the content resizer re-measures an entry recorded under an older
+ *   generation, and the visual bounds measure what the camera reveals and the
+ *   wall it stops at
  * @returns The restored state
  */
 export const restoreHistorySnapshot = (
@@ -86,18 +94,61 @@ export const restoreHistorySnapshot = (
 	history: HistoryState,
 	registries: ICanvasRegistries,
 ): CanvasControllerState => {
-	const entry = history.present;
-	const { selectedIds } = selectRequestedIds(
-		state.selection.objectIds,
-		entry.source.objects,
+	const { enteredCanvas } = state;
+	const restoredEntry = projectSnapshotToScope(
+		history.present,
+		enteredCanvas?.frameId ?? null,
+		registries,
 	);
-	const swappedState: CanvasControllerState = {
-		...entry.source,
+	const isPutOutside = enteredCanvas !== null && restoredEntry.outer === null;
+	const leftEntry = projectSnapshotToScope(
+		state.history.present,
+		isPutOutside ? null : (enteredCanvas?.frameId ?? null),
+		registries,
+	);
+	const restoredSource = remeasureDocSourceIfStale(
+		restoredEntry.working,
+		registries,
+	);
+	// Ids picked inside a canvas name nothing in the document around it.
+	const { selectedIds } = selectRequestedIds(
+		isPutOutside ? [] : state.selection.objectIds,
+		restoredSource.objects,
+	);
+	const leftViewport = isPutOutside
+		? mapViewportOutOfFrame(state.viewport, enteredCanvas.fit)
+		: state.viewport;
+
+	return {
+		...pickDocumentFields(restoredSource),
 		...resetUiState(),
 		selection: { objectIds: selectedIds, part: null },
-		// Both settled below, once the objects are final.
-		multiSelectGroup: null,
-		viewport: state.viewport,
+		// Rebuilt rather than carried: the objects it wraps may have moved or gone.
+		multiSelectGroup: createMultiSelectGroup(
+			selectedIds,
+			restoredSource.objects,
+			registries,
+			state.multiSelectGroup,
+		),
+		enteredCanvas:
+			enteredCanvas === null || restoredEntry.outer === null
+				? null
+				: replaceEnteredCanvasOuter(
+						enteredCanvas,
+						remeasureDocSourceIfStale(restoredEntry.outer, registries),
+					),
+		viewport: calcViewportToRevealHistoryChange(
+			leftViewport,
+			leftEntry.working.source.objects,
+			isPutOutside ? enteredCanvas.outer.objects : state.objects,
+			restoredEntry.working.source.objects,
+			restoredSource.objects,
+			registries,
+			resolveScrollWallPadding(
+				state.scrollLimit.hostConfig,
+				restoredSource.view,
+			),
+		),
 		// Only the host's half of the wall is carried over; the rest of the entry is
 		// the measurement cache, and limitViewScroll notices the swapped objects and
 		// `view` and re-measures on the next view scroll.
@@ -122,37 +173,5 @@ export const restoreHistorySnapshot = (
 		stencilLibraryPanel: state.stencilLibraryPanel,
 		propertyPanel: state.propertyPanel,
 		history,
-	};
-	const restoredState =
-		entry.textMeasurementGeneration === readTextMeasurementGeneration()
-			? swappedState
-			: reconcileObjectContentSizes(
-					swappedState,
-					swappedState,
-					registries.objectContentResizer,
-					true,
-				);
-
-	return {
-		...restoredState,
-		// Rebuilt rather than carried: the objects it wraps may have moved or gone.
-		multiSelectGroup: createMultiSelectGroup(
-			selectedIds,
-			restoredState.objects,
-			registries,
-			state.multiSelectGroup,
-		),
-		viewport: calcViewportToRevealHistoryChange(
-			state.viewport,
-			state.history.present.source.objects,
-			state.objects,
-			entry.source.objects,
-			restoredState.objects,
-			registries,
-			resolveScrollWallPadding(
-				state.scrollLimit.hostConfig,
-				restoredState.view,
-			),
-		),
 	};
 };
