@@ -2,6 +2,7 @@ import type { BoundingBox, Point } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
 import type { ObjectMapperRegistry } from "../../../../../../states/registry/ObjectMapperRegistry";
+import type { ObjectBBoxEntry } from "../../../../../utils/extent/listObjectBBoxEntries";
 import type { ConnectorRouteRegistries } from "../../../../../utils/extent/VisualExtentRegistries";
 import {
 	DEFAULT_HIT_TOLERANCE,
@@ -31,9 +32,9 @@ const isPointInBox = (point: Point, box: BoundingBox): boolean =>
  * aiming at. Pass-through is how those shapes keep their contents selectable; it
  * is not a statement about what a connector may attach to.
  *
- * `bboxes` is only a pre-filter: it is the root-level axis-aligned box, so a
- * rotated or curved shape reports a superset of itself and the survivors are put
- * through the drawn-silhouette test. Scanning boxes first is what keeps this
+ * `bboxEntries` is only a pre-filter: each entry holds the root-level axis-aligned
+ * box, so a rotated or curved shape reports a superset of itself and the survivors
+ * are put through the drawn-silhouette test. Scanning boxes first is what keeps this
  * affordable on every drag event — the precise test runs on the handful that
  * remain rather than on the whole document.
  *
@@ -42,8 +43,9 @@ const isPointInBox = (point: Point, box: BoundingBox): boolean =>
  * the same anchor is computeEditedEndpoint's job.
  *
  * @param args.point - Cursor in world coordinates
- * @param args.bboxes - Object id → root-level bounding box, from the drag's start
- *   snapshot; objects absent from it (connectors, zero-extent shapes) are skipped
+ * @param args.bboxEntries - Every object's root-level bounding box, from the drag's start
+ *   snapshot; objects absent from it (connectors, shapes without a valid extent) are
+ *   skipped. Its order does not affect the result
  * @param args.objects - The canvas's object map, used to resolve the surviving ids
  * @param args.rootIds - Root id list, which decides the z-order the winner is picked by
  * @param args.registries - Silhouette / route lookups plus the registry the
@@ -55,20 +57,19 @@ const isPointInBox = (point: Point, box: BoundingBox): boolean =>
  */
 export function findConnectableTargetAt(args: {
 	point: Point;
-	bboxes: Record<string, BoundingBox>;
+	bboxEntries: readonly ObjectBBoxEntry[];
 	objects: Record<string, ObjectState>;
 	rootIds: string[];
 	registries: ConnectableTargetRegistries;
 	tolerance?: number;
 }): { id: string; object: ObjectState } | null {
-	const { point, bboxes, objects, rootIds, registries } = args;
+	const { point, bboxEntries, objects, rootIds, registries } = args;
 	const tolerance = args.tolerance ?? DEFAULT_HIT_TOLERANCE;
 
 	const hitIds: string[] = [];
-	// `for...in` rather than Object.entries/keys: this runs on every drag event over
-	// the whole document, and materializing the key list allocates per call.
-	for (const id in bboxes) {
-		if (!isPointInBox(point, bboxes[id])) {
+	for (let index = 0; index < bboxEntries.length; index++) {
+		const { id, bbox } = bboxEntries[index];
+		if (!isPointInBox(point, bbox)) {
 			continue;
 		}
 		const object = objects[id];

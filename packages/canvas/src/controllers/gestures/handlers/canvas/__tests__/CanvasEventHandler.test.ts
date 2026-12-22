@@ -17,6 +17,7 @@ import { selectionOf } from "../../../../selection/__tests__/support/selectionOf
 import { textSlotPartSelection } from "../../../../selection/__tests__/support/textSlotPartSelection";
 import { vertexPartSelection } from "../../../../selection/__tests__/support/vertexPartSelection";
 import type { ObjectPartSelection } from "../../../../selection/CanvasSelection";
+import { listObjectBBoxEntries } from "../../../../utils/extent/listObjectBBoxEntries";
 import { readTextEditDraft } from "../../../../utils/uiState/readTextEditDraft";
 import type { CanvasEvent } from "../../../registry/GestureHandlerTypes";
 import { CanvasEventHandler } from "../CanvasEventHandler";
@@ -222,6 +223,10 @@ describe("CanvasEventHandler", () => {
 			a: { left: 10, right: 20, top: 10, bottom: 20 },
 			b: { left: 30, right: 40, top: 30, bottom: 40 },
 		};
+		const startSnapshot = {
+			bboxes,
+			bboxEntries: listObjectBBoxEntries(bboxes),
+		};
 		/** A marquee drag already under way, over the bboxes above. */
 		const marqueeDrag = (marquee: {
 			startX: number;
@@ -237,7 +242,7 @@ describe("CanvasEventHandler", () => {
 				rect,
 				hitIds,
 				baseIds,
-				startSnapshot: { bboxes },
+				startSnapshot,
 				snapFeedback: null,
 				axisLockFeedback: null,
 				edgeScrollEnabled: true,
@@ -265,7 +270,7 @@ describe("CanvasEventHandler", () => {
 				mode: { kind: "normal" },
 				drag: {
 					kind: "inert",
-					startSnapshot: { bboxes },
+					startSnapshot,
 					snapFeedback: null,
 					axisLockFeedback: null,
 					edgeScrollEnabled: false,
