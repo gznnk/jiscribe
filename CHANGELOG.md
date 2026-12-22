@@ -255,9 +255,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `handleDimensions.connectionAnchorOffset` keep their values, and a dot moves
   out by half the border's width. A type that added the border to its own
   `offset` leaves it out. An ER entity's grips and a table's stand off the
-  border the same way. At the pointed corners of a shape such as a diamond the
-  border reaches further than half its width, so a thick one still comes
-  closer to the dots there.
+  border the same way, and so does the menu below a selected shape, which
+  would otherwise cover the dot under it. At the pointed corners of a shape
+  such as a diamond the border reaches further than half its width, so a thick
+  one still comes closer to the dots there.
 - **Breaking: the selection outline keeps its width on screen, and
   `SELECTION_OUTLINE_WIDTH` is in screen px.** The outline around a selected
   object, and around a part picked inside one, was stroked in world units and
