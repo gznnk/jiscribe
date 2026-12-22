@@ -304,6 +304,14 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   queued the state at a lower cost; it now works it out once per search. A
   hundred connectors among a hundred shapes route in roughly 15 to 20% less
   time. The routes are unchanged.
+- **The properties sidebar offers the vertical alignment for a table and an ER
+  entity**, as their floating menu already did. The sidebar and the menu
+  derived from a type's features (`createDefaultPropertyPanel`, and the menu of
+  a type declaring none) left it out of every `geometry: "point"` type; they
+  now leave it out only where such a type holds a single body, which its box is
+  measured from. A plugin type of `geometry: "point"` and `text: "slots"` gains
+  the row on both; one that does not want it declares its own `propertyPanel` /
+  `menu`.
 - **An ER entity's column names and types are centered on their row by
   default** (`verticalAlign: "middle"`, formerly `"top"`), as its keys were. In
   a row whose texts differ in size, a smaller name or type that states no
