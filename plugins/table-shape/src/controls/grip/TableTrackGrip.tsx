@@ -1,10 +1,7 @@
-import {
-	canvasThemeCssVars as theme,
-	SELECTION_OUTLINE_WIDTH,
-} from "@jiscribe/canvas-sdk";
+import { canvasThemeCssVars as theme } from "@jiscribe/canvas-sdk";
 import type { Point } from "@jiscribe/geometry";
 
-import { GRIP_THICKNESS } from "./tableGripMetrics";
+import { GRIP_BORDER_WIDTH, GRIP_THICKNESS } from "./tableGripMetrics";
 import {
 	TableGripCell,
 	TableGripHitArea,
@@ -83,9 +80,7 @@ export const TableTrackGrip: React.FC<TableTrackGripProps> = ({
 					y={-thickness / 2}
 					width={length}
 					height={thickness}
-					// World units, not divided by the zoom: the selection outline it
-					// abuts scales with the content, and the two read as one line weight.
-					strokeWidth={SELECTION_OUTLINE_WIDTH}
+					strokeWidth={GRIP_BORDER_WIDTH}
 					style={{ fill, stroke: theme.borderSubtle }}
 				/>
 			</g>

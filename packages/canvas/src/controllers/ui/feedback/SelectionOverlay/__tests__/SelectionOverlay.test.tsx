@@ -45,7 +45,7 @@ let container: HTMLDivElement | null = null;
 let root: ReturnType<typeof createRoot> | null = null;
 
 /** Renders the overlay into one mount; a new `objects` record each call re-renders it. */
-const render = (selection: CanvasSelection) => {
+const render = (selection: CanvasSelection, zoom = 1) => {
 	if (container === null || root === null) {
 		container = document.createElement("div");
 		document.body.appendChild(container);
@@ -60,6 +60,7 @@ const render = (selection: CanvasSelection) => {
 						selection={selection}
 						objects={{ "box-1": unturned }}
 						isTextEditing={false}
+						zoom={zoom}
 					/>
 				</svg>
 			</CanvasRegistriesContext.Provider>,
@@ -90,6 +91,34 @@ describe("SelectionOverlay", () => {
 		for (const frame of frames) {
 			expect(frame).toBe(frames[0]);
 		}
+	});
+
+	it("states the outlines' stroke width on its group, the same on screen at any zoom", () => {
+		const groupStrokeWidth = () =>
+			container
+				?.querySelector('[data-layer="selection-overlay"]')
+				?.getAttribute("stroke-width");
+
+		render(selectionOf(["box-1"]), 1);
+		expect(groupStrokeWidth()).toBe("1.5");
+		render(selectionOf(["box-1"]), 2);
+		expect(groupStrokeWidth()).toBe("0.75");
+		render(selectionOf(["box-1"]), 0.5);
+		expect(groupStrokeWidth()).toBe("3");
+	});
+
+	it("re-renders no outline on a zoom step", () => {
+		render(selectionOf(["box-1"]), 1);
+		const rendersBeforeZoom = vi.mocked(Outline).mock.calls.length;
+		render(selectionOf(["box-1"]), 2);
+		expect(vi.mocked(Outline).mock.calls).toHaveLength(rendersBeforeZoom);
+	});
+
+	it("draws no group while nothing is selected", () => {
+		render(selectionOf([]));
+		expect(
+			container?.querySelector('[data-layer="selection-overlay"]'),
+		).toBeNull();
 	});
 
 	it("places every picked part by the one frame of its owner, kept across re-renders", () => {

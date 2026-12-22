@@ -4,7 +4,6 @@ import { memo } from "react";
 import { theme } from "../../../../foundation/theme/themeTokens";
 import type { ObjectPartPlacementTransform } from "../../../../rendering/objects/registry/ObjectPartKindRegistry";
 import { createSvgTransform } from "../../../../rendering/objects/utils/createSvgTransform";
-import { SELECTION_OUTLINE_WIDTH } from "../utils/selectionOutline";
 
 type ObjectPartOutlineProps = {
 	/** The part's box, in the coordinates `transform` carries to world coordinates (ObjectPartKindRegistry.resolvePlacement). */
@@ -27,7 +26,8 @@ const PART_SELECTION_FILL = `color-mix(in srgb, ${theme.handleAccent} 18%, trans
  * The box is the type's own answer for that part, so a text slot's outline sits
  * exactly where the slot's text is drawn. It is tinted inside too: the outlines
  * of a run of cells otherwise trace the table's own rules, and the extent of the
- * pick is lost among them.
+ * pick is lost among them. It sets no stroke width of its own: the group it is
+ * drawn in states it (SelectionOverlay).
  */
 const ObjectPartOutlineComponent: React.FC<ObjectPartOutlineProps> = ({
 	region,
@@ -46,7 +46,6 @@ const ObjectPartOutlineComponent: React.FC<ObjectPartOutlineProps> = ({
 			transform={svgTransform}
 			// Tells a part's box from an object outline, which is drawn the same way.
 			data-testid="part-outline"
-			strokeWidth={SELECTION_OUTLINE_WIDTH}
 			pointerEvents="none"
 			// The color may hold var(--jiscribe-*), so it is applied via style.
 			style={{

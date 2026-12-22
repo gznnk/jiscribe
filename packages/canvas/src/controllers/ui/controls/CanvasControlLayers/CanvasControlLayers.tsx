@@ -71,6 +71,7 @@ export const CanvasControlLayers = ({
 				objects={draftObjects}
 				multiSelectGroup={multiSelectGroup}
 				isTextEditing={isTextEditing}
+				zoom={zoom}
 			/>
 			<SelectionControlsLayer
 				layer="belowHandles"

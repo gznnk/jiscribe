@@ -1,15 +1,12 @@
 import type { SelectionControlProps } from "@jiscribe/canvas-sdk";
-import {
-	canvasThemeCssVars as theme,
-	SELECTION_OUTLINE_WIDTH,
-} from "@jiscribe/canvas-sdk";
+import { canvasThemeCssVars as theme } from "@jiscribe/canvas-sdk";
 import {
 	calcAffineTransformedPoint,
 	degreesToRadians,
 } from "@jiscribe/geometry";
 import { memo } from "react";
 
-import { GRIP_REACH } from "./tableGripMetrics";
+import { GRIP_BORDER_WIDTH, GRIP_REACH } from "./tableGripMetrics";
 import { TableGripCell, TableGripHitArea } from "./TableGripStyled";
 import { readCachedTableLayout } from "../../layout/readCachedTableLayout";
 import type { TableState } from "../../state/TableState";
@@ -63,7 +60,7 @@ const TableCornerGripControlComponent: React.FC<
 				y={-thickness / 2}
 				width={length}
 				height={thickness}
-				strokeWidth={SELECTION_OUTLINE_WIDTH}
+				strokeWidth={GRIP_BORDER_WIDTH}
 				style={{ fill: theme.surface, stroke: theme.borderSubtle }}
 			/>
 			<TableGripHitArea
