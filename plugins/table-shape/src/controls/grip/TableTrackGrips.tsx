@@ -12,8 +12,8 @@ import { GRIP_OFFSET } from "./tableGripMetrics";
 import { TableTrackGrip } from "./TableTrackGrip";
 import { parseTableTrackPartId, tableTrackPartId } from "../../grid/tableTrack";
 import type { TableAxis } from "../../grid/tableTrack";
-import { resolveTableStrokeWidth } from "../../layout/calcTableLayout";
 import { readCachedTableLayout } from "../../layout/readCachedTableLayout";
+import { resolveTableStrokeWidth } from "../../layout/resolveTableStrokeWidth";
 import { TABLE_TRACK_PART_DEFINITIONS } from "../../parts/tableTrackParts";
 import type { TableState } from "../../state/TableState";
 
@@ -29,10 +29,11 @@ type TableTrackGripsProps = {
 };
 
 /**
- * One grip per track, laid against the table's leading edge like a
+ * One grip per track, laid against the table's border on the leading edge like a
  * spreadsheet's headings: rows numbered down the left, columns lettered across
- * the top. Each runs the full length of its track, so neighbours abut as the
- * headings of a sheet do and only their borders part them. Shared by both axes
+ * the top. Each runs the full length of its track, the first and last on over
+ * the border too (calcTableGripEdges), so neighbours abut as the headings of a
+ * sheet do and only their borders part them. Shared by both axes
  * because the two differ only in which layout edges run along the bar and which
  * stay fixed.
  *

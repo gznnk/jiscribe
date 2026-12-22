@@ -9,8 +9,8 @@ import { memo } from "react";
 import { calcTableGripEdges } from "./calcTableGripEdges";
 import { GRIP_BORDER_WIDTH, GRIP_REACH } from "./tableGripMetrics";
 import { TableGripCell, TableGripHitArea } from "./TableGripStyled";
-import { resolveTableStrokeWidth } from "../../layout/calcTableLayout";
 import { readCachedTableLayout } from "../../layout/readCachedTableLayout";
+import { resolveTableStrokeWidth } from "../../layout/resolveTableStrokeWidth";
 import type { TableState } from "../../state/TableState";
 import { calcSegmentPlacement } from "../shared/calcSegmentPlacement";
 
