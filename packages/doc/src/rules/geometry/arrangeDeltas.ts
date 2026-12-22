@@ -56,12 +56,12 @@ export const calcAlignDeltas = (
 		return [];
 	}
 	const isHorizontal = isHorizontalAlignEdge(edge);
-	const starts = boxes.map((box) => (isHorizontal ? box.x : box.y));
-	const ends = boxes.map((box) =>
-		isHorizontal ? box.x + box.width : box.y + box.height,
-	);
-	const start = Math.min(...starts);
-	const end = Math.max(...ends);
+	let start = Infinity;
+	let end = -Infinity;
+	for (const box of boxes) {
+		start = Math.min(start, isHorizontal ? box.x : box.y);
+		end = Math.max(end, isHorizontal ? box.x + box.width : box.y + box.height);
+	}
 	let target = (start + end) / 2;
 	if (edge === "left" || edge === "top") {
 		target = start;

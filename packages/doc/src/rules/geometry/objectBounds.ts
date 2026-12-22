@@ -2,7 +2,9 @@ import {
 	calcFrameCenterFromTopCenter,
 	calcPolyBoundingBox,
 	collectPolyBoundsPoints,
+	convertBoundingBoxToRect,
 	type Rect,
+	unionBoundingBoxes,
 } from "@jiscribe/geometry";
 
 import { isClosedPoly } from "./isClosedPoly";
@@ -153,14 +155,15 @@ export const readObjectHeight = (
 
 /** Smallest box containing all of `boxes`, or null when there are none. */
 export const unionBounds = (boxes: readonly Rect[]): Rect | null => {
-	if (boxes.length === 0) {
-		return null;
-	}
-	const left = Math.min(...boxes.map((box) => box.x));
-	const top = Math.min(...boxes.map((box) => box.y));
-	const right = Math.max(...boxes.map((box) => box.x + box.width));
-	const bottom = Math.max(...boxes.map((box) => box.y + box.height));
-	return { x: left, y: top, width: right - left, height: bottom - top };
+	const union = unionBoundingBoxes(
+		boxes.map(({ x, y, width, height }) => ({
+			left: x,
+			top: y,
+			right: x + width,
+			bottom: y + height,
+		})),
+	);
+	return union === null ? null : convertBoundingBoxToRect(union);
 };
 
 /**

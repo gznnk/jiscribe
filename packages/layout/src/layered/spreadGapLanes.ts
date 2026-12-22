@@ -343,6 +343,7 @@ export const spreadGapLanes = (
 		// Runs that never come within a lane's width of each other sideways can share a
 		// lane; a run goes below every earlier run it would otherwise touch.
 		const laneOf = new Map<GapRun, number>();
+		let laneCount = 0;
 		for (const run of ordered) {
 			let lane = 0;
 			for (const [placed, placedLane] of laneOf) {
@@ -351,8 +352,8 @@ export const spreadGapLanes = (
 				}
 			}
 			laneOf.set(run, lane);
+			laneCount = Math.max(laneCount, lane + 1);
 		}
-		const laneCount = Math.max(...laneOf.values()) + 1;
 		// A lane carrying a label pushes its neighbours away by the label's extent; the
 		// whole stack is centred on the midline and shrunk when the gap cannot hold it.
 		const extentOfLane = new Array<number>(laneCount).fill(0);
@@ -378,14 +379,14 @@ export const spreadGapLanes = (
 		// says (a label dagre reserved room for widens it beyond rankSpacing), a visual
 		// margin reaching into it included; the stack has to leave a stub's length clear
 		// of both boundaries, or the gap grows.
-		const halfGapToEnds = Math.min(
-			...ordered.map((run) =>
-				Math.min(
-					Math.abs(run.before - run.along),
-					Math.abs(run.after - run.along),
-				),
-			),
-		);
+		let halfGapToEnds = Infinity;
+		for (const run of ordered) {
+			halfGapToEnds = Math.min(
+				halfGapToEnds,
+				Math.abs(run.before - run.along),
+				Math.abs(run.after - run.along),
+			);
+		}
 		const halfGap =
 			marginIndex === undefined
 				? halfGapToEnds

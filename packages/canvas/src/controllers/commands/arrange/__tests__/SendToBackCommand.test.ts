@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
+import { OVER_ARGUMENT_LIMIT } from "../../../__tests__/support/overArgumentLimit";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
@@ -99,4 +100,47 @@ describe("SendToBackCommand", () => {
 			expect(nextState.rootIds).toEqual(["group1"]);
 		});
 	});
+});
+
+describe("SendToBackCommand on a selection of more objects than a call can take as arguments", () => {
+	const selectedIds: string[] = [];
+	for (let index = 0; index < OVER_ARGUMENT_LIMIT; index += 1) {
+		selectedIds.push(`r${index}`);
+	}
+	// The unselected sibling starts at the end the selection goes to.
+	const siblingIds = ["still", ...selectedIds];
+	const movedIds = [...selectedIds, "still"];
+	const makeRects = (parentId?: string): Record<string, ObjectState> => {
+		const rects: Record<string, ObjectState> = {};
+		for (const id of siblingIds) {
+			rects[id] = makeRect(id, parentId);
+		}
+		return rects;
+	};
+
+	it("moves them at the root", () => {
+		const nextState = SendToBackCommand.execute(
+			makeState({
+				selection: selectionOf(selectedIds),
+				objects: makeRects(),
+				rootIds: siblingIds,
+			}),
+			registries,
+		);
+
+		expect(nextState.rootIds).toEqual(movedIds);
+	}, 20_000);
+
+	it("moves them within their group", () => {
+		const nextState = SendToBackCommand.execute(
+			makeState({
+				selection: selectionOf(selectedIds),
+				objects: { ...makeRects("g"), g: makeGroup("g", siblingIds) },
+				rootIds: ["g"],
+			}),
+			registries,
+		);
+
+		expect((nextState.objects.g as GroupState).childIds).toEqual(movedIds);
+	}, 20_000);
 });

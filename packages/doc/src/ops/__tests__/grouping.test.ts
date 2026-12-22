@@ -9,7 +9,9 @@ import {
 	rootIds,
 	twoConnectedRects,
 	unknownObjectFields,
+	manyRects,
 } from "./support/docFixtures";
+import { OVER_ARGUMENT_LIMIT } from "./support/overArgumentLimit";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
 import { presetDefinitionsWithColumn } from "../../rules/tree/__tests__/support/columnDefinition";
@@ -701,4 +703,58 @@ describe("an object held by a type other than the group", () => {
 			dissolvedGroupIds: ["g"],
 		});
 	});
+});
+
+describe("groups holding many objects", () => {
+	const groupOf = (id: string, children: ObjectDoc[]): ObjectDoc =>
+		({ id, type: "group", children }) as ObjectDoc;
+
+	it("dissolves a group of more members than a call can take as arguments", () => {
+		const doc: CanvasDoc = {
+			version: 1,
+			root: [
+				{ id: "below", type: "rect" },
+				groupOf("group-1", manyRects(OVER_ARGUMENT_LIMIT)),
+				{ id: "above", type: "rect" },
+			],
+		};
+
+		const releasedIds = docOps.dissolveGroup(doc, "group-1");
+
+		expect(releasedIds).toHaveLength(OVER_ARGUMENT_LIMIT);
+		expect(doc.root).toHaveLength(OVER_ARGUMENT_LIMIT + 2);
+		expect(rootIds(doc).slice(0, 2)).toEqual(["below", "rect-1"]);
+		expect(rootIds(doc).slice(-2)).toEqual([
+			`rect-${OVER_ARGUMENT_LIMIT}`,
+			"above",
+		]);
+	});
+
+	it("takes in more objects than a call can take as arguments", () => {
+		// Each from a group of its own: taken off one array, they are searched for in it
+		// one by one.
+		const doc: CanvasDoc = {
+			version: 1,
+			root: [
+				...manyRects(OVER_ARGUMENT_LIMIT).map((rect) =>
+					groupOf(`${rect.id}-group`, [rect]),
+				),
+				groupOf("target", [
+					{ id: "first", type: "rect" },
+					{ id: "second", type: "rect" },
+				]),
+			],
+		};
+		const movedIds = manyRects(OVER_ARGUMENT_LIMIT).map(({ id }) => id);
+
+		docOps.addObjectsToGroup(doc, "target", movedIds);
+
+		expect(rootIds(doc)).toEqual(["target"]);
+		const { children } = doc.root[0] as unknown as { children: ObjectDoc[] };
+		expect(children.map(({ id }) => id)).toEqual([
+			"first",
+			"second",
+			...movedIds,
+		]);
+	}, 20_000);
 });

@@ -365,12 +365,14 @@ export function createJiscribeMcpServer(
 						text,
 						listSourceTextObjects(result.doc).map(({ id }) => id),
 					);
-					diagnostics.push(...diagnoseDoc(result.doc, { measuredSourceText }));
-					// The image files are not the lock's to guard, so they are read
-					// after it is released.
-					diagnostics.push(
+					for (const diagnostic of [
+						...diagnoseDoc(result.doc, { measuredSourceText }),
+						// The image files are not the lock's to guard, so they are read
+						// after it is released.
 						...(await diagnoseImageSources(result.doc, filePath)),
-					);
+					]) {
+						diagnostics.push(diagnostic);
+					}
 				}
 				return formatDiagnostics(diagnostics);
 			}),

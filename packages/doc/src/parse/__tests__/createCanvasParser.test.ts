@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { builtinObjectDocDefinitions } from "../../definitions/builtin/builtinObjectDocDefinitions";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
+import { OVER_ARGUMENT_LIMIT } from "../../ops/__tests__/support/overArgumentLimit";
 import type { ObjectDocDefinition } from "../../plugin/ObjectDocDefinition";
 import type { ObjectDocValidator } from "../../plugin/ObjectDocValidator";
 import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextRegion";
@@ -1366,4 +1367,54 @@ describe("parse: a poly shape's curve handles", () => {
 		expect(result.doc.root[2]).toMatchObject({ points: [{ x: 50, y: 50 }] });
 		expect(result.doc.root[2]).not.toHaveProperty(["points", 0, "handleIn"]);
 	});
+});
+
+describe("createCanvasParser: one shape with more invalid entries than a call can take as arguments", () => {
+	it("opens a polyline whose vertices each carry an unknown enum value, with a warning per vertex", () => {
+		const points = Array.from({ length: OVER_ARGUMENT_LIMIT }, (_, index) => ({
+			x: index,
+			y: 0,
+			textAlign: "zzUnknown",
+		}));
+
+		const result = parse(
+			text(validDoc([{ id: "p1", type: "polyline", points }])),
+		);
+
+		if (result.kind !== "ok") {
+			throw new Error(`expected ok, got ${result.kind}`);
+		}
+		expect(result.warnings.map(({ path }) => path)).toEqual(
+			points.map((_, index) => `root[0].points[${index}].textAlign`),
+		);
+	}, 20_000);
+
+	it("reports every run of a connector label whose text is not a string", () => {
+		const runs = Array.from({ length: OVER_ARGUMENT_LIMIT }, () => ({
+			text: 1,
+		}));
+
+		const result = parse(
+			text(
+				validDoc([
+					rect("r1"),
+					{
+						id: "c1",
+						type: "connector",
+						points: [],
+						source: { owner: { id: "r1" }, anchor: { kind: "center" } },
+						target: { anchor: { kind: "free", point: { x: 99, y: 99 } } },
+						label: { text: runs },
+					},
+				]),
+			),
+		);
+
+		if (result.kind !== "structure-error") {
+			throw new Error(`expected structure-error, got ${result.kind}`);
+		}
+		expect(result.diagnostics.map(({ path }) => path)).toEqual(
+			runs.map((_, index) => `root[1].label.text[${index}].text`),
+		);
+	}, 20_000);
 });

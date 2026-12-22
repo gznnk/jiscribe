@@ -126,7 +126,17 @@ function collectChildPoints(
 	pointCache?: Map<string, Point[]>,
 ): Point[] {
 	const points: Point[] = [];
+	appendChildPoints(objects, childIds, pointCache, points);
+	return points;
+}
 
+/** Adds the points {@link collectChildPoints} returns to `points`. */
+function appendChildPoints(
+	objects: Record<string, ObjectState>,
+	childIds: string[],
+	pointCache: Map<string, Point[]> | undefined,
+	points: Point[],
+): void {
 	for (const childId of childIds) {
 		const child = objects[childId];
 		if (!child) {
@@ -140,11 +150,11 @@ function collectChildPoints(
 			const nestedGroup = child as GroupState;
 			const cached = pointCache?.get(nestedGroup.id);
 			if (cached) {
-				points.push(...cached);
+				for (const point of cached) {
+					points.push(point);
+				}
 			} else {
-				points.push(
-					...collectChildPoints(objects, nestedGroup.childIds, pointCache),
-				);
+				appendChildPoints(objects, nestedGroup.childIds, pointCache, points);
 			}
 		} else if (isFrame(child)) {
 			// For objects with a frame, add the corner points of the frame they are turned by
@@ -157,6 +167,4 @@ function collectChildPoints(
 			points.push(...readPolyBoundsPoints(child));
 		}
 	}
-
-	return points;
 }
