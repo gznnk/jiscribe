@@ -10,9 +10,10 @@ import type { TextMeasureFont } from "../measure/TextMeasureFont";
  * The lines a text is drawn as, each with the size it takes. Simulates the
  * `white-space: pre-wrap; word-break: break-word` the text boxes are drawn with
  * (TextOverlayFrameStyled / see ConnectorLabelStyled): lines break at spaces, a
- * word longer than the line breaks between characters, and CJK breaks between
- * characters. A body styled per range is measured run by run, so a part drawn
- * larger both widens its line and makes that line's box taller.
+ * word longer than the line breaks between characters, and CJK, most emoji and a
+ * few other scripts break between characters. A body styled per range is
+ * measured run by run, so a part drawn larger both widens its line and makes
+ * that line's box taller.
  *
  * In a browser, measurement runs on an offscreen canvas, so this can be called
  * every frame; the result matches the drawing only while the drawn font matches

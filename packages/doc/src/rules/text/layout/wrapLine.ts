@@ -3,18 +3,72 @@ import { isSpaceCharacter } from "./isSpaceCharacter";
 import type { OffsetMeasurer, TextRange } from "./textOffsets";
 
 /**
- * Characters a line may break between without a space, matching the CSS default
- * for CJK. Kinsoku (no break before a closing bracket or a full stop) is not
- * applied, so a line ending in such a character can be counted as breaking one
- * character earlier than a browser lays it out.
+ * Characters a line may break between without a space.
+ *
+ * In U+A000–U+ABFF, U+D7A4–U+F8FF and from U+10000 on, they are the ones Chrome
+ * breaks between two of, probed one code point at a time: a block can hold both
+ * kinds, so a range runs across unassigned code points but never across an
+ * assigned one Chrome keeps joined. Elsewhere the ranges are the blocks CJK
+ * text is written in, not all that Chrome breaks between: halfwidth katakana,
+ * small form variants and emoji such as U+2600 are among those left out.
+ *
+ * In the probed part, a character that only ever follows another (a combining
+ * mark, an ideographic variation selector) is listed where the characters it
+ * follows are. Left out, it would open a unit with the word after it, and the line
+ * could break between it and its base. That does happen to U+FE00–U+FE0F, which
+ * are not listed: an emoji listed here can part from the U+FE0F after it. So can a
+ * letter from its script's punctuation, left out where Chrome does not break
+ * between two of it.
+ *
+ * Matching is by code point, so an emoji sequence (joined, modified, a flag) is
+ * not kept together, and a lone surrogate matches nothing: it stays in the run
+ * around it.
+ *
+ * Kinsoku (no break before a closing bracket or a full stop) is not applied, so a
+ * line ending in such a character can be counted as breaking one character
+ * earlier than a browser lays it out.
  */
-const CJK_BREAKABLE_PATTERN = /[⺀-〿ぁ-㏿㐀-䶿一-鿿가-힣豈-﫿︰-﹏＀-｠￠-￦]/;
+const BREAKABLE_CHARACTER_PATTERN = new RegExp(
+	// eslint-disable-next-line no-misleading-character-class -- a mark after another range is an entry of its own, not combined with it
+	`[${[
+		"\\u2E80-\\u303F", // CJK and Kangxi radicals, CJK symbols and punctuation
+		"\\u3041-\\u33FF", // kana, Bopomofo, Hangul compatibility jamo, enclosed CJK, squared units
+		"\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uF900-\\uFAFF", // Han
+		"\\uAC00-\\uD7A3", // precomposed Hangul syllables
+		"\\uFE30-\\uFE4F\\uFF00-\\uFF60\\uFFE0-\\uFFE6", // vertical and fullwidth forms
+		"\\uA960-\\uA97C\\uD7B0-\\uD7FB", // Hangul Jamo Extended-A and -B: Chrome breaks between the syllables they write, though not between two of them
+		"\\uA000-\\uA4C6", // Yi, its iteration mark and radicals
+		"\\uA838\\u{11FDD}-\\u{11FE0}\\u{1E2FF}\\u{1ECAC}\\u{1ECB0}", // Indic currency and accounting signs
+		"\\uA980-\\uA9C6\\uA9CA-\\uA9DF", // Javanese and its marks
+		"\\uAA00-\\uAA5C", // Cham and its marks
+		"\\u{11000}-\\u{11046}\\u{11049}-\\u{11075}", // Brahmi and its marks
+		"\\u{11300}-\\u{11374}", // Grantha and its marks
+		"\\u{11380}-\\u{113E2}", // Tulu-Tigalari and its marks
+		"\\u{11900}-\\u{1193E}\\u{11940}\\u{11942}-\\u{11943}\\u{11950}-\\u{11959}", // Dives Akuru and its marks
+		"\\u{11EE0}-\\u{11EF6}", // Makasar and its marks
+		"\\u{11F00}-\\u{11F42}\\u{11F45}-\\u{11F5A}", // Kawi and its marks
+		"\\u{16100}-\\u{16139}", // Gurung Khema and its marks
+		"\\u{16FE0}-\\u{16FE3}\\u{16FF0}-\\u{16FF6}", // iteration marks, reading marks and other signs written with Tangut, Nushu and Han
+		"\\u{17000}-\\u{18AFF}\\u{18D00}-\\u{18DF2}", // Tangut
+		"\\u{1B000}-\\u{1B2FB}", // historic and small kana, Nushu
+		"\\u{1F000}-\\u{1F0FF}", // game tiles and cards
+		"\\u{1F1AE}-\\u{1F1FF}", // code points reserved before the regional indicators, and those: Chrome breaks between flags, though not inside one
+		"\\u{1F200}-\\u{1F39B}\\u{1F39E}-\\u{1F3B4}\\u{1F3B7}-\\u{1F3BB}\\u{1F3BD}-\\u{1F3FF}", // enclosed ideographs, emoji up to the skin tones
+		"\\u{1F400}-\\u{1F49F}\\u{1F4A1}\\u{1F4A3}\\u{1F4A5}-\\u{1F4AE}\\u{1F4B0}\\u{1F4B3}-\\u{1F4FF}", // emoji: animals, people, objects
+		"\\u{1F507}-\\u{1F516}\\u{1F525}-\\u{1F531}\\u{1F54A}-\\u{1F5D3}\\u{1F5DC}-\\u{1F5F3}\\u{1F5FA}-\\u{1F64F}", // emoji: objects, faces, gestures
+		"\\u{1F680}-\\u{1F6FF}\\u{1F774}-\\u{1F776}\\u{1F77B}-\\u{1F77F}\\u{1F7D5}-\\u{1F7FF}", // transport emoji, planet symbols, colored shapes
+		"\\u{1F90C}-\\u{1F9FF}\\u{1FA58}-\\u{1FAFF}\\u{1FC00}-\\u{1FFFD}", // later emoji, code points reserved for more
+		"\\u{20000}-\\u{3FFFD}", // Han of the ideographic planes
+		"\\u{E0020}-\\u{E007F}\\u{E0100}-\\u{E01EF}", // emoji tag characters, ideographic variation selectors
+	].join("")}]`,
+	"u",
+);
 
 /**
  * The smallest pieces a line may not be broken inside: a run of non-space
  * characters with its trailing spaces attached (a break is allowed after them),
- * or a single CJK character. Run boundaries do not split a unit — a word stays
- * one word however much of it is styled.
+ * or a single breakable character. Run boundaries do not split a unit — a word
+ * stays one word however much of it is styled.
  */
 const splitIntoWrapUnits = (plain: string, line: TextRange): TextRange[] => {
 	const units: TextRange[] = [];
@@ -36,7 +90,7 @@ const splitIntoWrapUnits = (plain: string, line: TextRange): TextRange[] => {
 			previousWasSpace = true;
 			continue;
 		}
-		if (CJK_BREAKABLE_PATTERN.test(char)) {
+		if (BREAKABLE_CHARACTER_PATTERN.test(char)) {
 			flush();
 			units.push({ start: offset, end: charEnd });
 			offset = charEnd;
