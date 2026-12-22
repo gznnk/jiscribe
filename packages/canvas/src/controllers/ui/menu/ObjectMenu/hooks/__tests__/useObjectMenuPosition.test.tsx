@@ -38,7 +38,7 @@ afterEach(() => {
 /** The menu's measured size, stubbed onto its container. */
 const MENU_WIDTH = 200;
 const MENU_HEIGHT = 40;
-/** The gap the hook keeps between the selection and the menu. */
+/** The gap the hook keeps between the selection's border and the menu. */
 const GAP = 40;
 
 const viewport: Viewport = {
@@ -54,15 +54,22 @@ const rectDocAt = (
 	y: number,
 	width: number,
 	height: number,
+	strokeWidth = 0,
 ): CanvasDoc =>
 	({
 		version: 1,
-		root: [{ id: "rect-1", type: "rect", x, y, width, height }],
+		root: [{ id: "rect-1", type: "rect", x, y, width, height, strokeWidth }],
 	}) as unknown as CanvasDoc;
 
-/** rect-1 at the given box, selected, under `viewport` unless overridden. */
+/** rect-1 at the given box, borderless unless a width is given, selected, under `viewport` unless overridden. */
 const selectedRectState = (
-	box: [x: number, y: number, width: number, height: number],
+	box: [
+		x: number,
+		y: number,
+		width: number,
+		height: number,
+		strokeWidth?: number,
+	],
 	overrides: Partial<CanvasControllerState> = {},
 ): CanvasControllerState =>
 	createTestState(rectDocAt(...box), {
@@ -151,6 +158,36 @@ describe("useObjectMenuPosition placement", () => {
 			x: 350 - MENU_WIDTH / 2,
 			y: 150 + GAP,
 		});
+	});
+
+	it("keeps its gap from the border's outer side, below and flipped above, at any zoom", () => {
+		const below = mountPosition(
+			selectedRectState([100, 50, 100, 50, 20], {
+				viewport: { ...viewport, zoom: 2 },
+			}),
+		);
+		expect(below.first.y).toBe((100 + 10) * 2 + GAP);
+		const above = mountPosition(selectedRectState([300, 500, 100, 50, 20]));
+		expect(above.first.y).toBe(500 - 10 - GAP - MENU_HEIGHT);
+	});
+
+	it("clears the thickest border of a selection of several", () => {
+		const rect = { type: "rect", y: 100, width: 100, height: 50 };
+		const doc = {
+			version: 1,
+			root: [
+				{ ...rect, id: "thin", x: 100, strokeWidth: 2 },
+				{ ...rect, id: "thick", x: 300, strokeWidth: 20 },
+				{ ...rect, id: "none", x: 500, strokeWidth: 0 },
+			],
+		} as unknown as CanvasDoc;
+		const { first } = mountPosition(
+			createTestState(doc, {
+				selection: selectionOf(["thin", "thick", "none"]),
+				viewport,
+			}),
+		);
+		expect(first.y).toBe(150 + 10 + GAP);
 	});
 
 	it("flips the menu above a selection whose menu would run off the bottom", () => {

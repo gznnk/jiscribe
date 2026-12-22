@@ -149,7 +149,10 @@ type CanvasProps = {
 	syncNonce?: string;
 	/**
 	 * Called on every committable action (drag end, click, …) with the doc to
-	 * persist and a save nonce the host echoes back through `syncNonce`.
+	 * persist and a save nonce the host echoes back through `syncNonce`. The doc
+	 * is read-only: its object nodes are shared with other docs the canvas
+	 * builds, so a write to one shows up in those too. Copy it
+	 * (`structuredClone`) before editing.
 	 */
 	onCommit?: (doc: CanvasDoc, saveNonce: string) => void;
 

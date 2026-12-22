@@ -73,6 +73,52 @@ describe("ConnectionAnchors", () => {
 		).toEqual(["anchor:rightCenter", "anchor:leftCenter"]);
 	});
 
+	/** The centre of each dot, by anchor id. */
+	const renderAnchorPoints = (zoom: number, borderOutset: number) => {
+		const container = document.createElement("div");
+		const root = createRoot(container);
+		act(() =>
+			root.render(
+				<svg>
+					<ConnectionAnchors
+						objectId="r1"
+						frame={frame}
+						extraConnectPoints={[tip]}
+						connectionAnchors={{ topCenter: { offset: 40 } }}
+						borderOutset={borderOutset}
+						zoom={zoom}
+					/>
+				</svg>,
+			),
+		);
+		const points = Object.fromEntries(
+			Array.from(container.querySelectorAll("circle")).map((circle) => [
+				(circle.getAttribute("data-action") ?? "").replace("anchor:", ""),
+				[Number(circle.getAttribute("cx")), Number(circle.getAttribute("cy"))],
+			]),
+		);
+		act(() => root.unmount());
+		return points;
+	};
+
+	it("stands every dot off the border's outer side, on screen at any zoom", () => {
+		// The frame's edges: left 80, right 120, top 90, bottom 110.
+		expect(renderAnchorPoints(1, 5)).toEqual({
+			topCenter: [100, 90 - 5 - 40],
+			rightCenter: [120 + 5 + 20, 100],
+			bottomCenter: [100, 110 + 5 + 20],
+			leftCenter: [80 - 5 - 20, 100],
+			tip: [110, 110 + 5 + 20],
+		});
+		expect(renderAnchorPoints(2, 5)).toEqual({
+			topCenter: [100, 90 - 5 - 20],
+			rightCenter: [120 + 5 + 10, 100],
+			bottomCenter: [100, 110 + 5 + 10],
+			leftCenter: [80 - 5 - 10, 100],
+			tip: [110, 110 + 5 + 10],
+		});
+	});
+
 	it("keeps a dot whose entry only moves it", () => {
 		expect(renderAnchorActions({ topCenter: { offset: 40 } })).toContain(
 			"anchor:topCenter",

@@ -54,7 +54,7 @@ let container: HTMLDivElement | null = null;
 let root: ReturnType<typeof createRoot> | null = null;
 
 /** Renders the layer into one mount; a new `objects` record each call re-renders it. */
-const render = () => {
+const render = (selected: ObjectState = source) => {
 	if (container === null || root === null) {
 		container = document.createElement("div");
 		document.body.appendChild(container);
@@ -67,7 +67,7 @@ const render = () => {
 				<svg>
 					<ConnectionAnchorsLayer
 						selectedIds={["rect-1"]}
-						objects={{ "rect-1": source, "rect-2": target }}
+						objects={{ "rect-1": selected, "rect-2": target }}
 						connectorDraft={draft}
 						isTextEditing={false}
 						selectionDragKind={null}
@@ -107,5 +107,22 @@ describe("ConnectionAnchorsLayer", () => {
 		expect(sourceFrames[1]).toBe(sourceFrames[0]);
 		expect(targetFrames[0]).not.toBe(target);
 		expect(targetFrames[1]).toBe(targetFrames[0]);
+	});
+
+	it("hands the source anchors the selected object's border, and 0 for a type without one", () => {
+		const bordered = {
+			...source,
+			features: { ...source.features, stroke: true },
+			strokeWidth: 12,
+		} as unknown as ObjectState;
+
+		render(bordered);
+		expect(vi.mocked(ConnectionAnchors).mock.lastCall?.[0].borderOutset).toBe(
+			6,
+		);
+		render(source);
+		expect(vi.mocked(ConnectionAnchors).mock.lastCall?.[0].borderOutset).toBe(
+			0,
+		);
 	});
 });

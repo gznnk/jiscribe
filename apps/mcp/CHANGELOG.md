@@ -92,6 +92,11 @@ covers that.
   engine's changelog); the screen tools, `capture_canvas` and `export_image`
   given `ids` refuse an object inside a canvas object, reaching only the outer
   canvas for now.
+- **A screen tool call on a large file is faster.** Before each call the server
+  checks that the file on display is not caught half written, and it ran the
+  whole document parser to find that out. It now checks the JSON syntax alone:
+  on a file of 5,000 shapes and 5,000 connectors a `get_view` takes about 18 ms
+  instead of 60. What counts as half written is unchanged.
 - **A document tool refuses to take a shape past 1,000,000 px either way**,
   the write refused as a `diagnose_canvas` finding is, naming each value. It
   is judged by shape, so in a file already holding one, the other shapes and

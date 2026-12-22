@@ -2,7 +2,12 @@ import { isObject } from "@jiscribe/basic-validators";
 
 import { DocOperationError, TextKeptInOwnFieldsError } from "./errors";
 import { batchItemError } from "./utils/batchErrors";
-import { requireObject } from "./utils/objectAccess";
+import type { ObjectLocation } from "./utils/objectAccess";
+import {
+	locateObjects,
+	requireLocatedObject,
+	requireObject,
+} from "./utils/objectAccess";
 import {
 	readConnectorLabelText,
 	requireConnectorLabelSlot,
@@ -113,13 +118,13 @@ type TextWrite =
 
 /** Resolve where one object's text lives, failing before any of it is written. */
 const planTextWrite = (
-	doc: CanvasDoc,
+	locatedObjects: ReadonlyMap<string, ObjectLocation>,
 	id: string,
 	text: string,
 	slot: string | undefined,
 	definitions: DocDefinitions,
 ): TextWrite => {
-	const { object } = requireObject(doc, id, definitions);
+	const { object } = requireLocatedObject(locatedObjects, id);
 	if (isConnectorObject(object)) {
 		requireConnectorLabelSlot(id, slot, "write");
 		return { kind: "connectorLabel", connector: object, text };
@@ -215,7 +220,15 @@ export const setText = (
 	slot: string | undefined,
 	definitions: DocDefinitions,
 ): void => {
-	applyTextWrite(planTextWrite(doc, id, text, slot, definitions));
+	applyTextWrite(
+		planTextWrite(
+			locateObjects(doc, new Set([id]), definitions),
+			id,
+			text,
+			slot,
+			definitions,
+		),
+	);
 };
 
 /** One object's new text in a {@link setTexts} call. */
@@ -249,9 +262,20 @@ export const setTexts = (
 	entries: readonly SetTextEntry[],
 	definitions: DocDefinitions,
 ): void => {
+	const locatedObjects = locateObjects(
+		doc,
+		new Set(entries.map(({ id }) => id)),
+		definitions,
+	);
 	const writes = entries.map((entry, index) => {
 		try {
-			return planTextWrite(doc, entry.id, entry.text, entry.slot, definitions);
+			return planTextWrite(
+				locatedObjects,
+				entry.id,
+				entry.text,
+				entry.slot,
+				definitions,
+			);
 		} catch (error) {
 			throw batchItemError("entries", index, entry.id, error);
 		}
@@ -362,12 +386,12 @@ type TextStyleWrite = {
 
 /** Resolve and match one styling request, failing before any of it is written. */
 const planTextStyle = (
-	doc: CanvasDoc,
+	locatedObjects: ReadonlyMap<string, ObjectLocation>,
 	id: string,
 	params: InlineTextStyleParams,
 	definitions: DocDefinitions,
 ): TextStyleWrite => {
-	const { object } = requireObject(doc, id, definitions);
+	const { object } = requireLocatedObject(locatedObjects, id);
 	const definition = definitions.get(object.type);
 	const target: Record<string, unknown> = isConnectorObject(object)
 		? resolveConnectorLabelTarget(object, id, params.slot)
@@ -447,7 +471,14 @@ export const setInlineTextStyle = (
 	params: InlineTextStyleParams,
 	definitions: DocDefinitions,
 ): void => {
-	applyTextStyle(planTextStyle(doc, id, params, definitions));
+	applyTextStyle(
+		planTextStyle(
+			locateObjects(doc, new Set([id]), definitions),
+			id,
+			params,
+			definitions,
+		),
+	);
 };
 
 /** One stretch of text to style in a {@link setInlineTextStyles} call. */
@@ -477,9 +508,14 @@ export const setInlineTextStyles = (
 	entries: readonly SetInlineTextStyleEntry[],
 	definitions: DocDefinitions,
 ): void => {
+	const locatedObjects = locateObjects(
+		doc,
+		new Set(entries.map(({ id }) => id)),
+		definitions,
+	);
 	const writes = entries.map((entry, index) => {
 		try {
-			return planTextStyle(doc, entry.id, entry, definitions);
+			return planTextStyle(locatedObjects, entry.id, entry, definitions);
 		} catch (error) {
 			throw batchItemError("entries", index, entry.id, error);
 		}

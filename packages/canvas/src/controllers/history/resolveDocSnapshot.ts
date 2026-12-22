@@ -53,9 +53,10 @@ export const dropDocCache = (snapshot: DocSnapshot): DocSnapshot =>
  * opened on when it has one, otherwise converted from the stored state on first
  * call, an entry committed inside a canvas object with its nested document put
  * in the frame. Memoizes by mutating the snapshot in place — a write-once,
- * idempotent cache fill (`canvasToDoc` is pure), so calling it from a reducer or
- * a double-invoked StrictMode render is harmless. The cache is only ever dropped
- * by replacing the entry (dropDocCache), never by writing to it.
+ * idempotent cache fill (`canvasToDoc` gives an equal document each time), so
+ * calling it from a reducer or a double-invoked StrictMode render is harmless.
+ * The cache is only ever dropped by replacing the entry (dropDocCache), never by
+ * writing to it.
  *
  * `mapper` is only consulted on the first (unresolved) call; once a snapshot is
  * memoized the mapper is irrelevant, so passing the canvas's own mapper each
