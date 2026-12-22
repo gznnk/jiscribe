@@ -247,6 +247,32 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Changed
 
+- **A shape with its text on the whole height and no stored height is drawn
+  only as tall as its text (`@jiscribe/doc`).** With
+  `textVerticalBasis: "frame"` (Text box: Full height) and no `height` (Fit
+  Height to Text), the derived height made room for the type's own decoration
+  on both sides of the centred text, which left wide blank bands above and
+  below it. It is now the text plus its padding, what a plain box derives, and
+  the same whatever `verticalAlign` is. In existing documents such shapes are
+  drawn shorter: 200px wide with three 16px lines, a `browserWindow` goes from
+  250px to 100px and a `db` from 193px to 100px, and so do the types whose
+  region is centred, a `diamond` from 200px to 100px. A single line
+  aligned to the middle still clears the decoration; one aligned to the top or
+  bottom, or taller text, runs over it, and in a long text the
+  first and last lines can leave the outline of a `diamond`, `cloud` or
+  `shield`. `diagnose` reports both as before. A row of mixed types read as
+  one line of text wants a stated height. A `shield` on this basis, which had
+  no derivable height, now gets one.
+- **A shield lays its text out lower and narrower
+  (`@jiscribe/plugin-general-shapes`).** The text region ran from 7% to 45% of
+  the height at 86% of the width, which left the box's centre outside it; it
+  now runs from 7% to 70% at 76% of the width, clear of the tip. A line placed
+  on the whole height (`textVerticalBasis: "frame"`) of a shield with a stated
+  height therefore lands inside the region, where `diagnose` warned about it
+  at every height. In existing documents a shield's text sits lower, and one with no
+  stored height is drawn shorter (200px wide with one 14px line: 122px before,
+  74px now). A narrow shield wraps sooner, so a low one with a stated height
+  may now report its text as overflowing.
 - **Breaking: connection anchors stand off a shape's border, not its edge.**
   The dots around a selected shape were placed a fixed distance on screen from
   its edge, so a thick border, or an ordinary one zoomed far in, ran under
@@ -285,6 +311,20 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   2,000 objects nested four deep, gathering them takes about 0.15 ms a frame
   instead of 1.1, the shapes' own transforms aside; a group holding its objects
   directly costs what it did.
+- **The properties sidebar offers the vertical alignment for a table and an ER
+  entity**, as their floating menu already did. The sidebar and the menu
+  derived from a type's features (`createDefaultPropertyPanel`, and the menu of
+  a type declaring none) left it out of every `geometry: "point"` type; they
+  now leave it out only where such a type holds a single body, which its box is
+  measured from. A plugin type of `geometry: "point"` and `text: "slots"` gains
+  the row on both; one that does not want it declares its own `propertyPanel` /
+  `menu`.
+- **An ER entity's column names and types are centered on their row by
+  default** (`verticalAlign: "middle"`, formerly `"top"`), as its keys were. In
+  a row whose texts differ in size, a smaller name or type that states no
+  `verticalAlign` moves to the row's middle, in saved documents too. One holding
+  a line break is cut at the row's top and bottom edges instead of keeping its
+  first line, and `jiscribe diagnose` words it so.
 - **An ER entity's row and lane grips are thin bars.** The numbered heading
   cells down the left edge and the named ones (Key / Name / Type) across the
   top are replaced by a rounded bar per row and per lane, standing a little

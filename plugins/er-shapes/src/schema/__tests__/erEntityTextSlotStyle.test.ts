@@ -21,7 +21,7 @@ describe("resolveErEntityTextSlotStyle", () => {
 	it("falls back to the registered defaults where nothing else is set", () => {
 		expect(resolveErEntityTextSlotStyle(ENTITY, "col:1:type")).toEqual({
 			textAlign: "left",
-			verticalAlign: "top",
+			verticalAlign: "middle",
 			fontColor: "auto",
 			fontSize: 14,
 			fontWeight: "normal",

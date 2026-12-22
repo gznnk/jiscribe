@@ -21,7 +21,7 @@ flowchart-shapes に既にある db・document・multiDocument・storedData・di
 - **envelope / queue** — envelope は1通のメッセージ、queue はバッファ。
   用途が近いので description で棲み分けを明示してある
 - **gear** — サービス、バッチ、デーモン
-- **lock / shield** — lock は保護対象、shield は境界（テキストは上半分に入る）
+- **lock / shield** — lock は保護対象、shield は境界（テキストは先端を避けた上 7 割に入る）
 - **smartphone / laptop** — クライアント種別の描き分け。テキストは画面の中
 
 ## 第2群: 汎用マーカー（clock / lightning / bot は実装済み）
