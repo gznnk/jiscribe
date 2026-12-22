@@ -304,6 +304,13 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   queued the state at a lower cost; it now works it out once per search. A
   hundred connectors among a hundred shapes route in roughly 15 to 20% less
   time. The routes are unchanged.
+- **Ordering a few shapes by depth no longer costs an entry for every root of
+  the document (`@jiscribe/canvas`).** A hit test over two overlapping shapes,
+  run on every pointer event while a connector end is dragged, indexed all the
+  roots to compare those two; with far fewer shapes than roots it now indexes
+  only the roots they sit under. Among 5,000 roots, ordering two shapes takes
+  about 0.05 ms instead of 0.45 at worst, and next to nothing when both are
+  near the back. Ordering most of the document costs what it did.
 - **Resizing or rotating a group of nested groups is faster (`@jiscribe/canvas`).**
   Each frame of the drag built the changed objects of every nested group as a
   record of its own and copied it into its parent's, so an object was copied
