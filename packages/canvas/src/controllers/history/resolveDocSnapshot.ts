@@ -49,7 +49,7 @@ export const dropDocCache = (snapshot: DocSnapshot): DocSnapshot =>
 /**
  * Returns the snapshot's CanvasDoc: the document it was opened on when it has
  * one, otherwise converted from the stored state on first call. Memoizes by mutating the snapshot in place — a write-once, idempotent
- * cache fill (`canvasToDoc` is pure), so calling it from a reducer or a
+ * cache fill (`canvasToDoc` gives an equal document each time), so calling it from a reducer or a
  * double-invoked StrictMode render is harmless. The cache is only ever dropped
  * by replacing the entry (dropDocCache), never by writing to it.
  *

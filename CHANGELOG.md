@@ -255,6 +255,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   value, so a control stroked with it to match the outline divides it by its
   `zoom` prop. A table's grips keep their border in world units, as the grips
   themselves are.
+- **Routing connectors around shapes is faster (`@jiscribe/layout`).** The
+  search worked out a state's estimate of the cost left again each time it
+  queued the state at a lower cost; it now works it out once per search. A
+  hundred connectors among a hundred shapes route in roughly 15 to 20% less
+  time. The routes are unchanged.
 - **An ER entity's row and lane grips are thin bars.** The numbered heading
   cells down the left edge and the named ones (Key / Name / Type) across the
   top are replaced by a rounded bar per row and per lane, standing a little
@@ -280,6 +285,19 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   required to be a `TransformedFrame` and now is an `ObjectState & Frame`. The
   turn drawn and computed with is read through `readTransformedFrame`, and a
   state of a type without `turnAndFlip` is written back with its frame alone.
+- **Wrapping a long line of text measures it far fewer times
+  (`@jiscribe/doc`).** A visual line was measured from its start once for
+  every word or CJK character added to it; where it ends is now searched for,
+  so a 600-character Japanese paragraph wraps in about a third of the time and
+  an English one in about two thirds, in the browser and in the Node tools
+  alike. Only a line made up entirely of characters whose width never shrinks
+  as the stretch grows (Latin, Greek, Cyrillic, kana, Han, Hangul syllables,
+  digits, punctuation and plain symbols) is searched; a line holding anything
+  else (emoji, Arabic, combining marks) is wrapped piece by piece as before.
+  Where lines break is unchanged, with one caveat in Chrome: `measureText` can
+  report a slightly different width for the same string depending on what was
+  measured before it, so a break that sits exactly on the edge can move (2 of
+  28,152 lines in a sweep over eight fonts).
 - **The AI tools refuse a coordinate, size, offset or spacing past
   `GEOMETRY_MAGNITUDE_MAX` in their arguments**: `add_objects`,
   `set_positions`, `resize_objects`, `set_height_mode`, `translate_objects`,
@@ -388,6 +406,16 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   its zoom, and stops at the scroll wall. A repeated Paste no longer jumps its
   copy to the middle of the view when the next step would leave it: the copy
   keeps its spacing from the one before, and the view follows it.
+- **A commit converts to a doc only the objects it changed and the groups and
+  containers holding them (`@jiscribe/canvas`).** Every commit used to rebuild
+  the whole document for `onCommit`; the conversion now reuses the object
+  nodes of the conversion before it for everything else. With 5,000 objects, a
+  commit that moves one of them converts in about 2 ms instead of 18 ms; a
+  commit that changes every object costs what it did. Two contracts are now
+  stated where they were assumed: the doc handed to `onCommit` is read-only,
+  because its nodes are shared with other docs the canvas builds (copy it
+  before editing), and a plugin mapper's `toDoc` depends on its state alone
+  and never writes to a node it has returned.
 
 ### Removed
 
