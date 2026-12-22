@@ -45,7 +45,7 @@ export type ObjectTypeDefinition<
 > = ObjectDocDefinition & {
 	// --- State ---
 
-	/** Doc ↔ State conversion. */
+	/** Doc ↔ State conversion; `toDoc` reads only its state, and its result is kept and shared (see StateToDocMapper). */
 	mapper: ObjectMapperType<TDoc, TState>;
 
 	/** Type-guard that rejects untrusted State entering the canvas from outside (e.g. pasted clipboard data). */
