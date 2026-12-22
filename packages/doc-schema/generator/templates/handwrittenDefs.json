@@ -1835,7 +1835,7 @@
 				"default": "none"
 			},
 			"textVerticalBasis": {
-				"description": "Which box `verticalAlign` measures against. \"region\" (the default) uses the area the shape keeps clear of its own decoration — a cylinder's caps, a document's wavy foot — which differs per shape, so shapes of different types drawn at one height put their text on different centres. \"frame\" uses the whole height instead, so a row of mixed types drawn at one height reads as one line of text; the text may then run over the shape's own decoration, which `diagnose` warns about. Horizontal placement is unaffected either way. Default: \"region\"",
+				"description": "Which box `verticalAlign` measures against. \"region\" (the default) uses the area the shape keeps clear of its own decoration — a cylinder's caps, a document's wavy foot — which differs per shape, so shapes of different types drawn at one height put their text on different centres. \"frame\" uses the whole height instead, so a row of mixed types drawn at one height reads as one line of text; the text may then run over the shape's own decoration, which `diagnose` warns about. Give such a shape a `height`: left without one it is drawn only as tall as its text, with no room made for the decoration. Horizontal placement is unaffected either way. Default: \"region\"",
 				"allOf": [
 					{
 						"$ref": "#/$defs/TextVerticalBasis"

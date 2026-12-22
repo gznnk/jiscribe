@@ -278,17 +278,18 @@ describe("decoration overlap", () => {
 });
 
 describe("a height derived on the frame basis", () => {
-	/** Shipped types whose declared region sits off the centre of their box. */
-	const OFF_CENTRE_TYPES = [
+	/**
+	 * Shipped types whose declared region gives up part of the box's height:
+	 * off its centre, or on it as the diamond's is.
+	 */
+	const INSET_TYPES = [
 		"db",
 		"card",
 		"document",
 		"multiDocument",
 		"shield",
+		"diamond",
 	];
-
-	/** Texts a 200px box wraps to one, two and three lines at 16px. */
-	const TEXTS = ["one", "one two three four five six", THREE_LINES];
 
 	/** Height a 200px-wide shape of this type is drawn at, holding {@link THREE_LINES}. */
 	const deriveHeight = (
@@ -313,37 +314,52 @@ describe("a height derived on the frame basis", () => {
 		return height!;
 	};
 
-	it.each(OFF_CENTRE_TYPES)(
-		"clears the decoration warning it would have earned at the region's height: %s",
-		(type) => {
-			for (const text of TEXTS) {
-				expect(
-					diagnose({
-						id: "shape",
-						type,
-						x: 0,
-						y: 0,
-						width: 200,
-						text,
-						fontSize: 16,
-						textVerticalBasis: "frame",
-					}),
-					`${type} holding ${JSON.stringify(text)}`,
-				).toEqual([]);
-			}
-		},
-	);
+	/** What `diagnose` reports for a 200px-wide shape with no stated height, its body on the whole height. */
+	const diagnoseOnFrame = (type: string, text: string) =>
+		diagnose({
+			id: "shape",
+			type,
+			x: 0,
+			y: 0,
+			width: 200,
+			text,
+			fontSize: 16,
+			textVerticalBasis: "frame",
+		});
 
-	it.each(OFF_CENTRE_TYPES)(
-		"is taller than the same shape derives on the region basis: %s",
+	it.each(INSET_TYPES)(
+		"is shorter than the same shape derives on the region basis: %s",
 		(type) => {
-			expect(deriveHeight(type, "frame")).toBeGreaterThan(
+			expect(deriveHeight(type, "frame")).toBeLessThan(
 				deriveHeight(type, undefined),
 			);
 		},
 	);
 
-	it("derives the same height for a symmetric type, whose two bases agree", () => {
+	it.each(INSET_TYPES)(
+		"is the height a plain box derives for the same text: %s",
+		(type) => {
+			// All of these keep their sides wide enough that the text wraps as it
+			// does in the box, so the decoration's height is the only difference.
+			expect(deriveHeight(type, "frame")).toBe(deriveHeight("rect", "frame"));
+		},
+	);
+
+	it("holds one line clear of the decoration, which the derived height makes no room for", () => {
+		expect(diagnoseOnFrame("db", "one")).toEqual([]);
+	});
+
+	it("warns once the text is tall enough to reach the decoration", () => {
+		const diagnostics = diagnoseOnFrame("db", THREE_LINES);
+		expect(diagnostics).toHaveLength(1);
+		expect(diagnostics[0]).toMatchObject({
+			severity: "warning",
+			objectId: "shape",
+		});
+		expect(diagnostics[0].message).toContain('textVerticalBasis "frame"');
+	});
+
+	it("derives the same height for a type whose region is its whole box", () => {
 		expect(deriveHeight("rect", "frame")).toBe(deriveHeight("rect", undefined));
 	});
 });

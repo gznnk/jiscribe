@@ -95,7 +95,7 @@ const SHIELD_TEXT_SIDE_INSET_RATIO = 0.12;
 /**
  * Keeps the text clear of the shield's tip: the region runs past the shoulders
  * as far as the flanks stay close to the box's sides, narrowed so its lower
- * corners clear them. It holds the box's centre, so a body placed on the whole
+ * corners clear them. It holds the box's centre, so a line placed on the whole
  * height (`textVerticalBasis: "frame"`) still lands inside it.
  */
 export const calcShieldTextRegion = createInsetTextRegion({

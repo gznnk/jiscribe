@@ -247,14 +247,29 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Changed
 
+- **A shape with its text on the whole height and no stored height is drawn
+  only as tall as its text (`@jiscribe/doc`).** With
+  `textVerticalBasis: "frame"` (Text box: Full height) and no `height` (Fit
+  Height to Text), the derived height made room for the type's own decoration
+  on both sides of the centred text, which left wide blank bands above and
+  below it. It is now the text plus its padding, what a plain box derives, and
+  the same whatever `verticalAlign` is. In existing documents such shapes are
+  drawn shorter: 200px wide with three 16px lines, a `browserWindow` goes from
+  250px to 100px and a `db` from 193px to 100px, and so do the types whose
+  region is centred, a `diamond` from 200px to 100px. A single line
+  aligned to the middle still clears the decoration; one aligned to the top or
+  bottom, or taller text, runs over it, and in a long text the
+  first and last lines can leave the outline of a `diamond`, `cloud` or
+  `shield`. `diagnose` reports both as before. A row of mixed types read as
+  one line of text wants a stated height. A `shield` on this basis, which had
+  no derivable height, now gets one.
 - **A shield lays its text out lower and narrower
   (`@jiscribe/plugin-general-shapes`).** The text region ran from 7% to 45% of
   the height at 86% of the width, which left the box's centre outside it; it
-  now runs from 7% to 70% at 76% of the width, clear of the tip. A body placed
-  on the whole height (`textVerticalBasis: "frame"`) therefore lands inside
-  the region: `diagnose` no longer warns about it at every height, and a
-  shield with that basis and no stored height gets a derived height where it
-  had none. In existing documents a shield's text sits lower, and one with no
+  now runs from 7% to 70% at 76% of the width, clear of the tip. A line placed
+  on the whole height (`textVerticalBasis: "frame"`) of a shield with a stated
+  height therefore lands inside the region, where `diagnose` warned about it
+  at every height. In existing documents a shield's text sits lower, and one with no
   stored height is drawn shorter (200px wide with one 14px line: 122px before,
   74px now). A narrow shield wraps sooner, so a low one with a stated height
   may now report its text as overflowing.

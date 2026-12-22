@@ -17,10 +17,8 @@ import { calcTextContentBox } from "../../calcTextContentBox";
  * character in it fits no region left without width, where an empty one still
  * fits its one empty line.
  *
- * The frame basis is spelled out as the placement it is — the block centred on
- * the whole height, both its edges clearing the declared region by the padding —
- * rather than as the single allowance the search reduces that to, so the two are
- * not the same arithmetic twice.
+ * The frame basis takes its width from the declared region and its height from
+ * the shape's whole height, the region's own height going unread.
  *
  * @param paddingEm - Room above and below the text, in multiples of `font.fontSize`, as `calcAutoShapeHeight` takes it
  */
@@ -60,9 +58,6 @@ export const createFitTest = (
 			width: region.width,
 			height,
 		});
-		const blockTop =
-			frameBox.y + (frameBox.height - textHeight) / 2 - comfortPadding;
-		const blockBottom = blockTop + textHeight + comfortPadding * 2;
-		return blockTop >= box.y && blockBottom <= box.y + box.height;
+		return textHeight + comfortPadding * 2 <= frameBox.height;
 	};
 };
