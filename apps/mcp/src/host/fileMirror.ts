@@ -96,10 +96,20 @@ const readSnapshotIfExists = async (
  * through: it does not even get past the syntax. A document that parses but breaks
  * the schema is finished and wrong, and waiting would not change it.
  *
+ * The parser's syntax stage alone: it answers `syntax-error` exactly when
+ * `JSON.parse` throws, and the validation after it is not needed here. Kept to
+ * that by isPossiblyHalfWritten.test.ts.
+ *
  * @param text The text as read
  */
-const isPossiblyHalfWritten = (text: string): boolean =>
-	canvasParser.parse(text).kind === "syntax-error";
+export const isPossiblyHalfWritten = (text: string): boolean => {
+	try {
+		JSON.parse(text);
+		return false;
+	} catch {
+		return true;
+	}
+};
 
 const waitMs = async (delayMs: number): Promise<void> => {
 	await new Promise((resolve) => setTimeout(resolve, delayMs));
