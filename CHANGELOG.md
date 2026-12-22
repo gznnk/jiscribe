@@ -508,6 +508,13 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   target) the line met the head at its shoulder. The head now faces from the
   point its own length back along the curve to its tip, as a head on a curved
   polyline does.
+- **Text a browser keeps joined no longer wraps between characters.** Where a
+  line breaks was computed as if private-use characters, scripts such as Lisu
+  and Vai, mathematical alphanumerics and emoji like 🔴 💯 🎵 could be parted
+  anywhere, where the browser moves a run of them to the next line whole, so the
+  line count, the auto height and the exported SVG could differ from the drawing.
+  CJK, kana, Hangul syllables and the emoji the browser breaks between wrap as
+  before.
 - **Letting go of the rotation knob or a resize handle where the drag started
   no longer adds an undo step.** A turn brought back to its starting angle, or
   a resize brought back to its starting frame (at the precision the document
