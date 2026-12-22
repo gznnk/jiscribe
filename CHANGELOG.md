@@ -247,6 +247,17 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Changed
 
+- **A shield lays its text out lower and narrower
+  (`@jiscribe/plugin-general-shapes`).** The text region ran from 7% to 45% of
+  the height at 86% of the width, which left the box's centre outside it; it
+  now runs from 7% to 70% at 76% of the width, clear of the tip. A body placed
+  on the whole height (`textVerticalBasis: "frame"`) therefore lands inside
+  the region: `diagnose` no longer warns about it at every height, and a
+  shield with that basis and no stored height gets a derived height where it
+  had none. In existing documents a shield's text sits lower, and one with no
+  stored height is drawn shorter (200px wide with one 14px line: 122px before,
+  74px now). A narrow shield wraps sooner, so a low one with a stated height
+  may now report its text as overflowing.
 - **Breaking: the selection outline keeps its width on screen, and
   `SELECTION_OUTLINE_WIDTH` is in screen px.** The outline around a selected
   object, and around a part picked inside one, was stroked in world units and

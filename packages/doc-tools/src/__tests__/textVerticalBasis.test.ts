@@ -279,7 +279,13 @@ describe("decoration overlap", () => {
 
 describe("a height derived on the frame basis", () => {
 	/** Shipped types whose declared region sits off the centre of their box. */
-	const OFF_CENTRE_TYPES = ["db", "card", "document", "multiDocument"];
+	const OFF_CENTRE_TYPES = [
+		"db",
+		"card",
+		"document",
+		"multiDocument",
+		"shield",
+	];
 
 	/** Texts a 200px box wraps to one, two and three lines at 16px. */
 	const TEXTS = ["one", "one two three four five six", THREE_LINES];
