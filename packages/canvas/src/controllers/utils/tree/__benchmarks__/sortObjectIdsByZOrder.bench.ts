@@ -120,3 +120,19 @@ describe("sortObjectIdsByZOrder: leaves 10 groups deep, reversed", () => {
 		});
 	}
 });
+
+// What a hit test over two overlapping shapes sorts, on every pointer event of a
+// connector end's drag: the cost must follow the two, not the document.
+describe("sortObjectIdsByZOrder: two shapes among the roots", () => {
+	for (const size of [1000, 5000, 20000]) {
+		const { objects, rootIds } = buildFlat(size);
+		const ids = [rootIds[size - 1], rootIds[Math.floor(size / 2)]];
+		bench(`${size} roots, the last and the middle one`, () => {
+			sortObjectIdsByZOrder(ids, objects, rootIds);
+		});
+		const backIds = [rootIds[1], rootIds[0]];
+		bench(`${size} roots, the two at the back`, () => {
+			sortObjectIdsByZOrder(backIds, objects, rootIds);
+		});
+	}
+});
