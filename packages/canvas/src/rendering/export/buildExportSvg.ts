@@ -16,6 +16,9 @@ import { isTransparentColor } from "../../foundation/color/isTransparentColor";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
+/** What is opted out of image export (control overlays, the grid, ...): the element with everything in it. */
+const EXCLUDED_SELECTOR = '[data-canvas-export="exclude"]';
+
 /** A foreignObject whose HTML the PNG export keeps (TextOverlayFrame's `exportAs`). */
 const HTML_OVERLAY_SELECTOR = 'foreignObject[data-canvas-export="html"]';
 
@@ -131,27 +134,52 @@ const BAKED_STYLE_PROPERTIES = [
 	"color",
 ] as const;
 
+/** An element of the live canvas and its counterpart in the export clone. */
+type ElementPair = { live: Element; cloned: Element };
+
+const isForeignObjectPair = ({ live }: ElementPair): boolean =>
+	live.localName === "foreignObject";
+
 /**
- * Bakes the rendering-relevant computed styles of every SVG element into
- * inline styles on its cloned counterpart (paired by tree order), and drops
- * the class attributes that are meaningless outside the document.
- * foreignObject and its content are skipped — each is either converted to
- * native `<text>` (with its own computed-style reads) or, when kept as HTML,
- * baked by bakeHtmlOverlayStyles afterwards.
+ * Pairs every element under `live` that the export draws with its clone, in tree
+ * order. An excluded subtree is stepped over, so nothing after this reads its
+ * styles however much it holds, and a foreignObject is listed without its content.
+ *
+ * @param cloned - The clone of `live`, whose structure is still the same
  */
-const bakeComputedStyles = (
-	liveSvg: SVGSVGElement,
-	clonedSvg: SVGSVGElement,
-): void => {
-	const liveElements = liveSvg.querySelectorAll("*");
-	const clonedElements = clonedSvg.querySelectorAll("*");
-	for (let i = 0; i < clonedElements.length; i++) {
-		const cloned = clonedElements[i];
-		const live = liveElements[i];
-		if (!live || !(cloned instanceof SVGElement)) {
-			continue;
+const pairExportedElements = (
+	live: Element,
+	cloned: Element,
+	pairs: ElementPair[] = [],
+): ElementPair[] => {
+	let liveChild = live.firstElementChild;
+	let clonedChild = cloned.firstElementChild;
+	while (liveChild !== null && clonedChild !== null) {
+		if (!liveChild.matches(EXCLUDED_SELECTOR)) {
+			const pair = { live: liveChild, cloned: clonedChild };
+			pairs.push(pair);
+			if (!isForeignObjectPair(pair)) {
+				pairExportedElements(liveChild, clonedChild, pairs);
+			}
 		}
-		if (cloned.closest("foreignObject")) {
+		liveChild = liveChild.nextElementSibling;
+		clonedChild = clonedChild.nextElementSibling;
+	}
+	return pairs;
+};
+
+/**
+ * Bakes the rendering-relevant computed styles of every exported SVG element
+ * into inline styles on its clone, and drops the class attributes that are
+ * meaningless outside the document.
+ * A foreignObject is skipped — each is either converted to native `<text>`
+ * (with its own computed-style reads) or, when kept as HTML, baked by
+ * bakeHtmlOverlayStyles afterwards.
+ */
+const bakeComputedStyles = (elementPairs: readonly ElementPair[]): void => {
+	for (const pair of elementPairs) {
+		const { live, cloned } = pair;
+		if (!(cloned instanceof SVGElement) || isForeignObjectPair(pair)) {
 			continue;
 		}
 		const computed = getComputedStyle(live);
@@ -278,31 +306,27 @@ export const buildExportSvgWithHtmlOverlays = (
 		cloned.setAttribute("viewBox", `${x} ${y} ${width} ${height}`);
 	}
 
-	// Bake paint styles first, while the clone still mirrors the live tree
-	// one-to-one (later steps mutate the clone's structure).
-	bakeComputedStyles(svg, cloned);
+	// Paired first, while the clone still mirrors the live tree one-to-one (later
+	// steps mutate the clone's structure).
+	const elementPairs = pairExportedElements(svg, cloned);
+	bakeComputedStyles(elementPairs);
 
-	// foreignObject → <text> conversion (live and cloned nodes correspond by order)
+	// foreignObject → <text> conversion
 	const measureContext = createMeasureContext();
-	const liveForeignObjects = svg.querySelectorAll("foreignObject");
-	const clonedForeignObjects = cloned.querySelectorAll("foreignObject");
+	const foreignObjectPairs = elementPairs.filter(isForeignObjectPair);
 
 	// Marked overlays are baked as one batch ahead of the conversion, so the
 	// probe host bakeHtmlOverlayStyles adds to the live page restyles it once.
-	const htmlOverlayPairs: HtmlOverlayPair[] = [];
-	if (htmlOverlays === "keep") {
-		for (let i = 0; i < clonedForeignObjects.length; i++) {
-			const liveForeignObject = liveForeignObjects[i];
-			const clonedForeignObject = clonedForeignObjects[i];
-			if (
-				liveForeignObject &&
-				clonedForeignObject.matches(HTML_OVERLAY_SELECTOR)
-			) {
-				htmlOverlayPairs.push({ liveForeignObject, clonedForeignObject });
-			}
-		}
-		bakeHtmlOverlayStyles(htmlOverlayPairs);
-	}
+	const htmlOverlayPairs: HtmlOverlayPair[] =
+		htmlOverlays === "keep"
+			? foreignObjectPairs
+					.filter(({ cloned }) => cloned.matches(HTML_OVERLAY_SELECTOR))
+					.map(({ live, cloned }) => ({
+						liveForeignObject: live,
+						clonedForeignObject: cloned,
+					}))
+			: [];
+	bakeHtmlOverlayStyles(htmlOverlayPairs);
 	const keptHtmlOverlays: KeptHtmlOverlay[] = htmlOverlayPairs.map(
 		({ liveForeignObject, clonedForeignObject }) => ({
 			foreignObject: clonedForeignObject,
@@ -317,9 +341,10 @@ export const buildExportSvgWithHtmlOverlays = (
 		htmlOverlayPairs.map(({ clonedForeignObject }) => clonedForeignObject),
 	);
 
-	for (let i = 0; i < clonedForeignObjects.length; i++) {
-		const clonedForeignObject = clonedForeignObjects[i];
-		const liveForeignObject = liveForeignObjects[i];
+	for (const {
+		live: liveForeignObject,
+		cloned: clonedForeignObject,
+	} of foreignObjectPairs) {
 		if (keptForeignObjects.has(clonedForeignObject)) {
 			continue;
 		}
@@ -328,14 +353,21 @@ export const buildExportSvgWithHtmlOverlays = (
 		const convert = isConnectorLabelForeignObject(clonedForeignObject)
 			? connectorLabelToSvgGroup
 			: foreignObjectToSvgText;
-		const replacement = liveForeignObject
-			? convert(liveForeignObject, clonedForeignObject, measureContext)
-			: null;
+		const replacement = convert(
+			liveForeignObject,
+			clonedForeignObject,
+			measureContext,
+		);
 		if (replacement) {
 			clonedForeignObject.replaceWith(replacement);
 		} else {
 			clonedForeignObject.remove();
 		}
+	}
+
+	// The clone's copies of what the pairing stepped over
+	for (const node of Array.from(cloned.querySelectorAll(EXCLUDED_SELECTOR))) {
+		node.remove();
 	}
 
 	// Fold every group marked "flatten" into its children (the text overlays'
@@ -358,13 +390,6 @@ export const buildExportSvgWithHtmlOverlays = (
 			}
 		}
 		group.replaceWith(...Array.from(group.childNodes));
-	}
-
-	// Remove everything opted out of image export (control overlays, grid, ...)
-	for (const node of Array.from(
-		cloned.querySelectorAll('[data-canvas-export="exclude"]'),
-	)) {
-		node.remove();
 	}
 
 	// Lay the background color as a solid rect covering the whole viewBox
@@ -394,13 +419,7 @@ export const buildExportSvgWithHtmlOverlays = (
 		embedCanvasSource(cloned, options.source);
 	}
 
-	return {
-		exportSvg: cloned,
-		// One inside an excluded subtree went with it.
-		keptHtmlOverlays: keptHtmlOverlays.filter(({ foreignObject }) =>
-			cloned.contains(foreignObject),
-		),
-	};
+	return { exportSvg: cloned, keptHtmlOverlays };
 };
 
 /**

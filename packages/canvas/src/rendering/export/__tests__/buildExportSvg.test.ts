@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
 	buildExportSvg,
+	buildExportSvgWithHtmlOverlays,
 	inlineExportImages,
 	serializeSvg,
 } from "../buildExportSvg";
@@ -95,6 +96,96 @@ describe("buildExportSvg over a group marked to flatten", () => {
 			"matrix(1, 0, 0, 1, 120, 80)",
 		);
 		expect(exported.querySelector("#placed")?.parentElement).toBe(exported);
+	});
+});
+
+describe("buildExportSvg over what is opted out of it", () => {
+	/** A text overlay in the TextOverlayFrame shape: `foreignObject > wrapper > content`. */
+	const createTextOverlay = (text: string, x: number): Element => {
+		const foreignObject = document.createElementNS(SVG_NS, "foreignObject");
+		foreignObject.setAttribute("x", String(x));
+		foreignObject.setAttribute("width", "100");
+		foreignObject.setAttribute("height", "50");
+		const wrapper = document.createElement("div");
+		wrapper.style.alignItems = "center";
+		const content = document.createElement("div");
+		content.textContent = text;
+		wrapper.append(content);
+		foreignObject.append(wrapper);
+		return foreignObject;
+	};
+
+	/**
+	 * A live canvas SVG drawing an excluded group (a shape in a group of its own
+	 * and a text) ahead of a green shape and its text.
+	 */
+	const mountWithExcludedGroup = (): {
+		svg: SVGSVGElement;
+		excluded: Element;
+	} => {
+		const style = document.createElement("style");
+		style.textContent = ".green { fill: rgb(0, 128, 0); }";
+		document.head.append(style);
+		const svg = document.createElementNS(SVG_NS, "svg");
+		svg.setAttribute("viewBox", "0 0 400 300");
+		const excluded = document.createElementNS(SVG_NS, "g");
+		excluded.setAttribute("data-canvas-export", "exclude");
+		const inner = document.createElementNS(SVG_NS, "g");
+		inner.append(document.createElementNS(SVG_NS, "rect"));
+		excluded.append(inner, createTextOverlay("left out", 10));
+		const shape = document.createElementNS(SVG_NS, "circle");
+		shape.setAttribute("class", "green");
+		svg.append(excluded, shape, createTextOverlay("drawn", 200));
+		document.body.append(svg);
+		return { svg, excluded };
+	};
+
+	it("reads no computed style of an excluded element or of anything in it", () => {
+		stubMeasureContext();
+		const { svg, excluded } = mountWithExcludedGroup();
+		const readComputedStyle = vi.spyOn(window, "getComputedStyle");
+
+		buildExportSvg(svg);
+
+		const readElements = readComputedStyle.mock.calls.map(
+			([element]) => element,
+		);
+		expect(readElements).toContain(svg.querySelector("circle"));
+		expect(
+			readElements.filter((element) => excluded.contains(element)),
+		).toEqual([]);
+	});
+
+	it("still gives what follows an excluded subtree its own styles and text", () => {
+		stubMeasureContext();
+		const { svg } = mountWithExcludedGroup();
+
+		const exported = buildExportSvg(svg);
+
+		expect(exported.querySelector('[data-canvas-export="exclude"]')).toBeNull();
+		expect(exported.querySelector("circle")?.style.fill).toBe("rgb(0, 128, 0)");
+		const texts = [...exported.querySelectorAll("text")];
+		expect(texts.map((text) => text.textContent)).toEqual(["drawn"]);
+		expect(texts[0].querySelector("tspan")?.getAttribute("x")).toBe("250");
+	});
+
+	it("keeps the marked HTML overlay after an excluded one, and only that", () => {
+		stubMeasureContext();
+		const { svg } = mountWithExcludedGroup();
+		for (const foreignObject of svg.querySelectorAll("foreignObject")) {
+			foreignObject.setAttribute("data-canvas-export", "html");
+		}
+
+		const { exportSvg, keptHtmlOverlays } = buildExportSvgWithHtmlOverlays(
+			svg,
+			{},
+			"keep",
+		);
+
+		expect(
+			keptHtmlOverlays.map(({ foreignObject }) => foreignObject.textContent),
+		).toEqual(["drawn"]);
+		expect(exportSvg.contains(keptHtmlOverlays[0].foreignObject)).toBe(true);
 	});
 });
 
