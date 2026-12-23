@@ -136,15 +136,18 @@ const createCuller = (
 	};
 };
 
-/** The same objects behind a Proxy that notes every id read. */
+/** The same objects behind a Proxy that notes every id read: once each in `readIds`, every time and in order in `reads`. */
 const recordReads = (objects: ObjectRecord) => {
 	const readIds = new Set<string>();
+	const reads: string[] = [];
 	return {
 		readIds,
+		reads,
 		objects: new Proxy(objects, {
 			get(target, key) {
 				if (typeof key === "string") {
 					readIds.add(key);
+					reads.push(key);
 				}
 				return Reflect.get(target, key);
 			},
@@ -561,6 +564,29 @@ describe("what makes a call walk the document anew", () => {
 		expect(cullerAfter().cull(base, { rootIds: ["r", "spare", "g"] })).toEqual(
 			new Set(["r", "spare", "g", "child"]),
 		);
+	});
+
+	it("a group with other children in a plain record, read once rather than compared and then walked", () => {
+		const culler = cullerAfter();
+		const regrouped = recordReads({
+			...base,
+			g: group("g", ["child", "spare"]),
+		});
+
+		expect(culler.cull(regrouped.objects)).toEqual(
+			new Set(["r", "g", "child", "spare"]),
+		);
+		expect(regrouped.reads.filter((id) => id === "r")).toEqual(["r"]);
+	});
+
+	it("a listed id getting a state in a plain record, read once rather than compared and then walked", () => {
+		const culler = cullerAfter(base, ["r", "g", "late"]);
+		const completed = recordReads({ ...base, late: rect("late", 300, 300) });
+
+		expect(culler.cull(completed.objects)).toEqual(
+			new Set(["r", "g", "child", "late"]),
+		);
+		expect(completed.reads.filter((id) => id === "r")).toEqual(["r"]);
 	});
 
 	it("other registries, which no entry survives", () => {

@@ -481,42 +481,52 @@ const updateChangedLeaves = (
 
 /**
  * The ids an update has to look at, found by comparing every state the index
- * depends on: the leaves', the groups', those of owners outside the tree, and
- * whatever has turned up under a missing id.
+ * depends on: the groups', whatever has turned up under a missing id, those of
+ * owners outside the tree, and the leaves'. The groups and the missing ids come
+ * first: where they show the tree changed, the document is walked anew, which
+ * needs neither the owner lists nor a comparison of the leaves.
+ *
+ * @returns The ids, or null when the groups or the missing ids changed the tree
  */
 const compareIndexedStates = (
 	index: VisibilityIndex,
 	objects: Record<string, ObjectState>,
 	prevObjects: Record<string, ObjectState>,
-): ReadonlySet<string> => {
-	// Fills `unindexedOwnerIds`.
-	ensureConnectorIdsByOwnerId(index);
+): ReadonlySet<string> | null => {
 	const changedIds = new Set<string>();
-	for (const { id, entry } of index.leaves) {
-		if (objects[id] !== entry.obj) {
-			changedIds.add(id);
-		}
-	}
-	for (const ids of [
-		index.childIdsByGroupId.keys(),
-		index.unindexedOwnerIds,
-		index.missingIds,
-	]) {
+	const addChanged = (ids: Iterable<string>): void => {
 		for (const id of ids) {
 			if (objects[id] !== prevObjects[id]) {
 				changedIds.add(id);
 			}
 		}
+	};
+	addChanged(index.childIdsByGroupId.keys());
+	addChanged(index.missingIds);
+	if (hasStructureChanged(index, objects, changedIds)) {
+		return null;
+	}
+	// Fills `unindexedOwnerIds`.
+	ensureConnectorIdsByOwnerId(index);
+	addChanged(index.unindexedOwnerIds);
+	for (const { id, entry } of index.leaves) {
+		if (objects[id] !== entry.obj) {
+			changedIds.add(id);
+		}
 	}
 	return changedIds;
 };
 
-/** The ids whose state may differ from the last update's, taken from the copy-on-write overlays where they tell. */
+/**
+ * The ids whose state may differ from the last update's, taken from the
+ * copy-on-write overlays where they tell; null when comparing shows the tree
+ * changed (compareIndexedStates).
+ */
 const collectChangedIds = (
 	index: VisibilityIndex,
 	objects: Record<string, ObjectState>,
 	prevObjects: Record<string, ObjectState>,
-): ReadonlySet<string> =>
+): ReadonlySet<string> | null =>
 	objects === prevObjects
 		? NO_IDS
 		: (collectCowChangedKeys(objects, prevObjects) ??
