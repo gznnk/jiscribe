@@ -5,7 +5,6 @@ import {
 	BODY_TEXT_SLOT_ID,
 	hasRootTextField,
 	isCaptionText,
-	textStyleKeysOf,
 	collectStyleKeys,
 	resolveAutoHeightPaddingEm,
 	calcLabelTextRegion,
@@ -140,6 +139,7 @@ import { PROPERTY_PANEL_SECTIONS } from "../ui/menu/PropertyPanel/propertyPanelS
 import { appendPropertyPanelItems } from "../ui/menu/PropertyPanel/utils/appendPropertyPanelItems";
 import { createDefaultPropertyPanel } from "../ui/menu/PropertyPanel/utils/createDefaultPropertyPanel";
 import { derivePropertyPanel } from "../ui/menu/PropertyPanel/utils/derivePropertyPanel";
+import { offersVerticalAlign } from "../ui/menu/utils/offersVerticalAlign";
 import { EllipseStencils } from "../ui/objects/primitives/EllipseStencils";
 import { NestedCanvasStencils } from "../ui/objects/primitives/NestedCanvasStencils";
 import { PolygonStencils } from "../ui/objects/primitives/PolygonStencils";
@@ -339,10 +339,9 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 					},
 				],
 			},
-			// The label's text, its alignment rows following the fields its
-			// `features.text` accepts as a shape's default menu does
-			// (createDefaultMenu). Offered only while there is a label to style:
-			// one holding text, or one open for editing.
+			// The label's text, its vertical alignment row decided as a shape's
+			// default menu decides it (offersVerticalAlign). Offered only while there
+			// is a label to style: one holding text, or one open for editing.
 			{
 				id: "text",
 				isShown: hasSelectedConnectorLabelToStyle,
@@ -351,9 +350,9 @@ export const BUILTIN_OBJECT_DEFINITIONS: Record<
 					{ type: "textFormat" },
 					{
 						type: "textAlignment",
-						vertical: textStyleKeysOf(
-							builtinObjectDocDefinitions.connector.features.text,
-						).includes("verticalAlign"),
+						vertical: offersVerticalAlign(
+							builtinObjectDocDefinitions.connector.features,
+						),
 					},
 				],
 			},

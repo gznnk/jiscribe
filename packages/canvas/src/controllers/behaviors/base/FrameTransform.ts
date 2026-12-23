@@ -1,4 +1,3 @@
-import { readTransformedFrame } from "@jiscribe/doc";
 import type { Frame } from "@jiscribe/geometry";
 import {
 	calcRotatedFrameScaleFactors,
@@ -9,6 +8,7 @@ import {
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../states/objects/primitives/group/GroupState";
 import { hasTurnAndFlip } from "../../../states/objects/utils/hasTurnAndFlip";
+import { readTransformedFrame } from "../../../states/objects/utils/readTransformedFrame";
 import { classifyChildRelativeRotation } from "../../utils/classifyChildRelativeRotation";
 import { normalizeRotation } from "../../utils/normalizeRotation";
 

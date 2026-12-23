@@ -24,7 +24,7 @@ describe("calcEdgeAnchorFromPoint", () => {
 			// one it resolves to is the tie order's business (covered below).
 			for (const t of [0.1, 0.25, 0.5, 0.8, 0.9]) {
 				const anchor = { kind: "edge", side, t } as const;
-				const point = calcEdgeAnchorPoint(baseFrame, anchor);
+				const point = calcEdgeAnchorPoint(baseFrame, anchor, "rect");
 				expect(calcEdgeAnchorFromPoint(baseFrame, point)).toEqual(anchor);
 			}
 		}
@@ -52,7 +52,7 @@ describe("calcEdgeAnchorFromPoint", () => {
 			scaleX: -1,
 		};
 		const anchor = { kind: "edge", side: "right", t: 0.3 } as const;
-		const point = calcEdgeAnchorPoint(turned, anchor);
+		const point = calcEdgeAnchorPoint(turned, anchor, "rect");
 		expect(calcEdgeAnchorFromPoint(turned, point)).toEqual(anchor);
 	});
 

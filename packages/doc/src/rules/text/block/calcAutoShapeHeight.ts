@@ -73,20 +73,19 @@ const MAX_AUTO_SHAPE_HEIGHT = 1_000_000;
  * however many pixels are walked and however the text is styled.
  *
  * A shape placing its body on its whole height (`textVerticalBasis: "frame"`) is
- * derived against that placement: the block is centred on the frame, and the
- * height asked for is the one that still leaves it inside the declared region
- * with the same room around it ({@link calcTextRoom}). Since the region need
- * not sit on the frame's centre, the two sides are held apart and the tighter one
- * decides — which is what makes such a shape come out taller than the same text
- * on the region basis rather than merely placed differently in the same box.
+ * derived against that placement: the room is the whole height, and the region
+ * gives the width alone ({@link calcTextRoom}). What the type keeps clear of its
+ * own decoration is not made room for, so such a shape comes out no taller than
+ * the same text on the region basis, and the text may run over the decoration —
+ * a row of mixed types read as one line of text is drawn at a stated height.
  *
  * @param shape - The shape's width and the fields its region reads; its `height` is ignored (see {@link AutoHeightShape})
  * @param text - The whole text, authored newlines included; an empty text still needs one empty line, so the answer is never below the height that holds a single line
  * @param font - Font the text is drawn with, which each run overrides only where it sets a field; a family other than the drawn one moves where the lines break, and its `fontSize` is the em the comfort padding is charged in whatever the runs set
  * @param textRegion - The type's text-region calculator, called once per height the search tries
- * @param basis - The shape's `textVerticalBasis`; `undefined` — the field absent, which is every document written before it existed — derives against the declared region, and equals `"frame"`'s answer for a region that sits on the box's centre
+ * @param basis - The shape's `textVerticalBasis`; `undefined` — the field absent, which is every document written before it existed — derives against the declared region, and equals `"frame"`'s answer only for a region taking the box's whole height
  * @param paddingEm - Room above and below the text, in multiples of `font.fontSize`; 0 asks for none. Pass the type's value through `resolveAutoHeightPaddingEm` rather than raw: `NaN` or `Infinity` here fits no height and answers null.
- * @returns The height in whole pixels, or null when no height up to 1,000,000px fits the text: a region keeping too little height whatever the box does, say, or a text with characters in it on a region whose width closes before the text fits
+ * @returns The height in whole pixels, or null when no height up to 1,000,000px fits the text: on the region basis a region keeping too little height whatever the box does, say, or on either basis a text with characters in it on a region whose width closes before the text fits
  */
 export const calcAutoShapeHeight = (
 	shape: AutoHeightShape,
@@ -179,35 +178,24 @@ export const calcAutoShapeHeight = (
 	 * answer afterwards, where it would be room measured against a region the
 	 * shape no longer has.
 	 *
-	 * On the frame basis the block is centred on the shape's whole height while
-	 * the room it must stay inside is still the declared region's, so the region's
-	 * two edges are measured from that centre separately and the nearer one sets
-	 * the room: a block filling it reaches neither edge, whichever side the region
-	 * sits off centre on. A region centred on the box makes the two equal and the
-	 * room the region basis's own, which is why a symmetric type derives one
-	 * height either way.
+	 * On the frame basis it is the content box of the shape's whole height at the
+	 * region's width (`applyTextVerticalBasis`): the height the type's decoration
+	 * takes is not set aside, so a region taking the whole height derives one
+	 * height either way and any other derives a shorter one here.
 	 *
-	 * Centred means `verticalAlign: "middle"`, which this derivation assumes: a
-	 * frame-basis body aligned `"top"` or `"bottom"` starts at the frame's edge, a
-	 * fixed distance past the region's, so no height keeps it inside the region
-	 * and none is derived for it here — `diagnose` is what reports that placement
-	 * (its decoration-overlap check reads the alignment).
+	 * The answer is the same whatever the body's `verticalAlign`, which moves the
+	 * block inside the room without changing how much of it there is. Where the
+	 * block then lies over the decoration — a `"top"` body under a cylinder's
+	 * cap, a tall text at any alignment — `diagnose` is what reports it (its
+	 * decoration-overlap check reads the alignment).
 	 */
 	const calcTextRoom = (height: number): Dimensions => {
-		const region = textRegion({ ...shape, height }, BODY_TEXT_SLOT_ID);
-		const regionBox = calcTextContentBox(region);
-		if (basis !== "frame") {
-			return { width: regionBox.width, height: regionBox.height };
-		}
-		const frameBox = calcTextContentBox(
-			applyTextVerticalBasis(region, { ...shape, height }, basis),
+		const sizedShape = { ...shape, height };
+		const region = textRegion(sizedShape, BODY_TEXT_SLOT_ID);
+		const roomBox = calcTextContentBox(
+			applyTextVerticalBasis(region, sizedShape, basis),
 		);
-		const blockCenter = frameBox.y + frameBox.height / 2;
-		const above = blockCenter - regionBox.y;
-		const below = regionBox.y + regionBox.height - blockCenter;
-		// Negative where the region does not reach the centre at all, which is a
-		// height nothing fits at rather than a case to clamp away.
-		return { width: frameBox.width, height: Math.min(above, below) * 2 };
+		return { width: roomBox.width, height: roomBox.height };
 	};
 
 	/**

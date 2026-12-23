@@ -136,7 +136,7 @@ scale を無視している outline 系関数
 ## ディレクトリ構造
 
 - `src/common` — 一般的なユーティリティ（単位変換、基本的な数値処理）
-- `src/constants` — 共通定数（`EPSILON`）
+- `src/constants` — 共通定数（`EPSILON`、`IDENTITY_TRANSFORM` など）
 - `src/geometry` — 図形の計算（バウンディングボックス、キーポイント、交差、変換）
 - `src/points` — 点の計算（距離、回転、輪郭上の交点、曲線サンプリング）
 - `src/transform` — アフィン変換とその逆変換

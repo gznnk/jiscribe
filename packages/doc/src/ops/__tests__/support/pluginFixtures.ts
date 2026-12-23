@@ -124,9 +124,9 @@ export const creatableCardDefinition: ObjectDocDefinition = {
 
 /**
  * A body-text shape whose declared region gives up a quarter of the height at
- * the top and nothing at the bottom, the way a cylinder's cap does. Off-centre
- * on purpose: it is the one shape of region on which the two vertical bases
- * derive different heights.
+ * the top and nothing at the bottom, the way a cylinder's cap does. Giving up
+ * part of the height is what makes the two vertical bases derive different
+ * heights.
  */
 export const cappedDefinition: ObjectDocDefinition = {
 	features: {

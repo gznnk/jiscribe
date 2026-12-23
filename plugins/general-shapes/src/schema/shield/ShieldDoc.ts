@@ -28,9 +28,9 @@ export const ShieldFeatures = {
 } as const satisfies ObjectFeatures;
 
 /**
- * Shield geometry, shared by the silhouette (calcShieldCurve), the outline and
- * the text region. The flanks run straight down to the shoulder and then curve
- * to the tip at the bottom center; the control points are fractions of the box.
+ * Shield geometry, shared by the silhouette (calcShieldCurve) and the outline.
+ * The flanks run straight down to the shoulder and then curve to the tip at the
+ * bottom center; the control points are fractions of the box.
  */
 export const SHIELD_SHOULDER_RATIO = 0.45;
 export const SHIELD_FLANK_CONTROL_Y_RATIO = 0.78;

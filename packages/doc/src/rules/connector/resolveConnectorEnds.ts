@@ -5,7 +5,7 @@ import { alignVertexPath } from "./alignVertexPath";
 import { calcEndpointDirection } from "./calcEndpointDirection";
 import { isConnectorDrawnOrthogonal } from "./isConnectorDrawnOrthogonal";
 import { resolveEndpoint } from "./resolveEndpoint";
-import type { EndpointOwnerShape } from "../../model/objects/connector/EndpointOwner";
+import type { EndpointOwnerShape } from "../../model/objects/connector/EndpointOwnerShape";
 import type { ConnectorRouting } from "../../model/objects/types/ConnectorRouting";
 import type { EndpointRef } from "../../model/objects/types/EndpointRef";
 
@@ -34,11 +34,11 @@ export type ResolvedConnectorEnds = {
  * vertex, otherwise the opposite endpoint).
  *
  * @param connector - The connector whose endpoints are resolved; its `points` aim a center anchor
- * @param sourceShape - The source end's owner and what its type declares; `owner` null/undefined for a free end or a missing owner
+ * @param sourceShape - The source end's owner and what its type declares; `frame` null/undefined for a free end, a missing owner or one that is not a frame
  * @param targetShape - The target end's owner, likewise
  * @returns The endpoints in world coordinates, or null when an owned end has no
- *   owner, its owner offers nothing to resolve it on, or a center anchor's line
- *   toward the next point misses the outline
+ *   frame to resolve it on, or a center anchor's line toward the next point
+ *   misses the outline
  */
 export const resolveConnectorEnds = (
 	connector: ConnectorPathFields,
@@ -47,14 +47,16 @@ export const resolveConnectorEnds = (
 ): ResolvedConnectorEnds | null => {
 	let sourcePoint = resolveEndpoint(
 		connector.source,
-		sourceShape.owner,
+		sourceShape.frame,
+		sourceShape.geometry,
 		sourceShape.outline,
 		sourceShape.anchorRegion,
 		sourceShape.extraConnectPoints,
 	);
 	let targetPoint = resolveEndpoint(
 		connector.target,
-		targetShape.owner,
+		targetShape.frame,
+		targetShape.geometry,
 		targetShape.outline,
 		targetShape.anchorRegion,
 		targetShape.extraConnectPoints,
@@ -76,7 +78,8 @@ export const resolveConnectorEnds = (
 		sourcePoint = adjustToOutline(
 			sourcePoint,
 			sourceToward,
-			sourceShape.owner,
+			sourceShape.frame,
+			sourceShape.geometry,
 			sourceShape.outline,
 		);
 		if (!sourcePoint) {
@@ -88,7 +91,8 @@ export const resolveConnectorEnds = (
 		targetPoint = adjustToOutline(
 			targetPoint,
 			targetToward,
-			targetShape.owner,
+			targetShape.frame,
+			targetShape.geometry,
 			targetShape.outline,
 		);
 		if (!targetPoint) {
@@ -146,14 +150,14 @@ export const resolveStoredConnectorWaypoints = (
 			connector.source.anchor,
 			ends.source,
 			waypoints[0],
-			sourceShape.owner,
+			sourceShape.frame,
 			sourceShape.extraConnectPoints,
 		),
 		calcEndpointDirection(
 			connector.target.anchor,
 			ends.target,
 			waypoints[waypoints.length - 1],
-			targetShape.owner,
+			targetShape.frame,
 			targetShape.extraConnectPoints,
 		),
 	);

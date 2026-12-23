@@ -73,6 +73,13 @@ inside a `<g transform="translate(dx dy)">`. The start state keeps its identity 
   the endpoints, stored vertices and owner boxes grown by the router's margin, plus the label's reach);
   only a connector whose bound reaches the screen is routed for its exact box, so dragging shapes whose
   connectors run off screen does not route those connectors.
+- Culling keeps the boxes in an index that lives as long as the canvas
+  (`controllers/hooks/utils/visibilityIndex.ts`). A drag frame's copy-on-write objects tell it which ids
+  changed (`collectCowChangedKeys`), and it re-boxes only those and the connectors hanging off them or off
+  the shapes `movePreview` lists; a pan or zoom re-boxes only the connectors whose bound it brings on
+  screen. Every other edit arrives as a plain record, whose changed ids are found by comparing the
+  objects with the ones the index holds. The document is walked again only when its tree changed
+  (`rootIds`, a group's children, an object gone or of another kind).
 - Each id's element is handed back as the same object while what it is built from holds
   (`useElementReuse`), so React skips the wrapper and the boundary of every object the frame left alone.
 - It rests on `moveByDelta` being a pure translation of the drawing (see `MoveByDeltaFunction`). The

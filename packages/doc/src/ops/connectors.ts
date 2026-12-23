@@ -326,7 +326,9 @@ export const connectMany = (
 		staged.push(connector);
 	});
 
-	doc.root.push(...staged);
+	for (const connector of staged) {
+		doc.root.push(connector);
+	}
 	return staged.map((connector) => connector.id);
 };
 

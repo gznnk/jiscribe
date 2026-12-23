@@ -8,6 +8,7 @@ import type { TransformedFrame } from "@jiscribe/geometry";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
+import { listObjectBBoxEntries } from "../../../utils/extent/listObjectBBoxEntries";
 import { insertSelectionDuplicates } from "../../../utils/insertSelectionDuplicates";
 import { buildSelectedIdsWithDescendants } from "../../../utils/tree/buildSelectedIdsWithDescendants";
 import type { CanvasEvent } from "../../registry/GestureHandlerTypes";
@@ -110,6 +111,7 @@ export const duplicateSelectionOnAltDrag = (
 				objects,
 				keyPoints,
 				bboxes,
+				bboxEntries: listObjectBBoxEntries(bboxes),
 				selectedIds: newObjectIds,
 				selectedIdsWithDescendants: buildSelectedIdsWithDescendants(
 					newObjectIds,

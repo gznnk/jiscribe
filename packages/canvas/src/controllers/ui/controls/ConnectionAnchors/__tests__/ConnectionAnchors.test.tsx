@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
-import type { ExtraConnectPoint, AnchorFrame } from "@jiscribe/doc";
-import { act } from "react";
+import type { ExtraConnectPoint } from "@jiscribe/doc";
+import type { TransformedFrame } from "@jiscribe/geometry";
+import { act, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
 
@@ -11,7 +12,7 @@ import { ConnectionAnchors } from "../ConnectionAnchors";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 /** An unrotated, unscaled frame (center 100,100 / width 40 / height 20). */
-const frame = {
+const frame: TransformedFrame = {
 	cx: 100,
 	cy: 100,
 	width: 40,
@@ -19,7 +20,7 @@ const frame = {
 	rotation: 0,
 	scaleX: 1,
 	scaleY: 1,
-} as AnchorFrame;
+};
 
 const tip: ExtraConnectPoint = {
 	id: "tip",
@@ -39,6 +40,7 @@ const renderAnchorActions = (
 				<ConnectionAnchors
 					objectId="r1"
 					frame={frame}
+					geometry="rect"
 					extraConnectPoints={[tip]}
 					connectionAnchors={connectionAnchors}
 				/>
@@ -74,7 +76,14 @@ describe("ConnectionAnchors", () => {
 	});
 
 	/** The centre of each dot, by anchor id. */
-	const renderAnchorPoints = (zoom: number, borderOutset: number) => {
+	const renderAnchorPoints = (
+		zoom: number,
+		borderOutset: number,
+		shapeProps: Pick<
+			ComponentProps<typeof ConnectionAnchors>,
+			"geometry" | "anchorRegion"
+		> = { geometry: "rect" },
+	) => {
 		const container = document.createElement("div");
 		const root = createRoot(container);
 		act(() =>
@@ -83,6 +92,7 @@ describe("ConnectionAnchors", () => {
 					<ConnectionAnchors
 						objectId="r1"
 						frame={frame}
+						{...shapeProps}
 						extraConnectPoints={[tip]}
 						connectionAnchors={{ topCenter: { offset: 40 } }}
 						borderOutset={borderOutset}
@@ -117,6 +127,17 @@ describe("ConnectionAnchors", () => {
 			leftCenter: [80 - 5 - 10, 100],
 			tip: [110, 110 + 5 + 10],
 		});
+	});
+
+	it("stands an ellipse's dot off its arc, not off its box", () => {
+		// rx 20 / ry 10: the band centers the top dot at local x = 12, where the arc
+		// sits at y = -8 and the box's top edge at -10.
+		const { topCenter } = renderAnchorPoints(1, 0, {
+			geometry: "ellipse",
+			anchorRegion: { x: 4, y: -10, width: 16, height: 20 },
+		});
+		expect(topCenter[0]).toBeCloseTo(112);
+		expect(topCenter[1]).toBeCloseTo(92 - 40);
 	});
 
 	it("keeps a dot whose entry only moves it", () => {

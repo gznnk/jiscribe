@@ -10,6 +10,7 @@ import { createInitialControllerState } from "../../../reducer/createInitialCont
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
 import { MULTI_SELECT_GROUP } from "../../../selection/readers/createMultiSelectGroup";
+import { listObjectBBoxEntries } from "../../../utils/extent/listObjectBBoxEntries";
 import type { Gesture } from "../../recognizer/GestureRecognizerTypes";
 import type { Mods } from "../../registry/ObjectBehaviorTypes";
 import { handleGesture } from "../handleGesture";
@@ -382,6 +383,13 @@ describe("handleGesture - Alt drag duplicates the selection", () => {
 		);
 		expect(snapshot.keyPoints[copyIds[0]]).toBe(snapshot.keyPoints.r1);
 		expect(snapshot.bboxes[copyIds[1]]).toBe(snapshot.bboxes.r2);
+		expect(snapshot.bboxEntries).toContainEqual({
+			id: copyIds[1],
+			bbox: snapshot.bboxes.r2,
+		});
+		expect(snapshot.bboxEntries).toEqual(
+			listObjectBBoxEntries(snapshot.bboxes),
+		);
 		expect(snapshot.multiSelectGroup).toMatchObject({
 			cx: 200,
 			cy: 100,

@@ -1,4 +1,4 @@
-import { isPoly, readTransformedFrame } from "@jiscribe/doc";
+import { isPoly } from "@jiscribe/doc";
 import {
 	calcDistanceToSegment,
 	calcInverseAffineTransformedPoint,
@@ -25,6 +25,7 @@ import { readCachedObjectOutline } from "../../rendering/objects/connector/geome
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import { isConnectorState } from "../../states/objects/connector/ConnectorState";
 import { isGroupState } from "../../states/objects/primitives/group/GroupState";
+import { readTransformedFrame } from "../../states/objects/utils/readTransformedFrame";
 import { readPolyBoundsPoints } from "../../states/utils/readPolyBoundsPoints";
 
 /** Extra reach (world px) a line-like shape is hit from, beyond half its stroke. */
