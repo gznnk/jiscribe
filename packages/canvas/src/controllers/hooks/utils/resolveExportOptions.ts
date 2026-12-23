@@ -4,6 +4,7 @@ import { convertRectToBoundingBox } from "@jiscribe/geometry";
 import type { BoundingBox, Rect } from "@jiscribe/geometry";
 
 import { buildIdsWithAncestors } from "./buildIdsWithAncestors";
+import { isOpaqueCssColor } from "../../../foundation/color/isOpaqueCssColor";
 import type {
 	BuildExportSvgOptions,
 	RasterizeSvgOptions,
@@ -98,6 +99,18 @@ export type CanvasExportOptions = {
 	 * alpha-transparent image instead of the theme's canvas background.
 	 */
 	transparentBackground?: boolean;
+	/**
+	 * Whether to draw the whole file whatever document is being edited (default
+	 * false). It differs from the default only while the user is inside a `canvas`
+	 * object, where an export otherwise draws that object's document alone: a host
+	 * writing an image file asks for it, since the picture of a file is the file's.
+	 * `region`, `margin` and the region a capture reports are then in the outer
+	 * document's coordinates and ids, `"viewport"` is what the view shows of that
+	 * document, and the title, description, padding and background are the file's.
+	 * What is drawn is the document as last committed, without a drag or a text
+	 * edit still in progress.
+	 */
+	wholeFile?: boolean;
 };
 
 /**
@@ -222,7 +235,7 @@ const resolveExportRegion = (
 };
 
 /** What an export reads: the document on the canvas, the camera, and the file around the document. */
-type ExportableCanvasState = CanvasState &
+export type ExportableCanvasState = CanvasState &
 	Pick<CanvasControllerState, "viewport" | "enteredCanvas" | "history">;
 
 /** What {@link resolveExportOptions} hands an export: how to build the image, and what to draw into it. */
@@ -230,7 +243,7 @@ export type ResolvedCanvasExport = {
 	/** The source, background and viewBox the SVG is built with. */
 	svgOptions: BuildExportSvgOptions;
 	/**
-	 * What the live SVG has to render while it is cloned: everything, or for an
+	 * What the SVG has to render while it is cloned: everything, or for an
 	 * isolated `{ ids }` region the subset with the groups above it.
 	 */
 	renderScope: SnapshotRenderScope;
@@ -285,6 +298,27 @@ const resolveEmbeddedSource = (
 };
 
 /**
+ * The background to paint, or undefined for the live SVG's own color. That one is
+ * the page's, so inside a canvas object the nested document's `background` is
+ * named here; one that is see-through, or missing, leaves the page the frame
+ * shows through to, as on screen.
+ */
+const resolveExportBackground = (
+	{ enteredCanvas, background }: ExportableCanvasState,
+	transparentBackground: boolean,
+): string | undefined => {
+	if (transparentBackground) {
+		// Skips the background rect (buildExportSvg)
+		return "transparent";
+	}
+	return enteredCanvas !== null &&
+		background !== undefined &&
+		isOpaqueCssColor(background)
+		? background
+		: undefined;
+};
+
+/**
  * Shared options of the SVG/PNG export: the .jis source and the viewBox the
  * region resolves to (by default the content bounds + margin), so the image is
  * independent of the current pan/zoom and window size. An empty canvas exported
@@ -307,7 +341,8 @@ const resolveEmbeddedSource = (
  *   would drop what it left out (the background, the objects held as opaque).
  *   Inside a canvas object the image and an isolated subset come from its
  *   document, and the source otherwise embedded is the whole file, read from
- *   `history`
+ *   `history`. A `wholeFile` export hands over the state projectWholeFileState
+ *   gives; the option itself is not read here
  * @param objectMapper - Per-canvas ObjectMapperRegistry, used to serialize the
  *   embedded `.jis` source
  * @param visualExtentRegistries - Per-canvas registries measuring what is drawn
@@ -315,7 +350,7 @@ const resolveEmbeddedSource = (
  *   decoration and any connector route that leaves its owners
  * @param options - Region / margin / source embedding / background overrides
  * @returns The SVG build options, and the render scope the export has to clone
- *   the live SVG under (see useSnapshotRenderScope)
+ *   its SVG under (see useSnapshotRenderScope)
  */
 export const resolveExportOptions = (
 	state: ExportableCanvasState,
@@ -359,9 +394,7 @@ export const resolveExportOptions = (
 			),
 			title: state.meta?.name,
 			description: state.meta?.description,
-			// "transparent" skips the background rect (buildExportSvg);
-			// undefined falls back to the live theme background
-			background: transparentBackground ? "transparent" : undefined,
+			background: resolveExportBackground(state, transparentBackground),
 			viewBox: bounds
 				? {
 						x: bounds.left - appliedMargin.left - (width - rawWidth) / 2,

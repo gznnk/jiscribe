@@ -2,8 +2,8 @@ import type { CanvasControllerState } from "../../CanvasTypes";
 import { projectSnapshotOutside } from "../../history/projectSnapshotToScope";
 import type { CanvasRegistries } from "../../registries/CanvasRegistries";
 import { replaceDocumentFields } from "../../utils/documentFields";
+import { composeOuterDocument } from "../../utils/enteredCanvas/composeOuterDocument";
 import { mapViewportOutOfFrame } from "../../utils/enteredCanvas/mapViewportThroughFit";
-import { remeasureDocSourceIfStale } from "../../utils/remeasureDocSourceIfStale";
 import { EMPTY_SELECTION } from "../../utils/uiState/emptySelection";
 import { isPreviewing } from "../../utils/uiState/previewState";
 import { resetUiState } from "../../utils/uiState/resetUiState";
@@ -32,13 +32,6 @@ export const leaveCanvas = (
 		return state;
 	}
 	const { frameId } = enteredCanvas;
-	const outer = remeasureDocSourceIfStale(
-		{
-			source: enteredCanvas.outer,
-			textMeasurementGeneration: enteredCanvas.outerTextMeasurementGeneration,
-		},
-		registries,
-	);
 	const committedFrame = projectSnapshotOutside(
 		state.history.present,
 		registries.objectMapper,
@@ -46,12 +39,7 @@ export const leaveCanvas = (
 	return {
 		...replaceDocumentFields(
 			state,
-			committedFrame === outer.objects[frameId]
-				? outer
-				: {
-						...outer,
-						objects: { ...outer.objects, [frameId]: committedFrame },
-					},
+			composeOuterDocument(enteredCanvas, committedFrame, registries),
 		),
 		...resetUiState(),
 		selection: isPreviewing(state)

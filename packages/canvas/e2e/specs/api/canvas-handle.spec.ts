@@ -4,6 +4,11 @@ import type { JSHandle, Page } from "@playwright/test";
 import { expect, test } from "../../fixtures";
 import type { CanvasDriver } from "../../support/CanvasDriver";
 import { selectors } from "../../support/selectors";
+import {
+	FRAME,
+	loadDocWithFrame,
+	NESTED_BACKGROUND,
+} from "../shapes/nestedCanvasDoc";
 
 /**
  * The imperative handle (`ref.current`), which is how every host outside this
@@ -22,8 +27,12 @@ import { selectors } from "../../support/selectors";
  * serialized copy would match no entry on the stack.
  */
 
-/** The global mountPluginHarness publishes the default page's handle on. */
-type HarnessWindow = { __canvasHandle?: CanvasModule.CanvasHandle | null };
+/** The globals mountPluginHarness publishes for the default page. */
+type HarnessWindow = {
+	__canvasHandle?: CanvasModule.CanvasHandle | null;
+	/** Every camera the page was handed through onViewportChange. */
+	__reportedCameras?: CanvasModule.Camera[];
+};
 
 /** The live handle of the mounted canvas, for the page-side calls to run on. */
 const readCanvasHandle = (
@@ -738,5 +747,350 @@ test.describe("canvas handle / interaction", () => {
 				isDrawingPath: false,
 				isBusy: false,
 			});
+	});
+});
+
+/**
+ * What the handle and the callbacks answer while the user edits the document of a
+ * `canvas` object in place: everything is about that document, but what is about
+ * the file.
+ */
+test.describe("canvas handle / inside a canvas object", () => {
+	const PAGE_BACKGROUND = "#fff4e0";
+
+	/**
+	 * A file with something of everything the drawing inside is unlike the one
+	 * outside in: a connector to the frame, a label that blends into the panel
+	 * under it and is too small to be drawn on screen, as is inner-b's text, an
+	 * image, and a shape far off screen.
+	 */
+	const fileDoc = (nestedBackground?: string) => ({
+		version: 1,
+		background: PAGE_BACKGROUND,
+		meta: { name: "The whole file" },
+		root: [
+			{
+				id: "panel",
+				type: "panel",
+				x: 80,
+				y: 400,
+				width: 460,
+				height: 160,
+				fill: "#204060",
+			},
+			{ id: "left", type: "rect", x: 100, y: 440, width: 80, height: 60 },
+			{
+				id: "right",
+				type: "rect",
+				x: 440,
+				y: 440,
+				width: 80,
+				height: 60,
+			},
+			{
+				id: "labelled",
+				type: "connector",
+				points: [],
+				label: { text: "queue", fontSize: 3 },
+				source: {
+					owner: { id: "left" },
+					anchor: { kind: "connectPoint", id: "rightCenter" },
+				},
+				target: {
+					owner: { id: "right" },
+					anchor: { kind: "connectPoint", id: "leftCenter" },
+				},
+			},
+			{
+				id: "frame",
+				type: "canvas",
+				...FRAME,
+				doc: {
+					version: 1,
+					...(nestedBackground === undefined
+						? {}
+						: { background: nestedBackground }),
+					root: [
+						{
+							id: "inner-a",
+							type: "rect",
+							x: 0,
+							y: 0,
+							width: 160,
+							height: 100,
+							fill: "#ff0000",
+							text: "Inner",
+						},
+						{
+							id: "inner-b",
+							type: "rect",
+							x: 240,
+							y: 140,
+							width: 160,
+							height: 100,
+							text: "Small",
+							fontSize: 6,
+						},
+					],
+				},
+			},
+			{
+				id: "to-frame",
+				type: "connector",
+				points: [],
+				source: {
+					owner: { id: "right" },
+					anchor: { kind: "connectPoint", id: "topCenter" },
+				},
+				target: {
+					owner: { id: "frame" },
+					anchor: { kind: "connectPoint", id: "rightCenter" },
+				},
+			},
+			{
+				id: "picture",
+				type: "image",
+				x: 420,
+				y: 120,
+				width: 80,
+				height: 60,
+				src: "ok.png",
+			},
+			{ id: "far-off", type: "rect", x: 6000, y: 0, width: 80, height: 60 },
+		],
+	});
+
+	/** In the frame, on neither of its rects. */
+	const IN_FRAME = { x: FRAME.x + 20, y: FRAME.y + 100 };
+	/** On inner-a, clear of its text; the document is drawn at half its size. */
+	const ON_INNER_A = { x: FRAME.x + 20, y: FRAME.y + 40 };
+
+	const enter = async (
+		canvas: CanvasDriver,
+		nestedBackground?: string,
+	): Promise<void> => {
+		await loadDocWithFrame(canvas, fileDoc(nestedBackground));
+		await expect(canvas.page.locator("image").first()).toBeAttached();
+		await canvas.doubleClickAt(IN_FRAME);
+		await expect(canvas.page.locator(selectors.outerDocument)).toHaveCount(1);
+	};
+
+	const leave = async (canvas: CanvasDriver): Promise<void> => {
+		await canvas.page.locator(selectors.toolbarCommand("leaveCanvas")).click();
+		await expect(canvas.page.locator(selectors.outerDocument)).toHaveCount(0);
+	};
+
+	/** The fill of the background an SVG export lays under everything. */
+	const exportedBackground = (svgText: string): string | null =>
+		/<rect [^>]*fill="([^"]*)"/.exec(svgText)?.[1] ?? null;
+
+	test("names the canvas object in the status, without counting being inside as busy", async ({
+		canvas,
+	}) => {
+		const handle = await readCanvasHandle(canvas.page);
+		const readStatus = () => handle.evaluate((h) => h.interaction.getStatus());
+		await loadDocWithFrame(canvas, fileDoc());
+		expect(await readStatus()).toMatchObject({ enteredCanvasId: null });
+
+		await enter(canvas);
+		expect(await readStatus()).toMatchObject({
+			enteredCanvasId: "frame",
+			isBusy: false,
+		});
+
+		await leave(canvas);
+		expect(await readStatus()).toMatchObject({ enteredCanvasId: null });
+	});
+
+	test("reports no camera from inside, and the file's own once on leaving", async ({
+		canvas,
+	}) => {
+		const handle = await readCanvasHandle(canvas.page);
+		const readReported = () =>
+			canvas.page.evaluate(
+				() => (window as unknown as HarnessWindow).__reportedCameras ?? [],
+			);
+		const clearReported = () =>
+			canvas.page.evaluate(() => {
+				(window as unknown as HarnessWindow).__reportedCameras = [];
+			});
+		await loadDocWithFrame(canvas, fileDoc());
+		await handle.evaluate((h) =>
+			h.viewport.setViewport({ minX: -10, minY: 0, zoom: 1 }),
+		);
+		await expect.poll(readReported).toContainEqual({
+			minX: -10,
+			minY: 0,
+			zoom: 1,
+		});
+
+		await handle.evaluate((h) =>
+			h.viewport.setViewport({ minX: 0, minY: 0, zoom: 1 }),
+		);
+		await enter(canvas);
+		await clearReported();
+		const innerCamera = await handle.evaluate((h) =>
+			h.viewport.fitToContent({ padding: 200 }),
+		);
+		await expect
+			.poll(() => handle.evaluate((h) => h.viewport.getViewport()))
+			.toMatchObject(innerCamera!);
+		expect(await readReported()).toEqual([]);
+
+		await leave(canvas);
+		const { minX, minY, zoom } = await handle.evaluate((h) =>
+			h.viewport.getViewport(),
+		);
+		expect(zoom).not.toBe(1);
+		expect(await readReported()).toEqual([{ minX, minY, zoom }]);
+	});
+
+	test("exports the nested document on its own background, and on the page's where it has none", async ({
+		canvas,
+	}) => {
+		await enter(canvas, NESTED_BACKGROUND);
+		const onItsOwn = await canvas.exportedSvgText();
+		expect(exportedBackground(onItsOwn)).toBe(NESTED_BACKGROUND);
+		expect(onItsOwn).toContain('data-id="inner-a"');
+		expect(onItsOwn).not.toContain('data-id="panel"');
+
+		await leave(canvas);
+		await enter(canvas);
+		expect(exportedBackground(await canvas.exportedSvgText())).toBe(
+			"rgb(255, 244, 224)",
+		);
+	});
+
+	/** An SVG export's text, with the clip path ids React generates per mount named by their order. */
+	const withStableIds = (svgText: string): string => {
+		const stableIds = new Map<string, string>();
+		return svgText.replace(/nestedCanvas-[^")]+/g, (generatedId) => {
+			const stableId =
+				stableIds.get(generatedId) ?? `nestedCanvas-${stableIds.size}`;
+			stableIds.set(generatedId, stableId);
+			return stableId;
+		});
+	};
+
+	const WHOLE_FILE_REGIONS: CanvasModule.CanvasExportRegion[] = [
+		"content",
+		{ ids: ["panel", "left", "right", "labelled"], isolate: true },
+		{ ids: ["far-off"] },
+	];
+
+	/** Every region's whole-file SVG text, and the size and region of its PNG. */
+	const exportWholeFile = async (page: Page) => {
+		const handle = await readCanvasHandle(page);
+		const exports = await handle.evaluate(async (h, regions) => {
+			const exported = [];
+			for (const region of regions) {
+				const svgText = await h.export.toSvgString({ wholeFile: true, region });
+				const capture = await h.export.capturePng({ wholeFile: true, region });
+				if (svgText === null || capture === null) {
+					throw new Error("the canvas is not mounted");
+				}
+				exported.push({
+					svgText,
+					png: {
+						region: capture.region,
+						pixelWidth: capture.pixelWidth,
+						pixelHeight: capture.pixelHeight,
+					},
+				});
+			}
+			return exported;
+		}, WHOLE_FILE_REGIONS);
+		return exports.map(({ svgText, png }) => ({
+			svgText: withStableIds(svgText),
+			png,
+		}));
+	};
+
+	test("exports the whole file from inside exactly as from outside", async ({
+		canvas,
+	}) => {
+		await enter(canvas, NESTED_BACKGROUND);
+		await canvas.drag(ON_INNER_A, {
+			x: ON_INNER_A.x + 40,
+			y: ON_INNER_A.y + 30,
+		});
+		// The export leaves a drag still under way out, so wait for the drop
+		const handle = await readCanvasHandle(canvas.page);
+		await expect
+			.poll(() => handle.evaluate((h) => h.history.canUndo()))
+			.toBe(true);
+
+		const fromInside = await exportWholeFile(canvas.page);
+		await leave(canvas);
+		const fromOutside = await exportWholeFile(canvas.page);
+
+		expect(fromInside).toEqual(fromOutside);
+
+		// What makes the two hard to get equal is in the picture
+		const [whole, isolated, farOff] = fromInside;
+		expect(whole!.svgText).toContain("<title>The whole file</title>");
+		for (const drawn of [
+			">queue</tspan>",
+			">Small</tspan>",
+			'data-id="to-frame"',
+			'data-id="far-off"',
+			// Where the drag took it: twice as far as on screen, the frame's scale being half
+			'data-id="inner-a" transform="matrix(1, 0, 0, 1, 160, 110)"',
+			"data:image/png;base64,",
+		]) {
+			expect(whole!.svgText).toContain(drawn);
+		}
+		// The panel, and the box of the label blending into it
+		expect(isolated!.svgText.match(/fill: rgb\(32, 64, 96\)/g)).toHaveLength(2);
+		expect(isolated!.svgText).not.toContain('data-id="to-frame"');
+		expect(farOff!.png.region.x).toBeLessThanOrEqual(6000);
+		expect(farOff!.png.region.x).toBeGreaterThan(5000);
+	});
+
+	test("leaves the live drawing and an open text edit alone while the whole file is exported", async ({
+		canvas,
+	}) => {
+		await enter(canvas, NESTED_BACKGROUND);
+		await canvas.typeTextAt(ON_INNER_A, " typed");
+		const handle = await readCanvasHandle(canvas.page);
+
+		const { svgText, liveMutationCount, areChildrenUnchanged } =
+			await handle.evaluate(async (h) => {
+				const liveSvg = document
+					.querySelector('[data-kind="object"]')!
+					.closest("svg")!;
+				const container = liveSvg.parentElement!;
+				const childrenBefore = [...container.children];
+				const liveMutations: MutationRecord[] = [];
+				const observer = new MutationObserver((records) => {
+					liveMutations.push(...records);
+				});
+				observer.observe(liveSvg, {
+					subtree: true,
+					childList: true,
+					attributes: true,
+					characterData: true,
+				});
+				const text = await h.export.toSvgString({ wholeFile: true });
+				liveMutations.push(...observer.takeRecords());
+				observer.disconnect();
+				const childrenAfter = [...container.children];
+				return {
+					svgText: text,
+					liveMutationCount: liveMutations.length,
+					areChildrenUnchanged:
+						childrenAfter.length === childrenBefore.length &&
+						childrenAfter.every(
+							(child, index) => child === childrenBefore[index],
+						),
+				};
+			});
+
+		expect(liveMutationCount).toBe(0);
+		expect(areChildrenUnchanged).toBe(true);
+		expect(await canvas.isTextEditorFocused()).toBe(true);
+		expect(await canvas.textEditorText()).toContain("typed");
+		expect(svgText).toContain("Inner");
+		expect(svgText).not.toContain("typed");
 	});
 });

@@ -42,9 +42,17 @@ export type CanvasFitOptions = {
  * a frame behind the gesture and revert to a stale camera (visible shake). A
  * one-shot imperative set has no such feedback path. Reads flow out through
  * `onViewportChange`; the two directions are independent.
+ *
+ * The world is that of the document being edited (see CanvasHandle).
  */
 export type CanvasViewportHandle = {
-	/** Set the camera (pan/zoom); width/height stay container-measured. */
+	/**
+	 * Set the camera (pan/zoom); width/height stay container-measured.
+	 *
+	 * @param camera - Taken as it is, the zoom not clamped. One kept from
+	 *   `onViewportChange` is in the file's own space, so a host restoring it
+	 *   first checks that `interaction.getStatus().enteredCanvasId` is null
+	 */
 	setViewport(camera: Camera): void;
 	/**
 	 * Read the viewport as it stands: the camera plus the container-measured

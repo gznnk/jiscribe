@@ -1,4 +1,21 @@
+import type { CanvasInteractionStatus } from "@jiscribe/canvas";
+
 import type { AiHandleControl } from "../types";
+
+/** The status of an idle canvas, or with `enteredCanvasId` of one whose user is inside that canvas object and doing nothing else */
+export const createIdleStatus = (
+	enteredCanvasId: string | null = null,
+): CanvasInteractionStatus => ({
+	drag: null,
+	isInertialScrolling: false,
+	editingTextId: null,
+	drawingShapeType: null,
+	isDrawingPath: false,
+	modal: null,
+	isPreviewing: false,
+	enteredCanvasId,
+	isBusy: false,
+});
 
 /** The way in the client tests share: every method answers as an idle, empty canvas would, and a test swaps only the return values it needs */
 export const createFakeHandleControl = (
@@ -24,16 +41,7 @@ export const createFakeHandleControl = (
 	measureConnectorPath: () => null,
 	measureVisualBounds: () => null,
 	hitTest: () => [],
-	getInteractionStatus: () => ({
-		drag: null,
-		isInertialScrolling: false,
-		editingTextId: null,
-		drawingShapeType: null,
-		isDrawingPath: false,
-		modal: null,
-		isPreviewing: false,
-		isBusy: false,
-	}),
+	getInteractionStatus: () => createIdleStatus(),
 	toWorld: () => null,
 	toClient: () => null,
 	...overrides,

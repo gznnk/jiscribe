@@ -121,7 +121,27 @@ toolbar's back button ([Command System](./05-command-system.md)).
 - **No canvas is pasted into a canvas.** `PASTE` refuses a payload holding one while inside.
 - **Some swaps discard instead.** Loading another document, and a sync or a history restore
   whose document lacks the canvas object, put the person outside without committing anything.
-- **An image export embeds the whole file** also while inside, read as a save reads it.
+
+What a host hears and asks while the person is inside follows from the same fact: the
+state is the nested document's, so everything on the canvas handle and the selection callback
+speaks that document, in its coordinates and ids, and only what is about the file stays the
+file's.
+
+- **`onCommit` hands over the whole file**, whichever document the edit was made in.
+- **`onSelectionChange`** reports `[]` on entering when something was selected, the nested
+  document's ids inside, and the frame on leaving (nothing where the person did not choose to
+  leave: preview, `viewOnly`, an undo or an external write that dropped the object).
+- **`onViewportChange` keeps silent** (`useNotifyViewportChange`). A host keeps the camera to
+  restore the view of the file it opened, and the nested document's means nothing there.
+  Leaving reports the outer camera once, if it is not the last one reported.
+- **`interaction.getStatus()` names the canvas object** (`enteredCanvasId`). It is no part of
+  `isBusy`: an external write is adopted with the person staying inside.
+- **An image export draws the nested document alone and embeds the whole file**, read as a save
+  reads it. With `wholeFile` it draws the file as well, for a host saving the image as the file
+  itself ([Rendering and Theme](./08-rendering-and-theme.md)).
+- **No handle method takes the person out** as its purpose. What does is a write, an undo, a redo
+  or a `history.revertTo` onto a file without the canvas object, a newly loaded document, preview
+  and `viewOnly`.
 
 ## History Recording (commitVersion)
 

@@ -89,7 +89,7 @@ objects being edited with their control layers, as outside.
 - **The outer document** (`OuterDocument`) is drawn in its own space, dimmed to `OUTER_DOCUMENT_OPACITY`, and takes
   no pointer. The entered frame is left out, while a connector attached to it is still drawn. Its labels are given
   its own surface and backdrops, so an auto label keeps its color and only dims, and its texts are dropped by the size
-  they are seen at (`useScaledZoomStore`) — during an export too, since none of the outer document is in it. It is
+  they are seen at (`useScaledZoomStore`) — during an export too, since none takes the outer document from here. It is
   culled to the viewport like the objects being edited, and a pan re-renders it only when an object crosses into or
   out of view.
 - **The region** (`EnteredCanvasRegion`) is the frame's rect at full strength: the nested document's `background`,
@@ -102,6 +102,21 @@ objects being edited with their control layers, as outside.
 while inside, handed to `CanvasView` as its `underlay`. Everything it draws is marked
 `data-canvas-export="exclude"`. The images of both documents stay loaded for as long as the person is inside
 (`useDocImages`), so leaving asks the host for none of them again.
+
+**An image export takes the objects being edited alone**, as everything around them is excluded. The background it
+lays is the nested document's own where that is opaque, and otherwise the page's, which is what shows through the
+frame on screen (`resolveExportBackground`; a see-through one is not painted over it).
+
+**An export of the whole file from inside (`wholeFile`) draws it a second time.** An export clones a live SVG, and the
+live one holds the nested document. So `useSnapshotRenderScope` mounts `WholeFileDrawing` for the length of the
+clone, committed and removed again by `flushSync` before anything is painted: `CanvasView` over the document leaving
+would put on the canvas (`projectWholeFileState`), with the surface, label backdrops and zoom store of that document.
+The live drawing is not rendered again for it. Two rules hold the copy to what an export from outside gives:
+
+- It sits under `CanvasRoot`, beside the live `CanvasView`, for the theme's custom properties. It comes after it, since
+  the ids both declare (a type's `svgDefs`) resolve to the first in the document, the live one.
+- What hides it may not be inherited: `visibility`, or `pointer-events` on an ancestor, would reach the computed
+  styles the export bakes into the file.
 
 ## Choose between "presentation attribute" and "CSS" for color
 

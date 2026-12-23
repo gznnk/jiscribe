@@ -16,6 +16,13 @@ import type { CanvasViewportHandle } from "./useViewportHandle";
  * that only exist once something has been drawn, the undo stack, and what the
  * user is doing to it right now.
  *
+ * Everything here speaks the document being edited, in its own coordinates and
+ * ids. While the user is inside a `canvas` object
+ * (`interaction.getStatus().enteredCanvasId`) that is the object's own document,
+ * so a box measured can still be handed to a fit, and an id of the outer
+ * document names nothing. The one exception is an export asked for the
+ * `wholeFile` (see {@link CanvasExportHandle}).
+ *
  * Every namespace is built once and kept for the canvas's lifetime, reading the
  * live state at call time (see useCanvasStateMirror), so a host can hold on to
  * `ref.current.viewport` and keep calling it.

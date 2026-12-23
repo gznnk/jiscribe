@@ -17,6 +17,8 @@ import { isPreviewing } from "../utils/uiState/previewState";
  * Imperative for the same reason as the viewport: the canvas owns the live
  * selection through its gestures, so a controlled prop would fight a drag.
  * Reads flow out through `onSelectionChange`.
+ *
+ * Ids are those of the document being edited (see CanvasHandle).
  */
 export type CanvasSelectionHandle = {
 	/** Ids selected right now: the shapes plus the selected connector, if any. */

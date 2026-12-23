@@ -81,6 +81,7 @@ import { TextEditorLayer } from "./ui/editors/TextEditorLayer";
 import { BusyIndicator } from "./ui/feedback/BusyIndicator";
 import { EnteredCanvasSurroundings } from "./ui/feedback/EnteredCanvasSurroundings";
 import { ErrorToast } from "./ui/feedback/ErrorToast";
+import { WholeFileDrawing } from "./ui/feedback/WholeFileDrawing";
 import { ContextMenu } from "./ui/menu/ContextMenu";
 import { ObjectMenu } from "./ui/menu/ObjectMenu";
 import type {
@@ -164,6 +165,11 @@ type CanvasProps = {
 	 * Called when the selection changes with the selected ids in order (empty
 	 * when nothing is selected). Shapes and the connector are mutually exclusive
 	 * and reported through the same list.
+	 *
+	 * Entering a `canvas` object clears the selection; the ids reported inside are
+	 * those of its own document; leaving selects the object, or nothing where the
+	 * user did not choose to leave (preview, `viewOnly`, an undo or an incoming doc
+	 * that dropped the object).
 	 */
 	onSelectionChange?: (selectedIds: string[]) => void;
 	/**
@@ -174,6 +180,10 @@ type CanvasProps = {
 	 * persist or mirror it, but do not feed it back into `initialConfig.viewport`
 	 * or drive the view from it; the canvas owns the live camera and programmatic
 	 * moves go through `ref.current.viewport`.
+	 *
+	 * Always the file's own camera: nothing is reported while the user is inside a
+	 * `canvas` object, and leaving it reports the camera they come back to if it
+	 * differs from the last one reported.
 	 */
 	onViewportChange?: (viewport: Camera) => void;
 	/**
@@ -547,7 +557,11 @@ const CanvasComponent = ({
 
 	useNotifySelectionChange(state.selection.objectIds, onSelectionChange);
 
-	useNotifyViewportChange(state.viewport, onViewportChange);
+	useNotifyViewportChange(
+		state.viewport,
+		enteredCanvas !== null,
+		onViewportChange,
+	);
 
 	useNotifySidebarsChange(
 		state.isChromeExpanded,
@@ -738,7 +752,7 @@ const CanvasComponent = ({
 	const drawingPresetId =
 		state.mode.kind === "draw" ? state.mode.preset.id : null;
 	// Only objects intersecting the visible world rect are rendered (#212). Export clones
-	// the live SVG DOM, so it renders its own scope in place of that for the snapshot.
+	// the SVG DOM, so it renders its own scope in place of that for the snapshot.
 	const culledObjectIds = useVisibleObjectIds(
 		state.objects,
 		state.rootIds,
@@ -750,8 +764,12 @@ const CanvasComponent = ({
 	// Read by the text overlays, which stop drawing text too small to read; a
 	// snapshot lifts that for as long as it clones the SVG.
 	const canvasZoomStore = useCanvasZoomStore(state.viewport.zoom);
-	const { snapshotRenderScope, withSnapshotRenderScope } =
-		useSnapshotRenderScope(canvasZoomStore);
+	const {
+		snapshotRenderScope,
+		wholeFileSnapshot,
+		wholeFileSvgRef,
+		withSnapshotRenderScope,
+	} = useSnapshotRenderScope(svgRef, canvasZoomStore);
 	const renderedObjectIds = resolveRenderedObjectIds(
 		snapshotRenderScope,
 		culledObjectIds,
@@ -942,6 +960,12 @@ const CanvasComponent = ({
 									/>
 								)}
 							</CanvasView>
+							{wholeFileSnapshot !== null && (
+								<WholeFileDrawing
+									{...wholeFileSnapshot}
+									svgRef={wholeFileSvgRef}
+								/>
+							)}
 							{/* HTML that follows scroll and scales with zoom */}
 							<ZoomScaledOverlay
 								style={{

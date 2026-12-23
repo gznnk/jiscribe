@@ -6,6 +6,8 @@ import { useLatestRef } from "../../foundation/hooks/useLatestRef";
 import { canvasToSvgString, rasterizeSvgToPng } from "../../rendering/export";
 import type { ResolveImageBlob } from "../../rendering/export";
 import type { CanvasControllerState } from "../CanvasTypes";
+import type { WithSnapshotRenderScope } from "../hooks/useSnapshotRenderScope";
+import { projectWholeFileState } from "../hooks/utils/projectWholeFileState";
 import {
 	resolveExportOptions,
 	type CanvasExportOptions,
@@ -13,7 +15,6 @@ import {
 } from "../hooks/utils/resolveExportOptions";
 import type { CanvasRegistries } from "../registries";
 import { calcVisibleWorldRect } from "../utils/camera/calcVisibleWorldRect";
-import type { SnapshotRenderScope } from "../utils/SnapshotRenderScope";
 
 /**
  * Imperative export API exposed on the `export` namespace of the Canvas handle
@@ -23,18 +24,24 @@ import type { SnapshotRenderScope } from "../utils/SnapshotRenderScope";
  * with nothing passed: fit to content, source embedded. `region` is where the two
  * part ways — the dialog exports the whole diagram or the selection alone, while
  * a caller can take any part of it (see {@link CanvasExportOptions.region}).
+ *
+ * What is drawn is the document being edited (see CanvasHandle), or the file with
+ * {@link CanvasExportOptions.wholeFile}. The source embedded is the whole file
+ * either way, except for an isolated region.
  */
 export type CanvasExportHandle = {
 	/**
 	 * Builds the self-contained editable SVG string (`.jis.svg` content).
 	 *
-	 * The live tree is cloned synchronously, before the first await, so the
-	 * culling replacement is over by the time the promise is returned; only the
+	 * The drawing is cloned synchronously, before the first await, so what was
+	 * drawn for it is gone by the time the promise is returned; only the
 	 * `<image>` bytes are read after that.
 	 *
 	 * @param options - Region / source embedding / background (see {@link CanvasExportOptions}); nothing passed is what the export dialog does — fit to content, source embedded
 	 * @returns The serialized SVG, or null when the canvas is not mounted yet.
-	 *   Rejects when an `{ ids }` region names nothing that draws
+	 *   Rejects when an `{ ids }` region names nothing that draws, and for a
+	 *   `wholeFile` asked for inside a `canvas` object while React is rendering or
+	 *   committing (from an effect body)
 	 */
 	toSvgString(options?: CanvasExportOptions): Promise<string | null>;
 	/**
@@ -53,8 +60,7 @@ export type CanvasExportHandle = {
 	 *   `region: { ids }` with a `maxPixelSize` is the pairing that gets one part
 	 *   of a large diagram legible
 	 * @returns The image with its region and pixel size, or null when the canvas
-	 *   is not mounted yet. Rejects when an `{ ids }` region names nothing that
-	 *   draws
+	 *   is not mounted yet. Rejects as {@link toSvgString} does
 	 */
 	capturePng(
 		options?: CanvasPngExportOptions,
@@ -86,11 +92,11 @@ export type CanvasPngCapture = {
  * @param registries - The canvas's registry bundle; its mapper serializes the
  *   embedded source and its visual bounds decide how much of what a shape draws
  *   outside its geometry box the fitted region keeps
- * @param svgRef - Ref to the canvas's `<svg>`; every method clones it, and they
- *   all return null while it is null (before the view mounts)
- * @param withSnapshotRenderScope - Runs the snapshot with the viewport culling
- *   gate replaced, so the clone sees every object rather than the on-screen ones
- *   — or, for an isolated region, exactly the ones it draws (see useSnapshotRenderScope)
+ * @param svgRef - Ref to the canvas's live `<svg>`; the methods all return null
+ *   while it is null (before the view mounts)
+ * @param withSnapshotRenderScope - Hands the snapshot the `<svg>` to clone, with
+ *   every object in it rather than the on-screen ones — or, for an isolated
+ *   region, exactly the ones it draws (see {@link WithSnapshotRenderScope})
  * @param resolveImageBlob - Reads the bytes an exported `<image>` carries;
  *   mirrored in a ref, so it may be a new function on every render (it changes
  *   identity as files arrive) without the handle losing its own
@@ -99,10 +105,7 @@ export const useExportHandle = (
 	canvasState: CanvasControllerState,
 	registries: CanvasRegistries,
 	svgRef: RefObject<SVGSVGElement | null>,
-	withSnapshotRenderScope: <T>(
-		renderScope: SnapshotRenderScope,
-		snapshot: () => T,
-	) => T,
+	withSnapshotRenderScope: WithSnapshotRenderScope,
 	resolveImageBlob: ResolveImageBlob,
 ): CanvasExportHandle => {
 	const canvasStateRef = useCanvasStateMirror(canvasState);
@@ -113,10 +116,15 @@ export const useExportHandle = (
 
 	// registries is fixed at mount (see the `initialConfig` prop doc), so this
 	// callback — and the handle built on it — is stable for the canvas lifetime.
-	const buildExportOptions = useCallback(
+	const prepareExport = useCallback(
 		(options?: CanvasExportOptions) => {
+			const latestCanvasState = canvasStateRef.current;
+			const exportedState =
+				options?.wholeFile === true
+					? projectWholeFileState(latestCanvasState, registries)
+					: latestCanvasState;
 			const { svgOptions, renderScope } = resolveExportOptions(
-				canvasStateRef.current,
+				exportedState,
 				registries.objectMapper,
 				registries,
 				options,
@@ -126,7 +134,12 @@ export const useExportHandle = (
 					...svgOptions,
 					resolveImageBlob: (src: string) => resolveImageBlobRef.current(src),
 				},
-				renderScope,
+				snapshotRequest: {
+					renderScope,
+					wholeFileState:
+						exportedState === latestCanvasState ? undefined : exportedState,
+				},
+				visibleWorldRect: calcVisibleWorldRect(exportedState.viewport),
 			};
 		},
 		[canvasStateRef, resolveImageBlobRef, registries],
@@ -135,43 +148,42 @@ export const useExportHandle = (
 	return useMemo(
 		() => ({
 			toSvgString: async (options?: CanvasExportOptions) => {
-				const svg = svgRef.current;
-				if (!svg) {
+				if (!svgRef.current) {
 					return null;
 				}
-				const { svgOptions, renderScope } = buildExportOptions(options);
-				// The replacement only spans a synchronous callback, which is enough:
-				// canvasToSvgString clones the live tree before its first await.
-				return await withSnapshotRenderScope(renderScope, () =>
+				const { svgOptions, snapshotRequest } = prepareExport(options);
+				// What is drawn for it only spans a synchronous callback, which is
+				// enough: canvasToSvgString clones the tree before its first await.
+				return await withSnapshotRenderScope(snapshotRequest, (svg) =>
 					canvasToSvgString(svg, svgOptions),
 				);
 			},
 
 			capturePng: async (options?: CanvasPngExportOptions) => {
-				const svg = svgRef.current;
-				if (!svg) {
+				if (!svgRef.current) {
 					return null;
 				}
-				const { svgOptions, renderScope } = buildExportOptions(options);
-				const rasterized = await withSnapshotRenderScope(renderScope, () =>
-					rasterizeSvgToPng(svg, {
-						...svgOptions,
-						scale: options?.scale,
-						maxPixelSize: options?.maxPixelSize,
-					}),
+				const { svgOptions, snapshotRequest, visibleWorldRect } =
+					prepareExport(options);
+				const rasterized = await withSnapshotRenderScope(
+					snapshotRequest,
+					(svg) =>
+						rasterizeSvgToPng(svg, {
+							...svgOptions,
+							scale: options?.scale,
+							maxPixelSize: options?.maxPixelSize,
+						}),
 				);
 				return {
 					blob: rasterized.blob,
 					// No viewBox means an empty canvas exported as "content": the live
 					// view was exported as-is, which is the visible world rect.
-					region:
-						svgOptions.viewBox ??
-						calcVisibleWorldRect(canvasStateRef.current.viewport),
+					region: svgOptions.viewBox ?? visibleWorldRect,
 					pixelWidth: rasterized.width,
 					pixelHeight: rasterized.height,
 				};
 			},
 		}),
-		[canvasStateRef, svgRef, buildExportOptions, withSnapshotRenderScope],
+		[svgRef, prepareExport, withSnapshotRenderScope],
 	);
 };

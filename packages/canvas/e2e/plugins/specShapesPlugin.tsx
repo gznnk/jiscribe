@@ -271,8 +271,9 @@ const PANEL_DOC_DEFAULTS: Omit<PanelDoc, "id"> = {
  * The only spec shape declaring its creation defaults to the registries
  * (`defaults`), and the only one whose fill is AUTO_COLOR rather than
  * transparent: the type a document has to omit `fill` / `strokeWidth` on for the
- * three-step resolution to be visible (default-fill.spec.ts). Off the toolbar and
- * out of every category, so it exists only for documents to name.
+ * three-step resolution to be visible (default-fill.spec.ts). It is also the one
+ * whose fill an auto label lying on it blends into (`labelBackdrop`). Off the
+ * toolbar and out of every category, so it exists only for documents to name.
  */
 const panelDefinition: ObjectTypeDefinition<PanelDoc, PanelState> = {
 	features: PanelFeatures,
@@ -283,6 +284,13 @@ const panelDefinition: ObjectTypeDefinition<PanelDoc, PanelState> = {
 	stateValidator: createFrameStateValidator(PanelFeatures),
 	behavior: createFrameBehavior<PanelState>(),
 	component: createFrameObject<PanelState>(drawPanelBox),
+	labelBackdrop: ({ width, height }, { fillColor, fillAlpha }) => [
+		{
+			rect: { x: -width / 2, y: -height / 2, width, height },
+			fill: fillColor,
+			fillOpacity: fillAlpha,
+		},
+	],
 };
 
 const PinFeatures = {

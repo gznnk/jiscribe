@@ -68,6 +68,17 @@ export type CanvasInteractionStatus = {
 	 */
 	isPreviewing: boolean;
 	/**
+	 * Id of the `canvas` object whose document the user is editing in place, or
+	 * null while they edit the file's own. While it is set, everything on the
+	 * handle is about that document (see CanvasHandle).
+	 *
+	 * Also left out of {@link isBusy}: the user stays inside for as long as they
+	 * like, and adopting a new document that still holds the object keeps them
+	 * there, so being inside gives a write nothing to destroy. One without the
+	 * object puts them outside.
+	 */
+	enteredCanvasId: string | null;
+	/**
 	 * Whether an interaction is under way that an external document write would
 	 * destroy: a drag of any kind, a coasting pan, or an open text editor holding
 	 * uncommitted text, or a polyline or polygon whose vertices are being placed.
@@ -80,7 +91,8 @@ export type CanvasInteractionStatus = {
 	 * explained: it is exactly `drag !== null || isInertialScrolling ||
 	 * editingTextId !== null || isDrawingPath`. What is excluded is excluded because it resolves
 	 * on nobody's schedule (see {@link drawingShapeType}) or because a write
-	 * cannot harm it (see {@link modal} and `isPreviewing`) — so waiting
+	 * cannot harm it (see {@link modal}, `isPreviewing` and
+	 * {@link enteredCanvasId}) — so waiting
 	 * on this always terminates.
 	 */
 	isBusy: boolean;
@@ -134,6 +146,7 @@ export const resolveInteractionStatus = (
 		| "objects"
 		| "activeModal"
 		| "previewOwner"
+		| "enteredCanvas"
 	>,
 ): CanvasInteractionStatus => ({
 	drag: state.drag?.kind ?? null,
@@ -144,6 +157,7 @@ export const resolveInteractionStatus = (
 	isDrawingPath: isDrawingPath(state),
 	modal: state.activeModal,
 	isPreviewing: isPreviewing(state),
+	enteredCanvasId: state.enteredCanvas?.frameId ?? null,
 	// handleGesture opens `drag` on every dragStart and drops it on every
 	// dragEnd, so a drag of any kind is already this.
 	isBusy:

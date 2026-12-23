@@ -2,7 +2,7 @@ import { createContext, useContext } from "react";
 
 /**
  * The read side of what the surrounding `<Canvas>` knows about how it is drawn:
- * the zoom, and whether a DOM snapshot (export) is cloning the live SVG right
+ * the zoom, and whether a DOM snapshot (export) is cloning what is drawn right
  * now. It knows nothing about what a reader does with either.
  *
  * A store rather than the number itself, so that a zoom step does not re-render
@@ -22,7 +22,7 @@ export type CanvasZoomStore = {
 	/** The zoom the canvas is drawn at: screen CSS px per world unit. */
 	getZoom: () => number;
 	/**
-	 * True while a snapshot clones the live SVG, when every object it draws must
+	 * True while a snapshot clones the drawing, when every object it draws must
 	 * be drawn in full; always false for objects it leaves out (useScaledZoomStore).
 	 */
 	isSnapshotRendering: () => boolean;

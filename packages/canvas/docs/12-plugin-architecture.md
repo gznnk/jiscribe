@@ -219,7 +219,9 @@ The handle also reads back what the canvas made of the document — the part no
 a shape draws outside its box, the route a connector took, which shapes overlap,
 what is drawn at a point), `history` (the undo stack, with `mark` / `revertTo` to
 roll a whole batch of edits back), and `interaction` (whether the user is
-mid-gesture, which is when an external write would be destructive); see
+mid-gesture, which is when an external write would be destructive, and which
+`canvas` object's document they are editing in place, which everything else on the
+handle is then about); see
 `packages/canvas/src/controllers/handles/CanvasHandle.ts`. Editing the
 document itself needs no canvas and belongs to `createDocOps` in the headless
 `@jiscribe/doc`.
@@ -267,7 +269,7 @@ type**, even when zero objects of that type exist, so the reference target never
 disappears. SVG ids are document-global and the registry cannot scope them, so
 **prefix the id with the type name** (`sticky-shadow`). A host's `objectTypes`
 narrows the built-in types only: a plugin's types, and their `svgDefs` with them, are
-always registered once the plugin is in `plugins`. Export clones the live SVG, so
+always registered once the plugin is in `plugins`. Export clones the drawn SVG, so
 plugin-provided defs are included automatically.
 
 **`textMeasurer`** (`features.text: "source"`). `measure.textSlot` measures a

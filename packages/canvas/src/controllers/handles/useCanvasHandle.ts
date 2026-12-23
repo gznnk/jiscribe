@@ -9,9 +9,9 @@ import { useSelectionHandle } from "./useSelectionHandle";
 import { useViewportHandle } from "./useViewportHandle";
 import type { ResolveImageBlob } from "../../rendering/export";
 import type { CanvasControllerState } from "../CanvasTypes";
+import type { WithSnapshotRenderScope } from "../hooks/useSnapshotRenderScope";
 import type { CanvasAction } from "../reducer/CanvasActions";
 import type { CanvasRegistries } from "../registries";
-import type { SnapshotRenderScope } from "../utils/SnapshotRenderScope";
 
 /** Everything the handle namespaces are built from, gathered from the Canvas body. */
 export type UseCanvasHandleParams = {
@@ -24,15 +24,12 @@ export type UseCanvasHandleParams = {
 	/** The live canvas `<svg>` (null until CanvasView mounts) */
 	svgRef: RefObject<SVGSVGElement | null>;
 	/**
-	 * Runs a snapshot with its own render scope in place of viewport culling (see
-	 * useSnapshotRenderScope). Only the export namespace needs it, and it is why the
+	 * Runs a snapshot with what it asked for drawn (see
+	 * {@link WithSnapshotRenderScope}). Only the export namespace needs it, and it is why the
 	 * whole handle is built after that hook rather than beside the other
 	 * state-derived hooks.
 	 */
-	withSnapshotRenderScope: <T>(
-		renderScope: SnapshotRenderScope,
-		snapshot: () => T,
-	) => T;
+	withSnapshotRenderScope: WithSnapshotRenderScope;
 	/** Reads the bytes an exported `<image>` carries; only the export namespace takes it */
 	resolveImageBlob: ResolveImageBlob;
 };

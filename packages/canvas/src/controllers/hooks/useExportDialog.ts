@@ -1,6 +1,7 @@
 import { type Dispatch, type RefObject, useCallback } from "react";
 
 import type { NotifyError } from "./useErrorNotification";
+import type { WithSnapshotRenderScope } from "./useSnapshotRenderScope";
 import { useLatestRef } from "../../foundation/hooks/useLatestRef";
 import {
 	canvasToSvgString,
@@ -24,7 +25,6 @@ import type {
 	ExportImageFormat,
 	ExportSubmitValues,
 } from "../ui/modal/ExportDialog";
-import type { SnapshotRenderScope } from "../utils/SnapshotRenderScope";
 
 /**
  * Exported image handed to the `onExportImage` prop: the encoded bytes plus
@@ -135,10 +135,7 @@ type UseExportDialogParams = {
 	 * (clone, style baking, text conversion) before their first await, which is
 	 * the one reading the image bytes.
 	 */
-	withSnapshotRenderScope: <T>(
-		renderScope: SnapshotRenderScope,
-		snapshot: () => T,
-	) => T;
+	withSnapshotRenderScope: WithSnapshotRenderScope;
 	/** Reads the bytes an exported `<image>` carries (see buildExportSvg) */
 	resolveImageBlob: ResolveImageBlob;
 };
@@ -182,8 +179,7 @@ export const useExportDialog = ({
 	return useCallback(
 		(values: ExportSubmitValues) => {
 			dispatch({ type: "CLOSE_MODAL" });
-			const svg = svgRef.current;
-			if (!svg) {
+			if (!svgRef.current) {
 				return;
 			}
 			let resolved: ResolvedCanvasExport;
@@ -199,7 +195,7 @@ export const useExportDialog = ({
 				return;
 			}
 			const { svgOptions, renderScope } = resolved;
-			withSnapshotRenderScope(renderScope, () =>
+			withSnapshotRenderScope({ renderScope }, (svg) =>
 				runExportSubmit(
 					svg,
 					values,

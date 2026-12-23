@@ -30,6 +30,10 @@ export type CanvasHistoryMark = {
  * a single call. Undoing a counted number of steps cannot do the same job —
  * how many entries a batch of edits records is not knowable up front (commits
  * coalesce, and a no-op edit records nothing).
+ *
+ * An entry is the whole file wherever the user is: `undo`, `redo` and `revertTo`
+ * keep a user who is inside a `canvas` object there, unless the file they go to
+ * lacks that object, which puts the user outside.
  */
 export type CanvasHistoryHandle = {
 	/** Whether there is an entry to undo, and the canvas is in a state to accept it (no drag, no open text editor, no path being placed vertex by vertex, not in preview). */

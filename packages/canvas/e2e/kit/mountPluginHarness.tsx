@@ -13,6 +13,7 @@ import ReactDOM from "react-dom/client";
 import { MultiCanvasApp } from "./MultiCanvasApp";
 import { PageScrollApp } from "./PageScrollApp";
 import type {
+	Camera,
 	StencilBarOptions,
 	CanvasConfig,
 	CanvasDoc,
@@ -193,6 +194,16 @@ function HarnessApp({
 		];
 	}, []);
 
+	// What a host that remembers the view would have stored, one entry per call.
+	// api/canvas-handle.spec reads the log.
+	const handleViewportChange = useCallback((camera: Camera) => {
+		const harnessWindow = window as unknown as { __reportedCameras?: Camera[] };
+		harnessWindow.__reportedCameras = [
+			...(harnessWindow.__reportedCameras ?? []),
+			camera,
+		];
+	}, []);
+
 	// The tool section is the shape library toggle and a divider, then the page's items, so
 	// a page that declares only its plugin's presets still gets the toggle.
 	// The kit keeps a toggle at each edge rather than the default bar's per-sidebar
@@ -250,6 +261,7 @@ function HarnessApp({
 				initialConfig={initialConfig}
 				resolveImage={resolveImage}
 				onOpenReference={handleOpenReference}
+				onViewportChange={handleViewportChange}
 				viewOnly={isViewOnly}
 				grid={{ show: query.has("grid") }}
 				toolbar={

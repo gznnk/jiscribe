@@ -29,11 +29,20 @@ import { isSameCamera } from "../utils/camera/isSameCamera";
  * measured, so useInitialViewOpen applies it in a commit of its own (still before
  * the first paint), and the host is told about that framing as a change.
  *
+ * Nothing is reported while the person is inside a canvas object, whose document
+ * has a camera of its own: a host keeps the camera to restore the view of the
+ * file. The last camera reported stays the baseline, so leaving reports the
+ * file's camera once if it differs from that one.
+ *
  * @param viewport - The current viewport (only its camera is observed)
+ * @param isCanvasEntered - Whether `viewport` is that of a canvas object's
+ *   document rather than the file's; it has to change in the same render as the
+ *   camera does, or the camera of the other document is reported
  * @param onViewportChange - Callback invoked with the new camera on change
  */
 export const useNotifyViewportChange = (
 	viewport: Viewport,
+	isCanvasEntered: boolean,
 	onViewportChange?: (viewport: Camera) => void,
 ): void => {
 	const onViewportChangeRef = useLatestRef(onViewportChange);
@@ -42,6 +51,9 @@ export const useNotifyViewportChange = (
 	// baseline so the initial camera is not delivered as a change.
 	const prevCameraRef = useRef<Camera | null>(null);
 	useEffect(() => {
+		if (isCanvasEntered) {
+			return;
+		}
 		const camera: Camera = {
 			minX: viewport.minX,
 			minY: viewport.minY,
@@ -57,5 +69,11 @@ export const useNotifyViewportChange = (
 			return;
 		}
 		onViewportChangeRef.current?.(camera);
-	}, [viewport.minX, viewport.minY, viewport.zoom, onViewportChangeRef]);
+	}, [
+		viewport.minX,
+		viewport.minY,
+		viewport.zoom,
+		isCanvasEntered,
+		onViewportChangeRef,
+	]);
 };

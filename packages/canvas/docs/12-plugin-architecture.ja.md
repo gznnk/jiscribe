@@ -195,7 +195,8 @@ await canvasRef.current?.export.toSvgString();
 枠の外へ何を描いているか、コネクターがどう通ったか、どの図形が重なっているか、
 ある点に何が描かれているか）、`history`（undo スタック。`mark` / `revertTo` で
 一連の編集をまとめて巻き戻せる）、`interaction`（ユーザーが操作中か＝外から書き
-込むと壊れる状態か）がそれにあたる（正本は
+込むと壊れる状態か。加えて、どの `canvas` 図形の文書を中で編集しているか。中に
+いる間は、ハンドルのほかの口もその文書について答える）がそれにあたる（正本は
 `packages/canvas/src/controllers/handles/CanvasHandle.ts`）。doc 自体の編集に canvas は要らないので、そちらは
 headless な `@jiscribe/doc` の `createDocOps` の担当。
 
@@ -237,7 +238,7 @@ CodeMirror の `EditorView`）。
 でも描画されるので、参照先が消えることはない。SVG の id は document グローバルで
 レジストリ側でスコープを付けられないため、**id は型名を接頭辞にする**
 （`sticky-shadow`）。ホストの `objectTypes` が絞るのは組み込み型だけで、`plugins` に
-入れたプラグインの型とその `svgDefs` は常に登録される。エクスポートは live SVG の `cloneNode` なので、プラグイン提供分も自動で入る。
+入れたプラグインの型とその `svgDefs` は常に登録される。エクスポートは描かれた SVG の `cloneNode` なので、プラグイン提供分も自動で入る。
 
 **`textMeasurer`**（`features.text: "source"`）。`measure.textSlot` はスロットを
 `layoutVisualLines` で平文として測るが、型が自分で描く本体（Markdown: `em` 倍率の

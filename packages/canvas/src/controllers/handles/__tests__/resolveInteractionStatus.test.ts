@@ -8,7 +8,8 @@ import { resolveInteractionStatus } from "../useInteractionHandle";
 /**
  * Locks down which interactions count as busy. The rule is a contract hosts
  * wait on, and its whole point is that waiting terminates — so what is left out
- * (an armed drawing tool, an open modal, preview) matters as much as what is in.
+ * (an armed drawing tool, an open modal, preview, being inside a canvas object)
+ * matters as much as what is in.
  */
 
 type StatusInput = Parameters<typeof resolveInteractionStatus>[0];
@@ -28,6 +29,7 @@ const idleState: StatusInput = {
 	objects: { r1: slottedRect },
 	activeModal: null,
 	previewOwner: null,
+	enteredCanvas: null,
 };
 
 const resolve = (overrides: Partial<StatusInput> = {}) =>
@@ -48,6 +50,13 @@ const armedTool = {
 	preset: { id: "process", objectType: "rect" },
 } as unknown as StatusInput["mode"];
 
+/** Inside the canvas object frame-1; nothing else of it is read by the status. */
+const insideFrame1: Partial<StatusInput> = {
+	enteredCanvas: {
+		frameId: "frame-1",
+	} as unknown as StatusInput["enteredCanvas"],
+};
+
 /** A polyline tool that has placed vertices. */
 const pathOpen = createTestPathDrawMode();
 
@@ -61,6 +70,7 @@ describe("resolveInteractionStatus", () => {
 			isDrawingPath: false,
 			modal: null,
 			isPreviewing: false,
+			enteredCanvasId: null,
 			isBusy: false,
 		});
 	});
@@ -123,6 +133,19 @@ describe("resolveInteractionStatus", () => {
 		expect(resolve({ previewOwner: "toggle" }).isBusy).toBe(false);
 	});
 
+	it("names the canvas object being edited in place, which is not busy: a write keeps the user inside", () => {
+		const status = resolve(insideFrame1);
+		expect(status.enteredCanvasId).toBe("frame-1");
+		expect(status.isBusy).toBe(false);
+	});
+
+	it("is busy inside a canvas object for what is busy outside", () => {
+		expect(resolve({ ...insideFrame1, ...textEdit }).isBusy).toBe(true);
+		expect(resolve({ ...insideFrame1, drag: dragOf("move") }).isBusy).toBe(
+			true,
+		);
+	});
+
 	it("derives isBusy from the fields it reports, so a true is always explainable", () => {
 		for (const overrides of [
 			{},
@@ -134,6 +157,7 @@ describe("resolveInteractionStatus", () => {
 			{ activeModal: "export" as const },
 			{ previewOwner: "host" as const },
 			{ previewOwner: "toggle" as const },
+			insideFrame1,
 		]) {
 			const status = resolve(overrides);
 			expect(status.isBusy).toBe(

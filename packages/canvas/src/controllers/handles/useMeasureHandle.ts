@@ -48,6 +48,9 @@ export type CanvasHitTestOptions = {
  * culling has dropped) measures the same as one on screen, at any zoom. A type
  * that draws its text body itself (Markdown) has that body laid out off screen
  * from the same state to be measured (see ObjectTextMeasurerRegistry).
+ *
+ * Ids and world coordinates are those of the document being edited (see
+ * CanvasHandle).
  */
 export type CanvasMeasureHandle = {
 	/**

@@ -1,5 +1,5 @@
 import type { CanvasDoc, RectDoc } from "@jiscribe/doc";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
 	canvasToDoc,
@@ -12,8 +12,11 @@ import {
 	applyActions,
 	testReducerRegistries,
 } from "../../../reducer/__tests__/support/dispatch";
+import { rectDoc } from "../../../reducer/__tests__/support/fixtures";
 import {
 	docObject,
+	docOf,
+	frameDoc,
 	insideFrame,
 	nestedDocOf,
 	nudge,
@@ -27,6 +30,20 @@ import {
 	EXPORT_FIT_PADDING,
 	resolveExportOptions,
 } from "../resolveExportOptions";
+
+// Node has no canvas; stand in for the browser's serialization so only which
+// background is painted is under test here (isOpaqueCssColor.test covers the
+// opacity rule).
+const BROWSER_SPELLINGS: Record<string, string> = {
+	"#0b1220": "#0b1220",
+	"#fafafa": "#fafafa",
+	transparent: "rgba(0, 0, 0, 0)",
+	"rgba(220, 38, 38, 0.5)": "rgba(220, 38, 38, 0.5)",
+};
+
+vi.mock("../../../../foundation/color/normalizeCssColor", () => ({
+	normalizeCssColor: (color: string) => BROWSER_SPELLINGS[color] ?? null,
+}));
 
 /**
  * Verifies the conversion rules of resolveExportOptions (the pure function that
@@ -353,6 +370,60 @@ describe("resolveExportOptions", () => {
 			resolveExportOptions(emptyState, registries.objectMapper, registries)
 				.svgOptions.background,
 		).toBeUndefined();
+	});
+
+	describe("the background inside a canvas object", () => {
+		/** Inside frame-1, the page `#fafafa` around a nested document of the given background. */
+		const insideWithBackground = (nestedBackground: string | undefined) =>
+			insideFrame({
+				...docOf(
+					frameDoc("frame-1", {
+						...docOf(rectDoc("inner-1", 0, 0)),
+						...(nestedBackground === undefined
+							? {}
+							: { background: nestedBackground }),
+					} as CanvasDoc),
+				),
+				background: "#fafafa",
+			} as CanvasDoc);
+
+		const exportedBackground = (
+			state: CanvasControllerState,
+			options?: Parameters<typeof resolveExportOptions>[3],
+		) =>
+			resolveExportOptions(state, registries.objectMapper, registries, options)
+				.svgOptions.background;
+
+		it("is the nested document's own when it covers the page", () => {
+			expect(exportedBackground(insideWithBackground("#0b1220"))).toBe(
+				"#0b1220",
+			);
+		});
+
+		it.each([undefined, "transparent", "rgba(220, 38, 38, 0.5)"])(
+			"is left to the live svg, which paints the page, for %s",
+			(nestedBackground) => {
+				expect(
+					exportedBackground(insideWithBackground(nestedBackground)),
+				).toBeUndefined();
+			},
+		);
+
+		it("is skipped all the same for a transparent export", () => {
+			expect(
+				exportedBackground(insideWithBackground("#0b1220"), {
+					transparentBackground: true,
+				}),
+			).toBe("transparent");
+		});
+
+		it("is left to the live svg outside, which paints the document's own", () => {
+			const outside = openedOn({
+				...outerDoc(),
+				background: "#fafafa",
+			} as CanvasDoc);
+			expect(exportedBackground(outside)).toBeUndefined();
+		});
 	});
 
 	it("hands the document's meta name / description to the SVG as title / desc", () => {

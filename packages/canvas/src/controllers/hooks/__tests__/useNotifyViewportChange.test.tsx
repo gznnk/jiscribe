@@ -10,7 +10,8 @@ import { useNotifyViewportChange } from "../useNotifyViewportChange";
 
 /**
  * When the host hears about the camera: never on mount, once per pan or zoom,
- * and not for a container resize or a new viewport object holding the same camera.
+ * not for a container resize or a new viewport object holding the same camera, and
+ * never for the camera of a canvas object's document.
  */
 
 // Without this React treats every `act` below as unsupported and warns.
@@ -30,8 +31,16 @@ const initialViewport: Viewport = {
  */
 const renderHook = () => {
 	const onViewportChange = vi.fn<(camera: Camera) => void>();
-	const Probe = ({ viewport }: { viewport: Viewport }) => {
-		useNotifyViewportChange(viewport, (camera) => onViewportChange(camera));
+	const Probe = ({
+		viewport,
+		isCanvasEntered = false,
+	}: {
+		viewport: Viewport;
+		isCanvasEntered?: boolean;
+	}) => {
+		useNotifyViewportChange(viewport, isCanvasEntered, (camera) =>
+			onViewportChange(camera),
+		);
 		return null;
 	};
 	const root = createRoot(document.createElement("div"));
@@ -40,6 +49,8 @@ const renderHook = () => {
 		onViewportChange,
 		rerender: (nextViewport: Viewport) =>
 			act(() => root.render(<Probe viewport={nextViewport} />)),
+		rerenderInside: (nextViewport: Viewport) =>
+			act(() => root.render(<Probe viewport={nextViewport} isCanvasEntered />)),
 		unmount: () => act(() => root.unmount()),
 	};
 };
@@ -67,6 +78,33 @@ describe("useNotifyViewportChange", () => {
 		rerender({ ...initialViewport, width: 1024, height: 768 });
 		rerender({ ...initialViewport });
 		expect(onViewportChange).not.toHaveBeenCalled();
+		unmount();
+	});
+
+	it("reports nothing from entering a canvas object to leaving it at the same camera", () => {
+		const { onViewportChange, rerender, rerenderInside, unmount } =
+			renderHook();
+		rerender({ ...initialViewport, minX: 10 });
+		onViewportChange.mockClear();
+
+		rerenderInside({ ...initialViewport, minX: -300, minY: 40, zoom: 0.25 });
+		rerenderInside({ ...initialViewport, minX: -500, minY: 90, zoom: 0.5 });
+		rerender({ ...initialViewport, minX: 10 });
+
+		expect(onViewportChange).not.toHaveBeenCalled();
+		unmount();
+	});
+
+	it("reports the file's camera once on leaving a canvas object somewhere else", () => {
+		const { onViewportChange, rerender, rerenderInside, unmount } =
+			renderHook();
+		rerenderInside({ ...initialViewport, minX: -300, zoom: 0.25 });
+		rerender({ ...initialViewport, minX: 70, zoom: 2 });
+		rerender({ ...initialViewport, minX: 70, zoom: 2 });
+
+		expect(onViewportChange.mock.calls).toEqual([
+			[{ minX: 70, minY: 0, zoom: 2 }],
+		]);
 		unmount();
 	});
 });
