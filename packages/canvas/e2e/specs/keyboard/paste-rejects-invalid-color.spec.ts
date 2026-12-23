@@ -8,8 +8,8 @@ import { test, expect } from "../../fixtures";
  *
  * `isClipboardData` asks two independent questions of every colour: is it safe to
  * put in a CSS context (`isCssSafeValue`), and is it a colour at all (`isCssColor`
- * = `CSS.supports`). The second is browser-only, so it cannot be reached from the
- * node unit suite — this is where it is covered.
+ * = `CSS.supports`). The second is browser-only, and the node unit suite reaches it
+ * through a stand-in alone — this is where the browser's own answer is covered.
  *
  * Pasting is driven by writing to the OS clipboard directly, because that is the
  * only path `isClipboardData` guards; Ctrl+C fills the internal clipboard, which is
@@ -134,7 +134,8 @@ test.describe("keyboard: paste rejects an invalid colour", () => {
 			.toBe(before + 1);
 	});
 
-	// A highlight that cannot be saved must not get in: the file would not open again.
+	// The first two would be saved into a file that does not open again, and the last
+	// into one whose highlight draws nothing.
 	for (const highlight of ["red;}body{x:y", "auto", "notacolor"]) {
 		test(`a payload whose text is highlighted ${JSON.stringify(highlight)} adds nothing`, async ({
 			canvas,

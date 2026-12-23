@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 
 import type { RichText } from "@jiscribe/doc";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { stubCssColorSupport } from "../../../../../foundation/color/__tests__/support/stubCssColorSupport";
 import { theme } from "../../../../../foundation/theme/themeTokens";
 import {
 	EMPTIED_RUN_ATTRIBUTE_NAME,
@@ -369,9 +368,6 @@ describe("readEditableRichText", () => {
 describe("the marks of a run", () => {
 	const LINK = "https://example.com/docs";
 
-	beforeEach(stubCssColorSupport);
-	afterEach(() => vi.unstubAllGlobals());
-
 	/** The `<a>` elements a body is drawn with. */
 	const anchorsOf = (surface: HTMLElement): HTMLAnchorElement[] =>
 		Array.from(surface.querySelectorAll("a"));
@@ -506,7 +502,6 @@ describe("the marks of a run", () => {
 			{ link: "javascript:alert(1)" },
 			{ highlight: "auto" },
 			{ highlight: "red;}body{x:y" },
-			{ highlight: "notacolor" },
 		]) {
 			span.setAttribute(
 				"data-run",
@@ -516,6 +511,22 @@ describe("the marks of a run", () => {
 				{ text: "a", fontWeight: "bold" },
 			]);
 		}
+	});
+
+	// A document opened in another browser may hold a color this one does not know:
+	// an edit elsewhere in the text must not take it off.
+	it("keeps a highlight that is no color here, as the parser does", () => {
+		const surface = createSurface();
+		renderEditableRichText(surface, [
+			{ text: "a", highlight: "notacolor" },
+			{ text: "b" },
+		]);
+
+		expect(readEditableRichText(surface)).toEqual([
+			{ text: "a", highlight: "notacolor" },
+			{ text: "b" },
+		]);
+		expect(hasUnexpectedMarkup(surface)).toBe(false);
 	});
 
 	it("flags an <a> that is in no run of the editor's", () => {

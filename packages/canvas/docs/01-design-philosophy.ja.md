@@ -91,5 +91,5 @@ execute: (state: CanvasControllerState, registries: ICanvasRegistries) =>
 > という問いがあり、それに答える `isCssColor`（`CSS.supports`）がブラウザ専用だから。
 > クリップボード経路（`isValidColorValue`）からは使えるが、Node でも動く doc 経路からは
 > 使えない。したがって doc では通る色が貼り付けで断られることはあるが、逆は起きない
-> ——厳しい側が通したものは再パースでも生き残る。ブラウザ専用ということは node の
-> ユニットテストからも踏めないということで、色は貼り付けの e2e が担保する。
+> ——厳しい側が通したものは再パースでも生き残る。ブラウザ専用なので、node の
+> ユニットテストからは `CSS` の代役（`stubCssColorSupport`）越しにしか踏めない。本物の判定は貼り付けの e2e が担保する。

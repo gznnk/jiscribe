@@ -391,13 +391,10 @@ const TextEditorComponent: React.FC<TextEditorProps> = ({
 		// prediction, and every divergence is a commit that changes the text's look.
 		const edited = readEditableRichText(surface);
 		shownRichText.current = edited;
-		// Chrome answers some edits with markup of its own — a <b> reviving the
-		// typing style of a run that was deleted whole, a <div> per line of a
-		// multi-line insert. Those carry no run marker, so their characters read
-		// back unstyled, and the surface is redrawn to make it look that way too.
-		// Likewise what is typed between two runs of one link, which Chrome puts
-		// outside both and which reads back as part of it. Mid composition the
-		// redraw waits for handleCompositionEnd.
+		// Chrome answers some edits with markup that draws something other than what
+		// the surface reads back as, so it is redrawn from what was read (see
+		// hasUnexpectedMarkup). Mid composition the redraw waits for
+		// handleCompositionEnd.
 		if (!isComposing.current && hasUnexpectedMarkup(surface)) {
 			drawOnSurface(surface, edited, readEditableSelection(surface));
 		} else {

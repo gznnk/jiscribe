@@ -302,7 +302,7 @@ describe("foreignObjectToSvgText grounds", () => {
 		);
 	});
 
-	it("cuts a ground off at the box's edge, as the overlay does its hanging spaces", () => {
+	it("cuts a ground off at the box's right edge, as the overlay does its hanging spaces", () => {
 		const word = "wwwwwwwwwwww";
 		const { rects } = exportBox("text-align: left", [
 			{ text: `${word}${" ".repeat(60)}${word}`, style: HIGHLIGHT },

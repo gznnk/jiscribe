@@ -6,9 +6,8 @@ import {
 	normalizeRichText,
 	richTextToPlain,
 } from "@jiscribe/doc";
-import { afterEach, beforeEach, describe, it, vi } from "vitest";
+import { describe, it } from "vitest";
 
-import { stubCssColorSupport } from "../../../../../foundation/color/__tests__/support/stubCssColorSupport";
 import {
 	hasUnexpectedMarkup,
 	readEditableRichText,
@@ -93,9 +92,6 @@ const createSurface = (): HTMLDivElement => {
 };
 
 describe("editableTextDom fuzz", () => {
-	beforeEach(stubCssColorSupport);
-	afterEach(() => vi.unstubAllGlobals());
-
 	it(
 		"reads every drawn body back as its exact characters",
 		{ timeout: 600_000 },

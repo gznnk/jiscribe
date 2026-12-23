@@ -68,7 +68,7 @@ changes nothing on screen.
   which is outside that group, a click on a link places the caret and is kept from the page.
 - The export (`foreignObjectToSvgText`) reads the marks back off the drawn spans. SVG text has no background, so a
   ground becomes a `<rect>` per run and line under the `<text>`, as tall as the run's font and cut off at the box's
-  edge; a link becomes an SVG `<a>`. Chrome computes the tint of inline code to `color(srgb …)`, which `toSvgFill`
+  right edge; a link becomes an SVG `<a>`. Chrome computes the tint of inline code to `color(srgb …)`, which `toSvgFill`
   writes as `rgb()` and an opacity, since not every SVG viewer can be counted on to read that form.
 
 ## A move drag shifts start states instead of re-rendering

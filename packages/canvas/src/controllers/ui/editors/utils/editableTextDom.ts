@@ -1,12 +1,19 @@
 import { isObject } from "@jiscribe/basic-validators";
-import type { RichText, TextRun, TextRunStyle } from "@jiscribe/doc";
+import type {
+	RichText,
+	TextRun,
+	TextRunMarks,
+	TextRunStyle,
+} from "@jiscribe/doc";
 import {
+	findTextRunStyleProblem,
 	hasValidTextRunStyle,
 	isTextLinkUrl,
 	normalizeRichText,
 	richTextEndsWithNewline,
 	isEmptyRichText,
 	pickDefinedTextRunStyle,
+	TEXT_RUN_MARK_KEYS,
 } from "@jiscribe/doc";
 
 import type { TextRunCss } from "../../../../rendering/objects/utils/resolveTextRunCss";
@@ -14,7 +21,6 @@ import {
 	resolveTextRunCss,
 	TEXT_LINK_CSS,
 } from "../../../../rendering/objects/utils/resolveTextRunCss";
-import { omitInvalidTextRunMarks } from "../../../../states/objects/utils/validateStateUtils";
 
 /**
  * The DOM contract of the shape text editor's editable surface: how a body of
@@ -40,6 +46,13 @@ import { omitInvalidTextRunMarks } from "../../../../states/objects/utils/valida
  * link, and still in the run's typography and on its ground.
  */
 const RUN_ATTRIBUTE_NAME = "data-run";
+
+/**
+ * Carries the inline style a run's element was drawn with, as the browser wrote it
+ * out then. Chrome clones the element with it, so a `style` differing from it is one
+ * written over since (see {@link hasUnexpectedMarkup}).
+ */
+const DRAWN_STYLE_ATTRIBUTE_NAME = "data-drawn-style";
 
 /**
  * Elements that lay out as a line of their own, so the text before them ends a
@@ -76,17 +89,27 @@ const applyCss = (
 	}
 };
 
-/** One element of a run, marked with the style of the characters right inside it. */
+/** An element's inline style as the browser writes it out, empty when it has none. */
+const readInlineStyle = (element: Element): string =>
+	element.getAttribute("style") ?? "";
+
+/**
+ * One element of a run, drawn with `css` and marked with the style of the characters
+ * right inside it.
+ */
 const createRunElement = <TagName extends "span" | "a">(
 	ownerDocument: Document,
 	tagName: TagName,
 	runStyle: TextRunStyle,
+	css: Parameters<typeof applyCss>[1],
 ): HTMLElementTagNameMap[TagName] => {
 	const element = ownerDocument.createElement(tagName);
 	element.setAttribute(
 		RUN_ATTRIBUTE_NAME,
 		JSON.stringify(pickDefinedTextRunStyle(runStyle)),
 	);
+	applyCss(element, css);
+	element.setAttribute(DRAWN_STYLE_ATTRIBUTE_NAME, readInlineStyle(element));
 	return element;
 };
 
@@ -97,17 +120,20 @@ const createRunElement = <TagName extends "span" | "a">(
  */
 const createRunSpan = (ownerDocument: Document, run: TextRun): HTMLElement => {
 	const { link: _link, ...unlinkedRun } = run;
-	const span = createRunElement(ownerDocument, "span", unlinkedRun);
-	applyCss(span, resolveTextRunCss(run));
+	const span = createRunElement(
+		ownerDocument,
+		"span",
+		unlinkedRun,
+		resolveTextRunCss(run),
+	);
 	if (!isTextLinkUrl(run.link)) {
 		span.textContent = run.text;
 		return span;
 	}
-	const anchor = createRunElement(ownerDocument, "a", run);
+	const anchor = createRunElement(ownerDocument, "a", run, TEXT_LINK_CSS);
 	anchor.href = run.link;
 	// A drag started on it selects text, as anywhere else on the surface.
 	anchor.draggable = false;
-	applyCss(anchor, TEXT_LINK_CSS);
 	anchor.textContent = run.text;
 	span.append(anchor);
 	return span;
@@ -291,6 +317,22 @@ const parseRunAttribute = (runElement: Element | null): unknown => {
 };
 
 /**
+ * A run's style without the marks the parser refuses, a link that may not be opened
+ * among them. By the parser's rules and no stricter: a highlight this browser does
+ * not know as a color is still the document's, and an edit elsewhere keeps it.
+ */
+const omitRefusedMarks = (style: TextRunStyle): TextRunStyle => {
+	const keptStyle = { ...style };
+	for (const key of TEXT_RUN_MARK_KEYS) {
+		const mark = { [key]: style[key] } as TextRunMarks;
+		if (style[key] !== undefined && findTextRunStyleProblem(mark) !== null) {
+			delete keptStyle[key];
+		}
+	}
+	return keptStyle;
+};
+
+/**
  * The style a piece of the surface's text is drawn with: the fields carried by
  * the run element it sits right inside, or nothing for text outside every one. An
  * unreadable attribute (foreign markup renamed by an extension, a legacy empty
@@ -300,7 +342,7 @@ const parseRunAttribute = (runElement: Element | null): unknown => {
 const readRunStyle = (runElement: Element | null): TextRunStyle => {
 	const parsed = parseRunAttribute(runElement);
 	return isObject(parsed) && hasValidTextRunStyle(parsed)
-		? omitInvalidTextRunMarks(pickDefinedTextRunStyle(parsed))
+		? omitRefusedMarks(pickDefinedTextRunStyle(parsed))
 		: {};
 };
 
@@ -407,27 +449,34 @@ export const readEditableRichText = (surface: HTMLElement): RichText => {
 
 /**
  * Whether an element is one this module drew a run with — a run's span, or a link's
- * `<a>` right inside one — and is still styled as it was drawn.
+ * `<a>` right inside one — and is still styled as it was drawn. Asked of every run
+ * at every keystroke, so it reads attributes and nothing more.
  */
 const isIntactRunElement = (element: Element): boolean => {
-	if (!element.hasAttribute(RUN_ATTRIBUTE_NAME)) {
-		return false;
-	}
-	const isLink = element.tagName === "A";
-	const isInPlace = isLink
-		? element.parentElement?.tagName === "SPAN" &&
-			element.parentElement.hasAttribute(RUN_ATTRIBUTE_NAME)
-		: element.tagName === "SPAN";
-	if (!isInPlace) {
-		return false;
-	}
-	const drawn = element.ownerDocument.createElement("span");
-	applyCss(
-		drawn,
-		isLink ? TEXT_LINK_CSS : resolveTextRunCss(readRunStyle(element)),
+	const { tagName, parentElement } = element;
+	const isInPlace =
+		tagName === "A"
+			? parentElement?.tagName === "SPAN" &&
+				parentElement.hasAttribute(RUN_ATTRIBUTE_NAME)
+			: tagName === "SPAN";
+	return (
+		isInPlace &&
+		element.hasAttribute(RUN_ATTRIBUTE_NAME) &&
+		readInlineStyle(element) ===
+			element.getAttribute(DRAWN_STYLE_ATTRIBUTE_NAME)
 	);
-	return (element as HTMLElement).style.cssText === drawn.style.cssText;
 };
+
+/**
+ * Whether anything but the padding break sits beside a link's `<a>` in the run's own
+ * span, which this module never draws there: what is typed at either end of the link.
+ */
+const hasContentBesideLink = (surface: HTMLElement): boolean =>
+	Array.from(surface.querySelectorAll("a")).some((anchor) =>
+		[anchor.previousSibling, anchor.nextSibling].some(
+			(sibling) => sibling !== null && sibling.nodeName !== "BR",
+		),
+	);
 
 /**
  * Whether the surface draws something other than what it reads back as, so the
@@ -456,7 +505,7 @@ export const hasUnexpectedMarkup = (surface: HTMLElement): boolean =>
 	Array.from(surface.querySelectorAll("*")).some(
 		(element) => element.tagName !== "BR" && !isIntactRunElement(element),
 	) ||
-	(surface.querySelector("a") !== null &&
+	(hasContentBesideLink(surface) &&
 		readStyledPieces(surface).some((piece) => piece.isOutsideItsLink));
 
 /**

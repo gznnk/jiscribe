@@ -110,5 +110,5 @@ internals can be written cheaply on the assumption that "only valid state ever a
 > is reachable from the clipboard path (`isValidColorValue`) and not from the doc path,
 > which also runs in Node. A color the doc path lets through can therefore be refused on
 > paste; the reverse never happens, so anything accepted at the stricter boundary still
-> survives a re-parse. Being browser-only also means colors cannot be exercised from the
-> node unit suite: the paste e2e covers them.
+> survives a re-parse. Being browser-only also means the node unit suite reaches the check only
+> through a stand-in for `CSS` (`stubCssColorSupport`): the paste e2e covers the real one.

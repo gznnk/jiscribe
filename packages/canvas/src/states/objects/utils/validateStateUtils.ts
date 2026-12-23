@@ -27,7 +27,6 @@ import {
 	isAutoColor,
 	OPACITY_MAX,
 	OPACITY_MIN,
-	TEXT_RUN_MARK_KEYS,
 	validateEndpointRef,
 } from "@jiscribe/doc";
 import type {
@@ -65,10 +64,9 @@ import type { TextSlots } from "../types/TextSlots";
  * be used here and not in the schema-layer guards: everything below runs behind
  * `isClipboardData`, i.e. only where a paste happens.
  *
- * That browser dependency also means a color cannot be exercised from the node test suite —
- * calling into `isCssColor` there throws. Colors are covered by the paste e2e instead; the
- * unit tests here stay on what node can reach (ranges, enums, the `"auto"` sentinel, and
- * injection strings, which `isCssSafeValue` rejects before `CSS` is ever touched).
+ * That browser dependency also means calling into `isCssColor` from the node test suite
+ * throws, unless the test stands in for `CSS` (`stubCssColorSupport`, which knows hex and
+ * `rgb()` only). What the browser itself takes for a color is covered by the paste e2e.
  *
  * Which fields a style group holds is not restated here: each group's table is keyed by the
  * very type the doc-side one is (`Record<keyof StrokeStyleDoc, …>`, ...), so a field the
@@ -341,31 +339,6 @@ export const isValidLabelTextStyleState = (o: StateRecord): boolean =>
  */
 const isValidTextRunStyle = (style: TextRunStyle): boolean =>
 	hasValidFields(style, textRunStyleValidators);
-
-/**
- * A run's style without the marks the paste boundary would refuse: a link that may
- * not be opened, a highlight that is no color. For a run read back from somewhere
- * its style may have been written by others, where the rest of it is still wanted.
- *
- * Browser-only for a run carrying a highlight, as {@link isValidColorValue} is.
- *
- * @param style - The style to read; its typography is not checked
- * @returns `style` itself when every mark it carries is valid
- */
-export const omitInvalidTextRunMarks = (style: TextRunStyle): TextRunStyle => {
-	const invalidKeys = TEXT_RUN_MARK_KEYS.filter(
-		(key) =>
-			style[key] !== undefined && !textRunMarkValidators[key](style[key]),
-	);
-	if (invalidKeys.length === 0) {
-		return style;
-	}
-	const validStyle = { ...style };
-	for (const key of invalidKeys) {
-		delete validStyle[key];
-	}
-	return validStyle;
-};
 
 /** Validates the styling of every run one body of text is styled in; a plain string carries none. */
 const isValidRichTextStyle = (content: RichText): boolean =>

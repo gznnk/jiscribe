@@ -477,7 +477,7 @@ const createSvgText = (
 	// stretch the glyphs left over across the width the dropped spaces took.
 	textElement.setAttributeNS(XML_NS, "xml:space", "preserve");
 
-	/** The grounds of one line's runs, left to right, cut off at the box's edge as the overlay cuts them. */
+	/** The grounds of one line's runs, left to right, cut off at the box's right edge as the overlay cuts them. */
 	const createLineGrounds = (
 		line: (typeof lineBoxes)[number],
 		baselineY: number,

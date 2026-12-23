@@ -21,7 +21,6 @@ import {
 	isValidStrokeStyleState,
 	isValidTextStyleState,
 	isValidTransformState,
-	omitInvalidTextRunMarks,
 	type StateRecord,
 } from "../validateStateUtils";
 
@@ -237,7 +236,8 @@ describe("validateStateUtils", () => {
 				expect(acceptsMarks(marks)).toEqual([true, true, true]);
 			});
 
-			// Each would be saved as it is and refused by the parser on the next open.
+			// The paste is refused whole where the parser is milder with some: it drops
+			// a link that may not be opened, and cannot tell that a highlight is no color.
 			it.each([
 				{ link: "javascript:alert(1)" },
 				{ link: "/settings" },
@@ -332,30 +332,6 @@ describe("validateStateUtils", () => {
 		});
 	});
 
-	describe("omitInvalidTextRunMarks", () => {
-		beforeEach(stubCssColorSupport);
-		afterEach(() => vi.unstubAllGlobals());
-
-		it("leaves out the marks that fail, and only those", () => {
-			expect(
-				omitInvalidTextRunMarks({
-					fontWeight: "bold",
-					link: "javascript:alert(1)",
-					highlight: "auto",
-					code: true,
-				}),
-			).toEqual({ fontWeight: "bold", code: true });
-			expect(
-				omitInvalidTextRunMarks({ fontWeight: "bold", code: false } as object),
-			).toEqual({ fontWeight: "bold" });
-		});
-
-		it("returns a style whose marks all pass as it is", () => {
-			const style = { link: "https://example.com/", highlight: "#ffe08a" };
-			expect(omitInvalidTextRunMarks(style)).toBe(style);
-		});
-	});
-
 	describe("isValidRadiusStyleState", () => {
 		it("rx as a number / omitted is true", () => {
 			expect(isValidRadiusStyleState({ rx: 4 })).toBe(true);
@@ -447,8 +423,8 @@ describe("validateStateUtils", () => {
 	});
 
 	// The paste boundary holds the two opacities to the same range the doc side
-	// does; colors cannot be exercised here (isCssColor needs a browser), so these
-	// stand for the fill group's runtime coverage.
+	// does. They stand for the fill group's runtime coverage, its color needing a
+	// browser (isCssColor).
 	describe("paint opacity", () => {
 		const opacityFields: [string, (o: StateRecord) => boolean][] = [
 			["fillOpacity", isValidFillStyleState],

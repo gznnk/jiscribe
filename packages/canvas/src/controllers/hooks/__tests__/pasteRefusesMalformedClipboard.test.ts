@@ -128,7 +128,7 @@ describe("pasting from the OS clipboard through enqueueClipboardPaste", () => {
 			{ highlight: "auto" },
 			{ link: "javascript:alert(1)" },
 			{ code: false },
-		])("pastes nothing with %o, which the parser would refuse", async (run) => {
+		])("pastes nothing with %o", async (run) => {
 			stubCssColorSupport();
 			const dispatched = await pasteFromOsClipboard(
 				clipboardTextWithRun(run, place),
