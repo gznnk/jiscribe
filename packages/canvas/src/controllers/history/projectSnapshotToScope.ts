@@ -29,7 +29,7 @@ const readProjectedFrame = (
 ): NestedCanvasState =>
 	projectedFrames.get(source) ?? {
 		...(outerSource.objects[frameId] as NestedCanvasState),
-		doc: canvasToDoc(source, mapper),
+		doc: canvasToDoc(source, mapper, "nested"),
 	};
 
 /** The outer document of a scope with its frame object replaced. */

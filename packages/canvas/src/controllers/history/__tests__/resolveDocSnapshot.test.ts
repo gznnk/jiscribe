@@ -103,4 +103,69 @@ describe("DocSnapshot", () => {
 
 		expect(dropDocCache(snapshot)).toBe(snapshot);
 	});
+
+	it("converts only what changed when two successive entries were committed inside a canvas object", () => {
+		const rect = (id: string) => ({
+			id,
+			type: "rect",
+			x: 0,
+			y: 0,
+			width: 10,
+			height: 10,
+		});
+		const outerState = canvasToState(
+			{
+				version: 1,
+				root: [
+					rect("outer-1"),
+					{
+						id: "frame",
+						type: "canvas",
+						x: 0,
+						y: 0,
+						width: 100,
+						height: 100,
+						doc: { version: 1, root: [] },
+					},
+				],
+			} as unknown as CanvasDoc,
+			mapper,
+			contentResizer,
+		);
+		const nestedState = canvasToState(
+			{
+				version: 1,
+				root: [rect("inner-1"), rect("inner-2")],
+			} as unknown as CanvasDoc,
+			mapper,
+			contentResizer,
+		);
+		const scope = {
+			frameId: "frame",
+			outerSource: outerState,
+			outerTextMeasurementGeneration: 0,
+		};
+		const firstEntry = createDocSnapshotFromState(nestedState, null, scope);
+		const secondEntry = createDocSnapshotFromState(
+			{
+				...nestedState,
+				objects: {
+					...nestedState.objects,
+					"inner-1": { ...nestedState.objects["inner-1"] },
+				},
+			},
+			null,
+			scope,
+		);
+		resolveDocSnapshot(firstEntry, mapper);
+
+		const toDocSpy = vi.spyOn(mapper, "toDoc");
+		resolveDocSnapshot(secondEntry, mapper);
+
+		expect(toDocSpy.mock.calls.map(([objState]) => objState.id)).toEqual([
+			"inner-1",
+			"frame",
+		]);
+		toDocSpy.mockRestore();
+	});
 });

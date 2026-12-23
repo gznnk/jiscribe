@@ -188,6 +188,32 @@ describe("canvasToDoc: nodes kept from the previous conversion", () => {
 		expect(afterG3.children[1].x).toBe(101);
 	});
 
+	it("keeps the file's nodes across a conversion of a nested document, and the nested one's across the file's", () => {
+		const mapper = createMapper();
+		const fileState = canvasToState(nestedDoc, mapper, contentResizer);
+		const nestedState = canvasToState(
+			doc([rect("n1"), rect("n2", 20)]),
+			mapper,
+			contentResizer,
+		);
+
+		const firstFileNodes = indexNodes(canvasToDoc(fileState, mapper).root);
+		const firstNestedNodes = indexNodes(
+			canvasToDoc(nestedState, mapper, "nested").root,
+		);
+		const secondFileNodes = indexNodes(canvasToDoc(fileState, mapper).root);
+		const secondNestedNodes = indexNodes(
+			canvasToDoc(nestedState, mapper, "nested").root,
+		);
+
+		secondFileNodes.forEach((node, id) => {
+			expect(node, id).toBe(firstFileNodes.get(id));
+		});
+		secondNestedNodes.forEach((node, id) => {
+			expect(node, id).toBe(firstNestedNodes.get(id));
+		});
+	});
+
 	it("keeps no node across two mapper registries", () => {
 		const firstMapper = createMapper();
 		const secondMapper = createMapper();
