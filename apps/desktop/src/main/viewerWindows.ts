@@ -5,7 +5,7 @@
 import { BrowserWindow, session, shell, type WebPreferences } from "electron";
 import type { BrowserOpenOptions } from "jiscribe-mcp/server";
 
-const EXTERNAL_URL_PATTERN = /^https?:\/\//i;
+const EXTERNAL_URL_PATTERN = /^(?:https?:\/\/|mailto:)/i;
 
 const VIEWER_WEB_PREFERENCES: WebPreferences = {
 	contextIsolation: true,
@@ -68,9 +68,9 @@ const GRANTED_PERMISSIONS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Open a link where the system browser shows it, and nowhere in this app.
- * Only http(s) goes: a file: or custom-scheme link would start whatever
- * handles it on the machine.
+ * Open a link in the system's own app for it, the browser or for a mailto: link
+ * the mail app, and nowhere in this app. Nothing but http(s) and mailto: goes: a
+ * file: or custom-scheme link would start whatever handles it on the machine.
  */
 const openLinkOutside = (url: string): void => {
 	if (EXTERNAL_URL_PATTERN.test(url)) {

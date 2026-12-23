@@ -92,8 +92,9 @@ this file is the invariants behind it and why they hold.
   check, 403 for any request carrying `Origin`, at most 64 sessions (a
   streamless idle one gives way, and 10 minutes without a request ends one),
   navigation locked (every `will-navigate` and window open goes to the system
-  browser) and permission requests refused except the clipboard. A Bearer token
-  is not done: it changes how a client is connected.
+  browser, or the mail app for `mailto:`; any other scheme goes nowhere) and
+  permission requests refused except the clipboard. A Bearer token is not done:
+  it changes how a client is connected.
 
 ## Build
 

@@ -99,8 +99,8 @@ type HarnessAppProps = {
  * empty one, ?libraryOpen keeps it but mounts expanded with
  * the shape library alone open, and
  * ?defaultToolbar keeps it but gives the canvas its default top bar instead of
- * the page's, and ?viewOnly mounts it with the `viewOnly` prop set. The query
- * switches combine.
+ * the page's, and ?viewOnly mounts it, or the canvas of ?pageScroll, with the
+ * `viewOnly` prop set. The query switches combine.
  * Restoring a dropped jiscribe export PNG (with .jis in its iTXt) is a
  * contract scenario/image-export-roundtrip depends on, so the harness provides it too.
  */
@@ -225,7 +225,7 @@ function HarnessApp({
 		return <MultiCanvasApp />;
 	}
 	if (query.has("pageScroll")) {
-		return <PageScrollApp />;
+		return <PageScrollApp isViewOnly={isViewOnly} />;
 	}
 	// ?noStencilLibrary drops the page's library, for specs on the default one a
 	// host that declares none gets; ?emptyStencilLibrary declares one with no

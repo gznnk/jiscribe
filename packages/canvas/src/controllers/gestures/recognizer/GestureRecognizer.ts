@@ -28,6 +28,7 @@ import {
 	getGestureTarget,
 	getInputValue,
 	isGestureOptedOut,
+	isLinkTarget,
 	isNativePointerTarget,
 	readInputValue,
 } from "./targeting";
@@ -123,8 +124,8 @@ export type InternalEvent = PointerInternalEvent | WheelInternalEvent;
 
 /**
  * Held state for an in-progress gesture. Created on pointerdown and reset to null on
- * pointerup / pointercancel / longPress / pinch entry / cancelPendingGesture, so null
- * means no gesture is in progress.
+ * pointerup / pointercancel / longPress / pinch entry / cancelPress / cancelPendingGesture,
+ * so null means no gesture is in progress.
  */
 export type Pressed = {
 	/** Pointer holding the press; events of every other pointer are ignored until it lifts. */
@@ -176,6 +177,13 @@ export type Pressed = {
 	 * pointer-capture skipping and inputValue harvesting.
 	 */
 	isNativePointerTarget: boolean;
+	/**
+	 * Whether target is inside a link (isLinkTarget), fixed at pointerdown. The
+	 * browser opens a link only where the press and the release both land on it, so
+	 * such a press is not captured until it can no longer be a click: once it is a
+	 * drag, turns into a pinch, or leaves the container (captureLinkPress).
+	 */
+	isLinkTarget: boolean;
 	/**
 	 * Set once the cursor has left the edge zone during a drag. Grabbing from UI that
 	 * touches the edge starts inside the zone, so scrolling must not fire until then.
@@ -275,6 +283,10 @@ export class GestureRecognizer {
 	private wrapFrameDispatch: GestureRecognizerConfig["wrapFrameDispatch"];
 
 	private pressed: Pressed | null = null;
+
+	// Whether the latest press taken was confirmed as a drag. Outlives pressed, for
+	// what the browser sends after the release (a click, a context menu).
+	private isLatestPressDragged = false;
 
 	// Two-finger pinch state (null when not pinching). Mutually exclusive with pressed.
 	private pinch: Pinch | null = null;
@@ -568,10 +580,11 @@ export class GestureRecognizer {
 			const targetPart = target?.part;
 			const targetAction = target?.action;
 			const isNativePointer = isNativePointerTarget(e.target);
+			const isLink = isLinkTarget(e.target);
 
 			// Sliders and the like keep the browser's native drag behavior, so they are
-			// left uncaptured.
-			if (!isNativePointer) {
+			// left uncaptured; a link is captured later (see Pressed.isLinkTarget).
+			if (!isNativePointer && !isLink) {
 				this.capturePointer(e.pointerId);
 			}
 
@@ -594,7 +607,9 @@ export class GestureRecognizer {
 				edgeScrollArmed: false,
 				edgeScrollPendingViewport: null,
 				isNativePointerTarget: isNativePointer,
+				isLinkTarget: isLink,
 			};
+			this.isLatestPressDragged = false;
 
 			// Touch only: mouse users have the right button, and a held mouse press
 			// (e.g. hesitating before a drag) must not sprout a menu.
@@ -666,6 +681,8 @@ export class GestureRecognizer {
 					distanceSquared >= dragThreshold
 				) {
 					this.pressed.dragging = true;
+					this.isLatestPressDragged = true;
+					this.captureLinkPress(this.pressed);
 					this.clearLongPress();
 					this.fireGestureFromPressed(this.pressed, {
 						type: "dragStart",
@@ -815,30 +832,38 @@ export class GestureRecognizer {
 		}
 
 		if (e.type === "pointercancel") {
-			this.clearLongPress();
-			this.releasePointer(e.pointerId);
-
-			// A cancel carries no usable position — Chromium fires it with client
-			// (0,0) — so the press ends where the last move left it. Using the
-			// cancel's own coordinates teleported the dragged shape to whatever
-			// world point the screen origin mapped to.
-			this.fireGestureFromPressed(this.pressed, {
-				type: this.pressed.dragging ? "dragEnd" : "pressCancel",
-				last: this.pressed.last,
-				clientLast: this.pressed.clientLast,
-				delta: {
-					x: this.pressed.last.x - this.pressed.start.x,
-					y: this.pressed.last.y - this.pressed.start.y,
-				},
-				clientDelta: {
-					x: this.pressed.clientLast.x - this.pressed.clientStart.x,
-					y: this.pressed.clientLast.y - this.pressed.clientStart.y,
-				},
-				mods,
-				time,
-			});
-			this.pressed = null;
+			this.endCancelledPress(this.pressed, mods, time);
 		}
+	}
+
+	/**
+	 * End a press whose release will not arrive: a drag with dragEnd, one short of a
+	 * drag with pressCancel.
+	 */
+	private endCancelledPress(pressed: Pressed, mods: Mods, time: number): void {
+		this.clearLongPress();
+		this.releasePointer(pressed.pointerId);
+
+		// A cancel carries no usable position — Chromium fires it with client
+		// (0,0) — so the press ends where the last move left it. Using the
+		// cancel's own coordinates teleported the dragged shape to whatever
+		// world point the screen origin mapped to.
+		this.fireGestureFromPressed(pressed, {
+			type: pressed.dragging ? "dragEnd" : "pressCancel",
+			last: pressed.last,
+			clientLast: pressed.clientLast,
+			delta: {
+				x: pressed.last.x - pressed.start.x,
+				y: pressed.last.y - pressed.start.y,
+			},
+			clientDelta: {
+				x: pressed.clientLast.x - pressed.clientStart.x,
+				y: pressed.clientLast.y - pressed.clientStart.y,
+			},
+			mods,
+			time,
+		});
+		this.pressed = null;
 	}
 
 	/**
@@ -857,6 +882,34 @@ export class GestureRecognizer {
 			container.setPointerCapture(pointerId);
 		} catch {
 			// The pointer ended before the batch ran — nothing left to capture.
+		}
+	}
+
+	/**
+	 * Take the capture a press in a link went without at its pointerdown (see
+	 * Pressed.isLinkTarget); any other press is left as it is.
+	 */
+	private captureLinkPress(pressed: Pressed): void {
+		if (pressed.isLinkTarget) {
+			this.capturePointer(pressed.pointerId);
+		}
+	}
+
+	/**
+	 * Capture a press in a link as its pointer leaves the container, so the moves and
+	 * the release outside reach the recognizer as they do for a captured press. A press
+	 * whose pointerdown is still queued is taken at once rather than on its frame, since
+	 * the release may come before that.
+	 */
+	private captureLeavingLinkPress(pointerId: number): void {
+		const isLinkPressQueued = this.queue.some(
+			(queued) => queued.type === "pointerdown" && isLinkTarget(queued.target),
+		);
+		if (isLinkPressQueued) {
+			this.processPendingBatch();
+		}
+		if (this.pressed?.pointerId === pointerId) {
+			this.captureLinkPress(this.pressed);
 		}
 	}
 
@@ -910,10 +963,10 @@ export class GestureRecognizer {
 
 	/**
 	 * Enter pinch mode from a press plus a second touch: capture the second pointer
-	 * (the first was captured at its pointerdown) and drop the press. The caller has
-	 * already closed it — a not-yet-dragging press with pressCancel (the tap-or-drag
-	 * it was waiting to become never happens), a converting canvas pan drag with
-	 * dragEnd.
+	 * (the first was captured at its pointerdown, unless it landed in a link and is
+	 * captured here) and drop the press. The caller has already closed it — a
+	 * not-yet-dragging press with pressCancel (the tap-or-drag it was waiting to
+	 * become never happens), a converting canvas pan drag with dragEnd.
 	 */
 	private startPinch(
 		pressed: Pressed,
@@ -921,6 +974,7 @@ export class GestureRecognizer {
 		currentClientPos: Point,
 	): void {
 		this.clearLongPress();
+		this.captureLinkPress(pressed);
 		this.capturePointer(e.pointerId);
 
 		const points = new Map([
@@ -1393,8 +1447,34 @@ export class GestureRecognizer {
 	}
 
 	/**
+	 * Whether the latest press taken was confirmed as a drag, released or not; false
+	 * before the first press. Answers for the events fed so far: run
+	 * processPendingBatch first to have those still queued count.
+	 */
+	public isLatestPressDrag(): boolean {
+		return this.isLatestPressDragged;
+	}
+
+	/**
+	 * End the press in progress, if any, as the cancellation of its pointer would,
+	 * the events still queued processed first. For a native menu about to open over
+	 * it: where the menu opens on the press, the release goes to the menu.
+	 */
+	public cancelPress(): void {
+		this.processPendingBatch();
+		if (this.pressed !== null) {
+			this.endCancelledPress(
+				this.pressed,
+				this.pressed.mods,
+				performance.now(),
+			);
+		}
+	}
+
+	/**
 	 * Pointer event handlers to attach to a React element. Each only enqueues; recognition
-	 * happens in feed after the RAF.
+	 * happens in feed after the RAF. The leave is the exception: it is no gesture's
+	 * input and acts at once (captureLeavingLinkPress).
 	 */
 	public getHandlers(): PointerEventHandlers {
 		return {
@@ -1408,6 +1488,12 @@ export class GestureRecognizer {
 			onPointerMove: (e) => this.enqueue(this.toPointerEvent(e)),
 			onPointerUp: (e) => this.enqueue(this.toPointerEvent(e)),
 			onPointerCancel: (e) => this.enqueue(this.toPointerEvent(e)),
+			onPointerLeave: (e) => {
+				// A pointer merely hovering leaves too.
+				if (e.buttons !== 0) {
+					this.captureLeavingLinkPress(e.pointerId);
+				}
+			},
 		};
 	}
 

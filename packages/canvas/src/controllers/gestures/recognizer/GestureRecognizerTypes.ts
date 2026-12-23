@@ -111,6 +111,7 @@ export type PointerEventHandlers = {
 	onPointerMove: React.PointerEventHandler<HTMLElement>;
 	onPointerUp: React.PointerEventHandler<HTMLElement>;
 	onPointerCancel: React.PointerEventHandler<HTMLElement>;
+	onPointerLeave: React.PointerEventHandler<HTMLElement>;
 };
 
 /**

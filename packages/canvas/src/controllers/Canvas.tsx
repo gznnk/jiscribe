@@ -26,6 +26,7 @@ import type {
 	CanvasSidebarsState,
 } from "./CanvasTypes";
 import { isGestureOptedOut } from "./gestures/recognizer/targeting/isGestureOptedOut";
+import { isLinkTarget } from "./gestures/recognizer/targeting/isLinkTarget";
 import type { CanvasHandle } from "./handles/CanvasHandle";
 import { useCanvasHandle } from "./handles/useCanvasHandle";
 import { useBlockBrowserZoom } from "./hooks/useBlockBrowserZoom";
@@ -52,6 +53,7 @@ import { useGestureRecognizer } from "./hooks/useGestureRecognizer";
 import { useInitialViewOpen } from "./hooks/useInitialViewOpen";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useLabelBackdropStore } from "./hooks/useLabelBackdropStore";
+import { useLinkPressGuard } from "./hooks/useLinkPressGuard";
 import { useNotifySaveRequest } from "./hooks/useNotifySaveRequest";
 import { useNotifySelectionChange } from "./hooks/useNotifySelectionChange";
 import { useNotifySidebarsChange } from "./hooks/useNotifySidebarsChange";
@@ -358,7 +360,8 @@ type CanvasProps = {
 	gestureHandling?: CanvasGestureHandling;
 	/**
 	 * Forces the view-only preview (default `false`): a drag pans, the wheel,
-	 * pinch and zoom commands zoom, and nothing is edited, selected or opened.
+	 * pinch and zoom commands zoom, a click on an `http:`, `https:` or
+	 * `mailto:` link opens it, and nothing is edited or selected.
 	 * No chrome is drawn, not even the exit the preview entered from the
 	 * toolbar's toggle shows, and `togglePreview` is refused while it is set,
 	 * so only the host can end it. Live: turning it on mid-drag cancels the
@@ -503,6 +506,8 @@ const CanvasComponent = ({
 		wheelHandler,
 		resetGestureState,
 		processPendingGestures,
+		isLatestPressDrag,
+		cancelPress,
 	} = useGestureRecognizer({
 		dispatch,
 		containerRef: rootRef,
@@ -579,6 +584,8 @@ const CanvasComponent = ({
 	// Cooperative: a touch starting on a shape stays a shape drag instead of
 	// becoming a page scroll (browsers ignore touch-action on inner SVG elements).
 	useCooperativeTouchClaim(rootRef, gestureHandling);
+
+	useLinkPressGuard(rootRef, processPendingGestures, isLatestPressDrag);
 
 	const { librarySections, resolveLibraryPreset } = useResolvedStencilLibrary(
 		stencilLibrary?.sections,
@@ -684,9 +691,18 @@ const CanvasComponent = ({
 			if (isGestureOptedOut(e.target)) {
 				return;
 			}
+			// So does a link, for its "open in new tab" and "copy link", unless the
+			// event ends a drag: Windows sends it on the release of a right-button pan.
+			if (isLinkTarget(e.target)) {
+				processPendingGestures();
+				if (!isLatestPressDrag()) {
+					cancelPress();
+					return;
+				}
+			}
 			e.preventDefault();
 		},
-		[],
+		[processPendingGestures, isLatestPressDrag, cancelPress],
 	);
 
 	const {
@@ -868,6 +884,7 @@ const CanvasComponent = ({
 								textEditObjectId={textEditObjectId}
 								editingTextSlotId={editingTextSlotId}
 								isContentPointerInert={drawingPresetId !== null || isPreviewing}
+								isLinkPressable={isPreviewing && drawingPresetId === null}
 								renderedObjectIds={renderedObjectIds}
 								movePreview={movePreview}
 								showGrid={grid?.show}

@@ -31,7 +31,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   editor shows the same and keeps them through an edit, and an exported SVG
   carries each link as an `<a>`. While editing, pressing a link picks the shape
   or the label it is in and opens nothing; a link in a Markdown shape, which a
-  very short click used to open, now does the same. A paste whose text holds a
+  very short click used to open, now does the same. In preview (`viewOnly`
+  included) a click or a tap on a link opens it in a new tab, a drag from one
+  still pans, and a right-click gives the browser's own menu; in a Markdown
+  shape that goes for `http:`, `https:` and `mailto:` links, and any other (a
+  relative path, `#heading`, `tel:`) takes no press. A paste whose text holds a
   malformed mark is refused.
 - **`docOps.setInlineTextStyle(s)` set the marks, and `null` takes one off**
   (`jiscribe op … set_text_styles` and `table_set_text_style` too).
@@ -145,8 +149,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   ObjectMenu and the context menu — and the only control left is an exit at
   the top right, a faint icon that shows as a pressed toggle in a pill while
   hovered or keyboard-focused; Escape leaves too. A drag with any button pans, a mouse or pen drag coasting on after release, and the wheel,
-  pinch and zoom commands zoom; nothing is selected, edited, drawn or pasted,
-  and the shortcuts outside the view category do nothing. Leaving brings back
+  pinch and zoom commands zoom, and a click on a link opens it; nothing is
+  selected, edited, drawn or pasted, and the shortcuts outside the view category
+  do nothing. Leaving brings back
   the chrome in the form and with the panels it had. It is not persisted with
   the sidebars. A host showing the default view section gets the toggle with
   no change; one passing its own sections adds the item to offer it. A host
@@ -277,6 +282,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 - **`docOps.setInlineTextStyle(s)`, `set_text_styles` and `table_set_text_style`
   refuse a value the document could not hold**, before anything is written. An
   unsafe `fontColor` used to be written, and the file then failed to open.
+- **The desktop app (proof of concept) opens a `mailto:` link in the mail app.**
+  It used to open `http:` and `https:` links only, in the system browser; any
+  other scheme still opens nothing.
 - **A shape with its text on the whole height and no stored height is drawn
   only as tall as its text (`@jiscribe/doc`).** With
   `textVerticalBasis: "frame"` (Text box: Full height) and no `height` (Fit

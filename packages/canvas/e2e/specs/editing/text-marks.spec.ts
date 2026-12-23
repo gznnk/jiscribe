@@ -1,9 +1,9 @@
 import type { TextRun } from "@jiscribe/doc";
 import type { Page } from "@playwright/test";
 
-import { loadHarnessDoc } from "./loadHarnessDoc";
 import { expect, test } from "../../fixtures";
 import type { CanvasDriver } from "../../support/CanvasDriver";
+import { loadHarnessDoc } from "../../support/loadHarnessDoc";
 import { selectors } from "../../support/selectors";
 
 /**
