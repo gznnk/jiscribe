@@ -70,13 +70,32 @@ recording and collapsing.
 (`handleCommand`), and their `execute` restores `present` from `past` / `future` (there is no dedicated
 `UNDO` / `REDO` action).
 
+### Keys that enter and leave a `canvas` object
+
+A `canvas` object holds a document of its own that is edited in place
+([State Update Flow](./06-state-update-flow.md), "Editing Inside a Canvas Object"). Three commands get a person in
+and out:
+
+- `enterCanvas` (Enter) enters the `canvas` object that is the whole selection. The shape has no text, so
+  `start-text-edit` never takes the key at the same time.
+- `leaveCanvas` (no shortcut) leaves, whatever is selected or open inside: a text edit is committed, an armed tool
+  dropped. The toolbar's back button runs it.
+- `escapeCanvas` (Escape) leaves once nothing else claims the key. Escape therefore steps out one level at a time: the
+  text editor, the picked part, the object, then the canvas; and it closes an open category flyout or "Other shapes"
+  popover, or puts an armed tool down, first, as it does outside one.
+
+Leaving takes two commands because one keystroke may have only one command available at a time, and with an object
+selected Escape is `escapeSelection`'s while the button has to work. `enterCanvas` and `escapeCanvas` stand down
+under a modal and an open context menu too. All three are `"edit"` commands: a `"view"` one would run while a press
+is held or a drag is under way, which would go on with a target of the other document.
+
 ### Keys while a path is open
 
 While a polyline or polygon is being placed one vertex at a time (`mode.path`, see
 [Gesture System](./04-gesture-system.md)), Enter and Escape finish it (`finishPathDraw`), and Backspace,
 Delete and Ctrl/Cmd+Z take back its last vertex (`removeLastPathPoint`; taking back the only one leaves the
-tool armed). The commands that hold these keys otherwise — `escapeSelection`,
-`start-text-edit`, `delete` and `undo` — stand down for as long as the path is open, whatever is selected, and so do
+tool armed). The commands that hold these keys otherwise — `escapeSelection`, `escapeCanvas`,
+`start-text-edit`, `enterCanvas`, `delete` and `undo` — stand down for as long as the path is open, whatever is selected, and so do
 `deselectAll` and `redo`: the toolbar's undo and redo look disabled, and the host's history handle refuses undo,
 redo and revert. Which command takes a key is decided by `canExecute` alone, except for a host's `onUndo`, which is
 called without asking `canExecute`; Ctrl/Cmd+Z stays off it while a path is open through the order of

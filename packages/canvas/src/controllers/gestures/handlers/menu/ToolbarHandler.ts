@@ -26,11 +26,13 @@ import { isPerTargetInteraction } from "../utils/isPerTargetInteraction";
  * Actions (zoom, etc.) are consolidated into the command system and go through the same
  * path (handleCommand) as keyboard shortcuts and the context menu.
  *
- * Note that click and doubleClick are treated equivalently.
+ * A doubleClick runs like a click when both presses of the pair landed on the same action.
  * GestureRecognizer fires click / doubleClick exclusively (rapidly clicking the same spot
  * within DOUBLE_CLICK_THRESHOLD makes the second one doubleClick). Repeat toolbar
- * commands (zoom ±, etc.) have no double-click-specific meaning, so doubleClick is also
- * treated as a single execution. This makes "rapid clicking = execute every time" hold.
+ * commands (zoom ±, etc.) have no double-click-specific meaning, so "rapid clicking =
+ * execute every time" has to hold. A pair whose first click ran another action does
+ * nothing the second time: the button now under the pointer took the place of the one
+ * that was pressed, as undo does once the back button has left a canvas object.
  */
 export const ToolbarHandler: GestureHandler = {
 	supports(event: CanvasEvent) {
@@ -56,7 +58,10 @@ export const ToolbarHandler: GestureHandler = {
 			};
 		}
 
-		const isActivation = event.type === "click" || event.type === "doubleClick";
+		const isActivation =
+			event.type === "click" ||
+			(event.type === "doubleClick" &&
+				event.firstClickAction === event.targetAction);
 		const action = parseMenuAction(event.targetAction);
 		if (isActivation && action?.kind === "command") {
 			return handleCommand(nextState, action.commandId, registries);

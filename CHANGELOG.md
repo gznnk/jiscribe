@@ -42,11 +42,29 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   surface. A thin outline marks the frame on screen and is left out of an
   export. The frame is picked, moved, resized freely, deleted, ordered, grouped
   and connected to like a shape, and offers no rotation knob, no flip and no
-  text; double-clicking it does nothing yet, and the property panel shows its
-  position and size only. Paste, Duplicate and an Alt-drag give the copied
-  document fresh ids throughout; a pasted nested document is checked in full
-  against the canvas's shape set and the paste refused if it fails. The fonts
-  and images the nested document draws are loaded with the page's own.
+  text; the property panel shows its position and size only. Paste, Duplicate
+  and an Alt-drag give the copied document fresh ids throughout; a pasted nested
+  document is checked in full against the canvas's shape set and the paste
+  refused if it fails. The fonts and images the nested document draws are loaded
+  with the page's own.
+- **Canvas: a `canvas` object's document is edited in place.** Double-click
+  the object, or select it and press Enter, and its document becomes the one
+  being edited: nothing moves on screen, and the page around the frame dims and
+  takes no pointer. Everything works as on the page, in the nested document's
+  own coordinates, whose own size is 100% zoom. Escape leaves once nothing else
+  claims it (it closes a text edit, then drops the picked part and the
+  selection first); so do the back button at the left of undo, whatever is
+  selected, and a double-click on empty canvas outside the frame. The frame is
+  selected on leaving. Undo takes an inner edit back from either side, and a
+  file is saved whole whichever document is being edited. With nothing selected,
+  the property panel's Canvas section edits the nested document's name,
+  description, background and padding. A `canvas` cannot be pasted into another.
+  In preview nothing is entered, and entering preview leaves.
+  The commands are `enterCanvas`, `leaveCanvas` and `escapeCanvas`; a host
+  whose command list leaves `enterCanvas` out offers no way in. `ToolbarItem`
+  gains `{ type: "leaveCanvas" }`, the back button, which
+  `DEFAULT_TOOLBAR_HISTORY_SECTION` now carries: a host composing that section
+  needs no change, and outside a `canvas` object the bar looks as before.
 - **The document ops and the AI tools reach inside a `canvas` object
   (`@jiscribe/doc`, `@jiscribe/ai-tools`, `@jiscribe/doc-tools`).** An op
   naming ids works on the document holding them, in that document's

@@ -79,6 +79,7 @@ import { EXPORT_FIT_PADDING } from "./hooks/utils/resolveExportOptions";
 import { CanvasControlLayers } from "./ui/controls/CanvasControlLayers";
 import { TextEditorLayer } from "./ui/editors/TextEditorLayer";
 import { BusyIndicator } from "./ui/feedback/BusyIndicator";
+import { EnteredCanvasSurroundings } from "./ui/feedback/EnteredCanvasSurroundings";
 import { ErrorToast } from "./ui/feedback/ErrorToast";
 import { ContextMenu } from "./ui/menu/ContextMenu";
 import { ObjectMenu } from "./ui/menu/ObjectMenu";
@@ -108,6 +109,8 @@ import { ExportDialog } from "./ui/modal/ExportDialog";
 import { ShortcutHelpModal } from "./ui/modal/ShortcutHelp/ShortcutHelpModal";
 import type { StencilCategory } from "./ui/objects/StencilCategory";
 import { collectDocFontRequests } from "./utils/collectDocFontRequests";
+import { buildOuterDocumentTransform } from "./utils/enteredCanvas/buildOuterDocumentTransform";
+import { mapViewportOutOfFrameUnclamped } from "./utils/enteredCanvas/mapViewportThroughFit";
 import { resolveRenderedObjectIds } from "./utils/resolveRenderedObjectIds";
 import { isDrawingPath } from "./utils/uiState/isDrawingPath";
 import {
@@ -468,9 +471,22 @@ const CanvasComponent = ({
 		viewOnly,
 	);
 
+	// The outermost document's background is what the page is painted with. A
+	// nested document of no surface of its own shows it, as its frame does from
+	// outside (NestedCanvas).
+	const { enteredCanvas } = state;
+	const pageBackground =
+		enteredCanvas === null ? state.background : enteredCanvas.outer.background;
+	const pageSurface = useMemo(
+		() => resolveDocumentSurface(pageBackground),
+		[pageBackground],
+	);
 	const documentSurface = useMemo(
-		() => resolveDocumentSurface(state.background),
-		[state.background],
+		() =>
+			enteredCanvas === null
+				? pageSurface
+				: resolveDocumentSurface(state.background, pageSurface),
+		[enteredCanvas, state.background, pageSurface],
 	);
 
 	// The nested canvases' documents, mapped and measured with this canvas's
@@ -501,6 +517,7 @@ const CanvasComponent = ({
 	// a lookup (see useDocImages).
 	const { lookupResolvedImage, resolveImageBlob } = useDocImages(
 		state.objects,
+		enteredCanvas?.outer.objects ?? null,
 		resolveImage,
 		nestedCanvasContentReader,
 	);
@@ -623,7 +640,7 @@ const CanvasComponent = ({
 	// it outranks whatever the document would have asked for.
 	useInitialViewOpen({
 		view: initialConfig?.viewport === undefined ? state.view : undefined,
-		enteredCanvas: state.enteredCanvas,
+		enteredCanvas,
 		containerRef: canvasRef,
 		viewportSize: state.viewport,
 		objects: state.objects,
@@ -779,6 +796,20 @@ const CanvasComponent = ({
 	const drawnViewport = useDevicePixelSnappedViewport(state.viewport);
 	const { minX, minY, zoom } = drawnViewport;
 
+	// The outer document's own space while inside a canvas object: the part of it
+	// on screen, and how it is drawn around the document being edited.
+	const enteredFit = enteredCanvas?.fit;
+	const outerSpace = useMemo(
+		() =>
+			enteredFit === undefined
+				? undefined
+				: {
+						viewport: mapViewportOutOfFrameUnclamped(drawnViewport, enteredFit),
+						transform: buildOuterDocumentTransform(enteredFit),
+					},
+		[drawnViewport, enteredFit],
+	);
+
 	const toolbarSections = toolbar?.sections ?? DEFAULT_TOOLBAR_SECTIONS;
 	const hasPreviewToggleInBar = useMemo(
 		() => isPreviewToggleInBar(toolbarSections, registries.command),
@@ -820,6 +851,7 @@ const CanvasComponent = ({
 					isStencilLibraryPanelShown={isStencilLibraryPanelShown(state)}
 					isPropertyPanelShown={isPropertyPanelShown(state)}
 					isChromeExpanded={isChromeExpanded}
+					isCanvasEntered={enteredCanvas !== null}
 				/>
 			</ToolbarCommandStateContext>
 		) : null;
@@ -887,7 +919,20 @@ const CanvasComponent = ({
 								movePreview={movePreview}
 								showGrid={grid?.show}
 								gridSize={grid?.size}
-								background={state.background}
+								gridSpace={outerSpace}
+								underlay={
+									enteredCanvas !== null &&
+									outerSpace !== undefined && (
+										<EnteredCanvasSurroundings
+											enteredCanvas={enteredCanvas}
+											outerViewport={outerSpace.viewport}
+											outerTransform={outerSpace.transform}
+											outerSurface={pageSurface}
+											background={state.background}
+										/>
+									)
+								}
+								background={pageBackground}
 								surfaceColor={theme.tokens.canvasBg}
 							>
 								{!isPreviewing && (

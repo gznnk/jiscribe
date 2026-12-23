@@ -16,7 +16,7 @@
 
 主な構成:
 
-- `layers/` … 描画の重なり順ごとの層
+- `layers/` … 描画の重なり順ごとの層（`background/`・`content/` と、`canvas` 図形の中にいる間だけ描く `outerDocument/`）
 - `objects/` … 形状別コンポーネントと、それを支える部品（例: `primitives/`、`connector/`、`base/TextOverlay`）
 - `defs/` … キャンバス全体の SVG `<defs>`。canvas 自身は何も持たず、図形型が登録する `svgDefs`（フィルター・グラデーション等）を並べる
 
@@ -37,7 +37,7 @@ foreignObject に `display="none"` を付ける。テキストオーバーレイ
   されないようにするため。
 - エクスポートは生きた DOM を複製して文字を読み戻すので、エクスポートの描画範囲と同じ `flushSync`
   の中でストアをスナップショット状態にし（`useSnapshotRenderScope`）、その間はズームに関係なく
-  すべての文字を描く。
+  書き出す文字をすべて描く。
 - 中身が `fontSize` より大きく描かれるボックスは `TextOverlayFrame` に `maxFontSize` を渡す。
   `TextOverlay` はラン中の最大サイズ、Markdown プラグインは最大の見出しを渡す。
 - 隠れていてもテキストオブジェクトは拾える。計算したヒット帯で拾い、オーバーレイでは拾わない
@@ -77,6 +77,27 @@ foreignObject に `display="none"` を付ける。テキストオーバーレイ
   そのフレームで変わらなかったオブジェクトのラッパーと境界を丸ごと飛ばす。
 - 前提は `moveByDelta` が描画の純粋な平行移動であること（`MoveByDeltaFunction` 参照）。ドロップは
   最終位置を持つ state と同じ state でプレビューを消すので、確定するフレームは state だけから描かれる。
+
+## 編集中の `canvas` 図形のまわり
+
+`canvas` 図形の中にいる間、state のオブジェクトは入れ子の文書のもので
+（[状態更新フロー](./06-state-update-flow.ja.md) の「canvas 図形の中の編集」）、そのまわりは `enteredCanvas` から
+描く。SVG には奥から、グリッド・外側の文書・枠の領域・編集中のオブジェクトとコントロール層の順に並ぶ
+（最後のものは外にいるときと同じ）。
+
+- **外側の文書**（`OuterDocument`）は、自分の座標系で `OUTER_DOCUMENT_OPACITY` の不透明度で描き、ポインターを
+  受けない。入った枠は除くが、枠に付いたコネクターは描く。ラベルには外側の文書自身の面の色と背後の枠を渡すので、
+  auto のラベルは色を保ったまま薄くなるだけになる。文字は、見えている大きさで描くかどうかを決める
+  （`useScaledZoomStore`）。書き出しは外側の文書を除くので、書き出し中も変えない。
+  編集中のオブジェクトと同じくビューポートで間引き、パンで再描画するのは図形が視界に出入りしたときだけ。
+- **領域**（`EnteredCanvasRegion`）は枠の矩形を薄くせずに描いたもので、入れ子の文書に `background` があれば
+  その色と、外から見た枠と同じ輪郭からなる。入れ子のオブジェクトはその上に、切り抜かずに描く。
+- **ページは外側の文書の見た目を保つ。**SVG の背景は外側の `background` で、グリッド線の色もそこから導く。
+  グリッドは外側の文書の座標系で引く（`CanvasView` の `gridSpace`）ので、線の位置は変わらない。
+
+外側のオブジェクトを舐める処理は `EnteredCanvasSurroundings`（`controllers/ui/feedback/`）が受け持つ。中にいる間だけ
+マウントし、`CanvasView` に `underlay` として渡す。描くものにはすべて `data-canvas-export="exclude"` を付ける。
+中にいる間は両方の文書の画像を読み込んだままにする（`useDocImages`）ので、外へ出てもホストに頼み直さない。
 
 ## 色は「presentation 属性」か「CSS」かを使い分ける
 
@@ -137,7 +158,8 @@ foreignObject に `display="none"` を付ける。テキストオーバーレイ
 未指定を文書の面の色へ解決する（背後の線を抜くため）。これは文書の `background` が不透明ならその色、
 そうでなければ透けて見える下の色になる。ページ自身の文書ならテーマのキャンバス色 `theme.canvasBg` で、
 こちらは CSS 変数のままなのでテーマに追従する。入れ子のキャンバスが持つ文書なら、その枠の周りの面の色。
-`<Canvas>` が `state.background` からこれを求め（`rendering/objects/utils/resolveDocumentSurface.ts`）、
+`<Canvas>` が編集中の文書についてこれを求め（`rendering/objects/utils/resolveDocumentSurface.ts`。`canvas` 図形の
+中にいる間は、外側の文書の面の色の上で求める）、
 `DocumentSurfaceContext`（`rendering/objects/DocumentSurfaceContext.ts`）で配る。読むのは両方のラベルと
 ラベル背景のスウォッチで、画像エクスポートはラベルの computed style を
 焼き込むのでこれにも揃う。

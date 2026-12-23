@@ -277,6 +277,36 @@ describe("GestureRecognizer click / doubleClick", () => {
 		expect(events[3].targetKind).toBe("control");
 	});
 
+	it("a doubleClick carries the action its first click landed on, and no other gesture does", () => {
+		const { dispatch, events } = setup();
+		const press = (action: string | undefined, time: number): void => {
+			mockUtil.gestureTarget = { id: "toolbar", kind: "menu", action };
+			dispatch(makeEvent("pointerdown", 0, 0, time));
+			dispatch(makeEvent("pointerup", 0, 0, time));
+			flushRaf();
+		};
+
+		// The first press removes its own button and another takes its place.
+		press("command:leaveCanvas", 1000);
+		press("command:undo", 1100);
+		press("command:undo", 1200);
+		// Long past the one before, so it pairs with nothing.
+		press("command:redo", 9000);
+
+		expect(
+			events.map((e) => [e.type, e.targetAction, e.firstClickAction]),
+		).toEqual([
+			["pressed", "command:leaveCanvas", undefined],
+			["click", "command:leaveCanvas", undefined],
+			["pressed", "command:undo", undefined],
+			["doubleClick", "command:undo", "command:leaveCanvas"],
+			["pressed", "command:undo", undefined],
+			["click", "command:undo", undefined],
+			["pressed", "command:redo", undefined],
+			["click", "command:redo", undefined],
+		]);
+	});
+
 	it("still counts as a click even with a tiny move below DRAG_THRESHOLD in between", () => {
 		const { dispatch, types } = setup();
 

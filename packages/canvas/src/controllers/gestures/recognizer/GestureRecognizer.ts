@@ -781,6 +781,7 @@ export class GestureRecognizer {
 			this.releasePointer(e.pointerId);
 
 			let eventType: "dragEnd" | "doubleClick" | "click";
+			let firstClickAction: string | undefined;
 			if (this.pressed.dragging) {
 				eventType = "dragEnd";
 			} else {
@@ -789,10 +790,14 @@ export class GestureRecognizer {
 					clientPos: this.pressed.clientStart,
 					button: this.pressed.button,
 					pointerType: this.pressed.pointerType,
+					targetAction: this.pressed.targetAction,
 				};
 				const doubleClick = isDoubleClick(this.lastClick, currentClick);
 
 				eventType = doubleClick ? "doubleClick" : "click";
+				firstClickAction = doubleClick
+					? this.lastClick?.targetAction
+					: undefined;
 
 				// Clearing on a doubleClick stops a third rapid click from pairing again.
 				this.lastClick = doubleClick ? null : currentClick;
@@ -806,6 +811,7 @@ export class GestureRecognizer {
 				clientDelta,
 				mods,
 				time,
+				firstClickAction,
 			});
 			if (eventType === "dragEnd") {
 				this.startFlingIfNeeded(this.pressed, time);
@@ -1226,6 +1232,7 @@ export class GestureRecognizer {
 			mods: Mods;
 			time: number;
 			scrollDelta?: ScrollDelta;
+			firstClickAction?: string;
 		},
 	): void {
 		this.gestureCallback({
@@ -1261,6 +1268,7 @@ export class GestureRecognizer {
 			inputValue: pressed.isNativePointerTarget
 				? readInputValue(pressed.target)
 				: undefined,
+			firstClickAction: current.firstClickAction,
 		});
 	}
 

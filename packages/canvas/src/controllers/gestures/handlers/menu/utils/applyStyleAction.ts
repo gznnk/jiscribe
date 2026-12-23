@@ -46,10 +46,10 @@ export const applyStyleAction = (
 	registries: ICanvasRegistries,
 ): CanvasControllerState | null => {
 	if (action?.kind === "set") {
-		// doubleClick activates like click (the ToolbarHandler pattern): the
-		// recognizer pairs any two rapid same-position clicks without comparing
-		// targets, so the second of two quick presses arrives as doubleClick even
-		// when the button's data-action changed in between, and must still fire.
+		// doubleClick activates like click: the recognizer pairs any two rapid
+		// same-position clicks without comparing targets, so the second of two quick
+		// presses arrives as doubleClick even when the button's data-action changed in
+		// between, and must still fire.
 		// Each pointerup emits exactly one of the two.
 		if (event.type !== "click" && event.type !== "doubleClick") {
 			return state;

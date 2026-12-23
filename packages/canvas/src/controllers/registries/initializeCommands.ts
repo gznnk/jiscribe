@@ -46,6 +46,9 @@ import { ToggleTextVerticalBasisCommand } from "../commands/shape/ToggleTextVert
 import { CommitTextEditCommand } from "../commands/text/CommitTextEditCommand";
 import { StartTextEditCommand } from "../commands/text/StartTextEditCommand";
 import { toggleTextFormatCommands } from "../commands/text/ToggleTextFormatCommands";
+import { EnterCanvasCommand } from "../commands/view/EnterCanvasCommand";
+import { EscapeCanvasCommand } from "../commands/view/EscapeCanvasCommand";
+import { LeaveCanvasCommand } from "../commands/view/LeaveCanvasCommand";
 import { ResetZoomCommand } from "../commands/view/ResetZoomCommand";
 import { ShortcutHelpCommand } from "../commands/view/ShortcutHelpCommand";
 import { TogglePreviewCommand } from "../commands/view/TogglePreviewCommand";
@@ -120,6 +123,10 @@ export const ALL_COMMANDS: Command[] = [
 	CommitTextEditCommand,
 	// Text format commands: bold / italic / underline / strikethrough
 	...toggleTextFormatCommands,
+	// Entering and leaving a canvas object
+	EnterCanvasCommand,
+	LeaveCanvasCommand,
+	EscapeCanvasCommand,
 	// View commands
 	ZoomInCommand,
 	ZoomOutCommand,

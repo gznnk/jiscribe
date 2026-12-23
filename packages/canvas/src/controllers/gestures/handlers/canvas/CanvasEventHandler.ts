@@ -1,5 +1,5 @@
 ﻿import { PRECISION } from "@jiscribe/doc";
-import { roundToDecimal } from "@jiscribe/geometry";
+import { isPointInBoundingBox, roundToDecimal } from "@jiscribe/geometry";
 
 import { calcPannedViewport } from "./utils/calcPannedViewport";
 import { collectIdsInArea } from "./utils/collectIdsInArea";
@@ -7,12 +7,14 @@ import { handlePanOnlyGesture } from "./utils/handlePanOnlyGesture";
 import { handlePathDrawGesture } from "./utils/handlePathDrawGesture";
 import { lockAndSnapDrawPoint } from "./utils/lockAndSnapDrawPoint";
 import { selectContextMenuTarget } from "./utils/selectContextMenuTarget";
+import { requestLeaveCanvas } from "../../../commands/view/utils/requestLeaveCanvas";
 import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
 import { getSelectedConnectorId } from "../../../selection/readers/getSelectedConnectorId";
 import { commitTextEditIfNeeded } from "../../../textEdit/commitTextEditIfNeeded";
 import { readZoomRange } from "../../../utils/camera/readZoomRange";
 import { clampZoom, roundZoom } from "../../../utils/camera/zoom";
 import { commitEdit } from "../../../utils/commitEdit";
+import { calcEnteredCanvasRegion } from "../../../utils/enteredCanvas/calcEnteredCanvasRegion";
 import {
 	closeStencilPopups,
 	isAnyStencilPopupOpen,
@@ -40,7 +42,8 @@ import { writeDragFeedback } from "../utils/writeDragFeedback";
  * preview a drag with any button pans and nothing else is done, and so does a
  * primary-button press while Space is held (handlePanOnlyGesture). Placing a
  * polyline's or polygon's vertices one click at a time, hovers included, is
- * handlePathDrawGesture's.
+ * handlePathDrawGesture's. Inside a canvas object, a double-click on empty canvas
+ * outside its frame leaves it.
  */
 export const CanvasEventHandler: GestureHandler = {
 	supports(event): boolean {
@@ -468,6 +471,19 @@ export const CanvasEventHandler: GestureHandler = {
 			if (event.type === "dragEnd" && nextState.drag?.kind === "marquee") {
 				return nextState;
 			}
+		}
+
+		// Double-click on empty canvas outside the frame of the canvas object being
+		// edited: leaves it.
+		if (
+			event.type === "doubleClick" &&
+			nextState.enteredCanvas !== null &&
+			!isPointInBoundingBox(
+				event.last,
+				calcEnteredCanvasRegion(nextState.enteredCanvas),
+			)
+		) {
+			return requestLeaveCanvas(nextState, registries);
 		}
 
 		// Clear selection and close menus on a left press — on touch, only once the

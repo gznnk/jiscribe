@@ -41,6 +41,10 @@ import { DEFAULT_STENCIL_BAR_PRESET_IDS } from "../StencilBar/stencilBarPresets"
  *   (`toolbar.show === false`) or whose own sections lack this item offers no
  *   way in from the UI, and holds the canvas in preview through the `viewOnly`
  *   prop instead.
+ * - `leaveCanvas`: the way back out of a `canvas` object (the `leaveCanvas`
+ *   command). Engine-owned because it is on the bar only while the person is
+ *   editing inside one. Dropped then too when the host switched the command
+ *   off via `CanvasConfig.commands`.
  * - `divider`: a hairline. Dividers left stranded or doubled by the drops
  *   above, or by neighbouring sections, are cleaned away (see
  *   `resolveToolbarSections`).
@@ -67,6 +71,7 @@ export type ToolbarItem =
 	| { type: "propertyPanelToggle" }
 	| { type: "sidebarsToggle" }
 	| { type: "previewToggle" }
+	| { type: "leaveCanvas" }
 	| { type: "divider" }
 	| { type: "slot"; id: string; node: React.ReactNode };
 
@@ -145,14 +150,17 @@ export const DEFAULT_TOOLBAR_TOOLS_SECTION: ToolbarSection = {
 /**
  * Undo / redo, kept on the start side as document-changing operations but in a
  * section of their own so a host replacing the shape tools does not have to
- * restate them. The leading divider marks the boundary with whatever tools
- * precede it, and goes when nothing does or when that already ends in one (see
- * `resolveToolbarSections`); the whole section disappears when the host
- * switched both commands off.
+ * restate them. Inside a `canvas` object the way back out of it stands before
+ * them, so the bar opens with it. The leading divider marks the boundary with
+ * whatever tools precede it, and goes when nothing does or when that already
+ * ends in one (see `resolveToolbarSections`); the whole section disappears when
+ * the host switched every command it draws off.
  */
 export const DEFAULT_TOOLBAR_HISTORY_SECTION: ToolbarSection = {
 	id: "history",
 	items: [
+		{ type: "divider" },
+		{ type: "leaveCanvas" },
 		{ type: "divider" },
 		{ type: "command", commandId: "undo", icon: UndoIcon },
 		{ type: "command", commandId: "redo", icon: RedoIcon },

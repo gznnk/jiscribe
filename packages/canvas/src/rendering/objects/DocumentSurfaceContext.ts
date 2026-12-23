@@ -8,8 +8,8 @@ import { theme } from "../../foundation/theme/themeTokens";
  * the lines behind it out with (resolveLabelFill), under the fills of the
  * frames it lies on (LabelBackdropLayers).
  *
- * `<Canvas>` provides it from the document's `background`
- * (resolveDocumentSurface). The default is the theme's canvas color, which is
+ * `<Canvas>` provides that of the document being edited, NestedCanvas and
+ * OuterDocument that of the document they draw (resolveDocumentSurface). The default is the theme's canvas color, which is
  * the right reading for a tree with no Provider (tests, isolated components).
  */
 export const DocumentSurfaceContext = createContext<string>(theme.canvasBg);

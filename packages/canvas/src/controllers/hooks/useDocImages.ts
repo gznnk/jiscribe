@@ -64,12 +64,14 @@ type DocImages = {
  * say so by changing the `src`, not the function.
  *
  * @param objects - The state's object map, re-read on every change so an image added or removed after mount is picked up
+ * @param outerObjects - The outer document's objects while the person is inside a canvas object, whose images are drawn around it and wanted again on leaving; null outside one
  * @param resolveImage - The host's resolver, or undefined to resolve nothing at all — every image then stays `loading`, i.e. draws its placeholder
  * @param readNestedCanvasContent - The canvas's reader of nested documents, through which the images a nested canvas draws are listed too; a new one lists the sources again, so pass one whose identity holds (`<Canvas>` keeps its own for its lifetime)
  * @returns `lookupResolvedImage`, the lookup to publish through `ResolvedImagesContext`, and `resolveImageBlob`, the same lookup reduced to the bytes an export carries; both change identity on every resolution, and only then
  */
 export const useDocImages = (
 	objects: Record<string, ObjectState>,
+	outerObjects: Record<string, ObjectState> | null,
 	resolveImage: ResolveImage | undefined,
 	readNestedCanvasContent: NestedCanvasContentReader,
 ): DocImages => {
@@ -85,6 +87,7 @@ export const useDocImages = (
 	// src skips the O(all objects) scan.
 	const lastScanRef = useRef<{
 		objects: Record<string, ObjectState>;
+		outerObjects: Record<string, ObjectState> | null;
 		hasResolver: boolean;
 	} | null>(null);
 
@@ -106,18 +109,22 @@ export const useDocImages = (
 	const hasResolver = resolveImage !== undefined;
 	useEffect(() => {
 		const lastScan = lastScanRef.current;
-		lastScanRef.current = { objects, hasResolver };
+		lastScanRef.current = { objects, outerObjects, hasResolver };
 		if (
 			lastScan !== null &&
 			lastScan.hasResolver === hasResolver &&
+			lastScan.outerObjects === outerObjects &&
 			holdsSameImageSources(objects, lastScan.objects)
 		) {
 			return;
 		}
 
 		const resolvedBySrc = resolvedBySrcRef.current;
-		const sources = collectStateImageSources(objects, readNestedCanvasContent);
-		const wantedSources = new Set(sources);
+		const wantedSources = new Set(
+			[objects, outerObjects ?? {}].flatMap((drawnObjects) =>
+				collectStateImageSources(drawnObjects, readNestedCanvasContent),
+			),
+		);
 
 		// A src the document no longer draws takes its blob URL with it; nothing
 		// can reach the bytes again without asking for them afresh.
@@ -134,7 +141,7 @@ export const useDocImages = (
 		if (resolveImageNow === undefined) {
 			return;
 		}
-		for (const src of sources) {
+		for (const src of wantedSources) {
 			if (resolvedBySrc.has(src)) {
 				continue;
 			}
@@ -175,7 +182,13 @@ export const useDocImages = (
 		// A resolver arriving after the document (a host that learns the file's
 		// directory late) has to start the fetches the earlier run skipped; a
 		// change of function alone does not, hence the boolean rather than the function.
-	}, [objects, hasResolver, resolveImageRef, readNestedCanvasContent]);
+	}, [
+		objects,
+		outerObjects,
+		hasResolver,
+		resolveImageRef,
+		readNestedCanvasContent,
+	]);
 
 	const lookupResolvedImage = useMemo<ResolvedImageLookup>(
 		() => (src: string) =>

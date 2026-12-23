@@ -26,6 +26,7 @@ const createContext = (commandsConfig?: string[]): ToolbarResolutionContext => {
 	return {
 		stencil: registries.stencil,
 		command: registries.command,
+		isCanvasEntered: false,
 	};
 };
 
@@ -59,6 +60,29 @@ describe("resolveToolbarSections", () => {
 		]);
 	});
 
+	it("opens the default bar with the way out while inside a canvas object, and changes nothing else", () => {
+		const outside = resolveToolbarSections(
+			DEFAULT_TOOLBAR_SECTIONS,
+			createContext(),
+		);
+		const inside = resolveToolbarSections(DEFAULT_TOOLBAR_SECTIONS, {
+			...createContext(),
+			isCanvasEntered: true,
+		});
+		expect(itemTypes(inside)).toEqual([
+			["leaveCanvas", "divider", "command", "command"],
+			...itemTypes(outside).slice(1),
+		]);
+	});
+
+	it("draws no way out of a canvas object once leaveCanvas is switched off", () => {
+		const resolved = resolveToolbarSections([DEFAULT_TOOLBAR_HISTORY_SECTION], {
+			...createContext(["undo", "redo"]),
+			isCanvasEntered: true,
+		});
+		expect(itemTypes(resolved)).toEqual([["command", "command"]]);
+	});
+
 	/** The bar the default used to be, which a host can still compose. */
 	const FORMER_DEFAULT_SECTIONS: ToolbarSection[] = [
 		DEFAULT_TOOLBAR_TOOLS_SECTION,
@@ -90,10 +114,25 @@ describe("resolveToolbarSections", () => {
 		]);
 	});
 
+	it("stands the way out between the tools and undo while inside a canvas object", () => {
+		const [, history] = resolveToolbarSections(FORMER_DEFAULT_SECTIONS, {
+			...createContext(),
+			isCanvasEntered: true,
+		});
+		expect(history.items.map((item) => item.type)).toEqual([
+			"divider",
+			"leaveCanvas",
+			"divider",
+			"command",
+			"command",
+		]);
+	});
+
 	/**
-	 * The section is nothing but the two commands and the divider that joins them
-	 * to the tools, so switching both off has to take the divider with them rather
-	 * than leave a hairline floating between the tools and the free space.
+	 * Outside a `canvas` object the section draws nothing but the two commands and
+	 * the divider that joins them to the tools, so switching both off has to take
+	 * the divider with them rather than leave a hairline floating between the tools
+	 * and the free space.
 	 */
 	it("drops the whole history section when undo and redo are switched off", () => {
 		const resolved = resolveToolbarSections(

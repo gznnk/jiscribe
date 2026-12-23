@@ -75,6 +75,7 @@ import { isTidyUpSectionShown } from "./utils/isTidyUpSectionShown";
 import { resolvePropertyPanelSectionLabel } from "./utils/resolvePropertyPanelSectionLabel";
 import { useCanvasLocale } from "../../../../foundation/i18n/CanvasLocaleContext";
 import { useCanvasMessages } from "../../../../foundation/i18n/CanvasMessagesContext";
+import { resolveDocumentSurface } from "../../../../rendering/objects/utils/resolveDocumentSurface";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import {
 	commandAction,
@@ -212,7 +213,9 @@ const PropertyPanelAccordion: React.FC<PropertyPanelAccordionProps> = ({
 /**
  * The properties sidebar: the settings of the current selection, on the opposite
  * edge from the shape library. With nothing selected it holds the Canvas section
- * instead — the document's own settings, which is the panel's empty state. The
+ * instead — the settings of the document being edited, which is the panel's empty
+ * state; inside a `canvas` object that is the nested one, whose view has no opening
+ * framing and no scroll wall to set. The
  * per-type sections are followed by the Arrange section whenever the selection
  * can be reordered or grouped, and by the Meta section whenever it names a single
  * object — both of which belong to the selection rather than to any of its types.
@@ -254,6 +257,7 @@ const PropertyPanelComponent: React.FC<PropertyPanelProps> = ({
 	const showsGroupingItem = isGroupingItemShown(canvasState, objectPartKind);
 	const showsMetaSection =
 		!showsCanvasSection && isMetaSectionShown(canvasState, objectPartKind);
+	const { enteredCanvas } = canvasState;
 	// State rather than a ref, so the fields re-render once the host element exists.
 	const [overlayHost, setOverlayHost] = useState<HTMLElement | null>(null);
 
@@ -301,14 +305,24 @@ const PropertyPanelComponent: React.FC<PropertyPanelProps> = ({
 								/>
 								<BackgroundItem
 									background={canvasState.background}
+									surfaceBelow={
+										enteredCanvas === null
+											? undefined
+											: resolveDocumentSurface(enteredCanvas.outer.background)
+									}
 									onDocumentUpdate={onDocumentUpdate}
 								/>
 								<ViewPaddingItem
 									view={canvasState.view}
 									onDocumentUpdate={onDocumentUpdate}
 								/>
-								<ViewOpenItem view={canvasState.view} />
-								<ViewScrollItem view={canvasState.view} />
+								{/* A nested document's view declares a padding alone. */}
+								{enteredCanvas === null && (
+									<>
+										<ViewOpenItem view={canvasState.view} />
+										<ViewScrollItem view={canvasState.view} />
+									</>
+								)}
 							</PropertyPanelAccordion>
 						)}
 						{!showsCanvasSection &&

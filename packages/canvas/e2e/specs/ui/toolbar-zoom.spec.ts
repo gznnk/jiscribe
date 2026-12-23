@@ -6,8 +6,9 @@ import { selectors } from "../../support/selectors";
  * part=command:*, with kind / id coming from the bar element around them).
  *
  * Two quick presses on the same button make the second one a doubleClick because of the
- * recognizer's exclusivity rule, but ToolbarHandler treats click and doubleClick alike,
- * so "N presses = N executions" holds (docs/04-gesture-system.md, "Repeat buttons").
+ * recognizer's exclusivity rule, but ToolbarHandler runs that one like a click, so
+ * "N presses = N executions" holds (docs/04-gesture-system.md, "Repeat buttons run on
+ * doubleClick too").
  * This detects a regression of that.
  */
 

@@ -11,12 +11,16 @@ import {
 } from "../utils/arrangeToolbarPills";
 import { resolveToolbarSections } from "../utils/resolveToolbarSections";
 
-const arrange = (sections: ToolbarSection[]): ToolbarPills => {
+const arrange = (
+	sections: ToolbarSection[],
+	isCanvasEntered = false,
+): ToolbarPills => {
 	const registries = createCanvasRegistries();
 	return arrangeToolbarPills(
 		resolveToolbarSections(sections, {
 			stencil: registries.stencil,
 			command: registries.command,
+			isCanvasEntered,
 		}),
 	);
 };
@@ -70,6 +74,16 @@ describe("arrangeToolbarPills", () => {
 				"sidebarsToggle",
 			],
 		});
+	});
+
+	it("opens the start pill with the way out while inside a canvas object", () => {
+		const pills = arrange(DEFAULT_TOOLBAR_SECTIONS, true);
+		expect(pillItemNames(pills).start).toEqual([
+			"leaveCanvas",
+			"divider",
+			"undo",
+			"redo",
+		]);
 	});
 
 	/** A slot section closing with a divider, among others bringing their own. */

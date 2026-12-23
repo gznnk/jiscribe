@@ -36,7 +36,9 @@ symbol you touch outranks this file where they differ.
 - **Each release emits exactly one of click / doubleClick / dragEnd, and a double
   click is decided by time and position alone, never by target.** Handlers rely on
   this. If a control must fire on every tap, make its handler treat click and
-  doubleClick alike; do not change the recognizer.
+  doubleClick alike; do not change the recognizer. Where another button can take the
+  place of the pressed one between the two, compare `firstClickAction`, which a
+  doubleClick carries, with `targetAction`.
 - **A drag is computed from the snapshot taken at its start, every frame.** Never
   accumulate from the previous frame's result. Work that depends on the whole
   document belongs at the start of the drag, not in the per-frame path, and a frame

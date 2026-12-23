@@ -213,6 +213,25 @@ SnapGuides と AxisLockGuide はドラッグのフィードバックを描き、
 ドラッグは inert のままで、自分のフィードバックを書かないためである。どちらも `pathPreview` を読むのは `mode.path` が
 あるときだけである。hover が変えるのは `pathPreview` だけなので、図形の memo は hover の間も保たれる。
 
+### `canvas` 図形に出入りするダブルクリック
+
+`canvas` 図形は自分の文書を持ち、図形をダブルクリックするとその場で編集できる。頼むのは
+2 つのハンドラ（`pendingScopeChange`）、実行するのは reducer で、出入りが state に何をするかは
+[状態更新フロー](./06-state-update-flow.ja.md) の「canvas 図形の中の編集」にある。
+
+- `ObjectEventHandler` は、図形のダブルクリックで中に入る。直前のクリックが何を選んだかは問わない
+  （グループの中の canvas は、クリックがグループを選んでいても入る。テキスト編集がそこで開くのと同じ）。
+  修飾キーも見ない。`enterCanvas` コマンドが登録されているときだけ入るので、ホストがこのコマンドを
+  外すと入る手段は無くなる。
+- `CanvasEventHandler` は、枠の領域（`calcEnteredCanvasRegion`）の外の空白のダブルクリックで外に出る。
+  領域の中（縁を含む）と、シングルクリックでは出ない。プレビュー・Space パン・開いている path が先に
+  イベントを取る。範囲から図形を描くツールを構えていれば組の 1 回目のクリックが解除するので、
+  ダブルクリックで外に出る。
+
+枠のまわりに薄く描く図形はポインターを受けないので、その上のダブルクリックは空白のダブルクリックになる。
+`doubleClick` を出すと前回のクリックの記録を捨てるので、入った直後の 3 回目のクリックは、中の文書への
+普通のクリックになる。出入りするキーはコマンドである（[コマンドシステム](./05-command-system.ja.md)）。
+
 ### Alt ドラッグで選択を複製する
 
 図形の上で Alt を押して始めた移動ドラッグは、選択の複製を動かし、元はその場に残す
@@ -391,21 +410,30 @@ data-part="textSlot:label"`。ほかの部品と同じ住所で、コネクタ�
 
 `e2e/specs/scenario/embedded-page-scroll.spec.ts` が `?pageScroll` のハーネスページに対して担保する。
 
-## 反復ボタンは click と doubleClick を等価に扱う
+## 反復ボタンは doubleClick でも実行する
 
 ツールバーのズーム ± など、**同じボタンを連打して毎回実行したい**コントロールでは、
 ハンドラ側で `click` と `doubleClick` の**両方**を実行トリガにする。
 
 ```ts
-const isActivation = event.type === "click" || event.type === "doubleClick";
+const isActivation =
+	event.type === "click" ||
+	(event.type === "doubleClick" &&
+		event.firstClickAction === event.targetAction);
 ```
 
 理由は前述の排他仕様。反復コマンドボタンには「ダブルクリック固有の意味」が無いため、
 `click` だけを拾うと連打時に 1 回おきにスキップする（2 回目が `doubleClick` として捨てられる）。
-ターゲットを比較しないので、太字ボタン（`command:toggleBold`）のようなトグルの 2 回目も、
-2 回の間に `data-action` が変わったボタンの 2 回目も `doubleClick` で届く。
-認識器の排他仕様はオブジェクト／テキスト系が依存しているので変えず、**消費側ハンドラで両者を
-等価に扱う**ことで「N 連打＝N 実行」を局所的・低リスクに実現する。
+認識器の排他仕様はオブジェクト／テキスト系が依存しているので変えず、**消費側ハンドラがどちらでも
+実行する**ことで「N 連打＝N 実行」を局所的・低リスクに実現する。
 
-- 例: `controllers/gestures/handlers/menu/ToolbarHandler.ts`（menu 系の他のサブハンドラにも同じ形がある）
+ターゲットを比較しないので、2 回の間に `data-action` が変わったボタンも、1 回目に押したボタンの場所に
+入れ替わったボタンも `doubleClick` で届く。ジェスチャーは組の 1 回目のクリックの action
+（`firstClickAction`）を載せ、`ToolbarHandler` は 2 回の押下が同じ action だったときだけ `doubleClick` を
+実行する。バーの項目は動くからで、戻るボタンは `canvas` 図形の中にいる間だけ出る。素早い 2 回の
+1 回目で外へ出ると、2 回目の下には undo が来ていて、これを実行すると中での最後の編集が取り消されてしまう。
+menu 系の他のサブハンドラは 2 つを比較しないので、太字ボタン（`command:toggleBold`）のようなトグルの
+2 回目は、action が何に変わっていても実行する。
+
+- 例: `controllers/gestures/handlers/menu/ToolbarHandler.ts`
 - 関連定数: `DOUBLE_CLICK_THRESHOLD`（`controllers/gestures/recognizer/GestureRecognizerConstants.ts`）

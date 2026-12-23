@@ -72,6 +72,10 @@ export type ClickSnapshot = {
 	// "mouse" | "pen" | "touch"; from the press that produced the click. Selects
 	// the double-click distance threshold (touch gets the wider one).
 	pointerType?: string;
+	// The pressed element's [data-action]; undefined when it carried none. Not
+	// compared: a pair is a double click whatever its two presses landed on. It is
+	// handed on as Gesture.firstClickAction.
+	targetAction?: string;
 };
 
 export type Gesture = {
@@ -102,6 +106,10 @@ export type Gesture = {
 	zoomScale?: number; // Optional multiplicative zoom factor (wheel: fixed step from the deltaY sign; pinch: distance ratio since the last pinch event)
 	scrollDelta?: ScrollDelta; // Optional scroll delta in screen px (wheel, edge scrolling, pinch pan)
 	inputValue?: string; // Optional input value from native-pointer elements (data-gesture="native-pointer")
+	// doubleClick only: targetAction of the click that opened the pair, for a
+	// consumer whose elements can move under the pointer between the two presses.
+	// Undefined on a doubleClick whose first click landed on no [data-action].
+	firstClickAction?: string;
 };
 
 export type GestureCallback = (gesture: Gesture) => void;

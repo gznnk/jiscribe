@@ -2,18 +2,6 @@ import styled from "@emotion/styled";
 
 import { theme } from "../../../../foundation/theme/themeTokens";
 
-/**
- * The nested document's drawing: seen, never hit. Its objects carry hit areas
- * of their own that ask for the pointer, so the override reaches every element.
- */
-export const NestedCanvasDrawingGroup = styled.g`
-	pointer-events: none;
-
-	& * {
-		pointer-events: none !important;
-	}
-`;
-
 /** The frame's thin outline, drawn on screen only (excluded from image export). */
 export const NestedCanvasOutline = styled.rect`
 	fill: none;

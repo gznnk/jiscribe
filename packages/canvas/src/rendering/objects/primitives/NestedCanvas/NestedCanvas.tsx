@@ -1,19 +1,13 @@
 import { calcNestedCanvasFit } from "@jiscribe/doc";
 import type React from "react";
-import { memo, useId, useLayoutEffect, useMemo } from "react";
+import { memo, useId, useMemo } from "react";
 
-import {
-	NestedCanvasDrawingGroup,
-	NestedCanvasHitRect,
-	NestedCanvasOutline,
-} from "./NestedCanvasStyled";
+import { NestedCanvasHitRect, NestedCanvasOutline } from "./NestedCanvasStyled";
 import type { NestedCanvasState } from "../../../../states/objects/primitives/canvas/NestedCanvasState";
 import { ObjectsRenderer } from "../../../layers/content/ObjectsRenderer";
+import { PointerInertGroup } from "../../base/PointerInertGroup";
 import type { CanvasZoomStore } from "../../CanvasZoomStoreContext";
-import {
-	CanvasZoomStoreContext,
-	useCanvasZoomStoreContext,
-} from "../../CanvasZoomStoreContext";
+import { CanvasZoomStoreContext } from "../../CanvasZoomStoreContext";
 import {
 	DocumentSurfaceContext,
 	useDocumentSurface,
@@ -22,6 +16,7 @@ import { useFontsLoadedNonceContext } from "../../FontsLoadedNonceContext";
 import { LabelBackdropStoreContext } from "../../LabelBackdropStoreContext";
 import { useNestedCanvasContentReader } from "../../NestedCanvasContentReaderContext";
 import type { NestedCanvasContent } from "../../NestedCanvasContentReaderContext";
+import { useScaledZoomStore } from "../../useScaledZoomStore";
 import { resolveDocumentSurface } from "../../utils/resolveDocumentSurface";
 
 type NestedCanvasProps = NestedCanvasState;
@@ -38,50 +33,6 @@ const buildClipPathId = (reactId: string, objectId: string): string => {
 			(character) => `_${character.charCodeAt(0).toString(16)}_`,
 		);
 	return `nestedCanvas-${escape(reactId)}-${escape(objectId)}-clip`;
-};
-
-/** A zoom store whose zoom is scaled by a factor that can change after it is made. */
-type ScaledZoomStore = CanvasZoomStore & {
-	/** Sets the factor, notifying the subscribers when it changes. */
-	setScale: (scale: number) => void;
-};
-
-/**
- * The outer canvas's zoom store with the zoom the nested drawing is seen at:
- * the outer zoom times the fit's scale, so a nested text too small to read is
- * dropped as an outer one is (useIsTextLegible). One store serves a frame for
- * its lifetime, so a resize re-renders only the texts whose legibility flips.
- *
- * @param initialScale - The fit's scale when the store is made; later ones
- *   arrive through `setScale`
- */
-const createScaledZoomStore = (
-	outerZoomStore: CanvasZoomStore,
-	initialScale: number,
-): ScaledZoomStore => {
-	let scale = initialScale;
-	const listeners = new Set<() => void>();
-	return {
-		subscribe: (listener) => {
-			listeners.add(listener);
-			const unsubscribeOuter = outerZoomStore.subscribe(listener);
-			return () => {
-				listeners.delete(listener);
-				unsubscribeOuter();
-			};
-		},
-		getZoom: () => outerZoomStore.getZoom() * scale,
-		isSnapshotRendering: outerZoomStore.isSnapshotRendering,
-		setScale: (nextScale) => {
-			if (nextScale === scale) {
-				return;
-			}
-			scale = nextScale;
-			for (const listener of [...listeners]) {
-				listener();
-			}
-		},
-	};
 };
 
 type NestedCanvasDrawingProps = {
@@ -111,7 +62,7 @@ const NestedCanvasDrawingComponent: React.FC<NestedCanvasDrawingProps> = ({
 	surface,
 	zoomStore,
 }) => (
-	<NestedCanvasDrawingGroup transform={transform} data-nested-canvas-drawing="">
+	<PointerInertGroup transform={transform} data-nested-canvas-drawing="">
 		<DocumentSurfaceContext value={surface}>
 			<CanvasZoomStoreContext value={zoomStore}>
 				<LabelBackdropStoreContext value={null}>
@@ -122,7 +73,7 @@ const NestedCanvasDrawingComponent: React.FC<NestedCanvasDrawingProps> = ({
 				</LabelBackdropStoreContext>
 			</CanvasZoomStoreContext>
 		</DocumentSurfaceContext>
-	</NestedCanvasDrawingGroup>
+	</PointerInertGroup>
 );
 
 const NestedCanvasDrawing = memo(NestedCanvasDrawingComponent);
@@ -154,20 +105,10 @@ const NestedCanvasComponent: React.FC<NestedCanvasProps> = ({
 		{ x, y, width, height },
 		content?.paddedContentBox ?? null,
 	);
-	const outerZoomStore = useCanvasZoomStoreContext();
-	const zoomStore = useMemo(
-		() =>
-			outerZoomStore === null
-				? null
-				: createScaledZoomStore(outerZoomStore, fit.scale),
-		// The scale at creation only: later ones go through setScale, keeping the
-		// store, and so the context value, for the frame's lifetime.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[outerZoomStore],
-	);
-	useLayoutEffect(() => {
-		zoomStore?.setScale(fit.scale);
-	}, [zoomStore, fit.scale]);
+	const zoomStore = useScaledZoomStore({
+		scale: fit.scale,
+		isExported: true,
+	});
 	// What shows through a nested document of no surface of its own is the outer one.
 	const outerSurface = useDocumentSurface();
 	const surface = useMemo(

@@ -93,6 +93,17 @@ describe("DEFAULT_TOOLBAR_SECTIONS", () => {
 		expect(registries.command.get("togglePreview")).toBeDefined();
 	});
 
+	/** So does the way out of a canvas object. */
+	it("has the command its way out of a canvas object drives registered", () => {
+		const registries = createCanvasRegistries();
+		expect(
+			allItems(DEFAULT_TOOLBAR_SECTIONS).some(
+				(item) => item.type === "leaveCanvas",
+			),
+		).toBe(true);
+		expect(registries.command.get("leaveCanvas")).toBeDefined();
+	});
+
 	/**
 	 * The zoom item names no command in the declaration — ToolbarZoomGroup draws
 	 * the three buttons and looks these ids up itself — so nothing else would
@@ -210,6 +221,8 @@ describe("the sections of the default bar", () => {
 		expect(DEFAULT_TOOLBAR_HISTORY_SECTION.align).toBeUndefined();
 		expect(itemNames(DEFAULT_TOOLBAR_HISTORY_SECTION)).toEqual([
 			"divider",
+			"leaveCanvas",
+			"divider",
 			"undo",
 			"redo",
 		]);
@@ -237,6 +250,7 @@ describe("the sections of the default bar", () => {
 		const resolved = resolveToolbarSections(DEFAULT_TOOLBAR_SECTIONS, {
 			stencil,
 			command,
+			isCanvasEntered: false,
 		});
 		expect(
 			resolved.map((section) => [section.id, section.collapsedAlign]),

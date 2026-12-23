@@ -55,8 +55,9 @@ export const LabelBackdropStoreContext =
 	createContext<LabelBackdropStore | null>(null);
 
 /**
- * Reads the surrounding `<Canvas>`'s backdrop store. Its identity is fixed for
- * the canvas's lifetime, so reading it never re-renders on a change of layers.
+ * Reads the backdrop store of the document being drawn. Its identity is fixed for
+ * as long as that document is mounted, so reading it never re-renders on a change
+ * of layers.
  *
  * @returns The store, or null outside a `<Canvas>`
  */

@@ -234,6 +234,27 @@ SnapGuides and AxisLockGuide draw a drag's feedback, or with none, `pathPreview`
 a vertex stays inert and writes no feedback of its own. Both read `pathPreview` only while `mode.path` is
 present. A hover changes `pathPreview` and nothing else, so the objects' memo holds through it.
 
+### Double-clicks that enter and leave a `canvas` object
+
+A `canvas` object holds a document of its own, which a double-click on the object opens for editing in
+place. Two handlers ask for it (`pendingScopeChange`) and the reducer carries it out — what entering and
+leaving do to the state is in [State Update Flow](./06-state-update-flow.md), "Editing Inside a Canvas
+Object":
+
+- `ObjectEventHandler` enters on a double-click on the object, whatever the click before it selected (an
+  object in a group is entered although the click selected the group, as text editing opens there too) and
+  whatever modifiers are held. It does so only while the `enterCanvas` command is registered, so a host that
+  leaves the command out has no way in.
+- `CanvasEventHandler` leaves on a double-click on empty canvas outside the frame's region
+  (`calcEnteredCanvasRegion`). Inside the region, on its edge included, and on a single click it stays.
+  Preview, a Space pan and an open path take the event before this, and an armed tool that draws from its
+  bounds is disarmed by the first click of the pair, so the double-click leaves.
+
+The shapes drawn dimmed around the frame take no pointer, so a double-click on one of them is a double-click
+on empty canvas. Since a `doubleClick` drops the recorded click, a third click right after entering is a plain
+click in the nested document. The keys that enter and leave are commands
+([Command System](./05-command-system.md)).
+
 ### Alt-dragging a selection copies it
 
 A move drag on a shape that starts with Alt held drags copies of the selection and leaves the
@@ -417,21 +438,30 @@ The line it draws is **scroll versus zoom**, not wheel versus everything else. U
 
 Covered by `e2e/specs/scenario/embedded-page-scroll.spec.ts`, against the `?pageScroll` harness page.
 
-## Repeat buttons treat click and doubleClick equivalently
+## Repeat buttons run on doubleClick too
 
 For controls where you want to **repeatedly tap the same button and have it fire every time**, such as the toolbar's
 zoom ± buttons, the handler uses **both** `click` and `doubleClick` as execution triggers.
 
 ```ts
-const isActivation = event.type === "click" || event.type === "doubleClick";
+const isActivation =
+	event.type === "click" ||
+	(event.type === "doubleClick" &&
+		event.firstClickAction === event.targetAction);
 ```
 
 The reason is the exclusivity spec described above. Since a repeat command button has no "doubleClick-specific meaning,"
 picking up only `click` would skip every other tap during rapid tapping (the second event is discarded as a `doubleClick`).
-Because targets are not compared, the second press of a toggle such as the Bold button (`command:toggleBold`)
-arrives as a `doubleClick` too, and so does a button whose `data-action` changed between the two presses.
 Because the object- and text-related handlers depend on the recognizer's exclusivity spec, we leave it unchanged and instead
-**treat both events equivalently in the consuming handler**, achieving "N taps = N executions" locally and with low risk.
+**run on both events in the consuming handler**, achieving "N taps = N executions" locally and with low risk.
 
-- Example: `controllers/gestures/handlers/menu/ToolbarHandler.ts` (other menu sub-handlers take the same form)
+Because targets are not compared, a button whose `data-action` changed between the two presses, or one that took
+the place of the button pressed first, arrives as a `doubleClick` too. The gesture carries the action of the
+click that opened the pair (`firstClickAction`), and `ToolbarHandler` runs a `doubleClick` only when the two
+presses landed on the same action. The bar's items move: the back button is there only inside a `canvas`
+object, so once the first press of a quick pair has left, undo lies under the second, which must not take back
+the last edit made inside. The other menu sub-handlers do not compare the two, so the second press of a toggle
+such as the Bold button (`command:toggleBold`) runs whatever its action has become.
+
+- Example: `controllers/gestures/handlers/menu/ToolbarHandler.ts`
 - Related constant: `DOUBLE_CLICK_THRESHOLD` (`controllers/gestures/recognizer/GestureRecognizerConstants.ts`)

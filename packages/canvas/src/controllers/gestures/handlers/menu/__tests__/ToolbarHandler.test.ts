@@ -21,6 +21,7 @@ const makeState = (): CanvasControllerState =>
 		viewport: { minX: 0, minY: 0, width: 800, height: 600, zoom: 1 },
 	}) as unknown as CanvasControllerState;
 
+/** A doubleClick has both its presses on `targetAction`. */
 const makeEvent = (
 	type: "pressed" | "click" | "doubleClick",
 	targetId: string,
@@ -32,6 +33,7 @@ const makeEvent = (
 		targetKind,
 		targetId,
 		targetAction,
+		firstClickAction: type === "doubleClick" ? targetAction : undefined,
 		button: 0,
 		mods: { shift: false, alt: false, ctrl: false, meta: false },
 	}) as unknown as CanvasEvent;
@@ -76,8 +78,7 @@ describe("ToolbarHandler", () => {
 
 	it("a doubleClick also executes (rapid tapping = execute every time)", () => {
 		// The recognizer turns the second rapid tap on the same button into a
-		// doubleClick; repeat commands have no double-click-specific meaning,
-		// so the handler must treat both events equivalently.
+		// doubleClick; repeat commands have no double-click-specific meaning.
 		const next = ToolbarHandler.handle(
 			makeState(),
 			makeEvent("doubleClick", "toolbar", "command:zoomIn"),
@@ -85,6 +86,22 @@ describe("ToolbarHandler", () => {
 		);
 		expect(next.viewport.zoom).toBeGreaterThan(1);
 	});
+
+	it.each(["command:leaveCanvas", undefined])(
+		"a doubleClick whose first click landed on another action (%s) executes nothing",
+		(firstClickAction) => {
+			const state = makeState();
+			const next = ToolbarHandler.handle(
+				state,
+				{
+					...makeEvent("doubleClick", "toolbar", "command:zoomIn"),
+					firstClickAction,
+				},
+				registries,
+			);
+			expect(next).toBe(state);
+		},
+	);
 
 	it("a pressed closes the context menu without executing", () => {
 		const next = ToolbarHandler.handle(

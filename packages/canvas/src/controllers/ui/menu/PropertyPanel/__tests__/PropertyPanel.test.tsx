@@ -2,13 +2,18 @@
 
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CanvasLocaleContext } from "../../../../../foundation/i18n/CanvasLocaleContext";
 import { defaultCanvasMessages } from "../../../../../foundation/i18n/CanvasMessages";
 import { CanvasMessagesContext } from "../../../../../foundation/i18n/CanvasMessagesContext";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
 import { buildChainDoc } from "../../../../commands/arrange/layout/__tests__/support/layoutFixtures";
+import {
+	insideFrame,
+	openedOn,
+	outerDoc,
+} from "../../../../reducer/__tests__/support/nestedCanvas";
 import { createInitialControllerState } from "../../../../reducer/createInitialControllerState";
 import type { CanvasRegistries } from "../../../../registries/CanvasRegistries";
 import { CanvasRegistriesContext } from "../../../../registries/CanvasRegistriesContext";
@@ -18,20 +23,21 @@ import { PropertyPanel } from "../PropertyPanel";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
+// jsdom has no canvas to serialize a color with; hex is its own spelling.
+vi.mock("../../../../../foundation/color/normalizeCssColor", () => ({
+	normalizeCssColor: (color: string) =>
+		/^#[0-9a-f]{6}$/.test(color) ? color : null,
+}));
+
 let container: HTMLDivElement | null = null;
 let root: ReturnType<typeof createRoot> | null = null;
 
 const doNothing = () => {};
 
-/** The panel's section ids, top to bottom, read off the collapse toggles of their headings. */
-const renderSectionIds = (
+const mountPanel = (
 	registries: CanvasRegistries,
-	selectedIds: readonly string[],
-): string[] => {
-	const canvasState: CanvasControllerState = {
-		...createInitialControllerState(buildChainDoc(), registries),
-		selection: selectionOf(selectedIds),
-	};
+	canvasState: CanvasControllerState,
+): HTMLElement => {
 	container = document.createElement("div");
 	document.body.appendChild(container);
 	root = createRoot(container);
@@ -53,11 +59,22 @@ const renderSectionIds = (
 			</CanvasRegistriesContext.Provider>,
 		);
 	});
-	return [...container.querySelectorAll('[data-action^="toggle:"]')].map(
-		(header) =>
-			(header.getAttribute("data-action") ?? "").slice("toggle:".length),
-	);
+	return container;
 };
+
+/** The panel's section ids, top to bottom, read off the collapse toggles of their headings. */
+const renderSectionIds = (
+	registries: CanvasRegistries,
+	selectedIds: readonly string[],
+): string[] =>
+	[
+		...mountPanel(registries, {
+			...createInitialControllerState(buildChainDoc(), registries),
+			selection: selectionOf(selectedIds),
+		}).querySelectorAll('[data-action^="toggle:"]'),
+	].map((header) =>
+		(header.getAttribute("data-action") ?? "").slice("toggle:".length),
+	);
 
 /** A canvas registering none of the commands the Tidy up section offers. */
 const withoutTidyUpCommands = () =>
@@ -93,5 +110,41 @@ describe("PropertyPanel Tidy up section", () => {
 
 		expect(sectionIds).toContain("arrange");
 		expect(sectionIds).not.toContain("tidy-up");
+	});
+});
+
+describe("PropertyPanel Canvas section", () => {
+	const registries = createCanvasRegistries();
+	const documentActions = (state: CanvasControllerState): string[] =>
+		[
+			...mountPanel(registries, state).querySelectorAll(
+				'[data-action^="doc:"]',
+			),
+		].map((control) => control.getAttribute("data-action") ?? "");
+
+	it("sets the opening framing and the scroll wall of the outermost document", () => {
+		const actions = documentActions(openedOn(outerDoc()));
+		expect(actions.some((action) => action.includes("view.open"))).toBe(true);
+		expect(actions.some((action) => action.includes("view.scroll"))).toBe(true);
+	});
+
+	it("offers neither inside a canvas object, whose document declares a padding alone", () => {
+		expect(documentActions(insideFrame())).toEqual([]);
+		expect(
+			container?.querySelector('[data-testid="property-field:padding-top"]'),
+		).not.toBeNull();
+	});
+});
+
+describe("PropertyPanel Background row", () => {
+	it("shows an unset background inside a canvas object as the outer document's", () => {
+		const inside = insideFrame({ ...outerDoc(), background: "#123456" });
+		expect(inside.background).toBeUndefined();
+
+		const panel = mountPanel(createCanvasRegistries(), inside);
+		const paintedColors = [...panel.querySelectorAll("*")].map(
+			(element) => getComputedStyle(element).backgroundColor,
+		);
+		expect(paintedColors).toContain("rgb(18, 52, 86)");
 	});
 });

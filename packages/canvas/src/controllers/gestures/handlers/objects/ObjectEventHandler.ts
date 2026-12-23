@@ -21,10 +21,12 @@ import type {
 	CanvasControllerState,
 	SnapFeedback,
 } from "../../../CanvasTypes";
+import { EnterCanvasCommand } from "../../../commands/view/EnterCanvasCommand";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
 import { selectTextSlot } from "../../../selection/writers/selectTextSlot";
 import { commitEditIfChanged } from "../../../utils/commitEdit";
+import { canEnterCanvas } from "../../../utils/enteredCanvas/canEnterCanvas";
 import { moveSelection } from "../../../utils/move/moveSelection";
 import { readAllowedSelectionTransforms } from "../../../utils/readAllowedSelectionTransforms";
 import { buildSelectedIdsWithDescendants } from "../../../utils/tree/buildSelectedIdsWithDescendants";
@@ -568,6 +570,18 @@ export const ObjectEventHandler: GestureHandler = {
 							text: readRichTextSlot(targetObject.text, slotId),
 						},
 					},
+				};
+			}
+			// A canvas object is entered, whatever the preceding click selected (a
+			// frame in a group selects the group). Only while the command doing the
+			// same is registered, so a host leaving it out has no way in.
+			if (
+				registries.command.get(EnterCanvasCommand.id) !== undefined &&
+				canEnterCanvas(nextState, targetObject.id)
+			) {
+				return {
+					...nextState,
+					pendingScopeChange: { kind: "enter", frameId: targetObject.id },
 				};
 			}
 			return nextState;

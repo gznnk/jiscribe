@@ -341,6 +341,13 @@ export const selectors = {
 	 */
 	pendingConnector: '[data-testid="pending-connector"]',
 
+	/**
+	 * The document around the `canvas` object being edited, drawn dimmed. Its
+	 * shapes carry the same data-kind as those of the document being edited, so
+	 * exclude its subtree when enumerating objects.
+	 */
+	outerDocument: "[data-outer-document]",
+
 	/** Connector body polyline; the arrowhead polygon carries the same data-kind. */
 	connectorPolyline: "polyline[data-kind=connector]",
 

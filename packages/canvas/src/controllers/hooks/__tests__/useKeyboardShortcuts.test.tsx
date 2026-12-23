@@ -9,8 +9,14 @@ import type { CanvasControllerState } from "../../CanvasTypes";
 import { createCommandState } from "../../commands/__tests__/support/createCommandState";
 import { twoRectsWithConnectorDoc } from "../../commands/__tests__/support/fixtures";
 import type { Command } from "../../commands/CommandTypes";
+import {
+	insideFrame,
+	openedOn,
+	outerDoc,
+} from "../../reducer/__tests__/support/nestedCanvas";
 import type { CanvasRegistries } from "../../registries/CanvasRegistries";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
+import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { useKeyboardShortcuts } from "../useKeyboardShortcuts";
 
 /**
@@ -134,6 +140,17 @@ const mountShortcuts = (
 				key: "Escape",
 				code: "Escape",
 				shiftKey,
+				bubbles: true,
+				cancelable: true,
+			});
+			containerElement.dispatchEvent(event);
+			return event.defaultPrevented;
+		},
+		/** Fires Enter and reports whether it was claimed. */
+		pressEnter: () => {
+			const event = new KeyboardEvent("keydown", {
+				key: "Enter",
+				code: "Enter",
 				bubbles: true,
 				cancelable: true,
 			});
@@ -526,6 +543,30 @@ describe("useKeyboardShortcuts", () => {
 			expect(paste).not.toHaveBeenCalled();
 			expect(dispatch).not.toHaveBeenCalled();
 		});
+
+		it.each([false, true])(
+			"enters and leaves a canvas object by key, unless a press is held (%s)",
+			(isPressHeld) => {
+				const outside = mountShortcuts(createTestRegistries(), {}, undefined, {
+					...openedOn(outerDoc(), { selection: selectionOf(["frame-1"]) }),
+					isPressHeld,
+				});
+				const inside = mountShortcuts(createTestRegistries(), {}, undefined, {
+					...insideFrame(),
+					isPressHeld,
+				});
+
+				expect(outside.pressEnter()).toBe(true);
+				expect(inside.pressEscape()).toBe(true);
+
+				expect(outside.dispatch.mock.calls).toEqual(
+					isPressHeld ? [] : [[{ type: "COMMAND", commandId: "enterCanvas" }]],
+				);
+				expect(inside.dispatch.mock.calls).toEqual(
+					isPressHeld ? [] : [[{ type: "COMMAND", commandId: "escapeCanvas" }]],
+				);
+			},
+		);
 
 		it("still runs a view command", () => {
 			const { dispatch, pressCtrl } = mountShortcuts(

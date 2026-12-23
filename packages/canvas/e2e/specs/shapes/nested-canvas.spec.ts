@@ -1,107 +1,19 @@
 import type { CanvasDoc, NestedCanvasDoc } from "@jiscribe/doc";
 
+import {
+	FRAME,
+	NESTED_BACKGROUND,
+	loadNestedCanvasDoc,
+	readFit,
+	toOuter,
+} from "./nestedCanvasDoc";
 import { test, expect } from "../../fixtures";
-import type { CanvasDriver } from "../../support/CanvasDriver";
 
 /**
  * A `canvas` object draws the document it holds inside its frame: fitted (scaled
  * down only) and centred, clipped to the frame, under a thin on-screen outline,
- * with the frame alone taking the pointer. The document is loaded through the
- * harness's doc hook, since the canvas offers no tool that places one.
+ * with the frame alone taking the pointer.
  */
-
-const FRAME = { x: 100, y: 100, width: 200, height: 120 };
-const NESTED_BACKGROUND = "#e8f0ff";
-
-const docText = JSON.stringify({
-	version: 1,
-	root: [
-		{
-			id: "frame",
-			type: "canvas",
-			...FRAME,
-			doc: {
-				version: 1,
-				background: NESTED_BACKGROUND,
-				root: [
-					{
-						id: "inner-a",
-						type: "rect",
-						x: 0,
-						y: 0,
-						width: 160,
-						height: 100,
-						fill: "#ff0000",
-						text: "Inner",
-					},
-					{
-						id: "inner-b",
-						type: "rect",
-						x: 240,
-						y: 140,
-						width: 160,
-						height: 100,
-						fill: "#3366ff",
-					},
-					{
-						id: "inner-line",
-						type: "connector",
-						points: [],
-						source: {
-							owner: { id: "inner-a" },
-							anchor: { kind: "connectPoint", id: "rightCenter" },
-						},
-						target: {
-							owner: { id: "inner-b" },
-							anchor: { kind: "connectPoint", id: "leftCenter" },
-						},
-					},
-				],
-			},
-		},
-	],
-});
-
-async function loadDoc(canvas: CanvasDriver) {
-	await canvas.page.evaluate((text) => {
-		const hook = (
-			window as unknown as { __setHarnessDoc?: (docText: string) => void }
-		).__setHarnessDoc;
-		if (!hook) {
-			throw new Error(
-				"__setHarnessDoc is undefined (harness hook not installed)",
-			);
-		}
-		hook(text);
-	}, docText);
-	await expect(canvas.objectById("frame")).toHaveCount(1);
-}
-
-type Fit = { offsetX: number; offsetY: number; scale: number };
-
-/** The fit the nested drawing is placed with, read off its wrapper's transform. */
-async function readFit(canvas: CanvasDriver): Promise<Fit> {
-	const transform = await canvas.page
-		.locator("[data-nested-canvas-drawing]")
-		.getAttribute("transform");
-	const match = /^translate\((\S+) (\S+)\) scale\((\S+)\)$/.exec(
-		transform ?? "",
-	);
-	if (match === null) {
-		throw new Error(`unexpected nested drawing transform: ${transform}`);
-	}
-	return {
-		offsetX: Number(match[1]),
-		offsetY: Number(match[2]),
-		scale: Number(match[3]),
-	};
-}
-
-/** The outer point an inner point is drawn at. */
-const toOuter = (fit: Fit, point: { x: number; y: number }) => ({
-	x: fit.offsetX + point.x * fit.scale,
-	y: fit.offsetY + point.y * fit.scale,
-});
 
 /** Inner ids of every `canvas` object of a saved document, one list per frame. */
 const nestedIdsOf = (doc: CanvasDoc): string[][] =>
@@ -113,7 +25,7 @@ const nestedIdsOf = (doc: CanvasDoc): string[][] =>
 
 test.describe("nested canvas", () => {
 	test.beforeEach(async ({ canvas }) => {
-		await loadDoc(canvas);
+		await loadNestedCanvasDoc(canvas);
 	});
 
 	test("draws the nested document fitted into the frame", async ({

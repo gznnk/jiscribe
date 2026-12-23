@@ -30,7 +30,8 @@ const isTextLegibleIn = (
  * @param maxFontSize - The largest type size in the text, in CSS px at zoom 1
  *   (world units): the text counts as legible while that part of it is
  * @returns True at or above {@link MIN_LEGIBLE_SCREEN_FONT_SIZE} on screen, and
- *   always outside a `<Canvas>` or while a snapshot (export) is cloning the SVG
+ *   always outside a `<Canvas>` or while a snapshot (export) that draws the
+ *   text is cloning the SVG
  */
 export const useIsTextLegible = (maxFontSize: number): boolean => {
 	const zoomStore = useCanvasZoomStoreContext();

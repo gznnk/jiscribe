@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { CanvasControllerState } from "../../CanvasTypes";
+import { insideFrame } from "../../reducer/__tests__/support/nestedCanvas";
 import { createInitialControllerState } from "../../reducer/createInitialControllerState";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
@@ -200,6 +201,20 @@ describe("usePropertyPanelState", () => {
 			mode: { kind: "textEdit", draft: { text: "" } },
 		} as unknown as CanvasControllerState;
 		expect(render(editing)).toBe(editing);
+	});
+
+	it("moves to the new state when a sync changes only what surrounds the canvas object being edited", () => {
+		const { enteredCanvas } = insideFrame();
+		const inside = { ...baseState(), enteredCanvas };
+		const { render } = mount(inside);
+		const outerRecolored = {
+			...inside,
+			enteredCanvas: enteredCanvas && {
+				...enteredCanvas,
+				outer: { ...enteredCanvas.outer, background: "#123456" },
+			},
+		};
+		expect(render(outerRecolored)).toBe(outerRecolored);
 	});
 
 	it("hands out every state while the sidebar is closed, which reads none of them", () => {

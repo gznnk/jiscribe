@@ -42,13 +42,27 @@ type CanvasViewProps = {
 	/** Base grid spacing in world units (default 25), passed to Grid. */
 	gridSize?: number;
 	/**
+	 * The space the grid is drawn in when it is not that of `objects`: the view
+	 * of that space the SVG shows, and the SVG transform from it into the space
+	 * of `objects`. Omit to rule the grid in the space of `objects`.
+	 */
+	gridSpace?: { viewport: Viewport; transform: string };
+	/** Drawn over the grid and under every object; its elements are to take no pointer. */
+	underlay?: React.ReactNode;
+	/**
 	 * The theme surface color token (`canvasBg`). Not used directly — it is a
 	 * re-derivation trigger: the grid line color is read from the *resolved* SVG
 	 * background, and that read must re-run when a theme swap changes this token
 	 * (see the layout effect below).
 	 */
 	surfaceColor?: string;
-} & Pick<CanvasState, "objects" | "rootIds" | "background">;
+	/**
+	 * What the SVG is painted with, and the grid line color derived from: the
+	 * `background` of the outermost document drawn, which is not that of
+	 * `objects` while `underlay` draws another document around them.
+	 */
+	background?: CanvasState["background"];
+} & Pick<CanvasState, "objects" | "rootIds">;
 
 /**
  * Not memoized on purpose: Canvas passes the overlay layers as `children`,
@@ -69,11 +83,11 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
 	movePreview,
 	showGrid = false,
 	gridSize = 25,
+	gridSpace,
+	underlay,
 	background,
 	surfaceColor,
 }) => {
-	const { minX, minY, width, height, zoom } = viewport;
-
 	// A doc-authored surface color paints via the SVG's own background-color
 	// (below), so image export — which reads getComputedStyle(svg).backgroundColor
 	// — follows it for free. Absent → the styled theme background stays in effect.
@@ -96,6 +110,19 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
 		}
 	}, [svgRef, background, surfaceColor]);
 
+	const gridViewport = gridSpace?.viewport ?? viewport;
+	const grid = showGrid ? (
+		<Grid
+			zoom={gridViewport.zoom}
+			baseGridSize={gridSize}
+			color={gridLineColor}
+			x={gridViewport.minX}
+			y={gridViewport.minY}
+			width={gridViewport.width / gridViewport.zoom}
+			height={gridViewport.height / gridViewport.zoom}
+		/>
+	) : null;
+
 	return (
 		<Svg
 			ref={svgRef}
@@ -105,17 +132,13 @@ export const CanvasView: React.FC<CanvasViewProps> = ({
 			}
 		>
 			<CanvasDefs />
-			{showGrid && (
-				<Grid
-					zoom={zoom}
-					baseGridSize={gridSize}
-					color={gridLineColor}
-					x={minX}
-					y={minY}
-					width={width / zoom}
-					height={height / zoom}
-				/>
-			)}
+			{grid !== null &&
+				(gridSpace === undefined ? (
+					grid
+				) : (
+					<g transform={gridSpace.transform}>{grid}</g>
+				))}
+			{underlay}
 			<ContentGroup
 				isContentPointerInert={isContentPointerInert}
 				isContentHidden={isContentHidden}

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ResolvedImage } from "../../../rendering/objects/ResolvedImagesContext";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
+import { createCowObjects } from "../../utils/cowObjects";
 import type { ResolveImage } from "../useDocImages";
 import { useDocImages } from "../useDocImages";
 import { createNestedCanvasContentReader } from "../utils/createNestedCanvasContentReader";
@@ -92,26 +93,36 @@ const renderHook = (
 	initialObjects: Record<string, ObjectState>,
 	resolveImage: ResolveImage | undefined,
 ) => {
+	type DrawnObjects = {
+		objects: Record<string, ObjectState>;
+		outerObjects: Record<string, ObjectState> | null;
+	};
 	let latestLookup: (src: string) => ResolvedImage = () => ({
 		status: "loading",
 	});
-	let swapObjects: (objects: Record<string, ObjectState>) => void = () => {};
-	const Probe = ({ objects }: { objects: Record<string, ObjectState> }) => {
-		const [currentObjects, setObjects] = useState(objects);
-		swapObjects = setObjects;
+	let swapDrawnObjects: (drawnObjects: DrawnObjects) => void = () => {};
+	const Probe = (initialDrawnObjects: DrawnObjects) => {
+		const [drawnObjects, setDrawnObjects] = useState(initialDrawnObjects);
+		swapDrawnObjects = setDrawnObjects;
 		latestLookup = useDocImages(
-			currentObjects,
+			drawnObjects.objects,
+			drawnObjects.outerObjects,
 			resolveImage,
 			readNestedCanvasContent,
 		).lookupResolvedImage;
 		return null;
 	};
 	const root = createRoot(document.createElement("div"));
-	act(() => root.render(<Probe objects={initialObjects} />));
+	act(() =>
+		root.render(<Probe objects={initialObjects} outerObjects={null} />),
+	);
 	return {
 		lookup: (src: string) => latestLookup(src),
-		setObjects: (objects: Record<string, ObjectState>) =>
-			act(() => swapObjects(objects)),
+		/** The outer objects are those of the canvas object's surroundings, null outside one. */
+		setObjects: (
+			objects: Record<string, ObjectState>,
+			outerObjects: Record<string, ObjectState> | null = null,
+		) => act(() => swapDrawnObjects({ objects, outerObjects })),
 		unmount: () => act(() => root.unmount()),
 	};
 };
@@ -242,6 +253,82 @@ describe("useDocImages", () => {
 		expect(revokedObjectUrls).toContain(objectUrl);
 		expect(probe.lookup("ok.png")).toEqual({ status: "loading" });
 		expect(resolveImage).toHaveBeenCalledTimes(2);
+		probe.unmount();
+	});
+
+	it("holds the outer document's images from entering a canvas object to leaving it, asking for none twice", async () => {
+		const resolveImage = vi.fn(async () => new Blob(["px"]));
+		const nestedObjects = { inner: image("inner", "inner.png") };
+		const outerObjects = {
+			outer: image("outer", "outer.png"),
+			frame: {
+				id: "frame",
+				type: "canvas",
+				cx: 0,
+				cy: 0,
+				width: 100,
+				height: 100,
+				doc: {
+					version: 1,
+					root: [
+						{
+							id: "inner",
+							type: "image",
+							src: "inner.png",
+							x: 0,
+							y: 0,
+							width: 10,
+							height: 10,
+						},
+					],
+				},
+			} as unknown as ObjectState,
+		};
+		const probe = renderHook(outerObjects, resolveImage);
+		await settleResolutions();
+		expect(resolveImage).toHaveBeenCalledTimes(2);
+
+		// In, a drag frame, an edit adding an image, and out again.
+		probe.setObjects(nestedObjects, outerObjects);
+		await settleResolutions();
+		const draggedObjects = createCowObjects<ObjectState>(nestedObjects);
+		draggedObjects.inner = { ...nestedObjects.inner, cx: 1 } as ObjectState;
+		probe.setObjects(draggedObjects, outerObjects);
+		await settleResolutions();
+		probe.setObjects(
+			{ ...nestedObjects, added: image("added", "added.png") },
+			outerObjects,
+		);
+		await settleResolutions();
+		expect(probe.lookup("outer.png").status).toBe("ready");
+		probe.setObjects({
+			...outerObjects,
+			added: image("added", "added.png"),
+		});
+		await settleResolutions();
+
+		expect(resolveImage.mock.calls.flat()).toEqual([
+			"outer.png",
+			"inner.png",
+			"added.png",
+		]);
+		expect(revokedObjectUrls).toEqual([]);
+		probe.unmount();
+	});
+
+	it("resolves an image that arrives in the outer document while inside a canvas object", async () => {
+		const resolveImage = vi.fn(async () => new Blob(["px"]));
+		const nestedObjects = objectsOf("inner.png");
+		const probe = renderHook(nestedObjects, resolveImage);
+		probe.setObjects(nestedObjects, objectsOf("outer.png"));
+		await settleResolutions();
+		// A drag frame's map, of which it is known that it names the same files.
+		probe.setObjects(createCowObjects(nestedObjects), objectsOf("synced.png"));
+		await settleResolutions();
+
+		expect(probe.lookup("synced.png").status).toBe("ready");
+		expect(probe.lookup("outer.png").status).toBe("loading");
+		expect(probe.lookup("inner.png").status).toBe("ready");
 		probe.unmount();
 	});
 

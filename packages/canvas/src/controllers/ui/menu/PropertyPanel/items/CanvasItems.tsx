@@ -81,17 +81,23 @@ export const DocumentDescriptionItem = memo(DocumentDescriptionItemComponent);
 type BackgroundItemProps = {
 	/** The document's surface color; undefined means it declares none. */
 	background: string | undefined;
+	/**
+	 * What shows through a document without a surface of its own; omitted, the
+	 * theme's canvas color.
+	 */
+	surfaceBelow?: string;
 	onDocumentUpdate: PropertyPanelDocumentUpdater;
 };
 
 /**
- * The canvas surface color. Unset is shown as `auto` — the theme's own canvas
- * color beside the word — because that is exactly what an omitted `background`
+ * The canvas surface color. Unset is shown as `auto` — the color of what shows
+ * through beside the word — because that is exactly what an omitted `background`
  * means, and picking Auto back writes null so the field is dropped rather than
- * frozen at whatever the theme happened to be.
+ * frozen at whatever showed through at the time.
  */
 const BackgroundItemComponent: React.FC<BackgroundItemProps> = ({
 	background,
+	surfaceBelow,
 	onDocumentUpdate,
 }) => {
 	const messages = useCanvasMessages();
@@ -125,6 +131,7 @@ const BackgroundItemComponent: React.FC<BackgroundItemProps> = ({
 				// The document's own background is the whole target.
 				currentColorIsShared
 				title={messages.propertyPanelRowBackground}
+				autoSwatchColor={surfaceBelow}
 				onStyleIntent={handleColorUpdate}
 			/>
 		</PropertyRow>

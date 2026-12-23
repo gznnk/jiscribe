@@ -33,6 +33,7 @@ const readPropertyPanelKey = (state: CanvasControllerState): unknown[] => {
 		state.meta,
 		state.background,
 		state.view,
+		state.enteredCanvas,
 		state.propertyPanel,
 		...selectedObjects,
 	];

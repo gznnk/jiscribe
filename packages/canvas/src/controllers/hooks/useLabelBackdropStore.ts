@@ -69,7 +69,10 @@ const isSameInputs = (
 
 /**
  * Owns the backdrop store the labels read through `LabelBackdropStoreContext`
- * (resolveLabelBackdrops): one instance for the canvas's lifetime.
+ * (resolveLabelBackdrops): one instance per caller, for as long as it is
+ * mounted. There are two: Canvas for the document being edited, and
+ * EnteredCanvasSurroundings for the outer one while the person is inside a
+ * canvas object.
  *
  * The layers are worked out again during render, whenever an input differs
  * from the last time they were (not from the previous render), so whatever

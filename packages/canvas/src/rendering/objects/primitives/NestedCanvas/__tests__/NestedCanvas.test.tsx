@@ -48,6 +48,7 @@ const ContextProbe = ({ id }: { id: string }) => {
 		<rect
 			data-probe={id}
 			data-zoom={zoomStore?.getZoom()}
+			data-is-snapshot-rendering={String(zoomStore?.isSnapshotRendering())}
 			data-surface={surface}
 			data-has-backdrop-store={String(backdropStore !== null)}
 		/>
@@ -98,6 +99,7 @@ const readerOf =
 const nestedCanvasTree = (
 	reader: NestedCanvasContentReader | null,
 	fields: Partial<NestedCanvasState> = {},
+	zoomStore: CanvasZoomStore = outerZoomStore,
 ) => {
 	const state = {
 		id: "frame",
@@ -111,7 +113,7 @@ const nestedCanvasTree = (
 	} as NestedCanvasState;
 	return (
 		<ObjectComponentRegistryContext value={componentRegistry}>
-			<CanvasZoomStoreContext value={outerZoomStore}>
+			<CanvasZoomStoreContext value={zoomStore}>
 				<DocumentSurfaceContext value="rgb(1, 2, 3)">
 					<LabelBackdropStoreContext value={outerBackdropStore}>
 						<NestedCanvasContentReaderContext value={reader}>
@@ -178,6 +180,23 @@ describe("NestedCanvas", () => {
 		expect(probe?.getAttribute("data-zoom")).toBe("1");
 		expect(probe?.getAttribute("data-has-backdrop-store")).toBe("false");
 		expect(drawingOf(container)?.contains(probe ?? null)).toBe(true);
+	});
+
+	it("draws the inner objects in full while an export runs, as the ones around the frame", () => {
+		const container = document.createElement("div");
+		root = createRoot(container);
+		const tree = nestedCanvasTree(
+			readerOf(null),
+			{},
+			{ ...outerZoomStore, isSnapshotRendering: () => true },
+		);
+		act(() => root?.render(tree));
+
+		expect(
+			container
+				.querySelector('[data-probe="inner"]')
+				?.getAttribute("data-is-snapshot-rendering"),
+		).toBe("true");
 	});
 
 	it("keeps one zoom store across a resize and tells its subscribers the zoom moved", () => {

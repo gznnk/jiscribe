@@ -156,7 +156,11 @@ export class CanvasDriver {
 		await this.page.mouse.up();
 	}
 
-	/** Snapshot every shape and connector, the uncommitted drafts left out. */
+	/**
+	 * Snapshot every shape and connector of the document being edited, the
+	 * uncommitted drafts left out. Inside a `canvas` object that is the nested
+	 * document: what is drawn dimmed around it is left out too.
+	 */
 	async captureObjects(): Promise<ObjectSnapshot[]> {
 		return this.page.evaluate(
 			({
@@ -164,6 +168,7 @@ export class CanvasDriver {
 				connectorSelector,
 				previewSelector,
 				pendingConnectorSelector,
+				outerDocumentSelector,
 			}) =>
 				[
 					...document.querySelectorAll(
@@ -178,7 +183,8 @@ export class CanvasDriver {
 					.filter(
 						(el) =>
 							!el.closest(previewSelector) &&
-							!el.closest(pendingConnectorSelector),
+							!el.closest(pendingConnectorSelector) &&
+							!el.closest(outerDocumentSelector),
 					)
 					.map((el) => {
 						// Colors come from emotion CSS rather than SVG attributes, so they
@@ -229,6 +235,7 @@ export class CanvasDriver {
 				connectorSelector: selectors.connectorPolyline,
 				previewSelector: selectors.drawingPreview,
 				pendingConnectorSelector: selectors.pendingConnector,
+				outerDocumentSelector: selectors.outerDocument,
 			},
 		);
 	}
@@ -984,7 +991,7 @@ export class CanvasDriver {
 	 * A click that changes the DOM is followed by an assertion on that change; this covers
 	 * the clicks whose effect is invisible, such as re-clicking an already-selected shape.
 	 */
-	private async waitForGestureBatch() {
+	async waitForGestureBatch() {
 		await this.page.evaluate(
 			() =>
 				new Promise((resolve) =>
@@ -1059,11 +1066,17 @@ export class CanvasDriver {
 		await expect(this.textEditorSurface()).toBeFocused();
 	}
 
-	/** Double-click to open the text editor and type; commit with commitText(). */
-	async typeTextAt(point: { x: number; y: number }, text: string) {
+	/** Double-click a content coordinate, asserting nothing about what it opens. */
+	async doubleClickAt(point: { x: number; y: number }) {
 		await this.measureOrigin();
 		const screen = this.toScreen(point);
 		await this.page.mouse.dblclick(screen.x, screen.y);
+		await this.waitForGestureBatch();
+	}
+
+	/** Double-click to open the text editor and type; commit with commitText(). */
+	async typeTextAt(point: { x: number; y: number }, text: string) {
+		await this.doubleClickAt(point);
 		await this.waitForTextEditor();
 		await this.page.keyboard.type(text);
 	}
@@ -1724,11 +1737,19 @@ export class CanvasDriver {
 	/** DOM-order index among shapes, excluding connectors; later elements are in front in SVG. */
 	async objectIndex(id: string): Promise<number> {
 		return this.page.evaluate(
-			({ objectSelector, previewSelector, targetId }) => {
+			({
+				objectSelector,
+				previewSelector,
+				outerDocumentSelector,
+				targetId,
+			}) => {
 				const objects = [
 					...document.querySelectorAll(objectSelector),
 					// The drag-drawing ghost carries data-kind=object but is uncommitted, so drop it.
-				].filter((el) => !el.closest(previewSelector));
+				].filter(
+					(el) =>
+						!el.closest(previewSelector) && !el.closest(outerDocumentSelector),
+				);
 				return objects.findIndex(
 					(el) => el.getAttribute("data-id") === targetId,
 				);
@@ -1736,6 +1757,7 @@ export class CanvasDriver {
 			{
 				objectSelector: selectors.object,
 				previewSelector: selectors.drawingPreview,
+				outerDocumentSelector: selectors.outerDocument,
 				targetId: id,
 			},
 		);
@@ -1748,19 +1770,30 @@ export class CanvasDriver {
 	 */
 	async zOrderIndex(id: string): Promise<number> {
 		return this.page.evaluate(
-			({ objectSelector, connectorSelector, previewSelector, targetId }) =>
+			({
+				objectSelector,
+				connectorSelector,
+				previewSelector,
+				outerDocumentSelector,
+				targetId,
+			}) =>
 				[
 					...document.querySelectorAll(
 						`${objectSelector}, ${connectorSelector}`,
 					),
 				]
 					// The drag-drawing ghost carries data-kind=object but is uncommitted, so drop it.
-					.filter((el) => !el.closest(previewSelector))
+					.filter(
+						(el) =>
+							!el.closest(previewSelector) &&
+							!el.closest(outerDocumentSelector),
+					)
 					.findIndex((el) => el.getAttribute("data-id") === targetId),
 			{
 				objectSelector: selectors.object,
 				connectorSelector: selectors.connectorPolyline,
 				previewSelector: selectors.drawingPreview,
+				outerDocumentSelector: selectors.outerDocument,
 				targetId: id,
 			},
 		);

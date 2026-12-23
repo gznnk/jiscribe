@@ -1,6 +1,7 @@
 import { findFirstEndSectionId } from "./findFirstEndSectionId";
 import { isPreviewToggleRegistered } from "./isPreviewToggleRegistered";
 import type { CommandRegistry } from "../../../../commands/CommandRegistry";
+import { LeaveCanvasCommand } from "../../../../commands/view/LeaveCanvasCommand";
 import { ToggleSidebarsCommand } from "../../../../commands/view/ToggleSidebarsCommand";
 import type { Stencil } from "../../../objects/Stencil";
 import type { StencilRegistry } from "../../../objects/StencilRegistry";
@@ -23,6 +24,7 @@ export type ResolvedToolbarItem =
 	| { type: "propertyPanelToggle" }
 	| { type: "sidebarsToggle" }
 	| { type: "previewToggle" }
+	| { type: "leaveCanvas" }
 	| { type: "divider" }
 	| { type: "slot"; id: string; node: React.ReactNode };
 
@@ -42,12 +44,18 @@ export type ToolbarResolutionContext = {
 	stencil: StencilRegistry;
 	/**
 	 * Registry the `command` items are looked up in; an unknown id is dropped,
-	 * and so is a `sidebarsToggle` while `toggleSidebars` is missing, or a
-	 * `previewToggle` while `togglePreview` is. Only the
+	 * and so is a `sidebarsToggle` while `toggleSidebars` is missing, a
+	 * `previewToggle` while `togglePreview` is, or a `leaveCanvas` while the
+	 * command of that name is. Only the
 	 * existence of the command is read here — the button resolves the command
 	 * itself, so the two never disagree.
 	 */
 	command: CommandRegistry;
+	/**
+	 * Whether the person is editing inside a `canvas` object; a `leaveCanvas`
+	 * item is dropped while false.
+	 */
+	isCanvasEntered: boolean;
 };
 
 /**
@@ -170,6 +178,11 @@ const resolveToolbarItem = (
 			return context.command.get(ToggleSidebarsCommand.id) ? [item] : [];
 		case "previewToggle":
 			return isPreviewToggleRegistered(context.command) ? [item] : [];
+		case "leaveCanvas":
+			return context.isCanvasEntered &&
+				context.command.get(LeaveCanvasCommand.id)
+				? [item]
+				: [];
 		default:
 			return [item];
 	}

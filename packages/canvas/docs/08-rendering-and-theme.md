@@ -18,7 +18,7 @@ The dependency contract is that they do not depend on `controllers` (a prohibiti
 
 Main structure:
 
-- `layers/` … the layers, one per render stacking level
+- `layers/` … the layers, one per render stacking level (`background/`, `content/`, and `outerDocument/`, drawn only while inside a `canvas` object)
 - `objects/` … per-shape components and the parts they build on (e.g. `primitives/`, `connector/`, `base/TextOverlay`)
 - `defs/` … the canvas-wide SVG `<defs>`; the canvas holds nothing of its own there and lists the `svgDefs` registered object types ship (filters, gradients, etc.)
 
@@ -37,8 +37,8 @@ in one hook, `useIsTextLegible` (`rendering/objects/useIsTextLegible.ts`), which
   canvas around (tests, previews) the context is null and every text is drawn.
 - The element stays mounted while hidden, so zooming back in does not remount every box at once.
 - An export clones the live DOM and reads the text back off it, so the store is put in its snapshot state
-  inside the same `flushSync` as the export's render scope (`useSnapshotRenderScope`), and every text is
-  drawn for that span whatever the zoom.
+  inside the same `flushSync` as the export's render scope (`useSnapshotRenderScope`), and every text the
+  export draws is drawn for that span whatever the zoom.
 - A box whose content draws larger than its `fontSize` passes its `maxFontSize` to `TextOverlayFrame`:
   `TextOverlay` the largest run size, the Markdown plugin its largest heading.
 - A text object is still picked while hidden: it is hit through computed bands, not through its overlay.
@@ -78,6 +78,30 @@ inside a `<g transform="translate(dx dy)">`. The start state keeps its identity 
 - It rests on `moveByDelta` being a pure translation of the drawing (see `MoveByDeltaFunction`). The
   drop clears the preview in the same state that holds the final positions, so the frame that commits
   draws from the state alone.
+
+## Around a `canvas` object being edited
+
+While the person is inside a `canvas` object, the objects of the state are the nested document's
+([State Update Flow](./06-state-update-flow.md), "Editing Inside a Canvas Object"), and what surrounds them is drawn
+from `enteredCanvas`. From back to front the SVG holds the grid, the outer document, the frame's region, then the
+objects being edited with their control layers, as outside.
+
+- **The outer document** (`OuterDocument`) is drawn in its own space, dimmed to `OUTER_DOCUMENT_OPACITY`, and takes
+  no pointer. The entered frame is left out, while a connector attached to it is still drawn. Its labels are given
+  its own surface and backdrops, so an auto label keeps its color and only dims, and its texts are dropped by the size
+  they are seen at (`useScaledZoomStore`) — during an export too, since none of the outer document is in it. It is
+  culled to the viewport like the objects being edited, and a pan re-renders it only when an object crosses into or
+  out of view.
+- **The region** (`EnteredCanvasRegion`) is the frame's rect at full strength: the nested document's `background`,
+  when it has one, and the outline the frame has from outside. The nested objects are drawn over it unclipped.
+- **The page keeps the outer document's look**: the SVG's background is the outer `background`, the grid line color is
+  derived from it, and the grid is ruled in the outer document's space (`CanvasView`'s `gridSpace`), so its lines
+  stay where they were.
+
+`EnteredCanvasSurroundings` (`controllers/ui/feedback/`) runs the passes over the outer objects and is mounted only
+while inside, handed to `CanvasView` as its `underlay`. Everything it draws is marked
+`data-canvas-export="exclude"`. The images of both documents stay loaded for as long as the person is inside
+(`useDocImages`), so leaving asks the host for none of them again.
 
 ## Choose between "presentation attribute" and "CSS" for color
 
@@ -139,8 +163,9 @@ A label's background is the exception — a connector label's `fill`, and the `l
 to the document surface color (so the label knocks out the line behind it). That
 is the document's `background` when it is opaque, otherwise what shows through it: for the page's own
 document the theme's canvas colour, `theme.canvasBg`, which stays a CSS variable and so still follows the
-theme, and for the document a nested canvas holds the surface around its frame. `<Canvas>` works it out from `state.background`
-(`rendering/objects/utils/resolveDocumentSurface.ts`) and hands it down through `DocumentSurfaceContext`
+theme, and for the document a nested canvas holds the surface around its frame. `<Canvas>` works it out for the document
+being edited (`rendering/objects/utils/resolveDocumentSurface.ts`) — inside a `canvas` object, over the outer
+document's surface — and hands it down through `DocumentSurfaceContext`
 (`rendering/objects/DocumentSurfaceContext.ts`), which the labels and
 the label-fill swatches read; image export bakes the labels' computed style, so it follows too. Opaque means
 the browser resolves it to an `rgb()` color with alpha 1. Anything else keeps the value below

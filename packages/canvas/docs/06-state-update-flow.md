@@ -89,7 +89,9 @@ changed. Whoever wants the swap sets `state.pendingScopeChange` — the `ENTER_C
 `LEAVE_CANVAS` actions, or a command or gesture handler (`requestLeaveCanvas`, which first
 closes a drag, an open text edit or a path in progress). The transition is settled and
 recorded as usual, against the document it ran on; then `applyPendingScopeChange` carries
-the request out and clears it, and nothing settles the result.
+the request out and clears it, and nothing settles the result. A person asks by a
+double-click ([Gesture System](./04-gesture-system.md)), by Enter or Escape, or with the
+toolbar's back button ([Command System](./05-command-system.md)).
 
 - **Entering** (`enterCanvas`) takes the outer document from the present history entry, so
   a preview nobody committed is dropped. It is refused, leaving the state as it was, when
@@ -99,10 +101,16 @@ the request out and clears it, and nothing settles the result.
   `viewOnly` included, leaves this way.
 - **Neither is an edit**: no history entry, no `commitVersion`, no save request. Both end a
   run of coalesced edits.
-- **Nothing moves on screen.** The view is mapped through the fit the frame is drawn at
-  (`mapViewportIntoFrame` / `mapViewportOutOfFrame`), captured on entering and kept whatever
-  is edited inside. It is taken again only when the frame's rect changes in the outer
-  document under the person (`replaceEnteredCanvasOuter`).
+- **Entering moves nothing on screen.** The view is mapped through the fit the frame is drawn at
+  (`mapViewportIntoFrame`), captured on entering and kept whatever is edited inside. It is
+  taken again only when the frame's rect changes in the outer document under the person
+  (`replaceEnteredCanvasOuter`). What is drawn around the frame is in
+  [Rendering and Theme](./08-rendering-and-theme.md).
+- **Leaving leaves the outer document where it is on screen** (`mapViewportOutOfFrame`), except
+  that a zoom beyond the range outside is brought to its nearer end about the centre of the view.
+  The frame then draws its document as any frame does, fitted to the edited content and
+  clipped, so an edit that changed the content's extent or `view.padding` shows the drawing at
+  another scale.
 - **Zoom factors are the nested document's.** Its own size is 100%, and the view goes out as
   far as the outer document could be seen at its minimum (`readZoomRange`). Rounding is
   relative to the fit's scale, so a step still changes something in a frame drawn very small.

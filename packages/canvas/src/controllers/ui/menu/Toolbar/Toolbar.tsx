@@ -22,10 +22,12 @@ import {
 	type ResolvedToolbarSection,
 } from "./utils/resolveToolbarSections";
 import { useCanvasMessages } from "../../../../foundation/i18n/CanvasMessagesContext";
+import { LeaveCanvasCommand } from "../../../commands/view/LeaveCanvasCommand";
 import { TogglePreviewCommand } from "../../../commands/view/TogglePreviewCommand";
 import { ToggleSidebarsCommand } from "../../../commands/view/ToggleSidebarsCommand";
 import { commandAction } from "../../../gestures/handlers/menu/utils/menuActions";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
+import { LeaveCanvasIcon } from "../../icons/LeaveCanvasIcon";
 import { PreviewIcon } from "../../icons/PreviewIcon";
 import { SidebarIcon } from "../../icons/SidebarIcon";
 import { StencilCategoryMenu } from "../StencilLibrary/StencilCategoryMenu";
@@ -59,6 +61,11 @@ type ToolbarProps = {
 	 * inside it for the pills.
 	 */
 	isChromeExpanded: boolean;
+	/**
+	 * Whether the person is editing inside a `canvas` object, which puts the
+	 * `leaveCanvas` item on the bar
+	 */
+	isCanvasEntered: boolean;
 };
 
 /** Stable within a resolved bar; the index only serves the anonymous items. */
@@ -91,7 +98,8 @@ const toolbarItemKey = (item: ResolvedToolbarItem, index: number): string => {
  * - Zoom +/-, the readout and every `command` item go through the command
  *   system (ToolbarHandler → handleCommand), the same path as the keyboard
  *   shortcuts and the context menu. So do the sidebar toggles, the switch
- *   for both and the preview toggle, wherever the host asked for those items. The help modal and the
+ *   for both, the preview toggle and the way out of a canvas object, wherever
+ *   the host asked for those items. The help modal and the
  *   panels themselves are rendered by Canvas from reducer state.
  *
  * Everything the bar draws from arrives as a prop except whether each command
@@ -109,16 +117,18 @@ const ToolbarComponent: React.FC<ToolbarProps> = ({
 	isStencilLibraryPanelShown,
 	isPropertyPanelShown,
 	isChromeExpanded,
+	isCanvasEntered,
 }) => {
 	const messages = useCanvasMessages();
 	const { stencil, command } = useCanvasRegistries();
 
-	// Resolved once per (sections, registries) tuple, not inline in the render
+	// Resolved once per (sections, registries, isCanvasEntered) tuple, not inline in the render
 	// map: the bar re-renders on every zoom step, and a per-render `presets`
 	// array would defeat StencilCategoryMenu's memo.
 	const resolvedSections = useMemo(
-		() => resolveToolbarSections(sections, { stencil, command }),
-		[sections, stencil, command],
+		() =>
+			resolveToolbarSections(sections, { stencil, command, isCanvasEntered }),
+		[sections, stencil, command, isCanvasEntered],
 	);
 
 	const pills = useMemo(
@@ -209,6 +219,13 @@ const ToolbarComponent: React.FC<ToolbarProps> = ({
 					>
 						<PreviewIcon />
 					</ToolbarToggleButton>
+				);
+			case "leaveCanvas":
+				return (
+					<ToolbarCommandButton
+						commandId={LeaveCanvasCommand.id}
+						icon={LeaveCanvasIcon}
+					/>
 				);
 			case "divider":
 				return <ToolbarDivider />;

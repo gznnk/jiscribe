@@ -68,12 +68,30 @@ Command パターンで一元管理するしくみ。
 経由で実行され、その `execute` が `past` / `future` から `present` を復元する（専用の
 `UNDO` / `REDO` アクションは存在しない）。
 
+### `canvas` 図形に出入りするキー
+
+`canvas` 図形は自分の文書を持ち、その場で編集する（[状態更新フロー](./06-state-update-flow.ja.md)
+の「canvas 図形の中の編集」）。出入りは 3 つのコマンドが受け持つ。
+
+- `enterCanvas`（Enter）は、選択がその `canvas` 図形 1 つだけのときに中に入る。この図形はテキストを
+  持たないので、`start-text-edit` が同時にキーを取ることはない。
+- `leaveCanvas`（ショートカット無し）は、中で何を選んでいても何を開いていても外に出る。テキスト編集は確定し、
+  構えたツールは下ろす。ツールバーの戻るボタンが実行する。
+- `escapeCanvas`（Escape）は、他にキーを取るものが無くなったら外に出る。Escape はテキストエディタ・
+  選んだ部分・図形・canvas の順に 1 段ずつ抜けることになる。開いているカテゴリフライアウトや
+  「その他の図形」ポップオーバーを閉じるのと、構えたツールを下ろすのが先なのは、外にいるときと同じ。
+
+外に出るコマンドが 2 つあるのは、1 つのキーで同時に実行できるコマンドは 1 つだけという決まりがあり、図形を
+選んでいる間の Escape は `escapeSelection` のものだが、ボタンはそのときも効く必要があるため。`enterCanvas` と `escapeCanvas` は、
+モーダルとコンテキストメニューが開いている間も実行できない。3 つとも `"edit"` のコマンドである。`"view"` だと
+押下中やドラッグ中にも走り、その続きがもう一方の文書のものを対象にしてしまう。
+
 ### path を開いている間のキー
 
 polyline / polygon の頂点を 1 つずつ置いている間（`mode.path`。[ジェスチャーシステム](./04-gesture-system.ja.md)参照）は、
 Enter と Escape で確定し（`finishPathDraw`）、Backspace・Delete・Ctrl/Cmd+Z で直前の頂点を取り消す
 （`removeLastPathPoint`。最後の 1 点を取り消すとツールは構えたまま残る）。普段これらのキーを取るコマンド
-（`escapeSelection`・`start-text-edit`・`delete`・`undo`）は、選択の有無を問わず path を開いている間は
+（`escapeSelection`・`escapeCanvas`・`start-text-edit`・`enterCanvas`・`delete`・`undo`）は、選択の有無を問わず path を開いている間は
 実行できず、`deselectAll` と `redo` も同じ。ツールバーの undo / redo は無効に見え、ホストの履歴ハンドルは
 undo・redo・revert を断る。キーの行き先は `canExecute` だけで決まる。例外はホストの `onUndo` で、
 `canExecute` を見ずに呼ばれるため、path を開いている間に Ctrl/Cmd+Z がそちらへ行かないことは

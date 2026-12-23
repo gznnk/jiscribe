@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createTestState } from "./support/createTestState";
 import { applyActions, command, runCommands } from "./support/dispatch";
 import { twoRectsDoc } from "./support/fixtures";
+import { insideFrame, openedOn, outerDoc } from "./support/nestedCanvas";
 import type { CanvasPlugin } from "../../../plugin/CanvasPlugin";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { ClipboardData } from "../../commands/selection/ClipboardData";
@@ -103,6 +104,25 @@ describe("canvasReducer (integration)", () => {
 			expect(zoomed.viewport.zoom).toBeGreaterThan(state.viewport.zoom);
 			expect(zoomed.commitVersion).toBe(state.commitVersion);
 		});
+
+		it.each([
+			["leaveCanvas", insideFrame()],
+			["escapeCanvas", insideFrame()],
+			[
+				"enterCanvas",
+				openedOn(outerDoc(), { selection: selectionOf(["frame-1"]) }),
+			],
+		])(
+			"refuses %s mid-drag, which would swap the document under the pointer",
+			(commandId, idle) => {
+				expect(runCommands(idle, commandId).enteredCanvas).not.toEqual(
+					idle.enteredCanvas,
+				);
+
+				const dragging = { ...idle, drag: createState(true).drag };
+				expect(runCommands(dragging, commandId)).toBe(dragging);
+			},
+		);
 
 		it("refuses a plugin command without a category mid-drag", () => {
 			const reducer = createCanvasReducer(

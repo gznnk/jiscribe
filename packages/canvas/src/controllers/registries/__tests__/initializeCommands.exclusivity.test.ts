@@ -6,6 +6,11 @@ import { createTestPathDrawMode } from "../../__tests__/support/createTestPathDr
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { Command, KeyBinding } from "../../commands/CommandTypes";
 import { getPlatformShortcuts } from "../../commands/CommandUtils";
+import {
+	insideFrame,
+	openedOn,
+	outerDoc,
+} from "../../reducer/__tests__/support/nestedCanvas";
 import { createInitialControllerState } from "../../reducer/createInitialControllerState";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import { vertexPartSelection } from "../../selection/__tests__/support/vertexPartSelection";
@@ -61,6 +66,18 @@ const historyDepth = (past: number, future: number) => {
 		present: seed.present,
 		future: Array.from({ length: future }, () => seed.present),
 	};
+};
+
+/** A canvas object being edited, with nothing selected in it. */
+const inside = insideFrame();
+
+/** A canvas object that is the whole selection, seen from outside. */
+const frameSelected = openedOn(outerDoc(), {
+	selection: selectionOf(["frame-1"]),
+});
+
+const contextMenuOpen: Pick<CanvasControllerState, "contextMenuPosition"> = {
+	contextMenuPosition: { clientX: 0, clientY: 0 },
 };
 
 /**
@@ -158,6 +175,57 @@ const STATE_MATRIX: { name: string; state: CanvasControllerState }[] = [
 			selection: selectionOf(["rect-1"]),
 			history: historyDepth(1, 1),
 		}),
+	},
+	{ name: "canvas object selected", state: frameSelected },
+	{
+		name: "canvas object selected, a modal open",
+		state: { ...frameSelected, activeModal: "shortcutHelp" },
+	},
+	{
+		name: "canvas object selected, the context menu open",
+		state: { ...frameSelected, ...contextMenuOpen },
+	},
+	{ name: "inside a canvas object, nothing selected", state: inside },
+	{
+		name: "inside a canvas object, one object selected",
+		state: { ...inside, selection: selectionOf(["inner-1"]) },
+	},
+	{
+		name: "inside a canvas object, a draw tool armed",
+		state: {
+			...inside,
+			mode: {
+				kind: "draw",
+				preset: { id: "rect", objectType: "rect" },
+			} as CanvasControllerState["mode"],
+		},
+	},
+	{
+		name: "path being placed inside a canvas object",
+		state: {
+			...inside,
+			mode: createTestPathDrawMode(),
+			history: historyDepth(1, 1),
+		},
+	},
+	{
+		name: "inside a canvas object, text editing in progress",
+		state: {
+			...inside,
+			selection: selectionOf(["inner-1"], {
+				kind: TEXT_SLOT_PART_KIND,
+				ranges: [{ anchorId: "body", focusId: "body" }],
+			}),
+			mode: { kind: "textEdit", draft: { text: "" } },
+		},
+	},
+	{
+		name: "inside a canvas object, stencil flyout open",
+		state: { ...inside, stencilLibraryOpenCategory: "flowchart" },
+	},
+	{
+		name: "inside a canvas object, the context menu open",
+		state: { ...inside, ...contextMenuOpen },
 	},
 	{
 		name: "zoom at its floor",
@@ -412,6 +480,81 @@ describe("command shortcut routing exclusivity", () => {
 		expect(matchedIds("Delete", {})).toEqual(["removeLastPathPoint", "delete"]);
 	});
 
+	// The sweep only proves no two are available at once; this pins which one the
+	// keys that enter, step out of and leave a canvas object reach.
+	it("hands Enter and Escape to one command each around a canvas object", () => {
+		stubPlatform("win");
+		const availableIds = (
+			state: CanvasControllerState,
+			code: "Enter" | "Escape",
+		): string[] =>
+			registries.command
+				.findAllByShortcut(
+					keyEvent(code, code, {
+						ctrlKey: false,
+						shiftKey: false,
+						altKey: false,
+						metaKey: false,
+					}),
+				)
+				.filter((command) => command.canExecute(state, registries))
+				.map((command) => command.id);
+		const routing = Object.fromEntries(
+			STATE_MATRIX.filter(({ name }) => /canvas object/.test(name)).map(
+				({ name, state }) => [
+					name,
+					{
+						Enter: availableIds(state, "Enter"),
+						Escape: availableIds(state, "Escape"),
+					},
+				],
+			),
+		);
+		expect(routing).toEqual({
+			"canvas object selected": {
+				Enter: ["enterCanvas"],
+				Escape: ["escapeSelection"],
+			},
+			"canvas object selected, a modal open": {
+				Enter: [],
+				Escape: ["escapeSelection"],
+			},
+			"canvas object selected, the context menu open": {
+				Enter: [],
+				Escape: ["escapeSelection"],
+			},
+			"inside a canvas object, nothing selected": {
+				Enter: [],
+				Escape: ["escapeCanvas"],
+			},
+			"inside a canvas object, one object selected": {
+				Enter: ["start-text-edit"],
+				Escape: ["escapeSelection"],
+			},
+			"inside a canvas object, a draw tool armed": {
+				Enter: [],
+				Escape: ["escapeSelection"],
+			},
+			"path being placed inside a canvas object": {
+				Enter: ["finishPathDraw"],
+				Escape: ["finishPathDraw"],
+			},
+			// The editor takes both keys before the canvas does.
+			"inside a canvas object, text editing in progress": {
+				Enter: [],
+				Escape: ["escapeSelection"],
+			},
+			"inside a canvas object, stencil flyout open": {
+				Enter: [],
+				Escape: ["escapeSelection"],
+			},
+			"inside a canvas object, the context menu open": {
+				Enter: [],
+				Escape: [],
+			},
+		});
+	});
+
 	// The sweep only proves no two are available at once; this pins which one is
 	// while a path is open, over the states that would otherwise hand each key to
 	// escapeSelection, start-text-edit, delete or undo.
@@ -442,7 +585,7 @@ describe("command shortcut routing exclusivity", () => {
 			const pathStates = STATE_MATRIX.filter(({ name }) =>
 				name.startsWith("path being placed"),
 			);
-			expect(pathStates).toHaveLength(2);
+			expect(pathStates).toHaveLength(3);
 			for (const { name, state } of pathStates) {
 				expect(availableIds(state, "Escape"), name).toEqual(["finishPathDraw"]);
 				expect(availableIds(state, "Enter"), name).toEqual(["finishPathDraw"]);

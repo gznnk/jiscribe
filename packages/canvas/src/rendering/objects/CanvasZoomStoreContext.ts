@@ -21,7 +21,10 @@ export type CanvasZoomStore = {
 	subscribe: (listener: () => void) => () => void;
 	/** The zoom the canvas is drawn at: screen CSS px per world unit. */
 	getZoom: () => number;
-	/** True while a snapshot clones the live SVG, when every object must draw in full. */
+	/**
+	 * True while a snapshot clones the live SVG, when every object it draws must
+	 * be drawn in full; always false for objects it leaves out (useScaledZoomStore).
+	 */
 	isSnapshotRendering: () => boolean;
 };
 

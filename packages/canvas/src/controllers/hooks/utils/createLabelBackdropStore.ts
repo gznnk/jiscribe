@@ -4,7 +4,7 @@ import type {
 } from "../../../rendering/objects/LabelBackdropStoreContext";
 import { NO_LABEL_BACKDROP_LAYERS } from "../../../rendering/objects/LabelBackdropStoreContext";
 
-/** The backdrop store with the writes only the owning `<Canvas>` makes. */
+/** The backdrop store with the writes only its owner makes (useLabelBackdropStore). */
 export type WritableLabelBackdropStore = LabelBackdropStore & {
 	/**
 	 * Replaces every label's layers without notifying, so a write during render
