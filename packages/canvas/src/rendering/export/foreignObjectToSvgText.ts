@@ -18,6 +18,7 @@
 
 import type {
 	TextRun,
+	TextRunMarks,
 	VerticalAlign,
 	VisualLine,
 	TextMeasureFont,
@@ -25,14 +26,20 @@ import type {
 import {
 	VerticalAligns,
 	isSpaceCharacter,
+	isTextLinkUrl,
 	layoutVisualLines,
 	richTextToPlain,
 	sliceRichText,
 } from "@jiscribe/doc";
 
 import { borderStyleToDasharray } from "./borderStyleToDasharray";
+import { toSvgFill } from "./toSvgFill";
 import { isTransparentColor } from "../../foundation/color/isTransparentColor";
 import { isConnectorLabelPart } from "../objects/connector/ConnectorLabel/isConnectorLabelPart";
+import {
+	INLINE_CODE_CORNER_RADIUS,
+	TEXT_LINK_TARGET_ATTRIBUTES,
+} from "../objects/utils/resolveTextRunCss";
 import { verticalAlignToAlignItems } from "../objects/utils/verticalAlignToAlignItems";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -91,12 +98,35 @@ const readForeignObjectGeometry = (
 });
 
 /**
+ * The marks a run is drawn with, in the fields of the run itself, which is what
+ * cutting it into lines (sliceRichText) carries over. Its ground is `highlight`
+ * whichever mark painted it: the color is the one drawn, and `code` then stands for
+ * the rounded corners alone.
+ */
+const readRunMarks = (
+	runElement: Element,
+	style: CSSStyleDeclaration,
+): TextRunMarks => {
+	const firstChild = runElement.firstElementChild;
+	const href =
+		firstChild?.tagName === "A" ? firstChild.getAttribute("href") : null;
+	return {
+		...(href !== null && { link: href }),
+		...(!isTransparentColor(style.backgroundColor) && {
+			highlight: style.backgroundColor,
+		}),
+		...(parsePxOr(style.borderTopLeftRadius, 0) > 0 && { code: true }),
+	};
+};
+
+/**
  * The runs the drawn text is split into: one per `<span>` the overlay emits for a
  * body styled per range (RichTextContent), and a single unstyled run for a body
  * that is not — which is the shape of every text this used to handle.
  *
  * @param contentElement - The element holding the text (the TextOverlayFrame content box)
- * @returns The runs in drawing order, each carrying only what it overrides
+ * @returns The runs in drawing order, each carrying only what it overrides or is
+ *   marked with
  */
 const readTextRuns = (contentElement: Element): TextRun[] => {
 	const runs: TextRun[] = [];
@@ -109,7 +139,8 @@ const readTextRuns = (contentElement: Element): TextRun[] => {
 			runs.push({ text });
 			continue;
 		}
-		const style = getComputedStyle(node as Element);
+		const element = node as Element;
+		const style = getComputedStyle(element);
 		runs.push({
 			text,
 			fontColor: style.color || undefined,
@@ -118,6 +149,8 @@ const readTextRuns = (contentElement: Element): TextRun[] => {
 			fontWeight: style.fontWeight || undefined,
 			fontStyle: style.fontStyle || undefined,
 			textDecoration: style.textDecorationLine || undefined,
+			// Not off the block a Markdown body is flattened from, which is no run.
+			...(element.tagName === "SPAN" && readRunMarks(element, style)),
 		});
 	}
 	return runs;
@@ -234,14 +267,20 @@ const mergeDecorationLines = (
 	return lines.size === 0 ? "none" : [...lines].join(" ");
 };
 
-/** The typography a run is drawn with: the box's, with the run's own overrides on top. */
+/**
+ * The typography a run is drawn with: the box's, with the run's own overrides on
+ * top, and a link's underline beside whichever lines the two draw.
+ */
 const resolveRunStyle = (run: TextRun, base: SvgTextStyle): SvgTextStyle => ({
 	...base,
 	fontSize: run.fontSize ?? base.fontSize,
 	fontFamily: run.fontFamily ?? base.fontFamily,
 	fontWeight: run.fontWeight ?? base.fontWeight,
 	fontStyle: run.fontStyle ?? base.fontStyle,
-	textDecoration: mergeDecorationLines(base.textDecoration, run.textDecoration),
+	textDecoration: mergeDecorationLines(
+		mergeDecorationLines(base.textDecoration, run.textDecoration),
+		run.link === undefined ? undefined : "underline",
+	),
 	fill: run.fontColor ?? base.fill,
 });
 
@@ -255,15 +294,76 @@ const RUN_ATTRIBUTES = [
 	["text-decoration", (style: SvgTextStyle) => style.textDecoration],
 ] as const;
 
+/** Writes the attributes a run does not inherit from the `<text>` onto its `<tspan>`. */
+const setRunAttributes = (
+	tspan: SVGTSpanElement,
+	run: TextRun,
+	base: SvgTextStyle,
+): void => {
+	const runStyle = resolveRunStyle(run, base);
+	for (const [name, read] of RUN_ATTRIBUTES) {
+		if (read(runStyle) !== read(base)) {
+			tspan.setAttribute(name, read(runStyle));
+		}
+	}
+};
+
+/** One run's own `<tspan>`, inside an `<a>` where the run links somewhere that may be opened. */
+const createRunNode = (run: TextRun, base: SvgTextStyle): SVGElement => {
+	const runSpan = document.createElementNS(SVG_NS, "tspan");
+	setRunAttributes(runSpan, run, base);
+	runSpan.textContent = run.text;
+	if (!isTextLinkUrl(run.link)) {
+		return runSpan;
+	}
+	const anchor = document.createElementNS(SVG_NS, "a");
+	anchor.setAttribute("href", run.link);
+	for (const [name, value] of Object.entries(TEXT_LINK_TARGET_ATTRIBUTES)) {
+		anchor.setAttribute(name, value);
+	}
+	anchor.appendChild(runSpan);
+	return anchor;
+};
+
+/** Where a run's ground is drawn, in the coordinates of the `<text>` it goes behind. */
+type GroundRect = { x: number; y: number; width: number; height: number };
+
+/** The `<rect>` a highlight or inline code is drawn on. */
+const createGroundRect = (
+	{ x, y, width, height }: GroundRect,
+	color: string,
+	isCode: boolean,
+): SVGRectElement => {
+	const rect = document.createElementNS(SVG_NS, "rect");
+	rect.setAttribute("x", String(x));
+	rect.setAttribute("y", String(y));
+	rect.setAttribute("width", String(width));
+	rect.setAttribute("height", String(height));
+	if (isCode) {
+		rect.setAttribute("rx", String(INLINE_CODE_CORNER_RADIUS));
+		rect.setAttribute("ry", String(INLINE_CODE_CORNER_RADIUS));
+	}
+	const { fill, fillOpacity } = toSvgFill(color);
+	rect.setAttribute("fill", fill);
+	if (fillOpacity !== undefined) {
+		rect.setAttribute("fill-opacity", String(fillOpacity));
+	}
+	return rect;
+};
+
 /**
- * Builds the `<text>` reproducing the HTML text of a box.
+ * Builds the `<text>` reproducing the HTML text of a box, and the `<rect>`s its
+ * highlights and inline code are drawn on: one per run and line, as tall as the
+ * run's font (its ascent and descent) rather than the line, which is what CSS
+ * paints an inline background on.
  *
  * The lines come from the same layout the canvas draws with
  * (layoutVisualLines), so an exported line breaks where the drawn one does, and
  * a body styled per range is measured run by run. Each line is one `<tspan>`
  * placed at its baseline and pinned to the width that layout measured (see the
- * textLength note below); a line that mixes typography holds one nested
- * `<tspan>` per run, carrying only what that run does not inherit.
+ * textLength note below); a line that mixes typography or has a link in it holds
+ * one nested `<tspan>` per run, carrying only what that run does not inherit, a
+ * link's inside an `<a>`.
  *
  * Baseline math follows the CSS inline layout model: each line box is
  * `line-height` tall, the font's content box (ascent + descent) is centered
@@ -271,13 +371,15 @@ const RUN_ATTRIBUTES = [
  * `halfLeading + ascent` from the line box top. Using the real font metrics
  * from TextMetrics (instead of an approximation like `0.8 * fontSize`) keeps
  * the exported text vertically aligned with the on-screen rendering.
+ *
+ * @returns The elements in painting order, the `<text>` last
  */
 const createSvgText = (
 	runs: TextRun[],
 	style: SvgTextStyle,
 	box: TextLayoutBox,
 	measureContext: CanvasRenderingContext2D,
-): SVGTextElement => {
+): SVGElement[] => {
 	const innerWidth = Math.max(0, box.width - box.insetX * 2);
 	const baseFont: TextMeasureFont = {
 		fontSize: style.fontSize,
@@ -293,6 +395,25 @@ const createSvgText = (
 	// the connector label — still exports as it is drawn.
 	const lineHeightRatio = style.lineHeight / style.fontSize;
 
+	/**
+	 * Real metrics of a run's font. fontBoundingBox* is supported by all modern
+	 * browsers; the fallback approximates a typical Latin font.
+	 */
+	const measureFontBox = (
+		run: TextRun,
+		fontSize: number,
+	): { ascent: number; descent: number } => {
+		measureContext.font = fontShorthand({
+			...resolveRunStyle(run, style),
+			fontSize,
+		});
+		const metrics = measureContext.measureText("Mg");
+		return {
+			ascent: metrics.fontBoundingBoxAscent ?? fontSize * 0.8,
+			descent: metrics.fontBoundingBoxDescent ?? fontSize * 0.2,
+		};
+	};
+
 	/** Line box height and baseline offset, from the tallest font drawn on the line. */
 	const measureLineBox = (
 		pieces: TextRun[],
@@ -304,15 +425,7 @@ const createSvgText = (
 		const font = pieces.find((piece) => piece.fontSize === tallest) ?? {
 			text: "",
 		};
-		measureContext.font = fontShorthand({
-			...resolveRunStyle(font, style),
-			fontSize: tallest,
-		});
-		// Real font metrics for the baseline. fontBoundingBox* is supported by all
-		// modern browsers; the fallback approximates a typical Latin font.
-		const metrics = measureContext.measureText("Mg");
-		const ascent = metrics.fontBoundingBoxAscent ?? tallest * 0.8;
-		const descent = metrics.fontBoundingBoxDescent ?? tallest * 0.2;
+		const { ascent, descent } = measureFontBox(font, tallest);
 		const height = tallest * lineHeightRatio;
 		// CSS centers the font's content box inside the line box (half-leading)
 		return { height, baseline: (height - (ascent + descent)) / 2 + ascent };
@@ -328,9 +441,10 @@ const createSvgText = (
 			drawnEnd === line.end
 				? line.width
 				: layoutVisualLines(pieces, baseFont)[0].width;
-		// The line box is the whole line's: a hanging space still sets its height.
-		const lineBox = measureLineBox(lineRuns(runs, line.start, line.end));
-		return { pieces, width, ...lineBox };
+		// The line box is the whole line's: a hanging space still sets its height, and
+		// is still drawn on its run's ground.
+		const linePieces = lineRuns(runs, line.start, line.end);
+		return { pieces, linePieces, width, ...measureLineBox(linePieces) };
 	});
 
 	// x: anchor reference position (left / center / right)
@@ -363,11 +477,50 @@ const createSvgText = (
 	// stretch the glyphs left over across the width the dropped spaces took.
 	textElement.setAttributeNS(XML_NS, "xml:space", "preserve");
 
+	/** The grounds of one line's runs, left to right, cut off at the box's edge as the overlay cuts them. */
+	const createLineGrounds = (
+		line: (typeof lineBoxes)[number],
+		baselineY: number,
+	): SVGRectElement[] => {
+		if (line.linePieces.every((piece) => piece.highlight === undefined)) {
+			return [];
+		}
+		const boxRight = box.x + box.width;
+		const grounds: SVGRectElement[] = [];
+		let x = {
+			start: leftX,
+			middle: centerX - line.width / 2,
+			end: rightX - line.width,
+		}[style.anchor];
+		for (const piece of line.linePieces) {
+			const pieceWidth = layoutVisualLines([piece], baseFont)[0].width;
+			const width = Math.min(x + pieceWidth, boxRight) - x;
+			if (piece.highlight !== undefined && width > 0) {
+				const { ascent, descent } = measureFontBox(
+					piece,
+					piece.fontSize ?? style.fontSize,
+				);
+				grounds.push(
+					createGroundRect(
+						{ x, y: baselineY - ascent, width, height: ascent + descent },
+						piece.highlight,
+						piece.code === true,
+					),
+				);
+			}
+			x += pieceWidth;
+		}
+		return grounds;
+	};
+
+	const groundRects: SVGRectElement[] = [];
 	let lineTop = blockTop;
 	for (const line of lineBoxes) {
 		const tspan = document.createElementNS(SVG_NS, "tspan");
+		const baselineY = lineTop + line.baseline;
 		tspan.setAttribute("x", String(anchorX));
-		tspan.setAttribute("y", String(lineTop + line.baseline));
+		tspan.setAttribute("y", String(baselineY));
+		groundRects.push(...createLineGrounds(line, baselineY));
 		lineTop += line.height;
 		// Nothing carries the drawn font into the exported SVG (it has no
 		// @font-face), so a renderer without the family installed substitutes one
@@ -385,31 +538,19 @@ const createSvgText = (
 		if (styledPieces.length === 0) {
 			// Zero-width space (U+200B) keeps empty lines from collapsing
 			tspan.textContent = "\u200b";
-		} else if (styledPieces.length === 1 && styledPieces[0].text !== "") {
-			const runStyle = resolveRunStyle(styledPieces[0], style);
-			for (const [name, read] of RUN_ATTRIBUTES) {
-				if (read(runStyle) !== read(style)) {
-					tspan.setAttribute(name, read(runStyle));
-				}
-			}
+		} else if (
+			styledPieces.length === 1 &&
+			styledPieces[0].link === undefined
+		) {
+			setRunAttributes(tspan, styledPieces[0], style);
 			tspan.textContent = styledPieces[0].text;
 		} else {
-			for (const piece of styledPieces) {
-				const runStyle = resolveRunStyle(piece, style);
-				const runSpan = document.createElementNS(SVG_NS, "tspan");
-				for (const [name, read] of RUN_ATTRIBUTES) {
-					if (read(runStyle) !== read(style)) {
-						runSpan.setAttribute(name, read(runStyle));
-					}
-				}
-				runSpan.textContent = piece.text;
-				tspan.appendChild(runSpan);
-			}
+			tspan.append(...styledPieces.map((piece) => createRunNode(piece, style)));
 		}
 		textElement.appendChild(tspan);
 	}
 
-	return textElement;
+	return [...groundRects, textElement];
 };
 
 /** The replacement group, carrying over the foreignObject's own transform. */
@@ -464,8 +605,8 @@ export const foreignObjectToSvgText = (
 	const geometry = readForeignObjectGeometry(clonedForeignObject);
 
 	const group = createReplacementGroup(geometry);
-	group.appendChild(
-		createSvgText(
+	group.append(
+		...createSvgText(
 			readTextRuns(textDiv),
 			style,
 			{
@@ -588,8 +729,8 @@ export const connectorLabelToSvgGroup = (
 	// justify-content, see ConnectorLabelStyled), hence "middle": the block is
 	// centered on the box, not offset from the padding edge.
 	const borderWidth = parsePxOr(boxStyle.borderTopWidth, 0);
-	group.appendChild(
-		createSvgText(
+	group.append(
+		...createSvgText(
 			readTextRuns(textBlock),
 			readSvgTextStyle(boxStyle, "middle"),
 			{

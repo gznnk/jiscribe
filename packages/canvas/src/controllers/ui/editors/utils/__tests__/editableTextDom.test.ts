@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
 import type { RichText } from "@jiscribe/doc";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { stubCssColorSupport } from "../../../../../foundation/color/__tests__/support/stubCssColorSupport";
 import { theme } from "../../../../../foundation/theme/themeTokens";
 import {
 	EMPTIED_RUN_ATTRIBUTE_NAME,
@@ -365,6 +366,183 @@ describe("readEditableRichText", () => {
 	});
 });
 
+describe("the marks of a run", () => {
+	const LINK = "https://example.com/docs";
+
+	beforeEach(stubCssColorSupport);
+	afterEach(() => vi.unstubAllGlobals());
+
+	/** The `<a>` elements a body is drawn with. */
+	const anchorsOf = (surface: HTMLElement): HTMLAnchorElement[] =>
+		Array.from(surface.querySelectorAll("a"));
+
+	it("round-trips a link, a highlight and inline code beside the typography", () => {
+		const body = [
+			{ text: "a", link: LINK, fontWeight: "bold" },
+			{ text: "b", highlight: "#ffe08a" },
+			{ text: "c", code: true },
+			{ text: "d", link: LINK, highlight: "#ffe08a", code: true },
+		] satisfies RichText;
+		const surface = createSurface();
+
+		renderEditableRichText(surface, body);
+
+		expect(readEditableRichText(surface)).toEqual(body);
+		expect(hasUnexpectedMarkup(surface)).toBe(false);
+	});
+
+	it("paints a linked run's look on the span alone, the <a> inside adding the underline", () => {
+		const surface = createSurface();
+
+		renderEditableRichText(surface, [
+			{ text: "a", link: LINK, highlight: "#ffe08a", fontSize: 24 },
+		]);
+
+		const [anchor] = anchorsOf(surface);
+		expect(anchor.getAttribute("href")).toBe(LINK);
+		expect(anchor.draggable).toBe(false);
+		expect(anchor.style.textDecoration).toBe("underline");
+		expect(anchor.style.backgroundColor).toBe("");
+		expect(anchor.parentElement?.style.backgroundColor).toBe(
+			"rgb(255, 224, 138)",
+		);
+		expect(anchor.parentElement?.style.fontSize).toBe("24px");
+	});
+
+	it("reads what is typed beside a link in its run as that run off the link", () => {
+		const surface = createSurface();
+		renderEditableRichText(surface, [
+			{ text: "docs", link: LINK, fontWeight: "bold" },
+		]);
+
+		// Where Chrome puts characters typed at the end of an <a href>.
+		anchorsOf(surface)[0].after("!");
+
+		expect(readEditableRichText(surface)).toEqual([
+			{ text: "docs", link: LINK, fontWeight: "bold" },
+			{ text: "!", fontWeight: "bold" },
+		]);
+		expect(hasUnexpectedMarkup(surface)).toBe(false);
+	});
+
+	it("gives what is typed between two runs of one link that link, and asks for a redraw", () => {
+		const surface = createSurface();
+		renderEditableRichText(surface, [
+			{ text: "do", link: LINK, fontWeight: "bold" },
+			{ text: "cs", link: LINK },
+		]);
+
+		anchorsOf(surface)[0].after("X");
+
+		expect(readEditableRichText(surface)).toEqual([
+			{ text: "doX", link: LINK, fontWeight: "bold" },
+			{ text: "cs", link: LINK },
+		]);
+		expect(hasUnexpectedMarkup(surface)).toBe(true);
+	});
+
+	it("keeps a link whole over the block Chrome makes of a line in it", () => {
+		const surface = createSurface();
+		renderEditableRichText(surface, [{ text: "docs", link: LINK }]);
+		const [span] = surface.querySelectorAll("span");
+		const cloned = span.cloneNode(true) as HTMLElement;
+		surface.replaceChildren(span, buildElement("div", cloned));
+
+		expect(readEditableRichText(surface)).toEqual([
+			{ text: "docs\ndocs", link: LINK },
+		]);
+	});
+
+	it("gives a link to nothing typed between two different ones", () => {
+		const surface = createSurface();
+		renderEditableRichText(surface, [
+			{ text: "a", link: LINK },
+			{ text: "b", link: "https://example.com/other" },
+		]);
+
+		anchorsOf(surface)[0].after("X");
+
+		expect(readEditableRichText(surface)).toEqual([
+			{ text: "a", link: LINK },
+			{ text: "X" },
+			{ text: "b", link: "https://example.com/other" },
+		]);
+		expect(hasUnexpectedMarkup(surface)).toBe(false);
+	});
+
+	it("leaves a run the body holds off the link between two runs of it", () => {
+		const body = [
+			{ text: "a", link: LINK },
+			{ text: " and " },
+			{ text: "b", link: LINK },
+		] satisfies RichText;
+		const surface = createSurface();
+
+		renderEditableRichText(surface, body);
+
+		expect(readEditableRichText(surface)).toEqual(body);
+		expect(hasUnexpectedMarkup(surface)).toBe(false);
+	});
+
+	it("draws a link that may not be opened as text alone", () => {
+		const surface = createSurface();
+
+		renderEditableRichText(surface, [
+			{ text: "docs", link: "javascript:alert(1)", fontWeight: "bold" },
+		]);
+
+		expect(anchorsOf(surface)).toEqual([]);
+		expect(readEditableRichText(surface)).toEqual([
+			{ text: "docs", fontWeight: "bold" },
+		]);
+	});
+
+	it("reads no mark a document may not hold, the rest of the run kept", () => {
+		const surface = createSurface();
+		const span = buildElement("span", "a");
+		surface.append(span);
+
+		for (const marks of [
+			{ link: "javascript:alert(1)" },
+			{ highlight: "auto" },
+			{ highlight: "red;}body{x:y" },
+			{ highlight: "notacolor" },
+		]) {
+			span.setAttribute(
+				"data-run",
+				JSON.stringify({ fontWeight: "bold", ...marks }),
+			);
+			expect(readEditableRichText(surface)).toEqual([
+				{ text: "a", fontWeight: "bold" },
+			]);
+		}
+	});
+
+	it("flags an <a> that is in no run of the editor's", () => {
+		const surface = createSurface();
+		const anchor = buildElement("a", "docs");
+		anchor.setAttribute("data-run", "{}");
+		surface.append(anchor);
+
+		expect(hasUnexpectedMarkup(surface)).toBe(true);
+	});
+
+	it("marks the span of a link whose newline opens the last line", () => {
+		const surface = createSurface();
+		renderEditableRichText(surface, [
+			{ text: "docs\n", link: LINK, fontSize: 40 },
+			{ text: "x" },
+		]);
+		const [linkSpan, lastSpan] = surface.querySelectorAll("span");
+		// What a delete of the last run leaves.
+		lastSpan.replaceWith(buildElement("br"));
+
+		syncTrailingLineMarkers(surface);
+
+		expect(linkSpan.hasAttribute(OPENS_LAST_LINE_ATTRIBUTE_NAME)).toBe(true);
+	});
+});
+
 describe("hasUnexpectedMarkup", () => {
 	it("passes the content the editor draws itself", () => {
 		const surface = createSurface();
@@ -387,12 +565,10 @@ describe("hasUnexpectedMarkup", () => {
 
 	it("passes a span Chrome cloned from an editor-built one", () => {
 		const surface = createSurface();
-		// A run split across a line keeps the marker along with the styling.
-		const clonedRunSpan = buildElement("span", "ab");
-		clonedRunSpan.setAttribute("data-run", "");
-		clonedRunSpan.style.fontWeight = "bold";
+		renderEditableRichText(surface, [{ text: "ab", fontWeight: "bold" }]);
 
-		surface.replaceChildren(clonedRunSpan);
+		// A run split across a line keeps the marker along with the styling.
+		surface.append(surface.children[0].cloneNode(true));
 
 		expect(hasUnexpectedMarkup(surface)).toBe(false);
 	});
@@ -417,6 +593,22 @@ describe("hasUnexpectedMarkup", () => {
 		surface.replaceChildren(revivedSpan);
 
 		expect(hasUnexpectedMarkup(surface)).toBe(true);
+	});
+
+	it("flags a clone of a run's span Chrome wrote another style over", () => {
+		const surface = createSurface();
+		renderEditableRichText(surface, [{ text: "ab", fontSize: 24 }]);
+		const span = surface.querySelector("span") as HTMLElement;
+		// Typing after a 40px run beside this one was deleted whole.
+		const clone = span.cloneNode() as HTMLElement;
+		clone.style.fontSize = "40px";
+		clone.append("X");
+		span.after(clone);
+
+		expect(hasUnexpectedMarkup(surface)).toBe(true);
+
+		clone.style.fontSize = "24px";
+		expect(hasUnexpectedMarkup(surface)).toBe(false);
 	});
 
 	it("flags the block Chrome makes of a line", () => {

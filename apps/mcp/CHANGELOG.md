@@ -23,7 +23,9 @@ covers that.
   off, and the result says which were cleared. `set_style` leaves them on the
   text. A value the document could not hold is refused before anything is
   written, an unsafe color included. For text styled only as a whole (a slot of
-  rows, a markdown body), the refusal says where a link goes instead.
+  rows, a markdown body), the refusal says where a link goes instead. The viewer
+  and the images drawn from it show all three, and a person editing the text in
+  the viewer keeps them.
 - **`diagnose_canvas` warns about a shape holding a coordinate or size past
   1,000,000 px either way** (a position, a size, a vertex or its handle, a
   connector's corner or free end, a label's offset), naming the tool that

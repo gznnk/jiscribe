@@ -1,8 +1,9 @@
 import { isString } from "@jiscribe/basic-validators";
-import type { InlineTextStyle, RichText } from "@jiscribe/doc";
+import type { InlineTextStyle, RichText, TextRun } from "@jiscribe/doc";
 import {
 	isTextRows,
 	clearInlineStyleFromRuns,
+	resolveRunFontFamily,
 	sliceRichText,
 	styleRichTextRange,
 } from "@jiscribe/doc";
@@ -74,6 +75,12 @@ export const runOrTextSlotEntry = <
 		},
 	);
 
+	/** What one run is drawn with, inline code reading as the monospace family it takes without one of its own. */
+	const readRunValue = (run: TextRun, base: InlineTextStyle): V =>
+		(field === "fontFamily"
+			? resolveRunFontFamily(run, base.fontFamily)
+			: (run[field] ?? base[field])) as V;
+
 	/**
 	 * What the stretch is drawn with, one value per run it covers, so a stretch
 	 * styled in two colors reports both rather than reporting neither (the reader
@@ -93,7 +100,7 @@ export const runOrTextSlotEntry = <
 		const covered = sliceRichText(range.content, range.start, range.end);
 		return isString(covered)
 			? [base[field] as V]
-			: covered.map((run) => (run[field] ?? base[field]) as V);
+			: covered.map((run) => readRunValue(run, base));
 	};
 
 	return {

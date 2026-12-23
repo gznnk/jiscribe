@@ -25,7 +25,14 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   them. A `link` to any other URL (a relative path, `javascript:`) is dropped
   with a warning and the file opens; any other malformed mark is an error.
   Rewriting a text keeps a link on the characters that stay, and gives it to new
-  ones only inside the link or in place of part of it.
+  ones only inside the link or in place of part of it. The canvas draws them, on
+  shapes and connector labels alike: a link underlined in the text's own color,
+  a highlight behind the characters, inline code on a rounded tint. The text
+  editor shows the same and keeps them through an edit, and an exported SVG
+  carries each link as an `<a>`. While editing, pressing a link picks the shape
+  or the label it is in and opens nothing; a link in a Markdown shape, which a
+  very short click used to open, now does the same. A paste whose text holds a
+  malformed mark is refused.
 - **`docOps.setInlineTextStyle(s)` set the marks, and `null` takes one off**
   (`jiscribe op … set_text_styles` and `table_set_text_style` too).
 - **`@jiscribe/doc` exports the run style**: `TextRunMarks`, `TextRunStyle`,
@@ -659,6 +666,12 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   be was answered `failed to read file: EISDIR: illegal operation on a
 directory, read`, naming nothing; the path is now in the message whenever
   Node's own message leaves it out.
+- **Canvas: text typed in place of a styled stretch is drawn as it is stored.**
+  After deleting the whole of a stretch with a size, weight or other style of its
+  own and typing there, the new characters took the style of the stretch before
+  it but, where that one set the same property, were drawn in the deleted one's
+  until the text was committed, and changed then. They are now drawn right from
+  the first character.
 - **An image whose file is not a picture draws its placeholder, and is
   reported.** An `image` whose `src` named a file that was there but could not
   be decoded (text saved as `.png`, an SVG named `.png`, an empty file) drew

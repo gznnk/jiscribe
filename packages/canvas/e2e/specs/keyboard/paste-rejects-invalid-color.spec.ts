@@ -1,3 +1,4 @@
+import type { RichText } from "@jiscribe/doc";
 import type { Page } from "@playwright/test";
 
 import { test, expect } from "../../fixtures";
@@ -17,7 +18,8 @@ import { test, expect } from "../../fixtures";
  */
 
 /**
- * One well-formed clipboard payload holding a single rect, with the given fill.
+ * One well-formed clipboard payload holding a single rect, with the given fill and
+ * text.
  *
  * The object is spelled out exactly as CopyCommand writes it — every style field,
  * the text slot and the `features` table included — because `isClipboardData`
@@ -26,7 +28,13 @@ import { test, expect } from "../../fixtures";
  * paste fail for the wrong reason, and then a test asserting "nothing was pasted"
  * passes while proving nothing.
  */
-const clipboardPayloadWithFill = (fill: string): string =>
+const clipboardPayloadWith = ({
+	fill = "auto",
+	text = "",
+}: {
+	fill?: string;
+	text?: RichText;
+}): string =>
 	JSON.stringify({
 		__type: "jiscribe-canvas-clipboard",
 		version: 1,
@@ -40,7 +48,7 @@ const clipboardPayloadWithFill = (fill: string): string =>
 				rx: 0,
 				text: {
 					body: {
-						text: "",
+						text,
 						textAlign: "center",
 						verticalAlign: "middle",
 						fontColor: "auto",
@@ -88,7 +96,7 @@ test.describe("keyboard: paste rejects an invalid colour", () => {
 		await canvas.drawShape("Rectangle", { x: 300, y: 200 }, { x: 400, y: 260 });
 		const before = (await canvas.captureObjects()).length;
 
-		await writeClipboard(page, clipboardPayloadWithFill("notacolor"));
+		await writeClipboard(page, clipboardPayloadWith({ fill: "notacolor" }));
 		await canvas.paste();
 
 		// Give a successful paste time to land before concluding it did not
@@ -103,7 +111,7 @@ test.describe("keyboard: paste rejects an invalid colour", () => {
 		await canvas.drawShape("Rectangle", { x: 300, y: 200 }, { x: 400, y: 260 });
 		const before = (await canvas.captureObjects()).length;
 
-		await writeClipboard(page, clipboardPayloadWithFill("#ff8a80"));
+		await writeClipboard(page, clipboardPayloadWith({ fill: "#ff8a80" }));
 		await canvas.paste();
 
 		await expect
@@ -118,7 +126,50 @@ test.describe("keyboard: paste rejects an invalid colour", () => {
 		await canvas.drawShape("Rectangle", { x: 300, y: 200 }, { x: 400, y: 260 });
 		const before = (await canvas.captureObjects()).length;
 
-		await writeClipboard(page, clipboardPayloadWithFill("auto"));
+		await writeClipboard(page, clipboardPayloadWith({ fill: "auto" }));
+		await canvas.paste();
+
+		await expect
+			.poll(async () => (await canvas.captureObjects()).length)
+			.toBe(before + 1);
+	});
+
+	// A highlight that cannot be saved must not get in: the file would not open again.
+	for (const highlight of ["red;}body{x:y", "auto", "notacolor"]) {
+		test(`a payload whose text is highlighted ${JSON.stringify(highlight)} adds nothing`, async ({
+			canvas,
+			page,
+		}) => {
+			await canvas.drawShape(
+				"Rectangle",
+				{ x: 300, y: 200 },
+				{ x: 400, y: 260 },
+			);
+			const before = (await canvas.captureObjects()).length;
+
+			await writeClipboard(
+				page,
+				clipboardPayloadWith({ text: [{ text: "new", highlight }] }),
+			);
+			await canvas.paste();
+
+			// Give a successful paste time to land before concluding it did not
+			await page.waitForTimeout(500);
+			expect((await canvas.captureObjects()).length).toBe(before);
+		});
+	}
+
+	test("the same payload with a real highlight is pasted", async ({
+		canvas,
+		page,
+	}) => {
+		await canvas.drawShape("Rectangle", { x: 300, y: 200 }, { x: 400, y: 260 });
+		const before = (await canvas.captureObjects()).length;
+
+		await writeClipboard(
+			page,
+			clipboardPayloadWith({ text: [{ text: "new", highlight: "#ffe08a" }] }),
+		);
 		await canvas.paste();
 
 		await expect

@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 
-import type { InlineTextStyle, RichText } from "@jiscribe/doc";
+import type { RichText, TextRunStyle } from "@jiscribe/doc";
 import {
 	isSameRichText,
 	normalizeRichText,
 	richTextToPlain,
 } from "@jiscribe/doc";
-import { describe, it } from "vitest";
+import { afterEach, beforeEach, describe, it, vi } from "vitest";
 
+import { stubCssColorSupport } from "../../../../../foundation/color/__tests__/support/stubCssColorSupport";
 import {
 	hasUnexpectedMarkup,
 	readEditableRichText,
@@ -49,7 +50,7 @@ const pick = <T>(random: () => number, values: readonly T[]): T =>
 
 const ALPHABET = "abcXY .\n";
 
-const RUN_STYLES: readonly InlineTextStyle[] = [
+const RUN_STYLES: readonly TextRunStyle[] = [
 	{},
 	{ fontWeight: "bold" },
 	{ fontStyle: "italic" },
@@ -57,6 +58,11 @@ const RUN_STYLES: readonly InlineTextStyle[] = [
 	{ fontSize: 24 },
 	{ textDecoration: "underline" },
 	{ fontWeight: "bold", fontSize: 12 },
+	{ link: "https://example.com/" },
+	{ link: "https://example.com/", fontWeight: "bold" },
+	{ link: "mailto:a@example.com", highlight: "#ffe08a" },
+	{ code: true },
+	{ highlight: "#ffe08a", code: true },
 ];
 
 /** A random body: a plain string, or runs mixing styles, newlines and empty pieces. */
@@ -87,6 +93,9 @@ const createSurface = (): HTMLDivElement => {
 };
 
 describe("editableTextDom fuzz", () => {
+	beforeEach(stubCssColorSupport);
+	afterEach(() => vi.unstubAllGlobals());
+
 	it(
 		"reads every drawn body back as its exact characters",
 		{ timeout: 600_000 },

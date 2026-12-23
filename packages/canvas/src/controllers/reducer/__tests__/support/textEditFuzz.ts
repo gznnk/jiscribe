@@ -1,11 +1,20 @@
 import { isString } from "@jiscribe/basic-validators";
-import type { CanvasDoc, InlineTextStyle, RichText } from "@jiscribe/doc";
+import type {
+	CanvasDoc,
+	InlineTextStyle,
+	RichText,
+	TextRunMarks,
+	TextRunStyle,
+} from "@jiscribe/doc";
 import {
 	isSameInlineTextStyle,
+	isSameTextRunStyle,
 	normalizeRichText,
 	remapRichText,
 	richTextToPlain,
 	pickDefinedInlineTextStyle,
+	pickDefinedTextRunStyle,
+	TEXT_RUN_MARK_KEYS,
 } from "@jiscribe/doc";
 
 import { createTestState } from "./createTestState";
@@ -44,8 +53,8 @@ import { createCanvasReducer } from "../../canvasReducer";
  * model tracks alongside what must be true after every step. The invariants are
  * the seams the editor relies on: the draft stays canonical, holds exactly the
  * typed characters, reads back from the grafted object with the same styling it
- * shows, commits as what was on screen, and never grows a styling value nobody
- * applied.
+ * shows, commits as what was on screen, never grows a styling value nobody
+ * applied, and keeps every character's marks through the styling writes.
  */
 
 /** Deterministic PRNG (mulberry32), so a failing seed reproduces exactly. */
@@ -121,6 +130,24 @@ export const FUZZ_SCENARIOS: readonly FuzzScenario[] = [
 			"name: string",
 		],
 	},
+	{
+		name: "marked body",
+		slotContent: [
+			{ text: "see " },
+			{ text: "the ", link: "https://example.com/", fontWeight: "bold" },
+			{ text: "docs", link: "https://example.com/" },
+			{ text: " or " },
+			{ text: "npm", code: true, fontColor: "#d33" },
+			{ text: " now", highlight: "#ffe08a" },
+		],
+	},
+	{
+		name: "marked rows body",
+		slotContent: [
+			[{ text: "id", code: true }, { text: ": number" }],
+			[{ text: "docs", link: "https://example.com/", highlight: "#ffe08a" }],
+		],
+	},
 ];
 
 const OBJECT_ID = "rect-1";
@@ -136,18 +163,26 @@ const MENU_VALUES: Record<string, readonly string[]> = {
 	fontStyle: ["italic", "normal"],
 };
 
-/** The run-override styling of each UTF-16 code unit, for by-character comparison. */
-const charRunStyles = (body: RichText): InlineTextStyle[] => {
+/** The style each UTF-16 code unit's run carries, marks included, for by-character comparison. */
+const charRunStyles = (body: RichText): TextRunStyle[] => {
 	const runs = typeof body === "string" ? [{ text: body }] : body;
-	const styles: InlineTextStyle[] = [];
+	const styles: TextRunStyle[] = [];
 	for (const run of runs) {
-		const style = pickDefinedInlineTextStyle(run);
+		const style = pickDefinedTextRunStyle(run);
 		for (let index = 0; index < run.text.length; index += 1) {
 			styles.push(style);
 		}
 	}
 	return styles;
 };
+
+/** The marks each UTF-16 code unit's run carries. */
+const charMarks = (body: RichText): TextRunMarks[] =>
+	charRunStyles(body).map(({ link, highlight, code }) => ({
+		link,
+		highlight,
+		code,
+	}));
 
 /** Structural equality without canonicalization, for asserting a body IS canonical. */
 const isStructurallySameRichText = (a: RichText, b: RichText): boolean => {
@@ -158,7 +193,7 @@ const isStructurallySameRichText = (a: RichText, b: RichText): boolean => {
 		a.length === b.length &&
 		a.every(
 			(run, index) =>
-				run.text === b[index].text && isSameInlineTextStyle(run, b[index]),
+				run.text === b[index].text && isSameTextRunStyle(run, b[index]),
 		)
 	);
 };
@@ -187,7 +222,7 @@ const assertSameVisibleText = (
 		if (actualPlain[index] === "\n") {
 			continue;
 		}
-		if (!isSameInlineTextStyle(actualStyles[index], expectedStyles[index])) {
+		if (!isSameTextRunStyle(actualStyles[index], expectedStyles[index])) {
 			fail(
 				`${label}: styling differs at offset ${index} (${JSON.stringify(actualPlain[index])})\n actual: ${JSON.stringify(actualStyles[index])}\n expected: ${JSON.stringify(expectedStyles[index])}`,
 			);
@@ -240,8 +275,8 @@ type FuzzModel = {
 	expectedPlain: string;
 	/** The slot's own styling fields, which only a slot-wide write (a menu value, a format press) may change. */
 	expectedSlotStyle: InlineTextStyle;
-	/** Per property, every value a run override may legitimately hold. */
-	allowedRunValues: Record<string, Set<string | number>>;
+	/** Per property, every value a run override or a mark may legitimately hold. */
+	allowedRunValues: Record<string, Set<string | number | boolean>>;
 };
 
 const readDraft = (state: CanvasControllerState): RichText => {
@@ -383,6 +418,7 @@ export const runTextEditFuzzSession = (
 			fontSize: new Set(),
 			fontWeight: new Set(["bold", "normal"]),
 			fontStyle: new Set(["italic", "normal"]),
+			...Object.fromEntries(TEXT_RUN_MARK_KEYS.map((key) => [key, new Set()])),
 		},
 	};
 	// Whatever the scenario opens with is legitimate everywhere.
@@ -392,7 +428,7 @@ export const runTextEditFuzzSession = (
 		}
 		for (const run of body) {
 			for (const property of Object.keys(model.allowedRunValues)) {
-				const value = run[property as keyof InlineTextStyle];
+				const value = run[property as keyof TextRunStyle];
 				if (value !== undefined) {
 					model.allowedRunValues[property].add(value);
 				}
@@ -445,7 +481,7 @@ export const runTextEditFuzzSession = (
 				for (const [property, allowed] of Object.entries(
 					model.allowedRunValues,
 				)) {
-					const value = run[property as keyof InlineTextStyle];
+					const value = run[property as keyof TextRunStyle];
 					if (value !== undefined && !allowed.has(value)) {
 						fail(
 							`run carries unapplied ${property} ${JSON.stringify(value)} in ${JSON.stringify(draft)}`,
@@ -486,6 +522,7 @@ export const runTextEditFuzzSession = (
 	for (let step = 0; step < opCount; step += 1) {
 		const op = generateOp(random, model.expectedPlain);
 		opLog.push(op);
+		const marksBefore = charMarks(readDraft(state));
 
 		if (op.kind === "edit") {
 			// What the editor reports is what its surface reads back: the draft's
@@ -582,5 +619,22 @@ export const runTextEditFuzzSession = (
 		}
 
 		checkInvariants(op);
+
+		// A mark says something of the characters themselves, so styling them, or the
+		// whole slot, leaves it where it is. Newlines aside, as in
+		// assertSameVisibleText.
+		if (op.kind === "toggle" || op.kind === "menu") {
+			const marksAfter = charMarks(readDraft(state));
+			const changedIndex = marksAfter.findIndex(
+				(marks, index) =>
+					model.expectedPlain[index] !== "\n" &&
+					!isSameTextRunStyle(marks, marksBefore[index]),
+			);
+			if (changedIndex !== -1) {
+				fail(
+					`${op.kind} changed the marks at offset ${changedIndex}\n before: ${JSON.stringify(marksBefore[changedIndex])}\n after: ${JSON.stringify(marksAfter[changedIndex])}`,
+				);
+			}
+		}
 	}
 };

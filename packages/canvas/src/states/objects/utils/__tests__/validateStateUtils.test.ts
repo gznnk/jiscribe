@@ -6,8 +6,9 @@ import {
 	TEXT_INLINE_STYLE_KEYS,
 	TEXT_SLOT_STYLE_KEYS,
 } from "@jiscribe/doc";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { stubCssColorSupport } from "../../../../foundation/color/__tests__/support/stubCssColorSupport";
 import {
 	hasOwnedEndpoint,
 	hasValidIdAndType,
@@ -20,6 +21,7 @@ import {
 	isValidStrokeStyleState,
 	isValidTextStyleState,
 	isValidTransformState,
+	omitInvalidTextRunMarks,
 	type StateRecord,
 } from "../validateStateUtils";
 
@@ -206,6 +208,50 @@ describe("validateStateUtils", () => {
 			).toBe(false);
 		});
 
+		describe("the marks of a run", () => {
+			beforeEach(stubCssColorSupport);
+			afterEach(() => vi.unstubAllGlobals());
+
+			/** Whether one run carrying `marks` passes, wherever a slot can hold it. */
+			const acceptsMarks = (marks: Record<string, unknown>): boolean[] => {
+				const run = { text: "hi", ...marks };
+				return [
+					isValidTextStyleState({ text: { body: { text: [run] } } }, "body"),
+					isValidTextStyleState(
+						{ text: { name: { text: "x" }, rows: { text: ["id", [run]] } } },
+						"slots",
+					),
+					isValidTextStyleState(
+						{ text: { label: { text: [run] } } },
+						"pathLabel",
+					),
+				];
+			};
+
+			it.each([
+				{ link: "https://example.com/" },
+				{ link: "mailto:a@example.com" },
+				{ highlight: "#ffe08a" },
+				{ code: true },
+			])("takes %o in a body, a row and a connector label", (marks) => {
+				expect(acceptsMarks(marks)).toEqual([true, true, true]);
+			});
+
+			// Each would be saved as it is and refused by the parser on the next open.
+			it.each([
+				{ link: "javascript:alert(1)" },
+				{ link: "/settings" },
+				{ link: 1 },
+				{ highlight: "auto" },
+				{ highlight: "red;}body{x:y" },
+				{ highlight: "notacolor" },
+				{ code: false },
+				{ code: "true" },
+			])("refuses %o in a body, a row and a connector label", (marks) => {
+				expect(acceptsMarks(marks)).toEqual([false, false, false]);
+			});
+		});
+
 		it("checks every slot, not only the first", () => {
 			expect(
 				isValidTextStyleState(
@@ -283,6 +329,30 @@ describe("validateStateUtils", () => {
 					"source",
 				),
 			).toBe(true);
+		});
+	});
+
+	describe("omitInvalidTextRunMarks", () => {
+		beforeEach(stubCssColorSupport);
+		afterEach(() => vi.unstubAllGlobals());
+
+		it("leaves out the marks that fail, and only those", () => {
+			expect(
+				omitInvalidTextRunMarks({
+					fontWeight: "bold",
+					link: "javascript:alert(1)",
+					highlight: "auto",
+					code: true,
+				}),
+			).toEqual({ fontWeight: "bold", code: true });
+			expect(
+				omitInvalidTextRunMarks({ fontWeight: "bold", code: false } as object),
+			).toEqual({ fontWeight: "bold" });
+		});
+
+		it("returns a style whose marks all pass as it is", () => {
+			const style = { link: "https://example.com/", highlight: "#ffe08a" };
+			expect(omitInvalidTextRunMarks(style)).toBe(style);
 		});
 	});
 

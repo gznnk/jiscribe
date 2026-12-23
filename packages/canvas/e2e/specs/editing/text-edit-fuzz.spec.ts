@@ -1,3 +1,4 @@
+import { loadHarnessDoc } from "./loadHarnessDoc";
 import { expect, test } from "../../fixtures";
 import type { CanvasDriver } from "../../support/CanvasDriver";
 
@@ -11,13 +12,32 @@ import type { CanvasDriver } from "../../support/CanvasDriver";
  * - nothing moves the caret afterwards on its own (the editor redrawing under
  *   the caret — the original insertion-jumps-around bug — shows up here);
  * - what the commit draws is what the editor showed, glyph by glyph, computed
- *   typography included (a font size changing on commit shows up here).
+ *   typography included (a font size changing on commit shows up here), and the
+ *   ground and the link of its marks with it.
  *
  * A failure prints the seed and the step log; rerun the seed alone to debug.
  * CI runs a fixed budget; raise TEXT_EDIT_FUZZ_SESSIONS locally to explore.
  */
 const SESSIONS = Number(process.env.TEXT_EDIT_FUZZ_SESSIONS ?? 3);
 const OPS_PER_SESSION = Number(process.env.TEXT_EDIT_FUZZ_OPS ?? 30);
+
+/** Id of the shape the marked sessions edit. */
+const MARKED_SHAPE_ID = "marked";
+
+/** The runs a marked session starts from: every mark, one link styled in part included. */
+const MARKED_RUNS = [
+	{ text: "see " },
+	{ text: "the ", link: "https://example.com/", fontWeight: "bold" },
+	{ text: "docs", link: "https://example.com/" },
+	{ text: "or" },
+	{
+		text: "that",
+		link: "https://example.com/other",
+		highlight: "rgba(255, 200, 0, 0.4)",
+	},
+	{ text: "npm", code: true },
+	{ text: "new", highlight: "#ffe08a" },
+];
 
 /** Deterministic PRNG (mulberry32), so a failing seed reproduces exactly. */
 const createRandom = (seed: number): (() => number) => {
@@ -162,12 +182,14 @@ const perCharStyles = (
 		fontSize: string;
 		fontWeight: string;
 		fontStyle: string;
+		backgroundColor: string;
+		link: string | null;
 	}[],
 ): { char: string; style: string }[] =>
 	runs.flatMap((run) =>
 		[...run.text].map((char) => ({
 			char,
-			style: `${run.color} ${run.fontSize} ${run.fontWeight} ${run.fontStyle}`,
+			style: `${run.color} ${run.fontSize} ${run.fontWeight} ${run.fontStyle} ${run.backgroundColor} ${run.link}`,
 		})),
 	);
 
@@ -179,7 +201,7 @@ const perCharStyles = (
  */
 const editorPerCharStyles = (
 	canvas: CanvasDriver,
-): Promise<{ char: string; style: string }[]> =>
+): Promise<{ char: string; style: string; link: string | null }[]> =>
 	canvas.page.evaluate(() => {
 		const surface = document.querySelector(
 			'[data-testid="text-editor"] [contenteditable="true"]',
@@ -187,13 +209,18 @@ const editorPerCharStyles = (
 		if (!(surface instanceof HTMLElement)) {
 			return [];
 		}
-		const chars: { char: string; style: string }[] = [];
+		const chars: { char: string; style: string; link: string | null }[] = [];
 		const pushChars = (text: string, element: Element): void => {
 			const style = getComputedStyle(element);
+			// A link's look is its span's, which the ground shows through the <a> from.
+			const anchor = element.closest("a");
+			const ground = getComputedStyle(anchor?.parentElement ?? element);
+			const link = anchor?.getAttribute("href") ?? null;
 			for (const char of text) {
 				chars.push({
 					char,
-					style: `${style.color} ${style.fontSize} ${style.fontWeight} ${style.fontStyle}`,
+					style: `${style.color} ${style.fontSize} ${style.fontWeight} ${style.fontStyle} ${ground.backgroundColor} ${link}`,
+					link,
 				});
 			}
 		};
@@ -230,11 +257,191 @@ const editorPerCharStyles = (
 		return chars;
 	});
 
+/** The address of the link each code unit of the open editor is drawn in, null for one off any. */
+const editorCharLinks = async (
+	canvas: CanvasDriver,
+): Promise<(string | null)[]> =>
+	(await editorPerCharStyles(canvas)).map(({ link }) => link);
+
+/**
+ * Runs the budgeted sessions on one shape, the editor open throughout but for the
+ * commits.
+ *
+ * @param shapeId - `data-id` of the edited shape
+ * @param startSession - Leaves the editor open on the text a session starts from,
+ *   which it returns; `openEditor` opens it on the shape where it is drawn then
+ */
+const runSessions = async (
+	canvas: CanvasDriver,
+	shapeId: string,
+	startSession: (
+		seed: number,
+		openEditor: () => Promise<void>,
+	) => Promise<string>,
+): Promise<void> => {
+	for (let seed = 1; seed <= SESSIONS; seed += 1) {
+		const random = createRandom(seed);
+		const opLog: (FuzzOp | "commit")[] = [];
+		const fail = (message: string): never => {
+			throw new Error(
+				`text edit e2e fuzz: ${message}\n seed: ${seed}\n script: ${JSON.stringify(opLog)}`,
+			);
+		};
+
+		// Opens the editor on the shape, aiming the double-click at where it is
+		// drawn NOW rather than at a fixed coordinate.
+		const openEditor = async (): Promise<void> => {
+			for (let attempt = 0; attempt < 3; attempt += 1) {
+				const box = await canvas.page
+					.locator(`[data-id="${shapeId}"]`)
+					.boundingBox();
+				if (!box) {
+					return fail("shape not found to double-click");
+				}
+				await canvas.page.mouse.dblclick(
+					box.x + box.width / 2,
+					box.y + box.height / 2,
+				);
+				try {
+					await canvas.waitForTextEditor();
+					return;
+				} catch {
+					// Retry the double-click.
+				}
+			}
+			fail("editor did not open on the session's double-click");
+		};
+
+		// Commit coherence: the overlay must draw what the editor showed,
+		// glyph by glyph, computed typography included.
+		const commitAndCheck = async (): Promise<void> => {
+			const editorChars = (await editorPerCharStyles(canvas)).filter(
+				({ char }) => char !== "\n",
+			);
+			await canvas.commitText();
+			const overlayChars = perCharStyles(
+				await canvas.drawnTextRuns(shapeId),
+			).filter(({ char }) => char !== "\n");
+
+			const editorText = editorChars.map(({ char }) => char).join("");
+			const overlayText = overlayChars.map(({ char }) => char).join("");
+			if (overlayText !== editorText) {
+				fail(
+					`commit changed the characters\n editor: ${JSON.stringify(editorText)}\n overlay: ${JSON.stringify(overlayText)}`,
+				);
+			}
+			for (let index = 0; index < editorChars.length; index += 1) {
+				if (editorChars[index].style !== overlayChars[index].style) {
+					fail(
+						`commit changed the typography of ${JSON.stringify(editorChars[index].char)} at ${index}\n editor: ${editorChars[index].style}\n overlay: ${overlayChars[index].style}`,
+					);
+				}
+			}
+		};
+
+		const openingText = await startSession(seed, openEditor);
+		let settled = await probeSettled(canvas, fail);
+		if (settled.text !== openingText) {
+			fail(
+				`session reset left ${JSON.stringify(settled.text)} instead of ${JSON.stringify(openingText)}`,
+			);
+		}
+
+		for (let step = 0; step < OPS_PER_SESSION; step += 1) {
+			const op = generateOp(random);
+			opLog.push(op);
+			const before = settled;
+
+			if (op.kind === "commit") {
+				await commitAndCheck();
+				await openEditor();
+				settled = await probeSettled(canvas, fail);
+			} else if (op.kind === "type") {
+				const linksBefore = await editorCharLinks(canvas);
+				await canvas.page.keyboard.type(op.text);
+				settled = await probeSettled(canvas, fail);
+				expectInsertion(before, settled, op.text, fail);
+				// What is typed into a link is on it, where two runs of it meet as well.
+				const { start, end } = before.selection;
+				const linkAround = linksBefore[start - 1] ?? null;
+				if (linkAround !== null && linkAround === linksBefore[end]) {
+					const linksTyped = (await editorCharLinks(canvas)).slice(
+						start,
+						start + op.text.length,
+					);
+					if (linksTyped.some((link) => link !== linkAround)) {
+						fail(
+							`typing inside a link left it\n into: ${JSON.stringify(before)}\n links typed: ${JSON.stringify(linksTyped)}`,
+						);
+					}
+				}
+			} else if (op.kind === "enter") {
+				await canvas.page.keyboard.press("Enter");
+				settled = await probeSettled(canvas, fail);
+				expectInsertion(before, settled, "\n", fail);
+			} else if (op.kind === "backspace") {
+				await canvas.page.keyboard.press("Backspace");
+				settled = await probeSettled(canvas, fail);
+				const { start, end } = before.selection;
+				const from = start === end ? Math.max(0, start - 1) : start;
+				const expected = before.text.slice(0, from) + before.text.slice(end);
+				if (settled.text !== expected) {
+					fail(
+						`backspace deleted the wrong stretch\n before: ${JSON.stringify(before)}\n got: ${JSON.stringify(settled.text)}\n expected: ${JSON.stringify(expected)}`,
+					);
+				}
+			} else if (op.kind === "forwardDelete") {
+				await canvas.page.keyboard.press("Delete");
+				settled = await probeSettled(canvas, fail);
+				const { start, end } = before.selection;
+				const to = start === end ? Math.min(before.text.length, end + 1) : end;
+				const expected = before.text.slice(0, start) + before.text.slice(to);
+				if (settled.text !== expected) {
+					fail(
+						`delete removed the wrong stretch\n before: ${JSON.stringify(before)}\n got: ${JSON.stringify(settled.text)}\n expected: ${JSON.stringify(expected)}`,
+					);
+				}
+			} else if (op.kind === "caret" || op.kind === "select") {
+				for (let press = 0; press < op.presses; press += 1) {
+					await canvas.page.keyboard.press(op.key);
+				}
+				settled = await probeSettled(canvas, fail);
+				if (settled.text !== before.text) {
+					fail(
+						`${op.kind} move changed the text\n before: ${JSON.stringify(before.text)}\n after: ${JSON.stringify(settled.text)}`,
+					);
+				}
+			} else {
+				await canvas.page.keyboard.press(`Control+${op.key}`);
+				settled = await probeSettled(canvas, fail);
+				if (settled.text !== before.text) {
+					fail(
+						`format toggle changed the text\n before: ${JSON.stringify(before.text)}\n after: ${JSON.stringify(settled.text)}`,
+					);
+				}
+				if (
+					settled.selection.start !== before.selection.start ||
+					settled.selection.end !== before.selection.end
+				) {
+					fail(
+						`format toggle moved the selection\n before: ${JSON.stringify(before.selection)}\n after: ${JSON.stringify(settled.selection)}`,
+					);
+				}
+			}
+		}
+
+		opLog.push("commit");
+		await commitAndCheck();
+		expect(await canvas.textEditorText()).toBeNull();
+	}
+};
+
 test.describe("text editing fuzz on the real surface", () => {
+	// Scaled to the requested budget: a deep local run (dozens of sessions of
+	// dozens of settled keystrokes each) takes well over the default timeout.
+	test.setTimeout(Math.max(600_000, SESSIONS * OPS_PER_SESSION * 1_000));
+
 	test("random sessions keep the editing contracts", async ({ canvas }) => {
-		// Scaled to the requested budget: a deep local run (dozens of sessions of
-		// dozens of settled keystrokes each) takes well over the default timeout.
-		test.setTimeout(Math.max(600_000, SESSIONS * OPS_PER_SESSION * 1_000));
 		await canvas.drawShape("Rectangle", { x: 380, y: 180 }, { x: 620, y: 340 });
 		const [shape] = await canvas.captureObjects();
 		const shapeId = shape.id;
@@ -243,66 +450,7 @@ test.describe("text editing fuzz on the real surface", () => {
 		}
 		await canvas.deselect();
 
-		for (let seed = 1; seed <= SESSIONS; seed += 1) {
-			const random = createRandom(seed);
-			const opLog: (FuzzOp | "commit")[] = [];
-			const fail = (message: string): never => {
-				throw new Error(
-					`text edit e2e fuzz: ${message}\n seed: ${seed}\n script: ${JSON.stringify(opLog)}`,
-				);
-			};
-
-			// Opens the editor on the shape, aiming the double-click at where it is
-			// drawn NOW rather than at a fixed coordinate.
-			const openEditor = async (): Promise<void> => {
-				for (let attempt = 0; attempt < 3; attempt += 1) {
-					const box = await canvas.page
-						.locator(`[data-id="${shapeId}"]`)
-						.boundingBox();
-					if (!box) {
-						return fail("shape not found to double-click");
-					}
-					await canvas.page.mouse.dblclick(
-						box.x + box.width / 2,
-						box.y + box.height / 2,
-					);
-					try {
-						await canvas.waitForTextEditor();
-						return;
-					} catch {
-						// Retry the double-click.
-					}
-				}
-				fail("editor did not open on the session's double-click");
-			};
-
-			// Commit coherence: the overlay must draw what the editor showed,
-			// glyph by glyph, computed typography included.
-			const commitAndCheck = async (): Promise<void> => {
-				const editorChars = (await editorPerCharStyles(canvas)).filter(
-					({ char }) => char !== "\n",
-				);
-				await canvas.commitText();
-				const overlayChars = perCharStyles(
-					await canvas.drawnTextRuns(shapeId),
-				).filter(({ char }) => char !== "\n");
-
-				const editorText = editorChars.map(({ char }) => char).join("");
-				const overlayText = overlayChars.map(({ char }) => char).join("");
-				if (overlayText !== editorText) {
-					fail(
-						`commit changed the characters\n editor: ${JSON.stringify(editorText)}\n overlay: ${JSON.stringify(overlayText)}`,
-					);
-				}
-				for (let index = 0; index < editorChars.length; index += 1) {
-					if (editorChars[index].style !== overlayChars[index].style) {
-						fail(
-							`commit changed the typography of ${JSON.stringify(editorChars[index].char)} at ${index}\n editor: ${editorChars[index].style}\n overlay: ${overlayChars[index].style}`,
-						);
-					}
-				}
-			};
-
+		await runSessions(canvas, shapeId, async (seed, openEditor) => {
 			// Each session starts over from a short seed text: an ever-growing text
 			// makes the caret reveal scroll the camera off the shape (and the culled
 			// shape unclickable), which is camera behavior, not what this fuzz is
@@ -312,85 +460,36 @@ test.describe("text editing fuzz on the real surface", () => {
 			await canvas.page.keyboard.press("Shift+Control+End");
 			const seedText = `s${seed} `;
 			await canvas.page.keyboard.type(seedText);
-			let settled = await probeSettled(canvas, fail);
-			if (settled.text !== seedText) {
-				fail(
-					`session reset left ${JSON.stringify(settled.text)} instead of ${JSON.stringify(seedText)}`,
-				);
-			}
+			return seedText;
+		});
+	});
 
-			for (let step = 0; step < OPS_PER_SESSION; step += 1) {
-				const op = generateOp(random);
-				opLog.push(op);
-				const before = settled;
-
-				if (op.kind === "commit") {
-					await commitAndCheck();
-					await openEditor();
-					settled = await probeSettled(canvas, fail);
-				} else if (op.kind === "type") {
-					await canvas.page.keyboard.type(op.text);
-					settled = await probeSettled(canvas, fail);
-					expectInsertion(before, settled, op.text, fail);
-				} else if (op.kind === "enter") {
-					await canvas.page.keyboard.press("Enter");
-					settled = await probeSettled(canvas, fail);
-					expectInsertion(before, settled, "\n", fail);
-				} else if (op.kind === "backspace") {
-					await canvas.page.keyboard.press("Backspace");
-					settled = await probeSettled(canvas, fail);
-					const { start, end } = before.selection;
-					const from = start === end ? Math.max(0, start - 1) : start;
-					const expected = before.text.slice(0, from) + before.text.slice(end);
-					if (settled.text !== expected) {
-						fail(
-							`backspace deleted the wrong stretch\n before: ${JSON.stringify(before)}\n got: ${JSON.stringify(settled.text)}\n expected: ${JSON.stringify(expected)}`,
-						);
-					}
-				} else if (op.kind === "forwardDelete") {
-					await canvas.page.keyboard.press("Delete");
-					settled = await probeSettled(canvas, fail);
-					const { start, end } = before.selection;
-					const to =
-						start === end ? Math.min(before.text.length, end + 1) : end;
-					const expected = before.text.slice(0, start) + before.text.slice(to);
-					if (settled.text !== expected) {
-						fail(
-							`delete removed the wrong stretch\n before: ${JSON.stringify(before)}\n got: ${JSON.stringify(settled.text)}\n expected: ${JSON.stringify(expected)}`,
-						);
-					}
-				} else if (op.kind === "caret" || op.kind === "select") {
-					for (let press = 0; press < op.presses; press += 1) {
-						await canvas.page.keyboard.press(op.key);
-					}
-					settled = await probeSettled(canvas, fail);
-					if (settled.text !== before.text) {
-						fail(
-							`${op.kind} move changed the text\n before: ${JSON.stringify(before.text)}\n after: ${JSON.stringify(settled.text)}`,
-						);
-					}
-				} else {
-					await canvas.page.keyboard.press(`Control+${op.key}`);
-					settled = await probeSettled(canvas, fail);
-					if (settled.text !== before.text) {
-						fail(
-							`format toggle changed the text\n before: ${JSON.stringify(before.text)}\n after: ${JSON.stringify(settled.text)}`,
-						);
-					}
-					if (
-						settled.selection.start !== before.selection.start ||
-						settled.selection.end !== before.selection.end
-					) {
-						fail(
-							`format toggle moved the selection\n before: ${JSON.stringify(before.selection)}\n after: ${JSON.stringify(settled.selection)}`,
-						);
-					}
-				}
-			}
-
-			opLog.push("commit");
-			await commitAndCheck();
-			expect(await canvas.textEditorText()).toBeNull();
-		}
+	test("random sessions on a text with marks keep them too", async ({
+		canvas,
+		page,
+	}) => {
+		await runSessions(canvas, MARKED_SHAPE_ID, async (_seed, openEditor) => {
+			await loadHarnessDoc(
+				page,
+				JSON.stringify({
+					version: 1,
+					root: [
+						{
+							id: MARKED_SHAPE_ID,
+							type: "rect",
+							x: 380,
+							y: 180,
+							width: 240,
+							height: 160,
+							text: MARKED_RUNS,
+						},
+					],
+				}),
+			);
+			const openingText = MARKED_RUNS.map(({ text }) => text).join("");
+			await expect(canvas.objectById(MARKED_SHAPE_ID)).toHaveCount(1);
+			await openEditor();
+			return openingText;
+		});
 	});
 });

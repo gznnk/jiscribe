@@ -7,6 +7,7 @@ import type {
 import {
 	DEFAULT_FONT_FAMILY,
 	isTextRows,
+	resolveRunFontFamily,
 	TEXT_STYLE_FALLBACK,
 } from "@jiscribe/doc";
 
@@ -92,7 +93,7 @@ export const collectDocFontRequests = (
 				{
 					fontStyle: run.fontStyle ?? face.fontStyle,
 					fontWeight: run.fontWeight ?? face.fontWeight,
-					fontFamily: run.fontFamily ?? face.fontFamily,
+					fontFamily: resolveRunFontFamily(run, face.fontFamily),
 				},
 				run.text,
 			);

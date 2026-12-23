@@ -22,10 +22,12 @@ import {
 	BODY_TEXT_SLOT_ID,
 	isPlainText,
 	isSingleBodyText,
+	isTextLinkUrl,
 	isVerticalAlign,
 	isAutoColor,
 	OPACITY_MAX,
 	OPACITY_MIN,
+	TEXT_RUN_MARK_KEYS,
 	validateEndpointRef,
 } from "@jiscribe/doc";
 import type {
@@ -38,6 +40,8 @@ import type {
 	ObjectType,
 	InlineTextStyle,
 	RichText,
+	TextRunMarks,
+	TextRunStyle,
 	TextSlot,
 	TextSlotStyle,
 	TextType,
@@ -277,10 +281,7 @@ const arrowStyleValidators = {
 	arrowScale: numberRangeValidator(ARROW_SCALE_MIN, ARROW_SCALE_MAX),
 } as const satisfies Record<keyof ArrowStyleDoc, StateFieldValidator>;
 
-/**
- * The inline typography. Applied to a slot and to every run of its text alike, a
- * run being inlined into the same CSS wherever it sits.
- */
+/** The inline typography, which a slot and every run of its text carry alike. */
 const inlineTextStyleValidators = {
 	fontColor: isValidColorValue,
 	fontSize: numberValidator(FONT_SIZE_MIN),
@@ -289,6 +290,19 @@ const inlineTextStyleValidators = {
 	fontStyle: isCssSafeValue,
 	textDecoration: isCssSafeValue,
 } as const satisfies Record<keyof InlineTextStyle, StateFieldValidator>;
+
+/** A run's marks; a highlight cannot be `"auto"`, which names no color to paint. */
+const textRunMarkValidators = {
+	link: isTextLinkUrl,
+	highlight: (value) => !isAutoColor(value) && isValidColorValue(value),
+	code: (value) => value === true,
+} as const satisfies Record<keyof TextRunMarks, StateFieldValidator>;
+
+/** Everything a run carries beside its characters. */
+const textRunStyleValidators = {
+	...inlineTextStyleValidators,
+	...textRunMarkValidators,
+} as const satisfies Record<keyof TextRunStyle, StateFieldValidator>;
 
 /** A slot's whole styling: the alignment that places the block, plus the inline half. */
 const textSlotStyleValidators = {
@@ -319,18 +333,43 @@ export const isValidLabelTextStyleState = (o: StateRecord): boolean =>
 	hasValidFields(o, labelTextStyleValidators);
 
 /**
- * Validates one styling group beyond its declared types: CSS-injection safety for
- * fontFamily / fontWeight / fontStyle / textDecoration / fontColor (which `isTextSlot`
- * only checks via `isString`), strict color validity for fontColor, and the schema's
- * fontSize minimum. Applied to every run of a text — a run is inlined into the same
- * CSS wherever it sits, so it is the same boundary as the slot around it.
+ * Validates one run's style beyond its declared types, which `isTextSlot` already
+ * checked: CSS-injection safety for every string that is inlined into CSS, strict
+ * color validity for fontColor and highlight, the schema's fontSize minimum, and a
+ * link that may be opened. A run is inlined into the same CSS wherever it sits, so
+ * it is the same boundary as the slot around it.
  */
-const isValidInlineTextStyle = (style: InlineTextStyle): boolean =>
-	hasValidFields(style, inlineTextStyleValidators);
+const isValidTextRunStyle = (style: TextRunStyle): boolean =>
+	hasValidFields(style, textRunStyleValidators);
+
+/**
+ * A run's style without the marks the paste boundary would refuse: a link that may
+ * not be opened, a highlight that is no color. For a run read back from somewhere
+ * its style may have been written by others, where the rest of it is still wanted.
+ *
+ * Browser-only for a run carrying a highlight, as {@link isValidColorValue} is.
+ *
+ * @param style - The style to read; its typography is not checked
+ * @returns `style` itself when every mark it carries is valid
+ */
+export const omitInvalidTextRunMarks = (style: TextRunStyle): TextRunStyle => {
+	const invalidKeys = TEXT_RUN_MARK_KEYS.filter(
+		(key) =>
+			style[key] !== undefined && !textRunMarkValidators[key](style[key]),
+	);
+	if (invalidKeys.length === 0) {
+		return style;
+	}
+	const validStyle = { ...style };
+	for (const key of invalidKeys) {
+		delete validStyle[key];
+	}
+	return validStyle;
+};
 
 /** Validates the styling of every run one body of text is styled in; a plain string carries none. */
 const isValidRichTextStyle = (content: RichText): boolean =>
-	isString(content) || content.every(isValidInlineTextStyle);
+	isString(content) || content.every(isValidTextRunStyle);
 
 /**
  * Validates a slot's own styling and that of every run its text is styled in,

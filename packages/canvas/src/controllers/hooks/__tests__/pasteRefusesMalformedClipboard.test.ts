@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { stubCssColorSupport } from "../../../foundation/color/__tests__/support/stubCssColorSupport";
 import type { CanvasAction } from "../../reducer/CanvasActions";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
 import { enqueueClipboardPaste } from "../useClipboardPaste";
@@ -41,6 +42,37 @@ const clipboardText = (group: Record<string, unknown>): string =>
 		},
 	});
 
+/**
+ * A clipboard holding a rect and a connector out of it, `run` being the one run of
+ * the rect's body or of the connector's label.
+ */
+const clipboardTextWithRun = (
+	run: Record<string, unknown>,
+	place: "body" | "label",
+): string => {
+	const marked = [{ text: "docs", ...run }];
+	return JSON.stringify({
+		__type: "jiscribe-canvas-clipboard",
+		version: 1,
+		center: { x: 0, y: 0 },
+		rootIds: ["r1", "c1"],
+		objects: {
+			r1: {
+				...rect("r1"),
+				text: { body: { text: place === "body" ? marked : "" } },
+			},
+			c1: {
+				id: "c1",
+				type: "connector",
+				points: [],
+				source: { owner: { id: "r1" }, anchor: { kind: "center" } },
+				target: { anchor: { kind: "free", point: { x: 90, y: 0 } } },
+				text: { label: { text: place === "label" ? marked : "" } },
+			},
+		},
+	});
+};
+
 /** Pastes `text` as what the OS clipboard holds, with no internal clipboard to fall back on. */
 const pasteFromOsClipboard = async (text: string): Promise<CanvasAction[]> => {
 	vi.stubGlobal("navigator", {
@@ -76,5 +108,33 @@ describe("pasting from the OS clipboard through enqueueClipboardPaste", () => {
 		);
 
 		expect(dispatched).toEqual([{ type: "CLOSE_CONTEXT_MENU" }]);
+	});
+
+	describe.each(["body", "label"] as const)("a run in a %s", (place) => {
+		it("pastes with a link, a highlight and inline code", async () => {
+			stubCssColorSupport();
+			const dispatched = await pasteFromOsClipboard(
+				clipboardTextWithRun(
+					{ link: "https://example.com/", highlight: "#ffe08a", code: true },
+					place,
+				),
+			);
+
+			expect(dispatched.map(({ type }) => type)).toEqual(["PASTE"]);
+		});
+
+		it.each([
+			{ highlight: "red;}body{x:y" },
+			{ highlight: "auto" },
+			{ link: "javascript:alert(1)" },
+			{ code: false },
+		])("pastes nothing with %o, which the parser would refuse", async (run) => {
+			stubCssColorSupport();
+			const dispatched = await pasteFromOsClipboard(
+				clipboardTextWithRun(run, place),
+			);
+
+			expect(dispatched).toEqual([{ type: "CLOSE_CONTEXT_MENU" }]);
+		});
 	});
 });

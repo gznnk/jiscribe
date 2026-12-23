@@ -56,6 +56,19 @@ type TextSelection = { start: number; end: number };
  */
 const FOCUS_TAKING_CONTROL_SELECTOR = "input, textarea, select";
 
+/**
+ * Keeps a press on a link in the edited text from opening it. The browser opens
+ * none inside an editable element, but a host may on its own (a VSCode webview
+ * opens the link under any click its document hears), so the click does not leave
+ * the surface.
+ */
+const suppressLinkClick = (event: MouseEvent): void => {
+	if (event.target instanceof Element && event.target.closest("a") !== null) {
+		event.preventDefault();
+		event.stopPropagation();
+	}
+};
+
 type TextEditorProps = {
 	objectId: string;
 	/** The body being edited, draft included: drawn as its runs, and the styling the editor carries over as it is typed into */
@@ -382,6 +395,9 @@ const TextEditorComponent: React.FC<TextEditorProps> = ({
 		// typing style of a run that was deleted whole, a <div> per line of a
 		// multi-line insert. Those carry no run marker, so their characters read
 		// back unstyled, and the surface is redrawn to make it look that way too.
+		// Likewise what is typed between two runs of one link, which Chrome puts
+		// outside both and which reads back as part of it. Mid composition the
+		// redraw waits for handleCompositionEnd.
 		if (!isComposing.current && hasUnexpectedMarkup(surface)) {
 			drawOnSurface(surface, edited, readEditableSelection(surface));
 		} else {
@@ -476,16 +492,22 @@ const TextEditorComponent: React.FC<TextEditorProps> = ({
 	const handleCompositionEnd = useCallback(() => {
 		isComposing.current = false;
 		const surface = surfaceRef.current;
-		if (!surface || !isSyncDeferred.current) {
+		if (!surface) {
 			return;
 		}
-		isSyncDeferred.current = false;
 		const incoming = incomingRichText.current;
 		const shown = shownRichText.current;
-		if (shown !== null && isSameRichText(shown, incoming)) {
-			return;
+		if (
+			isSyncDeferred.current &&
+			(shown === null || !isSameRichText(shown, incoming))
+		) {
+			drawOnSurface(surface, incoming, reportedSelection.current);
+		} else if (shown !== null && hasUnexpectedMarkup(surface)) {
+			// The composition's last input comes before this event, so the markup
+			// handleInput left alone for its sake is still there.
+			drawOnSurface(surface, shown, readEditableSelection(surface));
 		}
-		drawOnSurface(surface, incoming, reportedSelection.current);
+		isSyncDeferred.current = false;
 	}, [drawOnSurface, surfaceRef]);
 
 	// Attached natively: React's onBeforeInput is a synthetic event that does not
@@ -501,12 +523,14 @@ const TextEditorComponent: React.FC<TextEditorProps> = ({
 		surface.addEventListener("paste", handlePaste);
 		surface.addEventListener("compositionstart", handleCompositionStart);
 		surface.addEventListener("compositionend", handleCompositionEnd);
+		surface.addEventListener("click", suppressLinkClick);
 		return () => {
 			surface.removeEventListener("beforeinput", handleBeforeInput);
 			surface.removeEventListener("input", handleInput);
 			surface.removeEventListener("paste", handlePaste);
 			surface.removeEventListener("compositionstart", handleCompositionStart);
 			surface.removeEventListener("compositionend", handleCompositionEnd);
+			surface.removeEventListener("click", suppressLinkClick);
 		};
 	}, [
 		surfaceRef,
