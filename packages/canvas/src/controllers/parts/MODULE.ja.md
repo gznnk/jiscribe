@@ -36,6 +36,7 @@ JSDoc が正本で、このファイルでは繰り返さない。
   宣言しない kind に使う
 - `readDeletableParts.ts` — 削除が対象にできるパーツ。kind の `has` で確かめる
 - `commitPartDeletion.ts` — kind の `delete` が返したものを確定する
+- `commitPartWrite.ts` — kind がオブジェクトに書いたもの（削除・部品の切り取りと貼り付け）を確定する。部品の選択は呼び出し側が決める
 - `calcPartRegionWorldBounds.ts` — 置かれたパーツの箱のワールド座標での外接矩形
 
 ## なぜ描画層と制御層に分かれているか

@@ -5,10 +5,20 @@ import { createTestState } from "./support/createTestState";
 import { applyActions, command, runCommands } from "./support/dispatch";
 import { rectDoc } from "./support/fixtures";
 import type { Viewport } from "../../../rendering/Viewport";
+import { readCopiedObjects } from "../../__tests__/support/readCopiedObjects";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { ClipboardData } from "../../commands/selection/ClipboardData";
 import { selectionOf } from "../../selection/__tests__/support/selectionOf";
 import type { CanvasAction } from "../CanvasActions";
+
+/** A paste of `clipboard` read off the system clipboard as canvas objects. */
+const pasteObjects = (clipboard: ClipboardData): CanvasAction => ({
+	type: "PASTE_CLIPBOARD",
+	text: null,
+	objects: clipboard,
+	partsJson: null,
+	html: null,
+});
 
 /**
  * Duplicate and a repeated Paste pan the view just far enough to show copies
@@ -146,8 +156,8 @@ describe("canvasReducer (integration)", () => {
 				}),
 				[command("copy")],
 			);
-			const clipboard = copied.internalClipboard!;
-			const once = applyActions(copied, [{ type: "PASTE", data: clipboard }]);
+			const clipboard = readCopiedObjects(copied);
+			const once = applyActions(copied, [pasteObjects(clipboard)]);
 			expect(selectedCenter(once)).toEqual({ cx: 125, cy: 125 });
 			expect(once.viewport).toBe(copied.viewport);
 			return { once, clipboard };
@@ -158,17 +168,38 @@ describe("canvasReducer (integration)", () => {
 			// The view moved on, leaving the copy's next step (145, 145) off screen.
 			const pannedAway = { ...once, viewport: viewAt(2000, 2000) };
 
-			const twice = applyActions(pannedAway, [
-				{ type: "PASTE", data: clipboard },
-			]);
+			const twice = applyActions(pannedAway, [pasteObjects(clipboard)]);
 			expect(selectedCenter(twice)).toEqual({ cx: 145, cy: 145 });
 			expect(twice.lastDuplicate?.offset).toEqual({ x: 20, y: 20 });
 			// The copy's top-left (140, 140) less the margin lands on the view's corner.
 			expect(twice.viewport).toEqual(viewAt(140 - 48, 140 - 48));
 
-			const thrice = applyActions(twice, [{ type: "PASTE", data: clipboard }]);
+			const thrice = applyActions(twice, [pasteObjects(clipboard)]);
 			expect(selectedCenter(thrice)).toEqual({ cx: 165, cy: 165 });
 			expect(thrice.viewport).toBe(twice.viewport);
+		});
+
+		it("leaves the view where it is when the paste pastes nothing", () => {
+			const { once } = pastedOnce();
+			// The copy is still selected and off screen, but nothing is left to paste:
+			// the system clipboard holds other text and the internal clipboard nothing.
+			const pannedAway = {
+				...once,
+				viewport: viewAt(2000, 2000),
+				internalClipboard: null,
+			};
+
+			const after = applyActions(pannedAway, [
+				{
+					type: "PASTE_CLIPBOARD",
+					text: "plain text",
+					objects: null,
+					partsJson: null,
+					html: null,
+				},
+			]);
+			expect(after.rootIds).toEqual(pannedAway.rootIds);
+			expect(after.viewport).toBe(pannedAway.viewport);
 		});
 
 		it("keeps the step the user set when it carries the copy off screen", () => {
@@ -180,11 +211,11 @@ describe("canvasReducer (integration)", () => {
 			);
 			expect(selectedCenter(nudged)).toEqual({ cx: 1025, cy: 125 });
 
-			const twice = applyActions(nudged, [{ type: "PASTE", data: clipboard }]);
+			const twice = applyActions(nudged, [pasteObjects(clipboard)]);
 			expect(selectedCenter(twice)).toEqual({ cx: 1945, cy: 145 });
 			expect(twice.viewport).toEqual(viewAt(1950 + 48 - 1000, 0));
 
-			const thrice = applyActions(twice, [{ type: "PASTE", data: clipboard }]);
+			const thrice = applyActions(twice, [pasteObjects(clipboard)]);
 			expect(selectedCenter(thrice)).toEqual({ cx: 2865, cy: 165 });
 			expect(thrice.viewport).toEqual(viewAt(2870 + 48 - 1000, 0));
 		});
@@ -199,15 +230,15 @@ describe("canvasReducer (integration)", () => {
 				}),
 				[command("copy")],
 			);
-			const clipboard = copied.internalClipboard!;
-			const once = applyActions(copied, [{ type: "PASTE", data: clipboard }]);
+			const clipboard = readCopiedObjects(copied);
+			const once = applyActions(copied, [pasteObjects(clipboard)]);
 			// Nudged to (1025, 125): the next copy steps a further (920, 20).
 			const nudged = runCommands(
 				once,
 				...Array.from({ length: 90 }, () => "move-right-large"),
 			);
 
-			const twice = applyActions(nudged, [{ type: "PASTE", data: clipboard }]);
+			const twice = applyActions(nudged, [pasteObjects(clipboard)]);
 			expect(selectedCenter(twice)).toEqual({ cx: 1945, cy: 145 });
 			// The copy's right edge 1950 is the content's, so the wall holds minX there.
 			expect(twice.viewport).toEqual(viewAt(1950 - 1000, 0));

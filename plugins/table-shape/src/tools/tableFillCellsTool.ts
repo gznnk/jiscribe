@@ -5,27 +5,12 @@ import { describeTableExtent, formatTableTrackCount } from "./tableResultText";
 import { tableCellOriginSchema } from "./tableToolSchemas";
 import { TABLE_ADDRESSING_NOTE } from "./tableToolText";
 import { writeTableDocGrid } from "./writeTableDocGrid";
-import { insertTableGridTrack } from "../grid/insertTableGridTrack";
+import { appendTableGridTracks } from "../grid/appendTableGridTracks";
 import { readTableDocGrid } from "../grid/readTableDocGrid";
 import { resolveTableCell } from "../grid/resolveTableCell";
 import type { TableGrid } from "../grid/TableGrid";
-import type { TableAxis } from "../grid/tableTrack";
-import { countTableTracks } from "../grid/tableTrack";
 import { tableCellTextSlotId } from "../schema/TableDoc";
 import type { TableDoc } from "../schema/TableDoc";
-
-/** The grid with tracks appended along `axis` until it holds `neededCount`. */
-const growTableGrid = (
-	grid: TableGrid,
-	axis: TableAxis,
-	neededCount: number,
-): TableGrid => {
-	let grown = grid;
-	while (countTableTracks(grown, axis) < neededCount) {
-		grown = insertTableGridTrack(grown, axis, countTableTracks(grown, axis));
-	}
-	return grown;
-};
 
 /** table_fill_cells: a block of text written in from one cell, styling kept. */
 export const tableFillCellsTool = defineObjectAiTool({
@@ -68,10 +53,10 @@ export const tableFillCellsTool = defineObjectAiTool({
 			);
 		}
 
-		const grown = growTableGrid(
-			growTableGrid(grid, "row", neededRowCount),
-			"column",
-			neededColumnCount,
+		const grown = appendTableGridTracks(
+			grid,
+			neededRowCount - grid.rows.length,
+			neededColumnCount - grid.columns.length,
 		);
 		const text = { ...grown.text };
 		let writtenCount = 0;

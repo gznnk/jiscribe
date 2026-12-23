@@ -597,7 +597,7 @@
 			"stroke": "#374151",
 			"strokeWidth": 2,
 			"fill": "#111827",
-			"text": "canvasReducer のアクション：GESTURE / COMMAND / PASTE / SYNC_EXTERNAL ほか",
+			"text": "canvasReducer のアクション：GESTURE / COMMAND / PASTE_CLIPBOARD / SYNC_EXTERNAL ほか",
 			"textAlign": "center",
 			"verticalAlign": "middle",
 			"fontColor": "#cbd5e1",

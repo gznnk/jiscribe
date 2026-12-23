@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
+import { readCopiedObjects } from "../../../__tests__/support/readCopiedObjects";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
 import { selectionOf } from "../../../selection/__tests__/support/selectionOf";
@@ -46,8 +47,8 @@ describe("CutCommand", () => {
 		const next = CutCommand.execute(state, registries);
 
 		// copy: stashed to the clipboard
-		expect(next.internalClipboard?.rootIds).toEqual(["a"]);
-		expect(next.internalClipboard?.objects["a"]).toBeDefined();
+		expect(readCopiedObjects(next).rootIds).toEqual(["a"]);
+		expect(readCopiedObjects(next).objects["a"]).toBeDefined();
 
 		// delete: removed from the canvas
 		expect(next.objects["a"]).toBeUndefined();

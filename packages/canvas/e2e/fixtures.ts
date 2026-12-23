@@ -11,7 +11,7 @@ export const test = base.extend<CanvasFixtures>({
 	canvas: async ({ page }, use) => {
 		const canvas = new CanvasDriver(page);
 		await canvas.goto();
-		// Clipboard permission is granted, so readText() returns the real OS clipboard. Empty it
+		// Clipboard permission is granted, so the clipboard reads return the real OS clipboard. Empty it
 		// at the start of each test to stop carry-over and keep tests resting only on the
 		// internal clipboard.
 		await page

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { createCommandState } from "./support/createCommandState";
 import { runCommand } from "./support/dispatch";
 import { twoRectsWithConnectorDoc } from "./support/fixtures";
+import { readCopiedObjects } from "../../__tests__/support/readCopiedObjects";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { handlePaste } from "../../reducer/handlers/handlePaste";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
@@ -51,7 +52,7 @@ describe("a curved polygon keeps its handles through copy, paste and duplicate",
 
 	it("the copy passes the paste-side validator, and the paste carries the handles", () => {
 		const copied = runCommand(state, "copy");
-		const clipboard = copied.internalClipboard!;
+		const clipboard = readCopiedObjects(copied);
 		// The system clipboard carries JSON; a handle must survive that too.
 		const fromSystemClipboard: unknown = JSON.parse(JSON.stringify(clipboard));
 		expect(
@@ -90,7 +91,7 @@ describe("a curved polygon keeps its handles through copy, paste and duplicate",
 		);
 		const withWaypoint = (waypoint: object): unknown => {
 			const clipboard = JSON.parse(
-				JSON.stringify(copied.internalClipboard),
+				JSON.stringify(readCopiedObjects(copied)),
 			) as { objects: Record<string, { points: object[] }> };
 			clipboard.objects["conn-1"].points = [waypoint];
 			return clipboard;

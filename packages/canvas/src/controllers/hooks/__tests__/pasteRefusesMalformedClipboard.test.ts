@@ -41,7 +41,7 @@ const clipboardText = (group: Record<string, unknown>): string =>
 		},
 	});
 
-/** Pastes `text` as what the OS clipboard holds, with no internal clipboard to fall back on. */
+/** Pastes `text` as what the OS clipboard holds (readText only, no internal copy, no part picked). */
 const pasteFromOsClipboard = async (text: string): Promise<CanvasAction[]> => {
 	vi.stubGlobal("navigator", {
 		clipboard: { readText: () => Promise.resolve(text) },
@@ -49,12 +49,13 @@ const pasteFromOsClipboard = async (text: string): Promise<CanvasAction[]> => {
 	const dispatched: CanvasAction[] = [];
 	await enqueueClipboardPaste(
 		{ current: Promise.resolve() },
-		null,
 		(action) => {
 			dispatched.push(action);
 		},
 		registries.objectStateValidator,
 		registries.objectMapper,
+		() => null,
+		() => false,
 	);
 	return dispatched;
 };
@@ -64,17 +65,29 @@ afterEach(() => {
 });
 
 describe("pasting from the OS clipboard through enqueueClipboardPaste", () => {
-	it("dispatches PASTE for a well-formed group", async () => {
+	it("hands the reducer the objects of a well-formed group", async () => {
 		const dispatched = await pasteFromOsClipboard(clipboardText({}));
 
-		expect(dispatched.map(({ type }) => type)).toEqual(["PASTE"]);
+		expect(dispatched).toHaveLength(1);
+		const [action] = dispatched;
+		expect(action.type).toBe("PASTE_CLIPBOARD");
+		expect(
+			action.type === "PASTE_CLIPBOARD" ? action.objects?.rootIds : undefined,
+		).toEqual(["g1"]);
 	});
 
 	it("pastes nothing for a group whose parentId names itself", async () => {
-		const dispatched = await pasteFromOsClipboard(
-			clipboardText({ parentId: "g1" }),
-		);
+		const text = clipboardText({ parentId: "g1" });
+		const dispatched = await pasteFromOsClipboard(text);
 
-		expect(dispatched).toEqual([{ type: "CLOSE_CONTEXT_MENU" }]);
+		expect(dispatched).toEqual([
+			{
+				type: "PASTE_CLIPBOARD",
+				text,
+				objects: null,
+				partsJson: null,
+				html: null,
+			},
+		]);
 	});
 });

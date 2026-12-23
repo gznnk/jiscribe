@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { readCopiedObjects } from "../../__tests__/support/readCopiedObjects";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import { createCommandState } from "./support/createCommandState";
 import { runCommand } from "./support/dispatch";
@@ -43,12 +44,11 @@ describe("preserves connectors' relative z order on copy/duplicate", () => {
 
 	it("copy → paste: connector is kept between the two shapes", () => {
 		const state = betweenState();
-		const clipboard = CopyCommand.execute(state, registries).internalClipboard;
-		expect(clipboard).not.toBeNull();
+		const clipboard = readCopiedObjects(CopyCommand.execute(state, registries));
 		// clipboard is already z-ordered (with the connector interleaved)
-		expect(clipboard?.rootIds).toEqual(["rect-1", "conn-1", "rect-2"]);
+		expect(clipboard.rootIds).toEqual(["rect-1", "conn-1", "rect-2"]);
 
-		const after = handlePaste(state, clipboard!, registries);
+		const after = handlePaste(state, clipboard, registries);
 		expect(after.rootIds).toHaveLength(6);
 		expect(appendedTypes(after, 3)).toEqual(["rect", "connector", "rect"]);
 	});
@@ -66,16 +66,17 @@ describe("maintains selection mutual exclusivity on paste", () => {
 			selection: selectionOf(["conn-1"]),
 			rootIds: ["rect-1", "conn-1", "rect-2"],
 		});
-		const clipboard = CopyCommand.execute(
-			createCommandState(twoRectsWithConnectorDoc, {
-				selection: selectionOf(["rect-1"]),
-				rootIds: ["rect-1", "conn-1", "rect-2"],
-			}),
-			registries,
-		).internalClipboard;
-		expect(clipboard).not.toBeNull();
+		const clipboard = readCopiedObjects(
+			CopyCommand.execute(
+				createCommandState(twoRectsWithConnectorDoc, {
+					selection: selectionOf(["rect-1"]),
+					rootIds: ["rect-1", "conn-1", "rect-2"],
+				}),
+				registries,
+			),
+		);
 
-		const after = handlePaste(state, clipboard!, registries);
+		const after = handlePaste(state, clipboard, registries);
 		expect(after.selection.objectIds).not.toContain("conn-1");
 		expect(after.selection.objectIds.length).toBeGreaterThan(0);
 	});
@@ -85,16 +86,17 @@ describe("maintains selection mutual exclusivity on paste", () => {
 			selection: selectionOf(["rect-1"], vertexPartSelection(0)),
 			rootIds: ["rect-1", "conn-1", "rect-2"],
 		});
-		const clipboard = CopyCommand.execute(
-			createCommandState(twoRectsWithConnectorDoc, {
-				selection: selectionOf(["rect-1"]),
-				rootIds: ["rect-1", "conn-1", "rect-2"],
-			}),
-			registries,
-		).internalClipboard;
-		expect(clipboard).not.toBeNull();
+		const clipboard = readCopiedObjects(
+			CopyCommand.execute(
+				createCommandState(twoRectsWithConnectorDoc, {
+					selection: selectionOf(["rect-1"]),
+					rootIds: ["rect-1", "conn-1", "rect-2"],
+				}),
+				registries,
+			),
+		);
 
-		const after = handlePaste(state, clipboard!, registries);
+		const after = handlePaste(state, clipboard, registries);
 		// The part selection is the reducer's to drop, which it does for the paste
 		// branch like every other (reconcileSelection).
 		expect(
@@ -171,8 +173,11 @@ describe("re-derives pasted group frames (GroupState invariant, issue #35)", () 
 	it("a zero-size group frame is replaced with bounds derived from the children", () => {
 		const state = betweenState();
 		const after = createCanvasReducer(registries)(state, {
-			type: "PASTE",
-			data: craftedClipboard({ cx: 0, cy: 0, width: 0, height: 0 }),
+			type: "PASTE_CLIPBOARD",
+			text: null,
+			objects: craftedClipboard({ cx: 0, cy: 0, width: 0, height: 0 }),
+			partsJson: null,
+			html: null,
 		});
 		const group = pastedGroup(after);
 		expect(group.type).toBe("group");
@@ -186,8 +191,11 @@ describe("re-derives pasted group frames (GroupState invariant, issue #35)", () 
 	it("a missing group frame is filled in with bounds derived from the children (no NaN)", () => {
 		const state = betweenState();
 		const after = createCanvasReducer(registries)(state, {
-			type: "PASTE",
-			data: craftedClipboard({}),
+			type: "PASTE_CLIPBOARD",
+			text: null,
+			objects: craftedClipboard({}),
+			partsJson: null,
+			html: null,
 		});
 		const group = pastedGroup(after);
 		expect(group.type).toBe("group");

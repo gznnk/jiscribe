@@ -42,6 +42,7 @@ and `utils/` holds what works on a part of any kind:
 - `readDeletableParts.ts` — the parts a deletion may act on, checked against the
   kind's `has`
 - `commitPartDeletion.ts` — commits what a kind's `delete` gave back
+- `commitPartWrite.ts` — commits what a kind wrote into its object (a deletion, Cut and Paste over parts), leaving the pick to the caller
 - `calcPartRegionWorldBounds.ts` — the world bounds of a placed part's box
 
 ## Why it is split between rendering and controllers

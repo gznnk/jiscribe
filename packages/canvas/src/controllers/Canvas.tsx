@@ -621,9 +621,11 @@ const CanvasComponent = ({
 	useRunPendingCommand(state.pendingBusyCommandId !== null, dispatch);
 
 	const handlePaste = useClipboardPaste(
-		state.internalClipboard,
 		dispatch,
+		state.internalClipboard,
 		registries,
+		state.selection,
+		state.objects,
 	);
 
 	// Stable so ContextMenu's memo holds.
