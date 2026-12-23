@@ -45,10 +45,12 @@ const checkFile = async (
 	// noise beside a structural error anyway — a shape whose width failed to
 	// validate has no meaningful content box.
 	if (diagnose && result.ok && result.doc !== undefined) {
-		diagnostics.push(
+		for (const diagnostic of [
 			...diagnoseDoc(result.doc),
 			...(await diagnoseImageSources(result.doc, path.resolve(file))),
-		);
+		]) {
+			diagnostics.push(diagnostic);
+		}
 	}
 	return { file, ok: !hasError(diagnostics), diagnostics };
 };

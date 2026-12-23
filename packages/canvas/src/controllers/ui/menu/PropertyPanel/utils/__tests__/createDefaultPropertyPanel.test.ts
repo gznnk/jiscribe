@@ -108,7 +108,7 @@ describe("createDefaultPropertyPanel", () => {
 		expect(itemsOf(sections, "layout")).toEqual(["position", "rotation"]);
 	});
 
-	it("offers no vertical alignment for a point, which has no slack to move through", () => {
+	it("offers no vertical alignment for a point holding one body, which has no slack to move through", () => {
 		const sections = createDefaultPropertyPanel(
 			features({ geometry: "point", transform: true, text: "body" }),
 		);
@@ -119,6 +119,21 @@ describe("createDefaultPropertyPanel", () => {
 			"fontColor",
 			"textFormat",
 			"textAlign",
+		]);
+	});
+
+	it("offers the vertical alignment for a point holding slots, whose rows may be taller than their text", () => {
+		const sections = createDefaultPropertyPanel(
+			features({ geometry: "point", text: "slots" }),
+		);
+
+		expect(itemsOf(sections, "text")).toEqual([
+			"fontFamily",
+			"fontSize",
+			"fontColor",
+			"textFormat",
+			"textAlign",
+			"verticalAlign",
 		]);
 	});
 

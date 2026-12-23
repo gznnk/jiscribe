@@ -99,7 +99,9 @@ export const deleteObjects = (
 		doc,
 		definitions,
 	);
-	cascadedIds.push(...droppedGroupIds);
+	for (const droppedGroupId of droppedGroupIds) {
+		cascadedIds.push(droppedGroupId);
+	}
 
 	return {
 		deletedIds: [...namedIds, ...cascadedIds],

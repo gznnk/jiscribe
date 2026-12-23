@@ -7,7 +7,7 @@ import {
 } from "./resolveConnectorEnds";
 import type { ObjectRecord } from "../../model/objects/base/ObjectRecord";
 import type { ConnectorDoc } from "../../model/objects/connector/ConnectorDoc";
-import type { EndpointOwnerShape } from "../../model/objects/connector/EndpointOwner";
+import type { EndpointOwnerShape } from "../../model/objects/connector/EndpointOwnerShape";
 import {
 	type EndpointRef,
 	isConnectPointId,
@@ -28,7 +28,7 @@ const readDocEndpointOwnerShape = (
 	definitions: DocDefinitions,
 ): EndpointOwnerShape | null => {
 	if (!isOwnedEndpointRef(endpoint)) {
-		return { owner: null };
+		return { frame: null, geometry: undefined };
 	}
 	if (owner === undefined) {
 		return null;
@@ -53,7 +53,8 @@ const readDocEndpointOwnerShape = (
 	// storing no height leaves to the text.
 	const box = { ...owner, width: frame.width, height: frame.height };
 	return {
-		owner: { ...frame, features: definition.features },
+		frame,
+		geometry: definition.features.geometry,
 		outline: definition.outline?.(box),
 		anchorRegion: definition.anchorRegion?.(box),
 	};

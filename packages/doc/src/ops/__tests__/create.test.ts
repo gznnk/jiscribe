@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { OVER_ARGUMENT_LIMIT } from "./support/overArgumentLimit";
 import { createFrameObjectFactory } from "../../definitions/factories/createFrameObjectFactory";
 import { createDocOps } from "../createDocOps";
 import { DocOperationError } from "../errors";
@@ -1049,4 +1050,31 @@ describe("addObject sizing a point-geometry type", () => {
 		);
 		expect(doc.root).toHaveLength(0);
 	});
+});
+
+describe("addObjects with many entries", () => {
+	it("adds more objects than a call can take as arguments", () => {
+		// A type with a lighter doc than a rect's, creation being most of the run time.
+		const gridOps = createDocOps({
+			plugins: [
+				{
+					id: "unturned",
+					objects: { "unturned-grid": unturnedGridDefinition },
+				},
+			],
+		});
+		const doc = emptyDoc();
+		const entry = { type: "unturned-grid", x: 0, y: 0 };
+
+		const ids = gridOps.addObjects(
+			doc,
+			new Array<typeof entry>(OVER_ARGUMENT_LIMIT).fill(entry),
+		);
+
+		expect(ids).toHaveLength(OVER_ARGUMENT_LIMIT);
+		expect(doc.root).toHaveLength(OVER_ARGUMENT_LIMIT);
+		expect(doc.root[OVER_ARGUMENT_LIMIT - 1].id).toBe(
+			`unturned-grid-${OVER_ARGUMENT_LIMIT}`,
+		);
+	}, 20_000);
 });

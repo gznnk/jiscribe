@@ -1409,7 +1409,7 @@
 			}
 		},
 		"ShieldDoc": {
-			"description": "Shield shape, typically used for security boundaries and trust zones. Uses the same rect-based geometry (x/y/width/height) as RectDoc; only the rendering differs. Text is laid out in the straight-sided upper part only, since the lower part tapers to a point — keep it short, or give the shape more height. Prefer \"lock\" for a single protected resource.",
+			"description": "Shield shape, typically used for security boundaries and trust zones. Uses the same rect-based geometry (x/y/width/height) as RectDoc; only the rendering differs. Text is laid out in the upper 70% of the box, clear of the tip the lower part tapers to, and about three quarters of its width — keep it short, or make the shape larger. Prefer \"lock\" for a single protected resource.",
 			"type": "object",
 			"required": ["id", "type", "x", "y", "width"],
 			"additionalProperties": false,
@@ -5316,7 +5316,7 @@
 					"default": "none"
 				},
 				"textVerticalBasis": {
-					"description": "Which box `verticalAlign` measures against. \"region\" (the default) uses the area the shape keeps clear of its own decoration — a cylinder's caps, a document's wavy foot — which differs per shape, so shapes of different types drawn at one height put their text on different centres. \"frame\" uses the whole height instead, so a row of mixed types drawn at one height reads as one line of text; the text may then run over the shape's own decoration, which `diagnose` warns about. Horizontal placement is unaffected either way. Default: \"region\"",
+					"description": "Which box `verticalAlign` measures against. \"region\" (the default) uses the area the shape keeps clear of its own decoration — a cylinder's caps, a document's wavy foot — which differs per shape, so shapes of different types drawn at one height put their text on different centres. \"frame\" uses the whole height instead, so a row of mixed types drawn at one height reads as one line of text; the text may then run over the shape's own decoration, which `diagnose` warns about. Give such a shape a `height`: left without one it is drawn only as tall as its text, with no room made for the decoration. Horizontal placement is unaffected either way. Default: \"region\"",
 					"allOf": [
 						{
 							"$ref": "#/$defs/TextVerticalBasis"

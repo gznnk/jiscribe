@@ -81,6 +81,22 @@ describe("createDefaultMenu", () => {
 		]);
 	});
 
+	it("slots on a point geometry -> the vertical row kept, a slot's row being possibly taller than its text", () => {
+		const sections = createDefaultMenu(
+			features({ type: "grid", geometry: "point", text: "slots" }),
+		);
+		expect(sections).toEqual([
+			{
+				id: "text",
+				items: [
+					{ type: "font" },
+					{ type: "textFormat" },
+					{ type: "textAlignment" },
+				],
+			},
+		]);
+	});
+
 	it("source-like -> the text section without the format item", () => {
 		const sections = createDefaultMenu(
 			features({ type: "markdown", transform: true, text: "source" }),

@@ -3,8 +3,12 @@ import { describe, expect, it } from "vitest";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
+import { OVER_ARGUMENT_LIMIT } from "../../../__tests__/support/overArgumentLimit";
 import { createTestRegistries } from "../../../registries/createCanvasRegistries";
-import { collectObjectPoints } from "../collectObjectPoints";
+import {
+	collectObjectPoints,
+	collectObjectsPoints,
+} from "../collectObjectPoints";
 
 const registries = createTestRegistries();
 
@@ -144,5 +148,29 @@ describe("collectObjectPoints", () => {
 		expect(
 			collectObjectPoints(unknownObj, { u: unknownObj }, registries),
 		).toEqual([]);
+	});
+});
+
+describe("a group with more corner points than a call can take as arguments", () => {
+	const objects: Record<string, ObjectState> = {};
+	const childIds: string[] = [];
+	for (let index = 0; index < OVER_ARGUMENT_LIMIT / 4; index += 1) {
+		const id = `r${index}`;
+		childIds.push(id);
+		objects[id] = rect(id, index, 0, 10, 10);
+	}
+	objects.inner = group("inner", childIds);
+	objects.outer = group("outer", ["inner"]);
+
+	it("collects them through a nested group", () => {
+		expect(
+			collectObjectPoints(objects.outer, objects, registries),
+		).toHaveLength(OVER_ARGUMENT_LIMIT);
+	});
+
+	it("collects them for a list of ids", () => {
+		expect(collectObjectsPoints(["inner"], objects, registries)).toHaveLength(
+			OVER_ARGUMENT_LIMIT,
+		);
 	});
 });

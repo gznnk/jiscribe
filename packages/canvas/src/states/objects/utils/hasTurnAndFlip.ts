@@ -1,17 +1,21 @@
+import { isObject } from "@jiscribe/basic-validators";
 import { readTransformFeatures } from "@jiscribe/doc";
 import type { Transform } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../base/ObjectState";
 
 /**
- * Whether a state carries `rotation` / `scaleX` / `scaleY` of its own, which a
- * write of a turn or a flip may set: its type declares `turnAndFlip`, or it
- * carries no `features` at all (a selection's synthesized frame). A frame type
- * without `turnAndFlip` is read as unturned (readTransformedFrame) and is
- * written its frame alone.
+ * Whether a state carries `rotation` / `scaleX` / `scaleY` of its own: its type
+ * declares `turnAndFlip`, or it carries no `features` at all (a selection's
+ * synthesized frame). The one rule both sides go by: a state it refuses is read
+ * as unturned (readTurnAndFlip) and is written its frame alone (keepTurnAndFlip).
+ *
+ * @param state - Only its `features` is read, and one that is not an object
+ *   counts as none: a paste measures the clipboard's objects before their
+ *   `features` are stamped anew (handlePaste), so any value may stand there
  */
 export const hasTurnAndFlip = (state: Pick<ObjectState, "features">): boolean =>
-	state.features === undefined ||
+	!isObject(state.features) ||
 	readTransformFeatures(state.features).turnAndFlip;
 
 /**

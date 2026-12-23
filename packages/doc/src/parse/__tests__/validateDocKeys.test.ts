@@ -10,6 +10,7 @@ import { RectFeatures } from "../../model/objects/primitives/RectDoc";
 import { TextFeatures } from "../../model/objects/primitives/TextDoc";
 import type { ObjectFeatures } from "../../model/objects/types/ObjectFeatures";
 import type { SemanticDiagnostic } from "../../model/types/SemanticDiagnostic";
+import { OVER_ARGUMENT_LIMIT } from "../../ops/__tests__/support/overArgumentLimit";
 import type { ObjectDocValidator } from "../../plugin/ObjectDocValidator";
 import { createDocValidatorRegistry } from "../../registries/ObjectDocValidatorRegistry";
 import { calcFullBoxTextRegion } from "../../rules/text/block/calcFullBoxTextRegion";
@@ -352,6 +353,24 @@ describe("validateDocKeys inside a keyed text", () => {
 		expect(keyPathsOf(diagnostics)).toEqual([
 			["text", "name", "text", 0, "zz"],
 		]);
+	});
+
+	it("reports more unknown names in one slot than a call can take as arguments", () => {
+		const runs = Array.from({ length: OVER_ARGUMENT_LIMIT }, () => ({
+			text: "a",
+			zz: 1,
+		}));
+
+		const diagnostics = validateWith(slottedFeatures, {
+			id: "s1",
+			type: "slotted",
+			text: { name: { text: runs } },
+		});
+
+		expect(diagnostics).toHaveLength(OVER_ARGUMENT_LIMIT);
+		expect(diagnostics[OVER_ARGUMENT_LIMIT - 1].path).toBe(
+			`root[0].text.name.text[${OVER_ARGUMENT_LIMIT - 1}].zz`,
+		);
 	});
 
 	it("reports a name inside a run of a row, the rows being arrays of their own", () => {

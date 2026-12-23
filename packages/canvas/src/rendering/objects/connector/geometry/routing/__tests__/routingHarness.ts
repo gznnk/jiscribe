@@ -59,7 +59,7 @@ export const endpoint = (
 	};
 	const box = calcFrameBoxFeatures(frame);
 	return {
-		point: calcConnectPoint(frame, FACE_KEY[face]),
+		point: calcConnectPoint(frame, FACE_KEY[face], "rect"),
 		direction: calcConnectPointDirection(frame, FACE_KEY[face]),
 		box,
 	};

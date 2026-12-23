@@ -19,6 +19,7 @@ import type { CanvasState } from "../states/canvas/CanvasState";
 import type { ClipboardData } from "./commands/selection/ClipboardData";
 import type { CanvasSelection } from "./selection/CanvasSelection";
 import type { Stencil } from "./ui/objects/Stencil";
+import type { ObjectBBoxEntry } from "./utils/extent/listObjectBBoxEntries";
 import type { AllowedSelectionTransforms } from "./utils/readAllowedSelectionTransforms";
 import type { ObjectState } from "../states/objects/base/ObjectState";
 import type { ConnectorState } from "../states/objects/connector/ConnectorState";
@@ -368,6 +369,11 @@ export type DragStartSnapshot = {
 	 * children; connectors and objects without a valid extent are absent.
 	 */
 	bboxes: Record<string, BoundingBox>;
+	/**
+	 * The same boxes as `bboxes`, as an array for the scans that run on every drag event;
+	 * always `listObjectBBoxEntries(bboxes)`, so whatever replaces one replaces both.
+	 */
+	bboxEntries: readonly ObjectBBoxEntry[];
 	/** Candidates over all objects; exclusions are passed to findSnap separately */
 	snapCandidates: SnapCandidates;
 	selectedIds: readonly string[];

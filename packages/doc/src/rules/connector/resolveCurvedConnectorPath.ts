@@ -10,7 +10,7 @@ import type {
 	ConnectorPathFields,
 	ResolvedConnectorEnds,
 } from "./resolveConnectorEnds";
-import type { EndpointOwnerShape } from "../../model/objects/connector/EndpointOwner";
+import type { EndpointOwnerShape } from "../../model/objects/connector/EndpointOwnerShape";
 
 /**
  * The line a curved connector is drawn along, apart from its vertices: the vertices
@@ -56,12 +56,12 @@ export const resolveCurvedConnectorSpans = (
 		[ends.source, ...waypoints, ends.target],
 		calcEndpointOutwardVector(
 			connector.source.anchor,
-			sourceShape.owner,
+			sourceShape.frame,
 			sourceShape.extraConnectPoints,
 		),
 		calcEndpointOutwardVector(
 			connector.target.anchor,
-			targetShape.owner,
+			targetShape.frame,
 			targetShape.extraConnectPoints,
 		),
 	);

@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
 
+import { OVER_ARGUMENT_LIMIT } from "./support/overArgumentLimit";
 import { resolveDocDefinitions } from "../../definitions/resolveDocDefinitions";
 import type { CanvasDoc } from "../../model/canvas/CanvasDoc";
 import type { ObjectDoc } from "../../model/objects/base/ObjectDoc";
 import { presetDefinitionsWithColumn } from "../../rules/tree/__tests__/support/columnDefinition";
 import { DocOperationError } from "../errors";
-import { locateObjects, requireObjects } from "../utils/objectAccess";
+import {
+	collectObjectIds,
+	locateObjects,
+	replaceSiblingRange,
+	requireObjects,
+} from "../utils/objectAccess";
 
 /** A bare object; these helpers read nothing but `id`, `type` and a group's `children`. */
 const leaf = (id: string, marker?: string): ObjectDoc =>
@@ -128,4 +134,70 @@ describe("locateObjects", () => {
 		expect([...locateWith(true).keys()]).toEqual(["col", "c"]);
 		expect([...locateWith(false).keys()]).toEqual(["col"]);
 	});
+});
+
+/** `count` leaves, `n0` to `n<count - 1>`. */
+const leaves = (count: number): ObjectDoc[] => {
+	const objects: ObjectDoc[] = [];
+	for (let index = 0; index < count; index += 1) {
+		objects.push(leaf(`n${index}`));
+	}
+	return objects;
+};
+
+describe("collectObjectIds", () => {
+	it("lists the object and everything below it, each parent before its children", () => {
+		expect(collectObjectIds(nestedDoc().root[1])).toEqual(["g", "b", "h", "c"]);
+	});
+
+	it("lists a nested group holding more objects than a call can take as arguments", () => {
+		const ids = collectObjectIds(
+			group("outer", [group("inner", leaves(OVER_ARGUMENT_LIMIT))]),
+		);
+
+		expect(ids).toHaveLength(OVER_ARGUMENT_LIMIT + 2);
+		expect(ids.slice(0, 3)).toEqual(["outer", "inner", "n0"]);
+		expect(ids[ids.length - 1]).toBe(`n${OVER_ARGUMENT_LIMIT - 1}`);
+	});
+});
+
+describe("replaceSiblingRange", () => {
+	const idsOf = (siblings: readonly ObjectDoc[]): string[] =>
+		siblings.map(({ id }) => id);
+
+	it.each([
+		["inserts at the start", 0, 0, ["x", "y", "n0", "n1", "n2"]],
+		["inserts at the end", 3, 0, ["n0", "n1", "n2", "x", "y"]],
+		["replaces one in the middle", 1, 1, ["n0", "x", "y", "n2"]],
+		["replaces them all", 0, 3, ["x", "y"]],
+	])("%s, in the array given", (_label, start, deleteCount, expected) => {
+		const siblings = leaves(3);
+
+		replaceSiblingRange(siblings, start, deleteCount, [leaf("x"), leaf("y")]);
+
+		expect(idsOf(siblings)).toEqual(expected);
+	});
+
+	it("only removes when there is nothing to put in", () => {
+		const siblings = leaves(3);
+
+		replaceSiblingRange(siblings, 1, 1, []);
+
+		expect(idsOf(siblings)).toEqual(["n0", "n2"]);
+	});
+
+	it.each([9_999, 10_000, 10_001, 20_000, 20_001])(
+		"keeps the order of %i replacements, however many calls they go in by",
+		(count) => {
+			const siblings = leaves(3);
+			const replacements: ObjectDoc[] = [];
+			for (let index = 0; index < count; index += 1) {
+				replacements.push(leaf(`x${index}`));
+			}
+
+			replaceSiblingRange(siblings, 1, 1, replacements);
+
+			expect(idsOf(siblings)).toEqual(["n0", ...idsOf(replacements), "n2"]);
+		},
+	);
 });

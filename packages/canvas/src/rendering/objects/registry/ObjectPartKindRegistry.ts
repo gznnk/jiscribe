@@ -1,8 +1,8 @@
 import type { OwnedEndpointRef, ObjectType } from "@jiscribe/doc";
-import { readTransformedFrame } from "@jiscribe/doc";
 import type { Rect, TransformedFrame } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
+import { readTransformedFrame } from "../../../states/objects/utils/readTransformedFrame";
 
 /**
  * What a part's place on the canvas may be worked out against beyond its own

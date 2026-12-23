@@ -2,7 +2,8 @@
 // its definition: the doc definition (./doc.ts, what a headless overflow check
 // measures against) and the UI definition (../definition.ts, what the overlay
 // draws and the editor edits in). Headless on purpose — a number here is derived
-// from the very ratio the drawing is built from, so the two cannot drift.
+// from the very ratio the drawing is built from, so the two cannot drift (the
+// shield's is a constant a test holds against its outline instead).
 //
 // The pictograms (actor / bot / server / package / envelope / queue / lightning /
 // gear / clock / lock) are absent: their drawing fills the box and the label
@@ -20,7 +21,6 @@ import {
 	LAPTOP_SCREEN_X_RATIO,
 } from "./laptop/LaptopDoc";
 import { WINDOW_TITLE_BAR_RATIO } from "./shared/windowFrameRatios";
-import { SHIELD_SHOULDER_RATIO } from "./shield/ShieldDoc";
 import {
 	SMARTPHONE_SCREEN_HEIGHT_RATIO,
 	SMARTPHONE_SCREEN_X_RATIO,
@@ -75,19 +75,34 @@ export const calcFileTextRegion = ({ width, height }: Dimensions): Rect =>
 		},
 	);
 
-/** Gap between the shield's edge and the text, as a ratio of the box. */
-const SHIELD_TEXT_PADDING_RATIO = 0.07;
+/** Gap between the shield's flat top edge and the text, as a ratio of the box. */
+const SHIELD_TEXT_TOP_INSET_RATIO = 0.07;
 
 /**
- * Keeps the text in the shield's straight-sided upper part, above the shoulders
- * where the flanks start closing in on the tip. The lower part is left empty on
- * purpose: a centered line there would sit in the taper and clip on both sides.
+ * How much of the shield's height its tip keeps clear of text, as a ratio of
+ * the box: the flanks close in fast below this depth.
+ */
+const SHIELD_TEXT_BOTTOM_INSET_RATIO = 0.3;
+
+/**
+ * Side inset of the shield's text, as a ratio of the box. The flanks have
+ * closed in by 0.053 at the region's bottom edge; the rest is the gap kept to
+ * them. A constant rather than read off the curve:
+ * calcShieldTextRegion.test.ts holds it against the outline.
+ */
+const SHIELD_TEXT_SIDE_INSET_RATIO = 0.12;
+
+/**
+ * Keeps the text clear of the shield's tip: the region runs past the shoulders
+ * as far as the flanks stay close to the box's sides, narrowed so its lower
+ * corners clear them. It holds the box's centre, so a line placed on the whole
+ * height (`textVerticalBasis: "frame"`) still lands inside it.
  */
 export const calcShieldTextRegion = createInsetTextRegion({
-	top: SHIELD_TEXT_PADDING_RATIO,
-	right: SHIELD_TEXT_PADDING_RATIO,
-	bottom: 1 - SHIELD_SHOULDER_RATIO,
-	left: SHIELD_TEXT_PADDING_RATIO,
+	top: SHIELD_TEXT_TOP_INSET_RATIO,
+	right: SHIELD_TEXT_SIDE_INSET_RATIO,
+	bottom: SHIELD_TEXT_BOTTOM_INSET_RATIO,
+	left: SHIELD_TEXT_SIDE_INSET_RATIO,
 });
 
 /** Gap between the screen edge and the text, as a ratio of the box. */

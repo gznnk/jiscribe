@@ -5,7 +5,6 @@ import {
 	hasLabelFill,
 	isSingleBodyText,
 	joinRichTextLines,
-	readTurnAndFlip,
 } from "@jiscribe/doc";
 import type { Frame, Transform } from "@jiscribe/geometry";
 import { memo, useMemo, useRef } from "react";
@@ -20,6 +19,7 @@ import type { LabelTextStyleState } from "../../../states/objects/base/LabelText
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import type { StrokeStyleState } from "../../../states/objects/base/StrokeStyleState";
 import type { TextStyleState } from "../../../states/objects/base/TextStyleState";
+import { readTurnAndFlip } from "../../../states/objects/utils/readTransformedFrame";
 import { useFontsLoadedNonceContext } from "../FontsLoadedNonceContext";
 import { TEXT_SLOT_PART_KIND } from "../registry/ObjectPartKindRegistry";
 import { useObjectPartKindRegistry } from "../registry/ObjectPartKindRegistryContext";

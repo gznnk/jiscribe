@@ -105,7 +105,9 @@ const stripEnumValue = (
 				`${path}[${index}]`,
 				ownerId,
 			);
-			warnings.push(...strippedElement.warnings);
+			for (const warning of strippedElement.warnings) {
+				warnings.push(warning);
+			}
 			changed = changed || strippedElement.value !== element;
 			return strippedElement.value;
 		});
@@ -148,7 +150,9 @@ const stripRecordEnumFields = (
 			return;
 		}
 		const strippedProp = stripEnumValue(propValue, `${path}.${key}`, ownerId);
-		warnings.push(...strippedProp.warnings);
+		for (const warning of strippedProp.warnings) {
+			warnings.push(warning);
+		}
 		changed = changed || strippedProp.value !== propValue;
 		stripped[key] = strippedProp.value;
 	});

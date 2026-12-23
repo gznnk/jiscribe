@@ -1,4 +1,3 @@
-import { readTransformedFrame } from "@jiscribe/doc";
 import { calcFrameKeyPoints } from "@jiscribe/geometry";
 
 import type { CanvasGestureHandling } from "../../CanvasGestureHandling";
@@ -9,11 +8,13 @@ import type {
 import { limitViewScroll } from "./utils/limitViewScroll";
 import type { CanvasRegistries } from "../../registries/CanvasRegistries";
 import { buildObjectBBoxes } from "../../utils/extent/buildObjectBBoxes";
+import { listObjectBBoxEntries } from "../../utils/extent/listObjectBBoxEntries";
 import type {
 	Gesture,
 	GestureType,
 } from "../recognizer/GestureRecognizerTypes";
 import { resolveSnapCandidates } from "./utils/snap/resolveSnapCandidates";
+import { readTransformedFrame } from "../../../states/objects/utils/readTransformedFrame";
 import { ZOOM } from "../../utils/camera/zoom";
 import { readAllowedSelectionTransforms } from "../../utils/readAllowedSelectionTransforms";
 import { buildSelectedIdsWithDescendants } from "../../utils/tree/buildSelectedIdsWithDescendants";
@@ -178,6 +179,7 @@ export const handleGesture = (
 			objects: state.objects,
 			keyPoints,
 			bboxes,
+			bboxEntries: listObjectBBoxEntries(bboxes),
 			snapCandidates,
 			selectedIds: state.selection.objectIds,
 			selectedIdsWithDescendants,

@@ -50,12 +50,6 @@ export type { ObjectFeatures } from "./model/objects/types/ObjectFeatures";
 // the TransformDoc field names they carry, and the per-type check of a type never
 // turned (a selection and a group holding one are refused a turn).
 export type { TransformFeatures } from "./model/objects/types/TransformFeatures";
-// A value that may be a frame (a canvas state, a connector end's owner), read as the
-// TransformedFrame geometry is computed with: unturned for a type without turnAndFlip.
-export {
-	readTurnAndFlip,
-	readTransformedFrame,
-} from "./rules/geometry/readTransformedFrame";
 export {
 	collectTransformKeys,
 	isUnturnableFrame,
@@ -567,7 +561,7 @@ export {
 	CONNECTOR_LABEL_TEXT_SLOT_ID,
 	ConnectorFeatures,
 } from "./model/objects/connector/ConnectorDoc";
-export type { EndpointOwnerShape } from "./model/objects/connector/EndpointOwner";
+export type { EndpointOwnerShape } from "./model/objects/connector/EndpointOwnerShape";
 export type { ExtraConnectPoint } from "./model/objects/connector/ExtraConnectPoint";
 export type { EllipseDoc } from "./model/objects/primitives/EllipseDoc";
 export { EllipseFeatures } from "./model/objects/primitives/EllipseDoc";
@@ -704,7 +698,6 @@ export {
 	calcArrowOutlineWidth,
 } from "./rules/arrow/arrowOutlineThinning";
 export { alignVertexPath } from "./rules/connector/alignVertexPath";
-export type { AnchorFrame } from "./rules/connector/calcConnectPoint";
 export {
 	calcConnectPoint,
 	calcConnectPointDirection,

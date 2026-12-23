@@ -3,11 +3,14 @@ import { describe, it, expect } from "vitest";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
 import type { ConnectorState } from "../../../../../../states/objects/connector/ConnectorState";
+import { calcConnectorPathBound } from "../calcConnectorPathBound";
 import {
 	listConnectorDrawnLinePoints,
 	listConnectorPathPoints,
 	resolveConnectorPoints,
 } from "../resolveConnectorPoints";
+
+const noRegistry = { get: () => undefined };
 
 const freeEndpoint = (x: number, y: number): EndpointRef =>
 	({ anchor: { kind: "free", point: { x, y } } }) as EndpointRef;
@@ -131,6 +134,31 @@ describe("resolveConnectorPoints", () => {
 		});
 	});
 
+	describe("an ellipse owner with no outline registered", () => {
+		it("lands an edge anchor on the arc its geometry implies, not on the box", () => {
+			// rx 100 / ry 50: t 0.8 starts the ray at local x = 60, where the arc sits
+			// at y = -40 and the box's top edge at -50.
+			const ellipse = {
+				...rectObj("e1", 0, 0, 200, 100),
+				type: "ellipse",
+				features: { type: "ellipse", geometry: "ellipse", transform: true },
+			} as unknown as ObjectState;
+			const conn = connector(
+				{
+					owner: { id: "e1" },
+					anchor: { kind: "edge", side: "top", t: 0.8 },
+				} as EndpointRef,
+				freeEndpoint(60, -300),
+				[],
+				"straight",
+			);
+
+			const result = resolveConnectorPoints(conn, ellipse, null);
+			expect(result?.source.x).toBeCloseTo(60);
+			expect(result?.source.y).toBeCloseTo(-40);
+		});
+	});
+
 	describe("unresolvable cases", () => {
 		it("center anchor with null owner object → source cannot be resolved, so null", () => {
 			const conn = connector(centerEndpoint("r1"), freeEndpoint(100, 0));
@@ -138,6 +166,34 @@ describe("resolveConnectorPoints", () => {
 			// center anchor with null obj → resolveEndpoint returns null → null
 			expect(result).toBeNull();
 		});
+
+		it.each([
+			["points alone", { points: [{ x: 0, y: 0 }] }],
+			["a center and no size", { cx: 0, cy: 0 }],
+		])(
+			"an owner that is not a frame (%s) → nothing to resolve the end on, so null",
+			(_held, fields) => {
+				const owner = {
+					id: "p1",
+					type: "path",
+					features: { type: "path", geometry: "poly" },
+					...fields,
+				} as unknown as ObjectState;
+				const conn = connector(centerEndpoint("p1"), freeEndpoint(100, 0));
+
+				expect(resolveConnectorPoints(conn, owner, null)).toBeNull();
+				expect(
+					calcConnectorPathBound(
+						conn,
+						owner,
+						null,
+						noRegistry,
+						noRegistry,
+						noRegistry,
+					),
+				).toBeNull();
+			},
+		);
 
 		it("both ends center and mutually interior → adjustToOutline returns null → null", () => {
 			// center to center of the same rect (within shape) → both ends may become null
