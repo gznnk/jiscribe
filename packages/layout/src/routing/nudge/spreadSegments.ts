@@ -2,7 +2,6 @@ import type { Point } from "@jiscribe/geometry";
 
 import { decideOrder } from "./decideOrder";
 import { listFacingPairs } from "./listFacingPairs";
-import { orderTopologically } from "./orderTopologically";
 import { calcSegmentChannel, findEndGap, listStubEnds } from "./routeEnds";
 import {
 	type Channel,
@@ -17,17 +16,18 @@ import {
 	walkAllSegments,
 } from "./routeSegments";
 import {
-	type SeparationConstraint,
-	type SeparationVariable,
-	solveSeparation,
-} from "./solveSeparation";
-import {
 	ceilCoordinate,
 	floorCoordinate,
 	isAtLeast,
 	isSameCoordinate,
 } from "../../shared/coordinate";
 import { EDGE_END_SPACING, GAP_LANE_SPACING } from "../../shared/edgeSpacing";
+import { orderTopologically } from "../../shared/orderTopologically";
+import {
+	type SeparationConstraint,
+	type SeparationVariable,
+	solveSeparation,
+} from "../../shared/solveSeparation";
 
 /**
  * How far apart in px two segments may stand for the pair scan to look at them: the

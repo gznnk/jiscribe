@@ -1,4 +1,4 @@
-import { isSameCoordinate } from "../../shared/coordinate";
+import { isSameCoordinate } from "./coordinate";
 
 /** How many times the solver may split a block before it settles for what it has. */
 const MAX_SOLVER_SPLITS = 200;
@@ -148,52 +148,82 @@ const mergeAcross = (start: SolverBlock, isLeftward: boolean): void => {
 	}
 };
 
-/**
- * Set the multiplier of every active constraint in the subtree reached from
- * `variable` (not back through `parent`), as libvpsc's compute_dfdv.
- *
- * @returns The subtree's derivative, NaN when it holds a fixed variable, which can
- *   take any force, so the constraint leading to it never splits
- */
-const calcDerivative = (
-	variable: SolverVariable,
-	parent: SolverVariable | undefined,
-): number => {
-	let derivative = variable.isFixed
-		? NaN
-		: 2 * (positionOf(variable) - variable.desired);
-	for (const constraint of variable.outs) {
-		if (constraint.isActive && constraint.right !== parent) {
-			const below = calcDerivative(constraint.right, variable);
-			constraint.multiplier = Number.isNaN(below) ? Infinity : below;
-			derivative += below;
-		}
-	}
-	for (const constraint of variable.ins) {
-		if (constraint.isActive && constraint.left !== parent) {
-			const below = calcDerivative(constraint.left, variable);
-			constraint.multiplier = Number.isNaN(below) ? Infinity : -below;
-			derivative += below;
-		}
-	}
-	return derivative;
+/** A variable reached from another of its block along the active constraints between them. */
+type TreeStep = {
+	variable: SolverVariable;
+	/** The constraint it was reached along; none for the variable the walk starts at. */
+	via: SolverConstraint | undefined;
 };
 
-const populateBlock = (
-	block: SolverBlock,
-	variable: SolverVariable,
-	parent: SolverVariable | undefined,
-): void => {
-	addToBlock(block, variable);
-	for (const constraint of variable.ins) {
-		if (constraint.isActive && constraint.left !== parent) {
-			populateBlock(block, constraint.left, variable);
+/** The steps on from one, away from where it was reached: along the variable's `outs`. */
+const listStepsRight = ({ variable, via }: TreeStep): TreeStep[] =>
+	variable.outs
+		.filter((constraint) => constraint.isActive && constraint !== via)
+		.map((constraint) => ({ variable: constraint.right, via: constraint }));
+
+/** The same along the variable's `ins`. */
+const listStepsLeft = ({ variable, via }: TreeStep): TreeStep[] =>
+	variable.ins
+		.filter((constraint) => constraint.isActive && constraint !== via)
+		.map((constraint) => ({ variable: constraint.left, via: constraint }));
+
+/**
+ * Set the multiplier of every active constraint in the block of `root`, as libvpsc's
+ * compute_dfdv: from the derivative of the subtree it leads to. A subtree with a fixed
+ * variable can take any force, so its derivative is NaN and the constraint leading to
+ * it never splits.
+ */
+const calcMultipliers = (root: SolverVariable): void => {
+	// A tree can be as deep as it has variables, too deep for a function calling itself.
+	const steps: TreeStep[] = [{ variable: root, via: undefined }];
+	const childRanges: { start: number; end: number }[] = [];
+	// Walking a list also yields what is added to it on the way.
+	for (const step of steps) {
+		const start = steps.length;
+		for (const next of listStepsRight(step)) {
+			steps.push(next);
+		}
+		for (const next of listStepsLeft(step)) {
+			steps.push(next);
+		}
+		childRanges.push({ start, end: steps.length });
+	}
+	const derivatives = new Array<number>(steps.length);
+	for (let index = steps.length - 1; index >= 0; index -= 1) {
+		const { variable, via } = steps[index];
+		let derivative = variable.isFixed
+			? NaN
+			: 2 * (positionOf(variable) - variable.desired);
+		const { start, end } = childRanges[index];
+		for (let child = start; child < end; child += 1) {
+			derivative += derivatives[child];
+		}
+		derivatives[index] = derivative;
+		if (via === undefined) {
+			continue;
+		}
+		if (Number.isNaN(derivative)) {
+			via.multiplier = Infinity;
+		} else {
+			via.multiplier = variable === via.right ? derivative : -derivative;
 		}
 	}
-	for (const constraint of variable.outs) {
-		if (constraint.isActive && constraint.right !== parent) {
-			populateBlock(block, constraint.right, variable);
+};
+
+/** Put `start` and every variable the active constraints lead to from it into the block. */
+const populateBlock = (block: SolverBlock, start: SolverVariable): void => {
+	const pending: TreeStep[] = [{ variable: start, via: undefined }];
+	let step = pending.pop();
+	while (step !== undefined) {
+		addToBlock(block, step.variable);
+		// The last one in is taken next, so the left ones go in last, the first on top.
+		for (const next of listStepsRight(step).reverse()) {
+			pending.push(next);
 		}
+		for (const next of listStepsLeft(step).reverse()) {
+			pending.push(next);
+		}
+		step = pending.pop();
 	}
 };
 
@@ -278,7 +308,7 @@ export const solveSeparation = (
 		let splitAt: SolverConstraint | undefined;
 		const blocks = new Set(everyVariable.map(({ block }) => block));
 		for (const block of blocks) {
-			calcDerivative(block.fixed ?? block.variables[0], undefined);
+			calcMultipliers(block.fixed ?? block.variables[0]);
 			for (const variable of block.variables) {
 				for (const constraint of variable.outs) {
 					if (
@@ -299,8 +329,8 @@ export const solveSeparation = (
 			break;
 		}
 		splitAt.isActive = false;
-		populateBlock(createBlock(), splitAt.left, undefined);
-		populateBlock(createBlock(), splitAt.right, undefined);
+		populateBlock(createBlock(), splitAt.left);
+		populateBlock(createBlock(), splitAt.right);
 		mergeAcross(splitAt.left.block, true);
 		mergeAcross(splitAt.right.block, false);
 	}

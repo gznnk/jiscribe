@@ -33,12 +33,17 @@ export const splitLayoutGraph = <
 		leaderById.set(id, id);
 	}
 	const findLeader = (id: string): string => {
-		let leader = id;
-		while (leaderById.get(leader) !== leader) {
-			leader = leaderById.get(leader) as string;
+		let current = id;
+		for (;;) {
+			const leader = leaderById.get(current) as string;
+			if (leader === current) {
+				return current;
+			}
+			// Halves the way for the next look, or a long chain takes the square of its length.
+			const nextLeader = leaderById.get(leader) as string;
+			leaderById.set(current, nextLeader);
+			current = nextLeader;
 		}
-		leaderById.set(id, leader);
-		return leader;
 	};
 	const unite = (firstId: string, secondId: string | undefined): void => {
 		if (secondId === undefined || !leaderById.has(secondId)) {
