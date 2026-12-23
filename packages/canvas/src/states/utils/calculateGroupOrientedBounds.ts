@@ -1,4 +1,4 @@
-import { isPoly, readTransformedFrame } from "@jiscribe/doc";
+import { isPoly } from "@jiscribe/doc";
 import {
 	calcFrameCornerPoints,
 	calcOrientedFrameFromPoints,
@@ -10,6 +10,7 @@ import { MIN_GROUP_DIMENSION } from "./groupDimensions";
 import { readPolyBoundsPoints } from "./readPolyBoundsPoints";
 import type { ObjectState } from "../objects/base/ObjectState";
 import type { GroupState } from "../objects/primitives/group/GroupState";
+import { readTransformedFrame } from "../objects/utils/readTransformedFrame";
 
 /**
  * Computes an Oriented Bounding Box (OBB) that contains all of a group's children.

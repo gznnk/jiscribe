@@ -1,4 +1,3 @@
-import { readTransformedFrame } from "@jiscribe/doc";
 import { calcFrameKeyPoints } from "@jiscribe/geometry";
 
 import type { CanvasGestureHandling } from "../../CanvasGestureHandling";
@@ -15,6 +14,7 @@ import type {
 	GestureType,
 } from "../recognizer/GestureRecognizerTypes";
 import { resolveSnapCandidates } from "./utils/snap/resolveSnapCandidates";
+import { readTransformedFrame } from "../../../states/objects/utils/readTransformedFrame";
 import { ZOOM } from "../../utils/camera/zoom";
 import { readAllowedSelectionTransforms } from "../../utils/readAllowedSelectionTransforms";
 import { buildSelectedIdsWithDescendants } from "../../utils/tree/buildSelectedIdsWithDescendants";

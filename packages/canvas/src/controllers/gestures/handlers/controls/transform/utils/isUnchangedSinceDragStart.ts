@@ -1,12 +1,12 @@
 import {
 	normalizeDocRotation,
-	readTransformedFrame,
 	roundDocCoordinate,
 	roundDocSize,
 } from "@jiscribe/doc";
 import type { TransformedFrame } from "@jiscribe/geometry";
 
 import { isPolyGeometryState } from "../../../../../../states/objects/utils/isPolyGeometryState";
+import { readTransformedFrame } from "../../../../../../states/objects/utils/readTransformedFrame";
 import type {
 	CanvasControllerState,
 	DragStartSnapshot,

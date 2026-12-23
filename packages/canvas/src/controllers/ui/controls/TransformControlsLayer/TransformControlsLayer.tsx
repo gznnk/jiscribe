@@ -1,10 +1,10 @@
-import { readTransformedFrame } from "@jiscribe/doc";
 import type { TransformedFrame } from "@jiscribe/geometry";
 import { memo, useMemo, useRef } from "react";
 
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { GroupState } from "../../../../states/objects/primitives/group/GroupState";
 import { isPolyGeometryState } from "../../../../states/objects/utils/isPolyGeometryState";
+import { readTransformedFrame } from "../../../../states/objects/utils/readTransformedFrame";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import type { CanvasSelection } from "../../../selection/CanvasSelection";

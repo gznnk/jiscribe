@@ -54,7 +54,11 @@ let container: HTMLDivElement | null = null;
 let root: ReturnType<typeof createRoot> | null = null;
 
 /** Renders the layer into one mount; a new `objects` record each call re-renders it. */
-const render = (selected: ObjectState = source) => {
+const render = (
+	selected: ObjectState = source,
+	hovered: ObjectState = target,
+	connectorDraft: ConnectorDraft = draft,
+) => {
 	if (container === null || root === null) {
 		container = document.createElement("div");
 		document.body.appendChild(container);
@@ -67,8 +71,8 @@ const render = (selected: ObjectState = source) => {
 				<svg>
 					<ConnectionAnchorsLayer
 						selectedIds={["rect-1"]}
-						objects={{ "rect-1": selected, "rect-2": target }}
-						connectorDraft={draft}
+						objects={{ "rect-1": selected, "rect-2": hovered }}
+						connectorDraft={connectorDraft}
 						isTextEditing={false}
 						selectionDragKind={null}
 					/>
@@ -107,6 +111,39 @@ describe("ConnectionAnchorsLayer", () => {
 		expect(sourceFrames[1]).toBe(sourceFrames[0]);
 		expect(targetFrames[0]).not.toBe(target);
 		expect(targetFrames[1]).toBe(targetFrames[0]);
+	});
+
+	it("hands both the geometry their type declares, and lands a free position on an ellipse's arc", () => {
+		const ellipse = (base: ObjectState): ObjectState =>
+			({
+				...base,
+				type: "ellipse",
+				features: { type: "ellipse", geometry: "ellipse", transform: true },
+			}) as unknown as ObjectState;
+		const onTopEdge = {
+			kind: "create",
+			connector: {
+				id: "conn-1",
+				type: "connector",
+				source: { owner: { id: "rect-1" }, anchor: { kind: "center" } },
+				target: {
+					owner: { id: "rect-2" },
+					anchor: { kind: "edge", side: "top", t: 0.8 },
+				},
+			} as unknown as ConnectorState,
+		} as ConnectorDraft;
+
+		render(ellipse(source), ellipse(target), onTopEdge);
+
+		expect(vi.mocked(ConnectionAnchors).mock.lastCall?.[0].geometry).toBe(
+			"ellipse",
+		);
+		const targetProps = vi.mocked(ConnectionTargetAnchors).mock.lastCall?.[0];
+		expect(targetProps?.geometry).toBe("ellipse");
+		// rx 50 / ry 25 at (300, 0): t 0.8 starts the ray at local x = 30, where the
+		// arc sits at y = -20 and the box's top edge at -25.
+		expect(targetProps?.freeConnectPoint?.x).toBeCloseTo(330);
+		expect(targetProps?.freeConnectPoint?.y).toBeCloseTo(-20);
 	});
 
 	it("hands the source anchors the selected object's border, and 0 for a type without one", () => {

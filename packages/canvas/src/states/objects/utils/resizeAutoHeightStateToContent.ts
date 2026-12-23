@@ -9,7 +9,6 @@ import {
 	calcFullBoxTextRegion,
 	calcOneLineAutoHeight,
 	isOwnTopEdgeMovedOffBoxTop,
-	readTurnAndFlip,
 	resolveTextSlotStyle,
 } from "@jiscribe/doc";
 import type { Frame } from "@jiscribe/geometry";
@@ -20,6 +19,7 @@ import {
 	roundToDecimal,
 } from "@jiscribe/geometry";
 
+import { readTurnAndFlip } from "./readTransformedFrame";
 import type { ObjectState } from "../base/ObjectState";
 import { isTextStyleState } from "../base/TextStyleState";
 import { resolveTextObjectFont } from "../primitives/text/resolveTextObjectFont";
