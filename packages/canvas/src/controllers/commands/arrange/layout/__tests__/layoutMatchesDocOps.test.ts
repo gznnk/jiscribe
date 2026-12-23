@@ -9,6 +9,7 @@ import {
 	buildFixedRegionDoc,
 	buildGroupedDoc,
 	buildKeptEndsDoc,
+	buildKeptTargetDoc,
 	buildMixedDoc,
 	buildOutlinedDoc,
 	buildOvalRegionDoc,
@@ -170,6 +171,15 @@ describe("the layout commands write what the doc op writes", () => {
 			["ported-1", "rect-1", "rect-2"],
 			LayoutTopToBottomCommand.id,
 			"TB",
+		);
+	});
+
+	it("for a flow whose way on ends on a declared connect point", () => {
+		expectSameAsDocOps(
+			buildKeptTargetDoc(),
+			["rect-1", "rect-2", "rect-3", "ported-1", "rect-4"],
+			LayoutLeftToRightCommand.id,
+			"LR",
 		);
 	});
 

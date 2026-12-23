@@ -520,6 +520,26 @@ export const buildKeptEndsDoc = (): CanvasDoc => {
 };
 
 /**
+ * A flow rect-1 → rect-2 → ported-1 → rect-4 with a dead end, rect-3, off rect-2: the
+ * line into ported-1 ends on its `east` point, the one end in the drawing that stays put.
+ */
+export const buildKeptTargetDoc = (): CanvasDoc => {
+	const doc = emptyDoc();
+	for (const type of ["rect", "rect", "rect", "ported", "rect"]) {
+		layoutDocOps.addObject(doc, type, { x: 0, y: 0 });
+	}
+	for (const [sourceId, targetId, targetAnchor] of [
+		["rect-1", "rect-2"],
+		["rect-2", "rect-3"],
+		["rect-2", "ported-1", "east"],
+		["ported-1", "rect-4"],
+	]) {
+		layoutDocOps.connect(doc, { sourceId, targetId, targetAnchor });
+	}
+	return doc;
+};
+
+/**
  * An `oval-region` (an ellipse 600 by 500 from the origin) holding rect-1 and rect-2,
  * joined, and rect-3 up and left of it, so arranged together the region moves off
  * the top-left the drawing keeps. Written by hand, as the test type has no factory.

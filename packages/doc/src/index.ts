@@ -593,6 +593,7 @@ export type {
 	FreeEndpointRef,
 } from "./model/objects/types/EndpointRef";
 export {
+	hasEndOnDeclaredConnectPoint,
 	isFreeEndpointRef,
 	isOnDeclaredConnectPoint,
 	isSameEndpoint,

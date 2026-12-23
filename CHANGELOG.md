@@ -261,7 +261,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   with no way of three boxes to follow. A line with an end on a connect point
   its shape's type declares (an ER entity's column) is not followed: the new
   `LayoutGraphEdge.hasKeptEnd` says so to the layout, which the canvas's
-  commands and `docOps.layoutObjects` set. There is no option for any of this.
+  commands and `docOps.layoutObjects` set by the new
+  `hasEndOnDeclaredConnectPoint` of `@jiscribe/doc`. There is no option for any
+  of this.
 - **A shape with its text on the whole height and no stored height is drawn
   only as tall as its text (`@jiscribe/doc`).** With
   `textVerticalBasis: "frame"` (Text box: Full height) and no `height` (Fit

@@ -15,7 +15,7 @@ import {
 	type ConnectorDoc,
 } from "../../model/objects/connector/ConnectorDoc";
 import {
-	isOnDeclaredConnectPoint,
+	hasEndOnDeclaredConnectPoint,
 	type OwnedEndpointRef,
 } from "../../model/objects/types/EndpointRef";
 import type { DocDefinitions } from "../../plugin/DocDefinitions";
@@ -36,10 +36,7 @@ export const buildConnectorGraphEdge = (
 		sourceId: readOwnerId(connector.source) as string,
 		targetId: readOwnerId(connector.target) as string,
 		...(label !== undefined ? { label } : {}),
-		...(isOnDeclaredConnectPoint(connector.source) ||
-		isOnDeclaredConnectPoint(connector.target)
-			? { hasKeptEnd: true }
-			: {}),
+		...(hasEndOnDeclaredConnectPoint(connector) ? { hasKeptEnd: true } : {}),
 	};
 };
 

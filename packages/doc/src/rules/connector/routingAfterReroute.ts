@@ -1,6 +1,6 @@
 import type { ConnectorRouting } from "../../model/objects/types/ConnectorRouting";
 import {
-	isOnDeclaredConnectPoint,
+	hasEndOnDeclaredConnectPoint,
 	type EndpointRef,
 } from "../../model/objects/types/EndpointRef";
 
@@ -58,7 +58,4 @@ export const isLayoutRouteWritten = (connector: {
 	routing?: ConnectorRouting;
 }): boolean =>
 	isRouterPathDrawnAfterReroute(connector.routing) &&
-	!(
-		isOnDeclaredConnectPoint(connector.source) ||
-		isOnDeclaredConnectPoint(connector.target)
-	);
+	!hasEndOnDeclaredConnectPoint(connector);
