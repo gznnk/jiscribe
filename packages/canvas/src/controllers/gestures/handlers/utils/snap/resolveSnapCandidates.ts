@@ -1,9 +1,9 @@
-import { readTransformedFrame } from "@jiscribe/doc";
 import { calcFrameKeyPoints, calcPolyKeyPoints } from "@jiscribe/geometry";
 import type { FrameKeyPoints } from "@jiscribe/geometry";
 
 import { calcSnapCandidates } from "./calcSnapCandidates";
 import { isPolyGeometryState } from "../../../../../states/objects/utils/isPolyGeometryState";
+import { readTransformedFrame } from "../../../../../states/objects/utils/readTransformedFrame";
 import { readPolyBoundsPoints } from "../../../../../states/utils/readPolyBoundsPoints";
 import type {
 	CanvasControllerState,

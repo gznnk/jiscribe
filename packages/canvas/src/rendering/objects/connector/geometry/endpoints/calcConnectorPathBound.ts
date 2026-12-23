@@ -1,6 +1,5 @@
 import {
 	isConnectorDrawnOrthogonal,
-	readTransformedFrame,
 	resolveConnectorEnds,
 	resolveCurvedConnectorSpans,
 } from "@jiscribe/doc";
@@ -9,6 +8,7 @@ import { calcPolyBoundingBox, type BoundingBox } from "@jiscribe/geometry";
 import { readEndpointOwnerShape } from "./resolveConnectorPoints";
 import type { ObjectState } from "../../../../../states/objects/base/ObjectState";
 import type { ConnectorState } from "../../../../../states/objects/connector/ConnectorState";
+import { readTransformedFrame } from "../../../../../states/objects/utils/readTransformedFrame";
 import type { ObjectAnchorRegionRegistry } from "../../../registry/ObjectAnchorRegionRegistry";
 import type { ObjectExtraConnectPointsRegistry } from "../../../registry/ObjectExtraConnectPointsRegistry";
 import type { ObjectOutlineRegistry } from "../../../registry/ObjectOutlineRegistry";

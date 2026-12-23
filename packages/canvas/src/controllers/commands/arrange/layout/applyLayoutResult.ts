@@ -11,7 +11,6 @@ import {
 	listEdgeAnchoredEnds,
 	isLayoutRouteWritten,
 	routingAfterReroute,
-	readTransformedFrame,
 	type ConnectorUnderLabelText,
 	calcLabelTextLayoutMargin,
 	listConnectorsUnderLabelText,
@@ -48,6 +47,7 @@ import {
 	isConnectorState,
 	readConnectorLabel,
 } from "../../../../states/objects/connector/ConnectorState";
+import { readTransformedFrame } from "../../../../states/objects/utils/readTransformedFrame";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { moveObjectTree } from "../../../utils/move/moveObjectTree";

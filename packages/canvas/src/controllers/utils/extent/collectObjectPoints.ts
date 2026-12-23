@@ -1,4 +1,4 @@
-import { isPoly, readTransformedFrame } from "@jiscribe/doc";
+import { isPoly } from "@jiscribe/doc";
 import { calcFrameCornerPoints } from "@jiscribe/geometry";
 import type { Point } from "@jiscribe/geometry";
 
@@ -7,6 +7,7 @@ import type { ConnectorRouteRegistries } from "./VisualExtentRegistries";
 import type { ObjectState } from "../../../states/objects/base/ObjectState";
 import { isConnectorState } from "../../../states/objects/connector/ConnectorState";
 import { isGroupState } from "../../../states/objects/primitives/group/GroupState";
+import { readTransformedFrame } from "../../../states/objects/utils/readTransformedFrame";
 import { readPolyBoundsPoints } from "../../../states/utils/readPolyBoundsPoints";
 
 /** Adds the points {@link collectObjectPoints} returns for `obj` to `points`. */

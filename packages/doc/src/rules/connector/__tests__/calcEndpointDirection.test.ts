@@ -1,6 +1,6 @@
+import type { TransformedFrame } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
-import type { EndpointOwner } from "../../../model/objects/connector/EndpointOwner";
 import type { ExtraConnectPoint } from "../../../model/objects/connector/ExtraConnectPoint";
 import {
 	calcEndpointDirection,
@@ -8,18 +8,19 @@ import {
 } from "../calcEndpointDirection";
 
 /** A 100x60 frame centered at (200, 200), rotated by `rotation` degrees. */
-const frameShape = (rotation = 0, scaleX = 1, scaleY = 1): EndpointOwner =>
-	({
-		id: "shape",
-		type: "rect",
-		cx: 200,
-		cy: 200,
-		width: 100,
-		height: 60,
-		rotation,
-		scaleX,
-		scaleY,
-	}) as unknown as EndpointOwner;
+const frameShape = (
+	rotation = 0,
+	scaleX: 1 | -1 = 1,
+	scaleY: 1 | -1 = 1,
+): TransformedFrame => ({
+	cx: 200,
+	cy: 200,
+	width: 100,
+	height: 60,
+	rotation,
+	scaleX,
+	scaleY,
+});
 
 const origin = { x: 0, y: 0 };
 // A `toward` that, used as the fallback, points left of `origin`.
@@ -116,17 +117,12 @@ describe("calcEndpointDirection", () => {
 		).toBe("down");
 	});
 
-	it("falls back when the owner is missing or is not a frame", () => {
+	it("falls back when there is no frame", () => {
 		const anchor = { kind: "edge", side: "top", t: 0.5 } as const;
 		expect(calcEndpointDirection(anchor, origin, towardLeft, undefined)).toBe(
 			"left",
 		);
-		const polyline = {
-			id: "poly",
-			type: "polyline",
-			points: [],
-		} as unknown as EndpointOwner;
-		expect(calcEndpointDirection(anchor, origin, towardLeft, polyline)).toBe(
+		expect(calcEndpointDirection(anchor, origin, towardLeft, null)).toBe(
 			"left",
 		);
 	});
@@ -185,35 +181,5 @@ describe("calcEndpointOutwardVector", () => {
 				undefined,
 			),
 		).toBe(null);
-	});
-
-	it("reads an owner of a type without turnAndFlip as unturned, turn fields or none", () => {
-		const unturned = (fields: object): EndpointOwner =>
-			({
-				id: "grid",
-				type: "grid",
-				features: {
-					type: "grid",
-					geometry: "rect",
-					transform: { aspectLock: true },
-				},
-				cx: 200,
-				cy: 200,
-				width: 100,
-				height: 60,
-				...fields,
-			}) as unknown as EndpointOwner;
-		const rightEdge = { kind: "edge", side: "right", t: 0.5 } as const;
-
-		expect(calcEndpointOutwardVector(rightEdge, unturned({}))).toEqual({
-			x: 1,
-			y: 0,
-		});
-		expect(
-			calcEndpointOutwardVector(
-				rightEdge,
-				unturned({ rotation: 90, scaleX: -1, scaleY: 1 }),
-			),
-		).toEqual({ x: 1, y: 0 });
 	});
 });

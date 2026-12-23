@@ -1,7 +1,7 @@
 import type {
 	ExtraConnectPoint,
 	ConnectPointId,
-	AnchorFrame,
+	GeometryType,
 } from "@jiscribe/doc";
 import {
 	calcConnectPoint,
@@ -9,7 +9,7 @@ import {
 	calcOutwardVector,
 } from "@jiscribe/doc";
 import { calcNonZeroSign, degreesToRadians } from "@jiscribe/geometry";
-import type { Point, Rect } from "@jiscribe/geometry";
+import type { Point, Rect, TransformedFrame } from "@jiscribe/geometry";
 import { memo } from "react";
 
 import { useCanvasTheme } from "../../../../foundation/theme/CanvasThemeContext";
@@ -29,11 +29,13 @@ type ConnectionAnchorsProps = {
 	 * The object ID that owns these anchors.
 	 */
 	objectId: string;
+	/** The frame of the shape to show connection anchors for, as it is drawn (readTransformedFrame). */
+	frame: TransformedFrame;
 	/**
-	 * The shape to show connection anchors for: its frame, and the features that
-	 * place the dots on an ellipse's arc when no outline polygon is given.
+	 * The type's `features.geometry`, which places the dots on an ellipse's arc
+	 * when no outline polygon is given; undefined reads as a rectangle.
 	 */
-	frame: AnchorFrame;
+	geometry: GeometryType | undefined;
 	/**
 	 * The shape's local outline polygon (from ObjectOutlineRegistry). When present,
 	 * the anchor dots sit on the true edge instead of the bounding box.
@@ -85,6 +87,7 @@ type ConnectionAnchorsProps = {
 const ConnectionAnchorsComponent: React.FC<ConnectionAnchorsProps> = ({
 	objectId,
 	frame,
+	geometry,
 	outline,
 	anchorRegion,
 	extraConnectPoints,
@@ -111,7 +114,7 @@ const ConnectionAnchorsComponent: React.FC<ConnectionAnchorsProps> = ({
 	// Anchors sit where a connector would attach (outline + anchor region aware);
 	// the outward-normal offset below is applied on top.
 	const edgePoint = (connectPointId: ConnectPointId): Point =>
-		calcConnectPoint(frame, connectPointId, outline, anchorRegion);
+		calcConnectPoint(frame, connectPointId, geometry, outline, anchorRegion);
 
 	const topEdge = edgePoint("topCenter");
 	const rightEdge = edgePoint("rightCenter");

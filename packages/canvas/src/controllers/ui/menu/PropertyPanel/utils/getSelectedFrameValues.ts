@@ -1,7 +1,7 @@
-import { readTransformedFrame } from "@jiscribe/doc";
 import { calcFrameKeyPoints } from "@jiscribe/geometry";
 import type { TransformedFrame } from "@jiscribe/geometry";
 
+import { readTransformedFrame } from "../../../../../states/objects/utils/readTransformedFrame";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
 
 /** The five numbers the layout section states about the selection's frame. */

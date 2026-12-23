@@ -1,5 +1,5 @@
 import type { ExtraConnectPoint } from "@jiscribe/doc";
-import { calcEdgeAnchorPoint, readTransformedFrame } from "@jiscribe/doc";
+import { calcEdgeAnchorPoint } from "@jiscribe/doc";
 import { isFrame } from "@jiscribe/geometry";
 import type { Point, Rect } from "@jiscribe/geometry";
 import { memo, useMemo } from "react";
@@ -17,6 +17,7 @@ import { useObjectShapeStyleDefaultsRegistry } from "../../../../rendering/objec
 import { resolveBorderOutset } from "../../../../rendering/objects/utils/resolveBorderOutset";
 import type { ObjectState } from "../../../../states/objects/base/ObjectState";
 import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
+import { readTransformedFrame } from "../../../../states/objects/utils/readTransformedFrame";
 import type { ConnectorDraft } from "../../../CanvasTypes";
 import { useCanvasRegistries } from "../../../registries/CanvasRegistriesContext";
 import { isConnectableObject } from "../../../utils/isConnectableObject";
@@ -235,6 +236,7 @@ const ConnectionAnchorsLayerComponent: React.FC<
 			freeConnectPoint = calcEdgeAnchorPoint(
 				targetFrame,
 				anchor,
+				targetObject.features?.geometry,
 				targetGeometry.outline,
 				targetGeometry.anchorRegion,
 			);
@@ -247,6 +249,7 @@ const ConnectionAnchorsLayerComponent: React.FC<
 				<ConnectionAnchors
 					objectId={selectedId!}
 					frame={selectedFrame!}
+					geometry={selectedObject.features?.geometry}
 					outline={selectedGeometry.outline}
 					anchorRegion={selectedGeometry.anchorRegion}
 					extraConnectPoints={selectedGeometry.extraConnectPoints}
@@ -261,6 +264,7 @@ const ConnectionAnchorsLayerComponent: React.FC<
 			{showTargetAnchors && (
 				<ConnectionTargetAnchors
 					frame={targetFrame!}
+					geometry={targetObject.features?.geometry}
 					outline={targetGeometry.outline}
 					anchorRegion={targetGeometry.anchorRegion}
 					extraConnectPoints={targetGeometry.extraConnectPoints}

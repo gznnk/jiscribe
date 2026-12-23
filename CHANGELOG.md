@@ -32,12 +32,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   group holding one still turns). `readTransformFeatures` reads the
   declaration as a `TransformFeatures` (`{ turnAndFlip, aspectLock }`),
   `collectTransformKeys` gives the transform fields a doc of the type may
-  carry, `isUnturnableFrame` tells a type a selection or a group holding it may
-  not be turned for, and `readTransformedFrame` reads a value as the turned
-  frame a geometry calculation takes — unturned for a type without
-  `turnAndFlip`, whatever stray fields it holds. `readTurnAndFlip` reads
-  only the rotation and flips, by the same rule, without building the frame.
-  `docOps.listTypes` gives every type's `transform` flags.
+  carry, and `isUnturnableFrame` tells a type a selection or a group holding it
+  may not be turned for. `docOps.listTypes` gives every type's `transform`
+  flags.
 - **A coordinate or size past 1,000,000 px either way is held off.**
   `@jiscribe/doc` exports the bound as `GEOMETRY_MAGNITUDE_MAX`, and
   `findGeometryValuesOverMax` (with its result types `GeometryValueOverMax` /
@@ -72,6 +69,8 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   height are multiplied by when the space it sits in is stretched along the
   axes, the rule the canvas resizes a group's rotated children by and the doc
   ops `resizeObject(s)` now do too.
+- **`@jiscribe/geometry` exports `IDENTITY_TRANSFORM`**: the `Transform` of a
+  frame never turned or flipped (rotation 0, scale 1), frozen and shared.
 - **Canvas: Alt-dragging a shape duplicates it.** A move drag that starts with
   Alt held drags a copy of the selection and leaves the original in place; the
   copy is selected, and one undo takes it away. Released where it started (a
@@ -377,9 +376,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `@jiscribe/canvas-sdk`) take any frame state.** `createFrameObject`'s state
   was required to carry `rotation` / `scaleX` / `scaleY` and now needs only the
   frame (`cx` / `cy` / `width` / `height`); `createFrameBehavior`'s was
-  required to be a `TransformedFrame` and now is an `ObjectState & Frame`. The
-  turn drawn and computed with is read through `readTransformedFrame`, and a
-  state of a type without `turnAndFlip` is written back with its frame alone.
+  required to be a `TransformedFrame` and now is an `ObjectState & Frame`. A
+  state of a type without `turnAndFlip` is drawn and computed with unturned,
+  and written back with its frame alone.
 - **Wrapping a long line of text measures it far fewer times
   (`@jiscribe/doc`).** A visual line was measured from its start once for
   every word or CJK character added to it; where it ends is now searched for,

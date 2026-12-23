@@ -1,27 +1,36 @@
 import type { EndpointRef } from "@jiscribe/doc";
-import { readTransformedFrame, resolveConnectorEnds } from "@jiscribe/doc";
+import { resolveConnectorEnds } from "@jiscribe/doc";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
 import type { ConnectorState } from "../../../../../../states/objects/connector/ConnectorState";
+import { readTransformedFrame } from "../../../../../../states/objects/utils/readTransformedFrame";
 import { calcConnectorPathBound } from "../calcConnectorPathBound";
 import { resolveConnectorPoints } from "../resolveConnectorPoints";
 
-// Wrapped, not replaced. Only the calls made from the canvas go through these
-// mocks; the doc layer's own reads are free on a value already read
-// (readTransformedFrame hands it back), so it is enough that the doc layer is
-// handed the copies.
+// Wrapped, not replaced. The doc layer reads no frame of its own, so counting the
+// reader's copies and seeing the doc layer handed them covers the whole path.
 vi.mock("@jiscribe/doc", async (importOriginal) => {
 	const original = await importOriginal<{
-		readTransformedFrame: typeof readTransformedFrame;
 		resolveConnectorEnds: typeof resolveConnectorEnds;
 	}>();
 	return {
 		...original,
-		readTransformedFrame: vi.fn(original.readTransformedFrame),
 		resolveConnectorEnds: vi.fn(original.resolveConnectorEnds),
 	};
 });
+vi.mock(
+	"../../../../../../states/objects/utils/readTransformedFrame",
+	async (importOriginal) => {
+		const original = await importOriginal<{
+			readTransformedFrame: typeof readTransformedFrame;
+		}>();
+		return {
+			...original,
+			readTransformedFrame: vi.fn(original.readTransformedFrame),
+		};
+	},
+);
 
 /** The reads that handed back a copy rather than the value read, in call order. */
 const listCopies = (): unknown[] => {
@@ -41,8 +50,8 @@ const expectOneCopyPerEndHandedOn = () => {
 	expect(copies).toHaveLength(2);
 	const [[, sourceShape, targetShape]] =
 		vi.mocked(resolveConnectorEnds).mock.calls;
-	expect(sourceShape.owner).toBe(copies[0]);
-	expect(targetShape.owner).toBe(copies[1]);
+	expect(sourceShape.frame).toBe(copies[0]);
+	expect(targetShape.frame).toBe(copies[1]);
 };
 
 /** A frame of a type declaring no turnAndFlip and holding no turn fields, which the reader copies. */
