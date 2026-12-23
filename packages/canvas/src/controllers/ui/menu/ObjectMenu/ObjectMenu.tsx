@@ -39,14 +39,22 @@ import { isGroupingOffered } from "../utils/isGroupingOffered";
 type ObjectMenuProps = {
 	canvasState: CanvasControllerState;
 	onStyleIntent: StyleIntentUpdater;
+	/** Closes the open section (CLOSE_OBJECT_MENU_SECTION). Must be stable: the link menu's effect keys on it. */
+	onSectionClose: () => void;
+	/** The link field has taken the focus `linkFieldFocusRequest` asked for (LINK_FIELD_FOCUSED). Must be stable, for the same reason. */
+	onLinkFieldFocus: () => void;
 	onOpenReference?: OpenReferenceHandler;
 };
 
 const renderItem = (
 	item: ObjectMenuItem,
-	canvasState: CanvasControllerState,
-	onStyleIntent: StyleIntentUpdater,
-	onOpenReference: OpenReferenceHandler | undefined,
+	{
+		canvasState,
+		onStyleIntent,
+		onSectionClose,
+		onLinkFieldFocus,
+		onOpenReference,
+	}: ObjectMenuProps,
 ): React.ReactNode => {
 	switch (item.type) {
 		case "arrowHead":
@@ -115,7 +123,15 @@ const renderItem = (
 				</React.Fragment>
 			);
 		case "textFormat":
-			return <TextFormatMenu key="textFormat" />;
+			return (
+				<TextFormatMenu
+					key="textFormat"
+					canvasState={canvasState}
+					onStyleIntent={onStyleIntent}
+					onSectionClose={onSectionClose}
+					onLinkFieldFocus={onLinkFieldFocus}
+				/>
+			);
 		case "textAlignment":
 			return (
 				<AlignmentMenu
@@ -179,11 +195,8 @@ const buildSystemSections = (
  * Floating menu displayed below the selected object.
  * Placed inside ScrollSyncedOverlay and follows canvas scrolling.
  */
-const ObjectMenuComponent: React.FC<ObjectMenuProps> = ({
-	canvasState,
-	onStyleIntent,
-	onOpenReference,
-}) => {
+const ObjectMenuComponent: React.FC<ObjectMenuProps> = (props) => {
+	const { canvasState, onOpenReference } = props;
 	const menuRef = useRef<HTMLDivElement>(null);
 	const readStyle = useSelectionStyleReader(canvasState);
 	const { objectPartKind } = useCanvasRegistries();
@@ -199,6 +212,7 @@ const ObjectMenuComponent: React.FC<ObjectMenuProps> = ({
 		canvasState,
 		menuRef,
 		isPointerOverMenu,
+		readStyle,
 	);
 	// Skip the section computations while the menu is hidden (e.g. during a drag, where
 	// canvasState.objects churns every frame) — the result would not be shown anyway.
@@ -233,9 +247,7 @@ const ObjectMenuComponent: React.FC<ObjectMenuProps> = ({
 				return;
 			}
 			renderedItemKeys.add(key);
-			sectionItems.push(
-				renderItem(item, canvasState, onStyleIntent, onOpenReference),
-			);
+			sectionItems.push(renderItem(item, props));
 		});
 		return (
 			<ObjectMenuSectionRow key={section.id}>

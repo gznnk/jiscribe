@@ -21,9 +21,12 @@ import { AlignMiddleIcon } from "../../../icons/AlignMiddleIcon";
 import { AlignRightIcon } from "../../../icons/AlignRightIcon";
 import { AlignTopIcon } from "../../../icons/AlignTopIcon";
 import { BoldIcon } from "../../../icons/BoldIcon";
+import { CodeIcon } from "../../../icons/CodeIcon";
 import { ItalicIcon } from "../../../icons/ItalicIcon";
 import { StrikethroughIcon } from "../../../icons/StrikethroughIcon";
 import { UnderlineIcon } from "../../../icons/UnderlineIcon";
+import { HighlightSwatches } from "../../common/HighlightSwatches";
+import { LinkField } from "../../common/LinkField";
 import {
 	useSelectedTextAlign,
 	useSelectedVerticalAlign,
@@ -131,15 +134,25 @@ const FontColorItemComponent: React.FC<BuiltinItemProps> = ({
 
 export const FontColorItem = memo(FontColorItemComponent);
 
+/** Diameter that fits the highlight's swatches in the control column, on one line. */
+const HIGHLIGHT_SWATCH_SIZE = 20;
+
 /**
- * Bold / italic / underline / strikethrough. Each button runs its format's
- * command, the one the keyboard shortcut runs too (see useTextFormatToggles).
- * A format nothing selected answers for is left out (a source-language body
- * takes none of them).
+ * The formats, the highlight and the link of the selected text, a row each. A
+ * format's button runs its command, the one the keyboard shortcut runs too (see
+ * useTextFormatToggles). A button or a row nothing selected answers for is left
+ * out: a source-language body takes none of them, and the inline code, the
+ * highlight and the link need text to be put on.
  */
-const TextFormatItemComponent: React.FC<BuiltinItemProps> = () => {
+const TextFormatItemComponent: React.FC<BuiltinItemProps> = ({
+	canvasState,
+	onStyleIntent,
+	onLinkFieldFocus,
+}) => {
 	const messages = useCanvasMessages();
 	const toggles = useTextFormatToggles();
+	const highlight = useSelectionStyle("highlight");
+	const link = useSelectionStyle("link");
 	const options = [
 		{
 			id: "bold",
@@ -165,22 +178,45 @@ const TextFormatItemComponent: React.FC<BuiltinItemProps> = () => {
 			title: messages.menuStrikethrough,
 			content: <StrikethroughIcon title={messages.menuStrikethrough} />,
 		},
-	];
+		{
+			id: "code",
+			toggle: toggles.code,
+			title: messages.menuCode,
+			content: <CodeIcon title={messages.menuCode} />,
+		},
+	].filter(({ toggle }) => toggle.isAnswered);
 
 	return (
-		<PropertyRow label={messages.propertyPanelRowStyle}>
-			<PropertySegmentedControl
-				options={options
-					.filter(({ toggle }) => toggle.isAnswered)
-					.map(({ id, toggle, title, content }) => ({
-						id,
-						action: toggle.action,
-						title,
-						content,
-						isActive: toggle.isActive,
-					}))}
-			/>
-		</PropertyRow>
+		<>
+			{options.length > 0 && (
+				<PropertyRow label={messages.propertyPanelRowStyle}>
+					<PropertySegmentedControl
+						options={options.map(({ id, toggle, title, content }) => ({
+							id,
+							action: toggle.action,
+							title,
+							content,
+							isActive: toggle.isActive,
+						}))}
+					/>
+				</PropertyRow>
+			)}
+			{highlight.kind !== "none" && (
+				<PropertyRow label={messages.menuHighlight}>
+					<HighlightSwatches swatchSize={HIGHLIGHT_SWATCH_SIZE} />
+				</PropertyRow>
+			)}
+			{link.kind !== "none" && (
+				<PropertyRow label={messages.menuLink}>
+					<LinkField
+						selection={canvasState.selection}
+						isFocusRequested={canvasState.linkFieldFocusRequest !== null}
+						onFocused={onLinkFieldFocus}
+						onStyleIntent={onStyleIntent}
+					/>
+				</PropertyRow>
+			)}
+		</>
 	);
 };
 

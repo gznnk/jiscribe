@@ -141,6 +141,8 @@ const SETTLING_BY_ACTION_TYPE = {
 	CLOSE_CONTEXT_MENU: { bypassed: "touches a menu only" },
 	CLOSE_MODAL: { bypassed: "touches a modal only" },
 	CLOSE_OTHER_SHAPES_POPOVER: { bypassed: "touches a popover only" },
+	CLOSE_OBJECT_MENU_SECTION: { bypassed: "touches a menu only" },
+	LINK_FIELD_FOCUSED: { bypassed: "touches the focus request only" },
 	SET_PAN_KEY_HELD: { bypassed: "touches the pan key flag only" },
 } satisfies Record<CanvasAction["type"], "settled" | { bypassed: string }>;
 
@@ -296,6 +298,14 @@ const SCENARIO_BY_ACTION_TYPE = {
 	CLOSE_OTHER_SHAPES_POPOVER: () => ({
 		state: { ...baseState, isOtherShapesPopoverOpen: true },
 		action: { type: "CLOSE_OTHER_SHAPES_POPOVER" },
+	}),
+	CLOSE_OBJECT_MENU_SECTION: () => ({
+		state: { ...baseState, objectMenuOpenId: "highlight" },
+		action: { type: "CLOSE_OBJECT_MENU_SECTION" },
+	}),
+	LINK_FIELD_FOCUSED: () => ({
+		state: { ...baseState, linkFieldFocusRequest: baseState.selection },
+		action: { type: "LINK_FIELD_FOCUSED" },
 	}),
 	SET_PAN_KEY_HELD: () => ({
 		state: baseState,

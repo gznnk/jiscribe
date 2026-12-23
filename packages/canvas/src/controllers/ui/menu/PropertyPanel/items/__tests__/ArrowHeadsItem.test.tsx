@@ -66,6 +66,7 @@ const render = (
 					canvasState={canvasState}
 					onStyleIntent={onStyleIntent}
 					onTransformUpdate={vi.fn()}
+					onLinkFieldFocus={vi.fn()}
 				/>
 			</SelectionStyleReaderContext.Provider>,
 		);

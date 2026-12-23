@@ -101,6 +101,8 @@ type PropertyPanelProps = {
 	onDocumentUpdate: PropertyPanelDocumentUpdater;
 	/** States one field of the selected object's note, for the Meta section. */
 	onMetaUpdate: PropertyPanelMetaUpdater;
+	/** The link field has taken the focus `linkFieldFocusRequest` asked for (LINK_FIELD_FOCUSED). Must be stable: the field's effect keys on it. */
+	onLinkFieldFocus: () => void;
 	/** The host's "open reference" handler; omitted, the Meta section offers no such button. */
 	onOpenReference?: OpenReferenceHandler;
 };
@@ -237,6 +239,7 @@ const PropertyPanelComponent: React.FC<PropertyPanelProps> = ({
 	onTransformUpdate,
 	onDocumentUpdate,
 	onMetaUpdate,
+	onLinkFieldFocus,
 	onOpenReference,
 }) => {
 	const messages = useCanvasMessages();
@@ -348,6 +351,7 @@ const PropertyPanelComponent: React.FC<PropertyPanelProps> = ({
 													canvasState={canvasState}
 													onStyleIntent={onStyleIntent}
 													onTransformUpdate={onTransformUpdate}
+													onLinkFieldFocus={onLinkFieldFocus}
 												/>
 											);
 										})}

@@ -47,6 +47,7 @@ const renderSectionIds = (
 							onTransformUpdate={doNothing}
 							onDocumentUpdate={doNothing}
 							onMetaUpdate={doNothing}
+							onLinkFieldFocus={doNothing}
 						/>
 					</CanvasMessagesContext.Provider>
 				</CanvasLocaleContext.Provider>

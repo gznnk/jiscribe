@@ -8,7 +8,8 @@ import type {
 import { isBoldFontWeight } from "./utils/isBoldFontWeight";
 
 /** One of the formats a press or a keystroke turns on and off over the selected text. */
-export type TextFormat = "bold" | "italic" | "underline" | "strikethrough";
+export type TextFormat =
+	"bold" | "italic" | "underline" | "strikethrough" | "code";
 
 /** Every format, in the order the surfaces lay them out. */
 export const TEXT_FORMATS: readonly TextFormat[] = [
@@ -16,15 +17,16 @@ export const TEXT_FORMATS: readonly TextFormat[] = [
 	"italic",
 	"underline",
 	"strikethrough",
+	"code",
 ];
 
 /** The style intents a format is read from and written as. */
 type TextFormatStyleIntentKind = Extract<
 	CoreStyleIntentKind,
-	"fontWeight" | "fontStyle" | "underline" | "strikethrough"
+	"fontWeight" | "fontStyle" | "underline" | "strikethrough" | "code"
 >;
 
-/** What any format's intent reads as: a weight or a style (unset included), or whether a line is on. */
+/** What any format's intent reads as: a weight or a style (unset included), or whether a line or the code mark is on. */
 type TextFormatValue = StyleIntentValueType<TextFormatStyleIntentKind>;
 
 /** How one format sits on the intent it is read and written through. */
@@ -67,6 +69,11 @@ const TEXT_FORMAT_DEFINITIONS: Record<
 		isOn: (current) => current === true,
 		intentOf: (on) => ({ kind: "strikethrough", on }),
 	},
+	code: {
+		styleIntentKind: "code",
+		isOn: (current) => current === true,
+		intentOf: (on) => ({ kind: "code", on }),
+	},
 };
 
 /**
@@ -74,7 +81,7 @@ const TEXT_FORMAT_DEFINITIONS: Record<
  * about it (readSelectionStyle / useSelectionStyle).
  *
  * @param format - The format asked about
- * @returns `fontWeight`, `fontStyle`, `underline` or `strikethrough`; the last two read whether each place the selection reaches carries that line
+ * @returns `fontWeight`, `fontStyle`, `underline`, `strikethrough` or `code`; the last three read whether each place the selection reaches carries that line or mark
  */
 export const textFormatStyleIntentKind = (
 	format: TextFormat,
@@ -107,7 +114,7 @@ export const isTextFormatOn = (
  *
  * @param format - The format to flip
  * @param selectionValue - What the selection says about the format's intent ({@link textFormatStyleIntentKind})
- * @returns The intent of {@link textFormatStyleIntentKind}: a weight or a style to land on, or a line to put on or take off each place while it keeps its other line
+ * @returns The intent of {@link textFormatStyleIntentKind}: a weight or a style to land on, a line to put on or take off each place while it keeps its other line, or the code mark to put on or take off
  */
 export const toggleTextFormatIntent = (
 	format: TextFormat,

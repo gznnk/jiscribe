@@ -99,6 +99,7 @@ export const createInitialControllerState = (
 		saveRequest: { version: 0, nonce: "" },
 		historyCoalesce: { recorded: null, pending: null },
 		internalClipboard: null,
+		lastHighlightColor: null,
 		history: {
 			past: [],
 			// The original doc is kept verbatim for the entry's whole life (no

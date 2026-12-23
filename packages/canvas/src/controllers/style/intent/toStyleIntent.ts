@@ -7,6 +7,7 @@ import type {
 	ArrowType,
 	StrokeDashType,
 	TextAlign,
+	TEXT_RUN_MARK_KEYS,
 	TEXT_SLOT_STYLE_KEYS,
 	VerticalAlign,
 } from "@jiscribe/doc";
@@ -21,8 +22,9 @@ import type {
 
 /**
  * Every name a style property may carry that is not a shape's own declaration:
- * the fields of the style groups the doc declares, plus the three that no group
- * owns — the text content, and the two switches below.
+ * the fields of the style groups the doc declares, the marks only characters carry
+ * (`TextRunMarks`), plus the three that no group owns — the text content, and the
+ * two switches below.
  *
  * `INTENT_BY_PROPERTY` is checked against it, so a field added to a group fails
  * to compile until it is given a mapper, and a name no group owns is refused.
@@ -39,6 +41,7 @@ type SystemStyleName =
 	| (typeof STROKE_STYLE_KEYS)[number]
 	| (typeof RADIUS_STYLE_KEYS)[number]
 	| (typeof TEXT_SLOT_STYLE_KEYS)[number]
+	| (typeof TEXT_RUN_MARK_KEYS)[number]
 	| (typeof ARROW_STYLE_KEYS)[number]
 	| (typeof LABEL_TEXT_KEYS)[number]
 	/** The content rather than styling; it lives in the keyed slots, not in one field. */
@@ -110,6 +113,14 @@ const INTENT_BY_PROPERTY = {
 	fontWeight: (value) => ({ kind: "fontWeight", weight: value }),
 	fontStyle: (value) => ({ kind: "fontStyle", style: value }),
 	textDecoration: (value) => ({ kind: "textDecoration", decoration: value }),
+	// Neither a link nor a highlight is ever the empty string, so that is how the
+	// transport says "take it off".
+	link: (value) => ({ kind: "link", url: value === "" ? undefined : value }),
+	highlight: (value) => ({
+		kind: "highlight",
+		color: value === "" ? undefined : value,
+	}),
+	code: (value) => ({ kind: "code", on: value === "true" }),
 	textAlign: (value) => ({ kind: "textAlign", align: value as TextAlign }),
 	verticalAlign: (value) => ({
 		kind: "verticalAlign",

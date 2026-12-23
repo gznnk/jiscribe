@@ -14,6 +14,7 @@ describe("resetUiState", () => {
 			dragStartCaches: { keyPoints: {}, snapCandidates: null },
 			contextMenuPosition: null,
 			objectMenuOpenId: null,
+			linkFieldFocusRequest: null,
 			stencilLibraryOpenCategory: null,
 			isOtherShapesPopoverOpen: false,
 			pendingBusyCommandId: null,

@@ -76,6 +76,7 @@ describe("toggleTextFormatCommands", () => {
 			"toggleItalic",
 			"toggleUnderline",
 			"toggleStrikethrough",
+			"toggleCode",
 		]);
 	});
 
@@ -281,6 +282,53 @@ describe("toggleTextFormatCommands", () => {
 		});
 	});
 
+	describe("inline code, which only the characters carry", () => {
+		it("marks the selected stretch, then takes it off again", () => {
+			const a = textRectOf("a", { body: { text: "run npm now" } });
+			const marked = press(
+				stateOf({ a }, ["a"], {
+					draft: "run npm now",
+					selection: { start: 4, end: 7 },
+				}),
+				"toggleCode",
+			);
+			const text = [
+				{ text: "run " },
+				{ text: "npm", code: true },
+				{ text: " now" },
+			];
+			expect(bodyOf(marked, "a")).toEqual({ text });
+			expect(readTextEditDraft(marked)).toMatchObject({ text });
+			expect(bodyOf(press(marked, "toggleCode"), "a")).toEqual({
+				text: "run npm now",
+			});
+		});
+
+		it("text partly in code comes out all in code, then all out of it", () => {
+			const a = textRectOf("a", {
+				body: { text: [{ text: "run " }, { text: "npm", code: true }] },
+			});
+			const allCode = press(stateOf({ a }, ["a"]), "toggleCode");
+			expect(bodyOf(allCode, "a")).toEqual({
+				text: [{ text: "run npm", code: true }],
+			});
+			expect(allCode.commitVersion).toBe(1);
+			expect(bodyOf(press(allCode, "toggleCode"), "a")).toEqual({
+				text: "run npm",
+			});
+		});
+
+		it("is not offered to a shape with no text yet, unlike the formats its slot carries", () => {
+			const a = textRectOf("a", { body: { text: "" } });
+			const state = stateOf({ a }, ["a"]);
+			expect(press(state, "toggleCode")).toBe(state);
+			expect(bodyOf(press(state, "toggleBold"), "a")).toEqual({
+				text: "",
+				fontWeight: "bold",
+			});
+		});
+	});
+
 	describe("canExecute", () => {
 		it("is false when nothing selected takes the format", () => {
 			for (const command of toggleTextFormatCommands) {
@@ -329,12 +377,13 @@ describe("toggleTextFormatCommands on a connector's label", () => {
 		});
 	});
 
-	it("offers italic, underline and strikethrough too, the label taking every format", () => {
+	it("offers the rest too, the label taking every format", () => {
 		const state = connectorStateOf("Yes");
 		for (const id of [
 			"toggleItalic",
 			"toggleUnderline",
 			"toggleStrikethrough",
+			"toggleCode",
 		]) {
 			expect(commandOf(id).canExecute(state, registries), id).toBe(true);
 		}
@@ -393,6 +442,7 @@ describe("findTextFormatByShortcut", () => {
 		expect(findTextFormatByShortcut(keystroke("KeyX", { shift: true }))).toBe(
 			"strikethrough",
 		);
+		expect(findTextFormatByShortcut(keystroke("KeyE"))).toBe("code");
 	});
 
 	it("leaves Cut's Ctrl+X and an Alt chord alone", () => {

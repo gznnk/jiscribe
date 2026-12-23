@@ -48,6 +48,7 @@ const render = (canvasState: CanvasControllerState): HTMLDivElement => {
 				canvasState={canvasState}
 				onStyleIntent={() => {}}
 				onTransformUpdate={() => {}}
+				onLinkFieldFocus={() => {}}
 			/>,
 		);
 	});

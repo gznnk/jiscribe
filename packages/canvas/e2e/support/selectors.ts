@@ -401,6 +401,15 @@ export const selectors = {
 	objectMenuCommand: (commandId: string) =>
 		`${OBJECT_MENU} [data-action="command:${commandId}"]`,
 
+	/**
+	 * The field holding the URL of the selected text's link, in whichever of the
+	 * ObjectMenu's link section and the properties sidebar is showing one; the two
+	 * are never up together. The section's button is
+	 * `objectMenuCommand("editLink")` while closed and `objectMenuToggle("link")`
+	 * while open.
+	 */
+	linkField: '[data-testid="link-field"]',
+
 	/** ObjectMenu slider; a range input whose value changes by dragging. */
 	objectMenuSlider: (property: string) => `[data-action="slider:${property}"]`,
 

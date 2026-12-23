@@ -99,6 +99,17 @@ describe("TogglePreviewCommand", () => {
 			expect(next.commitVersion).toBe(start.commitVersion);
 		});
 
+		it("lowers a request for the link field's focus, which nothing in preview answers", () => {
+			const start = createTestState(doc, {
+				selection: selectionOf(["text-1"]),
+				linkFieldFocusRequest: selectionOf(["text-1"]),
+			});
+
+			expect(
+				enterPreview(start, registries, "toggle").linkFieldFocusRequest,
+			).toBeNull();
+		});
+
 		it("leaves an open modal open", () => {
 			const start = createTestState(doc, { activeModal: "shortcutHelp" });
 

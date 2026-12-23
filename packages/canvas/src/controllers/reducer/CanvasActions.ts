@@ -434,6 +434,23 @@ export type CloseOtherShapesPopoverAction = {
 };
 
 /**
+ * Closes the ObjectMenu's open section and changes nothing else. Dispatched by the
+ * link field as it is done with (Enter, Escape, Remove), and once the text it sits
+ * on is gone.
+ */
+export type CloseObjectMenuSectionAction = {
+	type: "CLOSE_OBJECT_MENU_SECTION";
+};
+
+/**
+ * Lowers the standing request for the link field's focus
+ * (`linkFieldFocusRequest`). Dispatched by the field that has just taken it.
+ */
+export type LinkFieldFocusedAction = {
+	type: "LINK_FIELD_FOCUSED";
+};
+
+/**
  * Cancels the drag under way, as far as its kind can be undone: only a marquee
  * today, whose selection goes back to what it started from (other kinds leave
  * the state as it is). Dispatched by Escape (useKeyboardShortcuts). Not a
@@ -472,4 +489,6 @@ export type CanvasAction =
 	| CloseContextMenuAction
 	| CloseModalAction
 	| CloseOtherShapesPopoverAction
+	| CloseObjectMenuSectionAction
+	| LinkFieldFocusedAction
 	| CancelDragAction;

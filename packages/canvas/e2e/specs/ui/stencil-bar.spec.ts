@@ -446,7 +446,9 @@ test.describe("Other shapes popover", () => {
 		await openOtherShapes(canvas);
 		await expect(canvas.page.locator(selectors.textEditor)).toHaveCount(0);
 		await expect(
-			canvas.page.locator(selectors.canvasArea).getByText("Hi"),
+			canvas.page
+				.locator(selectors.canvasArea)
+				.getByText("Hi", { exact: true }),
 		).toBeVisible();
 	});
 

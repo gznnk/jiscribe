@@ -1,6 +1,7 @@
 import {
 	createObjectShapeStyleDefaultsRegistry,
 	SHAPE_STYLE_FALLBACK,
+	type RichText,
 } from "@jiscribe/doc";
 import { describe, it, expect } from "vitest";
 
@@ -13,6 +14,7 @@ import {
 	rectOf,
 	registriesOf,
 	slotPickOf,
+	sourceRectOf,
 	stateOf,
 	textRectOf,
 } from "../../__tests__/support/styleFixtures";
@@ -272,6 +274,26 @@ describe("readSelectionStyle on a text style", () => {
 		});
 	});
 
+	it("a mark is read off the characters, none where there are none or no runs to hold it", () => {
+		const text = [{ text: "a", highlight: "#ff0" }, { text: "b" }];
+		const marked = textRectOf("a", { body: { text } });
+		const empty = textRectOf("b", { body: { text: "" } });
+		const source = sourceRectOf("c", { body: { text: "# Title" } });
+		const readHighlight = (...ids: string[]) =>
+			readSelectionStyle(
+				stateOf(ids, { a: marked, b: empty, c: source }),
+				"highlight",
+				registries,
+			);
+		expect(readHighlight("a")).toEqual({
+			kind: "mixed",
+			values: ["#ff0", undefined],
+		});
+		expect(readHighlight("a", "b")).toEqual(readHighlight("a"));
+		expect(readHighlight("b")).toEqual({ kind: "none" });
+		expect(readHighlight("c")).toEqual({ kind: "none" });
+	});
+
 	it("a source-language body reads the whole slot, which the write also lands on", () => {
 		const a = textRectOf(
 			"a",
@@ -358,6 +380,26 @@ describe("createSelectionStyleReader", () => {
 		for (const kind of ["fill", "stroke", "strokeWidth", "fontSize"]) {
 			expect(read(kind)).toEqual(readSelectionStyle(state, kind, registries));
 		}
+	});
+
+	it("decides the stretch per kind: a caret in a link means that link for `link` alone", () => {
+		const text: RichText = [
+			{ text: "see " },
+			{ text: "docs", link: "https://example.com/", code: true },
+		];
+		const state = editingStateOf(
+			{ a: textRectOf("a", { body: { text } }) },
+			"a",
+			text,
+			{ start: 6, end: 6 },
+		);
+		const read = createSelectionStyleReader(state, registries);
+		expect(read("code")).toEqual({ kind: "mixed", values: [false, true] });
+		expect(read("link")).toEqual({
+			kind: "single",
+			value: "https://example.com/",
+		});
+		expect(readSelectionStyle(state, "link", registries)).toEqual(read("link"));
 	});
 
 	it("hands back the same answer when a kind is asked again", () => {

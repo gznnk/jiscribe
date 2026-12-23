@@ -191,7 +191,7 @@ test.describe("styling through the ObjectMenu", () => {
 		await expect(backgroundColor).toBeVisible();
 	});
 
-	test("offers Bold alone, on the menu itself, whether the shape is selected or its text edited", async ({
+	test("offers Bold on the menu itself, with the highlight and the link once there is text, whether the shape is selected or its text edited", async ({
 		canvas,
 	}) => {
 		await canvas.drawShape("Rectangle", { x: 400, y: 200 }, { x: 600, y: 320 });
@@ -200,19 +200,38 @@ test.describe("styling through the ObjectMenu", () => {
 			selectors.objectMenuToggle("text-format"),
 		);
 		const bold = canvas.page.locator(selectors.objectMenuCommand("toggleBold"));
-		// Italic, underline and strikethrough are left to the sidebar and the keystrokes.
-		const otherFormats = canvas.page.locator(
-			`${selectors.objectMenuCommand("toggleItalic")}, ${selectors.objectMenuCommand("toggleUnderline")}, ${selectors.objectMenuCommand("toggleStrikethrough")}`,
+		const highlight = canvas.page.locator(
+			selectors.objectMenuToggle("highlight"),
 		);
+		const link = canvas.page.locator(selectors.objectMenuCommand("editLink"));
+		// Italic, underline, strikethrough and inline code are left to the sidebar and
+		// the keystrokes.
+		const otherFormats = canvas.page.locator(
+			["toggleItalic", "toggleUnderline", "toggleStrikethrough", "toggleCode"]
+				.map(selectors.objectMenuCommand)
+				.join(", "),
+		);
+		const expectBoldAlone = async () => {
+			await expect(bold).toBeVisible();
+			await expect(textFormatToggle).toHaveCount(0);
+			await expect(otherFormats).toHaveCount(0);
+		};
 
-		await expect(bold).toBeVisible();
-		await expect(textFormatToggle).toHaveCount(0);
-		await expect(otherFormats).toHaveCount(0);
+		// The empty shape has no character to highlight or to link.
+		await expectBoldAlone();
+		await expect(highlight).toHaveCount(0);
+		await expect(link).toHaveCount(0);
 
 		await canvas.typeTextAt({ x: 500, y: 260 }, "Editing");
-		await expect(bold).toBeVisible();
-		await expect(textFormatToggle).toHaveCount(0);
-		await expect(otherFormats).toHaveCount(0);
+		await expectBoldAlone();
+		await expect(highlight).toBeVisible();
+		await expect(link).toBeVisible();
+
+		await canvas.commitText();
+		await canvas.selectAt({ x: 500, y: 260 });
+		await expectBoldAlone();
+		await expect(highlight).toBeVisible();
+		await expect(link).toBeVisible();
 	});
 
 	test("keeps the color setting after text editing", async ({ canvas }) => {

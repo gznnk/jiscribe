@@ -41,14 +41,14 @@ describe("combineSelectionValues", () => {
 		});
 	});
 
-	it("compares with Object.is, so NaN is one value and -0 another than 0", () => {
+	it("tells values apart as a Set does, so NaN is one value and -0 is 0", () => {
 		expect(combineSelectionValues([Number.NaN, Number.NaN])).toEqual({
 			kind: "single",
 			value: Number.NaN,
 		});
 		expect(combineSelectionValues([0, -0])).toEqual({
-			kind: "mixed",
-			values: [0, -0],
+			kind: "single",
+			value: 0,
 		});
 	});
 

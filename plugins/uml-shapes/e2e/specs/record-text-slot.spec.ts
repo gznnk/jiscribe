@@ -276,7 +276,7 @@ test.describe("record: selecting one text slot", () => {
 			.toBeLessThanOrEqual(2);
 	});
 
-	test("offers Bold alone on the menu itself, with the object or a slot selected", async ({
+	test("offers Bold, the highlight and the link on the menu itself, with the object or a slot selected", async ({
 		canvas,
 	}) => {
 		await createFilledRecord(canvas);
@@ -285,14 +285,25 @@ test.describe("record: selecting one text slot", () => {
 			selectors.objectMenuToggle("text-format"),
 		);
 		const bold = canvas.page.locator(selectors.objectMenuCommand("toggleBold"));
-		const otherFormats = canvas.page.locator(
-			`${selectors.objectMenuCommand("toggleItalic")}, ${selectors.objectMenuCommand("toggleUnderline")}, ${selectors.objectMenuCommand("toggleStrikethrough")}`,
+		const highlight = canvas.page.locator(
+			selectors.objectMenuToggle("highlight"),
 		);
+		const link = canvas.page.locator(selectors.objectMenuCommand("editLink"));
+		const otherFormats = canvas.page.locator(
+			["toggleItalic", "toggleUnderline", "toggleStrikethrough", "toggleCode"]
+				.map(selectors.objectMenuCommand)
+				.join(", "),
+		);
+		const expectFormatsOffered = async () => {
+			await expect(bold).toBeVisible();
+			await expect(highlight).toBeVisible();
+			await expect(link).toBeVisible();
+			await expect(textFormatToggle).toHaveCount(0);
+			await expect(otherFormats).toHaveCount(0);
+		};
 
 		await canvas.selectAt(ATTRIBUTES_SPOT);
-		await expect(bold).toBeVisible();
-		await expect(textFormatToggle).toHaveCount(0);
-		await expect(otherFormats).toHaveCount(0);
+		await expectFormatsOffered();
 
 		await canvas.clickAt(NAME_SPOT);
 		await expect
@@ -300,9 +311,7 @@ test.describe("record: selecting one text slot", () => {
 				message: "the slot outline replaces the object outline",
 			})
 			.toEqual(["part"]);
-		await expect(bold).toBeVisible();
-		await expect(textFormatToggle).toHaveCount(0);
-		await expect(otherFormats).toHaveCount(0);
+		await expectFormatsOffered();
 	});
 
 	test("steps out of the slot on the first Escape and clears the selection on the second", async ({

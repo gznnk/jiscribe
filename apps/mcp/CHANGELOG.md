@@ -25,7 +25,9 @@ covers that.
   written, an unsafe color included. For text styled only as a whole (a slot of
   rows, a markdown body), the refusal says where a link goes instead. The viewer
   and the images drawn from it show all three, a person editing the text in the
-  viewer keeps them, and in the viewer's preview a click on a link opens it.
+  viewer keeps them, and in the viewer's preview a click on a link opens it. A
+  person adds and removes them in the viewer too, from the floating menu, the
+  properties sidebar or the keyboard (Ctrl/Cmd+K, Ctrl/Cmd+Shift+H, Ctrl/Cmd+E).
 - **`diagnose_canvas` warns about a shape holding a coordinate or size past
   1,000,000 px either way** (a position, a size, a vertex or its handle, a
   connector's corner or free end, a label's offset), naming the tool that

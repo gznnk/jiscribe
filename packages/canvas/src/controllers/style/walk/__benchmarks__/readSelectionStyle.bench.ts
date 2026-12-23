@@ -111,3 +111,41 @@ describe("createSelectionStyleReader: drag frame, new reader", () => {
 		});
 	}
 });
+
+/** `shapeCount` shapes selected, each linking `linksPerShape` words elsewhere. */
+const linkedShapesState = (
+	shapeCount: number,
+	linksPerShape: number,
+): CanvasControllerState => {
+	const ids = Array.from({ length: shapeCount }, (_, index) => `l-${index}`);
+	const doc = {
+		version: 1,
+		root: ids.map((id, index) => ({
+			id,
+			type: "rect",
+			x: (index % 50) * 120,
+			y: Math.floor(index / 50) * 80,
+			width: 100,
+			height: 60,
+			text: Array.from({ length: linksPerShape }, (_, linkIndex) => ({
+				text: `word ${linkIndex} `,
+				link: `https://example.com/${id}/${linkIndex}`,
+			})),
+		})),
+	} as unknown as CanvasDoc;
+	return {
+		...createInitialControllerState(doc, registries),
+		selection: selectionOf(ids),
+	};
+};
+
+// The one kind of which every shape normally carries a value of its own, so what
+// folding the values costs shows here and not above.
+describe("createSelectionStyleReader: link, every one different", () => {
+	for (const shapeCount of [100, 500]) {
+		const state = linkedShapesState(shapeCount, 3);
+		bench(`${shapeCount} shapes of 3 links`, () => {
+			createSelectionStyleReader(state, registries)("link");
+		});
+	}
+});

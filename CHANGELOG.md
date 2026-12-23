@@ -37,6 +37,35 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   shape that goes for `http:`, `https:` and `mailto:` links, and any other (a
   relative path, `#heading`, `tel:`) takes no press. A paste whose text holds a
   malformed mark is refused.
+
+  All three go on and come off by hand, over the characters selected in the
+  text editor or the whole text of the selected shapes and labels: inline code
+  with Ctrl/Cmd+E, a highlight with Ctrl/Cmd+Shift+H (in the color picked last)
+  and a link with Ctrl/Cmd+K, which opens the field its URL is typed into. The
+  floating menu carries a highlight button (six colors, and none) and a link
+  button beside Bold, the properties sidebar all three, wherever the `textFormat`
+  item is listed; text with no character is offered none of them. The field
+  completes `example.com` to `https://` and a mail address to `mailto:`, refuses
+  what makes neither, and has buttons that open the link in a new tab and take it
+  off. With the caret in a link and nothing selected, the field is about that
+  whole link. A Markdown body takes none of this.
+
+  For a host and a plugin (`@jiscribe/canvas`): `CoreStyleIntent` gains `link`
+  (`url`), `highlight` (`color`, `undefined` in either taking it off) and `code`
+  (`on`), and `TEXT_STYLE_INTENT_KINDS` lists them. A part kind that spells the
+  text kinds out by hand in `styleIntentKinds` loses every text item of the menu
+  and the sidebar until it adds the three; take them from the constant instead. A type
+  with a style kind of its own named `link`, `highlight` or `code` has to rename
+  it, as those names now belong to the core. `ICanvasRegistries` gains
+  `objectMenu` and `propertyPanel`; `CanvasControllerState` gains
+  `linkFieldFocusRequest` and `lastHighlightColor`, required fields; and
+  `CanvasMessages` gains `menuCode`, `menuHighlight`, `menuNoHighlight`,
+  `menuLink`, `menuOpenLink`, `menuRemoveLink` and `menuLinkRefused`. The keys
+  are three new commands, `toggleCode`, `toggleHighlight` and `editLink`: a host
+  whose `initialConfig.commands` lists the commands it enables has to add them,
+  or the keys, the inline code button and the floating menu's link button do
+  nothing.
+
 - **`docOps.setInlineTextStyle(s)` set the marks, and `null` takes one off**
   (`jiscribe op … set_text_styles` and `table_set_text_style` too).
 - **`@jiscribe/doc` exports the run style**: `TextRunMarks`, `TextRunStyle`,

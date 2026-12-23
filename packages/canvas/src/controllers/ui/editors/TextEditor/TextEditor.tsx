@@ -19,6 +19,8 @@ import { createSvgTransform } from "../../../../rendering/objects/utils/createSv
 import { resolveAutoColor } from "../../../../rendering/objects/utils/resolveAutoColor";
 import { verticalAlignToAlignItems } from "../../../../rendering/objects/utils/verticalAlignToAlignItems";
 import { isCommitTextEditShortcut } from "../../../commands/text/CommitTextEditCommand";
+import { isEditLinkShortcut } from "../../../commands/text/EditLinkCommand";
+import { isToggleHighlightShortcut } from "../../../commands/text/ToggleHighlightCommand";
 import { findTextFormatByShortcut } from "../../../commands/text/ToggleTextFormatCommands";
 import type { TextFormat } from "../../../style/TextFormat";
 import { useCaretReporter } from "../hooks/useCaretReporter";
@@ -105,8 +107,12 @@ type TextEditorProps = {
 	onChange: (text: RichText) => void;
 	/** What the editor has selected, reported on every edit and caret move. */
 	onSelectionChange?: (selection: TextSelection) => void;
-	/** A bold / italic / underline / strikethrough keystroke, the selection it acts on reported first; the browser's own formatting is already cancelled. */
+	/** A text format's keystroke (findTextFormatByShortcut), the selection it acts on reported first; the browser's own formatting is already cancelled. */
 	onToggleFormat?: (format: TextFormat) => void;
+	/** The highlight command's keystroke, on the same terms as `onToggleFormat`. */
+	onToggleHighlight?: () => void;
+	/** The link command's keystroke, outside an IME composition, the selection it acts on reported first; the browser's own handling is already cancelled. */
+	onEditLink?: () => void;
 	onEscape?: () => void;
 	/** Cmd+Enter on a Mac, Ctrl+Enter elsewhere (CommitTextEditCommand), and plain Enter when `lineBreaks` is "reject"; outside an IME composition, the browser's own handling already cancelled. Omitted = the keystroke is swallowed. */
 	onCommit?: () => void;
@@ -141,6 +147,8 @@ const TextEditorComponent: React.FC<TextEditorProps> = ({
 	onChange,
 	onSelectionChange,
 	onToggleFormat,
+	onToggleHighlight,
+	onEditLink,
 	onEscape,
 	onCommit,
 	onTab,
@@ -622,6 +630,26 @@ const TextEditorComponent: React.FC<TextEditorProps> = ({
 			e.stopPropagation();
 			reportSelectionNow();
 			onToggleFormat(format);
+			return;
+		}
+		if (isToggleHighlightShortcut(e.nativeEvent) && onToggleHighlight) {
+			e.preventDefault();
+			e.stopPropagation();
+			reportSelectionNow();
+			onToggleHighlight();
+			return;
+		}
+		// Opening the field moves the focus, which would cut a composition short.
+		if (
+			isEditLinkShortcut(e.nativeEvent) &&
+			onEditLink &&
+			!isComposing.current &&
+			!e.nativeEvent.isComposing
+		) {
+			e.preventDefault();
+			e.stopPropagation();
+			reportSelectionNow();
+			onEditLink();
 		}
 	};
 

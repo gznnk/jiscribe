@@ -14,4 +14,6 @@ export type BuiltinItemProps = {
 	canvasState: CanvasControllerState;
 	onStyleIntent: StyleIntentUpdater;
 	onTransformUpdate: PropertyPanelTransformUpdater;
+	/** The link field has taken the focus `linkFieldFocusRequest` asked for. */
+	onLinkFieldFocus: () => void;
 };
