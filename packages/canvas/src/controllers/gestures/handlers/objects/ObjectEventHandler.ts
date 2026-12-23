@@ -24,8 +24,10 @@ import type {
 import { EnterCanvasCommand } from "../../../commands/view/EnterCanvasCommand";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { createMultiSelectGroup } from "../../../selection/readers/createMultiSelectGroup";
+import { getSelectedConnectorId } from "../../../selection/readers/getSelectedConnectorId";
 import { selectTextSlot } from "../../../selection/writers/selectTextSlot";
 import { commitEditIfChanged } from "../../../utils/commitEdit";
+import { calcEnteredCanvasRegion } from "../../../utils/enteredCanvas/calcEnteredCanvasRegion";
 import { canEnterCanvas } from "../../../utils/enteredCanvas/canEnterCanvas";
 import { moveSelection } from "../../../utils/move/moveSelection";
 import { readAllowedSelectionTransforms } from "../../../utils/readAllowedSelectionTransforms";
@@ -37,12 +39,15 @@ import type {
 } from "../../registry/GestureHandlerTypes";
 import { claimDrag } from "../../utils/claimDrag";
 import { calcLockedAxis, ORIGIN_SNAP_PX } from "../utils/axisLock";
+import { collectDropFrames } from "../utils/collectDropFrames";
 import { commitTextEditUnlessTouchPress } from "../utils/commitTextEditUnlessTouchPress";
 import { determineClickSelection } from "../utils/determineClickSelection";
+import { dropSelectionIntoFrame } from "../utils/dropSelectionIntoFrame";
 import {
 	discardUnmovedAltDragCopies,
 	duplicateSelectionOnAltDrag,
 } from "../utils/duplicateSelectionOnAltDrag";
+import { findDropFrameId } from "../utils/findDropFrameId";
 import { getAncestors } from "../utils/getAncestors";
 import { isPerTargetInteraction } from "../utils/isPerTargetInteraction";
 import { selectObjectByClick } from "../utils/selectObjectByClick";
@@ -119,6 +124,42 @@ const extendPartRange = (
 };
 
 /**
+ * The canvas object the open drag would drop the selection into if it were
+ * released now, or undefined where the release is an ordinary one.
+ *
+ * Judged by the selection as it stands, which a host can replace during the drag
+ * (SET_SELECTION): one with no shape has nothing to drop, and one naming an
+ * object that an Alt drag copied would take the original away, not the copy.
+ */
+const readDropFrameId = (
+	state: CanvasControllerState,
+	pointer: Point,
+): string | undefined => {
+	const { drag, enteredCanvas, selection } = state;
+	if (
+		drag?.kind !== "move" ||
+		drag.dropFrames === undefined ||
+		enteredCanvas === null ||
+		selection.objectIds.length === 0 ||
+		getSelectedConnectorId(state) !== null
+	) {
+		return undefined;
+	}
+	const { stateBeforeCopies, objectsBeforeDrag } = drag;
+	if (
+		stateBeforeCopies !== undefined &&
+		selection.objectIds.some((id) => id in objectsBeforeDrag)
+	) {
+		return undefined;
+	}
+	return findDropFrameId(
+		drag.dropFrames,
+		calcEnteredCanvasRegion(enteredCanvas),
+		pointer,
+	);
+};
+
+/**
  * Handles dragging an object.
  * Resolves each shape's moveByDelta dynamically via the registry.
  */
@@ -127,7 +168,7 @@ function handleObjectDrag(
 	event: CanvasEvent,
 	registries: ICanvasRegistries,
 ): CanvasControllerState {
-	const { delta, mods } = event;
+	const { delta, last, mods } = event;
 	const dragStartSnapshot = canvasState.drag?.startSnapshot;
 	if (!dragStartSnapshot) {
 		return canvasState;
@@ -136,10 +177,16 @@ function handleObjectDrag(
 	const eventStartObjects = dragStartSnapshot.objects;
 	const selectedIds = canvasState.selection.objectIds;
 
+	// Over another canvas object the shapes follow the pointer alone: the lock and
+	// the snapping below are about the shapes of the document being left.
+	const dropFrameId = readDropFrameId(canvasState, last);
+	const isOverDropFrame = dropFrameId !== undefined;
+
 	// --- Axis lock via Shift ---
 	// The axis comes from calcLockedAxis on the cumulative delta, so the lock
 	// follows if the dominant direction swaps during the drag.
-	const lockedAxis = mods.shift ? calcLockedAxis(delta) : null;
+	const lockedAxis =
+		mods.shift && !isOverDropFrame ? calcLockedAxis(delta) : null;
 
 	const zoom = canvasState.viewport.zoom;
 
@@ -172,7 +219,12 @@ function handleObjectDrag(
 		? dragStartSnapshot.keyPoints[snapSourceId]
 		: undefined;
 
-	if (snapSourceKeyPoints && !isSnapSuppressed(event) && !snapToOrigin) {
+	if (
+		snapSourceKeyPoints &&
+		!isSnapSuppressed(event) &&
+		!snapToOrigin &&
+		!isOverDropFrame
+	) {
 		const bbox = calcKeyPointsBoundingBox(snapSourceKeyPoints);
 		const selectedBBox = {
 			left: bbox.left + constrainedDelta.x,
@@ -253,7 +305,7 @@ function handleObjectDrag(
 	) {
 		return {
 			...canvasState,
-			drag: { ...drag, snapFeedback, axisLockFeedback },
+			drag: { ...drag, snapFeedback, axisLockFeedback, dropFrameId },
 		};
 	}
 
@@ -284,6 +336,7 @@ function handleObjectDrag(
 						...drag,
 						snapFeedback,
 						axisLockFeedback,
+						dropFrameId,
 						movePreview: {
 							delta: adjustedDelta,
 							translatedIds,
@@ -370,6 +423,12 @@ function handleObjectDragStart(
 	// (refresh the snapshot if the selection changed from what it was when handleGesture was built)
 	const startSnapshot = canvasState.drag?.startSnapshot;
 
+	const { enteredCanvas } = canvasState;
+	const dropFrames =
+		enteredCanvas === null
+			? undefined
+			: collectDropFrames(enteredCanvas, event.start);
+
 	// Update the selection state and enable edge scrolling
 	const nextState = claimDrag(
 		{
@@ -381,7 +440,7 @@ function handleObjectDragStart(
 			objectMenuOpenId: null,
 			...closeStencilPopups(),
 		},
-		{ kind: "move" },
+		{ kind: "move", dropFrames },
 		{
 			edgeScroll: true,
 			startSnapshot: startSnapshot && {
@@ -420,6 +479,17 @@ function handleObjectDragEnd(
 	registries: ICanvasRegistries,
 ): CanvasControllerState {
 	const draggedState = handleObjectDrag(canvasState, event, registries);
+
+	// The frame above has judged the target from this event's own point.
+	const { drag } = draggedState;
+	if (drag?.kind === "move" && drag.dropFrameId !== undefined) {
+		return dropSelectionIntoFrame(
+			draggedState,
+			event,
+			drag.dropFrameId,
+			registries,
+		);
+	}
 
 	// Taking back copies that never moved writes nothing to commit.
 	const discardedState = discardUnmovedAltDragCopies(draggedState);

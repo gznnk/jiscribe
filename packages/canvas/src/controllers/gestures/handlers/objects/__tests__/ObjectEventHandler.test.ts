@@ -133,6 +133,7 @@ const makeEditState = (
 		selection: selectionOf([editingId], textSlotPartSelection("body")),
 		multiSelectGroup: null,
 		mode: { kind: "textEdit", draft: { text: pendingText } },
+		enteredCanvas: null,
 		commitVersion: 5,
 		drag: null,
 		contextMenuPosition: { x: 1, y: 1 },

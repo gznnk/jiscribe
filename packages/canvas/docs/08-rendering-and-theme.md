@@ -94,6 +94,9 @@ objects being edited with their control layers, as outside.
   out of view.
 - **The region** (`EnteredCanvasRegion`) is the frame's rect at full strength: the nested document's `background`,
   when it has one, and the outline the frame has from outside. The nested objects are drawn over it unclipped.
+- **A frame that a drag would drop into** is outlined by `DropFrameOutline` (`controllers/ui/feedback/`), one of the
+  control layers: on top of the objects being edited, in the accent color, as wide on screen at any zoom
+  ([Gesture System](./04-gesture-system.md)).
 - **The page keeps the outer document's look**: the SVG's background is the outer `background`, the grid line color is
   derived from it, and the grid is ruled in the outer document's space (`CanvasView`'s `gridSpace`), so its lines
   stay where they were.

@@ -4,6 +4,7 @@ import { readDrawPath } from "../../../utils/uiState/readDrawPath";
 import { AxisLockGuide } from "../../feedback/AxisLockGuide";
 import { DragGhost } from "../../feedback/DragGhost";
 import { DrawingPreviewOverlay } from "../../feedback/DrawingPreviewOverlay";
+import { DropFrameOutline } from "../../feedback/DropFrameOutline";
 import { MarqueeRect } from "../../feedback/MarqueeRect";
 import { PendingConnectorOverlay } from "../../feedback/PendingConnectorOverlay";
 import { SelectionOverlay } from "../../feedback/SelectionOverlay";
@@ -46,6 +47,10 @@ export const CanvasControlLayers = ({
 	const selectionDragKind = readSelectionDragKind(drag);
 	const connectorDraft = drag?.kind === "connector" ? drag.draft : null;
 	const isVertexDragging = drag?.kind === "vertex";
+	const dropFrame =
+		drag?.kind === "move"
+			? drag.dropFrames?.find(({ frameId }) => frameId === drag.dropFrameId)
+			: undefined;
 	const drawPath = readDrawPath(canvasState);
 	const pathPreview = drawPath === null ? null : canvasState.pathPreview;
 	const selectionControlsProps = {
@@ -127,6 +132,7 @@ export const CanvasControlLayers = ({
 				rect={drag?.kind === "marquee" ? drag.rect : null}
 				zoom={zoom}
 			/>
+			<DropFrameOutline bounds={dropFrame?.bounds ?? null} zoom={zoom} />
 			{/* A drag's guides, or with none, the rubber band's: the drag that
 			    places a path's vertex is inert and writes none of its own */}
 			<SnapGuides

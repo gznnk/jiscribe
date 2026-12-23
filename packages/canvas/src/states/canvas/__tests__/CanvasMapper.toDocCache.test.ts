@@ -220,6 +220,26 @@ describe("canvasToDoc: nodes kept from the previous conversion", () => {
 		});
 	});
 
+	it("keeps the nodes of two nested documents converted in turn, and of no third", () => {
+		const mapper = createMapper();
+		const states = ["a", "b", "c"].map((id) =>
+			canvasToState(doc([rect(id)]), mapper, contentResizer),
+		);
+		const convert = (state: CanvasState) =>
+			canvasToDoc(state, mapper, "nested").root[0];
+		const [stateA, stateB, stateC] = states;
+
+		const nodeA = convert(stateA);
+		const nodeB = convert(stateB);
+		expect(convert(stateA)).toBe(nodeA);
+		expect(convert(stateB)).toBe(nodeB);
+
+		convert(stateC);
+		expect(convert(stateB)).toBe(nodeB);
+		// Two others were converted since a was
+		expect(convert(stateA)).not.toBe(nodeA);
+	});
+
 	it("keeps no node across two mapper registries", () => {
 		const firstMapper = createMapper();
 		const secondMapper = createMapper();

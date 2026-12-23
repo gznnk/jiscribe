@@ -10,8 +10,8 @@
 //   merged onto that)
 // - a newer file for the document drawn does not replace edits it does not hold
 //   yet: they are merged onto it, object by object (./mergeCanvasDocs), and the
-//   result is drawn and written. Where both changed the same object the file wins,
-//   and a notice names what of the person's was dropped
+//   result is drawn and written. A notice names what of the person's was dropped
+//   in favor of what the file changed
 // - while the person has something in hand — a drag, a resize, text being typed —
 //   a newer file is held back rather than drawn, since drawing it would cut that
 //   off; it is taken in, merged with what the person committed, once they let go
@@ -240,9 +240,9 @@ export type DocSyncOptions = {
 	 */
 	readWorkInHand: () => WorkInHand | null;
 	/**
-	 * Passes on to the host what of the person's edits a merge dropped, the file
-	 * winning where both changed the same things, so the AI can read it with
-	 * get_changes. Called once per such merge, beside the notice
+	 * Passes on to the host what of the person's edits a merge dropped in favor of
+	 * what the file changed, so the AI can read it with get_changes. Called once per
+	 * such merge, beside the notice
 	 *
 	 * @param identity The document merged onto, the one whose relPath and host
 	 *   token name where it happened

@@ -13,11 +13,12 @@ import { dropEmptyOrSingleGroups } from "../utils/dropEmptyOrSingleGroups";
  * records the transition, after the settling (recordHistoryIfNeeded).
  *
  * Nor on a transition that leaves a drag's document the record it opened on
- * (`CanvasDrag.objectsBeforeDrag` itself): the drag has changed nothing, so a
- * group holding one member there was holding it before the drag, and dissolving
- * it would change the document with no commit. The release of an Alt drag that
- * took its copies back is one (discardUnmovedAltDragCopies). Read from the
- * transition's own result, not from what an earlier step of the kind left.
+ * (`CanvasDrag.objectsBeforeDrag` itself): a group holding one member there was
+ * holding it before the drag, which changed nothing in this document. Two
+ * releases of an Alt drag are such: the one that took its copies back
+ * (discardUnmovedAltDragCopies), and the one that dropped them into another
+ * canvas object (dropSelectionIntoFrame). Read from the transition's own result,
+ * not from what an earlier step of the kind left.
  */
 export const groupStructureSettleStep: SettleStep = {
 	kind: "structure",

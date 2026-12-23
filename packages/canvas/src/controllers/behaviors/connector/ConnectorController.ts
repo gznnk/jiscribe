@@ -7,9 +7,10 @@ import type {
 
 /**
  * No-op: the paths that move a selection refuse one that is a lone connector
- * (moveCommands, ObjectEventHandler), and cloneObjects applies offsets to
- * rootIds only, so this function is never reached in practice. Connector
- * geometry follows its endpoints, which are resolved dynamically at render time.
+ * (moveCommands, ObjectEventHandler), and a copy or a drop into another document
+ * moves the points a connector holds itself (translateTopLevelObjects), so this
+ * function is never reached in practice. Connector geometry follows its
+ * endpoints, which are resolved dynamically at render time.
  */
 export const moveByDelta: MoveByDeltaFunction<ConnectorState> = (
 	state,

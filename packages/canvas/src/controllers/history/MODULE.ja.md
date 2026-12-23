@@ -13,7 +13,7 @@ undo の履歴は、キャンバスが行き来できる、コミット済みの
 ## ファイルの置き場所
 
 `controllers/history/` の下（このフォルダ）。誰が頼むかによらず、エントリを作る・読む・
-キャンバスを別のエントリへ移すもの:
+キャンバスを別のエントリへ移すものと、その中の入れ子の文書を状態と相互に変換するもの:
 
 - `resolveDocSnapshot.ts` — コミット済みの状態から作るエントリ
   （`createDocSnapshotFromState`）、Doc として読んだエントリ（`resolveDocSnapshot`）、
@@ -22,6 +22,9 @@ undo の履歴は、キャンバスが行き来できる、コミット済みの
   図形の中から見た文書として、また保存のためにファイル全体として読む
 - `nestedDocStateMemo.ts` — 入れ子の文書ごとの状態。その読み出しが同じオブジェクトを返す
   ためのもの
+- `measureNestedCanvas.ts` — canvas 図形の文書の状態と、その枠が文書を描く縮尺と位置（fit）
+- `replaceNestedDocument.ts` — canvas 図形 1 つの文書を差し替えた外側の文書。差し替えた文書の
+  状態には、渡したものをそのまま使う
 - `restoreHistorySnapshot.ts` — undo・redo・revert が共通で行う 1 つの遷移と、その
   2 つのガード（`canOfferHistoryNavigation`・`canNavigateHistory`）
 - `calcViewportToRevealHistoryChange.ts` — その遷移で変わったものを見せるために

@@ -196,14 +196,16 @@ export type MeasuredDocSource = {
 /**
  * The canvas object being edited from inside: while it is set, the CanvasState
  * fields of the controller state are its nested document's, and everything that
- * edits `objects` works on that document unchanged. Nothing edits `outer` from
- * inside; only an external sync or a history restore replaces it.
+ * edits `objects` works on that document unchanged. The one edit from inside that
+ * reaches `outer` is a drop into another canvas object (dropSelectionIntoFrame),
+ * committed together with the nested document it took the shapes from; besides
+ * it, only an external sync or a history restore replaces `outer`.
  */
 export type EnteredCanvas = {
 	/** Id of the canvas object, an object of `outer` and never of `objects`. */
 	readonly frameId: string;
 	/**
-	 * The outer document as committed on entering (or as last synced or
+	 * The outer document as committed when the person came in (or as last synced or
 	 * restored). Its frame object carries the nested document of that moment, not
 	 * the edits made inside since: the whole file is the present history entry
 	 * (resolveDocSnapshot).
@@ -212,13 +214,14 @@ export type EnteredCanvas = {
 	/** `readTextMeasurementGeneration()` when the boxes of `outer` were measured. */
 	readonly outerTextMeasurementGeneration: number;
 	/**
-	 * How the frame drew its document on entering; `scale` is above 0. Kept
-	 * whatever is edited inside, and taken again only when the frame's rect
-	 * changes in `outer` (replaceEnteredCanvasOuter).
+	 * How the frame drew its document when the person came in, which following a
+	 * drop into it is before the drop; `scale` is above 0. Kept whatever is edited
+	 * inside, and taken again only when the frame's rect changes in `outer`
+	 * (replaceEnteredCanvasOuter).
 	 */
 	readonly fit: NestedCanvasFit;
 	/**
-	 * The box the frame showed on entering, in the nested document's space
+	 * The box the frame showed at that moment, in the nested document's space
 	 * (calcPaddedContentBox): what `fit` was taken from, together with the
 	 * frame's rect. Null for a document with nothing to measure.
 	 */
@@ -232,16 +235,40 @@ export type CanvasScopeChange =
 			/** Id of the canvas object to enter; one that cannot be entered leaves the person where they are (enterCanvas) */
 			frameId: string;
 	  }
-	| { kind: "leave" };
+	| { kind: "leave" }
+	| {
+			/** From inside one canvas object into another (switchCanvas) */
+			kind: "switch";
+			/** Id of the canvas object to go into, an object of the outer document committed by the transition that asks */
+			frameId: string;
+			/** How its document is drawn from then on (`EnteredCanvas.fit`): as it was before that transition, so nothing moves on screen */
+			fit: NestedCanvasFit;
+			/** What `fit` was taken from (`EnteredCanvas.contentBox`) */
+			contentBox: Rect | null;
+			/** What is selected there, in this order: no connector beside anything else, no descendant of another */
+			selectedIds: readonly string[];
+	  };
+
+/**
+ * A canvas object a drag inside another one may drop into (collectDropFrames).
+ */
+export type DropFrame = {
+	/** Id of the canvas object, an object of `EnteredCanvas.outer`. */
+	readonly frameId: string;
+	/** Its rect, in the space of the document being edited. */
+	readonly bounds: BoundingBox;
+};
 
 /** Where a history entry was committed when that was inside a canvas object. */
 export type DocSnapshotScope = {
 	/** Id of the canvas object the entry was committed in, an object of `outerSource`. */
 	readonly frameId: string;
 	/**
-	 * The outer document of that moment, shared by reference with every entry of
-	 * the same stay. Its frame object lacks the entry's own nested document, so
-	 * the outer document the entry stands for is read with projectSnapshotOutside.
+	 * The outer document of that moment, shared by reference with the entries of
+	 * the same stay; the entry of a drop into another canvas object, which ends
+	 * the stay, holds one of its own, with what was dropped in it. Its frame object
+	 * lacks the entry's own nested document, so the outer document the entry stands
+	 * for is read with projectSnapshotOutside.
 	 */
 	readonly outerSource: DocSnapshotSource;
 	/** `readTextMeasurementGeneration()` when the boxes of `outerSource` were measured. */
@@ -429,7 +456,9 @@ export type CanvasDragDetail =
 			 * copied the selection (duplicateSelectionOnAltDrag), held by
 			 * reference. A release that has not moved the copies puts these
 			 * back, with the objects of `objectsBeforeDrag`, and commits nothing
-			 * (discardUnmovedAltDragCopies). Absent on a move drag that copied
+			 * (discardUnmovedAltDragCopies); one over another canvas object puts
+			 * back the root order and those objects, and commits the copies into
+			 * that one (dropSelectionIntoFrame). Absent on a move drag that copied
 			 * nothing. Written and read by the drag handler alone, not for a host
 			 * to read.
 			 */
@@ -437,6 +466,18 @@ export type CanvasDragDetail =
 				CanvasControllerState,
 				"rootIds" | "selection" | "multiSelectGroup"
 			>;
+			/**
+			 * The canvas objects around the one being edited that this drag may drop
+			 * into, topmost first, collected once at dragStart (collectDropFrames).
+			 * Absent outside a canvas object.
+			 */
+			dropFrames?: readonly DropFrame[];
+			/**
+			 * The one of `dropFrames` the pointer is over now, for the outline that
+			 * marks it (DropFrameOutline); the release judges it again from its own
+			 * point. Absent while the drag would drop into none.
+			 */
+			dropFrameId?: string;
 	  }
 	| {
 			kind: "transform";

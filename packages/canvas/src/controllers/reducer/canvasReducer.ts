@@ -79,10 +79,11 @@ import { resetUiState } from "../utils/uiState/resetUiState";
  * move preview, the camera and the history. A case that adopts a document, or
  * changes neither, returns its result unsettled.
  *
- * Entering and leaving a canvas object swap the document being edited, which no
- * case does itself: whoever wants it sets `pendingScopeChange`, and the last
- * step of every pass carries it out (applyPendingScopeChange), after the
- * settling and the recording and settled by neither.
+ * Entering and leaving a canvas object, and going from one into another, swap the
+ * document being edited, which no case does itself: whoever wants it sets
+ * `pendingScopeChange`, and the last step of every pass carries it out
+ * (applyPendingScopeChange), after the settling and the recording and settled by
+ * neither.
  *
  * @param registries - The canvas's registry bundle
  */

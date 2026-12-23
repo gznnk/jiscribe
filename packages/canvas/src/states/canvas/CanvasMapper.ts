@@ -383,22 +383,33 @@ type ConvertedNode = {
  */
 export type ConvertedDocumentKind = "file" | "nested";
 
-type NodesByMapper = WeakMap<
-	ObjectMapperRegistry,
-	Map<ObjectState, ConvertedNode>
->;
+/** The nodes one {@link canvasToDoc} call built or reused, by the state each was built from. */
+type ConvertedNodes = Map<ObjectState, ConvertedNode>;
 
 /**
- * The nodes of the last {@link canvasToDoc} call per kind of document and
- * mapper registry, by the state each was built from. Only that one conversion
- * is kept, so a history entry's states pin no node once the next conversion of
- * its kind ran; the slot itself holds those states and nodes for as long as the
- * registry lives. A kept node is fresh while a state is never written once
- * handed out (canvasToStateReusing, CanvasTypes' DocSnapshot), `toDoc` follows
- * StateToDocMapper's contract, and a registry's mappers stay as
+ * How many of the last conversions of each kind are kept. Two of nested
+ * documents, since a drag from one canvas object into another converts both and
+ * goes on in the second.
+ */
+const KEPT_CONVERSION_COUNTS: Record<ConvertedDocumentKind, number> = {
+	file: 1,
+	nested: 2,
+};
+
+/**
+ * The nodes of the last {@link canvasToDoc} calls per kind of document and
+ * mapper registry, the latest call first. Only so many conversions are kept
+ * ({@link KEPT_CONVERSION_COUNTS}), so a history entry's states pin no node once
+ * that many more of its kind ran; the slot itself holds those states and nodes
+ * for as long as the registry lives. A kept node is fresh while a state is never
+ * written once handed out (canvasToStateReusing, CanvasTypes' DocSnapshot),
+ * `toDoc` follows StateToDocMapper's contract, and a registry's mappers stay as
  * `createCanvasRegistries` registered them.
  */
-const previousNodesByKind: Record<ConvertedDocumentKind, NodesByMapper> = {
+const previousNodesByKind: Record<
+	ConvertedDocumentKind,
+	WeakMap<ObjectMapperRegistry, readonly ConvertedNodes[]>
+> = {
 	file: new WeakMap(),
 	nested: new WeakMap(),
 };
@@ -411,15 +422,15 @@ const previousNodesByKind: Record<ConvertedDocumentKind, NodesByMapper> = {
  * source) can be converted. The opaque objects go back where they sat
  * ({@link restoreOpaqueObjects}).
  *
- * An object node is the one the previous call with the same mapper and `kind`
- * built from the same state, and for a parent around the same child nodes in
- * order; so the documents of two successive states share every node their
- * change left alone, and no node may be written to.
+ * An object node is the one a kept call with the same mapper and `kind`
+ * ({@link previousNodesByKind}) built from the same state, and for a parent
+ * around the same child nodes in order; so the documents of two successive
+ * states share every node their change left alone, and no node may be written to.
  *
  * @param state - Any state carrying the fields above
  * @param mapper - The per-canvas object mapper registry
- * @param kind - Which document of the file `state` is; decides only whose
- *   previous conversion the nodes are reused from, never what is written
+ * @param kind - Which document of the file `state` is; decides only which kept
+ *   conversions the nodes are reused from, never what is written
  */
 export const canvasToDoc = (
 	state: Pick<
@@ -430,9 +441,19 @@ export const canvasToDoc = (
 	kind: ConvertedDocumentKind,
 ): CanvasDoc => {
 	const previousNodesByMapper = previousNodesByKind[kind];
-	const previousNodes =
-		previousNodesByMapper.get(mapper) ?? new Map<ObjectState, ConvertedNode>();
-	const convertedNodes = new Map<ObjectState, ConvertedNode>();
+	const previousConversions = previousNodesByMapper.get(mapper) ?? [];
+	const findPreviousNode = (
+		objState: ObjectState,
+	): ConvertedNode | undefined => {
+		for (const previousNodes of previousConversions) {
+			const previousNode = previousNodes.get(objState);
+			if (previousNode !== undefined) {
+				return previousNode;
+			}
+		}
+		return undefined;
+	};
+	const convertedNodes: ConvertedNodes = new Map();
 
 	// Helper to reconstruct an object tree from an ID.
 	// The flat state is always internally consistent (index matches objects,
@@ -442,7 +463,7 @@ export const canvasToDoc = (
 		const objState = state.objects[id];
 
 		if (!isParentState(objState)) {
-			const objDoc = previousNodes.get(objState)?.doc ?? mapper.toDoc(objState);
+			const objDoc = findPreviousNode(objState)?.doc ?? mapper.toDoc(objState);
 			convertedNodes.set(objState, { doc: objDoc, children: undefined });
 			return objDoc;
 		}
@@ -452,7 +473,7 @@ export const canvasToDoc = (
 		const children = objState.childIds.map((childId) =>
 			reconstructObject(childId),
 		);
-		const previousNode = previousNodes.get(objState);
+		const previousNode = findPreviousNode(objState);
 		if (
 			previousNode?.children !== undefined &&
 			previousNode.children.length === children.length &&
@@ -476,7 +497,13 @@ export const canvasToDoc = (
 
 	// Never kept: restoreOpaqueObjects splices it in place.
 	const rootDocs = state.rootIds.map((id) => reconstructObject(id));
-	previousNodesByMapper.set(mapper, convertedNodes);
+	previousNodesByMapper.set(
+		mapper,
+		[convertedNodes, ...previousConversions].slice(
+			0,
+			KEPT_CONVERSION_COUNTS[kind],
+		),
+	);
 
 	return {
 		version: 1,

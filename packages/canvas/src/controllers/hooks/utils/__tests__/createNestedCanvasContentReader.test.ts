@@ -1,9 +1,27 @@
 import type { CanvasDoc } from "@jiscribe/doc";
-import { advanceTextMeasurementGeneration } from "@jiscribe/doc";
-import { describe, expect, it } from "vitest";
+import {
+	advanceTextMeasurementGeneration,
+	readTextMeasurementGeneration,
+} from "@jiscribe/doc";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { readNestedDocState } from "../../../history/nestedDocStateMemo";
 import { createCanvasRegistries } from "../../../registries/createCanvasRegistries";
+import type * as CalcPaddedContentBoxModule from "../../../utils/enteredCanvas/calcPaddedContentBox";
+import { calcPaddedContentBox } from "../../../utils/enteredCanvas/calcPaddedContentBox";
 import { createNestedCanvasContentReader } from "../createNestedCanvasContentReader";
+
+vi.mock(
+	"../../../utils/enteredCanvas/calcPaddedContentBox",
+	async (importOriginal) => {
+		const original = await importOriginal<typeof CalcPaddedContentBoxModule>();
+		return { calcPaddedContentBox: vi.fn(original.calcPaddedContentBox) };
+	},
+);
+
+beforeEach(() => {
+	vi.mocked(calcPaddedContentBox).mockClear();
+});
 
 const rectDoc = (id: string, x: number, y: number) => ({
 	id,
@@ -61,6 +79,33 @@ describe("createNestedCanvasContentReader", () => {
 		const read = createNestedCanvasContentReader(createCanvasRegistries());
 
 		expect(read(nestedDoc({ root: [] })).paddedContentBox).toBeNull();
+	});
+
+	it("holds no state for the document, so entering after the fonts landed maps it anew", () => {
+		const registries = createCanvasRegistries();
+		const doc = nestedDoc();
+		createNestedCanvasContentReader(registries)(doc);
+
+		advanceTextMeasurementGeneration();
+
+		expect(readNestedDocState(doc, registries).textMeasurementGeneration).toBe(
+			readTextMeasurementGeneration(),
+		);
+	});
+
+	it.each([
+		["a document with content", nestedDoc()],
+		["a document with nothing to measure", nestedDoc({ root: [] })],
+	])("measures the box of %s once, when it is first read", (_name, doc) => {
+		const read = createNestedCanvasContentReader(createCanvasRegistries());
+
+		const content = read(doc);
+		expect(content.objects).toBeDefined();
+		expect(calcPaddedContentBox).not.toHaveBeenCalled();
+
+		expect(content.paddedContentBox).toBe(content.paddedContentBox);
+		expect(read(doc).paddedContentBox).toBe(content.paddedContentBox);
+		expect(calcPaddedContentBox).toHaveBeenCalledTimes(1);
 	});
 
 	it("answers the same object for the same document while the measurement stands", () => {

@@ -1,5 +1,6 @@
 import { enterCanvas } from "./enterCanvas";
 import { leaveCanvas } from "./leaveCanvas";
+import { switchCanvas } from "./switchCanvas";
 import type { CanvasControllerState } from "../../CanvasTypes";
 import type { CanvasRegistries } from "../../registries/CanvasRegistries";
 
@@ -30,5 +31,7 @@ export const applyPendingScopeChange = (
 			return enterCanvas(clearedState, pendingScopeChange.frameId, registries);
 		case "leave":
 			return leaveCanvas(clearedState, registries);
+		case "switch":
+			return switchCanvas(clearedState, pendingScopeChange, registries);
 	}
 };

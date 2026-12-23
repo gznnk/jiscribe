@@ -124,6 +124,52 @@ describe("CanvasControlLayers guides while a path is open", () => {
 	});
 });
 
+describe("CanvasControlLayers outline of the canvas object a drag would drop into", () => {
+	const dropFrames = [
+		{ frameId: "front", bounds: { left: 10, top: 0, right: 60, bottom: 50 } },
+		{ frameId: "back", bounds: { left: 80, top: 0, right: 90, bottom: 50 } },
+	];
+
+	/** The x of every outline drawn during a move drag that is over `dropFrameId`. */
+	const renderOutlineXs = (dropFrameId: string | undefined) => {
+		const canvasState: CanvasControllerState = {
+			...createInitialControllerState(emptyDoc, registries),
+			drag: {
+				kind: "move",
+				dropFrames,
+				dropFrameId,
+				snapFeedback: null,
+				axisLockFeedback: null,
+			} as unknown as CanvasDrag,
+		};
+		container = document.createElement("div");
+		document.body.appendChild(container);
+		root = createRoot(container);
+		const mounted = root;
+		act(() =>
+			mounted.render(
+				<svg>
+					<CanvasControlLayers
+						canvasState={canvasState}
+						draftObjects={canvasState.objects}
+					/>
+				</svg>,
+			),
+		);
+		return [...container.querySelectorAll('[data-testid="drop-frame"]')].map(
+			(outline) => outline.getAttribute("x"),
+		);
+	};
+
+	it("is drawn around that one alone", () => {
+		expect(renderOutlineXs("back")).toEqual(["80"]);
+	});
+
+	it("is not drawn while the drag is over none", () => {
+		expect(renderOutlineXs(undefined)).toEqual([]);
+	});
+});
+
 describe("CanvasControlLayers rotation knob", () => {
 	/** A rect, which its type lets turn, selected alone. */
 	const selectedRect = {

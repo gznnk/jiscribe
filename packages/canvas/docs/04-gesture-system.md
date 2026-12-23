@@ -276,6 +276,34 @@ dissolved.
 Only the release counts: a drag that went far and came back copies nothing, one released a pixel off copies. A connector's own drags, a
 connector label's and those of the controls (resize, rotate, vertex) never copy.
 
+### Dragging a selection into another `canvas` object
+
+Inside a `canvas` object, a move drag released over another one of the outer document moves the selection into
+that one's document (`dropSelectionIntoFrame`, called by `ObjectEventHandler` at `dragEnd`). Released anywhere
+else, it is a move like any other, wherever that is.
+
+- **What it can go into** is collected once at `dragStart` (`collectDropFrames`, kept on the move drag as
+  `dropFrames`): every `canvas` object of the outer document, one in a group included, except the one being
+  edited, one with a side of 0, and one the drag was pressed over, so that nudging a shape that reaches out over
+  a frame does not hand it over.
+- **What it is over** is judged by the pointer alone, on every frame and again by the release from its own point
+  (`findDropFrameId`): the topmost of them that holds it. The region of the one being edited lies over them all, and
+  what else of the outer document lies over a frame hides nothing. There is none while the selection holds no shape,
+  or, after an Alt drag, names something that was there before the copy: a host can replace the selection during a
+  drag.
+- **While it is over one** (`dropFrameId`), the shapes follow the pointer without snapping or the axis lock, which
+  are about the shapes of the document being left, and `DropFrameOutline` marks the frame.
+- **What moves** is what Copy takes (`collectSelectionSubset`): the connectors whose attached ends are all on the
+  selection go along, and one to a shape that stays behind keeps a free end where it was drawn before the drag.
+  The objects keep their ids, their size and their font size, and go in front of everything there with the point
+  that was grabbed under the pointer; each frame draws at its own scale, so their size on screen may change.
+- **Of an Alt drag** the copies go, and the document they were made in is put back by reference, as when they are
+  taken back.
+
+The person then follows the shapes into the other `canvas` object, where they are selected. How that is
+requested, and what the edit leaves in the history, is in "Editing Inside a Canvas Object" of
+[State Update Flow](./06-state-update-flow.md).
+
 ### Editing a polygon's or polyline's vertices and curve handles
 
 The vertex controls of a single selected polygon, polyline or connector are handled by three

@@ -71,8 +71,9 @@ reverting the history are settled, unless they put the person outside the canvas
 were in, but the group's `structure` step does nothing there: the
 transition adopts a history entry whole, and a group of one member in it is part of the
 document recorded. Nor does it on a transition that leaves a drag's objects the ones it
-opened on (`drag.objectsBeforeDrag`), as the release of an Alt drag that takes its copies back does (see "Alt-dragging a
-selection copies it" in [Gesture System](./04-gesture-system.md)). How the step tells them apart
+opened on (`drag.objectsBeforeDrag`), as the release of an Alt drag does when it takes its copies
+back or drops them into another canvas object (see "Alt-dragging a selection copies it" in
+[Gesture System](./04-gesture-system.md)). How the step tells them apart
 is in `groupStructureSettleStep`.
 
 ## Editing Inside a Canvas Object
@@ -87,11 +88,12 @@ settling step works on the nested document without knowing.
 objects, so comparing one with the other, as the settling does, would read everything as
 changed. Whoever wants the swap sets `state.pendingScopeChange` — the `ENTER_CANVAS` /
 `LEAVE_CANVAS` actions, or a command or gesture handler (`requestLeaveCanvas`, which first
-closes a drag, an open text edit or a path in progress). The transition is settled and
+closes a drag, an open text edit or a path in progress; `dropSelectionIntoFrame`). The transition is settled and
 recorded as usual, against the document it ran on; then `applyPendingScopeChange` carries
 the request out and clears it, and nothing settles the result. A person asks by a
 double-click ([Gesture System](./04-gesture-system.md)), by Enter or Escape, or with the
-toolbar's back button ([Command System](./05-command-system.md)).
+toolbar's back button ([Command System](./05-command-system.md)); dragging shapes into another
+canvas object takes the person along.
 
 - **Entering** (`enterCanvas`) takes the outer document from the present history entry, so
   a preview nobody committed is dropped. It is refused, leaving the state as it was, when
@@ -99,10 +101,19 @@ toolbar's back button ([Command System](./05-command-system.md)).
 - **Leaving** (`leaveCanvas`) writes back the nested document of the present entry, not the
   live objects, for the same reason, and selects the frame. Entering preview, the host's
   `viewOnly` included, leaves this way.
-- **Neither is an edit**: no history entry, no `commitVersion`, no save request. Both end a
-  run of coalesced edits.
+- **Going from one canvas object into another** (`switchCanvas`) is what follows a drop
+  ([Gesture System](./04-gesture-system.md), "Dragging a selection into another `canvas` object"),
+  without a pass through the outer document. The request carries the fit the other one was
+  drawn at before the drop, and what is selected there. So it and the outer document stay
+  where they are on screen, except that a zoom beyond the range inside it is brought to its
+  nearer end about the centre of the view. The one left behind is drawn as any frame seen
+  from outside.
+- **None of them is an edit**: no history entry, no `commitVersion`, no save request. Each ends a
+  run of coalesced edits. **The drop is one**, committed in the canvas object the shapes came
+  from before the swap: the edit from inside that also writes `enteredCanvas.outer`, whose other
+  canvas object then holds the shapes.
 - **Entering moves nothing on screen.** The view is mapped through the fit the frame is drawn at
-  (`mapViewportIntoFrame`), captured on entering and kept whatever is edited inside. It is
+  (`mapViewportIntoFrame`), captured when the person comes in and kept whatever is edited inside. It is
   taken again only when the frame's rect changes in the outer document under the person
   (`replaceEnteredCanvasOuter`). What is drawn around the frame is in
   [Rendering and Theme](./08-rendering-and-theme.md).
@@ -132,7 +143,8 @@ file's.
 - **`onCommit` hands over the whole file**, whichever document the edit was made in.
 - **`onSelectionChange`** reports `[]` on entering when something was selected, the nested
   document's ids inside, and the frame on leaving (nothing where the person did not choose to
-  leave: preview, `viewOnly`, an undo or an external write that dropped the object).
+  leave: preview, `viewOnly`, an undo or an external write that dropped the object). Shapes
+  dragged into another canvas object stay selected under the same ids, so a drop reports nothing.
 - **`onViewportChange` keeps silent** (`useNotifyViewportChange`). A host keeps the camera to
   restore the view of the file it opened, and the nested document's means nothing there.
   Leaving reports the outer camera once, if it is not the last one reported.
@@ -183,7 +195,9 @@ object maps by reference too, so boxes a re-measure renewed since do not read as
 
 - **Every entry stands for the whole file.** An entry committed inside a canvas object holds
   the nested document as `source`, and in `scope` which object that was and the outer
-  document around it, shared by every entry of the same stay. `source` alone is therefore not
+  document around it, shared by the entries of the same stay. The entry of a drop into another
+  canvas object, which ends the stay, holds an outer document of its own, with what was dropped in
+  it: undoing it takes the shapes out of the one and back into the other. `source` alone is therefore not
   "the document": `resolveDocSnapshot` answers the whole file, and `projectSnapshotToScope` the
   documents seen from outside or from inside a given canvas object. Undo, redo and revert
   restore the entry as seen from where the person is, so they never move the person in or out,
@@ -195,7 +209,7 @@ object maps by reference too, so boxes a re-measure renewed since do not read as
   read (the save, the external-sync comparison) and memoizes it on the entry. An entry leaving
   `present` is replaced by a copy without it (`dropDocCache`), never written to, so past and
   future hold state only. The one exception is an entry committed inside a canvas object and
-  read from outside since (leaving, a restore): the frame object standing for
+  read from outside since (leaving, going into another canvas object, a restore): the frame object standing for
   it is kept with it, nested document included, so that it reads as the same object every time.
   A save and an external sync leave nothing behind.
 - **An entry the host's doc created keeps that doc.** The initial entry and those

@@ -5,7 +5,7 @@ import {
 	resolveEndpointOwner,
 } from "../../../../rendering/objects/connector/geometry/endpoints";
 import type { ConnectorState } from "../../../../states/objects/connector/ConnectorState";
-import type { CanvasControllerState } from "../../../CanvasTypes";
+import type { DocSnapshotSource } from "../../../CanvasTypes";
 import type { ICanvasRegistries } from "../../../registries/ICanvasRegistries";
 import { getRootConnectorIds } from "../../../utils/tree/getRootConnectorIds";
 
@@ -17,27 +17,28 @@ import { getRootConnectorIds } from "../../../utils/tree/getRootConnectorIds";
  *
  * Since connectors are managed intermixed in rootIds, deleted connectors are also removed from rootIds.
  *
- * @param state - The canvas state before deletion (used to resolve endpoint coordinates)
+ * @param state - The objects and root order before deletion (used to resolve endpoint coordinates)
  * @param idsToDelete - The set of IDs of objects to delete
  * @param registries - Per-canvas registries, read for the outline / anchor-region
  *   geometry so the endpoint left behind sits where the line was drawn
  */
 export function cleanupConnectorsOnDelete(
-	state: CanvasControllerState,
-	idsToDelete: Set<string>,
+	state: Pick<DocSnapshotSource, "objects" | "rootIds">,
+	idsToDelete: ReadonlySet<string>,
 	registries: ICanvasRegistries,
-): CanvasControllerState {
-	const updatedObjects = { ...state.objects };
+): Pick<DocSnapshotSource, "objects" | "rootIds"> {
+	const { objects, rootIds } = state;
+	const updatedObjects = { ...objects };
 	const removedConnectorIds = new Set<string>();
 	let hasChanges = false;
 
-	for (const connectorId of getRootConnectorIds(state.objects, state.rootIds)) {
+	for (const connectorId of getRootConnectorIds(objects, rootIds)) {
 		// Skip connectors that are themselves already marked for deletion
 		if (idsToDelete.has(connectorId)) {
 			continue;
 		}
 
-		const connector = state.objects[connectorId] as ConnectorState | undefined;
+		const connector = objects[connectorId] as ConnectorState | undefined;
 		if (!connector) {
 			continue;
 		}
@@ -68,9 +69,9 @@ export function cleanupConnectorsOnDelete(
 		// One endpoint deleted → convert the deleted side to Free
 		// Use resolveConnectorPoints with the same registries the rendering uses, so the frozen
 		// coordinate is the one that was on screen (outline adjustment for center anchors included).
-		// Since it uses the pre-deletion state.objects, both endpoint objects still exist.
-		const sourceObj = resolveEndpointOwner(state.objects, connector.source);
-		const targetObj = resolveEndpointOwner(state.objects, connector.target);
+		// Since it uses the pre-deletion objects, both endpoint objects still exist.
+		const sourceObj = resolveEndpointOwner(objects, connector.source);
+		const targetObj = resolveEndpointOwner(objects, connector.target);
 		const resolved = resolveConnectorPoints(
 			connector,
 			sourceObj,
@@ -117,11 +118,10 @@ export function cleanupConnectorsOnDelete(
 	}
 
 	return {
-		...state,
 		objects: updatedObjects,
 		rootIds:
 			removedConnectorIds.size > 0
-				? state.rootIds.filter((id) => !removedConnectorIds.has(id))
-				: state.rootIds,
+				? rootIds.filter((id) => !removedConnectorIds.has(id))
+				: rootIds,
 	};
 }

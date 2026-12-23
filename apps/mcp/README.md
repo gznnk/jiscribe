@@ -176,8 +176,11 @@ overwrite each other unnoticed: a save behind the file is refused with 412.
 Edits the file does not hold yet are not drawn over by a newer file either:
 the window merges them onto it object by object and writes the result, and
 where both sides changed the same object the file wins and a notice names —
-by the text on it, or its type — what was not saved. A newer file that arrives mid-drag or while text is
-being typed waits until the person lets go. The window knows a document by
+by the text on it, or its type — what was not saved. A shape the person moved
+into a `canvas` object, out of one or between two is never lost or doubled by
+that: where the file winning one object would do so, it wins every object the
+moves join, connectors on them included. A newer file that arrives mid-drag or
+while text is being typed waits until the person lets go. The window knows a document by
 the host that sent it as well as by its path, so a file of the same name in
 another directory starts afresh — its undo history does not reach back into
 the previous file — while a reconnect to the same host keeps it. An edit is

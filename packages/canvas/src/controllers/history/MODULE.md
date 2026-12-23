@@ -14,7 +14,8 @@ source of truth, and this file does not restate them.
 ## Where the files are
 
 Under `controllers/history/` (this folder), what makes an entry, reads one and moves
-the canvas onto another, whoever asks:
+the canvas onto another, whoever asks, and what turns the documents nested in one into
+state and back:
 
 - `resolveDocSnapshot.ts` — an entry made from a committed state
   (`createDocSnapshotFromState`), the entry read as a Doc (`resolveDocSnapshot`),
@@ -23,6 +24,10 @@ the canvas onto another, whoever asks:
   from inside a canvas object, wherever it was committed; and as the whole file, for a save
 - `nestedDocStateMemo.ts` — the state each nested document stands for, so those reads
   hand back the same objects
+- `measureNestedCanvas.ts` — a canvas object's document as state, and the fit its frame
+  draws it at
+- `replaceNestedDocument.ts` — the outer document with another document in one of its canvas
+  objects, whose state is then the one given
 - `restoreHistorySnapshot.ts` — the one transition undo, redo and revert all make,
   and the two guards on it (`canOfferHistoryNavigation`, `canNavigateHistory`)
 - `calcViewportToRevealHistoryChange.ts` — how far the camera pans to show what that

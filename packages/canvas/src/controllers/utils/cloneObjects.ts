@@ -5,7 +5,7 @@ import {
 } from "@jiscribe/doc";
 import type { Point } from "@jiscribe/geometry";
 
-import { moveObjectTree } from "./move/moveObjectTree";
+import { translateTopLevelObjects } from "./move/translateTopLevelObjects";
 import { NESTED_DOC_TREE_DEFINITIONS } from "./tree/nestedDocTreeDefinitions";
 import type { ObjectState } from "../../states/objects/base/ObjectState";
 import {
@@ -33,26 +33,6 @@ const remapEndpointRef = (
 };
 
 /**
- * Translates a free endpoint's absolute point by the offset. Owned endpoints follow
- * their (already offset) owning shape, so they are returned unchanged.
- */
-const offsetFreeEndpoint = (ref: EndpointRef, offset: Point): EndpointRef => {
-	if (!isFreeEndpointRef(ref)) {
-		return ref;
-	}
-	return {
-		...ref,
-		anchor: {
-			...ref.anchor,
-			point: {
-				x: ref.anchor.point.x + offset.x,
-				y: ref.anchor.point.y + offset.y,
-			},
-		},
-	};
-};
-
-/**
  * Clones a set of top-level elements, assigns fresh IDs, and moves them by the given offset.
  *
  * - `topLevelIds` are the top-level elements (objects + connectors) ordered by z-order
@@ -76,7 +56,7 @@ const offsetFreeEndpoint = (ref: EndpointRef, offset: Point): EndpointRef => {
  * @returns `newTopLevelIds` lists the new IDs in the same order as `topLevelIds`, with promoted
  *   orphans appended at the end. The caller dispatches them to shapes/connectors by type.
  * @param objectBehavior - The canvas's object behavior registry (per-shape moveByDelta),
- *   threaded to moveObjectTree so this pure util reads no module-level singleton (#165).
+ *   threaded to translateTopLevelObjects so this pure util reads no module-level singleton (#165).
  */
 export function cloneObjects(
 	topLevelIds: string[],
@@ -158,42 +138,12 @@ export function cloneObjects(
 	}
 
 	// ── 3. Apply the offset (top-level elements) ─────────────────────────────
-	for (const srcId of topLevelIds) {
-		const clonedId = idRemap.get(srcId);
-		if (!clonedId) {
-			continue;
-		}
-		const clone = clonedObjects[clonedId];
-		if (!clone) {
-			continue;
-		}
-
-		// Connectors: owned endpoints follow their (already offset) shapes, but free
-		// endpoints and waypoints carry absolute coordinates, so translate those to
-		// keep the duplicated connector congruent with the original.
-		if (clone.type === "connector") {
-			const conn = clone as ConnectorState;
-			clonedObjects[clonedId] = {
-				...conn,
-				source: offsetFreeEndpoint(conn.source, offset),
-				target: offsetFreeEndpoint(conn.target, offset),
-				points: conn.points.map((point) => ({
-					x: point.x + offset.x,
-					y: point.y + offset.y,
-				})),
-			} as ConnectorState;
-			continue;
-		}
-
-		// Groups propagate the offset to their descendants; other shapes translate themselves.
-		moveObjectTree(
-			clonedId,
-			clonedObjects,
-			clonedObjects,
-			offset,
-			objectBehavior,
-		);
-	}
+	translateTopLevelObjects(
+		topLevelIds.flatMap((srcId) => idRemap.get(srcId) ?? []),
+		clonedObjects,
+		offset,
+		objectBehavior,
+	);
 
 	// ── 4. Build newTopLevelIds (preserve topLevelIds order, append promoted orphans at the end) ──
 	const newTopLevelIds: string[] = [];

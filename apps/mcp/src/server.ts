@@ -380,7 +380,7 @@ export function createJiscribeMcpServer(
 		registerName("get_changes"),
 		{
 			description: [
-				"Return what changed in a .jis file, one entry per write, oldest first: who wrote it (`viewer` for a person in the viewer, `tool` for another session's tools, `outside` for another editor or program), the objects added, removed and moved, and per changed key its value before and after. A person's edits the viewer dropped because the file changed them too come as `dropped`.",
+				"Return what changed in a .jis file, one entry per write, oldest first: who wrote it (`viewer` for a person in the viewer, `tool` for another session's tools, `outside` for another editor or program), the objects added, removed and moved, and per changed key its value before and after. A person's edits the viewer dropped in favor of what the file changed come as `dropped`.",
 				"Without `since` it returns what changed since this session last called it on the file, or on the first call since this session first touched the file; a session is this connection. Pass a `position` a reply gave as `since` to read from there again.",
 				"Works without a viewer open. Your own tool writes are not listed, only counted as `ownWrites`.",
 				"Changes are kept only while this server process runs; where they do not reach back, the reply says `unknown`, and you read the file again.",

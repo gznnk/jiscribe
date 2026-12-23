@@ -167,10 +167,11 @@ type CanvasProps = {
 	 * when nothing is selected). Shapes and the connector are mutually exclusive
 	 * and reported through the same list.
 	 *
-	 * Entering a `canvas` object clears the selection; the ids reported inside are
-	 * those of its own document; leaving selects the object, or nothing where the
-	 * user did not choose to leave (preview, `viewOnly`, an undo or an incoming doc
-	 * that dropped the object).
+	 * Entering a `canvas` object clears the selection, except that shapes dragged
+	 * from one into another stay selected and are not reported again; the ids
+	 * reported inside are those of its own document; leaving selects the object, or
+	 * nothing where the user did not choose to leave (preview, `viewOnly`, an undo
+	 * or an incoming doc that dropped the object).
 	 */
 	onSelectionChange?: (selectedIds: string[]) => void;
 	/**

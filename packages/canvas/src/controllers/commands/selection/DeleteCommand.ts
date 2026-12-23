@@ -1,9 +1,6 @@
-﻿import {
-	isParentState,
-	type ParentState,
-} from "../../../states/objects/base/ParentState";
+﻿import { isParentState } from "../../../states/objects/base/ParentState";
 import type { CanvasControllerState } from "../../CanvasTypes";
-import { cleanupConnectorsOnDelete } from "./utils/cleanupConnectorsOnDelete";
+import { removeObjectsFromDocument } from "./utils/removeObjectsFromDocument";
 import { commitPartDeletion } from "../../parts/utils/commitPartDeletion";
 import type { DeletableParts } from "../../parts/utils/readDeletableParts";
 import { readDeletableParts } from "../../parts/utils/readDeletableParts";
@@ -144,43 +141,9 @@ const deleteSelectedObjects = (
 		collectIds(id);
 	}
 
-	// Clean up connectors (run first so coordinates resolve against the pre-delete state)
-	const stateAfterConnectors = cleanupConnectorsOnDelete(
-		state,
-		idsToDelete,
-		registries,
-	);
-
-	const updatedObjects = { ...stateAfterConnectors.objects };
-
-	// Remove the target objects from objects
-	for (const id of idsToDelete) {
-		delete updatedObjects[id];
-	}
-
-	// For selected objects whose parent is not being deleted, remove them from the parent's childIds
-	for (const id of state.selection.objectIds) {
-		const obj = state.objects[id];
-		if (obj?.parentId != null && !idsToDelete.has(obj.parentId)) {
-			const parent = updatedObjects[obj.parentId];
-			if (isParentState(parent)) {
-				updatedObjects[obj.parentId] = {
-					...parent,
-					childIds: parent.childIds.filter((childId) => childId !== id),
-				} as ParentState;
-			}
-		}
-	}
-
-	// The groups the deletion emptied, left with one member or shrank are
-	// settled after the command (groupStructureSettleStep, groupFrameSettleStep).
 	return {
 		...state,
-		objects: updatedObjects,
-		// Connectors are also included in rootIds, so from the rootIds left after
-		// orphaned-connector cleanup, remove all deletion targets at once
-		// (the selected objects and their descendants).
-		rootIds: stateAfterConnectors.rootIds.filter((id) => !idsToDelete.has(id)),
+		...removeObjectsFromDocument(state, idsToDelete, registries),
 		selection: EMPTY_SELECTION,
 		objectMenuOpenId: null,
 		...closeStencilPopups(),

@@ -26,10 +26,12 @@ import type { CanvasEvent } from "../../registry/GestureHandlerTypes";
  * The copies are written into `startSnapshot.objects` and `objects` as one
  * Record, since every frame is rebuilt from the former and the release settles
  * group frames against it (groupFrameSettleStep). Nothing is committed here:
- * the dragEnd commits the copy and the move as one edit, or, when the copies
- * end where they started, takes them back (discardUnmovedAltDragCopies), for which
- * the root order and selection the copy replaced are kept on the drag
- * (`stateBeforeCopies`), beside the objects every drag keeps (`objectsBeforeDrag`).
+ * the dragEnd commits the copy and the move as one edit, or takes the copies out
+ * of this document again, when they end where they started
+ * (discardUnmovedAltDragCopies) or over another canvas object, which they then go
+ * into (dropSelectionIntoFrame). For that the root order and selection the copy
+ * replaced are kept on the drag (`stateBeforeCopies`), beside the objects every
+ * drag keeps (`objectsBeforeDrag`).
  *
  * Snap candidates are left as they were frozen: the originals stay in them, and
  * the copies, absent from them, are what the drag excludes. The copies' keyPoints

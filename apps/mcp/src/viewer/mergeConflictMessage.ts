@@ -120,8 +120,8 @@ const countNames = (names: readonly string[]): string[] => {
 };
 
 /**
- * The page's text for the person's changes a merge dropped, because the file had
- * changed the same things another way.
+ * The page's text for the person's changes a merge dropped in favor of what the
+ * file changed (see CanvasMergeConflict).
  *
  * @param conflicts What was dropped, as the merge names it; at least one. An
  *   object named by more than one conflict (changed and moved) is named once

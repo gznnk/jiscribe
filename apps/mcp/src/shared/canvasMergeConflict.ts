@@ -9,7 +9,13 @@
  * - `object`: an object both sides changed differently (`changed-on-both`, which
  *   includes both adding one under the same id), one the person deleted while the
  *   file changed it (`deleted-here`; the file's is kept), or one the person changed
- *   while the file deleted it (`deleted-there`; it stays deleted)
+ *   while the file deleted it (`deleted-there`; it stays deleted).
+ *   An object the file left alone is named by these too, when the merge took it to
+ *   the file's version along with one the file did change, so as not to lose or
+ *   double a shape moved into a canvas object, out of one or between two, nor
+ *   leave a connector on an object that is gone: `deleted-here` where the person
+ *   deleted it or moved it away (it is back), `changed-on-both` otherwise, one only
+ *   the person has (it goes) included
  * - `placement`: an object both sides moved, into different containers
  * - `order`: a container whose members both sides reordered differently; `id` is
  *   the container's id, null for the top level

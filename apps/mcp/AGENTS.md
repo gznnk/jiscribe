@@ -142,7 +142,20 @@ they hold.
   else has changed anything inside the same canvas object since. In a merge,
   a person's edit inside a canvas object and a different one the file brought
   inside the same canvas object are a conflict on it: the file's wins and the
-  person's is dropped.
+  person's is dropped. A shape the person moved into a canvas object, out of
+  one or between two is a change to two objects of the merge, so the two are
+  tied together, and so on through every further such move
+  (`listCrossDocumentMoves`; an object of the file's own document is tied as
+  itself). Where the merge would leave a moved object in no object it keeps,
+  or in more than one, the file's version of everything tied is taken
+  (`findIdsToResolveToTheirs`), along with what a connector would otherwise
+  end on missing: an object the file's connector is on comes back, and a
+  connector on an object that goes takes the file's version. Each one the
+  person's version differs from is named in the conflicts. Where every moved
+  object stays in one place, nothing more is taken from the file. The ordinary
+  limit stands: a connector one side put on an object the other deleted or
+  moved away makes the merged file fail to parse, and every unsaved edit is
+  then dropped with a notice.
 - **The change log (`canvasChangeLog.ts`) behind `get_changes` is observed
   under the file's lock only**: after a tool's load (anything changed since is
   an `outside` write), after its save (the written text parsed again, not the

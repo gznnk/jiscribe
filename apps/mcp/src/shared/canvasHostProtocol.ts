@@ -237,9 +237,9 @@ export type CanvasHostClientMessage =
 			 */
 			textMeasurement?: TextSlotMeasurement;
 	  }
-	// A person's edits a merge dropped on the file named, the file having changed
-	// the same things another way. Sent once per merge that dropped any; nothing
-	// is sent back
+	// A person's edits a merge dropped on the file named, in favor of what the file
+	// changed (see CanvasMergeConflict). Sent once per merge that dropped any;
+	// nothing is sent back
 	| {
 			type: "editsDropped";
 			relPath: string;

@@ -66,6 +66,10 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   file is saved whole whichever document is being edited. With nothing selected,
   the property panel's Canvas section edits the nested document's name,
   description, background and padding. A `canvas` cannot be pasted into another.
+  Shapes dragged from inside one over another `canvas` object, which is outlined
+  while the pointer is over it, move into that one's document on release: one
+  undo step, the shapes keep their size in the file and stay under the pointer,
+  and the user goes in with them.
   In preview nothing is entered, and entering preview leaves.
   The commands are `enterCanvas`, `leaveCanvas` and `escapeCanvas`; a host
   whose command list leaves `enterCanvas` out offers no way in. `ToolbarItem`

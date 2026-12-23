@@ -104,6 +104,13 @@ covers that.
   engine's changelog); the screen tools, `capture_canvas` and `export_image`
   included, refuse an id held in another document than the one on screen, naming
   where it is.
+  Shapes the user moved into a canvas object, out of one or between two while
+  the file changed are merged as a whole or not at all: where taking the file's
+  version of one object would lose a moved shape or leave it in two places, the
+  file's version of every object the moves join is taken, connectors on them
+  included, and the notice and `get_changes` name each. Where every moved shape
+  still stands in one place, as when the file deleted the canvas object the
+  shapes had left, the moves stay.
 - **`export_image`'s reply for an SVG names what was drawn**, as it does for a
   PNG: `wrote <path> (SVG, N bytes): the whole drawing`.
 - **A screen tool call on a large file is faster.** Before each call the server

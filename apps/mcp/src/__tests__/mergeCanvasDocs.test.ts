@@ -1,6 +1,7 @@
 import type { CanvasDoc } from "@jiscribe/canvas";
 import { describe, expect, it } from "vitest";
 
+import { canvasParser } from "../canvasDefinitions";
 import type { CanvasMergeConflict } from "../shared/canvasMergeConflict";
 import { mergeCanvasDocs } from "../viewer/mergeCanvasDocs";
 
@@ -468,4 +469,874 @@ describe("mergeCanvasDocs", () => {
 		expect(result.doc.root).toEqual([rect("a", 70), rect("b", 5)]);
 		expect(result.conflicts).toEqual([]);
 	});
+});
+
+/** A canvas object holding a document of its own */
+const canvas = (id: string, root: Json[], extra: Json = {}): Json => ({
+	type: "canvas",
+	id,
+	x: 0,
+	y: 0,
+	width: 320,
+	height: 200,
+	doc: { version: 1, root },
+	...extra,
+});
+
+/**
+ * Every id of a file, those inside canvas objects included, sorted; repeats kept.
+ * As the parser reads one: an object of an unknown type is not looked into
+ */
+const allIdsOf = (merged: CanvasDoc): string[] => {
+	const listIds = (members: Json[]): string[] =>
+		members.flatMap(({ type, id, children, doc: nestedDoc }) => [
+			id as string,
+			...(type === "group" ? listIds(children as Json[]) : []),
+			...(type === "canvas"
+				? listIds((nestedDoc as { root: Json[] }).root)
+				: []),
+		]);
+	return listIds(merged.root as unknown as Json[]).sort();
+};
+
+const objectConflict = (
+	id: string,
+	reason: "changed-on-both" | "deleted-here" | "deleted-there",
+): CanvasMergeConflict => ({ kind: "object", id, reason });
+
+/**
+ * Merges and checks what holds of every merge below: no id twice, and a file the
+ * parser takes, without which the viewer drops every unsaved edit
+ */
+const mergeWhole = (base: CanvasDoc, mine: CanvasDoc, theirs: CanvasDoc) => {
+	const result = merge(base, mine, theirs);
+	const ids = allIdsOf(result.doc);
+	expect(ids).toEqual([...new Set(ids)]);
+	expect(canvasParser.parse(JSON.stringify(result.doc)).kind).toBe("ok");
+	return result;
+};
+
+describe("mergeCanvasDocs, shapes moved between canvas objects", () => {
+	// The person moved "moved" out of A into B; "o" is outside both
+	const srcCanvas = canvas("A", [rect("moved"), rect("a")]);
+	const destCanvas = canvas("B", [rect("b")]);
+	const srcCanvasAfter = canvas("A", [rect("a")]);
+	const destCanvasAfter = canvas("B", [rect("b"), rect("moved", 30)]);
+	const base = doc([srcCanvas, destCanvas, rect("o")]);
+	const mine = doc([srcCanvasAfter, destCanvasAfter, rect("o")]);
+	const srcCanvasOfFile = canvas("A", [rect("moved"), rect("a", 70)]);
+	const destCanvasOfFile = canvas("B", [rect("b", 70)]);
+
+	it("keeps the move when the file changed neither canvas object", () => {
+		const result = mergeWhole(
+			base,
+			mine,
+			doc([srcCanvas, destCanvas, rect("o", 70)]),
+		);
+		expect(result.doc.root).toEqual([
+			srcCanvasAfter,
+			destCanvasAfter,
+			rect("o", 70),
+		]);
+		expect(result.conflicts).toEqual([]);
+	});
+
+	it("takes both from the file when it changed the one the shape left", () => {
+		const theirs = doc([srcCanvasOfFile, destCanvas, rect("o")]);
+		const result = mergeWhole(base, mine, theirs);
+		expect(result.doc).toEqual(theirs);
+		expect(result.conflicts).toEqual([
+			objectConflict("A", "changed-on-both"),
+			objectConflict("B", "changed-on-both"),
+		]);
+	});
+
+	it("takes both from the file when it changed the one the shape went into", () => {
+		const theirs = doc([srcCanvas, destCanvasOfFile, rect("o")]);
+		const result = mergeWhole(base, mine, theirs);
+		expect(result.doc).toEqual(theirs);
+		expect(result.conflicts).toEqual([
+			objectConflict("A", "changed-on-both"),
+			objectConflict("B", "changed-on-both"),
+		]);
+	});
+
+	it("keeps the shape where it went when the file deleted the one it left", () => {
+		const result = mergeWhole(base, mine, doc([destCanvas, rect("o")]));
+		expect(result.doc.root).toEqual([destCanvasAfter, rect("o")]);
+		expect(result.conflicts).toEqual([objectConflict("A", "deleted-there")]);
+	});
+
+	it("puts the shape back when the file deleted the one it went into", () => {
+		const theirs = doc([srcCanvas, rect("o")]);
+		const result = mergeWhole(base, mine, theirs);
+		expect(result.doc).toEqual(theirs);
+		expect(result.conflicts).toEqual([
+			objectConflict("A", "changed-on-both"),
+			objectConflict("B", "deleted-there"),
+		]);
+	});
+
+	it.each([
+		{
+			grouped: "the one the shape left",
+			theirsRoot: [group("g", [srcCanvas, rect("o")]), destCanvas],
+			mergedRoot: [group("g", [srcCanvasAfter, rect("o")]), destCanvasAfter],
+		},
+		{
+			grouped: "the one the shape went into",
+			theirsRoot: [srcCanvas, group("g", [destCanvas, rect("o")])],
+			mergedRoot: [srcCanvasAfter, group("g", [destCanvasAfter, rect("o")])],
+		},
+	])(
+		"keeps the move when the file only grouped $grouped",
+		({ theirsRoot, mergedRoot }) => {
+			const result = mergeWhole(base, mine, doc(theirsRoot));
+			expect(result.doc.root).toEqual(mergedRoot);
+			expect(result.conflicts).toEqual([]);
+		},
+	);
+
+	it("leaves the shape in the third canvas object the file moved it to", () => {
+		const thirdCanvas = canvas("C", [rect("c")]);
+		const theirs = doc([
+			srcCanvasAfter,
+			destCanvas,
+			canvas("C", [rect("c"), rect("moved", 90)]),
+		]);
+		const result = mergeWhole(
+			doc([srcCanvas, destCanvas, thirdCanvas]),
+			doc([srcCanvasAfter, destCanvasAfter, thirdCanvas]),
+			theirs,
+		);
+		expect(result.doc).toEqual(theirs);
+		expect(result.conflicts).toEqual([objectConflict("B", "changed-on-both")]);
+	});
+
+	it.each([
+		{ place: "at the top level", outerObjects: [rect("moved", 90), rect("o")] },
+		{
+			place: "in a group",
+			outerObjects: [group("g", [rect("moved", 90), rect("o")])],
+		},
+	])(
+		"leaves the shape outside where the file moved it, $place",
+		({ outerObjects }) => {
+			const theirs = doc([srcCanvasAfter, destCanvas, ...outerObjects]);
+			const result = mergeWhole(base, mine, theirs);
+			expect(result.doc).toEqual(theirs);
+			expect(result.conflicts).toEqual([
+				objectConflict("B", "changed-on-both"),
+			]);
+		},
+	);
+
+	it("keeps the shape where it went when the file deleted the shape itself", () => {
+		const srcCanvasWithoutMoved = canvas("A", [rect("a", 70)]);
+		const result = mergeWhole(
+			base,
+			mine,
+			doc([srcCanvasWithoutMoved, destCanvas, rect("o")]),
+		);
+		expect(result.doc.root).toEqual([
+			srcCanvasWithoutMoved,
+			destCanvasAfter,
+			rect("o"),
+		]);
+		expect(result.conflicts).toEqual([objectConflict("A", "changed-on-both")]);
+	});
+
+	it("ties no canvas objects when the person only edited inside them", () => {
+		const srcCanvasEdited = canvas("A", [rect("moved", 5), rect("a")]);
+		const result = mergeWhole(
+			base,
+			doc([
+				srcCanvasEdited,
+				canvas("B", [rect("b"), rect("added")]),
+				rect("o"),
+			]),
+			doc([srcCanvas, destCanvasOfFile, rect("o")]),
+		);
+		expect(result.doc.root).toEqual([
+			srcCanvasEdited,
+			destCanvasOfFile,
+			rect("o"),
+		]);
+		expect(result.conflicts).toEqual([objectConflict("B", "changed-on-both")]);
+	});
+
+	it("names the canvas objects among the other conflicts in document order", () => {
+		const theirs = doc([srcCanvasOfFile, rect("o", 70), destCanvas]);
+		const result = mergeWhole(
+			doc([srcCanvas, rect("o"), destCanvas]),
+			doc([srcCanvasAfter, rect("o", 50), destCanvasAfter]),
+			theirs,
+		);
+		expect(result.doc).toEqual(theirs);
+		expect(result.conflicts).toEqual([
+			objectConflict("A", "changed-on-both"),
+			objectConflict("o", "changed-on-both"),
+			objectConflict("B", "changed-on-both"),
+		]);
+	});
+
+	describe("the person deleted the one the shape left", () => {
+		const mineWithoutSrc = doc([destCanvasAfter, rect("o")]);
+
+		it("keeps the move when the file changed neither", () => {
+			const result = mergeWhole(
+				base,
+				mineWithoutSrc,
+				doc([srcCanvas, destCanvas, rect("o", 70)]),
+			);
+			expect(result.doc.root).toEqual([destCanvasAfter, rect("o", 70)]);
+			expect(result.conflicts).toEqual([]);
+		});
+
+		it.each([
+			{
+				change: "changed it",
+				theirsRoot: [srcCanvasOfFile, destCanvas, rect("o")],
+			},
+			{
+				change: "only grouped it",
+				theirsRoot: [group("g", [srcCanvas, rect("o")]), destCanvas],
+			},
+			{
+				change: "changed the one the shape went into",
+				theirsRoot: [srcCanvas, destCanvasOfFile, rect("o")],
+			},
+		])("takes both from the file when the file $change", ({ theirsRoot }) => {
+			const result = mergeWhole(base, mineWithoutSrc, doc(theirsRoot));
+			expect(result.doc.root).toEqual(theirsRoot);
+			expect(result.conflicts).toEqual([
+				objectConflict("A", "deleted-here"),
+				objectConflict("B", "changed-on-both"),
+			]);
+		});
+
+		it("puts the shape back when the file deleted the one it went into", () => {
+			const theirs = doc([srcCanvas, rect("o")]);
+			const result = mergeWhole(base, mineWithoutSrc, theirs);
+			expect(result.doc).toEqual(theirs);
+			expect(result.conflicts).toEqual([
+				objectConflict("A", "deleted-here"),
+				objectConflict("B", "deleted-there"),
+			]);
+		});
+
+		it("names only the other when the file deleted it too", () => {
+			const theirs = doc([destCanvasOfFile, rect("o")]);
+			const result = mergeWhole(base, mineWithoutSrc, theirs);
+			expect(result.doc).toEqual(theirs);
+			expect(result.conflicts).toEqual([
+				objectConflict("B", "changed-on-both"),
+			]);
+		});
+	});
+
+	describe("the one the shape went into is only the person's", () => {
+		const baseWithoutDest = doc([srcCanvas, rect("o")]);
+
+		it("keeps the move when the file left the other alone", () => {
+			const result = mergeWhole(
+				baseWithoutDest,
+				mine,
+				doc([srcCanvas, rect("o", 70)]),
+			);
+			expect(result.doc.root).toEqual([
+				srcCanvasAfter,
+				destCanvasAfter,
+				rect("o", 70),
+			]);
+			expect(result.conflicts).toEqual([]);
+		});
+
+		it("drops it when the file changed the other", () => {
+			const theirs = doc([srcCanvasOfFile, rect("o")]);
+			const result = mergeWhole(baseWithoutDest, mine, theirs);
+			expect(result.doc).toEqual(theirs);
+			expect(result.conflicts).toEqual([
+				objectConflict("A", "changed-on-both"),
+				objectConflict("B", "changed-on-both"),
+			]);
+		});
+
+		it("keeps it when the file deleted the other", () => {
+			const result = mergeWhole(baseWithoutDest, mine, doc([rect("o")]));
+			expect(result.doc.root).toEqual([destCanvasAfter, rect("o")]);
+			expect(result.conflicts).toEqual([objectConflict("A", "deleted-there")]);
+		});
+	});
+
+	describe("moves from A into B and from B into C", () => {
+		const thirdCanvas = canvas("C", [rect("c")]);
+		const chainBase = doc([
+			srcCanvas,
+			canvas("B", [rect("b"), rect("onward")]),
+			thirdCanvas,
+		]);
+		const chainMine = doc([
+			srcCanvasAfter,
+			destCanvasAfter,
+			canvas("C", [rect("c"), rect("onward", 30)]),
+		]);
+
+		it("keeps both moves when the file changed none of the three", () => {
+			const result = mergeWhole(
+				chainBase,
+				chainMine,
+				doc([...chainBase.root, rect("added")] as unknown as Json[]),
+			);
+			expect(result.doc.root).toEqual([...chainMine.root, rect("added")]);
+			expect(result.conflicts).toEqual([]);
+		});
+
+		it.each([
+			{ changed: "A", index: 0, changedCanvas: srcCanvasOfFile },
+			{
+				changed: "B",
+				index: 1,
+				changedCanvas: canvas("B", [rect("b", 70), rect("onward")]),
+			},
+			{ changed: "C", index: 2, changedCanvas: canvas("C", [rect("c", 70)]) },
+		])(
+			"takes all three from the file when it changed $changed",
+			({ index, changedCanvas }) => {
+				const theirs = doc(
+					chainBase.root.map((object, position) =>
+						position === index ? changedCanvas : object,
+					) as Json[],
+				);
+				const result = mergeWhole(chainBase, chainMine, theirs);
+				expect(result.doc).toEqual(theirs);
+				expect(result.conflicts).toEqual([
+					objectConflict("A", "changed-on-both"),
+					objectConflict("B", "changed-on-both"),
+					objectConflict("C", "changed-on-both"),
+				]);
+			},
+		);
+	});
+
+	it("leaves a move between two other canvas objects alone", () => {
+		const otherSrcAfter = canvas("D", [rect("d")]);
+		const otherDestAfter = canvas("E", [rect("e"), rect("other", 30)]);
+		const otherBase = [
+			canvas("D", [rect("d"), rect("other")]),
+			canvas("E", [rect("e")]),
+		];
+		const result = mergeWhole(
+			doc([srcCanvas, destCanvas, ...otherBase]),
+			doc([srcCanvasAfter, destCanvasAfter, otherSrcAfter, otherDestAfter]),
+			doc([srcCanvasOfFile, destCanvas, ...otherBase]),
+		);
+		expect(result.doc.root).toEqual([
+			srcCanvasOfFile,
+			destCanvas,
+			otherSrcAfter,
+			otherDestAfter,
+		]);
+		expect(result.conflicts).toEqual([
+			objectConflict("A", "changed-on-both"),
+			objectConflict("B", "changed-on-both"),
+		]);
+	});
+
+	it.each([
+		{
+			move: "out of its group",
+			srcRoot: [group("ga", [rect("moved"), rect("a1"), rect("a2")])],
+			srcRootAfter: [group("ga", [rect("a1"), rect("a2")])],
+			destRootAfter: [rect("b"), rect("moved", 30)],
+		},
+		{
+			move: "with its whole group",
+			srcRoot: [group("ga", [rect("moved"), rect("a1")]), rect("a2")],
+			srcRootAfter: [rect("a2")],
+			destRootAfter: [rect("b"), group("ga", [rect("moved", 30), rect("a1")])],
+		},
+		{
+			move: "and into a group there",
+			srcRoot: [rect("moved"), rect("a1"), rect("a2")],
+			srcRootAfter: [rect("a1"), rect("a2")],
+			destRootAfter: [group("gb", [rect("b"), rect("moved", 30)])],
+		},
+	])(
+		"takes both from the file when it changed either, a shape moved $move",
+		({ srcRoot, srcRootAfter, destRootAfter }) => {
+			const groupedBase = doc([canvas("A", srcRoot), destCanvas]);
+			const groupedMine = doc([
+				canvas("A", srcRootAfter),
+				canvas("B", destRootAfter),
+			]);
+			for (const theirs of [
+				doc([canvas("A", [...srcRoot, rect("added")]), destCanvas]),
+				doc([canvas("A", srcRoot), destCanvasOfFile]),
+			]) {
+				const result = mergeWhole(groupedBase, groupedMine, theirs);
+				expect(result.doc).toEqual(theirs);
+				expect(result.conflicts).toEqual([
+					objectConflict("A", "changed-on-both"),
+					objectConflict("B", "changed-on-both"),
+				]);
+			}
+		},
+	);
+});
+
+describe("mergeCanvasDocs, shapes moved between the outer document and a canvas object", () => {
+	const canvasOfFile = canvas("A", [rect("a", 70)]);
+
+	it("keeps a shape put into a canvas object the file left alone", () => {
+		const canvasAfter = canvas("A", [rect("a"), rect("s", 30)]);
+		const result = mergeWhole(
+			doc([canvas("A", [rect("a")]), rect("s"), rect("o")]),
+			doc([canvasAfter, rect("o")]),
+			doc([canvas("A", [rect("a")]), rect("s"), rect("o", 70)]),
+		);
+		expect(result.doc.root).toEqual([canvasAfter, rect("o", 70)]);
+		expect(result.conflicts).toEqual([]);
+	});
+
+	it("keeps a shape taken out of a canvas object the file left alone", () => {
+		const result = mergeWhole(
+			doc([canvas("A", [rect("a"), rect("s")]), rect("o")]),
+			doc([canvas("A", [rect("a")]), rect("o"), rect("s", 30)]),
+			doc([canvas("A", [rect("a"), rect("s")]), rect("o", 70)]),
+		);
+		expect(result.doc.root).toEqual([
+			canvas("A", [rect("a")]),
+			rect("o", 70),
+			rect("s", 30),
+		]);
+		expect(result.conflicts).toEqual([]);
+	});
+
+	it("keeps a shape taken out of a canvas object the file deleted", () => {
+		const result = mergeWhole(
+			doc([canvas("A", [rect("a"), rect("s")]), rect("o")]),
+			doc([canvas("A", [rect("a")]), rect("o"), rect("s", 30)]),
+			doc([rect("o")]),
+		);
+		expect(result.doc.root).toEqual([rect("o"), rect("s", 30)]);
+		expect(result.conflicts).toEqual([objectConflict("A", "deleted-there")]);
+	});
+
+	it("puts a shape back outside when the file changed the canvas object it went into", () => {
+		const theirs = doc([canvasOfFile, rect("s"), rect("o")]);
+		const result = mergeWhole(
+			doc([canvas("A", [rect("a")]), rect("s"), rect("o")]),
+			doc([canvas("A", [rect("a"), rect("s", 30)]), rect("o")]),
+			theirs,
+		);
+		expect(result.doc).toEqual(theirs);
+		expect(result.conflicts).toEqual([
+			objectConflict("A", "changed-on-both"),
+			objectConflict("s", "deleted-here"),
+		]);
+	});
+
+	it("leaves a shape outside when the file changed the shape", () => {
+		const theirs = doc([canvas("A", [rect("a")]), rect("s", 90), rect("o")]);
+		const result = mergeWhole(
+			doc([canvas("A", [rect("a")]), rect("s"), rect("o")]),
+			doc([canvas("A", [rect("a"), rect("s", 30)]), rect("o")]),
+			theirs,
+		);
+		expect(result.doc).toEqual(theirs);
+		expect(result.conflicts).toEqual([
+			objectConflict("A", "changed-on-both"),
+			objectConflict("s", "deleted-here"),
+		]);
+	});
+
+	it("puts a shape back inside when the file changed the canvas object it left", () => {
+		const theirs = doc([canvas("A", [rect("a", 70), rect("s")]), rect("o")]);
+		const result = mergeWhole(
+			doc([canvas("A", [rect("a"), rect("s")]), rect("o")]),
+			doc([canvas("A", [rect("a")]), rect("s", 30), rect("o")]),
+			theirs,
+		);
+		expect(result.doc).toEqual(theirs);
+		expect(result.conflicts).toEqual([
+			objectConflict("A", "changed-on-both"),
+			objectConflict("s", "changed-on-both"),
+		]);
+	});
+
+	it("puts a shape back outside when another move takes the canvas object it went into to the file", () => {
+		const theirs = doc([
+			canvas("A", [rect("moved"), rect("a", 70)]),
+			canvas("B", [rect("b")]),
+			rect("s"),
+		]);
+		const result = mergeWhole(
+			doc([
+				canvas("A", [rect("moved"), rect("a")]),
+				canvas("B", [rect("b")]),
+				rect("s"),
+			]),
+			doc([
+				canvas("A", [rect("a")]),
+				canvas("B", [rect("b"), rect("moved", 30), rect("s", 60)]),
+			]),
+			theirs,
+		);
+		expect(result.doc).toEqual(theirs);
+		expect(result.conflicts).toEqual([
+			objectConflict("A", "changed-on-both"),
+			objectConflict("B", "changed-on-both"),
+			objectConflict("s", "deleted-here"),
+		]);
+	});
+
+	it("puts a whole group back outside, its members in it", () => {
+		const theirs = doc([
+			canvasOfFile,
+			group("g", [rect("x"), rect("y")]),
+			rect("o"),
+		]);
+		const result = mergeWhole(
+			doc([
+				canvas("A", [rect("a")]),
+				group("g", [rect("x"), rect("y")]),
+				rect("o"),
+			]),
+			doc([
+				canvas("A", [rect("a"), group("g", [rect("x", 30), rect("y")])]),
+				rect("o"),
+			]),
+			theirs,
+		);
+		expect(result.doc).toEqual(theirs);
+		expect(result.conflicts).toEqual([
+			objectConflict("A", "changed-on-both"),
+			objectConflict("g", "deleted-here"),
+			objectConflict("x", "deleted-here"),
+			objectConflict("y", "deleted-here"),
+		]);
+	});
+
+	it("puts a whole group back inside, its members in it", () => {
+		const srcGroup = group("g", [rect("x"), rect("y")]);
+		const theirs = doc([canvas("A", [rect("a", 70), srcGroup]), rect("o")]);
+		const result = mergeWhole(
+			doc([canvas("A", [rect("a"), srcGroup]), rect("o")]),
+			doc([
+				canvas("A", [rect("a")]),
+				rect("o"),
+				group("g", [rect("x", 30), rect("y")]),
+			]),
+			theirs,
+		);
+		expect(result.doc).toEqual(theirs);
+		expect(result.conflicts).toEqual([
+			objectConflict("A", "changed-on-both"),
+			objectConflict("g", "changed-on-both"),
+			objectConflict("x", "changed-on-both"),
+			objectConflict("y", "changed-on-both"),
+		]);
+	});
+
+	it("puts a member back into the group it left, or where the group dissolved since was", () => {
+		const baseWithGroup = (members: Json[]) =>
+			doc([
+				rect("o"),
+				group("g", members),
+				rect("p"),
+				canvas("A", [rect("a")]),
+			]);
+		const canvasAfter = canvas("A", [rect("a"), rect("x", 30)]);
+		const standingGroup = [rect("x"), rect("y"), rect("z")];
+		expect(
+			mergeWhole(
+				baseWithGroup(standingGroup),
+				doc([
+					rect("o"),
+					group("g", [rect("y"), rect("z")]),
+					rect("p"),
+					canvasAfter,
+				]),
+				doc([rect("o"), group("g", standingGroup), rect("p"), canvasOfFile]),
+			).doc.root,
+		).toEqual([rect("o"), group("g", standingGroup), rect("p"), canvasOfFile]);
+
+		const dissolvedGroup = [rect("x"), rect("y")];
+		expect(
+			mergeWhole(
+				baseWithGroup(dissolvedGroup),
+				doc([rect("o"), rect("y"), rect("p"), canvasAfter]),
+				doc([rect("o"), group("g", dissolvedGroup), rect("p"), canvasOfFile]),
+			).doc.root,
+		).toEqual([rect("o"), rect("x"), rect("y"), rect("p"), canvasOfFile]);
+	});
+
+	it("puts a shape back next to its neighbours in an order the person changed", () => {
+		const result = mergeWhole(
+			doc([canvas("A", [rect("a")]), rect("s"), rect("p"), rect("q")]),
+			doc([rect("q"), canvas("A", [rect("a"), rect("s", 30)]), rect("p")]),
+			doc([canvasOfFile, rect("s"), rect("p"), rect("q")]),
+		);
+		expect(shapeOf(result.doc)).toEqual(["q", "A", "s", "p"]);
+	});
+});
+
+describe("mergeCanvasDocs, connectors around a move the file wins", () => {
+	const withFreeEnd = (object: Json, side: "source" | "target"): Json => ({
+		...object,
+		[side]: { anchor: { kind: "free", point: { x: 5, y: 5 } } },
+	});
+	const canvasOfFile = canvas("A", [rect("a", 70)]);
+
+	it.each([
+		{ other: "a shape", otherObject: rect("p") },
+		{ other: "a canvas object", otherObject: canvas("p", [rect("inner")]) },
+	])(
+		"brings back with a connector $other the person deleted from its other end",
+		({ otherObject }) => {
+			const outside = [rect("s"), otherObject, connector("c", "s", "p")];
+			const theirs = doc([canvasOfFile, ...outside]);
+			const result = mergeWhole(
+				doc([canvas("A", [rect("a")]), ...outside]),
+				doc([
+					canvas("A", [
+						rect("a"),
+						rect("s", 30),
+						withFreeEnd(connector("c", "s", "p"), "target"),
+					]),
+				]),
+				theirs,
+			);
+			expect(result.doc).toEqual(theirs);
+			expect(result.conflicts).toEqual([
+				objectConflict("A", "changed-on-both"),
+				objectConflict("s", "deleted-here"),
+				objectConflict("p", "deleted-here"),
+				objectConflict("c", "deleted-here"),
+			]);
+		},
+	);
+
+	it("keeps the person's edit of the object at its other end where that is still there", () => {
+		const outside = [rect("s"), rect("p"), connector("c", "s", "p")];
+		const result = mergeWhole(
+			doc([canvas("A", [rect("a")]), ...outside]),
+			doc([
+				canvas("A", [
+					rect("a"),
+					rect("s", 30),
+					withFreeEnd(connector("c", "s", "p"), "target"),
+				]),
+				rect("p", 50),
+			]),
+			doc([canvasOfFile, ...outside]),
+		);
+		expect(result.doc.root).toEqual([
+			canvasOfFile,
+			rect("s"),
+			rect("p", 50),
+			connector("c", "s", "p"),
+		]);
+	});
+
+	it("leaves a connector on an object the file deleted alone where no move is broken", () => {
+		const canvasAfter = canvas("A", [rect("a"), rect("s", 30)]);
+		const connectorAdded = connector("c", "o", "p");
+		const result = merge(
+			doc([canvas("A", [rect("a")]), rect("s"), rect("o"), rect("p")]),
+			doc([canvasAfter, rect("o"), rect("p"), connectorAdded]),
+			doc([canvas("A", [rect("a")]), rect("s"), rect("o")]),
+		);
+		expect(result.doc.root).toEqual([canvasAfter, rect("o"), connectorAdded]);
+		expect(result.conflicts).toEqual([]);
+	});
+
+	it("brings back the object at the other end alone where the person deleted its whole group", () => {
+		const result = mergeWhole(
+			doc([
+				canvas("A", [rect("a")]),
+				rect("s"),
+				group("g", [rect("p"), rect("r")]),
+				rect("o"),
+				connector("c", "s", "p"),
+			]),
+			doc([
+				canvas("A", [
+					rect("a"),
+					rect("s", 30),
+					withFreeEnd(connector("c", "s", "p"), "target"),
+				]),
+				rect("o"),
+			]),
+			doc([
+				canvasOfFile,
+				rect("s"),
+				group("g", [rect("p"), rect("r")]),
+				rect("o"),
+				connector("c", "s", "p"),
+			]),
+		);
+		expect(result.doc.root).toEqual([
+			canvasOfFile,
+			rect("s"),
+			rect("p"),
+			rect("o"),
+			connector("c", "s", "p"),
+		]);
+	});
+
+	it("goes on from what it brings back to its own move and connectors", () => {
+		// "c1" is on "p", which went into C along with "c2", whose other end "q" is
+		// deleted. The file changed A alone
+		const outside = [
+			rect("s"),
+			rect("p"),
+			rect("q"),
+			connector("c1", "s", "p"),
+			connector("c2", "p", "q"),
+		];
+		const theirs = doc([canvasOfFile, canvas("C", [rect("c")]), ...outside]);
+		const result = mergeWhole(
+			doc([canvas("A", [rect("a")]), canvas("C", [rect("c")]), ...outside]),
+			doc([
+				canvas("A", [
+					rect("a"),
+					rect("s", 30),
+					withFreeEnd(connector("c1", "s", "p"), "target"),
+				]),
+				canvas("C", [
+					rect("c"),
+					rect("p", 30),
+					withFreeEnd(connector("c2", "p", "q"), "target"),
+				]),
+			]),
+			theirs,
+		);
+		expect(result.doc).toEqual(theirs);
+		expect(result.conflicts).toEqual([
+			objectConflict("A", "changed-on-both"),
+			objectConflict("C", "changed-on-both"),
+			...["s", "p", "q", "c1", "c2"].map((id) =>
+				objectConflict(id, "deleted-here"),
+			),
+		]);
+	});
+
+	it("takes the connectors the person put on a shape that goes, and no others", () => {
+		const result = mergeWhole(
+			doc([
+				canvas("A", [rect("a"), rect("s")]),
+				rect("o"),
+				rect("p"),
+				withFreeEnd(connector("attached", "s", "o"), "source"),
+			]),
+			doc([
+				canvas("A", [rect("a")]),
+				rect("o"),
+				rect("p"),
+				connector("attached", "s", "o"),
+				rect("s", 30),
+				connector("added", "p", "s"),
+				connector("elsewhere", "o", "p"),
+			]),
+			doc([
+				canvas("A", [rect("a", 70), rect("s")]),
+				rect("o"),
+				rect("p"),
+				withFreeEnd(connector("attached", "s", "o"), "source"),
+			]),
+		);
+		expect(result.doc.root).toEqual([
+			canvas("A", [rect("a", 70), rect("s")]),
+			rect("o"),
+			rect("p"),
+			withFreeEnd(connector("attached", "s", "o"), "source"),
+			connector("elsewhere", "o", "p"),
+		]);
+		expect(result.conflicts).toEqual(
+			["A", "attached", "s", "added"].map((id) =>
+				objectConflict(id, "changed-on-both"),
+			),
+		);
+	});
+
+	it("takes the connector the person put on a canvas object that goes, not one on a canvas object the file has", () => {
+		const theirs = doc([
+			canvas("A", [rect("moved"), rect("a", 70)]),
+			rect("o"),
+		]);
+		const result = mergeWhole(
+			doc([canvas("A", [rect("moved"), rect("a")]), rect("o")]),
+			doc([
+				canvas("A", [rect("a")]),
+				rect("o"),
+				canvas("B", [rect("moved", 30)]),
+				connector("c", "o", "B"),
+				connector("kept", "o", "A"),
+			]),
+			theirs,
+		);
+		expect(result.doc.root).toEqual([
+			...theirs.root,
+			connector("kept", "o", "A"),
+		]);
+		expect(result.conflicts).toEqual(
+			["A", "B", "c"].map((id) => objectConflict(id, "changed-on-both")),
+		);
+	});
+});
+
+describe("mergeCanvasDocs, an object of an unknown type holding a canvas object", () => {
+	// The parser keeps such an object as it is and never looks inside it
+	const nestedDocs = [
+		{ holding: "no root", nestedDoc: {} },
+		{ holding: "a root of no objects", nestedDoc: { root: [null, {}] } },
+		{
+			holding: "a group of no objects",
+			nestedDoc: { root: [{ type: "group", id: "g", children: [null] }] },
+		},
+	];
+	const unknownObject = (nestedDoc: Json): Json => ({
+		type: "futureContainer",
+		id: "u",
+		children: [{ type: "canvas", id: "k", doc: nestedDoc }],
+	});
+	const srcCanvas = canvas("A", [rect("moved"), rect("a")]);
+	const srcCanvasAfter = canvas("A", [rect("a")]);
+	const destCanvas = canvas("B", [rect("b")]);
+	const destCanvasAfter = canvas("B", [rect("b"), rect("moved", 30)]);
+
+	it.each(nestedDocs)(
+		"keeps a move beside one on both sides, its document holding $holding",
+		({ nestedDoc }) => {
+			const unknown = unknownObject(nestedDoc);
+			const result = mergeWhole(
+				doc([srcCanvas, destCanvas, unknown, rect("o")]),
+				doc([srcCanvasAfter, destCanvasAfter, unknown, rect("o")]),
+				doc([srcCanvas, destCanvas, unknown, rect("o", 70)]),
+			);
+			expect(result.doc.root).toEqual([
+				srcCanvasAfter,
+				destCanvasAfter,
+				unknown,
+				rect("o", 70),
+			]);
+			expect(result.conflicts).toEqual([]);
+		},
+	);
+
+	it.each(nestedDocs)(
+		"keeps the deletion of one only base has, its document holding $holding",
+		({ nestedDoc }) => {
+			const unknown = unknownObject(nestedDoc);
+			const result = mergeWhole(
+				doc([unknown, rect("o")]),
+				doc([rect("o")]),
+				doc([unknown, rect("o", 70)]),
+			);
+			expect(result.doc.root).toEqual([rect("o", 70)]);
+			expect(result.conflicts).toEqual([]);
+		},
+	);
 });

@@ -1,7 +1,8 @@
 import type { NestedCanvasFit } from "@jiscribe/doc";
 
 import type { Viewport } from "../../../rendering/Viewport";
-import { ZOOM } from "../camera/zoom";
+import { clampViewportZoom } from "../camera/clampViewportZoom";
+import { OUTSIDE_ZOOM_RANGE } from "../camera/zoom";
 
 /**
  * The viewport that shows, in a nested document's own space, what `viewport`
@@ -25,8 +26,8 @@ export const mapViewportIntoFrame = (
 /**
  * The inverse of {@link mapViewportIntoFrame}: the outer view under which the
  * frame shows its document where `viewport` has it. The zoom may lie outside
- * {@link ZOOM.MIN} … {@link ZOOM.MAX}, so it is a view to draw with rather than
- * one to put a person in ({@link mapViewportOutOfFrame}).
+ * {@link OUTSIDE_ZOOM_RANGE}, so it is a view to draw with, or to map into another
+ * frame, rather than one to put a person in ({@link mapViewportOutOfFrame}).
  *
  * @param viewport - The view in the nested document's space
  * @param fit - The fit the view was mapped in with
@@ -43,9 +44,7 @@ export const mapViewportOutOfFrameUnclamped = (
 
 /**
  * {@link mapViewportOutOfFrameUnclamped} within the zoom range of a document
- * edited from outside: a zoom outside {@link ZOOM.MIN} … {@link ZOOM.MAX} once
- * mapped is brought to the nearer end about the centre of the view; it is not
- * rounded.
+ * edited from outside ({@link OUTSIDE_ZOOM_RANGE}, clampViewportZoom).
  *
  * @param viewport - The view in the nested document's space
  * @param fit - The fit the view was mapped in with
@@ -53,17 +52,8 @@ export const mapViewportOutOfFrameUnclamped = (
 export const mapViewportOutOfFrame = (
 	viewport: Viewport,
 	fit: NestedCanvasFit,
-): Viewport => {
-	const mapped = mapViewportOutOfFrameUnclamped(viewport, fit);
-	const zoom = Math.max(ZOOM.MIN, Math.min(ZOOM.MAX, mapped.zoom));
-	if (zoom === mapped.zoom) {
-		return mapped;
-	}
-	const { width, height } = viewport;
-	return {
-		...mapped,
-		minX: mapped.minX + width / (2 * mapped.zoom) - width / (2 * zoom),
-		minY: mapped.minY + height / (2 * mapped.zoom) - height / (2 * zoom),
-		zoom,
-	};
-};
+): Viewport =>
+	clampViewportZoom(
+		mapViewportOutOfFrameUnclamped(viewport, fit),
+		OUTSIDE_ZOOM_RANGE,
+	);
