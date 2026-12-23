@@ -321,6 +321,14 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   is found, and its order, are unchanged. The snapshot in
   `CanvasDrag.startSnapshot` gains a required `bboxEntries`, which only code
   building a snapshot itself has to set.
+- **Panning, zooming, dragging and nudging are faster on a large document
+  (`@jiscribe/canvas`).** Working out which objects are on screen went through
+  the whole document on every frame and every edit; it now re-measures only
+  what changed and compares the boxes it kept with the view. Among 5,000
+  objects, in Chromium, that takes about 0.1 ms a frame instead of 1.1 for a
+  pan, 0.2 ms instead of 1.8 for a drag of one shape, and 0.4 ms instead of 1.1
+  for a nudge with the arrow keys; a drag of most of the document costs what it
+  did. What is drawn is unchanged.
 - **Adding to a large selection with a marquee is faster (`@jiscribe/canvas`).**
   Each time what the marquee encloses changed, every enclosed shape was looked
   up in the selection it started from by walking that selection. With 5,000
