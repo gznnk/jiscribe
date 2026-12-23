@@ -245,15 +245,21 @@ describe("chooseEdgeAnchors", () => {
 		});
 
 		describe("on a side whose body begins a quarter of the way down", () => {
-			const body = {
+			const fromBody = {
 				sourceAnchorBodyRanges: { right: { min: 0.25, max: 1 } },
 			};
+			const toBody = {
+				targetAnchorBodyRanges: { left: { min: 0.25, max: 1 } },
+			};
+			// The mean of a third of the way down that body and, on the side of a box 36px
+			// higher, two thirds down it.
+			const columnBeside = (32 + (-36 + (64 * 2) / 3)) / 2;
 
-			it("fans the ends beside it over the body", () => {
+			it("fans the ends leaving beside it over the body", () => {
 				const [main, above] = chooseEdgeAnchors(
 					[
-						{ ...mainLineEdge, ...body },
-						{ ...link("above", from, ["a", at(200, -100)]), ...body },
+						{ ...mainLineEdge, ...fromBody },
+						{ ...link("above", from, ["a", at(200, -100)]), ...fromBody },
 					],
 					rows,
 					axis,
@@ -263,22 +269,56 @@ describe("chooseEdgeAnchors", () => {
 				expect(above.source.t).toBeCloseTo(0.25 + 0.75 * 0.1, 6);
 			});
 
-			it("runs an edge beside it straight just past the end of that fan", () => {
+			it("fans the ends entering beside it over the body", () => {
+				const [main, above] = chooseEdgeAnchors(
+					[
+						{ ...mainLineEdge, ...toBody },
+						{ ...link("above", ["a", at(0, -100)], to), ...toBody },
+					],
+					rows,
+					axis,
+				);
+
+				expect(main.target.t).toBe(0.5);
+				expect(above.target.t).toBeCloseTo(0.25 + 0.75 * 0.1, 6);
+			});
+
+			it("runs an edge leaving beside it straight just past the end of that fan", () => {
 				const above = ["a", at(200, -36)] as const;
 				const [, beside] = chooseEdgeAnchors(
 					[
-						{ ...mainLineEdge, ...body },
-						{ ...link("beside", from, above), ...body },
+						{ ...mainLineEdge, ...fromBody },
+						{ ...link("beside", from, above), ...fromBody },
 						link("into", ["i", at(0, -160)], above),
 					],
 					rows,
 					axis,
 				);
 
-				// The mean of a third of the way down from's body and two thirds down above's side.
-				const column = (32 + (-36 + (64 * 2) / 3)) / 2;
-				expect(columnOf(from[1], beside.source.t)).toBeCloseTo(column, 6);
-				expect(columnOf(above[1], beside.target.t)).toBeCloseTo(column, 6);
+				expect(columnOf(from[1], beside.source.t)).toBeCloseTo(columnBeside, 6);
+				expect(columnOf(above[1], beside.target.t)).toBeCloseTo(
+					columnBeside,
+					6,
+				);
+			});
+
+			it("runs an edge entering beside it straight just past the end of that fan", () => {
+				const above = ["a", at(0, -36)] as const;
+				const [, beside] = chooseEdgeAnchors(
+					[
+						{ ...mainLineEdge, ...toBody },
+						{ ...link("beside", above, to), ...toBody },
+						link("out", above, ["o", at(200, -160)]),
+					],
+					rows,
+					axis,
+				);
+
+				expect(columnOf(above[1], beside.source.t)).toBeCloseTo(
+					columnBeside,
+					6,
+				);
+				expect(columnOf(to[1], beside.target.t)).toBeCloseTo(columnBeside, 6);
 			});
 		});
 

@@ -153,9 +153,9 @@ const isSameWays = (
 	ways.size === otherWays.size && [...ways].every((way) => otherWays.has(way));
 
 /**
- * Walks several ways ahead together, rank by rank, up to where the same of them lead to
- * every box still to come: nothing further ahead tells those apart, nor does any other
- * way get there.
+ * Walks several ways ahead together, rank by rank, up to where every box still to come
+ * stands on one rank and the same of them lead to each: nothing further ahead tells
+ * those apart, nor does any other way get there.
  *
  * @param firsts - The first box on each way
  * @returns The ways to each box walked, `firsts` included, and to each one still to come
@@ -169,7 +169,11 @@ export const walkWaysAhead = (firsts: readonly FlowNode[]): WaysByNode => {
 		waysByNode.get(node) as Set<FlowNode>;
 	let toCome = [...firsts];
 	const isUndecided = (): boolean =>
-		toCome.some((node) => !isSameWays(waysTo(node), waysTo(toCome[0])));
+		toCome.some(
+			(node) =>
+				node.rank !== toCome[0].rank ||
+				!isSameWays(waysTo(node), waysTo(toCome[0])),
+		);
 	while (isUndecided()) {
 		const rank = Math.min(...toCome.map((node) => node.rank));
 		const row = toCome.filter((node) => node.rank === rank);

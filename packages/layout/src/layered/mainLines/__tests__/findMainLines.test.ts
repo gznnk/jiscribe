@@ -146,6 +146,15 @@ describe("findMainLines", () => {
 		).toEqual(["a>b b>c"]);
 	});
 
+	it("goes on where the ways meet when each of them also leads on past there", () => {
+		expect(
+			findLines(
+				"a | b | c | x y z | d | e | f",
+				"a>b b>c c>x c>y c>z x>d y>d z>d x>f y>f z>f d>e e>f",
+			),
+		).toEqual(["a>b b>c", "d>e e>f"]);
+	});
+
 	it("goes on into the long way out of a box that only short ones leave beside it", () => {
 		expect(
 			findLines(

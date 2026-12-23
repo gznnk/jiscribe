@@ -107,13 +107,14 @@ export type LaidOutEdge = {
 	/**
 	 * Where the edge leaves the source box, on the side facing the target along the rank
 	 * axis. `t` is 0.5, the side's middle, when the flow's main line runs straight along the
-	 * edge and both sides can be met there; where several edges join those two boxes they
-	 * stand side by side, centred there together. For any other edge it lies within
-	 * `EDGE_ANCHOR_STRAIGHT_RANGE` when that lets the edge leave in a straight line,
-	 * otherwise at the middle of the side's {@link LayoutGraphNode.anchorBodyRanges} for the
-	 * only edge on its side and within `EDGE_ANCHOR_FAN_RANGE` of that body for one of
-	 * several, each brought back inside {@link LayoutGraphNode.anchorRanges} when it falls
-	 * outside them (see chooseEdgeAnchors).
+	 * edge and both sides can be met there; where several edges join those two boxes on
+	 * neighbouring ranks, they stand side by side, centred there together. For any other
+	 * edge it lies within `EDGE_ANCHOR_STRAIGHT_RANGE` when that lets the edge leave in a
+	 * straight line, otherwise at the middle of the side's
+	 * {@link LayoutGraphNode.anchorBodyRanges} for the only edge on its side and within
+	 * `EDGE_ANCHOR_FAN_RANGE` of that body for one of several, each brought back inside
+	 * {@link LayoutGraphNode.anchorRanges} when it falls outside them (see
+	 * chooseEdgeAnchors).
 	 */
 	source: LayoutEdgeAnchor;
 	/** Where it enters the target box, its `t` chosen as `source`'s is. */
