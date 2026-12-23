@@ -180,7 +180,7 @@ The removal and the group settling run last and only once both error gates have 
    corruption and is left for the validator to reject. The same holds for the document-root `view`'s `open` and
    `scroll`, and for the `link` of a run holding a URL this build does not open (`isTextLinkUrl`), which a newer build
    may: the link goes and its characters stay. A run is told by its shape there — an element of an array whose `text` is a
-   string — so a `link` a shape holds in another place is not touched. A connector whose endpoint anchors to a kind
+   string, which a table's cell is too — so a `link` a shape holds in any other place is not touched. A connector whose endpoint anchors to a kind
    outside the known set is removed whole, since an anchor cannot be dropped on its own. The removals are not errors:
    they are reported as the `ok` result's `warnings` and the rest of the document still loads. `ok.doc` is the
    stripped doc, so saving it is what makes the removal stick. An object of an unregistered type is not removed: it

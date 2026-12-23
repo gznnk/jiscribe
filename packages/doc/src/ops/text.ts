@@ -394,7 +394,7 @@ const describeWholeTextRoute = (
 			? ["use setStyle to style the whole of it"]
 			: []),
 		...(markNames.length > 0
-			? [`write ${markNames.join(" / ")} ${markRoute}`]
+			? [`change ${markNames.join(" / ")} ${markRoute}`]
 			: []),
 	].join(", and ");
 };
@@ -433,7 +433,7 @@ const planTextStyle = (
 	const style = requestedStyle(params);
 	if (definition?.features.text === "source") {
 		throw new DocOperationError(
-			`${id} ("${object.type}") holds its text as a plain string that takes no styling on part of it, so ${describeWholeTextRoute(style, "into the text itself with setText, where its syntax has a form for it")}`,
+			`${id} ("${object.type}") holds its text as a plain string that takes no styling on part of it, so ${describeWholeTextRoute(style, "in the text itself with setText, where its syntax has a form for it")}`,
 		);
 	}
 	if (isTextRows(target.text)) {

@@ -26,6 +26,7 @@ import {
 	cssValueValidator,
 	enumValidator,
 	numberValidator,
+	stringValidator,
 	validateFields,
 } from "../fields/fieldValidators";
 import type { DocFieldValidator } from "../fields/fieldValidators";
@@ -59,7 +60,7 @@ const inlineTextStyleValidators = {
  */
 const textLinkValidator: DocFieldValidator = (value, path) => {
 	if (!isString(value)) {
-		return [{ path, message: "must be a string", severity: "error" }];
+		return stringValidator(value, path);
 	}
 	if (isTextLinkUrl(value)) {
 		return [];

@@ -749,12 +749,12 @@ describe("setInlineTextStyle on a slot of rows", () => {
 		[
 			"a mark to the row's own runs",
 			{ link: "https://example.com" },
-			"so write link on the runs of the row's own text in the document",
+			"so change link on the runs of the row's own text in the document",
 		],
 		[
 			"both, each its own way",
 			{ fontWeight: "bold", link: null, code: true as const },
-			"so use setStyle to style the whole of it, and write link / code on the runs of the row's own text in the document",
+			"so use setStyle to style the whole of it, and change link / code on the runs of the row's own text in the document",
 		],
 	])("sends %s", (_label, style, route) => {
 		expect(() =>
@@ -909,7 +909,7 @@ describe("a source-text type's body", () => {
 				link: "https://example.com",
 			}),
 		).toThrow(
-			'source-card-1 ("source-card") holds its text as a plain string that takes no styling on part of it, so write link into the text itself with setText, where its syntax has a form for it',
+			'source-card-1 ("source-card") holds its text as a plain string that takes no styling on part of it, so change link in the text itself with setText, where its syntax has a form for it',
 		);
 	});
 

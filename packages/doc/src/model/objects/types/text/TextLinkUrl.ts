@@ -1,25 +1,36 @@
 import { isString } from "@jiscribe/basic-validators";
 
-/** Longest URL a link may hold, in UTF-16 code units — the `maxLength` the JSON schema states for it. */
+/**
+ * Longest URL a link may hold, in UTF-16 code units. The JSON schema states the same
+ * number as its `maxLength`, which counts code points, so only a URL holding
+ * characters outside the BMP can be over this one and within that.
+ */
 export const TEXT_LINK_URL_MAX_LENGTH = 2048;
+
+/**
+ * Longest `user@host:port` a link may hold, the length a domain name is held to. A URL
+ * parser takes time growing with the square of a host outside ASCII, so a longer one is
+ * refused before it is asked.
+ */
+const TEXT_LINK_URL_MAX_AUTHORITY_LENGTH = 253;
 
 /**
  * The form a link's URL is written in, as the source of a regular expression the
  * JSON schema states verbatim as its `pattern` (so it carries no flag of its own,
  * and spells both cases of a scheme out):
  *
- * - `http://` / `https://` with a host right after the slashes. A URL parser reads
+ * - `http://` / `https://` with a host right after the slashes, up to
+ *   {@link TEXT_LINK_URL_MAX_AUTHORITY_LENGTH} characters of it. A URL parser reads
  *   `https:settings` too, but as a relative link on an https page.
  * - `mailto:` with a recipient.
  * - No whitespace or control character anywhere.
  */
-export const TEXT_LINK_URL_PATTERN =
-	"^(?:[Hh][Tt][Tt][Pp][Ss]?://[^/?#\\\\\\s\\u0000-\\u001f\\u007f-\\u009f]|[Mm][Aa][Ii][Ll][Tt][Oo]:[^?#\\s\\u0000-\\u001f\\u007f-\\u009f])[^\\s\\u0000-\\u001f\\u007f-\\u009f]*$";
+export const TEXT_LINK_URL_PATTERN = `^(?:[Hh][Tt][Tt][Pp][Ss]?://[^/?#\\\\\\s\\u0000-\\u001f\\u007f-\\u009f]{1,${TEXT_LINK_URL_MAX_AUTHORITY_LENGTH}}(?![^/?#\\\\])|[Mm][Aa][Ii][Ll][Tt][Oo]:[^?#\\s\\u0000-\\u001f\\u007f-\\u009f])[^\\s\\u0000-\\u001f\\u007f-\\u009f]*$`;
 
 const textLinkUrlPattern = new RegExp(TEXT_LINK_URL_PATTERN, "u");
 
 /** What a refused link is told, as the predicate a field name reads in front of. */
-export const TEXT_LINK_URL_REQUIREMENT = `must be an absolute http:, https: or mailto: URL with no whitespace, at most ${TEXT_LINK_URL_MAX_LENGTH} characters long`;
+export const TEXT_LINK_URL_REQUIREMENT = `must be an absolute http:, https: or mailto: URL with no whitespace, at most ${TEXT_LINK_URL_MAX_LENGTH} characters long (${TEXT_LINK_URL_MAX_AUTHORITY_LENGTH} up to its path)`;
 
 /**
  * Whether a string is within the length and the form a link's URL is held to: the

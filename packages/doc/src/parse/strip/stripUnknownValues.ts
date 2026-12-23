@@ -6,6 +6,7 @@ import { isStrokeDashType } from "../../model/objects/types/StrokeDashType";
 import { isTextAlign } from "../../model/objects/types/text/TextAlign";
 import { isTextLayout } from "../../model/objects/types/text/TextLayout";
 import {
+	hasTextLinkUrlForm,
 	isTextLinkUrl,
 	TEXT_LINK_URL_REQUIREMENT,
 } from "../../model/objects/types/text/TextLinkUrl";
@@ -60,16 +61,17 @@ export type StripUnknownValuesResult = {
  *
  * A run is told by its shape alone — `text` a string — and only among the elements
  * of an array, `link` being a name a shape may hold something else under: a node, a
- * text slot and a connector label carrying one are not asked.
+ * text slot held by name and a connector label carrying one are not asked. Anything
+ * else of that shape in an array is, a table's cell included.
  */
-const isRunWithUnknownLink = (element: unknown): element is ObjectTreeNode =>
-	isObject(element) &&
-	isString(element.link) &&
-	isString(element.text) &&
-	!isTextLinkUrl(element.link);
+const isRunWithUnknownLink = (value: unknown): value is ObjectTreeNode =>
+	isObject(value) &&
+	isString(value.link) &&
+	isString(value.text) &&
+	!isTextLinkUrl(value.link);
 
 /** {@link containsUnknownValue} for an array element, which may be a run. */
-const elementContainsUnknownValue = (element: unknown): boolean =>
+const hasUnknownValueInElement = (element: unknown): boolean =>
 	isRunWithUnknownLink(element) || containsUnknownValue(element);
 
 /**
@@ -81,7 +83,7 @@ const elementContainsUnknownValue = (element: unknown): boolean =>
  */
 const containsUnknownValue = (value: unknown): boolean => {
 	if (isArray(value)) {
-		return value.some(elementContainsUnknownValue);
+		return value.some(hasUnknownValueInElement);
 	}
 	if (!isObject(value)) {
 		return false;
@@ -106,15 +108,17 @@ const containsUnknownValue = (value: unknown): boolean => {
 	return false;
 };
 
-/** Any value below a node: an array, a nested object, or a leaf that is left alone. */
+/**
+ * Any value below a node: an array, a nested object, or a leaf that is left alone.
+ * Reached only once {@link containsUnknownValue} has found something in the node, and
+ * asks it nothing more: asked again at each level, it would judge one link as many
+ * times as the link is levels deep.
+ */
 const stripValue = (
 	value: unknown,
 	path: string,
 	ownerId: string | undefined,
 ): { value: unknown; warnings: readonly SemanticDiagnostic[] } => {
-	if (!containsUnknownValue(value)) {
-		return { value, warnings: noWarnings };
-	}
 	if (isArray(value)) {
 		const warnings: SemanticDiagnostic[] = [];
 		let changed = false;
@@ -124,8 +128,12 @@ const stripValue = (
 			if (isRunWithUnknownLink(element)) {
 				warnings.push({
 					path: `${elementPath}.link`,
-					message: `The link of a run ${TEXT_LINK_URL_REQUIREMENT}: this one was ignored and will be dropped on save.`,
+					message: `A link ${TEXT_LINK_URL_REQUIREMENT}: this one was ignored and will be dropped on save.`,
 					severity: "warning",
+					// The schema states the form, and leaves what only a URL parser finds.
+					...(hasTextLinkUrlForm(element.link as string)
+						? { beyondSchema: true }
+						: {}),
 					...(ownerId !== undefined ? { id: ownerId } : {}),
 				});
 				const { link: _unknownLink, ...withoutLink } = element;

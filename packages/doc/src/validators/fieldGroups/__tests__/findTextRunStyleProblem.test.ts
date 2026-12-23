@@ -27,7 +27,7 @@ describe("findTextRunStyleProblem", () => {
 		).toBe(
 			[
 				"fontColor: must be a safe CSS color value",
-				"link: must be an absolute http:, https: or mailto: URL with no whitespace, at most 2048 characters long",
+				"link: must be an absolute http:, https: or mailto: URL with no whitespace, at most 2048 characters long (253 up to its path)",
 				'highlight: must be a CSS color other than "auto"',
 				"code: must be true (a run that is not code leaves it out)",
 			].join("; "),

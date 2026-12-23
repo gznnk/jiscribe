@@ -27,18 +27,15 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   Rewriting a text keeps a link on the characters that stay, and gives it to new
   ones only inside the link or in place of part of it.
 - **`docOps.setInlineTextStyle(s)` set the marks, and `null` takes one off**
-  (`jiscribe op … set_text_styles` and `table_set_text_style` too). A value the
-  document could not hold is refused before anything is written, the typography
-  included, where an unsafe `fontColor` used to be written.
+  (`jiscribe op … set_text_styles` and `table_set_text_style` too).
 - **`@jiscribe/doc` exports the run style**: `TextRunMarks`, `TextRunStyle`,
   `TextRunStyleChange`, `TEXT_RUN_MARK_KEYS`, `TEXT_RUN_STYLE_KEYS`,
   `hasValidTextRunStyle`, `isSameTextRunStyle`, `pickDefinedTextRunStyle`,
   `resolveRunFontFamily` (the family a run is drawn in), `isTextLinkUrl` with
   `TEXT_LINK_URL_PATTERN` / `TEXT_LINK_URL_MAX_LENGTH`, and
   `findTextRunStyleProblem` (why a style may not be written on a run).
-  `validateTextRunStyleFields` takes the place of `validateInlineTextStyleFields`
-  and checks the marks along with the typography. `@jiscribe/ai-tools-sdk` exports
-  `textRunMarkSchema` for a plugin tool decorating part of a text.
+  `@jiscribe/ai-tools-sdk` exports `textRunMarkSchema` for a plugin tool
+  decorating part of a text.
 - **`ObjectFeatures.transform` takes an object form, one flag per part
   (`@jiscribe/doc`).** `{ turnAndFlip?: boolean; aspectLock?: boolean }`:
   `turnAndFlip` gives the type's doc `rotation` / `flipX` / `flipY` and its
@@ -270,6 +267,9 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Changed
 
+- **`docOps.setInlineTextStyle(s)`, `set_text_styles` and `table_set_text_style`
+  refuse a value the document could not hold**, before anything is written. An
+  unsafe `fontColor` used to be written, and the file then failed to open.
 - **A shape with its text on the whole height and no stored height is drawn
   only as tall as its text (`@jiscribe/doc`).** With
   `textVerticalBasis: "frame"` (Text box: Full height) and no `height` (Fit
@@ -537,13 +537,17 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
 
 ### Removed
 
+- **Breaking: `validateInlineTextStyleFields` (`@jiscribe/doc`) is gone.** Use
+  `validateTextRunStyleFields`, which checks a run's marks along with its
+  typography.
 - **Breaking: `ObjectTransformHandles.rotate` (`@jiscribe/canvas`) is gone.**
   Whether the rotation knob is drawn follows the selection: it is drawn unless
   the selection holds, at any depth, an object of a frame type whose
   `features.transform` gives no `turnAndFlip`.
 - **Breaking: `@jiscribe/canvas/unstable`, `@jiscribe/doc/unstable` and every
   deeper `@jiscribe/doc` path are gone.** What they exported is on the package
-  roots: import from `@jiscribe/canvas` and `@jiscribe/doc` instead. That
+  roots, but for the `validateInlineTextStyleFields` removed above: import from
+  `@jiscribe/canvas` and `@jiscribe/doc` instead. That
   includes `@jiscribe/doc/parse`, `@jiscribe/doc/ops`, `@jiscribe/doc/png-source`,
   `@jiscribe/doc/svg-source` and the module paths the canvas reached into
   (`@jiscribe/doc/rules/…` and the like); only `./testing` stays. A plugin's `src/` and `e2e/` now take the canvas and

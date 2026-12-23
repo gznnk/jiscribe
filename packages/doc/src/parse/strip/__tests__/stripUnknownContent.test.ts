@@ -474,6 +474,52 @@ describe("stripUnknownContent", () => {
 			expect(JSON.stringify(result.data)).not.toContain("javascript:");
 		});
 
+		it("says when the JSON schema cannot tell the link is one it does not open", () => {
+			const result = strip(
+				doc([
+					rect("r1", {
+						text: [
+							{ text: "a", link: "https://<your-domain>/docs" },
+							{ text: "b", link: "docs/setup.md" },
+						],
+					}),
+				]),
+			);
+			expect(result.warnings.map(({ beyondSchema }) => beyondSchema)).toEqual([
+				true,
+				undefined,
+			]);
+		});
+
+		it("takes a table's cell for a run, being an array element holding text", () => {
+			const result = strip(
+				doc([rect("r1", { cells: [[{ text: "docs", link: "a/b" }]] })]),
+			);
+			expect(result.warnings.map(({ path }) => path)).toEqual([
+				"root[0].cells[0][0].link",
+			]);
+		});
+
+		it("judges a link no more often for being nested deeper", () => {
+			const countReadsAtDepth = (depth: number): number => {
+				let readCount = 0;
+				const run = {
+					text: "docs",
+					get link() {
+						readCount += 1;
+						return "https://example.com";
+					},
+				};
+				let nested: unknown = [run, { text: "more", link: "a/b" }];
+				for (let level = 0; level < depth; level += 1) {
+					nested = [nested];
+				}
+				strip(doc([rect("r1", { nested })]));
+				return readCount;
+			};
+			expect(countReadsAtDepth(50)).toBe(countReadsAtDepth(1));
+		});
+
 		it("returns the input unchanged when every link is one it opens", () => {
 			const input = doc([
 				rect("r1", { text: [{ text: "docs", link: "https://example.com" }] }),

@@ -10,6 +10,10 @@ import {
 const urlOfLength = (length: number): string =>
 	"https://example.com/".padEnd(length, "a");
 
+/** A host of exactly `length` characters, in labels no longer than a domain name allows. */
+const hostOfLength = (length: number): string =>
+	"a".repeat(length).replace(/(a{49})a/g, "$1.");
+
 describe("isTextLinkUrl", () => {
 	it.each([
 		["https", "https://example.com/a?b=c#d"],
@@ -19,6 +23,8 @@ describe("isTextLinkUrl", () => {
 		["an uppercase mailto", "MAILTO:someone@example.com"],
 		["a host and a path outside ASCII", "https://例え.jp/設計書"],
 		["the longest one", urlOfLength(TEXT_LINK_URL_MAX_LENGTH)],
+		["the longest host, then a path", `https://${hostOfLength(253)}/a`],
+		["the longest host and nothing more", `https://${hostOfLength(253)}`],
 	])("accepts %s", (_label, url) => {
 		expect(isTextLinkUrl(url)).toBe(true);
 	});
@@ -50,6 +56,7 @@ describe("isTextLinkUrl", () => {
 			"one character over the length",
 			urlOfLength(TEXT_LINK_URL_MAX_LENGTH + 1),
 		],
+		["a host one character over the length", `https://${hostOfLength(254)}/a`],
 		["a port only a URL parser refuses", "https://example.com:99999/"],
 		["a non-string", 1],
 		["null", null],
