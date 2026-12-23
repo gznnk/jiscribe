@@ -142,7 +142,7 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   `"draw"` `CanvasMode` an optional `path`. `interaction.getStatus()` reports
   an open path as `isDrawingPath` and counts it toward `isBusy`, beside a
   drag, a coasting pan and an open text editor.
-- **Canvas: a preview where only panning and zooming happen.** A toggle (the
+- **Canvas: a preview, to look at a diagram without editing it.** A toggle (the
   `previewToggle` toolbar item and the `togglePreview` command) at the end of
   `DEFAULT_TOOLBAR_VIEW_SECTION`, set off from zoom to fit by a divider, enters it:
   the chrome is hidden — the toolbar, the stencil bar, both sidebars, the

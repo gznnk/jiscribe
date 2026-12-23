@@ -81,7 +81,7 @@ covers that.
   are unreliable, and the reply says so. A viewer tab from an older build stays
   editable.
 - **`get_interaction_status` says when the canvas that answered is in
-  preview**, whoever put it there: it only pans and zooms, and its selection
+  preview**, whoever put it there: nothing is edited there, and its selection
   stays empty.
 - **`get_interaction_status` says when the user is placing a polyline's or
   polygon's vertices** one click at a time in the viewer, which the canvas now

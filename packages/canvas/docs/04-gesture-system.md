@@ -119,12 +119,13 @@ determine whether it should process the event. The registry holds exactly one ha
 `targetKind` (`controllers/registries/initializeGestureHandlerRegistry.ts`); where a kind needs finer splitting (by `targetId`, `data-action` / `data-part`, or event type), that
 handler is a router delegating to sub-handlers inside its own folder.
 
-In preview (`previewOwner !== null`: view-only, where only panning and zooming happen), `handleGesture`
+In preview (`previewOwner !== null`: view-only, where nothing is edited or selected), `handleGesture`
 rewrites every event whose `targetKind` is not `"menu"` into one on the background (`targetKind: "canvas"`,
 no `targetPart` / `targetAction`) before routing it. A press on a shape or a control arrives as a press on the
 background, so the per-target handlers never need to know about preview. Menus still reach their own handler
 (the one on screen in preview is the exit, `preview-exit`). `CanvasEventHandler` branches into preview right
-after its `hover` / `zoom` / `scroll` handling (`handlePanOnlyGesture`): a drag with any button pans, and nothing else
+after its `hover` / `zoom` / `scroll` handling (`handlePanOnlyGesture`): a drag with any button pans
+(but for a right-button one from a link, where the menu opens on the press), and nothing else
 (press, click, doubleClick, longPress) does anything — no selection, no context menu, no text-edit commit.
 A click on a link opens it all the same: that is the browser's doing, not a handler's.
 Which drags count as a pan that a second touch may turn into a pinch (`isViewportPanDrag`), and which view

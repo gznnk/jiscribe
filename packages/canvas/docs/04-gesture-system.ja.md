@@ -109,12 +109,12 @@ recognizer が取った押下（`pressed`）は、`click` / `doubleClick` / `dra
 登録する（`controllers/registries/initializeGestureHandlerRegistry.ts`）。さらに細かい分岐（`targetId` / `data-action` / `data-part` / イベント種）が要る kind では、
 そのハンドラがルーターになり、同じフォルダ内のサブハンドラへ委譲する。
 
-プレビュー中（`previewOwner !== null`。閲覧専用でパンとズームしかしない）は、`handleGesture` が
+プレビュー中（`previewOwner !== null`。閲覧専用で、編集も選択もしない）は、`handleGesture` が
 `targetKind` が `"menu"` 以外のイベントを背景（`targetKind: "canvas"`、`targetPart` / `targetAction` なし）への
 ものに書き換えてから振り分ける。図形やコントロールの上の押下も背景のものとして届くので、図形ごとのハンドラは
 プレビューを知らない。メニューだけは元のハンドラへ通す（プレビュー中に出ているのは出口 `preview-exit` だけ）。
 `CanvasEventHandler` は冒頭の `hover` / `zoom` / `scroll` の処理の直後でプレビューを分け（`handlePanOnlyGesture`）、
-どのボタンのドラッグもパンにし、それ以外（押下・click・doubleClick・longPress）では何もしない
+どのボタンのドラッグもパンにし（押した時点でメニューが開く環境での、リンクから始めた右ボタンのドラッグは除く）、それ以外（押下・click・doubleClick・longPress）では何もしない
 （選択・コンテキストメニュー・テキスト編集の確定も起きない）。リンクの click ではリンクが開くが、これは
 ハンドラではなくブラウザがすること。タッチの 2 本目でピンチへ移るパンの判定
 （`isViewportPanDrag`）と、スクロールの壁（`limitViewScroll`）もこれに揃え、プレビュー中はメニュー以外の

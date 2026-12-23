@@ -883,8 +883,8 @@ export type CanvasControllerState = CanvasState & {
 	isChromeExpanded: boolean;
 
 	/**
-	 * Who put the canvas into preview, the view-only state where a press pans and
-	 * nothing else is edited or selected (see `isPreviewing`): `"host"` for the
+	 * Who put the canvas into preview, the view-only state where nothing is edited
+	 * or selected (see `isPreviewing`): `"host"` for the
 	 * `viewOnly` prop, which no control on the canvas can leave; `"toggle"` for
 	 * the `togglePreview` command; null while editing. Neither entering nor
 	 * leaving touches `isChromeExpanded` or the panels, so the chrome comes back

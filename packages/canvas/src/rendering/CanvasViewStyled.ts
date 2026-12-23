@@ -26,7 +26,9 @@ export const Svg = styled.svg`
  * have (isTextLinkUrl). A Markdown body's links are held to no such rule, and the
  * rest of them (a relative path, `#heading`, `tel:`, `ftp:`) take no press: a
  * relative one would open an address of the page the canvas is on. The slashes are
- * part of the prefix because `https:settings` is relative too, on an https page.
+ * part of the prefix because `https:settings` is relative too, on an https page. The
+ * desktop app lets out links of these schemes alone (`viewerWindows.ts`), so one added
+ * here has to be added there.
  */
 export const PRESSABLE_LINK_SELECTOR =
 	'a[href^="http://" i], a[href^="https://" i], a[href^="mailto:" i]';

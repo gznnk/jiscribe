@@ -918,7 +918,8 @@ export class GestureRecognizer {
 	 * already lost both its activeness and its capture, and a bare
 	 * releasePointerCapture would throw NotFoundError (the same deferred-batch race
 	 * as capturePointer). The guard also makes the call a natural no-op for pointers
-	 * that were never captured (native-pointer targets).
+	 * that were never captured (native-pointer targets, a press on a link that
+	 * ended as a click).
 	 */
 	private releasePointer(pointerId: number): void {
 		const container = this.containerRef.current;

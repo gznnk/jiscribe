@@ -129,7 +129,7 @@ const describeInteractionStatus = ({
 		describeDrawingTool(drawingShapeType, isDrawingPath),
 		modal === null ? null : `the "${modal}" dialog is open`,
 		isPreviewing
-			? "the canvas is in preview: it pans and zooms only, and the selection stays empty"
+			? "the canvas is in preview: nothing is edited there, only looked at, and the selection stays empty"
 			: null,
 	].filter((part) => part !== null);
 	const holdNote =

@@ -142,6 +142,21 @@ test.describe("the links of a markdown body", () => {
 		);
 	});
 
+	test("keep the focus Tab moves to one in preview, and open on Enter", async ({
+		canvas,
+		page,
+	}) => {
+		await canvas.enterPreview();
+		const link = page.locator(`a[href="${DOCS_URL}"]`);
+		await page.keyboard.press("Tab");
+		await expect(link).toBeFocused();
+		const [openedPage] = await Promise.all([
+			page.context().waitForEvent("page"),
+			page.keyboard.press("Enter"),
+		]);
+		await expect.poll(() => openedPage.url()).toBe(DOCS_URL);
+	});
+
 	test("take no press in preview when they lead anywhere else, so a drag from one pans", async ({
 		canvas,
 		page,

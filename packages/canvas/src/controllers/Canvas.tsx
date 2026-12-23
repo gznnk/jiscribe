@@ -884,7 +884,7 @@ const CanvasComponent = ({
 								textEditObjectId={textEditObjectId}
 								editingTextSlotId={editingTextSlotId}
 								isContentPointerInert={drawingPresetId !== null || isPreviewing}
-								isLinkPressable={isPreviewing && drawingPresetId === null}
+								isLinkPressable={isPreviewing}
 								renderedObjectIds={renderedObjectIds}
 								movePreview={movePreview}
 								showGrid={grid?.show}
