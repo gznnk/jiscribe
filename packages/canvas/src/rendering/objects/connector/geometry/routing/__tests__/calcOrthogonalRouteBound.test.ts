@@ -65,8 +65,16 @@ describe("calcOrthogonalRouteBound", () => {
 						const target = frameObj("t", dx, dy, width, height, rotation);
 						for (const sourceFace of FACES) {
 							for (const targetFace of FACES) {
-								const sourcePoint = calcConnectPoint(source, sourceFace);
-								const targetPoint = calcConnectPoint(target, targetFace);
+								const sourcePoint = calcConnectPoint(
+									source,
+									sourceFace,
+									"rect",
+								);
+								const targetPoint = calcConnectPoint(
+									target,
+									targetFace,
+									"rect",
+								);
 								const path = resolveOrthogonalRoute(
 									connectPoint(sourceFace),
 									connectPoint(targetFace),
@@ -102,8 +110,8 @@ describe("calcOrthogonalRouteBound", () => {
 				if (sourceFace === targetFace) {
 					continue;
 				}
-				const sourcePoint = calcConnectPoint(shape, sourceFace);
-				const targetPoint = calcConnectPoint(shape, targetFace);
+				const sourcePoint = calcConnectPoint(shape, sourceFace, "rect");
+				const targetPoint = calcConnectPoint(shape, targetFace, "rect");
 				const path = resolveOrthogonalRoute(
 					connectPoint(sourceFace),
 					connectPoint(targetFace),

@@ -9,7 +9,6 @@ import {
 	calcFullBoxTextRegion,
 	calcOneLineAutoHeight,
 	isOwnTopEdgeMovedOffBoxTop,
-	readTurnAndFlip,
 	resolveTextSlotStyle,
 } from "@jiscribe/doc";
 import type { Frame } from "@jiscribe/geometry";
@@ -20,6 +19,7 @@ import {
 	roundToDecimal,
 } from "@jiscribe/geometry";
 
+import { readTurnAndFlip } from "./readTransformedFrame";
 import type { ObjectState } from "../base/ObjectState";
 import { isTextStyleState } from "../base/TextStyleState";
 import { resolveTextObjectFont } from "../primitives/text/resolveTextObjectFont";
@@ -39,8 +39,8 @@ import { readRichTextSlot } from "../types/TextSlots";
  * the browser then wraps the text into.
  *
  * The shape's `textVerticalBasis` goes into the measurement as well, so
- * switching a body onto the whole height grows the box that holds it rather than
- * pushing the same box's text over the type's own decoration.
+ * switching a body onto the whole height shrinks the box to what the text alone
+ * needs, giving up the room set aside for its type's own decoration.
  *
  * @param state - The shape to re-measure; one with no flag, no frame or no text is returned untouched
  * @param textRegion - The type's doc region calculator (`ObjectDocDefinition.textRegion`), which a type offered auto height declares as its text slot's region too, so it is where the overlay draws; undefined measures against the whole box

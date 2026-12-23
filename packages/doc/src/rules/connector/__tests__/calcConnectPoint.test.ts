@@ -9,7 +9,6 @@ import {
 	calcEdgeAnchorPoint,
 	calcExtraConnectPoint,
 	calcExtraConnectPointDirection,
-	type AnchorFrame,
 } from "../calcConnectPoint";
 
 const baseFrame: TransformedFrame = {
@@ -34,13 +33,9 @@ const homePlate: Point[] = [
 // The rectangular band above the tip, as the type's anchorRegion would report it.
 const bodyBand: Rect = { x: -50, y: -50, width: 100, height: 70 };
 
-// An ellipse as its state arrives (features stamped): rx 50 / ry 30, no outline
-// polygon registered.
-const ellipseFrame: AnchorFrame = {
-	...baseFrame,
-	height: 60,
-	features: { geometry: "ellipse" },
-};
+// The box of an ellipse of rx 50 / ry 30, passed with geometry "ellipse" and no
+// outline polygon.
+const ellipseFrame: TransformedFrame = { ...baseFrame, height: 60 };
 
 // The ellipse's own bounding box as a polygon, to stand in for a registered outline.
 const ellipseBox: Point[] = [
@@ -54,25 +49,33 @@ describe("calcConnectPoint", () => {
 	describe("with an outline", () => {
 		it("centers the side anchors on the anchor region, not the bounding box", () => {
 			expect(
-				calcConnectPoint(baseFrame, "leftCenter", homePlate, bodyBand),
+				calcConnectPoint(baseFrame, "leftCenter", "rect", homePlate, bodyBand),
 			).toEqual({ x: -50, y: -15 });
 			expect(
-				calcConnectPoint(baseFrame, "rightCenter", homePlate, bodyBand),
+				calcConnectPoint(baseFrame, "rightCenter", "rect", homePlate, bodyBand),
 			).toEqual({ x: 50, y: -15 });
 		});
 
 		it("keeps the top / bottom anchors on the silhouette's extremes", () => {
 			expect(
-				calcConnectPoint(baseFrame, "topCenter", homePlate, bodyBand),
+				calcConnectPoint(baseFrame, "topCenter", "rect", homePlate, bodyBand),
 			).toEqual({ x: 0, y: -50 });
 			// straight down from the region center lands on the tip
 			expect(
-				calcConnectPoint(baseFrame, "bottomCenter", homePlate, bodyBand),
+				calcConnectPoint(
+					baseFrame,
+					"bottomCenter",
+					"rect",
+					homePlate,
+					bodyBand,
+				),
 			).toEqual({ x: 0, y: 50 });
 		});
 
 		it("falls back to the bounding-box center band without an anchor region", () => {
-			expect(calcConnectPoint(baseFrame, "leftCenter", homePlate)).toEqual({
+			expect(
+				calcConnectPoint(baseFrame, "leftCenter", "rect", homePlate),
+			).toEqual({
 				x: -50,
 				y: 0,
 			});
@@ -82,6 +85,7 @@ describe("calcConnectPoint", () => {
 			const rotated = calcConnectPoint(
 				{ ...baseFrame, rotation: 90 },
 				"leftCenter",
+				"rect",
 				homePlate,
 				bodyBand,
 			);
@@ -92,6 +96,7 @@ describe("calcConnectPoint", () => {
 				calcConnectPoint(
 					{ ...baseFrame, scaleX: -1 },
 					"leftCenter",
+					"rect",
 					homePlate,
 					bodyBand,
 				),
@@ -103,22 +108,24 @@ describe("calcConnectPoint", () => {
 		it("resolves the bounding-box edge midpoint, matching calcFrameKeyPoint", () => {
 			const frame = { ...baseFrame, cx: 200, cy: 300, width: 100, height: 60 };
 
-			expect(calcConnectPoint(frame, "leftCenter")).toEqual({
+			expect(calcConnectPoint(frame, "leftCenter", "rect")).toEqual({
 				x: 150,
 				y: 300,
 			});
-			expect(calcConnectPoint(frame, "bottomCenter")).toEqual({
+			expect(calcConnectPoint(frame, "bottomCenter", "rect")).toEqual({
 				x: 200,
 				y: 330,
 			});
 		});
 
 		it("still applies the anchor region on the axis the ray does not travel", () => {
-			expect(calcConnectPoint(baseFrame, "leftCenter", null, bodyBand)).toEqual(
-				{ x: -50, y: -15 },
-			);
+			expect(
+				calcConnectPoint(baseFrame, "leftCenter", "rect", null, bodyBand),
+			).toEqual({ x: -50, y: -15 });
 			// travelling vertically, so the region only shifts x (unchanged here)
-			expect(calcConnectPoint(baseFrame, "topCenter", null, bodyBand)).toEqual({
+			expect(
+				calcConnectPoint(baseFrame, "topCenter", "rect", null, bodyBand),
+			).toEqual({
 				x: 0,
 				y: -50,
 			});
@@ -127,10 +134,14 @@ describe("calcConnectPoint", () => {
 
 	describe("on an ellipse", () => {
 		it("resolves the edge midpoints to the arc's extremes, the same points the box gives", () => {
-			const topCenter = calcConnectPoint(ellipseFrame, "topCenter");
+			const topCenter = calcConnectPoint(ellipseFrame, "topCenter", "ellipse");
 			expect(topCenter.x).toBeCloseTo(0);
 			expect(topCenter.y).toBeCloseTo(-30);
-			const rightCenter = calcConnectPoint(ellipseFrame, "rightCenter");
+			const rightCenter = calcConnectPoint(
+				ellipseFrame,
+				"rightCenter",
+				"ellipse",
+			);
 			expect(rightCenter.x).toBeCloseTo(50);
 			expect(rightCenter.y).toBeCloseTo(0);
 		});
@@ -138,12 +149,18 @@ describe("calcConnectPoint", () => {
 		it("lands on the arc when an anchor region moves the ray off the center", () => {
 			// The ray starts at local x = 30, where the arc sits at y = -24 and the
 			// box's top edge at -30.
-			const point = calcConnectPoint(ellipseFrame, "topCenter", null, {
-				x: 10,
-				y: -30,
-				width: 40,
-				height: 60,
-			});
+			const point = calcConnectPoint(
+				ellipseFrame,
+				"topCenter",
+				"ellipse",
+				null,
+				{
+					x: 10,
+					y: -30,
+					width: 40,
+					height: 60,
+				},
+			);
 			expect(point.x).toBeCloseTo(30);
 			expect(point.y).toBeCloseTo(-24);
 		});
@@ -153,7 +170,7 @@ describe("calcConnectPoint", () => {
 		// A plugin calculator dividing by a degenerate shape size can hand back NaN.
 		const broken = { x: NaN, y: NaN, width: NaN, height: NaN };
 		expect(
-			calcConnectPoint(baseFrame, "leftCenter", homePlate, broken),
+			calcConnectPoint(baseFrame, "leftCenter", "rect", homePlate, broken),
 		).toEqual({ x: -50, y: 0 });
 	});
 });
@@ -262,49 +279,81 @@ describe("calcEdgeAnchorPoint", () => {
 			["left", "leftCenter"],
 		] as const) {
 			expect(
-				calcEdgeAnchorPoint(baseFrame, { kind: "edge", side, t: 0.5 }),
-			).toEqual(calcConnectPoint(baseFrame, connectPointId));
+				calcEdgeAnchorPoint(baseFrame, { kind: "edge", side, t: 0.5 }, "rect"),
+			).toEqual(calcConnectPoint(baseFrame, connectPointId, "rect"));
 		}
 	});
 
 	it("measures t left → right on the horizontal sides", () => {
 		expect(
-			calcEdgeAnchorPoint(baseFrame, { kind: "edge", side: "top", t: 0.25 }),
+			calcEdgeAnchorPoint(
+				baseFrame,
+				{ kind: "edge", side: "top", t: 0.25 },
+				"rect",
+			),
 		).toEqual({ x: -25, y: -50 });
 		expect(
-			calcEdgeAnchorPoint(baseFrame, { kind: "edge", side: "bottom", t: 0.75 }),
+			calcEdgeAnchorPoint(
+				baseFrame,
+				{ kind: "edge", side: "bottom", t: 0.75 },
+				"rect",
+			),
 		).toEqual({ x: 25, y: 50 });
 	});
 
 	it("measures t top → bottom on the vertical sides", () => {
 		expect(
-			calcEdgeAnchorPoint(baseFrame, { kind: "edge", side: "left", t: 0.25 }),
+			calcEdgeAnchorPoint(
+				baseFrame,
+				{ kind: "edge", side: "left", t: 0.25 },
+				"rect",
+			),
 		).toEqual({ x: -50, y: -25 });
 		expect(
-			calcEdgeAnchorPoint(baseFrame, { kind: "edge", side: "right", t: 0.75 }),
+			calcEdgeAnchorPoint(
+				baseFrame,
+				{ kind: "edge", side: "right", t: 0.75 },
+				"rect",
+			),
 		).toEqual({ x: 50, y: 25 });
 	});
 
 	it("clamps a ratio outside 0..1 and reads a non-finite one as the midpoint", () => {
 		expect(
-			calcEdgeAnchorPoint(baseFrame, { kind: "edge", side: "top", t: 2 }),
+			calcEdgeAnchorPoint(
+				baseFrame,
+				{ kind: "edge", side: "top", t: 2 },
+				"rect",
+			),
 		).toEqual({ x: 50, y: -50 });
 		expect(
-			calcEdgeAnchorPoint(baseFrame, { kind: "edge", side: "top", t: -1 }),
+			calcEdgeAnchorPoint(
+				baseFrame,
+				{ kind: "edge", side: "top", t: -1 },
+				"rect",
+			),
 		).toEqual({ x: -50, y: -50 });
 		expect(
-			calcEdgeAnchorPoint(baseFrame, { kind: "edge", side: "top", t: NaN }),
+			calcEdgeAnchorPoint(
+				baseFrame,
+				{ kind: "edge", side: "top", t: NaN },
+				"rect",
+			),
 		).toEqual({ x: 0, y: -50 });
 	});
 
 	it("carries the shape's rotation, so the local side turns with it", () => {
 		const rotated: TransformedFrame = { ...baseFrame, rotation: 90 };
 		// Local (-25, -50) rotates to (50, -25).
-		const point = calcEdgeAnchorPoint(rotated, {
-			kind: "edge",
-			side: "top",
-			t: 0.25,
-		});
+		const point = calcEdgeAnchorPoint(
+			rotated,
+			{
+				kind: "edge",
+				side: "top",
+				t: 0.25,
+			},
+			"rect",
+		);
 		expect(point.x).toBeCloseTo(50);
 		expect(point.y).toBeCloseTo(-25);
 	});
@@ -312,7 +361,11 @@ describe("calcEdgeAnchorPoint", () => {
 	it("mirrors the ratio under a flip rather than renumbering it", () => {
 		const flipped: TransformedFrame = { ...baseFrame, scaleX: -1 };
 		expect(
-			calcEdgeAnchorPoint(flipped, { kind: "edge", side: "top", t: 0.25 }),
+			calcEdgeAnchorPoint(
+				flipped,
+				{ kind: "edge", side: "top", t: 0.25 },
+				"rect",
+			),
 		).toEqual({ x: 25, y: -50 });
 	});
 
@@ -323,6 +376,7 @@ describe("calcEdgeAnchorPoint", () => {
 			calcEdgeAnchorPoint(
 				baseFrame,
 				{ kind: "edge", side: "bottom", t: 0.25 },
+				"rect",
 				homePlate,
 				bodyBand,
 			),
@@ -331,30 +385,41 @@ describe("calcEdgeAnchorPoint", () => {
 
 	it("falls back to the bounding box when the ray misses the outline", () => {
 		expect(
-			calcEdgeAnchorPoint(baseFrame, { kind: "edge", side: "top", t: 0.25 }, [
-				{ x: 0, y: 0 },
-			]),
+			calcEdgeAnchorPoint(
+				baseFrame,
+				{ kind: "edge", side: "top", t: 0.25 },
+				"rect",
+				[{ x: 0, y: 0 }],
+			),
 		).toEqual({ x: -25, y: -50 });
 	});
 
 	describe("on an ellipse", () => {
 		it("lands on the arc, not on the bounding box", () => {
 			// t 0.8 starts the ray at local x = 30, where the arc sits at y = -24.
-			const point = calcEdgeAnchorPoint(ellipseFrame, {
-				kind: "edge",
-				side: "top",
-				t: 0.8,
-			});
+			const point = calcEdgeAnchorPoint(
+				ellipseFrame,
+				{
+					kind: "edge",
+					side: "top",
+					t: 0.8,
+				},
+				"ellipse",
+			);
 			expect(point.x).toBeCloseTo(30);
 			expect(point.y).toBeCloseTo(-24);
 		});
 
 		it("reproduces the matching edge midpoint at t 0.5", () => {
-			const point = calcEdgeAnchorPoint(ellipseFrame, {
-				kind: "edge",
-				side: "left",
-				t: 0.5,
-			});
+			const point = calcEdgeAnchorPoint(
+				ellipseFrame,
+				{
+					kind: "edge",
+					side: "left",
+					t: 0.5,
+				},
+				"ellipse",
+			);
 			expect(point.x).toBeCloseTo(-50);
 			expect(point.y).toBeCloseTo(0);
 		});
@@ -364,6 +429,7 @@ describe("calcEdgeAnchorPoint", () => {
 			const point = calcEdgeAnchorPoint(
 				{ ...ellipseFrame, rotation: 90, scaleX: -1 },
 				{ kind: "edge", side: "top", t: 0.8 },
+				"ellipse",
 			);
 			expect(point.x).toBeCloseTo(24);
 			expect(point.y).toBeCloseTo(-30);
@@ -374,16 +440,18 @@ describe("calcEdgeAnchorPoint", () => {
 				calcEdgeAnchorPoint(
 					ellipseFrame,
 					{ kind: "edge", side: "top", t: 0.8 },
+					"ellipse",
 					ellipseBox,
 				),
 			).toEqual({ x: 30, y: -30 });
 		});
 
-		it("reads a bare frame as a rectangle", () => {
+		it("reads an undefined geometry as a rectangle", () => {
 			expect(
 				calcEdgeAnchorPoint(
 					{ ...baseFrame, height: 60 },
 					{ kind: "edge", side: "top", t: 0.8 },
+					undefined,
 				),
 			).toEqual({ x: 30, y: -30 });
 		});

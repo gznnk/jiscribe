@@ -29,11 +29,11 @@ import { readOpenTextEdit } from "../../../textEdit/readOpenTextEdit";
  * commit taking its slot away changed beside it through the kind's `delete`
  * (connector ends moved by its `connectPointRemap`).
  *
- * The keyPoints, bboxes and snap candidates frozen beside `objects` are not
- * rebuilt. A commit that writes text changes none of the
+ * The keyPoints, bboxes, bboxEntries and snap candidates frozen beside `objects`
+ * are not rebuilt. A commit that writes text changes none of the
  * geometry they were frozen from (an auto-height resize lands later, in the
  * reducer). One that takes the slot away runs the kind's `delete`, which may;
- * the only kind doing so is the connector label, and those three hold no
+ * the only kind doing so is the connector label, and none of those hold a
  * connector. A kind whose `delete` moves or resizes a framed object needs them
  * rebuilt here.
  *

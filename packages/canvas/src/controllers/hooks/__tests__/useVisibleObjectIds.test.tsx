@@ -8,12 +8,14 @@ import type { Viewport } from "../../../rendering/Viewport";
 import { twoRectsWithConnectorDoc } from "../../commands/__tests__/support/fixtures";
 import { createTestState } from "../../reducer/__tests__/support/createTestState";
 import { createTestRegistries } from "../../registries/createCanvasRegistries";
+import type { VisualExtentRegistries } from "../../utils/extent/VisualExtentRegistries";
 import { useVisibleObjectIds } from "../useVisibleObjectIds";
 
 /**
  * The hook's own contract on top of calcVisibleObjectIds (tested on its own):
  * the returned Set keeps its identity while the membership holds, so a pan that
- * crosses no object boundary leaves the memoized ObjectsRenderer alone.
+ * crosses no object boundary leaves the memoized ObjectsRenderer alone, and what
+ * was measured on one render is kept for the next.
  */
 
 // Without this React treats every `act` below as unsupported and warns.
@@ -47,7 +49,10 @@ const farAwayViewport: Viewport = { ...homeViewport, minX: 5000 };
 type ProbeProps = { viewport: Viewport; textEditObjectId: string | null };
 
 /** Mounts the hook and returns a way to re-render it, reading back the Set it returned. */
-const mount = (initialProps: ProbeProps) => {
+const mount = (
+	initialProps: ProbeProps,
+	probeRegistries: VisualExtentRegistries = registries,
+) => {
 	let returned: ReadonlySet<string> | null = null;
 	const Probe = ({ viewport, textEditObjectId }: ProbeProps) => {
 		returned = useVisibleObjectIds(
@@ -55,7 +60,7 @@ const mount = (initialProps: ProbeProps) => {
 			rootIds,
 			viewport,
 			textEditObjectId,
-			registries,
+			probeRegistries,
 		);
 		return null;
 	};
@@ -113,5 +118,26 @@ describe("useVisibleObjectIds", () => {
 			textEditObjectId: "rect-1",
 		});
 		expect([...first]).toEqual(["rect-1"]);
+	});
+
+	it("measures no object again on a render that only moved the camera", () => {
+		let measureCount = 0;
+		const { render } = mount(
+			{ viewport: homeViewport, textEditObjectId: null },
+			{
+				...registries,
+				objectVisualBounds: {
+					get: (type) => {
+						measureCount++;
+						return registries.objectVisualBounds.get(type);
+					},
+				},
+			},
+		);
+		expect(measureCount).toBeGreaterThan(0);
+		measureCount = 0;
+		render({ viewport: farAwayViewport, textEditObjectId: null });
+		render({ viewport: homeViewport, textEditObjectId: null });
+		expect(measureCount).toBe(0);
 	});
 });

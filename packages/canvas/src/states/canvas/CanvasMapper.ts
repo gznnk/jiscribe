@@ -474,7 +474,7 @@ export const canvasToDoc = (
 		return parentDoc;
 	};
 
-	// Never kept: restoreOpaqueObjects splices it in place.
+	// Never kept: restoreOpaqueObjects rewrites it in place.
 	const rootDocs = state.rootIds.map((id) => reconstructObject(id));
 	previousNodesByMapper.set(mapper, convertedNodes);
 

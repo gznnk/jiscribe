@@ -3,6 +3,8 @@ import type { CanvasDriver } from "@jiscribe/canvas-sdk/testing/e2e";
 
 import {
 	cellCenter,
+	cellRect,
+	drawnTextCenter,
 	drawnTextDecoration,
 	fillCell,
 	selectedCellIds,
@@ -63,5 +65,38 @@ test.describe("table cell text format from the properties sidebar", () => {
 		await expect.poll(() => drawnTextDecoration(canvas, "under")).toBe("none");
 		expect(await drawnTextDecoration(canvas, "both")).toBe("line-through");
 		await expect(underline).toHaveAttribute("aria-pressed", "false");
+	});
+
+	test("aligns a picked cell to the top of a row its neighbour made taller, that cell alone", async ({
+		canvas,
+	}) => {
+		const id = await canvas.placeShape("Table");
+		await fillCell(canvas, id, "r0c0", "tall");
+		await fillCell(canvas, id, "r0c1", "short");
+		await canvas.openPropertyPanel();
+
+		await pickCell(canvas, id, "r0c0", "r1c0");
+		const fontSize = canvas.page.locator(
+			selectors.propertyPanelField("fontSize"),
+		);
+		await fontSize.fill("60");
+		await fontSize.press("Enter");
+		await expect
+			.poll(async () => (await cellRect(canvas, id, "r0c1")).height)
+			.toBeGreaterThan(80);
+
+		await canvas.clickAt(await cellCenter(canvas, id, "r0c1"));
+		const centeredY = (await drawnTextCenter(canvas, "short")).y;
+		await canvas.page.click(selectors.propertyPanelSet("verticalAlign", "top"));
+
+		await expect
+			.poll(async () => (await drawnTextCenter(canvas, "short")).y)
+			.toBeLessThan(centeredY - 20);
+		const saved = (await canvas.savedDoc()).root.find(
+			(object) => object.id === id,
+		);
+		expect(JSON.stringify(saved).match(/"verticalAlign":"top"/g)).toHaveLength(
+			1,
+		);
 	});
 });

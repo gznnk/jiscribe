@@ -1,11 +1,8 @@
+import type { ObjectFeatures } from "@jiscribe/doc";
+import { IDENTITY_TRANSFORM } from "@jiscribe/geometry";
 import { describe, expect, it } from "vitest";
 
-import type { ObjectFeatures } from "../../../model/objects/types/ObjectFeatures";
-import {
-	IDENTITY_TRANSFORM,
-	readTurnAndFlip,
-	readTransformedFrame,
-} from "../readTransformedFrame";
+import { readTurnAndFlip, readTransformedFrame } from "../readTransformedFrame";
 
 const frame = { cx: 50, cy: 30, width: 100, height: 60 };
 
@@ -95,6 +92,18 @@ describe("readTransformedFrame", () => {
 			scaleX: 1,
 			scaleY: 1,
 		});
+	});
+});
+
+describe("features that are not an object", () => {
+	// A paste measures the clipboard's objects before their features are stamped
+	// anew (handlePaste), so whatever the clipboard wrote there reaches the reader.
+	it.each([null, "rect", 1])("reads features %s as none", (carried) => {
+		const turned = { ...frame, rotation: 45, scaleX: 1, scaleY: -1 };
+		const state = { ...turned, features: carried };
+
+		expect(readTurnAndFlip(state)).toBe(state);
+		expect(readTransformedFrame(state)).toBe(state);
 	});
 });
 

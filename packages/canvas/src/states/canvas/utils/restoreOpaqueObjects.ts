@@ -52,8 +52,8 @@ const resolveAfterId = (
  * left out, the way deleting a shape takes its connectors on the canvas; kept,
  * it would leave the document with a dangling reference the parser rejects.
  *
- * @param root - The rebuilt root, fresh from `canvasToDoc`, since it is spliced
- *   in place; every object in it of a type `isParentType` accepts must carry a
+ * @param root - The rebuilt root, fresh from `canvasToDoc`, since it is
+ *   rewritten in place; every object in it of a type `isParentType` accepts must carry a
  *   `children` array
  * @param placements - The state's opaque objects, in document order; objects
  *   that go back to the same point keep that order
@@ -109,6 +109,9 @@ export const restoreOpaqueObjects = (
 		...(docsByAfterId.get(undefined) ?? []),
 		...root.flatMap((child) => [child, ...(docsByAfterId.get(child.id) ?? [])]),
 	];
-	root.splice(0, root.length, ...merged);
+	root.length = 0;
+	for (const child of merged) {
+		root.push(child);
+	}
 	return root;
 };

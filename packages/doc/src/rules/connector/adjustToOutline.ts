@@ -7,9 +7,7 @@ import {
 	type TransformedFrame,
 } from "@jiscribe/geometry";
 
-import type { EndpointOwner } from "../../model/objects/connector/EndpointOwner";
 import type { GeometryType } from "../../model/objects/types/GeometryType";
-import { readTransformedFrame } from "../geometry/readTransformedFrame";
 
 /** Snaps onto the outline the shape's box implies, returning null where the line misses it. */
 type OutlineSnapper = (frame: TransformedFrame, toward: Point) => Point | null;
@@ -50,7 +48,8 @@ const outlineSnapperByGeometry: Record<GeometryType, OutlineSnapper | null> = {
  *
  * @param point - The resolved endpoint (usually the shape's center)
  * @param toward - The point used as the direction the line "heads toward" when computing the intersection with the outline
- * @param obj - The shape the endpoint references. null/undefined if unreferenced (in which case point is returned as-is)
+ * @param frame - The frame of the shape the endpoint references, as it is drawn. null/undefined if unreferenced or not a frame (in which case point is returned as-is)
+ * @param geometry - The shape's `features.geometry`, which picks the outline its frame implies when no polygon is given. Unlike calcConnectPoint, undefined implies none
  * @param outline - The shape's local outline polygon (the type's `outline`).
  *   When present, the endpoint snaps onto that true outline; omitted = rect/point/ellipse handling
  * @returns The point snapped onto the outline. null if there is no intersection, e.g. toward is inside the shape. For shapes with neither an outline nor rect/point/ellipse geometry, the original point without adjustment
@@ -58,17 +57,10 @@ const outlineSnapperByGeometry: Record<GeometryType, OutlineSnapper | null> = {
 export const adjustToOutline = (
 	point: Point,
 	toward: Point,
-	obj: EndpointOwner | null | undefined,
+	frame: TransformedFrame | null | undefined,
+	geometry: GeometryType | undefined,
 	outline?: readonly Point[] | null,
 ): Point | null => {
-	if (!obj) {
-		return point;
-	}
-	// The owner carries its features descriptor, so the outline geometry is read
-	// from it directly — no type lookup.
-	const geometry = obj.features?.geometry;
-
-	const frame = readTransformedFrame(obj);
 	if (!frame) {
 		return point;
 	}

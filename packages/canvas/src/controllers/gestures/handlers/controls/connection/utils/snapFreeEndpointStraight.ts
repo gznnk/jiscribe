@@ -1,12 +1,9 @@
 import type { ExtraConnectPoint, EndpointRef } from "@jiscribe/doc";
-import {
-	calcEdgeAnchorDirection,
-	readTransformedFrame,
-	resolveEndpoint,
-} from "@jiscribe/doc";
+import { calcEdgeAnchorDirection, resolveEndpoint } from "@jiscribe/doc";
 import { snapToDirection, type Point } from "@jiscribe/geometry";
 
 import type { ObjectState } from "../../../../../../states/objects/base/ObjectState";
+import { readTransformedFrame } from "../../../../../../states/objects/utils/readTransformedFrame";
 
 /**
  * Aligns a dragged **free** endpoint onto the fixed end's exit axis so a nearly-straight
@@ -52,6 +49,7 @@ export const snapFreeEndpointStraight = (
 	const fixedPoint = resolveEndpoint(
 		fixedEndpoint,
 		fixedFrame,
+		fixedObj?.features?.geometry,
 		null,
 		null,
 		fixedExtraConnectPoints,

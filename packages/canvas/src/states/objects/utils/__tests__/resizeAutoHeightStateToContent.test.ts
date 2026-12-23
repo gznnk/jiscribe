@@ -225,7 +225,7 @@ describe("resizeAutoHeightStateToContent", () => {
 		).toBe(measuredBefore);
 	});
 
-	it("grows the box for a body switched onto the whole height", () => {
+	it("shrinks the box for a body switched onto the whole height", () => {
 		/** A cap off the top alone, as a cylinder's declared region has. */
 		const cappedRegion = ({
 			width,
@@ -250,12 +250,11 @@ describe("resizeAutoHeightStateToContent", () => {
 			AUTO_HEIGHT_COMFORT_PADDING_EM,
 		);
 
-		// Centred on the whole height, the block reaches the cap first, so the box
-		// has to be taller for it to stay off it.
-		expect(heightOf(onFrame)).toBeGreaterThan(heightOf(onRegion));
+		// On the whole height the cap's share is room for the text too.
+		expect(heightOf(onFrame)).toBeLessThan(heightOf(onRegion));
 	});
 
-	it("derives one height either way where the region is centred on the box", () => {
+	it("derives one height either way where the region is the whole box", () => {
 		expect(
 			heightOf(
 				resizeAutoHeightStateToContent(
