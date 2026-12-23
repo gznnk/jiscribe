@@ -20,10 +20,19 @@ import type {
 import type { CanvasDoc } from "@jiscribe/doc";
 import type { Point, Rect } from "@jiscribe/geometry";
 
-import type { AiCanvasOpOutcome, AiHandleOp, AiRect } from "../canvasOps";
-import { findNestedCanvasRefusal } from "./nestedCanvasRefusal";
+import {
+	MIN_VIEW_ZOOM,
+	type AiCanvasOpOutcome,
+	type AiHandleOp,
+	type AiRect,
+} from "../canvasOps";
+import {
+	appendEnteredCanvasNote,
+	readEnteredCanvasId,
+} from "./enteredCanvasNote";
+import { findOffScreenIdRefusal } from "./offScreenIdRefusal";
 import { resolveAiRegion } from "./resolveAiRegion";
-import type { AiHandleControl } from "./types";
+import type { AiHandleControl, AiViewSnapshot } from "./types";
 import {
 	describeRectEdges,
 	formatNumber,
@@ -43,9 +52,31 @@ const NO_CANVAS_TEXT =
 const NOT_MOUNTED_TEXT =
 	"the canvas has not finished mounting its drawing surface, so there is no coordinate system to convert through yet; try again in a moment";
 
+/** A whole percent, or below 10%, where a whole one says too little (inside a canvas object drawn small), two decimals */
+const formatZoom = (zoom: number): string => {
+	const percent = zoom * 100;
+	return `${percent < 10 ? percent.toFixed(2) : Math.round(percent)}%`;
+};
+
 /** Adds the resulting camera as numbers, so that the AI can build its next instruction */
 const describeCamera = ({ minX, minY, zoom }: Camera): string =>
-	`the view now starts at (${minX}, ${minY}) at ${Math.round(zoom * 100)}% zoom`;
+	`the view now starts at (${minX}, ${minY}) at ${formatZoom(zoom)} zoom`;
+
+/** get_view's answer: the camera, what it shows, and how to put a shape there and come back */
+const describeView = (
+	{ viewport, visibleWorldRect }: AiViewSnapshot,
+	enteredCanvasId: string | null,
+): string => {
+	const placement =
+		enteredCanvasId === null
+			? "Anything placed inside that rect"
+			: `Anything placed inside that rect with parentCanvasId "${enteredCanvasId}"`;
+	const wayBack =
+		viewport.zoom < MIN_VIEW_ZOOM
+			? `set_view cannot return here later, as it takes a zoom of ${MIN_VIEW_ZOOM} at least; fit_view with target "all" shows the whole of the document`
+			: "hand these minX / minY / zoom back to set_view to return here later";
+	return `${describeCamera(viewport)} in a drawing area of ${formatNumber(viewport.width)} x ${formatNumber(viewport.height)} screen px, so the user is looking at ${describeRectEdges(visibleWorldRect)}. ${placement} lands in front of them; ${wayBack}`;
+};
 
 /** Lists only the axes that overflow; the empty string when it fits on both */
 const describeMissingRoom = ({
@@ -106,6 +137,7 @@ const describeDrawingTool = (
  * The user's interaction status: the text being edited and the drag first, since
  * those are what an edit written meanwhile can cut off (as is a polyline or
  * polygon whose vertices are being placed), and the rest only where it is on.
+ * Being inside a canvas object asks for no hold: a write leaves the user there.
  * The closing note names no drag kind; the drags that change nothing are named
  * in get_interaction_status's declaration
  */
@@ -117,6 +149,7 @@ const describeInteractionStatus = ({
 	isDrawingPath,
 	modal,
 	isPreviewing,
+	enteredCanvasId,
 }: CanvasInteractionStatus): string => {
 	const parts = [
 		editingTextId === null
@@ -125,6 +158,9 @@ const describeInteractionStatus = ({
 		drag === null
 			? "no drag is in progress"
 			: `a "${drag}" drag is in progress`,
+		enteredCanvasId === null
+			? null
+			: `the user is inside canvas "${enteredCanvasId}", editing its document in place`,
 		isInertialScrolling
 			? "the view is still coasting from a released pan"
 			: null,
@@ -287,7 +323,7 @@ const describeContainments = (
 	];
 };
 
-/** The ids an operation names, which findNestedCanvasRefusal checks. */
+/** The ids an operation names, which findOffScreenIdRefusal checks. */
 const readNamedIds = (
 	op: Exclude<AiHandleOp, { kind: "captureCanvas" }>,
 ): readonly string[] => {
@@ -314,32 +350,17 @@ const readNamedIds = (
 };
 
 /**
- * Applies an operation that needs a mounted canvas, and builds the result text
- * to hand back to the AI.
- *
- * @param op - Any operation but capturing (capturing carries an image rather
- *   than text, so the caller deals with it first)
- * @param handleControl - The way in to the canvas on screen; the host injects it
- * @param drawnDoc - The document drawn on screen: an id
- *   it holds inside a nested canvas is refused (findNestedCanvasRefusal), as the
- *   canvas on screen holds no object of that id
- * @returns The outcome of applying; when ok=false, text is the error message
- *   written for the AI. A measurement of zero results is still ok=true as long
- *   as there was something to measure, and only nothing to measure at all makes
- *   it ok=false
+ * Answers an operation that reads the canvas as it stands or moves its view or
+ * selection, all at once: the document on screen is the same throughout.
  */
-export const applyHandleOp = async (
-	op: Exclude<AiHandleOp, { kind: "captureCanvas" }>,
+const applyToScreen = (
+	op: Exclude<
+		AiHandleOp,
+		{ kind: "captureCanvas" | "measureText" | "getInteractionStatus" }
+	>,
 	handleControl: AiHandleControl,
-	drawnDoc: CanvasDoc,
-): Promise<AiCanvasOpOutcome> => {
-	if (!handleControl.isAvailable()) {
-		return { ok: false, text: NO_CANVAS_TEXT };
-	}
-	const nestedRefusal = findNestedCanvasRefusal(readNamedIds(op), drawnDoc);
-	if (nestedRefusal !== null) {
-		return nestedRefusal;
-	}
+	enteredCanvasId: string | null,
+): AiCanvasOpOutcome => {
 	switch (op.kind) {
 		case "selectObjects": {
 			if (op.ids.length === 0) {
@@ -387,40 +408,10 @@ export const applyHandleOp = async (
 			if (view === null) {
 				return { ok: false, text: NO_CANVAS_TEXT };
 			}
-			const { viewport, visibleWorldRect } = view;
-			return {
-				ok: true,
-				text: `${describeCamera(viewport)} in a drawing area of ${formatNumber(viewport.width)} x ${formatNumber(viewport.height)} screen px, so the user is looking at ${describeRectEdges(visibleWorldRect)}. Anything placed inside that rect lands in front of them; hand these minX / minY / zoom back to set_view to return here later`,
-			};
+			return { ok: true, text: describeView(view, enteredCanvasId) };
 		}
 		case "fitView":
 			return applyFitView(op, handleControl);
-		case "measureText": {
-			let measurement = handleControl.measureText(op.id, op.slot);
-			// A type that measures its own body lays it out off screen at once, so a
-			// face the page has not loaded yet (a bold heading, a code font) is
-			// measured with its fallback; once the fonts settle, measure again
-			if (
-				measurement !== null &&
-				typeof document !== "undefined" &&
-				document.fonts?.status === "loading"
-			) {
-				await document.fonts.ready;
-				measurement = handleControl.measureText(op.id, op.slot);
-			}
-			if (measurement === null) {
-				const slotNote = op.slot === undefined ? "" : ` slot "${op.slot}" of`;
-				return {
-					ok: false,
-					text: `nothing to measure at${slotNote} "${op.id}": either no object has that id, its type has no text region (connectors and poly shapes have none), or it holds no such text slot — describe_canvas lists the slots an object has`,
-				};
-			}
-			return {
-				ok: true,
-				text: describeTextSlot(op.id, measurement),
-				textMeasurement: measurement,
-			};
-		}
 		case "findOverlaps": {
 			const overlaps = handleControl.findOverlaps(op.ids);
 			if (overlaps.length === 0) {
@@ -522,13 +513,6 @@ export const applyHandleOp = async (
 				text: `the user has ${ids.length} object(s) selected: ${quoteIds(ids)}`,
 			};
 		}
-		case "getInteractionStatus": {
-			const status = handleControl.getInteractionStatus();
-			if (status === null) {
-				return { ok: false, text: NO_CANVAS_TEXT };
-			}
-			return { ok: true, text: describeInteractionStatus(status) };
-		}
 		case "toWorld": {
 			const worldPoint = handleControl.toWorld({ x: op.x, y: op.y });
 			if (worldPoint === null) {
@@ -550,4 +534,95 @@ export const applyHandleOp = async (
 			};
 		}
 	}
+};
+
+/** measure_text: the numbers of one text slot, once the fonts it is drawn in have loaded */
+const applyMeasureText = async (
+	op: Extract<AiHandleOp, { kind: "measureText" }>,
+	handleControl: AiHandleControl,
+	drawnDoc: CanvasDoc,
+	enteredCanvasId: string | null,
+): Promise<AiCanvasOpOutcome> => {
+	let measurement = handleControl.measureText(op.id, op.slot);
+	// A type that measures its own body lays it out off screen at once, so a
+	// face the page has not loaded yet (a bold heading, a code font) is
+	// measured with its fallback; once the fonts settle, measure again
+	if (
+		measurement !== null &&
+		typeof document !== "undefined" &&
+		document.fonts?.status === "loading"
+	) {
+		await document.fonts.ready;
+		// The user went in or out meanwhile: another document is on screen, which
+		// the id has to be judged against afresh
+		if (readEnteredCanvasId(handleControl) !== enteredCanvasId) {
+			return applyHandleOp(op, handleControl, drawnDoc);
+		}
+		measurement = handleControl.measureText(op.id, op.slot);
+	}
+	if (measurement === null) {
+		const slotNote = op.slot === undefined ? "" : ` slot "${op.slot}" of`;
+		return appendEnteredCanvasNote(
+			{
+				ok: false,
+				text: `nothing to measure at${slotNote} "${op.id}": either no object has that id, its type has no text region (connectors and poly shapes have none), or it holds no such text slot — describe_canvas lists the slots an object has`,
+			},
+			enteredCanvasId,
+		);
+	}
+	return appendEnteredCanvasNote(
+		{
+			ok: true,
+			text: describeTextSlot(op.id, measurement),
+			textMeasurement: measurement,
+		},
+		enteredCanvasId,
+	);
+};
+
+/**
+ * Applies an operation that needs a mounted canvas, and builds the result text
+ * to hand back to the AI. While the user is inside a canvas object, whose document
+ * is then the one on screen, the text says so.
+ *
+ * @param op - Any operation but capturing (capturing carries an image rather
+ *   than text, so the caller deals with it first)
+ * @param handleControl - The way in to the canvas on screen; the host injects it
+ * @param drawnDoc - The whole document handed to the canvas on screen: an id it
+ *   holds in another document than the one on screen is refused
+ *   (findOffScreenIdRefusal)
+ * @returns The outcome of applying; when ok=false, text is the error message
+ *   written for the AI. A measurement of zero results is still ok=true as long
+ *   as there was something to measure, and only nothing to measure at all makes
+ *   it ok=false
+ */
+export const applyHandleOp = async (
+	op: Exclude<AiHandleOp, { kind: "captureCanvas" }>,
+	handleControl: AiHandleControl,
+	drawnDoc: CanvasDoc,
+): Promise<AiCanvasOpOutcome> => {
+	if (!handleControl.isAvailable()) {
+		return { ok: false, text: NO_CANVAS_TEXT };
+	}
+	if (op.kind === "getInteractionStatus") {
+		const status = handleControl.getInteractionStatus();
+		return status === null
+			? { ok: false, text: NO_CANVAS_TEXT }
+			: { ok: true, text: describeInteractionStatus(status) };
+	}
+	const enteredCanvasId = readEnteredCanvasId(handleControl);
+	const offScreenRefusal = findOffScreenIdRefusal(
+		readNamedIds(op),
+		drawnDoc,
+		enteredCanvasId,
+	);
+	if (offScreenRefusal !== null) {
+		return offScreenRefusal;
+	}
+	return op.kind === "measureText"
+		? applyMeasureText(op, handleControl, drawnDoc, enteredCanvasId)
+		: appendEnteredCanvasNote(
+				applyToScreen(op, handleControl, enteredCanvasId),
+				enteredCanvasId,
+			);
 };

@@ -339,7 +339,7 @@ export function createJiscribeMcpServer(
 		{
 			description: [
 				"Check an existing .jis file: validation with the canvas parser (JSON syntax included), then, once it validates, whether each shape's text fits and what a reader cannot see, such as an image whose file is missing or is not an image.",
-				"A markdown card is measured only while this file is open in the viewer drawing the same text as the file (unsaved edits there included); otherwise it is reported as not checked.",
+				"A markdown card is measured only while this file is open in the viewer drawing the same text as the file (unsaved edits there included), with the user not inside a canvas object there; otherwise it is reported as not checked.",
 				"Returns one line per finding, or valid: true when there is nothing to report.",
 			].join(" "),
 			inputSchema: z.object({ path: pathArg }).strict(),
@@ -690,7 +690,8 @@ const HANDLE_TOOL_DESCRIPTION_NOTES: Readonly<Record<string, string>> = {
 	get_interaction_status: [
 		"On this server file edits do not wait for the user: a file arriving mid-edit is held by the viewer and merged object by object once they let go, the file winning where both changed the same object (even different properties of it) and the user's change to it dropped with a notice.",
 		"So while a text is open you may edit objects other than the one being typed in; still wait out a drag that changes the document, as which objects it holds is not reported.",
-		"While the user is placing a polyline's or polygon's vertices you may edit too: the file is held until they finish the shape, which then joins it as a new object.",
+		"While the user is placing a polyline's or polygon's vertices outside any canvas object you may edit too: the file is held until they finish the shape, which then joins it as a new object.",
+		"A canvas object and everything inside it are one object to this merge: while a text is open, a drag is under way or vertices are being placed inside one, leave that object (its position and style too) and everything in it alone.",
 		"The answer comes from one open viewer window, not all of them.",
 	].join(" "),
 };
@@ -1035,7 +1036,7 @@ async function exportImageToFile(
 	}
 	const writtenPath = path.resolve(output);
 	return format === "svg"
-		? `wrote ${writtenPath} (SVG, ${bytes.length} bytes)`
+		? `wrote ${writtenPath} (SVG, ${bytes.length} bytes): ${outcome.text}`
 		: `wrote ${writtenPath}: ${outcome.text}`;
 }
 

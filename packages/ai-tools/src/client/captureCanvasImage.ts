@@ -17,7 +17,11 @@ import {
 	type AiHandleOp,
 } from "../canvasOps";
 import { formatNumber, formatRect, quoteIds } from "../resultText";
-import { findNestedCanvasRefusal } from "./nestedCanvasRefusal";
+import {
+	appendEnteredCanvasNote,
+	readEnteredCanvasId,
+} from "./enteredCanvasNote";
+import { findOffScreenIdRefusal } from "./offScreenIdRefusal";
 import { resolveAiRegion } from "./resolveAiRegion";
 import { toBase64 } from "./toBase64";
 import type { AiHandleControl, CapturePng } from "./types";
@@ -162,37 +166,13 @@ const describeCapture = (
 		.join(" ");
 };
 
-/**
- * Captures the canvas and builds the PNG (base64) the tool result carries.
- *
- * @param op - The capture_canvas operation; its region arguments pick what is
- *   captured, and none of them takes the whole drawing. isolate is refused
- *   unless the region names objects (ids or the selection)
- * @param capturePng - The image-making function received from the host
- *   application; it returns null while the canvas is not mounted
- * @param handleControl - The way in to the canvas on screen, read for the
- *   selection and to check that named ids draw something before capturing
- * @param drawnDoc - The document drawn on screen: an id
- *   it holds inside a nested canvas is refused (findNestedCanvasRefusal)
- * @returns The tool result; imagePngBase64 is filled in when ok=true, and the
- *   text names the world rect the image covers and its pixel size
- */
-export const captureCanvasImage = async (
+/** Captures what the operation names; nothing is awaited before `capturePng` is called. */
+const captureOnScreen = async (
 	op: Extract<AiHandleOp, { kind: "captureCanvas" }>,
 	capturePng: CapturePng,
 	handleControl: AiHandleControl,
-	drawnDoc: CanvasDoc,
 ): Promise<AiCanvasOpOutcome> => {
 	try {
-		// Checked before the region is read: with no canvas the selection reads as
-		// empty and ids as drawing nothing, which would answer with the wrong reason
-		if (!handleControl.isAvailable()) {
-			return { ok: false, text: NO_CANVAS_TEXT };
-		}
-		const nestedRefusal = findNestedCanvasRefusal(op.ids ?? [], drawnDoc);
-		if (nestedRefusal !== null) {
-			return nestedRefusal;
-		}
 		const plan = planCapture(op, handleControl);
 		if (!plan.ok) {
 			return plan;
@@ -217,4 +197,43 @@ export const captureCanvasImage = async (
 			text: `failed to capture the canvas: ${error instanceof Error ? error.message : String(error)}`,
 		};
 	}
+};
+
+/**
+ * Captures the canvas and builds the PNG (base64) the tool result carries. While
+ * the user is inside a canvas object the picture is of its document alone, and the
+ * text says so.
+ *
+ * @param op - The capture_canvas operation; its region arguments pick what is
+ *   captured, and none of them takes the whole drawing. isolate is refused
+ *   unless the region names objects (ids or the selection)
+ * @param capturePng - The image-making function received from the host
+ *   application; it returns null while the canvas is not mounted
+ * @param handleControl - The way in to the canvas on screen, read for the
+ *   selection and to check that named ids draw something before capturing
+ * @param drawnDoc - The whole document handed to the canvas on screen: an id it
+ *   holds in another document than the one on screen is refused
+ *   (findOffScreenIdRefusal)
+ * @returns The tool result; imagePngBase64 is filled in when ok=true, and the
+ *   text names the world rect the image covers and its pixel size
+ */
+export const captureCanvasImage = async (
+	op: Extract<AiHandleOp, { kind: "captureCanvas" }>,
+	capturePng: CapturePng,
+	handleControl: AiHandleControl,
+	drawnDoc: CanvasDoc,
+): Promise<AiCanvasOpOutcome> => {
+	// Checked before the region is read: with no canvas the selection reads as
+	// empty and ids as drawing nothing, which would answer with the wrong reason
+	if (!handleControl.isAvailable()) {
+		return { ok: false, text: NO_CANVAS_TEXT };
+	}
+	const enteredCanvasId = readEnteredCanvasId(handleControl);
+	return (
+		findOffScreenIdRefusal(op.ids ?? [], drawnDoc, enteredCanvasId) ??
+		appendEnteredCanvasNote(
+			await captureOnScreen(op, capturePng, handleControl),
+			enteredCanvasId,
+		)
+	);
 };

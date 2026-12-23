@@ -2,6 +2,7 @@ import { GEOMETRY_MAGNITUDE_MAX } from "@jiscribe/doc";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { MIN_VIEW_ZOOM } from "../canvasOps";
 import { createCanvasToolDescriptors } from "../canvasTools";
 import type { CanvasToolDescriptor } from "../canvasTools";
 import type { AiCanvasCapabilities } from "../capabilities";
@@ -327,17 +328,33 @@ describe("createCanvasToolDescriptors", () => {
 		expect(z.safeParse(placement, "top").success).toBe(false);
 	});
 
-	it("holds the set_view zoom to the range center_view takes", () => {
-		const { zoom } = findDescriptor(
-			createCanvasToolDescriptors(capabilities),
-			"set_view",
-		).inputSchema;
+	it.each(["center_view", "set_view"])(
+		"holds the zoom of %s to 10% through 1000%, whose lower end get_view goes by",
+		(toolName) => {
+			const { zoom } = findDescriptor(
+				createCanvasToolDescriptors(capabilities),
+				toolName,
+			).inputSchema;
 
-		expect(z.safeParse(zoom, 1).success).toBe(true);
-		// SET_CAMERA itself clamps nothing, so the schema is where a broken
-		// magnification is stopped
-		expect(z.safeParse(zoom, 0.05).success).toBe(false);
-		expect(z.safeParse(zoom, 20).success).toBe(false);
+			expect(MIN_VIEW_ZOOM).toBe(0.1);
+			expect(z.safeParse(zoom, 1).success).toBe(true);
+			expect(z.safeParse(zoom, MIN_VIEW_ZOOM).success).toBe(true);
+			// SET_CAMERA itself clamps nothing, so the schema is where a broken
+			// magnification is stopped
+			expect(z.safeParse(zoom, 0.05).success).toBe(false);
+			expect(z.safeParse(zoom, 20).success).toBe(false);
+		},
+	);
+
+	it("says that the screen tools see a canvas object's document alone while the user is inside it", () => {
+		const { description } = findDescriptor(
+			createCanvasToolDescriptors(capabilities),
+			"get_interaction_status",
+		);
+		expect(description).toContain(
+			"the canvas object whose document the user is editing in place",
+		);
+		expect(description).toContain("see that object's document alone");
 	});
 
 	it.each(["fit_view", "capture_canvas"])(

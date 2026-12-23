@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { captureCanvasImage } from "../captureCanvasImage";
 import type { CapturePng } from "../types";
-import { createFakeHandleControl } from "./fakeHandleControl";
+import { createFakeHandleControl, createIdleStatus } from "./fakeHandleControl";
 import { createNestedDrawnDoc, EMPTY_DOC } from "./nestedDrawnDoc";
 
 /** PNG bytes standing in for a capture (they need not be real data) */
@@ -370,5 +370,89 @@ describe("captureCanvasImage", () => {
 
 		expect(result.ok).toBe(false);
 		expect(result.text).toContain("2D context unavailable");
+	});
+});
+
+describe("captureCanvasImage while the user is inside a canvas object", () => {
+	const INSIDE_NOTE = 'The user is inside canvas "canvas-1"';
+
+	const createInsideControl = (
+		overrides: Parameters<typeof createFakeHandleControl>[0] = {},
+	) =>
+		createFakeHandleControl({
+			getInteractionStatus: () => createIdleStatus("canvas-1"),
+			measureVisualBounds: () => ({ x: 0, y: 0, width: 100, height: 50 }),
+			...overrides,
+		});
+
+	it("says whose document the picture shows, the image still beside it", async () => {
+		const result = await captureCanvasImage(
+			{ kind: "captureCanvas" },
+			async () => createFakeCapture(),
+			createInsideControl(),
+			createNestedDrawnDoc(),
+		);
+
+		expect(result.ok).toBe(true);
+		expect(result.imagePngBase64).toBeDefined();
+		expect(result.text).toContain(INSIDE_NOTE);
+	});
+
+	it("captures an id of that document and the selection made in it, and refuses an outer id", async () => {
+		const { capturePng, passedOptions } = createRecordingCapturePng();
+		const control = createInsideControl({ getSelectedIds: () => ["rect-2"] });
+		const capture = (op: Parameters<typeof captureCanvasImage>[0]) =>
+			captureCanvasImage(op, capturePng, control, createNestedDrawnDoc());
+
+		const named = await capture({ kind: "captureCanvas", ids: ["rect-2"] });
+		const selected = await capture({
+			kind: "captureCanvas",
+			target: "selection",
+		});
+		expect(passedOptions.map((options) => options?.region)).toEqual([
+			{ ids: ["rect-2"] },
+			{ ids: ["rect-2"] },
+		]);
+		for (const { ok, text } of [named, selected]) {
+			expect(ok).toBe(true);
+			expect(text).toContain(INSIDE_NOTE);
+		}
+
+		const refused = await capture({ kind: "captureCanvas", ids: ["rect-1"] });
+		expect(refused.ok).toBe(false);
+		expect(refused.text).toContain('"rect-1" on the outer canvas');
+		expect(refused.text).not.toContain(INSIDE_NOTE);
+		expect(passedOptions).toHaveLength(2);
+	});
+
+	it("names where the user was when the picture was taken, not once its bytes are in", async () => {
+		let enteredCanvasId: string | null = "canvas-1";
+		const result = await captureCanvasImage(
+			{ kind: "captureCanvas" },
+			async () => {
+				const capture = createFakeCapture();
+				await Promise.resolve();
+				enteredCanvasId = null;
+				return capture;
+			},
+			createInsideControl({
+				getInteractionStatus: () => createIdleStatus(enteredCanvasId),
+			}),
+			createNestedDrawnDoc(),
+		);
+
+		expect(result.text).toContain(INSIDE_NOTE);
+	});
+
+	it("adds the note to a failure as well", async () => {
+		const result = await captureCanvasImage(
+			{ kind: "captureCanvas", ids: ["drawn-a-moment-ago"] },
+			async () => createFakeCapture(),
+			createInsideControl({ measureVisualBounds: () => null }),
+			createNestedDrawnDoc(),
+		);
+
+		expect(result.ok).toBe(false);
+		expect(result.text).toContain(INSIDE_NOTE);
 	});
 });

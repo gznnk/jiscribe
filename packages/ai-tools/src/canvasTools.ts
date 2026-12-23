@@ -34,6 +34,7 @@ import {
 	MAX_CAPTURE_PIXEL_SIZE,
 	MAX_DESCRIBE_CHARS,
 	MIN_OBJECT_BOX_SIZE,
+	MIN_VIEW_ZOOM,
 	NESTED_CANVAS_COORDINATES_NOTE,
 } from "./canvasOps";
 import type {
@@ -1540,7 +1541,7 @@ export const createCanvasToolDescriptors = (
 		"get_view",
 		[
 			"Read the view: the world point at the camera's top-left, the zoom, the drawing area's size in screen px, and the world rect on screen.",
-			"The three camera numbers go back to set_view as they are.",
+			`The three camera numbers go back to set_view as they are, unless the zoom is under ${MIN_VIEW_ZOOM}, which it can be while the user is inside a canvas object and which set_view does not take.`,
 		].join(" "),
 		{},
 		() => ({ kind: "getView" }),
@@ -1556,7 +1557,8 @@ export const createCanvasToolDescriptors = (
 	const getInteractionStatusTool = defineCanvasTool(
 		"get_interaction_status",
 		[
-			"Read what the user is doing on the canvas right now: the kind of drag under way, the object whose text is open in the editor, whether the view is coasting from a pan, the armed drawing tool and whether the user is placing a polyline's or polygon's vertices with it, an open dialog, and whether the canvas is in preview, where the selection stays empty and cannot be set.",
+			"Read what the user is doing on the canvas right now: the kind of drag under way, the object whose text is open in the editor, whether the view is coasting from a pan, the armed drawing tool and whether the user is placing a polyline's or polygon's vertices with it, an open dialog, whether the canvas is in preview, where the selection stays empty and cannot be set, and the canvas object whose document the user is editing in place.",
+			"While the user is inside a canvas object, the tools acting on the canvas on screen see that object's document alone, in its own coordinates.",
 			"While a text is open, a polyline's or polygon's vertices are being placed, or a drag other than inert, pan or marquee is under way, hold off on every edit until it ends: an edit written meanwhile can cut off what the user is doing.",
 			"A snapshot of the moment: read it again rather than trusting an old answer.",
 		].join(" "),
@@ -1616,7 +1618,7 @@ export const createCanvasToolDescriptors = (
 			y: z.number().describe("World y to center on."),
 			zoom: z
 				.number()
-				.min(0.1)
+				.min(MIN_VIEW_ZOOM)
 				.max(10)
 				.optional()
 				.describe("Zoom factor, 1 being 100%; omit to keep the current zoom."),
@@ -1628,7 +1630,7 @@ export const createCanvasToolDescriptors = (
 	const setViewTool = defineCanvasTool(
 		"set_view",
 		[
-			"Put the view's top-left at a world point at a zoom: the three numbers get_view reports, which is how the user is put back.",
+			"Put the view's top-left at a world point at a zoom: the three numbers get_view reports, which is how the user is put back unless get_view says otherwise.",
 			"center_view and fit_view work the camera out for you. Nothing on the canvas moves.",
 		].join(" "),
 		{
@@ -1640,7 +1642,7 @@ export const createCanvasToolDescriptors = (
 				.describe("World y of the view's top-left, as get_view reports."),
 			zoom: z
 				.number()
-				.min(0.1)
+				.min(MIN_VIEW_ZOOM)
 				.max(10)
 				.describe(
 					"Zoom factor, 1 being 100%; required (get_view reads the current one).",

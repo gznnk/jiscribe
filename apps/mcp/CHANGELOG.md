@@ -80,6 +80,16 @@ covers that.
   finished, so the viewer holds a file arriving meanwhile, as it does during a
   drag, and takes it in once the shape is placed, which joins it as a new
   object. The AI may go on editing in the meantime.
+- **The screen tools say when the user is inside a `canvas` object**, editing
+  its document in place in the viewer. The canvas on screen is then that
+  object's document alone: `get_interaction_status` names the object, and every
+  other screen tool's answer, `capture_canvas` and `export_image` included,
+  carries a note that it is about that document, in its own coordinates.
+  `get_view` names the `parentCanvasId` a shape needs to land in front of the
+  user, and says when the view is zoomed out further than `set_view` can go back
+  to. A file write leaves the user inside. `get_interaction_status` also tells the
+  AI to leave the whole object alone while a text is open, a drag is under way or
+  vertices are being placed inside it, since the merge takes it as one object.
 
 ### Changed
 
@@ -90,8 +100,10 @@ covers that.
   canvas object since. The document tools themselves reach the objects inside
   (`add_objects` with `parentCanvasId`, and the other changes listed in the
   engine's changelog); the screen tools, `capture_canvas` and `export_image`
-  given `ids` refuse an object inside a canvas object, reaching only the outer
-  canvas for now.
+  included, refuse an id held in another document than the one on screen, naming
+  where it is.
+- **`export_image`'s reply for an SVG names what was drawn**, as it does for a
+  PNG: `wrote <path> (SVG, N bytes): the whole drawing`.
 - **A screen tool call on a large file is faster.** Before each call the server
   checks that the file on display is not caught half written, and it ran the
   whole document parser to find that out. It now checks the JSON syntax alone:

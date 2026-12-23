@@ -385,6 +385,13 @@ export const NESTED_CANVAS_COORDINATES_NOTE =
 	"an object inside a canvas object sits in that canvas's own document, its coordinates in that canvas's own space rather than the outer canvas's, and ids are unique across the whole file";
 
 /**
+ * The smallest zoom center_view and set_view take. The canvas shows a document
+ * nested in a canvas object at less than this (its own size is 100% there), so a
+ * view read from it may be one set_view cannot go back to
+ */
+export const MIN_VIEW_ZOOM = 0.1;
+
+/**
  * The smallest width and height in px the tools give a shape's box, creating it
  * (`add_objects`) or resizing it (`resize_objects`). Below it a shape is drawn as a
  * line or not at all and can hardly be selected; a host offering a tool of its own

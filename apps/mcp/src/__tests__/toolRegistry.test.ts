@@ -114,12 +114,20 @@ describe("createJiscribeMcpServer", () => {
 			(descriptor) => descriptor.name === "get_interaction_status",
 		);
 		expect(description).toContain(
-			"While the user is placing a polyline's or polygon's vertices you may edit too",
+			"While the user is placing a polyline's or polygon's vertices outside any canvas object you may edit too",
 		);
 		expect(declaration?.description).toContain(
 			"a polyline's or polygon's vertices are being placed",
 		);
 		expect(declaration?.description).not.toContain("you may edit too");
+	});
+
+	it("keeps the AI off a whole canvas object while the user works inside it", async () => {
+		// mergeCanvasDocs takes a canvas object, its document included, as one
+		// object, so a write anywhere in it drops what is being typed there
+		expect(await client.getToolDescription("get_interaction_status")).toContain(
+			"A canvas object and everything inside it are one object to this merge",
+		);
 	});
 
 	it("exposes the one-shot creation arguments (autoHeight / textLayout) on an add_objects entry", async () => {

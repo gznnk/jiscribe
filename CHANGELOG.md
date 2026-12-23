@@ -65,6 +65,15 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   gains `{ type: "leaveCanvas" }`, the back button, which
   `DEFAULT_TOOLBAR_HISTORY_SECTION` now carries: a host composing that section
   needs no change, and outside a `canvas` object the bar looks as before.
+  While the user is inside, `CanvasHandle` and the selection callback speak the
+  nested document, in its ids and coordinates:
+  `interaction.getStatus().enteredCanvasId` names the object (null outside), and
+  `onViewportChange` keeps silent until they leave, so a camera a host stored is
+  always one of the file's. An image exported meanwhile is of the nested document
+  alone, on its own `background` where that is opaque, and embeds the whole file.
+  `CanvasExportOptions.wholeFile` draws the whole file instead, for an image
+  saved as the file itself: the VSCode extension's `.jis.png` / `.jis.svg` save
+  uses it.
 - **The document ops and the AI tools reach inside a `canvas` object
   (`@jiscribe/doc`, `@jiscribe/ai-tools`, `@jiscribe/doc-tools`).** An op
   naming ids works on the document holding them, in that document's
@@ -81,12 +90,14 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   The tools follow: `add_objects` takes `parentCanvasId`, `find_objects`
   `inCanvas`, and `get_combined_bounds`, `connect_many`, `set_background`,
   `set_document_view`, `set_meta`, `layout_objects` and `route_connectors`
-  `canvasId`. Screen tools given an object inside a canvas refuse it, as the
-  canvas on screen reaches only the outer canvas for now
-  (`findNestedCanvasRefusal`; `applyHandleOp` and `captureCanvasImage` take the
-  drawn document). `diagnoseDoc`, `diagnoseImageSources` and the write-back's
-  coordinate bound check every document of the file, a finding inside a canvas
-  carrying `canvasId` (`Diagnostic.canvasId`).
+  `canvasId`. Screen tools work on the document on screen, the outer canvas or,
+  while the user is inside a `canvas` object, that object's: they refuse an id
+  held in another one (`findOffScreenIdRefusal`; `applyHandleOp` and
+  `captureCanvasImage` take the drawn document), and while the user is inside,
+  each answer says so (`appendEnteredCanvasNote`). `diagnoseDoc`,
+  `diagnoseImageSources` and the write-back's coordinate bound check every
+  document of the file, a finding inside a canvas carrying `canvasId`
+  (`Diagnostic.canvasId`).
 - **`ObjectFeatures.transform` takes an object form, one flag per part
   (`@jiscribe/doc`).** `{ turnAndFlip?: boolean; aspectLock?: boolean }`:
   `turnAndFlip` gives the type's doc `rotation` / `flipX` / `flipY` and its

@@ -241,7 +241,8 @@ the edits buffered in the page being written out before another file goes up,
 an undo that stays with its own file across a switch to another directory,
 the AI's `undo` going through after a person dragged another shape, the drag
 kept,
-`capture_canvas` and `export_image` answered by the drawn canvas, and a write refused for a file
+`capture_canvas` and `export_image` answered by the drawn canvas, the screen tools
+saying so while a person is inside a `canvas` object, and a write refused for a file
 that moved on. The hosts take the usual port (5190 upwards), so nothing else may
 be serving a canvas while it runs.
 
