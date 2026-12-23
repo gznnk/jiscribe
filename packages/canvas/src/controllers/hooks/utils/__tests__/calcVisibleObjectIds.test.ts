@@ -14,6 +14,7 @@ import {
 	calcVisibleObjectIds,
 	VIEWPORT_CULL_MARGIN,
 } from "../calcVisibleObjectIds";
+import { createVisibilityIndex, readVisibilityEntry } from "../visibilityIndex";
 
 // Counts the orthogonal router's runs, passing every call through.
 const routerCalls = vi.hoisted(() => ({ count: 0 }));
@@ -90,7 +91,8 @@ describe("calcVisibleObjectIds", () => {
 	it("includes intersecting objects and excludes fully offscreen ones", () => {
 		const inside = rect("inside", 500, 400, 100, 100);
 		const offscreen = rect("offscreen", 5000, 400, 100, 100);
-		const { visibleIds } = calcVisibleObjectIds({
+		const visibleIds = calcVisibleObjectIds({
+			index: createVisibilityIndex(),
 			registries,
 			objects: { inside, offscreen },
 			rootIds: ["inside", "offscreen"],
@@ -110,7 +112,8 @@ describe("calcVisibleObjectIds", () => {
 			100,
 			100,
 		);
-		const { visibleIds } = calcVisibleObjectIds({
+		const visibleIds = calcVisibleObjectIds({
+			index: createVisibilityIndex(),
 			registries,
 			objects: { withinMargin, beyondMargin },
 			rootIds: ["withinMargin", "beyondMargin"],
@@ -125,19 +128,21 @@ describe("calcVisibleObjectIds", () => {
 		const zoomedIn = { ...viewport, zoom: 2 };
 		expect(
 			calcVisibleObjectIds({
+				index: createVisibilityIndex(),
 				registries,
 				objects: { r: obj },
 				rootIds: ["r"],
 				viewport,
-			}).visibleIds,
+			}),
 		).toEqual(new Set(["r"]));
 		expect(
 			calcVisibleObjectIds({
+				index: createVisibilityIndex(),
 				registries,
 				objects: { r: obj },
 				rootIds: ["r"],
 				viewport: zoomedIn,
-			}).visibleIds,
+			}),
 		).toEqual(new Set());
 	});
 
@@ -145,7 +150,8 @@ describe("calcVisibleObjectIds", () => {
 		const visibleChild = rect("visibleChild", 100, 100, 50, 50);
 		const offscreenChild = rect("offscreenChild", 5000, 5000, 50, 50);
 		const g = group("g", ["visibleChild", "offscreenChild"]);
-		const { visibleIds } = calcVisibleObjectIds({
+		const visibleIds = calcVisibleObjectIds({
+			index: createVisibilityIndex(),
 			registries,
 			objects: { g, visibleChild, offscreenChild },
 			rootIds: ["g"],
@@ -158,7 +164,8 @@ describe("calcVisibleObjectIds", () => {
 		const leaf = rect("leaf", 5000, 5000, 50, 50);
 		const inner = group("inner", ["leaf"]);
 		const outer = group("outer", ["inner"]);
-		const { visibleIds } = calcVisibleObjectIds({
+		const visibleIds = calcVisibleObjectIds({
+			index: createVisibilityIndex(),
 			registries,
 			objects: { outer, inner, leaf },
 			rootIds: ["outer"],
@@ -179,7 +186,8 @@ describe("calcVisibleObjectIds", () => {
 			{ x: -2000, y: 5000 },
 			{ x: 3000, y: 5000 },
 		);
-		const { visibleIds } = calcVisibleObjectIds({
+		const visibleIds = calcVisibleObjectIds({
+			index: createVisibilityIndex(),
 			registries,
 			objects: { crossing, offscreenLine },
 			rootIds: ["crossing", "offscreenLine"],
@@ -231,7 +239,8 @@ describe("calcVisibleObjectIds", () => {
 				...headed,
 			},
 		} as unknown as Record<string, ObjectState>;
-		const { visibleIds } = calcVisibleObjectIds({
+		const visibleIds = calcVisibleObjectIds({
+			index: createVisibilityIndex(),
 			registries,
 			objects,
 			rootIds: Object.keys(objects),
@@ -242,7 +251,8 @@ describe("calcVisibleObjectIds", () => {
 
 	it("conservatively includes objects without a computable bbox", () => {
 		const emptyPoly = poly("emptyPoly", []);
-		const { visibleIds } = calcVisibleObjectIds({
+		const visibleIds = calcVisibleObjectIds({
+			index: createVisibilityIndex(),
 			registries,
 			objects: { emptyPoly },
 			rootIds: ["emptyPoly"],
@@ -253,7 +263,8 @@ describe("calcVisibleObjectIds", () => {
 
 	it("always includes the text-edit target even when offscreen", () => {
 		const editing = rect("editing", 5000, 5000, 100, 100);
-		const { visibleIds } = calcVisibleObjectIds({
+		const visibleIds = calcVisibleObjectIds({
+			index: createVisibilityIndex(),
 			registries,
 			objects: { editing },
 			rootIds: ["editing"],
@@ -264,7 +275,8 @@ describe("calcVisibleObjectIds", () => {
 	});
 
 	it("ignores rootIds entries missing from the objects map", () => {
-		const { visibleIds } = calcVisibleObjectIds({
+		const visibleIds = calcVisibleObjectIds({
+			index: createVisibilityIndex(),
 			registries,
 			objects: {},
 			rootIds: ["missing"],
@@ -277,39 +289,45 @@ describe("calcVisibleObjectIds", () => {
 		it("reuses the cache entry while the object identity is unchanged", () => {
 			const r = rect("r", 500, 400, 100, 100);
 			const objects = { r };
-			const first = calcVisibleObjectIds({
+			const index = createVisibilityIndex();
+			calcVisibleObjectIds({
+				index,
 				registries,
 				objects,
 				rootIds: ["r"],
 				viewport,
 			});
-			const second = calcVisibleObjectIds({
+			const firstEntry = readVisibilityEntry(index, "r");
+			calcVisibleObjectIds({
+				index,
 				registries,
 				objects,
 				rootIds: ["r"],
 				viewport,
-				prevCache: first.bboxCache,
 			});
-			expect(second.bboxCache.get("r")).toBe(first.bboxCache.get("r"));
+			expect(readVisibilityEntry(index, "r")).toBe(firstEntry);
 		});
 
 		it("recomputes when the object identity changed", () => {
-			const first = calcVisibleObjectIds({
+			const index = createVisibilityIndex();
+			calcVisibleObjectIds({
+				index,
 				registries,
 				objects: { r: rect("r", 500, 400, 100, 100) },
 				rootIds: ["r"],
 				viewport,
 			});
+			const firstEntry = readVisibilityEntry(index, "r");
 			const moved = rect("r", 5000, 400, 100, 100);
-			const second = calcVisibleObjectIds({
+			const visibleIds = calcVisibleObjectIds({
+				index,
 				registries,
 				objects: { r: moved },
 				rootIds: ["r"],
 				viewport,
-				prevCache: first.bboxCache,
 			});
-			expect(second.bboxCache.get("r")).not.toBe(first.bboxCache.get("r"));
-			expect(second.visibleIds).toEqual(new Set());
+			expect(readVisibilityEntry(index, "r")).not.toBe(firstEntry);
+			expect(visibleIds).toEqual(new Set());
 		});
 
 		it("recomputes a connector when an endpoint owner moved, even if the connector itself is unchanged", () => {
@@ -322,20 +340,23 @@ describe("calcVisibleObjectIds", () => {
 				source: { owner: { id: "r" }, anchor: { kind: "center" } },
 				target: { anchor: { kind: "free", point: { x: 900, y: 400 } } },
 			} as unknown as ObjectState;
-			const first = calcVisibleObjectIds({
+			const index = createVisibilityIndex();
+			calcVisibleObjectIds({
+				index,
 				registries,
 				objects: { c: connector, r: rect("r", 100, 400, 100, 100) },
 				rootIds: ["r", "c"],
 				viewport,
 			});
-			const second = calcVisibleObjectIds({
+			const firstEntry = readVisibilityEntry(index, "c");
+			calcVisibleObjectIds({
+				index,
 				registries,
 				objects: { c: connector, r: rect("r", 200, 400, 100, 100) },
 				rootIds: ["r", "c"],
 				viewport,
-				prevCache: first.bboxCache,
 			});
-			expect(second.bboxCache.get("c")).not.toBe(first.bboxCache.get("c"));
+			expect(readVisibilityEntry(index, "c")).not.toBe(firstEntry);
 		});
 
 		it("reuses a connector's entry when an endpoint owner changed only in style", () => {
@@ -349,30 +370,32 @@ describe("calcVisibleObjectIds", () => {
 				target: { anchor: { kind: "free", point: { x: 900, y: 400 } } },
 			} as unknown as ObjectState;
 			const owner = rect("r", 100, 400, 100, 100);
-			const first = calcVisibleObjectIds({
+			const index = createVisibilityIndex();
+			calcVisibleObjectIds({
+				index,
 				registries,
 				objects: { c: connector, r: owner },
 				rootIds: ["r", "c"],
 				viewport,
 			});
+			const firstEntry = readVisibilityEntry(index, "c");
+			const firstOwnerEntry = readVisibilityEntry(index, "r");
 			const restyled = { ...owner, fill: "#ff0000" } as ObjectState;
-			const second = calcVisibleObjectIds({
+			calcVisibleObjectIds({
+				index,
 				registries,
 				objects: { c: connector, r: restyled },
 				rootIds: ["r", "c"],
 				viewport,
-				prevCache: first.bboxCache,
 			});
 			// The box and the path it came from are carried over; the entry itself is
 			// renewed so the next frame's identity check sees the restyled owner.
-			expect(second.bboxCache.get("c")?.bbox).toBe(
-				first.bboxCache.get("c")?.bbox,
+			expect(readVisibilityEntry(index, "c")?.bbox).toBe(firstEntry?.bbox);
+			expect(readVisibilityEntry(index, "c")?.resolved).toBe(
+				firstEntry?.resolved,
 			);
-			expect(second.bboxCache.get("c")?.resolved).toBe(
-				first.bboxCache.get("c")?.resolved,
-			);
-			expect(second.bboxCache.get("c")?.sourceOwner).toBe(restyled);
-			expect(second.bboxCache.get("r")).not.toBe(first.bboxCache.get("r"));
+			expect(readVisibilityEntry(index, "c")?.sourceOwner).toBe(restyled);
+			expect(readVisibilityEntry(index, "r")).not.toBe(firstOwnerEntry);
 		});
 
 		it("reuses a connector's entry as is while it and its owners are unchanged", () => {
@@ -386,20 +409,23 @@ describe("calcVisibleObjectIds", () => {
 				target: { anchor: { kind: "free", point: { x: 900, y: 400 } } },
 			} as unknown as ObjectState;
 			const objects = { c: connector, r: rect("r", 100, 400, 100, 100) };
-			const first = calcVisibleObjectIds({
+			const index = createVisibilityIndex();
+			calcVisibleObjectIds({
+				index,
 				registries,
 				objects,
 				rootIds: ["r", "c"],
 				viewport,
 			});
-			const second = calcVisibleObjectIds({
+			const firstEntry = readVisibilityEntry(index, "c");
+			calcVisibleObjectIds({
+				index,
 				registries,
 				objects: { ...objects },
 				rootIds: ["r", "c"],
 				viewport: { ...viewport, minX: viewport.minX + 10 },
-				prevCache: first.bboxCache,
 			});
-			expect(second.bboxCache.get("c")).toBe(first.bboxCache.get("c"));
+			expect(readVisibilityEntry(index, "c")).toBe(firstEntry);
 		});
 	});
 
@@ -424,7 +450,8 @@ describe("calcVisibleObjectIds", () => {
 					anchor: { kind: "connectPoint", id: "bottomCenter" },
 				},
 			}) as unknown as ConnectorState;
-		const { visibleIds } = calcVisibleObjectIds({
+		const visibleIds = calcVisibleObjectIds({
+			index: createVisibilityIndex(),
 			registries,
 			objects: {
 				left,
@@ -468,6 +495,7 @@ describe("calcVisibleObjectIds", () => {
 				];
 			});
 			calcVisibleObjectIds({
+				index: createVisibilityIndex(),
 				registries: countingRegistries,
 				objects: { a, b, c: connector },
 				rootIds: ["a", "b", "c"],
@@ -496,7 +524,8 @@ describe("calcVisibleObjectIds", () => {
 				source: { owner: { id: "x" }, anchor: { kind: "center" } },
 				target: { owner: { id: "y" }, anchor: { kind: "center" } },
 			} as unknown as ConnectorState;
-			const { visibleIds } = calcVisibleObjectIds({
+			const visibleIds = calcVisibleObjectIds({
+				index: createVisibilityIndex(),
 				registries,
 				objects: {
 					a,
@@ -546,7 +575,9 @@ describe("calcVisibleObjectIds", () => {
 				y: rect("y", 5400, 300, 50, 50),
 				far: orthogonalConnector("far", "x", "y"),
 			};
-			const { visibleIds, bboxCache } = calcVisibleObjectIds({
+			const index = createVisibilityIndex();
+			const visibleIds = calcVisibleObjectIds({
+				index,
 				registries: createTestRegistries(),
 				objects,
 				rootIds: ["x", "y", "far"],
@@ -555,7 +586,7 @@ describe("calcVisibleObjectIds", () => {
 
 			expect(visibleIds).toEqual(new Set());
 			expect(routerCalls.count).toBe(0);
-			expect(bboxCache.get("far")?.isBound).toBe(true);
+			expect(readVisibilityEntry(index, "far")?.isBound).toBe(true);
 		});
 
 		it("still routes and shows an onscreen connector", () => {
@@ -564,7 +595,9 @@ describe("calcVisibleObjectIds", () => {
 				b: rect("b", 400, 300, 50, 50),
 				c: orthogonalConnector("c", "a", "b"),
 			};
-			const { visibleIds, bboxCache } = calcVisibleObjectIds({
+			const index = createVisibilityIndex();
+			const visibleIds = calcVisibleObjectIds({
+				index,
 				registries: createTestRegistries(),
 				objects,
 				rootIds: ["a", "b", "c"],
@@ -573,7 +606,7 @@ describe("calcVisibleObjectIds", () => {
 
 			expect(visibleIds).toEqual(new Set(["a", "b", "c"]));
 			expect(routerCalls.count).toBe(1);
-			expect(bboxCache.get("c")?.isBound).toBe(false);
+			expect(readVisibilityEntry(index, "c")?.isBound).toBe(false);
 		});
 
 		it("routes a bounded connector once a pan brings its bound on screen, and judges it by the route", () => {
@@ -586,29 +619,30 @@ describe("calcVisibleObjectIds", () => {
 				c: orthogonalConnector("c", "a", "b"),
 			};
 			const rootIds = ["a", "b", "c"];
-			const first = calcVisibleObjectIds({
+			const index = createVisibilityIndex();
+			const firstVisibleIds = calcVisibleObjectIds({
+				index,
 				registries: localRegistries,
 				objects,
 				rootIds,
 				viewport: { ...viewport, minX: 1560 + VIEWPORT_CULL_MARGIN },
-				prevCache: undefined,
 			});
-			expect(first.visibleIds).toEqual(new Set());
+			expect(firstVisibleIds).toEqual(new Set());
 			expect(routerCalls.count).toBe(0);
 
 			// The cull rect now starts at x = 1500: the bound reaches it, the route
 			// does not (b itself does).
-			const second = calcVisibleObjectIds({
+			const secondVisibleIds = calcVisibleObjectIds({
+				index,
 				registries: localRegistries,
 				objects,
 				rootIds,
 				viewport: { ...viewport, minX: 1500 + VIEWPORT_CULL_MARGIN },
-				prevCache: first.bboxCache,
 			});
-			expect(second.visibleIds).toEqual(new Set(["b"]));
+			expect(secondVisibleIds).toEqual(new Set(["b"]));
 			expect(routerCalls.count).toBe(1);
-			expect(second.bboxCache.get("c")?.isBound).toBe(false);
-			expect(second.bboxCache.get("c")?.bbox?.right).toBe(1475);
+			expect(readVisibilityEntry(index, "c")?.isBound).toBe(false);
+			expect(readVisibilityEntry(index, "c")?.bbox?.right).toBe(1475);
 		});
 
 		describe("during a move drag", () => {
@@ -631,37 +665,40 @@ describe("calcVisibleObjectIds", () => {
 
 			it("boxes a shifted connector by its start path moved by the delta, routing it once", () => {
 				const localRegistries = createTestRegistries();
-				const first = calcVisibleObjectIds({
+				const index = createVisibilityIndex();
+				const firstVisibleIds = calcVisibleObjectIds({
+					index,
 					registries: localRegistries,
 					objects: movedObjects({ x: -4800, y: 0 }),
 					rootIds,
 					viewport,
 					movePreview: preview({ x: -4800, y: 0 }),
 				});
-				expect(first.visibleIds).toEqual(new Set(["a", "b", "c"]));
+				expect(firstVisibleIds).toEqual(new Set(["a", "b", "c"]));
 				expect(routerCalls.count).toBe(1);
-				const entry = first.bboxCache.get("c");
+				const entry = readVisibilityEntry(index, "c");
 				// The start path's box, unshifted, kept against the start owners.
 				expect(entry?.sourceOwner).toBe(startObjects.a);
 				expect(entry?.bbox?.left).toBe(5025);
 
-				const second = calcVisibleObjectIds({
+				const secondVisibleIds = calcVisibleObjectIds({
+					index,
 					registries: localRegistries,
 					objects: movedObjects({ x: -4790, y: 5 }),
 					rootIds,
 					viewport,
-					prevCache: first.bboxCache,
 					movePreview: preview({ x: -4790, y: 5 }),
 				});
-				expect(second.visibleIds).toEqual(new Set(["a", "b", "c"]));
-				expect(second.bboxCache.get("c")).toBe(entry);
+				expect(secondVisibleIds).toEqual(new Set(["a", "b", "c"]));
+				expect(readVisibilityEntry(index, "c")).toBe(entry);
 				expect(routerCalls.count).toBe(1);
 			});
 
 			it("takes the delta rather than where the owners now are", () => {
 				// The live owners stay off screen; only the declared delta brings
 				// the drawn (shifted) connector into view.
-				const { visibleIds } = calcVisibleObjectIds({
+				const visibleIds = calcVisibleObjectIds({
+					index: createVisibilityIndex(),
 					registries: createTestRegistries(),
 					objects: movedObjects({ x: 0, y: 1000 }),
 					rootIds,
@@ -672,7 +709,8 @@ describe("calcVisibleObjectIds", () => {
 			});
 
 			it("judges a connector with only one owner moved by its live path", () => {
-				const { visibleIds } = calcVisibleObjectIds({
+				const visibleIds = calcVisibleObjectIds({
+					index: createVisibilityIndex(),
 					registries: createTestRegistries(),
 					objects: {
 						...startObjects,
