@@ -246,7 +246,7 @@ const documentOf = (state: CanvasState): CanvasState => ({
 const rebuiltThroughDoc = (state: CanvasState): CanvasState =>
 	documentOf(
 		canvasToState(
-			canvasToDoc(state, registries.objectMapper),
+			canvasToDoc(state, registries.objectMapper, "file"),
 			registries.objectMapper,
 			registries.objectContentResizer,
 		),

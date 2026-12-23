@@ -75,7 +75,7 @@ const toState = (source: CanvasDoc): CanvasState =>
 
 /** Round-trips through state and compares as JSON, which is what a save writes. */
 const expectRoundTrip = (source: CanvasDoc): void => {
-	expect(JSON.stringify(canvasToDoc(toState(source), mapper))).toBe(
+	expect(JSON.stringify(canvasToDoc(toState(source), mapper, "file"))).toBe(
 		JSON.stringify(source),
 	);
 };
@@ -169,7 +169,11 @@ describe("canvasToState / canvasToDoc: objects of a type the mapper does not car
 			"r2",
 		);
 
-		expect(rootIdsOf(canvasToDoc(state, mapper))).toEqual(["r1", "h1", "r3"]);
+		expect(rootIdsOf(canvasToDoc(state, mapper, "file"))).toEqual([
+			"r1",
+			"h1",
+			"r3",
+		]);
 	});
 
 	it("follows the sibling it was placed after when that sibling is restacked", () => {
@@ -177,7 +181,7 @@ describe("canvasToState / canvasToDoc: objects of a type the mapper does not car
 
 		const restacked = { ...state, rootIds: ["r2", "r1"] };
 
-		expect(rootIdsOf(canvasToDoc(restacked, mapper))).toEqual([
+		expect(rootIdsOf(canvasToDoc(restacked, mapper, "file"))).toEqual([
 			"r2",
 			"r1",
 			"h1",
@@ -227,6 +231,6 @@ describe("canvasToState / canvasToDoc: objects of a type the mapper does not car
 			"r1",
 		);
 
-		expect(rootIdsOf(canvasToDoc(state, mapper))).toEqual(["h1"]);
+		expect(rootIdsOf(canvasToDoc(state, mapper, "file"))).toEqual(["h1"]);
 	});
 });

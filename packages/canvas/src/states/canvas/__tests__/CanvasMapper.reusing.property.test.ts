@@ -388,7 +388,7 @@ describe("canvasToStateReusing (property)", () => {
 				const referenceDoc = resolveDocSnapshot(present, objectMapper);
 				if (!isOpenedReference) {
 					expect(referenceDoc).toEqual(
-						canvasToDoc(present.source, objectMapper),
+						canvasToDoc(present.source, objectMapper, "file"),
 					);
 				}
 
@@ -698,7 +698,9 @@ describe("canvasToDoc across local commits (property)", () => {
 			for (let commit = 0; commit < COMMITS; commit += 1) {
 				state = applyRandomLocalCommit(state, random);
 				const { source } = state.history.present;
-				const convertedDoc = deepFreezeDoc(canvasToDoc(source, objectMapper));
+				const convertedDoc = deepFreezeDoc(
+					canvasToDoc(source, objectMapper, "file"),
+				);
 				// Every state a new identity, so nothing converted before can be kept
 				const freshObjects = Object.fromEntries(
 					Object.entries(source.objects).map(([id, objState]) => [
@@ -708,7 +710,11 @@ describe("canvasToDoc across local commits (property)", () => {
 				);
 
 				expect(convertedDoc, `seed ${seed}, commit ${commit}`).toStrictEqual(
-					canvasToDoc({ ...source, objects: freshObjects }, referenceMapper),
+					canvasToDoc(
+						{ ...source, objects: freshObjects },
+						referenceMapper,
+						"file",
+					),
 				);
 				keptNodeCount += convertedDoc.root.filter((node) =>
 					previousRoot.includes(node),

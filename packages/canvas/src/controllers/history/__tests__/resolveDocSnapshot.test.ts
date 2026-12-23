@@ -38,7 +38,7 @@ describe("DocSnapshot", () => {
 		expect(snapshot.doc).toBeNull();
 
 		const resolvedDoc = resolveDocSnapshot(snapshot, mapper);
-		expect(resolvedDoc).toEqual(canvasToDoc(state, mapper));
+		expect(resolvedDoc).toEqual(canvasToDoc(state, mapper, "file"));
 		// The state is kept once resolved: it is what undo restores
 		expect(snapshot.source.objects).toBe(state.objects);
 	});

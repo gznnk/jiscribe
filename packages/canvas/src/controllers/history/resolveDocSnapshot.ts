@@ -75,6 +75,7 @@ export const resolveDocSnapshot = (
 	const resolvedDoc = canvasToDoc(
 		composeWholeFileSource(snapshot, mapper),
 		mapper,
+		"file",
 	);
 	snapshot.doc = resolvedDoc;
 	return resolvedDoc;

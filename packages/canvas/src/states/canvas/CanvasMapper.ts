@@ -427,7 +427,7 @@ export const canvasToDoc = (
 		"objects" | "rootIds" | "meta" | "background" | "view" | "opaqueObjects"
 	>,
 	mapper: ObjectMapperRegistry,
-	kind: ConvertedDocumentKind = "file",
+	kind: ConvertedDocumentKind,
 ): CanvasDoc => {
 	const previousNodesByMapper = previousNodesByKind[kind];
 	const previousNodes =

@@ -32,6 +32,8 @@ import type { GroupState } from "../../../../../states/objects/primitives/group/
 import { deepFreezeState } from "../../../../__tests__/support/deepFreezeState";
 import { createFrameBehavior } from "../../../../behaviors/base/FrameController";
 import type { CanvasControllerState } from "../../../../CanvasTypes";
+import { resolveDocSnapshot } from "../../../../history/resolveDocSnapshot";
+import type { CanvasAction } from "../../../../reducer/CanvasActions";
 import { createCanvasReducer } from "../../../../reducer/canvasReducer";
 import { createInitialControllerState } from "../../../../reducer/createInitialControllerState";
 import type { CanvasRegistries } from "../../../../registries/CanvasRegistries";
@@ -102,12 +104,48 @@ const expectSameAsDocOp = (
 	);
 
 	expect(viaCommand.commitVersion).toBe(state.commitVersion + 1);
-	expect(canvasToDoc(viaCommand, layoutRegistries.objectMapper)).toEqual(
-		canvasToDoc(docOpState, layoutRegistries.objectMapper),
-	);
+	expect(
+		canvasToDoc(viaCommand, layoutRegistries.objectMapper, "file"),
+	).toEqual(canvasToDoc(docOpState, layoutRegistries.objectMapper, "file"));
 };
 
 describe("the routeConnectors command", () => {
+	it("leaves the outer document's kept nodes for the next save when run inside a canvas object", () => {
+		const { objectMapper } = layoutRegistries;
+		const doc = {
+			version: 1,
+			root: [
+				{ id: "outer-1", type: "rect", x: 0, y: 0, width: 10, height: 10 },
+				{
+					id: "frame-1",
+					type: "canvas",
+					x: 100,
+					y: 0,
+					width: 400,
+					height: 300,
+					doc: buildCrossingDoc(),
+				},
+			],
+		} as unknown as CanvasDoc;
+		const actions: CanvasAction[] = [
+			{ type: "ENTER_CANVAS", frameId: "frame-1" },
+			// Committed once inside: until then a save hands back the document as opened.
+			{ type: "SET_SELECTION", ids: ["rect-1"] },
+			{ type: "COMMAND", commandId: "move-right" },
+			{ type: "SET_SELECTION", ids: [] },
+		];
+		const inside = actions.reduce(reducer, createState(doc));
+		expect(inside.enteredCanvas).not.toBeNull();
+		const docBefore = resolveDocSnapshot(inside.history.present, objectMapper);
+
+		const routed = runRouteConnectors(inside);
+
+		expect(routed.commitVersion).toBe(inside.commitVersion + 1);
+		const docAfter = resolveDocSnapshot(routed.history.present, objectMapper);
+		expect(docAfter.root[0]).toBe(docBefore.root[0]);
+		expect(docAfter.root[1]).not.toEqual(docBefore.root[1]);
+	});
+
 	it("registers once under its id, in the arrange category, with no shortcut", () => {
 		expect(routeCommand.id).toBe("routeConnectors");
 		expect(routeCommand.category).toBe("arrange");

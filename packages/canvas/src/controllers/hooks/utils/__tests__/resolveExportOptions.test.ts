@@ -8,7 +8,10 @@ import {
 import type { CanvasState } from "../../../../states/canvas/CanvasState";
 import type { CanvasControllerState } from "../../../CanvasTypes";
 import { createDocSnapshotFromState } from "../../../history/resolveDocSnapshot";
-import { applyActions } from "../../../reducer/__tests__/support/dispatch";
+import {
+	applyActions,
+	testReducerRegistries,
+} from "../../../reducer/__tests__/support/dispatch";
 import {
 	docObject,
 	insideFrame,
@@ -202,6 +205,26 @@ describe("resolveExportOptions", () => {
 		expect(innerObject.fill).not.toBe("#ff0000");
 	});
 
+	it("leaves the outer document's kept nodes for the next save when exporting a subset inside", () => {
+		const { objectMapper } = testReducerRegistries;
+		// Committed once inside: until then a save hands back the document as opened.
+		const inside = applyActions(insideFrame(), nudge("inner-1"));
+		const docBefore = savedDoc(inside);
+
+		const { source } = resolveExportOptions(
+			inside,
+			objectMapper,
+			testReducerRegistries,
+			{ region: { ids: ["inner-1"], isolate: true } },
+		).svgOptions;
+
+		expect(source?.root.map(({ id }) => id)).toEqual(["inner-1"]);
+		const docAfter = savedDoc(applyActions(inside, nudge("inner-1")));
+		expect(docObject(docAfter, "outer-1")).toBe(
+			docObject(docBefore, "outer-1"),
+		);
+	});
+
 	it("embeds the live document outside, a preview still pending included", () => {
 		const previewing = applyActions(openedOn(outerDoc()), [
 			select("outer-1"),
@@ -218,7 +241,9 @@ describe("resolveExportOptions", () => {
 			registries,
 		).svgOptions;
 
-		expect(source).toEqual(canvasToDoc(previewing, registries.objectMapper));
+		expect(source).toEqual(
+			canvasToDoc(previewing, registries.objectMapper, "file"),
+		);
 		expect(docObject(source!, "outer-1").fill).toBe("#ff0000");
 	});
 

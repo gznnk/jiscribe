@@ -238,7 +238,7 @@ export type ResolvedCanvasExport = {
 
 /** The embedded `.jis` source of an isolated export: the subset alone, under the document-wide fields. */
 const isolatedSubsetToDoc = (
-	state: CanvasState,
+	state: ExportableCanvasState,
 	objectMapper: ObjectMapperRegistry,
 	isolatedSubset: SelectionSubset,
 ) => {
@@ -257,6 +257,7 @@ const isolatedSubsetToDoc = (
 			view: state.view,
 		},
 		objectMapper,
+		state.enteredCanvas === null ? "file" : "nested",
 	);
 };
 
@@ -279,7 +280,7 @@ const resolveEmbeddedSource = (
 		return isolatedSubsetToDoc(state, objectMapper, isolatedSubset);
 	}
 	return state.enteredCanvas === null
-		? canvasToDoc(state, objectMapper)
+		? canvasToDoc(state, objectMapper, "file")
 		: resolveDocSnapshot(state.history.present, objectMapper);
 };
 
