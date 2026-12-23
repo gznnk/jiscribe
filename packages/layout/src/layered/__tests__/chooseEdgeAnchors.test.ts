@@ -226,13 +226,12 @@ describe("chooseEdgeAnchors", () => {
 			expect(into.target.t).toBeGreaterThanOrEqual(0.5 + leastRatio);
 		});
 
-		it("narrows the gaps beside it alike where a side has no room for them", () => {
+		it("narrows the gaps beside it alike where a side has no room for them, off its corner", () => {
 			const [main, ...others] = chooseEdgeAnchors(
 				[
 					mainLineEdge,
 					link("first", from, ["f", at(200, 100)]),
 					link("second", from, ["s", at(200, 200)]),
-					link("third", from, ["t", at(200, 300)]),
 				],
 				rows,
 				axis,
@@ -240,9 +239,8 @@ describe("chooseEdgeAnchors", () => {
 
 			expect(main.source.t).toBe(0.5);
 			expect(others.map(({ source }) => source.t)).toEqual([
-				expect.closeTo(4 / 6, 6),
-				expect.closeTo(5 / 6, 6),
-				1,
+				expect.closeTo(0.7, 6),
+				expect.closeTo(0.9, 6),
 			]);
 		});
 
@@ -303,8 +301,9 @@ describe("chooseEdgeAnchors", () => {
 				expect(columnOf(from[1], fromEnd.t)).toBeCloseTo(column, 6);
 				expect(columnOf(to[1], toEnd.t)).toBeCloseTo(column, 6);
 			}
-			expect(columnOf(from[1], lower.source.t)).toBeGreaterThanOrEqual(62);
-			expect(columnOf(to[1], into.target.t)).toBeLessThanOrEqual(2);
+			// Past the two, though the full gap would take the others next to the corner.
+			expect(lower.source.t).toBeCloseTo(0.9, 6);
+			expect(into.target.t).toBeCloseTo(0.1, 6);
 		});
 
 		it("keeps such a bundle where both sides can be met", () => {

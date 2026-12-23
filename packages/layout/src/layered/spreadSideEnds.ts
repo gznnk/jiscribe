@@ -1,5 +1,12 @@
 import { FULL_ANCHOR_RANGE } from "../shared/anchorRange";
+import { EDGE_ANCHOR_FAN_RANGE } from "../shared/edgeSpacing";
 import type { LayoutAnchorRange } from "../shared/types";
+
+/**
+ * Share of the wanted gap the ends beside a fixed one are narrowed down to before any
+ * goes past {@link EDGE_ANCHOR_FAN_RANGE}, toward the corner of the box.
+ */
+const LEAST_GAP_SHARE = 0.5;
 
 /** One edge end on a side of a box, as the spreading sees it. */
 export type SideEnd = {
@@ -21,11 +28,14 @@ export type SideEnd = {
 /**
  * Opens the ends on one side of a fixed end away from it: each stays at least a gap
  * past the one before it, the gap narrowed evenly where the room does not hold them
- * all.
+ * all. The room ends off the corner of the box, where a fan of ends does; past that it
+ * goes on only to an end already standing there, or as far as {@link LEAST_GAP_SHARE}
+ * of the gaps needs.
  *
  * @param positions - Where the ends stand, the one next to the fixed end first
  * @param fixedPosition - Where the fixed end stands
- * @param limit - How far the ends may go: the usable stretch's end on their side of it
+ * @param limit - How far the ends may go at most: the usable stretch's end on their
+ *   side of it
  * @param gap - Least distance wanted between two ends, as a ratio of the side
  */
 const openAwayFrom = (
@@ -35,15 +45,24 @@ const openAwayFrom = (
 	gap: number,
 ): number[] => {
 	const isTowardMax = limit > fixedPosition;
-	const step =
-		(isTowardMax ? 1 : -1) *
-		Math.min(gap, Math.abs(limit - fixedPosition) / positions.length);
+	const direction = isTowardMax ? 1 : -1;
 	const [nearer, farther] = isTowardMax
 		? [Math.min, Math.max]
 		: [Math.max, Math.min];
+	const roomEnd = nearer(
+		limit,
+		farther(
+			isTowardMax ? EDGE_ANCHOR_FAN_RANGE.max : EDGE_ANCHOR_FAN_RANGE.min,
+			fixedPosition + direction * LEAST_GAP_SHARE * gap * positions.length,
+			...positions,
+		),
+	);
+	const step =
+		direction *
+		Math.min(gap, Math.abs(roomEnd - fixedPosition) / positions.length);
 	let previous = fixedPosition;
 	return positions.map((position, index) => {
-		const farthest = limit - step * (positions.length - 1 - index);
+		const farthest = roomEnd - step * (positions.length - 1 - index);
 		previous = nearer(farthest, farther(position, previous + step));
 		return previous;
 	});
@@ -54,7 +73,7 @@ const openAwayFrom = (
  * order of their headings: an end is moved on only as far as the one before it makes
  * it, and the stack is moved back when it would run past the end of the side's usable
  * stretch. Where some ends are fixed, the others open away from them instead, both
- * ways. Pure: the input is left alone.
+ * ways, off the corners of the box (see openAwayFrom). Pure: the input is left alone.
  *
  * @param ends - The ends on one side, in any order
  * @param extent - Length of the side in px, which turns `minimumGap` into a ratio

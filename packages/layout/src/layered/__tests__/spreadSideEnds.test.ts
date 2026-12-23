@@ -108,6 +108,51 @@ describe("spreadSideEnds", () => {
 		expect(positions[3]).toBe(0.6);
 	});
 
+	it("narrows the gaps beside a fixed end before one of the others meets the corner", () => {
+		const positions = spreadSideEnds(
+			[
+				{ t: 0.5, heading: 0.5, isFixed: true },
+				{ t: 0.9, heading: 1.5 },
+				{ t: 0.9, heading: 2 },
+			],
+			100,
+			24,
+		);
+		// 40 short of the outer tenth for the two, 50 up to the corner.
+		expect(positions[0]).toBe(0.5);
+		expect(positions[1]).toBeCloseTo(0.7, 6);
+		expect(positions[2]).toBeCloseTo(0.9, 6);
+	});
+
+	it("goes on toward the corner for half the gap, and no farther than that", () => {
+		const positions = spreadSideEnds(
+			[
+				{ t: 0.1, heading: -1 },
+				{ t: 0.12, heading: 0.12, isFixed: true },
+				{ t: 0.88, heading: 0.88, isFixed: true },
+				{ t: 0.9, heading: 1.5 },
+			],
+			100,
+			12,
+		);
+		expect(positions[0]).toBeCloseTo(0.06, 6);
+		expect(positions[3]).toBeCloseTo(0.94, 6);
+	});
+
+	it("leaves an end alone that stands clear of a fixed one, however near the corner", () => {
+		expect(
+			spreadSideEnds(
+				[
+					{ t: 0.06, heading: 0.06 },
+					{ t: 0.5, heading: 0.5, isFixed: true },
+					{ t: 0.94, heading: 0.94 },
+				],
+				100,
+				12,
+			),
+		).toEqual([0.06, 0.5, 0.94]);
+	});
+
 	it("leaves what stands between two fixed ends, and opens the rest away from the two", () => {
 		const positions = spreadSideEnds(
 			[
