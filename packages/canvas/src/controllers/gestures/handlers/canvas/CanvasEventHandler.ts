@@ -435,9 +435,10 @@ export const CanvasEventHandler: GestureHandler = {
 
 				// Base first, then whatever the marquee newly encloses. baseIds is empty for
 				// a plain marquee, which leaves this as the hit set itself.
+				const baseIdSet = new Set(area.baseIds);
 				const unionIds = [
 					...area.baseIds,
-					...hitIds.filter((hitId) => !area.baseIds.includes(hitId)),
+					...hitIds.filter((hitId) => !baseIdSet.has(hitId)),
 				];
 				const selectedIds = autoSelectParentGroups(nextState, unionIds);
 

@@ -321,6 +321,11 @@ surface — [apps/mcp/CHANGELOG.md](apps/mcp/CHANGELOG.md) and
   is found, and its order, are unchanged. The snapshot in
   `CanvasDrag.startSnapshot` gains a required `bboxEntries`, which only code
   building a snapshot itself has to set.
+- **Adding to a large selection with a marquee is faster (`@jiscribe/canvas`).**
+  Each time what the marquee encloses changed, every enclosed shape was looked
+  up in the selection it started from by walking that selection. With 5,000
+  shapes selected and 5,000 more enclosed, such an event takes about 4 ms
+  instead of 40 to 60; a plain marquee costs what it did.
 - **Resizing or rotating a group of nested groups is faster (`@jiscribe/canvas`).**
   Each frame of the drag built the changed objects of every nested group as a
   record of its own and copied it into its parent's, so an object was copied

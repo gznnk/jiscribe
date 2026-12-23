@@ -366,6 +366,28 @@ describe("CanvasEventHandler", () => {
 			expect(nextState.multiSelectGroup).not.toBeNull();
 		});
 
+		it("an additive drag lists a base id the marquee also encloses once, where the base has it", () => {
+			const state = makeMarqueeState({
+				selection: selectionOf(["b"]),
+				drag: marqueeDrag({
+					startX: 0,
+					startY: 0,
+					endX: 0,
+					endY: 0,
+					hitIds: [],
+					baseIds: ["b"],
+				}),
+			} as Partial<CanvasControllerState>);
+			// The marquee (0,0)-(45,45) encloses a and b; b is already in the base.
+			const nextState = CanvasEventHandler.handle(
+				state,
+				makeEvent({ type: "drag", last: { x: 45, y: 45 } }),
+				registries,
+			);
+			expect(nextState.selection.objectIds).toEqual(["b", "a"]);
+			expect(marqueeOf(nextState)?.hitIds).toEqual(["a", "b"]);
+		});
+
 		it("an additive drag falls back to the base when the hit set empties", () => {
 			const state = makeMarqueeState({
 				selection: selectionOf(["b", "a"]),
